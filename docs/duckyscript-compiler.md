@@ -1,6 +1,6 @@
 # duckyScript compiler (DSVM)
 
-Paths are under `src/`. The six `dsvm_*.py` files are vendored copies of `duckyPad/DuckStack/ds_compiler`, pulled by `resources/_pull_dsvm.py` (no revision is recorded: it lists `ds_compiler` on branch `master` through the GitHub contents API and downloads every `.py` file into the current directory, `resources/_pull_dsvm.py:6-35`). Fixing bugs here means either fixing upstream and re-pulling, or diverging from upstream deliberately. Firmware semantics are not in this repo; where the meaning of an opcode depends on the VM, it is marked UNCERTAIN.
+Paths are under `src/`. The six `dsvm_*.py` files are vendored copies of `duckyPad/DuckStack/ds_compiler`, pulled by `resources/_pull_dsvm.py` from the fork `msetsma/DuckStack` (no revision is recorded: it lists `ds_compiler` on branch `master` through the GitHub contents API and downloads every `.py` file into the current directory, `resources/_pull_dsvm.py:6-35`). Since step 2 the script pulls from the fork `msetsma/DuckStack`, which carries our compiler fixes (B1, B7, B53) on top of upstream `master`; fix a compiler bug in the fork first, then mirror it here (see [build-and-release.md §7](build-and-release.md)). Firmware semantics are not in this repo; where the meaning of an opcode depends on the VM, it is marked UNCERTAIN.
 
 ## 1. Core idea
 

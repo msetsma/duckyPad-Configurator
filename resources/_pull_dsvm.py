@@ -3,7 +3,9 @@ import time
 import requests
 
 # Configuration
-REPO_OWNER = "duckyPad"
+# Our fork of duckyPad/DuckStack: carries the compiler fixes B1, B7 and B53
+# (docs/tech-debt.md) on top of upstream master.
+REPO_OWNER = 'msetsma'
 REPO_NAME = "DuckStack"
 DIRECTORY_PATH = "ds_compiler"
 BRANCH = "master"
