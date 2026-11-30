@@ -1,60 +1,64 @@
-"""The oracle must behave exactly like the GUI code it was copied from.
+"""The real services must behave exactly like the oracle on every fixture tree.
 
-The serializer functions are lifted out of ``src/duckypad_config.py`` with
-``ast`` (no Tk import, no mainloop), loaded as a module with stubbed Tk objects,
-and run side by side with ``legacy_oracle`` on every fixture tree. Both use the
-real platform defaults, so this also checks the oracle on each CI OS.
+The GUI's load and save logic now lives in ``profile_store``,
+``compile_service`` and ``profile_transfer`` (``profile_services`` repeats the
+GUI's glue). Every fixture tree is loaded and saved by both, with the real
+platform defaults (so this also runs on each CI OS), and the services are
+checked against the same unchanged save goldens the oracle is.
 """
 
 from pathlib import Path
-from types import ModuleType
 
 import pytest
 from legacy_oracle import OracleError, TextPlatform, clean_input, load_root_folder, make_dp_type, save_everything
-from profile_gui_extract import DialogStub, install_stubs, load_gui_module
-from profile_support import TARGETS, TREE_SOURCES, TREES, make_setting, model_snapshot, tree_snapshot
+from profile_services import SERVICES, service_load, service_save
+from profile_support import (
+    TARGETS,
+    TREE_SOURCES,
+    TREES,
+    SaveCase,
+    check_golden,
+    make_setting,
+    model_snapshot,
+    save_case_snapshot,
+    tree_snapshot,
+)
 
 import duck_objs
+import profile_store
+from domain_errors import DuckypadError
 
 
 NATIVE = TextPlatform()
 LOADABLE_TREES = sorted(TREE_SOURCES)
 SAVE_CASES = [(tree, target) for tree in LOADABLE_TREES for target in TARGETS]
+GOLDEN_CASES = [SaveCase(tree, target) for tree in TREE_SOURCES for target in TARGETS] + [
+    SaveCase(tree, target, 'windows_cp1252') for tree in ('pro_typical', 'non_ascii') for target in TARGETS
+]
 
 
-@pytest.fixture(scope='module')
-def gui(tmp_path_factory: pytest.TempPathFactory) -> ModuleType:
-    """The GUI's serializer functions as an importable module with Tk stubbed out."""
-    return load_gui_module(tmp_path_factory.mktemp('gui'))
-
-
-def _gui_load(gui: ModuleType, tree: str) -> tuple[list[duck_objs.dp_profile], duck_objs.dp_global_settings]:
-    # select_root_folder, duckypad_config.py:424-429, with the GUI's own helpers.
-    root = TREES / tree
+def _service_load(tree: str) -> tuple[list[duck_objs.dp_profile], duck_objs.dp_global_settings]:
     setting = make_setting()
-    profiles = duck_objs.build_profile(str(root))
-    gui.load_user_header(str(root / 'user_header.txt'), setting)
-    if TREE_SOURCES[tree] is False:
-        gui.convert_key_order_dp20_to_dp24(profiles)
+    profiles = service_load(str(TREES / tree), TREE_SOURCES[tree], setting, NATIVE)
     return profiles, setting
 
 
 @pytest.mark.parametrize('tree', LOADABLE_TREES)
-def test_load_matches_gui(gui: ModuleType, tree: str) -> None:
+def test_load_matches_oracle(tree: str) -> None:
     root = TREES / tree
-    gui_model = _gui_load(gui, tree)
+    service_model = _service_load(tree)
     oracle_setting = make_setting()
     oracle_profiles = load_root_folder(str(root), TREE_SOURCES[tree], oracle_setting, NATIVE)
-    assert model_snapshot(oracle_profiles, oracle_setting, root) == model_snapshot(*gui_model, root)
+    assert model_snapshot(oracle_profiles, oracle_setting, root) == model_snapshot(*service_model, root)
 
 
-def _gui_save(gui: ModuleType, tree: str, target: str, out: Path) -> dict[str, object]:
-    profiles, setting = _gui_load(gui, tree)
-    dialogs = DialogStub()
-    install_stubs(gui, dialogs, profile_list=profiles, this_global_setting=setting)
-    ok = gui.save_everything(str(out), make_dp_type(TARGETS[target]))
-    errors = [m.replace(str(out), '<ROOT>') for m in dialogs.errors]
-    return {'ok': ok, 'errors': errors, **_outcome(profiles, setting, out)}
+def _service_save(tree: str, target: str, out: Path) -> dict[str, object]:
+    profiles, setting = _service_load(tree)
+    try:
+        service_save(profiles, str(out), TARGETS[target], setting, NATIVE)
+    except DuckypadError as e:
+        return {'ok': False, 'errors': [str(e).replace(str(out), '<ROOT>')]}
+    return {'ok': True, 'errors': [], **_outcome(profiles, setting, out)}
 
 
 def _oracle_save(tree: str, target: str, out: Path) -> dict[str, object]:
@@ -76,18 +80,23 @@ def _outcome(
 
 
 @pytest.mark.parametrize(('tree', 'target'), SAVE_CASES)
-def test_save_matches_gui(gui: ModuleType, tree: str, target: str, tmp_path: Path) -> None:
-    gui_result = _gui_save(gui, tree, target, tmp_path / 'gui' / 'out')
+def test_save_matches_oracle(tree: str, target: str, tmp_path: Path) -> None:
+    service_result = _service_save(tree, target, tmp_path / 'service' / 'out')
     oracle_result = _oracle_save(tree, target, tmp_path / 'oracle' / 'out')
-    if gui_result['ok'] is False:
-        gui_result = {'ok': False, 'errors': gui_result['errors']}
-    assert oracle_result == gui_result
+    assert oracle_result == service_result
+
+
+@pytest.mark.parametrize('case', GOLDEN_CASES, ids=lambda c: f'{c.tree}-{c.target}-{c.platform_name}')
+def test_service_save_matches_golden(case: SaveCase, tmp_path: Path) -> None:
+    check_golden(case.golden_name, save_case_snapshot(case, tmp_path / 'out', SERVICES), writable=False)
 
 
 @pytest.mark.parametrize(
     'raw', ['My Profile', '  a   b  ', 'a<b>c:d"e/f\\g|h?i*j', 'Café 日本 ok', 'tab\there', '0123456789abcdefXYZ']
 )
-def test_clean_input_matches_gui(gui: ModuleType, raw: str) -> None:
+def test_clean_input_matches_oracle(raw: str) -> None:
     for limit in (None, 16):
         for is_filename in (True, False):
-            assert clean_input(raw, limit, is_filename) == gui.clean_input(raw, limit, is_filename)
+            assert clean_input(raw, limit, is_filename) == profile_store.clean_input(
+                raw, limit, is_filename=is_filename
+            )

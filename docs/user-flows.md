@@ -199,6 +199,8 @@ sequenceDiagram
     C->>U: "Done!" in the status line (or showinfo(str(e)))
 ```
 
+Since refactor step S2 the logic below lives in Tk-free modules: §6.1 in `compile_service.compile_all_scripts`, steps 2-5 of §6.2 in `profile_store.write_profile_tree` (with `key_layout.get_appropriate_key_index`), §7's folder name in `profile_store.make_backup_dir_name`, and §8's unzip/zip steps in `profile_transfer`. The GUI keeps the dialogs, the status line and the order of operations described here; line numbers refer to commit `e8d5d58`.
+
 ### 6.1 `compile_all_scripts` (886-915)
 
 For each key: `make_final_script` (`shared.py:72-79`, prepends flag lines), build `ds_line`s, build an import dict for this key, compile press with `make_dsb_with_exception`; if the release script is non-empty, compile it **with the same import dict**; check sizes against `MAX_BIN_SIZE` (`>=`, `dsvm_common.py:575`). When a compile returns `is_success == False` (preprocessor or Python-syntax errors), the code raises `ValueError("Compile failed")`, so the message box loses the real error and line. Exceptions raised inside the compiler itself (for example `compile_to_bin`'s "Bin size too large!", `dsvm_make_bytecode.py:568-569`) keep their own text. `binary_array_on_release` is never cleared when the release script becomes empty.

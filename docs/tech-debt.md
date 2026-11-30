@@ -87,7 +87,7 @@ Severity is given per row because these were found after the ranked tables were 
 
 - **God module.** `duckypad_config.py` is 2142 lines mixing widget construction (at import time), global state, business logic (compile, serialize), device orchestration and network. Not importable without launching the app, so not testable.
 - **Globals.** See [architecture.md §4](architecture.md). The compiler has module-global state too (`global_context_dict`, `print_asm`, `already_imported_header_set`).
-- **UI coupled into lower layers.** `compile_all_scripts`, `save_everything`, `is_dp_fw_valid` call `messagebox`; device modules take Tk objects and call `root.update()`; `shared.open_url_safe` imports `tkinter.messagebox`.
+- **UI coupled into lower layers.** `is_dp_fw_valid` calls `messagebox` (S2 moved compile-all and the serializer into Tk-free `compile_service` / `profile_store`, which raise `domain_errors` instead); device modules take Tk objects and call `root.update()`; `shared.open_url_safe` imports `tkinter.messagebox`.
 - **Star imports without `__all__`**: fixed for the app modules in S1 (explicit imports; the `hid_op` <-> `my_compare` cycle is broken via `file_sync.py`). The vendored `dsvm_*` files keep theirs, and the legacy modules still lack `__all__`.
 - **Duplication.** HID buffer sizes defined twice (fixed in S1: `hid_common` only); 64-byte buffers hand-built in `dp20_dumpsd.py` despite `get_empty_pc_to_duckypad_buf`; RTC opcode `0x1A` magic number; six hand-copied encoder label blocks and 20 hand-written landscape `.place` calls (`duckypad_config.py:1574-1650`); `EXPCH5_label` reused for CH6-CH8 (2100-2107); triplicated block checks in the preprocessor; version scraping copied into three build scripts; near-identical firmware check functions.
 - **Dead code.** `resources/_scrap.py`; `if_skip_table`/`if_take_table` in the preprocessor; `fun_info`; duplicate `kw_SWCOLOR`; `DSVM_VERSION`; commented-out test calls in several modules.
@@ -106,7 +106,7 @@ There are no tests. Highest-value targets, all runnable without a display once t
 | Serializer (`save_everything` body once extracted) | Round trip `load(save(x)) == x`, for both models | B5, B12, B13, B26 |
 | `my_compare.get_file_sync_ops` | Temp-dir fixtures asserting exact op lists | B10, B14, B36 |
 | `hid_op`, `dp20_dumpsd` with a fake HID device | Framing (64 bytes, 60-byte chunks, path <= 55), reply handling, path separators | B9, B15, B47 |
-| `check_update.versiontuple`, `duckypad_config.clean_input` (must be extracted first), `shared.unzip_to_own_directory` | Unit | B39, B44 |
+| `check_update.versiontuple`, `profile_store.clean_input` (extracted in S2), `shared.unzip_to_own_directory` | Unit | B39, B44 |
 
 Golden output must be recorded from the current code **before** any change (characterization tests). Note that `ds_stdlib` imports `requests` at module top, and `shared` imports `dsvm_make_bytecode`, `hid` and `certifi`, so a test environment needs the runtime deps.
 

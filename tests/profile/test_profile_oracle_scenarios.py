@@ -1,17 +1,16 @@
-"""The oracle must match the GUI code on the edge cases the bug tests pin.
+"""The real services must match the oracle on the edge cases the bug tests pin.
 
 ``test_profile_oracle_fidelity`` compares the two on the fixture trees. This
 module does the same for hand-built models that reach the error and bug paths
 (B2, B3, B5, B6, B12, B38, B48), and for the import / export functions. Every
-case runs the real GUI functions (via ``profile_gui_extract``) and the oracle,
-and requires the same dialog text, files and model.
+case runs the real src services (via ``profile_services``, which repeats the
+GUI's glue) and the oracle, and requires the same dialog text, files and model.
 """
 
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from types import ModuleType
 
 import pytest
 from legacy_oracle import (
@@ -26,22 +25,18 @@ from legacy_oracle import (
     make_dp_type,
     save_everything,
 )
-from profile_gui_extract import DialogStub, install_stubs, load_gui_module
+from profile_services import service_export, service_import, service_load, service_save
 from profile_support import TREE_SOURCES, TREES, file_entry, key_at, make_setting, model_snapshot, tree_snapshot
 
 import duck_objs
+import key_layout
+from domain_errors import DuckypadError
 from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 
 
 NATIVE = TextPlatform()
 UNKNOWN_DEVICE = 255
 MEMSET_SCRIPT = 'USE_STDLIB\nMEMSET(0, 0, 4)\n'
-
-
-@pytest.fixture(scope='module')
-def gui(tmp_path_factory: pytest.TempPathFactory) -> ModuleType:
-    """The GUI's profile functions as an importable module with Tk stubbed out."""
-    return load_gui_module(tmp_path_factory.mktemp('gui'))
 
 
 def _profile(name: str, scripts: dict[int, tuple[str | None, str]]) -> duck_objs.dp_profile:
@@ -119,16 +114,14 @@ SCENARIOS = {
 SaveFn = Callable[[list[duck_objs.dp_profile], duck_objs.dp_global_settings, Path, int], list[str]]
 
 
-def _gui_saver(gui: ModuleType) -> SaveFn:
-    def _save(
-        profiles: list[duck_objs.dp_profile], setting: duck_objs.dp_global_settings, out: Path, device: int
-    ) -> list[str]:
-        dialogs = DialogStub()
-        install_stubs(gui, dialogs, profile_list=profiles, this_global_setting=setting)
-        gui.save_everything(str(out), make_dp_type(device))
-        return dialogs.errors
-
-    return _save
+def _service_save(
+    profiles: list[duck_objs.dp_profile], setting: duck_objs.dp_global_settings, out: Path, device: int
+) -> list[str]:
+    try:
+        service_save(profiles, str(out), device, setting, NATIVE)
+    except DuckypadError as e:
+        return [str(e)]
+    return []
 
 
 def _oracle_save(
@@ -163,20 +156,20 @@ def _run(scenario: Scenario, save: SaveFn, work: Path) -> dict[str, object]:
 
 
 @pytest.mark.parametrize('name', sorted(SCENARIOS))
-def test_scenario_matches_gui(gui: ModuleType, name: str, tmp_path: Path) -> None:
+def test_scenario_matches_oracle(name: str, tmp_path: Path) -> None:
     scenario = SCENARIOS[name]
-    gui_result = _run(scenario, _gui_saver(gui), tmp_path / 'gui')
+    service_result = _run(scenario, _service_save, tmp_path / 'service')
     oracle_result = _run(scenario, _oracle_save, tmp_path / 'oracle')
-    assert oracle_result == gui_result
+    assert oracle_result == service_result
 
 
-def test_lookup_tables_and_index_mapping_match_gui(gui: ModuleType) -> None:
-    assert gui.dp24_to_dp20_lookup_1idx == dp24_to_dp20_lookup_1idx
-    assert gui.dp20_to_dp24_lookup_0idx == dp20_to_dp24_lookup_0idx
+def test_lookup_tables_and_index_mapping_match_oracle() -> None:
+    assert dict(key_layout.DP24_TO_DP20_LOOKUP_1IDX) == dp24_to_dp20_lookup_1idx
+    assert dict(key_layout.DP20_TO_DP24_LOOKUP_0IDX) == dp20_to_dp24_lookup_0idx
     for device in (DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, UNKNOWN_DEVICE):
         dp_obj = make_dp_type(device)
         for index in range(-2, 72):
-            assert get_appropriate_key_index(index, dp_obj) == gui.get_appropriate_key_index(index, dp_obj)
+            assert get_appropriate_key_index(index, dp_obj) == key_layout.get_appropriate_key_index(index, device)
 
 
 # ---------------------------------------------------------------- import / export
@@ -194,29 +187,15 @@ def _export_outcome(profiles: list[duck_objs.dp_profile], setting: duck_objs.dp_
 
 
 @pytest.mark.parametrize('tree', ['pro_typical', 'dp20_typical'])
-def test_export_matches_gui(gui: ModuleType, tree: str, tmp_path: Path) -> None:
+def test_export_matches_oracle(tree: str, tmp_path: Path) -> None:
     selection = [2, 0, 99]
     results = []
-    for side in ('gui', 'oracle'):
+    for side, export in (('service', service_export), ('oracle', export_profiles)):
         work = tmp_path / side
         (work / 'zips').mkdir(parents=True)
         setting = make_setting()
-        profiles = duck_objs.build_profile(str(TREES / tree))
-        gui.load_user_header(str(TREES / tree / 'user_header.txt'), setting)
-        if TREE_SOURCES[tree] is False:
-            gui.convert_key_order_dp20_to_dp24(profiles)
-        if side == 'gui':
-            install_stubs(
-                gui,
-                DialogStub(),
-                profile_list=profiles,
-                this_global_setting=setting,
-                temp_dir_path=str(work / 'temp_dir'),
-            )
-            assert gui.save_profile_to_temp_dir(make_dp_type(DP_MODEL_DUCKYPAD_PRO)) is True
-            gui.zip_profiles(selection, str(work / 'zips'))
-        else:
-            export_profiles(profiles, setting, ExportJob(selection, str(work / 'temp_dir'), str(work / 'zips')), NATIVE)
+        profiles = service_load(str(TREES / tree), TREE_SOURCES[tree], setting, NATIVE)
+        export(profiles, setting, ExportJob(selection, str(work / 'temp_dir'), str(work / 'zips')), NATIVE)
         results.append(_export_outcome(profiles, setting, work))
     assert results[1] == results[0]
 
@@ -247,12 +226,12 @@ def _make_archive(name: str, folder: Path) -> Path:
     return _write_zip(folder / 'x.zip', members)
 
 
-def _gui_import(gui: ModuleType, archive: Path, temp: Path) -> dict[str, object]:
-    dialogs = DialogStub(open_path=str(archive))
-    profiles: list[duck_objs.dp_profile] = []
-    install_stubs(gui, dialogs, profile_list=profiles, temp_dir_path=str(temp))
-    gui.import_profile_click()
-    return {'errors': dialogs.errors, 'model': model_snapshot(gui.profile_list, make_setting(), temp)}
+def _service_import(archive: Path, temp: Path) -> dict[str, object]:
+    try:
+        profile = service_import(str(archive), str(temp))
+    except DuckypadError as e:
+        return {'errors': [str(e)], 'model': model_snapshot([], make_setting(), temp)}
+    return {'errors': [], 'model': model_snapshot([profile], make_setting(), temp)}
 
 
 def _oracle_import(archive: Path, temp: Path) -> dict[str, object]:
@@ -264,16 +243,7 @@ def _oracle_import(archive: Path, temp: Path) -> dict[str, object]:
 
 
 @pytest.mark.parametrize('name', sorted(IMPORT_ARCHIVES))
-def test_import_matches_gui(gui: ModuleType, name: str, tmp_path: Path) -> None:
-    gui_result = _gui_import(gui, _make_archive(name, tmp_path / 'gui_zip'), tmp_path / 'gui_temp')
+def test_import_matches_oracle(name: str, tmp_path: Path) -> None:
+    service_result = _service_import(_make_archive(name, tmp_path / 'service_zip'), tmp_path / 'service_temp')
     oracle_result = _oracle_import(_make_archive(name, tmp_path / 'oracle_zip'), tmp_path / 'oracle_temp')
-    assert oracle_result == gui_result
-
-
-def test_import_cancel_does_nothing(gui: ModuleType, tmp_path: Path) -> None:
-    """An empty file choice returns before anything is unzipped or appended."""
-    dialogs = DialogStub(open_path='')
-    profiles: list[duck_objs.dp_profile] = []
-    install_stubs(gui, dialogs, profile_list=profiles, temp_dir_path=str(tmp_path / 'temp'))
-    gui.import_profile_click()
-    assert (profiles, dialogs.errors, (tmp_path / 'temp').exists()) == ([], [], False)
+    assert oracle_result == service_result

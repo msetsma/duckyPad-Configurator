@@ -8,14 +8,18 @@ import duck_objs
 import check_update
 import dsvm_make_bytecode
 import file_sync
-from dsvm_common import MAX_BIN_SIZE, make_list_of_ds_line_obj_from_str_listing
+import compile_service
+import profile_store
+import profile_transfer
+from domain_errors import CompileError, ProfileImportError, SaveError
+from profile_store import SaveHooks, SaveTarget, clean_input
+from dsvm_common import make_list_of_ds_line_obj_from_str_listing
 from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, dp_type, duckypad_sync_rtc
 from shared import (
     CHANNELS_PER_EXPANSION_MODULE,
     EXP_BUTTON_START,
     KEY_NAME_MAX_CHAR_PER_LINE,
     MAX_EXPANSION_MODULE_COUNT,
-    MAX_KEY_COUNT,
     MAX_PROFILE_NAME_LEN,
     MECH_OBSW_COUNT,
     ONBOARD_SPARE_GPIO_COUNT,
@@ -26,12 +30,9 @@ from shared import (
     edit_header_button_name,
     ensure_dir,
     ext_lib_path,
-    get_profile_dir,
     hid_dump_path,
     is_expansion_button,
     is_rotary_encoder_button,
-    last_two_levels,
-    make_final_script,
     open_directory_in_file_browser,
     open_discord_link,
     open_dpp_page,
@@ -41,15 +42,10 @@ from shared import (
     open_profile_autoswitcher_url,
     open_tindie_store,
     open_url_safe,
-    profile_info_dot_txt,
     rgb_to_hex,
     script_instruction_click,
-    stdlib_source_tag_NO_SPACE,
     temp_dir_path,
-    unzip_to_own_directory,
-    user_header_dot_txt,
     user_header_source_tag_NO_SPACE,
-    zip_directory,
 )
 from tkinter import (
     DISABLED,
@@ -79,7 +75,6 @@ import hid_op
 import traceback
 import dp20_dumpsd
 from tkinter import font
-import dsvm_preprocessor
 import ds_stdlib
 import darkdetect
 
@@ -326,9 +321,6 @@ def get_monospace_font():
         family = "Courier"
     return (family, 10)
 
-def get_import_name_to_strlist_dict():
-    return {user_header_source_tag_NO_SPACE:this_global_setting.user_header_line_list, stdlib_source_tag_NO_SPACE:this_global_setting.stdlib_line_list}
-
 def reset_key_button_relief():
     for item in key_button_list:
         item.config(borderwidth=1, relief="solid")
@@ -438,27 +430,6 @@ def print_fw_update_label(dp_info_dict):
         dp_fw_update_label.unbind("<Button-1>")
     return this_version
 
-def convert_key_order_dp20_to_dp24(profile_list):
-    for this_profile in profile_list:
-        new_klist = [None] * MAX_KEY_COUNT
-        for this_key in this_profile.keylist:
-            if this_key is None:
-                continue
-            dp24_index = dp20_to_dp24_lookup_0idx.get(this_key.index)
-            if dp24_index is None or dp24_index < 0 or dp24_index >= MAX_KEY_COUNT:
-                continue
-            new_klist[dp24_index] = this_key
-        this_profile.keylist = new_klist
-
-def load_user_header(path, setting_obj):
-    try:
-        with open(path, 'r') as f:
-            cleaned_lines = [line.rstrip('\r\n') for line in f]
-        setting_obj.user_header_line_list = cleaned_lines
-    except Exception as e:
-        print(f"load_user_header: {e}")
-        return
-
 def select_root_folder(root_path=None, is_dir_for_dp24=None):
     global profile_list
     global dp_root_folder_path
@@ -481,12 +452,11 @@ def select_root_folder(root_path=None, is_dir_for_dp24=None):
 
     dp_root_folder_path = root_path
     dp_root_folder_display.set("Selected: " + root_path)
-    profile_list = duck_objs.build_profile(root_path)
-    user_header_file_path = os.path.join(root_path, user_header_dot_txt)
-    load_user_header(user_header_file_path, this_global_setting)
-
-    if is_dir_for_dp24 is False:
-        convert_key_order_dp20_to_dp24(profile_list)
+    loaded = profile_store.load_tree(root_path, is_dir_for_dp24=is_dir_for_dp24)
+    profile_list = loaded.profiles
+    # B16: an unreadable user_header.txt keeps the previous header.
+    if loaded.user_header is not None:
+        this_global_setting.user_header_line_list = loaded.user_header
 
     ui_reset()
     update_profile_display()
@@ -835,18 +805,6 @@ def kd_color_click(event):
     profile_list[selection[0]].kd_color = result
     update_profile_display()
 
-invalid_filename_characters = ['<', '>', ':', '"', '/', '\\', '|', '?', '*']
-
-def clean_input(str_input, len_limit=None, is_filename=True):
-    result = ''.join([x for x in str_input if 32 <= ord(x) <= 126 and x not in invalid_filename_characters])
-    if is_filename is False:
-        result = ''.join([x for x in str_input if 32 <= ord(x) <= 126])
-    while('  ' in result):
-        result = result.replace('  ', ' ')
-    if len_limit is not None:
-        result = result[:len_limit]
-    return result.strip()
-
 def profile_add_click():
     global profile_list
     if len(profile_list) >= duck_objs.MAX_PROFILE_COUNT:
@@ -922,169 +880,32 @@ def profile_rename_click():
     profile_list[selection[0]].name = answer
     update_profile_display()
 
-dp24_to_dp20_lookup_1idx = {1:1, 2:2, 3:3, 5:4, 6:5, 7:6, 9:7, 10:8, 11:9, 13:10, 14:11, 15:12, 17:13, 18:14, 19:15}
-dp20_to_dp24_lookup_0idx = {0:0, 1:1, 2:2, 3:4, 4:5, 5:6, 6:8, 7:9, 8:10, 9:12, 10:13, 11:14, 12:16, 13:17, 14:18}
-
-def get_appropriate_key_index(key_index, dp_type_obj):
-    if dp_type_obj.device_type == dp_type_obj.dp24:
-        return key_index
-    return dp24_to_dp20_lookup_1idx.get(key_index)
-
-def validate_data_objs(save_path):
-    # update path and indexs of profile and keys
-    for this_profile in profile_list:
-        this_profile.path = os.path.join(save_path, f"profile_{this_profile.name}")
-        for key_index, this_key in enumerate(this_profile.keylist):
-            if this_key is None:
-                continue
-            if this_key.script is None:
-                this_key.script = ""
-            if this_key.script_on_release is None:
-                this_key.script_on_release = ""
-            this_key.index = key_index + 1
-
-def compile_all_scripts():
-    try:
-        for this_profile in profile_list:
-            for this_key in this_profile.keylist:
-                if this_key is None:
-                    continue
-                text_list = make_final_script(this_key, this_key.script.lstrip(" \t").split('\n'))
-                obj_list = make_list_of_ds_line_obj_from_str_listing(text_list)
-
-                import_to_lineobj_dict = dsvm_preprocessor.preprocess_import_str_dict(get_import_name_to_strlist_dict())
-                comp_result = dsvm_make_bytecode.make_dsb_with_exception(obj_list, import_name_to_line_obj_dict=import_to_lineobj_dict)
-                if comp_result.is_success is False:
-                    raise ValueError("Compile failed")
-                this_key.binary_array = comp_result.bin_array
-                if len(this_key.script_on_release.lstrip(" \t")) > 0:
-                    tl_or = make_final_script(this_key, this_key.script_on_release.lstrip(" \t").split('\n'))
-                    ol_or = make_list_of_ds_line_obj_from_str_listing(tl_or)
-                    comp_result = dsvm_make_bytecode.make_dsb_with_exception(ol_or, import_name_to_line_obj_dict=import_to_lineobj_dict)
-                    if comp_result.is_success is False:
-                        raise ValueError("Compile failed")
-                    this_key.binary_array_on_release = comp_result.bin_array
-                if len(this_key.binary_array) >= MAX_BIN_SIZE or (this_key.binary_array_on_release is not None and len(this_key.binary_array_on_release) >= MAX_BIN_SIZE):
-                    messagebox.showerror("Error", f'Script size too large!\n\nProfile: {this_profile.name}\nKey: {this_key.name}')
-                    return False
-        return True
-    except Exception as e:
-        error_msg = f"ERROR on Profile [{this_profile.name}] Key [{this_key.name}]:\n-------\n{e}"
-        # error_msg += str(traceback.format_exc())
-        messagebox.showerror("Error", error_msg)
-    return False
-
-def save_everything(save_path, dp_obj):
-    if compile_all_scripts() is False:
-        return False
-    dp_root_folder_display.set("Saving...")
+def _show_save_status(message: str) -> None:
+    dp_root_folder_display.set(message)
     root.update()
+
+# The 50 ms pause after each profile folder is kept from the original save loop.
+SAVE_HOOKS = SaveHooks(status=_show_save_status, after_mkdir=lambda: time.sleep(0.05))
+
+def save_everything(save_path: str, dp_obj: dp_type) -> bool:
     try:
-        validate_data_objs(save_path)
-        ensure_dir(save_path)
+        compile_service.compile_all_scripts(profile_list, this_global_setting)
+    except CompileError as e:
+        messagebox.showerror('Error', str(e))
+        return False
+    dp_root_folder_display.set('Saving...')
+    root.update()
+    target = SaveTarget(save_path=save_path, device_type=dp_obj.device_type)
+    try:
+        profile_store.write_profile_tree(profile_list, this_global_setting, target, SAVE_HOOKS)
+    except SaveError as e:
+        messagebox.showerror('Error', str(e))
+        dp_root_folder_display.set('Save FAILED!')
+        return False
+    return True
 
-        pf_info_file_path = os.path.join(save_path, profile_info_dot_txt)
-        pf_info_file = open(pf_info_file_path, "w")
-        for index, this_profile in enumerate(profile_list):
-            pf_info_file.write(f"{index+1} {this_profile.name}\n")
-        pf_info_file.close()
-
-        user_header_file_path = os.path.join(save_path, user_header_dot_txt)
-        print("user_header_file_path:", user_header_file_path)
-        if len(this_global_setting.user_header_line_list):
-            user_header_file = open(user_header_file_path, "w")
-            user_header_file.writelines((line + '\n' for line in this_global_setting.user_header_line_list))
-            user_header_file.close()
-        else:
-            delete_path(user_header_file_path)
-
-        for this_profile in profile_list:
-            os.mkdir(this_profile.path)
-            time.sleep(0.05)
-
-            config_file = open(os.path.join(this_profile.path, 'config.txt'), 'w', encoding='utf8', newline='')
-            for this_key in this_profile.keylist:
-                if this_key is None:
-                    continue
-                correct_index = get_appropriate_key_index(this_key.index, dp_obj)
-                if correct_index is None:
-                    continue
-                config_file.write(f"z{correct_index} {this_key.name}\n")
-                if this_key.name_line2 is not None and len(this_key.name_line2) > 0:
-                    config_file.write(f"x{correct_index} {this_key.name_line2}\n")
-                if this_key.allow_abort:
-                    config_file.write(f"ab {correct_index}\n")
-                if this_key.dont_repeat:
-                    config_file.write(f"dr {correct_index}\n")
-
-            config_file.write('BG_COLOR %d %d %d\n' % (this_profile.bg_color))
-            if this_profile.kd_color is not None:
-                config_file.write('KEYDOWN_COLOR %d %d %d\n' % (this_profile.kd_color))
-            if this_profile.dim_unused is False:
-                config_file.write('DIM_UNUSED_KEYS 0\n')
-            if this_profile.is_landscape:
-                config_file.write('IS_LANDSCAPE 1\n')
-            if this_profile.is_upper_re_halfstep:
-                config_file.write('UPPER_HS 1\n')
-            if this_profile.is_lower_re_halfstep:
-                config_file.write('LOWER_HS 1\n')
-            for this_key in this_profile.keylist:
-                if this_key is None:
-                    continue
-                correct_index = get_appropriate_key_index(this_key.index, dp_obj)
-                if correct_index is None:
-                    continue
-                this_key.path = os.path.join(this_profile.path, f'key{correct_index}.txt')
-                this_key.path_on_release = os.path.join(this_profile.path, f'key{correct_index}-release.txt')
-                # newline='' is important, it forces python to not write \r, only \n
-                # otherwise it will read back as double \n
-                with open(this_key.path, 'w', encoding='utf8', newline='') as key_file:
-                    status_message = f"Writing {last_two_levels(this_key.path)}..."
-                    print(status_message)
-                    dp_root_folder_display.set(status_message)
-                    root.update()
-                    key_file.write(this_key.script)
-                
-                if this_key.path_on_release is not None and len(this_key.script_on_release) > 0:
-                    with open(this_key.path_on_release, 'w', encoding='utf8', newline='') as key_file:
-                        status_message = f"Writing {last_two_levels(this_key.path_on_release)}..."
-                        print(status_message)
-                        dp_root_folder_display.set(status_message)
-                        root.update()
-                        key_file.write(this_key.script_on_release)
-
-                dsb_path = this_key.path
-                pre, ext = os.path.splitext(dsb_path)
-                dsb_path = pre + '.dsb'
-                dsb_path_onrelease = pre + "-release.dsb"
-
-                with open(dsb_path, 'wb') as dsb_file:
-                    status_message = f"Writing {last_two_levels(dsb_path)}..."
-                    print(status_message)
-                    dp_root_folder_display.set(status_message)
-                    root.update()
-                    dsb_file.write(this_key.binary_array)
-                if this_key.binary_array_on_release is not None:
-                    with open(dsb_path_onrelease, 'wb') as dsb_file:
-                        status_message = f"Writing {last_two_levels(dsb_path_onrelease)}..."
-                        print(status_message)
-                        dp_root_folder_display.set(status_message)
-                        root.update()
-                        dsb_file.write(this_key.binary_array_on_release)
-                if this_key.color is not None:
-                    config_file.write('SWCOLOR_%d %d %d %d\n' % (correct_index, this_key.color[0], this_key.color[1], this_key.color[2]))
-            config_file.close()
-        return True
-    except Exception as e:
-        error_msg = f"Save Failed:\n\n{e}"
-        messagebox.showerror("Error", error_msg)
-        dp_root_folder_display.set("Save FAILED!")
-    return False
-
-def make_backup_dir_name():
-    if THIS_DUCKYPAD.device_type == THIS_DUCKYPAD.dp24:
-        return 'duckyPad_Pro_backup_' + datetime.now().strftime("%Y-%m-%dT%H-%M-%S")
-    return 'duckyPad_backup_' + datetime.now().strftime("%Y-%m-%dT%H-%M-%S")
+def make_backup_dir_name() -> str:
+    return profile_store.make_backup_dir_name(THIS_DUCKYPAD.device_type, datetime.now().astimezone())
 
 def save_click():
     this_backup_path = os.path.join(backup_path, make_backup_dir_name())
@@ -1933,7 +1754,7 @@ def check_syntax(force=False):
     if force is False and program_listing == last_check_syntax_listing:
         # print("check_syntax: same")
         return
-    import_to_lineobj_dict = dsvm_preprocessor.preprocess_import_str_dict(get_import_name_to_strlist_dict())
+    import_to_lineobj_dict = compile_service.build_import_dict(this_global_setting)
     last_check_syntax_listing = program_listing.copy()
     ds_line_obj_list = make_list_of_ds_line_obj_from_str_listing(program_listing)
     comp_result = dsvm_make_bytecode.make_dsb_no_exception(ds_line_obj_list, import_name_to_line_obj_dict=import_to_lineobj_dict)
@@ -1983,16 +1804,9 @@ def import_profile_click():
     if file_path == '':
         return
     try:
-        unzip_to_own_directory(file_path, temp_dir_path)
-        profile_dir = get_profile_dir(temp_dir_path)
-        if profile_dir is None:
-            raise ValueError("Profile not found")
-    except Exception as e:
-        messagebox.showerror("Error", f"Import Failed:\n\n{str(e)}")
-        return
-    this_profile = duck_objs.import_profile_single(profile_dir)
-    if this_profile.name is None:
-        messagebox.showerror("Error", f"Invalid Profile")
+        this_profile = profile_transfer.import_profile_zip(file_path, temp_dir_path)
+    except ProfileImportError as e:
+        messagebox.showerror('Error', str(e))
         return
     profile_list.append(this_profile)
     update_profile_display()
@@ -2004,17 +1818,6 @@ def save_profile_to_temp_dir(dp_obj):
         return False
     dp_root_folder_display.set("Done!")
     return True
-
-def zip_profiles(selection_list, output_dir):
-    if len(selection_list) == 0:
-        return
-    for pfidx in selection_list:
-        if pfidx < 0 or pfidx >= len(profile_list):
-            continue
-        this_profile = profile_list[pfidx]
-        zip_filename = f"duckyPad_Profile_{this_profile.name}.zip"
-        full_output_dir = os.path.join(output_dir, zip_filename)
-        zip_directory(this_profile.path, full_output_dir)
 
 def export_profile_click():
     pf_select_window = Toplevel(root)
@@ -2042,7 +1845,7 @@ def export_profile_click():
         temp_dp = dp_type()
         temp_dp.device_type = temp_dp.dp24
         if save_profile_to_temp_dir(temp_dp):
-            zip_profiles(selected_profiles, zip_output_dir)
+            profile_transfer.zip_profiles(profile_list, selected_profiles, zip_output_dir)
             if messagebox.askyesno("Info", "Export Complete!\n\nFeel Free to Share Them!\n\nSee the Files?"):
                 open_directory_in_file_browser(zip_output_dir)
         

@@ -19,17 +19,20 @@ from legacy_oracle import OracleError, TextPlatform, load_root_folder, make_dp_t
 
 import ds_stdlib
 import duck_objs
+from domain_errors import DuckypadError
 from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 
 
 __all__ = [
     'GOLDENS',
+    'ORACLE',
     'PLATFORMS',
     'POSIX_UTF8',
     'TARGETS',
     'TREES',
     'TREE_SOURCES',
     'WINDOWS_CP1252',
+    'Implementation',
     'SaveCase',
     'check_golden',
     'error_snapshot',
@@ -159,13 +162,38 @@ def make_setting(header: Sequence[str] = ()) -> duck_objs.dp_global_settings:
     return duck_objs.dp_global_settings(user_header_line_list=list(header), stdlib_line_list=list(STDLIB_LINES))
 
 
+LoadFn = Callable[[str, bool, duck_objs.dp_global_settings, TextPlatform], list[duck_objs.dp_profile]]
+SaveFn = Callable[[Sequence[duck_objs.dp_profile], str, int, duck_objs.dp_global_settings, TextPlatform], None]
+
+
+def _oracle_save(
+    profiles: Sequence[duck_objs.dp_profile],
+    save_path: str,
+    device_type: int,
+    setting: duck_objs.dp_global_settings,
+    platform: TextPlatform,
+) -> None:
+    save_everything(profiles, save_path, make_dp_type(device_type), setting, platform)
+
+
+@dataclass(frozen=True)
+class Implementation:
+    """A load + save pair: the legacy oracle or the real src services."""
+
+    load: LoadFn
+    save: SaveFn
+
+
+ORACLE = Implementation(load=load_root_folder, save=_oracle_save)
+
+
 def load_tree(
-    root: Path, is_dir_for_dp24: bool, platform: TextPlatform = POSIX_UTF8
+    root: Path, is_dir_for_dp24: bool, platform: TextPlatform = POSIX_UTF8, impl: Implementation = ORACLE
 ) -> tuple[list[duck_objs.dp_profile], duck_objs.dp_global_settings]:
     """Load a folder the way Connect / local-folder select does."""
     setting = make_setting()
     with locale_encoding(platform):
-        profiles = load_root_folder(str(root), is_dir_for_dp24, setting, platform)
+        profiles = impl.load(str(root), is_dir_for_dp24, setting, platform)
     return profiles, setting
 
 
@@ -278,18 +306,17 @@ class SaveCase:
         return f'save/{self.tree}__{self.target}__{self.platform_name}.json'
 
 
-def save_case_snapshot(case: SaveCase, out_dir: Path) -> dict[str, object]:
-    """Load ``case.tree``, save it with the oracle into ``out_dir``, snapshot both.
+def save_case_snapshot(case: SaveCase, out_dir: Path, impl: Implementation = ORACLE) -> dict[str, object]:
+    """Load ``case.tree``, save it with ``impl`` into ``out_dir``, snapshot both.
 
     For the ``native`` platform the two files written with the platform newline
     are folded to LF, so the result is comparable with the ``posix_utf8`` golden.
     """
     platform = PLATFORMS[case.platform_name]
-    profiles, setting = load_tree(TREES / case.tree, TREE_SOURCES[case.tree], platform)
-    dp_obj = make_dp_type(TARGETS[case.target])
+    profiles, setting = load_tree(TREES / case.tree, TREE_SOURCES[case.tree], platform, impl)
     try:
-        save_everything(profiles, str(out_dir), dp_obj, setting, platform)
-    except OracleError as e:
+        impl.save(profiles, str(out_dir), TARGETS[case.target], setting, platform)
+    except (OracleError, DuckypadError) as e:
         return {'error': error_snapshot(e, out_dir), 'files': tree_snapshot(out_dir) if out_dir.exists() else None}
     newline_files = PLATFORM_NEWLINE_FILES if case.platform_name == 'native' else ()
     return {
