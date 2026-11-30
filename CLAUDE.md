@@ -2,6 +2,14 @@
 
 Fork `msetsma/duckyPad-Configurator` (git remote `origin`) of `duckyPad/duckyPad-Configurator` (git remote `upstream`, author dekuNukem). Push work to `origin`, never to `upstream`. The owner uses a **duckyPad Pro** and wants to improve this codebase. Read `docs/README.md` first; it indexes the full audit.
 
+## Project goals (owner's constraints)
+
+1. Keep every existing feature working: duckyPad 2020 (HID path) and Pro (MSC path), local-folder mode, backups, import/export, user header, stdlib, encoders, expansion modules, update checks.
+2. Keep every supported platform: Windows, macOS, Linux, including the PyInstaller builds.
+3. Improve code quality and fix bugs first. Add new features only after the codebase is in good shape.
+
+Behaviour changes are allowed only as deliberate bug fixes that are listed in `docs/tech-debt.md` and covered by tests. Do not remove or narrow a feature or platform to simplify a refactor.
+
 ## What this is
 
 A single-process Python 3 / Tkinter app that edits macro profiles for duckyPad 2020 (15 keys, HID-only) and duckyPad Pro (20 keys, 2 encoders, expansion modules, USB mass storage). On Save it compiles every key's duckyScript to DSVM bytecode (`.dsb`), writes a timestamped backup tree to app data, MD5-diffs that tree against the device, and applies the differences (Pro: file copy to the mounted drive; 2020: HID file commands; local folder: file copy).
