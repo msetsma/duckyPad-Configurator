@@ -265,7 +265,7 @@ Builtins with no return value get a trailing `PUSH0` so every call leaves one va
 - Expressions: post-order, right operand pushed before left (`dsvm_myast.py:66-85`).
 - Constants: smallest of PUSHC8/16/32; a one-character string with code <= 0xFF becomes its ordinal.
 - IF: test, `BRZ skip`, body, [`JMP end`, `NOP If_skip@N`, else body], `NOP If_end@N`. N = original DS line number.
-- WHILE: `NOP While_start@N`, test, `BRZ While_end@N`, body, `JMP start`, `NOP While_end@N`. `CONTINUE` = `JMP start`, `LBREAK` = `JMP end`, using `ctx_dict['while_start_label'/'while_end_label']` (`dsvm_make_bytecode.py:241-249`).
+- WHILE: `NOP While_start@N`, test, `BRZ While_end@N`, body, `JMP start`, `NOP While_end@N`. `CONTINUE` = `JMP start`, `LBREAK` = `JMP end`, using `ctx_dict['while_start_label'/'while_end_label']` (`dsvm_make_bytecode.py:241-249`). `postorder_walk` restores the enclosing loop's labels after a `WHILE` body, so a `CONTINUE`/`LBREAK` after a nested loop targets its own loop (B1, fixed in step 2).
 - Functions: `NOP func_<name>`, `ALLOC <locals>`, body, then `PUSH0; RET argc` if the last instruction is not RET.
 - Root code, then `HALT`, then each function in definition order.
 - `compile_to_bin`: assign addresses (root first), map NOP labels to addresses, resolve string payloads that are labels to addresses, ALLOC to local count, PUSHI/POPI to absolute addresses, PUSHR/POPR to FP offsets; append de-duplicated strings after the code; PUSHSTR -> PUSHC16.
@@ -325,7 +325,7 @@ See [tech-debt.md](tech-debt.md) for full detail. Summary:
 
 | Defect | Where |
 |---|---|
-| `LBREAK`/`CONTINUE` after a nested `WHILE` jump to the inner loop's labels (labels are not saved/restored), producing wrong control flow or an infinite loop. Verified: an outer-loop `LBREAK` after an inner `WHILE` compiled to `JMP While_end@<inner>`, which re-enters the outer body forever | `dsvm_myast.py:135-146` |
+| `LBREAK`/`CONTINUE` after a nested `WHILE` jump to the inner loop's labels (labels are not saved/restored), producing wrong control flow or an infinite loop. Verified: an outer-loop `LBREAK` after an inner `WHILE` compiled to `JMP While_end@<inner>`, which re-enters the outer body forever. **Fixed in step 2 (B1):** the labels are saved and restored around the loop body | `dsvm_myast.py:135-146` |
 | Constant `%` crashes (`math` not imported) | `dsvm_optimizer.py:72-73` |
 | Inserted `pass` lines get the parent's `py_lnum_sf1` but shift Python line numbers, so later AST `lineno` values map to the wrong DS line (labels can collide or become `@None`; assembly comments are attributed to the wrong line, which was observed in the nested-WHILE test above) | `dsvm_ds2py.py:28-56,128-134` |
 | Import line objects are mutated in place (sign flip, `VAR` stripping, `_DSVM_DUMMY` prefix, operator and DEFINE rewriting). Reusing one import dict for two compiles breaks the second. Verified: a header with `VAR g = 1` compiles once, then fails with `Unknown symbol "g"` (reported at a *positive* line, because the sign flipped back). `compile_all_scripts` does this for every key that has an on-release script | `dsvm_make_bytecode.py:572-577,584`, `dsvm_ds2py.py:62-68,131`, `duckypad_config.py:895-903` |
