@@ -992,6 +992,9 @@ def save_click():
         file_sync.duckypad_file_sync(
             dp_root_folder_path, this_backup_path, THIS_DUCKYPAD, show_device_progress, protected
         )
+        # The device now holds the model's version of any skipped file the sync
+        # wrote over, so a later Save may delete it like any model file.
+        skipped_on_load.synced(this_backup_path)
         if THIS_DUCKYPAD.connection_type == THIS_DUCKYPAD.usbmsc:
             dp_root_folder_display.set("Ejecting...")
             root.update()

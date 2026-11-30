@@ -52,6 +52,7 @@ class SkippedOnLoad:
 
     The GUI keeps one of these. Each load replaces the report; the first Save
     after a load that skipped anything takes the notice text, later Saves get ''.
+    Each finished sync releases the skipped files it wrote over (``synced``).
     """
 
     def __init__(self) -> None:
@@ -67,6 +68,14 @@ class SkippedOnLoad:
         """Record a new load's ``report``; its notice is owed if it skipped anything."""
         self._report = report
         self._notice_pending = not report.is_empty
+
+    def synced(self, model_root: str) -> None:
+        """Record a finished sync from the model tree at ``model_root``.
+
+        Skipped files the sync wrote over are no longer protected
+        (``LoadReport.released_by``). Whether the notice is owed is unchanged.
+        """
+        self._report = self._report.released_by(model_root)
 
     def take_notice(self) -> str:
         """The notice text the first time after a load that skipped anything, else ''."""

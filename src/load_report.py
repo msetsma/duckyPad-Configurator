@@ -18,7 +18,7 @@ Paths are POSIX, relative to the tree root (``profile_X/key3.txt``).
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
 
@@ -83,6 +83,19 @@ class LoadReport:
     def is_empty(self) -> bool:
         """True when the load skipped nothing."""
         return not self.skipped and not self.lost_lines
+
+    def released_by(self, model_root: str) -> 'LoadReport':
+        """A copy without the skipped files that the model tree at ``model_root`` also holds.
+
+        After a sync from that tree the device holds the model's version of
+        such a file: the unread original is gone, so the path is no longer
+        protected and a later Save may delete it (a key added in a slot that
+        had an orphan file, then removed again). Folders stay protected: their
+        other unread files are still on the device. Lost lines are kept.
+        """
+        root = Path(model_root)
+        kept = tuple(item for item in self.skipped if not (root / item.path).is_file())
+        return replace(self, skipped=kept)
 
 
 def _is_key_loaded(profile: dp_profile, key_number: int, *, is_dir_for_dp24: bool) -> bool:

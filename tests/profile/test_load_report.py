@@ -225,3 +225,19 @@ def test_notice_is_owed_once_per_load() -> None:
     assert state.take_notice() != ''
     state.loaded(LoadReport())
     assert state.take_notice() == ''
+
+
+def test_save_releases_files_the_model_wrote_but_keeps_the_notice_state(tmp_path: Path) -> None:
+    state = load_notice.SkippedOnLoad()
+    report = LoadReport(
+        skipped=(
+            SkippedPath('profile_A/key3.txt', SkipReason.KEY_NOT_LOADED),
+            SkippedPath('profile_A/key3-release.txt', SkipReason.KEY_NOT_LOADED),
+        )
+    )
+    state.loaded(report)
+    backup = _write(tmp_path / 'backup', {'profile_A/key3.txt': 'STRING mine\n'})
+    state.synced(str(backup))
+    assert state.report.protected_paths == {'profile_A/key3-release.txt'}
+    # The notice is still owed: a save without one (the GUI takes it first) does not use it up.
+    assert state.take_notice() != ''

@@ -125,3 +125,37 @@ def test_failed_backup_shows_no_notice_and_keeps_it_owed(tmp_path: Path) -> None
     assert gui.warnings == []
     assert gui.synced == []
     assert glue.skipped_on_load.take_notice() != ''
+
+
+def _write_key3(path: str, device: object) -> bool:
+    del device
+    target = Path(path) / 'profile_Orphans' / 'key3.txt'
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b'STRING mine\n')
+    return True
+
+
+def test_save_releases_skipped_files_the_sync_wrote_over(tmp_path: Path) -> None:
+    gui = SaveGui()
+    glue = _prepare(tmp_path, gui, 'usbmsc', 'orphan_keys')
+    before = glue.skipped_on_load.report.protected_paths
+    assert 'profile_Orphans/key3.txt' in before
+    vars(glue).update(save_everything=_write_key3)
+    glue.save_click()
+    assert gui.synced == [before]
+    assert glue.skipped_on_load.report.protected_paths == before - {'profile_Orphans/key3.txt'}
+
+
+def test_failed_sync_releases_nothing(tmp_path: Path) -> None:
+    gui = SaveGui()
+    glue = _prepare(tmp_path, gui, 'usbmsc', 'orphan_keys')
+    before = glue.skipped_on_load.report.protected_paths
+
+    def failing_sync(*args: object) -> None:
+        del args
+        raise OSError('drive gone')
+
+    vars(glue).update(save_everything=_write_key3, file_sync=SimpleNamespace(duckypad_file_sync=failing_sync))
+    glue.save_click()
+    assert glue.skipped_on_load.report.protected_paths == before
+    assert gui.calls[-1] == 'info:drive gone'

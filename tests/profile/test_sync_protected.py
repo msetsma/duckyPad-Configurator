@@ -22,6 +22,7 @@ from sync.sync_helpers import CASES, CasePaths, assert_golden, canonical_ops, co
 import duck_objs
 import file_sync
 import hid_common
+import load_report
 import profile_store
 import sync_exec
 import sync_plan
@@ -222,3 +223,66 @@ def test_refresh_hid_mirror_without_protected_is_a_copy(tmp_path: Path) -> None:
     backup = _write(tmp_path / 'backup', BASE)
     file_sync.refresh_hid_mirror(str(mirror), str(backup))
     assert snapshot_tree(mirror) == snapshot_tree(backup)
+
+
+# ---------------------------------------------------------------- released after a save
+
+ORPHAN_DEVICE = {
+    **BASE,
+    'profile_A/key3.txt': b'STRING orphan\n',
+    'profile_A/key3-release.txt': b'STRING orphan release\n',
+}
+
+
+def _set_key3(profiles: list[duck_objs.dp_profile], script: str | None) -> None:
+    profile = profiles[0]
+    if script is None:
+        profile.keylist[2] = None
+        return
+    key = duck_objs.dp_key()
+    key.index = 2
+    key.name = 'mine'
+    key.script = script
+    profile.keylist[2] = key
+
+
+def _save_sync(profiles: list[duck_objs.dp_profile], device: Path, backup: Path, protected: frozenset[str]) -> None:
+    service_save(profiles, str(backup), DP_MODEL_DUCKYPAD_PRO, make_setting())
+    dp = hid_common.dp_type()
+    dp.connection_type = dp.usbmsc
+    file_sync.duckypad_file_sync(str(device), str(backup), dp, protected=protected)
+
+
+def test_file_the_model_wrote_over_is_released_after_the_save(tmp_path: Path) -> None:
+    """A key added in a slot with an orphan file, saved, then removed again: its files go.
+
+    The first save wrote the model's key3.txt over the orphan, so the orphan is
+    gone already; keeping the path protected would keep a key the user removed.
+    The orphan release file the model never wrote stays protected.
+    """
+    device = _write(tmp_path / 'device', ORPHAN_DEVICE)
+    loaded = profile_store.load_tree(str(device), is_dir_for_dp24=True)
+    assert loaded.report.protected_paths == {'profile_A/key3.txt', 'profile_A/key3-release.txt'}
+    _set_key3(loaded.profiles, 'STRING mine\n')
+    _save_sync(loaded.profiles, device, tmp_path / 'b1', loaded.report.protected_paths)
+    assert (device / 'profile_A/key3.txt').read_bytes() == b'STRING mine\n'
+    after_save = loaded.report.released_by(str(tmp_path / 'b1'))
+    assert after_save.protected_paths == {'profile_A/key3-release.txt'}
+    assert after_save.lost_lines == loaded.report.lost_lines
+    _set_key3(loaded.profiles, None)
+    _save_sync(loaded.profiles, device, tmp_path / 'b2', after_save.protected_paths)
+    assert not (device / 'profile_A/key3.txt').exists()
+    assert not (device / 'profile_A/key3.dsb').exists()
+    assert (device / 'profile_A/key3-release.txt').read_bytes() == b'STRING orphan release\n'
+
+
+def test_protected_folder_is_not_released_by_a_model_folder_of_that_name(tmp_path: Path) -> None:
+    """Only files are released: an unlisted folder keeps its unread files even when the model writes into it."""
+    backup = _write(tmp_path / 'backup', {'profile_B/key1.txt': b'new'})
+    report = load_report.LoadReport(
+        skipped=(
+            load_report.SkippedPath('profile_B', load_report.SkipReason.UNLISTED_PROFILE),
+            load_report.SkippedPath('key9.txt', load_report.SkipReason.UNRECOGNIZED),
+        )
+    )
+    assert report.released_by(str(backup)) == report
