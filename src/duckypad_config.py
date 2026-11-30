@@ -12,6 +12,7 @@ import compile_service
 import connect_prompts
 import connect_state
 import load_notice
+import profile_delete_confirm
 import profile_store
 import profile_transfer
 from domain_errors import CompileError, ProfileImportError, SaveError
@@ -978,6 +979,15 @@ def show_skipped_notice_once() -> None:
     if notice:
         messagebox.showwarning(load_notice.NOTICE_TITLE, notice)
 
+def confirm_profile_deletes(plan: file_sync.SyncPlan) -> bool:
+    """Guardrail: ask before a sync deletes profile folders the device has; True when there are none."""
+    changes = profile_delete_confirm.profile_changes(plan.ops, plan.model_root)
+    if not changes.needs_confirm:
+        return True
+    target = profile_delete_confirm.target_name(THIS_DUCKYPAD)
+    text = profile_delete_confirm.confirm_delete_text(changes, target)
+    return bool(messagebox.askyesno(profile_delete_confirm.CONFIRM_TITLE, text))
+
 def save_click():
     this_backup_path = os.path.join(backup_path, make_backup_dir_name())
     if save_everything(this_backup_path, THIS_DUCKYPAD) is False:
@@ -989,9 +999,12 @@ def save_click():
     try:
         if os.path.isdir(dp_root_folder_path) is False:
             put_duckypad_in_msc_mode_and_get_drive_path(THIS_DUCKYPAD.info_dict)
-        file_sync.duckypad_file_sync(
-            dp_root_folder_path, this_backup_path, THIS_DUCKYPAD, show_device_progress, protected
-        )
+        plan = file_sync.plan_sync(dp_root_folder_path, this_backup_path, protected)
+        # No keeps the new backup and the edits in the app; nothing reaches the device.
+        if not confirm_profile_deletes(plan):
+            dp_root_folder_display.set('Save cancelled')
+            return
+        file_sync.apply_sync(plan, THIS_DUCKYPAD, show_device_progress)
         # The device now holds the model's version of any skipped file the sync
         # wrote over, so a later Save may delete it like any model file.
         skipped_on_load.synced(this_backup_path)

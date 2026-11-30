@@ -27,6 +27,7 @@ MODULES = [
     'connect_prompts',
     'connect_state',
     'load_notice',
+    'profile_delete_confirm',
     'load_report',
     'dsvm_make_bytecode',
 ]

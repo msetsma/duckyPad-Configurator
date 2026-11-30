@@ -5,6 +5,9 @@ Planning is in ``sync_plan`` (pure: two trees -> ops) and execution in
 ``file_sync -> sync_exec -> hid_op`` and ``file_sync -> sync_plan``.
 Progress goes to an optional callback, so nothing here needs Tk.
 
+``plan_sync`` and ``apply_sync`` split the same work in two so Save can show
+the plan's profile deletes before running it (``profile_delete_confirm``).
+
 ``protected`` (B4, fixed in the data-loss pass) is the set of paths the load
 left out (``load_report.LoadReport.protected_paths``); the sync never deletes
 them, on every connection type.
@@ -12,6 +15,7 @@ them, on every connection type.
 
 import shutil
 from collections.abc import Collection
+from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
@@ -19,13 +23,51 @@ import sync_exec
 import sync_plan
 from hid_common import dp_type
 from progress_report import ProgressCallback
-from shared import delete_path
+from shared import delete_path, dp_file_op
 
 
-__all__ = ['duckypad_file_sync', 'duckypad_file_sync_hid', 'refresh_hid_mirror']
+__all__ = ['SyncPlan', 'apply_sync', 'duckypad_file_sync', 'duckypad_file_sync_hid', 'plan_sync', 'refresh_hid_mirror']
 
 _NO_PROTECTED: frozenset[str] = frozenset()
 _OLD_MIRROR_SUFFIX = '_before_save'
+
+
+@dataclass(frozen=True)
+class SyncPlan:
+    """The ops that make ``device_root`` match ``model_root``, planned but not yet run.
+
+    Save plans first so it can ask before deleting profiles (guardrail, data-loss
+    pass), then hands the same plan to ``apply_sync``.
+    """
+
+    device_root: str
+    model_root: str
+    ops: tuple[dp_file_op, ...]
+
+
+def plan_sync(orig_path: str, modified_path: str, protected: Collection[str] = _NO_PROTECTED) -> SyncPlan:
+    """Plan the sync of ``orig_path`` (device, HID mirror or local folder) to ``modified_path``; writes nothing."""
+    ops = sync_plan.get_file_sync_ops(orig_path, modified_path, protected)
+    return SyncPlan(device_root=orig_path, model_root=modified_path, ops=tuple(ops))
+
+
+def _apply_hid(hid_path: bytes, plan: SyncPlan, progress: ProgressCallback | None) -> int | None:
+    """Send ``plan`` over HID; 0 without opening the device when it is empty, else None."""
+    if len(plan.ops) == 0:
+        return 0
+    sync_exec.apply_ops_hid(hid_path, plan.ops, progress)
+    return None
+
+
+def apply_sync(plan: SyncPlan, this_duckypad: dp_type, progress: ProgressCallback | None = None) -> None:
+    """Run ``plan``: HID file commands for a HID-connected duckyPad, else a direct file copy (no progress)."""
+    if this_duckypad.connection_type == this_duckypad.hidmsg:
+        # dp_type.info_dict starts as None and is filled on Connect. cast() is a
+        # no-op, so a missing dict still fails here with TypeError, as before.
+        info_dict = cast('dict[str, bytes]', this_duckypad.info_dict)
+        _apply_hid(info_dict['hid_path'], plan, progress)
+    else:
+        sync_exec.apply_ops_msc(plan.ops)
 
 
 def duckypad_file_sync_hid(
@@ -39,11 +81,7 @@ def duckypad_file_sync_hid(
 
     Returns 0 without opening the device when there is nothing to do, else None.
     """
-    sync_ops = sync_plan.get_file_sync_ops(orig_path, modified_path, protected)
-    if len(sync_ops) == 0:
-        return 0
-    sync_exec.apply_ops_hid(hid_path, sync_ops, progress)
-    return None
+    return _apply_hid(hid_path, plan_sync(orig_path, modified_path, protected), progress)
 
 
 def duckypad_file_sync(
@@ -55,18 +93,11 @@ def duckypad_file_sync(
 ) -> None:
     """Make ``orig_path`` (the device or local folder) match ``modified_path``, keeping ``protected``.
 
-    A HID-connected duckyPad gets the ops over HID; every other connection type
+    ``plan_sync`` then ``apply_sync`` with no question in between. A
+    HID-connected duckyPad gets the ops over HID; every other connection type
     (USB mass storage, local folder) gets a direct file copy, with no progress.
     """
-    if this_duckypad.connection_type == this_duckypad.hidmsg:
-        # dp_type.info_dict starts as None and is filled on Connect. cast() is a
-        # no-op, so a missing dict still fails here with TypeError, as before.
-        info_dict = cast('dict[str, bytes]', this_duckypad.info_dict)
-        hid_path = info_dict['hid_path']
-        duckypad_file_sync_hid(hid_path, orig_path, modified_path, progress, protected)
-    else:
-        sync_ops = sync_plan.get_file_sync_ops(orig_path, modified_path, protected)
-        sync_exec.apply_ops_msc(sync_ops)
+    apply_sync(plan_sync(orig_path, modified_path, protected), this_duckypad, progress)
 
 
 def _copy_missing(source: Path, destination: Path) -> None:

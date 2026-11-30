@@ -18,6 +18,7 @@ import hid_common
 import hid_op
 import sync_plan
 import shared
+import sync_exec
 from sync.sync_helpers import CASES, CasePaths, assert_golden, canonical_ops, copy_case, serialize_op, snapshot_tree
 
 
@@ -83,19 +84,28 @@ def test_msc_sync_file_vs_dir_raises_without_changes(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize('case', ['identical', 'changed_file'])
-def test_hidmsg_delegates_to_hid_sync(case: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_hidmsg_sends_the_plan_over_hid(case: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A HID sync sends the planner's ops (B4: with the protected paths, none here) and no device is opened when empty.
+
+    Since the delete-confirm guardrail, ``duckypad_file_sync`` is ``plan_sync``
+    then ``apply_sync``; the HID branch no longer goes through
+    ``duckypad_file_sync_hid`` but calls the same executor the same way.
+    """
     paths = copy_case(case, tmp_path)
     calls: list[tuple[object, ...]] = []
-
-    def fake_sync(*args: object) -> None:
-        calls.append(args)
-
-    monkeypatch.setattr(file_sync, 'duckypad_file_sync_hid', fake_sync)
+    monkeypatch.setattr(sync_exec, 'apply_ops_hid', lambda *args: calls.append(args))
+    expected = sync_plan.get_file_sync_ops(str(paths.device), str(paths.backup), frozenset())
     before = (snapshot_tree(paths.device), snapshot_tree(paths.backup))
     progress = [].append
     file_sync.duckypad_file_sync(str(paths.device), str(paths.backup), _make_dp('hidmsg'), progress)
-    # B4: the protected paths are passed on (none here).
-    assert calls == [(FAKE_HID_PATH, str(paths.device), str(paths.backup), progress, frozenset())]
+    if expected:
+        assert len(calls) == 1
+        hid_path, ops, sent_progress = calls[0]
+        assert (hid_path, sent_progress) == (FAKE_HID_PATH, progress)
+        assert isinstance(ops, tuple)
+        assert [str(op) for op in ops] == [str(op) for op in expected]
+    else:
+        assert calls == []
     assert (snapshot_tree(paths.device), snapshot_tree(paths.backup)) == before
 
 

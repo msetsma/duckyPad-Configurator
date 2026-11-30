@@ -14,6 +14,7 @@ import pytest
 from gui_glue_extract import load_save_click_module
 from profile_support import TREES
 
+import file_sync
 import load_notice
 import profile_store
 from hid_common import dp_type
@@ -46,11 +47,15 @@ class SaveGui:
     def update(self) -> None:
         return
 
-    def duckypad_file_sync(self, *args: object) -> None:
-        self.calls.append('sync')
-        protected = args[4]
+    def plan_sync(self, orig: str, model: str, protected: frozenset[str]) -> file_sync.SyncPlan:
         assert isinstance(protected, frozenset)
         self.synced.append(protected)
+        # An empty plan deletes no profile, so no confirm dialog.
+        return file_sync.SyncPlan(device_root=orig, model_root=model, ops=())
+
+    def apply_sync(self, plan: file_sync.SyncPlan, device: object, progress: object) -> None:
+        del plan, device, progress
+        self.calls.append('sync')
 
     def refresh_hid_mirror(self, mirror: str, backup: str, protected: frozenset[str]) -> None:
         del mirror, backup
@@ -155,7 +160,9 @@ def test_failed_sync_releases_nothing(tmp_path: Path) -> None:
         del args
         raise OSError('drive gone')
 
-    vars(glue).update(save_everything=_write_key3, file_sync=SimpleNamespace(duckypad_file_sync=failing_sync))
+    vars(glue).update(
+        save_everything=_write_key3, file_sync=SimpleNamespace(plan_sync=gui.plan_sync, apply_sync=failing_sync)
+    )
     glue.save_click()
     assert glue.skipped_on_load.report.protected_paths == before
     assert gui.calls[-1] == 'info:drive gone'
