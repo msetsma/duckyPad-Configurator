@@ -22,6 +22,7 @@ All paths are under `src/` unless noted. Line counts are from `wc -l` on branch 
 | `text_io.py` | 64 | (B54) Profile text I/O: `read_text` (46; UTF-8, fallback `legacy_encoding` 26, universal newlines), `open_text_reader` (51), `open_text_writer` (56) and `write_text` (61) (UTF-8, LF on every OS). | stdlib only |
 | `script_text.py` | 12 | (B48) `is_blank_script`: a script of only whitespace/newlines is empty; used by `compile_service`, `profile_store` and the editor handler. | stdlib only |
 | `progress_report.py` | 19 | (S3) `ProgressCallback = Callable[[str], None]` and `report_progress` (no-op without a callback). | stdlib only |
+| `connect_prompts.py` | 37 | (step 2, B17) Dialog text for Connect when `scan_duckypads()` returns `None`: `scan_failed_text(platform)` (macOS permissions, Linux sudo, otherwise Windows-style hints) and `scan_failed_asks_yes_no(platform)` (macOS only). | stdlib only |
 | `dp20_dumpsd.py` | 145 | duckyPad 2020 SD walk over HID (`HID_COMMAND_DUMP_SD` = 32), single-file read (33 open / 11 read, `hid_dump_file` 42), MD5 cache via `scan_md5` (`dump_sd` 78; takes an optional progress callback since S3). | `hid`, `scan_md5`, `progress_report`, names from `hid_common` and `shared` |
 | `scan_md5.py` | 31 | `{md5: path}` index of the 5 newest (by reverse-sorted name) `duckyPad_backup*` and 5 newest `duckyPad_Pro_backup*` folders (18-30). | `os`, `hashlib` |
 | `check_update.py` | 69 | App and firmware version checks against the GitHub API (2 s timeout for all three checks; the 2020 firmware check, which uses `UPDATE_CHECK_TIMEOUT_S`, had none until step 2, B20). | `json`, `urllib.request`, `hid_common` (`DP_MODEL_*`) |
@@ -123,7 +124,7 @@ Refactor step S1 (import hygiene, commit `7082544`) removed every star import fr
 What is left:
 
 - The vendored compiler still uses star imports: `dsvm_myast.py` uses `@dataclass` (34-50) from `dsvm_common`'s star import (`dsvm_common.py:2`).
-- The legacy modules define no `__all__` (only the new modules from S2/S3 do: `key_layout`, `compile_service`, `profile_store`, `profile_transfer`, `domain_errors`, `sync_plan`, `sync_exec`, `file_sync`, `progress_report`, `text_io`, `script_text`).
+- The legacy modules define no `__all__` (only the new modules from S2/S3 do: `key_layout`, `compile_service`, `profile_store`, `profile_transfer`, `domain_errors`, `sync_plan`, `sync_exec`, `file_sync`, `progress_report`, `text_io`, `script_text`, `connect_prompts`).
 - `HID_COMMAND_*` and `HID_READ_FILE_PATH_SIZE_MAX` still live in `shared.py`, not next to the buffer sizes in `hid_common`.
 - `resources/dumpsd_standalone.py` (dead, not imported) now imports every name it uses explicitly from its owning module (commit `1de2028`).
 

@@ -24,6 +24,7 @@ MODULES = [
     'profile_store',
     'profile_transfer',
     'text_io',
+    'connect_prompts',
     'dsvm_make_bytecode',
 ]
 

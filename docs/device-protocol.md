@@ -232,7 +232,7 @@ sequenceDiagram
 - No retries, no busy handling, write replies ignored.
 - No `try/finally` / context managers around device handles.
 - All on the Tk thread; progress via `root.update()`.
-- Windows: a scan exception (`None`) produces no dialog at all (`duckypad_config.py:548-558` handles only darwin and linux).
+- Windows: a scan exception (`None`) produced no dialog at all (`duckypad_config.py:548-558` handled only darwin and linux). Fixed in step 2 (B17): `connect_prompts` gives every platform a dialog.
 - Sync is not atomic: changed files are deleted before being re-written.
 - `save_click` (`duckypad_config.py:1035-1036`): if `dp_root_folder_path` is no longer a directory (Pro drive gone), it calls `put_duckypad_in_msc_mode_and_get_drive_path` but **discards the returned path**, then syncs to the old path anyway. If the drive comes back under a different mount point the sync fails (caught, shown as a dialog).
 - Pro save order (`duckypad_config.py:1037-1046`): MSC sync, `eject_drive`, then `duckypad_hid_sw_reset(info)` with `[3]=0` (normal reboot). 2020 save: HID sync, then the same reset.

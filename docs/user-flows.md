@@ -2,7 +2,7 @@
 
 All handlers live in `src/duckypad_config.py` unless another file is named. Bare numbers are line numbers in that file. In §1, §2 (heading), §3, §5, §6, §7, §8 and the §10 table they are current for branch `refactor/extract-core` (after refactor steps S1-S3); the remaining bare numbers (§2 error list, §4 edit table and editor gotchas, §9) still cite commit `e8d5d58` and do not match the current file (S1 added about 60 lines at the top, S2/S3 removed about 190 lines from the middle). Everything runs on the Tk main thread.
 
-Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compile_service` (compile), `profile_store` (load, save, backup name), `profile_transfer` (zip import/export), `key_layout` (2020 <-> Pro slots), `sync_plan` / `sync_exec` / `file_sync` (sync) and `progress_report` (progress callback). See [architecture.md](architecture.md) §1-2.
+Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compile_service` (compile), `profile_store` (load, save, backup name), `profile_transfer` (zip import/export), `key_layout` (2020 <-> Pro slots), `sync_plan` / `sync_exec` / `file_sync` (sync) `progress_report` (progress callback) and `connect_prompts` (failed-scan dialog text). See [architecture.md](architecture.md) §1-2.
 
 ## 1. Launch
 
@@ -42,7 +42,7 @@ sequenceDiagram
     HC->>DP: info query (64-byte report, byte0 = 5, byte2 = 0)
     DP-->>HC: status byte2, fw bytes 3-5, model byte6, serial bytes 7-10
     alt None (exception)
-        C->>U: macOS: permissions dialog / Linux: "run me in sudo" / Windows: nothing
+        C->>U: macOS: permissions dialog / Linux: "run me in sudo" / Windows: "couldn't talk to it" (B17 fixed)
     else [] (no device)
         C->>U: "duckyPad not found!" tips, OK -> select_root_folder()
     else 2 or more
@@ -77,7 +77,7 @@ sequenceDiagram
 
 Error and edge handling:
 
-- **Windows scan exception** (`None`): no branch, Connect silently does nothing (548-558).
+- **Windows scan exception** (`None`): until step 2 there was no branch and Connect silently did nothing (B17). Now `connect_prompts.scan_failed_text` gives Windows (and any non-mac, non-Linux platform) an OK/Cancel dialog with hints; OK selects a local folder.
 - **BUSY/ERROR info reply**: any reply whose status byte 2 is not `HID_RESPONSE_OK` is dropped from the list silently (`hid_common.py:56-57`), so the user sees "not found".
 - **Firmware too low / too high**: dialog offering the firmware guide or an app update; Connect then aborts. Unknown model returns `FW_UNKNOWN` with no message and Connect aborts silently (`is_dp_fw_valid`, 516-536; `dpp_is_fw_compatible`, 538-542).
 - **Firmware update label**: `print_fw_update_label` (367-379) calls `check_update.get_firmware_update_status` (2 s timeout for both models, `check_update.UPDATE_CHECK_TIMEOUT_S` for the 2020 check; the 2020 check had no timeout and could freeze the UI until step 2, B20; a timeout shows "Firmware: Unknown"). It runs before the version-window check.

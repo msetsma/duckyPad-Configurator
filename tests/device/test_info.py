@@ -69,7 +69,8 @@ def test_non_ok_info_reply_is_skipped(hid_bus: FakeHidBus, status: int) -> None:
 
 
 def test_scan_returns_none_when_any_path_fails(hid_bus: FakeHidBus) -> None:
-    # B17: one interface that cannot be opened aborts the whole scan with None.
+    # One interface that cannot be opened aborts the whole scan with None; since the B17 fix
+    # Connect shows a dialog for it on every platform (tests/device/test_connect_prompts.py).
     hid_bus.add_device(b'ok', FakeFirmware())
     hid_bus.add_interface(b'unopenable')
     assert hid_common.scan_duckypads() is None

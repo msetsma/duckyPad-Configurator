@@ -9,6 +9,7 @@ import check_update
 import dsvm_make_bytecode
 import file_sync
 import compile_service
+import connect_prompts
 import profile_store
 import profile_transfer
 from domain_errors import CompileError, ProfileImportError, SaveError
@@ -581,15 +582,16 @@ def connect_button_click():
     THIS_DUCKYPAD.connection_type = THIS_DUCKYPAD.local_dir
     all_dp_info_list = hid_op.scan_duckypads()
     if all_dp_info_list is None:
-        if 'darwin' in sys.platform:
-            box_result = messagebox.askyesno("Info", "duckyPad detected, but I need additional permissions!\n\nClick Yes for instructions\n\nClick No to select a folder manually.")
+        # B17 (fixed in step 2): every platform, Windows included, now gets a message.
+        scan_failed_text = connect_prompts.scan_failed_text(sys.platform)
+        if connect_prompts.scan_failed_asks_yes_no(sys.platform):
+            box_result = messagebox.askyesno('Info', scan_failed_text)
             if box_result is True:
                 open_mac_linux_instruction()
             elif box_result is False:
                 select_root_folder()
-        elif 'linux' in sys.platform:
-            if messagebox.askokcancel("Info", "duckyPad detected, but please run me in sudo!\n\nClick OK to select a folder manually."):
-                select_root_folder()
+        elif messagebox.askokcancel('Info', scan_failed_text):
+            select_root_folder()
         return
     elif len(all_dp_info_list) == 0:
         if(messagebox.askokcancel("Info", "duckyPad not found!\n\n* Use Upper USB Port\n\n* Ensure not in Bluetooth Mode\n\n* Try Another Cable\n\n* Try an USB Hub\n\nClick OK to Select a Local Folder") == False):
