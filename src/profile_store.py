@@ -3,6 +3,7 @@
 Writing mirrors the in-memory model to a folder: ``profile_info.txt``,
 ``user_header.txt``, and per profile ``config.txt``, ``key<N>.txt``,
 ``key<N>-release.txt`` and the compiled ``.dsb`` files (docs/data-model.md).
+Text files are UTF-8 with LF line endings on every OS (``text_io``, B54).
 Scripts must be compiled first (``compile_service.compile_all_scripts``).
 UI feedback goes through ``SaveHooks``; failures raise ``SaveError`` with the
 text of the GUI's dialog. Known bugs are preserved and tagged with their
@@ -11,7 +12,7 @@ docs/tech-debt.md IDs.
 
 import logging
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import IO
@@ -22,15 +23,14 @@ from duck_objs import dp_global_settings, dp_key, dp_profile
 from hid_common import DP_MODEL_DUCKYPAD_PRO
 from key_layout import dp20_keylist_to_dp24, get_appropriate_key_index
 from shared import delete_path, ensure_dir, last_two_levels, profile_info_dot_txt, user_header_dot_txt
+from text_io import open_text_reader, open_text_writer, write_text
 
 
 __all__ = [
     'INVALID_FILENAME_CHARACTERS',
-    'NATIVE_TEXT',
     'LoadedTree',
     'SaveHooks',
     'SaveTarget',
-    'TextFormat',
     'clean_input',
     'load_tree',
     'make_backup_dir_name',
@@ -43,21 +43,6 @@ logger = logging.getLogger(__name__)
 
 INVALID_FILENAME_CHARACTERS = frozenset({'<', '>', ':', '"', '/', '\\', '|', '?', '*'})
 BACKUP_TIME_FORMAT = '%Y-%m-%dT%H-%M-%S'
-
-
-@dataclass(frozen=True)
-class TextFormat:
-    """Encoding and newline for the files the app reads/writes with platform defaults.
-
-    ``None`` means whatever ``open()`` picks on this machine, which is what the
-    app has always done for ``profile_info.txt`` and ``user_header.txt``.
-    """
-
-    encoding: str | None = None
-    newline: str | None = None
-
-
-NATIVE_TEXT = TextFormat()
 
 
 def _ignore_status(message: str) -> None:
@@ -82,7 +67,6 @@ class SaveTarget:
 
     save_path: str
     device_type: int
-    text: TextFormat = field(default=NATIVE_TEXT)
 
 
 @dataclass(frozen=True)
@@ -121,10 +105,10 @@ def make_backup_dir_name(device_type: int, now: datetime) -> str:
 # ---------------------------------------------------------------- loading
 
 
-def read_user_header(path: str, text: TextFormat = NATIVE_TEXT) -> list[str] | None:
+def read_user_header(path: str) -> list[str] | None:
     """The lines of ``user_header.txt`` without line endings, or None if it cannot be read."""
     try:
-        with open(path, encoding=text.encoding) as f:
+        with open_text_reader(path) as f:
             return [line.rstrip('\r\n') for line in f]
     except (OSError, ValueError) as e:
         # B16: a missing or unreadable header keeps the previous one.
@@ -132,13 +116,13 @@ def read_user_header(path: str, text: TextFormat = NATIVE_TEXT) -> list[str] | N
         return None
 
 
-def load_tree(root_path: str, *, is_dir_for_dp24: bool, text: TextFormat = NATIVE_TEXT) -> LoadedTree:
+def load_tree(root_path: str, *, is_dir_for_dp24: bool) -> LoadedTree:
     """Load every profile and the user header under ``root_path``.
 
     A tree saved from a duckyPad 2020 is converted to the Pro key layout.
     """
     profiles = duck_objs.build_profile(root_path)
-    user_header = read_user_header(str(Path(root_path) / user_header_dot_txt), text)
+    user_header = read_user_header(str(Path(root_path) / user_header_dot_txt))
     if is_dir_for_dp24 is False:
         # The freshly built profiles are owned here; their key lists are replaced.
         for this_profile in profiles:
@@ -177,16 +161,14 @@ def _fmt_rgb(color: Sequence[int]) -> str:
 
 def _write_profile_info(profiles: Sequence[dp_profile], target: SaveTarget) -> None:
     path = Path(target.save_path) / profile_info_dot_txt
-    with open(path, 'w', encoding=target.text.encoding, newline=target.text.newline) as pf_info_file:
-        # B3: written 1-based, so the 64th profile is "64", which the loader drops.
-        pf_info_file.writelines(f'{index + 1} {this_profile.name}\n' for index, this_profile in enumerate(profiles))
+    # B3: written 1-based, so the 64th profile is "64", which the loader drops.
+    write_text(path, ''.join(f'{index + 1} {this_profile.name}\n' for index, this_profile in enumerate(profiles)))
 
 
 def _write_user_header(setting: dp_global_settings, target: SaveTarget) -> None:
     path = Path(target.save_path) / user_header_dot_txt
     if len(setting.user_header_line_list):
-        with open(path, 'w', encoding=target.text.encoding, newline=target.text.newline) as user_header_file:
-            user_header_file.writelines(line + '\n' for line in setting.user_header_line_list)
+        write_text(path, ''.join(line + '\n' for line in setting.user_header_line_list))
     else:
         delete_path(path)
 
@@ -226,8 +208,8 @@ def _config_profile_lines(this_profile: dp_profile) -> str:
 
 
 def _write_text_lf(path: str, content: str, hooks: SaveHooks) -> None:
-    # newline='' is important: it writes \n only, otherwise it reads back as double \n.
-    with open(path, 'w', encoding='utf8', newline='') as key_file:
+    # \n only: a CRLF would read back as a double \n.
+    with open_text_writer(path) as key_file:
         hooks.status(f'Writing {last_two_levels(path)}...')
         key_file.write(content)
 
@@ -276,7 +258,7 @@ def _write_profile(this_profile: dp_profile, target: SaveTarget, hooks: SaveHook
     hooks.after_mkdir()
     # B22: the GUI left config.txt open on errors; here it is always closed. The
     # write order (key lines, profile lines, then SWCOLOR_ lines) is unchanged.
-    with open(Path(profile_path) / 'config.txt', 'w', encoding='utf8', newline='') as config_file:
+    with open_text_writer(Path(profile_path) / 'config.txt') as config_file:
         config_file.write(_config_key_lines(this_profile, target.device_type))
         config_file.write(_config_profile_lines(this_profile))
         _write_key_files_and_colors(this_profile, profile_path, config_file, target, hooks)

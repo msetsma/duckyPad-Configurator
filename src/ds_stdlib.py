@@ -3,6 +3,7 @@ import time
 import requests
 from enum import IntEnum
 from shared import open_url_safe
+from text_io import write_text
 
 default_stdlib_code = """
 
@@ -65,8 +66,8 @@ def ensure_dpds_stdlib(lib_dir_path):
         timestamp = int(time.time())
         new_filename = f"{std_lib_filename_prefix}_{timestamp}.txt"
         file_path = os.path.join(lib_dir_path, new_filename)
-        with open(file_path, 'w') as f:
-            f.write(default_stdlib_code)
+        # B54: UTF-8 and LF (was the locale encoding and the platform newline).
+        write_text(file_path, default_stdlib_code)
         print(f"Created new stdlib file: {file_path}")
 
 def get_latest_stdlib_lines(lib_dir_path):
@@ -157,8 +158,8 @@ def fetch_update(stdlib_path, force_fetch=False):
         new_filename = f"{std_lib_filename_prefix}_{current_time}.txt"
         new_file_path = os.path.join(stdlib_path, new_filename)
         
-        with open(new_file_path, 'w', encoding='utf-8') as f:
-            f.write(response.text)
+        # B54: written as received (was the platform newline).
+        write_text(new_file_path, response.text)
 
         return stdlib_fetch_result.SUCCESS
 

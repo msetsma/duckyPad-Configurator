@@ -17,16 +17,7 @@ from pathlib import Path
 
 import pytest
 from profile_services import service_save
-from profile_support import (
-    POSIX_UTF8,
-    TARGETS,
-    TREE_SOURCES,
-    TREES,
-    check_golden,
-    load_tree,
-    model_diff,
-    model_snapshot,
-)
+from profile_support import TARGETS, TREE_SOURCES, TREES, check_golden, load_tree, model_diff, model_snapshot
 
 
 CASES = [(tree, target) for tree in TREE_SOURCES for target in TARGETS]
@@ -48,7 +39,7 @@ def _round_trip_diff(tree: str, target: str, out_dir: Path) -> list[str]:
     root = TREES / tree
     profiles, setting = load_tree(root, TREE_SOURCES[tree])
     before = model_snapshot(profiles, setting, root)
-    service_save(profiles, str(out_dir), TARGETS[target], setting, POSIX_UTF8)
+    service_save(profiles, str(out_dir), TARGETS[target], setting)
     reloaded, reloaded_setting = load_tree(out_dir, is_dir_for_dp24=target == 'pro')
     after = model_snapshot(reloaded, reloaded_setting, out_dir)
     return model_diff(before, after)
@@ -66,13 +57,13 @@ def test_second_round_trip_is_stable(tmp_path: Path) -> None:
     """After one save, saving again (Pro) changes nothing in the model."""
     first = tmp_path / 'first'
     profiles, setting = load_tree(TREES / 'pro_typical', is_dir_for_dp24=True)
-    service_save(profiles, str(first), TARGETS['pro'], setting, POSIX_UTF8)
+    service_save(profiles, str(first), TARGETS['pro'], setting)
     assert _round_trip_diff_from(first, tmp_path / 'second') == []
 
 
 def _round_trip_diff_from(root: Path, out_dir: Path) -> list[str]:
     profiles, setting = load_tree(root, is_dir_for_dp24=True)
     before = model_snapshot(profiles, setting, root)
-    service_save(profiles, str(out_dir), TARGETS['pro'], setting, POSIX_UTF8)
+    service_save(profiles, str(out_dir), TARGETS['pro'], setting)
     reloaded, reloaded_setting = load_tree(out_dir, is_dir_for_dp24=True)
     return model_diff(before, model_snapshot(reloaded, reloaded_setting, out_dir))

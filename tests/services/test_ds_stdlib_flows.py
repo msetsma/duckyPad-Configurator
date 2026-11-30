@@ -5,7 +5,6 @@ get_latest_stdlib_lines. The "Update StdLib" button (duckypad_config.py:1191-119
 fetch_update(force_fetch=True), then get_latest_stdlib_lines.
 """
 
-import os
 from pathlib import Path
 
 import pytest
@@ -82,15 +81,12 @@ def test_zero_or_negative_stamp_counts_as_no_cache(tmp_path: Path, monkeypatch: 
     assert sorted(p.name for p in tmp_path.iterdir()) == [f'dpds_stdlib_{NOW}.txt']
 
 
-def test_crlf_download_round_trip_is_platform_dependent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # Not in tech-debt.md: the download is written in text mode, so on Windows
-    # each '\r\n' in response.text becomes '\r\r\n' on disk, and the loader
-    # (universal newlines) then sees an extra blank line after every line.
+def test_crlf_download_round_trip_is_platform_independent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # B54 (fixed): the download used to be written in text mode, so on Windows
+    # each '\r\n' in response.text became '\r\r\n' on disk and the loader saw
+    # an extra blank line after every line. It is now written as received.
     _setup(monkeypatch, NOW, 'A\r\nB\r\n')
     assert ds_stdlib.fetch_update(str(tmp_path), force_fetch=True) == R.SUCCESS
     on_disk = (tmp_path / f'dpds_stdlib_{NOW}.txt').read_bytes()
     lines = ds_stdlib.get_latest_stdlib_lines(str(tmp_path))
-    if os.linesep == '\r\n':
-        assert (on_disk, lines) == (b'A\r\r\nB\r\r\n', ['A', '', 'B', ''])
-    else:
-        assert (on_disk, lines) == (b'A\r\nB\r\n', ['A', 'B'])
+    assert (on_disk, lines) == (b'A\r\nB\r\n', ['A', 'B'])

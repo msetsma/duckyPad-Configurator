@@ -23,6 +23,7 @@ MODULES = [
     'compile_service',
     'profile_store',
     'profile_transfer',
+    'text_io',
     'dsvm_make_bytecode',
 ]
 

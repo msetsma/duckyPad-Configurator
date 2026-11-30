@@ -9,9 +9,9 @@ model after the save. The GUI's glue (``src/duckypad_config.py``, lifted out by
 status text or order is caught too. Import archives and exports work the same
 way (``goldens/import/``, ``goldens/export_selection/``).
 
-The GUI saves with the platform's text defaults, so every case runs with them
-and the two files written with the platform newline are folded to LF; error
-texts go through ``portable_message``. The goldens are the same on every OS.
+Every text file is saved as UTF-8 with LF on every OS (B54), so the files are
+compared byte for byte; error texts go through ``portable_message``. The
+goldens are the same on every OS.
 """
 
 import zipfile
@@ -25,8 +25,6 @@ import pytest
 from gui_glue_extract import GuiStub, install_stubs, load_glue_module
 from profile_services import ExportJob, service_export, service_import, service_load, service_save
 from profile_support import (
-    NATIVE,
-    PLATFORM_NEWLINE_FILES,
     TREE_SOURCES,
     TREES,
     check_golden,
@@ -131,7 +129,7 @@ def _service_save(
     profiles: list[duck_objs.dp_profile], setting: duck_objs.dp_global_settings, out: Path, device: int
 ) -> list[str]:
     try:
-        service_save(profiles, str(out), device, setting, NATIVE)
+        service_save(profiles, str(out), device, setting)
     except DuckypadError as e:
         return [str(e)]
     return []
@@ -150,7 +148,7 @@ def _run(scenario: Scenario, save: SaveFn, work: Path) -> dict[str, object]:
             if key is not None:
                 key.script_on_release = ''
     errors = [portable_message(e, out) for e in save(profiles, setting, out, scenario.device_type)]
-    files = tree_snapshot(out, PLATFORM_NEWLINE_FILES) if out.exists() else None
+    files = tree_snapshot(out) if out.exists() else None
     return {'errors': errors, 'files': files, 'model': model_snapshot(profiles, setting, out)}
 
 
@@ -170,23 +168,19 @@ def _zip_snapshot(zip_path: Path) -> dict[str, object]:
 def _export_outcome(profiles: list[duck_objs.dp_profile], setting: duck_objs.dp_global_settings, work: Path) -> object:
     zips = {p.name: _zip_snapshot(p) for p in sorted((work / 'zips').iterdir())}
     temp = work / 'temp_dir'
-    return {
-        'zips': zips,
-        'temp': tree_snapshot(temp, PLATFORM_NEWLINE_FILES),
-        'model': model_snapshot(profiles, setting, temp),
-    }
+    return {'zips': zips, 'temp': tree_snapshot(temp), 'model': model_snapshot(profiles, setting, temp)}
 
 
 def _load_export_tree(tree: str, work: Path) -> tuple[list[duck_objs.dp_profile], duck_objs.dp_global_settings]:
     (work / 'zips').mkdir(parents=True)
     setting = make_setting()
-    profiles = service_load(str(TREES / tree), TREE_SOURCES[tree], setting, NATIVE)
+    profiles = service_load(str(TREES / tree), TREE_SOURCES[tree], setting)
     return profiles, setting
 
 
 @pytest.mark.parametrize('tree', EXPORT_TREES)
 def test_export_selection_matches_golden(tree: str, tmp_path: Path) -> None:
-    """Out-of-order selection with an out-of-range index, platform text defaults."""
+    """Out-of-order selection with an out-of-range index."""
     profiles, setting = _load_export_tree(tree, tmp_path)
     service_export(profiles, setting, ExportJob(EXPORT_SELECTION, str(tmp_path / 'temp_dir'), str(tmp_path / 'zips')))
     check_golden(f'export_selection/{tree}.json', _export_outcome(profiles, setting, tmp_path))

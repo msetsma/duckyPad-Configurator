@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 from profile_services import ExportJob, service_export, service_import
 from profile_support import (
-    POSIX_UTF8,
     TREE_SOURCES,
     TREES,
     check_golden,
@@ -38,7 +37,7 @@ def _export(tree: str, tmp_path: Path) -> dict[str, object]:
     profiles, setting = load_tree(TREES / tree, TREE_SOURCES[tree])
     job = ExportJob(EXPORT_SELECTIONS[tree], str(tmp_path / 'temp_dir'), str(tmp_path / 'zips'))
     Path(job.output_dir).mkdir()
-    service_export(profiles, setting, job, POSIX_UTF8)
+    service_export(profiles, setting, job)
     zips = {p.name: _zip_snapshot(p) for p in sorted(Path(job.output_dir).iterdir())}
     imported = {}
     for name in zips:
