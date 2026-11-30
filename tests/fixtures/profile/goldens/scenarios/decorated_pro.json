@@ -1,0 +1,126 @@
+{
+  "errors": [],
+  "files": {
+    "dirs": [
+      "profile_Deco"
+    ],
+    "files": {
+      "profile_Deco/config.txt": {
+        "sha256": "c426a3c1ada409ef5dda8f06e413b0d24645d9e67f04475009365add9ea60f5e",
+        "size": 164,
+        "text": "z1 K1\nx1 two\nab 1\ndr 1\nz4 K4\nz21 K21\nBG_COLOR 84 22 180\nKEYDOWN_COLOR 1 2 3\nDIM_UNUSED_KEYS 0\nIS_LANDSCAPE 1\nUPPER_HS 1\nLOWER_HS 1\nSWCOLOR_1 9 8 7\nSWCOLOR_21 4 5 6\n"
+      },
+      "profile_Deco/key1.dsb": {
+        "hex": "ff02000d0430fe0d043cfe011000480b6100",
+        "sha256": "bb1148616bb9267125b78274ae5a9d215ece98c35d35fea0f5fbc06597a8e522",
+        "size": 18
+      },
+      "profile_Deco/key1.txt": {
+        "sha256": "a82e64b6442ed80666c5809e7a77bb5234d8238a042377a629bf451b51fe8257",
+        "size": 9,
+        "text": "STRING a\n"
+      },
+      "profile_Deco/key21.dsb": {
+        "hex": "ff020001400441014004420b",
+        "sha256": "ac3f9a25fde6387fb601aa6cdf449cb6b8828c9fca92c9978194502c951208c0",
+        "size": 12
+      },
+      "profile_Deco/key21.txt": {
+        "sha256": "9ee19c6227a9d40e64445441ff95be95ca30e45abbc11634bfc3c50e7237c5bc",
+        "size": 9,
+        "text": "MK_VOLUP\n"
+      },
+      "profile_Deco/key4.dsb": {
+        "hex": "ff0200010800480b636f6c3400",
+        "sha256": "d322712f30ffe9f8621d720d62d8be8bc61cd38d8c67c050853e9d7acffebc20",
+        "size": 13
+      },
+      "profile_Deco/key4.txt": {
+        "sha256": "4fb2dbca30592887cf152a712dc7f4d4e8e60871c628994b64583aaa109a9083",
+        "size": 12,
+        "text": "STRING col4\n"
+      },
+      "profile_info.txt": {
+        "sha256": "9f02e3c5383c3361245e6bbebe6b8c727e102e08b8dadcd276a618e7b14e4d98",
+        "size": 7,
+        "text": "1 Deco\n"
+      }
+    }
+  },
+  "model": {
+    "profiles": [
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": false,
+        "is_landscape": true,
+        "is_lower_re_halfstep": true,
+        "is_upper_re_halfstep": true,
+        "kd_color": [
+          1,
+          2,
+          3
+        ],
+        "keylist_len": 68,
+        "keys": {
+          "0": {
+            "allow_abort": true,
+            "binary_array": "ff02000d0430fe0d043cfe011000480b6100",
+            "binary_array_on_release": null,
+            "color": [
+              9,
+              8,
+              7
+            ],
+            "dont_repeat": true,
+            "index": 1,
+            "name": "K1",
+            "name_line2": "two",
+            "path": "profile_Deco/key1.txt",
+            "path_on_release": "profile_Deco/key1-release.txt",
+            "script": "STRING a\n",
+            "script_on_release": ""
+          },
+          "20": {
+            "allow_abort": false,
+            "binary_array": "ff020001400441014004420b",
+            "binary_array_on_release": null,
+            "color": [
+              4,
+              5,
+              6
+            ],
+            "dont_repeat": false,
+            "index": 21,
+            "name": "K21",
+            "name_line2": null,
+            "path": "profile_Deco/key21.txt",
+            "path_on_release": "profile_Deco/key21-release.txt",
+            "script": "MK_VOLUP\n",
+            "script_on_release": ""
+          },
+          "3": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b636f6c3400",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 4,
+            "name": "K4",
+            "name_line2": null,
+            "path": "profile_Deco/key4.txt",
+            "path_on_release": "profile_Deco/key4-release.txt",
+            "script": "STRING col4\n",
+            "script_on_release": ""
+          }
+        },
+        "name": "Deco",
+        "path": "profile_Deco"
+      }
+    ],
+    "user_header_line_list": []
+  }
+}

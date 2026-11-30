@@ -7,9 +7,8 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from legacy_oracle import ExportJob, ProfileImportError, export_profiles, import_profile_zip
+from profile_services import ExportJob, service_export, service_import
 from profile_support import (
-    POSIX_UTF8,
     TREE_SOURCES,
     TREES,
     check_golden,
@@ -20,6 +19,8 @@ from profile_support import (
     model_snapshot,
     tree_snapshot,
 )
+
+from domain_errors import ProfileImportError
 
 
 # Tree -> profile indices selected in the export dialog (out-of-range ones are skipped).
@@ -36,12 +37,12 @@ def _export(tree: str, tmp_path: Path) -> dict[str, object]:
     profiles, setting = load_tree(TREES / tree, TREE_SOURCES[tree])
     job = ExportJob(EXPORT_SELECTIONS[tree], str(tmp_path / 'temp_dir'), str(tmp_path / 'zips'))
     Path(job.output_dir).mkdir()
-    export_profiles(profiles, setting, job, POSIX_UTF8)
+    service_export(profiles, setting, job)
     zips = {p.name: _zip_snapshot(p) for p in sorted(Path(job.output_dir).iterdir())}
     imported = {}
     for name in zips:
         import_dir = tmp_path / 'import' / name
-        profile = import_profile_zip(str(Path(job.output_dir) / name), str(import_dir))
+        profile = service_import(str(Path(job.output_dir) / name), str(import_dir))
         imported[name] = model_snapshot([profile], make_setting(), import_dir)
     return {
         'zips': zips,
@@ -67,21 +68,21 @@ def _write_zip(path: Path, members: dict[str, str]) -> Path:
 def test_import_without_profile_folder_fails(tmp_path: Path) -> None:
     archive = _write_zip(tmp_path / 'x.zip', {'other/config.txt': 'z1 A\n'})
     with pytest.raises(ProfileImportError) as info:
-        import_profile_zip(str(archive), str(tmp_path / 'temp'))
+        service_import(str(archive), str(tmp_path / 'temp'))
     assert str(info.value) == 'Import Failed:\n\nProfile not found'
 
 
 def test_import_too_many_members_fails(tmp_path: Path) -> None:
     archive = _write_zip(tmp_path / 'x.zip', {f'profile_A/f{i}.txt': '' for i in range(257)})
     with pytest.raises(ProfileImportError) as info:
-        import_profile_zip(str(archive), str(tmp_path / 'temp'))
+        service_import(str(archive), str(tmp_path / 'temp'))
     assert str(info.value) == 'Import Failed:\n\nToo many files in zip archive'
 
 
 def test_import_bare_profile_folder_is_named_profile(tmp_path: Path) -> None:
     """A folder named exactly 'profile' imports with name 'profile' (never 'Invalid Profile')."""
     archive = _write_zip(tmp_path / 'x.zip', {'profile/config.txt': 'z1 A\n', 'profile/key1.txt': 'STRING a\n'})
-    profile = import_profile_zip(str(archive), str(tmp_path / 'temp'))
+    profile = service_import(str(archive), str(tmp_path / 'temp'))
     assert profile.name == 'profile'
     assert key_at(profile, 0).script == 'STRING a\n'
 
@@ -89,5 +90,5 @@ def test_import_bare_profile_folder_is_named_profile(tmp_path: Path) -> None:
 def test_import_reads_pro_layout(tmp_path: Path) -> None:
     """Import assumes Pro numbering: key4 stays in slot 3 even for a 2020-made folder."""
     archive = _write_zip(tmp_path / 'x.zip', {'profile_X/config.txt': 'z4 Four\n', 'profile_X/key4.txt': 'STRING 4\n'})
-    profile = import_profile_zip(str(archive), str(tmp_path / 'temp'))
+    profile = service_import(str(archive), str(tmp_path / 'temp'))
     assert [i for i, k in enumerate(profile.keylist) if k is not None] == [3]

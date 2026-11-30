@@ -1,0 +1,9 @@
+{
+  "errors": [
+    "Import Failed:\n\nFile is not a zip file"
+  ],
+  "model": {
+    "profiles": [],
+    "user_header_line_list": []
+  }
+}

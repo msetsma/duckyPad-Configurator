@@ -1,18 +1,20 @@
 """Drive the duckyScript compiler exactly the way the GUI does, without Tk.
 
 `duckypad_config.py` builds its whole UI at import time, so the tests cannot
-call its functions. The helpers below copy its compiler call sequences line for
-line (as of commit e8d5d58):
+call its functions. Its Save path now lives in `compile_service`, which these
+helpers call directly; the others copy the GUI's compiler call sequences line
+for line (as of commit e8d5d58):
 
 - `check_syntax_compile` mirrors `check_syntax` (duckypad_config.py ~1862-1890):
   raw `script.split('\\n')`, a fresh import dict, `make_dsb_no_exception`.
-- `save_compile_key` mirrors one key of `compile_all_scripts` (~886-915):
-  `script.lstrip(' \\t').split('\\n')`, `make_final_script`, ONE import dict
-  shared by the on-press and on-release compiles, `make_dsb_with_exception`.
+- `save_compile_one` / `save_compile_key` run `compile_service.compile_save_listing`
+  (`script.lstrip(' \\t').split('\\n')`, `make_final_script`,
+  `make_dsb_with_exception`); `save_compile_key` shares ONE import dict between
+  the on-press and on-release compiles, like `compile_service.compile_key` (B2).
 - `header_editor_compile` mirrors `check_user_header_syntax` (~1268-1290).
 
-The import dict is built like `get_import_name_to_strlist_dict` (~269-270):
-`{'USE_UH': header lines, 'USE_STDLIB': stdlib lines}`. Tests use the
+The import dict comes from `compile_service.build_import_dict`
+(`{'USE_UH': header lines, 'USE_STDLIB': stdlib lines}`, preprocessed). Tests use the
 built-in fallback stdlib (`ds_stdlib.default_stdlib_code`) so results do not
 depend on a downloaded copy.
 """
@@ -24,11 +26,12 @@ from pathlib import Path
 
 import pytest
 
+import compile_service
 import ds_stdlib
 import dsvm_make_bytecode
-import dsvm_preprocessor
 from dsvm_common import compile_result, make_list_of_ds_line_obj_from_str_listing
-from shared import make_final_script, stdlib_source_tag_NO_SPACE, user_header_source_tag_NO_SPACE
+from duck_objs import dp_global_settings
+from shared import user_header_source_tag_NO_SPACE
 
 
 __all__ = [
@@ -97,9 +100,9 @@ def read_header_lines(path: Path) -> list[str]:
 def build_import_dict(
     header_lines: Sequence[str], stdlib_lines: Sequence[str] = DEFAULT_STDLIB_LINES
 ) -> dict[str, list[object]]:
-    """Build the preprocessed import dict exactly as both GUI call sites do."""
-    str_dict = {user_header_source_tag_NO_SPACE: list(header_lines), stdlib_source_tag_NO_SPACE: list(stdlib_lines)}
-    return dsvm_preprocessor.preprocess_import_str_dict(str_dict)
+    """Build the preprocessed import dict with the service both GUI call sites use."""
+    setting = dp_global_settings(user_header_line_list=list(header_lines), stdlib_line_list=list(stdlib_lines))
+    return dict(compile_service.build_import_dict(setting))
 
 
 def check_syntax_compile(
@@ -111,14 +114,9 @@ def check_syntax_compile(
     return dsvm_make_bytecode.make_dsb_no_exception(line_objs, import_name_to_line_obj_dict=import_dict)
 
 
-def _save_listing(script: str, flags: KeyFlags) -> list[str]:
-    return make_final_script(flags, script.lstrip(' \t').split('\n'))
-
-
 def _save_compile_with_dict(script: str, flags: KeyFlags, import_dict: Mapping[str, list[object]]) -> JsonDict:
-    line_objs = make_list_of_ds_line_obj_from_str_listing(_save_listing(script, flags))
     try:
-        result = dsvm_make_bytecode.make_dsb_with_exception(line_objs, import_name_to_line_obj_dict=import_dict)
+        result = compile_service.compile_save_listing(script, flags, import_dict)
     except COMPILER_ERRORS as exc:  # compile_all_scripts shows str(e) for any Exception
         return describe_exception(exc)
     described = describe_result(result)

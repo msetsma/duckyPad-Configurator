@@ -1,7 +1,5 @@
 import os
-import time
 import hashlib
-from platformdirs import *
 
 def get_md5_str(filepath):
     with open(filepath, "rb") as f:

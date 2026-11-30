@@ -8,8 +8,10 @@ Paths are under `src/`. Firmware is not in this repo, so device-side semantics a
 |---|---|
 | `hid_common.py` | Enumeration, info query (opcode 0), `get_empty_pc_to_duckypad_buf`, `hid_txrx`, RTC sync (`0x1A`), `dp_type` (110-132) |
 | `shared.py:122-137` | `HID_COMMAND_*` constants, buffer sizes, `HID_READ_FILE_PATH_SIZE_MAX = 55` |
-| `hid_op.py` | SW reset / MSC reboot, drive find and eject, HID file write/delete/mkdir/rmdir, HID sync executor |
-| `my_compare.py` | Builds the op list; MSC executor; dispatches HID sync |
+| `hid_op.py` | SW reset / MSC reboot, drive find and eject, HID file write/delete/mkdir/rmdir (`do_hid_fileop`) |
+| `sync_plan.py` | Builds the op list (pure planner; was `my_compare.py` before S3) |
+| `sync_exec.py` | Executors: `apply_ops_msc` (file copy) and `apply_ops_hid` (HID ops, progress per op) |
+| `file_sync.py` | Dispatches a Save by connection type; `duckypad_file_sync_hid` (plan + HID executor) |
 | `dp20_dumpsd.py` | 2020 SD walk (`DUMP_SD`), file read (`OPEN_FILE_FOR_READING` + `READ_FILE`) |
 | `scan_md5.py` | MD5 cache from recent backups |
 | `duckypad_config.py` | Connect flow (544-598), MSC wait (440-467), Save (1029-1051) |
@@ -170,12 +172,12 @@ Drive lookup and eject by OS:
 
 ## 7. Writing changes (sync)
 
-`my_compare.duckypad_file_sync(orig=device_root, modified=backup, THIS_DUCKYPAD)` (`my_compare.py:161-166`):
+`file_sync.duckypad_file_sync(orig=device_root, modified=backup, THIS_DUCKYPAD)` (`file_sync.py`; `my_compare.py:161-166` before S1):
 
-- `connection_type == hidmsg` -> `hid_op.duckypad_file_sync_hid(info_dict['hid_path'], ...)` (HID path cached at connect time, not rescanned).
-- otherwise (`usbmsc` **and** `local_dir`) -> `get_file_sync_ops` + `execute_sync_ops_msc` (plain filesystem). A local folder opened via "no device" is therefore updated in place.
+- `connection_type == hidmsg` -> `file_sync.duckypad_file_sync_hid(info_dict['hid_path'], ...)` (`hid_op.duckypad_file_sync_hid` before S3) (HID path cached at connect time, not rescanned).
+- otherwise (`usbmsc` **and** `local_dir`) -> `sync_plan.get_file_sync_ops` + `sync_exec.apply_ops_msc` (`execute_sync_ops_msc` before S3; plain filesystem). A local folder opened via "no device" is therefore updated in place.
 
-### 7.1 Op list (`my_compare.py:37-144`)
+### 7.1 Op list (`my_compare.py:37-144` at `e8d5d58`; `sync_plan.py` since S3)
 
 - `compare_dir(orig, new)` is one level deep: new-only -> add/create; orig-only -> delete; in both -> MD5 compare (changed files appear in both delete and add); directories in both are diffed one level further. All lists filtered by `is_duckypad_file` (see [data-model.md §7](data-model.md)).
 - `make_file_op` emits, in order: `rmf` (deletes), `cpf` (adds), `rmdir`, `mkdir`. For new directories, `get_file_sync_ops` then appends a `cpf` for each file inside (one level). Note that at the top level `mkdir` comes after the root-level `cpf`s but before the new folder's file copies, so the order is valid.
@@ -200,12 +202,12 @@ One `hid.device()` opened for the whole sync (no `try/finally`). Per op:
 ```mermaid
 sequenceDiagram
     participant S as save_click
-    participant M as my_compare
+    participant M as file_sync
     participant H as hid_op
     participant P as duckyPad 2020
     S->>M: duckypad_file_sync(hid_dump, backup, THIS_DUCKYPAD)
-    M->>H: duckypad_file_sync_hid(hid_path, orig, modified)
-    H->>M: get_file_sync_ops()
+    M->>M: duckypad_file_sync_hid: sync_plan.get_file_sync_ops()
+    M->>H: sync_exec.apply_ops_hid -> hid_op.do_hid_fileop per op
     loop each op
         alt rmf
             H->>P: [5,0,17,"/path"]
@@ -235,7 +237,7 @@ sequenceDiagram
 - `save_click` (`duckypad_config.py:1035-1036`): if `dp_root_folder_path` is no longer a directory (Pro drive gone), it calls `put_duckypad_in_msc_mode_and_get_drive_path` but **discards the returned path**, then syncs to the old path anyway. If the drive comes back under a different mount point the sync fails (caught, shown as a dialog).
 - Pro save order (`duckypad_config.py:1037-1046`): MSC sync, `eject_drive`, then `duckypad_hid_sw_reset(info)` with `[3]=0` (normal reboot). 2020 save: HID sync, then the same reset.
 - MSC `rmdir` and `rmf` go through `shared.delete_path` (`shared.py:190-198`), which deletes recursively (`shutil.rmtree`) and swallows every exception (prints only). On HID, `rmdir` is a single opcode 19.
-- `duckypad_file_sync_hid` returns 0 before opening the device when there are no ops (`hid_op.py:142-143`), else `None`; the caller ignores the value.
+- `file_sync.duckypad_file_sync_hid` returns 0 before opening the device when there are no ops (`hid_op.py:142-143`), else `None`; the caller ignores the value.
 - After a 2020 save the local mirror is replaced by the backup (assumed, not re-read), so a partly failed write leaves the mirror and device out of step until the next Connect.
 
 `resources/dumpsd_standalone.py` is an older copy of the dumper without the MD5 cache (every `FILE_MD5` entry is treated as a miss; the forced fetch is the 2-tuple `('', profile_info_dot_txt)`) that runs `dump_sd(..., "wtf")` on import (`dumpsd_standalone.py:139`); it imports `hid_common` and `shared`, so it needs `src/` on `sys.path`. `resources/_scrap.py:~987-1034` holds an older threaded HID design (`t1_worker`, `HID_NOP`/`HID_DUMP`/`HID_SAVE`, `hid_op.is_dp_ready`, `duckypad_hid_init`/`duckypad_hid_close`), none of which exists in `src/` now.

@@ -6,22 +6,15 @@ When a bug is fixed, update the matching test deliberately.
 from pathlib import Path
 
 import pytest
-from legacy_oracle import (
-    CompileError,
-    SaveError,
-    ScriptTooLargeError,
-    compile_all_scripts,
-    load_root_folder,
-    load_user_header,
-    make_dp_type,
-    save_everything,
-    validate_data_objs,
-)
-from profile_support import POSIX_UTF8, TREES, key_at, load_tree, make_setting, tree_snapshot
+from profile_services import service_load, service_save
+from profile_support import TREES, key_at, load_tree, make_setting, tree_snapshot
 
 import duck_objs
+from compile_service import compile_all_scripts
+from domain_errors import CompileError, SaveError, ScriptTooLargeError
 from dsvm_common import MAX_BIN_SIZE
 from hid_common import DP_MODEL_DUCKYPAD_PRO
+from profile_store import read_user_header, validate_data_objs
 
 
 UNKNOWN_DEVICE = 255
@@ -42,7 +35,7 @@ def _profile(name: str, scripts: dict[int, tuple[str, str]]) -> duck_objs.dp_pro
 
 
 def _save(profiles: list[duck_objs.dp_profile], out: Path, device_type: int = DP_MODEL_DUCKYPAD_PRO) -> None:
-    save_everything(profiles, str(out), make_dp_type(device_type), make_setting(), POSIX_UTF8)
+    service_save(profiles, str(out), device_type, make_setting())
 
 
 def _files(out: Path) -> dict[str, object]:
@@ -177,15 +170,16 @@ def test_b26_validate_makes_index_one_based() -> None:
 
 
 def test_b16_missing_user_header_keeps_previous_lines(tmp_path: Path) -> None:
+    assert read_user_header(str(tmp_path / 'user_header.txt')) is None
     setting = make_setting(['OLD HEADER'])
-    load_user_header(str(tmp_path / 'user_header.txt'), setting, POSIX_UTF8)
+    service_load(str(tmp_path), True, setting)
     assert setting.user_header_line_list == ['OLD HEADER']
 
 
 def test_b16_header_leaks_into_next_folder() -> None:
     """B16: loading a folder without user_header.txt keeps the previous folder's header."""
     _, setting = load_tree(TREES / 'pro_typical', is_dir_for_dp24=True)
-    load_root_folder(str(TREES / 'dp20_typical'), False, setting, POSIX_UTF8)
+    service_load(str(TREES / 'dp20_typical'), False, setting)
     assert setting.user_header_line_list[0] == 'DEFINE HDR_DELAY 25'
 
 
@@ -198,7 +192,7 @@ def test_empty_header_deletes_existing_user_header(tmp_path: Path) -> None:
 
 
 def test_save_into_existing_profile_folder_fails(tmp_path: Path) -> None:
-    """save_everything expects a fresh folder: an existing profile_<name> makes mkdir fail."""
+    """Save expects a fresh folder: an existing profile_<name> makes mkdir fail."""
     out = tmp_path / 'out'
     (out / 'profile_P').mkdir(parents=True)
     with pytest.raises(SaveError) as info:

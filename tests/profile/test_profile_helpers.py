@@ -1,15 +1,11 @@
-"""Pure helpers copied from duckypad_config.py: name cleaning and key-index maps."""
+"""Pure helpers: name cleaning (``profile_store``) and key-index maps (``key_layout``)."""
 
 import pytest
-from legacy_oracle import (
-    clean_input,
-    dp20_to_dp24_lookup_0idx,
-    dp24_to_dp20_lookup_1idx,
-    get_appropriate_key_index,
-    make_dp_type,
-)
+from profile_support import check_golden
 
 from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
+from key_layout import DP20_TO_DP24_LOOKUP_0IDX, DP24_TO_DP20_LOOKUP_1IDX, get_appropriate_key_index
+from profile_store import clean_input
 from shared import MAX_PROFILE_NAME_LEN
 
 
@@ -34,11 +30,11 @@ UNKNOWN_DEVICE = 255
     ],
 )
 def test_clean_input(raw: str, limit: int | None, is_filename: bool, expected: str) -> None:
-    assert clean_input(raw, limit, is_filename) == expected
+    assert clean_input(raw, limit, is_filename=is_filename) == expected
 
 
 def test_lookup_tables() -> None:
-    assert dp24_to_dp20_lookup_1idx == {
+    assert dict(DP24_TO_DP20_LOOKUP_1IDX) == {
         1: 1,
         2: 2,
         3: 3,
@@ -55,17 +51,55 @@ def test_lookup_tables() -> None:
         18: 14,
         19: 15,
     }
-    assert dp20_to_dp24_lookup_0idx == {dp20 - 1: dp24 - 1 for dp24, dp20 in dp24_to_dp20_lookup_1idx.items()}
+    assert dict(DP20_TO_DP24_LOOKUP_0IDX) == {dp20 - 1: dp24 - 1 for dp24, dp20 in DP24_TO_DP20_LOOKUP_1IDX.items()}
 
 
 def test_pro_target_is_identity() -> None:
-    dp_obj = make_dp_type(DP_MODEL_DUCKYPAD_PRO)
-    assert [get_appropriate_key_index(n, dp_obj) for n in range(-1, 70)] == list(range(-1, 70))
+    assert [get_appropriate_key_index(n, DP_MODEL_DUCKYPAD_PRO) for n in range(-1, 70)] == list(range(-1, 70))
 
 
 @pytest.mark.parametrize('device_type', [DP_MODEL_OG_DUCKYPAD, UNKNOWN_DEVICE])
 def test_non_pro_target_uses_2020_map(device_type: int) -> None:
     """B6: unknown (255) is treated like a 2020."""
-    dp_obj = make_dp_type(device_type)
-    mapped = {n: get_appropriate_key_index(n, dp_obj) for n in range(1, 69)}
-    assert {n: m for n, m in mapped.items() if m is not None} == dp24_to_dp20_lookup_1idx
+    mapped = {n: get_appropriate_key_index(n, device_type) for n in range(1, 69)}
+    assert {n: m for n, m in mapped.items() if m is not None} == dict(DP24_TO_DP20_LOOKUP_1IDX)
+
+
+CLEAN_INPUT_RAWS = (
+    'My Profile',
+    '  a   b  ',
+    r'a<b>c:d"e/f\g|h?i*j',
+    'Café 日本 ok',
+    'tab\there',
+    '0123456789abcdefXYZ',
+)
+INDEX_DEVICES = (DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, UNKNOWN_DEVICE)
+
+
+def test_clean_input_matrix_matches_golden() -> None:
+    """Every raw name with and without the length limit, as a file name and as free text."""
+    rows = [
+        {
+            'raw': raw,
+            'limit': limit,
+            'is_filename': is_filename,
+            'result': clean_input(raw, limit, is_filename=is_filename),
+        }
+        for raw in CLEAN_INPUT_RAWS
+        for limit in (None, MAX_PROFILE_NAME_LEN)
+        for is_filename in (True, False)
+    ]
+    check_golden('helpers/clean_input.json', rows)
+
+
+def test_key_layout_matches_golden() -> None:
+    """Both lookup tables and the key number written for every index on each target (B6, B13)."""
+    data = {
+        'dp24_to_dp20_lookup_1idx': {str(k): v for k, v in DP24_TO_DP20_LOOKUP_1IDX.items()},
+        'dp20_to_dp24_lookup_0idx': {str(k): v for k, v in DP20_TO_DP24_LOOKUP_0IDX.items()},
+        'key_index_by_device': {
+            str(device): {str(n): get_appropriate_key_index(n, device) for n in range(-2, 72)}
+            for device in INDEX_DEVICES
+        },
+    }
+    check_golden('helpers/key_layout.json', data)

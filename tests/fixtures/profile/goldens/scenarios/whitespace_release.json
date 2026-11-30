@@ -1,0 +1,71 @@
+{
+  "errors": [],
+  "files": {
+    "dirs": [
+      "profile_P"
+    ],
+    "files": {
+      "profile_P/config.txt": {
+        "sha256": "7523ef05dd30f33f4229eba19b14a25881f340a22c6024aeee6b4f55ada0394f",
+        "size": 25,
+        "text": "z1 K1\nBG_COLOR 84 22 180\n"
+      },
+      "profile_P/key1-release.txt": {
+        "sha256": "0aad7da77d2ed59c396c99a74e49f3a4524dcdbcb5163251b1433d640247aeb4",
+        "size": 3,
+        "text": "   "
+      },
+      "profile_P/key1.dsb": {
+        "hex": "ff02000b",
+        "sha256": "2ee63cd2ddb0983e30a9b9ce4bd88d2ef58446ddc9172d6b9cfe6b7a4a900d5b",
+        "size": 4
+      },
+      "profile_P/key1.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "size": 0,
+        "text": ""
+      },
+      "profile_info.txt": {
+        "sha256": "cc9beefc6eeaf620515691d90fade9d52dcb261b17bc6a9f5cd21a7e63b3cd5f",
+        "size": 4,
+        "text": "1 P\n"
+      }
+    }
+  },
+  "model": {
+    "profiles": [
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {
+          "0": {
+            "allow_abort": false,
+            "binary_array": "ff02000b",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 1,
+            "name": "K1",
+            "name_line2": null,
+            "path": "profile_P/key1.txt",
+            "path_on_release": "profile_P/key1-release.txt",
+            "script": "",
+            "script_on_release": "   "
+          }
+        },
+        "name": "P",
+        "path": "profile_P"
+      }
+    ],
+    "user_header_line_list": []
+  }
+}

@@ -113,7 +113,7 @@ def test_empty_and_comment_only_headers() -> None:
 
 
 def test_broken_header_crashes_import_dict_build() -> None:
-    # Not yet in docs/tech-debt.md: preprocess_import_str_dict reads rdict['define_dict'],
+    # B53: preprocess_import_str_dict reads rdict['define_dict'],
     # which run_all only sets on success, so ANY header (or stdlib) that fails
     # preprocessing raises KeyError instead of falling back to the raw lines as
     # its code intends. Every compile (live check and Save) then raises.

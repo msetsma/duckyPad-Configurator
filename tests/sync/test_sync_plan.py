@@ -18,11 +18,12 @@ Known bugs these goldens record on purpose (update the golden when fixing them):
   `cpf` ops (case new_profile_with_subfolder).
 """
 
+import dataclasses
 from pathlib import Path
 
 import pytest
 
-import my_compare
+import sync_plan
 from sync.sync_helpers import (
     ACTION_RANK,
     CASES,
@@ -43,12 +44,12 @@ PLAN_CASES = [c for c in CASES if c not in PLAN_ERROR_CASES]
 
 
 def _plan(paths: CasePaths) -> list[dict[str, object]]:
-    ops = my_compare.get_file_sync_ops(str(paths.device), str(paths.backup))
+    ops = sync_plan.get_file_sync_ops(str(paths.device), str(paths.backup))
     return [serialize_op(op, paths) for op in ops]
 
 
 def _compare_dir_top(paths: CasePaths) -> dict[str, object]:
-    result = my_compare.compare_dir(str(paths.device), str(paths.backup))
+    result = dataclasses.asdict(sync_plan.compare_dir(str(paths.device), str(paths.backup)))
     return {key: paths.rel(value) if isinstance(value, str) else sorted(value) for key, value in result.items()}
 
 
@@ -80,7 +81,7 @@ def test_plan_phase_order(case: str, tmp_path: Path) -> None:
 def test_plan_does_not_touch_trees(case: str, tmp_path: Path) -> None:
     paths = copy_case(case, tmp_path)
     before = sorted(p.as_posix() for p in tmp_path.rglob('*'))
-    my_compare.get_file_sync_ops(str(paths.device), str(paths.backup))
+    sync_plan.get_file_sync_ops(str(paths.device), str(paths.backup))
     assert sorted(p.as_posix() for p in tmp_path.rglob('*')) == before
 
 
@@ -93,4 +94,4 @@ def test_plan_state_sps_ops_are_unique(tmp_path: Path) -> None:
 def test_plan_file_vs_dir_clash_raises(tmp_path: Path) -> None:
     paths = copy_case('file_vs_dir_clash', tmp_path)
     with pytest.raises(NotADirectoryError):
-        my_compare.get_file_sync_ops(str(paths.device), str(paths.backup))
+        sync_plan.get_file_sync_ops(str(paths.device), str(paths.backup))

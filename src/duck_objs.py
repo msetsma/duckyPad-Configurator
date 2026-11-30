@@ -1,5 +1,7 @@
 import os
-from shared import *
+from pathlib import Path
+from shared import MAX_KEY_COUNT, MAX_PROFILE_COUNT, profile_info_dot_txt
+from text_io import open_text_reader, read_text
 
 class dp_key(object):
     def __str__(self):
@@ -37,8 +39,7 @@ def get_script(path):
     if path is None or os.path.exists(path) is False:
         return ""
     try:
-        with open(path, encoding='utf8') as keyfile:
-            return keyfile.read()
+        return read_text(path)
     except Exception as e:
         print('get_script exception:', e)
         return ""
@@ -51,7 +52,8 @@ class dp_profile(object):
 
     def read_config(self, path):
         try:
-            with open(os.path.join(path, "config.txt")) as configfile:
+            # B54: UTF-8 with a legacy fallback (was the locale encoding).
+            with open_text_reader(Path(path) / 'config.txt') as configfile:
                 for line in configfile:
                     line = line.replace('\n', '').replace('\r', '')
                     while('  ' in line):
@@ -140,7 +142,8 @@ class dp_profile(object):
 
 def read_profile_order_file(txt_path):
     profile_num_dict = {}
-    with open(txt_path) as fff:
+    # B54: UTF-8 with a legacy fallback (was the locale encoding).
+    with open_text_reader(txt_path) as fff:
         for line in fff:
             line = line.strip(" \r\n")
             line_split = line.split(" ", 1)

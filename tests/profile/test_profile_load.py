@@ -1,12 +1,13 @@
 """Characterization of the profile loader (src/duck_objs.py + select_root_folder).
 
-Goldens: tests/fixtures/profile/goldens/load/<tree>__<platform>.json.
+Goldens: tests/fixtures/profile/goldens/load/<tree>.json, one per tree: since
+B54 the files are read as UTF-8 whatever the locale, so every emulated locale
+(and this machine's own) must load the same model.
 """
 
 import pytest
-from legacy_oracle import convert_key_order_dp20_to_dp24
 from profile_support import (
-    PLATFORMS,
+    LOCALES,
     TREE_SOURCES,
     TREES,
     check_golden,
@@ -17,28 +18,16 @@ from profile_support import (
 )
 
 import duck_objs
+import key_layout
 
 
-# The Windows-locale emulation matters where files hold non-ASCII bytes or CRLF.
-CP1252_TREES = ('pro_typical', 'malformed_config', 'non_ascii')
-LOAD_CASES = [(tree, 'posix_utf8') for tree in TREE_SOURCES] + [(tree, 'windows_cp1252') for tree in CP1252_TREES]
-ASCII_TREES = [tree for tree in TREE_SOURCES if tree != 'non_ascii']
-
-
-@pytest.mark.parametrize(('tree', 'platform_name'), LOAD_CASES)
-def test_loaded_model_matches_golden(tree: str, platform_name: str) -> None:
+@pytest.mark.parametrize('locale_name', sorted(LOCALES))
+@pytest.mark.parametrize('tree', sorted(TREE_SOURCES))
+def test_loaded_model_matches_golden(tree: str, locale_name: str) -> None:
     root = TREES / tree
-    profiles, setting = load_tree(root, TREE_SOURCES[tree], PLATFORMS[platform_name])
-    check_golden(f'load/{tree}__{platform_name}.json', model_snapshot(profiles, setting, root))
-
-
-@pytest.mark.parametrize('tree', ASCII_TREES)
-def test_native_locale_load_equals_posix_emulation(tree: str) -> None:
-    """For ASCII trees the real platform default behaves like the emulation."""
-    root = TREES / tree
-    native = load_tree(root, TREE_SOURCES[tree], PLATFORMS['native'])
-    posix = load_tree(root, TREE_SOURCES[tree], PLATFORMS['posix_utf8'])
-    assert model_snapshot(*native, root) == model_snapshot(*posix, root)
+    profiles, setting = load_tree(root, TREE_SOURCES[tree], LOCALES[locale_name])
+    # The golden is recorded under the UTF-8 locale; the others only compare.
+    check_golden(f'load/{tree}.json', model_snapshot(profiles, setting, root), writable=locale_name == 'utf8')
 
 
 def test_64th_profile_is_dropped() -> None:
@@ -49,7 +38,7 @@ def test_64th_profile_is_dropped() -> None:
 
 def test_read_profile_order_file_quirks() -> None:
     """Unparsable lines skipped, n >= 64 skipped, duplicates keep the last number, negatives sort first."""
-    with locale_encoding(PLATFORMS['posix_utf8']):
+    with locale_encoding(LOCALES['utf8']):
         order = duck_objs.read_profile_order_file(str(TREES / 'malformed_config' / 'profile_info.txt'))
     assert order == [
         (-1, 'Negative'),
@@ -120,7 +109,7 @@ def test_key_index_is_zero_based_after_load() -> None:
 
 
 def test_dp20_conversion_keeps_old_index() -> None:
-    """B26: convert_key_order_dp20_to_dp24 moves keys but leaves the 2020 index."""
+    """B26: the 2020 -> Pro conversion moves keys but leaves the 2020 index."""
     default = _by_name('dp20_typical')['Default']
     moved = {slot: k.index for slot, k in enumerate(default.keylist) if k is not None}
     assert moved == {
@@ -146,7 +135,7 @@ def test_dp20_conversion_drops_unmappable_keys() -> None:
     profile = duck_objs.dp_profile()
     for slot in (0, 14, 15, 20):
         profile.add_key_if_doesnt_exist(slot)
-    convert_key_order_dp20_to_dp24([profile])
+    profile.keylist = key_layout.dp20_keylist_to_dp24(profile.keylist)
     assert [i for i, k in enumerate(profile.keylist) if k is not None] == [0, 18]
 
 

@@ -1,11 +1,11 @@
-"""hid_op.duckypad_file_sync_hid end to end against the fake 2020 firmware and SD card."""
+"""file_sync.duckypad_file_sync_hid end to end against the fake 2020 firmware and SD card."""
 
 from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
 
-import hid_op
+import file_sync
 from device.conftest import UiRecorder
 from device.fake_hid import FakeFirmware, FakeHidBus, FakeSdCard
 from device.goldens import assert_golden, normalize_path_packets, split_transactions
@@ -51,13 +51,13 @@ def _setup(bus: FakeHidBus, tmp_path: Path) -> tuple[FakeFirmware, Path, Path]:
 def test_no_ops_returns_zero_without_opening(hid_bus: FakeHidBus, tmp_path: Path) -> None:
     same = write_tree(tmp_path / 'a', BACKUP_TREE)
     other = write_tree(tmp_path / 'b', BACKUP_TREE)
-    assert hid_op.duckypad_file_sync_hid(b'dp20', str(same), str(other)) == 0
+    assert file_sync.duckypad_file_sync_hid(b'dp20', str(same), str(other)) == 0
     assert hid_bus.transcript == []
 
 
 def test_sync_scenario(hid_bus: FakeHidBus, tmp_path: Path, ui: UiRecorder) -> None:
     fw, device, backup = _setup(hid_bus, tmp_path)
-    result = hid_op.duckypad_file_sync_hid(b'dp20', str(device), str(backup), ui, ui)
+    result = file_sync.duckypad_file_sync_hid(b'dp20', str(device), str(backup), ui.progress)
     assert result is None
     assert hid_bus.transcript[0] == 'open dp20'
     assert hid_bus.transcript[-1] == 'close dp20'
@@ -86,7 +86,7 @@ def test_sync_ignores_error_replies(hid_bus: FakeHidBus, tmp_path: Path, status:
     # B9: the device rejects every write op, yet the sync completes normally.
     fw, device, backup = _setup(hid_bus, tmp_path)
     fw.status_override = dict.fromkeys((14, 15, 16, 17, 18, 19), status)
-    assert hid_op.duckypad_file_sync_hid(b'dp20', str(device), str(backup)) is None
+    assert file_sync.duckypad_file_sync_hid(b'dp20', str(device), str(backup)) is None
     assert fw.sd.files == FakeSdCard(DEVICE_TREE).files
     assert hid_bus.transcript[-1] == 'close dp20'
 
@@ -94,7 +94,7 @@ def test_sync_ignores_error_replies(hid_bus: FakeHidBus, tmp_path: Path, status:
 def test_sync_open_failure_propagates(hid_bus: FakeHidBus, tmp_path: Path) -> None:
     _, device, backup = _setup(hid_bus, tmp_path)
     with pytest.raises(OSError, match='open failed'):
-        hid_op.duckypad_file_sync_hid(b'unplugged', str(device), str(backup))
+        file_sync.duckypad_file_sync_hid(b'unplugged', str(device), str(backup))
 
 
 def test_sync_path_too_long_leaks_handle(hid_bus: FakeHidBus, tmp_path: Path) -> None:
@@ -104,5 +104,5 @@ def test_sync_path_too_long_leaks_handle(hid_bus: FakeHidBus, tmp_path: Path) ->
     write_tree(backup, {f'{long_name}/key1.txt': b'a'})
     fw.sd = FakeSdCard()
     with pytest.raises(OSError, match='HID file path too long'):
-        hid_op.duckypad_file_sync_hid(b'dp20', str(device), str(backup))
+        file_sync.duckypad_file_sync_hid(b'dp20', str(device), str(backup))
     assert not any(e.startswith('close') for e in hid_bus.transcript)

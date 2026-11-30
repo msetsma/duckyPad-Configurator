@@ -1,6 +1,5 @@
 """Characterize ds_stdlib.fetch_update: 12 h interval, download, cleanup, errors."""
 
-import os
 from pathlib import Path
 
 import pytest
@@ -71,7 +70,8 @@ def test_success_replaces_all_prefixed_files(tmp_path: Path, monkeypatch: pytest
     assert ds_stdlib.fetch_update(str(tmp_path)) == R.SUCCESS
     assert _listing(tmp_path) == sorted(['keep.txt', f'dpds_stdlib_{NOW}.txt'])
     written = (tmp_path / f'dpds_stdlib_{NOW}.txt').read_bytes()
-    assert written == NEW_TEXT.replace('\n', os.linesep).encode('utf-8')
+    # B54: the download is written as received on every OS (was os.linesep).
+    assert written == NEW_TEXT.encode('utf-8')
     assert [(c.args, c.kwargs) for c in fake.calls] == [((ds_stdlib.stdlib_url,), {'timeout': 30})]
 
 

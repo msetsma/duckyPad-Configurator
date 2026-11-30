@@ -3,7 +3,14 @@ import hid
 import time
 import shutil
 import hid_common
-from shared import *
+from hid_common import DUCKYPAD_TO_PC_HID_BUF_SIZE, PC_TO_DUCKYPAD_HID_BUF_SIZE
+from shared import (
+    HID_COMMAND_DUMP_SD,
+    HID_COMMAND_OPEN_FILE_FOR_READING,
+    HID_COMMAND_READ_FILE,
+    HID_READ_FILE_PATH_SIZE_MAX,
+    profile_info_dot_txt,
+)
 
 def millis():
     return time.time_ns() // 1000000

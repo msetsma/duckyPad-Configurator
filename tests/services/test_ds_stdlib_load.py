@@ -1,6 +1,5 @@
 """Characterize the fallback stdlib text, ensure_dpds_stdlib and the cache loader."""
 
-import os
 from pathlib import Path
 
 import pytest
@@ -14,8 +13,8 @@ FIXED_NOW = 1_700_000_000.75
 
 
 def _expected_written_bytes() -> bytes:
-    # Files are written in text mode, so '\n' becomes os.linesep on disk.
-    return ds_stdlib.default_stdlib_code.replace('\n', os.linesep).encode('ascii')
+    # B54: written as UTF-8 with LF on every OS (was os.linesep).
+    return ds_stdlib.default_stdlib_code.encode('utf-8')
 
 
 def test_default_stdlib_text_golden() -> None:

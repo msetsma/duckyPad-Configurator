@@ -1,0 +1,146 @@
+[
+  {
+    "is_filename": true,
+    "limit": null,
+    "raw": "My Profile",
+    "result": "My Profile"
+  },
+  {
+    "is_filename": false,
+    "limit": null,
+    "raw": "My Profile",
+    "result": "My Profile"
+  },
+  {
+    "is_filename": true,
+    "limit": 16,
+    "raw": "My Profile",
+    "result": "My Profile"
+  },
+  {
+    "is_filename": false,
+    "limit": 16,
+    "raw": "My Profile",
+    "result": "My Profile"
+  },
+  {
+    "is_filename": true,
+    "limit": null,
+    "raw": "  a   b  ",
+    "result": "a b"
+  },
+  {
+    "is_filename": false,
+    "limit": null,
+    "raw": "  a   b  ",
+    "result": "a b"
+  },
+  {
+    "is_filename": true,
+    "limit": 16,
+    "raw": "  a   b  ",
+    "result": "a b"
+  },
+  {
+    "is_filename": false,
+    "limit": 16,
+    "raw": "  a   b  ",
+    "result": "a b"
+  },
+  {
+    "is_filename": true,
+    "limit": null,
+    "raw": "a<b>c:d\"e/f\\g|h?i*j",
+    "result": "abcdefghij"
+  },
+  {
+    "is_filename": false,
+    "limit": null,
+    "raw": "a<b>c:d\"e/f\\g|h?i*j",
+    "result": "a<b>c:d\"e/f\\g|h?i*j"
+  },
+  {
+    "is_filename": true,
+    "limit": 16,
+    "raw": "a<b>c:d\"e/f\\g|h?i*j",
+    "result": "abcdefghij"
+  },
+  {
+    "is_filename": false,
+    "limit": 16,
+    "raw": "a<b>c:d\"e/f\\g|h?i*j",
+    "result": "a<b>c:d\"e/f\\g|h?"
+  },
+  {
+    "is_filename": true,
+    "limit": null,
+    "raw": "Café 日本 ok",
+    "result": "Caf ok"
+  },
+  {
+    "is_filename": false,
+    "limit": null,
+    "raw": "Café 日本 ok",
+    "result": "Caf ok"
+  },
+  {
+    "is_filename": true,
+    "limit": 16,
+    "raw": "Café 日本 ok",
+    "result": "Caf ok"
+  },
+  {
+    "is_filename": false,
+    "limit": 16,
+    "raw": "Café 日本 ok",
+    "result": "Caf ok"
+  },
+  {
+    "is_filename": true,
+    "limit": null,
+    "raw": "tab\there",
+    "result": "tabhere"
+  },
+  {
+    "is_filename": false,
+    "limit": null,
+    "raw": "tab\there",
+    "result": "tabhere"
+  },
+  {
+    "is_filename": true,
+    "limit": 16,
+    "raw": "tab\there",
+    "result": "tabhere"
+  },
+  {
+    "is_filename": false,
+    "limit": 16,
+    "raw": "tab\there",
+    "result": "tabhere"
+  },
+  {
+    "is_filename": true,
+    "limit": null,
+    "raw": "0123456789abcdefXYZ",
+    "result": "0123456789abcdefXYZ"
+  },
+  {
+    "is_filename": false,
+    "limit": null,
+    "raw": "0123456789abcdefXYZ",
+    "result": "0123456789abcdefXYZ"
+  },
+  {
+    "is_filename": true,
+    "limit": 16,
+    "raw": "0123456789abcdefXYZ",
+    "result": "0123456789abcdef"
+  },
+  {
+    "is_filename": false,
+    "limit": 16,
+    "raw": "0123456789abcdefXYZ",
+    "result": "0123456789abcdef"
+  }
+]

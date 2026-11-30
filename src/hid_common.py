@@ -1,6 +1,6 @@
 import hid
 import sys
-from datetime import datetime, timezone
+from datetime import datetime
 
 dp20_pid = 0xd11c
 dpp_pid = 0xd11d
