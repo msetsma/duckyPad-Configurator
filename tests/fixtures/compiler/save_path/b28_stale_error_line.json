@@ -1,8 +1,8 @@
 {
   "after_previous_compile": {
     "error_comment": "Recursive DEFINE",
-    "error_line": 4,
-    "error_line_str": "nope = 1",
+    "error_line": 0,
+    "error_line_str": "",
     "is_success": false
   },
   "fresh_process": {

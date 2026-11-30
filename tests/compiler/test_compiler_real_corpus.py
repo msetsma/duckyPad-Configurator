@@ -28,14 +28,11 @@ import pytest
 from compiler.compiler_harness import (
     DEFAULT_STDLIB_LINES,
     KeyFlags,
-    fresh_compiler_state,
     read_header_lines,
     read_script_text,
     save_compile_one,
 )
 
-
-__all__ = ['fresh_compiler_state']
 
 REAL_CORPUS_ENV = 'DUCKYPAD_REAL_CORPUS'
 REAL_STDLIB_ENV = 'DUCKYPAD_REAL_STDLIB'
@@ -110,7 +107,6 @@ def _reproduces(case: CorpusCase, stdlib: Sequence[str]) -> bool:
 
 
 @local_only
-@pytest.mark.usefixtures('fresh_compiler_state')
 def test_real_corpus_reproduces_saved_dsb() -> None:
     root = Path(os.environ[REAL_CORPUS_ENV])
     cases = _collect_cases(root)
