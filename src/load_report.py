@@ -100,6 +100,7 @@ class LoadReport:
 
 def _is_key_loaded(profile: dp_profile, key_number: int, *, is_dir_for_dp24: bool) -> bool:
     """True when key ``key_number`` (1-based, as on disk) is in the model after the load."""
+    # B55: a key read from a wrapped number (z-67 -> slot 0) also counts key1.txt as loaded.
     slot = key_number - 1
     if not 0 <= slot < MAX_KEY_COUNT or profile.keylist[slot] is None:
         return False

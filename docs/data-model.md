@@ -56,7 +56,7 @@ classDiagram
     dp_profile "1" o-- "0..68" dp_key : keylist slots, None means empty
 ```
 
-Notes on the diagram: `keylist` has 68 slots in Pro layout; `dp_key.index` is 0-based after load and 1-based after edit/save; `dp_type.device_type` is 20 / 24 / 255; `dp_type.connection_type` is 2 local_dir / 3 usbmsc / 4 hidmsg / 255 unknown; `dp_file_op.action` is `mkdir` / `rmdir` / `cpf` / `rmf`.
+Notes on the diagram: `keylist` has 68 slots in Pro layout; `dp_key.index` is always `slot + 1` (B26 fixed in step 4); `dp_type.device_type` is 20 / 24 / 255; `dp_type.connection_type` is 2 local_dir / 3 usbmsc / 4 hidmsg / 255 unknown; `dp_file_op.action` is `mkdir` / `rmdir` / `cpf` / `rmf`.
 
 ### 1.1 `dp_key` (`duck_objs.py:4-32`)
 
@@ -146,7 +146,7 @@ The UI's `key_button_list` is built in the same order, so its list position equa
   - Lines with `n > MAX_PROFILE_COUNT (64)` skipped (155). Save writes `index+1` (1..64) (`profile_store._write_profile_info`), so all 64 profiles reload (B3, fixed in step 2; it used to skip `n >= 64` and drop the 64th).
   - Stored in a dict keyed by name (duplicates collapse, last number wins), sorted by number.
   - Folder `profile_<name>` must exist; folders not listed are ignored (B4: the load report lists them and the sync keeps them). Unparsable and above-64 lines are listed as lost lines (`read_profile_order_skips`).
-- **Without it** (legacy, 180-191): directories `profile<digit>..._<name>`, sorted by the number, first 64. A directory named exactly `profile` raises `IndexError` on `x[7]` (182).
+- **Without it** (legacy, 180-191): directories `profile<digit>..._<name>`, sorted by the number, first 64. Folders the loader cannot number (`profile`, `profile1x_A`) are skipped (`duck_objs._legacy_profile_number`; before step 4 a folder named exactly `profile` raised `IndexError`, B34).
 - `dp_profile.load_from_path` (99-112): rejects folders not starting with `profile`; name = text after the first `_`; `read_config`; then loads `key<N>.txt` / `key<N>-release.txt` **only for keys that `config.txt` created** (via a `z<N>`, `x<N>`, `ab`, `dr` or `SWCOLOR_<N>` line). A `key<N>.txt` with none of those is ignored; before the data-loss pass the next save deleted it from the device (B4), now the load report lists it and the sync keeps it.
 - For a 2020 source, `select_root_folder(..., is_dir_for_dp24=False)` then remaps slots with `convert_key_order_dp20_to_dp24` (`duckypad_config.py:428-429`). For a local folder the user is asked which model the backup came from (`duckypad_config.py:411-412`).
 
@@ -156,7 +156,7 @@ See [architecture.md §4.3](architecture.md). Backup folder names: `duckyPad_bac
 
 ## 4. `config.txt` grammar
 
-Reader: `profile_codec.parse_config` (step 4; `dp_profile.read_config` only reads the file and applies the result). It strips CR/LF, collapses runs of spaces, matches case-sensitively, first match wins (`if/elif` chain in this order: `BG_COLOR `, `KEYDOWN_COLOR `, `DIM_UNUSED_KEYS 0`, `IS_LANDSCAPE 1`, `UPPER_HS 1`, `LOWER_HS 1`, `z`, `x`, `ab`, `dr`, `SWCOLOR_`). The first exception (bad int, index out of range) abandons the rest of the file. A key line creates its key before the rest of the line is read, so `z5` with no name still loads key 5 with no name. Key number `N` lands in slot `N - 1`; `z0` (and other numbers down to `-67`) wrap to the end of the list as a Python index did, so `z0` loads into slot 67 and reads `key0.txt`. The parser returns frozen records (`ProfileSettings`, `KeyConfig` per slot, `ParsedConfig`); the lines not loaded (unknown words and the bad line plus everything after it) are `ParsedConfig.unparsed_lines`, kept in `dp_profile.unparsed_config_lines` for the load report (B4).
+Reader: `profile_codec.parse_config` (step 4; `dp_profile.read_config` only reads the file and applies the result). It strips CR/LF, collapses runs of spaces, matches case-sensitively, first match wins (`if/elif` chain in this order: `BG_COLOR `, `KEYDOWN_COLOR `, `DIM_UNUSED_KEYS 0`, `IS_LANDSCAPE 1`, `UPPER_HS 1`, `LOWER_HS 1`, `z`, `x`, `ab`, `dr`, `SWCOLOR_`). The first exception (bad int, index out of range) abandons the rest of the file. A key line creates its key before the rest of the line is read, so `z5` with no name still loads key 5 with no name. Key number `N` lands in slot `N - 1`. Numbers from `0` down to `-67` wrap the way a Python list index did, to slot `(N - 1) mod 68`: `z0` loads into slot 67 and reads `key0.txt`, `z-1` into slot 66, `z-67` into slot 0. A wrapped key shares its slot with a real key number and is saved under that number (B55). Numbers above 68 or below `-67` are a bad line. The parser returns frozen records (`ProfileSettings`, `KeyConfig` per slot, `ParsedConfig`); the lines not loaded (unknown words and the bad line plus everything after it) are `ParsedConfig.unparsed_lines`, kept in `dp_profile.unparsed_config_lines` for the load report (B4).
 
 Writer: `profile_store.write_profile_tree` with the line formatters of `profile_codec` (`format_key_lines`, `format_profile_lines`, `format_color_line`); was `save_everything` (`duckypad_config.py:917-1022`). Order written: per-key `z`/`x`/`ab`/`dr` lines, then profile lines, then `SWCOLOR_N` lines (interleaved with key-file writes).
 
@@ -173,7 +173,7 @@ Writer: `profile_store.write_profile_tree` with the line formatters of `profile_
 | `UPPER_HS 1` / `LOWER_HS 1` | encoder half-step | True |
 | `SWCOLOR_<N> r g b` | key `color` | `color` not None |
 
-Any line whose first token starts with `z` or `x` is treated as a label line. Space collapsing changes labels containing double spaces. `z0 ...` (or `ab 0`) gives index -1, which Python wraps to slot 67 silently; `z69` raises `IndexError` and abandons the rest of the file.
+Any line whose first token starts with `z` or `x` is treated as a label line. Space collapsing changes labels containing double spaces. `z0 ...` (or `ab 0`) wraps to slot 67 silently (index 68; B55); `z69` raises `IndexError` and abandons the rest of the file.
 
 Example (Pro):
 
@@ -211,7 +211,7 @@ In memory everything uses the Pro layout. A 2020's 3 columns map onto Pro column
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Pro file N | 1 | 2 | 3 | 5 | 6 | 7 | 9 | 10 | 11 | 13 | 14 | 15 | 17 | 18 | 19 |
 
-- **Load** (`convert_key_order_dp20_to_dp24`, 381-391): `dp20_to_dp24_lookup_0idx = {0:0, 1:1, 2:2, 3:4, 4:5, 5:6, 6:8, ..., 14:18}` (866). It runs when `is_dir_for_dp24 is False`, i.e. a 2020 HID dump or a local folder the user said came from a 2020 (`duckypad_config.py:428-429`). It does not update `dp_key.index`, which stays at the old 0-based 2020 slot until the next `update_keylist_index` / `validate_data_objs`.
+- **Load** (`key_layout.dp20_keylist_to_dp24`): `DP20_TO_DP24_LOOKUP_0IDX = {0:0, 1:1, 2:2, 3:4, 4:5, 5:6, 6:8, ..., 14:18}`, keyed on the 2020 key-list slot. It runs when `is_dir_for_dp24 is False`, i.e. a 2020 HID dump or a local folder the user said came from a 2020 (`duckypad_config.py:428-429`). Since step 4 it sets each moved key's `index` to its new Pro slot + 1 (B26 fixed); before, the key kept its 0-based 2020 index and the lookup used that index, so a key from a wrapped negative number (`z-67`..`z-53`, B55) was dropped; it is now converted like the key of its slot.
 - **Save** (`get_appropriate_key_index`, 868-871): if `device_type == dp24`, identity; otherwise `dp24_to_dp20_lookup_1idx = {1:1, 2:2, 3:3, 5:4, ..., 19:15}` (865). Pro column 4 (N = 4, 8, 12, 16, 20), encoders (21-26) and expansion (37-68) get None and are **silently skipped** (950-951, 975-976).
 - Any `device_type` other than `dp24`, including `unknown` (255), saves in **2020 layout**. In practice `select_root_folder` forces the user to pick dp24 or dp20 when the type is still unknown (`duckypad_config.py:414-420`).
 - Export always uses Pro layout (it builds a temporary `dp_type` with `device_type = dp24`, 1982-1983). Import (`duck_objs.import_profile_single`, `duck_objs.py:199-202`) assumes Pro layout; a profile exported from 2020 data is already in Pro layout, but a hand-made zip of a raw 2020 SD folder would be misread (UNCERTAIN whether anyone does this).

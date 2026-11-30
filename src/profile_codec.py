@@ -83,11 +83,13 @@ class ParsedConfig:
 
     ``keys`` maps a 0-based key-list slot to its key, in the order the keys
     were first named. ``unparsed_lines`` are the lines not loaded (B4).
+    ``error`` is the reason the read stopped early, or None.
     """
 
     settings: ProfileSettings = ProfileSettings()
     keys: Mapping[int, KeyConfig] = field(default_factory=lambda: MappingProxyType({}))
     unparsed_lines: tuple[NumberedLine, ...] = ()
+    error: str | None = None
 
 
 # ---------------------------------------------------------------- config.txt reader
@@ -152,6 +154,7 @@ def _key_slot(number: int, key_count: int) -> int:
     The list was indexed with ``number - 1``, so 0 and other negative
     numbers wrap to the end of the list ('z0' lands in the last slot);
     anything outside the list raises IndexError like the index did.
+    B55: a wrapped key shares its slot with a real key number.
     """
     index = number - 1
     if not -key_count <= index < key_count:
@@ -175,8 +178,8 @@ class _ReadState:
 class _LineError(Exception):
     """A line the reader cannot parse; ``state`` is what it loaded before failing."""
 
-    def __init__(self, state: _ReadState) -> None:
-        super().__init__('unparsable config.txt line')
+    def __init__(self, state: _ReadState, reason: Exception) -> None:
+        super().__init__(str(reason))
         self.state = state
 
 
@@ -197,12 +200,12 @@ def _apply_line(state: _ReadState, line: str) -> tuple[_ReadState, bool]:
             return state, not _is_lost_line(words[0])
         slot = _key_slot(number, MAX_KEY_COUNT)
     except (ValueError, IndexError) as e:
-        raise _LineError(state) from e
+        raise _LineError(state, e) from e
     state = replace(state, keys=_with_key(state.keys, slot, number))
     try:
         key = _apply_key_fields(state.keys[slot], words, line)
     except (ValueError, IndexError) as e:
-        raise _LineError(state) from e
+        raise _LineError(state, e) from e
     return replace(state, keys={**state.keys, slot: key}), True
 
 
@@ -214,18 +217,19 @@ def parse_config(lines: Sequence[str]) -> ParsedConfig:
     """
     state = _ReadState()
     unparsed: list[NumberedLine] = []
+    error: str | None = None
     numbered = list(enumerate(lines, start=1))
     for line_number, line in numbered:
         try:
             state, is_loaded = _apply_line(state, _squeeze_spaces(line))
         except _LineError as e:
-            state = e.state
+            state, error = e.state, str(e)
             unparsed += numbered[line_number - 1 :]
             break
         if not is_loaded:
             unparsed.append((line_number, line))
     return ParsedConfig(
-        settings=state.settings, keys=MappingProxyType(dict(state.keys)), unparsed_lines=tuple(unparsed)
+        settings=state.settings, keys=MappingProxyType(dict(state.keys)), unparsed_lines=tuple(unparsed), error=error
     )
 
 

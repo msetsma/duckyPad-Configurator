@@ -86,8 +86,9 @@ class dp_profile(object):
             logger.info('read_config: %s %s', path, e)
             return MappingProxyType({})
         parsed = profile_codec.parse_config(config_lines)
-        if parsed.unparsed_lines:
-            logger.info('read_config: %s lines not loaded: %s', path, [n for n, _ in parsed.unparsed_lines])
+        if parsed.error is not None:
+            # The first bad line ends the read: it and every later line are lost.
+            logger.info('read_config: %s %s', path, parsed.error)
         self._apply_settings(parsed.settings)
         self.unparsed_config_lines = parsed.unparsed_lines
         return parsed.keys

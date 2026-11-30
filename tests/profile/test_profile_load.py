@@ -157,3 +157,17 @@ def test_global_settings_default_lists_are_shared() -> None:
     second = duck_objs.dp_global_settings()
     assert first.user_header_line_list is second.user_header_line_list
     assert first.stdlib_line_list is second.stdlib_line_list
+
+
+@pytest.mark.parametrize('is_dir_for_dp24', [True, False])
+def test_wrapped_negative_key_number_loads_in_its_wrapped_slot(tmp_path: Path, *, is_dir_for_dp24: bool) -> None:
+    """B55: 'z-60' wraps to slot 7 on both layouts (since B26 the 2020 conversion keys on the slot, not the index)."""
+    profile_dir = tmp_path / 'profile_A'
+    profile_dir.mkdir()
+    (profile_dir / 'config.txt').write_bytes(b'z1 one\nz-60 neg\n')
+    (profile_dir / 'key-60.txt').write_bytes(b'NEG\n')
+    (tmp_path / 'profile_info.txt').write_bytes(b'1 A\n')
+    profiles, _ = load_tree(tmp_path, is_dir_for_dp24=is_dir_for_dp24)
+    loaded = {slot: (k.index, k.name, k.script) for slot, k in enumerate(profiles[0].keylist) if k is not None}
+    slot = 7 if is_dir_for_dp24 else key_layout.DP20_TO_DP24_LOOKUP_0IDX[7]
+    assert loaded == {0: (1, 'one', ''), slot: (slot + 1, 'neg', 'NEG\n')}

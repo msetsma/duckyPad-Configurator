@@ -49,6 +49,15 @@ def test_bad_line_ends_the_read_but_keeps_a_created_key() -> None:
     assert dict(parsed.keys) == {0: KeyConfig(number=1, name='A'), 1: KeyConfig(number=2)}
     assert parsed.unparsed_lines == ((2, 'z2'), (3, 'z3 C'), (4, 'BG_COLOR 1 2 3'))
     assert parsed.settings.bg_color == DEFAULT_BG_COLOR
+    assert parsed.error == 'list index out of range'
+
+
+def test_error_is_none_when_every_line_parses() -> None:
+    assert parse_config(['z1 A', 'FOO 1']).error is None
+
+
+def test_error_keeps_the_exception_text() -> None:
+    assert parse_config(['BG_COLOR 1 2 abc']).error == "invalid literal for int() with base 10: 'abc'"
 
 
 @pytest.mark.parametrize('line', ['z999 Far', f'z-{MAX_KEY_COUNT} Far', 'zebra 1', 'ab', 'BG_COLOR 1 2'])
