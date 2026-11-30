@@ -25,7 +25,7 @@ Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compi
 
 Nothing is loaded until the user presses **Connect**.
 
-## 2. Connect (`connect_button_click` 593 and helpers, 584-690)
+## 2. Connect (`connect_button_click` 598 and helpers, 585-695)
 
 ```mermaid
 sequenceDiagram
@@ -167,7 +167,7 @@ Other editor details not covered above:
 - Error: highlights the line yellow and shows the message in red; negative line -> "Errors in USE_UH\nClick \"Edit Headers\" Button.".
 - Differences from the save compile: the live check does **not** prepend `$_ALLOW_ABORT`/`$_DONT_REPEAT`. Both use a fresh import dict for every compile (Save deep-copies it per compile since the B2 fix in step 2).
 
-## 6. Save (`save_click`, 915-937)
+## 6. Save (`save_click`, 1008-1044; helpers 977-1006)
 
 ```mermaid
 sequenceDiagram
@@ -221,7 +221,7 @@ Since refactor step S2 the logic below lives in Tk-free modules: §6.1 in `compi
 
 For each key: `make_final_script` (`shared.py:72-79`, prepends flag lines), build `ds_line`s, build an import dict for this key, compile press with `make_dsb_with_exception`; if the release script is not blank (`script_text.is_blank_script`: whitespace/newlines only counts as empty), compile it **with the same import dict**, else set `binary_array_on_release = None` (B5, B48, fixed in step 2); check sizes against `MAX_BIN_SIZE` (`>=`, `dsvm_common.py:575`). When a compile returns `is_success == False` (preprocessor or Python-syntax errors), the code raises `CompileError` with the same text as the old `ValueError("Compile failed")`, so the message box loses the real error and line. Exceptions raised inside the compiler itself (for example `compile_to_bin`'s "Bin size too large!", `dsvm_make_bytecode.py:568-569`) keep their own text.
 
-### 6.2 `save_everything(save_path, dp_obj)` (GUI 895-910; body in `profile_store.write_profile_tree`, was GUI 917-1022 at `e8d5d58`)
+### 6.2 `save_everything(save_path, dp_obj)` (GUI 957-972; body in `profile_store.write_profile_tree`, was GUI 917-1022 at `e8d5d58`)
 
 1. `compile_service.compile_all_scripts(profile_list, this_global_setting)`; a `CompileError` shows its text in an error dialog and aborts.
 2. Status "Saving...". `profile_store.validate_data_objs` (`profile_store.py:140`): rewrite every `profile.path` to `save_path/profile_<name>`, None scripts -> `""`, `key.index = slot + 1`.
