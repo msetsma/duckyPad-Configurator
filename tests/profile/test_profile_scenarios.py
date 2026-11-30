@@ -12,6 +12,10 @@ way (``goldens/import/``, ``goldens/export_selection/``).
 Every text file is saved as UTF-8 with LF on every OS (B54), so the files are
 compared byte for byte; error texts go through ``portable_message``. The
 goldens are the same on every OS.
+
+``b6_unknown_device`` still pins how Save maps an unknown device type. B6 is
+fixed in Connect, which now restores the previous target instead of leaving
+the type unknown (``test_connect_restore.py``), so the golden is unchanged.
 """
 
 import zipfile

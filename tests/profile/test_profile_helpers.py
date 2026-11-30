@@ -60,7 +60,7 @@ def test_pro_target_is_identity() -> None:
 
 @pytest.mark.parametrize('device_type', [DP_MODEL_OG_DUCKYPAD, UNKNOWN_DEVICE])
 def test_non_pro_target_uses_2020_map(device_type: int) -> None:
-    """B6: unknown (255) is treated like a 2020."""
+    """B6: unknown (255) is treated like a 2020 (Connect no longer leaves it set, see test_connect_restore)."""
     mapped = {n: get_appropriate_key_index(n, device_type) for n in range(1, 69)}
     assert {n: m for n, m in mapped.items() if m is not None} == dict(DP24_TO_DP20_LOOKUP_1IDX)
 

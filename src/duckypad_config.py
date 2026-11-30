@@ -10,6 +10,7 @@ import dsvm_make_bytecode
 import file_sync
 import compile_service
 import connect_prompts
+import connect_state
 import profile_store
 import profile_transfer
 from domain_errors import CompileError, ProfileImportError, SaveError
@@ -439,8 +440,8 @@ def select_root_folder(root_path=None, is_dir_for_dp24=None):
     if root_path is None:
         root_path = filedialog.askdirectory()
     if len(root_path) <= 0:
-        return
-    
+        return False
+
     if is_dir_for_dp24 is None:
         is_dir_for_dp24 = messagebox.askyesno(message="Which duckyPad model was this backup made from?\n\nPress YES for duckyPad Pro (2024)\n\nPress NO for OG duckyPad (2020)")
 
@@ -452,9 +453,11 @@ def select_root_folder(root_path=None, is_dir_for_dp24=None):
             THIS_DUCKYPAD.device_type = THIS_DUCKYPAD.dp20
             hide_relf()
 
+    loaded = profile_store.load_tree(root_path, is_dir_for_dp24=is_dir_for_dp24)
+    # B6: the target path changes only once the tree has loaded, so a failed
+    # load during Connect leaves the previous target in place.
     dp_root_folder_path = root_path
     dp_root_folder_display.set("Selected: " + root_path)
-    loaded = profile_store.load_tree(root_path, is_dir_for_dp24=is_dir_for_dp24)
     profile_list = loaded.profiles
     # B16: an unreadable user_header.txt keeps the previous header.
     if loaded.user_header is not None:
@@ -468,6 +471,7 @@ def select_root_folder(root_path=None, is_dir_for_dp24=None):
         update_profile_display()
     except Exception as e:
         print("select_root_folder:", e)
+    return True
 
 def put_duckypad_in_msc_mode_and_get_drive_path(dp_info_dict):
     disk_label = None
@@ -577,38 +581,96 @@ def show_device_progress(text: str) -> None:
     """Progress callback for dump_sd and file sync: show text in the status line, then root.update()."""
     ui_print(text, root, dp_root_folder_display)
 
-def connect_button_click():
+def _restore_connection(previous: connect_state.ConnectionState) -> None:
+    connect_state.apply_connection(THIS_DUCKYPAD, previous)
+    dp_root_folder_display.set(previous.root_folder_display)
+    if connect_state.rotary_panel_visible(previous.device_type):
+        show_relf()
+    else:
+        hide_relf()
+
+
+def connect_button_click() -> None:
+    # B6 (fixed in data-loss pass): a Connect that loads no new tree (cancel,
+    # no device, failed scan, firmware rejected, storage timeout, empty HID
+    # response, exception) puts the previous target back, so Save does not use
+    # the 2020 layout or a plain folder sync on the old tree. The root folder
+    # path changes only when select_root_folder loads a tree.
+    previous = connect_state.capture_connection(THIS_DUCKYPAD, dp_root_folder_display.get())
+    connected = False
+    try:
+        connected = _connect_and_load()
+    finally:
+        if not connected:
+            _restore_connection(previous)
+
+
+def _scan_failed_fallback() -> bool:
+    # B17 (fixed in step 2): every platform, Windows included, now gets a message.
+    scan_failed_text = connect_prompts.scan_failed_text(sys.platform)
+    if connect_prompts.scan_failed_asks_yes_no(sys.platform):
+        box_result = messagebox.askyesno('Info', scan_failed_text)
+        if box_result is True:
+            open_mac_linux_instruction()
+        elif box_result is False:
+            return select_root_folder()
+    elif messagebox.askokcancel('Info', scan_failed_text):
+        return select_root_folder()
+    return False
+
+
+def _not_found_fallback() -> bool:
+    if(messagebox.askokcancel("Info", "duckyPad not found!\n\n* Use Upper USB Port\n\n* Ensure not in Bluetooth Mode\n\n* Try Another Cable\n\n* Try an USB Hub\n\nClick OK to Select a Local Folder") == False):
+        return False
+    return select_root_folder()
+
+
+def _pick_duckypad(all_dp_info_list: list[dict]) -> dict | None:
+    if len(all_dp_info_list) == 1:
+        return all_dp_info_list[0]
+    selected_index = ask_user_to_select_a_duckypad(all_dp_info_list)
+    if selected_index == -1:
+        return None
+    return all_dp_info_list[selected_index]
+
+
+def _load_pro(user_selected_dp: dict) -> bool:
+    show_relf()
+    duckypad_drive_path = put_duckypad_in_msc_mode_and_get_drive_path(user_selected_dp)
+    if duckypad_drive_path is None:
+        messagebox.showinfo("Oops", "duckyPad didn't show up in time!\n\nTry pressing the connect button again.")
+        return False
+    if not select_root_folder(duckypad_drive_path, is_dir_for_dp24=True):
+        return False
+    THIS_DUCKYPAD.connection_type = THIS_DUCKYPAD.usbmsc
+    return True
+
+
+def _load_dp20(user_selected_dp: dict) -> bool:
+    hide_relf()
+    if dp20_dumpsd.dump_sd(user_selected_dp['hid_path'], hid_dump_path, backup_path, show_device_progress) is False:
+        messagebox.showerror("Error", "Empty HID response!\n\nTry a different USB Port\nOr a USB Hub")
+        return False
+    if not select_root_folder(hid_dump_path, is_dir_for_dp24=False):
+        return False
+    THIS_DUCKYPAD.connection_type = THIS_DUCKYPAD.hidmsg
+    return True
+
+
+def _connect_and_load() -> bool:
     THIS_DUCKYPAD.device_type = THIS_DUCKYPAD.unknown
     THIS_DUCKYPAD.connection_type = THIS_DUCKYPAD.local_dir
     all_dp_info_list = hid_op.scan_duckypads()
     if all_dp_info_list is None:
-        # B17 (fixed in step 2): every platform, Windows included, now gets a message.
-        scan_failed_text = connect_prompts.scan_failed_text(sys.platform)
-        if connect_prompts.scan_failed_asks_yes_no(sys.platform):
-            box_result = messagebox.askyesno('Info', scan_failed_text)
-            if box_result is True:
-                open_mac_linux_instruction()
-            elif box_result is False:
-                select_root_folder()
-        elif messagebox.askokcancel('Info', scan_failed_text):
-            select_root_folder()
-        return
+        return _scan_failed_fallback()
     elif len(all_dp_info_list) == 0:
-        if(messagebox.askokcancel("Info", "duckyPad not found!\n\n* Use Upper USB Port\n\n* Ensure not in Bluetooth Mode\n\n* Try Another Cable\n\n* Try an USB Hub\n\nClick OK to Select a Local Folder") == False):
-            return
-        select_root_folder()
-        return
-    selected_index = -1
-    if len(all_dp_info_list) == 1:
-        selected_index = 0
-    else:
-        selected_index = ask_user_to_select_a_duckypad(all_dp_info_list)
-    if selected_index == -1:
-        return
-    user_selected_dp = all_dp_info_list[selected_index]
+        return _not_found_fallback()
+    user_selected_dp = _pick_duckypad(all_dp_info_list)
+    if user_selected_dp is None:
+        return False
     print("user selected:", user_selected_dp)
     if dpp_is_fw_compatible(user_selected_dp) is False:
-        return
+        return False
     
     THIS_DUCKYPAD.device_type = user_selected_dp['dp_model']
     THIS_DUCKYPAD.info_dict = user_selected_dp
@@ -618,22 +680,15 @@ def connect_button_click():
     time.sleep(0.1)
 
     if user_selected_dp['dp_model'] == DP_MODEL_DUCKYPAD_PRO:
-        show_relf()
-        duckypad_drive_path = put_duckypad_in_msc_mode_and_get_drive_path(user_selected_dp)
-        if duckypad_drive_path is None:
-            messagebox.showinfo("Oops", "duckyPad didn't show up in time!\n\nTry pressing the connect button again.")
-            return
-        select_root_folder(duckypad_drive_path, is_dir_for_dp24=True)
-        THIS_DUCKYPAD.connection_type = THIS_DUCKYPAD.usbmsc
+        connected = _load_pro(user_selected_dp)
     elif user_selected_dp['dp_model'] == DP_MODEL_OG_DUCKYPAD:
-        hide_relf()
-        if dp20_dumpsd.dump_sd(user_selected_dp['hid_path'], hid_dump_path, backup_path, show_device_progress) is False:
-            messagebox.showerror("Error", "Empty HID response!\n\nTry a different USB Port\nOr a USB Hub")
-            return
-        select_root_folder(hid_dump_path, is_dir_for_dp24=False)
-        THIS_DUCKYPAD.connection_type = THIS_DUCKYPAD.hidmsg
-    print(THIS_DUCKYPAD)
-    
+        connected = _load_dp20(user_selected_dp)
+    else:
+        connected = False
+    if connected:
+        print(THIS_DUCKYPAD)
+    return connected
+
 def enable_buttons():
     profile_add_button.config(state=NORMAL)
     profile_remove_button.config(state=NORMAL)

@@ -2,7 +2,7 @@
 
 All handlers live in `src/duckypad_config.py` unless another file is named. Bare numbers are line numbers in that file. In §1, §2 (heading), §3, §5, §6, §7, §8 and the §10 table they are current for branch `refactor/extract-core` (after refactor steps S1-S3); the remaining bare numbers (§2 error list, §4 edit table and editor gotchas, §9) still cite commit `e8d5d58` and do not match the current file (S1 added about 60 lines at the top, S2/S3 removed about 190 lines from the middle). Everything runs on the Tk main thread.
 
-Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compile_service` (compile), `profile_store` (load, save, backup name), `profile_transfer` (zip import/export), `key_layout` (2020 <-> Pro slots), `sync_plan` / `sync_exec` / `file_sync` (sync) `progress_report` (progress callback) and `connect_prompts` (failed-scan dialog text). See [architecture.md](architecture.md) §1-2.
+Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compile_service` (compile), `profile_store` (load, save, backup name), `profile_transfer` (zip import/export), `key_layout` (2020 <-> Pro slots), `sync_plan` / `sync_exec` / `file_sync` (sync) `progress_report` (progress callback), `connect_prompts` (failed-scan dialog text) and `connect_state` (previous target that a failed Connect restores, B6). See [architecture.md](architecture.md) §1-2.
 
 ## 1. Launch
 
@@ -25,7 +25,7 @@ Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compi
 
 Nothing is loaded until the user presses **Connect**.
 
-## 2. Connect (`connect_button_click`, 579-633)
+## 2. Connect (`connect_button_click` 593 and helpers, 584-690)
 
 ```mermaid
 sequenceDiagram
@@ -37,7 +37,7 @@ sequenceDiagram
     participant DO as duck_objs
     participant DP as duckyPad
     U->>C: Connect
-    C->>C: THIS_DUCKYPAD = unknown / local_dir (before anything succeeds)
+    C->>C: capture previous target (connect_state), then THIS_DUCKYPAD = unknown / local_dir
     C->>HC: hid_op.scan_duckypads()
     HC->>DP: info query (64-byte report, byte0 = 5, byte2 = 0)
     DP-->>HC: status byte2, fw bytes 3-5, model byte6, serial bytes 7-10
@@ -73,6 +73,7 @@ sequenceDiagram
     end
     C->>DO: profile_store.load_tree(root): build_profile, read_user_header,<br/>2020 only: key_layout.dp20_keylist_to_dp24
     C->>U: ui_reset, enable_buttons, select profile 0
+    Note over C: any exit without a loaded tree: restore previous target (B6)
 ```
 
 Error and edge handling:
@@ -82,8 +83,8 @@ Error and edge handling:
 - **Firmware too low / too high**: dialog offering the firmware guide or an app update; Connect then aborts. Unknown model returns `FW_UNKNOWN` with no message and Connect aborts silently (`is_dp_fw_valid`, 516-536; `dpp_is_fw_compatible`, 538-542).
 - **Firmware update label**: `print_fw_update_label` (367-379) calls `check_update.get_firmware_update_status` (2 s timeout for both models, `check_update.UPDATE_CHECK_TIMEOUT_S` for the 2020 check; the 2020 check had no timeout and could freeze the UI until step 2, B20; a timeout shows "Firmware: Unknown"). It runs before the version-window check.
 - **Pro MSC label**: `DP{hid_msg[6]}_{hid_msg[9]:02X}{hid_msg[10]:02X}` (446), i.e. model number plus the low 16 bits of the serial; `DUCKYPAD_MS_MOUNTPOINT` replaces it. Windows matches it as a case-insensitive substring of the volume label of removable FAT drives; macOS/Linux match it as a substring of the mount point (`hid_op.py:35-54`).
-- **RTC sync / `dump_sd` exceptions**: not caught; traceback on console. By then `ui_reset()` (578) has disabled the edit buttons and hidden the profile list, while `THIS_DUCKYPAD.device_type` / `info_dict` already describe the new device and `dp_root_folder_path` / `profile_list` still describe the old one.
-- **Cancel or failure before `ui_reset()`** (no device / permission dialog cancelled, select modal closed, firmware rejected): `THIS_DUCKYPAD` was already reset to `unknown`/`local_dir`, but the old profiles stay loaded and Save stays enabled. A Save then uses the **2020 layout** (`get_appropriate_key_index` treats anything not `dp24` as 2020, 868-871), names the backup `duckyPad_backup_...`, and syncs as `local_dir` (filesystem copy) into the old root path. If that is still a mounted Pro drive, Pro-only keys (column 4, encoders, expansion) are deleted from it. Failures after `ui_reset()` (MSC timeout, "Empty HID response!") leave Save disabled.
+- **RTC sync / `dump_sd` / load exceptions**: not caught; traceback on console. By then `ui_reset()` has disabled the edit buttons. Since the data-loss pass (B6) the `finally` in `connect_button_click` first restores the previous `THIS_DUCKYPAD` fields, status text and encoder panel, so the record again matches `dp_root_folder_path` / `profile_list`, which still describe the old tree.
+- **Cancel or failure** (B6, fixed in the data-loss pass): `connect_button_click` captures `device_type`, `connection_type`, `info_dict` and the status text (`connect_state.capture_connection`) before the reset to `unknown`/`local_dir`. Every exit of `_connect_and_load` that does not load a tree (permission or "not found" dialog cancelled, folder dialog cancelled, macOS instructions, select modal closed, firmware rejected, MSC timeout, "Empty HID response!", exception) restores them and shows or hides the encoder panel to match. `dp_root_folder_path` is not touched by a failed Connect: `select_root_folder` sets it only after `load_tree` succeeds. A cancel before `ui_reset()` leaves the old profiles and Save exactly as before Connect; a failure after `ui_reset()` still leaves Save disabled until the next successful load. Before the fix the record stayed `unknown`/`local_dir`, so a Save used the 2020 layout and a plain folder sync, deleting Pro-only keys from a still-mounted Pro drive.
 
 ## 3. Open a local folder (no device)
 
@@ -94,7 +95,7 @@ Error and edge handling:
 3. If `device_type` is unknown: "Which duckyPad are you planning to use this backup on?" -> sets `device_type` and shows/hides the encoder frame (`show_relf`/`hide_relf`, 1291-1297).
 4. `connection_type` stays `local_dir`. Save writes a backup and then syncs into this folder in place.
 
-Common tail for all load paths (454-470): set `dp_root_folder_path`; `profile_store.load_tree(root, is_dir_for_dp24=...)` (`profile_store.py:119`), which runs `duck_objs.build_profile(root)` (uncaught), `read_user_header(root/user_header.txt)` (`profile_store.py:108`; on any error, including a missing file, it returns None and the GUI keeps the **previous** header in memory, B16, 458-460) and, for a 2020 tree, the layout conversion `key_layout.dp20_keylist_to_dp24` (was `convert_key_order_dp20_to_dp24`); then `ui_reset`, `update_profile_display`, `enable_buttons`, select profile 0.
+Common tail for all load paths (457-473): `profile_store.load_tree(root, is_dir_for_dp24=...)` (`profile_store.py:119`), which runs `duck_objs.build_profile(root)` (uncaught), `read_user_header(root/user_header.txt)` (`profile_store.py:108`; on any error, including a missing file, it returns None and the GUI keeps the **previous** header in memory, B16, 458-460) and, for a 2020 tree, the layout conversion `key_layout.dp20_keylist_to_dp24` (was `convert_key_order_dp20_to_dp24`); only then set `dp_root_folder_path` and the "Selected:" text (B6: a failed load keeps the previous target); then `ui_reset`, `update_profile_display`, `enable_buttons`, select profile 0, and return True (False when the folder dialog was cancelled; Connect uses it to decide whether to restore the previous target).
 
 Loading details (profile discovery, `config.txt` parsing, silent drops): [data-model.md §3-4](data-model.md).
 
