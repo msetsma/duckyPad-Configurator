@@ -19,6 +19,7 @@ A failed copy raises ``DeviceBackupError``; Save shows it and stops before any
 device write. Backups are never pruned.
 """
 
+import os
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -30,15 +31,18 @@ from sync_plan import is_duckypad_file
 __all__ = [
     'BACKUP_STATUS',
     'DEVICE_BACKUP_SUFFIX',
+    'MAX_NAME_TRIES',
     'DeviceBackup',
     'back_up_device_tree',
     'backup_failed_text',
     'device_backup_path',
+    'free_device_backup_path',
     'is_device_backup_name',
 ]
 
 DEVICE_BACKUP_SUFFIX = '_device_before_save'
 BACKUP_STATUS = 'Backing up current profiles...'
+MAX_NAME_TRIES = 100
 
 
 @dataclass(frozen=True)
@@ -53,6 +57,20 @@ class DeviceBackup:
 def device_backup_path(new_backup_path: str) -> str:
     """Where the device's tree goes: next to the new backup, same name plus ``_device_before_save``."""
     return new_backup_path + DEVICE_BACKUP_SUFFIX
+
+
+def free_device_backup_path(new_backup_path: str) -> str:
+    """``device_backup_path``, or ``<name>_<n>_device_before_save`` (n = 2, 3...) when that is taken.
+
+    Backup names have one-second resolution and Save writes into an existing
+    backup folder, so two Saves in the same second share ``new_backup_path``.
+    The device copy never merges into an older one, so the second Save gets a
+    free name instead of failing. Past ``MAX_NAME_TRIES`` the plain path comes
+    back and ``back_up_device_tree`` reports it as taken.
+    """
+    first = device_backup_path(new_backup_path)
+    candidates = (f'{new_backup_path}_{n}{DEVICE_BACKUP_SUFFIX}' for n in range(2, MAX_NAME_TRIES + 2))
+    return next((path for path in (first, *candidates) if not os.path.lexists(path)), first)
 
 
 def is_device_backup_name(name: str) -> bool:

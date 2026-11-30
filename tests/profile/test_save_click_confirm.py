@@ -7,6 +7,7 @@ in ``tmp_path``, and ``apply_sync`` and every device call are stubbed and
 recorded. Nothing talks to a device.
 """
 
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -167,11 +168,31 @@ def test_device_backup_holds_the_tree_before_the_save(tmp_path: Path, connection
 
 
 @pytest.mark.parametrize('connection', CONNECTIONS)
-def test_failed_device_backup_aborts_before_any_device_write(tmp_path: Path, connection: str) -> None:
+def test_second_save_with_the_same_backup_name_still_syncs(tmp_path: Path, connection: str) -> None:
+    # Two Saves in the same second get the same backup name; the second must not fail on it.
     gui = ConfirmGui(answer=True)
     glue = _prepare(tmp_path, gui, connection, {'profile_A/key1.txt': b'STRING new\n', 'profile_B/key1.txt': KEY})
-    # A folder already at the device backup's path makes the copy fail.
-    _write(tmp_path / 'backups' / 'b1_device_before_save', {'older.txt': b'x'})
+    glue.save_click()
+    glue.save_click()
+    assert gui.calls.count('sync') == 2
+    assert not [c for c in gui.calls if c.startswith('error:')]
+    assert _snapshot(tmp_path / 'backups' / 'b1_device_before_save') == DEVICE_TREE
+    assert _snapshot(tmp_path / 'backups' / 'b1_2_device_before_save') == DEVICE_TREE
+
+
+@pytest.mark.parametrize('connection', CONNECTIONS)
+def test_failed_device_backup_aborts_before_any_device_write(
+    tmp_path: Path, connection: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gui = ConfirmGui(answer=True)
+    glue = _prepare(tmp_path, gui, connection, {'profile_A/key1.txt': b'STRING new\n', 'profile_B/key1.txt': KEY})
+
+    def failing_copy(src: str, dst: str, *, follow_symlinks: bool = True) -> str:
+        del src, dst, follow_symlinks
+        raise OSError(28, 'No space left on device')
+
+    # The disk fills up during the copy.
+    monkeypatch.setattr(shutil, 'copy2', failing_copy)
     glue.save_click()
     target = 'folder' if connection == 'local_dir' else 'duckyPad'
     errors = [c for c in gui.calls if c.startswith('error:')]

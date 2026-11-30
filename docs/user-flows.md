@@ -262,7 +262,7 @@ Save plans the sync before running it (`file_sync.plan_sync`, the same ops `duck
 
 ### 6.6 Back up the device before the sync (guardrail, data-loss pass)
 
-After the plan (and the §6.5 question, if any) and before the first device write, `back_up_device` copies the sync's device root (`plan.device_root`, i.e. `dp_root_folder_path`) to `profile_backups/<backup name>_device_before_save/`, next to the new backup of the same Save (`device_backup.device_backup_path`; the name is `profile_store.make_backup_dir_name` plus the suffix). The status line shows "Backing up current profiles..." meanwhile. The source per mode:
+After the plan (and the §6.5 question, if any) and before the first device write, `back_up_device` copies the sync's device root (`plan.device_root`, i.e. `dp_root_folder_path`) to `profile_backups/<backup name>_device_before_save/`, next to the new backup of the same Save (`device_backup.free_device_backup_path`; the name is `profile_store.make_backup_dir_name` plus the suffix). Backup names have one-second resolution, so a second Save in the same second writes into the same new backup folder; its device copy then goes to `<backup name>_2_device_before_save/` (then `_3`, ...) instead of failing. The status line shows "Backing up current profiles..." meanwhile. The source per mode:
 
 - duckyPad Pro (USB mass storage): the mounted drive.
 - duckyPad 2020 (HID): the `hid_dump` mirror, i.e. the card as dumped at Connect, or as `refresh_hid_mirror` left it after the last Save. It is not read from the card again, so if an earlier HID sync failed half way the copy shows the mirror, not the card.
@@ -270,7 +270,7 @@ After the plan (and the §6.5 question, if any) and before the first device writ
 
 Only the top-level names the sync may touch are copied (`sync_plan.is_duckypad_file`: `profile_*`, `dpkm_*`, `config.txt`, `key*`, `profile_info.txt`, `user_header.txt`, nothing containing `keymaps`), each with everything inside it. So every file the sync can delete or overwrite is in the copy, including the paths a load skipped (B4, §6.4) and extra files inside profile folders (an rmdir removes them too). System entries at a drive root (`System Volume Information`, `$RECYCLE.BIN`, `.Trashes`, `.Spotlight-V100`, `.fseventsd`, other dotfiles) are never whitelisted and never copied. The device is only read.
 
-If the copy fails (device root unreadable, disk full, the destination already exists; it is never merged into), Save shows "Could not back up the duckyPad before saving: <error>" ("folder" in local-folder mode), sets "Save cancelled" and stops: no sync, no eject or reset, no HID mirror refresh, `skipped_on_load` releases nothing. The new backup and any partial device copy stay. A No in §6.5 stops before this step, so a cancelled Save makes no device copy.
+If the copy fails (device root unreadable, disk full, or no free name after 100 tries; an existing copy is never merged into), Save shows "Could not back up the duckyPad before saving: <error>" ("folder" in local-folder mode), sets "Save cancelled" and stops: no sync, no eject or reset, no HID mirror refresh, `skipped_on_load` releases nothing. The new backup and any partial device copy stay. A No in §6.5 stops before this step, so a cancelled Save makes no device copy.
 
 ## 7. Backups
 

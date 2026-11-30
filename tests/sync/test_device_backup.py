@@ -129,6 +129,30 @@ def test_device_backup_sits_next_to_the_new_backup() -> None:
     assert not device_backup.is_device_backup_name(Path(new_backup).name)
 
 
+def test_free_path_skips_taken_names(tmp_path: Path) -> None:
+    new_backup = str(tmp_path / 'duckyPad_backup_2026-01-02T03-04-05')
+    assert device_backup.free_device_backup_path(new_backup) == new_backup + '_device_before_save'
+    Path(new_backup + '_device_before_save').mkdir()
+    Path(new_backup + '_2_device_before_save').write_bytes(b'')
+    free = device_backup.free_device_backup_path(new_backup)
+    assert free == new_backup + '_3_device_before_save'
+    # Still recognised as a device backup, so the 2020 MD5 cache leaves it out.
+    assert device_backup.is_device_backup_name(Path(free).name)
+
+
+def test_free_path_gives_the_plain_path_when_every_name_is_taken(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    new_backup = str(tmp_path / 'b1')
+    monkeypatch.setattr(device_backup, 'MAX_NAME_TRIES', 2)
+    for name in ('b1_device_before_save', 'b1_2_device_before_save', 'b1_3_device_before_save'):
+        (tmp_path / name).mkdir()
+    free = device_backup.free_device_backup_path(new_backup)
+    assert free == new_backup + '_device_before_save'
+    with pytest.raises(DeviceBackupError):
+        device_backup.back_up_device_tree(str(tmp_path / 'b1'), free)
+
+
 def test_name_reuses_the_backup_naming() -> None:
     name = profile_store.make_backup_dir_name(DP_MODEL_DUCKYPAD_PRO, datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC))
     assert (

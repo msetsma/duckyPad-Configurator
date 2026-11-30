@@ -997,7 +997,8 @@ def back_up_device(plan: file_sync.SyncPlan) -> bool:
     root.update()
     target = profile_delete_confirm.target_name(THIS_DUCKYPAD)
     try:
-        device_backup.back_up_device_tree(plan.device_root, device_backup.device_backup_path(plan.model_root), target)
+        destination = device_backup.free_device_backup_path(plan.model_root)
+        device_backup.back_up_device_tree(plan.device_root, destination, target)
     except DeviceBackupError as e:
         messagebox.showerror('Error', str(e))
         dp_root_folder_display.set('Save cancelled')
