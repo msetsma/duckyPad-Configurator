@@ -29,6 +29,7 @@ MODULES = [
     'load_notice',
     'profile_delete_confirm',
     'device_backup',
+    'stale_key_files',
     'load_report',
     'dsvm_make_bytecode',
 ]

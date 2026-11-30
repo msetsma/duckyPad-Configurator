@@ -167,7 +167,7 @@ Other editor details not covered above:
 - Error: highlights the line yellow and shows the message in red; negative line -> "Errors in USE_UH\nClick \"Edit Headers\" Button.".
 - Differences from the save compile: the live check does **not** prepend `$_ALLOW_ABORT`/`$_DONT_REPEAT`. Both use a fresh import dict for every compile (Save deep-copies it per compile since the B2 fix in step 2).
 
-## 6. Save (`save_click`, 1008-1044; helpers 977-1006)
+## 6. Save (`save_click`, 1023-1064; helpers 978-1021)
 
 ```mermaid
 sequenceDiagram
@@ -195,6 +195,14 @@ sequenceDiagram
         C->>U: askyesno "Delete profiles?" (profile_delete_confirm text)
         alt No
             C->>U: "Save cancelled" in the status line (backup kept, device untouched, stop)
+        end
+    end
+    opt a protected key file belongs to a key the model now has, and the model does not write it (B4, §6.7)
+        C->>U: askyesno "Delete old key files?" (stale_key_files text)
+        alt Yes
+            C->>MC: plan_sync again, without those paths in protected
+        else No
+            C->>C: skipped_on_load.keep(paths): not asked again until the next load
         end
     end
     C->>FS: back_up_device: device_backup.back_up_device_tree(device root -> TS_device_before_save) (guardrail, §6.6)
@@ -249,7 +257,7 @@ Diff rules, op order and HID/MSC execution: [device-protocol.md §7](device-prot
 - any other name the sync would delete: whitelisted names at the root other than `profile_info.txt`, `user_header.txt` and loaded profile folders (a stray `config.txt`, `key9.txt`, `dpkm_*`, a `profile_*` file), and whitelisted files inside a loaded profile other than `config.txt` and loaded key files (`key99.txt`, `key0.txt`, `config.txt.bak`, `keyboard.txt`). Names outside the whitelist (`notes.txt`, `state.sps`, `keymaps/`) and sub-folders of a profile are never deleted by the sync and are not listed;
 - lost lines: `config.txt` lines no rule used (unknown words, wrong case) and the first line that failed to parse plus every line after it (the parser stops there), and `profile_info.txt` lines that did not parse or are above 64. `DIM_UNUSED_KEYS`, `IS_LANDSCAPE`, `UPPER_HS`, `LOWER_HS` with a default value are not lost (Save leaves the default out).
 
-The GUI keeps the report in `skipped_on_load` (`load_notice.SkippedOnLoad`); it changes only when a tree loads, so a failed Connect keeps it with the old target (B6). On Save, after the backup is written and before the device is touched, the first Save after a load that skipped anything shows one warning ("Some files were not loaded", text from `load_notice.skipped_notice_text`, each list cut at 12 with "...and N more"); later Saves of the same load do not repeat it. Then `file_sync.duckypad_file_sync(..., protected=report.protected_paths)` runs for every connection type (MSC drive, local folder, HID): `sync_plan.get_file_sync_ops` drops every delete and rmdir of a protected path or of anything inside a protected folder, and turns the rmdir of a folder that holds a protected path (a profile removed in the editor that still holds an unread file) into deletes of its other entries, so the folder stays with only the protected entries. Copies are never dropped: a model file whose name matches a protected path is still written. After a sync finishes, `skipped_on_load.synced(backup)` releases every protected file the backup also holds (`LoadReport.released_by`): the device now holds the model's version, so if the user later removes that key or profile in the same session, the next Save deletes it like any model file (a protected folder stays protected). A failed sync releases nothing. On HID, `refresh_hid_mirror` rebuilds `hid_dump` from the backup plus the protected paths, so the mirror still matches the card.
+The GUI keeps the report in `skipped_on_load` (`load_notice.SkippedOnLoad`); it changes only when a tree loads, so a failed Connect keeps it with the old target (B6). On Save, after the backup is written and before the device is touched, the first Save after a load that skipped anything shows one warning ("Some files were not loaded", text from `load_notice.skipped_notice_text`, each list cut at 12 with "...and N more"); later Saves of the same load do not repeat it. Then the sync (`file_sync.plan_sync` and `apply_sync`, §6.5) runs with `protected=report.protected_paths` for every connection type (MSC drive, local folder, HID): `sync_plan.get_file_sync_ops` drops every delete and rmdir of a protected path or of anything inside a protected folder, and turns the rmdir of a folder that holds a protected path (a profile removed in the editor that still holds an unread file) into deletes of its other entries, so the folder stays with only the protected entries. Copies are never dropped: a model file whose name matches a protected path is still written. After a sync finishes, `skipped_on_load.synced(backup)` releases every protected file the backup also holds (`LoadReport.released_by`): the device now holds the model's version, so if the user later removes that key or profile in the same session, the next Save deletes it like any model file (a protected folder stays protected). A failed sync releases nothing. On HID, `refresh_hid_mirror` rebuilds `hid_dump` from the backup plus the protected paths, so the mirror still matches the card.
 
 `config.txt` and `profile_info.txt` are model-owned and are rewritten from the model; lost lines are **not** appended back. They are listed in the notice instead, because appending them verbatim could duplicate or contradict lines the model writes (a `z<N>` for a key the user added, a `SWCOLOR_<N>` for a removed key, the bad line itself) and the firmware's handling of that is untested.
 
@@ -258,7 +266,8 @@ The GUI keeps the report in `skipped_on_load` (`load_notice.SkippedOnLoad`); it 
 Save plans the sync before running it (`file_sync.plan_sync`, the same ops `duckypad_file_sync` would run). `confirm_profile_deletes` passes the plan to `profile_delete_confirm.profile_changes`: a profile counts as removed when the plan deletes a top-level `profile_*` folder (prefix case-insensitive, as the sync whitelist), or deletes files inside one (a folder emptied around a protected file, §6.4), and the new backup has no entry of that exact name. A root file op (`rmf PROFILE_INFO.TXT` replaced by the model's `profile_info.txt`, a stray `profile_notes.txt`) is not a profile folder and asks nothing. Edits inside a kept profile and new profiles alone ask nothing. When something is removed, Save asks Yes/No ("Delete profiles?", warning icon, **No** is the default button so Enter does not delete) listing the removed names (cut at 12 with "...and N more"), naming the target ("duckyPad", or "folder" in local-folder mode). A rename is planned as delete + create; the names cannot be paired cheaply, so when the plan also adds profiles the text lists them and says that a renamed profile shows up this way.
 
 - **Yes**: `file_sync.apply_sync(plan, ...)` runs the plan unchanged, then the usual eject/reset/mirror tail.
-- **No**: status "Save cancelled"; no device write, no eject or reset, no HID mirror refresh, and `skipped_on_load` releases nothing. The new backup is already written by then and is kept: the plan compares the device with that backup, so it must exist before the question, and it holds exactly the edits the user is keeping in the app. A Pro that Save had to switch into USB mass storage for this plan stays mounted, as after Connect. The once-per-load notice of §6.4 is shown before the question and is not shown again.
+- **No**: status "Save cancelled"; no device write, no eject or reset, no HID mirror refresh, and `skipped_on_load` releases nothing. The new backup is already written by then and is kept: the plan compares the device with that backup, so it must exist before the question, and it holds exactly the edits the user is keeping in the app. A Pro that Save had to switch into USB mass storage for this plan stays mounted, as after Connect. The §6.7 question is not asked.
+- **Known, accepted behaviour** (owner decision): the once-per-load notice of §6.4 is shown before this question, so a No uses it up: the next Save of the same load does not show it again, although nothing reached the device. The protection itself does not depend on the notice: every later Save still keeps the skipped paths.
 
 ### 6.6 Back up the device before the sync (guardrail, data-loss pass)
 
@@ -271,6 +280,24 @@ After the plan (and the §6.5 question, if any) and before the first device writ
 Only the top-level names the sync may touch are copied (`sync_plan.is_duckypad_file`: `profile_*`, `dpkm_*`, `config.txt`, `key*`, `profile_info.txt`, `user_header.txt`, nothing containing `keymaps`), each with everything inside it. So every file the sync can delete or overwrite is in the copy, including the paths a load skipped (B4, §6.4) and extra files inside profile folders (an rmdir removes them too). System entries at a drive root (`System Volume Information`, `$RECYCLE.BIN`, `.Trashes`, `.Spotlight-V100`, `.fseventsd`, other dotfiles) are never whitelisted and never copied. The device is only read.
 
 If the copy fails (device root unreadable, disk full, or no free name after 100 tries; an existing copy is never merged into), Save shows "Could not back up the duckyPad before saving: <error>" ("folder" in local-folder mode), sets "Save cancelled" and stops: no sync, no eject or reset, no HID mirror refresh, `skipped_on_load` releases nothing. The new backup and any partial device copy stay. A No in §6.5 stops before this step, so a cancelled Save makes no device copy.
+
+### 6.7 Old key files of a reassigned key (B4, data-loss pass)
+
+The sync keeps every key file the load skipped (§6.4), for example `profile_X/key3-release.txt` and `key3-release.dsb` left on the card by an old key 3 that has no `z3` line in `config.txt`. If the user then assigns key 3 in the app, Save writes `z3`, `key3.txt` and `key3.dsb`, but no release files when the new key has no on-release script. The kept `key3-release.*` files would then belong to the new key, and the firmware may run the old on-release macro when it is released.
+
+After the §6.5 question (if any) and before the device backup of §6.6, `ask_stale_key_files` calls `stale_key_files.find_stale(protected, plan.device_root, plan.model_root)`. A file is stale when all of these hold:
+
+- it is protected: listed directly (`profile_X/key<N>[-release].txt/.dsb`), or inside a protected profile folder (one not in `profile_info.txt`) that the new model tree also has, because the user made a profile of that name;
+- it is a `key<N>`, `key<N>-release` `.txt` or `.dsb` file and is still on the device root of this Save (Pro drive, 2020 `hid_dump` mirror, local folder);
+- the new model tree holds key N in the same profile folder (`key<N>.txt` or `key<N>.dsb`);
+- the new model tree does not hold that file itself. A file the model writes is overwritten by the sync and then released (`LoadReport.released_by`, §6.4), so it is never asked about.
+
+Files the user already kept since the last load (`skipped_on_load.kept`) are left out. When any remain, Save asks Yes/No ("Delete old key files?", warning icon, **No** is the default button) with one line per profile, key and kind, for example `Profile X, key 3: old on-release macro (key3-release.dsb, key3-release.txt)` ("old macro" for `key<N>.txt/.dsb`), cut at 12 with "...and N more", naming the target ("duckyPad", or "folder" in local-folder mode).
+
+- **Yes**: `stale_key_files.release` removes those paths from the protected set (a protected folder is replaced by its other entries on the device, each still protected) and Save plans the sync again with the smaller set, so the new plan deletes the stale files and nothing else that was protected. The device backup of §6.6 then runs on the same device root before any device write, so the deleted files are in `<backup name>_device_before_save/`. After a finished sync `skipped_on_load.synced(backup, deleted)` drops them from the report, and on HID `refresh_hid_mirror` gets the smaller set, so the mirror does not get them back. A failed sync releases nothing: the next Save asks again.
+- **No**: the files stay on the device (the behaviour before this question). `skipped_on_load.keep(paths)` records the answer, so later Saves of the same load do not ask about these paths again; a file that becomes stale later (another key reassigned) is still asked about. The next load (Connect or opening a folder) forgets the answers.
+
+Both questions come before any device write: a No to §6.5 cancels the Save before this question, and this question never cancels the Save. The same flow runs for USB mass storage, HID and local-folder mode. Not covered: key files whose name is not lower-case `key<N>` (the load lists them as unrecognized and they stay protected), and files in sub-folders of a profile (the sync never deletes those).
 
 ## 7. Backups
 

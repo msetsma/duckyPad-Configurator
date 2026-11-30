@@ -5,6 +5,9 @@ the device untouched, and the listed lines are not written back because Save
 rewrites ``config.txt`` and ``profile_info.txt`` from the model.
 """
 
+from collections.abc import Collection
+from dataclasses import replace
+
 from load_report import LoadReport
 
 
@@ -52,12 +55,16 @@ class SkippedOnLoad:
 
     The GUI keeps one of these. Each load replaces the report; the first Save
     after a load that skipped anything takes the notice text, later Saves get ''.
-    Each finished sync releases the skipped files it wrote over (``synced``).
+    Each finished sync releases the skipped files it wrote over or deleted
+    (``synced``). Old key files the user chose to keep for a reassigned key
+    (``stale_key_files``) are not asked about again until the next load
+    (``keep``, ``kept``).
     """
 
     def __init__(self) -> None:
         self._report = LoadReport()
         self._notice_pending = False
+        self._kept: frozenset[str] = frozenset()
 
     @property
     def report(self) -> LoadReport:
@@ -68,14 +75,26 @@ class SkippedOnLoad:
         """Record a new load's ``report``; its notice is owed if it skipped anything."""
         self._report = report
         self._notice_pending = not report.is_empty
+        self._kept = frozenset()
 
-    def synced(self, model_root: str) -> None:
-        """Record a finished sync from the model tree at ``model_root``.
+    @property
+    def kept(self) -> frozenset[str]:
+        """Old key files the user chose to keep since the last load; Save does not ask about them again."""
+        return self._kept
 
-        Skipped files the sync wrote over are no longer protected
-        (``LoadReport.released_by``). Whether the notice is owed is unchanged.
+    def keep(self, paths: Collection[str]) -> None:
+        """Record that the user answered No to deleting ``paths`` (old key files of a reassigned key)."""
+        self._kept = self._kept | frozenset(paths)
+
+    def synced(self, model_root: str, deleted: Collection[str] = ()) -> None:
+        """Record a finished sync from the model tree at ``model_root`` that also deleted ``deleted``.
+
+        Skipped files the sync wrote over (``LoadReport.released_by``) or
+        deleted are no longer protected. Whether the notice is owed is unchanged.
         """
-        self._report = self._report.released_by(model_root)
+        released = self._report.released_by(model_root)
+        gone = frozenset(deleted)
+        self._report = replace(released, skipped=tuple(item for item in released.skipped if item.path not in gone))
 
     def take_notice(self) -> str:
         """The notice text the first time after a load that skipped anything, else ''."""

@@ -241,3 +241,28 @@ def test_save_releases_files_the_model_wrote_but_keeps_the_notice_state(tmp_path
     assert state.report.protected_paths == {'profile_A/key3-release.txt'}
     # The notice is still owed: a save without one (the GUI takes it first) does not use it up.
     assert state.take_notice() != ''
+
+
+def test_save_releases_the_files_it_deleted(tmp_path: Path) -> None:
+    # Old key files of a reassigned key that the user agreed to delete (stale_key_files).
+    state = load_notice.SkippedOnLoad()
+    state.loaded(
+        LoadReport(
+            skipped=(
+                SkippedPath('profile_A/key3-release.txt', SkipReason.KEY_NOT_LOADED),
+                SkippedPath('profile_B', SkipReason.UNLISTED_PROFILE),
+            )
+        )
+    )
+    state.synced(str(tmp_path), deleted={'profile_A/key3-release.txt'})
+    assert state.report.protected_paths == {'profile_B'}
+
+
+def test_kept_old_key_files_are_forgotten_on_the_next_load() -> None:
+    state = load_notice.SkippedOnLoad()
+    assert state.kept == frozenset()
+    state.keep({'profile_A/key3-release.txt'})
+    state.keep({'profile_A/key3-release.dsb'})
+    assert state.kept == {'profile_A/key3-release.txt', 'profile_A/key3-release.dsb'}
+    state.loaded(LoadReport())
+    assert state.kept == frozenset()

@@ -16,6 +16,7 @@ import load_notice
 import profile_delete_confirm
 import profile_store
 import profile_transfer
+import stale_key_files
 from domain_errors import CompileError, DeviceBackupError, ProfileImportError, SaveError
 from profile_store import SaveHooks, SaveTarget, clean_input
 from script_text import is_blank_script
@@ -991,6 +992,20 @@ def confirm_profile_deletes(plan: file_sync.SyncPlan) -> bool:
     answer = messagebox.askyesno(profile_delete_confirm.CONFIRM_TITLE, text, icon=messagebox.WARNING, default=messagebox.NO)
     return bool(answer)
 
+def ask_stale_key_files(plan: file_sync.SyncPlan, protected: frozenset[str]) -> frozenset[str]:
+    """B4: ask whether to delete old key files the model would revive for a reassigned key; the paths to delete."""
+    stale = stale_key_files.find_stale(protected, plan.device_root, plan.model_root)
+    stale = tuple(item for item in stale if item.path not in skipped_on_load.kept)
+    if not stale:
+        return frozenset()
+    paths = frozenset(item.path for item in stale)
+    text = stale_key_files.stale_question_text(stale, profile_delete_confirm.target_name(THIS_DUCKYPAD))
+    # No is the default button: Enter must not delete files.
+    if messagebox.askyesno(stale_key_files.STALE_TITLE, text, icon=messagebox.WARNING, default=messagebox.NO):
+        return paths
+    skipped_on_load.keep(paths)
+    return frozenset()
+
 def back_up_device(plan: file_sync.SyncPlan) -> bool:
     """Guardrail: copy the device's current tree next to the new backup; False (after a dialog) when that fails."""
     dp_root_folder_display.set(device_backup.BACKUP_STATUS)
@@ -1021,13 +1036,18 @@ def save_click():
         if not confirm_profile_deletes(plan):
             dp_root_folder_display.set('Save cancelled')
             return
+        # B4: old key files of a reassigned key are deleted only when the user says Yes.
+        deleting = ask_stale_key_files(plan, protected)
+        if deleting:
+            protected = stale_key_files.release(protected, deleting, plan.device_root)
+            plan = file_sync.plan_sync(dp_root_folder_path, this_backup_path, protected)
         # Nothing reaches the device unless its current tree is copied to app data first.
         if not back_up_device(plan):
             return
         file_sync.apply_sync(plan, THIS_DUCKYPAD, show_device_progress)
         # The device now holds the model's version of any skipped file the sync
         # wrote over, so a later Save may delete it like any model file.
-        skipped_on_load.synced(this_backup_path)
+        skipped_on_load.synced(this_backup_path, deleting)
         if THIS_DUCKYPAD.connection_type == THIS_DUCKYPAD.usbmsc:
             dp_root_folder_display.set("Ejecting...")
             root.update()

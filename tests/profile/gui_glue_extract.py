@@ -49,9 +49,10 @@ CONNECT_FUNCTIONS = frozenset(
     }
 )
 # Save's device half (B4: protected paths, the once-per-load notice, the HID mirror;
-# guardrails: confirm before deleting profiles, back up the device before the sync).
+# guardrails: confirm before deleting profiles, ask before deleting old key files of a
+# reassigned key, back up the device before the sync).
 SAVE_CLICK_FUNCTIONS = frozenset(
-    {'save_click', 'show_skipped_notice_once', 'confirm_profile_deletes', 'back_up_device'}
+    {'save_click', 'show_skipped_notice_once', 'confirm_profile_deletes', 'ask_stale_key_files', 'back_up_device'}
 )
 # The GUI's own top-level imports are copied verbatim, so the glue resolves
 # every name exactly as the GUI does. Tk and darkdetect are left out: the
@@ -156,5 +157,5 @@ def load_connect_module(work_dir: Path) -> ModuleType:
 
 
 def load_save_click_module(work_dir: Path) -> ModuleType:
-    """Import ``save_click`` and its helpers (notice, delete confirm, device backup); the caller stubs the rest."""
+    """Import ``save_click`` and its helpers (notice, delete confirm, old key files, device backup); the caller stubs the rest."""
     return _import_source(work_dir, 'duckypad_config_save_click', extract_source(SAVE_CLICK_FUNCTIONS, frozenset()))
