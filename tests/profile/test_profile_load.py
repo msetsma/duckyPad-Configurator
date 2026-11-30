@@ -5,6 +5,8 @@ B54 the files are read as UTF-8 whatever the locale, so every emulated locale
 (and this machine's own) must load the same model.
 """
 
+from pathlib import Path
+
 import pytest
 from profile_support import (
     LOCALES,
@@ -30,14 +32,21 @@ def test_loaded_model_matches_golden(tree: str, locale_name: str) -> None:
     check_golden(f'load/{tree}.json', model_snapshot(profiles, setting, root), writable=locale_name == 'utf8')
 
 
-def test_64th_profile_is_dropped() -> None:
-    """B3: profile_info.txt line '64 p64' is skipped (n >= MAX_PROFILE_COUNT)."""
+def test_64th_profile_is_kept() -> None:
+    """B3 fixed: profile_info.txt is 1-based, so line '64 p64' (the 64th profile) loads."""
     profiles, _ = load_tree(TREES / 'many_profiles_64', is_dir_for_dp24=True)
-    assert [p.name for p in profiles] == [f'p{n}' for n in range(1, 64)]
+    assert [p.name for p in profiles] == [f'p{n}' for n in range(1, 65)]
+
+
+def test_profile_number_above_max_is_skipped(tmp_path: Path) -> None:
+    """B3 fixed: only numbers above MAX_PROFILE_COUNT (64) are skipped."""
+    order_file = tmp_path / 'profile_info.txt'
+    order_file.write_bytes(b'63 A\n64 B\n65 C\n')
+    assert duck_objs.read_profile_order_file(str(order_file)) == [(63, 'A'), (64, 'B')]
 
 
 def test_read_profile_order_file_quirks() -> None:
-    """Unparsable lines skipped, n >= 64 skipped, duplicates keep the last number, negatives sort first."""
+    """Unparsable lines skipped, n > 64 skipped, duplicates keep the last number, negatives sort first."""
     with locale_encoding(LOCALES['utf8']):
         order = duck_objs.read_profile_order_file(str(TREES / 'malformed_config' / 'profile_info.txt'))
     assert order == [
@@ -53,6 +62,7 @@ def test_read_profile_order_file_quirks() -> None:
         (12, 'Ghost'),
         (13, 'File'),
         (20, '  Padded'),
+        (64, 'TooBig'),
     ]
 
 

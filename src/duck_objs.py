@@ -152,7 +152,8 @@ def read_profile_order_file(txt_path):
                 pf_name = line_split[1]
             except Exception as e:
                 continue
-            if pf_number >= MAX_PROFILE_COUNT:
+            # B3 fixed: numbers are 1-based (save writes 1..64), so only > 64 is out of range.
+            if pf_number > MAX_PROFILE_COUNT:
                 continue
             profile_num_dict[pf_name] = pf_number
     profile_info_list = []

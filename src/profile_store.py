@@ -161,7 +161,7 @@ def _fmt_rgb(color: Sequence[int]) -> str:
 
 def _write_profile_info(profiles: Sequence[dp_profile], target: SaveTarget) -> None:
     path = Path(target.save_path) / profile_info_dot_txt
-    # B3: written 1-based, so the 64th profile is "64", which the loader drops.
+    # Written 1-based (1..64); the loader accepts 1..MAX_PROFILE_COUNT (B3 fixed).
     write_text(path, ''.join(f'{index + 1} {this_profile.name}\n' for index, this_profile in enumerate(profiles)))
 
 

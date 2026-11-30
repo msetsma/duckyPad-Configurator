@@ -61,15 +61,16 @@
       "profile_p61",
       "profile_p62",
       "profile_p63",
+      "profile_p64",
       "profile_p7",
       "profile_p8",
       "profile_p9"
     ],
     "files": {
       "profile_info.txt": {
-        "sha256": "db9b613f01b6cf09b94702b6cb97c952aec8ffae9a514cdd5b336c1ce3b294ff",
-        "size": 423,
-        "text": "1 p1\n2 p2\n3 p3\n4 p4\n5 p5\n6 p6\n7 p7\n8 p8\n9 p9\n10 p10\n11 p11\n12 p12\n13 p13\n14 p14\n15 p15\n16 p16\n17 p17\n18 p18\n19 p19\n20 p20\n21 p21\n22 p22\n23 p23\n24 p24\n25 p25\n26 p26\n27 p27\n28 p28\n29 p29\n30 p30\n31 p31\n32 p32\n33 p33\n34 p34\n35 p35\n36 p36\n37 p37\n38 p38\n39 p39\n40 p40\n41 p41\n42 p42\n43 p43\n44 p44\n45 p45\n46 p46\n47 p47\n48 p48\n49 p49\n50 p50\n51 p51\n52 p52\n53 p53\n54 p54\n55 p55\n56 p56\n57 p57\n58 p58\n59 p59\n60 p60\n61 p61\n62 p62\n63 p63\n"
+        "sha256": "24a783e830b788a8e8d397c0f0627470ec16100d86e25f8618aca1c1557c4faa",
+        "size": 430,
+        "text": "1 p1\n2 p2\n3 p3\n4 p4\n5 p5\n6 p6\n7 p7\n8 p8\n9 p9\n10 p10\n11 p11\n12 p12\n13 p13\n14 p14\n15 p15\n16 p16\n17 p17\n18 p18\n19 p19\n20 p20\n21 p21\n22 p22\n23 p23\n24 p24\n25 p25\n26 p26\n27 p27\n28 p28\n29 p29\n30 p30\n31 p31\n32 p32\n33 p33\n34 p34\n35 p35\n36 p36\n37 p37\n38 p38\n39 p39\n40 p40\n41 p41\n42 p42\n43 p43\n44 p44\n45 p45\n46 p46\n47 p47\n48 p48\n49 p49\n50 p50\n51 p51\n52 p52\n53 p53\n54 p54\n55 p55\n56 p56\n57 p57\n58 p58\n59 p59\n60 p60\n61 p61\n62 p62\n63 p63\n64 p64\n"
       },
       "profile_p1/config.txt": {
         "sha256": "68b52394659498d3b286176cdc46eaa34c37db274d6c04463b1a475d1d612c7d",
@@ -970,6 +971,21 @@
         "sha256": "13efadfb2d07eb9be1b3c79ebdd23b133d021c122cce4aa15d3843f730dacbb2",
         "size": 18,
         "text": "STRING profile 63\n"
+      },
+      "profile_p64/config.txt": {
+        "sha256": "3d6fdabd130926af180dd7ad1fb5e6423e75ee1a29d091da15d35216de07ab30",
+        "size": 25,
+        "text": "z1 K64\nBG_COLOR 64 64 64\n"
+      },
+      "profile_p64/key1.dsb": {
+        "hex": "ff0200010800480b70726f66696c6520363400",
+        "sha256": "dc24cd03d426db6cce80dc055a28e1eba38423e1a0ca05e086b211caab3f9bc6",
+        "size": 19
+      },
+      "profile_p64/key1.txt": {
+        "sha256": "0c33411154ccbd498149a3388d3b44cb9cddab0e9c0d0d93f2ff1b25d2895f0f",
+        "size": 18,
+        "text": "STRING profile 64\n"
       },
       "profile_p7/config.txt": {
         "sha256": "5d5e9b7853057ed0b43f2548d52f1fc1d97fdc4a4e2e6380666d3d359d5c95d4",
@@ -2972,6 +2988,37 @@
         },
         "name": "p63",
         "path": "profile_p63"
+      },
+      {
+        "bg_color": [
+          64,
+          64,
+          64
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {
+          "0": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b70726f66696c6520363400",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 1,
+            "name": "K64",
+            "name_line2": null,
+            "path": "profile_p64/key1.txt",
+            "path_on_release": "profile_p64/key1-release.txt",
+            "script": "STRING profile 64\n",
+            "script_on_release": ""
+          }
+        },
+        "name": "p64",
+        "path": "profile_p64"
       }
     ],
     "user_header_line_list": []

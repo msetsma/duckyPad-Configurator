@@ -15,6 +15,7 @@ from domain_errors import CompileError, SaveError, ScriptTooLargeError
 from dsvm_common import MAX_BIN_SIZE
 from hid_common import DP_MODEL_DUCKYPAD_PRO
 from profile_store import read_user_header, validate_data_objs
+from sync_plan import get_file_sync_ops
 
 
 UNKNOWN_DEVICE = 255
@@ -200,17 +201,36 @@ def test_save_into_existing_profile_folder_fails(tmp_path: Path) -> None:
     assert isinstance(info.value.__cause__, FileExistsError)
 
 
-def test_b3_saving_64_profiles_loses_the_last_on_reload(tmp_path: Path) -> None:
-    """B3: save writes '64 p64' to profile_info.txt; the loader then drops p64 (save-side data loss)."""
+def _sixty_four_profiles() -> list[duck_objs.dp_profile]:
+    return [_profile(f'p{n}', {0: ('STRING x\n', '')}) for n in range(1, 65)]
+
+
+def test_b3_saving_64_profiles_keeps_all_on_reload(tmp_path: Path) -> None:
+    """B3 fixed: save writes '64 p64' to profile_info.txt and the loader keeps p64."""
     out = tmp_path / 'out'
-    _save([_profile(f'p{n}', {0: ('STRING x\n', '')}) for n in range(1, 65)], out)
+    _save(_sixty_four_profiles(), out)
     files = _files(out)
     profile_info = files['profile_info.txt']
     assert isinstance(profile_info, dict)
     assert str(profile_info['text']).endswith('63 p63\n64 p64\n')
     assert 'profile_p64/key1.dsb' in files
     reloaded, _ = load_tree(out, is_dir_for_dp24=True)
-    assert [p.name for p in reloaded] == [f'p{n}' for n in range(1, 64)]
+    assert [p.name for p in reloaded] == [f'p{n}' for n in range(1, 65)]
+
+
+def test_b3_load_then_save_64_profiles_plans_no_rmdir(tmp_path: Path) -> None:
+    """B3 fixed: a device with 64 profiles, loaded then saved, syncs with no rmdir (p64 survives)."""
+    device = tmp_path / 'device'
+    _save(_sixty_four_profiles(), device)
+    loaded, _ = load_tree(device, is_dir_for_dp24=True)
+    assert len(loaded) == 64
+    backup = tmp_path / 'backup'
+    _save(loaded, backup)
+    saved_dirs = sorted(p.name for p in backup.iterdir() if p.is_dir())
+    assert saved_dirs == sorted(f'profile_p{n}' for n in range(1, 65))
+    ops = get_file_sync_ops(str(device), str(backup))
+    assert [op.action for op in ops if op.action == op.rmdir] == []
+    assert ops == []
 
 
 def test_profile_name_with_spaces_and_underscores_round_trips(tmp_path: Path) -> None:

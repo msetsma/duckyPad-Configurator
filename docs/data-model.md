@@ -143,7 +143,7 @@ The UI's `key_button_list` is built in the same order, so its list position equa
 
 - **With `profile_info.txt`** (`read_profile_order_file`, 141-159, then `build_profile_with_pfinfo_txt`, 161-178):
   - Each line `"<int> <name>"`; unparsable lines skipped.
-  - Lines with `n >= MAX_PROFILE_COUNT (64)` skipped (152). Save writes `index+1` (1..64) (`duckypad_config.py:929`), so a 64th profile is dropped on reload (bug).
+  - Lines with `n > MAX_PROFILE_COUNT (64)` skipped (155). Save writes `index+1` (1..64) (`profile_store._write_profile_info`), so all 64 profiles reload (B3, fixed in step 2; it used to skip `n >= 64` and drop the 64th).
   - Stored in a dict keyed by name (duplicates collapse, last number wins), sorted by number.
   - Folder `profile_<name>` must exist; folders not listed are ignored.
 - **Without it** (legacy, 180-191): directories `profile<digit>..._<name>`, sorted by the number, first 64. A directory named exactly `profile` raises `IndexError` on `x[7]` (182).
@@ -252,6 +252,6 @@ flowchart TD
     E --> G["sw reset, replace hid_dump with copy of backup"]
 ```
 
-**Data-loss property:** the device is made equal to whatever the app loaded and re-serialized. Anything the loader dropped (64th profile, unparsed config lines, key files without a config line, unlisted profile folders) or the serializer skipped (2020-unmappable slots) is deleted from the device on the next Save. The timestamped backup of the *new* state is kept; the device's previous state is backed up only to the extent it was loaded.
+**Data-loss property:** the device is made equal to whatever the app loaded and re-serialized. Anything the loader dropped (unparsed config lines, key files without a config line, unlisted profile folders) or the serializer skipped (2020-unmappable slots) is deleted from the device on the next Save. The timestamped backup of the *new* state is kept; the device's previous state is backed up only to the extent it was loaded.
 
 2020 caveat: `dump_sd` appends `('', 'profile_info.txt', 'user_header.txt')` to the MD5-miss list but only reads `item[1]`, so `user_header.txt` is never explicitly fetched (`dp20_dumpsd.py:125-132`). If the firmware walk does not deliver it either (UNCERTAIN), the header loads empty and the next Save deletes it from the SD card.
