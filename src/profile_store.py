@@ -22,6 +22,7 @@ from domain_errors import SaveError
 from duck_objs import dp_global_settings, dp_key, dp_profile
 from hid_common import DP_MODEL_DUCKYPAD_PRO
 from key_layout import dp20_keylist_to_dp24, get_appropriate_key_index
+from script_text import is_blank_script
 from shared import delete_path, ensure_dir, last_two_levels, profile_info_dot_txt, user_header_dot_txt
 from text_io import open_text_reader, open_text_writer, write_text
 
@@ -227,7 +228,8 @@ def _write_key_files(this_key: dp_key, profile_path: str, correct_index: int, ho
     this_key.path = str(Path(profile_path) / f'key{correct_index}.txt')
     this_key.path_on_release = str(Path(profile_path) / f'key{correct_index}-release.txt')
     _write_text_lf(this_key.path, this_key.script, hooks)
-    if len(this_key.script_on_release) > 0:
+    # B48: a whitespace/newline-only release script is not written.
+    if not is_blank_script(this_key.script_on_release):
         _write_text_lf(this_key.path_on_release, this_key.script_on_release, hooks)
     # key<N>.txt -> key<N>.dsb and key<N>-release.dsb
     pre = str(Path(this_key.path).with_suffix(''))

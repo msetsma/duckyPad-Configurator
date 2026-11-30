@@ -17,5 +17,6 @@
   "/profiles/1/keys/4/index: 4 -> 3",
   "/profiles/1/keys/4/name: None -> 'None'",
   "/profiles/1/keys/5/index: 5 -> 4",
+  "/profiles/1/keys/5/script_on_release: '   ' -> ''",
   "/profiles/2/keys/6/index: 6 -> 5"
 ]

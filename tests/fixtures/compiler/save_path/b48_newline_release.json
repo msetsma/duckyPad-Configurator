@@ -4,9 +4,5 @@
     "dsb_size": 14,
     "is_success": true
   },
-  "release": {
-    "dsb_hex": "ff02000b",
-    "dsb_size": 4,
-    "is_success": true
-  }
+  "release": null
 }

@@ -10,7 +10,7 @@ All paths are under `src/` unless noted. Line counts are from `wc -l` on branch 
 | `shared.py` | 268 | Grab-bag: sets `SSL_CERT_FILE=certifi.where()` (3-4), prints a "NOTE TO MYSELF" line on import (12), profile/expansion limits (14-17), `ensure_dir` and app-data paths (19-28), `open_url_safe` and URL openers (30-67), `make_final_script` (72-79), key-slot constants (84-114), filename/tag constants (116-120), HID opcode constants (122-133) and `HID_READ_FILE_PATH_SIZE_MAX` (the report buffer sizes now live only in `hid_common`), `dp_file_op` (139-182), `ui_print` (184-188), `delete_path` (190-198), zip/unzip helpers with size limits (200-258), `get_profile_dir` (260-267). | `sys`, `certifi`, `webbrowser`, `platformdirs.user_data_dir`, `pathlib`, `zipfile`, `platform`, `subprocess` (no app modules) |
 | `duck_objs.py` | 209 | Data model: `dp_key` (4), `dp_profile` (46, with `config.txt` parser at 54), `read_profile_order_file` (141), `build_profile*` (161-197), `import_profile_single` (199), `dp_global_settings` (204). | `os`, names from `shared` |
 | `key_layout.py` | 52 | (S2) 2020 <-> Pro slot tables `DP24_TO_DP20_LOOKUP_1IDX` / `DP20_TO_DP24_LOOKUP_0IDX` (read-only `MappingProxyType`), `get_appropriate_key_index` (29; B6, B13), `dp20_keylist_to_dp24` (39; B26). | `duck_objs.dp_key`, `hid_common.DP_MODEL_DUCKYPAD_PRO`, `shared.MAX_KEY_COUNT` |
-| `compile_service.py` | 117 | (S2) Save-path compile: `build_import_dict` (41; also used by the live check), `compile_save_listing` (59), `compile_key` (70; B2, B5, B48), `compile_all_scripts` (105; B38 at 101). Raises `CompileError` / `ScriptTooLargeError` with the old dialog text. | `dsvm_make_bytecode`, `dsvm_preprocessor`, `dsvm_common`, `duck_objs`, `domain_errors`, `shared` |
+| `compile_service.py` | 120 | (S2) Save-path compile: `build_import_dict` (42; also used by the live check), `compile_save_listing` (60), `compile_key` (71; B2; B5 and B48 fixed), `compile_all_scripts` (108; B38 at 104). Raises `CompileError` / `ScriptTooLargeError` with the old dialog text. | `dsvm_make_bytecode`, `dsvm_preprocessor`, `dsvm_common`, `duck_objs`, `domain_errors`, `shared` |
 | `profile_store.py` | 285 | (S2) Profile tree load and save: `clean_input` (87), `make_backup_dir_name` (99), `read_user_header` (108; B16), `load_tree` (119; returns frozen `LoadedTree`, does the 2020 key-order conversion), `validate_data_objs` (140; B26), `write_profile_tree` (267; text files through `text_io`, B54) with frozen `SaveTarget` (save path, device type) and `SaveHooks` (status callback, post-`mkdir` pause). Raises `SaveError`. Carries B12, B22, B50. | `duck_objs`, `key_layout`, `domain_errors`, `hid_common.DP_MODEL_DUCKYPAD_PRO`, `shared` |
 | `profile_transfer.py` | 54 | (S2) `import_profile_zip` (27; raises `ProfileImportError`) and `zip_profiles` (44). | `duck_objs`, `domain_errors`, `shared` (zip helpers, `get_profile_dir`) |
 | `domain_errors.py` | 27 | (S2) `DuckypadError` > `CompileError` > `ScriptTooLargeError`, `SaveError`, `ProfileImportError`; `str(error)` is the dialog text. | stdlib only |
@@ -20,6 +20,7 @@ All paths are under `src/` unless noted. Line counts are from `wc -l` on branch 
 | `sync_exec.py` | 71 | (S3) Sync executors: `apply_ops_msc` (53; filesystem ops for MSC and local folder) and `apply_ops_hid` (60; B9) (one HID handle, `Saving: <path>` progress per op, `hid_op.do_hid_fileop`). Was `my_compare.execute_sync_ops_msc` and the loop of `hid_op.duckypad_file_sync_hid`. | `hid`, `hid_op`, `progress_report`, names from `shared` |
 | `file_sync.py` | 50 | (S1/S3) `duckypad_file_sync` (34; dispatch a Save by connection type) and `duckypad_file_sync_hid` (20; plan, then HID executor; returns 0 without opening the device when there is nothing to do). Both take an optional progress callback. | `sync_plan`, `sync_exec`, `progress_report`, `hid_common.dp_type` |
 | `text_io.py` | 64 | (B54) Profile text I/O: `read_text` (46; UTF-8, fallback `legacy_encoding` 26, universal newlines), `open_text_reader` (51), `open_text_writer` (56) and `write_text` (61) (UTF-8, LF on every OS). | stdlib only |
+| `script_text.py` | 12 | (B48) `is_blank_script`: a script of only whitespace/newlines is empty; used by `compile_service`, `profile_store` and the editor handler. | stdlib only |
 | `progress_report.py` | 19 | (S3) `ProgressCallback = Callable[[str], None]` and `report_progress` (no-op without a callback). | stdlib only |
 | `dp20_dumpsd.py` | 145 | duckyPad 2020 SD walk over HID (`HID_COMMAND_DUMP_SD` = 32), single-file read (33 open / 11 read, `hid_dump_file` 42), MD5 cache via `scan_md5` (`dump_sd` 78; takes an optional progress callback since S3). | `hid`, `scan_md5`, `progress_report`, names from `hid_common` and `shared` |
 | `scan_md5.py` | 31 | `{md5: path}` index of the 5 newest (by reverse-sorted name) `duckyPad_backup*` and 5 newest `duckyPad_Pro_backup*` folders (18-30). | `os`, `hashlib` |
@@ -63,6 +64,8 @@ graph TD
     compile_service --> duck_objs
     compile_service --> domain_errors
     compile_service --> shared
+    compile_service --> script_text
+    profile_store --> script_text
     profile_store --> duck_objs
     profile_store --> key_layout
     profile_store --> domain_errors
@@ -120,7 +123,7 @@ Refactor step S1 (import hygiene, commit `7082544`) removed every star import fr
 What is left:
 
 - The vendored compiler still uses star imports: `dsvm_myast.py` uses `@dataclass` (34-50) from `dsvm_common`'s star import (`dsvm_common.py:2`).
-- The legacy modules define no `__all__` (only the new modules from S2/S3 do: `key_layout`, `compile_service`, `profile_store`, `profile_transfer`, `domain_errors`, `sync_plan`, `sync_exec`, `file_sync`, `progress_report`, `text_io`).
+- The legacy modules define no `__all__` (only the new modules from S2/S3 do: `key_layout`, `compile_service`, `profile_store`, `profile_transfer`, `domain_errors`, `sync_plan`, `sync_exec`, `file_sync`, `progress_report`, `text_io`, `script_text`).
 - `HID_COMMAND_*` and `HID_READ_FILE_PATH_SIZE_MAX` still live in `shared.py`, not next to the buffer sizes in `hid_common`.
 - `resources/dumpsd_standalone.py` (dead, not imported) now imports every name it uses explicitly from its owning module (commit `1de2028`).
 

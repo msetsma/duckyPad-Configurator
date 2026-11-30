@@ -13,6 +13,7 @@ import profile_store
 import profile_transfer
 from domain_errors import CompileError, ProfileImportError, SaveError
 from profile_store import SaveHooks, SaveTarget, clean_input
+from script_text import is_blank_script
 from dsvm_common import make_list_of_ds_line_obj_from_str_listing
 from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, dp_type, duckypad_sync_rtc
 from shared import (
@@ -1698,7 +1699,8 @@ def script_textbox_modified():
         on_release_rb.configure(fg=text_color_both_light_and_dark_mode)
     current_text = script_textbox.get(1.0, END).lstrip(" \t")
     if on_press_release_rb_var.get():
-        thissss_key.script_on_release = current_text
+        # B48: a blank release box (Tk always adds a "\n") stores "", not "\n".
+        thissss_key.script_on_release = '' if is_blank_script(current_text) else current_text
     else:
         thissss_key.script = current_text
     

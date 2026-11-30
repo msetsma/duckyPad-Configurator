@@ -31,6 +31,7 @@ import ds_stdlib
 import dsvm_make_bytecode
 from dsvm_common import compile_result, make_list_of_ds_line_obj_from_str_listing
 from duck_objs import dp_global_settings
+from script_text import is_blank_script
 from shared import user_header_source_tag_NO_SPACE
 
 
@@ -143,7 +144,8 @@ def save_compile_key(press: str, release: str, header_lines: Sequence[str], flag
     outcome: JsonDict = {'press': press_outcome, 'release': None}
     if press_outcome.get('is_success') is not True:
         return outcome
-    if len(release.lstrip(' \t')) > 0:
+    # B48: a whitespace/newline-only release script is not compiled.
+    if not is_blank_script(release):
         outcome['release'] = _save_compile_with_dict(release, flags, import_dict)
     return outcome
 

@@ -94,47 +94,45 @@ def test_b38_size_limit_boundary() -> None:
     assert str(info.value) == 'Script size too large!\n\nProfile: P\nKey: K1'
 
 
-def test_b5_stale_release_dsb_after_clearing_release_script(tmp_path: Path) -> None:
-    """B5: binary_array_on_release survives clearing the script; the .dsb is still written."""
+def test_b5_clearing_release_script_removes_release_dsb(tmp_path: Path) -> None:
+    """B5 (fixed): clearing the release script drops its bytecode, so no .dsb is written."""
     profile = _profile('P', {0: ('STRING a\n', 'STRING b\n')})
     _save([profile], tmp_path / 'first')
+    assert 'profile_P/key1-release.dsb' in _files(tmp_path / 'first')
     key_at(profile, 0).script_on_release = ''
     _save([profile], tmp_path / 'second')
+    assert key_at(profile, 0).binary_array_on_release is None
     names = sorted(_files(tmp_path / 'second'))
-    assert names == [
-        'profile_P/config.txt',
-        'profile_P/key1-release.dsb',
-        'profile_P/key1.dsb',
-        'profile_P/key1.txt',
-        'profile_info.txt',
-    ]
+    assert names == ['profile_P/config.txt', 'profile_P/key1.dsb', 'profile_P/key1.txt', 'profile_info.txt']
 
 
-def test_b48_newline_only_release_script_is_saved(tmp_path: Path) -> None:
-    """B48: a release script of '\\n' writes key1-release.txt and a 4-byte .dsb."""
-    profile = _profile('P', {0: ('STRING a\n', '\n')})
+@pytest.mark.parametrize('release', ['\n', '\n\n', '\r\n', '   ', ' \t\n  \n'])
+def test_b48_blank_release_script_writes_no_release_files(tmp_path: Path, release: str) -> None:
+    """B48 (fixed): a release script of only whitespace/newlines counts as empty."""
+    profile = _profile('P', {0: ('STRING a\n', release)})
     _save([profile], tmp_path / 'out')
-    files = _files(tmp_path / 'out')
-    assert files['profile_P/key1-release.txt'] == {
-        'sha256': '01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b',
-        'size': 1,
-        'text': '\n',
-    }
-    release_dsb = files['profile_P/key1-release.dsb']
-    assert isinstance(release_dsb, dict)
-    assert release_dsb['hex'] == EMPTY_DSB
+    names = sorted(_files(tmp_path / 'out'))
+    assert names == ['profile_P/config.txt', 'profile_P/key1.dsb', 'profile_P/key1.txt', 'profile_info.txt']
+    assert key_at(profile, 0).binary_array_on_release is None
 
 
-def test_whitespace_only_release_script_writes_txt_but_no_dsb(tmp_path: Path) -> None:
-    """Spaces are stripped before the compile test but not before the write test."""
-    profile = _profile('P', {0: ('', '   ')})
+def test_b5_b48_phantom_release_after_real_release_removes_files(tmp_path: Path) -> None:
+    """B5 + B48: a real release script replaced by the GUI's old phantom newline leaves no release files."""
+    profile = _profile('P', {0: ('STRING a\n', 'STRING b\n')})
+    _save([profile], tmp_path / 'first')
+    key_at(profile, 0).script_on_release = '\n'
+    _save([profile], tmp_path / 'second')
+    files = _files(tmp_path / 'second')
+    assert 'profile_P/key1-release.txt' not in files
+    assert 'profile_P/key1-release.dsb' not in files
+
+
+def test_non_blank_release_script_still_saved(tmp_path: Path) -> None:
+    profile = _profile('P', {0: ('STRING a\n', '\nSTRING b\n')})
     _save([profile], tmp_path / 'out')
     files = _files(tmp_path / 'out')
     assert 'profile_P/key1-release.txt' in files
-    assert 'profile_P/key1-release.dsb' not in files
-    key1_dsb = files['profile_P/key1.dsb']
-    assert isinstance(key1_dsb, dict)
-    assert key1_dsb['hex'] == EMPTY_DSB
+    assert 'profile_P/key1-release.dsb' in files
 
 
 def test_b12_duplicate_names_fail_after_profile_info_is_written(tmp_path: Path) -> None:

@@ -83,12 +83,10 @@ def test_b2_fresh_dict_release_compiles() -> None:
 
 
 def test_b48_newline_only_release_script() -> None:
-    # B48: a release script of "\n" passes the emptiness test and compiles to a 4-byte image.
+    # B48 (fixed): a release script of "\n" counts as empty and is not compiled.
     data = save_compile_key('STRING press\n', '\n', HEADER_LINES)
     assert_golden(GOLDENS_DIR / 'b48_newline_release.json', data)
-    release = data['release']
-    assert isinstance(release, dict)
-    assert release['dsb_hex'] == 'ff02000b'
+    assert data['release'] is None
 
 
 def test_b28_stale_error_line_after_previous_compile() -> None:
