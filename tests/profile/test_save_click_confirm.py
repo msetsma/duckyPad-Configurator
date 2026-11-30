@@ -33,7 +33,12 @@ class ConfirmGui:
     calls: list[str] = field(default_factory=list)
     questions: list[tuple[str, str]] = field(default_factory=list)
 
-    def askyesno(self, title: str, message: str) -> bool:
+    WARNING = 'warning'
+    NO = 'no'
+
+    def askyesno(self, title: str, message: str, *, icon: str, default: str) -> bool:
+        # A warning, and No as the default button: Enter must not delete profiles.
+        assert (icon, default) == (self.WARNING, self.NO)
         self.calls.append('ask')
         self.questions.append((title, message))
         return self.answer

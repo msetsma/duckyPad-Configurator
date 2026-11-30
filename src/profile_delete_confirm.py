@@ -54,9 +54,15 @@ class ProfileChanges:
         return bool(self.removed)
 
 
-def _profile_folder(rel_path: str) -> str | None:
-    """The top-level ``profile_*`` folder ``rel_path`` lies in (or is), else None."""
-    top = rel_path.split('/', 1)[0]
+def _profile_folder(op: dp_file_op) -> str | None:
+    """The top-level ``profile_*`` folder ``op`` acts in (or is), else None.
+
+    A root file op (``rmf PROFILE_INFO.TXT``, ``rmf profile_notes.txt``) is not
+    a profile folder; only an op on a folder or inside one counts.
+    """
+    top, _, rest = sync_plan.op_rel_path(op).partition('/')
+    if not rest and op.action not in {_ACTIONS.rmdir, _ACTIONS.mkdir}:
+        return None
     return top if top.lower().startswith(PROFILE_FOLDER_PREFIX) else None
 
 
@@ -78,7 +84,7 @@ def profile_changes(ops: Sequence[dp_file_op], model_root: str) -> ProfileChange
     deleted_in: set[str] = set()
     added: list[str] = []
     for op in ops:
-        folder = _profile_folder(sync_plan.op_rel_path(op))
+        folder = _profile_folder(op)
         if folder is None:
             continue
         if op.action in _DELETES:

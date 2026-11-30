@@ -986,7 +986,9 @@ def confirm_profile_deletes(plan: file_sync.SyncPlan) -> bool:
         return True
     target = profile_delete_confirm.target_name(THIS_DUCKYPAD)
     text = profile_delete_confirm.confirm_delete_text(changes, target)
-    return bool(messagebox.askyesno(profile_delete_confirm.CONFIRM_TITLE, text))
+    # No is the default button: Enter must not delete profiles.
+    answer = messagebox.askyesno(profile_delete_confirm.CONFIRM_TITLE, text, icon=messagebox.WARNING, default=messagebox.NO)
+    return bool(answer)
 
 def save_click():
     this_backup_path = os.path.join(backup_path, make_backup_dir_name())

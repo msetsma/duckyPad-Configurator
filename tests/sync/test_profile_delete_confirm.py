@@ -98,6 +98,17 @@ def test_wholly_protected_profile_is_not_listed(tmp_path: Path) -> None:
     assert changes.removed == ()
 
 
+def test_root_files_with_the_prefix_are_not_profiles(tmp_path: Path) -> None:
+    # The device's PROFILE_INFO.TXT is replaced by the model's profile_info.txt
+    # (delete + copy): a root file, not a profile folder, so no question.
+    changes = _changes(
+        tmp_path,
+        {'PROFILE_INFO.TXT': b'1 A\n', 'profile_stray.txt': b'x', 'profile_A/key1.txt': KEY},
+        {'profile_info.txt': b'1 A\n', 'profile_A/key1.txt': KEY},
+    )
+    assert changes == ProfileChanges(removed=(), added=())
+
+
 def test_removed_names_are_sorted_and_unique(tmp_path: Path) -> None:
     changes = _changes(
         tmp_path, {'profile_b/key1.txt': KEY, 'profile_b/key2.txt': KEY, 'profile_a/key1.txt': KEY}, {'config.txt': b''}
