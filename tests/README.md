@@ -40,6 +40,8 @@ The goldens are the only record of expected behaviour; no test compares the code
 
 Where the GUI uses the platform's text defaults (the scenario, import and export-selection goldens, and the GUI glue checked against them), the files written with the platform newline (`profile_info.txt`, `user_header.txt`) are folded to LF, and error texts go through `profile_support.portable_message`, which replaces the save path with `<ROOT>/` and folds the OS's own error number and wording (`[WinError 183] ...:` / `[Errno 17] File exists:`) to `<os error>:`, so each golden is the same on every OS.
 
+The load and save goldens for `non_ascii` are recorded under two emulated platforms (`posix_utf8`, `windows_cp1252`). With the real platform defaults (encoding `None`), the `non_ascii` load and save are checked against whichever emulated golden matches this machine's locale encoding and `os.linesep` (`profile_support.native_emulation_name`), and skipped on a machine that matches neither.
+
 ## Hardware and local-only tests
 
 - **Hardware** (`@pytest.mark.hardware`, `device/test_hardware_readonly.py`): needs a real duckyPad plugged in and runs only with `DUCKYPAD_HW_TESTS=1`. It sends only enumeration and the info query (opcode 0) and reads with a 3 s timeout, so a silent device fails instead of hanging (B11). It must stay read-only: no reset, RTC, file, dump or mass-storage command.

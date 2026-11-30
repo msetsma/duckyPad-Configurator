@@ -8,7 +8,7 @@ tests/fixtures/profile/goldens/save/<tree>__<target>__<platform>.json.
 from pathlib import Path
 
 import pytest
-from profile_support import TARGETS, TREE_SOURCES, SaveCase, check_golden, save_case_snapshot
+from profile_support import TARGETS, TREE_SOURCES, SaveCase, check_golden, native_emulation_name, save_case_snapshot
 
 
 POSIX_CASES = [SaveCase(tree, target) for tree in TREE_SOURCES for target in TARGETS]
@@ -33,3 +33,13 @@ def test_native_save_matches_posix_golden(case: SaveCase, tmp_path: Path) -> Non
     """With real platform defaults, ASCII trees save the posix bytes (newlines folded)."""
     posix = SaveCase(case.tree, case.target)
     check_golden(posix.golden_name, save_case_snapshot(case, tmp_path / 'out'), writable=False)
+
+
+@pytest.mark.parametrize('target', sorted(TARGETS))
+def test_native_save_of_non_ascii_matches_its_emulation(target: str, tmp_path: Path) -> None:
+    """Real platform defaults on non-ASCII names save the bytes of the matching emulated platform."""
+    emulated = native_emulation_name()
+    if emulated is None:
+        pytest.skip('this machine matches neither emulated platform')
+    snapshot = save_case_snapshot(SaveCase('non_ascii', target, 'native'), tmp_path / 'out', fold_native_newlines=False)
+    check_golden(SaveCase('non_ascii', target, emulated).golden_name, snapshot, writable=False)

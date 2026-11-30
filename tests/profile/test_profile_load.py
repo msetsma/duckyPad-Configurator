@@ -13,6 +13,7 @@ from profile_support import (
     load_tree,
     locale_encoding,
     model_snapshot,
+    native_emulation_name,
 )
 
 import duck_objs
@@ -39,6 +40,16 @@ def test_native_locale_load_equals_posix_emulation(tree: str) -> None:
     native = load_tree(root, TREE_SOURCES[tree], PLATFORMS['native'])
     posix = load_tree(root, TREE_SOURCES[tree], PLATFORMS['posix_utf8'])
     assert model_snapshot(*native, root) == model_snapshot(*posix, root)
+
+
+def test_native_locale_load_of_non_ascii_matches_its_emulation() -> None:
+    """Real platform defaults on non-ASCII bytes load like the matching emulated platform (B4)."""
+    emulated = native_emulation_name()
+    if emulated is None:
+        pytest.skip('this machine matches neither emulated platform')
+    root = TREES / 'non_ascii'
+    profiles, setting = load_tree(root, TREE_SOURCES['non_ascii'], PLATFORMS['native'])
+    check_golden(f'load/non_ascii__{emulated}.json', model_snapshot(profiles, setting, root), writable=False)
 
 
 def test_64th_profile_is_dropped() -> None:

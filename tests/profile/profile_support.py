@@ -6,8 +6,10 @@ Goldens live under ``tests/fixtures/profile/goldens``. Set
 """
 
 import builtins
+import codecs
 import hashlib
 import json
+import locale
 import os
 import re
 from collections.abc import Callable, Collection, Iterator, Sequence
@@ -47,6 +49,7 @@ __all__ = [
     'make_setting',
     'model_diff',
     'model_snapshot',
+    'native_emulation_name',
     'portable_message',
     'save_case_snapshot',
     'tree_snapshot',
@@ -63,6 +66,18 @@ WINDOWS_CP1252 = TextFormat(encoding='cp1252', newline='\r\n')
 # 'native' is whatever this machine does (what the GUI uses).
 NATIVE = TextFormat()
 PLATFORMS = {'posix_utf8': POSIX_UTF8, 'windows_cp1252': WINDOWS_CP1252, 'native': NATIVE}
+
+
+def native_emulation_name() -> str | None:
+    """The emulated platform this machine's text defaults equal, or None when neither does."""
+    encoding = codecs.lookup(locale.getpreferredencoding(do_setlocale=False)).name
+    for name in ('posix_utf8', 'windows_cp1252'):
+        platform = PLATFORMS[name]
+        if platform.encoding == encoding and platform.newline == os.linesep:
+            return name
+    return None
+
+
 # Written by the save in text mode with the platform newline.
 PLATFORM_NEWLINE_FILES = ('profile_info.txt', 'user_header.txt')
 
@@ -310,11 +325,12 @@ class SaveCase:
         return f'save/{self.tree}__{self.target}__{self.platform_name}.json'
 
 
-def save_case_snapshot(case: SaveCase, out_dir: Path) -> dict[str, object]:
+def save_case_snapshot(case: SaveCase, out_dir: Path, *, fold_native_newlines: bool = True) -> dict[str, object]:
     """Load ``case.tree``, save it into ``out_dir``, snapshot both.
 
     For the ``native`` platform the two files written with the platform newline
-    are folded to LF, so the result is comparable with the ``posix_utf8`` golden.
+    are folded to LF (unless ``fold_native_newlines`` is False), so the result
+    is comparable with the ``posix_utf8`` golden.
     """
     platform = PLATFORMS[case.platform_name]
     profiles, setting = load_tree(TREES / case.tree, TREE_SOURCES[case.tree], platform)
@@ -322,7 +338,7 @@ def save_case_snapshot(case: SaveCase, out_dir: Path) -> dict[str, object]:
         service_save(profiles, str(out_dir), TARGETS[case.target], setting, platform)
     except DuckypadError as e:
         return {'error': error_snapshot(e, out_dir), 'files': tree_snapshot(out_dir) if out_dir.exists() else None}
-    newline_files = PLATFORM_NEWLINE_FILES if case.platform_name == 'native' else ()
+    newline_files = PLATFORM_NEWLINE_FILES if case.platform_name == 'native' and fold_native_newlines else ()
     return {
         'files': tree_snapshot(out_dir, newline_files),
         'model_after_save': model_snapshot(profiles, setting, out_dir),
