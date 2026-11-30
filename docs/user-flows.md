@@ -2,7 +2,7 @@
 
 All handlers live in `src/duckypad_config.py` unless another file is named. Bare numbers are line numbers in that file. In §1, §2 (heading), §3, §5, §6, §7, §8 and the §10 table they are current for branch `refactor/extract-core` (after refactor steps S1-S3); the remaining bare numbers (§2 error list, §4 edit table and editor gotchas, §9) still cite commit `e8d5d58` and do not match the current file (S1 added about 60 lines at the top, S2/S3 removed about 190 lines from the middle). Everything runs on the Tk main thread.
 
-Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compile_service` (compile), `profile_store` (load, save, backup name), `profile_transfer` (zip import/export), `key_layout` (2020 <-> Pro slots), `sync_plan` / `sync_exec` / `file_sync` (sync) `progress_report` (progress callback), `connect_prompts` (failed-scan dialog text), `connect_state` (previous target that a failed Connect restores, B6), `load_report` (what a load left out, B4), `load_notice` (its once-per-load notice text, B4) and `profile_delete_confirm` (the profiles a planned sync deletes, and the question Save asks first). See [architecture.md](architecture.md) §1-2.
+Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compile_service` (compile), `profile_store` (load, save, backup name), `profile_transfer` (zip import/export), `key_layout` (2020 <-> Pro slots), `sync_plan` / `sync_exec` / `file_sync` (sync) `progress_report` (progress callback), `connect_prompts` (failed-scan dialog text), `connect_state` (previous target that a failed Connect restores, B6), `load_report` (what a load left out, B4), `load_notice` (its once-per-load notice text, B4), `profile_delete_confirm` (the profiles a planned sync deletes, and the question Save asks first) and `device_backup` (the copy of the device's current tree Save makes before the sync). See [architecture.md](architecture.md) §1-2.
 
 ## 1. Launch
 
@@ -197,6 +197,10 @@ sequenceDiagram
             C->>U: "Save cancelled" in the status line (backup kept, device untouched, stop)
         end
     end
+    C->>FS: back_up_device: device_backup.back_up_device_tree(device root -> TS_device_before_save) (guardrail, §6.6)
+    alt copy fails
+        C->>U: showerror "Could not back up the duckyPad/folder before saving", "Save cancelled" (device untouched, stop)
+    end
     C->>MC: apply_sync(plan, THIS_DUCKYPAD, show_device_progress)
     alt hidmsg (2020)
         MC->>HO: sync_exec.apply_ops_hid: HID ops 17/14/15/16/19/18 (replies ignored)
@@ -256,11 +260,24 @@ Save plans the sync before running it (`file_sync.plan_sync`, the same ops `duck
 - **Yes**: `file_sync.apply_sync(plan, ...)` runs the plan unchanged, then the usual eject/reset/mirror tail.
 - **No**: status "Save cancelled"; no device write, no eject or reset, no HID mirror refresh, and `skipped_on_load` releases nothing. The new backup is already written by then and is kept: the plan compares the device with that backup, so it must exist before the question, and it holds exactly the edits the user is keeping in the app. A Pro that Save had to switch into USB mass storage for this plan stays mounted, as after Connect. The once-per-load notice of §6.4 is shown before the question and is not shown again.
 
+### 6.6 Back up the device before the sync (guardrail, data-loss pass)
+
+After the plan (and the §6.5 question, if any) and before the first device write, `back_up_device` copies the sync's device root (`plan.device_root`, i.e. `dp_root_folder_path`) to `profile_backups/<backup name>_device_before_save/`, next to the new backup of the same Save (`device_backup.device_backup_path`; the name is `profile_store.make_backup_dir_name` plus the suffix). The status line shows "Backing up current profiles..." meanwhile. The source per mode:
+
+- duckyPad Pro (USB mass storage): the mounted drive.
+- duckyPad 2020 (HID): the `hid_dump` mirror, i.e. the card as dumped at Connect, or as `refresh_hid_mirror` left it after the last Save. It is not read from the card again, so if an earlier HID sync failed half way the copy shows the mirror, not the card.
+- Local folder: the folder.
+
+Only the top-level names the sync may touch are copied (`sync_plan.is_duckypad_file`: `profile_*`, `dpkm_*`, `config.txt`, `key*`, `profile_info.txt`, `user_header.txt`, nothing containing `keymaps`), each with everything inside it. So every file the sync can delete or overwrite is in the copy, including the paths a load skipped (B4, §6.4) and extra files inside profile folders (an rmdir removes them too). System entries at a drive root (`System Volume Information`, `$RECYCLE.BIN`, `.Trashes`, `.Spotlight-V100`, `.fseventsd`, other dotfiles) are never whitelisted and never copied. The device is only read.
+
+If the copy fails (device root unreadable, disk full, the destination already exists; it is never merged into), Save shows "Could not back up the duckyPad before saving: <error>" ("folder" in local-folder mode), sets "Save cancelled" and stops: no sync, no eject or reset, no HID mirror refresh, `skipped_on_load` releases nothing. The new backup and any partial device copy stay. A No in §6.5 stops before this step, so a cancelled Save makes no device copy.
+
 ## 7. Backups
 
 - Every Save writes a full tree to `profile_backups/duckyPad[_Pro]_backup_<YYYY-MM-DDTHH-MM-SS>/` first (`make_backup_dir_name`, 912, which calls `profile_store.make_backup_dir_name` at `profile_store.py:99`; `_Pro` only when `device_type` is `dp24`); that tree is also what gets synced. Export also runs a full save into `temp_dir/`.
 - A backup is the model tree only: the paths the load skipped (B4, §6.4) stay on the device but are **not** in the backup, and lost `config.txt` / `profile_info.txt` lines are in neither. The notice says so.
-- Backups are never pruned. The 2020 dump uses the newest 5 `duckyPad_backup*` + 5 `duckyPad_Pro_backup*` folders as an MD5 cache (`scan_md5.py:18-30`).
+- Since the data-loss pass every Save that reaches the sync also writes `<backup name>_device_before_save/`, the device's tree before that Save (§6.6).
+- Backups are never pruned, so `profile_backups/` grows by up to two full trees per Save (the new tree, plus the device copy); a typical tree is well under 1 MB, but nothing caps it. The 2020 dump uses the newest 5 `duckyPad_backup*` + 5 `duckyPad_Pro_backup*` folders as an MD5 cache (`scan_md5.py:18-30`); `_device_before_save` folders are left out of that cache, so it holds the same model backups as before.
 - "Backups" button (`backup_button_click`, 939-946): info box "All your backups are here! Copy back to SD card to restore", then opens the folder (`open` on macOS, `xdg-open` on Linux, `open_url_safe` (`webbrowser.open`) on Windows).
 - Restore is manual: copy a backup to the SD card, or Connect -> no device -> choose the backup folder (local-dir flow; but note that Save then syncs **into that backup folder in place**).
 

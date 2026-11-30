@@ -1,0 +1,103 @@
+"""Copy the device's current profile tree into app data before Save changes it, without Tk.
+
+Guardrail added in the data-loss pass. Save already writes the new model tree
+to ``profile_backups/<name>/``; before the sync touches the device it now also
+copies the tree the sync is about to change to ``<name>_device_before_save/``
+next to it. The source is the sync's device root: the mounted drive of a
+duckyPad Pro, the ``hid_dump`` mirror of a duckyPad 2020 (the card as dumped
+at Connect or as left by the last Save), or the local folder.
+
+Only the top-level names the sync may touch are copied
+(``sync_plan.is_duckypad_file``: profile folders, ``profile_info.txt``,
+``user_header.txt``, ``dpkm_*``...), each with everything inside it, so the
+paths a load skipped (B4) are in the copy too. System folders and files an OS
+puts at a drive root (``System Volume Information``, ``$RECYCLE.BIN``,
+``.Trashes``, ``.Spotlight-V100``, ``.fseventsd``, dotfiles) and the
+``keymaps`` folder are never whitelisted, so they are never copied.
+
+A failed copy raises ``DeviceBackupError``; Save shows it and stops before any
+device write. Backups are never pruned.
+"""
+
+import shutil
+from dataclasses import dataclass
+from pathlib import Path
+
+from domain_errors import DeviceBackupError
+from sync_plan import is_duckypad_file
+
+
+__all__ = [
+    'BACKUP_STATUS',
+    'DEVICE_BACKUP_SUFFIX',
+    'DeviceBackup',
+    'back_up_device_tree',
+    'backup_failed_text',
+    'device_backup_path',
+    'is_device_backup_name',
+]
+
+DEVICE_BACKUP_SUFFIX = '_device_before_save'
+BACKUP_STATUS = 'Backing up current profiles...'
+
+
+@dataclass(frozen=True)
+class DeviceBackup:
+    """A finished copy of ``source`` at ``destination``; ``entries`` are the top-level names copied, sorted."""
+
+    source: str
+    destination: str
+    entries: tuple[str, ...]
+
+
+def device_backup_path(new_backup_path: str) -> str:
+    """Where the device's tree goes: next to the new backup, same name plus ``_device_before_save``."""
+    return new_backup_path + DEVICE_BACKUP_SUFFIX
+
+
+def is_device_backup_name(name: str) -> bool:
+    """True for a backup folder name made by ``device_backup_path``."""
+    return name.endswith(DEVICE_BACKUP_SUFFIX)
+
+
+def _preposition(target: str) -> str:
+    return 'in' if target == 'folder' else 'on'
+
+
+def backup_failed_text(error: BaseException | None, target: str = 'duckyPad') -> str:
+    """Dialog text when the copy failed (``target``: 'duckyPad' or 'folder')."""
+    return (
+        f'Could not back up the {target} before saving:\n\n{error}\n\n'
+        f'Save stopped. Nothing {_preposition(target)} the {target} was changed; '
+        'your edits stay in the app and in the new backup.'
+    )
+
+
+def _top_level_entries(root: Path) -> list[Path]:
+    return sorted((entry for entry in root.iterdir() if is_duckypad_file(entry.name)), key=lambda p: p.name)
+
+
+def _copy_entry(entry: Path, destination: Path) -> None:
+    if entry.is_dir():
+        shutil.copytree(entry, destination / entry.name, copy_function=shutil.copy2)
+    else:
+        shutil.copy2(entry, destination / entry.name)
+
+
+def back_up_device_tree(device_root: str, destination: str, target: str = 'duckyPad') -> DeviceBackup:
+    """Copy the profile tree under ``device_root`` to the new folder ``destination``; reads the device only.
+
+    Raises ``DeviceBackupError`` (dialog text) when ``device_root`` cannot be
+    read, ``destination`` already exists (it is never merged into), or any copy
+    fails. A partial copy is left in place.
+    """
+    root = Path(device_root)
+    out = Path(destination)
+    try:
+        entries = _top_level_entries(root)
+        out.mkdir(parents=True)
+        for entry in entries:
+            _copy_entry(entry, out)
+    except (OSError, shutil.Error) as e:
+        raise DeviceBackupError(backup_failed_text(e, target)) from e
+    return DeviceBackup(source=device_root, destination=destination, entries=tuple(e.name for e in entries))

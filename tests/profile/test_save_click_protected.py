@@ -5,6 +5,7 @@ The real ``save_click`` and ``show_skipped_notice_once`` are lifted out of
 and the device calls are stubbed and recorded. Nothing talks to a device.
 """
 
+import itertools
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -72,6 +73,8 @@ def _device(connection: str) -> dp_type:
 
 def _prepare(tmp_path: Path, gui: SaveGui, connection: str, tree: str) -> ModuleType:
     glue = load_save_click_module(tmp_path)
+    # One name per Save: each Save also backs up the device to <name>_device_before_save.
+    names = (f'b{n}' for n in itertools.count(1))
     skipped = load_notice.SkippedOnLoad()
     skipped.loaded(profile_store.load_tree(str(TREES / tree), is_dir_for_dp24=True).report)
     device_calls = SimpleNamespace(
@@ -88,7 +91,7 @@ def _prepare(tmp_path: Path, gui: SaveGui, connection: str, tree: str) -> Module
         'backup_path': str(tmp_path / 'backups'),
         'hid_dump_path': str(tmp_path / 'hid_dump'),
         'dp_root_folder_path': str(tmp_path),
-        'make_backup_dir_name': lambda: 'b1',
+        'make_backup_dir_name': lambda: next(names),
         'save_everything': lambda path, device: True,
         'show_device_progress': None,
         'put_duckypad_in_msc_mode_and_get_drive_path': lambda info: None,

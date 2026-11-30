@@ -11,11 +11,12 @@ import file_sync
 import compile_service
 import connect_prompts
 import connect_state
+import device_backup
 import load_notice
 import profile_delete_confirm
 import profile_store
 import profile_transfer
-from domain_errors import CompileError, ProfileImportError, SaveError
+from domain_errors import CompileError, DeviceBackupError, ProfileImportError, SaveError
 from profile_store import SaveHooks, SaveTarget, clean_input
 from script_text import is_blank_script
 from dsvm_common import make_list_of_ds_line_obj_from_str_listing
@@ -990,6 +991,19 @@ def confirm_profile_deletes(plan: file_sync.SyncPlan) -> bool:
     answer = messagebox.askyesno(profile_delete_confirm.CONFIRM_TITLE, text, icon=messagebox.WARNING, default=messagebox.NO)
     return bool(answer)
 
+def back_up_device(plan: file_sync.SyncPlan) -> bool:
+    """Guardrail: copy the device's current tree next to the new backup; False (after a dialog) when that fails."""
+    dp_root_folder_display.set(device_backup.BACKUP_STATUS)
+    root.update()
+    target = profile_delete_confirm.target_name(THIS_DUCKYPAD)
+    try:
+        device_backup.back_up_device_tree(plan.device_root, device_backup.device_backup_path(plan.model_root), target)
+    except DeviceBackupError as e:
+        messagebox.showerror('Error', str(e))
+        dp_root_folder_display.set('Save cancelled')
+        return False
+    return True
+
 def save_click():
     this_backup_path = os.path.join(backup_path, make_backup_dir_name())
     if save_everything(this_backup_path, THIS_DUCKYPAD) is False:
@@ -1005,6 +1019,9 @@ def save_click():
         # No keeps the new backup and the edits in the app; nothing reaches the device.
         if not confirm_profile_deletes(plan):
             dp_root_folder_display.set('Save cancelled')
+            return
+        # Nothing reaches the device unless its current tree is copied to app data first.
+        if not back_up_device(plan):
             return
         file_sync.apply_sync(plan, THIS_DUCKYPAD, show_device_progress)
         # The device now holds the model's version of any skipped file the sync
