@@ -15,6 +15,7 @@ MODULES = [
     'scan_md5',
     'check_update',
     'ds_stdlib',
+    'file_sync',
     'dsvm_make_bytecode',
 ]
 
