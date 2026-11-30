@@ -72,6 +72,18 @@ def test_legacy_cp1252_tree_loads_through_fallback(locale_name: str, tmp_path: P
     assert setting.user_header_line_list == list(HEADER)
 
 
+def test_legacy_cp1252_tree_is_saved_as_utf8_lf(tmp_path: Path) -> None:
+    """Saving a tree loaded through the fallback migrates the root files to UTF-8 with LF."""
+    legacy = tmp_path / 'legacy'
+    _write_legacy_cp1252_tree(legacy)
+    profiles, setting = load_tree(legacy, True, LOCALES['cp1252'])
+    out = tmp_path / 'out'
+    service_save(profiles, str(out), DP_MODEL_DUCKYPAD_PRO, setting)
+    assert (out / 'profile_info.txt').read_bytes() == '1 Café\n'.encode()
+    assert (out / 'user_header.txt').read_bytes() == ''.join(f'{line}\n' for line in HEADER).encode()
+    assert (out / 'profile_Café' / 'key1.txt').read_bytes() == 'STRING déjà\n'.encode()
+
+
 def test_utf8_wins_over_legacy_locale(tmp_path: Path) -> None:
     """A valid UTF-8 file is never decoded with the locale codec (the old Windows mis-decoding)."""
     path = tmp_path / 'user_header.txt'
