@@ -1,10 +1,17 @@
-"""The real services and the GUI's glue must match the oracle on the edge cases the bug tests pin.
+"""Edge-case saves, imports and exports, through the real services and the GUI's own glue.
 
-``test_profile_oracle_fidelity`` compares the two on the fixture trees. This
-module does the same for hand-built models that reach the error and bug paths
-(B2, B3, B5, B6, B12, B38, B48), and for the import / export functions. Every
-case runs the real src services (via ``profile_services``, which repeats the
-GUI's glue) and the oracle, and requires the same dialog text, files and model.
+Hand-built models reach the error and bug paths (B2, B3, B5, B6, B12, B38,
+B48, B50) that the fixture trees do not. Each case is saved by the real
+``compile_service`` + ``profile_store`` (via ``profile_services``) and pinned
+in ``goldens/scenarios/<name>.json``: the dialog text, the files written and the
+model after the save. The GUI's glue (``src/duckypad_config.py``, lifted out by
+``gui_glue_extract``) must produce the same golden, so a change in its dialogs,
+status text or order is caught too. Import archives and exports work the same
+way (``goldens/import/``, ``goldens/export_selection/``).
+
+The GUI saves with the platform's text defaults, so every case runs with them
+and the two files written with the platform newline are folded to LF; error
+texts go through ``portable_message``. The goldens are the same on every OS.
 """
 
 import zipfile
@@ -16,32 +23,33 @@ from types import ModuleType
 
 import pytest
 from gui_glue_extract import GuiStub, install_stubs, load_glue_module
-from legacy_oracle import (
-    ExportJob,
-    OracleError,
-    TextPlatform,
-    dp20_to_dp24_lookup_0idx,
-    dp24_to_dp20_lookup_1idx,
-    export_profiles,
-    get_appropriate_key_index,
-    import_profile_zip,
+from profile_services import ExportJob, service_export, service_import, service_load, service_save
+from profile_support import (
+    NATIVE,
+    PLATFORM_NEWLINE_FILES,
+    TREE_SOURCES,
+    TREES,
+    check_golden,
+    file_entry,
+    key_at,
     make_dp_type,
-    save_everything,
+    make_setting,
+    model_snapshot,
+    portable_message,
+    tree_snapshot,
 )
-from profile_services import service_export, service_import, service_load, service_save
-from profile_support import TREE_SOURCES, TREES, file_entry, key_at, make_setting, model_snapshot, tree_snapshot
 
 import duck_objs
-import key_layout
 import profile_transfer
 from domain_errors import DuckypadError
 from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 
 
-NATIVE = TextPlatform()
 UNKNOWN_DEVICE = 255
 BACKUP_STAMP = '%Y-%m-%dT%H-%M-%S'
 MEMSET_SCRIPT = 'USE_STDLIB\nMEMSET(0, 0, 4)\n'
+EXPORT_SELECTION = (2, 0, 99)
+EXPORT_TREES = ('dp20_typical', 'pro_typical')
 
 
 def _profile(name: str, scripts: dict[int, tuple[str | None, str]]) -> duck_objs.dp_profile:
@@ -85,7 +93,7 @@ def _script_none() -> list[duck_objs.dp_profile]:
 
 @dataclass(frozen=True)
 class Scenario:
-    """A hand-built model saved once (or twice, for B5) by both implementations."""
+    """A hand-built model saved once (or twice, for B5)."""
 
     build: Callable[[], list[duck_objs.dp_profile]]
     device_type: int = DP_MODEL_DUCKYPAD_PRO
@@ -129,16 +137,6 @@ def _service_save(
     return []
 
 
-def _oracle_save(
-    profiles: list[duck_objs.dp_profile], setting: duck_objs.dp_global_settings, out: Path, device: int
-) -> list[str]:
-    try:
-        save_everything(profiles, str(out), make_dp_type(device), setting, NATIVE)
-    except OracleError as e:
-        return [str(e)]
-    return []
-
-
 def _run(scenario: Scenario, save: SaveFn, work: Path) -> dict[str, object]:
     profiles = scenario.build()
     setting = make_setting(scenario.header)
@@ -151,30 +149,14 @@ def _run(scenario: Scenario, save: SaveFn, work: Path) -> dict[str, object]:
         for key in profiles[0].keylist:
             if key is not None:
                 key.script_on_release = ''
-    # OSError messages hold repr(path), which doubles backslashes on Windows.
-    errors = [
-        e.replace(str(out), '<ROOT>').replace(repr(str(out))[1:-1], '<ROOT>')
-        for e in save(profiles, setting, out, scenario.device_type)
-    ]
-    files = tree_snapshot(out) if out.exists() else None
+    errors = [portable_message(e, out) for e in save(profiles, setting, out, scenario.device_type)]
+    files = tree_snapshot(out, PLATFORM_NEWLINE_FILES) if out.exists() else None
     return {'errors': errors, 'files': files, 'model': model_snapshot(profiles, setting, out)}
 
 
 @pytest.mark.parametrize('name', sorted(SCENARIOS))
-def test_scenario_matches_oracle(name: str, tmp_path: Path) -> None:
-    scenario = SCENARIOS[name]
-    service_result = _run(scenario, _service_save, tmp_path / 'service')
-    oracle_result = _run(scenario, _oracle_save, tmp_path / 'oracle')
-    assert oracle_result == service_result
-
-
-def test_lookup_tables_and_index_mapping_match_oracle() -> None:
-    assert dict(key_layout.DP24_TO_DP20_LOOKUP_1IDX) == dp24_to_dp20_lookup_1idx
-    assert dict(key_layout.DP20_TO_DP24_LOOKUP_0IDX) == dp20_to_dp24_lookup_0idx
-    for device in (DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, UNKNOWN_DEVICE):
-        dp_obj = make_dp_type(device)
-        for index in range(-2, 72):
-            assert get_appropriate_key_index(index, dp_obj) == key_layout.get_appropriate_key_index(index, device)
+def test_scenario_matches_golden(name: str, tmp_path: Path) -> None:
+    check_golden(f'scenarios/{name}.json', _run(SCENARIOS[name], _service_save, tmp_path))
 
 
 # ---------------------------------------------------------------- import / export
@@ -188,21 +170,26 @@ def _zip_snapshot(zip_path: Path) -> dict[str, object]:
 def _export_outcome(profiles: list[duck_objs.dp_profile], setting: duck_objs.dp_global_settings, work: Path) -> object:
     zips = {p.name: _zip_snapshot(p) for p in sorted((work / 'zips').iterdir())}
     temp = work / 'temp_dir'
-    return {'zips': zips, 'temp': tree_snapshot(temp), 'model': model_snapshot(profiles, setting, temp)}
+    return {
+        'zips': zips,
+        'temp': tree_snapshot(temp, PLATFORM_NEWLINE_FILES),
+        'model': model_snapshot(profiles, setting, temp),
+    }
 
 
-@pytest.mark.parametrize('tree', ['pro_typical', 'dp20_typical'])
-def test_export_matches_oracle(tree: str, tmp_path: Path) -> None:
-    selection = [2, 0, 99]
-    results = []
-    for side, export in (('service', service_export), ('oracle', export_profiles)):
-        work = tmp_path / side
-        (work / 'zips').mkdir(parents=True)
-        setting = make_setting()
-        profiles = service_load(str(TREES / tree), TREE_SOURCES[tree], setting, NATIVE)
-        export(profiles, setting, ExportJob(selection, str(work / 'temp_dir'), str(work / 'zips')), NATIVE)
-        results.append(_export_outcome(profiles, setting, work))
-    assert results[1] == results[0]
+def _load_export_tree(tree: str, work: Path) -> tuple[list[duck_objs.dp_profile], duck_objs.dp_global_settings]:
+    (work / 'zips').mkdir(parents=True)
+    setting = make_setting()
+    profiles = service_load(str(TREES / tree), TREE_SOURCES[tree], setting, NATIVE)
+    return profiles, setting
+
+
+@pytest.mark.parametrize('tree', EXPORT_TREES)
+def test_export_selection_matches_golden(tree: str, tmp_path: Path) -> None:
+    """Out-of-order selection with an out-of-range index, platform text defaults."""
+    profiles, setting = _load_export_tree(tree, tmp_path)
+    service_export(profiles, setting, ExportJob(EXPORT_SELECTION, str(tmp_path / 'temp_dir'), str(tmp_path / 'zips')))
+    check_golden(f'export_selection/{tree}.json', _export_outcome(profiles, setting, tmp_path))
 
 
 def _write_zip(path: Path, members: dict[str, str]) -> Path:
@@ -239,25 +226,16 @@ def _service_import(archive: Path, temp: Path) -> dict[str, object]:
     return {'errors': [], 'model': model_snapshot([profile], make_setting(), temp)}
 
 
-def _oracle_import(archive: Path, temp: Path) -> dict[str, object]:
-    try:
-        profile = import_profile_zip(str(archive), str(temp))
-    except OracleError as e:
-        return {'errors': [str(e)], 'model': model_snapshot([], make_setting(), temp)}
-    return {'errors': [], 'model': model_snapshot([profile], make_setting(), temp)}
-
-
 @pytest.mark.parametrize('name', sorted(IMPORT_ARCHIVES))
-def test_import_matches_oracle(name: str, tmp_path: Path) -> None:
-    service_result = _service_import(_make_archive(name, tmp_path / 'service_zip'), tmp_path / 'service_temp')
-    oracle_result = _oracle_import(_make_archive(name, tmp_path / 'oracle_zip'), tmp_path / 'oracle_temp')
-    assert oracle_result == service_result
+def test_import_matches_golden(name: str, tmp_path: Path) -> None:
+    result = _service_import(_make_archive(name, tmp_path / 'zip'), tmp_path / 'temp')
+    check_golden(f'import/{name}.json', result)
 
 
 # ---------------------------------------------------------------- the GUI's own glue
 # ``profile_services`` repeats the GUI's glue; the tests below run the real glue
 # functions of ``src/duckypad_config.py`` (lifted out with ``ast``) against the
-# oracle, so a change in the GUI's dialogs, status text or order is caught too.
+# goldens written by the service tests above.
 
 
 @pytest.fixture(scope='module')
@@ -295,11 +273,9 @@ def _gui_saver(glue: ModuleType) -> SaveFn:
 
 
 @pytest.mark.parametrize('name', sorted(SCENARIOS))
-def test_gui_save_scenario_matches_oracle(glue: ModuleType, name: str, tmp_path: Path) -> None:
-    scenario = SCENARIOS[name]
-    gui_result = _run(scenario, _gui_saver(glue), tmp_path / 'gui')
-    oracle_result = _run(scenario, _oracle_save, tmp_path / 'oracle')
-    assert oracle_result == gui_result
+def test_gui_save_scenario_matches_golden(glue: ModuleType, name: str, tmp_path: Path) -> None:
+    gui_result = _run(SCENARIOS[name], _gui_saver(glue), tmp_path)
+    check_golden(f'scenarios/{name}.json', gui_result, writable=False)
 
 
 def _gui_import(glue: ModuleType, archive: Path | None, temp: Path) -> dict[str, object]:
@@ -312,10 +288,9 @@ def _gui_import(glue: ModuleType, archive: Path | None, temp: Path) -> dict[str,
 
 
 @pytest.mark.parametrize('name', sorted(IMPORT_ARCHIVES))
-def test_gui_import_matches_oracle(glue: ModuleType, name: str, tmp_path: Path) -> None:
-    gui_result = _gui_import(glue, _make_archive(name, tmp_path / 'gui_zip'), tmp_path / 'gui_temp')
-    oracle_result = _oracle_import(_make_archive(name, tmp_path / 'oracle_zip'), tmp_path / 'oracle_temp')
-    assert oracle_result == gui_result
+def test_gui_import_matches_golden(glue: ModuleType, name: str, tmp_path: Path) -> None:
+    gui_result = _gui_import(glue, _make_archive(name, tmp_path / 'zip'), tmp_path / 'temp')
+    check_golden(f'import/{name}.json', gui_result, writable=False)
 
 
 def test_gui_import_cancel_does_nothing(glue: ModuleType, tmp_path: Path) -> None:
@@ -325,28 +300,17 @@ def test_gui_import_cancel_does_nothing(glue: ModuleType, tmp_path: Path) -> Non
     assert result == {'errors': [], 'model': model_snapshot([], make_setting(), tmp_path / 'temp')}
 
 
-@pytest.mark.parametrize('tree', ['pro_typical', 'dp20_typical'])
-def test_gui_export_temp_save_matches_oracle(glue: ModuleType, tree: str, tmp_path: Path) -> None:
-    selection = [2, 0, 99]
-    gui_work = tmp_path / 'gui'
-    (gui_work / 'zips').mkdir(parents=True)
-    setting = make_setting()
-    profiles = service_load(str(TREES / tree), TREE_SOURCES[tree], setting, NATIVE)
+@pytest.mark.parametrize('tree', EXPORT_TREES)
+def test_gui_export_temp_save_matches_golden(glue: ModuleType, tree: str, tmp_path: Path) -> None:
+    profiles, setting = _load_export_tree(tree, tmp_path)
     gui = GuiStub()
     install_stubs(
-        glue, gui, profile_list=profiles, this_global_setting=setting, temp_dir_path=str(gui_work / 'temp_dir')
+        glue, gui, profile_list=profiles, this_global_setting=setting, temp_dir_path=str(tmp_path / 'temp_dir')
     )
     assert glue.save_profile_to_temp_dir(make_dp_type(DP_MODEL_DUCKYPAD_PRO)) is True
     assert gui.events[-1] == 'Done!'
-    profile_transfer.zip_profiles(profiles, selection, str(gui_work / 'zips'))
-    oracle_work = tmp_path / 'oracle'
-    (oracle_work / 'zips').mkdir(parents=True)
-    oracle_setting = make_setting()
-    oracle_profiles = service_load(str(TREES / tree), TREE_SOURCES[tree], oracle_setting, NATIVE)
-    job = ExportJob(selection, str(oracle_work / 'temp_dir'), str(oracle_work / 'zips'))
-    export_profiles(oracle_profiles, oracle_setting, job, NATIVE)
-    gui_outcome = _export_outcome(profiles, setting, gui_work)
-    assert _export_outcome(oracle_profiles, oracle_setting, oracle_work) == gui_outcome
+    profile_transfer.zip_profiles(profiles, EXPORT_SELECTION, str(tmp_path / 'zips'))
+    check_golden(f'export_selection/{tree}.json', _export_outcome(profiles, setting, tmp_path), writable=False)
 
 
 @pytest.mark.parametrize(

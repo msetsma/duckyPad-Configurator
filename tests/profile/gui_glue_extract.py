@@ -5,7 +5,7 @@ The glue functions that turn service results into dialogs and status text are
 lifted out with ``ast``, written to a throwaway module with the GUI's own
 imports, and their Tk globals (status label, ``root.update``, dialogs, the
 device object) are replaced by recording stubs. Tests run this real GUI code
-and compare it with ``legacy_oracle``.
+and check it against the goldens the service tests write.
 """
 
 import ast

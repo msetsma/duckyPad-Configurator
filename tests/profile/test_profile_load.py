@@ -4,7 +4,6 @@ Goldens: tests/fixtures/profile/goldens/load/<tree>__<platform>.json.
 """
 
 import pytest
-from legacy_oracle import convert_key_order_dp20_to_dp24
 from profile_support import (
     PLATFORMS,
     TREE_SOURCES,
@@ -17,6 +16,7 @@ from profile_support import (
 )
 
 import duck_objs
+import key_layout
 
 
 # The Windows-locale emulation matters where files hold non-ASCII bytes or CRLF.
@@ -120,7 +120,7 @@ def test_key_index_is_zero_based_after_load() -> None:
 
 
 def test_dp20_conversion_keeps_old_index() -> None:
-    """B26: convert_key_order_dp20_to_dp24 moves keys but leaves the 2020 index."""
+    """B26: the 2020 -> Pro conversion moves keys but leaves the 2020 index."""
     default = _by_name('dp20_typical')['Default']
     moved = {slot: k.index for slot, k in enumerate(default.keylist) if k is not None}
     assert moved == {
@@ -146,7 +146,7 @@ def test_dp20_conversion_drops_unmappable_keys() -> None:
     profile = duck_objs.dp_profile()
     for slot in (0, 14, 15, 20):
         profile.add_key_if_doesnt_exist(slot)
-    convert_key_order_dp20_to_dp24([profile])
+    profile.keylist = key_layout.dp20_keylist_to_dp24(profile.keylist)
     assert [i for i, k in enumerate(profile.keylist) if k is not None] == [0, 18]
 
 

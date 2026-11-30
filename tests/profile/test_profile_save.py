@@ -1,4 +1,4 @@
-"""Characterization of save_everything (via legacy_oracle) for every fixture tree.
+"""Characterization of the Save path (compile_service + profile_store) for every fixture tree.
 
 Each golden holds the full output tree (relative path -> sha256, size, and the
 text or hex content) plus the in-memory model after the save. Goldens:

@@ -25,7 +25,7 @@ A single-process Python 3 / Tkinter app that edits macro profiles for duckyPad 2
 | Launch / Connect / Save / backup / import-export flows | `docs/user-flows.md` |
 | Run from source, deps, builds, versioning | `docs/build-and-release.md` |
 | Known bugs (B1..B53) and safe refactor order | `docs/tech-debt.md` |
-| Test suites, goldens, regeneration rules, legacy oracle | `tests/README.md` |
+| Test suites, goldens, regeneration rules | `tests/README.md` |
 
 ## Critical facts and gotchas
 
@@ -35,7 +35,7 @@ A single-process Python 3 / Tkinter app that edits macro profiles for duckyPad 2
 - `dsvm_*.py` files are vendored from `duckyPad/DuckStack` (`ds_compiler`) via `resources/_pull_dsvm.py`. Their constants (opcodes, `DS_VM_VERSION`, `MAX_BIN_SIZE`, memory map) must match the device firmware. Do not change bytecode output without a firmware-compat check.
 - Save makes the device **equal** to the in-memory model. Anything the loader skipped is deleted on the device (see B3, B4, B6 in `docs/tech-debt.md`). Treat load/save changes as data-loss risk.
 - Firmware compatibility window: `3.0.0`..`3.10.0` (`duckypad_config.py`).
-- A characterization suite (~1090 tests) locks current behaviour byte for byte, known bugs included. A refactor must keep it green without touching `tests/fixtures/`. Known bugs are preserved on purpose and tagged `# B<N>` at their location; fix one only as a deliberate, documented change (see `tests/README.md`).
+- A characterization suite (~1040 tests) locks current behaviour byte for byte, known bugs included; its goldens under `tests/fixtures/` are the single reference (there is no second implementation to compare against). A refactor must keep it green without touching `tests/fixtures/`. Known bugs are preserved on purpose and tagged `# B<N>` at their location; fix one only as a deliberate, documented change (see `tests/README.md`).
 - `pywin32` is needed on Windows but missing from `src/requirements.txt`.
 - Running `dsvm_make_bytecode.py` as a CLI writes `pgmlst*` debug files into the working directory. Do not commit them.
 

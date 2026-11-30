@@ -104,7 +104,7 @@ Severity is given per row because these were found after the ranked tables were 
 
 ## 3. Test gap
 
-Resolved in `fe4a1bf` and extended through S1-S3: a characterization suite (about 1090 tests) now covers every target below, plus the GUI save/import/export glue. See [tests/README.md](../tests/README.md). The table is kept as the map of what each suite protects:
+Resolved in `fe4a1bf` and extended through S1-S3: a characterization suite (about 1040 tests) now covers every target below, plus the GUI save/import/export glue. See [tests/README.md](../tests/README.md). The table is kept as the map of what each suite protects:
 
 | Target | Kind | Protects against |
 |---|---|---|

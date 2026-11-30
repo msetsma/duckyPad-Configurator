@@ -1,0 +1,106 @@
+{
+  "errors": [],
+  "files": {
+    "dirs": [
+      "profile_Deco"
+    ],
+    "files": {
+      "profile_Deco/config.txt": {
+        "sha256": "d48f7407ff6944f59eafd0a9a95f304fd82f69ac5217a7dca66c6dfa16b8d3fd",
+        "size": 133,
+        "text": "z1 K1\nx1 two\nab 1\ndr 1\nBG_COLOR 84 22 180\nKEYDOWN_COLOR 1 2 3\nDIM_UNUSED_KEYS 0\nIS_LANDSCAPE 1\nUPPER_HS 1\nLOWER_HS 1\nSWCOLOR_1 9 8 7\n"
+      },
+      "profile_Deco/key1.dsb": {
+        "hex": "ff02000d0430fe0d043cfe011000480b6100",
+        "sha256": "bb1148616bb9267125b78274ae5a9d215ece98c35d35fea0f5fbc06597a8e522",
+        "size": 18
+      },
+      "profile_Deco/key1.txt": {
+        "sha256": "a82e64b6442ed80666c5809e7a77bb5234d8238a042377a629bf451b51fe8257",
+        "size": 9,
+        "text": "STRING a\n"
+      },
+      "profile_info.txt": {
+        "sha256": "9f02e3c5383c3361245e6bbebe6b8c727e102e08b8dadcd276a618e7b14e4d98",
+        "size": 7,
+        "text": "1 Deco\n"
+      }
+    }
+  },
+  "model": {
+    "profiles": [
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": false,
+        "is_landscape": true,
+        "is_lower_re_halfstep": true,
+        "is_upper_re_halfstep": true,
+        "kd_color": [
+          1,
+          2,
+          3
+        ],
+        "keylist_len": 68,
+        "keys": {
+          "0": {
+            "allow_abort": true,
+            "binary_array": "ff02000d0430fe0d043cfe011000480b6100",
+            "binary_array_on_release": null,
+            "color": [
+              9,
+              8,
+              7
+            ],
+            "dont_repeat": true,
+            "index": 1,
+            "name": "K1",
+            "name_line2": "two",
+            "path": "profile_Deco/key1.txt",
+            "path_on_release": "profile_Deco/key1-release.txt",
+            "script": "STRING a\n",
+            "script_on_release": ""
+          },
+          "20": {
+            "allow_abort": false,
+            "binary_array": "ff020001400441014004420b",
+            "binary_array_on_release": null,
+            "color": [
+              4,
+              5,
+              6
+            ],
+            "dont_repeat": false,
+            "index": 21,
+            "name": "K21",
+            "name_line2": null,
+            "path": null,
+            "path_on_release": null,
+            "script": "MK_VOLUP\n",
+            "script_on_release": ""
+          },
+          "3": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b636f6c3400",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 4,
+            "name": "K4",
+            "name_line2": null,
+            "path": null,
+            "path_on_release": null,
+            "script": "STRING col4\n",
+            "script_on_release": ""
+          }
+        },
+        "name": "Deco",
+        "path": "profile_Deco"
+      }
+    ],
+    "user_header_line_list": []
+  }
+}

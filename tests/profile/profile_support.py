@@ -9,30 +9,32 @@ import builtins
 import hashlib
 import json
 import os
+import re
 from collections.abc import Callable, Collection, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Any
 
-from legacy_oracle import OracleError, TextPlatform, load_root_folder, make_dp_type, save_everything
+from profile_services import service_load, service_save
 
 import ds_stdlib
 import duck_objs
 from domain_errors import DuckypadError
-from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
+from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, dp_type
+from profile_store import TextFormat
 
 
 __all__ = [
     'GOLDENS',
-    'ORACLE',
+    'NATIVE',
     'PLATFORMS',
+    'PLATFORM_NEWLINE_FILES',
     'POSIX_UTF8',
     'TARGETS',
     'TREES',
     'TREE_SOURCES',
     'WINDOWS_CP1252',
-    'Implementation',
     'SaveCase',
     'check_golden',
     'error_snapshot',
@@ -41,9 +43,11 @@ __all__ = [
     'key_at',
     'load_tree',
     'locale_encoding',
+    'make_dp_type',
     'make_setting',
     'model_diff',
     'model_snapshot',
+    'portable_message',
     'save_case_snapshot',
     'tree_snapshot',
 ]
@@ -54,11 +58,12 @@ TREES = PROFILE_FIXTURES / 'trees'
 GOLDENS = PROFILE_FIXTURES / 'goldens'
 
 # Emulated platforms. Linux and macOS both behave like POSIX_UTF8.
-POSIX_UTF8 = TextPlatform(encoding='utf-8', newline='\n')
-WINDOWS_CP1252 = TextPlatform(encoding='cp1252', newline='\r\n')
-# 'native' is whatever this machine does (the faithful default).
-PLATFORMS = {'posix_utf8': POSIX_UTF8, 'windows_cp1252': WINDOWS_CP1252, 'native': TextPlatform()}
-# Written by save_everything in text mode with the platform newline.
+POSIX_UTF8 = TextFormat(encoding='utf-8', newline='\n')
+WINDOWS_CP1252 = TextFormat(encoding='cp1252', newline='\r\n')
+# 'native' is whatever this machine does (what the GUI uses).
+NATIVE = TextFormat()
+PLATFORMS = {'posix_utf8': POSIX_UTF8, 'windows_cp1252': WINDOWS_CP1252, 'native': NATIVE}
+# Written by the save in text mode with the platform newline.
 PLATFORM_NEWLINE_FILES = ('profile_info.txt', 'user_header.txt')
 
 TARGETS = {'pro': DP_MODEL_DUCKYPAD_PRO, 'dp20': DP_MODEL_OG_DUCKYPAD}
@@ -132,12 +137,12 @@ def _make_open(default_encoding: str) -> Callable[..., IO[Any]]:
 
 
 @contextmanager
-def locale_encoding(platform: TextPlatform) -> Iterator[None]:
+def locale_encoding(platform: TextFormat) -> Iterator[None]:
     """Make ``duck_objs``' encoding-less ``open()`` calls use ``platform.encoding``.
 
     duck_objs reads ``config.txt`` and ``profile_info.txt`` with the locale
     encoding (B4). Shadowing ``open`` in its module namespace emulates a given
-    locale on any CI machine. ``TextPlatform()`` (encoding None) patches nothing.
+    locale on any CI machine. ``TextFormat()`` (encoding None) patches nothing.
     """
     if platform.encoding is None:
         yield
@@ -162,38 +167,20 @@ def make_setting(header: Sequence[str] = ()) -> duck_objs.dp_global_settings:
     return duck_objs.dp_global_settings(user_header_line_list=list(header), stdlib_line_list=list(STDLIB_LINES))
 
 
-LoadFn = Callable[[str, bool, duck_objs.dp_global_settings, TextPlatform], list[duck_objs.dp_profile]]
-SaveFn = Callable[[Sequence[duck_objs.dp_profile], str, int, duck_objs.dp_global_settings, TextPlatform], None]
-
-
-def _oracle_save(
-    profiles: Sequence[duck_objs.dp_profile],
-    save_path: str,
-    device_type: int,
-    setting: duck_objs.dp_global_settings,
-    platform: TextPlatform,
-) -> None:
-    save_everything(profiles, save_path, make_dp_type(device_type), setting, platform)
-
-
-@dataclass(frozen=True)
-class Implementation:
-    """A load + save pair: the legacy oracle or the real src services."""
-
-    load: LoadFn
-    save: SaveFn
-
-
-ORACLE = Implementation(load=load_root_folder, save=_oracle_save)
+def make_dp_type(device_type: int) -> dp_type:
+    """A ``dp_type`` with ``device_type`` set, as Connect / export do."""
+    dp_obj = dp_type()
+    dp_obj.device_type = device_type
+    return dp_obj
 
 
 def load_tree(
-    root: Path, is_dir_for_dp24: bool, platform: TextPlatform = POSIX_UTF8, impl: Implementation = ORACLE
+    root: Path, is_dir_for_dp24: bool, platform: TextFormat = POSIX_UTF8
 ) -> tuple[list[duck_objs.dp_profile], duck_objs.dp_global_settings]:
     """Load a folder the way Connect / local-folder select does."""
     setting = make_setting()
     with locale_encoding(platform):
-        profiles = impl.load(str(root), is_dir_for_dp24, setting, platform)
+        profiles = service_load(str(root), is_dir_for_dp24, setting, platform)
     return profiles, setting
 
 
@@ -285,6 +272,23 @@ def tree_snapshot(root: Path, platform_newline_files: Collection[str] = ()) -> d
     return {'dirs': sorted(dirs), 'files': dict(sorted(files.items()))}
 
 
+_OS_ERROR_PREFIX = re.compile(r"\[(?:WinError|Errno) \d+\] [^:']+:")
+
+
+def portable_message(message: str, root: Path) -> str:
+    """Dialog text with ``root`` as ``<ROOT>/`` and the OS-specific error number and wording folded.
+
+    An ``OSError`` message holds ``repr(path)`` (doubled backslashes on Windows)
+    and the OS's own wording, e.g. ``[WinError 183] Cannot create ...:`` versus
+    ``[Errno 17] File exists:``; both become ``<os error>:``.
+    """
+    for form in (repr(str(root))[1:-1], str(root)):
+        message = message.replace(form, '<ROOT>')
+    for sep in ('\\\\', '\\'):
+        message = message.replace('<ROOT>' + sep, '<ROOT>/')
+    return _OS_ERROR_PREFIX.sub('<os error>:', message)
+
+
 def error_snapshot(error: BaseException, root: Path) -> dict[str, object]:
     """Exception type, cause type and message with ``root`` made relative."""
     message = str(error).replace(str(root), '<ROOT>').replace(os.sep, '/')
@@ -306,17 +310,17 @@ class SaveCase:
         return f'save/{self.tree}__{self.target}__{self.platform_name}.json'
 
 
-def save_case_snapshot(case: SaveCase, out_dir: Path, impl: Implementation = ORACLE) -> dict[str, object]:
-    """Load ``case.tree``, save it with ``impl`` into ``out_dir``, snapshot both.
+def save_case_snapshot(case: SaveCase, out_dir: Path) -> dict[str, object]:
+    """Load ``case.tree``, save it into ``out_dir``, snapshot both.
 
     For the ``native`` platform the two files written with the platform newline
     are folded to LF, so the result is comparable with the ``posix_utf8`` golden.
     """
     platform = PLATFORMS[case.platform_name]
-    profiles, setting = load_tree(TREES / case.tree, TREE_SOURCES[case.tree], platform, impl)
+    profiles, setting = load_tree(TREES / case.tree, TREE_SOURCES[case.tree], platform)
     try:
-        impl.save(profiles, str(out_dir), TARGETS[case.target], setting, platform)
-    except (OracleError, DuckypadError) as e:
+        service_save(profiles, str(out_dir), TARGETS[case.target], setting, platform)
+    except DuckypadError as e:
         return {'error': error_snapshot(e, out_dir), 'files': tree_snapshot(out_dir) if out_dir.exists() else None}
     newline_files = PLATFORM_NEWLINE_FILES if case.platform_name == 'native' else ()
     return {

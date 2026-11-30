@@ -1,0 +1,84 @@
+{
+  "errors": [
+    "Save Failed:\n\n<os error>: '<ROOT>/profile_Same'"
+  ],
+  "files": {
+    "dirs": [
+      "profile_Same"
+    ],
+    "files": {
+      "profile_Same/config.txt": {
+        "sha256": "7523ef05dd30f33f4229eba19b14a25881f340a22c6024aeee6b4f55ada0394f",
+        "size": 25,
+        "text": "z1 K1\nBG_COLOR 84 22 180\n"
+      },
+      "profile_Same/key1.dsb": {
+        "hex": "ff0200010800480b6100",
+        "sha256": "7caf238b3811ed9143f7d285f36bdb63b0fbed9fef45e4a3337f05eb8b45fe3e",
+        "size": 10
+      },
+      "profile_Same/key1.txt": {
+        "sha256": "a82e64b6442ed80666c5809e7a77bb5234d8238a042377a629bf451b51fe8257",
+        "size": 9,
+        "text": "STRING a\n"
+      },
+      "profile_info.txt": {
+        "sha256": "877c52f5120dd5e9cb37b90734ec826eafea9876f46533dafd0fe72b9c5fd20b",
+        "size": 14,
+        "text": "1 Same\n2 Same\n"
+      }
+    }
+  },
+  "model": {
+    "profiles": [
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {
+          "0": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6100",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 1,
+            "name": "K1",
+            "name_line2": null,
+            "path": "profile_Same/key1.txt",
+            "path_on_release": "profile_Same/key1-release.txt",
+            "script": "STRING a\n",
+            "script_on_release": ""
+          }
+        },
+        "name": "Same",
+        "path": "profile_Same"
+      },
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {},
+        "name": "Same",
+        "path": "profile_Same"
+      }
+    ],
+    "user_header_line_list": []
+  }
+}

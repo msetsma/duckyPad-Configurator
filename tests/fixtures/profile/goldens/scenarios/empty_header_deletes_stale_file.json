@@ -1,0 +1,41 @@
+{
+  "errors": [],
+  "files": {
+    "dirs": [
+      "profile_P"
+    ],
+    "files": {
+      "profile_P/config.txt": {
+        "sha256": "924f5fb6a2ee34d1948cdd771db1aa5a40dde3ea7b035bafa0e93ecd653344d5",
+        "size": 19,
+        "text": "BG_COLOR 84 22 180\n"
+      },
+      "profile_info.txt": {
+        "sha256": "cc9beefc6eeaf620515691d90fade9d52dcb261b17bc6a9f5cd21a7e63b3cd5f",
+        "size": 4,
+        "text": "1 P\n"
+      }
+    }
+  },
+  "model": {
+    "profiles": [
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {},
+        "name": "P",
+        "path": "profile_P"
+      }
+    ],
+    "user_header_line_list": []
+  }
+}
