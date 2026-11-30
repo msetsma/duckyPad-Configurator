@@ -27,7 +27,6 @@ __all__ = [
     'format_profile_lines',
     'parse_config',
     'parse_profile_order',
-    'parse_profile_order_line',
     'profile_order_skips',
 ]
 
@@ -275,7 +274,7 @@ def format_color_line(number: int, color: Sequence[int]) -> str:
 # ---------------------------------------------------------------- profile_info.txt
 
 
-def parse_profile_order_line(line: str) -> tuple[int, str] | None:
+def _parse_profile_order_line(line: str) -> tuple[int, str] | None:
     """(number, name) of one ``profile_info.txt`` line, or None when the loader ignores it."""
     line_split = line.strip(' \r\n').split(' ', 1)
     if len(line_split) < 2:
@@ -294,7 +293,7 @@ def parse_profile_order(lines: Sequence[str]) -> list[tuple[int, str]]:
     """(number, name) per profile, sorted by number; a repeated name keeps its last number."""
     numbers: dict[str, int] = {}
     for line in lines:
-        parsed = parse_profile_order_line(line)
+        parsed = _parse_profile_order_line(line)
         if parsed is not None:
             pf_number, pf_name = parsed
             numbers[pf_name] = pf_number
@@ -306,7 +305,7 @@ def profile_order_skips(lines: Sequence[str]) -> list[NumberedLine]:
     return [
         (number, line)
         for number, line in enumerate(lines, start=1)
-        if line.strip() != '' and parse_profile_order_line(line) is None
+        if line.strip() != '' and _parse_profile_order_line(line) is None
     ]
 
 

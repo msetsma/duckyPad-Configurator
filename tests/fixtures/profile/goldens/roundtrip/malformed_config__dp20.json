@@ -1,4 +1,4 @@
 [
   "/profiles/4/keys/0/name: None -> 'None'",
-  "/profiles/5/keys/67: {'path': None, 'path_on_release': None, 'name': 'Wrapped', 'name_line2': None, 'index': -1, 'color': None, 'script': 'STRING slot zero\\n', 'script_on_release': '', 'binary_array': None, 'binary_array_on_release': None, 'allow_abort': True, 'dont_repeat': False} -> '<missing>'"
+  "/profiles/5/keys/67: {'path': None, 'path_on_release': None, 'name': 'Wrapped', 'name_line2': None, 'index': 68, 'color': None, 'script': 'STRING slot zero\\n', 'script_on_release': '', 'binary_array': None, 'binary_array_on_release': None, 'allow_abort': True, 'dont_repeat': False} -> '<missing>'"
 ]

@@ -41,11 +41,11 @@ class dp_key(object):
         self.allow_abort = False
         self.dont_repeat = False
 
-def _key_from_config(key_config: profile_codec.KeyConfig) -> 'dp_key':
-    """A loaded key holding the config.txt lines of ``key_config``."""
+def _key_from_config(key_config: profile_codec.KeyConfig, slot: int) -> 'dp_key':
+    """A loaded key in key-list ``slot`` holding the config.txt lines of ``key_config``."""
     key = dp_key()
-    # B26: the index is the 0-based number from the file (z0 gives -1).
-    key.index = key_config.number - 1
+    # B26 fixed: index is always the 1-based key number of the key's slot.
+    key.index = slot + 1
     key.name = key_config.name
     key.name_line2 = key_config.name_line2
     key.color = key_config.color
@@ -68,7 +68,7 @@ class dp_profile(object):
     def add_key_if_doesnt_exist(self, index):
         if self.keylist[index] is None:
             self.keylist[index] = dp_key()
-            self.keylist[index].index = index
+            self.keylist[index].index = index + 1
 
     def read_config(self, path: str) -> Mapping[int, profile_codec.KeyConfig]:
         """Load config.txt in ``path``; stop at the first line that does not parse.
@@ -108,7 +108,7 @@ class dp_profile(object):
         self.path = path
         self.name = folder_name.split('_', 1)[-1]
         for slot, key_config in self.read_config(path).items():
-            this_key = _key_from_config(key_config)
+            this_key = _key_from_config(key_config, slot)
             # Scripts come from the key number in the file (key0.txt for 'z0').
             this_key.script = get_script(str(Path(path) / f'key{key_config.number}.txt'))
             this_key.script_on_release = get_script(str(Path(path) / f'key{key_config.number}-release.txt'))
@@ -176,10 +176,26 @@ def build_profile_with_pfinfo_txt(root_dir_path, profile_info_txt_path):
 
     return profile_list
 
+def _legacy_profile_number(folder_name: str) -> int | None:
+    """The number of a legacy ``profile<N>_<name>`` folder, or None when it is not one.
+
+    B34 fixed: a folder named exactly ``profile``, or with no valid number
+    before the first ``_``, is skipped instead of raising.
+    """
+    if len(folder_name) <= len('profile') or not folder_name.startswith('profile') or '_' not in folder_name:
+        return None
+    if not folder_name[7].isnumeric():
+        return None
+    try:
+        return int(folder_name[7:].split('_')[0])
+    except ValueError:
+        return None
+
+
 def build_profile_without_pfinfo_txt(root_dir_path):
     my_dirs = [d for d in os.listdir(root_dir_path) if os.path.isdir(os.path.join(root_dir_path, d))]
-    my_dirs = [x for x in my_dirs if x.startswith('profile') and x[7].isnumeric() and '_' in x]
-    my_dirs.sort(key=lambda s: int(s[7:].split("_")[0]))
+    numbered = [(number, d) for d in my_dirs if (number := _legacy_profile_number(d)) is not None]
+    my_dirs = [d for _, d in sorted(numbered, key=lambda item: item[0])]
     my_dirs = [os.path.join(root_dir_path, d) for d in my_dirs if d.startswith("profile")]
     my_dirs = my_dirs[:MAX_PROFILE_COUNT]
     profile_list = []

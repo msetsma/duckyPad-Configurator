@@ -155,7 +155,8 @@ def _profile_dir(save_path: str, this_profile: dp_profile) -> str:
 def validate_data_objs(profiles: Sequence[dp_profile], save_path: str) -> None:
     """Point each profile at its folder under ``save_path`` and renumber its keys.
 
-    B26: ``dp_key.index`` becomes 1-based here (it is 0-based after loading).
+    ``dp_key.index`` is already the key's 1-based slot number (B26 fixed);
+    renumbering keeps it so after any edit that moved a key.
     """
     for this_profile in profiles:
         this_profile.path = _profile_dir(save_path, this_profile)

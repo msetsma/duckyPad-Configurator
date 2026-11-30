@@ -84,10 +84,10 @@ def test_malformed_config_abandons_rest_of_file() -> None:
 
 
 def test_z0_wraps_to_last_slot() -> None:
-    """'z0' gives index -1, which lands in slot 67 and reads key0.txt."""
+    """'z0' lands in slot 67 (index 68, B26 fixed) and reads key0.txt."""
     wraps = _by_name('malformed_config')['Wraps']
     key = key_at(wraps, 67)
-    assert (key.index, key.name, key.allow_abort, key.script) == (-1, 'Wrapped', True, 'STRING slot zero\n')
+    assert (key.index, key.name, key.allow_abort, key.script) == (68, 'Wrapped', True, 'STRING slot zero\n')
 
 
 def test_orphan_key_files_are_not_loaded() -> None:
@@ -106,39 +106,35 @@ def test_legacy_layout_order_and_names() -> None:
     assert [p.name for p in profiles] == ['First', 'Second_Part', 'Tenth']
 
 
-def test_legacy_bare_profile_dir_raises() -> None:
-    """B34: a directory named exactly 'profile' makes x[7] raise IndexError."""
-    with pytest.raises(IndexError):
-        load_tree(TREES / 'legacy_bare_profile_dir', is_dir_for_dp24=True)
+def test_legacy_bare_profile_dir_is_skipped() -> None:
+    """B34 fixed: a directory named exactly 'profile' is skipped instead of raising IndexError."""
+    profiles, _ = load_tree(TREES / 'legacy_bare_profile_dir', is_dir_for_dp24=True)
+    assert profiles == []
 
 
-def test_key_index_is_zero_based_after_load() -> None:
-    """B26: dp_key.index is the 0-based slot after load."""
+@pytest.mark.parametrize('name', ['profile', 'profile1x_Bad', 'profile_NoNumber', 'profile1', 'Profile1_Case'])
+def test_legacy_number_rejects_odd_folder_names(name: str) -> None:
+    """B34 fixed: folder names the legacy loader cannot number are skipped."""
+    assert duck_objs._legacy_profile_number(name) is None
+
+
+@pytest.mark.parametrize(('name', 'number'), [('profile1_A', 1), ('profile10_B_C', 10), ('profile2 _Spaced', 2)])
+def test_legacy_number_keeps_accepted_names(name: str, number: int) -> None:
+    assert duck_objs._legacy_profile_number(name) == number
+
+
+def test_key_index_is_slot_number_after_load() -> None:
+    """B26 fixed: dp_key.index is the 1-based number of the key's slot after load."""
     coding = _by_name('pro_typical')['Coding']
-    assert all(k.index == i for i, k in enumerate(coding.keylist) if k is not None)
+    assert all(k.index == i + 1 for i, k in enumerate(coding.keylist) if k is not None)
 
 
-def test_dp20_conversion_keeps_old_index() -> None:
-    """B26: the 2020 -> Pro conversion moves keys but leaves the 2020 index."""
+def test_dp20_conversion_renumbers_moved_keys() -> None:
+    """B26 fixed: the 2020 -> Pro conversion gives each moved key its Pro slot number."""
     default = _by_name('dp20_typical')['Default']
     moved = {slot: k.index for slot, k in enumerate(default.keylist) if k is not None}
-    assert moved == {
-        0: 0,
-        1: 1,
-        2: 2,
-        4: 3,
-        5: 4,
-        6: 5,
-        8: 6,
-        9: 7,
-        10: 8,
-        12: 9,
-        13: 10,
-        14: 11,
-        16: 12,
-        17: 13,
-        18: 14,
-    }
+    assert sorted(moved) == [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18]
+    assert all(index == slot + 1 for slot, index in moved.items())
 
 
 def test_dp20_conversion_drops_unmappable_keys() -> None:
