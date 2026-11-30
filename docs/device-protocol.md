@@ -170,7 +170,7 @@ Drive lookup and eject by OS:
 
 ## 7. Writing changes (sync)
 
-`my_compare.duckypad_file_sync(orig=device_root, modified=backup, THIS_DUCKYPAD)` (`my_compare.py:161-166`):
+`file_sync.duckypad_file_sync(orig=device_root, modified=backup, THIS_DUCKYPAD)` (`file_sync.py`; `my_compare.py:161-166` before S1):
 
 - `connection_type == hidmsg` -> `hid_op.duckypad_file_sync_hid(info_dict['hid_path'], ...)` (HID path cached at connect time, not rescanned).
 - otherwise (`usbmsc` **and** `local_dir`) -> `get_file_sync_ops` + `execute_sync_ops_msc` (plain filesystem). A local folder opened via "no device" is therefore updated in place.
@@ -200,12 +200,12 @@ One `hid.device()` opened for the whole sync (no `try/finally`). Per op:
 ```mermaid
 sequenceDiagram
     participant S as save_click
-    participant M as my_compare
+    participant M as file_sync
     participant H as hid_op
     participant P as duckyPad 2020
     S->>M: duckypad_file_sync(hid_dump, backup, THIS_DUCKYPAD)
     M->>H: duckypad_file_sync_hid(hid_path, orig, modified)
-    H->>M: get_file_sync_ops()
+    H->>H: my_compare.get_file_sync_ops()
     loop each op
         alt rmf
             H->>P: [5,0,17,"/path"]

@@ -173,7 +173,7 @@ sequenceDiagram
     participant C as duckypad_config
     participant VM as dsvm_make_bytecode
     participant FS as profile_backups/TS
-    participant MC as my_compare
+    participant MC as file_sync
     participant HO as hid_op
     participant DP as duckyPad / folder
     U->>C: Save

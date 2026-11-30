@@ -220,7 +220,7 @@ Duplicate profile names: Rename rejects an exact duplicate (`duckypad_config.py:
 
 ## 7. Diff and sync model
 
-Save never edits the device directly. It writes a complete new tree into a fresh backup folder (`save_click`, `duckypad_config.py:1029-1051`), then makes the device tree match it (`my_compare.duckypad_file_sync`, `my_compare.py:161-166`). Detail and op ordering: [device-protocol.md §7](device-protocol.md) and [user-flows.md §6](user-flows.md).
+Save never edits the device directly. It writes a complete new tree into a fresh backup folder (`save_click`, `duckypad_config.py:1029-1051`), then makes the device tree match it (`file_sync.duckypad_file_sync`, `file_sync.py`). Detail and op ordering: [device-protocol.md §7](device-protocol.md) and [user-flows.md §6](user-flows.md).
 
 Sync filter `is_duckypad_file(name)` (`my_compare.py:9-29`):
 

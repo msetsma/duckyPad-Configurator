@@ -6,16 +6,17 @@ All paths are under `src/` unless noted. Line counts are from `wc -l` at commit 
 
 | File | Lines | Responsibility | Imports (direct) |
 |---|---|---|---|
-| `duckypad_config.py` | 2142 | **Entry point and god module.** Changelog docstring (26-202, contains a leftover `<<<<<<< HEAD` merge marker at 196), `THIS_VERSION_NUMBER = '4.0.2'` (204; the changelog already lists `4.0.3` at 199), firmware window `MIN/MAX_*_FIRMWARE_VERSION` `3.0.0`..`3.10.0` (208-211), env overrides (213-215), dark-mode colours (222-232), startup stdlib ensure/fetch/load (253-255), all widget construction (1065-2123), every event handler, load/save/compile orchestration (`compile_all_scripts` 886, `save_everything` 917, `save_click` 1029), Connect flow (`connect_button_click` 544), key-index maps `dp24_to_dp20_lookup_1idx` / `dp20_to_dp24_lookup_0idx` (865-866), import/export (1919-1996), 500 ms timer (2127-2133), `root.mainloop()` (2142). | `shared *`, `duck_objs`, `check_update`, `hid_op`, `my_compare`, `dp20_dumpsd`, `dsvm_preprocessor`, `ds_stdlib`, `darkdetect`, `tkinter` (+ `subprocess`, `traceback`, stdlib) (1-24) |
-| `shared.py` | 268 | Grab-bag: sets `SSL_CERT_FILE=certifi.where()` (3-4), prints a "NOTE TO MYSELF" line on import (12), profile/expansion limits (14-17), `ensure_dir` and app-data paths (19-28), `open_url_safe` and URL openers (30-67), `make_final_script` (72-79), key-slot constants (84-114), filename/tag constants (116-120), HID opcode constants (122-133) and buffer sizes (135-137), `dp_file_op` (139-182), `ui_print` (184-188), `delete_path` (190-198), zip/unzip helpers with size limits (200-258), `get_profile_dir` (260-267). | `certifi`, `webbrowser`, `platformdirs *`, `pathlib`, `hid_common *`, `dsvm_common *`, `dsvm_make_bytecode`, `zipfile`, `platform`, `subprocess` |
-| `duck_objs.py` | 206 | Data model: `dp_key` (4), `dp_profile` (46, with `config.txt` parser at 54), `read_profile_order_file` (141), `build_profile*` (161-197), `import_profile_single` (199), `dp_global_settings` (204). | `os`, `shared *` |
-| `hid_common.py` | 131 | HID enumeration (VID `0x0483`, PIDs `0xd11c`/`0xd11d`, `usage == 58` filter on Windows only) (5-25), info query (command byte 0) and `make_dp_info_dict` (35-71), `hid_txrx` (78-83), RTC sync `duckypad_sync_rtc` (command `0x1A`) (91-108), `DP_MODEL_OG_DUCKYPAD=20` / `DP_MODEL_DUCKYPAD_PRO=24` (110-111), `dp_type` state class (113-132). | `hid` (hidapi), `sys`, `datetime` |
-| `hid_op.py` | 168 | Software reset / reboot to MSC (`duckypad_hid_sw_reset` 14), find (35-63) and eject (65-72; on Windows only `time.sleep(1)`) the MSC drive, HID file operations (74-139), HID sync executor `duckypad_file_sync_hid` (141). | `hid`, `psutil`, `my_compare` (circular), `shared *`, `hid_common *`, `win32api` on Windows only (11-12; `pywin32` is not in `requirements.txt`) |
-| `my_compare.py` | 189 | Directory diff -> list of `dp_file_op` (`get_file_sync_ops` 113); MSC executor (`execute_sync_ops_msc` 146); dispatch to HID executor (`duckypad_file_sync` 161); `state.sps` delete ops (`get_remove_sps_ops` 168). | `hashlib`, `shutil`, `pathlib`, `shared *`, `hid_op` (circular) |
-| `dp20_dumpsd.py` | 136 | duckyPad 2020 SD walk over HID (`HID_COMMAND_DUMP_SD` = 32), single-file read (33 open / 11 read), MD5 cache via `scan_md5` (`dump_sd` 69). | `hid`, `scan_md5`, `shared *` |
-| `scan_md5.py` | 31 | `{md5: path}` index of the 5 newest (by reverse-sorted name) `duckyPad_backup*` and 5 newest `duckyPad_Pro_backup*` folders (18-30). | `hashlib`, `platformdirs *` (unused) |
-| `check_update.py` | 69 | App and firmware version checks against the GitHub API (2 s timeout, except the 2020 firmware check at 49 which has none). | `json`, `urllib.request`, `shared *` |
-| `ds_stdlib.py` | 171 | Built-in fallback stdlib source (8-53), ensure/load/download-and-cache of DPDS stdlib (`fetch_update` 116, 12 h interval, `requests` with 30 s timeout at 146). | `requests`, `webbrowser`, `enum`, `shared *` |
+| `duckypad_config.py` | 2142 | **Entry point and god module.** Changelog docstring (26-202, contains a leftover `<<<<<<< HEAD` merge marker at 196), `THIS_VERSION_NUMBER = '4.0.2'` (204; the changelog already lists `4.0.3` at 199), firmware window `MIN/MAX_*_FIRMWARE_VERSION` `3.0.0`..`3.10.0` (208-211), env overrides (213-215), dark-mode colours (222-232), startup stdlib ensure/fetch/load (253-255), all widget construction (1065-2123), every event handler, load/save/compile orchestration (`compile_all_scripts` 886, `save_everything` 917, `save_click` 1029), Connect flow (`connect_button_click` 544), key-index maps `dp24_to_dp20_lookup_1idx` / `dp20_to_dp24_lookup_0idx` (865-866), import/export (1919-1996), 500 ms timer (2127-2133), `root.mainloop()` (2142). | Explicit names from `shared`, `hid_common`, `dsvm_common`, `tkinter`; modules `duck_objs`, `check_update`, `dsvm_make_bytecode`, `file_sync`, `hid_op`, `dp20_dumpsd`, `dsvm_preprocessor`, `ds_stdlib`, `darkdetect` (+ `subprocess`, `traceback`, stdlib) (1-87; S1 import hygiene shifted later line numbers by about 62) |
+| `shared.py` | 268 | Grab-bag: sets `SSL_CERT_FILE=certifi.where()` (3-4), prints a "NOTE TO MYSELF" line on import (12), profile/expansion limits (14-17), `ensure_dir` and app-data paths (19-28), `open_url_safe` and URL openers (30-67), `make_final_script` (72-79), key-slot constants (84-114), filename/tag constants (116-120), HID opcode constants (122-133) and `HID_READ_FILE_PATH_SIZE_MAX` (the report buffer sizes now live only in `hid_common`), `dp_file_op` (139-182), `ui_print` (184-188), `delete_path` (190-198), zip/unzip helpers with size limits (200-258), `get_profile_dir` (260-267). | `sys`, `certifi`, `webbrowser`, `platformdirs.user_data_dir`, `pathlib`, `zipfile`, `platform`, `subprocess` (no app modules) |
+| `duck_objs.py` | 206 | Data model: `dp_key` (4), `dp_profile` (46, with `config.txt` parser at 54), `read_profile_order_file` (141), `build_profile*` (161-197), `import_profile_single` (199), `dp_global_settings` (204). | `os`, names from `shared` |
+| `hid_common.py` | 131 | HID enumeration (VID `0x0483`, PIDs `0xd11c`/`0xd11d`, `usage == 58` filter on Windows only) (5-25), info query (command byte 0) and `make_dp_info_dict` (35-71), `hid_txrx` (78-83), RTC sync `duckypad_sync_rtc` (command `0x1A`) (91-108), `DP_MODEL_OG_DUCKYPAD=20` / `DP_MODEL_DUCKYPAD_PRO=24` (110-111), `dp_type` state class (113-132). Sole owner of `PC_TO_DUCKYPAD_HID_BUF_SIZE` / `DUCKYPAD_TO_PC_HID_BUF_SIZE`. | `hid` (hidapi), `sys`, `datetime` |
+| `hid_op.py` | 168 | Software reset / reboot to MSC (`duckypad_hid_sw_reset` 14), find (35-63) and eject (65-72; on Windows only `time.sleep(1)`) the MSC drive, HID file operations (74-139), HID sync executor `duckypad_file_sync_hid` (141). | `hid`, `psutil`, `my_compare` (one way), names from `shared` and `hid_common`, `win32api` on Windows only (11-12; `pywin32` is not in `requirements.txt`) |
+| `my_compare.py` | 189 | Directory diff -> list of `dp_file_op` (`get_file_sync_ops` 113); MSC executor (`execute_sync_ops_msc` 146); `state.sps` delete ops (`get_remove_sps_ops` 168). The HID/MSC dispatcher moved to `file_sync.py`. | `hashlib`, `shutil`, `pathlib`, names from `shared` (no `hid_op`) |
+| `file_sync.py` | 38 | `duckypad_file_sync`: dispatch a Save to the HID executor (`hid_op.duckypad_file_sync_hid`) or to `my_compare.get_file_sync_ops` + `execute_sync_ops_msc`. Split out of `my_compare` to break the `hid_op` <-> `my_compare` cycle. | `hid_op`, `my_compare`, `hid_common.dp_type` |
+| `dp20_dumpsd.py` | 136 | duckyPad 2020 SD walk over HID (`HID_COMMAND_DUMP_SD` = 32), single-file read (33 open / 11 read), MD5 cache via `scan_md5` (`dump_sd` 69). | `hid`, `scan_md5`, names from `hid_common` and `shared` |
+| `scan_md5.py` | 31 | `{md5: path}` index of the 5 newest (by reverse-sorted name) `duckyPad_backup*` and 5 newest `duckyPad_Pro_backup*` folders (18-30). | `os`, `hashlib` |
+| `check_update.py` | 69 | App and firmware version checks against the GitHub API (2 s timeout, except the 2020 firmware check at 49 which has none). | `json`, `urllib.request`, `hid_common` (`DP_MODEL_*`) |
+| `ds_stdlib.py` | 171 | Built-in fallback stdlib source (8-53), ensure/load/download-and-cache of DPDS stdlib (`fetch_update` 116, 12 h interval, `requests` with 30 s timeout at 146). | `requests`, `enum`, `shared.open_url_safe` |
 | `dsvm_common.py` | 1020 | Compiler constants: keywords, HID key table, opcode table, memory map (`MAX_BIN_SIZE` 575), reserved vars, `ds_line` (647), `compile_result` (450), helpers, C header generator (`generate_c_code` 981). | stdlib only (`enum`, `dataclasses`, `struct`, `keyword`, `uuid`) |
 | `dsvm_preprocessor.py` | 849 | Line-level validation and expansion (DEFINE, blocks, LOOP, REPEAT, combos, imports). | `dsvm_common *` |
 | `dsvm_ds2py.py` | 164 | duckyScript lines -> Python-syntax lines. | `dsvm_common *`, `dsvm_preprocessor` |
@@ -37,24 +38,26 @@ graph TD
     UI["duckypad_config.py"] --> shared
     UI --> duck_objs
     UI --> hid_op
-    UI --> my_compare
+    UI --> file_sync
     UI --> dp20_dumpsd
     UI --> check_update
     UI --> ds_stdlib
     UI --> dsvm_preprocessor
-    UI -.->|"uses via shared star-import"| dsvm_make_bytecode
-    UI -.->|"uses via shared star-import"| hid_common
-    shared --> hid_common
-    shared --> dsvm_common
-    shared --> dsvm_make_bytecode
+    UI --> dsvm_make_bytecode
+    UI --> dsvm_common
+    UI --> hid_common
     duck_objs --> shared
+    file_sync --> hid_op
+    file_sync --> my_compare
+    file_sync --> hid_common
     hid_op --> shared
     hid_op --> hid_common
-    hid_op <-->|"circular import"| my_compare
+    hid_op --> my_compare
     my_compare --> shared
     dp20_dumpsd --> shared
+    dp20_dumpsd --> hid_common
     dp20_dumpsd --> scan_md5
-    check_update --> shared
+    check_update --> hid_common
     ds_stdlib --> shared
     dsvm_make_bytecode --> dsvm_common
     dsvm_make_bytecode --> dsvm_preprocessor
@@ -71,18 +74,19 @@ graph TD
 Layering in practice:
 
 - **Compiler (`dsvm_*`)** has no dependency on the app. It is vendored from DuckStack (`resources/_pull_dsvm.py`) and can run standalone: `python dsvm_make_bytecode.py script.txt [out.dsb]` (`dsvm_make_bytecode.py:674-705`).
-- **Device layer** (`hid_common`, `hid_op`, `dp20_dumpsd`, `my_compare`, `scan_md5`): `dp20_dumpsd.dump_sd`, `my_compare.duckypad_file_sync` and `hid_op.duckypad_file_sync_hid` take Tk objects as optional parameters (`tk_root_obj`/`tk_root`, `ui_text_obj`) and call `root.update()` through `shared.ui_print` (`shared.py:184-188`), so the layer is not UI-free. `hid_common` and `scan_md5` take no Tk objects.
+- **Device layer** (`hid_common`, `hid_op`, `dp20_dumpsd`, `my_compare`, `scan_md5`): `dp20_dumpsd.dump_sd`, `file_sync.duckypad_file_sync` and `hid_op.duckypad_file_sync_hid` take Tk objects as optional parameters (`tk_root_obj`/`tk_root`, `ui_text_obj`) and call `root.update()` through `shared.ui_print` (`shared.py:184-188`), so the layer is not UI-free. `hid_common` and `scan_md5` take no Tk objects.
 - **UI** owns everything else, including the serializer (`save_everything`, 917), which is used both for Save (backup folder) and for profile export (`temp_dir`, 1940-1942).
 
 ### Star imports and hidden dependencies
 
-Nothing defines `__all__`; names leak through chains of `from X import *`.
+Refactor step S1 (import hygiene) removed every star import from the app modules. Each one now imports the names it uses from the module that defines them: `duckypad_config.py` imports `dp_type`, `DP_MODEL_*` and `duckypad_sync_rtc` from `hid_common`, `MAX_BIN_SIZE` and `make_list_of_ds_line_obj_from_str_listing` from `dsvm_common`, and imports `dsvm_make_bytecode` itself. `shared.py` imports `sys` itself and no longer imports `hid_common`, `dsvm_common` or `dsvm_make_bytecode`. The report buffer sizes are defined once, in `hid_common`. The `hid_op` <-> `my_compare` cycle is gone: the dispatcher `duckypad_file_sync` moved to `file_sync.py`, and only `hid_op -> my_compare` remains.
 
-- `duckypad_config.py` uses `dsvm_make_bytecode` (896, 1280, 1879), `make_list_of_ds_line_obj_from_str_listing` (893), `MAX_BIN_SIZE` (907), `dp_type` (206), `DP_MODEL_*` and `duckypad_sync_rtc` (580) without importing them. They arrive via `from shared import *` (`duckypad_config.py:4`), which itself star-imports `hid_common` and `dsvm_common` and imports `dsvm_make_bytecode` (`shared.py:8-10`).
-- `shared.py` uses `sys` at line 31 without importing it; `sys` comes from `hid_common` via `*` (`hid_common.py:2`).
-- `dsvm_myast.py` uses `@dataclass` (34-50) from `dsvm_common`'s star import (`dsvm_common.py:2`).
-- `HID_COMMAND_*` constants live in `shared.py` (122-133), but `PC_TO_DUCKYPAD_HID_BUF_SIZE` / `DUCKYPAD_TO_PC_HID_BUF_SIZE` are defined twice (`hid_common.py:27-28` and `shared.py:135-136`).
-- `hid_op` <-> `my_compare` import each other at module top (`hid_op.py:6`, `my_compare.py:7`). It works because each only uses the other's functions at call time (`hid_op.py:142`, `my_compare.py:163`).
+What is left:
+
+- The vendored compiler still uses star imports: `dsvm_myast.py` uses `@dataclass` (34-50) from `dsvm_common`'s star import (`dsvm_common.py:2`).
+- The legacy modules define no `__all__` (only the new `file_sync.py` does).
+- `HID_COMMAND_*` and `HID_READ_FILE_PATH_SIZE_MAX` still live in `shared.py`, not next to the buffer sizes in `hid_common`.
+- `resources/dumpsd_standalone.py` (dead, not imported) still does `from shared import *` and reads HID names that `shared` no longer re-exports.
 
 ## 3. Runtime model
 
@@ -100,7 +104,7 @@ flowchart TD
     C -->|"ok"| D["write profile_info.txt, user_header.txt, config.txt, keyN.txt, keyN.dsb"]
     D --> E{"dp_root_folder_path exists?"}
     E -->|"no"| F["put_duckypad_in_msc_mode_and_get_drive_path (440)"]
-    E -->|"yes"| G["my_compare.duckypad_file_sync (161)"]
+    E -->|"yes"| G["file_sync.duckypad_file_sync"]
     F --> G
     G -->|"connection_type == hidmsg"| H["hid_op.duckypad_file_sync_hid: HID file ops"]
     G -->|"otherwise"| I["execute_sync_ops_msc: local file copy"]

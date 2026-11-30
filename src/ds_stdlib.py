@@ -2,8 +2,7 @@ import os
 import time
 import requests
 from enum import IntEnum
-import webbrowser
-from shared import *
+from shared import open_url_safe
 
 default_stdlib_code = """
 

@@ -1,21 +1,81 @@
 import os
 import sys
 import time
-from shared import *
 import copy
 import shutil
 from datetime import datetime
 import duck_objs
-import webbrowser
 import check_update
-from tkinter import *
+import dsvm_make_bytecode
+import file_sync
+from dsvm_common import MAX_BIN_SIZE, make_list_of_ds_line_obj_from_str_listing
+from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, dp_type, duckypad_sync_rtc
+from shared import (
+    CHANNELS_PER_EXPANSION_MODULE,
+    EXP_BUTTON_START,
+    KEY_NAME_MAX_CHAR_PER_LINE,
+    MAX_EXPANSION_MODULE_COUNT,
+    MAX_KEY_COUNT,
+    MAX_PROFILE_NAME_LEN,
+    MECH_OBSW_COUNT,
+    ONBOARD_SPARE_GPIO_COUNT,
+    app_save_path,
+    app_update_click,
+    backup_path,
+    delete_path,
+    edit_header_button_name,
+    ensure_dir,
+    ext_lib_path,
+    get_profile_dir,
+    hid_dump_path,
+    is_expansion_button,
+    is_rotary_encoder_button,
+    last_two_levels,
+    make_final_script,
+    open_directory_in_file_browser,
+    open_discord_link,
+    open_dpp_page,
+    open_duckypad_troubleshooting_url,
+    open_duckypad_user_manual_url,
+    open_mac_linux_instruction,
+    open_profile_autoswitcher_url,
+    open_tindie_store,
+    open_url_safe,
+    profile_info_dot_txt,
+    rgb_to_hex,
+    script_instruction_click,
+    stdlib_source_tag_NO_SPACE,
+    temp_dir_path,
+    unzip_to_own_directory,
+    user_header_dot_txt,
+    user_header_source_tag_NO_SPACE,
+    zip_directory,
+)
+from tkinter import (
+    DISABLED,
+    END,
+    FALSE,
+    NORMAL,
+    Button,
+    Checkbutton,
+    Frame,
+    IntVar,
+    Label,
+    LabelFrame,
+    Listbox,
+    Menu,
+    Radiobutton,
+    StringVar,
+    Text,
+    Tk,
+    Toplevel,
+)
 from tkinter import filedialog
 from tkinter import simpledialog
 from tkinter.colorchooser import askcolor
 from tkinter import messagebox
 import subprocess
 import hid_op
-import my_compare
 import traceback
 import dp20_dumpsd
 from tkinter import font
@@ -1034,7 +1094,7 @@ def save_click():
     try:
         if os.path.isdir(dp_root_folder_path) is False:
             put_duckypad_in_msc_mode_and_get_drive_path(THIS_DUCKYPAD.info_dict)
-        my_compare.duckypad_file_sync(dp_root_folder_path, this_backup_path, THIS_DUCKYPAD, root, dp_root_folder_display)
+        file_sync.duckypad_file_sync(dp_root_folder_path, this_backup_path, THIS_DUCKYPAD, root, dp_root_folder_display)
         if THIS_DUCKYPAD.connection_type == THIS_DUCKYPAD.usbmsc:
             dp_root_folder_display.set("Ejecting...")
             root.update()

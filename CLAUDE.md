@@ -28,8 +28,8 @@ A single-process Python 3 / Tkinter app that edits macro profiles for duckyPad 2
 
 ## Critical facts and gotchas
 
-- `src/duckypad_config.py` (~2100 lines) builds the whole UI at import time. There is no `main()` and no threading. All I/O runs on the Tk thread.
-- Modules are wired with `from x import *` chains through `shared.py`; dependencies are hidden. `hid_op` and `my_compare` import each other.
+- `src/duckypad_config.py` (~2200 lines) builds the whole UI at import time. There is no `main()` and no threading. All I/O runs on the Tk thread.
+- App modules use explicit imports (step S1). `hid_op -> my_compare` is one-way; the Save dispatcher is `file_sync.duckypad_file_sync`. Vendored `dsvm_*` files still use `from dsvm_common import *`.
 - `dsvm_*.py` files are vendored from `duckyPad/DuckStack` (`ds_compiler`) via `resources/_pull_dsvm.py`. Their constants (opcodes, `DS_VM_VERSION`, `MAX_BIN_SIZE`, memory map) must match the device firmware. Do not change bytecode output without a firmware-compat check.
 - Save makes the device **equal** to the in-memory model. Anything the loader skipped is deleted on the device (see B3, B4, B6 in `docs/tech-debt.md`). Treat load/save changes as data-loss risk.
 - Firmware compatibility window: `3.0.0`..`3.10.0` (`duckypad_config.py`).

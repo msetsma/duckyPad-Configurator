@@ -1,13 +1,11 @@
 import os
 import shutil
+import sys
 import certifi
 os.environ["SSL_CERT_FILE"] = certifi.where()
 import webbrowser
-from platformdirs import *
+from platformdirs import user_data_dir
 from pathlib import Path
-from hid_common import *
-from dsvm_common import *
-import dsvm_make_bytecode
 
 print("NOTE TO MYSELF: Don't forget to include latest DSVM compiler! Copy and replace.")
 
@@ -132,8 +130,7 @@ HID_COMMAND_SW_RESET = 20
 HID_COMMAND_DUMP_SD = 32
 HID_COMMAND_OPEN_FILE_FOR_READING = 33
 
-PC_TO_DUCKYPAD_HID_BUF_SIZE = 64
-DUCKYPAD_TO_PC_HID_BUF_SIZE = 64
+# HID report sizes live in hid_common (PC_TO_DUCKYPAD_HID_BUF_SIZE, DUCKYPAD_TO_PC_HID_BUF_SIZE).
 HID_READ_FILE_PATH_SIZE_MAX = 55
 
 class dp_file_op(object):
@@ -219,8 +216,6 @@ def open_directory_in_file_browser(path):
         subprocess.run(['open', path])
     elif system == 'Linux':
         subprocess.run(['xdg-open', path])
-
-import zipfile
 
 MAX_TOTAL_UNCOMPRESSED_SIZE = 10 * 1024 * 1024  # 50 MB
 MAX_FILE_COUNT = 256

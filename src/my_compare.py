@@ -1,10 +1,8 @@
 import os
-import sys
 import hashlib
 import shutil
 from pathlib import Path
-from shared import *
-import hid_op
+from shared import delete_path, dp_file_op, profile_info_dot_txt, user_header_dot_txt
 
 duckypad_file_whitelist = [
     "profile_",
@@ -158,12 +156,7 @@ def execute_sync_ops_msc(op_list):
             dst = Path(os.path.join(item.destination_parent, item.destination_path))
             shutil.copy(src, dst)
 
-def duckypad_file_sync(orig_path, modified_path, THIS_DUCKYPAD, tk_root_obj=None, ui_text_obj=None):
-    if THIS_DUCKYPAD.connection_type == THIS_DUCKYPAD.hidmsg:
-        hid_op.duckypad_file_sync_hid(THIS_DUCKYPAD.info_dict['hid_path'], orig_path, modified_path, tk_root_obj, ui_text_obj)
-    else:
-        sync_ops = get_file_sync_ops(orig_path, modified_path)
-        execute_sync_ops_msc(sync_ops)
+# duckypad_file_sync (HID vs MSC dispatch) moved to file_sync.py so hid_op -> my_compare is one-way.
 
 def get_remove_sps_ops(fops):
     sps_delete_ops = set()

@@ -1,5 +1,5 @@
 import os
-from shared import *
+from shared import MAX_KEY_COUNT, MAX_PROFILE_COUNT, profile_info_dot_txt
 
 class dp_key(object):
     def __str__(self):

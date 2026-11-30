@@ -41,8 +41,10 @@ COPIED_FUNCTIONS = frozenset(
     }
 )
 COPIED_NAMES = frozenset({'invalid_filename_characters', 'dp24_to_dp20_lookup_1idx', 'dp20_to_dp24_lookup_0idx'})
-# The subset of the GUI's top-level imports the copied functions use.
-PRELUDE = 'import os\nimport shutil\nfrom shared import *\nimport duck_objs\nimport dsvm_preprocessor\nimport dsvm_make_bytecode\n'
+# The GUI's own top-level imports are copied verbatim, so the copied functions
+# resolve every name exactly as the GUI does. Tk and darkdetect are left out:
+# the dialogs are stubbed and nothing copied touches widgets or the theme.
+HEADLESS_SKIP = frozenset({'tkinter', 'darkdetect'})
 
 
 @dataclass(frozen=True)
@@ -80,13 +82,26 @@ def _is_copied(node: ast.stmt) -> bool:
     return False
 
 
+def _is_headless_import(node: ast.stmt) -> bool:
+    if isinstance(node, ast.Import):
+        modules = [alias.name for alias in node.names]
+    elif isinstance(node, ast.ImportFrom):
+        modules = [node.module or '']
+    else:
+        return False
+    return all(m.split('.')[0] not in HEADLESS_SKIP for m in modules)
+
+
 def extract_source() -> str:
-    """Source of a module holding exactly the copied GUI functions and tables."""
+    """Source of a module holding the GUI's imports plus the copied functions and tables."""
     text = GUI_SOURCE.read_text(encoding='utf-8')
-    segments = [ast.get_source_segment(text, node) for node in ast.parse(text).body if _is_copied(node)]
+    body = ast.parse(text).body
+    imports = [ast.get_source_segment(text, node) for node in body if _is_headless_import(node)]
+    segments = [ast.get_source_segment(text, node) for node in body if _is_copied(node)]
     found = [s for s in segments if s is not None]
     assert len(found) == len(COPIED_FUNCTIONS) + len(COPIED_NAMES), 'a copied GUI function was renamed or removed'
-    return PRELUDE + '\n\n'.join(found) + '\n'
+    prelude = '\n'.join(s for s in imports if s is not None)
+    return prelude + '\n\n' + '\n\n'.join(found) + '\n'
 
 
 def install_stubs(gui: ModuleType, dialogs: DialogStub, **globals_: object) -> None:

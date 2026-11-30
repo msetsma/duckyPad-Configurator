@@ -4,9 +4,19 @@ import time
 import sys
 import psutil
 import my_compare
-from shared import *
 from pathlib import Path
-from hid_common import *
+from hid_common import get_empty_pc_to_duckypad_buf, hid_txrx, scan_duckypads
+from shared import (
+    HID_COMMAND_CLOSE_FILE,
+    HID_COMMAND_CREATE_DIR,
+    HID_COMMAND_DELETE_DIR,
+    HID_COMMAND_DELETE_FILE,
+    HID_COMMAND_OPEN_FILE_FOR_WRITING,
+    HID_COMMAND_SW_RESET,
+    HID_COMMAND_WRITE_FILE,
+    HID_READ_FILE_PATH_SIZE_MAX,
+    ui_print,
+)
 
 if 'win32' in sys.platform:
     import win32api
