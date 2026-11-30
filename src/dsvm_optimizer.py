@@ -71,6 +71,8 @@ def c_style_div(a, b):
     return int(a / b)
 
 def c_style_mod(a, b):
+    if b == 0:
+        raise ZeroDivisionError('modulo by zero')  # math.fmod(a, 0) raises ValueError; keep % 0 like / 0
     return int(math.fmod(a, b))
 
 def optimize_ast(tree, remove_unused_func=True):
@@ -129,7 +131,7 @@ def optimize_ast(tree, remove_unused_func=True):
                         if val is not None:
                             # Cast to int to ensure type consistency (e.g. for division)
                             return ast.Constant(value=int(val))
-                    except (ZeroDivisionError, OverflowError, ValueError):  # math.fmod(a, 0) raises ValueError
+                    except (ZeroDivisionError, OverflowError):
                         # Leave the node as is if it causes a runtime error (let the runtime handle it)
                         pass
             return node

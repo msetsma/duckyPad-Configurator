@@ -70,3 +70,9 @@ def test_runtime_modulo_path_uses_mod_opcode(a: int, b: int) -> None:
 
 def test_constant_modulo_by_zero_is_left_to_runtime() -> None:
     assert MOD_HEX in _dsb_hex('VAR x = 7 % 0\n')
+
+
+def test_other_fold_errors_are_unchanged() -> None:
+    """The `% 0` guard is local to `c_style_mod`; a negative constant shift still fails the compile."""
+    outcome = save_compile_one('VAR x = 1 << (0 - 1)\n', [])
+    assert outcome.get('exception') == 'ValueError', outcome
