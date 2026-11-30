@@ -1,0 +1,111 @@
+{
+  "ops": [
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "profile_info.txt",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "profile_info.txt"
+    },
+    {
+      "action": "mkdir",
+      "destination_parent": null,
+      "destination_path": null,
+      "local_dir": "",
+      "source_parent": "<device>",
+      "source_path": "profile_First"
+    },
+    {
+      "action": "mkdir",
+      "destination_parent": null,
+      "destination_path": null,
+      "local_dir": "",
+      "source_parent": "<device>",
+      "source_path": "profile_Second_Part"
+    },
+    {
+      "action": "mkdir",
+      "destination_parent": null,
+      "destination_path": null,
+      "local_dir": "",
+      "source_parent": "<device>",
+      "source_path": "profile_Tenth"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "profile_First/config.txt",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "profile_First/config.txt"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "profile_First/key1.dsb",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "profile_First/key1.dsb"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "profile_First/key1.txt",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "profile_First/key1.txt"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "profile_Second_Part/config.txt",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "profile_Second_Part/config.txt"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "profile_Second_Part/key2.dsb",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "profile_Second_Part/key2.dsb"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "profile_Second_Part/key2.txt",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "profile_Second_Part/key2.txt"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "profile_Tenth/config.txt",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "profile_Tenth/config.txt"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "profile_Tenth/key3.dsb",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "profile_Tenth/key3.dsb"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "profile_Tenth/key3.txt",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "profile_Tenth/key3.txt"
+    }
+  ],
+  "protected": [
+    "profile_named"
+  ]
+}

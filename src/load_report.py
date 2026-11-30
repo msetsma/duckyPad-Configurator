@@ -1,0 +1,171 @@
+"""What a profile-tree load skipped, without Tk (B4).
+
+Save makes the device equal to the in-memory model, and the loader does not
+read everything on the card: profile folders missing from
+``profile_info.txt``, key files with no ``z<N>`` line in ``config.txt``,
+``config.txt`` lines it cannot parse, and names it does not know. Before the
+data-loss pass (B4) the sync deleted all of that.
+
+``scan_load`` lists, after a load, every path under the tree root that the
+sync would delete although the model never held it. The sync keeps those
+paths (``sync_plan.get_file_sync_ops(protected=...)``) and the GUI tells the
+user about them once (``load_notice``). Lines of ``config.txt`` and
+``profile_info.txt`` that were not loaded are listed too: Save rewrites both
+files from the model, so those lines are not written back.
+
+Paths are POSIX, relative to the tree root (``profile_X/key3.txt``).
+"""
+
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+from enum import Enum
+from pathlib import Path
+
+import duck_objs
+from duck_objs import dp_profile
+from key_layout import DP20_TO_DP24_LOOKUP_0IDX
+from shared import MAX_KEY_COUNT, profile_info_dot_txt, user_header_dot_txt
+from sync_plan import is_duckypad_file
+
+
+__all__ = ['LoadReport', 'LostLine', 'SkipReason', 'SkippedPath', 'scan_load']
+
+CONFIG_FILE_NAME = 'config.txt'
+PROFILE_DIR_PREFIX = 'profile_'
+# Files Save writes at the tree root; the model owns them.
+_ROOT_MODEL_FILES = frozenset({profile_info_dot_txt, user_header_dot_txt})
+# key<N>.txt, key<N>-release.txt, key<N>.dsb, key<N>-release.dsb, as Save names them.
+_KEY_FILE = re.compile(r'key(\d+)(?:-release)?\.(?:txt|dsb)')
+
+
+class SkipReason(Enum):
+    """Why a path on the card is not part of the loaded model."""
+
+    UNLISTED_PROFILE = 'profile folder not loaded'
+    KEY_NOT_LOADED = 'key file with no key in config.txt'
+    UNRECOGNIZED = 'not a file this app reads'
+
+
+@dataclass(frozen=True)
+class SkippedPath:
+    """A file or folder the load left out; the sync never deletes it."""
+
+    path: str
+    reason: SkipReason
+
+
+@dataclass(frozen=True)
+class LostLine:
+    """A line of ``config.txt`` or ``profile_info.txt`` the load did not use.
+
+    Save rewrites the file from the model, so the line is not written back.
+    """
+
+    file: str
+    line_number: int
+    text: str
+
+
+@dataclass(frozen=True)
+class LoadReport:
+    """Everything one load skipped. Empty for a tree the app wrote itself."""
+
+    skipped: tuple[SkippedPath, ...] = ()
+    lost_lines: tuple[LostLine, ...] = ()
+
+    @property
+    def protected_paths(self) -> frozenset[str]:
+        """Relative paths the sync must not delete (folders cover everything inside)."""
+        return frozenset(item.path for item in self.skipped)
+
+    @property
+    def is_empty(self) -> bool:
+        """True when the load skipped nothing."""
+        return not self.skipped and not self.lost_lines
+
+
+def _is_key_loaded(profile: dp_profile, key_number: int, *, is_dir_for_dp24: bool) -> bool:
+    """True when key ``key_number`` (1-based, as on disk) is in the model after the load."""
+    slot = key_number - 1
+    if not 0 <= slot < MAX_KEY_COUNT or profile.keylist[slot] is None:
+        return False
+    # A 2020 tree is converted to the Pro layout; slots with no Pro twin are dropped.
+    return is_dir_for_dp24 or slot in DP20_TO_DP24_LOOKUP_0IDX
+
+
+def _profile_file_skip(profile: dp_profile, name: str, *, is_dir_for_dp24: bool) -> SkipReason | None:
+    if not is_duckypad_file(name) or name == CONFIG_FILE_NAME:
+        return None
+    match = _KEY_FILE.fullmatch(name)
+    if match is None:
+        return SkipReason.UNRECOGNIZED
+    key_number = int(match[1])
+    if _is_key_loaded(profile, key_number, is_dir_for_dp24=is_dir_for_dp24):
+        return None
+    if 1 <= key_number <= MAX_KEY_COUNT:
+        return SkipReason.KEY_NOT_LOADED
+    return SkipReason.UNRECOGNIZED
+
+
+def _scan_profile_dir(folder: Path, profile: dp_profile, *, is_dir_for_dp24: bool) -> list[SkippedPath]:
+    """Files in a loaded profile folder that the sync would delete although the model never held them.
+
+    Sub-folders are left out: the sync never deletes a sub-folder of a kept profile.
+    """
+    skipped: list[SkippedPath] = []
+    for entry in sorted(folder.iterdir(), key=lambda p: p.name):
+        if entry.is_dir():
+            continue
+        reason = _profile_file_skip(profile, entry.name, is_dir_for_dp24=is_dir_for_dp24)
+        if reason is not None:
+            skipped.append(SkippedPath(f'{folder.name}/{entry.name}', reason))
+    return skipped
+
+
+def _root_skip(entry: Path, loaded_dirs: frozenset[str]) -> SkipReason | None:
+    name = entry.name
+    if not is_duckypad_file(name) or name.lower() in _ROOT_MODEL_FILES:
+        return None
+    if entry.is_dir():
+        if name in loaded_dirs:
+            return None
+        if name.lower().startswith(PROFILE_DIR_PREFIX):
+            return SkipReason.UNLISTED_PROFILE
+    return SkipReason.UNRECOGNIZED
+
+
+def _config_lost_lines(folder_name: str, profile: dp_profile) -> list[LostLine]:
+    rel = f'{folder_name}/{CONFIG_FILE_NAME}'
+    return [LostLine(rel, number, text) for number, text in profile.unparsed_config_lines]
+
+
+def _profile_info_lost_lines(root: Path) -> list[LostLine]:
+    path = root / profile_info_dot_txt
+    if not path.is_file():
+        return []
+    return [LostLine(profile_info_dot_txt, n, text) for n, text in duck_objs.read_profile_order_skips(str(path))]
+
+
+def scan_load(root_path: str, profiles: Sequence[dp_profile], *, is_dir_for_dp24: bool) -> LoadReport:
+    """Compare the tree at ``root_path`` with the ``profiles`` loaded from it.
+
+    ``profiles`` must be fresh from ``duck_objs.build_profile`` (before the
+    2020 -> Pro key conversion): ``path`` is the folder each was read from and
+    the key list uses the slot numbers on disk.
+    """
+    root = Path(root_path)
+    loaded = {Path(p.path).name: p for p in profiles if p.path is not None}
+    loaded_dirs = frozenset(loaded)
+    skipped: list[SkippedPath] = []
+    lost_lines = _profile_info_lost_lines(root)
+    for entry in sorted(root.iterdir(), key=lambda p: p.name):
+        reason = _root_skip(entry, loaded_dirs)
+        if reason is not None:
+            skipped.append(SkippedPath(entry.name, reason))
+    for folder_name, profile in sorted(loaded.items()):
+        # A legacy folder (profile3_Name) is not a synced name: the sync never touches it.
+        if is_duckypad_file(folder_name):
+            skipped += _scan_profile_dir(root / folder_name, profile, is_dir_for_dp24=is_dir_for_dp24)
+        lost_lines += _config_lost_lines(folder_name, profile)
+    return LoadReport(skipped=tuple(skipped), lost_lines=tuple(lost_lines))

@@ -11,6 +11,7 @@ import file_sync
 import compile_service
 import connect_prompts
 import connect_state
+import load_notice
 import profile_store
 import profile_transfer
 from domain_errors import CompileError, ProfileImportError, SaveError
@@ -29,7 +30,6 @@ from shared import (
     app_save_path,
     app_update_click,
     backup_path,
-    delete_path,
     edit_header_button_name,
     ensure_dir,
     ext_lib_path,
@@ -459,6 +459,9 @@ def select_root_folder(root_path=None, is_dir_for_dp24=None):
     dp_root_folder_path = root_path
     dp_root_folder_display.set("Selected: " + root_path)
     profile_list = loaded.profiles
+    # B4 (fixed in data-loss pass): what the load left out stays on the device;
+    # the first Save after this load says so once.
+    skipped_on_load.loaded(loaded.report)
     # B16: an unreadable user_header.txt keeps the previous header.
     if loaded.user_header is not None:
         this_global_setting.user_header_line_list = loaded.user_header
@@ -969,15 +972,26 @@ def save_everything(save_path: str, dp_obj: dp_type) -> bool:
 def make_backup_dir_name() -> str:
     return profile_store.make_backup_dir_name(THIS_DUCKYPAD.device_type, datetime.now().astimezone())
 
+def show_skipped_notice_once() -> None:
+    """B4: tell the user once per load which skipped items Save keeps on the device."""
+    notice = skipped_on_load.take_notice()
+    if notice:
+        messagebox.showwarning(load_notice.NOTICE_TITLE, notice)
+
 def save_click():
     this_backup_path = os.path.join(backup_path, make_backup_dir_name())
     if save_everything(this_backup_path, THIS_DUCKYPAD) is False:
         messagebox.showerror("Error", "Backup save failed")
         return
+    show_skipped_notice_once()
+    # B4: paths the load left out are never deleted by the sync.
+    protected = skipped_on_load.report.protected_paths
     try:
         if os.path.isdir(dp_root_folder_path) is False:
             put_duckypad_in_msc_mode_and_get_drive_path(THIS_DUCKYPAD.info_dict)
-        file_sync.duckypad_file_sync(dp_root_folder_path, this_backup_path, THIS_DUCKYPAD, show_device_progress)
+        file_sync.duckypad_file_sync(
+            dp_root_folder_path, this_backup_path, THIS_DUCKYPAD, show_device_progress, protected
+        )
         if THIS_DUCKYPAD.connection_type == THIS_DUCKYPAD.usbmsc:
             dp_root_folder_display.set("Ejecting...")
             root.update()
@@ -985,8 +999,8 @@ def save_click():
             hid_op.duckypad_hid_sw_reset(THIS_DUCKYPAD.info_dict)
         elif THIS_DUCKYPAD.connection_type == THIS_DUCKYPAD.hidmsg:
             hid_op.duckypad_hid_sw_reset(THIS_DUCKYPAD.info_dict)
-            delete_path(hid_dump_path)
-            shutil.copytree(this_backup_path, hid_dump_path)
+            # The card keeps the protected paths, so the mirror keeps them too.
+            file_sync.refresh_hid_mirror(hid_dump_path, this_backup_path, protected)
         dp_root_folder_display.set("Done!")
     except Exception as e:
         print('save_click:',e)
@@ -1010,6 +1024,8 @@ root.title("duckyPad Configurator v" + THIS_VERSION_NUMBER)
 root.geometry(str(MAIN_WINDOW_WIDTH) + "x" + str(MAIN_WINDOW_HEIGHT))
 root.resizable(width=FALSE, height=FALSE)
 profile_list = []
+# B4: what the last load left out on disk, and whether Save has told the user yet.
+skipped_on_load = load_notice.SkippedOnLoad()
 
 on_press_release_rb_var = IntVar()
 on_press_release_rb_var.set(0)

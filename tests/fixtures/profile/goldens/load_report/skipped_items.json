@@ -1,0 +1,56 @@
+{
+  "lost_lines": [
+    [
+      "profile_info.txt",
+      3,
+      "bogus line"
+    ],
+    [
+      "profile_Main/config.txt",
+      3,
+      "FUTURE_SETTING 3"
+    ]
+  ],
+  "skipped": [
+    [
+      "config.txt",
+      "UNRECOGNIZED"
+    ],
+    [
+      "dpkm_Custom.txt",
+      "UNRECOGNIZED"
+    ],
+    [
+      "key9.txt",
+      "UNRECOGNIZED"
+    ],
+    [
+      "profile_Extra",
+      "UNLISTED_PROFILE"
+    ],
+    [
+      "profile_Main/config.txt.bak",
+      "UNRECOGNIZED"
+    ],
+    [
+      "profile_Main/key7.dsb",
+      "KEY_NOT_LOADED"
+    ],
+    [
+      "profile_Main/key7.txt",
+      "KEY_NOT_LOADED"
+    ],
+    [
+      "profile_Main/key99.txt",
+      "UNRECOGNIZED"
+    ],
+    [
+      "profile_Main/keyboard.txt",
+      "UNRECOGNIZED"
+    ],
+    [
+      "profile_Main/profile_notes.txt",
+      "UNRECOGNIZED"
+    ]
+  ]
+}

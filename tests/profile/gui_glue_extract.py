@@ -20,11 +20,13 @@ __all__ = [
     'GLUE_FUNCTIONS',
     'GLUE_NAMES',
     'GUI_SOURCE',
+    'SAVE_CLICK_FUNCTIONS',
     'GuiStub',
     'extract_source',
     'install_stubs',
     'load_connect_module',
     'load_glue_module',
+    'load_save_click_module',
 ]
 
 GUI_SOURCE = Path(__file__).resolve().parents[2] / 'src' / 'duckypad_config.py'
@@ -46,6 +48,8 @@ CONNECT_FUNCTIONS = frozenset(
         '_load_dp20',
     }
 )
+# Save's device half (B4: protected paths, the once-per-load notice, the HID mirror).
+SAVE_CLICK_FUNCTIONS = frozenset({'save_click', 'show_skipped_notice_once'})
 # The GUI's own top-level imports are copied verbatim, so the glue resolves
 # every name exactly as the GUI does. Tk and darkdetect are left out: the
 # dialogs and widgets are stubbed.
@@ -146,3 +150,8 @@ def load_glue_module(work_dir: Path) -> ModuleType:
 def load_connect_module(work_dir: Path) -> ModuleType:
     """Import Connect (``connect_button_click`` and its helpers) and ``select_root_folder``; the caller stubs the rest."""
     return _import_source(work_dir, 'duckypad_config_connect', extract_source(CONNECT_FUNCTIONS, frozenset()))
+
+
+def load_save_click_module(work_dir: Path) -> ModuleType:
+    """Import ``save_click`` and ``show_skipped_notice_once``; the caller stubs the rest."""
+    return _import_source(work_dir, 'duckypad_config_save_click', extract_source(SAVE_CLICK_FUNCTIONS, frozenset()))

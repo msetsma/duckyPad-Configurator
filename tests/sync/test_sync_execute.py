@@ -94,7 +94,8 @@ def test_hidmsg_delegates_to_hid_sync(case: str, tmp_path: Path, monkeypatch: py
     before = (snapshot_tree(paths.device), snapshot_tree(paths.backup))
     progress = [].append
     file_sync.duckypad_file_sync(str(paths.device), str(paths.backup), _make_dp('hidmsg'), progress)
-    assert calls == [(FAKE_HID_PATH, str(paths.device), str(paths.backup), progress)]
+    # B4: the protected paths are passed on (none here).
+    assert calls == [(FAKE_HID_PATH, str(paths.device), str(paths.backup), progress, frozenset())]
     assert (snapshot_tree(paths.device), snapshot_tree(paths.backup)) == before
 
 

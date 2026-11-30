@@ -145,9 +145,9 @@ The UI's `key_button_list` is built in the same order, so its list position equa
   - Each line `"<int> <name>"`; unparsable lines skipped.
   - Lines with `n > MAX_PROFILE_COUNT (64)` skipped (155). Save writes `index+1` (1..64) (`profile_store._write_profile_info`), so all 64 profiles reload (B3, fixed in step 2; it used to skip `n >= 64` and drop the 64th).
   - Stored in a dict keyed by name (duplicates collapse, last number wins), sorted by number.
-  - Folder `profile_<name>` must exist; folders not listed are ignored.
+  - Folder `profile_<name>` must exist; folders not listed are ignored (B4: the load report lists them and the sync keeps them). Unparsable and above-64 lines are listed as lost lines (`read_profile_order_skips`).
 - **Without it** (legacy, 180-191): directories `profile<digit>..._<name>`, sorted by the number, first 64. A directory named exactly `profile` raises `IndexError` on `x[7]` (182).
-- `dp_profile.load_from_path` (99-112): rejects folders not starting with `profile`; name = text after the first `_`; `read_config`; then loads `key<N>.txt` / `key<N>-release.txt` **only for keys that `config.txt` created** (via a `z<N>`, `x<N>`, `ab`, `dr` or `SWCOLOR_<N>` line). A `key<N>.txt` with none of those is ignored, and the next save deletes it from the device.
+- `dp_profile.load_from_path` (99-112): rejects folders not starting with `profile`; name = text after the first `_`; `read_config`; then loads `key<N>.txt` / `key<N>-release.txt` **only for keys that `config.txt` created** (via a `z<N>`, `x<N>`, `ab`, `dr` or `SWCOLOR_<N>` line). A `key<N>.txt` with none of those is ignored; before the data-loss pass the next save deleted it from the device (B4), now the load report lists it and the sync keeps it.
 - For a 2020 source, `select_root_folder(..., is_dir_for_dp24=False)` then remaps slots with `convert_key_order_dp20_to_dp24` (`duckypad_config.py:428-429`). For a local folder the user is asked which model the backup came from (`duckypad_config.py:411-412`).
 
 ### 3.2 App-local storage
@@ -156,7 +156,7 @@ See [architecture.md §4.3](architecture.md). Backup folder names: `duckyPad_bac
 
 ## 4. `config.txt` grammar
 
-Reader: `dp_profile.read_config` (`duck_objs.py:52-97`). It strips CR/LF, collapses runs of spaces, matches case-sensitively, first match wins (`if/elif` chain in this order: `BG_COLOR `, `KEYDOWN_COLOR `, `DIM_UNUSED_KEYS 0`, `IS_LANDSCAPE 1`, `UPPER_HS 1`, `LOWER_HS 1`, `z`, `x`, `ab`, `dr`, `SWCOLOR_`). The whole file is inside one `try`; the first exception (bad int, index out of range) silently abandons the rest of the file after a `print` (95-97).
+Reader: `dp_profile.read_config` (`duck_objs.py:52-97`). It strips CR/LF, collapses runs of spaces, matches case-sensitively, first match wins (`if/elif` chain in this order: `BG_COLOR `, `KEYDOWN_COLOR `, `DIM_UNUSED_KEYS 0`, `IS_LANDSCAPE 1`, `UPPER_HS 1`, `LOWER_HS 1`, `z`, `x`, `ab`, `dr`, `SWCOLOR_`). The first exception (bad int, index out of range) abandons the rest of the file. Since the data-loss pass (B4) the chain is `_apply_config_line` (table-driven, same order and side effects), the exception is logged, and the lines not loaded (unknown words and the bad line plus everything after it) are kept in `dp_profile.unparsed_config_lines` for the load report; the model is unchanged.
 
 Writer: `save_everything` (`duckypad_config.py:917-1022`; `config.txt` writing at 945-1016). Order written: per-key `z`/`x`/`ab`/`dr` lines, then profile lines, then `SWCOLOR_N` lines (interleaved with key-file writes).
 
@@ -249,9 +249,9 @@ flowchart TD
     C -- "usbmsc / local_dir" --> D["sync_plan.get_file_sync_ops then sync_exec.apply_ops_msc"]
     C -- "hidmsg" --> E["file_sync.duckypad_file_sync_hid"]
     D --> F["usbmsc: eject_drive + duckypad_hid_sw_reset"]
-    E --> G["sw reset, replace hid_dump with copy of backup"]
+    E --> G["sw reset, hid_dump = backup + protected paths (refresh_hid_mirror)"]
 ```
 
-**Data-loss property:** the device is made equal to whatever the app loaded and re-serialized. Anything the loader dropped (unparsed config lines, key files without a config line, unlisted profile folders) or the serializer skipped (2020-unmappable slots) is deleted from the device on the next Save. The timestamped backup of the *new* state is kept; the device's previous state is backed up only to the extent it was loaded.
+**Data-loss property:** the device is made equal to whatever the app loaded and re-serialized. Before the data-loss pass anything the loader dropped (unparsed config lines, key files without a config line, unlisted profile folders) was deleted from the device on the next Save (B4). Now the load records those files and folders (`load_report.LoadReport`) and the sync never deletes them; Save warns once per load and lists them ([user-flows.md §6.4](user-flows.md)). Lost `config.txt` and `profile_info.txt` lines are still not written back (both files are rewritten from the model); the notice lists them. What the serializer skips (2020-unmappable slots of a loaded Pro tree saved for a 2020) is model-owned and still deleted. The timestamped backup of the *new* state is kept; it holds only what was loaded, and the device's previous state is backed up only to the extent it was loaded.
 
 2020 caveat: `dump_sd` appends `('', 'profile_info.txt', 'user_header.txt')` to the MD5-miss list but only reads `item[1]`, so `user_header.txt` is never explicitly fetched (`dp20_dumpsd.py:125-132`). If the firmware walk does not deliver it either (UNCERTAIN), the header loads empty and the next Save deletes it from the SD card.

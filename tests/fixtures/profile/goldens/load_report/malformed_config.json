@@ -1,0 +1,109 @@
+{
+  "lost_lines": [
+    [
+      "profile_info.txt",
+      10,
+      "not_a_number Ignored"
+    ],
+    [
+      "profile_info.txt",
+      11,
+      "9"
+    ],
+    [
+      "profile_BadInt/config.txt",
+      2,
+      "BG_COLOR 1 2 x"
+    ],
+    [
+      "profile_BadInt/config.txt",
+      3,
+      "z2 After"
+    ],
+    [
+      "profile_CaseSens/config.txt",
+      1,
+      "bg_color 1 2 3"
+    ],
+    [
+      "profile_CaseSens/config.txt",
+      2,
+      "Z1 Upper"
+    ],
+    [
+      "profile_NoLabelText/config.txt",
+      2,
+      "z1"
+    ],
+    [
+      "profile_NoLabelText/config.txt",
+      3,
+      "z2 Lost"
+    ],
+    [
+      "profile_ShortColor/config.txt",
+      1,
+      "KEYDOWN_COLOR 1 2"
+    ],
+    [
+      "profile_ShortColor/config.txt",
+      2,
+      "z1 Lost"
+    ],
+    [
+      "profile_Spacing/config.txt",
+      5,
+      "UNKNOWN_KEY 1"
+    ],
+    [
+      "profile_TooHigh/config.txt",
+      2,
+      "z69 Boom"
+    ],
+    [
+      "profile_TooHigh/config.txt",
+      3,
+      "z4 Lost"
+    ],
+    [
+      "profile_XWord/config.txt",
+      1,
+      "xyz hello"
+    ],
+    [
+      "profile_XWord/config.txt",
+      2,
+      "z1 Lost"
+    ]
+  ],
+  "skipped": [
+    [
+      "profile_File",
+      "UNRECOGNIZED"
+    ],
+    [
+      "profile_Unlisted",
+      "UNLISTED_PROFILE"
+    ],
+    [
+      "profile_BadInt/key2.txt",
+      "KEY_NOT_LOADED"
+    ],
+    [
+      "profile_ShortColor/key1.txt",
+      "KEY_NOT_LOADED"
+    ],
+    [
+      "profile_TooHigh/key4.txt",
+      "KEY_NOT_LOADED"
+    ],
+    [
+      "profile_Wraps/key0.txt",
+      "UNRECOGNIZED"
+    ],
+    [
+      "profile_XWord/key1.txt",
+      "KEY_NOT_LOADED"
+    ]
+  ]
+}

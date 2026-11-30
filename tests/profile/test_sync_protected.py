@@ -1,0 +1,224 @@
+"""B4: the sync never deletes what the load left out (``protected`` paths).
+
+B4 (fixed in the data-loss pass): ``sync_plan.get_file_sync_ops`` takes the
+``protected`` paths from ``load_report`` and plans no delete or rmdir for them
+or anything inside a protected folder. A folder that holds a protected path is
+emptied around it instead of removed; copies of model-owned files still run.
+
+Units build small trees in ``tmp_path``. The end-to-end cases load a fixture
+profile tree as the device (MSC drive or local folder), save the model to a
+backup with the real services, sync, and pin the plan and the device tree in
+``goldens/protected/``.
+"""
+
+import shutil
+from pathlib import Path
+
+import pytest
+from profile_services import service_save
+from profile_support import TREES, make_setting, model_snapshot
+from sync.sync_helpers import CASES, CasePaths, assert_golden, canonical_ops, copy_case, serialize_op, snapshot_tree
+
+import duck_objs
+import file_sync
+import hid_common
+import profile_store
+import sync_exec
+import sync_plan
+from hid_common import DP_MODEL_DUCKYPAD_PRO
+
+
+E2E_TREES = ['legacy_layout', 'malformed_config', 'non_ascii', 'orphan_keys', 'skipped_items']
+PLAN_ERROR_CASES = {'file_vs_dir_clash'}
+
+
+def _write(root: Path, files: dict[str, bytes]) -> Path:
+    for rel, content in files.items():
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+    return root
+
+
+def _pair(tmp_path: Path, device: dict[str, bytes], backup: dict[str, bytes]) -> CasePaths:
+    return CasePaths(device=_write(tmp_path / 'device', device), backup=_write(tmp_path / 'backup', backup))
+
+
+def _plan(paths: CasePaths, protected: frozenset[str] = frozenset()) -> list[dict[str, object]]:
+    ops = sync_plan.get_file_sync_ops(str(paths.device), str(paths.backup), protected)
+    return [serialize_op(op, paths) for op in ops]
+
+
+def _deleted(plan: list[dict[str, object]]) -> set[str]:
+    """Device paths the plan deletes, relative and '/'-separated."""
+    out = set()
+    for op in plan:
+        if op['action'] in {'rmf', 'rmdir'}:
+            local_dir = str(op['local_dir'])
+            source = str(op['source_path'])
+            out.add(f'{local_dir}/{source}' if local_dir else source)
+    return out
+
+
+BASE = {'profile_info.txt': b'1 A\n', 'profile_A/config.txt': b'z1 a\n', 'profile_A/key1.txt': b'STRING a\n'}
+
+
+@pytest.mark.parametrize('case', [c for c in CASES if c not in PLAN_ERROR_CASES])
+def test_no_protected_paths_plans_exactly_as_before(case: str, tmp_path: Path) -> None:
+    paths = copy_case(case, tmp_path)
+    assert canonical_ops(_plan(paths, frozenset())) == canonical_ops(_plan(paths))
+
+
+def test_protected_root_file_is_not_deleted(tmp_path: Path) -> None:
+    paths = _pair(tmp_path, {**BASE, 'key9.txt': b'x', 'config.txt': b'y'}, BASE)
+    assert _deleted(_plan(paths)) == {'key9.txt', 'config.txt'}
+    assert _plan(paths, frozenset({'key9.txt', 'config.txt'})) == []
+
+
+def test_protected_folder_is_not_removed(tmp_path: Path) -> None:
+    paths = _pair(tmp_path, {**BASE, 'profile_Old/config.txt': b'z1 o\n', 'profile_Old/key1.txt': b'o'}, BASE)
+    assert _deleted(_plan(paths)) == {'profile_Old'}
+    assert _plan(paths, frozenset({'profile_Old'})) == []
+
+
+def test_protected_file_in_kept_profile_is_not_deleted(tmp_path: Path) -> None:
+    paths = _pair(tmp_path, {**BASE, 'profile_A/key3.txt': b'orphan', 'profile_A/key3.dsb': b'\x01'}, BASE)
+    plan = _plan(paths, frozenset({'profile_A/key3.txt'}))
+    assert _deleted(plan) == {'profile_A/key3.dsb', 'profile_A/state.sps'}
+
+
+def test_folder_holding_a_protected_file_is_emptied_around_it(tmp_path: Path) -> None:
+    """A profile removed in the GUI still holds a protected file: everything else goes, the folder stays."""
+    device = {
+        **BASE,
+        'profile_Gone/config.txt': b'z1 g\n',
+        'profile_Gone/key1.txt': b'g',
+        'profile_Gone/key5.txt': b'orphan',
+        'profile_Gone/state.sps': b'\x00',
+        'profile_Gone/sub/a.txt': b'a',
+        'profile_Gone/kept/b.txt': b'b',
+    }
+    paths = _pair(tmp_path, device, BASE)
+    protected = frozenset({'profile_Gone/key5.txt', 'profile_Gone/kept/b.txt'})
+    plan = _plan(paths, protected)
+    assert _deleted(plan) == {
+        'profile_Gone/config.txt',
+        'profile_Gone/key1.txt',
+        'profile_Gone/state.sps',
+        'profile_Gone/sub',
+    }
+    # state.sps is deleted once, not again by the state.sps phase.
+    assert len(plan) == len({tuple(sorted(op.items())) for op in plan})
+    sync_exec.apply_ops_msc(sync_plan.get_file_sync_ops(str(paths.device), str(paths.backup), protected))
+    left = sorted(
+        p.relative_to(paths.device / 'profile_Gone').as_posix() for p in (paths.device / 'profile_Gone').rglob('*')
+    )
+    assert left == ['kept', 'kept/b.txt', 'key5.txt']
+
+
+def test_changed_protected_file_is_overwritten_not_deleted_first(tmp_path: Path) -> None:
+    """B10's delete-then-copy loses its delete; the copy of the model's file still runs."""
+    paths = _pair(tmp_path, {**BASE, 'profile_A/key1.txt': b'old'}, BASE)
+    plan = _plan(paths, frozenset({'profile_A/key1.txt'}))
+    assert [(op['action'], op['source_path']) for op in plan if op['source_path'] != 'state.sps'] == [
+        ('cpf', 'key1.txt')
+    ]
+
+
+def test_writes_into_a_protected_folder_keep_its_other_files(tmp_path: Path) -> None:
+    """A new profile named like an unlisted folder: its files are written, the folder's own files stay."""
+    device = {**BASE, 'profile_B/config.txt': b'z2 b\n', 'profile_B/key2.txt': b'old b', 'profile_B/state.sps': b''}
+    backup = {
+        'profile_info.txt': b'1 A\n2 B\n',
+        'profile_A/config.txt': b'z1 a\n',
+        'profile_A/key1.txt': b'STRING a\n',
+        'profile_B/config.txt': b'z1 new\n',
+        'profile_B/key1.txt': b'new',
+    }
+    paths = _pair(tmp_path, device, backup)
+    plan = _plan(paths, frozenset({'profile_B'}))
+    # Only the changed profile_info.txt (B10 delete-then-copy); nothing inside profile_B.
+    assert _deleted(plan) == {'profile_info.txt'}
+    assert sorted((op['action'], op['local_dir'], op['source_path']) for op in plan) == [
+        ('cpf', '', 'profile_info.txt'),
+        ('cpf', 'profile_B', 'config.txt'),
+        ('cpf', 'profile_B', 'key1.txt'),
+        ('rmf', '', 'profile_info.txt'),
+    ]
+
+
+# ---------------------------------------------------------------- end to end
+
+
+def _load_save(tmp_path: Path, tree: str) -> tuple[CasePaths, frozenset[str]]:
+    """Copy fixture ``tree`` as the device, load it, save the model as the backup."""
+    paths = CasePaths(device=tmp_path / 'device', backup=tmp_path / 'backup')
+    shutil.copytree(TREES / tree, paths.device)
+    loaded = profile_store.load_tree(str(paths.device), is_dir_for_dp24=True)
+    service_save(loaded.profiles, str(paths.backup), DP_MODEL_DUCKYPAD_PRO, make_setting(loaded.user_header or ()))
+    return paths, loaded.report.protected_paths
+
+
+def _protected_snapshot(root: Path, protected: frozenset[str]) -> dict[str, str]:
+    tree = snapshot_tree(root)
+    return {k: v for k, v in tree.items() if any(k == p or k.startswith(p + '/') for p in protected)}
+
+
+@pytest.mark.parametrize('tree', E2E_TREES)
+def test_e2e_plan_never_deletes_protected(tree: str, tmp_path: Path) -> None:
+    paths, protected = _load_save(tmp_path, tree)
+    assert protected
+    unprotected = _deleted(_plan(paths))
+    # Before the fix the sync deleted protected paths in every one of these trees.
+    assert unprotected & protected
+    plan = _plan(paths, protected)
+    assert not any(sync_plan.is_protected(path, protected) for path in _deleted(plan))
+    assert_golden(f'protected/plan/{tree}', {'protected': sorted(protected), 'ops': canonical_ops(plan)})
+
+
+@pytest.mark.parametrize('connection', ['usbmsc', 'local_dir'])
+@pytest.mark.parametrize('tree', E2E_TREES)
+def test_e2e_msc_and_local_sync_keep_protected(tree: str, connection: str, tmp_path: Path) -> None:
+    paths, protected = _load_save(tmp_path, tree)
+    before = _protected_snapshot(paths.device, protected)
+    dp = hid_common.dp_type()
+    dp.connection_type = getattr(dp, connection)
+    file_sync.duckypad_file_sync(str(paths.device), str(paths.backup), dp, protected=protected)
+    assert _protected_snapshot(paths.device, protected) == before
+    # The model's files were written: the device loads back to the backup's model.
+    device_model = model_snapshot(*_reload(paths.device), paths.device)
+    backup_model = model_snapshot(*_reload(paths.backup), paths.backup)
+    assert device_model == backup_model
+    assert_golden(f'protected/after_sync/{tree}', snapshot_tree(paths.device))
+
+
+def _reload(root: Path) -> tuple[list[duck_objs.dp_profile], duck_objs.dp_global_settings]:
+    loaded = profile_store.load_tree(str(root), is_dir_for_dp24=True)
+    setting = make_setting(loaded.user_header or ())
+    return loaded.profiles, setting
+
+
+def test_refresh_hid_mirror_keeps_protected_paths(tmp_path: Path) -> None:
+    mirror = _write(
+        tmp_path / 'hid_dump',
+        {**BASE, 'profile_A/key3.txt': b'orphan', 'profile_Old/key1.txt': b'old', 'profile_B/x.txt': b'mine'},
+    )
+    backup = _write(tmp_path / 'backup', {**BASE, 'profile_B/config.txt': b'z1 b\n', 'profile_B/x.txt': b'model'})
+    protected = frozenset({'profile_A/key3.txt', 'profile_Old', 'profile_B', 'gone.txt'})
+    file_sync.refresh_hid_mirror(str(mirror), str(backup), protected)
+    files = {p.relative_to(mirror).as_posix(): p.read_bytes() for p in mirror.rglob('*') if p.is_file()}
+    assert files == {
+        **BASE,
+        'profile_A/key3.txt': b'orphan',
+        'profile_Old/key1.txt': b'old',
+        'profile_B/config.txt': b'z1 b\n',
+        'profile_B/x.txt': b'model',
+    }
+    assert sorted(p.name for p in tmp_path.iterdir()) == ['backup', 'hid_dump']
+
+
+def test_refresh_hid_mirror_without_protected_is_a_copy(tmp_path: Path) -> None:
+    mirror = _write(tmp_path / 'hid_dump', {'old.txt': b'x'})
+    backup = _write(tmp_path / 'backup', BASE)
+    file_sync.refresh_hid_mirror(str(mirror), str(backup))
+    assert snapshot_tree(mirror) == snapshot_tree(backup)

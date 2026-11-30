@@ -11,9 +11,9 @@ tagged with their docs/tech-debt.md IDs (B10, B14, B36).
 import hashlib
 import os
 import stat
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, replace
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import cast
 
 from shared import dp_file_op, profile_info_dot_txt, user_header_dot_txt
@@ -26,9 +26,12 @@ __all__ = [
     'compare_dir',
     'get_file_sync_ops',
     'get_remove_sps_ops',
+    'holds_protected',
     'is_duckypad_file',
     'is_file_different',
+    'is_protected',
     'make_file_op',
+    'op_rel_path',
 ]
 
 # A name is synced when it starts with one of these (case-insensitive)...
@@ -191,17 +194,86 @@ def _kept_dir_ops(top: DirDiff, original_dir_root: str, modified_dir_root: str) 
     return ops
 
 
-def get_file_sync_ops(original_dir_root: str, modified_dir_root: str) -> list[dp_file_op]:
+def get_file_sync_ops(
+    original_dir_root: str, modified_dir_root: str, protected: Collection[str] = frozenset()
+) -> list[dp_file_op]:
     """Every op that makes ``original_dir_root`` (device) match ``modified_dir_root`` (backup).
 
     Order: top-level ops, files of new top-level folders, ops inside kept
     folders, then the ``state.sps`` deletes.
+
+    B4 (fixed in the data-loss pass): ``protected`` holds paths relative to
+    ``original_dir_root`` (POSIX, from ``load_report``) that the load left
+    out. No op deletes one of them or anything inside a protected folder; a
+    folder that holds a protected path is emptied around it instead of
+    removed. Copies are kept, so files the model owns are still written.
     """
     top = compare_dir(original_dir_root, modified_dir_root)
     file_ops_all = make_file_op(top, '')
     file_ops_all += _new_dir_copy_ops(top, modified_dir_root)
     file_ops_all += _kept_dir_ops(top, original_dir_root, modified_dir_root)
+    if protected:
+        file_ops_all = _keep_protected(file_ops_all, frozenset(protected))
+        sps_ops = [op for op in get_remove_sps_ops(file_ops_all) if not _deletes_protected(op, protected)]
+        return file_ops_all + [op for op in sps_ops if op not in file_ops_all]
     return file_ops_all + get_remove_sps_ops(file_ops_all)
+
+
+def op_rel_path(op: dp_file_op) -> str:
+    """The device path an op acts on, relative to the device root, with '/' separators.
+
+    The same path ``hid_op.make_hid_file_path`` sends: ``local_dir`` joined with ``source_path``.
+    """
+    rel = PurePath(cast('str', op.local_dir)) / cast('str', op.source_path)
+    return rel.as_posix().lstrip('/')
+
+
+def is_protected(rel_path: str, protected: Collection[str]) -> bool:
+    """True when ``rel_path`` is a protected path or lies inside a protected folder."""
+    return any(rel_path == item or rel_path.startswith(item + '/') for item in protected)
+
+
+def holds_protected(rel_path: str, protected: Collection[str]) -> bool:
+    """True when a protected path lies inside the folder ``rel_path``."""
+    return any(item.startswith(rel_path + '/') for item in protected)
+
+
+def _deletes_protected(op: dp_file_op, protected: Collection[str]) -> bool:
+    return op.action in {_ACTIONS.delete_file, _ACTIONS.rmdir} and is_protected(op_rel_path(op), protected)
+
+
+def _empty_dir_around(op: dp_file_op, protected: frozenset[str]) -> list[dp_file_op]:
+    """Ops that delete everything in the folder of rmdir ``op`` except the protected paths.
+
+    The folder itself stays, holding only the protected entries.
+    """
+    rel_dir = op_rel_path(op)
+    device_dir = _child(cast('str', op.source_parent), cast('str', op.source_path))
+    ops: list[dp_file_op] = []
+    for name in sorted(_list_names(device_dir)):
+        rel = f'{rel_dir}/{name}'
+        if is_protected(rel, protected):
+            continue
+        is_dir = _is_dir(_child(device_dir, name))
+        child = _new_op(_ACTIONS.rmdir if is_dir else _ACTIONS.delete_file, rel_dir, (device_dir, name))
+        if is_dir and holds_protected(rel, protected):
+            ops += _empty_dir_around(child, protected)
+        else:
+            ops.append(child)
+    return ops
+
+
+def _keep_protected(ops: Sequence[dp_file_op], protected: frozenset[str]) -> list[dp_file_op]:
+    """``ops`` without deletes of protected paths; an rmdir around a protected path empties the folder instead."""
+    kept: list[dp_file_op] = []
+    for op in ops:
+        if _deletes_protected(op, protected):
+            continue
+        if op.action == _ACTIONS.rmdir and holds_protected(op_rel_path(op), protected):
+            kept += _empty_dir_around(op, protected)
+        else:
+            kept.append(op)
+    return kept
 
 
 def get_remove_sps_ops(fops: Sequence[dp_file_op]) -> list[dp_file_op]:

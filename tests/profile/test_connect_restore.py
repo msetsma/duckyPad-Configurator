@@ -23,6 +23,7 @@ from gui_glue_extract import load_connect_module
 from profile_support import TREES, make_setting
 
 import connect_state
+import load_notice
 from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, dp_type
 
 
@@ -137,6 +138,7 @@ def _prepare(tmp_path: Path, gui: FakeGui, **overrides: object) -> ModuleType:
         show_device_progress=None,
         hid_dump_path=str(TREES / 'dp20_typical'),
         backup_path=str(tmp_path / 'backups'),
+        skipped_on_load=load_notice.SkippedOnLoad(),
     )
     vars(glue).update(overrides)
     return glue
@@ -249,3 +251,18 @@ def test_capture_then_apply_round_trips() -> None:
 )
 def test_rotary_panel_hidden_only_for_2020(device_type: int, visible: bool) -> None:
     assert connect_state.rotary_panel_visible(device_type) is visible
+
+
+def test_folder_load_records_what_it_skipped(tmp_path: Path) -> None:
+    """B4: a successful load hands its report to Save; a Connect that loads nothing keeps the old one."""
+    folder = str(TREES / 'orphan_keys')
+    gui = FakeGui(scan=[], ok_cancel=[True], folder=folder, yes_no=[True, True])
+    glue = _connect(tmp_path, gui)
+    report = glue.skipped_on_load.report
+    assert report.protected_paths == frozenset(
+        {'profile_Orphans/key3-release.txt', 'profile_Orphans/key3.txt', 'profile_Orphans/key5.dsb'}
+    )
+    cancelled = FakeGui(scan=[], ok_cancel=[False])
+    vars(glue).update(messagebox=cancelled, dp_root_folder_display=cancelled)
+    glue.connect_button_click()
+    assert glue.skipped_on_load.report is report

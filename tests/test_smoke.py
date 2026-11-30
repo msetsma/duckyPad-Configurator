@@ -26,6 +26,8 @@ MODULES = [
     'text_io',
     'connect_prompts',
     'connect_state',
+    'load_notice',
+    'load_report',
     'dsvm_make_bytecode',
 ]
 
