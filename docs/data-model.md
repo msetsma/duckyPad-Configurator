@@ -220,7 +220,7 @@ In memory everything uses the Pro layout. A 2020's 3 columns map onto Pro column
 
 | Limit | Value | Where |
 |---|---|---|
-| `MAX_PROFILE_COUNT` | 64 (63 survive a round trip, see §3.1). Enforced only by New (`duckypad_config.py:792`); Duplicate and Import do not check | `shared.py:113` |
+| `MAX_PROFILE_COUNT` | 64 (all 64 survive a round trip since the B3 fix, see §3.1). Enforced only by New (`duckypad_config.py:792`); Duplicate and Import do not check | `shared.py:113` |
 | Profile name length | 16 (`clean_input(answer, MAX_PROFILE_NAME_LEN)`) | `shared.py:14`; `duckypad_config.py:805`, 840, 859 |
 | Profile name chars | printable ASCII 32-126, minus `< > : " / \ | ? *`; space runs collapsed; result stripped | `clean_input`, `duckypad_config.py:778-788` |
 | Key label | 2 lines x 7 chars, printable ASCII; line 1 must be non-empty | `shared.py:106`, `get_clean_key_name_2lines` 1677-1689, `key_rename_click` 1691-1708 |
