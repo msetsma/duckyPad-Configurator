@@ -115,7 +115,7 @@ The UI's `key_button_list` is built in the same order, so its list position equa
 │   ├── config.txt             labels, flags, colours (section 4)
 │   ├── key<N>.txt             on-press source, N = 1-based slot in the TARGET device's numbering
 │   ├── key<N>.dsb             compiled on-press bytecode (always written, even for an empty script)
-│   ├── key<N>-release.txt     on-release source (written only if non-empty)
+│   ├── key<N>-release.txt     on-release source (written only if not blank; whitespace/newlines only counts as empty, B48)
 │   ├── key<N>-release.dsb     compiled on-release bytecode (written if binary_array_on_release is not None)
 │   └── state.sps              written by firmware (UNCERTAIN, no code here writes it); the sync adds delete ops for it (see 7)
 └── profile<k>_<name>/         legacy naming, read only when profile_info.txt is absent

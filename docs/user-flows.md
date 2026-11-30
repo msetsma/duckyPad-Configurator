@@ -142,7 +142,7 @@ sequenceDiagram
     RB->>TX: delete(1.0, end), insert(script_on_release = "")
     TX-->>TX: <<Modified>> queued
     TX->>K: script_textbox_modified: script_on_release = get(1.0, END) = "\n"
-    Note over K: Save: len("\n".lstrip(" \t")) > 0, so key<N>-release.txt + .dsb are written
+    Note over K: Before step 2, Save treated "\n" as non-empty and wrote key<N>-release.txt + .dsb. Now the handler stores "" and Save treats a blank script as empty (B48)
 ```
 
 Other editor details not covered above:
@@ -204,7 +204,7 @@ Since refactor step S2 the logic below lives in Tk-free modules: §6.1 in `compi
 
 ### 6.1 `compile_all_scripts` (`compile_service.py:105-117`; was GUI 886-915 at `e8d5d58`)
 
-For each key: `make_final_script` (`shared.py:72-79`, prepends flag lines), build `ds_line`s, build an import dict for this key, compile press with `make_dsb_with_exception`; if the release script is non-empty, compile it **with the same import dict**; check sizes against `MAX_BIN_SIZE` (`>=`, `dsvm_common.py:575`). When a compile returns `is_success == False` (preprocessor or Python-syntax errors), the code raises `CompileError` with the same text as the old `ValueError("Compile failed")`, so the message box loses the real error and line. Exceptions raised inside the compiler itself (for example `compile_to_bin`'s "Bin size too large!", `dsvm_make_bytecode.py:568-569`) keep their own text. `binary_array_on_release` is never cleared when the release script becomes empty.
+For each key: `make_final_script` (`shared.py:72-79`, prepends flag lines), build `ds_line`s, build an import dict for this key, compile press with `make_dsb_with_exception`; if the release script is not blank (`script_text.is_blank_script`: whitespace/newlines only counts as empty), compile it **with the same import dict**, else set `binary_array_on_release = None` (B5, B48, fixed in step 2); check sizes against `MAX_BIN_SIZE` (`>=`, `dsvm_common.py:575`). When a compile returns `is_success == False` (preprocessor or Python-syntax errors), the code raises `CompileError` with the same text as the old `ValueError("Compile failed")`, so the message box loses the real error and line. Exceptions raised inside the compiler itself (for example `compile_to_bin`'s "Bin size too large!", `dsvm_make_bytecode.py:568-569`) keep their own text.
 
 ### 6.2 `save_everything(save_path, dp_obj)` (GUI 895-910; body in `profile_store.write_profile_tree`, was GUI 917-1022 at `e8d5d58`)
 
@@ -212,7 +212,7 @@ For each key: `make_final_script` (`shared.py:72-79`, prepends flag lines), buil
 2. Status "Saving...". `profile_store.validate_data_objs` (`profile_store.py:140`): rewrite every `profile.path` to `save_path/profile_<name>`, None scripts -> `""`, `key.index = slot + 1`.
 3. `profile_info.txt`: `"{i+1} {name}"` per profile.
 4. `user_header.txt`: written, or deleted if the header list is empty.
-5. Per profile: `os.mkdir` (duplicate name -> `FileExistsError` -> "Save Failed"), 50 ms sleep, `config.txt` (`z`/`x`/`ab`/`dr` lines, `BG_COLOR`, optional `KEYDOWN_COLOR`, `DIM_UNUSED_KEYS 0`, `IS_LANDSCAPE 1`, `UPPER_HS 1`, `LOWER_HS 1`), then per key: `keyN.txt` (always, even if empty), `keyN-release.txt` (only if the release script is non-empty), `keyN.dsb` (always), `keyN-release.dsb` (whenever `binary_array_on_release` is not None, so it can be stale), and `SWCOLOR_N` lines. Key file number N comes from `get_appropriate_key_index`; keys with no 2020 mapping are skipped silently when the target is not a Pro.
+5. Per profile: `os.mkdir` (duplicate name -> `FileExistsError` -> "Save Failed"), 50 ms sleep, `config.txt` (`z`/`x`/`ab`/`dr` lines, `BG_COLOR`, optional `KEYDOWN_COLOR`, `DIM_UNUSED_KEYS 0`, `IS_LANDSCAPE 1`, `UPPER_HS 1`, `LOWER_HS 1`), then per key: `keyN.txt` (always, even if empty), `keyN-release.txt` (only if the release script is not blank, B48), `keyN.dsb` (always), `keyN-release.dsb` (whenever `binary_array_on_release` is not None; the compile resets it to None for a blank release script, B5), and `SWCOLOR_N` lines. Key file number N comes from `get_appropriate_key_index`; keys with no 2020 mapping are skipped silently when the target is not a Pro.
 6. Status text updated with `root.update()` per file (re-entrancy), through `SaveHooks.status` = the GUI's `_show_save_status` (888).
 7. Exception -> `SaveError` ("Save Failed: ..."), shown by the GUI, which also sets the status to "Save FAILED!" and returns False; the partial backup folder is left behind; `save_click` then shows "Backup save failed".
 

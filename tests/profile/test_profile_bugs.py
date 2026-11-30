@@ -19,7 +19,6 @@ from sync_plan import get_file_sync_ops
 
 
 UNKNOWN_DEVICE = 255
-EMPTY_DSB = 'ff02000b'
 
 
 def _profile(name: str, scripts: dict[int, tuple[str, str]]) -> duck_objs.dp_profile:
