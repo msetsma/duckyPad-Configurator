@@ -1,8 +1,42 @@
 {
-  "errors": [
-    "ERROR on Profile [P] Key [K1]:\n-------\nUnknown symbol \"i\" in function \"MEMSET()\""
-  ],
-  "files": null,
+  "errors": [],
+  "files": {
+    "dirs": [
+      "profile_P"
+    ],
+    "files": {
+      "profile_P/config.txt": {
+        "sha256": "7523ef05dd30f33f4229eba19b14a25881f340a22c6024aeee6b4f55ada0394f",
+        "size": 25,
+        "text": "z1 K1\nBG_COLOR 84 22 180\n"
+      },
+      "profile_P/key1-release.dsb": {
+        "hex": "ff020013040c0c090c000e0b000801000c05fcff00030c0003fcff2206350003080003fcff030400261d0d03fcff2605fcff071400000c0a0300",
+        "sha256": "b86ff189f68b5e446a80dabc5206201c0e08399fe5bbb024d403b1323fe6daab",
+        "size": 58
+      },
+      "profile_P/key1-release.txt": {
+        "sha256": "15db4f6cf7bab329bc1b520c2f66b104b5ca4e94945dd95edf48d2559c349333",
+        "size": 27,
+        "text": "USE_STDLIB\nMEMSET(0, 0, 4)\n"
+      },
+      "profile_P/key1.dsb": {
+        "hex": "ff020013040c0c090c000e0b000801000c05fcff00030c0003fcff2206350003080003fcff030400261d0d03fcff2605fcff071400000c0a0300",
+        "sha256": "b86ff189f68b5e446a80dabc5206201c0e08399fe5bbb024d403b1323fe6daab",
+        "size": 58
+      },
+      "profile_P/key1.txt": {
+        "sha256": "15db4f6cf7bab329bc1b520c2f66b104b5ca4e94945dd95edf48d2559c349333",
+        "size": 27,
+        "text": "USE_STDLIB\nMEMSET(0, 0, 4)\n"
+      },
+      "profile_info.txt": {
+        "sha256": "cc9beefc6eeaf620515691d90fade9d52dcb261b17bc6a9f5cd21a7e63b3cd5f",
+        "size": 4,
+        "text": "1 P\n"
+      }
+    }
+  },
   "model": {
     "profiles": [
       {
@@ -21,20 +55,20 @@
           "0": {
             "allow_abort": false,
             "binary_array": "ff020013040c0c090c000e0b000801000c05fcff00030c0003fcff2206350003080003fcff030400261d0d03fcff2605fcff071400000c0a0300",
-            "binary_array_on_release": null,
+            "binary_array_on_release": "ff020013040c0c090c000e0b000801000c05fcff00030c0003fcff2206350003080003fcff030400261d0d03fcff2605fcff071400000c0a0300",
             "color": null,
             "dont_repeat": false,
-            "index": 0,
+            "index": 1,
             "name": "K1",
             "name_line2": null,
-            "path": null,
-            "path_on_release": null,
+            "path": "profile_P/key1.txt",
+            "path_on_release": "profile_P/key1-release.txt",
             "script": "USE_STDLIB\nMEMSET(0, 0, 4)\n",
             "script_on_release": "USE_STDLIB\nMEMSET(0, 0, 4)\n"
           }
         },
         "name": "P",
-        "path": null
+        "path": "profile_P"
       }
     ],
     "user_header_line_list": []

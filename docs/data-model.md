@@ -115,7 +115,7 @@ The UI's `key_button_list` is built in the same order, so its list position equa
 │   ├── config.txt             labels, flags, colours (section 4)
 │   ├── key<N>.txt             on-press source, N = 1-based slot in the TARGET device's numbering
 │   ├── key<N>.dsb             compiled on-press bytecode (always written, even for an empty script)
-│   ├── key<N>-release.txt     on-release source (written only if non-empty)
+│   ├── key<N>-release.txt     on-release source (written only if not blank; whitespace/newlines only counts as empty, B48)
 │   ├── key<N>-release.dsb     compiled on-release bytecode (written if binary_array_on_release is not None)
 │   └── state.sps              written by firmware (UNCERTAIN, no code here writes it); the sync adds delete ops for it (see 7)
 └── profile<k>_<name>/         legacy naming, read only when profile_info.txt is absent
@@ -143,7 +143,7 @@ The UI's `key_button_list` is built in the same order, so its list position equa
 
 - **With `profile_info.txt`** (`read_profile_order_file`, 141-159, then `build_profile_with_pfinfo_txt`, 161-178):
   - Each line `"<int> <name>"`; unparsable lines skipped.
-  - Lines with `n >= MAX_PROFILE_COUNT (64)` skipped (152). Save writes `index+1` (1..64) (`duckypad_config.py:929`), so a 64th profile is dropped on reload (bug).
+  - Lines with `n > MAX_PROFILE_COUNT (64)` skipped (155). Save writes `index+1` (1..64) (`profile_store._write_profile_info`), so all 64 profiles reload (B3, fixed in step 2; it used to skip `n >= 64` and drop the 64th).
   - Stored in a dict keyed by name (duplicates collapse, last number wins), sorted by number.
   - Folder `profile_<name>` must exist; folders not listed are ignored.
 - **Without it** (legacy, 180-191): directories `profile<digit>..._<name>`, sorted by the number, first 64. A directory named exactly `profile` raises `IndexError` on `x[7]` (182).
@@ -220,7 +220,7 @@ In memory everything uses the Pro layout. A 2020's 3 columns map onto Pro column
 
 | Limit | Value | Where |
 |---|---|---|
-| `MAX_PROFILE_COUNT` | 64 (63 survive a round trip, see §3.1). Enforced only by New (`duckypad_config.py:792`); Duplicate and Import do not check | `shared.py:113` |
+| `MAX_PROFILE_COUNT` | 64 (all 64 survive a round trip since the B3 fix, see §3.1). Enforced only by New (`duckypad_config.py:792`); Duplicate and Import do not check | `shared.py:113` |
 | Profile name length | 16 (`clean_input(answer, MAX_PROFILE_NAME_LEN)`) | `shared.py:14`; `duckypad_config.py:805`, 840, 859 |
 | Profile name chars | printable ASCII 32-126, minus `< > : " / \ | ? *`; space runs collapsed; result stripped | `clean_input`, `duckypad_config.py:778-788` |
 | Key label | 2 lines x 7 chars, printable ASCII; line 1 must be non-empty | `shared.py:106`, `get_clean_key_name_2lines` 1677-1689, `key_rename_click` 1691-1708 |
@@ -252,6 +252,6 @@ flowchart TD
     E --> G["sw reset, replace hid_dump with copy of backup"]
 ```
 
-**Data-loss property:** the device is made equal to whatever the app loaded and re-serialized. Anything the loader dropped (64th profile, unparsed config lines, key files without a config line, unlisted profile folders) or the serializer skipped (2020-unmappable slots) is deleted from the device on the next Save. The timestamped backup of the *new* state is kept; the device's previous state is backed up only to the extent it was loaded.
+**Data-loss property:** the device is made equal to whatever the app loaded and re-serialized. Anything the loader dropped (unparsed config lines, key files without a config line, unlisted profile folders) or the serializer skipped (2020-unmappable slots) is deleted from the device on the next Save. The timestamped backup of the *new* state is kept; the device's previous state is backed up only to the extent it was loaded.
 
 2020 caveat: `dump_sd` appends `('', 'profile_info.txt', 'user_header.txt')` to the MD5-miss list but only reads `item[1]`, so `user_header.txt` is never explicitly fetched (`dp20_dumpsd.py:125-132`). If the firmware walk does not deliver it either (UNCERTAIN), the header loads empty and the next Save deletes it from the SD card.

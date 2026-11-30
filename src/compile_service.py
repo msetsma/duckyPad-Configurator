@@ -6,6 +6,7 @@ exactly as before; the known quirks of this call sequence are kept on purpose
 and tagged with their docs/tech-debt.md IDs.
 """
 
+import copy
 from collections.abc import Mapping, Sequence
 from typing import Protocol
 
@@ -14,6 +15,7 @@ import dsvm_preprocessor
 from domain_errors import CompileError, ScriptTooLargeError
 from dsvm_common import MAX_BIN_SIZE, compile_result, make_list_of_ds_line_obj_from_str_listing
 from duck_objs import dp_global_settings, dp_key, dp_profile
+from script_text import is_blank_script
 from shared import make_final_script, stdlib_source_tag_NO_SPACE, user_header_source_tag_NO_SPACE
 
 
@@ -53,7 +55,10 @@ def _save_line_objs(script: str, flags: KeyFlags) -> list[object]:
 
 
 def _compile_line_objs(line_objs: list[object], import_dict: ImportDict) -> compile_result:
-    return dsvm_make_bytecode.make_dsb_with_exception(line_objs, import_name_to_line_obj_dict=import_dict)
+    # B2 (fixed): the compiler mutates the imported line objects in place
+    # (flip_import_line_number, run_all), so every compile gets its own deep copy.
+    fresh_imports = copy.deepcopy(dict(import_dict))
+    return dsvm_make_bytecode.make_dsb_with_exception(line_objs, import_name_to_line_obj_dict=fresh_imports)
 
 
 def compile_save_listing(script: str, flags: KeyFlags, import_dict: ImportDict) -> compile_result:
@@ -71,18 +76,20 @@ def compile_key(this_key: dp_key, setting: dp_global_settings) -> bytes:
     """Compile a key's press (and release) script into ``binary_array`` (``_on_release``).
 
     Returns the press bytecode. The key object is updated in place because Save
-    writes the bytecode from it and B5 depends on the stale release bytecode
-    staying on the model.
+    writes the bytecode from it; a blank release script sets
+    ``binary_array_on_release`` to None (B5, B48).
     """
     # Same order as the GUI: press line objects first, then the import dict.
     press_objs = _save_line_objs(this_key.script, this_key)
-    # B2: one import dict is shared by the press and the release compile.
+    # B2 (fixed): built once per key; each compile works on its own deep copy.
     import_dict = build_import_dict(setting)
     press = _require_success(_compile_line_objs(press_objs, import_dict))
     this_key.binary_array = press
-    # B48: a release script of only newlines is not empty here.
-    # B5: binary_array_on_release is only ever assigned, never reset.
-    if len(this_key.script_on_release.lstrip(' \t')) > 0:
+    # B48: a whitespace/newline-only release script is empty.
+    # B5: an empty release script resets the bytecode, so no stale .dsb is written.
+    if is_blank_script(this_key.script_on_release):
+        this_key.binary_array_on_release = None
+    else:
         release = compile_save_listing(this_key.script_on_release, this_key, import_dict)
         this_key.binary_array_on_release = _require_success(release)
     return press

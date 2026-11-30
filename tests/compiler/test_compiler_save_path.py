@@ -1,7 +1,7 @@
 """Characterization of the GUI compile paths beyond single scripts.
 
 Covers what only shows up in how `duckypad_config.py` drives the compiler:
-per-key flags, the shared press/release import dict (B2), the phantom release
+per-key flags, the per-compile import dict copy (B2, fixed), the phantom release
 script (B48), stale error lines (B28), empty headers and the header editor.
 Goldens live in tests/fixtures/compiler/save_path/.
 """
@@ -9,6 +9,8 @@ Goldens live in tests/fixtures/compiler/save_path/.
 import pytest
 from compiler.compiler_goldens import COMPILER_FIXTURES, assert_golden
 from compiler.compiler_harness import (
+    DEFAULT_STDLIB_LINES,
+    SAVE_ERROR_MESSAGE,
     KeyFlags,
     check_syntax_compile,
     describe_result,
@@ -27,6 +29,7 @@ pytestmark = pytest.mark.usefixtures('fresh_compiler_state')
 GOLDENS_DIR = COMPILER_FIXTURES / 'save_path'
 HEADER_LINES = read_header_lines(COMPILER_FIXTURES / 'user_header.txt')
 STDLIB_KEY_SCRIPT = 'USE_STDLIB\nMEMSET(0xF100, 0, 4)\n'
+STDLIB_RELEASE_SCRIPT = 'USE_STDLIB\nMEMSET(0xF200, 7, 8)\n'
 GLOBAL_HEADER = ['VAR g = 1', 'FUN read_g()', '    RETURN g', 'END_FUN']
 
 
@@ -61,17 +64,36 @@ def test_save_strips_leading_whitespace_of_first_line_only() -> None:
     assert_golden(GOLDENS_DIR / 'leading_whitespace.json', data)
 
 
-def test_b2_shared_import_dict_breaks_release_compile() -> None:
-    # B2: compile_all_scripts reuses one import dict for press and release; the
-    # second compile sees mutated import lines and fails. Fixing B2 changes this golden.
+def test_b2_release_compiles_with_its_own_import_dict() -> None:
+    # B2 (fixed): every compile gets a fresh copy of the import dict, so the
+    # release compile no longer sees import lines the press compile mutated.
     data = {
         'stdlib_memset': save_compile_key(STDLIB_KEY_SCRIPT, STDLIB_KEY_SCRIPT, HEADER_LINES),
         'header_global': save_compile_key('USE_UH\nread_g()\n', 'USE_UH\nread_g()\n', GLOBAL_HEADER),
     }
     assert_golden(GOLDENS_DIR / 'b2_shared_import_dict.json', data)
-    release = data['stdlib_memset']['release']
-    assert isinstance(release, dict)
-    assert release.get('is_success') is not True
+    for outcome in data.values():
+        release = outcome['release']
+        assert isinstance(release, dict)
+        assert release.get('is_success') is True
+        assert release == outcome['press']
+
+
+@pytest.mark.parametrize(
+    ('press', 'release', 'header'),
+    [
+        (STDLIB_KEY_SCRIPT, STDLIB_RELEASE_SCRIPT, HEADER_LINES),
+        ('USE_UH\nread_g()\n', 'USE_UH\nSTRING $g\nread_g()\n', GLOBAL_HEADER),
+    ],
+    ids=['stdlib', 'user_header'],
+)
+def test_b2_release_compile_equals_compiling_it_alone(press: str, release: str, header: list[str]) -> None:
+    # B2 (fixed): a key's release compile equals compiling the release script on its own.
+    key = save_compile_key(press, release, header)
+    assert key['press'] == save_compile_one(press, header)
+    alone = save_compile_one(release, header)
+    assert alone['is_success'] is True
+    assert key['release'] == alone
 
 
 def test_b2_fresh_dict_release_compiles() -> None:
@@ -83,12 +105,10 @@ def test_b2_fresh_dict_release_compiles() -> None:
 
 
 def test_b48_newline_only_release_script() -> None:
-    # B48: a release script of "\n" passes the emptiness test and compiles to a 4-byte image.
+    # B48 (fixed): a release script of "\n" counts as empty and is not compiled.
     data = save_compile_key('STRING press\n', '\n', HEADER_LINES)
     assert_golden(GOLDENS_DIR / 'b48_newline_release.json', data)
-    release = data['release']
-    assert isinstance(release, dict)
-    assert release['dsb_hex'] == 'ff02000b'
+    assert data['release'] is None
 
 
 def test_b28_stale_error_line_after_previous_compile() -> None:
@@ -112,15 +132,32 @@ def test_empty_and_comment_only_headers() -> None:
     assert_golden(GOLDENS_DIR / 'header_edge_cases.json', data)
 
 
-def test_broken_header_crashes_import_dict_build() -> None:
-    # B53: preprocess_import_str_dict reads rdict['define_dict'],
-    # which run_all only sets on success, so ANY header (or stdlib) that fails
-    # preprocessing raises KeyError instead of falling back to the raw lines as
-    # its code intends. Every compile (live check and Save) then raises.
-    with pytest.raises(KeyError, match='define_dict'):
-        check_syntax_compile('STRING x\n', ['IF 1'])
-    with pytest.raises(KeyError, match='define_dict'):
-        save_compile_one('STRING x\n', ['IF 1'])
+BROKEN_HEADER = ['IF 1']
+
+
+@pytest.mark.parametrize('broken', ['header', 'stdlib'])
+def test_broken_import_does_not_break_other_scripts(broken: str) -> None:
+    # B53 (fixed): a header or stdlib that fails preprocessing used to raise
+    # KeyError('define_dict') for every compile. Scripts that do not import it compile.
+    header = BROKEN_HEADER if broken == 'header' else HEADER_LINES
+    stdlib = BROKEN_HEADER if broken == 'stdlib' else DEFAULT_STDLIB_LINES
+    assert check_syntax_compile('STRING x\n', header, stdlib).is_success is True
+    assert save_compile_one('STRING x\n', header, stdlib_lines=stdlib)['is_success'] is True
+
+
+@pytest.mark.parametrize(('broken', 'script'), [('header', 'USE_UH\nSTRING x\n'), ('stdlib', 'USE_STDLIB\nSTRING x\n')])
+def test_broken_import_is_reported_by_scripts_that_use_it(broken: str, script: str) -> None:
+    # B53 (fixed): the raw import lines are inlined, so the key compile fails on an
+    # import (negative) line number: the live check shows "Errors in USE_UH",
+    # Save shows its compile-failed dialog.
+    header = BROKEN_HEADER if broken == 'header' else HEADER_LINES
+    stdlib = BROKEN_HEADER if broken == 'stdlib' else DEFAULT_STDLIB_LINES
+    live = check_syntax_compile(script, header, stdlib)
+    assert live.is_success is False
+    assert live.error_line_number_starting_from_1 < 0
+    saved = save_compile_one(script, header, stdlib_lines=stdlib)
+    assert saved['is_success'] is False
+    assert saved['gui_message'] == SAVE_ERROR_MESSAGE
 
 
 def test_header_editor_compile() -> None:

@@ -9,8 +9,9 @@ for line (as of commit e8d5d58):
   raw `script.split('\\n')`, a fresh import dict, `make_dsb_no_exception`.
 - `save_compile_one` / `save_compile_key` run `compile_service.compile_save_listing`
   (`script.lstrip(' \\t').split('\\n')`, `make_final_script`,
-  `make_dsb_with_exception`); `save_compile_key` shares ONE import dict between
-  the on-press and on-release compiles, like `compile_service.compile_key` (B2).
+  `make_dsb_with_exception`); `save_compile_key` builds ONE import dict for the
+  on-press and on-release compiles, like `compile_service.compile_key`; each compile
+  deep-copies it (B2, fixed).
 - `header_editor_compile` mirrors `check_user_header_syntax` (~1268-1290).
 
 The import dict comes from `compile_service.build_import_dict`
@@ -31,6 +32,7 @@ import ds_stdlib
 import dsvm_make_bytecode
 from dsvm_common import compile_result, make_list_of_ds_line_obj_from_str_listing
 from duck_objs import dp_global_settings
+from script_text import is_blank_script
 from shared import user_header_source_tag_NO_SPACE
 
 
@@ -137,13 +139,14 @@ def save_compile_one(
 
 
 def save_compile_key(press: str, release: str, header_lines: Sequence[str], flags: KeyFlags = NO_FLAGS) -> JsonDict:
-    """Compile a key's press and release scripts sharing one import dict (B2)."""
+    """Compile a key's press and release scripts from one import dict, copied per compile (B2)."""
     import_dict = build_import_dict(header_lines)
     press_outcome = _save_compile_with_dict(press, flags, import_dict)
     outcome: JsonDict = {'press': press_outcome, 'release': None}
     if press_outcome.get('is_success') is not True:
         return outcome
-    if len(release.lstrip(' \t')) > 0:
+    # B48: a whitespace/newline-only release script is not compiled.
+    if not is_blank_script(release):
         outcome['release'] = _save_compile_with_dict(release, flags, import_dict)
     return outcome
 

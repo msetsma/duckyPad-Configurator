@@ -2,5 +2,6 @@
   "/profiles/1/keys/1/name: None -> 'None'",
   "/profiles/1/keys/2/name: None -> 'None'",
   "/profiles/1/keys/3/name: None -> 'None'",
-  "/profiles/1/keys/4/name: None -> 'None'"
+  "/profiles/1/keys/4/name: None -> 'None'",
+  "/profiles/1/keys/5/script_on_release: '   ' -> ''"
 ]

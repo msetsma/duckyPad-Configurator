@@ -1,13 +1,13 @@
 # Tests
 
-Characterization tests: they lock the app's **current** behaviour byte for byte, known bugs included, so the code can be refactored safely. A failing test means behaviour changed. They do not say the behaviour is right; the bugs they record are listed in [`docs/tech-debt.md`](../docs/tech-debt.md) and tagged with their IDs (B1..B54) in the tests and at their location in `src/`.
+Characterization tests: they lock the app's **current** behaviour byte for byte, known bugs included, so the code can be refactored safely. A failing test means behaviour changed. They do not say the behaviour is right; the bugs they record are listed in [`docs/tech-debt.md`](../docs/tech-debt.md) and tagged with their IDs (B1..B54) in the tests and at their location in `src/`. Bugs fixed in step 2 (B1, B2, B3, B5, B7, B17, B20 in part, B23, B25, B48, B53) are locked in their fixed form: their tests and goldens record the corrected behaviour.
 
 ## Running
 
 From the repo root, with the repo venv (`.venv/Scripts/python` on Windows, `.venv/bin/python` elsewhere):
 
 ```sh
-pip install -r src/requirements-dev.txt   # plus: pip install pywin32 (Windows)
+pip install -r src/requirements-dev.txt   # pulls pywin32 on Windows only
 python -m pytest -q -p no:cacheprovider
 ```
 
@@ -17,12 +17,14 @@ python -m pytest -q -p no:cacheprovider
 
 | Folder | What it locks | How |
 |---|---|---|
-| `compiler/` | duckyScript -> `.dsb` bytes for 159 scripts, error messages and lines, compiler ABI tables (opcodes, key names, memory map, reserved vars), the Save compile path (`compile_service`), the live-check and header-editor call sequences, size limits | `compiler_harness.py` drives the compiler the way the GUI does; `compiler_goldens.py` compares with JSON goldens |
-| `profile/` | Profile load from fixture SD trees, `config.txt` / `profile_info.txt` save output, load -> save round trips, zip import/export, hand-built edge cases that reach the bug and error paths (B2, B3, B5, B6, B12, B38, B48, B50) with their dialog texts, name cleaning and key-slot tables, the GUI's save/import/export glue | Real `profile_store` / `compile_service` / `profile_transfer` / `key_layout`, driven the way the GUI does by `profile_services.py`, checked against goldens; `gui_glue_extract.py` lifts the GUI glue out of `src/duckypad_config.py` with `ast`, runs it with Tk stubs and checks it against the same goldens (`test_profile_scenarios.py`) |
+| `compiler/` | duckyScript -> `.dsb` bytes for 160 scripts, error messages and lines, compiler ABI tables (opcodes, key names, memory map, reserved vars), the Save compile path (`compile_service`), the live-check and header-editor call sequences, size limits | `compiler_harness.py` drives the compiler the way the GUI does; `compiler_goldens.py` compares with JSON goldens |
+| `profile/` | Profile load from fixture SD trees, `config.txt` / `profile_info.txt` save output, load -> save round trips, zip import/export, hand-built edge cases that reach the bug and error paths (B2, B3, B5, B6, B12, B38, B48, B50; B2, B3, B5 and B48 fixed in step 2) with their dialog texts, name cleaning and key-slot tables, the GUI's save/import/export glue | Real `profile_store` / `compile_service` / `profile_transfer` / `key_layout`, driven the way the GUI does by `profile_services.py`, checked against goldens; `gui_glue_extract.py` lifts the GUI glue out of `src/duckypad_config.py` with `ast`, runs it with Tk stubs and checks it against the same goldens (`test_profile_scenarios.py`) |
 | `sync/` | Sync op plans for pairs of trees, the trees after an MSC/local sync, HID sync transcripts | `sync_plan`, `sync_exec`, `file_sync` on temp-dir trees; `sync_helpers.py` serializes ops and trees |
 | `device/` | HID enumeration, info query, RTC sync, reset/MSC reboot, file ops packet by packet, 2020 SD dump, MD5 cache, drive find/eject per OS | `fake_hid.py` replaces `hid.enumerate` / `hid.device` with an in-memory bus and a scripted firmware (firmware replies are modelled; UNCERTAIN choices are noted in the code) |
 | `services/` | Update checks, stdlib ensure/fetch/load, `shared` helpers and URL openers, `dp_global_settings` | `fakes.py` records calls to `urlopen` / `requests.get`; nothing touches the network |
 | `test_smoke.py` | Every non-GUI app module (legacy, S2 services, S3 device/sync) imports cleanly in the sandbox, and app data is sandboxed | `importlib.import_module` per module |
+| `test_requirements.py` | `src/requirements.txt` lists `pywin32` with a Windows-only marker (B23) and no other platform markers | `packaging.requirements` parses the file and evaluates the markers per platform |
+| `test_release_version.py` | `THIS_VERSION_NUMBER` equals the last changelog entry, `src/duckypad_config.py` has no merge-conflict markers, and the build scripts' version scrape returns the constant (B25) | `ast` on the source text (the GUI module is never imported); the scrape rule is checked to match the one in `_build_windows.py`, `_build_mac_pyinstaller.py`, `_zip_source.py` |
 
 ## Goldens
 

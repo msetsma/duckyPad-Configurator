@@ -2,7 +2,7 @@
 
 All handlers live in `src/duckypad_config.py` unless another file is named. Bare numbers are line numbers in that file. In §1, §2 (heading), §3, §5, §6, §7, §8 and the §10 table they are current for branch `refactor/extract-core` (after refactor steps S1-S3); the remaining bare numbers (§2 error list, §4 edit table and editor gotchas, §9) still cite commit `e8d5d58` and do not match the current file (S1 added about 60 lines at the top, S2/S3 removed about 190 lines from the middle). Everything runs on the Tk main thread.
 
-Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compile_service` (compile), `profile_store` (load, save, backup name), `profile_transfer` (zip import/export), `key_layout` (2020 <-> Pro slots), `sync_plan` / `sync_exec` / `file_sync` (sync) and `progress_report` (progress callback). See [architecture.md](architecture.md) §1-2.
+Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compile_service` (compile), `profile_store` (load, save, backup name), `profile_transfer` (zip import/export), `key_layout` (2020 <-> Pro slots), `sync_plan` / `sync_exec` / `file_sync` (sync) `progress_report` (progress callback) and `connect_prompts` (failed-scan dialog text). See [architecture.md](architecture.md) §1-2.
 
 ## 1. Launch
 
@@ -10,7 +10,7 @@ Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compi
 |---|---|---|---|
 | 1 | `shared.py:3-4` | `os.environ["SSL_CERT_FILE"] = certifi.where()` | - |
 | 2 | `shared.py:12` | Prints "NOTE TO MYSELF: Don't forget to include latest DSVM compiler! Copy and replace." | - |
-| 3 | 260-267 | `THIS_VERSION_NUMBER = '4.0.2'` (the changelog above it already lists 4.0.3); firmware window `3.0.0`-`3.10.0` for both models | - |
+| 3 | 260-267 | `THIS_VERSION_NUMBER = '4.0.3'` (matches the last changelog entry since B25; was `'4.0.2'`); firmware window `3.0.0`-`3.10.0` for both models | - |
 | 4 | 269-271 | Read `DUCKYPAD_UI_SCALE` (float, default 1), `DUCKYPAD_MS_MOUNTPOINT` (default None), `DUCKYPAD_MS_TIMEOUT` (int, default 20 s) | bad value raises |
 | 5 | 273 | `this_global_setting = duck_objs.dp_global_settings()` | - |
 | 6 | 278-288 | `darkdetect.isDark()` picks 3 theme colours (once; no live switching) | - |
@@ -18,8 +18,8 @@ Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compi
 | 8 | 309 | `ds_stdlib.ensure_dpds_stdlib(ext_lib_path)` writes the built-in fallback stdlib as `dpds_stdlib_<now>.txt` if no `dpds_stdlib*.txt` exists (`ds_stdlib.py:57-71`) | uncaught |
 | 9 | 310 | `ds_stdlib.fetch_update`: **blocking `requests.get`, timeout 30 s** (`ds_stdlib.py:146`), skipped if newest cached file < 12 h old (`STDLIB_CHECK_INTERVAL_HOURS`, `ds_stdlib.py:114,140-143`). On a fresh install the fallback file from step 8 is timestamped "now", so the first download happens only 12 h later (or via "Fetch Latest") | swallowed (`ds_stdlib.py:166-169`), result ignored |
 | 10 | 311 | Load newest stdlib into `this_global_setting.stdlib_line_list` | falls back to built-in (`ds_stdlib.py:98-100`) |
-| 11 | 951-1991 | `Tk()`, title `duckyPad Configurator v4.0.2`, fixed 1070x605 (x scale), widgets placed with `.place()`, editing widgets `DISABLED` (Connect, Backups and the resource links are enabled) | - |
-| 12 | 1790-1800 | `check_update.get_pc_app_update_status('4.0.2')`: GitHub releases API via `urllib.request.urlopen`, timeout 2 s (`check_update.py:17-25`). Result 1 -> orange "Update available! Click me!" | swallowed -> "Unknown" |
+| 11 | 951-1991 | `Tk()`, title `duckyPad Configurator v4.0.3`, fixed 1070x605 (x scale), widgets placed with `.place()`, editing widgets `DISABLED` (Connect, Backups and the resource links are enabled) | - |
+| 12 | 1790-1800 | `check_update.get_pc_app_update_status('4.0.3')`: GitHub releases API via `urllib.request.urlopen`, timeout 2 s (`check_update.py:17-25`). Result 1 -> orange "Update available! Click me!" | swallowed -> "Unknown" |
 | 13 | 1995-2001 | Start 500 ms `repeat_func` timer (live syntax check + header-button colour) | - |
 | 14 | 2010 | `root.mainloop()` | - |
 
@@ -42,7 +42,7 @@ sequenceDiagram
     HC->>DP: info query (64-byte report, byte0 = 5, byte2 = 0)
     DP-->>HC: status byte2, fw bytes 3-5, model byte6, serial bytes 7-10
     alt None (exception)
-        C->>U: macOS: permissions dialog / Linux: "run me in sudo" / Windows: nothing
+        C->>U: macOS: permissions dialog / Linux: "run me in sudo" / Windows: "couldn't talk to it" (B17 fixed)
     else [] (no device)
         C->>U: "duckyPad not found!" tips, OK -> select_root_folder()
     else 2 or more
@@ -77,10 +77,10 @@ sequenceDiagram
 
 Error and edge handling:
 
-- **Windows scan exception** (`None`): no branch, Connect silently does nothing (548-558).
+- **Windows scan exception** (`None`): until step 2 there was no branch and Connect silently did nothing (B17). Now `connect_prompts.scan_failed_text` gives Windows (and any non-mac, non-Linux platform) an OK/Cancel dialog with hints; OK selects a local folder.
 - **BUSY/ERROR info reply**: any reply whose status byte 2 is not `HID_RESPONSE_OK` is dropped from the list silently (`hid_common.py:56-57`), so the user sees "not found".
 - **Firmware too low / too high**: dialog offering the firmware guide or an app update; Connect then aborts. Unknown model returns `FW_UNKNOWN` with no message and Connect aborts silently (`is_dp_fw_valid`, 516-536; `dpp_is_fw_compatible`, 538-542).
-- **Firmware update label**: `print_fw_update_label` (367-379) calls `check_update.get_firmware_update_status` (Pro: 2 s timeout; **2020: no timeout**, `check_update.py:49`, can freeze the UI). It runs before the version-window check.
+- **Firmware update label**: `print_fw_update_label` (367-379) calls `check_update.get_firmware_update_status` (2 s timeout for both models, `check_update.UPDATE_CHECK_TIMEOUT_S` for the 2020 check; the 2020 check had no timeout and could freeze the UI until step 2, B20; a timeout shows "Firmware: Unknown"). It runs before the version-window check.
 - **Pro MSC label**: `DP{hid_msg[6]}_{hid_msg[9]:02X}{hid_msg[10]:02X}` (446), i.e. model number plus the low 16 bits of the serial; `DUCKYPAD_MS_MOUNTPOINT` replaces it. Windows matches it as a case-insensitive substring of the volume label of removable FAT drives; macOS/Linux match it as a substring of the mount point (`hid_op.py:35-54`).
 - **RTC sync / `dump_sd` exceptions**: not caught; traceback on console. By then `ui_reset()` (578) has disabled the edit buttons and hidden the profile list, while `THIS_DUCKYPAD.device_type` / `info_dict` already describe the new device and `dp_root_folder_path` / `profile_list` still describe the old one.
 - **Cancel or failure before `ui_reset()`** (no device / permission dialog cancelled, select modal closed, firmware rejected): `THIS_DUCKYPAD` was already reset to `unknown`/`local_dir`, but the old profiles stay loaded and Save stays enabled. A Save then uses the **2020 layout** (`get_appropriate_key_index` treats anything not `dp24` as 2020, 868-871), names the backup `duckyPad_backup_...`, and syncs as `local_dir` (filesystem copy) into the old root path. If that is still a mounted Pro drive, Pro-only keys (column 4, encoders, expansion) are deleted from it. Failures after `ui_reset()` (MSC timeout, "Empty HID response!") leave Save disabled.
@@ -129,7 +129,7 @@ Consequences:
 | Behaviour | Where | Effect |
 |---|---|---|
 | Viewing a key rewrites its script | `key_button_click` loads `script.lstrip(" \t").rstrip('\r\n')` (1074-1077, 1102-1103); the event then stores `get(1.0, END).lstrip(" \t")` (1813-1817) | Clicking a key normalises its stored script: leading spaces/tabs on line 1 are removed, all trailing newlines become exactly one `\n` (Tk always appends one). The file content (and MD5) can change on the next Save although the user typed nothing |
-| **Phantom on-release script** | `on_release_rb_click` (1844-1854) clears the box and inserts the (empty) release text while the radio is already 1 | For a key with no release script, merely clicking "On Release" sets `script_on_release = "\n"`. The radio label still looks "empty" (green only when `len > 1`, 1104-1107, 1809-1812), but `compile_all_scripts` tests `len(script_on_release.lstrip(" \t")) > 0` (900), which is true for `"\n"`. Save then writes `key<N>-release.txt` (one newline, 988-994) and a 4-byte `key<N>-release.dsb` = `ff 02 00 0b` (VMVER 2, HALT; compiled and checked in this audit). What the firmware does with an empty release script is UNCERTAIN. See tech-debt B48 |
+| **Phantom on-release script** (fixed in step 2, see tech-debt B48) | `on_release_rb_click` (1844-1854) clears the box and inserts the (empty) release text while the radio is already 1 | For a key with no release script, merely clicking "On Release" sets `script_on_release = "\n"`. The radio label still looks "empty" (green only when `len > 1`, 1104-1107, 1809-1812), but `compile_all_scripts` tests `len(script_on_release.lstrip(" \t")) > 0` (900), which is true for `"\n"`. Save then writes `key<N>-release.txt` (one newline, 988-994) and a 4-byte `key<N>-release.dsb` = `ff 02 00 0b` (VMVER 2, HALT; compiled and checked in this audit). What the firmware does with an empty release script is UNCERTAIN. See tech-debt B48 |
 | Compile strips line 1 too | `compile_all_scripts` compiles `script.lstrip(" \t").split('\n')` (892, 901); `check_syntax` compiles the raw `script.split('\n')` (1870-1872) | Same line numbering (only spaces/tabs are stripped), so error lines still match |
 
 ```mermaid
@@ -142,7 +142,7 @@ sequenceDiagram
     RB->>TX: delete(1.0, end), insert(script_on_release = "")
     TX-->>TX: <<Modified>> queued
     TX->>K: script_textbox_modified: script_on_release = get(1.0, END) = "\n"
-    Note over K: Save: len("\n".lstrip(" \t")) > 0, so key<N>-release.txt + .dsb are written
+    Note over K: Before step 2, Save treated "\n" as non-empty and wrote key<N>-release.txt + .dsb. Now the handler stores "" and Save treats a blank script as empty (B48)
 ```
 
 Other editor details not covered above:
@@ -162,9 +162,9 @@ Other editor details not covered above:
 - Triggers: key click, every 500 ms tick of `repeat_func` once 0.75 s have passed since the last script edit, and `force=True` after closing the header editor.
 - Checks only the script currently shown (press or release, per the radio).
 - Skips if the text equals `last_check_syntax_listing`.
-- Builds a fresh import dict each time (`compile_service.build_import_dict`, 1762), compiles with `make_dsb_no_exception`. If the user header or stdlib itself fails preprocessing, building the dict raises `KeyError: 'define_dict'` (tech-debt B53), so the check raises instead of showing an error.
+- Builds a fresh import dict each time (`compile_service.build_import_dict`, 1762), compiles with `make_dsb_no_exception`. If the user header or stdlib itself fails preprocessing, the dict keeps that import's own lines (B53, fixed in step 2): a script that does not import it compiles, and a script that does fails on an import (negative) line number, shown as "Errors in USE_UH".
 - Error: highlights the line yellow and shows the message in red; negative line -> "Errors in USE_UH\nClick \"Edit Headers\" Button.".
-- Differences from the save compile: the live check does **not** prepend `$_ALLOW_ABORT`/`$_DONT_REPEAT`, and for a release script it uses a fresh import dict, whereas Save reuses the press script's dict (which the first compile mutated). So "Code seems OK" does not guarantee Save will compile (see tech-debt B2).
+- Differences from the save compile: the live check does **not** prepend `$_ALLOW_ABORT`/`$_DONT_REPEAT`. Both use a fresh import dict for every compile (Save deep-copies it per compile since the B2 fix in step 2).
 
 ## 6. Save (`save_click`, 915-937)
 
@@ -204,7 +204,7 @@ Since refactor step S2 the logic below lives in Tk-free modules: §6.1 in `compi
 
 ### 6.1 `compile_all_scripts` (`compile_service.py:105-117`; was GUI 886-915 at `e8d5d58`)
 
-For each key: `make_final_script` (`shared.py:72-79`, prepends flag lines), build `ds_line`s, build an import dict for this key, compile press with `make_dsb_with_exception`; if the release script is non-empty, compile it **with the same import dict**; check sizes against `MAX_BIN_SIZE` (`>=`, `dsvm_common.py:575`). When a compile returns `is_success == False` (preprocessor or Python-syntax errors), the code raises `CompileError` with the same text as the old `ValueError("Compile failed")`, so the message box loses the real error and line. Exceptions raised inside the compiler itself (for example `compile_to_bin`'s "Bin size too large!", `dsvm_make_bytecode.py:568-569`) keep their own text. `binary_array_on_release` is never cleared when the release script becomes empty.
+For each key: `make_final_script` (`shared.py:72-79`, prepends flag lines), build `ds_line`s, build an import dict for this key, compile press with `make_dsb_with_exception`; if the release script is not blank (`script_text.is_blank_script`: whitespace/newlines only counts as empty), compile it **with the same import dict**, else set `binary_array_on_release = None` (B5, B48, fixed in step 2); check sizes against `MAX_BIN_SIZE` (`>=`, `dsvm_common.py:575`). When a compile returns `is_success == False` (preprocessor or Python-syntax errors), the code raises `CompileError` with the same text as the old `ValueError("Compile failed")`, so the message box loses the real error and line. Exceptions raised inside the compiler itself (for example `compile_to_bin`'s "Bin size too large!", `dsvm_make_bytecode.py:568-569`) keep their own text.
 
 ### 6.2 `save_everything(save_path, dp_obj)` (GUI 895-910; body in `profile_store.write_profile_tree`, was GUI 917-1022 at `e8d5d58`)
 
@@ -212,7 +212,7 @@ For each key: `make_final_script` (`shared.py:72-79`, prepends flag lines), buil
 2. Status "Saving...". `profile_store.validate_data_objs` (`profile_store.py:140`): rewrite every `profile.path` to `save_path/profile_<name>`, None scripts -> `""`, `key.index = slot + 1`.
 3. `profile_info.txt`: `"{i+1} {name}"` per profile.
 4. `user_header.txt`: written, or deleted if the header list is empty.
-5. Per profile: `os.mkdir` (duplicate name -> `FileExistsError` -> "Save Failed"), 50 ms sleep, `config.txt` (`z`/`x`/`ab`/`dr` lines, `BG_COLOR`, optional `KEYDOWN_COLOR`, `DIM_UNUSED_KEYS 0`, `IS_LANDSCAPE 1`, `UPPER_HS 1`, `LOWER_HS 1`), then per key: `keyN.txt` (always, even if empty), `keyN-release.txt` (only if the release script is non-empty), `keyN.dsb` (always), `keyN-release.dsb` (whenever `binary_array_on_release` is not None, so it can be stale), and `SWCOLOR_N` lines. Key file number N comes from `get_appropriate_key_index`; keys with no 2020 mapping are skipped silently when the target is not a Pro.
+5. Per profile: `os.mkdir` (duplicate name -> `FileExistsError` -> "Save Failed"), 50 ms sleep, `config.txt` (`z`/`x`/`ab`/`dr` lines, `BG_COLOR`, optional `KEYDOWN_COLOR`, `DIM_UNUSED_KEYS 0`, `IS_LANDSCAPE 1`, `UPPER_HS 1`, `LOWER_HS 1`), then per key: `keyN.txt` (always, even if empty), `keyN-release.txt` (only if the release script is not blank, B48), `keyN.dsb` (always), `keyN-release.dsb` (whenever `binary_array_on_release` is not None; the compile resets it to None for a blank release script, B5), and `SWCOLOR_N` lines. Key file number N comes from `get_appropriate_key_index`; keys with no 2020 mapping are skipped silently when the target is not a Pro.
 6. Status text updated with `root.update()` per file (re-entrancy), through `SaveHooks.status` = the GUI's `_show_save_status` (888).
 7. Exception -> `SaveError` ("Save Failed: ..."), shown by the GUI, which also sets the status to "Save FAILED!" and returns False; the partial backup folder is left behind; `save_click` then shows "Backup save failed".
 

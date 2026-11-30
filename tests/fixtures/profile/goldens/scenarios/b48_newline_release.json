@@ -10,16 +10,6 @@
         "size": 25,
         "text": "z1 K1\nBG_COLOR 84 22 180\n"
       },
-      "profile_P/key1-release.dsb": {
-        "hex": "ff02000b",
-        "sha256": "2ee63cd2ddb0983e30a9b9ce4bd88d2ef58446ddc9172d6b9cfe6b7a4a900d5b",
-        "size": 4
-      },
-      "profile_P/key1-release.txt": {
-        "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
-        "size": 1,
-        "text": "\n"
-      },
       "profile_P/key1.dsb": {
         "hex": "ff0200010800480b6100",
         "sha256": "7caf238b3811ed9143f7d285f36bdb63b0fbed9fef45e4a3337f05eb8b45fe3e",
@@ -55,7 +45,7 @@
           "0": {
             "allow_abort": false,
             "binary_array": "ff0200010800480b6100",
-            "binary_array_on_release": "ff02000b",
+            "binary_array_on_release": null,
             "color": null,
             "dont_repeat": false,
             "index": 1,

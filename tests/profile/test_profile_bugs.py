@@ -15,10 +15,10 @@ from domain_errors import CompileError, SaveError, ScriptTooLargeError
 from dsvm_common import MAX_BIN_SIZE
 from hid_common import DP_MODEL_DUCKYPAD_PRO
 from profile_store import read_user_header, validate_data_objs
+from sync_plan import get_file_sync_ops
 
 
 UNKNOWN_DEVICE = 255
-EMPTY_DSB = 'ff02000b'
 
 
 def _profile(name: str, scripts: dict[int, tuple[str, str]]) -> duck_objs.dp_profile:
@@ -45,14 +45,30 @@ def _files(out: Path) -> dict[str, object]:
     return files
 
 
-def test_b2_shared_import_dict_breaks_release_compile() -> None:
-    """B2: press and release both call a stdlib function with locals; the second compile fails."""
+def _compiled(profile: duck_objs.dp_profile) -> tuple[bytes | None, bytes | None]:
+    compile_all_scripts([profile], make_setting())
+    key = key_at(profile, 0)
+    return key.binary_array, key.binary_array_on_release
+
+
+def test_b2_press_and_release_imports_both_compile() -> None:
+    """B2 (fixed): press and release both call a stdlib function with locals; both compile."""
     script = 'USE_STDLIB\nMEMSET(0, 0, 4)\n'
-    profile = _profile('P', {0: (script, script)})
-    with pytest.raises(CompileError) as info:
-        compile_all_scripts([profile], make_setting())
-    assert str(info.value) == 'ERROR on Profile [P] Key [K1]:\n-------\nUnknown symbol "i" in function "MEMSET()"'
-    assert key_at(profile, 0).binary_array is not None
+    press, release = _compiled(_profile('P', {0: (script, script)}))
+    assert press is not None
+    assert release == press
+
+
+def test_b2_release_compile_equals_compiling_it_alone() -> None:
+    """B2 (fixed): the release bytecode equals compiling that script as a press script on its own."""
+    press_script = 'USE_STDLIB\nMEMSET(0, 0, 4)\n'
+    release_script = 'USE_STDLIB\nMEMSET(8, 1, 2)\n'
+    press, release = _compiled(_profile('P', {0: (press_script, release_script)}))
+    alone, _ = _compiled(_profile('A', {0: (release_script, '')}))
+    assert press is not None
+    assert release is not None
+    assert release == alone
+    assert release != press
 
 
 def test_compile_failure_message() -> None:
@@ -93,47 +109,45 @@ def test_b38_size_limit_boundary() -> None:
     assert str(info.value) == 'Script size too large!\n\nProfile: P\nKey: K1'
 
 
-def test_b5_stale_release_dsb_after_clearing_release_script(tmp_path: Path) -> None:
-    """B5: binary_array_on_release survives clearing the script; the .dsb is still written."""
+def test_b5_clearing_release_script_removes_release_dsb(tmp_path: Path) -> None:
+    """B5 (fixed): clearing the release script drops its bytecode, so no .dsb is written."""
     profile = _profile('P', {0: ('STRING a\n', 'STRING b\n')})
     _save([profile], tmp_path / 'first')
+    assert 'profile_P/key1-release.dsb' in _files(tmp_path / 'first')
     key_at(profile, 0).script_on_release = ''
     _save([profile], tmp_path / 'second')
+    assert key_at(profile, 0).binary_array_on_release is None
     names = sorted(_files(tmp_path / 'second'))
-    assert names == [
-        'profile_P/config.txt',
-        'profile_P/key1-release.dsb',
-        'profile_P/key1.dsb',
-        'profile_P/key1.txt',
-        'profile_info.txt',
-    ]
+    assert names == ['profile_P/config.txt', 'profile_P/key1.dsb', 'profile_P/key1.txt', 'profile_info.txt']
 
 
-def test_b48_newline_only_release_script_is_saved(tmp_path: Path) -> None:
-    """B48: a release script of '\\n' writes key1-release.txt and a 4-byte .dsb."""
-    profile = _profile('P', {0: ('STRING a\n', '\n')})
+@pytest.mark.parametrize('release', ['\n', '\n\n', '\r\n', '   ', ' \t\n  \n'])
+def test_b48_blank_release_script_writes_no_release_files(tmp_path: Path, release: str) -> None:
+    """B48 (fixed): a release script of only whitespace/newlines counts as empty."""
+    profile = _profile('P', {0: ('STRING a\n', release)})
     _save([profile], tmp_path / 'out')
-    files = _files(tmp_path / 'out')
-    assert files['profile_P/key1-release.txt'] == {
-        'sha256': '01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b',
-        'size': 1,
-        'text': '\n',
-    }
-    release_dsb = files['profile_P/key1-release.dsb']
-    assert isinstance(release_dsb, dict)
-    assert release_dsb['hex'] == EMPTY_DSB
+    names = sorted(_files(tmp_path / 'out'))
+    assert names == ['profile_P/config.txt', 'profile_P/key1.dsb', 'profile_P/key1.txt', 'profile_info.txt']
+    assert key_at(profile, 0).binary_array_on_release is None
 
 
-def test_whitespace_only_release_script_writes_txt_but_no_dsb(tmp_path: Path) -> None:
-    """Spaces are stripped before the compile test but not before the write test."""
-    profile = _profile('P', {0: ('', '   ')})
+def test_b5_b48_phantom_release_after_real_release_removes_files(tmp_path: Path) -> None:
+    """B5 + B48: a real release script replaced by the GUI's old phantom newline leaves no release files."""
+    profile = _profile('P', {0: ('STRING a\n', 'STRING b\n')})
+    _save([profile], tmp_path / 'first')
+    key_at(profile, 0).script_on_release = '\n'
+    _save([profile], tmp_path / 'second')
+    files = _files(tmp_path / 'second')
+    assert 'profile_P/key1-release.txt' not in files
+    assert 'profile_P/key1-release.dsb' not in files
+
+
+def test_non_blank_release_script_still_saved(tmp_path: Path) -> None:
+    profile = _profile('P', {0: ('STRING a\n', '\nSTRING b\n')})
     _save([profile], tmp_path / 'out')
     files = _files(tmp_path / 'out')
     assert 'profile_P/key1-release.txt' in files
-    assert 'profile_P/key1-release.dsb' not in files
-    key1_dsb = files['profile_P/key1.dsb']
-    assert isinstance(key1_dsb, dict)
-    assert key1_dsb['hex'] == EMPTY_DSB
+    assert 'profile_P/key1-release.dsb' in files
 
 
 def test_b12_duplicate_names_fail_after_profile_info_is_written(tmp_path: Path) -> None:
@@ -200,17 +214,36 @@ def test_save_into_existing_profile_folder_fails(tmp_path: Path) -> None:
     assert isinstance(info.value.__cause__, FileExistsError)
 
 
-def test_b3_saving_64_profiles_loses_the_last_on_reload(tmp_path: Path) -> None:
-    """B3: save writes '64 p64' to profile_info.txt; the loader then drops p64 (save-side data loss)."""
+def _sixty_four_profiles() -> list[duck_objs.dp_profile]:
+    return [_profile(f'p{n}', {0: ('STRING x\n', '')}) for n in range(1, 65)]
+
+
+def test_b3_saving_64_profiles_keeps_all_on_reload(tmp_path: Path) -> None:
+    """B3 fixed: save writes '64 p64' to profile_info.txt and the loader keeps p64."""
     out = tmp_path / 'out'
-    _save([_profile(f'p{n}', {0: ('STRING x\n', '')}) for n in range(1, 65)], out)
+    _save(_sixty_four_profiles(), out)
     files = _files(out)
     profile_info = files['profile_info.txt']
     assert isinstance(profile_info, dict)
     assert str(profile_info['text']).endswith('63 p63\n64 p64\n')
     assert 'profile_p64/key1.dsb' in files
     reloaded, _ = load_tree(out, is_dir_for_dp24=True)
-    assert [p.name for p in reloaded] == [f'p{n}' for n in range(1, 64)]
+    assert [p.name for p in reloaded] == [f'p{n}' for n in range(1, 65)]
+
+
+def test_b3_load_then_save_64_profiles_plans_no_rmdir(tmp_path: Path) -> None:
+    """B3 fixed: a device with 64 profiles, loaded then saved, syncs with no rmdir (p64 survives)."""
+    device = tmp_path / 'device'
+    _save(_sixty_four_profiles(), device)
+    loaded, _ = load_tree(device, is_dir_for_dp24=True)
+    assert len(loaded) == 64
+    backup = tmp_path / 'backup'
+    _save(loaded, backup)
+    saved_dirs = sorted(p.name for p in backup.iterdir() if p.is_dir())
+    assert saved_dirs == sorted(f'profile_p{n}' for n in range(1, 65))
+    ops = get_file_sync_ops(str(device), str(backup))
+    assert [op.action for op in ops if op.action == op.rmdir] == []
+    assert ops == []
 
 
 def test_profile_name_with_spaces_and_underscores_round_trips(tmp_path: Path) -> None:

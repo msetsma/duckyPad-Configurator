@@ -34,8 +34,7 @@ All scripts use paths relative to the current directory, so run from `src/`.
 py -m venv ..\duckypad-venv
 ..\duckypad-venv\Scripts\Activate.ps1
 cd src
-pip install -r requirements.txt
-pip install pywin32        # required on Windows: hid_op.py imports win32api, not listed in requirements.txt
+pip install -r requirements.txt   # installs pywin32 on Windows only (platform marker)
 python duckypad_config.py
 ```
 
@@ -44,10 +43,10 @@ python duckypad_config.py
 - No admin rights needed on Windows. Linux needs root (or udev rules) for HID; the app tells the user to "run me in sudo". macOS builds run via `sudo ./app`.
 - Environment variables: `DUCKYPAD_UI_SCALE`, `DUCKYPAD_MS_MOUNTPOINT`, `DUCKYPAD_MS_TIMEOUT` (see [architecture.md §5](architecture.md)).
 - User data: `%APPDATA%\dekuNukem\duckypad_config\` (`user_data_dir(appname, appauthor, roaming=True)`, `shared.py:22-28`), with subfolders `profile_backups`, `hid_dump`, `temp_dir`, `dpds_libs`.
-- Startup does blocking network I/O at module import on the main thread, before the Tk main loop: stdlib fetch (`duckypad_config.py:254`, up to 30 s, skipped if a copy younger than 12 h exists) and app update check (`duckypad_config.py:1904`, 2 s timeout). Offline starts can therefore be slow. The firmware check on connect (`duckypad_config.py:369`) has no timeout for duckyPad 2020.
+- Startup does blocking network I/O at module import on the main thread, before the Tk main loop: stdlib fetch (`duckypad_config.py:254`, up to 30 s, skipped if a copy younger than 12 h exists) and app update check (`duckypad_config.py:1904`, 2 s timeout). Offline starts can therefore be slow. The firmware check on connect (`duckypad_config.py:369`) uses a 2 s timeout for both models (the 2020 check had none until step 2, B20).
 - To compile a script without the GUI: `python dsvm_make_bytecode.py myscript.txt out.dsb` (writes `pgmlst*.txt/.py` debug files into the cwd).
 
-## 3. Dependencies (`src/requirements.txt`, all unpinned)
+## 3. Dependencies (`src/requirements.txt`, all unpinned; `requirements-dev.txt` includes it and adds `pytest`)
 
 | Package | Used for | Where |
 |---|---|---|
@@ -58,7 +57,7 @@ python duckypad_config.py
 | `requests` | stdlib download; `_pull_dsvm.py` | `ds_stdlib.py:3`, `resources/_pull_dsvm.py` |
 | `darkdetect` | OS dark mode at startup | `duckypad_config.py:24,222-232` |
 | `certifi` | CA bundle; `SSL_CERT_FILE` set at import so `urllib` works in the frozen app | `shared.py:3-4` |
-| *(missing)* `pywin32` | `win32api.GetVolumeInformation` for the drive label | `hid_op.py:11-12`; removed from requirements in `2a06cdd` |
+| `pywin32` (`; sys_platform == "win32"`, Windows only) | `win32api.GetVolumeInformation` for the drive label | `hid_op.py:11-12`; removed from requirements in `2a06cdd`, restored with a platform marker in step 2 (B23) |
 
 Two HTTP stacks are used: `urllib.request` (`check_update.py`) and `requests` (`ds_stdlib.py`).
 
@@ -66,17 +65,17 @@ Two HTTP stacks are used: `urllib.request` (`check_update.py`) and `requests` (`
 
 ```mermaid
 flowchart TD
-    V["duckypad_config.py<br/>THIS_VERSION_NUMBER = '4.0.2'"] -->|"text scan, split on single quote"| W & M & Z
+    V["duckypad_config.py<br/>THIS_VERSION_NUMBER = '4.0.3'"] -->|"text scan, split on single quote"| W & M & Z
     W["_build_windows.py (win32 only)"] --> W1["clean: __pycache__, build, dist, *.spec, duckypad*.zip"]
     W1 --> W2["PyInstaller duckypad_config.py --icon=_icon.ico --collect-all=certifi<br/>one-folder, console kept"]
-    W2 --> W3["rename dist/duckypad_config -> dist/duckypad_config_4.0.2_win10_x64"]
-    W3 --> W4["zip -> src/duckypad_config_4.0.2_win10_x64.zip"]
+    W2 --> W3["rename dist/duckypad_config -> dist/duckypad_config_4.0.3_win10_x64"]
+    W3 --> W4["zip -> src/duckypad_config_4.0.3_win10_x64.zip"]
     W4 --> W5["clean again (removes dist)"]
     M["_build_mac_pyinstaller.py (darwin only)"] --> M1["PyInstaller --onefile --icon=_icon.icns<br/>name duckypad_config_4_0_2_macOS_ARM"]
     M1 --> M2["rename dist/ to folder duckypad_config_4_0_2_macOS_ARM<br/>add run.sh (sudo ./exe) + README.txt"]
     M2 --> M3["zip duckypad_config_4_0_2_macOS_ARM.zip<br/>then clean (folder is left in src)"]
     Z["_zip_source.py"] --> Z1["rm -fv ./*.zip<br/>(also deletes the Windows/mac build zips)"]
-    Z1 --> Z2["Windows: 7z a duckypad_config_4.0.2_source.zip ./ -x!_* -x!setup.py<br/>other: zip -r ... -x '_*' -x 'setup.py'"]
+    Z1 --> Z2["Windows: 7z a duckypad_config_4.0.3_source.zip ./ -x!_* -x!setup.py<br/>other: zip -r ... -x '_*' -x 'setup.py'"]
     W4 & M3 & Z2 -.manual upload.-> R["GitHub Release on duckyPad/duckyPad-Configurator"]
 ```
 
@@ -92,7 +91,7 @@ Notes:
 
 ## 5. Versioning
 
-- App version: single constant `THIS_VERSION_NUMBER = '4.0.2'` (`src/duckypad_config.py:204`). The changelog is the module docstring (25-202), running 0.13.5 to 4.0.3. **The changelog lists 4.0.3 "Dark mode detect" but the constant was never bumped**, so a build now would be named 4.0.2. A leftover merge-conflict marker `<<<<<<< HEAD` sits in the docstring at line 196 (from merge `4ba535e`); harmless at runtime.
+- App version: single constant `THIS_VERSION_NUMBER = '4.0.3'` (`src/duckypad_config.py:204` at `e8d5d58`). The changelog is the module docstring (25-202), running 0.13.5 to 4.0.3. Until step 2 the constant was still `'4.0.2'` (never bumped for 4.0.3 "Dark mode detect") and a leftover merge-conflict marker `<<<<<<< HEAD` from merge `4ba535e` sat in the docstring; both were fixed in B25, and `tests/test_release_version.py` checks that the constant equals the last changelog entry, that the file has no conflict markers, and that the build scripts' scrape rule returns the constant.
 - Milestones from the changelog: 1.0.0 (2023-02-06, duckyScript 3 public beta), 2.0.0 (2024-11-21, duckyPad Pro), 3.0.0 (undated, unified configurator public beta), 4.0.0 (2025-12-25, DSVM v2), 4.0.1 (2026-01-17, "New HID command format"; the matching commit `083d386` is "new HID RTC set format"), 4.0.2 (2026-01-28, `SSL_CERT_FILE` fix), 4.0.3 (2026-01-30, dark mode).
 - Firmware window: `3.0.0`-`3.10.0` for both models (`duckypad_config.py:208-211`).
 - Bytecode: `DS_VM_VERSION = 2` (`src/dsvm_make_bytecode.py:35`), unused duplicate `DSVM_VERSION = 2` (`src/dsvm_common.py:7`).
@@ -103,7 +102,7 @@ Notes:
 |---|---|---|---|
 | `get_pc_app_update_status(v)` (17-25) | `api.github.com/repos/duckyPad/duckyPad-Configurator/releases/latest` | `versiontuple(tag_name)` | 2 s |
 | `get_firmware_update_status_dpp` (31-44) | `api.github.com/repos/dekuNukem/duckyPad-Pro/contents/firmware?ref=master` | files `DPP_FW_<ver>[_...].bin`, highest version | 2 s |
-| `get_firmware_update_status_dp20` (46-59) | `api.github.com/repos/dekuNukem/duckyPad/contents/firmware?ref=master` | files `duckypad_v<ver>.dfu` | **none** |
+| `get_firmware_update_status_dp20` (46-59) | `api.github.com/repos/dekuNukem/duckyPad/contents/firmware?ref=master` | files `duckypad_v<ver>.dfu` | 2 s (none before step 2, B20) |
 | `get_firmware_update_status(info)` (61-66) | dispatch on `dp_model` | | |
 
 Return 0 = up to date, 1 = update available, 2 = unknown/error (all exceptions). `versiontuple` (9-10) strips `v` from both ends (`str.strip('v')`) and requires all-integer parts, so a tag like `4.1.0-beta` yields "Unknown". Unauthenticated GitHub API: 60 requests/hour per IP.
