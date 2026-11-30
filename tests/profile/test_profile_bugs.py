@@ -45,14 +45,30 @@ def _files(out: Path) -> dict[str, object]:
     return files
 
 
-def test_b2_shared_import_dict_breaks_release_compile() -> None:
-    """B2: press and release both call a stdlib function with locals; the second compile fails."""
+def _compiled(profile: duck_objs.dp_profile) -> tuple[bytes | None, bytes | None]:
+    compile_all_scripts([profile], make_setting())
+    key = key_at(profile, 0)
+    return key.binary_array, key.binary_array_on_release
+
+
+def test_b2_press_and_release_imports_both_compile() -> None:
+    """B2 (fixed): press and release both call a stdlib function with locals; both compile."""
     script = 'USE_STDLIB\nMEMSET(0, 0, 4)\n'
-    profile = _profile('P', {0: (script, script)})
-    with pytest.raises(CompileError) as info:
-        compile_all_scripts([profile], make_setting())
-    assert str(info.value) == 'ERROR on Profile [P] Key [K1]:\n-------\nUnknown symbol "i" in function "MEMSET()"'
-    assert key_at(profile, 0).binary_array is not None
+    press, release = _compiled(_profile('P', {0: (script, script)}))
+    assert press is not None
+    assert release == press
+
+
+def test_b2_release_compile_equals_compiling_it_alone() -> None:
+    """B2 (fixed): the release bytecode equals compiling that script as a press script on its own."""
+    press_script = 'USE_STDLIB\nMEMSET(0, 0, 4)\n'
+    release_script = 'USE_STDLIB\nMEMSET(8, 1, 2)\n'
+    press, release = _compiled(_profile('P', {0: (press_script, release_script)}))
+    alone, _ = _compiled(_profile('A', {0: (release_script, '')}))
+    assert press is not None
+    assert release is not None
+    assert release == alone
+    assert release != press
 
 
 def test_compile_failure_message() -> None:

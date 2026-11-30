@@ -6,6 +6,7 @@ exactly as before; the known quirks of this call sequence are kept on purpose
 and tagged with their docs/tech-debt.md IDs.
 """
 
+import copy
 from collections.abc import Mapping, Sequence
 from typing import Protocol
 
@@ -54,7 +55,10 @@ def _save_line_objs(script: str, flags: KeyFlags) -> list[object]:
 
 
 def _compile_line_objs(line_objs: list[object], import_dict: ImportDict) -> compile_result:
-    return dsvm_make_bytecode.make_dsb_with_exception(line_objs, import_name_to_line_obj_dict=import_dict)
+    # B2 (fixed): the compiler mutates the imported line objects in place
+    # (flip_import_line_number, run_all), so every compile gets its own deep copy.
+    fresh_imports = copy.deepcopy(dict(import_dict))
+    return dsvm_make_bytecode.make_dsb_with_exception(line_objs, import_name_to_line_obj_dict=fresh_imports)
 
 
 def compile_save_listing(script: str, flags: KeyFlags, import_dict: ImportDict) -> compile_result:
@@ -77,7 +81,7 @@ def compile_key(this_key: dp_key, setting: dp_global_settings) -> bytes:
     """
     # Same order as the GUI: press line objects first, then the import dict.
     press_objs = _save_line_objs(this_key.script, this_key)
-    # B2: one import dict is shared by the press and the release compile.
+    # B2 (fixed): built once per key; each compile works on its own deep copy.
     import_dict = build_import_dict(setting)
     press = _require_success(_compile_line_objs(press_objs, import_dict))
     this_key.binary_array = press

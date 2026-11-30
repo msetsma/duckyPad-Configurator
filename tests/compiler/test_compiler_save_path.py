@@ -1,7 +1,7 @@
 """Characterization of the GUI compile paths beyond single scripts.
 
 Covers what only shows up in how `duckypad_config.py` drives the compiler:
-per-key flags, the shared press/release import dict (B2), the phantom release
+per-key flags, the per-compile import dict copy (B2, fixed), the phantom release
 script (B48), stale error lines (B28), empty headers and the header editor.
 Goldens live in tests/fixtures/compiler/save_path/.
 """
@@ -27,6 +27,7 @@ pytestmark = pytest.mark.usefixtures('fresh_compiler_state')
 GOLDENS_DIR = COMPILER_FIXTURES / 'save_path'
 HEADER_LINES = read_header_lines(COMPILER_FIXTURES / 'user_header.txt')
 STDLIB_KEY_SCRIPT = 'USE_STDLIB\nMEMSET(0xF100, 0, 4)\n'
+STDLIB_RELEASE_SCRIPT = 'USE_STDLIB\nMEMSET(0xF200, 7, 8)\n'
 GLOBAL_HEADER = ['VAR g = 1', 'FUN read_g()', '    RETURN g', 'END_FUN']
 
 
@@ -61,17 +62,36 @@ def test_save_strips_leading_whitespace_of_first_line_only() -> None:
     assert_golden(GOLDENS_DIR / 'leading_whitespace.json', data)
 
 
-def test_b2_shared_import_dict_breaks_release_compile() -> None:
-    # B2: compile_all_scripts reuses one import dict for press and release; the
-    # second compile sees mutated import lines and fails. Fixing B2 changes this golden.
+def test_b2_release_compiles_with_its_own_import_dict() -> None:
+    # B2 (fixed): every compile gets a fresh copy of the import dict, so the
+    # release compile no longer sees import lines the press compile mutated.
     data = {
         'stdlib_memset': save_compile_key(STDLIB_KEY_SCRIPT, STDLIB_KEY_SCRIPT, HEADER_LINES),
         'header_global': save_compile_key('USE_UH\nread_g()\n', 'USE_UH\nread_g()\n', GLOBAL_HEADER),
     }
     assert_golden(GOLDENS_DIR / 'b2_shared_import_dict.json', data)
-    release = data['stdlib_memset']['release']
-    assert isinstance(release, dict)
-    assert release.get('is_success') is not True
+    for outcome in data.values():
+        release = outcome['release']
+        assert isinstance(release, dict)
+        assert release.get('is_success') is True
+        assert release == outcome['press']
+
+
+@pytest.mark.parametrize(
+    ('press', 'release', 'header'),
+    [
+        (STDLIB_KEY_SCRIPT, STDLIB_RELEASE_SCRIPT, HEADER_LINES),
+        ('USE_UH\nread_g()\n', 'USE_UH\nSTRING $g\nread_g()\n', GLOBAL_HEADER),
+    ],
+    ids=['stdlib', 'user_header'],
+)
+def test_b2_release_compile_equals_compiling_it_alone(press: str, release: str, header: list[str]) -> None:
+    # B2 (fixed): a key's release compile equals compiling the release script on its own.
+    key = save_compile_key(press, release, header)
+    assert key['press'] == save_compile_one(press, header)
+    alone = save_compile_one(release, header)
+    assert alone['is_success'] is True
+    assert key['release'] == alone
 
 
 def test_b2_fresh_dict_release_compiles() -> None:
