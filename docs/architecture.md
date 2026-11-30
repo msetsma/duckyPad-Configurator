@@ -35,7 +35,7 @@ All paths are under `src/` unless noted. Line counts are from `wc -l` on branch 
 | `dsvm_make_bytecode.py` | 705 | Compiler driver and backend: codegen, label/address resolution, binary emit (`make_dsb_with_exception` 579, `make_dsb_no_exception` 648). CLI at 674-705. | `dsvm_common *`, `dsvm_preprocessor`, `dsvm_ds2py`, `dsvm_myast`, `dsvm_optimizer` |
 | `_build_windows.py` / `_build_mac_pyinstaller.py` / `_zip_source.py` | 62 / 96 / 30 | Release packaging (see [build-and-release.md](build-and-release.md)). | `PyInstaller` (build scripts only) |
 | `requirements.txt` | 7 entries | Unpinned deps: `platformdirs`, `hidapi`, `psutil`, `pyinstaller`, `requests`, `darkdetect`, `certifi`. | |
-| `../resources/_pull_dsvm.py` | 38 | Downloads the `*.py` files from `duckyPad/DuckStack` `ds_compiler/` (branch `master`) into the CWD. | `requests` |
+| `../resources/_pull_dsvm.py` | 38 | Downloads the `*.py` files from `msetsma/DuckStack` (our fork of `duckyPad/DuckStack`) `ds_compiler/` (branch `master`) into the CWD. | `requests` |
 | `../resources/dumpsd_standalone.py` | 138 | Old standalone 2020 SD dumper (no MD5 cache). Not imported. | |
 | `../resources/_scrap.py` | 1913 | Dead scratch code. Not imported. | |
 
