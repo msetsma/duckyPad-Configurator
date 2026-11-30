@@ -21,6 +21,7 @@ MODULES = [
     'domain_errors',
     'key_layout',
     'compile_service',
+    'profile_codec',
     'profile_store',
     'profile_transfer',
     'text_io',
