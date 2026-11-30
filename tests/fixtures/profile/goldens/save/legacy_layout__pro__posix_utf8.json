@@ -1,0 +1,159 @@
+{
+  "files": {
+    "dirs": [
+      "profile_First",
+      "profile_Second_Part",
+      "profile_Tenth"
+    ],
+    "files": {
+      "profile_First/config.txt": {
+        "sha256": "586a61fa76f646762ca08e423c4891b042ce9e9cc5b8edffce930fdd8ac78c6e",
+        "size": 22,
+        "text": "z1 One\nBG_COLOR 1 1 1\n"
+      },
+      "profile_First/key1.dsb": {
+        "hex": "ff0200010800480b666972737400",
+        "sha256": "9c91e38d74b49f04d1126f061f50e54b047941cecb601620e8dc89ec3b965401",
+        "size": 14
+      },
+      "profile_First/key1.txt": {
+        "sha256": "59b5cf0874a0fc38e1e4dfe366f8cfbb0e323fa6941ccccce777fa5618bb08b8",
+        "size": 13,
+        "text": "STRING first\n"
+      },
+      "profile_Second_Part/config.txt": {
+        "sha256": "aedf7c8bb244e0a3272d05aa858f14ecf6dc8848653e09fc4317b3841259b6b1",
+        "size": 26,
+        "text": "z2 Two\nBG_COLOR 84 22 180\n"
+      },
+      "profile_Second_Part/key2.dsb": {
+        "hex": "ff0200010800480b7365636f6e6400",
+        "sha256": "7585cb0a34f36800e864bb07a1a1202635c14b6eb397ef7f401ac4e1d0bf3296",
+        "size": 15
+      },
+      "profile_Second_Part/key2.txt": {
+        "sha256": "9f8b153315dc247f80dd918dfb3471a88817fdba33939a90d2e4d5eb97a436e0",
+        "size": 14,
+        "text": "STRING second\n"
+      },
+      "profile_Tenth/config.txt": {
+        "sha256": "8eb1f044bc815e5726db3c85b3962e7204333357711701d92f77867440c08177",
+        "size": 26,
+        "text": "z3 Ten\nBG_COLOR 84 22 180\n"
+      },
+      "profile_Tenth/key3.dsb": {
+        "hex": "ff0200010800480b74656e746800",
+        "sha256": "841c808e95c30168fe5a6a25fab94aa23a56ba5972739932cee4089ccf908ad7",
+        "size": 14
+      },
+      "profile_Tenth/key3.txt": {
+        "sha256": "19b2d25270c822faf3ada2db23ca7e54df26fa03c830f319541c2fd468e4452f",
+        "size": 13,
+        "text": "STRING tenth\n"
+      },
+      "profile_info.txt": {
+        "sha256": "28c7dfe6b6931a065076c4d10f27f01bc65299e45a6e4ea45b35a2ea3d3316ff",
+        "size": 30,
+        "text": "1 First\n2 Second_Part\n3 Tenth\n"
+      }
+    }
+  },
+  "model_after_save": {
+    "profiles": [
+      {
+        "bg_color": [
+          1,
+          1,
+          1
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {
+          "0": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b666972737400",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 1,
+            "name": "One",
+            "name_line2": null,
+            "path": "profile_First/key1.txt",
+            "path_on_release": "profile_First/key1-release.txt",
+            "script": "STRING first\n",
+            "script_on_release": ""
+          }
+        },
+        "name": "First",
+        "path": "profile_First"
+      },
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {
+          "1": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b7365636f6e6400",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 2,
+            "name": "Two",
+            "name_line2": null,
+            "path": "profile_Second_Part/key2.txt",
+            "path_on_release": "profile_Second_Part/key2-release.txt",
+            "script": "STRING second\n",
+            "script_on_release": ""
+          }
+        },
+        "name": "Second_Part",
+        "path": "profile_Second_Part"
+      },
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {
+          "2": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b74656e746800",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 3,
+            "name": "Ten",
+            "name_line2": null,
+            "path": "profile_Tenth/key3.txt",
+            "path_on_release": "profile_Tenth/key3-release.txt",
+            "script": "STRING tenth\n",
+            "script_on_release": ""
+          }
+        },
+        "name": "Tenth",
+        "path": "profile_Tenth"
+      }
+    ],
+    "user_header_line_list": []
+  }
+}

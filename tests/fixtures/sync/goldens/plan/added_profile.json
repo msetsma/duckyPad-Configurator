@@ -1,0 +1,70 @@
+{
+  "compare_dir_top": {
+    "dir_in_both_not_checked": [
+      "profile_Alpha",
+      "profile_Beta"
+    ],
+    "dirs_to_create": [
+      "profile_Gamma"
+    ],
+    "dirs_to_delete": [],
+    "files_to_add": [
+      "profile_info.txt"
+    ],
+    "files_to_delete": [
+      "profile_info.txt"
+    ],
+    "new_path": "<backup>",
+    "orig_path": "<device>"
+  },
+  "ops": [
+    {
+      "action": "rmf",
+      "destination_parent": null,
+      "destination_path": null,
+      "local_dir": "",
+      "source_parent": "<device>",
+      "source_path": "profile_info.txt"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "profile_info.txt",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "profile_info.txt"
+    },
+    {
+      "action": "mkdir",
+      "destination_parent": null,
+      "destination_path": null,
+      "local_dir": "",
+      "source_parent": "<device>",
+      "source_path": "profile_Gamma"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "profile_Gamma/config.txt",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "profile_Gamma/config.txt"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "profile_Gamma/key1.dsb",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "profile_Gamma/key1.dsb"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "profile_Gamma/key1.txt",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "profile_Gamma/key1.txt"
+    }
+  ]
+}

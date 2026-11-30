@@ -1,0 +1,57 @@
+[
+  {
+    "deflated": true,
+    "name": "backup/profile_Alpha/config.txt",
+    "size": 44
+  },
+  {
+    "deflated": true,
+    "name": "backup/profile_Alpha/key1.dsb",
+    "size": 8
+  },
+  {
+    "deflated": true,
+    "name": "backup/profile_Alpha/key1.txt",
+    "size": 10
+  },
+  {
+    "deflated": true,
+    "name": "backup/profile_Alpha/key3.txt",
+    "size": 11
+  },
+  {
+    "deflated": true,
+    "name": "backup/profile_Beta/config.txt",
+    "size": 24
+  },
+  {
+    "deflated": true,
+    "name": "backup/profile_Beta/key1.dsb",
+    "size": 8
+  },
+  {
+    "deflated": true,
+    "name": "backup/profile_Beta/key1.txt",
+    "size": 8
+  },
+  {
+    "deflated": true,
+    "name": "backup/profile_Delta/config.txt",
+    "size": 24
+  },
+  {
+    "deflated": true,
+    "name": "backup/profile_Gamma/config.txt",
+    "size": 24
+  },
+  {
+    "deflated": true,
+    "name": "backup/profile_Gamma/key1.txt",
+    "size": 10
+  },
+  {
+    "deflated": true,
+    "name": "backup/profile_info.txt",
+    "size": 31
+  }
+]

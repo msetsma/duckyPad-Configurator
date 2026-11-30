@@ -1,0 +1,3 @@
+z1 Undo
+z15 Redo
+DIM_UNUSED_KEYS 0

@@ -1,0 +1,17 @@
+{
+  "check_syntax": {
+    "error_comment": "Unknown symbol \"_UNSIGNED_MATH\" in function \"ABS()\"",
+    "error_line": -21,
+    "error_line_str": "",
+    "is_success": false
+  },
+  "known_bugs": [
+    "B32",
+    "B33"
+  ],
+  "save": {
+    "exception": "ValueError",
+    "message": "Unknown symbol \"_UNSIGNED_MATH\" in function \"ABS()\""
+  },
+  "script": "E063_stdlib_abs_bug_B33.txt"
+}

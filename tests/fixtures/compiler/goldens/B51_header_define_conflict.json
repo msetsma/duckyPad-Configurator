@@ -1,0 +1,20 @@
+{
+  "check_syntax": {
+    "error_comment": "HDR_CONST is already defined",
+    "error_line": -1,
+    "error_line_str": "DEFINE HDR_CONST 40",
+    "is_success": false
+  },
+  "known_bugs": [
+    "B51",
+    "B32"
+  ],
+  "save": {
+    "error_comment": "HDR_CONST is already defined",
+    "error_line": -1,
+    "error_line_str": "DEFINE HDR_CONST 40",
+    "gui_message": "Compile failed",
+    "is_success": false
+  },
+  "script": "B51_header_define_conflict.txt"
+}

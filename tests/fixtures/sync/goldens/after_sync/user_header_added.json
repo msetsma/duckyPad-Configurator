@@ -1,0 +1,31 @@
+{
+  "backup": {
+    "profile_Alpha/": "<dir>",
+    "profile_Alpha/config.txt": "4a397a4d5bb97eede63f7d303b5cb29e406af665c1997975a6fe35895beb785e",
+    "profile_Alpha/key1.dsb": "f321ff3fa522bf72071385a778336d8100d765d51771212af6b3512f1e0268c9",
+    "profile_Alpha/key1.txt": "9c6db519fa432a108336ced91f177820bf391f674b32cccee8e2d081011b6aa2",
+    "profile_Beta/": "<dir>",
+    "profile_Beta/config.txt": "f6c6eebe53a17287774e0ed9aea5d6da9cbee3692dc05cb3eb7057b7d373f474",
+    "profile_Beta/key1.dsb": "f321ff3fa522bf72071385a778336d8100d765d51771212af6b3512f1e0268c9",
+    "profile_Beta/key1.txt": "7920fe96182614d1b5f3b90321f5e09d82010aa32599363476af1a8295bd0897",
+    "profile_info.txt": "fea045574100f91398c276d9a18de3423bdf7106f45ac37057c2089eaebf66f7",
+    "user_header.txt": "6d903f8b23fb8f8dd8236181231107c2f33809c4dd063378f23707bc6d230435"
+  },
+  "device": {
+    "dp_settings.txt": "25060ba794b30b12fc2512aff722227efe1ee632009300f2276efc2169fdbb2a",
+    "keymaps/": "<dir>",
+    "keymaps/dpkm_German.txt": "2000c5f06812b9628d054a79bd304c3cee3ef5d35ae33e45736828de4c28e826",
+    "profile_Alpha/": "<dir>",
+    "profile_Alpha/config.txt": "4a397a4d5bb97eede63f7d303b5cb29e406af665c1997975a6fe35895beb785e",
+    "profile_Alpha/key1.dsb": "f321ff3fa522bf72071385a778336d8100d765d51771212af6b3512f1e0268c9",
+    "profile_Alpha/key1.txt": "9c6db519fa432a108336ced91f177820bf391f674b32cccee8e2d081011b6aa2",
+    "profile_Alpha/state.sps": "18595a423e1f8c179eb91731691fff3d3d30951869d86407a00042e1ffabf02a",
+    "profile_Beta/": "<dir>",
+    "profile_Beta/config.txt": "f6c6eebe53a17287774e0ed9aea5d6da9cbee3692dc05cb3eb7057b7d373f474",
+    "profile_Beta/key1.dsb": "f321ff3fa522bf72071385a778336d8100d765d51771212af6b3512f1e0268c9",
+    "profile_Beta/key1.txt": "7920fe96182614d1b5f3b90321f5e09d82010aa32599363476af1a8295bd0897",
+    "profile_Beta/state.sps": "18595a423e1f8c179eb91731691fff3d3d30951869d86407a00042e1ffabf02a",
+    "profile_info.txt": "fea045574100f91398c276d9a18de3423bdf7106f45ac37057c2089eaebf66f7",
+    "user_header.txt": "6d903f8b23fb8f8dd8236181231107c2f33809c4dd063378f23707bc6d230435"
+  }
+}

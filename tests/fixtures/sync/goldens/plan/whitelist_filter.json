@@ -1,0 +1,78 @@
+{
+  "compare_dir_top": {
+    "dir_in_both_not_checked": [
+      "profile_Alpha",
+      "profile_Beta"
+    ],
+    "dirs_to_create": [],
+    "dirs_to_delete": [
+      "PROFILE_Upper"
+    ],
+    "files_to_add": [
+      "dpkm_French.txt"
+    ],
+    "files_to_delete": [
+      "keyboard_notes.txt"
+    ],
+    "new_path": "<backup>",
+    "orig_path": "<device>"
+  },
+  "ops": [
+    {
+      "action": "rmf",
+      "destination_parent": null,
+      "destination_path": null,
+      "local_dir": "",
+      "source_parent": "<device>",
+      "source_path": "keyboard_notes.txt"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "dpkm_French.txt",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "dpkm_French.txt"
+    },
+    {
+      "action": "rmdir",
+      "destination_parent": null,
+      "destination_path": null,
+      "local_dir": "",
+      "source_parent": "<device>",
+      "source_path": "PROFILE_Upper"
+    },
+    {
+      "action": "rmf",
+      "destination_parent": null,
+      "destination_path": null,
+      "local_dir": "profile_Alpha",
+      "source_parent": "<device>/profile_Alpha",
+      "source_path": "Key5.txt"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>/profile_Beta",
+      "destination_path": "KEY7.TXT",
+      "local_dir": "profile_Beta",
+      "source_parent": "<backup>/profile_Beta",
+      "source_path": "KEY7.TXT"
+    },
+    {
+      "action": "rmf",
+      "destination_parent": null,
+      "destination_path": null,
+      "local_dir": "profile_Alpha",
+      "source_parent": "<device>/profile_Alpha",
+      "source_path": "state.sps"
+    },
+    {
+      "action": "rmf",
+      "destination_parent": null,
+      "destination_path": null,
+      "local_dir": "profile_Beta",
+      "source_parent": "<backup>/profile_Beta",
+      "source_path": "state.sps"
+    }
+  ]
+}

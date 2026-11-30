@@ -1,0 +1,9 @@
+z1 Play
+x1 Pause
+x2 OnlyL2
+SWCOLOR_3 9 9 9
+dr 4
+ab 5
+z6 Both
+ab 6
+dr 6

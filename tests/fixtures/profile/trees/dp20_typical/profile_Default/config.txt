@@ -1,0 +1,21 @@
+z1 K1
+z2 K2
+z3 K3
+z4 K4
+z5 K5
+z6 K6
+z7 K7
+z8 K8
+z9 K9
+z10 K10
+z11 K11
+z12 K12
+z13 K13
+z14 K14
+z15 K15
+x2 Second
+ab 3
+dr 7
+BG_COLOR 200 100 50
+SWCOLOR_1 1 1 1
+SWCOLOR_15 15 15 15

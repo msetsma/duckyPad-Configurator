@@ -1,0 +1,139 @@
+"""Characterization: the small pieces of the sync: filter, md5 diff, state.sps ops, dp_file_op."""
+
+from pathlib import Path
+
+import pytest
+
+import my_compare
+import shared
+
+
+# (name, is_duckypad_file) as the current filter decides it.
+FILTER_TABLE = [
+    ('profile_Alpha', True),
+    ('PROFILE_Upper', True),
+    ('profile1_legacy', False),  # legacy folder: no underscore after 'profile'
+    ('profile', False),
+    ('dpkm_German.txt', True),
+    ('config.txt', True),
+    ('Config.TXT', True),
+    ('key1.txt', True),
+    ('key12-release.dsb', True),
+    ('keyboard_notes.txt', True),  # any 'key' prefix passes
+    ('KEY7.TXT', True),
+    ('profile_info.txt', True),
+    ('user_header.txt', True),
+    ('  key1.txt  ', True),  # names are stripped before matching
+    ('keymaps', False),  # blacklist wins over the 'key' prefix
+    ('my_keymaps_dpkm_x.txt', False),  # blacklist is a substring match
+    ('profile_KEYMAPS', False),
+    ('state.sps', False),
+    ('dp_settings.txt', False),
+    ('README.md', False),
+    ('notes.md', False),
+    ('', False),
+]
+
+
+@pytest.mark.parametrize(('name', 'expected'), FILTER_TABLE)
+def test_is_duckypad_file(name: str, expected: bool) -> None:
+    assert my_compare.is_duckypad_file(name) is expected
+
+
+def test_whitelist_and_blacklist_contents() -> None:
+    assert my_compare.duckypad_file_whitelist == [
+        'profile_',
+        'dpkm_',
+        'config.txt',
+        'key',
+        'profile_info.txt',
+        'user_header.txt',
+    ]
+    assert my_compare.duckypad_file_blacklist == ['keymaps']
+
+
+@pytest.mark.parametrize(
+    ('left', 'right', 'expected'),
+    [
+        (b'abc', b'abc', False),
+        (b'abc', b'abd', True),
+        (b'abc\n', b'abc\r\n', True),  # byte compare, no newline normalization
+        (b'', b'', False),
+        (b'', b'\x00', True),
+    ],
+)
+def test_is_file_different(left: bytes, right: bytes, expected: bool, tmp_path: Path) -> None:
+    (tmp_path / 'a').write_bytes(left)
+    (tmp_path / 'b').write_bytes(right)
+    assert my_compare.is_file_different(tmp_path / 'a', tmp_path / 'b') is expected
+
+
+def _op(action: str, parent: str, path: str, local_dir: str = '') -> shared.dp_file_op:
+    op = shared.dp_file_op()
+    op.action = action
+    op.source_parent = parent
+    op.source_path = path
+    op.local_dir = local_dir
+    return op
+
+
+def _sps_view(ops: list[shared.dp_file_op]) -> list[tuple[object, ...]]:
+    return sorted(
+        (o.action, o.local_dir, o.source_parent, o.source_path, o.destination_parent, o.destination_path) for o in ops
+    )
+
+
+def test_get_remove_sps_ops_selects_profile_parents_and_dedups() -> None:
+    ops = [
+        _op('rmf', '/dev/profile_A', 'key1.txt', 'profile_A'),
+        _op('cpf', '/dev/profile_A', 'key2.txt', 'profile_A'),
+        _op('cpf', '/bak/profile_A', 'key3.txt', 'profile_A'),  # B14: backup-side parent
+        _op('mkdir', '/dev', 'profile_B'),
+        _op('rmf', '/dev/profileX', 'key1.txt', 'profileX'),  # prefix is 'profile', no underscore
+        _op('rmf', '/dev/Profile_C', 'key1.txt', 'Profile_C'),  # case-sensitive here
+        _op('rmf', '/dev/notes', 'key1.txt', 'notes'),
+    ]
+    result = my_compare.get_remove_sps_ops(ops)
+    assert _sps_view(result) == [
+        ('rmf', 'profileX', '/dev/profileX', 'state.sps', None, None),
+        ('rmf', 'profile_A', '/bak/profile_A', 'state.sps', None, None),
+        ('rmf', 'profile_A', '/dev/profile_A', 'state.sps', None, None),
+    ]
+
+
+def test_get_remove_sps_ops_empty() -> None:
+    assert my_compare.get_remove_sps_ops([]) == []
+
+
+def test_dp_file_op_defaults_and_action_names() -> None:
+    op = shared.dp_file_op()
+    assert (op.mkdir, op.rmdir, op.copy_file, op.delete_file) == ('mkdir', 'rmdir', 'cpf', 'rmf')
+    fields = (op.action, op.source_parent, op.source_path, op.destination_parent, op.destination_path, op.local_dir)
+    assert fields == (None,) * 6
+
+
+def test_dp_file_op_equality_and_hash() -> None:
+    first = _op('rmf', '/dev/profile_A', 'key1.txt', 'profile_A')
+    same = _op('rmf', '/dev/profile_A', 'key1.txt', 'profile_A')
+    other = _op('rmf', '/dev/profile_A', 'key1.txt', 'profile_B')
+    assert first == same
+    assert hash(first) == hash(same)
+    assert first != other
+    assert len({first, same, other}) == 2
+    assert first.__eq__('not an op') is NotImplemented
+
+
+def test_dp_file_op_str() -> None:
+    op = _op('cpf', 'SRC', 'key1.txt', 'profile_A')
+    op.destination_parent = 'DST'
+    op.destination_path = 'key1.txt'
+    assert str(op) == (
+        'dp_file_op(\n'
+        '  action=cpf,\n'
+        '  local_dir=profile_A,\n'
+        '  source_parent=SRC,\n'
+        '  source_path=key1.txt,\n'
+        '  destination_parent=DST,\n'
+        '  destination_path=key1.txt\n'
+        ')'
+    )

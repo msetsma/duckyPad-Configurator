@@ -1,0 +1,20 @@
+{
+  "backup": {
+    "profile_Alpha/": "<dir>",
+    "profile_Alpha/config.txt": "4a397a4d5bb97eede63f7d303b5cb29e406af665c1997975a6fe35895beb785e",
+    "profile_Alpha/key1.dsb": "f321ff3fa522bf72071385a778336d8100d765d51771212af6b3512f1e0268c9",
+    "profile_Alpha/key1.txt": "9c6db519fa432a108336ced91f177820bf391f674b32cccee8e2d081011b6aa2",
+    "profile_info.txt": "e1d29b1bb5a71400a602712f5df50b107fc2acd0a9fb0213abe24582773a195e"
+  },
+  "device": {
+    "dp_settings.txt": "25060ba794b30b12fc2512aff722227efe1ee632009300f2276efc2169fdbb2a",
+    "keymaps/": "<dir>",
+    "keymaps/dpkm_German.txt": "2000c5f06812b9628d054a79bd304c3cee3ef5d35ae33e45736828de4c28e826",
+    "profile_Alpha/": "<dir>",
+    "profile_Alpha/config.txt": "4a397a4d5bb97eede63f7d303b5cb29e406af665c1997975a6fe35895beb785e",
+    "profile_Alpha/key1.dsb": "f321ff3fa522bf72071385a778336d8100d765d51771212af6b3512f1e0268c9",
+    "profile_Alpha/key1.txt": "9c6db519fa432a108336ced91f177820bf391f674b32cccee8e2d081011b6aa2",
+    "profile_Alpha/state.sps": "18595a423e1f8c179eb91731691fff3d3d30951869d86407a00042e1ffabf02a",
+    "profile_info.txt": "e1d29b1bb5a71400a602712f5df50b107fc2acd0a9fb0213abe24582773a195e"
+  }
+}

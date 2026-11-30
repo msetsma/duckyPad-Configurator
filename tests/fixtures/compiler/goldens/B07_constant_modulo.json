@@ -1,0 +1,16 @@
+{
+  "check_syntax": {
+    "error_comment": "name 'math' is not defined",
+    "error_line": 0,
+    "error_line_str": "",
+    "is_success": false
+  },
+  "known_bugs": [
+    "B7"
+  ],
+  "save": {
+    "exception": "NameError",
+    "message": "name 'math' is not defined"
+  },
+  "script": "B07_constant_modulo.txt"
+}

@@ -1,0 +1,10 @@
+z1  Two  Spaces
+z2 trailing 
+BG_COLOR  9   8 7
+
+UNKNOWN_KEY 1
+DIM_UNUSED_KEYS 1
+IS_LANDSCAPE 0
+SWCOLOR_2 1 2 3 4
+abc 2
+drop 2

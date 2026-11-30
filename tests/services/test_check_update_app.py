@@ -1,0 +1,61 @@
+"""Characterize the PC app update check with a mocked urlopen.
+
+Return codes: 0 no update, 1 has update, 2 unknown (any error).
+"""
+
+import urllib.error
+import urllib.request
+
+import pytest
+
+import check_update
+from services.fakes import FakeHttpResponse, Recorder
+
+
+def _install(monkeypatch: pytest.MonkeyPatch, fake: Recorder) -> Recorder:
+    monkeypatch.setattr(urllib.request, 'urlopen', fake)
+    return fake
+
+
+@pytest.mark.parametrize(
+    ('this_version', 'tag_name', 'expected'),
+    [
+        ('4.0.2', 'v4.0.3', 1),
+        ('4.0.2', '4.1.0', 1),
+        ('4.0.2', 'v4.0.2', 0),
+        ('4.0.2', 'v4.0.1', 0),
+        ('4.0.2', 'v4.0.2.1', 1),
+        ('4.0.2', 'v4.0', 0),
+        ('v4.0.2', 'v10.0.0', 1),
+        # B44: a pre-release tag on GitHub makes the check report "unknown".
+        ('4.0.2', 'v4.1.0-beta', 2),
+        # B44: a pre-release local version also makes the check report "unknown".
+        ('4.0.2-dev', 'v4.0.3', 2),
+    ],
+)
+def test_app_update_status(monkeypatch: pytest.MonkeyPatch, this_version: str, tag_name: str, expected: int) -> None:
+    _install(monkeypatch, Recorder.json_body({'tag_name': tag_name}))
+    assert check_update.get_pc_app_update_status(this_version) == expected
+
+
+def test_app_update_calls_release_url_with_2s_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = _install(monkeypatch, Recorder.json_body({'tag_name': 'v1.0.0'}))
+    check_update.get_pc_app_update_status('1.0.0')
+    assert len(fake.calls) == 1
+    assert fake.calls[0].args == (check_update.pc_app_release_url,)
+    assert fake.calls[0].kwargs == {'timeout': 2}
+
+
+@pytest.mark.parametrize(
+    'error',
+    [urllib.error.URLError('offline'), TimeoutError('timed out'), ConnectionResetError('reset'), OSError('generic')],
+)
+def test_app_update_network_errors_return_unknown(monkeypatch: pytest.MonkeyPatch, error: BaseException) -> None:
+    _install(monkeypatch, Recorder(error=error))
+    assert check_update.get_pc_app_update_status('4.0.2') == 2
+
+
+@pytest.mark.parametrize('body', [b'not json', b'{}', b'[]', b'{"tag_name": null}', b'{"tag_name": 4}', b''])
+def test_app_update_bad_payload_returns_unknown(monkeypatch: pytest.MonkeyPatch, body: bytes) -> None:
+    _install(monkeypatch, Recorder(result=FakeHttpResponse(body)))
+    assert check_update.get_pc_app_update_status('4.0.2') == 2

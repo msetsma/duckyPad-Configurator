@@ -1,0 +1,17 @@
+{
+  "check_syntax": {
+    "error_comment": "Invalid combo character",
+    "error_line": 1,
+    "error_line_str": "CTRL  not ",
+    "is_success": false
+  },
+  "known_bugs": [],
+  "save": {
+    "error_comment": "Invalid combo character",
+    "error_line": 1,
+    "error_line_str": "CTRL  not ",
+    "gui_message": "Compile failed",
+    "is_success": false
+  },
+  "script": "E067_combo_bang_becomes_not.txt"
+}

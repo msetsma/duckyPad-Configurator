@@ -1,0 +1,457 @@
+{
+  "files": {
+    "dirs": [
+      "profile_BadInt",
+      "profile_CaseSens",
+      "profile_Negative",
+      "profile_NoLabelText",
+      "profile_ShortColor",
+      "profile_Spacing",
+      "profile_TooHigh",
+      "profile_Wraps",
+      "profile_XWord"
+    ],
+    "files": {
+      "profile_BadInt/config.txt": {
+        "sha256": "359339535c0161069fcb506d4b1b92e19e87bd4123cafaaf5a93073d048622be",
+        "size": 29,
+        "text": "z1 Before\nBG_COLOR 84 22 180\n"
+      },
+      "profile_BadInt/key1.dsb": {
+        "hex": "ff0200010800480b6265666f726500",
+        "sha256": "fb8199b8d5f9f1f6514cfbea9841e637b6b6b103277e47fcd4531f678f5bfc48",
+        "size": 15
+      },
+      "profile_BadInt/key1.txt": {
+        "sha256": "1592c000808d450b5e85cdb31f416a3ad1cec9f7281983ca477907b46a8ffc12",
+        "size": 14,
+        "text": "STRING before\n"
+      },
+      "profile_CaseSens/config.txt": {
+        "sha256": "9706aefbcc61ff022bdfddfe0b75927ae60628d6246a1af434e7904400daea57",
+        "size": 46,
+        "text": "z1 lower\nBG_COLOR 84 22 180\nDIM_UNUSED_KEYS 0\n"
+      },
+      "profile_CaseSens/key1.dsb": {
+        "hex": "ff0200010800480b6c6f77657200",
+        "sha256": "2c5f02c198ea3fc8c125b308f7a4266c0a96653b4f9d81833adc2ad35561bd2b",
+        "size": 14
+      },
+      "profile_CaseSens/key1.txt": {
+        "sha256": "b4007f20f23cdf482ee5617302800e75c58d66fb83b3fa8ecaf22f0111662e9d",
+        "size": 13,
+        "text": "STRING lower\n"
+      },
+      "profile_Negative/config.txt": {
+        "sha256": "ddf9a03538639b103da32020979643fac20d345dfc092342eea7d4c54ee8b57d",
+        "size": 26,
+        "text": "z1 Neg\nBG_COLOR 84 22 180\n"
+      },
+      "profile_Negative/key1.dsb": {
+        "hex": "ff0200010800480b6e6567617469766500",
+        "sha256": "4b56289ff2987b65b22fdf305c199e2c070bfea375dcaa85662d69853383a62b",
+        "size": 17
+      },
+      "profile_Negative/key1.txt": {
+        "sha256": "b536f592bf983623cdcc7fc9a9004205518152c1bffa6729ac33cb872dac42c9",
+        "size": 16,
+        "text": "STRING negative\n"
+      },
+      "profile_NoLabelText/config.txt": {
+        "sha256": "f5b97a877ebb82fa3cb11644b601538dab0e5d3e43e979004f300b344d3cff49",
+        "size": 35,
+        "text": "z1 None\nz3 Kept\nBG_COLOR 84 22 180\n"
+      },
+      "profile_NoLabelText/key1.dsb": {
+        "hex": "ff02000b",
+        "sha256": "2ee63cd2ddb0983e30a9b9ce4bd88d2ef58446ddc9172d6b9cfe6b7a4a900d5b",
+        "size": 4
+      },
+      "profile_NoLabelText/key1.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "size": 0,
+        "text": ""
+      },
+      "profile_NoLabelText/key3.dsb": {
+        "hex": "ff0200010800480b6b65707400",
+        "sha256": "164041f2fb5266aed7500429799526bc808b70685eab96cd641019c809bbda05",
+        "size": 13
+      },
+      "profile_NoLabelText/key3.txt": {
+        "sha256": "f071fe0e4eb407683988dfbe40f47f671f4972940f3161a6a63a0df361b0070c",
+        "size": 12,
+        "text": "STRING kept\n"
+      },
+      "profile_ShortColor/config.txt": {
+        "sha256": "924f5fb6a2ee34d1948cdd771db1aa5a40dde3ea7b035bafa0e93ecd653344d5",
+        "size": 19,
+        "text": "BG_COLOR 84 22 180\n"
+      },
+      "profile_Spacing/config.txt": {
+        "sha256": "0b86177a29e67586161ab1981904330f9fce738eceb011142adc4f04287dbe89",
+        "size": 68,
+        "text": "z1 Two Spaces\nz2 trailing \nab 2\ndr 2\nBG_COLOR 9 8 7\nSWCOLOR_2 1 2 3\n"
+      },
+      "profile_Spacing/key1.dsb": {
+        "hex": "ff0200010800480b6f6e6500",
+        "sha256": "66edb67f22b0373053c6c92a05c68c9f38a0c2b0db74f3da82089f314798c1b6",
+        "size": 12
+      },
+      "profile_Spacing/key1.txt": {
+        "sha256": "af552044b900fd02a2b13442a39b5bf9589edb1c2f62d56c38e553396f8769cf",
+        "size": 11,
+        "text": "STRING one\n"
+      },
+      "profile_Spacing/key2.dsb": {
+        "hex": "ff02000d0430fe0d043cfe011000480b74776f00",
+        "sha256": "6750ad7befae226f0ef1dabfc49e2c69bcf169f172e59cc1bb84587fa58f366e",
+        "size": 20
+      },
+      "profile_Spacing/key2.txt": {
+        "sha256": "42b4236647f0e63e626322ae421307ef21499efc273ca5599aa97d281de2545b",
+        "size": 11,
+        "text": "STRING two\n"
+      },
+      "profile_TooHigh/config.txt": {
+        "sha256": "0f7a336a44ddc701b0b328d062e605e2ecb668a41c85c79dfb4e3978f3f459c0",
+        "size": 27,
+        "text": "z3 Kept\nBG_COLOR 84 22 180\n"
+      },
+      "profile_TooHigh/key3.dsb": {
+        "hex": "ff0200010800480b6b65707400",
+        "sha256": "164041f2fb5266aed7500429799526bc808b70685eab96cd641019c809bbda05",
+        "size": 13
+      },
+      "profile_TooHigh/key3.txt": {
+        "sha256": "f071fe0e4eb407683988dfbe40f47f671f4972940f3161a6a63a0df361b0070c",
+        "size": 12,
+        "text": "STRING kept\n"
+      },
+      "profile_Wraps/config.txt": {
+        "sha256": "0f7a336a44ddc701b0b328d062e605e2ecb668a41c85c79dfb4e3978f3f459c0",
+        "size": 27,
+        "text": "z3 Kept\nBG_COLOR 84 22 180\n"
+      },
+      "profile_Wraps/key3.dsb": {
+        "hex": "ff0200010800480b746872656500",
+        "sha256": "059e1ba39c50e779460fec5e311a95f31b77db1b67700b4a1aad06d60c24ccbb",
+        "size": 14
+      },
+      "profile_Wraps/key3.txt": {
+        "sha256": "d7a231ac8386cedf395e84231b78b043e7cb3ec3d90ad65550a9225a3e58367d",
+        "size": 13,
+        "text": "STRING three\n"
+      },
+      "profile_XWord/config.txt": {
+        "sha256": "924f5fb6a2ee34d1948cdd771db1aa5a40dde3ea7b035bafa0e93ecd653344d5",
+        "size": 19,
+        "text": "BG_COLOR 84 22 180\n"
+      },
+      "profile_info.txt": {
+        "sha256": "3f17d6d4d3914433ea2fb47d28a02241c8c09c7781de657c62802bd5c2f15752",
+        "size": 94,
+        "text": "1 Negative\n2 Spacing\n3 BadInt\n4 ShortColor\n5 NoLabelText\n6 Wraps\n7 TooHigh\n8 XWord\n9 CaseSens\n"
+      }
+    }
+  },
+  "model_after_save": {
+    "profiles": [
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {
+          "0": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6e6567617469766500",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 1,
+            "name": "Neg",
+            "name_line2": null,
+            "path": "profile_Negative/key1.txt",
+            "path_on_release": "profile_Negative/key1-release.txt",
+            "script": "STRING negative\n",
+            "script_on_release": ""
+          }
+        },
+        "name": "Negative",
+        "path": "profile_Negative"
+      },
+      {
+        "bg_color": [
+          9,
+          8,
+          7
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {
+          "0": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6f6e6500",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 1,
+            "name": "Two Spaces",
+            "name_line2": null,
+            "path": "profile_Spacing/key1.txt",
+            "path_on_release": "profile_Spacing/key1-release.txt",
+            "script": "STRING one\n",
+            "script_on_release": ""
+          },
+          "1": {
+            "allow_abort": true,
+            "binary_array": "ff02000d0430fe0d043cfe011000480b74776f00",
+            "binary_array_on_release": null,
+            "color": [
+              1,
+              2,
+              3
+            ],
+            "dont_repeat": true,
+            "index": 2,
+            "name": "trailing ",
+            "name_line2": null,
+            "path": "profile_Spacing/key2.txt",
+            "path_on_release": "profile_Spacing/key2-release.txt",
+            "script": "STRING two\n",
+            "script_on_release": ""
+          }
+        },
+        "name": "Spacing",
+        "path": "profile_Spacing"
+      },
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {
+          "0": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6265666f726500",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 1,
+            "name": "Before",
+            "name_line2": null,
+            "path": "profile_BadInt/key1.txt",
+            "path_on_release": "profile_BadInt/key1-release.txt",
+            "script": "STRING before\n",
+            "script_on_release": ""
+          }
+        },
+        "name": "BadInt",
+        "path": "profile_BadInt"
+      },
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {},
+        "name": "ShortColor",
+        "path": "profile_ShortColor"
+      },
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {
+          "0": {
+            "allow_abort": false,
+            "binary_array": "ff02000b",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 1,
+            "name": null,
+            "name_line2": null,
+            "path": "profile_NoLabelText/key1.txt",
+            "path_on_release": "profile_NoLabelText/key1-release.txt",
+            "script": "",
+            "script_on_release": ""
+          },
+          "2": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6b65707400",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 3,
+            "name": "Kept",
+            "name_line2": null,
+            "path": "profile_NoLabelText/key3.txt",
+            "path_on_release": "profile_NoLabelText/key3-release.txt",
+            "script": "STRING kept\n",
+            "script_on_release": ""
+          }
+        },
+        "name": "NoLabelText",
+        "path": "profile_NoLabelText"
+      },
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {
+          "2": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b746872656500",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 3,
+            "name": "Kept",
+            "name_line2": null,
+            "path": "profile_Wraps/key3.txt",
+            "path_on_release": "profile_Wraps/key3-release.txt",
+            "script": "STRING three\n",
+            "script_on_release": ""
+          },
+          "67": {
+            "allow_abort": true,
+            "binary_array": "ff02000d0430fe010c00480b736c6f74207a65726f00",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 68,
+            "name": "Wrapped",
+            "name_line2": null,
+            "path": null,
+            "path_on_release": null,
+            "script": "STRING slot zero\n",
+            "script_on_release": ""
+          }
+        },
+        "name": "Wraps",
+        "path": "profile_Wraps"
+      },
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {
+          "2": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6b65707400",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 3,
+            "name": "Kept",
+            "name_line2": null,
+            "path": "profile_TooHigh/key3.txt",
+            "path_on_release": "profile_TooHigh/key3-release.txt",
+            "script": "STRING kept\n",
+            "script_on_release": ""
+          }
+        },
+        "name": "TooHigh",
+        "path": "profile_TooHigh"
+      },
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {},
+        "name": "XWord",
+        "path": "profile_XWord"
+      },
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": false,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {
+          "0": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6c6f77657200",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 1,
+            "name": "lower",
+            "name_line2": null,
+            "path": "profile_CaseSens/key1.txt",
+            "path_on_release": "profile_CaseSens/key1-release.txt",
+            "script": "STRING lower\n",
+            "script_on_release": ""
+          }
+        },
+        "name": "CaseSens",
+        "path": "profile_CaseSens"
+      }
+    ],
+    "user_header_line_list": []
+  }
+}

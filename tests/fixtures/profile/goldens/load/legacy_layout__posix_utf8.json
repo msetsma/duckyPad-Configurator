@@ -1,0 +1,98 @@
+{
+  "profiles": [
+    {
+      "bg_color": [
+        1,
+        1,
+        1
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "One",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING first\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "First",
+      "path": "profile1_First"
+    },
+    {
+      "bg_color": [
+        84,
+        22,
+        180
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "1": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 1,
+          "name": "Two",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING second\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "Second_Part",
+      "path": "profile2_Second_Part"
+    },
+    {
+      "bg_color": [
+        84,
+        22,
+        180
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "2": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 2,
+          "name": "Ten",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING tenth\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "Tenth",
+      "path": "profile10_Tenth"
+    }
+  ],
+  "user_header_line_list": []
+}

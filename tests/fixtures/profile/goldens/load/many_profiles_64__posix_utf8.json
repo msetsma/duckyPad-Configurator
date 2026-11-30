@@ -1,0 +1,1958 @@
+{
+  "profiles": [
+    {
+      "bg_color": [
+        1,
+        1,
+        1
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K1",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 1\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p1",
+      "path": "profile_p1"
+    },
+    {
+      "bg_color": [
+        2,
+        2,
+        2
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K2",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 2\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p2",
+      "path": "profile_p2"
+    },
+    {
+      "bg_color": [
+        3,
+        3,
+        3
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K3",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 3\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p3",
+      "path": "profile_p3"
+    },
+    {
+      "bg_color": [
+        4,
+        4,
+        4
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K4",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 4\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p4",
+      "path": "profile_p4"
+    },
+    {
+      "bg_color": [
+        5,
+        5,
+        5
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K5",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 5\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p5",
+      "path": "profile_p5"
+    },
+    {
+      "bg_color": [
+        6,
+        6,
+        6
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K6",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 6\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p6",
+      "path": "profile_p6"
+    },
+    {
+      "bg_color": [
+        7,
+        7,
+        7
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K7",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 7\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p7",
+      "path": "profile_p7"
+    },
+    {
+      "bg_color": [
+        8,
+        8,
+        8
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K8",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 8\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p8",
+      "path": "profile_p8"
+    },
+    {
+      "bg_color": [
+        9,
+        9,
+        9
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K9",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 9\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p9",
+      "path": "profile_p9"
+    },
+    {
+      "bg_color": [
+        10,
+        10,
+        10
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K10",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 10\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p10",
+      "path": "profile_p10"
+    },
+    {
+      "bg_color": [
+        11,
+        11,
+        11
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K11",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 11\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p11",
+      "path": "profile_p11"
+    },
+    {
+      "bg_color": [
+        12,
+        12,
+        12
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K12",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 12\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p12",
+      "path": "profile_p12"
+    },
+    {
+      "bg_color": [
+        13,
+        13,
+        13
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K13",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 13\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p13",
+      "path": "profile_p13"
+    },
+    {
+      "bg_color": [
+        14,
+        14,
+        14
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K14",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 14\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p14",
+      "path": "profile_p14"
+    },
+    {
+      "bg_color": [
+        15,
+        15,
+        15
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K15",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 15\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p15",
+      "path": "profile_p15"
+    },
+    {
+      "bg_color": [
+        16,
+        16,
+        16
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K16",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 16\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p16",
+      "path": "profile_p16"
+    },
+    {
+      "bg_color": [
+        17,
+        17,
+        17
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K17",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 17\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p17",
+      "path": "profile_p17"
+    },
+    {
+      "bg_color": [
+        18,
+        18,
+        18
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K18",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 18\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p18",
+      "path": "profile_p18"
+    },
+    {
+      "bg_color": [
+        19,
+        19,
+        19
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K19",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 19\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p19",
+      "path": "profile_p19"
+    },
+    {
+      "bg_color": [
+        20,
+        20,
+        20
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K20",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 20\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p20",
+      "path": "profile_p20"
+    },
+    {
+      "bg_color": [
+        21,
+        21,
+        21
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K21",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 21\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p21",
+      "path": "profile_p21"
+    },
+    {
+      "bg_color": [
+        22,
+        22,
+        22
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K22",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 22\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p22",
+      "path": "profile_p22"
+    },
+    {
+      "bg_color": [
+        23,
+        23,
+        23
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K23",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 23\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p23",
+      "path": "profile_p23"
+    },
+    {
+      "bg_color": [
+        24,
+        24,
+        24
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K24",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 24\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p24",
+      "path": "profile_p24"
+    },
+    {
+      "bg_color": [
+        25,
+        25,
+        25
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K25",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 25\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p25",
+      "path": "profile_p25"
+    },
+    {
+      "bg_color": [
+        26,
+        26,
+        26
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K26",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 26\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p26",
+      "path": "profile_p26"
+    },
+    {
+      "bg_color": [
+        27,
+        27,
+        27
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K27",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 27\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p27",
+      "path": "profile_p27"
+    },
+    {
+      "bg_color": [
+        28,
+        28,
+        28
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K28",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 28\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p28",
+      "path": "profile_p28"
+    },
+    {
+      "bg_color": [
+        29,
+        29,
+        29
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K29",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 29\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p29",
+      "path": "profile_p29"
+    },
+    {
+      "bg_color": [
+        30,
+        30,
+        30
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K30",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 30\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p30",
+      "path": "profile_p30"
+    },
+    {
+      "bg_color": [
+        31,
+        31,
+        31
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K31",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 31\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p31",
+      "path": "profile_p31"
+    },
+    {
+      "bg_color": [
+        32,
+        32,
+        32
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K32",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 32\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p32",
+      "path": "profile_p32"
+    },
+    {
+      "bg_color": [
+        33,
+        33,
+        33
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K33",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 33\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p33",
+      "path": "profile_p33"
+    },
+    {
+      "bg_color": [
+        34,
+        34,
+        34
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K34",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 34\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p34",
+      "path": "profile_p34"
+    },
+    {
+      "bg_color": [
+        35,
+        35,
+        35
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K35",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 35\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p35",
+      "path": "profile_p35"
+    },
+    {
+      "bg_color": [
+        36,
+        36,
+        36
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K36",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 36\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p36",
+      "path": "profile_p36"
+    },
+    {
+      "bg_color": [
+        37,
+        37,
+        37
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K37",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 37\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p37",
+      "path": "profile_p37"
+    },
+    {
+      "bg_color": [
+        38,
+        38,
+        38
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K38",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 38\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p38",
+      "path": "profile_p38"
+    },
+    {
+      "bg_color": [
+        39,
+        39,
+        39
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K39",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 39\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p39",
+      "path": "profile_p39"
+    },
+    {
+      "bg_color": [
+        40,
+        40,
+        40
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K40",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 40\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p40",
+      "path": "profile_p40"
+    },
+    {
+      "bg_color": [
+        41,
+        41,
+        41
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K41",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 41\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p41",
+      "path": "profile_p41"
+    },
+    {
+      "bg_color": [
+        42,
+        42,
+        42
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K42",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 42\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p42",
+      "path": "profile_p42"
+    },
+    {
+      "bg_color": [
+        43,
+        43,
+        43
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K43",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 43\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p43",
+      "path": "profile_p43"
+    },
+    {
+      "bg_color": [
+        44,
+        44,
+        44
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K44",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 44\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p44",
+      "path": "profile_p44"
+    },
+    {
+      "bg_color": [
+        45,
+        45,
+        45
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K45",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 45\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p45",
+      "path": "profile_p45"
+    },
+    {
+      "bg_color": [
+        46,
+        46,
+        46
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K46",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 46\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p46",
+      "path": "profile_p46"
+    },
+    {
+      "bg_color": [
+        47,
+        47,
+        47
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K47",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 47\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p47",
+      "path": "profile_p47"
+    },
+    {
+      "bg_color": [
+        48,
+        48,
+        48
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K48",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 48\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p48",
+      "path": "profile_p48"
+    },
+    {
+      "bg_color": [
+        49,
+        49,
+        49
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K49",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 49\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p49",
+      "path": "profile_p49"
+    },
+    {
+      "bg_color": [
+        50,
+        50,
+        50
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K50",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 50\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p50",
+      "path": "profile_p50"
+    },
+    {
+      "bg_color": [
+        51,
+        51,
+        51
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K51",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 51\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p51",
+      "path": "profile_p51"
+    },
+    {
+      "bg_color": [
+        52,
+        52,
+        52
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K52",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 52\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p52",
+      "path": "profile_p52"
+    },
+    {
+      "bg_color": [
+        53,
+        53,
+        53
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K53",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 53\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p53",
+      "path": "profile_p53"
+    },
+    {
+      "bg_color": [
+        54,
+        54,
+        54
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K54",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 54\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p54",
+      "path": "profile_p54"
+    },
+    {
+      "bg_color": [
+        55,
+        55,
+        55
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K55",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 55\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p55",
+      "path": "profile_p55"
+    },
+    {
+      "bg_color": [
+        56,
+        56,
+        56
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K56",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 56\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p56",
+      "path": "profile_p56"
+    },
+    {
+      "bg_color": [
+        57,
+        57,
+        57
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K57",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 57\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p57",
+      "path": "profile_p57"
+    },
+    {
+      "bg_color": [
+        58,
+        58,
+        58
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K58",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 58\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p58",
+      "path": "profile_p58"
+    },
+    {
+      "bg_color": [
+        59,
+        59,
+        59
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K59",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 59\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p59",
+      "path": "profile_p59"
+    },
+    {
+      "bg_color": [
+        60,
+        60,
+        60
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K60",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 60\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p60",
+      "path": "profile_p60"
+    },
+    {
+      "bg_color": [
+        61,
+        61,
+        61
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K61",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 61\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p61",
+      "path": "profile_p61"
+    },
+    {
+      "bg_color": [
+        62,
+        62,
+        62
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K62",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 62\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p62",
+      "path": "profile_p62"
+    },
+    {
+      "bg_color": [
+        63,
+        63,
+        63
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "K63",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING profile 63\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "p63",
+      "path": "profile_p63"
+    }
+  ],
+  "user_header_line_list": []
+}

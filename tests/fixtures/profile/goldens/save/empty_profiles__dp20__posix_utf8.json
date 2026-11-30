@@ -1,0 +1,84 @@
+{
+  "files": {
+    "dirs": [
+      "profile_EmptyConfig",
+      "profile_NoConfig",
+      "profile_OnlyColor"
+    ],
+    "files": {
+      "profile_EmptyConfig/config.txt": {
+        "sha256": "924f5fb6a2ee34d1948cdd771db1aa5a40dde3ea7b035bafa0e93ecd653344d5",
+        "size": 19,
+        "text": "BG_COLOR 84 22 180\n"
+      },
+      "profile_NoConfig/config.txt": {
+        "sha256": "924f5fb6a2ee34d1948cdd771db1aa5a40dde3ea7b035bafa0e93ecd653344d5",
+        "size": 19,
+        "text": "BG_COLOR 84 22 180\n"
+      },
+      "profile_OnlyColor/config.txt": {
+        "sha256": "c510e2808198d4f3c5df7478a0984fe5a168a2e7287c7a7235733d6a36844308",
+        "size": 15,
+        "text": "BG_COLOR 0 0 0\n"
+      },
+      "profile_info.txt": {
+        "sha256": "3a8591b07df41fbe0409f257f9f153d9cb0026fa154a077c04f74cfbabd7f70e",
+        "size": 37,
+        "text": "1 NoConfig\n2 EmptyConfig\n3 OnlyColor\n"
+      }
+    }
+  },
+  "model_after_save": {
+    "profiles": [
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {},
+        "name": "NoConfig",
+        "path": "profile_NoConfig"
+      },
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {},
+        "name": "EmptyConfig",
+        "path": "profile_EmptyConfig"
+      },
+      {
+        "bg_color": [
+          0,
+          0,
+          0
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {},
+        "name": "OnlyColor",
+        "path": "profile_OnlyColor"
+      }
+    ],
+    "user_header_line_list": []
+  }
+}

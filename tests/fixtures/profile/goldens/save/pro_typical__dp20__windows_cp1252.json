@@ -1,0 +1,530 @@
+{
+  "files": {
+    "dirs": [
+      "profile_Coding",
+      "profile_Gaming",
+      "profile_Media"
+    ],
+    "files": {
+      "profile_Coding/config.txt": {
+        "sha256": "56f0883fb2d4be2518e9a88019054450d8e7a1930eca3a398f3a5c9fdecedbd1",
+        "size": 162,
+        "text": "z1 Copy\nx1 Text\nab 1\nz2 Paste\ndr 2\nz4 UH\nBG_COLOR 10 20 30\nKEYDOWN_COLOR 255 255 255\nDIM_UNUSED_KEYS 0\nIS_LANDSCAPE 1\nUPPER_HS 1\nLOWER_HS 1\nSWCOLOR_1 238 130 238\n"
+      },
+      "profile_Coding/key1-release.dsb": {
+        "hex": "ff02000d0430fe010c00480b72656c656173656400",
+        "sha256": "ad8eb9a87b5b38172a911e3de15ad8bde908890b3c000c08e0d1d2c0c9846236",
+        "size": 21
+      },
+      "profile_Coding/key1-release.txt": {
+        "sha256": "6b6613498dd50109ef2f39a63fc9112947c9f51855c8a1376b812ea3750dd588",
+        "size": 16,
+        "text": "STRING released\n"
+      },
+      "profile_Coding/key1.dsb": {
+        "hex": "ff02000d0430fe010102410163014101630142010102420b",
+        "sha256": "47094c1430f00c59a462ebdc608a126ba400f4dedfc7db09950eb49ccfcc6d09",
+        "size": 24
+      },
+      "profile_Coding/key1.txt": {
+        "sha256": "9c6db519fa432a108336ced91f177820bf391f674b32cccee8e2d081011b6aa2",
+        "size": 10,
+        "text": "CONTROL c\n"
+      },
+      "profile_Coding/key2.dsb": {
+        "hex": "ff02000d043cfe010102410176014101760142010102420b",
+        "sha256": "35ba0e93ef79759ed4dcf84f71841d25dc3ac54241ea42379e55005940dd9dcd",
+        "size": 24
+      },
+      "profile_Coding/key2.txt": {
+        "sha256": "f9a1553045d9fd99d855fc19ef1e7f80ffffb4010602f2fbf447e13ee0a24500",
+        "size": 9,
+        "text": "CONTROL v"
+      },
+      "profile_Coding/key4.dsb": {
+        "hex": "ff0200090b000e1319400b00011400480c0a0000686900",
+        "sha256": "83119f865400b2a349874a69f6c2444832273e21d13d0b2d527eb38deb4ccfaa",
+        "size": 23
+      },
+      "profile_Coding/key4.txt": {
+        "sha256": "fd66dc8700d466e2a5a3a9e198503f2b3a2ff2ab96168ae9c35e718794e2fdc6",
+        "size": 31,
+        "text": "USE_UH\nGREET()\nDELAY HDR_DELAY\n"
+      },
+      "profile_Gaming/config.txt": {
+        "sha256": "b44f6efeeea929d06bf8476d3c23bc98c6283d889744c81941582d1dce73e4ac",
+        "size": 62,
+        "text": "z6 Jump\nBG_COLOR 84 22 180\nKEYDOWN_COLOR 0 0 0\nIS_LANDSCAPE 1\n"
+      },
+      "profile_Gaming/key6-release.dsb": {
+        "hex": "ff0200010800480b757000",
+        "sha256": "bddaab16441abc9626db59e6abe3018c76dad55a4bd60640fc6efac1be74a39a",
+        "size": 11
+      },
+      "profile_Gaming/key6-release.txt": {
+        "sha256": "5e225a30ca0d904a29ac08c335ba05b46a380df6f013c7ef056fe9408bc2957d",
+        "size": 10,
+        "text": "STRING up\n"
+      },
+      "profile_Gaming/key6.dsb": {
+        "hex": "ff020001200141133240012001420b",
+        "sha256": "a9b0ca5696be0a1fbc05cde84479f2f4cf97b6beb931fa8b75aa2999dc3ca2e9",
+        "size": 15
+      },
+      "profile_Gaming/key6.txt": {
+        "sha256": "653c5ca7d0fd05b9e7b62070aae25980c5f497e3266157d73c1c48135c413fce",
+        "size": 35,
+        "text": "KEYDOWN SPACE\nDELAY 50\nKEYUP SPACE\n"
+      },
+      "profile_Media/config.txt": {
+        "sha256": "63a2b6d78050ac4afcd41bb4755eeff2efd519566bdbf2dc6425b582ab1859d6",
+        "size": 109,
+        "text": "z1 Play\nx1 Pause\nz2 None\nx2 OnlyL2\nz3 None\nz4 None\nab 4\nz5 Both\nab 5\ndr 5\nBG_COLOR 84 22 180\nSWCOLOR_3 9 9 9\n"
+      },
+      "profile_Media/key1.dsb": {
+        "hex": "ff020001100441011004420b",
+        "sha256": "fa434b4f6cfe2263e53485f36b78e93f5a04be128a96cfabfffed6ce031423c4",
+        "size": 12
+      },
+      "profile_Media/key1.txt": {
+        "sha256": "f0bfcb7f92ccff5e537308adaa55eed2b76b569ee46fdc49ee8df3931c076db4",
+        "size": 6,
+        "text": "MK_PP\n"
+      },
+      "profile_Media/key2.dsb": {
+        "hex": "ff0200010800480b6c696e652074776f206f6e6c7900",
+        "sha256": "38765c064277eca5ab61bc3d0a0f9c27af0de9be8fc02333145e83e5f9255e28",
+        "size": 22
+      },
+      "profile_Media/key2.txt": {
+        "sha256": "536d9892582d754413630c739c3a47ad9e904e66b017ce62dadb097cecec59f4",
+        "size": 21,
+        "text": "STRING line two only\n"
+      },
+      "profile_Media/key3.dsb": {
+        "hex": "ff0200010800480b636f6c6f7572206f6e6c7900",
+        "sha256": "b37b704a53552367308b2c220c9a1e07bc3806521001f6b45cd748067b9fa29d",
+        "size": 20
+      },
+      "profile_Media/key3.txt": {
+        "sha256": "c1ee9e82a9d16b109a8a744b4745995329d3b95400305ae2c3b2362587526df4",
+        "size": 19,
+        "text": "STRING colour only\n"
+      },
+      "profile_Media/key4.dsb": {
+        "hex": "ff02000d0430fe010c00480b61626f727400",
+        "sha256": "cd3a305fb792f199502d94a061a8eb90561d74bafd0654e4c78772d17ac4d5a1",
+        "size": 18
+      },
+      "profile_Media/key4.txt": {
+        "sha256": "7d9f3b6e9275e28e920d0b58cf42f00e9f79099c4791a1a7b2600db8caf11382",
+        "size": 13,
+        "text": "STRING abort\n"
+      },
+      "profile_Media/key5-release.txt": {
+        "sha256": "0aad7da77d2ed59c396c99a74e49f3a4524dcdbcb5163251b1433d640247aeb4",
+        "size": 3,
+        "text": "   "
+      },
+      "profile_Media/key5.dsb": {
+        "hex": "ff02000d0430fe0d043cfe011000480b626f746800",
+        "sha256": "1e776ba3ddb39ce20ee1997835eff8bb50826e043981958939afac080dbd815b",
+        "size": 21
+      },
+      "profile_Media/key5.txt": {
+        "sha256": "c8f9c71f6def780be626f481297142b2270382cedbb4d574508333fe6731fbeb",
+        "size": 12,
+        "text": "STRING both\n"
+      },
+      "profile_info.txt": {
+        "sha256": "5659e8dc6ec4f2b11cbd36d97b2931529728c050e1e231effba59d34ffcfa2f4",
+        "size": 29,
+        "text": "1 Coding\r\n2 Media\r\n3 Gaming\r\n"
+      },
+      "user_header.txt": {
+        "sha256": "02aa2321e0f509aafad6827a8a1fa4738b4b597994d19b468a5c5aa98552c75f",
+        "size": 58,
+        "text": "DEFINE HDR_DELAY 25\r\nFUN GREET()\r\n    STRING hi\r\nEND_FUN\r\n"
+      }
+    }
+  },
+  "model_after_save": {
+    "profiles": [
+      {
+        "bg_color": [
+          10,
+          20,
+          30
+        ],
+        "dim_unused": false,
+        "is_landscape": true,
+        "is_lower_re_halfstep": true,
+        "is_upper_re_halfstep": true,
+        "kd_color": [
+          255,
+          255,
+          255
+        ],
+        "keylist_len": 68,
+        "keys": {
+          "0": {
+            "allow_abort": true,
+            "binary_array": "ff02000d0430fe010102410163014101630142010102420b",
+            "binary_array_on_release": "ff02000d0430fe010c00480b72656c656173656400",
+            "color": [
+              238,
+              130,
+              238
+            ],
+            "dont_repeat": false,
+            "index": 1,
+            "name": "Copy",
+            "name_line2": "Text",
+            "path": "profile_Coding/key1.txt",
+            "path_on_release": "profile_Coding/key1-release.txt",
+            "script": "CONTROL c\n",
+            "script_on_release": "STRING released\n"
+          },
+          "1": {
+            "allow_abort": false,
+            "binary_array": "ff02000d043cfe010102410176014101760142010102420b",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": true,
+            "index": 2,
+            "name": "Paste",
+            "name_line2": null,
+            "path": "profile_Coding/key2.txt",
+            "path_on_release": "profile_Coding/key2-release.txt",
+            "script": "CONTROL v",
+            "script_on_release": ""
+          },
+          "19": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b696e64656e746564206669727374206c696e6500",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 20,
+            "name": "Corner",
+            "name_line2": null,
+            "path": null,
+            "path_on_release": null,
+            "script": "    STRING indented first line\n\n\n",
+            "script_on_release": ""
+          },
+          "20": {
+            "allow_abort": false,
+            "binary_array": "ff020001400441014004420b",
+            "binary_array_on_release": null,
+            "color": [
+              1,
+              2,
+              3
+            ],
+            "dont_repeat": false,
+            "index": 21,
+            "name": "VolUp",
+            "name_line2": null,
+            "path": null,
+            "path_on_release": null,
+            "script": "MK_VOLUP\n",
+            "script_on_release": ""
+          },
+          "21": {
+            "allow_abort": false,
+            "binary_array": "ff020001800441018004420b",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 22,
+            "name": "VolDn",
+            "name_line2": null,
+            "path": null,
+            "path_on_release": null,
+            "script": "MK_VOLDOWN\n",
+            "script_on_release": ""
+          },
+          "22": {
+            "allow_abort": false,
+            "binary_array": "ff020001200441012004420b",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 23,
+            "name": "Mute",
+            "name_line2": null,
+            "path": null,
+            "path_on_release": null,
+            "script": "MK_MUTE\n",
+            "script_on_release": ""
+          },
+          "23": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b72653220637700",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 24,
+            "name": "RE2CW",
+            "name_line2": null,
+            "path": null,
+            "path_on_release": null,
+            "script": "STRING re2 cw\n",
+            "script_on_release": ""
+          },
+          "24": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b7265322063637700",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 25,
+            "name": "RE2CCW",
+            "name_line2": null,
+            "path": null,
+            "path_on_release": null,
+            "script": "STRING re2 ccw\n",
+            "script_on_release": ""
+          },
+          "25": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b726532207075736800",
+            "binary_array_on_release": "ff0200010800480b7265322072656c656173656400",
+            "color": null,
+            "dont_repeat": false,
+            "index": 26,
+            "name": "RE2Push",
+            "name_line2": null,
+            "path": null,
+            "path_on_release": null,
+            "script": "STRING re2 push\n",
+            "script_on_release": "STRING re2 released\n"
+          },
+          "3": {
+            "allow_abort": false,
+            "binary_array": "ff02000110004801280341012803420b636f6c756d6e20666f757200",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 4,
+            "name": "Col4",
+            "name_line2": null,
+            "path": null,
+            "path_on_release": null,
+            "script": "STRING column four\nENTER\n",
+            "script_on_release": ""
+          },
+          "36": {
+            "allow_abort": false,
+            "binary_array": "ff02000110004801280341012803420b63726c662073637269707400",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 37,
+            "name": "Exp1",
+            "name_line2": null,
+            "path": null,
+            "path_on_release": null,
+            "script": "STRING crlf script\nENTER\n",
+            "script_on_release": ""
+          },
+          "4": {
+            "allow_abort": false,
+            "binary_array": "ff0200090b000e1319400b00011400480c0a0000686900",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 5,
+            "name": "UH",
+            "name_line2": null,
+            "path": "profile_Coding/key4.txt",
+            "path_on_release": "profile_Coding/key4-release.txt",
+            "script": "USE_UH\nGREET()\nDELAY HDR_DELAY\n",
+            "script_on_release": ""
+          },
+          "43": {
+            "allow_abort": false,
+            "binary_array": "ff02000c0400f00013030200f022062000012200480d0200f0260400f0070700000b7800",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 44,
+            "name": "Exp8",
+            "name_line2": null,
+            "path": null,
+            "path_on_release": null,
+            "script": "VAR i = 0\nWHILE i < 3\n    STRING x\n    i = i + 1\nEND_WHILE\n",
+            "script_on_release": ""
+          },
+          "67": {
+            "allow_abort": false,
+            "binary_array": "ff0200130413030910000f0400f0400b00030800030400240621000304000a0200000308000a0200",
+            "binary_array_on_release": null,
+            "color": [
+              4,
+              5,
+              6
+            ],
+            "dont_repeat": false,
+            "index": 68,
+            "name": "Last",
+            "name_line2": null,
+            "path": null,
+            "path_on_release": null,
+            "script": "USE_STDLIB\nVAR m = MAX(3, 4)\nDELAY m\n",
+            "script_on_release": ""
+          }
+        },
+        "name": "Coding",
+        "path": "profile_Coding"
+      },
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {
+          "0": {
+            "allow_abort": false,
+            "binary_array": "ff020001100441011004420b",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 1,
+            "name": "Play",
+            "name_line2": "Pause",
+            "path": "profile_Media/key1.txt",
+            "path_on_release": "profile_Media/key1-release.txt",
+            "script": "MK_PP\n",
+            "script_on_release": ""
+          },
+          "1": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6c696e652074776f206f6e6c7900",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 2,
+            "name": null,
+            "name_line2": "OnlyL2",
+            "path": "profile_Media/key2.txt",
+            "path_on_release": "profile_Media/key2-release.txt",
+            "script": "STRING line two only\n",
+            "script_on_release": ""
+          },
+          "2": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b636f6c6f7572206f6e6c7900",
+            "binary_array_on_release": null,
+            "color": [
+              9,
+              9,
+              9
+            ],
+            "dont_repeat": false,
+            "index": 3,
+            "name": null,
+            "name_line2": null,
+            "path": "profile_Media/key3.txt",
+            "path_on_release": "profile_Media/key3-release.txt",
+            "script": "STRING colour only\n",
+            "script_on_release": ""
+          },
+          "3": {
+            "allow_abort": false,
+            "binary_array": "ff02000d043cfe010c00480b72657065617400",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": true,
+            "index": 4,
+            "name": null,
+            "name_line2": null,
+            "path": null,
+            "path_on_release": null,
+            "script": "STRING repeat\n",
+            "script_on_release": ""
+          },
+          "4": {
+            "allow_abort": true,
+            "binary_array": "ff02000d0430fe010c00480b61626f727400",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 5,
+            "name": null,
+            "name_line2": null,
+            "path": "profile_Media/key4.txt",
+            "path_on_release": "profile_Media/key4-release.txt",
+            "script": "STRING abort\n",
+            "script_on_release": ""
+          },
+          "5": {
+            "allow_abort": true,
+            "binary_array": "ff02000d0430fe0d043cfe011000480b626f746800",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": true,
+            "index": 6,
+            "name": "Both",
+            "name_line2": null,
+            "path": "profile_Media/key5.txt",
+            "path_on_release": "profile_Media/key5-release.txt",
+            "script": "STRING both\n",
+            "script_on_release": "   "
+          }
+        },
+        "name": "Media",
+        "path": "profile_Media"
+      },
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": true,
+        "is_landscape": true,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": [
+          0,
+          0,
+          0
+        ],
+        "keylist_len": 68,
+        "keys": {
+          "6": {
+            "allow_abort": false,
+            "binary_array": "ff020001200141133240012001420b",
+            "binary_array_on_release": "ff0200010800480b757000",
+            "color": null,
+            "dont_repeat": false,
+            "index": 7,
+            "name": "Jump",
+            "name_line2": null,
+            "path": "profile_Gaming/key6.txt",
+            "path_on_release": "profile_Gaming/key6-release.txt",
+            "script": "KEYDOWN SPACE\nDELAY 50\nKEYUP SPACE\n",
+            "script_on_release": "STRING up\n"
+          }
+        },
+        "name": "Gaming",
+        "path": "profile_Gaming"
+      }
+    ],
+    "user_header_line_list": [
+      "DEFINE HDR_DELAY 25",
+      "FUN GREET()",
+      "    STRING hi",
+      "END_FUN"
+    ]
+  }
+}

@@ -1,0 +1,4 @@
+bg_color 1 2 3
+Z1 Upper
+z1 lower
+DIM_UNUSED_KEYS 0 extra

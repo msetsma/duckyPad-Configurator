@@ -1,0 +1,3 @@
+z1 Before
+BG_COLOR 1 2 x
+z2 After

@@ -1,0 +1,53 @@
+{
+  "profiles": [
+    {
+      "bg_color": [
+        84,
+        22,
+        180
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {},
+      "name": "NoConfig",
+      "path": "profile_NoConfig"
+    },
+    {
+      "bg_color": [
+        84,
+        22,
+        180
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {},
+      "name": "EmptyConfig",
+      "path": "profile_EmptyConfig"
+    },
+    {
+      "bg_color": [
+        0,
+        0,
+        0
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {},
+      "name": "OnlyColor",
+      "path": "profile_OnlyColor"
+    }
+  ],
+  "user_header_line_list": []
+}

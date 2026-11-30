@@ -1,0 +1,73 @@
+{
+  "files": {
+    "dirs": [
+      "profile_Ascii"
+    ],
+    "files": {
+      "profile_Ascii/config.txt": {
+        "sha256": "56f516637a1c7ceb8461c58f747bb87e8bf57003eeed4fa913ab4ba092e26884",
+        "size": 31,
+        "text": "z2 AfterBom\nBG_COLOR 84 22 180\n"
+      },
+      "profile_Ascii/key2.dsb": {
+        "hex": "ff0200010800480b616674657220626f6d00",
+        "sha256": "cdbbae930c883f576eb3f5e9a56d333e7821403c4d5e3ee43e8542f96057c9bd",
+        "size": 18
+      },
+      "profile_Ascii/key2.txt": {
+        "sha256": "301f10e16f7f28d8a8ddda72d4b0d3f7410641720c303ee5be99ba54f3b8f69c",
+        "size": 17,
+        "text": "STRING after bom\n"
+      },
+      "profile_info.txt": {
+        "sha256": "221b441e909355e8cbae214024154d08057df50dc84c19f1b322f070d1469763",
+        "size": 9,
+        "text": "1 Ascii\r\n"
+      },
+      "user_header.txt": {
+        "sha256": "efe8fc54319cc2bd30d3f4d66e954530796b7d220af5c9915ce1723f9346c64d",
+        "size": 40,
+        "text": "// en-tête ü\r\nDEFINE GREETING héllo\r\n"
+      }
+    }
+  },
+  "model_after_save": {
+    "profiles": [
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {
+          "1": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b616674657220626f6d00",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 2,
+            "name": "AfterBom",
+            "name_line2": null,
+            "path": "profile_Ascii/key2.txt",
+            "path_on_release": "profile_Ascii/key2-release.txt",
+            "script": "STRING after bom\n",
+            "script_on_release": ""
+          }
+        },
+        "name": "Ascii",
+        "path": "profile_Ascii"
+      }
+    ],
+    "user_header_line_list": [
+      "// en-tÃªte Ã¼",
+      "DEFINE GREETING hÃ©llo"
+    ]
+  }
+}
