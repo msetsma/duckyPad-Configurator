@@ -10,6 +10,7 @@ tagged with their docs/tech-debt.md IDs (B10, B14, B36).
 
 import hashlib
 import os
+import stat
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -81,8 +82,21 @@ def _child(parent: str, name: str) -> str:
 
 
 def _list_names(dir_path: str) -> list[str]:
-    """Entry names in ``dir_path``, in directory order (as ``os.listdir`` gives them)."""
-    return [entry.name for entry in Path(dir_path).iterdir()]
+    """Entry names in ``dir_path``, in directory order, as ``os.listdir`` gives them.
+
+    ``os.scandir`` keeps os.listdir's errors: '' raises FileNotFoundError
+    (``Path('').iterdir()`` would list the working directory instead).
+    """
+    with os.scandir(dir_path) as entries:
+        return [entry.name for entry in entries]
+
+
+def _is_dir(path: str | os.PathLike[str]) -> bool:
+    """``os.path.isdir``: False on any OSError (``Path.is_dir`` re-raises e.g. PermissionError)."""
+    try:
+        return stat.S_ISDIR(Path(path).stat().st_mode)
+    except (OSError, ValueError):
+        return False
 
 
 def _only_duckypad(names: Iterable[str]) -> tuple[str, ...]:
@@ -96,7 +110,7 @@ def _changed_and_unchecked(orig_path: str, new_path: str, items_in_both: set[str
     for item in items_in_both:
         new_full_path = _child(new_path, item)
         old_full_path = _child(orig_path, item)
-        if Path(new_full_path).is_dir() or Path(old_full_path).is_dir():
+        if _is_dir(new_full_path) or _is_dir(old_full_path):
             unchecked.add(item)
         elif is_file_different(old_full_path, new_full_path):
             changed.add(item)
@@ -110,10 +124,10 @@ def compare_dir(orig_path: str, new_path: str) -> DirDiff:
     items_to_add = new_items - old_items
     items_to_delete = old_items - new_items
 
-    files_to_add = {x for x in items_to_add if not Path(new_path, x).is_dir()}
-    dirs_to_create = {x for x in items_to_add if Path(new_path, x).is_dir()}
-    files_to_delete = {x for x in items_to_delete if not Path(orig_path, x).is_dir()}
-    dirs_to_delete = {x for x in items_to_delete if Path(orig_path, x).is_dir()}
+    files_to_add = {x for x in items_to_add if not _is_dir(_child(new_path, x))}
+    dirs_to_create = {x for x in items_to_add if _is_dir(_child(new_path, x))}
+    files_to_delete = {x for x in items_to_delete if not _is_dir(_child(orig_path, x))}
+    dirs_to_delete = {x for x in items_to_delete if _is_dir(_child(orig_path, x))}
 
     changed, unchecked = _changed_and_unchecked(orig_path, new_path, new_items.intersection(old_items))
     # B10: a changed file is planned as delete, then copy.

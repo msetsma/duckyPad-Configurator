@@ -137,3 +137,9 @@ def test_dp_file_op_str() -> None:
         '  destination_path=key1.txt\n'
         ')'
     )
+
+
+def test_empty_root_raises_like_os_listdir(tmp_path: Path) -> None:
+    """os.listdir('') raised FileNotFoundError; the plan must not list the working directory."""
+    with pytest.raises(FileNotFoundError):
+        sync_plan.get_file_sync_ops('', str(tmp_path))
