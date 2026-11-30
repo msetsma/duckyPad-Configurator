@@ -5,6 +5,7 @@ from collections.abc import Callable
 import hid
 import pytest
 
+import shared
 from device.fake_hid import FakeHidBus
 
 
@@ -18,7 +19,12 @@ def hid_bus(monkeypatch: pytest.MonkeyPatch) -> FakeHidBus:
 
 
 class UiRecorder:
-    """Stands in for the Tk root and StringVar that ``shared.ui_print`` drives."""
+    """Stands in for the Tk root and StringVar that ``shared.ui_print`` drives.
+
+    ``progress`` is the callback the device code gets; like the GUI's
+    ``show_device_progress`` it goes through ``shared.ui_print`` with this
+    recorder as both root and StringVar.
+    """
 
     def __init__(self) -> None:
         self.messages: list[str] = []
@@ -29,6 +35,9 @@ class UiRecorder:
 
     def update(self) -> None:
         self.updates += 1
+
+    def progress(self, text: str) -> None:
+        shared.ui_print(text, self, self)
 
 
 @pytest.fixture

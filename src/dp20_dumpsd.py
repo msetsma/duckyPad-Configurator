@@ -3,6 +3,7 @@ import hid
 import time
 import shutil
 import scan_md5
+from progress_report import ProgressCallback, report_progress
 from hid_common import DUCKYPAD_TO_PC_HID_BUF_SIZE, PC_TO_DUCKYPAD_HID_BUF_SIZE
 from shared import (
     HID_COMMAND_DUMP_SD,
@@ -10,7 +11,6 @@ from shared import (
     HID_COMMAND_READ_FILE,
     HID_READ_FILE_PATH_SIZE_MAX,
     profile_info_dot_txt,
-    ui_print,
     user_header_dot_txt,
 )
 
@@ -75,7 +75,7 @@ def hid_dump_file(sd_file_path, hid_obj):
     print()
     return bytes(all_data)
 
-def dump_sd(dp_path, dump_dir_path, backup_dir_path, tk_root_obj=None, ui_text_obj=None):
+def dump_sd(dp_path: bytes, dump_dir_path: str, backup_dir_path: str, progress: ProgressCallback | None = None) -> bool:
     current_dir = None
     pc_to_duckypad_buf = [0] * PC_TO_DUCKYPAD_HID_BUF_SIZE
     pc_to_duckypad_buf[0] = 5   # HID Usage ID, always 5
@@ -114,7 +114,7 @@ def dump_sd(dp_path, dump_dir_path, backup_dir_path, tk_root_obj=None, ui_text_o
             md5_list = duckypad_to_pc_buf[2:18]
             md5_string = ''.join(f'{x:02x}' for x in md5_list)
             print(this_file_name, md5_string)
-            ui_print(f"Loading {current_dir}/{this_file_name}", tk_root_obj, ui_text_obj)
+            report_progress(progress, f'Loading {current_dir}/{this_file_name}')
             if md5_string in backup_md5_dict:
                 cached_file_content = read_binary_file(backup_md5_dict[md5_string])
                 save_to_file(current_dir, dump_dir_path, this_file_name, cached_file_content)
@@ -127,7 +127,7 @@ def dump_sd(dp_path, dump_dir_path, backup_dir_path, tk_root_obj=None, ui_text_o
             raw_filename_list = duckypad_to_pc_buf[4:file_name_end]
             this_file_name = ''.join(chr(c) for c in raw_filename_list[:raw_filename_list.index(0)])
             print(this_file_name)
-            ui_print(f"Loading {current_dir}/{this_file_name}", tk_root_obj, ui_text_obj)
+            report_progress(progress, f'Loading {current_dir}/{this_file_name}')
             raw_file_content_bytes = bytes(duckypad_to_pc_buf[file_name_end:file_content_end])
             save_to_file(current_dir, dump_dir_path, this_file_name, raw_file_content_bytes)
 
@@ -136,7 +136,7 @@ def dump_sd(dp_path, dump_dir_path, backup_dir_path, tk_root_obj=None, ui_text_o
         sd_dir = item[0]
         sd_file_name = item[1]
         print("MD5 MISS:", sd_dir, sd_file_name)
-        ui_print(f"Loading {sd_dir}/{sd_file_name}", tk_root_obj, ui_text_obj)
+        report_progress(progress, f'Loading {sd_dir}/{sd_file_name}')
         raw_bytes = hid_dump_file(f'{sd_dir}/{sd_file_name}', dp20_h)
         save_to_file(sd_dir, dump_dir_path, sd_file_name, raw_bytes)
 

@@ -30,7 +30,7 @@ flowchart LR
         COMP["DSVM compiler<br/>dsvm_preprocessor, dsvm_ds2py, ast.parse,<br/>dsvm_optimizer (AST), dsvm_myast walk,<br/>dsvm_optimizer (asm), dsvm_make_bytecode"]
         STD["stdlib + user header<br/>ds_stdlib.py (GitHub fetch, 12 h cache)<br/>user_header.txt"]
         BK["Backup tree<br/>app-data dir (Windows: APPDATA/dekuNukem/duckypad_config)<br/>profile_backups/duckyPad*_backup_TS/"]
-        DIFF["Diff + sync planner<br/>my_compare.py (MD5, whitelist)"]
+        DIFF["Diff + sync planner<br/>sync_plan.py (MD5, whitelist),<br/>sync_exec.py, file_sync.py"]
         HID["HID layer<br/>hid_common.py, hid_op.py,<br/>dp20_dumpsd.py"]
         UPD["Update checks<br/>check_update.py (GitHub API)"]
     end

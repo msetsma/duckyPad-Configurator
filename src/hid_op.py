@@ -3,7 +3,6 @@ import hid
 import time
 import sys
 import psutil
-import my_compare
 from pathlib import Path
 from hid_common import get_empty_pc_to_duckypad_buf, hid_txrx, scan_duckypads
 from shared import (
@@ -15,7 +14,6 @@ from shared import (
     HID_COMMAND_SW_RESET,
     HID_COMMAND_WRITE_FILE,
     HID_READ_FILE_PATH_SIZE_MAX,
-    ui_print,
 )
 
 if 'win32' in sys.platform:
@@ -148,20 +146,8 @@ def do_hid_fileop(this_op, hid_obj):
         hid_txrx(pc_to_duckypad_buf, hid_obj)
     return pc_to_duckypad_buf
 
-def duckypad_file_sync_hid(hid_path, orig_path, modified_path, tk_root=None, ui_text_obj=None):
-    sync_ops = my_compare.get_file_sync_ops(orig_path, modified_path)
-    if len(sync_ops) == 0:
-        return 0
-
-    myh = hid.device()
-    myh.open_path(hid_path)
-
-    for item in sync_ops:
-        print(item)
-        ui_print(f"Saving: {item.source_path}", tk_root, ui_text_obj)
-        do_hid_fileop(item, myh)
-
-    myh.close()
+# duckypad_file_sync_hid (plan + run over HID) moved in S3: planning to sync_plan,
+# the HID executor to sync_exec.apply_ops_hid, the wrapper to file_sync.
 
 # sd_path = "./dump"
 # modified_path = "./to_write_back"

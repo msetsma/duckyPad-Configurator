@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-import my_compare
 import shared
+import sync_plan
 
 
 # (name, is_duckypad_file) as the current filter decides it.
@@ -37,19 +37,19 @@ FILTER_TABLE = [
 
 @pytest.mark.parametrize(('name', 'expected'), FILTER_TABLE)
 def test_is_duckypad_file(name: str, expected: bool) -> None:
-    assert my_compare.is_duckypad_file(name) is expected
+    assert sync_plan.is_duckypad_file(name) is expected
 
 
 def test_whitelist_and_blacklist_contents() -> None:
-    assert my_compare.duckypad_file_whitelist == [
+    assert sync_plan.DUCKYPAD_FILE_WHITELIST == (
         'profile_',
         'dpkm_',
         'config.txt',
         'key',
         'profile_info.txt',
         'user_header.txt',
-    ]
-    assert my_compare.duckypad_file_blacklist == ['keymaps']
+    )
+    assert sync_plan.DUCKYPAD_FILE_BLACKLIST == ('keymaps',)
 
 
 @pytest.mark.parametrize(
@@ -65,7 +65,7 @@ def test_whitelist_and_blacklist_contents() -> None:
 def test_is_file_different(left: bytes, right: bytes, expected: bool, tmp_path: Path) -> None:
     (tmp_path / 'a').write_bytes(left)
     (tmp_path / 'b').write_bytes(right)
-    assert my_compare.is_file_different(tmp_path / 'a', tmp_path / 'b') is expected
+    assert sync_plan.is_file_different(tmp_path / 'a', tmp_path / 'b') is expected
 
 
 def _op(action: str, parent: str, path: str, local_dir: str = '') -> shared.dp_file_op:
@@ -93,7 +93,7 @@ def test_get_remove_sps_ops_selects_profile_parents_and_dedups() -> None:
         _op('rmf', '/dev/Profile_C', 'key1.txt', 'Profile_C'),  # case-sensitive here
         _op('rmf', '/dev/notes', 'key1.txt', 'notes'),
     ]
-    result = my_compare.get_remove_sps_ops(ops)
+    result = sync_plan.get_remove_sps_ops(ops)
     assert _sps_view(result) == [
         ('rmf', 'profileX', '/dev/profileX', 'state.sps', None, None),
         ('rmf', 'profile_A', '/bak/profile_A', 'state.sps', None, None),
@@ -102,7 +102,7 @@ def test_get_remove_sps_ops_selects_profile_parents_and_dedups() -> None:
 
 
 def test_get_remove_sps_ops_empty() -> None:
-    assert my_compare.get_remove_sps_ops([]) == []
+    assert sync_plan.get_remove_sps_ops([]) == []
 
 
 def test_dp_file_op_defaults_and_action_names() -> None:

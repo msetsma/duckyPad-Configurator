@@ -187,7 +187,7 @@ sequenceDiagram
     end
     C->>MC: duckypad_file_sync(orig = device root, modified = backup)
     alt hidmsg (2020)
-        MC->>HO: duckypad_file_sync_hid: HID ops 17/14/15/16/19/18 (replies ignored)
+        MC->>HO: duckypad_file_sync_hid -> sync_exec.apply_ops_hid: HID ops 17/14/15/16/19/18 (replies ignored)
         C->>HO: duckypad_hid_sw_reset
         C->>C: delete hid_dump, copytree(backup -> hid_dump)
     else usbmsc (Pro)

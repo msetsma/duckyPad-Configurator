@@ -235,8 +235,8 @@ Sync filter `is_duckypad_file(name)` (`my_compare.py:9-29`):
 flowchart TD
     A["save_click"] --> B["save_everything into profile_backups/duckyPad_..._backup_TIMESTAMP"]
     B --> C{"connection_type"}
-    C -- "usbmsc / local_dir" --> D["get_file_sync_ops then execute_sync_ops_msc"]
-    C -- "hidmsg" --> E["hid_op.duckypad_file_sync_hid"]
+    C -- "usbmsc / local_dir" --> D["sync_plan.get_file_sync_ops then sync_exec.apply_ops_msc"]
+    C -- "hidmsg" --> E["file_sync.duckypad_file_sync_hid"]
     D --> F["usbmsc: eject_drive + duckypad_hid_sw_reset"]
     E --> G["sw reset, replace hid_dump with copy of backup"]
 ```

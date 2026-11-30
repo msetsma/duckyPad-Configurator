@@ -45,6 +45,7 @@ from shared import (
     rgb_to_hex,
     script_instruction_click,
     temp_dir_path,
+    ui_print,
     user_header_source_tag_NO_SPACE,
 )
 from tkinter import (
@@ -571,6 +572,10 @@ def dpp_is_fw_compatible(dp_info_dict):
         return False
     return True
 
+def show_device_progress(text: str) -> None:
+    """Progress callback for dump_sd and file sync: show text in the status line, then root.update()."""
+    ui_print(text, root, dp_root_folder_display)
+
 def connect_button_click():
     THIS_DUCKYPAD.device_type = THIS_DUCKYPAD.unknown
     THIS_DUCKYPAD.connection_type = THIS_DUCKYPAD.local_dir
@@ -620,7 +625,7 @@ def connect_button_click():
         THIS_DUCKYPAD.connection_type = THIS_DUCKYPAD.usbmsc
     elif user_selected_dp['dp_model'] == DP_MODEL_OG_DUCKYPAD:
         hide_relf()
-        if dp20_dumpsd.dump_sd(user_selected_dp["hid_path"], hid_dump_path, backup_path, root, dp_root_folder_display) is False:
+        if dp20_dumpsd.dump_sd(user_selected_dp['hid_path'], hid_dump_path, backup_path, show_device_progress) is False:
             messagebox.showerror("Error", "Empty HID response!\n\nTry a different USB Port\nOr a USB Hub")
             return
         select_root_folder(hid_dump_path, is_dir_for_dp24=False)
@@ -915,7 +920,7 @@ def save_click():
     try:
         if os.path.isdir(dp_root_folder_path) is False:
             put_duckypad_in_msc_mode_and_get_drive_path(THIS_DUCKYPAD.info_dict)
-        file_sync.duckypad_file_sync(dp_root_folder_path, this_backup_path, THIS_DUCKYPAD, root, dp_root_folder_display)
+        file_sync.duckypad_file_sync(dp_root_folder_path, this_backup_path, THIS_DUCKYPAD, show_device_progress)
         if THIS_DUCKYPAD.connection_type == THIS_DUCKYPAD.usbmsc:
             dp_root_folder_display.set("Ejecting...")
             root.update()

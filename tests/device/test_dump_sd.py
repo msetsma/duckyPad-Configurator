@@ -47,7 +47,7 @@ def backups(tmp_path: Path) -> Path:
 
 
 def _dump(tmp_path: Path, backups: Path, ui: UiRecorder | None = None) -> bool:
-    return dp20_dumpsd.dump_sd(b'dp20', str(tmp_path / 'hid_dump'), str(backups), ui, ui)
+    return dp20_dumpsd.dump_sd(b'dp20', str(tmp_path / 'hid_dump'), str(backups), ui.progress if ui else None)
 
 
 def test_dump_sd_scenario(
