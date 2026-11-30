@@ -1,0 +1,29 @@
+"""Every non-GUI module imports cleanly in the sandboxed environment."""
+
+import importlib
+
+import pytest
+
+
+MODULES = [
+    'shared',
+    'duck_objs',
+    'hid_common',
+    'hid_op',
+    'my_compare',
+    'dp20_dumpsd',
+    'scan_md5',
+    'check_update',
+    'ds_stdlib',
+    'dsvm_make_bytecode',
+]
+
+
+@pytest.mark.parametrize('name', MODULES)
+def test_module_imports(name: str) -> None:
+    assert importlib.import_module(name) is not None
+
+
+def test_app_data_is_sandboxed(sandbox_home: object) -> None:
+    shared = importlib.import_module('shared')
+    assert str(shared.app_save_path).startswith(str(sandbox_home))

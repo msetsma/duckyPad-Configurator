@@ -1,3 +1,9 @@
 src/sample_*
 src/test.txt
 src/out.dsb
+.venv/
+__pycache__/
+.pytest_cache/
+src/pgmlst*
+build/
+dist/
