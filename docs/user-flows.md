@@ -1,6 +1,8 @@
 # User flows
 
-All handlers live in `src/duckypad_config.py` unless another file is named. Bare numbers are line numbers in that file. Everything runs on the Tk main thread.
+All handlers live in `src/duckypad_config.py` unless another file is named. Bare numbers are line numbers in that file. In §1, §2 (heading), §3, §5, §6, §7, §8 and the §10 table they are current for branch `refactor/extract-core` (after refactor steps S1-S3); the remaining bare numbers (§2 error list, §4 edit table and editor gotchas, §9) still cite commit `e8d5d58` and do not match the current file (S1 added about 60 lines at the top, S2/S3 removed about 190 lines from the middle). Everything runs on the Tk main thread.
+
+Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compile_service` (compile), `profile_store` (load, save, backup name), `profile_transfer` (zip import/export), `key_layout` (2020 <-> Pro slots), `sync_plan` / `sync_exec` / `file_sync` (sync) and `progress_report` (progress callback). See [architecture.md](architecture.md) §1-2.
 
 ## 1. Launch
 
@@ -8,22 +10,22 @@ All handlers live in `src/duckypad_config.py` unless another file is named. Bare
 |---|---|---|---|
 | 1 | `shared.py:3-4` | `os.environ["SSL_CERT_FILE"] = certifi.where()` | - |
 | 2 | `shared.py:12` | Prints "NOTE TO MYSELF: Don't forget to include latest DSVM compiler! Copy and replace." | - |
-| 3 | 204-211 | `THIS_VERSION_NUMBER = '4.0.2'` (the changelog above it already lists 4.0.3); firmware window `3.0.0`-`3.10.0` for both models | - |
-| 4 | 213-215 | Read `DUCKYPAD_UI_SCALE` (float, default 1), `DUCKYPAD_MS_MOUNTPOINT` (default None), `DUCKYPAD_MS_TIMEOUT` (int, default 20 s) | bad value raises |
-| 5 | 217 | `this_global_setting = duck_objs.dp_global_settings()` | - |
-| 6 | 222-232 | `darkdetect.isDark()` picks 3 theme colours (once; no live switching) | - |
-| 7 | 234-236 | Create the app-data dir, `profile_backups/` and `hid_dump/` (`shared.py:24-27`). `temp_dir/` is **not** created here; it is created later by `unzip_to_own_directory` / `save_everything`. `dpds_libs/` is created by step 8 | uncaught |
-| 8 | 253 | `ds_stdlib.ensure_dpds_stdlib(ext_lib_path)` writes the built-in fallback stdlib as `dpds_stdlib_<now>.txt` if no `dpds_stdlib*.txt` exists (`ds_stdlib.py:57-71`) | uncaught |
-| 9 | 254 | `ds_stdlib.fetch_update`: **blocking `requests.get`, timeout 30 s** (`ds_stdlib.py:146`), skipped if newest cached file < 12 h old (`STDLIB_CHECK_INTERVAL_HOURS`, `ds_stdlib.py:114,140-143`). On a fresh install the fallback file from step 8 is timestamped "now", so the first download happens only 12 h later (or via "Fetch Latest") | swallowed (`ds_stdlib.py:166-169`), result ignored |
-| 10 | 255 | Load newest stdlib into `this_global_setting.stdlib_line_list` | falls back to built-in (`ds_stdlib.py:98-100`) |
-| 11 | 1065-2123 | `Tk()`, title `duckyPad Configurator v4.0.2`, fixed 1070x605 (x scale), widgets placed with `.place()`, editing widgets `DISABLED` (Connect, Backups and the resource links are enabled) | - |
-| 12 | 1904-1914 | `check_update.get_pc_app_update_status('4.0.2')`: GitHub releases API via `urllib.request.urlopen`, timeout 2 s (`check_update.py:17-25`). Result 1 -> orange "Update available! Click me!" | swallowed -> "Unknown" |
-| 13 | 2127-2133 | Start 500 ms `repeat_func` timer (live syntax check + header-button colour) | - |
-| 14 | 2142 | `root.mainloop()` | - |
+| 3 | 260-267 | `THIS_VERSION_NUMBER = '4.0.2'` (the changelog above it already lists 4.0.3); firmware window `3.0.0`-`3.10.0` for both models | - |
+| 4 | 269-271 | Read `DUCKYPAD_UI_SCALE` (float, default 1), `DUCKYPAD_MS_MOUNTPOINT` (default None), `DUCKYPAD_MS_TIMEOUT` (int, default 20 s) | bad value raises |
+| 5 | 273 | `this_global_setting = duck_objs.dp_global_settings()` | - |
+| 6 | 278-288 | `darkdetect.isDark()` picks 3 theme colours (once; no live switching) | - |
+| 7 | 290-292 | Create the app-data dir, `profile_backups/` and `hid_dump/` (`shared.py:24-27`). `temp_dir/` is **not** created here; it is created later by `unzip_to_own_directory` / `profile_store.write_profile_tree`. `dpds_libs/` is created by step 8 | uncaught |
+| 8 | 309 | `ds_stdlib.ensure_dpds_stdlib(ext_lib_path)` writes the built-in fallback stdlib as `dpds_stdlib_<now>.txt` if no `dpds_stdlib*.txt` exists (`ds_stdlib.py:57-71`) | uncaught |
+| 9 | 310 | `ds_stdlib.fetch_update`: **blocking `requests.get`, timeout 30 s** (`ds_stdlib.py:146`), skipped if newest cached file < 12 h old (`STDLIB_CHECK_INTERVAL_HOURS`, `ds_stdlib.py:114,140-143`). On a fresh install the fallback file from step 8 is timestamped "now", so the first download happens only 12 h later (or via "Fetch Latest") | swallowed (`ds_stdlib.py:166-169`), result ignored |
+| 10 | 311 | Load newest stdlib into `this_global_setting.stdlib_line_list` | falls back to built-in (`ds_stdlib.py:98-100`) |
+| 11 | 951-1991 | `Tk()`, title `duckyPad Configurator v4.0.2`, fixed 1070x605 (x scale), widgets placed with `.place()`, editing widgets `DISABLED` (Connect, Backups and the resource links are enabled) | - |
+| 12 | 1790-1800 | `check_update.get_pc_app_update_status('4.0.2')`: GitHub releases API via `urllib.request.urlopen`, timeout 2 s (`check_update.py:17-25`). Result 1 -> orange "Update available! Click me!" | swallowed -> "Unknown" |
+| 13 | 1995-2001 | Start 500 ms `repeat_func` timer (live syntax check + header-button colour) | - |
+| 14 | 2010 | `root.mainloop()` | - |
 
 Nothing is loaded until the user presses **Connect**.
 
-## 2. Connect (`connect_button_click`, 544-598)
+## 2. Connect (`connect_button_click`, 579-633)
 
 ```mermaid
 sequenceDiagram
@@ -63,14 +65,13 @@ sequenceDiagram
         end
         C->>C: select_root_folder(drive, is_dir_for_dp24=True), then connection = usbmsc
     else 2020 (20)
-        C->>DS: dump_sd(hid_path, hid_dump, profile_backups)
+        C->>DS: dump_sd(hid_path, hid_dump, profile_backups, show_device_progress)
         alt dump_sd returns False
             C->>U: "Empty HID response!" (abort)
         end
         C->>C: select_root_folder(hid_dump, is_dir_for_dp24=False), then connection = hidmsg
     end
-    C->>DO: build_profile(root)
-    C->>C: load_user_header, 2020 only: convert_key_order_dp20_to_dp24
+    C->>DO: profile_store.load_tree(root): build_profile, read_user_header,<br/>2020 only: key_layout.dp20_keylist_to_dp24
     C->>U: ui_reset, enable_buttons, select profile 0
 ```
 
@@ -86,14 +87,14 @@ Error and edge handling:
 
 ## 3. Open a local folder (no device)
 
-`select_root_folder(root_path=None)` (402-438), reached from the "not found" or macOS/Linux permission dialogs:
+`select_root_folder(root_path=None)` (434-470), reached from the "not found" or macOS/Linux permission dialogs:
 
 1. `askdirectory()`; cancel (empty string) returns.
 2. "Which duckyPad model was this backup made from?" (Yes = Pro) -> layout used to read.
-3. If `device_type` is unknown: "Which duckyPad are you planning to use this backup on?" -> sets `device_type` and shows/hides the encoder frame (`show_relf`/`hide_relf`, 1405-1411).
+3. If `device_type` is unknown: "Which duckyPad are you planning to use this backup on?" -> sets `device_type` and shows/hides the encoder frame (`show_relf`/`hide_relf`, 1291-1297).
 4. `connection_type` stays `local_dir`. Save writes a backup and then syncs into this folder in place.
 
-Common tail for all load paths (422-438): set `dp_root_folder_path`; `duck_objs.build_profile(root)` (uncaught); `load_user_header(root/user_header.txt)` (on any error, including a missing file, keeps the **previous** header in memory, 393-400); 2020 layout conversion (`convert_key_order_dp20_to_dp24`, 381-391); `ui_reset`, `update_profile_display`, `enable_buttons`, select profile 0.
+Common tail for all load paths (454-470): set `dp_root_folder_path`; `profile_store.load_tree(root, is_dir_for_dp24=...)` (`profile_store.py:135`), which runs `duck_objs.build_profile(root)` (uncaught), `read_user_header(root/user_header.txt)` (`profile_store.py:124`; on any error, including a missing file, it returns None and the GUI keeps the **previous** header in memory, B16, 458-460) and, for a 2020 tree, the layout conversion `key_layout.dp20_keylist_to_dp24` (was `convert_key_order_dp20_to_dp24`); then `ui_reset`, `update_profile_display`, `enable_buttons`, select profile 0.
 
 Loading details (profile discovery, `config.txt` parsing, silent drops): [data-model.md §3-4](data-model.md).
 
@@ -156,16 +157,16 @@ Other editor details not covered above:
 - **Colour defaults**: ticking "Custom Key-down Color" (1380-1389) or "Custom Key Color" (1744-1755) assigns `last_rgb`, the last colour picked anywhere (initially `(238,130,238)`, 251), not the profile colour. The key colour picker opens on the key colour or, if None, the profile `bg_color` (1735).
 - **Abort / no-repeat flags** are stored as the Tk `IntVar` value (0/1 `int`, 1763, 1772), not `bool`; `make_final_script` only tests truthiness (`shared.py:74-77`).
 
-## 5. Live syntax check (`check_syntax`, 1863-1890)
+## 5. Live syntax check (`check_syntax`, 1749-1776)
 
 - Triggers: key click, every 500 ms tick of `repeat_func` once 0.75 s have passed since the last script edit, and `force=True` after closing the header editor.
 - Checks only the script currently shown (press or release, per the radio).
 - Skips if the text equals `last_check_syntax_listing`.
-- Builds a fresh import dict each time, compiles with `make_dsb_no_exception`.
+- Builds a fresh import dict each time (`compile_service.build_import_dict`, 1762), compiles with `make_dsb_no_exception`. If the user header or stdlib itself fails preprocessing, building the dict raises `KeyError: 'define_dict'` (tech-debt B53), so the check raises instead of showing an error.
 - Error: highlights the line yellow and shows the message in red; negative line -> "Errors in USE_UH\nClick \"Edit Headers\" Button.".
 - Differences from the save compile: the live check does **not** prepend `$_ALLOW_ABORT`/`$_DONT_REPEAT`, and for a release script it uses a fresh import dict, whereas Save reuses the press script's dict (which the first compile mutated). So "Code seems OK" does not guarantee Save will compile (see tech-debt B2).
 
-## 6. Save (`save_click`, 1029-1051)
+## 6. Save (`save_click`, 915-937)
 
 ```mermaid
 sequenceDiagram
@@ -177,15 +178,15 @@ sequenceDiagram
     participant HO as hid_op
     participant DP as duckyPad / folder
     U->>C: Save
-    C->>VM: compile_all_scripts (every key, press + release)
+    C->>VM: compile_service.compile_all_scripts (every key, press + release)
     alt compile error or size >= MAX_BIN_SIZE
         C->>U: "ERROR on Profile [..] Key [..]" or "Script size too large!", then "Backup save failed" (abort)
     end
-    C->>FS: save_everything: profile_info.txt, user_header.txt,<br/>profile_X/config.txt, keyN.txt/.dsb, keyN-release.txt/.dsb
+    C->>FS: profile_store.write_profile_tree: profile_info.txt, user_header.txt,<br/>profile_X/config.txt, keyN.txt/.dsb, keyN-release.txt/.dsb
     opt dp_root_folder_path no longer exists
         C->>C: put_duckypad_in_msc_mode_and_get_drive_path (return value ignored)
     end
-    C->>MC: duckypad_file_sync(orig = device root, modified = backup)
+    C->>MC: duckypad_file_sync(orig = device root, modified = backup, show_device_progress)
     alt hidmsg (2020)
         MC->>HO: duckypad_file_sync_hid -> sync_exec.apply_ops_hid: HID ops 17/14/15/16/19/18 (replies ignored)
         C->>HO: duckypad_hid_sw_reset
@@ -199,52 +200,52 @@ sequenceDiagram
     C->>U: "Done!" in the status line (or showinfo(str(e)))
 ```
 
-Since refactor step S2 the logic below lives in Tk-free modules: §6.1 in `compile_service.compile_all_scripts`, steps 2-5 of §6.2 in `profile_store.write_profile_tree` (with `key_layout.get_appropriate_key_index`), §7's folder name in `profile_store.make_backup_dir_name`, and §8's unzip/zip steps in `profile_transfer`. The GUI keeps the dialogs, the status line and the order of operations described here; line numbers refer to commit `e8d5d58`.
+Since refactor step S2 the logic below lives in Tk-free modules: §6.1 in `compile_service.compile_all_scripts` (`compile_service.py:105`, per key `compile_key` at 70), steps 2-5 of §6.2 in `profile_store.write_profile_tree` (`profile_store.py:285`, with `key_layout.get_appropriate_key_index`), §7's folder name in `profile_store.make_backup_dir_name` (`profile_store.py:115`), and §8's unzip/zip steps in `profile_transfer`. Since S3 the sync in §6.3 is `sync_plan` (planner) plus `sync_exec` (executors). The GUI keeps the dialogs, the status line and the order of operations described here. Bare line numbers inside §6.1 and §6.2 still cite the old GUI code at commit `e8d5d58`; the bug IDs are tagged at the new locations.
 
-### 6.1 `compile_all_scripts` (886-915)
+### 6.1 `compile_all_scripts` (`compile_service.py:105-117`; was GUI 886-915 at `e8d5d58`)
 
-For each key: `make_final_script` (`shared.py:72-79`, prepends flag lines), build `ds_line`s, build an import dict for this key, compile press with `make_dsb_with_exception`; if the release script is non-empty, compile it **with the same import dict**; check sizes against `MAX_BIN_SIZE` (`>=`, `dsvm_common.py:575`). When a compile returns `is_success == False` (preprocessor or Python-syntax errors), the code raises `ValueError("Compile failed")`, so the message box loses the real error and line. Exceptions raised inside the compiler itself (for example `compile_to_bin`'s "Bin size too large!", `dsvm_make_bytecode.py:568-569`) keep their own text. `binary_array_on_release` is never cleared when the release script becomes empty.
+For each key: `make_final_script` (`shared.py:72-79`, prepends flag lines), build `ds_line`s, build an import dict for this key, compile press with `make_dsb_with_exception`; if the release script is non-empty, compile it **with the same import dict**; check sizes against `MAX_BIN_SIZE` (`>=`, `dsvm_common.py:575`). When a compile returns `is_success == False` (preprocessor or Python-syntax errors), the code raises `CompileError` with the same text as the old `ValueError("Compile failed")`, so the message box loses the real error and line. Exceptions raised inside the compiler itself (for example `compile_to_bin`'s "Bin size too large!", `dsvm_make_bytecode.py:568-569`) keep their own text. `binary_array_on_release` is never cleared when the release script becomes empty.
 
-### 6.2 `save_everything(save_path, dp_obj)` (917-1022)
+### 6.2 `save_everything(save_path, dp_obj)` (GUI 895-910; body in `profile_store.write_profile_tree`, was GUI 917-1022 at `e8d5d58`)
 
-1. `compile_all_scripts()`; False aborts.
-2. Status "Saving...". `validate_data_objs` (873-884): rewrite every `profile.path` to `save_path/profile_<name>`, None scripts -> `""`, `key.index = slot + 1`.
+1. `compile_service.compile_all_scripts(profile_list, this_global_setting)`; a `CompileError` shows its text in an error dialog and aborts.
+2. Status "Saving...". `profile_store.validate_data_objs` (`profile_store.py:156`): rewrite every `profile.path` to `save_path/profile_<name>`, None scripts -> `""`, `key.index = slot + 1`.
 3. `profile_info.txt`: `"{i+1} {name}"` per profile.
 4. `user_header.txt`: written, or deleted if the header list is empty.
 5. Per profile: `os.mkdir` (duplicate name -> `FileExistsError` -> "Save Failed"), 50 ms sleep, `config.txt` (`z`/`x`/`ab`/`dr` lines, `BG_COLOR`, optional `KEYDOWN_COLOR`, `DIM_UNUSED_KEYS 0`, `IS_LANDSCAPE 1`, `UPPER_HS 1`, `LOWER_HS 1`), then per key: `keyN.txt` (always, even if empty), `keyN-release.txt` (only if the release script is non-empty), `keyN.dsb` (always), `keyN-release.dsb` (whenever `binary_array_on_release` is not None, so it can be stale), and `SWCOLOR_N` lines. Key file number N comes from `get_appropriate_key_index`; keys with no 2020 mapping are skipped silently when the target is not a Pro.
-6. Status text updated with `root.update()` per file (re-entrancy).
-7. Exception -> "Save Failed: ..." and False; the partial backup folder is left behind; `save_click` then shows "Backup save failed".
+6. Status text updated with `root.update()` per file (re-entrancy), through `SaveHooks.status` = the GUI's `_show_save_status` (888).
+7. Exception -> `SaveError` ("Save Failed: ..."), shown by the GUI, which also sets the status to "Save FAILED!" and returns False; the partial backup folder is left behind; `save_click` then shows "Backup save failed".
 
 ### 6.3 Sync
 
-Diff rules, op order and HID/MSC execution: [device-protocol.md §7](device-protocol.md). Key behaviours (`my_compare.py:113-180`):
+Diff rules, op order and HID/MSC execution: [device-protocol.md §7](device-protocol.md). Key behaviours (`sync_plan.py:120-223`, was `my_compare.py:113-180`):
 
 - Device made equal to the new backup tree for whitelisted names (`profile_`, `dpkm_`, `config.txt`, `key`, `profile_info.txt`, `user_header.txt`; anything containing `keymaps` excluded); anything not loaded or not serialized is deleted. Only the top level and one level of subfolders are compared.
 - Order: top-level deletes, copies, rmdirs, mkdirs; then the files of new folders; then deletes and copies inside folders that exist on both sides; then `state.sps` deletes for touched profile folders. Changed files are deleted and then copied. Not atomic.
 - HID replies are never checked; a failed write still ends in "Done!".
-- "Eject" is `diskutil unmountDisk force` on macOS, `umount -l` on Linux, and a 1 s sleep on Windows, before the reset command (`hid_op.py:65-72`).
+- "Eject" is `diskutil unmountDisk force` on macOS, `umount -l` on Linux, and a 1 s sleep on Windows, before the reset command (`hid_op.py:73-80`).
 
 ## 7. Backups
 
-- Every Save writes a full tree to `profile_backups/duckyPad[_Pro]_backup_<YYYY-MM-DDTHH-MM-SS>/` first (`make_backup_dir_name`, 1024-1027; `_Pro` only when `device_type` is `dp24`); that tree is also what gets synced. Export also runs a full save into `temp_dir/`.
+- Every Save writes a full tree to `profile_backups/duckyPad[_Pro]_backup_<YYYY-MM-DDTHH-MM-SS>/` first (`make_backup_dir_name`, 912, which calls `profile_store.make_backup_dir_name` at `profile_store.py:115`; `_Pro` only when `device_type` is `dp24`); that tree is also what gets synced. Export also runs a full save into `temp_dir/`.
 - Backups are never pruned. The 2020 dump uses the newest 5 `duckyPad_backup*` + 5 `duckyPad_Pro_backup*` folders as an MD5 cache (`scan_md5.py:18-30`).
-- "Backups" button (`backup_button_click`, 1053-1060): info box "All your backups are here! Copy back to SD card to restore", then opens the folder (`open` on macOS, `xdg-open` on Linux, `open_url_safe` (`webbrowser.open`) on Windows).
+- "Backups" button (`backup_button_click`, 939-946): info box "All your backups are here! Copy back to SD card to restore", then opens the folder (`open` on macOS, `xdg-open` on Linux, `open_url_safe` (`webbrowser.open`) on Windows).
 - Restore is manual: copy a backup to the SD card, or Connect -> no device -> choose the backup folder (local-dir flow; but note that Save then syncs **into that backup folder in place**).
 
 ## 8. Import and export
 
-**Import** (`import_profile_click`, 1919-1938):
+**Import** (`import_profile_click`, 1805-1817; logic in `profile_transfer.import_profile_zip`, `profile_transfer.py:27`):
 
-1. Info box "Select a duckyPad_Profile.zip file", then file dialog; `shared.unzip_to_own_directory(file, temp_dir)` (resets `temp_dir`; limits 256 entries, 1 MB/file, 10 MB total; prefix-based `realpath` path-traversal check; `shared.py:225-258`). Errors -> "Import Failed".
+1. Info box "Select a duckyPad_Profile.zip file", then file dialog; `shared.unzip_to_own_directory(file, temp_dir)` (resets `temp_dir`; limits 256 entries, 1 MB/file, 10 MB total; prefix-based `realpath` path-traversal check; `shared.py:225-258`). Errors -> `ProfileImportError` ("Import Failed: ..." for unzip errors, "Profile not found" when no `profile*` folder exists).
 2. `get_profile_dir` takes the first directory (in `os.listdir` order) whose name starts with `profile`.
 3. `duck_objs.import_profile_single` (assumes Pro layout, no 2020 conversion); name None -> "Invalid Profile" (practically unreachable, since step 2 already requires the `profile` prefix).
 4. `profile_list.append`: no 64-profile check, no duplicate-name check.
 
-**Export** (`export_profile_click`, 1959-1996):
+**Export** (`export_profile_click`, 1827-1864):
 
 1. Modal `Select-a-Profile` multi-select, then `askdirectory`. (Cancelling the folder dialog keeps the selection appended; a second click duplicates entries.)
-2. `save_profile_to_temp_dir` (1940-1946): `rmtree(temp_dir)` then `save_everything(temp_dir, dp_type with device_type forced to dp24)` for **all** profiles; a compile error in any profile blocks the export ("Profile Export Failed"); every `profile.path` now points into `temp_dir`.
-3. `zip_profiles` (1948-1957): `duckyPad_Profile_<name>.zip` per selected profile, then "Export Complete!" with an offer to open the folder.
+2. `save_profile_to_temp_dir` (1819-1825): `rmtree(temp_dir)` then `save_everything(temp_dir, dp_type with device_type forced to dp24)` for **all** profiles; a compile error in any profile blocks the export ("Profile Export Failed"); every `profile.path` now points into `temp_dir`.
+3. `profile_transfer.zip_profiles` (`profile_transfer.py:44`): `duckyPad_Profile_<name>.zip` per selected profile, then "Export Complete!" with an offer to open the folder.
 
 ## 9. Multiple devices
 
@@ -256,16 +257,16 @@ Diff rules, op order and HID/MSC execution: [device-protocol.md §7](device-prot
 
 | Location | Behaviour |
 |---|---|
-| `ds_stdlib.py:166-169`; `duckypad_config.py:254` | Network errors returned as enum, ignored |
+| `ds_stdlib.py:166-169`; `duckypad_config.py:310` | Network errors returned as enum, ignored |
 | `check_update.py:23-25,42-44,57-59` | Any exception -> 2 ("Unknown") |
 | `hid_common.py:56-57`, `66-69` | Non-OK (BUSY/ERROR/EOF) devices skipped; scan exception -> `None` |
 | `hid_op.py` file ops | All replies ignored |
 | `duck_objs.py:95-97` | Config parse stops at the first bad line |
 | `duck_objs.py:37-44` | Missing or unreadable script -> `""` (saved back empty) |
-| `duckypad_config.py:398-400` | Missing header keeps the previous one |
-| `duckypad_config.py:897-898,904-905` | Compile error detail replaced by "Compile failed" |
-| `duckypad_config.py:950,975` | 2020-unmappable keys skipped |
-| `duckypad_config.py:1036` | MSC remount result ignored; for a `local_dir` session whose folder vanished, `info_dict` is None and the call raises, shown as `str(e)` |
-| `duckypad_config.py:1048-1051` | Sync/eject/reset errors shown as raw `str(e)` |
+| `profile_store.py:124-132`; `duckypad_config.py:458-460` | Missing header keeps the previous one |
+| `compile_service.py:64-67` | Compile error detail replaced by "Compile failed" |
+| `profile_store.py:199-200,263-265` | 2020-unmappable keys skipped |
+| `duckypad_config.py:922` | MSC remount result ignored; for a `local_dir` session whose folder vanished, `info_dict` is None and the call raises, shown as `str(e)` |
+| `duckypad_config.py:934-937` | Sync/eject/reset errors shown as raw `str(e)` |
 | `shared.py:190-198` | `delete_path` ignores errors |
 | `dp20_dumpsd.py:125` | `user_header.txt` not force-fetched: the 3-tuple `('', profile_info.txt, user_header.txt)` is read as `(dir, name)`, so only `profile_info.txt` is fetched |
