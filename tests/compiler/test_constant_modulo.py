@@ -12,14 +12,10 @@ through an earlier fold (`0 - 7`); a literal `-7` is `PUSH 7; USUB` and is not f
 """
 
 import pytest
-from compiler.compiler_harness import fresh_compiler_state, save_compile_one
+from compiler.compiler_harness import save_compile_one
 
 from dsvm_common import OP_MOD
 
-
-__all__ = ['fresh_compiler_state']
-
-pytestmark = pytest.mark.usefixtures('fresh_compiler_state')
 
 # (dividend, divisor, C-style remainder)
 CASES: tuple[tuple[int, int, int], ...] = ((7, 3, 1), (8, 4, 0), (2, 5, 2), (-7, 3, -1), (7, -3, 1), (-7, -3, -1))

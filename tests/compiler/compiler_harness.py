@@ -25,8 +25,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-import pytest
-
 import compile_service
 import ds_stdlib
 import dsvm_make_bytecode
@@ -43,7 +41,6 @@ __all__ = [
     'check_syntax_compile',
     'describe_exception',
     'describe_result',
-    'fresh_compiler_state',
     'header_editor_compile',
     'read_header_lines',
     'read_script_text',
@@ -184,14 +181,3 @@ def describe_result(result: compile_result) -> JsonDict:
 def describe_exception(exc: BaseException) -> JsonDict:
     """Describe an exception the GUI would show as `str(e)`."""
     return {'exception': type(exc).__name__, 'message': _normalize(str(exc))}
-
-
-@pytest.fixture
-def fresh_compiler_state(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Give each compile the module-global state of a freshly started app.
-
-    `make_dsb_no_exception` reports errors raised inside the preprocessor with
-    the line number left in `global_context_dict` by the previous compile (B28),
-    so without this reset a golden would depend on test order.
-    """
-    monkeypatch.setattr(dsvm_make_bytecode, 'global_context_dict', {})

@@ -17,14 +17,11 @@ from compiler.compiler_goldens import COMPILER_FIXTURES, assert_golden
 from compiler.compiler_harness import (
     check_syntax_compile,
     describe_result,
-    fresh_compiler_state,
     read_header_lines,
     read_script_text,
     save_compile_one,
 )
 
-
-__all__ = ['fresh_compiler_state']
 
 SCRIPTS_DIR = COMPILER_FIXTURES / 'scripts'
 GOLDENS_DIR = COMPILER_FIXTURES / 'goldens'
@@ -34,17 +31,8 @@ SCRIPT_NAMES = sorted(p.stem for p in SCRIPTS_DIR.glob('*.txt'))
 # Scripts whose golden records behaviour that docs/tech-debt.md lists as a bug.
 # The note is copied into the golden so a later fix sees why the golden changes.
 KNOWN_BUGS: dict[str, list[str]] = {
-    # B8: inserted `pass` lines shift Python line numbers; labels/error lines map to the wrong DS line.
-    'B08_empty_if_shifts_lines': ['B8'],
-    'B08_empty_if_error_line': ['B8'],
-    '069_noop_and_empty_blocks': ['B8'],
     # B27: key operand uses `% 0xff` instead of `& 0xff` (chars >= U+00FF are mangled).
     'B27_key_operand_mod_ff': ['B27'],
-    # B29: REPEAT appends the same ds_line object N times.
-    'B29_repeat_shared_line_error': ['B29'],
-    'B29_repeat_shared_call': ['B29'],
-    '050_repeat': ['B29'],
-    '051_repeat_combo': ['B29'],
     # B30: DEFINE values cannot contain `//` (cut as a comment).
     'B30_define_with_url': ['B30'],
     # B31: command arguments are split on single spaces.
@@ -53,8 +41,6 @@ KNOWN_BUGS: dict[str, list[str]] = {
     'B31_call_args_with_space': ['B31'],
     # B24: constant folding uses Python big integers (1 << 40 is folded, not wrapped).
     '031_constant_folding': ['B24'],
-    # B28: preprocessor exceptions report the previous compile's line (fresh state here: 0).
-    'E022_recursive_define': ['B28'],
     # B33 + B32: stdlib ABS uses undefined _UNSIGNED_MATH; the error carries a negative
     # (import) line, which the GUI reports as "Errors in USE_UH".
     'E063_stdlib_abs_bug_B33': ['B32', 'B33'],
@@ -77,7 +63,6 @@ def test_known_bug_names_exist() -> None:
     assert named <= set(SCRIPT_NAMES)
 
 
-@pytest.mark.usefixtures('fresh_compiler_state')
 @pytest.mark.parametrize('name', SCRIPT_NAMES)
 def test_script_golden(name: str) -> None:
     script = read_script_text(SCRIPTS_DIR / f'{name}.txt')

@@ -1,9 +1,9 @@
 """Save compiles every key back to back in one process, with no state reset.
 
-`compile_all_scripts` loops over all keys, so module-global compiler state left
-by one key must not change the next key's `.dsb`. This compiles the whole
-corpus in sorted order (and reversed) WITHOUT `fresh_compiler_state` and checks
-each Save result against the per-script golden produced from a fresh state.
+`compile_all_scripts` loops over all keys, so state left by one key must not
+change the next key's `.dsb`. This compiles the whole corpus in sorted order
+(and reversed) in one process and checks each Save result against the
+per-script golden.
 """
 
 import json

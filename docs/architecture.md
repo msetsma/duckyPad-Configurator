@@ -194,13 +194,17 @@ flowchart TD
 
 The selected **profile** is not stored anywhere; every handler reads `profile_lstbox.curselection()[0]`.
 
-### 4.2 Compiler globals (not re-entrant)
+### 4.2 Compiler state (per compile since step 3)
 
-| Global | Where | Effect |
+The compiler kept three module globals until refactor step 3. They are gone; each compile now keeps its state in its own objects:
+
+| Was a global | Now | Effect |
 |---|---|---|
-| `global_context_dict` | `dsvm_make_bytecode.py` (defined 67, set at 598) | Preprocessor result reused as codegen context; also read by `make_dsb_no_exception` for the error line (658-659), so an exception raised before line 598 reports the previous compile's line |
-| `print_asm` | `dsvm_make_bytecode.py` (defined 36, set at 582 and 650) | Debug-print switch |
-| `already_imported_header_set` | `dsvm_preprocessor.py:631` (cleared at 645 in `run_all`) | Ensures each `USE_*` import is spliced once per compile |
+| `global_context_dict` (`dsvm_make_bytecode.py`) | the compile's `rdict`, handed to `make_dsb_no_exception` through a per-call holder (`_make_dsb`) | The error line of an exception comes from this compile; before preprocessing finished it is 0 (B28 fixed) |
+| `print_asm` (`dsvm_make_bytecode.py`) | `rdict['print_asm']` (from `should_print`) | Debug listings print only when asked; other diagnostics go to `logging` (B46, compiler part) |
+| `already_imported_header_set` (`dsvm_preprocessor.py`) | a local set in `preprocessor.run_all`, passed to `get_import_lineobjs` | Each `USE_*` import is spliced once per compile |
+
+`make_dsb_with_exception` also deep-copies the import dict it is given, so callers may pass the same dict to several compiles (B2 now holds inside the compiler too). Labels are numbered per compile (`ctx_dict['label_count']`).
 
 ### 4.3 App-data directory
 

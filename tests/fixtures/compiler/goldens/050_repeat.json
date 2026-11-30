@@ -4,9 +4,7 @@
     "dsb_size": 31,
     "is_success": true
   },
-  "known_bugs": [
-    "B29"
-  ],
+  "known_bugs": [],
   "save": {
     "dsb_hex": "ff0200011d0048011d0048011d0048011d0048130a40130a40130a400b6100",
     "dsb_size": 31,

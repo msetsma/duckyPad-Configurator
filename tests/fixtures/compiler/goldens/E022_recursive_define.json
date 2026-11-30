@@ -5,9 +5,7 @@
     "error_line_str": "",
     "is_success": false
   },
-  "known_bugs": [
-    "B28"
-  ],
+  "known_bugs": [],
   "save": {
     "exception": "ValueError",
     "message": "Recursive DEFINE"

@@ -8,16 +8,11 @@ covered in tests/profile). Fixing B38 changes the `exact_limit` case here.
 
 import hashlib
 
-import pytest
 from compiler.compiler_goldens import COMPILER_FIXTURES, assert_golden
-from compiler.compiler_harness import fresh_compiler_state, save_compile_one
+from compiler.compiler_harness import save_compile_one
 
 from dsvm_common import MAX_BIN_SIZE
 
-
-__all__ = ['fresh_compiler_state']
-
-pytestmark = pytest.mark.usefixtures('fresh_compiler_state')
 
 # 296 unique 200-char STRING lines plus one tail line give 60911 bytes when the tail is 222 chars.
 FILLER_LINES = 296

@@ -14,17 +14,12 @@ from compiler.compiler_harness import (
     KeyFlags,
     check_syntax_compile,
     describe_result,
-    fresh_compiler_state,
     header_editor_compile,
     read_header_lines,
     save_compile_key,
     save_compile_one,
 )
 
-
-__all__ = ['fresh_compiler_state']
-
-pytestmark = pytest.mark.usefixtures('fresh_compiler_state')
 
 GOLDENS_DIR = COMPILER_FIXTURES / 'save_path'
 HEADER_LINES = read_header_lines(COMPILER_FIXTURES / 'user_header.txt')
@@ -112,13 +107,15 @@ def test_b48_newline_only_release_script() -> None:
 
 
 def test_b28_stale_error_line_after_previous_compile() -> None:
-    # B28: an exception raised in the preprocessor (Recursive DEFINE) is reported
-    # with the line number left over from the previous compile.
+    # B28 (fixed in step 3): an exception raised in the preprocessor (Recursive
+    # DEFINE) used to be reported with the line number left over from the previous
+    # compile. The compile state is now per call, so all three report line 0.
     recursive = 'DEFINE A B\nDEFINE B A\nVAR x = A\n'
     fresh = describe_result(check_syntax_compile(recursive, HEADER_LINES))
     previous = describe_result(check_syntax_compile('STRING a\nSTRING b\nSTRING c\nnope = 1\n', HEADER_LINES))
     stale = describe_result(check_syntax_compile(recursive, HEADER_LINES))
     data = {'fresh_process': fresh, 'previous_compile': previous, 'after_previous_compile': stale}
+    assert stale == fresh
     assert_golden(GOLDENS_DIR / 'b28_stale_error_line.json', data)
 
 

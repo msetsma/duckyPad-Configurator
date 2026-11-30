@@ -5,9 +5,7 @@
     "error_line_str": "unknown_var = 2",
     "is_success": false
   },
-  "known_bugs": [
-    "B8"
-  ],
+  "known_bugs": [],
   "save": {
     "exception": "ValueError",
     "message": "Unknown symbol \"unknown_var\""

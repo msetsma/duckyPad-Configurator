@@ -7,23 +7,20 @@ after an inner loop jumped to the inner loop's labels.
 
 The VM cannot be run here, so the tests read the resolved assembly that
 `compile_to_bin` turns into bytes: every `CONTINUE` must `JMP` to the address
-of its own loop's `While_start@<line>` NOP, and every `LBREAK` to its own
-loop's `While_end@<line>` NOP, where `<line>` is the 1-based DS line of the
-enclosing WHILE.
+of its own loop's `While_start@<n>` NOP, and every `LBREAK` to its own loop's
+`While_end@<n>` NOP. Labels are numbered per compile (step 3), so a loop is
+named by the text of its WHILE line: its start NOP is the instruction right
+before the first one compiled from that line, and its end is the target of the
+loop's `BRZ`.
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 
 import pytest
-from compiler.compiler_harness import fresh_compiler_state, save_compile_one
+from compiler.compiler_harness import save_compile_one
 
 import dsvm_make_bytecode
-
-
-__all__ = ['fresh_compiler_state']
-
-pytestmark = pytest.mark.usefixtures('fresh_compiler_state')
 
 
 @dataclass(frozen=True)
@@ -54,19 +51,29 @@ def _compile_assembly(script: str, monkeypatch: pytest.MonkeyPatch) -> list[Inst
     return captured
 
 
-def _label_addr(insts: Sequence[Inst], label: str) -> int:
-    matches = [i.addr for i in insts if i.label == label]
-    assert len(matches) == 1, (label, matches)
-    return matches[0]
+def _loop_start(insts: Sequence[Inst], while_line: str) -> int:
+    first = next(n for n, i in enumerate(insts) if i.comment == while_line)
+    start = insts[first - 1]
+    assert (start.label or '').startswith('While_start@'), start
+    return start.addr
+
+
+def _loop_end(insts: Sequence[Inst], while_line: str) -> int:
+    targets = [i.payload for i in insts if i.name == 'BRZ' and i.comment == while_line]
+    assert len(targets) == 1, (while_line, targets)
+    end = next(i for i in insts if i.addr == targets[0])
+    assert (end.label or '').startswith('While_end@'), end
+    return end.addr
 
 
 def _jumps(insts: Sequence[Inst], comment: str) -> list[object]:
     return [i.payload for i in insts if i.name == 'JMP' and i.comment == comment]
 
 
-def _check(script: str, monkeypatch: pytest.MonkeyPatch, comment: str, labels: Sequence[str]) -> None:
+def _check(script: str, monkeypatch: pytest.MonkeyPatch, comment: str, loops: Sequence[str]) -> None:
     insts = _compile_assembly(script, monkeypatch)
-    assert _jumps(insts, comment) == [_label_addr(insts, label) for label in labels]
+    target = _loop_start if comment == 'CONTINUE' else _loop_end
+    assert _jumps(insts, comment) == [target(insts, loop) for loop in loops]
 
 
 OUTER_CONTINUE = """VAR a = 0
@@ -140,24 +147,24 @@ END_WHILE
 
 
 def test_outer_continue_after_inner_loop_targets_outer_start(monkeypatch: pytest.MonkeyPatch) -> None:
-    _check(OUTER_CONTINUE, monkeypatch, 'CONTINUE', ['While_start@2'])
+    _check(OUTER_CONTINUE, monkeypatch, 'CONTINUE', ['WHILE a < 3'])
 
 
 def test_outer_lbreak_after_inner_loop_targets_outer_end(monkeypatch: pytest.MonkeyPatch) -> None:
-    _check(OUTER_LBREAK, monkeypatch, 'LBREAK', ['While_end@3'])
+    _check(OUTER_LBREAK, monkeypatch, 'LBREAK', ['WHILE a < 3'])
 
 
 def test_three_levels_continue_targets_own_loop(monkeypatch: pytest.MonkeyPatch) -> None:
-    _check(THREE_LEVELS, monkeypatch, 'CONTINUE', ['While_start@8', 'While_start@6', 'While_start@4'])
+    _check(THREE_LEVELS, monkeypatch, 'CONTINUE', ['WHILE c < 3', 'WHILE b < 3', 'WHILE a < 3'])
 
 
 def test_three_levels_lbreak_targets_own_loop(monkeypatch: pytest.MonkeyPatch) -> None:
-    _check(THREE_LEVELS, monkeypatch, 'LBREAK', ['While_end@8', 'While_end@6', 'While_end@4'])
+    _check(THREE_LEVELS, monkeypatch, 'LBREAK', ['WHILE c < 3', 'WHILE b < 3', 'WHILE a < 3'])
 
 
 def test_sibling_inner_loops_continue_targets_outer(monkeypatch: pytest.MonkeyPatch) -> None:
-    _check(SIBLINGS, monkeypatch, 'CONTINUE', ['While_start@3'])
+    _check(SIBLINGS, monkeypatch, 'CONTINUE', ['WHILE a < 3'])
 
 
 def test_sibling_inner_loops_lbreak_targets_own_loop(monkeypatch: pytest.MonkeyPatch) -> None:
-    _check(SIBLINGS, monkeypatch, 'LBREAK', ['While_end@11', 'While_end@3'])
+    _check(SIBLINGS, monkeypatch, 'LBREAK', ['WHILE b < 4', 'WHILE a < 3'])
