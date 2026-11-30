@@ -168,7 +168,7 @@ Drive lookup and eject by OS:
 | Find drive | `psutil.disk_partitions()` with `removable` in opts and `fat` in fstype, then `win32api.GetVolumeInformation(mountpoint)[0]` contains label (case-insensitive) | first partition whose **mountpoint** contains label | same as macOS |
 | Eject | `time.sleep(1)` only ("good enough for windows") | `os.system("diskutil unmountDisk force <path>")` | `os.system("umount -l <path>")` |
 
-`win32api` comes from `pywin32`, which is **not** in `requirements.txt`. The `os.system` paths are unquoted (breaks on spaces; shell injection via `DUCKYPAD_MS_MOUNTPOINT`).
+`win32api` comes from `pywin32`, which `requirements.txt` installs on Windows only (`sys_platform == "win32"` marker; missing before the B23 fix). The `os.system` paths are unquoted (breaks on spaces; shell injection via `DUCKYPAD_MS_MOUNTPOINT`).
 
 ## 7. Writing changes (sync)
 

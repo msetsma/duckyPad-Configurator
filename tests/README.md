@@ -7,7 +7,7 @@ Characterization tests: they lock the app's **current** behaviour byte for byte,
 From the repo root, with the repo venv (`.venv/Scripts/python` on Windows, `.venv/bin/python` elsewhere):
 
 ```sh
-pip install -r src/requirements-dev.txt   # plus: pip install pywin32 (Windows)
+pip install -r src/requirements-dev.txt   # pulls pywin32 on Windows only
 python -m pytest -q -p no:cacheprovider
 ```
 
@@ -23,6 +23,7 @@ python -m pytest -q -p no:cacheprovider
 | `device/` | HID enumeration, info query, RTC sync, reset/MSC reboot, file ops packet by packet, 2020 SD dump, MD5 cache, drive find/eject per OS | `fake_hid.py` replaces `hid.enumerate` / `hid.device` with an in-memory bus and a scripted firmware (firmware replies are modelled; UNCERTAIN choices are noted in the code) |
 | `services/` | Update checks, stdlib ensure/fetch/load, `shared` helpers and URL openers, `dp_global_settings` | `fakes.py` records calls to `urlopen` / `requests.get`; nothing touches the network |
 | `test_smoke.py` | Every non-GUI app module (legacy, S2 services, S3 device/sync) imports cleanly in the sandbox, and app data is sandboxed | `importlib.import_module` per module |
+| `test_requirements.py` | `src/requirements.txt` lists `pywin32` with a Windows-only marker (B23) and no other platform markers | `packaging.requirements` parses the file and evaluates the markers per platform |
 
 ## Goldens
 

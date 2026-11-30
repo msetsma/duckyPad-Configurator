@@ -34,8 +34,7 @@ All scripts use paths relative to the current directory, so run from `src/`.
 py -m venv ..\duckypad-venv
 ..\duckypad-venv\Scripts\Activate.ps1
 cd src
-pip install -r requirements.txt
-pip install pywin32        # required on Windows: hid_op.py imports win32api, not listed in requirements.txt
+pip install -r requirements.txt   # installs pywin32 on Windows only (platform marker)
 python duckypad_config.py
 ```
 
@@ -47,7 +46,7 @@ python duckypad_config.py
 - Startup does blocking network I/O at module import on the main thread, before the Tk main loop: stdlib fetch (`duckypad_config.py:254`, up to 30 s, skipped if a copy younger than 12 h exists) and app update check (`duckypad_config.py:1904`, 2 s timeout). Offline starts can therefore be slow. The firmware check on connect (`duckypad_config.py:369`) has no timeout for duckyPad 2020.
 - To compile a script without the GUI: `python dsvm_make_bytecode.py myscript.txt out.dsb` (writes `pgmlst*.txt/.py` debug files into the cwd).
 
-## 3. Dependencies (`src/requirements.txt`, all unpinned)
+## 3. Dependencies (`src/requirements.txt`, all unpinned; `requirements-dev.txt` includes it and adds `pytest`)
 
 | Package | Used for | Where |
 |---|---|---|
@@ -58,7 +57,7 @@ python duckypad_config.py
 | `requests` | stdlib download; `_pull_dsvm.py` | `ds_stdlib.py:3`, `resources/_pull_dsvm.py` |
 | `darkdetect` | OS dark mode at startup | `duckypad_config.py:24,222-232` |
 | `certifi` | CA bundle; `SSL_CERT_FILE` set at import so `urllib` works in the frozen app | `shared.py:3-4` |
-| *(missing)* `pywin32` | `win32api.GetVolumeInformation` for the drive label | `hid_op.py:11-12`; removed from requirements in `2a06cdd` |
+| `pywin32` (`; sys_platform == "win32"`, Windows only) | `win32api.GetVolumeInformation` for the drive label | `hid_op.py:11-12`; removed from requirements in `2a06cdd`, restored with a platform marker in step 2 (B23) |
 
 Two HTTP stacks are used: `urllib.request` (`check_update.py`) and `requests` (`ds_stdlib.py`).
 

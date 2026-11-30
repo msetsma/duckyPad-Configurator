@@ -37,16 +37,16 @@ A single-process Python 3 / Tkinter app that edits macro profiles for duckyPad 2
 - Save makes the device **equal** to the in-memory model. Anything the loader skipped is deleted on the device (see B3, B4, B6 in `docs/tech-debt.md`). Treat load/save changes as data-loss risk.
 - Firmware compatibility window: `3.0.0`..`3.10.0` (`duckypad_config.py`).
 - A characterization suite (~1080 tests) locks current behaviour byte for byte, known bugs included; its goldens under `tests/fixtures/` are the single reference (there is no second implementation to compare against). A refactor must keep it green without touching `tests/fixtures/`. Known bugs are preserved on purpose and tagged `# B<N>` at their location; fix one only as a deliberate, documented change (see `tests/README.md`).
-- `pywin32` is needed on Windows but missing from `src/requirements.txt`.
+- `pywin32` is needed on Windows; `src/requirements.txt` lists it with a `sys_platform == "win32"` marker (B23), so the same file installs on every OS.
 - Running `dsvm_make_bytecode.py` as a CLI writes `pgmlst*` debug files into the working directory. Do not commit them.
 
 ## Running
 
-From `src/` on Windows: `pip install -r requirements.txt pywin32`, then `python duckypad_config.py`. Details in `docs/build-and-release.md`.
+From `src/` on Windows: `pip install -r requirements.txt`, then `python duckypad_config.py`. Details in `docs/build-and-release.md`.
 
 ## Tests
 
-- Use the repo venv: `.venv/Scripts/python` on Windows (`.venv/bin/python` elsewhere). Install with `pip install -r src/requirements-dev.txt` (plus `pywin32` on Windows).
+- Use the repo venv: `.venv/Scripts/python` on Windows (`.venv/bin/python` elsewhere). Install with `pip install -r src/requirements-dev.txt` (it pulls `pywin32` on Windows).
 - Run from the repo root: `python -m pytest` (config in `pyproject.toml`: `testpaths = tests`, `pythonpath = src, tests`, `--strict-markers`). Add `-p no:cacheprovider` to keep the tree clean.
 - Goldens live under `tests/fixtures/`. `DUCKYPAD_REGEN_GOLDENS=1` rewrites them instead of asserting. Never use it for a refactor: a changed golden means behaviour changed. Use it only for a deliberate, documented behaviour change, and review every changed golden.
 - `@pytest.mark.hardware` tests talk to a real plugged-in duckyPad and are skipped unless `DUCKYPAD_HW_TESTS=1`. They are read-only (enumeration and the info query); never add reset, file, dump or MSC commands to them.
