@@ -65,17 +65,17 @@ Two HTTP stacks are used: `urllib.request` (`check_update.py`) and `requests` (`
 
 ```mermaid
 flowchart TD
-    V["duckypad_config.py<br/>THIS_VERSION_NUMBER = '4.0.2'"] -->|"text scan, split on single quote"| W & M & Z
+    V["duckypad_config.py<br/>THIS_VERSION_NUMBER = '4.0.3'"] -->|"text scan, split on single quote"| W & M & Z
     W["_build_windows.py (win32 only)"] --> W1["clean: __pycache__, build, dist, *.spec, duckypad*.zip"]
     W1 --> W2["PyInstaller duckypad_config.py --icon=_icon.ico --collect-all=certifi<br/>one-folder, console kept"]
-    W2 --> W3["rename dist/duckypad_config -> dist/duckypad_config_4.0.2_win10_x64"]
-    W3 --> W4["zip -> src/duckypad_config_4.0.2_win10_x64.zip"]
+    W2 --> W3["rename dist/duckypad_config -> dist/duckypad_config_4.0.3_win10_x64"]
+    W3 --> W4["zip -> src/duckypad_config_4.0.3_win10_x64.zip"]
     W4 --> W5["clean again (removes dist)"]
     M["_build_mac_pyinstaller.py (darwin only)"] --> M1["PyInstaller --onefile --icon=_icon.icns<br/>name duckypad_config_4_0_2_macOS_ARM"]
     M1 --> M2["rename dist/ to folder duckypad_config_4_0_2_macOS_ARM<br/>add run.sh (sudo ./exe) + README.txt"]
     M2 --> M3["zip duckypad_config_4_0_2_macOS_ARM.zip<br/>then clean (folder is left in src)"]
     Z["_zip_source.py"] --> Z1["rm -fv ./*.zip<br/>(also deletes the Windows/mac build zips)"]
-    Z1 --> Z2["Windows: 7z a duckypad_config_4.0.2_source.zip ./ -x!_* -x!setup.py<br/>other: zip -r ... -x '_*' -x 'setup.py'"]
+    Z1 --> Z2["Windows: 7z a duckypad_config_4.0.3_source.zip ./ -x!_* -x!setup.py<br/>other: zip -r ... -x '_*' -x 'setup.py'"]
     W4 & M3 & Z2 -.manual upload.-> R["GitHub Release on duckyPad/duckyPad-Configurator"]
 ```
 
@@ -91,7 +91,7 @@ Notes:
 
 ## 5. Versioning
 
-- App version: single constant `THIS_VERSION_NUMBER = '4.0.2'` (`src/duckypad_config.py:204`). The changelog is the module docstring (25-202), running 0.13.5 to 4.0.3. **The changelog lists 4.0.3 "Dark mode detect" but the constant was never bumped**, so a build now would be named 4.0.2. A leftover merge-conflict marker `<<<<<<< HEAD` sits in the docstring at line 196 (from merge `4ba535e`); harmless at runtime.
+- App version: single constant `THIS_VERSION_NUMBER = '4.0.3'` (`src/duckypad_config.py:204` at `e8d5d58`). The changelog is the module docstring (25-202), running 0.13.5 to 4.0.3. Until step 2 the constant was still `'4.0.2'` (never bumped for 4.0.3 "Dark mode detect") and a leftover merge-conflict marker `<<<<<<< HEAD` from merge `4ba535e` sat in the docstring; both were fixed in B25, and `tests/test_release_version.py` checks that the constant equals the last changelog entry, that the file has no conflict markers, and that the build scripts' scrape rule returns the constant.
 - Milestones from the changelog: 1.0.0 (2023-02-06, duckyScript 3 public beta), 2.0.0 (2024-11-21, duckyPad Pro), 3.0.0 (undated, unified configurator public beta), 4.0.0 (2025-12-25, DSVM v2), 4.0.1 (2026-01-17, "New HID command format"; the matching commit `083d386` is "new HID RTC set format"), 4.0.2 (2026-01-28, `SSL_CERT_FILE` fix), 4.0.3 (2026-01-30, dark mode).
 - Firmware window: `3.0.0`-`3.10.0` for both models (`duckypad_config.py:208-211`).
 - Bytecode: `DS_VM_VERSION = 2` (`src/dsvm_make_bytecode.py:35`), unused duplicate `DSVM_VERSION = 2` (`src/dsvm_common.py:7`).

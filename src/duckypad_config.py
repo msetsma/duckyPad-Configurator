@@ -250,7 +250,6 @@ New HID command format
 Allows empty IF, WHILE, and FUN block
 allows '\' in DEFINEs
 chained boolops working
-<<<<<<< HEAD
 fixed SSL certificate not found error
 
 4.0.3
@@ -258,7 +257,7 @@ fixed SSL certificate not found error
 Dark mode detect
 """
 
-THIS_VERSION_NUMBER = '4.0.2'
+THIS_VERSION_NUMBER = '4.0.3'
 
 THIS_DUCKYPAD = dp_type()
 

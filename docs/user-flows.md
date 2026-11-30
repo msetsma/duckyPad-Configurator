@@ -10,7 +10,7 @@ Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compi
 |---|---|---|---|
 | 1 | `shared.py:3-4` | `os.environ["SSL_CERT_FILE"] = certifi.where()` | - |
 | 2 | `shared.py:12` | Prints "NOTE TO MYSELF: Don't forget to include latest DSVM compiler! Copy and replace." | - |
-| 3 | 260-267 | `THIS_VERSION_NUMBER = '4.0.2'` (the changelog above it already lists 4.0.3); firmware window `3.0.0`-`3.10.0` for both models | - |
+| 3 | 260-267 | `THIS_VERSION_NUMBER = '4.0.3'` (matches the last changelog entry since B25; was `'4.0.2'`); firmware window `3.0.0`-`3.10.0` for both models | - |
 | 4 | 269-271 | Read `DUCKYPAD_UI_SCALE` (float, default 1), `DUCKYPAD_MS_MOUNTPOINT` (default None), `DUCKYPAD_MS_TIMEOUT` (int, default 20 s) | bad value raises |
 | 5 | 273 | `this_global_setting = duck_objs.dp_global_settings()` | - |
 | 6 | 278-288 | `darkdetect.isDark()` picks 3 theme colours (once; no live switching) | - |
@@ -18,8 +18,8 @@ Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compi
 | 8 | 309 | `ds_stdlib.ensure_dpds_stdlib(ext_lib_path)` writes the built-in fallback stdlib as `dpds_stdlib_<now>.txt` if no `dpds_stdlib*.txt` exists (`ds_stdlib.py:57-71`) | uncaught |
 | 9 | 310 | `ds_stdlib.fetch_update`: **blocking `requests.get`, timeout 30 s** (`ds_stdlib.py:146`), skipped if newest cached file < 12 h old (`STDLIB_CHECK_INTERVAL_HOURS`, `ds_stdlib.py:114,140-143`). On a fresh install the fallback file from step 8 is timestamped "now", so the first download happens only 12 h later (or via "Fetch Latest") | swallowed (`ds_stdlib.py:166-169`), result ignored |
 | 10 | 311 | Load newest stdlib into `this_global_setting.stdlib_line_list` | falls back to built-in (`ds_stdlib.py:98-100`) |
-| 11 | 951-1991 | `Tk()`, title `duckyPad Configurator v4.0.2`, fixed 1070x605 (x scale), widgets placed with `.place()`, editing widgets `DISABLED` (Connect, Backups and the resource links are enabled) | - |
-| 12 | 1790-1800 | `check_update.get_pc_app_update_status('4.0.2')`: GitHub releases API via `urllib.request.urlopen`, timeout 2 s (`check_update.py:17-25`). Result 1 -> orange "Update available! Click me!" | swallowed -> "Unknown" |
+| 11 | 951-1991 | `Tk()`, title `duckyPad Configurator v4.0.3`, fixed 1070x605 (x scale), widgets placed with `.place()`, editing widgets `DISABLED` (Connect, Backups and the resource links are enabled) | - |
+| 12 | 1790-1800 | `check_update.get_pc_app_update_status('4.0.3')`: GitHub releases API via `urllib.request.urlopen`, timeout 2 s (`check_update.py:17-25`). Result 1 -> orange "Update available! Click me!" | swallowed -> "Unknown" |
 | 13 | 1995-2001 | Start 500 ms `repeat_func` timer (live syntax check + header-button colour) | - |
 | 14 | 2010 | `root.mainloop()` | - |
 

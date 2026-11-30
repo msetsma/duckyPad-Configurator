@@ -24,6 +24,7 @@ python -m pytest -q -p no:cacheprovider
 | `services/` | Update checks, stdlib ensure/fetch/load, `shared` helpers and URL openers, `dp_global_settings` | `fakes.py` records calls to `urlopen` / `requests.get`; nothing touches the network |
 | `test_smoke.py` | Every non-GUI app module (legacy, S2 services, S3 device/sync) imports cleanly in the sandbox, and app data is sandboxed | `importlib.import_module` per module |
 | `test_requirements.py` | `src/requirements.txt` lists `pywin32` with a Windows-only marker (B23) and no other platform markers | `packaging.requirements` parses the file and evaluates the markers per platform |
+| `test_release_version.py` | `THIS_VERSION_NUMBER` equals the last changelog entry, `src/duckypad_config.py` has no merge-conflict markers, and the build scripts' version scrape returns the constant (B25) | `ast` on the source text (the GUI module is never imported); the scrape rule is checked to match the one in `_build_windows.py`, `_build_mac_pyinstaller.py`, `_zip_source.py` |
 
 ## Goldens
 
