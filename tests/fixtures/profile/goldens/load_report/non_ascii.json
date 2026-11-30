@@ -1,0 +1,15 @@
+{
+  "lost_lines": [
+    [
+      "profile_Ascii/config.txt",
+      1,
+      "﻿z1 BomLost"
+    ]
+  ],
+  "skipped": [
+    [
+      "profile_Ascii/key1.txt",
+      "KEY_NOT_LOADED"
+    ]
+  ]
+}

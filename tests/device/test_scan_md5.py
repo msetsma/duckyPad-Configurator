@@ -59,3 +59,18 @@ def test_md5_helpers(tmp_path: Path) -> None:
     assert scan_md5.get_md5_str(tmp_path / 'top.txt') == 'd41d8cd98f00b204e9800998ecf8427e'
     files = sorted(Path(p).relative_to(tmp_path).as_posix() for p in scan_md5.list_all_files(tmp_path))
     assert files == ['top.txt', 'x/y/z.bin']
+
+
+def test_device_backups_are_not_in_the_md5_cache(tmp_path: Path) -> None:
+    # Guardrail (data-loss pass): Save also copies the device's tree to
+    # <backup>_device_before_save. Those folders stay out of the cache, so it
+    # still holds the newest 5 model backups of each kind, as before.
+    root = tmp_path / 'profile_backups'
+    for day in range(1, 7):
+        stamp = f'2025-01-0{day}T00-00-00'
+        _put(root, f'duckyPad_backup_{stamp}/profile_1/key1.txt', f'dp20 day {day}'.encode())
+        _put(root, f'duckyPad_backup_{stamp}_device_before_save/profile_1/key1.txt', f'device {day}'.encode())
+        _put(root, f'duckyPad_Pro_backup_{stamp}_device_before_save/profile_1/key1.txt', f'pro device {day}'.encode())
+    result = scan_md5.get_md5_dict(str(root))
+    names = {Path(v).relative_to(root).parts[0] for v in result.values()}
+    assert names == {f'duckyPad_backup_2025-01-0{day}T00-00-00' for day in range(2, 7)}

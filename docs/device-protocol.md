@@ -187,6 +187,7 @@ Drive lookup and eject by OS:
   - For a copy, `source_parent` is the **backup** profile folder. On MSC, `execute_sync_ops_msc` then deletes `backup/profile_x/state.sps` (does not exist; no-op) instead of the device's. So on MSC, a profile whose only change is *new* files keeps its stale `state.sps`; any changed or deleted file also produces the correct device-side delete.
   - On HID the path is built from `local_dir` + `source_path` only (`make_hid_file_path`, `hid_op.py:74-80`), so both variants target `/profile_x/state.sps` on the device: correct.
   - Top-level ops have the root folder as `source_parent`. If that root folder's own name starts with `profile` (possible only for a user-picked local folder, e.g. `profiles_backup`), every top-level op also adds a `rmf state.sps` at the root. Harmless, but shows the test is on the folder name, not on depth (`my_compare.py:170-172`).
+- **Protected paths** (B4, data-loss pass): `get_file_sync_ops(orig, new, protected)` takes the relative paths the load skipped (`load_report`). It drops every `rmf`/`rmdir` whose `local_dir`/`source_path` is a protected path or lies inside a protected folder (B10 deletes of changed files and `state.sps` deletes included; `cpf` and `mkdir` are kept), and replaces the `rmdir` of a folder that holds a protected path by `rmf`/`rmdir` of its other entries (`local_dir` = that folder), so the folder stays with only the protected entries. A `state.sps` delete identical to one of those is not repeated. With no protected paths the op list is exactly the old one.
 - Files inside a **new** top-level folder are copied without the `is_duckypad_file` filter (`my_compare.py:119-129`); only the folder name itself is filtered. Harmless while the source is always a freshly serialized backup.
 - `compare_dir` compares names case-sensitively (Python sets), while FAT and NTFS are case-insensitive. A profile renamed only in case yields `rmdir profile_Foo` followed by `mkdir profile_foo` and fresh copies; because `rmdir` runs before `mkdir` (`make_file_op` order), the result is still correct.
 
@@ -223,7 +224,7 @@ sequenceDiagram
         P-->>H: reply (ignored)
     end
     S->>H: duckypad_hid_sw_reset(info) [5,0,20,0]
-    S->>S: delete_path(hid_dump), copytree(backup to hid_dump)
+    S->>S: file_sync.refresh_hid_mirror: hid_dump = backup + protected paths (B4)
 ```
 
 ## 8. Robustness summary

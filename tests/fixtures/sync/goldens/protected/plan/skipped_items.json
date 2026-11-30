@@ -1,0 +1,96 @@
+{
+  "ops": [
+    {
+      "action": "rmf",
+      "destination_parent": null,
+      "destination_path": null,
+      "local_dir": "",
+      "source_parent": "<device>",
+      "source_path": "profile_info.txt"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "profile_info.txt",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "profile_info.txt"
+    },
+    {
+      "action": "rmf",
+      "destination_parent": null,
+      "destination_path": null,
+      "local_dir": "profile_Main",
+      "source_parent": "<device>/profile_Main",
+      "source_path": "config.txt"
+    },
+    {
+      "action": "rmf",
+      "destination_parent": null,
+      "destination_path": null,
+      "local_dir": "profile_Main",
+      "source_parent": "<device>/profile_Main",
+      "source_path": "key1.dsb"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>/profile_Main",
+      "destination_path": "config.txt",
+      "local_dir": "profile_Main",
+      "source_parent": "<backup>/profile_Main",
+      "source_path": "config.txt"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>/profile_Main",
+      "destination_path": "key1.dsb",
+      "local_dir": "profile_Main",
+      "source_parent": "<backup>/profile_Main",
+      "source_path": "key1.dsb"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>/profile_Main",
+      "destination_path": "key2-release.dsb",
+      "local_dir": "profile_Main",
+      "source_parent": "<backup>/profile_Main",
+      "source_path": "key2-release.dsb"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>/profile_Main",
+      "destination_path": "key2.dsb",
+      "local_dir": "profile_Main",
+      "source_parent": "<backup>/profile_Main",
+      "source_path": "key2.dsb"
+    },
+    {
+      "action": "rmf",
+      "destination_parent": null,
+      "destination_path": null,
+      "local_dir": "profile_Main",
+      "source_parent": "<backup>/profile_Main",
+      "source_path": "state.sps"
+    },
+    {
+      "action": "rmf",
+      "destination_parent": null,
+      "destination_path": null,
+      "local_dir": "profile_Main",
+      "source_parent": "<device>/profile_Main",
+      "source_path": "state.sps"
+    }
+  ],
+  "protected": [
+    "config.txt",
+    "dpkm_Custom.txt",
+    "key9.txt",
+    "profile_Extra",
+    "profile_Main/config.txt.bak",
+    "profile_Main/key7.dsb",
+    "profile_Main/key7.txt",
+    "profile_Main/key99.txt",
+    "profile_Main/keyboard.txt",
+    "profile_Main/profile_notes.txt"
+  ]
+}

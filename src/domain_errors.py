@@ -4,7 +4,14 @@
 only catches the error and displays it.
 """
 
-__all__ = ['CompileError', 'DuckypadError', 'ProfileImportError', 'SaveError', 'ScriptTooLargeError']
+__all__ = [
+    'CompileError',
+    'DeviceBackupError',
+    'DuckypadError',
+    'ProfileImportError',
+    'SaveError',
+    'ScriptTooLargeError',
+]
 
 
 class DuckypadError(Exception):
@@ -25,3 +32,7 @@ class SaveError(DuckypadError):
 
 class ProfileImportError(DuckypadError):
     """A profile ``.zip`` could not be imported."""
+
+
+class DeviceBackupError(DuckypadError):
+    """Copying the device's current tree into app data before a sync failed; Save stops there."""

@@ -1,0 +1,28 @@
+{
+ "deleted": [
+  "/profile_Gone/config.txt",
+  "/profile_Gone/key1.txt",
+  "/profile_Gone/state.sps",
+  "/profile_Main/key1.txt",
+  "/profile_Main/state.sps",
+  "/profile_Main/state.sps"
+ ],
+ "sd_after": {
+  "dirs": [
+   "profile_Extra",
+   "profile_Gone",
+   "profile_Main"
+  ],
+  "files": {
+   "config.txt": "73747261790a",
+   "profile_Extra/config.txt": "7a312045787472610a",
+   "profile_Extra/key1.txt": "535452494e472065787472610a",
+   "profile_Gone/key9.txt": "535452494e47206b6570740a",
+   "profile_Main/config.txt": "7a31204f6e650a",
+   "profile_Main/key1.txt": "535452494e47206e65770a",
+   "profile_Main/key3.dsb": "03",
+   "profile_Main/key3.txt": "535452494e47206f727068616e0a",
+   "profile_info.txt": "31204d61696e0a"
+  }
+ }
+}

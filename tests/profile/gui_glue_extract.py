@@ -16,13 +16,17 @@ from types import ModuleType, SimpleNamespace
 
 
 __all__ = [
+    'CONNECT_FUNCTIONS',
     'GLUE_FUNCTIONS',
     'GLUE_NAMES',
     'GUI_SOURCE',
+    'SAVE_CLICK_FUNCTIONS',
     'GuiStub',
     'extract_source',
     'install_stubs',
+    'load_connect_module',
     'load_glue_module',
+    'load_save_click_module',
 ]
 
 GUI_SOURCE = Path(__file__).resolve().parents[2] / 'src' / 'duckypad_config.py'
@@ -30,6 +34,26 @@ GLUE_FUNCTIONS = frozenset(
     {'_show_save_status', 'save_everything', 'make_backup_dir_name', 'import_profile_click', 'save_profile_to_temp_dir'}
 )
 GLUE_NAMES = frozenset({'SAVE_HOOKS'})
+# Connect and the folder load it ends in (B6: restore the previous target).
+CONNECT_FUNCTIONS = frozenset(
+    {
+        'select_root_folder',
+        'connect_button_click',
+        '_connect_and_load',
+        '_restore_connection',
+        '_scan_failed_fallback',
+        '_not_found_fallback',
+        '_pick_duckypad',
+        '_load_pro',
+        '_load_dp20',
+    }
+)
+# Save's device half (B4: protected paths, the once-per-load notice, the HID mirror;
+# guardrails: confirm before deleting profiles, ask before deleting old key files of a
+# reassigned key, back up the device before the sync).
+SAVE_CLICK_FUNCTIONS = frozenset(
+    {'save_click', 'show_skipped_notice_once', 'confirm_profile_deletes', 'ask_stale_key_files', 'back_up_device'}
+)
 # The GUI's own top-level imports are copied verbatim, so the glue resolves
 # every name exactly as the GUI does. Tk and darkdetect are left out: the
 # dialogs and widgets are stubbed.
@@ -73,11 +97,11 @@ class GuiStub:
         self.events.append('<update>')
 
 
-def _is_glue(node: ast.stmt) -> bool:
+def _is_glue(node: ast.stmt, functions: frozenset[str], names: frozenset[str]) -> bool:
     if isinstance(node, ast.FunctionDef):
-        return node.name in GLUE_FUNCTIONS
+        return node.name in functions
     if isinstance(node, ast.Assign):
-        return any(isinstance(t, ast.Name) and t.id in GLUE_NAMES for t in node.targets)
+        return any(isinstance(t, ast.Name) and t.id in names for t in node.targets)
     return False
 
 
@@ -91,14 +115,14 @@ def _is_headless_import(node: ast.stmt) -> bool:
     return all(m.split('.')[0] not in HEADLESS_SKIP for m in modules)
 
 
-def extract_source() -> str:
-    """Source of a module holding the GUI's imports plus its service glue, in file order."""
+def extract_source(functions: frozenset[str] = GLUE_FUNCTIONS, names: frozenset[str] = GLUE_NAMES) -> str:
+    """Source of a module holding the GUI's imports plus the named glue, in file order."""
     text = GUI_SOURCE.read_text(encoding='utf-8')
     body = ast.parse(text).body
     imports = [ast.get_source_segment(text, node) for node in body if _is_headless_import(node)]
-    segments = [ast.get_source_segment(text, node) for node in body if _is_glue(node)]
+    segments = [ast.get_source_segment(text, node) for node in body if _is_glue(node, functions, names)]
     found = [s for s in segments if s is not None]
-    assert len(found) == len(GLUE_FUNCTIONS) + len(GLUE_NAMES), 'a GUI glue function was renamed or removed'
+    assert len(found) == len(functions) + len(names), 'a GUI glue function was renamed or removed'
     prelude = '\n'.join(s for s in imports if s is not None)
     return prelude + '\n\n' + '\n\n'.join(found) + '\n'
 
@@ -108,15 +132,30 @@ def install_stubs(glue: ModuleType, gui: GuiStub, **globals_: object) -> None:
     vars(glue).update(messagebox=gui, filedialog=gui, root=gui, dp_root_folder_display=gui, **globals_)
 
 
-def load_glue_module(work_dir: Path) -> ModuleType:
-    """Write the extracted source into ``work_dir`` and import it."""
-    path = work_dir / 'duckypad_config_glue.py'
-    path.write_text(extract_source(), encoding='utf-8')
-    spec = importlib.util.spec_from_file_location('duckypad_config_glue', path)
+def _import_source(work_dir: Path, name: str, source: str) -> ModuleType:
+    path = work_dir / f'{name}.py'
+    path.write_text(source, encoding='utf-8')
+    spec = importlib.util.spec_from_file_location(name, path)
     assert spec is not None
     assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
+
+
+def load_glue_module(work_dir: Path) -> ModuleType:
+    """Write the extracted source into ``work_dir`` and import it."""
+    module = _import_source(work_dir, 'duckypad_config_glue', extract_source())
     # SAVE_HOOKS' pause looks ``time`` up when called; skip the 50 ms sleeps.
     vars(module).update(time=SimpleNamespace(sleep=lambda seconds: None), update_profile_display=lambda: None)
     return module
+
+
+def load_connect_module(work_dir: Path) -> ModuleType:
+    """Import Connect (``connect_button_click`` and its helpers) and ``select_root_folder``; the caller stubs the rest."""
+    return _import_source(work_dir, 'duckypad_config_connect', extract_source(CONNECT_FUNCTIONS, frozenset()))
+
+
+def load_save_click_module(work_dir: Path) -> ModuleType:
+    """Import ``save_click`` and its helpers (notice, delete confirm, old key files, device backup); the caller stubs the rest."""
+    return _import_source(work_dir, 'duckypad_config_save_click', extract_source(SAVE_CLICK_FUNCTIONS, frozenset()))

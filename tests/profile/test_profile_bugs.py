@@ -165,7 +165,12 @@ def test_b12_duplicate_names_fail_after_profile_info_is_written(tmp_path: Path) 
 
 
 def test_b6_unknown_device_type_saves_2020_layout(tmp_path: Path) -> None:
-    """B6/B13: any device_type but dp24 maps through the 2020 table; column 4 and up vanish."""
+    """B6/B13: any device_type but dp24 maps through the 2020 table; column 4 and up vanish.
+
+    B6 is fixed in Connect (a cancelled Connect restores the previous target,
+    ``test_connect_restore.py``), so Save no longer reaches this with an unknown
+    device; the key-layout rule itself is unchanged (B13).
+    """
     profile = _profile('P', {0: ('STRING a\n', ''), 3: ('STRING col4\n', ''), 20: ('MK_VOLUP\n', '')})
     _save([profile], tmp_path / 'out', UNKNOWN_DEVICE)
     files = _files(tmp_path / 'out')

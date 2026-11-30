@@ -12,16 +12,18 @@ docs/tech-debt.md IDs.
 
 import logging
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import IO
 
 import duck_objs
+import load_report
 from domain_errors import SaveError
 from duck_objs import dp_global_settings, dp_key, dp_profile
 from hid_common import DP_MODEL_DUCKYPAD_PRO
 from key_layout import dp20_keylist_to_dp24, get_appropriate_key_index
+from load_report import LoadReport
 from script_text import is_blank_script
 from shared import delete_path, ensure_dir, last_two_levels, profile_info_dot_txt, user_header_dot_txt
 from text_io import open_text_reader, open_text_writer, write_text
@@ -75,11 +77,13 @@ class LoadedTree:
     """A profile tree read from disk.
 
     ``user_header`` is None when ``user_header.txt`` could not be read; the
-    caller then keeps its current header (B16).
+    caller then keeps its current header (B16). ``report`` lists what the load
+    left out on disk (B4); the sync keeps those paths.
     """
 
     profiles: list[dp_profile]
     user_header: list[str] | None
+    report: LoadReport = field(default_factory=LoadReport)
 
 
 # ---------------------------------------------------------------- names
@@ -121,14 +125,16 @@ def load_tree(root_path: str, *, is_dir_for_dp24: bool) -> LoadedTree:
     """Load every profile and the user header under ``root_path``.
 
     A tree saved from a duckyPad 2020 is converted to the Pro key layout.
+    The report is taken before that conversion, on the slot numbers on disk.
     """
     profiles = duck_objs.build_profile(root_path)
+    report = load_report.scan_load(root_path, profiles, is_dir_for_dp24=is_dir_for_dp24)
     user_header = read_user_header(str(Path(root_path) / user_header_dot_txt))
     if is_dir_for_dp24 is False:
         # The freshly built profiles are owned here; their key lists are replaced.
         for this_profile in profiles:
             this_profile.keylist = dp20_keylist_to_dp24(this_profile.keylist)
-    return LoadedTree(profiles=profiles, user_header=user_header)
+    return LoadedTree(profiles=profiles, user_header=user_header, report=report)
 
 
 # ---------------------------------------------------------------- saving
