@@ -1,0 +1,269 @@
+# User flows
+
+All handlers live in `src/duckypad_config.py` unless another file is named. Bare numbers are line numbers in that file. Everything runs on the Tk main thread.
+
+## 1. Launch
+
+| Step | Where | What happens | On error |
+|---|---|---|---|
+| 1 | `shared.py:3-4` | `os.environ["SSL_CERT_FILE"] = certifi.where()` | - |
+| 2 | `shared.py:12` | Prints "NOTE TO MYSELF: Don't forget to include latest DSVM compiler! Copy and replace." | - |
+| 3 | 204-211 | `THIS_VERSION_NUMBER = '4.0.2'` (the changelog above it already lists 4.0.3); firmware window `3.0.0`-`3.10.0` for both models | - |
+| 4 | 213-215 | Read `DUCKYPAD_UI_SCALE` (float, default 1), `DUCKYPAD_MS_MOUNTPOINT` (default None), `DUCKYPAD_MS_TIMEOUT` (int, default 20 s) | bad value raises |
+| 5 | 217 | `this_global_setting = duck_objs.dp_global_settings()` | - |
+| 6 | 222-232 | `darkdetect.isDark()` picks 3 theme colours (once; no live switching) | - |
+| 7 | 234-236 | Create the app-data dir, `profile_backups/` and `hid_dump/` (`shared.py:24-27`). `temp_dir/` is **not** created here; it is created later by `unzip_to_own_directory` / `save_everything`. `dpds_libs/` is created by step 8 | uncaught |
+| 8 | 253 | `ds_stdlib.ensure_dpds_stdlib(ext_lib_path)` writes the built-in fallback stdlib as `dpds_stdlib_<now>.txt` if no `dpds_stdlib*.txt` exists (`ds_stdlib.py:57-71`) | uncaught |
+| 9 | 254 | `ds_stdlib.fetch_update`: **blocking `requests.get`, timeout 30 s** (`ds_stdlib.py:146`), skipped if newest cached file < 12 h old (`STDLIB_CHECK_INTERVAL_HOURS`, `ds_stdlib.py:114,140-143`). On a fresh install the fallback file from step 8 is timestamped "now", so the first download happens only 12 h later (or via "Fetch Latest") | swallowed (`ds_stdlib.py:166-169`), result ignored |
+| 10 | 255 | Load newest stdlib into `this_global_setting.stdlib_line_list` | falls back to built-in (`ds_stdlib.py:98-100`) |
+| 11 | 1065-2123 | `Tk()`, title `duckyPad Configurator v4.0.2`, fixed 1070x605 (x scale), widgets placed with `.place()`, editing widgets `DISABLED` (Connect, Backups and the resource links are enabled) | - |
+| 12 | 1904-1914 | `check_update.get_pc_app_update_status('4.0.2')`: GitHub releases API via `urllib.request.urlopen`, timeout 2 s (`check_update.py:17-25`). Result 1 -> orange "Update available! Click me!" | swallowed -> "Unknown" |
+| 13 | 2127-2133 | Start 500 ms `repeat_func` timer (live syntax check + header-button colour) | - |
+| 14 | 2142 | `root.mainloop()` | - |
+
+Nothing is loaded until the user presses **Connect**.
+
+## 2. Connect (`connect_button_click`, 544-598)
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant C as duckypad_config
+    participant HC as hid_common (via hid_op)
+    participant HO as hid_op
+    participant DS as dp20_dumpsd
+    participant DO as duck_objs
+    participant DP as duckyPad
+    U->>C: Connect
+    C->>C: THIS_DUCKYPAD = unknown / local_dir (before anything succeeds)
+    C->>HC: hid_op.scan_duckypads()
+    HC->>DP: info query (64-byte report, byte0 = 5, byte2 = 0)
+    DP-->>HC: status byte2, fw bytes 3-5, model byte6, serial bytes 7-10
+    alt None (exception)
+        C->>U: macOS: permissions dialog / Linux: "run me in sudo" / Windows: nothing
+    else [] (no device)
+        C->>U: "duckyPad not found!" tips, OK -> select_root_folder()
+    else 2 or more
+        C->>U: Select-a-duckyPad modal (closing it aborts silently)
+    end
+    C->>C: dpp_is_fw_compatible: firmware label + 3.0.0..3.10.0 check
+    C->>C: set device_type and info_dict, ui_reset()
+    C->>HC: duckypad_sync_rtc (opcode 0x1A), not wrapped in try
+    alt Pro (24)
+        C->>C: put_duckypad_in_msc_mode_and_get_drive_path, label "DP24_XXYY"
+        C->>HO: get_duckypad_drive(label)
+        opt not mounted
+            C->>HO: duckypad_hid_sw_reset(reboot_into_usb_msc_mode=1)
+            loop every 0.5 s up to DUCKYPAD_MS_TIMEOUT
+                C->>HO: get_duckypad_drive(label)
+            end
+        end
+        alt drive still None
+            C->>U: "duckyPad didn't show up in time!" (abort)
+        end
+        C->>C: select_root_folder(drive, is_dir_for_dp24=True), then connection = usbmsc
+    else 2020 (20)
+        C->>DS: dump_sd(hid_path, hid_dump, profile_backups)
+        alt dump_sd returns False
+            C->>U: "Empty HID response!" (abort)
+        end
+        C->>C: select_root_folder(hid_dump, is_dir_for_dp24=False), then connection = hidmsg
+    end
+    C->>DO: build_profile(root)
+    C->>C: load_user_header, 2020 only: convert_key_order_dp20_to_dp24
+    C->>U: ui_reset, enable_buttons, select profile 0
+```
+
+Error and edge handling:
+
+- **Windows scan exception** (`None`): no branch, Connect silently does nothing (548-558).
+- **BUSY/ERROR info reply**: any reply whose status byte 2 is not `HID_RESPONSE_OK` is dropped from the list silently (`hid_common.py:56-57`), so the user sees "not found".
+- **Firmware too low / too high**: dialog offering the firmware guide or an app update; Connect then aborts. Unknown model returns `FW_UNKNOWN` with no message and Connect aborts silently (`is_dp_fw_valid`, 516-536; `dpp_is_fw_compatible`, 538-542).
+- **Firmware update label**: `print_fw_update_label` (367-379) calls `check_update.get_firmware_update_status` (Pro: 2 s timeout; **2020: no timeout**, `check_update.py:49`, can freeze the UI). It runs before the version-window check.
+- **Pro MSC label**: `DP{hid_msg[6]}_{hid_msg[9]:02X}{hid_msg[10]:02X}` (446), i.e. model number plus the low 16 bits of the serial; `DUCKYPAD_MS_MOUNTPOINT` replaces it. Windows matches it as a case-insensitive substring of the volume label of removable FAT drives; macOS/Linux match it as a substring of the mount point (`hid_op.py:35-54`).
+- **RTC sync / `dump_sd` exceptions**: not caught; traceback on console. By then `ui_reset()` (578) has disabled the edit buttons and hidden the profile list, while `THIS_DUCKYPAD.device_type` / `info_dict` already describe the new device and `dp_root_folder_path` / `profile_list` still describe the old one.
+- **Cancel or failure before `ui_reset()`** (no device / permission dialog cancelled, select modal closed, firmware rejected): `THIS_DUCKYPAD` was already reset to `unknown`/`local_dir`, but the old profiles stay loaded and Save stays enabled. A Save then uses the **2020 layout** (`get_appropriate_key_index` treats anything not `dp24` as 2020, 868-871), names the backup `duckyPad_backup_...`, and syncs as `local_dir` (filesystem copy) into the old root path. If that is still a mounted Pro drive, Pro-only keys (column 4, encoders, expansion) are deleted from it. Failures after `ui_reset()` (MSC timeout, "Empty HID response!") leave Save disabled.
+
+## 3. Open a local folder (no device)
+
+`select_root_folder(root_path=None)` (402-438), reached from the "not found" or macOS/Linux permission dialogs:
+
+1. `askdirectory()`; cancel (empty string) returns.
+2. "Which duckyPad model was this backup made from?" (Yes = Pro) -> layout used to read.
+3. If `device_type` is unknown: "Which duckyPad are you planning to use this backup on?" -> sets `device_type` and shows/hides the encoder frame (`show_relf`/`hide_relf`, 1405-1411).
+4. `connection_type` stays `local_dir`. Save writes a backup and then syncs into this folder in place.
+
+Common tail for all load paths (422-438): set `dp_root_folder_path`; `duck_objs.build_profile(root)` (uncaught); `load_user_header(root/user_header.txt)` (on any error, including a missing file, keeps the **previous** header in memory, 393-400); 2020 layout conversion (`convert_key_order_dp20_to_dp24`, 381-391); `ui_reset`, `update_profile_display`, `enable_buttons`, select profile 0.
+
+Loading details (profile discovery, `config.txt` parsing, silent drops): [data-model.md §3-4](data-model.md).
+
+## 4. Edit (in memory only)
+
+Every edit mutates `profile_list` immediately. There is no dirty flag, no unsaved-changes prompt on close (no `WM_DELETE_WINDOW` handler), and no model-level undo. Text undo exists only in the two script editors (Tk `undo=True`, 1254 and 1825; `edit_reset()` is never called when switching keys, so Ctrl+Z after switching may restore another key's text, UNCERTAIN).
+
+| Action | Handler | Notes |
+|---|---|---|
+| Select profile | `on_profile_lstbox_select` 744 | Resets expansion page to module 1, clears key selection |
+| New profile | `profile_add_click` 790-816 | `clean_input(name, 16)`; silently refuses at 64; **no duplicate-name check** |
+| Duplicate | `profile_dupe_click` 832-849 | `deepcopy`; no count or name check |
+| Rename | `profile_rename_click` 851-863 | Rejects exact duplicates silently |
+| Remove / move | 818, 621, 634 | Remove has no confirmation |
+| Profile colours and flags | 754-776, 1380-1389, 736, 1424, 1142-1151 | Half-step shows a one-time warning |
+| Select key | `key_button_click` 1079-1139 | Loads name/script, shows script panel if the key exists, runs `check_syntax()` |
+| Create/rename key | `key_rename_click` 1691-1708 via `<<Modified>>` (1669-1675) | Typing a name in an empty slot **creates** the key; 2 lines x 7 chars (`KEY_NAME_MAX_CHAR_PER_LINE`), although the label says 5 or 4 letters |
+| Edit script | `script_textbox_modified` 1800-1817 | Writes `script` or `script_on_release` depending on the On Press / On Release radio |
+| On Release radio | `on_release_rb_click` 1844-1854 | One-time "For advanced users only!" warning |
+| Remove key | `key_remove_click` 1710 | Slot = None, no confirmation |
+| Key colour, abort, no-repeat | 1728-1773 | |
+| Drag to swap | `button_drag_start` / `button_drag_release` 1454-1512 | Swaps slots, renumbers `index` 1-based (`update_keylist_index`, 1482-1488) |
+| Expansion pages | `exp_page_update` 2027-2054 | Slots 36-67 (4 modules x 8 channels); shown also for 2020 but not saved there |
+| Edit Headers | `edit_header_button_click` 1197-1316 | Modal. `check_user_header_syntax` writes the text into `user_header_line_list` on open, 500 ms after each edit, and on "Save & Close" / Escape; closing with the window's X keeps whatever the last check stored. "Fetch Latest" forces a stdlib download (`stdlib_fetch_click`, 1190-1195) |
+
+### 4.1 Script editor behaviour (gotchas)
+
+The script box is a Tk `Text` bound to `<<Modified>>` (`script_textbox_event`, 1819-1821, bound at 1829). Its handler `script_textbox_modified` (1800-1817) copies the **whole box** into `script` or `script_on_release`, chosen by the On Press / On Release radio **at the time the event is handled**. Tk raises `<<Modified>>` for programmatic `delete`/`insert` too, not only for typing. This was verified with a minimal Tk test in this audit: a programmatic `delete` + `insert("")` fires the event and `get(1.0, END)` returns `'\n'`.
+
+Consequences:
+
+| Behaviour | Where | Effect |
+|---|---|---|
+| Viewing a key rewrites its script | `key_button_click` loads `script.lstrip(" \t").rstrip('\r\n')` (1074-1077, 1102-1103); the event then stores `get(1.0, END).lstrip(" \t")` (1813-1817) | Clicking a key normalises its stored script: leading spaces/tabs on line 1 are removed, all trailing newlines become exactly one `\n` (Tk always appends one). The file content (and MD5) can change on the next Save although the user typed nothing |
+| **Phantom on-release script** | `on_release_rb_click` (1844-1854) clears the box and inserts the (empty) release text while the radio is already 1 | For a key with no release script, merely clicking "On Release" sets `script_on_release = "\n"`. The radio label still looks "empty" (green only when `len > 1`, 1104-1107, 1809-1812), but `compile_all_scripts` tests `len(script_on_release.lstrip(" \t")) > 0` (900), which is true for `"\n"`. Save then writes `key<N>-release.txt` (one newline, 988-994) and a 4-byte `key<N>-release.dsb` = `ff 02 00 0b` (VMVER 2, HALT; compiled and checked in this audit). What the firmware does with an empty release script is UNCERTAIN. See tech-debt B48 |
+| Compile strips line 1 too | `compile_all_scripts` compiles `script.lstrip(" \t").split('\n')` (892, 901); `check_syntax` compiles the raw `script.split('\n')` (1870-1872) | Same line numbering (only spaces/tabs are stripped), so error lines still match |
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant RB as On Release radio
+    participant TX as script_textbox
+    participant K as dp_key
+    U->>RB: click (var becomes 1)
+    RB->>TX: delete(1.0, end), insert(script_on_release = "")
+    TX-->>TX: <<Modified>> queued
+    TX->>K: script_textbox_modified: script_on_release = get(1.0, END) = "\n"
+    Note over K: Save: len("\n".lstrip(" \t")) > 0, so key<N>-release.txt + .dsb are written
+```
+
+Other editor details not covered above:
+
+- **Right-click menu** (`add_right_click_menu`, 276-323) on the script box (1832) and the header editor (1257): Cut, Copy, Paste, Delete, Undo, Redo, Select All. Bound to `<Button-3>`, `<Button-2>` and `<Control-Button-1>` (321-323). Cut/Copy/Delete are disabled without a selection; Paste is disabled when `clipboard_get()` fails. Neither editor has line numbers; tabs are set to 2 characters of the monospace font (`get_monospace_font`, 257-267: Consolas / Menlo / Monospace / Courier, size 10; 1823-1826).
+- **Key grid widgets are `Label`s, not `Button`s** (1550, 1598-1648, 2115), so they are mouse-only (no keyboard focus). `key_button_list` holds 20 switch labels, 6 encoder labels, 10 never-placed padding labels (1653-1655) and 32 expansion labels, in slot order.
+- **Drag to swap works across slot classes** (`search_button` 1442-1450 scans every widget in `key_button_list`): a switch can be swapped with an encoder action or with an expansion channel on the visible module page. In 2020 mode a key dragged to column 4, an encoder or an expansion channel is silently not saved (see data-model §5.1). Dragging an empty slot does nothing (1462-1465).
+- **Hidden expansion pages** are "hidden" by placing their labels at `(999, 999)` scaled (2031, comment "place_forget doesnt seem to work"), i.e. outside the frame.
+- **Expansion `-`/`+` buttons are created `state=NORMAL`** (2070-2074) and the disable/enable calls are commented out (357-358, 617-618), so module paging works before anything is loaded.
+- **Label rendering** (`update_key_button_appearances`, 708-734): text colour is black or white from luminance `0.299R + 0.587G + 0.114B > 145` (`adapt_color`, 647-650). Encoder labels show only line 1 of the name (728-729). Empty slots show the profile `bg_color` when "Dim Unused Keys" is off, else the system button colour.
+- **"Rotate"** (`rotate_keys_click`, 1424-1432) only toggles `is_landscape` and re-places the 20 switch labels (`place_obsw_buttons_landscape`, 1567-1596: slot 3,7,11,15,19 become the top row, slot 0,4,8,12,16 the bottom row). It does not change slot numbers or files.
+- **Colour defaults**: ticking "Custom Key-down Color" (1380-1389) or "Custom Key Color" (1744-1755) assigns `last_rgb`, the last colour picked anywhere (initially `(238,130,238)`, 251), not the profile colour. The key colour picker opens on the key colour or, if None, the profile `bg_color` (1735).
+- **Abort / no-repeat flags** are stored as the Tk `IntVar` value (0/1 `int`, 1763, 1772), not `bool`; `make_final_script` only tests truthiness (`shared.py:74-77`).
+
+## 5. Live syntax check (`check_syntax`, 1863-1890)
+
+- Triggers: key click, every 500 ms tick of `repeat_func` once 0.75 s have passed since the last script edit, and `force=True` after closing the header editor.
+- Checks only the script currently shown (press or release, per the radio).
+- Skips if the text equals `last_check_syntax_listing`.
+- Builds a fresh import dict each time, compiles with `make_dsb_no_exception`.
+- Error: highlights the line yellow and shows the message in red; negative line -> "Errors in USE_UH\nClick \"Edit Headers\" Button.".
+- Differences from the save compile: the live check does **not** prepend `$_ALLOW_ABORT`/`$_DONT_REPEAT`, and for a release script it uses a fresh import dict, whereas Save reuses the press script's dict (which the first compile mutated). So "Code seems OK" does not guarantee Save will compile (see tech-debt B2).
+
+## 6. Save (`save_click`, 1029-1051)
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant C as duckypad_config
+    participant VM as dsvm_make_bytecode
+    participant FS as profile_backups/TS
+    participant MC as my_compare
+    participant HO as hid_op
+    participant DP as duckyPad / folder
+    U->>C: Save
+    C->>VM: compile_all_scripts (every key, press + release)
+    alt compile error or size >= MAX_BIN_SIZE
+        C->>U: "ERROR on Profile [..] Key [..]" or "Script size too large!", then "Backup save failed" (abort)
+    end
+    C->>FS: save_everything: profile_info.txt, user_header.txt,<br/>profile_X/config.txt, keyN.txt/.dsb, keyN-release.txt/.dsb
+    opt dp_root_folder_path no longer exists
+        C->>C: put_duckypad_in_msc_mode_and_get_drive_path (return value ignored)
+    end
+    C->>MC: duckypad_file_sync(orig = device root, modified = backup)
+    alt hidmsg (2020)
+        MC->>HO: duckypad_file_sync_hid: HID ops 17/14/15/16/19/18 (replies ignored)
+        C->>HO: duckypad_hid_sw_reset
+        C->>C: delete hid_dump, copytree(backup -> hid_dump)
+    else usbmsc (Pro)
+        MC->>DP: shutil copy / delete on the drive
+        C->>HO: eject_drive (Windows: sleep 1 s), duckypad_hid_sw_reset
+    else local_dir
+        MC->>DP: shutil copy / delete in the folder
+    end
+    C->>U: "Done!" in the status line (or showinfo(str(e)))
+```
+
+### 6.1 `compile_all_scripts` (886-915)
+
+For each key: `make_final_script` (`shared.py:72-79`, prepends flag lines), build `ds_line`s, build an import dict for this key, compile press with `make_dsb_with_exception`; if the release script is non-empty, compile it **with the same import dict**; check sizes against `MAX_BIN_SIZE` (`>=`, `dsvm_common.py:575`). When a compile returns `is_success == False` (preprocessor or Python-syntax errors), the code raises `ValueError("Compile failed")`, so the message box loses the real error and line. Exceptions raised inside the compiler itself (for example `compile_to_bin`'s "Bin size too large!", `dsvm_make_bytecode.py:568-569`) keep their own text. `binary_array_on_release` is never cleared when the release script becomes empty.
+
+### 6.2 `save_everything(save_path, dp_obj)` (917-1022)
+
+1. `compile_all_scripts()`; False aborts.
+2. Status "Saving...". `validate_data_objs` (873-884): rewrite every `profile.path` to `save_path/profile_<name>`, None scripts -> `""`, `key.index = slot + 1`.
+3. `profile_info.txt`: `"{i+1} {name}"` per profile.
+4. `user_header.txt`: written, or deleted if the header list is empty.
+5. Per profile: `os.mkdir` (duplicate name -> `FileExistsError` -> "Save Failed"), 50 ms sleep, `config.txt` (`z`/`x`/`ab`/`dr` lines, `BG_COLOR`, optional `KEYDOWN_COLOR`, `DIM_UNUSED_KEYS 0`, `IS_LANDSCAPE 1`, `UPPER_HS 1`, `LOWER_HS 1`), then per key: `keyN.txt` (always, even if empty), `keyN-release.txt` (only if the release script is non-empty), `keyN.dsb` (always), `keyN-release.dsb` (whenever `binary_array_on_release` is not None, so it can be stale), and `SWCOLOR_N` lines. Key file number N comes from `get_appropriate_key_index`; keys with no 2020 mapping are skipped silently when the target is not a Pro.
+6. Status text updated with `root.update()` per file (re-entrancy).
+7. Exception -> "Save Failed: ..." and False; the partial backup folder is left behind; `save_click` then shows "Backup save failed".
+
+### 6.3 Sync
+
+Diff rules, op order and HID/MSC execution: [device-protocol.md §7](device-protocol.md). Key behaviours (`my_compare.py:113-180`):
+
+- Device made equal to the new backup tree for whitelisted names (`profile_`, `dpkm_`, `config.txt`, `key`, `profile_info.txt`, `user_header.txt`; anything containing `keymaps` excluded); anything not loaded or not serialized is deleted. Only the top level and one level of subfolders are compared.
+- Order: top-level deletes, copies, rmdirs, mkdirs; then the files of new folders; then deletes and copies inside folders that exist on both sides; then `state.sps` deletes for touched profile folders. Changed files are deleted and then copied. Not atomic.
+- HID replies are never checked; a failed write still ends in "Done!".
+- "Eject" is `diskutil unmountDisk force` on macOS, `umount -l` on Linux, and a 1 s sleep on Windows, before the reset command (`hid_op.py:65-72`).
+
+## 7. Backups
+
+- Every Save writes a full tree to `profile_backups/duckyPad[_Pro]_backup_<YYYY-MM-DDTHH-MM-SS>/` first (`make_backup_dir_name`, 1024-1027; `_Pro` only when `device_type` is `dp24`); that tree is also what gets synced. Export also runs a full save into `temp_dir/`.
+- Backups are never pruned. The 2020 dump uses the newest 5 `duckyPad_backup*` + 5 `duckyPad_Pro_backup*` folders as an MD5 cache (`scan_md5.py:18-30`).
+- "Backups" button (`backup_button_click`, 1053-1060): info box "All your backups are here! Copy back to SD card to restore", then opens the folder (`open` on macOS, `xdg-open` on Linux, `open_url_safe` (`webbrowser.open`) on Windows).
+- Restore is manual: copy a backup to the SD card, or Connect -> no device -> choose the backup folder (local-dir flow; but note that Save then syncs **into that backup folder in place**).
+
+## 8. Import and export
+
+**Import** (`import_profile_click`, 1919-1938):
+
+1. Info box "Select a duckyPad_Profile.zip file", then file dialog; `shared.unzip_to_own_directory(file, temp_dir)` (resets `temp_dir`; limits 256 entries, 1 MB/file, 10 MB total; prefix-based `realpath` path-traversal check; `shared.py:225-258`). Errors -> "Import Failed".
+2. `get_profile_dir` takes the first directory (in `os.listdir` order) whose name starts with `profile`.
+3. `duck_objs.import_profile_single` (assumes Pro layout, no 2020 conversion); name None -> "Invalid Profile" (practically unreachable, since step 2 already requires the `profile` prefix).
+4. `profile_list.append`: no 64-profile check, no duplicate-name check.
+
+**Export** (`export_profile_click`, 1959-1996):
+
+1. Modal `Select-a-Profile` multi-select, then `askdirectory`. (Cancelling the folder dialog keeps the selection appended; a second click duplicates entries.)
+2. `save_profile_to_temp_dir` (1940-1946): `rmtree(temp_dir)` then `save_everything(temp_dir, dp_type with device_type forced to dp24)` for **all** profiles; a compile error in any profile blocks the export ("Profile Export Failed"); every `profile.path` now points into `temp_dir`.
+3. `zip_profiles` (1948-1957): `duckyPad_Profile_<name>.zip` per selected profile, then "Export Complete!" with an offer to open the folder.
+
+## 9. Multiple devices
+
+- Scan sorted by serial (`hid_common.py:70`); 2 or more opens `Select-a-duckyPad` (477-509) listing model, serial, firmware.
+- Only one device is edited at a time; `THIS_DUCKYPAD` is overwritten on each Connect.
+- Reset rescans and matches by serial (`hid_op.py:14-33`). The Pro MSC label embeds only the low 16 bits of the serial, so two Pros sharing them would be ambiguous. `DUCKYPAD_MS_MOUNTPOINT` overrides the label for every device.
+
+## 10. Where errors are swallowed
+
+| Location | Behaviour |
+|---|---|
+| `ds_stdlib.py:166-169`; `duckypad_config.py:254` | Network errors returned as enum, ignored |
+| `check_update.py:23-25,42-44,57-59` | Any exception -> 2 ("Unknown") |
+| `hid_common.py:56-57`, `66-69` | Non-OK (BUSY/ERROR/EOF) devices skipped; scan exception -> `None` |
+| `hid_op.py` file ops | All replies ignored |
+| `duck_objs.py:95-97` | Config parse stops at the first bad line |
+| `duck_objs.py:37-44` | Missing or unreadable script -> `""` (saved back empty) |
+| `duckypad_config.py:398-400` | Missing header keeps the previous one |
+| `duckypad_config.py:897-898,904-905` | Compile error detail replaced by "Compile failed" |
+| `duckypad_config.py:950,975` | 2020-unmappable keys skipped |
+| `duckypad_config.py:1036` | MSC remount result ignored; for a `local_dir` session whose folder vanished, `info_dict` is None and the call raises, shown as `str(e)` |
+| `duckypad_config.py:1048-1051` | Sync/eject/reset errors shown as raw `str(e)` |
+| `shared.py:190-198` | `delete_path` ignores errors |
+| `dp20_dumpsd.py:125` | `user_header.txt` not force-fetched: the 3-tuple `('', profile_info.txt, user_header.txt)` is read as `(dir, name)`, so only `profile_info.txt` is fetched |

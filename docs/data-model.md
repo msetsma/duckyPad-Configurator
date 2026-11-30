@@ -1,0 +1,246 @@
+# Data model and on-disk format
+
+Paths are under `src/`. The same tree layout is used on the SD card, the Pro's mounted drive, the 2020 `hid_dump/` mirror, every backup folder, and the export temp folder (`temp_dir/`). App-data paths are defined in `shared.py:22-28`.
+
+## 1. In-memory objects
+
+Field defaults are in the tables below; the diagram shows only names and types.
+
+```mermaid
+classDiagram
+    class dp_global_settings {
+      +list user_header_line_list
+      +list stdlib_line_list
+    }
+    class dp_profile {
+      +str path
+      +str name
+      +list keylist
+      +tuple bg_color
+      +tuple kd_color
+      +bool dim_unused
+      +bool is_landscape
+      +bool is_upper_re_halfstep
+      +bool is_lower_re_halfstep
+      +read_config(path)
+      +load_from_path(path)
+      +add_key_if_doesnt_exist(index)
+    }
+    class dp_key {
+      +str path
+      +str path_on_release
+      +str name
+      +str name_line2
+      +int index
+      +tuple color
+      +str script
+      +str script_on_release
+      +bytes binary_array
+      +bytes binary_array_on_release
+      +bool allow_abort
+      +bool dont_repeat
+    }
+    class dp_type {
+      +int device_type
+      +int connection_type
+      +dict info_dict
+    }
+    class dp_file_op {
+      +str action
+      +str local_dir
+      +str source_parent
+      +str source_path
+      +str destination_parent
+      +str destination_path
+    }
+    dp_profile "1" o-- "0..68" dp_key : keylist slots, None means empty
+```
+
+Notes on the diagram: `keylist` has 68 slots in Pro layout; `dp_key.index` is 0-based after load and 1-based after edit/save; `dp_type.device_type` is 20 / 24 / 255; `dp_type.connection_type` is 2 local_dir / 3 usbmsc / 4 hidmsg / 255 unknown; `dp_file_op.action` is `mkdir` / `rmdir` / `cpf` / `rmf`.
+
+### 1.1 `dp_key` (`duck_objs.py:4-32`)
+
+| Field | Default | Meaning |
+|---|---|---|
+| `path`, `path_on_release` | None | Paths of `key<N>.txt` / `key<N>-release.txt`. Not set on load (`add_key_if_doesnt_exist` calls `dp_key()` with no args, `duck_objs.py:47-50`); set by `save_everything` (`duckypad_config.py:977-978`). |
+| `name`, `name_line2` | None | Two-line label from `z<N>` / `x<N>` in `config.txt`. Each line is cut to `KEY_NAME_MAX_CHAR_PER_LINE = 7` (`shared.py:106`) on edit (`get_clean_key_name_2lines`, `duckypad_config.py:1677-1689`). A key created only by an `x`/`ab`/`dr`/`SWCOLOR_` line keeps `name = None`, and save then writes the literal line `z<N> None` (`duckypad_config.py:952`). |
+| `index` | None | **Inconsistent:** 0-based after load (`duck_objs.py:47-50`), 1-based after `update_keylist_index` (`duckypad_config.py:1482-1488`) or `validate_data_objs` (`duckypad_config.py:884`). Treat the list position as the truth. |
+| `color` | None | Per-key RGB; None means use the profile `bg_color`. |
+| `script`, `script_on_release` | `''` | duckyScript source. |
+| `binary_array`, `binary_array_on_release` | None | Compiled `.dsb` bytes, set during Save (`compile_all_scripts`, `duckypad_config.py:886-915`). The release array is only assigned when the release script is non-empty (900-906) and is never reset to None, so clearing a release script still writes a stale `-release.dsb` (see tech-debt). |
+| `allow_abort`, `dont_repeat` | False | At compile time `make_final_script` prepends `$_ALLOW_ABORT = 1` / `$_DONT_REPEAT = 1` (`shared.py:72-79`). The UI stores these as Tk `IntVar` 0/1 (`allow_abort_click` / `dont_repeat_click`, `duckypad_config.py:1757-1773`). |
+
+### 1.2 `dp_profile` (`duck_objs.py:46-139`)
+
+| Field | Default | `config.txt` keyword |
+|---|---|---|
+| `path` | None | Folder; rewritten on every save/export to `<target>/profile_<name>` (`validate_data_objs`, `duckypad_config.py:876`) |
+| `name` | None | Folder name after the first `_` (`load_from_path`, `duck_objs.py:105`) |
+| `keylist` | `[None] * MAX_KEY_COUNT` (68) | Indexed by **Pro slot layout**, always, even for a 2020 |
+| `bg_color` | `(84,22,180)` | `BG_COLOR r g b` |
+| `kd_color` | None | `KEYDOWN_COLOR r g b` (absent = firmware default, UNCERTAIN what that is) |
+| `dim_unused` | True | `DIM_UNUSED_KEYS 0` sets False |
+| `is_landscape` | False | `IS_LANDSCAPE 1` |
+| `is_upper_re_halfstep` / `is_lower_re_halfstep` | False | `UPPER_HS 1` / `LOWER_HS 1` |
+
+### 1.3 Other objects
+
+- `dp_global_settings(user_header_line_list=[], stdlib_line_list=[])` (`duck_objs.py:204-207`) has mutable defaults; one instance, `this_global_setting` (`duckypad_config.py:217`). `load_user_header` replaces the list rather than mutating it (`duckypad_config.py:393-400`).
+- `dp_type` (`hid_common.py:113-132`): `dp20=20` (`DP_MODEL_OG_DUCKYPAD`), `dp24=24` (`DP_MODEL_DUCKYPAD_PRO`), `unknown=255`; `local_dir=2`, `usbmsc=3`, `hidmsg=4`, `unknown=255`; `info_dict` is the HID scan dict built by `make_dp_info_dict` (`hid_common.py:35-43`: `fw_version`, `dp_model`, `serial`, `hid_path`, `hid_msg`). On connect, `device_type` is set to the raw `dp_model` byte (`duckypad_config.py:576`).
+- `dp_file_op` (`shared.py:139-182`): one sync step; action strings are instance attributes `mkdir="mkdir"`, `rmdir="rmdir"`, `copy_file="cpf"`, `delete_file="rmf"`. `__eq__`/`__hash__` over all six fields so ops can be de-duplicated in a set (used by `get_remove_sps_ops`, `my_compare.py:168-180`).
+
+## 2. Key-slot index space (`shared.py:84-114`)
+
+`MAX_KEY_COUNT = 20 + 6 + 10 + 32 = 68` (`shared.py:114`; `MAX_EXPANSION_CHANNEL = 4 * 8` at `shared.py:15-17`). Slots are 0-based in memory, 1-based in file names (`key<N>.txt`, `z<N>`, `SWCOLOR_<N>`).
+
+| 0-based slots | 1-based N | Use | Constants |
+|---|---|---|---|
+| 0-19 | 1-20 | Mechanical switches, 4 columns x 5 rows, row-major | `SW_MATRIX_NUM_COLS=4`, `SW_MATRIX_NUM_ROWS=5`, `MECH_OBSW_COUNT=20` |
+| 20-25 | 21-26 | Rotary encoders: RE1 CW, CCW, push; RE2 CW, CCW, push | `BUTTON_RE1_CW=20` .. `BUTTON_RE2_PUSH=25`, `ROTARY_ENCODER_SW_COUNT=6` |
+| 26-35 | 27-36 | Spare GPIO, unused (UI creates padding labels, never shown) | `ONBOARD_SPARE_GPIO_COUNT=10` |
+| 36-67 | 37-68 | Expansion modules 1-4 x channels 1-8 | `EXP_BUTTON_START=36`, `MAX_EXPANSION_MODULE_COUNT=4`, `CHANNELS_PER_EXPANSION_MODULE=8` |
+
+The docstring at `shared.py:84-89` says "36 to 65"; that is stale. `is_expansion_button` (`shared.py:103-104`) tests `<= 36 + 32` (68), one past the end; harmless.
+
+The UI's `key_button_list` is built in the same order, so its list position equals the slot (`duckypad_config.py:1548-1554`, 1598-1655, 2112-2119).
+
+## 3. On-disk layout
+
+```
+<root>/                        SD root | Pro MSC drive | hid_dump/ | profile_backups/<backup>/ | temp_dir/
+├── profile_info.txt           profile order, one "<n> <name>" per line (n written 1-based)
+├── user_header.txt            optional user header duckyScript (deleted on save if empty)
+├── keymaps/                   keyboard layouts (dpkm_<Layout>.txt, UNCERTAIN: inferred from the sync whitelist); owned by the device, never synced
+├── profile_<name>/            one per profile, name <= 16 chars
+│   ├── config.txt             labels, flags, colours (section 4)
+│   ├── key<N>.txt             on-press source, N = 1-based slot in the TARGET device's numbering
+│   ├── key<N>.dsb             compiled on-press bytecode (always written, even for an empty script)
+│   ├── key<N>-release.txt     on-release source (written only if non-empty)
+│   ├── key<N>-release.dsb     compiled on-release bytecode (written if binary_array_on_release is not None)
+│   └── state.sps              written by firmware (UNCERTAIN, no code here writes it); the sync adds delete ops for it (see 7)
+└── profile<k>_<name>/         legacy naming, read only when profile_info.txt is absent
+```
+
+- Release suffix is `-release` with a hyphen (`duck_objs.py:110`, `duckypad_config.py:978`, 999).
+- `.dsb` names come from `os.path.splitext` of the `.txt` path (`duckypad_config.py:996-999`).
+- Key text and `config.txt` are written UTF-8 with `newline=''` (LF only) (`duckypad_config.py:945`, 981, 989). `profile_info.txt` and `user_header.txt` are written with the platform default encoding (`duckypad_config.py:927`, 935). `config.txt` / `profile_info.txt` are **read** with the platform default encoding (`duck_objs.py:54`, `:143`), as is `user_header.txt` (`duckypad_config.py:395`). Key scripts are read as UTF-8 (`duck_objs.py:40`).
+- The configurator never parses or writes keymap files. Only the sync filter mentions them (`my_compare.py:9-20`). The 2020 `DUMP_SD` may copy them into `hid_dump/` as raw bytes (UNCERTAIN: depends on what the firmware walk sends, `dp20_dumpsd.py:69-135`).
+
+### 3.1 Profile discovery (`duck_objs.py:141-197`)
+
+`build_profile(root)` (`duck_objs.py:193-197`):
+
+- **With `profile_info.txt`** (`read_profile_order_file`, 141-159, then `build_profile_with_pfinfo_txt`, 161-178):
+  - Each line `"<int> <name>"`; unparsable lines skipped.
+  - Lines with `n >= MAX_PROFILE_COUNT (64)` skipped (152). Save writes `index+1` (1..64) (`duckypad_config.py:929`), so a 64th profile is dropped on reload (bug).
+  - Stored in a dict keyed by name (duplicates collapse, last number wins), sorted by number.
+  - Folder `profile_<name>` must exist; folders not listed are ignored.
+- **Without it** (legacy, 180-191): directories `profile<digit>..._<name>`, sorted by the number, first 64. A directory named exactly `profile` raises `IndexError` on `x[7]` (182).
+- `dp_profile.load_from_path` (99-112): rejects folders not starting with `profile`; name = text after the first `_`; `read_config`; then loads `key<N>.txt` / `key<N>-release.txt` **only for keys that `config.txt` created** (via a `z<N>`, `x<N>`, `ab`, `dr` or `SWCOLOR_<N>` line). A `key<N>.txt` with none of those is ignored, and the next save deletes it from the device.
+- For a 2020 source, `select_root_folder(..., is_dir_for_dp24=False)` then remaps slots with `convert_key_order_dp20_to_dp24` (`duckypad_config.py:428-429`). For a local folder the user is asked which model the backup came from (`duckypad_config.py:411-412`).
+
+### 3.2 App-local storage
+
+See [architecture.md §4.3](architecture.md). Backup folder names: `duckyPad_backup_YYYY-MM-DDTHH-MM-SS` (2020 or unknown) and `duckyPad_Pro_backup_YYYY-MM-DDTHH-MM-SS` (Pro) (`duckypad_config.py:1024-1027`). Export zip name: `duckyPad_Profile_<name>.zip` (`duckypad_config.py:1955`), containing `profile_<name>/` at top level (`zip_directory`, `shared.py:202-210`). Export first re-saves **all** profiles into `temp_dir/` (`save_profile_to_temp_dir`, `duckypad_config.py:1940-1946`).
+
+## 4. `config.txt` grammar
+
+Reader: `dp_profile.read_config` (`duck_objs.py:52-97`). It strips CR/LF, collapses runs of spaces, matches case-sensitively, first match wins (`if/elif` chain in this order: `BG_COLOR `, `KEYDOWN_COLOR `, `DIM_UNUSED_KEYS 0`, `IS_LANDSCAPE 1`, `UPPER_HS 1`, `LOWER_HS 1`, `z`, `x`, `ab`, `dr`, `SWCOLOR_`). The whole file is inside one `try`; the first exception (bad int, index out of range) silently abandons the rest of the file after a `print` (95-97).
+
+Writer: `save_everything` (`duckypad_config.py:917-1022`; `config.txt` writing at 945-1016). Order written: per-key `z`/`x`/`ab`/`dr` lines, then profile lines, then `SWCOLOR_N` lines (interleaved with key-file writes).
+
+| Line | Read effect | Written when |
+|---|---|---|
+| `z<N> <text>` | Create key at slot N-1, set `name` | Every non-None slot that maps to the target device |
+| `x<N> <text>` | `name_line2` | Line 2 non-empty |
+| `ab <N>` | `allow_abort = True` | Flag set |
+| `dr <N>` | `dont_repeat = True` | Flag set |
+| `BG_COLOR r g b` | `bg_color` | Always |
+| `KEYDOWN_COLOR r g b` | `kd_color` | `kd_color` not None |
+| `DIM_UNUSED_KEYS 0` | `dim_unused = False` | Only when False |
+| `IS_LANDSCAPE 1` | `is_landscape` | True |
+| `UPPER_HS 1` / `LOWER_HS 1` | encoder half-step | True |
+| `SWCOLOR_<N> r g b` | key `color` | `color` not None |
+
+Any line whose first token starts with `z` or `x` is treated as a label line. Space collapsing changes labels containing double spaces. `z0 ...` (or `ab 0`) gives index -1, which Python wraps to slot 67 silently; `z69` raises `IndexError` and abandons the rest of the file.
+
+Example (Pro):
+
+```
+z1 Copy
+x1 Text
+ab 1
+z21 VolUp
+BG_COLOR 84 22 180
+KEYDOWN_COLOR 255 255 255
+DIM_UNUSED_KEYS 0
+UPPER_HS 1
+SWCOLOR_1 238 130 238
+```
+
+## 5. duckyPad 2020 vs Pro
+
+| Aspect | duckyPad 2020 (`dp20`, model 20) | duckyPad Pro (`dp24`, model 24) |
+|---|---|---|
+| Keys | 15 (3 cols x 5 rows) | 20 (4 x 5) + 2 encoders (6 actions) + 32 expansion channels |
+| USB PID (VID `0x0483`) | `0xd11c` | `0xd11d` (`hid_common.py:5-6`, 16) |
+| Load path | HID `DUMP_SD` into `hid_dump/` (`duckypad_config.py:593-596`) | Reboot into USB MSC, read the drive (585-589) |
+| Save path | HID file ops, then refresh `hid_dump/` from the backup (`duckypad_config.py:1043-1046`) | `shutil` copy to the drive, eject, reboot (1038-1042) |
+| In-memory layout | Converted to Pro layout on load | Native |
+| Key label hint | "7 Letters/1 Line" | "5 Letters/2 Lines" portrait, "4 Letters/2 Lines" landscape (`duckypad_config.py:1661-1663`; enforced limit is 7 for both). The editor accepts a second line for both models, and the serializer writes `x<N>` for a 2020 too (953-954); 2020 firmware handling of `x` lines is UNCERTAIN (tech-debt B50) |
+| "Rotate" / `IS_LANDSCAPE` | Checkbox shown and saved for both models (effect on 2020 firmware UNCERTAIN) | In this app `IS_LANDSCAPE` only changes the on-screen grid; slot numbers and file names are identical in both orientations (`place_obsw_buttons_landscape`, `duckypad_config.py:1567-1596`) |
+| Encoder frame | Hidden, replaced by a "Check out duckyPad Pro" teaser (`hide_relf`, `duckypad_config.py:1401-1411`) | Shown |
+| Expansion frame | **Still shown and editable** (`expansion_lf` placed unconditionally, `duckypad_config.py:2066-2067`), but not saved | Shown |
+
+### 5.1 Key mapping (`duckypad_config.py:865-871`, 381-391)
+
+In memory everything uses the Pro layout. A 2020's 3 columns map onto Pro columns 1-3:
+
+| 2020 file N | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Pro file N | 1 | 2 | 3 | 5 | 6 | 7 | 9 | 10 | 11 | 13 | 14 | 15 | 17 | 18 | 19 |
+
+- **Load** (`convert_key_order_dp20_to_dp24`, 381-391): `dp20_to_dp24_lookup_0idx = {0:0, 1:1, 2:2, 3:4, 4:5, 5:6, 6:8, ..., 14:18}` (866). It runs when `is_dir_for_dp24 is False`, i.e. a 2020 HID dump or a local folder the user said came from a 2020 (`duckypad_config.py:428-429`). It does not update `dp_key.index`, which stays at the old 0-based 2020 slot until the next `update_keylist_index` / `validate_data_objs`.
+- **Save** (`get_appropriate_key_index`, 868-871): if `device_type == dp24`, identity; otherwise `dp24_to_dp20_lookup_1idx = {1:1, 2:2, 3:3, 5:4, ..., 19:15}` (865). Pro column 4 (N = 4, 8, 12, 16, 20), encoders (21-26) and expansion (37-68) get None and are **silently skipped** (950-951, 975-976).
+- Any `device_type` other than `dp24`, including `unknown` (255), saves in **2020 layout**. In practice `select_root_folder` forces the user to pick dp24 or dp20 when the type is still unknown (`duckypad_config.py:414-420`).
+- Export always uses Pro layout (it builds a temporary `dp_type` with `device_type = dp24`, 1982-1983). Import (`duck_objs.import_profile_single`, `duck_objs.py:199-202`) assumes Pro layout; a profile exported from 2020 data is already in Pro layout, but a hand-made zip of a raw 2020 SD folder would be misread (UNCERTAIN whether anyone does this).
+
+## 6. Name rules and limits
+
+| Limit | Value | Where |
+|---|---|---|
+| `MAX_PROFILE_COUNT` | 64 (63 survive a round trip, see §3.1). Enforced only by New (`duckypad_config.py:792`); Duplicate and Import do not check | `shared.py:113` |
+| Profile name length | 16 (`clean_input(answer, MAX_PROFILE_NAME_LEN)`) | `shared.py:14`; `duckypad_config.py:805`, 840, 859 |
+| Profile name chars | printable ASCII 32-126, minus `< > : " / \ | ? *`; space runs collapsed; result stripped | `clean_input`, `duckypad_config.py:778-788` |
+| Key label | 2 lines x 7 chars, printable ASCII; line 1 must be non-empty | `shared.py:106`, `get_clean_key_name_2lines` 1677-1689, `key_rename_click` 1691-1708 |
+| `.dsb` size | `MAX_BIN_SIZE = 0xEFFF - 512 - 16 = 60911` bytes | `dsvm_common.py:572-575`; GUI rejects `>=` (`duckypad_config.py:907`), compiler rejects `>` (`dsvm_make_bytecode.py:568`) |
+| Import zip | at most 256 entries, 1 MB per file, 10 MB total (comment wrongly says 50 MB) | `shared.py:225-258` |
+
+Duplicate profile names: Rename rejects an exact duplicate (`duckypad_config.py:860`); New, Duplicate and Import do not check (807, 841, 1937), and Save then fails on `os.mkdir` (`duckypad_config.py:942`) after `profile_info.txt` has already been written into the backup folder. Names differing only by case collide on FAT/NTFS.
+
+## 7. Diff and sync model
+
+Save never edits the device directly. It writes a complete new tree into a fresh backup folder (`save_click`, `duckypad_config.py:1029-1051`), then makes the device tree match it (`my_compare.duckypad_file_sync`, `my_compare.py:161-166`). Detail and op ordering: [device-protocol.md §7](device-protocol.md) and [user-flows.md §6](user-flows.md).
+
+Sync filter `is_duckypad_file(name)` (`my_compare.py:9-29`):
+
+- Blacklist first: any name containing `keymaps` (case-insensitive) is never touched.
+- Whitelist: name must start (case-insensitive) with `profile_`, `dpkm_`, `config.txt`, `key`, `profile_info.txt` or `user_header.txt`.
+- Consequence: `state.sps` and legacy `profile<k>_x` folders are invisible to the diff; any `profile_*` folder present on the device but not in the backup is deleted, as are `key*` / `config.txt` files inside a kept profile folder that the backup lacks.
+- Only the top level and one level of subfolders are compared (`get_file_sync_ops`, `my_compare.py:113-144`).
+
+`state.sps` deletion (`get_remove_sps_ops`, `my_compare.py:168-180`): for every op whose `source_parent` folder name starts with `profile`, a `rmf state.sps` op on that same `source_parent` is added. For a changed file, the delete op points at the device folder, so the device's `state.sps` is removed. For a file that is only added, `source_parent` is the **backup** folder (`my_compare.py:88-96`), so the delete targets the backup, not the device (UNCERTAIN whether firmware cares).
+
+```mermaid
+flowchart TD
+    A["save_click"] --> B["save_everything into profile_backups/duckyPad_..._backup_TIMESTAMP"]
+    B --> C{"connection_type"}
+    C -- "usbmsc / local_dir" --> D["get_file_sync_ops then execute_sync_ops_msc"]
+    C -- "hidmsg" --> E["hid_op.duckypad_file_sync_hid"]
+    D --> F["usbmsc: eject_drive + duckypad_hid_sw_reset"]
+    E --> G["sw reset, replace hid_dump with copy of backup"]
+```
+
+**Data-loss property:** the device is made equal to whatever the app loaded and re-serialized. Anything the loader dropped (64th profile, unparsed config lines, key files without a config line, unlisted profile folders) or the serializer skipped (2020-unmappable slots) is deleted from the device on the next Save. The timestamped backup of the *new* state is kept; the device's previous state is backed up only to the extent it was loaded.
+
+2020 caveat: `dump_sd` appends `('', 'profile_info.txt', 'user_header.txt')` to the MD5-miss list but only reads `item[1]`, so `user_header.txt` is never explicitly fetched (`dp20_dumpsd.py:125-132`). If the firmware walk does not deliver it either (UNCERTAIN), the header loads empty and the next Save deletes it from the SD card.
