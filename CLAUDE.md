@@ -1,6 +1,6 @@
 # duckyPad Configurator: agent orientation
 
-Fork `msetsma/duckyPad-Configurator` (git remote `fork`) of upstream `duckyPad/duckyPad-Configurator` (git remote `origin`, author dekuNukem). Push work to `fork`, never to `origin`. The owner uses a **duckyPad Pro** and wants to improve this codebase. Read `docs/README.md` first; it indexes the full audit.
+Fork `msetsma/duckyPad-Configurator` (git remote `origin`) of `duckyPad/duckyPad-Configurator` (git remote `upstream`, author dekuNukem). Push work to `origin`, never to `upstream`. The owner uses a **duckyPad Pro** and wants to improve this codebase. Read `docs/README.md` first; it indexes the full audit.
 
 ## What this is
 
