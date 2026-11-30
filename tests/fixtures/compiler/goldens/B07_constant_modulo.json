@@ -1,16 +1,14 @@
 {
   "check_syntax": {
-    "error_comment": "name 'math' is not defined",
-    "error_line": 0,
-    "error_line_str": "",
-    "is_success": false
+    "dsb_hex": "ff02000d0400f00b",
+    "dsb_size": 8,
+    "is_success": true
   },
-  "known_bugs": [
-    "B7"
-  ],
+  "known_bugs": [],
   "save": {
-    "exception": "NameError",
-    "message": "name 'math' is not defined"
+    "dsb_hex": "ff02000d0400f00b",
+    "dsb_size": 8,
+    "is_success": true
   },
   "script": "B07_constant_modulo.txt"
 }

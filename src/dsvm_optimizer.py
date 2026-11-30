@@ -1,4 +1,5 @@
 import ast
+import math
 import operator
 from dsvm_common import *
 
@@ -128,7 +129,7 @@ def optimize_ast(tree, remove_unused_func=True):
                         if val is not None:
                             # Cast to int to ensure type consistency (e.g. for division)
                             return ast.Constant(value=int(val))
-                    except (ZeroDivisionError, OverflowError):
+                    except (ZeroDivisionError, OverflowError, ValueError):  # math.fmod(a, 0) raises ValueError
                         # Leave the node as is if it causes a runtime error (let the runtime handle it)
                         pass
             return node

@@ -37,8 +37,6 @@ KNOWN_BUGS: dict[str, list[str]] = {
     # B1: nested WHILE overwrites the outer loop's labels; outer CONTINUE/LBREAK jump to the inner loop.
     'B01_nested_while_continue': ['B1'],
     'B01_nested_while_lbreak': ['B1'],
-    # B7: constant `%` folding calls math.fmod but math is not imported (NameError).
-    'B07_constant_modulo': ['B7'],
     # B8: inserted `pass` lines shift Python line numbers; labels/error lines map to the wrong DS line.
     'B08_empty_if_shifts_lines': ['B8'],
     'B08_empty_if_error_line': ['B8'],

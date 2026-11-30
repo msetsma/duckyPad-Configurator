@@ -29,7 +29,7 @@ All paths are under `src/` unless noted. Line counts are from `wc -l` on branch 
 | `dsvm_preprocessor.py` | 849 | Line-level validation and expansion (DEFINE, blocks, LOOP, REPEAT, combos, imports). | `dsvm_common *` |
 | `dsvm_ds2py.py` | 164 | duckyScript lines -> Python-syntax lines. | `dsvm_common *`, `dsvm_preprocessor` |
 | `dsvm_myast.py` | 168 | Post-order walk of Python `ast` (`postorder_walk` 59), emits pseudo-nodes (`add_alloc`, `add_nop`, `add_jmp`, `add_push0`, `add_default_return`, 34-52) for codegen. | `dsvm_common *` |
-| `dsvm_optimizer.py` | 212 | AST dead-function removal and constant folding (`optimize_ast` 75); instruction peephole (`optimize_pass` 5). | `ast`, `operator`, `dsvm_common *` (missing `import math`; `math.fmod` used at 73) |
+| `dsvm_optimizer.py` | 212 | AST dead-function removal and constant folding (`optimize_ast` 75); instruction peephole (`optimize_pass` 5). | `ast`, `math`, `operator`, `dsvm_common *` (`import math` added in step 2, B7) |
 | `dsvm_make_bytecode.py` | 705 | Compiler driver and backend: codegen, label/address resolution, binary emit (`make_dsb_with_exception` 579, `make_dsb_no_exception` 648). CLI at 674-705. | `dsvm_common *`, `dsvm_preprocessor`, `dsvm_ds2py`, `dsvm_myast`, `dsvm_optimizer` |
 | `_build_windows.py` / `_build_mac_pyinstaller.py` / `_zip_source.py` | 62 / 96 / 30 | Release packaging (see [build-and-release.md](build-and-release.md)). | `PyInstaller` (build scripts only) |
 | `requirements.txt` | 7 entries | Unpinned deps: `platformdirs`, `hidapi`, `psutil`, `pyinstaller`, `requests`, `darkdetect`, `certifi`. | |
