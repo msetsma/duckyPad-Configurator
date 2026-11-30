@@ -24,18 +24,19 @@ A single-process Python 3 / Tkinter app that edits macro profiles for duckyPad 2
 | duckyScript language, compiler pipeline, instruction set, `.dsb` format | `docs/duckyscript-compiler.md` |
 | Launch / Connect / Save / backup / import-export flows | `docs/user-flows.md` |
 | Run from source, deps, builds, versioning | `docs/build-and-release.md` |
-| Known bugs (B1..B53) and safe refactor order | `docs/tech-debt.md` |
+| Known bugs (B1..B54) and safe refactor order | `docs/tech-debt.md` |
 | Test suites, goldens, regeneration rules | `tests/README.md` |
 
 ## Critical facts and gotchas
 
 - `src/duckypad_config.py` (~2010 lines) builds the whole UI at import time. There is no `main()` and no threading. All I/O runs on the Tk thread. Importing it launches the app, so tests never import it; `tests/profile/gui_glue_extract.py` lifts its save/import/export glue out with `ast`.
-- Tk-free modules (refactor steps S2/S3, each with `__all__`): `compile_service` (save-path compile, import dict), `profile_store` (load tree, write tree, backup name, `SaveTarget`/`SaveHooks`), `profile_transfer` (zip import/export), `key_layout` (2020 <-> Pro slot tables), `domain_errors` (`DuckypadError` hierarchy; `str()` is the dialog text), `sync_plan` (pure planner), `sync_exec` (MSC and HID executors), `file_sync` (dispatch by connection type), `progress_report` (progress callback type). The GUI keeps dialogs, status text and order of operations.
+- Tk-free modules (refactor steps S2/S3, each with `__all__`): `compile_service` (save-path compile, import dict), `profile_store` (load tree, write tree, backup name, `SaveTarget`/`SaveHooks`), `profile_transfer` (zip import/export), `key_layout` (2020 <-> Pro slot tables), `domain_errors` (`DuckypadError` hierarchy; `str()` is the dialog text), `sync_plan` (pure planner), `sync_exec` (MSC and HID executors), `file_sync` (dispatch by connection type), `progress_report` (progress callback type), `text_io` (UTF-8/LF profile text read/write with a legacy-codec fallback, B54). The GUI keeps dialogs, status text and order of operations.
 - App modules use explicit imports (step S1). Since S3 the sync is `sync_plan` (pure planner) + `sync_exec` (MSC and HID executors), dispatched by `file_sync.duckypad_file_sync`; `my_compare` is gone. The device layer is Tk-free: `dump_sd` and the sync take an optional `progress` callback (the GUI passes `show_device_progress`). Vendored `dsvm_*` files still use `from dsvm_common import *`.
 - `dsvm_*.py` files are vendored from `duckyPad/DuckStack` (`ds_compiler`) via `resources/_pull_dsvm.py`. Their constants (opcodes, `DS_VM_VERSION`, `MAX_BIN_SIZE`, memory map) must match the device firmware. Do not change bytecode output without a firmware-compat check.
+- Every text file the app writes is UTF-8 with LF on every OS; profile files are read as UTF-8 with a fallback to the old Windows locale codec (B54, `text_io`). Never use a bare `open()` in text mode for profile files.
 - Save makes the device **equal** to the in-memory model. Anything the loader skipped is deleted on the device (see B3, B4, B6 in `docs/tech-debt.md`). Treat load/save changes as data-loss risk.
 - Firmware compatibility window: `3.0.0`..`3.10.0` (`duckypad_config.py`).
-- A characterization suite (~1040 tests) locks current behaviour byte for byte, known bugs included; its goldens under `tests/fixtures/` are the single reference (there is no second implementation to compare against). A refactor must keep it green without touching `tests/fixtures/`. Known bugs are preserved on purpose and tagged `# B<N>` at their location; fix one only as a deliberate, documented change (see `tests/README.md`).
+- A characterization suite (~1080 tests) locks current behaviour byte for byte, known bugs included; its goldens under `tests/fixtures/` are the single reference (there is no second implementation to compare against). A refactor must keep it green without touching `tests/fixtures/`. Known bugs are preserved on purpose and tagged `# B<N>` at their location; fix one only as a deliberate, documented change (see `tests/README.md`).
 - `pywin32` is needed on Windows but missing from `src/requirements.txt`.
 - Running `dsvm_make_bytecode.py` as a CLI writes `pgmlst*` debug files into the working directory. Do not commit them.
 

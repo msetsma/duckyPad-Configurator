@@ -1,6 +1,6 @@
 # Tests
 
-Characterization tests: they lock the app's **current** behaviour byte for byte, known bugs included, so the code can be refactored safely. A failing test means behaviour changed. They do not say the behaviour is right; the bugs they record are listed in [`docs/tech-debt.md`](../docs/tech-debt.md) and tagged with their IDs (B1..B53) in the tests and at their location in `src/`.
+Characterization tests: they lock the app's **current** behaviour byte for byte, known bugs included, so the code can be refactored safely. A failing test means behaviour changed. They do not say the behaviour is right; the bugs they record are listed in [`docs/tech-debt.md`](../docs/tech-debt.md) and tagged with their IDs (B1..B54) in the tests and at their location in `src/`.
 
 ## Running
 
@@ -38,9 +38,9 @@ Expected output lives under `tests/fixtures/<suite>/` as JSON (sorted keys, LF l
 
 The goldens are the only record of expected behaviour; no test compares the code with a second implementation. (Until the S2/S3 refactor was settled, a frozen copy of the GUI's pre-refactor load/save code, `legacy_oracle.py`, was also run side by side with the services. Before it was removed, every edge case it covered was pinned in a golden of its own, generated from the real services and checked to equal the oracle's output: `profile/goldens/scenarios/`, `import/`, `export_selection/` and `helpers/`.)
 
-Where the GUI uses the platform's text defaults (the scenario, import and export-selection goldens, and the GUI glue checked against them), the files written with the platform newline (`profile_info.txt`, `user_header.txt`) are folded to LF, and error texts go through `profile_support.portable_message`, which replaces the save path with `<ROOT>/` and folds the OS's own error number and wording (`[WinError 183] ...:` / `[Errno 17] File exists:`) to `<os error>:`, so each golden is the same on every OS.
+Every text file the app writes is UTF-8 with LF on every OS (B54), so saved trees are compared byte for byte, with no newline folding. Error texts go through `profile_support.portable_message`, which replaces the save path with `<ROOT>/` and folds the OS's own error number and wording (`[WinError 183] ...:` / `[Errno 17] File exists:`) to `<os error>:`, so each golden is the same on every OS.
 
-The load and save goldens for `non_ascii` are recorded under two emulated platforms (`posix_utf8`, `windows_cp1252`). With the real platform defaults (encoding `None`), the `non_ascii` load and save are checked against whichever emulated golden matches this machine's locale encoding and `os.linesep` (`profile_support.native_emulation_name`), and skipped on a machine that matches neither.
+There is one load golden per tree (`load/<tree>.json`) and one save golden per tree and target (`save/<tree>__<target>.json`). Since B54 the locale only picks the fallback codec for files that are not UTF-8, so each case runs under three locales (`profile_support.LOCALES`: `utf8`, `cp1252` emulated by patching `locale.getpreferredencoding`, and this machine's `native` one) and all three must match the same golden; it is recorded under `utf8`. `profile/test_text_encoding.py` builds legacy trees in `tmp_path` (CRLF files, cp1252 non-ASCII names and header) and checks that they load, that a non-ASCII model round-trips losslessly, and the exact UTF-8/LF output bytes.
 
 ## Hardware and local-only tests
 

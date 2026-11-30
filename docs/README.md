@@ -12,7 +12,7 @@ This folder documents how the duckyPad Configurator works today. It was written 
 | [duckyscript-compiler.md](duckyscript-compiler.md) | duckyScript language as implemented (incl. key-code table and reserved names), preprocess -> Python -> `ast` pipeline, codegen, instruction set, memory map, `.dsb` format, optimizer |
 | [user-flows.md](user-flows.md) | Launch, Connect, load, edit (incl. script-editor gotchas, §4.1), live syntax check, Save (compile + backup + diff sync), backups, import/export, with sequence diagrams |
 | [build-and-release.md](build-and-release.md) | Running from source on Windows, dependencies, PyInstaller builds, versioning, update checks, repo scripts, git history |
-| [tech-debt.md](tech-debt.md) | Ranked bugs and risks (B1..B53) with citations, refactor seams, suggested safe refactor order, test gap |
+| [tech-debt.md](tech-debt.md) | Ranked bugs and risks (B1..B54) with citations, refactor seams, suggested safe refactor order, test gap |
 | [../tests/README.md](../tests/README.md) | Test suites, golden files, regeneration rules, hardware and local-only tests |
 
 ## System overview

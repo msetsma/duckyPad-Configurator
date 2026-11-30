@@ -123,7 +123,18 @@ The UI's `key_button_list` is built in the same order, so its list position equa
 
 - Release suffix is `-release` with a hyphen (`duck_objs.py:110`, `duckypad_config.py:978`, 999).
 - `.dsb` names come from `os.path.splitext` of the `.txt` path (`duckypad_config.py:996-999`).
-- Key text and `config.txt` are written UTF-8 with `newline=''` (LF only) (`duckypad_config.py:945`, 981, 989). `profile_info.txt` and `user_header.txt` are written with the platform default encoding (`duckypad_config.py:927`, 935). `config.txt` / `profile_info.txt` are **read** with the platform default encoding (`duck_objs.py:54`, `:143`), as is `user_header.txt` (`duckypad_config.py:395`). Key scripts are read as UTF-8 (`duck_objs.py:40`).
+- Encoding (since B54, `9b6ca72`; all through `text_io.py`):
+
+  | File | Written as | Read as |
+  |---|---|---|
+  | `profile_info.txt` | UTF-8, LF | UTF-8, legacy fallback, universal newlines |
+  | `user_header.txt` | UTF-8, LF | UTF-8, legacy fallback, universal newlines |
+  | `profile_<name>/config.txt` | UTF-8, LF | UTF-8, legacy fallback, universal newlines |
+  | `key<N>.txt`, `key<N>-release.txt` | UTF-8, LF (the script text as-is) | UTF-8, legacy fallback, universal newlines |
+  | `.dsb` | binary | binary (sync MD5 only) |
+  | stdlib cache `dpds_stdlib_<time>.txt` (app data, not on the card) | UTF-8, as received / LF | strict UTF-8 |
+
+  The output bytes are the same on every OS. "Legacy fallback": a file that is not valid UTF-8 is decoded with `locale.getpreferredencoding(False)`, or cp1252 when that is UTF-8, which is what older builds wrote on Windows. Before B54, `profile_info.txt` and `user_header.txt` were written with the locale encoding and platform newline (cp1252 + CRLF on Windows), and `config.txt` / `profile_info.txt` / `user_header.txt` were read with the locale encoding (`duck_objs.py:54`, `:143`, `duckypad_config.py:395` at `e8d5d58`).
 - The configurator never parses or writes keymap files. Only the sync filter mentions them (`my_compare.py:9-20`). The 2020 `DUMP_SD` may copy them into `hid_dump/` as raw bytes (UNCERTAIN: depends on what the firmware walk sends, `dp20_dumpsd.py:69-135`).
 
 ### 3.1 Profile discovery (`duck_objs.py:141-197`)

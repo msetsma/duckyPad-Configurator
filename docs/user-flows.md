@@ -94,7 +94,7 @@ Error and edge handling:
 3. If `device_type` is unknown: "Which duckyPad are you planning to use this backup on?" -> sets `device_type` and shows/hides the encoder frame (`show_relf`/`hide_relf`, 1291-1297).
 4. `connection_type` stays `local_dir`. Save writes a backup and then syncs into this folder in place.
 
-Common tail for all load paths (454-470): set `dp_root_folder_path`; `profile_store.load_tree(root, is_dir_for_dp24=...)` (`profile_store.py:135`), which runs `duck_objs.build_profile(root)` (uncaught), `read_user_header(root/user_header.txt)` (`profile_store.py:124`; on any error, including a missing file, it returns None and the GUI keeps the **previous** header in memory, B16, 458-460) and, for a 2020 tree, the layout conversion `key_layout.dp20_keylist_to_dp24` (was `convert_key_order_dp20_to_dp24`); then `ui_reset`, `update_profile_display`, `enable_buttons`, select profile 0.
+Common tail for all load paths (454-470): set `dp_root_folder_path`; `profile_store.load_tree(root, is_dir_for_dp24=...)` (`profile_store.py:119`), which runs `duck_objs.build_profile(root)` (uncaught), `read_user_header(root/user_header.txt)` (`profile_store.py:108`; on any error, including a missing file, it returns None and the GUI keeps the **previous** header in memory, B16, 458-460) and, for a 2020 tree, the layout conversion `key_layout.dp20_keylist_to_dp24` (was `convert_key_order_dp20_to_dp24`); then `ui_reset`, `update_profile_display`, `enable_buttons`, select profile 0.
 
 Loading details (profile discovery, `config.txt` parsing, silent drops): [data-model.md §3-4](data-model.md).
 
@@ -200,7 +200,7 @@ sequenceDiagram
     C->>U: "Done!" in the status line (or showinfo(str(e)))
 ```
 
-Since refactor step S2 the logic below lives in Tk-free modules: §6.1 in `compile_service.compile_all_scripts` (`compile_service.py:105`, per key `compile_key` at 70), steps 2-5 of §6.2 in `profile_store.write_profile_tree` (`profile_store.py:285`, with `key_layout.get_appropriate_key_index`), §7's folder name in `profile_store.make_backup_dir_name` (`profile_store.py:115`), and §8's unzip/zip steps in `profile_transfer`. Since S3 the sync in §6.3 is `sync_plan` (planner) plus `sync_exec` (executors). The GUI keeps the dialogs, the status line and the order of operations described here. Bare line numbers inside §6.1 and §6.2 still cite the old GUI code at commit `e8d5d58`; the bug IDs are tagged at the new locations.
+Since refactor step S2 the logic below lives in Tk-free modules: §6.1 in `compile_service.compile_all_scripts` (`compile_service.py:105`, per key `compile_key` at 70), steps 2-5 of §6.2 in `profile_store.write_profile_tree` (`profile_store.py:267`, with `key_layout.get_appropriate_key_index`), §7's folder name in `profile_store.make_backup_dir_name` (`profile_store.py:99`), and §8's unzip/zip steps in `profile_transfer`. Since S3 the sync in §6.3 is `sync_plan` (planner) plus `sync_exec` (executors). The GUI keeps the dialogs, the status line and the order of operations described here. Bare line numbers inside §6.1 and §6.2 still cite the old GUI code at commit `e8d5d58`; the bug IDs are tagged at the new locations.
 
 ### 6.1 `compile_all_scripts` (`compile_service.py:105-117`; was GUI 886-915 at `e8d5d58`)
 
@@ -209,7 +209,7 @@ For each key: `make_final_script` (`shared.py:72-79`, prepends flag lines), buil
 ### 6.2 `save_everything(save_path, dp_obj)` (GUI 895-910; body in `profile_store.write_profile_tree`, was GUI 917-1022 at `e8d5d58`)
 
 1. `compile_service.compile_all_scripts(profile_list, this_global_setting)`; a `CompileError` shows its text in an error dialog and aborts.
-2. Status "Saving...". `profile_store.validate_data_objs` (`profile_store.py:156`): rewrite every `profile.path` to `save_path/profile_<name>`, None scripts -> `""`, `key.index = slot + 1`.
+2. Status "Saving...". `profile_store.validate_data_objs` (`profile_store.py:140`): rewrite every `profile.path` to `save_path/profile_<name>`, None scripts -> `""`, `key.index = slot + 1`.
 3. `profile_info.txt`: `"{i+1} {name}"` per profile.
 4. `user_header.txt`: written, or deleted if the header list is empty.
 5. Per profile: `os.mkdir` (duplicate name -> `FileExistsError` -> "Save Failed"), 50 ms sleep, `config.txt` (`z`/`x`/`ab`/`dr` lines, `BG_COLOR`, optional `KEYDOWN_COLOR`, `DIM_UNUSED_KEYS 0`, `IS_LANDSCAPE 1`, `UPPER_HS 1`, `LOWER_HS 1`), then per key: `keyN.txt` (always, even if empty), `keyN-release.txt` (only if the release script is non-empty), `keyN.dsb` (always), `keyN-release.dsb` (whenever `binary_array_on_release` is not None, so it can be stale), and `SWCOLOR_N` lines. Key file number N comes from `get_appropriate_key_index`; keys with no 2020 mapping are skipped silently when the target is not a Pro.
@@ -227,7 +227,7 @@ Diff rules, op order and HID/MSC execution: [device-protocol.md §7](device-prot
 
 ## 7. Backups
 
-- Every Save writes a full tree to `profile_backups/duckyPad[_Pro]_backup_<YYYY-MM-DDTHH-MM-SS>/` first (`make_backup_dir_name`, 912, which calls `profile_store.make_backup_dir_name` at `profile_store.py:115`; `_Pro` only when `device_type` is `dp24`); that tree is also what gets synced. Export also runs a full save into `temp_dir/`.
+- Every Save writes a full tree to `profile_backups/duckyPad[_Pro]_backup_<YYYY-MM-DDTHH-MM-SS>/` first (`make_backup_dir_name`, 912, which calls `profile_store.make_backup_dir_name` at `profile_store.py:99`; `_Pro` only when `device_type` is `dp24`); that tree is also what gets synced. Export also runs a full save into `temp_dir/`.
 - Backups are never pruned. The 2020 dump uses the newest 5 `duckyPad_backup*` + 5 `duckyPad_Pro_backup*` folders as an MD5 cache (`scan_md5.py:18-30`).
 - "Backups" button (`backup_button_click`, 939-946): info box "All your backups are here! Copy back to SD card to restore", then opens the folder (`open` on macOS, `xdg-open` on Linux, `open_url_safe` (`webbrowser.open`) on Windows).
 - Restore is manual: copy a backup to the SD card, or Connect -> no device -> choose the backup folder (local-dir flow; but note that Save then syncs **into that backup folder in place**).
@@ -263,9 +263,9 @@ Diff rules, op order and HID/MSC execution: [device-protocol.md §7](device-prot
 | `hid_op.py` file ops | All replies ignored |
 | `duck_objs.py:95-97` | Config parse stops at the first bad line |
 | `duck_objs.py:37-44` | Missing or unreadable script -> `""` (saved back empty) |
-| `profile_store.py:124-132`; `duckypad_config.py:458-460` | Missing header keeps the previous one |
+| `profile_store.py:108-116`; `duckypad_config.py:458-460` | Missing header keeps the previous one |
 | `compile_service.py:64-67` | Compile error detail replaced by "Compile failed" |
-| `profile_store.py:199-200,263-265` | 2020-unmappable keys skipped |
+| `profile_store.py:181-182,245-247` | 2020-unmappable keys skipped |
 | `duckypad_config.py:922` | MSC remount result ignored; for a `local_dir` session whose folder vanished, `info_dict` is None and the call raises, shown as `str(e)` |
 | `duckypad_config.py:934-937` | Sync/eject/reset errors shown as raw `str(e)` |
 | `shared.py:190-198` | `delete_path` ignores errors |
