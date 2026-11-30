@@ -43,7 +43,7 @@ python duckypad_config.py
 - No admin rights needed on Windows. Linux needs root (or udev rules) for HID; the app tells the user to "run me in sudo". macOS builds run via `sudo ./app`.
 - Environment variables: `DUCKYPAD_UI_SCALE`, `DUCKYPAD_MS_MOUNTPOINT`, `DUCKYPAD_MS_TIMEOUT` (see [architecture.md §5](architecture.md)).
 - User data: `%APPDATA%\dekuNukem\duckypad_config\` (`user_data_dir(appname, appauthor, roaming=True)`, `shared.py:22-28`), with subfolders `profile_backups`, `hid_dump`, `temp_dir`, `dpds_libs`.
-- Startup does blocking network I/O at module import on the main thread, before the Tk main loop: stdlib fetch (`duckypad_config.py:254`, up to 30 s, skipped if a copy younger than 12 h exists) and app update check (`duckypad_config.py:1904`, 2 s timeout). Offline starts can therefore be slow. The firmware check on connect (`duckypad_config.py:369`) has no timeout for duckyPad 2020.
+- Startup does blocking network I/O at module import on the main thread, before the Tk main loop: stdlib fetch (`duckypad_config.py:254`, up to 30 s, skipped if a copy younger than 12 h exists) and app update check (`duckypad_config.py:1904`, 2 s timeout). Offline starts can therefore be slow. The firmware check on connect (`duckypad_config.py:369`) uses a 2 s timeout for both models (the 2020 check had none until step 2, B20).
 - To compile a script without the GUI: `python dsvm_make_bytecode.py myscript.txt out.dsb` (writes `pgmlst*.txt/.py` debug files into the cwd).
 
 ## 3. Dependencies (`src/requirements.txt`, all unpinned; `requirements-dev.txt` includes it and adds `pytest`)
@@ -102,7 +102,7 @@ Notes:
 |---|---|---|---|
 | `get_pc_app_update_status(v)` (17-25) | `api.github.com/repos/duckyPad/duckyPad-Configurator/releases/latest` | `versiontuple(tag_name)` | 2 s |
 | `get_firmware_update_status_dpp` (31-44) | `api.github.com/repos/dekuNukem/duckyPad-Pro/contents/firmware?ref=master` | files `DPP_FW_<ver>[_...].bin`, highest version | 2 s |
-| `get_firmware_update_status_dp20` (46-59) | `api.github.com/repos/dekuNukem/duckyPad/contents/firmware?ref=master` | files `duckypad_v<ver>.dfu` | **none** |
+| `get_firmware_update_status_dp20` (46-59) | `api.github.com/repos/dekuNukem/duckyPad/contents/firmware?ref=master` | files `duckypad_v<ver>.dfu` | 2 s (none before step 2, B20) |
 | `get_firmware_update_status(info)` (61-66) | dispatch on `dp_model` | | |
 
 Return 0 = up to date, 1 = update available, 2 = unknown/error (all exceptions). `versiontuple` (9-10) strips `v` from both ends (`str.strip('v')`) and requires all-integer parts, so a tag like `4.1.0-beta` yields "Unknown". Unauthenticated GitHub API: 60 requests/hour per IP.

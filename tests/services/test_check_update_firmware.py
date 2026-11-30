@@ -3,6 +3,7 @@
 Return codes: 0 no update, 1 has update, 2 unknown (any error).
 """
 
+import http.client
 import urllib.error
 import urllib.request
 
@@ -67,17 +68,37 @@ def test_dp20_firmware_status(monkeypatch: pytest.MonkeyPatch, fw_version: str, 
     assert check_update.get_firmware_update_status(info) == expected
 
 
+def test_update_check_timeout_is_2s() -> None:
+    assert check_update.UPDATE_CHECK_TIMEOUT_S == 2
+
+
 def test_dpp_check_uses_2s_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     fake = _install(monkeypatch, Recorder.json_body(DPP_LISTING))
     check_update.get_firmware_update_status({'dp_model': DPP, 'fw_version': '3.0.0'})
     assert [(c.args, c.kwargs) for c in fake.calls] == [((check_update.firmware_url_dpp,), {'timeout': 2})]
 
 
-def test_dp20_check_has_no_timeout_b20(monkeypatch: pytest.MonkeyPatch) -> None:
-    # B20: the 2020 firmware check calls urlopen without a timeout.
+def test_dp20_check_uses_2s_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    # B20 (fixed in step 2): the 2020 firmware check now passes the same 2 s timeout as the Pro check.
     fake = _install(monkeypatch, Recorder.json_body(DP20_LISTING))
     check_update.get_firmware_update_status({'dp_model': DP20, 'fw_version': '1.0.0'})
-    assert [(c.args, c.kwargs) for c in fake.calls] == [((check_update.firmware_url_dp20,), {})]
+    assert [(c.args, c.kwargs) for c in fake.calls] == [((check_update.firmware_url_dp20,), {'timeout': 2})]
+
+
+@pytest.mark.parametrize(
+    'error',
+    [
+        TimeoutError('timed out'),
+        urllib.error.URLError(TimeoutError('timed out')),
+        http.client.RemoteDisconnected('closed'),
+    ],
+    ids=['timeout', 'url-error-timeout', 'http-exception'],
+)
+def test_dp20_check_timeout_reports_unknown(monkeypatch: pytest.MonkeyPatch, error: Exception) -> None:
+    # A slow GitHub API ends the 2020 check with "unknown" (2), not a hang or a crash.
+    # RemoteDisconnected is an HTTPException (and an OSError); the 2020 check names the errors it catches.
+    _install(monkeypatch, Recorder(error=error))
+    assert check_update.get_firmware_update_status({'dp_model': DP20, 'fw_version': '1.0.0'}) == 2
 
 
 @pytest.mark.parametrize('model', [DP20, DPP])
