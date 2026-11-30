@@ -1,0 +1,12 @@
+# Tooling config only. The app version lives in src/duckypad_config.py
+# (THIS_VERSION_NUMBER); the build scripts read it from there.
+# Python floor: 3.12 (the macOS build script uses PEP 701 f-strings).
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "hardware: needs a real duckyPad plugged in (skipped unless DUCKYPAD_HW_TESTS=1)",
+    "gui: needs a display and Tk",
+]

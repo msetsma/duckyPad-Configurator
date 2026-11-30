@@ -1,0 +1,2 @@
+BG_COLOR 1 2 3
+z1 Paste

@@ -1,0 +1,26 @@
+{
+  "compare_dir_top": {
+    "dir_in_both_not_checked": [
+      "profile_Alpha",
+      "profile_Beta"
+    ],
+    "dirs_to_create": [],
+    "dirs_to_delete": [],
+    "files_to_add": [
+      "user_header.txt"
+    ],
+    "files_to_delete": [],
+    "new_path": "<backup>",
+    "orig_path": "<device>"
+  },
+  "ops": [
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "user_header.txt",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "user_header.txt"
+    }
+  ]
+}

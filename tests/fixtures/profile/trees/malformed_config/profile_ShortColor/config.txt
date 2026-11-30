@@ -1,0 +1,2 @@
+KEYDOWN_COLOR 1 2
+z1 Lost

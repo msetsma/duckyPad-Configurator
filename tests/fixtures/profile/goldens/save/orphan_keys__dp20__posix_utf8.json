@@ -1,0 +1,103 @@
+{
+  "files": {
+    "dirs": [
+      "profile_Orphans"
+    ],
+    "files": {
+      "profile_Orphans/config.txt": {
+        "sha256": "31f79b5401ca9767242a429199d07a93326119728c1532d9e50c1d229bfd8b10",
+        "size": 40,
+        "text": "z1 HasFile\nz2 NoFile\nBG_COLOR 84 22 180\n"
+      },
+      "profile_Orphans/key1.dsb": {
+        "hex": "ff0200010800480b6861732066696c6500",
+        "sha256": "d45427267dcb76584927ea33cd722608d356f4a0f048e6837b128b59d2aff816",
+        "size": 17
+      },
+      "profile_Orphans/key1.txt": {
+        "sha256": "9b0efe2f1beecedd36bb2496eb255e18b4cb78a98089f0f993f4e20ee47735cb",
+        "size": 16,
+        "text": "STRING has file\n"
+      },
+      "profile_Orphans/key2.dsb": {
+        "hex": "ff02000b",
+        "sha256": "2ee63cd2ddb0983e30a9b9ce4bd88d2ef58446ddc9172d6b9cfe6b7a4a900d5b",
+        "size": 4
+      },
+      "profile_Orphans/key2.txt": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "size": 0,
+        "text": ""
+      },
+      "profile_info.txt": {
+        "sha256": "8eb3cf5680d8b8a5788b8bd7128dd398063c62aa3a8f97fb67ef66d5e77cc5ff",
+        "size": 10,
+        "text": "1 Orphans\n"
+      }
+    }
+  },
+  "model_after_save": {
+    "profiles": [
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {
+          "0": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6861732066696c6500",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 1,
+            "name": "HasFile",
+            "name_line2": null,
+            "path": "profile_Orphans/key1.txt",
+            "path_on_release": "profile_Orphans/key1-release.txt",
+            "script": "STRING has file\n",
+            "script_on_release": ""
+          },
+          "1": {
+            "allow_abort": false,
+            "binary_array": "ff02000b",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 2,
+            "name": "NoFile",
+            "name_line2": null,
+            "path": "profile_Orphans/key2.txt",
+            "path_on_release": "profile_Orphans/key2-release.txt",
+            "script": "",
+            "script_on_release": ""
+          },
+          "3": {
+            "allow_abort": false,
+            "binary_array": "ff02000b",
+            "binary_array_on_release": "ff0200010800480b72656c65617365206f6e6c7900",
+            "color": null,
+            "dont_repeat": false,
+            "index": 4,
+            "name": "RelOnly",
+            "name_line2": null,
+            "path": null,
+            "path_on_release": null,
+            "script": "",
+            "script_on_release": "STRING release only\n"
+          }
+        },
+        "name": "Orphans",
+        "path": "profile_Orphans"
+      }
+    ],
+    "user_header_line_list": []
+  }
+}

@@ -1,0 +1,17 @@
+-1 Negative
+1 BadInt
+2 ShortColor
+3 NoLabelText
+4 Wraps
+5 TooHigh
+6 XWord
+7 Spacing
+8 CaseSens
+not_a_number Ignored
+9
+
+  20   Padded
+64 TooBig
+0 Spacing
+12 Ghost
+13 File

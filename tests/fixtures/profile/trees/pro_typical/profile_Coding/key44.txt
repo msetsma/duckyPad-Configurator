@@ -1,0 +1,5 @@
+VAR i = 0
+WHILE i < 3
+    STRING x
+    i = i + 1
+END_WHILE

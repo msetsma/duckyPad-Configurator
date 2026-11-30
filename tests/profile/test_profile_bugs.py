@@ -1,0 +1,228 @@
+"""Known save/compile bugs, pinned as they behave today (docs/tech-debt.md IDs).
+
+When a bug is fixed, update the matching test deliberately.
+"""
+
+from pathlib import Path
+
+import pytest
+from legacy_oracle import (
+    CompileError,
+    SaveError,
+    ScriptTooLargeError,
+    compile_all_scripts,
+    load_root_folder,
+    load_user_header,
+    make_dp_type,
+    save_everything,
+    validate_data_objs,
+)
+from profile_support import POSIX_UTF8, TREES, key_at, load_tree, make_setting, tree_snapshot
+
+import duck_objs
+from dsvm_common import MAX_BIN_SIZE
+from hid_common import DP_MODEL_DUCKYPAD_PRO
+
+
+UNKNOWN_DEVICE = 255
+EMPTY_DSB = 'ff02000b'
+
+
+def _profile(name: str, scripts: dict[int, tuple[str, str]]) -> duck_objs.dp_profile:
+    """A profile with keys at the given 0-based slots: slot -> (press, release)."""
+    profile = duck_objs.dp_profile()
+    profile.name = name
+    for slot, (press, release) in scripts.items():
+        profile.add_key_if_doesnt_exist(slot)
+        key = key_at(profile, slot)
+        key.name = f'K{slot + 1}'
+        key.script = press
+        key.script_on_release = release
+    return profile
+
+
+def _save(profiles: list[duck_objs.dp_profile], out: Path, device_type: int = DP_MODEL_DUCKYPAD_PRO) -> None:
+    save_everything(profiles, str(out), make_dp_type(device_type), make_setting(), POSIX_UTF8)
+
+
+def _files(out: Path) -> dict[str, object]:
+    snapshot = tree_snapshot(out)
+    files = snapshot['files']
+    assert isinstance(files, dict)
+    return files
+
+
+def test_b2_shared_import_dict_breaks_release_compile() -> None:
+    """B2: press and release both call a stdlib function with locals; the second compile fails."""
+    script = 'USE_STDLIB\nMEMSET(0, 0, 4)\n'
+    profile = _profile('P', {0: (script, script)})
+    with pytest.raises(CompileError) as info:
+        compile_all_scripts([profile], make_setting())
+    assert str(info.value) == 'ERROR on Profile [P] Key [K1]:\n-------\nUnknown symbol "i" in function "MEMSET()"'
+    assert key_at(profile, 0).binary_array is not None
+
+
+def test_compile_failure_message() -> None:
+    profile = _profile('P', {2: ('NOT_A_COMMAND\n', '')})
+    with pytest.raises(CompileError) as info:
+        compile_all_scripts([profile], make_setting())
+    assert str(info.value) == 'ERROR on Profile [P] Key [K3]:\n-------\nUnknown symbol "NOT_A_COMMAND"'
+
+
+def test_compile_error_writes_nothing(tmp_path: Path) -> None:
+    profile = _profile('P', {0: ('NOT_A_COMMAND\n', '')})
+    with pytest.raises(CompileError):
+        _save([profile], tmp_path / 'out')
+    assert not (tmp_path / 'out').exists()
+
+
+def _press_len(profile: duck_objs.dp_profile) -> int:
+    data = key_at(profile, 0).binary_array
+    assert data is not None
+    return len(data)
+
+
+def _sized_script(pad: int) -> str:
+    # 4 header bytes + 99 bytes per line + (5 + pad) for the last line.
+    lines = [f'STRING {i:04d}' + 'x' * 90 for i in range(615)]
+    return '\n'.join([*lines, 'STRING ' + 'y' * pad])
+
+
+def test_b38_size_limit_boundary() -> None:
+    """B38: the GUI rejects len >= MAX_BIN_SIZE, one byte below the compiler's own limit."""
+    fits = _profile('P', {0: (_sized_script(16), '')})
+    compile_all_scripts([fits], make_setting())
+    assert _press_len(fits) == MAX_BIN_SIZE - 1
+    exact = _profile('P', {0: (_sized_script(17), '')})
+    with pytest.raises(ScriptTooLargeError) as info:
+        compile_all_scripts([exact], make_setting())
+    assert _press_len(exact) == MAX_BIN_SIZE
+    assert str(info.value) == 'Script size too large!\n\nProfile: P\nKey: K1'
+
+
+def test_b5_stale_release_dsb_after_clearing_release_script(tmp_path: Path) -> None:
+    """B5: binary_array_on_release survives clearing the script; the .dsb is still written."""
+    profile = _profile('P', {0: ('STRING a\n', 'STRING b\n')})
+    _save([profile], tmp_path / 'first')
+    key_at(profile, 0).script_on_release = ''
+    _save([profile], tmp_path / 'second')
+    names = sorted(_files(tmp_path / 'second'))
+    assert names == [
+        'profile_P/config.txt',
+        'profile_P/key1-release.dsb',
+        'profile_P/key1.dsb',
+        'profile_P/key1.txt',
+        'profile_info.txt',
+    ]
+
+
+def test_b48_newline_only_release_script_is_saved(tmp_path: Path) -> None:
+    """B48: a release script of '\\n' writes key1-release.txt and a 4-byte .dsb."""
+    profile = _profile('P', {0: ('STRING a\n', '\n')})
+    _save([profile], tmp_path / 'out')
+    files = _files(tmp_path / 'out')
+    assert files['profile_P/key1-release.txt'] == {
+        'sha256': '01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b',
+        'size': 1,
+        'text': '\n',
+    }
+    release_dsb = files['profile_P/key1-release.dsb']
+    assert isinstance(release_dsb, dict)
+    assert release_dsb['hex'] == EMPTY_DSB
+
+
+def test_whitespace_only_release_script_writes_txt_but_no_dsb(tmp_path: Path) -> None:
+    """Spaces are stripped before the compile test but not before the write test."""
+    profile = _profile('P', {0: ('', '   ')})
+    _save([profile], tmp_path / 'out')
+    files = _files(tmp_path / 'out')
+    assert 'profile_P/key1-release.txt' in files
+    assert 'profile_P/key1-release.dsb' not in files
+    key1_dsb = files['profile_P/key1.dsb']
+    assert isinstance(key1_dsb, dict)
+    assert key1_dsb['hex'] == EMPTY_DSB
+
+
+def test_b12_duplicate_names_fail_after_profile_info_is_written(tmp_path: Path) -> None:
+    """B12: two profiles with one name fail on mkdir after profile_info.txt exists."""
+    profiles = [_profile('Same', {0: ('STRING a\n', '')}), _profile('Same', {0: ('STRING b\n', '')})]
+    with pytest.raises(SaveError) as info:
+        _save(profiles, tmp_path / 'out')
+    assert isinstance(info.value.__cause__, FileExistsError)
+    assert str(info.value).startswith('Save Failed:\n\n')
+    files = _files(tmp_path / 'out')
+    profile_info = files['profile_info.txt']
+    assert isinstance(profile_info, dict)
+    assert profile_info['text'] == '1 Same\n2 Same\n'
+    assert 'profile_Same/key1.txt' in files
+
+
+def test_b6_unknown_device_type_saves_2020_layout(tmp_path: Path) -> None:
+    """B6/B13: any device_type but dp24 maps through the 2020 table; column 4 and up vanish."""
+    profile = _profile('P', {0: ('STRING a\n', ''), 3: ('STRING col4\n', ''), 20: ('MK_VOLUP\n', '')})
+    _save([profile], tmp_path / 'out', UNKNOWN_DEVICE)
+    files = _files(tmp_path / 'out')
+    config = files['profile_P/config.txt']
+    assert isinstance(config, dict)
+    assert config['text'] == 'z1 K1\nBG_COLOR 84 22 180\n'
+    assert sorted(files) == ['profile_P/config.txt', 'profile_P/key1.dsb', 'profile_P/key1.txt', 'profile_info.txt']
+
+
+def test_b26_validate_makes_index_one_based() -> None:
+    profile = _profile('P', {0: ('', ''), 36: ('', '')})
+    validate_data_objs([profile], 'root')
+    assert (key_at(profile, 0).index, key_at(profile, 36).index) == (1, 37)
+    assert profile.path is not None
+    assert Path(profile.path) == Path('root') / 'profile_P'
+
+
+def test_b16_missing_user_header_keeps_previous_lines(tmp_path: Path) -> None:
+    setting = make_setting(['OLD HEADER'])
+    load_user_header(str(tmp_path / 'user_header.txt'), setting, POSIX_UTF8)
+    assert setting.user_header_line_list == ['OLD HEADER']
+
+
+def test_b16_header_leaks_into_next_folder() -> None:
+    """B16: loading a folder without user_header.txt keeps the previous folder's header."""
+    _, setting = load_tree(TREES / 'pro_typical', is_dir_for_dp24=True)
+    load_root_folder(str(TREES / 'dp20_typical'), False, setting, POSIX_UTF8)
+    assert setting.user_header_line_list[0] == 'DEFINE HDR_DELAY 25'
+
+
+def test_empty_header_deletes_existing_user_header(tmp_path: Path) -> None:
+    out = tmp_path / 'out'
+    out.mkdir()
+    (out / 'user_header.txt').write_bytes(b'stale\n')
+    _save([_profile('P', {})], out)
+    assert sorted(_files(out)) == ['profile_P/config.txt', 'profile_info.txt']
+
+
+def test_save_into_existing_profile_folder_fails(tmp_path: Path) -> None:
+    """save_everything expects a fresh folder: an existing profile_<name> makes mkdir fail."""
+    out = tmp_path / 'out'
+    (out / 'profile_P').mkdir(parents=True)
+    with pytest.raises(SaveError) as info:
+        _save([_profile('P', {})], out)
+    assert isinstance(info.value.__cause__, FileExistsError)
+
+
+def test_b3_saving_64_profiles_loses_the_last_on_reload(tmp_path: Path) -> None:
+    """B3: save writes '64 p64' to profile_info.txt; the loader then drops p64 (save-side data loss)."""
+    out = tmp_path / 'out'
+    _save([_profile(f'p{n}', {0: ('STRING x\n', '')}) for n in range(1, 65)], out)
+    files = _files(out)
+    profile_info = files['profile_info.txt']
+    assert isinstance(profile_info, dict)
+    assert str(profile_info['text']).endswith('63 p63\n64 p64\n')
+    assert 'profile_p64/key1.dsb' in files
+    reloaded, _ = load_tree(out, is_dir_for_dp24=True)
+    assert [p.name for p in reloaded] == [f'p{n}' for n in range(1, 64)]
+
+
+def test_profile_name_with_spaces_and_underscores_round_trips(tmp_path: Path) -> None:
+    """profile_info.txt splits on the first space and the folder on the first '_': both keep the rest."""
+    out = tmp_path / 'out'
+    _save([_profile('My_Pro File', {0: ('STRING a\n', '')})], out)
+    assert (out / 'profile_My_Pro File' / 'key1.txt').is_file()
+    reloaded, _ = load_tree(out, is_dir_for_dp24=True)
+    assert [p.name for p in reloaded] == ['My_Pro File']

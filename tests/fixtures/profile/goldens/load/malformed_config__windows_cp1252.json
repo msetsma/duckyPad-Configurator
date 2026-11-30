@@ -1,0 +1,300 @@
+{
+  "profiles": [
+    {
+      "bg_color": [
+        84,
+        22,
+        180
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "Neg",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING negative\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "Negative",
+      "path": "profile_Negative"
+    },
+    {
+      "bg_color": [
+        9,
+        8,
+        7
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "Two Spaces",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING one\n",
+          "script_on_release": ""
+        },
+        "1": {
+          "allow_abort": true,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": [
+            1,
+            2,
+            3
+          ],
+          "dont_repeat": true,
+          "index": 1,
+          "name": "trailing ",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING two\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "Spacing",
+      "path": "profile_Spacing"
+    },
+    {
+      "bg_color": [
+        84,
+        22,
+        180
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "Before",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING before\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "BadInt",
+      "path": "profile_BadInt"
+    },
+    {
+      "bg_color": [
+        84,
+        22,
+        180
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {},
+      "name": "ShortColor",
+      "path": "profile_ShortColor"
+    },
+    {
+      "bg_color": [
+        84,
+        22,
+        180
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": null,
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "",
+          "script_on_release": ""
+        },
+        "2": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 2,
+          "name": "Kept",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING kept\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "NoLabelText",
+      "path": "profile_NoLabelText"
+    },
+    {
+      "bg_color": [
+        84,
+        22,
+        180
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "2": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 2,
+          "name": "Kept",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING three\n",
+          "script_on_release": ""
+        },
+        "67": {
+          "allow_abort": true,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": -1,
+          "name": "Wrapped",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING slot zero\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "Wraps",
+      "path": "profile_Wraps"
+    },
+    {
+      "bg_color": [
+        84,
+        22,
+        180
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "2": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 2,
+          "name": "Kept",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING kept\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "TooHigh",
+      "path": "profile_TooHigh"
+    },
+    {
+      "bg_color": [
+        84,
+        22,
+        180
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {},
+      "name": "XWord",
+      "path": "profile_XWord"
+    },
+    {
+      "bg_color": [
+        84,
+        22,
+        180
+      ],
+      "dim_unused": false,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "lower",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING lower\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "CaseSens",
+      "path": "profile_CaseSens"
+    }
+  ],
+  "user_header_line_list": []
+}

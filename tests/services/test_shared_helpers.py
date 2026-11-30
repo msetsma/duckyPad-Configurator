@@ -1,0 +1,125 @@
+"""Characterize shared.py helpers: script prefix, key-slot ranges, ensure_dir."""
+
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+import shared
+from duck_objs import dp_key
+from services.golden import assert_golden_json
+
+
+SLOT_PROBE_RANGE = range(-2, 72)
+
+
+def _key(*, allow_abort: bool, dont_repeat: bool) -> dp_key:
+    key = dp_key()
+    key.allow_abort = allow_abort
+    key.dont_repeat = dont_repeat
+    return key
+
+
+@pytest.mark.parametrize(
+    ('allow_abort', 'dont_repeat', 'prefix'),
+    [
+        (False, False, []),
+        (True, False, ['$_ALLOW_ABORT = 1']),
+        (False, True, ['$_DONT_REPEAT = 1']),
+        (True, True, ['$_ALLOW_ABORT = 1', '$_DONT_REPEAT = 1']),
+    ],
+)
+def test_make_final_script(*, allow_abort: bool, dont_repeat: bool, prefix: list[str]) -> None:
+    body = ['STRING hi', 'ENTER']
+    result = shared.make_final_script(_key(allow_abort=allow_abort, dont_repeat=dont_repeat), body)
+    assert result == [*prefix, 'STRING hi', 'ENTER']
+    assert body == ['STRING hi', 'ENTER']
+    assert result is not body
+
+
+def test_make_final_script_uses_truthiness() -> None:
+    key = SimpleNamespace(allow_abort=1, dont_repeat='')
+    assert shared.make_final_script(key, []) == ['$_ALLOW_ABORT = 1']
+
+
+def test_key_slot_table_golden() -> None:
+    table = {str(i): [shared.is_rotary_encoder_button(i), shared.is_expansion_button(i)] for i in SLOT_PROBE_RANGE}
+    assert_golden_json('key_slots.json', table)
+
+
+def test_key_slot_constants_golden() -> None:
+    names = [
+        'MAX_EXPANSION_MODULE_COUNT',
+        'CHANNELS_PER_EXPANSION_MODULE',
+        'MAX_EXPANSION_CHANNEL',
+        'BUTTON_RE1_CW',
+        'BUTTON_RE1_CCW',
+        'BUTTON_RE1_PUSH',
+        'BUTTON_RE2_CW',
+        'BUTTON_RE2_CCW',
+        'BUTTON_RE2_PUSH',
+        'EXP_BUTTON_START',
+        'MECH_OBSW_COUNT',
+        'ROTARY_ENCODER_SW_COUNT',
+        'ONBOARD_SPARE_GPIO_COUNT',
+        'MAX_PROFILE_COUNT',
+        'MAX_KEY_COUNT',
+        'MAX_PROFILE_NAME_LEN',
+        'KEY_NAME_MAX_CHAR_PER_LINE',
+    ]
+    assert_golden_json('shared_constants.json', {n: getattr(shared, n) for n in names})
+
+
+def test_rotary_range() -> None:
+    hits = [i for i in SLOT_PROBE_RANGE if shared.is_rotary_encoder_button(i)]
+    assert hits == [20, 21, 22, 23, 24, 25]
+
+
+def test_expansion_upper_bound_off_by_one_b37() -> None:
+    # B37: slots are 0..MAX_KEY_COUNT-1 (0..67), but the check accepts 36..68.
+    hits = [i for i in SLOT_PROBE_RANGE if shared.is_expansion_button(i)]
+    assert hits == list(range(36, 69))
+    assert shared.MAX_KEY_COUNT == 68
+    assert shared.is_expansion_button(shared.MAX_KEY_COUNT) is True
+
+
+def test_ensure_dir_creates_nested_and_is_idempotent(tmp_path: Path) -> None:
+    target = tmp_path / 'a' / 'b' / 'c'
+    shared.ensure_dir(str(target))
+    assert target.is_dir()
+    (target / 'f.txt').write_bytes(b'keep')
+    shared.ensure_dir(str(target))
+    assert (target / 'f.txt').read_bytes() == b'keep'
+
+
+def test_ensure_dir_on_existing_file_raises(tmp_path: Path) -> None:
+    blocker = tmp_path / 'file'
+    blocker.write_bytes(b'')
+    with pytest.raises(FileExistsError):
+        shared.ensure_dir(str(blocker))
+
+
+@pytest.mark.parametrize(
+    ('rgb', 'expected'), [((0, 0, 0), '#000000'), ((255, 128, 1), '#ff8001'), ((16, 32, 48), '#102030')]
+)
+def test_rgb_to_hex(rgb: tuple[int, int, int], expected: str) -> None:
+    assert shared.rgb_to_hex(rgb) == expected
+
+
+def test_last_two_levels_uses_os_sep() -> None:
+    full = str(Path('root', 'dir', 'profile_x', 'key1.txt'))
+    assert shared.last_two_levels(full) == str(Path('profile_x', 'key1.txt'))
+
+
+def test_app_data_paths_are_under_sandbox(sandbox_home: Path) -> None:
+    rel = {
+        name: Path(getattr(shared, name)).relative_to(shared.app_save_path).as_posix()
+        for name in ['backup_path', 'hid_dump_path', 'temp_dir_path', 'ext_lib_path']
+    }
+    assert rel == {
+        'backup_path': 'profile_backups',
+        'hid_dump_path': 'hid_dump',
+        'temp_dir_path': 'temp_dir',
+        'ext_lib_path': 'dpds_libs',
+    }
+    assert str(shared.app_save_path).startswith(str(sandbox_home))

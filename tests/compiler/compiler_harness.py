@@ -1,0 +1,196 @@
+"""Drive the duckyScript compiler exactly the way the GUI does, without Tk.
+
+`duckypad_config.py` builds its whole UI at import time, so the tests cannot
+call its functions. The helpers below copy its compiler call sequences line for
+line (as of commit e8d5d58):
+
+- `check_syntax_compile` mirrors `check_syntax` (duckypad_config.py ~1862-1890):
+  raw `script.split('\\n')`, a fresh import dict, `make_dsb_no_exception`.
+- `save_compile_key` mirrors one key of `compile_all_scripts` (~886-915):
+  `script.lstrip(' \\t').split('\\n')`, `make_final_script`, ONE import dict
+  shared by the on-press and on-release compiles, `make_dsb_with_exception`.
+- `header_editor_compile` mirrors `check_user_header_syntax` (~1268-1290).
+
+The import dict is built like `get_import_name_to_strlist_dict` (~269-270):
+`{'USE_UH': header lines, 'USE_STDLIB': stdlib lines}`. Tests use the
+built-in fallback stdlib (`ds_stdlib.default_stdlib_code`) so results do not
+depend on a downloaded copy.
+"""
+
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+
+import ds_stdlib
+import dsvm_make_bytecode
+import dsvm_preprocessor
+from dsvm_common import compile_result, make_list_of_ds_line_obj_from_str_listing
+from shared import make_final_script, stdlib_source_tag_NO_SPACE, user_header_source_tag_NO_SPACE
+
+
+__all__ = [
+    'DEFAULT_STDLIB_LINES',
+    'KeyFlags',
+    'build_import_dict',
+    'check_syntax_compile',
+    'describe_exception',
+    'describe_result',
+    'fresh_compiler_state',
+    'header_editor_compile',
+    'read_header_lines',
+    'read_script_text',
+    'save_compile_key',
+    'save_compile_one',
+]
+
+DEFAULT_STDLIB_LINES: tuple[str, ...] = tuple(ds_stdlib.default_stdlib_code.splitlines())
+SAVE_ERROR_MESSAGE = 'Compile failed'
+_OBJECT_ADDRESS = re.compile(r' at 0x[0-9A-Fa-f]+')
+# Messages that embed an AST node: Python < 3.14 prints '<ast.IfExp object at 0x..>',
+# 3.14 prints 'IfExp(test=...)'. Keep only the node class so goldens are version-independent.
+_AST_NODE_MESSAGE = re.compile(r'^(Unknown AST Node|Unsupported leaf node): (?:<ast\.)?(\w+).*$', re.DOTALL)
+
+COMPILER_ERRORS = (
+    ValueError,
+    NameError,
+    TypeError,
+    KeyError,
+    IndexError,
+    AttributeError,
+    RecursionError,
+    OverflowError,
+    ZeroDivisionError,
+)
+
+JsonValue = str | int | bool | None | list['JsonValue'] | dict[str, 'JsonValue']
+JsonDict = dict[str, JsonValue]
+
+
+@dataclass(frozen=True)
+class KeyFlags:
+    """The two per-key flags `make_final_script` reads (config.txt `ab`/`dr`)."""
+
+    allow_abort: bool = False
+    dont_repeat: bool = False
+
+
+NO_FLAGS = KeyFlags()
+
+
+def read_script_text(path: Path) -> str:
+    """Read a key script the way `duck_objs.get_script` does (UTF-8, universal newlines)."""
+    raw = path.read_bytes().decode('utf-8')
+    return raw.replace('\r\n', '\n').replace('\r', '\n')
+
+
+def read_header_lines(path: Path) -> list[str]:
+    """Read `user_header.txt` the way `load_user_header` does (one entry per file line)."""
+    lines = read_script_text(path).split('\n')
+    if lines and lines[-1] == '':
+        lines = lines[:-1]
+    return lines
+
+
+def build_import_dict(
+    header_lines: Sequence[str], stdlib_lines: Sequence[str] = DEFAULT_STDLIB_LINES
+) -> dict[str, list[object]]:
+    """Build the preprocessed import dict exactly as both GUI call sites do."""
+    str_dict = {user_header_source_tag_NO_SPACE: list(header_lines), stdlib_source_tag_NO_SPACE: list(stdlib_lines)}
+    return dsvm_preprocessor.preprocess_import_str_dict(str_dict)
+
+
+def check_syntax_compile(
+    script: str, header_lines: Sequence[str], stdlib_lines: Sequence[str] = DEFAULT_STDLIB_LINES
+) -> compile_result:
+    """Compile one script like the live syntax check (`check_syntax`)."""
+    import_dict = build_import_dict(header_lines, stdlib_lines)
+    line_objs = make_list_of_ds_line_obj_from_str_listing(script.split('\n'))
+    return dsvm_make_bytecode.make_dsb_no_exception(line_objs, import_name_to_line_obj_dict=import_dict)
+
+
+def _save_listing(script: str, flags: KeyFlags) -> list[str]:
+    return make_final_script(flags, script.lstrip(' \t').split('\n'))
+
+
+def _save_compile_with_dict(script: str, flags: KeyFlags, import_dict: Mapping[str, list[object]]) -> JsonDict:
+    line_objs = make_list_of_ds_line_obj_from_str_listing(_save_listing(script, flags))
+    try:
+        result = dsvm_make_bytecode.make_dsb_with_exception(line_objs, import_name_to_line_obj_dict=import_dict)
+    except COMPILER_ERRORS as exc:  # compile_all_scripts shows str(e) for any Exception
+        return describe_exception(exc)
+    described = describe_result(result)
+    if not result.is_success:
+        described['gui_message'] = SAVE_ERROR_MESSAGE
+    return described
+
+
+def save_compile_one(
+    script: str,
+    header_lines: Sequence[str],
+    flags: KeyFlags = NO_FLAGS,
+    stdlib_lines: Sequence[str] = DEFAULT_STDLIB_LINES,
+) -> JsonDict:
+    """Compile one on-press script like `compile_all_scripts` (fresh import dict)."""
+    import_dict = build_import_dict(header_lines, stdlib_lines)
+    return _save_compile_with_dict(script, flags, import_dict)
+
+
+def save_compile_key(press: str, release: str, header_lines: Sequence[str], flags: KeyFlags = NO_FLAGS) -> JsonDict:
+    """Compile a key's press and release scripts sharing one import dict (B2)."""
+    import_dict = build_import_dict(header_lines)
+    press_outcome = _save_compile_with_dict(press, flags, import_dict)
+    outcome: JsonDict = {'press': press_outcome, 'release': None}
+    if press_outcome.get('is_success') is not True:
+        return outcome
+    if len(release.lstrip(' \t')) > 0:
+        outcome['release'] = _save_compile_with_dict(release, flags, import_dict)
+    return outcome
+
+
+def header_editor_compile(header_lines: Sequence[str]) -> compile_result:
+    """Compile the user header like `check_user_header_syntax` (no imports, keep functions)."""
+    line_objs = make_list_of_ds_line_obj_from_str_listing(list(header_lines), source_fn=user_header_source_tag_NO_SPACE)
+    return dsvm_make_bytecode.make_dsb_no_exception(line_objs, remove_unused_func=False)
+
+
+def _normalize(text: str) -> str:
+    text = _AST_NODE_MESSAGE.sub(r'\1: <ast.\2>', text)
+    return _OBJECT_ADDRESS.sub(' at 0x?', text)
+
+
+def _json_text(value: object) -> str | None:
+    if value is None:
+        return None
+    return _normalize(value if isinstance(value, str) else repr(value))
+
+
+def describe_result(result: compile_result) -> JsonDict:
+    """Turn a `compile_result` into deterministic JSON-ready data."""
+    if result.is_success:
+        return {'is_success': True, 'dsb_size': len(result.bin_array), 'dsb_hex': bytes(result.bin_array).hex()}
+    line = result.error_line_number_starting_from_1
+    return {
+        'is_success': False,
+        'error_comment': _json_text(result.error_comment),
+        'error_line': line if isinstance(line, int) or line is None else repr(line),
+        'error_line_str': _json_text(result.error_line_str),
+    }
+
+
+def describe_exception(exc: BaseException) -> JsonDict:
+    """Describe an exception the GUI would show as `str(e)`."""
+    return {'exception': type(exc).__name__, 'message': _normalize(str(exc))}
+
+
+@pytest.fixture
+def fresh_compiler_state(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Give each compile the module-global state of a freshly started app.
+
+    `make_dsb_no_exception` reports errors raised inside the preprocessor with
+    the line number left in `global_context_dict` by the previous compile (B28),
+    so without this reset a golden would depend on test order.
+    """
+    monkeypatch.setattr(dsvm_make_bytecode, 'global_context_dict', {})

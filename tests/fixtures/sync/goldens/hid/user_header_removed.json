@@ -1,0 +1,17 @@
+{
+  "device_calls": [
+    "open_path:fake-hid-path",
+    "close"
+  ],
+  "ops": [
+    {
+      "action": "rmf",
+      "destination_parent": null,
+      "destination_path": null,
+      "hid_path": "/user_header.txt",
+      "local_dir": "",
+      "source_parent": "<device>",
+      "source_path": "user_header.txt"
+    }
+  ]
+}

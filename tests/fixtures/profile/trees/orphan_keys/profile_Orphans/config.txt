@@ -1,0 +1,3 @@
+z1 HasFile
+z2 NoFile
+z4 RelOnly

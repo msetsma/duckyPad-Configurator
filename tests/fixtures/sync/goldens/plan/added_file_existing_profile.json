@@ -1,0 +1,40 @@
+{
+  "compare_dir_top": {
+    "dir_in_both_not_checked": [
+      "profile_Alpha",
+      "profile_Beta"
+    ],
+    "dirs_to_create": [],
+    "dirs_to_delete": [],
+    "files_to_add": [],
+    "files_to_delete": [],
+    "new_path": "<backup>",
+    "orig_path": "<device>"
+  },
+  "ops": [
+    {
+      "action": "cpf",
+      "destination_parent": "<device>/profile_Alpha",
+      "destination_path": "key2.dsb",
+      "local_dir": "profile_Alpha",
+      "source_parent": "<backup>/profile_Alpha",
+      "source_path": "key2.dsb"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>/profile_Alpha",
+      "destination_path": "key2.txt",
+      "local_dir": "profile_Alpha",
+      "source_parent": "<backup>/profile_Alpha",
+      "source_path": "key2.txt"
+    },
+    {
+      "action": "rmf",
+      "destination_parent": null,
+      "destination_path": null,
+      "local_dir": "profile_Alpha",
+      "source_parent": "<backup>/profile_Alpha",
+      "source_path": "state.sps"
+    }
+  ]
+}

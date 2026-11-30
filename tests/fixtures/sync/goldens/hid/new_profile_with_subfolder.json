@@ -1,0 +1,35 @@
+{
+  "device_calls": [
+    "open_path:fake-hid-path",
+    "close"
+  ],
+  "ops": [
+    {
+      "action": "mkdir",
+      "destination_parent": null,
+      "destination_path": null,
+      "hid_path": "/profile_Gamma",
+      "local_dir": "",
+      "source_parent": "<device>",
+      "source_path": "profile_Gamma"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "profile_Gamma/config.txt",
+      "hid_path": "/profile_Gamma/config.txt",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "profile_Gamma/config.txt"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "profile_Gamma/key_assets",
+      "hid_path": "/profile_Gamma/key_assets",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "profile_Gamma/key_assets"
+    }
+  ]
+}

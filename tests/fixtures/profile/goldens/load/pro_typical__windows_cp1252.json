@@ -1,0 +1,379 @@
+{
+  "profiles": [
+    {
+      "bg_color": [
+        10,
+        20,
+        30
+      ],
+      "dim_unused": false,
+      "is_landscape": true,
+      "is_lower_re_halfstep": true,
+      "is_upper_re_halfstep": true,
+      "kd_color": [
+        255,
+        255,
+        255
+      ],
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": true,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": [
+            238,
+            130,
+            238
+          ],
+          "dont_repeat": false,
+          "index": 0,
+          "name": "Copy",
+          "name_line2": "Text",
+          "path": null,
+          "path_on_release": null,
+          "script": "CONTROL c\n",
+          "script_on_release": "STRING released\n"
+        },
+        "1": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": true,
+          "index": 1,
+          "name": "Paste",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "CONTROL v",
+          "script_on_release": ""
+        },
+        "19": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 19,
+          "name": "Corner",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "    STRING indented first line\n\n\n",
+          "script_on_release": ""
+        },
+        "20": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": [
+            1,
+            2,
+            3
+          ],
+          "dont_repeat": false,
+          "index": 20,
+          "name": "VolUp",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "MK_VOLUP\n",
+          "script_on_release": ""
+        },
+        "21": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 21,
+          "name": "VolDn",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "MK_VOLDOWN\n",
+          "script_on_release": ""
+        },
+        "22": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 22,
+          "name": "Mute",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "MK_MUTE\n",
+          "script_on_release": ""
+        },
+        "23": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 23,
+          "name": "RE2CW",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING re2 cw\n",
+          "script_on_release": ""
+        },
+        "24": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 24,
+          "name": "RE2CCW",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING re2 ccw\n",
+          "script_on_release": ""
+        },
+        "25": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 25,
+          "name": "RE2Push",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING re2 push\n",
+          "script_on_release": "STRING re2 released\n"
+        },
+        "3": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 3,
+          "name": "Col4",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING column four\nENTER\n",
+          "script_on_release": ""
+        },
+        "36": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 36,
+          "name": "Exp1",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING crlf script\nENTER\n",
+          "script_on_release": ""
+        },
+        "4": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 4,
+          "name": "UH",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "USE_UH\nGREET()\nDELAY HDR_DELAY\n",
+          "script_on_release": ""
+        },
+        "43": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 43,
+          "name": "Exp8",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "VAR i = 0\nWHILE i < 3\n    STRING x\n    i = i + 1\nEND_WHILE\n",
+          "script_on_release": ""
+        },
+        "67": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": [
+            4,
+            5,
+            6
+          ],
+          "dont_repeat": false,
+          "index": 67,
+          "name": "Last",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "USE_STDLIB\nVAR m = MAX(3, 4)\nDELAY m\n",
+          "script_on_release": ""
+        }
+      },
+      "name": "Coding",
+      "path": "profile_Coding"
+    },
+    {
+      "bg_color": [
+        84,
+        22,
+        180
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "Play",
+          "name_line2": "Pause",
+          "path": null,
+          "path_on_release": null,
+          "script": "MK_PP\n",
+          "script_on_release": ""
+        },
+        "1": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 1,
+          "name": null,
+          "name_line2": "OnlyL2",
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING line two only\n",
+          "script_on_release": ""
+        },
+        "2": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": [
+            9,
+            9,
+            9
+          ],
+          "dont_repeat": false,
+          "index": 2,
+          "name": null,
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING colour only\n",
+          "script_on_release": ""
+        },
+        "3": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": true,
+          "index": 3,
+          "name": null,
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING repeat\n",
+          "script_on_release": ""
+        },
+        "4": {
+          "allow_abort": true,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 4,
+          "name": null,
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING abort\n",
+          "script_on_release": ""
+        },
+        "5": {
+          "allow_abort": true,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": true,
+          "index": 5,
+          "name": "Both",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING both\n",
+          "script_on_release": "   "
+        }
+      },
+      "name": "Media",
+      "path": "profile_Media"
+    },
+    {
+      "bg_color": [
+        84,
+        22,
+        180
+      ],
+      "dim_unused": true,
+      "is_landscape": true,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": [
+        0,
+        0,
+        0
+      ],
+      "keylist_len": 68,
+      "keys": {
+        "6": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 6,
+          "name": "Jump",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "KEYDOWN SPACE\nDELAY 50\nKEYUP SPACE\n",
+          "script_on_release": "STRING up\n"
+        }
+      },
+      "name": "Gaming",
+      "path": "profile_Gaming"
+    }
+  ],
+  "user_header_line_list": [
+    "DEFINE HDR_DELAY 25",
+    "FUN GREET()",
+    "    STRING hi",
+    "END_FUN"
+  ]
+}

@@ -1,0 +1,21 @@
+[
+  "/profiles/0/keys/19: {'path': None, 'path_on_release': None, 'name': 'Corner', 'name_line2': None, 'index': 19, 'color': None, 'script': '    STRING indented first line\\n\\n\\n', 'script_on_release': '', 'binary_array': None, 'binary_array_on_release': None, 'allow_abort': False, 'dont_repeat': False} -> '<missing>'",
+  "/profiles/0/keys/20: {'path': None, 'path_on_release': None, 'name': 'VolUp', 'name_line2': None, 'index': 20, 'color': [1, 2, 3], 'script': 'MK_VOLUP\\n', 'script_on_release': '', 'binary_array': None, 'binary_array_on_release': None, 'allow_abort': False, 'dont_repeat': False} -> '<missing>'",
+  "/profiles/0/keys/21: {'path': None, 'path_on_release': None, 'name': 'VolDn', 'name_line2': None, 'index': 21, 'color': None, 'script': 'MK_VOLDOWN\\n', 'script_on_release': '', 'binary_array': None, 'binary_array_on_release': None, 'allow_abort': False, 'dont_repeat': False} -> '<missing>'",
+  "/profiles/0/keys/22: {'path': None, 'path_on_release': None, 'name': 'Mute', 'name_line2': None, 'index': 22, 'color': None, 'script': 'MK_MUTE\\n', 'script_on_release': '', 'binary_array': None, 'binary_array_on_release': None, 'allow_abort': False, 'dont_repeat': False} -> '<missing>'",
+  "/profiles/0/keys/23: {'path': None, 'path_on_release': None, 'name': 'RE2CW', 'name_line2': None, 'index': 23, 'color': None, 'script': 'STRING re2 cw\\n', 'script_on_release': '', 'binary_array': None, 'binary_array_on_release': None, 'allow_abort': False, 'dont_repeat': False} -> '<missing>'",
+  "/profiles/0/keys/24: {'path': None, 'path_on_release': None, 'name': 'RE2CCW', 'name_line2': None, 'index': 24, 'color': None, 'script': 'STRING re2 ccw\\n', 'script_on_release': '', 'binary_array': None, 'binary_array_on_release': None, 'allow_abort': False, 'dont_repeat': False} -> '<missing>'",
+  "/profiles/0/keys/25: {'path': None, 'path_on_release': None, 'name': 'RE2Push', 'name_line2': None, 'index': 25, 'color': None, 'script': 'STRING re2 push\\n', 'script_on_release': 'STRING re2 released\\n', 'binary_array': None, 'binary_array_on_release': None, 'allow_abort': False, 'dont_repeat': False} -> '<missing>'",
+  "/profiles/0/keys/3: {'path': None, 'path_on_release': None, 'name': 'Col4', 'name_line2': None, 'index': 3, 'color': None, 'script': 'STRING column four\\nENTER\\n', 'script_on_release': '', 'binary_array': None, 'binary_array_on_release': None, 'allow_abort': False, 'dont_repeat': False} -> '<missing>'",
+  "/profiles/0/keys/36: {'path': None, 'path_on_release': None, 'name': 'Exp1', 'name_line2': None, 'index': 36, 'color': None, 'script': 'STRING crlf script\\nENTER\\n', 'script_on_release': '', 'binary_array': None, 'binary_array_on_release': None, 'allow_abort': False, 'dont_repeat': False} -> '<missing>'",
+  "/profiles/0/keys/4/index: 4 -> 3",
+  "/profiles/0/keys/43: {'path': None, 'path_on_release': None, 'name': 'Exp8', 'name_line2': None, 'index': 43, 'color': None, 'script': 'VAR i = 0\\nWHILE i < 3\\n    STRING x\\n    i = i + 1\\nEND_WHILE\\n', 'script_on_release': '', 'binary_array': None, 'binary_array_on_release': None, 'allow_abort': False, 'dont_repeat': False} -> '<missing>'",
+  "/profiles/0/keys/67: {'path': None, 'path_on_release': None, 'name': 'Last', 'name_line2': None, 'index': 67, 'color': [4, 5, 6], 'script': 'USE_STDLIB\\nVAR m = MAX(3, 4)\\nDELAY m\\n', 'script_on_release': '', 'binary_array': None, 'binary_array_on_release': None, 'allow_abort': False, 'dont_repeat': False} -> '<missing>'",
+  "/profiles/1/keys/1/name: None -> 'None'",
+  "/profiles/1/keys/2/name: None -> 'None'",
+  "/profiles/1/keys/3: {'path': None, 'path_on_release': None, 'name': None, 'name_line2': None, 'index': 3, 'color': None, 'script': 'STRING repeat\\n', 'script_on_release': '', 'binary_array': None, 'binary_array_on_release': None, 'allow_abort': False, 'dont_repeat': True} -> '<missing>'",
+  "/profiles/1/keys/4/index: 4 -> 3",
+  "/profiles/1/keys/4/name: None -> 'None'",
+  "/profiles/1/keys/5/index: 5 -> 4",
+  "/profiles/2/keys/6/index: 6 -> 5"
+]

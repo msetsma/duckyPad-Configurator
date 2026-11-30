@@ -1,0 +1,16 @@
+{
+  "check_syntax": {
+    "error_comment": "Recursive DEFINE",
+    "error_line": 0,
+    "error_line_str": "",
+    "is_success": false
+  },
+  "known_bugs": [
+    "B28"
+  ],
+  "save": {
+    "exception": "ValueError",
+    "message": "Recursive DEFINE"
+  },
+  "script": "E022_recursive_define.txt"
+}

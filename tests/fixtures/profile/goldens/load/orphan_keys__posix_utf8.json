@@ -1,0 +1,64 @@
+{
+  "profiles": [
+    {
+      "bg_color": [
+        84,
+        22,
+        180
+      ],
+      "dim_unused": true,
+      "is_landscape": false,
+      "is_lower_re_halfstep": false,
+      "is_upper_re_halfstep": false,
+      "kd_color": null,
+      "keylist_len": 68,
+      "keys": {
+        "0": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 0,
+          "name": "HasFile",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "STRING has file\n",
+          "script_on_release": ""
+        },
+        "1": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 1,
+          "name": "NoFile",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "",
+          "script_on_release": ""
+        },
+        "3": {
+          "allow_abort": false,
+          "binary_array": null,
+          "binary_array_on_release": null,
+          "color": null,
+          "dont_repeat": false,
+          "index": 3,
+          "name": "RelOnly",
+          "name_line2": null,
+          "path": null,
+          "path_on_release": null,
+          "script": "",
+          "script_on_release": "STRING release only\n"
+        }
+      },
+      "name": "Orphans",
+      "path": "profile_Orphans"
+    }
+  ],
+  "user_header_line_list": []
+}

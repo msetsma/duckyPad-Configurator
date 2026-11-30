@@ -1,0 +1,490 @@
+{
+  "files": {
+    "dirs": [
+      "profile_Default",
+      "profile_Photoshop"
+    ],
+    "files": {
+      "profile_Default/config.txt": {
+        "sha256": "35be453e0635647a6b53699212f62d9792009b3d44ac0ada11427a77f4f8f28a",
+        "size": 180,
+        "text": "z1 K1\nz2 K2\nx2 Second\nz3 K3\nab 3\nz5 K4\nz6 K5\nz7 K6\nz9 K7\ndr 9\nz10 K8\nz11 K9\nz13 K10\nz14 K11\nz15 K12\nz17 K13\nz18 K14\nz19 K15\nBG_COLOR 200 100 50\nSWCOLOR_1 1 1 1\nSWCOLOR_19 15 15 15\n"
+      },
+      "profile_Default/key1.dsb": {
+        "hex": "ff0200010800480b6b6579203100",
+        "sha256": "ac3ed72d4cf239be6c371e8af493aa69ae54ccafbc7b8a8f5562d1e84164557d",
+        "size": 14
+      },
+      "profile_Default/key1.txt": {
+        "sha256": "8c52c179c1753d1660c31efe87fa9aa3578ca05101e86b139c6f4f27046984be",
+        "size": 13,
+        "text": "STRING key 1\n"
+      },
+      "profile_Default/key10.dsb": {
+        "hex": "ff0200010800480b6b6579203800",
+        "sha256": "5e0c14906c872684d05d4f377d3ba89ca295033c900bbc85053e5afd82837034",
+        "size": 14
+      },
+      "profile_Default/key10.txt": {
+        "sha256": "c9b33558530f98d895f1232b0df78621ba5396d516d940f07819a05fddee8498",
+        "size": 13,
+        "text": "STRING key 8\n"
+      },
+      "profile_Default/key11.dsb": {
+        "hex": "ff0200010800480b6b6579203900",
+        "sha256": "d12663d87139c660ebe677cafc04370e3077d9b620bb5d6a5100acca88f2c2a8",
+        "size": 14
+      },
+      "profile_Default/key11.txt": {
+        "sha256": "bfbc9c362ae31dd45a3425e9a0251c14a6193d4971341df77be024ce7c0331db",
+        "size": 13,
+        "text": "STRING key 9\n"
+      },
+      "profile_Default/key13.dsb": {
+        "hex": "ff0200010800480b6b657920313000",
+        "sha256": "cded8506ae165d89da5bf1fdb6926f1bb31b22be6f2fddef63394c415e3c9334",
+        "size": 15
+      },
+      "profile_Default/key13.txt": {
+        "sha256": "fd790ad77cfa629dfecd2f29867ffb12e6dddabd09fdde13f6f78e860705b0ed",
+        "size": 14,
+        "text": "STRING key 10\n"
+      },
+      "profile_Default/key14.dsb": {
+        "hex": "ff0200010800480b6b657920313100",
+        "sha256": "0b10a3aee5b2cd09d26fc4f246f5a9083c137984eb12f00f4cd1eb7afd4124f5",
+        "size": 15
+      },
+      "profile_Default/key14.txt": {
+        "sha256": "84477cedb4dedcadb8bc5e91bc7db701baf1c702bb3be21c719ee213a8ede284",
+        "size": 14,
+        "text": "STRING key 11\n"
+      },
+      "profile_Default/key15.dsb": {
+        "hex": "ff0200010800480b6b657920313200",
+        "sha256": "19941a9d7187550ab715bee0d81a02c2daa7d9b7ef2a77eef2871b2836497178",
+        "size": 15
+      },
+      "profile_Default/key15.txt": {
+        "sha256": "ee084fd07cd1aea1dbb6965873b6cbfdceae31c3b18a1a6ee17d19eae1b26aa8",
+        "size": 14,
+        "text": "STRING key 12\n"
+      },
+      "profile_Default/key17.dsb": {
+        "hex": "ff0200010800480b6b657920313300",
+        "sha256": "dd70f23f78fa60d71e4a967c01c7e1c8076a7868debf742f9698c84275ddec97",
+        "size": 15
+      },
+      "profile_Default/key17.txt": {
+        "sha256": "cc841958a12d10597521b0c5f590fcdd9fc6493860405451a3e5adb70e372ae8",
+        "size": 14,
+        "text": "STRING key 13\n"
+      },
+      "profile_Default/key18.dsb": {
+        "hex": "ff0200010800480b6b657920313400",
+        "sha256": "b307475512a8daecc35af0db9cb2afedcba80f8f2c3a2edb2d889449d483ece2",
+        "size": 15
+      },
+      "profile_Default/key18.txt": {
+        "sha256": "046128c1c134d1c95bb3556102beab06529f300c712443b1c8107340fa73ba6c",
+        "size": 14,
+        "text": "STRING key 14\n"
+      },
+      "profile_Default/key19-release.dsb": {
+        "hex": "ff0200010800480b6b657920313520757000",
+        "sha256": "bb117b169988ffecb49f75f7ec1f7c496f2ddf3755744207433abc306f8334c6",
+        "size": 18
+      },
+      "profile_Default/key19-release.txt": {
+        "sha256": "5a30b28fd0133cd1a28bd370a4b8a755df0a8f68d9882c599f499d842355d2ee",
+        "size": 17,
+        "text": "STRING key 15 up\n"
+      },
+      "profile_Default/key19.dsb": {
+        "hex": "ff0200010800480b6b657920313500",
+        "sha256": "d1dbda172da0aff67fd0ef80621dd6e19e16ea1156a689bf50fac516ecb755ab",
+        "size": 15
+      },
+      "profile_Default/key19.txt": {
+        "sha256": "454975d2861de5625eafde7015fec46d00208a98c24bed2b8550304132a1ae97",
+        "size": 14,
+        "text": "STRING key 15\n"
+      },
+      "profile_Default/key2.dsb": {
+        "hex": "ff0200010800480b6b6579203200",
+        "sha256": "8d548b065754a01a0c31e82019f9bf7c00e517f426f304118b0519fc0d8748de",
+        "size": 14
+      },
+      "profile_Default/key2.txt": {
+        "sha256": "8c2fdad790a26d7f778b8d8ab7d725b051821b1a200f9dd555020f5f290f097a",
+        "size": 13,
+        "text": "STRING key 2\n"
+      },
+      "profile_Default/key3.dsb": {
+        "hex": "ff02000d0430fe010c00480b6b6579203300",
+        "sha256": "4f76f68c14d8e4c76affb65be269c271e9afdf79204c0a1b764a699cdd0dccf3",
+        "size": 18
+      },
+      "profile_Default/key3.txt": {
+        "sha256": "bd8ec27452357caabbd6452baf0f27d5ab942d29d2225ccff9bb79baf01b7a9b",
+        "size": 13,
+        "text": "STRING key 3\n"
+      },
+      "profile_Default/key5.dsb": {
+        "hex": "ff0200010800480b6b6579203400",
+        "sha256": "cf2bdda1e4d837d2d1b83e1ec4f7c29c69aead2917503f96e271be2fac908d47",
+        "size": 14
+      },
+      "profile_Default/key5.txt": {
+        "sha256": "cc85e47858312e9e439e8b1bb935ffc01cf2a1ffd7f67e37779d777b288fe3b4",
+        "size": 13,
+        "text": "STRING key 4\n"
+      },
+      "profile_Default/key6.dsb": {
+        "hex": "ff0200010800480b6b6579203500",
+        "sha256": "078a07101797faadab204a018b79683628f04a82396a577f27cb3f9a9e0280ea",
+        "size": 14
+      },
+      "profile_Default/key6.txt": {
+        "sha256": "e382cf24358eafa6e06ffe58929d70359192a4746a8d0ff26ef7ff1e10321661",
+        "size": 13,
+        "text": "STRING key 5\n"
+      },
+      "profile_Default/key7.dsb": {
+        "hex": "ff0200010800480b6b6579203600",
+        "sha256": "458dc355ecc119d130a5573f452fe3859732f4794724093482fb05333e5e6998",
+        "size": 14
+      },
+      "profile_Default/key7.txt": {
+        "sha256": "a2809e734a6ef671a75467ece1ae2ef474b3d8ab1debdcea68c3bf757e75f58f",
+        "size": 13,
+        "text": "STRING key 6\n"
+      },
+      "profile_Default/key9.dsb": {
+        "hex": "ff02000d043cfe010c00480b6b6579203700",
+        "sha256": "457fa847f05befc706bf32f51a0b5738d0aeaf7209aa82ed698567997abb8a4e",
+        "size": 18
+      },
+      "profile_Default/key9.txt": {
+        "sha256": "609cc017bad4b14afcb39087876b7cbbd0603113d5c02d413e72894d81809ef3",
+        "size": 13,
+        "text": "STRING key 7\n"
+      },
+      "profile_Photoshop/config.txt": {
+        "sha256": "a5632fc04f885b90da8caeb049081a0b4a28f4567a3ee321948d7a7cf72fcd03",
+        "size": 54,
+        "text": "z1 Undo\nz19 Redo\nBG_COLOR 84 22 180\nDIM_UNUSED_KEYS 0\n"
+      },
+      "profile_Photoshop/key1.dsb": {
+        "hex": "ff020001010241017a0141017a0142010102420b",
+        "sha256": "b3ab99bea9d2567edda938d634ec7f9df04d90dc68d7d61919726ec0e7ac5d16",
+        "size": 20
+      },
+      "profile_Photoshop/key1.txt": {
+        "sha256": "d1a1aa47219657c94d6eeae1dd26dbb89e6857de5fe53cdc45e01d9a65648825",
+        "size": 10,
+        "text": "CONTROL z\n"
+      },
+      "profile_Photoshop/key19.dsb": {
+        "hex": "ff02000101024101020241017a0141017a014201020242010102420b",
+        "sha256": "da39b29b41d0837360f0bb23e04a3fb8fb1452878e9fbba88016e3ab74a25b76",
+        "size": 28
+      },
+      "profile_Photoshop/key19.txt": {
+        "sha256": "67e49ab5d745b0de5943a3f4f0ed55ae9edd6c374d02d1b652a5499a40271ba3",
+        "size": 16,
+        "text": "CONTROL SHIFT z\n"
+      },
+      "profile_info.txt": {
+        "sha256": "2fc890f1cf60b9820018909bbfcd0f4126fe7e5af5e79092915d9b85bb855463",
+        "size": 22,
+        "text": "1 Default\n2 Photoshop\n"
+      }
+    }
+  },
+  "model_after_save": {
+    "profiles": [
+      {
+        "bg_color": [
+          200,
+          100,
+          50
+        ],
+        "dim_unused": true,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {
+          "0": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6b6579203100",
+            "binary_array_on_release": null,
+            "color": [
+              1,
+              1,
+              1
+            ],
+            "dont_repeat": false,
+            "index": 1,
+            "name": "K1",
+            "name_line2": null,
+            "path": "profile_Default/key1.txt",
+            "path_on_release": "profile_Default/key1-release.txt",
+            "script": "STRING key 1\n",
+            "script_on_release": ""
+          },
+          "1": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6b6579203200",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 2,
+            "name": "K2",
+            "name_line2": "Second",
+            "path": "profile_Default/key2.txt",
+            "path_on_release": "profile_Default/key2-release.txt",
+            "script": "STRING key 2\n",
+            "script_on_release": ""
+          },
+          "10": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6b6579203900",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 11,
+            "name": "K9",
+            "name_line2": null,
+            "path": "profile_Default/key11.txt",
+            "path_on_release": "profile_Default/key11-release.txt",
+            "script": "STRING key 9\n",
+            "script_on_release": ""
+          },
+          "12": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6b657920313000",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 13,
+            "name": "K10",
+            "name_line2": null,
+            "path": "profile_Default/key13.txt",
+            "path_on_release": "profile_Default/key13-release.txt",
+            "script": "STRING key 10\n",
+            "script_on_release": ""
+          },
+          "13": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6b657920313100",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 14,
+            "name": "K11",
+            "name_line2": null,
+            "path": "profile_Default/key14.txt",
+            "path_on_release": "profile_Default/key14-release.txt",
+            "script": "STRING key 11\n",
+            "script_on_release": ""
+          },
+          "14": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6b657920313200",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 15,
+            "name": "K12",
+            "name_line2": null,
+            "path": "profile_Default/key15.txt",
+            "path_on_release": "profile_Default/key15-release.txt",
+            "script": "STRING key 12\n",
+            "script_on_release": ""
+          },
+          "16": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6b657920313300",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 17,
+            "name": "K13",
+            "name_line2": null,
+            "path": "profile_Default/key17.txt",
+            "path_on_release": "profile_Default/key17-release.txt",
+            "script": "STRING key 13\n",
+            "script_on_release": ""
+          },
+          "17": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6b657920313400",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 18,
+            "name": "K14",
+            "name_line2": null,
+            "path": "profile_Default/key18.txt",
+            "path_on_release": "profile_Default/key18-release.txt",
+            "script": "STRING key 14\n",
+            "script_on_release": ""
+          },
+          "18": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6b657920313500",
+            "binary_array_on_release": "ff0200010800480b6b657920313520757000",
+            "color": [
+              15,
+              15,
+              15
+            ],
+            "dont_repeat": false,
+            "index": 19,
+            "name": "K15",
+            "name_line2": null,
+            "path": "profile_Default/key19.txt",
+            "path_on_release": "profile_Default/key19-release.txt",
+            "script": "STRING key 15\n",
+            "script_on_release": "STRING key 15 up\n"
+          },
+          "2": {
+            "allow_abort": true,
+            "binary_array": "ff02000d0430fe010c00480b6b6579203300",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 3,
+            "name": "K3",
+            "name_line2": null,
+            "path": "profile_Default/key3.txt",
+            "path_on_release": "profile_Default/key3-release.txt",
+            "script": "STRING key 3\n",
+            "script_on_release": ""
+          },
+          "4": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6b6579203400",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 5,
+            "name": "K4",
+            "name_line2": null,
+            "path": "profile_Default/key5.txt",
+            "path_on_release": "profile_Default/key5-release.txt",
+            "script": "STRING key 4\n",
+            "script_on_release": ""
+          },
+          "5": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6b6579203500",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 6,
+            "name": "K5",
+            "name_line2": null,
+            "path": "profile_Default/key6.txt",
+            "path_on_release": "profile_Default/key6-release.txt",
+            "script": "STRING key 5\n",
+            "script_on_release": ""
+          },
+          "6": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6b6579203600",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 7,
+            "name": "K6",
+            "name_line2": null,
+            "path": "profile_Default/key7.txt",
+            "path_on_release": "profile_Default/key7-release.txt",
+            "script": "STRING key 6\n",
+            "script_on_release": ""
+          },
+          "8": {
+            "allow_abort": false,
+            "binary_array": "ff02000d043cfe010c00480b6b6579203700",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": true,
+            "index": 9,
+            "name": "K7",
+            "name_line2": null,
+            "path": "profile_Default/key9.txt",
+            "path_on_release": "profile_Default/key9-release.txt",
+            "script": "STRING key 7\n",
+            "script_on_release": ""
+          },
+          "9": {
+            "allow_abort": false,
+            "binary_array": "ff0200010800480b6b6579203800",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 10,
+            "name": "K8",
+            "name_line2": null,
+            "path": "profile_Default/key10.txt",
+            "path_on_release": "profile_Default/key10-release.txt",
+            "script": "STRING key 8\n",
+            "script_on_release": ""
+          }
+        },
+        "name": "Default",
+        "path": "profile_Default"
+      },
+      {
+        "bg_color": [
+          84,
+          22,
+          180
+        ],
+        "dim_unused": false,
+        "is_landscape": false,
+        "is_lower_re_halfstep": false,
+        "is_upper_re_halfstep": false,
+        "kd_color": null,
+        "keylist_len": 68,
+        "keys": {
+          "0": {
+            "allow_abort": false,
+            "binary_array": "ff020001010241017a0141017a0142010102420b",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 1,
+            "name": "Undo",
+            "name_line2": null,
+            "path": "profile_Photoshop/key1.txt",
+            "path_on_release": "profile_Photoshop/key1-release.txt",
+            "script": "CONTROL z\n",
+            "script_on_release": ""
+          },
+          "18": {
+            "allow_abort": false,
+            "binary_array": "ff02000101024101020241017a0141017a014201020242010102420b",
+            "binary_array_on_release": null,
+            "color": null,
+            "dont_repeat": false,
+            "index": 19,
+            "name": "Redo",
+            "name_line2": null,
+            "path": "profile_Photoshop/key19.txt",
+            "path_on_release": "profile_Photoshop/key19-release.txt",
+            "script": "CONTROL SHIFT z\n",
+            "script_on_release": ""
+          }
+        },
+        "name": "Photoshop",
+        "path": "profile_Photoshop"
+      }
+    ],
+    "user_header_line_list": []
+  }
+}

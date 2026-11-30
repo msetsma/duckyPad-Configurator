@@ -1,0 +1,12 @@
+{
+  "press": {
+    "dsb_hex": "ff0200010800480b707265737300",
+    "dsb_size": 14,
+    "is_success": true
+  },
+  "release": {
+    "dsb_hex": "ff02000b",
+    "dsb_size": 4,
+    "is_success": true
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "device_calls": [
+    "open_path:fake-hid-path",
+    "close"
+  ],
+  "ops": [
+    {
+      "action": "rmf",
+      "destination_parent": null,
+      "destination_path": null,
+      "hid_path": "/profile_info.txt",
+      "local_dir": "",
+      "source_parent": "<device>",
+      "source_path": "profile_info.txt"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "profile_info.txt",
+      "hid_path": "/profile_info.txt",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "profile_info.txt"
+    },
+    {
+      "action": "mkdir",
+      "destination_parent": null,
+      "destination_path": null,
+      "hid_path": "/profile_Gamma",
+      "local_dir": "",
+      "source_parent": "<device>",
+      "source_path": "profile_Gamma"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "profile_Gamma/config.txt",
+      "hid_path": "/profile_Gamma/config.txt",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "profile_Gamma/config.txt"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "profile_Gamma/key1.dsb",
+      "hid_path": "/profile_Gamma/key1.dsb",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "profile_Gamma/key1.dsb"
+    },
+    {
+      "action": "cpf",
+      "destination_parent": "<device>",
+      "destination_path": "profile_Gamma/key1.txt",
+      "hid_path": "/profile_Gamma/key1.txt",
+      "local_dir": "",
+      "source_parent": "<backup>",
+      "source_path": "profile_Gamma/key1.txt"
+    }
+  ]
+}

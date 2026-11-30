@@ -1,0 +1,134 @@
+"""Characterization: what duckypad_file_sync does to the trees for each fixture case.
+
+MSC path (usbmsc and local_dir run the same code): the golden
+goldens/after_sync/<case>.json records both trees after the sync, as sha256 per
+file. The backup tree is recorded too because B14 makes the sync delete
+state.sps inside the *backup* folder instead of the device.
+
+HID path: hid_op.duckypad_file_sync_hid is mocked, or run against a fake
+hid.device with do_hid_fileop recorded (goldens/hid/<case>.json).
+"""
+
+from pathlib import Path
+
+import pytest
+
+import hid_common
+import hid_op
+import my_compare
+import shared
+from sync.sync_helpers import CASES, CasePaths, assert_golden, canonical_ops, copy_case, serialize_op, snapshot_tree
+
+
+# Planning raises before any op runs (os.listdir on a file).
+PLAN_ERROR_CASES = {'file_vs_dir_clash'}
+# Planning succeeds; execution raises on a `cpf` whose source is a folder.
+EXEC_ERROR_CASES = {'new_profile_with_subfolder'}
+OK_CASES = [c for c in CASES if c not in PLAN_ERROR_CASES | EXEC_ERROR_CASES]
+HID_CASES = [c for c in CASES if c not in PLAN_ERROR_CASES]
+FAKE_HID_PATH = b'fake-hid-path'
+
+
+def _make_dp(connection: str) -> hid_common.dp_type:
+    dp = hid_common.dp_type()
+    dp.connection_type = getattr(dp, connection)
+    dp.info_dict = {'hid_path': FAKE_HID_PATH}
+    return dp
+
+
+def _sync(paths: CasePaths, connection: str) -> None:
+    my_compare.duckypad_file_sync(str(paths.device), str(paths.backup), _make_dp(connection))
+
+
+@pytest.mark.parametrize('connection', ['usbmsc', 'local_dir'])
+@pytest.mark.parametrize('case', OK_CASES)
+def test_msc_sync_result_matches_golden(case: str, connection: str, tmp_path: Path) -> None:
+    paths = copy_case(case, tmp_path)
+    _sync(paths, connection)
+    golden = {'device': snapshot_tree(paths.device), 'backup': snapshot_tree(paths.backup)}
+    assert_golden(f'after_sync/{case}', golden)
+
+
+@pytest.mark.parametrize('case', OK_CASES)
+def test_msc_sync_is_idempotent_for_whitelisted_files(case: str, tmp_path: Path) -> None:
+    """A second sync of the result plans only state.sps deletes, or nothing."""
+    paths = copy_case(case, tmp_path)
+    _sync(paths, 'usbmsc')
+    ops = my_compare.get_file_sync_ops(str(paths.device), str(paths.backup))
+    # B36: a nested folder new in a kept profile is re-planned as mkdir on every save.
+    leftovers = {(op.action, op.source_path) for op in ops}
+    assert leftovers <= {('mkdir', 'key_assets'), ('rmf', 'state.sps')}
+
+
+@pytest.mark.parametrize('connection', ['usbmsc', 'local_dir'])
+def test_msc_sync_cpf_of_folder_raises(connection: str, tmp_path: Path) -> None:
+    """New profile folder with a subfolder: the subfolder is planned as `cpf`.
+
+    shutil.copy on a folder raises (IsADirectoryError on POSIX, PermissionError on
+    Windows); the sync stops part-way.
+    """
+    paths = copy_case('new_profile_with_subfolder', tmp_path)
+    with pytest.raises(OSError, match='key_assets'):
+        _sync(paths, connection)
+    assert (paths.device / 'profile_Gamma').is_dir()
+
+
+def test_msc_sync_file_vs_dir_raises_without_changes(tmp_path: Path) -> None:
+    paths = copy_case('file_vs_dir_clash', tmp_path)
+    before = snapshot_tree(paths.device)
+    with pytest.raises(NotADirectoryError):
+        _sync(paths, 'usbmsc')
+    assert snapshot_tree(paths.device) == before
+
+
+@pytest.mark.parametrize('case', ['identical', 'changed_file'])
+def test_hidmsg_delegates_to_hid_op(case: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    paths = copy_case(case, tmp_path)
+    calls: list[tuple[object, ...]] = []
+
+    def fake_sync(*args: object) -> None:
+        calls.append(args)
+
+    monkeypatch.setattr(hid_op, 'duckypad_file_sync_hid', fake_sync)
+    before = (snapshot_tree(paths.device), snapshot_tree(paths.backup))
+    tk_root, ui_text = object(), object()
+    my_compare.duckypad_file_sync(str(paths.device), str(paths.backup), _make_dp('hidmsg'), tk_root, ui_text)
+    assert calls == [(FAKE_HID_PATH, str(paths.device), str(paths.backup), tk_root, ui_text)]
+    assert (snapshot_tree(paths.device), snapshot_tree(paths.backup)) == before
+
+
+class _FakeHidDevice:
+    """Stands in for hid.device(); records lifecycle calls."""
+
+    def __init__(self, log: list[str]) -> None:
+        self._log = log
+
+    def open_path(self, path: bytes) -> None:
+        self._log.append(f'open_path:{path.decode()}')
+
+    def close(self) -> None:
+        self._log.append('close')
+
+
+@pytest.mark.parametrize('case', HID_CASES)
+def test_hid_sync_ops_match_golden(case: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ops duckypad_file_sync_hid sends, with the device path make_hid_file_path builds.
+
+    hid_path joins local_dir and source_path, so on HID the B14 state.sps delete
+    reaches the device. Separators are normalized to '/' in the golden; on Windows
+    the real path string holds a backslash for nested source paths.
+    """
+    paths = copy_case(case, tmp_path)
+    log: list[str] = []
+    sent: list[dict[str, object]] = []
+
+    def record_op(op: shared.dp_file_op, hid_obj: object) -> None:
+        del hid_obj
+        entry = serialize_op(op, paths)
+        entry['hid_path'] = paths.rel(hid_op.make_hid_file_path(op))
+        sent.append(entry)
+
+    monkeypatch.setattr(hid_op.hid, 'device', lambda: _FakeHidDevice(log))
+    monkeypatch.setattr(hid_op, 'do_hid_fileop', record_op)
+    my_compare.duckypad_file_sync(str(paths.device), str(paths.backup), _make_dp('hidmsg'))
+    assert_golden(f'hid/{case}', {'device_calls': log, 'ops': canonical_ops(sent)})

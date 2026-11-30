@@ -1,0 +1,161 @@
+"""dp20_dumpsd: the 2020 SD walk (DUMP_SD), file reads, and the MD5 backup cache."""
+
+from pathlib import Path
+
+import pytest
+
+import dp20_dumpsd
+from device.conftest import UiRecorder
+from device.fake_hid import (
+    FakeFirmware,
+    FakeHidBus,
+    FakeSdCard,
+    eot_record,
+    file_content_record,
+    file_md5_record,
+    new_dir_record,
+)
+from device.goldens import assert_golden, local_tree
+
+
+CACHED = bytes(range(100))
+SD_TREE = {
+    'profile_info.txt': b'1 Main\n2 Second\n',
+    'user_header.txt': b'DEFINE X 1\n',
+    'profile_1/config.txt': b'BG 0 0 0\n',
+    'profile_1/key1.txt': b'STRING hi\n',
+    'profile_1/key1.dsb': CACHED,
+    'profile_1/key2.txt': b'STRING ' + b'a' * 63,
+    'profile_2/key1.txt': bytes((i * 3) % 256 for i in range(130)),
+}
+
+
+@pytest.fixture
+def dp20(hid_bus: FakeHidBus) -> FakeFirmware:
+    fw = hid_bus.add_device(b'dp20', FakeFirmware(model=20))
+    fw.sd = FakeSdCard(SD_TREE)
+    return fw
+
+
+@pytest.fixture
+def backups(tmp_path: Path) -> Path:
+    root = tmp_path / 'profile_backups'
+    cached = root / 'duckyPad_backup_2025-01-01T00-00-00' / 'profile_9' / 'other_name.dsb'
+    cached.parent.mkdir(parents=True)
+    cached.write_bytes(CACHED)
+    return root
+
+
+def _dump(tmp_path: Path, backups: Path, ui: UiRecorder | None = None) -> bool:
+    return dp20_dumpsd.dump_sd(b'dp20', str(tmp_path / 'hid_dump'), str(backups), ui, ui)
+
+
+def test_dump_sd_scenario(
+    hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path, backups: Path, ui: UiRecorder
+) -> None:
+    stale = tmp_path / 'hid_dump' / 'stale.txt'
+    stale.parent.mkdir()
+    stale.write_bytes(b'old')
+    assert _dump(tmp_path, backups, ui) is True
+    tree = local_tree(tmp_path / 'hid_dump')
+    assert_golden('dump_sd_scenario', {'transcript': hid_bus.transcript, 'ui': ui.messages, 'local_tree': tree})
+    # The dump folder is wiped first.
+    assert 'stale.txt' not in tree
+    # Cache hit: key1.dsb is copied from the backup and never read over HID.
+    assert tree['profile_1/key1.dsb'] == CACHED.hex()
+    assert not any(bytes.fromhex(p)[3:].startswith(b'profile_1/key1.dsb') for p in hid_bus.writes())
+    # B15: user_header.txt is in the forced-fetch tuple but never fetched.
+    assert 'user_header.txt' not in tree
+    assert tree['profile_info.txt'] == SD_TREE['profile_info.txt'].hex()
+
+
+def test_dump_without_cache_reads_every_md5_file(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
+    empty = tmp_path / 'no_backups'
+    assert _dump(tmp_path, empty) is True
+    assert empty.is_dir()  # get_md5_dict creates the folder
+    fetched = sorted(
+        bytes(bytes.fromhex(p)[3:]).split(b'\0')[0].decode() for p in hid_bus.writes() if bytes.fromhex(p)[2] == 33
+    )
+    assert fetched == ['/profile_info.txt', 'profile_1/key1.dsb', 'profile_1/key2.txt', 'profile_2/key1.txt']
+
+
+def test_ack_is_resent_and_names_decode_latin1(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
+    dp20.walk = [
+        [4, 0] + [0] * 62,
+        new_dir_record('profile_\xe9'),
+        [4, 0] + [0] * 62,
+        file_content_record('k\xe91.txt', b'abc'),
+        eot_record(),
+    ]
+    assert _dump(tmp_path, tmp_path / 'b') is True
+    tree = local_tree(tmp_path / 'hid_dump')
+    assert tree == {'profile_\xe9/k\xe91.txt': b'abc'.hex(), 'profile_info.txt': SD_TREE['profile_info.txt'].hex()}
+    assert [bytes.fromhex(p)[2] for p in hid_bus.writes()][:5] == [32] * 5
+
+
+def test_unknown_op_type_is_ignored(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
+    dp20.walk = [[4, 9, 1, 2, 3] + [0] * 59, eot_record()]
+    assert _dump(tmp_path, tmp_path / 'b') is True
+    assert local_tree(tmp_path / 'hid_dump') == {'profile_info.txt': SD_TREE['profile_info.txt'].hex()}
+
+
+def test_short_reply_returns_false_and_closes(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
+    dp20.reply_length[32] = 0
+    assert _dump(tmp_path, tmp_path / 'b') is False
+    assert hid_bus.transcript[-1] == 'close dp20'
+
+
+def test_file_content_before_new_dir_crashes(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
+    # B49: current_dir is None until the first NEW_DIR record; the handle is leaked.
+    dp20.walk = [file_content_record('key1.txt', b'x'), eot_record()]
+    with pytest.raises(AttributeError, match='lstrip'):
+        _dump(tmp_path, tmp_path / 'b')
+    assert not any(e.startswith('close') for e in hid_bus.transcript)
+
+
+def test_md5_miss_before_new_dir_reads_none_path(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
+    # B49: the miss is queued as (None, name) and opened as 'None/key1.txt'.
+    dp20.walk = [file_md5_record('key1.txt', b'z' * 70), eot_record()]
+    dp20.sd.put('None/key1.txt', b'z' * 70)
+    with pytest.raises(AttributeError, match='lstrip'):
+        _dump(tmp_path, tmp_path / 'b')
+    opened = [bytes.fromhex(p)[3:16] for p in hid_bus.writes() if bytes.fromhex(p)[2] == 33]
+    assert opened == [b'None/key1.txt']
+
+
+def test_open_for_read_failure_raises(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
+    dp20.status_override[33] = 1
+    with pytest.raises(OSError, match='HID open file for read failed'):
+        _dump(tmp_path, tmp_path / 'b')
+    assert not any(e.startswith('close') for e in hid_bus.transcript)
+
+
+def test_missing_nul_in_dir_name_raises(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
+    dp20.walk = [[4, 1] + [0x41] * 62]
+    with pytest.raises(ValueError, match='not in list'):
+        _dump(tmp_path, tmp_path / 'b')
+
+
+def test_hid_dump_file_chunks_and_limit(hid_bus: FakeHidBus, dp20: FakeFirmware) -> None:
+    dev = hid_bus.device()
+    dev.open_path(b'dp20')
+    assert dp20_dumpsd.hid_dump_file('profile_2/key1.txt', dev) == SD_TREE['profile_2/key1.txt']
+    assert_golden('hid_dump_file_130', hid_bus.transcript)
+    with pytest.raises(OSError, match='SD file path too long'):
+        dp20_dumpsd.hid_dump_file('/' + 'p' * 55, dev)
+    # Exactly 55 characters is allowed (and here fails only because the file is missing).
+    with pytest.raises(OSError, match='open file for read failed'):
+        dp20_dumpsd.hid_dump_file('/' + 'p' * 54, dev)
+
+
+def test_save_to_file_strips_leading_separators(tmp_path: Path) -> None:
+    dp20_dumpsd.save_to_file('\\/profile_1', str(tmp_path), 'k.txt', b'\x00\xff')
+    dp20_dumpsd.save_to_file('', str(tmp_path), 'root.txt', b'r')
+    assert local_tree(tmp_path) == {'profile_1/k.txt': '00ff', 'root.txt': '72'}
+    assert dp20_dumpsd.read_binary_file(tmp_path / 'root.txt') == b'r'
+
+
+def test_walk_constants() -> None:
+    ops = (dp20_dumpsd.SD_WALK_OP_ACK, dp20_dumpsd.SD_WALK_OP_NEW_DIR, dp20_dumpsd.SD_WALK_OP_FILE_CONTENT)
+    assert (*ops, dp20_dumpsd.SD_WALK_OP_FILE_MD5, dp20_dumpsd.SD_WALK_OP_EOT) == (0, 1, 2, 3, 4)
+    assert dp20_dumpsd.SD_WALK_OP_TYPE_INDEX == 1
