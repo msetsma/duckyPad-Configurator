@@ -18,6 +18,11 @@ MODULES = [
     'check_update',
     'ds_stdlib',
     'file_sync',
+    'domain_errors',
+    'key_layout',
+    'compile_service',
+    'profile_store',
+    'profile_transfer',
     'dsvm_make_bytecode',
 ]
 

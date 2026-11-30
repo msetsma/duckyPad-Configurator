@@ -22,7 +22,7 @@ python -m pytest -q -p no:cacheprovider
 | `sync/` | Sync op plans for pairs of trees, the trees after an MSC/local sync, HID sync transcripts | `sync_plan`, `sync_exec`, `file_sync` on temp-dir trees; `sync_helpers.py` serializes ops and trees |
 | `device/` | HID enumeration, info query, RTC sync, reset/MSC reboot, file ops packet by packet, 2020 SD dump, MD5 cache, drive find/eject per OS | `fake_hid.py` replaces `hid.enumerate` / `hid.device` with an in-memory bus and a scripted firmware (firmware replies are modelled; UNCERTAIN choices are noted in the code) |
 | `services/` | Update checks, stdlib ensure/fetch/load, `shared` helpers and URL openers, `dp_global_settings` | `fakes.py` records calls to `urlopen` / `requests.get`; nothing touches the network |
-| `test_smoke.py` | The legacy and S3 device/sync modules import cleanly in the sandbox, and app data is sandboxed | The S2 service modules are imported by the `profile/` and `compiler/` suites |
+| `test_smoke.py` | Every non-GUI app module (legacy, S2 services, S3 device/sync) imports cleanly in the sandbox, and app data is sandboxed | `importlib.import_module` per module |
 
 ## Goldens
 
