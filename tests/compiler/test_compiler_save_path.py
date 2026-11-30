@@ -9,6 +9,8 @@ Goldens live in tests/fixtures/compiler/save_path/.
 import pytest
 from compiler.compiler_goldens import COMPILER_FIXTURES, assert_golden
 from compiler.compiler_harness import (
+    DEFAULT_STDLIB_LINES,
+    SAVE_ERROR_MESSAGE,
     KeyFlags,
     check_syntax_compile,
     describe_result,
@@ -130,15 +132,32 @@ def test_empty_and_comment_only_headers() -> None:
     assert_golden(GOLDENS_DIR / 'header_edge_cases.json', data)
 
 
-def test_broken_header_crashes_import_dict_build() -> None:
-    # B53: preprocess_import_str_dict reads rdict['define_dict'],
-    # which run_all only sets on success, so ANY header (or stdlib) that fails
-    # preprocessing raises KeyError instead of falling back to the raw lines as
-    # its code intends. Every compile (live check and Save) then raises.
-    with pytest.raises(KeyError, match='define_dict'):
-        check_syntax_compile('STRING x\n', ['IF 1'])
-    with pytest.raises(KeyError, match='define_dict'):
-        save_compile_one('STRING x\n', ['IF 1'])
+BROKEN_HEADER = ['IF 1']
+
+
+@pytest.mark.parametrize('broken', ['header', 'stdlib'])
+def test_broken_import_does_not_break_other_scripts(broken: str) -> None:
+    # B53 (fixed): a header or stdlib that fails preprocessing used to raise
+    # KeyError('define_dict') for every compile. Scripts that do not import it compile.
+    header = BROKEN_HEADER if broken == 'header' else HEADER_LINES
+    stdlib = BROKEN_HEADER if broken == 'stdlib' else DEFAULT_STDLIB_LINES
+    assert check_syntax_compile('STRING x\n', header, stdlib).is_success is True
+    assert save_compile_one('STRING x\n', header, stdlib_lines=stdlib)['is_success'] is True
+
+
+@pytest.mark.parametrize(('broken', 'script'), [('header', 'USE_UH\nSTRING x\n'), ('stdlib', 'USE_STDLIB\nSTRING x\n')])
+def test_broken_import_is_reported_by_scripts_that_use_it(broken: str, script: str) -> None:
+    # B53 (fixed): the raw import lines are inlined, so the key compile fails on an
+    # import (negative) line number: the live check shows "Errors in USE_UH",
+    # Save shows its compile-failed dialog.
+    header = BROKEN_HEADER if broken == 'header' else HEADER_LINES
+    stdlib = BROKEN_HEADER if broken == 'stdlib' else DEFAULT_STDLIB_LINES
+    live = check_syntax_compile(script, header, stdlib)
+    assert live.is_success is False
+    assert live.error_line_number_starting_from_1 < 0
+    saved = save_compile_one(script, header, stdlib_lines=stdlib)
+    assert saved['is_success'] is False
+    assert saved['gui_message'] == SAVE_ERROR_MESSAGE
 
 
 def test_header_editor_compile() -> None:

@@ -162,7 +162,7 @@ Other editor details not covered above:
 - Triggers: key click, every 500 ms tick of `repeat_func` once 0.75 s have passed since the last script edit, and `force=True` after closing the header editor.
 - Checks only the script currently shown (press or release, per the radio).
 - Skips if the text equals `last_check_syntax_listing`.
-- Builds a fresh import dict each time (`compile_service.build_import_dict`, 1762), compiles with `make_dsb_no_exception`. If the user header or stdlib itself fails preprocessing, building the dict raises `KeyError: 'define_dict'` (tech-debt B53), so the check raises instead of showing an error.
+- Builds a fresh import dict each time (`compile_service.build_import_dict`, 1762), compiles with `make_dsb_no_exception`. If the user header or stdlib itself fails preprocessing, the dict keeps that import's own lines (B53, fixed in step 2): a script that does not import it compiles, and a script that does fails on an import (negative) line number, shown as "Errors in USE_UH".
 - Error: highlights the line yellow and shows the message in red; negative line -> "Errors in USE_UH\nClick \"Edit Headers\" Button.".
 - Differences from the save compile: the live check does **not** prepend `$_ALLOW_ABORT`/`$_DONT_REPEAT`. Both use a fresh import dict for every compile (Save deep-copies it per compile since the B2 fix in step 2).
 
