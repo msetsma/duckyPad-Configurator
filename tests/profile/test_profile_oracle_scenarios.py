@@ -1,4 +1,4 @@
-"""The real services must match the oracle on the edge cases the bug tests pin.
+"""The real services and the GUI's glue must match the oracle on the edge cases the bug tests pin.
 
 ``test_profile_oracle_fidelity`` compares the two on the fixture trees. This
 module does the same for hand-built models that reach the error and bug paths
@@ -10,9 +10,12 @@ GUI's glue) and the oracle, and requires the same dialog text, files and model.
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
+from types import ModuleType
 
 import pytest
+from gui_glue_extract import GuiStub, install_stubs, load_glue_module
 from legacy_oracle import (
     ExportJob,
     OracleError,
@@ -30,12 +33,14 @@ from profile_support import TREE_SOURCES, TREES, file_entry, key_at, make_settin
 
 import duck_objs
 import key_layout
+import profile_transfer
 from domain_errors import DuckypadError
 from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 
 
 NATIVE = TextPlatform()
 UNKNOWN_DEVICE = 255
+BACKUP_STAMP = '%Y-%m-%dT%H-%M-%S'
 MEMSET_SCRIPT = 'USE_STDLIB\nMEMSET(0, 0, 4)\n'
 
 
@@ -247,3 +252,116 @@ def test_import_matches_oracle(name: str, tmp_path: Path) -> None:
     service_result = _service_import(_make_archive(name, tmp_path / 'service_zip'), tmp_path / 'service_temp')
     oracle_result = _oracle_import(_make_archive(name, tmp_path / 'oracle_zip'), tmp_path / 'oracle_temp')
     assert oracle_result == service_result
+
+
+# ---------------------------------------------------------------- the GUI's own glue
+# ``profile_services`` repeats the GUI's glue; the tests below run the real glue
+# functions of ``src/duckypad_config.py`` (lifted out with ``ast``) against the
+# oracle, so a change in the GUI's dialogs, status text or order is caught too.
+
+
+@pytest.fixture(scope='module')
+def glue(tmp_path_factory: pytest.TempPathFactory) -> ModuleType:
+    """The GUI's service glue as an importable module with Tk stubbed out."""
+    return load_glue_module(tmp_path_factory.mktemp('glue'))
+
+
+def _check_status_events(events: list[str], errors: list[str]) -> None:
+    """Status text of one GUI save: none on a compile error, else Saving..., Writing ..., [Save FAILED!]."""
+    if errors and not events:
+        return  # compile error: dialog only, the status line is untouched
+    assert events[:2] == ['Saving...', '<update>']
+    writes = events[2:]
+    if errors:
+        assert writes[-1] == 'Save FAILED!'
+        writes = writes[:-1]
+    statuses = writes[0::2]
+    assert all(s.startswith('Writing ') and s.endswith('...') for s in statuses)
+    assert writes[1::2] == ['<update>'] * len(statuses)
+
+
+def _gui_saver(glue: ModuleType) -> SaveFn:
+    def _save(
+        profiles: list[duck_objs.dp_profile], setting: duck_objs.dp_global_settings, out: Path, device: int
+    ) -> list[str]:
+        gui = GuiStub()
+        install_stubs(glue, gui, profile_list=profiles, this_global_setting=setting)
+        ok = glue.save_everything(str(out), make_dp_type(device))
+        assert ok is (not gui.errors)
+        _check_status_events(gui.events, gui.errors)
+        return gui.errors
+
+    return _save
+
+
+@pytest.mark.parametrize('name', sorted(SCENARIOS))
+def test_gui_save_scenario_matches_oracle(glue: ModuleType, name: str, tmp_path: Path) -> None:
+    scenario = SCENARIOS[name]
+    gui_result = _run(scenario, _gui_saver(glue), tmp_path / 'gui')
+    oracle_result = _run(scenario, _oracle_save, tmp_path / 'oracle')
+    assert oracle_result == gui_result
+
+
+def _gui_import(glue: ModuleType, archive: Path | None, temp: Path) -> dict[str, object]:
+    gui = GuiStub(open_path='' if archive is None else str(archive))
+    profiles: list[duck_objs.dp_profile] = []
+    install_stubs(glue, gui, profile_list=profiles, temp_dir_path=str(temp))
+    glue.import_profile_click()
+    assert gui.infos == ['Select a duckyPad_Profile.zip file']
+    return {'errors': gui.errors, 'model': model_snapshot(profiles, make_setting(), temp)}
+
+
+@pytest.mark.parametrize('name', sorted(IMPORT_ARCHIVES))
+def test_gui_import_matches_oracle(glue: ModuleType, name: str, tmp_path: Path) -> None:
+    gui_result = _gui_import(glue, _make_archive(name, tmp_path / 'gui_zip'), tmp_path / 'gui_temp')
+    oracle_result = _oracle_import(_make_archive(name, tmp_path / 'oracle_zip'), tmp_path / 'oracle_temp')
+    assert oracle_result == gui_result
+
+
+def test_gui_import_cancel_does_nothing(glue: ModuleType, tmp_path: Path) -> None:
+    """An empty file choice returns before anything is unzipped or appended."""
+    result = _gui_import(glue, None, tmp_path / 'temp')
+    assert (result['errors'], (tmp_path / 'temp').exists()) == ([], False)
+    assert result == {'errors': [], 'model': model_snapshot([], make_setting(), tmp_path / 'temp')}
+
+
+@pytest.mark.parametrize('tree', ['pro_typical', 'dp20_typical'])
+def test_gui_export_temp_save_matches_oracle(glue: ModuleType, tree: str, tmp_path: Path) -> None:
+    selection = [2, 0, 99]
+    gui_work = tmp_path / 'gui'
+    (gui_work / 'zips').mkdir(parents=True)
+    setting = make_setting()
+    profiles = service_load(str(TREES / tree), TREE_SOURCES[tree], setting, NATIVE)
+    gui = GuiStub()
+    install_stubs(
+        glue, gui, profile_list=profiles, this_global_setting=setting, temp_dir_path=str(gui_work / 'temp_dir')
+    )
+    assert glue.save_profile_to_temp_dir(make_dp_type(DP_MODEL_DUCKYPAD_PRO)) is True
+    assert gui.events[-1] == 'Done!'
+    profile_transfer.zip_profiles(profiles, selection, str(gui_work / 'zips'))
+    oracle_work = tmp_path / 'oracle'
+    (oracle_work / 'zips').mkdir(parents=True)
+    oracle_setting = make_setting()
+    oracle_profiles = service_load(str(TREES / tree), TREE_SOURCES[tree], oracle_setting, NATIVE)
+    job = ExportJob(selection, str(oracle_work / 'temp_dir'), str(oracle_work / 'zips'))
+    export_profiles(oracle_profiles, oracle_setting, job, NATIVE)
+    gui_outcome = _export_outcome(profiles, setting, gui_work)
+    assert _export_outcome(oracle_profiles, oracle_setting, oracle_work) == gui_outcome
+
+
+@pytest.mark.parametrize(
+    ('device', 'prefix'),
+    [
+        (DP_MODEL_DUCKYPAD_PRO, 'duckyPad_Pro_backup_'),
+        (DP_MODEL_OG_DUCKYPAD, 'duckyPad_backup_'),
+        (0, 'duckyPad_backup_'),
+    ],
+)
+def test_gui_backup_dir_name(glue: ModuleType, device: int, prefix: str) -> None:
+    install_stubs(glue, GuiStub(), THIS_DUCKYPAD=make_dp_type(device))
+    before = datetime.now().astimezone().strftime(BACKUP_STAMP)
+    name = glue.make_backup_dir_name()
+    after = datetime.now().astimezone().strftime(BACKUP_STAMP)
+    # ISO-like stamps sort as text, so the name lies between the two readings.
+    assert prefix + before <= name <= prefix + after
+    assert len(name) == len(prefix + before)
