@@ -32,6 +32,7 @@ from profile_codec import (
     format_profile_info,
     format_profile_lines,
 )
+from profile_names import clash_text, find_name_clashes
 from script_text import is_blank_script
 from shared import delete_path, ensure_dir, last_two_levels, profile_info_dot_txt, user_header_dot_txt
 from text_io import open_text_reader, open_text_writer, write_text
@@ -265,7 +266,8 @@ def _write_key_files_and_colors(
 def _write_profile(this_profile: dp_profile, target: SaveTarget, hooks: SaveHooks) -> None:
     # The folder validate_data_objs stored in this_profile.path.
     profile_path = _profile_dir(target.save_path, this_profile)
-    # B12: a duplicate profile name fails here, after profile_info.txt is written.
+    # B12 (fixed): write_profile_tree refuses clashing names before any write,
+    # so this mkdir no longer meets a folder of an earlier profile.
     Path(profile_path).mkdir()
     hooks.after_mkdir()
     # B22: the GUI left config.txt open on errors; here it is always closed. The
@@ -284,7 +286,12 @@ def write_profile_tree(
     Updates each profile's ``path`` and each key's ``index`` / ``path`` /
     ``path_on_release`` (the GUI reads them back). Raises ``SaveError`` with the
     dialog text on any failure; files written before the failure stay.
+    Profile names that clash ignoring case (B12) fail before anything is
+    written or changed.
     """
+    clashes = find_name_clashes([str(this_profile.name) for this_profile in profiles])
+    if clashes:
+        raise SaveError(f'Save Failed:\n\n{clash_text(clashes)}')
     try:
         validate_data_objs(profiles, target.save_path)
         ensure_dir(target.save_path)

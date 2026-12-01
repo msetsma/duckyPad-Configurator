@@ -108,7 +108,7 @@ Every edit mutates `APP_STATE.profiles` (`profile_list` before step 7.5a) immedi
 | Select profile | `on_profile_lstbox_select` 744 | Resets expansion page to module 1, clears key selection |
 | New profile | `profile_add_click` 790-816 | `clean_input(name, 16)`; silently refuses at 64; **no duplicate-name check** |
 | Duplicate | `profile_dupe_click` 832-849 | `deepcopy`; no count or name check |
-| Rename | `profile_rename_click` 851-863 | Rejects exact duplicates silently |
+| Rename | `profile_rename_click` 851-863 | Rejects a name that clashes ignoring case and trailing dots/spaces (`profile_names.is_name_taken`; the profile may change the case of its own name) silently (B12) |
 | Remove / move | 818, 621, 634 | Remove has no confirmation |
 | Profile colours and flags | 754-776, 1380-1389, 736, 1424, 1142-1151 | Half-step shows a one-time warning |
 | Select key | `key_button_click` 1079-1139 | Loads name/script, shows script panel if the key exists, runs `check_syntax()` |
@@ -235,7 +235,7 @@ For each key: `make_final_script` (`shared.py:72-79`, prepends flag lines), buil
 2. Status "Saving...". `profile_store.validate_data_objs` (`profile_store.py:140`): rewrite every `profile.path` to `save_path/profile_<name>`, None scripts -> `""`, `key.index = slot + 1`.
 3. `profile_info.txt`: `"{i+1} {name}"` per profile.
 4. `user_header.txt`: written, or deleted if the header list is empty.
-5. Per profile: `os.mkdir` (duplicate name -> `FileExistsError` -> "Save Failed"), 50 ms sleep, `config.txt` (`z`/`x`/`ab`/`dr` lines, `BG_COLOR`, optional `KEYDOWN_COLOR`, `DIM_UNUSED_KEYS 0`, `IS_LANDSCAPE 1`, `UPPER_HS 1`, `LOWER_HS 1`), then per key: `keyN.txt` (always, even if empty), `keyN-release.txt` (only if the release script is not blank, B48), `keyN.dsb` (always), `keyN-release.dsb` (whenever `binary_array_on_release` is not None; the compile resets it to None for a blank release script, B5), and `SWCOLOR_N` lines. Key file number N comes from `get_appropriate_key_index`; keys with no 2020 mapping are skipped silently when the target is not a Pro.
+5. Per profile: `Path.mkdir` (names that clash ignoring case or trailing dots/spaces were already refused by `write_profile_tree` before step 2, with `Save Failed:` and `profile_names.clash_text` and nothing written, B12), 50 ms sleep, `config.txt` (`z`/`x`/`ab`/`dr` lines, `BG_COLOR`, optional `KEYDOWN_COLOR`, `DIM_UNUSED_KEYS 0`, `IS_LANDSCAPE 1`, `UPPER_HS 1`, `LOWER_HS 1`), then per key: `keyN.txt` (always, even if empty), `keyN-release.txt` (only if the release script is not blank, B48), `keyN.dsb` (always), `keyN-release.dsb` (whenever `binary_array_on_release` is not None; the compile resets it to None for a blank release script, B5), and `SWCOLOR_N` lines. Key file number N comes from `get_appropriate_key_index`; keys with no 2020 mapping are skipped silently when the target is not a Pro.
 6. Status text updated with `root.update()` per file (re-entrancy), through `SaveHooks.status`, which `save_flow.make_save_hooks` (`save_flow.py:59-69`, step 7.7; was the GUI's `_show_save_status`) builds: status text, then `ports.status.update()`; its `after_mkdir` is the 50 ms pause (`ports.deps.sleep`).
 7. Exception -> `SaveError` ("Save Failed: ..."), shown by the GUI, which also sets the status to "Save FAILED!" and returns False; the partial backup folder is left behind; `save_click` then shows "Backup save failed".
 

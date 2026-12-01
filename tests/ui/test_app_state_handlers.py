@@ -122,7 +122,11 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'remove': ['Coding', 'New', 'Media', 'Gaming'],
         'remove_selected': 2,
         'remove_new': _PRO,
-        'dialogs': ['askstring', 'askstring', 'askstring'],
+        'rename_case_clash': _PRO,
+        'rename_dot_clash': _PRO,
+        'rename_own_case': ['cODING', 'Media', 'Gaming'],
+        'rename_restored': _PRO,
+        'dialogs': ['askstring'] * 7,
     },
     'profile_settings': {
         'bg_color': [1, 2, 3],

@@ -227,7 +227,7 @@ In memory everything uses the Pro layout. A 2020's 3 columns map onto Pro column
 | `.dsb` size | `MAX_BIN_SIZE = 0xEFFF - 512 - 16 = 60911` bytes | `dsvm_common.py:572-575`; GUI rejects `>=` (`duckypad_config.py:907`), compiler rejects `>` (`dsvm_make_bytecode.py:568`) |
 | Import zip | at most 256 entries, 1 MB per file, 10 MB total (comment wrongly says 50 MB) | `shared.py:225-258` |
 
-Duplicate profile names: Rename rejects an exact duplicate (`duckypad_config.py:860`); New, Duplicate and Import do not check (807, 841, 1937), and Save then fails on `os.mkdir` (`duckypad_config.py:942`) after `profile_info.txt` has already been written into the backup folder. Names differing only by case collide on FAT/NTFS.
+Duplicate profile names: names differing only by case, or by trailing dots or spaces, name one folder on FAT/NTFS. Since the B12 fix, Rename rejects such a clash (`profile_names.is_name_taken`) and Save (`profile_store.write_profile_tree`) refuses a model that holds one before it writes anything. New, Duplicate and Import do not check yet (807, 841, 1937 at `e8d5d58`); they get the check with step 7.9b.
 
 ## 7. Diff and sync model
 

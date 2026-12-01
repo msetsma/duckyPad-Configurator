@@ -405,7 +405,7 @@ def step_profile_list_edits(ctx: Context) -> Observed:
     g = ctx.g
     _select_profile(g, 0)
     seen: Observed = {}
-    ctx.dialogs.answer('askstring', 'New', 'Dup', 'Ren')
+    ctx.dialogs.answer('askstring', 'New', 'Dup', 'Ren', 'MEDIA', 'gaming.', 'cODING', 'Coding')
     for label, button in (
         ('add', 'profile_add_button'),
         ('dupe', 'profile_dupe_button'),
@@ -420,6 +420,10 @@ def step_profile_list_edits(ctx: Context) -> Observed:
     _select_profile(g, 1)
     g['profile_remove_button'].invoke()
     seen['remove_new'] = _names(g)
+    _select_profile(g, 0)
+    for label in ('case_clash', 'dot_clash', 'own_case', 'restored'):  # B12: clashes refused, own case allowed
+        g['profile_rename_button'].invoke()
+        seen['rename_' + label] = _names(g)
     return seen
 
 
