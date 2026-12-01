@@ -1,9 +1,22 @@
 name: tests
 
+# Skip runs whose changes are only docs (Markdown files and docs/). Markdown
+# under tests/fixtures/ is test data, so a change there still runs the tests.
+# Later patterns override earlier ones.
 on:
   push:
     branches: [master]
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!docs/**'
+      - 'tests/fixtures/**'
   pull_request:
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!docs/**'
+      - 'tests/fixtures/**'
   workflow_dispatch:
 
 jobs:

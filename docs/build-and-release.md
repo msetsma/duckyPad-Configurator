@@ -21,7 +21,7 @@ Paths are relative to the repo root.
 | `resources/notes.md` | Release notes, todo, migration notes. |
 | `resources/dpp convert.odt` | LibreOffice doc, probably about profile conversion (UNCERTAIN, not opened). |
 
-CI: `.github/workflows/tests.yml` installs `src/requirements-dev.txt` and runs `python -m pytest` on Windows, macOS and Linux with Python 3.12 and 3.13. On Linux it runs under `xvfb-run` and also installs the hidapi system libraries. When a run fails, it uploads `tests/ui/_actual/` as an artifact. The tests are in `tests/` (see `tests/README.md`). `pyproject.toml` holds only the pytest config. There is still no `setup.py`, no lint config and no release automation.
+CI: `.github/workflows/tests.yml` installs `src/requirements-dev.txt` and runs `python -m pytest` on Windows, macOS and Linux with Python 3.12 and 3.13. It skips pushes and pull requests that change only Markdown files or `docs/` (Markdown under `tests/fixtures/` is test data and still triggers it). On Linux it runs under `xvfb-run` and also installs the hidapi system libraries. When a run fails, it uploads `tests/ui/_actual/` as an artifact. The tests are in `tests/` (see `tests/README.md`). `pyproject.toml` holds only the pytest config. There is still no `setup.py`, no lint config and no release automation.
 
 ## 2. Run from source on Windows
 
