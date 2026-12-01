@@ -268,6 +268,10 @@ def import_profile_single(root_dir_path):
     return this_profile
 
 class dp_global_settings:
-    def __init__(self, user_header_line_list=[], stdlib_line_list=[]):
-        self.user_header_line_list = user_header_line_list
-        self.stdlib_line_list = stdlib_line_list
+    """The user header and stdlib lines every key's USE_UH / USE_STDLIB compiles against."""
+
+    def __init__(self, user_header_line_list: list[str] | None = None, stdlib_line_list: list[str] | None = None) -> None:
+        # B35 fixed: the defaults were two shared mutable lists; each instance now gets
+        # its own. A list passed in is still stored by reference.
+        self.user_header_line_list: list[str] = [] if user_header_line_list is None else user_header_line_list
+        self.stdlib_line_list: list[str] = [] if stdlib_line_list is None else stdlib_line_list

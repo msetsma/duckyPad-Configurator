@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from enum import IntEnum
 from types import MappingProxyType
 
-from check_update import versiontuple
+from check_update import version_key
 from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 
 
@@ -74,14 +74,15 @@ def check(model: int, version: str) -> FwStatus:
     """Where ``version`` falls against ``model``'s window.
 
     An unknown model is UNKNOWN before ``version`` is parsed. A known model
-    with a malformed version raises ``ValueError`` from ``versiontuple``.
+    with a malformed version raises ``ValueError`` from ``version_key``; a
+    pre-release (``3.10.0-beta``) sorts below its release (B44).
     """
     window = window_for(model)
     if window is None:
         return FwStatus.UNKNOWN
-    if versiontuple(version) < versiontuple(window.min_version):
+    if version_key(version) < version_key(window.min_version):
         return FwStatus.TOO_LOW
-    if versiontuple(version) > versiontuple(window.max_version):
+    if version_key(version) > version_key(window.max_version):
         return FwStatus.TOO_HIGH
     return FwStatus.OK
 

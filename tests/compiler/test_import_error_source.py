@@ -14,6 +14,8 @@ from dsvm_common import DSVM_DEFAULT_FN, compile_result
 
 HEADER = ('DEFINE X 5', 'FUN show()', '    STRING X', 'END_FUN')
 NO_STDLIB: tuple[str, ...] = ()
+# A stdlib whose function reads a variable that is neither declared nor reserved.
+BROKEN_STDLIB = ('FUN BAD(n)', '    RETURN n + _NOT_RESERVED', 'END_FUN')
 
 
 def _check(script: str, header: tuple[str, ...] = HEADER, stdlib: tuple[str, ...] = NO_STDLIB) -> compile_result:
@@ -75,8 +77,8 @@ def test_python_syntax_error_in_header_names_the_header_b32() -> None:
 
 
 def test_codegen_error_in_stdlib_names_the_stdlib_b32() -> None:
-    # B33: the built-in fallback stdlib's ABS uses an undefined _UNSIGNED_MATH.
-    result = check_syntax_compile('USE_UH\nUSE_STDLIB\nVAR q = ABS(-3)', list(HEADER))
+    result = _check('USE_UH\nUSE_STDLIB\nVAR q = BAD(-3)', stdlib=BROKEN_STDLIB)
+    assert result.error_comment == 'Unknown symbol "_NOT_RESERVED" in function "BAD()"'
     assert result.error_line_number_starting_from_1 < 0
     assert result.error_source_fn == 'USE_STDLIB'
 
