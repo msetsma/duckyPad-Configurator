@@ -13,6 +13,10 @@ dead when the GUI code moves.
 Read-backs go through ``glue_global`` (the glue still reads the name) or
 ``rebound_global`` (the glue still rebinds it with ``global``), so a test
 cannot pass by reading back the value it injected itself.
+
+Since step 7.5a the GUI's model lives in one ``APP_STATE`` (``app_state.AppState``):
+a test injects one built by ``make_app_state`` and reads the result back with
+``app_state_of``.
 """
 
 import ast
@@ -23,7 +27,10 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
 
+import duck_objs
 import load_notice
+from app_state import AppState
+from hid_common import dp_type
 
 
 __all__ = [
@@ -34,6 +41,7 @@ __all__ = [
     'GUI_SOURCE',
     'SAVE_CLICK_FUNCTIONS',
     'GuiStub',
+    'app_state_of',
     'extract_source',
     'glue_global',
     'install_stubs',
@@ -41,6 +49,7 @@ __all__ = [
     'load_firmware_module',
     'load_glue_module',
     'load_save_click_module',
+    'make_app_state',
     'rebound_global',
     'set_globals',
     'skipped_global',
@@ -227,11 +236,34 @@ def rebound_global(glue: ModuleType, name: str) -> Any:
     return vars(glue)[name]
 
 
-def skipped_global(glue: ModuleType) -> load_notice.SkippedOnLoad:
-    """The glue's ``skipped_on_load`` (mutated in place by Connect and Save)."""
-    value = glue_global(glue, 'skipped_on_load')
-    assert isinstance(value, load_notice.SkippedOnLoad)
+def make_app_state(
+    *,
+    device: dp_type | None = None,
+    settings: duck_objs.dp_global_settings | None = None,
+    profiles: list[duck_objs.dp_profile] | None = None,
+    root_path: str = '',
+    skipped_on_load: load_notice.SkippedOnLoad | None = None,
+) -> AppState:
+    """An ``AppState`` as the GUI creates it at startup, with the given fields replaced."""
+    return AppState(
+        device=device if device is not None else dp_type(),
+        settings=settings if settings is not None else duck_objs.dp_global_settings([], []),
+        profiles=profiles if profiles is not None else [],
+        root_path=root_path,
+        skipped_on_load=skipped_on_load if skipped_on_load is not None else load_notice.SkippedOnLoad(),
+    )
+
+
+def app_state_of(glue: ModuleType) -> AppState:
+    """The glue's ``APP_STATE``, which Connect, Save and the save glue read and change in place."""
+    value = glue_global(glue, 'APP_STATE')
+    assert isinstance(value, AppState)
     return value
+
+
+def skipped_global(glue: ModuleType) -> load_notice.SkippedOnLoad:
+    """``APP_STATE.skipped_on_load`` of the glue (changed in place by Connect and Save)."""
+    return app_state_of(glue).skipped_on_load
 
 
 def install_stubs(glue: ModuleType, gui: GuiStub, **globals_: object) -> None:

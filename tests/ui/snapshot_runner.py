@@ -48,7 +48,7 @@ def _load(tree: str, *, pro: bool) -> Step:
     """Load a fixture tree the way Connect's MSC (Pro) or HID (2020) path does."""
 
     def step(g: Namespace) -> None:
-        device = g['THIS_DUCKYPAD']
+        device = g['APP_STATE'].device
         device.device_type = device.dp24 if pro else device.dp20
         g['show_relf' if pro else 'hide_relf']()
         assert g['select_root_folder'](str(TREES / tree), is_dir_for_dp24=pro)
@@ -73,7 +73,7 @@ def _rotate(g: Namespace) -> None:
 def _tick(g: Namespace) -> None:
     """One pass of ``repeat_func`` without re-arming its timer."""
     g['check_syntax']()
-    g['update_header_button_color'](g['edit_header_button'], g['this_global_setting'])
+    g['update_header_button_color'](g['edit_header_button'], g['APP_STATE'].settings)
 
 
 @dataclass(frozen=True)

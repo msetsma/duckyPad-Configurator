@@ -85,7 +85,7 @@ Notes on the diagram: `keylist` has 68 slots in Pro layout; `dp_key.index` is al
 
 ### 1.3 Other objects
 
-- `dp_global_settings(user_header_line_list=[], stdlib_line_list=[])` (`duck_objs.py:204-207`) has mutable defaults; one instance, `this_global_setting` (`duckypad_config.py:217`). `load_user_header` replaces the list rather than mutating it (`duckypad_config.py:393-400`).
+- `dp_global_settings(user_header_line_list=[], stdlib_line_list=[])` (`duck_objs.py:204-207`) has mutable defaults; one instance, `this_global_setting` (`duckypad_config.py:217`; since step 7.5a: `APP_STATE.settings`). `load_user_header` replaces the list rather than mutating it (`duckypad_config.py:393-400`).
 - `dp_type` (`hid_common.py:113-132`): `dp20=20` (`DP_MODEL_OG_DUCKYPAD`), `dp24=24` (`DP_MODEL_DUCKYPAD_PRO`), `unknown=255`; `local_dir=2`, `usbmsc=3`, `hidmsg=4`, `unknown=255`; `info_dict` is the HID scan dict built by `make_dp_info_dict` (`hid_common.py:35-43`: `fw_version`, `dp_model`, `serial`, `hid_path`, `hid_msg`). On connect, `device_type` is set to the raw `dp_model` byte (`duckypad_config.py:576`).
 - `dp_file_op` (`shared.py:139-182`): one sync step; action strings are instance attributes `mkdir="mkdir"`, `rmdir="rmdir"`, `copy_file="cpf"`, `delete_file="rmf"`. `__eq__`/`__hash__` over all six fields so ops can be de-duplicated in a set (used by `get_remove_sps_ops`, `my_compare.py:168-180`).
 

@@ -10,22 +10,22 @@ Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compi
 |---|---|---|---|
 | 1 | `shared.py:3-4` | `os.environ["SSL_CERT_FILE"] = certifi.where()` | - |
 | 2 | `shared.py:12` | Prints "NOTE TO MYSELF: Don't forget to include latest DSVM compiler! Copy and replace." | - |
-| 3 | 260-267 | `THIS_VERSION_NUMBER = '4.0.3'` (matches the last changelog entry since B25; was `'4.0.2'`); firmware window `3.0.0`-`3.10.0` for both models | - |
-| 4 | 269-271 | Read `DUCKYPAD_UI_SCALE` (float, default 1), `DUCKYPAD_MS_MOUNTPOINT` (default None), `DUCKYPAD_MS_TIMEOUT` (int, default 20 s) | bad value raises |
-| 5 | 273 | `this_global_setting = duck_objs.dp_global_settings()` | - |
-| 6 | 278-288 | `darkdetect.isDark()` picks 3 theme colours (once; no live switching) | - |
-| 7 | 290-292 | Create the app-data dir, `profile_backups/` and `hid_dump/` (`shared.py:24-27`). `temp_dir/` is **not** created here; it is created later by `unzip_to_own_directory` / `profile_store.write_profile_tree`. `dpds_libs/` is created by step 8 | uncaught |
-| 8 | 314 | `ds_stdlib.ensure_dpds_stdlib(ext_lib_path)` writes the built-in fallback stdlib as `dpds_stdlib_<now>.txt` if no `dpds_stdlib*.txt` exists (`ds_stdlib.py:117-127`) | uncaught |
-| 9 | 316 | `ds_stdlib.fetch_update(ext_lib_path, timeout_s=ds_stdlib.STARTUP_FETCH_TIMEOUT_S)`: **blocking `requests.get` (via `http_fetch.requests_get`), timeout 5 s** (was 30 s until step 6, B20; "Fetch Latest" keeps 30 s), skipped if newest cached file < 12 h old (`STDLIB_CHECK_INTERVAL_HOURS`). On a fresh install the fallback file from step 8 is timestamped "now", so the first download happens only 12 h later (or via "Fetch Latest") | network and file errors return `NETWORK_ERROR` / `OTHER_ERROR` and are logged (`ds_stdlib.fetch_update`), result ignored |
-| 10 | 317 | Load newest stdlib into `this_global_setting.stdlib_line_list` | falls back to built-in (`ds_stdlib.py:147-159`) |
-| 11 | 951-1991 | `Tk()`, title `duckyPad Configurator v4.0.3`, fixed 1070x605 (x scale), widgets placed with `.place()`, editing widgets `DISABLED` (Connect, Backups and the resource links are enabled) | - |
-| 12 | 1790-1800 | `check_update.get_pc_app_update_status('4.0.3')`: GitHub releases API via `urllib.request.urlopen` (`http_fetch.urllib_get`), timeout 2 s (`UPDATE_CHECK_TIMEOUT_S`). Returns `UpdateStatus`; 1 (`UPDATE_AVAILABLE`) -> orange "Update available! Click me!" | network and payload errors logged -> `UNKNOWN` (2) -> "Unknown" |
-| 13 | 1995-2001 | Start 500 ms `repeat_func` timer (live syntax check + header-button colour) | - |
-| 14 | 2010 | `root.mainloop()` | - |
+| 3 | 276 | `THIS_VERSION_NUMBER = '4.0.3'` (matches the last changelog entry since B25; was `'4.0.2'`); firmware window `3.0.0`-`3.10.0` for both models | - |
+| 4 | 278-281 | Read `DUCKYPAD_UI_SCALE` (float, default 1), `DUCKYPAD_MS_MOUNTPOINT` (default None), `DUCKYPAD_MS_TIMEOUT` (int, default 20 s) | bad value raises |
+| 5 | 283-290 | `APP_STATE = AppState(device=dp_type(), settings=duck_objs.dp_global_settings(), profiles=[], root_path='', skipped_on_load=load_notice.SkippedOnLoad())` (step 7.5a: one model object instead of the globals `THIS_DUCKYPAD`, `this_global_setting`, `profile_list`, `dp_root_folder_path`, `APP_STATE.skipped_on_load`; the last three were created after `Tk()` before) | - |
+| 6 | 296 | `darkdetect.isDark()` picks 3 theme colours (once; no live switching) | - |
+| 7 | 301-303 | Create the app-data dir, `profile_backups/` and `hid_dump/` (`shared.py:24-27`). `temp_dir/` is **not** created here; it is created later by `unzip_to_own_directory` / `profile_store.write_profile_tree`. `dpds_libs/` is created by step 8 | uncaught |
+| 8 | 318 | `ds_stdlib.ensure_dpds_stdlib(ext_lib_path)` writes the built-in fallback stdlib as `dpds_stdlib_<now>.txt` if no `dpds_stdlib*.txt` exists (`ds_stdlib.py:117-127`) | uncaught |
+| 9 | 320 | `ds_stdlib.fetch_update(ext_lib_path, timeout_s=ds_stdlib.STARTUP_FETCH_TIMEOUT_S)`: **blocking `requests.get` (via `http_fetch.requests_get`), timeout 5 s** (was 30 s until step 6, B20; "Fetch Latest" keeps 30 s), skipped if newest cached file < 12 h old (`STDLIB_CHECK_INTERVAL_HOURS`). On a fresh install the fallback file from step 8 is timestamped "now", so the first download happens only 12 h later (or via "Fetch Latest") | network and file errors return `NETWORK_ERROR` / `OTHER_ERROR` and are logged (`ds_stdlib.fetch_update`), result ignored |
+| 10 | 321 | Load newest stdlib into `APP_STATE.settings.stdlib_line_list` | falls back to built-in (`ds_stdlib.py:147-159`) |
+| 11 | 1038-1940 | `Tk()`, title `duckyPad Configurator v4.0.3`, fixed 1070x605 (x scale), widgets placed with `.place()`, editing widgets `DISABLED` (Connect, Backups and the resource links are enabled) | - |
+| 12 | 1789-1790 | `check_update.get_pc_app_update_status('4.0.3')`: GitHub releases API via `urllib.request.urlopen` (`http_fetch.urllib_get`), timeout 2 s (`UPDATE_CHECK_TIMEOUT_S`). Returns `UpdateStatus`; 1 (`UPDATE_AVAILABLE`) -> orange "Update available! Click me!" | network and payload errors logged -> `UNKNOWN` (2) -> "Unknown" |
+| 13 | 1941-1951 | Start 500 ms `repeat_func` timer (live syntax check + header-button colour) | - |
+| 14 | 1954 | `root.mainloop()` | - |
 
 Nothing is loaded until the user presses **Connect**.
 
-## 2. Connect (`connect_button_click` 598 and helpers, 585-695)
+## 2. Connect (`connect_button_click` 571 and helpers, 558-671)
 
 ```mermaid
 sequenceDiagram
@@ -37,7 +37,7 @@ sequenceDiagram
     participant DO as duck_objs
     participant DP as duckyPad
     U->>C: Connect
-    C->>C: capture previous target (connect_state), then THIS_DUCKYPAD = unknown / local_dir
+    C->>C: capture previous target (connect_state), then APP_STATE.device = unknown / local_dir
     C->>HC: hid_op.scan_duckypads()
     HC->>DP: info query (64-byte report, byte0 = 5, byte2 = 0)
     DP-->>HC: status byte2, fw bytes 3-5, model byte6, serial bytes 7-10
@@ -83,25 +83,25 @@ Error and edge handling:
 - **Firmware too low / too high**: dialog offering the firmware guide or an app update; Connect then aborts. Unknown model returns `FW_UNKNOWN` with no message and Connect aborts silently (`is_dp_fw_valid`, 516-536; `dpp_is_fw_compatible`, 538-542).
 - **Firmware update label**: `print_fw_update_label` (367-379) calls `check_update.get_firmware_update_status` (2 s timeout for both models, `check_update.UPDATE_CHECK_TIMEOUT_S` for the 2020 check; the 2020 check had no timeout and could freeze the UI until step 2, B20; a timeout shows "Firmware: Unknown"). It runs before the version-window check.
 - **Pro MSC label**: `DP{hid_msg[6]}_{hid_msg[9]:02X}{hid_msg[10]:02X}` (446), i.e. model number plus the low 16 bits of the serial; `DUCKYPAD_MS_MOUNTPOINT` replaces it. Windows matches it as a case-insensitive substring of the volume label of removable FAT drives; macOS/Linux match it as a substring of the mount point (`hid_op.py:35-54`).
-- **RTC sync / `dump_sd` / load exceptions**: not caught; traceback on console. By then `ui_reset()` has disabled the edit buttons. Since the data-loss pass (B6) the `finally` in `connect_button_click` first restores the previous `THIS_DUCKYPAD` fields, status text and encoder panel, so the record again matches `dp_root_folder_path` / `profile_list`, which still describe the old tree.
-- **Cancel or failure** (B6, fixed in the data-loss pass): `connect_button_click` captures `device_type`, `connection_type`, `info_dict` and the status text (`connect_state.capture_connection`) before the reset to `unknown`/`local_dir`. Every exit of `_connect_and_load` that does not load a tree (permission or "not found" dialog cancelled, folder dialog cancelled, macOS instructions, select modal closed, firmware rejected, MSC timeout, "Empty HID response!", exception) restores them and shows or hides the encoder panel to match. `dp_root_folder_path` is not touched by a failed Connect: `select_root_folder` sets it only after `load_tree` succeeds. A cancel before `ui_reset()` leaves the old profiles and Save exactly as before Connect; a failure after `ui_reset()` still leaves Save disabled until the next successful load. Before the fix the record stayed `unknown`/`local_dir`, so a Save used the 2020 layout and a plain folder sync, deleting Pro-only keys from a still-mounted Pro drive.
+- **RTC sync / `dump_sd` / load exceptions**: not caught; traceback on console. By then `ui_reset()` has disabled the edit buttons. Since the data-loss pass (B6) the `finally` in `connect_button_click` first restores the previous `APP_STATE.device` fields, status text and encoder panel, so the record again matches `APP_STATE.root_path` / `APP_STATE.profiles`, which still describe the old tree.
+- **Cancel or failure** (B6, fixed in the data-loss pass): `connect_button_click` captures `device_type`, `connection_type`, `info_dict` and the status text (`connect_state.capture_connection`) before the reset to `unknown`/`local_dir`. Every exit of `_connect_and_load` that does not load a tree (permission or "not found" dialog cancelled, folder dialog cancelled, macOS instructions, select modal closed, firmware rejected, MSC timeout, "Empty HID response!", exception) restores them and shows or hides the encoder panel to match. `APP_STATE.root_path` is not touched by a failed Connect: `select_root_folder` sets it only after `load_tree` succeeds. A cancel before `ui_reset()` leaves the old profiles and Save exactly as before Connect; a failure after `ui_reset()` still leaves Save disabled until the next successful load. Before the fix the record stayed `unknown`/`local_dir`, so a Save used the 2020 layout and a plain folder sync, deleting Pro-only keys from a still-mounted Pro drive.
 
 ## 3. Open a local folder (no device)
 
-`select_root_folder(root_path=None)` (434-470), reached from the "not found" or macOS/Linux permission dialogs:
+`select_root_folder(root_path=None)` (433-472), reached from the "not found" or macOS/Linux permission dialogs:
 
 1. `askdirectory()`; cancel (empty string) returns.
 2. "Which duckyPad model was this backup made from?" (Yes = Pro) -> layout used to read.
-3. If `device_type` is unknown: "Which duckyPad are you planning to use this backup on?" -> sets `device_type` and shows/hides the encoder frame (`show_relf`/`hide_relf`, 1291-1297).
+3. If `device_type` is unknown: "Which duckyPad are you planning to use this backup on?" -> sets `device_type` and shows/hides the encoder frame (`show_relf`/`hide_relf`, 1372-1378).
 4. `connection_type` stays `local_dir`. Save writes a backup and then syncs into this folder in place.
 
-Common tail for all load paths (457-473): `profile_store.load_tree(root, is_dir_for_dp24=...)` (`profile_store.py:119`), which runs `duck_objs.build_profile(root)` (uncaught), `read_user_header(root/user_header.txt)` (`profile_store.py:108`; on any error, including a missing file, it returns None and the GUI keeps the **previous** header in memory, B16, 458-460) and, for a 2020 tree, the layout conversion `key_layout.dp20_keylist_to_dp24` (was `convert_key_order_dp20_to_dp24`); only then set `dp_root_folder_path` and the "Selected:" text (B6: a failed load keeps the previous target) and hand the load's `LoadReport` to `skipped_on_load` (B4, see §6.4); then `ui_reset`, `update_profile_display`, `enable_buttons`, select profile 0, and return True (False when the folder dialog was cancelled; Connect uses it to decide whether to restore the previous target).
+Common tail for all load paths (451-472): `profile_store.load_tree(root, is_dir_for_dp24=...)` (`profile_store.py:119`), which runs `duck_objs.build_profile(root)` (uncaught), `read_user_header(root/user_header.txt)` (`profile_store.py:108`; on any error, including a missing file, it returns None and the GUI keeps the **previous** header in memory, B16, 460-462) and, for a 2020 tree, the layout conversion `key_layout.dp20_keylist_to_dp24` (was `convert_key_order_dp20_to_dp24`); only then set `APP_STATE.root_path` and the "Selected:" text (B6: a failed load keeps the previous target) and hand the load's `LoadReport` to `APP_STATE.skipped_on_load` (B4, see §6.4); then `ui_reset`, `update_profile_display`, `enable_buttons`, select profile 0, and return True (False when the folder dialog was cancelled; Connect uses it to decide whether to restore the previous target).
 
 Loading details (profile discovery, `config.txt` parsing, silent drops): [data-model.md §3-4](data-model.md).
 
 ## 4. Edit (in memory only)
 
-Every edit mutates `profile_list` immediately. There is no dirty flag, no unsaved-changes prompt on close (no `WM_DELETE_WINDOW` handler), and no model-level undo. Text undo exists only in the two script editors (Tk `undo=True`, 1254 and 1825; `edit_reset()` is never called when switching keys, so Ctrl+Z after switching may restore another key's text, UNCERTAIN).
+Every edit mutates `APP_STATE.profiles` (`profile_list` before step 7.5a) immediately. There is no dirty flag, no unsaved-changes prompt on close (no `WM_DELETE_WINDOW` handler), and no model-level undo. Text undo exists only in the two script editors (Tk `undo=True`, 1254 and 1825; `edit_reset()` is never called when switching keys, so Ctrl+Z after switching may restore another key's text, UNCERTAIN).
 
 | Action | Handler | Notes |
 |---|---|---|
@@ -187,7 +187,7 @@ sequenceDiagram
     opt first Save after a load that skipped anything (B4)
         C->>U: showwarning "Some files were not loaded" (load_notice text)
     end
-    opt dp_root_folder_path no longer exists
+    opt APP_STATE.root_path no longer exists
         C->>C: put_duckypad_in_msc_mode_and_get_drive_path (return value ignored)
     end
     C->>MC: plan_sync(orig = device root, modified = backup, protected)
@@ -202,14 +202,14 @@ sequenceDiagram
         alt Yes
             C->>MC: plan_sync again, without those paths in protected
         else No
-            C->>C: skipped_on_load.keep(paths): not asked again until the next load
+            C->>C: APP_STATE.skipped_on_load.keep(paths): not asked again until the next load
         end
     end
     C->>FS: back_up_device: device_backup.back_up_device_tree(device root -> TS_device_before_save) (guardrail, §6.6)
     alt copy fails
         C->>U: showerror "Could not back up the duckyPad/folder before saving", "Save cancelled" (device untouched, stop)
     end
-    C->>MC: apply_sync(plan, THIS_DUCKYPAD, show_device_progress)
+    C->>MC: apply_sync(plan, APP_STATE.device, show_device_progress)
     alt hidmsg (2020)
         MC->>HO: sync_exec.apply_ops_hid: HID ops 17/14/15/16/19/18 (replies ignored)
         C->>HO: duckypad_hid_sw_reset
@@ -229,14 +229,14 @@ Since refactor step S2 the logic below lives in Tk-free modules: §6.1 in `compi
 
 For each key: `make_final_script` (`shared.py:72-79`, prepends flag lines), build `ds_line`s, build an import dict for this key, compile press with `make_dsb_with_exception`; if the release script is not blank (`script_text.is_blank_script`: whitespace/newlines only counts as empty), compile it **with the same import dict**, else set `binary_array_on_release = None` (B5, B48, fixed in step 2); check sizes against `MAX_BIN_SIZE` (`>=`, `dsvm_common.py:575`). When a compile returns `is_success == False` (preprocessor or Python-syntax errors), the code raises `CompileError` with the same text as the old `ValueError("Compile failed")`, so the message box loses the real error and line. Exceptions raised inside the compiler itself (for example `compile_to_bin`'s "Bin size too large!", `dsvm_make_bytecode.py:568-569`) keep their own text.
 
-### 6.2 `save_everything(save_path, dp_obj)` (GUI 957-972; body in `profile_store.write_profile_tree`, was GUI 917-1022 at `e8d5d58`)
+### 6.2 `save_everything(save_path, dp_obj)` (GUI 913-928; body in `profile_store.write_profile_tree`, was GUI 917-1022 at `e8d5d58`)
 
-1. `compile_service.compile_all_scripts(profile_list, this_global_setting)`; a `CompileError` shows its text in an error dialog and aborts.
+1. `compile_service.compile_all_scripts(APP_STATE.profiles, APP_STATE.settings)`; a `CompileError` shows its text in an error dialog and aborts.
 2. Status "Saving...". `profile_store.validate_data_objs` (`profile_store.py:140`): rewrite every `profile.path` to `save_path/profile_<name>`, None scripts -> `""`, `key.index = slot + 1`.
 3. `profile_info.txt`: `"{i+1} {name}"` per profile.
 4. `user_header.txt`: written, or deleted if the header list is empty.
 5. Per profile: `os.mkdir` (duplicate name -> `FileExistsError` -> "Save Failed"), 50 ms sleep, `config.txt` (`z`/`x`/`ab`/`dr` lines, `BG_COLOR`, optional `KEYDOWN_COLOR`, `DIM_UNUSED_KEYS 0`, `IS_LANDSCAPE 1`, `UPPER_HS 1`, `LOWER_HS 1`), then per key: `keyN.txt` (always, even if empty), `keyN-release.txt` (only if the release script is not blank, B48), `keyN.dsb` (always), `keyN-release.dsb` (whenever `binary_array_on_release` is not None; the compile resets it to None for a blank release script, B5), and `SWCOLOR_N` lines. Key file number N comes from `get_appropriate_key_index`; keys with no 2020 mapping are skipped silently when the target is not a Pro.
-6. Status text updated with `root.update()` per file (re-entrancy), through `SaveHooks.status` = the GUI's `_show_save_status` (888).
+6. Status text updated with `root.update()` per file (re-entrancy), through `SaveHooks.status` = the GUI's `_show_save_status` (906).
 7. Exception -> `SaveError` ("Save Failed: ..."), shown by the GUI, which also sets the status to "Save FAILED!" and returns False; the partial backup folder is left behind; `save_click` then shows "Backup save failed".
 
 ### 6.3 Sync
@@ -257,7 +257,7 @@ Diff rules, op order and HID/MSC execution: [device-protocol.md §7](device-prot
 - any other name the sync would delete: whitelisted names at the root other than `profile_info.txt`, `user_header.txt` and loaded profile folders (a stray `config.txt`, `key9.txt`, `dpkm_*`, a `profile_*` file), and whitelisted files inside a loaded profile other than `config.txt` and loaded key files (`key99.txt`, `key0.txt`, `config.txt.bak`, `keyboard.txt`). Names outside the whitelist (`notes.txt`, `state.sps`, `keymaps/`) and sub-folders of a profile are never deleted by the sync and are not listed;
 - lost lines: `config.txt` lines no rule used (unknown words, wrong case) and the first line that failed to parse plus every line after it (the parser stops there), and `profile_info.txt` lines that did not parse or are above 64. `DIM_UNUSED_KEYS`, `IS_LANDSCAPE`, `UPPER_HS`, `LOWER_HS` with a default value are not lost (Save leaves the default out).
 
-The GUI keeps the report in `skipped_on_load` (`load_notice.SkippedOnLoad`); it changes only when a tree loads, so a failed Connect keeps it with the old target (B6). On Save, after the backup is written and before the device is touched, the first Save after a load that skipped anything shows one warning ("Some files were not loaded", text from `load_notice.skipped_notice_text`, each list cut at 12 with "...and N more"); later Saves of the same load do not repeat it. Then the sync (`file_sync.plan_sync` and `apply_sync`, §6.5) runs with `protected=report.protected_paths` for every connection type (MSC drive, local folder, HID): `sync_plan.get_file_sync_ops` drops every delete and rmdir of a protected path or of anything inside a protected folder, and turns the rmdir of a folder that holds a protected path (a profile removed in the editor that still holds an unread file) into deletes of its other entries, so the folder stays with only the protected entries. Copies are never dropped: a model file whose name matches a protected path is still written. After a sync finishes, `skipped_on_load.synced(backup)` releases every protected file the backup also holds (`LoadReport.released_by`): the device now holds the model's version, so if the user later removes that key or profile in the same session, the next Save deletes it like any model file (a protected folder stays protected). A failed sync releases nothing. On HID, `refresh_hid_mirror` rebuilds `hid_dump` from the backup plus the protected paths, so the mirror still matches the card.
+The GUI keeps the report in `APP_STATE.skipped_on_load` (`load_notice.SkippedOnLoad`); it changes only when a tree loads, so a failed Connect keeps it with the old target (B6). On Save, after the backup is written and before the device is touched, the first Save after a load that skipped anything shows one warning ("Some files were not loaded", text from `load_notice.skipped_notice_text`, each list cut at 12 with "...and N more"); later Saves of the same load do not repeat it. Then the sync (`file_sync.plan_sync` and `apply_sync`, §6.5) runs with `protected=report.protected_paths` for every connection type (MSC drive, local folder, HID): `sync_plan.get_file_sync_ops` drops every delete and rmdir of a protected path or of anything inside a protected folder, and turns the rmdir of a folder that holds a protected path (a profile removed in the editor that still holds an unread file) into deletes of its other entries, so the folder stays with only the protected entries. Copies are never dropped: a model file whose name matches a protected path is still written. After a sync finishes, `APP_STATE.skipped_on_load.synced(backup)` releases every protected file the backup also holds (`LoadReport.released_by`): the device now holds the model's version, so if the user later removes that key or profile in the same session, the next Save deletes it like any model file (a protected folder stays protected). A failed sync releases nothing. On HID, `refresh_hid_mirror` rebuilds `hid_dump` from the backup plus the protected paths, so the mirror still matches the card.
 
 `config.txt` and `profile_info.txt` are model-owned and are rewritten from the model; lost lines are **not** appended back. They are listed in the notice instead, because appending them verbatim could duplicate or contradict lines the model writes (a `z<N>` for a key the user added, a `SWCOLOR_<N>` for a removed key, the bad line itself) and the firmware's handling of that is untested.
 
@@ -266,12 +266,12 @@ The GUI keeps the report in `skipped_on_load` (`load_notice.SkippedOnLoad`); it 
 Save plans the sync before running it (`file_sync.plan_sync`, the same ops `duckypad_file_sync` would run). `confirm_profile_deletes` passes the plan to `profile_delete_confirm.profile_changes`: a profile counts as removed when the plan deletes a top-level `profile_*` folder (prefix case-insensitive, as the sync whitelist), or deletes files inside one (a folder emptied around a protected file, §6.4), and the new backup has no entry of that exact name. A root file op (`rmf PROFILE_INFO.TXT` replaced by the model's `profile_info.txt`, a stray `profile_notes.txt`) is not a profile folder and asks nothing. Edits inside a kept profile and new profiles alone ask nothing. When something is removed, Save asks Yes/No ("Delete profiles?", warning icon, **No** is the default button so Enter does not delete) listing the removed names (cut at 12 with "...and N more"), naming the target ("duckyPad", or "folder" in local-folder mode). A rename is planned as delete + create; the names cannot be paired cheaply, so when the plan also adds profiles the text lists them and says that a renamed profile shows up this way.
 
 - **Yes**: `file_sync.apply_sync(plan, ...)` runs the plan unchanged, then the usual eject/reset/mirror tail.
-- **No**: status "Save cancelled"; no device write, no eject or reset, no HID mirror refresh, and `skipped_on_load` releases nothing. The new backup is already written by then and is kept: the plan compares the device with that backup, so it must exist before the question, and it holds exactly the edits the user is keeping in the app. A Pro that Save had to switch into USB mass storage for this plan stays mounted, as after Connect. The §6.7 question is not asked.
+- **No**: status "Save cancelled"; no device write, no eject or reset, no HID mirror refresh, and `APP_STATE.skipped_on_load` releases nothing. The new backup is already written by then and is kept: the plan compares the device with that backup, so it must exist before the question, and it holds exactly the edits the user is keeping in the app. A Pro that Save had to switch into USB mass storage for this plan stays mounted, as after Connect. The §6.7 question is not asked.
 - **Known, accepted behaviour** (owner decision): the once-per-load notice of §6.4 is shown before this question, so a No uses it up: the next Save of the same load does not show it again, although nothing reached the device. The protection itself does not depend on the notice: every later Save still keeps the skipped paths.
 
 ### 6.6 Back up the device before the sync (guardrail, data-loss pass)
 
-After the plan (and the §6.5 question, if any) and before the first device write, `back_up_device` copies the sync's device root (`plan.device_root`, i.e. `dp_root_folder_path`) to `profile_backups/<backup name>_device_before_save/`, next to the new backup of the same Save (`device_backup.free_device_backup_path`; the name is `profile_store.make_backup_dir_name` plus the suffix). Backup names have one-second resolution, so a second Save in the same second writes into the same new backup folder; its device copy then goes to `<backup name>_2_device_before_save/` (then `_3`, ...) instead of failing. The status line shows "Backing up current profiles..." meanwhile. The source per mode:
+After the plan (and the §6.5 question, if any) and before the first device write, `back_up_device` copies the sync's device root (`plan.device_root`, i.e. `APP_STATE.root_path`) to `profile_backups/<backup name>_device_before_save/`, next to the new backup of the same Save (`device_backup.free_device_backup_path`; the name is `profile_store.make_backup_dir_name` plus the suffix). Backup names have one-second resolution, so a second Save in the same second writes into the same new backup folder; its device copy then goes to `<backup name>_2_device_before_save/` (then `_3`, ...) instead of failing. The status line shows "Backing up current profiles..." meanwhile. The source per mode:
 
 - duckyPad Pro (USB mass storage): the mounted drive.
 - duckyPad 2020 (HID): the `hid_dump` mirror, i.e. the card as dumped at Connect, or as `refresh_hid_mirror` left it after the last Save. It is not read from the card again, so if an earlier HID sync failed half way the copy shows the mirror, not the card.
@@ -279,7 +279,7 @@ After the plan (and the §6.5 question, if any) and before the first device writ
 
 Only the top-level names the sync may touch are copied (`sync_plan.is_duckypad_file`: `profile_*`, `dpkm_*`, `config.txt`, `key*`, `profile_info.txt`, `user_header.txt`, nothing containing `keymaps`), each with everything inside it. So every file the sync can delete or overwrite is in the copy, including the paths a load skipped (B4, §6.4) and extra files inside profile folders (an rmdir removes them too). System entries at a drive root (`System Volume Information`, `$RECYCLE.BIN`, `.Trashes`, `.Spotlight-V100`, `.fseventsd`, other dotfiles) are never whitelisted and never copied. The device is only read.
 
-If the copy fails (device root unreadable, disk full, or no free name after 100 tries; an existing copy is never merged into), Save shows "Could not back up the duckyPad before saving: <error>" ("folder" in local-folder mode), sets "Save cancelled" and stops: no sync, no eject or reset, no HID mirror refresh, `skipped_on_load` releases nothing. The new backup and any partial device copy stay. A No in §6.5 stops before this step, so a cancelled Save makes no device copy.
+If the copy fails (device root unreadable, disk full, or no free name after 100 tries; an existing copy is never merged into), Save shows "Could not back up the duckyPad before saving: <error>" ("folder" in local-folder mode), sets "Save cancelled" and stops: no sync, no eject or reset, no HID mirror refresh, `APP_STATE.skipped_on_load` releases nothing. The new backup and any partial device copy stay. A No in §6.5 stops before this step, so a cancelled Save makes no device copy.
 
 ### 6.7 Old key files of a reassigned key (B4, data-loss pass)
 
@@ -292,41 +292,41 @@ After the §6.5 question (if any) and before the device backup of §6.6, `ask_st
 - the new model tree holds key N in the same profile folder (`key<N>.txt` or `key<N>.dsb`);
 - the new model tree does not hold that file itself. A file the model writes is overwritten by the sync and then released (`LoadReport.released_by`, §6.4), so it is never asked about.
 
-Files the user already kept since the last load (`skipped_on_load.kept`) are left out. When any remain, Save asks Yes/No ("Delete old key files?", warning icon, **No** is the default button) with one line per profile, key and kind, for example `Profile X, key 3: old on-release macro (key3-release.dsb, key3-release.txt)` ("old macro" for `key<N>.txt/.dsb`), cut at 12 with "...and N more", naming the target ("duckyPad", or "folder" in local-folder mode).
+Files the user already kept since the last load (`APP_STATE.skipped_on_load.kept`) are left out. When any remain, Save asks Yes/No ("Delete old key files?", warning icon, **No** is the default button) with one line per profile, key and kind, for example `Profile X, key 3: old on-release macro (key3-release.dsb, key3-release.txt)` ("old macro" for `key<N>.txt/.dsb`), cut at 12 with "...and N more", naming the target ("duckyPad", or "folder" in local-folder mode).
 
-- **Yes**: `stale_key_files.release` removes those paths from the protected set (a protected folder is replaced by its other entries on the device, each still protected) and Save plans the sync again with the smaller set, so the new plan deletes the stale files and nothing else that was protected. The device backup of §6.6 then runs on the same device root before any device write, so the deleted files are in `<backup name>_device_before_save/`. After a finished sync `skipped_on_load.synced(backup, deleted)` drops them from the report, and on HID `refresh_hid_mirror` gets the smaller set, so the mirror does not get them back. A failed sync releases nothing: the next Save asks again.
-- **No**: the files stay on the device (the behaviour before this question). `skipped_on_load.keep(paths)` records the answer, so later Saves of the same load do not ask about these paths again; a file that becomes stale later (another key reassigned) is still asked about. The next load (Connect or opening a folder) forgets the answers.
+- **Yes**: `stale_key_files.release` removes those paths from the protected set (a protected folder is replaced by its other entries on the device, each still protected) and Save plans the sync again with the smaller set, so the new plan deletes the stale files and nothing else that was protected. The device backup of §6.6 then runs on the same device root before any device write, so the deleted files are in `<backup name>_device_before_save/`. After a finished sync `APP_STATE.skipped_on_load.synced(backup, deleted)` drops them from the report, and on HID `refresh_hid_mirror` gets the smaller set, so the mirror does not get them back. A failed sync releases nothing: the next Save asks again.
+- **No**: the files stay on the device (the behaviour before this question). `APP_STATE.skipped_on_load.keep(paths)` records the answer, so later Saves of the same load do not ask about these paths again; a file that becomes stale later (another key reassigned) is still asked about. The next load (Connect or opening a folder) forgets the answers.
 
 Both questions come before any device write: a No to §6.5 cancels the Save before this question, and this question never cancels the Save. The same flow runs for USB mass storage, HID and local-folder mode. Not covered: key files whose name is not lower-case `key<N>` (the load lists them as unrecognized and they stay protected), and files in sub-folders of a profile (the sync never deletes those).
 
 ## 7. Backups
 
-- Every Save writes a full tree to `profile_backups/duckyPad[_Pro]_backup_<YYYY-MM-DDTHH-MM-SS>/` first (`make_backup_dir_name`, 912, which calls `profile_store.make_backup_dir_name` at `profile_store.py:99`; `_Pro` only when `device_type` is `dp24`); that tree is also what gets synced. Export also runs a full save into `temp_dir/`.
+- Every Save writes a full tree to `profile_backups/duckyPad[_Pro]_backup_<YYYY-MM-DDTHH-MM-SS>/` first (`make_backup_dir_name`, 930, which calls `profile_store.make_backup_dir_name` at `profile_store.py:99`; `_Pro` only when `device_type` is `dp24`); that tree is also what gets synced. Export also runs a full save into `temp_dir/`.
 - A backup is the model tree only: the paths the load skipped (B4, §6.4) stay on the device but are **not** in the backup, and lost `config.txt` / `profile_info.txt` lines are in neither. The notice says so.
 - Since the data-loss pass every Save that reaches the sync also writes `<backup name>_device_before_save/`, the device's tree before that Save (§6.6).
 - Backups are never pruned, so `profile_backups/` grows by up to two full trees per Save (the new tree, plus the device copy); a typical tree is well under 1 MB, but nothing caps it. Retention (keep-last-N or age-based pruning) is a deferred feature: [tech-debt.md §5](tech-debt.md). The 2020 dump uses the newest 5 `duckyPad_backup*` + 5 `duckyPad_Pro_backup*` folders as an MD5 cache (`scan_md5.py:18-30`); `_device_before_save` folders are left out of that cache, so it holds the same model backups as before.
-- "Backups" button (`backup_button_click`, 939-946): info box "All your backups are here! Copy back to SD card to restore", then opens the folder (`open` on macOS, `xdg-open` on Linux, `open_url_safe` (`webbrowser.open`) on Windows).
+- "Backups" button (`backup_button_click`, 1026-1033): info box "All your backups are here! Copy back to SD card to restore", then opens the folder (`open` on macOS, `xdg-open` on Linux, `open_url_safe` (`webbrowser.open`) on Windows).
 - Restore is manual: copy a backup to the SD card, or Connect -> no device -> choose the backup folder (local-dir flow; but note that Save then syncs **into that backup folder in place**).
 
 ## 8. Import and export
 
-**Import** (`import_profile_click`, 1805-1817; logic in `profile_transfer.import_profile_zip`, `profile_transfer.py:27`):
+**Import** (`import_profile_click`, 1795-1806; logic in `profile_transfer.import_profile_zip`, `profile_transfer.py:27`):
 
 1. Info box "Select a duckyPad_Profile.zip file", then file dialog; `shared.unzip_to_own_directory(file, temp_dir)` (resets `temp_dir`; limits 256 entries, 1 MB/file, 10 MB total; prefix-based `realpath` path-traversal check; `shared.py:225-258`). Errors -> `ProfileImportError` ("Import Failed: ..." for unzip errors, "Profile not found" when no `profile*` folder exists).
 2. `get_profile_dir` takes the first directory (in `os.listdir` order) whose name starts with `profile`.
 3. `duck_objs.import_profile_single` (assumes Pro layout, no 2020 conversion); name None -> "Invalid Profile" (practically unreachable, since step 2 already requires the `profile` prefix).
-4. `profile_list.append`: no 64-profile check, no duplicate-name check.
+4. `APP_STATE.profiles.append`: no 64-profile check, no duplicate-name check.
 
-**Export** (`export_profile_click`, 1827-1864):
+**Export** (`export_profile_click`, 1816-1854):
 
 1. Modal `Select-a-Profile` multi-select, then `askdirectory`. (Cancelling the folder dialog keeps the selection appended; a second click duplicates entries.)
-2. `save_profile_to_temp_dir` (1819-1825): `rmtree(temp_dir)` then `save_everything(temp_dir, dp_type with device_type forced to dp24)` for **all** profiles; a compile error in any profile blocks the export ("Profile Export Failed"); every `profile.path` now points into `temp_dir`.
+2. `save_profile_to_temp_dir` (1808-1814): `rmtree(temp_dir)` then `save_everything(temp_dir, dp_type with device_type forced to dp24)` for **all** profiles; a compile error in any profile blocks the export ("Profile Export Failed"); every `profile.path` now points into `temp_dir`.
 3. `profile_transfer.zip_profiles` (`profile_transfer.py:44`): `duckyPad_Profile_<name>.zip` per selected profile, then "Export Complete!" with an offer to open the folder.
 
 ## 9. Multiple devices
 
 - Scan sorted by serial (`hid_common.py:70`); 2 or more opens `Select-a-duckyPad` (477-509) listing model, serial, firmware.
-- Only one device is edited at a time; `THIS_DUCKYPAD` is overwritten on each Connect.
+- Only one device is edited at a time; `APP_STATE.device` (`THIS_DUCKYPAD` before step 7.5a) is overwritten on each Connect.
 - Reset rescans and matches by serial (`hid_op.py:14-33`). The Pro MSC label embeds only the low 16 bits of the serial, so two Pros sharing them would be ambiguous. `DUCKYPAD_MS_MOUNTPOINT` overrides the label for every device.
 
 ## 10. Where errors are swallowed

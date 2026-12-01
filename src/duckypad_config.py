@@ -5,6 +5,8 @@ import copy
 import shutil
 from collections.abc import Callable, Sequence
 from datetime import datetime
+from pathlib import Path
+from typing import cast
 import duck_objs
 import check_update
 import dsvm_make_bytecode
@@ -18,6 +20,8 @@ import profile_delete_confirm
 import profile_store
 import profile_transfer
 import stale_key_files
+from app_state import AppState
+from console_log import console
 import fw_window
 import ui_layout
 import ui_text
@@ -78,6 +82,7 @@ from tkinter import (
     Text,
     Tk,
     Toplevel,
+    Variable,
 )
 from tkinter import filedialog
 from tkinter import simpledialog
@@ -270,14 +275,19 @@ Dark mode detect
 
 THIS_VERSION_NUMBER = '4.0.3'
 
-THIS_DUCKYPAD = dp_type()
-
 APP_CONFIG = AppConfig.from_env(os.environ)
 UI_SCALE = APP_CONFIG.ui_scale
 USB_MSC_MOUNTPOINT = APP_CONFIG.msc_mountpoint
 USB_MSC_SECONDS_TO_WAIT = APP_CONFIG.msc_timeout_s
 
-this_global_setting = duck_objs.dp_global_settings()
+APP_STATE = AppState(
+    device=dp_type(),
+    settings=duck_objs.dp_global_settings(),
+    profiles=[],
+    root_path='',
+    # B4: what the last load left out on disk, and whether Save has told the user yet.
+    skipped_on_load=load_notice.SkippedOnLoad(),
+)
 
 def scaled_size(size: int) -> int:
     return scale_px(size, UI_SCALE)
@@ -308,7 +318,7 @@ last_rgb = (238,130,238)
 ds_stdlib.ensure_dpds_stdlib(ext_lib_path)
 # B20: the automatic fetch gives up after 5 s; "Fetch Latest" keeps 30 s.
 ds_stdlib.fetch_update(ext_lib_path, timeout_s=ds_stdlib.STARTUP_FETCH_TIMEOUT_S)
-this_global_setting.stdlib_line_list = ds_stdlib.get_latest_stdlib_lines(ext_lib_path)
+APP_STATE.settings.stdlib_line_list = ds_stdlib.get_latest_stdlib_lines(ext_lib_path)
 
 def reset_key_button_relief():
     for item in key_button_list:
@@ -421,8 +431,6 @@ def print_fw_update_label(dp_info_dict):
     return this_version
 
 def select_root_folder(root_path=None, is_dir_for_dp24=None):
-    global profile_list
-    global dp_root_folder_path
 
     if root_path is None:
         root_path = filedialog.askdirectory()
@@ -432,26 +440,26 @@ def select_root_folder(root_path=None, is_dir_for_dp24=None):
     if is_dir_for_dp24 is None:
         is_dir_for_dp24 = messagebox.askyesno(message="Which duckyPad model was this backup made from?\n\nPress YES for duckyPad Pro (2024)\n\nPress NO for OG duckyPad (2020)")
 
-    if THIS_DUCKYPAD.device_type == THIS_DUCKYPAD.unknown:
+    if APP_STATE.device.device_type == APP_STATE.device.unknown:
         if messagebox.askyesno(message="Which duckyPad are you planning to use this backup on?\n\nPress YES for duckyPad Pro (2024)\n\nPress NO for OG duckyPad (2020)"):
-            THIS_DUCKYPAD.device_type = THIS_DUCKYPAD.dp24
+            APP_STATE.device.device_type = APP_STATE.device.dp24
             show_relf()
         else:
-            THIS_DUCKYPAD.device_type = THIS_DUCKYPAD.dp20
+            APP_STATE.device.device_type = APP_STATE.device.dp20
             hide_relf()
 
     loaded = profile_store.load_tree(root_path, is_dir_for_dp24=is_dir_for_dp24)
     # B6: the target path changes only once the tree has loaded, so a failed
     # load during Connect leaves the previous target in place.
-    dp_root_folder_path = root_path
+    APP_STATE.root_path = root_path
     dp_root_folder_display.set("Selected: " + root_path)
-    profile_list = loaded.profiles
+    APP_STATE.profiles = loaded.profiles
     # B4 (fixed in data-loss pass): what the load left out stays on the device;
     # the first Save after this load says so once.
-    skipped_on_load.loaded(loaded.report)
+    APP_STATE.skipped_on_load.loaded(loaded.report)
     # B16: an unreadable user_header.txt keeps the previous header.
     if loaded.user_header is not None:
-        this_global_setting.user_header_line_list = loaded.user_header
+        APP_STATE.settings.user_header_line_list = loaded.user_header
 
     ui_reset()
     update_profile_display()
@@ -552,7 +560,7 @@ def show_device_progress(text: str) -> None:
     ui_print(text, root, dp_root_folder_display)
 
 def _restore_connection(previous: connect_state.ConnectionState) -> None:
-    connect_state.apply_connection(THIS_DUCKYPAD, previous)
+    connect_state.apply_connection(APP_STATE.device, previous)
     dp_root_folder_display.set(previous.root_folder_display)
     if connect_state.rotary_panel_visible(previous.device_type):
         show_relf()
@@ -566,7 +574,7 @@ def connect_button_click() -> None:
     # response, exception) puts the previous target back, so Save does not use
     # the 2020 layout or a plain folder sync on the old tree. The root folder
     # path changes only when select_root_folder loads a tree.
-    previous = connect_state.capture_connection(THIS_DUCKYPAD, dp_root_folder_display.get())
+    previous = connect_state.capture_connection(APP_STATE.device, dp_root_folder_display.get())
     connected = False
     try:
         connected = _connect_and_load()
@@ -615,7 +623,7 @@ def _load_pro(user_selected_dp: dict) -> bool:
         return False
     if not select_root_folder(duckypad_drive_path, is_dir_for_dp24=True):
         return False
-    THIS_DUCKYPAD.connection_type = THIS_DUCKYPAD.usbmsc
+    APP_STATE.device.connection_type = APP_STATE.device.usbmsc
     return True
 
 
@@ -626,13 +634,13 @@ def _load_dp20(user_selected_dp: dict) -> bool:
         return False
     if not select_root_folder(hid_dump_path, is_dir_for_dp24=False):
         return False
-    THIS_DUCKYPAD.connection_type = THIS_DUCKYPAD.hidmsg
+    APP_STATE.device.connection_type = APP_STATE.device.hidmsg
     return True
 
 
 def _connect_and_load() -> bool:
-    THIS_DUCKYPAD.device_type = THIS_DUCKYPAD.unknown
-    THIS_DUCKYPAD.connection_type = THIS_DUCKYPAD.local_dir
+    APP_STATE.device.device_type = APP_STATE.device.unknown
+    APP_STATE.device.connection_type = APP_STATE.device.local_dir
     all_dp_info_list = hid_op.scan_duckypads()
     if all_dp_info_list is None:
         return _scan_failed_fallback()
@@ -645,8 +653,8 @@ def _connect_and_load() -> bool:
     if dpp_is_fw_compatible(user_selected_dp) is False:
         return False
     
-    THIS_DUCKYPAD.device_type = user_selected_dp['dp_model']
-    THIS_DUCKYPAD.info_dict = user_selected_dp
+    APP_STATE.device.device_type = user_selected_dp['dp_model']
+    APP_STATE.device.info_dict = user_selected_dp
     ui_reset()
 
     duckypad_sync_rtc(user_selected_dp['hid_path'])
@@ -659,7 +667,7 @@ def _connect_and_load() -> bool:
     else:
         connected = False
     if connected:
-        print(THIS_DUCKYPAD)
+        console.info('%s', APP_STATE.device)
     return connected
 
 def enable_buttons():
@@ -684,64 +692,63 @@ def enable_buttons():
     edit_header_button.config(state=NORMAL)
 
 def profile_shift_up():
-    global profile_list
     selection = profile_lstbox.curselection()
     if len(selection) <= 0 or selection[0] == 0:
         return
     source = selection[0]
     destination = selection[0] - 1
-    profile_list[destination], profile_list[source] = profile_list[source], profile_list[destination]
+    APP_STATE.profiles[destination], APP_STATE.profiles[source] = APP_STATE.profiles[source], APP_STATE.profiles[destination]
     update_profile_display()
-    profile_lstbox.selection_clear(0, len(profile_list))
+    profile_lstbox.selection_clear(0, len(APP_STATE.profiles))
     profile_lstbox.selection_set(destination)
     update_profile_display()
 
 def profile_shift_down():
-    global profile_list
     selection = profile_lstbox.curselection()
-    if len(selection) <= 0 or selection[0] == len(profile_list) - 1:
+    if len(selection) <= 0 or selection[0] == len(APP_STATE.profiles) - 1:
         return
     source = selection[0]
     destination = selection[0] + 1
-    profile_list[destination], profile_list[source] = profile_list[source], profile_list[destination]
+    APP_STATE.profiles[destination], APP_STATE.profiles[source] = APP_STATE.profiles[source], APP_STATE.profiles[destination]
     update_profile_display()
-    profile_lstbox.selection_clear(0, len(profile_list))
+    profile_lstbox.selection_clear(0, len(APP_STATE.profiles))
     profile_lstbox.selection_set(destination)
     update_profile_display()
 
 def update_profile_display():
     global selected_key
-    profile_var.set([' '+x.name for x in profile_list]) # update profile listbox
+    # Variable.set is StringVar.set; a list becomes a Tcl list for the listbox, as before.
+    Variable.set(profile_var, [' ' + cast('str', x.name) for x in APP_STATE.profiles])  # update profile listbox
     if len(profile_lstbox.curselection()) <= 0:
         return
     index = profile_lstbox.curselection()[0]
-    bg_color_hex = rgb_to_hex(profile_list[index].bg_color)
+    bg_color_hex = rgb_to_hex(APP_STATE.profiles[index].bg_color)
     bg_color_button.config(background=bg_color_hex)
     profile_lstbox.place(x=scaled_size(32), y=scaled_size(5), width=scaled_size(182), height=scaled_size(270))
 
-    if profile_list[index].kd_color is None:
+    if APP_STATE.profiles[index].kd_color is None:
         keydown_color_checkbox.deselect()
         kd_color_button.config(background=default_button_color)
     else:
         keydown_color_checkbox.select()
-        kd_color_button.config(background=rgb_to_hex(profile_list[index].kd_color))
+        kd_color_button.config(background=rgb_to_hex(APP_STATE.profiles[index].kd_color))
 
-    if profile_list[index].dim_unused:
+    if APP_STATE.profiles[index].dim_unused:
         dim_unused_keys_checkbox.select()
     else:
         dim_unused_keys_checkbox.deselect()
 
-    if profile_list[index].is_landscape:
+    if APP_STATE.profiles[index].is_landscape:
         rotate_keys_checkbox.select()
     else:
         rotate_keys_checkbox.deselect()
 
-    if profile_list[index].is_upper_re_halfstep:
+    if APP_STATE.profiles[index].is_upper_re_halfstep:
         half_step_upper_checkbox.select()
     else:
         half_step_upper_checkbox.deselect()
 
-    if profile_list[index].is_lower_re_halfstep:
+    if APP_STATE.profiles[index].is_lower_re_halfstep:
         half_step_lower_checkbox.select()
     else:
         half_step_lower_checkbox.deselect()
@@ -764,34 +771,33 @@ def update_key_button_appearances(profile_index):
         for x in range(MECH_OBSW_COUNT):
             key_button_list[x].config(background=default_button_color, text='')
         return
-    if profile_list[profile_index].is_landscape:
+    if APP_STATE.profiles[profile_index].is_landscape:
         place_obsw_buttons_landscape()
     else:
         place_obsw_buttons_portrait()
-    for key_index, item in enumerate(profile_list[profile_index].keylist):
+    for key_index, item in enumerate(APP_STATE.profiles[profile_index].keylist):
         if item is not None:
             this_color = None
             if item.color is not None:
                 key_button_list[key_index].config(background=rgb_to_hex(item.color))
                 this_color = item.color
             else:
-                key_button_list[key_index].config(background=rgb_to_hex(profile_list[profile_index].bg_color))
-                this_color = profile_list[profile_index].bg_color
+                key_button_list[key_index].config(background=rgb_to_hex(APP_STATE.profiles[profile_index].bg_color))
+                this_color = APP_STATE.profiles[profile_index].bg_color
             this_key_name = ui_text.key_button_text(item.name, item.name_line2)
             if is_rotary_encoder_button(key_index):
                 this_key_name = item.name
             key_button_list[key_index].config(text=this_key_name, foreground=ui_text.adapt_color(this_color))
-        elif item is None and profile_list[profile_index].dim_unused is False:
-            key_button_list[key_index].config(text='', background=rgb_to_hex(profile_list[profile_index].bg_color))
-        elif item is None and profile_list[profile_index].dim_unused:
+        elif item is None and APP_STATE.profiles[profile_index].dim_unused is False:
+            key_button_list[key_index].config(text='', background=rgb_to_hex(APP_STATE.profiles[profile_index].bg_color))
+        elif item is None and APP_STATE.profiles[profile_index].dim_unused:
             key_button_list[key_index].config(background=default_button_color, text='')
 
 def dim_unused_keys_click():
-    global profile_list
     selection = profile_lstbox.curselection()
     if len(selection) <= 0:
         return
-    profile_list[selection[0]].dim_unused = bool(dim_unused_keys_checkbox_var.get())
+    APP_STATE.profiles[selection[0]].dim_unused = bool(dim_unused_keys_checkbox_var.get())
     update_profile_display()
 
 def on_profile_lstbox_select(event):
@@ -805,38 +811,35 @@ def on_profile_lstbox_select(event):
     update_profile_display()
 
 def bg_color_click(event):
-    global profile_list
     global last_rgb
     selection = profile_lstbox.curselection()
     if len(selection) <= 0:
         return
-    result = askcolor(color=profile_list[selection[0]].bg_color, title="Background color for " + profile_list[selection[0]].name + " profile")[0]
+    result = askcolor(color=APP_STATE.profiles[selection[0]].bg_color, title='Background color for ' + APP_STATE.profiles[selection[0]].name + ' profile')[0]
     if result is None:
         return
     last_rgb = result
-    profile_list[selection[0]].bg_color = result
+    APP_STATE.profiles[selection[0]].bg_color = result
     update_profile_display()
 
 def kd_color_click(event):
-    global profile_list
     selection = profile_lstbox.curselection()
     if len(selection) <= 0 or kd_color_var.get() == 0:
         return
-    result = askcolor(color=profile_list[selection[0]].kd_color, title="Activation color for " + profile_list[selection[0]].name + " profile")[0]
+    result = askcolor(color=APP_STATE.profiles[selection[0]].kd_color, title='Activation color for ' + APP_STATE.profiles[selection[0]].name + ' profile')[0]
     if result is None:
         return
-    profile_list[selection[0]].kd_color = result
+    APP_STATE.profiles[selection[0]].kd_color = result
     update_profile_display()
 
 def profile_add_click():
-    global profile_list
-    if len(profile_list) >= duck_objs.MAX_PROFILE_COUNT:
+    if len(APP_STATE.profiles) >= duck_objs.MAX_PROFILE_COUNT:
         return
     answer = simpledialog.askstring("Input", "New profile name?", parent=profiles_lf)
     if answer is None:
         return
 
-    insert_point = len(profile_list)
+    insert_point = len(APP_STATE.profiles)
     try:
         insert_point = profile_lstbox.curselection()[0] + 1
     except Exception as e:
@@ -845,62 +848,59 @@ def profile_add_click():
 
     answer = clean_input(answer, MAX_PROFILE_NAME_LEN)
 
-    if len(answer) <= 0:# or answer in [x.name for x in profile_list]:
+    if len(answer) <= 0:# or answer in [x.name for x in APP_STATE.profiles]:
         return
 
     new_profile = duck_objs.dp_profile()
     new_profile.name = answer
-    profile_list.insert(insert_point, new_profile)
+    APP_STATE.profiles.insert(insert_point, new_profile)
     update_profile_display()
-    profile_lstbox.selection_clear(0, len(profile_list))
+    profile_lstbox.selection_clear(0, len(APP_STATE.profiles))
     profile_lstbox.selection_set(insert_point)
     update_profile_display()
 
 def profile_remove_click():
-    global profile_list
     selection = profile_lstbox.curselection()
     if len(selection) <= 0:
         return
-    profile_list.pop(selection[0])
+    APP_STATE.profiles.pop(selection[0])
     update_profile_display()
-    profile_lstbox.selection_clear(0, len(profile_list))
+    profile_lstbox.selection_clear(0, len(APP_STATE.profiles))
     profile_lstbox.selection_set(selection[0])
     update_profile_display()
-    if len(profile_list) <= 0 or len(profile_lstbox.curselection()) <= 0:
+    if len(APP_STATE.profiles) <= 0 or len(profile_lstbox.curselection()) <= 0:
         update_key_button_appearances(None)
         reset_key_button_relief()
 
 def profile_dupe_click():
-    global profile_list
     selection = profile_lstbox.curselection()
     if len(selection) <= 0:
         return
-    answer = simpledialog.askstring("Input", "New name?", parent=profiles_lf, initialvalue=profile_list[selection[0]].name)
+    answer = simpledialog.askstring('Input', 'New name?', parent=profiles_lf, initialvalue=APP_STATE.profiles[selection[0]].name)
     if answer is None:
         return
     answer = clean_input(answer, MAX_PROFILE_NAME_LEN)
-    if len(answer) <= 0: # or answer in [x.name for x in profile_list]:
+    if len(answer) <= 0: # or answer in [x.name for x in APP_STATE.profiles]:
         return
-    new_profile = copy.deepcopy(profile_list[selection[0]])
+    new_profile = copy.deepcopy(APP_STATE.profiles[selection[0]])
     new_profile.name = answer
-    profile_list.insert(selection[0] + 1, new_profile)
+    APP_STATE.profiles.insert(selection[0] + 1, new_profile)
     update_profile_display()
-    profile_lstbox.selection_clear(0, len(profile_list))
+    profile_lstbox.selection_clear(0, len(APP_STATE.profiles))
     profile_lstbox.selection_set(selection[0] + 1)
     update_profile_display()
 
 def profile_rename_click():
-    global profile_list
     selection = profile_lstbox.curselection()
     if len(selection) <= 0:
         return
-    answer = simpledialog.askstring("Input", "New name?", parent=profiles_lf, initialvalue=profile_list[selection[0]].name)
+    answer = simpledialog.askstring('Input', 'New name?', parent=profiles_lf, initialvalue=APP_STATE.profiles[selection[0]].name)
     if answer is None:
         return
     answer = clean_input(answer, MAX_PROFILE_NAME_LEN)
-    if len(answer) <= 0 or answer in [x.name for x in profile_list]:
+    if len(answer) <= 0 or answer in [x.name for x in APP_STATE.profiles]:
         return
-    profile_list[selection[0]].name = answer
+    APP_STATE.profiles[selection[0]].name = answer
     update_profile_display()
 
 def _show_save_status(message: str) -> None:
@@ -912,7 +912,7 @@ SAVE_HOOKS = SaveHooks(status=_show_save_status, after_mkdir=lambda: time.sleep(
 
 def save_everything(save_path: str, dp_obj: dp_type) -> bool:
     try:
-        compile_service.compile_all_scripts(profile_list, this_global_setting)
+        compile_service.compile_all_scripts(APP_STATE.profiles, APP_STATE.settings)
     except CompileError as e:
         messagebox.showerror('Error', str(e))
         return False
@@ -920,7 +920,7 @@ def save_everything(save_path: str, dp_obj: dp_type) -> bool:
     root.update()
     target = SaveTarget(save_path=save_path, device_type=dp_obj.device_type)
     try:
-        profile_store.write_profile_tree(profile_list, this_global_setting, target, SAVE_HOOKS)
+        profile_store.write_profile_tree(APP_STATE.profiles, APP_STATE.settings, target, SAVE_HOOKS)
     except SaveError as e:
         messagebox.showerror('Error', str(e))
         dp_root_folder_display.set('Save FAILED!')
@@ -928,11 +928,11 @@ def save_everything(save_path: str, dp_obj: dp_type) -> bool:
     return True
 
 def make_backup_dir_name() -> str:
-    return profile_store.make_backup_dir_name(THIS_DUCKYPAD.device_type, datetime.now().astimezone())
+    return profile_store.make_backup_dir_name(APP_STATE.device.device_type, datetime.now().astimezone())
 
 def show_skipped_notice_once() -> None:
     """B4: tell the user once per load which skipped items Save keeps on the device."""
-    notice = skipped_on_load.take_notice()
+    notice = APP_STATE.skipped_on_load.take_notice()
     if notice:
         messagebox.showwarning(load_notice.NOTICE_TITLE, notice)
 
@@ -941,7 +941,7 @@ def confirm_profile_deletes(plan: file_sync.SyncPlan) -> bool:
     changes = profile_delete_confirm.profile_changes(plan.ops, plan.model_root)
     if not changes.needs_confirm:
         return True
-    target = profile_delete_confirm.target_name(THIS_DUCKYPAD)
+    target = profile_delete_confirm.target_name(APP_STATE.device)
     text = profile_delete_confirm.confirm_delete_text(changes, target)
     # No is the default button: Enter must not delete profiles.
     answer = messagebox.askyesno(profile_delete_confirm.CONFIRM_TITLE, text, icon=messagebox.WARNING, default=messagebox.NO)
@@ -950,22 +950,22 @@ def confirm_profile_deletes(plan: file_sync.SyncPlan) -> bool:
 def ask_stale_key_files(plan: file_sync.SyncPlan, protected: frozenset[str]) -> frozenset[str]:
     """B4: ask whether to delete old key files the model would revive for a reassigned key; the paths to delete."""
     stale = stale_key_files.find_stale(protected, plan.device_root, plan.model_root)
-    stale = tuple(item for item in stale if item.path not in skipped_on_load.kept)
+    stale = tuple(item for item in stale if item.path not in APP_STATE.skipped_on_load.kept)
     if not stale:
         return frozenset()
     paths = frozenset(item.path for item in stale)
-    text = stale_key_files.stale_question_text(stale, profile_delete_confirm.target_name(THIS_DUCKYPAD))
+    text = stale_key_files.stale_question_text(stale, profile_delete_confirm.target_name(APP_STATE.device))
     # No is the default button: Enter must not delete files.
     if messagebox.askyesno(stale_key_files.STALE_TITLE, text, icon=messagebox.WARNING, default=messagebox.NO):
         return paths
-    skipped_on_load.keep(paths)
+    APP_STATE.skipped_on_load.keep(paths)
     return frozenset()
 
 def back_up_device(plan: file_sync.SyncPlan) -> bool:
     """Guardrail: copy the device's current tree next to the new backup; False (after a dialog) when that fails."""
     dp_root_folder_display.set(device_backup.BACKUP_STATUS)
     root.update()
-    target = profile_delete_confirm.target_name(THIS_DUCKYPAD)
+    target = profile_delete_confirm.target_name(APP_STATE.device)
     try:
         destination = device_backup.free_device_backup_path(plan.model_root)
         device_backup.back_up_device_tree(plan.device_root, destination, target)
@@ -977,16 +977,16 @@ def back_up_device(plan: file_sync.SyncPlan) -> bool:
 
 def save_click():
     this_backup_path = os.path.join(backup_path, make_backup_dir_name())
-    if save_everything(this_backup_path, THIS_DUCKYPAD) is False:
+    if save_everything(this_backup_path, APP_STATE.device) is False:
         messagebox.showerror("Error", "Backup save failed")
         return
     show_skipped_notice_once()
     # B4: paths the load left out are never deleted by the sync.
-    protected = skipped_on_load.report.protected_paths
+    protected = APP_STATE.skipped_on_load.report.protected_paths
     try:
-        if os.path.isdir(dp_root_folder_path) is False:
-            put_duckypad_in_msc_mode_and_get_drive_path(THIS_DUCKYPAD.info_dict)
-        plan = file_sync.plan_sync(dp_root_folder_path, this_backup_path, protected)
+        if not (APP_STATE.root_path and Path(APP_STATE.root_path).is_dir()):
+            put_duckypad_in_msc_mode_and_get_drive_path(APP_STATE.device.info_dict)
+        plan = file_sync.plan_sync(APP_STATE.root_path, this_backup_path, protected)
         # No keeps the new backup and the edits in the app; nothing reaches the device.
         if not confirm_profile_deletes(plan):
             dp_root_folder_display.set('Save cancelled')
@@ -995,21 +995,21 @@ def save_click():
         deleting = ask_stale_key_files(plan, protected)
         if deleting:
             protected = stale_key_files.release(protected, deleting, plan.device_root)
-            plan = file_sync.plan_sync(dp_root_folder_path, this_backup_path, protected)
+            plan = file_sync.plan_sync(APP_STATE.root_path, this_backup_path, protected)
         # Nothing reaches the device unless its current tree is copied to app data first.
         if not back_up_device(plan):
             return
-        file_sync.apply_sync(plan, THIS_DUCKYPAD, show_device_progress)
+        file_sync.apply_sync(plan, APP_STATE.device, show_device_progress)
         # The device now holds the model's version of any skipped file the sync
         # wrote over, so a later Save may delete it like any model file.
-        skipped_on_load.synced(this_backup_path, deleting)
-        if THIS_DUCKYPAD.connection_type == THIS_DUCKYPAD.usbmsc:
+        APP_STATE.skipped_on_load.synced(this_backup_path, deleting)
+        if APP_STATE.device.connection_type == APP_STATE.device.usbmsc:
             dp_root_folder_display.set("Ejecting...")
             root.update()
-            hid_op.eject_drive(dp_root_folder_path)
-            hid_op.duckypad_hid_sw_reset(THIS_DUCKYPAD.info_dict)
-        elif THIS_DUCKYPAD.connection_type == THIS_DUCKYPAD.hidmsg:
-            hid_op.duckypad_hid_sw_reset(THIS_DUCKYPAD.info_dict)
+            hid_op.eject_drive(APP_STATE.root_path)
+            hid_op.duckypad_hid_sw_reset(cast('dict', APP_STATE.device.info_dict))  # set by Connect
+        elif APP_STATE.device.connection_type == APP_STATE.device.hidmsg:
+            hid_op.duckypad_hid_sw_reset(cast('dict', APP_STATE.device.info_dict))  # set by Connect
             # The card keeps the protected paths, so the mirror keeps them too.
             file_sync.refresh_hid_mirror(hid_dump_path, this_backup_path, protected)
         dp_root_folder_display.set("Done!")
@@ -1039,10 +1039,6 @@ root = Tk()
 root.title("duckyPad Configurator v" + THIS_VERSION_NUMBER)
 root.geometry(str(MAIN_WINDOW_WIDTH) + "x" + str(MAIN_WINDOW_HEIGHT))
 root.resizable(width=FALSE, height=FALSE)
-profile_list = []
-# B4: what the last load left out on disk, and whether Save has told the user yet.
-skipped_on_load = load_notice.SkippedOnLoad()
-
 on_press_release_rb_var = IntVar()
 on_press_release_rb_var.set(0)
 
@@ -1064,7 +1060,7 @@ def key_button_click(button_widget):
     button_widget.config(borderwidth=this_borderwidth, relief='sunken')
     key_name_textbox.delete('1.0', 'end')
     on_press_release_rb_var.set(0)
-    thissss_key = profile_list[profile_index].keylist[selected_key]
+    thissss_key = APP_STATE.profiles[profile_index].keylist[selected_key]
     if thissss_key is not None:
         scripts_lf.place(x=scaled_size(750), y=scaled_size(50))
         empty_script_label.place_forget()
@@ -1120,12 +1116,11 @@ def halfstep_checkbox_click():
     if len(profile_lstbox.curselection()) <= 0:
         return
     profile_index = profile_lstbox.curselection()[0]
-    profile_list[profile_index].is_upper_re_halfstep = bool(half_step_upper_checkbox_var.get())
-    profile_list[profile_index].is_lower_re_halfstep = bool(half_step_lower_checkbox_var.get())
+    APP_STATE.profiles[profile_index].is_upper_re_halfstep = bool(half_step_upper_checkbox_var.get())
+    APP_STATE.profiles[profile_index].is_lower_re_halfstep = bool(half_step_lower_checkbox_var.get())
 
 # ------------- Folder select -------------
 dp_root_folder_display = StringVar()
-dp_root_folder_path= ''
 dp_root_folder_display.set(INVALID_ROOT_FOLDER_STRING)
 
 root_folder_lf = LabelFrame(root, text="Dashboard", width=scaled_size(1050), height=HEIGHT_ROOT_FOLDER_LF)
@@ -1163,7 +1158,7 @@ def update_header_button_color(btn_widget, setting_obj):
 def stdlib_fetch_click():
     fetch_result = ds_stdlib.fetch_update(ext_lib_path, force_fetch=True)
     result_string = f"Fetch result: {fetch_result.name}\n\nSee fetched file?"
-    this_global_setting.stdlib_line_list = ds_stdlib.get_latest_stdlib_lines(ext_lib_path)
+    APP_STATE.settings.stdlib_line_list = ds_stdlib.get_latest_stdlib_lines(ext_lib_path)
     if messagebox.askyesno("Info", result_string):
         open_directory_in_file_browser(ext_lib_path)
 
@@ -1288,7 +1283,7 @@ def edit_header_button_click(global_setting_obj):
     root.wait_window(header_edit_window)
     update_header_button_color(edit_header_button, global_setting_obj)
 
-edit_header_button = Button(root_folder_lf, text=edit_header_button_name, command=lambda: edit_header_button_click(this_global_setting), state=DISABLED)
+edit_header_button = Button(root_folder_lf, text=edit_header_button_name, command=lambda: edit_header_button_click(APP_STATE.settings), state=DISABLED)
 edit_header_button.place(x=scaled_size(770+170), y=0, width=scaled_size(100), height=scaled_size(25))
 
 # ------------- Profiles frame -------------
@@ -1351,14 +1346,13 @@ half_step_lower_checkbox = Checkbutton(profiles_lf, text="Lower", variable=half_
 half_step_lower_checkbox.place(x=scaled_size(170), y=scaled_size(425))
 
 def kd_color_checkbox_click():
-    global profile_list
     selection = profile_lstbox.curselection()
     if len(selection) <= 0:
         return
     if kd_color_var.get():
-        profile_list[selection[0]].kd_color = last_rgb
+        APP_STATE.profiles[selection[0]].kd_color = last_rgb
     else:
-        profile_list[selection[0]].kd_color = None
+        APP_STATE.profiles[selection[0]].kd_color = None
     update_profile_display()
 
 kd_color_var = IntVar()
@@ -1393,11 +1387,10 @@ keys_lf.place(x=profiles_lf.winfo_x() + profiles_lf.winfo_width() + PADDING, y=p
 root.update()
 
 def rotate_keys_click():
-    global profile_list
     selection = profile_lstbox.curselection()
     if len(selection) <= 0:
         return
-    profile_list[selection[0]].is_landscape = bool(is_in_landscape_var.get())
+    APP_STATE.profiles[selection[0]].is_landscape = bool(is_in_landscape_var.get())
     update_key_button_appearances(selection[0])
     if(is_key_selected()):
         key_button_click(key_button_list[selected_key])
@@ -1430,7 +1423,7 @@ def button_drag_start(event):
     profile_index = profile_lstbox.curselection()[0]
     drag_source_button_index = key_button_list.index(event.widget)
     # if empty button
-    if profile_list[profile_index].keylist[drag_source_button_index] is None:
+    if APP_STATE.profiles[profile_index].keylist[drag_source_button_index] is None:
         drag_source_button_index = None
         drag_destination_button_index = None
         return
@@ -1454,7 +1447,7 @@ def update_keylist_index():
     if len(profile_lstbox.curselection()) <= 0:
         return
     profile_index = profile_lstbox.curselection()[0]
-    for index, item in enumerate(profile_list[profile_index].keylist):
+    for index, item in enumerate(APP_STATE.profiles[profile_index].keylist):
         if item is not None:
             item.index = index + 1
 
@@ -1472,7 +1465,7 @@ def button_drag_release(event):
     update_key_button_appearances(profile_index)
     reset_key_button_relief()
     if drag_source_button_index is not None and drag_destination_button_index is not None:
-        profile_list[profile_index].keylist[drag_destination_button_index], profile_list[profile_index].keylist[drag_source_button_index] = profile_list[profile_index].keylist[drag_source_button_index], profile_list[profile_index].keylist[drag_destination_button_index]
+        APP_STATE.profiles[profile_index].keylist[drag_destination_button_index], APP_STATE.profiles[profile_index].keylist[drag_source_button_index] = APP_STATE.profiles[profile_index].keylist[drag_source_button_index], APP_STATE.profiles[profile_index].keylist[drag_destination_button_index]
         update_profile_display()
         update_keylist_index()
     if drag_source_button_index is not None and drag_destination_button_index is None:
@@ -1528,7 +1521,7 @@ key_button_list = [make_key_slot(keys_lf) for _ in SLOT_ORDER.grid]
 check_slot_count(SLOT_ORDER.grid)
 
 def update_keyname_info_string(info_string):
-    if THIS_DUCKYPAD.device_type == THIS_DUCKYPAD.dp20:
+    if APP_STATE.device.device_type == APP_STATE.device.dp20:
         key_char_limit_label.config(text=key_char_limit_dp20)
     else:
         key_char_limit_label.config(text=info_string)
@@ -1586,14 +1579,14 @@ def key_rename_click():
     keyname_line1, keyname_line2 = ui_text.clean_key_name_2lines(key_name_textbox.get('1.0', END))
     if len(keyname_line1) == 0:
         return
-    if profile_list[profile_index].keylist[selected_key] is not None:
-        profile_list[profile_index].keylist[selected_key].name = keyname_line1
-        profile_list[profile_index].keylist[selected_key].name_line2 = keyname_line2
+    if APP_STATE.profiles[profile_index].keylist[selected_key] is not None:
+        APP_STATE.profiles[profile_index].keylist[selected_key].name = keyname_line1
+        APP_STATE.profiles[profile_index].keylist[selected_key].name_line2 = keyname_line2
     else:
         new_key = duck_objs.dp_key()
         new_key.name = keyname_line1
         new_key.name_line2 = keyname_line2
-        profile_list[profile_index].keylist[selected_key] = new_key
+        APP_STATE.profiles[profile_index].keylist[selected_key] = new_key
         update_keylist_index()
         key_button_click(key_button_list[selected_key])
     update_key_button_appearances(profile_index)
@@ -1602,7 +1595,7 @@ def key_remove_click():
     if is_key_selected() == False:
         return
     profile_index = profile_lstbox.curselection()[0]
-    profile_list[profile_index].keylist[selected_key] = None
+    APP_STATE.profiles[profile_index].keylist[selected_key] = None
     update_key_button_appearances(profile_index)
     key_button_click(key_button_list[selected_key])
 
@@ -1621,14 +1614,14 @@ def key_color_button_click(event):
     if is_key_selected() == False:
         return
     profile_index = profile_lstbox.curselection()[0]
-    if profile_list[profile_index].keylist[selected_key] is not None:
+    if APP_STATE.profiles[profile_index].keylist[selected_key] is not None:
         # Color picker should have an initial colour set in colour picker
-        initial_color = profile_list[profile_index].keylist[selected_key].color if profile_list[profile_index].keylist[selected_key].color is not None else profile_list[profile_index].bg_color
-        result = askcolor(color=initial_color, title="Key color for " + profile_list[profile_index].keylist[selected_key].name)[0]
+        initial_color = APP_STATE.profiles[profile_index].keylist[selected_key].color if APP_STATE.profiles[profile_index].keylist[selected_key].color is not None else APP_STATE.profiles[profile_index].bg_color
+        result = askcolor(color=initial_color, title='Key color for ' + APP_STATE.profiles[profile_index].keylist[selected_key].name)[0]
         if result is None:
             return
         last_rgb = result
-        profile_list[profile_index].keylist[selected_key].color = result
+        APP_STATE.profiles[profile_index].keylist[selected_key].color = result
     update_key_button_appearances(profile_index)
     key_button_click(key_button_list[selected_key])
 
@@ -1636,12 +1629,12 @@ def custom_key_color_click():
     if is_key_selected() == False:
         return
     profile_index = profile_lstbox.curselection()[0]
-    if profile_list[profile_index].keylist[selected_key] is None:
+    if APP_STATE.profiles[profile_index].keylist[selected_key] is None:
         return
     if key_color_type_var.get():
-        profile_list[profile_index].keylist[selected_key].color = last_rgb
+        APP_STATE.profiles[profile_index].keylist[selected_key].color = last_rgb
     else:
-        profile_list[profile_index].keylist[selected_key].color = None
+        APP_STATE.profiles[profile_index].keylist[selected_key].color = None
     update_key_button_appearances(profile_index)
     key_button_click(key_button_list[selected_key])
 
@@ -1649,19 +1642,19 @@ def allow_abort_click():
     if is_key_selected() == False:
         return
     profile_index = profile_lstbox.curselection()[0]
-    if profile_list[profile_index].keylist[selected_key] is None:
+    if APP_STATE.profiles[profile_index].keylist[selected_key] is None:
         return
-    profile_list[profile_index].keylist[selected_key].allow_abort = allow_abort_var.get()
-    print(profile_list[profile_index].keylist[selected_key].allow_abort)
+    APP_STATE.profiles[profile_index].keylist[selected_key].allow_abort = allow_abort_var.get()
+    console.info('%s', APP_STATE.profiles[profile_index].keylist[selected_key].allow_abort)
 
 def dont_repeat_click():
     if is_key_selected() == False:
         return
     profile_index = profile_lstbox.curselection()[0]
-    if profile_list[profile_index].keylist[selected_key] is None:
+    if APP_STATE.profiles[profile_index].keylist[selected_key] is None:
         return
-    profile_list[profile_index].keylist[selected_key].dont_repeat = dont_repeat_var.get()
-    print(profile_list[profile_index].keylist[selected_key].dont_repeat)
+    APP_STATE.profiles[profile_index].keylist[selected_key].dont_repeat = dont_repeat_var.get()
+    console.info('%s', APP_STATE.profiles[profile_index].keylist[selected_key].dont_repeat)
 
 key_color_type_var = IntVar()
 custom_key_color_checkbox = Checkbutton(name_editor_lf, text="Custom Key Color", variable=key_color_type_var, command=custom_key_color_click, state=DISABLED)
@@ -1694,7 +1687,7 @@ def script_textbox_modified():
         return
     last_textbox_edit = time.time()
     profile_index = profile_lstbox.curselection()[0]
-    thissss_key = profile_list[profile_index].keylist[selected_key]
+    thissss_key = APP_STATE.profiles[profile_index].keylist[selected_key]
     if thissss_key is None:
         return
     if len(thissss_key.script_on_release) > 1:
@@ -1725,25 +1718,25 @@ add_right_click_menu(script_textbox)
 
 def on_press_rb_click():
     profile_index = profile_lstbox.curselection()[0]
-    if profile_list[profile_index].keylist[selected_key] is None:
+    if APP_STATE.profiles[profile_index].keylist[selected_key] is None:
         return
     script_textbox.delete(1.0, 'end')
     # script_textbox.tag_remove("error", '1.0', 'end')
-    script_textbox.insert(1.0, profile_list[profile_index].keylist[selected_key].script.lstrip(" \t").rstrip('\r\n'))
+    script_textbox.insert(1.0, APP_STATE.profiles[profile_index].keylist[selected_key].script.lstrip(' \t').rstrip('\r\n'))
 
 is_onrelease_warning_shown = 0
 
 def on_release_rb_click():
     global is_onrelease_warning_shown
     profile_index = profile_lstbox.curselection()[0]
-    if profile_list[profile_index].keylist[selected_key] is None:
+    if APP_STATE.profiles[profile_index].keylist[selected_key] is None:
         return
     if is_onrelease_warning_shown == 0:
         messagebox.showinfo("howdy!", "For advanced users only!\n\nLeave blank if unsure\n\nRead guide for more info")
         is_onrelease_warning_shown = 1
     script_textbox.delete(1.0, 'end')
     # script_textbox.tag_remove("error", '1.0', 'end')
-    script_textbox.insert(1.0, profile_list[profile_index].keylist[selected_key].script_on_release.lstrip(" \t").rstrip('\r\n'))
+    script_textbox.insert(1.0, APP_STATE.profiles[profile_index].keylist[selected_key].script_on_release.lstrip(' \t').rstrip('\r\n'))
 
 on_press_rb = Radiobutton(scripts_lf, text="On Press", variable=on_press_release_rb_var, value=0, command=on_press_rb_click)
 on_press_rb.place(x=scaled_size(50), y=scaled_size(20))
@@ -1757,15 +1750,15 @@ def check_syntax(force=False):
     if is_key_selected() == False:
         return
     profile_index = profile_lstbox.curselection()[0]
-    if profile_list[profile_index].keylist[selected_key] is None:
+    if APP_STATE.profiles[profile_index].keylist[selected_key] is None:
         return
-    program_listing = profile_list[profile_index].keylist[selected_key].script.split('\n')
+    program_listing = APP_STATE.profiles[profile_index].keylist[selected_key].script.split('\n')
     if on_press_release_rb_var.get() == 1:
-        program_listing = profile_list[profile_index].keylist[selected_key].script_on_release.split('\n')
+        program_listing = APP_STATE.profiles[profile_index].keylist[selected_key].script_on_release.split('\n')
     if force is False and program_listing == last_check_syntax_listing:
         # print("check_syntax: same")
         return
-    import_to_lineobj_dict = compile_service.build_import_dict(this_global_setting)
+    import_to_lineobj_dict = compile_service.build_import_dict(APP_STATE.settings)
     last_check_syntax_listing = program_listing.copy()
     ds_line_obj_list = make_list_of_ds_line_obj_from_str_listing(program_listing)
     comp_result = dsvm_make_bytecode.make_dsb_no_exception(ds_line_obj_list, import_name_to_line_obj_dict=import_to_lineobj_dict)
@@ -1800,7 +1793,6 @@ dp_fw_update_label = Label(master=updates_lf, text="Firmware: Unknown")
 dp_fw_update_label.place(x=scaled_size(5), y=scaled_size(25))
 
 def import_profile_click():
-    global profile_list
     messagebox.showinfo("Import", "Select a duckyPad_Profile.zip file")
     file_path = filedialog.askopenfilename(title="Select a file")
     if file_path == '':
@@ -1810,7 +1802,7 @@ def import_profile_click():
     except ProfileImportError as e:
         messagebox.showerror('Error', str(e))
         return
-    profile_list.append(this_profile)
+    APP_STATE.profiles.append(this_profile)
     update_profile_display()
 
 def save_profile_to_temp_dir(dp_obj):
@@ -1847,11 +1839,12 @@ def export_profile_click():
         temp_dp = dp_type()
         temp_dp.device_type = temp_dp.dp24
         if save_profile_to_temp_dir(temp_dp):
-            profile_transfer.zip_profiles(profile_list, selected_profiles, zip_output_dir)
+            profile_transfer.zip_profiles(APP_STATE.profiles, selected_profiles, zip_output_dir)
             if messagebox.askyesno("Info", "Export Complete!\n\nFeel Free to Share Them!\n\nSee the Files?"):
                 open_directory_in_file_browser(zip_output_dir)
         
-    dp_select_var = StringVar(value=[x.name for x in profile_list])
+    dp_select_var = StringVar()
+    Variable.set(dp_select_var, [x.name for x in APP_STATE.profiles])  # a Tcl list, as StringVar(value=list) did
     dp_select_listbox = Listbox(pf_select_window, listvariable=dp_select_var, height=16, exportselection=1, selectmode='multiple')
     dp_select_listbox.place(x=scaled_size(20), y=scaled_size(40), width=scaled_size(210), height=scaled_size(300))
 
@@ -1948,7 +1941,7 @@ root.update()
 def repeat_func():
     if time.time() - last_textbox_edit >= 0.75:
         check_syntax()
-    update_header_button_color(edit_header_button, this_global_setting)
+    update_header_button_color(edit_header_button, APP_STATE.settings)
     root.after(500, repeat_func)
 
 # Step 7.2: the timer and the event loop start only when run as a program
@@ -1956,13 +1949,6 @@ def repeat_func():
 # test can build the window without entering mainloop.
 if __name__ == '__main__':
     root.after(500, repeat_func)
-
-# THIS_DUCKYPAD.device_type = THIS_DUCKYPAD.dp24
-# select_root_folder("sample_dp24", is_dir_for_dp24=True)
-# edit_header_button_click(this_global_setting)
-# connect_button_click()
-# export_profile_click()
-# import_profile_click()
 
 if __name__ == '__main__':
     root.mainloop()

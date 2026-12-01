@@ -12,7 +12,7 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
 import pytest
-from gui_glue_extract import load_save_click_module, set_globals, skipped_global
+from gui_glue_extract import load_save_click_module, make_app_state, set_globals, skipped_global
 from profile_support import TREES
 
 import file_sync
@@ -86,11 +86,9 @@ def _prepare(tmp_path: Path, gui: SaveGui, connection: str, tree: str) -> Module
         'dp_root_folder_display': gui,
         'file_sync': gui,
         'hid_op': device_calls,
-        'skipped_on_load': skipped,
-        'THIS_DUCKYPAD': _device(connection),
+        'APP_STATE': make_app_state(device=_device(connection), root_path=str(tmp_path), skipped_on_load=skipped),
         'backup_path': str(tmp_path / 'backups'),
         'hid_dump_path': str(tmp_path / 'hid_dump'),
-        'dp_root_folder_path': str(tmp_path),
         'make_backup_dir_name': lambda: next(names),
         'save_everything': lambda path, device: True,
         'show_device_progress': None,

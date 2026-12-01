@@ -1,0 +1,233 @@
+"""Every GUI handler that reads or writes ``APP_STATE`` runs in the real GUI (step 7.5a).
+
+``handler_runner.py`` builds ``src/duckypad_config.py`` once in a subprocess,
+drives each handler through the GUI's own globals with dialogs and the device
+layer stubbed, and writes what each step read back through ``APP_STATE``.
+These tests check those outcomes; they hold no widget-tree goldens, so they
+are the same on every platform. A ``NameError`` or ``AttributeError`` from a
+missed rename stops the runner and fails ``test_runner_finished``.
+
+``test_every_app_state_handler_ran`` scans the GUI source for functions that
+use ``APP_STATE`` and checks that each one ran, so a new handler needs a step.
+"""
+
+import ast
+import json
+import subprocess
+import sys
+from collections.abc import Mapping
+from pathlib import Path
+
+import pytest
+from handler_runner import GUI_SOURCE, STEPS
+
+
+pytestmark = pytest.mark.gui
+
+RUNNER = Path(__file__).resolve().parent / 'handler_runner.py'
+RUN_TIMEOUT_S = 180
+
+_STARTUP = {
+    'device_type': 'unknown',
+    'connection_type': 'unknown',
+    'profiles': [],
+    'root_folder': '',
+    'skipped_paths': 0,
+    'display': '<---- Press to connect',
+}
+_PRO = ['Coding', 'Media', 'Gaming']
+_DP20 = ['Default', 'Photoshop']
+_CARD = {'device_type': 'dp24', 'connection_type': 'local_dir', 'root_folder': 'card', 'skipped_paths': 10}
+
+EXPECTED: Mapping[str, Mapping[str, object]] = {
+    'startup': {**_STARTUP, 'stdlib_loaded': True, 'dialogs': []},
+    'connect_not_found_cancel': {**_STARTUP, 'dialogs': ['askokcancel']},
+    'connect_device_error': {**_STARTUP, 'dialogs': ['showerror']},
+    'connect_local_folder': {
+        'device_type': 'dp20',
+        'connection_type': 'local_dir',
+        'profiles': _DP20,
+        'root_folder': 'dp20_typical',
+        'dp20_key_name_limit': True,
+        'dialogs': ['askokcancel', 'askdirectory', 'askyesno', 'askyesno'],
+    },
+    'connect_dp20': {
+        'device_type': 'dp20',
+        'connection_type': 'hidmsg',
+        'profiles': _DP20,
+        'root_is_hid_dump': True,
+        'dialogs': [],
+    },
+    'connect_pro': {
+        'device_type': 'dp24',
+        'connection_type': 'usbmsc',
+        'profiles': _PRO,
+        'root_folder': 'pro_typical',
+        'encoders_shown': True,
+        'dialogs': [],
+    },
+    'profile_list_edits': {
+        'add': ['Coding', 'New', 'Media', 'Gaming'],
+        'add_selected': 1,
+        'dupe': ['Coding', 'New', 'Dup', 'Media', 'Gaming'],
+        'dupe_selected': 2,
+        'rename': ['Coding', 'New', 'Ren', 'Media', 'Gaming'],
+        'rename_selected': 2,
+        'up': ['Coding', 'Ren', 'New', 'Media', 'Gaming'],
+        'up_selected': 1,
+        'down': ['Coding', 'New', 'Ren', 'Media', 'Gaming'],
+        'down_selected': 2,
+        'remove': ['Coding', 'New', 'Media', 'Gaming'],
+        'remove_selected': 2,
+        'remove_new': _PRO,
+        'dialogs': ['askstring', 'askstring', 'askstring'],
+    },
+    'profile_settings': {
+        'bg_color': [1, 2, 3],
+        'kd_color_before': [255, 255, 255],
+        'kd_color_unchecked': None,
+        # Re-checking uses the last picked colour (the background pick above).
+        'kd_color_rechecked': [1, 2, 3],
+        'kd_color_picked': [4, 5, 6],
+        'dialogs': ['askcolor', 'askcolor'],
+    },
+    'profile_toggles': {
+        'dim_unused': [False, True],
+        'upper_halfstep': [True, False],
+        'lower_halfstep': [True, False],
+        'landscape': [True, False],
+        'dialogs': ['showinfo'],
+    },
+    'key_edits': {
+        'name_before': 'Copy',
+        'name_after': 'Hello',
+        'color_picked': [7, 8, 9],
+        'color_unchecked': None,
+        'allow_abort_before': True,
+        'allow_abort_after': False,
+        'dont_repeat_before': False,
+        'dont_repeat_after': True,
+        'dialogs': ['askcolor'],
+    },
+    'key_scripts': {
+        'script': 'STRING hi\n',
+        'script_on_release': 'STRING bye\n',
+        'release_box_before': 'STRING released',
+        'press_box_after': 'STRING hi',
+        'syntax_checked': True,
+        'dialogs': ['showinfo'],
+    },
+    'key_add_remove': {
+        'empty_before': True,
+        'added_name': 'NewKey',
+        'added_index': 3,
+        'empty_after': True,
+        'dialogs': [],
+    },
+    'drag_key': {
+        'slot5_empty_before': True,
+        'slot0_empty': True,
+        'slot5_name': 'Hello',
+        'slot5_index': 6,
+        'dialogs': [],
+    },
+    'stdlib_fetch': {'stdlib_reloaded': True, 'dialogs': ['askyesno']},
+    'export': {
+        'zips': ['duckyPad_Profile_Coding.zip', 'duckyPad_Profile_Gaming.zip', 'duckyPad_Profile_Media.zip'],
+        'display': 'Done!',
+        'dialogs': ['askdirectory', 'askyesno'],
+    },
+    'import': {'added': 1, 'name': 'Coding', 'renamed_key_kept': 'Hello', 'dialogs': ['showinfo', 'askopenfilename']},
+    'save_local': {
+        **_CARD,
+        'profiles': ['Main', 'Copy2'],
+        'display': 'Done!',
+        'card_has_main': True,
+        'card_has_copy2': True,
+        'skipped_kept': True,
+        # Which model, the new profile's name, then the once-per-load skipped notice (B4).
+        'dialogs': ['askyesno', 'askstring', 'showwarning'],
+    },
+    'save_declined_delete': {
+        **_CARD,
+        'profiles': ['Main'],
+        'display': 'Save cancelled',
+        'card_has_main': True,
+        'card_has_copy2': True,
+        'skipped_kept': True,
+        'dialogs': ['askyesno'],
+    },
+    'save_confirmed_delete': {
+        **_CARD,
+        'profiles': ['Main'],
+        'display': 'Done!',
+        'card_has_main': True,
+        'card_has_copy2': False,
+        'skipped_kept': True,
+        'dialogs': ['askyesno'],
+    },
+    'repeat_func': {'rearmed': [[500, 'repeat_func']], 'dialogs': []},
+}
+
+
+@pytest.fixture(scope='module')
+def run_result(tmp_path_factory: pytest.TempPathFactory) -> tuple[subprocess.CompletedProcess[str], dict[str, object]]:
+    """Run every step once; the runner and the steps' JSON."""
+    base = tmp_path_factory.mktemp('handlers')
+    out = base / 'result.json'
+    work = base / 'work'
+    work.mkdir()
+    result = subprocess.run(
+        [sys.executable, str(RUNNER), str(out), str(work)],
+        capture_output=True,
+        text=True,
+        timeout=RUN_TIMEOUT_S,
+        check=False,
+    )
+    payload = json.loads(out.read_text(encoding='utf-8')) if out.exists() else {}
+    return result, payload
+
+
+def _steps(run_result: tuple[subprocess.CompletedProcess[str], dict[str, object]]) -> dict[str, dict[str, object]]:
+    steps = run_result[1].get('steps', {})
+    assert isinstance(steps, dict)
+    return steps
+
+
+def test_runner_finished(run_result: tuple[subprocess.CompletedProcess[str], dict[str, object]]) -> None:
+    result, _ = run_result
+    assert result.returncode == 0, f'handler runner failed:\n{result.stderr[-6000:]}'
+
+
+def test_every_step_has_expectations() -> None:
+    assert [name for name, _ in STEPS] == list(EXPECTED)
+
+
+@pytest.mark.parametrize('name', list(EXPECTED))
+def test_step_outcome(name: str, run_result: tuple[subprocess.CompletedProcess[str], dict[str, object]]) -> None:
+    steps = _steps(run_result)
+    assert name in steps, f'step {name} did not run:\n{run_result[0].stderr[-6000:]}'
+    observed = steps[name]
+    assert observed['unused_answers'] == [], f'{name} scripted answers no dialog asked for'
+    actual = {key: observed.get(key) for key in EXPECTED[name]}
+    assert actual == dict(EXPECTED[name])
+
+
+def app_state_handlers(source: Path) -> set[str]:
+    """Names of the functions in ``source`` whose body mentions ``APP_STATE``."""
+    tree = ast.parse(source.read_text(encoding='utf-8'))
+    return {
+        node.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+        and any(isinstance(inner, ast.Name) and inner.id == 'APP_STATE' for inner in ast.walk(node))
+    }
+
+
+def test_every_app_state_handler_ran(run_result: tuple[subprocess.CompletedProcess[str], dict[str, object]]) -> None:
+    handlers = app_state_handlers(GUI_SOURCE)
+    assert len(handlers) >= 40, 'the APP_STATE scan found too few handlers; did the source move?'
+    called_names = run_result[1].get('called', [])
+    assert isinstance(called_names, list)
+    called = {str(name) for name in called_names}
+    assert sorted(handlers - called) == []
