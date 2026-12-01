@@ -14,10 +14,13 @@ Dialogs are replaced in the GUI's namespace (``messagebox``, ``filedialog``,
 ``simpledialog``, ``askcolor``): each step scripts the answers it needs, and an
 unscripted question fails the step. The device layer is replaced too
 (``hid_op``, ``dp20_dumpsd``, ``duckypad_sync_rtc``, the firmware gate), with
-stand-ins that only have what Connect needs, so no step can reach a real
+stand-ins that only have what Connect needs (and, for Save, eject and reboot
+stand-ins that raise), so no step can reach a real
 duckyPad. Since step 7.6 Connect is ``connect_flow`` over ports that
 ``duckypad_config.connect_ports`` builds on every click from the GUI's current
-globals, so the replaced names reach it. Fixture trees are only read; every step that saves works on a copy
+globals, so the replaced names reach it; since step 7.7 Save, import and export
+go through ``save_flow`` over the ports ``duckypad_config.save_ports`` builds the
+same way. Fixture trees are only read; every step that saves works on a copy
 under the work dir.
 
 The output holds, per step, the observed model (names, colours, flags read
@@ -43,7 +46,7 @@ from types import FrameType, ModuleType, SimpleNamespace, TracebackType
 from typing import Any
 
 
-__all__ = ['STEPS', 'main']
+__all__ = ['STEPS', 'build_gui', 'main']
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / 'src'
@@ -159,7 +162,7 @@ def _open_root_at(position: str) -> None:
     vars(tkinter)['Tk'] = PositionedTk
 
 
-def _build() -> Namespace:
+def build_gui() -> Namespace:
     os.environ['DUCKYPAD_UI_SCALE'] = '1'
     sys.path.insert(0, str(SRC))
     _install_stubs()
@@ -183,7 +186,12 @@ def _replace_dialogs(g: Namespace, dialogs: Dialogs) -> None:
 
 def _replace_device_layer(g: Namespace) -> None:
     """No step may reach a real duckyPad: the device modules become bare stand-ins."""
-    g['hid_op'] = SimpleNamespace(scan_duckypads=_no_device_scan, get_duckypad_drive=_no_drive)
+    g['hid_op'] = SimpleNamespace(
+        scan_duckypads=_no_device_scan,
+        get_duckypad_drive=_no_drive,
+        eject_drive=_no_device_write,
+        duckypad_hid_sw_reset=_no_device_write,
+    )
     g['dp20_dumpsd'] = SimpleNamespace(dump_sd=_dump_dp20_fixture)
     g['duckypad_sync_rtc'] = _ignore_rtc
     g['dpp_is_fw_compatible'] = _fw_ok
@@ -207,6 +215,11 @@ def _no_device_scan() -> list[dict[str, object]]:
 def _no_drive(disk_label: str) -> str | None:
     del disk_label
     return None
+
+
+def _no_device_write(*args: object, **kwargs: object) -> None:
+    """Save's eject and reboot (step 7.7: ``save_ports`` reads them); only a local-folder Save runs here."""
+    raise FixtureWriteError(f'a step reached the device: {args!r} {kwargs!r}')
 
 
 def _ignore_rtc(hid_path: object) -> None:
@@ -639,8 +652,14 @@ def step_save_declined_delete(ctx: Context) -> Observed:
     _select_profile(ctx.g, 1)
     ctx.g['profile_remove_button'].invoke()
     ctx.dialogs.answer('askyesno', False)
+    first = len(ctx.dialogs.calls)
     _save(ctx)
-    return {**_loaded(ctx.g), **_card_files(ctx.work / 'card')}
+    # Step 7.7: the delete question's options, as ``TkDialogs.askyesno_warning`` passes them.
+    options = [
+        {key: value for key, value in kwargs.items() if key not in {'title', 'message'}}
+        for _, _, kwargs in ctx.dialogs.calls[first:]
+    ]
+    return {**_loaded(ctx.g), **_card_files(ctx.work / 'card'), 'dialog_options': options}
 
 
 def step_save_confirmed_delete(ctx: Context) -> Observed:
@@ -746,7 +765,7 @@ def _run_step(ctx: Context, errors: CallbackErrors, step: Step) -> Observed:
 
 def run(out: Path, work: Path) -> None:
     """Build the GUI, run every step, write ``{"steps": ..., "called": ...}`` to ``out`` (also on failure)."""
-    g = _build()
+    g = build_gui()
     dialogs = Dialogs()
     _replace_dialogs(g, dialogs)
     _replace_device_layer(g)

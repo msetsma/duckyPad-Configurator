@@ -1,18 +1,20 @@
-"""Connect's firmware gate and the firmware update label, run as the GUI's own code.
+"""Connect's firmware gate and the firmware update label (``fw_gate``).
 
-Step 7.3 moved the window and the verdict to ``fw_window``. The dialogs, the
-routing to the update pages and the label stay in ``duckypad_config.py``;
+Step 7.3 moved the window and the verdict to ``fw_window``. Step 7.7 moved the
+dialogs, the routing to the update pages and the label from
+``duckypad_config.py`` to the Tk-free ``fw_gate`` over ``ui_ports.FwGatePorts``;
 these tests pin them to the text and behaviour at ``3ed70df``.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from pathlib import Path
-from types import ModuleType, SimpleNamespace
+from typing import Any
 
 import pytest
-from gui_glue_extract import load_firmware_module, set_globals
 
+import fw_gate
 from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
+from ui_ports import FwGatePorts
 
 
 DP20_PAGE = 'https://dekunukem.github.io/duckyPad/firmware_updates_and_version_history.html'
@@ -31,8 +33,8 @@ class FakeFirmwareGui:
     label_config: dict[str, object] = field(default_factory=dict)
     bindings: dict[str, object] = field(default_factory=dict)
 
-    def askokcancel(self, title: str, message: str) -> bool:
-        self.asked.append((title, message))
+    def askokcancel(self, title: str | None = None, message: str | None = None) -> bool:
+        self.asked.append((str(title), str(message)))
         return self.answer
 
     def open_url(self, url: str) -> None:
@@ -42,28 +44,25 @@ class FakeFirmwareGui:
         assert event is None
         self.app_update_clicks += 1
 
-    def config(self, **options: object) -> None:
+    def config(self, **options: str) -> None:
         self.label_config.update(options)
 
-    def bind(self, sequence: str, handler: object) -> None:
-        self.bindings[sequence] = handler
+    def bind(self, sequence: str, func: Callable[[Any], object]) -> None:
+        self.bindings[sequence] = func
 
     def unbind(self, sequence: str) -> None:
         self.bindings.pop(sequence, None)
 
 
-def _load(tmp_path: Path, gui: FakeFirmwareGui) -> ModuleType:
-    glue = load_firmware_module(tmp_path)
-    set_globals(
-        glue,
-        messagebox=gui,
-        open_url_safe=gui.open_url,
+def _ports(gui: FakeFirmwareGui) -> FwGatePorts:
+    return FwGatePorts(
+        dialogs=gui,
+        label=gui,
+        open_url=gui.open_url,
         app_update_click=gui.app_update_click,
-        check_update=SimpleNamespace(get_firmware_update_status=lambda info: gui.fw_status),
-        dp_fw_update_label=gui,
+        fw_status=lambda info: gui.fw_status,
         default_button_color='DEFAULT',
     )
-    return glue
 
 
 def _info(model: int, version: str) -> dict[str, object]:
@@ -71,10 +70,10 @@ def _info(model: int, version: str) -> dict[str, object]:
 
 
 @pytest.mark.parametrize(('model', 'page'), [(DP_MODEL_OG_DUCKYPAD, DP20_PAGE), (DP_MODEL_DUCKYPAD_PRO, PRO_PAGE)])
-def test_too_old_asks_then_opens_the_firmware_page(tmp_path: Path, model: int, page: str) -> None:
+def test_too_old_asks_then_opens_the_firmware_page(model: int, page: str) -> None:
     gui = FakeFirmwareGui()
-    glue = _load(tmp_path, gui)
-    assert glue.is_dp_fw_valid(_info(model, '2.9.9')) == 1
+    ports = _ports(gui)
+    assert fw_gate.is_dp_fw_valid(ports, _info(model, '2.9.9')) == 1
     assert gui.asked == [
         (
             'Info',
@@ -85,10 +84,10 @@ def test_too_old_asks_then_opens_the_firmware_page(tmp_path: Path, model: int, p
     assert gui.app_update_clicks == 0
 
 
-def test_too_new_asks_then_opens_the_app_update_page(tmp_path: Path) -> None:
+def test_too_new_asks_then_opens_the_app_update_page() -> None:
     gui = FakeFirmwareGui()
-    glue = _load(tmp_path, gui)
-    assert glue.is_dp_fw_valid(_info(DP_MODEL_DUCKYPAD_PRO, '3.11.0')) == 2
+    ports = _ports(gui)
+    assert fw_gate.is_dp_fw_valid(ports, _info(DP_MODEL_DUCKYPAD_PRO, '3.11.0')) == 2
     assert gui.asked == [
         (
             'Info',
@@ -100,51 +99,51 @@ def test_too_new_asks_then_opens_the_app_update_page(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize('version', ['2.0.0', '4.0.0'])
-def test_cancel_opens_nothing(tmp_path: Path, version: str) -> None:
+def test_cancel_opens_nothing(version: str) -> None:
     gui = FakeFirmwareGui(answer=False)
-    glue = _load(tmp_path, gui)
-    assert glue.dpp_is_fw_compatible(_info(DP_MODEL_OG_DUCKYPAD, version)) is False
+    ports = _ports(gui)
+    assert fw_gate.dpp_is_fw_compatible(ports, _info(DP_MODEL_OG_DUCKYPAD, version)) is False
     assert len(gui.asked) == 1
     assert gui.opened == []
     assert gui.app_update_clicks == 0
 
 
-def test_supported_firmware_passes_without_a_dialog(tmp_path: Path) -> None:
+def test_supported_firmware_passes_without_a_dialog() -> None:
     """The window edges live in ``fw_window`` (tests/ui); the glue only branches on OK.
 
     ``dpp_is_fw_compatible`` also refreshes the firmware update label.
     """
     gui = FakeFirmwareGui()
-    glue = _load(tmp_path, gui)
-    assert glue.is_dp_fw_valid(_info(DP_MODEL_DUCKYPAD_PRO, '3.9.0')) == 0
+    ports = _ports(gui)
+    assert fw_gate.is_dp_fw_valid(ports, _info(DP_MODEL_DUCKYPAD_PRO, '3.9.0')) == 0
     assert gui.label_config == {}
-    assert glue.dpp_is_fw_compatible(_info(DP_MODEL_DUCKYPAD_PRO, '3.9.0')) is True
+    assert fw_gate.dpp_is_fw_compatible(ports, _info(DP_MODEL_DUCKYPAD_PRO, '3.9.0')) is True
     assert gui.label_config['text'] == 'Firmware (3.9.0): Up to date'
     assert gui.asked == []
 
 
-def test_unknown_model_is_unknown_without_a_dialog_or_version_parse(tmp_path: Path) -> None:
+def test_unknown_model_is_unknown_without_a_dialog_or_version_parse() -> None:
     gui = FakeFirmwareGui()
-    glue = _load(tmp_path, gui)
-    assert glue.is_dp_fw_valid(_info(99, 'not a version')) == 3
-    assert glue.dpp_is_fw_compatible(_info(99, 'not a version')) is False
+    ports = _ports(gui)
+    assert fw_gate.is_dp_fw_valid(ports, _info(99, 'not a version')) == 3
+    assert fw_gate.dpp_is_fw_compatible(ports, _info(99, 'not a version')) is False
     assert gui.asked == []
-    glue.fw_update_click(None, _info(99, '3.0.0'))
+    fw_gate.fw_update_click(ports, _info(99, '3.0.0'))
     assert gui.opened == []
 
 
-def test_label_up_to_date(tmp_path: Path) -> None:
+def test_label_up_to_date() -> None:
     gui = FakeFirmwareGui(fw_status=0)
-    glue = _load(tmp_path, gui)
-    assert glue.print_fw_update_label(_info(DP_MODEL_DUCKYPAD_PRO, '3.2.0')) == '3.2.0'
+    ports = _ports(gui)
+    assert fw_gate.print_fw_update_label(ports, _info(DP_MODEL_DUCKYPAD_PRO, '3.2.0')) == '3.2.0'
     assert gui.label_config == {'text': 'Firmware (3.2.0): Up to date', 'fg': 'black', 'bg': 'DEFAULT'}
     assert gui.bindings == {}
 
 
-def test_label_update_available_is_clickable(tmp_path: Path) -> None:
+def test_label_update_available_is_clickable() -> None:
     gui = FakeFirmwareGui(fw_status=1)
-    glue = _load(tmp_path, gui)
-    glue.print_fw_update_label(_info(DP_MODEL_OG_DUCKYPAD, '3.2.0'))
+    ports = _ports(gui)
+    fw_gate.print_fw_update_label(ports, _info(DP_MODEL_OG_DUCKYPAD, '3.2.0'))
     assert gui.label_config == {
         'text': 'Firmware (3.2.0): Update available! Click me!',
         'fg': 'black',
@@ -157,12 +156,12 @@ def test_label_update_available_is_clickable(tmp_path: Path) -> None:
     assert gui.opened == [DP20_PAGE]
 
 
-def test_label_unknown_unbinds_and_keeps_the_cursor(tmp_path: Path) -> None:
+def test_label_unknown_unbinds_and_keeps_the_cursor() -> None:
     """Going back from "update available" unbinds the click but never resets the hand cursor (as before)."""
     gui = FakeFirmwareGui(fw_status=1)
-    glue = _load(tmp_path, gui)
-    glue.print_fw_update_label(_info(DP_MODEL_DUCKYPAD_PRO, '3.2.0'))
+    ports = _ports(gui)
+    fw_gate.print_fw_update_label(ports, _info(DP_MODEL_DUCKYPAD_PRO, '3.2.0'))
     gui.fw_status = 2
-    glue.print_fw_update_label(_info(DP_MODEL_DUCKYPAD_PRO, '3.2.0'))
+    fw_gate.print_fw_update_label(ports, _info(DP_MODEL_DUCKYPAD_PRO, '3.2.0'))
     assert gui.label_config == {'text': 'Firmware: Unknown', 'fg': 'black', 'bg': 'DEFAULT', 'cursor': 'hand2'}
     assert gui.bindings == {}

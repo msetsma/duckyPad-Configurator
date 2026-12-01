@@ -1,0 +1,108 @@
+"""The GUI wires its real device, sync and widget callables into every port (step 7.7).
+
+``connect_flow``, ``save_flow`` and ``fw_gate`` are tested over fakes, so only
+``duckypad_config.connect_ports`` / ``save_ports`` / ``fw_gate_ports`` decide
+what a real Connect, Save or firmware check calls. ``port_wiring_runner.py``
+builds the real GUI in a subprocess and reports, per field, whether it is the
+real callable or path; a swapped field (for example a no-op eject, or the
+backups folder as the export's temp dir, which export deletes) fails here.
+"""
+
+import dataclasses
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from ui_ports import ConnectDeps, ConnectPorts, FwGatePorts, SaveDeps, SavePorts
+
+
+pytestmark = pytest.mark.gui
+
+RUNNER = Path(__file__).resolve().parent / 'port_wiring_runner.py'
+RUN_TIMEOUT_S = 120
+
+FIELDS = {
+    'connect_ports': [
+        'backup_path',
+        'dialogs',
+        'dump_sd',
+        'fw_compatible',
+        'grid',
+        'grid_errors',
+        'hid_dump_path',
+        'msc_drive',
+        'open_mac_linux_instruction',
+        'pick',
+        'platform',
+        'progress',
+        'scan',
+        'sleep',
+        'status',
+        'sync_rtc',
+    ],
+    'save_ports': [
+        'apply_sync',
+        'backup_path',
+        'dialogs',
+        'eject',
+        'grid',
+        'hid_dump_path',
+        'msc_drive',
+        'now',
+        'paths_distinct',
+        'plan_sync',
+        'progress',
+        'refresh_hid_mirror',
+        'sleep',
+        'status',
+        'sw_reset',
+        'temp_dir_path',
+    ],
+    'fw_gate_ports': ['app_update_click', 'default_button_color', 'dialogs', 'fw_status', 'label', 'open_url'],
+}
+
+
+PORTS = {'connect_ports': ConnectPorts, 'save_ports': SavePorts, 'fw_gate_ports': FwGatePorts}
+
+
+DEPS = {'connect_ports': ConnectDeps, 'save_ports': SaveDeps}
+
+
+def _leaf_fields(builder: str) -> set[str]:
+    """A ports record's field names, with its ``deps`` record's fields in place of ``deps``."""
+    names: set[str] = set()
+    for item in dataclasses.fields(PORTS[builder]):
+        if item.name == 'deps':
+            names |= {dep.name for dep in dataclasses.fields(DEPS[builder])}
+        else:
+            names.add(item.name)
+    return names
+
+
+@pytest.mark.parametrize('builder', list(FIELDS))
+def test_the_runner_checks_every_port_field(builder: str) -> None:
+    """A field added to a ports or deps record needs a wiring check."""
+    assert _leaf_fields(builder) <= set(FIELDS[builder])
+
+
+@pytest.fixture(scope='module')
+def wiring(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict[str, bool]]:
+    out = tmp_path_factory.mktemp('wiring') / 'wiring.json'
+    result = subprocess.run(
+        [sys.executable, str(RUNNER), str(out)], capture_output=True, text=True, timeout=RUN_TIMEOUT_S, check=False
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(out.read_text(encoding='utf-8'))
+
+
+@pytest.mark.parametrize('builder', list(FIELDS))
+def test_every_field_is_checked(builder: str, wiring: dict[str, dict[str, bool]]) -> None:
+    assert sorted(wiring[builder]) == FIELDS[builder]
+
+
+@pytest.mark.parametrize('builder', list(FIELDS))
+def test_every_field_carries_the_real_callable(builder: str, wiring: dict[str, dict[str, bool]]) -> None:
+    assert [name for name, ok in wiring[builder].items() if not ok] == []

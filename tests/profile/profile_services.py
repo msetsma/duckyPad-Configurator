@@ -4,9 +4,9 @@
 export to ``profile_store``, ``compile_service`` and ``profile_transfer``. The
 functions below repeat the GUI's thin glue around them (``connect_flow.select_root_folder``,
 ``save_everything``, ``save_profile_to_temp_dir`` + ``zip_profiles``,
-``import_profile_click``), so tests can pin their output in goldens on any OS. Errors surface as the ``domain_errors``
-the GUI turns into dialogs. The GUI's own glue is run by ``gui_glue_extract``;
-Connect itself runs through ``connect_flow`` with the port fakes in ``connect_fakes``.
+``import_profile``), so tests can pin their output in goldens on any OS. Errors surface as the ``domain_errors``
+the GUI turns into dialogs. The GUI's own glue runs as ``save_flow`` (step 7.7) with the port fakes in
+``save_fakes``; Connect itself runs through ``connect_flow`` with the port fakes in ``connect_fakes``.
 """
 
 import shutil
@@ -62,5 +62,5 @@ def service_export(
 
 
 def service_import(zip_path: str, temp_dir_path: str) -> duck_objs.dp_profile:
-    """The GUI's ``import_profile_click`` minus the dialogs."""
+    """The GUI's ``save_flow.import_profile`` minus the dialogs."""
     return profile_transfer.import_profile_zip(zip_path, temp_dir_path)

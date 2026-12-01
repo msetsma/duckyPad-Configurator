@@ -1,0 +1,237 @@
+"""Step 7.7: the seams ``save_flow`` added, its narrowed Save boundary and its Tk-free import.
+
+The Save order, the guardrails and the goldens are pinned by
+``test_save_click_*.py`` and ``test_profile_scenarios.py``; these tests cover
+what the move introduced: the save hooks factory, the import function over
+ports, the default steps and the ``except (DuckypadError, OSError, ValueError, TypeError)``
+boundary that replaced ``except Exception``.
+"""
+
+import subprocess
+import sys
+import zipfile
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import pytest
+from app_state_support import make_app_state
+from save_fakes import GuiStub, RecordingGui, SaveRun, make_save_run
+
+import file_sync
+import save_flow
+from app_state import AppState
+from domain_errors import SaveError
+from hid_common import dp_type
+from save_flow import SaveSteps
+from ui_ports import SavePorts
+
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+@dataclass(frozen=True)
+class HookGui(RecordingGui):
+    """Records the status line's ``set`` and ``update`` and the pauses in one list."""
+
+    events: list[str] = field(default_factory=list)
+
+    def set(self, text: str, /) -> None:
+        self.events.append(f'set:{text}')
+
+    def update(self) -> None:
+        self.events.append('update')
+
+
+def test_save_hooks_show_the_status_then_update_and_pause_50_ms() -> None:
+    gui = HookGui()
+    hooks = save_flow.make_save_hooks(gui, lambda seconds: gui.events.append(f'sleep:{seconds}'))
+    hooks.status('Writing x...')
+    hooks.after_mkdir()
+    assert gui.events == ['set:Writing x...', 'update', 'sleep:0.05']
+
+
+def test_default_steps_are_save_flows_own_functions() -> None:
+    assert (
+        SaveSteps(save_everything=save_flow.save_everything, backup_dir_name=save_flow.make_backup_dir_name)
+        == save_flow.DEFAULT_STEPS
+    )
+
+
+def test_save_everything_reports_a_failed_write(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def failing_write(*args: object) -> None:
+        del args
+        raise SaveError('disk full')
+
+    monkeypatch.setattr(save_flow.profile_store, 'write_profile_tree', failing_write)
+    gui = GuiStub()
+    run = make_save_run(tmp_path, gui, make_app_state())
+    assert save_flow.save_everything(run.state, run.ports, str(tmp_path / 'out'), dp_type()) is False
+    assert (gui.errors, gui.events) == (['disk full'], ['Saving...', '<update>', 'Save FAILED!'])
+
+
+# ---------------------------------------------------------------- import
+
+
+def _zip(path: Path, members: dict[str, str]) -> Path:
+    with zipfile.ZipFile(path, 'w') as zf:
+        for name, text in members.items():
+            zf.writestr(name, text)
+    return path
+
+
+def _import(tmp_path: Path, open_path: str) -> tuple[GuiStub, AppState]:
+    gui = GuiStub(open_path=open_path)
+    state = make_app_state()
+    run = make_save_run(tmp_path, gui, state)
+    save_flow.import_profile(run.state, run.ports)
+    return gui, state
+
+
+def test_import_cancel_asks_once_and_changes_nothing(tmp_path: Path) -> None:
+    gui, state = _import(tmp_path, '')
+    assert (gui.infos, gui.errors, gui.calls, state.profiles) == (['Select a duckyPad_Profile.zip file'], [], [], [])
+    assert gui.titles == [('info', 'Import'), ('askopenfilename', 'Select a file')]
+
+
+def test_import_error_shows_it_and_keeps_the_model(tmp_path: Path) -> None:
+    broken = tmp_path / 'broken.zip'
+    broken.write_bytes(b'not a zip file')
+    gui, state = _import(tmp_path, str(broken))
+    assert len(gui.errors) == 1
+    assert state.profiles == []
+
+
+def test_import_appends_the_profile_and_redraws(tmp_path: Path) -> None:
+    @dataclass(frozen=True)
+    class DisplayGui(GuiStub):
+        def update_profile_display(self) -> None:
+            self.calls.append('display')
+
+    archive = _zip(tmp_path / 'x.zip', {'profile_X/config.txt': 'z1 One\n', 'profile_X/key1.txt': 'STRING 1\n'})
+    gui = DisplayGui(open_path=str(archive))
+    state = make_app_state()
+    save_flow.import_profile(state, make_save_run(tmp_path, gui, state).ports)
+    assert [profile.name for profile in state.profiles] == ['X']
+    assert gui.calls == ['display']
+    assert gui.errors == []
+
+
+# ---------------------------------------------------------------- Save's boundary
+
+
+def _saved(state: AppState, ports: SavePorts, path: str, device: object) -> bool:
+    del state, ports, device
+    Path(path).mkdir(parents=True)
+    return True
+
+
+def _run(tmp_path: Path, gui: RecordingGui, error: Exception) -> SaveRun:
+    def failing_sync(*args: object) -> None:
+        del args
+        raise error
+
+    return _empty_plan_run(tmp_path, gui, make_app_state(), apply_sync=failing_sync)
+
+
+def _empty_plan_run(tmp_path: Path, gui: RecordingGui, state: AppState, **deps: object) -> SaveRun:
+    """Save of ``state`` to ``tmp_path/device`` with a plan of no ops and the backup named ``b1``."""
+    device_root = tmp_path / 'device'
+    device_root.mkdir()
+    state.root_path = str(device_root)
+    return make_save_run(
+        tmp_path,
+        gui,
+        state,
+        steps=SaveSteps(save_everything=_saved, backup_dir_name=lambda state, ports: 'b1'),
+        plan_sync=lambda orig, model, protected: file_sync.SyncPlan(device_root=orig, model_root=model, ops=()),
+        **deps,
+    )
+
+
+def test_unexpected_sync_error_shows_its_text_and_logs_the_traceback(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Step 7.7: ``print`` plus ``traceback`` became ``console.exception``; the dialog is unchanged."""
+    gui = RecordingGui()
+    _run(tmp_path, gui, OSError('drive gone')).save_click()
+    assert gui.calls[-1] == 'info:drive gone'
+    assert gui.titles[-1] == ('info', 'save_click')
+    out = capsys.readouterr().out
+    assert out.startswith('save_click: drive gone\nTraceback (most recent call last):\n')
+    assert out.endswith('OSError: drive gone\n')
+
+
+def test_a_bad_hid_path_in_the_sync_shows_its_text(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Step 7.7: a ``ValueError`` from data (a HID path too long or not ASCII) still ends in the dialog."""
+    gui = RecordingGui()
+    _run(tmp_path, gui, ValueError('bytes must be in range(0, 256)')).save_click()
+    assert (gui.calls[-1], gui.titles[-1]) == ('info:bytes must be in range(0, 256)', ('info', 'save_click'))
+    assert capsys.readouterr().out.startswith('save_click: bytes must be in range(0, 256)\nTraceback')
+
+
+def test_b18_vanished_folder_still_shows_the_dialog(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """B18 (owner decision, step 7.7): the ``TypeError`` of a vanished local folder with no ``info_dict`` keeps its dialog."""
+    gui = RecordingGui()
+    text = "'NoneType' object is not subscriptable"
+    _run(tmp_path, gui, TypeError(text)).save_click()
+    assert (gui.calls[-1], gui.titles[-1]) == (f'info:{text}', ('info', 'save_click'))
+    assert capsys.readouterr().out.startswith(f'save_click: {text}\nTraceback')
+
+
+def _connected(connection: str) -> AppState:
+    device = dp_type()
+    device.connection_type = getattr(device, connection)
+    device.info_dict = {'model': 'stand-in'}
+    return make_app_state(device=device)
+
+
+def test_pro_save_syncs_with_progress_then_ejects_the_drive_and_reboots(tmp_path: Path) -> None:
+    """The B4 tail: ``apply_sync`` gets the progress callback; eject gets the drive; reset gets the device info."""
+    seen: list[tuple[str, object]] = []
+
+    def progress(text: str) -> None:
+        del text
+
+    state = _connected('usbmsc')
+    _empty_plan_run(
+        tmp_path,
+        RecordingGui(),
+        state,
+        progress=progress,
+        apply_sync=lambda plan, device, callback: seen.append(('sync', (device, callback))),
+        eject=lambda path: seen.append(('eject', path)),
+        sw_reset=lambda info: seen.append(('reset', info)),
+    ).save_click()
+    assert seen == [('sync', (state.device, progress)), ('eject', state.root_path), ('reset', state.device.info_dict)]
+
+
+def test_2020_save_reboots_then_refreshes_the_hid_mirror(tmp_path: Path) -> None:
+    seen: list[tuple[str, object]] = []
+    state = _connected('hidmsg')
+    run = _empty_plan_run(
+        tmp_path,
+        RecordingGui(),
+        state,
+        sw_reset=lambda info: seen.append(('reset', info)),
+        refresh_hid_mirror=lambda dump, backup, protected: seen.append(('mirror', (dump, backup, protected))),
+    )
+    run.save_click()
+    mirror = (run.ports.deps.hid_dump_path, str(tmp_path / 'backups' / 'b1'), frozenset())
+    assert seen == [('reset', state.device.info_dict), ('mirror', mirror)]
+
+
+def test_a_bug_in_the_sync_propagates(tmp_path: Path) -> None:
+    """Step 7.7 decision: the gate rejects ``except Exception``, so only domain and OS errors end in the dialog."""
+    gui = RecordingGui()
+    with pytest.raises(AttributeError, match='bug'):
+        _run(tmp_path, gui, AttributeError('bug')).save_click()
+    assert not [call for call in gui.calls if call.startswith('info:')]
+
+
+def test_save_modules_do_not_load_tk() -> None:
+    r = subprocess.run(
+        [sys.executable, '-c', "import sys, save_flow, fw_gate, ui_ports; sys.exit('tkinter' in sys.modules)"],
+        cwd=REPO / 'src',
+        check=False,
+    )
+    assert r.returncode == 0

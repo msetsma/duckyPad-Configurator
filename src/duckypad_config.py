@@ -2,36 +2,29 @@ import os
 import sys
 import time
 import copy
-import shutil
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import datetime
-from pathlib import Path
-from typing import cast
+from typing import Any, cast
 import duck_objs
 import check_update
 import dsvm_make_bytecode
 import file_sync
 import compile_service
 import connect_flow
-import device_backup
+import fw_gate
+import save_flow
 import load_notice
-import profile_delete_confirm
-import profile_store
 import profile_transfer
-import stale_key_files
 from app_state import AppState, DragState
 from console_log import console
-import fw_window
 import ui_layout
 import ui_text
 from app_config import AppConfig, scale_px
-from fw_window import FwStatus
 from ui_layout import SLOT_ORDER
-from ui_ports import ConnectDeps, ConnectPorts
+from ui_ports import ConnectDeps, ConnectPorts, DeviceInfo, FwGatePorts, SaveDeps, SavePorts
 from ui_theme import Theme
-from domain_errors import CompileError, DeviceBackupError, DeviceError, ProfileImportError, SaveError
-from profile_store import SaveHooks, SaveTarget, clean_input
+from profile_store import clean_input
 from script_text import is_blank_script
 from dsvm_common import make_list_of_ds_line_obj_from_str_listing
 from hid_common import dp_type, duckypad_sync_rtc
@@ -92,7 +85,6 @@ from tkinter.colorchooser import askcolor
 from tkinter import messagebox
 import subprocess
 import hid_op
-import traceback
 import dp20_dumpsd
 from tkinter import font
 import ds_stdlib
@@ -409,27 +401,6 @@ def ui_reset():
     # exp_page_minus_button.config(state=DISABLED)
     root.update()
 
-def fw_update_click(event: object, dp_info_dict: dict) -> None:
-    url = fw_window.fw_update_url(dp_info_dict['dp_model'])
-    if url is not None:
-        open_url_safe(url)
-
-def show_update_label(label: 'Label', style: ui_text.UpdateLabel, on_click: Callable[[object], object]) -> None:
-    """Show an update label; only a clickable one gets the hand cursor and the click binding."""
-    if style.clickable:
-        label.config(text=style.text, fg=style.fg, bg=style.bg, cursor=ui_text.CLICK_CURSOR)
-        label.bind('<Button-1>', on_click)
-    else:
-        label.config(text=style.text, fg=style.fg, bg=style.bg)
-        label.unbind('<Button-1>')
-
-def print_fw_update_label(dp_info_dict):
-    this_version = dp_info_dict["fw_version"]
-    fw_result = check_update.get_firmware_update_status(dp_info_dict)
-    style = ui_text.fw_update_label(fw_result, this_version, default_button_color)
-    show_update_label(dp_fw_update_label, style, lambda event: fw_update_click(event, dp_info_dict))
-    return this_version
-
 def put_duckypad_in_msc_mode_and_get_drive_path(dp_info_dict):
     disk_label = None
     if USB_MSC_MOUNTPOINT:
@@ -495,25 +466,6 @@ def ask_user_to_select_a_duckypad(dp_info_list):
     root.wait_window(dp_select_window)
     return selected_duckypad.get()
 
-def is_dp_fw_valid(dp_info_dict: dict) -> FwStatus:
-    """Check the firmware against the supported window; offer the update page when it is outside."""
-    current_fw_str = dp_info_dict['fw_version']
-    model = dp_info_dict['dp_model']
-    status = fw_window.check(model, current_fw_str)
-    window = fw_window.window_for(model)
-    if window is None:
-        return status
-    supported = f'Current: {current_fw_str}\nSupported: Between {window.min_version} and {window.max_version}.'
-    if status == FwStatus.TOO_LOW and messagebox.askokcancel('Info', f'duckyPad firmware too old!\n\n{supported}\n\nSee how to update it?'):
-        fw_update_click(None, dp_info_dict)
-    elif status == FwStatus.TOO_HIGH and messagebox.askokcancel('Info', f'duckyPad firmware too new!\n\n{supported}\n\nSee how to update this app?'):
-        app_update_click(None)
-    return status
-
-def dpp_is_fw_compatible(dp_info_dict):
-    print_fw_update_label(dp_info_dict)
-    return is_dp_fw_valid(dp_info_dict) == FwStatus.OK
-
 def show_device_progress(text: str) -> None:
     """Progress callback for dump_sd and file sync: show text in the status line, then root.update()."""
     ui_print(text, root, dp_root_folder_display)
@@ -542,6 +494,44 @@ class TkDialogs:
 
     def askdirectory(self) -> str:
         return filedialog.askdirectory()
+
+    def showwarning(self, title: str | None = None, message: str | None = None) -> object:
+        return messagebox.showwarning(title=title, message=message)
+
+    def askopenfilename(self, title: str) -> str:
+        return filedialog.askopenfilename(title=title)
+
+    def askyesno_warning(self, title: str, message: str) -> bool:
+        return messagebox.askyesno(title=title, message=message, icon=messagebox.WARNING, default=messagebox.NO)
+
+
+class TkStatusLine:
+    """``ui_ports.StatusLine`` over the root-folder ``StringVar`` and ``root.update`` (looked up on every call)."""
+
+    def set(self, text: str, /) -> None:
+        dp_root_folder_display.set(text)
+
+    def get(self) -> str:
+        return dp_root_folder_display.get()
+
+    def update(self) -> None:
+        root.update()
+
+
+class TkUpdateLabel:
+    """``ui_ports.UpdateLabelView`` over a Tk ``Label`` (the app-update or firmware label)."""
+
+    def __init__(self, widget: Label) -> None:
+        self.widget = widget
+
+    def config(self, **options: str) -> object:
+        return self.widget.config(**options)
+
+    def bind(self, sequence: str, func: Callable[[Any], object]) -> object:
+        return self.widget.bind(sequence, func)
+
+    def unbind(self, sequence: str) -> None:
+        self.widget.unbind(sequence)
 
 
 class TkGridView:
@@ -574,7 +564,7 @@ def connect_ports() -> ConnectPorts:
     """
     return ConnectPorts(
         dialogs=TkDialogs(),
-        status=dp_root_folder_display,
+        status=TkStatusLine(),
         grid=TkGridView(),
         deps=ConnectDeps(
             platform=sys.platform,
@@ -597,6 +587,46 @@ def connect_ports() -> ConnectPorts:
 def connect_button_click() -> None:
     """The Connect button: ``connect_flow.connect_button_click`` over ``APP_STATE`` and this GUI's ports."""
     connect_flow.connect_button_click(APP_STATE, connect_ports())
+
+
+def save_ports() -> SavePorts:
+    """Save's, import's and export's ports, built on every call like ``connect_ports``."""
+    return SavePorts(
+        dialogs=TkDialogs(),
+        status=TkStatusLine(),
+        grid=TkGridView(),
+        deps=SaveDeps(
+            backup_path=backup_path,
+            hid_dump_path=hid_dump_path,
+            temp_dir_path=temp_dir_path,
+            msc_drive=put_duckypad_in_msc_mode_and_get_drive_path,
+            eject=hid_op.eject_drive,
+            sw_reset=hid_op.duckypad_hid_sw_reset,
+            plan_sync=file_sync.plan_sync,
+            apply_sync=file_sync.apply_sync,
+            refresh_hid_mirror=file_sync.refresh_hid_mirror,
+            progress=show_device_progress,
+            sleep=time.sleep,
+            now=datetime.now,
+        ),
+    )
+
+
+def fw_gate_ports() -> FwGatePorts:
+    """The firmware gate's ports, built on every call (the firmware label is created further down)."""
+    return FwGatePorts(
+        dialogs=TkDialogs(),
+        label=TkUpdateLabel(dp_fw_update_label),
+        open_url=open_url_safe,
+        app_update_click=app_update_click,
+        fw_status=check_update.get_firmware_update_status,
+        default_button_color=default_button_color,
+    )
+
+
+def dpp_is_fw_compatible(dp_info_dict: DeviceInfo) -> bool:
+    """Connect's firmware gate (``fw_gate``); ``connect_ports`` passes it as ``fw_compatible``."""
+    return fw_gate.dpp_is_fw_compatible(fw_gate_ports(), dp_info_dict)
 
 
 def enable_buttons():
@@ -829,125 +859,9 @@ def profile_rename_click():
     APP_STATE.profiles[selection[0]].name = answer
     update_profile_display()
 
-def _show_save_status(message: str) -> None:
-    dp_root_folder_display.set(message)
-    root.update()
-
-# The 50 ms pause after each profile folder is kept from the original save loop.
-SAVE_HOOKS = SaveHooks(status=_show_save_status, after_mkdir=lambda: time.sleep(0.05))
-
-def save_everything(save_path: str, dp_obj: dp_type) -> bool:
-    try:
-        compile_service.compile_all_scripts(APP_STATE.profiles, APP_STATE.settings)
-    except CompileError as e:
-        messagebox.showerror('Error', str(e))
-        return False
-    dp_root_folder_display.set('Saving...')
-    root.update()
-    target = SaveTarget(save_path=save_path, device_type=dp_obj.device_type)
-    try:
-        profile_store.write_profile_tree(APP_STATE.profiles, APP_STATE.settings, target, SAVE_HOOKS)
-    except SaveError as e:
-        messagebox.showerror('Error', str(e))
-        dp_root_folder_display.set('Save FAILED!')
-        return False
-    return True
-
-def make_backup_dir_name() -> str:
-    return profile_store.make_backup_dir_name(APP_STATE.device.device_type, datetime.now().astimezone())
-
-def show_skipped_notice_once() -> None:
-    """B4: tell the user once per load which skipped items Save keeps on the device."""
-    notice = APP_STATE.skipped_on_load.take_notice()
-    if notice:
-        messagebox.showwarning(load_notice.NOTICE_TITLE, notice)
-
-def confirm_profile_deletes(plan: file_sync.SyncPlan) -> bool:
-    """Guardrail: ask before a sync deletes profile folders the device has; True when there are none."""
-    changes = profile_delete_confirm.profile_changes(plan.ops, plan.model_root)
-    if not changes.needs_confirm:
-        return True
-    target = profile_delete_confirm.target_name(APP_STATE.device)
-    text = profile_delete_confirm.confirm_delete_text(changes, target)
-    # No is the default button: Enter must not delete profiles.
-    answer = messagebox.askyesno(profile_delete_confirm.CONFIRM_TITLE, text, icon=messagebox.WARNING, default=messagebox.NO)
-    return bool(answer)
-
-def ask_stale_key_files(plan: file_sync.SyncPlan, protected: frozenset[str]) -> frozenset[str]:
-    """B4: ask whether to delete old key files the model would revive for a reassigned key; the paths to delete."""
-    stale = stale_key_files.find_stale(protected, plan.device_root, plan.model_root)
-    stale = tuple(item for item in stale if item.path not in APP_STATE.skipped_on_load.kept)
-    if not stale:
-        return frozenset()
-    paths = frozenset(item.path for item in stale)
-    text = stale_key_files.stale_question_text(stale, profile_delete_confirm.target_name(APP_STATE.device))
-    # No is the default button: Enter must not delete files.
-    if messagebox.askyesno(stale_key_files.STALE_TITLE, text, icon=messagebox.WARNING, default=messagebox.NO):
-        return paths
-    APP_STATE.skipped_on_load.keep(paths)
-    return frozenset()
-
-def back_up_device(plan: file_sync.SyncPlan) -> bool:
-    """Guardrail: copy the device's current tree next to the new backup; False (after a dialog) when that fails."""
-    dp_root_folder_display.set(device_backup.BACKUP_STATUS)
-    root.update()
-    target = profile_delete_confirm.target_name(APP_STATE.device)
-    try:
-        destination = device_backup.free_device_backup_path(plan.model_root)
-        device_backup.back_up_device_tree(plan.device_root, destination, target)
-    except DeviceBackupError as e:
-        messagebox.showerror('Error', str(e))
-        dp_root_folder_display.set('Save cancelled')
-        return False
-    return True
-
-def save_click():
-    this_backup_path = os.path.join(backup_path, make_backup_dir_name())
-    if save_everything(this_backup_path, APP_STATE.device) is False:
-        messagebox.showerror("Error", "Backup save failed")
-        return
-    show_skipped_notice_once()
-    # B4: paths the load left out are never deleted by the sync.
-    protected = APP_STATE.skipped_on_load.report.protected_paths
-    try:
-        if not (APP_STATE.root_path and Path(APP_STATE.root_path).is_dir()):
-            put_duckypad_in_msc_mode_and_get_drive_path(APP_STATE.device.info_dict)
-        plan = file_sync.plan_sync(APP_STATE.root_path, this_backup_path, protected)
-        # No keeps the new backup and the edits in the app; nothing reaches the device.
-        if not confirm_profile_deletes(plan):
-            dp_root_folder_display.set('Save cancelled')
-            return
-        # B4: old key files of a reassigned key are deleted only when the user says Yes.
-        deleting = ask_stale_key_files(plan, protected)
-        if deleting:
-            protected = stale_key_files.release(protected, deleting, plan.device_root)
-            plan = file_sync.plan_sync(APP_STATE.root_path, this_backup_path, protected)
-        # Nothing reaches the device unless its current tree is copied to app data first.
-        if not back_up_device(plan):
-            return
-        file_sync.apply_sync(plan, APP_STATE.device, show_device_progress)
-        # The device now holds the model's version of any skipped file the sync
-        # wrote over, so a later Save may delete it like any model file.
-        APP_STATE.skipped_on_load.synced(this_backup_path, deleting)
-        if APP_STATE.device.connection_type == APP_STATE.device.usbmsc:
-            dp_root_folder_display.set("Ejecting...")
-            root.update()
-            hid_op.eject_drive(APP_STATE.root_path)
-            hid_op.duckypad_hid_sw_reset(cast('dict', APP_STATE.device.info_dict))  # set by Connect
-        elif APP_STATE.device.connection_type == APP_STATE.device.hidmsg:
-            hid_op.duckypad_hid_sw_reset(cast('dict', APP_STATE.device.info_dict))  # set by Connect
-            # The card keeps the protected paths, so the mirror keeps them too.
-            file_sync.refresh_hid_mirror(hid_dump_path, this_backup_path, protected)
-        dp_root_folder_display.set("Done!")
-    except DeviceError as e:
-        # B9 (step 5): the device rejected an op or stopped answering; the sync
-        # stopped there, so no reboot and no HID mirror refresh.
-        dp_root_folder_display.set('Save failed')
-        messagebox.showerror('Save failed', str(e))
-    except Exception as e:
-        print('save_click:',e)
-        print(str(traceback.format_exc()))
-        messagebox.showinfo("save_click", str(e))
+def save_click() -> None:
+    """The Save button: ``save_flow.save_click`` over ``APP_STATE`` and this GUI's ports."""
+    save_flow.save_click(APP_STATE, save_ports())
 
 def backup_button_click():
     messagebox.showinfo("Backups", "All your backups are here!\n\nCopy back to SD card to restore")
@@ -1699,31 +1613,14 @@ updates_lf.place(x=scaled_size(750), y=scaled_size(525))
 pc_app_update_label = Label(master=updates_lf)
 pc_app_update_label.place(x=scaled_size(5), y=scaled_size(0))
 update_stats = check_update.get_pc_app_update_status(THIS_VERSION_NUMBER)
-show_update_label(pc_app_update_label, ui_text.app_update_label(update_stats, THIS_VERSION_NUMBER, default_button_color), app_update_click)
+fw_gate.show_update_label(TkUpdateLabel(pc_app_update_label), ui_text.app_update_label(update_stats, THIS_VERSION_NUMBER, default_button_color), app_update_click)
 
 dp_fw_update_label = Label(master=updates_lf, text="Firmware: Unknown")
 dp_fw_update_label.place(x=scaled_size(5), y=scaled_size(25))
 
-def import_profile_click():
-    messagebox.showinfo("Import", "Select a duckyPad_Profile.zip file")
-    file_path = filedialog.askopenfilename(title="Select a file")
-    if file_path == '':
-        return
-    try:
-        this_profile = profile_transfer.import_profile_zip(file_path, temp_dir_path)
-    except ProfileImportError as e:
-        messagebox.showerror('Error', str(e))
-        return
-    APP_STATE.profiles.append(this_profile)
-    update_profile_display()
-
-def save_profile_to_temp_dir(dp_obj):
-    shutil.rmtree(temp_dir_path, ignore_errors=True)
-    if save_everything(temp_dir_path, dp_obj) is False:
-        messagebox.showerror("Error", "Profile Export Failed")
-        return False
-    dp_root_folder_display.set("Done!")
-    return True
+def import_profile_click() -> None:
+    """The Import button: ``save_flow.import_profile`` over ``APP_STATE`` and this GUI's ports."""
+    save_flow.import_profile(APP_STATE, save_ports())
 
 def export_profile_click():
     pf_select_window = Toplevel(root)
@@ -1750,7 +1647,7 @@ def export_profile_click():
 
         temp_dp = dp_type()
         temp_dp.device_type = temp_dp.dp24
-        if save_profile_to_temp_dir(temp_dp):
+        if save_flow.save_profile_to_temp_dir(APP_STATE, save_ports(), temp_dp):
             profile_transfer.zip_profiles(APP_STATE.profiles, selected_profiles, zip_output_dir)
             if messagebox.askyesno("Info", "Export Complete!\n\nFeel Free to Share Them!\n\nSee the Files?"):
                 open_directory_in_file_browser(zip_output_dir)

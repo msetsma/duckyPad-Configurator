@@ -6,8 +6,8 @@ When a bug is fixed, update the matching test deliberately.
 from pathlib import Path
 
 import pytest
+from app_state_support import make_app_state
 from connect_fakes import ConnectRun, FakeGui, app_state_of, make_connect_run
-from gui_glue_extract import make_app_state
 from profile_services import service_load, service_save
 from profile_support import TREES, key_at, load_tree, make_dp_type, make_setting, tree_snapshot
 

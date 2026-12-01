@@ -1,20 +1,38 @@
 """Ports the Tk-free GUI flows talk through: dialogs, the status line, the key grid and the device layer.
 
 Step 7.6 moved Connect into ``connect_flow``. Its functions take the session
-state (``app_state.AppState``) and one ``ConnectPorts`` record. The GUI
-(``duckypad_config.connect_ports``) builds that record from its widgets, Tk
-dialogs and device modules on every click; tests pass fakes. Nothing here
-imports Tk.
+state (``app_state.AppState``) and one ``ConnectPorts`` record. Step 7.7 did the
+same for Save, import and the export's temp save (``save_flow`` over
+``SavePorts``) and for the firmware gate (``fw_gate`` over ``FwGatePorts``). The
+GUI (``duckypad_config.connect_ports``, ``save_ports``, ``fw_gate_ports``) builds
+each record from its widgets, Tk dialogs and device modules on every click;
+tests pass fakes. Nothing here imports Tk.
 """
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Protocol
 
+from file_sync import SyncPlan
+from hid_common import dp_type
 from progress_report import ProgressCallback
 
 
-__all__ = ['ConnectDeps', 'ConnectPorts', 'DeviceInfo', 'Dialogs', 'GridView', 'StatusLine']
+__all__ = [
+    'ConnectDeps',
+    'ConnectPorts',
+    'DeviceInfo',
+    'Dialogs',
+    'FwGatePorts',
+    'GridView',
+    'OkCancelDialogs',
+    'SaveDeps',
+    'SaveDialogs',
+    'SavePorts',
+    'StatusLine',
+    'UpdateLabelView',
+]
 
 # One entry of ``hid_op.scan_duckypads()``: ``dp_model``, ``fw_version``, ``serial``, ``hid_path``, ``hid_msg``.
 DeviceInfo = Mapping[str, Any]
@@ -53,6 +71,10 @@ class StatusLine(Protocol):
 
     def get(self) -> str:
         """The text shown now."""
+        ...
+
+    def update(self) -> None:
+        """Process pending UI events so the new text shows during a long step (Tk: ``root.update``)."""
         ...
 
 
@@ -111,3 +133,83 @@ class ConnectPorts:
     grid: GridView
     deps: ConnectDeps
     grid_errors: tuple[type[Exception], ...]
+
+
+class SaveDialogs(Dialogs, Protocol):
+    """The dialogs Save and import ask besides ``Dialogs``."""
+
+    def showwarning(self, title: str | None = None, message: str | None = None) -> object:
+        """Warning message."""
+        ...
+
+    def askopenfilename(self, title: str) -> str:
+        """File picker; '' when cancelled."""
+        ...
+
+    def askyesno_warning(self, title: str, message: str) -> bool:
+        """Yes/No question with the warning icon; No is the default button, so Enter answers No."""
+        ...
+
+
+@dataclass(frozen=True)
+class SaveDeps:
+    """The folders, device layer and sync Save calls."""
+
+    backup_path: str
+    hid_dump_path: str
+    temp_dir_path: str
+    msc_drive: Callable[[DeviceInfo], str | None]
+    eject: Callable[[str], object]
+    sw_reset: Callable[[dict], object]
+    plan_sync: Callable[[str, str, frozenset[str]], SyncPlan]
+    apply_sync: Callable[[SyncPlan, dp_type, ProgressCallback | None], object]
+    refresh_hid_mirror: Callable[[str, str, frozenset[str]], object]
+    progress: ProgressCallback | None
+    sleep: Callable[[float], object]
+    now: Callable[[], datetime]
+
+
+@dataclass(frozen=True)
+class SavePorts:
+    """Everything Save, import and the export's temp save talk to besides the session state."""
+
+    dialogs: SaveDialogs
+    status: StatusLine
+    grid: GridView
+    deps: SaveDeps
+
+
+class OkCancelDialogs(Protocol):
+    """The one question the firmware gate asks."""
+
+    def askokcancel(self, title: str | None = None, message: str | None = None) -> bool:
+        """OK/Cancel question; True for OK."""
+        ...
+
+
+class UpdateLabelView(Protocol):
+    """An update label (Tk: a ``Label``): options, and a click binding."""
+
+    def config(self, **options: str) -> object:
+        """Set label options (``text``, ``fg``, ``bg``, ``cursor``)."""
+        ...
+
+    def bind(self, sequence: str, func: Callable[[Any], object]) -> object:
+        """Call ``func`` on ``sequence``."""
+        ...
+
+    def unbind(self, sequence: str) -> None:
+        """Drop the binding of ``sequence``."""
+        ...
+
+
+@dataclass(frozen=True)
+class FwGatePorts:
+    """What Connect's firmware gate and the firmware update label talk to."""
+
+    dialogs: OkCancelDialogs
+    label: UpdateLabelView
+    open_url: Callable[[str], object]
+    app_update_click: Callable[[object], object]
+    fw_status: Callable[[DeviceInfo], int]
+    default_button_color: str

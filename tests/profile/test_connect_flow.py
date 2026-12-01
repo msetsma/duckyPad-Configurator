@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from app_state_support import make_app_state
 from connect_fakes import GRID_ERRORS, OLD_DISPLAY, FakeGui, make_connect_run
-from gui_glue_extract import GUI_SOURCE, make_app_state
 from profile_support import TREES, make_dp_type, make_setting
 
 import connect_flow
@@ -18,6 +18,7 @@ from hid_common import DP_MODEL_DUCKYPAD_PRO, dp_type
 
 
 REPO = Path(__file__).resolve().parents[2]
+GUI_SOURCE = REPO / 'src' / 'duckypad_config.py'
 USBMSC = 3
 OLD_INFO = {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': 'OLD', 'hid_path': b'old'}
 PRO_INFO = {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': 'NEWPRO', 'hid_path': b'pro', 'fw_version': '3.0.0'}

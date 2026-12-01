@@ -56,7 +56,7 @@ Info reply, decoded by `make_dp_info_dict` (35-43):
 ### 2.1 After the scan (`duckypad_config.py:544-598`)
 
 - 0 devices: "duckyPad not found!" dialog, then optional local-folder picker. Several devices: `ask_user_to_select_a_duckypad` list (477-509).
-- Firmware gate `is_dp_fw_valid` (`duckypad_config.py`): Pro and 2020 both need `3.0.0 <= fw <= 3.10.0`. Since step 7.3 the window and the pure check live in `fw_window` (`FW_WINDOWS`, `check`, `FwStatus`; before that `MIN_/MAX_*_FIRMWARE_VERSION` and `FW_*` in `duckypad_config.py`); `is_dp_fw_valid` keeps the too-old / too-new dialogs. An unknown model returns `FwStatus.UNKNOWN` without a dialog, which also aborts the connect.
+- Firmware gate `is_dp_fw_valid` (`duckypad_config.py`; since step 7.7 `fw_gate.is_dp_fw_valid`, Tk-free, over `ui_ports.FwGatePorts`): Pro and 2020 both need `3.0.0 <= fw <= 3.10.0`. Since step 7.3 the window and the pure check live in `fw_window` (`FW_WINDOWS`, `check`, `FwStatus`; before that `MIN_/MAX_*_FIRMWARE_VERSION` and `FW_*` in `duckypad_config.py`); `is_dp_fw_valid` keeps the too-old / too-new dialogs. An unknown model returns `FwStatus.UNKNOWN` without a dialog, which also aborts the connect.
 - `duckypad_sync_rtc(hid_path)` (580), `time.sleep(0.1)`, then branch on `dp_model`: 24 -> MSC (§6), 20 -> HID dump (§5).
 
 `dp_type` state (`hid_common.py:113-123`), held in `THIS_DUCKYPAD` (since step 7.5a: `APP_STATE.device`):
@@ -181,7 +181,7 @@ Drive lookup and eject by OS:
 
 ## 7. Writing changes (sync)
 
-`save_click` calls `file_sync.plan_sync(APP_STATE.root_path, backup, protected)` (returns a frozen `SyncPlan`) and asks about profile deletes (`profile_delete_confirm`). It then asks about stale key files (`stale_key_files`); on Yes it plans again with those paths released. Next it copies the device tree to `<backup>_device_before_save/` (`device_backup`; `<backup>_<n>_device_before_save/`, n = 2, 3..., when that name is taken; a failure stops Save). Last it runs `file_sync.apply_sync(plan, APP_STATE.device, progress)` (`file_sync.py`; `duckypad_file_sync` = plan + apply with no question, which nothing in `src/` calls now (the sync tests still do); `my_compare.py:161-166` before S1):
+`save_click` (since step 7.7 `save_flow.save_click`) calls `file_sync.plan_sync(APP_STATE.root_path, backup, protected)` (through `ports.deps.plan_sync`) (returns a frozen `SyncPlan`) and asks about profile deletes (`profile_delete_confirm`). It then asks about stale key files (`stale_key_files`); on Yes it plans again with those paths released. Next it copies the device tree to `<backup>_device_before_save/` (`device_backup`; `<backup>_<n>_device_before_save/`, n = 2, 3..., when that name is taken; a failure stops Save). Last it runs `file_sync.apply_sync(plan, APP_STATE.device, progress)` (`file_sync.py`; `duckypad_file_sync` = plan + apply with no question, which nothing in `src/` calls now (the sync tests still do); `my_compare.py:161-166` before S1):
 
 - `connection_type == hidmsg` -> `file_sync._apply_hid(info_dict['hid_path'], plan, progress)` -> `sync_exec.apply_ops_hid` (returns 0 without opening the device when the plan is empty; `file_sync.duckypad_file_sync_hid` wraps the same for plan + apply; `hid_op.duckypad_file_sync_hid` before S3) (HID path cached at connect time, not rescanned).
 - otherwise (`usbmsc` **and** `local_dir`) -> `sync_plan.get_file_sync_ops` + `sync_exec.apply_ops_msc` (`execute_sync_ops_msc` before S3; plain filesystem). A local folder opened via "no device" is therefore updated in place.
@@ -208,7 +208,7 @@ One `hid.device()` opened for the whole sync and closed in `finally` (since step
 
 ```mermaid
 sequenceDiagram
-    participant S as save_click
+    participant S as save_flow.save_click
     participant M as file_sync
     participant H as hid_op
     participant P as duckyPad 2020
@@ -242,7 +242,7 @@ sequenceDiagram
 - All on the Tk thread; progress via `root.update()` (B11, step 8).
 - Windows: a scan exception (`None`) produced no dialog at all (`duckypad_config.py:548-558` handled only darwin and linux). Fixed in step 2 (B17): `connect_prompts` gives every platform a dialog.
 - Sync is not atomic, but since step 5 every write runs before the removals and a changed file is copied over in place (B10).
-- `save_click` (`duckypad_config.py:1035-1036`): if `dp_root_folder_path` (since step 7.5a: `APP_STATE.root_path`) is no longer a directory (Pro drive gone), it calls `put_duckypad_in_msc_mode_and_get_drive_path` but **discards the returned path**, then syncs to the old path anyway (B18). If the drive comes back under a different mount point the sync fails (caught, shown as a dialog).
+- `save_click` (`duckypad_config.py:1035-1036`; since step 7.7 `save_flow._sync_to_target`, `save_flow.py:177-179`, tagged B18): if `dp_root_folder_path` (since step 7.5a: `APP_STATE.root_path`) is no longer a directory (Pro drive gone), it calls `put_duckypad_in_msc_mode_and_get_drive_path` but **discards the returned path**, then syncs to the old path anyway (B18). If the drive comes back under a different mount point the sync fails (caught, shown as a dialog).
 - Pro save order (`duckypad_config.py:1037-1046`): MSC sync, `eject_drive`, then `duckypad_hid_sw_reset(info)` with `[3]=0` (normal reboot). 2020 save: HID sync, then the same reset.
 - MSC `rmdir` and `rmf` go through `shared.delete_path` (`shared.py:187-195`), which deletes recursively (`shutil.rmtree`) and swallows every exception (prints only; B56). On HID, `rmdir` is a single opcode 19.
 - `file_sync._apply_hid` (behind `apply_sync`, which Save uses, and `duckypad_file_sync_hid`, which nothing in `src/` calls now) returns 0 before opening the device when there are no ops, else `None`; `apply_sync` ignores the value.
