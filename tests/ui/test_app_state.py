@@ -29,6 +29,8 @@ RETIRED_GLOBALS = frozenset(
     {'THIS_DUCKYPAD', 'this_global_setting', 'profile_list', 'dp_root_folder_path', 'skipped_on_load'}
 )
 APP_STATE_FIELDS = ('device', 'settings', 'profiles', 'root_path', 'skipped_on_load')
+# Step 7.5b: set by AppState itself, not passed in (test_app_state_ui_fields.py).
+UI_FIELDS = ('selected_key', 'last_rgb', 'drag', 'expansion_page', 'notices', 'editor')
 
 
 # ---------------------------------------------------------------- AST guard
@@ -165,7 +167,7 @@ def test_app_state_stores_what_was_passed() -> None:
 
 
 def test_app_state_slots_are_exactly_the_fields() -> None:
-    assert sorted(AppState.__slots__) == sorted(APP_STATE_FIELDS)
+    assert sorted(AppState.__slots__) == sorted(APP_STATE_FIELDS + UI_FIELDS)
 
 
 def test_app_state_has_no_instance_dict() -> None:

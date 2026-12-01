@@ -35,12 +35,21 @@ _STARTUP = {
     'skipped_paths': 0,
     'display': '<---- Press to connect',
 }
+# Step 7.5b: the UI fields APP_STATE starts with (the old globals' start values).
+_UI_START = {
+    'selected_key': None,
+    'last_rgb': [238, 130, 238],
+    'drag': [None, None],
+    'expansion_page': 0,
+    'notices': [False, False],
+    'editor': [0.0, []],
+}
 _PRO = ['Coding', 'Media', 'Gaming']
 _DP20 = ['Default', 'Photoshop']
 _CARD = {'device_type': 'dp24', 'connection_type': 'local_dir', 'root_folder': 'card', 'skipped_paths': 10}
 
 EXPECTED: Mapping[str, Mapping[str, object]] = {
-    'startup': {**_STARTUP, 'stdlib_loaded': True, 'dialogs': []},
+    'startup': {**_STARTUP, 'stdlib_loaded': True, 'ui': _UI_START, 'dialogs': []},
     'connect_not_found_cancel': {**_STARTUP, 'dialogs': ['askokcancel']},
     'connect_device_error': {**_STARTUP, 'dialogs': ['showerror']},
     'connect_local_folder': {
@@ -89,6 +98,9 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         # Re-checking uses the last picked colour (the background pick above).
         'kd_color_rechecked': [1, 2, 3],
         'kd_color_picked': [4, 5, 6],
+        # The background pick sets the last colour; the key-down pick does not.
+        'last_rgb_after_bg': [1, 2, 3],
+        'last_rgb_after_kd': [1, 2, 3],
         'dialogs': ['askcolor', 'askcolor'],
     },
     'profile_toggles': {
@@ -96,13 +108,20 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'upper_halfstep': [True, False],
         'lower_halfstep': [True, False],
         'landscape': [True, False],
+        # The half-step notice shows once, for the first of the two half-step clicks.
+        'halfstep_notice_before': False,
+        'halfstep_notice_after': True,
         'dialogs': ['showinfo'],
     },
     'key_edits': {
         'name_before': 'Copy',
+        'selected_key': 0,
         'name_after': 'Hello',
         'color_picked': [7, 8, 9],
+        'last_rgb_after_pick': [7, 8, 9],
         'color_unchecked': None,
+        'color_rechecked': [7, 8, 9],
+        'last_rgb_after_click': [7, 8, 9],
         'allow_abort_before': True,
         'allow_abort_after': False,
         'dont_repeat_before': False,
@@ -115,6 +134,10 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'release_box_before': 'STRING released',
         'press_box_after': 'STRING hi',
         'syntax_checked': True,
+        'edit_time_set': True,
+        'onrelease_notice': [False, True],
+        'checked_listing': ['STRING bye', ''],
+        'skipped_same_listing': True,
         'dialogs': ['showinfo'],
     },
     'key_add_remove': {
@@ -129,6 +152,17 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'slot0_empty': True,
         'slot5_name': 'Hello',
         'slot5_index': 6,
+        'drag_started': [0, 5],
+        'drag_released': [None, None],
+        'selected_after': 5,
+        'dialogs': [],
+    },
+    'expansion_paging': {
+        'selected_before': 5,
+        'pages': [3, 0, 1],
+        'labels': ['Module 4', 'Module 1', 'Module 2'],
+        'selected_after': None,
+        'page_after_select': 0,
         'dialogs': [],
     },
     'stdlib_fetch': {'stdlib_reloaded': True, 'dialogs': ['askyesno']},
@@ -166,7 +200,7 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'skipped_kept': True,
         'dialogs': ['askyesno'],
     },
-    'repeat_func': {'rearmed': [[500, 'repeat_func']], 'dialogs': []},
+    'repeat_func': {'checked': [False, True], 'rearmed': [[500, 'repeat_func'], [500, 'repeat_func']], 'dialogs': []},
 }
 
 
