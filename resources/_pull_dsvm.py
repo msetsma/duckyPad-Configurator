@@ -3,7 +3,7 @@ import time
 import requests
 
 # Configuration
-# Our fork of duckyPad/DuckStack: carries the compiler fixes B1, B7 and B53
+# Our fork of duckyPad/DuckStack: carries the compiler fixes B1, B7, B32, B51 and B53
 # (docs/tech-debt.md) on top of upstream master.
 REPO_OWNER = 'msetsma'
 REPO_NAME = "DuckStack"

@@ -5,8 +5,8 @@ call its functions. Its Save path now lives in `compile_service`, which these
 helpers call directly; the others copy the GUI's compiler call sequences line
 for line (as of commit e8d5d58):
 
-- `check_syntax_compile` mirrors `check_syntax` (duckypad_config.py ~1862-1890):
-  raw `script.split('\\n')`, a fresh import dict, `make_dsb_no_exception`.
+- `check_syntax_compile` runs `syntax_check.check_listing`, which `check_syntax`
+  calls: raw `script.split('\\n')`, a fresh import dict, `make_dsb_no_exception`.
 - `save_compile_one` / `save_compile_key` run `compile_service.compile_save_listing`
   (`script.lstrip(' \\t').split('\\n')`, `make_final_script`,
   `make_dsb_with_exception`); `save_compile_key` builds ONE import dict for the
@@ -28,6 +28,7 @@ from pathlib import Path
 import compile_service
 import ds_stdlib
 import dsvm_make_bytecode
+import syntax_check
 from dsvm_common import compile_result, make_list_of_ds_line_obj_from_str_listing
 from duck_objs import dp_global_settings
 from script_text import is_blank_script
@@ -108,9 +109,7 @@ def check_syntax_compile(
     script: str, header_lines: Sequence[str], stdlib_lines: Sequence[str] = DEFAULT_STDLIB_LINES
 ) -> compile_result:
     """Compile one script like the live syntax check (`check_syntax`)."""
-    import_dict = build_import_dict(header_lines, stdlib_lines)
-    line_objs = make_list_of_ds_line_obj_from_str_listing(script.split('\n'))
-    return dsvm_make_bytecode.make_dsb_no_exception(line_objs, import_name_to_line_obj_dict=import_dict)
+    return syntax_check.check_listing(script.split('\n'), build_import_dict(header_lines, stdlib_lines))
 
 
 def _save_compile_with_dict(script: str, flags: KeyFlags, import_dict: Mapping[str, list[object]]) -> JsonDict:
