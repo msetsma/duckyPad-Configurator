@@ -1,6 +1,6 @@
 {
   "errors": [
-    "ERROR on Profile [P] Key [K3]:\n-------\nUnknown symbol \"NOT_A_COMMAND\""
+    "ERROR on Profile [P] Key [K3]:\n-------\nLine 1: NOT_A_COMMAND\nUnknown symbol \"NOT_A_COMMAND\""
   ],
   "files": null,
   "model": {

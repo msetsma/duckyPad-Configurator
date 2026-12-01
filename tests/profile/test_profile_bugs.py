@@ -74,11 +74,14 @@ def test_compile_error_writes_nothing(tmp_path: Path) -> None:
 
 
 def test_compile_failed_result_message() -> None:
-    """A compile that returns is_success=False (here a broken USE_UH header, B53) names the key and says 'Compile failed'."""
+    """A compile that returns is_success=False (here a broken USE_UH header, B53) names the key, the import line and the message.
+
+    B21 (fixed): the dialog said only 'Compile failed'.
+    """
     profile = _profile('P', {0: ('USE_UH\nSTRING x\n', '')})
     with pytest.raises(CompileError) as info:
         compile_all_scripts([profile], make_setting(['IF 1']))
-    assert str(info.value) == 'ERROR on Profile [P] Key [K1]:\n-------\nCompile failed'
+    assert str(info.value) == 'ERROR on Profile [P] Key [K1]:\n-------\nUSE_UH line 1\nMissing END_IF'
 
 
 def _press_len(profile: duck_objs.dp_profile) -> int:

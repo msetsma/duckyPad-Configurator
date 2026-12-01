@@ -7,9 +7,13 @@ for line (as of commit e8d5d58):
 
 - `check_syntax_compile` runs `syntax_check.check_listing`, which `check_syntax`
   calls: raw `script.split('\\n')`, a fresh import dict, `make_dsb_no_exception`.
-- `save_compile_one` / `save_compile_key` run `compile_service.compile_save_listing`
-  (`script.lstrip(' \\t').split('\\n')`, `make_final_script`,
-  `make_dsb_with_exception`); `save_compile_key` builds ONE import dict for the
+- `save_compile_one` / `save_compile_key` compile `compile_service.save_listing`
+  (`script.lstrip(' \\t').split('\\n')`, `make_final_script`) with the raising
+  `make_dsb_with_exception`, so the goldens keep the compiler's raw outcome
+  (exception type and text). Save itself calls `make_dsb_no_exception` through
+  `compile_service.compile_save_listing` and builds its dialog text from the
+  result (B21, B63 fixed; tests/profile/test_save_compile_errors.py);
+  `save_compile_key` builds ONE import dict for the
   on-press and on-release compiles, like `compile_service.compile_key`; each compile
   deep-copies it (B2, fixed).
 - `header_editor_compile` mirrors `ui_header_editor.HeaderEditor.check` (step 7.8; was
@@ -51,6 +55,8 @@ __all__ = [
 ]
 
 DEFAULT_STDLIB_LINES: tuple[str, ...] = tuple(ds_stdlib.default_stdlib_code.splitlines())
+# Marker the goldens keep for a Save compile that failed without raising. It was
+# the whole Save dialog text before B21; Save now names the line and message.
 SAVE_ERROR_MESSAGE = 'Compile failed'
 _OBJECT_ADDRESS = re.compile(r' at 0x[0-9A-Fa-f]+')
 # Messages that embed an AST node: Python < 3.14 prints '<ast.IfExp object at 0x..>',
@@ -114,9 +120,11 @@ def check_syntax_compile(
 
 
 def _save_compile_with_dict(script: str, flags: KeyFlags, import_dict: Mapping[str, list[object]]) -> JsonDict:
+    line_objs = make_list_of_ds_line_obj_from_str_listing(compile_service.save_listing(script, flags))
     try:
-        result = compile_service.compile_save_listing(script, flags, import_dict)
-    except COMPILER_ERRORS as exc:  # compile_all_scripts shows str(e) for any Exception
+        # The compiler deep-copies the import dict itself (B2, fixed).
+        result = dsvm_make_bytecode.make_dsb_with_exception(line_objs, import_name_to_line_obj_dict=dict(import_dict))
+    except COMPILER_ERRORS as exc:  # the raw compiler outcome; Save turns it into a failed result (B63)
         return describe_exception(exc)
     described = describe_result(result)
     if not result.is_success:
