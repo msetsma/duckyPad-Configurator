@@ -3,7 +3,7 @@ import sys
 import time
 import copy
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime
 import duck_objs
 import check_update
@@ -19,9 +19,11 @@ import profile_store
 import profile_transfer
 import stale_key_files
 import fw_window
+import ui_layout
 import ui_text
 from app_config import AppConfig, scale_px
 from fw_window import FwStatus
+from ui_layout import SLOT_ORDER
 from ui_theme import Theme
 from domain_errors import CompileError, DeviceBackupError, DeviceError, ProfileImportError, SaveError
 from profile_store import SaveHooks, SaveTarget, clean_input
@@ -34,7 +36,6 @@ from shared import (
     MAX_EXPANSION_MODULE_COUNT,
     MAX_PROFILE_NAME_LEN,
     MECH_OBSW_COUNT,
-    ONBOARD_SPARE_GPIO_COUNT,
     app_save_path,
     app_update_click,
     backup_path,
@@ -1384,8 +1385,6 @@ def show_relf():
 
 show_relf()
 root.update()
-RE_BUTTON_WIDTH = scaled_size(80)
-RE_BUTTON_HEIGHT = scaled_size(25)
 # ------------- Keys frame -------------
 selected_key = None
 
@@ -1483,47 +1482,50 @@ def button_drag_release(event):
     drag_source_button_index = None
     drag_destination_button_index = None
 
-KEY_BUTTON_HEADROOM = scaled_size(20)
-KEY_BUTTON_WIDTH = scaled_size(60)
-KEY_BUTTON_HEIGHT = scaled_size(50)
-KEY_BUTTON_GAP = 12
-COL_GAP = 6
+PORTRAIT_PLACEMENTS = ui_layout.portrait_placements(UI_SCALE)
+LANDSCAPE_PLACEMENTS = ui_layout.landscape_placements(UI_SCALE)  # B42: key size not scaled
+EXPANSION_PLACEMENTS = ui_layout.expansion_placements(UI_SCALE)  # B42: channel size not scaled
+KEY_SLOT_FONT = 'None 13'
+SLOT_HANDLERS = (
+    ('<Button-1>', key_button_click_event),
+    ('<B1-Motion>', button_drag_start),
+    ('<ButtonRelease-1>', button_drag_release),
+)
 
-key_button_xy_list = [
-# ROW 0
-(KEY_BUTTON_GAP,KEY_BUTTON_HEADROOM+COL_GAP),
-(KEY_BUTTON_GAP*2+KEY_BUTTON_WIDTH,KEY_BUTTON_HEADROOM+COL_GAP),
-(KEY_BUTTON_GAP*3+KEY_BUTTON_WIDTH*2,KEY_BUTTON_HEADROOM+COL_GAP),
-(KEY_BUTTON_GAP*4+KEY_BUTTON_WIDTH*3,KEY_BUTTON_HEADROOM+COL_GAP),
-# ROW 1
-(KEY_BUTTON_GAP,KEY_BUTTON_HEADROOM+COL_GAP*2+KEY_BUTTON_HEIGHT),
-(KEY_BUTTON_GAP*2+KEY_BUTTON_WIDTH,KEY_BUTTON_HEADROOM+COL_GAP*2+KEY_BUTTON_HEIGHT),
-(KEY_BUTTON_GAP*3+KEY_BUTTON_WIDTH*2,KEY_BUTTON_HEADROOM+COL_GAP*2+KEY_BUTTON_HEIGHT),
-(KEY_BUTTON_GAP*4+KEY_BUTTON_WIDTH*3,KEY_BUTTON_HEADROOM+COL_GAP*2+KEY_BUTTON_HEIGHT),
-# ROW 2
-(KEY_BUTTON_GAP,KEY_BUTTON_HEADROOM+COL_GAP*3+KEY_BUTTON_HEIGHT*2),
-(KEY_BUTTON_GAP*2+KEY_BUTTON_WIDTH,KEY_BUTTON_HEADROOM+COL_GAP*3+KEY_BUTTON_HEIGHT*2),
-(KEY_BUTTON_GAP*3+KEY_BUTTON_WIDTH*2,KEY_BUTTON_HEADROOM+COL_GAP*3+KEY_BUTTON_HEIGHT*2),
-(KEY_BUTTON_GAP*4+KEY_BUTTON_WIDTH*3,KEY_BUTTON_HEADROOM+COL_GAP*3+KEY_BUTTON_HEIGHT*2),
-# ROW 3
-(KEY_BUTTON_GAP,KEY_BUTTON_HEADROOM+COL_GAP*4+KEY_BUTTON_HEIGHT*3),
-(KEY_BUTTON_GAP*2+KEY_BUTTON_WIDTH,KEY_BUTTON_HEADROOM+COL_GAP*4+KEY_BUTTON_HEIGHT*3),
-(KEY_BUTTON_GAP*3+KEY_BUTTON_WIDTH*2,KEY_BUTTON_HEADROOM+COL_GAP*4+KEY_BUTTON_HEIGHT*3),
-(KEY_BUTTON_GAP*4+KEY_BUTTON_WIDTH*3,KEY_BUTTON_HEADROOM+COL_GAP*4+KEY_BUTTON_HEIGHT*3),
-# ROW 4
-(KEY_BUTTON_GAP,KEY_BUTTON_HEADROOM+COL_GAP*5+KEY_BUTTON_HEIGHT*4),
-(KEY_BUTTON_GAP*2+KEY_BUTTON_WIDTH,KEY_BUTTON_HEADROOM+COL_GAP*5+KEY_BUTTON_HEIGHT*4),
-(KEY_BUTTON_GAP*3+KEY_BUTTON_WIDTH*2,KEY_BUTTON_HEADROOM+COL_GAP*5+KEY_BUTTON_HEIGHT*4),
-(KEY_BUTTON_GAP*4+KEY_BUTTON_WIDTH*3,KEY_BUTTON_HEADROOM+COL_GAP*5+KEY_BUTTON_HEIGHT*4)
-]
 
-key_button_list = []
-for x in range(MECH_OBSW_COUNT):
-    this_button = Label(master=keys_lf, borderwidth=1, relief="solid", background=default_button_color, font=(None, 13))
-    this_button.bind("<Button-1>", key_button_click_event)
-    this_button.bind("<B1-Motion>", button_drag_start)
-    this_button.bind("<ButtonRelease-1>", button_drag_release)
-    key_button_list.append(this_button)
+def place_at(widget: 'Label | Button', spot: ui_layout.Placement) -> None:
+    """Place ``widget`` with the options ``spot`` sets."""
+    if spot.width is None:
+        widget.place(x=spot.x, y=spot.y)
+    elif spot.height is None:
+        widget.place(x=spot.x, y=spot.y, width=spot.width)
+    else:
+        widget.place(x=spot.x, y=spot.y, width=spot.width, height=spot.height)
+
+
+def make_slot_label(parent: 'LabelFrame', handlers: Sequence[tuple[str, Callable[[object], object]]]) -> 'Label':
+    """A key slot: a solid-bordered label bound to the click and drag handlers."""
+    slot_label = Label(master=parent, relief='solid')
+    for sequence, handler in handlers:
+        slot_label.bind(sequence, handler)
+    return slot_label
+
+
+def make_key_slot(parent: 'LabelFrame') -> 'Label':
+    """A grid or rotary-encoder slot: a slot label in the key look."""
+    slot_label = make_slot_label(parent, SLOT_HANDLERS)
+    # Tk receives the old font=(None, 13) as the string 'None 13': an unknown family, so Tk's default family at size 13.
+    slot_label.config(borderwidth=1, background=default_button_color, font=KEY_SLOT_FONT)
+    return slot_label
+
+
+def check_slot_count(section: range) -> None:
+    """Stop startup if ``key_button_list`` does not end where ``section`` of the slot order ends."""
+    if len(key_button_list) != section.stop:
+        raise RuntimeError(f'key_button_list has {len(key_button_list)} slots, expected {section.stop}')
+
+key_button_list = [make_key_slot(keys_lf) for _ in SLOT_ORDER.grid]
+check_slot_count(SLOT_ORDER.grid)
 
 def update_keyname_info_string(info_string):
     if THIS_DUCKYPAD.device_type == THIS_DUCKYPAD.dp20:
@@ -1533,98 +1535,29 @@ def update_keyname_info_string(info_string):
 
 def place_obsw_buttons_portrait():
     update_keyname_info_string(key_char_limit_portrait)
-    for index in range(MECH_OBSW_COUNT):
-        key_button_list[index].place(x=key_button_xy_list[index][0], y=key_button_xy_list[index][1], width=KEY_BUTTON_WIDTH, height=KEY_BUTTON_HEIGHT)
+    for index, spot in enumerate(PORTRAIT_PLACEMENTS):
+        place_at(key_button_list[index], spot)
 
 def place_obsw_buttons_landscape():
-    ROTATED_BUTTON_WIDTH_HEIGHT = 53
-    ROTATED_BUTTON_GAP = 5
-    ROTATED_BUTTON_Y_START = 45
-
     update_keyname_info_string(key_char_limit_landscape)
+    for slot, spot in LANDSCAPE_PLACEMENTS:
+        place_at(key_button_list[slot], spot)
 
-    key_button_list[3].place(x=scaled_size(ROTATED_BUTTON_GAP), y=scaled_size(ROTATED_BUTTON_Y_START), width=ROTATED_BUTTON_WIDTH_HEIGHT, height=ROTATED_BUTTON_WIDTH_HEIGHT)
-    key_button_list[7].place(x=scaled_size(ROTATED_BUTTON_GAP*2 + ROTATED_BUTTON_WIDTH_HEIGHT), y=scaled_size(ROTATED_BUTTON_Y_START), width=ROTATED_BUTTON_WIDTH_HEIGHT, height=ROTATED_BUTTON_WIDTH_HEIGHT)
-    key_button_list[11].place(x=scaled_size(ROTATED_BUTTON_GAP*3 + ROTATED_BUTTON_WIDTH_HEIGHT*2), y=scaled_size(ROTATED_BUTTON_Y_START), width=ROTATED_BUTTON_WIDTH_HEIGHT, height=ROTATED_BUTTON_WIDTH_HEIGHT)
-    key_button_list[15].place(x=scaled_size(ROTATED_BUTTON_GAP*4 + ROTATED_BUTTON_WIDTH_HEIGHT*3), y=scaled_size(ROTATED_BUTTON_Y_START), width=ROTATED_BUTTON_WIDTH_HEIGHT, height=ROTATED_BUTTON_WIDTH_HEIGHT)
-    key_button_list[19].place(x=scaled_size(ROTATED_BUTTON_GAP*5 + ROTATED_BUTTON_WIDTH_HEIGHT*4), y=scaled_size(ROTATED_BUTTON_Y_START), width=ROTATED_BUTTON_WIDTH_HEIGHT, height=ROTATED_BUTTON_WIDTH_HEIGHT)
+def add_rotary_slots() -> None:
+    """The 6 rotary-encoder slots, each followed by its caption, as before."""
+    for row in ui_layout.rotary_rows(UI_SCALE):
+        rotary_slot = make_key_slot(re_lf)
+        place_at(rotary_slot, row.slot)
+        key_button_list.append(rotary_slot)
+        place_at(Label(master=re_lf, text=row.caption.text), row.caption.place)
 
-    key_button_list[2].place(x=scaled_size(ROTATED_BUTTON_GAP), y=scaled_size(ROTATED_BUTTON_Y_START+ROTATED_BUTTON_GAP + ROTATED_BUTTON_WIDTH_HEIGHT), width=ROTATED_BUTTON_WIDTH_HEIGHT, height=ROTATED_BUTTON_WIDTH_HEIGHT)
-    key_button_list[6].place(x=scaled_size(ROTATED_BUTTON_GAP*2 + ROTATED_BUTTON_WIDTH_HEIGHT), y=scaled_size(ROTATED_BUTTON_Y_START+ROTATED_BUTTON_GAP + ROTATED_BUTTON_WIDTH_HEIGHT), width=ROTATED_BUTTON_WIDTH_HEIGHT, height=ROTATED_BUTTON_WIDTH_HEIGHT)
-    key_button_list[10].place(x=scaled_size(ROTATED_BUTTON_GAP*3 + ROTATED_BUTTON_WIDTH_HEIGHT*2), y=scaled_size(ROTATED_BUTTON_Y_START+ROTATED_BUTTON_GAP + ROTATED_BUTTON_WIDTH_HEIGHT), width=ROTATED_BUTTON_WIDTH_HEIGHT, height=ROTATED_BUTTON_WIDTH_HEIGHT)
-    key_button_list[14].place(x=scaled_size(ROTATED_BUTTON_GAP*4 + ROTATED_BUTTON_WIDTH_HEIGHT*3), y=scaled_size(ROTATED_BUTTON_Y_START+ROTATED_BUTTON_GAP + ROTATED_BUTTON_WIDTH_HEIGHT), width=ROTATED_BUTTON_WIDTH_HEIGHT, height=ROTATED_BUTTON_WIDTH_HEIGHT)
-    key_button_list[18].place(x=scaled_size(ROTATED_BUTTON_GAP*5 + ROTATED_BUTTON_WIDTH_HEIGHT*4), y=scaled_size(ROTATED_BUTTON_Y_START+ROTATED_BUTTON_GAP + ROTATED_BUTTON_WIDTH_HEIGHT), width=ROTATED_BUTTON_WIDTH_HEIGHT, height=ROTATED_BUTTON_WIDTH_HEIGHT)
 
-    key_button_list[1].place(x=scaled_size(ROTATED_BUTTON_GAP), y=scaled_size(ROTATED_BUTTON_Y_START+ROTATED_BUTTON_GAP*2 + ROTATED_BUTTON_WIDTH_HEIGHT*2), width=ROTATED_BUTTON_WIDTH_HEIGHT, height=ROTATED_BUTTON_WIDTH_HEIGHT)
-    key_button_list[5].place(x=scaled_size(ROTATED_BUTTON_GAP*2 + ROTATED_BUTTON_WIDTH_HEIGHT), y=scaled_size(ROTATED_BUTTON_Y_START+ROTATED_BUTTON_GAP*2 + ROTATED_BUTTON_WIDTH_HEIGHT*2), width=ROTATED_BUTTON_WIDTH_HEIGHT, height=ROTATED_BUTTON_WIDTH_HEIGHT)
-    key_button_list[9].place(x=scaled_size(ROTATED_BUTTON_GAP*3 + ROTATED_BUTTON_WIDTH_HEIGHT*2), y=scaled_size(ROTATED_BUTTON_Y_START+ROTATED_BUTTON_GAP*2 + ROTATED_BUTTON_WIDTH_HEIGHT*2), width=ROTATED_BUTTON_WIDTH_HEIGHT, height=ROTATED_BUTTON_WIDTH_HEIGHT)
-    key_button_list[13].place(x=scaled_size(ROTATED_BUTTON_GAP*4 + ROTATED_BUTTON_WIDTH_HEIGHT*3), y=scaled_size(ROTATED_BUTTON_Y_START+ROTATED_BUTTON_GAP*2 + ROTATED_BUTTON_WIDTH_HEIGHT*2), width=ROTATED_BUTTON_WIDTH_HEIGHT, height=ROTATED_BUTTON_WIDTH_HEIGHT)
-    key_button_list[17].place(x=scaled_size(ROTATED_BUTTON_GAP*5 + ROTATED_BUTTON_WIDTH_HEIGHT*4), y=scaled_size(ROTATED_BUTTON_Y_START+ROTATED_BUTTON_GAP*2 + ROTATED_BUTTON_WIDTH_HEIGHT*2), width=ROTATED_BUTTON_WIDTH_HEIGHT, height=ROTATED_BUTTON_WIDTH_HEIGHT)
-
-    key_button_list[0].place(x=scaled_size(ROTATED_BUTTON_GAP), y=scaled_size(ROTATED_BUTTON_Y_START+ROTATED_BUTTON_GAP*3 + ROTATED_BUTTON_WIDTH_HEIGHT*3), width=ROTATED_BUTTON_WIDTH_HEIGHT, height=ROTATED_BUTTON_WIDTH_HEIGHT)
-    key_button_list[4].place(x=scaled_size(ROTATED_BUTTON_GAP*2 + ROTATED_BUTTON_WIDTH_HEIGHT), y=scaled_size(ROTATED_BUTTON_Y_START+ROTATED_BUTTON_GAP*3 + ROTATED_BUTTON_WIDTH_HEIGHT*3), width=ROTATED_BUTTON_WIDTH_HEIGHT, height=ROTATED_BUTTON_WIDTH_HEIGHT)
-    key_button_list[8].place(x=scaled_size(ROTATED_BUTTON_GAP*3 + ROTATED_BUTTON_WIDTH_HEIGHT*2), y=scaled_size(ROTATED_BUTTON_Y_START+ROTATED_BUTTON_GAP*3 + ROTATED_BUTTON_WIDTH_HEIGHT*3), width=ROTATED_BUTTON_WIDTH_HEIGHT, height=ROTATED_BUTTON_WIDTH_HEIGHT)
-    key_button_list[12].place(x=scaled_size(ROTATED_BUTTON_GAP*4 + ROTATED_BUTTON_WIDTH_HEIGHT*3), y=scaled_size(ROTATED_BUTTON_Y_START+ROTATED_BUTTON_GAP*3 + ROTATED_BUTTON_WIDTH_HEIGHT*3), width=ROTATED_BUTTON_WIDTH_HEIGHT, height=ROTATED_BUTTON_WIDTH_HEIGHT)
-    key_button_list[16].place(x=scaled_size(ROTATED_BUTTON_GAP*5 + ROTATED_BUTTON_WIDTH_HEIGHT*4), y=scaled_size(ROTATED_BUTTON_Y_START+ROTATED_BUTTON_GAP*3 + ROTATED_BUTTON_WIDTH_HEIGHT*3), width=ROTATED_BUTTON_WIDTH_HEIGHT, height=ROTATED_BUTTON_WIDTH_HEIGHT)
-
-upper_re_cw = Label(master=re_lf, borderwidth=1, relief="solid", background=default_button_color, font=(None, 13))
-upper_re_cw.place(x=scaled_size(60), y=scaled_size(5), width=RE_BUTTON_WIDTH, height=RE_BUTTON_HEIGHT)
-upper_re_cw.bind("<Button-1>", key_button_click_event)
-upper_re_cw.bind("<B1-Motion>", button_drag_start)
-upper_re_cw.bind("<ButtonRelease-1>", button_drag_release)
-key_button_list.append(upper_re_cw)
-r1cw_label = Label(master=re_lf, text="RE1 -->")
-r1cw_label.place(x=scaled_size(5), y=scaled_size(7))
-
-upper_re_ccw = Label(master=re_lf, borderwidth=1, relief="solid", background=default_button_color, font=(None, 13))
-upper_re_ccw.place(x=scaled_size(60), y=scaled_size(35), width=RE_BUTTON_WIDTH, height=RE_BUTTON_HEIGHT)
-upper_re_ccw.bind("<Button-1>", key_button_click_event)
-upper_re_ccw.bind("<B1-Motion>", button_drag_start)
-upper_re_ccw.bind("<ButtonRelease-1>", button_drag_release)
-key_button_list.append(upper_re_ccw)
-r1ccw_label = Label(master=re_lf, text="RE1 <--")
-r1ccw_label.place(x=scaled_size(5), y=scaled_size(37))
-
-upper_re_sw = Label(master=re_lf, borderwidth=1, relief="solid", background=default_button_color, font=(None, 13))
-upper_re_sw.place(x=scaled_size(60), y=scaled_size(65), width=RE_BUTTON_WIDTH, height=RE_BUTTON_HEIGHT)
-upper_re_sw.bind("<Button-1>", key_button_click_event)
-upper_re_sw.bind("<B1-Motion>", button_drag_start)
-upper_re_sw.bind("<ButtonRelease-1>", button_drag_release)
-key_button_list.append(upper_re_sw)
-r1btn_label = Label(master=re_lf, text="RE1   ↓")
-r1btn_label.place(x=scaled_size(5), y=scaled_size(67))
-
-lower_re_cw = Label(master=re_lf, borderwidth=1, relief="solid", background=default_button_color, font=(None, 13))
-lower_re_cw.place(x=scaled_size(60), y=scaled_size(95), width=RE_BUTTON_WIDTH, height=RE_BUTTON_HEIGHT)
-lower_re_cw.bind("<Button-1>", key_button_click_event)
-lower_re_cw.bind("<B1-Motion>", button_drag_start)
-lower_re_cw.bind("<ButtonRelease-1>", button_drag_release)
-key_button_list.append(lower_re_cw)
-r2cw_label = Label(master=re_lf, text="RE2 -->")
-r2cw_label.place(x=scaled_size(5), y=scaled_size(97))
-
-lower_re_ccw = Label(master=re_lf, borderwidth=1, relief="solid", background=default_button_color, font=(None, 13))
-lower_re_ccw.place(x=scaled_size(60), y=scaled_size(125), width=RE_BUTTON_WIDTH, height=RE_BUTTON_HEIGHT)
-lower_re_ccw.bind("<Button-1>", key_button_click_event)
-lower_re_ccw.bind("<B1-Motion>", button_drag_start)
-lower_re_ccw.bind("<ButtonRelease-1>", button_drag_release)
-key_button_list.append(lower_re_ccw)
-r2ccw_label = Label(master=re_lf, text="RE2 <--")
-r2ccw_label.place(x=scaled_size(5), y=scaled_size(127))
-
-lower_re_sw = Label(master=re_lf, borderwidth=1, relief="solid", background=default_button_color, font=(None, 13))
-lower_re_sw.place(x=scaled_size(60), y=scaled_size(155), width=RE_BUTTON_WIDTH, height=RE_BUTTON_HEIGHT)
-lower_re_sw.bind("<Button-1>", key_button_click_event)
-lower_re_sw.bind("<B1-Motion>", button_drag_start)
-lower_re_sw.bind("<ButtonRelease-1>", button_drag_release)
-key_button_list.append(lower_re_sw)
-r2btn_label = Label(master=re_lf, text="RE2   ↓")
-r2btn_label.place(x=scaled_size(5), y=scaled_size(157))
+add_rotary_slots()
+check_slot_count(SLOT_ORDER.rotary)
 
 # unused, just to pad it out
-for x in range(ONBOARD_SPARE_GPIO_COUNT):
-    this_button = Label(master=keys_lf)
-    key_button_list.append(this_button)
+key_button_list.extend(Label(master=keys_lf) for _ in SLOT_ORDER.spare)
+check_slot_count(SLOT_ORDER.spare)
 
 name_editor_lf = LabelFrame(root, text="Key Config", width=scaled_size(300), height=scaled_size(143))
 name_editor_lf.place(x=profiles_lf.winfo_x() + profiles_lf.winfo_width() + PADDING, y=scaled_size(380))
@@ -1927,20 +1860,15 @@ def export_profile_click():
 
     root.wait_window(pf_select_window)
 
-user_manual_button = Button(resources_lf, text="User\nManual", command=open_duckypad_user_manual_url)
-user_manual_button.place(x=scaled_size(10), y=scaled_size(0), width=scaled_size(100))
-
-autoswitch_button = Button(resources_lf, text="Profile\nAutoswitcher", command=open_profile_autoswitcher_url)
-autoswitch_button.place(x=scaled_size(150), y=scaled_size(0), width=scaled_size(100))
-
-discord_button = Button(resources_lf, text="Discord\nChatroom", command=open_discord_link)
-discord_button.place(x=scaled_size(300), y=scaled_size(0), width=scaled_size(100))
-
-troubleshoot_button = Button(resources_lf, text="Trouble-\nshooting", command=open_duckypad_troubleshooting_url)
-troubleshoot_button.place(x=scaled_size(445), y=scaled_size(0), width=scaled_size(110))
-
-tindie_button = Button(resources_lf, text="Accessories &\nUpgrades", command=open_tindie_store)
-tindie_button.place(x=scaled_size(600), y=scaled_size(0), width=scaled_size(100))
+RESOURCE_LINKS = {
+    'user_manual': open_duckypad_user_manual_url,
+    'autoswitcher': open_profile_autoswitcher_url,
+    'discord': open_discord_link,
+    'troubleshooting': open_duckypad_troubleshooting_url,
+    'tindie': open_tindie_store,
+}
+for resource in ui_layout.resource_buttons(UI_SCALE):
+    place_at(Button(resources_lf, text=resource.text, command=RESOURCE_LINKS[resource.key]), resource.place)
 
 profile_import_button = Button(profiles_lf, text="Import", command=import_profile_click, state=DISABLED)
 profile_import_button.place(x=PADDING * 2, y=BUTTON_Y_POS + BUTTON_HEIGHT + int(PADDING/2), width=scaled_size(70), height=BUTTON_HEIGHT)
@@ -1966,14 +1894,8 @@ def exp_page_update():
             root.update()
 
     this_module_start = EXP_BUTTON_START + current_selected_expansion_module * CHANNELS_PER_EXPANSION_MODULE
-    key_button_list[this_module_start+0].place(x=scaled_size(ch_button_x), y=scaled_size(chy_start + chy_step * 0 - 2), width=CH_BUTTON_WIDTH, height=25)
-    key_button_list[this_module_start+1].place(x=scaled_size(ch_button_x), y=scaled_size(chy_start + chy_step * 1 - 2), width=CH_BUTTON_WIDTH, height=25)
-    key_button_list[this_module_start+2].place(x=scaled_size(ch_button_x), y=scaled_size(chy_start + chy_step * 2 - 2), width=CH_BUTTON_WIDTH, height=25)
-    key_button_list[this_module_start+3].place(x=scaled_size(ch_button_x), y=scaled_size(chy_start + chy_step * 3 - 2), width=CH_BUTTON_WIDTH, height=25)
-    key_button_list[this_module_start+4].place(x=scaled_size(ch_button_x), y=scaled_size(chy_start + chy_step * 4 - 2), width=CH_BUTTON_WIDTH, height=25)
-    key_button_list[this_module_start+5].place(x=scaled_size(ch_button_x), y=scaled_size(chy_start + chy_step * 5 - 2), width=CH_BUTTON_WIDTH, height=25)
-    key_button_list[this_module_start+6].place(x=scaled_size(ch_button_x), y=scaled_size(chy_start + chy_step * 6 - 2), width=CH_BUTTON_WIDTH, height=25)
-    key_button_list[this_module_start+7].place(x=scaled_size(ch_button_x), y=scaled_size(chy_start + chy_step * 7 - 2), width=CH_BUTTON_WIDTH, height=25)
+    for channel, spot in enumerate(EXPANSION_PLACEMENTS):
+        place_at(key_button_list[this_module_start + channel], spot)
     scripts_lf.place_forget()
     empty_script_label.place(x=scaled_size(800), y=scaled_size(200))
     key_name_textbox.delete('1.0', 'end')
@@ -2010,45 +1932,12 @@ current_module_label.place(x=scaled_size(45), y=scaled_size(0))
 
 root.update()
 
-ch_label_x = 5
-chy_start = 30
-chy_step = 27
-
-EXPCH0_label = Label(master=expansion_lf, text="CH1")
-EXPCH0_label.place(x=scaled_size(ch_label_x), y=scaled_size(chy_start + chy_step * 0))
-
-EXPCH1_label = Label(master=expansion_lf, text="CH2")
-EXPCH1_label.place(x=scaled_size(ch_label_x), y=scaled_size(chy_start + chy_step * 1))
-
-EXPCH2_label = Label(master=expansion_lf, text="CH3")
-EXPCH2_label.place(x=scaled_size(ch_label_x), y=scaled_size(chy_start + chy_step * 2))
-
-EXPCH3_label = Label(master=expansion_lf, text="CH4")
-EXPCH3_label.place(x=scaled_size(ch_label_x), y=scaled_size(chy_start + chy_step * 3))
-
-EXPCH4_label = Label(master=expansion_lf, text="CH5")
-EXPCH4_label.place(x=scaled_size(ch_label_x), y=scaled_size(chy_start + chy_step * 4))
-
-EXPCH5_label = Label(master=expansion_lf, text="CH6")
-EXPCH5_label.place(x=scaled_size(ch_label_x), y=scaled_size(chy_start + chy_step * 5))
-
-EXPCH5_label = Label(master=expansion_lf, text="CH7")
-EXPCH5_label.place(x=scaled_size(ch_label_x), y=scaled_size(chy_start + chy_step * 6))
-
-EXPCH5_label = Label(master=expansion_lf, text="CH8")
-EXPCH5_label.place(x=scaled_size(ch_label_x), y=scaled_size(chy_start + chy_step * 7))
-
-ch_button_x = 45
-CH_BUTTON_WIDTH = 85
+for caption in ui_layout.expansion_captions(UI_SCALE):
+    place_at(Label(master=expansion_lf, text=caption.text), caption.place)
 
 # expansion module buttons
-for mmm in range(MAX_EXPANSION_MODULE_COUNT):
-    for ccc in range(CHANNELS_PER_EXPANSION_MODULE):
-        this_ch_button = Label(expansion_lf, relief="solid")
-        this_ch_button.bind("<Button-1>", key_button_click_event)
-        this_ch_button.bind("<B1-Motion>", button_drag_start)
-        this_ch_button.bind("<ButtonRelease-1>", button_drag_release)
-        key_button_list.append(this_ch_button)
+key_button_list.extend(make_slot_label(expansion_lf, SLOT_HANDLERS) for _ in SLOT_ORDER.expansion)
+check_slot_count(SLOT_ORDER.expansion)
 
 current_selected_expansion_module = 0
 exp_page_update()
