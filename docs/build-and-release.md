@@ -40,7 +40,7 @@ python duckypad_config.py
 ```
 
 - Tkinter ships with the python.org Windows installer.
-- Python version: no `python_requires` anywhere. Code needs at least 3.11 (`hashlib.file_digest` in `scan_md5.py:8`; `str | None` in `dsvm_make_bytecode.py:138` needs 3.10). `_build_mac_pyinstaller.py:76` nests double quotes inside an f-string, which needs 3.12+ (PEP 701). The local interpreter used during this audit was 3.13.1.
+- Python version: no `python_requires` anywhere. Code needs at least 3.12: `sync_exec._delete_tree` passes `onexc=` to `shutil.rmtree` (bug sweep, B56), which Python 3.11 does not have (`hashlib.file_digest` in `scan_md5.py:8` needs 3.11; `str | None` in `dsvm_make_bytecode.py:138` needs 3.10). This applies to the PyInstaller builds too. `_build_mac_pyinstaller.py:76` nests double quotes inside an f-string, which needs 3.12+ (PEP 701). The local interpreter used during this audit was 3.13.1.
 - No admin rights needed on Windows. Linux needs root (or udev rules) for HID; the app tells the user to "run me in sudo". macOS builds run via `sudo ./app`.
 - Environment variables: `DUCKYPAD_UI_SCALE`, `DUCKYPAD_MS_MOUNTPOINT`, `DUCKYPAD_MS_TIMEOUT` (see [architecture.md §5](architecture.md)).
 - User data: `%APPDATA%\dekuNukem\duckypad_config\` (`user_data_dir(appname, appauthor, roaming=True)`, `shared.py:22-28`), with subfolders `profile_backups`, `hid_dump`, `temp_dir`, `dpds_libs`.
@@ -101,9 +101,9 @@ Notes:
 
 | Function | Endpoint | Parse | Timeout |
 |---|---|---|---|
-| `get_pc_app_update_status(v)` (17-25) | `api.github.com/repos/duckyPad/duckyPad-Configurator/releases/latest` | `versiontuple(tag_name)` | 2 s |
-| `get_firmware_update_status_dpp` (31-44) | `api.github.com/repos/dekuNukem/duckyPad-Pro/contents/firmware?ref=master` | files `DPP_FW_<ver>[_...].bin`, highest version | 2 s |
-| `get_firmware_update_status_dp20` (46-59) | `api.github.com/repos/dekuNukem/duckyPad/contents/firmware?ref=master` | files `duckypad_v<ver>.dfu` | 2 s (none before step 2, B20) |
+| `get_pc_app_update_status(v)` (17-25) | `api.github.com/repos/duckyPad/duckyPad-Configurator/releases/latest` | `version_key(tag_name)` (a pre-release tag sorts below its release, B44) | 2 s |
+| `get_firmware_update_status_dpp` (31-44) | `api.github.com/repos/dekuNukem/duckyPad-Pro/contents/firmware?ref=master` | files `DPP_FW_<ver>[_...].bin`, highest version by `version_key` (B44) | 2 s |
+| `get_firmware_update_status_dp20` (46-59) | `api.github.com/repos/dekuNukem/duckyPad/contents/firmware?ref=master` | files `duckypad_v<ver>.dfu`, highest version by `version_key` (B44) | 2 s (none before step 2, B20) |
 | `get_firmware_update_status(info)` (61-66) | dispatch on `dp_model` | | |
 
 Each check returns `UpdateStatus` (an `IntEnum`): 0 = up to date, 1 = update available, 2 = unknown/error. Unknown/error covers the named errors in `_CHECK_ERRORS`: `NetworkError`, `ValueError`, `LookupError`, `TypeError` and `AttributeError`. These are logged with `logger.warning`, not printed; any other exception propagates. Each check takes an optional `fetch` (`http_fetch.HttpGet`, default `urllib_get`) and calls it with `UPDATE_CHECK_TIMEOUT_S` = 2 s. `versiontuple` (58-59; 9-10 at `e8d5d58`) strips `v` from both ends (`str.strip('v')`) and requires all-integer parts, so a tag like `4.1.0-beta` yields "Unknown". Unauthenticated GitHub API: 60 requests/hour per IP.
@@ -119,7 +119,7 @@ Other fetch: DPDS stdlib from `raw.githubusercontent.com/duckyPad/DPDS-Standard-
 1. Bump `THIS_VERSION_NUMBER` and add a changelog entry in the docstring.
 2. Optionally pull the latest compiler (`resources/_pull_dsvm.py`).
 3. In `src/`: optionally run `python _zip_source.py` **first** (it deletes every `*.zip` in `src/`). Then on Windows run `python _build_windows.py`; on macOS run `python _build_mac_pyinstaller.py`. Each build deletes `duckypad*.zip` before building, so copy each platform's zip out of `src/` before running the next script there.
-4. Upload the zips to a GitHub Release on `duckyPad/duckyPad-Configurator`; the tag must parse with `versiontuple` (digits and dots, optional leading `v`) for the in-app update check.
+4. Upload the zips to a GitHub Release on `duckyPad/duckyPad-Configurator`; the tag must parse with `check_update.version_key` (digits and dots, optional leading `v`, optionally a pre-release suffix such as `-beta.1` or `rc1`, B44) for the in-app update check.
 5. Do not commit the zips (history already carries several; see below).
 
 ## 9. Git history
