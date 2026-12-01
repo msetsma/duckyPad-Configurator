@@ -167,7 +167,7 @@ Other editor details not covered above:
 - Error: highlights the line yellow and shows the message in red; negative line -> "Errors in USE_UH\nClick \"Edit Headers\" Button.".
 - Differences from the save compile: the live check does **not** prepend `$_ALLOW_ABORT`/`$_DONT_REPEAT`. Both use a fresh import dict for every compile (Save deep-copies it per compile since the B2 fix in step 2).
 
-## 6. Save (`save_flow.save_click`, `save_flow.py:201-227`; helpers 59-198; called by the GUI wrapper `duckypad_config.save_click` 846 with the ports `save_ports` 576 builds per click)
+## 6. Save (`save_flow.save_click`, `save_flow.py:235-262`; helpers 59-198; called by the GUI wrapper `duckypad_config.save_click` 846 with the ports `save_ports` 576 builds per click)
 
 ```mermaid
 sequenceDiagram
@@ -187,8 +187,15 @@ sequenceDiagram
     opt first Save after a load that skipped anything (B4)
         C->>U: showwarning "Some files were not loaded" (load_notice text)
     end
-    opt APP_STATE.root_path no longer exists
-        C->>C: put_duckypad_in_msc_mode_and_get_drive_path (return value ignored)
+    opt APP_STATE.root_path no longer exists (B18 fixed)
+        alt Pro over MSC
+            C->>C: put_duckypad_in_msc_mode_and_get_drive_path, returned path becomes APP_STATE.root_path
+            alt drive did not come back (None)
+                C->>U: showerror DRIVE_TIMEOUT_TEXT, "Save cancelled" (backup kept, device untouched, stop)
+            end
+        else local folder or HID mirror
+            C->>U: showerror TARGET_GONE_TEXT, "Save cancelled" (no MSC reboot, stop)
+        end
     end
     C->>MC: plan_sync(orig = device root, modified = backup, protected)
     opt plan deletes a profile_* folder the backup lacks (guardrail, §6.5)
@@ -229,14 +236,14 @@ Since refactor step S2 the logic below lives in Tk-free modules: §6.1 in `compi
 
 For each key: `make_final_script` (`shared.py:72-79`, prepends flag lines), build `ds_line`s, compile press with `make_dsb_with_exception` using the import dict (the user header and stdlib are preprocessed once per Save, when the first key compiles, and every compile gets its own deep copy, B2); if the release script is not blank (`script_text.is_blank_script`: whitespace/newlines only counts as empty), compile it with its own copy, else set `binary_array_on_release = None` (B5, B48, fixed in step 2); check sizes against `MAX_BIN_SIZE` (`>=`, `dsvm_common.py:575`). When a compile returns `is_success == False` (preprocessor or Python-syntax errors), the code raises `CompileError` with the same text as the old `ValueError("Compile failed")`, so the message box loses the real error and line. Exceptions raised inside the compiler itself (for example `compile_to_bin`'s "Bin size too large!", `dsvm_make_bytecode.py:568-569`) keep their own text.
 
-### 6.2 `save_everything(state, ports, save_path, dp_obj)` (`save_flow.py:72-89`, step 7.7, was GUI 839-854; body in `profile_store.write_profile_tree`, was GUI 917-1022 at `e8d5d58`)
+### 6.2 `save_everything(state, ports, save_path, dp_obj)` (`save_flow.py:84-101`, step 7.7, was GUI 839-854; body in `profile_store.write_profile_tree`, was GUI 917-1022 at `e8d5d58`)
 
 1. `compile_service.compile_all_scripts(APP_STATE.profiles, APP_STATE.settings)`; a `CompileError` shows its text in an error dialog and aborts.
 2. Status "Saving...". `profile_store.validate_data_objs` (`profile_store.py:140`): rewrite every `profile.path` to `save_path/profile_<name>`, None scripts -> `""`, `key.index = slot + 1`.
 3. `profile_info.txt`: `"{i+1} {name}"` per profile.
 4. `user_header.txt`: written, or deleted if the header list is empty.
 5. Per profile: `os.mkdir` (duplicate name -> `FileExistsError` -> "Save Failed"), 50 ms sleep, `config.txt` (`z`/`x`/`ab`/`dr` lines, `BG_COLOR`, optional `KEYDOWN_COLOR`, `DIM_UNUSED_KEYS 0`, `IS_LANDSCAPE 1`, `UPPER_HS 1`, `LOWER_HS 1`), then per key: `keyN.txt` (always, even if empty), `keyN-release.txt` (only if the release script is not blank, B48), `keyN.dsb` (always), `keyN-release.dsb` (whenever `binary_array_on_release` is not None; the compile resets it to None for a blank release script, B5), and `SWCOLOR_N` lines. Key file number N comes from `get_appropriate_key_index`; keys with no 2020 mapping are skipped silently when the target is not a Pro.
-6. Status text updated with `root.update()` per file (re-entrancy), through `SaveHooks.status`, which `save_flow.make_save_hooks` (`save_flow.py:59-69`, step 7.7; was the GUI's `_show_save_status`) builds: status text, then `ports.status.update()`; its `after_mkdir` is the 50 ms pause (`ports.deps.sleep`).
+6. Status text updated with `root.update()` per file (re-entrancy), through `SaveHooks.status`, which `save_flow.make_save_hooks` (`save_flow.py:71-81`, step 7.7; was the GUI's `_show_save_status`) builds: status text, then `ports.status.update()`; its `after_mkdir` is the 50 ms pause (`ports.deps.sleep`).
 7. Exception -> `SaveError` ("Save Failed: ..."), shown by the GUI, which also sets the status to "Save FAILED!" and returns False; the partial backup folder is left behind; `save_click` then shows "Backup save failed".
 
 ### 6.3 Sync
@@ -301,7 +308,7 @@ Both questions come before any device write: a No to §6.5 cancels the Save befo
 
 ## 7. Backups
 
-- Every Save writes a full tree to `profile_backups/duckyPad[_Pro]_backup_<YYYY-MM-DDTHH-MM-SS>/` first (`save_flow.make_backup_dir_name`, `save_flow.py:92-94`, which calls `profile_store.make_backup_dir_name` at `profile_store.py:99`; `_Pro` only when `device_type` is `dp24`); that tree is also what gets synced. Export also runs a full save into `temp_dir/`.
+- Every Save writes a full tree to `profile_backups/duckyPad[_Pro]_backup_<YYYY-MM-DDTHH-MM-SS>/` first (`save_flow.make_backup_dir_name`, `save_flow.py:104-106`, which calls `profile_store.make_backup_dir_name` at `profile_store.py:99`; `_Pro` only when `device_type` is `dp24`); that tree is also what gets synced. Export also runs a full save into `temp_dir/`.
 - A backup is the model tree only: the paths the load skipped (B4, §6.4) stay on the device but are **not** in the backup, and lost `config.txt` / `profile_info.txt` lines are in neither. The notice says so.
 - Since the data-loss pass every Save that reaches the sync also writes `<backup name>_device_before_save/`, the device's tree before that Save (§6.6).
 - Backups are never pruned, so `profile_backups/` grows by up to two full trees per Save (the new tree, plus the device copy); a typical tree is well under 1 MB, but nothing caps it. Retention (keep-last-N or age-based pruning) is a deferred feature: [tech-debt.md §5](tech-debt.md). The 2020 dump uses the newest 5 `duckyPad_backup*` + 5 `duckyPad_Pro_backup*` folders as an MD5 cache (`scan_md5.py:18-30`); `_device_before_save` folders are left out of that cache, so it holds the same model backups as before.
@@ -310,7 +317,7 @@ Both questions come before any device write: a No to §6.5 cancels the Save befo
 
 ## 8. Import and export
 
-**Import** (`save_flow.import_profile`, `save_flow.py:230-242`, step 7.7; the GUI's button command `import_profile_click` 1605 passes `save_ports()`; logic in `profile_transfer.import_profile_zip`, `profile_transfer.py:27`):
+**Import** (`save_flow.import_profile`, `save_flow.py:265-277`, step 7.7; the GUI's button command `import_profile_click` 1605 passes `save_ports()`; logic in `profile_transfer.import_profile_zip`, `profile_transfer.py:27`):
 
 1. Info box "Select a duckyPad_Profile.zip file", then file dialog; `shared.unzip_to_own_directory(file, temp_dir)` (resets `temp_dir`; limits 256 entries, 1 MB/file, 10 MB total; prefix-based `realpath` path-traversal check; `shared.py:225-258`). Errors -> `ProfileImportError` ("Import Failed: ..." for unzip errors, "Profile not found" when no `profile*` folder exists).
 2. `get_profile_dir` takes the first directory (in `os.listdir` order) whose name starts with `profile`.
@@ -320,7 +327,7 @@ Both questions come before any device write: a No to §6.5 cancels the Save befo
 **Export** (`export_profile_click`, 1609-1647):
 
 1. Modal `Select-a-Profile` multi-select, then `askdirectory`. (Cancelling the folder dialog keeps the selection appended; a second click duplicates entries.)
-2. `save_flow.save_profile_to_temp_dir` (`save_flow.py:245-254`, step 7.7): `rmtree(temp_dir)` then `save_everything(temp_dir, dp_type with device_type forced to dp24)` for **all** profiles; a compile error in any profile blocks the export ("Profile Export Failed"); every `profile.path` now points into `temp_dir`.
+2. `save_flow.save_profile_to_temp_dir` (`save_flow.py:280-289`, step 7.7): `rmtree(temp_dir)` then `save_everything(temp_dir, dp_type with device_type forced to dp24)` for **all** profiles; a compile error in any profile blocks the export ("Profile Export Failed"); every `profile.path` now points into `temp_dir`.
 3. `profile_transfer.zip_profiles` (`profile_transfer.py:44`): `duckyPad_Profile_<name>.zip` per selected profile, then "Export Complete!" with an offer to open the folder.
 
 ## 9. Multiple devices
@@ -343,7 +350,7 @@ Both questions come before any device write: a No to §6.5 cancels the Save befo
 | `connect_flow.py:59-65` (`_show_first_profile`; `ports.grid_errors` = `duckypad_config.CONNECT_GRID_ERRORS`: `TclError`, `LookupError`, `TypeError`, `ValueError`) | Selecting or showing the first profile after a load fails: the error goes to the console (`select_root_folder: ...`) and the load still counts. Other errors propagate (step 7.6; was `except Exception`) |
 | `compile_service.py:64-67` | Compile error detail replaced by "Compile failed" |
 | `profile_store.py:181-182,245-247` | 2020-unmappable keys skipped |
-| `save_flow.py:177-179` (`_sync_to_target`) | MSC remount result ignored (B18); for a `local_dir` session whose folder vanished, `info_dict` is None and the call raises `TypeError`, still shown as `str(e)` by the `save_click` catch-all (kept on purpose in step 7.7) |
-| `save_flow.py:217-227` | Sync/eject/reset `DuckypadError` / `OSError` / `ValueError` (a HID path too long or not ASCII) / `TypeError` (B18) other than `DeviceError` shown as raw `str(e)`, traceback on the console (`DeviceError` shows a "Save failed" error dialog with `str(e)`, 212-216); any other error propagates (step 7.7; was `except Exception`) |
+| `save_flow.py:187-207` (`_ready_target`) | B18 fixed: a gone Pro drive is remounted and Save uses the returned path; a remount timeout or a gone local folder / HID mirror cancels Save with an error dialog (`DRIVE_TIMEOUT_TEXT` / `TARGET_GONE_TEXT`) before any device write |
+| `save_flow.py:251-262` | Sync/eject/reset `DuckypadError` / `OSError` / `ValueError` (a HID path too long or not ASCII) other than `DeviceError` shown as raw `str(e)`, traceback on the console (`DeviceError` shows a "Save failed" error dialog with `str(e)`, 212-216); any other error propagates (step 7.7; was `except Exception`) |
 | `shared.py:190-198` | `delete_path` ignores errors |
 | `dp20_dumpsd.py:125` | `user_header.txt` not force-fetched: the 3-tuple `('', profile_info.txt, user_header.txt)` is read as `(dir, name)`, so only `profile_info.txt` is fetched |

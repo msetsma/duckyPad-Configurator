@@ -3,7 +3,7 @@
 The Save order, the guardrails and the goldens are pinned by
 ``test_save_click_*.py`` and ``test_profile_scenarios.py``; these tests cover
 what the move introduced: the save hooks factory, the import function over
-ports, the default steps and the ``except (DuckypadError, OSError, ValueError, TypeError)``
+ports, the default steps and the ``except (DuckypadError, OSError, ValueError)``
 boundary that replaced ``except Exception``.
 """
 
@@ -169,13 +169,12 @@ def test_a_bad_hid_path_in_the_sync_shows_its_text(tmp_path: Path, capsys: pytes
     assert capsys.readouterr().out.startswith('save_click: bytes must be in range(0, 256)\nTraceback')
 
 
-def test_b18_vanished_folder_still_shows_the_dialog(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """B18 (owner decision, step 7.7): the ``TypeError`` of a vanished local folder with no ``info_dict`` keeps its dialog."""
+def test_b18_type_error_is_a_bug_and_propagates(tmp_path: Path) -> None:
+    """B18 (fixed): a vanished folder no longer raises ``TypeError``, so Save's boundary no longer catches it."""
     gui = RecordingGui()
-    text = "'NoneType' object is not subscriptable"
-    _run(tmp_path, gui, TypeError(text)).save_click()
-    assert (gui.calls[-1], gui.titles[-1]) == (f'info:{text}', ('info', 'save_click'))
-    assert capsys.readouterr().out.startswith(f'save_click: {text}\nTraceback')
+    with pytest.raises(TypeError, match='not subscriptable'):
+        _run(tmp_path, gui, TypeError("'NoneType' object is not subscriptable")).save_click()
+    assert not [call for call in gui.calls if call.startswith('info:')]
 
 
 def _connected(connection: str) -> AppState:
