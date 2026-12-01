@@ -8,19 +8,11 @@ B54 the files are read as UTF-8 whatever the locale, so every emulated locale
 from pathlib import Path
 
 import pytest
-from profile_support import (
-    LOCALES,
-    TREE_SOURCES,
-    TREES,
-    check_golden,
-    key_at,
-    load_tree,
-    locale_encoding,
-    model_snapshot,
-)
+from profile_support import LOCALES, TREE_SOURCES, TREES, check_golden, load_tree, locale_encoding, model_snapshot
 
 import duck_objs
 import key_layout
+import profile_store
 
 
 @pytest.mark.parametrize('locale_name', sorted(LOCALES))
@@ -83,11 +75,12 @@ def test_malformed_config_abandons_rest_of_file() -> None:
     assert all(k is None for k in profiles['XWord'].keylist)
 
 
-def test_z0_wraps_to_last_slot() -> None:
-    """'z0' gives index -1, which lands in slot 67 and reads key0.txt."""
+def test_z0_names_no_key() -> None:
+    """B55 fixed: 'z0' and 'ab 0' are skipped (they used to wrap to slot 67); later lines still load."""
     wraps = _by_name('malformed_config')['Wraps']
-    key = key_at(wraps, 67)
-    assert (key.index, key.name, key.allow_abort, key.script) == (-1, 'Wrapped', True, 'STRING slot zero\n')
+    loaded = {slot: (k.index, k.name) for slot, k in enumerate(wraps.keylist) if k is not None}
+    assert loaded == {2: (3, 'Kept')}
+    assert wraps.unparsed_config_lines == ((1, 'z0 Wrapped'), (2, 'ab 0'))
 
 
 def test_orphan_key_files_are_not_loaded() -> None:
@@ -106,39 +99,35 @@ def test_legacy_layout_order_and_names() -> None:
     assert [p.name for p in profiles] == ['First', 'Second_Part', 'Tenth']
 
 
-def test_legacy_bare_profile_dir_raises() -> None:
-    """B34: a directory named exactly 'profile' makes x[7] raise IndexError."""
-    with pytest.raises(IndexError):
-        load_tree(TREES / 'legacy_bare_profile_dir', is_dir_for_dp24=True)
+def test_legacy_bare_profile_dir_is_skipped() -> None:
+    """B34 fixed: a directory named exactly 'profile' is skipped instead of raising IndexError."""
+    profiles, _ = load_tree(TREES / 'legacy_bare_profile_dir', is_dir_for_dp24=True)
+    assert profiles == []
 
 
-def test_key_index_is_zero_based_after_load() -> None:
-    """B26: dp_key.index is the 0-based slot after load."""
+@pytest.mark.parametrize('name', ['profile', 'profile1x_Bad', 'profile_NoNumber', 'profile1', 'Profile1_Case'])
+def test_legacy_number_rejects_odd_folder_names(name: str) -> None:
+    """B34 fixed: folder names the legacy loader cannot number are skipped."""
+    assert duck_objs._legacy_profile_number(name) is None
+
+
+@pytest.mark.parametrize(('name', 'number'), [('profile1_A', 1), ('profile10_B_C', 10), ('profile2 _Spaced', 2)])
+def test_legacy_number_keeps_accepted_names(name: str, number: int) -> None:
+    assert duck_objs._legacy_profile_number(name) == number
+
+
+def test_key_index_is_slot_number_after_load() -> None:
+    """B26 fixed: dp_key.index is the 1-based number of the key's slot after load."""
     coding = _by_name('pro_typical')['Coding']
-    assert all(k.index == i for i, k in enumerate(coding.keylist) if k is not None)
+    assert all(k.index == i + 1 for i, k in enumerate(coding.keylist) if k is not None)
 
 
-def test_dp20_conversion_keeps_old_index() -> None:
-    """B26: the 2020 -> Pro conversion moves keys but leaves the 2020 index."""
+def test_dp20_conversion_renumbers_moved_keys() -> None:
+    """B26 fixed: the 2020 -> Pro conversion gives each moved key its Pro slot number."""
     default = _by_name('dp20_typical')['Default']
     moved = {slot: k.index for slot, k in enumerate(default.keylist) if k is not None}
-    assert moved == {
-        0: 0,
-        1: 1,
-        2: 2,
-        4: 3,
-        5: 4,
-        6: 5,
-        8: 6,
-        9: 7,
-        10: 8,
-        12: 9,
-        13: 10,
-        14: 11,
-        16: 12,
-        17: 13,
-        18: 14,
-    }
+    assert sorted(moved) == [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18]
+    assert all(index == slot + 1 for slot, index in moved.items())
 
 
 def test_dp20_conversion_drops_unmappable_keys() -> None:
@@ -161,3 +150,19 @@ def test_global_settings_default_lists_are_shared() -> None:
     second = duck_objs.dp_global_settings()
     assert first.user_header_line_list is second.user_header_line_list
     assert first.stdlib_line_list is second.stdlib_line_list
+
+
+@pytest.mark.parametrize('is_dir_for_dp24', [True, False])
+def test_negative_key_number_no_longer_claims_a_real_key_file(tmp_path: Path, *, is_dir_for_dp24: bool) -> None:
+    """B55 fixed: 'z-67' used to wrap to slot 0, so Save overwrote key1.txt; now both files stay protected."""
+    profile_dir = tmp_path / 'profile_A'
+    profile_dir.mkdir()
+    (profile_dir / 'config.txt').write_bytes(b'z-67 neg\nz3 three\n')
+    (profile_dir / 'key-67.txt').write_bytes(b'STRING from_neg\n')
+    (profile_dir / 'key1.txt').write_bytes(b'STRING keep_me\n')
+    (profile_dir / 'key3.txt').write_bytes(b'STRING three\n')
+    (tmp_path / 'profile_info.txt').write_bytes(b'1 A\n')
+    loaded_tree = profile_store.load_tree(str(tmp_path), is_dir_for_dp24=is_dir_for_dp24)
+    keys = {slot: k.name for slot, k in enumerate(loaded_tree.profiles[0].keylist) if k is not None}
+    assert keys == {2 if is_dir_for_dp24 else key_layout.DP20_TO_DP24_LOOKUP_0IDX[2]: 'three'}
+    assert {'profile_A/key1.txt', 'profile_A/key-67.txt'} <= loaded_tree.report.protected_paths

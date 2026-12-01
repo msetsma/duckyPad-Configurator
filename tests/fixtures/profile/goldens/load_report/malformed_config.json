@@ -66,6 +66,16 @@
       "z4 Lost"
     ],
     [
+      "profile_Wraps/config.txt",
+      1,
+      "z0 Wrapped"
+    ],
+    [
+      "profile_Wraps/config.txt",
+      2,
+      "ab 0"
+    ],
+    [
       "profile_XWord/config.txt",
       1,
       "xyz hello"

@@ -225,22 +225,6 @@
       "source_path": "key3.dsb"
     },
     {
-      "action": "cpf",
-      "destination_parent": "<device>/profile_Wraps",
-      "destination_path": "key68.dsb",
-      "local_dir": "profile_Wraps",
-      "source_parent": "<backup>/profile_Wraps",
-      "source_path": "key68.dsb"
-    },
-    {
-      "action": "cpf",
-      "destination_parent": "<device>/profile_Wraps",
-      "destination_path": "key68.txt",
-      "local_dir": "profile_Wraps",
-      "source_parent": "<backup>/profile_Wraps",
-      "source_path": "key68.txt"
-    },
-    {
       "action": "rmf",
       "destination_parent": null,
       "destination_path": null,

@@ -1,0 +1,319 @@
+"""Text grammar of ``config.txt`` and ``profile_info.txt``, without file I/O or Tk.
+
+The reader turns the lines of a file into frozen records; the writer turns
+records back into lines. File access stays in ``duck_objs`` (load) and
+``profile_store`` (save). The grammar and its quirks are described in
+docs/data-model.md; known bugs are preserved and tagged with their
+docs/tech-debt.md IDs.
+"""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from types import MappingProxyType
+
+from shared import MAX_KEY_COUNT, MAX_PROFILE_COUNT
+
+
+__all__ = [
+    'DEFAULT_BG_COLOR',
+    'KeyConfig',
+    'NumberedLine',
+    'ParsedConfig',
+    'ProfileSettings',
+    'Rgb',
+    'format_color_line',
+    'format_key_lines',
+    'format_profile_info',
+    'format_profile_lines',
+    'parse_config',
+    'parse_profile_order',
+    'profile_order_skips',
+]
+
+Rgb = tuple[int, int, int]
+NumberedLine = tuple[int, str]
+"""A line of a file as (1-based line number, text without line ending)."""
+
+DEFAULT_BG_COLOR: Rgb = (84, 22, 180)
+
+# Profile lines match the start of the (space-squeezed) line, in this order.
+_COLOR_LINES = (('BG_COLOR ', 'bg_color'), ('KEYDOWN_COLOR ', 'kd_color'))
+_FLAG_LINES = (
+    ('DIM_UNUSED_KEYS 0', 'dim_unused', False),
+    ('IS_LANDSCAPE 1', 'is_landscape', True),
+    ('UPPER_HS 1', 'is_upper_re_halfstep', True),
+    ('LOWER_HS 1', 'is_lower_re_halfstep', True),
+)
+# config.txt words whose other values are the defaults Save leaves out, so
+# skipping such a line loses nothing.
+_DEFAULT_VALUE_DIRECTIVES = frozenset({'DIM_UNUSED_KEYS', 'IS_LANDSCAPE', 'UPPER_HS', 'LOWER_HS'})
+
+
+@dataclass(frozen=True)
+class ProfileSettings:
+    """The profile-wide lines of ``config.txt``."""
+
+    bg_color: Rgb = DEFAULT_BG_COLOR
+    kd_color: Rgb | None = None
+    dim_unused: bool = True
+    is_landscape: bool = False
+    is_upper_re_halfstep: bool = False
+    is_lower_re_halfstep: bool = False
+
+
+@dataclass(frozen=True)
+class KeyConfig:
+    """The ``config.txt`` lines of one key.
+
+    ``number`` is the key number as written in the file (``z<number>``,
+    ``key<number>.txt``), 1-based for every valid key.
+    """
+
+    number: int
+    name: str | None = None
+    name_line2: str | None = None
+    color: Rgb | None = None
+    allow_abort: bool = False
+    dont_repeat: bool = False
+
+
+@dataclass(frozen=True)
+class ParsedConfig:
+    """What the reader took from ``config.txt``.
+
+    ``keys`` maps a 0-based key-list slot to its key, in the order the keys
+    were first named. ``unparsed_lines`` are the lines not loaded (B4).
+    ``error`` is the reason the read stopped early, or None.
+    """
+
+    settings: ProfileSettings = ProfileSettings()
+    keys: Mapping[int, KeyConfig] = field(default_factory=lambda: MappingProxyType({}))
+    unparsed_lines: tuple[NumberedLine, ...] = ()
+    error: str | None = None
+
+
+# ---------------------------------------------------------------- config.txt reader
+
+
+def _squeeze_spaces(line: str) -> str:
+    while '  ' in line:
+        line = line.replace('  ', ' ')
+    return line
+
+
+def _parse_rgb(line: str) -> Rgb:
+    """The three numbers after the first word of a color line (extra words are ignored)."""
+    words = line.split(' ')
+    return (int(words[1]), int(words[2]), int(words[3]))
+
+
+def _is_lost_line(first_word: str) -> bool:
+    """True for a non-blank line that no rule of the reader used (B4)."""
+    return first_word.strip() != '' and first_word not in _DEFAULT_VALUE_DIRECTIVES
+
+
+def _apply_profile_line(settings: ProfileSettings, line: str) -> ProfileSettings | None:
+    """``settings`` with ``line`` applied, or None when it is not a profile line."""
+    for prefix, attr in _COLOR_LINES:
+        if line.startswith(prefix):
+            return replace(settings, **{attr: _parse_rgb(line)})
+    for prefix, attr, value in _FLAG_LINES:
+        if line.startswith(prefix):
+            return replace(settings, **{attr: value})
+    return None
+
+
+def _key_line_number(words: Sequence[str]) -> int | None:
+    """The key number a key line names, or None when it is not a key line."""
+    first = words[0]
+    if first.startswith(('z', 'x')):
+        return int(first[1:])
+    if first.startswith(('ab', 'dr')):
+        return int(words[1])
+    if first.startswith('SWCOLOR_'):
+        return int(first.split('_')[-1])
+    return None
+
+
+def _apply_key_fields(key: KeyConfig, words: Sequence[str], line: str) -> KeyConfig:
+    first = words[0]
+    if first.startswith('z'):
+        return replace(key, name=words[1])
+    if first.startswith('x'):
+        return replace(key, name_line2=words[1])
+    if first.startswith('ab'):
+        return replace(key, allow_abort=True)
+    if first.startswith('dr'):
+        return replace(key, dont_repeat=True)
+    return replace(key, color=_parse_rgb(line))
+
+
+def _key_slot(number: int, key_count: int) -> int:
+    """The 0-based key-list slot of key ``number`` (1-based, at least 1).
+
+    A number above ``key_count`` raises IndexError like the list index did,
+    which ends the read (B4).
+    """
+    if number > key_count:
+        raise IndexError('list index out of range')
+    return number - 1
+
+
+def _with_key(keys: Mapping[int, KeyConfig], slot: int, number: int) -> Mapping[int, KeyConfig]:
+    """``keys`` with an empty key ``number`` in ``slot`` if that slot has none."""
+    if slot in keys:
+        return keys
+    return {**keys, slot: KeyConfig(number=number)}
+
+
+@dataclass(frozen=True)
+class _ReadState:
+    settings: ProfileSettings = ProfileSettings()
+    keys: Mapping[int, KeyConfig] = field(default_factory=dict)
+
+
+class _LineError(Exception):
+    """A line the reader cannot parse; ``state`` is what it loaded before failing."""
+
+    def __init__(self, state: _ReadState, reason: Exception) -> None:
+        super().__init__(str(reason))
+        self.state = state
+
+
+def _apply_line(state: _ReadState, line: str) -> tuple[_ReadState, bool]:
+    """``state`` with one squeezed line applied, and whether a rule used it.
+
+    Raises _LineError on a line it cannot parse. A key line creates its key
+    before the rest of the line is read, so the key stays in the error's
+    state (characterized).
+    """
+    words = line.split(' ', 1)
+    try:
+        settings = _apply_profile_line(state.settings, line)
+        if settings is not None:
+            return replace(state, settings=settings), True
+        number = _key_line_number(words)
+        if number is None:
+            return state, not _is_lost_line(words[0])
+        if number < 1:
+            # B55 fixed: key numbers 0 and below name no key (the firmware
+            # ignores them too); they used to wrap onto the last slots.
+            return state, False
+        slot = _key_slot(number, MAX_KEY_COUNT)
+    except (ValueError, IndexError) as e:
+        raise _LineError(state, e) from e
+    state = replace(state, keys=_with_key(state.keys, slot, number))
+    try:
+        key = _apply_key_fields(state.keys[slot], words, line)
+    except (ValueError, IndexError) as e:
+        raise _LineError(state, e) from e
+    return replace(state, keys={**state.keys, slot: key}), True
+
+
+def parse_config(lines: Sequence[str]) -> ParsedConfig:
+    """Read the lines of a ``config.txt`` (line endings removed).
+
+    The first line that does not parse ends the read: it and every later line
+    go to ``unparsed_lines`` with the other lines no rule used (B4).
+    """
+    state = _ReadState()
+    unparsed: list[NumberedLine] = []
+    error: str | None = None
+    numbered = list(enumerate(lines, start=1))
+    for line_number, line in numbered:
+        try:
+            state, is_loaded = _apply_line(state, _squeeze_spaces(line))
+        except _LineError as e:
+            state, error = e.state, str(e)
+            unparsed += numbered[line_number - 1 :]
+            break
+        if not is_loaded:
+            unparsed.append((line_number, line))
+    return ParsedConfig(
+        settings=state.settings, keys=MappingProxyType(dict(state.keys)), unparsed_lines=tuple(unparsed), error=error
+    )
+
+
+# ---------------------------------------------------------------- config.txt writer
+
+
+def _fmt_rgb(color: Sequence[int]) -> str:
+    red, green, blue = color
+    return f'{int(red)} {int(green)} {int(blue)}'
+
+
+def format_key_lines(key: KeyConfig) -> str:
+    """The name and option lines of ``key`` (its color line comes later, see format_color_line)."""
+    out = f'z{key.number} {key.name}\n'
+    # B50: x<N> is written for a 2020 target too.
+    if key.name_line2 is not None and len(key.name_line2) > 0:
+        out += f'x{key.number} {key.name_line2}\n'
+    if key.allow_abort:
+        out += f'ab {key.number}\n'
+    if key.dont_repeat:
+        out += f'dr {key.number}\n'
+    return out
+
+
+def format_profile_lines(settings: ProfileSettings) -> str:
+    """The profile-wide lines; options at their default value are left out."""
+    out = f'BG_COLOR {_fmt_rgb(settings.bg_color)}\n'
+    if settings.kd_color is not None:
+        out += f'KEYDOWN_COLOR {_fmt_rgb(settings.kd_color)}\n'
+    if settings.dim_unused is False:
+        out += 'DIM_UNUSED_KEYS 0\n'
+    if settings.is_landscape:
+        out += 'IS_LANDSCAPE 1\n'
+    if settings.is_upper_re_halfstep:
+        out += 'UPPER_HS 1\n'
+    if settings.is_lower_re_halfstep:
+        out += 'LOWER_HS 1\n'
+    return out
+
+
+def format_color_line(number: int, color: Sequence[int]) -> str:
+    """The ``SWCOLOR_<number>`` line of a key."""
+    return f'SWCOLOR_{number} {_fmt_rgb(color)}\n'
+
+
+# ---------------------------------------------------------------- profile_info.txt
+
+
+def _parse_profile_order_line(line: str) -> tuple[int, str] | None:
+    """(number, name) of one ``profile_info.txt`` line, or None when the loader ignores it."""
+    line_split = line.strip(' \r\n').split(' ', 1)
+    if len(line_split) < 2:
+        return None
+    try:
+        pf_number = int(line_split[0])
+    except ValueError:
+        return None
+    # B3 fixed: numbers are 1-based (save writes 1..64), so only > 64 is out of range.
+    if pf_number > MAX_PROFILE_COUNT:
+        return None
+    return pf_number, line_split[1]
+
+
+def parse_profile_order(lines: Sequence[str]) -> list[tuple[int, str]]:
+    """(number, name) per profile, sorted by number; a repeated name keeps its last number."""
+    numbers: dict[str, int] = {}
+    for line in lines:
+        parsed = _parse_profile_order_line(line)
+        if parsed is not None:
+            pf_number, pf_name = parsed
+            numbers[pf_name] = pf_number
+    return sorted(((number, name) for name, number in numbers.items()), key=lambda item: item[0])
+
+
+def profile_order_skips(lines: Sequence[str]) -> list[NumberedLine]:
+    """Non-blank ``profile_info.txt`` lines the loader ignores (B4)."""
+    return [
+        (number, line)
+        for number, line in enumerate(lines, start=1)
+        if line.strip() != '' and _parse_profile_order_line(line) is None
+    ]
+
+
+def format_profile_info(names: Sequence[str]) -> str:
+    """``profile_info.txt`` for profiles ``names`` in order, numbered from 1."""
+    return ''.join(f'{index + 1} {name}\n' for index, name in enumerate(names))

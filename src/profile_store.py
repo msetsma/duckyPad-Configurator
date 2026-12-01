@@ -24,6 +24,14 @@ from duck_objs import dp_global_settings, dp_key, dp_profile
 from hid_common import DP_MODEL_DUCKYPAD_PRO
 from key_layout import dp20_keylist_to_dp24, get_appropriate_key_index
 from load_report import LoadReport
+from profile_codec import (
+    KeyConfig,
+    ProfileSettings,
+    format_color_line,
+    format_key_lines,
+    format_profile_info,
+    format_profile_lines,
+)
 from script_text import is_blank_script
 from shared import delete_path, ensure_dir, last_two_levels, profile_info_dot_txt, user_header_dot_txt
 from text_io import open_text_reader, open_text_writer, write_text
@@ -147,7 +155,8 @@ def _profile_dir(save_path: str, this_profile: dp_profile) -> str:
 def validate_data_objs(profiles: Sequence[dp_profile], save_path: str) -> None:
     """Point each profile at its folder under ``save_path`` and renumber its keys.
 
-    B26: ``dp_key.index`` becomes 1-based here (it is 0-based after loading).
+    ``dp_key.index`` is already the key's 1-based slot number (B26 fixed);
+    renumbering keeps it so after any edit that moved a key.
     """
     for this_profile in profiles:
         this_profile.path = _profile_dir(save_path, this_profile)
@@ -161,15 +170,10 @@ def validate_data_objs(profiles: Sequence[dp_profile], save_path: str) -> None:
             this_key.index = key_index + 1
 
 
-def _fmt_rgb(color: Sequence[int]) -> str:
-    red, green, blue = color
-    return f'{int(red)} {int(green)} {int(blue)}'
-
-
 def _write_profile_info(profiles: Sequence[dp_profile], target: SaveTarget) -> None:
     path = Path(target.save_path) / profile_info_dot_txt
     # Written 1-based (1..64); the loader accepts 1..MAX_PROFILE_COUNT (B3 fixed).
-    write_text(path, ''.join(f'{index + 1} {this_profile.name}\n' for index, this_profile in enumerate(profiles)))
+    write_text(path, format_profile_info([str(this_profile.name) for this_profile in profiles]))
 
 
 def _write_user_header(setting: dp_global_settings, target: SaveTarget) -> None:
@@ -180,6 +184,28 @@ def _write_user_header(setting: dp_global_settings, target: SaveTarget) -> None:
         delete_path(path)
 
 
+def _key_config(this_key: dp_key, number: int) -> KeyConfig:
+    return KeyConfig(
+        number=number,
+        name=this_key.name,
+        name_line2=this_key.name_line2,
+        color=this_key.color,
+        allow_abort=this_key.allow_abort,
+        dont_repeat=this_key.dont_repeat,
+    )
+
+
+def _profile_settings(this_profile: dp_profile) -> ProfileSettings:
+    return ProfileSettings(
+        bg_color=this_profile.bg_color,
+        kd_color=this_profile.kd_color,
+        dim_unused=this_profile.dim_unused,
+        is_landscape=this_profile.is_landscape,
+        is_upper_re_halfstep=this_profile.is_upper_re_halfstep,
+        is_lower_re_halfstep=this_profile.is_lower_re_halfstep,
+    )
+
+
 def _config_key_lines(this_profile: dp_profile, device_type: int) -> str:
     out = ''
     for this_key in this_profile.keylist:
@@ -188,29 +214,7 @@ def _config_key_lines(this_profile: dp_profile, device_type: int) -> str:
         correct_index = get_appropriate_key_index(this_key.index, device_type)
         if correct_index is None:
             continue
-        out += f'z{correct_index} {this_key.name}\n'
-        # B50: x<N> is written for a 2020 target too.
-        if this_key.name_line2 is not None and len(this_key.name_line2) > 0:
-            out += f'x{correct_index} {this_key.name_line2}\n'
-        if this_key.allow_abort:
-            out += f'ab {correct_index}\n'
-        if this_key.dont_repeat:
-            out += f'dr {correct_index}\n'
-    return out
-
-
-def _config_profile_lines(this_profile: dp_profile) -> str:
-    out = f'BG_COLOR {_fmt_rgb(this_profile.bg_color)}\n'
-    if this_profile.kd_color is not None:
-        out += f'KEYDOWN_COLOR {_fmt_rgb(this_profile.kd_color)}\n'
-    if this_profile.dim_unused is False:
-        out += 'DIM_UNUSED_KEYS 0\n'
-    if this_profile.is_landscape:
-        out += 'IS_LANDSCAPE 1\n'
-    if this_profile.is_upper_re_halfstep:
-        out += 'UPPER_HS 1\n'
-    if this_profile.is_lower_re_halfstep:
-        out += 'LOWER_HS 1\n'
+        out += format_key_lines(_key_config(this_key, correct_index))
     return out
 
 
@@ -255,7 +259,7 @@ def _write_key_files_and_colors(
             continue
         _write_key_files(this_key, profile_path, correct_index, hooks)
         if this_key.color is not None:
-            config_file.write(f'SWCOLOR_{correct_index} {_fmt_rgb(this_key.color)}\n')
+            config_file.write(format_color_line(correct_index, this_key.color))
 
 
 def _write_profile(this_profile: dp_profile, target: SaveTarget, hooks: SaveHooks) -> None:
@@ -268,7 +272,7 @@ def _write_profile(this_profile: dp_profile, target: SaveTarget, hooks: SaveHook
     # write order (key lines, profile lines, then SWCOLOR_ lines) is unchanged.
     with open_text_writer(Path(profile_path) / 'config.txt') as config_file:
         config_file.write(_config_key_lines(this_profile, target.device_type))
-        config_file.write(_config_profile_lines(this_profile))
+        config_file.write(format_profile_lines(_profile_settings(this_profile)))
         _write_key_files_and_colors(this_profile, profile_path, config_file, target, hooks)
 
 

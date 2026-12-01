@@ -17,6 +17,7 @@ from profile_support import TREE_SOURCES, TREES, check_golden, make_setting
 
 import load_notice
 import profile_store
+import sync_plan
 from hid_common import DP_MODEL_DUCKYPAD_PRO
 from load_report import LoadReport, LostLine, SkippedPath, SkipReason
 
@@ -181,6 +182,12 @@ def test_2020_tree_keys_dropped_by_the_layout_conversion_are_kept(tmp_path: Path
 def test_legacy_layout_keeps_unloaded_profile_named_folder() -> None:
     """Without profile_info.txt only profile<N>_<name> folders load; profile_named is kept."""
     assert _report(TREES / 'legacy_layout').protected_paths == frozenset({'profile_named'})
+
+
+def test_legacy_bare_profile_dir_is_kept() -> None:
+    """B34 fixed: the skipped 'profile' folder needs no report: the sync never touches it."""
+    assert _report(TREES / 'legacy_bare_profile_dir').is_empty
+    assert not sync_plan.is_duckypad_file('profile')
 
 
 # ---------------------------------------------------------------- notice

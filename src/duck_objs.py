@@ -1,37 +1,15 @@
 import logging
 import os
+from collections.abc import Mapping
 from pathlib import Path
+from types import MappingProxyType
 
+import profile_codec
 from shared import MAX_KEY_COUNT, MAX_PROFILE_COUNT, profile_info_dot_txt
 from text_io import open_text_reader, read_text
 
 
 logger = logging.getLogger(__name__)
-
-# config.txt lines read_config understands, checked in this order. Profile
-# lines match the start of the line; key lines match the first word.
-_CONFIG_COLOR_LINES = (('BG_COLOR ', 'bg_color'), ('KEYDOWN_COLOR ', 'kd_color'))
-_CONFIG_FLAG_LINES = (
-    ('DIM_UNUSED_KEYS 0', 'dim_unused', False),
-    ('IS_LANDSCAPE 1', 'is_landscape', True),
-    ('UPPER_HS 1', 'is_upper_re_halfstep', True),
-    ('LOWER_HS 1', 'is_lower_re_halfstep', True),
-)
-# config.txt words whose other values are the defaults Save leaves out, so
-# skipping such a line loses nothing.
-_DEFAULT_VALUE_DIRECTIVES = frozenset({'DIM_UNUSED_KEYS', 'IS_LANDSCAPE', 'UPPER_HS', 'LOWER_HS'})
-
-
-def _is_lost_config_line(first_word: str) -> bool:
-    """True for a non-blank config.txt line that no rule of read_config used (B4)."""
-    return first_word.strip() != '' and first_word not in _DEFAULT_VALUE_DIRECTIVES
-
-
-def _parse_rgb(line: str) -> tuple[int, int, int]:
-    """The three numbers after the first word of a color line (extra words are ignored)."""
-    words = line.split(' ')
-    return (int(words[1]), int(words[2]), int(words[3]))
-
 
 class dp_key(object):
     def __str__(self):
@@ -63,6 +41,18 @@ class dp_key(object):
         self.allow_abort = False
         self.dont_repeat = False
 
+def _key_from_config(key_config: profile_codec.KeyConfig, slot: int) -> 'dp_key':
+    """A loaded key in key-list ``slot`` holding the config.txt lines of ``key_config``."""
+    key = dp_key()
+    # B26 fixed: index is always the 1-based key number of the key's slot.
+    key.index = slot + 1
+    key.name = key_config.name
+    key.name_line2 = key_config.name_line2
+    key.color = key_config.color
+    key.allow_abort = key_config.allow_abort
+    key.dont_repeat = key_config.dont_repeat
+    return key
+
 # -----------------------------------------------------------
 
 def get_script(path):
@@ -78,66 +68,14 @@ class dp_profile(object):
     def add_key_if_doesnt_exist(self, index):
         if self.keylist[index] is None:
             self.keylist[index] = dp_key()
-            self.keylist[index].index = index
+            self.keylist[index].index = index + 1
 
-    def _key_at(self, index: int) -> 'dp_key':
-        """The key in ``index``, created first if the slot is empty (as add_key_if_doesnt_exist)."""
-        key = self.keylist[index]
-        if key is None:
-            key = dp_key()
-            key.index = index
-            self.keylist[index] = key
-        return key
-
-    def _apply_profile_line(self, line: str) -> bool:
-        for prefix, attr in _CONFIG_COLOR_LINES:
-            if line.startswith(prefix):
-                setattr(self, attr, _parse_rgb(line))
-                return True
-        for prefix, attr, value in _CONFIG_FLAG_LINES:
-            if line.startswith(prefix):
-                setattr(self, attr, value)
-                return True
-        return False
-
-    def _apply_key_line(self, line: str, words: list[str]) -> bool:
-        # The key is created before the rest of the line is read, so a line that
-        # fails part way still leaves its key in the model (characterized).
-        first = words[0]
-        if first.startswith('z'):
-            key = self._key_at(int(first[1:]) - 1)
-            key.name = words[1]
-        elif first.startswith('x'):
-            key = self._key_at(int(first[1:]) - 1)
-            key.name_line2 = words[1]
-        elif first.startswith('ab'):
-            self._key_at(int(words[1]) - 1).allow_abort = True
-        elif first.startswith('dr'):
-            self._key_at(int(words[1]) - 1).dont_repeat = True
-        elif first.startswith('SWCOLOR_'):
-            key = self._key_at(int(first.split('_')[-1]) - 1)
-            key.color = _parse_rgb(line)
-        else:
-            return False
-        return True
-
-    def _apply_config_line(self, line: str) -> bool:
-        """Load one config.txt line (line ending removed). False when no rule used it.
-
-        Raises ValueError or IndexError on a line it cannot parse.
-        """
-        while '  ' in line:
-            line = line.replace('  ', ' ')
-        words = line.split(' ', 1)
-        if self._apply_profile_line(line) or self._apply_key_line(line, words):
-            return True
-        return not _is_lost_config_line(words[0])
-
-    def read_config(self, path):
+    def read_config(self, path: str) -> Mapping[int, profile_codec.KeyConfig]:
         """Load config.txt in ``path``; stop at the first line that does not parse.
 
         B4: the lines not loaded go to ``unparsed_config_lines`` as (line
         number, text) for the load report; Save does not write them back.
+        Returns the keys read, by key-list slot; ``load_from_path`` adds them.
         """
         self.unparsed_config_lines = ()
         try:
@@ -146,19 +84,22 @@ class dp_profile(object):
                 config_lines = [line.rstrip('\r\n') for line in configfile]
         except (OSError, ValueError) as e:
             logger.info('read_config: %s %s', path, e)
-            return
-        unparsed = []
-        for line_number, line in enumerate(config_lines, start=1):
-            try:
-                is_loaded = self._apply_config_line(line)
-            except (ValueError, IndexError) as e:
-                # The first bad line ends the read: it and every later line are lost.
-                logger.info('read_config: %s %s', path, e)
-                unparsed += list(enumerate(config_lines, start=1))[line_number - 1:]
-                break
-            if not is_loaded:
-                unparsed.append((line_number, line))
-        self.unparsed_config_lines = tuple(unparsed)
+            return MappingProxyType({})
+        parsed = profile_codec.parse_config(config_lines)
+        if parsed.error is not None:
+            # The first bad line ends the read: it and every later line are lost.
+            logger.info('read_config: %s %s', path, parsed.error)
+        self._apply_settings(parsed.settings)
+        self.unparsed_config_lines = parsed.unparsed_lines
+        return parsed.keys
+
+    def _apply_settings(self, settings: profile_codec.ProfileSettings) -> None:
+        self.bg_color = settings.bg_color
+        self.kd_color = settings.kd_color
+        self.dim_unused = settings.dim_unused
+        self.is_landscape = settings.is_landscape
+        self.is_upper_re_halfstep = settings.is_upper_re_halfstep
+        self.is_lower_re_halfstep = settings.is_lower_re_halfstep
 
     def load_from_path(self, path):
         folder_name = os.path.basename(os.path.normpath(path))
@@ -167,13 +108,12 @@ class dp_profile(object):
             return
         self.path = path
         self.name = folder_name.split('_', 1)[-1]
-        self.read_config(path)
-        for this_key in self.keylist:
-            if this_key is not None:
-                on_press_path = os.path.join(path, f'key{this_key.index+1}.txt')
-                on_release_path = os.path.join(path, f'key{this_key.index+1}-release.txt')
-                this_key.script = get_script(on_press_path)
-                this_key.script_on_release = get_script(on_release_path)
+        for slot, key_config in self.read_config(path).items():
+            this_key = _key_from_config(key_config, slot)
+            # Scripts come from the key number in the file (key0.txt for 'z0').
+            this_key.script = get_script(str(Path(path) / f'key{key_config.number}.txt'))
+            this_key.script_on_release = get_script(str(Path(path) / f'key{key_config.number}-release.txt'))
+            self.keylist[slot] = this_key
 
     def __str__(self):
         ret = ""
@@ -195,7 +135,7 @@ class dp_profile(object):
         self.path = None
         self.name = None
         self.keylist = [None] * MAX_KEY_COUNT
-        self.bg_color = (84,22,180)
+        self.bg_color = profile_codec.DEFAULT_BG_COLOR
         self.kd_color = None
         self.dim_unused = True
         self.is_landscape = False
@@ -203,50 +143,20 @@ class dp_profile(object):
         self.is_lower_re_halfstep = False
         self.unparsed_config_lines = ()
 
-def _parse_profile_order_line(line: str) -> tuple[int, str] | None:
-    """(number, name) of one profile_info.txt line, or None when the loader ignores it."""
-    line_split = line.strip(' \r\n').split(' ', 1)
-    if len(line_split) < 2:
-        return None
-    try:
-        pf_number = int(line_split[0])
-    except ValueError:
-        return None
-    # B3 fixed: numbers are 1-based (save writes 1..64), so only > 64 is out of range.
-    if pf_number > MAX_PROFILE_COUNT:
-        return None
-    return pf_number, line_split[1]
-
-
 def _read_profile_order_lines(txt_path: str) -> list[str]:
     # B54: UTF-8 with a legacy fallback (was the locale encoding).
     with open_text_reader(txt_path) as fff:
         return [line.rstrip('\r\n') for line in fff]
 
 
-def read_profile_order_file(txt_path):
-    profile_num_dict = {}
-    for line in _read_profile_order_lines(txt_path):
-        parsed = _parse_profile_order_line(line)
-        if parsed is None:
-            continue
-        pf_number, pf_name = parsed
-        profile_num_dict[pf_name] = pf_number
-    profile_info_list = []
-    for key in profile_num_dict:
-        profile_info_list.append((profile_num_dict[key], key))
-    profile_info_list.sort(key=lambda tup: tup[0])
-    return profile_info_list
+def read_profile_order_file(txt_path: str) -> list[tuple[int, str]]:
+    """(number, name) per profile in profile_info.txt, sorted by number."""
+    return profile_codec.parse_profile_order(_read_profile_order_lines(txt_path))
 
 
 def read_profile_order_skips(txt_path: str) -> list[tuple[int, str]]:
     """Non-blank profile_info.txt lines the loader ignores, as (line number, text) (B4)."""
-    lines = _read_profile_order_lines(txt_path)
-    return [
-        (number, line)
-        for number, line in enumerate(lines, start=1)
-        if line.strip() != '' and _parse_profile_order_line(line) is None
-    ]
+    return profile_codec.profile_order_skips(_read_profile_order_lines(txt_path))
 
 def build_profile_with_pfinfo_txt(root_dir_path, profile_info_txt_path):
     my_dirs = [d for d in os.listdir(root_dir_path) if os.path.isdir(os.path.join(root_dir_path, d))]
@@ -267,10 +177,26 @@ def build_profile_with_pfinfo_txt(root_dir_path, profile_info_txt_path):
 
     return profile_list
 
+def _legacy_profile_number(folder_name: str) -> int | None:
+    """The number of a legacy ``profile<N>_<name>`` folder, or None when it is not one.
+
+    B34 fixed: a folder named exactly ``profile``, or with no valid number
+    before the first ``_``, is skipped instead of raising.
+    """
+    if len(folder_name) <= len('profile') or not folder_name.startswith('profile') or '_' not in folder_name:
+        return None
+    if not folder_name[7].isnumeric():
+        return None
+    try:
+        return int(folder_name[7:].split('_')[0])
+    except ValueError:
+        return None
+
+
 def build_profile_without_pfinfo_txt(root_dir_path):
     my_dirs = [d for d in os.listdir(root_dir_path) if os.path.isdir(os.path.join(root_dir_path, d))]
-    my_dirs = [x for x in my_dirs if x.startswith('profile') and x[7].isnumeric() and '_' in x]
-    my_dirs.sort(key=lambda s: int(s[7:].split("_")[0]))
+    numbered = [(number, d) for d in my_dirs if (number := _legacy_profile_number(d)) is not None]
+    my_dirs = [d for _, d in sorted(numbered, key=lambda item: item[0])]
     my_dirs = [os.path.join(root_dir_path, d) for d in my_dirs if d.startswith("profile")]
     my_dirs = my_dirs[:MAX_PROFILE_COUNT]
     profile_list = []

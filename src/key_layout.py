@@ -39,14 +39,16 @@ def get_appropriate_key_index(key_index: int, device_type: int) -> int | None:
 def dp20_keylist_to_dp24(keylist: Sequence[dp_key | None]) -> list[dp_key | None]:
     """A Pro-layout key list holding the keys of a 2020-layout ``keylist``.
 
-    B26: the keys keep their old ``index``; Save renumbers them later.
+    B26 fixed: each moved key's ``index`` becomes its new 1-based key number.
     """
     new_klist: list[dp_key | None] = [None] * MAX_KEY_COUNT
-    for this_key in keylist:
+    for dp20_slot, this_key in enumerate(keylist):
         if this_key is None:
             continue
-        dp24_index = DP20_TO_DP24_LOOKUP_0IDX.get(this_key.index)
+        dp24_index = DP20_TO_DP24_LOOKUP_0IDX.get(dp20_slot)
         if dp24_index is None or dp24_index < 0 or dp24_index >= MAX_KEY_COUNT:
             continue
+        # The freshly loaded keys are owned by the caller's load.
+        this_key.index = dp24_index + 1
         new_klist[dp24_index] = this_key
     return new_klist

@@ -128,9 +128,9 @@
         "text": "STRING kept\n"
       },
       "profile_Wraps/config.txt": {
-        "sha256": "86653d83dadb319eecd3a438f9c0455c1e8478745784b4a45c5f9aa7e1e3cff3",
-        "size": 45,
-        "text": "z3 Kept\nz68 Wrapped\nab 68\nBG_COLOR 84 22 180\n"
+        "sha256": "0f7a336a44ddc701b0b328d062e605e2ecb668a41c85c79dfb4e3978f3f459c0",
+        "size": 27,
+        "text": "z3 Kept\nBG_COLOR 84 22 180\n"
       },
       "profile_Wraps/key3.dsb": {
         "hex": "ff0200010800480b746872656500",
@@ -141,16 +141,6 @@
         "sha256": "d7a231ac8386cedf395e84231b78b043e7cb3ec3d90ad65550a9225a3e58367d",
         "size": 13,
         "text": "STRING three\n"
-      },
-      "profile_Wraps/key68.dsb": {
-        "hex": "ff02000d0430fe010c00480b736c6f74207a65726f00",
-        "sha256": "7c62df386aba1e3ac6e7a8e32b978ad83e1a63787d74e677f1070a765b3dab50",
-        "size": 22
-      },
-      "profile_Wraps/key68.txt": {
-        "sha256": "1c17a0a1c45e30fc7e2756c98397fbd605f0bd88efe712b50f0ae042fdc67c18",
-        "size": 17,
-        "text": "STRING slot zero\n"
       },
       "profile_XWord/config.txt": {
         "sha256": "924f5fb6a2ee34d1948cdd771db1aa5a40dde3ea7b035bafa0e93ecd653344d5",
@@ -363,20 +353,6 @@
             "path": "profile_Wraps/key3.txt",
             "path_on_release": "profile_Wraps/key3-release.txt",
             "script": "STRING three\n",
-            "script_on_release": ""
-          },
-          "67": {
-            "allow_abort": true,
-            "binary_array": "ff02000d0430fe010c00480b736c6f74207a65726f00",
-            "binary_array_on_release": null,
-            "color": null,
-            "dont_repeat": false,
-            "index": 68,
-            "name": "Wrapped",
-            "name_line2": null,
-            "path": "profile_Wraps/key68.txt",
-            "path_on_release": "profile_Wraps/key68-release.txt",
-            "script": "STRING slot zero\n",
             "script_on_release": ""
           }
         },
