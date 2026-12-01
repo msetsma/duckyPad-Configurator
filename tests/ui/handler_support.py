@@ -1,7 +1,10 @@
 """What the GUI handler runners share: the scripted dialogs, the step context and small readers.
 
 Split out of ``handler_runner.py`` in step 7.8 (which added the header-editor
-steps in ``header_editor_steps.py``), so both can use them.
+steps in ``header_editor_steps.py``), so both can use them. Step 7.9e moved the
+profile and key steps into ``handler_steps_profiles.py`` and
+``handler_steps_keys.py``, and the readers they share (``profile_names``,
+``ui_state``, ``key_at``, ``select_profile``, ``selected_profile``) here.
 """
 
 import tempfile
@@ -27,9 +30,14 @@ __all__ = [
     'UnsandboxedAppDataError',
     'UnscriptedDialogError',
     'dialog_function',
+    'key_at',
+    'profile_names',
     'require_sandboxed_app_data',
+    'select_profile',
+    'selected_profile',
     'set_text',
     'state_of',
+    'ui_state',
 ]
 
 Namespace = dict[str, Any]
@@ -138,3 +146,39 @@ def set_text(widget: tkinter.Text, text: str) -> None:
     """Replace the text box's whole text."""
     widget.delete('1.0', 'end')
     widget.insert('1.0', text)
+
+
+def profile_names(g: Namespace) -> list[str]:
+    """The loaded profiles' names, in list order."""
+    return [profile.name for profile in state_of(g).profiles]
+
+
+def ui_state(g: Namespace) -> Observed:
+    """The step-7.5b UI fields of ``APP_STATE``, as JSON values."""
+    state = state_of(g)
+    return {
+        'selected_key': state.selected_key,
+        'last_rgb': list(state.last_rgb),
+        'drag': [state.drag.source, state.drag.destination],
+        'expansion_page': state.expansion_page,
+        'notices': [state.notices.halfstep_shown, state.notices.onrelease_shown],
+        'editor': [state.editor.last_edit, list(state.editor.last_listing)],
+    }
+
+
+def key_at(g: Namespace, profile_index: int, slot: int) -> Any:
+    """The key in ``slot`` of profile ``profile_index`` (None for an empty slot)."""
+    return state_of(g).profiles[profile_index].keylist[slot]
+
+
+def select_profile(g: Namespace, index: int) -> None:
+    """Select profile row ``index`` as a click would, then run the listbox's select handler."""
+    listbox = g['profile_lstbox']
+    listbox.selection_clear(0, 'end')
+    listbox.selection_set(index)
+    g['on_profile_lstbox_select'](None)
+
+
+def selected_profile(g: Namespace) -> int:
+    """The selected profile row."""
+    return g['profile_lstbox'].curselection()[0]

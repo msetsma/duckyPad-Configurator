@@ -1,0 +1,185 @@
+"""Handler-runner steps for the keys: Key Config, the script editor, the key grid's drag and the expansion pages.
+
+Moved out of ``handler_runner.py`` in step 7.9e (it had reached the 800-line
+limit); ``handler_runner.STEPS`` runs them in the same order as before.
+"""
+
+from types import SimpleNamespace
+
+from handler_support import Context, Observed, key_at, select_profile, set_text, state_of, ui_state
+
+
+__all__ = [
+    'step_drag_key',
+    'step_expansion_paging',
+    'step_key_add_remove',
+    'step_key_edits',
+    'step_key_name_events',
+    'step_key_scripts',
+    'step_script_box_events',
+]
+
+
+def step_key_edits(ctx: Context) -> Observed:
+    g = ctx.g
+    select_profile(g, 0)
+    key_button_list = g['key_button_list']
+    g['key_button_click'](key_button_list[0])
+    seen: Observed = {'name_before': key_at(g, 0, 0).name, 'selected_key': state_of(g).selected_key}
+    set_text(g['key_name_textbox'], 'Hello')
+    g['key_rename_click']()
+    seen['name_after'] = key_at(g, 0, 0).name
+    ctx.dialogs.answer('askcolor', ((7, 8, 9), '#070809'))
+    g['key_color_button_click'](None)
+    seen['color_picked'] = key_at(g, 0, 0).color
+    seen['last_rgb_after_pick'] = list(state_of(g).last_rgb)
+    g['custom_key_color_checkbox'].invoke()
+    seen['color_unchecked'] = key_at(g, 0, 0).color
+    # Re-checking applies the last picked colour; unchecking again leaves the key as it was.
+    g['custom_key_color_checkbox'].invoke()
+    seen['color_rechecked'] = key_at(g, 0, 0).color
+    # Clicking a key with its own colour makes that colour the last colour.
+    state_of(g).last_rgb = (1, 1, 1)
+    g['key_button_click'](key_button_list[0])
+    seen['last_rgb_after_click'] = list(state_of(g).last_rgb)
+    g['custom_key_color_checkbox'].invoke()
+    seen['allow_abort_before'] = bool(key_at(g, 0, 0).allow_abort)
+    g['allow_abort_checkbox'].invoke()
+    seen['allow_abort_after'] = bool(key_at(g, 0, 0).allow_abort)
+    seen['dont_repeat_before'] = bool(key_at(g, 0, 0).dont_repeat)
+    g['dont_repeat_checkbox'].invoke()
+    seen['dont_repeat_after'] = bool(key_at(g, 0, 0).dont_repeat)
+    return seen
+
+
+def step_key_scripts(ctx: Context) -> Observed:
+    g = ctx.g
+    script_box = g['script_textbox']
+    g['key_button_click'](g['key_button_list'][0])
+    set_text(script_box, 'STRING hi')
+    g['script_textbox_modified']()
+    edited = state_of(g).editor.last_edit > 0
+    onrelease_notice_before = state_of(g).notices.onrelease_shown
+    g['on_release_rb'].invoke()
+    release_box_before = script_box.get('1.0', 'end-1c')
+    set_text(script_box, 'STRING bye')
+    g['script_textbox_modified']()
+    g['check_syntax'](force=True)
+    syntax_text = g['check_syntax_label'].cget('text')
+    checked_listing = list(state_of(g).editor.last_listing)
+    # An unforced check of the listing just checked does nothing (the label keeps its text).
+    g['check_syntax_label'].config(text='not rechecked')
+    g['check_syntax']()
+    skipped_same_listing = g['check_syntax_label'].cget('text') == 'not rechecked'
+    g['SCRIPT_EDITOR'].press_tab.invoke()  # step 7.9c: nothing in the GUI reads on_press_rb any more
+    key = key_at(g, 0, 0)
+    return {
+        'edit_time_set': edited,
+        'onrelease_notice': [onrelease_notice_before, state_of(g).notices.onrelease_shown],
+        'checked_listing': checked_listing,
+        'skipped_same_listing': skipped_same_listing,
+        'script': key.script,
+        'script_on_release': key.script_on_release,
+        'release_box_before': release_box_before,
+        'press_box_after': script_box.get('1.0', 'end-1c'),
+        'syntax_checked': bool(syntax_text),
+    }
+
+
+def step_script_box_events(ctx: Context) -> Observed:
+    """Two edits through the real ``<<Modified>>`` binding: each one reaches ``script_textbox_event``.
+
+    The wrapper stores the edit and clears Tk's modified flag; without the reset
+    only the first edit after a key click would fire (step 7.9c review).
+    """
+    g = ctx.g
+    root = g['root']
+    script_box = g['script_textbox']
+    g['key_button_click'](g['key_button_list'][0])
+    root.update()
+    original = key_at(g, 0, 0).script
+    stored: list[str] = []
+    flags: list[bool] = []
+    for text in ('STRING one', 'STRING two'):
+        set_text(script_box, text)
+        root.update()
+        stored.append(key_at(g, 0, 0).script)
+        flags.append(bool(script_box.edit_modified()))
+    # Put key 0 back as the later steps expect it (no further edit fires: the flag is clear).
+    key_at(g, 0, 0).script = original
+    return {'stored': stored, 'modified_flags': flags}
+
+
+def step_key_name_events(ctx: Context) -> Observed:
+    """Two edits through the name box's ``<<Modified>>`` binding: each renames key 0 (step 7.9d).
+
+    ``keyname_textbox_modified_event`` must clear Tk's modified flag, or only the first edit fires.
+    """
+    g = ctx.g
+    root = g['root']
+    name_box = g['key_name_textbox']
+    g['key_button_click'](g['key_button_list'][0])
+    root.update()
+    key = key_at(g, 0, 0)
+    original = (key.name, key.name_line2)
+    names: list[list[str]] = []
+    flags: list[bool] = []
+    for text in ('One', 'Two\nLine'):
+        set_text(name_box, text)
+        root.update()
+        names.append([key.name, key.name_line2])
+        flags.append(bool(name_box.edit_modified()))
+    # Put key 0 back as the later steps expect it (no further edit fires: the flag is clear).
+    key.name, key.name_line2 = original
+    return {'names': names, 'modified_flags': flags}
+
+
+def step_key_add_remove(ctx: Context) -> Observed:
+    g = ctx.g
+    slot = 2
+    seen: Observed = {'empty_before': key_at(g, 0, slot) is None}
+    g['key_button_click'](g['key_button_list'][slot])
+    set_text(g['key_name_textbox'], 'NewKey')
+    g['key_rename_click']()
+    seen['added_name'] = key_at(g, 0, slot).name
+    seen['added_index'] = key_at(g, 0, slot).index
+    g['key_remove_click']()
+    seen['empty_after'] = key_at(g, 0, slot) is None
+    return seen
+
+
+def step_drag_key(ctx: Context) -> Observed:
+    """Drag key 0 onto empty slot 5, with the pointer at slot 5's centre."""
+    g = ctx.g
+    g['root'].update()
+    source, target = g['key_button_list'][0], g['key_button_list'][5]
+    event = SimpleNamespace(
+        widget=source,
+        x_root=target.winfo_rootx() + target.winfo_width() // 2,
+        y_root=target.winfo_rooty() + target.winfo_height() // 2,
+    )
+    seen: Observed = {'slot5_empty_before': key_at(g, 0, 5) is None}
+    g['button_drag_start'](event)
+    seen['drag_started'] = ui_state(g)['drag']
+    g['button_drag_release'](event)
+    moved = key_at(g, 0, 5)
+    seen.update(slot0_empty=key_at(g, 0, 0) is None, slot5_name=moved.name, slot5_index=moved.index)
+    seen.update(drag_released=ui_state(g)['drag'], selected_after=state_of(g).selected_key)
+    return seen
+
+
+def step_expansion_paging(ctx: Context) -> Observed:
+    """Page the expansion modules down (wraps to the last) and up twice; picking a profile goes back to module 1."""
+    g = ctx.g
+    g['key_button_click'](g['key_button_list'][5])
+    pages: list[int] = []
+    labels: list[str] = []
+    seen: Observed = {'selected_before': state_of(g).selected_key, 'pages': pages, 'labels': labels}
+    for button in ('exp_page_minus_button', 'exp_page_plus_button', 'exp_page_plus_button'):
+        g[button].invoke()
+        pages.append(state_of(g).expansion_page)
+        labels.append(g['current_module_label'].cget('text'))
+    seen['selected_after'] = state_of(g).selected_key
+    select_profile(g, 0)
+    seen['page_after_select'] = state_of(g).expansion_page
+    return seen
