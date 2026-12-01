@@ -129,6 +129,11 @@ def _save_compile_with_dict(script: str, flags: KeyFlags, import_dict: Mapping[s
     described = describe_result(result)
     if not result.is_success:
         described['gui_message'] = SAVE_ERROR_MESSAGE
+        return described
+    # The goldens record the raw compiler call; Save's own entry point must give the same bytecode.
+    production = compile_service.compile_save_listing(script, flags, import_dict)
+    assert production.is_success, production.error_comment
+    assert production.bin_array == result.bin_array
     return described
 
 

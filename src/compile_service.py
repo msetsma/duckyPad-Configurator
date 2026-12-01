@@ -37,6 +37,14 @@ ImportDict = Mapping[str, list[object]]
 # Shown when the compiler gives no message of its own.
 COMPILE_FAILED_MESSAGE = 'Compile failed'
 RELEASE_TAG = ' (release script)'
+# Errors the compiler raises after walking every statement (group_vars,
+# compile_to_bin): they concern the whole program, and the line it reports is
+# only the last one walked, so the dialog names no line for them.
+WHOLE_PROGRAM_ERRORS = (
+    'Too many user-declared global variables',
+    'Too many local variables in function',
+    'Bin size too large!',
+)
 
 
 class KeyFlags(Protocol):
@@ -78,6 +86,8 @@ def compile_save_listing(script: str, flags: KeyFlags, import_dict: ImportDict) 
 
 
 def _error_location(result: compile_result, listing: Sequence[str], flag_lines: int) -> str | None:
+    if (result.error_comment or '').startswith(WHOLE_PROGRAM_ERRORS):
+        return None
     lnum = result.error_line_number_starting_from_1
     if lnum < 0:
         # An imported line: the number counts lines of that import (B32 names it).

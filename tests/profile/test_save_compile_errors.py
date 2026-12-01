@@ -84,3 +84,23 @@ def test_compile_save_listing_returns_a_raised_error_as_a_result() -> None:
     assert result.is_success is False
     assert result.error_comment == 'Unknown symbol "a"'
     assert result.error_line_number_starting_from_1 == 2
+
+
+def test_too_many_globals_has_no_line() -> None:
+    # A whole-program error: the last walked line is not the culprit, so no line is named.
+    script = ''.join(f'VAR $v{n} = {n}\n' for n in range(600)) + 'STRING end\n'
+    text = _error_text(_profile(script))
+    assert text == PREFIX + 'Too many user-declared global variables'
+
+
+def test_bin_size_too_large_has_no_line() -> None:
+    # Distinct strings: the compiler stores each unique string once.
+    script = ''.join(f'STRING {n:04d}{"x" * 200}\n' for n in range(300)) + 'DELAY 10\n'
+    text = _error_text(_profile(script))
+    assert text.startswith(PREFIX + 'Bin size too large!\nThis: ')
+
+
+def test_too_many_locals_has_no_line() -> None:
+    body = ''.join(f'    VAR l{n} = {n}\n' for n in range(300))
+    text = _error_text(_profile(f'FUN f()\n{body}END_FUN\nf()\nSTRING end\n'))
+    assert text == PREFIX + 'Too many local variables in function "f()"'
