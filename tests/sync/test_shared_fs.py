@@ -1,10 +1,11 @@
 """Characterization: shared.py filesystem helpers used by sync, backup and import/export.
 
 Covers delete_path, reset_directory, get_profile_dir, zip_directory and
-unzip_to_own_directory, including B39 (the zip-slip check is a plain string
-prefix test; ZipFile.extract is what actually keeps entries inside the folder).
+unzip_to_own_directory, including the B39 fix (the zip-slip check is a real
+path-containment test, so a sibling folder such as temp_dirX is rejected).
 """
 
+import os
 import zipfile
 from pathlib import Path
 
@@ -58,7 +59,7 @@ def test_get_profile_dir_on_file_returns_none(tmp_path: Path) -> None:
 
 
 def test_zip_limits_constants() -> None:
-    # B39: the comment next to MAX_TOTAL_UNCOMPRESSED_SIZE says 50 MB; the value is 10 MiB.
+    # B39 fixed: the comment next to MAX_TOTAL_UNCOMPRESSED_SIZE now says 10 MiB, like the value.
     assert (shared.MAX_TOTAL_UNCOMPRESSED_SIZE, shared.MAX_FILE_COUNT, shared.MAX_FILE_SIZE) == (10 * MIB, 256, MIB)
 
 
@@ -128,18 +129,34 @@ def test_unzip_limits_are_inclusive(tmp_path: Path) -> None:
     assert len(list((tmp_path / 'out' / 'p').iterdir())) == 256
 
 
-def test_b39_is_safe_path_is_a_string_prefix(tmp_path: Path) -> None:
-    """B39: a sibling folder whose name extends the base name passes the check."""
+def test_b39_is_safe_path_rejects_sibling_prefix(tmp_path: Path) -> None:
+    """B39 fixed: a sibling folder whose name extends the base name is outside the base."""
     base = tmp_path / 'temp_dir'
     assert shared.is_safe_path(str(base), str(base / 'x.txt'))
-    assert shared.is_safe_path(str(base), str(tmp_path / 'temp_dirX' / 'evil.txt'))
+    assert shared.is_safe_path(str(base), str(base / 'sub' / '..' / 'x.txt'))
+    assert shared.is_safe_path(str(base), str(base))
+    assert not shared.is_safe_path(str(base), str(tmp_path / 'temp_dirX' / 'evil.txt'))
+    assert not shared.is_safe_path(str(base), str(tmp_path / 'temp_dirX'))
     assert not shared.is_safe_path(str(base), str(tmp_path / 'evil.txt'))
+    assert not shared.is_safe_path(str(base), str(base / '..' / 'temp_dirX' / 'evil.txt'))
 
 
-def test_b39_sibling_prefix_entry_is_kept_inside_by_extract(tmp_path: Path) -> None:
-    """B39: '../temp_dirX/evil.txt' passes is_safe_path; ZipFile.extract drops the '..'."""
+@pytest.mark.skipif(os.name != 'nt', reason='Windows paths: drive letters, case, backslashes')
+def test_b39_is_safe_path_windows_forms(tmp_path: Path) -> None:
+    """B39 fixed: case and separator differences do not matter; another drive is outside."""
+    base = str(tmp_path / 'temp_dir')
+    assert shared.is_safe_path(base, base.upper() + '\\x.txt')
+    assert shared.is_safe_path(base, base.replace('\\', '/') + '/x.txt')
+    assert not shared.is_safe_path(base, base + 'X\\evil.txt')
+    other_drive = 'R:\\' if base.upper().startswith('Q:') else 'Q:\\'
+    assert not shared.is_safe_path(base, other_drive + 'evil.txt')
+
+
+def test_b39_sibling_prefix_entry_is_rejected(tmp_path: Path) -> None:
+    """B39 fixed: '../temp_dirX/evil.txt' is refused before anything is extracted."""
     _write_zip(tmp_path / 'slip.zip', {'../temp_dirX/evil.txt': b'x'})
     out_dir = tmp_path / 'temp_dir'
-    shared.unzip_to_own_directory(str(tmp_path / 'slip.zip'), str(out_dir))
+    with pytest.raises(Exception, match=r'^Unsafe file path detected: \.\./temp_dirX/evil\.txt$'):
+        shared.unzip_to_own_directory(str(tmp_path / 'slip.zip'), str(out_dir))
     assert not (tmp_path / 'temp_dirX').exists()
-    assert (out_dir / 'temp_dirX' / 'evil.txt').read_bytes() == b'x'
+    assert list(out_dir.iterdir()) == []
