@@ -59,12 +59,44 @@ def test_compile_leaves_the_import_dict_unchanged() -> None:
 
 
 def test_same_dict_twice_equals_fresh_copies() -> None:
-    import_dict = build_import_dict(HEADER_LINES)
+    """A script that splices the header in (USE_UH) must not change the dict for the next compile."""
+    import_dict = build_import_dict(['VAR g = 1'])
+    script = 'USE_UH\ng = g + 1\nSTRING done\n'
     shared = [
-        dsvm_make_bytecode.make_dsb_no_exception(_lines(OK_SCRIPT), import_name_to_line_obj_dict=import_dict)
+        dsvm_make_bytecode.make_dsb_no_exception(_lines(script), import_name_to_line_obj_dict=import_dict)
         for _ in range(2)
     ]
     fresh = dsvm_make_bytecode.make_dsb_no_exception(
-        _lines(OK_SCRIPT), import_name_to_line_obj_dict=copy.deepcopy(import_dict)
+        _lines(script), import_name_to_line_obj_dict=copy.deepcopy(build_import_dict(['VAR g = 1']))
     )
+    assert fresh.is_success
     assert [r.bin_array for r in shared] == [fresh.bin_array, fresh.bin_array]
+
+
+# The WHILE of header function hf sits on header line 4, the line of WAITKEY's
+# WHILE in the stdlib. Labels used to be named by the (negated) import line, so
+# both loops got While_start@-4 and hf jumped into WAITKEY's loop (fixed by the
+# per-compile label counter, B8).
+_ALIGNED_HEADER = [
+    'REM a',
+    'REM b',
+    'FUN hf(n)',
+    '    WHILE n > 1',
+    '        n = n - 1',
+    '    END_WHILE',
+    '    RETURN n',
+    'END_FUN',
+]
+_ALIGNED_SCRIPT = 'USE_UH\nUSE_STDLIB\nVAR a = 5\nWAITKEY(3)\na = hf(a)\n'
+
+
+def test_header_and_stdlib_blocks_on_the_same_line_get_their_own_labels() -> None:
+    """Moving the header block off the stdlib's line number changes no byte."""
+    shifted_header = ['REM shift', *_ALIGNED_HEADER]
+    aligned, shifted = (
+        dsvm_make_bytecode.make_dsb_with_exception(
+            _lines(_ALIGNED_SCRIPT), import_name_to_line_obj_dict=build_import_dict(header)
+        )
+        for header in (_ALIGNED_HEADER, shifted_header)
+    )
+    assert aligned.bin_array == shifted.bin_array
