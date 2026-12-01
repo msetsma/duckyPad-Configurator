@@ -2137,7 +2137,11 @@ def repeat_func():
     update_header_button_color(edit_header_button, this_global_setting)
     root.after(500, repeat_func)
 
-root.after(500, repeat_func)
+# Step 7.2: the timer and the event loop start only when run as a program
+# (python duckypad_config.py and the PyInstaller builds), so the UI snapshot
+# test can build the window without entering mainloop.
+if __name__ == '__main__':
+    root.after(500, repeat_func)
 
 # THIS_DUCKYPAD.device_type = THIS_DUCKYPAD.dp24
 # select_root_folder("sample_dp24", is_dir_for_dp24=True)
@@ -2146,4 +2150,5 @@ root.after(500, repeat_func)
 # export_profile_click()
 # import_profile_click()
 
-root.mainloop()
+if __name__ == '__main__':
+    root.mainloop()
