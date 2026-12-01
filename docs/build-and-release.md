@@ -21,7 +21,7 @@ Paths are relative to the repo root.
 | `resources/notes.md` | Release notes, todo, migration notes. |
 | `resources/dpp convert.odt` | LibreOffice doc, probably about profile conversion (UNCERTAIN, not opened). |
 
-CI: `.github/workflows/tests.yml` installs `src/requirements-dev.txt` and runs `python -m pytest` on Windows, macOS and Linux with Python 3.12 and 3.13. It skips pushes and pull requests that change only Markdown files or `docs/` (Markdown under `tests/fixtures/` is test data and still triggers it). On Linux it runs under `xvfb-run` and also installs the hidapi system libraries. When a run fails, it uploads `tests/ui/_actual/` as an artifact. The tests are in `tests/` (see `tests/README.md`). `pyproject.toml` holds only the pytest config. There is still no `setup.py`, no lint config and no release automation.
+CI: `.github/workflows/tests.yml` installs `src/requirements-dev.txt` and runs `python -m pytest` on Windows, macOS and Linux with Python 3.12 and 3.13. It skips pushes and pull requests that change only Markdown files or `docs/` (Markdown under `tests/fixtures/` is test data and still triggers it). On Linux it runs under `xvfb-run` and also installs the hidapi system libraries. When a run fails, it uploads `tests/ui/_actual/` as an artifact. `.github/workflows/frozen-build.yml` (step 7.10) runs only by hand (`workflow_dispatch`): on `macos-latest` and `windows-latest` it installs `src/requirements.txt` and PyInstaller, runs the repo's own build script (`_build_mac_pyinstaller.py` / `_build_windows.py`), launches the result for 15 s (macOS through the generated `run.sh`, in the background; Windows from the unzipped build), fails if the app exited or printed a `Traceback`, then kills it and uploads the launch logs (artifact `frozen-launch-*`). The tests are in `tests/` (see `tests/README.md`). `pyproject.toml` holds only the pytest config. There is still no `setup.py`, no lint config and no release automation.
 
 ## 2. Run from source on Windows
 
@@ -44,7 +44,8 @@ python duckypad_config.py
 - No admin rights needed on Windows. Linux needs root (or udev rules) for HID; the app tells the user to "run me in sudo". macOS builds run via `sudo ./app`.
 - Environment variables: `DUCKYPAD_UI_SCALE`, `DUCKYPAD_MS_MOUNTPOINT`, `DUCKYPAD_MS_TIMEOUT` (see [architecture.md §5](architecture.md)).
 - User data: `%APPDATA%\dekuNukem\duckypad_config\` (`user_data_dir(appname, appauthor, roaming=True)`, `shared.py:22-28`), with subfolders `profile_backups`, `hid_dump`, `temp_dir`, `dpds_libs`.
-- Startup does blocking network I/O at module import on the main thread, before the Tk main loop: stdlib fetch (`duckypad_config.py:254`, up to 30 s at that commit; 5 s since step 6, B20; skipped if a copy younger than 12 h exists) and app update check (`duckypad_config.py:1904`, 2 s timeout). Offline starts can therefore be slow. The firmware check on connect (`duckypad_config.py:369`) uses a 2 s timeout for both models (the 2020 check had none until step 2, B20).
+- Entry point: `python duckypad_config.py` and both PyInstaller builds run the file as `__main__`, whose last statement is `if __name__ == '__main__': main()` (step 7.10). Importing the module builds nothing; `main()` calls `start_gui()` (dark-mode check, app-data folders and welcome lines, stdlib load, `ui_app.build_app`), arms the 500 ms timer and runs `mainloop`. `shared.py` still sets `SSL_CERT_FILE` at import, so it is in place before the first fetch.
+- Startup does blocking network I/O on the main thread, inside `main()` before the Tk main loop (at module import until step 7.10): stdlib fetch (`load_stdlib`, `duckypad_config.py:299`; up to 30 s at commit `e8d5d58`, 5 s since step 6, B20; skipped if a copy younger than 12 h exists) and app update check (`show_app_update`, `duckypad_config.py:740`, called while `ui_app.build_app` builds the footer; 2 s timeout). Offline starts can therefore be slow. The firmware check on connect (`duckypad_config.py:369`) uses a 2 s timeout for both models (the 2020 check had none until step 2, B20).
 - To compile a script without the GUI: `python dsvm_make_bytecode.py myscript.txt out.dsb` (writes `pgmlst*.txt/.py` debug files into the cwd).
 
 ## 3. Dependencies (`src/requirements.txt`, all unpinned; `requirements-dev.txt` includes it and adds `pytest`)
@@ -56,7 +57,7 @@ python duckypad_config.py
 | `psutil` | List partitions to find the Pro's drive | `hid_op.py:5,36,48` |
 | `pyinstaller` | Builds only | `_build_*.py` |
 | `requests` | stdlib download; `_pull_dsvm.py` | `ds_stdlib.py:3`, `resources/_pull_dsvm.py` |
-| `darkdetect` | OS dark mode at startup | `duckypad_config.py:24,222-232` |
+| `darkdetect` | OS dark mode at startup | `duckypad_config.py:82,848` (one call in `start_gui`, since step 7.10; was at import) |
 | `certifi` | CA bundle; `SSL_CERT_FILE` set at import so `urllib` works in the frozen app | `shared.py:3-4` |
 | `pywin32` (`; sys_platform == "win32"`, Windows only) | `win32api.GetVolumeInformation` for the drive label | `hid_op.py:11-12`; removed from requirements in `2a06cdd`, restored with a platform marker in step 2 (B23) |
 
@@ -87,6 +88,7 @@ Notes:
 - **macOS** (`src/_build_mac_pyinstaller.py`): no `--collect-all=certifi` (whether the mac build hits the SSL error is UNCERTAIN); exception message still says `build_windows exception:` (copy-paste).
 - **Source zip** (`src/_zip_source.py`): needs a POSIX `rm` and, on Windows, `7z.exe` on PATH (both via `os.system`, exit codes ignored); excludes every `_*` file (this also drops `__pycache__`) and a nonexistent `setup.py`. It first runs `rm -fv ./*.zip` (`_zip_source.py:22`), which deletes any build zip already in `src/`, so run it before the platform builds or after uploading their zips. Anything else in `src/` (e.g. `pgmlst*` debug files, a `.venv`) is zipped too.
 - Both PyInstaller scripts start with `clean(additional='duckypad*.zip')`, so they also delete earlier zips in `src/`; the final `clean()` keeps the new zip.
+- **Entry point** (step 7.10): both scripts give PyInstaller `duckypad_config.py`, which the frozen app runs as `__main__`, so `if __name__ == '__main__': main()` starts it. Checked for step 7.10: the Windows build (the script's exact PyInstaller arguments into a scratch folder) stays up, prints no traceback, and its live process has `SSL_CERT_FILE` pointing at the bundled `_internal/certifi/cacert.pem`; its startup stdlib fetch succeeded. macOS is checked by the manual `frozen-build` workflow (§1).
 - **Linux**: no build script; users run from source.
 - No code signing, no Windows version resource.
 

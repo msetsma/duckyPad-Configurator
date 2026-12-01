@@ -7,8 +7,8 @@ The AST guard reads ``duckypad_config.py`` (and, since step 7.6,
 ``profile_list_flow.py``; since step 7.9c ``ui_script_editor.py`` and
 ``script_editor_flow.py``; since step 7.9d ``ui_key_config.py`` and
 ``key_config_flow.py``; since step 7.9e ``ui_key_grid.py`` and
-``key_grid_flow.py``) without importing it (importing
-builds the GUI): no code names a retired model global, and ``APP_STATE`` is
+``key_grid_flow.py``; since step 7.10 ``ui_app.py``) as text, without
+importing it: no code names a retired model global, and ``APP_STATE`` is
 built once at module level and never rebound. The unit tests pin
 ``AppState`` (slots, keyword-only required fields) and ``console_log.console``
 (writes like ``print``, leaves the root logger alone).
@@ -34,7 +34,8 @@ SRC_DIR = Path(__file__).resolve().parents[2] / 'src'
 # Step 7.6: the Connect code moved to connect_flow.py, so the guard reads it too;
 # step 7.7 added save_flow.py and fw_gate.py, step 7.8 the three ui_* modules, step 7.9a ui_dashboard.py,
 # step 7.9b ui_profiles.py and profile_list_flow.py, step 7.9c ui_script_editor.py and script_editor_flow.py,
-# step 7.9d ui_key_config.py and key_config_flow.py, step 7.9e ui_key_grid.py and key_grid_flow.py.
+# step 7.9d ui_key_config.py and key_config_flow.py, step 7.9e ui_key_grid.py and key_grid_flow.py,
+# step 7.10 ui_app.py.
 GUI_SOURCES = tuple(
     SRC_DIR / name
     for name in (
@@ -54,6 +55,7 @@ GUI_SOURCES = tuple(
         'key_config_flow.py',
         'ui_key_grid.py',
         'key_grid_flow.py',
+        'ui_app.py',
     )
 )
 RETIRED_GLOBALS = frozenset(

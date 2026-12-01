@@ -6,22 +6,27 @@ Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compi
 
 ## 1. Launch
 
+§1 is current after step 7.10, which moved everything below step 6 from import time into `main()`; the order is unchanged.
+
 | Step | Where | What happens | On error |
 |---|---|---|---|
-| 1 | `shared.py:4-5` | `os.environ["SSL_CERT_FILE"] = certifi.where()` | - |
+| 1 | `shared.py:4-5` | `os.environ["SSL_CERT_FILE"] = certifi.where()` (at import, before any fetch; the frozen builds need it for `urllib`) | - |
 | 2 | `shared.py:10` | Prints "NOTE TO MYSELF: Don't forget to include latest DSVM compiler! Copy and replace." | - |
-| 3 | 270 | `THIS_VERSION_NUMBER = '4.0.3'` (matches the last changelog entry since B25; was `'4.0.2'`); firmware window `3.0.0`-`3.10.0` for both models | - |
-| 4 | 272-275 | Read `DUCKYPAD_UI_SCALE` (float, default 1), `DUCKYPAD_MS_MOUNTPOINT` (default None), `DUCKYPAD_MS_TIMEOUT` (int, default 20 s) | bad value raises |
-| 5 | 277-284 | `APP_STATE = AppState(device=dp_type(), settings=duck_objs.dp_global_settings(), profiles=[], root_path='', skipped_on_load=load_notice.SkippedOnLoad())` (step 7.5a: one model object instead of the globals `THIS_DUCKYPAD`, `this_global_setting`, `profile_list`, `dp_root_folder_path`, `skipped_on_load`; the last three were created after `Tk()` before) | - |
-| 6 | 290 | `darkdetect.isDark()` picks 3 theme colours (once; no live switching) | - |
-| 7 | 295-297 | Create the app-data dir, `profile_backups/` and `hid_dump/` (`shared.py:17-24`, `ensure_dir` and the path names). `temp_dir/` is **not** created here; it is created later by `unzip_to_own_directory` / `profile_store.write_profile_tree`. `dpds_libs/` is created by step 8 | uncaught |
-| 8 | 311 | `ds_stdlib.ensure_dpds_stdlib(ext_lib_path)` writes the built-in fallback stdlib as `dpds_stdlib_<now>.txt` if no `dpds_stdlib*.txt` exists (`ds_stdlib.py:117-127`) | uncaught |
-| 9 | 313 | `ds_stdlib.fetch_update(ext_lib_path, timeout_s=ds_stdlib.STARTUP_FETCH_TIMEOUT_S)`: **blocking `requests.get` (via `http_fetch.requests_get`), timeout 5 s** (was 30 s until step 6, B20; "Fetch Latest" keeps 30 s), skipped if newest cached file < 12 h old (`STDLIB_CHECK_INTERVAL_HOURS`). On a fresh install the fallback file from step 8 is timestamped "now", so the first download happens only 12 h later (or via "Fetch Latest") | network and file errors return `NETWORK_ERROR` / `OTHER_ERROR` and are logged (`ds_stdlib.fetch_update`), result ignored |
-| 10 | 314 | Load newest stdlib into `APP_STATE.settings.stdlib_line_list` | falls back to built-in (`ds_stdlib.py:147-159`) |
-| 11 | 862-1735 | `Tk()`, title `duckyPad Configurator v4.0.3`, fixed 1070x605 (x scale), widgets placed with `.place()`, editing widgets `DISABLED` (Connect, Backups and the resource links are enabled) | - |
-| 12 | 1599-1600 | `check_update.get_pc_app_update_status('4.0.3')`: GitHub releases API via `urllib.request.urlopen` (`http_fetch.urllib_get`), timeout 2 s (`UPDATE_CHECK_TIMEOUT_S`). Returns `UpdateStatus`; 1 (`UPDATE_AVAILABLE`) -> orange "Update available! Click me!" | network and payload errors logged -> `UNKNOWN` (2) -> "Unknown" |
-| 13 | 1736-1746 | Start 500 ms `repeat_func` timer (live syntax check + header-button colour) | - |
-| 14 | 1749 | `root.mainloop()` | - |
+| 3 | 261 | `THIS_VERSION_NUMBER = '4.0.3'` (matches the last changelog entry since B25; was `'4.0.2'`); firmware window `3.0.0`-`3.10.0` for both models | - |
+| 4 | 263-266 | Read `DUCKYPAD_UI_SCALE` (float, default 1), `DUCKYPAD_MS_MOUNTPOINT` (default None), `DUCKYPAD_MS_TIMEOUT` (int, default 20 s) | bad value raises |
+| 5 | 268-275 | `APP_STATE = AppState(device=dp_type(), settings=duck_objs.dp_global_settings(), profiles=[], root_path='', skipped_on_load=load_notice.SkippedOnLoad())` (step 7.5a: one model object instead of the globals `THIS_DUCKYPAD`, `this_global_setting`, `profile_list`, `dp_root_folder_path`, `skipped_on_load`; the last three were created after `Tk()` before) | - |
+| 6 | 279 | `WINDOW = ui_app.AppSlot()`, empty. **Import ends here**: importing `duckypad_config` opens no window, makes no network call and writes nothing (step 7.10) | - |
+| 7 | 874, 867-869 | Run as a program (`python duckypad_config.py`, both PyInstaller builds): `main()` calls `start_gui` (838) | - |
+| 8 | 848 | `darkdetect.isDark()` once -> `ui_theme.Theme` (no live switching) | - |
+| 9 | 287-293 | `prepare_app_data`: create the app-data dir, `profile_backups/` and `hid_dump/` (`shared.py:17-24`, `ensure_dir` and the path names), then print the three welcome lines through `console_log.console`. `temp_dir/` is **not** created here; it is created later by `unzip_to_own_directory` / `profile_store.write_profile_tree`. `dpds_libs/` is created by step 10 | uncaught |
+| 10 | 297 | `ds_stdlib.ensure_dpds_stdlib(ext_lib_path)` writes the built-in fallback stdlib as `dpds_stdlib_<now>.txt` if no `dpds_stdlib*.txt` exists (`ds_stdlib.py:117-127`) | uncaught |
+| 11 | 299 | `ds_stdlib.fetch_update(ext_lib_path, timeout_s=ds_stdlib.STARTUP_FETCH_TIMEOUT_S)`: **blocking `requests.get` (via `http_fetch.requests_get`), timeout 5 s** (was 30 s until step 6, B20; "Fetch Latest" keeps 30 s), skipped if newest cached file < 12 h old (`STDLIB_CHECK_INTERVAL_HOURS`). On a fresh install the fallback file from step 10 is timestamped "now", so the first download happens only 12 h later (or via "Fetch Latest") | network and file errors return `NETWORK_ERROR` / `OTHER_ERROR` and are logged (`ds_stdlib.fetch_update`), result ignored |
+| 12 | 300 | Load newest stdlib into `APP_STATE.settings.stdlib_line_list` | falls back to built-in (`ds_stdlib.py:147-159`) |
+| 13 | 852 (`ui_app.build_app`) | `Tk()`, title `duckyPad Configurator v4.0.3`, fixed 1070x605 (x scale), not resizable, the Scripts tab variable, then every frame in the old order, widgets placed with `.place()`, editing widgets `DISABLED` (Connect, Backups and the resource links are enabled) | - |
+| 14 | 740 (inside `ui_dashboard.build_footer`) | `check_update.get_pc_app_update_status('4.0.3')`: GitHub releases API via `urllib.request.urlopen` (`http_fetch.urllib_get`), timeout 2 s (`UPDATE_CHECK_TIMEOUT_S`). Returns `UpdateStatus`; 1 (`UPDATE_AVAILABLE`) -> orange "Update available! Click me!" | network and payload errors logged -> `UNKNOWN` (2) -> "Unknown" |
+| 15 | 853-856 | `WINDOW.fill(app)`, expansion module 1 (`key_grid_flow.show_page`), `root.update()` | - |
+| 16 | 870 | Start 500 ms `repeat_func` timer (859-865: live syntax check + header-button colour) | - |
+| 17 | 871 | `root.mainloop()` | - |
 
 Nothing is loaded until the user presses **Connect**.
 
