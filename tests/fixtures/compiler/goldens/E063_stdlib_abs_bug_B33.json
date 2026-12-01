@@ -6,7 +6,6 @@
     "is_success": false
   },
   "known_bugs": [
-    "B32",
     "B33"
   ],
   "save": {

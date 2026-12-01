@@ -1,18 +1,15 @@
 {
   "check_syntax": {
-    "error_comment": "HDR_CONST is already defined",
-    "error_line": -1,
-    "error_line_str": "DEFINE HDR_CONST 40",
+    "error_comment": "HDR_CONST is already defined in USE_UH",
+    "error_line": 1,
+    "error_line_str": "DEFINE HDR_CONST 99",
     "is_success": false
   },
-  "known_bugs": [
-    "B51",
-    "B32"
-  ],
+  "known_bugs": [],
   "save": {
-    "error_comment": "HDR_CONST is already defined",
-    "error_line": -1,
-    "error_line_str": "DEFINE HDR_CONST 40",
+    "error_comment": "HDR_CONST is already defined in USE_UH",
+    "error_line": 1,
+    "error_line_str": "DEFINE HDR_CONST 99",
     "gui_message": "Compile failed",
     "is_success": false
   },

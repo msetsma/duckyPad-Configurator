@@ -41,11 +41,9 @@ KNOWN_BUGS: dict[str, list[str]] = {
     'B31_call_args_with_space': ['B31'],
     # B24: constant folding uses Python big integers (1 << 40 is folded, not wrapped).
     '031_constant_folding': ['B24'],
-    # B33 + B32: stdlib ABS uses undefined _UNSIGNED_MATH; the error carries a negative
-    # (import) line, which the GUI reports as "Errors in USE_UH".
-    'E063_stdlib_abs_bug_B33': ['B32', 'B33'],
-    # B51: header DEFINEs leak into the script; redefining one fails on an import line.
-    'B51_header_define_conflict': ['B51', 'B32'],
+    # B33: stdlib ABS uses undefined _UNSIGNED_MATH; the error is on a negative (import)
+    # line, which the GUI reports as "Errors in USE_STDLIB" (B32, fixed).
+    'E063_stdlib_abs_bug_B33': ['B33'],
 }
 
 

@@ -163,8 +163,8 @@ Other editor details not covered above:
 - Triggers: key click, every 500 ms tick of `repeat_func` once 0.75 s have passed since the last script edit, and `force=True` after closing the header editor.
 - Checks only the script currently shown (press or release, per the radio).
 - Skips if the text equals `APP_STATE.editor.last_listing` (step 7.5b; was `last_check_syntax_listing`).
-- Builds a fresh import dict each time (`compile_service.build_import_dict`, 1571), compiles with `make_dsb_no_exception`. If the user header or stdlib itself fails preprocessing, the dict keeps that import's own lines (B53, fixed in step 2): a script that does not import it compiles, and a script that does fails on an import (negative) line number, shown as "Errors in USE_UH".
-- Error: highlights the line yellow and shows the message in red; negative line -> "Errors in USE_UH\nClick \"Edit Headers\" Button.".
+- Builds a fresh import dict each time (`compile_service.build_import_dict`, 1571), compiles with `make_dsb_no_exception`. If the user header or stdlib itself fails preprocessing, the dict keeps that import's own lines (B53, fixed in step 2): a script that does not import it compiles, and a script that does fails on an import (negative) line number, and the live check names that import (B32).
+- Error: highlights the line yellow and shows the message in red. A negative (imported) line shows "Errors in USE_UH\nClick \"Edit Headers\" Button." for the user header or an unknown source, and "Errors in <import>\n<message>" for another import (`syntax_check.syntax_report` reads `compile_result.error_source_fn`, B32). A key DEFINE that clashes with an imported DEFINE is an error on the key's own line (B51).
 - Differences from the save compile: the live check does **not** prepend `$_ALLOW_ABORT`/`$_DONT_REPEAT`. Both use a fresh import dict for every compile (Save deep-copies it per compile since the B2 fix in step 2).
 
 ## 6. Save (`save_flow.save_click`, `save_flow.py:201-227`; helpers 59-198; called by the GUI wrapper `duckypad_config.save_click` 846 with the ports `save_ports` 576 builds per click)

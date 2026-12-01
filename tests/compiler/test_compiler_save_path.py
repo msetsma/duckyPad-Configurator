@@ -151,7 +151,7 @@ def test_broken_import_does_not_break_other_scripts(broken: str) -> None:
 @pytest.mark.parametrize(('broken', 'script'), [('header', 'USE_UH\nSTRING x\n'), ('stdlib', 'USE_STDLIB\nSTRING x\n')])
 def test_broken_import_is_reported_by_scripts_that_use_it(broken: str, script: str) -> None:
     # B53 (fixed): the raw import lines are inlined, so the key compile fails on an
-    # import (negative) line number: the live check shows "Errors in USE_UH",
+    # import (negative) line number: the live check names that import (B32),
     # Save shows its compile-failed dialog.
     header = BROKEN_HEADER if broken == 'header' else HEADER_LINES
     stdlib = BROKEN_HEADER if broken == 'stdlib' else DEFAULT_STDLIB_LINES

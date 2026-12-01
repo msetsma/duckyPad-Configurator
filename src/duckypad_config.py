@@ -14,6 +14,7 @@ import compile_service
 import connect_flow
 import fw_gate
 import save_flow
+import syntax_check
 import load_notice
 import profile_transfer
 from app_state import AppState, DragState
@@ -1586,19 +1587,15 @@ def check_syntax(force=False):
         return
     import_to_lineobj_dict = compile_service.build_import_dict(APP_STATE.settings)
     APP_STATE.editor = replace(APP_STATE.editor, last_listing=tuple(program_listing))
-    ds_line_obj_list = make_list_of_ds_line_obj_from_str_listing(program_listing)
-    comp_result = dsvm_make_bytecode.make_dsb_no_exception(ds_line_obj_list, import_name_to_line_obj_dict=import_to_lineobj_dict)
+    comp_result = syntax_check.check_listing(program_listing, import_to_lineobj_dict)
+    report = syntax_check.syntax_report(comp_result, edit_header_button_name)
     script_textbox.tag_remove("error", '1.0', 'end')
-    if comp_result.is_success:
-        check_syntax_label.config(text="Code seems OK...", fg=color_green_both_light_and_dark_mode)       
+    if report.is_ok:
+        check_syntax_label.config(text=report.text, fg=color_green_both_light_and_dark_mode)
         return
-    error_lnum = comp_result.error_line_number_starting_from_1
-    error_text = comp_result.error_comment
-    if error_lnum >= 0:
-        script_textbox.tag_add("error", str(error_lnum)+".0", str(error_lnum)+".0 lineend")
-    else:
-        error_text = f"Errors in {user_header_source_tag_NO_SPACE}\nClick \"{edit_header_button_name}\" Button."
-    check_syntax_label.config(text=error_text, fg='red')
+    if report.highlight_line is not None:
+        script_textbox.tag_add('error', f'{report.highlight_line}.0', f'{report.highlight_line}.0 lineend')
+    check_syntax_label.config(text=report.text, fg='red')
 
 check_syntax_label = Label(scripts_lf, text="")
 check_syntax_label.place(x=scaled_size(10), y=scaled_size(417))
