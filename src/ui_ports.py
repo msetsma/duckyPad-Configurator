@@ -3,8 +3,10 @@
 Step 7.6 moved Connect into ``connect_flow``. Its functions take the session
 state (``app_state.AppState``) and one ``ConnectPorts`` record. Step 7.7 did the
 same for Save, import and the export's temp save (``save_flow`` over
-``SavePorts``) and for the firmware gate (``fw_gate`` over ``FwGatePorts``). The
-GUI (``duckypad_config.connect_ports``, ``save_ports``, ``fw_gate_ports``) builds
+``SavePorts``) and for the firmware gate (``fw_gate`` over ``FwGatePorts``).
+Step 7.9b added the profile-list edits (``profile_list_flow`` over
+``ProfileListPorts``). The GUI (``duckypad_config.connect_ports``,
+``save_ports``, ``fw_gate_ports``, ``profile_list_ports``) builds
 each record from its widgets, Tk dialogs and device modules on every click;
 tests pass fakes. Nothing here imports Tk.
 """
@@ -16,6 +18,7 @@ from typing import Any, Protocol
 
 from file_sync import SyncPlan
 from hid_common import dp_type
+from profile_codec import Rgb
 from progress_report import ProgressCallback
 
 
@@ -27,6 +30,9 @@ __all__ = [
     'FwGatePorts',
     'GridView',
     'OkCancelDialogs',
+    'ProfileDialogs',
+    'ProfileListPorts',
+    'ProfileListView',
     'SaveDeps',
     'SaveDialogs',
     'SavePorts',
@@ -213,3 +219,53 @@ class FwGatePorts:
     app_update_click: Callable[[object], object]
     fw_status: Callable[[DeviceInfo], int]
     default_button_color: str
+
+
+class ProfileListView(Protocol):
+    """The Profiles frame as the profile-list flow sees it: the listbox selection and the option boxes."""
+
+    def selection(self) -> tuple[int, ...]:
+        """The selected rows (Tk: ``curselection``); empty when none is selected."""
+        ...
+
+    def reselect(self, index: int, row_count: int) -> None:
+        """Clear rows ``0..row_count``, then select ``index`` (past the end selects nothing)."""
+        ...
+
+    def dim_unused(self) -> bool:
+        """Whether "Dim Unused Keys" is checked."""
+        ...
+
+    def halfstep(self) -> tuple[bool, bool]:
+        """Whether the upper and the lower half-step boxes are checked."""
+        ...
+
+    def kd_checked(self) -> bool:
+        """Whether "Custom Key-down Color" is checked."""
+        ...
+
+
+class ProfileDialogs(Protocol):
+    """The dialogs the profile-list edits open."""
+
+    def askstring(self, title: str, prompt: str, initial: str | None = None) -> str | None:
+        """Text question; None when cancelled."""
+        ...
+
+    def pick_color(self, initial: Rgb | None, title: str) -> Rgb | None:
+        """Colour picker; None when cancelled."""
+        ...
+
+    def showinfo(self, title: str, message: str) -> object:
+        """Information message."""
+        ...
+
+
+@dataclass(frozen=True)
+class ProfileListPorts:
+    """Everything the profile-list edits talk to besides the session state."""
+
+    view: ProfileListView
+    dialogs: ProfileDialogs
+    refresh: Callable[[], object]
+    clear_keys: Callable[[], object]

@@ -21,6 +21,8 @@ from pathlib import Path
 import pytest
 from handler_runner import GUI_SOURCE, STEPS
 
+import profile_list_flow
+
 
 pytestmark = pytest.mark.gui
 
@@ -322,3 +324,14 @@ def test_every_app_state_handler_ran(run_result: tuple[subprocess.CompletedProce
     assert isinstance(called_names, list)
     called = {str(name) for name in called_names}
     assert sorted(handlers - called) == []
+
+
+def test_every_profile_list_flow_function_ran(
+    run_result: tuple[subprocess.CompletedProcess[str], dict[str, object]],
+) -> None:
+    """Step 7.9b: the profile-list wrappers reach every ``profile_list_flow`` function in the real GUI."""
+    called_names = run_result[1].get('called', [])
+    assert isinstance(called_names, list)
+    called = {str(name) for name in called_names}
+    expected = {'profile_list_flow.' + name for name in profile_list_flow.__all__}
+    assert sorted(expected - called) == []

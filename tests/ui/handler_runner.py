@@ -64,11 +64,13 @@ from handler_support import (
 from header_editor_steps import step_header_editor, step_stdlib_fetch
 
 
-__all__ = ['STEPS', 'build_gui', 'main']
+__all__ = ['FLOW_SOURCE', 'STEPS', 'build_gui', 'main']
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / 'src'
 GUI_SOURCE = SRC / 'duckypad_config.py'
+# Step 7.9b: the profile-list handlers' bodies run here; their names are logged with a prefix.
+FLOW_SOURCE = SRC / 'profile_list_flow.py'
 TREES = REPO / 'tests' / 'fixtures' / 'profile' / 'trees'
 WINDOW_POSITION_ENV = 'DUCKYPAD_TEST_WINDOW_POS'
 CLOCK_START = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
@@ -673,15 +675,22 @@ STEPS: tuple[tuple[str, Step], ...] = (
 
 @dataclass(frozen=True)
 class CallLog:
-    """Names of the GUI module's functions that ran (a profile hook on this thread)."""
+    """Names of the functions that ran in the watched files (a profile hook on this thread).
 
-    filename: str
+    ``filenames`` maps each watched path to the prefix its names get: '' for the GUI
+    module, ``'profile_list_flow.'`` for the step 7.9b flow.
+    """
+
+    filenames: Mapping[str, str]
     names: set[str] = field(default_factory=set)
 
     def hook(self, frame: FrameType, event: str, arg: object) -> None:
         del arg
-        if event == 'call' and frame.f_code.co_filename == self.filename:
-            self.names.add(frame.f_code.co_name)
+        if event != 'call':
+            return
+        prefix = self.filenames.get(frame.f_code.co_filename)
+        if prefix is not None:
+            self.names.add(prefix + frame.f_code.co_name)
 
 
 def _run_step(ctx: Context, errors: CallbackErrors, step: Step) -> Observed:
@@ -706,7 +715,7 @@ def run(out: Path, work: Path) -> None:
     errors = CallbackErrors()
     g['root'].report_callback_exception = errors.report
     ctx = Context(g=g, dialogs=dialogs, work=work)
-    log = CallLog(filename=str(GUI_SOURCE))
+    log = CallLog(filenames={str(GUI_SOURCE): '', str(FLOW_SOURCE): 'profile_list_flow.'})
     results: dict[str, Observed] = {}
     sys.setprofile(log.hook)
     try:

@@ -19,7 +19,8 @@ import pytest
 from ui_dashboard import DashboardCallbacks
 from ui_dialogs import MscWait
 from ui_header_editor import HeaderEditorDeps
-from ui_ports import ConnectDeps, ConnectPorts, FwGatePorts, SaveDeps, SavePorts
+from ui_ports import ConnectDeps, ConnectPorts, FwGatePorts, ProfileListPorts, SaveDeps, SavePorts
+from ui_profiles import ProfilesCallbacks, TkProfileDialogs, TransferCallbacks
 
 
 pytestmark = pytest.mark.gui
@@ -68,6 +69,31 @@ FIELDS = {
     'msc_wait': ['clock', 'get_drive', 'mountpoint', 'pump', 'sleep', 'status', 'sw_reset', 'timeout_s'],
     'header_editor_deps': ['dialogs', 'open_folder', 'recheck_script', 'scale', 'stdlib_path', 'theme'],
     'dashboard_callbacks': ['backups', 'connect', 'edit_header', 'save'],
+    'profile_list_ports': [
+        'ask_color',
+        'ask_string',
+        'clear_keys',
+        'dialogs',
+        'parent',
+        'refresh',
+        'show_info',
+        'view',
+    ],
+    'profiles_callbacks': [
+        'add',
+        'bg_color',
+        'dim_unused',
+        'duplicate',
+        'halfstep',
+        'kd_checkbox',
+        'kd_color',
+        'remove',
+        'rename',
+        'select',
+        'shift_down',
+        'shift_up',
+    ],
+    'transfer_callbacks': ['export_profiles', 'import_profiles'],
 }
 
 
@@ -78,20 +104,30 @@ PORTS = {
     'msc_wait': MscWait,
     'header_editor_deps': HeaderEditorDeps,
     'dashboard_callbacks': DashboardCallbacks,
+    'profile_list_ports': ProfileListPorts,
+    'profiles_callbacks': ProfilesCallbacks,
+    'transfer_callbacks': TransferCallbacks,
 }
 
 
 DEPS = {'connect_ports': ConnectDeps, 'save_ports': SaveDeps}
+# Step 7.9b: a record field whose own fields are checked too (the field itself stays checked).
+SUBRECORDS = {'profile_list_ports': TkProfileDialogs}
 
 
 def _leaf_fields(builder: str) -> set[str]:
-    """A ports record's field names, with its ``deps`` record's fields in place of ``deps``."""
+    """A ports record's field names, with its ``deps`` record's fields in place of ``deps``.
+
+    For a builder in ``SUBRECORDS`` that record's fields are added as well.
+    """
     names: set[str] = set()
     for item in dataclasses.fields(PORTS[builder]):
         if item.name == 'deps':
             names |= {dep.name for dep in dataclasses.fields(DEPS[builder])}
         else:
             names.add(item.name)
+    if builder in SUBRECORDS:
+        names |= {sub.name for sub in dataclasses.fields(SUBRECORDS[builder])}
     return names
 
 

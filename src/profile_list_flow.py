@@ -1,0 +1,207 @@
+"""The Profiles frame's edits, Tk-free (step 7.9b): New, Duplicate, Rename, Remove, Up, Down, colours, options.
+
+Moved from the button and checkbox handlers in ``duckypad_config.py`` with
+their behaviour unchanged. Each function takes the session state
+(``app_state.AppState``) and one ``ui_ports.ProfileListPorts`` record; the GUI
+builds that record on every click (``duckypad_config.profile_list_ports``) and
+tests pass fakes.
+
+The flow changes ``state.profiles`` and its ``dp_profile`` objects in place:
+``AppState`` is the mutable session model, as in ``connect_flow`` and
+``save_flow``. The ``Notices`` record is replaced, not changed.
+
+B12 open rest: New and Duplicate do not refuse a name that clashes with
+another profile yet, and Duplicate does not check ``MAX_PROFILE_COUNT``. Both
+are tagged ``# B12`` where they happen; step 7.12 fixes them.
+"""
+
+import copy
+from dataclasses import replace
+from typing import cast
+
+from app_state import AppState
+from duck_objs import dp_profile
+from profile_names import is_name_taken
+from profile_store import clean_input
+from shared import MAX_PROFILE_COUNT, MAX_PROFILE_NAME_LEN
+from ui_ports import ProfileListPorts
+
+
+__all__ = [
+    'add_profile',
+    'duplicate_selected',
+    'pick_bg_color',
+    'pick_kd_color',
+    'remove_selected',
+    'rename_selected',
+    'set_dim_unused',
+    'set_halfstep',
+    'set_kd_color_enabled',
+    'shift_down',
+    'shift_up',
+]
+
+_HALFSTEP_NOTICE = (
+    'howdy!',
+    "This doubles the rotary encoder's sensitivity.\n\nOnly for SMOOTH encoders!\n\nLeave unchecked if unsure.",
+)
+
+
+def _names(state: AppState) -> list[str]:
+    """Every profile's name, as Rename's clash check reads them."""
+    return [str(profile.name) for profile in state.profiles]
+
+
+def _reselect(state: AppState, ports: ProfileListPorts, index: int) -> None:
+    """Redraw, select row ``index`` only, redraw again (the old order after every move or insert)."""
+    ports.refresh()
+    ports.view.reselect(index, len(state.profiles))
+    ports.refresh()
+
+
+def _move(state: AppState, ports: ProfileListPorts, source: int, destination: int) -> None:
+    """Swap two profiles and select the moved one at ``destination``."""
+    profiles = state.profiles
+    profiles[destination], profiles[source] = profiles[source], profiles[destination]
+    _reselect(state, ports, destination)
+
+
+def shift_up(state: AppState, ports: ProfileListPorts) -> None:
+    """The ↑ button: move the selected profile up one row."""
+    selection = ports.view.selection()
+    if not selection or selection[0] == 0:
+        return
+    _move(state, ports, selection[0], selection[0] - 1)
+
+
+def shift_down(state: AppState, ports: ProfileListPorts) -> None:
+    """The ↓ button: move the selected profile down one row."""
+    selection = ports.view.selection()
+    if not selection or selection[0] == len(state.profiles) - 1:
+        return
+    _move(state, ports, selection[0], selection[0] + 1)
+
+
+def add_profile(state: AppState, ports: ProfileListPorts) -> None:
+    """The New button: ask a name, insert an empty profile after the selection (or at the end)."""
+    if len(state.profiles) >= MAX_PROFILE_COUNT:
+        return
+    answer = ports.dialogs.askstring('Input', 'New profile name?')
+    if answer is None:
+        return
+    # Read after the dialog, as before; the old blind except caught only the empty selection.
+    selection = ports.view.selection()
+    insert_point = selection[0] + 1 if selection else len(state.profiles)
+    name = clean_input(answer, MAX_PROFILE_NAME_LEN)
+    if not name:  # B12: no clash check yet (step 7.12)
+        return
+    new_profile = dp_profile()
+    new_profile.name = name
+    state.profiles.insert(insert_point, new_profile)
+    _reselect(state, ports, insert_point)
+
+
+def remove_selected(state: AppState, ports: ProfileListPorts) -> None:
+    """The X button: remove the selected profile, select the row that took its place."""
+    selection = ports.view.selection()
+    if not selection:
+        return
+    state.profiles.pop(selection[0])
+    _reselect(state, ports, selection[0])
+    # Read again: selecting past the end (the last row removed) leaves nothing selected.
+    if not state.profiles or not ports.view.selection():
+        ports.clear_keys()
+
+
+def duplicate_selected(state: AppState, ports: ProfileListPorts) -> None:
+    """The Duplicate button: copy the selected profile under a new name, right after it."""
+    selection = ports.view.selection()
+    if not selection:
+        return
+    source = state.profiles[selection[0]]
+    answer = ports.dialogs.askstring('Input', 'New name?', initial=cast('str', source.name))
+    if answer is None:
+        return
+    name = clean_input(answer, MAX_PROFILE_NAME_LEN)
+    if not name:  # B12: no clash check and no MAX_PROFILE_COUNT check yet (step 7.12)
+        return
+    new_profile = copy.deepcopy(source)
+    new_profile.name = name
+    state.profiles.insert(selection[0] + 1, new_profile)
+    _reselect(state, ports, selection[0] + 1)
+
+
+def rename_selected(state: AppState, ports: ProfileListPorts) -> None:
+    """The Rename button: rename the selected profile unless the new name clashes with another one."""
+    selection = ports.view.selection()
+    if not selection:
+        return
+    profile = state.profiles[selection[0]]
+    answer = ports.dialogs.askstring('Input', 'New name?', initial=cast('str', profile.name))
+    if answer is None:
+        return
+    name = clean_input(answer, MAX_PROFILE_NAME_LEN)
+    # B12 (fixed for Rename): a clash ignoring case is refused too; the profile's own name is not a clash.
+    if not name or is_name_taken(name, _names(state), skip_index=selection[0]):
+        return
+    profile.name = name
+    ports.refresh()
+
+
+def pick_bg_color(state: AppState, ports: ProfileListPorts) -> None:
+    """A click on the background swatch: pick the selected profile's colour; it becomes the last colour."""
+    selection = ports.view.selection()
+    if not selection:
+        return
+    profile = state.profiles[selection[0]]
+    title = 'Background color for ' + cast('str', profile.name) + ' profile'
+    result = ports.dialogs.pick_color(profile.bg_color, title)
+    if result is None:
+        return
+    state.last_rgb = result
+    profile.bg_color = result
+    ports.refresh()
+
+
+def pick_kd_color(state: AppState, ports: ProfileListPorts) -> None:
+    """A click on the key-down swatch (when its box is checked): pick the colour; the last colour stays."""
+    selection = ports.view.selection()
+    if not selection or not ports.view.kd_checked():
+        return
+    profile = state.profiles[selection[0]]
+    title = 'Activation color for ' + cast('str', profile.name) + ' profile'
+    result = ports.dialogs.pick_color(profile.kd_color, title)
+    if result is None:
+        return
+    profile.kd_color = result
+    ports.refresh()
+
+
+def set_dim_unused(state: AppState, ports: ProfileListPorts) -> None:
+    """The "Dim Unused Keys" box: store it on the selected profile."""
+    selection = ports.view.selection()
+    if not selection:
+        return
+    state.profiles[selection[0]].dim_unused = ports.view.dim_unused()
+    ports.refresh()
+
+
+def set_halfstep(state: AppState, ports: ProfileListPorts) -> None:
+    """Either half-step box: the one-time notice, then both boxes onto the selected profile (no redraw)."""
+    if state.notices.halfstep_shown is False:
+        ports.dialogs.showinfo(*_HALFSTEP_NOTICE)
+        state.notices = replace(state.notices, halfstep_shown=True)
+    selection = ports.view.selection()
+    if not selection:
+        return
+    profile = state.profiles[selection[0]]
+    profile.is_upper_re_halfstep, profile.is_lower_re_halfstep = ports.view.halfstep()
+
+
+def set_kd_color_enabled(state: AppState, ports: ProfileListPorts) -> None:
+    """The "Custom Key-down Color" box: the last colour when checked, None when not."""
+    selection = ports.view.selection()
+    if not selection:
+        return
+    state.profiles[selection[0]].kd_color = state.last_rgb if ports.view.kd_checked() else None
+    ports.refresh()
