@@ -5,10 +5,12 @@ both). It never changes either tree; ``sync_exec`` runs the ops it returns.
 
 Since refactor step 5 the plan writes before it removes (B10): every mkdir
 and copy runs before the deletes of removed files and folders, and a changed
-file is deleted right before its own copy. A removal whose name differs from
-an added name only by case runs first, because FAT (and NTFS) see the two
-names as one entry. ``state.sps`` deletes target the device folder (B14).
-The remaining known quirk is tagged with its docs/tech-debt.md ID (B36).
+file is copied over its old version (no delete: ``shutil.copy`` and the 2020
+firmware's open-for-write, ``FA_CREATE_ALWAYS``, both truncate). A removal
+whose name differs from an added name only by case runs first, because FAT
+(and NTFS) see the two names as one entry. ``state.sps`` deletes target the
+device folder (B14). Inside a folder the plan is one level deep: sub-folders
+are neither created, copied nor deleted (B36).
 """
 
 import hashlib
@@ -137,7 +139,7 @@ def compare_dir(orig_path: str, new_path: str) -> DirDiff:
     dirs_to_delete = {x for x in items_to_delete if _is_dir(_child(orig_path, x))}
 
     changed, unchecked = _changed_and_unchecked(orig_path, new_path, new_items.intersection(old_items))
-    # A changed file is deleted, then copied (paired in _write_ops, B10).
+    # A changed file is in both lists; the plan copies it over the old one (B10).
     files_to_delete |= changed
     files_to_add |= changed
 
@@ -175,17 +177,16 @@ class _DiffOps:
 
 
 def _write_ops(diff: DirDiff, current_dir: str) -> list[dp_file_op]:
-    """mkdir of every new folder, then each copy; a changed file's delete goes right before its copy.
+    """mkdir of every new folder, then a copy of every new or changed file.
 
-    The delete stays because a HID write may not truncate a longer old file
-    (firmware behaviour UNCERTAIN); on MSC it is harmless.
+    A changed file is copied over the old one: ``shutil.copy`` truncates, and
+    the 2020 firmware opens a file for writing with ``FA_CREATE_ALWAYS``
+    (dekuNukem/duckyPad ``firmware/evo/Src/hid_task.c``), which truncates too.
     """
-    changed = set(diff.files_to_add) & set(diff.files_to_delete)
     ops = [_new_op(_ACTIONS.mkdir, current_dir, (diff.orig_path, x)) for x in diff.dirs_to_create]
-    for name in diff.files_to_add:
-        if name in changed:
-            ops.append(_new_op(_ACTIONS.delete_file, current_dir, (diff.orig_path, name)))
-        ops.append(_new_op(_ACTIONS.copy_file, current_dir, (diff.new_path, name), (diff.orig_path, name)))
+    ops += [
+        _new_op(_ACTIONS.copy_file, current_dir, (diff.new_path, x), (diff.orig_path, x)) for x in diff.files_to_add
+    ]
     return ops
 
 
@@ -216,10 +217,17 @@ def make_file_op(diff: DirDiff, current_dir: str) -> list[dp_file_op]:
 
 
 def _new_dir_copy_ops(top: DirDiff, modified_dir_root: str) -> list[dp_file_op]:
-    """A ``cpf`` for every entry of each new top-level folder (unfiltered, files or not)."""
+    """A ``cpf`` for every file of each new top-level folder (names unfiltered).
+
+    B36 (fixed in step 5): sub-folders are skipped (one level deep), where the
+    plan used to emit a ``cpf`` of the folder itself, which fails on MSC and HID.
+    """
     ops: list[dp_file_op] = []
     for this_dir in top.dirs_to_create:
-        for this_file in _list_names(_child(modified_dir_root, this_dir)):
+        new_dir = _child(modified_dir_root, this_dir)
+        for this_file in sorted(_list_names(new_dir)):
+            if _is_dir(_child(new_dir, this_file)):
+                continue
             rel_path = _child(this_dir, this_file)
             ops.append(_new_op(_ACTIONS.copy_file, '', (top.new_path, rel_path), (top.orig_path, rel_path)))
     return ops
@@ -230,9 +238,9 @@ def _kept_dir_ops(top: DirDiff, original_dir_root: str, modified_dir_root: str) 
     grouped: list[_DiffOps] = []
     for this_dir in top.dir_in_both_not_checked:
         subdir_diff = compare_dir(_child(original_dir_root, this_dir), _child(modified_dir_root, this_dir))
-        # B36: the original cleared a misspelled "dirs_to_add" key, so a sub-folder's
-        # dirs_to_create stays and is planned as mkdir; its files are never copied.
-        subdir_diff = replace(subdir_diff, dirs_to_delete=(), dir_in_both_not_checked=())
+        # B36 (fixed in step 5): one level deep, as the original meant (it cleared a
+        # misspelled "dirs_to_add" key): no sub-folder is created or deleted here.
+        subdir_diff = replace(subdir_diff, dirs_to_create=(), dirs_to_delete=(), dir_in_both_not_checked=())
         grouped.append(_diff_ops(subdir_diff, this_dir))
     return grouped
 
@@ -263,7 +271,7 @@ def get_file_sync_ops(
     name ignoring case; then every write (top-level mkdir and copies, files of
     new top-level folders, writes inside kept folders); then the other
     removals (inside kept folders, then top level); then the ``state.sps``
-    deletes. A changed file's delete sits right before its copy.
+    deletes. A changed file is copied over its old version, never deleted.
 
     B4 (fixed in the data-loss pass): ``protected`` holds paths relative to
     ``original_dir_root`` (POSIX, from ``load_report``) that the load left

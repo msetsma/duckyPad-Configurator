@@ -2,6 +2,8 @@ import hid
 import sys
 from datetime import datetime
 
+import hid_transport
+
 dp20_pid = 0xd11c
 dpp_pid = 0xd11d
 all_dp_pids = [dp20_pid, dpp_pid]
@@ -42,17 +44,19 @@ def make_dp_info_dict(hid_msg, hid_path):
     this_dict['hid_msg'] = hid_msg
     return this_dict
 
+def _query_info(this_path: bytes) -> list[int]:
+    """Send the info query (opcode 0) to one path; DeviceTimeoutError when it does not answer (B11)."""
+    myh = hid.device()
+    myh.open_path(this_path)
+    try:
+        return hid_transport.exchange(myh, get_empty_pc_to_duckypad_buf(), 'reading device info')
+    finally:
+        myh.close()
+
 def get_all_dp_info(dp_path_list):
     dp_info_list = []
-    pc_to_duckypad_buf = get_empty_pc_to_duckypad_buf()
     for this_path in dp_path_list:
-        # print(this_path)
-        myh = hid.device()
-        myh.open_path(this_path)
-        myh.write(pc_to_duckypad_buf)
-        result = myh.read(DUCKYPAD_TO_PC_HID_BUF_SIZE)
-        myh.close()
-        # print(result)
+        result = _query_info(this_path)
         if result[2] != HID_RESPONSE_OK:
             continue
         this_dict = make_dp_info_dict(result, this_path)
@@ -78,7 +82,8 @@ def get_empty_pc_to_duckypad_buf():
 def hid_txrx(buf_64b, hid_obj):
     # print("\n\nSending to duckyPad:\n", buf_64b)
     hid_obj.write(buf_64b)
-    duckypad_to_pc_buf = hid_obj.read(DUCKYPAD_TO_PC_HID_BUF_SIZE)
+    # B11 (device part, fixed in step 5): an empty list after the timeout, never a hang.
+    duckypad_to_pc_buf = hid_obj.read(DUCKYPAD_TO_PC_HID_BUF_SIZE, hid_transport.READ_TIMEOUT_MS)
     # print("\nduckyPad response:\n", duckypad_to_pc_buf)
     return duckypad_to_pc_buf
 
@@ -103,8 +108,10 @@ def duckypad_sync_rtc(hid_path):
     print(pc_to_duckypad_buf)
     myh = hid.device()
     myh.open_path(hid_path)
-    result = hid_txrx(pc_to_duckypad_buf, myh)
-    myh.close()
+    try:
+        result = hid_txrx(pc_to_duckypad_buf, myh)
+    finally:
+        myh.close()
     print("duckypad_sync_rtc:", result)
 
 DP_MODEL_OG_DUCKYPAD = 20

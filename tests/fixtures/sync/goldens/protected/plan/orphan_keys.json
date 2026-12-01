@@ -1,22 +1,6 @@
 {
   "ops": [
     {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "local_dir": "profile_Orphans",
-      "source_parent": "<device>/profile_Orphans",
-      "source_path": "config.txt"
-    },
-    {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "local_dir": "profile_Orphans",
-      "source_parent": "<device>/profile_Orphans",
-      "source_path": "key1.dsb"
-    },
-    {
       "action": "cpf",
       "destination_parent": "<device>/profile_Orphans",
       "destination_path": "config.txt",

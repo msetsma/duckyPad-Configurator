@@ -5,17 +5,16 @@ the SD card, `orig_path`) and a `backup` tree (the new save, `modified_path`). T
 golden goldens/plan/<case>.json records the top-level compare_dir result and every
 op with all dp_file_op fields, paths relative to the case roots.
 
-Fixed in step 5 (goldens updated): B10, every write runs before the removals,
-and a changed file's rmf sits right before its cpf; B14, state.sps deletes
-target the device folder (cases added_file_existing_profile, state_sps).
+Fixed in step 5 (goldens updated): B10, every write runs before the removals
+and a changed file is copied over its old version (no rmf); B14, state.sps
+deletes target the device folder (cases added_file_existing_profile,
+state_sps); B36, the plan is one level deep inside folders: no mkdir for a
+nested folder (case nested_subfolder_b36) and no cpf of a subfolder of a new
+profile (case new_profile_with_subfolder).
 
-Known bugs these goldens record on purpose (update the golden when fixing them):
-- B36: subfolder `dirs_to_create` is not cleared (typo `dirs_to_add`), so a nested
-  folder new inside a kept profile gets an mkdir op and its files are never copied
-  (case nested_subfolder_b36).
+Known limits these goldens record on purpose:
 - Only one level of subfolders is compared (case deep_nesting_existing_profile).
-- New top-level folders copy every entry, unfiltered, including subfolders as
-  `cpf` ops (case new_profile_with_subfolder).
+- Files of new top-level folders are copied without the name filter.
 """
 
 import dataclasses
@@ -66,45 +65,27 @@ def test_plan_matches_golden(case: str, tmp_path: Path) -> None:
 def test_plan_phase_order(case: str, tmp_path: Path) -> None:
     """Raw order (B10, fixed in step 5): every write, then every removal, then state.sps deletes.
 
-    A write is a mkdir, a cpf, or the rmf of a changed file, which sits right
-    before the cpf of the same path. No fixture renames by case only, so no
-    removal runs before the writes here (see test_case_only_rename_removes_first).
+    No fixture renames by case only, so no removal runs before the writes here
+    (see test_case_only_rename_removes_first).
     """
     ops = _plan(copy_case(case, tmp_path))
-    phases = [_phase(ops, i) for i in range(len(ops))]
-    assert is_sorted(phases)
+    assert is_sorted([_phase(op) for op in ops])
 
 
 _WRITE, _REMOVE, _SPS = 0, 1, 2
 
 
-def _phase(ops: list[dict[str, object]], index: int) -> int:
-    op = ops[index]
+def _phase(op: dict[str, object]) -> int:
     if op_block(op)[0] == BLOCK_RANK['sps']:
         return _SPS
-    if op['action'] in {'mkdir', 'cpf'}:
-        return _WRITE
-    following = ops[index + 1] if index + 1 < len(ops) else None
-    is_paired = (
-        op['action'] == 'rmf'
-        and following is not None
-        and following['action'] == 'cpf'
-        and following['destination_parent'] == op['source_parent']
-        and following['destination_path'] == op['source_path']
-    )
-    return _WRITE if is_paired else _REMOVE
+    return _WRITE if op['action'] in {'mkdir', 'cpf'} else _REMOVE
 
 
-def test_changed_file_is_deleted_right_before_its_copy(tmp_path: Path) -> None:
+def test_changed_file_is_copied_over_without_a_delete(tmp_path: Path) -> None:
+    # shutil.copy and the firmware's open-for-write (FA_CREATE_ALWAYS) both truncate.
     ops = _plan(copy_case('changed_file', tmp_path))
-    deletes = [i for i, op in enumerate(ops) if op['action'] == 'rmf' and op['source_path'] != 'state.sps']
-    assert deletes
-    for i in deletes:
-        assert ops[i + 1]['action'] == 'cpf'
-        assert (ops[i + 1]['destination_parent'], ops[i + 1]['destination_path']) == (
-            ops[i]['source_parent'],
-            ops[i]['source_path'],
-        )
+    assert [op for op in ops if op['action'] == 'rmf' and op['source_path'] != 'state.sps'] == []
+    assert any(op['action'] == 'cpf' for op in ops)
 
 
 def _write_files(root: Path, files: dict[str, str]) -> Path:
@@ -122,7 +103,6 @@ def test_renamed_profile_is_written_before_the_old_one_is_removed(tmp_path: Path
     actions = [(op.action, Path(str(op.source_path)).as_posix()) for op in ops]
     assert actions == [
         ('mkdir', 'profile_New'),
-        ('rmf', 'profile_info.txt'),
         ('cpf', 'profile_info.txt'),
         ('cpf', 'profile_New/key1.txt'),
         ('rmdir', 'profile_Old'),

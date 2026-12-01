@@ -5,15 +5,6 @@
   ],
   "ops": [
     {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "hid_path": "/profile_info.txt",
-      "local_dir": "",
-      "source_parent": "<device>",
-      "source_path": "profile_info.txt"
-    },
-    {
       "action": "cpf",
       "destination_parent": "<device>",
       "destination_path": "profile_info.txt",

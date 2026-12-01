@@ -14,15 +14,6 @@
       "source_path": "key3.txt"
     },
     {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "hid_path": "/profile_Beta/key1.txt",
-      "local_dir": "profile_Beta",
-      "source_parent": "<device>/profile_Beta",
-      "source_path": "key1.txt"
-    },
-    {
       "action": "cpf",
       "destination_parent": "<device>/profile_Beta",
       "destination_path": "key1.txt",
