@@ -14,8 +14,9 @@ raises ``SyncDeleteError`` when a delete fails (B56).
 """
 
 import logging
+import os
 import shutil
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import cast
 
@@ -45,17 +46,32 @@ def _delete_failed(path: Path, error: OSError) -> SyncDeleteError:
     return SyncDeleteError(f'Could not delete {path}\n\n{error}')
 
 
+def _remove_dir_or_link(path: Path) -> None:
+    """Remove an empty folder, or a symlink to a folder without following it."""
+    if path.is_symlink():
+        path.unlink()
+    else:
+        path.rmdir()
+
+
+def _try_delete(path: Path, remove: Callable[[Path], None], errors: list[OSError]) -> None:
+    try:
+        remove(path)
+    except OSError as e:
+        errors.append(e)
+
+
 def _delete_tree(path: Path) -> None:
     """Remove the folder ``path``, going on past entries the OS refuses, then raise for the first one."""
+    # A bottom-up walk instead of shutil.rmtree(onexc=...), which needs Python 3.12;
+    # the app still runs from source on 3.11.
     errors: list[OSError] = []
-
-    def _keep_going(func: object, failed: str, error: BaseException) -> None:
-        del func, failed
-        if not isinstance(error, OSError):
-            raise error
-        errors.append(error)
-
-    shutil.rmtree(path, onexc=_keep_going)
+    for folder, dirs, files in os.walk(path, topdown=False, onerror=errors.append):
+        for name in files:
+            _try_delete(Path(folder) / name, Path.unlink, errors)
+        for name in dirs:
+            _try_delete(Path(folder) / name, _remove_dir_or_link, errors)
+    _try_delete(path, _remove_dir_or_link, errors)
     if errors:
         raise _delete_failed(path, errors[0]) from errors[0]
 

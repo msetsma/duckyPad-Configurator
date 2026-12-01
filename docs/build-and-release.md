@@ -40,7 +40,7 @@ python duckypad_config.py
 ```
 
 - Tkinter ships with the python.org Windows installer.
-- Python version: no `python_requires` anywhere. Code needs at least 3.12: `sync_exec._delete_tree` passes `onexc=` to `shutil.rmtree` (bug sweep, B56), which Python 3.11 does not have (`hashlib.file_digest` in `scan_md5.py:8` needs 3.11; `str | None` in `dsvm_make_bytecode.py:138` needs 3.10). This applies to the PyInstaller builds too. `_build_mac_pyinstaller.py:76` nests double quotes inside an f-string, which needs 3.12+ (PEP 701). The local interpreter used during this audit was 3.13.1.
+- Python version: no `python_requires` anywhere. Code needs at least 3.11 (`hashlib.file_digest` in `scan_md5.py:8`; `str | None` in `dsvm_make_bytecode.py:138` needs 3.10). `sync_exec._delete_tree` walks the folder itself instead of `shutil.rmtree(onexc=...)` so it keeps working on 3.11 (bug sweep, B56). `_build_mac_pyinstaller.py:76` nests double quotes inside an f-string, which needs 3.12+ (PEP 701). The local interpreter used during this audit was 3.13.1.
 - No admin rights needed on Windows. Linux needs root (or udev rules) for HID; the app tells the user to "run me in sudo". macOS builds run via `sudo ./app`.
 - Environment variables: `DUCKYPAD_UI_SCALE`, `DUCKYPAD_MS_MOUNTPOINT`, `DUCKYPAD_MS_TIMEOUT` (see [architecture.md §5](architecture.md)).
 - User data: `%APPDATA%\dekuNukem\duckypad_config\` (`user_data_dir(appname, appauthor, roaming=True)`, `shared.py:22-28`), with subfolders `profile_backups`, `hid_dump`, `temp_dir`, `dpds_libs`.
