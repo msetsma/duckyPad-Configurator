@@ -27,19 +27,31 @@ def test_valid_var_chars() -> None:
     assert dsvm_common.valid_var_chars == frozenset(string.ascii_letters + string.digits + '_')
 
 
-@pytest.mark.parametrize('char', sorted(COMBO_CHARS - {'!'}))
+@pytest.mark.parametrize('char', sorted(COMBO_CHARS))
 def test_combo_with_each_char_compiles(char: str) -> None:
     assert save_compile_one(f'CTRL {char}\n', [])['is_success'] is True
 
 
-# B60: locked as is (docs/tech-debt.md).
-def test_combo_with_exclamation_mark_fails() -> None:
-    # B60: known bug, locked as current behaviour.
-    # '!' is in the whitelist, but the operator rewrite turns it into ' not '
-    # before parse_combo runs, so `CTRL !` fails with 'Invalid combo character'.
+def test_combo_with_exclamation_mark_presses_it() -> None:
+    # B60 (fixed): on a key combo line '!' is a key, not the 'not' operator.
+    # KEYDOWN CTRL, KEYDOWN '!' (0x21), KEYUP '!', KEYUP CTRL, HALT.
     outcome = save_compile_one('CTRL !\n', [])
+    assert outcome['is_success'] is True
+    assert outcome['dsb_hex'] == 'ff0200010102410121014101210142010102420b'
+
+
+def test_combo_with_exclamation_mark_in_a_longer_word_still_fails() -> None:
+    outcome = save_compile_one('CTRL a!\n', [])
     assert outcome['is_success'] is False
     assert outcome['error_comment'] == 'Invalid combo character'
+
+
+def test_exclamation_mark_outside_combos_is_still_not() -> None:
+    # The operator rewrite is unchanged on every other line.
+    negated = save_compile_one('VAR a = 0\nIF !a THEN\nSTRING x\nEND_IF\n', [])
+    spelled = save_compile_one('VAR a = 0\nIF not a THEN\nSTRING x\nEND_IF\n', [])
+    assert negated['is_success'] is True
+    assert negated == spelled
 
 
 # B61: locked as is (docs/tech-debt.md).
