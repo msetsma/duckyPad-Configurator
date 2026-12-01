@@ -8,8 +8,8 @@ Two executors, one per connection type:
   whole list).
 
 Both run the ops in list order and stop at the first error. Neither rolls back
-(B10), and the HID executor leaves the handle open when an op raises, as it did
-before refactor step S3.
+(the planner puts writes before removals, B10), and the HID executor leaves the
+handle open when an op raises, as it did before refactor step S3.
 """
 
 import logging

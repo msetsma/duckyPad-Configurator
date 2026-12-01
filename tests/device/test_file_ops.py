@@ -1,10 +1,6 @@
 """hid_op HID file operations: path building (B47), chunking, request bytes, ignored replies (B9)."""
 
-import ntpath
-import posixpath
-from collections.abc import Callable
 from pathlib import Path
-from types import ModuleType, SimpleNamespace
 
 import pytest
 
@@ -23,33 +19,20 @@ def make_op(action: str, local_dir: str, source_path: str, source_parent: str = 
     return op
 
 
-@pytest.fixture
-def path_flavour(monkeypatch: pytest.MonkeyPatch) -> Callable[[ModuleType], None]:
-    """Run make_hid_file_path with a chosen os.path flavour (hid_op only)."""
-
-    def _use(flavour: ModuleType) -> None:
-        monkeypatch.setattr(hid_op, 'os', SimpleNamespace(path=flavour))
-
-    return _use
-
-
 @pytest.mark.parametrize(
-    ('flavour', 'local_dir', 'source_path', 'expected'),
+    ('local_dir', 'source_path', 'expected'),
     [
-        (posixpath, '', 'profile_info.txt', '/profile_info.txt'),
-        (posixpath, 'profile_1', 'key1.txt', '/profile_1/key1.txt'),
-        (posixpath, '', '//profile_1', '/profile_1'),
-        # B47: Windows joins with a backslash; only leading separators are stripped.
-        (ntpath, 'profile_1', 'key1.txt', '/profile_1\\key1.txt'),
-        (ntpath, '', 'profile_new\\key1.txt', '/profile_new\\key1.txt'),
-        (ntpath, '', '\\profile_1', '/profile_1'),
-        (posixpath, '', 'profile_new\\key1.txt', '/profile_new\\key1.txt'),
+        ('', 'profile_info.txt', '/profile_info.txt'),
+        ('profile_1', 'key1.txt', '/profile_1/key1.txt'),
+        ('', '//profile_1', '/profile_1'),
+        # B47 (fixed in step 5): every backslash becomes '/' on every OS, so the
+        # device never sees one (Windows used to send '/profile_1\\key1.txt').
+        ('', 'profile_new\\key1.txt', '/profile_new/key1.txt'),
+        ('', '\\profile_1', '/profile_1'),
+        ('profile_1', 'sub\\key1.txt', '/profile_1/sub/key1.txt'),
     ],
 )
-def test_make_hid_file_path(
-    path_flavour: Callable[[ModuleType], None], flavour: ModuleType, local_dir: str, source_path: str, expected: str
-) -> None:
-    path_flavour(flavour)
+def test_make_hid_file_path(local_dir: str, source_path: str, expected: str) -> None:
     assert hid_op.make_hid_file_path(make_op('rmf', local_dir, source_path)) == expected
 
 

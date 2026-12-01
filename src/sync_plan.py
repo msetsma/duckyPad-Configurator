@@ -3,9 +3,12 @@
 This module only reads the two trees (directory listings and MD5 of files in
 both). It never changes either tree; ``sync_exec`` runs the ops it returns.
 
-The plan is the one ``my_compare.get_file_sync_ops`` made before refactor step
-S3, op for op and in the same order. Its known quirks are kept on purpose and
-tagged with their docs/tech-debt.md IDs (B10, B14, B36).
+Since refactor step 5 the plan writes before it removes (B10): every mkdir
+and copy runs before the deletes of removed files and folders, and a changed
+file is deleted right before its own copy. A removal whose name differs from
+an added name only by case runs first, because FAT (and NTFS) see the two
+names as one entry. ``state.sps`` deletes target the device folder (B14).
+The remaining known quirk is tagged with its docs/tech-debt.md ID (B36).
 """
 
 import hashlib
@@ -50,7 +53,7 @@ class DirDiff:
     """One level of difference between ``orig_path`` (device) and ``new_path`` (backup).
 
     Every name list is already filtered by ``is_duckypad_file``. A changed file
-    is in both ``files_to_delete`` and ``files_to_add`` (B10). Names that are a
+    is in both ``files_to_delete`` and ``files_to_add``. Names that are a
     folder on either side land in ``dir_in_both_not_checked``.
     """
 
@@ -103,7 +106,8 @@ def _is_dir(path: str | os.PathLike[str]) -> bool:
 
 
 def _only_duckypad(names: Iterable[str]) -> tuple[str, ...]:
-    return tuple(x for x in names if is_duckypad_file(x))
+    """The synced names, sorted, so the plan's op order is the same on every run (step 5)."""
+    return tuple(sorted(x for x in names if is_duckypad_file(x)))
 
 
 def _changed_and_unchecked(orig_path: str, new_path: str, items_in_both: set[str]) -> tuple[set[str], set[str]]:
@@ -133,7 +137,7 @@ def compare_dir(orig_path: str, new_path: str) -> DirDiff:
     dirs_to_delete = {x for x in items_to_delete if _is_dir(_child(orig_path, x))}
 
     changed, unchecked = _changed_and_unchecked(orig_path, new_path, new_items.intersection(old_items))
-    # B10: a changed file is planned as delete, then copy.
+    # A changed file is deleted, then copied (paired in _write_ops, B10).
     files_to_delete |= changed
     files_to_add |= changed
 
@@ -161,15 +165,54 @@ def _new_op(
     return op
 
 
-def make_file_op(diff: DirDiff, current_dir: str) -> list[dp_file_op]:
-    """Ops for one ``DirDiff``, in the order rmf, cpf, rmdir, mkdir (B10: deletes first)."""
-    deletes = [_new_op(_ACTIONS.delete_file, current_dir, (diff.orig_path, x)) for x in diff.files_to_delete]
-    copies = [
-        _new_op(_ACTIONS.copy_file, current_dir, (diff.new_path, x), (diff.orig_path, x)) for x in diff.files_to_add
+@dataclass(frozen=True)
+class _DiffOps:
+    """The ops of one ``DirDiff`` in three groups: run ``first``, then ``writes``, then ``last``."""
+
+    first: tuple[dp_file_op, ...]
+    writes: tuple[dp_file_op, ...]
+    last: tuple[dp_file_op, ...]
+
+
+def _write_ops(diff: DirDiff, current_dir: str) -> list[dp_file_op]:
+    """mkdir of every new folder, then each copy; a changed file's delete goes right before its copy.
+
+    The delete stays because a HID write may not truncate a longer old file
+    (firmware behaviour UNCERTAIN); on MSC it is harmless.
+    """
+    changed = set(diff.files_to_add) & set(diff.files_to_delete)
+    ops = [_new_op(_ACTIONS.mkdir, current_dir, (diff.orig_path, x)) for x in diff.dirs_to_create]
+    for name in diff.files_to_add:
+        if name in changed:
+            ops.append(_new_op(_ACTIONS.delete_file, current_dir, (diff.orig_path, name)))
+        ops.append(_new_op(_ACTIONS.copy_file, current_dir, (diff.new_path, name), (diff.orig_path, name)))
+    return ops
+
+
+def _diff_ops(diff: DirDiff, current_dir: str) -> _DiffOps:
+    """Group the ops of ``diff`` so writes run before removals (B10, fixed in step 5).
+
+    A removed name that equals an added name ignoring case is removed first:
+    on a case-insensitive file system (FAT, NTFS) both names are one entry, so
+    removing it after the write would delete what was just written.
+    """
+    changed = set(diff.files_to_add) & set(diff.files_to_delete)
+    added = {x.casefold() for x in (*diff.files_to_add, *diff.dirs_to_create)}
+    removals = [
+        _new_op(_ACTIONS.delete_file, current_dir, (diff.orig_path, x))
+        for x in diff.files_to_delete
+        if x not in changed
     ]
-    rmdirs = [_new_op(_ACTIONS.rmdir, current_dir, (diff.orig_path, x)) for x in diff.dirs_to_delete]
-    mkdirs = [_new_op(_ACTIONS.mkdir, current_dir, (diff.orig_path, x)) for x in diff.dirs_to_create]
-    return deletes + copies + rmdirs + mkdirs
+    removals += [_new_op(_ACTIONS.rmdir, current_dir, (diff.orig_path, x)) for x in diff.dirs_to_delete]
+    first = tuple(op for op in removals if cast('str', op.source_path).casefold() in added)
+    last = tuple(op for op in removals if op not in first)
+    return _DiffOps(first=first, writes=tuple(_write_ops(diff, current_dir)), last=last)
+
+
+def make_file_op(diff: DirDiff, current_dir: str) -> list[dp_file_op]:
+    """Ops for one ``DirDiff``: case-colliding removals, mkdir, copies, then the other removals (B10)."""
+    grouped = _diff_ops(diff, current_dir)
+    return [*grouped.first, *grouped.writes, *grouped.last]
 
 
 def _new_dir_copy_ops(top: DirDiff, modified_dir_root: str) -> list[dp_file_op]:
@@ -182,15 +225,32 @@ def _new_dir_copy_ops(top: DirDiff, modified_dir_root: str) -> list[dp_file_op]:
     return ops
 
 
-def _kept_dir_ops(top: DirDiff, original_dir_root: str, modified_dir_root: str) -> list[dp_file_op]:
-    """Ops inside each folder present on both sides (one level deep only)."""
-    ops: list[dp_file_op] = []
+def _kept_dir_ops(top: DirDiff, original_dir_root: str, modified_dir_root: str) -> list[_DiffOps]:
+    """Grouped ops inside each folder present on both sides (one level deep only)."""
+    grouped: list[_DiffOps] = []
     for this_dir in top.dir_in_both_not_checked:
         subdir_diff = compare_dir(_child(original_dir_root, this_dir), _child(modified_dir_root, this_dir))
         # B36: the original cleared a misspelled "dirs_to_add" key, so a sub-folder's
         # dirs_to_create stays and is planned as mkdir; its files are never copied.
         subdir_diff = replace(subdir_diff, dirs_to_delete=(), dir_in_both_not_checked=())
-        ops += make_file_op(subdir_diff, this_dir)
+        grouped.append(_diff_ops(subdir_diff, this_dir))
+    return grouped
+
+
+def _ordered_ops(top: DirDiff, original_dir_root: str, modified_dir_root: str) -> list[dp_file_op]:
+    """Every op of the plan, writes before removals across all folders (B10)."""
+    top_ops = _diff_ops(top, '')
+    kept = _kept_dir_ops(top, original_dir_root, modified_dir_root)
+    ops = [*top_ops.first]
+    for sub_ops in kept:
+        ops += sub_ops.first
+    ops += top_ops.writes
+    ops += _new_dir_copy_ops(top, modified_dir_root)
+    for sub_ops in kept:
+        ops += sub_ops.writes
+    for sub_ops in kept:
+        ops += sub_ops.last
+    ops += top_ops.last
     return ops
 
 
@@ -199,8 +259,11 @@ def get_file_sync_ops(
 ) -> list[dp_file_op]:
     """Every op that makes ``original_dir_root`` (device) match ``modified_dir_root`` (backup).
 
-    Order: top-level ops, files of new top-level folders, ops inside kept
-    folders, then the ``state.sps`` deletes.
+    Order (B10, fixed in step 5): removals of names that collide with an added
+    name ignoring case; then every write (top-level mkdir and copies, files of
+    new top-level folders, writes inside kept folders); then the other
+    removals (inside kept folders, then top level); then the ``state.sps``
+    deletes. A changed file's delete sits right before its copy.
 
     B4 (fixed in the data-loss pass): ``protected`` holds paths relative to
     ``original_dir_root`` (POSIX, from ``load_report``) that the load left
@@ -209,9 +272,7 @@ def get_file_sync_ops(
     removed. Copies are kept, so files the model owns are still written.
     """
     top = compare_dir(original_dir_root, modified_dir_root)
-    file_ops_all = make_file_op(top, '')
-    file_ops_all += _new_dir_copy_ops(top, modified_dir_root)
-    file_ops_all += _kept_dir_ops(top, original_dir_root, modified_dir_root)
+    file_ops_all = _ordered_ops(top, original_dir_root, modified_dir_root)
     if protected:
         file_ops_all = _keep_protected(file_ops_all, frozenset(protected))
         sps_ops = [op for op in get_remove_sps_ops(file_ops_all) if not _deletes_protected(op, protected)]
@@ -276,20 +337,28 @@ def _keep_protected(ops: Sequence[dp_file_op], protected: frozenset[str]) -> lis
     return kept
 
 
-def get_remove_sps_ops(fops: Sequence[dp_file_op]) -> list[dp_file_op]:
-    """One ``rmf state.sps`` per distinct (local_dir, source_parent) under a ``profile*`` folder.
+def _device_parent(op: dp_file_op) -> str:
+    """The device-side folder ``op`` acts in: a copy's destination, else its source (B14)."""
+    if op.action == _ACTIONS.copy_file:
+        return cast('str', op.destination_parent)
+    return cast('str', op.source_parent)
 
-    B14: the op uses the op's ``source_parent``, which for copies is the backup
-    folder, so on MSC it deletes the backup's state.sps instead of the device's.
+
+def get_remove_sps_ops(fops: Sequence[dp_file_op]) -> list[dp_file_op]:
+    """One ``rmf state.sps`` per distinct (local_dir, device folder) under a ``profile*`` folder.
+
+    B14 (fixed in step 5): a copy's folder is its destination on the device,
+    so a profile that only gains files also loses its stale state.sps on MSC
+    (it used to target the backup folder).
     """
     sps_delete_ops: set[dp_file_op] = set()
     for item in fops:
         # dp_file_op fields are untyped (None until set); cast() only narrows for
         # the type checker, so a missing field still raises TypeError as before.
-        source_parent = cast('str', item.source_parent)
-        last_part = Path(source_parent).name
+        parent = _device_parent(item)
+        last_part = Path(parent).name
         if not str(last_part).strip().startswith(PROFILE_DIR_PREFIX):
             continue
         local_dir = cast('str', item.local_dir)
-        sps_delete_ops.add(_new_op(_ACTIONS.delete_file, local_dir, (source_parent, STATE_SPS_NAME)))
-    return list(sps_delete_ops)
+        sps_delete_ops.add(_new_op(_ACTIONS.delete_file, local_dir, (parent, STATE_SPS_NAME)))
+    return sorted(sps_delete_ops, key=lambda op: (str(op.local_dir), str(op.source_parent)))
