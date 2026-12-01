@@ -19,7 +19,10 @@ HOUR = 3600
 R = ds_stdlib.stdlib_fetch_result
 # Every GUI file that may call ``ds_stdlib.fetch_update``; step-7 slices that
 # move GUI code into new modules append them here.
-GUI_SOURCES: tuple[Path, ...] = (Path(__file__).resolve().parents[2] / 'src' / 'duckypad_config.py',)
+# Step 7.8 moved the "Fetch Latest" call into ``ui_header_editor.py``.
+GUI_SOURCES: tuple[Path, ...] = tuple(
+    Path(__file__).resolve().parents[2] / 'src' / name for name in ('duckypad_config.py', 'ui_header_editor.py')
+)
 
 
 def _clock() -> float:

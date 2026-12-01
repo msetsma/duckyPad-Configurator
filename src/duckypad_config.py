@@ -4,11 +4,11 @@ import time
 import copy
 from collections.abc import Callable, Sequence
 from dataclasses import replace
+from functools import partial
 from datetime import datetime
 from typing import Any, cast
 import duck_objs
 import check_update
-import dsvm_make_bytecode
 import file_sync
 import compile_service
 import connect_flow
@@ -19,6 +19,8 @@ import load_notice
 import profile_transfer
 from app_state import AppState, DragState
 from console_log import console
+import ui_dialogs
+import ui_header_editor
 import ui_layout
 import ui_text
 from app_config import AppConfig, scale_px
@@ -26,9 +28,9 @@ from ui_layout import SLOT_ORDER
 from ui_ports import ConnectDeps, ConnectPorts, DeviceInfo, FwGatePorts, SaveDeps, SavePorts
 from ui_theme import Theme
 from profile_names import is_name_taken
+from ui_widgets import add_right_click_menu, make_slot_label, place_at
 from profile_store import clean_input
 from script_text import is_blank_script
-from dsvm_common import make_list_of_ds_line_obj_from_str_listing
 from hid_common import dp_type, duckypad_sync_rtc
 from shared import (
     CHANNELS_PER_EXPANSION_MODULE,
@@ -58,7 +60,6 @@ from shared import (
     script_instruction_click,
     temp_dir_path,
     ui_print,
-    user_header_source_tag_NO_SPACE,
 )
 from tkinter import (
     DISABLED,
@@ -67,18 +68,15 @@ from tkinter import (
     NORMAL,
     Button,
     Checkbutton,
-    Frame,
     IntVar,
     Label,
     LabelFrame,
     Listbox,
-    Menu,
     Radiobutton,
     StringVar,
     TclError,
     Text,
     Tk,
-    Toplevel,
     Variable,
 )
 from tkinter import filedialog
@@ -319,55 +317,6 @@ def reset_key_button_relief():
     for item in key_button_list:
         item.config(borderwidth=1, relief="solid")
 
-def add_right_click_menu(text_widget):
-    menu = Menu(text_widget, tearoff=0)
-
-    # --- Standard Clipboard ---
-    menu.add_command(label="Cut", command=lambda: text_widget.event_generate("<<Cut>>"))
-    menu.add_command(label="Copy", command=lambda: text_widget.event_generate("<<Copy>>"))
-    menu.add_command(label="Paste", command=lambda: text_widget.event_generate("<<Paste>>"))
-    menu.add_command(label="Delete", command=lambda: text_widget.delete("sel.first", "sel.last"))
-    menu.add_separator()
-
-    # --- Undo / Redo ---
-    menu.add_command(label="Undo", command=lambda: text_widget.event_generate("<<Undo>>"))
-    menu.add_command(label="Redo", command=lambda: text_widget.event_generate("<<Redo>>"))
-    menu.add_separator()
-    
-    # --- Selection ---
-    menu.add_command(label="Select All", command=lambda: text_widget.event_generate("<<SelectAll>>"))
-
-    def show_menu(event):
-        # 1. Check if there is a selection (for Cut, Copy, Delete)
-        try:
-            text_widget.get("sel.first", "sel.last")
-            selection_state = "normal"
-        except Exception:
-            selection_state = "disabled"
-
-        # 2. Check if there is clipboard content (for Paste)
-        try:
-            text_widget.clipboard_get()
-            paste_state = "normal"
-        except Exception:
-            paste_state = "disabled"
-
-        # Update menu states
-        menu.entryconfig("Cut", state=selection_state)
-        menu.entryconfig("Copy", state=selection_state)
-        menu.entryconfig("Delete", state=selection_state)
-        menu.entryconfig("Paste", state=paste_state)
-        
-        try:
-            menu.tk_popup(event.x_root, event.y_root)
-        finally:
-            menu.grab_release()
-
-    # Bindings for various platforms (Right Click)
-    text_widget.bind("<Button-3>", show_menu)
-    text_widget.bind("<Button-2>", show_menu) # macOS specific often
-    text_widget.bind("<Control-Button-1>", show_menu)
-
 def ui_reset():
     profile_add_button.config(state=DISABLED)
     profile_remove_button.config(state=DISABLED)
@@ -403,70 +352,32 @@ def ui_reset():
     # exp_page_minus_button.config(state=DISABLED)
     root.update()
 
-def put_duckypad_in_msc_mode_and_get_drive_path(dp_info_dict):
-    disk_label = None
-    if USB_MSC_MOUNTPOINT:
-        disk_label = USB_MSC_MOUNTPOINT
-    else:
-        hid_msg = dp_info_dict['hid_msg']
-        disk_label = f'DP{hid_msg[6]}_{hid_msg[9]:02X}{hid_msg[10]:02X}'
-    print("disk label should be", disk_label)
-    duckypad_drive_path = hid_op.get_duckypad_drive(disk_label)
-    # already mounted
-    if duckypad_drive_path is not None:
-        return duckypad_drive_path
-    
-    hid_op.duckypad_hid_sw_reset(dp_info_dict, reboot_into_usb_msc_mode=1)
+def msc_wait() -> ui_dialogs.MscWait:
+    """What the MSC wait calls, built on every call from this module's current globals (like ``connect_ports``)."""
+    return ui_dialogs.MscWait(
+        mountpoint=USB_MSC_MOUNTPOINT,
+        timeout_s=USB_MSC_SECONDS_TO_WAIT,
+        get_drive=hid_op.get_duckypad_drive,
+        sw_reset=hid_op.duckypad_hid_sw_reset,
+        status=dp_root_folder_display.set,
+        pump=root.update,
+        sleep=time.sleep,
+        clock=time.time,
+    )
 
-    entry_time = time.time()
-    while 1:
-        duckypad_drive_path = hid_op.get_duckypad_drive(disk_label)
-        if duckypad_drive_path is not None:
-            break
-        time_elapsed = time.time() - entry_time
-        if time_elapsed > USB_MSC_SECONDS_TO_WAIT:
-            break
-        dp_root_folder_display.set(f"duckyPad detected! Waiting for storage... {int(USB_MSC_SECONDS_TO_WAIT - time_elapsed)}")
-        root.update()
-        time.sleep(0.5)
-    dp_root_folder_display.set("")
-    return duckypad_drive_path
+
+def put_duckypad_in_msc_mode_and_get_drive_path(dp_info_dict: DeviceInfo) -> str | None:
+    """Connect's and Save's ``msc_drive``: ``ui_dialogs.msc_drive_path`` over this GUI's device layer and status line."""
+    return ui_dialogs.msc_drive_path(dp_info_dict, msc_wait())
+
 
 make_dp_info_str = ui_text.dp_info_str
 
-def ask_user_to_select_a_duckypad(dp_info_list):
-    dp_select_window = Toplevel(root)
-    dp_select_window.title("Select-a-duckyPad")
-    dp_select_window.geometry(f"{scaled_size(360)}x{scaled_size(320)}")
-    dp_select_window.resizable(width=FALSE, height=FALSE)
-    dp_select_window.grab_set()
-    dp_select_window.focus_set()
 
-    dp_select_text_label = Label(master=dp_select_window, text="Multiple duckyPads detected!\nDouble click to select one")
-    dp_select_text_label.place(x=scaled_size(90), y=scaled_size(10))
+def ask_user_to_select_a_duckypad(dp_info_list: Sequence[DeviceInfo]) -> int:
+    """Connect's ``pick``: the device picker (``ui_dialogs.pick_duckypad``) over the main window."""
+    return ui_dialogs.pick_duckypad(root, [make_dp_info_str(x) for x in dp_info_list], UI_SCALE)
 
-    dp_select_column_label = Label(master=dp_select_window, text=f"{'Model':<16}{'Serial':<10}Firmware", font='TkFixedFont')
-    dp_select_column_label.place(x=scaled_size(50), y=scaled_size(50))
-    selected_duckypad = IntVar()
-    selected_duckypad.set(-1)
-
-    def dp_select_button_click(wtf=None):
-        this_selection = dp_select_listbox.curselection()
-        if len(this_selection) == 0:
-            return
-        selected_duckypad.set(this_selection[0])
-        dp_select_window.destroy()
-
-    dp_select_var = StringVar(value=[make_dp_info_str(x) for x in dp_info_list])
-    dp_select_listbox = Listbox(dp_select_window, listvariable=dp_select_var, height=16, exportselection=0, font='TkFixedFont', selectmode='single')
-    dp_select_listbox.place(x=scaled_size(20), y=scaled_size(70), width=scaled_size(320), height=scaled_size(200))
-    dp_select_listbox.bind('<Double-Button>', dp_select_button_click)
-
-    dp_select_button = Button(dp_select_window, text="Select", command=dp_select_button_click)
-    dp_select_button.place(x=scaled_size(20), y=scaled_size(280), width=scaled_size(320))
-
-    root.wait_window(dp_select_window)
-    return selected_duckypad.get()
 
 def show_device_progress(text: str) -> None:
     """Progress callback for dump_sd and file sync: show text in the status line, then root.update()."""
@@ -978,148 +889,24 @@ save_button.place(x=scaled_size(630+170), y=0, width=scaled_size(65), height=sca
 backup_button = Button(root_folder_lf, text="Backups", command=backup_button_click)
 backup_button.place(x=scaled_size(700+170), y=0, width=scaled_size(65), height=scaled_size(25))
 
-def update_header_button_color(btn_widget, setting_obj):
-    has_content = False
-    if setting_obj.user_header_line_list:
-        has_content = any(line.strip() for line in setting_obj.user_header_line_list)
+def update_header_button_color(btn_widget: Button, setting_obj: duck_objs.dp_global_settings) -> None:
+    """Mark the "Edit Headers" button when the user header has content (``repeat_func`` and the editor's close)."""
+    ui_header_editor.color_header_button(btn_widget, setting_obj.user_header_line_list, THEME, sys.platform)
 
-    if has_content:
-        if sys.platform == 'darwin':
-            btn_widget.configure(highlightbackground=color_green_both_light_and_dark_mode)
-        else:
-            btn_widget.configure(fg=color_green_both_light_and_dark_mode)
-    else:
-        if sys.platform == 'darwin':
-            btn_widget.configure(highlightbackground=default_button_color)
-        else:
-            btn_widget.configure(fg='black')
-
-def stdlib_fetch_click():
-    fetch_result = ds_stdlib.fetch_update(ext_lib_path, force_fetch=True)
-    result_string = f"Fetch result: {fetch_result.name}\n\nSee fetched file?"
-    APP_STATE.settings.stdlib_line_list = ds_stdlib.get_latest_stdlib_lines(ext_lib_path)
-    if messagebox.askyesno("Info", result_string):
-        open_directory_in_file_browser(ext_lib_path)
-
-def edit_header_button_click(global_setting_obj):
-    header_edit_window = Toplevel(root)
-    header_edit_window.title(edit_header_button_name)
-
-    header_edit_window.geometry(f"{scaled_size(640)}x{scaled_size(600)}") 
-    
-    # pack the StdLib frame at the BOTTOM first, so it's always visible.
-    stdlib_frame = LabelFrame(header_edit_window, text="duckyPad Standard Library")
-    stdlib_frame.pack(side="bottom", fill="x", padx=10, pady=(0, 10))
-
-    # pack the User Header frame to fill the REST of the space.
-    user_header_frame = LabelFrame(header_edit_window, text="User Header")
-    user_header_frame.pack(side="top", fill="both", expand=True, padx=10, pady=10)
-
-    # --- 2. Populate "duckyPad Standard Library" Frame ---
-    stdlib_info_label = Label(
-        stdlib_frame,
-        text="duckyPad STDLIB contains many handy helper functions.\nTo include, add \"USE_STDLIB\" to your script.\nClick \"Docs\" button to learn more.  Updates checked daily.",
-        justify="center"
+def header_editor_deps() -> ui_header_editor.HeaderEditorDeps:
+    """The header window's deps, built on every click like ``connect_ports`` (``check_syntax`` is defined further down)."""
+    return ui_header_editor.HeaderEditorDeps(
+        dialogs=TkDialogs(),
+        stdlib_path=ext_lib_path,
+        open_folder=open_directory_in_file_browser,
+        recheck_script=partial(check_syntax, force=True),
+        theme=THEME,
+        scale=UI_SCALE,
     )
-    stdlib_info_label.pack(side="top", pady=(5, 5))
 
-    # Container for buttons to ensure they are next to each other
-    stdlib_btn_container = Frame(stdlib_frame)
-    stdlib_btn_container.pack(side="bottom", fill="x", padx=5, pady=5)
-
-    btn_stdlib_docs = Button(stdlib_btn_container, text="StdLib Docs", command=ds_stdlib.open_stdlib_doc_url)
-    btn_stdlib_docs.pack(side="left", fill="x", expand=True, padx=(0, 2))
-
-    btn_fetch_latest = Button(stdlib_btn_container, text="Fetch Latest", command=stdlib_fetch_click)
-    btn_fetch_latest.pack(side="right", fill="x", expand=True, padx=(2, 0))
-
-    # --- 3. Populate "User Header" Frame (Existing UI Elements) ---
-    
-    top_label = Label(
-        user_header_frame, 
-        text=f"To include this header, add  \"{user_header_source_tag_NO_SPACE}\"  to your script.",
-        justify="center",
-    )
-    top_label.pack(side="top", pady=(0, 0))
-
-    save_btn = Button(
-        user_header_frame, 
-        text="Save & Close", 
-        command=lambda: [check_user_header_syntax(), header_edit_window.destroy(), check_syntax(force=True)]
-    )
-    save_btn.pack(side="bottom", fill="x", padx=10, pady=(0, 10))
-
-    bottom_label = Label(
-        user_header_frame, 
-        text="Initializing...", # Placeholder
-        justify="center"
-    )
-    bottom_label.pack(side="bottom", pady=(5, 10))
-
-    script_box_font = THEME.monospace_font
-    char_width = font.Font(font=script_box_font).measure("0")
-    header_script_textbox = Text(user_header_frame, relief='solid', font=script_box_font, borderwidth=1, padx=2, pady=2, spacing3=5, wrap="word", undo=True)
-    header_script_textbox.configure(font=script_box_font, tabs=(char_width * 2))
-    header_script_textbox.pack(side="top", fill="both", expand=True, padx=10)
-    add_right_click_menu(header_script_textbox)
-    header_script_textbox.tag_config("error_highlight", background="yellow")
-
-    # --- 4. Logic & Bindings (Unchanged, just layout updates) ---
-
-    # Preload the existing content
-    if global_setting_obj.user_header_line_list:
-        # Join the list of lines into a single string with newlines
-        initial_content = "\n".join(global_setting_obj.user_header_line_list)
-        header_script_textbox.insert("1.0", initial_content)
-
-    def check_user_header_syntax():
-        if not header_script_textbox.winfo_exists():
-            return
-        
-        header_script_textbox.tag_remove("error_highlight", "1.0", "end")
-
-        program_listing = header_script_textbox.get("1.0", "end-1c").replace("\r", "").split("\n")
-        global_setting_obj.user_header_line_list = program_listing
-        # import_str_dict = {user_header_source_tag_NO_SPACE: program_listing}
-        # print(import_str_dict)
-        # exit()
-        ds_line_obj_list = make_list_of_ds_line_obj_from_str_listing(program_listing, source_fn=user_header_source_tag_NO_SPACE)
-        comp_result = dsvm_make_bytecode.make_dsb_no_exception(ds_line_obj_list, remove_unused_func=False)
-        
-        if comp_result.is_success:
-            bottom_label.config(text="Code seems OK...", fg=color_green_both_light_and_dark_mode)
-        else:
-            bottom_label.config(text=comp_result.error_comment, fg="red")
-            line_no = comp_result.error_line_number_starting_from_1
-            line_no = abs(line_no)
-            start_index = f"{line_no}.0"
-            end_index = f"{line_no + 1}.0" # +1 to highlight the whole line
-            header_script_textbox.tag_add("error_highlight", start_index, end_index)
-
-    def save_and_close(event=None):
-        check_user_header_syntax()
-        header_edit_window.destroy()
-        check_syntax(force=True)
-
-    def schedule_syntax_check(event=None):
-        if hasattr(header_script_textbox, '_syntax_timer'):
-            header_edit_window.after_cancel(header_script_textbox._syntax_timer)
-        header_script_textbox._syntax_timer = header_edit_window.after(500, check_user_header_syntax)
-
-    header_script_textbox.bind("<KeyRelease>", schedule_syntax_check)
-    header_script_textbox.bind("<<Paste>>", schedule_syntax_check)
-    header_script_textbox.bind("<<Cut>>", schedule_syntax_check)
-    header_script_textbox.bind("<<Undo>>", schedule_syntax_check)
-    header_script_textbox.bind("<<Redo>>", schedule_syntax_check)
-    header_edit_window.bind("<Escape>", save_and_close)
-    save_btn.config(command=save_and_close)
-
-    # Run the check immediately on window open
-    check_user_header_syntax()
-    header_edit_window.grab_set()
-    header_script_textbox.focus_set()
-
-    root.wait_window(header_edit_window)
+def edit_header_button_click(global_setting_obj: duck_objs.dp_global_settings) -> None:
+    """The "Edit Headers" button (through its lambda): the modal header window, then the button's colour."""
+    ui_header_editor.open_header_editor(root, global_setting_obj, header_editor_deps())
     update_header_button_color(edit_header_button, global_setting_obj)
 
 edit_header_button = Button(root_folder_lf, text=edit_header_button_name, command=lambda: edit_header_button_click(APP_STATE.settings), state=DISABLED)
@@ -1314,24 +1101,6 @@ SLOT_HANDLERS = (
     ('<B1-Motion>', button_drag_start),
     ('<ButtonRelease-1>', button_drag_release),
 )
-
-
-def place_at(widget: 'Label | Button', spot: ui_layout.Placement) -> None:
-    """Place ``widget`` with the options ``spot`` sets."""
-    if spot.width is None:
-        widget.place(x=spot.x, y=spot.y)
-    elif spot.height is None:
-        widget.place(x=spot.x, y=spot.y, width=spot.width)
-    else:
-        widget.place(x=spot.x, y=spot.y, width=spot.width, height=spot.height)
-
-
-def make_slot_label(parent: 'LabelFrame', handlers: Sequence[tuple[str, Callable[[object], object]]]) -> 'Label':
-    """A key slot: a solid-bordered label bound to the click and drag handlers."""
-    slot_label = Label(master=parent, relief='solid')
-    for sequence, handler in handlers:
-        slot_label.bind(sequence, handler)
-    return slot_label
 
 
 def make_key_slot(parent: 'LabelFrame') -> 'Label':
@@ -1621,45 +1390,23 @@ def import_profile_click() -> None:
     """The Import button: ``save_flow.import_profile`` over ``APP_STATE`` and this GUI's ports."""
     save_flow.import_profile(APP_STATE, save_ports())
 
-def export_profile_click():
-    pf_select_window = Toplevel(root)
-    pf_select_window.title("Select-a-Profile")
-    pf_select_window.geometry(f"{scaled_size(256)}x{scaled_size(390)}")
-    pf_select_window.resizable(width=FALSE, height=FALSE)
-    pf_select_window.grab_set()
-    pf_select_window.focus_set()
+def ask_export_dir() -> str:
+    """The export's folder dialog; '' when cancelled."""
+    return filedialog.askdirectory(title='Export Location')
 
-    dp_select_text_label = Label(master=pf_select_window, text="Select the Profile(s) to Export:")
-    dp_select_text_label.place(x=scaled_size(50), y=scaled_size(10))
+def export_profiles(selected_profiles: Sequence[int], zip_output_dir: str) -> None:
+    """Save every profile to the temp folder, zip the selected ones into ``zip_output_dir``, offer to show them."""
+    temp_dp = dp_type()
+    temp_dp.device_type = temp_dp.dp24
+    if save_flow.save_profile_to_temp_dir(APP_STATE, save_ports(), temp_dp):
+        profile_transfer.zip_profiles(APP_STATE.profiles, selected_profiles, zip_output_dir)
+        if messagebox.askyesno("Info", "Export Complete!\n\nFeel Free to Share Them!\n\nSee the Files?"):
+            open_directory_in_file_browser(zip_output_dir)
 
-    selected_profiles = []
-    def pf_select_button_click(wtf=None):
-        if len(dp_select_listbox.curselection()) == 0:
-            return
-        for item in dp_select_listbox.curselection():
-            selected_profiles.append(item)
-
-        zip_output_dir = filedialog.askdirectory(title="Export Location")
-        if len(zip_output_dir) <= 0:
-            return
-        pf_select_window.destroy()
-
-        temp_dp = dp_type()
-        temp_dp.device_type = temp_dp.dp24
-        if save_flow.save_profile_to_temp_dir(APP_STATE, save_ports(), temp_dp):
-            profile_transfer.zip_profiles(APP_STATE.profiles, selected_profiles, zip_output_dir)
-            if messagebox.askyesno("Info", "Export Complete!\n\nFeel Free to Share Them!\n\nSee the Files?"):
-                open_directory_in_file_browser(zip_output_dir)
-        
-    dp_select_var = StringVar()
-    Variable.set(dp_select_var, [x.name for x in APP_STATE.profiles])  # a Tcl list, as StringVar(value=list) did
-    dp_select_listbox = Listbox(pf_select_window, listvariable=dp_select_var, height=16, exportselection=1, selectmode='multiple')
-    dp_select_listbox.place(x=scaled_size(20), y=scaled_size(40), width=scaled_size(210), height=scaled_size(300))
-
-    pf_select_button = Button(pf_select_window, text="Select", command=pf_select_button_click)
-    pf_select_button.place(x=scaled_size(20), y=scaled_size(350), width=scaled_size(210))
-
-    root.wait_window(pf_select_window)
+def export_profile_click() -> None:
+    """The Export button: pick profiles and a folder (``ui_dialogs.pick_profiles_to_export``), then ``export_profiles``."""
+    names = [cast('str', x.name) for x in APP_STATE.profiles]
+    ui_dialogs.pick_profiles_to_export(root, names, UI_SCALE, ask_export_dir, export_profiles)
 
 RESOURCE_LINKS = {
     'user_manual': open_duckypad_user_manual_url,

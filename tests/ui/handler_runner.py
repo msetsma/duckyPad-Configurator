@@ -4,7 +4,9 @@ Run as a script by ``test_app_state_handlers.py``, in one subprocess:
 
     python handler_runner.py <output json> <work dir>
 
-The caller sets the sandboxed home/app-data variables (``tests/conftest.py``).
+The caller sets the sandboxed home/app-data variables (``tests/conftest.py``);
+``build_gui`` refuses to start when the app-data folder is not under the
+system temp folder, so a run by hand cannot write into the real one.
 Like ``snapshot_runner.py``, this script stubs the network (stdlib fetch, app
 update check) and dark-mode detection, honours ``DUCKYPAD_TEST_WINDOW_POS``
 and executes the GUI source under another module name, so its
@@ -37,13 +39,29 @@ import os
 import shutil
 import sys
 import tkinter
-from collections import deque
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from types import FrameType, ModuleType, SimpleNamespace, TracebackType
+from types import FrameType, SimpleNamespace
 from typing import Any
+
+from handler_support import (
+    CallbackErrors,
+    Context,
+    DialogModule,
+    Dialogs,
+    FixtureWriteError,
+    HandlerCallbackError,
+    Namespace,
+    Observed,
+    Step,
+    dialog_function,
+    require_sandboxed_app_data,
+    set_text,
+    state_of,
+)
+from header_editor_steps import step_header_editor, step_stdlib_fetch
 
 
 __all__ = ['STEPS', 'build_gui', 'main']
@@ -55,88 +73,15 @@ TREES = REPO / 'tests' / 'fixtures' / 'profile' / 'trees'
 WINDOW_POSITION_ENV = 'DUCKYPAD_TEST_WINDOW_POS'
 CLOCK_START = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 
-Namespace = dict[str, Any]
-Observed = dict[str, object]
-DialogCall = tuple[str, tuple[object, ...], dict[str, object]]
-
-
-class UnscriptedDialogError(RuntimeError):
-    """A handler asked a question the step did not script an answer for."""
-
-
-class HandlerCallbackError(RuntimeError):
-    """A handler raised inside a Tk callback (Tk would only print it)."""
-
-
-class FixtureWriteError(RuntimeError):
-    """A step would save into a fixture tree instead of a copy."""
-
-
-@dataclass(frozen=True)
-class Dialogs:
-    """Scripted answers for the GUI's dialogs, and every dialog the GUI opened."""
-
-    calls: list[DialogCall] = field(default_factory=list)
-    answers: dict[str, deque[object]] = field(default_factory=dict)
-
-    def answer(self, name: str, *values: object) -> None:
-        self.answers.setdefault(name, deque()).extend(values)
-
-    def ask(self, name: str, args: tuple[object, ...], kwargs: dict[str, object]) -> object:
-        self.calls.append((name, args, kwargs))
-        queue = self.answers.get(name)
-        if queue:
-            return queue.popleft()
-        if name.startswith('show'):
-            return 'ok'
-        raise UnscriptedDialogError(f'{name}{args!r} has no scripted answer')
-
-
-class DialogModule:
-    """Stands in for a dialog module: functions go to ``Dialogs``, constants come from the real module."""
-
-    def __init__(self, dialogs: Dialogs, real: ModuleType) -> None:
-        self._dialogs = dialogs
-        self._real = real
-
-    def __getattr__(self, name: str) -> object:
-        value = getattr(self._real, name)
-        if not callable(value):
-            return value
-        return _dialog_function(self._dialogs, name)
-
-
-def _dialog_function(dialogs: Dialogs, name: str) -> Callable[..., object]:
-    def call(*args: object, **kwargs: object) -> object:
-        return dialogs.ask(name, args, kwargs)
-
-    return call
-
-
-@dataclass(frozen=True)
-class CallbackErrors:
-    """Collects exceptions raised in Tk callbacks (``Button.invoke`` and friends)."""
-
-    errors: list[BaseException] = field(default_factory=list)
-
-    def report(self, exc: type[BaseException], value: BaseException, tb: TracebackType | None) -> None:
-        del exc, tb
-        self.errors.append(value)
-
-
-@dataclass(frozen=True)
-class Context:
-    """What a step works with: the GUI's globals, the dialogs and a scratch folder."""
-
-    g: Namespace
-    dialogs: Dialogs
-    work: Path
-
-
-Step = Callable[[Context], Observed]
-
 
 # ---------------------------------------------------------------- build
+
+
+def _require_sandbox() -> None:
+    """Stop before the GUI is built if its app-data folder is the real one (run by hand, outside pytest)."""
+    import shared
+
+    require_sandboxed_app_data(shared.app_save_path)
 
 
 def _install_stubs() -> None:
@@ -165,6 +110,7 @@ def _open_root_at(position: str) -> None:
 def build_gui() -> Namespace:
     os.environ['DUCKYPAD_UI_SCALE'] = '1'
     sys.path.insert(0, str(SRC))
+    _require_sandbox()
     _install_stubs()
     spec = importlib.util.spec_from_file_location('duckypad_config_handlers', GUI_SOURCE)
     assert spec is not None
@@ -181,7 +127,7 @@ def _replace_dialogs(g: Namespace, dialogs: Dialogs) -> None:
     g['messagebox'] = DialogModule(dialogs, messagebox)
     g['filedialog'] = DialogModule(dialogs, filedialog)
     g['simpledialog'] = DialogModule(dialogs, simpledialog)
-    g['askcolor'] = _dialog_function(dialogs, 'askcolor')
+    g['askcolor'] = dialog_function(dialogs, 'askcolor')
 
 
 def _replace_device_layer(g: Namespace) -> None:
@@ -242,16 +188,12 @@ def _dump_dp20_fixture(hid_path: object, dump_path: str, backup_path: str, progr
 # ---------------------------------------------------------------- readers
 
 
-def _state(g: Namespace) -> Any:
-    return g['APP_STATE']
-
-
 def _names(g: Namespace) -> list[str]:
-    return [profile.name for profile in _state(g).profiles]
+    return [profile.name for profile in state_of(g).profiles]
 
 
 def _device(g: Namespace) -> Observed:
-    device = _state(g).device
+    device = state_of(g).device
     device_names = {device.dp20: 'dp20', device.dp24: 'dp24', device.unknown: 'unknown'}
     connection_names = {
         device.local_dir: 'local_dir',
@@ -266,7 +208,7 @@ def _device(g: Namespace) -> Observed:
 
 
 def _loaded(g: Namespace) -> Observed:
-    state = _state(g)
+    state = state_of(g)
     return {
         **_device(g),
         'profiles': _names(g),
@@ -278,7 +220,7 @@ def _loaded(g: Namespace) -> Observed:
 
 def _ui_state(g: Namespace) -> Observed:
     """The step-7.5b UI fields of ``APP_STATE``, as JSON values."""
-    state = _state(g)
+    state = state_of(g)
     return {
         'selected_key': state.selected_key,
         'last_rgb': list(state.last_rgb),
@@ -290,7 +232,7 @@ def _ui_state(g: Namespace) -> Observed:
 
 
 def _key(g: Namespace, profile_index: int, slot: int) -> Any:
-    return _state(g).profiles[profile_index].keylist[slot]
+    return state_of(g).profiles[profile_index].keylist[slot]
 
 
 def _select_profile(g: Namespace, index: int) -> None:
@@ -302,11 +244,6 @@ def _select_profile(g: Namespace, index: int) -> None:
 
 def _selected_profile(g: Namespace) -> int:
     return g['profile_lstbox'].curselection()[0]
-
-
-def _set_text(widget: tkinter.Text, text: str) -> None:
-    widget.delete('1.0', 'end')
-    widget.insert('1.0', text)
 
 
 def _info(g: Namespace, model: str) -> dict[str, object]:
@@ -324,7 +261,7 @@ def _info(g: Namespace, model: str) -> dict[str, object]:
 
 
 def step_startup(ctx: Context) -> Observed:
-    state = _state(ctx.g)
+    state = state_of(ctx.g)
     return {**_loaded(ctx.g), 'stdlib_loaded': bool(state.settings.stdlib_line_list), 'ui': _ui_state(ctx.g)}
 
 
@@ -379,7 +316,7 @@ def step_connect_dp20(ctx: Context) -> Observed:
         ctx.g['connect_button_click']()
     finally:
         ctx.g['hid_op'].scan_duckypads = _no_device_scan
-    is_dump = Path(_state(ctx.g).root_path) == Path(ctx.g['hid_dump_path'])
+    is_dump = Path(state_of(ctx.g).root_path) == Path(ctx.g['hid_dump_path'])
     return {**_loaded(ctx.g), 'root_is_hid_dump': is_dump, 'selected_rows': _selected_rows(ctx.g)}
 
 
@@ -432,24 +369,24 @@ def step_profile_settings(ctx: Context) -> Observed:
     _select_profile(g, 0)
     ctx.dialogs.answer('askcolor', ((1, 2, 3), '#010203'), ((4, 5, 6), '#040506'))
     g['bg_color_click'](None)
-    profile = _state(g).profiles[0]
+    profile = state_of(g).profiles[0]
     seen: Observed = {'bg_color': profile.bg_color, 'kd_color_before': profile.kd_color}
-    seen['last_rgb_after_bg'] = list(_state(g).last_rgb)
+    seen['last_rgb_after_bg'] = list(state_of(g).last_rgb)
     g['keydown_color_checkbox'].invoke()
     seen['kd_color_unchecked'] = profile.kd_color
     g['keydown_color_checkbox'].invoke()
     seen['kd_color_rechecked'] = profile.kd_color
     g['kd_color_click'](None)
     seen['kd_color_picked'] = profile.kd_color
-    seen['last_rgb_after_kd'] = list(_state(g).last_rgb)
+    seen['last_rgb_after_kd'] = list(state_of(g).last_rgb)
     return seen
 
 
 def step_profile_toggles(ctx: Context) -> Observed:
     """Dim, the two half-step boxes and Rotate, each read back before and after its click."""
     g = ctx.g
-    profile = _state(g).profiles[_selected_profile(g)]
-    seen: Observed = {'halfstep_notice_before': _state(g).notices.halfstep_shown}
+    profile = state_of(g).profiles[_selected_profile(g)]
+    seen: Observed = {'halfstep_notice_before': state_of(g).notices.halfstep_shown}
     for label, checkbox, attribute in (
         ('dim_unused', 'dim_unused_keys_checkbox', 'dim_unused'),
         ('upper_halfstep', 'half_step_upper_checkbox', 'is_upper_re_halfstep'),
@@ -459,7 +396,7 @@ def step_profile_toggles(ctx: Context) -> Observed:
         before = getattr(profile, attribute)
         g[checkbox].invoke()
         seen[label] = [before, getattr(profile, attribute)]
-    seen['halfstep_notice_after'] = _state(g).notices.halfstep_shown
+    seen['halfstep_notice_after'] = state_of(g).notices.halfstep_shown
     return seen
 
 
@@ -471,23 +408,23 @@ def step_key_edits(ctx: Context) -> Observed:
     _select_profile(g, 0)
     key_button_list = g['key_button_list']
     g['key_button_click'](key_button_list[0])
-    seen: Observed = {'name_before': _key(g, 0, 0).name, 'selected_key': _state(g).selected_key}
-    _set_text(g['key_name_textbox'], 'Hello')
+    seen: Observed = {'name_before': _key(g, 0, 0).name, 'selected_key': state_of(g).selected_key}
+    set_text(g['key_name_textbox'], 'Hello')
     g['key_rename_click']()
     seen['name_after'] = _key(g, 0, 0).name
     ctx.dialogs.answer('askcolor', ((7, 8, 9), '#070809'))
     g['key_color_button_click'](None)
     seen['color_picked'] = _key(g, 0, 0).color
-    seen['last_rgb_after_pick'] = list(_state(g).last_rgb)
+    seen['last_rgb_after_pick'] = list(state_of(g).last_rgb)
     g['custom_key_color_checkbox'].invoke()
     seen['color_unchecked'] = _key(g, 0, 0).color
     # Re-checking applies the last picked colour; unchecking again leaves the key as it was.
     g['custom_key_color_checkbox'].invoke()
     seen['color_rechecked'] = _key(g, 0, 0).color
     # Clicking a key with its own colour makes that colour the last colour.
-    _state(g).last_rgb = (1, 1, 1)
+    state_of(g).last_rgb = (1, 1, 1)
     g['key_button_click'](key_button_list[0])
-    seen['last_rgb_after_click'] = list(_state(g).last_rgb)
+    seen['last_rgb_after_click'] = list(state_of(g).last_rgb)
     g['custom_key_color_checkbox'].invoke()
     seen['allow_abort_before'] = bool(_key(g, 0, 0).allow_abort)
     g['allow_abort_checkbox'].invoke()
@@ -502,17 +439,17 @@ def step_key_scripts(ctx: Context) -> Observed:
     g = ctx.g
     script_box = g['script_textbox']
     g['key_button_click'](g['key_button_list'][0])
-    _set_text(script_box, 'STRING hi')
+    set_text(script_box, 'STRING hi')
     g['script_textbox_modified']()
-    edited = _state(g).editor.last_edit > 0
-    onrelease_notice_before = _state(g).notices.onrelease_shown
+    edited = state_of(g).editor.last_edit > 0
+    onrelease_notice_before = state_of(g).notices.onrelease_shown
     g['on_release_rb'].invoke()
     release_box_before = script_box.get('1.0', 'end-1c')
-    _set_text(script_box, 'STRING bye')
+    set_text(script_box, 'STRING bye')
     g['script_textbox_modified']()
     g['check_syntax'](force=True)
     syntax_text = g['check_syntax_label'].cget('text')
-    checked_listing = list(_state(g).editor.last_listing)
+    checked_listing = list(state_of(g).editor.last_listing)
     # An unforced check of the listing just checked does nothing (the label keeps its text).
     g['check_syntax_label'].config(text='not rechecked')
     g['check_syntax']()
@@ -521,7 +458,7 @@ def step_key_scripts(ctx: Context) -> Observed:
     key = _key(g, 0, 0)
     return {
         'edit_time_set': edited,
-        'onrelease_notice': [onrelease_notice_before, _state(g).notices.onrelease_shown],
+        'onrelease_notice': [onrelease_notice_before, state_of(g).notices.onrelease_shown],
         'checked_listing': checked_listing,
         'skipped_same_listing': skipped_same_listing,
         'script': key.script,
@@ -537,7 +474,7 @@ def step_key_add_remove(ctx: Context) -> Observed:
     slot = 2
     seen: Observed = {'empty_before': _key(g, 0, slot) is None}
     g['key_button_click'](g['key_button_list'][slot])
-    _set_text(g['key_name_textbox'], 'NewKey')
+    set_text(g['key_name_textbox'], 'NewKey')
     g['key_rename_click']()
     seen['added_name'] = _key(g, 0, slot).name
     seen['added_index'] = _key(g, 0, slot).index
@@ -562,7 +499,7 @@ def step_drag_key(ctx: Context) -> Observed:
     g['button_drag_release'](event)
     moved = _key(g, 0, 5)
     seen.update(slot0_empty=_key(g, 0, 0) is None, slot5_name=moved.name, slot5_index=moved.index)
-    seen.update(drag_released=_ui_state(g)['drag'], selected_after=_state(g).selected_key)
+    seen.update(drag_released=_ui_state(g)['drag'], selected_after=state_of(g).selected_key)
     return seen
 
 
@@ -572,26 +509,18 @@ def step_expansion_paging(ctx: Context) -> Observed:
     g['key_button_click'](g['key_button_list'][5])
     pages: list[int] = []
     labels: list[str] = []
-    seen: Observed = {'selected_before': _state(g).selected_key, 'pages': pages, 'labels': labels}
+    seen: Observed = {'selected_before': state_of(g).selected_key, 'pages': pages, 'labels': labels}
     for button in ('exp_page_minus_button', 'exp_page_plus_button', 'exp_page_plus_button'):
         g[button].invoke()
-        pages.append(_state(g).expansion_page)
+        pages.append(state_of(g).expansion_page)
         labels.append(g['current_module_label'].cget('text'))
-    seen['selected_after'] = _state(g).selected_key
+    seen['selected_after'] = state_of(g).selected_key
     _select_profile(g, 0)
-    seen['page_after_select'] = _state(g).expansion_page
+    seen['page_after_select'] = state_of(g).expansion_page
     return seen
 
 
 # ---------------------------------------------------------------- steps: header, export, import
-
-
-def step_stdlib_fetch(ctx: Context) -> Observed:
-    settings = _state(ctx.g).settings
-    settings.stdlib_line_list = []
-    ctx.dialogs.answer('askyesno', False)
-    ctx.g['stdlib_fetch_click']()
-    return {'stdlib_reloaded': bool(settings.stdlib_line_list)}
 
 
 def step_export(ctx: Context) -> Observed:
@@ -621,12 +550,12 @@ def _pick_all_profiles(window: tkinter.Misc) -> None:
 
 
 def step_import(ctx: Context) -> Observed:
-    count_before = len(_state(ctx.g).profiles)
+    count_before = len(state_of(ctx.g).profiles)
     ctx.dialogs.answer('askopenfilename', str(ctx.work / 'export' / 'duckyPad_Profile_Coding.zip'))
     ctx.g['import_profile_click']()
-    imported = _state(ctx.g).profiles[-1]
+    imported = state_of(ctx.g).profiles[-1]
     return {
-        'added': len(_state(ctx.g).profiles) - count_before,
+        'added': len(state_of(ctx.g).profiles) - count_before,
         'name': imported.name,
         'renamed_key_kept': imported.keylist[5].name if imported.keylist[5] else None,
     }
@@ -640,7 +569,7 @@ def step_save_local(ctx: Context) -> Observed:
     g = ctx.g
     card = ctx.work / 'card'
     shutil.copytree(TREES / 'skipped_items', card)
-    device = _state(g).device
+    device = state_of(g).device
     device.device_type, device.connection_type = device.unknown, device.local_dir
     ctx.dialogs.answer('askyesno', True)
     assert g['connect_flow'].select_root_folder(g['APP_STATE'], g['connect_ports'](), str(card), is_dir_for_dp24=True)
@@ -673,7 +602,7 @@ def step_save_confirmed_delete(ctx: Context) -> Observed:
 
 
 def _save(ctx: Context) -> None:
-    state = _state(ctx.g)
+    state = state_of(ctx.g)
     if state.device.connection_type != state.device.local_dir or not Path(state.root_path).is_relative_to(ctx.work):
         raise FixtureWriteError(f'refusing to Save to {state.root_path}')
     ctx.g['save_click']()
@@ -693,7 +622,7 @@ def _card_files(card: Path) -> Observed:
 def step_repeat_func(ctx: Context) -> Observed:
     """A tick right after an edit skips the syntax check, one long after it runs it; each re-arms the timer."""
     g = ctx.g
-    state = _state(g)
+    state = state_of(g)
     root = g['root']
     real_check_syntax = g['check_syntax']
     armed: list[tuple[int, str]] = []
@@ -729,6 +658,7 @@ STEPS: tuple[tuple[str, Step], ...] = (
     ('drag_key', step_drag_key),
     ('expansion_paging', step_expansion_paging),
     ('stdlib_fetch', step_stdlib_fetch),
+    ('header_editor', step_header_editor),
     ('export', step_export),
     ('import', step_import),
     ('save_local', step_save_local),

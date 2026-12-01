@@ -202,7 +202,25 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'page_after_select': 0,
         'dialogs': [],
     },
-    'stdlib_fetch': {'stdlib_reloaded': True, 'dialogs': ['askyesno']},
+    # Step 7.8: through the header window's "Fetch Latest", then "Save & Close" (one forced script re-check).
+    'stdlib_fetch': {
+        'stdlib_reloaded': True,
+        'header_kept': True,
+        'rechecks': [{'force': True}],
+        'dialogs': ['askyesno'],
+    },
+    'header_editor': {
+        'opened_with_header': True,
+        # Save & Close stores the text box's lines; blank lines leave the button unmarked.
+        'saved': ['  ', ''],
+        'save_rechecks': [{'force': True}],
+        'marked_after_save': False,
+        # Escape stores and closes the same way.
+        'header_restored': True,
+        'escape_rechecks': [{'force': True}],
+        'marked_after_escape': True,
+        'dialogs': [],
+    },
     'export': {
         'zips': ['duckyPad_Profile_Coding.zip', 'duckyPad_Profile_Gaming.zip', 'duckyPad_Profile_Media.zip'],
         'display': 'Done!',

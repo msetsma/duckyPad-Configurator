@@ -1,6 +1,6 @@
 # User flows
 
-All handlers live in `src/duckypad_config.py` unless another file is named. Bare numbers are line numbers in that file. In §1, the §5, §6 and §6.2 headings, §6.2 step 6, the §8 import and export-save lines and the §10 `save_click` rows they are current for branch `refactor/step-7.7-save-flow` after step 7.7, which moved Save, import and the export's temp save to `src/save_flow.py` and the firmware gate to `src/fw_gate.py` (cited as `save_flow.py:N` and `fw_gate.py:N`); §2 (with its error list) and §3 are current too, and cite `src/connect_flow.py` as `connect_flow.py:N` for the Connect code that step 7.6 moved there. The §5 body and §7 are current after step 7.7 too. Against step 7.6 (commit `0288a39`) step 7.7 moved the file's lines by these net offsets: -8 from line 96 to 411, -29 for 433-497, -48 for 517-544, -26 for 545-599, +14 for 600-831, -102 for 951-1701, -119 after line 1726. Against step 7.5b (commit `5140f0e`) step 7.6 moved the file's lines by these net offsets: +1 before line 430, -40 for lines 472-560 and -70 after line 670. The other bare numbers in §8 and the §10 table were current for branch `refactor/extract-core` (after refactor steps S1-S3) and are now a few to about 60 lines off (step 7 moved code); the remaining bare numbers (§4 edit table and editor gotchas, §9) still cite commit `e8d5d58` and do not match the current file (S1 added about 60 lines at the top, S2/S3 removed about 190 lines from the middle). Everything runs on the Tk main thread.
+All handlers live in `src/duckypad_config.py` unless another file is named. Bare numbers are line numbers in that file. In §1, the §5, §6 and §6.2 headings, §6.2 step 6, the §8 import and export-save lines and the §10 `save_click` rows they are current for branch `refactor/step-7.7-save-flow` after step 7.7, which moved Save, import and the export's temp save to `src/save_flow.py` and the firmware gate to `src/fw_gate.py` (cited as `save_flow.py:N` and `fw_gate.py:N`); §2 (with its error list) and §3 are current too (the GUI wrapper numbers in the §2 and §6 headings and the §8 export heading are current after step 7.8), and cite `src/connect_flow.py` as `connect_flow.py:N` for the Connect code that step 7.6 moved there. The §5 body and §7 are current after step 7.7 too. Against step 7.6 (commit `0288a39`) step 7.7 moved the file's lines by these net offsets: -8 from line 96 to 411, -29 for 433-497, -48 for 517-544, -26 for 545-599, +14 for 600-831, -102 for 951-1701, -119 after line 1726. Against step 7.5b (commit `5140f0e`) step 7.6 moved the file's lines by these net offsets: +1 before line 430, -40 for lines 472-560 and -70 after line 670. The other bare numbers in §8 and the §10 table were current for branch `refactor/extract-core` (after refactor steps S1-S3) and are now a few to about 60 lines off (step 7 moved code); the remaining bare numbers (§4 edit table and editor gotchas, §9) still cite commit `e8d5d58` and do not match the current file (S1 added about 60 lines at the top, S2/S3 removed about 190 lines from the middle). Everything runs on the Tk main thread.
 
 Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compile_service` (compile), `profile_store` (load, save, backup name), `profile_transfer` (zip import/export), `key_layout` (2020 <-> Pro slots), `sync_plan` / `sync_exec` / `file_sync` (sync) `progress_report` (progress callback), `connect_flow` (Connect and the folder load, step 7.6), `save_flow` (Save, import and the export's temp save, step 7.7), `fw_gate` (Connect's firmware gate and the firmware label, step 7.7), `ui_ports` (the ports `connect_flow`, `save_flow` and `fw_gate` talk through: dialogs, status line, key grid, device layer), `connect_prompts` (failed-scan dialog text), `connect_state` (previous target that a failed Connect restores, B6), `load_report` (what a load left out, B4), `load_notice` (its once-per-load notice text, B4), `profile_delete_confirm` (the profiles a planned sync deletes, and the question Save asks first), `device_backup` (the copy of the device's current tree Save makes before the sync), `stale_key_files` (old key files of a reassigned key, and the question Save asks about them, §6.7, B4) and `app_state` (`AppState`, the GUI's one session object, `APP_STATE`; steps 7.5a/7.5b). The other Tk-free helpers (`hid_transport`, `http_fetch`, `text_io`, `script_text`, `profile_codec`, `domain_errors`, `app_config`, `ui_theme`, `fw_window`, `ui_text`, `ui_layout`, `console_log`) are listed in architecture.md. See [architecture.md](architecture.md) §1-2.
 
@@ -25,7 +25,7 @@ Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compi
 
 Nothing is loaded until the user presses **Connect**.
 
-## 2. Connect (`connect_flow.connect_button_click`, `connect_flow.py:148`, and helpers 104-252; called by the GUI wrapper `duckypad_config.connect_button_click` 571 with the ports `connect_ports` 543 builds per click)
+## 2. Connect (`connect_flow.connect_button_click`, `connect_flow.py:148`, and helpers 104-252; called by the GUI wrapper `duckypad_config.connect_button_click` 500 with the ports `connect_ports` 472 builds per click)
 
 ```mermaid
 sequenceDiagram
@@ -119,7 +119,7 @@ Every edit mutates `APP_STATE.profiles` (`profile_list` before step 7.5a) immedi
 | Key colour, abort, no-repeat | 1728-1773 | |
 | Drag to swap | `button_drag_start` / `button_drag_release` 1454-1512 | Swaps slots, renumbers `index` 1-based (`update_keylist_index`, 1482-1488) |
 | Expansion pages | `exp_page_update` 2027-2054 | Slots 36-67 (4 modules x 8 channels); shown also for 2020 but not saved there |
-| Edit Headers | `edit_header_button_click` 1197-1316 | Modal. `check_user_header_syntax` writes the text into `user_header_line_list` on open, 500 ms after each edit, and on "Save & Close" / Escape; closing with the window's X keeps whatever the last check stored. "Fetch Latest" forces a stdlib download (`stdlib_fetch_click`, 1190-1195) |
+| Edit Headers | `edit_header_button_click` 1197-1316 (since step 7.8 a wrapper over `ui_header_editor.open_header_editor`, `ui_header_editor.py:185`) | Modal. `check_user_header_syntax` (since 7.8 `HeaderEditor.check`) writes the text into `user_header_line_list` on open, 500 ms after each edit, and on "Save & Close" / Escape; closing with the window's X keeps whatever the last check stored. "Fetch Latest" forces a stdlib download (`stdlib_fetch_click`, 1190-1195; since 7.8 `ui_header_editor.py:73`) |
 
 ### 4.1 Script editor behaviour (gotchas)
 
@@ -148,7 +148,7 @@ sequenceDiagram
 
 Other editor details not covered above:
 
-- **Right-click menu** (`add_right_click_menu`, 276-323) on the script box (1832) and the header editor (1257): Cut, Copy, Paste, Delete, Undo, Redo, Select All. Bound to `<Button-3>`, `<Button-2>` and `<Control-Button-1>` (321-323). Cut/Copy/Delete are disabled without a selection; Paste is disabled when `clipboard_get()` fails. Neither editor has line numbers; tabs are set to 2 characters of the monospace font (`get_monospace_font`, 257-267, since step 7.3 `ui_theme.monospace_font` via `THEME.monospace_font`: Consolas / Menlo / Monospace / Courier, size 10; 1823-1826).
+- **Right-click menu** (`add_right_click_menu`, 276-323; since step 7.8 `ui_widgets.py:101`, built from the `RIGHT_CLICK_MENU` table) on the script box (1832) and the header editor (1257): Cut, Copy, Paste, Delete, Undo, Redo, Select All. Bound to `<Button-3>`, `<Button-2>` and `<Control-Button-1>` (321-323). Cut/Copy/Delete are disabled without a selection; Paste is disabled when `clipboard_get()` fails (since 7.8 both probes catch only `TclError`). Neither editor has line numbers; tabs are set to 2 characters of the monospace font (`get_monospace_font`, 257-267, since step 7.3 `ui_theme.monospace_font` via `THEME.monospace_font`: Consolas / Menlo / Monospace / Courier, size 10; 1823-1826).
 - **Key grid widgets are `Label`s, not `Button`s** (1550, 1598-1648, 2115), so they are mouse-only (no keyboard focus). `key_button_list` holds 20 switch labels, 6 encoder labels, 10 never-placed padding labels (1653-1655) and 32 expansion labels, in slot order.
 - **Drag to swap works across slot classes** (`search_button` 1442-1450 scans every widget in `key_button_list`): a switch can be swapped with an encoder action or with an expansion channel on the visible module page. In 2020 mode a key dragged to column 4, an encoder or an expansion channel is silently not saved (see data-model §5.1). Dragging an empty slot does nothing (1462-1465).
 - **Hidden expansion pages** are "hidden" by placing their labels at `(999, 999)` scaled (2031, comment "place_forget doesnt seem to work"), i.e. outside the frame.
@@ -167,7 +167,7 @@ Other editor details not covered above:
 - Error: highlights the line yellow and shows the message in red. A negative (imported) line shows "Errors in USE_UH\nClick \"Edit Headers\" Button." for the user header or an unknown source, and "Errors in <import>\n<message>" for another import (`syntax_check.syntax_report` reads `compile_result.error_source_fn`, B32). A key DEFINE that clashes with an imported DEFINE is an error on the key's own line (B51).
 - Differences from the save compile: the live check does **not** prepend `$_ALLOW_ABORT`/`$_DONT_REPEAT`. Both use a fresh import dict for every compile (Save deep-copies it per compile since the B2 fix in step 2).
 
-## 6. Save (`save_flow.save_click`, `save_flow.py:235-262`; helpers 59-198; called by the GUI wrapper `duckypad_config.save_click` 846 with the ports `save_ports` 576 builds per click)
+## 6. Save (`save_flow.save_click`, `save_flow.py:235-262`; helpers 59-198; called by the GUI wrapper `duckypad_config.save_click` 776 with the ports `save_ports` 505 builds per click)
 
 ```mermaid
 sequenceDiagram
@@ -324,15 +324,15 @@ Both questions come before any device write: a No to §6.5 cancels the Save befo
 3. `duck_objs.import_profile_single` (assumes Pro layout, no 2020 conversion); name None -> "Invalid Profile" (practically unreachable, since step 2 already requires the `profile` prefix).
 4. `APP_STATE.profiles.append`: no 64-profile check, no duplicate-name check.
 
-**Export** (`export_profile_click`, 1609-1647):
+**Export** (`export_profile_click`, 1406-1409; since step 7.8 the window is `ui_dialogs.pick_profiles_to_export`, `ui_dialogs.py:70`, and the temp save, zip and question are `duckypad_config.export_profiles`):
 
-1. Modal `Select-a-Profile` multi-select, then `askdirectory`. (Cancelling the folder dialog keeps the selection appended; a second click duplicates entries.)
+1. Modal `Select-a-Profile` multi-select, then `askdirectory`. (Cancelling the folder dialog keeps the selection appended; a second click duplicates entries. B43, kept and tagged.)
 2. `save_flow.save_profile_to_temp_dir` (`save_flow.py:280-289`, step 7.7): `rmtree(temp_dir)` then `save_everything(temp_dir, dp_type with device_type forced to dp24)` for **all** profiles; a compile error in any profile blocks the export ("Profile Export Failed"); every `profile.path` now points into `temp_dir`.
 3. `profile_transfer.zip_profiles` (`profile_transfer.py:44`): `duckyPad_Profile_<name>.zip` per selected profile, then "Export Complete!" with an offer to open the folder.
 
 ## 9. Multiple devices
 
-- Scan sorted by serial (`hid_common.py:70`); 2 or more opens `Select-a-duckyPad` (477-509) listing model, serial, firmware.
+- Scan sorted by serial (`hid_common.py:70`); 2 or more opens `Select-a-duckyPad` (477-509; since step 7.8 `ui_dialogs.pick_duckypad`, `ui_dialogs.py:39`) listing model, serial, firmware.
 - Only one device is edited at a time; `APP_STATE.device` (`THIS_DUCKYPAD` before step 7.5a) is overwritten on each Connect.
 - Reset rescans and matches by serial (`hid_op.py:14-33`). The Pro MSC label embeds only the low 16 bits of the serial, so two Pros sharing them would be ambiguous. `DUCKYPAD_MS_MOUNTPOINT` overrides the label for every device.
 
@@ -340,7 +340,7 @@ Both questions come before any device write: a No to §6.5 cancels the Save befo
 
 | Location | Behaviour |
 |---|---|
-| `ds_stdlib.py:252-257`; `duckypad_config.py:320` | Network errors returned as enum, ignored |
+| `ds_stdlib.py:252-257`; `duckypad_config.py:313` | Network errors returned as enum, ignored |
 | `check_update.py:47,72-74,112-114` | Network and payload errors (`NetworkError`, `ValueError`, `LookupError`, `TypeError`, `AttributeError`) logged -> 2 ("Unknown") |
 | `hid_common.py:56-57`, `66-69` | Non-OK (BUSY/ERROR/EOF) devices skipped; scan exception -> `None` |
 | `hid_common.py:96-115` (`duckypad_sync_rtc`) | RTC reply printed, not checked (HID file op replies are checked since step 5, B9) |

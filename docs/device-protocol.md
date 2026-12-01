@@ -15,7 +15,7 @@ Paths are under `src/`. Firmware is not in this repo. Device-side semantics were
 | `file_sync.py` | Dispatches a Save by connection type; `duckypad_file_sync_hid` (plan + HID executor) |
 | `dp20_dumpsd.py` | 2020 SD walk (`DUMP_SD`), file read (`OPEN_FILE_FOR_READING` + `READ_FILE`) |
 | `scan_md5.py` | MD5 cache from recent backups |
-| `duckypad_config.py` | Connect flow (544-598), MSC wait (440-467), Save (1029-1051) |
+| `duckypad_config.py` | Connect flow (544-598), MSC wait (440-467; since step 7.8 `ui_dialogs.msc_drive_path` behind the GUI wrapper), Save (1029-1051) |
 
 Which transport is used for what:
 
@@ -55,7 +55,7 @@ Info reply, decoded by `make_dp_info_dict` (35-43):
 
 ### 2.1 After the scan (`duckypad_config.py:544-598`)
 
-- 0 devices: "duckyPad not found!" dialog, then optional local-folder picker. Several devices: `ask_user_to_select_a_duckypad` list (477-509).
+- 0 devices: "duckyPad not found!" dialog, then optional local-folder picker. Several devices: `ask_user_to_select_a_duckypad` list (477-509; since step 7.8 a wrapper over `ui_dialogs.pick_duckypad`).
 - Firmware gate `is_dp_fw_valid` (`duckypad_config.py`; since step 7.7 `fw_gate.is_dp_fw_valid`, Tk-free, over `ui_ports.FwGatePorts`): Pro and 2020 both need `3.0.0 <= fw <= 3.10.0`. Since step 7.3 the window and the pure check live in `fw_window` (`FW_WINDOWS`, `check`, `FwStatus`; before that `MIN_/MAX_*_FIRMWARE_VERSION` and `FW_*` in `duckypad_config.py`); `is_dp_fw_valid` keeps the too-old / too-new dialogs. An unknown model returns `FwStatus.UNKNOWN` without a dialog, which also aborts the connect.
 - `duckypad_sync_rtc(hid_path)` (580), `time.sleep(0.1)`, then branch on `dp_model`: 24 -> MSC (§6), 20 -> HID dump (§5).
 

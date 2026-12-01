@@ -12,7 +12,8 @@ for line (as of commit e8d5d58):
   `make_dsb_with_exception`); `save_compile_key` builds ONE import dict for the
   on-press and on-release compiles, like `compile_service.compile_key`; each compile
   deep-copies it (B2, fixed).
-- `header_editor_compile` mirrors `check_user_header_syntax` (~1268-1290).
+- `header_editor_compile` mirrors `ui_header_editor.HeaderEditor.check` (step 7.8; was
+  `check_user_header_syntax` in `duckypad_config.py`).
 
 The import dict comes from `compile_service.build_import_dict`
 (`{'USE_UH': header lines, 'USE_STDLIB': stdlib lines}`, preprocessed). Tests use the
