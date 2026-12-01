@@ -45,6 +45,7 @@ class SkipReason(Enum):
     UNLISTED_PROFILE = 'profile folder not loaded'
     KEY_NOT_LOADED = 'key file with no key in config.txt'
     UNRECOGNIZED = 'not a file this app reads'
+    UNREADABLE = 'file this app could not read'
 
 
 @dataclass(frozen=True)
@@ -83,6 +84,10 @@ class LoadReport:
     def is_empty(self) -> bool:
         """True when the load skipped nothing."""
         return not self.skipped and not self.lost_lines
+
+    def with_skipped(self, item: SkippedPath) -> 'LoadReport':
+        """A copy that also lists ``item``."""
+        return replace(self, skipped=(*self.skipped, item))
 
     def released_by(self, model_root: str) -> 'LoadReport':
         """A copy without the skipped files that the model tree at ``model_root`` also holds.

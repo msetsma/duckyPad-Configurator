@@ -89,9 +89,8 @@ def select_root_folder(
     # B4 (fixed in data-loss pass): what the load left out stays on the device;
     # the first Save after this load says so once.
     state.skipped_on_load.loaded(loaded.report)
-    # B16: an unreadable user_header.txt keeps the previous header.
-    if loaded.user_header is not None:
-        state.settings.user_header_line_list = loaded.user_header
+    # B16 (fixed): a folder without a readable header loads an empty one.
+    state.settings.user_header_line_list = loaded.user_header
 
     ports.grid.ui_reset()
     ports.grid.update_profile_display()
@@ -222,6 +221,8 @@ def _load_dp20(state: AppState, ports: ConnectPorts, user_selected_dp: DeviceInf
 def _connect_and_load(state: AppState, ports: ConnectPorts) -> bool:
     state.device.device_type = state.device.unknown
     state.device.connection_type = state.device.local_dir
+    # B66 (fixed): a local folder target has no device; a device path sets it below.
+    state.device.info_dict = None
     all_dp_info_list = ports.deps.scan()
     if all_dp_info_list is None:
         return _scan_failed_fallback(state, ports)
