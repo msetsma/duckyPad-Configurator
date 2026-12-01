@@ -10,18 +10,18 @@ Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compi
 |---|---|---|---|
 | 1 | `shared.py:3-4` | `os.environ["SSL_CERT_FILE"] = certifi.where()` | - |
 | 2 | `shared.py:12` | Prints "NOTE TO MYSELF: Don't forget to include latest DSVM compiler! Copy and replace." | - |
-| 3 | 276 | `THIS_VERSION_NUMBER = '4.0.3'` (matches the last changelog entry since B25; was `'4.0.2'`); firmware window `3.0.0`-`3.10.0` for both models | - |
-| 4 | 278-281 | Read `DUCKYPAD_UI_SCALE` (float, default 1), `DUCKYPAD_MS_MOUNTPOINT` (default None), `DUCKYPAD_MS_TIMEOUT` (int, default 20 s) | bad value raises |
-| 5 | 283-290 | `APP_STATE = AppState(device=dp_type(), settings=duck_objs.dp_global_settings(), profiles=[], root_path='', skipped_on_load=load_notice.SkippedOnLoad())` (step 7.5a: one model object instead of the globals `THIS_DUCKYPAD`, `this_global_setting`, `profile_list`, `dp_root_folder_path`, `APP_STATE.skipped_on_load`; the last three were created after `Tk()` before) | - |
-| 6 | 296 | `darkdetect.isDark()` picks 3 theme colours (once; no live switching) | - |
-| 7 | 301-303 | Create the app-data dir, `profile_backups/` and `hid_dump/` (`shared.py:24-27`). `temp_dir/` is **not** created here; it is created later by `unzip_to_own_directory` / `profile_store.write_profile_tree`. `dpds_libs/` is created by step 8 | uncaught |
+| 3 | 277 | `THIS_VERSION_NUMBER = '4.0.3'` (matches the last changelog entry since B25; was `'4.0.2'`); firmware window `3.0.0`-`3.10.0` for both models | - |
+| 4 | 279-282 | Read `DUCKYPAD_UI_SCALE` (float, default 1), `DUCKYPAD_MS_MOUNTPOINT` (default None), `DUCKYPAD_MS_TIMEOUT` (int, default 20 s) | bad value raises |
+| 5 | 284-291 | `APP_STATE = AppState(device=dp_type(), settings=duck_objs.dp_global_settings(), profiles=[], root_path='', skipped_on_load=load_notice.SkippedOnLoad())` (step 7.5a: one model object instead of the globals `THIS_DUCKYPAD`, `this_global_setting`, `profile_list`, `dp_root_folder_path`, `APP_STATE.skipped_on_load`; the last three were created after `Tk()` before) | - |
+| 6 | 297 | `darkdetect.isDark()` picks 3 theme colours (once; no live switching) | - |
+| 7 | 302-304 | Create the app-data dir, `profile_backups/` and `hid_dump/` (`shared.py:24-27`). `temp_dir/` is **not** created here; it is created later by `unzip_to_own_directory` / `profile_store.write_profile_tree`. `dpds_libs/` is created by step 8 | uncaught |
 | 8 | 318 | `ds_stdlib.ensure_dpds_stdlib(ext_lib_path)` writes the built-in fallback stdlib as `dpds_stdlib_<now>.txt` if no `dpds_stdlib*.txt` exists (`ds_stdlib.py:117-127`) | uncaught |
 | 9 | 320 | `ds_stdlib.fetch_update(ext_lib_path, timeout_s=ds_stdlib.STARTUP_FETCH_TIMEOUT_S)`: **blocking `requests.get` (via `http_fetch.requests_get`), timeout 5 s** (was 30 s until step 6, B20; "Fetch Latest" keeps 30 s), skipped if newest cached file < 12 h old (`STDLIB_CHECK_INTERVAL_HOURS`). On a fresh install the fallback file from step 8 is timestamped "now", so the first download happens only 12 h later (or via "Fetch Latest") | network and file errors return `NETWORK_ERROR` / `OTHER_ERROR` and are logged (`ds_stdlib.fetch_update`), result ignored |
 | 10 | 321 | Load newest stdlib into `APP_STATE.settings.stdlib_line_list` | falls back to built-in (`ds_stdlib.py:147-159`) |
-| 11 | 1038-1940 | `Tk()`, title `duckyPad Configurator v4.0.3`, fixed 1070x605 (x scale), widgets placed with `.place()`, editing widgets `DISABLED` (Connect, Backups and the resource links are enabled) | - |
-| 12 | 1789-1790 | `check_update.get_pc_app_update_status('4.0.3')`: GitHub releases API via `urllib.request.urlopen` (`http_fetch.urllib_get`), timeout 2 s (`UPDATE_CHECK_TIMEOUT_S`). Returns `UpdateStatus`; 1 (`UPDATE_AVAILABLE`) -> orange "Update available! Click me!" | network and payload errors logged -> `UNKNOWN` (2) -> "Unknown" |
-| 13 | 1941-1951 | Start 500 ms `repeat_func` timer (live syntax check + header-button colour) | - |
-| 14 | 1954 | `root.mainloop()` | - |
+| 11 | 1034-1924 | `Tk()`, title `duckyPad Configurator v4.0.3`, fixed 1070x605 (x scale), widgets placed with `.place()`, editing widgets `DISABLED` (Connect, Backups and the resource links are enabled) | - |
+| 12 | 1771-1772 | `check_update.get_pc_app_update_status('4.0.3')`: GitHub releases API via `urllib.request.urlopen` (`http_fetch.urllib_get`), timeout 2 s (`UPDATE_CHECK_TIMEOUT_S`). Returns `UpdateStatus`; 1 (`UPDATE_AVAILABLE`) -> orange "Update available! Click me!" | network and payload errors logged -> `UNKNOWN` (2) -> "Unknown" |
+| 13 | 1925-1935 | Start 500 ms `repeat_func` timer (live syntax check + header-button colour) | - |
+| 14 | 1938 | `root.mainloop()` | - |
 
 Nothing is loaded until the user presses **Connect**.
 
@@ -155,14 +155,14 @@ Other editor details not covered above:
 - **Expansion `-`/`+` buttons are created `state=NORMAL`** (2070-2074) and the disable/enable calls are commented out (357-358, 617-618), so module paging works before anything is loaded.
 - **Label rendering** (`update_key_button_appearances`, 708-734): text colour is black or white from luminance `0.299R + 0.587G + 0.114B > 145` (`adapt_color`, 647-650). Encoder labels show only line 1 of the name (728-729). Empty slots show the profile `bg_color` when "Dim Unused Keys" is off, else the system button colour.
 - **"Rotate"** (`rotate_keys_click`, 1424-1432) only toggles `is_landscape` and re-places the 20 switch labels (`place_obsw_buttons_landscape`, 1541, with `ui_layout.landscape_placements` since 7.4: slot 3,7,11,15,19 become the top row, slot 0,4,8,12,16 the bottom row). It does not change slot numbers or files.
-- **Colour defaults**: ticking "Custom Key-down Color" (1380-1389) or "Custom Key Color" (1744-1755) assigns `last_rgb`, the last colour picked anywhere (initially `(238,130,238)`, 251), not the profile colour. The key colour picker opens on the key colour or, if None, the profile `bg_color` (1735).
+- **Colour defaults**: ticking "Custom Key-down Color" (1380-1389) or "Custom Key Color" (1744-1755) assigns `APP_STATE.last_rgb` (step 7.5b; was the global `last_rgb`), the last colour picked anywhere (initially `(238,130,238)`, `app_state.INITIAL_LAST_RGB`), not the profile colour. The key colour picker opens on the key colour or, if None, the profile `bg_color` (1735).
 - **Abort / no-repeat flags** are stored as the Tk `IntVar` value (0/1 `int`, 1763, 1772), not `bool`; `make_final_script` only tests truthiness (`shared.py:74-77`).
 
-## 5. Live syntax check (`check_syntax`, 1749-1776)
+## 5. Live syntax check (`check_syntax`, 1731-1758)
 
 - Triggers: key click, every 500 ms tick of `repeat_func` once 0.75 s have passed since the last script edit, and `force=True` after closing the header editor.
 - Checks only the script currently shown (press or release, per the radio).
-- Skips if the text equals `last_check_syntax_listing`.
+- Skips if the text equals `APP_STATE.editor.last_listing` (step 7.5b; was `last_check_syntax_listing`).
 - Builds a fresh import dict each time (`compile_service.build_import_dict`, 1762), compiles with `make_dsb_no_exception`. If the user header or stdlib itself fails preprocessing, the dict keeps that import's own lines (B53, fixed in step 2): a script that does not import it compiles, and a script that does fails on an import (negative) line number, shown as "Errors in USE_UH".
 - Error: highlights the line yellow and shows the message in red; negative line -> "Errors in USE_UH\nClick \"Edit Headers\" Button.".
 - Differences from the save compile: the live check does **not** prepend `$_ALLOW_ABORT`/`$_DONT_REPEAT`. Both use a fresh import dict for every compile (Save deep-copies it per compile since the B2 fix in step 2).

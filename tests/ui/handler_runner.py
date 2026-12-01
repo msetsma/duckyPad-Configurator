@@ -34,7 +34,7 @@ import sys
 import tkinter
 from collections import deque
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import FrameType, ModuleType, SimpleNamespace, TracebackType
@@ -261,6 +261,19 @@ def _loaded(g: Namespace) -> Observed:
     }
 
 
+def _ui_state(g: Namespace) -> Observed:
+    """The step-7.5b UI fields of ``APP_STATE``, as JSON values."""
+    state = _state(g)
+    return {
+        'selected_key': state.selected_key,
+        'last_rgb': list(state.last_rgb),
+        'drag': [state.drag.source, state.drag.destination],
+        'expansion_page': state.expansion_page,
+        'notices': [state.notices.halfstep_shown, state.notices.onrelease_shown],
+        'editor': [state.editor.last_edit, list(state.editor.last_listing)],
+    }
+
+
 def _key(g: Namespace, profile_index: int, slot: int) -> Any:
     return _state(g).profiles[profile_index].keylist[slot]
 
@@ -297,7 +310,7 @@ def _info(g: Namespace, model: str) -> dict[str, object]:
 
 def step_startup(ctx: Context) -> Observed:
     state = _state(ctx.g)
-    return {**_loaded(ctx.g), 'stdlib_loaded': bool(state.settings.stdlib_line_list)}
+    return {**_loaded(ctx.g), 'stdlib_loaded': bool(state.settings.stdlib_line_list), 'ui': _ui_state(ctx.g)}
 
 
 def step_connect_not_found_cancel(ctx: Context) -> Observed:
@@ -383,12 +396,14 @@ def step_profile_settings(ctx: Context) -> Observed:
     g['bg_color_click'](None)
     profile = _state(g).profiles[0]
     seen: Observed = {'bg_color': profile.bg_color, 'kd_color_before': profile.kd_color}
+    seen['last_rgb_after_bg'] = list(_state(g).last_rgb)
     g['keydown_color_checkbox'].invoke()
     seen['kd_color_unchecked'] = profile.kd_color
     g['keydown_color_checkbox'].invoke()
     seen['kd_color_rechecked'] = profile.kd_color
     g['kd_color_click'](None)
     seen['kd_color_picked'] = profile.kd_color
+    seen['last_rgb_after_kd'] = list(_state(g).last_rgb)
     return seen
 
 
@@ -396,7 +411,7 @@ def step_profile_toggles(ctx: Context) -> Observed:
     """Dim, the two half-step boxes and Rotate, each read back before and after its click."""
     g = ctx.g
     profile = _state(g).profiles[_selected_profile(g)]
-    seen: Observed = {}
+    seen: Observed = {'halfstep_notice_before': _state(g).notices.halfstep_shown}
     for label, checkbox, attribute in (
         ('dim_unused', 'dim_unused_keys_checkbox', 'dim_unused'),
         ('upper_halfstep', 'half_step_upper_checkbox', 'is_upper_re_halfstep'),
@@ -406,6 +421,7 @@ def step_profile_toggles(ctx: Context) -> Observed:
         before = getattr(profile, attribute)
         g[checkbox].invoke()
         seen[label] = [before, getattr(profile, attribute)]
+    seen['halfstep_notice_after'] = _state(g).notices.halfstep_shown
     return seen
 
 
@@ -417,15 +433,24 @@ def step_key_edits(ctx: Context) -> Observed:
     _select_profile(g, 0)
     key_button_list = g['key_button_list']
     g['key_button_click'](key_button_list[0])
-    seen: Observed = {'name_before': _key(g, 0, 0).name}
+    seen: Observed = {'name_before': _key(g, 0, 0).name, 'selected_key': _state(g).selected_key}
     _set_text(g['key_name_textbox'], 'Hello')
     g['key_rename_click']()
     seen['name_after'] = _key(g, 0, 0).name
     ctx.dialogs.answer('askcolor', ((7, 8, 9), '#070809'))
     g['key_color_button_click'](None)
     seen['color_picked'] = _key(g, 0, 0).color
+    seen['last_rgb_after_pick'] = list(_state(g).last_rgb)
     g['custom_key_color_checkbox'].invoke()
     seen['color_unchecked'] = _key(g, 0, 0).color
+    # Re-checking applies the last picked colour; unchecking again leaves the key as it was.
+    g['custom_key_color_checkbox'].invoke()
+    seen['color_rechecked'] = _key(g, 0, 0).color
+    # Clicking a key with its own colour makes that colour the last colour.
+    _state(g).last_rgb = (1, 1, 1)
+    g['key_button_click'](key_button_list[0])
+    seen['last_rgb_after_click'] = list(_state(g).last_rgb)
+    g['custom_key_color_checkbox'].invoke()
     seen['allow_abort_before'] = bool(_key(g, 0, 0).allow_abort)
     g['allow_abort_checkbox'].invoke()
     seen['allow_abort_after'] = bool(_key(g, 0, 0).allow_abort)
@@ -441,15 +466,26 @@ def step_key_scripts(ctx: Context) -> Observed:
     g['key_button_click'](g['key_button_list'][0])
     _set_text(script_box, 'STRING hi')
     g['script_textbox_modified']()
+    edited = _state(g).editor.last_edit > 0
+    onrelease_notice_before = _state(g).notices.onrelease_shown
     g['on_release_rb'].invoke()
     release_box_before = script_box.get('1.0', 'end-1c')
     _set_text(script_box, 'STRING bye')
     g['script_textbox_modified']()
     g['check_syntax'](force=True)
     syntax_text = g['check_syntax_label'].cget('text')
+    checked_listing = list(_state(g).editor.last_listing)
+    # An unforced check of the listing just checked does nothing (the label keeps its text).
+    g['check_syntax_label'].config(text='not rechecked')
+    g['check_syntax']()
+    skipped_same_listing = g['check_syntax_label'].cget('text') == 'not rechecked'
     g['on_press_rb'].invoke()
     key = _key(g, 0, 0)
     return {
+        'edit_time_set': edited,
+        'onrelease_notice': [onrelease_notice_before, _state(g).notices.onrelease_shown],
+        'checked_listing': checked_listing,
+        'skipped_same_listing': skipped_same_listing,
         'script': key.script,
         'script_on_release': key.script_on_release,
         'release_box_before': release_box_before,
@@ -484,9 +520,28 @@ def step_drag_key(ctx: Context) -> Observed:
     )
     seen: Observed = {'slot5_empty_before': _key(g, 0, 5) is None}
     g['button_drag_start'](event)
+    seen['drag_started'] = _ui_state(g)['drag']
     g['button_drag_release'](event)
     moved = _key(g, 0, 5)
     seen.update(slot0_empty=_key(g, 0, 0) is None, slot5_name=moved.name, slot5_index=moved.index)
+    seen.update(drag_released=_ui_state(g)['drag'], selected_after=_state(g).selected_key)
+    return seen
+
+
+def step_expansion_paging(ctx: Context) -> Observed:
+    """Page the expansion modules down (wraps to the last) and up twice; picking a profile goes back to module 1."""
+    g = ctx.g
+    g['key_button_click'](g['key_button_list'][5])
+    pages: list[int] = []
+    labels: list[str] = []
+    seen: Observed = {'selected_before': _state(g).selected_key, 'pages': pages, 'labels': labels}
+    for button in ('exp_page_minus_button', 'exp_page_plus_button', 'exp_page_plus_button'):
+        g[button].invoke()
+        pages.append(_state(g).expansion_page)
+        labels.append(g['current_module_label'].cget('text'))
+    seen['selected_after'] = _state(g).selected_key
+    _select_profile(g, 0)
+    seen['page_after_select'] = _state(g).expansion_page
     return seen
 
 
@@ -592,14 +647,26 @@ def _card_files(card: Path) -> Observed:
 
 
 def step_repeat_func(ctx: Context) -> Observed:
-    root = ctx.g['root']
+    """A tick right after an edit skips the syntax check, one long after it runs it; each re-arms the timer."""
+    g = ctx.g
+    state = _state(g)
+    root = g['root']
+    real_check_syntax = g['check_syntax']
     armed: list[tuple[int, str]] = []
+    calls: list[None] = []
+    checked: list[bool] = []
     root.after = lambda ms, func: armed.append((ms, func.__name__))
+    g['check_syntax'] = lambda: calls.append(None)
     try:
-        ctx.g['repeat_func']()
+        for last_edit in (datetime.now(UTC).timestamp() + 3600, 0.0):
+            state.editor = replace(state.editor, last_edit=last_edit)
+            before = len(calls)
+            g['repeat_func']()
+            checked.append(len(calls) > before)
     finally:
         del root.after
-    return {'rearmed': armed}
+        g['check_syntax'] = real_check_syntax
+    return {'rearmed': armed, 'checked': checked}
 
 
 STEPS: tuple[tuple[str, Step], ...] = (
@@ -616,6 +683,7 @@ STEPS: tuple[tuple[str, Step], ...] = (
     ('key_scripts', step_key_scripts),
     ('key_add_remove', step_key_add_remove),
     ('drag_key', step_drag_key),
+    ('expansion_paging', step_expansion_paging),
     ('stdlib_fetch', step_stdlib_fetch),
     ('export', step_export),
     ('import', step_import),

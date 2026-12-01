@@ -4,6 +4,7 @@ import time
 import copy
 import shutil
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import cast
@@ -20,7 +21,7 @@ import profile_delete_confirm
 import profile_store
 import profile_transfer
 import stale_key_files
-from app_state import AppState
+from app_state import AppState, DragState
 from console_log import console
 import fw_window
 import ui_layout
@@ -313,7 +314,6 @@ MAIN_WINDOW_HEIGHT = scaled_size(605)
 PADDING = scaled_size(10)
 HEIGHT_ROOT_FOLDER_LF = scaled_size(50)
 INVALID_ROOT_FOLDER_STRING = "<---- Press to connect"
-last_rgb = (238,130,238)
 
 ds_stdlib.ensure_dpds_stdlib(ext_lib_path)
 # B20: the automatic fetch gives up after 5 s; "Fetch Latest" keeps 30 s.
@@ -374,7 +374,6 @@ def add_right_click_menu(text_widget):
     text_widget.bind("<Control-Button-1>", show_menu)
 
 def ui_reset():
-    global selected_key
     profile_add_button.config(state=DISABLED)
     profile_remove_button.config(state=DISABLED)
     profile_rename_button.config(state=DISABLED)
@@ -392,7 +391,7 @@ def ui_reset():
     reset_key_button_relief()
     update_key_button_appearances(None)
     key_name_textbox.delete('1.0', 'end')
-    selected_key = None
+    APP_STATE.selected_key = None
     key_color_button.config(background=default_button_color)
     bg_color_button.config(background=default_button_color)
     kd_color_button.config(background=default_button_color)
@@ -716,7 +715,6 @@ def profile_shift_down():
     update_profile_display()
 
 def update_profile_display():
-    global selected_key
     # Variable.set is StringVar.set; a list becomes a Tcl list for the listbox, as before.
     Variable.set(profile_var, [' ' + cast('str', x.name) for x in APP_STATE.profiles])  # update profile listbox
     if len(profile_lstbox.curselection()) <= 0:
@@ -756,7 +754,7 @@ def update_profile_display():
     update_key_button_appearances(index)
     reset_key_button_relief()
     key_name_textbox.delete('1.0', 'end')
-    selected_key = None
+    APP_STATE.selected_key = None
     key_color_button.config(background=default_button_color)
     custom_key_color_checkbox.deselect()
     custom_key_color_checkbox.config(state=DISABLED)
@@ -801,8 +799,7 @@ def dim_unused_keys_click():
     update_profile_display()
 
 def on_profile_lstbox_select(event):
-    global current_selected_expansion_module
-    current_selected_expansion_module = 0
+    APP_STATE.expansion_page = 0
     exp_page_update()
     scripts_lf.place_forget()
     empty_script_label.place(x=scaled_size(800), y=scaled_size(200))
@@ -811,14 +808,13 @@ def on_profile_lstbox_select(event):
     update_profile_display()
 
 def bg_color_click(event):
-    global last_rgb
     selection = profile_lstbox.curselection()
     if len(selection) <= 0:
         return
     result = askcolor(color=APP_STATE.profiles[selection[0]].bg_color, title='Background color for ' + APP_STATE.profiles[selection[0]].name + ' profile')[0]
     if result is None:
         return
-    last_rgb = result
+    APP_STATE.last_rgb = result
     APP_STATE.profiles[selection[0]].bg_color = result
     update_profile_display()
 
@@ -1046,21 +1042,19 @@ def get_correct_script_text(key_obj):
     return ui_text.script_text_for(key_obj, on_release=on_press_release_rb_var.get() == 1)
 
 def key_button_click(button_widget):
-    global last_rgb
-    global selected_key
     if len(profile_lstbox.curselection()) <= 0:
         return
     key_name_textbox.config(state=NORMAL)
     profile_index = profile_lstbox.curselection()[0]
-    selected_key = key_button_list.index(button_widget)
+    APP_STATE.selected_key = key_button_list.index(button_widget)
     reset_key_button_relief()
     this_borderwidth = scaled_size(7)
-    if is_rotary_encoder_button(selected_key) or is_expansion_button(selected_key):
+    if is_rotary_encoder_button(APP_STATE.selected_key) or is_expansion_button(APP_STATE.selected_key):
         this_borderwidth = scaled_size(5)
     button_widget.config(borderwidth=this_borderwidth, relief='sunken')
     key_name_textbox.delete('1.0', 'end')
     on_press_release_rb_var.set(0)
-    thissss_key = APP_STATE.profiles[profile_index].keylist[selected_key]
+    thissss_key = APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key]
     if thissss_key is not None:
         scripts_lf.place(x=scaled_size(750), y=scaled_size(50))
         empty_script_label.place_forget()
@@ -1093,7 +1087,7 @@ def key_button_click(button_widget):
         key_color_button.config(background=default_button_color)
     else:
         custom_key_color_checkbox.select()
-        last_rgb = thissss_key.color
+        APP_STATE.last_rgb = thissss_key.color
         key_color_button.config(background=rgb_to_hex(thissss_key.color))
 
     if thissss_key.allow_abort:
@@ -1107,12 +1101,10 @@ def key_button_click(button_widget):
         dont_repeat_checkbox.deselect()
     check_syntax()
 
-is_halfstep_warning_shown = False
 def halfstep_checkbox_click():
-    global is_halfstep_warning_shown
-    if is_halfstep_warning_shown is False:
+    if APP_STATE.notices.halfstep_shown is False:
         messagebox.showinfo("howdy!", "This doubles the rotary encoder's sensitivity.\n\nOnly for SMOOTH encoders!\n\nLeave unchecked if unsure.")
-        is_halfstep_warning_shown = True
+        APP_STATE.notices = replace(APP_STATE.notices, halfstep_shown=True)
     if len(profile_lstbox.curselection()) <= 0:
         return
     profile_index = profile_lstbox.curselection()[0]
@@ -1350,7 +1342,7 @@ def kd_color_checkbox_click():
     if len(selection) <= 0:
         return
     if kd_color_var.get():
-        APP_STATE.profiles[selection[0]].kd_color = last_rgb
+        APP_STATE.profiles[selection[0]].kd_color = APP_STATE.last_rgb
     else:
         APP_STATE.profiles[selection[0]].kd_color = None
     update_profile_display()
@@ -1380,7 +1372,6 @@ def show_relf():
 show_relf()
 root.update()
 # ------------- Keys frame -------------
-selected_key = None
 
 keys_lf = LabelFrame(root, text="Onboard Switches", width=scaled_size(300), height=scaled_size(330))
 keys_lf.place(x=profiles_lf.winfo_x() + profiles_lf.winfo_width() + PADDING, y=profiles_lf.winfo_y())
@@ -1393,7 +1384,7 @@ def rotate_keys_click():
     APP_STATE.profiles[selection[0]].is_landscape = bool(is_in_landscape_var.get())
     update_key_button_appearances(selection[0])
     if(is_key_selected()):
-        key_button_click(key_button_list[selected_key])
+        key_button_click(selected_key_button())
 
 is_in_landscape_var = IntVar()
 rotate_keys_checkbox = Checkbutton(keys_lf, text="Rotate", variable=is_in_landscape_var, command=rotate_keys_click, state=DISABLED)
@@ -1413,33 +1404,28 @@ def search_button(rootx, rooty):
             return index
     return None
 
-drag_source_button_index = None
-drag_destination_button_index = None
 def button_drag_start(event):
-    global drag_source_button_index
-    global drag_destination_button_index
     if len(profile_lstbox.curselection()) <= 0:
         return
     profile_index = profile_lstbox.curselection()[0]
-    drag_source_button_index = key_button_list.index(event.widget)
+    source = key_button_list.index(event.widget)
     # if empty button
-    if APP_STATE.profiles[profile_index].keylist[drag_source_button_index] is None:
-        drag_source_button_index = None
-        drag_destination_button_index = None
+    if APP_STATE.profiles[profile_index].keylist[source] is None:
+        APP_STATE.drag = DragState()
         return
-    drag_destination_button_index = search_button(event.x_root, event.y_root)
-    if drag_source_button_index == drag_destination_button_index:
-        drag_source_button_index = None
-        drag_destination_button_index = None
+    destination = search_button(event.x_root, event.y_root)
+    if source == destination:
+        APP_STATE.drag = DragState()
         return
+    APP_STATE.drag = DragState(source=source, destination=destination)
     reset_key_button_relief()
     event.widget.config(borderwidth=7, relief='sunken')
 
-    if drag_source_button_index is not None and drag_destination_button_index is not None and drag_destination_button_index != drag_source_button_index:
+    if destination is not None:
         move_here_text = "move\nhere"
-        if is_rotary_encoder_button(drag_destination_button_index) or is_expansion_button(drag_destination_button_index):
+        if is_rotary_encoder_button(destination) or is_expansion_button(destination):
             move_here_text = "move"
-        key_button_list[drag_destination_button_index].config(text=move_here_text, background='white', foreground='black', borderwidth=4)
+        key_button_list[destination].config(text=move_here_text, background='white', foreground='black', borderwidth=4)
     else:
         update_key_button_appearances(profile_index)
 
@@ -1452,28 +1438,25 @@ def update_keylist_index():
             item.index = index + 1
 
 def button_drag_release(event):
-    global drag_source_button_index
-    global drag_destination_button_index
     if len(profile_lstbox.curselection()) <= 0:
         return
-    if drag_source_button_index == drag_destination_button_index:
+    # The handlers called below never change APP_STATE.drag, so one read is enough.
+    drag = APP_STATE.drag
+    if drag.source == drag.destination:
         return
-    # print('source:', drag_source_button_index)
-    # print('destination:', drag_destination_button_index)
-    # print('------')
     profile_index = profile_lstbox.curselection()[0]
     update_key_button_appearances(profile_index)
     reset_key_button_relief()
-    if drag_source_button_index is not None and drag_destination_button_index is not None:
-        APP_STATE.profiles[profile_index].keylist[drag_destination_button_index], APP_STATE.profiles[profile_index].keylist[drag_source_button_index] = APP_STATE.profiles[profile_index].keylist[drag_source_button_index], APP_STATE.profiles[profile_index].keylist[drag_destination_button_index]
+    if drag.source is not None and drag.destination is not None:
+        keylist = APP_STATE.profiles[profile_index].keylist
+        keylist[drag.destination], keylist[drag.source] = keylist[drag.source], keylist[drag.destination]
         update_profile_display()
         update_keylist_index()
-    if drag_source_button_index is not None and drag_destination_button_index is None:
-        key_button_click(key_button_list[drag_source_button_index])
-    if drag_destination_button_index is not None:
-        key_button_click(key_button_list[drag_destination_button_index])
-    drag_source_button_index = None
-    drag_destination_button_index = None
+    if drag.source is not None and drag.destination is None:
+        key_button_click(key_button_list[drag.source])
+    if drag.destination is not None:
+        key_button_click(key_button_list[drag.destination])
+    APP_STATE.drag = DragState()
 
 PORTRAIT_PLACEMENTS = ui_layout.portrait_placements(UI_SCALE)
 LANDSCAPE_PLACEMENTS = ui_layout.landscape_placements(UI_SCALE)  # B42: key size not scaled
@@ -1579,25 +1562,25 @@ def key_rename_click():
     keyname_line1, keyname_line2 = ui_text.clean_key_name_2lines(key_name_textbox.get('1.0', END))
     if len(keyname_line1) == 0:
         return
-    if APP_STATE.profiles[profile_index].keylist[selected_key] is not None:
-        APP_STATE.profiles[profile_index].keylist[selected_key].name = keyname_line1
-        APP_STATE.profiles[profile_index].keylist[selected_key].name_line2 = keyname_line2
+    if APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key] is not None:
+        APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].name = keyname_line1
+        APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].name_line2 = keyname_line2
     else:
         new_key = duck_objs.dp_key()
         new_key.name = keyname_line1
         new_key.name_line2 = keyname_line2
-        APP_STATE.profiles[profile_index].keylist[selected_key] = new_key
+        APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key] = new_key
         update_keylist_index()
-        key_button_click(key_button_list[selected_key])
+        key_button_click(selected_key_button())
     update_key_button_appearances(profile_index)
     
 def key_remove_click():
     if is_key_selected() == False:
         return
     profile_index = profile_lstbox.curselection()[0]
-    APP_STATE.profiles[profile_index].keylist[selected_key] = None
+    APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key] = None
     update_key_button_appearances(profile_index)
-    key_button_click(key_button_list[selected_key])
+    key_button_click(selected_key_button())
 
 key_remove_button = Button(name_editor_lf, text="Remove\nKey", command=key_remove_click, state=DISABLED, fg="red")
 key_remove_button.place(x=scaled_size(200), y=scaled_size(5), width=scaled_size(80), height=scaled_size(40))
@@ -1605,56 +1588,61 @@ key_remove_button.place(x=scaled_size(200), y=scaled_size(5), width=scaled_size(
 def is_key_selected():
     if len(profile_lstbox.curselection()) <= 0:
         return False
-    if selected_key is None:
-        return False
-    return True
+    return APP_STATE.selected_key is not None
+
+def selected_key_button() -> Label:
+    """The slot widget of the selected key; callers check ``is_key_selected()`` first."""
+    key = APP_STATE.selected_key
+    if key is None:
+        # Before step 7.5b, key_button_list[None] raised TypeError here.
+        raise TypeError('no key is selected')
+    return key_button_list[key]
 
 def key_color_button_click(event):
-    global last_rgb
     if is_key_selected() == False:
         return
     profile_index = profile_lstbox.curselection()[0]
-    if APP_STATE.profiles[profile_index].keylist[selected_key] is not None:
+    if APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key] is not None:
         # Color picker should have an initial colour set in colour picker
-        initial_color = APP_STATE.profiles[profile_index].keylist[selected_key].color if APP_STATE.profiles[profile_index].keylist[selected_key].color is not None else APP_STATE.profiles[profile_index].bg_color
-        result = askcolor(color=initial_color, title='Key color for ' + APP_STATE.profiles[profile_index].keylist[selected_key].name)[0]
+        initial_color = APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].color if APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].color is not None else APP_STATE.profiles[profile_index].bg_color
+        result = askcolor(color=initial_color, title='Key color for ' + APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].name)[0]
         if result is None:
             return
-        last_rgb = result
-        APP_STATE.profiles[profile_index].keylist[selected_key].color = result
+        APP_STATE.last_rgb = result
+        APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].color = result
     update_key_button_appearances(profile_index)
-    key_button_click(key_button_list[selected_key])
+    key_button_click(selected_key_button())
 
 def custom_key_color_click():
     if is_key_selected() == False:
         return
     profile_index = profile_lstbox.curselection()[0]
-    if APP_STATE.profiles[profile_index].keylist[selected_key] is None:
+    if APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key] is None:
         return
     if key_color_type_var.get():
-        APP_STATE.profiles[profile_index].keylist[selected_key].color = last_rgb
+        APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].color = APP_STATE.last_rgb
     else:
-        APP_STATE.profiles[profile_index].keylist[selected_key].color = None
+        APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].color = None
     update_key_button_appearances(profile_index)
-    key_button_click(key_button_list[selected_key])
+    key_button_click(selected_key_button())
 
 def allow_abort_click():
     if is_key_selected() == False:
         return
     profile_index = profile_lstbox.curselection()[0]
-    if APP_STATE.profiles[profile_index].keylist[selected_key] is None:
+    if APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key] is None:
         return
-    APP_STATE.profiles[profile_index].keylist[selected_key].allow_abort = allow_abort_var.get()
-    console.info('%s', APP_STATE.profiles[profile_index].keylist[selected_key].allow_abort)
+    APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].allow_abort = allow_abort_var.get()
+    console.info('%s', APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].allow_abort)
 
 def dont_repeat_click():
     if is_key_selected() == False:
         return
     profile_index = profile_lstbox.curselection()[0]
-    if APP_STATE.profiles[profile_index].keylist[selected_key] is None:
+    if APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key] is None:
         return
-    APP_STATE.profiles[profile_index].keylist[selected_key].dont_repeat = dont_repeat_var.get()
-    console.info('%s', APP_STATE.profiles[profile_index].keylist[selected_key].dont_repeat)
+    APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].dont_repeat = dont_repeat_var.get()
+    console.info('%s', APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].dont_repeat)
 
 key_color_type_var = IntVar()
 custom_key_color_checkbox = Checkbutton(name_editor_lf, text="Custom Key Color", variable=key_color_type_var, command=custom_key_color_click, state=DISABLED)
@@ -1680,14 +1668,12 @@ root.update()
 script_instruction.place(x=scaled_size(85), y=0)
 script_instruction.bind("<Button-1>", script_instruction_click)
 
-last_textbox_edit = 0
 def script_textbox_modified():
-    global last_textbox_edit
     if is_key_selected() == False:
         return
-    last_textbox_edit = time.time()
+    APP_STATE.editor = replace(APP_STATE.editor, last_edit=time.time())
     profile_index = profile_lstbox.curselection()[0]
-    thissss_key = APP_STATE.profiles[profile_index].keylist[selected_key]
+    thissss_key = APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key]
     if thissss_key is None:
         return
     if len(thissss_key.script_on_release) > 1:
@@ -1718,25 +1704,23 @@ add_right_click_menu(script_textbox)
 
 def on_press_rb_click():
     profile_index = profile_lstbox.curselection()[0]
-    if APP_STATE.profiles[profile_index].keylist[selected_key] is None:
+    if APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key] is None:
         return
     script_textbox.delete(1.0, 'end')
     # script_textbox.tag_remove("error", '1.0', 'end')
-    script_textbox.insert(1.0, APP_STATE.profiles[profile_index].keylist[selected_key].script.lstrip(' \t').rstrip('\r\n'))
+    script_textbox.insert(1.0, APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].script.lstrip(' \t').rstrip('\r\n'))
 
-is_onrelease_warning_shown = 0
 
 def on_release_rb_click():
-    global is_onrelease_warning_shown
     profile_index = profile_lstbox.curselection()[0]
-    if APP_STATE.profiles[profile_index].keylist[selected_key] is None:
+    if APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key] is None:
         return
-    if is_onrelease_warning_shown == 0:
+    if APP_STATE.notices.onrelease_shown is False:
         messagebox.showinfo("howdy!", "For advanced users only!\n\nLeave blank if unsure\n\nRead guide for more info")
-        is_onrelease_warning_shown = 1
+        APP_STATE.notices = replace(APP_STATE.notices, onrelease_shown=True)
     script_textbox.delete(1.0, 'end')
     # script_textbox.tag_remove("error", '1.0', 'end')
-    script_textbox.insert(1.0, APP_STATE.profiles[profile_index].keylist[selected_key].script_on_release.lstrip(' \t').rstrip('\r\n'))
+    script_textbox.insert(1.0, APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].script_on_release.lstrip(' \t').rstrip('\r\n'))
 
 on_press_rb = Radiobutton(scripts_lf, text="On Press", variable=on_press_release_rb_var, value=0, command=on_press_rb_click)
 on_press_rb.place(x=scaled_size(50), y=scaled_size(20))
@@ -1744,22 +1728,20 @@ on_release_rb = Radiobutton(scripts_lf, text="On Release", variable=on_press_rel
 on_release_rb.place(x=scaled_size(150), y=scaled_size(20))
 root.update()
 
-last_check_syntax_listing = []
 def check_syntax(force=False):
-    global last_check_syntax_listing
     if is_key_selected() == False:
         return
     profile_index = profile_lstbox.curselection()[0]
-    if APP_STATE.profiles[profile_index].keylist[selected_key] is None:
+    if APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key] is None:
         return
-    program_listing = APP_STATE.profiles[profile_index].keylist[selected_key].script.split('\n')
+    program_listing = APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].script.split('\n')
     if on_press_release_rb_var.get() == 1:
-        program_listing = APP_STATE.profiles[profile_index].keylist[selected_key].script_on_release.split('\n')
-    if force is False and program_listing == last_check_syntax_listing:
+        program_listing = APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].script_on_release.split('\n')
+    if force is False and tuple(program_listing) == APP_STATE.editor.last_listing:
         # print("check_syntax: same")
         return
     import_to_lineobj_dict = compile_service.build_import_dict(APP_STATE.settings)
-    last_check_syntax_listing = program_listing.copy()
+    APP_STATE.editor = replace(APP_STATE.editor, last_listing=tuple(program_listing))
     ds_line_obj_list = make_list_of_ds_line_obj_from_str_listing(program_listing)
     comp_result = dsvm_make_bytecode.make_dsb_no_exception(ds_line_obj_list, import_name_to_line_obj_dict=import_to_lineobj_dict)
     script_textbox.tag_remove("error", '1.0', 'end')
@@ -1860,8 +1842,11 @@ RESOURCE_LINKS = {
     'troubleshooting': open_duckypad_troubleshooting_url,
     'tindie': open_tindie_store,
 }
-for resource in ui_layout.resource_buttons(UI_SCALE):
-    place_at(Button(resources_lf, text=resource.text, command=RESOURCE_LINKS[resource.key]), resource.place)
+def build_resource_buttons() -> None:
+    for resource in ui_layout.resource_buttons(UI_SCALE):
+        place_at(Button(resources_lf, text=resource.text, command=RESOURCE_LINKS[resource.key]), resource.place)
+
+build_resource_buttons()
 
 profile_import_button = Button(profiles_lf, text="Import", command=import_profile_click, state=DISABLED)
 profile_import_button.place(x=PADDING * 2, y=BUTTON_Y_POS + BUTTON_HEIGHT + int(PADDING/2), width=scaled_size(70), height=BUTTON_HEIGHT)
@@ -1875,10 +1860,9 @@ root.update()
 
 # ------------- Expansion frame ------------
 
-current_selected_expansion_module = 0
 
 def exp_page_update():
-    current_module_label.config(text=f"Module {current_selected_expansion_module+1}")
+    current_module_label.config(text=f'Module {APP_STATE.expansion_page + 1}')
     for index,item in enumerate(key_button_list):
         if is_expansion_button(index):
             item.place(x=scaled_size(999), y=scaled_size(999)) # place_forget doesnt seem to work
@@ -1886,7 +1870,7 @@ def exp_page_update():
             item.config(borderwidth=1)
             root.update()
 
-    this_module_start = EXP_BUTTON_START + current_selected_expansion_module * CHANNELS_PER_EXPANSION_MODULE
+    this_module_start = EXP_BUTTON_START + APP_STATE.expansion_page * CHANNELS_PER_EXPANSION_MODULE
     for channel, spot in enumerate(EXPANSION_PLACEMENTS):
         place_at(key_button_list[this_module_start + channel], spot)
     scripts_lf.place_forget()
@@ -1901,13 +1885,11 @@ def exp_page_update():
     root.update()
 
 def exp_page_plus_button_click():
-    global current_selected_expansion_module
-    current_selected_expansion_module = (current_selected_expansion_module + 1) % MAX_EXPANSION_MODULE_COUNT
+    APP_STATE.expansion_page = (APP_STATE.expansion_page + 1) % MAX_EXPANSION_MODULE_COUNT
     exp_page_update()
 
 def exp_page_minus_button_click():
-    global current_selected_expansion_module
-    current_selected_expansion_module = (current_selected_expansion_module - 1) % MAX_EXPANSION_MODULE_COUNT
+    APP_STATE.expansion_page = (APP_STATE.expansion_page - 1) % MAX_EXPANSION_MODULE_COUNT
     exp_page_update()
 
 expansion_lf = LabelFrame(root, text="Expansion Modules", width=scaled_size(150), height=scaled_size(263))
@@ -1925,21 +1907,23 @@ current_module_label.place(x=scaled_size(45), y=scaled_size(0))
 
 root.update()
 
-for caption in ui_layout.expansion_captions(UI_SCALE):
-    place_at(Label(master=expansion_lf, text=caption.text), caption.place)
+def build_expansion_captions() -> None:
+    for caption in ui_layout.expansion_captions(UI_SCALE):
+        place_at(Label(master=expansion_lf, text=caption.text), caption.place)
+
+build_expansion_captions()
 
 # expansion module buttons
 key_button_list.extend(make_slot_label(expansion_lf, SLOT_HANDLERS) for _ in SLOT_ORDER.expansion)
 check_slot_count(SLOT_ORDER.expansion)
 
-current_selected_expansion_module = 0
 exp_page_update()
 root.update()
 
 # --------------------
 
 def repeat_func():
-    if time.time() - last_textbox_edit >= 0.75:
+    if time.time() - APP_STATE.editor.last_edit >= 0.75:
         check_syntax()
     update_header_button_color(edit_header_button, APP_STATE.settings)
     root.after(500, repeat_func)
