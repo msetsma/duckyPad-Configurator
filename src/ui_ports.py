@@ -5,8 +5,10 @@ state (``app_state.AppState``) and one ``ConnectPorts`` record. Step 7.7 did the
 same for Save, import and the export's temp save (``save_flow`` over
 ``SavePorts``) and for the firmware gate (``fw_gate`` over ``FwGatePorts``).
 Step 7.9b added the profile-list edits (``profile_list_flow`` over
-``ProfileListPorts``). The GUI (``duckypad_config.connect_ports``,
-``save_ports``, ``fw_gate_ports``, ``profile_list_ports``) builds
+``ProfileListPorts``), step 7.9c the script editor (``script_editor_flow`` over
+``ScriptEditorPorts``). The GUI (``duckypad_config.connect_ports``,
+``save_ports``, ``fw_gate_ports``, ``profile_list_ports``,
+``script_editor_ports``) builds
 each record from its widgets, Tk dialogs and device modules on every click;
 tests pass fakes. Nothing here imports Tk.
 """
@@ -33,9 +35,12 @@ __all__ = [
     'ProfileDialogs',
     'ProfileListPorts',
     'ProfileListView',
+    'ProfileSelection',
     'SaveDeps',
     'SaveDialogs',
     'SavePorts',
+    'ScriptEditorPorts',
+    'ScriptEditorView',
     'StatusLine',
     'UpdateLabelView',
 ]
@@ -269,3 +274,53 @@ class ProfileListPorts:
     dialogs: ProfileDialogs
     refresh: Callable[[], object]
     clear_keys: Callable[[], object]
+
+
+class ProfileSelection(Protocol):
+    """The profile list's selected rows, all the script editor reads of it (``ProfileListView`` has it too)."""
+
+    def selection(self) -> tuple[int, ...]:
+        """The selected rows (Tk: ``curselection``); empty when none is selected."""
+        ...
+
+
+class ScriptEditorView(Protocol):
+    """The Scripts frame as the script-editor flow sees it: the tab, the script box and the syntax label."""
+
+    def on_release(self) -> bool:
+        """Whether the On Release tab is chosen (the radios' variable is 1)."""
+        ...
+
+    def text(self) -> str:
+        """The script box's whole text; Tk always ends it with one extra line break."""
+        ...
+
+    def show_text(self, text: str) -> None:
+        """Clear the script box, then insert ``text`` at its start."""
+        ...
+
+    def mark_release_tab(self, *, has_script: bool) -> None:
+        """Colour the On Release tab: the success colour when the key has a release script, the text colour if not."""
+        ...
+
+    def clear_error(self) -> None:
+        """Remove the error highlight from every line of the script box."""
+        ...
+
+    def highlight_error(self, line: int) -> None:
+        """Highlight script line ``line`` (counted from 1) as the error."""
+        ...
+
+    def show_status(self, text: str, *, ok: bool) -> None:
+        """Show the syntax check's text under the box: the success colour when ``ok``, red if not."""
+        ...
+
+
+@dataclass(frozen=True)
+class ScriptEditorPorts:
+    """Everything the script editor talks to besides the session state."""
+
+    view: ScriptEditorView
+    profiles: ProfileSelection
+    show_info: Callable[[str, str], object]
+    clock: Callable[[], float]

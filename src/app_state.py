@@ -12,6 +12,7 @@ edited or checked. The grouped UI fields are frozen records that a handler
 replaces (``dataclasses.replace``) instead of changing.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from duck_objs import dp_global_settings, dp_profile
@@ -20,7 +21,7 @@ from load_notice import SkippedOnLoad
 from profile_codec import Rgb
 
 
-__all__ = ['INITIAL_LAST_RGB', 'AppState', 'DragState', 'EditorState', 'Notices']
+__all__ = ['INITIAL_LAST_RGB', 'AppState', 'DragState', 'EditorState', 'Notices', 'has_selected_key']
 
 # The colour the "custom colour" checkboxes use before the user picks any colour.
 INITIAL_LAST_RGB: Rgb = (238, 130, 238)
@@ -90,3 +91,15 @@ class AppState:
         self.expansion_page = 0
         self.notices = Notices()
         self.editor = EditorState()
+
+
+def has_selected_key(state: AppState, profile_selection: Sequence[int]) -> bool:
+    """A profile row is selected and a key slot is chosen: the guard of the key and script handlers.
+
+    ``profile_selection`` is the profile list's selection (Tk: ``curselection()``).
+    The one rule behind ``duckypad_config.is_key_selected`` and ``script_editor_flow``
+    (step 7.9c).
+    """
+    if len(profile_selection) <= 0:
+        return False
+    return state.selected_key is not None

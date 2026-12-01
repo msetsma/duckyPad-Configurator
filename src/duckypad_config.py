@@ -2,36 +2,43 @@ import os
 import sys
 import time
 from collections.abc import Sequence
-from dataclasses import replace
 from functools import partial
 from datetime import datetime
 from typing import cast
 import duck_objs
 import check_update
 import file_sync
-import compile_service
 import connect_flow
 import fw_gate
 import save_flow
-import syntax_check
 import load_notice
 import profile_list_flow
+import script_editor_flow
 import profile_transfer
-from app_state import AppState, DragState
+from app_state import AppState, DragState, has_selected_key
 from console_log import console
 import ui_dashboard
 import ui_dialogs
 import ui_header_editor
 import ui_layout
 import ui_profiles
+import ui_script_editor
 import ui_text
 from app_config import AppConfig, scale_px
 from ui_dashboard import TkStatusLine, TkUpdateLabel
 from ui_layout import SLOT_ORDER
-from ui_ports import ConnectDeps, ConnectPorts, DeviceInfo, FwGatePorts, ProfileListPorts, SaveDeps, SavePorts
+from ui_ports import (
+    ConnectDeps,
+    ConnectPorts,
+    DeviceInfo,
+    FwGatePorts,
+    ProfileListPorts,
+    SaveDeps,
+    SavePorts,
+    ScriptEditorPorts,
+)
 from ui_theme import Theme
-from ui_widgets import add_right_click_menu, make_slot_label, place_at
-from script_text import is_blank_script
+from ui_widgets import make_slot_label, place_at
 from hid_common import dp_type, duckypad_sync_rtc
 from shared import (
     CHANNELS_PER_EXPANSION_MODULE,
@@ -41,7 +48,6 @@ from shared import (
     app_save_path,
     app_update_click,
     backup_path,
-    edit_header_button_name,
     ensure_dir,
     ext_lib_path,
     hid_dump_path,
@@ -71,7 +77,6 @@ from tkinter import (
     IntVar,
     Label,
     LabelFrame,
-    Radiobutton,
     TclError,
     Text,
     Tk,
@@ -84,7 +89,6 @@ from tkinter import messagebox
 import subprocess
 import hid_op
 import dp20_dumpsd
-from tkinter import font
 import ds_stdlib
 import darkdetect
 
@@ -528,6 +532,16 @@ def profile_list_ports() -> ProfileListPorts:
         dialogs=ui_profiles.TkProfileDialogs(profiles_lf, simpledialog.askstring, askcolor, messagebox.showinfo),
         refresh=update_profile_display,
         clear_keys=clear_key_grid,
+    )
+
+
+def script_editor_ports() -> ScriptEditorPorts:
+    """The script editor's ports, built on every call like ``connect_ports`` (``messagebox`` looked up now)."""
+    return ScriptEditorPorts(
+        view=ui_script_editor.TkScriptEditorView(SCRIPT_EDITOR, THEME),
+        profiles=ui_profiles.TkProfileListView(PROFILES),
+        show_info=messagebox.showinfo,
+        clock=time.time,
     )
 
 
@@ -1053,10 +1067,10 @@ def key_remove_click():
 key_remove_button = Button(name_editor_lf, text="Remove\nKey", command=key_remove_click, state=DISABLED, fg="red")
 key_remove_button.place(x=scaled_size(200), y=scaled_size(5), width=scaled_size(80), height=scaled_size(40))
 
-def is_key_selected():
-    if len(profile_lstbox.curselection()) <= 0:
-        return False
-    return APP_STATE.selected_key is not None
+def is_key_selected() -> bool:
+    """A profile row and a key slot are selected (``app_state.has_selected_key``, shared with script_editor_flow)."""
+    selection = profile_lstbox.curselection()
+    return has_selected_key(APP_STATE, selection)
 
 def selected_key_button() -> Label:
     """The slot widget of the selected key; callers check ``is_key_selected()`` first."""
@@ -1129,100 +1143,43 @@ key_color_button.place(x=scaled_size(150), y=scaled_size(57), width=scaled_size(
 key_color_button.bind("<Button-1>", key_color_button_click)
 root.update()
 # ------------- Scripts frame -------------
-scripts_lf = LabelFrame(root, text="Scripts", width=scaled_size(310), height=scaled_size(473))
+# Step 7.9c: built by ui_script_editor; the handlers are one-line wrappers over script_editor_flow.
+def script_textbox_modified() -> None:
+    """The script box changed: ``script_editor_flow.store_edit``."""
+    script_editor_flow.store_edit(APP_STATE, script_editor_ports())
 
-script_instruction = Label(master=scripts_lf, text="duckyScript Instructions", fg=color_blue_both_light_and_dark_mode, cursor="hand2")
-root.update()
-script_instruction.place(x=scaled_size(85), y=0)
-script_instruction.bind("<Button-1>", script_instruction_click)
-
-def script_textbox_modified():
-    if is_key_selected() == False:
-        return
-    APP_STATE.editor = replace(APP_STATE.editor, last_edit=time.time())
-    profile_index = profile_lstbox.curselection()[0]
-    thissss_key = APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key]
-    if thissss_key is None:
-        return
-    if len(thissss_key.script_on_release) > 1:
-        on_release_rb.configure(fg=color_green_both_light_and_dark_mode)
-    else:
-        on_release_rb.configure(fg=text_color_both_light_and_dark_mode)
-    current_text = script_textbox.get(1.0, END).lstrip(" \t")
-    if on_press_release_rb_var.get():
-        # B48: a blank release box (Tk always adds a "\n") stores "", not "\n".
-        thissss_key.script_on_release = '' if is_blank_script(current_text) else current_text
-    else:
-        thissss_key.script = current_text
-    
-def script_textbox_event(event):
+def script_textbox_event(event: object) -> None:
+    """The box's ``<<Modified>>``: store the edit, then clear Tk's modified flag so the next edit fires again."""
+    del event
     script_textbox_modified()
-    script_textbox.tk.call(script_textbox._w, 'edit', 'modified', 0)
+    script_textbox.edit_modified(False)
 
-script_box_font = THEME.monospace_font
-char_width = font.Font(font=script_box_font).measure("0")
-script_textbox = Text(scripts_lf, relief='solid', font=script_box_font, borderwidth=1, padx=2, pady=2, spacing3=5, wrap="word", undo=True)
-script_textbox.configure(font=script_box_font, tabs=(char_width * 2))
-script_textbox.place(x=PADDING, y=scaled_size(50), width=scaled_size(285), height=scaled_size(360))
-root.update()
-script_textbox.bind("<<Modified>>", script_textbox_event)
-script_textbox.tag_configure("error", background="#ffff00")
+def on_press_rb_click() -> None:
+    """The On Press tab: ``script_editor_flow.show_press_script``."""
+    script_editor_flow.show_press_script(APP_STATE, script_editor_ports())
 
-add_right_click_menu(script_textbox)
+def on_release_rb_click() -> None:
+    """The On Release tab: ``script_editor_flow.show_release_script``."""
+    script_editor_flow.show_release_script(APP_STATE, script_editor_ports())
 
-def on_press_rb_click():
-    profile_index = profile_lstbox.curselection()[0]
-    if APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key] is None:
-        return
-    script_textbox.delete(1.0, 'end')
-    # script_textbox.tag_remove("error", '1.0', 'end')
-    script_textbox.insert(1.0, APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].script.lstrip(' \t').rstrip('\r\n'))
+def check_syntax(*, force: bool = False) -> None:
+    """The live syntax check (``repeat_func``, a key click, the header window): ``script_editor_flow.check_syntax``."""
+    script_editor_flow.check_syntax(APP_STATE, script_editor_ports(), force=force)
 
-
-def on_release_rb_click():
-    profile_index = profile_lstbox.curselection()[0]
-    if APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key] is None:
-        return
-    if APP_STATE.notices.onrelease_shown is False:
-        messagebox.showinfo("howdy!", "For advanced users only!\n\nLeave blank if unsure\n\nRead guide for more info")
-        APP_STATE.notices = replace(APP_STATE.notices, onrelease_shown=True)
-    script_textbox.delete(1.0, 'end')
-    # script_textbox.tag_remove("error", '1.0', 'end')
-    script_textbox.insert(1.0, APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].script_on_release.lstrip(' \t').rstrip('\r\n'))
-
-on_press_rb = Radiobutton(scripts_lf, text="On Press", variable=on_press_release_rb_var, value=0, command=on_press_rb_click)
-on_press_rb.place(x=scaled_size(50), y=scaled_size(20))
-on_release_rb = Radiobutton(scripts_lf, text="On Release", variable=on_press_release_rb_var, value=1, command=on_release_rb_click)
-on_release_rb.place(x=scaled_size(150), y=scaled_size(20))
-root.update()
-
-def check_syntax(force=False):
-    if is_key_selected() == False:
-        return
-    profile_index = profile_lstbox.curselection()[0]
-    if APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key] is None:
-        return
-    program_listing = APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].script.split('\n')
-    if on_press_release_rb_var.get() == 1:
-        program_listing = APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].script_on_release.split('\n')
-    if force is False and tuple(program_listing) == APP_STATE.editor.last_listing:
-        # print("check_syntax: same")
-        return
-    import_to_lineobj_dict = compile_service.build_import_dict(APP_STATE.settings)
-    APP_STATE.editor = replace(APP_STATE.editor, last_listing=tuple(program_listing))
-    comp_result = syntax_check.check_listing(program_listing, import_to_lineobj_dict)
-    report = syntax_check.syntax_report(comp_result, edit_header_button_name)
-    script_textbox.tag_remove("error", '1.0', 'end')
-    if report.is_ok:
-        check_syntax_label.config(text=report.text, fg=color_green_both_light_and_dark_mode)
-        return
-    if report.highlight_line is not None:
-        script_textbox.tag_add('error', f'{report.highlight_line}.0', f'{report.highlight_line}.0 lineend')
-    check_syntax_label.config(text=report.text, fg='red')
-
-check_syntax_label = Label(scripts_lf, text="")
-check_syntax_label.place(x=scaled_size(10), y=scaled_size(417))
-root.update()
+SCRIPT_EDITOR_CALLBACKS = ui_script_editor.ScriptEditorCallbacks(
+    instructions=script_instruction_click,
+    modified=script_textbox_event,
+    press=on_press_rb_click,
+    release=on_release_rb_click,
+)
+SCRIPT_EDITOR = ui_script_editor.build_script_editor(
+    root, UI_SCALE, THEME, on_press_release_rb_var, SCRIPT_EDITOR_CALLBACKS
+)
+scripts_lf = SCRIPT_EDITOR.frame
+script_instruction = SCRIPT_EDITOR.instructions
+script_textbox = SCRIPT_EDITOR.textbox
+on_release_rb = SCRIPT_EDITOR.release_tab
+check_syntax_label = SCRIPT_EDITOR.status
 
 def show_app_update(label: Label) -> None:
     """The startup app-update check (a network call) and its label; ``build_footer`` calls it once."""

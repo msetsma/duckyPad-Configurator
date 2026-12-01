@@ -10,7 +10,8 @@ the real ``hid_op``, ``file_sync``, ``dp20_dumpsd`` and ``check_update``. No
 port is called: the runner only compares what ``connect_ports``,
 ``save_ports``, ``fw_gate_ports`` and (step 7.8)
 ``msc_wait`` and ``header_editor_deps`` (and, step 7.9a, ``DASHBOARD_CALLBACKS``;
-step 7.9b, ``profile_list_ports``, ``PROFILES_CALLBACKS`` and ``TRANSFER_CALLBACKS``)
+step 7.9b, ``profile_list_ports``, ``PROFILES_CALLBACKS`` and ``TRANSFER_CALLBACKS``;
+step 7.9c, ``script_editor_ports`` and ``SCRIPT_EDITOR_CALLBACKS``)
 put in each field, so no step can reach a device. Since step 7.7 these builders are the only place the real callables
 are wired in (the flow tests use fakes), so a swapped or stubbed field fails
 here.
@@ -204,6 +205,40 @@ def _transfer_callbacks(g: dict[str, Any]) -> Checks:
     }
 
 
+def _script_editor_ports(g: dict[str, Any]) -> Checks:
+    """Step 7.9c: the script editor's ports, with ``messagebox.showinfo`` looked up per call.
+
+    ``tab`` checks that the variable the flow reads (through the view) is the one
+    ``key_button_click`` and ``get_correct_script_text`` read.
+    """
+    ports = g['script_editor_ports']()
+    view = ports.view
+    profiles = ports.profiles
+    return {
+        'view': type(view) is g['ui_script_editor'].TkScriptEditorView,
+        'editor': view.editor is g['SCRIPT_EDITOR'],
+        'theme': view.theme is g['THEME'],
+        'tab': view.editor.tab is g['on_press_release_rb_var'],
+        'profiles': type(profiles) is g['ui_profiles'].TkProfileListView and profiles.profiles is g['PROFILES'],
+        'show_info': ports.show_info is tkinter.messagebox.showinfo,
+        'clock': ports.clock is time.time,
+    }
+
+
+_SCRIPT_EDITOR_WRAPPERS = {
+    'instructions': 'script_instruction_click',
+    'modified': 'script_textbox_event',
+    'press': 'on_press_rb_click',
+    'release': 'on_release_rb_click',
+}
+
+
+def _script_editor_callbacks(g: dict[str, Any]) -> Checks:
+    """Step 7.9c: what the Scripts frame calls (``SCRIPT_EDITOR_CALLBACKS``), each the GUI's same-named function."""
+    callbacks = g['SCRIPT_EDITOR_CALLBACKS']
+    return {field: getattr(callbacks, field) is g[wrapper] for field, wrapper in _SCRIPT_EDITOR_WRAPPERS.items()}
+
+
 def wiring(g: dict[str, Any]) -> dict[str, Checks]:
     """Per builder, per field: does the port carry the GUI's real callable or path."""
     return {
@@ -216,6 +251,8 @@ def wiring(g: dict[str, Any]) -> dict[str, Checks]:
         'profile_list_ports': _profile_list_ports(g),
         'profiles_callbacks': _profiles_callbacks(g),
         'transfer_callbacks': _transfer_callbacks(g),
+        'script_editor_ports': _script_editor_ports(g),
+        'script_editor_callbacks': _script_editor_callbacks(g),
     }
 
 

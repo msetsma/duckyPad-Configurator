@@ -43,6 +43,7 @@ MODULES = [
     'save_flow',
     'fw_gate',
     'profile_list_flow',
+    'script_editor_flow',
     'dsvm_make_bytecode',
 ]
 

@@ -64,13 +64,15 @@ from handler_support import (
 from header_editor_steps import step_header_editor, step_stdlib_fetch
 
 
-__all__ = ['FLOW_SOURCE', 'STEPS', 'build_gui', 'main']
+__all__ = ['FLOW_SOURCE', 'SCRIPT_FLOW_SOURCE', 'STEPS', 'build_gui', 'main']
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / 'src'
 GUI_SOURCE = SRC / 'duckypad_config.py'
 # Step 7.9b: the profile-list handlers' bodies run here; their names are logged with a prefix.
 FLOW_SOURCE = SRC / 'profile_list_flow.py'
+# Step 7.9c: the same for the script editor's handlers.
+SCRIPT_FLOW_SOURCE = SRC / 'script_editor_flow.py'
 TREES = REPO / 'tests' / 'fixtures' / 'profile' / 'trees'
 WINDOW_POSITION_ENV = 'DUCKYPAD_TEST_WINDOW_POS'
 CLOCK_START = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
@@ -456,7 +458,7 @@ def step_key_scripts(ctx: Context) -> Observed:
     g['check_syntax_label'].config(text='not rechecked')
     g['check_syntax']()
     skipped_same_listing = g['check_syntax_label'].cget('text') == 'not rechecked'
-    g['on_press_rb'].invoke()
+    g['SCRIPT_EDITOR'].press_tab.invoke()  # step 7.9c: nothing in the GUI reads on_press_rb any more
     key = _key(g, 0, 0)
     return {
         'edit_time_set': edited,
@@ -469,6 +471,30 @@ def step_key_scripts(ctx: Context) -> Observed:
         'press_box_after': script_box.get('1.0', 'end-1c'),
         'syntax_checked': bool(syntax_text),
     }
+
+
+def step_script_box_events(ctx: Context) -> Observed:
+    """Two edits through the real ``<<Modified>>`` binding: each one reaches ``script_textbox_event``.
+
+    The wrapper stores the edit and clears Tk's modified flag; without the reset
+    only the first edit after a key click would fire (step 7.9c review).
+    """
+    g = ctx.g
+    root = g['root']
+    script_box = g['script_textbox']
+    g['key_button_click'](g['key_button_list'][0])
+    root.update()
+    original = _key(g, 0, 0).script
+    stored: list[str] = []
+    flags: list[bool] = []
+    for text in ('STRING one', 'STRING two'):
+        set_text(script_box, text)
+        root.update()
+        stored.append(_key(g, 0, 0).script)
+        flags.append(bool(script_box.edit_modified()))
+    # Put key 0 back as the later steps expect it (no further edit fires: the flag is clear).
+    _key(g, 0, 0).script = original
+    return {'stored': stored, 'modified_flags': flags}
 
 
 def step_key_add_remove(ctx: Context) -> Observed:
@@ -656,6 +682,7 @@ STEPS: tuple[tuple[str, Step], ...] = (
     ('profile_toggles', step_profile_toggles),
     ('key_edits', step_key_edits),
     ('key_scripts', step_key_scripts),
+    ('script_box_events', step_script_box_events),
     ('key_add_remove', step_key_add_remove),
     ('drag_key', step_drag_key),
     ('expansion_paging', step_expansion_paging),
@@ -678,7 +705,7 @@ class CallLog:
     """Names of the functions that ran in the watched files (a profile hook on this thread).
 
     ``filenames`` maps each watched path to the prefix its names get: '' for the GUI
-    module, ``'profile_list_flow.'`` for the step 7.9b flow.
+    module, ``'profile_list_flow.'`` for the step 7.9b flow, ``'script_editor_flow.'`` for the step 7.9c one.
     """
 
     filenames: Mapping[str, str]
@@ -715,7 +742,13 @@ def run(out: Path, work: Path) -> None:
     errors = CallbackErrors()
     g['root'].report_callback_exception = errors.report
     ctx = Context(g=g, dialogs=dialogs, work=work)
-    log = CallLog(filenames={str(GUI_SOURCE): '', str(FLOW_SOURCE): 'profile_list_flow.'})
+    log = CallLog(
+        filenames={
+            str(GUI_SOURCE): '',
+            str(FLOW_SOURCE): 'profile_list_flow.',
+            str(SCRIPT_FLOW_SOURCE): 'script_editor_flow.',
+        }
+    )
     results: dict[str, Observed] = {}
     sys.setprofile(log.hook)
     try:

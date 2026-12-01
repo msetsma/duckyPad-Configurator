@@ -19,8 +19,9 @@ import pytest
 from ui_dashboard import DashboardCallbacks
 from ui_dialogs import MscWait
 from ui_header_editor import HeaderEditorDeps
-from ui_ports import ConnectDeps, ConnectPorts, FwGatePorts, ProfileListPorts, SaveDeps, SavePorts
+from ui_ports import ConnectDeps, ConnectPorts, FwGatePorts, ProfileListPorts, SaveDeps, SavePorts, ScriptEditorPorts
 from ui_profiles import ProfilesCallbacks, TkProfileDialogs, TransferCallbacks
+from ui_script_editor import ScriptEditorCallbacks, TkScriptEditorView
 
 
 pytestmark = pytest.mark.gui
@@ -94,6 +95,8 @@ FIELDS = {
         'shift_up',
     ],
     'transfer_callbacks': ['export_profiles', 'import_profiles'],
+    'script_editor_ports': ['clock', 'editor', 'profiles', 'show_info', 'tab', 'theme', 'view'],
+    'script_editor_callbacks': ['instructions', 'modified', 'press', 'release'],
 }
 
 
@@ -107,12 +110,14 @@ PORTS = {
     'profile_list_ports': ProfileListPorts,
     'profiles_callbacks': ProfilesCallbacks,
     'transfer_callbacks': TransferCallbacks,
+    'script_editor_ports': ScriptEditorPorts,
+    'script_editor_callbacks': ScriptEditorCallbacks,
 }
 
 
 DEPS = {'connect_ports': ConnectDeps, 'save_ports': SaveDeps}
 # Step 7.9b: a record field whose own fields are checked too (the field itself stays checked).
-SUBRECORDS = {'profile_list_ports': TkProfileDialogs}
+SUBRECORDS = {'profile_list_ports': TkProfileDialogs, 'script_editor_ports': TkScriptEditorView}
 
 
 def _leaf_fields(builder: str) -> set[str]:
