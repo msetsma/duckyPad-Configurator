@@ -8,7 +8,8 @@ Run as a script by ``test_port_wiring.py``, in one subprocess:
 detection stubbed; nothing here replaces the device layer, so the ports read
 the real ``hid_op``, ``file_sync``, ``dp20_dumpsd`` and ``check_update``. No
 port is called: the runner only compares what ``connect_ports``,
-``save_ports`` and ``fw_gate_ports`` put in each field, so no step can reach a
+``save_ports``, ``fw_gate_ports`` and (step 7.8)
+``msc_wait`` and ``header_editor_deps`` put in each field, so no step can reach a
 device. Since step 7.7 these builders are the only place the real callables
 are wired in (the flow tests use fakes), so a swapped or stubbed field fails
 here.
@@ -18,6 +19,7 @@ import json
 import sys
 import time
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -89,9 +91,48 @@ def _fw_gate(g: dict[str, Any]) -> Checks:
     }
 
 
+def _msc_wait(g: dict[str, Any]) -> Checks:
+    """Step 7.8: what ``put_duckypad_in_msc_mode_and_get_drive_path`` passes to ``ui_dialogs.msc_drive_path``."""
+    wait = g['msc_wait']()
+    hid_op = sys.modules['hid_op']
+    return {
+        'mountpoint': wait.mountpoint == g['USB_MSC_MOUNTPOINT'],
+        'timeout_s': wait.timeout_s == g['USB_MSC_SECONDS_TO_WAIT'],
+        'get_drive': wait.get_drive is hid_op.get_duckypad_drive,
+        'sw_reset': wait.sw_reset is hid_op.duckypad_hid_sw_reset,
+        'status': wait.status == g['dp_root_folder_display'].set,
+        'pump': wait.pump == g['root'].update,
+        'sleep': wait.sleep is time.sleep,
+        'clock': wait.clock is time.time,
+    }
+
+
+def _header_editor(g: dict[str, Any]) -> Checks:
+    """Step 7.8: the header window's deps."""
+    deps = g['header_editor_deps']()
+    recheck = deps.recheck_script
+    return {
+        'dialogs': type(deps.dialogs) is g['TkDialogs'],
+        'stdlib_path': deps.stdlib_path == g['ext_lib_path'],
+        'open_folder': deps.open_folder is g['open_directory_in_file_browser'],
+        'recheck_script': isinstance(recheck, partial)
+        and recheck.func is g['check_syntax']
+        and recheck.args == ()
+        and recheck.keywords == {'force': True},
+        'theme': deps.theme is g['THEME'],
+        'scale': deps.scale == g['UI_SCALE'],
+    }
+
+
 def wiring(g: dict[str, Any]) -> dict[str, Checks]:
     """Per builder, per field: does the port carry the GUI's real callable or path."""
-    return {'connect_ports': _connect(g), 'save_ports': _save(g), 'fw_gate_ports': _fw_gate(g)}
+    return {
+        'connect_ports': _connect(g),
+        'save_ports': _save(g),
+        'fw_gate_ports': _fw_gate(g),
+        'msc_wait': _msc_wait(g),
+        'header_editor_deps': _header_editor(g),
+    }
 
 
 def main(argv: list[str]) -> int:
