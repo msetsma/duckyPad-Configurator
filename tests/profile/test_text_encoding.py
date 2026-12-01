@@ -133,7 +133,7 @@ def test_undecodable_header_survives_the_save_sync(tmp_path: Path) -> None:
     assert 'user_header.txt' in {sync_plan.op_rel_path(op) for op in unprotected}
     ops = sync_plan.get_file_sync_ops(str(device), str(backup), loaded.report.protected_paths)
     assert 'user_header.txt' not in {sync_plan.op_rel_path(op) for op in ops}
-    assert '- user_header.txt (file this app could not read)' in skipped_notice_text(loaded.report)
+    assert '- user_header.txt (file could not be read)' in skipped_notice_text(loaded.report)
 
 
 @pytest.mark.parametrize(
