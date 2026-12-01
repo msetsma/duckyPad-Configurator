@@ -15,7 +15,9 @@ Dialogs are replaced in the GUI's namespace (``messagebox``, ``filedialog``,
 unscripted question fails the step. The device layer is replaced too
 (``hid_op``, ``dp20_dumpsd``, ``duckypad_sync_rtc``, the firmware gate), with
 stand-ins that only have what Connect needs, so no step can reach a real
-duckyPad. Fixture trees are only read; every step that saves works on a copy
+duckyPad. Since step 7.6 Connect is ``connect_flow`` over ports that
+``duckypad_config.connect_ports`` builds on every click from the GUI's current
+globals, so the replaced names reach it. Fixture trees are only read; every step that saves works on a copy
 under the work dir.
 
 The output holds, per step, the observed model (names, colours, flags read
@@ -297,7 +299,7 @@ def _set_text(widget: tkinter.Text, text: str) -> None:
 def _info(g: Namespace, model: str) -> dict[str, object]:
     """A scan result as ``hid_op.scan_duckypads`` reports it, for the stand-in device."""
     return {
-        'dp_model': g[model],
+        'dp_model': getattr(sys.modules['hid_common'], model),
         'fw_version': '3.0.0',
         'serial': 'TEST',
         'hid_path': b'no-device',
@@ -313,10 +315,20 @@ def step_startup(ctx: Context) -> Observed:
     return {**_loaded(ctx.g), 'stdlib_loaded': bool(state.settings.stdlib_line_list), 'ui': _ui_state(ctx.g)}
 
 
+def _click_connect(ctx: Context) -> list[list[object]]:
+    """Press Connect; every dialog it opened as ``[name, args, kwargs]``, so tests see what the user read."""
+    first = len(ctx.dialogs.calls)
+    ctx.g['connect_button_click']()
+    return [[name, list(args), kwargs] for name, args, kwargs in ctx.dialogs.calls[first:]]
+
+
+def _selected_rows(g: Namespace) -> list[int]:
+    return list(g['profile_lstbox'].curselection())
+
+
 def step_connect_not_found_cancel(ctx: Context) -> Observed:
     ctx.dialogs.answer('askokcancel', False)
-    ctx.g['connect_button_click']()
-    return _loaded(ctx.g)
+    return {**_loaded(ctx.g), 'dialog_args': _click_connect(ctx)}
 
 
 def step_connect_device_error(ctx: Context) -> Observed:
@@ -327,10 +339,10 @@ def step_connect_device_error(ctx: Context) -> Observed:
 
     ctx.g['hid_op'].scan_duckypads = scan
     try:
-        ctx.g['connect_button_click']()
+        dialog_args = _click_connect(ctx)
     finally:
         ctx.g['hid_op'].scan_duckypads = _no_device_scan
-    return _loaded(ctx.g)
+    return {**_loaded(ctx.g), 'dialog_args': dialog_args}
 
 
 def step_connect_local_folder(ctx: Context) -> Observed:
@@ -338,9 +350,14 @@ def step_connect_local_folder(ctx: Context) -> Observed:
     ctx.dialogs.answer('askokcancel', True)
     ctx.dialogs.answer('askdirectory', str(TREES / 'dp20_typical'))
     ctx.dialogs.answer('askyesno', False, False)
-    ctx.g['connect_button_click']()
+    dialog_args = _click_connect(ctx)
     limit_text = ctx.g['key_char_limit_label'].cget('text')
-    return {**_loaded(ctx.g), 'dp20_key_name_limit': limit_text == ctx.g['key_char_limit_dp20']}
+    return {
+        **_loaded(ctx.g),
+        'dp20_key_name_limit': limit_text == ctx.g['key_char_limit_dp20'],
+        'dialog_args': dialog_args,
+        'selected_rows': _selected_rows(ctx.g),
+    }
 
 
 def step_connect_dp20(ctx: Context) -> Observed:
@@ -350,7 +367,7 @@ def step_connect_dp20(ctx: Context) -> Observed:
     finally:
         ctx.g['hid_op'].scan_duckypads = _no_device_scan
     is_dump = Path(_state(ctx.g).root_path) == Path(ctx.g['hid_dump_path'])
-    return {**_loaded(ctx.g), 'root_is_hid_dump': is_dump}
+    return {**_loaded(ctx.g), 'root_is_hid_dump': is_dump, 'selected_rows': _selected_rows(ctx.g)}
 
 
 def step_connect_pro(ctx: Context) -> Observed:
@@ -361,7 +378,11 @@ def step_connect_pro(ctx: Context) -> Observed:
     finally:
         ctx.g['hid_op'].scan_duckypads = _no_device_scan
         ctx.g['hid_op'].get_duckypad_drive = _no_drive
-    return {**_loaded(ctx.g), 'encoders_shown': ctx.g['re_lf'].winfo_manager() == 'place'}
+    return {
+        **_loaded(ctx.g),
+        'encoders_shown': ctx.g['re_lf'].winfo_manager() == 'place',
+        'selected_rows': _selected_rows(ctx.g),
+    }
 
 
 # ---------------------------------------------------------------- steps: profiles
@@ -605,7 +626,7 @@ def step_save_local(ctx: Context) -> Observed:
     device = _state(g).device
     device.device_type, device.connection_type = device.unknown, device.local_dir
     ctx.dialogs.answer('askyesno', True)
-    assert g['select_root_folder'](str(card), is_dir_for_dp24=True)
+    assert g['connect_flow'].select_root_folder(g['APP_STATE'], g['connect_ports'](), str(card), is_dir_for_dp24=True)
     _select_profile(g, 0)
     ctx.dialogs.answer('askstring', 'Copy2')
     g['profile_dupe_button'].invoke()

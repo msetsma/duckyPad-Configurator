@@ -1,0 +1,126 @@
+"""Step 7.6: connect_flow's console lines and the narrowed first-profile guard."""
+
+import ast
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pytest
+from connect_fakes import GRID_ERRORS, OLD_DISPLAY, FakeGui, make_connect_run
+from gui_glue_extract import GUI_SOURCE, make_app_state
+from profile_support import TREES, make_dp_type, make_setting
+
+import connect_flow
+from app_state import AppState
+from hid_common import DP_MODEL_DUCKYPAD_PRO, dp_type
+
+
+REPO = Path(__file__).resolve().parents[2]
+USBMSC = 3
+OLD_INFO = {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': 'OLD', 'hid_path': b'old'}
+PRO_INFO = {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': 'NEWPRO', 'hid_path': b'pro', 'fw_version': '3.0.0'}
+
+
+@dataclass(frozen=True)
+class SelectFails(FakeGui):
+    error: type[Exception] = IndexError
+
+    def select_first_profile(self) -> None:
+        raise self.error('no row')
+
+
+def _state() -> AppState:
+    return make_app_state(device=make_dp_type(DP_MODEL_DUCKYPAD_PRO), settings=make_setting())
+
+
+def _production_grid_error_names() -> list[str]:
+    tree = ast.parse(GUI_SOURCE.read_text(encoding='utf-8'), filename=str(GUI_SOURCE))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and [ast.unparse(t) for t in node.targets] == ['CONNECT_GRID_ERRORS']:
+            value = node.value
+            if not isinstance(value, ast.Tuple):
+                pytest.fail(f'CONNECT_GRID_ERRORS is not a tuple literal: {ast.unparse(value)}')
+            return [ast.unparse(element) for element in value.elts]
+    pytest.fail('no module-level CONNECT_GRID_ERRORS assignment in duckypad_config.py')
+
+
+def test_production_grid_errors_are_the_step_7_6_decision() -> None:
+    # duckypad_config imports Tk and builds the UI, so its tuple is read from the source.
+    assert _production_grid_error_names() == ['TclError', 'LookupError', 'TypeError', 'ValueError']
+
+
+def test_fake_grid_errors_are_the_production_tuple_without_tcl_error() -> None:
+    names = _production_grid_error_names()
+    assert [error.__name__ for error in GRID_ERRORS] == [name for name in names if name != 'TclError']
+
+
+def test_grid_error_on_first_profile_goes_to_the_console(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    gui = SelectFails()
+    run = make_connect_run(tmp_path, gui, _state())
+    assert (
+        connect_flow.select_root_folder(run.state, run.ports, str(TREES / 'pro_typical'), is_dir_for_dp24=True) is True
+    )
+    assert capsys.readouterr().out == 'select_root_folder: no row\n'
+    assert gui.calls[-3:] == ['ui_reset', 'display', 'enable_buttons']
+
+
+def test_other_error_on_first_profile_propagates(tmp_path: Path) -> None:
+    run = make_connect_run(tmp_path, SelectFails(error=AttributeError), _state())
+    with pytest.raises(AttributeError, match='no row'):
+        connect_flow.select_root_folder(run.state, run.ports, str(TREES / 'pro_typical'), is_dir_for_dp24=True)
+
+
+def test_other_error_on_first_profile_during_connect_restores_the_whole_previous_target(tmp_path: Path) -> None:
+    """Step 7.6 decision (B6): an error outside ``grid_errors`` propagates after the load.
+
+    Connect then puts back the previous device record, status text, root path,
+    profiles, user header and load report, and resets the grid, so the new tree
+    never stays under the old device. Before 7.6 ``except Exception`` swallowed
+    the error and Connect succeeded.
+    """
+    device = dp_type()
+    device.device_type = DP_MODEL_DUCKYPAD_PRO
+    device.connection_type = USBMSC
+    device.info_dict = OLD_INFO
+    old_profiles: list[Any] = ['old profiles']
+    settings = make_setting()
+    old_header = ['OLD HEADER']
+    settings.user_header_line_list = old_header
+    state = make_app_state(device=device, settings=settings, profiles=old_profiles, root_path='E:/')
+    old_report = state.skipped_on_load.report
+    gui = SelectFails(error=AttributeError, scan=[PRO_INFO], drive=str(TREES / 'pro_typical'))
+    run = make_connect_run(tmp_path, gui, state)
+    with pytest.raises(AttributeError, match='no row'):
+        run.connect_button_click()
+    assert (device.device_type, device.connection_type, device.info_dict, state.root_path) == (
+        DP_MODEL_DUCKYPAD_PRO,
+        USBMSC,
+        OLD_INFO,
+        'E:/',
+    )
+    assert gui.display == OLD_DISPLAY
+    assert state.profiles is old_profiles
+    assert state.settings.user_header_line_list is old_header
+    assert state.skipped_on_load.report is old_report
+    assert gui.calls.count('ui_reset') == 3
+
+
+def test_connect_prints_like_before(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    gui = FakeGui(scan=[PRO_INFO], drive=str(TREES / 'pro_typical'))
+    state = _state()
+    run = make_connect_run(tmp_path, gui, state)
+    run.connect_button_click()
+    out = capsys.readouterr().out
+    assert f'user selected: {PRO_INFO}\n' in out
+    assert out.endswith(f'{state.device}\n')
+
+
+def test_connect_modules_do_not_load_tk() -> None:
+    r = subprocess.run(
+        [sys.executable, '-c', "import sys, connect_flow, ui_ports; sys.exit('tkinter' in sys.modules)"],
+        cwd=REPO / 'src',
+        check=False,
+    )
+    assert r.returncode == 0

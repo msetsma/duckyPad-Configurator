@@ -1,6 +1,7 @@
 """Step 7.5a: the GUI keeps its model in one ``AppState``, and prints through ``console``.
 
-The AST guard reads ``duckypad_config.py`` without importing it (importing
+The AST guard reads ``duckypad_config.py`` (and, since step 7.6,
+``connect_flow.py``) without importing it (importing
 builds the GUI): no code names a retired model global, and ``APP_STATE`` is
 built once at module level and never rebound. The unit tests pin
 ``AppState`` (slots, keyword-only required fields) and ``console_log.console``
@@ -24,7 +25,8 @@ from load_notice import SkippedOnLoad
 
 
 SRC_DIR = Path(__file__).resolve().parents[2] / 'src'
-GUI_SOURCE = SRC_DIR / 'duckypad_config.py'
+# Step 7.6: the Connect code moved to connect_flow.py, so the guard reads it too.
+GUI_SOURCES = (SRC_DIR / 'duckypad_config.py', SRC_DIR / 'connect_flow.py')
 RETIRED_GLOBALS = frozenset(
     {'THIS_DUCKYPAD', 'this_global_setting', 'profile_list', 'dp_root_folder_path', 'skipped_on_load'}
 )
@@ -38,7 +40,9 @@ UI_FIELDS = ('selected_key', 'last_rgb', 'drag', 'expansion_page', 'notices', 'e
 
 @pytest.fixture(scope='module')
 def gui_tree() -> ast.Module:
-    return ast.parse(GUI_SOURCE.read_text(encoding='utf-8'), filename=str(GUI_SOURCE))
+    """Every guarded source as one module (statements in file order)."""
+    trees = [ast.parse(path.read_text(encoding='utf-8'), filename=str(path)) for path in GUI_SOURCES]
+    return ast.Module(body=[stmt for tree in trees for stmt in tree.body], type_ignores=[])
 
 
 def _is_app_state_call(node: ast.AST) -> bool:

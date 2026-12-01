@@ -1,4 +1,4 @@
-"""Characterization of the profile loader (src/duck_objs.py + select_root_folder).
+"""Characterization of the profile loader (src/duck_objs.py + connect_flow.select_root_folder).
 
 Goldens: tests/fixtures/profile/goldens/load/<tree>.json, one per tree: since
 B54 the files are read as UTF-8 whatever the locale, so every emulated locale

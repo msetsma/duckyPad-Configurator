@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pytest
 from gui_glue_extract import (
-    CONNECT_FUNCTIONS,
     FIRMWARE_FUNCTIONS,
     GLUE_FUNCTIONS,
     GLUE_NAMES,
@@ -17,7 +16,6 @@ from gui_glue_extract import (
     app_state_of,
     extract_source,
     glue_global,
-    load_connect_module,
     load_firmware_module,
     load_glue_module,
     load_save_click_module,
@@ -34,18 +32,15 @@ def _subdir(tmp_path: Path, name: str) -> Path:
 
 
 def test_set_globals_rejects_unread_stub(tmp_path: Path) -> None:
-    glue = load_connect_module(tmp_path)
+    glue = load_save_click_module(tmp_path)
     with pytest.raises(AssertionError, match='never reads'):
         set_globals(glue, not_a_glue_name=1)
     assert 'not_a_glue_name' not in vars(glue)
 
 
 def test_set_globals_rejects_a_local_name(tmp_path: Path) -> None:
-    # ``previous`` and ``plan`` are locals of the glue, not module globals.
-    connect = load_connect_module(_subdir(tmp_path, 'connect'))
+    # ``plan`` and ``target`` are locals of the glue, not module globals.
     save = load_save_click_module(_subdir(tmp_path, 'save'))
-    with pytest.raises(AssertionError, match='never reads'):
-        set_globals(connect, previous=1)
     with pytest.raises(AssertionError, match='never reads'):
         set_globals(save, plan=1)
     glue = load_glue_module(_subdir(tmp_path, 'glue'))
@@ -84,8 +79,8 @@ def test_set_globals_accepts_a_rebound_only_seed(tmp_path: Path) -> None:
 
 
 def test_read_back_guards(tmp_path: Path) -> None:
-    # Connect, Save and the save glue change ``APP_STATE`` in place: a read, not a rebind.
-    for name, load in (('connect', load_connect_module), ('glue', load_glue_module), ('save', load_save_click_module)):
+    # Save and the save glue change ``APP_STATE`` in place: a read, not a rebind.
+    for name, load in (('glue', load_glue_module), ('save', load_save_click_module)):
         glue = load(_subdir(tmp_path, name))
         state = make_app_state()
         set_globals(glue, APP_STATE=state)
@@ -101,11 +96,7 @@ def test_read_back_guards(tmp_path: Path) -> None:
 )
 def test_retired_model_globals_are_dead_stubs(tmp_path: Path, name: str) -> None:
     # Step 7.5a moved these into ``APP_STATE``; injecting one now would test nothing.
-    for glue_name, load in (
-        ('connect', load_connect_module),
-        ('glue', load_glue_module),
-        ('save', load_save_click_module),
-    ):
+    for glue_name, load in (('glue', load_glue_module), ('save', load_save_click_module)):
         glue = load(_subdir(tmp_path, glue_name))
         with pytest.raises(AssertionError, match='never reads'):
             set_globals(glue, **{name: None})
@@ -129,13 +120,8 @@ def test_extract_source_reads_given_path(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ('functions', 'names'),
-    [
-        (GLUE_FUNCTIONS, GLUE_NAMES),
-        (CONNECT_FUNCTIONS, frozenset()),
-        (SAVE_CLICK_FUNCTIONS, frozenset()),
-        (FIRMWARE_FUNCTIONS, frozenset()),
-    ],
-    ids=['glue', 'connect', 'save_click', 'firmware'],
+    [(GLUE_FUNCTIONS, GLUE_NAMES), (SAVE_CLICK_FUNCTIONS, frozenset()), (FIRMWARE_FUNCTIONS, frozenset())],
+    ids=['glue', 'save_click', 'firmware'],
 )
 def test_all_glue_sets_extract(functions: frozenset[str], names: frozenset[str]) -> None:
     text = extract_source(functions, names)

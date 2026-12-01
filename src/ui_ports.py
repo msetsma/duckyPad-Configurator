@@ -1,0 +1,113 @@
+"""Ports the Tk-free GUI flows talk through: dialogs, the status line, the key grid and the device layer.
+
+Step 7.6 moved Connect into ``connect_flow``. Its functions take the session
+state (``app_state.AppState``) and one ``ConnectPorts`` record. The GUI
+(``duckypad_config.connect_ports``) builds that record from its widgets, Tk
+dialogs and device modules on every click; tests pass fakes. Nothing here
+imports Tk.
+"""
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+from progress_report import ProgressCallback
+
+
+__all__ = ['ConnectDeps', 'ConnectPorts', 'DeviceInfo', 'Dialogs', 'GridView', 'StatusLine']
+
+# One entry of ``hid_op.scan_duckypads()``: ``dp_model``, ``fw_version``, ``serial``, ``hid_path``, ``hid_msg``.
+DeviceInfo = Mapping[str, Any]
+
+
+class Dialogs(Protocol):
+    """The modal questions and messages a flow asks (Tk: ``messagebox`` and ``filedialog``)."""
+
+    def askyesno(self, title: str | None = None, message: str | None = None) -> bool:
+        """Yes/No question; True for Yes."""
+        ...
+
+    def askokcancel(self, title: str | None = None, message: str | None = None) -> bool:
+        """OK/Cancel question; True for OK."""
+        ...
+
+    def showinfo(self, title: str | None = None, message: str | None = None) -> object:
+        """Information message."""
+        ...
+
+    def showerror(self, title: str | None = None, message: str | None = None) -> object:
+        """Error message."""
+        ...
+
+    def askdirectory(self) -> str:
+        """Folder picker; '' when cancelled."""
+        ...
+
+
+class StatusLine(Protocol):
+    """The root-folder status text under the Connect button (Tk: a ``StringVar``)."""
+
+    def set(self, text: str, /) -> None:
+        """Show ``text``."""
+        ...
+
+    def get(self) -> str:
+        """The text shown now."""
+        ...
+
+
+class GridView(Protocol):
+    """The profile list, key grid and edit controls a load refreshes."""
+
+    def ui_reset(self) -> None:
+        """Clear the selection and disable the edit controls."""
+        ...
+
+    def update_profile_display(self) -> None:
+        """Redraw the profile list and the selected profile's keys."""
+        ...
+
+    def enable_buttons(self) -> None:
+        """Enable the edit controls."""
+        ...
+
+    def show_relf(self) -> None:
+        """Show the rotary-encoder panel."""
+        ...
+
+    def hide_relf(self) -> None:
+        """Hide the rotary-encoder panel."""
+        ...
+
+    def select_first_profile(self) -> None:
+        """Select the first row of the profile list."""
+        ...
+
+
+@dataclass(frozen=True)
+class ConnectDeps:
+    """The device layer and settings Connect calls."""
+
+    platform: str
+    scan: Callable[[], Sequence[DeviceInfo] | None]
+    pick: Callable[[Sequence[DeviceInfo]], int]
+    fw_compatible: Callable[[DeviceInfo], bool]
+    sync_rtc: Callable[[bytes], object]
+    sleep: Callable[[float], object]
+    msc_drive: Callable[[DeviceInfo], str | None]
+    dump_sd: Callable[[bytes, str, str, ProgressCallback | None], bool]
+    progress: ProgressCallback | None
+    hid_dump_path: str
+    backup_path: str
+    open_mac_linux_instruction: Callable[[], object]
+
+
+@dataclass(frozen=True)
+class ConnectPorts:
+    """Everything Connect talks to besides the session state."""
+
+    dialogs: Dialogs
+    status: StatusLine
+    grid: GridView
+    deps: ConnectDeps
+    grid_errors: tuple[type[Exception], ...]

@@ -1,6 +1,7 @@
 """Step 7.5b: the GUI's UI state lives in ``AppState`` too, and no handler keeps a ``global``.
 
-The AST guard reads ``duckypad_config.py`` without importing it (importing
+The AST guard reads ``duckypad_config.py`` (and, since step 7.6,
+``connect_flow.py``) without importing it (importing
 builds the GUI): no ``global`` statement is left, no code names a retired UI
 global, and no module-level ``for`` loop leaks its loop variable into the
 module. The unit tests pin the UI fields' start values (the old globals'
@@ -19,7 +20,9 @@ from hid_common import dp_type
 from load_notice import SkippedOnLoad
 
 
-GUI_SOURCE = Path(__file__).resolve().parents[2] / 'src' / 'duckypad_config.py'
+SRC_DIR = Path(__file__).resolve().parents[2] / 'src'
+# Step 7.6: the Connect code moved to connect_flow.py, so the guard reads it too.
+GUI_SOURCES = (SRC_DIR / 'duckypad_config.py', SRC_DIR / 'connect_flow.py')
 RETIRED_UI_GLOBALS = frozenset(
     {
         'selected_key',
@@ -40,7 +43,9 @@ RETIRED_UI_GLOBALS = frozenset(
 
 @pytest.fixture(scope='module')
 def gui_tree() -> ast.Module:
-    return ast.parse(GUI_SOURCE.read_text(encoding='utf-8'), filename=str(GUI_SOURCE))
+    """Every guarded source as one module (statements in file order)."""
+    trees = [ast.parse(path.read_text(encoding='utf-8'), filename=str(path)) for path in GUI_SOURCES]
+    return ast.Module(body=[stmt for tree in trees for stmt in tree.body], type_ignores=[])
 
 
 def test_no_global_or_nonlocal_statement_is_left(gui_tree: ast.Module) -> None:
