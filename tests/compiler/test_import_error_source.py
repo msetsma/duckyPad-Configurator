@@ -71,7 +71,8 @@ def test_unclosed_block_in_an_import_names_that_import_b32(tag: str) -> None:
 
 def test_python_syntax_error_in_header_names_the_header_b32() -> None:
     result = _check('USE_UH\nf()', header=('FUN f()', 'VAR k = 1 +', 'END_FUN'))
-    assert result.error_comment == 'invalid syntax'
+    # B64 (fixed): not Python's bare 'invalid syntax'.
+    assert result.error_comment == 'Unknown command or invalid syntax'
     assert result.error_line_number_starting_from_1 < 0
     assert result.error_source_fn == 'USE_UH'
 
