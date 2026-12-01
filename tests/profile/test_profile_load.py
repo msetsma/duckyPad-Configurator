@@ -155,12 +155,12 @@ def test_load_from_non_profile_folder_leaves_name_none() -> None:
     assert (profile.name, profile.path) == (None, None)
 
 
-def test_global_settings_default_lists_are_shared() -> None:
-    """B35: dp_global_settings() instances share one default list object."""
+def test_global_settings_default_lists_are_not_shared() -> None:
+    """B35 fixed: each dp_global_settings() gets its own empty lists."""
     first = duck_objs.dp_global_settings()
     second = duck_objs.dp_global_settings()
-    assert first.user_header_line_list is second.user_header_line_list
-    assert first.stdlib_line_list is second.stdlib_line_list
+    assert first.user_header_line_list is not second.user_header_line_list
+    assert first.stdlib_line_list is not second.stdlib_line_list
 
 
 @pytest.mark.parametrize('is_dir_for_dp24', [True, False])

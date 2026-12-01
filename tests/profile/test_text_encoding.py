@@ -25,8 +25,12 @@ from profile_support import (
 )
 
 import duck_objs
+import profile_store
+import sync_plan
 import text_io
 from hid_common import DP_MODEL_DUCKYPAD_PRO
+from load_notice import skipped_notice_text
+from load_report import SkippedPath, SkipReason
 from profile_store import read_user_header
 
 
@@ -95,11 +99,41 @@ def test_utf8_wins_over_legacy_locale(tmp_path: Path) -> None:
         assert read_user_header(str(path)) == ['// en-tête 日本']
 
 
-def test_undecodable_header_keeps_previous_one(tmp_path: Path) -> None:
-    """B16 still applies when neither UTF-8 nor the legacy codec can decode the header."""
+def test_undecodable_header_is_unread_and_kept_on_the_device(tmp_path: Path) -> None:
+    """B16 (fixed): a header neither UTF-8 nor the legacy codec decodes loads as empty, and the sync keeps the file."""
     (tmp_path / 'user_header.txt').write_bytes(b'\x81\xff\n')
     with locale_encoding('cp1252'):
         assert read_user_header(str(tmp_path / 'user_header.txt')) is None
+        loaded = profile_store.load_tree(str(tmp_path), is_dir_for_dp24=True)
+    assert loaded.user_header == []
+    assert loaded.report.skipped == (SkippedPath('user_header.txt', SkipReason.UNREADABLE),)
+
+
+def test_undecodable_header_survives_the_save_sync(tmp_path: Path) -> None:
+    """B16 (fixed): Save over a model with no header plans no op on the unread user_header.txt.
+
+    The device holds an undecodable root-level header and one profile; the
+    backup is what Save writes for the loaded model. Without the load's
+    protected paths the plan would delete the header.
+    """
+    device = tmp_path / 'device'
+    (device / 'profile_Main').mkdir(parents=True)
+    (device / 'profile_info.txt').write_bytes(b'1 Main\n')
+    (device / 'profile_Main' / 'config.txt').write_bytes(b'z1 Hi\n')
+    (device / 'profile_Main' / 'key1.txt').write_bytes(b'STRING hi\n')
+    (device / 'user_header.txt').write_bytes(b'\x81\xff\n')
+    with locale_encoding('cp1252'):
+        loaded = profile_store.load_tree(str(device), is_dir_for_dp24=True)
+    assert loaded.user_header == []
+    backup = tmp_path / 'backup'
+    service_save(loaded.profiles, str(backup), DP_MODEL_DUCKYPAD_PRO, make_setting(loaded.user_header))
+    assert not (backup / 'user_header.txt').exists()
+
+    unprotected = sync_plan.get_file_sync_ops(str(device), str(backup))
+    assert 'user_header.txt' in {sync_plan.op_rel_path(op) for op in unprotected}
+    ops = sync_plan.get_file_sync_ops(str(device), str(backup), loaded.report.protected_paths)
+    assert 'user_header.txt' not in {sync_plan.op_rel_path(op) for op in ops}
+    assert '- user_header.txt (file could not be read)' in skipped_notice_text(loaded.report)
 
 
 @pytest.mark.parametrize(

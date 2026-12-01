@@ -12,7 +12,8 @@ a gone target cancels Save), plan the sync, ask before it deletes profiles,
 ask before it keeps old key files of a reassigned key (re-plan on Yes), copy
 the device's tree to app data, apply the sync, release the skipped files it
 wrote over, eject and reboot (MSC) or reboot and refresh the HID mirror
-(2020), show "Done!". B9: a ``DeviceError`` stops Save with no reboot.
+(2020), show "Done!". B9: a ``DeviceError`` stops Save with no reboot; B56: so does
+a ``SyncDeleteError``.
 """
 
 import shutil
@@ -30,7 +31,15 @@ import profile_transfer
 import stale_key_files
 from app_state import AppState
 from console_log import console
-from domain_errors import CompileError, DeviceBackupError, DeviceError, DuckypadError, ProfileImportError, SaveError
+from domain_errors import (
+    CompileError,
+    DeviceBackupError,
+    DeviceError,
+    DuckypadError,
+    ProfileImportError,
+    SaveError,
+    SyncDeleteError,
+)
 from file_sync import SyncPlan
 from hid_common import dp_type
 from profile_store import SaveHooks, SaveTarget
@@ -243,8 +252,9 @@ def save_click(state: AppState, ports: SavePorts, steps: SaveSteps = DEFAULT_STE
     protected = state.skipped_on_load.report.protected_paths
     try:
         _sync_to_target(state, ports, this_backup_path, protected)
-    except DeviceError as e:
-        # B9 (step 5): the device rejected an op or stopped answering; the sync
+    except (DeviceError, SyncDeleteError) as e:
+        # B9 (step 5): the device rejected an op or stopped answering; B56: a
+        # delete on the Pro's drive or the local folder failed. The sync
         # stopped there, so no reboot and no HID mirror refresh.
         ports.status.set('Save failed')
         ports.dialogs.showerror('Save failed', str(e))

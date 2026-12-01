@@ -74,11 +74,14 @@ def test_compile_error_writes_nothing(tmp_path: Path) -> None:
 
 
 def test_compile_failed_result_message() -> None:
-    """A compile that returns is_success=False (here a broken USE_UH header, B53) names the key and says 'Compile failed'."""
+    """A compile that returns is_success=False (here a broken USE_UH header, B53) names the key, the import line and the message.
+
+    B21 (fixed): the dialog said only 'Compile failed'.
+    """
     profile = _profile('P', {0: ('USE_UH\nSTRING x\n', '')})
     with pytest.raises(CompileError) as info:
         compile_all_scripts([profile], make_setting(['IF 1']))
-    assert str(info.value) == 'ERROR on Profile [P] Key [K1]:\n-------\nCompile failed'
+    assert str(info.value) == 'ERROR on Profile [P] Key [K1]:\n-------\nUSE_UH line 1\nMissing END_IF'
 
 
 def _press_len(profile: duck_objs.dp_profile) -> int:
@@ -197,11 +200,12 @@ def test_b26_validate_makes_index_one_based() -> None:
     assert Path(profile.path) == Path('root') / 'profile_P'
 
 
-def test_b16_missing_user_header_keeps_previous_lines(tmp_path: Path) -> None:
-    assert read_user_header(str(tmp_path / 'user_header.txt')) is None
+def test_b16_missing_user_header_clears_previous_lines(tmp_path: Path) -> None:
+    """B16 (fixed): a folder with no ``user_header.txt`` loads an empty header."""
+    assert read_user_header(str(tmp_path / 'user_header.txt')) == []
     setting = make_setting(['OLD HEADER'])
     service_load(str(tmp_path), True, setting)
-    assert setting.user_header_line_list == ['OLD HEADER']
+    assert setting.user_header_line_list == []
 
 
 def _gui_select_root_folder(glue: ConnectRun, root: Path, *, pro: bool) -> None:
@@ -209,8 +213,8 @@ def _gui_select_root_folder(glue: ConnectRun, root: Path, *, pro: bool) -> None:
     assert connect_flow.select_root_folder(glue.state, glue.ports, str(root), is_dir_for_dp24=pro) is True
 
 
-def test_b16_header_leaks_into_next_folder(tmp_path: Path) -> None:
-    """B16: the GUI's ``select_root_folder`` keeps the previous folder's header when the next has none."""
+def test_b16_header_does_not_leak_into_next_folder(tmp_path: Path) -> None:
+    """B16 (fixed): the GUI's ``select_root_folder`` drops the previous folder's header when the next has none."""
     glue = make_connect_run(
         tmp_path, FakeGui(), make_app_state(device=make_dp_type(DP_MODEL_DUCKYPAD_PRO), settings=make_setting())
     )
@@ -221,7 +225,16 @@ def test_b16_header_leaks_into_next_folder(tmp_path: Path) -> None:
     assert app_state_of(glue).settings.user_header_line_list == pro_header
     assert not (TREES / 'dp20_typical' / 'user_header.txt').exists()
     _gui_select_root_folder(glue, TREES / 'dp20_typical', pro=False)
-    assert app_state_of(glue).settings.user_header_line_list == pro_header
+    assert app_state_of(glue).settings.user_header_line_list == []
+
+
+def test_b16_header_of_previous_folder_is_not_saved_into_next(tmp_path: Path) -> None:
+    """B16 (fixed): Save after loading a header-less folder writes no ``user_header.txt``."""
+    setting = make_setting(['OLD HEADER'])
+    profiles = service_load(str(TREES / 'dp20_typical'), False, setting)
+    out = tmp_path / 'out'
+    service_save(profiles, str(out), DP_MODEL_DUCKYPAD_PRO, setting)
+    assert not (out / 'user_header.txt').exists()
 
 
 def test_save_into_existing_profile_folder_fails(tmp_path: Path) -> None:

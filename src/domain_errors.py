@@ -14,8 +14,10 @@ __all__ = [
     'DuckypadError',
     'NetworkError',
     'ProfileImportError',
+    'ProfileLoadError',
     'SaveError',
     'ScriptTooLargeError',
+    'SyncDeleteError',
 ]
 
 
@@ -39,6 +41,10 @@ class ProfileImportError(DuckypadError):
     """A profile ``.zip`` could not be imported."""
 
 
+class ProfileLoadError(DuckypadError):
+    """A profile tree cannot be loaded as it stands (B65: ``profile_info.txt`` is a folder)."""
+
+
 class DeviceBackupError(DuckypadError):
     """Copying the device's current tree into app data before a sync failed; Save stops there."""
 
@@ -57,6 +63,10 @@ class DeviceBusyError(DeviceError):
 
 class DeviceReplyError(DeviceError):
     """The duckyPad replied to a HID request with a status other than OK."""
+
+
+class SyncDeleteError(DuckypadError):
+    """A planned delete on a mounted duckyPad Pro drive or a local folder failed; the sync stopped there (B56)."""
 
 
 class NetworkError(DuckypadError):

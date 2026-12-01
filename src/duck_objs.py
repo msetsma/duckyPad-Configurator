@@ -1,10 +1,9 @@
 import logging
 import os
-from collections.abc import Mapping
 from pathlib import Path
-from types import MappingProxyType
 
 import profile_codec
+from domain_errors import ProfileLoadError
 from shared import MAX_KEY_COUNT, MAX_PROFILE_COUNT, profile_info_dot_txt
 from text_io import open_text_reader, read_text
 
@@ -55,14 +54,29 @@ def _key_from_config(key_config: profile_codec.KeyConfig, slot: int) -> 'dp_key'
 
 # -----------------------------------------------------------
 
-def get_script(path):
+def get_script(path: str | None) -> str:
+    """The key script in ``path``; '' when there is no such file.
+
+    B57 fixed: a file that exists but cannot be read raises OSError or
+    ValueError (it used to read as '', and the next Save wrote that over it).
+    """
     if path is None or os.path.exists(path) is False:
         return ""
+    return read_text(path)
+
+
+def _key_file_names(number: int) -> tuple[str, str]:
+    """The press and release script file names of key ``number``."""
+    return f'key{number}.txt', f'key{number}-release.txt'
+
+
+def _read_script_or_none(path: Path) -> str | None:
+    """``get_script(path)``, or None (logged) when the file exists but cannot be read (B57)."""
     try:
-        return read_text(path)
-    except Exception as e:
-        print('get_script exception:', e)
-        return ""
+        return get_script(str(path))
+    except (OSError, ValueError) as e:
+        logger.warning('load_from_path: cannot read %s: %s', path, e)
+        return None
 
 class dp_profile(object):
     def add_key_if_doesnt_exist(self, index):
@@ -70,12 +84,12 @@ class dp_profile(object):
             self.keylist[index] = dp_key()
             self.keylist[index].index = index + 1
 
-    def read_config(self, path: str) -> Mapping[int, profile_codec.KeyConfig]:
+    def read_config(self, path: str) -> profile_codec.ParsedConfig:
         """Load config.txt in ``path``; stop at the first line that does not parse.
 
         B4: the lines not loaded go to ``unparsed_config_lines`` as (line
         number, text) for the load report; Save does not write them back.
-        Returns the keys read, by key-list slot; ``load_from_path`` adds them.
+        Returns what was read; ``load_from_path`` adds its keys.
         """
         self.unparsed_config_lines = ()
         try:
@@ -84,14 +98,14 @@ class dp_profile(object):
                 config_lines = [line.rstrip('\r\n') for line in configfile]
         except (OSError, ValueError) as e:
             logger.info('read_config: %s %s', path, e)
-            return MappingProxyType({})
+            return profile_codec.ParsedConfig()
         parsed = profile_codec.parse_config(config_lines)
         if parsed.error is not None:
             # The first bad line ends the read: it and every later line are lost.
             logger.info('read_config: %s %s', path, parsed.error)
         self._apply_settings(parsed.settings)
         self.unparsed_config_lines = parsed.unparsed_lines
-        return parsed.keys
+        return parsed
 
     def _apply_settings(self, settings: profile_codec.ProfileSettings) -> None:
         self.bg_color = settings.bg_color
@@ -108,12 +122,38 @@ class dp_profile(object):
             return
         self.path = path
         self.name = folder_name.split('_', 1)[-1]
-        for slot, key_config in self.read_config(path).items():
-            this_key = _key_from_config(key_config, slot)
+        parsed = self.read_config(path)
+        for slot, key_config in parsed.keys.items():
             # Scripts come from the key number in the file (key0.txt for 'z0').
-            this_key.script = get_script(str(Path(path) / f'key{key_config.number}.txt'))
-            this_key.script_on_release = get_script(str(Path(path) / f'key{key_config.number}-release.txt'))
+            scripts = self._read_key_scripts(path, key_config.number)
+            if scripts is None:
+                self._leave_key_out(parsed.key_lines.get(slot, ()))
+                continue
+            this_key = _key_from_config(key_config, slot)
+            this_key.script, this_key.script_on_release = scripts
             self.keylist[slot] = this_key
+
+    def _read_key_scripts(self, path: str, number: int) -> tuple[str, str] | None:
+        """The press and release scripts of key ``number``; None when either file cannot be read.
+
+        B57 fixed: the file names that failed go to ``unreadable_key_files``.
+        """
+        press_name, release_name = _key_file_names(number)
+        press = _read_script_or_none(Path(path) / press_name)
+        release = _read_script_or_none(Path(path) / release_name)
+        if press is None or release is None:
+            failed = tuple(name for name, text in ((press_name, press), (release_name, release)) if text is None)
+            self.unreadable_key_files = (*self.unreadable_key_files, *failed)
+            return None
+        return press, release
+
+    def _leave_key_out(self, key_lines: tuple[profile_codec.NumberedLine, ...]) -> None:
+        """B57 fixed: a key with an unreadable file stays out of the model.
+
+        Its files are then protected by the load report and Save writes
+        nothing over them; its ``config.txt`` lines are reported as lost.
+        """
+        self.unparsed_config_lines = tuple(sorted((*self.unparsed_config_lines, *key_lines)))
 
     def __str__(self):
         ret = ""
@@ -142,6 +182,8 @@ class dp_profile(object):
         self.is_upper_re_halfstep = False
         self.is_lower_re_halfstep = False
         self.unparsed_config_lines = ()
+        # B57: key files of this folder that could not be read (their keys were left out).
+        self.unreadable_key_files: tuple[str, ...] = ()
 
 def _read_profile_order_lines(txt_path: str) -> list[str]:
     # B54: UTF-8 with a legacy fallback (was the locale encoding).
@@ -208,8 +250,16 @@ def build_profile_without_pfinfo_txt(root_dir_path):
 
 def build_profile(root_dir_path):
     profile_info_txt_path = os.path.join(root_dir_path, profile_info_dot_txt)
-    if os.path.exists(profile_info_txt_path) and os.path.isfile(profile_info_txt_path):
+    if Path(profile_info_txt_path).is_file():
         return build_profile_with_pfinfo_txt(root_dir_path, profile_info_txt_path)
+    if Path(profile_info_txt_path).exists():
+        # B65 fixed: a folder named profile_info.txt used to switch the load to
+        # legacy profile<N>_<name> discovery, and Save then had to write a
+        # profile_info.txt file where that folder stands.
+        raise ProfileLoadError(
+            f'{profile_info_dot_txt} is a folder, not a file:\n\n{profile_info_txt_path}\n\n'
+            'Rename or remove that folder, then try again.'
+        )
     return build_profile_without_pfinfo_txt(root_dir_path)
 
 def import_profile_single(root_dir_path):
@@ -218,6 +268,10 @@ def import_profile_single(root_dir_path):
     return this_profile
 
 class dp_global_settings:
-    def __init__(self, user_header_line_list=[], stdlib_line_list=[]):
-        self.user_header_line_list = user_header_line_list
-        self.stdlib_line_list = stdlib_line_list
+    """The user header and stdlib lines every key's USE_UH / USE_STDLIB compiles against."""
+
+    def __init__(self, user_header_line_list: list[str] | None = None, stdlib_line_list: list[str] | None = None) -> None:
+        # B35 fixed: the defaults were two shared mutable lists; each instance now gets
+        # its own. A list passed in is still stored by reference.
+        self.user_header_line_list: list[str] = [] if user_header_line_list is None else user_header_line_list
+        self.stdlib_line_list: list[str] = [] if stdlib_line_list is None else stdlib_line_list

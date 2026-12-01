@@ -36,10 +36,9 @@ class ExportJob:
 def service_load(
     root_path: str, is_dir_for_dp24: bool, setting: duck_objs.dp_global_settings
 ) -> list[duck_objs.dp_profile]:
-    """Data part of the GUI's ``select_root_folder``. A missing header keeps the old one (B16)."""
+    """Data part of the GUI's ``select_root_folder``. A missing header loads as empty (B16 fixed)."""
     loaded = profile_store.load_tree(root_path, is_dir_for_dp24=is_dir_for_dp24)
-    if loaded.user_header is not None:
-        setting.user_header_line_list = loaded.user_header
+    setting.user_header_line_list = loaded.user_header
     return loaded.profiles
 
 

@@ -23,7 +23,7 @@ from domain_errors import SaveError
 from duck_objs import dp_global_settings, dp_key, dp_profile
 from hid_common import DP_MODEL_DUCKYPAD_PRO
 from key_layout import dp20_keylist_to_dp24, get_appropriate_key_index
-from load_report import LoadReport
+from load_report import LoadReport, SkippedPath, SkipReason
 from profile_codec import (
     KeyConfig,
     ProfileSettings,
@@ -85,13 +85,14 @@ class SaveTarget:
 class LoadedTree:
     """A profile tree read from disk.
 
-    ``user_header`` is None when ``user_header.txt`` could not be read; the
-    caller then keeps its current header (B16). ``report`` lists what the load
-    left out on disk (B4); the sync keeps those paths.
+    ``user_header`` is empty when the tree has no ``user_header.txt`` or it
+    could not be read; an unreadable one is listed in ``report``, so the sync
+    keeps it (B16 fixed). ``report`` lists what the load left out on disk
+    (B4); the sync keeps those paths.
     """
 
     profiles: list[dp_profile]
-    user_header: list[str] | None
+    user_header: list[str]
     report: LoadReport = field(default_factory=LoadReport)
 
 
@@ -120,14 +121,28 @@ def make_backup_dir_name(device_type: int, now: datetime) -> str:
 
 
 def read_user_header(path: str) -> list[str] | None:
-    """The lines of ``user_header.txt`` without line endings, or None if it cannot be read."""
+    """The lines of ``user_header.txt`` without line endings; [] when absent, None when it cannot be read."""
     try:
         with open_text_reader(path) as f:
             return [line.rstrip('\r\n') for line in f]
+    except FileNotFoundError:
+        return []
     except (OSError, ValueError) as e:
-        # B16: a missing or unreadable header keeps the previous one.
         logger.info('load_user_header: %s', e)
         return None
+
+
+def _load_user_header(root_path: str, report: LoadReport) -> tuple[list[str], LoadReport]:
+    """The tree's header lines, and ``report`` plus the header file when it cannot be read.
+
+    B16 (fixed): a missing or unreadable header loads as empty instead of
+    keeping the previous folder's header. An unreadable file stays on the
+    device: the sync never deletes it, and the first Save names it.
+    """
+    lines = read_user_header(str(Path(root_path) / user_header_dot_txt))
+    if lines is not None:
+        return lines, report
+    return [], report.with_skipped(SkippedPath(user_header_dot_txt, SkipReason.UNREADABLE))
 
 
 def load_tree(root_path: str, *, is_dir_for_dp24: bool) -> LoadedTree:
@@ -138,7 +153,7 @@ def load_tree(root_path: str, *, is_dir_for_dp24: bool) -> LoadedTree:
     """
     profiles = duck_objs.build_profile(root_path)
     report = load_report.scan_load(root_path, profiles, is_dir_for_dp24=is_dir_for_dp24)
-    user_header = read_user_header(str(Path(root_path) / user_header_dot_txt))
+    user_header, report = _load_user_header(root_path, report)
     if is_dir_for_dp24 is False:
         # The freshly built profiles are owned here; their key lists are replaced.
         for this_profile in profiles:

@@ -218,13 +218,24 @@ def open_directory_in_file_browser(path):
     elif system == 'Linux':
         subprocess.run(['xdg-open', path])
 
-MAX_TOTAL_UNCOMPRESSED_SIZE = 10 * 1024 * 1024  # 50 MB
+MAX_TOTAL_UNCOMPRESSED_SIZE = 10 * 1024 * 1024  # 10 MB
 MAX_FILE_COUNT = 256
 MAX_FILE_SIZE = 1 * 1024 * 1024  # 1 MB
 
-def is_safe_path(base_path, target_path):
-    # Prevent path traversal
-    return os.path.realpath(target_path).startswith(os.path.realpath(base_path))
+
+def is_safe_path(base_path: str, target_path: str) -> bool:
+    """Return True when target_path resolves to base_path or a path inside it (zip-slip guard, B39).
+
+    A component-wise containment test, not a string prefix: a sibling such as
+    'temp_dirX' is outside 'temp_dir'. normcase folds case and separators on
+    Windows; a target on another drive is outside.
+    """
+    base = os.path.normcase(os.path.realpath(base_path))
+    target = os.path.normcase(os.path.realpath(target_path))
+    try:
+        return os.path.commonpath([base, target]) == base
+    except ValueError:  # different drives on Windows, or mixed absolute/relative
+        return False
 
 def reset_directory(dir_path):
     if os.path.exists(dir_path):

@@ -1,17 +1,17 @@
 {
   "check_syntax": {
-    "error_comment": "invalid syntax",
+    "error_comment": "Unknown command or invalid syntax",
     "error_line": 4,
-    "error_line_str": "DELAY(add(5,, 5))\n",
+    "error_line_str": "DELAY(add(5,, 5))",
     "is_success": false
   },
   "known_bugs": [
     "B31"
   ],
   "save": {
-    "error_comment": "invalid syntax",
+    "error_comment": "Unknown command or invalid syntax",
     "error_line": 4,
-    "error_line_str": "DELAY(add(5,, 5))\n",
+    "error_line_str": "DELAY(add(5,, 5))",
     "gui_message": "Compile failed",
     "is_success": false
   },

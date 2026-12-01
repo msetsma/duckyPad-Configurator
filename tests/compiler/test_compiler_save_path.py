@@ -43,7 +43,8 @@ def test_key_flags_prepend_lines() -> None:
 
 
 def test_flags_shift_error_lines() -> None:
-    # Save reports line numbers offset by the prepended flag lines; the GUI shows only "Compile failed" (B21).
+    # The compiler reports line numbers offset by the prepended flag lines; since
+    # B21 the Save dialog subtracts them (tests/profile/test_save_compile_errors.py).
     script = 'STRING ok\nx = 1\n'
     data = {
         'check_syntax': describe_result(check_syntax_compile(script, HEADER_LINES)),
@@ -152,7 +153,7 @@ def test_broken_import_does_not_break_other_scripts(broken: str) -> None:
 def test_broken_import_is_reported_by_scripts_that_use_it(broken: str, script: str) -> None:
     # B53 (fixed): the raw import lines are inlined, so the key compile fails on an
     # import (negative) line number: the live check names that import (B32),
-    # Save shows its compile-failed dialog.
+    # Save fails without raising; its dialog names that import line (B21, fixed).
     header = BROKEN_HEADER if broken == 'header' else HEADER_LINES
     stdlib = BROKEN_HEADER if broken == 'stdlib' else DEFAULT_STDLIB_LINES
     live = check_syntax_compile(script, header, stdlib)

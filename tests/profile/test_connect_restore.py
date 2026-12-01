@@ -146,13 +146,13 @@ def test_b6_tree_load_failure_keeps_previous_path(tmp_path: Path) -> None:
     _assert_restored(glue, gui)
 
 
-# B66: locked as is (docs/tech-debt.md).
 def test_local_folder_after_failed_scan_becomes_the_new_target(tmp_path: Path) -> None:
+    """B66 (fixed): the local folder target drops the previous device's ``info_dict``."""
     folder = str(TREES / 'pro_typical')
     # OK on "not found", then the folder, then "made from" Yes (Pro), "use on" No (2020).
     gui = FakeGui(scan=[], ok_cancel=[True], folder=folder, yes_no=[True, False])
     glue = _connect(tmp_path, gui)
-    assert _target(glue) == (DP_MODEL_OG_DUCKYPAD, LOCAL_DIR, OLD_INFO, folder)
+    assert _target(glue) == (DP_MODEL_OG_DUCKYPAD, LOCAL_DIR, None, folder)
     assert gui.display == 'Selected: ' + folder
     assert app_state_of(glue).profiles != ['old profiles']
     assert 'enable_buttons' in gui.calls
@@ -236,14 +236,13 @@ SCAN_FAILED_FOLDER: dict[str, Callable[[str], FakeGui]] = {
 }
 
 
-# B66: locked as is (docs/tech-debt.md).
 @pytest.mark.parametrize('name', sorted(SCAN_FAILED_FOLDER))
 def test_folder_picked_after_failed_scan_becomes_the_new_target(tmp_path: Path, name: str) -> None:
-    """A folder loaded from the failed-scan dialog is the new target; the old one is not restored over it."""
+    """A folder loaded from the failed-scan dialog is the new target, without the old device info (B66 fixed)."""
     folder = str(TREES / 'pro_typical')
     gui = SCAN_FAILED_FOLDER[name](folder)
     glue = _connect(tmp_path, gui)
-    assert _target(glue) == (DP_MODEL_OG_DUCKYPAD, LOCAL_DIR, OLD_INFO, folder)
+    assert _target(glue) == (DP_MODEL_OG_DUCKYPAD, LOCAL_DIR, None, folder)
     assert gui.display == 'Selected: ' + folder
     assert 'enable_buttons' in gui.calls
     assert 'instructions' not in gui.calls
@@ -263,7 +262,7 @@ def test_folder_load_asks_the_model_questions_then_refreshes(tmp_path: Path) -> 
     gui = FakeGui(scan=[], ok_cancel=[True], folder=folder, yes_no=[True, True])
     glue = _connect(tmp_path, gui)
     assert gui.asked == [NOT_FOUND_TEXT, MADE_FROM_TEXT, USE_ON_TEXT]
-    assert _target(glue) == (DP_MODEL_DUCKYPAD_PRO, LOCAL_DIR, OLD_INFO, folder)
+    assert _target(glue) == (DP_MODEL_DUCKYPAD_PRO, LOCAL_DIR, None, folder)
     assert _relf_calls(gui) == ['show_relf']
     assert gui.calls[-5:] == ['ui_reset', 'display', 'enable_buttons', 'select:0', 'display']
 

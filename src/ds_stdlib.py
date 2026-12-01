@@ -46,6 +46,9 @@ STARTUP_FETCH_TIMEOUT_S = 5
 
 Clock = Callable[[], float]
 
+# The fallback stdlib, written when the lib folder has none. Every `_NAME` it reads
+# must be a reserved variable (`dsvm_common.reserved_variables_dict`); ABS used to
+# read an undefined `_UNSIGNED_MATH`, so any script calling it failed (B33, fixed).
 default_stdlib_code: str = """
 
 FUN WAITKEY(key_id)
@@ -66,10 +69,6 @@ FUN MEMSET(addr, value, length)
 END_FUN
 
 FUN ABS(n)
-    IF _UNSIGNED_MATH == 1
-        RETURN n
-    END_IF
-    
     IF n < 0
         RETURN n * -1
     END_IF

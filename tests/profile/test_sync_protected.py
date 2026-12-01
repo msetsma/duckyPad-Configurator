@@ -12,6 +12,7 @@ backup with the real services, sync, and pin the plan and the device tree in
 """
 
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -278,3 +279,43 @@ def test_protected_folder_is_not_released_by_a_model_folder_of_that_name(tmp_pat
         )
     )
     assert report.released_by(str(backup)) == report
+
+
+def _failing_key1_read(real_read_text: Callable[[str | Path], str]) -> Callable[[str | Path], str]:
+    """``read_text`` that cannot read any ``key1.txt``, like a file the user may not read."""
+
+    def read_text(path: str | Path) -> str:
+        if Path(path).name == 'key1.txt':
+            raise PermissionError(13, 'Permission denied', str(path))
+        return real_read_text(path)
+
+    return read_text
+
+
+@pytest.mark.parametrize('connection', ['usbmsc', 'local_dir'])
+def test_unreadable_key_file_survives_save_and_sync(
+    connection: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B57 fixed: a key file the load cannot read is not overwritten with an empty script on Save."""
+    device = _write(
+        tmp_path / 'device',
+        {
+            'profile_info.txt': b'1 P\n',
+            'profile_P/config.txt': b'z1 A\nz2 B\n',
+            'profile_P/key1.txt': b'STRING secret\n',
+            'profile_P/key1.dsb': b'\x01\x02',
+            'profile_P/key2.txt': b'STRING b\n',
+        },
+    )
+    monkeypatch.setattr(duck_objs, 'read_text', _failing_key1_read(duck_objs.read_text))
+    loaded = profile_store.load_tree(str(device), is_dir_for_dp24=True)
+    monkeypatch.undo()
+    backup = tmp_path / 'backup'
+    service_save(loaded.profiles, str(backup), DP_MODEL_DUCKYPAD_PRO, make_setting(loaded.user_header or ()))
+    assert not (backup / 'profile_P' / 'key1.txt').exists()
+    dp = hid_common.dp_type()
+    dp.connection_type = getattr(dp, connection)
+    file_sync.duckypad_file_sync(str(device), str(backup), dp, protected=loaded.report.protected_paths)
+    assert (device / 'profile_P' / 'key1.txt').read_bytes() == b'STRING secret\n'
+    assert (device / 'profile_P' / 'key1.dsb').read_bytes() == b'\x01\x02'
+    assert (device / 'profile_P' / 'key2.txt').read_bytes() == b'STRING b\n'

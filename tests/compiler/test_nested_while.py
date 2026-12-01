@@ -39,6 +39,9 @@ def _compile_assembly(script: str, monkeypatch: pytest.MonkeyPatch) -> list[Inst
 
     def spy(rdict: dict) -> list[int]:
         out = real_compile_to_bin(rdict)
+        if captured:
+            # The harness compiles again through compile_service to cross-check; keep the first.
+            return out
         captured.extend(
             Inst(i.addr, i.opcode.name, i.label, i.payload, (i.comment or '').strip())
             for i in rdict['root_assembly_list']

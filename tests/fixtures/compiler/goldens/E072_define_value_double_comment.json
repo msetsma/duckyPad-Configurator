@@ -1,17 +1,14 @@
 {
   "check_syntax": {
-    "error_comment": "X is already defined",
-    "error_line": 1,
-    "error_line_str": "DEFINE X a",
-    "is_success": false
+    "dsb_hex": "ff0200010800480b6100",
+    "dsb_size": 10,
+    "is_success": true
   },
   "known_bugs": [],
   "save": {
-    "error_comment": "X is already defined",
-    "error_line": 1,
-    "error_line_str": "DEFINE X a",
-    "gui_message": "Compile failed",
-    "is_success": false
+    "dsb_hex": "ff0200010800480b6100",
+    "dsb_size": 10,
+    "is_success": true
   },
   "script": "E072_define_value_double_comment.txt"
 }
