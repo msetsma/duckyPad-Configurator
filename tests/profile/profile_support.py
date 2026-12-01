@@ -38,6 +38,7 @@ __all__ = [
     'key_at',
     'load_tree',
     'locale_encoding',
+    'locales_for_tree',
     'make_dp_type',
     'make_setting',
     'model_diff',
@@ -57,6 +58,9 @@ GOLDENS = PROFILE_FIXTURES / 'goldens'
 # must load and save the same bytes. 'native' is whatever this machine uses.
 LOCALES: dict[str, str | None] = {'utf8': 'UTF-8', 'cp1252': 'cp1252', 'native': None}
 
+# Binary files the loader never decodes as text, so their bytes ignore the locale.
+_BINARY_SUFFIXES = frozenset({'.dsb'})
+
 TARGETS = {'pro': DP_MODEL_DUCKYPAD_PRO, 'dp20': DP_MODEL_OG_DUCKYPAD}
 
 # Tree name -> is_dir_for_dp24 (the model the folder was made for).
@@ -71,6 +75,23 @@ TREE_SOURCES = {
     'empty_profiles': True,
     'empty_card': True,
 }
+
+
+def locales_for_tree(tree: str) -> tuple[str, ...]:
+    """Locale names a fixture tree must run under.
+
+    The locale only reaches ``text_io``'s fallback codec, which pure-ASCII text
+    never needs, so a tree whose text files and paths are all ASCII runs under
+    ``utf8`` only. A tree with any non-ASCII text byte or path keeps every locale.
+    """
+    root = TREES / tree
+    for path in root.rglob('*'):
+        if not path.relative_to(root).as_posix().isascii():
+            return tuple(sorted(LOCALES))
+        if path.is_file() and path.suffix not in _BINARY_SUFFIXES and not path.read_bytes().isascii():
+            return tuple(sorted(LOCALES))
+    return ('utf8',)
+
 
 # The offline fallback stdlib: deterministic, unlike the fetched one.
 STDLIB_LINES = ds_stdlib.default_stdlib_code.splitlines()

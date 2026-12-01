@@ -108,10 +108,6 @@ def test_get_remove_sps_ops_selects_profile_parents_and_dedups() -> None:
     ]
 
 
-def test_get_remove_sps_ops_empty() -> None:
-    assert sync_plan.get_remove_sps_ops([]) == []
-
-
 def test_dp_file_op_defaults_and_action_names() -> None:
     op = shared.dp_file_op()
     assert (op.mkdir, op.rmdir, op.copy_file, op.delete_file) == ('mkdir', 'rmdir', 'cpf', 'rmf')

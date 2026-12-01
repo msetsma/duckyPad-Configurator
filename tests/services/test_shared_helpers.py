@@ -1,8 +1,12 @@
-"""Characterize shared.py helpers: script prefix, key-slot ranges, ensure_dir."""
+"""Characterize shared.py helpers: script prefix, key-slot ranges, ensure_dir, app-data path."""
 
+import os
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import certifi
+import platformdirs
 import pytest
 
 import shared
@@ -123,3 +127,21 @@ def test_app_data_paths_are_under_sandbox(sandbox_home: Path) -> None:
         'ext_lib_path': 'dpds_libs',
     }
     assert str(shared.app_save_path).startswith(str(sandbox_home))
+
+
+def test_app_save_path_is_the_roaming_dekunukem_folder() -> None:
+    """The app-data folder that holds backups and the stdlib cache must not move between releases."""
+    # This line derives the path the way shared.py does; the per-OS tail asserts below are the real pin.
+    assert shared.app_save_path == platformdirs.user_data_dir('duckypad_config', 'dekuNukem', roaming=True)
+    parts = Path(shared.app_save_path).parts
+    if sys.platform == 'win32':
+        assert parts[-3:] == ('Roaming', 'dekuNukem', 'duckypad_config')
+    elif sys.platform == 'darwin':
+        assert parts[-2:] == ('Application Support', 'duckypad_config')
+    else:
+        assert parts[-1] == 'duckypad_config'
+
+
+def test_import_points_ssl_at_the_certifi_bundle() -> None:
+    """Frozen builds without system CAs verify HTTPS with certifi's bundle."""
+    assert os.environ['SSL_CERT_FILE'] == certifi.where()

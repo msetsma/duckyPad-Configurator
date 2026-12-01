@@ -49,15 +49,18 @@ def _write_legacy_cp1252_tree(root: Path) -> None:
     (root / 'profile_Café' / 'key1.txt').write_bytes('STRING déjà\n'.encode('cp1252'))
 
 
-@pytest.mark.parametrize('locale_name', EMULATED)
-def test_legacy_crlf_tree_loads_like_lf(locale_name: str, tmp_path: Path) -> None:
-    """CRLF profile_info.txt, user_header.txt, config.txt and key files load exactly like LF."""
+def test_legacy_crlf_tree_loads_like_lf(tmp_path: Path) -> None:
+    """CRLF profile_info.txt, user_header.txt, config.txt and key files load exactly like LF.
+
+    The tree is pure ASCII, so the locale codec is never consulted; cp1252 is the
+    locale such files came from.
+    """
     legacy = tmp_path / 'legacy'
     shutil.copytree(TREES / 'pro_typical', legacy)
     _to_crlf(legacy)
     assert b'\r\n' in (legacy / 'profile_Coding' / 'config.txt').read_bytes()
     before = model_snapshot(*load_tree(TREES / 'pro_typical', True), TREES / 'pro_typical')
-    after = model_snapshot(*load_tree(legacy, True, LOCALES[locale_name]), legacy)
+    after = model_snapshot(*load_tree(legacy, True, LOCALES['cp1252']), legacy)
     assert after == before
 
 
@@ -132,9 +135,9 @@ def _text_view(
     return list(setting.user_header_line_list), [(p.name, keys) for p, keys in zip(profiles, keys_of, strict=True)]
 
 
-@pytest.mark.parametrize('locale_name', sorted(LOCALES))
+@pytest.mark.parametrize('locale_name', EMULATED)
 def test_non_ascii_round_trip_is_lossless(locale_name: str, tmp_path: Path) -> None:
-    """load(save(x)) == x for names, header and scripts outside cp1252, under every locale."""
+    """load(save(x)) == x for names, header and scripts outside cp1252, under the emulated utf8 and cp1252 locales."""
     profiles, setting = _non_ascii_model()
     expected = _text_view(profiles, setting)
     with locale_encoding(LOCALES[locale_name]):
@@ -145,7 +148,7 @@ def test_non_ascii_round_trip_is_lossless(locale_name: str, tmp_path: Path) -> N
     assert tree_snapshot(tmp_path / 'second') == tree_snapshot(tmp_path / 'first')
 
 
-@pytest.mark.parametrize('locale_name', sorted(LOCALES))
+@pytest.mark.parametrize('locale_name', EMULATED)
 def test_saved_bytes_are_utf8_lf_on_every_platform(locale_name: str, tmp_path: Path) -> None:
     """Exact bytes: UTF-8, LF only, whatever the locale and os.linesep."""
     profiles, setting = _non_ascii_model()

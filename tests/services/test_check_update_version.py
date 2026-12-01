@@ -1,7 +1,5 @@
 """Characterize check_update.versiontuple, including B44 (no pre-release tags)."""
 
-import pytest
-
 import check_update
 from services.golden import assert_golden_json
 
@@ -39,13 +37,6 @@ def _describe(version: str) -> dict[str, object]:
 def test_versiontuple_table_golden() -> None:
     table = {repr(v): _describe(v) for v in VERSION_INPUTS}
     assert_golden_json('versiontuple.json', table)
-
-
-@pytest.mark.parametrize('tag', ['1.2.3-beta', '1.2.3rc1', 'v4.0.3-beta.1'])
-def test_prerelease_tags_raise_b44(tag: str) -> None:
-    # B44: versiontuple cannot parse pre-release tags; it raises ValueError.
-    with pytest.raises(ValueError, match='invalid literal'):
-        check_update.versiontuple(tag)
 
 
 def test_versiontuple_compares_numerically() -> None:

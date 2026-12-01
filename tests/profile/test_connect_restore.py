@@ -21,7 +21,7 @@ from typing import Any
 
 import pytest
 from gui_glue_extract import app_state_of, load_connect_module, make_app_state, set_globals, skipped_global
-from profile_support import TREES, make_setting
+from profile_support import TREES, load_tree, make_setting, model_snapshot
 
 import connect_state
 from domain_errors import DeviceTimeoutError
@@ -37,6 +37,18 @@ OLD_PATH = 'E:/'
 OLD_DISPLAY = 'Selected: E:/'
 PRO_INFO = {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': 'NEWPRO', 'hid_path': b'pro', 'fw_version': '3.0.0'}
 DP20_INFO = {'dp_model': DP_MODEL_OG_DUCKYPAD, 'serial': 'NEW20', 'hid_path': b'dp20', 'fw_version': '3.0.0'}
+NOT_FOUND_TEXT = (
+    'duckyPad not found!\n\n* Use Upper USB Port\n\n* Ensure not in Bluetooth Mode\n\n'
+    '* Try Another Cable\n\n* Try an USB Hub\n\nClick OK to Select a Local Folder'
+)
+MADE_FROM_TEXT = (
+    'Which duckyPad model was this backup made from?\n\n'
+    'Press YES for duckyPad Pro (2024)\n\nPress NO for OG duckyPad (2020)'
+)
+USE_ON_TEXT = (
+    'Which duckyPad are you planning to use this backup on?\n\n'
+    'Press YES for duckyPad Pro (2024)\n\nPress NO for OG duckyPad (2020)'
+)
 
 
 @dataclass(frozen=True)
@@ -54,13 +66,16 @@ class FakeGui:
     dump_ok: bool = True
     shown: list[str] = field(default_factory=lambda: [OLD_DISPLAY])
     calls: list[str] = field(default_factory=list)
+    asked: list[str] = field(default_factory=list)
 
     def askyesno(self, title: str = '', message: str = '') -> bool:
-        del title, message
+        del title
+        self.asked.append(message)
         return self.yes_no.pop(0)
 
     def askokcancel(self, title: str, message: str) -> bool:
-        del title, message
+        del title
+        self.asked.append(message)
         return self.ok_cancel.pop(0)
 
     def showinfo(self, title: str, message: str) -> None:
@@ -92,6 +107,20 @@ class FakeGui:
         del hid_path, dump, backup, progress
         self.calls.append('dump_sd')
         return self.dump_ok
+
+    def pick(self, dp_list: list[Mapping[str, object]]) -> int:
+        del dp_list
+        self.calls.append('picker')
+        return self.picked
+
+    def msc_drive(self, info: Mapping[str, object]) -> str | None:
+        """Like the real wait: it always ends by blanking the status line."""
+        del info
+        self.set('')
+        return self.drive
+
+    def select_set(self, index: int) -> None:
+        self.calls.append(f'select:{index}')
 
     def record(self, name: str) -> Callable[..., None]:
         def recorder(*args: object, **kwargs: object) -> None:
@@ -125,9 +154,9 @@ def _prepare(tmp_path: Path, gui: FakeGui, **overrides: object) -> ModuleType:
         hid_op=SimpleNamespace(scan_duckypads=gui.scan_duckypads),
         dp20_dumpsd=SimpleNamespace(dump_sd=gui.dump_sd),
         time=SimpleNamespace(sleep=lambda seconds: None),
-        ask_user_to_select_a_duckypad=lambda dp_list: gui.picked,
+        ask_user_to_select_a_duckypad=gui.pick,
         dpp_is_fw_compatible=lambda info: gui.fw_ok,
-        put_duckypad_in_msc_mode_and_get_drive_path=lambda info: gui.drive,
+        put_duckypad_in_msc_mode_and_get_drive_path=gui.msc_drive,
         duckypad_sync_rtc=gui.record('rtc'),
         open_mac_linux_instruction=gui.record('instructions'),
         ui_reset=gui.record('ui_reset'),
@@ -135,7 +164,7 @@ def _prepare(tmp_path: Path, gui: FakeGui, **overrides: object) -> ModuleType:
         enable_buttons=gui.record('enable_buttons'),
         show_relf=gui.record('show_relf'),
         hide_relf=gui.record('hide_relf'),
-        profile_lstbox=SimpleNamespace(select_set=lambda index: None),
+        profile_lstbox=gui,
         show_device_progress=None,
         hid_dump_path=str(TREES / 'dp20_typical'),
         backup_path=str(tmp_path / 'backups'),
@@ -155,6 +184,18 @@ def _target(glue: ModuleType) -> tuple[object, ...]:
     state = app_state_of(glue)
     device = state.device
     return (device.device_type, device.connection_type, device.info_dict, state.root_path)
+
+
+def _relf_calls(gui: FakeGui) -> list[str]:
+    return [c for c in gui.calls if c.endswith('_relf')]
+
+
+def _assert_loaded_like_load_tree(glue: ModuleType, root: Path, *, is_dir_for_dp24: bool) -> None:
+    """Profiles and user header equal a plain load of ``root`` with that model's key layout."""
+    profiles, setting = load_tree(root, is_dir_for_dp24)
+    state = app_state_of(glue)
+    loaded = model_snapshot(state.profiles, state.settings, root)
+    assert loaded == model_snapshot(profiles, setting, root)
 
 
 def _assert_restored(glue: ModuleType, gui: FakeGui) -> None:
@@ -209,6 +250,7 @@ def test_b6_tree_load_failure_keeps_previous_path(tmp_path: Path) -> None:
     _assert_restored(glue, gui)
 
 
+# B66: locked as is (docs/tech-debt.md).
 def test_local_folder_after_failed_scan_becomes_the_new_target(tmp_path: Path) -> None:
     folder = str(TREES / 'pro_typical')
     # OK on "not found", then the folder, then "made from" Yes (Pro), "use on" No (2020).
@@ -221,30 +263,27 @@ def test_local_folder_after_failed_scan_becomes_the_new_target(tmp_path: Path) -
 
 
 def test_pro_connect_targets_the_drive(tmp_path: Path) -> None:
-    drive = str(TREES / 'pro_typical')
-    gui = FakeGui(scan=[PRO_INFO], drive=drive)
+    """One device skips the picker; the drive loads with the Pro layout and its user header."""
+    drive = TREES / 'pro_typical'
+    gui = FakeGui(scan=[PRO_INFO], drive=str(drive))
     glue = _connect(tmp_path, gui)
-    assert _target(glue) == (DP_MODEL_DUCKYPAD_PRO, USBMSC, PRO_INFO, drive)
+    assert _target(glue) == (DP_MODEL_DUCKYPAD_PRO, USBMSC, PRO_INFO, str(drive))
     assert 'enable_buttons' in gui.calls
+    assert 'picker' not in gui.calls
+    assert _relf_calls(gui) == ['show_relf']
+    assert app_state_of(glue).settings.user_header_line_list != []
+    _assert_loaded_like_load_tree(glue, drive, is_dir_for_dp24=True)
 
 
 def test_dp20_connect_targets_the_hid_dump(tmp_path: Path) -> None:
+    """The HID dump loads with the 2020 layout."""
     gui = FakeGui(scan=[DP20_INFO])
     glue = _connect(tmp_path, gui)
     assert _target(glue) == (DP_MODEL_OG_DUCKYPAD, HIDMSG, DP20_INFO, str(TREES / 'dp20_typical'))
     assert 'enable_buttons' in gui.calls
-    assert [c for c in gui.calls if c.endswith('_relf')] == ['hide_relf']
-
-
-def test_capture_then_apply_round_trips() -> None:
-    device = _previous_device()
-    state = connect_state.capture_connection(device, OLD_DISPLAY)
-    device.device_type = UNKNOWN
-    device.connection_type = LOCAL_DIR
-    device.info_dict = PRO_INFO
-    connect_state.apply_connection(device, state)
-    assert (device.device_type, device.connection_type, device.info_dict) == (DP_MODEL_DUCKYPAD_PRO, USBMSC, OLD_INFO)
-    assert state.root_folder_display == OLD_DISPLAY
+    assert 'picker' not in gui.calls
+    assert _relf_calls(gui) == ['hide_relf']
+    _assert_loaded_like_load_tree(glue, TREES / 'dp20_typical', is_dir_for_dp24=False)
 
 
 @pytest.mark.parametrize(
@@ -281,3 +320,82 @@ def test_device_error_shows_a_dialog_and_restores(tmp_path: Path) -> None:
     glue.connect_button_click()
     assert 'error:duckyPad did not answer' in gui.calls
     _assert_restored(glue, gui)
+
+
+def test_picker_choice_is_the_target(tmp_path: Path) -> None:
+    """Two devices open the picker; the row picked (here the second) is the device Connect loads."""
+    gui = FakeGui(scan=[PRO_INFO, DP20_INFO], picked=1)
+    glue = _connect(tmp_path, gui)
+    assert 'picker' in gui.calls
+    assert _target(glue) == (DP_MODEL_OG_DUCKYPAD, HIDMSG, DP20_INFO, str(TREES / 'dp20_typical'))
+
+
+SCAN_FAILED_FOLDER: dict[str, Callable[[str], FakeGui]] = {
+    # OK, then "made from" Yes (Pro), "use on" No (2020).
+    'windows_ok': lambda folder: FakeGui(scan=None, ok_cancel=[True], folder=folder, yes_no=[True, False]),
+    'linux_ok': lambda folder: FakeGui(
+        scan=None, platform='linux', ok_cancel=[True], folder=folder, yes_no=[True, False]
+    ),
+    # macOS: No means "select a folder", then the same two model questions.
+    'mac_no': lambda folder: FakeGui(scan=None, platform='darwin', folder=folder, yes_no=[False, True, False]),
+}
+
+
+# B66: locked as is (docs/tech-debt.md).
+@pytest.mark.parametrize('name', sorted(SCAN_FAILED_FOLDER))
+def test_folder_picked_after_failed_scan_becomes_the_new_target(tmp_path: Path, name: str) -> None:
+    """A folder loaded from the failed-scan dialog is the new target; the old one is not restored over it."""
+    folder = str(TREES / 'pro_typical')
+    gui = SCAN_FAILED_FOLDER[name](folder)
+    glue = _connect(tmp_path, gui)
+    assert _target(glue) == (DP_MODEL_OG_DUCKYPAD, LOCAL_DIR, OLD_INFO, folder)
+    assert gui.display == 'Selected: ' + folder
+    assert 'enable_buttons' in gui.calls
+    assert 'instructions' not in gui.calls
+    assert _relf_calls(gui) == ['hide_relf']
+
+
+def test_scan_failed_mac_yes_opens_the_instructions(tmp_path: Path) -> None:
+    gui = FakeGui(scan=None, platform='darwin', yes_no=[True])
+    glue = _connect(tmp_path, gui)
+    assert 'instructions' in gui.calls
+    _assert_restored(glue, gui)
+
+
+def test_folder_load_asks_the_model_questions_then_refreshes(tmp_path: Path) -> None:
+    """The not-found and model prompts' text, the encoder panel for "use on Pro", then the refresh order."""
+    folder = str(TREES / 'pro_typical')
+    gui = FakeGui(scan=[], ok_cancel=[True], folder=folder, yes_no=[True, True])
+    glue = _connect(tmp_path, gui)
+    assert gui.asked == [NOT_FOUND_TEXT, MADE_FROM_TEXT, USE_ON_TEXT]
+    assert _target(glue) == (DP_MODEL_DUCKYPAD_PRO, LOCAL_DIR, OLD_INFO, folder)
+    assert _relf_calls(gui) == ['show_relf']
+    assert gui.calls[-5:] == ['ui_reset', 'display', 'enable_buttons', 'select:0', 'display']
+
+
+@pytest.mark.parametrize(
+    ('make_gui', 'dialog'),
+    [
+        (lambda: FakeGui(scan=[PRO_INFO], drive=None), "info:duckyPad didn't show up in time!"),
+        (lambda: FakeGui(scan=[DP20_INFO], dump_ok=False), 'error:Empty HID response!'),
+    ],
+    ids=['pro_storage_timeout', 'dp20_empty_hid_response'],
+)
+def test_device_that_loads_nothing_says_why(tmp_path: Path, make_gui: Callable[[], FakeGui], dialog: str) -> None:
+    gui = make_gui()
+    glue = _connect(tmp_path, gui)
+    assert any(c.startswith(dialog) for c in gui.calls)
+    _assert_restored(glue, gui)
+
+
+def test_failed_connect_hides_the_encoder_panel_again_for_a_2020_target(tmp_path: Path) -> None:
+    """The Pro load shows the panel before the storage wait; restoring a 2020 target hides it again."""
+    gui = FakeGui(scan=[PRO_INFO], drive=None)
+    previous = _previous_device()
+    previous.device_type = DP_MODEL_OG_DUCKYPAD
+    glue = _prepare(tmp_path, gui)
+    app_state_of(glue).device = previous
+    glue.connect_button_click()
+    assert _relf_calls(gui) == ['show_relf', 'hide_relf']
+    assert app_state_of(glue).device.device_type == DP_MODEL_OG_DUCKYPAD
+    assert gui.display == OLD_DISPLAY

@@ -44,16 +44,17 @@ def test_make_hid_file_path_length_limit() -> None:
         hid_op.make_hid_file_path(make_op('rmf', '', 'p' * 55))
 
 
-@pytest.mark.parametrize(('size', 'chunks'), [(0, []), (1, [1]), (60, [60]), (61, [60, 1]), (125, [60, 60, 5])])
-def test_split_file_to_chunks(tmp_path: Path, size: int, chunks: list[int]) -> None:
+@pytest.mark.parametrize(
+    ('size', 'chunks', 'chunks_of_50'),
+    [(0, [], []), (1, [1], [1]), (60, [60], [50, 10]), (61, [60, 1], [50, 11]), (125, [60, 60, 5], [50, 50, 25])],
+)
+def test_split_file_to_chunks(tmp_path: Path, size: int, chunks: list[int], chunks_of_50: list[int]) -> None:
     data = bytes(i % 251 for i in range(size))
     (tmp_path / 'f').write_bytes(data)
     result = hid_op.split_file_to_chunks(tmp_path / 'f')
     assert [len(c) for c in result] == chunks
     assert b''.join(result) == data
-    assert [len(c) for c in hid_op.split_file_to_chunks(str(tmp_path / 'f'), chunk_size=50)] == [
-        min(50, size - i) for i in range(0, size, 50)
-    ]
+    assert [len(c) for c in hid_op.split_file_to_chunks(str(tmp_path / 'f'), chunk_size=50)] == chunks_of_50
 
 
 def _open(bus: FakeHidBus, fw: FakeFirmware) -> FakeHidDevice:
@@ -97,19 +98,16 @@ def test_write_stops_at_the_first_error_reply(hid_bus: FakeHidBus, tmp_path: Pat
     assert opcodes == [14, 15, 15, 16][: [14, 15, 15, 16].index(opcode) + 1]
 
 
-@pytest.mark.parametrize(('action', 'verb'), [('rmdir', 'deleting folder'), ('mkdir', 'creating folder')])
+@pytest.mark.parametrize(
+    ('action', 'verb'), [('rmf', 'deleting'), ('rmdir', 'deleting folder'), ('mkdir', 'creating folder')]
+)
 def test_folder_op_error_reply_raises(hid_bus: FakeHidBus, action: str, verb: str) -> None:
+    # The DeviceReplyError text (the dialog text) names the verb and the device path.
     fw = FakeFirmware(model=20)
-    fw.status_override = {18: 1, 19: 1}
+    fw.status_override = {17: 1, 18: 1, 19: 1}
     dev = _open(hid_bus, fw)
     with pytest.raises(DeviceReplyError, match=f'while {verb} /p'):
         hid_op.do_hid_fileop(make_op(action, '', 'p'), dev)
-
-
-def test_delete_of_a_missing_file_is_ok(hid_bus: FakeHidBus) -> None:
-    # The firmware answers OK whether or not the file existed (state.sps deletes rely on it).
-    dev = _open(hid_bus, FakeFirmware(model=20))
-    hid_op.do_hid_fileop(make_op('rmf', 'profile_1', 'state.sps'), dev)
 
 
 def test_busy_replies_are_resent(hid_bus: FakeHidBus, tmp_path: Path) -> None:

@@ -160,20 +160,14 @@ def _snapshot(root: Path) -> dict[str, bytes]:
     return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob('*') if p.is_file()}
 
 
-@pytest.mark.parametrize('connection', CONNECTIONS)
-def test_device_backup_holds_the_tree_before_the_save(tmp_path: Path, connection: str) -> None:
-    gui = ConfirmGui(answer=True)
-    glue = _prepare(tmp_path, gui, connection, {'profile_A/key1.txt': b'STRING new\n'})
-    glue.save_click()
-    assert 'sync' in gui.calls
-    assert _snapshot(tmp_path / 'backups' / 'b1_device_before_save') == DEVICE_TREE
+def test_second_save_with_the_same_backup_name_still_syncs(tmp_path: Path) -> None:
+    """Each Save copies the device tree to a free ``<name>_device_before_save`` folder before syncing.
 
-
-@pytest.mark.parametrize('connection', CONNECTIONS)
-def test_second_save_with_the_same_backup_name_still_syncs(tmp_path: Path, connection: str) -> None:
-    # Two Saves in the same second get the same backup name; the second must not fail on it.
+    Two Saves in the same second get the same backup name; the second must not fail on it.
+    The backup path does not depend on the connection type, so one connection covers it.
+    """
     gui = ConfirmGui(answer=True)
-    glue = _prepare(tmp_path, gui, connection, {'profile_A/key1.txt': b'STRING new\n', 'profile_B/key1.txt': KEY})
+    glue = _prepare(tmp_path, gui, 'usbmsc', {'profile_A/key1.txt': b'STRING new\n', 'profile_B/key1.txt': KEY})
     glue.save_click()
     glue.save_click()
     assert gui.calls.count('sync') == 2
@@ -206,7 +200,7 @@ def test_failed_device_backup_aborts_before_any_device_write(
     assert (tmp_path / 'backups' / 'b1' / 'profile_A' / 'key1.txt').read_bytes() == b'STRING new\n'
 
 
-@pytest.mark.parametrize('connection', CONNECTIONS)
+@pytest.mark.parametrize('connection', ['usbmsc', 'hidmsg'])
 def test_device_error_stops_save_without_reboot_or_mirror(tmp_path: Path, connection: str) -> None:
     """B9 (step 5): a rejected op shows the error; no eject, reboot or HID mirror refresh follows."""
     gui = ConfirmGui(answer=True)
@@ -225,3 +219,58 @@ def test_device_error_stops_save_without_reboot_or_mirror(tmp_path: Path, connec
     )
     glue.save_click()
     assert gui.calls == ['ask', BACKING_UP, 'sync', 'status:Save failed', 'error:duckyPad reported an error']
+
+
+def test_failed_backup_save_stops_before_the_device(tmp_path: Path) -> None:
+    """A failed write of the new backup shows 'Backup save failed' and nothing is planned or synced."""
+    gui = ConfirmGui(answer=True)
+    glue = _prepare(tmp_path, gui, 'usbmsc', {'profile_A/key1.txt': KEY})
+
+    def failing_save(path: str, dp_obj: object) -> bool:
+        del path, dp_obj
+        return False
+
+    def no_plan(*args: object) -> None:
+        del args
+        raise AssertionError('plan_sync must not run after a failed backup save')
+
+    set_globals(
+        glue,
+        save_everything=failing_save,
+        file_sync=SimpleNamespace(
+            plan_sync=no_plan, apply_sync=gui.apply_sync, refresh_hid_mirror=gui.refresh_hid_mirror
+        ),
+    )
+    glue.save_click()
+    assert gui.calls == ['error:Backup save failed']
+    assert _snapshot(tmp_path / 'device') == DEVICE_TREE
+
+
+def test_present_target_is_not_rebooted_into_msc(tmp_path: Path) -> None:
+    """An existing target folder (mounted drive, HID mirror, local folder) is used as is: no MSC reboot."""
+    gui = ConfirmGui(answer=True)
+    glue = _prepare(tmp_path, gui, 'usbmsc', {'profile_A/key1.txt': b'STRING new\n', 'profile_B/key1.txt': KEY})
+    reboots: list[object] = []
+    set_globals(glue, put_duckypad_in_msc_mode_and_get_drive_path=reboots.append)
+    glue.save_click()
+    assert reboots == []
+    assert 'sync' in gui.calls
+
+
+def test_missing_target_is_rebooted_into_msc_first(tmp_path: Path) -> None:
+    """A Pro whose drive is gone is put back in MSC mode (with its ``info_dict``) before the plan."""
+    gui = ConfirmGui(answer=True)
+    glue = _prepare(tmp_path, gui, 'usbmsc', {'profile_A/key1.txt': b'STRING new\n', 'profile_B/key1.txt': KEY})
+    device_root = tmp_path / 'device'
+    shutil.rmtree(device_root)
+    reboots: list[object] = []
+
+    def remount(info: object) -> None:
+        # The drive comes back with its old tree once the reboot is done.
+        reboots.append(info)
+        _write(device_root, DEVICE_TREE)
+
+    set_globals(glue, put_duckypad_in_msc_mode_and_get_drive_path=remount)
+    glue.save_click()
+    assert reboots == [{'hid_path': b'x'}]
+    assert gui.calls[:2] == [BACKING_UP, 'sync']

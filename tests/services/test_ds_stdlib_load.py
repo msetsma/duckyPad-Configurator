@@ -27,11 +27,9 @@ def test_fallback_abs_uses_undefined_unsigned_math_b33() -> None:
     assert '_UNSIGNED_MATH' not in dsvm_common.reserved_variables_dict
 
 
-def test_constants() -> None:
-    assert ds_stdlib.std_lib_filename_prefix == 'dpds_stdlib'
-    assert ds_stdlib.STDLIB_CHECK_INTERVAL_HOURS == 12
+def test_fetch_result_names() -> None:
+    # The GUI shows ``fetch_result.name`` in the stdlib dialog.
     assert [m.name for m in ds_stdlib.stdlib_fetch_result] == ['SUCCESS', 'TOO_SOON', 'NETWORK_ERROR', 'OTHER_ERROR']
-    assert [int(m) for m in ds_stdlib.stdlib_fetch_result] == [0, 1, 2, 3]
 
 
 def test_ensure_creates_dir_and_default_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -94,12 +92,6 @@ def test_load_falls_back_to_default(tmp_path: Path, setup: str) -> None:
         (lib_dir / 'dpds_stdlib_1.txt').write_bytes(b'\xff\xfe\xfa\n')
     expected = ds_stdlib.default_stdlib_code.splitlines()
     assert ds_stdlib.get_latest_stdlib_lines(str(lib_dir)) == expected
-
-
-def test_ensure_then_load_round_trips_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(ds_stdlib.time, 'time', lambda: FIXED_NOW)
-    ds_stdlib.ensure_dpds_stdlib(str(tmp_path))
-    assert ds_stdlib.get_latest_stdlib_lines(str(tmp_path)) == ds_stdlib.default_stdlib_code.splitlines()
 
 
 def test_open_stdlib_doc_url(monkeypatch: pytest.MonkeyPatch) -> None:

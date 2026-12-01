@@ -152,6 +152,28 @@ def test_long_lists_are_cut() -> None:
     assert '- p12' not in text
 
 
+@pytest.mark.parametrize(
+    ('count', 'limit', 'tail'),
+    [
+        (3, 2, '- p01\n...and 1 more\n'),
+        (3, 3, '- p02\n\n'),
+        (12, None, '- p11\n\n'),
+        (13, None, '- p11\n...and 1 more\n'),
+    ],
+)
+def test_lists_fold_only_past_the_limit(count: int, limit: int | None, tail: str) -> None:
+    """Exactly ``limit`` names fold nothing, one more folds as '...and 1 more'; the default limit is 12."""
+    names = tuple(f'p{i:02}' for i in range(count))
+    changes = ProfileChanges(removed=names, added=names)
+    text = confirm_delete_text(changes) if limit is None else confirm_delete_text(changes, limit=limit)
+    assert text.count(tail) == 2
+    assert text.count('more') == 2 * ('more' in tail)
+
+
+def test_title() -> None:
+    assert profile_delete_confirm.CONFIRM_TITLE == 'Delete profiles?'
+
+
 def test_target_names() -> None:
     dp = hid_common.dp_type()
     dp.connection_type = dp.local_dir

@@ -27,7 +27,10 @@ PLAN_ERROR_CASES = {'file_vs_dir_clash'}
 # Planning succeeds; execution raises on a `cpf` whose source is a folder.
 EXEC_ERROR_CASES = {'new_profile_with_subfolder'}
 OK_CASES = [c for c in CASES if c not in PLAN_ERROR_CASES | EXEC_ERROR_CASES]
-HID_CASES = [c for c in CASES if c not in PLAN_ERROR_CASES]
+# goldens/plan/<case>.json already locks each case's op list; these cover what the HID
+# path adds (hid_path, device open/close): no op, a new profile (mkdir, nested cpf),
+# rmf in and below the root, rmdir of a root folder, and the state.sps deletes (B14).
+HID_CASES = ['added_profile', 'identical', 'state_sps', 'whitelist_filter']
 FAKE_HID_PATH = b'fake-hid-path'
 
 

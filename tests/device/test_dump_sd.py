@@ -142,9 +142,10 @@ def test_unknown_op_type_is_ignored(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp
 
 
 def test_short_reply_returns_false_and_closes(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
-    dp20.reply_length[32] = 0
+    # A reply shorter than 64 bytes (10 here, not an empty read) ends the walk unfinished.
+    dp20.reply_length[32] = 10
     assert _dump(tmp_path, tmp_path / 'b') is False
-    assert hid_bus.transcript[-1] == 'close dp20'
+    assert hid_bus.transcript[-2:] == ['read', 'close dp20']
 
 
 @pytest.mark.parametrize(
@@ -198,9 +199,3 @@ def test_save_to_file_strips_leading_separators(tmp_path: Path) -> None:
     dp20_dumpsd.save_to_file('', str(tmp_path), 'root.txt', b'r')
     assert local_tree(tmp_path) == {'profile_1/k.txt': '00ff', 'root.txt': '72'}
     assert dp20_dumpsd.read_binary_file(tmp_path / 'root.txt') == b'r'
-
-
-def test_walk_constants() -> None:
-    ops = (dp20_dumpsd.SD_WALK_OP_ACK, dp20_dumpsd.SD_WALK_OP_NEW_DIR, dp20_dumpsd.SD_WALK_OP_FILE_CONTENT)
-    assert (*ops, dp20_dumpsd.SD_WALK_OP_FILE_MD5, dp20_dumpsd.SD_WALK_OP_EOT) == (0, 1, 2, 3, 4)
-    assert dp20_dumpsd.SD_WALK_OP_TYPE_INDEX == 1

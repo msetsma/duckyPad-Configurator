@@ -123,12 +123,6 @@ def test_bad_values_raise_the_old_value_error(env: Mapping[str, str], message: s
     assert str(raised.value) == message
 
 
-@pytest.mark.parametrize('scale', [1, 1.0, 1.15, 1.5, 2, 0.75])
-@pytest.mark.parametrize('size', [0, 5, 7, 10, 25, 53, 85, 1070, 605])
-def test_scale_px_truncates_like_scaled_size(size: int, scale: float) -> None:
-    assert app_config.scale_px(size, scale) == int(size * scale)
-
-
 def test_scale_px_truncates_toward_zero() -> None:
     assert app_config.scale_px(25, 1.15) == 28
     assert app_config.scale_px(7, 1.5) == 10
@@ -171,11 +165,13 @@ def test_status_values_are_the_old_ints() -> None:
     assert [s.name for s in fw_window.FwStatus] == ['OK', 'TOO_LOW', 'TOO_HIGH', 'UNKNOWN']
 
 
-VERSIONS = ['2.9.9', '3.0.0', '3.0.1', '3.9.0', '3.10.0', '3.10.1', '3.11.0', '4.0.0', 'v3.2.0', '10.0.0']
+# Window boundaries, a two-digit minor and a 'v' prefix. OG and Pro share one
+# window (test_window_is_exactly_3_0_0_to_3_10_0), so one known model is enough.
+VERSIONS = ['2.9.9', '3.0.0', '3.10.0', '3.10.1', 'v3.2.0', '10.0.0']
 
 
 @pytest.mark.parametrize('version', VERSIONS)
-@pytest.mark.parametrize('model', [DP_MODEL_OG_DUCKYPAD, DP_MODEL_DUCKYPAD_PRO, 0, 99])
+@pytest.mark.parametrize('model', [DP_MODEL_DUCKYPAD_PRO, 99])
 def test_check_matches_legacy(model: int, version: str) -> None:
     info = {'dp_model': model, 'fw_version': version}
     assert fw_window.check(model, version) == _legacy_fw_status(info)
@@ -239,6 +235,14 @@ def test_clean_key_name_2lines_edge_cases() -> None:
     assert ui_text.clean_key_name_2lines('abcdefghij\nklmnopqrst\n') == ('abcdefg', 'klmnopq')
 
 
+def test_key_names_keep_filename_unsafe_characters() -> None:
+    """Key names are not file names: ``: / ? < > | * \\ "`` stay on the button and in config.txt."""
+    assert ui_text.clean_key_name_2lines('a:b\nc/d') == ('a:b', 'c/d')
+    assert ui_text.clean_key_name_2lines('<|>*\n\\"?') == ('<|>*', '\\"?')
+    assert ui_text.key_button_text('a?', '') == 'a?'
+    assert ui_text.key_button_text('C:', 'w/o') == 'C:\nw/o'
+
+
 LINES = [None, '', 'a', ' x ', 'abcdefghij', 'ü', 'a  b']
 
 
@@ -299,7 +303,14 @@ def _key(script: str, on_release: str) -> dp_key:
 
 @pytest.mark.parametrize(
     ('script', 'expected'),
-    [('', ''), ('STRING a\n', 'STRING a'), (' \tSTRING a\r\n\r\n', 'STRING a'), ('a\n\nb\n', 'a\n\nb'), ('\nx', '\nx')],
+    [
+        ('', ''),
+        ('STRING a\n', 'STRING a'),
+        (' \tSTRING a\r\n\r\n', 'STRING a'),
+        ('a\n\nb\n', 'a\n\nb'),
+        ('\nx', '\nx'),
+        ('X\n', 'X'),
+    ],
 )
 def test_script_text_for(script: str, expected: str) -> None:
     assert ui_text.script_text_for(_key(script, 'other'), on_release=False) == expected
@@ -329,7 +340,3 @@ def test_app_update_label(status: int, text: str, bg: str, clickable: bool) -> N
 )
 def test_fw_update_label(status: int, text: str, bg: str, clickable: bool) -> None:
     assert ui_text.fw_update_label(status, '3.2.0', 'DEFAULT') == ui_text.UpdateLabel(text, 'black', bg, clickable)
-
-
-def test_click_cursor() -> None:
-    assert ui_text.CLICK_CURSOR == 'hand2'

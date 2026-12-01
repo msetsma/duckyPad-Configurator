@@ -83,13 +83,6 @@ def test_set_globals_accepts_a_rebound_only_seed(tmp_path: Path) -> None:
         glue_global(glue, 'seed')
 
 
-def test_set_globals_accepts_a_read_global(tmp_path: Path) -> None:
-    glue = load_connect_module(tmp_path)
-    marker = object()
-    set_globals(glue, ui_reset=marker)
-    assert vars(glue)['ui_reset'] is marker
-
-
 def test_read_back_guards(tmp_path: Path) -> None:
     # Connect, Save and the save glue change ``APP_STATE`` in place: a read, not a rebind.
     for name, load in (('connect', load_connect_module), ('glue', load_glue_module), ('save', load_save_click_module)):

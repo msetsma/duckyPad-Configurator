@@ -8,7 +8,10 @@ them and nothing else. Trees are small hand-built folders in ``tmp_path``.
 
 from pathlib import Path
 
+import pytest
+
 import file_sync
+import stale_key_files
 import sync_exec
 from stale_key_files import StaleKeyFile, find_stale, release, stale_question_text
 
@@ -151,3 +154,25 @@ def test_question_text_names_the_folder_and_cuts_the_list() -> None:
     text = stale_question_text(stale, 'folder', limit=2)
     assert '- Profile A, key 1: old macro (key1.dsb)\n- Profile A, key 2: old macro (key2.dsb)\n...and 3 more' in text
     assert 'delete them from the folder. They are in the copy of the folder' in text
+
+
+def test_protected_folder_gone_from_the_device_finds_nothing(tmp_path: Path) -> None:
+    """A protected folder the model has but the device no longer holds is skipped, not listed."""
+    device = _write(tmp_path / 'device', DEVICE)
+    model = _write(tmp_path / 'model', {'profile_B/key2.txt': KEY, 'profile_B/key2.dsb': DSB})
+    assert find_stale(frozenset({'profile_B'}), device, model) == ()
+
+
+@pytest.mark.parametrize(('count', 'folded'), [(12, False), (13, True)])
+def test_question_text_default_limit_is_12(count: int, *, folded: bool) -> None:
+    """Twelve entries fold nothing; a 13th folds as '...and 1 more' and is not named."""
+    stale = [StaleKeyFile(f'profile_A/key{n}.dsb', 'A', n, is_release=False) for n in range(1, count + 1)]
+    text = stale_question_text(stale)
+    assert '- Profile A, key 12: old macro (key12.dsb)\n' in text
+    assert '- Profile A, key 13' not in text
+    assert ('\n...and 1 more\n' in text) is folded
+    assert ('more' in text) is folded
+
+
+def test_title() -> None:
+    assert stale_key_files.STALE_TITLE == 'Delete old key files?'
