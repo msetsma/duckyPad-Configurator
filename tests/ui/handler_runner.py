@@ -64,7 +64,7 @@ from handler_support import (
 from header_editor_steps import step_header_editor, step_stdlib_fetch
 
 
-__all__ = ['FLOW_SOURCE', 'SCRIPT_FLOW_SOURCE', 'STEPS', 'build_gui', 'main']
+__all__ = ['FLOW_SOURCE', 'KEY_FLOW_SOURCE', 'SCRIPT_FLOW_SOURCE', 'STEPS', 'build_gui', 'main']
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / 'src'
@@ -73,6 +73,8 @@ GUI_SOURCE = SRC / 'duckypad_config.py'
 FLOW_SOURCE = SRC / 'profile_list_flow.py'
 # Step 7.9c: the same for the script editor's handlers.
 SCRIPT_FLOW_SOURCE = SRC / 'script_editor_flow.py'
+# Step 7.9d: the same for the Key Config handlers.
+KEY_FLOW_SOURCE = SRC / 'key_config_flow.py'
 TREES = REPO / 'tests' / 'fixtures' / 'profile' / 'trees'
 WINDOW_POSITION_ENV = 'DUCKYPAD_TEST_WINDOW_POS'
 CLOCK_START = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
@@ -497,6 +499,30 @@ def step_script_box_events(ctx: Context) -> Observed:
     return {'stored': stored, 'modified_flags': flags}
 
 
+def step_key_name_events(ctx: Context) -> Observed:
+    """Two edits through the name box's ``<<Modified>>`` binding: each renames key 0 (step 7.9d).
+
+    ``keyname_textbox_modified_event`` must clear Tk's modified flag, or only the first edit fires.
+    """
+    g = ctx.g
+    root = g['root']
+    name_box = g['key_name_textbox']
+    g['key_button_click'](g['key_button_list'][0])
+    root.update()
+    key = _key(g, 0, 0)
+    original = (key.name, key.name_line2)
+    names: list[list[str]] = []
+    flags: list[bool] = []
+    for text in ('One', 'Two\nLine'):
+        set_text(name_box, text)
+        root.update()
+        names.append([key.name, key.name_line2])
+        flags.append(bool(name_box.edit_modified()))
+    # Put key 0 back as the later steps expect it (no further edit fires: the flag is clear).
+    key.name, key.name_line2 = original
+    return {'names': names, 'modified_flags': flags}
+
+
 def step_key_add_remove(ctx: Context) -> Observed:
     g = ctx.g
     slot = 2
@@ -683,6 +709,7 @@ STEPS: tuple[tuple[str, Step], ...] = (
     ('key_edits', step_key_edits),
     ('key_scripts', step_key_scripts),
     ('script_box_events', step_script_box_events),
+    ('key_name_events', step_key_name_events),
     ('key_add_remove', step_key_add_remove),
     ('drag_key', step_drag_key),
     ('expansion_paging', step_expansion_paging),
@@ -705,7 +732,8 @@ class CallLog:
     """Names of the functions that ran in the watched files (a profile hook on this thread).
 
     ``filenames`` maps each watched path to the prefix its names get: '' for the GUI
-    module, ``'profile_list_flow.'`` for the step 7.9b flow, ``'script_editor_flow.'`` for the step 7.9c one.
+    module, ``'profile_list_flow.'`` for the step 7.9b flow, ``'script_editor_flow.'`` for the step 7.9c one,
+    ``'key_config_flow.'`` for the step 7.9d one.
     """
 
     filenames: Mapping[str, str]
@@ -747,6 +775,7 @@ def run(out: Path, work: Path) -> None:
             str(GUI_SOURCE): '',
             str(FLOW_SOURCE): 'profile_list_flow.',
             str(SCRIPT_FLOW_SOURCE): 'script_editor_flow.',
+            str(KEY_FLOW_SOURCE): 'key_config_flow.',
         }
     )
     results: dict[str, Observed] = {}

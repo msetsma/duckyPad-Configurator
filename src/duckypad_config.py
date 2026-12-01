@@ -14,12 +14,13 @@ import save_flow
 import load_notice
 import profile_list_flow
 import script_editor_flow
+import key_config_flow
 import profile_transfer
 from app_state import AppState, DragState, has_selected_key
-from console_log import console
 import ui_dashboard
 import ui_dialogs
 import ui_header_editor
+import ui_key_config
 import ui_layout
 import ui_profiles
 import ui_script_editor
@@ -32,6 +33,7 @@ from ui_ports import (
     ConnectPorts,
     DeviceInfo,
     FwGatePorts,
+    KeyConfigPorts,
     ProfileListPorts,
     SaveDeps,
     SavePorts,
@@ -69,7 +71,6 @@ from shared import (
 )
 from tkinter import (
     DISABLED,
-    END,
     FALSE,
     NORMAL,
     Button,
@@ -78,7 +79,6 @@ from tkinter import (
     Label,
     LabelFrame,
     TclError,
-    Text,
     Tk,
     Variable,
 )
@@ -1017,58 +1017,39 @@ check_slot_count(SLOT_ORDER.rotary)
 key_button_list.extend(Label(master=keys_lf) for _ in SLOT_ORDER.spare)
 check_slot_count(SLOT_ORDER.spare)
 
-name_editor_lf = LabelFrame(root, text="Key Config", width=scaled_size(300), height=scaled_size(143))
-name_editor_lf.place(x=profiles_lf.winfo_x() + profiles_lf.winfo_width() + PADDING, y=scaled_size(380))
-root.update()
-
-key_char_limit_portrait = "Key Name:\n5 Letters/2 Lines"
-key_char_limit_landscape = "Key Name:\n4 Letters/2 Lines"
-key_char_limit_dp20 = "Key Name:\n7 Letters/1 Line"
-
-key_char_limit_label = Label(master=name_editor_lf)
-key_char_limit_label.place(x=scaled_size(5), y=scaled_size(7))
-root.update()
-
-def keyname_textbox_modified_event(event):
-    key_rename_click()
-    key_name_textbox.tk.call(key_name_textbox._w, 'edit', 'modified', 0)
-
-key_name_textbox = Text(name_editor_lf, state=DISABLED, wrap="word")
-key_name_textbox.place(x=scaled_size(107), y=scaled_size(5), width=scaled_size(80), height=scaled_size(40))
-key_name_textbox.bind("<<Modified>>", keyname_textbox_modified_event)
-
-def key_rename_click():
-    if is_key_selected() == False:
-        return
-    profile_index = profile_lstbox.curselection()[0]
-    keyname_line1, keyname_line2 = ui_text.clean_key_name_2lines(key_name_textbox.get('1.0', END))
-    if len(keyname_line1) == 0:
-        return
-    if APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key] is not None:
-        APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].name = keyname_line1
-        APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].name_line2 = keyname_line2
-    else:
-        new_key = duck_objs.dp_key()
-        new_key.name = keyname_line1
-        new_key.name_line2 = keyname_line2
-        APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key] = new_key
-        update_keylist_index()
-        key_button_click(selected_key_button())
-    update_key_button_appearances(profile_index)
-    
-def key_remove_click():
-    if is_key_selected() == False:
-        return
-    profile_index = profile_lstbox.curselection()[0]
-    APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key] = None
-    update_key_button_appearances(profile_index)
+# ------------- Key Config frame -------------
+# Step 7.9d: built by ui_key_config; the handlers are one-line wrappers over key_config_flow.
+def click_selected_key() -> None:
+    """Click the selected key again (``key_config_flow``'s ``reselect_key``): redraws Key Config and Scripts."""
     key_button_click(selected_key_button())
 
-key_remove_button = Button(name_editor_lf, text="Remove\nKey", command=key_remove_click, state=DISABLED, fg="red")
-key_remove_button.place(x=scaled_size(200), y=scaled_size(5), width=scaled_size(80), height=scaled_size(40))
+def key_config_ports() -> KeyConfigPorts:
+    """The key config's ports, built on every call like ``connect_ports`` (``askcolor`` looked up now)."""
+    return KeyConfigPorts(
+        view=ui_key_config.TkKeyConfigView(KEY_CONFIG),
+        profiles=ui_profiles.TkProfileListView(PROFILES),
+        dialogs=ui_key_config.TkColorPicker(askcolor),
+        redraw_keys=update_key_button_appearances,
+        renumber_keys=update_keylist_index,
+        reselect_key=click_selected_key,
+    )
+
+def keyname_textbox_modified_event(event: object) -> None:
+    """The name box's ``<<Modified>>``: rename the key, then clear Tk's modified flag so the next edit fires again."""
+    del event
+    key_rename_click()
+    key_name_textbox.edit_modified(False)
+
+def key_rename_click() -> None:
+    """The name box changed: ``key_config_flow.rename_key``."""
+    key_config_flow.rename_key(APP_STATE, key_config_ports())
+
+def key_remove_click() -> None:
+    """The "Remove Key" button: ``key_config_flow.remove_key``."""
+    key_config_flow.remove_key(APP_STATE, key_config_ports())
 
 def is_key_selected() -> bool:
-    """A profile row and a key slot are selected (``app_state.has_selected_key``, shared with script_editor_flow)."""
+    """A profile row and a key slot are selected (``app_state.has_selected_key``, shared with the flows)."""
     selection = profile_lstbox.curselection()
     return has_selected_key(APP_STATE, selection)
 
@@ -1080,68 +1061,42 @@ def selected_key_button() -> Label:
         raise TypeError('no key is selected')
     return key_button_list[key]
 
-def key_color_button_click(event):
-    if is_key_selected() == False:
-        return
-    profile_index = profile_lstbox.curselection()[0]
-    if APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key] is not None:
-        # Color picker should have an initial colour set in colour picker
-        initial_color = APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].color if APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].color is not None else APP_STATE.profiles[profile_index].bg_color
-        result = askcolor(color=initial_color, title='Key color for ' + APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].name)[0]
-        if result is None:
-            return
-        APP_STATE.last_rgb = result
-        APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].color = result
-    update_key_button_appearances(profile_index)
-    key_button_click(selected_key_button())
+def key_color_button_click(event: object) -> None:
+    """A click on the key colour swatch: ``key_config_flow.pick_key_color``."""
+    del event
+    key_config_flow.pick_key_color(APP_STATE, key_config_ports())
 
-def custom_key_color_click():
-    if is_key_selected() == False:
-        return
-    profile_index = profile_lstbox.curselection()[0]
-    if APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key] is None:
-        return
-    if key_color_type_var.get():
-        APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].color = APP_STATE.last_rgb
-    else:
-        APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].color = None
-    update_key_button_appearances(profile_index)
-    key_button_click(selected_key_button())
+def custom_key_color_click() -> None:
+    """The "Custom Key Color" box: ``key_config_flow.set_custom_color``."""
+    key_config_flow.set_custom_color(APP_STATE, key_config_ports())
 
-def allow_abort_click():
-    if is_key_selected() == False:
-        return
-    profile_index = profile_lstbox.curselection()[0]
-    if APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key] is None:
-        return
-    APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].allow_abort = allow_abort_var.get()
-    console.info('%s', APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].allow_abort)
+def allow_abort_click() -> None:
+    """The "Press Any Key to Abort" box: ``key_config_flow.set_allow_abort``."""
+    key_config_flow.set_allow_abort(APP_STATE, key_config_ports())
 
-def dont_repeat_click():
-    if is_key_selected() == False:
-        return
-    profile_index = profile_lstbox.curselection()[0]
-    if APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key] is None:
-        return
-    APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].dont_repeat = dont_repeat_var.get()
-    console.info('%s', APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key].dont_repeat)
+def dont_repeat_click() -> None:
+    """The "Disable Auto-Repeat" box: ``key_config_flow.set_dont_repeat``."""
+    key_config_flow.set_dont_repeat(APP_STATE, key_config_ports())
 
-key_color_type_var = IntVar()
-custom_key_color_checkbox = Checkbutton(name_editor_lf, text="Custom Key Color", variable=key_color_type_var, command=custom_key_color_click, state=DISABLED)
-custom_key_color_checkbox.place(x=scaled_size(15), y=scaled_size(55))
-
-allow_abort_var = IntVar()
-allow_abort_checkbox = Checkbutton(name_editor_lf, text="Press Any Key to Abort", variable=allow_abort_var, command=allow_abort_click, state=DISABLED)
-allow_abort_checkbox.place(x=scaled_size(15), y=scaled_size(75))
-
-dont_repeat_var = IntVar()
-dont_repeat_checkbox = Checkbutton(name_editor_lf, text="Disable Auto-Repeat", variable=dont_repeat_var, command=dont_repeat_click, state=DISABLED)
-dont_repeat_checkbox.place(x=scaled_size(15), y=scaled_size(95))
-
-key_color_button = Label(master=name_editor_lf, borderwidth=1, relief="solid")
-key_color_button.place(x=scaled_size(150), y=scaled_size(57), width=scaled_size(60), height=scaled_size(20))
-key_color_button.bind("<Button-1>", key_color_button_click)
-root.update()
+KEY_CONFIG_CALLBACKS = ui_key_config.KeyConfigCallbacks(
+    name_modified=keyname_textbox_modified_event,
+    remove=key_remove_click,
+    custom_color=custom_key_color_click,
+    allow_abort=allow_abort_click,
+    dont_repeat=dont_repeat_click,
+    color=key_color_button_click,
+)
+KEY_CONFIG = ui_key_config.build_key_config(root, UI_SCALE, profiles_lf, KEY_CONFIG_CALLBACKS)
+key_char_limit_portrait = ui_key_config.KEY_NAME_LIMIT_PORTRAIT
+key_char_limit_landscape = ui_key_config.KEY_NAME_LIMIT_LANDSCAPE
+key_char_limit_dp20 = ui_key_config.KEY_NAME_LIMIT_DP20
+key_char_limit_label = KEY_CONFIG.limit_label
+key_name_textbox = KEY_CONFIG.name_box
+key_remove_button = KEY_CONFIG.remove_button
+custom_key_color_checkbox = KEY_CONFIG.custom_color.box
+allow_abort_checkbox = KEY_CONFIG.allow_abort.box
+dont_repeat_checkbox = KEY_CONFIG.dont_repeat.box
+key_color_button = KEY_CONFIG.color_swatch
 # ------------- Scripts frame -------------
 # Step 7.9c: built by ui_script_editor; the handlers are one-line wrappers over script_editor_flow.
 def script_textbox_modified() -> None:

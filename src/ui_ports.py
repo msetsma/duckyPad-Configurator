@@ -6,9 +6,10 @@ same for Save, import and the export's temp save (``save_flow`` over
 ``SavePorts``) and for the firmware gate (``fw_gate`` over ``FwGatePorts``).
 Step 7.9b added the profile-list edits (``profile_list_flow`` over
 ``ProfileListPorts``), step 7.9c the script editor (``script_editor_flow`` over
-``ScriptEditorPorts``). The GUI (``duckypad_config.connect_ports``,
+``ScriptEditorPorts``), step 7.9d the key config (``key_config_flow`` over
+``KeyConfigPorts``). The GUI (``duckypad_config.connect_ports``,
 ``save_ports``, ``fw_gate_ports``, ``profile_list_ports``,
-``script_editor_ports``) builds
+``script_editor_ports``, ``key_config_ports``) builds
 each record from its widgets, Tk dialogs and device modules on every click;
 tests pass fakes. Nothing here imports Tk.
 """
@@ -25,12 +26,15 @@ from progress_report import ProgressCallback
 
 
 __all__ = [
+    'ColorPicker',
     'ConnectDeps',
     'ConnectPorts',
     'DeviceInfo',
     'Dialogs',
     'FwGatePorts',
     'GridView',
+    'KeyConfigPorts',
+    'KeyConfigView',
     'OkCancelDialogs',
     'ProfileDialogs',
     'ProfileListPorts',
@@ -324,3 +328,48 @@ class ScriptEditorPorts:
     profiles: ProfileSelection
     show_info: Callable[[str, str], object]
     clock: Callable[[], float]
+
+
+class KeyConfigView(Protocol):
+    """The Key Config frame as the key-config flow sees it: the name box and the three option boxes."""
+
+    def name_text(self) -> str:
+        """The key name box's whole text; Tk always ends it with one extra line break."""
+        ...
+
+    def custom_color_checked(self) -> bool:
+        """Whether "Custom Key Color" is checked."""
+        ...
+
+    def allow_abort_value(self) -> int:
+        """The "Press Any Key to Abort" box's variable: 1 when checked, 0 if not (stored on the key as is)."""
+        ...
+
+    def dont_repeat_value(self) -> int:
+        """The "Disable Auto-Repeat" box's variable: 1 when checked, 0 if not (stored on the key as is)."""
+        ...
+
+
+class ColorPicker(Protocol):
+    """A colour dialog (Tk: ``askcolor``)."""
+
+    def pick_color(self, initial: Rgb | None, title: str) -> Rgb | None:
+        """Colour picker opened on ``initial``; None when cancelled."""
+        ...
+
+
+@dataclass(frozen=True)
+class KeyConfigPorts:
+    """Everything the key config talks to besides the session state.
+
+    ``redraw_keys`` redraws the key grid for a profile index, ``renumber_keys``
+    renumbers the selected profile's keys and ``reselect_key`` clicks the
+    selected key again (which refreshes the Key Config and Scripts frames).
+    """
+
+    view: KeyConfigView
+    profiles: ProfileSelection
+    dialogs: ColorPicker
+    redraw_keys: Callable[[int], object]
+    renumber_keys: Callable[[], object]
+    reselect_key: Callable[[], object]

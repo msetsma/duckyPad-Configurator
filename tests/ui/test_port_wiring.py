@@ -19,7 +19,17 @@ import pytest
 from ui_dashboard import DashboardCallbacks
 from ui_dialogs import MscWait
 from ui_header_editor import HeaderEditorDeps
-from ui_ports import ConnectDeps, ConnectPorts, FwGatePorts, ProfileListPorts, SaveDeps, SavePorts, ScriptEditorPorts
+from ui_key_config import KeyConfigCallbacks, TkColorPicker, TkKeyConfigView
+from ui_ports import (
+    ConnectDeps,
+    ConnectPorts,
+    FwGatePorts,
+    KeyConfigPorts,
+    ProfileListPorts,
+    SaveDeps,
+    SavePorts,
+    ScriptEditorPorts,
+)
 from ui_profiles import ProfilesCallbacks, TkProfileDialogs, TransferCallbacks
 from ui_script_editor import ScriptEditorCallbacks, TkScriptEditorView
 
@@ -97,6 +107,17 @@ FIELDS = {
     'transfer_callbacks': ['export_profiles', 'import_profiles'],
     'script_editor_ports': ['clock', 'editor', 'profiles', 'show_info', 'tab', 'theme', 'view'],
     'script_editor_callbacks': ['instructions', 'modified', 'press', 'release'],
+    'key_config_ports': [
+        'ask_color',
+        'dialogs',
+        'key_config',
+        'profiles',
+        'redraw_keys',
+        'renumber_keys',
+        'reselect_key',
+        'view',
+    ],
+    'key_config_callbacks': ['allow_abort', 'color', 'custom_color', 'dont_repeat', 'name_modified', 'remove'],
 }
 
 
@@ -112,18 +133,25 @@ PORTS = {
     'transfer_callbacks': TransferCallbacks,
     'script_editor_ports': ScriptEditorPorts,
     'script_editor_callbacks': ScriptEditorCallbacks,
+    'key_config_ports': KeyConfigPorts,
+    'key_config_callbacks': KeyConfigCallbacks,
 }
 
 
 DEPS = {'connect_ports': ConnectDeps, 'save_ports': SaveDeps}
-# Step 7.9b: a record field whose own fields are checked too (the field itself stays checked).
-SUBRECORDS = {'profile_list_ports': TkProfileDialogs, 'script_editor_ports': TkScriptEditorView}
+# Step 7.9b: record fields whose own fields are checked too (the field itself stays checked);
+# step 7.9d: the key config has two (its view and its colour picker).
+SUBRECORDS = {
+    'profile_list_ports': (TkProfileDialogs,),
+    'script_editor_ports': (TkScriptEditorView,),
+    'key_config_ports': (TkKeyConfigView, TkColorPicker),
+}
 
 
 def _leaf_fields(builder: str) -> set[str]:
     """A ports record's field names, with its ``deps`` record's fields in place of ``deps``.
 
-    For a builder in ``SUBRECORDS`` that record's fields are added as well.
+    For a builder in ``SUBRECORDS`` the fields of its records are added as well.
     """
     names: set[str] = set()
     for item in dataclasses.fields(PORTS[builder]):
@@ -131,8 +159,8 @@ def _leaf_fields(builder: str) -> set[str]:
             names |= {dep.name for dep in dataclasses.fields(DEPS[builder])}
         else:
             names.add(item.name)
-    if builder in SUBRECORDS:
-        names |= {sub.name for sub in dataclasses.fields(SUBRECORDS[builder])}
+    for record in SUBRECORDS.get(builder, ()):
+        names |= {sub.name for sub in dataclasses.fields(record)}
     return names
 
 
