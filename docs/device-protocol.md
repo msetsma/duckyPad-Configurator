@@ -128,11 +128,11 @@ Firmware behaviour the PC code relies on, from the 2020 firmware source (dekuNuk
 4. For each queued miss, then `/profile_info.txt`: `OPEN_FILE_FOR_READING` then `READ_FILE` until length 0 (`hid_dump_file`); save under `hid_dump/<dir>/`.
 5. `/user_header.txt` (B15, fixed in step 5): fetched the same way, skipped when the open answers `FR_NO_FILE` (4) or `FR_NO_PATH` (5). Before step 5 it was listed in a 3-tuple whose third item was never read, so the header never reached the mirror (the walk never covers root files).
 
-Failure modes: missing NUL -> `ValueError` from `.index(0)`; open failure -> `OSError`; a silent device during a file read -> `DeviceTimeoutError`, which `connect_button_click` shows in a "Connect failed" dialog (the other two still propagate as before). The handle is closed in every case since step 5 (it used to leak). No guard against an endless ACK stream. A file record before the first `NEW_DIR` raises `OSError('SD walk sent a file before its folder')` (B49, fixed in step 5; the firmware always sends `NEW_DIR` first). Names are decoded with `chr()` per byte, so non-ASCII names come out as Latin-1 code points (UNCERTAIN what encoding the firmware sends). The MD5 cache matches on content only, so a hit may copy a file from a backup that had a different name or profile; this is correct because only the bytes are reused.
+Failure modes: missing NUL -> `ValueError` from `.index(0)`; open failure -> `OSError`; a silent device during a file read -> `DeviceTimeoutError`, which `connect_flow.connect_button_click` (step 7.6) shows in a "Connect failed" dialog (the other two still propagate as before). The handle is closed in every case since step 5 (it used to leak). No guard against an endless ACK stream. A file record before the first `NEW_DIR` raises `OSError('SD walk sent a file before its folder')` (B49, fixed in step 5; the firmware always sends `NEW_DIR` first). Names are decoded with `chr()` per byte, so non-ASCII names come out as Latin-1 code points (UNCERTAIN what encoding the firmware sends). The MD5 cache matches on content only, so a hit may copy a file from a backup that had a different name or profile; this is correct because only the bytes are reused.
 
 ```mermaid
 sequenceDiagram
-    participant UI as connect_button_click
+    participant UI as connect_flow.connect_button_click
     participant D as dp20_dumpsd.dump_sd
     participant C as scan_md5
     participant P as duckyPad 2020

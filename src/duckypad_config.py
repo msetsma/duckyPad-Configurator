@@ -13,8 +13,7 @@ import check_update
 import dsvm_make_bytecode
 import file_sync
 import compile_service
-import connect_prompts
-import connect_state
+import connect_flow
 import device_backup
 import load_notice
 import profile_delete_confirm
@@ -29,12 +28,13 @@ import ui_text
 from app_config import AppConfig, scale_px
 from fw_window import FwStatus
 from ui_layout import SLOT_ORDER
+from ui_ports import ConnectDeps, ConnectPorts
 from ui_theme import Theme
 from domain_errors import CompileError, DeviceBackupError, DeviceError, ProfileImportError, SaveError
 from profile_store import SaveHooks, SaveTarget, clean_input
 from script_text import is_blank_script
 from dsvm_common import make_list_of_ds_line_obj_from_str_listing
-from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, dp_type, duckypad_sync_rtc
+from hid_common import dp_type, duckypad_sync_rtc
 from shared import (
     CHANNELS_PER_EXPANSION_MODULE,
     EXP_BUTTON_START,
@@ -80,6 +80,7 @@ from tkinter import (
     Menu,
     Radiobutton,
     StringVar,
+    TclError,
     Text,
     Tk,
     Toplevel,
@@ -429,47 +430,6 @@ def print_fw_update_label(dp_info_dict):
     show_update_label(dp_fw_update_label, style, lambda event: fw_update_click(event, dp_info_dict))
     return this_version
 
-def select_root_folder(root_path=None, is_dir_for_dp24=None):
-
-    if root_path is None:
-        root_path = filedialog.askdirectory()
-    if len(root_path) <= 0:
-        return False
-
-    if is_dir_for_dp24 is None:
-        is_dir_for_dp24 = messagebox.askyesno(message="Which duckyPad model was this backup made from?\n\nPress YES for duckyPad Pro (2024)\n\nPress NO for OG duckyPad (2020)")
-
-    if APP_STATE.device.device_type == APP_STATE.device.unknown:
-        if messagebox.askyesno(message="Which duckyPad are you planning to use this backup on?\n\nPress YES for duckyPad Pro (2024)\n\nPress NO for OG duckyPad (2020)"):
-            APP_STATE.device.device_type = APP_STATE.device.dp24
-            show_relf()
-        else:
-            APP_STATE.device.device_type = APP_STATE.device.dp20
-            hide_relf()
-
-    loaded = profile_store.load_tree(root_path, is_dir_for_dp24=is_dir_for_dp24)
-    # B6: the target path changes only once the tree has loaded, so a failed
-    # load during Connect leaves the previous target in place.
-    APP_STATE.root_path = root_path
-    dp_root_folder_display.set("Selected: " + root_path)
-    APP_STATE.profiles = loaded.profiles
-    # B4 (fixed in data-loss pass): what the load left out stays on the device;
-    # the first Save after this load says so once.
-    APP_STATE.skipped_on_load.loaded(loaded.report)
-    # B16: an unreadable user_header.txt keeps the previous header.
-    if loaded.user_header is not None:
-        APP_STATE.settings.user_header_line_list = loaded.user_header
-
-    ui_reset()
-    update_profile_display()
-    enable_buttons()
-    try:
-        profile_lstbox.select_set(0)
-        update_profile_display()
-    except Exception as e:
-        print("select_root_folder:", e)
-    return True
-
 def put_duckypad_in_msc_mode_and_get_drive_path(dp_info_dict):
     disk_label = None
     if USB_MSC_MOUNTPOINT:
@@ -558,116 +518,86 @@ def show_device_progress(text: str) -> None:
     """Progress callback for dump_sd and file sync: show text in the status line, then root.update()."""
     ui_print(text, root, dp_root_folder_display)
 
-def _restore_connection(previous: connect_state.ConnectionState) -> None:
-    connect_state.apply_connection(APP_STATE.device, previous)
-    dp_root_folder_display.set(previous.root_folder_display)
-    if connect_state.rotary_panel_visible(previous.device_type):
+# select_root_folder's guard around selecting and showing the first profile (connect_flow;
+# `except Exception` until step 7.6). TclError: a Tk widget call failed. LookupError, TypeError,
+# ValueError: a profile or key the display code indexes or formats (rgb_to_hex) does not fit.
+# Any other error is a bug and propagates.
+CONNECT_GRID_ERRORS = (TclError, LookupError, TypeError, ValueError)
+
+
+class TkDialogs:
+    """``ui_ports.Dialogs`` over ``messagebox`` and ``filedialog``, looked up on every call."""
+
+    def askyesno(self, title: str | None = None, message: str | None = None) -> bool:
+        return messagebox.askyesno(title=title, message=message)
+
+    def askokcancel(self, title: str | None = None, message: str | None = None) -> bool:
+        return messagebox.askokcancel(title=title, message=message)
+
+    def showinfo(self, title: str | None = None, message: str | None = None) -> object:
+        return messagebox.showinfo(title=title, message=message)
+
+    def showerror(self, title: str | None = None, message: str | None = None) -> object:
+        return messagebox.showerror(title=title, message=message)
+
+    def askdirectory(self) -> str:
+        return filedialog.askdirectory()
+
+
+class TkGridView:
+    """``ui_ports.GridView`` over this module's widget helpers (defined further down, looked up on every call)."""
+
+    def ui_reset(self) -> None:
+        ui_reset()
+
+    def update_profile_display(self) -> None:
+        update_profile_display()
+
+    def enable_buttons(self) -> None:
+        enable_buttons()
+
+    def show_relf(self) -> None:
         show_relf()
-    else:
+
+    def hide_relf(self) -> None:
         hide_relf()
+
+    def select_first_profile(self) -> None:
+        profile_lstbox.select_set(0)
+
+
+def connect_ports() -> ConnectPorts:
+    """Connect's ports, built on every call from this module's current globals.
+
+    Not at import: the status line and widgets are created further down, and the
+    dialog and device names can be replaced after the module is built.
+    """
+    return ConnectPorts(
+        dialogs=TkDialogs(),
+        status=dp_root_folder_display,
+        grid=TkGridView(),
+        deps=ConnectDeps(
+            platform=sys.platform,
+            scan=hid_op.scan_duckypads,
+            pick=ask_user_to_select_a_duckypad,
+            fw_compatible=dpp_is_fw_compatible,
+            sync_rtc=duckypad_sync_rtc,
+            sleep=time.sleep,
+            msc_drive=put_duckypad_in_msc_mode_and_get_drive_path,
+            dump_sd=dp20_dumpsd.dump_sd,
+            progress=show_device_progress,
+            hid_dump_path=hid_dump_path,
+            backup_path=backup_path,
+            open_mac_linux_instruction=open_mac_linux_instruction,
+        ),
+        grid_errors=CONNECT_GRID_ERRORS,
+    )
 
 
 def connect_button_click() -> None:
-    # B6 (fixed in data-loss pass): a Connect that loads no new tree (cancel,
-    # no device, failed scan, firmware rejected, storage timeout, empty HID
-    # response, exception) puts the previous target back, so Save does not use
-    # the 2020 layout or a plain folder sync on the old tree. The root folder
-    # path changes only when select_root_folder loads a tree.
-    previous = connect_state.capture_connection(APP_STATE.device, dp_root_folder_display.get())
-    connected = False
-    try:
-        connected = _connect_and_load()
-    except DeviceError as e:
-        # B9/B11 (step 5): a silent or failing device ends Connect with a dialog.
-        messagebox.showerror('Connect failed', str(e))
-    finally:
-        if not connected:
-            _restore_connection(previous)
+    """The Connect button: ``connect_flow.connect_button_click`` over ``APP_STATE`` and this GUI's ports."""
+    connect_flow.connect_button_click(APP_STATE, connect_ports())
 
-
-def _scan_failed_fallback() -> bool:
-    # B17 (fixed in step 2): every platform, Windows included, now gets a message.
-    scan_failed_text = connect_prompts.scan_failed_text(sys.platform)
-    if connect_prompts.scan_failed_asks_yes_no(sys.platform):
-        box_result = messagebox.askyesno('Info', scan_failed_text)
-        if box_result is True:
-            open_mac_linux_instruction()
-        elif box_result is False:
-            return select_root_folder()
-    elif messagebox.askokcancel('Info', scan_failed_text):
-        return select_root_folder()
-    return False
-
-
-def _not_found_fallback() -> bool:
-    if(messagebox.askokcancel("Info", "duckyPad not found!\n\n* Use Upper USB Port\n\n* Ensure not in Bluetooth Mode\n\n* Try Another Cable\n\n* Try an USB Hub\n\nClick OK to Select a Local Folder") == False):
-        return False
-    return select_root_folder()
-
-
-def _pick_duckypad(all_dp_info_list: list[dict]) -> dict | None:
-    if len(all_dp_info_list) == 1:
-        return all_dp_info_list[0]
-    selected_index = ask_user_to_select_a_duckypad(all_dp_info_list)
-    if selected_index == -1:
-        return None
-    return all_dp_info_list[selected_index]
-
-
-def _load_pro(user_selected_dp: dict) -> bool:
-    show_relf()
-    duckypad_drive_path = put_duckypad_in_msc_mode_and_get_drive_path(user_selected_dp)
-    if duckypad_drive_path is None:
-        messagebox.showinfo("Oops", "duckyPad didn't show up in time!\n\nTry pressing the connect button again.")
-        return False
-    if not select_root_folder(duckypad_drive_path, is_dir_for_dp24=True):
-        return False
-    APP_STATE.device.connection_type = APP_STATE.device.usbmsc
-    return True
-
-
-def _load_dp20(user_selected_dp: dict) -> bool:
-    hide_relf()
-    if dp20_dumpsd.dump_sd(user_selected_dp['hid_path'], hid_dump_path, backup_path, show_device_progress) is False:
-        messagebox.showerror("Error", "Empty HID response!\n\nTry a different USB Port\nOr a USB Hub")
-        return False
-    if not select_root_folder(hid_dump_path, is_dir_for_dp24=False):
-        return False
-    APP_STATE.device.connection_type = APP_STATE.device.hidmsg
-    return True
-
-
-def _connect_and_load() -> bool:
-    APP_STATE.device.device_type = APP_STATE.device.unknown
-    APP_STATE.device.connection_type = APP_STATE.device.local_dir
-    all_dp_info_list = hid_op.scan_duckypads()
-    if all_dp_info_list is None:
-        return _scan_failed_fallback()
-    elif len(all_dp_info_list) == 0:
-        return _not_found_fallback()
-    user_selected_dp = _pick_duckypad(all_dp_info_list)
-    if user_selected_dp is None:
-        return False
-    print("user selected:", user_selected_dp)
-    if dpp_is_fw_compatible(user_selected_dp) is False:
-        return False
-    
-    APP_STATE.device.device_type = user_selected_dp['dp_model']
-    APP_STATE.device.info_dict = user_selected_dp
-    ui_reset()
-
-    duckypad_sync_rtc(user_selected_dp['hid_path'])
-    time.sleep(0.1)
-
-    if user_selected_dp['dp_model'] == DP_MODEL_DUCKYPAD_PRO:
-        connected = _load_pro(user_selected_dp)
-    elif user_selected_dp['dp_model'] == DP_MODEL_OG_DUCKYPAD:
-        connected = _load_dp20(user_selected_dp)
-    else:
-        connected = False
-    if connected:
-        console.info('%s', APP_STATE.device)
-    return connected
 
 def enable_buttons():
     profile_add_button.config(state=NORMAL)

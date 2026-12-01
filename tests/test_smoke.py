@@ -38,6 +38,8 @@ MODULES = [
     'fw_window',
     'ui_layout',
     'ui_text',
+    'ui_ports',
+    'connect_flow',
     'dsvm_make_bytecode',
 ]
 

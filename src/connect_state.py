@@ -1,6 +1,6 @@
 """What Connect must put back when it does not finish, without Tk.
 
-``connect_button_click`` resets the device record to "unknown device, local
+``connect_flow.connect_button_click`` resets the device record to "unknown device, local
 folder" before it scans, because the local-folder fallback asks which model
 the folder is for only while the device type is unknown. Before the data-loss
 pass (B6) a cancelled or failed Connect left that reset in place while the old
@@ -9,8 +9,12 @@ folder sync on a tree that may be a mounted duckyPad Pro, deleting its Pro-only
 keys. The GUI now captures a ``ConnectionState`` before the reset and applies
 it again on every exit that did not load a new tree.
 
-The root folder path is not part of the state: ``select_root_folder`` changes
-it only after a tree has loaded, so a Connect that loads nothing keeps it.
+The root folder path is not part of the state: ``connect_flow.select_root_folder``
+changes it only after a tree has loaded, so a Connect that loads nothing keeps it.
+One exception since step 7.6: an unexpected error (outside ``grid_errors``) in its
+first-profile step propagates after the load; ``connect_flow`` then also puts the
+previous root path, profiles, user header and load report back and resets the
+grid, so the new tree never stays under the previous device record.
 """
 
 from collections.abc import Mapping

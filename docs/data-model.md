@@ -86,7 +86,7 @@ Notes on the diagram: `keylist` has 68 slots in Pro layout; `dp_key.index` is al
 ### 1.3 Other objects
 
 - `dp_global_settings(user_header_line_list=[], stdlib_line_list=[])` (`duck_objs.py:204-207`) has mutable defaults; one instance, `this_global_setting` (`duckypad_config.py:217`; since step 7.5a: `APP_STATE.settings`). `load_user_header` replaces the list rather than mutating it (`duckypad_config.py:393-400`).
-- `dp_type` (`hid_common.py:113-132`): `dp20=20` (`DP_MODEL_OG_DUCKYPAD`), `dp24=24` (`DP_MODEL_DUCKYPAD_PRO`), `unknown=255`; `local_dir=2`, `usbmsc=3`, `hidmsg=4`, `unknown=255`; `info_dict` is the HID scan dict built by `make_dp_info_dict` (`hid_common.py:35-43`: `fw_version`, `dp_model`, `serial`, `hid_path`, `hid_msg`). On connect, `device_type` is set to the raw `dp_model` byte (`duckypad_config.py:576`).
+- `dp_type` (`hid_common.py:113-132`): `dp20=20` (`DP_MODEL_OG_DUCKYPAD`), `dp24=24` (`DP_MODEL_DUCKYPAD_PRO`), `unknown=255`; `local_dir=2`, `usbmsc=3`, `hidmsg=4`, `unknown=255`; `info_dict` is the HID scan dict built by `make_dp_info_dict` (`hid_common.py:35-43`: `fw_version`, `dp_model`, `serial`, `hid_path`, `hid_msg`). On connect, `device_type` is set to the raw `dp_model` byte (`duckypad_config.py:576` at `e8d5d58`; since step 7.6 `connect_flow._connect_and_load`, `connect_flow.py:237`).
 - `dp_file_op` (`shared.py:139-182`): one sync step; action strings are instance attributes `mkdir="mkdir"`, `rmdir="rmdir"`, `copy_file="cpf"`, `delete_file="rmf"`. `__eq__`/`__hash__` over all six fields so ops can be de-duplicated in a set (used by `get_remove_sps_ops`, `my_compare.py:168-180`).
 
 ## 2. Key-slot index space (`shared.py:84-114`)
@@ -148,7 +148,7 @@ The UI's `key_button_list` is built in the same order, so its list position equa
   - Folder `profile_<name>` must exist; folders not listed are ignored (B4: the load report lists them and the sync keeps them). Unparsable and above-64 lines are listed as lost lines (`read_profile_order_skips`).
 - **Without it** (legacy, 180-191): directories `profile<digit>..._<name>`, sorted by the number, first 64. Folders the loader cannot number (`profile`, `profile1x_A`) are skipped (`duck_objs._legacy_profile_number`; before step 4 a folder named exactly `profile` raised `IndexError`, B34).
 - `dp_profile.load_from_path` (99-112): rejects folders not starting with `profile`; name = text after the first `_`; `read_config`; then loads `key<N>.txt` / `key<N>-release.txt` **only for keys that `config.txt` created** (via a `z<N>`, `x<N>`, `ab`, `dr` or `SWCOLOR_<N>` line). A `key<N>.txt` with none of those is ignored; before the data-loss pass the next save deleted it from the device (B4), now the load report lists it and the sync keeps it.
-- For a 2020 source, `select_root_folder(..., is_dir_for_dp24=False)` then remaps slots with `key_layout.dp20_keylist_to_dp24`, called from `profile_store.load_tree` (`profile_store.py:141-144`). For a local folder the user is asked which model the backup came from (`duckypad_config.py:411-412`).
+- For a 2020 source, `connect_flow.select_root_folder(..., is_dir_for_dp24=False)` then remaps slots with `key_layout.dp20_keylist_to_dp24`, called from `profile_store.load_tree` (`profile_store.py:141-144`). For a local folder the user is asked which model the backup came from (`duckypad_config.py:411-412` at `e8d5d58`; since step 7.6 `connect_flow.py:77-78`).
 
 ### 3.2 App-local storage
 
@@ -213,7 +213,7 @@ In memory everything uses the Pro layout. A 2020's 3 columns map onto Pro column
 
 - **Load** (`key_layout.dp20_keylist_to_dp24`): `DP20_TO_DP24_LOOKUP_0IDX = {0:0, 1:1, 2:2, 3:4, 4:5, 5:6, 6:8, ..., 14:18}`, keyed on the 2020 key-list slot. It runs when `is_dir_for_dp24 is False`, i.e. a 2020 HID dump or a local folder the user said came from a 2020 (`duckypad_config.py:428-429`). Since step 4 it sets each moved key's `index` to its new Pro slot + 1 (B26 fixed); before, the key kept its 0-based 2020 index.
 - **Save** (`key_layout.get_appropriate_key_index`, `key_layout.py:29-36`): if `device_type == dp24`, identity; otherwise `DP24_TO_DP20_LOOKUP_1IDX = {1:1, 2:2, 3:3, 5:4, ..., 19:15}` (`key_layout.py:20`). Pro column 4 (N = 4, 8, 12, 16, 20), encoders (21-26) and expansion (37-68) get None and are **silently skipped** (`duckypad_config.py:950-951, 975-976` at `e8d5d58`).
-- Any `device_type` other than `dp24`, including `unknown` (255), saves in **2020 layout**. In practice `select_root_folder` forces the user to pick dp24 or dp20 when the type is still unknown (`duckypad_config.py:414-420`).
+- Any `device_type` other than `dp24`, including `unknown` (255), saves in **2020 layout**. In practice `connect_flow.select_root_folder` forces the user to pick dp24 or dp20 when the type is still unknown (`duckypad_config.py:414-420` at `e8d5d58`; since step 7.6 `connect_flow._ask_target_model`, `connect_flow.py:49-56`).
 - Export always uses Pro layout (it builds a temporary `dp_type` with `device_type = dp24`, 1982-1983). Import (`duck_objs.import_profile_single`, `duck_objs.py:199-202`) assumes Pro layout; a profile exported from 2020 data is already in Pro layout, but a hand-made zip of a raw 2020 SD folder would be misread (UNCERTAIN whether anyone does this).
 
 ## 6. Name rules and limits

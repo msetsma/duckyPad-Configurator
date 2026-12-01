@@ -51,7 +51,9 @@ def _load(tree: str, *, pro: bool) -> Step:
         device = g['APP_STATE'].device
         device.device_type = device.dp24 if pro else device.dp20
         g['show_relf' if pro else 'hide_relf']()
-        assert g['select_root_folder'](str(TREES / tree), is_dir_for_dp24=pro)
+        assert g['connect_flow'].select_root_folder(
+            g['APP_STATE'], g['connect_ports'](), str(TREES / tree), is_dir_for_dp24=pro
+        )
 
     return step
 

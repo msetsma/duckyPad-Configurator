@@ -4,13 +4,14 @@ When a bug is fixed, update the matching test deliberately.
 """
 
 from pathlib import Path
-from types import ModuleType, SimpleNamespace
 
 import pytest
-from gui_glue_extract import app_state_of, load_connect_module, make_app_state, set_globals
+from connect_fakes import ConnectRun, FakeGui, app_state_of, make_connect_run
+from gui_glue_extract import make_app_state
 from profile_services import service_load, service_save
 from profile_support import TREES, key_at, load_tree, make_dp_type, make_setting, tree_snapshot
 
+import connect_flow
 import duck_objs
 from compile_service import compile_all_scripts
 from domain_errors import CompileError, SaveError, ScriptTooLargeError
@@ -202,23 +203,15 @@ def test_b16_missing_user_header_keeps_previous_lines(tmp_path: Path) -> None:
     assert setting.user_header_line_list == ['OLD HEADER']
 
 
-def _gui_select_root_folder(glue: ModuleType, root: Path, *, pro: bool) -> None:
+def _gui_select_root_folder(glue: ConnectRun, root: Path, *, pro: bool) -> None:
     """Run the GUI's own ``select_root_folder`` on ``root`` (no dialogs: model and device are known)."""
-    assert glue.select_root_folder(str(root), is_dir_for_dp24=pro) is True
+    assert connect_flow.select_root_folder(glue.state, glue.ports, str(root), is_dir_for_dp24=pro) is True
 
 
 def test_b16_header_leaks_into_next_folder(tmp_path: Path) -> None:
     """B16: the GUI's ``select_root_folder`` keeps the previous folder's header when the next has none."""
-    glue = load_connect_module(tmp_path)
-    noop = SimpleNamespace(set=lambda text: None, select_set=lambda index: None)
-    set_globals(
-        glue,
-        APP_STATE=make_app_state(device=make_dp_type(DP_MODEL_DUCKYPAD_PRO), settings=make_setting()),
-        dp_root_folder_display=noop,
-        profile_lstbox=noop,
-        ui_reset=lambda: None,
-        update_profile_display=lambda: None,
-        enable_buttons=lambda: None,
+    glue = make_connect_run(
+        tmp_path, FakeGui(), make_app_state(device=make_dp_type(DP_MODEL_DUCKYPAD_PRO), settings=make_setting())
     )
     pro_header = read_user_header(str(TREES / 'pro_typical' / 'user_header.txt'))
     assert pro_header is not None

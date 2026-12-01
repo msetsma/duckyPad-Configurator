@@ -34,7 +34,6 @@ from hid_common import dp_type
 
 
 __all__ = [
-    'CONNECT_FUNCTIONS',
     'FIRMWARE_FUNCTIONS',
     'GLUE_FUNCTIONS',
     'GLUE_NAMES',
@@ -45,7 +44,6 @@ __all__ = [
     'extract_source',
     'glue_global',
     'install_stubs',
-    'load_connect_module',
     'load_firmware_module',
     'load_glue_module',
     'load_save_click_module',
@@ -60,20 +58,6 @@ GLUE_FUNCTIONS = frozenset(
     {'_show_save_status', 'save_everything', 'make_backup_dir_name', 'import_profile_click', 'save_profile_to_temp_dir'}
 )
 GLUE_NAMES = frozenset({'SAVE_HOOKS'})
-# Connect and the folder load it ends in (B6: restore the previous target).
-CONNECT_FUNCTIONS = frozenset(
-    {
-        'select_root_folder',
-        'connect_button_click',
-        '_connect_and_load',
-        '_restore_connection',
-        '_scan_failed_fallback',
-        '_not_found_fallback',
-        '_pick_duckypad',
-        '_load_pro',
-        '_load_dp20',
-    }
-)
 # Save's device half (B4: protected paths, the once-per-load notice, the HID mirror;
 # guardrails: confirm before deleting profiles, ask before deleting old key files of a
 # reassigned key, back up the device before the sync).
@@ -216,8 +200,7 @@ def set_globals(glue: ModuleType, **values: object) -> None:
     """Set module globals of ``glue``; every name must be a global the glue reads or rebinds.
 
     A rebound-only name (``global x`` plus an assignment, never a read) is
-    accepted as a seed: Connect's restore tests seed the previous target and
-    check that a cancelled Connect leaves it in place.
+    accepted as a seed, so a test can set a starting value the glue replaces.
     """
     unused = sorted(set(values) - vars(glue)[_READS] - vars(glue)[_REBINDS])
     assert not unused, f'stub(s) the glue never reads or rebinds: {unused}'
@@ -255,14 +238,14 @@ def make_app_state(
 
 
 def app_state_of(glue: ModuleType) -> AppState:
-    """The glue's ``APP_STATE``, which Connect, Save and the save glue read and change in place."""
+    """The glue's ``APP_STATE``, which Save and the save glue read and change in place."""
     value = glue_global(glue, 'APP_STATE')
     assert isinstance(value, AppState)
     return value
 
 
 def skipped_global(glue: ModuleType) -> load_notice.SkippedOnLoad:
-    """``APP_STATE.skipped_on_load`` of the glue (changed in place by Connect and Save)."""
+    """``APP_STATE.skipped_on_load`` of the glue (changed in place by Save and the save glue)."""
     return app_state_of(glue).skipped_on_load
 
 
@@ -290,11 +273,6 @@ def load_glue_module(work_dir: Path, source: Path = GUI_SOURCE) -> ModuleType:
     # SAVE_HOOKS' pause looks ``time`` up when called; skip the 50 ms sleeps.
     set_globals(module, time=SimpleNamespace(sleep=lambda seconds: None), update_profile_display=lambda: None)
     return module
-
-
-def load_connect_module(work_dir: Path, source: Path = GUI_SOURCE) -> ModuleType:
-    """Import Connect (``connect_button_click`` and its helpers) and ``select_root_folder``; the caller stubs the rest."""
-    return _import_source(work_dir, 'duckypad_config_connect', _extract(CONNECT_FUNCTIONS, frozenset(), source))
 
 
 def load_save_click_module(work_dir: Path, source: Path = GUI_SOURCE) -> ModuleType:

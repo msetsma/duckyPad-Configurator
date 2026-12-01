@@ -8,21 +8,23 @@ mounted Pro drive. Now every exit that loads no new tree restores the device
 type, connection type, device info, root folder path and status text, and the
 encoder panel, from before Connect was clicked.
 
-The real ``connect_button_click``, its helpers and ``select_root_folder`` are
-lifted out of ``src/duckypad_config.py`` (``gui_glue_extract``); dialogs, the
-HID layer and the widgets are stubbed. Nothing talks to a device.
+Since step 7.6 this runs the real ``connect_flow`` (``connect_button_click``,
+its helpers and ``select_root_folder``) over the port fakes in
+``connect_fakes``; dialogs, the HID layer and the widgets are fakes. Nothing
+talks to a device.
 """
 
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
-from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
-from gui_glue_extract import app_state_of, load_connect_module, make_app_state, set_globals, skipped_global
+from connect_fakes import OLD_DISPLAY, ConnectRun, FakeGui, app_state_of, make_connect_run, skipped_global
+from gui_glue_extract import make_app_state
 from profile_support import TREES, load_tree, make_setting, model_snapshot
 
+import connect_flow
 import connect_state
 from domain_errors import DeviceTimeoutError
 from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, dp_type
@@ -34,7 +36,6 @@ HIDMSG = 4
 UNKNOWN = 255
 OLD_INFO = {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': 'OLD', 'hid_path': b'old'}
 OLD_PATH = 'E:/'
-OLD_DISPLAY = 'Selected: E:/'
 PRO_INFO = {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': 'NEWPRO', 'hid_path': b'pro', 'fw_version': '3.0.0'}
 DP20_INFO = {'dp_model': DP_MODEL_OG_DUCKYPAD, 'serial': 'NEW20', 'hid_path': b'dp20', 'fw_version': '3.0.0'}
 NOT_FOUND_TEXT = (
@@ -51,85 +52,6 @@ USE_ON_TEXT = (
 )
 
 
-@dataclass(frozen=True)
-class FakeGui:
-    """Dialogs, widgets and the device layer that Connect and ``select_root_folder`` call."""
-
-    scan: list[Mapping[str, object]] | None = None
-    platform: str = 'win32'
-    yes_no: list[bool] = field(default_factory=list)
-    ok_cancel: list[bool] = field(default_factory=list)
-    folder: str = ''
-    picked: int = 0
-    fw_ok: bool = True
-    drive: str | None = None
-    dump_ok: bool = True
-    shown: list[str] = field(default_factory=lambda: [OLD_DISPLAY])
-    calls: list[str] = field(default_factory=list)
-    asked: list[str] = field(default_factory=list)
-
-    def askyesno(self, title: str = '', message: str = '') -> bool:
-        del title
-        self.asked.append(message)
-        return self.yes_no.pop(0)
-
-    def askokcancel(self, title: str, message: str) -> bool:
-        del title
-        self.asked.append(message)
-        return self.ok_cancel.pop(0)
-
-    def showinfo(self, title: str, message: str) -> None:
-        self.calls.append(f'info:{message}')
-        del title
-
-    def showerror(self, title: str, message: str) -> None:
-        self.calls.append(f'error:{message}')
-        del title
-
-    def askdirectory(self) -> str:
-        return self.folder
-
-    @property
-    def display(self) -> str:
-        """The status text last shown."""
-        return self.shown[-1]
-
-    def set(self, text: str) -> None:
-        self.shown.append(text)
-
-    def get(self) -> str:
-        return self.display
-
-    def scan_duckypads(self) -> list[Mapping[str, object]] | None:
-        return self.scan
-
-    def dump_sd(self, hid_path: bytes, dump: str, backup: str, progress: object) -> bool:
-        del hid_path, dump, backup, progress
-        self.calls.append('dump_sd')
-        return self.dump_ok
-
-    def pick(self, dp_list: list[Mapping[str, object]]) -> int:
-        del dp_list
-        self.calls.append('picker')
-        return self.picked
-
-    def msc_drive(self, info: Mapping[str, object]) -> str | None:
-        """Like the real wait: it always ends by blanking the status line."""
-        del info
-        self.set('')
-        return self.drive
-
-    def select_set(self, index: int) -> None:
-        self.calls.append(f'select:{index}')
-
-    def record(self, name: str) -> Callable[..., None]:
-        def recorder(*args: object, **kwargs: object) -> None:
-            del args, kwargs
-            self.calls.append(name)
-
-        return recorder
-
-
 def _previous_device() -> dp_type:
     device = dp_type()
     device.device_type = DP_MODEL_DUCKYPAD_PRO
@@ -138,49 +60,23 @@ def _previous_device() -> dp_type:
     return device
 
 
-def _prepare(tmp_path: Path, gui: FakeGui, **overrides: object) -> ModuleType:
-    """The real Connect glue, stubbed, with a loaded Pro (MSC) target as the previous state."""
-    glue = load_connect_module(tmp_path)
+def _prepare(tmp_path: Path, gui: FakeGui, **overrides: object) -> ConnectRun:
+    """The real Connect (``connect_flow``) over port fakes, with a loaded Pro (MSC) target as the previous state."""
     old_profiles: list[Any] = ['old profiles']
-    set_globals(
-        glue,
-        APP_STATE=make_app_state(
-            device=_previous_device(), settings=make_setting(), profiles=old_profiles, root_path=OLD_PATH
-        ),
-        dp_root_folder_display=gui,
-        messagebox=gui,
-        filedialog=gui,
-        sys=SimpleNamespace(platform=gui.platform),
-        hid_op=SimpleNamespace(scan_duckypads=gui.scan_duckypads),
-        dp20_dumpsd=SimpleNamespace(dump_sd=gui.dump_sd),
-        time=SimpleNamespace(sleep=lambda seconds: None),
-        ask_user_to_select_a_duckypad=gui.pick,
-        dpp_is_fw_compatible=lambda info: gui.fw_ok,
-        put_duckypad_in_msc_mode_and_get_drive_path=gui.msc_drive,
-        duckypad_sync_rtc=gui.record('rtc'),
-        open_mac_linux_instruction=gui.record('instructions'),
-        ui_reset=gui.record('ui_reset'),
-        update_profile_display=gui.record('display'),
-        enable_buttons=gui.record('enable_buttons'),
-        show_relf=gui.record('show_relf'),
-        hide_relf=gui.record('hide_relf'),
-        profile_lstbox=gui,
-        show_device_progress=None,
-        hid_dump_path=str(TREES / 'dp20_typical'),
-        backup_path=str(tmp_path / 'backups'),
+    state = make_app_state(
+        device=_previous_device(), settings=make_setting(), profiles=old_profiles, root_path=OLD_PATH
     )
-    set_globals(glue, **overrides)
-    return glue
+    return make_connect_run(tmp_path, gui, state, **overrides)
 
 
-def _connect(tmp_path: Path, gui: FakeGui) -> ModuleType:
-    """Run Connect once from the previous Pro target and return the module."""
+def _connect(tmp_path: Path, gui: FakeGui) -> ConnectRun:
+    """Run Connect once from the previous Pro target and return the run (state and ports)."""
     glue = _prepare(tmp_path, gui)
     glue.connect_button_click()
     return glue
 
 
-def _target(glue: ModuleType) -> tuple[object, ...]:
+def _target(glue: ConnectRun) -> tuple[object, ...]:
     state = app_state_of(glue)
     device = state.device
     return (device.device_type, device.connection_type, device.info_dict, state.root_path)
@@ -190,7 +86,7 @@ def _relf_calls(gui: FakeGui) -> list[str]:
     return [c for c in gui.calls if c.endswith('_relf')]
 
 
-def _assert_loaded_like_load_tree(glue: ModuleType, root: Path, *, is_dir_for_dp24: bool) -> None:
+def _assert_loaded_like_load_tree(glue: ConnectRun, root: Path, *, is_dir_for_dp24: bool) -> None:
     """Profiles and user header equal a plain load of ``root`` with that model's key layout."""
     profiles, setting = load_tree(root, is_dir_for_dp24)
     state = app_state_of(glue)
@@ -198,7 +94,7 @@ def _assert_loaded_like_load_tree(glue: ModuleType, root: Path, *, is_dir_for_dp
     assert loaded == model_snapshot(profiles, setting, root)
 
 
-def _assert_restored(glue: ModuleType, gui: FakeGui) -> None:
+def _assert_restored(glue: ConnectRun, gui: FakeGui) -> None:
     assert _target(glue) == (DP_MODEL_DUCKYPAD_PRO, USBMSC, OLD_INFO, OLD_PATH)
     assert gui.display == OLD_DISPLAY
     assert app_state_of(glue).profiles == ['old profiles']
@@ -235,7 +131,7 @@ def test_b6_exception_during_connect_restores_and_propagates(tmp_path: Path) -> 
         del hid_path
         raise OSError('rtc failed')
 
-    glue = _prepare(tmp_path, gui, duckypad_sync_rtc=broken_rtc)
+    glue = _prepare(tmp_path, gui, sync_rtc=broken_rtc)
     with pytest.raises(OSError, match='rtc failed'):
         glue.connect_button_click()
     _assert_restored(glue, gui)
@@ -303,8 +199,7 @@ def test_folder_load_records_what_it_skipped(tmp_path: Path) -> None:
         {'profile_Orphans/key3-release.txt', 'profile_Orphans/key3.txt', 'profile_Orphans/key5.dsb'}
     )
     cancelled = FakeGui(scan=[], ok_cancel=[False])
-    set_globals(glue, messagebox=cancelled, dp_root_folder_display=cancelled)
-    glue.connect_button_click()
+    connect_flow.connect_button_click(glue.state, replace(glue.ports, dialogs=cancelled, status=cancelled))
     assert skipped_global(glue).report is report
 
 
@@ -316,7 +211,7 @@ def test_device_error_shows_a_dialog_and_restores(tmp_path: Path) -> None:
         del hid_path, dump, backup, progress
         raise DeviceTimeoutError('duckyPad did not answer')
 
-    glue = _prepare(tmp_path, gui, dp20_dumpsd=SimpleNamespace(dump_sd=silent_dump))
+    glue = _prepare(tmp_path, gui, dump_sd=silent_dump)
     glue.connect_button_click()
     assert 'error:duckyPad did not answer' in gui.calls
     _assert_restored(glue, gui)

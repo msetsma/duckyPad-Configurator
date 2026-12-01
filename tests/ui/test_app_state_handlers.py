@@ -46,12 +46,36 @@ _UI_START = {
 }
 _PRO = ['Coding', 'Media', 'Gaming']
 _DP20 = ['Default', 'Photoshop']
+# Step 7.6: the dialog text Connect shows, as ``TkDialogs`` passes it to ``messagebox`` / ``filedialog``.
+_NOT_FOUND = {
+    'title': 'Info',
+    'message': (
+        'duckyPad not found!\n\n* Use Upper USB Port\n\n* Ensure not in Bluetooth Mode\n\n'
+        '* Try Another Cable\n\n* Try an USB Hub\n\nClick OK to Select a Local Folder'
+    ),
+}
+_MADE_FROM = (
+    'Which duckyPad model was this backup made from?\n\n'
+    'Press YES for duckyPad Pro (2024)\n\nPress NO for OG duckyPad (2020)'
+)
+_USE_ON = (
+    'Which duckyPad are you planning to use this backup on?\n\n'
+    'Press YES for duckyPad Pro (2024)\n\nPress NO for OG duckyPad (2020)'
+)
 _CARD = {'device_type': 'dp24', 'connection_type': 'local_dir', 'root_folder': 'card', 'skipped_paths': 10}
 
 EXPECTED: Mapping[str, Mapping[str, object]] = {
     'startup': {**_STARTUP, 'stdlib_loaded': True, 'ui': _UI_START, 'dialogs': []},
-    'connect_not_found_cancel': {**_STARTUP, 'dialogs': ['askokcancel']},
-    'connect_device_error': {**_STARTUP, 'dialogs': ['showerror']},
+    'connect_not_found_cancel': {
+        **_STARTUP,
+        'dialogs': ['askokcancel'],
+        'dialog_args': [['askokcancel', [], _NOT_FOUND]],
+    },
+    'connect_device_error': {
+        **_STARTUP,
+        'dialogs': ['showerror'],
+        'dialog_args': [['showerror', [], {'title': 'Connect failed', 'message': 'no answer'}]],
+    },
     'connect_local_folder': {
         'device_type': 'dp20',
         'connection_type': 'local_dir',
@@ -59,12 +83,20 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'root_folder': 'dp20_typical',
         'dp20_key_name_limit': True,
         'dialogs': ['askokcancel', 'askdirectory', 'askyesno', 'askyesno'],
+        'dialog_args': [
+            ['askokcancel', [], _NOT_FOUND],
+            ['askdirectory', [], {}],
+            ['askyesno', [], {'title': None, 'message': _MADE_FROM}],
+            ['askyesno', [], {'title': None, 'message': _USE_ON}],
+        ],
+        'selected_rows': [0],
     },
     'connect_dp20': {
         'device_type': 'dp20',
         'connection_type': 'hidmsg',
         'profiles': _DP20,
         'root_is_hid_dump': True,
+        'selected_rows': [0],
         'dialogs': [],
     },
     'connect_pro': {
@@ -73,6 +105,7 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'profiles': _PRO,
         'root_folder': 'pro_typical',
         'encoders_shown': True,
+        'selected_rows': [0],
         'dialogs': [],
     },
     'profile_list_edits': {
