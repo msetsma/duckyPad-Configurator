@@ -24,6 +24,7 @@ from app_config import AppConfig, scale_px
 from ui_layout import SLOT_ORDER
 from ui_ports import ConnectDeps, ConnectPorts, DeviceInfo, FwGatePorts, SaveDeps, SavePorts
 from ui_theme import Theme
+from profile_names import is_name_taken
 from profile_store import clean_input
 from script_text import is_blank_script
 from dsvm_common import make_list_of_ds_line_obj_from_str_listing
@@ -854,7 +855,8 @@ def profile_rename_click():
     if answer is None:
         return
     answer = clean_input(answer, MAX_PROFILE_NAME_LEN)
-    if len(answer) <= 0 or answer in [x.name for x in APP_STATE.profiles]:
+    # B12 (fixed for Rename): a clash ignoring case is refused too; the profile's own name is not a clash.
+    if len(answer) <= 0 or is_name_taken(answer, [str(x.name) for x in APP_STATE.profiles], skip_index=selection[0]):
         return
     APP_STATE.profiles[selection[0]].name = answer
     update_profile_display()

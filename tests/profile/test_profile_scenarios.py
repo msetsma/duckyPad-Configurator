@@ -112,6 +112,9 @@ SCENARIOS = {
     'b38_one_below_limit': Scenario(lambda: [_profile('P', {0: (_sized_script(16), '')})]),
     'b38_exactly_limit': Scenario(lambda: [_profile('P', {0: (_sized_script(17), '')})]),
     'b12_duplicate_names': Scenario(lambda: [_profile('Same', {0: ('STRING a\n', '')}), _profile('Same', {})]),
+    'b12_case_only_names': Scenario(
+        lambda: [_profile('Same', {0: ('STRING a\n', '')}), _profile('Other', {}), _profile('sAME', {})]
+    ),
     'b6_unknown_device': Scenario(_decorated, device_type=UNKNOWN_DEVICE),
     'decorated_pro': Scenario(_decorated),
     'decorated_dp20_b50': Scenario(_decorated, device_type=DP_MODEL_OG_DUCKYPAD),

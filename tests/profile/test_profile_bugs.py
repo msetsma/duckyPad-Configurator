@@ -158,18 +158,19 @@ def test_non_blank_release_script_still_saved(tmp_path: Path) -> None:
     assert 'profile_P/key1-release.dsb' in files
 
 
-def test_b12_duplicate_names_fail_after_profile_info_is_written(tmp_path: Path) -> None:
-    """B12: two profiles with one name fail on mkdir after profile_info.txt exists."""
-    profiles = [_profile('Same', {0: ('STRING a\n', '')}), _profile('Same', {0: ('STRING b\n', '')})]
+@pytest.mark.parametrize('second', ['Same', 'same', 'SAME'])
+def test_b12_clashing_names_fail_before_any_write(tmp_path: Path, second: str) -> None:
+    """B12 (fixed): names equal ignoring case fail with a clear text before anything is written."""
+    profiles = [_profile('Same', {0: ('STRING a\n', '')}), _profile(second, {0: ('STRING b\n', '')})]
     with pytest.raises(SaveError) as info:
         _save(profiles, tmp_path / 'out')
-    assert isinstance(info.value.__cause__, FileExistsError)
-    assert str(info.value).startswith('Save Failed:\n\n')
-    files = _files(tmp_path / 'out')
-    profile_info = files['profile_info.txt']
-    assert isinstance(profile_info, dict)
-    assert profile_info['text'] == '1 Same\n2 Same\n'
-    assert 'profile_Same/key1.txt' in files
+    assert info.value.__cause__ is None
+    assert str(info.value) == (
+        'Save Failed:\n\nTwo or more profiles have the same name. Upper and lower case count as the same.\n\n'
+        f'Same, {second}\n\nRename them and save again.'
+    )
+    assert not (tmp_path / 'out').exists()
+    assert [profile.path for profile in profiles] == [None, None]
 
 
 def test_b6_unknown_device_type_saves_2020_layout(tmp_path: Path) -> None:
