@@ -68,12 +68,17 @@ def test_is_file_different(left: bytes, right: bytes, expected: bool, tmp_path: 
     assert sync_plan.is_file_different(tmp_path / 'a', tmp_path / 'b') is expected
 
 
-def _op(action: str, parent: str, path: str, local_dir: str = '') -> shared.dp_file_op:
+def _op(
+    action: str, parent: str, path: str, local_dir: str = '', destination_parent: str | None = None
+) -> shared.dp_file_op:
     op = shared.dp_file_op()
     op.action = action
     op.source_parent = parent
     op.source_path = path
     op.local_dir = local_dir
+    if destination_parent is not None:
+        op.destination_parent = destination_parent
+        op.destination_path = path
     return op
 
 
@@ -86,8 +91,10 @@ def _sps_view(ops: list[shared.dp_file_op]) -> list[tuple[object, ...]]:
 def test_get_remove_sps_ops_selects_profile_parents_and_dedups() -> None:
     ops = [
         _op('rmf', '/dev/profile_A', 'key1.txt', 'profile_A'),
-        _op('cpf', '/dev/profile_A', 'key2.txt', 'profile_A'),
-        _op('cpf', '/bak/profile_A', 'key3.txt', 'profile_A'),  # B14: backup-side parent
+        # B14 (fixed in step 5): a copy's folder is its device-side destination.
+        _op('cpf', '/bak/profile_A', 'key3.txt', 'profile_A', destination_parent='/dev/profile_A'),
+        _op('cpf', '/bak/profile_N', 'key1.txt', 'profile_N', destination_parent='/dev/profile_N'),
+        _op('cpf', '/bak', 'profile_G/key1.txt', '', destination_parent='/dev'),  # new folder: none
         _op('mkdir', '/dev', 'profile_B'),
         _op('rmf', '/dev/profileX', 'key1.txt', 'profileX'),  # prefix is 'profile', no underscore
         _op('rmf', '/dev/Profile_C', 'key1.txt', 'Profile_C'),  # case-sensitive here
@@ -96,8 +103,8 @@ def test_get_remove_sps_ops_selects_profile_parents_and_dedups() -> None:
     result = sync_plan.get_remove_sps_ops(ops)
     assert _sps_view(result) == [
         ('rmf', 'profileX', '/dev/profileX', 'state.sps', None, None),
-        ('rmf', 'profile_A', '/bak/profile_A', 'state.sps', None, None),
         ('rmf', 'profile_A', '/dev/profile_A', 'state.sps', None, None),
+        ('rmf', 'profile_N', '/dev/profile_N', 'state.sps', None, None),
     ]
 
 

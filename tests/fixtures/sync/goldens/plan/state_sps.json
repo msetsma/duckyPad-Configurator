@@ -51,15 +51,7 @@
       "destination_parent": null,
       "destination_path": null,
       "local_dir": "profile_Alpha",
-      "source_parent": "<backup>/profile_Alpha",
-      "source_path": "state.sps"
-    },
-    {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "local_dir": "profile_Beta",
-      "source_parent": "<backup>/profile_Beta",
+      "source_parent": "<device>/profile_Alpha",
       "source_path": "state.sps"
     },
     {

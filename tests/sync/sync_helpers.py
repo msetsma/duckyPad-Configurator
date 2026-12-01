@@ -43,7 +43,7 @@ BACKUP_TAG = '<backup>'
 BACKSLASH = chr(0x5C)
 CASES = sorted(p.name for p in TREES_DIR.iterdir() if p.is_dir())
 
-# Order make_file_op emits actions in (delete-first, see B10).
+# Sort order for canonical_ops only; the raw order is checked by test_plan_phase_order.
 ACTION_RANK = {'rmf': 0, 'cpf': 1, 'rmdir': 2, 'mkdir': 3}
 # Order get_file_sync_ops emits its phases in.
 BLOCK_RANK = {'top': 0, 'newdir': 1, 'sub': 2, 'sps': 3}

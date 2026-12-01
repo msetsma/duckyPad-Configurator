@@ -5,11 +5,11 @@ the SD card, `orig_path`) and a `backup` tree (the new save, `modified_path`). T
 golden goldens/plan/<case>.json records the top-level compare_dir result and every
 op with all dp_file_op fields, paths relative to the case roots.
 
+Fixed in step 5 (goldens updated): B10, every write runs before the removals,
+and a changed file's rmf sits right before its cpf; B14, state.sps deletes
+target the device folder (cases added_file_existing_profile, state_sps).
+
 Known bugs these goldens record on purpose (update the golden when fixing them):
-- B10: changed files are planned as delete-then-copy (rmf before cpf).
-- B14: state.sps deletes for files only *added* to a profile point at the backup
-  folder (source_parent '<backup>/profile_*'), not at the device
-  (cases added_file_existing_profile, state_sps).
 - B36: subfolder `dirs_to_create` is not cleared (typo `dirs_to_add`), so a nested
   folder new inside a kept profile gets an mkdir op and its files are never copied
   (case nested_subfolder_b36).
@@ -23,9 +23,10 @@ from pathlib import Path
 
 import pytest
 
+import sync_exec
 import sync_plan
 from sync.sync_helpers import (
-    ACTION_RANK,
+    BLOCK_RANK,
     CASES,
     CasePaths,
     assert_golden,
@@ -34,6 +35,7 @@ from sync.sync_helpers import (
     is_sorted,
     op_block,
     serialize_op,
+    snapshot_tree,
 )
 
 
@@ -62,19 +64,82 @@ def test_plan_matches_golden(case: str, tmp_path: Path) -> None:
 
 @pytest.mark.parametrize('case', PLAN_CASES)
 def test_plan_phase_order(case: str, tmp_path: Path) -> None:
-    """Raw order: top level, new-folder files, kept folders, then state.sps deletes.
+    """Raw order (B10, fixed in step 5): every write, then every removal, then state.sps deletes.
 
-    Inside the top level and each kept folder: rmf, cpf, rmdir, mkdir (B10).
-    Each kept folder's ops are contiguous.
+    A write is a mkdir, a cpf, or the rmf of a changed file, which sits right
+    before the cpf of the same path. No fixture renames by case only, so no
+    removal runs before the writes here (see test_case_only_rename_removes_first).
     """
     ops = _plan(copy_case(case, tmp_path))
-    blocks = [op_block(op) for op in ops]
-    assert is_sorted([rank for rank, _ in blocks])
-    sub_dirs_in_order = [b for i, b in enumerate(blocks) if i == 0 or blocks[i - 1] != b]
-    assert len(sub_dirs_in_order) == len(set(sub_dirs_in_order))
-    for block in set(blocks):
-        ranks = [ACTION_RANK[str(op['action'])] for op, b in zip(ops, blocks, strict=True) if b == block]
-        assert is_sorted(ranks)
+    phases = [_phase(ops, i) for i in range(len(ops))]
+    assert is_sorted(phases)
+
+
+_WRITE, _REMOVE, _SPS = 0, 1, 2
+
+
+def _phase(ops: list[dict[str, object]], index: int) -> int:
+    op = ops[index]
+    if op_block(op)[0] == BLOCK_RANK['sps']:
+        return _SPS
+    if op['action'] in {'mkdir', 'cpf'}:
+        return _WRITE
+    following = ops[index + 1] if index + 1 < len(ops) else None
+    is_paired = (
+        op['action'] == 'rmf'
+        and following is not None
+        and following['action'] == 'cpf'
+        and following['destination_parent'] == op['source_parent']
+        and following['destination_path'] == op['source_path']
+    )
+    return _WRITE if is_paired else _REMOVE
+
+
+def test_changed_file_is_deleted_right_before_its_copy(tmp_path: Path) -> None:
+    ops = _plan(copy_case('changed_file', tmp_path))
+    deletes = [i for i, op in enumerate(ops) if op['action'] == 'rmf' and op['source_path'] != 'state.sps']
+    assert deletes
+    for i in deletes:
+        assert ops[i + 1]['action'] == 'cpf'
+        assert (ops[i + 1]['destination_parent'], ops[i + 1]['destination_path']) == (
+            ops[i]['source_parent'],
+            ops[i]['source_path'],
+        )
+
+
+def _write_files(root: Path, files: dict[str, str]) -> Path:
+    for rel, text in files.items():
+        target = root / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(text.encode('ascii'))
+    return root
+
+
+def test_renamed_profile_is_written_before_the_old_one_is_removed(tmp_path: Path) -> None:
+    device = _write_files(tmp_path / 'device', {'profile_info.txt': 'a\n', 'profile_Old/key1.txt': 'x\n'})
+    backup = _write_files(tmp_path / 'backup', {'profile_info.txt': 'b\n', 'profile_New/key1.txt': 'x\n'})
+    ops = sync_plan.get_file_sync_ops(str(device), str(backup))
+    actions = [(op.action, Path(str(op.source_path)).as_posix()) for op in ops]
+    assert actions == [
+        ('mkdir', 'profile_New'),
+        ('rmf', 'profile_info.txt'),
+        ('cpf', 'profile_info.txt'),
+        ('cpf', 'profile_New/key1.txt'),
+        ('rmdir', 'profile_Old'),
+    ]
+
+
+def test_case_only_rename_removes_first(tmp_path: Path) -> None:
+    """FAT and NTFS see profile_Alpha and profile_alpha as one folder: remove it before writing."""
+    device = _write_files(tmp_path / 'device', {'profile_Alpha/key1.txt': 'x\n', 'Key2.txt': 'y\n'})
+    backup = _write_files(tmp_path / 'backup', {'profile_alpha/key1.txt': 'x\n', 'key2.txt': 'y\n'})
+    ops = sync_plan.get_file_sync_ops(str(device), str(backup))
+    actions = [(op.action, Path(str(op.source_path)).as_posix()) for op in ops]
+    assert sorted(actions[:2]) == [('rmdir', 'profile_Alpha'), ('rmf', 'Key2.txt')]
+    assert sorted(actions[2:]) == [('cpf', 'key2.txt'), ('cpf', 'profile_alpha/key1.txt'), ('mkdir', 'profile_alpha')]
+    # On a case-insensitive file system the old order deleted what it had just written.
+    sync_exec.apply_ops_msc(ops)
+    assert snapshot_tree(device) == snapshot_tree(backup)
 
 
 @pytest.mark.parametrize('case', PLAN_CASES)

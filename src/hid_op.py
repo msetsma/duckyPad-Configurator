@@ -80,8 +80,10 @@ def eject_drive(vol_str):
         time.sleep(1) # well, good enough for windows
 
 def make_hid_file_path(file_op):
-    result = os.path.join(file_op.local_dir, file_op.source_path)
-    result = result.lstrip('\\/')
+    # B47 (fixed in step 5): the device gets '/' separators on every OS. FAT
+    # names cannot hold a backslash, so every backslash here is a separator.
+    result = f'{file_op.local_dir}/{file_op.source_path}'.replace('\\', '/')
+    result = result.lstrip('/')
     result = '/' + result
     if len(result) > HID_READ_FILE_PATH_SIZE_MAX:
         raise OSError(f"HID file path too long: {result}")

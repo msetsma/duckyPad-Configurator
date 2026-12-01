@@ -180,16 +180,13 @@ Drive lookup and eject by OS:
 ### 7.1 Op list (`my_compare.py:37-144` at `e8d5d58`; `sync_plan.py` since S3)
 
 - `compare_dir(orig, new)` is one level deep: new-only -> add/create; orig-only -> delete; in both -> MD5 compare (changed files appear in both delete and add); directories in both are diffed one level further. All lists filtered by `is_duckypad_file` (see [data-model.md §7](data-model.md)).
-- `make_file_op` emits, in order: `rmf` (deletes), `cpf` (adds), `rmdir`, `mkdir`. For new directories, `get_file_sync_ops` then appends a `cpf` for each file inside (one level). Note that at the top level `mkdir` comes after the root-level `cpf`s but before the new folder's file copies, so the order is valid.
+- Order (since step 5, B10; was `rmf`, `cpf`, `rmdir`, `mkdir` per folder): removals whose name equals an added name ignoring case; then every write: top-level `mkdir`, top-level `cpf`, a `cpf` for each file inside a new directory (one level), the `mkdir`/`cpf` inside kept directories; then the other removals (`rmf`, `rmdir`; kept directories, then top level); then the `state.sps` deletes. A changed file's `rmf` sits right before its own `cpf`. Names are sorted, so the order is the same on every run.
 - For directories present on both sides, the second-level diff sets `subdir_diff_dict["dirs_to_add"] = []` (136); the real key is `dirs_to_create`, so nested sub-directories would still get `mkdir` (no files copied). Harmless while profile folders have no sub-folders.
-- `get_remove_sps_ops` (168-180) adds one `rmf state.sps` for every op whose `source_parent` folder name starts with `profile`, i.e. ops inside an existing profile folder:
-  - For a delete, `source_parent` is the device profile folder: correct.
-  - For a copy, `source_parent` is the **backup** profile folder. On MSC, `execute_sync_ops_msc` then deletes `backup/profile_x/state.sps` (does not exist; no-op) instead of the device's. So on MSC, a profile whose only change is *new* files keeps its stale `state.sps`; any changed or deleted file also produces the correct device-side delete.
-  - On HID the path is built from `local_dir` + `source_path` only (`make_hid_file_path`, `hid_op.py:74-80`), so both variants target `/profile_x/state.sps` on the device: correct.
+- `get_remove_sps_ops` adds one `rmf state.sps` for every op whose device-side folder name starts with `profile`, i.e. ops inside an existing profile folder. The device-side folder is `source_parent` for `rmf`/`rmdir`/`mkdir` and `destination_parent` for `cpf` (B14, fixed in step 5: it used `source_parent`, the **backup** folder, for copies, so on MSC a profile whose only change was *new* files kept its stale `state.sps`, and HID got the same delete twice).
   - Top-level ops have the root folder as `source_parent`. If that root folder's own name starts with `profile` (possible only for a user-picked local folder, e.g. `profiles_backup`), every top-level op also adds a `rmf state.sps` at the root. Harmless, but shows the test is on the folder name, not on depth (`my_compare.py:170-172`).
 - **Protected paths** (B4, data-loss pass): `get_file_sync_ops(orig, new, protected)` takes the relative paths the load skipped (`load_report`). It drops every `rmf`/`rmdir` whose `local_dir`/`source_path` is a protected path or lies inside a protected folder (B10 deletes of changed files and `state.sps` deletes included; `cpf` and `mkdir` are kept), and replaces the `rmdir` of a folder that holds a protected path by `rmf`/`rmdir` of its other entries (`local_dir` = that folder), so the folder stays with only the protected entries. A `state.sps` delete identical to one of those is not repeated. With no protected paths the op list is exactly the old one.
 - Files inside a **new** top-level folder are copied without the `is_duckypad_file` filter (`my_compare.py:119-129`); only the folder name itself is filtered. Harmless while the source is always a freshly serialized backup.
-- `compare_dir` compares names case-sensitively (Python sets), while FAT and NTFS are case-insensitive. A profile renamed only in case yields `rmdir profile_Foo` followed by `mkdir profile_foo` and fresh copies; because `rmdir` runs before `mkdir` (`make_file_op` order), the result is still correct.
+- `compare_dir` compares names case-sensitively (Python sets), while FAT and NTFS are case-insensitive. A profile renamed only in case yields `rmdir profile_Foo` and `mkdir profile_foo` with fresh copies; the planner puts a removal whose name matches an added name ignoring case before the writes, so the result is still correct (`test_case_only_rename_removes_first`).
 
 ### 7.2 HID execution (`hid_op.py:96-153`)
 
@@ -197,7 +194,7 @@ One `hid.device()` opened for the whole sync (no `try/finally`). Per op:
 
 - `rmf` -> 17 with path; `rmdir` -> 19; `mkdir` -> 18.
 - `cpf` -> 14 with path; file split into 60-byte chunks, each sent as `[5, len, 15, data...]`; then 16. An empty file sends 0 write packets.
-- Device path = `'/' + os.path.join(local_dir, source_path).lstrip('\\/')`. On Windows this contains a backslash (`/profile_x\key1.dsb`); presumably the firmware's FAT library accepts both separators (UNCERTAIN).
+- Device path = `'/' + os.path.join(local_dir, source_path)` with every `\` turned into `/` and leading slashes stripped (B47, fixed in step 5: on Windows it used to send `/profile_x\key1.dsb`).
 - No response is checked, no retries. A failed write still ends in "Done!".
 
 ```mermaid
