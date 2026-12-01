@@ -111,8 +111,8 @@ Mixed modules are listed where their larger part goes; L1 splits them first.
 
 | Layer | Modules |
 |---|---|
-| domain | `domain_errors`, `script_text`, `profile_codec`, `key_layout`, `fw_window`, the `duck_objs` model, the `sync_plan` planner, `dp_type` / `DP_MODEL_*`, `dp_file_op` and the constants from `shared`, the pure parts of `profile_delete_confirm`, `stale_key_files`, `load_report` (records) and `device_backup` (name rules) |
-| service_layer | `compile_service`, `file_sync`, `connect_flow`, `save_flow`, `fw_gate`, `ui_ports`, `progress_report`, `connect_state`, `load_notice` (`SkippedOnLoad` is session state), AppState's model half |
+| domain | `domain_errors`, `script_text`, `profile_names` (B12 name-clash rule, added after `30f1b91`), `profile_codec`, `key_layout`, `fw_window`, the `duck_objs` model, the `sync_plan` planner, `dp_type` / `DP_MODEL_*`, `dp_file_op` and the constants from `shared`, the pure parts of `profile_delete_confirm`, `stale_key_files`, `load_report` (records) and `device_backup` (name rules) |
+| service_layer | `compile_service`, `syntax_check` (B32 live-check compile and report, added after `30f1b91`), `file_sync`, `connect_flow`, `save_flow`, `fw_gate`, `ui_ports`, `progress_report`, `connect_state`, `load_notice` (`SkippedOnLoad` is session state), AppState's model half |
 | adapters | `text_io`, `profile_store`, `profile_transfer`, the `duck_objs` readers, `load_report.scan_load`, `hid_transport`, `hid_common`, `hid_op`, `dp20_dumpsd`, `scan_md5`, `sync_exec`, `device_backup`, `http_fetch`, `check_update`, `ds_stdlib`, `console_log`, app paths and file helpers from `shared` |
 | entrypoints/tk | `duckypad_config` (shim), the 7.8-7.10 `ui_*` modules, `ui_layout`, `ui_text`, `ui_theme`, `app_config`, URL opening from `shared`, AppState's UI half, the port builders |
 | flat in `src/` | `dsvm_*` (vendored), `_build_*`, `_zip_source` |
