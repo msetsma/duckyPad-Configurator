@@ -104,6 +104,15 @@ def test_redraw_draws_every_slot_of_the_profile() -> None:
     assert draws[ROTARY_SLOT] == f"grid.draw(20, 'RE', '{BG_HEX}', 'white')"
 
 
+def test_redraw_gives_a_rotary_key_without_a_name_an_empty_label() -> None:
+    """B68: a key loaded without a ``z<N>`` line has name None; its encoder label is '', not None."""
+    nameless = _key()
+    nameless.name = None
+    run = make_key_grid_run()
+    key_grid_flow.redraw_keys(_state(_profile(s20=nameless)), run.ports, 0)
+    assert _draws(run.log)[ROTARY_SLOT] == f"grid.draw(20, '', '{BG_HEX}', 'white')"
+
+
 def test_redraw_dims_empty_slots_with_the_default_colour() -> None:
     run = make_key_grid_run()
     key_grid_flow.redraw_keys(_state(_profile()), run.ports, 0)

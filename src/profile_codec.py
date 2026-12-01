@@ -254,6 +254,7 @@ def _fmt_rgb(color: Sequence[int]) -> str:
 
 def format_key_lines(key: KeyConfig) -> str:
     """The name and option lines of ``key`` (its color line comes later, see format_color_line)."""
+    # B68 open: a key with no name (no z<N> line on load) is written as 'z<N> None'.
     out = f'z{key.number} {key.name}\n'
     # B50: x<N> is written for a 2020 target too.
     if key.name_line2 is not None and len(key.name_line2) > 0:

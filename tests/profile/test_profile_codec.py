@@ -106,3 +106,17 @@ def test_profile_info_round_trip_and_skips() -> None:
     lines = ['2 B', 'junk', '1 A', '', '65 Big', '3 A']
     assert parse_profile_order(lines) == [(2, 'B'), (3, 'A')]
     assert profile_order_skips(lines) == [(2, 'junk'), (5, '65 Big')]
+
+
+def test_b68_open_nameless_key_is_written_as_z_none() -> None:
+    """B68 open (Save part): a key with no ``z<N>`` line loads with name None and is written as ``z3 None``.
+
+    The next load names the key ``'None'``, and the firmware lights it with that label.
+    The fix changes the save, export and roundtrip goldens, so it waits for an owner decision.
+    """
+    parsed = parse_config(['x3 foo', 'dr 3'])
+    key = parsed.keys[2]
+    assert (key.name, key.name_line2, key.dont_repeat) == (None, 'foo', True)
+    text = format_key_lines(key)
+    assert text == 'z3 None\nx3 foo\ndr 3\n'
+    assert parse_config(text.splitlines()).keys[2].name == 'None'
