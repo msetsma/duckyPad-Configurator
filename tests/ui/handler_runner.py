@@ -8,9 +8,11 @@ The caller sets the sandboxed home/app-data variables (``tests/conftest.py``);
 ``build_gui`` refuses to start when the app-data folder is not under the
 system temp folder, so a run by hand cannot write into the real one.
 Like ``snapshot_runner.py``, this script stubs the network (stdlib fetch, app
-update check) and dark-mode detection, honours ``DUCKYPAD_TEST_WINDOW_POS``
-and executes the GUI source under another module name, so its
-``__main__`` blocks (timer, ``mainloop``) stay off.
+update check) and dark-mode detection, honours ``DUCKYPAD_TEST_WINDOW_POS``,
+imports ``duckypad_config`` (since step 7.10 that builds nothing) and builds
+the window with its ``start_gui``, the call ``main()`` makes, without the
+timer and ``mainloop``. The widgets are read through ``WINDOW.app``
+(``handler_support.app_of``).
 
 Dialogs are replaced in the GUI's namespace (``messagebox``, ``filedialog``,
 ``simpledialog``, ``askcolor``): each step scripts the answers it needs, and an
@@ -32,7 +34,7 @@ one Tk would only print from a button callback, stops the run with a
 traceback and a non-zero exit, so a missed rename fails the test.
 """
 
-import importlib.util
+import importlib
 import itertools
 import json
 import os
@@ -66,6 +68,7 @@ from handler_support import (
     Namespace,
     Observed,
     Step,
+    app_of,
     dialog_function,
     profile_names,
     require_sandboxed_app_data,
@@ -127,18 +130,23 @@ def _open_root_at(position: str) -> None:
     vars(tkinter)['Tk'] = PositionedTk
 
 
-def build_gui() -> Namespace:
+def load_gui() -> Namespace:
+    """Import ``duckypad_config`` with the stubs in place; no window yet (step 7.10)."""
     os.environ['DUCKYPAD_UI_SCALE'] = '1'
     sys.path.insert(0, str(SRC))
     _require_sandbox()
     _install_stubs()
-    spec = importlib.util.spec_from_file_location('duckypad_config_handlers', GUI_SOURCE)
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
+    module = importlib.import_module('duckypad_config')
+    assert module.__file__ is not None
+    assert Path(module.__file__) == GUI_SOURCE
     return vars(module)
+
+
+def build_gui() -> Namespace:
+    """Import the GUI and build its window with ``start_gui``; returns the module's namespace."""
+    g = load_gui()
+    g['start_gui']()
+    return g
 
 
 def _replace_dialogs(g: Namespace, dialogs: Dialogs) -> None:
@@ -230,7 +238,7 @@ def _loaded(g: Namespace) -> Observed:
         'profiles': profile_names(g),
         'root_folder': Path(state.root_path).name if state.root_path else '',
         'skipped_paths': len(state.skipped_on_load.report.skipped),
-        'display': g['dp_root_folder_display'].get(),
+        'display': app_of(g).dashboard.status.get(),
     }
 
 
@@ -261,7 +269,7 @@ def _click_connect(ctx: Context) -> list[list[object]]:
 
 
 def _selected_rows(g: Namespace) -> list[int]:
-    return list(g['profile_lstbox'].curselection())
+    return list(app_of(g).profiles.listbox.curselection())
 
 
 def step_connect_not_found_cancel(ctx: Context) -> Observed:
@@ -290,7 +298,7 @@ def step_connect_local_folder(ctx: Context) -> Observed:
     ctx.dialogs.answer('askyesno', False, False)
     dialog_args = _click_connect(ctx)
     # Step 7.9e: the GUI no longer rebinds the limit label and texts; read them from KEY_CONFIG and ui_key_config.
-    limit_text = ctx.g['KEY_CONFIG'].limit_label.cget('text')
+    limit_text = app_of(ctx.g).key_config.limit_label.cget('text')
     return {
         **_loaded(ctx.g),
         'dp20_key_name_limit': limit_text == ctx.g['ui_key_config'].KEY_NAME_LIMIT_DP20,
@@ -319,7 +327,7 @@ def step_connect_pro(ctx: Context) -> Observed:
         ctx.g['hid_op'].get_duckypad_drive = _no_drive
     return {
         **_loaded(ctx.g),
-        'encoders_shown': ctx.g['ONBOARD'].encoders.winfo_manager() == 'place',
+        'encoders_shown': app_of(ctx.g).key_grid.onboard.encoders.winfo_manager() == 'place',
         'selected_rows': _selected_rows(ctx.g),
     }
 
@@ -333,13 +341,13 @@ def step_export(ctx: Context) -> Observed:
     out.mkdir()
     ctx.dialogs.answer('askdirectory', str(out))
     ctx.dialogs.answer('askyesno', False)
-    root = g['root']
+    root = app_of(g).root
     root.wait_window = _pick_all_profiles
     try:
         g['export_profile_click']()
     finally:
         del root.wait_window
-    return {'zips': sorted(path.name for path in out.iterdir()), 'display': g['dp_root_folder_display'].get()}
+    return {'zips': sorted(path.name for path in out.iterdir()), 'display': app_of(g).dashboard.status.get()}
 
 
 def _pick_all_profiles(window: tkinter.Misc) -> None:
@@ -379,7 +387,7 @@ def step_save_local(ctx: Context) -> Observed:
     assert g['connect_flow'].select_root_folder(g['APP_STATE'], g['connect_ports'](), str(card), is_dir_for_dp24=True)
     select_profile(g, 0)
     ctx.dialogs.answer('askstring', 'Copy2')
-    g['PROFILES'].buttons.duplicate.invoke()
+    app_of(g).profiles.buttons.duplicate.invoke()
     _save(ctx)
     return {**_loaded(g), **_card_files(card)}
 
@@ -387,7 +395,7 @@ def step_save_local(ctx: Context) -> Observed:
 def step_save_declined_delete(ctx: Context) -> Observed:
     """Remove the new profile, Save, answer No to the delete question: the card keeps it."""
     select_profile(ctx.g, 1)
-    ctx.g['PROFILES'].buttons.remove.invoke()
+    app_of(ctx.g).profiles.buttons.remove.invoke()
     ctx.dialogs.answer('askyesno', False)
     first = len(ctx.dialogs.calls)
     _save(ctx)
@@ -427,7 +435,7 @@ def step_repeat_func(ctx: Context) -> Observed:
     """A tick right after an edit skips the syntax check, one long after it runs it; each re-arms the timer."""
     g = ctx.g
     state = state_of(g)
-    root = g['root']
+    root = app_of(g).root
     real_check_syntax = g['check_syntax']
     armed: list[tuple[int, str]] = []
     calls: list[None] = []
@@ -502,7 +510,7 @@ class CallLog:
 def _run_step(ctx: Context, errors: CallbackErrors, step: Step) -> Observed:
     first_dialog = len(ctx.dialogs.calls)
     observed = step(ctx)
-    ctx.g['root'].update()
+    app_of(ctx.g).root.update()
     if errors.errors:
         raise HandlerCallbackError(repr(errors.errors[0])) from errors.errors[0]
     leftover = {name: list(queue) for name, queue in ctx.dialogs.answers.items() if queue}
@@ -513,13 +521,15 @@ def _run_step(ctx: Context, errors: CallbackErrors, step: Step) -> Observed:
 
 
 def run(out: Path, work: Path) -> None:
-    """Build the GUI, run every step, write ``{"steps": ..., "called": ...}`` to ``out`` (also on failure)."""
-    g = build_gui()
+    """Build the GUI, run every step, write ``{"steps": ..., "called": ...}`` to ``out`` (also on failure).
+
+    The call log starts before ``start_gui`` (step 7.10), so the startup functions count as run.
+    """
+    g = load_gui()
     dialogs = Dialogs()
     _replace_dialogs(g, dialogs)
     _replace_device_layer(g)
     errors = CallbackErrors()
-    g['root'].report_callback_exception = errors.report
     ctx = Context(g=g, dialogs=dialogs, work=work)
     log = CallLog(
         filenames={
@@ -533,13 +543,15 @@ def run(out: Path, work: Path) -> None:
     results: dict[str, Observed] = {}
     sys.setprofile(log.hook)
     try:
+        g['start_gui']()
+        app_of(g).root.report_callback_exception = errors.report
         for name, step in STEPS:
             results[name] = _run_step(ctx, errors, step)
     finally:
         sys.setprofile(None)
         payload = {'steps': results, 'called': sorted(log.names)}
         out.write_text(json.dumps(payload, indent=1, sort_keys=True), encoding='utf-8', newline='\n')
-    g['root'].destroy()
+    app_of(g).root.destroy()
 
 
 def main(argv: list[str]) -> int:

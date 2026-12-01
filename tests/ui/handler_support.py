@@ -29,6 +29,7 @@ __all__ = [
     'Step',
     'UnsandboxedAppDataError',
     'UnscriptedDialogError',
+    'app_of',
     'dialog_function',
     'key_at',
     'profile_names',
@@ -142,6 +143,11 @@ def state_of(g: Namespace) -> Any:
     return g['APP_STATE']
 
 
+def app_of(g: Namespace) -> Any:
+    """The GUI's built window (step 7.10: ``WINDOW.app``, a ``ui_app.App``); its widgets are no module globals any more."""
+    return g['WINDOW'].app
+
+
 def set_text(widget: tkinter.Text, text: str) -> None:
     """Replace the text box's whole text."""
     widget.delete('1.0', 'end')
@@ -173,7 +179,7 @@ def key_at(g: Namespace, profile_index: int, slot: int) -> Any:
 
 def select_profile(g: Namespace, index: int) -> None:
     """Select profile row ``index`` as a click would, then run the listbox's select handler."""
-    listbox = g['profile_lstbox']
+    listbox = app_of(g).profiles.listbox
     listbox.selection_clear(0, 'end')
     listbox.selection_set(index)
     g['on_profile_lstbox_select'](None)
@@ -181,4 +187,4 @@ def select_profile(g: Namespace, index: int) -> None:
 
 def selected_profile(g: Namespace) -> int:
     """The selected profile row."""
-    return g['profile_lstbox'].curselection()[0]
+    return app_of(g).profiles.listbox.curselection()[0]

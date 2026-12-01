@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from handler_runner import build_gui
+from handler_support import app_of
 
 
 __all__ = ['main', 'wiring']
@@ -42,8 +43,8 @@ def _is_status_line(g: dict[str, Any], status: Any) -> bool:
     """Step 7.9a: the Dashboard's ``TkStatusLine`` over its status ``StringVar`` and ``root.update``."""
     return (
         type(status) is g['TkStatusLine']
-        and status.var is g['dp_root_folder_display']
-        and status.pump == g['root'].update
+        and status.var is app_of(g).dashboard.status
+        and status.pump == app_of(g).root.update
     )
 
 
@@ -56,7 +57,7 @@ def _grid_view(g: dict[str, Any], grid: Any) -> Checks:
         'enable': grid.enable is g['enable_buttons'],
         'show_encoders': grid.show_encoders is g['show_relf'],
         'hide_encoders': grid.hide_encoders is g['hide_relf'],
-        'listbox': grid.listbox is g['profile_lstbox'],
+        'listbox': grid.listbox is app_of(g).profiles.listbox,
     }
 
 
@@ -112,11 +113,11 @@ def _fw_gate(g: dict[str, Any]) -> Checks:
     ports = g['fw_gate_ports']()
     return {
         'dialogs': type(ports.dialogs) is g['TkDialogs'],
-        'label': ports.label.widget is g['dp_fw_update_label'],
+        'label': ports.label.widget is app_of(g).footer.fw_update_label,
         'open_url': ports.open_url is g['open_url_safe'],
         'app_update_click': ports.app_update_click is g['app_update_click'],
         'fw_status': ports.fw_status is sys.modules['check_update'].get_firmware_update_status,
-        'default_button_color': ports.default_button_color == g['default_button_color'],
+        'default_button_color': ports.default_button_color == app_of(g).theme.default_button_color,
     }
 
 
@@ -129,8 +130,8 @@ def _msc_wait(g: dict[str, Any]) -> Checks:
         'timeout_s': wait.timeout_s == g['USB_MSC_SECONDS_TO_WAIT'],
         'get_drive': wait.get_drive is hid_op.get_duckypad_drive,
         'sw_reset': wait.sw_reset is hid_op.duckypad_hid_sw_reset,
-        'status': wait.status == g['dp_root_folder_display'].set,
-        'pump': wait.pump == g['root'].update,
+        'status': wait.status == app_of(g).dashboard.status.set,
+        'pump': wait.pump == app_of(g).root.update,
         'sleep': wait.sleep is time.sleep,
         'clock': wait.clock is time.time,
     }
@@ -148,7 +149,7 @@ def _header_editor(g: dict[str, Any]) -> Checks:
         and recheck.func is g['check_syntax']
         and recheck.args == ()
         and recheck.keywords == {'force': True},
-        'theme': deps.theme is g['THEME'],
+        'theme': deps.theme is app_of(g).theme,
         'scale': deps.scale == g['UI_SCALE'],
     }
 
@@ -178,9 +179,9 @@ def _profile_list_ports(g: dict[str, Any]) -> Checks:
     view = ports.view
     dialogs = ports.dialogs
     return {
-        'view': type(view) is ui_profiles.TkProfileListView and view.profiles is g['PROFILES'],
+        'view': type(view) is ui_profiles.TkProfileListView and view.profiles is app_of(g).profiles,
         'dialogs': type(dialogs) is ui_profiles.TkProfileDialogs,
-        'parent': dialogs.parent is g['profiles_lf'],
+        'parent': dialogs.parent is app_of(g).profiles.frame,
         'ask_string': dialogs.ask_string is tkinter.simpledialog.askstring,
         'ask_color': dialogs.ask_color is tkinter.colorchooser.askcolor,
         'show_info': dialogs.show_info is tkinter.messagebox.showinfo,
@@ -231,10 +232,10 @@ def _script_editor_ports(g: dict[str, Any]) -> Checks:
     profiles = ports.profiles
     return {
         'view': type(view) is g['ui_script_editor'].TkScriptEditorView,
-        'editor': view.editor is g['SCRIPT_EDITOR'],
-        'theme': view.theme is g['THEME'],
-        'tab': view.editor.tab is g['on_press_release_rb_var'],
-        'profiles': type(profiles) is g['ui_profiles'].TkProfileListView and profiles.profiles is g['PROFILES'],
+        'editor': view.editor is app_of(g).script_editor,
+        'theme': view.theme is app_of(g).theme,
+        'tab': view.editor.tab is app_of(g).script_editor.tab,
+        'profiles': type(profiles) is g['ui_profiles'].TkProfileListView and profiles.profiles is app_of(g).profiles,
         'show_info': ports.show_info is tkinter.messagebox.showinfo,
         'clock': ports.clock is time.time,
     }
@@ -263,8 +264,8 @@ def _key_config_ports(g: dict[str, Any]) -> Checks:
     ui_key_config = g['ui_key_config']
     return {
         'view': type(view) is ui_key_config.TkKeyConfigView,
-        'key_config': view.key_config is g['KEY_CONFIG'],
-        'profiles': type(profiles) is g['ui_profiles'].TkProfileListView and profiles.profiles is g['PROFILES'],
+        'key_config': view.key_config is app_of(g).key_config,
+        'profiles': type(profiles) is g['ui_profiles'].TkProfileListView and profiles.profiles is app_of(g).profiles,
         'dialogs': type(dialogs) is ui_key_config.TkColorPicker,
         'ask_color': dialogs.ask_color is tkinter.colorchooser.askcolor,
         'redraw_keys': ports.redraw_keys is g['update_key_button_appearances'],
@@ -296,26 +297,26 @@ def _key_grid_ports(g: dict[str, Any]) -> Checks:
     scripts = ports.scripts
     session = ports.session
     return {
-        'grid': type(ports.grid) is ui_key_grid.TkKeyGridView and ports.grid.grid is g['KEY_GRID'],
+        'grid': type(ports.grid) is ui_key_grid.TkKeyGridView and ports.grid.grid is app_of(g).key_grid,
         'profiles': type(ports.profiles) is ui_key_grid.TkProfilePanel
-        and ports.profiles.profiles is g['PROFILES']
-        and session.profiles is g['PROFILES'],
+        and ports.profiles.profiles is app_of(g).profiles
+        and session.profiles is app_of(g).profiles,
         'keys': type(ports.keys) is ui_key_grid.TkKeyPanel,
-        'key_config': ports.keys.key_config is g['KEY_CONFIG'] and session.key_config is g['KEY_CONFIG'],
+        'key_config': ports.keys.key_config is app_of(g).key_config and session.key_config is app_of(g).key_config,
         'scripts': type(scripts) is ui_key_grid.TkScriptPanel,
         'view': type(scripts.view) is g['ui_script_editor'].TkScriptEditorView
-        and scripts.view.editor is g['SCRIPT_EDITOR']
-        and scripts.view.editor.tab is g['on_press_release_rb_var']
-        and scripts.view.theme is g['THEME'],
-        'hint': scripts.hint is g['KEY_GRID'].hint,
+        and scripts.view.editor is app_of(g).script_editor
+        and scripts.view.editor.tab is app_of(g).script_editor.tab
+        and scripts.view.theme is app_of(g).theme,
+        'hint': scripts.hint is app_of(g).key_grid.hint,
         'session': type(session) is ui_key_grid.TkSession,
-        'dashboard': session.dashboard is g['DASHBOARD'],
-        'transfer': session.transfer is g['TRANSFER'],
-        'rotate': session.rotate is g['ONBOARD'].rotate,
+        'dashboard': session.dashboard is app_of(g).dashboard,
+        'transfer': session.transfer is app_of(g).transfer,
+        'rotate': session.rotate is app_of(g).key_grid.onboard.rotate,
         'check_syntax': ports.check_syntax is g['check_syntax'],
-        'pump': ports.pump == g['root'].update,
+        'pump': ports.pump == app_of(g).root.update,
         'scale': ports.scale == g['UI_SCALE'] and scripts.scale == g['UI_SCALE'],
-        'default_color': ports.default_color == g['default_button_color'],
+        'default_color': ports.default_color == app_of(g).theme.default_button_color,
     }
 
 
@@ -362,7 +363,7 @@ def main(argv: list[str]) -> int:
     try:
         result = wiring(g)
     finally:
-        g['root'].destroy()
+        app_of(g).root.destroy()
     Path(argv[1]).write_text(json.dumps(result, indent=1, sort_keys=True), encoding='utf-8', newline='\n')
     return 0
 

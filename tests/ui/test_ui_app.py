@@ -1,0 +1,171 @@
+"""Step 7.10: ``ui_app.build_app`` builds the whole main window, and ``AppSlot`` holds it.
+
+The UI snapshots compare the finished window with the goldens. These tests pin
+what the snapshots cannot see: the build's order on the session's withdrawn Tk
+root (the frames in their old creation order, the Scripts tab variable made
+before any other variable, the startup app-update check called once, after the
+app-update label exists and before the firmware label and the resource
+buttons do), the root's title and resizability, and the slot's fill-once rule.
+"""
+
+import inspect
+import tkinter
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+
+import pytest
+
+from ui_app import (
+    NOT_CONNECTED_STATUS,
+    WINDOW_TITLE_PREFIX,
+    App,
+    AppCallbacks,
+    AppSlot,
+    AppSlotError,
+    WindowSpec,
+    build_app,
+)
+from ui_dashboard import DashboardCallbacks
+from ui_key_config import KeyConfigCallbacks
+from ui_key_grid import KeyGridCallbacks
+from ui_profiles import ProfilesCallbacks, TransferCallbacks
+from ui_script_editor import ScriptEditorCallbacks
+from ui_theme import Theme
+
+
+pytestmark = pytest.mark.gui
+
+THEME = Theme.detect(is_dark=False, platform='win32')
+SPEC = WindowSpec(version='9.8.7', scale=1.0, theme=THEME)
+# The root's children in creation order, as the win32 startup golden lists them.
+TOP_LEVEL = [
+    ('Labelframe', 'Dashboard'),
+    ('Labelframe', 'Profiles'),
+    ('Labelframe', 'Rotary Encoders'),
+    ('Labelframe', 'Rotary Encoders'),
+    ('Labelframe', 'Onboard Switches'),
+    ('Labelframe', 'Key Config'),
+    ('Labelframe', 'Scripts'),
+    ('Labelframe', 'Resources'),
+    ('Labelframe', 'Updates'),
+    ('Label', '<-- Select a key'),
+    ('Labelframe', 'Expansion Modules'),
+]
+SLOT_COUNT = 68
+
+
+def _ignore(*args: object) -> None:
+    del args
+
+
+def _record[T](record_type: Callable[..., T]) -> T:
+    """A callbacks record of ``record_type`` whose every field does nothing."""
+    return record_type(**dict.fromkeys(inspect.signature(record_type).parameters, _ignore))
+
+
+@dataclass(frozen=True)
+class UpdateCheck:
+    """What the frames looked like each time ``show_app_update`` ran."""
+
+    seen: list[tuple[tkinter.Label, int, int]] = field(default_factory=list)
+
+    def __call__(self, label: tkinter.Label) -> None:
+        updates = label.master
+        resources = next(w for w in label.winfo_toplevel().winfo_children() if _text(w) == 'Resources')
+        self.seen.append((label, len(updates.winfo_children()), len(resources.winfo_children())))
+
+
+def _text(widget: tkinter.Misc) -> str:
+    try:
+        return str(widget.cget('text'))
+    except tkinter.TclError:
+        return ''
+
+
+def _callbacks(check: Callable[[tkinter.Label], object]) -> AppCallbacks:
+    return AppCallbacks(
+        dashboard=_record(DashboardCallbacks),
+        profiles=_record(ProfilesCallbacks),
+        key_grid=_record(KeyGridCallbacks),
+        key_config=_record(KeyConfigCallbacks),
+        script_editor=_record(ScriptEditorCallbacks),
+        show_app_update=check,
+        resource_links={
+            name: _ignore for name in ('user_manual', 'autoswitcher', 'discord', 'troubleshooting', 'tindie')
+        },
+        transfer=_record(TransferCallbacks),
+    )
+
+
+@pytest.fixture
+def root(tk_root: tkinter.Tk) -> Iterator[tkinter.Tk]:
+    """The session root, given back with its old title and resizable again."""
+    title = tk_root.title()
+    yield tk_root
+    tk_root.title(title)
+    tk_root.resizable(width=True, height=True)
+
+
+def _build(root: tkinter.Tk, check: Callable[[tkinter.Label], object] | None = None) -> App:
+    made: list[tkinter.Tk] = []
+
+    def make_root() -> tkinter.Tk:
+        made.append(root)
+        return root
+
+    app = build_app(make_root, SPEC, _callbacks(check or UpdateCheck()))
+    assert made == [root]
+    return app
+
+
+def _var_number(variable: tkinter.Variable) -> int:
+    return int(str(variable).removeprefix('PY_VAR'))
+
+
+def test_frames_are_built_in_the_old_order(root: tkinter.Tk) -> None:
+    app = _build(root)
+    assert [(w.winfo_class(), _text(w)) for w in root.winfo_children()] == TOP_LEVEL
+    assert app.root is root
+    assert app.theme is THEME
+    assert len(app.key_grid.slots) == SLOT_COUNT
+
+
+def test_root_title_and_not_resizable(root: tkinter.Tk) -> None:
+    _build(root)
+    assert root.title() == WINDOW_TITLE_PREFIX + '9.8.7'
+    assert tuple(bool(x) for x in root.resizable()) == (False, False)
+
+
+def test_tab_variable_comes_before_every_other_variable(root: tkinter.Tk) -> None:
+    app = _build(root)
+    tab = app.script_editor.tab
+    assert tab.get() == 0
+    others = [
+        app.dashboard.status,
+        app.profiles.names,
+        app.key_config.custom_color.var,
+        app.key_grid.onboard.rotate.var,
+    ]
+    assert all(_var_number(tab) < _var_number(other) for other in others)
+    assert app.dashboard.status.get() == NOT_CONNECTED_STATUS
+
+
+def test_update_check_runs_once_between_the_update_labels(root: tkinter.Tk) -> None:
+    check = UpdateCheck()
+    app = _build(root, check)
+    assert len(check.seen) == 1
+    label, update_children, resource_children = check.seen[0]
+    assert label.master is app.footer.fw_update_label.master
+    assert label is not app.footer.fw_update_label
+    assert (update_children, resource_children) == (1, 0)
+
+
+def test_slot_is_empty_until_filled_once(root: tkinter.Tk) -> None:
+    slot = AppSlot()
+    with pytest.raises(AppSlotError, match='not built'):
+        _ = slot.app
+    app = _build(root)
+    slot.fill(app)
+    assert slot.app is app
+    with pytest.raises(AppSlotError, match='already built'):
+        slot.fill(app)

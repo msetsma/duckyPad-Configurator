@@ -7,8 +7,8 @@ The AST guard reads ``duckypad_config.py`` (and, since step 7.6,
 ``profile_list_flow.py``; since step 7.9c ``ui_script_editor.py`` and
 ``script_editor_flow.py``; since step 7.9d ``ui_key_config.py`` and
 ``key_config_flow.py``; since step 7.9e ``ui_key_grid.py`` and
-``key_grid_flow.py``) without importing it (importing
-builds the GUI): no ``global`` statement is left, no code names a retired UI
+``key_grid_flow.py``; since step 7.10 ``ui_app.py``) as text, without
+importing it: no ``global`` statement is left, no code names a retired UI
 global, and no module-level ``for`` loop leaks its loop variable into the
 module. The unit tests pin the UI fields' start values (the old globals'
 values) and the frozen records that hold the grouped fields.
@@ -30,7 +30,8 @@ SRC_DIR = Path(__file__).resolve().parents[2] / 'src'
 # Step 7.6: the Connect code moved to connect_flow.py, so the guard reads it too;
 # step 7.7 added save_flow.py and fw_gate.py, step 7.8 the three ui_* modules, step 7.9a ui_dashboard.py,
 # step 7.9b ui_profiles.py and profile_list_flow.py, step 7.9c ui_script_editor.py and script_editor_flow.py,
-# step 7.9d ui_key_config.py and key_config_flow.py, step 7.9e ui_key_grid.py and key_grid_flow.py.
+# step 7.9d ui_key_config.py and key_config_flow.py, step 7.9e ui_key_grid.py and key_grid_flow.py,
+# step 7.10 ui_app.py (the window build; the GUI holds it in WINDOW, an AppSlot, without a global statement).
 GUI_SOURCES = tuple(
     SRC_DIR / name
     for name in (
@@ -50,6 +51,7 @@ GUI_SOURCES = tuple(
         'key_config_flow.py',
         'ui_key_grid.py',
         'key_grid_flow.py',
+        'ui_app.py',
     )
 )
 RETIRED_UI_GLOBALS = frozenset(
