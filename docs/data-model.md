@@ -63,7 +63,7 @@ Notes on the diagram: `keylist` has 68 slots in Pro layout; `dp_key.index` is al
 | Field | Default | Meaning |
 |---|---|---|
 | `path`, `path_on_release` | None | Paths of `key<N>.txt` / `key<N>-release.txt`. Not set on load (`add_key_if_doesnt_exist` calls `dp_key()` with no args, `duck_objs.py:47-50`); set by `save_everything` (`duckypad_config.py:977-978`). |
-| `name`, `name_line2` | None | Two-line label from `z<N>` / `x<N>` in `config.txt`. Each line is cut to `KEY_NAME_MAX_CHAR_PER_LINE = 7` (`shared.py:106`) on edit (`ui_text.clean_key_name_2lines`, `ui_text.py:44`; was `get_clean_key_name_2lines`, `duckypad_config.py:1677-1689` at `e8d5d58`). A key created only by an `x`/`ab`/`dr`/`SWCOLOR_` line keeps `name = None`, and save then writes the literal line `z<N> None` (`profile_codec.format_key_lines`; B68 open, the next load names the key `'None'`). The GUI shows such a key with a blank name: an empty encoder label and the colour title `'Key color for '` (`ui_text.key_name_text`, B68 fixed). On the Pro firmware a missing `z<N>` line, or `z<N> ` with no text, gives an empty name, and an empty first name line dims the key when Dim Unused Keys is on (`profiles.c`). |
+| `name`, `name_line2` | None | Two-line label from `z<N>` / `x<N>` in `config.txt`. Each line is cut to `KEY_NAME_MAX_CHAR_PER_LINE = 7` (`shared.py:106`) on edit (`ui_text.clean_key_name_2lines`, `ui_text.py:44`; was `get_clean_key_name_2lines`, `duckypad_config.py:1677-1689` at `e8d5d58`). A key created only by an `x`/`ab`/`dr`/`SWCOLOR_` line, or by a bare `z<N>`, keeps `name = None`. Save (`profile_codec.format_key_lines`, B68 fixed) writes no `z<N>` line for it when it writes any other line, else `z<N> ` (empty name, which reads back as `''`); it used to write the literal line `z<N> None`, which the next load named `'None'`. The GUI shows such a key with a blank name: an empty encoder label and the colour title `'Key color for '` (`ui_text.key_name_text`, B68 fixed). On the firmware (Pro `profiles.c` at `b7b861a`, 2020 `firmware/evo/Src/profiles.c` at `f259342`) a missing `z<N>` line, or `z<N> ` with no text, gives an empty name, and an empty first name line dims the key when Dim Unused Keys is on. |
 | `index` | None | 1-based number of the key's slot (`slot + 1`) after load (`duck_objs.load_from_path`), after the 2020 -> Pro conversion (`key_layout.dp20_keylist_to_dp24`), after `update_keylist_index` (`duckypad_config.py:1482-1488`) and after `validate_data_objs`. Before step 4 it was 0-based after load and kept the 2020 slot after the conversion (B26, fixed). |
 | `color` | None | Per-key RGB; None means use the profile `bg_color`. |
 | `script`, `script_on_release` | `''` | duckyScript source. |
@@ -163,7 +163,7 @@ Writer: `profile_store.write_profile_tree` with the line formatters of `profile_
 
 | Line | Read effect | Written when |
 |---|---|---|
-| `z<N> <text>` | Create key at slot N-1, set `name` | Every non-None slot that maps to the target device (a key with no name as `z<N> None`, B68 open) |
+| `z<N> <text>` | Create key at slot N-1, set `name` | Every non-None slot that maps to the target device; a key with no name (`name` None) gets no `z<N>` line when it writes an `x`, `ab`, `dr` or `SWCOLOR_` line, else `z<N> ` (empty name; B68 fixed, was `z<N> None`) |
 | `x<N> <text>` | `name_line2` | Line 2 non-empty |
 | `ab <N>` | `allow_abort = True` | Flag set |
 | `dr <N>` | `dont_repeat = True` | Flag set |

@@ -3,8 +3,11 @@
 The golden for each case is the list of differences, so a lossless round trip
 is an empty list and every known loss is spelled out:
 
-* ``name None -> 'None'``: a key created only by an ``x``/``ab``/``dr``/``SWCOLOR_``
-  line has ``name = None`` and is saved as the literal ``z<N> None``.
+* ``name None -> ''``: a key created by a bare ``z<N>`` (``malformed_config``) has
+  ``name = None`` and, with no other line, is saved as ``z<N> `` (B68 fixed; it was
+  ``z<N> None``, read back as ``'None'``), which reads back as the empty name the
+  firmware also reads. A key created only by an ``x``/``ab``/``dr``/``SWCOLOR_`` line
+  is saved without a ``z<N>`` line and keeps ``name = None`` (B68 fixed).
 * 2020 target: Pro column 4, encoders and expansion keys are dropped (B13, B6).
 * Pro target from a 2020 tree: ``index`` changes from the stale 2020 slot (B26).
 * Legacy layout: folders are renamed ``profile<k>_<name>`` -> ``profile_<name>``.

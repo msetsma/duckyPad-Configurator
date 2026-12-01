@@ -108,15 +108,56 @@ def test_profile_info_round_trip_and_skips() -> None:
     assert profile_order_skips(lines) == [(2, 'junk'), (5, '65 Big')]
 
 
-def test_b68_open_nameless_key_is_written_as_z_none() -> None:
-    """B68 open (Save part): a key with no ``z<N>`` line loads with name None and is written as ``z3 None``.
-
-    The next load names the key ``'None'``, and the firmware lights it with that label.
-    The fix changes the save, export and roundtrip goldens, so it waits for an owner decision.
-    """
-    parsed = parse_config(['x3 foo', 'dr 3'])
+def test_b68_nameless_key_with_other_lines_writes_no_z_line() -> None:
+    """B68 fixed: a key loaded without a ``z<N>`` line is saved without one, not as ``z3 None``."""
+    parsed = parse_config(['x3 foo', 'ab 3', 'dr 3', 'SWCOLOR_3 1 2 3'])
     key = parsed.keys[2]
-    assert (key.name, key.name_line2, key.dont_repeat) == (None, 'foo', True)
-    text = format_key_lines(key)
-    assert text == 'z3 None\nx3 foo\ndr 3\n'
-    assert parse_config(text.splitlines()).keys[2].name == 'None'
+    assert (key.name, key.name_line2, key.allow_abort, key.dont_repeat) == (None, 'foo', True, True)
+    assert key.color == (1, 2, 3)
+    assert format_key_lines(key) == 'x3 foo\nab 3\ndr 3\n'
+
+
+@pytest.mark.parametrize(
+    ('key', 'expected'),
+    [
+        (KeyConfig(number=3, name_line2='foo'), 'x3 foo\n'),
+        (KeyConfig(number=3, allow_abort=True), 'ab 3\n'),
+        (KeyConfig(number=3, dont_repeat=True), 'dr 3\n'),
+        # The colour line comes later (format_color_line), so this key writes no line here.
+        (KeyConfig(number=3, color=(9, 9, 9)), ''),
+    ],
+)
+def test_b68_nameless_key_writes_only_its_other_lines(key: KeyConfig, expected: str) -> None:
+    assert format_key_lines(key) == expected
+    text = format_key_lines(key) + (format_color_line(3, key.color) if key.color is not None else '')
+    assert parse_config(text.splitlines()).keys[2] == key
+
+
+@pytest.mark.parametrize('name_line2', [None, ''])
+def test_b68_nameless_key_with_no_other_line_writes_an_empty_z_line(name_line2: str | None) -> None:
+    """B68 fixed: with nothing else to write, ``z3 `` keeps the key; it reads back with name ''."""
+    key = KeyConfig(number=3, name_line2=name_line2)
+    assert format_key_lines(key) == 'z3 \n'
+    reread = parse_config(['z3 ']).keys[2]
+    assert reread.name == ''
+    assert format_key_lines(reread) == 'z3 \n'
+
+
+def test_b68_bare_z_line_loads_a_nameless_key_and_ends_the_read() -> None:
+    """A bare ``z1`` creates key 1 with name None before its missing name ends the read (B4)."""
+    parsed = parse_config(['z2 Two', 'z1', 'ab 2'])
+    assert parsed.keys[0].name is None
+    assert parsed.unparsed_lines == ((2, 'z1'), (3, 'ab 2'))
+    assert format_key_lines(parsed.keys[0]) == 'z1 \n'
+
+
+@pytest.mark.parametrize(
+    ('key', 'expected'),
+    [
+        (KeyConfig(number=1, name=''), 'z1 \n'),
+        (KeyConfig(number=1, name='A', name_line2='B', allow_abort=True), 'z1 A\nx1 B\nab 1\n'),
+        (KeyConfig(number=1, name='None', color=(1, 2, 3)), 'z1 None\n'),
+    ],
+)
+def test_named_keys_are_written_as_before(key: KeyConfig, expected: str) -> None:
+    assert format_key_lines(key) == expected
