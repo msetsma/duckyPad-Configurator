@@ -78,3 +78,13 @@ def test_missing_paths_are_still_not_an_error(tmp_path: Path) -> None:
     device.mkdir()
     sync_exec.apply_ops_msc([_op('rmf', device, 'gone.txt'), _op('rmdir', device, 'gone_dir')])
     assert list(device.iterdir()) == []
+
+
+def test_delete_on_a_gone_drive_raises(tmp_path: Path) -> None:
+    """A drive (or local folder) that vanished before the delete phase is not "already deleted"."""
+    gone_root = tmp_path / 'unplugged_drive'
+    ops = [_op('rmf', gone_root, 'key1.dsb'), _op('rmdir', gone_root, 'profile_Old')]
+    with pytest.raises(SyncDeleteError) as caught:
+        sync_exec.apply_ops_msc(ops)
+    assert str(caught.value).startswith(f'Could not delete {gone_root / "key1.dsb"}')
+    assert str(gone_root) in str(caught.value)

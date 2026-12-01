@@ -60,13 +60,18 @@ def _delete_tree(path: Path) -> None:
         raise _delete_failed(path, errors[0]) from errors[0]
 
 
-def _delete_planned(path: Path) -> None:
-    """Delete the file or folder ``path`` for an ``rmf``/``rmdir`` op; a path already gone is fine.
+def _delete_planned(root: Path, path: Path) -> None:
+    """Delete the file or folder ``path`` under ``root`` for an ``rmf``/``rmdir`` op.
+
+    A ``path`` already gone is fine; a ``root`` that is gone (a Pro drive
+    unplugged or unmounted mid-sync, a local folder removed) is not.
 
     B56 (fixed): was ``shared.delete_path``, which ignored every error, so a
     file the OS refused to delete (read-only, locked, drive gone) stayed and
     Save still ended in "Done!". A failure now raises ``SyncDeleteError``.
     """
+    if not root.is_dir():
+        raise SyncDeleteError(f'Could not delete {path}\n\n{root} is no longer there.')
     if path.is_dir():
         _delete_tree(path)
         return
@@ -80,7 +85,7 @@ def _apply_op_msc(item: dp_file_op) -> None:
     if item.action == item.mkdir:
         _join(item.source_parent, item.source_path).mkdir(parents=True, exist_ok=True)
     elif item.action in {item.rmdir, item.delete_file}:
-        _delete_planned(_join(item.source_parent, item.source_path))
+        _delete_planned(Path(cast('str', item.source_parent)), _join(item.source_parent, item.source_path))
     elif item.action == item.copy_file:
         src = _join(item.source_parent, item.source_path)
         dst = _join(item.destination_parent, item.destination_path)
