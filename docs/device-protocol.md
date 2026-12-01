@@ -56,7 +56,7 @@ Info reply, decoded by `make_dp_info_dict` (35-43):
 ### 2.1 After the scan (`duckypad_config.py:544-598`)
 
 - 0 devices: "duckyPad not found!" dialog, then optional local-folder picker. Several devices: `ask_user_to_select_a_duckypad` list (477-509).
-- Firmware gate `is_dp_fw_valid` (516-536): Pro and 2020 both need `3.0.0 <= fw <= 3.10.0` (`MIN_/MAX_DUCKYPAD_PRO_FIRMWARE_VERSION`, `MIN_/MAX_DUCKYPAD_2020_FIRMWARE_VERSION`, 208-211). An unknown model returns `FW_UNKNOWN`, which also aborts the connect.
+- Firmware gate `is_dp_fw_valid` (`duckypad_config.py`): Pro and 2020 both need `3.0.0 <= fw <= 3.10.0`. Since step 7.3 the window and the pure check live in `fw_window` (`FW_WINDOWS`, `check`, `FwStatus`; before that `MIN_/MAX_*_FIRMWARE_VERSION` and `FW_*` in `duckypad_config.py`); `is_dp_fw_valid` keeps the too-old / too-new dialogs. An unknown model returns `FwStatus.UNKNOWN` without a dialog, which also aborts the connect.
 - `duckypad_sync_rtc(hid_path)` (580), `time.sleep(0.1)`, then branch on `dp_model`: 24 -> MSC (§6), 20 -> HID dump (§5).
 
 `dp_type` state (`hid_common.py:113-123`), held in `THIS_DUCKYPAD`:

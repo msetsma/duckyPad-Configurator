@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from gui_glue_extract import (
     CONNECT_FUNCTIONS,
+    FIRMWARE_FUNCTIONS,
     GLUE_FUNCTIONS,
     GLUE_NAMES,
     SAVE_CLICK_FUNCTIONS,
@@ -106,8 +107,13 @@ def test_extract_source_reads_given_path(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ('functions', 'names'),
-    [(GLUE_FUNCTIONS, GLUE_NAMES), (CONNECT_FUNCTIONS, frozenset()), (SAVE_CLICK_FUNCTIONS, frozenset())],
-    ids=['glue', 'connect', 'save_click'],
+    [
+        (GLUE_FUNCTIONS, GLUE_NAMES),
+        (CONNECT_FUNCTIONS, frozenset()),
+        (SAVE_CLICK_FUNCTIONS, frozenset()),
+        (FIRMWARE_FUNCTIONS, frozenset()),
+    ],
+    ids=['glue', 'connect', 'save_click', 'firmware'],
 )
 def test_all_glue_sets_extract(functions: frozenset[str], names: frozenset[str]) -> None:
     text = extract_source(functions, names)

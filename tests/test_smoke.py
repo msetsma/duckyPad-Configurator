@@ -33,6 +33,10 @@ MODULES = [
     'device_backup',
     'stale_key_files',
     'load_report',
+    'app_config',
+    'ui_theme',
+    'fw_window',
+    'ui_text',
     'dsvm_make_bytecode',
 ]
 

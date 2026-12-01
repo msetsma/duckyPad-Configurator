@@ -28,6 +28,7 @@ import load_notice
 
 __all__ = [
     'CONNECT_FUNCTIONS',
+    'FIRMWARE_FUNCTIONS',
     'GLUE_FUNCTIONS',
     'GLUE_NAMES',
     'GUI_SOURCE',
@@ -37,6 +38,7 @@ __all__ = [
     'glue_global',
     'install_stubs',
     'load_connect_module',
+    'load_firmware_module',
     'load_glue_module',
     'load_save_click_module',
     'rebound_global',
@@ -68,6 +70,11 @@ CONNECT_FUNCTIONS = frozenset(
 # reassigned key, back up the device before the sync).
 SAVE_CLICK_FUNCTIONS = frozenset(
     {'save_click', 'show_skipped_notice_once', 'confirm_profile_deletes', 'ask_stale_key_files', 'back_up_device'}
+)
+# Connect's firmware gate and the firmware update label (step 7.3: the verdict comes from
+# fw_window, the dialogs and the label stay in the GUI).
+FIRMWARE_FUNCTIONS = frozenset(
+    {'fw_update_click', 'show_update_label', 'print_fw_update_label', 'is_dp_fw_valid', 'dpp_is_fw_compatible'}
 )
 # The GUI's own top-level imports are copied verbatim, so the glue resolves
 # every name exactly as the GUI does. Tk and darkdetect are left out: the
@@ -261,3 +268,8 @@ def load_connect_module(work_dir: Path, source: Path = GUI_SOURCE) -> ModuleType
 def load_save_click_module(work_dir: Path, source: Path = GUI_SOURCE) -> ModuleType:
     """Import ``save_click`` and its helpers (notice, delete confirm, old key files, device backup); the caller stubs the rest."""
     return _import_source(work_dir, 'duckypad_config_save_click', _extract(SAVE_CLICK_FUNCTIONS, frozenset(), source))
+
+
+def load_firmware_module(work_dir: Path, source: Path = GUI_SOURCE) -> ModuleType:
+    """Import the firmware gate and update label (``FIRMWARE_FUNCTIONS``); the caller stubs dialogs and the label."""
+    return _import_source(work_dir, 'duckypad_config_firmware', _extract(FIRMWARE_FUNCTIONS, frozenset(), source))
