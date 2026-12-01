@@ -1,8 +1,10 @@
 """Characterize the fallback stdlib text, ensure_dpds_stdlib and the cache loader."""
 
+import re
 from pathlib import Path
 
 import pytest
+from compiler.compiler_harness import check_syntax_compile
 
 import ds_stdlib
 import dsvm_common
@@ -21,10 +23,20 @@ def test_default_stdlib_text_golden() -> None:
     assert_golden_bytes('default_stdlib.txt', ds_stdlib.default_stdlib_code.encode('ascii'))
 
 
-def test_fallback_abs_uses_undefined_unsigned_math_b33() -> None:
-    # B33: the fallback ABS reads _UNSIGNED_MATH, which is not a reserved variable.
-    assert 'IF _UNSIGNED_MATH == 1' in ds_stdlib.default_stdlib_code
-    assert '_UNSIGNED_MATH' not in dsvm_common.reserved_variables_dict
+def test_fallback_stdlib_reads_only_reserved_variables_b33() -> None:
+    # B33 fixed: the fallback ABS read _UNSIGNED_MATH, which is not a reserved variable,
+    # so any script calling ABS failed to compile. Every _NAME it reads is now reserved.
+    underscored = set(re.findall(r'\b_[A-Z][A-Z0-9_]*\b', ds_stdlib.default_stdlib_code))
+    assert underscored
+    assert underscored <= set(dsvm_common.reserved_variables_dict)
+
+
+@pytest.mark.parametrize(
+    'script', ['USE_STDLIB\nVAR q = ABS(-3)', 'USE_STDLIB\nVAR q = ABS(4)\nVAR m = MIN(q, MAX(1, 2))']
+)
+def test_fallback_stdlib_abs_compiles_b33(script: str) -> None:
+    result = check_syntax_compile(script, [])
+    assert (result.is_success, result.error_comment) == (True, '')
 
 
 def test_fetch_result_names() -> None:

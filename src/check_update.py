@@ -8,6 +8,7 @@ HTTP GET is a parameter (``http_fetch.HttpGet``); the default is
 
 import json
 import logging
+import re
 from collections.abc import Callable, Iterable, Mapping
 from enum import IntEnum
 
@@ -20,7 +21,9 @@ __all__ = [
     'DP_MODEL_DUCKYPAD_PRO',
     'DP_MODEL_OG_DUCKYPAD',
     'UPDATE_CHECK_TIMEOUT_S',
+    'PreReleaseId',
     'UpdateStatus',
+    'VersionKey',
     'firmware_url_dp20',
     'firmware_url_dpp',
     'get_firmware_update_status',
@@ -28,6 +31,7 @@ __all__ = [
     'get_firmware_update_status_dpp',
     'get_pc_app_update_status',
     'pc_app_release_url',
+    'version_key',
     'versiontuple',
 ]
 
@@ -55,24 +59,74 @@ class UpdateStatus(IntEnum):
     UNKNOWN = 2
 
 
-def versiontuple(v):
+def versiontuple(v: str) -> tuple[int, ...]:
+    """The dot-separated numbers of ``v`` (leading/trailing ``v`` stripped); ``ValueError`` otherwise.
+
+    A pre-release tag such as ``1.2.3-beta`` raises here; compare versions with
+    ``version_key``, which accepts them (B44).
+    """
     return tuple(map(int, (v.strip('v').split("."))))
 
 
-def _status(this_version: tuple[int, ...], remote_version: tuple[int, ...]) -> UpdateStatus:
+# One pre-release identifier: (0, number, '') sorts below (1, 0, word), as in semver.
+PreReleaseId = tuple[int, int, str]
+# (numbers, 1 for a release or 0 for a pre-release, pre-release identifiers).
+VersionKey = tuple[tuple[int, ...], int, tuple[PreReleaseId, ...]]
+
+_RELEASE_RANK = 1
+_PRE_RELEASE_RANK = 0
+# Dot-separated identifiers after the numbers: '1.2.3-beta.1' (semver, after '-') or
+# '1.10.0rc1' (starting with a letter right after the numbers).
+_MORE_IDENTIFIERS = r'(?:\.[0-9A-Za-z-]+)*'
+_PRE_RELEASE_VERSION = re.compile(
+    r'(?P<core>\d+(?:\.\d+)*)'
+    rf'(?:-(?P<dash>[0-9A-Za-z-]+{_MORE_IDENTIFIERS})|(?P<word>[A-Za-z][0-9A-Za-z-]*{_MORE_IDENTIFIERS}))'
+)
+_PRE_RELEASE_RUN = re.compile(r'\d+|[A-Za-z-]+')
+
+
+def _pre_release_ids(text: str) -> tuple[PreReleaseId, ...]:
+    """'beta.11' -> ((1, 0, 'beta'), (0, 11, '')); 'rc10' -> ((1, 0, 'rc'), (0, 10, ''))."""
+    return tuple((0, int(run), '') if run.isdigit() else (1, 0, run) for run in _PRE_RELEASE_RUN.findall(text))
+
+
+def version_key(v: str) -> VersionKey:
+    """A sort key for a version string; a pre-release sorts below its release (B44).
+
+    Every string ``versiontuple`` parses keeps its numbers (``(versiontuple(v), 1, ())``),
+    so plain ``x.y.z`` versions compare exactly as before. A pre-release
+    (``1.2.3-beta.1``, ``v4.1.0-rc.2``, ``1.10.0rc1``) gets rank 0 and its identifiers,
+    compared numerically where they are digits. Anything else raises ``ValueError``.
+    """
+    match = _PRE_RELEASE_VERSION.fullmatch(v.strip('v').strip())
+    pre_release = None if match is None else (match['dash'] or match['word'])
+    if match is None or pre_release is None:
+        return versiontuple(v), _RELEASE_RANK, ()
+    return versiontuple(match['core']), _PRE_RELEASE_RANK, _pre_release_ids(pre_release)
+
+
+def _status(this_version: VersionKey, remote_version: VersionKey) -> UpdateStatus:
     return UpdateStatus(int(remote_version > this_version))
+
+
+def _version_text(value: object) -> str:
+    """``value`` if it is a version string; a ``TypeError`` (reported as UNKNOWN) otherwise."""
+    if not isinstance(value, str):
+        msg = f'version is not a string: {value!r}'
+        raise TypeError(msg)
+    return value
 
 
 def get_pc_app_update_status(this_version: str, fetch: HttpGet = urllib_get) -> UpdateStatus:
     """Compare ``this_version`` with the tag of the latest GitHub release."""
     try:
         result_dict = json.loads(fetch(pc_app_release_url, UPDATE_CHECK_TIMEOUT_S))
-        this_tuple = versiontuple(this_version)
-        remote_tuple = versiontuple(result_dict['tag_name'])
+        this_key = version_key(this_version)
+        remote_key = version_key(_version_text(result_dict['tag_name']))
     except _CHECK_ERRORS as e:
         logger.warning('get_pc_app_update_status: %s', e)
         return UpdateStatus.UNKNOWN
-    return _status(this_tuple, remote_tuple)
+    return _status(this_key, remote_key)
 
 
 def _dpp_versions(names: Iterable[str]) -> list[str]:
@@ -90,14 +144,17 @@ def _firmware_status(
     url: str,
     versions_of: Callable[[Iterable[str]], list[str]],
     fetch: HttpGet,
-) -> tuple[tuple[int, ...], tuple[int, ...]]:
-    """Return (this, newest remote) firmware version tuples; parse and network errors propagate."""
+) -> tuple[str, str]:
+    """Return the (this, newest remote) firmware versions; parse and network errors propagate.
+
+    The listing is sorted with ``version_key``, so a pre-release file sorts below its
+    release instead of failing the check (B44).
+    """
     current_version = dp_info_dict['fw_version']
     file_list = json.loads(fetch(url, UPDATE_CHECK_TIMEOUT_S))
     names = [x['name'] for x in file_list if 'name' in x and 'type' in x and x['type'] == 'file']
-    dfu_list = versions_of(names)
-    dfu_list.sort(key=lambda s: list(map(int, s.split('.'))))
-    return versiontuple(current_version), versiontuple(dfu_list[-1])
+    newest = max(versions_of(names), key=version_key)
+    return _version_text(current_version), newest
 
 
 def _check_firmware(
@@ -109,11 +166,12 @@ def _check_firmware(
 ) -> UpdateStatus:
     try:
         this_version, remote_version = _firmware_status(dp_info_dict, url, versions_of, fetch)
+        status = _status(version_key(this_version), version_key(remote_version))
     except _CHECK_ERRORS as e:
         logger.warning('get_firmware_update_status: %s', e)
         return UpdateStatus.UNKNOWN
     logger.info('%s this: %s remote: %s', label, this_version, remote_version)
-    return _status(this_version, remote_version)
+    return status
 
 
 def get_firmware_update_status_dpp(dp_info_dict: Mapping[str, object], fetch: HttpGet = urllib_get) -> UpdateStatus:

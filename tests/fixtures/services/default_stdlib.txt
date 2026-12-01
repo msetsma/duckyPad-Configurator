@@ -18,10 +18,6 @@ FUN MEMSET(addr, value, length)
 END_FUN
 
 FUN ABS(n)
-    IF _UNSIGNED_MATH == 1
-        RETURN n
-    END_IF
-    
     IF n < 0
         RETURN n * -1
     END_IF

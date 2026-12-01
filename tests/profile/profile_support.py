@@ -162,7 +162,7 @@ def key_at(profile: duck_objs.dp_profile, slot: int) -> duck_objs.dp_key:
 
 
 def make_setting(header: Sequence[str] = ()) -> duck_objs.dp_global_settings:
-    """Fresh global settings with explicit lists (avoids the B35 shared default)."""
+    """Fresh global settings with explicit header and stdlib lists."""
     return duck_objs.dp_global_settings(user_header_line_list=list(header), stdlib_line_list=list(STDLIB_LINES))
 
 
