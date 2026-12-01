@@ -39,9 +39,16 @@ def test_key_lines_build_one_key_per_slot() -> None:
     }
 
 
-def test_z0_wraps_to_last_slot_and_keeps_its_number() -> None:
-    parsed = parse_config(['z0 Wrapped', f'ab {MAX_KEY_COUNT}'])
-    assert dict(parsed.keys) == {MAX_KEY_COUNT - 1: KeyConfig(number=0, name='Wrapped', allow_abort=True)}
+@pytest.mark.parametrize('line', ['z0 Zero', 'x0 Two', 'ab 0', 'dr -1', 'SWCOLOR_0 1 2 3', 'z-67 Neg', 'z-500 Far'])
+def test_key_number_below_one_skips_only_that_line(line: str) -> None:
+    """B55 fixed: the line names no key (the firmware ignores it too); later lines still load."""
+    parsed = parse_config([line, f'ab {MAX_KEY_COUNT}', 'z1 After'])
+    assert dict(parsed.keys) == {
+        MAX_KEY_COUNT - 1: KeyConfig(number=MAX_KEY_COUNT, allow_abort=True),
+        0: KeyConfig(number=1, name='After'),
+    }
+    assert parsed.unparsed_lines == ((1, line),)
+    assert parsed.error is None
 
 
 def test_bad_line_ends_the_read_but_keeps_a_created_key() -> None:
@@ -60,7 +67,7 @@ def test_error_keeps_the_exception_text() -> None:
     assert parse_config(['BG_COLOR 1 2 abc']).error == "invalid literal for int() with base 10: 'abc'"
 
 
-@pytest.mark.parametrize('line', ['z999 Far', f'z-{MAX_KEY_COUNT} Far', 'zebra 1', 'ab', 'BG_COLOR 1 2'])
+@pytest.mark.parametrize('line', ['z999 Far', f'z{MAX_KEY_COUNT + 1} Far', 'zebra 1', 'ab', 'BG_COLOR 1 2'])
 def test_unparsable_line_creates_no_key(line: str) -> None:
     parsed = parse_config([line, 'z1 After'])
     assert dict(parsed.keys) == {}

@@ -198,20 +198,6 @@
           "path_on_release": null,
           "script": "STRING three\n",
           "script_on_release": ""
-        },
-        "67": {
-          "allow_abort": true,
-          "binary_array": null,
-          "binary_array_on_release": null,
-          "color": null,
-          "dont_repeat": false,
-          "index": 68,
-          "name": "Wrapped",
-          "name_line2": null,
-          "path": null,
-          "path_on_release": null,
-          "script": "STRING slot zero\n",
-          "script_on_release": ""
         }
       },
       "name": "Wraps",

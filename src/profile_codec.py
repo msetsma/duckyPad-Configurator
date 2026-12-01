@@ -149,21 +149,18 @@ def _apply_key_fields(key: KeyConfig, words: Sequence[str], line: str) -> KeyCon
 
 
 def _key_slot(number: int, key_count: int) -> int:
-    """The key-list slot of key ``number``.
+    """The 0-based key-list slot of key ``number`` (1-based, at least 1).
 
-    The list was indexed with ``number - 1``, so 0 and other negative
-    numbers wrap to the end of the list ('z0' lands in the last slot);
-    anything outside the list raises IndexError like the index did.
-    B55: a wrapped key shares its slot with a real key number.
+    A number above ``key_count`` raises IndexError like the list index did,
+    which ends the read (B4).
     """
-    index = number - 1
-    if not -key_count <= index < key_count:
+    if number > key_count:
         raise IndexError('list index out of range')
-    return index % key_count
+    return number - 1
 
 
 def _with_key(keys: Mapping[int, KeyConfig], slot: int, number: int) -> Mapping[int, KeyConfig]:
-    """``keys`` with an empty key in ``slot`` if it has none (its first number is kept)."""
+    """``keys`` with an empty key ``number`` in ``slot`` if that slot has none."""
     if slot in keys:
         return keys
     return {**keys, slot: KeyConfig(number=number)}
@@ -198,6 +195,10 @@ def _apply_line(state: _ReadState, line: str) -> tuple[_ReadState, bool]:
         number = _key_line_number(words)
         if number is None:
             return state, not _is_lost_line(words[0])
+        if number < 1:
+            # B55 fixed: key numbers 0 and below name no key (the firmware
+            # ignores them too); they used to wrap onto the last slots.
+            return state, False
         slot = _key_slot(number, MAX_KEY_COUNT)
     except (ValueError, IndexError) as e:
         raise _LineError(state, e) from e

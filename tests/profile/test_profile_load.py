@@ -8,19 +8,11 @@ B54 the files are read as UTF-8 whatever the locale, so every emulated locale
 from pathlib import Path
 
 import pytest
-from profile_support import (
-    LOCALES,
-    TREE_SOURCES,
-    TREES,
-    check_golden,
-    key_at,
-    load_tree,
-    locale_encoding,
-    model_snapshot,
-)
+from profile_support import LOCALES, TREE_SOURCES, TREES, check_golden, load_tree, locale_encoding, model_snapshot
 
 import duck_objs
 import key_layout
+import profile_store
 
 
 @pytest.mark.parametrize('locale_name', sorted(LOCALES))
@@ -83,11 +75,12 @@ def test_malformed_config_abandons_rest_of_file() -> None:
     assert all(k is None for k in profiles['XWord'].keylist)
 
 
-def test_z0_wraps_to_last_slot() -> None:
-    """'z0' lands in slot 67 (index 68, B26 fixed) and reads key0.txt."""
+def test_z0_names_no_key() -> None:
+    """B55 fixed: 'z0' and 'ab 0' are skipped (they used to wrap to slot 67); later lines still load."""
     wraps = _by_name('malformed_config')['Wraps']
-    key = key_at(wraps, 67)
-    assert (key.index, key.name, key.allow_abort, key.script) == (68, 'Wrapped', True, 'STRING slot zero\n')
+    loaded = {slot: (k.index, k.name) for slot, k in enumerate(wraps.keylist) if k is not None}
+    assert loaded == {2: (3, 'Kept')}
+    assert wraps.unparsed_config_lines == ((1, 'z0 Wrapped'), (2, 'ab 0'))
 
 
 def test_orphan_key_files_are_not_loaded() -> None:
@@ -160,14 +153,16 @@ def test_global_settings_default_lists_are_shared() -> None:
 
 
 @pytest.mark.parametrize('is_dir_for_dp24', [True, False])
-def test_wrapped_negative_key_number_loads_in_its_wrapped_slot(tmp_path: Path, *, is_dir_for_dp24: bool) -> None:
-    """B55: 'z-60' wraps to slot 7 on both layouts (since B26 the 2020 conversion keys on the slot, not the index)."""
+def test_negative_key_number_no_longer_claims_a_real_key_file(tmp_path: Path, *, is_dir_for_dp24: bool) -> None:
+    """B55 fixed: 'z-67' used to wrap to slot 0, so Save overwrote key1.txt; now both files stay protected."""
     profile_dir = tmp_path / 'profile_A'
     profile_dir.mkdir()
-    (profile_dir / 'config.txt').write_bytes(b'z1 one\nz-60 neg\n')
-    (profile_dir / 'key-60.txt').write_bytes(b'NEG\n')
+    (profile_dir / 'config.txt').write_bytes(b'z-67 neg\nz3 three\n')
+    (profile_dir / 'key-67.txt').write_bytes(b'STRING from_neg\n')
+    (profile_dir / 'key1.txt').write_bytes(b'STRING keep_me\n')
+    (profile_dir / 'key3.txt').write_bytes(b'STRING three\n')
     (tmp_path / 'profile_info.txt').write_bytes(b'1 A\n')
-    profiles, _ = load_tree(tmp_path, is_dir_for_dp24=is_dir_for_dp24)
-    loaded = {slot: (k.index, k.name, k.script) for slot, k in enumerate(profiles[0].keylist) if k is not None}
-    slot = 7 if is_dir_for_dp24 else key_layout.DP20_TO_DP24_LOOKUP_0IDX[7]
-    assert loaded == {0: (1, 'one', ''), slot: (slot + 1, 'neg', 'NEG\n')}
+    loaded_tree = profile_store.load_tree(str(tmp_path), is_dir_for_dp24=is_dir_for_dp24)
+    keys = {slot: k.name for slot, k in enumerate(loaded_tree.profiles[0].keylist) if k is not None}
+    assert keys == {2 if is_dir_for_dp24 else key_layout.DP20_TO_DP24_LOOKUP_0IDX[2]: 'three'}
+    assert {'profile_A/key1.txt', 'profile_A/key-67.txt'} <= loaded_tree.report.protected_paths
