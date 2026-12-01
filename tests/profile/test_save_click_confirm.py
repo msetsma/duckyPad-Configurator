@@ -21,7 +21,7 @@ import load_notice
 import profile_delete_confirm
 import save_flow
 from app_state import AppState
-from domain_errors import DeviceReplyError
+from domain_errors import DeviceReplyError, SyncDeleteError
 from hid_common import dp_type
 from profile_delete_confirm import ProfileChanges
 from save_flow import SaveSteps
@@ -180,6 +180,23 @@ def test_device_error_stops_save_without_reboot_or_mirror(tmp_path: Path, connec
     glue = glue.with_deps(apply_sync=failing_sync)
     glue.save_click()
     assert gui.calls == ['ask', BACKING_UP, 'sync', 'status:Save failed', 'error:duckyPad reported an error']
+    assert gui.titles[-1] == ('error', 'Save failed')
+
+
+@pytest.mark.parametrize('connection', ['usbmsc', 'local_dir'])
+def test_failed_delete_stops_save_without_reboot(tmp_path: Path, connection: str) -> None:
+    """B56 (fixed): a planned delete the OS refuses ends Save in 'Save failed', not 'Done!'."""
+    gui = ConfirmGui(answer=True)
+    glue = _prepare(tmp_path, gui, connection, {'profile_New/key1.txt': KEY})
+
+    def failing_sync(plan: file_sync.SyncPlan, device: object, progress: object) -> None:
+        del plan, device, progress
+        gui.calls.append('sync')
+        raise SyncDeleteError('Could not delete x')
+
+    glue = glue.with_deps(apply_sync=failing_sync)
+    glue.save_click()
+    assert gui.calls == ['ask', BACKING_UP, 'sync', 'status:Save failed', 'error:Could not delete x']
     assert gui.titles[-1] == ('error', 'Save failed')
 
 

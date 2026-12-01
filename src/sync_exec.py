@@ -9,7 +9,8 @@ Two executors, one per connection type:
 
 Both run the ops in list order and stop at the first error. Neither rolls back
 (the planner puts writes before removals, B10). The HID executor checks every
-reply (B9) and closes its handle when an op raises (step 5).
+reply (B9) and closes its handle when an op raises (step 5); the MSC executor
+raises ``SyncDeleteError`` when a delete fails (B56).
 """
 
 import logging
@@ -21,8 +22,9 @@ from typing import cast
 import hid
 
 import hid_op
+from domain_errors import SyncDeleteError
 from progress_report import ProgressCallback, report_progress
-from shared import delete_path, dp_file_op
+from shared import dp_file_op
 
 
 __all__ = ['apply_ops_hid', 'apply_ops_msc']
@@ -39,11 +41,51 @@ def _join(parent: object, path: object) -> Path:
     return Path(cast('str', parent)) / cast('str', path)
 
 
+def _delete_failed(path: Path, error: OSError) -> SyncDeleteError:
+    return SyncDeleteError(f'Could not delete {path}\n\n{error}')
+
+
+def _delete_tree(path: Path) -> None:
+    """Remove the folder ``path``, going on past entries the OS refuses, then raise for the first one."""
+    errors: list[OSError] = []
+
+    def _keep_going(func: object, failed: str, error: BaseException) -> None:
+        del func, failed
+        if not isinstance(error, OSError):
+            raise error
+        errors.append(error)
+
+    shutil.rmtree(path, onexc=_keep_going)
+    if errors:
+        raise _delete_failed(path, errors[0]) from errors[0]
+
+
+def _delete_planned(root: Path, path: Path) -> None:
+    """Delete the file or folder ``path`` under ``root`` for an ``rmf``/``rmdir`` op.
+
+    A ``path`` already gone is fine; a ``root`` that is gone (a Pro drive
+    unplugged or unmounted mid-sync, a local folder removed) is not.
+
+    B56 (fixed): was ``shared.delete_path``, which ignored every error, so a
+    file the OS refused to delete (read-only, locked, drive gone) stayed and
+    Save still ended in "Done!". A failure now raises ``SyncDeleteError``.
+    """
+    if not root.is_dir():
+        raise SyncDeleteError(f'Could not delete {path}\n\n{root} is no longer there.')
+    if path.is_dir():
+        _delete_tree(path)
+        return
+    try:
+        path.unlink(missing_ok=True)
+    except OSError as e:
+        raise _delete_failed(path, e) from e
+
+
 def _apply_op_msc(item: dp_file_op) -> None:
     if item.action == item.mkdir:
         _join(item.source_parent, item.source_path).mkdir(parents=True, exist_ok=True)
     elif item.action in {item.rmdir, item.delete_file}:
-        delete_path(_join(item.source_parent, item.source_path))
+        _delete_planned(Path(cast('str', item.source_parent)), _join(item.source_parent, item.source_path))
     elif item.action == item.copy_file:
         src = _join(item.source_parent, item.source_path)
         dst = _join(item.destination_parent, item.destination_path)

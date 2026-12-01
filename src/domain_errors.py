@@ -17,6 +17,7 @@ __all__ = [
     'ProfileLoadError',
     'SaveError',
     'ScriptTooLargeError',
+    'SyncDeleteError',
 ]
 
 
@@ -62,6 +63,10 @@ class DeviceBusyError(DeviceError):
 
 class DeviceReplyError(DeviceError):
     """The duckyPad replied to a HID request with a status other than OK."""
+
+
+class SyncDeleteError(DuckypadError):
+    """A planned delete on a mounted duckyPad Pro drive or a local folder failed; the sync stopped there (B56)."""
 
 
 class NetworkError(DuckypadError):
