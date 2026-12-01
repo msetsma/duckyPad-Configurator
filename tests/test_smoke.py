@@ -19,6 +19,7 @@ MODULES = [
     'ds_stdlib',
     'file_sync',
     'domain_errors',
+    'http_fetch',
     'key_layout',
     'compile_service',
     'profile_codec',

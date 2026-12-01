@@ -1,4 +1,4 @@
-"""Domain errors of the Tk-free services (compile, save, import).
+"""Domain errors of the Tk-free services (compile, save, import, network).
 
 ``str(error)`` is exactly the text the GUI shows in its error dialog, so the GUI
 only catches the error and displays it.
@@ -12,6 +12,7 @@ __all__ = [
     'DeviceReplyError',
     'DeviceTimeoutError',
     'DuckypadError',
+    'NetworkError',
     'ProfileImportError',
     'SaveError',
     'ScriptTooLargeError',
@@ -56,3 +57,7 @@ class DeviceBusyError(DeviceError):
 
 class DeviceReplyError(DeviceError):
     """The duckyPad replied to a HID request with a status other than OK."""
+
+
+class NetworkError(DuckypadError):
+    """An HTTP request failed: no connection, a timeout or an HTTP error status (``http_fetch``)."""

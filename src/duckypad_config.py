@@ -312,7 +312,8 @@ INVALID_ROOT_FOLDER_STRING = "<---- Press to connect"
 last_rgb = (238,130,238)
 
 ds_stdlib.ensure_dpds_stdlib(ext_lib_path)
-ds_stdlib.fetch_update(ext_lib_path)
+# B20: the automatic fetch gives up after 5 s; "Fetch Latest" keeps 30 s.
+ds_stdlib.fetch_update(ext_lib_path, timeout_s=ds_stdlib.STARTUP_FETCH_TIMEOUT_S)
 this_global_setting.stdlib_line_list = ds_stdlib.get_latest_stdlib_lines(ext_lib_path)
 
 def get_monospace_font():
