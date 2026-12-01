@@ -2,11 +2,11 @@ import os
 import sys
 import time
 import copy
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import replace
 from functools import partial
 from datetime import datetime
-from typing import Any, cast
+from typing import cast
 import duck_objs
 import check_update
 import file_sync
@@ -19,11 +19,13 @@ import load_notice
 import profile_transfer
 from app_state import AppState, DragState
 from console_log import console
+import ui_dashboard
 import ui_dialogs
 import ui_header_editor
 import ui_layout
 import ui_text
 from app_config import AppConfig, scale_px
+from ui_dashboard import TkStatusLine, TkUpdateLabel
 from ui_layout import SLOT_ORDER
 from ui_ports import ConnectDeps, ConnectPorts, DeviceInfo, FwGatePorts, SaveDeps, SavePorts
 from ui_theme import Theme
@@ -418,33 +420,9 @@ class TkDialogs:
         return messagebox.askyesno(title=title, message=message, icon=messagebox.WARNING, default=messagebox.NO)
 
 
-class TkStatusLine:
-    """``ui_ports.StatusLine`` over the root-folder ``StringVar`` and ``root.update`` (looked up on every call)."""
-
-    def set(self, text: str, /) -> None:
-        dp_root_folder_display.set(text)
-
-    def get(self) -> str:
-        return dp_root_folder_display.get()
-
-    def update(self) -> None:
-        root.update()
-
-
-class TkUpdateLabel:
-    """``ui_ports.UpdateLabelView`` over a Tk ``Label`` (the app-update or firmware label)."""
-
-    def __init__(self, widget: Label) -> None:
-        self.widget = widget
-
-    def config(self, **options: str) -> object:
-        return self.widget.config(**options)
-
-    def bind(self, sequence: str, func: Callable[[Any], object]) -> object:
-        return self.widget.bind(sequence, func)
-
-    def unbind(self, sequence: str) -> None:
-        self.widget.unbind(sequence)
+def status_line() -> TkStatusLine:
+    """The Dashboard's status line as a ``ui_ports.StatusLine``, built per call (``root.update`` looked up then)."""
+    return TkStatusLine(dp_root_folder_display, root.update)
 
 
 class TkGridView:
@@ -477,7 +455,7 @@ def connect_ports() -> ConnectPorts:
     """
     return ConnectPorts(
         dialogs=TkDialogs(),
-        status=TkStatusLine(),
+        status=status_line(),
         grid=TkGridView(),
         deps=ConnectDeps(
             platform=sys.platform,
@@ -506,7 +484,7 @@ def save_ports() -> SavePorts:
     """Save's, import's and export's ports, built on every call like ``connect_ports``."""
     return SavePorts(
         dialogs=TkDialogs(),
-        status=TkStatusLine(),
+        status=status_line(),
         grid=TkGridView(),
         deps=SaveDeps(
             backup_path=backup_path,
@@ -870,25 +848,6 @@ def halfstep_checkbox_click():
     APP_STATE.profiles[profile_index].is_lower_re_halfstep = bool(half_step_lower_checkbox_var.get())
 
 # ------------- Folder select -------------
-dp_root_folder_display = StringVar()
-dp_root_folder_display.set(INVALID_ROOT_FOLDER_STRING)
-
-root_folder_lf = LabelFrame(root, text="Dashboard", width=scaled_size(1050), height=HEIGHT_ROOT_FOLDER_LF)
-root_folder_lf.place(x=PADDING, y=0)
-root.update()
-
-root_folder_select_button = Button(root_folder_lf, text="Connect", command=connect_button_click)
-root_folder_select_button.place(x=scaled_size(5), y=0, width=scaled_size(75), height=scaled_size(25))
-
-root_folder_path_label = Label(master=root_folder_lf, textvariable=dp_root_folder_display, foreground=color_blue_both_light_and_dark_mode)
-root_folder_path_label.place(x=scaled_size(90), y=0)
-
-save_button = Button(root_folder_lf, text="Save", command=save_click, state=DISABLED)
-save_button.place(x=scaled_size(630+170), y=0, width=scaled_size(65), height=scaled_size(25))
-
-backup_button = Button(root_folder_lf, text="Backups", command=backup_button_click)
-backup_button.place(x=scaled_size(700+170), y=0, width=scaled_size(65), height=scaled_size(25))
-
 def update_header_button_color(btn_widget: Button, setting_obj: duck_objs.dp_global_settings) -> None:
     """Mark the "Edit Headers" button when the user header has content (``repeat_func`` and the editor's close)."""
     ui_header_editor.color_header_button(btn_widget, setting_obj.user_header_line_list, THEME, sys.platform)
@@ -909,8 +868,18 @@ def edit_header_button_click(global_setting_obj: duck_objs.dp_global_settings) -
     ui_header_editor.open_header_editor(root, global_setting_obj, header_editor_deps())
     update_header_button_color(edit_header_button, global_setting_obj)
 
-edit_header_button = Button(root_folder_lf, text=edit_header_button_name, command=lambda: edit_header_button_click(APP_STATE.settings), state=DISABLED)
-edit_header_button.place(x=scaled_size(770+170), y=0, width=scaled_size(100), height=scaled_size(25))
+# The Edit Headers command stays a lambda here: the snapshots record its name, '<lambda>'.
+DASHBOARD_CALLBACKS = ui_dashboard.DashboardCallbacks(
+    connect=connect_button_click,
+    save=save_click,
+    backups=backup_button_click,
+    edit_header=lambda: edit_header_button_click(APP_STATE.settings),
+)
+DASHBOARD = ui_dashboard.build_dashboard(root, UI_SCALE, THEME, DASHBOARD_CALLBACKS, INVALID_ROOT_FOLDER_STRING)
+dp_root_folder_display = DASHBOARD.status
+save_button = DASHBOARD.save_button
+backup_button = DASHBOARD.backup_button
+edit_header_button = DASHBOARD.edit_header_button
 
 # ------------- Profiles frame -------------
 
@@ -1372,19 +1341,15 @@ check_syntax_label = Label(scripts_lf, text="")
 check_syntax_label.place(x=scaled_size(10), y=scaled_size(417))
 root.update()
 
-resources_lf = LabelFrame(root, text="Resources", width=scaled_size(516+214), height=scaled_size(70))
-resources_lf.place(x=scaled_size(10), y=scaled_size(525))
+def show_app_update(label: Label) -> None:
+    """The startup app-update check (a network call) and its label; ``build_footer`` calls it once."""
+    update_stats = check_update.get_pc_app_update_status(THIS_VERSION_NUMBER)
+    label_text = ui_text.app_update_label(update_stats, THIS_VERSION_NUMBER, default_button_color)
+    fw_gate.show_update_label(TkUpdateLabel(label), label_text, app_update_click)
 
-updates_lf = LabelFrame(root, text="Updates", width=scaled_size(310), height=scaled_size(70))
-updates_lf.place(x=scaled_size(750), y=scaled_size(525))
-
-pc_app_update_label = Label(master=updates_lf)
-pc_app_update_label.place(x=scaled_size(5), y=scaled_size(0))
-update_stats = check_update.get_pc_app_update_status(THIS_VERSION_NUMBER)
-fw_gate.show_update_label(TkUpdateLabel(pc_app_update_label), ui_text.app_update_label(update_stats, THIS_VERSION_NUMBER, default_button_color), app_update_click)
-
-dp_fw_update_label = Label(master=updates_lf, text="Firmware: Unknown")
-dp_fw_update_label.place(x=scaled_size(5), y=scaled_size(25))
+FOOTER = ui_dashboard.build_footer(root, UI_SCALE, show_app_update)
+resources_lf = FOOTER.resources_frame
+dp_fw_update_label = FOOTER.fw_update_label
 
 def import_profile_click() -> None:
     """The Import button: ``save_flow.import_profile`` over ``APP_STATE`` and this GUI's ports."""
@@ -1415,11 +1380,7 @@ RESOURCE_LINKS = {
     'troubleshooting': open_duckypad_troubleshooting_url,
     'tindie': open_tindie_store,
 }
-def build_resource_buttons() -> None:
-    for resource in ui_layout.resource_buttons(UI_SCALE):
-        place_at(Button(resources_lf, text=resource.text, command=RESOURCE_LINKS[resource.key]), resource.place)
-
-build_resource_buttons()
+ui_dashboard.build_resource_buttons(resources_lf, UI_SCALE, RESOURCE_LINKS)
 
 profile_import_button = Button(profiles_lf, text="Import", command=import_profile_click, state=DISABLED)
 profile_import_button.place(x=PADDING * 2, y=BUTTON_Y_POS + BUTTON_HEIGHT + int(PADDING/2), width=scaled_size(70), height=BUTTON_HEIGHT)

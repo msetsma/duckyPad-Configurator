@@ -9,7 +9,7 @@ detection stubbed; nothing here replaces the device layer, so the ports read
 the real ``hid_op``, ``file_sync``, ``dp20_dumpsd`` and ``check_update``. No
 port is called: the runner only compares what ``connect_ports``,
 ``save_ports``, ``fw_gate_ports`` and (step 7.8)
-``msc_wait`` and ``header_editor_deps`` put in each field, so no step can reach a
+``msc_wait`` and ``header_editor_deps`` (and, step 7.9a, ``DASHBOARD_CALLBACKS``) put in each field, so no step can reach a
 device. Since step 7.7 these builders are the only place the real callables
 are wired in (the flow tests use fakes), so a swapped or stubbed field fails
 here.
@@ -31,12 +31,21 @@ __all__ = ['main', 'wiring']
 Checks = dict[str, bool]
 
 
+def _is_status_line(g: dict[str, Any], status: Any) -> bool:
+    """Step 7.9a: the Dashboard's ``TkStatusLine`` over its status ``StringVar`` and ``root.update``."""
+    return (
+        type(status) is g['TkStatusLine']
+        and status.var is g['dp_root_folder_display']
+        and status.pump == g['root'].update
+    )
+
+
 def _connect(g: dict[str, Any]) -> Checks:
     ports = g['connect_ports']()
     deps = ports.deps
     return {
         'dialogs': type(ports.dialogs) is g['TkDialogs'],
-        'status': type(ports.status) is g['TkStatusLine'],
+        'status': _is_status_line(g, ports.status),
         'grid': type(ports.grid) is g['TkGridView'],
         'platform': deps.platform == sys.platform,
         'scan': deps.scan is sys.modules['hid_op'].scan_duckypads,
@@ -61,7 +70,7 @@ def _save(g: dict[str, Any]) -> Checks:
     hid_op = sys.modules['hid_op']
     return {
         'dialogs': type(ports.dialogs) is g['TkDialogs'],
-        'status': type(ports.status) is g['TkStatusLine'],
+        'status': _is_status_line(g, ports.status),
         'grid': type(ports.grid) is g['TkGridView'],
         'backup_path': deps.backup_path == g['backup_path'],
         'hid_dump_path': deps.hid_dump_path == g['hid_dump_path'],
@@ -124,6 +133,24 @@ def _header_editor(g: dict[str, Any]) -> Checks:
     }
 
 
+def _dashboard(g: dict[str, Any]) -> Checks:
+    """Step 7.9a: what the Dashboard buttons call (``DASHBOARD_CALLBACKS``), read without calling them.
+
+    Edit Headers is a lambda (the snapshots record ``<lambda>``); its code must call
+    ``edit_header_button_click`` with ``APP_STATE.settings``.
+    """
+    callbacks = g['DASHBOARD_CALLBACKS']
+    edit_header = callbacks.edit_header
+    return {
+        'connect': callbacks.connect is g['connect_button_click'],
+        'save': callbacks.save is g['save_click'],
+        'backups': callbacks.backups is g['backup_button_click'],
+        'edit_header': edit_header.__name__ == '<lambda>'
+        and edit_header.__globals__ is g
+        and {'edit_header_button_click', 'APP_STATE', 'settings'} <= set(edit_header.__code__.co_names),
+    }
+
+
 def wiring(g: dict[str, Any]) -> dict[str, Checks]:
     """Per builder, per field: does the port carry the GUI's real callable or path."""
     return {
@@ -132,6 +159,7 @@ def wiring(g: dict[str, Any]) -> dict[str, Checks]:
         'fw_gate_ports': _fw_gate(g),
         'msc_wait': _msc_wait(g),
         'header_editor_deps': _header_editor(g),
+        'dashboard_callbacks': _dashboard(g),
     }
 
 
