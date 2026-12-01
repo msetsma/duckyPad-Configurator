@@ -198,6 +198,8 @@ cd src && ../.venv/Scripts/python duckypad_config.py   # launch ~5 s, no traceba
 
 ## 4. Owner decisions
 
+**Decided 2026-11-30:** the owner accepted every recommendation below (items 1-8).
+
 1. **B13 UX (blocks 7.11).**
    - (a) Hide column 4 and the expansion frame, or show them disabled or with a teaser? **Recommendation:** hide column 4, and swap the expansion frame for a teaser like `re_tease_lf`.
    - (b) What happens to keys already in hidden slots, for example a Pro tree opened as a 2020 folder? **Recommendation:** keep today's drop-on-save in 7.11, and file a separate B4-style warning as its own documented fix.

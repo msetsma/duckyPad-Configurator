@@ -7,3 +7,4 @@ __pycache__/
 src/pgmlst*
 build/
 dist/
+tests/ui/_actual/
