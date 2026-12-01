@@ -3,6 +3,7 @@ import sys
 import time
 import copy
 import shutil
+from collections.abc import Callable
 from datetime import datetime
 import duck_objs
 import check_update
@@ -17,6 +18,11 @@ import profile_delete_confirm
 import profile_store
 import profile_transfer
 import stale_key_files
+import fw_window
+import ui_text
+from app_config import AppConfig, scale_px
+from fw_window import FwStatus
+from ui_theme import Theme
 from domain_errors import CompileError, DeviceBackupError, DeviceError, ProfileImportError, SaveError
 from profile_store import SaveHooks, SaveTarget, clean_input
 from script_text import is_blank_script
@@ -25,7 +31,6 @@ from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, dp_type, duc
 from shared import (
     CHANNELS_PER_EXPANSION_MODULE,
     EXP_BUTTON_START,
-    KEY_NAME_MAX_CHAR_PER_LINE,
     MAX_EXPANSION_MODULE_COUNT,
     MAX_PROFILE_NAME_LEN,
     MECH_OBSW_COUNT,
@@ -266,31 +271,21 @@ THIS_VERSION_NUMBER = '4.0.3'
 
 THIS_DUCKYPAD = dp_type()
 
-MIN_DUCKYPAD_PRO_FIRMWARE_VERSION = "3.0.0"
-MAX_DUCKYPAD_PRO_FIRMWARE_VERSION = "3.10.0"
-MIN_DUCKYPAD_2020_FIRMWARE_VERSION = "3.0.0"
-MAX_DUCKYPAD_2020_FIRMWARE_VERSION = "3.10.0"
-
-UI_SCALE = float(os.getenv("DUCKYPAD_UI_SCALE", default=1))
-USB_MSC_MOUNTPOINT = os.getenv("DUCKYPAD_MS_MOUNTPOINT", default=None)
-USB_MSC_SECONDS_TO_WAIT = int(os.getenv("DUCKYPAD_MS_TIMEOUT", default=20))
+APP_CONFIG = AppConfig.from_env(os.environ)
+UI_SCALE = APP_CONFIG.ui_scale
+USB_MSC_MOUNTPOINT = APP_CONFIG.msc_mountpoint
+USB_MSC_SECONDS_TO_WAIT = APP_CONFIG.msc_timeout_s
 
 this_global_setting = duck_objs.dp_global_settings()
 
 def scaled_size(size: int) -> int:
-    return int(size * UI_SCALE)
+    return scale_px(size, UI_SCALE)
 
-color_blue_both_light_and_dark_mode = 'blue'
-if darkdetect.isDark():
-    color_blue_both_light_and_dark_mode = "skyblue1"
-
-color_green_both_light_and_dark_mode = 'green'
-if darkdetect.isDark():
-    color_green_both_light_and_dark_mode = "palegreen"
-
-text_color_both_light_and_dark_mode = 'black'
-if darkdetect.isDark():
-    text_color_both_light_and_dark_mode = "white"
+# darkdetect.isDark() can return None (no dark-mode support), which means light.
+THEME = Theme.detect(is_dark=bool(darkdetect.isDark()), platform=sys.platform)
+color_blue_both_light_and_dark_mode = THEME.link
+color_green_both_light_and_dark_mode = THEME.ok
+text_color_both_light_and_dark_mode = THEME.text
 
 ensure_dir(app_save_path)
 ensure_dir(backup_path)
@@ -300,9 +295,7 @@ print("\n\n--------------------------")
 print("\n\nWelcome to duckyPad Configurator!\n")
 print("This window prints debug information.")
 
-default_button_color = 'SystemButtonFace'
-if 'linux' in sys.platform:
-    default_button_color = 'grey'
+default_button_color = THEME.default_button_color
 
 MAIN_WINDOW_WIDTH = scaled_size(1070)
 MAIN_WINDOW_HEIGHT = scaled_size(605)
@@ -315,18 +308,6 @@ ds_stdlib.ensure_dpds_stdlib(ext_lib_path)
 # B20: the automatic fetch gives up after 5 s; "Fetch Latest" keeps 30 s.
 ds_stdlib.fetch_update(ext_lib_path, timeout_s=ds_stdlib.STARTUP_FETCH_TIMEOUT_S)
 this_global_setting.stdlib_line_list = ds_stdlib.get_latest_stdlib_lines(ext_lib_path)
-
-def get_monospace_font():
-    platform = sys.platform
-    if platform == "win32":
-        family = "Consolas" 
-    elif platform == "darwin":
-        family = "Menlo"
-    elif platform.startswith("linux"):
-        family = "Monospace"
-    else:
-        family = "Courier"
-    return (family, 10)
 
 def reset_key_button_relief():
     for item in key_button_list:
@@ -417,24 +398,25 @@ def ui_reset():
     # exp_page_minus_button.config(state=DISABLED)
     root.update()
 
-def fw_update_click(event, dp_info_dict):
-    if dp_info_dict['dp_model'] == DP_MODEL_OG_DUCKYPAD:
-        open_url_safe("https://dekunukem.github.io/duckyPad/firmware_updates_and_version_history.html")
-    elif dp_info_dict['dp_model'] == DP_MODEL_DUCKYPAD_PRO:
-        open_url_safe('https://dekunukem.github.io/duckyPad-Pro/doc/fw_update.html')
+def fw_update_click(event: object, dp_info_dict: dict) -> None:
+    url = fw_window.fw_update_url(dp_info_dict['dp_model'])
+    if url is not None:
+        open_url_safe(url)
+
+def show_update_label(label: 'Label', style: ui_text.UpdateLabel, on_click: Callable[[object], object]) -> None:
+    """Show an update label; only a clickable one gets the hand cursor and the click binding."""
+    if style.clickable:
+        label.config(text=style.text, fg=style.fg, bg=style.bg, cursor=ui_text.CLICK_CURSOR)
+        label.bind('<Button-1>', on_click)
+    else:
+        label.config(text=style.text, fg=style.fg, bg=style.bg)
+        label.unbind('<Button-1>')
 
 def print_fw_update_label(dp_info_dict):
     this_version = dp_info_dict["fw_version"]
     fw_result = check_update.get_firmware_update_status(dp_info_dict)
-    if fw_result == 0:
-        dp_fw_update_label.config(text=f'Firmware ({this_version}): Up to date', fg='black', bg=default_button_color)
-        dp_fw_update_label.unbind("<Button-1>")
-    elif fw_result == 1:
-        dp_fw_update_label.config(text=f'Firmware ({this_version}): Update available! Click me!', fg='black', bg='orange', cursor="hand2")
-        dp_fw_update_label.bind("<Button-1>", lambda event: fw_update_click(event, dp_info_dict))
-    else:
-        dp_fw_update_label.config(text='Firmware: Unknown', fg='black', bg=default_button_color)
-        dp_fw_update_label.unbind("<Button-1>")
+    style = ui_text.fw_update_label(fw_result, this_version, default_button_color)
+    show_update_label(dp_fw_update_label, style, lambda event: fw_update_click(event, dp_info_dict))
     return this_version
 
 def select_root_folder(root_path=None, is_dir_for_dp24=None):
@@ -509,13 +491,7 @@ def put_duckypad_in_msc_mode_and_get_drive_path(dp_info_dict):
     dp_root_folder_display.set("")
     return duckypad_drive_path
 
-def make_dp_info_str(dp_info_dict):
-    dp_model_lookup = {DP_MODEL_OG_DUCKYPAD:"duckyPad(2020)", DP_MODEL_DUCKYPAD_PRO:"duckyPad Pro"}
-    try:
-        dp_model_str = dp_model_lookup[dp_info_dict['dp_model']]
-    except:
-        dp_model_str = "Unknown"
-    return f" {dp_model_str:<18}{dp_info_dict['serial']:<12}{dp_info_dict['fw_version']}"
+make_dp_info_str = ui_text.dp_info_str
 
 def ask_user_to_select_a_duckypad(dp_info_list):
     dp_select_window = Toplevel(root)
@@ -551,38 +527,24 @@ def ask_user_to_select_a_duckypad(dp_info_list):
     root.wait_window(dp_select_window)
     return selected_duckypad.get()
 
-FW_OK = 0
-FW_TOO_LOW = 1
-FW_TOO_HIGH = 2
-FW_UNKNOWN = 3
-
-def is_dp_fw_valid(dp_info_dict):
-    current_fw_str = dp_info_dict["fw_version"]
-    
-    if dp_info_dict['dp_model'] == DP_MODEL_DUCKYPAD_PRO:
-        min_fw = MIN_DUCKYPAD_PRO_FIRMWARE_VERSION
-        max_fw = MAX_DUCKYPAD_PRO_FIRMWARE_VERSION
-    elif dp_info_dict['dp_model'] == DP_MODEL_OG_DUCKYPAD:
-        min_fw = MIN_DUCKYPAD_2020_FIRMWARE_VERSION
-        max_fw = MAX_DUCKYPAD_2020_FIRMWARE_VERSION
-    else:
-        return FW_UNKNOWN
-    
-    if check_update.versiontuple(current_fw_str) < check_update.versiontuple(min_fw):
-        if messagebox.askokcancel("Info", f"duckyPad firmware too old!\n\nCurrent: {current_fw_str}\nSupported: Between {min_fw} and {max_fw}.\n\nSee how to update it?"):
-            fw_update_click(None, dp_info_dict)
-        return FW_TOO_LOW
-    if check_update.versiontuple(current_fw_str) > check_update.versiontuple(max_fw):
-        if messagebox.askokcancel("Info", f"duckyPad firmware too new!\n\nCurrent: {current_fw_str}\nSupported: Between {min_fw} and {max_fw}.\n\nSee how to update this app?"):
-            app_update_click(None)
-        return FW_TOO_HIGH
-    return FW_OK
+def is_dp_fw_valid(dp_info_dict: dict) -> FwStatus:
+    """Check the firmware against the supported window; offer the update page when it is outside."""
+    current_fw_str = dp_info_dict['fw_version']
+    model = dp_info_dict['dp_model']
+    status = fw_window.check(model, current_fw_str)
+    window = fw_window.window_for(model)
+    if window is None:
+        return status
+    supported = f'Current: {current_fw_str}\nSupported: Between {window.min_version} and {window.max_version}.'
+    if status == FwStatus.TOO_LOW and messagebox.askokcancel('Info', f'duckyPad firmware too old!\n\n{supported}\n\nSee how to update it?'):
+        fw_update_click(None, dp_info_dict)
+    elif status == FwStatus.TOO_HIGH and messagebox.askokcancel('Info', f'duckyPad firmware too new!\n\n{supported}\n\nSee how to update this app?'):
+        app_update_click(None)
+    return status
 
 def dpp_is_fw_compatible(dp_info_dict):
     print_fw_update_label(dp_info_dict)
-    if is_dp_fw_valid(dp_info_dict) != FW_OK:
-        return False
-    return True
+    return is_dp_fw_valid(dp_info_dict) == FwStatus.OK
 
 def show_device_progress(text: str) -> None:
     """Progress callback for dump_sd and file sync: show text in the status line, then root.update()."""
@@ -746,11 +708,6 @@ def profile_shift_down():
     profile_lstbox.selection_set(destination)
     update_profile_display()
 
-def adapt_color(rgb_tuple):
-    if (rgb_tuple[0]*0.299 + rgb_tuple[1]*0.587 + rgb_tuple[2]*0.114) > 145:
-        return "black"
-    return 'white'
-
 def update_profile_display():
     global selected_key
     profile_var.set([' '+x.name for x in profile_list]) # update profile listbox
@@ -800,13 +757,6 @@ def update_profile_display():
     script_textbox.delete(1.0, 'end')
     check_syntax_label.config(text="", fg=color_green_both_light_and_dark_mode)
 
-def make_key_button_text_from_two_lines(line1, line2):
-    if line1 is None:
-        return ''
-    if line2 is None or len(line2) == 0:
-        return clean_input(line1, KEY_NAME_MAX_CHAR_PER_LINE, is_filename=False)
-    return clean_input(line1, KEY_NAME_MAX_CHAR_PER_LINE, is_filename=False) + "\n" + clean_input(line2, KEY_NAME_MAX_CHAR_PER_LINE, is_filename=False)
-
 def update_key_button_appearances(profile_index):
     if profile_index is None:
         place_obsw_buttons_portrait()
@@ -826,10 +776,10 @@ def update_key_button_appearances(profile_index):
             else:
                 key_button_list[key_index].config(background=rgb_to_hex(profile_list[profile_index].bg_color))
                 this_color = profile_list[profile_index].bg_color
-            this_key_name = make_key_button_text_from_two_lines(item.name, item.name_line2)
+            this_key_name = ui_text.key_button_text(item.name, item.name_line2)
             if is_rotary_encoder_button(key_index):
                 this_key_name = item.name
-            key_button_list[key_index].config(text=this_key_name, foreground=adapt_color(this_color))
+            key_button_list[key_index].config(text=this_key_name, foreground=ui_text.adapt_color(this_color))
         elif item is None and profile_list[profile_index].dim_unused is False:
             key_button_list[key_index].config(text='', background=rgb_to_hex(profile_list[profile_index].bg_color))
         elif item is None and profile_list[profile_index].dim_unused:
@@ -1096,9 +1046,7 @@ on_press_release_rb_var = IntVar()
 on_press_release_rb_var.set(0)
 
 def get_correct_script_text(key_obj):
-    if on_press_release_rb_var.get() == 1:
-        return key_obj.script_on_release.lstrip(" \t").rstrip('\r\n')
-    return key_obj.script.lstrip(" \t").rstrip('\r\n')
+    return ui_text.script_text_for(key_obj, on_release=on_press_release_rb_var.get() == 1)
 
 def key_button_click(button_widget):
     global last_rgb
@@ -1119,7 +1067,7 @@ def key_button_click(button_widget):
     if thissss_key is not None:
         scripts_lf.place(x=scaled_size(750), y=scaled_size(50))
         empty_script_label.place_forget()
-        this_key_name = make_key_button_text_from_two_lines(thissss_key.name, thissss_key.name_line2)
+        this_key_name = ui_text.key_button_text(thissss_key.name, thissss_key.name_line2)
         key_name_textbox.insert(1.0, this_key_name)
         script_textbox.delete(1.0, 'end')
         # script_textbox.tag_remove("error", '1.0', 'end')
@@ -1273,7 +1221,7 @@ def edit_header_button_click(global_setting_obj):
     )
     bottom_label.pack(side="bottom", pady=(5, 10))
 
-    script_box_font = get_monospace_font()
+    script_box_font = THEME.monospace_font
     char_width = font.Font(font=script_box_font).measure("0")
     header_script_textbox = Text(user_header_frame, relief='solid', font=script_box_font, borderwidth=1, padx=2, pady=2, spacing3=5, wrap="word", undo=True)
     header_script_textbox.configure(font=script_box_font, tabs=(char_width * 2))
@@ -1698,25 +1646,11 @@ key_name_textbox = Text(name_editor_lf, state=DISABLED, wrap="word")
 key_name_textbox.place(x=scaled_size(107), y=scaled_size(5), width=scaled_size(80), height=scaled_size(40))
 key_name_textbox.bind("<<Modified>>", keyname_textbox_modified_event)
 
-def get_clean_key_name_2lines(user_text):
-    split_line = user_text.replace('\r', '').split('\n')[:2]
-    line1_clean = ''
-    line2_clean = ''
-    try:
-        line1_clean = clean_input(split_line[0], KEY_NAME_MAX_CHAR_PER_LINE, is_filename=False)
-    except:
-        pass
-    try:
-        line2_clean = clean_input(split_line[1], KEY_NAME_MAX_CHAR_PER_LINE, is_filename=False)
-    except:
-        pass
-    return line1_clean, line2_clean
-
 def key_rename_click():
     if is_key_selected() == False:
         return
     profile_index = profile_lstbox.curselection()[0]
-    keyname_line1, keyname_line2 = get_clean_key_name_2lines(key_name_textbox.get("1.0", END))
+    keyname_line1, keyname_line2 = ui_text.clean_key_name_2lines(key_name_textbox.get('1.0', END))
     if len(keyname_line1) == 0:
         return
     if profile_list[profile_index].keylist[selected_key] is not None:
@@ -1845,7 +1779,7 @@ def script_textbox_event(event):
     script_textbox_modified()
     script_textbox.tk.call(script_textbox._w, 'edit', 'modified', 0)
 
-script_box_font = get_monospace_font()
+script_box_font = THEME.monospace_font
 char_width = font.Font(font=script_box_font).measure("0")
 script_textbox = Text(scripts_lf, relief='solid', font=script_box_font, borderwidth=1, padx=2, pady=2, spacing3=5, wrap="word", undo=True)
 script_textbox.configure(font=script_box_font, tabs=(char_width * 2))
@@ -1927,16 +1861,7 @@ updates_lf.place(x=scaled_size(750), y=scaled_size(525))
 pc_app_update_label = Label(master=updates_lf)
 pc_app_update_label.place(x=scaled_size(5), y=scaled_size(0))
 update_stats = check_update.get_pc_app_update_status(THIS_VERSION_NUMBER)
-
-if update_stats == 0:
-    pc_app_update_label.config(text='This app (' + str(THIS_VERSION_NUMBER) + '): Up to date', fg='black', bg=default_button_color)
-    pc_app_update_label.unbind("<Button-1>")
-elif update_stats == 1:
-    pc_app_update_label.config(text='This app (' + str(THIS_VERSION_NUMBER) + '): Update available! Click me!', fg='black', bg='orange', cursor="hand2")
-    pc_app_update_label.bind("<Button-1>", app_update_click)
-else:
-    pc_app_update_label.config(text='This app (' + str(THIS_VERSION_NUMBER) + '): Unknown', fg='black', bg=default_button_color)
-    pc_app_update_label.unbind("<Button-1>")
+show_update_label(pc_app_update_label, ui_text.app_update_label(update_stats, THIS_VERSION_NUMBER, default_button_color), app_update_click)
 
 dp_fw_update_label = Label(master=updates_lf, text="Firmware: Unknown")
 dp_fw_update_label.place(x=scaled_size(5), y=scaled_size(25))
