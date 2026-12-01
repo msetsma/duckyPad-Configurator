@@ -8,11 +8,11 @@ Paths are relative to the repo root.
 |---|---|
 | `README.md` | 15-line user README (no trailing newline, so `wc -l` reports 14) (download, docs, feedback). The link `[duckyPad Macropads](duckypad.com)` at line 3 has no scheme, so GitHub treats it as a relative path. |
 | `LICENSE` | Licence file. |
-| `.gitignore` | Only `src/sample_*`, `src/test.txt`, `src/out.dsb`. Does **not** ignore `build/`, `dist/`, `*.zip`, `*.spec`, `__pycache__`, `.venv`, `pgmlst*`. |
-| `push.sh` | Deletes generated files (`*.dsb`, `*.b#*`, `*.s#*`, `*.l#*`, `*.csv#*`, `.DS_Store`, `*.eggs*`, `__pycache__`, ESP-IDF `.component_hash`; `push.sh:6-14`), then `git add --all`, commits with the given message, pushes the current branch to `origin` (`push.sh:16-20`), and **then runs `git reset --hard HEAD; git clean -f -d`** (`push.sh:21`). That last step deletes every untracked, non-ignored file, including a `.venv` inside the repo. |
+| `.gitignore` | `src/sample_*`, `src/test.txt`, `src/out.dsb`, `.venv/`, `__pycache__/`, `.pytest_cache/`, `src/pgmlst*`, `build/`, `dist/`, `tests/ui/_actual/`. Does **not** ignore `*.zip` or `*.spec`, or `pgmlst*` files outside `src/`. |
+| `push.sh` | Deletes generated files (`*.dsb`, `*.b#*`, `*.s#*`, `*.l#*`, `*.csv#*`, `.DS_Store`, `*.eggs*`, `__pycache__`, ESP-IDF `.component_hash`; `push.sh:6-14`), then `git add --all`, commits with the given message, pushes the current branch to `origin` (`push.sh:16-20`), and stops there (`push.sh` ends at line 20). It does not run `git reset --hard HEAD; git clean -f -d`; that is `reset.sh`. |
 | `reset.sh` | `git reset --hard HEAD; git clean -f -d`. **Destroys uncommitted work and untracked files.** |
-| `src/` | All app code; also the working directory for every script. Untracked debug outputs `src/pgmlst0_preprocessed.txt`, `src/pgmlst1_unoptimized.py`, `src/pgmlst2_optimized.py` (from the compiler CLI) are not gitignored. |
-| `src/requirements.txt` | 7 unpinned packages, no trailing newline. |
+| `src/` | All app code; also the working directory for every script. Untracked debug outputs `src/pgmlst0_preprocessed.txt`, `src/pgmlst1_unoptimized.py`, `src/pgmlst2_optimized.py` (from the compiler CLI) are gitignored (`src/pgmlst*`). |
+| `src/requirements.txt` | 8 unpinned packages (`pywin32` with a `sys_platform == "win32"` marker), ends with a newline. `src/requirements-dev.txt` adds `pytest`. |
 | `src/_build_windows.py`, `src/_build_mac_pyinstaller.py`, `src/_zip_source.py` | Packaging. |
 | `src/_icon.ico`, `src/_icon.icns` | Icons. |
 | `resources/_pull_dsvm.py` | Pulls the compiler from DuckStack. |
@@ -21,7 +21,7 @@ Paths are relative to the repo root.
 | `resources/notes.md` | Release notes, todo, migration notes. |
 | `resources/dpp convert.odt` | LibreOffice doc, probably about profile conversion (UNCERTAIN, not opened). |
 
-There is no CI, no test suite, no `pyproject.toml`/`setup.py`, no lint config and no release automation.
+CI: `.github/workflows/tests.yml` installs `src/requirements-dev.txt` and runs `python -m pytest` on Windows, macOS and Linux with Python 3.12 and 3.13. On Linux it runs under `xvfb-run` and also installs the hidapi system libraries. When a run fails, it uploads `tests/ui/_actual/` as an artifact. The tests are in `tests/` (see `tests/README.md`). `pyproject.toml` holds only the pytest config. There is still no `setup.py`, no lint config and no release automation.
 
 ## 2. Run from source on Windows
 
@@ -29,8 +29,9 @@ All scripts use paths relative to the current directory, so run from `src/`.
 
 ```powershell
 # keep the venv OUTSIDE the repo: a venv inside src/ would be swept into the
-# source zip by _zip_source.py, and both push.sh and reset.sh run `git clean -f -d`,
-# which deletes an untracked, non-ignored .venv anywhere in the repo
+# source zip by _zip_source.py. A .venv elsewhere in the repo (e.g. the repo root, as the
+# test docs use) is fine: .gitignore ignores .venv/, so reset.sh's `git clean -f -d` keeps it,
+# and push.sh runs no git clean
 py -m venv ..\duckypad-venv
 ..\duckypad-venv\Scripts\Activate.ps1
 cd src
@@ -59,7 +60,7 @@ python duckypad_config.py
 | `certifi` | CA bundle; `SSL_CERT_FILE` set at import so `urllib` works in the frozen app | `shared.py:3-4` |
 | `pywin32` (`; sys_platform == "win32"`, Windows only) | `win32api.GetVolumeInformation` for the drive label | `hid_op.py:11-12`; removed from requirements in `2a06cdd`, restored with a platform marker in step 2 (B23) |
 
-Two HTTP stacks are used: `urllib.request` (`check_update.py`) and `requests` (`ds_stdlib.py`).
+Two HTTP stacks are used, both wrapped by `http_fetch` (step 6): `urllib_get` (`urllib.request`, default for `check_update`) and `requests_get` (`requests`, default for `ds_stdlib.fetch_update`). Each caller takes a `fetch` parameter. `ds_stdlib` still imports `requests` itself, only to catch `RequestException` from an injected fetch.
 
 ## 4. Builds
 
@@ -71,9 +72,9 @@ flowchart TD
     W2 --> W3["rename dist/duckypad_config -> dist/duckypad_config_4.0.3_win10_x64"]
     W3 --> W4["zip -> src/duckypad_config_4.0.3_win10_x64.zip"]
     W4 --> W5["clean again (removes dist)"]
-    M["_build_mac_pyinstaller.py (darwin only)"] --> M1["PyInstaller --onefile --icon=_icon.icns<br/>name duckypad_config_4_0_2_macOS_ARM"]
-    M1 --> M2["rename dist/ to folder duckypad_config_4_0_2_macOS_ARM<br/>add run.sh (sudo ./exe) + README.txt"]
-    M2 --> M3["zip duckypad_config_4_0_2_macOS_ARM.zip<br/>then clean (folder is left in src)"]
+    M["_build_mac_pyinstaller.py (darwin only)"] --> M1["PyInstaller --onefile --icon=_icon.icns<br/>name duckypad_config_4_0_3_macOS_ARM"]
+    M1 --> M2["rename dist/ to folder duckypad_config_4_0_3_macOS_ARM<br/>add run.sh (sudo ./exe) + README.txt"]
+    M2 --> M3["zip duckypad_config_4_0_3_macOS_ARM.zip<br/>then clean (folder is left in src)"]
     Z["_zip_source.py"] --> Z1["rm -fv ./*.zip<br/>(also deletes the Windows/mac build zips)"]
     Z1 --> Z2["Windows: 7z a duckypad_config_4.0.3_source.zip ./ -x!_* -x!setup.py<br/>other: zip -r ... -x '_*' -x 'setup.py'"]
     W4 & M3 & Z2 -.manual upload.-> R["GitHub Release on duckyPad/duckyPad-Configurator"]
@@ -105,7 +106,7 @@ Notes:
 | `get_firmware_update_status_dp20` (46-59) | `api.github.com/repos/dekuNukem/duckyPad/contents/firmware?ref=master` | files `duckypad_v<ver>.dfu` | 2 s (none before step 2, B20) |
 | `get_firmware_update_status(info)` (61-66) | dispatch on `dp_model` | | |
 
-Return 0 = up to date, 1 = update available, 2 = unknown/error (all exceptions). `versiontuple` (9-10) strips `v` from both ends (`str.strip('v')`) and requires all-integer parts, so a tag like `4.1.0-beta` yields "Unknown". Unauthenticated GitHub API: 60 requests/hour per IP.
+Each check returns `UpdateStatus` (an `IntEnum`): 0 = up to date, 1 = update available, 2 = unknown/error. Unknown/error covers the named errors in `_CHECK_ERRORS`: `NetworkError`, `ValueError`, `LookupError`, `TypeError` and `AttributeError`. These are logged with `logger.warning`, not printed; any other exception propagates. Each check takes an optional `fetch` (`http_fetch.HttpGet`, default `urllib_get`) and calls it with `UPDATE_CHECK_TIMEOUT_S` = 2 s. `versiontuple` (58-59; 9-10 at `e8d5d58`) strips `v` from both ends (`str.strip('v')`) and requires all-integer parts, so a tag like `4.1.0-beta` yields "Unknown". Unauthenticated GitHub API: 60 requests/hour per IP.
 
 Other fetch: DPDS stdlib from `raw.githubusercontent.com/duckyPad/DPDS-Standard-Library/refs/heads/master/releases/duckypad_stdlib_latest.txt` (`src/ds_stdlib.py:113`), at most every 12 h, stored as `dpds_stdlib_<unixtime>.txt` after deleting old copies. Timeouts (step 6, B20): the automatic startup fetch waits `ds_stdlib.STARTUP_FETCH_TIMEOUT_S` = 5 s; the "Fetch Latest" button (`force_fetch=True`) keeps `STDLIB_FETCH_TIMEOUT_S` = 30 s.
 
@@ -123,7 +124,7 @@ Other fetch: DPDS stdlib from `raw.githubusercontent.com/duckyPad/DPDS-Standard-
 
 ## 9. Git history
 
-- 184 commits reachable from `HEAD` (186 across all refs), **all authored by `dekuNukem`** (upstream maintainer). The fork owner (local git user) has authored no commits yet; the "dark mode" and "ssl cert" commits are upstream work. Current branch `docs/audit-repo-architecture` points at the same commit as `master` (`e8d5d58`). Remote `origin` = `https://github.com/duckyPad/duckyPad-Configurator`.
+- At the audit snapshot (`e8d5d58`): 184 commits reachable from `HEAD`, all authored by `dekuNukem` (upstream maintainer); the "dark mode" and "ssl cert" commits are upstream work. Since then the fork owner has added the refactor commits (204 reachable from `HEAD` at step 7.5b, `5e06a40`). Remotes: `origin` = `msetsma/duckyPad-Configurator` (the fork, push here), `upstream` = `https://github.com/duckyPad/duckyPad-Configurator`.
 - Root commits 2024-09-13; real work begins 2025-03-20 with `da5da9b` "copied over current configurator". Versions 0.x-2.x were developed in another repo (probably `dekuNukem/duckyPad-Pro`, UNCERTAIN).
 - Activity: 2025-03 (62 commits), 2025-04 (41), 2026-01 (54) are the bursts; otherwise a few per month.
 
