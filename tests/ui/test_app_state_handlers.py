@@ -21,6 +21,7 @@ from pathlib import Path
 import pytest
 from handler_runner import GUI_SOURCE, STEPS
 
+import key_config_flow
 import profile_list_flow
 import script_editor_flow
 
@@ -181,6 +182,7 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'dialogs': ['showinfo'],
     },
     'script_box_events': {'stored': ['STRING one\n', 'STRING two\n'], 'modified_flags': [False, False], 'dialogs': []},
+    'key_name_events': {'names': [['One', ''], ['Two', 'Line']], 'modified_flags': [False, False], 'dialogs': []},
     'key_add_remove': {
         'empty_before': True,
         'added_name': 'NewKey',
@@ -347,4 +349,15 @@ def test_every_script_editor_flow_function_ran(
     assert isinstance(called_names, list)
     called = {str(name) for name in called_names}
     expected = {'script_editor_flow.' + name for name in script_editor_flow.__all__}
+    assert sorted(expected - called) == []
+
+
+def test_every_key_config_flow_function_ran(
+    run_result: tuple[subprocess.CompletedProcess[str], dict[str, object]],
+) -> None:
+    """Step 7.9d: the Key Config wrappers reach every ``key_config_flow`` function in the real GUI."""
+    called_names = run_result[1].get('called', [])
+    assert isinstance(called_names, list)
+    called = {str(name) for name in called_names}
+    expected = {'key_config_flow.' + name for name in key_config_flow.__all__}
     assert sorted(expected - called) == []

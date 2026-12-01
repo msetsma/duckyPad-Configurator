@@ -11,7 +11,8 @@ port is called: the runner only compares what ``connect_ports``,
 ``save_ports``, ``fw_gate_ports`` and (step 7.8)
 ``msc_wait`` and ``header_editor_deps`` (and, step 7.9a, ``DASHBOARD_CALLBACKS``;
 step 7.9b, ``profile_list_ports``, ``PROFILES_CALLBACKS`` and ``TRANSFER_CALLBACKS``;
-step 7.9c, ``script_editor_ports`` and ``SCRIPT_EDITOR_CALLBACKS``)
+step 7.9c, ``script_editor_ports`` and ``SCRIPT_EDITOR_CALLBACKS``;
+step 7.9d, ``key_config_ports`` and ``KEY_CONFIG_CALLBACKS``)
 put in each field, so no step can reach a device. Since step 7.7 these builders are the only place the real callables
 are wired in (the flow tests use fakes), so a swapped or stubbed field fails
 here.
@@ -239,6 +240,41 @@ def _script_editor_callbacks(g: dict[str, Any]) -> Checks:
     return {field: getattr(callbacks, field) is g[wrapper] for field, wrapper in _SCRIPT_EDITOR_WRAPPERS.items()}
 
 
+def _key_config_ports(g: dict[str, Any]) -> Checks:
+    """Step 7.9d: the key config's ports, with ``askcolor`` looked up per call."""
+    ports = g['key_config_ports']()
+    view = ports.view
+    profiles = ports.profiles
+    dialogs = ports.dialogs
+    ui_key_config = g['ui_key_config']
+    return {
+        'view': type(view) is ui_key_config.TkKeyConfigView,
+        'key_config': view.key_config is g['KEY_CONFIG'],
+        'profiles': type(profiles) is g['ui_profiles'].TkProfileListView and profiles.profiles is g['PROFILES'],
+        'dialogs': type(dialogs) is ui_key_config.TkColorPicker,
+        'ask_color': dialogs.ask_color is tkinter.colorchooser.askcolor,
+        'redraw_keys': ports.redraw_keys is g['update_key_button_appearances'],
+        'renumber_keys': ports.renumber_keys is g['update_keylist_index'],
+        'reselect_key': ports.reselect_key is g['click_selected_key'],
+    }
+
+
+_KEY_CONFIG_WRAPPERS = {
+    'name_modified': 'keyname_textbox_modified_event',
+    'remove': 'key_remove_click',
+    'custom_color': 'custom_key_color_click',
+    'allow_abort': 'allow_abort_click',
+    'dont_repeat': 'dont_repeat_click',
+    'color': 'key_color_button_click',
+}
+
+
+def _key_config_callbacks(g: dict[str, Any]) -> Checks:
+    """Step 7.9d: what the Key Config frame calls (``KEY_CONFIG_CALLBACKS``), each the GUI's same-named function."""
+    callbacks = g['KEY_CONFIG_CALLBACKS']
+    return {field: getattr(callbacks, field) is g[wrapper] for field, wrapper in _KEY_CONFIG_WRAPPERS.items()}
+
+
 def wiring(g: dict[str, Any]) -> dict[str, Checks]:
     """Per builder, per field: does the port carry the GUI's real callable or path."""
     return {
@@ -253,6 +289,8 @@ def wiring(g: dict[str, Any]) -> dict[str, Checks]:
         'transfer_callbacks': _transfer_callbacks(g),
         'script_editor_ports': _script_editor_ports(g),
         'script_editor_callbacks': _script_editor_callbacks(g),
+        'key_config_ports': _key_config_ports(g),
+        'key_config_callbacks': _key_config_callbacks(g),
     }
 
 

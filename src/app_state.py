@@ -97,8 +97,8 @@ def has_selected_key(state: AppState, profile_selection: Sequence[int]) -> bool:
     """A profile row is selected and a key slot is chosen: the guard of the key and script handlers.
 
     ``profile_selection`` is the profile list's selection (Tk: ``curselection()``).
-    The one rule behind ``duckypad_config.is_key_selected`` and ``script_editor_flow``
-    (step 7.9c).
+    The one rule behind ``duckypad_config.is_key_selected``, ``script_editor_flow``
+    (step 7.9c) and ``key_config_flow`` (step 7.9d).
     """
     if len(profile_selection) <= 0:
         return False
