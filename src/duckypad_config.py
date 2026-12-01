@@ -727,7 +727,7 @@ def key_remove_click() -> None:
     key_config_flow.remove_key(APP_STATE, key_config_ports())
 
 def selected_key_button() -> Label:
-    """The slot widget of the selected key; callers check ``is_key_selected()`` first."""
+    """The slot widget of the selected key; callers check ``app_state.has_selected_key`` first (key_config_flow's guard)."""
     key = APP_STATE.selected_key
     if key is None:
         # Before step 7.5b, key_button_list[None] raised TypeError here.
