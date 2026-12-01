@@ -43,7 +43,7 @@ python duckypad_config.py
 - No admin rights needed on Windows. Linux needs root (or udev rules) for HID; the app tells the user to "run me in sudo". macOS builds run via `sudo ./app`.
 - Environment variables: `DUCKYPAD_UI_SCALE`, `DUCKYPAD_MS_MOUNTPOINT`, `DUCKYPAD_MS_TIMEOUT` (see [architecture.md §5](architecture.md)).
 - User data: `%APPDATA%\dekuNukem\duckypad_config\` (`user_data_dir(appname, appauthor, roaming=True)`, `shared.py:22-28`), with subfolders `profile_backups`, `hid_dump`, `temp_dir`, `dpds_libs`.
-- Startup does blocking network I/O at module import on the main thread, before the Tk main loop: stdlib fetch (`duckypad_config.py:254`, up to 30 s, skipped if a copy younger than 12 h exists) and app update check (`duckypad_config.py:1904`, 2 s timeout). Offline starts can therefore be slow. The firmware check on connect (`duckypad_config.py:369`) uses a 2 s timeout for both models (the 2020 check had none until step 2, B20).
+- Startup does blocking network I/O at module import on the main thread, before the Tk main loop: stdlib fetch (`duckypad_config.py:254`, up to 30 s at that commit; 5 s since step 6, B20; skipped if a copy younger than 12 h exists) and app update check (`duckypad_config.py:1904`, 2 s timeout). Offline starts can therefore be slow. The firmware check on connect (`duckypad_config.py:369`) uses a 2 s timeout for both models (the 2020 check had none until step 2, B20).
 - To compile a script without the GUI: `python dsvm_make_bytecode.py myscript.txt out.dsb` (writes `pgmlst*.txt/.py` debug files into the cwd).
 
 ## 3. Dependencies (`src/requirements.txt`, all unpinned; `requirements-dev.txt` includes it and adds `pytest`)
@@ -107,7 +107,7 @@ Notes:
 
 Return 0 = up to date, 1 = update available, 2 = unknown/error (all exceptions). `versiontuple` (9-10) strips `v` from both ends (`str.strip('v')`) and requires all-integer parts, so a tag like `4.1.0-beta` yields "Unknown". Unauthenticated GitHub API: 60 requests/hour per IP.
 
-Other fetch: DPDS stdlib from `raw.githubusercontent.com/duckyPad/DPDS-Standard-Library/refs/heads/master/releases/duckypad_stdlib_latest.txt` (`src/ds_stdlib.py:113`), at most every 12 h, 30 s timeout, stored as `dpds_stdlib_<unixtime>.txt` after deleting old copies.
+Other fetch: DPDS stdlib from `raw.githubusercontent.com/duckyPad/DPDS-Standard-Library/refs/heads/master/releases/duckypad_stdlib_latest.txt` (`src/ds_stdlib.py:113`), at most every 12 h, stored as `dpds_stdlib_<unixtime>.txt` after deleting old copies. Timeouts (step 6, B20): the automatic startup fetch waits `ds_stdlib.STARTUP_FETCH_TIMEOUT_S` = 5 s; the "Fetch Latest" button (`force_fetch=True`) keeps `STDLIB_FETCH_TIMEOUT_S` = 30 s.
 
 ## 7. Updating the vendored compiler
 

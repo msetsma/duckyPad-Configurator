@@ -104,9 +104,17 @@ def test_unknown_platform_has_no_drive(parts: Callable[[list[Part]], None], plat
 
 
 @pytest.fixture
-def shell(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    calls: list[str] = []
-    monkeypatch.setattr(hid_op.os, 'system', lambda cmd: calls.append(cmd) or 0)
+def shell(monkeypatch: pytest.MonkeyPatch) -> list[object]:
+    """Record each eject command (argv list, never a shell string) and each sleep."""
+    calls: list[object] = []
+
+    def run(argv: list[str], **kwargs: object) -> SimpleNamespace:
+        assert kwargs.get('shell') is not True
+        calls.append(argv)
+        return SimpleNamespace(returncode=0, stderr='')
+
+    monkeypatch.setattr(hid_op.subprocess, 'run', run)
+    monkeypatch.setattr(hid_op.shutil, 'which', lambda name: f'/usr/bin/{name}')
     monkeypatch.setattr(hid_op.time, 'sleep', lambda s: calls.append(f'sleep {s}'))
     return calls
 
@@ -114,22 +122,41 @@ def shell(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 @pytest.mark.parametrize(
     ('name', 'expected'),
     [
-        # B19: the path is interpolated unquoted, so spaces split it.
-        ('darwin', 'diskutil unmountDisk force /Volumes/DP24 1A2B'),
-        ('linux', 'umount -l /Volumes/DP24 1A2B'),
-        # B19: Windows only sleeps one second.
+        # B19 (fixed in step 5): the mount path is one argument, spaces included.
+        ('darwin', ['/usr/bin/diskutil', 'unmountDisk', 'force', '/Volumes/DP24 1A2B']),
+        ('linux', ['/usr/bin/umount', '-l', '/Volumes/DP24 1A2B']),
+        # Windows only waits one second; the reboot that follows releases the drive.
         ('win32', 'sleep 1'),
         ('freebsd13', 'sleep 1'),
     ],
 )
-def test_eject_command(shell: list[str], platform: Callable[[str], None], name: str, expected: str) -> None:
+def test_eject_command(shell: list[object], platform: Callable[[str], None], name: str, expected: object) -> None:
     platform(name)
     assert hid_op.eject_drive('/Volumes/DP24 1A2B') is None
     assert shell == [expected]
 
 
-def test_eject_passes_shell_metacharacters_through(shell: list[str], platform: Callable[[str], None]) -> None:
-    # B19: no quoting or escaping of the mount path.
+def test_eject_keeps_shell_metacharacters_in_the_path(shell: list[object], platform: Callable[[str], None]) -> None:
+    # B19 (fixed in step 5): no shell, so '; touch pwned' stays part of the path argument.
     platform('linux')
     hid_op.eject_drive('/media/x; touch pwned')
-    assert shell == ['umount -l /media/x; touch pwned']
+    assert shell == [['/usr/bin/umount', '-l', '/media/x; touch pwned']]
+
+
+def test_eject_without_the_tool_does_nothing(
+    shell: list[object], platform: Callable[[str], None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    platform('darwin')
+    monkeypatch.setattr(hid_op.shutil, 'which', lambda name: None)
+    hid_op.eject_drive('/Volumes/DP24')
+    assert shell == []
+
+
+def test_failed_eject_is_logged(
+    platform: Callable[[str], None], monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    platform('linux')
+    monkeypatch.setattr(hid_op.shutil, 'which', lambda name: f'/bin/{name}')
+    monkeypatch.setattr(hid_op.subprocess, 'run', lambda argv, **kw: SimpleNamespace(returncode=32, stderr='busy\n'))
+    hid_op.eject_drive('/media/dp')
+    assert 'eject failed (32): busy' in caplog.text

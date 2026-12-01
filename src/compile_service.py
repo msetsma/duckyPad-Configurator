@@ -7,7 +7,8 @@ and tagged with their docs/tech-debt.md IDs.
 """
 
 import copy
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from functools import cache, partial
 from typing import Protocol
 
 import dsvm_make_bytecode
@@ -72,17 +73,19 @@ def _require_success(result: compile_result) -> bytes:
     return result.bin_array
 
 
-def compile_key(this_key: dp_key, setting: dp_global_settings) -> bytes:
+def compile_key(this_key: dp_key, setting: dp_global_settings, import_dict: ImportDict | None = None) -> bytes:
     """Compile a key's press (and release) script into ``binary_array`` (``_on_release``).
 
     Returns the press bytecode. The key object is updated in place because Save
     writes the bytecode from it; a blank release script sets
-    ``binary_array_on_release`` to None (B5, B48).
+    ``binary_array_on_release`` to None (B5, B48). ``import_dict`` is the
+    prebuilt ``build_import_dict(setting)`` (Save builds it once for all keys);
+    without it the key builds its own.
     """
-    # Same order as the GUI: press line objects first, then the import dict.
     press_objs = _save_line_objs(this_key.script, this_key)
-    # B2 (fixed): built once per key; each compile works on its own deep copy.
-    import_dict = build_import_dict(setting)
+    # B2 (fixed): each compile works on its own deep copy of the import dict.
+    if import_dict is None:
+        import_dict = build_import_dict(setting)
     press = _require_success(_compile_line_objs(press_objs, import_dict))
     this_key.binary_array = press
     # B48: a whitespace/newline-only release script is empty.
@@ -95,9 +98,12 @@ def compile_key(this_key: dp_key, setting: dp_global_settings) -> bytes:
     return press
 
 
-def _compile_or_raise(this_profile: dp_profile, this_key: dp_key, setting: dp_global_settings) -> bytes:
+def _compile_or_raise(
+    this_profile: dp_profile, this_key: dp_key, setting: dp_global_settings, imports: Callable[[], ImportDict]
+) -> bytes:
     try:
-        press = compile_key(this_key, setting)
+        # The import dict is built inside the try, so a failure names the key, as before.
+        press = compile_key(this_key, setting, imports())
     except Exception as e:
         # The GUI showed str(e) for any exception the compiler raised.
         raise CompileError(f'ERROR on Profile [{this_profile.name}] Key [{this_key.name}]:\n-------\n{e}') from e
@@ -113,12 +119,15 @@ def compile_all_scripts(profiles: Sequence[dp_profile], setting: dp_global_setti
     """Compile every key of every profile, stopping at the first failure.
 
     Raises ``CompileError`` (or ``ScriptTooLargeError``) carrying the dialog text.
+    The user header and stdlib are preprocessed once, when the first key compiles;
+    every compile still gets its own deep copy (B2).
     """
+    imports = cache(partial(build_import_dict, setting))
     for this_profile in profiles:
         for this_key in this_profile.keylist:
             if this_key is None:
                 continue
-            press = _compile_or_raise(this_profile, this_key, setting)
+            press = _compile_or_raise(this_profile, this_key, setting, imports)
             if _is_too_large(press, this_key.binary_array_on_release):
                 msg = f'Script size too large!\n\nProfile: {this_profile.name}\nKey: {this_key.name}'
                 raise ScriptTooLargeError(msg)

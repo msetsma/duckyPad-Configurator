@@ -1,36 +1,12 @@
 {
   "ops": [
     {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "local_dir": "",
-      "source_parent": "<device>",
-      "source_path": "profile_info.txt"
-    },
-    {
       "action": "cpf",
       "destination_parent": "<device>",
       "destination_path": "profile_info.txt",
       "local_dir": "",
       "source_parent": "<backup>",
       "source_path": "profile_info.txt"
-    },
-    {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "local_dir": "profile_Main",
-      "source_parent": "<device>/profile_Main",
-      "source_path": "config.txt"
-    },
-    {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "local_dir": "profile_Main",
-      "source_parent": "<device>/profile_Main",
-      "source_path": "key1.dsb"
     },
     {
       "action": "cpf",

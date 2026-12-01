@@ -1,0 +1,134 @@
+"""One frame builder and one request/reply exchange for every duckyPad HID command (step 5).
+
+Every request is a 64-byte report: ``[0]`` report ID 5, ``[1]`` length byte
+(``WRITE_FILE`` only), ``[2]`` opcode, ``[3..63]`` payload. Every reply is 64
+bytes with the status at ``[2]`` for the status commands.
+
+Facts from the 2020 firmware source (dekuNukem/duckyPad,
+``firmware/evo/Src/hid_task.c``), which this module relies on:
+
+- While a key's macro runs, every command is answered ``BUSY`` (2) and not
+  run, so resending it is safe.
+- ``OPEN_FILE_FOR_WRITING``, ``WRITE_FILE``, ``CREATE_DIR`` and ``DELETE_DIR``
+  answer ``GENERIC_ERROR`` (1) when the SD operation fails;
+  ``DELETE_FILE`` always answers OK (a missing file is not an error).
+- ``READ_FILE`` puts the chunk length at ``[2]`` and ``DUMP_SD`` puts data
+  there, so those replies are read with ``exchange`` (timeout only), never
+  with ``request`` (busy retry and status check).
+
+B9 (fixed in step 5): ``request`` raises ``DeviceReplyError`` for any status
+but OK. B11, device part (fixed in step 5): every read has a timeout and a
+silent device raises ``DeviceTimeoutError`` instead of blocking forever.
+"""
+
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import Protocol
+
+from domain_errors import DeviceBusyError, DeviceReplyError, DeviceTimeoutError
+
+
+__all__ = [
+    'DEFAULT_PACING',
+    'FRAME_SIZE',
+    'MAX_PAYLOAD',
+    'READ_TIMEOUT_MS',
+    'REPORT_ID',
+    'STATUS_BUSY',
+    'STATUS_OK',
+    'HidHandle',
+    'Pacing',
+    'exchange',
+    'make_frame',
+    'request',
+    'text_payload',
+]
+
+REPORT_ID = 5
+FRAME_SIZE = 64
+PAYLOAD_START = 3
+MAX_PAYLOAD = FRAME_SIZE - PAYLOAD_START
+STATUS_INDEX = 2
+STATUS_OK = 0
+STATUS_BUSY = 2
+# Long enough for an SD write or a recursive folder delete on the 2020.
+READ_TIMEOUT_MS = 5000
+# A macro can run for a while; give up after this long of BUSY replies.
+BUSY_TIMEOUT_S = 10.0
+BUSY_RETRY_DELAY_S = 0.05
+_MS_PER_S = 1000
+
+
+class HidHandle(Protocol):
+    """The part of an open ``hid.device`` this module uses."""
+
+    def write(self, buff: Sequence[int], /) -> int: ...
+
+    def read(self, max_length: int, timeout_ms: int = 0, /) -> list[int]: ...
+
+
+@dataclass(frozen=True)
+class Pacing:
+    """Timeouts and the clock of one exchange; tests pass a fake clock and sleep."""
+
+    timeout_ms: int = READ_TIMEOUT_MS
+    busy_timeout_s: float = BUSY_TIMEOUT_S
+    retry_delay_s: float = BUSY_RETRY_DELAY_S
+    sleep: Callable[[float], None] = time.sleep
+    clock: Callable[[], float] = time.monotonic
+
+
+DEFAULT_PACING = Pacing()
+
+
+def make_frame(opcode: int, payload: Sequence[int] = (), length: int = 0) -> list[int]:
+    """A 64-byte request: report ID, ``length`` byte, ``opcode``, ``payload`` from byte 3, zero padded."""
+    if len(payload) > MAX_PAYLOAD:
+        raise ValueError(f'HID payload too long: {len(payload)} > {MAX_PAYLOAD} bytes')
+    frame = [0] * FRAME_SIZE
+    frame[0] = REPORT_ID
+    frame[1] = length
+    frame[2] = opcode
+    frame[PAYLOAD_START : PAYLOAD_START + len(payload)] = payload
+    return frame
+
+
+def text_payload(text: str) -> list[int]:
+    """One ``ord(c)`` per character, as the firmware's C strings expect; the zeroed frame ends the string."""
+    return [ord(char) for char in text]
+
+
+def exchange(dev: HidHandle, frame: Sequence[int], what: str, pacing: Pacing = DEFAULT_PACING) -> list[int]:
+    """Send ``frame`` and return the reply; ``DeviceTimeoutError`` when none arrives in time."""
+    dev.write(frame)
+    reply = dev.read(FRAME_SIZE, pacing.timeout_ms)
+    if len(reply) <= STATUS_INDEX:
+        seconds = pacing.timeout_ms / _MS_PER_S
+        raise DeviceTimeoutError(
+            f'duckyPad did not answer within {seconds:g} s while {what}.\n\n'
+            'Check the cable, then press Connect and try again.'
+        )
+    return list(reply)
+
+
+def request(dev: HidHandle, frame: Sequence[int], what: str, pacing: Pacing = DEFAULT_PACING) -> list[int]:
+    """Send a status command: resend while BUSY, return the OK reply, raise on any other status."""
+    deadline = pacing.clock() + pacing.busy_timeout_s
+    reply = exchange(dev, frame, what, pacing)
+    while reply[STATUS_INDEX] == STATUS_BUSY:
+        if pacing.clock() >= deadline:
+            raise DeviceBusyError(
+                f'duckyPad stayed busy (a macro is running) while {what}.\n\n'
+                'Wait for the macro to finish, then press Connect and try again.'
+            )
+        pacing.sleep(pacing.retry_delay_s)
+        reply = exchange(dev, frame, what, pacing)
+    status = reply[STATUS_INDEX]
+    if status != STATUS_OK:
+        raise DeviceReplyError(
+            f'duckyPad reported an error (status {status}) while {what}.\n\n'
+            'The device may be partly updated; your profiles are kept in the new backup.\n'
+            'Press Connect to reload the device before you save again.'
+        )
+    return reply

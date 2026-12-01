@@ -15,11 +15,11 @@ Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compi
 | 5 | 273 | `this_global_setting = duck_objs.dp_global_settings()` | - |
 | 6 | 278-288 | `darkdetect.isDark()` picks 3 theme colours (once; no live switching) | - |
 | 7 | 290-292 | Create the app-data dir, `profile_backups/` and `hid_dump/` (`shared.py:24-27`). `temp_dir/` is **not** created here; it is created later by `unzip_to_own_directory` / `profile_store.write_profile_tree`. `dpds_libs/` is created by step 8 | uncaught |
-| 8 | 309 | `ds_stdlib.ensure_dpds_stdlib(ext_lib_path)` writes the built-in fallback stdlib as `dpds_stdlib_<now>.txt` if no `dpds_stdlib*.txt` exists (`ds_stdlib.py:57-71`) | uncaught |
-| 9 | 310 | `ds_stdlib.fetch_update`: **blocking `requests.get`, timeout 30 s** (`ds_stdlib.py:146`), skipped if newest cached file < 12 h old (`STDLIB_CHECK_INTERVAL_HOURS`, `ds_stdlib.py:114,140-143`). On a fresh install the fallback file from step 8 is timestamped "now", so the first download happens only 12 h later (or via "Fetch Latest") | swallowed (`ds_stdlib.py:166-169`), result ignored |
-| 10 | 311 | Load newest stdlib into `this_global_setting.stdlib_line_list` | falls back to built-in (`ds_stdlib.py:98-100`) |
+| 8 | 314 | `ds_stdlib.ensure_dpds_stdlib(ext_lib_path)` writes the built-in fallback stdlib as `dpds_stdlib_<now>.txt` if no `dpds_stdlib*.txt` exists (`ds_stdlib.py:117-127`) | uncaught |
+| 9 | 316 | `ds_stdlib.fetch_update(ext_lib_path, timeout_s=ds_stdlib.STARTUP_FETCH_TIMEOUT_S)`: **blocking `requests.get` (via `http_fetch.requests_get`), timeout 5 s** (was 30 s until step 6, B20; "Fetch Latest" keeps 30 s), skipped if newest cached file < 12 h old (`STDLIB_CHECK_INTERVAL_HOURS`). On a fresh install the fallback file from step 8 is timestamped "now", so the first download happens only 12 h later (or via "Fetch Latest") | network and file errors return `NETWORK_ERROR` / `OTHER_ERROR` and are logged (`ds_stdlib.fetch_update`), result ignored |
+| 10 | 317 | Load newest stdlib into `this_global_setting.stdlib_line_list` | falls back to built-in (`ds_stdlib.py:147-159`) |
 | 11 | 951-1991 | `Tk()`, title `duckyPad Configurator v4.0.3`, fixed 1070x605 (x scale), widgets placed with `.place()`, editing widgets `DISABLED` (Connect, Backups and the resource links are enabled) | - |
-| 12 | 1790-1800 | `check_update.get_pc_app_update_status('4.0.3')`: GitHub releases API via `urllib.request.urlopen`, timeout 2 s (`check_update.py:17-25`). Result 1 -> orange "Update available! Click me!" | swallowed -> "Unknown" |
+| 12 | 1790-1800 | `check_update.get_pc_app_update_status('4.0.3')`: GitHub releases API via `urllib.request.urlopen` (`http_fetch.urllib_get`), timeout 2 s (`UPDATE_CHECK_TIMEOUT_S`). Returns `UpdateStatus`; 1 (`UPDATE_AVAILABLE`) -> orange "Update available! Click me!" | network and payload errors logged -> `UNKNOWN` (2) -> "Unknown" |
 | 13 | 1995-2001 | Start 500 ms `repeat_func` timer (live syntax check + header-button colour) | - |
 | 14 | 2010 | `root.mainloop()` | - |
 

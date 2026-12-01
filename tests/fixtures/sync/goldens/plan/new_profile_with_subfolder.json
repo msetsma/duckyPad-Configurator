@@ -29,14 +29,6 @@
       "local_dir": "",
       "source_parent": "<backup>",
       "source_path": "profile_Gamma/config.txt"
-    },
-    {
-      "action": "cpf",
-      "destination_parent": "<device>",
-      "destination_path": "profile_Gamma/key_assets",
-      "local_dir": "",
-      "source_parent": "<backup>",
-      "source_path": "profile_Gamma/key_assets"
     }
   ]
 }

@@ -8,8 +8,8 @@ Two executors, one per connection type:
   whole list).
 
 Both run the ops in list order and stop at the first error. Neither rolls back
-(the planner puts writes before removals, B10), and the HID executor leaves the
-handle open when an op raises, as it did before refactor step S3.
+(the planner puts writes before removals, B10). The HID executor checks every
+reply (B9) and closes its handle when an op raises (step 5).
 """
 
 import logging
@@ -60,12 +60,16 @@ def apply_ops_msc(op_list: Sequence[dp_file_op]) -> None:
 def apply_ops_hid(hid_path: bytes, op_list: Sequence[dp_file_op], progress: ProgressCallback | None = None) -> None:
     """Send ``op_list`` to the duckyPad at ``hid_path``, reporting ``Saving: <path>`` per op.
 
-    Device replies are read but not checked (B9).
+    B9 (fixed in step 5): a reply other than OK, a silent device or a device
+    that stays busy raises a ``DeviceError`` and stops the sync there. The
+    handle is closed either way.
     """
     myh = hid.device()
     myh.open_path(hid_path)
-    for item in op_list:
-        logger.debug('%s', item)
-        report_progress(progress, f'Saving: {item.source_path}')
-        hid_op.do_hid_fileop(item, myh)
-    myh.close()
+    try:
+        for item in op_list:
+            logger.debug('%s', item)
+            report_progress(progress, f'Saving: {item.source_path}')
+            hid_op.do_hid_fileop(item, myh)
+    finally:
+        myh.close()

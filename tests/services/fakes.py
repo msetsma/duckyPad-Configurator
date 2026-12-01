@@ -4,7 +4,7 @@ import json
 from dataclasses import dataclass, field
 
 
-__all__ = ['FakeHttpResponse', 'FakeRequestsResponse', 'Recorder', 'RecordingCall']
+__all__ = ['FakeFetch', 'FakeHttpResponse', 'FakeRequestsResponse', 'Recorder', 'RecordingCall']
 
 
 @dataclass(frozen=True)
@@ -58,3 +58,19 @@ class Recorder:
     def json_body(cls, payload: object) -> 'Recorder':
         """A urlopen fake that returns payload as a JSON body."""
         return cls(result=FakeHttpResponse(json.dumps(payload).encode('utf-8')))
+
+
+@dataclass(frozen=True)
+class FakeFetch:
+    """An ``http_fetch.HttpGet`` that records (url, timeout_s) and returns or raises."""
+
+    text: str = ''
+    error: BaseException | None = None
+    calls: list[tuple[str, float]] = field(default_factory=list)
+
+    def __call__(self, url: str, timeout_s: float, /) -> str:
+        """Record the call, then raise the canned error or return the text."""
+        self.calls.append((url, timeout_s))
+        if self.error is not None:
+            raise self.error
+        return self.text

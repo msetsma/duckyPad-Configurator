@@ -17,7 +17,7 @@ import profile_delete_confirm
 import profile_store
 import profile_transfer
 import stale_key_files
-from domain_errors import CompileError, DeviceBackupError, ProfileImportError, SaveError
+from domain_errors import CompileError, DeviceBackupError, DeviceError, ProfileImportError, SaveError
 from profile_store import SaveHooks, SaveTarget, clean_input
 from script_text import is_blank_script
 from dsvm_common import make_list_of_ds_line_obj_from_str_listing
@@ -312,7 +312,8 @@ INVALID_ROOT_FOLDER_STRING = "<---- Press to connect"
 last_rgb = (238,130,238)
 
 ds_stdlib.ensure_dpds_stdlib(ext_lib_path)
-ds_stdlib.fetch_update(ext_lib_path)
+# B20: the automatic fetch gives up after 5 s; "Fetch Latest" keeps 30 s.
+ds_stdlib.fetch_update(ext_lib_path, timeout_s=ds_stdlib.STARTUP_FETCH_TIMEOUT_S)
 this_global_setting.stdlib_line_list = ds_stdlib.get_latest_stdlib_lines(ext_lib_path)
 
 def get_monospace_font():
@@ -606,6 +607,9 @@ def connect_button_click() -> None:
     connected = False
     try:
         connected = _connect_and_load()
+    except DeviceError as e:
+        # B9/B11 (step 5): a silent or failing device ends Connect with a dialog.
+        messagebox.showerror('Connect failed', str(e))
     finally:
         if not connected:
             _restore_connection(previous)
@@ -1058,6 +1062,11 @@ def save_click():
             # The card keeps the protected paths, so the mirror keeps them too.
             file_sync.refresh_hid_mirror(hid_dump_path, this_backup_path, protected)
         dp_root_folder_display.set("Done!")
+    except DeviceError as e:
+        # B9 (step 5): the device rejected an op or stopped answering; the sync
+        # stopped there, so no reboot and no HID mirror refresh.
+        dp_root_folder_display.set('Save failed')
+        messagebox.showerror('Save failed', str(e))
     except Exception as e:
         print('save_click:',e)
         print(str(traceback.format_exc()))

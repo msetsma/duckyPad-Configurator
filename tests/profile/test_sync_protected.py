@@ -118,7 +118,7 @@ def test_folder_holding_a_protected_file_is_emptied_around_it(tmp_path: Path) ->
 
 
 def test_changed_protected_file_is_overwritten_not_deleted_first(tmp_path: Path) -> None:
-    """B10's delete-then-copy loses its delete; the copy of the model's file still runs."""
+    """A changed file is copied over its old version (B10, step 5), protected or not."""
     paths = _pair(tmp_path, {**BASE, 'profile_A/key1.txt': b'old'}, BASE)
     plan = _plan(paths, frozenset({'profile_A/key1.txt'}))
     assert [(op['action'], op['source_path']) for op in plan if op['source_path'] != 'state.sps'] == [
@@ -138,13 +138,12 @@ def test_writes_into_a_protected_folder_keep_its_other_files(tmp_path: Path) -> 
     }
     paths = _pair(tmp_path, device, backup)
     plan = _plan(paths, frozenset({'profile_B'}))
-    # Only the changed profile_info.txt (B10 delete-then-copy); nothing inside profile_B.
-    assert _deleted(plan) == {'profile_info.txt'}
+    # Nothing is deleted: the changed profile_info.txt is copied over (B10), nothing inside profile_B goes.
+    assert _deleted(plan) == set()
     assert sorted((op['action'], op['local_dir'], op['source_path']) for op in plan) == [
         ('cpf', '', 'profile_info.txt'),
         ('cpf', 'profile_B', 'config.txt'),
         ('cpf', 'profile_B', 'key1.txt'),
-        ('rmf', '', 'profile_info.txt'),
     ]
 
 
