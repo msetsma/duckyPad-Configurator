@@ -39,6 +39,12 @@ def test_key_lines_build_one_key_per_slot() -> None:
     }
 
 
+def test_key_lines_are_kept_per_slot_as_written() -> None:
+    """B57: the loader reports these lines as lost when it leaves a key out."""
+    parsed = parse_config(['BG_COLOR 1 2 3', 'z3  Name', 'z1 A', 'SWCOLOR_3 7 8 9', 'FOO 1'])
+    assert dict(parsed.key_lines) == {2: ((2, 'z3  Name'), (4, 'SWCOLOR_3 7 8 9')), 0: ((3, 'z1 A'),)}
+
+
 @pytest.mark.parametrize('line', ['z0 Zero', 'x0 Two', 'ab 0', 'dr -1', 'SWCOLOR_0 1 2 3', 'z-67 Neg', 'z-500 Far'])
 def test_key_number_below_one_skips_only_that_line(line: str) -> None:
     """B55 fixed: the line names no key (the firmware ignores it too); later lines still load."""

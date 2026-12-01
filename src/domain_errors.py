@@ -14,6 +14,7 @@ __all__ = [
     'DuckypadError',
     'NetworkError',
     'ProfileImportError',
+    'ProfileLoadError',
     'SaveError',
     'ScriptTooLargeError',
 ]
@@ -37,6 +38,10 @@ class SaveError(DuckypadError):
 
 class ProfileImportError(DuckypadError):
     """A profile ``.zip`` could not be imported."""
+
+
+class ProfileLoadError(DuckypadError):
+    """A profile tree cannot be loaded as it stands (B65: ``profile_info.txt`` is a folder)."""
 
 
 class DeviceBackupError(DuckypadError):

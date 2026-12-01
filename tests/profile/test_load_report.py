@@ -319,3 +319,31 @@ def test_kept_old_key_files_are_forgotten_on_the_next_load() -> None:
     assert state.kept == {'profile_A/key3-release.txt', 'profile_A/key3-release.dsb'}
     state.loaded(LoadReport())
     assert state.kept == frozenset()
+
+
+def test_unreadable_key_file_is_kept_and_its_config_lines_reported(tmp_path: Path) -> None:
+    """B57 fixed: a key file that cannot be read keeps its key out of the model.
+
+    The file is reported as unreadable and the key's other files as not
+    loaded (all protected); its config.txt lines are reported as lost lines.
+    """
+    root = _write(
+        tmp_path,
+        {
+            'profile_info.txt': '1 P\n',
+            'profile_P/config.txt': 'z1 A\nSWCOLOR_1 1 2 3\nz2 B\n',
+            'profile_P/key1.dsb': '',
+            'profile_P/key2.txt': 'STRING b\n',
+        },
+    )
+    (root / 'profile_P' / 'key1.txt').mkdir()
+    report = _report(root)
+    assert report.skipped == (
+        SkippedPath('profile_P/key1.dsb', SkipReason.KEY_NOT_LOADED),
+        SkippedPath('profile_P/key1.txt', SkipReason.UNREADABLE),
+    )
+    assert report.lost_lines == (
+        LostLine('profile_P/config.txt', 1, 'z1 A'),
+        LostLine('profile_P/config.txt', 2, 'SWCOLOR_1 1 2 3'),
+    )
+    assert '- profile_P/key1.txt (file could not be read)' in load_notice.skipped_notice_text(report)

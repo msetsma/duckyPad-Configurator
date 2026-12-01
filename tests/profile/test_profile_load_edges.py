@@ -7,7 +7,10 @@
 
 from pathlib import Path
 
+import pytest
+
 import duck_objs
+from domain_errors import ProfileLoadError
 from profile_codec import parse_config, parse_profile_order, profile_order_skips
 from profile_store import read_user_header
 
@@ -27,20 +30,19 @@ def test_missing_listed_folder_skips_only_that_profile(tmp_path: Path) -> None:
     assert [p.name for p in duck_objs.build_profile(str(tmp_path))] == ['A', 'C']
 
 
-# B65: locked as is (docs/tech-debt.md).
-def test_profile_info_directory_falls_back_to_legacy_folders(tmp_path: Path) -> None:
-    """Suspected bug, kept as-is on purpose: a directory named profile_info.txt is ignored.
+def test_profile_info_directory_fails_the_load(tmp_path: Path) -> None:
+    """B65 fixed: a folder named profile_info.txt fails the load with a clear error.
 
-    The loader falls back to legacy profile<N>_<name> discovery instead of
-    reporting the tree as broken, so profile_<name> folders do not load, and a
-    later Save must write profile_info.txt where that directory stands.
+    The loader used to fall back to legacy profile<N>_<name> discovery, so the
+    profile_<name> folders did not load and the next Save had to write
+    profile_info.txt where that folder stands.
     """
-    # Suspected bug: no docs/tech-debt.md entry yet; tag it '# B<N>' once one is added.
     (tmp_path / 'profile_info.txt').mkdir()
     folder = tmp_path / 'profile1_A'
     folder.mkdir()
     (folder / 'config.txt').write_bytes(b'z1 a\n')
-    assert [p.name for p in duck_objs.build_profile(str(tmp_path))] == ['A']
+    with pytest.raises(ProfileLoadError, match=r'profile_info\.txt is a folder, not a file'):
+        duck_objs.build_profile(str(tmp_path))
 
 
 def test_config_line_ending_in_x_keeps_it(tmp_path: Path) -> None:
@@ -70,18 +72,34 @@ def test_codec_default_halfstep_lines_are_not_lost() -> None:
     assert parse_config(['UPPER_HS 0', 'LOWER_HS 0', 'IS_LANDSCAPE 0']).unparsed_lines == ()
 
 
-# B57: locked as is (docs/tech-debt.md).
-def test_unreadable_key_file_reads_as_empty_script(tmp_path: Path) -> None:
-    """Suspected data-loss bug, kept as-is on purpose: an unreadable key file loads as ''.
-
-    get_script swallows every read exception and returns '' (never None), so
-    the key looks empty in the app and the next Save would blank that key's
-    script on the device.
-    """
-    # Suspected bug: no docs/tech-debt.md entry yet; tag it '# B<N>' once one is added.
+def test_unreadable_key_file_raises_instead_of_reading_as_empty(tmp_path: Path) -> None:
+    """B57 fixed: get_script no longer turns a read error into '' (a missing file still reads as '')."""
     unreadable = tmp_path / 'key1.txt'
     unreadable.mkdir()
-    assert duck_objs.get_script(str(unreadable)) == ''
+    # A folder: IsADirectoryError on macOS and Linux, PermissionError on Windows.
+    with pytest.raises((IsADirectoryError, PermissionError)):
+        duck_objs.get_script(str(unreadable))
+    assert duck_objs.get_script(str(tmp_path / 'key2.txt')) == ''
+
+
+def test_key_with_an_unreadable_file_is_not_loaded(tmp_path: Path) -> None:
+    """B57 fixed: a key whose press or release file cannot be read is left out of the model.
+
+    Its config.txt lines go to the lost lines and the file to
+    ``unreadable_key_files``, so the load report protects the key's files
+    and the next Save does not write an empty script over them.
+    """
+    folder = _write_profile(tmp_path, 'P', 'z1 first\nSWCOLOR_1 1 2 3\nz2 second\nz3 third\nab 1\n')
+    (folder / 'key1.txt').mkdir()
+    (folder / 'key2.txt').write_bytes(b'STRING two\n')
+    (folder / 'key3-release.txt').mkdir()
+    profile = duck_objs.import_profile_single(str(folder))
+    assert profile.keylist[0] is None
+    assert profile.keylist[2] is None
+    assert profile.keylist[1] is not None
+    assert profile.keylist[1].script == 'STRING two\n'
+    assert profile.unreadable_key_files == ('key1.txt', 'key3-release.txt')
+    assert profile.unparsed_config_lines == ((1, 'z1 first'), (2, 'SWCOLOR_1 1 2 3'), (4, 'z3 third'), (5, 'ab 1'))
 
 
 def test_user_header_lines_lose_only_line_endings(tmp_path: Path) -> None:

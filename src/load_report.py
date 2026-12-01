@@ -4,7 +4,9 @@ Save makes the device equal to the in-memory model, and the loader does not
 read everything on the card: profile folders missing from
 ``profile_info.txt``, key files with no ``z<N>`` line in ``config.txt``,
 ``config.txt`` lines it cannot parse, and names it does not know. Before the
-data-loss pass (B4) the sync deleted all of that.
+data-loss pass (B4) the sync deleted all of that. A key whose script file
+cannot be read is left out of the model too (B57): its files are listed and
+its ``config.txt`` lines are lost lines.
 
 ``scan_load`` lists, after a load, every path under the tree root that the
 sync would delete although the model never held it. The sync keeps those
@@ -45,6 +47,8 @@ class SkipReason(Enum):
     UNLISTED_PROFILE = 'profile folder not loaded'
     KEY_NOT_LOADED = 'key file with no key in config.txt'
     UNRECOGNIZED = 'not a file this app reads'
+    # B57: a key file that exists but cannot be read; its key is left out of the model.
+    UNREADABLE = 'file could not be read'
 
 
 @dataclass(frozen=True)
@@ -108,6 +112,8 @@ def _is_key_loaded(profile: dp_profile, key_number: int, *, is_dir_for_dp24: boo
 
 
 def _profile_file_skip(profile: dp_profile, name: str, *, is_dir_for_dp24: bool) -> SkipReason | None:
+    if name in profile.unreadable_key_files:
+        return SkipReason.UNREADABLE
     if not is_duckypad_file(name) or name == CONFIG_FILE_NAME:
         return None
     match = _KEY_FILE.fullmatch(name)
@@ -124,11 +130,12 @@ def _profile_file_skip(profile: dp_profile, name: str, *, is_dir_for_dp24: bool)
 def _scan_profile_dir(folder: Path, profile: dp_profile, *, is_dir_for_dp24: bool) -> list[SkippedPath]:
     """Files in a loaded profile folder that the sync would delete although the model never held them.
 
-    Sub-folders are left out: the sync never deletes a sub-folder of a kept profile.
+    Sub-folders are left out: the sync never deletes a sub-folder of a kept
+    profile. One named like a key file is listed as unreadable (B57).
     """
     skipped: list[SkippedPath] = []
     for entry in sorted(folder.iterdir(), key=lambda p: p.name):
-        if entry.is_dir():
+        if entry.is_dir() and entry.name not in profile.unreadable_key_files:
             continue
         reason = _profile_file_skip(profile, entry.name, is_dir_for_dp24=is_dir_for_dp24)
         if reason is not None:

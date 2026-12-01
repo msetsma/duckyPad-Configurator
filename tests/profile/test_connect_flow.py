@@ -108,6 +108,57 @@ def test_other_error_on_first_profile_during_connect_restores_the_whole_previous
     assert gui.calls.count('ui_reset') == 3
 
 
+def _tree_with_profile_info_folder(root: Path) -> Path:
+    (root / 'profile_info.txt').mkdir(parents=True)
+    (root / 'profile_A').mkdir()
+    (root / 'profile_A' / 'config.txt').write_bytes(b'z1 a\n')
+    return root
+
+
+def test_profile_info_folder_fails_the_folder_load_with_a_dialog(tmp_path: Path) -> None:
+    """B65 fixed: a folder named profile_info.txt shows an error and loads nothing.
+
+    It used to switch the load to legacy profile<N>_<name> discovery.
+    """
+    root = _tree_with_profile_info_folder(tmp_path / 'card')
+    old_profiles: list[Any] = ['old profiles']
+    state = make_app_state(
+        device=make_dp_type(DP_MODEL_DUCKYPAD_PRO), settings=make_setting(), profiles=old_profiles, root_path='E:/'
+    )
+    gui = FakeGui()
+    run = make_connect_run(tmp_path, gui, state)
+    assert connect_flow.select_root_folder(run.state, run.ports, str(root), is_dir_for_dp24=True) is False
+    assert state.profiles is old_profiles
+    assert state.root_path == 'E:/'
+    assert gui.display == OLD_DISPLAY
+    [error] = [call for call in gui.calls if call.startswith('error:')]
+    assert 'profile_info.txt is a folder, not a file' in error
+    assert str(root / 'profile_info.txt') in error
+    assert 'ui_reset' not in gui.calls
+
+
+def test_profile_info_folder_on_the_drive_restores_the_previous_target(tmp_path: Path) -> None:
+    """B65 fixed: Connect to a Pro whose drive has a profile_info.txt folder keeps the previous target (B6)."""
+    device = dp_type()
+    device.device_type = DP_MODEL_DUCKYPAD_PRO
+    device.connection_type = USBMSC
+    device.info_dict = OLD_INFO
+    old_profiles: list[Any] = ['old profiles']
+    state = make_app_state(device=device, settings=make_setting(), profiles=old_profiles, root_path='E:/')
+    drive = _tree_with_profile_info_folder(tmp_path / 'drive')
+    gui = FakeGui(scan=[PRO_INFO], drive=str(drive))
+    make_connect_run(tmp_path, gui, state).connect_button_click()
+    assert (device.device_type, device.connection_type, device.info_dict, state.root_path) == (
+        DP_MODEL_DUCKYPAD_PRO,
+        USBMSC,
+        OLD_INFO,
+        'E:/',
+    )
+    assert state.profiles is old_profiles
+    assert gui.display == OLD_DISPLAY
+    assert any('profile_info.txt is a folder, not a file' in call for call in gui.calls)
+
+
 def test_connect_prints_like_before(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     gui = FakeGui(scan=[PRO_INFO], drive=str(TREES / 'pro_typical'))
     state = _state()

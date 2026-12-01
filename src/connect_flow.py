@@ -9,7 +9,8 @@ ports per click.
 B6 (fixed in the data-loss pass): a Connect that loads no new tree puts the
 previous target back (``connect_state``). B9/B11 (step 5): a ``DeviceError``
 ends Connect with a dialog. B17 (step 2): every platform gets a failed-scan
-dialog (``connect_prompts``).
+dialog (``connect_prompts``). B65: a ``ProfileLoadError`` from the load ends
+it with a dialog and loads nothing.
 """
 
 import copy
@@ -21,7 +22,7 @@ import connect_state
 import profile_store
 from app_state import AppState
 from console_log import console
-from domain_errors import DeviceError
+from domain_errors import DeviceError, ProfileLoadError
 from duck_objs import dp_profile
 from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from load_notice import SkippedOnLoad
@@ -44,6 +45,7 @@ _NOT_FOUND_TEXT = (
 )
 _STORAGE_TIMEOUT_TEXT = "duckyPad didn't show up in time!\n\nTry pressing the connect button again."
 _EMPTY_HID_TEXT = 'Empty HID response!\n\nTry a different USB Port\nOr a USB Hub'
+_LOAD_FAILED_TITLE = 'Cannot load profiles'
 
 
 def _ask_target_model(state: AppState, ports: ConnectPorts) -> None:
@@ -80,7 +82,12 @@ def select_root_folder(
     if state.device.device_type == state.device.unknown:
         _ask_target_model(state, ports)
 
-    loaded = profile_store.load_tree(root_path, is_dir_for_dp24=is_dir_for_dp24)
+    try:
+        loaded = profile_store.load_tree(root_path, is_dir_for_dp24=is_dir_for_dp24)
+    except ProfileLoadError as e:
+        # B65 fixed: a tree that cannot be loaded as it stands loads nothing.
+        ports.dialogs.showerror(_LOAD_FAILED_TITLE, str(e))
+        return False
     # B6: the target path changes only once the tree has loaded, so a failed
     # load during Connect leaves the previous target in place.
     state.root_path = root_path
