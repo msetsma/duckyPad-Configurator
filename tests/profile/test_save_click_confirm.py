@@ -19,6 +19,7 @@ import device_backup
 import file_sync
 import load_notice
 import profile_delete_confirm
+import save_flow
 from app_state import AppState
 from domain_errors import DeviceReplyError
 from hid_common import dp_type
@@ -220,12 +221,74 @@ def test_missing_target_is_rebooted_into_msc_first(tmp_path: Path) -> None:
     shutil.rmtree(device_root)
     reboots: list[object] = []
 
-    def remount(info: object) -> None:
-        # The drive comes back with its old tree once the reboot is done.
+    def remount(info: object) -> str:
+        # The drive comes back at the same path with its old tree once the reboot is done.
         reboots.append(info)
         _write(device_root, DEVICE_TREE)
+        return str(device_root)
 
     glue = glue.with_deps(msc_drive=remount)
     glue.save_click()
     assert reboots == [{'hid_path': b'x'}]
     assert gui.calls[:2] == [BACKING_UP, 'sync']
+
+
+def test_b18_save_syncs_to_the_new_drive_path_after_the_remount(tmp_path: Path) -> None:
+    """B18 (fixed): the drive comes back at a new mount point; plan, backup, sync and eject all use it."""
+    gui = ConfirmGui(answer=True)
+    glue = _prepare(tmp_path, gui, 'usbmsc', {'profile_A/key1.txt': b'STRING new\n', 'profile_B/key1.txt': KEY})
+    shutil.rmtree(tmp_path / 'device')
+    new_root = tmp_path / 'new_mount'
+    _write(new_root, DEVICE_TREE)
+    planned: list[str] = []
+    ejected: list[object] = []
+
+    def plan(orig: str, model: str, protected: frozenset[str]) -> file_sync.SyncPlan:
+        planned.append(orig)
+        return file_sync.plan_sync(orig, model, protected)
+
+    glue = glue.with_deps(msc_drive=lambda info: str(new_root), plan_sync=plan, eject=ejected.append)
+    glue.save_click()
+    assert planned == [str(new_root)]
+    assert glue.state.root_path == str(new_root)
+    assert ejected == [str(new_root)]
+    assert gui.calls == [BACKING_UP, 'sync', 'status:Ejecting...', 'reset', 'status:Done!']
+    assert not (tmp_path / 'device').exists()
+
+
+def test_b18_drive_that_does_not_come_back_cancels_before_the_plan(tmp_path: Path) -> None:
+    """B18 (fixed): the remount times out; Save stops with a dialog and nothing reaches the device."""
+    gui = ConfirmGui(answer=True)
+    glue = _prepare(tmp_path, gui, 'usbmsc', {'profile_A/key1.txt': KEY})
+    old_root = glue.state.root_path
+    shutil.rmtree(tmp_path / 'device')
+
+    def no_plan(*args: object) -> None:
+        del args
+        raise AssertionError('plan_sync must not run without a target')
+
+    glue = glue.with_deps(msc_drive=lambda info: None, plan_sync=no_plan)
+    glue.save_click()
+    assert gui.calls == [f'error:{save_flow.DRIVE_TIMEOUT_TEXT}', 'status:Save cancelled']
+    assert gui.titles[0] == ('error', 'Error')
+    assert glue.state.root_path == old_root
+    assert not (tmp_path / 'device').exists()
+    # The new backup of the edits stays in app data.
+    assert (tmp_path / 'backups' / 'b1' / 'profile_A' / 'key1.txt').exists()
+
+
+@pytest.mark.parametrize('connection', ['hidmsg', 'local_dir'])
+def test_b18_gone_folder_cancels_without_an_msc_reboot(tmp_path: Path, connection: str) -> None:
+    """B18 (fixed): a local folder or HID mirror that is gone is not an MSC drive; Save stops with a dialog."""
+    gui = ConfirmGui(answer=True)
+    glue = _prepare(tmp_path, gui, connection, {'profile_A/key1.txt': KEY})
+    if connection == 'local_dir':
+        glue.state.device.info_dict = None  # a folder picked without a duckyPad
+    shutil.rmtree(tmp_path / 'device')
+    reboots: list[object] = []
+    glue = glue.with_deps(msc_drive=reboots.append)
+    glue.save_click()
+    text = save_flow.TARGET_GONE_TEXT.format(path=tmp_path / 'device')
+    assert gui.calls == [f'error:{text}', 'status:Save cancelled']
+    assert reboots == []
+    assert not (tmp_path / 'device').exists()

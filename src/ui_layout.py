@@ -8,11 +8,17 @@ size, the expansion channel size); that is bug B42, kept on purpose.
 ``SLOT_ORDER`` is the order of ``key_button_list``: the 20 grid keys, the 6
 rotary-encoder slots, the 10 spare pads, then 4 expansion modules of 8
 channels each.
+
+``visible_slots(model)`` is the set of slots the key grid shows for a model
+(B13, step 7.11). Nothing reads it yet: the grid starts hiding slots with the
+KeyGrid frame (step 7.9e).
 """
 
 from dataclasses import dataclass
 
 from app_config import scale_px
+from hid_common import DP_MODEL_OG_DUCKYPAD
+from key_layout import DP24_TO_DP20_LOOKUP_1IDX
 from shared import (
     CHANNELS_PER_EXPANSION_MODULE,
     EXP_BUTTON_START,
@@ -37,6 +43,7 @@ __all__ = [
     'portrait_placements',
     'resource_buttons',
     'rotary_rows',
+    'visible_slots',
 ]
 
 
@@ -234,3 +241,25 @@ def resource_buttons(scale: float) -> tuple[ResourceButton, ...]:
         ResourceButton(key, text, Placement(scale_px(x, scale), scale_px(0, scale), scale_px(width, scale)))
         for key, text, x, width in RESOURCE_BUTTONS
     )
+
+
+# The 15 grid slots a duckyPad 2020 has: the Pro slots its save mapping keeps
+# (Pro column 4, slots 3, 7, 11, 15, 19, has no 2020 key).
+_DP20_SLOTS = frozenset(key_number - 1 for key_number in DP24_TO_DP20_LOOKUP_1IDX)
+# Every slot the GUI places: the spare pads are created but never placed.
+_ALL_PLACED_SLOTS = frozenset((*SLOT_ORDER.grid, *SLOT_ORDER.rotary, *SLOT_ORDER.expansion))
+
+
+def visible_slots(model: int) -> frozenset[int]:
+    """The ``key_button_list`` slots the key grid shows for ``model`` (B13).
+
+    A duckyPad 2020 shows only the 15 grid slots its save mapping keeps, so no
+    key is shown that Save would drop. Every other model, including a Pro and
+    an unknown device, shows every placed slot as before: the 20 grid keys, the
+    6 rotary-encoder slots and the 32 expansion channels. The 10 spare pads are
+    never shown. The 2020 rule matches ``connect_state.rotary_panel_visible``:
+    only a 2020 hides anything.
+    """
+    if model == DP_MODEL_OG_DUCKYPAD:
+        return _DP20_SLOTS
+    return _ALL_PLACED_SLOTS

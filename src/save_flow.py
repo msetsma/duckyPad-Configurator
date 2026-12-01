@@ -7,12 +7,12 @@ the GUI's ``save_click``, ``import_profile_click`` and ``export_profile_click``
 build the ports per click.
 
 Save's order (B4 and the data-loss guardrails): write the new backup, show the
-once-per-load notice of skipped items, put a Pro whose drive is gone back in
-MSC mode, plan the sync, ask before it deletes profiles, ask before it keeps
-old key files of a reassigned key (re-plan on Yes), copy the device's tree to
-app data, apply the sync, release the skipped files it wrote over, then eject
-and reboot (MSC) or reboot and refresh the HID mirror (2020), and show "Done!".
-B9 (step 5): a ``DeviceError`` stops Save with a dialog and no reboot.
+once-per-load notice, remount a gone Pro drive and use its path (B18 fixed;
+a gone target cancels Save), plan the sync, ask before it deletes profiles,
+ask before it keeps old key files of a reassigned key (re-plan on Yes), copy
+the device's tree to app data, apply the sync, release the skipped files it
+wrote over, eject and reboot (MSC) or reboot and refresh the HID mirror
+(2020), show "Done!". B9: a ``DeviceError`` stops Save with no reboot.
 """
 
 import shutil
@@ -39,6 +39,8 @@ from ui_ports import DeviceInfo, SavePorts, StatusLine
 
 __all__ = [
     'DEFAULT_STEPS',
+    'DRIVE_TIMEOUT_TEXT',
+    'TARGET_GONE_TEXT',
     'SaveSteps',
     'ask_stale_key_files',
     'back_up_device',
@@ -54,6 +56,16 @@ __all__ = [
 
 # The 50 ms pause after each profile folder is kept from the original save loop.
 _MKDIR_PAUSE_S = 0.05
+
+# B18 (fixed): Save's dialogs when its target is gone. The new backup is
+# already written, so the edits are safe in app data and in the app.
+DRIVE_TIMEOUT_TEXT = (
+    "duckyPad didn't show up in time!\n\nNothing was written to it. Your edits are kept: press Save to try again."
+)
+TARGET_GONE_TEXT = (
+    "Can't find the save target:\n{path}\n\nNothing was written to it. Your edits are kept: "
+    'press Connect (or select the folder again), then Save.'
+)
 
 
 def make_save_hooks(status: StatusLine, sleep: Callable[[float], object]) -> SaveHooks:
@@ -172,11 +184,33 @@ def _reboot_device(state: AppState, ports: SavePorts, this_backup_path: str, pro
         deps.refresh_hid_mirror(deps.hid_dump_path, this_backup_path, protected)
 
 
+def _ready_target(state: AppState, ports: SavePorts) -> bool:
+    """Make sure ``state.root_path`` is a folder; False (after a dialog) when Save must stop before the sync.
+
+    B18 (fixed): a Pro whose drive is gone is put back in MSC mode and Save
+    syncs to the drive path that remount returns (it may be a new mount point).
+    A drive that does not come back, or a local folder or HID mirror that is
+    gone, cancels Save with a dialog before anything reaches the device.
+    """
+    if state.root_path and Path(state.root_path).is_dir():
+        return True
+    if state.device.connection_type == state.device.usbmsc:
+        drive_path = ports.deps.msc_drive(_connected_info(state))
+        if drive_path is not None:
+            state.root_path = drive_path
+            return True
+        text = DRIVE_TIMEOUT_TEXT
+    else:
+        text = TARGET_GONE_TEXT.format(path=state.root_path)
+    ports.dialogs.showerror('Error', text)
+    ports.status.set('Save cancelled')
+    return False
+
+
 def _sync_to_target(state: AppState, ports: SavePorts, this_backup_path: str, protected: frozenset[str]) -> None:
     deps = ports.deps
-    if not (state.root_path and Path(state.root_path).is_dir()):
-        # B18: the drive path the remount returns is ignored.
-        deps.msc_drive(_connected_info(state))
+    if not _ready_target(state, ports):
+        return
     plan = deps.plan_sync(state.root_path, this_backup_path, protected)
     # No keeps the new backup and the edits in the app; nothing reaches the device.
     if not confirm_profile_deletes(state, ports, plan):
@@ -214,17 +248,16 @@ def save_click(state: AppState, ports: SavePorts, steps: SaveSteps = DEFAULT_STE
         # stopped there, so no reboot and no HID mirror refresh.
         ports.status.set('Save failed')
         ports.dialogs.showerror('Save failed', str(e))
-    except (DuckypadError, OSError, ValueError, TypeError) as e:
+    except (DuckypadError, OSError, ValueError) as e:
         # Step 7.7 (owner decision, docs/tech-debt.md step 7 row): was
         # ``except Exception``. A domain or file-system error ends Save with its
         # text in a dialog and the traceback on the console. ``ValueError`` comes
         # from data, not a bug: a HID save of a tree loaded from disk whose path
         # is longer than one frame (``hid_transport.make_frame``) or holds a
         # non-ASCII character (``hid_transport.text_payload``, hidapi's
-        # ``bytes()``). ``TypeError`` keeps the old dialog for B18: a local
-        # folder that vanished has no ``info_dict``, so the MSC remount raises
-        # it. Any other error is a bug and propagates (Tk prints it from the
-        # button callback).
+        # ``bytes()``). Any other error is a bug and propagates (Tk prints it
+        # from the button callback); since the B18 fix that includes
+        # ``TypeError``.
         console.exception('save_click: %s', e)
         ports.dialogs.showinfo('save_click', str(e))
 
