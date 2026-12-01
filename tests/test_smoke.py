@@ -40,6 +40,8 @@ MODULES = [
     'ui_text',
     'ui_ports',
     'connect_flow',
+    'save_flow',
+    'fw_gate',
     'dsvm_make_bytecode',
 ]
 

@@ -231,7 +231,7 @@ Duplicate profile names: Rename rejects an exact duplicate (`duckypad_config.py:
 
 ## 7. Diff and sync model
 
-Save never edits the device directly. It writes a complete new tree into a fresh backup folder (`save_click`, `duckypad_config.py:1029-1051`), then makes the device tree match it (`file_sync.duckypad_file_sync`, `file_sync.py`). Detail and op ordering: [device-protocol.md §7](device-protocol.md) and [user-flows.md §6](user-flows.md).
+Save never edits the device directly. It writes a complete new tree into a fresh backup folder (`save_click`, `duckypad_config.py:1029-1051`; since step 7.7 `save_flow.save_click`), then makes the device tree match it (`file_sync.duckypad_file_sync`, `file_sync.py`). Detail and op ordering: [device-protocol.md §7](device-protocol.md) and [user-flows.md §6](user-flows.md).
 
 Sync filter `is_duckypad_file(name)` (`my_compare.py:9-29`):
 
@@ -244,7 +244,7 @@ Sync filter `is_duckypad_file(name)` (`my_compare.py:9-29`):
 
 ```mermaid
 flowchart TD
-    A["save_click"] --> B["save_everything into profile_backups/duckyPad_..._backup_TIMESTAMP"]
+    A["save_flow.save_click"] --> B["save_everything into profile_backups/duckyPad_..._backup_TIMESTAMP"]
     B --> C{"connection_type"}
     C -- "usbmsc / local_dir" --> D["sync_plan.get_file_sync_ops then sync_exec.apply_ops_msc"]
     C -- "hidmsg" --> E["file_sync.duckypad_file_sync_hid"]

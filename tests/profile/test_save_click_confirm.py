@@ -1,7 +1,7 @@
 """Guardrail in the GUI's Save: ask before the sync deletes profile folders from the device.
 
-The real ``save_click`` and ``confirm_profile_deletes`` are lifted out of
-``src/duckypad_config.py`` (``gui_glue_extract``). The backup write writes a
+The real ``save_flow.save_click`` and ``confirm_profile_deletes`` run over the
+port fakes in ``save_fakes`` (step 7.7). The backup write writes a
 small model tree, ``file_sync.plan_sync`` plans for real against a device tree
 in ``tmp_path``, and ``apply_sync`` and every device call are stubbed and
 recorded. Nothing talks to a device.
@@ -10,18 +10,21 @@ recorded. Nothing talks to a device.
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
-from types import ModuleType, SimpleNamespace
 
 import pytest
-from gui_glue_extract import load_save_click_module, make_app_state, set_globals
+from app_state_support import make_app_state
+from save_fakes import RecordingGui, SaveRun, make_save_run
 
 import device_backup
 import file_sync
 import load_notice
 import profile_delete_confirm
+from app_state import AppState
 from domain_errors import DeviceReplyError
 from hid_common import dp_type
 from profile_delete_confirm import ProfileChanges
+from save_flow import SaveSteps
+from ui_ports import SavePorts
 
 
 KEY = b'STRING hi\n'
@@ -31,40 +34,18 @@ DEVICE_TREE = {'profile_A/key1.txt': KEY, 'profile_B/key1.txt': KEY}
 
 
 @dataclass(frozen=True)
-class ConfirmGui:
+class ConfirmGui(RecordingGui):
     """Dialogs, status line, sync and device calls, recorded in order; ``answer`` is the Yes/No reply."""
 
-    answer: bool
-    calls: list[str] = field(default_factory=list)
+    answer: bool = False
     questions: list[tuple[str, str]] = field(default_factory=list)
 
-    WARNING = 'warning'
-    NO = 'no'
-
-    def askyesno(self, title: str, message: str, *, icon: str, default: str) -> bool:
-        # A warning, and No as the default button: Enter must not delete profiles.
-        assert (icon, default) == (self.WARNING, self.NO)
+    def askyesno_warning(self, title: str, message: str) -> bool:
+        # A warning, and No as the default button: Enter must not delete profiles
+        # (the Tk adapter's options are pinned by tests/ui/test_app_state_handlers.py).
         self.calls.append('ask')
         self.questions.append((title, message))
         return self.answer
-
-    def showwarning(self, title: str, message: str) -> None:
-        del title, message
-        self.calls.append('warning')
-
-    def showerror(self, title: str, message: str) -> None:
-        del title
-        self.calls.append(f'error:{message}')
-
-    def showinfo(self, title: str, message: str) -> None:
-        del title
-        self.calls.append(f'info:{message}')
-
-    def set(self, text: str) -> None:
-        self.calls.append(f'status:{text}')
-
-    def update(self) -> None:
-        return
 
     def apply_sync(self, plan: file_sync.SyncPlan, device: object, progress: object) -> None:
         del device, progress
@@ -85,42 +66,26 @@ def _write(root: Path, files: dict[str, bytes]) -> None:
         path.write_bytes(content)
 
 
-def _prepare(tmp_path: Path, gui: ConfirmGui, connection: str, model: dict[str, bytes]) -> ModuleType:
+def _prepare(tmp_path: Path, gui: ConfirmGui, connection: str, model: dict[str, bytes]) -> SaveRun:
     device_root = tmp_path / 'device'
     _write(device_root, DEVICE_TREE)
     device = dp_type()
     device.connection_type = getattr(device, connection)
     device.info_dict = {'hid_path': b'x'}
 
-    def save_everything(path: str, dp_obj: object) -> bool:
-        del dp_obj
+    def save_everything(state: AppState, ports: SavePorts, path: str, dp_obj: object) -> bool:
+        del state, ports, dp_obj
         _write(Path(path), model)
         return True
 
-    glue = load_save_click_module(tmp_path)
-    set_globals(
-        glue,
-        messagebox=gui,
-        root=gui,
-        dp_root_folder_display=gui,
-        file_sync=SimpleNamespace(
-            plan_sync=file_sync.plan_sync, apply_sync=gui.apply_sync, refresh_hid_mirror=gui.refresh_hid_mirror
-        ),
-        hid_op=SimpleNamespace(
-            eject_drive=lambda path: gui.calls.append('eject'),
-            duckypad_hid_sw_reset=lambda info: gui.calls.append('reset'),
-        ),
-        APP_STATE=make_app_state(
-            device=device, root_path=str(device_root), skipped_on_load=load_notice.SkippedOnLoad()
-        ),
-        backup_path=str(tmp_path / 'backups'),
-        hid_dump_path=str(tmp_path / 'hid_dump'),
-        make_backup_dir_name=lambda: 'b1',
-        save_everything=save_everything,
-        show_device_progress=None,
-        put_duckypad_in_msc_mode_and_get_drive_path=lambda info: None,
+    return make_save_run(
+        tmp_path,
+        gui,
+        make_app_state(device=device, root_path=str(device_root), skipped_on_load=load_notice.SkippedOnLoad()),
+        steps=SaveSteps(save_everything=save_everything, backup_dir_name=lambda state, ports: 'b1'),
+        apply_sync=gui.apply_sync,
+        refresh_hid_mirror=gui.refresh_hid_mirror,
     )
-    return glue
 
 
 @pytest.mark.parametrize('connection', CONNECTIONS)
@@ -211,14 +176,10 @@ def test_device_error_stops_save_without_reboot_or_mirror(tmp_path: Path, connec
         gui.calls.append('sync')
         raise DeviceReplyError('duckyPad reported an error')
 
-    set_globals(
-        glue,
-        file_sync=SimpleNamespace(
-            plan_sync=file_sync.plan_sync, apply_sync=failing_sync, refresh_hid_mirror=gui.refresh_hid_mirror
-        ),
-    )
+    glue = glue.with_deps(apply_sync=failing_sync)
     glue.save_click()
     assert gui.calls == ['ask', BACKING_UP, 'sync', 'status:Save failed', 'error:duckyPad reported an error']
+    assert gui.titles[-1] == ('error', 'Save failed')
 
 
 def test_failed_backup_save_stops_before_the_device(tmp_path: Path) -> None:
@@ -226,21 +187,15 @@ def test_failed_backup_save_stops_before_the_device(tmp_path: Path) -> None:
     gui = ConfirmGui(answer=True)
     glue = _prepare(tmp_path, gui, 'usbmsc', {'profile_A/key1.txt': KEY})
 
-    def failing_save(path: str, dp_obj: object) -> bool:
-        del path, dp_obj
+    def failing_save(state: AppState, ports: SavePorts, path: str, dp_obj: object) -> bool:
+        del state, ports, path, dp_obj
         return False
 
     def no_plan(*args: object) -> None:
         del args
         raise AssertionError('plan_sync must not run after a failed backup save')
 
-    set_globals(
-        glue,
-        save_everything=failing_save,
-        file_sync=SimpleNamespace(
-            plan_sync=no_plan, apply_sync=gui.apply_sync, refresh_hid_mirror=gui.refresh_hid_mirror
-        ),
-    )
+    glue = glue.with_steps(save_everything=failing_save).with_deps(plan_sync=no_plan)
     glue.save_click()
     assert gui.calls == ['error:Backup save failed']
     assert _snapshot(tmp_path / 'device') == DEVICE_TREE
@@ -251,7 +206,7 @@ def test_present_target_is_not_rebooted_into_msc(tmp_path: Path) -> None:
     gui = ConfirmGui(answer=True)
     glue = _prepare(tmp_path, gui, 'usbmsc', {'profile_A/key1.txt': b'STRING new\n', 'profile_B/key1.txt': KEY})
     reboots: list[object] = []
-    set_globals(glue, put_duckypad_in_msc_mode_and_get_drive_path=reboots.append)
+    glue = glue.with_deps(msc_drive=reboots.append)
     glue.save_click()
     assert reboots == []
     assert 'sync' in gui.calls
@@ -270,7 +225,7 @@ def test_missing_target_is_rebooted_into_msc_first(tmp_path: Path) -> None:
         reboots.append(info)
         _write(device_root, DEVICE_TREE)
 
-    set_globals(glue, put_duckypad_in_msc_mode_and_get_drive_path=remount)
+    glue = glue.with_deps(msc_drive=remount)
     glue.save_click()
     assert reboots == [{'hid_path': b'x'}]
     assert gui.calls[:2] == [BACKING_UP, 'sync']

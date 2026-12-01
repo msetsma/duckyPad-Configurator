@@ -1,58 +1,61 @@
 """The GUI's Export step that writes the selected model to ``temp_dir_path`` before zipping.
 
-The real ``save_profile_to_temp_dir`` is lifted out of ``src/duckypad_config.py``
-(``gui_glue_extract``); ``save_everything`` is stubbed so the tests pin only the
-glue: the temp folder is cleared first, and a failed save shows
-'Profile Export Failed' and returns False so nothing is zipped.
+The real ``save_flow.save_profile_to_temp_dir`` runs over the port fakes in
+``save_fakes`` (step 7.7); ``save_everything`` is replaced through
+``SaveSteps`` so the tests pin only the glue: the temp folder is cleared first,
+and a failed save shows 'Profile Export Failed' and returns False so nothing
+is zipped.
 """
 
 from pathlib import Path
-from types import ModuleType
 
-import pytest
-from gui_glue_extract import GuiStub, install_stubs, load_glue_module
+from app_state_support import make_app_state
+from save_fakes import GuiStub, SaveRun, make_save_run
+
+import save_flow
+from app_state import AppState
+from hid_common import dp_type
+from save_flow import SaveSteps
+from ui_ports import SavePorts
 
 
 STALE = 'profile_Old/key99.txt'
 WRITTEN = 'profile_A/key1.txt'
 
 
-@pytest.fixture
-def glue(tmp_path_factory: pytest.TempPathFactory) -> ModuleType:
-    """The GUI's service glue with Tk stubbed out."""
-    return load_glue_module(tmp_path_factory.mktemp('glue'))
-
-
-def _install(glue: ModuleType, gui: GuiStub, temp: Path, *, ok: bool) -> None:
-    def save_everything(path: str, dp_obj: object) -> bool:
-        del dp_obj
+def _install(gui: GuiStub, temp: Path, *, ok: bool) -> SaveRun:
+    def save_everything(state: AppState, ports: SavePorts, path: str, dp_obj: object) -> bool:
+        del state, ports, dp_obj
         target = Path(path) / WRITTEN
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(b'STRING hi\n')
         return ok
 
-    install_stubs(glue, gui, temp_dir_path=str(temp), save_everything=save_everything)
+    steps = SaveSteps(save_everything=save_everything, backup_dir_name=save_flow.make_backup_dir_name)
+    return make_save_run(temp.parent, gui, make_app_state(), steps=steps, temp_dir_path=str(temp))
+
+
+def _export(run: SaveRun) -> bool:
+    return save_flow.save_profile_to_temp_dir(run.state, run.ports, dp_type(), run.steps)
 
 
 def _files(root: Path) -> set[str]:
     return {p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}
 
 
-def test_export_clears_the_temp_folder_first(glue: ModuleType, tmp_path: Path) -> None:
+def test_export_clears_the_temp_folder_first(tmp_path: Path) -> None:
     """Files left by an earlier export or import are removed, so they never reach the zip."""
     temp = tmp_path / 'temp_dir'
     (temp / STALE).parent.mkdir(parents=True)
     (temp / STALE).write_bytes(b'old')
     gui = GuiStub()
-    _install(glue, gui, temp, ok=True)
-    assert glue.save_profile_to_temp_dir(object()) is True
+    assert _export(_install(gui, temp, ok=True)) is True
     assert _files(temp) == {WRITTEN}
     assert (gui.errors, gui.events) == ([], ['Done!'])
 
 
-def test_failed_export_save_shows_error_and_returns_false(glue: ModuleType, tmp_path: Path) -> None:
+def test_failed_export_save_shows_error_and_returns_false(tmp_path: Path) -> None:
     """A failed save shows 'Profile Export Failed', sets no status and returns False (the caller zips nothing)."""
     gui = GuiStub()
-    _install(glue, gui, tmp_path / 'temp_dir', ok=False)
-    assert glue.save_profile_to_temp_dir(object()) is False
+    assert _export(_install(gui, tmp_path / 'temp_dir', ok=False)) is False
     assert (gui.errors, gui.events) == (['Profile Export Failed'], [])

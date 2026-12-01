@@ -20,8 +20,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from app_state_support import make_app_state
 from connect_fakes import OLD_DISPLAY, ConnectRun, FakeGui, app_state_of, make_connect_run, skipped_global
-from gui_glue_extract import make_app_state
 from profile_support import TREES, load_tree, make_setting, model_snapshot
 
 import connect_flow

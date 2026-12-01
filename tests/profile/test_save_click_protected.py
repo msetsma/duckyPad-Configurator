@@ -1,52 +1,39 @@
 """B4 in the GUI's Save: protected paths reach the sync, the notice shows once per load.
 
-The real ``save_click`` and ``show_skipped_notice_once`` are lifted out of
-``src/duckypad_config.py`` (``gui_glue_extract``); the backup write, the sync
-and the device calls are stubbed and recorded. Nothing talks to a device.
+The real ``save_flow.save_click`` and ``show_skipped_notice_once`` run over the
+port fakes in ``save_fakes`` (step 7.7); the backup write, the sync and the
+device calls are stubbed and recorded. Nothing talks to a device.
 """
 
 import itertools
-from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from types import ModuleType, SimpleNamespace
 
 import pytest
-from gui_glue_extract import load_save_click_module, make_app_state, set_globals, skipped_global
+from app_state_support import make_app_state
 from profile_support import TREES
+from save_fakes import RecordingGui, SaveRun, make_save_run
 
 import file_sync
 import load_notice
 import profile_store
+from app_state import AppState
 from hid_common import dp_type
+from save_flow import SaveSteps
+from ui_ports import SavePorts
 
 
 @dataclass(frozen=True)
-class SaveGui:
+class SaveGui(RecordingGui):
     """Dialogs, status line, sync and device calls ``save_click`` makes, recorded in order."""
 
-    calls: list[str] = field(default_factory=list)
-    warnings: list[tuple[str, str]] = field(default_factory=list)
+    warnings: list[tuple[str | None, str | None]] = field(default_factory=list)
     synced: list[frozenset[str]] = field(default_factory=list)
     mirrored: list[frozenset[str]] = field(default_factory=list)
 
-    def showwarning(self, title: str, message: str) -> None:
+    def showwarning(self, title: str | None = None, message: str | None = None) -> None:
         self.calls.append('warning')
         self.warnings.append((title, message))
-
-    def showerror(self, title: str, message: str) -> None:
-        del title
-        self.calls.append(f'error:{message}')
-
-    def showinfo(self, title: str, message: str) -> None:
-        del title
-        self.calls.append(f'info:{message}')
-
-    def set(self, text: str) -> None:
-        self.calls.append(f'status:{text}')
-
-    def update(self) -> None:
-        return
 
     def plan_sync(self, orig: str, model: str, protected: frozenset[str]) -> file_sync.SyncPlan:
         assert isinstance(protected, frozenset)
@@ -71,31 +58,30 @@ def _device(connection: str) -> dp_type:
     return device
 
 
-def _prepare(tmp_path: Path, gui: SaveGui, connection: str, tree: str) -> ModuleType:
-    glue = load_save_click_module(tmp_path)
+def _saved(state: AppState, ports: SavePorts, path: str, device: object) -> bool:
+    del state, ports, path, device
+    return True
+
+
+def _prepare(tmp_path: Path, gui: SaveGui, connection: str, tree: str) -> SaveRun:
     # One name per Save: each Save also backs up the device to <name>_device_before_save.
     names = (f'b{n}' for n in itertools.count(1))
     skipped = load_notice.SkippedOnLoad()
     skipped.loaded(profile_store.load_tree(str(TREES / tree), is_dir_for_dp24=True).report)
-    device_calls = SimpleNamespace(
-        eject_drive=lambda path: gui.calls.append('eject'), duckypad_hid_sw_reset=lambda info: gui.calls.append('reset')
+    return make_save_run(
+        tmp_path,
+        gui,
+        make_app_state(device=_device(connection), root_path=str(tmp_path), skipped_on_load=skipped),
+        steps=SaveSteps(save_everything=_saved, backup_dir_name=lambda state, ports: next(names)),
+        plan_sync=gui.plan_sync,
+        apply_sync=gui.apply_sync,
+        refresh_hid_mirror=gui.refresh_hid_mirror,
     )
-    stubs: Mapping[str, object] = {
-        'messagebox': gui,
-        'root': gui,
-        'dp_root_folder_display': gui,
-        'file_sync': gui,
-        'hid_op': device_calls,
-        'APP_STATE': make_app_state(device=_device(connection), root_path=str(tmp_path), skipped_on_load=skipped),
-        'backup_path': str(tmp_path / 'backups'),
-        'hid_dump_path': str(tmp_path / 'hid_dump'),
-        'make_backup_dir_name': lambda: next(names),
-        'save_everything': lambda path, device: True,
-        'show_device_progress': None,
-        'put_duckypad_in_msc_mode_and_get_drive_path': lambda info: None,
-    }
-    set_globals(glue, **stubs)
-    return glue
+
+
+def skipped_global(run: SaveRun) -> load_notice.SkippedOnLoad:
+    """``state.skipped_on_load`` (changed in place by Save)."""
+    return run.state.skipped_on_load
 
 
 @pytest.mark.parametrize('connection', ['usbmsc', 'hidmsg', 'local_dir'])
@@ -126,15 +112,15 @@ def test_clean_load_shows_no_notice(tmp_path: Path) -> None:
 def test_failed_backup_shows_no_notice_and_keeps_it_owed(tmp_path: Path) -> None:
     gui = SaveGui()
     glue = _prepare(tmp_path, gui, 'usbmsc', 'orphan_keys')
-    set_globals(glue, save_everything=lambda path, device: False)
+    glue = glue.with_steps(save_everything=lambda state, ports, path, device: False)
     glue.save_click()
     assert gui.warnings == []
     assert gui.synced == []
     assert skipped_global(glue).take_notice() != ''
 
 
-def _write_key3(path: str, device: object) -> bool:
-    del device
+def _write_key3(state: AppState, ports: SavePorts, path: str, device: object) -> bool:
+    del state, ports, device
     target = Path(path) / 'profile_Orphans' / 'key3.txt'
     target.parent.mkdir(parents=True)
     target.write_bytes(b'STRING mine\n')
@@ -146,7 +132,7 @@ def test_save_releases_skipped_files_the_sync_wrote_over(tmp_path: Path) -> None
     glue = _prepare(tmp_path, gui, 'usbmsc', 'orphan_keys')
     before = skipped_global(glue).report.protected_paths
     assert 'profile_Orphans/key3.txt' in before
-    set_globals(glue, save_everything=_write_key3)
+    glue = glue.with_steps(save_everything=_write_key3)
     glue.save_click()
     assert gui.synced == [before]
     assert skipped_global(glue).report.protected_paths == before - {'profile_Orphans/key3.txt'}
@@ -161,9 +147,7 @@ def test_failed_sync_releases_nothing(tmp_path: Path) -> None:
         del args
         raise OSError('drive gone')
 
-    set_globals(
-        glue, save_everything=_write_key3, file_sync=SimpleNamespace(plan_sync=gui.plan_sync, apply_sync=failing_sync)
-    )
+    glue = glue.with_steps(save_everything=_write_key3).with_deps(apply_sync=failing_sync)
     glue.save_click()
     assert skipped_global(glue).report.protected_paths == before
     assert gui.calls[-1] == 'info:drive gone'

@@ -4,8 +4,8 @@ Hand-built models reach the error and bug paths (B2, B3, B5, B6, B12, B38,
 B48, B50) that the fixture trees do not. Each case is saved by the real
 ``compile_service`` + ``profile_store`` (via ``profile_services``) and pinned
 in ``goldens/scenarios/<name>.json``: the dialog text, the files written and the
-model after the save. The GUI's glue (``src/duckypad_config.py``, lifted out by
-``gui_glue_extract``) must produce the same golden, so a change in its dialogs,
+model after the save. The GUI's glue (``save_flow``, step 7.7, run over the port
+fakes in ``save_fakes``) must produce the same golden, so a change in its dialogs,
 status text or order is caught too. Import archives and exports work the same
 way (``goldens/import/``, ``goldens/export_selection/``).
 
@@ -23,10 +23,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from types import ModuleType
 
 import pytest
-from gui_glue_extract import GuiStub, app_state_of, install_stubs, load_glue_module, make_app_state
+from app_state_support import make_app_state
 from profile_services import ExportJob, service_export, service_import, service_load, service_save
 from profile_support import (
     TREE_SOURCES,
@@ -40,9 +39,12 @@ from profile_support import (
     portable_message,
     tree_snapshot,
 )
+from save_fakes import GuiStub, make_save_run
 
 import duck_objs
 import profile_transfer
+import save_flow
+from app_state import AppState
 from domain_errors import DuckypadError
 from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 
@@ -232,14 +234,8 @@ def test_import_matches_golden(name: str, tmp_path: Path) -> None:
 
 # ---------------------------------------------------------------- the GUI's own glue
 # ``profile_services`` repeats the GUI's glue; the tests below run the real glue
-# functions of ``src/duckypad_config.py`` (lifted out with ``ast``) against the
+# (``save_flow``, step 7.7) over the port fakes in ``save_fakes`` against the
 # goldens written by the service tests above.
-
-
-@pytest.fixture(scope='module')
-def glue(tmp_path_factory: pytest.TempPathFactory) -> ModuleType:
-    """The GUI's service glue as an importable module with Tk stubbed out."""
-    return load_glue_module(tmp_path_factory.mktemp('glue'))
 
 
 def _check_status_events(events: list[str], errors: list[str]) -> None:
@@ -256,15 +252,15 @@ def _check_status_events(events: list[str], errors: list[str]) -> None:
     assert writes[1::2] == ['<update>'] * len(statuses)
 
 
-def _gui_saver(glue: ModuleType) -> SaveFn:
+def _gui_saver(work: Path) -> SaveFn:
     def _save(
         profiles: list[duck_objs.dp_profile], setting: duck_objs.dp_global_settings, out: Path, device: int
     ) -> list[str]:
         gui = GuiStub()
-        install_stubs(glue, gui, APP_STATE=make_app_state(profiles=profiles, settings=setting))
-        ok = glue.save_everything(str(out), make_dp_type(device))
-        # Save compiles the model in place: APP_STATE keeps the caller's objects.
-        state = app_state_of(glue)
+        run = make_save_run(work, gui, make_app_state(profiles=profiles, settings=setting))
+        ok = save_flow.save_everything(run.state, run.ports, str(out), make_dp_type(device))
+        # Save compiles the model in place: the state keeps the caller's objects.
+        state = run.state
         assert state.profiles is profiles
         assert state.settings is setting
         assert ok is (not gui.errors)
@@ -275,45 +271,43 @@ def _gui_saver(glue: ModuleType) -> SaveFn:
 
 
 @pytest.mark.parametrize('name', sorted(SCENARIOS))
-def test_gui_save_scenario_matches_golden(glue: ModuleType, name: str, tmp_path: Path) -> None:
-    gui_result = _run(SCENARIOS[name], _gui_saver(glue), tmp_path)
+def test_gui_save_scenario_matches_golden(name: str, tmp_path: Path) -> None:
+    gui_result = _run(SCENARIOS[name], _gui_saver(tmp_path), tmp_path)
     check_golden(f'scenarios/{name}.json', gui_result, writable=False)
 
 
-def _gui_import(glue: ModuleType, archive: Path | None, temp: Path) -> dict[str, object]:
+def _gui_import(archive: Path | None, temp: Path) -> dict[str, object]:
     gui = GuiStub(open_path='' if archive is None else str(archive))
-    install_stubs(glue, gui, APP_STATE=make_app_state(profiles=[]), temp_dir_path=str(temp))
-    glue.import_profile_click()
+    state: AppState = make_app_state(profiles=[])
+    run = make_save_run(temp.parent, gui, state, temp_dir_path=str(temp))
+    save_flow.import_profile(run.state, run.ports)
     assert gui.infos == ['Select a duckyPad_Profile.zip file']
-    return {'errors': gui.errors, 'model': model_snapshot(app_state_of(glue).profiles, make_setting(), temp)}
+    return {'errors': gui.errors, 'model': model_snapshot(state.profiles, make_setting(), temp)}
 
 
 @pytest.mark.parametrize('name', sorted(IMPORT_ARCHIVES))
-def test_gui_import_matches_golden(glue: ModuleType, name: str, tmp_path: Path) -> None:
-    gui_result = _gui_import(glue, _make_archive(name, tmp_path / 'zip'), tmp_path / 'temp')
+def test_gui_import_matches_golden(name: str, tmp_path: Path) -> None:
+    gui_result = _gui_import(_make_archive(name, tmp_path / 'zip'), tmp_path / 'temp')
     check_golden(f'import/{name}.json', gui_result, writable=False)
 
 
-def test_gui_import_cancel_does_nothing(glue: ModuleType, tmp_path: Path) -> None:
+def test_gui_import_cancel_does_nothing(tmp_path: Path) -> None:
     """An empty file choice returns before anything is unzipped or appended."""
-    result = _gui_import(glue, None, tmp_path / 'temp')
+    result = _gui_import(None, tmp_path / 'temp')
     assert (result['errors'], (tmp_path / 'temp').exists()) == ([], False)
     assert result == {'errors': [], 'model': model_snapshot([], make_setting(), tmp_path / 'temp')}
 
 
 @pytest.mark.parametrize('tree', EXPORT_TREES)
-def test_gui_export_temp_save_matches_golden(glue: ModuleType, tree: str, tmp_path: Path) -> None:
+def test_gui_export_temp_save_matches_golden(tree: str, tmp_path: Path) -> None:
     profiles, setting = _load_export_tree(tree, tmp_path)
     gui = GuiStub()
-    install_stubs(
-        glue,
-        gui,
-        APP_STATE=make_app_state(profiles=profiles, settings=setting),
-        temp_dir_path=str(tmp_path / 'temp_dir'),
+    run = make_save_run(
+        tmp_path, gui, make_app_state(profiles=profiles, settings=setting), temp_dir_path=str(tmp_path / 'temp_dir')
     )
-    assert glue.save_profile_to_temp_dir(make_dp_type(DP_MODEL_DUCKYPAD_PRO)) is True
+    assert save_flow.save_profile_to_temp_dir(run.state, run.ports, make_dp_type(DP_MODEL_DUCKYPAD_PRO)) is True
     # The export zips the model the temp save compiled in place.
-    state = app_state_of(glue)
+    state = run.state
     assert state.profiles is profiles
     assert state.settings is setting
     assert gui.events[-1] == 'Done!'
@@ -329,10 +323,10 @@ def test_gui_export_temp_save_matches_golden(glue: ModuleType, tree: str, tmp_pa
         (0, 'duckyPad_backup_'),
     ],
 )
-def test_gui_backup_dir_name(glue: ModuleType, device: int, prefix: str) -> None:
-    install_stubs(glue, GuiStub(), APP_STATE=make_app_state(device=make_dp_type(device)))
+def test_gui_backup_dir_name(device: int, prefix: str, tmp_path: Path) -> None:
+    run = make_save_run(tmp_path, GuiStub(), make_app_state(device=make_dp_type(device)))
     before = datetime.now().astimezone().strftime(BACKUP_STAMP)
-    name = glue.make_backup_dir_name()
+    name = save_flow.make_backup_dir_name(run.state, run.ports)
     after = datetime.now().astimezone().strftime(BACKUP_STAMP)
     # ISO-like stamps sort as text, so the name lies between the two readings.
     assert prefix + before <= name <= prefix + after

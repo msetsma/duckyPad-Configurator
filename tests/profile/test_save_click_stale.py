@@ -2,18 +2,18 @@
 
 The device holds ``key3-release.*`` for a key 3 with no ``z3`` line, so the
 load skips and protects them. The user then assigns key 3 (no release script).
-The real ``save_click`` and its helpers are lifted out of
-``src/duckypad_config.py`` (``gui_glue_extract``); ``plan_sync`` plans for real
+The real ``save_flow.save_click`` and its helpers run over the port fakes in
+``save_fakes`` (step 7.7); ``plan_sync`` plans for real
 and the stubbed ``apply_sync`` runs the plan as a file copy on the tree in
 ``tmp_path`` for every connection type. Nothing talks to a device.
 """
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from types import ModuleType, SimpleNamespace
 
 import pytest
-from gui_glue_extract import load_save_click_module, make_app_state, set_globals, skipped_global
+from app_state_support import make_app_state
+from save_fakes import RecordingGui, SaveRun, make_save_run
 
 import device_backup
 import file_sync
@@ -22,7 +22,10 @@ import profile_delete_confirm
 import profile_store
 import stale_key_files
 import sync_exec
+from app_state import AppState
 from hid_common import dp_type
+from save_flow import SaveSteps
+from ui_ports import SavePorts
 
 
 KEY = b'STRING hi\n'
@@ -49,41 +52,23 @@ MODEL_TREE = {
 
 
 @dataclass(frozen=True)
-class StaleGui:
+class StaleGui(RecordingGui):
     """Dialogs, status line, sync and device calls, in order; ``answers`` maps a dialog title to its reply."""
 
-    answers: dict[str, bool]
-    calls: list[str] = field(default_factory=list)
+    answers: dict[str, bool] = field(default_factory=dict)
     questions: list[tuple[str, str]] = field(default_factory=list)
     mirrored: list[frozenset[str]] = field(default_factory=list)
 
-    WARNING = 'warning'
-    NO = 'no'
-
-    def askyesno(self, title: str, message: str, *, icon: str, default: str) -> bool:
-        # A warning, and No as the default button: Enter must not delete anything.
-        assert (icon, default) == (self.WARNING, self.NO)
+    def askyesno_warning(self, title: str, message: str) -> bool:
+        # A warning, and No as the default button: Enter must not delete anything
+        # (the Tk adapter's options are pinned by tests/ui/test_app_state_handlers.py).
         self.calls.append(f'ask:{title}')
         self.questions.append((title, message))
         return self.answers[title]
 
-    def showwarning(self, title: str, message: str) -> None:
+    def showwarning(self, title: str | None = None, message: str | None = None) -> None:
         del message
         self.calls.append(f'warning:{title}')
-
-    def showerror(self, title: str, message: str) -> None:
-        del title
-        self.calls.append(f'error:{message}')
-
-    def showinfo(self, title: str, message: str) -> None:
-        del title
-        self.calls.append(f'info:{message}')
-
-    def set(self, text: str) -> None:
-        self.calls.append(f'status:{text}')
-
-    def update(self) -> None:
-        return
 
     def apply_sync(self, plan: file_sync.SyncPlan, device: object, progress: object) -> None:
         del device, progress
@@ -115,7 +100,7 @@ def _load(device_root: Path) -> load_notice.SkippedOnLoad:
     return skipped
 
 
-def _prepare(tmp_path: Path, gui: StaleGui, connection: str, model: dict[str, bytes]) -> ModuleType:
+def _prepare(tmp_path: Path, gui: StaleGui, connection: str, model: dict[str, bytes]) -> SaveRun:
     device_root = tmp_path / 'device'
     _write(device_root, DEVICE_TREE)
     device = dp_type()
@@ -123,30 +108,26 @@ def _prepare(tmp_path: Path, gui: StaleGui, connection: str, model: dict[str, by
     device.info_dict = {'hid_path': b'x'}
     names = iter(['b1', 'b2', 'b3'])
 
-    def save_everything(path: str, dp_obj: object) -> bool:
-        del dp_obj
+    def save_everything(state: AppState, ports: SavePorts, path: str, dp_obj: object) -> bool:
+        del state, ports, dp_obj
         _write(Path(path), model)
         return True
 
-    glue = load_save_click_module(tmp_path)
-    set_globals(
-        glue,
-        messagebox=gui,
-        root=gui,
-        dp_root_folder_display=gui,
-        file_sync=SimpleNamespace(
-            plan_sync=file_sync.plan_sync, apply_sync=gui.apply_sync, refresh_hid_mirror=gui.refresh_hid_mirror
-        ),
-        hid_op=SimpleNamespace(eject_drive=lambda path: None, duckypad_hid_sw_reset=lambda info: None),
-        APP_STATE=make_app_state(device=device, root_path=str(device_root), skipped_on_load=_load(device_root)),
-        backup_path=str(tmp_path / 'backups'),
-        hid_dump_path=str(tmp_path / 'hid_dump'),
-        make_backup_dir_name=lambda: next(names),
-        save_everything=save_everything,
-        show_device_progress=None,
-        put_duckypad_in_msc_mode_and_get_drive_path=lambda info: None,
+    return make_save_run(
+        tmp_path,
+        gui,
+        make_app_state(device=device, root_path=str(device_root), skipped_on_load=_load(device_root)),
+        steps=SaveSteps(save_everything=save_everything, backup_dir_name=lambda state, ports: next(names)),
+        apply_sync=gui.apply_sync,
+        refresh_hid_mirror=gui.refresh_hid_mirror,
+        eject=lambda path: None,
+        sw_reset=lambda info: None,
     )
-    return glue
+
+
+def skipped_global(run: SaveRun) -> load_notice.SkippedOnLoad:
+    """``state.skipped_on_load`` (changed in place by Save)."""
+    return run.state.skipped_on_load
 
 
 def _without_notice(calls: list[str]) -> list[str]:

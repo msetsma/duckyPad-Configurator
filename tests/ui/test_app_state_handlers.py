@@ -223,6 +223,8 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'card_has_copy2': True,
         'skipped_kept': True,
         'dialogs': ['askyesno'],
+        # A warning, and No as the default button: Enter must not delete profiles.
+        'dialog_options': [{'icon': 'warning', 'default': 'no'}],
     },
     'save_confirmed_delete': {
         **_CARD,
