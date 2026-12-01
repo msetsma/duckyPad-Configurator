@@ -7,6 +7,10 @@ only catches the error and displays it.
 __all__ = [
     'CompileError',
     'DeviceBackupError',
+    'DeviceBusyError',
+    'DeviceError',
+    'DeviceReplyError',
+    'DeviceTimeoutError',
     'DuckypadError',
     'ProfileImportError',
     'SaveError',
@@ -36,3 +40,19 @@ class ProfileImportError(DuckypadError):
 
 class DeviceBackupError(DuckypadError):
     """Copying the device's current tree into app data before a sync failed; Save stops there."""
+
+
+class DeviceError(DuckypadError):
+    """A duckyPad did not answer a HID request, or answered it with an error (B9, B11)."""
+
+
+class DeviceTimeoutError(DeviceError):
+    """No HID reply arrived within the read timeout."""
+
+
+class DeviceBusyError(DeviceError):
+    """The duckyPad kept replying BUSY (it runs a macro) until the busy deadline passed."""
+
+
+class DeviceReplyError(DeviceError):
+    """The duckyPad replied to a HID request with a status other than OK."""

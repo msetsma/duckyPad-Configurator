@@ -1,8 +1,11 @@
 """In-memory stand-in for hidapi's ``hid`` module and a scripted duckyPad firmware.
 
-The firmware is not in this repository, so the replies modelled here are the
-ones the PC code expects (see docs/device-protocol.md). Where the real firmware
-behaviour is UNCERTAIN the choice made here is stated next to the code.
+The firmware is not in this repository. The file-command replies follow the
+2020 firmware source (dekuNukem/duckyPad ``firmware/evo/Src/hid_task.c``):
+DELETE_FILE always answers OK, CREATE_DIR fails on an existing folder, a file
+that is missing opens with FatFs status 4 (FR_NO_FILE), and a busy device
+answers BUSY without running the command. Where the real firmware behaviour is
+UNCERTAIN the choice made here is stated next to the code.
 """
 
 from __future__ import annotations
@@ -36,6 +39,8 @@ DUCKYPAD_USAGE = 58
 
 STATUS_OK = 0
 STATUS_ERROR = 1
+STATUS_BUSY = 2
+FR_NO_FILE = 4
 
 OP_INFO = 0
 OP_READ_FILE = 11
@@ -169,6 +174,8 @@ class FakeFirmware:
         self.sd = FakeSdCard()
         self.walk: list[list[int]] | None = None
         self.status_override: dict[int, int] = {}
+        # opcode -> how many BUSY replies (command not run) come before the real one.
+        self.busy_replies: dict[int, int] = {}
         self.reply_length: dict[int, int] = {}
         self.resets: list[int] = []
         self.rtc: list[tuple[int, int]] = []
@@ -180,7 +187,7 @@ class FakeFirmware:
             OP_OPEN_WRITE: self._open_write,
             OP_WRITE_FILE: self._write_file,
             OP_CLOSE_FILE: self._close_file,
-            OP_DELETE_FILE: lambda p: self._status(self.sd.remove_file(_cstr(p, 3))),
+            OP_DELETE_FILE: self._delete_file,
             OP_CREATE_DIR: self._create_dir,
             OP_DELETE_DIR: lambda p: self._status(self.sd.remove_dir(_cstr(p, 3))),
             OP_SW_RESET: self._sw_reset,
@@ -192,6 +199,9 @@ class FakeFirmware:
     def handle(self, packet: Sequence[int]) -> list[int] | None:
         """Reply to one 64-byte request, or None when the firmware sends nothing."""
         opcode = packet[2]
+        if self.busy_replies.get(opcode, 0) > 0:
+            self.busy_replies[opcode] -= 1
+            return _pad([REPLY_BYTE0, 0, STATUS_BUSY])
         if opcode in self.status_override:
             reply: list[int] | None = _pad([REPLY_BYTE0, 0, self.status_override[opcode]])
         else:
@@ -210,7 +220,7 @@ class FakeFirmware:
 
     def _open_read(self, packet: Sequence[int]) -> list[int]:
         self._reading = self.sd.files.get(self.sd.norm(_cstr(packet, 3)))
-        return self._status(self._reading is not None)
+        return _pad([REPLY_BYTE0, 0, STATUS_OK if self._reading is not None else FR_NO_FILE])
 
     def _read_file(self, packet: Sequence[int]) -> list[int]:
         data = self._reading or b''
@@ -235,8 +245,16 @@ class FakeFirmware:
         self._writing = None
         return self._status(ok=True)
 
+    def _delete_file(self, packet: Sequence[int]) -> list[int]:
+        # The firmware ignores f_unlink's result: a missing file still answers OK.
+        self.sd.remove_file(_cstr(packet, 3))
+        return self._status(ok=True)
+
     def _create_dir(self, packet: Sequence[int]) -> list[int]:
-        self.sd.dirs.add(self.sd.norm(_cstr(packet, 3)))
+        path = self.sd.norm(_cstr(packet, 3))
+        if path in self.sd.dirs:
+            return self._status(ok=False)
+        self.sd.dirs.add(path)
         return self._status(ok=True)
 
     def _sw_reset(self, packet: Sequence[int]) -> None:
@@ -282,6 +300,10 @@ class FakeHidDevice:
 
     def read(self, max_length: int, timeout_ms: int = 0) -> list[int]:
         if not self._pending:
+            if timeout_ms > 0:
+                # hidapi returns an empty list when the timeout passes.
+                self._bus.log('read timeout')
+                return []
             raise FakeHidHangError('read with no reply pending')
         self._bus.log('read')
         return self._pending.pop(0)[:max_length]

@@ -13,22 +13,6 @@
   },
   "ops": [
     {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "local_dir": "profile_Alpha",
-      "source_parent": "<device>/profile_Alpha",
-      "source_path": "key1.dsb"
-    },
-    {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "local_dir": "profile_Alpha",
-      "source_parent": "<device>/profile_Alpha",
-      "source_path": "key1.txt"
-    },
-    {
       "action": "cpf",
       "destination_parent": "<device>/profile_Alpha",
       "destination_path": "key1.dsb",

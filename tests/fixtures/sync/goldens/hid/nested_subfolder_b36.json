@@ -1,26 +1,4 @@
 {
-  "device_calls": [
-    "open_path:fake-hid-path",
-    "close"
-  ],
-  "ops": [
-    {
-      "action": "mkdir",
-      "destination_parent": null,
-      "destination_path": null,
-      "hid_path": "/profile_Alpha/key_assets",
-      "local_dir": "profile_Alpha",
-      "source_parent": "<device>/profile_Alpha",
-      "source_path": "key_assets"
-    },
-    {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "hid_path": "/profile_Alpha/state.sps",
-      "local_dir": "profile_Alpha",
-      "source_parent": "<device>/profile_Alpha",
-      "source_path": "state.sps"
-    }
-  ]
+  "device_calls": [],
+  "ops": []
 }

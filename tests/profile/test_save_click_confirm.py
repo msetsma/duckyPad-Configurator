@@ -19,6 +19,7 @@ import device_backup
 import file_sync
 import load_notice
 import profile_delete_confirm
+from domain_errors import DeviceReplyError
 from hid_common import dp_type
 from profile_delete_confirm import ProfileChanges
 
@@ -202,3 +203,21 @@ def test_failed_device_backup_aborts_before_any_device_write(
     assert _snapshot(tmp_path / 'device') == DEVICE_TREE
     # The new backup of the edits stays.
     assert (tmp_path / 'backups' / 'b1' / 'profile_A' / 'key1.txt').read_bytes() == b'STRING new\n'
+
+
+@pytest.mark.parametrize('connection', CONNECTIONS)
+def test_device_error_stops_save_without_reboot_or_mirror(tmp_path: Path, connection: str) -> None:
+    """B9 (step 5): a rejected op shows the error; no eject, reboot or HID mirror refresh follows."""
+    gui = ConfirmGui(answer=True)
+    glue = _prepare(tmp_path, gui, connection, {'profile_New/key1.txt': KEY})
+
+    def failing_sync(plan: file_sync.SyncPlan, device: object, progress: object) -> None:
+        del plan, device, progress
+        gui.calls.append('sync')
+        raise DeviceReplyError('duckyPad reported an error')
+
+    vars(glue)['file_sync'] = SimpleNamespace(
+        plan_sync=file_sync.plan_sync, apply_sync=failing_sync, refresh_hid_mirror=gui.refresh_hid_mirror
+    )
+    glue.save_click()
+    assert gui.calls == ['ask', BACKING_UP, 'sync', 'status:Save failed', 'error:duckyPad reported an error']

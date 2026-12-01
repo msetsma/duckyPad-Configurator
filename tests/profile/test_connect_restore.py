@@ -24,6 +24,7 @@ from profile_support import TREES, make_setting
 
 import connect_state
 import load_notice
+from domain_errors import DeviceTimeoutError
 from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, dp_type
 
 
@@ -266,3 +267,17 @@ def test_folder_load_records_what_it_skipped(tmp_path: Path) -> None:
     vars(glue).update(messagebox=cancelled, dp_root_folder_display=cancelled)
     glue.connect_button_click()
     assert glue.skipped_on_load.report is report
+
+
+def test_device_error_shows_a_dialog_and_restores(tmp_path: Path) -> None:
+    """B9/B11 (step 5): a silent or failing device ends Connect with its error text, not a traceback."""
+    gui = FakeGui(scan=[DP20_INFO])
+
+    def silent_dump(hid_path: bytes, dump: str, backup: str, progress: object) -> bool:
+        del hid_path, dump, backup, progress
+        raise DeviceTimeoutError('duckyPad did not answer')
+
+    glue = _prepare(tmp_path, gui, dp20_dumpsd=SimpleNamespace(dump_sd=silent_dump))
+    glue.connect_button_click()
+    assert 'error:duckyPad did not answer' in gui.calls
+    _assert_restored(glue, gui)

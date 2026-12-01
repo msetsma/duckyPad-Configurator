@@ -19,6 +19,7 @@ from device.goldens import assert_golden, local_tree
 
 
 CACHED = bytes(range(100))
+OPEN_FOR_READING = 33
 SD_TREE = {
     'profile_info.txt': b'1 Main\n2 Second\n',
     'user_header.txt': b'DEFINE X 1\n',
@@ -64,8 +65,8 @@ def test_dump_sd_scenario(
     # Cache hit: key1.dsb is copied from the backup and never read over HID.
     assert tree['profile_1/key1.dsb'] == CACHED.hex()
     assert not any(bytes.fromhex(p)[3:].startswith(b'profile_1/key1.dsb') for p in hid_bus.writes())
-    # B15: user_header.txt is in the forced-fetch tuple but never fetched.
-    assert 'user_header.txt' not in tree
+    # B15 (fixed in step 5): the walk never covers root files, so user_header.txt is fetched by name.
+    assert tree['user_header.txt'] == SD_TREE['user_header.txt'].hex()
     assert tree['profile_info.txt'] == SD_TREE['profile_info.txt'].hex()
 
 
@@ -76,7 +77,41 @@ def test_dump_without_cache_reads_every_md5_file(hid_bus: FakeHidBus, dp20: Fake
     fetched = sorted(
         bytes(bytes.fromhex(p)[3:]).split(b'\0')[0].decode() for p in hid_bus.writes() if bytes.fromhex(p)[2] == 33
     )
-    assert fetched == ['/profile_info.txt', 'profile_1/key1.dsb', 'profile_1/key2.txt', 'profile_2/key1.txt']
+    assert fetched == [
+        '/profile_info.txt',
+        '/user_header.txt',
+        'profile_1/key1.dsb',
+        'profile_1/key2.txt',
+        'profile_2/key1.txt',
+    ]
+
+
+def test_card_without_user_header_skips_it(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
+    # B15: the open answers FR_NO_FILE (4); the dump goes on without the file.
+    dp20.sd.files.pop('user_header.txt')
+    assert _dump(tmp_path, tmp_path / 'b') is True
+    assert 'user_header.txt' not in local_tree(tmp_path / 'hid_dump')
+    assert hid_bus.transcript[-1] == 'close dp20'
+
+
+def test_user_header_open_error_raises(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
+    # Any other open failure (not 'no file' or 'no path') still stops the dump.
+    dp20.walk = [eot_record()]
+    original = dp20.handle
+    opens: list[int] = []
+
+    def fail_second_open(packet: list[int]) -> list[int] | None:
+        if packet[2] == OPEN_FOR_READING:
+            opens.append(1)
+            if len(opens) == 2:
+                return [4, 0, 1] + [0] * 61
+        return original(packet)
+
+    monkey = vars(dp20)
+    monkey['handle'] = fail_second_open
+    with pytest.raises(OSError, match='HID open file for read failed'):
+        _dump(tmp_path, tmp_path / 'b')
+    assert hid_bus.transcript[-1] == 'close dp20'
 
 
 def test_ack_is_resent_and_names_decode_latin1(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
@@ -89,14 +124,21 @@ def test_ack_is_resent_and_names_decode_latin1(hid_bus: FakeHidBus, dp20: FakeFi
     ]
     assert _dump(tmp_path, tmp_path / 'b') is True
     tree = local_tree(tmp_path / 'hid_dump')
-    assert tree == {'profile_\xe9/k\xe91.txt': b'abc'.hex(), 'profile_info.txt': SD_TREE['profile_info.txt'].hex()}
+    assert tree == {
+        'profile_\xe9/k\xe91.txt': b'abc'.hex(),
+        'profile_info.txt': SD_TREE['profile_info.txt'].hex(),
+        'user_header.txt': SD_TREE['user_header.txt'].hex(),
+    }
     assert [bytes.fromhex(p)[2] for p in hid_bus.writes()][:5] == [32] * 5
 
 
 def test_unknown_op_type_is_ignored(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
     dp20.walk = [[4, 9, 1, 2, 3] + [0] * 59, eot_record()]
     assert _dump(tmp_path, tmp_path / 'b') is True
-    assert local_tree(tmp_path / 'hid_dump') == {'profile_info.txt': SD_TREE['profile_info.txt'].hex()}
+    assert local_tree(tmp_path / 'hid_dump') == {
+        'profile_info.txt': SD_TREE['profile_info.txt'].hex(),
+        'user_header.txt': SD_TREE['user_header.txt'].hex(),
+    }
 
 
 def test_short_reply_returns_false_and_closes(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
@@ -105,29 +147,32 @@ def test_short_reply_returns_false_and_closes(hid_bus: FakeHidBus, dp20: FakeFir
     assert hid_bus.transcript[-1] == 'close dp20'
 
 
-def test_file_content_before_new_dir_crashes(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
-    # B49: current_dir is None until the first NEW_DIR record; the handle is leaked.
-    dp20.walk = [file_content_record('key1.txt', b'x'), eot_record()]
-    with pytest.raises(AttributeError, match='lstrip'):
+@pytest.mark.parametrize(
+    'record', [file_content_record('key1.txt', b'x'), file_md5_record('key1.txt', b'z' * 70)], ids=['content', 'md5']
+)
+def test_file_before_new_dir_raises(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path, record: list[int]) -> None:
+    # B49 (fixed in step 5): a file record before any NEW_DIR raises a clear error
+    # (it used to crash on None.lstrip or open 'None/key1.txt'); the handle is closed.
+    dp20.walk = [record, eot_record()]
+    with pytest.raises(OSError, match='SD walk sent a file before its folder'):
         _dump(tmp_path, tmp_path / 'b')
-    assert not any(e.startswith('close') for e in hid_bus.transcript)
-
-
-def test_md5_miss_before_new_dir_reads_none_path(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
-    # B49: the miss is queued as (None, name) and opened as 'None/key1.txt'.
-    dp20.walk = [file_md5_record('key1.txt', b'z' * 70), eot_record()]
-    dp20.sd.put('None/key1.txt', b'z' * 70)
-    with pytest.raises(AttributeError, match='lstrip'):
-        _dump(tmp_path, tmp_path / 'b')
-    opened = [bytes.fromhex(p)[3:16] for p in hid_bus.writes() if bytes.fromhex(p)[2] == 33]
-    assert opened == [b'None/key1.txt']
+    assert hid_bus.transcript[-1] == 'close dp20'
 
 
 def test_open_for_read_failure_raises(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
-    dp20.status_override[33] = 1
+    dp20.status_override[OPEN_FOR_READING] = 1
     with pytest.raises(OSError, match='HID open file for read failed'):
         _dump(tmp_path, tmp_path / 'b')
-    assert not any(e.startswith('close') for e in hid_bus.transcript)
+    # Step 5: the handle is closed when a read fails (it used to leak).
+    assert hid_bus.transcript[-1] == 'close dp20'
+
+
+def test_silent_device_during_walk_returns_false(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
+    # B11 (device part, fixed in step 5): the read times out instead of hanging.
+    dp20.walk = []
+    vars(dp20)['handle'] = lambda packet: None
+    assert _dump(tmp_path, tmp_path / 'b') is False
+    assert hid_bus.transcript[-2:] == ['read timeout', 'close dp20']
 
 
 def test_missing_nul_in_dir_name_raises(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:

@@ -1,14 +1,6 @@
 {
   "ops": [
     {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "local_dir": "",
-      "source_parent": "<device>",
-      "source_path": "profile_info.txt"
-    },
-    {
       "action": "cpf",
       "destination_parent": "<device>",
       "destination_path": "profile_info.txt",
@@ -17,14 +9,6 @@
       "source_path": "profile_info.txt"
     },
     {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "local_dir": "profile_BadInt",
-      "source_parent": "<device>/profile_BadInt",
-      "source_path": "config.txt"
-    },
-    {
       "action": "cpf",
       "destination_parent": "<device>/profile_BadInt",
       "destination_path": "config.txt",
@@ -39,14 +23,6 @@
       "local_dir": "profile_BadInt",
       "source_parent": "<backup>/profile_BadInt",
       "source_path": "key1.dsb"
-    },
-    {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "local_dir": "profile_CaseSens",
-      "source_parent": "<device>/profile_CaseSens",
-      "source_path": "config.txt"
     },
     {
       "action": "cpf",
@@ -65,14 +41,6 @@
       "source_path": "key1.dsb"
     },
     {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "local_dir": "profile_Negative",
-      "source_parent": "<device>/profile_Negative",
-      "source_path": "config.txt"
-    },
-    {
       "action": "cpf",
       "destination_parent": "<device>/profile_Negative",
       "destination_path": "config.txt",
@@ -87,14 +55,6 @@
       "local_dir": "profile_Negative",
       "source_parent": "<backup>/profile_Negative",
       "source_path": "key1.dsb"
-    },
-    {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "local_dir": "profile_NoLabelText",
-      "source_parent": "<device>/profile_NoLabelText",
-      "source_path": "config.txt"
     },
     {
       "action": "cpf",
@@ -129,27 +89,11 @@
       "source_path": "key3.dsb"
     },
     {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "local_dir": "profile_ShortColor",
-      "source_parent": "<device>/profile_ShortColor",
-      "source_path": "config.txt"
-    },
-    {
       "action": "cpf",
       "destination_parent": "<device>/profile_ShortColor",
       "destination_path": "config.txt",
       "local_dir": "profile_ShortColor",
       "source_parent": "<backup>/profile_ShortColor",
-      "source_path": "config.txt"
-    },
-    {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "local_dir": "profile_Spacing",
-      "source_parent": "<device>/profile_Spacing",
       "source_path": "config.txt"
     },
     {
@@ -177,14 +121,6 @@
       "source_path": "key2.dsb"
     },
     {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "local_dir": "profile_TooHigh",
-      "source_parent": "<device>/profile_TooHigh",
-      "source_path": "config.txt"
-    },
-    {
       "action": "cpf",
       "destination_parent": "<device>/profile_TooHigh",
       "destination_path": "config.txt",
@@ -201,14 +137,6 @@
       "source_path": "key3.dsb"
     },
     {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "local_dir": "profile_Wraps",
-      "source_parent": "<device>/profile_Wraps",
-      "source_path": "config.txt"
-    },
-    {
       "action": "cpf",
       "destination_parent": "<device>/profile_Wraps",
       "destination_path": "config.txt",
@@ -223,14 +151,6 @@
       "local_dir": "profile_Wraps",
       "source_parent": "<backup>/profile_Wraps",
       "source_path": "key3.dsb"
-    },
-    {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "local_dir": "profile_XWord",
-      "source_parent": "<device>/profile_XWord",
-      "source_path": "config.txt"
     },
     {
       "action": "cpf",

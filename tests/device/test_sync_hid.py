@@ -9,6 +9,7 @@ import file_sync
 from device.conftest import UiRecorder
 from device.fake_hid import FakeFirmware, FakeHidBus, FakeSdCard
 from device.goldens import assert_golden, normalize_path_packets, split_transactions
+from domain_errors import DeviceReplyError, DeviceTimeoutError
 
 
 DEVICE_TREE = {
@@ -61,14 +62,14 @@ def test_sync_scenario(hid_bus: FakeHidBus, tmp_path: Path, ui: UiRecorder) -> N
     assert result is None
     assert hid_bus.transcript[0] == 'open dp20'
     assert hid_bus.transcript[-1] == 'close dp20'
-    # One write then one read per request (replies are read but ignored, B9).
+    # One write then one read per request; every reply is OK here (B9 checks them).
     body = hid_bus.transcript[1:-1]
     assert body[1::2] == ['read'] * (len(body) // 2)
     groups = split_transactions(normalize_path_packets(hid_bus.writes()))
     assert_golden(
         'sync_hid_scenario',
         {
-            # Op order is deterministic per phase; order inside a phase comes from sets.
+            # The plan's op order is the same on every run (step 5).
             'opcode_sequence': [bytes.fromhex(g[0])[2] for g in groups],
             'transactions_sorted': sorted(groups),
             'ui_messages_sorted': sorted(m.replace('\\', '/') for m in ui.messages),
@@ -81,14 +82,26 @@ def test_sync_scenario(hid_bus: FakeHidBus, tmp_path: Path, ui: UiRecorder) -> N
     assert ui.updates == len(ui.messages)
 
 
-@pytest.mark.parametrize('status', [1, 2])
-def test_sync_ignores_error_replies(hid_bus: FakeHidBus, tmp_path: Path, status: int) -> None:
-    # B9: the device rejects every write op, yet the sync completes normally.
+@pytest.mark.parametrize('opcode', [14, 15, 16, 17, 18, 19])
+def test_sync_stops_at_the_first_error_reply(hid_bus: FakeHidBus, tmp_path: Path, opcode: int) -> None:
+    # B9 (fixed in step 5): an ERROR reply raises DeviceReplyError and stops the
+    # sync at that request; the handle is closed. (The real DELETE_FILE never
+    # fails, but any status other than OK is treated as an error.)
     fw, device, backup = _setup(hid_bus, tmp_path)
-    fw.status_override = dict.fromkeys((14, 15, 16, 17, 18, 19), status)
-    assert file_sync.duckypad_file_sync_hid(b'dp20', str(device), str(backup)) is None
-    assert fw.sd.files == FakeSdCard(DEVICE_TREE).files
+    fw.status_override[opcode] = 1
+    with pytest.raises(DeviceReplyError, match='status 1'):
+        file_sync.duckypad_file_sync_hid(b'dp20', str(device), str(backup))
     assert hid_bus.transcript[-1] == 'close dp20'
+    assert bytes.fromhex(hid_bus.writes()[-1])[2] == opcode
+
+
+def test_sync_silent_device_raises_timeout(hid_bus: FakeHidBus, tmp_path: Path) -> None:
+    # B11 (device part, fixed in step 5): no reply within the timeout raises instead of hanging.
+    fw, device, backup = _setup(hid_bus, tmp_path)
+    vars(fw)['handle'] = lambda packet: None
+    with pytest.raises(DeviceTimeoutError, match='did not answer within 5 s'):
+        file_sync.duckypad_file_sync_hid(b'dp20', str(device), str(backup))
+    assert hid_bus.transcript[-2:] == ['read timeout', 'close dp20']
 
 
 def test_sync_open_failure_propagates(hid_bus: FakeHidBus, tmp_path: Path) -> None:
@@ -97,12 +110,12 @@ def test_sync_open_failure_propagates(hid_bus: FakeHidBus, tmp_path: Path) -> No
         file_sync.duckypad_file_sync_hid(b'unplugged', str(device), str(backup))
 
 
-def test_sync_path_too_long_leaks_handle(hid_bus: FakeHidBus, tmp_path: Path) -> None:
-    # No try/finally: an OSError mid-sync leaves the device open.
+def test_sync_path_too_long_closes_handle(hid_bus: FakeHidBus, tmp_path: Path) -> None:
+    # Step 5: an OSError mid-sync still closes the device (it used to leak).
     fw, device, backup = _setup(hid_bus, tmp_path)
     long_name = 'profile_' + 'x' * 50
     write_tree(backup, {f'{long_name}/key1.txt': b'a'})
     fw.sd = FakeSdCard()
     with pytest.raises(OSError, match='HID file path too long'):
         file_sync.duckypad_file_sync_hid(b'dp20', str(device), str(backup))
-    assert not any(e.startswith('close') for e in hid_bus.transcript)
+    assert hid_bus.transcript[-1] == 'close dp20'

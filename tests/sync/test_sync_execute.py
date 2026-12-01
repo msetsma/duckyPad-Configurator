@@ -57,22 +57,22 @@ def test_msc_sync_is_idempotent_for_whitelisted_files(case: str, tmp_path: Path)
     paths = copy_case(case, tmp_path)
     _sync(paths, 'usbmsc')
     ops = sync_plan.get_file_sync_ops(str(paths.device), str(paths.backup))
-    # B36: a nested folder new in a kept profile is re-planned as mkdir on every save.
+    # B36 (fixed in step 5): a nested folder is never planned, so nothing is left over.
     leftovers = {(op.action, op.source_path) for op in ops}
-    assert leftovers <= {('mkdir', 'key_assets'), ('rmf', 'state.sps')}
+    assert leftovers <= {('rmf', 'state.sps')}
 
 
 @pytest.mark.parametrize('connection', ['usbmsc', 'local_dir'])
-def test_msc_sync_cpf_of_folder_raises(connection: str, tmp_path: Path) -> None:
-    """New profile folder with a subfolder: the subfolder is planned as `cpf`.
+def test_msc_sync_skips_subfolder_of_a_new_profile(connection: str, tmp_path: Path) -> None:
+    """New profile folder with a subfolder: its files are copied, the subfolder is skipped.
 
-    shutil.copy on a folder raises (IsADirectoryError on POSIX, PermissionError on
-    Windows); the sync stops part-way.
+    B36 (fixed in step 5): the plan used to emit a ``cpf`` of the subfolder,
+    which raised (IsADirectoryError on POSIX, PermissionError on Windows) part-way.
     """
     paths = copy_case('new_profile_with_subfolder', tmp_path)
-    with pytest.raises(OSError, match='key_assets'):
-        _sync(paths, connection)
-    assert (paths.device / 'profile_Gamma').is_dir()
+    _sync(paths, connection)
+    gamma = sorted(p.relative_to(paths.device).as_posix() for p in (paths.device / 'profile_Gamma').rglob('*'))
+    assert gamma == ['profile_Gamma/config.txt']
 
 
 def test_msc_sync_file_vs_dir_raises_without_changes(tmp_path: Path) -> None:

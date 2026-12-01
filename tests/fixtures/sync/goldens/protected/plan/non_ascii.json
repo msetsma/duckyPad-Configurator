@@ -1,14 +1,6 @@
 {
   "ops": [
     {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "local_dir": "profile_Ascii",
-      "source_parent": "<device>/profile_Ascii",
-      "source_path": "config.txt"
-    },
-    {
       "action": "cpf",
       "destination_parent": "<device>/profile_Ascii",
       "destination_path": "config.txt",
@@ -23,14 +15,6 @@
       "local_dir": "profile_Ascii",
       "source_parent": "<backup>/profile_Ascii",
       "source_path": "key2.dsb"
-    },
-    {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "local_dir": "profile_Caf\u00e9",
-      "source_parent": "<device>/profile_Caf\u00e9",
-      "source_path": "config.txt"
     },
     {
       "action": "cpf",
@@ -55,14 +39,6 @@
       "local_dir": "profile_Caf\u00e9",
       "source_parent": "<backup>/profile_Caf\u00e9",
       "source_path": "key2.dsb"
-    },
-    {
-      "action": "rmf",
-      "destination_parent": null,
-      "destination_path": null,
-      "local_dir": "profile_\u65e5\u672c",
-      "source_parent": "<device>/profile_\u65e5\u672c",
-      "source_path": "config.txt"
     },
     {
       "action": "cpf",
