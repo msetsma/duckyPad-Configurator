@@ -143,14 +143,19 @@ def test_free_path_skips_taken_names(tmp_path: Path) -> None:
 def test_free_path_gives_the_plain_path_when_every_name_is_taken(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Past MAX_NAME_TRIES the plain (taken) path comes back; the backup then fails and never merges into it."""
     new_backup = str(tmp_path / 'b1')
     monkeypatch.setattr(device_backup, 'MAX_NAME_TRIES', 2)
     for name in ('b1_device_before_save', 'b1_2_device_before_save', 'b1_3_device_before_save'):
         (tmp_path / name).mkdir()
+    _write(tmp_path / 'b1_device_before_save', {'older.txt': b'x'})
     free = device_backup.free_device_backup_path(new_backup)
     assert free == new_backup + '_device_before_save'
+    device_root = tmp_path / 'device'
+    _write(device_root, PROFILE_TREE)
     with pytest.raises(DeviceBackupError):
-        device_backup.back_up_device_tree(str(tmp_path / 'b1'), free)
+        device_backup.back_up_device_tree(str(device_root), free)
+    assert _snapshot(Path(free)) == {'older.txt': b'x'}
 
 
 def test_name_reuses_the_backup_naming() -> None:

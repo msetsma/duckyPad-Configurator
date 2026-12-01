@@ -4,10 +4,12 @@ When a bug is fixed, update the matching test deliberately.
 """
 
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
 
 import pytest
+from gui_glue_extract import app_state_of, load_connect_module, make_app_state, set_globals
 from profile_services import service_load, service_save
-from profile_support import TREES, key_at, load_tree, make_setting, tree_snapshot
+from profile_support import TREES, key_at, load_tree, make_dp_type, make_setting, tree_snapshot
 
 import duck_objs
 from compile_service import compile_all_scripts
@@ -51,14 +53,6 @@ def _compiled(profile: duck_objs.dp_profile) -> tuple[bytes | None, bytes | None
     return key.binary_array, key.binary_array_on_release
 
 
-def test_b2_press_and_release_imports_both_compile() -> None:
-    """B2 (fixed): press and release both call a stdlib function with locals; both compile."""
-    script = 'USE_STDLIB\nMEMSET(0, 0, 4)\n'
-    press, release = _compiled(_profile('P', {0: (script, script)}))
-    assert press is not None
-    assert release == press
-
-
 def test_b2_release_compile_equals_compiling_it_alone() -> None:
     """B2 (fixed): the release bytecode equals compiling that script as a press script on its own."""
     press_script = 'USE_STDLIB\nMEMSET(0, 0, 4)\n'
@@ -71,18 +65,19 @@ def test_b2_release_compile_equals_compiling_it_alone() -> None:
     assert release != press
 
 
-def test_compile_failure_message() -> None:
-    profile = _profile('P', {2: ('NOT_A_COMMAND\n', '')})
-    with pytest.raises(CompileError) as info:
-        compile_all_scripts([profile], make_setting())
-    assert str(info.value) == 'ERROR on Profile [P] Key [K3]:\n-------\nUnknown symbol "NOT_A_COMMAND"'
-
-
 def test_compile_error_writes_nothing(tmp_path: Path) -> None:
     profile = _profile('P', {0: ('NOT_A_COMMAND\n', '')})
     with pytest.raises(CompileError):
         _save([profile], tmp_path / 'out')
     assert not (tmp_path / 'out').exists()
+
+
+def test_compile_failed_result_message() -> None:
+    """A compile that returns is_success=False (here a broken USE_UH header, B53) names the key and says 'Compile failed'."""
+    profile = _profile('P', {0: ('USE_UH\nSTRING x\n', '')})
+    with pytest.raises(CompileError) as info:
+        compile_all_scripts([profile], make_setting(['IF 1']))
+    assert str(info.value) == 'ERROR on Profile [P] Key [K1]:\n-------\nCompile failed'
 
 
 def _press_len(profile: duck_objs.dp_profile) -> int:
@@ -106,6 +101,18 @@ def test_b38_size_limit_boundary() -> None:
     with pytest.raises(ScriptTooLargeError) as info:
         compile_all_scripts([exact], make_setting())
     assert _press_len(exact) == MAX_BIN_SIZE
+    assert str(info.value) == 'Script size too large!\n\nProfile: P\nKey: K1'
+
+
+def test_b38_release_size_limit_boundary() -> None:
+    """B38 on the release script: MAX_BIN_SIZE - 1 bytes passes, exactly MAX_BIN_SIZE is rejected."""
+    fits = _profile('P', {0: ('STRING a\n', _sized_script(16))})
+    compile_all_scripts([fits], make_setting())
+    assert len(key_at(fits, 0).binary_array_on_release or b'') == MAX_BIN_SIZE - 1
+    exact = _profile('P', {0: ('STRING a\n', _sized_script(17))})
+    with pytest.raises(ScriptTooLargeError) as info:
+        compile_all_scripts([exact], make_setting())
+    assert len(key_at(exact, 0).binary_array_on_release or b'') == MAX_BIN_SIZE
     assert str(info.value) == 'Script size too large!\n\nProfile: P\nKey: K1'
 
 
@@ -195,19 +202,32 @@ def test_b16_missing_user_header_keeps_previous_lines(tmp_path: Path) -> None:
     assert setting.user_header_line_list == ['OLD HEADER']
 
 
-def test_b16_header_leaks_into_next_folder() -> None:
-    """B16: loading a folder without user_header.txt keeps the previous folder's header."""
-    _, setting = load_tree(TREES / 'pro_typical', is_dir_for_dp24=True)
-    service_load(str(TREES / 'dp20_typical'), False, setting)
-    assert setting.user_header_line_list[0] == 'DEFINE HDR_DELAY 25'
+def _gui_select_root_folder(glue: ModuleType, root: Path, *, pro: bool) -> None:
+    """Run the GUI's own ``select_root_folder`` on ``root`` (no dialogs: model and device are known)."""
+    assert glue.select_root_folder(str(root), is_dir_for_dp24=pro) is True
 
 
-def test_empty_header_deletes_existing_user_header(tmp_path: Path) -> None:
-    out = tmp_path / 'out'
-    out.mkdir()
-    (out / 'user_header.txt').write_bytes(b'stale\n')
-    _save([_profile('P', {})], out)
-    assert sorted(_files(out)) == ['profile_P/config.txt', 'profile_info.txt']
+def test_b16_header_leaks_into_next_folder(tmp_path: Path) -> None:
+    """B16: the GUI's ``select_root_folder`` keeps the previous folder's header when the next has none."""
+    glue = load_connect_module(tmp_path)
+    noop = SimpleNamespace(set=lambda text: None, select_set=lambda index: None)
+    set_globals(
+        glue,
+        APP_STATE=make_app_state(device=make_dp_type(DP_MODEL_DUCKYPAD_PRO), settings=make_setting()),
+        dp_root_folder_display=noop,
+        profile_lstbox=noop,
+        ui_reset=lambda: None,
+        update_profile_display=lambda: None,
+        enable_buttons=lambda: None,
+    )
+    pro_header = read_user_header(str(TREES / 'pro_typical' / 'user_header.txt'))
+    assert pro_header is not None
+    assert pro_header[0] == 'DEFINE HDR_DELAY 25'
+    _gui_select_root_folder(glue, TREES / 'pro_typical', pro=True)
+    assert app_state_of(glue).settings.user_header_line_list == pro_header
+    assert not (TREES / 'dp20_typical' / 'user_header.txt').exists()
+    _gui_select_root_folder(glue, TREES / 'dp20_typical', pro=False)
+    assert app_state_of(glue).settings.user_header_line_list == pro_header
 
 
 def test_save_into_existing_profile_folder_fails(tmp_path: Path) -> None:

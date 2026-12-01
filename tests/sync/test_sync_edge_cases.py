@@ -100,7 +100,9 @@ def test_non_whitelisted_change_in_kept_profile_is_ignored(tmp_path: Path) -> No
 
 
 def test_execute_msc_copy_overwrites_and_deletes(tmp_path: Path) -> None:
-    device = _write_tree(tmp_path / 'device', {'key1.txt': b'old', 'gone.txt': b'x', 'old_dir/a/b.txt': b'x'})
+    device = _write_tree(
+        tmp_path / 'device', {'key1.txt': b'old', 'gone.txt': b'x', 'old_dir/a/b.txt': b'x', 'kept/k.txt': b'k'}
+    )
     backup = _write_tree(tmp_path / 'backup', {'key1.txt': b'new'})
     ops = [
         _op('cpf', backup, 'key1.txt', device),
@@ -108,11 +110,12 @@ def test_execute_msc_copy_overwrites_and_deletes(tmp_path: Path) -> None:
         _op('rmf', device, 'never_existed.txt'),  # delete_path ignores a missing path
         _op('rmdir', device, 'old_dir'),  # non-empty folder removed recursively
         _op('mkdir', device, 'p/q'),  # parents=True
+        _op('mkdir', device, 'kept'),  # exist_ok=True: an existing folder and its files stay
         _op('bogus', device, 'key1.txt'),  # unknown action does nothing
     ]
     sync_exec.apply_ops_msc(ops)
     found = sorted(p.relative_to(device).as_posix() for p in device.rglob('*'))
-    assert found == ['key1.txt', 'p', 'p/q']
+    assert found == ['kept', 'kept/k.txt', 'key1.txt', 'p', 'p/q']
     assert (device / 'key1.txt').read_bytes() == b'new'
     assert (backup / 'key1.txt').read_bytes() == b'new'
 

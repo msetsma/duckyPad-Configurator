@@ -1,6 +1,8 @@
 """Export (save all to temp_dir, zip the selection) and import of profile zips.
 
-Goldens: tests/fixtures/profile/goldens/export/<tree>.json.
+Goldens: tests/fixtures/profile/goldens/export/<tree>.json. Hand-built import
+archives (errors, a bare ``profile`` folder, Pro key numbering) are pinned by
+``IMPORT_ARCHIVES`` in ``test_profile_scenarios.py``.
 """
 
 import zipfile
@@ -13,14 +15,11 @@ from profile_support import (
     TREES,
     check_golden,
     file_entry,
-    key_at,
     load_tree,
     make_setting,
     model_snapshot,
     tree_snapshot,
 )
-
-from domain_errors import ProfileImportError
 
 
 # Tree -> profile indices selected in the export dialog (out-of-range ones are skipped).
@@ -56,39 +55,3 @@ def _export(tree: str, tmp_path: Path) -> dict[str, object]:
 @pytest.mark.parametrize('tree', sorted(EXPORT_SELECTIONS))
 def test_export_and_reimport_match_golden(tree: str, tmp_path: Path) -> None:
     check_golden(f'export/{tree}.json', _export(tree, tmp_path))
-
-
-def _write_zip(path: Path, members: dict[str, str]) -> Path:
-    with zipfile.ZipFile(path, 'w') as zf:
-        for name, text in members.items():
-            zf.writestr(name, text)
-    return path
-
-
-def test_import_without_profile_folder_fails(tmp_path: Path) -> None:
-    archive = _write_zip(tmp_path / 'x.zip', {'other/config.txt': 'z1 A\n'})
-    with pytest.raises(ProfileImportError) as info:
-        service_import(str(archive), str(tmp_path / 'temp'))
-    assert str(info.value) == 'Import Failed:\n\nProfile not found'
-
-
-def test_import_too_many_members_fails(tmp_path: Path) -> None:
-    archive = _write_zip(tmp_path / 'x.zip', {f'profile_A/f{i}.txt': '' for i in range(257)})
-    with pytest.raises(ProfileImportError) as info:
-        service_import(str(archive), str(tmp_path / 'temp'))
-    assert str(info.value) == 'Import Failed:\n\nToo many files in zip archive'
-
-
-def test_import_bare_profile_folder_is_named_profile(tmp_path: Path) -> None:
-    """A folder named exactly 'profile' imports with name 'profile' (never 'Invalid Profile')."""
-    archive = _write_zip(tmp_path / 'x.zip', {'profile/config.txt': 'z1 A\n', 'profile/key1.txt': 'STRING a\n'})
-    profile = service_import(str(archive), str(tmp_path / 'temp'))
-    assert profile.name == 'profile'
-    assert key_at(profile, 0).script == 'STRING a\n'
-
-
-def test_import_reads_pro_layout(tmp_path: Path) -> None:
-    """Import assumes Pro numbering: key4 stays in slot 3 even for a 2020-made folder."""
-    archive = _write_zip(tmp_path / 'x.zip', {'profile_X/config.txt': 'z4 Four\n', 'profile_X/key4.txt': 'STRING 4\n'})
-    profile = service_import(str(archive), str(tmp_path / 'temp'))
-    assert [i for i, k in enumerate(profile.keylist) if k is not None] == [3]

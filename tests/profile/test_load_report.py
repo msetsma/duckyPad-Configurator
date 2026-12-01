@@ -162,6 +162,21 @@ def test_unrecognized_names_at_root_and_in_profiles() -> None:
     )
 
 
+def test_sub_folder_does_not_end_the_profile_scan(tmp_path: Path) -> None:
+    """A sub-folder that sorts before later files is skipped; the files after it are still protected."""
+    root = _write(
+        tmp_path,
+        {
+            'profile_info.txt': '1 P\n',
+            'profile_P/config.txt': 'z1 A\n',
+            'profile_P/key1.txt': '',
+            'profile_P/a_dir/x.txt': '',
+            'profile_P/key7.txt': '',
+        },
+    )
+    assert _report(root).protected_paths == frozenset({'profile_P/key7.txt'})
+
+
 def test_2020_tree_keys_dropped_by_the_layout_conversion_are_kept(tmp_path: Path) -> None:
     """A 2020 tree's key 16 has no Pro slot: it is not in the model, so its files are protected."""
     root = _write(
@@ -214,6 +229,37 @@ def test_notice_truncates_long_lists_with_a_count() -> None:
     assert '- profile_0 (profile folder not loaded)\n- profile_1 (profile folder not loaded)\n...and 3 more' in text
     assert '- profile_info.txt line 1: x\n\nBackups' in text
     assert 'profile_2' not in text
+
+
+def test_notice_lists_lost_lines() -> None:
+    report = LoadReport(lost_lines=(LostLine('profile_info.txt', 1, 'x'), LostLine('config.txt', 2, 'y')))
+    assert load_notice.skipped_notice_text(report) == (
+        'These lines could not be read. Save rewrites config.txt and profile_info.txt, '
+        'so they will not be written back:\n'
+        '- profile_info.txt line 1: x\n'
+        '- config.txt line 2: y\n'
+        '\n'
+        'Backups made by Save hold only what was loaded.'
+    )
+
+
+@pytest.mark.parametrize(('count', 'limit', 'folded'), [(2, 2, ''), (3, 2, '1'), (12, None, ''), (13, None, '1')])
+def test_notice_folds_only_past_the_limit(count: int, limit: int | None, folded: str) -> None:
+    """Exactly ``limit`` entries fold nothing, one more folds as '...and 1 more'; the default limit is 12."""
+    report = LoadReport(skipped=tuple(SkippedPath(f'profile_{n}', SkipReason.UNLISTED_PROFILE) for n in range(count)))
+    text = load_notice.skipped_notice_text(report) if limit is None else load_notice.skipped_notice_text(report, limit)
+    assert ('more' in text) is bool(folded)
+    if folded:
+        assert f'\n...and {folded} more\n' in text
+
+
+def test_notice_title() -> None:
+    assert load_notice.NOTICE_TITLE == 'Some files were not loaded'
+
+
+def test_notice_names_the_reason_for_unrecognized_files() -> None:
+    text = load_notice.skipped_notice_text(_report(TREES / 'skipped_items'), limit=100)
+    assert '\n- profile_Main/keyboard.txt (not a file this app reads)\n' in text
 
 
 def test_notice_empty_for_empty_report() -> None:

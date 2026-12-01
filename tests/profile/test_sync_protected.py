@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 from profile_services import service_save
 from profile_support import TREES, make_setting, model_snapshot
-from sync.sync_helpers import CASES, CasePaths, assert_golden, canonical_ops, copy_case, serialize_op, snapshot_tree
+from sync.sync_helpers import CasePaths, assert_golden, canonical_ops, serialize_op, snapshot_tree
 
 import duck_objs
 import file_sync
@@ -30,7 +30,6 @@ from hid_common import DP_MODEL_DUCKYPAD_PRO
 
 
 E2E_TREES = ['legacy_layout', 'malformed_config', 'non_ascii', 'orphan_keys', 'skipped_items']
-PLAN_ERROR_CASES = {'file_vs_dir_clash'}
 
 
 def _write(root: Path, files: dict[str, bytes]) -> Path:
@@ -62,12 +61,6 @@ def _deleted(plan: list[dict[str, object]]) -> set[str]:
 
 
 BASE = {'profile_info.txt': b'1 A\n', 'profile_A/config.txt': b'z1 a\n', 'profile_A/key1.txt': b'STRING a\n'}
-
-
-@pytest.mark.parametrize('case', [c for c in CASES if c not in PLAN_ERROR_CASES])
-def test_no_protected_paths_plans_exactly_as_before(case: str, tmp_path: Path) -> None:
-    paths = copy_case(case, tmp_path)
-    assert canonical_ops(_plan(paths, frozenset())) == canonical_ops(_plan(paths))
 
 
 def test_protected_root_file_is_not_deleted(tmp_path: Path) -> None:

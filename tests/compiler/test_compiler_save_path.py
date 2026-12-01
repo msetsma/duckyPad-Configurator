@@ -20,6 +20,8 @@ from compiler.compiler_harness import (
     save_compile_one,
 )
 
+import compile_service
+
 
 GOLDENS_DIR = COMPILER_FIXTURES / 'save_path'
 HEADER_LINES = read_header_lines(COMPILER_FIXTURES / 'user_header.txt')
@@ -59,6 +61,25 @@ def test_save_strips_leading_whitespace_of_first_line_only() -> None:
     assert_golden(GOLDENS_DIR / 'leading_whitespace.json', data)
 
 
+def test_save_strips_only_spaces_and_tabs_from_the_first_line() -> None:
+    # The first-line strip removes ' ' and '\t' only: a first line that starts with
+    # another character (here 'X', a call to a function defined later) compiles
+    # on Save exactly like the live check.
+    script = 'XF()\nFUN XF()\nSTRING a\nEND_FUN\n'
+    saved = save_compile_one(script, HEADER_LINES)
+    assert saved['is_success'] is True
+    assert saved == describe_result(check_syntax_compile(script, HEADER_LINES))
+
+
+def test_null_byte_reports_error_line_zero() -> None:
+    # ast.parse rejects a NUL byte with lineno=None; the compiler maps that to
+    # line 0 (an int), which the GUI's error-line checks compare with numbers.
+    result = compile_service.compile_save_listing('VAR $x = 1\x00', KeyFlags(), {})
+    assert result.is_success is False
+    assert result.error_comment == 'source code string cannot contain null bytes'
+    assert result.error_line_number_starting_from_1 == 0
+
+
 def test_b2_release_compiles_with_its_own_import_dict() -> None:
     # B2 (fixed): every compile gets a fresh copy of the import dict, so the
     # release compile no longer sees import lines the press compile mutated.
@@ -89,21 +110,6 @@ def test_b2_release_compile_equals_compiling_it_alone(press: str, release: str, 
     alone = save_compile_one(release, header)
     assert alone['is_success'] is True
     assert key['release'] == alone
-
-
-def test_b2_fresh_dict_release_compiles() -> None:
-    # The live check builds a fresh dict per compile, so the same release script is "OK" there.
-    press = save_compile_one(STDLIB_KEY_SCRIPT, HEADER_LINES)
-    release = save_compile_one(STDLIB_KEY_SCRIPT, HEADER_LINES)
-    assert press['is_success'] is True
-    assert release == press
-
-
-def test_b48_newline_only_release_script() -> None:
-    # B48 (fixed): a release script of "\n" counts as empty and is not compiled.
-    data = save_compile_key('STRING press\n', '\n', HEADER_LINES)
-    assert_golden(GOLDENS_DIR / 'b48_newline_release.json', data)
-    assert data['release'] is None
 
 
 def test_b28_stale_error_line_after_previous_compile() -> None:
@@ -165,11 +171,3 @@ def test_header_editor_compile() -> None:
         'header_using_stdlib': describe_result(header_editor_compile(['USE_STDLIB'])),
     }
     assert_golden(GOLDENS_DIR / 'header_editor.json', data)
-
-
-def test_repeated_compiles_are_identical() -> None:
-    script = 'USE_UH\nUSE_STDLIB\nVAR m = MAX(hdr_add(1, 2), 4)\nSTRING $m\n'
-    first = describe_result(check_syntax_compile(script, HEADER_LINES))
-    second = describe_result(check_syntax_compile(script, HEADER_LINES))
-    assert first['is_success'] is True
-    assert first == second

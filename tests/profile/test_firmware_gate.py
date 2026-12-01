@@ -109,12 +109,17 @@ def test_cancel_opens_nothing(tmp_path: Path, version: str) -> None:
     assert gui.app_update_clicks == 0
 
 
-@pytest.mark.parametrize('version', ['3.0.0', '3.9.0', '3.10.0'])
-def test_supported_firmware_passes_without_a_dialog(tmp_path: Path, version: str) -> None:
+def test_supported_firmware_passes_without_a_dialog(tmp_path: Path) -> None:
+    """The window edges live in ``fw_window`` (tests/ui); the glue only branches on OK.
+
+    ``dpp_is_fw_compatible`` also refreshes the firmware update label.
+    """
     gui = FakeFirmwareGui()
     glue = _load(tmp_path, gui)
-    assert glue.is_dp_fw_valid(_info(DP_MODEL_DUCKYPAD_PRO, version)) == 0
-    assert glue.dpp_is_fw_compatible(_info(DP_MODEL_DUCKYPAD_PRO, version)) is True
+    assert glue.is_dp_fw_valid(_info(DP_MODEL_DUCKYPAD_PRO, '3.9.0')) == 0
+    assert gui.label_config == {}
+    assert glue.dpp_is_fw_compatible(_info(DP_MODEL_DUCKYPAD_PRO, '3.9.0')) is True
+    assert gui.label_config['text'] == 'Firmware (3.9.0): Up to date'
     assert gui.asked == []
 
 

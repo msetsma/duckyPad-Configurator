@@ -30,9 +30,13 @@ def test_linux_text_is_unchanged() -> None:
 
 
 def test_windows_text_offers_a_local_folder() -> None:
-    text = connect_prompts.scan_failed_text('win32')
-    assert text.endswith('Click OK to select a folder manually.')
-    assert 'Try another USB port' in text
+    assert connect_prompts.scan_failed_text('win32') == (
+        "duckyPad detected, but I couldn't talk to it!\n\n"
+        '* Close other apps using duckyPad\n\n'
+        '* Unplug and replug it\n\n'
+        '* Try another USB port\n\n'
+        'Click OK to select a folder manually.'
+    )
 
 
 def test_other_platforms_share_the_windows_text() -> None:

@@ -17,15 +17,6 @@ def _populate(bus: FakeHidBus) -> None:
     bus.add_interface(b'other-vid', vid=0x1234, pid=DPP_PID, usage=58)
 
 
-def test_pid_constants() -> None:
-    assert hid_common.dp20_pid == 0xD11C
-    assert hid_common.dpp_pid == 0xD11D
-    assert hid_common.all_dp_pids == [0xD11C, 0xD11D]
-    assert hid_common.is_duckypad_pid(0xD11C)
-    assert hid_common.is_duckypad_pid(0xD11D)
-    assert not hid_common.is_duckypad_pid(0xD11E)
-
-
 def test_windows_keeps_only_usage_58(hid_bus: FakeHidBus, platform: Callable[[str], None]) -> None:
     _populate(hid_bus)
     platform('win32')

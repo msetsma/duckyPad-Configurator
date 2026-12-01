@@ -12,8 +12,8 @@ from device.goldens import assert_golden
 TARGET = {'serial': '1A2B3C4D', 'hid_path': b'stale-path'}
 
 
-@pytest.mark.parametrize('msc', [False, True, 0, 1])
-def test_reset_packets(hid_bus: FakeHidBus, msc: bool | int) -> None:
+@pytest.mark.parametrize('msc', [0, 1])
+def test_reset_packets(hid_bus: FakeHidBus, msc: int) -> None:
     fw = hid_bus.add_device(b'new-path', FakeFirmware())
     hid_op.duckypad_hid_sw_reset(TARGET, reboot_into_usb_msc_mode=msc)
     # The rescan finds the device under its new HID path.

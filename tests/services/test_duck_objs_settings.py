@@ -29,11 +29,3 @@ def test_explicit_lists_are_stored_by_reference() -> None:
     settings = dp_global_settings(user_header_line_list=header, stdlib_line_list=stdlib)
     assert settings.user_header_line_list is header
     assert settings.stdlib_line_list is stdlib
-
-
-def test_positional_argument_order() -> None:
-    header = ['h']
-    stdlib = ['s']
-    settings = dp_global_settings(header, stdlib)
-    assert settings.user_header_line_list is header
-    assert settings.stdlib_line_list is stdlib

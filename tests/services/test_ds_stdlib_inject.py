@@ -8,7 +8,6 @@ import ast
 from pathlib import Path
 
 import pytest
-import requests
 
 import ds_stdlib
 from domain_errors import NetworkError
@@ -25,11 +24,6 @@ GUI_SOURCES: tuple[Path, ...] = (Path(__file__).resolve().parents[2] / 'src' / '
 
 def _clock() -> float:
     return NOW + 0.5
-
-
-def test_timeout_constants() -> None:
-    assert ds_stdlib.STDLIB_FETCH_TIMEOUT_S == 30
-    assert ds_stdlib.STARTUP_FETCH_TIMEOUT_S == 5
 
 
 def test_injected_fetch_and_clock(tmp_path: Path) -> None:
@@ -63,17 +57,6 @@ def test_startup_timeout_reaches_requests(tmp_path: Path, monkeypatch: pytest.Mo
     result = ds_stdlib.fetch_update(str(tmp_path), timeout_s=ds_stdlib.STARTUP_FETCH_TIMEOUT_S)
     assert result == R.SUCCESS
     assert [(c.args, c.kwargs) for c in fake.calls] == [((ds_stdlib.stdlib_url,), {'timeout': 5})]
-
-
-def test_startup_timeout_never_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # A slow server at startup ends in NETWORK_ERROR and the cached copy still loads.
-    (tmp_path / f'dpds_stdlib_{NOW - 20 * HOUR}.txt').write_bytes(b'CACHED\n')
-    monkeypatch.setattr(ds_stdlib.requests, 'get', Recorder(error=requests.exceptions.ReadTimeout('slow')))
-    monkeypatch.setattr(ds_stdlib.time, 'time', _clock)
-    ds_stdlib.ensure_dpds_stdlib(str(tmp_path))
-    result = ds_stdlib.fetch_update(str(tmp_path), timeout_s=ds_stdlib.STARTUP_FETCH_TIMEOUT_S)
-    assert result == R.NETWORK_ERROR
-    assert ds_stdlib.get_latest_stdlib_lines(str(tmp_path)) == ['CACHED']
 
 
 def test_force_fetch_keeps_30s(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

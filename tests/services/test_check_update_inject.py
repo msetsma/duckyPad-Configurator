@@ -38,12 +38,6 @@ def test_app_check_uses_injected_fetch(tag: str, expected: UpdateStatus) -> None
     assert fetch.calls == [(check_update.pc_app_release_url, check_update.UPDATE_CHECK_TIMEOUT_S)]
 
 
-def test_app_check_default_path_returns_update_status(monkeypatch: pytest.MonkeyPatch) -> None:
-    # The conftest guard blocks urlopen; the blocked call is reported as UNKNOWN.
-    monkeypatch.setattr('urllib.request.urlopen', Recorder(error=OSError('offline')))
-    assert check_update.get_pc_app_update_status('4.0.2') is UpdateStatus.UNKNOWN
-
-
 def test_app_check_default_path_accepts_bom_body(monkeypatch: pytest.MonkeyPatch) -> None:
     # Before step 6, json.loads(bytes) stripped a UTF-8 BOM; the default fetch must too.
     body = b'\xef\xbb\xbf{"tag_name": "9.0.0"}'

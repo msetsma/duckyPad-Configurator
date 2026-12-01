@@ -14,7 +14,7 @@ through an earlier fold (`0 - 7`); a literal `-7` is `PUSH 7; USUB` and is not f
 import pytest
 from compiler.compiler_harness import save_compile_one
 
-from dsvm_common import OP_MOD
+from dsvm_common import OP_ADD, OP_MOD
 
 
 # (dividend, divisor, C-style remainder)
@@ -56,12 +56,15 @@ def test_constant_modulo_folds_to_c_style_value(a: int, b: int, expected: int) -
     assert MOD_HEX not in folded
 
 
-@pytest.mark.parametrize(('a', 'b'), [(a, b) for a, b, _ in CASES])
-def test_runtime_modulo_path_uses_mod_opcode(a: int, b: int) -> None:
-    runtime = _dsb_hex(f'VAR a = {_expr(a)}\nVAR x = a % {_expr(b)}\n')
-    folded = _dsb_hex(f'VAR a = {_expr(a)}\nVAR x = {_expr(a)} % {_expr(b)}\n')
-    assert MOD_HEX in runtime
-    assert runtime != folded
+def test_runtime_modulo_path_uses_mod_opcode() -> None:
+    """`a % 3` through a variable is never folded: it compiles like `a + 3` with MOD in ADD's place.
+
+    The operands do not matter (only a constant left side folds), so one case is enough.
+    """
+    runtime = bytes.fromhex(_dsb_hex('VAR a = 7\nVAR x = a % 3\n'))
+    added = bytes.fromhex(_dsb_hex('VAR a = 7\nVAR x = a + 3\n'))
+    diffs = [(r, s) for r, s in zip(runtime, added, strict=True) if r != s]
+    assert diffs == [(OP_MOD.code, OP_ADD.code)]
 
 
 def test_constant_modulo_by_zero_is_left_to_runtime() -> None:

@@ -1,5 +1,6 @@
 """hid_op drive lookup (psutil + win32api, mocked) and eject command per OS."""
 
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from types import SimpleNamespace
@@ -66,6 +67,24 @@ def test_windows_matches_removable_fat_label(
     assert win32.queried == ['D:\\', 'E:\\']
 
 
+def test_windows_single_removable_fat_drive(
+    parts: Callable[[list[Part]], None], win32: FakeWin32Api, platform: Callable[[str], None]
+) -> None:
+    # The usual case: the Pro is the only removable FAT drive.
+    parts([WIN_PARTS[0], WIN_PARTS[2]])
+    platform('win32')
+    assert hid_op.get_duckypad_drive('DP24_1A2B') == 'E:\\'
+    assert win32.queried == ['E:\\']
+
+
+def test_win32api_is_imported_only_on_windows() -> None:
+    # The Windows drive lookup reads volume labels through pywin32's win32api.
+    if 'win32' in sys.platform:
+        assert hid_op.win32api is sys.modules['win32api']
+    else:
+        assert not hasattr(hid_op, 'win32api')
+
+
 def test_windows_no_match_and_no_removable(
     parts: Callable[[list[Part]], None], win32: FakeWin32Api, platform: Callable[[str], None]
 ) -> None:
@@ -109,7 +128,8 @@ def shell(monkeypatch: pytest.MonkeyPatch) -> list[object]:
     calls: list[object] = []
 
     def run(argv: list[str], **kwargs: object) -> SimpleNamespace:
-        assert kwargs.get('shell') is not True
+        # No shell; a failed eject returns (never raises) with stderr as text.
+        assert kwargs == {'check': False, 'capture_output': True, 'text': True}
         calls.append(argv)
         return SimpleNamespace(returncode=0, stderr='')
 

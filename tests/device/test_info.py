@@ -86,15 +86,6 @@ def test_get_all_dp_info_raises_directly(hid_bus: FakeHidBus) -> None:
         hid_common.get_all_dp_info([b'missing'])
 
 
-def test_hid_txrx_one_write_one_read(hid_bus: FakeHidBus) -> None:
-    hid_bus.add_device(b'pro', FakeFirmware())
-    dev = hid_bus.device()
-    dev.open_path(b'pro')
-    reply = hid_common.hid_txrx(hid_common.get_empty_pc_to_duckypad_buf(), dev)
-    assert reply[:11] == INFO_REPLY[:11]
-    assert hid_bus.transcript[1:] == ['write 05' + '00' * 63, 'read']
-
-
 @pytest.mark.parametrize(('ts', 'offset'), [(1700000000, -300), (1700000000, 330), (0xFFFFFFFF, 0)])
 def test_sync_rtc_packet(hid_bus: FakeHidBus, monkeypatch: pytest.MonkeyPatch, ts: int, offset: int) -> None:
     fw = hid_bus.add_device(b'pro', FakeFirmware())

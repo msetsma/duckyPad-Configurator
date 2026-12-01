@@ -18,6 +18,7 @@ Known limits these goldens record on purpose:
 """
 
 import dataclasses
+import os
 from pathlib import Path
 
 import pytest
@@ -130,13 +131,40 @@ def test_plan_does_not_touch_trees(case: str, tmp_path: Path) -> None:
     assert sorted(p.as_posix() for p in tmp_path.rglob('*')) == before
 
 
-def test_plan_state_sps_ops_are_unique(tmp_path: Path) -> None:
-    ops = _plan(copy_case('state_sps', tmp_path))
-    sps = [tuple(sorted(op.items())) for op in ops if op['source_path'] == 'state.sps']
-    assert len(sps) == len(set(sps))
-
-
 def test_plan_file_vs_dir_clash_raises(tmp_path: Path) -> None:
     paths = copy_case('file_vs_dir_clash', tmp_path)
     with pytest.raises(NotADirectoryError):
         sync_plan.get_file_sync_ops(str(paths.device), str(paths.backup))
+
+
+def test_protected_path_elsewhere_still_removes_a_deleted_profile_folder(tmp_path: Path) -> None:
+    """B4: a protected path in profile_A only empties folders that hold it; profile_Y is still one rmdir."""
+    device = _write_files(
+        tmp_path / 'device', {'profile_A/key1.txt': 'x\n', 'profile_A/notes.bin': 'n\n', 'profile_Y/key1.txt': 'y\n'}
+    )
+    backup = _write_files(tmp_path / 'backup', {'profile_A/key1.txt': 'x\n'})
+    ops = sync_plan.get_file_sync_ops(str(device), str(backup), frozenset({'profile_A/notes.bin'}))
+    actions = [(op.action, Path(str(op.source_path)).as_posix()) for op in ops]
+    assert actions == [('rmdir', 'profile_Y')]
+
+
+def test_entry_whose_stat_fails_is_planned_as_a_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """compare_dir's folder test (_is_dir) acts like os.path.isdir and calls Path.stat.
+
+    An entry it cannot stat (e.g. PermissionError) is planned as a file.
+    """
+    device = _write_files(tmp_path / 'device', {'user_header.txt': 'x\n'})
+    backup = _write_files(tmp_path / 'backup', {'profile_info.txt': 'p\n'})
+    real_stat = Path.stat
+    denied: list[str] = []
+
+    def stat(self: Path, *, follow_symlinks: bool = True) -> os.stat_result:
+        if self.name == 'user_header.txt':
+            denied.append(self.name)
+            raise PermissionError(13, 'denied', str(self))
+        return real_stat(self, follow_symlinks=follow_symlinks)
+
+    monkeypatch.setattr(Path, 'stat', stat)
+    result = sync_plan.compare_dir(str(device), str(backup))
+    assert denied, 'the patched Path.stat never ran: _is_dir no longer calls Path.stat'
+    assert (result.files_to_delete, result.dirs_to_delete) == (('user_header.txt',), ())

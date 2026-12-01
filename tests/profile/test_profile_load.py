@@ -2,21 +2,32 @@
 
 Goldens: tests/fixtures/profile/goldens/load/<tree>.json, one per tree: since
 B54 the files are read as UTF-8 whatever the locale, so every emulated locale
-(and this machine's own) must load the same model.
+(and this machine's own) must load the same model. Only trees with non-ASCII
+text run under every locale (``locales_for_tree``); ASCII decodes the same in all.
 """
 
 from pathlib import Path
 
 import pytest
-from profile_support import LOCALES, TREE_SOURCES, TREES, check_golden, load_tree, locale_encoding, model_snapshot
+from profile_support import (
+    LOCALES,
+    TREE_SOURCES,
+    TREES,
+    check_golden,
+    load_tree,
+    locale_encoding,
+    locales_for_tree,
+    model_snapshot,
+)
 
 import duck_objs
 import key_layout
 import profile_store
 
 
-@pytest.mark.parametrize('locale_name', sorted(LOCALES))
-@pytest.mark.parametrize('tree', sorted(TREE_SOURCES))
+@pytest.mark.parametrize(
+    ('tree', 'locale_name'), [(tree, name) for tree in sorted(TREE_SOURCES) for name in locales_for_tree(tree)]
+)
 def test_loaded_model_matches_golden(tree: str, locale_name: str) -> None:
     root = TREES / tree
     profiles, setting = load_tree(root, TREE_SOURCES[tree], LOCALES[locale_name])
