@@ -16,22 +16,22 @@ def step_profile_list_edits(ctx: Context) -> Observed:
     seen: Observed = {}
     ctx.dialogs.answer('askstring', 'New', 'Dup', 'Ren', 'MEDIA', 'gaming.', 'cODING', 'Coding')
     for label, button in (
-        ('add', 'profile_add_button'),
-        ('dupe', 'profile_dupe_button'),
-        ('rename', 'profile_rename_button'),
-        ('up', 'profile_up_button'),
-        ('down', 'profile_down_button'),
-        ('remove', 'profile_remove_button'),
+        ('add', 'add'),
+        ('dupe', 'duplicate'),
+        ('rename', 'rename'),
+        ('up', 'up'),
+        ('down', 'down'),
+        ('remove', 'remove'),
     ):
-        g[button].invoke()
+        getattr(g['PROFILES'].buttons, button).invoke()  # step 7.9e: the GUI no longer rebinds the buttons
         seen[label] = profile_names(g)
         seen[label + '_selected'] = selected_profile(g)
     select_profile(g, 1)
-    g['profile_remove_button'].invoke()
+    g['PROFILES'].buttons.remove.invoke()
     seen['remove_new'] = profile_names(g)
     select_profile(g, 0)
     for label in ('case_clash', 'dot_clash', 'own_case', 'restored'):  # B12: clashes refused, own case allowed
-        g['profile_rename_button'].invoke()
+        g['PROFILES'].buttons.rename.invoke()
         seen['rename_' + label] = profile_names(g)
     return seen
 
@@ -44,9 +44,9 @@ def step_profile_settings(ctx: Context) -> Observed:
     profile = state_of(g).profiles[0]
     seen: Observed = {'bg_color': profile.bg_color, 'kd_color_before': profile.kd_color}
     seen['last_rgb_after_bg'] = list(state_of(g).last_rgb)
-    g['keydown_color_checkbox'].invoke()
+    g['PROFILES'].options.keydown_color.box.invoke()
     seen['kd_color_unchecked'] = profile.kd_color
-    g['keydown_color_checkbox'].invoke()
+    g['PROFILES'].options.keydown_color.box.invoke()
     seen['kd_color_rechecked'] = profile.kd_color
     g['kd_color_click'](None)
     seen['kd_color_picked'] = profile.kd_color
@@ -59,14 +59,15 @@ def step_profile_toggles(ctx: Context) -> Observed:
     g = ctx.g
     profile = state_of(g).profiles[selected_profile(g)]
     seen: Observed = {'halfstep_notice_before': state_of(g).notices.halfstep_shown}
+    options = g['PROFILES'].options  # step 7.9e: the GUI no longer rebinds the boxes
     for label, checkbox, attribute in (
-        ('dim_unused', 'dim_unused_keys_checkbox', 'dim_unused'),
-        ('upper_halfstep', 'half_step_upper_checkbox', 'is_upper_re_halfstep'),
-        ('lower_halfstep', 'half_step_lower_checkbox', 'is_lower_re_halfstep'),
-        ('landscape', 'rotate_keys_checkbox', 'is_landscape'),
+        ('dim_unused', options.dim_unused.box, 'dim_unused'),
+        ('upper_halfstep', options.upper_halfstep.box, 'is_upper_re_halfstep'),
+        ('lower_halfstep', options.lower_halfstep.box, 'is_lower_re_halfstep'),
+        ('landscape', g['ONBOARD'].rotate.box, 'is_landscape'),  # step 7.9e: Rotate is in ONBOARD
     ):
         before = getattr(profile, attribute)
-        g[checkbox].invoke()
+        checkbox.invoke()
         seen[label] = [before, getattr(profile, attribute)]
     seen['halfstep_notice_after'] = state_of(g).notices.halfstep_shown
     return seen

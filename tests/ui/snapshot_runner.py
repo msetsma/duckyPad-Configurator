@@ -67,7 +67,7 @@ def _select_key(slot: int) -> Step:
 
 def _rotate(g: Namespace) -> None:
     """Toggle Rotate (``pro_typical`` starts in landscape, so this goes to portrait)."""
-    variable = g['is_in_landscape_var']
+    variable = g['ONBOARD'].rotate.var  # step 7.9e: Rotate's variable is in ONBOARD
     variable.set(1 - variable.get())
     g['rotate_keys_click']()
 

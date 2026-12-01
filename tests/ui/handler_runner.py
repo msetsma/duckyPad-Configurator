@@ -52,6 +52,7 @@ from handler_steps_keys import (
     step_key_edits,
     step_key_name_events,
     step_key_scripts,
+    step_key_slot_events,
     step_script_box_events,
 )
 from handler_steps_profiles import step_profile_list_edits, step_profile_settings, step_profile_toggles
@@ -75,7 +76,7 @@ from handler_support import (
 from header_editor_steps import step_header_editor, step_stdlib_fetch
 
 
-__all__ = ['FLOW_SOURCE', 'KEY_FLOW_SOURCE', 'SCRIPT_FLOW_SOURCE', 'STEPS', 'build_gui', 'main']
+__all__ = ['FLOW_SOURCE', 'GRID_FLOW_SOURCE', 'KEY_FLOW_SOURCE', 'SCRIPT_FLOW_SOURCE', 'STEPS', 'build_gui', 'main']
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / 'src'
@@ -86,6 +87,8 @@ FLOW_SOURCE = SRC / 'profile_list_flow.py'
 SCRIPT_FLOW_SOURCE = SRC / 'script_editor_flow.py'
 # Step 7.9d: the same for the Key Config handlers.
 KEY_FLOW_SOURCE = SRC / 'key_config_flow.py'
+# Step 7.9e: the same for the key grid and the refreshes that span the frames.
+GRID_FLOW_SOURCE = SRC / 'key_grid_flow.py'
 TREES = REPO / 'tests' / 'fixtures' / 'profile' / 'trees'
 WINDOW_POSITION_ENV = 'DUCKYPAD_TEST_WINDOW_POS'
 CLOCK_START = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
@@ -286,10 +289,11 @@ def step_connect_local_folder(ctx: Context) -> Observed:
     ctx.dialogs.answer('askdirectory', str(TREES / 'dp20_typical'))
     ctx.dialogs.answer('askyesno', False, False)
     dialog_args = _click_connect(ctx)
-    limit_text = ctx.g['key_char_limit_label'].cget('text')
+    # Step 7.9e: the GUI no longer rebinds the limit label and texts; read them from KEY_CONFIG and ui_key_config.
+    limit_text = ctx.g['KEY_CONFIG'].limit_label.cget('text')
     return {
         **_loaded(ctx.g),
-        'dp20_key_name_limit': limit_text == ctx.g['key_char_limit_dp20'],
+        'dp20_key_name_limit': limit_text == ctx.g['ui_key_config'].KEY_NAME_LIMIT_DP20,
         'dialog_args': dialog_args,
         'selected_rows': _selected_rows(ctx.g),
     }
@@ -315,7 +319,7 @@ def step_connect_pro(ctx: Context) -> Observed:
         ctx.g['hid_op'].get_duckypad_drive = _no_drive
     return {
         **_loaded(ctx.g),
-        'encoders_shown': ctx.g['re_lf'].winfo_manager() == 'place',
+        'encoders_shown': ctx.g['ONBOARD'].encoders.winfo_manager() == 'place',
         'selected_rows': _selected_rows(ctx.g),
     }
 
@@ -375,7 +379,7 @@ def step_save_local(ctx: Context) -> Observed:
     assert g['connect_flow'].select_root_folder(g['APP_STATE'], g['connect_ports'](), str(card), is_dir_for_dp24=True)
     select_profile(g, 0)
     ctx.dialogs.answer('askstring', 'Copy2')
-    g['profile_dupe_button'].invoke()
+    g['PROFILES'].buttons.duplicate.invoke()
     _save(ctx)
     return {**_loaded(g), **_card_files(card)}
 
@@ -383,7 +387,7 @@ def step_save_local(ctx: Context) -> Observed:
 def step_save_declined_delete(ctx: Context) -> Observed:
     """Remove the new profile, Save, answer No to the delete question: the card keeps it."""
     select_profile(ctx.g, 1)
-    ctx.g['profile_remove_button'].invoke()
+    ctx.g['PROFILES'].buttons.remove.invoke()
     ctx.dialogs.answer('askyesno', False)
     first = len(ctx.dialogs.calls)
     _save(ctx)
@@ -458,6 +462,7 @@ STEPS: tuple[tuple[str, Step], ...] = (
     ('key_name_events', step_key_name_events),
     ('key_add_remove', step_key_add_remove),
     ('drag_key', step_drag_key),
+    ('key_slot_events', step_key_slot_events),
     ('expansion_paging', step_expansion_paging),
     ('stdlib_fetch', step_stdlib_fetch),
     ('header_editor', step_header_editor),
@@ -479,7 +484,7 @@ class CallLog:
 
     ``filenames`` maps each watched path to the prefix its names get: '' for the GUI
     module, ``'profile_list_flow.'`` for the step 7.9b flow, ``'script_editor_flow.'`` for the step 7.9c one,
-    ``'key_config_flow.'`` for the step 7.9d one.
+    ``'key_config_flow.'`` for the step 7.9d one, ``'key_grid_flow.'`` for the step 7.9e one.
     """
 
     filenames: Mapping[str, str]
@@ -522,6 +527,7 @@ def run(out: Path, work: Path) -> None:
             str(FLOW_SOURCE): 'profile_list_flow.',
             str(SCRIPT_FLOW_SOURCE): 'script_editor_flow.',
             str(KEY_FLOW_SOURCE): 'key_config_flow.',
+            str(GRID_FLOW_SOURCE): 'key_grid_flow.',
         }
     )
     results: dict[str, Observed] = {}

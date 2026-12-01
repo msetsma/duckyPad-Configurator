@@ -7,16 +7,19 @@ same for Save, import and the export's temp save (``save_flow`` over
 Step 7.9b added the profile-list edits (``profile_list_flow`` over
 ``ProfileListPorts``), step 7.9c the script editor (``script_editor_flow`` over
 ``ScriptEditorPorts``), step 7.9d the key config (``key_config_flow`` over
-``KeyConfigPorts``). The GUI (``duckypad_config.connect_ports``,
-``save_ports``, ``fw_gate_ports``, ``profile_list_ports``,
-``script_editor_ports``, ``key_config_ports``) builds
+``KeyConfigPorts``), step 7.9e the key grid and the refreshes that span the
+frames (``key_grid_flow`` over ``KeyGridPorts``). The GUI
+(``duckypad_config.connect_ports``, ``save_ports``, ``fw_gate_ports``,
+``profile_list_ports``, ``script_editor_ports``, ``key_config_ports``,
+``key_grid_ports``) builds
 each record from its widgets, Tk dialogs and device modules on every click;
 tests pass fakes. Nothing here imports Tk.
 """
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from enum import Enum
 from typing import Any, Protocol
 
 from file_sync import SyncPlan
@@ -35,16 +38,25 @@ __all__ = [
     'GridView',
     'KeyConfigPorts',
     'KeyConfigView',
+    'KeyGridPorts',
+    'KeyGridView',
+    'KeyNameLimit',
+    'KeyPanelView',
     'OkCancelDialogs',
     'ProfileDialogs',
     'ProfileListPorts',
     'ProfileListView',
+    'ProfileLook',
+    'ProfilePanelView',
     'ProfileSelection',
     'SaveDeps',
     'SaveDialogs',
     'SavePorts',
     'ScriptEditorPorts',
     'ScriptEditorView',
+    'ScriptPanelView',
+    'SessionView',
+    'SlotBox',
     'StatusLine',
     'UpdateLabelView',
 ]
@@ -373,3 +385,222 @@ class KeyConfigPorts:
     redraw_keys: Callable[[int], object]
     renumber_keys: Callable[[], object]
     reselect_key: Callable[[], object]
+
+
+class KeyNameLimit(Enum):
+    """Which key-name limit the Key Config label shows: Pro portrait, Pro landscape or duckyPad 2020."""
+
+    PORTRAIT = 'portrait'
+    LANDSCAPE = 'landscape'
+    DP20 = 'dp20'
+
+
+@dataclass(frozen=True)
+class SlotBox:
+    """A key slot's area on the screen, in root coordinates (Tk: ``winfo_rootx``, ``winfo_width`` and the like)."""
+
+    left: int
+    right: int
+    top: int
+    bottom: int
+
+
+@dataclass(frozen=True)
+class ProfileLook:
+    """What the Profiles frame shows for the selected profile: two colours (``#rrggbb``) and two boxes."""
+
+    bg_color: str
+    kd_checked: bool
+    kd_color: str
+    dim_unused: bool
+
+
+class KeyGridView(Protocol):
+    """The key slots (onboard, rotary encoder, spare, expansion: ``ui_layout.SLOT_ORDER``), Rotate and the module name."""
+
+    def reset_relief(self) -> None:
+        """Give every slot the plain look: a solid border of 1."""
+        ...
+
+    def press(self, slot: int, border: int) -> None:
+        """Show ``slot`` sunken with a border of ``border``."""
+        ...
+
+    def place_keys(self, *, landscape: bool) -> None:
+        """Place the 20 onboard slots in the portrait or the landscape grid."""
+        ...
+
+    def draw(self, slot: int, *, text: str, background: str, foreground: str | None = None) -> None:
+        """Set a slot's background and text, and its text colour unless ``foreground`` is None."""
+        ...
+
+    def mark_target(self, slot: int, text: str) -> None:
+        """Show ``slot`` as a drag's drop target: ``text`` in black on white, a border of 4."""
+        ...
+
+    def slot_boxes(self) -> Iterable[SlotBox]:
+        """Each slot's area, in slot order; measured lazily, so a search can stop early."""
+        ...
+
+    def landscape_checked(self) -> bool:
+        """Whether Rotate is checked."""
+        ...
+
+    def show_landscape(self, *, checked: bool) -> None:
+        """Check or uncheck Rotate."""
+        ...
+
+    def show_module(self, text: str) -> None:
+        """Show ``text`` as the expansion module's name."""
+        ...
+
+    def park(self, slot: int) -> None:
+        """Move an expansion slot out of sight and give it the plain look."""
+        ...
+
+    def place_channels(self, first_slot: int) -> None:
+        """Place the 8 expansion slots from ``first_slot`` on as channels 1 to 8."""
+        ...
+
+
+class ProfilePanelView(Protocol):
+    """The Profiles frame as a profile refresh sees it."""
+
+    def selection(self) -> tuple[int, ...]:
+        """The selected rows (Tk: ``curselection``); empty when none is selected."""
+        ...
+
+    def show_names(self, names: Sequence[str]) -> None:
+        """Show ``names`` as the list's rows."""
+        ...
+
+    def show_profile(self, look: ProfileLook) -> None:
+        """Show the background swatch, the list, the key-down box and swatch, and "Dim Unused Keys"."""
+        ...
+
+    def show_halfsteps(self, *, upper: bool, lower: bool) -> None:
+        """Check or uncheck the two half-step boxes."""
+        ...
+
+    def paint_swatches(self, color: str) -> None:
+        """Paint the background and the key-down swatch ``color``."""
+        ...
+
+    def hide_list(self) -> None:
+        """Take the profile list off the frame (a refresh with a selection puts it back)."""
+        ...
+
+
+class KeyPanelView(Protocol):
+    """The Key Config widgets a key click and a refresh drive."""
+
+    def enable_name(self) -> None:
+        """Let the user type in the key name box."""
+        ...
+
+    def disable_name(self) -> None:
+        """Stop typing in the key name box (a disabled box also ignores ``clear_name``)."""
+        ...
+
+    def clear_name(self) -> None:
+        """Empty the key name box."""
+        ...
+
+    def show_name(self, text: str) -> None:
+        """Insert ``text`` at the start of the key name box."""
+        ...
+
+    def show_name_limit(self, limit: KeyNameLimit) -> None:
+        """Show the key-name limit of the layout or model."""
+        ...
+
+    def show_key_color(self, color: str) -> None:
+        """Paint the key colour swatch ``color``."""
+        ...
+
+    def clear_options(self) -> None:
+        """Uncheck "Custom Key Color", then disable it and the abort and no-repeat boxes."""
+        ...
+
+    def enable_options(self) -> None:
+        """Enable "Custom Key Color" and the abort and no-repeat boxes."""
+        ...
+
+    def show_options(self, *, custom_color: bool, color: str, allow_abort: bool, dont_repeat: bool) -> None:
+        """Check "Custom Key Color", paint the swatch ``color``, then check the abort and no-repeat boxes."""
+        ...
+
+
+class ScriptPanelView(Protocol):
+    """The Scripts frame, its tabs and the "Select a key" hint, as a key click and a refresh drive them."""
+
+    def on_release(self) -> bool:
+        """Whether the On Release tab is chosen."""
+        ...
+
+    def choose_press_tab(self) -> None:
+        """Choose the On Press tab (its variable only; no tab handler runs)."""
+        ...
+
+    def show_scripts(self) -> None:
+        """Show the Scripts frame instead of the hint."""
+        ...
+
+    def hide_scripts(self) -> None:
+        """Show the hint instead of the Scripts frame."""
+        ...
+
+    def show_text(self, text: str) -> None:
+        """Clear the script box, then insert ``text`` at its start."""
+        ...
+
+    def clear_text(self) -> None:
+        """Empty the script box."""
+        ...
+
+    def mark_release_tab(self, *, has_script: bool) -> None:
+        """Colour the On Release tab: the success colour when the key has a release script, the text colour if not."""
+        ...
+
+    def clear_status(self) -> None:
+        """Empty the syntax label (in the success colour)."""
+        ...
+
+
+class SessionView(Protocol):
+    """The edit controls a reset disables and a load enables; the two sets differ, as before."""
+
+    def disable_controls(self) -> None:
+        """Disable the profile buttons, Save, the four profile boxes, Rotate, Remove Key and the key name box."""
+        ...
+
+    def disable_transfer(self) -> None:
+        """Disable Import and Export."""
+        ...
+
+    def enable_controls(self) -> None:
+        """Enable the profile buttons, Save, Backups, the boxes, Rotate, Remove Key, Import, Export, Edit Headers.
+
+        Not the key name box: a key click enables it.
+        """
+        ...
+
+
+@dataclass(frozen=True)
+class KeyGridPorts:
+    """Everything the key grid and the refreshes that span the frames talk to besides the session state.
+
+    ``check_syntax`` re-checks the shown script, ``pump`` processes pending UI
+    events (Tk: ``root.update``), ``scale`` is the UI scale and
+    ``default_color`` the default button colour (an unset swatch, a dimmed key).
+    """
+
+    grid: KeyGridView
+    profiles: ProfilePanelView
+    keys: KeyPanelView
+    scripts: ScriptPanelView
+    session: SessionView
+    check_syntax: Callable[[], object]
+    pump: Callable[[], object]
+    scale: float
+    default_color: str

@@ -1,9 +1,10 @@
-"""Handler-runner steps for the keys: Key Config, the script editor, the key grid's drag and the expansion pages.
+"""Handler-runner steps for the keys: Key Config, the script editor, the key grid (click, drag) and the expansion pages.
 
 Moved out of ``handler_runner.py`` in step 7.9e (it had reached the 800-line
 limit); ``handler_runner.STEPS`` runs them in the same order as before.
 """
 
+import tkinter
 from types import SimpleNamespace
 
 from handler_support import Context, Observed, key_at, select_profile, set_text, state_of, ui_state
@@ -16,6 +17,7 @@ __all__ = [
     'step_key_edits',
     'step_key_name_events',
     'step_key_scripts',
+    'step_key_slot_events',
     'step_script_box_events',
 ]
 
@@ -33,21 +35,21 @@ def step_key_edits(ctx: Context) -> Observed:
     g['key_color_button_click'](None)
     seen['color_picked'] = key_at(g, 0, 0).color
     seen['last_rgb_after_pick'] = list(state_of(g).last_rgb)
-    g['custom_key_color_checkbox'].invoke()
+    g['KEY_CONFIG'].custom_color.box.invoke()
     seen['color_unchecked'] = key_at(g, 0, 0).color
     # Re-checking applies the last picked colour; unchecking again leaves the key as it was.
-    g['custom_key_color_checkbox'].invoke()
+    g['KEY_CONFIG'].custom_color.box.invoke()
     seen['color_rechecked'] = key_at(g, 0, 0).color
     # Clicking a key with its own colour makes that colour the last colour.
     state_of(g).last_rgb = (1, 1, 1)
     g['key_button_click'](key_button_list[0])
     seen['last_rgb_after_click'] = list(state_of(g).last_rgb)
-    g['custom_key_color_checkbox'].invoke()
+    g['KEY_CONFIG'].custom_color.box.invoke()
     seen['allow_abort_before'] = bool(key_at(g, 0, 0).allow_abort)
-    g['allow_abort_checkbox'].invoke()
+    g['KEY_CONFIG'].allow_abort.box.invoke()
     seen['allow_abort_after'] = bool(key_at(g, 0, 0).allow_abort)
     seen['dont_repeat_before'] = bool(key_at(g, 0, 0).dont_repeat)
-    g['dont_repeat_checkbox'].invoke()
+    g['KEY_CONFIG'].dont_repeat.box.invoke()
     seen['dont_repeat_after'] = bool(key_at(g, 0, 0).dont_repeat)
     return seen
 
@@ -60,17 +62,17 @@ def step_key_scripts(ctx: Context) -> Observed:
     g['script_textbox_modified']()
     edited = state_of(g).editor.last_edit > 0
     onrelease_notice_before = state_of(g).notices.onrelease_shown
-    g['on_release_rb'].invoke()
+    g['SCRIPT_EDITOR'].release_tab.invoke()
     release_box_before = script_box.get('1.0', 'end-1c')
     set_text(script_box, 'STRING bye')
     g['script_textbox_modified']()
     g['check_syntax'](force=True)
-    syntax_text = g['check_syntax_label'].cget('text')
+    syntax_text = g['SCRIPT_EDITOR'].status.cget('text')
     checked_listing = list(state_of(g).editor.last_listing)
     # An unforced check of the listing just checked does nothing (the label keeps its text).
-    g['check_syntax_label'].config(text='not rechecked')
+    g['SCRIPT_EDITOR'].status.config(text='not rechecked')
     g['check_syntax']()
-    skipped_same_listing = g['check_syntax_label'].cget('text') == 'not rechecked'
+    skipped_same_listing = g['SCRIPT_EDITOR'].status.cget('text') == 'not rechecked'
     g['SCRIPT_EDITOR'].press_tab.invoke()  # step 7.9c: nothing in the GUI reads on_press_rb any more
     key = key_at(g, 0, 0)
     return {
@@ -168,6 +170,37 @@ def step_drag_key(ctx: Context) -> Observed:
     return seen
 
 
+def _centre(widget: tkinter.Misc) -> tuple[int, int]:
+    """A widget's centre in root coordinates."""
+    return widget.winfo_rootx() + widget.winfo_width() // 2, widget.winfo_rooty() + widget.winfo_height() // 2
+
+
+def step_key_slot_events(ctx: Context) -> Observed:
+    """A click, then key 5 dragged to slot 6 and back, through the slots' real bindings (step 7.9e).
+
+    ``event_generate`` runs the bound wrappers (``key_button_click_event``,
+    ``button_drag_start``, ``button_drag_release``) as Tk would, with the
+    pointer at the target slot's centre; the profile ends as it began.
+    """
+    g = ctx.g
+    root = g['root']
+    slots = g['key_button_list']
+    root.update()
+    slots[5].event_generate('<Button-1>')
+    seen: Observed = {'clicked': state_of(g).selected_key}
+    moves: list[object] = []
+    for source, target in ((5, 6), (6, 5)):
+        x_root, y_root = _centre(slots[target])
+        slots[source].event_generate('<B1-Motion>', rootx=x_root, rooty=y_root)
+        drag = ui_state(g)['drag']
+        slots[source].event_generate('<ButtonRelease-1>', rootx=x_root, rooty=y_root)
+        moved = key_at(g, 0, target)
+        moves.append([drag, moved.name, key_at(g, 0, source) is None, state_of(g).selected_key])
+    seen['moves'] = moves
+    seen['drag_after'] = ui_state(g)['drag']
+    return seen
+
+
 def step_expansion_paging(ctx: Context) -> Observed:
     """Page the expansion modules down (wraps to the last) and up twice; picking a profile goes back to module 1."""
     g = ctx.g
@@ -175,10 +208,11 @@ def step_expansion_paging(ctx: Context) -> Observed:
     pages: list[int] = []
     labels: list[str] = []
     seen: Observed = {'selected_before': state_of(g).selected_key, 'pages': pages, 'labels': labels}
-    for button in ('exp_page_minus_button', 'exp_page_plus_button', 'exp_page_plus_button'):
-        g[button].invoke()
+    expansion = g['EXPANSION']  # step 7.9e: the GUI no longer rebinds the page buttons and the module label
+    for button in (expansion.minus_button, expansion.plus_button, expansion.plus_button):
+        button.invoke()
         pages.append(state_of(g).expansion_page)
-        labels.append(g['current_module_label'].cget('text'))
+        labels.append(expansion.module_label.cget('text'))
     seen['selected_after'] = state_of(g).selected_key
     select_profile(g, 0)
     seen['page_after_select'] = state_of(g).expansion_page

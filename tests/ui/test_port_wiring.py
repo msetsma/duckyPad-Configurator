@@ -20,11 +20,21 @@ from ui_dashboard import DashboardCallbacks
 from ui_dialogs import MscWait
 from ui_header_editor import HeaderEditorDeps
 from ui_key_config import KeyConfigCallbacks, TkColorPicker, TkKeyConfigView
+from ui_key_grid import (
+    KeyGridCallbacks,
+    TkGridView,
+    TkKeyGridView,
+    TkKeyPanel,
+    TkProfilePanel,
+    TkScriptPanel,
+    TkSession,
+)
 from ui_ports import (
     ConnectDeps,
     ConnectPorts,
     FwGatePorts,
     KeyConfigPorts,
+    KeyGridPorts,
     ProfileListPorts,
     SaveDeps,
     SavePorts,
@@ -44,16 +54,22 @@ FIELDS = {
         'backup_path',
         'dialogs',
         'dump_sd',
+        'enable',
         'fw_compatible',
         'grid',
         'grid_errors',
         'hid_dump_path',
+        'hide_encoders',
+        'listbox',
         'msc_drive',
         'open_mac_linux_instruction',
         'pick',
         'platform',
         'progress',
+        'refresh',
+        'reset',
         'scan',
+        'show_encoders',
         'sleep',
         'status',
         'sync_rtc',
@@ -63,14 +79,20 @@ FIELDS = {
         'backup_path',
         'dialogs',
         'eject',
+        'enable',
         'grid',
         'hid_dump_path',
+        'hide_encoders',
+        'listbox',
         'msc_drive',
         'now',
         'paths_distinct',
         'plan_sync',
         'progress',
+        'refresh',
         'refresh_hid_mirror',
+        'reset',
+        'show_encoders',
         'sleep',
         'status',
         'sw_reset',
@@ -118,6 +140,24 @@ FIELDS = {
         'view',
     ],
     'key_config_callbacks': ['allow_abort', 'color', 'custom_color', 'dont_repeat', 'name_modified', 'remove'],
+    'key_grid_ports': [
+        'check_syntax',
+        'dashboard',
+        'default_color',
+        'grid',
+        'hint',
+        'key_config',
+        'keys',
+        'profiles',
+        'pump',
+        'rotate',
+        'scale',
+        'scripts',
+        'session',
+        'transfer',
+        'view',
+    ],
+    'key_grid_callbacks': ['click', 'drag_release', 'drag_start', 'open_dpp', 'page_minus', 'page_plus', 'rotate'],
 }
 
 
@@ -135,16 +175,22 @@ PORTS = {
     'script_editor_callbacks': ScriptEditorCallbacks,
     'key_config_ports': KeyConfigPorts,
     'key_config_callbacks': KeyConfigCallbacks,
+    'key_grid_ports': KeyGridPorts,
+    'key_grid_callbacks': KeyGridCallbacks,
 }
 
 
 DEPS = {'connect_ports': ConnectDeps, 'save_ports': SaveDeps}
 # Step 7.9b: record fields whose own fields are checked too (the field itself stays checked);
-# step 7.9d: the key config has two (its view and its colour picker).
+# step 7.9d: the key config has two (its view and its colour picker); step 7.9e: Connect's and Save's
+# grid view, and the key grid's five panels.
 SUBRECORDS = {
+    'connect_ports': (TkGridView,),
+    'save_ports': (TkGridView,),
     'profile_list_ports': (TkProfileDialogs,),
     'script_editor_ports': (TkScriptEditorView,),
     'key_config_ports': (TkKeyConfigView, TkColorPicker),
+    'key_grid_ports': (TkKeyGridView, TkProfilePanel, TkKeyPanel, TkScriptPanel, TkSession),
 }
 
 

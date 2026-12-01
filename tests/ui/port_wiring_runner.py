@@ -12,7 +12,8 @@ port is called: the runner only compares what ``connect_ports``,
 ``msc_wait`` and ``header_editor_deps`` (and, step 7.9a, ``DASHBOARD_CALLBACKS``;
 step 7.9b, ``profile_list_ports``, ``PROFILES_CALLBACKS`` and ``TRANSFER_CALLBACKS``;
 step 7.9c, ``script_editor_ports`` and ``SCRIPT_EDITOR_CALLBACKS``;
-step 7.9d, ``key_config_ports`` and ``KEY_CONFIG_CALLBACKS``)
+step 7.9d, ``key_config_ports`` and ``KEY_CONFIG_CALLBACKS``;
+step 7.9e, ``key_grid_ports``, ``KEY_GRID_CALLBACKS`` and the ``TkGridView`` of Connect and Save)
 put in each field, so no step can reach a device. Since step 7.7 these builders are the only place the real callables
 are wired in (the flow tests use fakes), so a swapped or stubbed field fails
 here.
@@ -46,13 +47,26 @@ def _is_status_line(g: dict[str, Any], status: Any) -> bool:
     )
 
 
+def _grid_view(g: dict[str, Any], grid: Any) -> Checks:
+    """Step 7.9e: Connect's and Save's ``ui_key_grid.TkGridView`` over the GUI's own functions and profile list."""
+    return {
+        'grid': type(grid) is g['TkGridView'],
+        'reset': grid.reset is g['ui_reset'],
+        'refresh': grid.refresh is g['update_profile_display'],
+        'enable': grid.enable is g['enable_buttons'],
+        'show_encoders': grid.show_encoders is g['show_relf'],
+        'hide_encoders': grid.hide_encoders is g['hide_relf'],
+        'listbox': grid.listbox is g['profile_lstbox'],
+    }
+
+
 def _connect(g: dict[str, Any]) -> Checks:
     ports = g['connect_ports']()
     deps = ports.deps
     return {
         'dialogs': type(ports.dialogs) is g['TkDialogs'],
         'status': _is_status_line(g, ports.status),
-        'grid': type(ports.grid) is g['TkGridView'],
+        **_grid_view(g, ports.grid),
         'platform': deps.platform == sys.platform,
         'scan': deps.scan is sys.modules['hid_op'].scan_duckypads,
         'pick': deps.pick is g['ask_user_to_select_a_duckypad'],
@@ -77,7 +91,7 @@ def _save(g: dict[str, Any]) -> Checks:
     return {
         'dialogs': type(ports.dialogs) is g['TkDialogs'],
         'status': _is_status_line(g, ports.status),
-        'grid': type(ports.grid) is g['TkGridView'],
+        **_grid_view(g, ports.grid),
         'backup_path': deps.backup_path == g['backup_path'],
         'hid_dump_path': deps.hid_dump_path == g['hid_dump_path'],
         'temp_dir_path': deps.temp_dir_path == g['temp_dir_path'],
@@ -210,7 +224,7 @@ def _script_editor_ports(g: dict[str, Any]) -> Checks:
     """Step 7.9c: the script editor's ports, with ``messagebox.showinfo`` looked up per call.
 
     ``tab`` checks that the variable the flow reads (through the view) is the one
-    ``key_button_click`` and ``get_correct_script_text`` read.
+    the key grid reads through its ``TkScriptPanel`` (step 7.9e; it was ``key_button_click``'s before).
     """
     ports = g['script_editor_ports']()
     view = ports.view
@@ -275,6 +289,53 @@ def _key_config_callbacks(g: dict[str, Any]) -> Checks:
     return {field: getattr(callbacks, field) is g[wrapper] for field, wrapper in _KEY_CONFIG_WRAPPERS.items()}
 
 
+def _key_grid_ports(g: dict[str, Any]) -> Checks:
+    """Step 7.9e: the key grid's ports, over the built frames, with ``check_syntax`` and ``root.update`` per call."""
+    ports = g['key_grid_ports']()
+    ui_key_grid = g['ui_key_grid']
+    scripts = ports.scripts
+    session = ports.session
+    return {
+        'grid': type(ports.grid) is ui_key_grid.TkKeyGridView and ports.grid.grid is g['KEY_GRID'],
+        'profiles': type(ports.profiles) is ui_key_grid.TkProfilePanel
+        and ports.profiles.profiles is g['PROFILES']
+        and session.profiles is g['PROFILES'],
+        'keys': type(ports.keys) is ui_key_grid.TkKeyPanel,
+        'key_config': ports.keys.key_config is g['KEY_CONFIG'] and session.key_config is g['KEY_CONFIG'],
+        'scripts': type(scripts) is ui_key_grid.TkScriptPanel,
+        'view': type(scripts.view) is g['ui_script_editor'].TkScriptEditorView
+        and scripts.view.editor is g['SCRIPT_EDITOR']
+        and scripts.view.editor.tab is g['on_press_release_rb_var']
+        and scripts.view.theme is g['THEME'],
+        'hint': scripts.hint is g['KEY_GRID'].hint,
+        'session': type(session) is ui_key_grid.TkSession,
+        'dashboard': session.dashboard is g['DASHBOARD'],
+        'transfer': session.transfer is g['TRANSFER'],
+        'rotate': session.rotate is g['ONBOARD'].rotate,
+        'check_syntax': ports.check_syntax is g['check_syntax'],
+        'pump': ports.pump == g['root'].update,
+        'scale': ports.scale == g['UI_SCALE'] and scripts.scale == g['UI_SCALE'],
+        'default_color': ports.default_color == g['default_button_color'],
+    }
+
+
+_KEY_GRID_WRAPPERS = {
+    'rotate': 'rotate_keys_click',
+    'click': 'key_button_click_event',
+    'drag_start': 'button_drag_start',
+    'drag_release': 'button_drag_release',
+    'page_minus': 'exp_page_minus_button_click',
+    'page_plus': 'exp_page_plus_button_click',
+    'open_dpp': 'open_dpp_page',
+}
+
+
+def _key_grid_callbacks(g: dict[str, Any]) -> Checks:
+    """Step 7.9e: what the key grid calls (``KEY_GRID_CALLBACKS``), each the GUI's same-named function."""
+    callbacks = g['KEY_GRID_CALLBACKS']
+    return {field: getattr(callbacks, field) is g[wrapper] for field, wrapper in _KEY_GRID_WRAPPERS.items()}
+
+
 def wiring(g: dict[str, Any]) -> dict[str, Checks]:
     """Per builder, per field: does the port carry the GUI's real callable or path."""
     return {
@@ -291,6 +352,8 @@ def wiring(g: dict[str, Any]) -> dict[str, Checks]:
         'script_editor_callbacks': _script_editor_callbacks(g),
         'key_config_ports': _key_config_ports(g),
         'key_config_callbacks': _key_config_callbacks(g),
+        'key_grid_ports': _key_grid_ports(g),
+        'key_grid_callbacks': _key_grid_callbacks(g),
     }
 
 
