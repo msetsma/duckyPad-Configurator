@@ -14,6 +14,7 @@ This folder documents how the duckyPad Configurator works today. It was written 
 | [build-and-release.md](build-and-release.md) | Running from source on Windows, dependencies, PyInstaller builds, versioning, update checks, repo scripts, git history |
 | [tech-debt.md](tech-debt.md) | Ranked bugs and risks (B1..B66) with citations, refactor seams, suggested safe refactor order, test gap, deferred features |
 | [step7-ui-split-plan.md](step7-ui-split-plan.md) | Step 7 (UI split): end-state modules, PR-sized slices 7.1..7.12, slice specs, owner decisions, review corrections |
+| [step-l-layered-layout-plan.md](step-l-layered-layout-plan.md) | Step L (after step 7, before step 8): move `src/` into a domain / adapters / service_layer / entrypoints package; blockers, slices L0..L6, open questions |
 | [../tests/README.md](../tests/README.md) | Test suites, golden files, regeneration rules, hardware and local-only tests |
 
 ## System overview

@@ -22,6 +22,8 @@ Every flaw the judges raised is fixed below. I checked these claims against the 
 
 ## 1. End state
 
+**Superseded after step 7 (owner decision 2026-12-01):** step L moves the modules into a layered package after 7.11; see [step-l-layered-layout-plan.md](step-l-layered-layout-plan.md). Step 7 itself still keeps the flat layout below.
+
 Every module sits flat in `src/`. There is no subpackage, because `_zip_source.py` drops `_*` files (so a `gui/__init__.py` would be lost) and `test_text_open_guard.py:18` uses a non-recursive glob. No module name starts with `_`. All imports are static, which PyInstaller needs. Every module has `__all__`, typed signatures, fewer than 800 lines and functions under 50 lines.
 
 **Tk-free modules** (listed in `tests/test_smoke.py` and unit-tested):
@@ -220,6 +222,7 @@ cd src && ../.venv/Scripts/python duckypad_config.py   # launch ~5 s, no traceba
 5. **`save_click`'s catch-all at line 1070.** **Recommendation:** keep it as a deliberate top-level boundary, with `logger.exception` and the same `showinfo` text. If the gate rejects it anyway, narrow it to `DuckypadError | OSError` and list that as a tech-debt decision. Narrowing means unexpected errors surface as tracebacks.
 6. **Mutable `AppState` and `duck_objs` models.** **Recommendation:** accept one mutable session object in step 7, with its sub-records frozen (`DragState`, flags, editor timer). Defer frozen profile and key records (the step-4 leftover) to their own step, because they touch `compile_service` and `profile_store`.
 7. **Naming.** **Recommendation:** flat `ui_*.py` for Tk modules, and no `gui/` subpackage, for the `_zip_source` and open-guard reasons above.
+   - **Reversed for after step 7 (2026-12-01):** step L moves everything into a layered package once 7.11 is done ([step-l-layered-layout-plan.md](step-l-layered-layout-plan.md)). Slices 7.8-7.11 still create flat `ui_*.py` modules.
 8. **Frozen-build checks.** Is a macOS machine available to run the 7.10 PyInstaller build? **Recommendation:** Windows builds and launches locally. macOS needs the owner's Mac or a one-off CI job. Linux is checked from source only, since there is no Linux build script.
 
 ---
