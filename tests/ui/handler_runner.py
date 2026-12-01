@@ -44,8 +44,18 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import FrameType, SimpleNamespace
-from typing import Any
 
+from handler_steps_keys import (
+    step_drag_key,
+    step_expansion_paging,
+    step_key_add_remove,
+    step_key_edits,
+    step_key_name_events,
+    step_key_scripts,
+    step_key_slot_events,
+    step_script_box_events,
+)
+from handler_steps_profiles import step_profile_list_edits, step_profile_settings, step_profile_toggles
 from handler_support import (
     CallbackErrors,
     Context,
@@ -57,14 +67,16 @@ from handler_support import (
     Observed,
     Step,
     dialog_function,
+    profile_names,
     require_sandboxed_app_data,
-    set_text,
+    select_profile,
     state_of,
+    ui_state,
 )
 from header_editor_steps import step_header_editor, step_stdlib_fetch
 
 
-__all__ = ['FLOW_SOURCE', 'KEY_FLOW_SOURCE', 'SCRIPT_FLOW_SOURCE', 'STEPS', 'build_gui', 'main']
+__all__ = ['FLOW_SOURCE', 'GRID_FLOW_SOURCE', 'KEY_FLOW_SOURCE', 'SCRIPT_FLOW_SOURCE', 'STEPS', 'build_gui', 'main']
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / 'src'
@@ -75,6 +87,8 @@ FLOW_SOURCE = SRC / 'profile_list_flow.py'
 SCRIPT_FLOW_SOURCE = SRC / 'script_editor_flow.py'
 # Step 7.9d: the same for the Key Config handlers.
 KEY_FLOW_SOURCE = SRC / 'key_config_flow.py'
+# Step 7.9e: the same for the key grid and the refreshes that span the frames.
+GRID_FLOW_SOURCE = SRC / 'key_grid_flow.py'
 TREES = REPO / 'tests' / 'fixtures' / 'profile' / 'trees'
 WINDOW_POSITION_ENV = 'DUCKYPAD_TEST_WINDOW_POS'
 CLOCK_START = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
@@ -194,10 +208,6 @@ def _dump_dp20_fixture(hid_path: object, dump_path: str, backup_path: str, progr
 # ---------------------------------------------------------------- readers
 
 
-def _names(g: Namespace) -> list[str]:
-    return [profile.name for profile in state_of(g).profiles]
-
-
 def _device(g: Namespace) -> Observed:
     device = state_of(g).device
     device_names = {device.dp20: 'dp20', device.dp24: 'dp24', device.unknown: 'unknown'}
@@ -217,39 +227,11 @@ def _loaded(g: Namespace) -> Observed:
     state = state_of(g)
     return {
         **_device(g),
-        'profiles': _names(g),
+        'profiles': profile_names(g),
         'root_folder': Path(state.root_path).name if state.root_path else '',
         'skipped_paths': len(state.skipped_on_load.report.skipped),
         'display': g['dp_root_folder_display'].get(),
     }
-
-
-def _ui_state(g: Namespace) -> Observed:
-    """The step-7.5b UI fields of ``APP_STATE``, as JSON values."""
-    state = state_of(g)
-    return {
-        'selected_key': state.selected_key,
-        'last_rgb': list(state.last_rgb),
-        'drag': [state.drag.source, state.drag.destination],
-        'expansion_page': state.expansion_page,
-        'notices': [state.notices.halfstep_shown, state.notices.onrelease_shown],
-        'editor': [state.editor.last_edit, list(state.editor.last_listing)],
-    }
-
-
-def _key(g: Namespace, profile_index: int, slot: int) -> Any:
-    return state_of(g).profiles[profile_index].keylist[slot]
-
-
-def _select_profile(g: Namespace, index: int) -> None:
-    listbox = g['profile_lstbox']
-    listbox.selection_clear(0, 'end')
-    listbox.selection_set(index)
-    g['on_profile_lstbox_select'](None)
-
-
-def _selected_profile(g: Namespace) -> int:
-    return g['profile_lstbox'].curselection()[0]
 
 
 def _info(g: Namespace, model: str) -> dict[str, object]:
@@ -268,7 +250,7 @@ def _info(g: Namespace, model: str) -> dict[str, object]:
 
 def step_startup(ctx: Context) -> Observed:
     state = state_of(ctx.g)
-    return {**_loaded(ctx.g), 'stdlib_loaded': bool(state.settings.stdlib_line_list), 'ui': _ui_state(ctx.g)}
+    return {**_loaded(ctx.g), 'stdlib_loaded': bool(state.settings.stdlib_line_list), 'ui': ui_state(ctx.g)}
 
 
 def _click_connect(ctx: Context) -> list[list[object]]:
@@ -307,10 +289,11 @@ def step_connect_local_folder(ctx: Context) -> Observed:
     ctx.dialogs.answer('askdirectory', str(TREES / 'dp20_typical'))
     ctx.dialogs.answer('askyesno', False, False)
     dialog_args = _click_connect(ctx)
-    limit_text = ctx.g['key_char_limit_label'].cget('text')
+    # Step 7.9e: the GUI no longer rebinds the limit label and texts; read them from KEY_CONFIG and ui_key_config.
+    limit_text = ctx.g['KEY_CONFIG'].limit_label.cget('text')
     return {
         **_loaded(ctx.g),
-        'dp20_key_name_limit': limit_text == ctx.g['key_char_limit_dp20'],
+        'dp20_key_name_limit': limit_text == ctx.g['ui_key_config'].KEY_NAME_LIMIT_DP20,
         'dialog_args': dialog_args,
         'selected_rows': _selected_rows(ctx.g),
     }
@@ -336,242 +319,9 @@ def step_connect_pro(ctx: Context) -> Observed:
         ctx.g['hid_op'].get_duckypad_drive = _no_drive
     return {
         **_loaded(ctx.g),
-        'encoders_shown': ctx.g['re_lf'].winfo_manager() == 'place',
+        'encoders_shown': ctx.g['ONBOARD'].encoders.winfo_manager() == 'place',
         'selected_rows': _selected_rows(ctx.g),
     }
-
-
-# ---------------------------------------------------------------- steps: profiles
-
-
-def step_profile_list_edits(ctx: Context) -> Observed:
-    g = ctx.g
-    _select_profile(g, 0)
-    seen: Observed = {}
-    ctx.dialogs.answer('askstring', 'New', 'Dup', 'Ren', 'MEDIA', 'gaming.', 'cODING', 'Coding')
-    for label, button in (
-        ('add', 'profile_add_button'),
-        ('dupe', 'profile_dupe_button'),
-        ('rename', 'profile_rename_button'),
-        ('up', 'profile_up_button'),
-        ('down', 'profile_down_button'),
-        ('remove', 'profile_remove_button'),
-    ):
-        g[button].invoke()
-        seen[label] = _names(g)
-        seen[label + '_selected'] = _selected_profile(g)
-    _select_profile(g, 1)
-    g['profile_remove_button'].invoke()
-    seen['remove_new'] = _names(g)
-    _select_profile(g, 0)
-    for label in ('case_clash', 'dot_clash', 'own_case', 'restored'):  # B12: clashes refused, own case allowed
-        g['profile_rename_button'].invoke()
-        seen['rename_' + label] = _names(g)
-    return seen
-
-
-def step_profile_settings(ctx: Context) -> Observed:
-    g = ctx.g
-    _select_profile(g, 0)
-    ctx.dialogs.answer('askcolor', ((1, 2, 3), '#010203'), ((4, 5, 6), '#040506'))
-    g['bg_color_click'](None)
-    profile = state_of(g).profiles[0]
-    seen: Observed = {'bg_color': profile.bg_color, 'kd_color_before': profile.kd_color}
-    seen['last_rgb_after_bg'] = list(state_of(g).last_rgb)
-    g['keydown_color_checkbox'].invoke()
-    seen['kd_color_unchecked'] = profile.kd_color
-    g['keydown_color_checkbox'].invoke()
-    seen['kd_color_rechecked'] = profile.kd_color
-    g['kd_color_click'](None)
-    seen['kd_color_picked'] = profile.kd_color
-    seen['last_rgb_after_kd'] = list(state_of(g).last_rgb)
-    return seen
-
-
-def step_profile_toggles(ctx: Context) -> Observed:
-    """Dim, the two half-step boxes and Rotate, each read back before and after its click."""
-    g = ctx.g
-    profile = state_of(g).profiles[_selected_profile(g)]
-    seen: Observed = {'halfstep_notice_before': state_of(g).notices.halfstep_shown}
-    for label, checkbox, attribute in (
-        ('dim_unused', 'dim_unused_keys_checkbox', 'dim_unused'),
-        ('upper_halfstep', 'half_step_upper_checkbox', 'is_upper_re_halfstep'),
-        ('lower_halfstep', 'half_step_lower_checkbox', 'is_lower_re_halfstep'),
-        ('landscape', 'rotate_keys_checkbox', 'is_landscape'),
-    ):
-        before = getattr(profile, attribute)
-        g[checkbox].invoke()
-        seen[label] = [before, getattr(profile, attribute)]
-    seen['halfstep_notice_after'] = state_of(g).notices.halfstep_shown
-    return seen
-
-
-# ---------------------------------------------------------------- steps: keys
-
-
-def step_key_edits(ctx: Context) -> Observed:
-    g = ctx.g
-    _select_profile(g, 0)
-    key_button_list = g['key_button_list']
-    g['key_button_click'](key_button_list[0])
-    seen: Observed = {'name_before': _key(g, 0, 0).name, 'selected_key': state_of(g).selected_key}
-    set_text(g['key_name_textbox'], 'Hello')
-    g['key_rename_click']()
-    seen['name_after'] = _key(g, 0, 0).name
-    ctx.dialogs.answer('askcolor', ((7, 8, 9), '#070809'))
-    g['key_color_button_click'](None)
-    seen['color_picked'] = _key(g, 0, 0).color
-    seen['last_rgb_after_pick'] = list(state_of(g).last_rgb)
-    g['custom_key_color_checkbox'].invoke()
-    seen['color_unchecked'] = _key(g, 0, 0).color
-    # Re-checking applies the last picked colour; unchecking again leaves the key as it was.
-    g['custom_key_color_checkbox'].invoke()
-    seen['color_rechecked'] = _key(g, 0, 0).color
-    # Clicking a key with its own colour makes that colour the last colour.
-    state_of(g).last_rgb = (1, 1, 1)
-    g['key_button_click'](key_button_list[0])
-    seen['last_rgb_after_click'] = list(state_of(g).last_rgb)
-    g['custom_key_color_checkbox'].invoke()
-    seen['allow_abort_before'] = bool(_key(g, 0, 0).allow_abort)
-    g['allow_abort_checkbox'].invoke()
-    seen['allow_abort_after'] = bool(_key(g, 0, 0).allow_abort)
-    seen['dont_repeat_before'] = bool(_key(g, 0, 0).dont_repeat)
-    g['dont_repeat_checkbox'].invoke()
-    seen['dont_repeat_after'] = bool(_key(g, 0, 0).dont_repeat)
-    return seen
-
-
-def step_key_scripts(ctx: Context) -> Observed:
-    g = ctx.g
-    script_box = g['script_textbox']
-    g['key_button_click'](g['key_button_list'][0])
-    set_text(script_box, 'STRING hi')
-    g['script_textbox_modified']()
-    edited = state_of(g).editor.last_edit > 0
-    onrelease_notice_before = state_of(g).notices.onrelease_shown
-    g['on_release_rb'].invoke()
-    release_box_before = script_box.get('1.0', 'end-1c')
-    set_text(script_box, 'STRING bye')
-    g['script_textbox_modified']()
-    g['check_syntax'](force=True)
-    syntax_text = g['check_syntax_label'].cget('text')
-    checked_listing = list(state_of(g).editor.last_listing)
-    # An unforced check of the listing just checked does nothing (the label keeps its text).
-    g['check_syntax_label'].config(text='not rechecked')
-    g['check_syntax']()
-    skipped_same_listing = g['check_syntax_label'].cget('text') == 'not rechecked'
-    g['SCRIPT_EDITOR'].press_tab.invoke()  # step 7.9c: nothing in the GUI reads on_press_rb any more
-    key = _key(g, 0, 0)
-    return {
-        'edit_time_set': edited,
-        'onrelease_notice': [onrelease_notice_before, state_of(g).notices.onrelease_shown],
-        'checked_listing': checked_listing,
-        'skipped_same_listing': skipped_same_listing,
-        'script': key.script,
-        'script_on_release': key.script_on_release,
-        'release_box_before': release_box_before,
-        'press_box_after': script_box.get('1.0', 'end-1c'),
-        'syntax_checked': bool(syntax_text),
-    }
-
-
-def step_script_box_events(ctx: Context) -> Observed:
-    """Two edits through the real ``<<Modified>>`` binding: each one reaches ``script_textbox_event``.
-
-    The wrapper stores the edit and clears Tk's modified flag; without the reset
-    only the first edit after a key click would fire (step 7.9c review).
-    """
-    g = ctx.g
-    root = g['root']
-    script_box = g['script_textbox']
-    g['key_button_click'](g['key_button_list'][0])
-    root.update()
-    original = _key(g, 0, 0).script
-    stored: list[str] = []
-    flags: list[bool] = []
-    for text in ('STRING one', 'STRING two'):
-        set_text(script_box, text)
-        root.update()
-        stored.append(_key(g, 0, 0).script)
-        flags.append(bool(script_box.edit_modified()))
-    # Put key 0 back as the later steps expect it (no further edit fires: the flag is clear).
-    _key(g, 0, 0).script = original
-    return {'stored': stored, 'modified_flags': flags}
-
-
-def step_key_name_events(ctx: Context) -> Observed:
-    """Two edits through the name box's ``<<Modified>>`` binding: each renames key 0 (step 7.9d).
-
-    ``keyname_textbox_modified_event`` must clear Tk's modified flag, or only the first edit fires.
-    """
-    g = ctx.g
-    root = g['root']
-    name_box = g['key_name_textbox']
-    g['key_button_click'](g['key_button_list'][0])
-    root.update()
-    key = _key(g, 0, 0)
-    original = (key.name, key.name_line2)
-    names: list[list[str]] = []
-    flags: list[bool] = []
-    for text in ('One', 'Two\nLine'):
-        set_text(name_box, text)
-        root.update()
-        names.append([key.name, key.name_line2])
-        flags.append(bool(name_box.edit_modified()))
-    # Put key 0 back as the later steps expect it (no further edit fires: the flag is clear).
-    key.name, key.name_line2 = original
-    return {'names': names, 'modified_flags': flags}
-
-
-def step_key_add_remove(ctx: Context) -> Observed:
-    g = ctx.g
-    slot = 2
-    seen: Observed = {'empty_before': _key(g, 0, slot) is None}
-    g['key_button_click'](g['key_button_list'][slot])
-    set_text(g['key_name_textbox'], 'NewKey')
-    g['key_rename_click']()
-    seen['added_name'] = _key(g, 0, slot).name
-    seen['added_index'] = _key(g, 0, slot).index
-    g['key_remove_click']()
-    seen['empty_after'] = _key(g, 0, slot) is None
-    return seen
-
-
-def step_drag_key(ctx: Context) -> Observed:
-    """Drag key 0 onto empty slot 5, with the pointer at slot 5's centre."""
-    g = ctx.g
-    g['root'].update()
-    source, target = g['key_button_list'][0], g['key_button_list'][5]
-    event = SimpleNamespace(
-        widget=source,
-        x_root=target.winfo_rootx() + target.winfo_width() // 2,
-        y_root=target.winfo_rooty() + target.winfo_height() // 2,
-    )
-    seen: Observed = {'slot5_empty_before': _key(g, 0, 5) is None}
-    g['button_drag_start'](event)
-    seen['drag_started'] = _ui_state(g)['drag']
-    g['button_drag_release'](event)
-    moved = _key(g, 0, 5)
-    seen.update(slot0_empty=_key(g, 0, 0) is None, slot5_name=moved.name, slot5_index=moved.index)
-    seen.update(drag_released=_ui_state(g)['drag'], selected_after=state_of(g).selected_key)
-    return seen
-
-
-def step_expansion_paging(ctx: Context) -> Observed:
-    """Page the expansion modules down (wraps to the last) and up twice; picking a profile goes back to module 1."""
-    g = ctx.g
-    g['key_button_click'](g['key_button_list'][5])
-    pages: list[int] = []
-    labels: list[str] = []
-    seen: Observed = {'selected_before': state_of(g).selected_key, 'pages': pages, 'labels': labels}
-    for button in ('exp_page_minus_button', 'exp_page_plus_button', 'exp_page_plus_button'):
-        g[button].invoke()
-        pages.append(state_of(g).expansion_page)
-        labels.append(g['current_module_label'].cget('text'))
-    seen['selected_after'] = state_of(g).selected_key
-    _select_profile(g, 0)
-    seen['page_after_select'] = state_of(g).expansion_page
-    return seen
 
 
 # ---------------------------------------------------------------- steps: header, export, import
@@ -627,17 +377,17 @@ def step_save_local(ctx: Context) -> Observed:
     device.device_type, device.connection_type = device.unknown, device.local_dir
     ctx.dialogs.answer('askyesno', True)
     assert g['connect_flow'].select_root_folder(g['APP_STATE'], g['connect_ports'](), str(card), is_dir_for_dp24=True)
-    _select_profile(g, 0)
+    select_profile(g, 0)
     ctx.dialogs.answer('askstring', 'Copy2')
-    g['profile_dupe_button'].invoke()
+    g['PROFILES'].buttons.duplicate.invoke()
     _save(ctx)
     return {**_loaded(g), **_card_files(card)}
 
 
 def step_save_declined_delete(ctx: Context) -> Observed:
     """Remove the new profile, Save, answer No to the delete question: the card keeps it."""
-    _select_profile(ctx.g, 1)
-    ctx.g['profile_remove_button'].invoke()
+    select_profile(ctx.g, 1)
+    ctx.g['PROFILES'].buttons.remove.invoke()
     ctx.dialogs.answer('askyesno', False)
     first = len(ctx.dialogs.calls)
     _save(ctx)
@@ -712,6 +462,7 @@ STEPS: tuple[tuple[str, Step], ...] = (
     ('key_name_events', step_key_name_events),
     ('key_add_remove', step_key_add_remove),
     ('drag_key', step_drag_key),
+    ('key_slot_events', step_key_slot_events),
     ('expansion_paging', step_expansion_paging),
     ('stdlib_fetch', step_stdlib_fetch),
     ('header_editor', step_header_editor),
@@ -733,7 +484,7 @@ class CallLog:
 
     ``filenames`` maps each watched path to the prefix its names get: '' for the GUI
     module, ``'profile_list_flow.'`` for the step 7.9b flow, ``'script_editor_flow.'`` for the step 7.9c one,
-    ``'key_config_flow.'`` for the step 7.9d one.
+    ``'key_config_flow.'`` for the step 7.9d one, ``'key_grid_flow.'`` for the step 7.9e one.
     """
 
     filenames: Mapping[str, str]
@@ -776,6 +527,7 @@ def run(out: Path, work: Path) -> None:
             str(FLOW_SOURCE): 'profile_list_flow.',
             str(SCRIPT_FLOW_SOURCE): 'script_editor_flow.',
             str(KEY_FLOW_SOURCE): 'key_config_flow.',
+            str(GRID_FLOW_SOURCE): 'key_grid_flow.',
         }
     )
     results: dict[str, Observed] = {}

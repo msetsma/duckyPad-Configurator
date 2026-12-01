@@ -4,7 +4,7 @@ import time
 from collections.abc import Sequence
 from functools import partial
 from datetime import datetime
-from typing import cast
+from typing import Any, cast
 import duck_objs
 import check_update
 import file_sync
@@ -15,46 +15,41 @@ import load_notice
 import profile_list_flow
 import script_editor_flow
 import key_config_flow
+import key_grid_flow
 import profile_transfer
-from app_state import AppState, DragState, has_selected_key
+from app_state import AppState
 import ui_dashboard
 import ui_dialogs
 import ui_header_editor
 import ui_key_config
-import ui_layout
+import ui_key_grid
 import ui_profiles
 import ui_script_editor
 import ui_text
 from app_config import AppConfig, scale_px
 from ui_dashboard import TkStatusLine, TkUpdateLabel
-from ui_layout import SLOT_ORDER
+from ui_key_grid import TkGridView
 from ui_ports import (
     ConnectDeps,
     ConnectPorts,
     DeviceInfo,
     FwGatePorts,
     KeyConfigPorts,
+    KeyGridPorts,
     ProfileListPorts,
     SaveDeps,
     SavePorts,
     ScriptEditorPorts,
 )
 from ui_theme import Theme
-from ui_widgets import make_slot_label, place_at
 from hid_common import dp_type, duckypad_sync_rtc
 from shared import (
-    CHANNELS_PER_EXPANSION_MODULE,
-    EXP_BUTTON_START,
-    MAX_EXPANSION_MODULE_COUNT,
-    MECH_OBSW_COUNT,
     app_save_path,
     app_update_click,
     backup_path,
     ensure_dir,
     ext_lib_path,
     hid_dump_path,
-    is_expansion_button,
-    is_rotary_encoder_button,
     open_directory_in_file_browser,
     open_discord_link,
     open_dpp_page,
@@ -64,23 +59,17 @@ from shared import (
     open_profile_autoswitcher_url,
     open_tindie_store,
     open_url_safe,
-    rgb_to_hex,
     script_instruction_click,
     temp_dir_path,
     ui_print,
 )
 from tkinter import (
-    DISABLED,
     FALSE,
-    NORMAL,
     Button,
-    Checkbutton,
     IntVar,
     Label,
-    LabelFrame,
     TclError,
     Tk,
-    Variable,
 )
 from tkinter import filedialog
 from tkinter import simpledialog
@@ -290,9 +279,6 @@ def scaled_size(size: int) -> int:
 
 # darkdetect.isDark() can return None (no dark-mode support), which means light.
 THEME = Theme.detect(is_dark=bool(darkdetect.isDark()), platform=sys.platform)
-color_blue_both_light_and_dark_mode = THEME.link
-color_green_both_light_and_dark_mode = THEME.ok
-text_color_both_light_and_dark_mode = THEME.text
 
 ensure_dir(app_save_path)
 ensure_dir(backup_path)
@@ -306,7 +292,6 @@ default_button_color = THEME.default_button_color
 
 MAIN_WINDOW_WIDTH = scaled_size(1070)
 MAIN_WINDOW_HEIGHT = scaled_size(605)
-PADDING = scaled_size(10)
 INVALID_ROOT_FOLDER_STRING = "<---- Press to connect"
 
 ds_stdlib.ensure_dpds_stdlib(ext_lib_path)
@@ -314,44 +299,9 @@ ds_stdlib.ensure_dpds_stdlib(ext_lib_path)
 ds_stdlib.fetch_update(ext_lib_path, timeout_s=ds_stdlib.STARTUP_FETCH_TIMEOUT_S)
 APP_STATE.settings.stdlib_line_list = ds_stdlib.get_latest_stdlib_lines(ext_lib_path)
 
-def reset_key_button_relief():
-    for item in key_button_list:
-        item.config(borderwidth=1, relief="solid")
-
-def ui_reset():
-    profile_add_button.config(state=DISABLED)
-    profile_remove_button.config(state=DISABLED)
-    profile_rename_button.config(state=DISABLED)
-    profile_up_button.config(state=DISABLED)
-    profile_down_button.config(state=DISABLED)
-    profile_dupe_button.config(state=DISABLED)
-    save_button.config(state=DISABLED)
-    keydown_color_checkbox.config(state=DISABLED)
-    dim_unused_keys_checkbox.config(state=DISABLED)
-    half_step_upper_checkbox.config(state=DISABLED)
-    half_step_lower_checkbox.config(state=DISABLED)
-    rotate_keys_checkbox.config(state=DISABLED)
-    key_remove_button.config(state=DISABLED)
-    key_name_textbox.config(state=DISABLED)
-    reset_key_button_relief()
-    update_key_button_appearances(None)
-    key_name_textbox.delete('1.0', 'end')
-    APP_STATE.selected_key = None
-    key_color_button.config(background=default_button_color)
-    bg_color_button.config(background=default_button_color)
-    kd_color_button.config(background=default_button_color)
-    custom_key_color_checkbox.deselect()
-    custom_key_color_checkbox.config(state=DISABLED)
-    allow_abort_checkbox.config(state=DISABLED)
-    dont_repeat_checkbox.config(state=DISABLED)
-    script_textbox.delete(1.0, 'end')
-    profile_lstbox.place_forget()
-    check_syntax_label.config(text="", fg=color_green_both_light_and_dark_mode)
-    profile_import_button.config(state=DISABLED)
-    profile_export_button.config(state=DISABLED)
-    # exp_page_plus_button.config(state=DISABLED)
-    # exp_page_minus_button.config(state=DISABLED)
-    root.update()
+def ui_reset() -> None:
+    """Before a load (Connect's ``ui_reset``): ``key_grid_flow.reset_ui``."""
+    key_grid_flow.reset_ui(APP_STATE, key_grid_ports())
 
 def msc_wait() -> ui_dialogs.MscWait:
     """What the MSC wait calls, built on every call from this module's current globals (like ``connect_ports``)."""
@@ -424,26 +374,16 @@ def status_line() -> TkStatusLine:
     return TkStatusLine(dp_root_folder_display, root.update)
 
 
-class TkGridView:
-    """``ui_ports.GridView`` over this module's widget helpers (defined further down, looked up on every call)."""
-
-    def ui_reset(self) -> None:
-        ui_reset()
-
-    def update_profile_display(self) -> None:
-        update_profile_display()
-
-    def enable_buttons(self) -> None:
-        enable_buttons()
-
-    def show_relf(self) -> None:
-        show_relf()
-
-    def hide_relf(self) -> None:
-        hide_relf()
-
-    def select_first_profile(self) -> None:
-        profile_lstbox.select_set(0)
+def grid_view() -> TkGridView:
+    """Connect's and Save's ``ui_ports.GridView`` over this module's functions, built per call (like ``connect_ports``)."""
+    return TkGridView(
+        reset=ui_reset,
+        refresh=update_profile_display,
+        enable=enable_buttons,
+        show_encoders=show_relf,
+        hide_encoders=hide_relf,
+        listbox=profile_lstbox,
+    )
 
 
 def connect_ports() -> ConnectPorts:
@@ -455,7 +395,7 @@ def connect_ports() -> ConnectPorts:
     return ConnectPorts(
         dialogs=TkDialogs(),
         status=status_line(),
-        grid=TkGridView(),
+        grid=grid_view(),
         deps=ConnectDeps(
             platform=sys.platform,
             scan=hid_op.scan_duckypads,
@@ -484,7 +424,7 @@ def save_ports() -> SavePorts:
     return SavePorts(
         dialogs=TkDialogs(),
         status=status_line(),
-        grid=TkGridView(),
+        grid=grid_view(),
         deps=SaveDeps(
             backup_path=backup_path,
             hid_dump_path=hid_dump_path,
@@ -520,9 +460,8 @@ def dpp_is_fw_compatible(dp_info_dict: DeviceInfo) -> bool:
 
 
 def clear_key_grid() -> None:
-    """Remove's ``clear_keys``: blank key grid, plain relief (the old order)."""
-    update_key_button_appearances(None)
-    reset_key_button_relief()
+    """Remove's ``clear_keys``: ``key_grid_flow.clear_keys`` (blank key grid, plain relief)."""
+    key_grid_flow.clear_keys(APP_STATE, key_grid_ports())
 
 
 def profile_list_ports() -> ProfileListPorts:
@@ -545,26 +484,31 @@ def script_editor_ports() -> ScriptEditorPorts:
     )
 
 
-def enable_buttons():
-    profile_add_button.config(state=NORMAL)
-    profile_remove_button.config(state=NORMAL)
-    profile_rename_button.config(state=NORMAL)
-    profile_up_button.config(state=NORMAL)
-    profile_down_button.config(state=NORMAL)
-    profile_dupe_button.config(state=NORMAL)
-    save_button.config(state=NORMAL)
-    backup_button.config(state=NORMAL)
-    keydown_color_checkbox.config(state=NORMAL)
-    dim_unused_keys_checkbox.config(state=NORMAL)
-    half_step_upper_checkbox.config(state=NORMAL)
-    half_step_lower_checkbox.config(state=NORMAL)
-    rotate_keys_checkbox.config(state=NORMAL)
-    key_remove_button.config(state=NORMAL)
-    profile_import_button.config(state=NORMAL)
-    profile_export_button.config(state=NORMAL)
-    # exp_page_plus_button.config(state=NORMAL)
-    # exp_page_minus_button.config(state=NORMAL)
-    edit_header_button.config(state=NORMAL)
+def session_view() -> ui_key_grid.TkSession:
+    """The edit controls a reset disables and a load enables, built per call (the frames are built further down)."""
+    return ui_key_grid.TkSession(DASHBOARD, PROFILES, TRANSFER, KEY_CONFIG, ONBOARD.rotate)
+
+
+def key_grid_ports() -> KeyGridPorts:
+    """The key grid's ports, built on every call like ``connect_ports`` (``check_syntax`` looked up now)."""
+    return KeyGridPorts(
+        grid=ui_key_grid.TkKeyGridView(KEY_GRID),
+        profiles=ui_key_grid.TkProfilePanel(PROFILES),
+        keys=ui_key_grid.TkKeyPanel(KEY_CONFIG),
+        scripts=ui_key_grid.TkScriptPanel(
+            ui_script_editor.TkScriptEditorView(SCRIPT_EDITOR, THEME), KEY_GRID.hint, UI_SCALE
+        ),
+        session=session_view(),
+        check_syntax=check_syntax,
+        pump=root.update,
+        scale=UI_SCALE,
+        default_color=default_button_color,
+    )
+
+
+def enable_buttons() -> None:
+    """After a load (Connect's ``enable_buttons``): enable the edit controls (``ui_key_grid.TkSession``)."""
+    session_view().enable_controls()
 
 def profile_shift_up() -> None:
     """The ↑ button: ``profile_list_flow.shift_up``."""
@@ -574,95 +518,22 @@ def profile_shift_down() -> None:
     """The ↓ button: ``profile_list_flow.shift_down``."""
     profile_list_flow.shift_down(APP_STATE, profile_list_ports())
 
-def update_profile_display():
-    # Variable.set is StringVar.set; a list becomes a Tcl list for the listbox, as before.
-    Variable.set(profile_var, [' ' + cast('str', x.name) for x in APP_STATE.profiles])  # update profile listbox
-    if len(profile_lstbox.curselection()) <= 0:
-        return
-    index = profile_lstbox.curselection()[0]
-    bg_color_hex = rgb_to_hex(APP_STATE.profiles[index].bg_color)
-    bg_color_button.config(background=bg_color_hex)
-    profile_lstbox.place(x=scaled_size(32), y=scaled_size(5), width=scaled_size(182), height=scaled_size(270))
+def update_profile_display() -> None:
+    """Show the profile names and the selected profile: ``key_grid_flow.refresh_profile``."""
+    key_grid_flow.refresh_profile(APP_STATE, key_grid_ports())
 
-    if APP_STATE.profiles[index].kd_color is None:
-        keydown_color_checkbox.deselect()
-        kd_color_button.config(background=default_button_color)
-    else:
-        keydown_color_checkbox.select()
-        kd_color_button.config(background=rgb_to_hex(APP_STATE.profiles[index].kd_color))
-
-    if APP_STATE.profiles[index].dim_unused:
-        dim_unused_keys_checkbox.select()
-    else:
-        dim_unused_keys_checkbox.deselect()
-
-    if APP_STATE.profiles[index].is_landscape:
-        rotate_keys_checkbox.select()
-    else:
-        rotate_keys_checkbox.deselect()
-
-    if APP_STATE.profiles[index].is_upper_re_halfstep:
-        half_step_upper_checkbox.select()
-    else:
-        half_step_upper_checkbox.deselect()
-
-    if APP_STATE.profiles[index].is_lower_re_halfstep:
-        half_step_lower_checkbox.select()
-    else:
-        half_step_lower_checkbox.deselect()
-
-    update_key_button_appearances(index)
-    reset_key_button_relief()
-    key_name_textbox.delete('1.0', 'end')
-    APP_STATE.selected_key = None
-    key_color_button.config(background=default_button_color)
-    custom_key_color_checkbox.deselect()
-    custom_key_color_checkbox.config(state=DISABLED)
-    allow_abort_checkbox.config(state=DISABLED)
-    dont_repeat_checkbox.config(state=DISABLED)
-    script_textbox.delete(1.0, 'end')
-    check_syntax_label.config(text="", fg=color_green_both_light_and_dark_mode)
-
-def update_key_button_appearances(profile_index):
-    if profile_index is None:
-        place_obsw_buttons_portrait()
-        for x in range(MECH_OBSW_COUNT):
-            key_button_list[x].config(background=default_button_color, text='')
-        return
-    if APP_STATE.profiles[profile_index].is_landscape:
-        place_obsw_buttons_landscape()
-    else:
-        place_obsw_buttons_portrait()
-    for key_index, item in enumerate(APP_STATE.profiles[profile_index].keylist):
-        if item is not None:
-            this_color = None
-            if item.color is not None:
-                key_button_list[key_index].config(background=rgb_to_hex(item.color))
-                this_color = item.color
-            else:
-                key_button_list[key_index].config(background=rgb_to_hex(APP_STATE.profiles[profile_index].bg_color))
-                this_color = APP_STATE.profiles[profile_index].bg_color
-            this_key_name = ui_text.key_button_text(item.name, item.name_line2)
-            if is_rotary_encoder_button(key_index):
-                this_key_name = item.name
-            key_button_list[key_index].config(text=this_key_name, foreground=ui_text.adapt_color(this_color))
-        elif item is None and APP_STATE.profiles[profile_index].dim_unused is False:
-            key_button_list[key_index].config(text='', background=rgb_to_hex(APP_STATE.profiles[profile_index].bg_color))
-        elif item is None and APP_STATE.profiles[profile_index].dim_unused:
-            key_button_list[key_index].config(background=default_button_color, text='')
+def update_key_button_appearances(profile_index: int | None) -> None:
+    """Draw the key slots of a profile, or blank them for None: ``key_grid_flow.redraw_keys``."""
+    key_grid_flow.redraw_keys(APP_STATE, key_grid_ports(), profile_index)
 
 def dim_unused_keys_click() -> None:
     """The "Dim Unused Keys" box: ``profile_list_flow.set_dim_unused``."""
     profile_list_flow.set_dim_unused(APP_STATE, profile_list_ports())
 
-def on_profile_lstbox_select(event):
-    APP_STATE.expansion_page = 0
-    exp_page_update()
-    scripts_lf.place_forget()
-    empty_script_label.place(x=scaled_size(800), y=scaled_size(200))
-    key_name_textbox.delete('1.0', 'end')
-    key_name_textbox.config(state=DISABLED)
-    update_profile_display()
+def on_profile_lstbox_select(event: object) -> None:
+    """A pick in the profile list: ``key_grid_flow.select_profile``."""
+    del event
+    key_grid_flow.select_profile(APP_STATE, key_grid_ports())
 
 def bg_color_click(event: object) -> None:
     """A click on the background swatch: ``profile_list_flow.pick_bg_color``."""
@@ -713,68 +584,9 @@ root.resizable(width=FALSE, height=FALSE)
 on_press_release_rb_var = IntVar()
 on_press_release_rb_var.set(0)
 
-def get_correct_script_text(key_obj):
-    return ui_text.script_text_for(key_obj, on_release=on_press_release_rb_var.get() == 1)
-
-def key_button_click(button_widget):
-    if len(profile_lstbox.curselection()) <= 0:
-        return
-    key_name_textbox.config(state=NORMAL)
-    profile_index = profile_lstbox.curselection()[0]
-    APP_STATE.selected_key = key_button_list.index(button_widget)
-    reset_key_button_relief()
-    this_borderwidth = scaled_size(7)
-    if is_rotary_encoder_button(APP_STATE.selected_key) or is_expansion_button(APP_STATE.selected_key):
-        this_borderwidth = scaled_size(5)
-    button_widget.config(borderwidth=this_borderwidth, relief='sunken')
-    key_name_textbox.delete('1.0', 'end')
-    on_press_release_rb_var.set(0)
-    thissss_key = APP_STATE.profiles[profile_index].keylist[APP_STATE.selected_key]
-    if thissss_key is not None:
-        scripts_lf.place(x=scaled_size(750), y=scaled_size(50))
-        empty_script_label.place_forget()
-        this_key_name = ui_text.key_button_text(thissss_key.name, thissss_key.name_line2)
-        key_name_textbox.insert(1.0, this_key_name)
-        script_textbox.delete(1.0, 'end')
-        # script_textbox.tag_remove("error", '1.0', 'end')
-        script_text = get_correct_script_text(thissss_key)
-        script_textbox.insert(1.0, script_text)
-        if len(thissss_key.script_on_release) > 1:
-            on_release_rb.configure(fg=color_green_both_light_and_dark_mode)
-        else:
-            on_release_rb.configure(fg=text_color_both_light_and_dark_mode)
-    else:
-        scripts_lf.place_forget()
-        empty_script_label.place(x=scaled_size(800), y=scaled_size(200))
-        key_color_button.config(background=default_button_color)
-        custom_key_color_checkbox.deselect()
-        custom_key_color_checkbox.config(state=DISABLED)
-        allow_abort_checkbox.config(state=DISABLED)
-        dont_repeat_checkbox.config(state=DISABLED)
-        script_textbox.delete(1.0, 'end')
-        return
-
-    custom_key_color_checkbox.config(state=NORMAL)
-    allow_abort_checkbox.config(state=NORMAL)
-    dont_repeat_checkbox.config(state=NORMAL)
-    if thissss_key.color is None:
-        custom_key_color_checkbox.deselect()
-        key_color_button.config(background=default_button_color)
-    else:
-        custom_key_color_checkbox.select()
-        APP_STATE.last_rgb = thissss_key.color
-        key_color_button.config(background=rgb_to_hex(thissss_key.color))
-
-    if thissss_key.allow_abort:
-        allow_abort_checkbox.select()
-    else:
-        allow_abort_checkbox.deselect()
-
-    if thissss_key.dont_repeat:
-        dont_repeat_checkbox.select()
-    else:
-        dont_repeat_checkbox.deselect()
-    check_syntax()
+def key_button_click(button_widget: Label) -> None:
+    """A click on a key slot: ``key_grid_flow.click_key`` for its index in ``key_button_list``."""
+    key_grid_flow.click_key(APP_STATE, key_grid_ports(), key_button_list.index(button_widget))
 
 def halfstep_checkbox_click() -> None:
     """Both half-step boxes: ``profile_list_flow.set_halfstep``."""
@@ -814,8 +626,6 @@ DASHBOARD_CALLBACKS = ui_dashboard.DashboardCallbacks(
 )
 DASHBOARD = ui_dashboard.build_dashboard(root, UI_SCALE, THEME, DASHBOARD_CALLBACKS, INVALID_ROOT_FOLDER_STRING)
 dp_root_folder_display = DASHBOARD.status
-save_button = DASHBOARD.save_button
-backup_button = DASHBOARD.backup_button
 edit_header_button = DASHBOARD.edit_header_button
 
 # ------------- Profiles frame -------------
@@ -836,186 +646,54 @@ PROFILES_CALLBACKS = ui_profiles.ProfilesCallbacks(
 )
 PROFILES = ui_profiles.build_profiles(root, UI_SCALE, PROFILES_CALLBACKS)
 profiles_lf = PROFILES.frame
-profile_var = PROFILES.names
 profile_lstbox = PROFILES.listbox
-profile_up_button = PROFILES.buttons.up
-profile_remove_button = PROFILES.buttons.remove
-profile_down_button = PROFILES.buttons.down
-profile_add_button = PROFILES.buttons.add
-profile_dupe_button = PROFILES.buttons.duplicate
-profile_rename_button = PROFILES.buttons.rename
-bg_color_button = PROFILES.options.bg_color_swatch
-kd_color_button = PROFILES.options.kd_color_swatch
-dim_unused_keys_checkbox = PROFILES.options.dim_unused.box
-half_step_upper_checkbox = PROFILES.options.upper_halfstep.box
-half_step_lower_checkbox = PROFILES.options.lower_halfstep.box
-keydown_color_checkbox = PROFILES.options.keydown_color.box
 
-# ------------- RE frame -----------------
-re_lf = LabelFrame(root, text="Rotary Encoders", width=scaled_size(150), height=scaled_size(205))
-re_tease_lf = LabelFrame(root, text="Rotary Encoders", width=scaled_size(150), height=scaled_size(205))
-key_instruction_label = Label(master=re_tease_lf, text="None on this duckyPad :(")
-key_instruction_label.place(x=scaled_size(2), y=scaled_size(60))
+# ------------- Key grid: encoders and Onboard Switches -------------
+# Step 7.9e: built by ui_key_grid; the handlers are one-line wrappers over key_grid_flow.
+def hide_relf() -> None:
+    """A 2020: the "None on this duckyPad" frame instead of the Rotary Encoders one."""
+    ui_key_grid.hide_encoders(ONBOARD)
 
-script_instruction = Label(master=re_tease_lf, text="Check out duckyPad Pro", fg=color_blue_both_light_and_dark_mode, cursor="hand2")
-script_instruction.place(x=scaled_size(5), y=scaled_size(80))
-script_instruction.bind("<Button-1>", open_dpp_page)
+def show_relf() -> None:
+    """A Pro (and at startup): the Rotary Encoders frame."""
+    ui_key_grid.show_encoders(ONBOARD)
 
-def hide_relf():
-    re_tease_lf.place(x=scaled_size(590), y=scaled_size(50))
-    re_lf.place_forget()
+def rotate_keys_click() -> None:
+    """The Rotate box: ``key_grid_flow.rotate``."""
+    key_grid_flow.rotate(APP_STATE, key_grid_ports())
 
-def show_relf():
-    re_lf.place(x=scaled_size(590), y=scaled_size(50))
-    re_tease_lf.place_forget()
+def button_drag_start(event: Any) -> None:
+    """A slot's ``<B1-Motion>``: ``key_grid_flow.start_drag`` from that slot, to the pointer."""
+    slot = key_button_list.index(event.widget)
+    key_grid_flow.start_drag(APP_STATE, key_grid_ports(), slot, event.x_root, event.y_root)
 
-show_relf()
-root.update()
-# ------------- Keys frame -------------
+def button_drag_release(event: object) -> None:
+    """A slot's ``<ButtonRelease-1>``: ``key_grid_flow.release_drag``."""
+    del event
+    key_grid_flow.release_drag(APP_STATE, key_grid_ports())
 
-keys_lf = LabelFrame(root, text="Onboard Switches", width=scaled_size(300), height=scaled_size(330))
-keys_lf.place(x=profiles_lf.winfo_x() + profiles_lf.winfo_width() + PADDING, y=profiles_lf.winfo_y())
-root.update()
+def update_keylist_index() -> None:
+    """Number the selected profile's keys by slot: ``key_grid_flow.renumber_keys``."""
+    key_grid_flow.renumber_keys(APP_STATE, key_grid_ports())
 
-def rotate_keys_click():
-    selection = profile_lstbox.curselection()
-    if len(selection) <= 0:
-        return
-    APP_STATE.profiles[selection[0]].is_landscape = bool(is_in_landscape_var.get())
-    update_key_button_appearances(selection[0])
-    if(is_key_selected()):
-        key_button_click(selected_key_button())
+def exp_page_plus_button_click() -> None:
+    """The + button: ``key_grid_flow.next_page``."""
+    key_grid_flow.next_page(APP_STATE, key_grid_ports())
 
-is_in_landscape_var = IntVar()
-rotate_keys_checkbox = Checkbutton(keys_lf, text="Rotate", variable=is_in_landscape_var, command=rotate_keys_click, state=DISABLED)
-rotate_keys_checkbox.place(x=scaled_size(10), y=scaled_size(0))
+def exp_page_minus_button_click() -> None:
+    """The - button: ``key_grid_flow.previous_page``."""
+    key_grid_flow.previous_page(APP_STATE, key_grid_ports())
 
-key_instruction_label = Label(master=keys_lf, text="Click to edit, drag to rearrange")
-key_instruction_label.place(x=scaled_size(100), y=scaled_size(0))
-root.update()
-
-def search_button(rootx, rooty):
-    for index, item in enumerate(key_button_list):
-        xstart = item.winfo_rootx()
-        xend = item.winfo_rootx() + item.winfo_width()
-        ystart = item.winfo_rooty()
-        yend = item.winfo_rooty() + item.winfo_height()
-        if xstart < rootx < xend and ystart < rooty < yend:
-            return index
-    return None
-
-def button_drag_start(event):
-    if len(profile_lstbox.curselection()) <= 0:
-        return
-    profile_index = profile_lstbox.curselection()[0]
-    source = key_button_list.index(event.widget)
-    # if empty button
-    if APP_STATE.profiles[profile_index].keylist[source] is None:
-        APP_STATE.drag = DragState()
-        return
-    destination = search_button(event.x_root, event.y_root)
-    if source == destination:
-        APP_STATE.drag = DragState()
-        return
-    APP_STATE.drag = DragState(source=source, destination=destination)
-    reset_key_button_relief()
-    event.widget.config(borderwidth=7, relief='sunken')
-
-    if destination is not None:
-        move_here_text = "move\nhere"
-        if is_rotary_encoder_button(destination) or is_expansion_button(destination):
-            move_here_text = "move"
-        key_button_list[destination].config(text=move_here_text, background='white', foreground='black', borderwidth=4)
-    else:
-        update_key_button_appearances(profile_index)
-
-def update_keylist_index():
-    if len(profile_lstbox.curselection()) <= 0:
-        return
-    profile_index = profile_lstbox.curselection()[0]
-    for index, item in enumerate(APP_STATE.profiles[profile_index].keylist):
-        if item is not None:
-            item.index = index + 1
-
-def button_drag_release(event):
-    if len(profile_lstbox.curselection()) <= 0:
-        return
-    # The handlers called below never change APP_STATE.drag, so one read is enough.
-    drag = APP_STATE.drag
-    if drag.source == drag.destination:
-        return
-    profile_index = profile_lstbox.curselection()[0]
-    update_key_button_appearances(profile_index)
-    reset_key_button_relief()
-    if drag.source is not None and drag.destination is not None:
-        keylist = APP_STATE.profiles[profile_index].keylist
-        keylist[drag.destination], keylist[drag.source] = keylist[drag.source], keylist[drag.destination]
-        update_profile_display()
-        update_keylist_index()
-    if drag.source is not None and drag.destination is None:
-        key_button_click(key_button_list[drag.source])
-    if drag.destination is not None:
-        key_button_click(key_button_list[drag.destination])
-    APP_STATE.drag = DragState()
-
-PORTRAIT_PLACEMENTS = ui_layout.portrait_placements(UI_SCALE)
-LANDSCAPE_PLACEMENTS = ui_layout.landscape_placements(UI_SCALE)  # B42: key size not scaled
-EXPANSION_PLACEMENTS = ui_layout.expansion_placements(UI_SCALE)  # B42: channel size not scaled
-KEY_SLOT_FONT = 'None 13'
-SLOT_HANDLERS = (
-    ('<Button-1>', key_button_click_event),
-    ('<B1-Motion>', button_drag_start),
-    ('<ButtonRelease-1>', button_drag_release),
+KEY_GRID_CALLBACKS = ui_key_grid.KeyGridCallbacks(
+    rotate=rotate_keys_click,
+    click=key_button_click_event,
+    drag_start=button_drag_start,
+    drag_release=button_drag_release,
+    page_minus=exp_page_minus_button_click,
+    page_plus=exp_page_plus_button_click,
+    open_dpp=open_dpp_page,
 )
-
-
-def make_key_slot(parent: 'LabelFrame') -> 'Label':
-    """A grid or rotary-encoder slot: a slot label in the key look."""
-    slot_label = make_slot_label(parent, SLOT_HANDLERS)
-    # Tk receives the old font=(None, 13) as the string 'None 13': an unknown family, so Tk's default family at size 13.
-    slot_label.config(borderwidth=1, background=default_button_color, font=KEY_SLOT_FONT)
-    return slot_label
-
-
-def check_slot_count(section: range) -> None:
-    """Stop startup if ``key_button_list`` does not end where ``section`` of the slot order ends."""
-    if len(key_button_list) != section.stop:
-        raise RuntimeError(f'key_button_list has {len(key_button_list)} slots, expected {section.stop}')
-
-key_button_list = [make_key_slot(keys_lf) for _ in SLOT_ORDER.grid]
-check_slot_count(SLOT_ORDER.grid)
-
-def update_keyname_info_string(info_string):
-    if APP_STATE.device.device_type == APP_STATE.device.dp20:
-        key_char_limit_label.config(text=key_char_limit_dp20)
-    else:
-        key_char_limit_label.config(text=info_string)
-
-def place_obsw_buttons_portrait():
-    update_keyname_info_string(key_char_limit_portrait)
-    for index, spot in enumerate(PORTRAIT_PLACEMENTS):
-        place_at(key_button_list[index], spot)
-
-def place_obsw_buttons_landscape():
-    update_keyname_info_string(key_char_limit_landscape)
-    for slot, spot in LANDSCAPE_PLACEMENTS:
-        place_at(key_button_list[slot], spot)
-
-def add_rotary_slots() -> None:
-    """The 6 rotary-encoder slots, each followed by its caption, as before."""
-    for row in ui_layout.rotary_rows(UI_SCALE):
-        rotary_slot = make_key_slot(re_lf)
-        place_at(rotary_slot, row.slot)
-        key_button_list.append(rotary_slot)
-        place_at(Label(master=re_lf, text=row.caption.text), row.caption.place)
-
-
-add_rotary_slots()
-check_slot_count(SLOT_ORDER.rotary)
-
-# unused, just to pad it out
-key_button_list.extend(Label(master=keys_lf) for _ in SLOT_ORDER.spare)
-check_slot_count(SLOT_ORDER.spare)
+ONBOARD = ui_key_grid.build_onboard(root, UI_SCALE, THEME, profiles_lf, KEY_GRID_CALLBACKS)
 
 # ------------- Key Config frame -------------
 # Step 7.9d: built by ui_key_config; the handlers are one-line wrappers over key_config_flow.
@@ -1048,13 +726,8 @@ def key_remove_click() -> None:
     """The "Remove Key" button: ``key_config_flow.remove_key``."""
     key_config_flow.remove_key(APP_STATE, key_config_ports())
 
-def is_key_selected() -> bool:
-    """A profile row and a key slot are selected (``app_state.has_selected_key``, shared with the flows)."""
-    selection = profile_lstbox.curselection()
-    return has_selected_key(APP_STATE, selection)
-
 def selected_key_button() -> Label:
-    """The slot widget of the selected key; callers check ``is_key_selected()`` first."""
+    """The slot widget of the selected key; callers check ``app_state.has_selected_key`` first (key_config_flow's guard)."""
     key = APP_STATE.selected_key
     if key is None:
         # Before step 7.5b, key_button_list[None] raised TypeError here.
@@ -1087,16 +760,7 @@ KEY_CONFIG_CALLBACKS = ui_key_config.KeyConfigCallbacks(
     color=key_color_button_click,
 )
 KEY_CONFIG = ui_key_config.build_key_config(root, UI_SCALE, profiles_lf, KEY_CONFIG_CALLBACKS)
-key_char_limit_portrait = ui_key_config.KEY_NAME_LIMIT_PORTRAIT
-key_char_limit_landscape = ui_key_config.KEY_NAME_LIMIT_LANDSCAPE
-key_char_limit_dp20 = ui_key_config.KEY_NAME_LIMIT_DP20
-key_char_limit_label = KEY_CONFIG.limit_label
 key_name_textbox = KEY_CONFIG.name_box
-key_remove_button = KEY_CONFIG.remove_button
-custom_key_color_checkbox = KEY_CONFIG.custom_color.box
-allow_abort_checkbox = KEY_CONFIG.allow_abort.box
-dont_repeat_checkbox = KEY_CONFIG.dont_repeat.box
-key_color_button = KEY_CONFIG.color_swatch
 # ------------- Scripts frame -------------
 # Step 7.9c: built by ui_script_editor; the handlers are one-line wrappers over script_editor_flow.
 def script_textbox_modified() -> None:
@@ -1130,11 +794,7 @@ SCRIPT_EDITOR_CALLBACKS = ui_script_editor.ScriptEditorCallbacks(
 SCRIPT_EDITOR = ui_script_editor.build_script_editor(
     root, UI_SCALE, THEME, on_press_release_rb_var, SCRIPT_EDITOR_CALLBACKS
 )
-scripts_lf = SCRIPT_EDITOR.frame
-script_instruction = SCRIPT_EDITOR.instructions
 script_textbox = SCRIPT_EDITOR.textbox
-on_release_rb = SCRIPT_EDITOR.release_tab
-check_syntax_label = SCRIPT_EDITOR.status
 
 def show_app_update(label: Label) -> None:
     """The startup app-update check (a network call) and its label; ``build_footer`` calls it once."""
@@ -1179,73 +839,16 @@ ui_dashboard.build_resource_buttons(resources_lf, UI_SCALE, RESOURCE_LINKS)
 
 TRANSFER_CALLBACKS = ui_profiles.TransferCallbacks(import_profiles=import_profile_click, export_profiles=export_profile_click)
 TRANSFER = ui_profiles.build_transfer_buttons(PROFILES, TRANSFER_CALLBACKS)
-profile_import_button = TRANSFER.import_button
-profile_export_button = TRANSFER.export_button
 
-empty_script_label = Label(root, text="<-- Select a key")
-empty_script_label.place(x=scaled_size(800), y=scaled_size(200))
-root.update()
+KEY_HINT = ui_key_grid.build_key_hint(root, UI_SCALE)
 
 # ------------- Expansion frame ------------
+EXPANSION = ui_key_grid.build_expansion(root, UI_SCALE, KEY_GRID_CALLBACKS)
+KEY_GRID = ui_key_grid.join_key_grid(ONBOARD, KEY_HINT, EXPANSION)
+key_button_list = KEY_GRID.slots
 
-
-def exp_page_update():
-    current_module_label.config(text=f'Module {APP_STATE.expansion_page + 1}')
-    for index,item in enumerate(key_button_list):
-        if is_expansion_button(index):
-            item.place(x=scaled_size(999), y=scaled_size(999)) # place_forget doesnt seem to work
-            item.config(relief="solid")
-            item.config(borderwidth=1)
-            root.update()
-
-    this_module_start = EXP_BUTTON_START + APP_STATE.expansion_page * CHANNELS_PER_EXPANSION_MODULE
-    for channel, spot in enumerate(EXPANSION_PLACEMENTS):
-        place_at(key_button_list[this_module_start + channel], spot)
-    scripts_lf.place_forget()
-    empty_script_label.place(x=scaled_size(800), y=scaled_size(200))
-    key_name_textbox.delete('1.0', 'end')
-    key_name_textbox.config(state=DISABLED)
-    custom_key_color_checkbox.deselect()
-    custom_key_color_checkbox.config(state=DISABLED)
-    allow_abort_checkbox.config(state=DISABLED)
-    dont_repeat_checkbox.config(state=DISABLED)
-    update_profile_display()
-    root.update()
-
-def exp_page_plus_button_click():
-    APP_STATE.expansion_page = (APP_STATE.expansion_page + 1) % MAX_EXPANSION_MODULE_COUNT
-    exp_page_update()
-
-def exp_page_minus_button_click():
-    APP_STATE.expansion_page = (APP_STATE.expansion_page - 1) % MAX_EXPANSION_MODULE_COUNT
-    exp_page_update()
-
-expansion_lf = LabelFrame(root, text="Expansion Modules", width=scaled_size(150), height=scaled_size(263))
-expansion_lf.place(x=scaled_size(590), y=scaled_size(260))
-root.update()
-
-exp_page_minus_button = Button(expansion_lf, text="-", command=exp_page_minus_button_click, state=NORMAL)
-exp_page_minus_button.place(x=scaled_size(10), y=scaled_size(0), width=scaled_size(25), height=scaled_size(22))
-
-exp_page_plus_button = Button(expansion_lf, text="+", command=exp_page_plus_button_click, state=NORMAL)
-exp_page_plus_button.place(x=scaled_size(110), y=scaled_size(0), width=scaled_size(25), height=scaled_size(22))
-
-current_module_label = Label(master=expansion_lf)
-current_module_label.place(x=scaled_size(45), y=scaled_size(0))
-
-root.update()
-
-def build_expansion_captions() -> None:
-    for caption in ui_layout.expansion_captions(UI_SCALE):
-        place_at(Label(master=expansion_lf, text=caption.text), caption.place)
-
-build_expansion_captions()
-
-# expansion module buttons
-key_button_list.extend(make_slot_label(expansion_lf, SLOT_HANDLERS) for _ in SLOT_ORDER.expansion)
-check_slot_count(SLOT_ORDER.expansion)
-
-exp_page_update()
+# Module 1 (the old exp_page_update()); the flow's page buttons and profile pick call show_page themselves.
+key_grid_flow.show_page(APP_STATE, key_grid_ports())
 root.update()
 
 # --------------------

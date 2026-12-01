@@ -45,6 +45,7 @@ MODULES = [
     'profile_list_flow',
     'script_editor_flow',
     'key_config_flow',
+    'key_grid_flow',
     'dsvm_make_bytecode',
 ]
 

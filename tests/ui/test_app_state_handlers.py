@@ -22,6 +22,7 @@ import pytest
 from handler_runner import GUI_SOURCE, STEPS
 
 import key_config_flow
+import key_grid_flow
 import profile_list_flow
 import script_editor_flow
 
@@ -200,6 +201,13 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'selected_after': 5,
         'dialogs': [],
     },
+    # Step 7.9e: a click, then key 5 to slot 6 and back, through the slots' real bindings.
+    'key_slot_events': {
+        'clicked': 5,
+        'moves': [[[5, 6], 'Hello', True, 6], [[6, 5], 'Hello', True, 5]],
+        'drag_after': [None, None],
+        'dialogs': [],
+    },
     'expansion_paging': {
         'selected_before': 5,
         'pages': [3, 0, 1],
@@ -360,4 +368,15 @@ def test_every_key_config_flow_function_ran(
     assert isinstance(called_names, list)
     called = {str(name) for name in called_names}
     expected = {'key_config_flow.' + name for name in key_config_flow.__all__}
+    assert sorted(expected - called) == []
+
+
+def test_every_key_grid_flow_function_ran(
+    run_result: tuple[subprocess.CompletedProcess[str], dict[str, object]],
+) -> None:
+    """Step 7.9e: the key grid wrappers reach every ``key_grid_flow`` function in the real GUI."""
+    called_names = run_result[1].get('called', [])
+    assert isinstance(called_names, list)
+    called = {str(name) for name in called_names}
+    expected = {'key_grid_flow.' + name for name in key_grid_flow.__all__}
     assert sorted(expected - called) == []

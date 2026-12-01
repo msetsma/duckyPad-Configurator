@@ -1,0 +1,651 @@
+"""Step 7.9e: ``ui_key_grid``, the key grid's frames and the Tk adapters ``key_grid_flow`` talks through.
+
+The widgets used to be built call by call in ``duckypad_config.py``. These tests
+build them on the session's withdrawn Tk root and pin what the UI snapshots
+also record: widget order, texts, places at scale 1 and 1.5 (copied from
+``tests/ui/golden/win32/startup*.txt``, ``dp20_loaded.txt`` and
+``pro_loaded_scale_1_5.txt``, with a Profiles-sized frame on the left), the slot
+look, the slot order, which callback each widget and binding calls, the
+``root.update()`` points; plus every adapter method.
+"""
+
+import gc
+import inspect
+import re
+import sys
+import tkinter
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+import pytest
+
+import ui_dashboard
+import ui_key_config
+import ui_profiles
+import ui_script_editor
+from ui_key_grid import (
+    KEY_SLOT_FONT,
+    Expansion,
+    KeyGrid,
+    KeyGridCallbacks,
+    Onboard,
+    SlotCountError,
+    TkGridView,
+    TkKeyGridView,
+    TkKeyPanel,
+    TkProfilePanel,
+    TkScriptPanel,
+    TkSession,
+    build_expansion,
+    build_key_hint,
+    build_onboard,
+    check_slot_count,
+    hide_encoders,
+    join_key_grid,
+    show_encoders,
+)
+from ui_layout import SLOT_ORDER, expansion_placements, landscape_placements, portrait_placements
+from ui_ports import KeyNameLimit, ProfileLook, SlotBox
+from ui_theme import Theme
+
+
+pytestmark = pytest.mark.gui
+
+THEME = Theme.detect(is_dark=False, platform=sys.platform)
+CALLBACK_NAMES = ('rotate', 'click', 'drag_start', 'drag_release', 'page_minus', 'page_plus', 'open_dpp')
+SLOT_SEQUENCES = ('<B1-Motion>', '<Button-1>', '<ButtonRelease-1>')
+Spot = tuple[str, str, str, str]
+# The Profiles frame's place and size at each scale (the grid sits right of it).
+LEFT = {1.0: (10, 50, 260, 473), 1.5: (15, 75, 390, 709)}
+# Per scale: the encoder frame's and Onboard Switches' place and size.
+FRAMES = {
+    1.0: {'encoders': (('590', '50'), ('150', '205')), 'switches': (('280', '50'), ('300', '330'))},
+    1.5: {'encoders': (('885', '75'), ('225', '307')), 'switches': (('420', '75'), ('450', '495'))},
+}
+ROTARY_CAPTIONS = ['RE1 -->', 'RE1 <--', 'RE1   ↓', 'RE2 -->', 'RE2 <--', 'RE2   ↓']
+# Per scale: each encoder slot's place, then its caption's (x, y).
+ROTARY = {
+    1.0: [(('60', str(5 + 30 * row), '80', '25'), ('5', str(7 + 30 * row))) for row in range(6)],
+    1.5: [(('90', str(7 + 45 * row), '120', '37'), ('7', str(10 + 45 * row))) for row in range(6)],
+}
+TEASE = {1.0: [('2', '60'), ('5', '80')], 1.5: [('3', '90'), ('7', '120')]}
+SWITCH_TOP = {1.0: [('10', '0'), ('100', '0')], 1.5: [('15', '0'), ('150', '0')]}
+HINT = {1.0: ('800', '200'), 1.5: ('1200', '300')}
+EXPANSION = {
+    1.0: {
+        'frame': (('590', '260'), ('150', '263')),
+        'buttons': [('10', '0', '25', '22'), ('110', '0', '25', '22')],
+        'module': ('45', '0'),
+        'captions': [('5', y) for y in ('30', '57', '84', '111', '138', '165', '192', '219')],
+    },
+    1.5: {
+        'frame': (('885', '390'), ('225', '394')),
+        'buttons': [('15', '0', '37', '33'), ('165', '0', '37', '33')],
+        'module': ('67', '0'),
+        'captions': [('7', y) for y in ('45', '85', '126', '166', '207', '247', '288', '328')],
+    },
+}
+
+
+@dataclass(frozen=True)
+class Calls:
+    """Names of the callbacks called, in order."""
+
+    names: list[str] = field(default_factory=list)
+
+    def recorder(self, name: str) -> Callable[..., None]:
+        def record(*args: object) -> None:
+            del args
+            self.names.append(name)
+
+        record.__name__ = f'record_{name}'
+        return record
+
+
+def _callbacks(calls: Calls) -> KeyGridCallbacks:
+    return KeyGridCallbacks(**{name: calls.recorder(name) for name in CALLBACK_NAMES})
+
+
+def _left(root: tkinter.Tk, scale: float) -> tkinter.LabelFrame:
+    """A frame where the Profiles frame sits, measured by ``build_onboard``."""
+    x, y, width, height = LEFT[scale]
+    frame = tkinter.LabelFrame(root, text='Profiles', width=width, height=height)
+    frame.place(x=x, y=y)
+    root.update()
+    return frame
+
+
+def _onboard(root: tkinter.Tk, scale: float = 1.0, calls: Calls | None = None) -> Onboard:
+    return build_onboard(root, scale, THEME, _left(root, scale), _callbacks(calls or Calls()))
+
+
+def _grid(root: tkinter.Tk, scale: float = 1.0, calls: Calls | None = None) -> KeyGrid:
+    callbacks = _callbacks(calls or Calls())
+    onboard = build_onboard(root, scale, THEME, _left(root, scale), callbacks)
+    hint = build_key_hint(root, scale)
+    return join_key_grid(onboard, hint, build_expansion(root, scale, callbacks))
+
+
+def _spot(widget: tkinter.Misc) -> Spot:
+    assert isinstance(widget, tkinter.Place)
+    info = widget.place_info()
+    return (info['x'], info['y'], info['width'], info['height'])
+
+
+def _frame_spot(frame: tkinter.LabelFrame) -> tuple[tuple[str, str], tuple[str, str]]:
+    return _spot(frame)[:2], (str(frame.cget('width')), str(frame.cget('height')))
+
+
+def _bound_name(widget: tkinter.Misc, sequence: str) -> str:
+    """The callback ``__name__`` of the registered command ``<digits><name>`` a binding runs (see test_ui_profiles)."""
+    match = re.search(r'\[(\d+)(\w+) ', widget.bind(sequence))
+    assert match is not None, sequence
+    assert widget.tk.call('info', 'commands', match.group(1) + match.group(2))
+    return match.group(2)
+
+
+# ---------------------------------------------------------------- build_onboard
+
+
+@pytest.mark.parametrize('scale', [1.0, 1.5])
+def test_encoder_frames_in_order_at_their_places(tk_root: tkinter.Tk, scale: float) -> None:
+    onboard = _onboard(tk_root, scale)
+    assert _frame_spot(onboard.encoders) == FRAMES[scale]['encoders']
+    assert str(onboard.encoders.cget('text')) == 'Rotary Encoders'
+    assert onboard.encoders_tease.winfo_manager() == ''
+    assert (str(onboard.encoders_tease.cget('width')), str(onboard.encoders_tease.cget('height'))) == FRAMES[scale][
+        'encoders'
+    ][1]
+    children = onboard.encoders.winfo_children()
+    got = [
+        (_spot(slot), _spot(caption)[:2], str(caption.cget('text')))
+        for slot, caption in zip(children[::2], children[1::2], strict=True)
+    ]
+    assert got == [(slot, caption, text) for (slot, caption), text in zip(ROTARY[scale], ROTARY_CAPTIONS, strict=True)]
+    tease = onboard.encoders_tease.winfo_children()
+    assert [(str(label.cget('text')), _spot(label)[:2]) for label in tease] == list(
+        zip(['None on this duckyPad :(', 'Check out duckyPad Pro'], TEASE[scale], strict=True)
+    )
+    assert (str(tease[1].cget('fg')), str(tease[1].cget('cursor'))) == (THEME.link, 'hand2')
+
+
+@pytest.mark.parametrize('scale', [1.0, 1.5])
+def test_switches_frame_in_order_at_its_place(tk_root: tkinter.Tk, scale: float) -> None:
+    onboard = _onboard(tk_root, scale)
+    assert _frame_spot(onboard.frame) == FRAMES[scale]['switches']
+    assert str(onboard.frame.cget('text')) == 'Onboard Switches'
+    children = onboard.frame.winfo_children()
+    assert [child.winfo_class() for child in children] == ['Checkbutton'] + ['Label'] * 31
+    assert [(str(child.cget('text')), _spot(child)[:2]) for child in children[:2]] == list(
+        zip(['Rotate', 'Click to edit, drag to rearrange'], SWITCH_TOP[scale], strict=True)
+    )
+    assert [child.winfo_manager() for child in children[2:]] == [''] * 30
+
+
+def test_root_children_in_creation_order(tk_root: tkinter.Tk) -> None:
+    grid = _grid(tk_root)
+    children = tk_root.winfo_children()[1:]  # after the Profiles stand-in
+    onboard = grid.onboard
+    assert children == [onboard.encoders, onboard.encoders_tease, onboard.frame, grid.hint, grid.expansion.frame]
+
+
+def test_onboard_slots_are_grid_then_encoders_then_spares(tk_root: tkinter.Tk) -> None:
+    onboard = _onboard(tk_root)
+    switches = onboard.frame.winfo_children()
+    encoders = onboard.encoders.winfo_children()
+    assert list(onboard.slots) == [*switches[2:22], *encoders[::2], *switches[22:]]
+    assert len(onboard.slots) == SLOT_ORDER.spare.stop
+
+
+def test_key_slots_have_the_key_look_and_spares_none(tk_root: tkinter.Tk) -> None:
+    onboard = _onboard(tk_root)
+    for slot in onboard.slots[: SLOT_ORDER.rotary.stop]:
+        look = (int(slot.cget('borderwidth')), str(slot.cget('relief')), str(slot.cget('font')), str(slot.cget('bg')))
+        assert look == (1, 'solid', KEY_SLOT_FONT, THEME.default_button_color)
+    plain = tkinter.Label(tk_root)
+    for spare in onboard.slots[SLOT_ORDER.spare.start :]:
+        assert [str(spare.cget(name)) for name in ('relief', 'font', 'bg')] == [
+            str(plain.cget(name)) for name in ('relief', 'font', 'bg')
+        ]
+        assert spare.bind() == ()
+
+
+def test_slots_and_the_link_reach_their_callbacks_by_name(tk_root: tkinter.Tk) -> None:
+    grid = _grid(tk_root)
+    expected = {
+        '<Button-1>': 'record_click',
+        '<B1-Motion>': 'record_drag_start',
+        '<ButtonRelease-1>': 'record_drag_release',
+    }
+    for slot in (grid.slots[0], grid.slots[19], grid.slots[20], grid.slots[25], grid.slots[36], grid.slots[67]):
+        assert sorted(slot.bind()) == sorted(SLOT_SEQUENCES)
+        assert {sequence: _bound_name(slot, sequence) for sequence in SLOT_SEQUENCES} == expected
+    link = grid.onboard.encoders_tease.winfo_children()[1]
+    assert link.bind() == ('<Button-1>',)
+    assert _bound_name(link, '<Button-1>') == 'record_open_dpp'
+
+
+def test_rotate_is_disabled_and_calls_rotate(tk_root: tkinter.Tk) -> None:
+    calls = Calls()
+    onboard = _onboard(tk_root, calls=calls)
+    box = onboard.rotate.box
+    assert str(box.cget('state')) == tkinter.DISABLED
+    assert str(box.cget('variable')) == str(onboard.rotate.var)
+    box.config(state=tkinter.NORMAL)
+    box.invoke()
+    assert calls.names == ['rotate']
+    assert onboard.rotate.var.get() == 1
+
+
+def test_rotate_variable_lives_while_the_record_is_held(tk_root: tkinter.Tk) -> None:
+    onboard = _onboard(tk_root)
+    gc.collect()
+    assert tk_root.tk.call('info', 'exists', str(onboard.rotate.var)) == 1
+
+
+def test_root_updates_in_build_onboard(tk_root: tkinter.Tk, monkeypatch: pytest.MonkeyPatch) -> None:
+    """After the encoder frame is shown, after Onboard Switches is placed (empty), after Rotate and the instruction."""
+    left = _left(tk_root, 1.0)
+    seen: list[tuple[int, list[str]]] = []
+
+    def update() -> None:
+        frames = [child for child in tk_root.winfo_children() if child is not left]
+        seen.append((len(frames), [child.winfo_manager() for child in frames[-1].winfo_children()]))
+
+    monkeypatch.setattr(tk_root, 'update', update)
+    build_onboard(tk_root, 1.0, THEME, left, _callbacks(Calls()))
+    assert seen == [(2, ['place', 'place']), (3, []), (3, ['place', 'place'])]
+
+
+def test_check_slot_count_raises_on_a_short_list(tk_root: tkinter.Tk) -> None:
+    slots = [tkinter.Label(tk_root) for _ in SLOT_ORDER.grid]
+    check_slot_count(slots, SLOT_ORDER.grid)
+    with pytest.raises(SlotCountError, match='has 19 slots, expected 20'):
+        check_slot_count(slots[1:], SLOT_ORDER.grid)
+
+
+# ---------------------------------------------------------------- hint, expansion, join
+
+
+@pytest.mark.parametrize('scale', [1.0, 1.5])
+def test_hint_is_placed_then_updated(tk_root: tkinter.Tk, monkeypatch: pytest.MonkeyPatch, scale: float) -> None:
+    seen: list[str] = []
+    monkeypatch.setattr(tk_root, 'update', lambda: seen.append(tk_root.winfo_children()[-1].winfo_manager()))
+    hint = build_key_hint(tk_root, scale)
+    assert (str(hint.cget('text')), _spot(hint)[:2]) == ('<-- Select a key', HINT[scale])
+    assert seen == ['place']
+
+
+@pytest.mark.parametrize('scale', [1.0, 1.5])
+def test_expansion_frame_in_order_at_its_places(tk_root: tkinter.Tk, scale: float) -> None:
+    expansion = build_expansion(tk_root, scale, _callbacks(Calls()))
+    want = EXPANSION[scale]
+    assert _frame_spot(expansion.frame) == want['frame']
+    assert str(expansion.frame.cget('text')) == 'Expansion Modules'
+    children = expansion.frame.winfo_children()
+    assert children[:3] == [expansion.minus_button, expansion.plus_button, expansion.module_label]
+    assert [(str(button.cget('text')), _spot(button)) for button in children[:2]] == list(
+        zip(['-', '+'], want['buttons'], strict=True)
+    )
+    assert (str(expansion.module_label.cget('text')), _spot(expansion.module_label)[:2]) == ('', want['module'])
+    captions = children[3:11]
+    assert [(str(label.cget('text')), _spot(label)[:2]) for label in captions] == [
+        (f'CH{channel + 1}', spot) for channel, spot in enumerate(want['captions'])
+    ]
+    assert list(expansion.slots) == children[11:]
+    assert len(expansion.slots) == len(SLOT_ORDER.expansion)
+
+
+def test_expansion_slots_are_plain_slot_labels(tk_root: tkinter.Tk) -> None:
+    expansion = build_expansion(tk_root, 1.0, _callbacks(Calls()))
+    plain = tkinter.Label(tk_root)
+    for slot in expansion.slots:
+        assert (str(slot.cget('relief')), slot.winfo_manager()) == ('solid', '')
+        assert [str(slot.cget(name)) for name in ('font', 'bg', 'borderwidth')] == [
+            str(plain.cget(name)) for name in ('font', 'bg', 'borderwidth')
+        ]
+
+
+def test_page_buttons_call_their_callbacks(tk_root: tkinter.Tk) -> None:
+    calls = Calls()
+    expansion = build_expansion(tk_root, 1.0, _callbacks(calls))
+    assert [str(button.cget('state')) for button in (expansion.minus_button, expansion.plus_button)] == ['normal'] * 2
+    expansion.minus_button.invoke()
+    expansion.plus_button.invoke()
+    assert calls.names == ['page_minus', 'page_plus']
+
+
+def test_root_updates_in_build_expansion(tk_root: tkinter.Tk, monkeypatch: pytest.MonkeyPatch) -> None:
+    """After the frame is placed (empty), after the buttons and the module name (no captions yet)."""
+    seen: list[tuple[str, int]] = []
+
+    def update() -> None:
+        frame = tk_root.winfo_children()[-1]
+        seen.append((frame.winfo_manager(), len(frame.winfo_children())))
+
+    monkeypatch.setattr(tk_root, 'update', update)
+    build_expansion(tk_root, 1.0, _callbacks(Calls()))
+    assert seen == [('place', 0), ('place', 3)]
+
+
+@pytest.mark.parametrize('scale', [1.0, 1.5])
+def test_join_puts_the_slots_in_slot_order_with_the_places(tk_root: tkinter.Tk, scale: float) -> None:
+    grid = _grid(tk_root, scale)
+    assert grid.slots == (*grid.onboard.slots, *grid.expansion.slots)
+    assert len(grid.slots) == SLOT_ORDER.expansion.stop
+    assert (grid.portrait, grid.landscape, grid.channels, grid.scale) == (
+        portrait_placements(scale),
+        landscape_placements(scale),
+        expansion_placements(scale),
+        scale,
+    )
+
+
+def test_join_refuses_a_short_expansion(tk_root: tkinter.Tk) -> None:
+    onboard = _onboard(tk_root)
+    expansion = build_expansion(tk_root, 1.0, _callbacks(Calls()))
+    short = Expansion(
+        expansion.frame, expansion.minus_button, expansion.plus_button, expansion.module_label, expansion.slots[1:]
+    )
+    with pytest.raises(SlotCountError):
+        join_key_grid(onboard, build_key_hint(tk_root, 1.0), short)
+
+
+@pytest.mark.parametrize('scale', [1.0, 1.5])
+def test_show_and_hide_encoders(tk_root: tkinter.Tk, scale: float) -> None:
+    onboard = _onboard(tk_root, scale)
+    hide_encoders(onboard)
+    assert (onboard.encoders.winfo_manager(), _spot(onboard.encoders_tease)[:2]) == ('', FRAMES[scale]['encoders'][0])
+    show_encoders(onboard)
+    assert (_spot(onboard.encoders)[:2], onboard.encoders_tease.winfo_manager()) == (FRAMES[scale]['encoders'][0], '')
+
+
+# ---------------------------------------------------------------- TkKeyGridView
+
+
+def test_view_press_and_reset_relief(tk_root: tkinter.Tk) -> None:
+    grid = _grid(tk_root)
+    view = TkKeyGridView(grid)
+    view.press(3, 7)
+    assert (int(grid.slots[3].cget('borderwidth')), str(grid.slots[3].cget('relief'))) == (7, 'sunken')
+    view.reset_relief()
+    assert {(int(slot.cget('borderwidth')), str(slot.cget('relief'))) for slot in grid.slots} == {(1, 'solid')}
+
+
+def test_view_places_portrait_and_landscape(tk_root: tkinter.Tk) -> None:
+    grid = _grid(tk_root)
+    view = TkKeyGridView(grid)
+    view.place_keys(landscape=False)
+    assert (_spot(grid.slots[0]), _spot(grid.slots[19])) == (('12', '26', '60', '50'), ('228', '250', '60', '50'))
+    assert all(slot.winfo_manager() == 'place' for slot in grid.slots[:20])
+    assert grid.slots[20].winfo_manager() == 'place'  # an encoder slot was placed at build
+    assert grid.slots[26].winfo_manager() == ''
+
+
+def test_view_places_landscape_with_unscaled_keys(tk_root: tkinter.Tk) -> None:
+    """B42 kept: at 1.5 the landscape key size stays 53."""
+    grid = _grid(tk_root, 1.5)
+    TkKeyGridView(grid).place_keys(landscape=True)
+    assert (_spot(grid.slots[0]), _spot(grid.slots[19])) == (('7', '328', '53', '53'), ('355', '67', '53', '53'))
+
+
+def test_view_draws_and_marks(tk_root: tkinter.Tk) -> None:
+    grid = _grid(tk_root)
+    view = TkKeyGridView(grid)
+    slot = grid.slots[2]
+    slot.config(foreground='green')
+    view.draw(2, text='', background='#010203')
+    assert [str(slot.cget(name)) for name in ('text', 'bg', 'fg')] == ['', '#010203', 'green']
+    view.draw(2, text='A\nB', background='#040506', foreground='white')
+    assert [str(slot.cget(name)) for name in ('text', 'bg', 'fg')] == ['A\nB', '#040506', 'white']
+    view.mark_target(2, 'move\nhere')
+    marked = [str(slot.cget(name)) for name in ('text', 'bg', 'fg', 'borderwidth')]
+    assert marked == ['move\nhere', 'white', 'black', '4']
+
+
+def test_view_measures_slots_lazily(tk_root: tkinter.Tk) -> None:
+    grid = _grid(tk_root)
+    TkKeyGridView(grid).place_keys(landscape=False)
+    tk_root.update()
+    boxes = TkKeyGridView(grid).slot_boxes()
+    first = next(boxes)
+    slot = grid.slots[0]
+    left, top = slot.winfo_rootx(), slot.winfo_rooty()
+    assert first == SlotBox(left=left, right=left + slot.winfo_width(), top=top, bottom=top + slot.winfo_height())
+    assert len(list(boxes)) == len(grid.slots) - 1
+
+
+def test_view_rotate_and_module_name(tk_root: tkinter.Tk) -> None:
+    grid = _grid(tk_root)
+    view = TkKeyGridView(grid)
+    assert view.landscape_checked() is False
+    view.show_landscape(checked=True)
+    assert (grid.onboard.rotate.var.get(), view.landscape_checked()) == (1, True)
+    view.show_landscape(checked=False)
+    assert view.landscape_checked() is False
+    view.show_module('Module 3')
+    assert str(grid.expansion.module_label.cget('text')) == 'Module 3'
+
+
+@pytest.mark.parametrize(('scale', 'parked'), [(1.0, '999'), (1.5, '1498')])
+def test_view_parks_and_places_channels(tk_root: tkinter.Tk, scale: float, parked: str) -> None:
+    grid = _grid(tk_root, scale)
+    view = TkKeyGridView(grid)
+    grid.slots[40].config(relief='sunken', borderwidth=5)
+    view.park(40)
+    assert (_spot(grid.slots[40]), str(grid.slots[40].cget('relief')), int(grid.slots[40].cget('borderwidth'))) == (
+        (parked, parked, '', ''),
+        'solid',
+        1,
+    )
+    view.place_channels(44)
+    assert [_spot(grid.slots[44 + channel]) for channel in range(8)] == [
+        (str(spot.x), str(spot.y), str(spot.width), str(spot.height)) for spot in expansion_placements(scale)
+    ]
+
+
+def test_view_places_channel_anchors_from_the_goldens(tk_root: tkinter.Tk) -> None:
+    grid = _grid(tk_root)
+    TkKeyGridView(grid).place_channels(36)
+    assert (_spot(grid.slots[36]), _spot(grid.slots[43])) == (('45', '28', '85', '25'), ('45', '217', '85', '25'))
+
+
+# ---------------------------------------------------------------- the other frames' adapters
+
+
+@dataclass(frozen=True)
+class Frames:
+    """The Dashboard, Profiles (with Import and Export), Key Config and Scripts frames, and the key grid."""
+
+    dashboard: ui_dashboard.Dashboard
+    profiles: ui_profiles.Profiles
+    transfer: ui_profiles.TransferButtons
+    key_config: ui_key_config.KeyConfig
+    editor: ui_script_editor.ScriptEditor
+    grid: KeyGrid
+
+
+def _noop(*args: object) -> None:
+    del args
+
+
+def _record_of(record_type: type, **extra: object) -> Any:
+    """A callbacks record whose every other field is a no-op."""
+    names = [name for name in inspect.signature(record_type).parameters if name not in extra]
+    return record_type(**dict.fromkeys(names, _noop), **extra)
+
+
+def _frames(root: tkinter.Tk) -> Frames:
+    dashboard = ui_dashboard.build_dashboard(root, 1.0, THEME, _record_of(ui_dashboard.DashboardCallbacks), '')
+    profiles = ui_profiles.build_profiles(root, 1.0, _record_of(ui_profiles.ProfilesCallbacks))
+    grid_callbacks = _callbacks(Calls())
+    onboard = build_onboard(root, 1.0, THEME, profiles.frame, grid_callbacks)
+    key_config = ui_key_config.build_key_config(root, 1.0, profiles.frame, _record_of(ui_key_config.KeyConfigCallbacks))
+    tab = tkinter.IntVar(master=root)
+    editor = ui_script_editor.build_script_editor(
+        root, 1.0, THEME, tab, _record_of(ui_script_editor.ScriptEditorCallbacks)
+    )
+    transfer = ui_profiles.build_transfer_buttons(profiles, _record_of(ui_profiles.TransferCallbacks))
+    grid = join_key_grid(onboard, build_key_hint(root, 1.0), build_expansion(root, 1.0, grid_callbacks))
+    return Frames(dashboard, profiles, transfer, key_config, editor, grid)
+
+
+def _checked(box: tkinter.Checkbutton) -> int:
+    return int(box.getvar(str(box.cget('variable'))))
+
+
+def test_profile_panel(tk_root: tkinter.Tk) -> None:
+    frames = _frames(tk_root)
+    profiles = frames.profiles
+    panel = TkProfilePanel(profiles)
+    panel.show_names([' A', ' B c'])
+    assert list(profiles.listbox.get(0, 'end')) == [' A', ' B c']
+    assert panel.selection() == ()
+    profiles.listbox.selection_set(1)
+    assert panel.selection() == (1,)
+    panel.hide_list()
+    assert profiles.listbox.winfo_manager() == ''
+    options = profiles.options
+    panel.show_profile(ProfileLook(bg_color='#010203', kd_checked=True, kd_color='#040506', dim_unused=False))
+    assert _spot(profiles.listbox) == ('32', '5', '182', '270')
+    assert [str(options.bg_color_swatch.cget('bg')), str(options.kd_color_swatch.cget('bg'))] == ['#010203', '#040506']
+    assert (_checked(options.keydown_color.box), _checked(options.dim_unused.box)) == (1, 0)
+    panel.show_profile(ProfileLook(bg_color='#010203', kd_checked=False, kd_color='#070809', dim_unused=True))
+    assert (_checked(options.keydown_color.box), _checked(options.dim_unused.box)) == (0, 1)
+    panel.show_halfsteps(upper=True, lower=False)
+    assert (_checked(options.upper_halfstep.box), _checked(options.lower_halfstep.box)) == (1, 0)
+    panel.show_halfsteps(upper=False, lower=True)
+    assert (_checked(options.upper_halfstep.box), _checked(options.lower_halfstep.box)) == (0, 1)
+    panel.paint_swatches('#0a0b0c')
+    assert {str(options.bg_color_swatch.cget('bg')), str(options.kd_color_swatch.cget('bg'))} == {'#0a0b0c'}
+
+
+def test_key_panel(tk_root: tkinter.Tk) -> None:
+    key_config = _frames(tk_root).key_config
+    panel = TkKeyPanel(key_config)
+    box = key_config.name_box
+    panel.enable_name()
+    panel.show_name('Ab')
+    assert (str(box.cget('state')), box.get('1.0', 'end-1c')) == ('normal', 'Ab')
+    panel.disable_name()
+    panel.clear_name()
+    assert (str(box.cget('state')), box.get('1.0', 'end-1c')) == ('disabled', 'Ab')  # a disabled box ignores delete
+    panel.enable_name()
+    panel.clear_name()
+    assert box.get('1.0', 'end-1c') == ''
+    texts = {
+        limit: (panel.show_name_limit(limit), str(key_config.limit_label.cget('text')))[1] for limit in KeyNameLimit
+    }
+    assert texts == {
+        KeyNameLimit.PORTRAIT: ui_key_config.KEY_NAME_LIMIT_PORTRAIT,
+        KeyNameLimit.LANDSCAPE: ui_key_config.KEY_NAME_LIMIT_LANDSCAPE,
+        KeyNameLimit.DP20: ui_key_config.KEY_NAME_LIMIT_DP20,
+    }
+    panel.show_key_color('#123456')
+    assert str(key_config.color_swatch.cget('bg')) == '#123456'
+
+
+def test_key_panel_options(tk_root: tkinter.Tk) -> None:
+    key_config = _frames(tk_root).key_config
+    panel = TkKeyPanel(key_config)
+    boxes = [key_config.custom_color.box, key_config.allow_abort.box, key_config.dont_repeat.box]
+    panel.enable_options()
+    assert [str(box.cget('state')) for box in boxes] == ['normal'] * 3
+    panel.show_options(custom_color=True, color='#0000ff', allow_abort=False, dont_repeat=True)
+    assert ([_checked(box) for box in boxes], str(key_config.color_swatch.cget('bg'))) == ([1, 0, 1], '#0000ff')
+    panel.show_options(custom_color=False, color='#00ff00', allow_abort=True, dont_repeat=False)
+    assert ([_checked(box) for box in boxes], str(key_config.color_swatch.cget('bg'))) == ([0, 1, 0], '#00ff00')
+    key_config.custom_color.box.select()
+    panel.clear_options()
+    assert [str(box.cget('state')) for box in boxes] == ['disabled'] * 3
+    assert [_checked(box) for box in boxes] == [0, 1, 0]  # only Custom Key Color is unchecked
+
+
+def test_script_panel(tk_root: tkinter.Tk) -> None:
+    frames = _frames(tk_root)
+    editor = frames.editor
+    hint = frames.grid.hint
+    panel = TkScriptPanel(ui_script_editor.TkScriptEditorView(editor, THEME), hint, 1.0)
+    editor.tab.set(1)
+    assert panel.on_release() is True
+    panel.choose_press_tab()
+    assert (editor.tab.get(), panel.on_release()) == (0, False)
+    panel.show_scripts()
+    assert (_spot(editor.frame)[:2], hint.winfo_manager()) == (('750', '50'), '')
+    panel.hide_scripts()
+    assert (editor.frame.winfo_manager(), _spot(hint)[:2]) == ('', ('800', '200'))
+    panel.show_text('STRING a')
+    panel.show_text('STRING b')
+    assert editor.textbox.get('1.0', 'end-1c') == 'STRING b'
+    panel.clear_text()
+    assert editor.textbox.get('1.0', 'end-1c') == ''
+    panel.mark_release_tab(has_script=True)
+    assert str(editor.release_tab.cget('fg')) == THEME.ok
+    panel.mark_release_tab(has_script=False)
+    assert str(editor.release_tab.cget('fg')) == THEME.text
+    editor.status.config(text='error', fg='red')
+    panel.clear_status()
+    assert (str(editor.status.cget('text')), str(editor.status.cget('fg'))) == ('', THEME.ok)
+
+
+def _states(widgets: Sequence[tkinter.Misc]) -> list[str]:
+    return [str(widget.cget('state')) for widget in widgets]
+
+
+def test_session_keeps_the_asymmetry(tk_root: tkinter.Tk) -> None:
+    frames = _frames(tk_root)
+    buttons = frames.profiles.buttons
+    options = frames.profiles.options
+    session = TkSession(
+        frames.dashboard, frames.profiles, frames.transfer, frames.key_config, frames.grid.onboard.rotate
+    )
+    controls = [
+        buttons.add,
+        buttons.remove,
+        buttons.rename,
+        buttons.up,
+        buttons.down,
+        buttons.duplicate,
+        frames.dashboard.save_button,
+        options.keydown_color.box,
+        options.dim_unused.box,
+        options.upper_halfstep.box,
+        options.lower_halfstep.box,
+        frames.grid.onboard.rotate.box,
+        frames.key_config.remove_button,
+    ]
+    transfer = [frames.transfer.import_button, frames.transfer.export_button]
+    name_box = frames.key_config.name_box
+    backup, header = frames.dashboard.backup_button, frames.dashboard.edit_header_button
+    session.enable_controls()
+    assert _states([*controls, *transfer, backup, header]) == ['normal'] * 17
+    assert str(name_box.cget('state')) == 'disabled'  # a load never enables the name box
+    name_box.config(state='normal')
+    session.disable_controls()
+    assert _states([*controls, name_box]) == ['disabled'] * 14
+    assert _states([*transfer, backup, header]) == ['normal'] * 4  # a reset never disables Backups or Edit Headers
+    session.disable_transfer()
+    assert _states(transfer) == ['disabled'] * 2
+
+
+def test_grid_view_delegates(tk_root: tkinter.Tk) -> None:
+    calls = Calls()
+    listbox = tkinter.Listbox(tk_root)
+    listbox.insert('end', 'a', 'b')
+    view = TkGridView(
+        reset=calls.recorder('reset'),
+        refresh=calls.recorder('refresh'),
+        enable=calls.recorder('enable'),
+        show_encoders=calls.recorder('show'),
+        hide_encoders=calls.recorder('hide'),
+        listbox=listbox,
+    )
+    view.ui_reset()
+    view.update_profile_display()
+    view.enable_buttons()
+    view.show_relf()
+    view.hide_relf()
+    view.select_first_profile()
+    assert calls.names == ['reset', 'refresh', 'enable', 'show', 'hide']
+    assert listbox.curselection() == (0,)

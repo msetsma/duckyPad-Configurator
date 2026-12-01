@@ -10,8 +10,8 @@ rotary-encoder slots, the 10 spare pads, then 4 expansion modules of 8
 channels each.
 
 ``visible_slots(model)`` is the set of slots the key grid shows for a model
-(B13, step 7.11). Nothing reads it yet: the grid starts hiding slots with the
-KeyGrid frame (step 7.9e).
+(B13, step 7.11). Nothing reads it yet: since step 7.9e the key grid lives in
+``key_grid_flow`` and ``ui_key_grid``, which start hiding slots in step 7.11.
 """
 
 from dataclasses import dataclass
