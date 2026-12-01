@@ -24,6 +24,7 @@ __all__ = [
     'dp_info_str',
     'fw_update_label',
     'key_button_text',
+    'key_name_text',
     'script_text_for',
 ]
 
@@ -58,6 +59,14 @@ def key_button_text(line1: str | None, line2: str | None) -> str:
     if line2 is None or len(line2) == 0:
         return _clean_key_line(line1)
     return _clean_key_line(line1) + '\n' + _clean_key_line(line2)
+
+
+def key_name_text(name: str | None) -> str:
+    """A key's raw name for a dialog title or an encoder label; ``''`` for a key with no name.
+
+    B68: a ``config.txt`` without a ``z<N>`` line for a key loads its name as None.
+    """
+    return '' if name is None else name
 
 
 def adapt_color(rgb: Sequence[int]) -> str:

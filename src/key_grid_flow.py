@@ -34,7 +34,7 @@ from shared import (
 )
 from ui_layout import SLOT_ORDER
 from ui_ports import KeyGridPorts, KeyNameLimit, ProfileLook, SlotBox
-from ui_text import adapt_color, key_button_text, script_text_for
+from ui_text import adapt_color, key_button_text, key_name_text, script_text_for
 
 
 __all__ = [
@@ -105,8 +105,8 @@ def redraw_keys(state: AppState, ports: KeyGridPorts, profile_index: int | None)
             background = rgb_to_hex(color)
             text = key_button_text(key.name, key.name_line2)
             if is_rotary_encoder_button(slot):
-                text = key.name
-            ports.grid.draw(slot, text=cast('str', text), background=background, foreground=adapt_color(color))
+                text = key_name_text(key.name)  # B68: '' for no name, not a kept old label
+            ports.grid.draw(slot, text=text, background=background, foreground=adapt_color(color))
         elif profile.dim_unused is False:
             ports.grid.draw(slot, text='', background=rgb_to_hex(profile.bg_color))
         elif profile.dim_unused:

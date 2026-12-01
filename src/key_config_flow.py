@@ -20,7 +20,7 @@ from app_state import AppState, has_selected_key
 from console_log import console
 from duck_objs import dp_key
 from ui_ports import KeyConfigPorts
-from ui_text import clean_key_name_2lines
+from ui_text import clean_key_name_2lines, key_name_text
 
 
 __all__ = ['pick_key_color', 'remove_key', 'rename_key', 'set_allow_abort', 'set_custom_color', 'set_dont_repeat']
@@ -91,7 +91,8 @@ def pick_key_color(state: AppState, ports: KeyConfigPorts) -> None:
     if key is not None:
         profile = state.profiles[profile_index]
         initial = key.color if key.color is not None else profile.bg_color
-        result = ports.dialogs.pick_color(initial, 'Key color for ' + cast('str', key.name))
+        # B68: a key with no name gets the title 'Key color for ' instead of a TypeError.
+        result = ports.dialogs.pick_color(initial, 'Key color for ' + key_name_text(key.name))
         if result is None:
             return
         state.last_rgb = result

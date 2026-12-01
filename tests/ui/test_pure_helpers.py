@@ -251,6 +251,17 @@ def test_key_button_text_matches_legacy(line1: str | None, line2: str | None) ->
     assert ui_text.key_button_text(line1, line2) == _legacy_key_button_text(line1, line2)
 
 
+def test_b68_key_name_text_is_blank_for_a_key_without_a_name() -> None:
+    """B68: a key with no ``z<N>`` line has name None; its title and encoder label show ``''``."""
+    assert ui_text.key_name_text(None) == ''
+
+
+@pytest.mark.parametrize('name', ['', 'a', ' x ', 'abcdefghijklmnop', 'C:', 'ü'])
+def test_key_name_text_keeps_a_name_unchanged(name: str) -> None:
+    """A named key keeps its raw name (not cleaned, not cut), as the encoder label had it."""
+    assert ui_text.key_name_text(name) == name
+
+
 COLOURS = [(r, g, b) for r in (0, 100, 144, 145, 146, 200, 255) for g in (0, 145, 255) for b in (0, 145, 255)]
 
 

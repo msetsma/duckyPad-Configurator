@@ -77,9 +77,9 @@
         "text": "KEYDOWN SPACE\nDELAY 50\nKEYUP SPACE\n"
       },
       "profile_Media/config.txt": {
-        "sha256": "63a2b6d78050ac4afcd41bb4755eeff2efd519566bdbf2dc6425b582ab1859d6",
-        "size": 109,
-        "text": "z1 Play\nx1 Pause\nz2 None\nx2 OnlyL2\nz3 None\nz4 None\nab 4\nz5 Both\nab 5\ndr 5\nBG_COLOR 84 22 180\nSWCOLOR_3 9 9 9\n"
+        "sha256": "fd21d3a6600718ebafbf140d583d9be016d8f4acd7d5c8670ec4c1dea4e69cc3",
+        "size": 85,
+        "text": "z1 Play\nx1 Pause\nx2 OnlyL2\nab 4\nz5 Both\nab 5\ndr 5\nBG_COLOR 84 22 180\nSWCOLOR_3 9 9 9\n"
       },
       "profile_Media/key1.dsb": {
         "hex": "ff020001100441011004420b",

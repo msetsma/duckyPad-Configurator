@@ -211,12 +211,18 @@ def test_pick_on_an_empty_slot_opens_no_picker_but_redraws_and_clicks() -> None:
     assert run.log == ['selection', 'selection', 'redraw_keys(0)', 'reselect_key']
 
 
-def test_pick_for_a_key_without_a_name_raises_type_error() -> None:
-    """As before: the title is ``'Key color for ' + name``, so a key with no name (None) raises."""
+def test_b68_pick_for_a_key_without_a_name_uses_an_empty_name() -> None:
+    """B68 fixed: a key with no ``z<N>`` line (name None) opens the picker titled ``'Key color for '``.
+
+    Before the fix ``'Key color for ' + None`` raised ``TypeError`` and no picker opened.
+    """
+    key = _key(name=None)
+    state = _state(key)
     run = make_key_config_run(colors=[(7, 8, 9)])
-    with pytest.raises(TypeError):
-        key_config_flow.pick_key_color(_state(_key(name=None)), run.ports)
-    assert run.picker.calls == []
+    key_config_flow.pick_key_color(state, run.ports)
+    assert run.picker.calls == [(BG, 'Key color for ')]
+    assert (key.color, state.last_rgb, key.name) == ((7, 8, 9), (7, 8, 9), None)
+    assert run.log == ['selection', 'selection', 'pick_color', 'redraw_keys(0)', 'reselect_key']
 
 
 # ---------------------------------------------------------------- set_custom_color

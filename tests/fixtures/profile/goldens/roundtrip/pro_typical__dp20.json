@@ -10,9 +10,6 @@
   "/profiles/0/keys/36: {'path': None, 'path_on_release': None, 'name': 'Exp1', 'name_line2': None, 'index': 37, 'color': None, 'script': 'STRING crlf script\\nENTER\\n', 'script_on_release': '', 'binary_array': None, 'binary_array_on_release': None, 'allow_abort': False, 'dont_repeat': False} -> '<missing>'",
   "/profiles/0/keys/43: {'path': None, 'path_on_release': None, 'name': 'Exp8', 'name_line2': None, 'index': 44, 'color': None, 'script': 'VAR i = 0\\nWHILE i < 3\\n    STRING x\\n    i = i + 1\\nEND_WHILE\\n', 'script_on_release': '', 'binary_array': None, 'binary_array_on_release': None, 'allow_abort': False, 'dont_repeat': False} -> '<missing>'",
   "/profiles/0/keys/67: {'path': None, 'path_on_release': None, 'name': 'Last', 'name_line2': None, 'index': 68, 'color': [4, 5, 6], 'script': 'USE_STDLIB\\nVAR m = MAX(3, 4)\\nDELAY m\\n', 'script_on_release': '', 'binary_array': None, 'binary_array_on_release': None, 'allow_abort': False, 'dont_repeat': False} -> '<missing>'",
-  "/profiles/1/keys/1/name: None -> 'None'",
-  "/profiles/1/keys/2/name: None -> 'None'",
   "/profiles/1/keys/3: {'path': None, 'path_on_release': None, 'name': None, 'name_line2': None, 'index': 4, 'color': None, 'script': 'STRING repeat\\n', 'script_on_release': '', 'binary_array': None, 'binary_array_on_release': None, 'allow_abort': False, 'dont_repeat': True} -> '<missing>'",
-  "/profiles/1/keys/4/name: None -> 'None'",
   "/profiles/1/keys/5/script_on_release: '   ' -> ''"
 ]

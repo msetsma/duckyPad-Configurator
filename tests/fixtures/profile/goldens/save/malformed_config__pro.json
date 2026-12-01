@@ -58,9 +58,9 @@
         "text": "STRING negative\n"
       },
       "profile_NoLabelText/config.txt": {
-        "sha256": "f5b97a877ebb82fa3cb11644b601538dab0e5d3e43e979004f300b344d3cff49",
-        "size": 35,
-        "text": "z1 None\nz3 Kept\nBG_COLOR 84 22 180\n"
+        "sha256": "3b9cdf16ac6c03bfe01a1051e981490db77e7eb99b661029dd30d79129d37a27",
+        "size": 31,
+        "text": "z1 \nz3 Kept\nBG_COLOR 84 22 180\n"
       },
       "profile_NoLabelText/key1.dsb": {
         "hex": "ff02000b",

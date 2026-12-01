@@ -252,11 +252,38 @@ def _fmt_rgb(color: Sequence[int]) -> str:
     return f'{int(red)} {int(green)} {int(blue)}'
 
 
+def _has_line2(key: KeyConfig) -> bool:
+    return key.name_line2 is not None and len(key.name_line2) > 0
+
+
+def _writes_other_line(key: KeyConfig) -> bool:
+    """True when ``key`` gets an ``x``, ``ab``, ``dr`` or ``SWCOLOR_`` line, any of which creates it on load."""
+    return _has_line2(key) or key.allow_abort or key.dont_repeat or key.color is not None
+
+
+def _name_line(key: KeyConfig) -> str:
+    """The ``z<N>`` line of ``key``.
+
+    B68 fixed: a key with no name (no ``z<N>`` line, or a bare ``z<N>``, on
+    load) is written without one when another of its lines creates it on the
+    next load, else as ``z<N> `` (empty name). The firmware reads both as an
+    empty name and dims the key, as it did before the load; the key used to be
+    written as ``z<N> None``. The ``SWCOLOR_`` line counts: the store writes it
+    (``format_color_line``) whenever ``color`` is not None.
+    """
+    if key.name is not None:
+        return f'z{key.number} {key.name}\n'
+    if _writes_other_line(key):
+        return ''
+    return f'z{key.number} \n'
+
+
 def format_key_lines(key: KeyConfig) -> str:
     """The name and option lines of ``key`` (its color line comes later, see format_color_line)."""
-    out = f'z{key.number} {key.name}\n'
+    # B68 fixed: a key with no name gets no z<N> line, or 'z<N> ' (see _name_line), never 'z<N> None'.
+    out = _name_line(key)
     # B50: x<N> is written for a 2020 target too.
-    if key.name_line2 is not None and len(key.name_line2) > 0:
+    if _has_line2(key):
         out += f'x{key.number} {key.name_line2}\n'
     if key.allow_abort:
         out += f'ab {key.number}\n'

@@ -852,9 +852,9 @@
         "text": "KEYDOWN SPACE\nDELAY 50\nKEYUP SPACE\n"
       },
       "profile_Media/config.txt": {
-        "sha256": "d6bd8d4f422d514d8eae52fc115f54795b9f56790528f31f98445d98c25fe3a4",
-        "size": 122,
-        "text": "z1 Play\nx1 Pause\nz2 None\nx2 OnlyL2\nz3 None\nz4 None\ndr 4\nz5 None\nab 5\nz6 Both\nab 6\ndr 6\nBG_COLOR 84 22 180\nSWCOLOR_3 9 9 9\n"
+        "sha256": "5ffee392125e377e491e89456f335204859b87387eefcb8617bb100c1823ec1d",
+        "size": 90,
+        "text": "z1 Play\nx1 Pause\nx2 OnlyL2\ndr 4\nab 5\nz6 Both\nab 6\ndr 6\nBG_COLOR 84 22 180\nSWCOLOR_3 9 9 9\n"
       },
       "profile_Media/key1.dsb": {
         "hex": "ff020001100441011004420b",
