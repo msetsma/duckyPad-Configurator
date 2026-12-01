@@ -22,6 +22,7 @@ import pytest
 from handler_runner import GUI_SOURCE, STEPS
 
 import profile_list_flow
+import script_editor_flow
 
 
 pytestmark = pytest.mark.gui
@@ -179,6 +180,7 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'skipped_same_listing': True,
         'dialogs': ['showinfo'],
     },
+    'script_box_events': {'stored': ['STRING one\n', 'STRING two\n'], 'modified_flags': [False, False], 'dialogs': []},
     'key_add_remove': {
         'empty_before': True,
         'added_name': 'NewKey',
@@ -334,4 +336,15 @@ def test_every_profile_list_flow_function_ran(
     assert isinstance(called_names, list)
     called = {str(name) for name in called_names}
     expected = {'profile_list_flow.' + name for name in profile_list_flow.__all__}
+    assert sorted(expected - called) == []
+
+
+def test_every_script_editor_flow_function_ran(
+    run_result: tuple[subprocess.CompletedProcess[str], dict[str, object]],
+) -> None:
+    """Step 7.9c: the script editor's wrappers reach every ``script_editor_flow`` function in the real GUI."""
+    called_names = run_result[1].get('called', [])
+    assert isinstance(called_names, list)
+    called = {str(name) for name in called_names}
+    expected = {'script_editor_flow.' + name for name in script_editor_flow.__all__}
     assert sorted(expected - called) == []

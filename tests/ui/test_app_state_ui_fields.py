@@ -4,7 +4,8 @@ The AST guard reads ``duckypad_config.py`` (and, since step 7.6,
 ``connect_flow.py``; since step 7.7 ``save_flow.py`` and ``fw_gate.py``; since step 7.8
 ``ui_widgets.py``, ``ui_dialogs.py`` and ``ui_header_editor.py``; since step 7.9a
 ``ui_dashboard.py``; since step 7.9b ``ui_profiles.py`` and
-``profile_list_flow.py``) without importing it (importing
+``profile_list_flow.py``; since step 7.9c ``ui_script_editor.py`` and
+``script_editor_flow.py``) without importing it (importing
 builds the GUI): no ``global`` statement is left, no code names a retired UI
 global, and no module-level ``for`` loop leaks its loop variable into the
 module. The unit tests pin the UI fields' start values (the old globals'
@@ -26,7 +27,7 @@ from load_notice import SkippedOnLoad
 SRC_DIR = Path(__file__).resolve().parents[2] / 'src'
 # Step 7.6: the Connect code moved to connect_flow.py, so the guard reads it too;
 # step 7.7 added save_flow.py and fw_gate.py, step 7.8 the three ui_* modules, step 7.9a ui_dashboard.py,
-# step 7.9b ui_profiles.py and profile_list_flow.py.
+# step 7.9b ui_profiles.py and profile_list_flow.py, step 7.9c ui_script_editor.py and script_editor_flow.py.
 GUI_SOURCES = tuple(
     SRC_DIR / name
     for name in (
@@ -40,6 +41,8 @@ GUI_SOURCES = tuple(
         'ui_dashboard.py',
         'ui_profiles.py',
         'profile_list_flow.py',
+        'ui_script_editor.py',
+        'script_editor_flow.py',
     )
 )
 RETIRED_UI_GLOBALS = frozenset(
