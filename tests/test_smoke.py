@@ -36,6 +36,7 @@ MODULES = [
     'app_config',
     'ui_theme',
     'fw_window',
+    'ui_layout',
     'ui_text',
     'dsvm_make_bytecode',
 ]

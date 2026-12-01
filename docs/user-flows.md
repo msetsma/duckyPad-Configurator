@@ -154,7 +154,7 @@ Other editor details not covered above:
 - **Hidden expansion pages** are "hidden" by placing their labels at `(999, 999)` scaled (2031, comment "place_forget doesnt seem to work"), i.e. outside the frame.
 - **Expansion `-`/`+` buttons are created `state=NORMAL`** (2070-2074) and the disable/enable calls are commented out (357-358, 617-618), so module paging works before anything is loaded.
 - **Label rendering** (`update_key_button_appearances`, 708-734): text colour is black or white from luminance `0.299R + 0.587G + 0.114B > 145` (`adapt_color`, 647-650). Encoder labels show only line 1 of the name (728-729). Empty slots show the profile `bg_color` when "Dim Unused Keys" is off, else the system button colour.
-- **"Rotate"** (`rotate_keys_click`, 1424-1432) only toggles `is_landscape` and re-places the 20 switch labels (`place_obsw_buttons_landscape`, 1567-1596: slot 3,7,11,15,19 become the top row, slot 0,4,8,12,16 the bottom row). It does not change slot numbers or files.
+- **"Rotate"** (`rotate_keys_click`, 1424-1432) only toggles `is_landscape` and re-places the 20 switch labels (`place_obsw_buttons_landscape`, 1541, with `ui_layout.landscape_placements` since 7.4: slot 3,7,11,15,19 become the top row, slot 0,4,8,12,16 the bottom row). It does not change slot numbers or files.
 - **Colour defaults**: ticking "Custom Key-down Color" (1380-1389) or "Custom Key Color" (1744-1755) assigns `last_rgb`, the last colour picked anywhere (initially `(238,130,238)`, 251), not the profile colour. The key colour picker opens on the key colour or, if None, the profile `bg_color` (1735).
 - **Abort / no-repeat flags** are stored as the Tk `IntVar` value (0/1 `int`, 1763, 1772), not `bool`; `make_final_script` only tests truthiness (`shared.py:74-77`).
 
