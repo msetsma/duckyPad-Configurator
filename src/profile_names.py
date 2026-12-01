@@ -8,8 +8,8 @@ dots and spaces from a folder name. These rules treat names that are equal
 ignoring case and trailing dots or spaces as one name on every OS, so a tree saved on Linux still
 fits on the card.
 
-``is_name_taken`` is the check for one new or changed name (Rename now; New,
-Duplicate and Import with the step 7.9b Profiles frame). ``find_name_clashes``
+``is_name_taken`` is the check for one new or changed name (Rename now; New
+and Duplicate in ``profile_list_flow``, Import in ``save_flow`` (step 7.12)). ``find_name_clashes``
 and ``clash_text`` let Save refuse a model with clashing names before it
 writes anything.
 """

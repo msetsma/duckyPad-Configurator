@@ -1,7 +1,6 @@
 import os
 import sys
 import time
-import copy
 from collections.abc import Sequence
 from dataclasses import replace
 from functools import partial
@@ -16,6 +15,7 @@ import fw_gate
 import save_flow
 import syntax_check
 import load_notice
+import profile_list_flow
 import profile_transfer
 from app_state import AppState, DragState
 from console_log import console
@@ -23,22 +23,20 @@ import ui_dashboard
 import ui_dialogs
 import ui_header_editor
 import ui_layout
+import ui_profiles
 import ui_text
 from app_config import AppConfig, scale_px
 from ui_dashboard import TkStatusLine, TkUpdateLabel
 from ui_layout import SLOT_ORDER
-from ui_ports import ConnectDeps, ConnectPorts, DeviceInfo, FwGatePorts, SaveDeps, SavePorts
+from ui_ports import ConnectDeps, ConnectPorts, DeviceInfo, FwGatePorts, ProfileListPorts, SaveDeps, SavePorts
 from ui_theme import Theme
-from profile_names import is_name_taken
 from ui_widgets import add_right_click_menu, make_slot_label, place_at
-from profile_store import clean_input
 from script_text import is_blank_script
 from hid_common import dp_type, duckypad_sync_rtc
 from shared import (
     CHANNELS_PER_EXPANSION_MODULE,
     EXP_BUTTON_START,
     MAX_EXPANSION_MODULE_COUNT,
-    MAX_PROFILE_NAME_LEN,
     MECH_OBSW_COUNT,
     app_save_path,
     app_update_click,
@@ -73,9 +71,7 @@ from tkinter import (
     IntVar,
     Label,
     LabelFrame,
-    Listbox,
     Radiobutton,
-    StringVar,
     TclError,
     Text,
     Tk,
@@ -307,7 +303,6 @@ default_button_color = THEME.default_button_color
 MAIN_WINDOW_WIDTH = scaled_size(1070)
 MAIN_WINDOW_HEIGHT = scaled_size(605)
 PADDING = scaled_size(10)
-HEIGHT_ROOT_FOLDER_LF = scaled_size(50)
 INVALID_ROOT_FOLDER_STRING = "<---- Press to connect"
 
 ds_stdlib.ensure_dpds_stdlib(ext_lib_path)
@@ -520,6 +515,22 @@ def dpp_is_fw_compatible(dp_info_dict: DeviceInfo) -> bool:
     return fw_gate.dpp_is_fw_compatible(fw_gate_ports(), dp_info_dict)
 
 
+def clear_key_grid() -> None:
+    """Remove's ``clear_keys``: blank key grid, plain relief (the old order)."""
+    update_key_button_appearances(None)
+    reset_key_button_relief()
+
+
+def profile_list_ports() -> ProfileListPorts:
+    """The profile-list ports, built on every click like ``connect_ports`` (dialogs looked up now)."""
+    return ProfileListPorts(
+        view=ui_profiles.TkProfileListView(PROFILES),
+        dialogs=ui_profiles.TkProfileDialogs(profiles_lf, simpledialog.askstring, askcolor, messagebox.showinfo),
+        refresh=update_profile_display,
+        clear_keys=clear_key_grid,
+    )
+
+
 def enable_buttons():
     profile_add_button.config(state=NORMAL)
     profile_remove_button.config(state=NORMAL)
@@ -541,29 +552,13 @@ def enable_buttons():
     # exp_page_minus_button.config(state=NORMAL)
     edit_header_button.config(state=NORMAL)
 
-def profile_shift_up():
-    selection = profile_lstbox.curselection()
-    if len(selection) <= 0 or selection[0] == 0:
-        return
-    source = selection[0]
-    destination = selection[0] - 1
-    APP_STATE.profiles[destination], APP_STATE.profiles[source] = APP_STATE.profiles[source], APP_STATE.profiles[destination]
-    update_profile_display()
-    profile_lstbox.selection_clear(0, len(APP_STATE.profiles))
-    profile_lstbox.selection_set(destination)
-    update_profile_display()
+def profile_shift_up() -> None:
+    """The ↑ button: ``profile_list_flow.shift_up``."""
+    profile_list_flow.shift_up(APP_STATE, profile_list_ports())
 
-def profile_shift_down():
-    selection = profile_lstbox.curselection()
-    if len(selection) <= 0 or selection[0] == len(APP_STATE.profiles) - 1:
-        return
-    source = selection[0]
-    destination = selection[0] + 1
-    APP_STATE.profiles[destination], APP_STATE.profiles[source] = APP_STATE.profiles[source], APP_STATE.profiles[destination]
-    update_profile_display()
-    profile_lstbox.selection_clear(0, len(APP_STATE.profiles))
-    profile_lstbox.selection_set(destination)
-    update_profile_display()
+def profile_shift_down() -> None:
+    """The ↓ button: ``profile_list_flow.shift_down``."""
+    profile_list_flow.shift_down(APP_STATE, profile_list_ports())
 
 def update_profile_display():
     # Variable.set is StringVar.set; a list becomes a Tcl list for the listbox, as before.
@@ -642,12 +637,9 @@ def update_key_button_appearances(profile_index):
         elif item is None and APP_STATE.profiles[profile_index].dim_unused:
             key_button_list[key_index].config(background=default_button_color, text='')
 
-def dim_unused_keys_click():
-    selection = profile_lstbox.curselection()
-    if len(selection) <= 0:
-        return
-    APP_STATE.profiles[selection[0]].dim_unused = bool(dim_unused_keys_checkbox_var.get())
-    update_profile_display()
+def dim_unused_keys_click() -> None:
+    """The "Dim Unused Keys" box: ``profile_list_flow.set_dim_unused``."""
+    profile_list_flow.set_dim_unused(APP_STATE, profile_list_ports())
 
 def on_profile_lstbox_select(event):
     APP_STATE.expansion_page = 0
@@ -658,98 +650,31 @@ def on_profile_lstbox_select(event):
     key_name_textbox.config(state=DISABLED)
     update_profile_display()
 
-def bg_color_click(event):
-    selection = profile_lstbox.curselection()
-    if len(selection) <= 0:
-        return
-    result = askcolor(color=APP_STATE.profiles[selection[0]].bg_color, title='Background color for ' + APP_STATE.profiles[selection[0]].name + ' profile')[0]
-    if result is None:
-        return
-    APP_STATE.last_rgb = result
-    APP_STATE.profiles[selection[0]].bg_color = result
-    update_profile_display()
+def bg_color_click(event: object) -> None:
+    """A click on the background swatch: ``profile_list_flow.pick_bg_color``."""
+    del event
+    profile_list_flow.pick_bg_color(APP_STATE, profile_list_ports())
 
-def kd_color_click(event):
-    selection = profile_lstbox.curselection()
-    if len(selection) <= 0 or kd_color_var.get() == 0:
-        return
-    result = askcolor(color=APP_STATE.profiles[selection[0]].kd_color, title='Activation color for ' + APP_STATE.profiles[selection[0]].name + ' profile')[0]
-    if result is None:
-        return
-    APP_STATE.profiles[selection[0]].kd_color = result
-    update_profile_display()
+def kd_color_click(event: object) -> None:
+    """A click on the key-down swatch: ``profile_list_flow.pick_kd_color``."""
+    del event
+    profile_list_flow.pick_kd_color(APP_STATE, profile_list_ports())
 
-def profile_add_click():
-    if len(APP_STATE.profiles) >= duck_objs.MAX_PROFILE_COUNT:
-        return
-    answer = simpledialog.askstring("Input", "New profile name?", parent=profiles_lf)
-    if answer is None:
-        return
+def profile_add_click() -> None:
+    """The New button: ``profile_list_flow.add_profile``."""
+    profile_list_flow.add_profile(APP_STATE, profile_list_ports())
 
-    insert_point = len(APP_STATE.profiles)
-    try:
-        insert_point = profile_lstbox.curselection()[0] + 1
-    except Exception as e:
-        # print('insert:', e)
-        pass
+def profile_remove_click() -> None:
+    """The X button: ``profile_list_flow.remove_selected``."""
+    profile_list_flow.remove_selected(APP_STATE, profile_list_ports())
 
-    answer = clean_input(answer, MAX_PROFILE_NAME_LEN)
+def profile_dupe_click() -> None:
+    """The Duplicate button: ``profile_list_flow.duplicate_selected``."""
+    profile_list_flow.duplicate_selected(APP_STATE, profile_list_ports())
 
-    if len(answer) <= 0:# or answer in [x.name for x in APP_STATE.profiles]:
-        return
-
-    new_profile = duck_objs.dp_profile()
-    new_profile.name = answer
-    APP_STATE.profiles.insert(insert_point, new_profile)
-    update_profile_display()
-    profile_lstbox.selection_clear(0, len(APP_STATE.profiles))
-    profile_lstbox.selection_set(insert_point)
-    update_profile_display()
-
-def profile_remove_click():
-    selection = profile_lstbox.curselection()
-    if len(selection) <= 0:
-        return
-    APP_STATE.profiles.pop(selection[0])
-    update_profile_display()
-    profile_lstbox.selection_clear(0, len(APP_STATE.profiles))
-    profile_lstbox.selection_set(selection[0])
-    update_profile_display()
-    if len(APP_STATE.profiles) <= 0 or len(profile_lstbox.curselection()) <= 0:
-        update_key_button_appearances(None)
-        reset_key_button_relief()
-
-def profile_dupe_click():
-    selection = profile_lstbox.curselection()
-    if len(selection) <= 0:
-        return
-    answer = simpledialog.askstring('Input', 'New name?', parent=profiles_lf, initialvalue=APP_STATE.profiles[selection[0]].name)
-    if answer is None:
-        return
-    answer = clean_input(answer, MAX_PROFILE_NAME_LEN)
-    if len(answer) <= 0: # or answer in [x.name for x in APP_STATE.profiles]:
-        return
-    new_profile = copy.deepcopy(APP_STATE.profiles[selection[0]])
-    new_profile.name = answer
-    APP_STATE.profiles.insert(selection[0] + 1, new_profile)
-    update_profile_display()
-    profile_lstbox.selection_clear(0, len(APP_STATE.profiles))
-    profile_lstbox.selection_set(selection[0] + 1)
-    update_profile_display()
-
-def profile_rename_click():
-    selection = profile_lstbox.curselection()
-    if len(selection) <= 0:
-        return
-    answer = simpledialog.askstring('Input', 'New name?', parent=profiles_lf, initialvalue=APP_STATE.profiles[selection[0]].name)
-    if answer is None:
-        return
-    answer = clean_input(answer, MAX_PROFILE_NAME_LEN)
-    # B12 (fixed for Rename): a clash ignoring case is refused too; the profile's own name is not a clash.
-    if len(answer) <= 0 or is_name_taken(answer, [str(x.name) for x in APP_STATE.profiles], skip_index=selection[0]):
-        return
-    APP_STATE.profiles[selection[0]].name = answer
-    update_profile_display()
+def profile_rename_click() -> None:
+    """The Rename button: ``profile_list_flow.rename_selected``."""
+    profile_list_flow.rename_selected(APP_STATE, profile_list_ports())
 
 def save_click() -> None:
     """The Save button: ``save_flow.save_click`` over ``APP_STATE`` and this GUI's ports."""
@@ -837,15 +762,13 @@ def key_button_click(button_widget):
         dont_repeat_checkbox.deselect()
     check_syntax()
 
-def halfstep_checkbox_click():
-    if APP_STATE.notices.halfstep_shown is False:
-        messagebox.showinfo("howdy!", "This doubles the rotary encoder's sensitivity.\n\nOnly for SMOOTH encoders!\n\nLeave unchecked if unsure.")
-        APP_STATE.notices = replace(APP_STATE.notices, halfstep_shown=True)
-    if len(profile_lstbox.curselection()) <= 0:
-        return
-    profile_index = profile_lstbox.curselection()[0]
-    APP_STATE.profiles[profile_index].is_upper_re_halfstep = bool(half_step_upper_checkbox_var.get())
-    APP_STATE.profiles[profile_index].is_lower_re_halfstep = bool(half_step_lower_checkbox_var.get())
+def halfstep_checkbox_click() -> None:
+    """Both half-step boxes: ``profile_list_flow.set_halfstep``."""
+    profile_list_flow.set_halfstep(APP_STATE, profile_list_ports())
+
+def kd_color_checkbox_click() -> None:
+    """The "Custom Key-down Color" box: ``profile_list_flow.set_kd_color_enabled``."""
+    profile_list_flow.set_kd_color_enabled(APP_STATE, profile_list_ports())
 
 # ------------- Folder select -------------
 def update_header_button_color(btn_widget: Button, setting_obj: duck_objs.dp_global_settings) -> None:
@@ -882,77 +805,37 @@ backup_button = DASHBOARD.backup_button
 edit_header_button = DASHBOARD.edit_header_button
 
 # ------------- Profiles frame -------------
-
-profile_var = StringVar()
-profiles_lf = LabelFrame(root, text="Profiles", width=scaled_size(260), height=scaled_size(473))
-profiles_lf.place(x=PADDING, y=HEIGHT_ROOT_FOLDER_LF)
-root.update()
-
-profile_lstbox = Listbox(profiles_lf, listvariable=profile_var, height=16, exportselection=0) #, selectmode='single'?
-profile_lstbox.place(x=scaled_size(32), y=scaled_size(5), width=scaled_size(182), height=scaled_size(270))
-profile_lstbox.bind('<<ListboxSelect>>', on_profile_lstbox_select)
-
-profile_up_button = Button(profiles_lf, text="↑", command=profile_shift_up, state=DISABLED)
-profile_up_button.place(x=scaled_size(5), y=scaled_size(60), width=scaled_size(20), height=scaled_size(40))
-
-profile_remove_button = Button(profiles_lf, text="X", command=profile_remove_click, state=DISABLED)
-profile_remove_button.place(x=scaled_size(5), y=scaled_size(110), width=scaled_size(20), height=scaled_size(40))
-
-profile_down_button = Button(profiles_lf, text="↓", command=profile_shift_down, state=DISABLED)
-profile_down_button.place(x=scaled_size(5), y=scaled_size(160), width=scaled_size(20), height=scaled_size(40))
-
-BUTTON_WIDTH = int(profiles_lf.winfo_width() / 2.5)
-BUTTON_HEIGHT = scaled_size(25)
-BUTTON_Y_POS = scaled_size(285)
-
-profile_add_button = Button(profiles_lf, text="New", command=profile_add_click, state=DISABLED)
-profile_add_button.place(x=PADDING*2, y=BUTTON_Y_POS, width=BUTTON_WIDTH, height=BUTTON_HEIGHT)
-
-profile_dupe_button = Button(profiles_lf, text="Duplicate", command=profile_dupe_click, state=DISABLED)
-profile_dupe_button.place(x=PADDING * 2.5 + BUTTON_WIDTH, y=BUTTON_Y_POS, width=BUTTON_WIDTH, height=BUTTON_HEIGHT)
-
-profile_rename_button = Button(profiles_lf, text="Rename", command=profile_rename_click, state=DISABLED)
-profile_rename_button.place(x=PADDING * 2.5 + BUTTON_WIDTH + scaled_size(34), y=BUTTON_Y_POS + BUTTON_HEIGHT + int(PADDING/2), width=scaled_size(70), height=BUTTON_HEIGHT)
-
-bg_color_label = Label(master=profiles_lf, text="Background Color:")
-bg_color_label.place(x=scaled_size(40), y=scaled_size(350))
-
-bg_color_button = Label(master=profiles_lf, borderwidth=1, relief="solid")
-bg_color_button.place(x=scaled_size(160), y=scaled_size(350), width=scaled_size(60), height=scaled_size(20))
-bg_color_button.bind("<Button-1>", bg_color_click)
-
-kd_color_button = Label(master=profiles_lf, borderwidth=1, relief="solid")
-kd_color_button.place(x=scaled_size(160), y=scaled_size(380), width=scaled_size(60), height=scaled_size(20))
-kd_color_button.bind("<Button-1>", kd_color_click)
-
-dim_unused_keys_checkbox_var = IntVar()
-dim_unused_keys_checkbox = Checkbutton(profiles_lf, text="Dim Unused Keys", variable=dim_unused_keys_checkbox_var, command=dim_unused_keys_click, state=DISABLED)
-dim_unused_keys_checkbox.place(x=scaled_size(20), y=scaled_size(425))
-
-halfstep_label = Label(master=profiles_lf, text="Increase RE Sensitivity:")
-halfstep_label.place(x=scaled_size(40), y=scaled_size(405))
-
-half_step_upper_checkbox_var = IntVar()
-half_step_upper_checkbox = Checkbutton(profiles_lf, text="Upper", variable=half_step_upper_checkbox_var, command=halfstep_checkbox_click, state=DISABLED)
-half_step_upper_checkbox.place(x=scaled_size(170), y=scaled_size(405))
-
-half_step_lower_checkbox_var = IntVar()
-half_step_lower_checkbox = Checkbutton(profiles_lf, text="Lower", variable=half_step_lower_checkbox_var, command=halfstep_checkbox_click, state=DISABLED)
-half_step_lower_checkbox.place(x=scaled_size(170), y=scaled_size(425))
-
-def kd_color_checkbox_click():
-    selection = profile_lstbox.curselection()
-    if len(selection) <= 0:
-        return
-    if kd_color_var.get():
-        APP_STATE.profiles[selection[0]].kd_color = APP_STATE.last_rgb
-    else:
-        APP_STATE.profiles[selection[0]].kd_color = None
-    update_profile_display()
-
-kd_color_var = IntVar()
-keydown_color_checkbox = Checkbutton(profiles_lf, text="Custom Key-down\nColor", variable=kd_color_var, command=kd_color_checkbox_click, state=DISABLED, anchor='w', justify='left')
-keydown_color_checkbox.place(x=scaled_size(20), y=scaled_size(370))
+# Step 7.9b: built by ui_profiles; the handlers above are one-line wrappers over profile_list_flow.
+PROFILES_CALLBACKS = ui_profiles.ProfilesCallbacks(
+    select=on_profile_lstbox_select,
+    shift_up=profile_shift_up,
+    remove=profile_remove_click,
+    shift_down=profile_shift_down,
+    add=profile_add_click,
+    duplicate=profile_dupe_click,
+    rename=profile_rename_click,
+    bg_color=bg_color_click,
+    kd_color=kd_color_click,
+    dim_unused=dim_unused_keys_click,
+    halfstep=halfstep_checkbox_click,
+    kd_checkbox=kd_color_checkbox_click,
+)
+PROFILES = ui_profiles.build_profiles(root, UI_SCALE, PROFILES_CALLBACKS)
+profiles_lf = PROFILES.frame
+profile_var = PROFILES.names
+profile_lstbox = PROFILES.listbox
+profile_up_button = PROFILES.buttons.up
+profile_remove_button = PROFILES.buttons.remove
+profile_down_button = PROFILES.buttons.down
+profile_add_button = PROFILES.buttons.add
+profile_dupe_button = PROFILES.buttons.duplicate
+profile_rename_button = PROFILES.buttons.rename
+bg_color_button = PROFILES.options.bg_color_swatch
+kd_color_button = PROFILES.options.kd_color_swatch
+dim_unused_keys_checkbox = PROFILES.options.dim_unused.box
+half_step_upper_checkbox = PROFILES.options.upper_halfstep.box
+half_step_lower_checkbox = PROFILES.options.lower_halfstep.box
+keydown_color_checkbox = PROFILES.options.keydown_color.box
 
 # ------------- RE frame -----------------
 re_lf = LabelFrame(root, text="Rotary Encoders", width=scaled_size(150), height=scaled_size(205))
@@ -1382,11 +1265,10 @@ RESOURCE_LINKS = {
 }
 ui_dashboard.build_resource_buttons(resources_lf, UI_SCALE, RESOURCE_LINKS)
 
-profile_import_button = Button(profiles_lf, text="Import", command=import_profile_click, state=DISABLED)
-profile_import_button.place(x=PADDING * 2, y=BUTTON_Y_POS + BUTTON_HEIGHT + int(PADDING/2), width=scaled_size(70), height=BUTTON_HEIGHT)
-
-profile_export_button = Button(profiles_lf, text="Export", command=export_profile_click, state=DISABLED)
-profile_export_button.place(x=PADDING * 2 + scaled_size(71), y=BUTTON_Y_POS + BUTTON_HEIGHT + int(PADDING/2), width=scaled_size(70), height=BUTTON_HEIGHT)
+TRANSFER_CALLBACKS = ui_profiles.TransferCallbacks(import_profiles=import_profile_click, export_profiles=export_profile_click)
+TRANSFER = ui_profiles.build_transfer_buttons(PROFILES, TRANSFER_CALLBACKS)
+profile_import_button = TRANSFER.import_button
+profile_export_button = TRANSFER.export_button
 
 empty_script_label = Label(root, text="<-- Select a key")
 empty_script_label.place(x=scaled_size(800), y=scaled_size(200))

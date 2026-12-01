@@ -9,8 +9,9 @@ detection stubbed; nothing here replaces the device layer, so the ports read
 the real ``hid_op``, ``file_sync``, ``dp20_dumpsd`` and ``check_update``. No
 port is called: the runner only compares what ``connect_ports``,
 ``save_ports``, ``fw_gate_ports`` and (step 7.8)
-``msc_wait`` and ``header_editor_deps`` (and, step 7.9a, ``DASHBOARD_CALLBACKS``) put in each field, so no step can reach a
-device. Since step 7.7 these builders are the only place the real callables
+``msc_wait`` and ``header_editor_deps`` (and, step 7.9a, ``DASHBOARD_CALLBACKS``;
+step 7.9b, ``profile_list_ports``, ``PROFILES_CALLBACKS`` and ``TRANSFER_CALLBACKS``)
+put in each field, so no step can reach a device. Since step 7.7 these builders are the only place the real callables
 are wired in (the flow tests use fakes), so a swapped or stubbed field fails
 here.
 """
@@ -18,6 +19,9 @@ here.
 import json
 import sys
 import time
+import tkinter.colorchooser
+import tkinter.messagebox
+import tkinter.simpledialog
 from datetime import datetime
 from functools import partial
 from pathlib import Path
@@ -151,6 +155,55 @@ def _dashboard(g: dict[str, Any]) -> Checks:
     }
 
 
+def _profile_list_ports(g: dict[str, Any]) -> Checks:
+    """Step 7.9b: the profile-list ports, with the real Tk dialogs looked up per click."""
+    ports = g['profile_list_ports']()
+    ui_profiles = g['ui_profiles']
+    view = ports.view
+    dialogs = ports.dialogs
+    return {
+        'view': type(view) is ui_profiles.TkProfileListView and view.profiles is g['PROFILES'],
+        'dialogs': type(dialogs) is ui_profiles.TkProfileDialogs,
+        'parent': dialogs.parent is g['profiles_lf'],
+        'ask_string': dialogs.ask_string is tkinter.simpledialog.askstring,
+        'ask_color': dialogs.ask_color is tkinter.colorchooser.askcolor,
+        'show_info': dialogs.show_info is tkinter.messagebox.showinfo,
+        'refresh': ports.refresh is g['update_profile_display'],
+        'clear_keys': ports.clear_keys is g['clear_key_grid'],
+    }
+
+
+_PROFILES_WRAPPERS = {
+    'select': 'on_profile_lstbox_select',
+    'shift_up': 'profile_shift_up',
+    'remove': 'profile_remove_click',
+    'shift_down': 'profile_shift_down',
+    'add': 'profile_add_click',
+    'duplicate': 'profile_dupe_click',
+    'rename': 'profile_rename_click',
+    'bg_color': 'bg_color_click',
+    'kd_color': 'kd_color_click',
+    'dim_unused': 'dim_unused_keys_click',
+    'halfstep': 'halfstep_checkbox_click',
+    'kd_checkbox': 'kd_color_checkbox_click',
+}
+
+
+def _profiles_callbacks(g: dict[str, Any]) -> Checks:
+    """Step 7.9b: what the Profiles frame calls (``PROFILES_CALLBACKS``), each the GUI's same-named wrapper."""
+    callbacks = g['PROFILES_CALLBACKS']
+    return {field: getattr(callbacks, field) is g[wrapper] for field, wrapper in _PROFILES_WRAPPERS.items()}
+
+
+def _transfer_callbacks(g: dict[str, Any]) -> Checks:
+    """Step 7.9b: what Import and Export call (``TRANSFER_CALLBACKS``)."""
+    callbacks = g['TRANSFER_CALLBACKS']
+    return {
+        'import_profiles': callbacks.import_profiles is g['import_profile_click'],
+        'export_profiles': callbacks.export_profiles is g['export_profile_click'],
+    }
+
+
 def wiring(g: dict[str, Any]) -> dict[str, Checks]:
     """Per builder, per field: does the port carry the GUI's real callable or path."""
     return {
@@ -160,6 +213,9 @@ def wiring(g: dict[str, Any]) -> dict[str, Checks]:
         'msc_wait': _msc_wait(g),
         'header_editor_deps': _header_editor(g),
         'dashboard_callbacks': _dashboard(g),
+        'profile_list_ports': _profile_list_ports(g),
+        'profiles_callbacks': _profiles_callbacks(g),
+        'transfer_callbacks': _transfer_callbacks(g),
     }
 
 
