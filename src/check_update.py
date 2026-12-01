@@ -96,9 +96,10 @@ def version_key(v: str) -> VersionKey:
     Every string ``versiontuple`` parses keeps its numbers (``(versiontuple(v), 1, ())``),
     so plain ``x.y.z`` versions compare exactly as before. A pre-release
     (``1.2.3-beta.1``, ``v4.1.0-rc.2``, ``1.10.0rc1``) gets rank 0 and its identifiers,
-    compared numerically where they are digits. Anything else raises ``ValueError``.
+    compared numerically where they are digits; only one leading ``v`` is dropped, so a
+    trailing ``v`` stays in the identifier (``1.0.0-dev``). Anything else raises ``ValueError``.
     """
-    match = _PRE_RELEASE_VERSION.fullmatch(v.strip('v').strip())
+    match = _PRE_RELEASE_VERSION.fullmatch(v.strip().removeprefix('v'))
     pre_release = None if match is None else (match['dash'] or match['word'])
     if match is None or pre_release is None:
         return versiontuple(v), _RELEASE_RANK, ()

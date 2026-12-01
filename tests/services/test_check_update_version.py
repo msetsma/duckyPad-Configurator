@@ -89,6 +89,13 @@ def test_pre_release_sorts_below_its_release_b44(ascending: list[str]) -> None:
     assert len(set(keys)) == len(keys)
 
 
+def test_version_key_keeps_trailing_v_of_pre_release_b44() -> None:
+    assert check_update.version_key('1.0.0-dev') != check_update.version_key('1.0.0-de')
+    assert check_update.version_key('1.0.0-dev') == ((1, 0, 0), 0, ((1, 0, 'dev'),))
+    assert check_update.version_key('1.0.0-v') == ((1, 0, 0), 0, ((1, 0, 'v'),))
+    assert check_update.version_key('v1.0.0dev') == ((1, 0, 0), 0, ((1, 0, 'dev'),))
+
+
 @pytest.mark.parametrize(
     'version', ['', 'v', '1..2', '1.2.x', 'V1.2.3', '1.2.3-', '1.2.3-beta..1', '-beta', '1.2.3_rc1']
 )
