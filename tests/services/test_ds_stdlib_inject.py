@@ -18,7 +18,9 @@ from services.fakes import FakeFetch, FakeRequestsResponse, Recorder
 NOW = 1_800_000_000
 HOUR = 3600
 R = ds_stdlib.stdlib_fetch_result
-GUI_SOURCE = Path(__file__).resolve().parents[2] / 'src' / 'duckypad_config.py'
+# Every GUI file that may call ``ds_stdlib.fetch_update``; step-7 slices that
+# move GUI code into new modules append them here.
+GUI_SOURCES: tuple[Path, ...] = (Path(__file__).resolve().parents[2] / 'src' / 'duckypad_config.py',)
 
 
 def _clock() -> float:
@@ -83,9 +85,10 @@ def test_force_fetch_keeps_30s(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
 
 
 def _fetch_update_calls() -> list[ast.Call]:
-    tree = ast.parse(GUI_SOURCE.read_text(encoding='utf-8'))
+    trees = [ast.parse(source.read_text(encoding='utf-8')) for source in GUI_SOURCES]
     return [
         node
+        for tree in trees
         for node in ast.walk(tree)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == 'fetch_update'
     ]

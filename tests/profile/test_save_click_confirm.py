@@ -13,7 +13,7 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
 import pytest
-from gui_glue_extract import load_save_click_module
+from gui_glue_extract import load_save_click_module, set_globals
 
 import device_backup
 import file_sync
@@ -98,7 +98,8 @@ def _prepare(tmp_path: Path, gui: ConfirmGui, connection: str, model: dict[str, 
         return True
 
     glue = load_save_click_module(tmp_path)
-    vars(glue).update(
+    set_globals(
+        glue,
         messagebox=gui,
         root=gui,
         dp_root_folder_display=gui,
@@ -216,8 +217,11 @@ def test_device_error_stops_save_without_reboot_or_mirror(tmp_path: Path, connec
         gui.calls.append('sync')
         raise DeviceReplyError('duckyPad reported an error')
 
-    vars(glue)['file_sync'] = SimpleNamespace(
-        plan_sync=file_sync.plan_sync, apply_sync=failing_sync, refresh_hid_mirror=gui.refresh_hid_mirror
+    set_globals(
+        glue,
+        file_sync=SimpleNamespace(
+            plan_sync=file_sync.plan_sync, apply_sync=failing_sync, refresh_hid_mirror=gui.refresh_hid_mirror
+        ),
     )
     glue.save_click()
     assert gui.calls == ['ask', BACKING_UP, 'sync', 'status:Save failed', 'error:duckyPad reported an error']

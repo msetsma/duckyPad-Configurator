@@ -13,7 +13,7 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
 import pytest
-from gui_glue_extract import load_save_click_module
+from gui_glue_extract import load_save_click_module, set_globals, skipped_global
 
 import device_backup
 import file_sync
@@ -129,7 +129,8 @@ def _prepare(tmp_path: Path, gui: StaleGui, connection: str, model: dict[str, by
         return True
 
     glue = load_save_click_module(tmp_path)
-    vars(glue).update(
+    set_globals(
+        glue,
         messagebox=gui,
         root=gui,
         dp_root_folder_display=gui,
@@ -180,7 +181,7 @@ def test_yes_deletes_the_old_files_after_the_device_backup(tmp_path: Path, conne
     assert _files(tmp_path / 'device') == set(MODEL_TREE)
     assert _files(tmp_path / 'backups' / 'b1_device_before_save') >= STALE
     # Deleted files are no longer protected, and the HID mirror does not get them back.
-    assert glue.skipped_on_load.report.protected_paths == frozenset()
+    assert skipped_global(glue).report.protected_paths == frozenset()
     assert gui.mirrored == ([frozenset()] if connection == 'hidmsg' else [])
 
 
@@ -197,7 +198,7 @@ def test_no_keeps_the_files_and_does_not_ask_again_until_the_next_load(tmp_path:
     # A new load forgets the answer. (After this Save the card has z3, so a real load
     # would read the files as key 3's release script; put the old config.txt back.)
     _write(tmp_path / 'device', {'profile_A/config.txt': DEVICE_TREE['profile_A/config.txt']})
-    glue.skipped_on_load.loaded(profile_store.load_tree(str(tmp_path / 'device'), is_dir_for_dp24=True).report)
+    skipped_global(glue).loaded(profile_store.load_tree(str(tmp_path / 'device'), is_dir_for_dp24=True).report)
     glue.save_click()
     assert _stale_asks(gui) == 2
 
@@ -219,7 +220,7 @@ def test_no_prompt_when_the_model_writes_the_release_files(tmp_path: Path) -> No
     glue.save_click()
     assert not [c for c in gui.calls if c.startswith('ask:')]
     assert (tmp_path / 'device' / 'profile_A' / 'key3-release.txt').read_bytes() == b'STRING new\n'
-    assert glue.skipped_on_load.report.protected_paths == frozenset()
+    assert skipped_global(glue).report.protected_paths == frozenset()
 
 
 def test_profile_delete_no_cancels_before_the_stale_question(tmp_path: Path) -> None:
@@ -229,7 +230,7 @@ def test_profile_delete_no_cancels_before_the_stale_question(tmp_path: Path) -> 
     glue.save_click()
     assert _without_notice(gui.calls) == [f'ask:{profile_delete_confirm.CONFIRM_TITLE}', 'status:Save cancelled']
     assert _files(tmp_path / 'device') >= STALE
-    assert glue.skipped_on_load.kept == frozenset()
+    assert skipped_global(glue).kept == frozenset()
 
 
 def test_both_questions_come_before_any_device_write(tmp_path: Path) -> None:

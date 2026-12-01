@@ -12,7 +12,7 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
 import pytest
-from gui_glue_extract import load_save_click_module
+from gui_glue_extract import load_save_click_module, set_globals, skipped_global
 from profile_support import TREES
 
 import file_sync
@@ -96,7 +96,7 @@ def _prepare(tmp_path: Path, gui: SaveGui, connection: str, tree: str) -> Module
         'show_device_progress': None,
         'put_duckypad_in_msc_mode_and_get_drive_path': lambda info: None,
     }
-    vars(glue).update(stubs)
+    set_globals(glue, **stubs)
     return glue
 
 
@@ -104,14 +104,14 @@ def _prepare(tmp_path: Path, gui: SaveGui, connection: str, tree: str) -> Module
 def test_save_passes_protected_paths_and_warns_once(tmp_path: Path, connection: str) -> None:
     gui = SaveGui()
     glue = _prepare(tmp_path, gui, connection, 'orphan_keys')
-    expected = glue.skipped_on_load.report.protected_paths
+    expected = skipped_global(glue).report.protected_paths
     glue.save_click()
     glue.save_click()
     assert gui.synced == [expected, expected]
     assert len(gui.warnings) == 1
     title, text = gui.warnings[0]
     assert title == load_notice.NOTICE_TITLE
-    assert text == load_notice.skipped_notice_text(glue.skipped_on_load.report)
+    assert text == load_notice.skipped_notice_text(skipped_global(glue).report)
     # The notice comes before the first sync touches the device.
     assert gui.calls.index('warning') < gui.calls.index('sync')
     assert gui.mirrored == ([expected, expected] if connection == 'hidmsg' else [])
@@ -128,11 +128,11 @@ def test_clean_load_shows_no_notice(tmp_path: Path) -> None:
 def test_failed_backup_shows_no_notice_and_keeps_it_owed(tmp_path: Path) -> None:
     gui = SaveGui()
     glue = _prepare(tmp_path, gui, 'usbmsc', 'orphan_keys')
-    vars(glue).update(save_everything=lambda path, device: False)
+    set_globals(glue, save_everything=lambda path, device: False)
     glue.save_click()
     assert gui.warnings == []
     assert gui.synced == []
-    assert glue.skipped_on_load.take_notice() != ''
+    assert skipped_global(glue).take_notice() != ''
 
 
 def _write_key3(path: str, device: object) -> bool:
@@ -146,26 +146,26 @@ def _write_key3(path: str, device: object) -> bool:
 def test_save_releases_skipped_files_the_sync_wrote_over(tmp_path: Path) -> None:
     gui = SaveGui()
     glue = _prepare(tmp_path, gui, 'usbmsc', 'orphan_keys')
-    before = glue.skipped_on_load.report.protected_paths
+    before = skipped_global(glue).report.protected_paths
     assert 'profile_Orphans/key3.txt' in before
-    vars(glue).update(save_everything=_write_key3)
+    set_globals(glue, save_everything=_write_key3)
     glue.save_click()
     assert gui.synced == [before]
-    assert glue.skipped_on_load.report.protected_paths == before - {'profile_Orphans/key3.txt'}
+    assert skipped_global(glue).report.protected_paths == before - {'profile_Orphans/key3.txt'}
 
 
 def test_failed_sync_releases_nothing(tmp_path: Path) -> None:
     gui = SaveGui()
     glue = _prepare(tmp_path, gui, 'usbmsc', 'orphan_keys')
-    before = glue.skipped_on_load.report.protected_paths
+    before = skipped_global(glue).report.protected_paths
 
     def failing_sync(*args: object) -> None:
         del args
         raise OSError('drive gone')
 
-    vars(glue).update(
-        save_everything=_write_key3, file_sync=SimpleNamespace(plan_sync=gui.plan_sync, apply_sync=failing_sync)
+    set_globals(
+        glue, save_everything=_write_key3, file_sync=SimpleNamespace(plan_sync=gui.plan_sync, apply_sync=failing_sync)
     )
     glue.save_click()
-    assert glue.skipped_on_load.report.protected_paths == before
+    assert skipped_global(glue).report.protected_paths == before
     assert gui.calls[-1] == 'info:drive gone'
