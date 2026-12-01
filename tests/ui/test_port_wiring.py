@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from ui_dashboard import DashboardCallbacks
 from ui_dialogs import MscWait
 from ui_header_editor import HeaderEditorDeps
 from ui_ports import ConnectDeps, ConnectPorts, FwGatePorts, SaveDeps, SavePorts
@@ -66,6 +67,7 @@ FIELDS = {
     'fw_gate_ports': ['app_update_click', 'default_button_color', 'dialogs', 'fw_status', 'label', 'open_url'],
     'msc_wait': ['clock', 'get_drive', 'mountpoint', 'pump', 'sleep', 'status', 'sw_reset', 'timeout_s'],
     'header_editor_deps': ['dialogs', 'open_folder', 'recheck_script', 'scale', 'stdlib_path', 'theme'],
+    'dashboard_callbacks': ['backups', 'connect', 'edit_header', 'save'],
 }
 
 
@@ -75,6 +77,7 @@ PORTS = {
     'fw_gate_ports': FwGatePorts,
     'msc_wait': MscWait,
     'header_editor_deps': HeaderEditorDeps,
+    'dashboard_callbacks': DashboardCallbacks,
 }
 
 
