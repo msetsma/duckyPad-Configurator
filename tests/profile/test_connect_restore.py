@@ -17,13 +17,13 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
+from typing import Any
 
 import pytest
-from gui_glue_extract import glue_global, load_connect_module, rebound_global, set_globals, skipped_global
+from gui_glue_extract import app_state_of, load_connect_module, make_app_state, set_globals, skipped_global
 from profile_support import TREES, make_setting
 
 import connect_state
-import load_notice
 from domain_errors import DeviceTimeoutError
 from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, dp_type
 
@@ -112,14 +112,13 @@ def _previous_device() -> dp_type:
 def _prepare(tmp_path: Path, gui: FakeGui, **overrides: object) -> ModuleType:
     """The real Connect glue, stubbed, with a loaded Pro (MSC) target as the previous state."""
     glue = load_connect_module(tmp_path)
-    old_profiles: list[object] = ['old profiles']
+    old_profiles: list[Any] = ['old profiles']
     set_globals(
         glue,
-        THIS_DUCKYPAD=_previous_device(),
-        dp_root_folder_path=OLD_PATH,
+        APP_STATE=make_app_state(
+            device=_previous_device(), settings=make_setting(), profiles=old_profiles, root_path=OLD_PATH
+        ),
         dp_root_folder_display=gui,
-        profile_list=old_profiles,
-        this_global_setting=make_setting(),
         messagebox=gui,
         filedialog=gui,
         sys=SimpleNamespace(platform=gui.platform),
@@ -140,7 +139,6 @@ def _prepare(tmp_path: Path, gui: FakeGui, **overrides: object) -> ModuleType:
         show_device_progress=None,
         hid_dump_path=str(TREES / 'dp20_typical'),
         backup_path=str(tmp_path / 'backups'),
-        skipped_on_load=load_notice.SkippedOnLoad(),
     )
     set_globals(glue, **overrides)
     return glue
@@ -154,14 +152,15 @@ def _connect(tmp_path: Path, gui: FakeGui) -> ModuleType:
 
 
 def _target(glue: ModuleType) -> tuple[object, ...]:
-    device = glue_global(glue, 'THIS_DUCKYPAD')
-    return (device.device_type, device.connection_type, device.info_dict, rebound_global(glue, 'dp_root_folder_path'))
+    state = app_state_of(glue)
+    device = state.device
+    return (device.device_type, device.connection_type, device.info_dict, state.root_path)
 
 
 def _assert_restored(glue: ModuleType, gui: FakeGui) -> None:
     assert _target(glue) == (DP_MODEL_DUCKYPAD_PRO, USBMSC, OLD_INFO, OLD_PATH)
     assert gui.display == OLD_DISPLAY
-    assert rebound_global(glue, 'profile_list') == ['old profiles']
+    assert app_state_of(glue).profiles == ['old profiles']
     assert gui.calls[-1] == 'show_relf'
     assert 'enable_buttons' not in gui.calls
 
@@ -217,7 +216,7 @@ def test_local_folder_after_failed_scan_becomes_the_new_target(tmp_path: Path) -
     glue = _connect(tmp_path, gui)
     assert _target(glue) == (DP_MODEL_OG_DUCKYPAD, LOCAL_DIR, OLD_INFO, folder)
     assert gui.display == 'Selected: ' + folder
-    assert rebound_global(glue, 'profile_list') != ['old profiles']
+    assert app_state_of(glue).profiles != ['old profiles']
     assert 'enable_buttons' in gui.calls
 
 

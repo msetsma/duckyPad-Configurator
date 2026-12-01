@@ -14,11 +14,14 @@ from gui_glue_extract import (
     GLUE_FUNCTIONS,
     GLUE_NAMES,
     SAVE_CLICK_FUNCTIONS,
+    app_state_of,
     extract_source,
     glue_global,
     load_connect_module,
+    load_firmware_module,
     load_glue_module,
     load_save_click_module,
+    make_app_state,
     rebound_global,
     set_globals,
 )
@@ -59,11 +62,25 @@ def test_set_globals_rejects_import_time_names(tmp_path: Path) -> None:
             set_globals(glue, **{name: None})
 
 
+def _rebinding_source(tmp_path: Path) -> Path:
+    """A stand-in GUI whose firmware glue rebinds ``seed`` with ``global`` but never reads it.
+
+    Since step 7.5a no real glue set rebinds a global (the model is ``APP_STATE``),
+    so the rebind guard is checked on this source.
+    """
+    bodies = {name: '    return None' for name in FIRMWARE_FUNCTIONS}
+    bodies['fw_update_click'] = '    global seed\n    seed = 1'
+    path = tmp_path / 'rebinding_gui.py'
+    path.write_text(''.join(f'def {name}():\n{body}\n\n' for name, body in sorted(bodies.items())), encoding='utf-8')
+    return path
+
+
 def test_set_globals_accepts_a_rebound_only_seed(tmp_path: Path) -> None:
-    # Connect rebinds ``dp_root_folder_path`` with ``global`` but never reads it.
-    glue = load_connect_module(tmp_path)
-    set_globals(glue, dp_root_folder_path='seed')
-    assert rebound_global(glue, 'dp_root_folder_path') == 'seed'
+    glue = load_firmware_module(tmp_path, _rebinding_source(tmp_path))
+    set_globals(glue, seed='seed')
+    assert rebound_global(glue, 'seed') == 'seed'
+    with pytest.raises(AssertionError, match='no longer uses'):
+        glue_global(glue, 'seed')
 
 
 def test_set_globals_accepts_a_read_global(tmp_path: Path) -> None:
@@ -74,19 +91,31 @@ def test_set_globals_accepts_a_read_global(tmp_path: Path) -> None:
 
 
 def test_read_back_guards(tmp_path: Path) -> None:
-    connect = load_connect_module(_subdir(tmp_path, 'connect'))
-    set_globals(connect, profile_list=['x'])
-    assert rebound_global(connect, 'profile_list') == ['x']
-    with pytest.raises(AssertionError, match='no longer rebinds'):
-        rebound_global(connect, 'THIS_DUCKYPAD')
-    with pytest.raises(AssertionError, match='no longer uses'):
-        glue_global(connect, 'nope')
-    # The save glue only mutates ``profile_list`` in place, so it is a read, not a rebind.
-    glue = load_glue_module(_subdir(tmp_path, 'glue'))
-    set_globals(glue, profile_list=['y'])
-    assert glue_global(glue, 'profile_list') == ['y']
-    with pytest.raises(AssertionError, match='no longer rebinds'):
-        rebound_global(glue, 'profile_list')
+    # Connect, Save and the save glue change ``APP_STATE`` in place: a read, not a rebind.
+    for name, load in (('connect', load_connect_module), ('glue', load_glue_module), ('save', load_save_click_module)):
+        glue = load(_subdir(tmp_path, name))
+        state = make_app_state()
+        set_globals(glue, APP_STATE=state)
+        assert app_state_of(glue) is state
+        with pytest.raises(AssertionError, match='no longer rebinds'):
+            rebound_global(glue, 'APP_STATE')
+        with pytest.raises(AssertionError, match='no longer uses'):
+            glue_global(glue, 'nope')
+
+
+@pytest.mark.parametrize(
+    'name', ['THIS_DUCKYPAD', 'this_global_setting', 'profile_list', 'dp_root_folder_path', 'skipped_on_load']
+)
+def test_retired_model_globals_are_dead_stubs(tmp_path: Path, name: str) -> None:
+    # Step 7.5a moved these into ``APP_STATE``; injecting one now would test nothing.
+    for glue_name, load in (
+        ('connect', load_connect_module),
+        ('glue', load_glue_module),
+        ('save', load_save_click_module),
+    ):
+        glue = load(_subdir(tmp_path, glue_name))
+        with pytest.raises(AssertionError, match='never reads'):
+            set_globals(glue, **{name: None})
 
 
 def test_reads_include_lambda_bodies(tmp_path: Path) -> None:

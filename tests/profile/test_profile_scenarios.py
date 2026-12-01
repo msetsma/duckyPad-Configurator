@@ -26,7 +26,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
-from gui_glue_extract import GuiStub, install_stubs, load_glue_module
+from gui_glue_extract import GuiStub, app_state_of, install_stubs, load_glue_module, make_app_state
 from profile_services import ExportJob, service_export, service_import, service_load, service_save
 from profile_support import (
     TREE_SOURCES,
@@ -261,8 +261,12 @@ def _gui_saver(glue: ModuleType) -> SaveFn:
         profiles: list[duck_objs.dp_profile], setting: duck_objs.dp_global_settings, out: Path, device: int
     ) -> list[str]:
         gui = GuiStub()
-        install_stubs(glue, gui, profile_list=profiles, this_global_setting=setting)
+        install_stubs(glue, gui, APP_STATE=make_app_state(profiles=profiles, settings=setting))
         ok = glue.save_everything(str(out), make_dp_type(device))
+        # Save compiles the model in place: APP_STATE keeps the caller's objects.
+        state = app_state_of(glue)
+        assert state.profiles is profiles
+        assert state.settings is setting
         assert ok is (not gui.errors)
         _check_status_events(gui.events, gui.errors)
         return gui.errors
@@ -278,11 +282,10 @@ def test_gui_save_scenario_matches_golden(glue: ModuleType, name: str, tmp_path:
 
 def _gui_import(glue: ModuleType, archive: Path | None, temp: Path) -> dict[str, object]:
     gui = GuiStub(open_path='' if archive is None else str(archive))
-    profiles: list[duck_objs.dp_profile] = []
-    install_stubs(glue, gui, profile_list=profiles, temp_dir_path=str(temp))
+    install_stubs(glue, gui, APP_STATE=make_app_state(profiles=[]), temp_dir_path=str(temp))
     glue.import_profile_click()
     assert gui.infos == ['Select a duckyPad_Profile.zip file']
-    return {'errors': gui.errors, 'model': model_snapshot(profiles, make_setting(), temp)}
+    return {'errors': gui.errors, 'model': model_snapshot(app_state_of(glue).profiles, make_setting(), temp)}
 
 
 @pytest.mark.parametrize('name', sorted(IMPORT_ARCHIVES))
@@ -303,9 +306,16 @@ def test_gui_export_temp_save_matches_golden(glue: ModuleType, tree: str, tmp_pa
     profiles, setting = _load_export_tree(tree, tmp_path)
     gui = GuiStub()
     install_stubs(
-        glue, gui, profile_list=profiles, this_global_setting=setting, temp_dir_path=str(tmp_path / 'temp_dir')
+        glue,
+        gui,
+        APP_STATE=make_app_state(profiles=profiles, settings=setting),
+        temp_dir_path=str(tmp_path / 'temp_dir'),
     )
     assert glue.save_profile_to_temp_dir(make_dp_type(DP_MODEL_DUCKYPAD_PRO)) is True
+    # The export zips the model the temp save compiled in place.
+    state = app_state_of(glue)
+    assert state.profiles is profiles
+    assert state.settings is setting
     assert gui.events[-1] == 'Done!'
     profile_transfer.zip_profiles(profiles, EXPORT_SELECTION, str(tmp_path / 'zips'))
     check_golden(f'export_selection/{tree}.json', _export_outcome(profiles, setting, tmp_path), writable=False)
@@ -320,7 +330,7 @@ def test_gui_export_temp_save_matches_golden(glue: ModuleType, tree: str, tmp_pa
     ],
 )
 def test_gui_backup_dir_name(glue: ModuleType, device: int, prefix: str) -> None:
-    install_stubs(glue, GuiStub(), THIS_DUCKYPAD=make_dp_type(device))
+    install_stubs(glue, GuiStub(), APP_STATE=make_app_state(device=make_dp_type(device)))
     before = datetime.now().astimezone().strftime(BACKUP_STAMP)
     name = glue.make_backup_dir_name()
     after = datetime.now().astimezone().strftime(BACKUP_STAMP)

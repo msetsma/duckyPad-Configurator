@@ -13,7 +13,7 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
 import pytest
-from gui_glue_extract import load_save_click_module, set_globals
+from gui_glue_extract import load_save_click_module, make_app_state, set_globals
 
 import device_backup
 import file_sync
@@ -110,11 +110,11 @@ def _prepare(tmp_path: Path, gui: ConfirmGui, connection: str, model: dict[str, 
             eject_drive=lambda path: gui.calls.append('eject'),
             duckypad_hid_sw_reset=lambda info: gui.calls.append('reset'),
         ),
-        skipped_on_load=load_notice.SkippedOnLoad(),
-        THIS_DUCKYPAD=device,
+        APP_STATE=make_app_state(
+            device=device, root_path=str(device_root), skipped_on_load=load_notice.SkippedOnLoad()
+        ),
         backup_path=str(tmp_path / 'backups'),
         hid_dump_path=str(tmp_path / 'hid_dump'),
-        dp_root_folder_path=str(device_root),
         make_backup_dir_name=lambda: 'b1',
         save_everything=save_everything,
         show_device_progress=None,
