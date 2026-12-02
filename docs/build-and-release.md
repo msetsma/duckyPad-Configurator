@@ -121,7 +121,7 @@ Other fetch: DPDS stdlib from `raw.githubusercontent.com/duckyPad/DPDS-Standard-
 1. Bump `THIS_VERSION_NUMBER` and add a changelog entry in the docstring.
 2. Optionally pull the latest compiler (`resources/_pull_dsvm.py`).
 3. In `src/`: optionally run `python _zip_source.py` **first** (it deletes every `*.zip` in `src/`). Then on Windows run `python _build_windows.py`; on macOS run `python _build_mac_pyinstaller.py`. Each build deletes `duckypad*.zip` before building, so copy each platform's zip out of `src/` before running the next script there.
-4. Upload the zips to a GitHub Release on `duckyPad/duckyPad-Configurator`; the tag must parse with `check_update.version_key` (digits and dots, optional leading `v`, optionally a pre-release suffix such as `-beta.1` or `rc1`, B44) for the in-app update check.
+4. Upload the zips to a GitHub Release on `duckyPad/duckyPad-Configurator`; the tag must parse with `version_order.version_key` (`check_update.version_key` before step L1d; digits and dots, optional leading `v`, optionally a pre-release suffix such as `-beta.1` or `rc1`, B44) for the in-app update check.
 5. Do not commit the zips (history already carries several; see below).
 
 ## 9. Git history

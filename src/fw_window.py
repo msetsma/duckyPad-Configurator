@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from enum import IntEnum
 from types import MappingProxyType
 
-from check_update import version_key
 from device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
+from version_order import version_key
 
 
 __all__ = [

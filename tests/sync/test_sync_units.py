@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 import sync_plan
+import sync_scan
 from file_op import DpFileOp
 
 
@@ -64,7 +65,7 @@ def test_whitelist_and_blacklist_contents() -> None:
 def test_is_file_different(left: bytes, right: bytes, expected: bool, tmp_path: Path) -> None:
     (tmp_path / 'a').write_bytes(left)
     (tmp_path / 'b').write_bytes(right)
-    assert sync_plan.is_file_different(tmp_path / 'a', tmp_path / 'b') is expected
+    assert sync_scan.is_file_different(tmp_path / 'a', tmp_path / 'b') is expected
 
 
 def _op(action: str, parent: str, path: str, local_dir: str = '', destination_parent: str | None = None) -> DpFileOp:
@@ -142,4 +143,4 @@ def test_dp_file_op_str() -> None:
 def test_empty_root_raises_like_os_listdir(tmp_path: Path) -> None:
     """os.listdir('') raised FileNotFoundError; the plan must not list the working directory."""
     with pytest.raises(FileNotFoundError):
-        sync_plan.get_file_sync_ops('', str(tmp_path))
+        sync_scan.get_file_sync_ops('', str(tmp_path))

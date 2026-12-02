@@ -10,7 +10,7 @@ its ``config.txt`` lines are lost lines.
 
 ``scan_load`` lists, after a load, every path under the tree root that the
 sync would delete although the model never held it. The sync keeps those
-paths (``sync_plan.get_file_sync_ops(protected=...)``) and the GUI tells the
+paths (``sync_scan.get_file_sync_ops(protected=...)``) and the GUI tells the
 user about them once (``load_notice``). Lines of ``config.txt`` and
 ``profile_info.txt`` that were not loaded are listed too: Save rewrites both
 files from the model, so those lines are not written back.

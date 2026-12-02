@@ -27,6 +27,7 @@ from profile_support import (
 import duck_objs
 import profile_store
 import sync_plan
+import sync_scan
 import text_io
 from device_model import DP_MODEL_DUCKYPAD_PRO
 from load_notice import skipped_notice_text
@@ -129,9 +130,9 @@ def test_undecodable_header_survives_the_save_sync(tmp_path: Path) -> None:
     service_save(loaded.profiles, str(backup), DP_MODEL_DUCKYPAD_PRO, make_setting(loaded.user_header))
     assert not (backup / 'user_header.txt').exists()
 
-    unprotected = sync_plan.get_file_sync_ops(str(device), str(backup))
+    unprotected = sync_scan.get_file_sync_ops(str(device), str(backup))
     assert 'user_header.txt' in {sync_plan.op_rel_path(op) for op in unprotected}
-    ops = sync_plan.get_file_sync_ops(str(device), str(backup), loaded.report.protected_paths)
+    ops = sync_scan.get_file_sync_ops(str(device), str(backup), loaded.report.protected_paths)
     assert 'user_header.txt' not in {sync_plan.op_rel_path(op) for op in ops}
     assert '- user_header.txt (file could not be read)' in skipped_notice_text(loaded.report)
 

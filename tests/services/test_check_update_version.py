@@ -1,10 +1,11 @@
-"""Characterize check_update.versiontuple (numbers only) and version_key (pre-release tags, B44)."""
+"""Characterize version_order.versiontuple (numbers only) and version_key (pre-release tags, B44); check_update URLs."""
 
 import itertools
 
 import pytest
 
 import check_update
+import version_order
 from services.golden import assert_golden_json
 
 
@@ -32,7 +33,7 @@ VERSION_INPUTS = [
 
 def _describe(version: str) -> dict[str, object]:
     try:
-        parsed = check_update.versiontuple(version)
+        parsed = version_order.versiontuple(version)
     except ValueError as exc:
         return {'error': type(exc).__name__}
     return {'tuple': list(parsed)}
@@ -44,8 +45,8 @@ def test_versiontuple_table_golden() -> None:
 
 
 def test_versiontuple_compares_numerically() -> None:
-    assert check_update.versiontuple('3.10.0') > check_update.versiontuple('3.9.0')
-    assert check_update.versiontuple('v1.2') < check_update.versiontuple('1.2.0')
+    assert version_order.versiontuple('3.10.0') > version_order.versiontuple('3.9.0')
+    assert version_order.versiontuple('v1.2') < version_order.versiontuple('1.2.0')
 
 
 PLAIN_ASCENDING = ['0.0.0', 'v1.2', '1.2.3', '01.002.3', '1.2.3.4.5', '3.9.12', '3.10.0', '10']
@@ -53,15 +54,15 @@ PLAIN_ASCENDING = ['0.0.0', 'v1.2', '1.2.3', '01.002.3', '1.2.3.4.5', '3.9.12', 
 
 @pytest.mark.parametrize('version', [v for v in VERSION_INPUTS if 'error' not in _describe(v)])
 def test_version_key_of_plain_version_wraps_versiontuple(version: str) -> None:
-    assert check_update.version_key(version) == (check_update.versiontuple(version), 1, ())
+    assert version_order.version_key(version) == (version_order.versiontuple(version), 1, ())
 
 
 def test_version_key_keeps_plain_ordering() -> None:
     for older, newer in itertools.pairwise(PLAIN_ASCENDING):
-        assert (check_update.version_key(older) < check_update.version_key(newer)) == (
-            check_update.versiontuple(older) < check_update.versiontuple(newer)
+        assert (version_order.version_key(older) < version_order.version_key(newer)) == (
+            version_order.versiontuple(older) < version_order.versiontuple(newer)
         )
-    assert check_update.version_key('1.2.3') == check_update.version_key('01.002.3')
+    assert version_order.version_key('1.2.3') == version_order.version_key('01.002.3')
 
 
 @pytest.mark.parametrize(
@@ -82,16 +83,16 @@ def test_version_key_keeps_plain_ordering() -> None:
     ],
 )
 def test_pre_release_sorts_below_its_release_b44(ascending: list[str]) -> None:
-    keys = [check_update.version_key(v) for v in ascending]
+    keys = [version_order.version_key(v) for v in ascending]
     assert keys == sorted(keys)
     assert len(set(keys)) == len(keys)
 
 
 def test_version_key_keeps_trailing_v_of_pre_release_b44() -> None:
-    assert check_update.version_key('1.0.0-dev') != check_update.version_key('1.0.0-de')
-    assert check_update.version_key('1.0.0-dev') == ((1, 0, 0), 0, ((1, 0, 'dev'),))
-    assert check_update.version_key('1.0.0-v') == ((1, 0, 0), 0, ((1, 0, 'v'),))
-    assert check_update.version_key('v1.0.0dev') == ((1, 0, 0), 0, ((1, 0, 'dev'),))
+    assert version_order.version_key('1.0.0-dev') != version_order.version_key('1.0.0-de')
+    assert version_order.version_key('1.0.0-dev') == ((1, 0, 0), 0, ((1, 0, 'dev'),))
+    assert version_order.version_key('1.0.0-v') == ((1, 0, 0), 0, ((1, 0, 'v'),))
+    assert version_order.version_key('v1.0.0dev') == ((1, 0, 0), 0, ((1, 0, 'dev'),))
 
 
 @pytest.mark.parametrize(
@@ -99,7 +100,7 @@ def test_version_key_keeps_trailing_v_of_pre_release_b44() -> None:
 )
 def test_version_key_still_rejects_malformed(version: str) -> None:
     with pytest.raises(ValueError, match=r'.'):
-        check_update.version_key(version)
+        version_order.version_key(version)
 
 
 def test_firmware_urls_are_unchanged() -> None:

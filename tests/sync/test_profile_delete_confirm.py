@@ -15,7 +15,7 @@ import device_model
 import file_sync
 import profile_delete_confirm
 import sync_exec
-import sync_plan
+import sync_scan
 from profile_delete_confirm import ProfileChanges, confirm_delete_text, profile_changes
 
 
@@ -182,7 +182,7 @@ def test_plan_sync_is_the_planner_output_and_touches_nothing(tmp_path: Path) -> 
     device, model = _trees(tmp_path, {'profile_B/key1.txt': KEY}, {'profile_A/key1.txt': KEY})
     protected = frozenset({'profile_B/key1.txt'})
     plan = file_sync.plan_sync(device, model, protected)
-    expected = sync_plan.get_file_sync_ops(device, model, protected)
+    expected = sync_scan.get_file_sync_ops(device, model, protected)
     assert [str(op) for op in plan.ops] == [str(op) for op in expected]
     assert (plan.device_root, plan.model_root) == (device, model)
     assert sorted(p.name for p in Path(device).iterdir()) == ['profile_B']

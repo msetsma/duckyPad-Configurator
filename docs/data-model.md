@@ -237,16 +237,16 @@ Sync filter `is_duckypad_file(name)` (`my_compare.py:9-29`):
 
 - Blacklist first: any name containing `keymaps` (case-insensitive) is never touched.
 - Whitelist: name must start (case-insensitive) with `profile_`, `dpkm_`, `config.txt`, `key`, `profile_info.txt` or `user_header.txt`.
-- Consequence: `state.sps` and legacy `profile<k>_x` folders are invisible to the diff; any `profile_*` folder present on the device but not in the backup is deleted, as are `key*` / `config.txt` files inside a kept profile folder that the backup lacks, except paths the load skipped (`LoadReport.protected_paths`, passed as `get_file_sync_ops(..., protected=...)`): those are never deleted, and a folder holding one is emptied around it instead of removed (B4).
-- Only the top level and one level of subfolders are compared (`get_file_sync_ops`, `my_compare.py:113-144`).
+- Consequence: `state.sps` and legacy `profile<k>_x` folders are invisible to the diff; any `profile_*` folder present on the device but not in the backup is deleted, as are `key*` / `config.txt` files inside a kept profile folder that the backup lacks, except paths the load skipped (`LoadReport.protected_paths`, passed as `get_file_sync_ops(..., protected=...)`, in `sync_scan` since step L1d): those are never deleted, and a folder holding one is emptied around it instead of removed (B4).
+- Only the top level and one level of subfolders are compared (`get_file_sync_ops`, `my_compare.py:113-144`; since step L1d `sync_scan.scan_trees` reads those two levels and `sync_plan.plan_sync_ops` plans from them).
 
-`state.sps` deletion (`sync_plan.get_remove_sps_ops`, `sync_plan.py:355-372`): for every op whose device-side folder (`_device_parent`: a copy's `destination_parent`, otherwise `source_parent`) starts with `profile`, one `rmf state.sps` op on that folder is added, one per distinct (local_dir, device folder), sorted. `get_file_sync_ops` drops any of these that would delete a protected path (`sync_plan.py:285-286`, B4). Since step 5 (B14 fixed) a copy's folder is taken from its `destination_parent` (the device), so on MSC and local-folder saves a profile that only gains files also loses the device's `state.sps` (`sync_plan._device_parent`, `sync_plan.py:348-352`). Before step 5 the delete for an added file targeted the backup folder (`my_compare.py:88-96` at `e8d5d58`).
+`state.sps` deletion (`sync_plan.get_remove_sps_ops`, `sync_plan.py:355-372`; since step L1d `sync_plan.py:311-327`): for every op whose device-side folder (`_device_parent`: a copy's `destination_parent`, otherwise `source_parent`) starts with `profile`, one `rmf state.sps` op on that folder is added, one per distinct (local_dir, device folder), sorted. `get_file_sync_ops` drops any of these that would delete a protected path (`sync_plan.py:285-286`; since step L1d `plan_sync_ops`, `sync_plan.py:232-234`, B4). Since step 5 (B14 fixed) a copy's folder is taken from its `destination_parent` (the device), so on MSC and local-folder saves a profile that only gains files also loses the device's `state.sps` (`sync_plan._device_parent`, `sync_plan.py:348-352`; since step L1d 304-308). Before step 5 the delete for an added file targeted the backup folder (`my_compare.py:88-96` at `e8d5d58`).
 
 ```mermaid
 flowchart TD
     A["save_flow.save_click"] --> B["save_everything into profile_backups/duckyPad_..._backup_TIMESTAMP"]
     B --> C{"connection_type"}
-    C -- "usbmsc / local_dir" --> D["sync_plan.get_file_sync_ops then sync_exec.apply_ops_msc"]
+    C -- "usbmsc / local_dir" --> D["sync_scan.get_file_sync_ops then sync_exec.apply_ops_msc"]
     C -- "hidmsg" --> E["file_sync.duckypad_file_sync_hid"]
     D --> F["usbmsc: eject_drive + duckypad_hid_sw_reset"]
     E --> G["sw reset, hid_dump = backup + protected paths (refresh_hid_mirror)"]

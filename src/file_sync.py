@@ -1,8 +1,8 @@
 """Apply a backup tree to a duckyPad: HID file commands or a plain MSC/local copy.
 
-Planning is in ``sync_plan`` (pure: two trees -> ops) and execution in
+Planning is in ``sync_scan`` (reads the two trees) and ``sync_plan`` (pure: scan -> ops), execution in
 ``sync_exec``. Imports run one way only:
-``file_sync -> sync_exec -> hid_op`` and ``file_sync -> sync_plan``.
+``file_sync -> sync_exec -> hid_op`` and ``file_sync -> sync_scan -> sync_plan``.
 Progress goes to an optional callback, so nothing here needs Tk.
 
 ``plan_sync`` and ``apply_sync`` split the same work in two so Save can show
@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import cast
 
 import sync_exec
-import sync_plan
+import sync_scan
 from device_model import DuckyPadDevice
 from file_op import DpFileOp
 from progress_report import ProgressCallback
@@ -48,7 +48,7 @@ class SyncPlan:
 
 def plan_sync(orig_path: str, modified_path: str, protected: Collection[str] = _NO_PROTECTED) -> SyncPlan:
     """Plan the sync of ``orig_path`` (device, HID mirror or local folder) to ``modified_path``; writes nothing."""
-    ops = sync_plan.get_file_sync_ops(orig_path, modified_path, protected)
+    ops = sync_scan.get_file_sync_ops(orig_path, modified_path, protected)
     return SyncPlan(device_root=orig_path, model_root=modified_path, ops=tuple(ops))
 
 

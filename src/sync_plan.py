@@ -1,7 +1,8 @@
-"""Plan a Save: compare the device tree with the new backup tree and list the file ops.
+"""Plan a Save: turn a scan of the device and backup trees into the list of file ops.
 
-This module only reads the two trees (directory listings and MD5 of files in
-both). It never changes either tree; ``sync_exec`` runs the ops it returns.
+Pure since step L1d: no file system access. ``sync_scan`` reads the two trees
+(directory listings and MD5 of files in both) into a ``TreeScan``;
+``plan_sync_ops`` turns it into ops and ``sync_exec`` runs them.
 
 Since refactor step 5 the plan writes before it removes (B10): every mkdir
 and copy runs before the deletes of removed files and folders, and a changed
@@ -13,12 +14,9 @@ device folder (B14). Inside a folder the plan is one level deep: sub-folders
 are neither created, copied nor deleted (B36).
 """
 
-import hashlib
-import os
-import stat
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
-from pathlib import Path, PurePath
+from pathlib import PurePath
 from typing import cast
 
 from dp_constants import profile_info_dot_txt, user_header_dot_txt
@@ -29,15 +27,17 @@ __all__ = [
     'DUCKYPAD_FILE_BLACKLIST',
     'DUCKYPAD_FILE_WHITELIST',
     'DirDiff',
-    'compare_dir',
-    'get_file_sync_ops',
+    'DirEntry',
+    'TreeScan',
     'get_remove_sps_ops',
     'holds_protected',
     'is_duckypad_file',
-    'is_file_different',
     'is_protected',
     'make_file_op',
+    'must_empty_around',
     'op_rel_path',
+    'plan_sync_ops',
+    'rel_path_in',
 ]
 
 DUCKYPAD_FILE_WHITELIST = ('profile_', 'dpkm_', 'config.txt', 'key', profile_info_dot_txt, user_header_dot_txt)
@@ -67,6 +67,32 @@ class DirDiff:
     dir_in_both_not_checked: tuple[str, ...]
 
 
+@dataclass(frozen=True)
+class DirEntry:
+    """One entry of a device folder listing: its name and whether it is a folder."""
+
+    name: str
+    is_dir: bool
+
+
+@dataclass(frozen=True)
+class TreeScan:
+    """Everything the planner reads from the two trees, scanned by ``sync_scan.scan_trees``.
+
+    ``kept_dirs`` holds the diff of each folder in ``top.dir_in_both_not_checked``;
+    ``new_dir_files`` the sorted file names (folders left out, names unfiltered)
+    of each folder in ``top.dirs_to_create``; ``device_dirs`` the sorted listing
+    of each device folder the plan empties around a ``protected`` path, keyed by
+    its path relative to the device root (``rel_path_in``).
+    """
+
+    top: DirDiff
+    kept_dirs: Mapping[str, DirDiff]
+    new_dir_files: Mapping[str, tuple[str, ...]]
+    device_dirs: Mapping[str, tuple[DirEntry, ...]]
+    protected: frozenset[str]
+
+
 def is_duckypad_file(name: str) -> bool:
     """True when the sync may touch ``name`` (whitelist prefix, no blacklist part)."""
     folded = name.lower().strip()
@@ -75,82 +101,9 @@ def is_duckypad_file(name: str) -> bool:
     return any(folded.startswith(item.lower().strip()) for item in DUCKYPAD_FILE_WHITELIST)
 
 
-def is_file_different(file1: str | os.PathLike[str], file2: str | os.PathLike[str]) -> bool:
-    """Compare two files by MD5 of their whole contents."""
-    with open(file1, 'rb') as f1, open(file2, 'rb') as f2:
-        hash1 = hashlib.md5(f1.read(), usedforsecurity=False).hexdigest()
-        hash2 = hashlib.md5(f2.read(), usedforsecurity=False).hexdigest()
-    return hash1 != hash2
-
-
 def _child(parent: str, name: str) -> str:
-    """``parent`` joined with one entry name (stands in for ``os.path.join``)."""
-    return str(Path(parent) / name)
-
-
-def _list_names(dir_path: str) -> list[str]:
-    """Entry names in ``dir_path``, in directory order, as ``os.listdir`` gives them.
-
-    ``os.scandir`` keeps os.listdir's errors: '' raises FileNotFoundError
-    (``Path('').iterdir()`` would list the working directory instead).
-    """
-    with os.scandir(dir_path) as entries:
-        return [entry.name for entry in entries]
-
-
-def _is_dir(path: str | os.PathLike[str]) -> bool:
-    """``os.path.isdir``: False on any OSError (``Path.is_dir`` re-raises e.g. PermissionError)."""
-    try:
-        return stat.S_ISDIR(Path(path).stat().st_mode)
-    except (OSError, ValueError):
-        return False
-
-
-def _only_duckypad(names: Iterable[str]) -> tuple[str, ...]:
-    """The synced names, sorted, so the plan's op order is the same on every run (step 5)."""
-    return tuple(sorted(x for x in names if is_duckypad_file(x)))
-
-
-def _changed_and_unchecked(orig_path: str, new_path: str, items_in_both: set[str]) -> tuple[set[str], set[str]]:
-    """Split names on both sides into changed files and folders left for a deeper look."""
-    changed: set[str] = set()
-    unchecked: set[str] = set()
-    for item in items_in_both:
-        new_full_path = _child(new_path, item)
-        old_full_path = _child(orig_path, item)
-        if _is_dir(new_full_path) or _is_dir(old_full_path):
-            unchecked.add(item)
-        elif is_file_different(old_full_path, new_full_path):
-            changed.add(item)
-    return changed, unchecked
-
-
-def compare_dir(orig_path: str, new_path: str) -> DirDiff:
-    """Diff the entries directly inside ``orig_path`` and ``new_path`` (one level only)."""
-    old_items = set(_list_names(orig_path))
-    new_items = set(_list_names(new_path))
-    items_to_add = new_items - old_items
-    items_to_delete = old_items - new_items
-
-    files_to_add = {x for x in items_to_add if not _is_dir(_child(new_path, x))}
-    dirs_to_create = {x for x in items_to_add if _is_dir(_child(new_path, x))}
-    files_to_delete = {x for x in items_to_delete if not _is_dir(_child(orig_path, x))}
-    dirs_to_delete = {x for x in items_to_delete if _is_dir(_child(orig_path, x))}
-
-    changed, unchecked = _changed_and_unchecked(orig_path, new_path, new_items.intersection(old_items))
-    # B10
-    files_to_delete |= changed
-    files_to_add |= changed
-
-    return DirDiff(
-        orig_path=orig_path,
-        new_path=new_path,
-        files_to_add=_only_duckypad(files_to_add),
-        files_to_delete=_only_duckypad(files_to_delete),
-        dirs_to_create=_only_duckypad(dirs_to_create),
-        dirs_to_delete=_only_duckypad(dirs_to_delete),
-        dir_in_both_not_checked=_only_duckypad(unchecked),
-    )
+    """``parent`` joined with one entry name (stands in for ``os.path.join``); no file system access."""
+    return str(PurePath(parent) / name)
 
 
 def _new_op(
@@ -215,42 +168,40 @@ def make_file_op(diff: DirDiff, current_dir: str) -> list[DpFileOp]:
     return [*grouped.first, *grouped.writes, *grouped.last]
 
 
-def _new_dir_copy_ops(top: DirDiff, modified_dir_root: str) -> list[DpFileOp]:
+def _new_dir_copy_ops(scan: TreeScan) -> list[DpFileOp]:
     """A ``cpf`` for every file of each new top-level folder (names unfiltered).
 
     B36 (fixed in step 5): sub-folders are skipped (one level deep), where the
     plan used to emit a ``cpf`` of the folder itself, which fails on MSC and HID.
     """
+    top = scan.top
     ops: list[DpFileOp] = []
     for this_dir in top.dirs_to_create:
-        new_dir = _child(modified_dir_root, this_dir)
-        for this_file in sorted(_list_names(new_dir)):
-            if _is_dir(_child(new_dir, this_file)):
-                continue
+        for this_file in scan.new_dir_files[this_dir]:
             rel_path = _child(this_dir, this_file)
             ops.append(_new_op(_ACTIONS.copy_file, '', (top.new_path, rel_path), (top.orig_path, rel_path)))
     return ops
 
 
-def _kept_dir_ops(top: DirDiff, original_dir_root: str, modified_dir_root: str) -> list[_DiffOps]:
+def _kept_dir_ops(scan: TreeScan) -> list[_DiffOps]:
     """Grouped ops inside each folder present on both sides (one level deep only)."""
     grouped: list[_DiffOps] = []
-    for this_dir in top.dir_in_both_not_checked:
-        subdir_diff = compare_dir(_child(original_dir_root, this_dir), _child(modified_dir_root, this_dir))
+    for this_dir in scan.top.dir_in_both_not_checked:
+        subdir_diff = scan.kept_dirs[this_dir]
         subdir_diff = replace(subdir_diff, dirs_to_create=(), dirs_to_delete=(), dir_in_both_not_checked=())
         grouped.append(_diff_ops(subdir_diff, this_dir))
     return grouped
 
 
-def _ordered_ops(top: DirDiff, original_dir_root: str, modified_dir_root: str) -> list[DpFileOp]:
+def _ordered_ops(scan: TreeScan) -> list[DpFileOp]:
     """Every op of the plan, writes before removals across all folders (B10)."""
-    top_ops = _diff_ops(top, '')
-    kept = _kept_dir_ops(top, original_dir_root, modified_dir_root)
+    top_ops = _diff_ops(scan.top, '')
+    kept = _kept_dir_ops(scan)
     ops = [*top_ops.first]
     for sub_ops in kept:
         ops += sub_ops.first
     ops += top_ops.writes
-    ops += _new_dir_copy_ops(top, modified_dir_root)
+    ops += _new_dir_copy_ops(scan)
     for sub_ops in kept:
         ops += sub_ops.writes
     for sub_ops in kept:
@@ -259,10 +210,8 @@ def _ordered_ops(top: DirDiff, original_dir_root: str, modified_dir_root: str) -
     return ops
 
 
-def get_file_sync_ops(
-    original_dir_root: str, modified_dir_root: str, protected: Collection[str] = frozenset()
-) -> list[DpFileOp]:
-    """Every op that makes ``original_dir_root`` (device) match ``modified_dir_root`` (backup).
+def plan_sync_ops(scan: TreeScan) -> list[DpFileOp]:
+    """Every op that makes the device tree (``scan.top.orig_path``) match the backup tree (``new_path``).
 
     Order (B10, fixed in step 5): removals of names that collide with an added
     name ignoring case; then every write (top-level mkdir and copies, files of
@@ -270,19 +219,24 @@ def get_file_sync_ops(
     removals (inside kept folders, then top level); then the ``state.sps``
     deletes. A changed file is copied over its old version, never deleted.
 
-    B4 (fixed in the data-loss pass): ``protected`` holds paths relative to
-    ``original_dir_root`` (POSIX, from ``load_report``) that the load left
+    B4 (fixed in the data-loss pass): ``scan.protected`` holds paths relative to
+    the device root (POSIX, from ``load_report``) that the load left
     out. No op deletes one of them or anything inside a protected folder; a
     folder that holds a protected path is emptied around it instead of
     removed. Copies are kept, so files the model owns are still written.
     """
-    top = compare_dir(original_dir_root, modified_dir_root)
-    file_ops_all = _ordered_ops(top, original_dir_root, modified_dir_root)
+    file_ops_all = _ordered_ops(scan)
+    protected = scan.protected
     if protected:
-        file_ops_all = _keep_protected(file_ops_all, frozenset(protected))
+        file_ops_all = _keep_protected(file_ops_all, scan)
         sps_ops = [op for op in get_remove_sps_ops(file_ops_all) if not _deletes_protected(op, protected)]
         return file_ops_all + [op for op in sps_ops if op not in file_ops_all]
     return file_ops_all + get_remove_sps_ops(file_ops_all)
+
+
+def rel_path_in(local_dir: str, name: str) -> str:
+    """``name`` inside ``local_dir``, relative to the device root, with '/' separators."""
+    return (PurePath(local_dir) / name).as_posix().lstrip('/')
 
 
 def op_rel_path(op: DpFileOp) -> str:
@@ -290,8 +244,7 @@ def op_rel_path(op: DpFileOp) -> str:
 
     The same path ``hid_op.make_hid_file_path`` sends: ``local_dir`` joined with ``source_path``.
     """
-    rel = PurePath(cast('str', op.local_dir)) / cast('str', op.source_path)
-    return rel.as_posix().lstrip('/')
+    return rel_path_in(cast('str', op.local_dir), cast('str', op.source_path))
 
 
 def is_protected(rel_path: str, protected: Collection[str]) -> bool:
@@ -304,39 +257,45 @@ def holds_protected(rel_path: str, protected: Collection[str]) -> bool:
     return any(item.startswith(rel_path + '/') for item in protected)
 
 
+def must_empty_around(rel_path: str, protected: Collection[str]) -> bool:
+    """True when the plan empties the removed folder ``rel_path`` around a protected path instead of removing it."""
+    return not is_protected(rel_path, protected) and holds_protected(rel_path, protected)
+
+
 def _deletes_protected(op: DpFileOp, protected: Collection[str]) -> bool:
     return op.action in {_ACTIONS.delete_file, _ACTIONS.rmdir} and is_protected(op_rel_path(op), protected)
 
 
-def _empty_dir_around(op: DpFileOp, protected: frozenset[str]) -> list[DpFileOp]:
+def _empty_dir_around(op: DpFileOp, scan: TreeScan) -> list[DpFileOp]:
     """Ops that delete everything in the folder of rmdir ``op`` except the protected paths.
 
     The folder itself stays, holding only the protected entries.
     """
+    protected = scan.protected
     rel_dir = op_rel_path(op)
     device_dir = _child(cast('str', op.source_parent), cast('str', op.source_path))
     ops: list[DpFileOp] = []
-    for name in sorted(_list_names(device_dir)):
-        rel = f'{rel_dir}/{name}'
+    for entry in scan.device_dirs[rel_dir]:
+        rel = f'{rel_dir}/{entry.name}'
         if is_protected(rel, protected):
             continue
-        is_dir = _is_dir(_child(device_dir, name))
-        child = _new_op(_ACTIONS.rmdir if is_dir else _ACTIONS.delete_file, rel_dir, (device_dir, name))
-        if is_dir and holds_protected(rel, protected):
-            ops += _empty_dir_around(child, protected)
+        action = _ACTIONS.rmdir if entry.is_dir else _ACTIONS.delete_file
+        child = _new_op(action, rel_dir, (device_dir, entry.name))
+        if entry.is_dir and holds_protected(rel, protected):
+            ops += _empty_dir_around(child, scan)
         else:
             ops.append(child)
     return ops
 
 
-def _keep_protected(ops: Sequence[DpFileOp], protected: frozenset[str]) -> list[DpFileOp]:
+def _keep_protected(ops: Sequence[DpFileOp], scan: TreeScan) -> list[DpFileOp]:
     """``ops`` without deletes of protected paths; an rmdir around a protected path empties the folder instead."""
     kept: list[DpFileOp] = []
     for op in ops:
-        if _deletes_protected(op, protected):
+        if _deletes_protected(op, scan.protected):
             continue
-        if op.action == _ACTIONS.rmdir and holds_protected(op_rel_path(op), protected):
-            kept += _empty_dir_around(op, protected)
+        if op.action == _ACTIONS.rmdir and holds_protected(op_rel_path(op), scan.protected):
+            kept += _empty_dir_around(op, scan)
         else:
             kept.append(op)
     return kept
@@ -360,7 +319,7 @@ def get_remove_sps_ops(fops: Sequence[DpFileOp]) -> list[DpFileOp]:
     for item in fops:
         # B80
         parent = _device_parent(item)
-        last_part = Path(parent).name
+        last_part = PurePath(parent).name
         if not str(last_part).strip().startswith(PROFILE_DIR_PREFIX):
             continue
         local_dir = cast('str', item.local_dir)
