@@ -53,17 +53,10 @@ class Violation:
     imported: str
 
 
-VENDORED_COMPILER = (
-    'dsvm_common',
-    'dsvm_ds2py',
-    'dsvm_make_bytecode',
-    'dsvm_myast',
-    'dsvm_optimizer',
-    'dsvm_preprocessor',
-)
+COMPILER = ('dsvm_common', 'dsvm_ds2py', 'dsvm_make_bytecode', 'dsvm_myast', 'dsvm_optimizer', 'dsvm_preprocessor')
 
-# Step L2: the domain imports only the stdlib, its own layer and the flat vendored
-# compiler; no GUI, device, network, process or file-system module. The allow list
+# Step L2: the domain imports only the stdlib, its own layer and the duckyScript
+# compiler (the ``duckstack-compiler`` package); no GUI, device, network, process or file-system module. The allow list
 # makes a still-flat app module (``import profile_store``) a violation.
 DOMAIN = LayerContract(
     'dpconfig.domain',
@@ -83,7 +76,7 @@ DOMAIN = LayerContract(
         'urllib',
         'socket',
     ),
-    allowed=VENDORED_COMPILER,
+    allowed=COMPILER,
 )
 
 # Step L3: adapters import the domain, each other, the stdlib and the device,
@@ -95,8 +88,8 @@ ADAPTERS = LayerContract(
     allowed=('dpconfig.domain', 'hid', 'psutil', 'requests', 'platformdirs', 'win32api'),
 )
 
-# Step L4a: the service layer imports the domain, the adapters, the stdlib and the flat
-# vendored compiler; no Tk, no device or network library, no entrypoint. ``app_state``
+# Step L4a: the service layer imports the domain, the adapters, the stdlib and the
+# compiler; no Tk, no device or network library, no entrypoint. ``app_state``
 # left the list in L4b (``session.Session``) and ``ui_text`` in L5a (``update_label``).
 SERVICE_LAYER = LayerContract(
     'dpconfig.service_layer',
@@ -111,24 +104,17 @@ SERVICE_LAYER = LayerContract(
         'urllib',
         'socket',
     ),
-    allowed=('dpconfig.domain', 'dpconfig.adapters', *VENDORED_COMPILER),
+    allowed=('dpconfig.domain', 'dpconfig.adapters', *COMPILER),
 )
 
-# Step L5a: the entrypoints may import every layer below, Tk (stdlib), the vendored
+# Step L5a: the entrypoints may import every layer below, Tk (stdlib), the
 # compiler, ``certifi`` (``app_bootstrap``) and, since L5b, ``darkdetect`` (``tk_gui``); device and network libraries only
 # through the adapters. The allow list makes an import of the entry script
 # (``import duckypad_config``) a violation.
 ENTRYPOINTS = LayerContract(
     'dpconfig.entrypoints',
     ('hid', 'requests', 'psutil', 'platformdirs', 'win32api', 'http', 'urllib', 'socket'),
-    allowed=(
-        'dpconfig.domain',
-        'dpconfig.adapters',
-        'dpconfig.service_layer',
-        'certifi',
-        'darkdetect',
-        *VENDORED_COMPILER,
-    ),
+    allowed=('dpconfig.domain', 'dpconfig.adapters', 'dpconfig.service_layer', 'certifi', 'darkdetect', *COMPILER),
 )
 
 # Step L6: the entry shim (changelog, version, ``main``) reaches the app only through ``tk_gui``.

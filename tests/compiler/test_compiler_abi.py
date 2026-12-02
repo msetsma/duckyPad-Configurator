@@ -1,6 +1,6 @@
 """Lock the firmware-facing tables the compiler encodes into every `.dsb`.
 
-These values are shared with the duckyPad firmware (vendored from DuckStack).
+These values are shared with the duckyPad firmware (the compiler comes from DuckStack).
 A refactor must not change any of them; a deliberate firmware-compat change
 regenerates `tests/fixtures/compiler/abi/*.json` and says why.
 """

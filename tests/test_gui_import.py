@@ -6,8 +6,7 @@ a home/app-data folder of its own; every blocked attempt is recorded, so one
 that a library catches fails the test too. ``app_bootstrap.configure_process()``
 runs at import of ``tk_gui`` (which ``duckypad_config`` imports) on purpose (plan §5 item 7; step L1b moved
 it out of ``shared``): ``SSL_CERT_FILE`` points at certifi's
-bundle before ``main()`` can fetch anything, and its "NOTE TO MYSELF" line is
-printed. The welcome lines, the app-data folders, the stdlib load and the
+bundle before ``main()`` can fetch anything. Nothing is printed. The welcome lines, the app-data folders, the stdlib load and the
 window all wait for ``main()``, which then arms the 500 ms timer and runs
 ``mainloop``. ``python duckypad_config.py`` and both PyInstaller builds run the
 file as ``__main__``, which calls ``main()``.
@@ -79,13 +78,12 @@ def test_import_attempts_no_blocked_call_even_a_caught_one(
     assert [attempt for attempt in attempts if not _is_urllib3_ipv6_probe(attempt)] == []
 
 
-def test_import_writes_no_app_data_and_prints_only_shared_note(
+def test_import_writes_no_app_data_and_prints_nothing(
     probe: tuple[subprocess.CompletedProcess[str], dict[str, object]],
 ) -> None:
     result, report = probe
     assert report['app_data_exists'] is False
-    assert "NOTE TO MYSELF: Don't forget to include latest DSVM compiler!" in result.stdout
-    assert 'Welcome to duckyPad Configurator!' not in result.stdout
+    assert result.stdout == ''
 
 
 def test_ssl_cert_file_is_set_by_import(probe: tuple[subprocess.CompletedProcess[str], dict[str, object]]) -> None:

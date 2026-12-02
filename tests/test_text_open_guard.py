@@ -3,8 +3,8 @@
 The emulated locales in ``profile_support.LOCALES`` patch
 ``locale.getpreferredencoding``, which only steers ``text_io``'s fallback codec;
 a bare ``open(path)`` would still use the real locale and so pass on every
-UTF-8 CI machine. This static check catches it on any OS. Vendored ``dsvm_*``
-files and the top-level ``_*`` build scripts are not part of the app's file I/O.
+UTF-8 CI machine. This static check catches it on any OS. The top-level ``_*``
+build scripts are not part of the app's file I/O.
 """
 
 import ast

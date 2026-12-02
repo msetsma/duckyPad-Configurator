@@ -15,7 +15,7 @@ Since step 7.10 everything below step 6 runs in `main()`, not at import; the ord
 | Step | Where | What happens | On error |
 |---|---|---|---|
 | 1 | `app_bootstrap.configure_process`, called by `tk_gui` right after its import block | `os.environ["SSL_CERT_FILE"] = certifi.where()` (before any fetch; the frozen builds need it for `urllib`). Before step L1b `shared.py` ran this during the first import of the block (`shared.py:4` at `e8d5d58`) | - |
-| 2 | `app_bootstrap.configure_process` (`app_bootstrap.DSVM_REMINDER`; was `shared.py:12` at `e8d5d58`) | Prints, through `console_log.console` since step L1b, "NOTE TO MYSELF: Don't forget to include latest DSVM compiler! Copy and replace." | - |
+| 2 | (removed 2026-12-02) | Until the compiler became a pinned package, `app_bootstrap.configure_process` printed a "NOTE TO MYSELF" reminder to copy the latest compiler (`shared.py:12` at `e8d5d58`). | - |
 | 3 | `tk_gui.APP_CONFIG` (`app_config.AppConfig.from_env`) | Read `DUCKYPAD_UI_SCALE` (float, default 1), `DUCKYPAD_MS_MOUNTPOINT` (default None), `DUCKYPAD_MS_TIMEOUT` (int, default 20 s) | bad value raises |
 | 4 | `tk_gui.APP_STATE` | `AppState(session=Session(device=DuckyPadDevice(), settings=dp_global_settings(), profiles=[], root_path='', skipped_on_load=load_notice.SkippedOnLoad()))` (one flat `AppState` until step L4b moved the five model fields to `session.Session`; `dp_type()` until step L1a moved the class to `device_model`; step 7.5a: one model object instead of the globals `THIS_DUCKYPAD`, `this_global_setting`, `profile_list`, `dp_root_folder_path`, `skipped_on_load`; the last three were created after `Tk()` before) | - |
 | 5 | `tk_gui.WINDOW` | `ui_app.AppSlot()`, empty. | - |
