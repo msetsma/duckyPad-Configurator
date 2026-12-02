@@ -13,7 +13,8 @@ The flow changes ``state.session.profiles`` and its ``dp_profile`` objects in pl
 B12 (fixed in step 7.12): New, Duplicate and Rename refuse a name that clashes
 with another profile ignoring case and trailing dots or spaces
 (``profile_names.is_name_taken``), without a dialog, as Rename did; New and
-Duplicate do nothing when ``MAX_PROFILE_COUNT`` profiles exist.
+Duplicate do nothing when the target model's profile limit is reached
+(``max_profile_count``: 31 on a 2020, B103, else 64).
 """
 
 import copy
@@ -21,8 +22,9 @@ from dataclasses import replace
 from typing import cast
 
 from dpconfig.adapters.profile_store import clean_input
-from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT, MAX_PROFILE_NAME_LEN
+from dpconfig.domain.dp_constants import MAX_PROFILE_NAME_LEN
 from dpconfig.domain.duck_objs import dp_profile
+from dpconfig.domain.profile_limit import max_profile_count
 from dpconfig.domain.profile_names import is_name_taken
 from dpconfig.entrypoints.tk.app_state import AppState
 from dpconfig.service_layer.ui_ports import ProfileListPorts
@@ -51,6 +53,11 @@ _HALFSTEP_NOTICE = (
 def _names(state: AppState) -> list[str]:
     """Every profile's name, as the clash checks read them."""
     return [str(profile.name) for profile in state.session.profiles]
+
+
+def _is_full(state: AppState) -> bool:
+    """True when the target model holds no more profiles."""
+    return len(state.session.profiles) >= max_profile_count(state.session.device.device_type)
 
 
 def _reselect(state: AppState, ports: ProfileListPorts, index: int) -> None:
@@ -85,7 +92,7 @@ def shift_down(state: AppState, ports: ProfileListPorts) -> None:
 
 def add_profile(state: AppState, ports: ProfileListPorts) -> None:
     """The New button: ask a name, insert an empty profile after the selection (or at the end)."""
-    if len(state.session.profiles) >= MAX_PROFILE_COUNT:
+    if _is_full(state):
         return
     answer = ports.dialogs.askstring('Input', 'New profile name?')
     if answer is None:
@@ -116,7 +123,7 @@ def remove_selected(state: AppState, ports: ProfileListPorts) -> None:
 def duplicate_selected(state: AppState, ports: ProfileListPorts) -> None:
     """The Duplicate button: copy the selected profile under a new name, right after it."""
     selection = ports.view.selection()
-    if not selection or len(state.session.profiles) >= MAX_PROFILE_COUNT:
+    if not selection or _is_full(state):
         return
     source = state.session.profiles[selection[0]]
     answer = ports.dialogs.askstring('Input', 'New name?', initial=cast('str', source.name))

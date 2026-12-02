@@ -119,8 +119,8 @@ The handler column names the `tk_gui` wrapper and the flow function it calls.
 | Action | Handler | Notes |
 |---|---|---|
 | Select profile | `on_profile_lstbox_select` over `key_grid_flow.select_profile` (step 7.9e) | Resets expansion page to module 1, clears key selection |
-| New profile | `profile_add_click` over `profile_list_flow.add_profile` (step 7.9b) | `clean_input(name, 16)`; silently refuses at 64 and a name that clashes ignoring case and trailing dots/spaces (B12, fixed in step 7.12) |
-| Duplicate | `profile_dupe_click` over `profile_list_flow.duplicate_selected` (step 7.9b) | `deepcopy`; silently refuses at 64 and a clashing name, the source's own name included (B12, fixed in step 7.12) |
+| New profile | `profile_add_click` over `profile_list_flow.add_profile` (step 7.9b) | `clean_input(name, 16)`; silently refuses at 64 (31 on a 2020, B103) and a name that clashes ignoring case and trailing dots/spaces (B12, fixed in step 7.12) |
+| Duplicate | `profile_dupe_click` over `profile_list_flow.duplicate_selected` (step 7.9b) | `deepcopy`; silently refuses at 64 (31 on a 2020, B103) and a clashing name, the source's own name included (B12, fixed in step 7.12) |
 | Rename | `profile_rename_click` over `profile_list_flow.rename_selected` (step 7.9b) | Rejects a name that clashes ignoring case and trailing dots/spaces (`profile_names.is_name_taken`; the profile may change the case of its own name) silently (B12) |
 | Remove / move | `profile_remove_click`, `profile_shift_up`, `profile_shift_down` over `profile_list_flow.remove_selected`, `shift_up`, `shift_down` (step 7.9b) | Remove has no confirmation |
 | Profile colours and flags | `bg_color_click`, `kd_color_click`, `kd_color_checkbox_click`, `dim_unused_keys_click`, `halfstep_checkbox_click` over `profile_list_flow.pick_bg_color`, `pick_kd_color`, `set_kd_color_enabled`, `set_dim_unused`, `set_halfstep` (step 7.9b); Rotate is `rotate_keys_click` over `key_grid_flow.rotate` (step 7.9e) | Half-step shows a one-time warning |
@@ -184,7 +184,7 @@ Other editor details not covered above:
 
 ## 6. Save (`save_flow.save_click` and its helpers; called by the GUI wrapper `tk_gui.save_click` with the ports `tk_gui.save_ports` builds per click)
 
-The guardrail order in `save_flow.save_click` / `save_flow._sync_to_target`: linked profile folders (B108) -> dropped keys (B69) -> compile and write the new backup -> once-per-load notice -> `_ready_target` (B18) -> plan the sync -> profile-delete question -> stale key files question -> device backup -> apply the sync -> eject/reboot or reboot/mirror refresh -> "Done!".
+The guardrail order in `save_flow.save_click` / `save_flow._sync_to_target`: linked profile folders (B108) -> too many profiles for the model (B103) -> dropped keys (B69) -> compile and write the new backup -> once-per-load notice -> `_ready_target` (B18) -> plan the sync -> profile-delete question -> stale key files question -> device backup -> apply the sync -> eject/reboot or reboot/mirror refresh -> "Done!".
 
 ```mermaid
 sequenceDiagram
@@ -198,6 +198,10 @@ sequenceDiagram
     U->>C: Save
     opt a profile folder of the target is a symlink or junction, or the check fails (B108)
         C->>U: showerror (linked_profiles_text), status "Save cancelled"
+        Note over C: return, nothing written (no backup either)
+    end
+    opt more profiles than the target model loads (31 on a 2020, B103)
+        C->>U: showerror (too_many_profiles_text), status "Save cancelled"
         Note over C: return, nothing written (no backup either)
     end
     opt target not a Pro and a key sits in a slot a 2020 has no number for (B69)
@@ -349,7 +353,7 @@ Both questions come before any device write: a No to §6.5 cancels the Save befo
 
 **Import** (`save_flow.import_profile`, step 7.7; the GUI's button command `tk_gui.import_profile_click` passes `save_ports()`; logic in `profile_transfer.import_profile_zip`):
 
-1. With 64 profiles already, Import shows `save_flow.IMPORT_FULL_TEXT` and stops (B12, fixed in step 7.12). Otherwise an info box "Select a duckyPad_Profile.zip file", then the file dialog; `shared.unzip_to_own_directory(file, temp_dir)` (resets `temp_dir`; limits 256 entries, 1 MB/file, 10 MB total; path-traversal check, a `commonpath` containment test since B39, `shared.is_safe_path`). Errors -> `ProfileImportError` ("Import Failed: ..." for the errors in `profile_transfer._UNZIP_ERRORS`, any other error propagates, B97 fixed; "Profile not found" when no `profile*` folder exists).
+1. With 64 profiles already (31 on a 2020, B103), Import shows `save_flow.import_full_text` and stops (B12, fixed in step 7.12). Otherwise an info box "Select a duckyPad_Profile.zip file", then the file dialog; `shared.unzip_to_own_directory(file, temp_dir)` (resets `temp_dir`; limits 256 entries, 1 MB/file, 10 MB total; path-traversal check, a `commonpath` containment test since B39, `shared.is_safe_path`). Errors -> `ProfileImportError` ("Import Failed: ..." for the errors in `profile_transfer._UNZIP_ERRORS`, any other error propagates, B97 fixed; "Profile not found" when no `profile*` folder exists).
 2. `shared.get_profile_dir` takes the first directory (in `os.listdir` order) whose name starts with `profile`.
 3. `profile_reader.import_profile_single` (`duck_objs` before step L1c; assumes Pro layout, no 2020 conversion); name None -> "Invalid Profile" (practically unreachable, since step 2 already requires the `profile` prefix).
 4. `APP_STATE.session.profiles.append`. B12 (fixed in step 7.12): a profile whose name clashes with one in the list (ignoring case and trailing dots/spaces, `profile_names.is_name_taken`) is not appended, with `save_flow.IMPORT_CLASH_TEXT`.
