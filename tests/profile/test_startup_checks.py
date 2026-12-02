@@ -32,11 +32,12 @@ def _pump() -> None:
 
 @dataclass(frozen=True)
 class _RecordedStatus:
-    """A status line showing ``first``; ``texts`` is every text it showed, in order."""
+    """A status line showing ``first``; ``texts`` is every text it got, ``painted`` the one shown at each update."""
 
     first: str
     on_update: Callable[[], object] = _pump
     later: list[str] = field(default_factory=list)
+    painted: list[str] = field(default_factory=list)
 
     @property
     def texts(self) -> list[str]:
@@ -49,6 +50,7 @@ class _RecordedStatus:
         return self.texts[-1]
 
     def update(self) -> None:
+        self.painted.append(self.get())
         self.on_update()
 
 
@@ -82,6 +84,7 @@ def test_cached_stdlib_is_loaded_before_the_fetch_ends(tmp_path: Path, monkeypat
     status = _RecordedStatus('/old', on_update=release.set)
     startup_checks.finish_stdlib_fetch(state, status)
     assert status.texts == ['/old', startup_checks.STDLIB_WAIT_STATUS, '/old']
+    assert set(status.painted) == {startup_checks.STDLIB_WAIT_STATUS}
     assert state.session.settings.stdlib_line_list == FETCHED.splitlines()
     assert (state.editor.last_edit, state.editor.last_listing) == (5.0, ())
     assert seen == [(str(tmp_path), ds_stdlib.STARTUP_FETCH_TIMEOUT_S)]

@@ -18,7 +18,7 @@ The points that pump Tk:
 | `save_flow.save_everything` (after each compiled key, since 8.2) | Save, Export |
 | `save_flow.make_save_hooks` (one per written file) | Save, Export |
 | `save_flow.back_up_device` | Save |
-| `tk_gui.show_device_progress` -> `status_print.ui_print` | 2020 dump and 2020 sync |
+| `tk_gui.show_device_progress` -> `status_print.ui_print` | 2020 dump; the sync on every connection type (Pro and local folder since 8.6) |
 | `save_flow._reboot_device` ("Ejecting...") | Pro Save |
 | `drive_wait._wait_for_drive` (every 0.5 s; in `ui_dialogs` until 8.4) | Connect, Save |
 | `key_grid_flow.reset_ui`, `show_page` | Connect, startup, page change |
