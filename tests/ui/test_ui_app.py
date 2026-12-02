@@ -9,6 +9,7 @@ buttons do), the root's title and resizability, and the slot's fill-once rule.
 """
 
 import inspect
+import sys
 import tkinter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
@@ -35,7 +36,8 @@ from ui_theme import Theme
 
 pytestmark = pytest.mark.gui
 
-THEME = Theme.detect(is_dark=False, platform='win32')
+# The host's theme: Tk on Linux has no 'SystemButtonFace', the win32 default button colour.
+THEME = Theme.detect(is_dark=False, platform=sys.platform)
 SPEC = WindowSpec(version='9.8.7', scale=1.0, theme=THEME)
 # The root's children in creation order, as the win32 startup golden lists them.
 TOP_LEVEL = [
