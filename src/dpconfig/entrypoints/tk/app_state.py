@@ -10,6 +10,7 @@ start at the values the GUI's old globals had: no key selected, violet as the
 last picked colour, no drag, expansion module 0, no one-time notice shown and
 an editor that was never edited or checked, and onboard slots not placed yet.
 ``operation`` names the running Connect, Save, Import or Export (step 8.1, B11); None when none runs.
+``jobs`` runs its blocking calls on a worker, one at a time (step 8.3).
 The grouped UI fields are frozen records that a handler replaces (``dataclasses.replace``) instead of changing.
 """
 
@@ -18,6 +19,7 @@ from dataclasses import dataclass
 
 from dpconfig.domain.profile_codec import Rgb
 from dpconfig.service_layer.session import Session
+from dpconfig.service_layer.worker import JobRunner
 
 
 __all__ = ['INITIAL_LAST_RGB', 'AppState', 'DragState', 'EditorState', 'Notices', 'has_selected_key']
@@ -56,6 +58,7 @@ class AppState:
         'drag',
         'editor',
         'expansion_page',
+        'jobs',
         'keys_landscape',
         'last_rgb',
         'notices',
@@ -74,6 +77,7 @@ class AppState:
         self.notices = Notices()
         self.editor = EditorState()
         self.operation: str | None = None
+        self.jobs = JobRunner()
 
 
 def has_selected_key(state: AppState, profile_selection: Sequence[int]) -> bool:

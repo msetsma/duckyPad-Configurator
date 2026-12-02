@@ -1,0 +1,265 @@
+"""Step 8.3 (B11): which of Connect's and Save's calls run on the worker, and that the flows do not notice."""
+
+import dataclasses
+import shutil
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import pytest
+from app_state_support import make_session
+from connect_fakes import FakeGui, make_connect_run
+from profile_support import TREES, add_blank_key, key_at
+from save_fakes import RecordingGui, SaveRun, make_save_run
+
+from dpconfig.adapters.progress_report import ProgressCallback
+from dpconfig.domain import duck_objs
+from dpconfig.domain.device_model import DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
+from dpconfig.domain.domain_errors import DeviceBackupError, DeviceError, ProfileLoadError, SyncDeleteError
+from dpconfig.entrypoints.tk.offload import offload_connect, offload_save
+from dpconfig.service_layer import file_sync
+from dpconfig.service_layer.worker import JobRunner
+
+
+CONNECT_JOBS = {'dump_sd', 'load_tree'}
+SAVE_JOBS = {'linked_profiles', 'plan_sync', 'back_up_tree', 'apply_sync', 'refresh_hid_mirror'}
+
+
+class CallError(OSError):
+    """What an offloaded call raises."""
+
+
+@dataclass(frozen=True)
+class PumpGui(FakeGui):
+    """Connect's fake with the status line's ``update``, which the offload pumps."""
+
+    def update(self) -> None:
+        return
+
+
+@dataclass(frozen=True)
+class SaveGui(RecordingGui):
+    """Save's fake; every status text and dialog also notes whether it ran on the main thread."""
+
+    on_main: list[bool] = field(default_factory=list)
+
+    def _note(self) -> None:
+        self.on_main.append(threading.current_thread() is threading.main_thread())
+
+    def set(self, text: str, /) -> None:
+        self._note()
+        super().set(text)
+
+    def showerror(self, title: str | None = None, message: str | None = None) -> None:
+        self._note()
+        super().showerror(title, message)
+
+
+def _is_worker() -> bool:
+    return threading.current_thread() is not threading.main_thread()
+
+
+def _changed_fields(before: object, after: object) -> set[str]:
+    assert dataclasses.is_dataclass(before)
+    names = [item.name for item in dataclasses.fields(before)]
+    return {name for name in names if getattr(before, name) is not getattr(after, name)}
+
+
+def test_connect_offloads_the_dump_and_the_load_only(tmp_path: Path) -> None:
+    ports = make_connect_run(tmp_path, PumpGui(), make_session()).ports
+    offloaded = offload_connect(ports, JobRunner())
+    assert _changed_fields(ports, offloaded) == {'deps'}
+    assert _changed_fields(ports.deps, offloaded.deps) == CONNECT_JOBS
+
+
+def test_save_offloads_the_file_and_sync_calls_only(tmp_path: Path) -> None:
+    ports = make_save_run(tmp_path, RecordingGui(), make_session()).ports
+    offloaded = offload_save(ports, JobRunner())
+    assert _changed_fields(ports, offloaded) == {'deps'}
+    assert _changed_fields(ports.deps, offloaded.deps) == SAVE_JOBS
+
+
+SAVE_CALLS: dict[str, tuple[object, ...]] = {
+    'linked_profiles': ('root',),
+    'plan_sync': ('root', 'backup', frozenset({'kept'})),
+    'back_up_tree': ('root', 'copy', 'duckyPad'),
+    'refresh_hid_mirror': ('mirror', 'backup', frozenset({'kept'})),
+}
+
+
+@pytest.mark.parametrize('name', list(SAVE_CALLS))
+def test_save_call_passes_its_arguments_and_result_and_error(tmp_path: Path, name: str) -> None:
+    seen: list[tuple[object, ...]] = []
+    error = CallError('no')
+
+    def call(*args: object) -> str:
+        seen.append((*args, _is_worker()))
+        if len(seen) > 1:
+            raise error
+        return 'result'
+
+    run = make_save_run(tmp_path, RecordingGui(), make_session()).with_deps(**{name: call})
+    offloaded = getattr(offload_save(run.ports, JobRunner()).deps, name)
+    assert offloaded(*SAVE_CALLS[name]) == 'result'
+    with pytest.raises(CallError) as caught:
+        offloaded(*SAVE_CALLS[name])
+    assert caught.value is error
+    assert seen == [(*SAVE_CALLS[name], True)] * 2
+
+
+def _dump_call(tmp_path: Path, work: Callable[..., bool]) -> Callable[[ProgressCallback | None], object]:
+    ports = make_connect_run(tmp_path, PumpGui(), make_session(), dump_sd=work).ports
+    deps = offload_connect(ports, JobRunner()).deps
+    return lambda progress: deps.dump_sd(b'path', 'dump', 'backup', progress)
+
+
+def _sync_call(tmp_path: Path, work: Callable[..., bool]) -> Callable[[ProgressCallback | None], object]:
+    ports = make_save_run(tmp_path, RecordingGui(), make_session(), apply_sync=work).ports
+    deps = offload_save(ports, JobRunner()).deps
+    plan = file_sync.SyncPlan(device_root='root', model_root='backup', ops=())
+    return lambda progress: deps.apply_sync(plan, DuckyPadDevice(), progress)
+
+
+@pytest.mark.parametrize('make', [_dump_call, _sync_call])
+def test_progress_of_the_worker_is_shown_on_the_main_thread(
+    tmp_path: Path, make: Callable[[Path, Callable[..., bool]], Callable[[ProgressCallback | None], object]]
+) -> None:
+    shown: list[tuple[str, bool]] = []
+    ran_on_worker: list[bool] = []
+
+    def work(*args: object) -> bool:
+        ran_on_worker.append(_is_worker())
+        report = args[-1]
+        assert callable(report)
+        report('one')
+        report('two')
+        return True
+
+    call = make(tmp_path, work)
+    assert call(lambda text: shown.append((text, _is_worker()))) is True
+    assert call(None) is True
+    assert shown == [('one', False), ('two', False)]
+    assert ran_on_worker == [True, True]
+
+
+def test_connect_loads_a_dp20_through_the_worker(tmp_path: Path) -> None:
+    info = {'dp_model': DP_MODEL_OG_DUCKYPAD, 'hid_path': b'x', 'serial': 'S'}
+    gui = PumpGui(scan=[info])
+    run = make_connect_run(tmp_path, gui, make_session())
+    dataclasses.replace(run, ports=offload_connect(run.ports, JobRunner())).connect_button_click()
+    assert gui.calls.count('dump_sd') == 1
+    assert run.state.device.connection_type == run.state.device.hidmsg
+    assert len(run.state.profiles) > 0
+
+
+@pytest.mark.parametrize(
+    ('name', 'error', 'title'),
+    [('dump_sd', DeviceError('silent'), 'error:silent'), ('load_tree', ProfileLoadError('bad tree'), 'error:bad tree')],
+)
+def test_connect_shows_the_workers_error_and_restores(tmp_path: Path, name: str, error: Exception, title: str) -> None:
+    def fail(*args: object, **kwargs: object) -> None:
+        del args, kwargs
+        raise error
+
+    gui = PumpGui(scan=[{'dp_model': DP_MODEL_OG_DUCKYPAD, 'hid_path': b'x', 'serial': 'S'}])
+    run = make_connect_run(tmp_path, gui, make_session(root_path='before'), **{name: fail})
+    dataclasses.replace(run, ports=offload_connect(run.ports, JobRunner())).connect_button_click()
+    assert title in gui.calls
+    assert run.state.root_path == 'before'
+    assert run.state.profiles == []
+
+
+def _local_save(tmp_path: Path, gui: RecordingGui, **deps: object) -> SaveRun:
+    """A Pro folder with one new profile to save, its calls offloaded."""
+    card = tmp_path / 'card'
+    shutil.copytree(TREES / 'pro_typical', card)
+    profile = duck_objs.dp_profile()
+    profile.name = 'New'
+    add_blank_key(profile, 0)
+    key_at(profile, 0).name = 'K'
+    key_at(profile, 0).script = 'STRING a\n'
+    state = make_session(profiles=[profile], root_path=str(card))
+    state.device.device_type, state.device.connection_type = state.device.dp24, state.device.local_dir
+    run = make_save_run(tmp_path, gui, state, apply_sync=file_sync.apply_sync).with_deps(**deps)
+    return dataclasses.replace(run, ports=offload_save(run.ports, JobRunner()))
+
+
+@dataclass(frozen=True)
+class YesGui(SaveGui):
+    """Answers Yes to Save's delete question."""
+
+    def askyesno_warning(self, title: str, message: str) -> bool:
+        del title, message
+        self._note()
+        return True
+
+
+def test_save_through_the_worker_makes_the_folder_equal_to_the_model(tmp_path: Path) -> None:
+    gui = YesGui()
+    run = _local_save(tmp_path, gui)
+    run.save_click()
+    assert gui.calls[-1] == 'status:Done!'
+    assert [path.name for path in (tmp_path / 'card').glob('profile_*/')] == ['profile_New']
+    assert set(gui.on_main) == {True}
+
+
+@pytest.mark.parametrize(
+    ('name', 'error', 'last'),
+    [
+        ('linked_profiles', PermissionError('denied'), 'status:Save cancelled'),
+        ('back_up_tree', DeviceBackupError('no room'), 'status:Save cancelled'),
+        ('apply_sync', SyncDeleteError('locked'), 'error:locked'),
+        ('plan_sync', ValueError('odd tree'), 'info:odd tree'),
+    ],
+)
+def test_save_handles_the_workers_errors_as_before(tmp_path: Path, name: str, error: Exception, last: str) -> None:
+    """The order of the steps too: a refused link check writes nothing, the new backup included (B108)."""
+
+    def fail(*args: object) -> None:
+        del args
+        raise error
+
+    gui = YesGui()
+    run = _local_save(tmp_path, gui, **{name: fail})
+    run.save_click()
+    assert gui.calls[-1] == last
+    assert (tmp_path / 'backups').exists() is (name != 'linked_profiles')
+    assert (tmp_path / 'card' / 'profile_New').exists() is False
+    assert set(gui.on_main) == {True}
+
+
+JOB_WAIT_S = 10
+JOB_CALLS: dict[str, tuple[object, ...]] = {
+    **SAVE_CALLS,
+    'apply_sync': ('plan', 'device', None),
+    'dump_sd': (b'path', 'dump', 'backup', None),
+    'load_tree': ('root',),
+}
+
+
+@pytest.mark.parametrize('name', sorted(CONNECT_JOBS | SAVE_JOBS))
+def test_every_job_pumps_the_status_line_while_it_runs(tmp_path: Path, name: str) -> None:
+    pumped = threading.Event()
+
+    @dataclass(frozen=True)
+    class ConnectPump(FakeGui):
+        def update(self) -> None:
+            pumped.set()
+
+    @dataclass(frozen=True)
+    class SavePump(RecordingGui):
+        def update(self) -> None:
+            pumped.set()
+
+    def job(*args: object) -> bool:
+        del args
+        return pumped.wait(JOB_WAIT_S)
+
+    if name in CONNECT_JOBS:
+        connect = make_connect_run(tmp_path, ConnectPump(), make_session(), **{name: job})
+        deps: object = offload_connect(connect.ports, JobRunner()).deps
+    else:
+        save = make_save_run(tmp_path, SavePump(), make_session()).with_deps(**{name: job})
+        deps = offload_save(save.ports, JobRunner()).deps
+    assert getattr(deps, name)(*JOB_CALLS[name]) is True

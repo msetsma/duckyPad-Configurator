@@ -70,11 +70,18 @@ The GUI's thin wrappers are covered by `tests/ui/handler_runner.py`, which drive
 Step 8.1 (one operation at a time, B11; [step8-concurrency-plan.md](../docs/step8-concurrency-plan.md)) has four suites:
 
 - `tests/ui/test_operation.py` (no Tk): the gate `operation.run_exclusive` and `unless_busy`.
-- `tests/ui/test_ui_input_lock.py` (`gui`): the grab, the focus, queued keys and the close guard on the real `tk_root`.
+- `tests/ui/test_ui_input_lock.py` (`gui`): the grab, the focus and queued keys on the real `tk_root` (the close guard's tests are in `test_close_guard.py` since step 8.3).
 - `tests/ui/test_ui_app.py`: `ui_app.guard_callbacks` guards every callback field except the ones listed there. A new record or field fails until it is classified.
 - `tests/ui/handler_steps_busy.py`, steps of `handler_runner.py`: the real GUI is attacked (Save, Connect, Import, edits, window close) from inside a running operation, over fake device calls. Collect the errors an attack raises in a list and check that it is empty: `write_tree` turns them into "Save FAILED!".
 
 Step 8.2 (the compile pumps after each key) adds `tests/profile/test_compile_pump.py` (when `after_key` runs, its errors, the bytecode with a live syntax check in between, the pump in `save_everything`) and the step `busy_compile` in `handler_steps_busy.py`.
+
+Step 8.3 (the worker) adds:
+
+- `tests/services/test_worker.py`: `JobRunner` (threads, errors, progress order, a failing pump, the paused collector).
+- `tests/profile/test_offload.py`: which port fields run on the worker, and Connect and Save through it. A new offloaded field fails until it is listed there.
+- `tests/ui/test_close_guard.py` (`gui`): the close question, and a subprocess that ends although its job hangs.
+- `handler_steps_busy.py`: a replaced `dump_sd` or device backup now runs on the worker, so it must not touch Tk. `_attack_during_job` makes the job wait until the attack came from the pump.
 
 `handler_runner.py` calls the handlers directly and expects them to be finished when they return. Keep that when a later slice adds a worker.
 

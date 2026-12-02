@@ -4,6 +4,7 @@ Connect and Save pump Tk while they work, so before step 8.1 a click could
 start a second one or edit the model halfway. Each step runs the attack from a
 replaced adapter (the tree write, the SD dump, the device backup) or, since step
 8.2, from the pump between two compiled keys, then lets the real work finish and reads back what happened.
+Since step 8.3 the dump and the backup run on the worker: the job waits there until the attack came from Tk's pump.
 
 The attack scripts every answer a nested operation would ask for, so an
 unguarded one runs to its end and does its damage in the work dir. The step
@@ -14,6 +15,7 @@ its own errors instead of raising them.
 
 import shutil
 import sys
+import threading
 import tkinter
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
@@ -46,12 +48,17 @@ __all__ = [
     'step_busy_save',
 ]
 
+JOB_WAIT_S = 20
 ATTACK_ERRORS = (tkinter.TclError, RuntimeError, LookupError, TypeError, ValueError, AttributeError, OSError)
 NESTED_YES_ANSWERS = 6
 
 
 class NoCloseGuardError(RuntimeError):
     """``WM_DELETE_WINDOW`` still has tkinter's own handler, so closing the window would destroy it at once."""
+
+
+class NoPumpError(RuntimeError):
+    """A job ran without Tk being pumped meanwhile, for example on the Tk thread."""
 
 
 class TreeWriteError(RuntimeError):
@@ -233,6 +240,34 @@ def _edits_reach_model(g: Namespace) -> list[bool]:
     return seen
 
 
+def _attack_during_job(
+    g: Namespace, attack: Attack, actions: Sequence[Callable[[], object]]
+) -> tuple[Callable[[], None], list[bool]]:
+    """What a replaced job calls first (step 8.3): it waits there until Tk's pump ran the attack.
+
+    The list says, per call, whether the job was on a worker thread.
+    """
+    root = app_of(g).root
+    started, attacked = threading.Event(), threading.Event()
+    on_worker: list[bool] = []
+
+    def poll() -> None:
+        if not started.is_set():
+            root.after(5, poll)
+            return
+        attack.run(root, actions)
+        attacked.set()
+
+    def wait_for_attack() -> None:
+        on_worker.append(threading.current_thread() is not threading.main_thread())
+        started.set()
+        if not attacked.wait(JOB_WAIT_S):
+            raise NoPumpError
+
+    root.after(5, poll)
+    return wait_for_attack, on_worker
+
+
 def _attack_tree_write(g: Namespace, attack: Attack) -> list[str | None]:
     """Attack with everything at the tree write's first key file; the list gets the operation each write runs in."""
     store = g['profile_store']
@@ -390,15 +425,20 @@ def step_busy_queued_click(ctx: Context) -> Observed:
 
 
 def step_busy_connect(ctx: Context) -> Observed:
-    """The same attack from a 2020's SD dump: the nested Connect would load another folder."""
+    """The same attack during a 2020's SD dump: the nested Connect would load another folder.
+
+    The close asks (the dump is a worker job) and gets a No.
+    """
     g = ctx.g
     card = _open_card(ctx, 'busy_connect')
     before = _files(card)
     dump_sd = g['dp20_dumpsd'].dump_sd
+    first_dialog = len(ctx.dialogs.calls)
     with _attacking(ctx, [device_info('DP_MODEL_OG_DUCKYPAD')]) as attack:
+        wait_for_attack, on_worker = _attack_during_job(g, attack, _everything(g))
 
         def dump(*args: object) -> bool:
-            attack.run(app_of(g).root, _everything(g))
+            wait_for_attack()
             return dump_sd(*args)
 
         _replace_function(g, 'dp20_dumpsd', 'dump_sd', dump)
@@ -407,6 +447,9 @@ def step_busy_connect(ctx: Context) -> Observed:
     device = session.device
     return {
         **attack.outcome(),
+        'on_worker': on_worker,
+        'close_question': [kwargs for _, _, kwargs in ctx.dialogs.calls[first_dialog:]],
+        'ends_process': g['close_guard']().end_process is g['app_bootstrap'].end_process,
         'profiles': profile_names(g),
         'root_is_hid_dump': Path(session.root_path) == Path(g['hid_dump_path']),
         'is_hid_dp20': (device.device_type, device.connection_type) == (device.dp20, device.hidmsg),
@@ -421,12 +464,11 @@ def step_busy_back_up(ctx: Context) -> Observed:
     card = _open_card(ctx, 'busy_back_up')
     edits = _edits_reach_model(g)
     real_back_up = g['device_backup'].back_up_device_tree
-    calls: list[int] = []
     with _attacking(ctx) as attack:
+        wait_for_attack, on_worker = _attack_during_job(g, attack, (g['save_click'], g['connect_button_click']))
 
         def back_up(*args: object) -> None:
-            calls.append(1)
-            attack.run(app_of(g).root, (g['save_click'], g['connect_button_click']))
+            wait_for_attack()
             real_back_up(*args)
 
         _replace_function(g, 'device_backup', 'back_up_device_tree', back_up)
@@ -434,7 +476,7 @@ def step_busy_back_up(ctx: Context) -> Observed:
     return {
         **attack.outcome(),
         'edits_before': edits,
-        'back_ups': len(calls),
+        'on_worker': on_worker,
         'display': app_of(g).dashboard.status.get(),
         'root_folder': Path(state_of(g).session.root_path).name,
         'card_is_model': _card_is_model(g, card),
