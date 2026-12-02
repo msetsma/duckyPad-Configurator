@@ -139,7 +139,7 @@ def build_app(make_root: Callable[[], Tk], spec: WindowSpec, callbacks: AppCallb
     build_resource_buttons(footer.resources_frame, scale, callbacks.resource_links)
     transfer = build_transfer_buttons(profiles, callbacks.transfer)
     hint = build_key_hint(root, scale)
-    expansion = build_expansion(root, scale, callbacks.key_grid)
+    expansion = build_expansion(root, scale, theme, callbacks.key_grid)
     return App(
         root=root,
         theme=theme,

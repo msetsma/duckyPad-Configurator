@@ -8,7 +8,7 @@ The model fields (``device``, ``settings``, ``profiles``, ``root_path``,
 ``skipped_on_load``) are required. The UI fields start at the values the GUI's
 old globals had: no key selected, violet as the last picked colour, no drag,
 expansion module 0, no one-time notice shown and an editor that was never
-edited or checked. The grouped UI fields are frozen records that a handler
+edited or checked, and onboard slots not placed yet. The grouped UI fields are frozen records that a handler
 replaces (``dataclasses.replace``) instead of changing.
 """
 
@@ -59,6 +59,7 @@ class AppState:
         'drag',
         'editor',
         'expansion_page',
+        'keys_landscape',
         'last_rgb',
         'notices',
         'profiles',
@@ -89,6 +90,8 @@ class AppState:
         self.drag = DragState()
         # The expansion module shown (0 to MAX_EXPANSION_MODULE_COUNT - 1).
         self.expansion_page = 0
+        # The layout the 20 onboard slots were last placed in (True: landscape); None before the first place.
+        self.keys_landscape: bool | None = None
         self.notices = Notices()
         self.editor = EditorState()
 

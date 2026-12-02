@@ -121,11 +121,11 @@ class GridView(Protocol):
         ...
 
     def show_relf(self) -> None:
-        """Show the rotary-encoder panel."""
+        """Show the rotary-encoder and expansion panels and every onboard slot (a Pro or an unknown model)."""
         ...
 
     def hide_relf(self) -> None:
-        """Hide the rotary-encoder panel."""
+        """Show the 2020 stand-ins for the encoder and expansion panels and only the 2020's onboard slots (B13)."""
         ...
 
     def select_first_profile(self) -> None:
@@ -428,6 +428,10 @@ class KeyGridView(Protocol):
 
     def place_keys(self, *, landscape: bool) -> None:
         """Place the 20 onboard slots in the portrait or the landscape grid."""
+        ...
+
+    def hide_keys(self, slots: Sequence[int]) -> None:
+        """Take the onboard ``slots`` out of the grid (B13: the slots a duckyPad 2020 does not have)."""
         ...
 
     def draw(self, slot: int, *, text: str, background: str, foreground: str | None = None) -> None:

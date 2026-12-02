@@ -133,6 +133,7 @@ def test_ui_fields_start_at_the_old_globals_values() -> None:
     assert state.last_rgb is INITIAL_LAST_RGB
     assert state.drag == DragState(source=None, destination=None)
     assert state.expansion_page == 0
+    assert state.keys_landscape is None  # step 7.11: no onboard slot placed yet
     assert state.notices == Notices(halfstep_shown=False, onrelease_shown=False)
     assert state.editor == EditorState(last_edit=0.0, last_listing=())
 

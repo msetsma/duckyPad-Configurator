@@ -622,12 +622,18 @@ def edit_header_button_click(global_setting_obj: duck_objs.dp_global_settings) -
 # ------------- Key grid: encoders and Onboard Switches -------------
 # Step 7.9e: built by ui_key_grid; the handlers are one-line wrappers over key_grid_flow.
 def hide_relf() -> None:
-    """A 2020: the "None on this duckyPad" frame instead of the Rotary Encoders one."""
-    ui_key_grid.hide_encoders(WINDOW.app.key_grid.onboard)
+    """A 2020: the "None on this duckyPad" frames instead of the encoder and expansion ones, its 15 slots (B13)."""
+    key_grid = WINDOW.app.key_grid
+    ui_key_grid.hide_encoders(key_grid.onboard)
+    ui_key_grid.hide_expansion(key_grid.expansion)
+    key_grid_flow.show_model(APP_STATE, key_grid_ports())
 
 def show_relf() -> None:
-    """A Pro (and at startup): the Rotary Encoders frame."""
-    ui_key_grid.show_encoders(WINDOW.app.key_grid.onboard)
+    """A Pro or an unknown model: the encoder and expansion frames and every onboard slot (B13)."""
+    key_grid = WINDOW.app.key_grid
+    ui_key_grid.show_encoders(key_grid.onboard)
+    ui_key_grid.show_expansion(key_grid.expansion)
+    key_grid_flow.show_model(APP_STATE, key_grid_ports())
 
 def rotate_keys_click() -> None:
     """The Rotate box: ``key_grid_flow.rotate``."""

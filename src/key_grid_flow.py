@@ -11,13 +11,14 @@ Slots are numbered in ``ui_layout.SLOT_ORDER`` (0-19 onboard, 20-25 rotary
 encoder, 26-35 spare, 36-67 expansion), the order of the GUI's
 ``key_button_list``. The flow changes the selected profile's ``keylist`` and its
 ``dp_key`` objects in place (``AppState`` is the mutable session model, as in
-``profile_list_flow``). The tagged bugs stay: B13 (a 2020 profile still shows
-every slot, ``ui_layout.visible_slots`` is not read until 7.11), B37 (in
-``shared.is_expansion_button``), B42 (in ``ui_layout``) and B67 (a refresh
-leaves the Scripts frame shown).
+``profile_list_flow``). B13 is fixed (step 7.11): on a duckyPad 2020 the
+onboard slots it does not have (Pro column 4) are taken out of the grid and a
+drag cannot drop on them; which slots show is ``ui_layout.visible_slots``. The
+tagged bugs stay: B37 (in ``shared.is_expansion_button``), B42 (in
+``ui_layout``) and B67 (a refresh leaves the Scripts frame shown).
 """
 
-from collections.abc import Iterable
+from collections.abc import Container, Iterable
 from typing import cast
 
 from app_config import scale_px
@@ -32,7 +33,7 @@ from shared import (
     is_rotary_encoder_button,
     rgb_to_hex,
 )
-from ui_layout import SLOT_ORDER
+from ui_layout import SLOT_ORDER, visible_slots
 from ui_ports import KeyGridPorts, KeyNameLimit, ProfileLook, SlotBox
 from ui_text import adapt_color, key_button_text, key_name_text, script_text_for
 
@@ -50,6 +51,7 @@ __all__ = [
     'reset_ui',
     'rotate',
     'select_profile',
+    'show_model',
     'show_page',
     'start_drag',
 ]
@@ -78,14 +80,41 @@ def _is_narrow_slot(slot: int) -> bool:
 # ---------------------------------------------------------------- drawing
 
 
+def _visible(state: AppState) -> frozenset[int]:
+    """The slots the grid shows for the target model (B13)."""
+    return visible_slots(state.device.device_type)
+
+
 def _place_keys(state: AppState, ports: KeyGridPorts, *, landscape: bool) -> None:
-    """The key-name limit for the layout (always the 2020 one on a 2020), then the onboard slots."""
+    """The key-name limit for the layout (always the 2020 one on a 2020), then the onboard slots.
+
+    B13 (fixed in step 7.11): the onboard slots the model does not have are
+    taken out again (only a 2020 has any). The layout is remembered, so
+    ``show_model`` can place the slots again when the model changes.
+    """
     if state.device.device_type == state.device.dp20:
         limit = KeyNameLimit.DP20
     else:
         limit = KeyNameLimit.LANDSCAPE if landscape else KeyNameLimit.PORTRAIT
     ports.keys.show_name_limit(limit)
     ports.grid.place_keys(landscape=landscape)
+    state.keys_landscape = landscape
+    visible = _visible(state)
+    hidden = tuple(slot for slot in SLOT_ORDER.grid if slot not in visible)
+    if hidden:
+        ports.grid.hide_keys(hidden)
+
+
+def show_model(state: AppState, ports: KeyGridPorts) -> None:
+    """The target model changed: place the onboard slots again for it, in the layout they had (B13).
+
+    Nothing happens before the slots were first placed (at startup no profile
+    is shown). Connect's B6 path relies on this: a failed Connect puts the old
+    model back and shows or hides the panels, which calls this.
+    """
+    if state.keys_landscape is None:
+        return
+    _place_keys(state, ports, landscape=state.keys_landscape)
 
 
 def redraw_keys(state: AppState, ports: KeyGridPorts, profile_index: int | None) -> None:
@@ -97,7 +126,7 @@ def redraw_keys(state: AppState, ports: KeyGridPorts, profile_index: int | None)
         return
     profile = _profile(state, profile_index)
     _place_keys(state, ports, landscape=bool(profile.is_landscape))
-    # B13: every slot is drawn, also on a 2020 (ui_layout.visible_slots is not read until step 7.11).
+    # Every slot is drawn, also one a 2020 does not show (B13: _place_keys takes those out of the grid).
     for slot, item in enumerate(profile.keylist):
         key = cast('dp_key | None', item)
         if key is not None:
@@ -198,10 +227,14 @@ def rotate(state: AppState, ports: KeyGridPorts) -> None:
 # ---------------------------------------------------------------- drag and drop
 
 
-def find_slot(boxes: Iterable[SlotBox], x_root: int, y_root: int) -> int | None:
-    """The first slot whose area holds the point strictly inside it; None when no slot does."""
+def find_slot(boxes: Iterable[SlotBox], x_root: int, y_root: int, visible: Container[int]) -> int | None:
+    """The first ``visible`` slot whose area holds the point strictly inside it; None when no slot does.
+
+    B13 (fixed in step 7.11): a slot the grid does not show keeps its last area
+    in Tk, so only the ``visible`` slots count.
+    """
     for slot, box in enumerate(boxes):
-        if box.left < x_root < box.right and box.top < y_root < box.bottom:
+        if slot in visible and box.left < x_root < box.right and box.top < y_root < box.bottom:
             return slot
     return None
 
@@ -217,8 +250,8 @@ def start_drag(state: AppState, ports: KeyGridPorts, slot: int, x_root: int, y_r
     if _key_at(state, profile_index, slot) is None:
         state.drag = DragState()
         return
-    # B13: a drop on a slot a 2020 does not save is allowed, as before.
-    destination = find_slot(ports.grid.slot_boxes(), x_root, y_root)
+    # B13 (fixed in step 7.11): a slot the model does not show is no drop target.
+    destination = find_slot(ports.grid.slot_boxes(), x_root, y_root, _visible(state))
     if slot == destination:
         state.drag = DragState()
         return
@@ -267,7 +300,7 @@ def show_page(state: AppState, ports: KeyGridPorts) -> None:
         if is_expansion_button(slot):
             ports.grid.park(slot)
             ports.pump()
-    # B13: the expansion channels are shown on a 2020 too.
+    # On a 2020 the channels are placed in the hidden expansion frame (B13: hide_relf shows the stand-in).
     ports.grid.place_channels(EXP_BUTTON_START + state.expansion_page * CHANNELS_PER_EXPANSION_MODULE)
     ports.scripts.hide_scripts()
     ports.keys.clear_name()

@@ -15,7 +15,7 @@ import re
 import sys
 import tkinter
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import pytest
@@ -26,7 +26,6 @@ import ui_profiles
 import ui_script_editor
 from ui_key_grid import (
     KEY_SLOT_FONT,
-    Expansion,
     KeyGrid,
     KeyGridCallbacks,
     Onboard,
@@ -42,8 +41,10 @@ from ui_key_grid import (
     build_onboard,
     check_slot_count,
     hide_encoders,
+    hide_expansion,
     join_key_grid,
     show_encoders,
+    show_expansion,
 )
 from ui_layout import SLOT_ORDER, expansion_placements, landscape_placements, portrait_placements
 from ui_ports import KeyNameLimit, ProfileLook, SlotBox
@@ -124,7 +125,7 @@ def _grid(root: tkinter.Tk, scale: float = 1.0, calls: Calls | None = None) -> K
     callbacks = _callbacks(calls or Calls())
     onboard = build_onboard(root, scale, THEME, _left(root, scale), callbacks)
     hint = build_key_hint(root, scale)
-    return join_key_grid(onboard, hint, build_expansion(root, scale, callbacks))
+    return join_key_grid(onboard, hint, build_expansion(root, scale, THEME, callbacks))
 
 
 def _spot(widget: tkinter.Misc) -> Spot:
@@ -187,7 +188,15 @@ def test_root_children_in_creation_order(tk_root: tkinter.Tk) -> None:
     grid = _grid(tk_root)
     children = tk_root.winfo_children()[1:]  # after the Profiles stand-in
     onboard = grid.onboard
-    assert children == [onboard.encoders, onboard.encoders_tease, onboard.frame, grid.hint, grid.expansion.frame]
+    expansion = grid.expansion
+    assert children == [
+        onboard.encoders,
+        onboard.encoders_tease,
+        onboard.frame,
+        grid.hint,
+        expansion.frame,
+        expansion.tease,
+    ]
 
 
 def test_onboard_slots_are_grid_then_encoders_then_spares(tk_root: tkinter.Tk) -> None:
@@ -221,9 +230,10 @@ def test_slots_and_the_link_reach_their_callbacks_by_name(tk_root: tkinter.Tk) -
     for slot in (grid.slots[0], grid.slots[19], grid.slots[20], grid.slots[25], grid.slots[36], grid.slots[67]):
         assert sorted(slot.bind()) == sorted(SLOT_SEQUENCES)
         assert {sequence: _bound_name(slot, sequence) for sequence in SLOT_SEQUENCES} == expected
-    link = grid.onboard.encoders_tease.winfo_children()[1]
-    assert link.bind() == ('<Button-1>',)
-    assert _bound_name(link, '<Button-1>') == 'record_open_dpp'
+    for tease in (grid.onboard.encoders_tease, grid.expansion.tease):
+        link = tease.winfo_children()[1]
+        assert link.bind() == ('<Button-1>',)
+        assert _bound_name(link, '<Button-1>') == 'record_open_dpp'
 
 
 def test_rotate_is_disabled_and_calls_rotate(tk_root: tkinter.Tk) -> None:
@@ -279,7 +289,7 @@ def test_hint_is_placed_then_updated(tk_root: tkinter.Tk, monkeypatch: pytest.Mo
 
 @pytest.mark.parametrize('scale', [1.0, 1.5])
 def test_expansion_frame_in_order_at_its_places(tk_root: tkinter.Tk, scale: float) -> None:
-    expansion = build_expansion(tk_root, scale, _callbacks(Calls()))
+    expansion = build_expansion(tk_root, scale, THEME, _callbacks(Calls()))
     want = EXPANSION[scale]
     assert _frame_spot(expansion.frame) == want['frame']
     assert str(expansion.frame.cget('text')) == 'Expansion Modules'
@@ -298,7 +308,7 @@ def test_expansion_frame_in_order_at_its_places(tk_root: tkinter.Tk, scale: floa
 
 
 def test_expansion_slots_are_plain_slot_labels(tk_root: tkinter.Tk) -> None:
-    expansion = build_expansion(tk_root, 1.0, _callbacks(Calls()))
+    expansion = build_expansion(tk_root, 1.0, THEME, _callbacks(Calls()))
     plain = tkinter.Label(tk_root)
     for slot in expansion.slots:
         assert (str(slot.cget('relief')), slot.winfo_manager()) == ('solid', '')
@@ -309,7 +319,7 @@ def test_expansion_slots_are_plain_slot_labels(tk_root: tkinter.Tk) -> None:
 
 def test_page_buttons_call_their_callbacks(tk_root: tkinter.Tk) -> None:
     calls = Calls()
-    expansion = build_expansion(tk_root, 1.0, _callbacks(calls))
+    expansion = build_expansion(tk_root, 1.0, THEME, _callbacks(calls))
     assert [str(button.cget('state')) for button in (expansion.minus_button, expansion.plus_button)] == ['normal'] * 2
     expansion.minus_button.invoke()
     expansion.plus_button.invoke()
@@ -325,7 +335,7 @@ def test_root_updates_in_build_expansion(tk_root: tkinter.Tk, monkeypatch: pytes
         seen.append((frame.winfo_manager(), len(frame.winfo_children())))
 
     monkeypatch.setattr(tk_root, 'update', update)
-    build_expansion(tk_root, 1.0, _callbacks(Calls()))
+    build_expansion(tk_root, 1.0, THEME, _callbacks(Calls()))
     assert seen == [('place', 0), ('place', 3)]
 
 
@@ -344,10 +354,8 @@ def test_join_puts_the_slots_in_slot_order_with_the_places(tk_root: tkinter.Tk, 
 
 def test_join_refuses_a_short_expansion(tk_root: tkinter.Tk) -> None:
     onboard = _onboard(tk_root)
-    expansion = build_expansion(tk_root, 1.0, _callbacks(Calls()))
-    short = Expansion(
-        expansion.frame, expansion.minus_button, expansion.plus_button, expansion.module_label, expansion.slots[1:]
-    )
+    expansion = build_expansion(tk_root, 1.0, THEME, _callbacks(Calls()))
+    short = replace(expansion, slots=expansion.slots[1:])
     with pytest.raises(SlotCountError):
         join_key_grid(onboard, build_key_hint(tk_root, 1.0), short)
 
@@ -359,6 +367,33 @@ def test_show_and_hide_encoders(tk_root: tkinter.Tk, scale: float) -> None:
     assert (onboard.encoders.winfo_manager(), _spot(onboard.encoders_tease)[:2]) == ('', FRAMES[scale]['encoders'][0])
     show_encoders(onboard)
     assert (_spot(onboard.encoders)[:2], onboard.encoders_tease.winfo_manager()) == (FRAMES[scale]['encoders'][0], '')
+
+
+@pytest.mark.parametrize('scale', [1.0, 1.5])
+def test_expansion_tease_is_built_unplaced_like_the_encoder_one(tk_root: tkinter.Tk, scale: float) -> None:
+    """B13 (step 7.11): the expansion frame's 2020 stand-in: its size, unplaced, the encoder stand-in's text."""
+    grid = _grid(tk_root, scale)
+    tease = grid.expansion.tease
+    assert (str(tease.cget('text')), tease.winfo_manager()) == ('Expansion Modules', '')
+    assert (str(tease.cget('width')), str(tease.cget('height'))) == EXPANSION[scale]['frame'][1]
+    texts = [
+        [str(label.cget('text')) for label in frame.winfo_children()] for frame in (tease, grid.onboard.encoders_tease)
+    ]
+    assert texts[0] == texts[1] == ['None on this duckyPad :(', 'Check out duckyPad Pro']
+    spots = [[_spot(label)[:2] for label in frame.winfo_children()] for frame in (tease, grid.onboard.encoders_tease)]
+    assert spots[0] == spots[1]
+    assert str(tease.winfo_children()[1].cget('fg')) == THEME.link
+
+
+@pytest.mark.parametrize('scale', [1.0, 1.5])
+def test_show_and_hide_expansion(tk_root: tkinter.Tk, scale: float) -> None:
+    """B13 (step 7.11): a 2020 shows the stand-in where the expansion frame was, and back."""
+    expansion = _grid(tk_root, scale).expansion
+    place = EXPANSION[scale]['frame'][0]
+    hide_expansion(expansion)
+    assert (expansion.frame.winfo_manager(), _frame_spot(expansion.tease)[0]) == ('', place)
+    show_expansion(expansion)
+    assert (_frame_spot(expansion.frame)[0], expansion.tease.winfo_manager()) == (place, '')
 
 
 # ---------------------------------------------------------------- TkKeyGridView
@@ -381,6 +416,19 @@ def test_view_places_portrait_and_landscape(tk_root: tkinter.Tk) -> None:
     assert all(slot.winfo_manager() == 'place' for slot in grid.slots[:20])
     assert grid.slots[20].winfo_manager() == 'place'  # an encoder slot was placed at build
     assert grid.slots[26].winfo_manager() == ''
+
+
+@pytest.mark.parametrize('landscape', [False, True])
+def test_view_hides_keys_until_they_are_placed_again(tk_root: tkinter.Tk, landscape: bool) -> None:
+    """B13 (step 7.11): ``hide_keys`` takes the slots out of the grid; ``place_keys`` puts every one back."""
+    grid = _grid(tk_root)
+    view = TkKeyGridView(grid)
+    view.place_keys(landscape=landscape)
+    view.hide_keys((3, 7, 11, 15, 19))
+    managers = [slot.winfo_manager() for slot in grid.slots[:20]]
+    assert [slot for slot, manager in enumerate(managers) if manager == ''] == [3, 7, 11, 15, 19]
+    view.place_keys(landscape=landscape)
+    assert all(slot.winfo_manager() == 'place' for slot in grid.slots[:20])
 
 
 def test_view_places_landscape_with_unscaled_keys(tk_root: tkinter.Tk) -> None:
@@ -487,7 +535,7 @@ def _frames(root: tkinter.Tk) -> Frames:
         root, 1.0, THEME, tab, _record_of(ui_script_editor.ScriptEditorCallbacks)
     )
     transfer = ui_profiles.build_transfer_buttons(profiles, _record_of(ui_profiles.TransferCallbacks))
-    grid = join_key_grid(onboard, build_key_hint(root, 1.0), build_expansion(root, 1.0, grid_callbacks))
+    grid = join_key_grid(onboard, build_key_hint(root, 1.0), build_expansion(root, 1.0, THEME, grid_callbacks))
     return Frames(dashboard, profiles, transfer, key_config, editor, grid)
 
 

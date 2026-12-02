@@ -63,7 +63,7 @@ RETIRED_GLOBALS = frozenset(
 )
 APP_STATE_FIELDS = ('device', 'settings', 'profiles', 'root_path', 'skipped_on_load')
 # Step 7.5b: set by AppState itself, not passed in (test_app_state_ui_fields.py).
-UI_FIELDS = ('selected_key', 'last_rgb', 'drag', 'expansion_page', 'notices', 'editor')
+UI_FIELDS = ('selected_key', 'last_rgb', 'drag', 'expansion_page', 'keys_landscape', 'notices', 'editor')
 
 
 # ---------------------------------------------------------------- AST guard

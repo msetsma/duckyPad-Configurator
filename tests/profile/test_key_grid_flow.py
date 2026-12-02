@@ -31,6 +31,8 @@ BG = (10, 20, 30)
 BG_HEX = '#0a141e'
 RED = (255, 0, 0)
 ONBOARD_SLOTS = 20
+# B13: Pro column 4, the onboard slots a duckyPad 2020 does not have.
+DP20_HIDDEN = (3, 7, 11, 15, 19)
 SLOT_COUNT = 68
 ROTARY_SLOT = 20
 EXPANSION_SLOT = 36
@@ -87,7 +89,67 @@ def test_redraw_shows_the_name_limit_then_places_the_keys(landscape: bool, dp20:
     state = _state(profile, device_type=device.dp20 if dp20 else device.dp24)
     run = make_key_grid_run()
     key_grid_flow.redraw_keys(state, run.ports, 0)
-    assert run.log[:2] == [f'keys.show_name_limit({limit})', f'grid.place_keys(landscape={landscape})']
+    hidden = [f'grid.hide_keys({DP20_HIDDEN})'] if dp20 else []
+    assert run.log[: 2 + len(hidden)] == [
+        f'keys.show_name_limit({limit})',
+        f'grid.place_keys(landscape={landscape})',
+        *hidden,
+    ]
+    assert state.keys_landscape is landscape
+
+
+@pytest.mark.parametrize('model', ['dp24', 'unknown'])
+def test_redraw_hides_no_slot_but_on_a_2020(model: str) -> None:
+    """B13 (fixed in step 7.11): a Pro and an unknown model show every onboard slot (owner decision 1d)."""
+    device = dp_type()
+    run = make_key_grid_run()
+    key_grid_flow.redraw_keys(_state(device_type=getattr(device, model)), run.ports, 0)
+    assert not [entry for entry in run.log if entry.startswith('grid.hide_keys')]
+
+
+def test_redraw_without_a_profile_hides_column_4_on_a_2020() -> None:
+    """B13: the blank grid of a reset hides the 2020's missing slots too."""
+    device = dp_type()
+    state = _state(device_type=device.dp20)
+    run = make_key_grid_run()
+    key_grid_flow.redraw_keys(state, run.ports, None)
+    assert run.log[:3] == [
+        'keys.show_name_limit(DP20)',
+        'grid.place_keys(landscape=False)',
+        f'grid.hide_keys({DP20_HIDDEN})',
+    ]
+    assert state.keys_landscape is False
+
+
+def test_show_model_does_nothing_before_the_first_place() -> None:
+    """At startup no profile is shown and the onboard slots are not placed; a failed Connect keeps it so."""
+    device = dp_type()
+    state = _state(device_type=device.dp20)
+    run = make_key_grid_run()
+    key_grid_flow.show_model(state, run.ports)
+    assert run.log == []
+    assert state.keys_landscape is None
+
+
+@pytest.mark.parametrize('landscape', [False, True])
+def test_show_model_places_the_slots_again_for_the_new_model(landscape: bool) -> None:
+    """B13 with B6: after a failed Connect puts a model back, the slots follow it in the layout they had."""
+    device = dp_type()
+    state = _state(device_type=device.dp24)
+    state.keys_landscape = landscape
+    run = make_key_grid_run()
+    key_grid_flow.show_model(state, run.ports)
+    limit = 'LANDSCAPE' if landscape else 'PORTRAIT'
+    assert run.log == [f'keys.show_name_limit({limit})', f'grid.place_keys(landscape={landscape})']
+    state.device.device_type = device.dp20
+    run = make_key_grid_run()
+    key_grid_flow.show_model(state, run.ports)
+    assert run.log == [
+        'keys.show_name_limit(DP20)',
+        f'grid.place_keys(landscape={landscape})',
+        f'grid.hide_keys({DP20_HIDDEN})',
+    ]
+    assert state.keys_landscape is landscape
 
 
 def test_redraw_draws_every_slot_of_the_profile() -> None:
@@ -291,20 +353,52 @@ def _box(left: int) -> SlotBox:
     return SlotBox(left=left, right=left + 10, top=0, bottom=10)
 
 
+ALL = range(SLOT_COUNT)
+
+
 def test_find_slot_needs_the_point_strictly_inside() -> None:
     boxes = [_box(0), _box(20)]
-    assert key_grid_flow.find_slot(boxes, 5, 5) == 0
-    assert key_grid_flow.find_slot(boxes, 25, 5) == 1
-    assert key_grid_flow.find_slot(boxes, 20, 5) is None
-    assert key_grid_flow.find_slot(boxes, 15, 5) is None
-    assert key_grid_flow.find_slot(boxes, 5, 10) is None
-    assert key_grid_flow.find_slot([], 5, 5) is None
+    assert key_grid_flow.find_slot(boxes, 5, 5, ALL) == 0
+    assert key_grid_flow.find_slot(boxes, 25, 5, ALL) == 1
+    assert key_grid_flow.find_slot(boxes, 20, 5, ALL) is None
+    assert key_grid_flow.find_slot(boxes, 15, 5, ALL) is None
+    assert key_grid_flow.find_slot(boxes, 5, 10, ALL) is None
+    assert key_grid_flow.find_slot([], 5, 5, ALL) is None
 
 
 def test_find_slot_takes_the_first_match_and_stops_measuring() -> None:
     run = make_key_grid_run(boxes=[_box(0), _box(0), _box(0)])
-    assert key_grid_flow.find_slot(run.ports.grid.slot_boxes(), 5, 5) == 0
+    assert key_grid_flow.find_slot(run.ports.grid.slot_boxes(), 5, 5, ALL) == 0
     assert run.log == ['grid.measure(0)']
+
+
+def test_find_slot_skips_a_slot_that_is_not_visible() -> None:
+    """B13 (fixed in step 7.11): a hidden slot keeps its last area in Tk, so it must not be hit."""
+    boxes = [_box(0), _box(0), _box(0)]
+    assert key_grid_flow.find_slot(boxes, 5, 5, {2}) == 2
+    assert key_grid_flow.find_slot(boxes, 5, 5, set()) is None
+
+
+def test_drag_on_a_2020_does_not_drop_on_column_4() -> None:
+    """B13 (fixed in step 7.11): before, a key dragged onto Pro column 4 of a 2020 profile was lost on Save."""
+    device = dp_type()
+    boxes = [SlotBox(0, 0, 0, 0)] * 3 + [_box(0)]
+    state = _state(_profile(s0=_key()), device_type=device.dp20)
+    run = make_key_grid_run(boxes=boxes)
+    key_grid_flow.start_drag(state, run.ports, 0, 5, 5)
+    assert state.drag == DragState(source=0, destination=None)
+    assert not [entry for entry in run.log if entry.startswith('grid.mark_target')]
+
+
+@pytest.mark.parametrize('slot', [ROTARY_SLOT, EXPANSION_SLOT])
+def test_drag_on_a_2020_does_not_drop_on_the_hidden_frames(slot: int) -> None:
+    """B13: the encoder and expansion slots sit in frames a 2020 hides."""
+    device = dp_type()
+    boxes = [SlotBox(0, 0, 0, 0)] * slot + [_box(0)]
+    state = _state(_profile(s0=_key()), device_type=device.dp20)
+    run = make_key_grid_run(boxes=boxes)
+    key_grid_flow.start_drag(state, run.ports, 0, 5, 5)
+    assert state.drag == DragState(source=0, destination=None)
 
 
 def test_drag_without_a_profile_does_nothing() -> None:

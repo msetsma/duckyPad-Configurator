@@ -51,6 +51,9 @@ class FakeGridView:
     def place_keys(self, *, landscape: bool) -> None:
         self.log.append(_call('grid.place_keys', landscape=landscape))
 
+    def hide_keys(self, slots: Sequence[int]) -> None:
+        self.log.append(_call('grid.hide_keys', tuple(slots)))
+
     def draw(self, slot: int, *, text: str, background: str, foreground: str | None = None) -> None:
         self.log.append(_call('grid.draw', slot, text, background, foreground))
 

@@ -242,6 +242,17 @@ def _loaded(g: Namespace) -> Observed:
     }
 
 
+def _panels(g: Namespace) -> Observed:
+    """B13 (step 7.11): which onboard slots are out of the grid, and which frames show (a stand-in on a 2020)."""
+    grid = app_of(g).key_grid
+    return {
+        'hidden_keys': [slot for slot, item in enumerate(grid.slots[:20]) if item.winfo_manager() != 'place'],
+        'encoders_shown': grid.onboard.encoders.winfo_manager() == 'place',
+        'expansion_shown': grid.expansion.frame.winfo_manager() == 'place',
+        'expansion_tease_shown': grid.expansion.tease.winfo_manager() == 'place',
+    }
+
+
 def _info(g: Namespace, model: str) -> dict[str, object]:
     """A scan result as ``hid_op.scan_duckypads`` reports it, for the stand-in device."""
     return {
@@ -304,6 +315,7 @@ def step_connect_local_folder(ctx: Context) -> Observed:
         'dp20_key_name_limit': limit_text == ctx.g['ui_key_config'].KEY_NAME_LIMIT_DP20,
         'dialog_args': dialog_args,
         'selected_rows': _selected_rows(ctx.g),
+        **_panels(ctx.g),
     }
 
 
@@ -314,7 +326,22 @@ def step_connect_dp20(ctx: Context) -> Observed:
     finally:
         ctx.g['hid_op'].scan_duckypads = _no_device_scan
     is_dump = Path(state_of(ctx.g).root_path) == Path(ctx.g['hid_dump_path'])
-    return {**_loaded(ctx.g), 'root_is_hid_dump': is_dump, 'selected_rows': _selected_rows(ctx.g)}
+    return {**_loaded(ctx.g), 'root_is_hid_dump': is_dump, 'selected_rows': _selected_rows(ctx.g), **_panels(ctx.g)}
+
+
+def step_connect_pro_storage_timeout(ctx: Context) -> Observed:
+    """From the 2020 tree, a Pro whose drive never shows up: B6 puts the 2020 back, and B13 its look with it."""
+    g = ctx.g
+    real_msc_drive = g['put_duckypad_in_msc_mode_and_get_drive_path']
+    g['hid_op'].scan_duckypads = lambda: [_info(g, 'DP_MODEL_DUCKYPAD_PRO')]
+    g['put_duckypad_in_msc_mode_and_get_drive_path'] = lambda dp_info_dict: None
+    try:
+        g['connect_button_click']()
+    finally:
+        g['hid_op'].scan_duckypads = _no_device_scan
+        g['put_duckypad_in_msc_mode_and_get_drive_path'] = real_msc_drive
+    limit_text = app_of(g).key_config.limit_label.cget('text')
+    return {**_loaded(g), 'dp20_key_name_limit': limit_text == g['ui_key_config'].KEY_NAME_LIMIT_DP20, **_panels(g)}
 
 
 def step_connect_pro(ctx: Context) -> Observed:
@@ -325,11 +352,27 @@ def step_connect_pro(ctx: Context) -> Observed:
     finally:
         ctx.g['hid_op'].scan_duckypads = _no_device_scan
         ctx.g['hid_op'].get_duckypad_drive = _no_drive
-    return {
-        **_loaded(ctx.g),
-        'encoders_shown': app_of(ctx.g).key_grid.onboard.encoders.winfo_manager() == 'place',
-        'selected_rows': _selected_rows(ctx.g),
-    }
+    return {**_loaded(ctx.g), 'selected_rows': _selected_rows(ctx.g), **_panels(ctx.g)}
+
+
+def step_connect_dp20_dump_fails(ctx: Context) -> Observed:
+    """From the Pro tree, a 2020 whose SD dump fails: B6 puts the Pro back, and B13 its column 4 with it.
+
+    The 2020 attempt hid column 4 (``hide_relf``) and the restore keeps the reset grid, so only
+    ``show_relf`` places the slots again. The Pro is then connected again for the steps after this one.
+    """
+    g = ctx.g
+    real_dumpsd = g['dp20_dumpsd']
+    g['hid_op'].scan_duckypads = lambda: [_info(g, 'DP_MODEL_OG_DUCKYPAD')]
+    g['dp20_dumpsd'] = SimpleNamespace(dump_sd=lambda *args: False)
+    try:
+        g['connect_button_click']()
+    finally:
+        g['hid_op'].scan_duckypads = _no_device_scan
+        g['dp20_dumpsd'] = real_dumpsd
+    observed = {**_device(g), 'profiles': profile_names(g), **_panels(g)}
+    step_connect_pro(ctx)
+    return observed
 
 
 # ---------------------------------------------------------------- steps: header, export, import
@@ -460,7 +503,9 @@ STEPS: tuple[tuple[str, Step], ...] = (
     ('connect_device_error', step_connect_device_error),
     ('connect_local_folder', step_connect_local_folder),
     ('connect_dp20', step_connect_dp20),
+    ('connect_pro_storage_timeout', step_connect_pro_storage_timeout),
     ('connect_pro', step_connect_pro),
+    ('connect_dp20_dump_fails', step_connect_dp20_dump_fails),
     ('profile_list_edits', step_profile_list_edits),
     ('profile_settings', step_profile_settings),
     ('profile_toggles', step_profile_toggles),
