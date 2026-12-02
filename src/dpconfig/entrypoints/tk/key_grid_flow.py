@@ -5,7 +5,7 @@ slots, a key click, Rotate, dragging a key, the expansion pages, the profile
 refresh, a profile pick and the reset after Connect. Each function takes the
 GUI state (``app_state.AppState``) and one ``ui_ports.KeyGridPorts``
 record; the GUI builds that record on every call
-(``duckypad_config.key_grid_ports``) and tests pass fakes.
+(``tk_gui.key_grid_ports``) and tests pass fakes.
 
 Slots are numbered in ``ui_layout.SLOT_ORDER`` (0-19 onboard, 20-25 rotary
 encoder, 26-35 spare, 36-67 expansion), the order of the GUI's

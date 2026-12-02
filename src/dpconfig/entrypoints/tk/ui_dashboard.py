@@ -3,7 +3,7 @@
 Moved from ``duckypad_config.py`` with its behaviour unchanged: the same
 widgets, created in the same order with the same options and places, and the
 same ``root.update()`` after the Dashboard frame is placed. The buttons call
-what ``duckypad_config`` passes in ``DashboardCallbacks``. The status line
+what ``tk_gui`` passes in ``DashboardCallbacks``. The status line
 under the Connect button is a ``StringVar``; ``TkStatusLine`` is the
 ``ui_ports.StatusLine`` over it, and ``TkUpdateLabel`` the
 ``ui_ports.UpdateLabelView`` over an update label. Nothing here builds a

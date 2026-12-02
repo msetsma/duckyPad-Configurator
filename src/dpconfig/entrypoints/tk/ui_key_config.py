@@ -6,7 +6,7 @@ same three ``root.update()`` calls (after the frame is placed, after the
 key-name limit label is placed, after the colour swatch is bound). The frame
 sits right of the Profiles frame, measured from it after the frame is made, as
 before. The name box, the button, the boxes and the swatch call what
-``duckypad_config`` passes in ``KeyConfigCallbacks``; the logic lives in the
+``tk_gui`` passes in ``KeyConfigCallbacks``; the logic lives in the
 Tk-free ``key_config_flow``. ``TkKeyConfigView`` is the
 ``ui_ports.KeyConfigView`` over the built frame and ``TkColorPicker`` the
 ``ui_ports.ColorPicker`` over the ``askcolor`` the GUI looks up per call.
@@ -18,7 +18,7 @@ Checkbutton, in the old order: custom colour, abort, no repeat. The record
 holds every variable, because a ``Variable`` that is garbage collected unsets
 its Tcl variable.
 
-The name box starts disabled. ``duckypad_config`` enables it in
+The name box starts disabled. ``tk_gui`` enables it in
 ``key_button_click`` and disables it in ``ui_reset``, on a profile change and
 on an expansion page change; this module does neither.
 """

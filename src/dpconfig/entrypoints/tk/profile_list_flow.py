@@ -3,7 +3,7 @@
 Moved from the button and checkbox handlers in ``duckypad_config.py`` with
 their behaviour unchanged. Each function takes the GUI state
 (``app_state.AppState``) and one ``ui_ports.ProfileListPorts`` record; the GUI
-builds that record on every click (``duckypad_config.profile_list_ports``) and
+builds that record on every click (``tk_gui.profile_list_ports``) and
 tests pass fakes.
 
 The flow changes ``state.session.profiles`` and its ``dp_profile`` objects in place:

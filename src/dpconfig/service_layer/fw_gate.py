@@ -3,7 +3,7 @@
 Moved from ``duckypad_config.py`` with its behaviour unchanged. Step 7.3 put the
 supported window and the verdict in ``fw_window``; the dialogs, the routing to
 the update pages and the label live here, over ``ui_ports.FwGatePorts``, which
-the GUI (``duckypad_config.fw_gate_ports``) builds per call. The GUI keeps
+the GUI (``tk_gui.fw_gate_ports``) builds per call. The GUI keeps
 ``dpp_is_fw_compatible`` as the callable Connect gets as ``fw_compatible``.
 """
 

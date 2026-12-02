@@ -1,6 +1,6 @@
 """Characterization of the GUI compile paths beyond single scripts.
 
-Covers what only shows up in how `duckypad_config.py` drives the compiler:
+Covers what only shows up in how the GUI drives the compiler:
 per-key flags, the per-compile import dict copy (B2, fixed), the phantom release
 script (B48), stale error lines (B28), empty headers and the header editor.
 Goldens live in tests/fixtures/compiler/save_path/.

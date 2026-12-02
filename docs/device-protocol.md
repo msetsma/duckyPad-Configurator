@@ -25,7 +25,7 @@ Paths are under `src/`. Firmware is not in this repo. Device-side semantics were
 | `dpconfig/service_layer/fw_gate.py` | (in `dpconfig/service_layer/` since step L4a) (step 7.7) The firmware gate `is_dp_fw_valid` and its dialogs, over `ui_ports.FwGatePorts`; the window itself is `fw_window.FW_WINDOWS` |
 | `dpconfig/entrypoints/tk/ui_dialogs.py` | (in `dpconfig/entrypoints/tk/` since step L5a) (step 7.8) Device picker `pick_duckypad`; the MSC wait `msc_drive_path` over a frozen `MscWait` |
 | `dpconfig/service_layer/save_flow.py` | (in `dpconfig/service_layer/` since step L4a) (step 7.7) Save: backup tree, `_ready_target` (B18), plan, confirmations, device backup, sync, eject and reboot |
-| `duckypad_config.py` | The GUI wrappers that build the ports (`connect_ports`, `save_ports`, `msc_wait`). At `e8d5d58` it held the Connect flow (544-598), the MSC wait (440-467) and Save (1029-1051) itself |
+| `tk_gui` | The GUI wrappers that build the ports (`connect_ports`, `save_ports`, `msc_wait`). At `e8d5d58` it held the Connect flow (544-598), the MSC wait (440-467) and Save (1029-1051) itself |
 
 Which transport is used for what:
 
@@ -68,8 +68,8 @@ History: at `e8d5d58` the enumeration was `hid_common.py:5-25`, the info query 3
 
 ### 2.1 After the scan (`connect_flow.connect_button_click`, `connect_flow._connect_and_load`; at `e8d5d58` `duckypad_config.py:544-598`)
 
-- 0 devices: "duckyPad not found!" dialog, then optional local-folder picker. Several devices: a picker list (`ui_dialogs.pick_duckypad`, behind the GUI wrapper `duckypad_config.ask_user_to_select_a_duckypad`; was `duckypad_config.py:477-509` at `e8d5d58`). A scan that returns `None` shows the per-platform dialog of `connect_prompts` (B17).
-- Firmware gate `fw_gate.is_dp_fw_valid` (Tk-free since step 7.7, over `ui_ports.FwGatePorts`; Connect reaches it through `duckypad_config.dpp_is_fw_compatible`): Pro and 2020 both need `3.0.0 <= fw <= 3.10.0`. Since step 7.3 the window and the pure check live in `fw_window` (`FW_WINDOWS`, `check`, `FwStatus`; before that `MIN_/MAX_*_FIRMWARE_VERSION` and `FW_*` in `duckypad_config.py`); `is_dp_fw_valid` keeps the too-old / too-new dialogs. An unknown model returns `FwStatus.UNKNOWN` without a dialog, which also aborts the connect.
+- 0 devices: "duckyPad not found!" dialog, then optional local-folder picker. Several devices: a picker list (`ui_dialogs.pick_duckypad`, behind the GUI wrapper `tk_gui.ask_user_to_select_a_duckypad`; was `duckypad_config.py:477-509` at `e8d5d58`). A scan that returns `None` shows the per-platform dialog of `connect_prompts` (B17).
+- Firmware gate `fw_gate.is_dp_fw_valid` (Tk-free since step 7.7, over `ui_ports.FwGatePorts`; Connect reaches it through `tk_gui.dpp_is_fw_compatible`): Pro and 2020 both need `3.0.0 <= fw <= 3.10.0`. Since step 7.3 the window and the pure check live in `fw_window` (`FW_WINDOWS`, `check`, `FwStatus`; before that `MIN_/MAX_*_FIRMWARE_VERSION` and `FW_*` in `duckypad_config.py`); `is_dp_fw_valid` keeps the too-old / too-new dialogs. An unknown model returns `FwStatus.UNKNOWN` without a dialog, which also aborts the connect.
 - `hid_common.duckypad_sync_rtc(hid_path)`, a 0.1 s sleep, then branch on `dp_model`: 24 -> MSC (§6, `connect_flow._load_pro`), 20 -> HID dump (§5, `connect_flow._load_dp20`).
 
 `device_model.DuckyPadDevice` state (was `hid_common.dp_type`, `hid_common.py:113-123` at `e8d5d58`; same fields), held in `APP_STATE.session.device` (was the global `THIS_DUCKYPAD` before step 7.5a):
@@ -206,7 +206,7 @@ sequenceDiagram
 
 ## 6. Pro mass-storage mode (`ui_dialogs.msc_drive_path`, `hid_op`; at `e8d5d58` `duckypad_config.py:440-467`, `hid_op.py:14-72`)
 
-Connect (`connect_flow._load_pro`) and Save (`save_flow._ready_target`) reach the wait through the GUI wrapper `duckypad_config.put_duckypad_in_msc_mode_and_get_drive_path`, which passes the frozen `ui_dialogs.MscWait` that `duckypad_config.msc_wait` builds per call (mount point, timeout, drive lookup, reset, status line, Tk pump, sleep and clock).
+Connect (`connect_flow._load_pro`) and Save (`save_flow._ready_target`) reach the wait through the GUI wrapper `tk_gui.put_duckypad_in_msc_mode_and_get_drive_path`, which passes the frozen `ui_dialogs.MscWait` that `tk_gui.msc_wait` builds per call (mount point, timeout, drive lookup, reset, status line, Tk pump, sleep and clock).
 
 1. Volume label (`ui_dialogs.msc_disk_label`): `DUCKYPAD_MS_MOUNTPOINT` (`app_config.ENV_MSC_MOUNTPOINT`) if set, else `f"DP{hid_msg[6]}_{hid_msg[9]:02X}{hid_msg[10]:02X}"`, i.e. model plus the low 16 bits of the serial, e.g. `DP24_1A2B`.
 2. `hid_op.get_duckypad_drive(label)`. If already mounted, use it.

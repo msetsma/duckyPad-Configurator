@@ -1,7 +1,7 @@
 """The GUI wires its real device, sync and widget callables into every port (step 7.7).
 
 ``connect_flow``, ``save_flow`` and ``fw_gate`` are tested over fakes, so only
-``duckypad_config.connect_ports`` / ``save_ports`` / ``fw_gate_ports`` decide
+``tk_gui.connect_ports`` / ``save_ports`` / ``fw_gate_ports`` decide
 what a real Connect, Save or firmware check calls. ``port_wiring_runner.py``
 builds the real GUI in a subprocess and reports, per field, whether it is the
 real callable or path; a swapped field (for example a no-op eject, or the

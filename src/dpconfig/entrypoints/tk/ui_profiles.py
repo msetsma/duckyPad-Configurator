@@ -4,7 +4,7 @@ Moved from ``duckypad_config.py`` with its behaviour unchanged: the same
 widgets, created in the same order with the same options and places, and the
 same ``root.update()`` after the frame is placed (the New and Duplicate width
 is measured from the placed frame). The buttons, boxes and bindings call what
-``duckypad_config`` passes in ``ProfilesCallbacks``; the edits themselves live
+``tk_gui`` passes in ``ProfilesCallbacks``; the edits themselves live
 in the Tk-free ``profile_list_flow``. ``TkProfileListView`` is the
 ``ui_ports.ProfileListView`` over the built frame, and ``TkProfileDialogs`` the
 ``ui_ports.ProfileDialogs`` over the dialog functions the GUI looks up per

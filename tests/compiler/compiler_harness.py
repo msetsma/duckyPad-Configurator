@@ -1,6 +1,6 @@
 """Drive the duckyScript compiler exactly the way the GUI does, without Tk.
 
-The compile calls live outside `duckypad_config.py` (whose functions need the
+The compile calls live outside `tk_gui.py` (whose functions need the
 built window since step 7.10, and the whole UI at import before it). Its Save path now lives in `compile_service`, which these
 helpers call directly; the others copy the GUI's compiler call sequences line
 for line (as of commit e8d5d58):

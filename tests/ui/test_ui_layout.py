@@ -26,7 +26,7 @@ from dpconfig.entrypoints.tk import ui_layout
 
 
 SCALES = (0.75, 1, 1.25, 1.33, 1.5, 2)
-GUI_SOURCE = module_path('duckypad_config')
+GUI_SOURCE = module_path('tk_gui')
 
 PlaceArgs = tuple[int, int, int | None, int | None]
 CaptionArgs = tuple[str, PlaceArgs]
@@ -194,7 +194,7 @@ def _resource_links() -> dict[str, str]:
             for key, value in zip(node.value.keys, node.value.values, strict=True)
             if isinstance(key, ast.Constant) and isinstance(key.value, str) and isinstance(value, ast.Name)
         }
-    pytest.fail('RESOURCE_LINKS not found in duckypad_config.py')
+    pytest.fail('RESOURCE_LINKS not found in tk_gui.py')
 
 
 @pytest.mark.parametrize('scale', SCALES)

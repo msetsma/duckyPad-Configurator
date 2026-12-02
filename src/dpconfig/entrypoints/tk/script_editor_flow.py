@@ -4,7 +4,7 @@ Moved from the script-box and radio handlers and ``check_syntax`` in
 ``duckypad_config.py`` with their behaviour unchanged. Each function takes the
 GUI state (``app_state.AppState``) and one ``ui_ports.ScriptEditorPorts``
 record; the GUI builds that record on every call
-(``duckypad_config.script_editor_ports``) and tests pass fakes.
+(``tk_gui.script_editor_ports``) and tests pass fakes.
 
 The flow changes the selected ``dp_key`` in place (``Session`` is the mutable
 session model, as in ``profile_list_flow``). The ``EditorState`` and
