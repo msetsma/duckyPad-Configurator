@@ -6,39 +6,21 @@ deleting the content found there. Now a link is removed as a link.
 """
 
 import os
-import subprocess
-import sys
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from link_support import LINK_IDS, LINK_MAKERS, MakeLink
 
 from dpconfig.adapters import sync_exec, sync_scan
 from dpconfig.domain.domain_errors import SyncDeleteError
 from dpconfig.domain.file_op import DpFileOp
 
 
-MakeLink = Callable[[Path, Path], None]
 OUTSIDE_TREE = ['inner', 'inner/deep.txt', 'key1.txt']
 
 
-def _make_symlink(link: Path, target: Path) -> None:
-    try:
-        link.symlink_to(target, target_is_directory=True)
-    except OSError as e:
-        pytest.skip(f'the OS refuses to create a symlink: {e}')
-
-
-def _make_junction(link: Path, target: Path) -> None:
-    """Create a junction with ``mklink /J``, which needs no admin rights."""
-    if sys.platform != 'win32':
-        pytest.skip('junctions exist only on Windows')
-    command = ['cmd', '/c', 'mklink', '/J', str(link), str(target)]
-    subprocess.run(command, check=True, capture_output=True)
-    assert link.is_junction()
-
-
-@pytest.fixture(params=[_make_symlink, _make_junction], ids=['symlink', 'junction'])
+@pytest.fixture(params=LINK_MAKERS, ids=LINK_IDS)
 def make_link(request: pytest.FixtureRequest) -> MakeLink:
     return request.param
 

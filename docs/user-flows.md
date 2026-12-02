@@ -184,7 +184,7 @@ Other editor details not covered above:
 
 ## 6. Save (`save_flow.save_click` and its helpers; called by the GUI wrapper `tk_gui.save_click` with the ports `tk_gui.save_ports` builds per click)
 
-The guardrail order in `save_flow.save_click` / `save_flow._sync_to_target`: dropped keys (B69) -> compile and write the new backup -> once-per-load notice -> `_ready_target` (B18) -> plan the sync -> profile-delete question -> stale key files question -> device backup -> apply the sync -> eject/reboot or reboot/mirror refresh -> "Done!".
+The guardrail order in `save_flow.save_click` / `save_flow._sync_to_target`: linked profile folders (B108) -> dropped keys (B69) -> compile and write the new backup -> once-per-load notice -> `_ready_target` (B18) -> plan the sync -> profile-delete question -> stale key files question -> device backup -> apply the sync -> eject/reboot or reboot/mirror refresh -> "Done!".
 
 ```mermaid
 sequenceDiagram
@@ -196,6 +196,10 @@ sequenceDiagram
     participant HO as hid_op
     participant DP as duckyPad / folder
     U->>C: Save
+    opt a profile folder of the target is a symlink or junction, or the check fails (B108)
+        C->>U: showerror (linked_profiles_text), status "Save cancelled"
+        Note over C: return, nothing written (no backup either)
+    end
     opt target not a Pro and a key sits in a slot a 2020 has no number for (B69)
         C->>U: askyesno "Keys a duckyPad 2020 does not have" (dropped_keys text)
         Note over C: No: return, nothing written (no backup either)

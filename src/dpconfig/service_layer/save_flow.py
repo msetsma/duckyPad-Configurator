@@ -6,7 +6,8 @@ session state (``session.Session``) and the ports (``ui_ports.SavePorts``);
 the GUI's ``save_click``, ``import_profile_click`` and ``export_profile_click``
 build the ports per click.
 
-Save's order (B4 and the data-loss guardrails): ask before it leaves out keys
+Save's order (B4 and the data-loss guardrails): refuse a target with a linked
+profile folder (B108), ask before it leaves out keys
 a duckyPad 2020 has no slot for (B69; No cancels), write the new backup, show the
 once-per-load notice, remount a gone Pro drive and use its path (B18 fixed;
 a gone target cancels Save), plan the sync, ask before it deletes profiles,
@@ -18,7 +19,7 @@ a ``SyncDeleteError``.
 """
 
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
@@ -55,7 +56,9 @@ __all__ = [
     'back_up_device',
     'confirm_dropped_keys',
     'confirm_profile_deletes',
+    'has_linked_profiles',
     'import_profile',
+    'linked_profiles_text',
     'make_backup_dir_name',
     'make_save_hooks',
     'save_click',
@@ -74,6 +77,9 @@ DRIVE_TIMEOUT_TEXT = (
 TARGET_GONE_TEXT = (
     "Can't find the save target:\n{path}\n\nNothing was written to it. Your edits are kept: "
     'press Connect (or select the folder again), then Save.'
+)
+LINK_CHECK_FAILED_TEXT = (
+    'Could not check the {target} before saving:\n\n{error}\n\nNothing was written. Your edits are kept.'
 )
 IMPORT_FULL_TEXT = f'A duckyPad holds at most {MAX_PROFILE_COUNT} profiles.\n\nRemove one, then import again.'
 IMPORT_CLASH_TEXT = (
@@ -136,6 +142,33 @@ def show_skipped_notice_once(state: Session, ports: SavePorts) -> None:
     notice = state.skipped_on_load.take_notice()
     if notice:
         ports.dialogs.showwarning(load_notice.NOTICE_TITLE, notice)
+
+
+def linked_profiles_text(names: Sequence[str], target: str) -> str:
+    """B108: why Save refuses the linked profile folders ``names`` (``target``: 'duckyPad' or 'folder')."""
+    head = 'These profile folders are links' if len(names) > 1 else 'This profile folder is a link'
+    listed = '\n'.join(profile_delete_confirm.listed_names(names))
+    return (
+        f'{head} (symlink or junction) to another place:\n{listed}\n\n'
+        'Saving would change or delete files there. Nothing was written. Your edits are kept.\n\n'
+        f'Replace each link in the {target} with a real folder, then Save again.'
+    )
+
+
+def has_linked_profiles(state: Session, ports: SavePorts) -> bool:
+    """B108: True (after a dialog) when Save must stop: a profile folder is a link, or the check itself failed."""
+    target = profile_delete_confirm.target_name(state.device)
+    try:
+        names = ports.deps.linked_profiles(state.root_path)
+    except OSError as e:
+        text = LINK_CHECK_FAILED_TEXT.format(target=target, error=e)
+    else:
+        if not names:
+            return False
+        text = linked_profiles_text(names, target)
+    ports.dialogs.showerror('Error', text)
+    ports.status.set('Save cancelled')
+    return True
 
 
 def confirm_dropped_keys(state: Session, ports: SavePorts) -> bool:
@@ -249,7 +282,7 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
 
 def save_click(state: Session, ports: SavePorts, steps: SaveSteps = DEFAULT_STEPS) -> None:
     """Save: write a new backup of the model, then make the target equal to it (see the module docstring)."""
-    if not confirm_dropped_keys(state, ports):
+    if has_linked_profiles(state, ports) or not confirm_dropped_keys(state, ports):
         return
     this_backup_path = str(Path(ports.deps.backup_path) / steps.backup_dir_name(state, ports))
     if steps.save_everything(state, ports, this_backup_path, state.device) is False:

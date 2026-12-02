@@ -12,7 +12,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from dpconfig.adapters import device_backup, profile_store, profile_transfer
+from dpconfig.adapters import device_backup, link_check, profile_store, profile_transfer
 from dpconfig.service_layer import file_sync, save_flow
 from dpconfig.service_layer.save_flow import SaveSteps
 from dpconfig.service_layer.session import Session
@@ -174,6 +174,7 @@ def make_save_run(
         msc_drive=lambda info: None,
         eject=record('eject'),
         sw_reset=record('reset'),
+        linked_profiles=link_check.linked_profile_dirs,
         plan_sync=file_sync.plan_sync,
         apply_sync=record('sync'),
         refresh_hid_mirror=record('mirror'),

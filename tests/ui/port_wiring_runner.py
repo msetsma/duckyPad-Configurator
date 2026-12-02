@@ -103,6 +103,7 @@ def _save(g: dict[str, Any]) -> Checks:
         'msc_drive': deps.msc_drive is g['put_duckypad_in_msc_mode_and_get_drive_path'],
         'eject': deps.eject is hid_op.eject_drive,
         'sw_reset': deps.sw_reset is hid_op.duckypad_hid_sw_reset,
+        'linked_profiles': deps.linked_profiles is sys.modules['dpconfig.adapters.link_check'].linked_profile_dirs,
         'plan_sync': deps.plan_sync is file_sync.plan_sync,
         'apply_sync': deps.apply_sync is file_sync.apply_sync,
         'refresh_hid_mirror': deps.refresh_hid_mirror.func is file_sync.refresh_hid_mirror
