@@ -109,7 +109,7 @@ The loader builds each key with `profile_reader._key_from_config`. `dp_profile` 
 | 26-35 | 27-36 | Spare GPIO, unused (UI creates padding labels, never shown) | `ONBOARD_SPARE_GPIO_COUNT=10` |
 | 36-67 | 37-68 | Expansion modules 1-4 x channels 1-8 | `EXP_BUTTON_START=36`, `MAX_EXPANSION_MODULE_COUNT=4`, `CHANNELS_PER_EXPANSION_MODULE=8` |
 
-B37 (open): the module docstring of `dp_constants` says "36 to 65"; that is stale. `dp_constants.is_expansion_button` tests `<= 36 + 32` (68), one past the end; harmless, because no caller passes 68. Both were in `shared.py:84-104` at `e8d5d58`.
+`dp_constants.is_expansion_button` is true for 36 to 67. Before the B37 fix it also took 68, one past the end.
 
 The UI's slot list (`ui_key_grid.KeyGrid.slots`, built by `ui_key_grid.join_key_grid` in `ui_layout.SLOT_ORDER`) is in the same order, so its list position equals the slot. At `e8d5d58` this was `key_button_list`, appended at `duckypad_config.py:1548-1554`, 1598-1655 and 2112-2119.
 

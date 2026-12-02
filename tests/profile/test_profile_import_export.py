@@ -43,7 +43,7 @@ def _export(tree: str, tmp_path: Path) -> dict[str, object]:
         imported[name] = model_snapshot([profile], make_setting(), import_dir)
     return {
         'zips': zips,
-        # B43
+        # The export saves every profile here and re-points profile.path (B43, kept).
         'temp_dir': tree_snapshot(Path(job.temp_dir_path)),
         'model_after_export': model_snapshot(profiles, setting, Path(job.temp_dir_path)),
         'imported': imported,

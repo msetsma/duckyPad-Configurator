@@ -375,11 +375,11 @@ class KeyConfigView(Protocol):
         ...
 
     def allow_abort_value(self) -> int:
-        """The "Press Any Key to Abort" box's variable: 1 when checked, 0 if not (stored on the key as is)."""
+        """The "Press Any Key to Abort" box's variable: 1 when checked, 0 if not."""
         ...
 
     def dont_repeat_value(self) -> int:
-        """The "Disable Auto-Repeat" box's variable: 1 when checked, 0 if not (stored on the key as is)."""
+        """The "Disable Auto-Repeat" box's variable: 1 when checked, 0 if not."""
         ...
 
 

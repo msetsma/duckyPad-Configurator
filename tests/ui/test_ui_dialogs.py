@@ -170,8 +170,8 @@ def test_export_picker_closed_exports_nothing(tk_root: tkinter.Tk) -> None:
 
 
 @pytest.mark.gui
-def test_b43_cancelled_folder_then_select_again_exports_duplicates(tk_root: tkinter.Tk) -> None:
-    """B43 (kept): the rows are added before the folder dialog, and a cancel keeps them."""
+def test_export_after_a_cancelled_folder_exports_only_the_rows_selected_now(tk_root: tkinter.Tk) -> None:
+    """B43 (fixed): a cancelled folder dialog kept its rows, so the next Select exported them too."""
     recorder = ExportRecorder(folders=['', 'C:/out'])
     open_after_cancel: list[bool] = []
 
@@ -179,9 +179,11 @@ def test_b43_cancelled_folder_then_select_again_exports_duplicates(tk_root: tkin
         _listbox(window).selection_set(1)
         _select_button(window).invoke()
         open_after_cancel.append(bool(window.winfo_exists()))
+        _listbox(window).selection_clear(1)
+        _listbox(window).selection_set(2)
         _select_button(window).invoke()
 
     with driving(tk_root, act):
         pick_profiles_to_export(tk_root, NAMES, 1.0, recorder.ask_dir, recorder.export)
     assert open_after_cancel == [True]
-    assert recorder.exports == [([1, 1], 'C:/out')]
+    assert recorder.exports == [([2], 'C:/out')]

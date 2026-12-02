@@ -4,8 +4,8 @@ The bodies were moved 1:1 from ``duckypad_config.py``; these tests pin each
 handler's guards, the one-time notice and its text, what an edit stores (B48),
 the On Release colour rule, the order of reads and draws, and the live check's
 memo, highlight and label. The syntax check compiles for real. ``handler_runner``
-runs the same functions in the real GUI. Two ``# B67`` tests pin that the tab
-handlers still raise without a selected profile or key.
+runs the same functions in the real GUI. The tab handlers do nothing without a
+selected profile or key (B67, fixed).
 """
 
 import subprocess
@@ -71,22 +71,25 @@ def test_guarded_handlers_do_nothing_without_a_key(flow: Flow) -> None:
 @pytest.mark.parametrize(
     'flow', [script_editor_flow.show_press_script, script_editor_flow.show_release_script], ids=['press', 'release']
 )
-def test_b67_tabs_raise_index_error_without_a_profile(flow: Flow) -> None:
+def test_tabs_do_nothing_without_a_profile(flow: Flow) -> None:
+    """B67 (fixed): this raised ``IndexError``."""
     run = make_script_editor_run(selected=())
-    with pytest.raises(IndexError):
-        flow(_state(_key('STRING a')), run.ports)
+    state = _state(_key('STRING a'))
+    flow(state, run.ports)
     assert run.log == ['selection']
+    assert (run.notices, state.notices) == ([], Notices())
 
 
 @pytest.mark.parametrize(
     'flow', [script_editor_flow.show_press_script, script_editor_flow.show_release_script], ids=['press', 'release']
 )
-def test_b67_tabs_raise_type_error_without_a_key(flow: Flow) -> None:
+def test_tabs_do_nothing_without_a_key(flow: Flow) -> None:
+    """B67 (fixed): this raised ``TypeError``."""
     state = _state(_key('STRING a'))
     state.selected_key = None
     run = make_script_editor_run()
-    with pytest.raises(TypeError, match='no key is selected'):
-        flow(state, run.ports)
+    flow(state, run.ports)
+    assert run.log == ['selection']
     assert run.notices == []
     assert state.notices == Notices()
 
@@ -118,7 +121,7 @@ def test_store_edit_on_press_stores_the_box_with_tks_line_break(box: str, stored
     script_editor_flow.store_edit(state, run.ports)
     assert (key.script, key.script_on_release) == (stored, 'kept')
     assert state.editor == EditorState(last_edit=7.5, last_listing=old_listing)
-    assert run.log == ['selection', 'clock', 'selection', 'mark_release_tab(True)', 'text', 'on_release']
+    assert run.log == ['selection', 'clock', 'selection', 'text', 'on_release', 'mark_release_tab(True)']
 
 
 @pytest.mark.parametrize(
@@ -134,15 +137,21 @@ def test_store_edit_on_release_stores_blank_as_empty_b48(box: str, stored: str) 
     assert (key.script, key.script_on_release) == ('press', stored)
 
 
-@pytest.mark.parametrize(
-    ('release_before', 'marked'), [('', False), ('x', False), ('\n', False), ('ab', True), ('\n\n', True)]
-)
-def test_store_edit_marks_on_release_from_the_script_stored_before(release_before: str, marked: bool) -> None:
-    key = _key('press', release_before)
-    run = make_script_editor_run(text='', release_tab=True)
-    script_editor_flow.store_edit(_state(key), run.ports)
-    assert run.log[3] == f'mark_release_tab({marked})'
-    assert key.script_on_release == ''
+@pytest.mark.parametrize('release_before', ['', 'STRING old'])
+@pytest.mark.parametrize(('box', 'marked'), [('', False), (' \t\n', False), ('x', True), ('STRING hi', True)])
+def test_store_edit_marks_on_release_from_the_text_just_stored(release_before: str, box: str, marked: bool) -> None:
+    """B86 (fixed): the colour came from the release script stored before the edit, so it lagged one edit."""
+    run = make_script_editor_run(text=box, release_tab=True)
+    script_editor_flow.store_edit(_state(_key('press', release_before)), run.ports)
+    assert run.log[-1] == f'mark_release_tab({marked})'
+
+
+@pytest.mark.parametrize(('release', 'marked'), [('', False), ('\n\n', False), ('x', True)])
+def test_a_press_edit_marks_on_release_from_the_release_script(release: str, marked: bool) -> None:
+    """B86 (fixed): a blank release script (B48) does not mark the tab, a one-character one does."""
+    run = make_script_editor_run(text='STRING hi')
+    script_editor_flow.store_edit(_state(_key('press', release)), run.ports)
+    assert run.log[-1] == f'mark_release_tab({marked})'
 
 
 def test_press_tab_shows_the_trimmed_press_script() -> None:

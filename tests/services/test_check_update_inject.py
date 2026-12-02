@@ -1,6 +1,6 @@
 """The update checks with an injected HTTP GET (step 6): UpdateStatus, timeout, errors.
 
-The GUI compares the result with 0 and 1, so ``UpdateStatus`` must stay an int.
+``update_label`` compares the result with the ``UpdateStatus`` members; their int values are pinned here.
 """
 
 import json

@@ -1,7 +1,7 @@
 """App and firmware update checks against the GitHub API, without Tk.
 
-Each check returns an ``UpdateStatus``: an ``IntEnum`` the GUI compares with 0
-and 1. Any network or payload error reports ``UNKNOWN`` instead of raising. The
+Each check returns an ``UpdateStatus``, which ``update_label`` turns into the
+label. Any network or payload error reports ``UNKNOWN`` instead of raising. The
 HTTP GET is a parameter (``http_fetch.HttpGet``); the default is
 ``http_fetch.urllib_get``, which every check calls with ``UPDATE_CHECK_TIMEOUT_S``.
 """
@@ -43,7 +43,7 @@ _CHECK_ERRORS = (NetworkError, ValueError, LookupError, TypeError, AttributeErro
 
 
 class UpdateStatus(IntEnum):
-    """Result of an update check; the values are the ints the GUI compares with."""
+    """Result of an update check; ``update_label`` compares with these members."""
 
     NO_UPDATE = 0
     UPDATE_AVAILABLE = 1

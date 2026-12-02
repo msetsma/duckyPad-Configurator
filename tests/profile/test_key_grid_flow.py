@@ -284,12 +284,14 @@ def test_click_on_a_key_with_a_colour_makes_it_the_last_colour() -> None:
     assert "keys.show_options(custom_color=True, color='#ff0000', allow_abort=False, dont_repeat=False)" in run.log
 
 
-def test_a_one_character_release_script_does_not_mark_the_tab() -> None:
+@pytest.mark.parametrize(('release', 'marked'), [('', False), ('\n', False), (' \n\n', False), ('x', True)])
+def test_a_click_marks_the_release_tab_unless_the_release_script_is_blank(release: str, marked: bool) -> None:
+    """B86 (fixed): the same rule as an edit; the old test was ``len > 1``."""
     key = _key()
-    key.script_on_release = '\n'
+    key.script_on_release = release
     run = make_key_grid_run()
     key_grid_flow.click_key(_state(_profile(s0=key)), run.ports, 0)
-    assert 'scripts.mark_release_tab(has_script=False)' in run.log
+    assert f'scripts.mark_release_tab(has_script={marked})' in run.log
 
 
 @pytest.mark.parametrize(
@@ -509,10 +511,11 @@ def test_page_buttons_wrap(start: int, step: object, page: int) -> None:
     assert run.log[0] == f"grid.show_module('Module {page + 1}')"
 
 
-def test_refresh_without_a_selection_shows_the_names_only() -> None:
+def test_refresh_without_a_selection_shows_the_names_and_hides_the_scripts() -> None:
+    """B67 (fixed): with no profile selected (the last row removed), the Scripts frame stayed too."""
     run = make_key_grid_run(selected=())
     key_grid_flow.refresh_profile(_state(_profile('A'), _profile('B')), run.ports)
-    assert run.log == ["profiles.show_names([' A', ' B'])", 'profiles.selection()']
+    assert run.log == ["profiles.show_names([' A', ' B'])", 'scripts.hide_scripts()', 'profiles.selection()']
 
 
 def test_refresh_shows_the_selected_profile_and_clears_the_key() -> None:
@@ -527,15 +530,16 @@ def test_refresh_shows_the_selected_profile_and_clears_the_key() -> None:
     key_grid_flow.refresh_profile(state, run.ports)
     look = ProfileLook(bg_color=BG_HEX, kd_checked=True, kd_color='#ff0000', dim_unused=False)
     assert state.selected_key is None
-    assert run.log[:6] == [
+    assert run.log[:7] == [
         "profiles.show_names([' Other', ' Main'])",
+        'scripts.hide_scripts()',
         'profiles.selection()',
         'profiles.selection()',
         f'profiles.show_profile({look!r})',
         'grid.show_landscape(checked=True)',
         'profiles.show_halfsteps(upper=False, lower=True)',
     ]
-    assert run.log[6] == 'keys.show_name_limit(LANDSCAPE)'
+    assert run.log[7] == 'keys.show_name_limit(LANDSCAPE)'
     assert len(_draws(run.log)) == SLOT_COUNT
     assert run.log[-6:] == [
         'grid.reset_relief()',
@@ -552,13 +556,6 @@ def test_refresh_without_a_keydown_colour_uses_the_default() -> None:
     key_grid_flow.refresh_profile(_state(_profile()), run.ports)
     look = ProfileLook(bg_color=BG_HEX, kd_checked=False, kd_color=DEFAULT, dim_unused=True)
     assert f'profiles.show_profile({look!r})' in run.log
-
-
-def test_refresh_keeps_the_scripts_frame() -> None:
-    """B67 kept: a refresh clears the key selection but does not hide the Scripts frame."""
-    run = make_key_grid_run()
-    key_grid_flow.refresh_profile(_state(), run.ports)
-    assert 'scripts.hide_scripts()' not in run.log
 
 
 def test_select_profile_goes_to_module_1_hides_the_scripts_and_refreshes() -> None:
@@ -595,6 +592,7 @@ def test_reset_disables_before_it_clears_and_pumps_last() -> None:
         "keys.show_key_color('DEFAULT')",
         "profiles.paint_swatches('DEFAULT')",
         'keys.clear_options()',
+        'scripts.hide_scripts()',
         'scripts.clear_text()',
         'profiles.hide_list()',
         'scripts.clear_status()',

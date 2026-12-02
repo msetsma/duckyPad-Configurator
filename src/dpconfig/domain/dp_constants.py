@@ -3,7 +3,7 @@
 0 to 19: mechanical switches
 20 to 25: rotary encoders
 26 to 35: spare gpio pins, unused
-36 to 65: expansion channels
+36 to 67: expansion channels
 """
 
 __all__ = [
@@ -55,10 +55,9 @@ def is_rotary_encoder_button(key_index_start_from_0: int) -> bool:
     return BUTTON_RE1_CW <= key_index_start_from_0 <= BUTTON_RE2_PUSH
 
 
-# B37
 def is_expansion_button(key_index_start_from_0: int) -> bool:
-    """True for the expansion-channel slots (36 up to and including 68, B37)."""
-    return EXP_BUTTON_START <= key_index_start_from_0 <= EXP_BUTTON_START + MAX_EXPANSION_CHANNEL
+    """True for the expansion-channel slots (36 to 67)."""
+    return EXP_BUTTON_START <= key_index_start_from_0 < EXP_BUTTON_START + MAX_EXPANSION_CHANNEL
 
 
 KEY_NAME_MAX_CHAR_PER_LINE = 7

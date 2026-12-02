@@ -1,6 +1,6 @@
 # Step 7 (UI split): sliced plan
 
-**Status:** 7.1-7.11 done; 7.12 done in part (B12 rest, B69); open: B41, B42+B52, B43, B46 rest, B67; tracked in [tech-debt.md](tech-debt.md). This file is now a historical record of the step-7 plan. Its line numbers are history: they cite `src/duckypad_config.py` and the other files at `cd92169` unless a note names another commit. Current-code references name the module and symbol.
+**Status:** 7.1-7.11 done; 7.12 done in part (B12 rest, B43, B67, B69); open: B41, B42+B52, B46 rest; tracked in [tech-debt.md](tech-debt.md). This file is now a historical record of the step-7 plan. Its line numbers are history: they cite `src/duckypad_config.py` and the other files at `cd92169` unless a note names another commit. Current-code references name the module and symbol.
 
 Written at `cd92169` (before slice 7.1). Line numbers cite `src/duckypad_config.py` at that commit. Each slice is one PR. Section 5 lists corrections from a completeness review; they override the text above them where they conflict.
 
