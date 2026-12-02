@@ -17,7 +17,7 @@ import device_model
 import file_sync
 import hid_op
 import sync_exec
-import sync_plan
+import sync_scan
 from file_op import DpFileOp
 from sync.sync_helpers import CASES, CasePaths, assert_golden, canonical_ops, copy_case, serialize_op, snapshot_tree
 
@@ -54,7 +54,7 @@ def test_msc_sync_is_idempotent_for_whitelisted_files(case: str, tmp_path: Path)
     """A second sync of the result plans only state.sps deletes, or nothing."""
     paths = copy_case(case, tmp_path)
     _sync(paths, 'usbmsc')
-    ops = sync_plan.get_file_sync_ops(str(paths.device), str(paths.backup))
+    ops = sync_scan.get_file_sync_ops(str(paths.device), str(paths.backup))
     leftovers = {(op.action, op.source_path) for op in ops}
     assert leftovers <= {('rmf', 'state.sps')}
 
@@ -91,7 +91,7 @@ def test_hidmsg_sends_the_plan_over_hid(case: str, tmp_path: Path, monkeypatch: 
     paths = copy_case(case, tmp_path)
     calls: list[tuple[object, ...]] = []
     monkeypatch.setattr(sync_exec, 'apply_ops_hid', lambda *args: calls.append(args))
-    expected = sync_plan.get_file_sync_ops(str(paths.device), str(paths.backup), frozenset())
+    expected = sync_scan.get_file_sync_ops(str(paths.device), str(paths.backup), frozenset())
     before = (snapshot_tree(paths.device), snapshot_tree(paths.backup))
     progress = [].append
     file_sync.duckypad_file_sync(str(paths.device), str(paths.backup), _make_dp('hidmsg'), progress)

@@ -18,7 +18,7 @@ from device_model import DP_MODEL_DUCKYPAD_PRO
 from domain_errors import CompileError, SaveError, ScriptTooLargeError
 from dsvm_common import MAX_BIN_SIZE
 from profile_store import read_user_header, validate_data_objs
-from sync_plan import get_file_sync_ops
+from sync_scan import get_file_sync_ops
 
 
 UNKNOWN_DEVICE = 255

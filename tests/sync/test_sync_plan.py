@@ -24,7 +24,7 @@ from pathlib import Path
 import pytest
 
 import sync_exec
-import sync_plan
+import sync_scan
 from sync.sync_helpers import (
     BLOCK_RANK,
     CASES,
@@ -44,12 +44,12 @@ PLAN_CASES = [c for c in CASES if c not in PLAN_ERROR_CASES]
 
 
 def _plan(paths: CasePaths) -> list[dict[str, object]]:
-    ops = sync_plan.get_file_sync_ops(str(paths.device), str(paths.backup))
+    ops = sync_scan.get_file_sync_ops(str(paths.device), str(paths.backup))
     return [serialize_op(op, paths) for op in ops]
 
 
 def _compare_dir_top(paths: CasePaths) -> dict[str, object]:
-    result = dataclasses.asdict(sync_plan.compare_dir(str(paths.device), str(paths.backup)))
+    result = dataclasses.asdict(sync_scan.compare_dir(str(paths.device), str(paths.backup)))
     return {key: paths.rel(value) if isinstance(value, str) else sorted(value) for key, value in result.items()}
 
 
@@ -97,7 +97,7 @@ def _write_files(root: Path, files: dict[str, str]) -> Path:
 def test_renamed_profile_is_written_before_the_old_one_is_removed(tmp_path: Path) -> None:
     device = _write_files(tmp_path / 'device', {'profile_info.txt': 'a\n', 'profile_Old/key1.txt': 'x\n'})
     backup = _write_files(tmp_path / 'backup', {'profile_info.txt': 'b\n', 'profile_New/key1.txt': 'x\n'})
-    ops = sync_plan.get_file_sync_ops(str(device), str(backup))
+    ops = sync_scan.get_file_sync_ops(str(device), str(backup))
     actions = [(op.action, Path(str(op.source_path)).as_posix()) for op in ops]
     assert actions == [
         ('mkdir', 'profile_New'),
@@ -111,7 +111,7 @@ def test_case_only_rename_removes_first(tmp_path: Path) -> None:
     """FAT and NTFS see profile_Alpha and profile_alpha as one folder: remove it before writing."""
     device = _write_files(tmp_path / 'device', {'profile_Alpha/key1.txt': 'x\n', 'Key2.txt': 'y\n'})
     backup = _write_files(tmp_path / 'backup', {'profile_alpha/key1.txt': 'x\n', 'key2.txt': 'y\n'})
-    ops = sync_plan.get_file_sync_ops(str(device), str(backup))
+    ops = sync_scan.get_file_sync_ops(str(device), str(backup))
     actions = [(op.action, Path(str(op.source_path)).as_posix()) for op in ops]
     assert sorted(actions[:2]) == [('rmdir', 'profile_Alpha'), ('rmf', 'Key2.txt')]
     assert sorted(actions[2:]) == [('cpf', 'key2.txt'), ('cpf', 'profile_alpha/key1.txt'), ('mkdir', 'profile_alpha')]
@@ -123,14 +123,14 @@ def test_case_only_rename_removes_first(tmp_path: Path) -> None:
 def test_plan_does_not_touch_trees(case: str, tmp_path: Path) -> None:
     paths = copy_case(case, tmp_path)
     before = sorted(p.as_posix() for p in tmp_path.rglob('*'))
-    sync_plan.get_file_sync_ops(str(paths.device), str(paths.backup))
+    sync_scan.get_file_sync_ops(str(paths.device), str(paths.backup))
     assert sorted(p.as_posix() for p in tmp_path.rglob('*')) == before
 
 
 def test_plan_file_vs_dir_clash_raises(tmp_path: Path) -> None:
     paths = copy_case('file_vs_dir_clash', tmp_path)
     with pytest.raises(NotADirectoryError):
-        sync_plan.get_file_sync_ops(str(paths.device), str(paths.backup))
+        sync_scan.get_file_sync_ops(str(paths.device), str(paths.backup))
 
 
 def test_protected_path_elsewhere_still_removes_a_deleted_profile_folder(tmp_path: Path) -> None:
@@ -139,7 +139,7 @@ def test_protected_path_elsewhere_still_removes_a_deleted_profile_folder(tmp_pat
         tmp_path / 'device', {'profile_A/key1.txt': 'x\n', 'profile_A/notes.bin': 'n\n', 'profile_Y/key1.txt': 'y\n'}
     )
     backup = _write_files(tmp_path / 'backup', {'profile_A/key1.txt': 'x\n'})
-    ops = sync_plan.get_file_sync_ops(str(device), str(backup), frozenset({'profile_A/notes.bin'}))
+    ops = sync_scan.get_file_sync_ops(str(device), str(backup), frozenset({'profile_A/notes.bin'}))
     actions = [(op.action, Path(str(op.source_path)).as_posix()) for op in ops]
     assert actions == [('rmdir', 'profile_Y')]
 
@@ -161,6 +161,6 @@ def test_entry_whose_stat_fails_is_planned_as_a_file(tmp_path: Path, monkeypatch
         return real_stat(self, follow_symlinks=follow_symlinks)
 
     monkeypatch.setattr(Path, 'stat', stat)
-    result = sync_plan.compare_dir(str(device), str(backup))
+    result = sync_scan.compare_dir(str(device), str(backup))
     assert denied, 'the patched Path.stat never ran: _is_dir no longer calls Path.stat'
     assert (result.files_to_delete, result.dirs_to_delete) == (('user_header.txt',), ())

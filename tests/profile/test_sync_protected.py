@@ -1,6 +1,6 @@
 """B4: the sync never deletes what the load left out (``protected`` paths).
 
-B4 (fixed in the data-loss pass): ``sync_plan.get_file_sync_ops`` takes the
+B4 (fixed in the data-loss pass): ``sync_scan.get_file_sync_ops`` takes the
 ``protected`` paths from ``load_report`` and plans no delete or rmdir for them
 or anything inside a protected folder. A folder that holds a protected path is
 emptied around it instead of removed; copies of model-owned files still run.
@@ -27,6 +27,7 @@ import profile_reader
 import profile_store
 import sync_exec
 import sync_plan
+import sync_scan
 from device_model import DP_MODEL_DUCKYPAD_PRO, DuckyPadDevice
 
 
@@ -46,7 +47,7 @@ def _pair(tmp_path: Path, device: dict[str, bytes], backup: dict[str, bytes]) ->
 
 
 def _plan(paths: CasePaths, protected: frozenset[str] = frozenset()) -> list[dict[str, object]]:
-    ops = sync_plan.get_file_sync_ops(str(paths.device), str(paths.backup), protected)
+    ops = sync_scan.get_file_sync_ops(str(paths.device), str(paths.backup), protected)
     return [serialize_op(op, paths) for op in ops]
 
 
@@ -103,7 +104,7 @@ def test_folder_holding_a_protected_file_is_emptied_around_it(tmp_path: Path) ->
         'profile_Gone/sub',
     }
     assert len(plan) == len({tuple(sorted(op.items())) for op in plan})
-    sync_exec.apply_ops_msc(sync_plan.get_file_sync_ops(str(paths.device), str(paths.backup), protected))
+    sync_exec.apply_ops_msc(sync_scan.get_file_sync_ops(str(paths.device), str(paths.backup), protected))
     left = sorted(
         p.relative_to(paths.device / 'profile_Gone').as_posix() for p in (paths.device / 'profile_Gone').rglob('*')
     )
