@@ -3,10 +3,10 @@
 Moved from the retired ``gui_glue_extract`` in step 7.7.
 """
 
-import load_notice
 from app_state import AppState
 from dpconfig.domain import duck_objs
 from dpconfig.domain.device_model import DuckyPadDevice
+from dpconfig.service_layer import load_notice
 
 
 __all__ = ['make_app_state']

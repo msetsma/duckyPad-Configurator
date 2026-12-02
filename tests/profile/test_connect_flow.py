@@ -12,9 +12,9 @@ from app_state_support import make_app_state
 from connect_fakes import GRID_ERRORS, OLD_DISPLAY, FakeGui, make_connect_run
 from profile_support import TREES, make_dp_type, make_setting
 
-import connect_flow
 from app_state import AppState
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DuckyPadDevice
+from dpconfig.service_layer import connect_flow
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -171,7 +171,11 @@ def test_connect_prints_like_before(tmp_path: Path, capsys: pytest.CaptureFixtur
 
 def test_connect_modules_do_not_load_tk() -> None:
     r = subprocess.run(
-        [sys.executable, '-c', "import sys, connect_flow, ui_ports; sys.exit('tkinter' in sys.modules)"],
+        [
+            sys.executable,
+            '-c',
+            "import sys; from dpconfig.service_layer import connect_flow, ui_ports; sys.exit('tkinter' in sys.modules)",
+        ],
         cwd=REPO / 'src',
         check=False,
     )

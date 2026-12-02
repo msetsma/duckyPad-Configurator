@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 from app_state import AppState
 from dpconfig.domain.profile_codec import Rgb
-from ui_ports import ProfileListPorts
+from dpconfig.service_layer.ui_ports import ProfileListPorts
 
 
 __all__ = ['DialogCall', 'FakeProfileDialogs', 'FakeProfileView', 'make_profile_list_ports']

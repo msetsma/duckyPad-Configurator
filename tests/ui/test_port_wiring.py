@@ -16,6 +16,17 @@ from pathlib import Path
 
 import pytest
 
+from dpconfig.service_layer.ui_ports import (
+    ConnectDeps,
+    ConnectPorts,
+    FwGatePorts,
+    KeyConfigPorts,
+    KeyGridPorts,
+    ProfileListPorts,
+    SaveDeps,
+    SavePorts,
+    ScriptEditorPorts,
+)
 from ui_dashboard import DashboardCallbacks
 from ui_dialogs import MscWait
 from ui_header_editor import HeaderEditorDeps
@@ -28,17 +39,6 @@ from ui_key_grid import (
     TkProfilePanel,
     TkScriptPanel,
     TkSession,
-)
-from ui_ports import (
-    ConnectDeps,
-    ConnectPorts,
-    FwGatePorts,
-    KeyConfigPorts,
-    KeyGridPorts,
-    ProfileListPorts,
-    SaveDeps,
-    SavePorts,
-    ScriptEditorPorts,
 )
 from ui_profiles import ProfilesCallbacks, TkProfileDialogs, TransferCallbacks
 from ui_script_editor import ScriptEditorCallbacks, TkScriptEditorView

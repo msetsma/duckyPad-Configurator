@@ -21,12 +21,11 @@ but does not hide the frame), so a click on a tab then reaches that error
 from dataclasses import replace
 from typing import cast
 
-import compile_service
-import syntax_check
 from app_state import AppState, has_selected_key
 from dpconfig.domain.duck_objs import dp_key
 from dpconfig.domain.script_text import is_blank_script
-from ui_ports import ScriptEditorPorts
+from dpconfig.service_layer import compile_service, syntax_check
+from dpconfig.service_layer.ui_ports import ScriptEditorPorts
 from ui_text import edit_header_button_name, script_text_for
 
 

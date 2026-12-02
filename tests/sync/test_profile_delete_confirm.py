@@ -11,11 +11,10 @@ from pathlib import Path
 
 import pytest
 
-import file_sync
-import profile_delete_confirm
 from dpconfig.adapters import sync_exec, sync_scan
 from dpconfig.domain import device_model
-from profile_delete_confirm import ProfileChanges, confirm_delete_text, profile_changes
+from dpconfig.service_layer import file_sync, profile_delete_confirm
+from dpconfig.service_layer.profile_delete_confirm import ProfileChanges, confirm_delete_text, profile_changes
 
 
 KEY = b'STRING hi\n'

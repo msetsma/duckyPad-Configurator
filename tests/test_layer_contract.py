@@ -7,8 +7,8 @@ stdlib, ``__future__`` and its own layer (``allowed``). An allow list is what
 catches a still-flat module (``import profile_store`` during L2) that no
 ``dpconfig.*`` deny prefix covers. Imports count wherever they are: top level,
 inside a function, relative, or ``importlib.import_module`` / ``__import__`` with
-a constant name (a computed name is not seen). Step L2 added the ``DOMAIN`` contract and L3 ``ADAPTERS``;
-L4-L5 add a contract per layer as its modules move, and L6 makes them strict.
+a constant name (a computed name is not seen). Step L2 added the ``DOMAIN`` contract, L3 ``ADAPTERS`` and
+L4a ``SERVICE_LAYER``; L5 adds the last layer's contract, and L6 makes them strict.
 """
 
 import ast
@@ -80,14 +80,24 @@ DOMAIN = LayerContract(
 
 # Step L3: adapters import the domain, each other, the stdlib and the device,
 # file and network libraries; no Tk and no flat app module. The allow list makes
-# a still-flat service-layer or GUI module (``import file_sync``) a violation.
+# a flat service-layer or GUI module (``import app_state``) a violation.
 ADAPTERS = LayerContract(
     'dpconfig.adapters',
     ('tkinter', 'webbrowser'),
     allowed=('dpconfig.domain', 'hid', 'psutil', 'requests', 'platformdirs', 'win32api'),
 )
 
-CONTRACTS: tuple[LayerContract, ...] = (DOMAIN, ADAPTERS)
+# Step L4a: the service layer imports the domain, the adapters, the stdlib and the flat
+# vendored compiler; no Tk, no device or network library. Two flat modules are still
+# allowed: ``app_state`` until L4b splits it, and ``ui_text``, which ``fw_gate`` uses for
+# the update label (a wrong-way edge, plan section 3), until L5.
+SERVICE_LAYER = LayerContract(
+    'dpconfig.service_layer',
+    ('tkinter', 'webbrowser', 'dpconfig.adapters.shared'),
+    allowed=('dpconfig.domain', 'dpconfig.adapters', 'app_state', 'ui_text', *VENDORED_COMPILER),
+)
+
+CONTRACTS: tuple[LayerContract, ...] = (DOMAIN, ADAPTERS, SERVICE_LAYER)
 
 
 def _is_under(name: str, prefix: str) -> bool:
@@ -289,4 +299,33 @@ def test_adapters_contract_flags_flat_service_and_tk_imports(tmp_path: Path) -> 
         (9, 'certifi'),
         (10, 'dpconfig.service_layer'),
         (10, 'dpconfig.service_layer.save_flow'),
+    ]
+
+
+def test_service_layer_contract_flags_tk_shared_and_flat_ui_imports(tmp_path: Path) -> None:
+    paths = [
+        _write(
+            tmp_path,
+            'dpconfig/service_layer/probe.py',
+            'import shutil\n'
+            'import dsvm_make_bytecode\n'
+            'from . import ui_ports\n'
+            'from app_state import AppState\n'
+            'from dpconfig.domain.file_op import DpFileOp\n'
+            'from dpconfig.adapters import sync_exec\n'
+            'from dpconfig.adapters.shared import delete_path\n'
+            'import tkinter\n'
+            'import hid\n'
+            'import ui_dialogs\n'
+            'import save_flow\n',
+        )
+    ]
+    found = violations(SERVICE_LAYER, _app_files(tmp_path, paths))
+    assert [(v.line, v.imported) for v in found] == [
+        (7, 'dpconfig.adapters.shared'),
+        (7, 'dpconfig.adapters.shared.delete_path'),
+        (8, 'tkinter'),
+        (9, 'hid'),
+        (10, 'ui_dialogs'),
+        (11, 'save_flow'),
     ]

@@ -20,10 +20,11 @@ from profile_services import service_save
 from profile_support import TREES, make_setting, model_snapshot
 from sync.sync_helpers import CasePaths, assert_golden, canonical_ops, serialize_op, snapshot_tree
 
-import file_sync
 from dpconfig.adapters import load_report, profile_reader, profile_store, sync_exec, sync_scan
+from dpconfig.adapters.shared import delete_path
 from dpconfig.domain import duck_objs, sync_plan
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DuckyPadDevice
+from dpconfig.service_layer import file_sync
 
 
 E2E_TREES = ['legacy_layout', 'malformed_config', 'non_ascii', 'orphan_keys', 'skipped_items']
@@ -188,7 +189,7 @@ def test_refresh_hid_mirror_keeps_protected_paths(tmp_path: Path) -> None:
     )
     backup = _write(tmp_path / 'backup', {**BASE, 'profile_B/config.txt': b'z1 b\n', 'profile_B/x.txt': b'model'})
     protected = frozenset({'profile_A/key3.txt', 'profile_Old', 'profile_B', 'gone.txt'})
-    file_sync.refresh_hid_mirror(str(mirror), str(backup), protected)
+    file_sync.refresh_hid_mirror(str(mirror), str(backup), protected, delete_path=delete_path)
     files = {p.relative_to(mirror).as_posix(): p.read_bytes() for p in mirror.rglob('*') if p.is_file()}
     assert files == {
         **BASE,
@@ -203,7 +204,7 @@ def test_refresh_hid_mirror_keeps_protected_paths(tmp_path: Path) -> None:
 def test_refresh_hid_mirror_without_protected_is_a_copy(tmp_path: Path) -> None:
     mirror = _write(tmp_path / 'hid_dump', {'old.txt': b'x'})
     backup = _write(tmp_path / 'backup', BASE)
-    file_sync.refresh_hid_mirror(str(mirror), str(backup))
+    file_sync.refresh_hid_mirror(str(mirror), str(backup), delete_path=delete_path)
     assert snapshot_tree(mirror) == snapshot_tree(backup)
 
 

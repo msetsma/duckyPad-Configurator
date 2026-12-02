@@ -24,6 +24,7 @@ import ui_dashboard
 import ui_key_config
 import ui_profiles
 import ui_script_editor
+from dpconfig.service_layer.ui_ports import KeyNameLimit, ProfileLook, SlotBox
 from ui_key_grid import (
     KEY_SLOT_FONT,
     KeyGrid,
@@ -47,7 +48,6 @@ from ui_key_grid import (
     show_expansion,
 )
 from ui_layout import SLOT_ORDER, expansion_placements, landscape_placements, portrait_placements
-from ui_ports import KeyNameLimit, ProfileLook, SlotBox
 from ui_theme import Theme
 
 

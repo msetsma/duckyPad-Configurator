@@ -25,7 +25,7 @@ from dpconfig.adapters.profile_store import clean_input
 from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT, MAX_PROFILE_NAME_LEN
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.profile_names import is_name_taken
-from ui_ports import ProfileListPorts
+from dpconfig.service_layer.ui_ports import ProfileListPorts
 
 
 __all__ = [

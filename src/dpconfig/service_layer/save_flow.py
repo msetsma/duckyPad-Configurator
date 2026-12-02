@@ -23,11 +23,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
-import compile_service
-import dropped_keys
-import load_notice
-import profile_delete_confirm
-import stale_key_files
 from app_state import AppState
 from dpconfig.adapters import device_backup, profile_store, profile_transfer
 from dpconfig.adapters.console_log import console
@@ -45,7 +40,8 @@ from dpconfig.domain.domain_errors import (
 from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT
 from dpconfig.domain.profile_names import is_name_taken
 from dpconfig.domain.sync_plan import SyncPlan
-from ui_ports import DeviceInfo, SavePorts, StatusLine
+from dpconfig.service_layer import compile_service, dropped_keys, load_notice, profile_delete_confirm, stale_key_files
+from dpconfig.service_layer.ui_ports import DeviceInfo, SavePorts, StatusLine
 
 
 __all__ = [

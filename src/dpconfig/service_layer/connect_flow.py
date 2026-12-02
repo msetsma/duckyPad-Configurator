@@ -17,16 +17,15 @@ import copy
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-import connect_prompts
-import connect_state
 from app_state import AppState
 from dpconfig.adapters import profile_store
 from dpconfig.adapters.console_log import console
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.domain_errors import DeviceError, ProfileLoadError
 from dpconfig.domain.duck_objs import dp_profile
-from load_notice import SkippedOnLoad
-from ui_ports import ConnectPorts, DeviceInfo
+from dpconfig.service_layer import connect_prompts, connect_state
+from dpconfig.service_layer.load_notice import SkippedOnLoad
+from dpconfig.service_layer.ui_ports import ConnectPorts, DeviceInfo
 
 
 __all__ = ['connect_button_click', 'select_root_folder']

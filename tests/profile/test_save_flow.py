@@ -17,15 +17,15 @@ import pytest
 from app_state_support import make_app_state
 from save_fakes import GuiStub, RecordingGui, SaveRun, make_save_run
 
-import save_flow
 from app_state import AppState
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.domain_errors import SaveError
 from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.sync_plan import SyncPlan
-from save_flow import SaveSteps
-from ui_ports import SavePorts
+from dpconfig.service_layer import save_flow
+from dpconfig.service_layer.save_flow import SaveSteps
+from dpconfig.service_layer.ui_ports import SavePorts
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -260,7 +260,11 @@ def test_a_bug_in_the_sync_propagates(tmp_path: Path) -> None:
 
 def test_save_modules_do_not_load_tk() -> None:
     r = subprocess.run(
-        [sys.executable, '-c', "import sys, save_flow, fw_gate, ui_ports; sys.exit('tkinter' in sys.modules)"],
+        [
+            sys.executable,
+            '-c',
+            "import sys; from dpconfig.service_layer import fw_gate, save_flow, ui_ports; sys.exit('tkinter' in sys.modules)",
+        ],
         cwd=REPO / 'src',
         check=False,
     )

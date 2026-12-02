@@ -32,8 +32,8 @@ from dpconfig.domain.dp_constants import (
     is_rotary_encoder_button,
 )
 from dpconfig.domain.duck_objs import dp_key, dp_profile
+from dpconfig.service_layer.ui_ports import KeyGridPorts, KeyNameLimit, ProfileLook, SlotBox
 from ui_layout import SLOT_ORDER, visible_slots
-from ui_ports import KeyGridPorts, KeyNameLimit, ProfileLook, SlotBox
 from ui_text import adapt_color, key_button_text, key_name_text, rgb_to_hex, script_text_for
 
 

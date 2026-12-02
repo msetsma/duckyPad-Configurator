@@ -16,7 +16,7 @@ from tkinter import Button, IntVar, Label, Listbox, Misc, StringVar, Toplevel, V
 
 from app_config import scale_px
 from dpconfig.adapters.console_log import console
-from ui_ports import DeviceInfo
+from dpconfig.service_layer.ui_ports import DeviceInfo
 
 
 __all__ = ['MSC_POLL_S', 'MscWait', 'msc_disk_label', 'msc_drive_path', 'pick_duckypad', 'pick_profiles_to_export']

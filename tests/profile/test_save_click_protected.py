@@ -14,13 +14,13 @@ from app_state_support import make_app_state
 from profile_support import TREES
 from save_fakes import RecordingGui, SaveRun, make_save_run
 
-import load_notice
 from app_state import AppState
 from dpconfig.adapters import profile_store
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.sync_plan import SyncPlan
-from save_flow import SaveSteps
-from ui_ports import SavePorts
+from dpconfig.service_layer import load_notice
+from dpconfig.service_layer.save_flow import SaveSteps
+from dpconfig.service_layer.ui_ports import SavePorts
 
 
 @dataclass(frozen=True)

@@ -87,7 +87,7 @@ def _connect(g: dict[str, Any]) -> Checks:
 def _save(g: dict[str, Any]) -> Checks:
     ports = g['save_ports']()
     deps = ports.deps
-    file_sync = sys.modules['file_sync']
+    file_sync = sys.modules['dpconfig.service_layer.file_sync']
     hid_op = sys.modules['dpconfig.adapters.hid_op']
     return {
         'dialogs': type(ports.dialogs) is g['TkDialogs'],
@@ -102,7 +102,9 @@ def _save(g: dict[str, Any]) -> Checks:
         'sw_reset': deps.sw_reset is hid_op.duckypad_hid_sw_reset,
         'plan_sync': deps.plan_sync is file_sync.plan_sync,
         'apply_sync': deps.apply_sync is file_sync.apply_sync,
-        'refresh_hid_mirror': deps.refresh_hid_mirror is file_sync.refresh_hid_mirror,
+        'refresh_hid_mirror': deps.refresh_hid_mirror.func is file_sync.refresh_hid_mirror
+        and not deps.refresh_hid_mirror.args
+        and deps.refresh_hid_mirror.keywords == {'delete_path': sys.modules['dpconfig.adapters.shared'].delete_path},
         'progress': deps.progress is g['show_device_progress'],
         'sleep': deps.sleep is time.sleep,
         'now': deps.now == datetime.now,

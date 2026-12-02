@@ -12,11 +12,11 @@ from pathlib import Path
 from app_state_support import make_app_state
 from save_fakes import GuiStub, SaveRun, make_save_run
 
-import save_flow
 from app_state import AppState
 from dpconfig.domain.device_model import DuckyPadDevice
-from save_flow import SaveSteps
-from ui_ports import SavePorts
+from dpconfig.service_layer import save_flow
+from dpconfig.service_layer.save_flow import SaveSteps
+from dpconfig.service_layer.ui_ports import SavePorts
 
 
 STALE = 'profile_Old/key99.txt'

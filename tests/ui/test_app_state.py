@@ -27,7 +27,7 @@ from app_state import AppState, has_selected_key
 from dpconfig.adapters import console_log
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings, dp_profile
-from load_notice import SkippedOnLoad
+from dpconfig.service_layer.load_notice import SkippedOnLoad
 
 
 GUI_SOURCES = module_paths(

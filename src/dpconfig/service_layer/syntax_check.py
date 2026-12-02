@@ -12,8 +12,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import dsvm_make_bytecode
-from compile_service import ImportDict
 from dpconfig.domain.dp_constants import USER_HEADER_SOURCE_TAG_NO_SPACE
+from dpconfig.service_layer.compile_service import ImportDict
 from dsvm_common import compile_result, make_list_of_ds_line_obj_from_str_listing
 
 

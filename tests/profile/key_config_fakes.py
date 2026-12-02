@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from dpconfig.domain.profile_codec import Rgb
-from ui_ports import KeyConfigPorts
+from dpconfig.service_layer.ui_ports import KeyConfigPorts
 
 
 __all__ = ['FakeColorPicker', 'FakeKeyConfigView', 'FakeSelection', 'KeyConfigRun', 'make_key_config_run']

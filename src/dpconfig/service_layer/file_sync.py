@@ -14,13 +14,12 @@ them, on every connection type.
 """
 
 import shutil
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from pathlib import Path
 from typing import cast
 
 from dpconfig.adapters import sync_exec, sync_scan
 from dpconfig.adapters.progress_report import ProgressCallback
-from dpconfig.adapters.shared import delete_path
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.sync_plan import SyncPlan
 
@@ -97,13 +96,20 @@ def _copy_missing(source: Path, destination: Path) -> None:
             shutil.copy2(this_file, target)
 
 
-def refresh_hid_mirror(mirror_path: str, backup_path: str, protected: Collection[str] = _NO_PROTECTED) -> None:
+def refresh_hid_mirror(
+    mirror_path: str,
+    backup_path: str,
+    protected: Collection[str] = _NO_PROTECTED,
+    *,
+    delete_path: Callable[[Path], object],
+) -> None:
     """After a HID save, make the local mirror of the 2020 SD card match the card again.
 
     The card now holds the backup tree plus the ``protected`` paths the sync
     kept (B4), so the mirror becomes a copy of ``backup_path`` with those paths
     copied back from the old mirror. A file the backup also holds keeps the
-    backup's version: the sync wrote that one to the card.
+    backup's version: the sync wrote that one to the card. ``delete_path`` removes
+    a file or folder tree, or nothing when it is missing (the GUI passes ``shared.delete_path``).
     """
     mirror = Path(mirror_path)
     old_mirror = mirror.with_name(mirror.name + _OLD_MIRROR_SUFFIX)

@@ -7,10 +7,10 @@ fixed), so the bytecode equals compiling each key on its own.
 import pytest
 from profile_support import add_blank_key, key_at, make_setting
 
-import compile_service
 import dsvm_preprocessor
 from dpconfig.domain import duck_objs
 from dpconfig.domain.domain_errors import CompileError
+from dpconfig.service_layer import compile_service
 
 
 STDLIB_PRESS = 'USE_STDLIB\nMEMSET(0, 0, 4)\n'

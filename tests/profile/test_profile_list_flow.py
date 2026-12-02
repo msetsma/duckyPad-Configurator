@@ -21,7 +21,7 @@ from app_state import AppState, Notices
 from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT, MAX_PROFILE_NAME_LEN
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.profile_codec import Rgb
-from ui_ports import ProfileListPorts
+from dpconfig.service_layer.ui_ports import ProfileListPorts
 
 
 SRC_DIR = Path(__file__).resolve().parents[2] / 'src'

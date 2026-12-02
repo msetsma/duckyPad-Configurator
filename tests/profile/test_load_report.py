@@ -15,11 +15,11 @@ import pytest
 from profile_services import service_save
 from profile_support import TREE_SOURCES, TREES, check_golden, make_setting
 
-import load_notice
 from dpconfig.adapters import profile_store
 from dpconfig.adapters.load_report import LoadReport, LostLine, SkippedPath, SkipReason
 from dpconfig.domain import sync_plan
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO
+from dpconfig.service_layer import load_notice
 
 
 REPORT_TREES = {**TREE_SOURCES, 'skipped_items': True}

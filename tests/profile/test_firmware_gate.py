@@ -12,9 +12,9 @@ from typing import Any
 
 import pytest
 
-import fw_gate
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
-from ui_ports import FwGatePorts
+from dpconfig.service_layer import fw_gate
+from dpconfig.service_layer.ui_ports import FwGatePorts
 
 
 DP20_PAGE = 'https://dekunukem.github.io/duckyPad/firmware_updates_and_version_history.html'
