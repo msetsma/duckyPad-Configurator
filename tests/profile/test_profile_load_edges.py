@@ -1,6 +1,6 @@
 """Loader edge cases built by hand: line-ending stripping, missing folders, unreadable files.
 
-``duck_objs`` (profile tree and key files), ``profile_codec`` (the pure
+``profile_reader`` (profile tree and key files), ``profile_codec`` (the pure
 ``config.txt`` / ``profile_info.txt`` grammar) and ``profile_store``
 (``user_header.txt``) are each pinned on inputs the fixture trees do not hold.
 """
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-import duck_objs
+import profile_reader
 from domain_errors import ProfileLoadError
 from profile_codec import parse_config, parse_profile_order, profile_order_skips
 from profile_store import read_user_header
@@ -27,7 +27,7 @@ def test_missing_listed_folder_skips_only_that_profile(tmp_path: Path) -> None:
     (tmp_path / 'profile_info.txt').write_bytes(b'1 A\n2 Gone\n3 C\n')
     _write_profile(tmp_path, 'A', 'z1 a\n')
     _write_profile(tmp_path, 'C', 'z1 c\n')
-    assert [p.name for p in duck_objs.build_profile(str(tmp_path))] == ['A', 'C']
+    assert [p.name for p in profile_reader.build_profile(str(tmp_path))] == ['A', 'C']
 
 
 def test_profile_info_directory_fails_the_load(tmp_path: Path) -> None:
@@ -42,13 +42,21 @@ def test_profile_info_directory_fails_the_load(tmp_path: Path) -> None:
     folder.mkdir()
     (folder / 'config.txt').write_bytes(b'z1 a\n')
     with pytest.raises(ProfileLoadError, match=r'profile_info\.txt is a folder, not a file'):
-        duck_objs.build_profile(str(tmp_path))
+        profile_reader.build_profile(str(tmp_path))
+
+
+def test_profile_info_folder_dialog_uses_native_separators_b71(tmp_path: Path) -> None:
+    """B71: since step L1c the B65 dialog path is built with pathlib, so a root given with '/' shows native separators."""
+    (tmp_path / 'profile_info.txt').mkdir()
+    with pytest.raises(ProfileLoadError) as raised:
+        profile_reader.build_profile(tmp_path.as_posix())
+    assert str(tmp_path / 'profile_info.txt') in str(raised.value)
 
 
 def test_config_line_ending_in_x_keeps_it(tmp_path: Path) -> None:
     """config.txt lines lose only CR/LF: a key name ending in 'X' keeps it."""
     folder = _write_profile(tmp_path, 'P', 'z1 MAX\r\nz2 BOX\n')
-    profile = duck_objs.import_profile_single(str(folder))
+    profile = profile_reader.import_profile_single(str(folder))
     assert [k.name for k in profile.keylist if k is not None] == ['MAX', 'BOX']
 
 
@@ -57,8 +65,8 @@ def test_profile_info_line_ending_in_x_keeps_it(tmp_path: Path) -> None:
     (tmp_path / 'profile_info.txt').write_bytes(b'1 FOX\r\n2 Xbox\n')
     _write_profile(tmp_path, 'FOX', 'z1 f\n')
     _write_profile(tmp_path, 'Xbox', 'z1 x\n')
-    assert duck_objs.read_profile_order_file(str(tmp_path / 'profile_info.txt')) == [(1, 'FOX'), (2, 'Xbox')]
-    assert [p.name for p in duck_objs.build_profile(str(tmp_path))] == ['FOX', 'Xbox']
+    assert profile_reader.read_profile_order_file(str(tmp_path / 'profile_info.txt')) == [(1, 'FOX'), (2, 'Xbox')]
+    assert [p.name for p in profile_reader.build_profile(str(tmp_path))] == ['FOX', 'Xbox']
 
 
 def test_codec_profile_order_strips_only_spaces_and_line_endings() -> None:
@@ -78,8 +86,8 @@ def test_unreadable_key_file_raises_instead_of_reading_as_empty(tmp_path: Path) 
     unreadable.mkdir()
     # A folder: IsADirectoryError on macOS and Linux, PermissionError on Windows.
     with pytest.raises((IsADirectoryError, PermissionError)):
-        duck_objs.get_script(str(unreadable))
-    assert duck_objs.get_script(str(tmp_path / 'key2.txt')) == ''
+        profile_reader.get_script(str(unreadable))
+    assert profile_reader.get_script(str(tmp_path / 'key2.txt')) == ''
 
 
 def test_key_with_an_unreadable_file_is_not_loaded(tmp_path: Path) -> None:
@@ -93,7 +101,7 @@ def test_key_with_an_unreadable_file_is_not_loaded(tmp_path: Path) -> None:
     (folder / 'key1.txt').mkdir()
     (folder / 'key2.txt').write_bytes(b'STRING two\n')
     (folder / 'key3-release.txt').mkdir()
-    profile = duck_objs.import_profile_single(str(folder))
+    profile = profile_reader.import_profile_single(str(folder))
     assert profile.keylist[0] is None
     assert profile.keylist[2] is None
     assert profile.keylist[1] is not None

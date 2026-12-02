@@ -1,7 +1,7 @@
 """Text grammar of ``config.txt`` and ``profile_info.txt``, without file I/O or Tk.
 
 The reader turns the lines of a file into frozen records; the writer turns
-records back into lines. File access stays in ``duck_objs`` (load) and
+records back into lines. File access stays in ``profile_reader`` (load) and
 ``profile_store`` (save). The grammar and its quirks are described in
 docs/data-model.md; known bugs are preserved and tagged with their
 docs/tech-debt.md IDs.

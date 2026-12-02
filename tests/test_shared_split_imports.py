@@ -18,7 +18,7 @@ from src_paths import SRC, app_modules, module_name, module_path
 SHARED_IMPORTERS = frozenset({'duckypad_config', 'file_sync', 'profile_store', 'profile_transfer'})
 APP_BOOTSTRAP_IMPORTERS = frozenset({'duckypad_config'})
 WEB_LINKS_IMPORTERS = frozenset({'duckypad_config', 'ui_header_editor'})
-SIDE_EFFECT_FREE = ('shared', 'duck_objs', 'ds_stdlib', 'sync_plan')
+SIDE_EFFECT_FREE = ('shared', 'duck_objs', 'profile_reader', 'ds_stdlib', 'sync_plan')
 SUBPROCESS_TIMEOUT_S = 60
 
 

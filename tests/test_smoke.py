@@ -12,6 +12,7 @@ MODULES = [
     'web_links',
     'app_bootstrap',
     'duck_objs',
+    'profile_reader',
     'device_model',
     'hid_common',
     'hid_op',

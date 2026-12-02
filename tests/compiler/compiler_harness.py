@@ -88,7 +88,7 @@ NO_FLAGS = KeyFlags()
 
 
 def read_script_text(path: Path) -> str:
-    """Read a key script the way `duck_objs.get_script` does (UTF-8, universal newlines)."""
+    """Read a key script the way `profile_reader.get_script` does (UTF-8, universal newlines)."""
     raw = path.read_bytes().decode('utf-8')
     return raw.replace('\r\n', '\n').replace('\r', '\n')
 

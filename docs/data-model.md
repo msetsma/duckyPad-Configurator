@@ -1,6 +1,6 @@
 # Data model and on-disk format
 
-Paths are under `src/`. The same tree layout is used on the SD card, the Pro's mounted drive, the 2020 `hid_dump/` mirror, every backup folder, and the export temp folder (`temp_dir/`). App-data paths are defined in `shared.py:22-28`. Since step L1b the paths are at `shared.py:36-42`, and the constants this file cites in `shared.py` (slot ranges, limits, `KEY_NAME_MAX_CHAR_PER_LINE`, the file names and the `USE_UH` / `USE_STDLIB` tags, now `USER_HEADER_SOURCE_TAG_NO_SPACE` / `STDLIB_SOURCE_TAG_NO_SPACE`) live in `dp_constants.py`, `dp_file_op` is `file_op.DpFileOp` and `make_final_script` is in `compile_service`; the other `shared.py:N` citations are history.
+Paths are under `src/`. The same tree layout is used on the SD card, the Pro's mounted drive, the 2020 `hid_dump/` mirror, every backup folder, and the export temp folder (`temp_dir/`). App-data paths are defined in `shared.py:22-28`. Since step L1b the paths are at `shared.py:36-42`, and the constants this file cites in `shared.py` (slot ranges, limits, `KEY_NAME_MAX_CHAR_PER_LINE`, the file names and the `USE_UH` / `USE_STDLIB` tags, now `USER_HEADER_SOURCE_TAG_NO_SPACE` / `STDLIB_SOURCE_TAG_NO_SPACE`) live in `dp_constants.py`, `dp_file_op` is `file_op.DpFileOp` and `make_final_script` is in `compile_service`; the other `shared.py:N` citations are history. Since step L1c `duck_objs.py` holds only the model classes; the file readers it cites (`read_config`, `load_from_path`, `get_script`, `build_profile*`, `read_profile_order_*`, `_legacy_profile_number`, `import_profile_single`) are module functions in `profile_reader.py`, and their `duck_objs.py:N` citations are history unless a `profile_reader.py:N` line is given.
 
 ## 1. In-memory objects
 
@@ -22,8 +22,6 @@ classDiagram
       +bool is_landscape
       +bool is_upper_re_halfstep
       +bool is_lower_re_halfstep
-      +read_config(path)
-      +load_from_path(path)
       +add_key_if_doesnt_exist(index)
     }
     class dp_key {
@@ -58,24 +56,24 @@ classDiagram
 
 Notes on the diagram: `keylist` has 68 slots in Pro layout; `dp_key.index` is always `slot + 1` (B26 fixed in step 4); `dp_type.device_type` is 20 / 24 / 255; `dp_type.connection_type` is 2 local_dir / 3 usbmsc / 4 hidmsg / 255 unknown; `dp_file_op.action` is `mkdir` / `rmdir` / `cpf` / `rmf`.
 
-### 1.1 `dp_key` (`duck_objs.py:4-32`)
+### 1.1 `dp_key` (`duck_objs.py:4-32`; since step L1c `duck_objs.py:5-33`)
 
 | Field | Default | Meaning |
 |---|---|---|
 | `path`, `path_on_release` | None | Paths of `key<N>.txt` / `key<N>-release.txt`. Not set on load (`add_key_if_doesnt_exist` calls `dp_key()` with no args, `duck_objs.py:47-50`); set by `save_everything` (`duckypad_config.py:977-978`). |
 | `name`, `name_line2` | None | Two-line label from `z<N>` / `x<N>` in `config.txt`. Each line is cut to `KEY_NAME_MAX_CHAR_PER_LINE = 7` (`shared.py:106`) on edit (`ui_text.clean_key_name_2lines`, `ui_text.py:44`; was `get_clean_key_name_2lines`, `duckypad_config.py:1677-1689` at `e8d5d58`). A key created only by an `x`/`ab`/`dr`/`SWCOLOR_` line, or by a bare `z<N>`, keeps `name = None`. Save (`profile_codec.format_key_lines`, B68 fixed) writes no `z<N>` line for it when it writes any other line, else `z<N> ` (empty name, which reads back as `''`); it used to write the literal line `z<N> None`, which the next load named `'None'`. The GUI shows such a key with a blank name: an empty encoder label and the colour title `'Key color for '` (`ui_text.key_name_text`, B68 fixed). On the firmware (Pro `profiles.c` at `b7b861a`, 2020 `firmware/evo/Src/profiles.c` at `f259342`) a missing `z<N>` line, or `z<N> ` with no text, gives an empty name, and an empty first name line dims the key when Dim Unused Keys is on. |
-| `index` | None | 1-based number of the key's slot (`slot + 1`) after load (`duck_objs.load_from_path`), after the 2020 -> Pro conversion (`key_layout.dp20_keylist_to_dp24`), after `update_keylist_index` (`duckypad_config.py:1482-1488`) and after `validate_data_objs`. Before step 4 it was 0-based after load and kept the 2020 slot after the conversion (B26, fixed). |
+| `index` | None | 1-based number of the key's slot (`slot + 1`) after load (`duck_objs.load_from_path`, now `profile_reader.load_profile`), after the 2020 -> Pro conversion (`key_layout.dp20_keylist_to_dp24`), after `update_keylist_index` (`duckypad_config.py:1482-1488`) and after `validate_data_objs`. Before step 4 it was 0-based after load and kept the 2020 slot after the conversion (B26, fixed). |
 | `color` | None | Per-key RGB; None means use the profile `bg_color`. |
 | `script`, `script_on_release` | `''` | duckyScript source. |
 | `binary_array`, `binary_array_on_release` | None | Compiled `.dsb` bytes, set during Save (`compile_all_scripts`, `duckypad_config.py:886-915`). Since step 2 (B5, B48) `compile_service.compile_key` sets `binary_array_on_release = None` when the release script is blank (`script_text.is_blank_script`), so clearing a release script removes `key<N>-release.txt` and `.dsb` on the next save. Before step 2 the release array was only assigned when the release script was non-empty (900-906 at `e8d5d58`) and never reset. |
 | `allow_abort`, `dont_repeat` | False | At compile time `make_final_script` prepends `$_ALLOW_ABORT = 1` / `$_DONT_REPEAT = 1` (`shared.py:72-79`). The UI stores these as Tk `IntVar` 0/1 (`allow_abort_click` / `dont_repeat_click`, `duckypad_config.py:1757-1773`). |
 
-### 1.2 `dp_profile` (`duck_objs.py:46-139`)
+### 1.2 `dp_profile` (`duck_objs.py:46-139`; since step L1c `duck_objs.py:35-63`, its readers are in `profile_reader`)
 
 | Field | Default | `config.txt` keyword |
 |---|---|---|
 | `path` | None | Folder; rewritten on every save/export to `<target>/profile_<name>` (`validate_data_objs`, `duckypad_config.py:876`) |
-| `name` | None | Folder name after the first `_` (`load_from_path`, `duck_objs.py:105`) |
+| `name` | None | Folder name after the first `_` (`load_from_path`, `duck_objs.py:105`; now `profile_reader.load_profile`) |
 | `keylist` | `[None] * MAX_KEY_COUNT` (68) | Indexed by **Pro slot layout**, always, even for a 2020 |
 | `bg_color` | `(84,22,180)` | `BG_COLOR r g b` |
 | `kd_color` | None | `KEYDOWN_COLOR r g b` (absent = firmware default, UNCERTAIN what that is) |
@@ -121,7 +119,7 @@ The UI's `key_button_list` is built in the same order, so its list position equa
 └── profile<k>_<name>/         legacy naming, read only when profile_info.txt is absent
 ```
 
-- Release suffix is `-release` with a hyphen (`duck_objs.py:110`, `duckypad_config.py:978`, 999).
+- Release suffix is `-release` with a hyphen (`duck_objs.py:110`, now `profile_reader._key_file_names`; `duckypad_config.py:978`, 999).
 - `.dsb` names come from `os.path.splitext` of the `.txt` path (`duckypad_config.py:996-999`).
 - Encoding (since B54, `9b6ca72`; all through `text_io.py`):
 
@@ -137,18 +135,18 @@ The UI's `key_button_list` is built in the same order, so its list position equa
   The output bytes are the same on every OS. "Legacy fallback": a file that is not valid UTF-8 is decoded with `locale.getpreferredencoding(False)`, or cp1252 when that is UTF-8, which is what older builds wrote on Windows. Before B54, `profile_info.txt` and `user_header.txt` were written with the locale encoding and platform newline (cp1252 + CRLF on Windows), and `config.txt` / `profile_info.txt` / `user_header.txt` were read with the locale encoding (`duck_objs.py:54`, `:143`, `duckypad_config.py:395` at `e8d5d58`).
 - The configurator never parses or writes keymap files. Only the sync filter mentions them (`my_compare.py:9-20`). The 2020 `DUMP_SD` may copy them into `hid_dump/` as raw bytes (UNCERTAIN: depends on what the firmware walk sends, `dp20_dumpsd.py:69-135`).
 
-### 3.1 Profile discovery (`duck_objs.py:141-197`)
+### 3.1 Profile discovery (`duck_objs.py:141-197`; now `profile_reader.py:150-217`)
 
-`build_profile(root)` (`duck_objs.py:193-197`):
+`build_profile(root)` (`duck_objs.py:193-197`; now `profile_reader.build_profile`, `profile_reader.py:204-217`):
 
-- **With `profile_info.txt`** (`read_profile_order_file`, 141-159, then `build_profile_with_pfinfo_txt`, 161-178):
+- **With `profile_info.txt`** (`read_profile_order_file`, 141-159, then `build_profile_with_pfinfo_txt`, 161-178; since step L1c the private `_build_profile_with_pfinfo_txt`):
   - Each line `"<int> <name>"`; unparsable lines skipped.
   - Lines with `n > MAX_PROFILE_COUNT (64)` skipped (155). Save writes `index+1` (1..64) (`profile_store._write_profile_info`), so all 64 profiles reload (B3, fixed in step 2; it used to skip `n >= 64` and drop the 64th).
   - Stored in a dict keyed by name (duplicates collapse, last number wins), sorted by number.
   - Folder `profile_<name>` must exist; folders not listed are ignored (B4: the load report lists them and the sync keeps them). Unparsable and above-64 lines are listed as lost lines (`read_profile_order_skips`).
 - **If `profile_info.txt` is a folder** (B65, fixed in the bug sweep): `build_profile` raises `domain_errors.ProfileLoadError`; the load fails with an error dialog and loads nothing, and Connect puts the previous target back (B6). It used to fall back to legacy discovery, and the next Save tried to write a `profile_info.txt` file where the folder is.
-- **Without it** (legacy, 180-191): directories `profile<digit>..._<name>`, sorted by the number, first 64. Folders the loader cannot number (`profile`, `profile1x_A`) are skipped (`duck_objs._legacy_profile_number`; before step 4 a folder named exactly `profile` raised `IndexError`, B34).
-- `dp_profile.load_from_path` (99-112): rejects folders not starting with `profile`; name = text after the first `_`; `read_config`; then loads `key<N>.txt` / `key<N>-release.txt` **only for keys that `config.txt` created** (via a `z<N>`, `x<N>`, `ab`, `dr` or `SWCOLOR_<N>` line). A `key<N>.txt` with none of those is ignored; before the data-loss pass the next save deleted it from the device (B4), now the load report lists it and the sync keeps it. A missing script file loads as `''`. A script file that exists but cannot be read (permissions, I/O error, a folder of that name) used to load as `''` too, so the next Save wrote an empty script over it (B57). Since the bug sweep `get_script` raises for it, and `load_from_path` leaves that key out of the model: the file goes to `dp_profile.unreadable_key_files`, the key's `config.txt` lines (`ParsedConfig.key_lines`) become lost lines, and the load report lists the file as `SkipReason.UNREADABLE` and the key's other files as `KEY_NOT_LOADED`, so the sync protects them and Save writes nothing over them.
+- **Without it** (legacy, 180-191): directories `profile<digit>..._<name>`, sorted by the number, first 64. Folders the loader cannot number (`profile`, `profile1x_A`) are skipped (`profile_reader._legacy_profile_number`, `duck_objs` before step L1c; before step 4 a folder named exactly `profile` raised `IndexError`, B34).
+- `dp_profile.load_from_path` (99-112; since step L1c the module function `profile_reader.load_profile(path)`, which returns a new profile): rejects folders not starting with `profile`; name = text after the first `_`; `read_config` (`profile_reader._read_config` since step L1c); then loads `key<N>.txt` / `key<N>-release.txt` **only for keys that `config.txt` created** (via a `z<N>`, `x<N>`, `ab`, `dr` or `SWCOLOR_<N>` line). A `key<N>.txt` with none of those is ignored; before the data-loss pass the next save deleted it from the device (B4), now the load report lists it and the sync keeps it. A missing script file loads as `''`. A script file that exists but cannot be read (permissions, I/O error, a folder of that name) used to load as `''` too, so the next Save wrote an empty script over it (B57). Since the bug sweep `get_script` raises for it, and `load_from_path` leaves that key out of the model: the file goes to `dp_profile.unreadable_key_files`, the key's `config.txt` lines (`ParsedConfig.key_lines`) become lost lines, and the load report lists the file as `SkipReason.UNREADABLE` and the key's other files as `KEY_NOT_LOADED`, so the sync protects them and Save writes nothing over them.
 - For a 2020 source, `connect_flow.select_root_folder(..., is_dir_for_dp24=False)` then remaps slots with `key_layout.dp20_keylist_to_dp24`, called from `profile_store.load_tree` (`profile_store.py:141-144`). For a local folder the user is asked which model the backup came from (`duckypad_config.py:411-412` at `e8d5d58`; since step 7.6 `connect_flow.py:77-78`).
 
 ### 3.2 App-local storage
@@ -157,7 +155,7 @@ See [architecture.md §4.3](architecture.md). Backup folder names: `duckyPad_bac
 
 ## 4. `config.txt` grammar
 
-Reader: `profile_codec.parse_config` (step 4; `dp_profile.read_config` only reads the file and applies the result). It strips CR/LF, collapses runs of spaces, matches case-sensitively, first match wins (`if/elif` chain in this order: `BG_COLOR `, `KEYDOWN_COLOR `, `DIM_UNUSED_KEYS 0`, `IS_LANDSCAPE 1`, `UPPER_HS 1`, `LOWER_HS 1`, `z`, `x`, `ab`, `dr`, `SWCOLOR_`). The first exception (bad int, index out of range) abandons the rest of the file. A key line creates its key before the rest of the line is read, so `z5` with no name still loads key 5 with no name. Key number `N` lands in slot `N - 1`. A key line with `N` of 0 or below (`z0`, `ab 0`, `SWCOLOR_-3 ...`) names no key: it is skipped and reported as a lost line, and the read goes on (B55, fixed in step 4; it used to wrap to slot `(N - 1) mod 68`, so `z-67` took over key 1 and Save overwrote `key1.txt`). Both firmwares ignore such lines too (`atoi` into a `uint8_t`, then a 0 check and a range check, in `profiles.c` of duckyPad-Pro and duckyPad 2020). Numbers above 68 are a bad line that ends the read. The parser returns frozen records (`ProfileSettings`, `KeyConfig` per slot, `ParsedConfig`); the lines not loaded (unknown words and the bad line plus everything after it) are `ParsedConfig.unparsed_lines`, kept in `dp_profile.unparsed_config_lines` for the load report (B4).
+Reader: `profile_codec.parse_config` (step 4; `dp_profile.read_config`, `profile_reader._read_config` since step L1c, only reads the file and applies the result). It strips CR/LF, collapses runs of spaces, matches case-sensitively, first match wins (`if/elif` chain in this order: `BG_COLOR `, `KEYDOWN_COLOR `, `DIM_UNUSED_KEYS 0`, `IS_LANDSCAPE 1`, `UPPER_HS 1`, `LOWER_HS 1`, `z`, `x`, `ab`, `dr`, `SWCOLOR_`). The first exception (bad int, index out of range) abandons the rest of the file. A key line creates its key before the rest of the line is read, so `z5` with no name still loads key 5 with no name. Key number `N` lands in slot `N - 1`. A key line with `N` of 0 or below (`z0`, `ab 0`, `SWCOLOR_-3 ...`) names no key: it is skipped and reported as a lost line, and the read goes on (B55, fixed in step 4; it used to wrap to slot `(N - 1) mod 68`, so `z-67` took over key 1 and Save overwrote `key1.txt`). Both firmwares ignore such lines too (`atoi` into a `uint8_t`, then a 0 check and a range check, in `profiles.c` of duckyPad-Pro and duckyPad 2020). Numbers above 68 are a bad line that ends the read. The parser returns frozen records (`ProfileSettings`, `KeyConfig` per slot, `ParsedConfig`); the lines not loaded (unknown words and the bad line plus everything after it) are `ParsedConfig.unparsed_lines`, kept in `dp_profile.unparsed_config_lines` for the load report (B4).
 
 Writer: `profile_store.write_profile_tree` with the line formatters of `profile_codec` (`format_key_lines`, `format_profile_lines`, `format_color_line`); was `save_everything` (`duckypad_config.py:917-1022`). Order written: per-key `z`/`x`/`ab`/`dr` lines, then profile lines, then `SWCOLOR_N` lines (interleaved with key-file writes).
 
@@ -216,7 +214,7 @@ In memory everything uses the Pro layout. A 2020's 3 columns map onto Pro column
 - **Load** (`key_layout.dp20_keylist_to_dp24`): `DP20_TO_DP24_LOOKUP_0IDX = {0:0, 1:1, 2:2, 3:4, 4:5, 5:6, 6:8, ..., 14:18}`, keyed on the 2020 key-list slot. It runs when `is_dir_for_dp24 is False`, i.e. a 2020 HID dump or a local folder the user said came from a 2020 (`duckypad_config.py:428-429`). Since step 4 it sets each moved key's `index` to its new Pro slot + 1 (B26 fixed); before, the key kept its 0-based 2020 index.
 - **Save** (`key_layout.get_appropriate_key_index`, `key_layout.py:29-36`): if `device_type == dp24`, identity; otherwise `DP24_TO_DP20_LOOKUP_1IDX = {1:1, 2:2, 3:3, 5:4, ..., 19:15}` (`key_layout.py:20`). Pro column 4 (N = 4, 8, 12, 16, 20), encoders (21-26) and expansion (37-68) get None and are **silently skipped** (`duckypad_config.py:950-951, 975-976` at `e8d5d58`). Since step 7.11 (B13) the grid neither shows these slots on a 2020 nor lets a drag drop a key on them, so the UI matches what Save writes; keys that are already there (a Pro tree opened as a 2020 folder) are still dropped, but since the B69 fix Save first asks Yes/No listing them (`dropped_keys`, `save_flow.confirm_dropped_keys`); No cancels Save before anything is written.
 - Any `device_type` other than `dp24`, including `unknown` (255), saves in **2020 layout**. In practice `connect_flow.select_root_folder` forces the user to pick dp24 or dp20 when the type is still unknown (`duckypad_config.py:414-420` at `e8d5d58`; since step 7.6 `connect_flow._ask_target_model`, `connect_flow.py:49-56`).
-- Export always uses Pro layout (it builds a temporary `dp_type` (`DuckyPadDevice` since step L1a) with `device_type = dp24`, 1982-1983). Import (`duck_objs.import_profile_single`, `duck_objs.py:199-202`) assumes Pro layout; a profile exported from 2020 data is already in Pro layout, but a hand-made zip of a raw 2020 SD folder would be misread (UNCERTAIN whether anyone does this).
+- Export always uses Pro layout (it builds a temporary `dp_type` (`DuckyPadDevice` since step L1a) with `device_type = dp24`, 1982-1983). Import (`duck_objs.import_profile_single`, `duck_objs.py:199-202`; now `profile_reader.import_profile_single`, `profile_reader.py:220-222`) assumes Pro layout; a profile exported from 2020 data is already in Pro layout, but a hand-made zip of a raw 2020 SD folder would be misread (UNCERTAIN whether anyone does this).
 
 ## 6. Name rules and limits
 

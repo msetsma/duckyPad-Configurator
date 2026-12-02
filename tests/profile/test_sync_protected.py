@@ -23,6 +23,7 @@ from sync.sync_helpers import CasePaths, assert_golden, canonical_ops, serialize
 import duck_objs
 import file_sync
 import load_report
+import profile_reader
 import profile_store
 import sync_exec
 import sync_plan
@@ -297,7 +298,7 @@ def test_unreadable_key_file_survives_save_and_sync(
             'profile_P/key2.txt': b'STRING b\n',
         },
     )
-    monkeypatch.setattr(duck_objs, 'read_text', _failing_key1_read(duck_objs.read_text))
+    monkeypatch.setattr(profile_reader, 'read_text', _failing_key1_read(profile_reader.read_text))
     loaded = profile_store.load_tree(str(device), is_dir_for_dp24=True)
     monkeypatch.undo()
     backup = tmp_path / 'backup'
