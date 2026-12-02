@@ -74,6 +74,8 @@ Step 8.1 (one operation at a time, B11; [step8-concurrency-plan.md](../docs/step
 - `tests/ui/test_ui_app.py`: `ui_app.guard_callbacks` guards every callback field except the ones listed there. A new record or field fails until it is classified.
 - `tests/ui/handler_steps_busy.py`, steps of `handler_runner.py`: the real GUI is attacked (Save, Connect, Import, edits, window close) from inside a running operation, over fake device calls. Collect the errors an attack raises in a list and check that it is empty: `write_tree` turns them into "Save FAILED!".
 
+Step 8.2 (the compile pumps after each key) adds `tests/profile/test_compile_pump.py` (when `after_key` runs, its errors, the bytecode with a live syntax check in between, the pump in `save_everything`) and the step `busy_compile` in `handler_steps_busy.py`.
+
 `handler_runner.py` calls the handlers directly and expects them to be finished when they return. Keep that when a later slice adds a worker.
 
 `tk_gui` and `duckypad_config` are imported only by the UI runners (snapshot, handler, port wiring), which call `start_gui`, and by `test_gui_import.py` through `import_probe.py`, in a subprocess with Tk, sockets and `darkdetect` blocked. Other tests do not import either.

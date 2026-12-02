@@ -28,7 +28,7 @@ A single-process Python 3 / Tkinter app that edits macro profiles for duckyPad 2
 | Step 7 UI split (done through 7.11; 7.12 in part) | `docs/step7-ui-split-plan.md` |
 | Step L: layered package layout into `src/dpconfig/` (done, L0 to L6) | `docs/step-l-layered-layout-plan.md` |
 | Test suites, port fakes, UI runners, goldens, regeneration rules | `tests/README.md` |
-| Step 8: concurrency, B11 and B20 (8.1 done; 8.2 to 8.6 planned, owner decisions open) | `docs/step8-concurrency-plan.md` |
+| Step 8: concurrency, B11 and B20 (8.1 and 8.2 done; 8.3 to 8.6 planned, owner decisions open) | `docs/step8-concurrency-plan.md` |
 
 ## Critical facts and gotchas
 

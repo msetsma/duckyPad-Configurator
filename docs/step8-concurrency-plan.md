@@ -4,7 +4,7 @@ Current-code references name the module and symbol.
 
 Written 2026-12-02 at `cd97cde` (step L done through L6), rebased on `1ccd853` (B103, B108). Each slice is one PR. It covers B11 (re-entrancy and all I/O on the Tk thread) and B20 (network calls on the Tk thread). See [tech-debt.md](tech-debt.md).
 
-**Status:** slice 8.1 is done on branch `refactor/next-refactor-step-1`. Slices 8.2 to 8.6 are not started. **There is still no threading:** every I/O call runs on the Tk thread, and the window still freezes during long steps. 8.1 only makes those freezes safe.
+**Status:** slice 8.1 is merged (PR #70). Slice 8.2 is done on branch `refactor/step-8-2-concurrency`. Slices 8.3 to 8.6 are not started. **There is still no threading:** every I/O call runs on the Tk thread, and the window still freezes during long steps. 8.1 only makes those freezes safe, and 8.2 lets the window repaint during the compile.
 
 ## 1. The problem
 
@@ -15,6 +15,7 @@ The points that pump Tk:
 | Pump | Operation |
 |---|---|
 | `save_flow.save_everything` ("Saving...", right after the compile) | Save, Export |
+| `save_flow.save_everything` (after each compiled key, since 8.2) | Save, Export |
 | `save_flow.make_save_hooks` (one per written file) | Save, Export |
 | `save_flow.back_up_device` | Save |
 | `tk_gui.show_device_progress` -> `status_print.ui_print` | 2020 dump and 2020 sync |
@@ -22,7 +23,7 @@ The points that pump Tk:
 | `ui_dialogs._wait_for_drive` (every 0.5 s) | Connect, Save |
 | `key_grid_flow.reset_ui`, `show_page` | Connect, startup, page change |
 
-`apply_ops_msc`, `plan_sync`, `linked_profiles` (B108), the scan, the compile, the firmware check and the stdlib fetch do not pump. They freeze the window and queue the clicks.
+`apply_ops_msc`, `plan_sync`, `linked_profiles` (B108), the scan, the firmware check and the stdlib fetch do not pump. They freeze the window and queue the clicks.
 
 ### Corruption scenarios (before 8.1)
 
@@ -102,8 +103,8 @@ Rules for every slice: no `tests/fixtures/` change; no compiler output change; n
 
 | ID | Scope | Goldens | State |
 |---|---|---|---|
-| 8.1 | Gate, callback guard, input lock, close guard, regression tests. No threads. | None | **Done** on branch `refactor/next-refactor-step-1` |
-| 8.2 | The compile pumps between keys: `compile_all_scripts(..., after_key=None)` and a new `SaveDeps.pump`. No new status text. | None | Planned |
+| 8.1 | Gate, callback guard, input lock, close guard, regression tests. No threads. | None | **Done**, PR #70 |
+| 8.2 | The compile pumps after each key: `compile_all_scripts(..., after_key=None)` and a new `SaveDeps.pump`. No new status text. | None | **Done** on branch `refactor/step-8-2-concurrency` |
 | 8.3 | A worker, `service_layer/worker.py` (`JobRunner`), and `entrypoints/tk/offload.py`, for `dump_sd`, `load_tree`, `plan_sync`, `linked_profiles`, `back_up_tree`, `apply_sync` and `refresh_hid_mirror`. A close question while a job runs. `repeat_func` skips `check_syntax` while busy, but always re-arms. | None | Planned |
 | 8.4 | The worker also runs `scan`, `sync_rtc`, `sw_reset`, `eject`, the drive-wait members and `fw_status`. macOS keeps `scan` and `sw_reset` on Tk. An eject timeout. Manual hardware checks. | None | Planned |
 | 8.5 | B20: load the cached stdlib first, then fetch and check for updates on daemon threads. Apply the results on Tk when idle, then `check_syntax(force=True)`. First make `ds_stdlib._replace_cache` write before it deletes. | None, if the UI runners wait for the jobs | Planned |
@@ -113,24 +114,26 @@ Rules for every slice: no `tests/fixtures/` change; no compiler output change; n
 
 **Save's first steps keep their order.** Inside the lock, `save_flow.save_click` first runs `has_linked_profiles` (B108), then `has_too_many_profiles` (B103), then `confirm_dropped_keys` (B69). Nothing is written before them, the new backup included. All three show their dialogs on the Tk thread, in every slice. Only `SaveDeps.linked_profiles` does file I/O: it lists `state.root_path`. From 8.3 on the worker runs that call, and Save waits for its answer before the next step. An `OSError` it raises must reach `has_linked_profiles` unchanged, because that function turns it into a refusal.
 
-**Room in `tk_gui`.** It has 794 of 800 lines after 8.1. 8.2 and 8.3 need about 8 lines, so move the logic of `open_backups_with` out first.
+**The compile pump (8.2).** `compile_service.compile_all_scripts` calls `after_key` after each compiled key that passed the size check. The call is outside the `try` that makes a `CompileError`, so an error in the pump propagates unchanged. `save_flow.save_everything` passes `SaveDeps.pump` (`root.update`), so Save and Export both pump, under the lock of 8.1. The 500 ms timer can now run the live syntax check between two keys. This is safe: the compiler keeps no module state, the check builds its own import dict, and it only reads the model. One key still compiles in one go.
+
+**Room in `tk_gui`.** It has 795 of 800 lines after 8.2, which needed one. 8.3 needs about 7, so move the logic of `open_backups_with` out first.
 
 ## 5. Owner decisions
 
-8.1 needed none. All six below are **OPEN**. Each one is needed only when its slice starts.
+8.1 and 8.2 needed none. Decision 1 is accepted; the other five are **OPEN**. Each one is needed only when its slice starts.
 
 | # | Slice | Question | Recommendation | State |
 |---|---|---|---|---|
-| 1 | 8.3 | Window closed while a worker job runs | Ask "Closing now can leave the duckyPad half written. Close anyway?", default No. Yes ends the process. Keep refusing between jobs. Never close automatically after a Save. | OPEN |
+| 1 | 8.3 | Window closed while a worker job runs | Ask "Closing now can leave the duckyPad half written. Close anyway?", default No. Yes ends the process. Keep refusing between jobs. Never close automatically after a Save. | **Accepted** 2026-12-02 |
 | 2 | 8.4 | macOS `scan` and `sw_reset` | Keep them on the Tk thread until someone tests a reboot and a rescan on a Mac. The cost is a possible freeze of up to 5 s per silent path. | OPEN |
 | 3 | 8.4 | Eject timeout on macOS and Linux (none today) | 30 s, then a warning not to unplug yet. Do not show "Done!" in that case. | OPEN |
 | 4 | 8.4 | Hardware checks | One Connect and one Save by the owner, each on a Pro and a 2020, before the merge. | OPEN |
 | 5 | 8.5 | A Save before the startup fetch ends uses the cached stdlib | Accept. An offline start already does this. | OPEN |
 | 6 | 8.6 | Visible feedback | Yes, as its own PR, because exact-status tests change. | OPEN |
 
-## 6. Known limits after 8.1
+## 6. Known limits after 8.2
 
-- **Freezes remain.** All I/O still runs on the Tk thread. The window still looks dead during the compile, a Pro copy, a scan or a network call.
+- **Freezes remain.** All I/O still runs on the Tk thread. The window still looks dead during a Pro copy, a scan or a network call.
 - **Input made during a freeze is dropped**, typed text included, and so is input queued behind the operation's click. The user must repeat it. Text already in a box is kept.
 - `root.update()` stays. It is contained, not removed.
 - The 500 ms `repeat_func` timer still runs during an operation. It changes only `state.editor` and widgets.

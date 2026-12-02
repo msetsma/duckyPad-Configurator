@@ -49,6 +49,7 @@ from types import FrameType, SimpleNamespace
 
 from handler_steps_busy import (
     step_busy_back_up,
+    step_busy_compile,
     step_busy_connect,
     step_busy_error,
     step_busy_export,
@@ -527,6 +528,7 @@ STEPS: tuple[tuple[str, Step], ...] = (
     ('save_declined_delete', step_save_declined_delete),
     ('save_confirmed_delete', step_save_confirmed_delete),
     ('busy_save', step_busy_save),
+    ('busy_compile', step_busy_compile),
     ('busy_connect', step_busy_connect),
     ('busy_back_up', step_busy_back_up),
     ('busy_error', step_busy_error),

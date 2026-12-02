@@ -2,8 +2,8 @@
 
 Connect and Save pump Tk while they work, so before step 8.1 a click could
 start a second one or edit the model halfway. Each step runs the attack from a
-replaced adapter (the tree write, the SD dump, the device backup), then lets
-the real work finish and reads back what happened.
+replaced adapter (the tree write, the SD dump, the device backup) or, since step
+8.2, from the pump between two compiled keys, then lets the real work finish and reads back what happened.
 
 The attack scripts every answer a nested operation would ask for, so an
 unguarded one runs to its end and does its damage in the work dir. The step
@@ -13,6 +13,7 @@ its own errors instead of raising them.
 """
 
 import shutil
+import sys
 import tkinter
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
@@ -36,6 +37,7 @@ from handler_support import (
 
 __all__ = [
     'step_busy_back_up',
+    'step_busy_compile',
     'step_busy_connect',
     'step_busy_error',
     'step_busy_export',
@@ -272,6 +274,56 @@ def step_busy_save(ctx: Context) -> Observed:
         'same_text': app_of(g).script_editor.textbox.get('1.0', 'end') == text,
         'card_is_model': _card_is_model(g, card),
         'window_exists': bool(app_of(g).root.winfo_exists()),
+        'free': _is_free(g),
+        'edits_reach_model': _edits_reach_model(g),
+    }
+
+
+def _attack_compile(g: Namespace, attack: Attack) -> list[list[object]]:
+    """Attack with everything from an idle callback queued behind the first compiled key.
+
+    Only a pump inside the compile runs it there: the list gets the operation and how many keys were compiled.
+    """
+    service: Any = sys.modules['dpconfig.service_layer.compile_service']
+    root = app_of(g).root
+    compile_key = service.compile_key
+    compiled: list[int] = []
+    seen: list[list[object]] = []
+
+    def run() -> None:
+        seen.append([state_of(g).operation, len(compiled)])
+        attack.run(root, _everything(g))
+
+    def compile_and_queue(*args: object) -> bytes:
+        press = compile_key(*args)
+        compiled.append(1)
+        if len(compiled) == 1:
+            root.after_idle(run)
+        return press
+
+    service.compile_key = compile_and_queue
+    try:
+        attack.attempt(g['save_click'])
+    finally:
+        service.compile_key = compile_key
+    return seen
+
+
+def step_busy_compile(ctx: Context) -> Observed:
+    """Step 8.2: everything at once from the pump between the first two compiled keys."""
+    g = ctx.g
+    card = _open_card(ctx, 'busy_compile')
+    session = state_of(g).session
+    profiles, model = session.profiles, _model(session.profiles)
+    with _attacking(ctx) as attack:
+        seen = _attack_compile(g, attack)
+    return {
+        **attack.outcome(),
+        'operation_and_compiled': seen,
+        'display': app_of(g).dashboard.status.get(),
+        'same_profiles': session.profiles is profiles,
+        'same_model': _model(session.profiles) == model,
+        'card_is_model': _card_is_model(g, card),
         'free': _is_free(g),
         'edits_reach_model': _edits_reach_model(g),
     }
