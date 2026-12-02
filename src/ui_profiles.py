@@ -26,7 +26,7 @@ from tkinter import DISABLED, Button, Checkbutton, IntVar, Label, LabelFrame, Li
 from typing import Any
 
 from app_config import scale_px
-from profile_codec import Rgb
+from dpconfig.domain.profile_codec import Rgb
 
 
 __all__ = [

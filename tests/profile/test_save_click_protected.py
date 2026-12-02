@@ -14,11 +14,11 @@ from app_state_support import make_app_state
 from profile_support import TREES
 from save_fakes import RecordingGui, SaveRun, make_save_run
 
-import file_sync
 import load_notice
 import profile_store
 from app_state import AppState
-from device_model import DuckyPadDevice
+from dpconfig.domain.device_model import DuckyPadDevice
+from dpconfig.domain.sync_plan import SyncPlan
 from save_flow import SaveSteps
 from ui_ports import SavePorts
 
@@ -35,12 +35,12 @@ class SaveGui(RecordingGui):
         self.calls.append('warning')
         self.warnings.append((title, message))
 
-    def plan_sync(self, orig: str, model: str, protected: frozenset[str]) -> file_sync.SyncPlan:
+    def plan_sync(self, orig: str, model: str, protected: frozenset[str]) -> SyncPlan:
         assert isinstance(protected, frozenset)
         self.synced.append(protected)
-        return file_sync.SyncPlan(device_root=orig, model_root=model, ops=())
+        return SyncPlan(device_root=orig, model_root=model, ops=())
 
-    def apply_sync(self, plan: file_sync.SyncPlan, device: object, progress: object) -> None:
+    def apply_sync(self, plan: SyncPlan, device: object, progress: object) -> None:
         del plan, device, progress
         self.calls.append('sync')
 

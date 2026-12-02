@@ -25,12 +25,11 @@ from profile_support import (
     tree_snapshot,
 )
 
-import duck_objs
 import profile_store
-import sync_plan
 import sync_scan
 import text_io
-from device_model import DP_MODEL_DUCKYPAD_PRO
+from dpconfig.domain import duck_objs, sync_plan
+from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO
 from load_notice import skipped_notice_text
 from load_report import SkippedPath, SkipReason
 from profile_store import read_user_header

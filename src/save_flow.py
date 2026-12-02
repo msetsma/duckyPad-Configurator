@@ -33,8 +33,8 @@ import profile_transfer
 import stale_key_files
 from app_state import AppState
 from console_log import console
-from device_model import DuckyPadDevice
-from domain_errors import (
+from dpconfig.domain.device_model import DuckyPadDevice
+from dpconfig.domain.domain_errors import (
     CompileError,
     DeviceBackupError,
     DeviceError,
@@ -43,9 +43,9 @@ from domain_errors import (
     SaveError,
     SyncDeleteError,
 )
-from dp_constants import MAX_PROFILE_COUNT
-from file_sync import SyncPlan
-from profile_names import is_name_taken
+from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT
+from dpconfig.domain.profile_names import is_name_taken
+from dpconfig.domain.sync_plan import SyncPlan
 from profile_store import SaveHooks, SaveTarget
 from ui_ports import DeviceInfo, SavePorts, StatusLine
 

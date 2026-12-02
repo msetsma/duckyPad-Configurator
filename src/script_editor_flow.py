@@ -24,8 +24,8 @@ from typing import cast
 import compile_service
 import syntax_check
 from app_state import AppState, has_selected_key
-from duck_objs import dp_key
-from script_text import is_blank_script
+from dpconfig.domain.duck_objs import dp_key
+from dpconfig.domain.script_text import is_blank_script
 from ui_ports import ScriptEditorPorts
 from ui_text import edit_header_button_name, script_text_for
 

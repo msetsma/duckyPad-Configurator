@@ -19,7 +19,7 @@ from dialog_driver import driving
 
 import ds_stdlib
 import web_links
-from duck_objs import dp_global_settings
+from dpconfig.domain.duck_objs import dp_global_settings
 from ui_header_editor import (
     CHECK_DELAY_MS,
     HeaderEditor,

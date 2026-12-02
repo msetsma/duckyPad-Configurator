@@ -254,7 +254,7 @@ Save never edits the device directly. It writes a complete new tree into a fresh
 1. `save_flow.confirm_dropped_keys` (B69: Yes/No before keys a 2020 has no slot for are left out).
 2. `save_flow.save_everything` writes the backup tree; `save_flow.show_skipped_notice_once` then shows the once-per-load notice of what the load skipped (B4).
 3. `save_flow._ready_target` checks that the target folder is still there (B18).
-4. `file_sync.plan_sync` plans the ops (`sync_scan.get_file_sync_ops`) and returns a frozen `SyncPlan`; nothing is written.
+4. `file_sync.plan_sync` plans the ops (`sync_scan.get_file_sync_ops`) and returns a frozen `sync_plan.SyncPlan`; nothing is written.
 5. `save_flow.confirm_profile_deletes` asks before profiles are deleted (`profile_delete_confirm`).
 6. `save_flow.ask_stale_key_files` asks about old key files of a reassigned key (`stale_key_files`); on Yes the plan is made again with those paths released.
 7. `save_flow.back_up_device` copies the device tree to `<backup>_device_before_save/` (`device_backup`); a failure stops Save.

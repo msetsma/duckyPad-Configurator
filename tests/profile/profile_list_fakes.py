@@ -10,7 +10,7 @@ view calls, ``refresh`` and ``clear_keys``.
 from dataclasses import dataclass, field
 
 from app_state import AppState
-from profile_codec import Rgb
+from dpconfig.domain.profile_codec import Rgb
 from ui_ports import ProfileListPorts
 
 

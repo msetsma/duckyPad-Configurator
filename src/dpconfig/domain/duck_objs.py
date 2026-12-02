@@ -1,5 +1,5 @@
-import profile_codec
-from dp_constants import MAX_KEY_COUNT
+from dpconfig.domain import profile_codec
+from dpconfig.domain.dp_constants import MAX_KEY_COUNT
 
 
 class dp_key(object):

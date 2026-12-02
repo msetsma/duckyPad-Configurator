@@ -9,8 +9,8 @@ from profile_support import add_blank_key, key_at, make_setting
 
 import compile_service
 import dsvm_preprocessor
-import duck_objs
-from domain_errors import CompileError
+from dpconfig.domain import duck_objs
+from dpconfig.domain.domain_errors import CompileError
 
 
 STDLIB_PRESS = 'USE_STDLIB\nMEMSET(0, 0, 4)\n'

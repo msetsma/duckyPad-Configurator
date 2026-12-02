@@ -4,10 +4,10 @@
 no longer pull in ``import hid``. A hand-written AST scan, like the other guards.
 """
 
-import ast
 import sys
 
 import pytest
+from import_scan import imported_modules
 from src_paths import module_path
 
 
@@ -30,14 +30,7 @@ HID_MODULES = frozenset({'hid', 'hid_common'})
 
 
 def _imported(name: str) -> set[str]:
-    tree = ast.parse(module_path(name).read_text(encoding='utf-8'))
-    found: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            found.update(alias.name.partition('.')[0] for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            found.add(node.module.partition('.')[0])
-    return found
+    return imported_modules(module_path(name).read_text(encoding='utf-8'))
 
 
 @pytest.mark.parametrize('name', HID_FREE)

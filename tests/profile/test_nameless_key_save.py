@@ -14,7 +14,7 @@ from pathlib import Path
 from profile_services import service_save
 from profile_support import TARGETS, key_at, load_tree, make_setting
 
-import duck_objs
+from dpconfig.domain import duck_objs
 
 
 SCRIPT = 'STRING hi\n'

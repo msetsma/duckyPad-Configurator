@@ -13,8 +13,8 @@ from pathlib import Path
 import pytest
 
 import sync_exec
-from domain_errors import DuckypadError, SyncDeleteError
-from file_op import DpFileOp
+from dpconfig.domain.domain_errors import DuckypadError, SyncDeleteError
+from dpconfig.domain.file_op import DpFileOp
 
 
 def _op(action: str, parent: Path, path: str) -> DpFileOp:

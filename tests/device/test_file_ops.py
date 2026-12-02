@@ -7,8 +7,8 @@ import pytest
 import hid_op
 from device.fake_hid import FakeFirmware, FakeHidBus, FakeHidDevice
 from device.goldens import assert_golden
-from domain_errors import DeviceReplyError
-from file_op import DpFileOp
+from dpconfig.domain.domain_errors import DeviceReplyError
+from dpconfig.domain.file_op import DpFileOp
 
 
 def make_op(action: str, local_dir: str, source_path: str, source_parent: str = '') -> DpFileOp:

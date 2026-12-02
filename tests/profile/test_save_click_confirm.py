@@ -21,8 +21,9 @@ import load_notice
 import profile_delete_confirm
 import save_flow
 from app_state import AppState
-from device_model import DuckyPadDevice
-from domain_errors import DeviceReplyError, SyncDeleteError
+from dpconfig.domain.device_model import DuckyPadDevice
+from dpconfig.domain.domain_errors import DeviceReplyError, SyncDeleteError
+from dpconfig.domain.sync_plan import SyncPlan
 from profile_delete_confirm import ProfileChanges
 from save_flow import SaveSteps
 from ui_ports import SavePorts
@@ -46,7 +47,7 @@ class ConfirmGui(RecordingGui):
         self.questions.append((title, message))
         return self.answer
 
-    def apply_sync(self, plan: file_sync.SyncPlan, device: object, progress: object) -> None:
+    def apply_sync(self, plan: SyncPlan, device: object, progress: object) -> None:
         del device, progress
         backup = Path(device_backup.device_backup_path(plan.model_root))
         assert {p.relative_to(backup).as_posix() for p in backup.rglob('*') if p.is_file()} == set(DEVICE_TREE)
@@ -166,7 +167,7 @@ def test_device_error_stops_save_without_reboot_or_mirror(tmp_path: Path, connec
     gui = ConfirmGui(answer=True)
     glue = _prepare(tmp_path, gui, connection, {'profile_New/key1.txt': KEY})
 
-    def failing_sync(plan: file_sync.SyncPlan, device: object, progress: object) -> None:
+    def failing_sync(plan: SyncPlan, device: object, progress: object) -> None:
         del plan, device, progress
         gui.calls.append('sync')
         raise DeviceReplyError('duckyPad reported an error')
@@ -183,7 +184,7 @@ def test_failed_delete_stops_save_without_reboot(tmp_path: Path, connection: str
     gui = ConfirmGui(answer=True)
     glue = _prepare(tmp_path, gui, connection, {'profile_New/key1.txt': KEY})
 
-    def failing_sync(plan: file_sync.SyncPlan, device: object, progress: object) -> None:
+    def failing_sync(plan: SyncPlan, device: object, progress: object) -> None:
         del plan, device, progress
         gui.calls.append('sync')
         raise SyncDeleteError('Could not delete x')
@@ -253,7 +254,7 @@ def test_b18_save_syncs_to_the_new_drive_path_after_the_remount(tmp_path: Path) 
     planned: list[str] = []
     ejected: list[object] = []
 
-    def plan(orig: str, model: str, protected: frozenset[str]) -> file_sync.SyncPlan:
+    def plan(orig: str, model: str, protected: frozenset[str]) -> SyncPlan:
         planned.append(orig)
         return file_sync.plan_sync(orig, model, protected)
 

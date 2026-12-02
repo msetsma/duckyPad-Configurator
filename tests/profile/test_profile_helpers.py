@@ -3,9 +3,9 @@
 import pytest
 from profile_support import check_golden
 
-from device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
-from dp_constants import MAX_PROFILE_NAME_LEN
-from key_layout import DP20_TO_DP24_LOOKUP_0IDX, DP24_TO_DP20_LOOKUP_1IDX, get_appropriate_key_index
+from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
+from dpconfig.domain.dp_constants import MAX_PROFILE_NAME_LEN
+from dpconfig.domain.key_layout import DP20_TO_DP24_LOOKUP_0IDX, DP24_TO_DP20_LOOKUP_1IDX, get_appropriate_key_index
 from profile_store import clean_input
 
 

@@ -19,8 +19,8 @@ from dataclasses import dataclass, replace
 from pathlib import PurePath
 from typing import cast
 
-from dp_constants import profile_info_dot_txt, user_header_dot_txt
-from file_op import DpFileOp
+from dpconfig.domain.dp_constants import profile_info_dot_txt, user_header_dot_txt
+from dpconfig.domain.file_op import DpFileOp
 
 
 __all__ = [
@@ -28,6 +28,7 @@ __all__ = [
     'DUCKYPAD_FILE_WHITELIST',
     'DirDiff',
     'DirEntry',
+    'SyncPlan',
     'TreeScan',
     'get_remove_sps_ops',
     'holds_protected',
@@ -91,6 +92,19 @@ class TreeScan:
     new_dir_files: Mapping[str, tuple[str, ...]]
     device_dirs: Mapping[str, tuple[DirEntry, ...]]
     protected: frozenset[str]
+
+
+@dataclass(frozen=True)
+class SyncPlan:
+    """The ops that make ``device_root`` match ``model_root``, planned but not yet run.
+
+    Save plans first so it can ask before deleting profiles (guardrail, data-loss
+    pass), then hands the same plan to ``apply_sync``.
+    """
+
+    device_root: str
+    model_root: str
+    ops: tuple[DpFileOp, ...]
 
 
 def is_duckypad_file(name: str) -> bool:

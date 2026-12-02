@@ -19,7 +19,7 @@ import hid
 
 import hid_transport
 import scan_md5
-from dp_constants import profile_info_dot_txt, user_header_dot_txt
+from dpconfig.domain.dp_constants import profile_info_dot_txt, user_header_dot_txt
 from hid_common import DUCKYPAD_TO_PC_HID_BUF_SIZE
 from hid_transport import (
     HID_COMMAND_DUMP_SD,

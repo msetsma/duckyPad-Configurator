@@ -19,7 +19,7 @@ from script_editor_fakes import make_script_editor_run
 
 import script_editor_flow
 from app_state import AppState, EditorState, Notices
-from duck_objs import dp_global_settings, dp_key, dp_profile
+from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
 from syntax_check import OK_TEXT
 from ui_ports import ScriptEditorPorts
 

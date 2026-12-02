@@ -22,9 +22,9 @@ from datetime import datetime
 from enum import Enum
 from typing import Any, Protocol
 
-from device_model import DuckyPadDevice
-from file_sync import SyncPlan
-from profile_codec import Rgb
+from dpconfig.domain.device_model import DuckyPadDevice
+from dpconfig.domain.profile_codec import Rgb
+from dpconfig.domain.sync_plan import SyncPlan
 from progress_report import ProgressCallback
 
 

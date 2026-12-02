@@ -21,7 +21,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from device_model import DP_MODEL_OG_DUCKYPAD
+from dpconfig.domain.device_model import DP_MODEL_OG_DUCKYPAD
 
 
 __all__ = ['ConnectionState', 'DeviceRecord', 'apply_connection', 'capture_connection', 'rotary_panel_visible']

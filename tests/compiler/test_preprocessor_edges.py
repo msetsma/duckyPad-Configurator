@@ -13,7 +13,7 @@ once by `compile_service.build_import_dict` for every key (B53, fixed):
 import pytest
 from compiler.compiler_harness import DEFAULT_STDLIB_LINES, build_import_dict, check_syntax_compile, save_compile_one
 
-from dp_constants import STDLIB_SOURCE_TAG_NO_SPACE, USER_HEADER_SOURCE_TAG_NO_SPACE
+from dpconfig.domain.dp_constants import STDLIB_SOURCE_TAG_NO_SPACE, USER_HEADER_SOURCE_TAG_NO_SPACE
 from dsvm_common import ds_line
 
 

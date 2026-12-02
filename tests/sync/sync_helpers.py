@@ -16,7 +16,7 @@ from pathlib import Path
 
 from conftest import FIXTURES
 
-from file_op import DpFileOp
+from dpconfig.domain.file_op import DpFileOp
 
 
 __all__ = [

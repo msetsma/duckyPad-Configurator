@@ -14,7 +14,7 @@ from profile_support import TREES, make_dp_type, make_setting
 
 import connect_flow
 from app_state import AppState
-from device_model import DP_MODEL_DUCKYPAD_PRO, DuckyPadDevice
+from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DuckyPadDevice
 
 
 REPO = Path(__file__).resolve().parents[2]

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from profile_names import clash_text, find_name_clashes, is_name_taken, name_key
+from dpconfig.domain.profile_names import clash_text, find_name_clashes, is_name_taken, name_key
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -67,7 +67,7 @@ def test_clash_text_one_line_per_group() -> None:
 
 def test_no_tk_on_import() -> None:
     r = subprocess.run(
-        [sys.executable, '-c', "import sys, profile_names; sys.exit('tkinter' in sys.modules)"],
+        [sys.executable, '-c', "import sys, dpconfig.domain.profile_names; sys.exit('tkinter' in sys.modules)"],
         cwd=REPO / 'src',
         check=False,
     )

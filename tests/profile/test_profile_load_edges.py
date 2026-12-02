@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 
 import profile_reader
-from domain_errors import ProfileLoadError
-from profile_codec import parse_config, parse_profile_order, profile_order_skips
+from dpconfig.domain.domain_errors import ProfileLoadError
+from dpconfig.domain.profile_codec import parse_config, parse_profile_order, profile_order_skips
 from profile_store import read_user_header
 
 

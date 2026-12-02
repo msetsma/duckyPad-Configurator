@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-import sync_plan
 import sync_scan
-from file_op import DpFileOp
+from dpconfig.domain import sync_plan
+from dpconfig.domain.file_op import DpFileOp
 
 
 FILTER_TABLE = [

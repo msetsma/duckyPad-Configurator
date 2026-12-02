@@ -9,7 +9,7 @@ import pytest
 
 import check_update
 from check_update import UpdateStatus
-from domain_errors import NetworkError
+from dpconfig.domain.domain_errors import NetworkError
 from services.fakes import FakeFetch, FakeHttpResponse, Recorder
 
 

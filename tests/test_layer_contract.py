@@ -7,8 +7,8 @@ stdlib, ``__future__`` and its own layer (``allowed``). An allow list is what
 catches a still-flat module (``import profile_store`` during L2) that no
 ``dpconfig.*`` deny prefix covers. Imports count wherever they are: top level,
 inside a function, relative, or ``importlib.import_module`` / ``__import__`` with
-a constant name (a computed name is not seen). ``CONTRACTS`` is empty at step L0;
-L2-L5 add a contract per layer as its modules move, and L6 makes them strict.
+a constant name (a computed name is not seen). Step L2 added the ``DOMAIN`` contract;
+L3-L5 add a contract per layer as its modules move, and L6 makes them strict.
 """
 
 import ast
@@ -47,7 +47,38 @@ class Violation:
     imported: str
 
 
-CONTRACTS: tuple[LayerContract, ...] = ()
+VENDORED_COMPILER = (
+    'dsvm_common',
+    'dsvm_ds2py',
+    'dsvm_make_bytecode',
+    'dsvm_myast',
+    'dsvm_optimizer',
+    'dsvm_preprocessor',
+)
+
+# Step L2: the domain imports only the stdlib, its own layer and the flat vendored
+# compiler; no GUI, device, network, process or file-system module. The allow list
+# makes a still-flat app module (``import profile_store``) a violation.
+DOMAIN = LayerContract(
+    'dpconfig.domain',
+    (
+        'tkinter',
+        'hid',
+        'requests',
+        'platformdirs',
+        'webbrowser',
+        'subprocess',
+        'shared',
+        'os',
+        'shutil',
+        'http',
+        'urllib',
+        'socket',
+    ),
+    allowed=VENDORED_COMPILER,
+)
+
+CONTRACTS: tuple[LayerContract, ...] = (DOMAIN,)
 
 
 def _is_under(name: str, prefix: str) -> bool:

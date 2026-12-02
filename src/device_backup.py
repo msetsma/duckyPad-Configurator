@@ -24,8 +24,8 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
-from domain_errors import DeviceBackupError
-from sync_plan import is_duckypad_file
+from dpconfig.domain.domain_errors import DeviceBackupError
+from dpconfig.domain.sync_plan import is_duckypad_file
 
 
 __all__ = [

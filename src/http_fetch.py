@@ -17,7 +17,7 @@ from typing import Protocol
 
 import requests
 
-from domain_errors import NetworkError
+from dpconfig.domain.domain_errors import NetworkError
 
 
 __all__ = ['HTTPS_PREFIX', 'HttpGet', 'requests_get', 'urllib_get']

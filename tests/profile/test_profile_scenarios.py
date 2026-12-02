@@ -42,12 +42,12 @@ from profile_support import (
 )
 from save_fakes import GuiStub, make_save_run
 
-import duck_objs
 import profile_transfer
 import save_flow
 from app_state import AppState
-from device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
-from domain_errors import DuckypadError
+from dpconfig.domain import duck_objs
+from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
+from dpconfig.domain.domain_errors import DuckypadError
 
 
 UNKNOWN_DEVICE = 255

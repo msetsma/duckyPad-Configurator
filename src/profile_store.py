@@ -19,13 +19,12 @@ from typing import IO
 
 import load_report
 import profile_reader
-from device_model import DP_MODEL_DUCKYPAD_PRO
-from domain_errors import SaveError
-from dp_constants import profile_info_dot_txt, user_header_dot_txt
-from duck_objs import dp_global_settings, dp_key, dp_profile
-from key_layout import dp20_keylist_to_dp24, get_appropriate_key_index
-from load_report import LoadReport, SkippedPath, SkipReason
-from profile_codec import (
+from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO
+from dpconfig.domain.domain_errors import SaveError
+from dpconfig.domain.dp_constants import profile_info_dot_txt, user_header_dot_txt
+from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
+from dpconfig.domain.key_layout import dp20_keylist_to_dp24, get_appropriate_key_index
+from dpconfig.domain.profile_codec import (
     KeyConfig,
     ProfileSettings,
     format_color_line,
@@ -33,8 +32,9 @@ from profile_codec import (
     format_profile_info,
     format_profile_lines,
 )
-from profile_names import clash_text, find_name_clashes
-from script_text import is_blank_script
+from dpconfig.domain.profile_names import clash_text, find_name_clashes
+from dpconfig.domain.script_text import is_blank_script
+from load_report import LoadReport, SkippedPath, SkipReason
 from shared import delete_path, ensure_dir, last_two_levels
 from text_io import open_text_reader, open_text_writer, write_text
 

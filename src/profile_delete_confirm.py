@@ -12,9 +12,9 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-import sync_plan
-from device_model import DuckyPadDevice
-from file_op import DpFileOp
+from dpconfig.domain import sync_plan
+from dpconfig.domain.device_model import DuckyPadDevice
+from dpconfig.domain.file_op import DpFileOp
 
 
 __all__ = [

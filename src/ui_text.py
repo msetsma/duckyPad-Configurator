@@ -8,10 +8,10 @@ open).
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from dp_constants import KEY_NAME_MAX_CHAR_PER_LINE
-from duck_objs import dp_key
-from fw_window import model_name
-from profile_codec import Rgb
+from dpconfig.domain.dp_constants import KEY_NAME_MAX_CHAR_PER_LINE
+from dpconfig.domain.duck_objs import dp_key
+from dpconfig.domain.fw_window import model_name
+from dpconfig.domain.profile_codec import Rgb
 from profile_store import clean_input
 
 

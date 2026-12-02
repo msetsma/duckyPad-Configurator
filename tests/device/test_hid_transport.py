@@ -4,7 +4,7 @@ import pytest
 
 import hid_transport
 from device.fake_hid import FakeFirmware, FakeHidBus, FakeHidDevice
-from domain_errors import DeviceBusyError, DeviceReplyError, DeviceTimeoutError
+from dpconfig.domain.domain_errors import DeviceBusyError, DeviceReplyError, DeviceTimeoutError
 
 
 DELETE_FILE = 17
@@ -105,7 +105,7 @@ def test_exchange_does_not_check_the_status_byte(hid_bus: FakeHidBus) -> None:
 
 
 def test_errors_are_domain_errors() -> None:
-    from domain_errors import DeviceError, DuckypadError
+    from dpconfig.domain.domain_errors import DeviceError, DuckypadError
 
     for error in (DeviceBusyError, DeviceReplyError, DeviceTimeoutError):
         assert issubclass(error, DeviceError)

@@ -9,9 +9,9 @@ script, without the prepended flag lines), the line text and the compiler messag
 import pytest
 from profile_support import add_blank_key, key_at, make_setting
 
-import duck_objs
 from compile_service import compile_all_scripts, compile_save_listing
-from domain_errors import CompileError
+from dpconfig.domain import duck_objs
+from dpconfig.domain.domain_errors import CompileError
 
 
 PREFIX = 'ERROR on Profile [P] Key [K1]:\n-------\n'
