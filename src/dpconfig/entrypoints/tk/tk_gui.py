@@ -13,8 +13,6 @@ runs Tk.
 """
 
 import os
-import shutil
-import subprocess
 import sys
 import time
 from collections.abc import Callable, Sequence
@@ -52,8 +50,10 @@ from dpconfig.domain import duck_objs
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.entrypoints.tk import (
     app_bootstrap,
+    backup_folder,
     key_config_flow,
     key_grid_flow,
+    offload,
     operation,
     profile_list_flow,
     script_editor_flow,
@@ -274,7 +274,8 @@ def run_exclusive(name: str, action: Callable[[], object]) -> None:
 
 def connect_button_click() -> None:
     """The Connect button: ``connect_flow.connect_button_click`` over ``APP_STATE`` and this GUI's ports."""
-    run_exclusive('Connect', lambda: connect_flow.connect_button_click(APP_STATE.session, connect_ports()))
+    ports = offload.offload_connect(connect_ports(), APP_STATE.jobs)
+    run_exclusive('Connect', lambda: connect_flow.connect_button_click(APP_STATE.session, ports))
 
 
 def save_ports() -> SavePorts:
@@ -446,23 +447,14 @@ def profile_rename_click() -> None:
 
 def save_click() -> None:
     """The Save button: ``save_flow.save_click`` over ``APP_STATE`` and this GUI's ports."""
-    run_exclusive('Save', lambda: save_flow.save_click(APP_STATE.session, save_ports()))
-
-
-def open_backups_with(command: str) -> None:
-    """Start the OS's opener on the backup folder, without waiting; a missing ``command`` raises ``OSError``."""
-    subprocess.Popen([shutil.which(command) or command, backup_path])
+    ports = offload.offload_save(save_ports(), APP_STATE.jobs)
+    run_exclusive('Save', lambda: save_flow.save_click(APP_STATE.session, ports))
 
 
 def backup_button_click() -> None:
     """The Backups button: an info box, then the backup folder in the file browser."""
     messagebox.showinfo('Backups', 'All your backups are here!\n\nCopy back to SD card to restore')
-    if 'darwin' in sys.platform:
-        open_backups_with('open')
-    elif 'linux' in sys.platform:
-        open_backups_with('xdg-open')
-    else:
-        open_url_safe(backup_path)
+    backup_folder.open_backup_folder(backup_path, sys.platform, open_url_safe)
 
 
 def key_button_click_event(event: Any) -> None:
@@ -757,6 +749,16 @@ def app_callbacks(theme: Theme, version: str) -> ui_app.AppCallbacks:
     return ui_app.guard_callbacks(callbacks, partial(operation.is_busy, APP_STATE))
 
 
+def close_guard() -> ui_input_lock.CloseGuard:
+    """What closing the window asks and calls while an operation runs (step 8.1) or its worker job does (step 8.3)."""
+    return ui_input_lock.CloseGuard(
+        is_busy=partial(operation.is_busy, APP_STATE),
+        is_job_running=lambda: APP_STATE.jobs.is_running,
+        ask=lambda title, text: TkDialogs().askyesno_warning(title, text),
+        end_process=app_bootstrap.end_process,
+    )
+
+
 def start_gui(version: str) -> ui_app.App:
     """Build the main window in the order import used to (step 7.10), hold it in ``WINDOW`` and return it.
 
@@ -773,15 +775,15 @@ def start_gui(version: str) -> ui_app.App:
     spec = ui_app.WindowSpec(version=version, scale=UI_SCALE, theme=theme)
     app = ui_app.build_app(Tk, spec, app_callbacks(theme, version))
     WINDOW.fill(app)
-    ui_input_lock.guard_close(app.root, partial(operation.is_busy, APP_STATE))
+    ui_input_lock.guard_close(app.root, close_guard())
     key_grid_flow.show_page(APP_STATE, key_grid_ports())
     app.root.update()
     return app
 
 
 def repeat_func() -> None:
-    """The 500 ms timer: the live syntax check once the script box is idle, the header button's colour, re-arm."""
-    if time.time() - APP_STATE.editor.last_edit >= 0.75:
+    """The 500 ms timer: the live check (script box idle, no operation running), the header button's colour, re-arm."""
+    if not operation.is_busy(APP_STATE) and time.time() - APP_STATE.editor.last_edit >= 0.75:
         check_syntax()
     app = WINDOW.app
     update_header_button_color(app.dashboard.edit_header_button, APP_STATE.session.settings)
