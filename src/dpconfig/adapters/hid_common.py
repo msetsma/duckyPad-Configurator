@@ -1,10 +1,14 @@
+import logging
 import sys
 from datetime import datetime
 
 import hid
 
 from dpconfig.adapters import hid_transport
+from dpconfig.adapters.console_log import console
 
+
+_logger = logging.getLogger(__name__)
 
 dp20_pid = 0xd11c
 dpp_pid = 0xd11d
@@ -105,11 +109,11 @@ def duckypad_sync_rtc(hid_path):
     pc_to_duckypad_buf[6] = unix_ts_u8_list[3]
     pc_to_duckypad_buf[7] = utc_offset_u8_list[0]
     pc_to_duckypad_buf[8] = utc_offset_u8_list[1]
-    print(pc_to_duckypad_buf)
+    _logger.debug('duckypad_sync_rtc packet: %s', pc_to_duckypad_buf)
     myh = hid.device()
     myh.open_path(hid_path)
     try:
         result = hid_txrx(pc_to_duckypad_buf, myh)
     finally:
         myh.close()
-    print("duckypad_sync_rtc:", result)
+    console.info('duckypad_sync_rtc: %s', result)

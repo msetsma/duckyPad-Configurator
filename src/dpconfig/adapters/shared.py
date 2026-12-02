@@ -9,6 +9,8 @@ import shutil
 from platformdirs import user_data_dir
 from pathlib import Path
 
+from dpconfig.adapters.console_log import console
+
 __all__ = [
     'MAX_FILE_COUNT',
     'MAX_FILE_SIZE',
@@ -53,7 +55,7 @@ def delete_path(path):
         elif path.is_file():
             path.unlink()
     except Exception as e:
-        print("delete_path:", e)
+        console.info('delete_path: %s', e)
 
 import zipfile
 

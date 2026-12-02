@@ -1,5 +1,7 @@
 """hid_common info query (opcode 0), scan, buffers, RTC sync; device_model numbers and DuckyPadDevice defaults."""
 
+import logging
+
 import pytest
 
 from device.fake_hid import DP20_PID, FakeFirmware, FakeHidBus
@@ -91,6 +93,21 @@ def test_sync_rtc_packet(hid_bus: FakeHidBus, monkeypatch: pytest.MonkeyPatch, t
     assert hid_common.duckypad_sync_rtc(b'pro') is None
     assert fw.rtc == [(ts, offset)]
     assert_golden(f'sync_rtc_{ts}_{offset}', hid_bus.transcript)
+
+
+def test_sync_rtc_shows_only_the_reply_on_the_console(
+    hid_bus: FakeHidBus, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    """B46: the reply goes to the console as before; the packet goes to DEBUG."""
+    hid_bus.add_device(b'pro', FakeFirmware())
+    caplog.set_level(logging.DEBUG, logger=hid_common.__name__)
+    hid_common.duckypad_sync_rtc(b'pro')
+    out = capsys.readouterr().out
+    assert out.startswith('duckypad_sync_rtc: [')
+    assert out.endswith(']\n')
+    assert out.count('\n') == 1
+    messages = [record.getMessage() for record in caplog.records if record.name == hid_common.__name__]
+    assert [message[:27] for message in messages] == ['duckypad_sync_rtc packet: [']
 
 
 def test_timestamp_and_offset_are_ints() -> None:

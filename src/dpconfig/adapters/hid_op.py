@@ -11,6 +11,7 @@ import hid
 import psutil
 
 from dpconfig.adapters import hid_transport
+from dpconfig.adapters.console_log import console
 from dpconfig.adapters.hid_common import scan_duckypads
 from dpconfig.adapters.hid_transport import (
     HID_COMMAND_CLOSE_FILE,
@@ -55,7 +56,7 @@ def get_duckypad_drive_windows(vol_str):
     if len(removable_drives) == 0:
         return None
     for item in removable_drives:
-        print("removable drives:", item)
+        console.info('removable drives: %s', item)
     for item in removable_drives:
         vol_label = win32api.GetVolumeInformation(item.mountpoint)[0]
         if vol_str.strip().lower() in vol_label.strip().lower():
