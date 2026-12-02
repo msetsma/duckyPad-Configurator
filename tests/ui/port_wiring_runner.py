@@ -122,6 +122,7 @@ def _save(g: dict[str, Any]) -> Checks:
         'eject': deps.eject is hid_op.eject_drive,
         'sw_reset': deps.sw_reset is hid_op.duckypad_hid_sw_reset,
         'linked_profiles': deps.linked_profiles is sys.modules['dpconfig.adapters.link_check'].linked_profile_dirs,
+        'linked_files': deps.linked_files is sys.modules['dpconfig.adapters.link_check'].linked_files,
         'plan_sync': deps.plan_sync is file_sync.plan_sync,
         'apply_sync': deps.apply_sync is file_sync.apply_sync,
         'refresh_hid_mirror': deps.refresh_hid_mirror.func is file_sync.refresh_hid_mirror
