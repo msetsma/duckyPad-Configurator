@@ -4,6 +4,8 @@ Export writes every profile to a temporary tree first (the GUI does that with
 its normal save path, Pro layout) and then zips the selected profile folders.
 """
 
+import zipfile
+import zlib
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -13,7 +15,26 @@ from dpconfig.domain.domain_errors import ProfileImportError
 from dpconfig.domain.duck_objs import dp_profile
 
 
+try:
+    from lzma import LZMAError
+except ImportError:  # a Python built without liblzma; zipfile then refuses LZMA members with RuntimeError
+    LZMAError = zipfile.BadZipFile
+
+
 __all__ = ['import_profile_zip', 'zip_profiles']
+
+# What a bad zip, or a disk that refuses the unzip, can raise (B97, fixed); each has a test in test_import_bad_zip.py.
+_UNZIP_ERRORS = (
+    zipfile.BadZipFile,  # not a zip, truncated, wrong CRC, overlapping members
+    zlib.error,  # corrupt deflate data
+    LZMAError,  # corrupt LZMA data
+    EOFError,  # member data ends early
+    MemoryError,  # an LZMA member that declares a dictionary of up to 4 GB
+    OSError,  # missing or unreadable file, corrupt bzip2 data, a member name the OS refuses
+    RuntimeError,  # encrypted; NotImplementedError: unknown compression; RecursionError: very deep path
+    ValueError,  # the limits and path check in shared, a name that is not UTF-8, an impossible offset
+    ProfileImportError,  # no profile folder inside
+)
 
 
 def _unzip_profile_dir(zip_path: str, temp_dir_path: str) -> str:
@@ -27,13 +48,13 @@ def _unzip_profile_dir(zip_path: str, temp_dir_path: str) -> str:
 def import_profile_zip(zip_path: str, temp_dir_path: str) -> dp_profile:
     """Unzip ``zip_path`` into ``temp_dir_path`` and load the profile inside.
 
-    Raises ``ProfileImportError`` with the dialog text. The caller appends the
-    returned profile to its list.
+    Raises ``ProfileImportError`` with the dialog text for any bad zip; another
+    error is a bug and propagates. The caller appends the returned profile to
+    its list.
     """
     try:
         profile_dir = _unzip_profile_dir(zip_path, temp_dir_path)
-    except Exception as e:
-        # B97
+    except _UNZIP_ERRORS as e:
         raise ProfileImportError(f'Import Failed:\n\n{e!s}') from e
     this_profile = profile_reader.import_profile_single(profile_dir)
     if this_profile.name is None:
