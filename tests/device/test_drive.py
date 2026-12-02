@@ -79,6 +79,19 @@ def test_windows_single_removable_fat_drive(
     assert win32.queried == ['E:\\']
 
 
+def test_windows_lookup_lists_the_removable_drives_on_the_console(
+    parts: Callable[[list[Part]], None],
+    win32: FakeWin32Api,
+    platform: Callable[[str], None],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    parts([WIN_PARTS[0], WIN_PARTS[2]])
+    platform('win32')
+    hid_op.get_duckypad_drive('DP24_1A2B')
+    assert win32.queried == ['E:\\']
+    assert capsys.readouterr().out == f'removable drives: {WIN_PARTS[2]}\n'
+
+
 def test_win32api_is_imported_only_on_windows() -> None:
     if 'win32' in sys.platform:
         assert hid_op.win32api is sys.modules['win32api']

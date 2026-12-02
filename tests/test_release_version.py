@@ -12,13 +12,13 @@ from pathlib import Path
 
 import pytest
 
+import _zip_source
+
 
 SRC = Path(__file__).resolve().parent.parent / 'src'
 MAIN = SRC / 'duckypad_config.py'
-BUILD_SCRIPTS = ('_build_windows.py', '_build_mac_pyinstaller.py', '_zip_source.py')
 VERSION_LINE = re.compile(r'^(\d+\.\d+\.\d+)\b')
 SCRAPE_MARKER = 'THIS_VERSION_NUMBER ='
-SCRAPE_EXPR = """line.replace('\\n', '').replace('\\r', '').split("'")[-2]"""
 
 
 def _source() -> str:
@@ -48,14 +48,6 @@ def _changelog_versions() -> list[str]:
     return [m.group(1) for line in doc.splitlines() if (m := VERSION_LINE.match(line))]
 
 
-def _scrape_like_build_scripts() -> list[str]:
-    return [
-        line.replace('\n', '').replace('\r', '').split("'")[-2]
-        for line in _source().splitlines(keepends=True)
-        if SCRAPE_MARKER in line
-    ]
-
-
 def test_b25_no_merge_conflict_markers() -> None:
     markers = [
         line for line in _source().splitlines() if line.startswith(('<<<<<<<', '>>>>>>>', '=======')) and line.strip()
@@ -70,11 +62,10 @@ def test_b25_version_matches_latest_changelog_entry() -> None:
 
 
 def test_b25_build_scripts_scrape_the_version() -> None:
-    assert _scrape_like_build_scripts() == [_version_constant()]
+    assert _source().count(SCRAPE_MARKER) == 1
+    assert _zip_source.read_version(_source()) == _version_constant()
 
 
-@pytest.mark.parametrize('script', BUILD_SCRIPTS)
-def test_build_scripts_use_the_scrape_rule_tested_here(script: str) -> None:
-    text = (SRC / script).read_text(encoding='utf-8')
-    assert f'"{SCRAPE_MARKER}" in line' in text
-    assert SCRAPE_EXPR in text
+def test_b91_only_one_scrape_exists() -> None:
+    scrapers = [path.name for path in SRC.glob('_*.py') if SCRAPE_MARKER in path.read_text(encoding='utf-8')]
+    assert scrapers == ['_zip_source.py']

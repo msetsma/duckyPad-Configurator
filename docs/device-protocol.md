@@ -211,7 +211,7 @@ sequenceDiagram
 
 Connect (`connect_flow._load_pro`) and Save (`save_flow._ready_target`) reach the wait through the GUI wrapper `tk_gui.put_duckypad_in_msc_mode_and_get_drive_path`, which passes the frozen `drive_wait.MscWait` that `tk_gui.msc_wait` builds per call (mount point, timeout, drive lookup, reset, status line, Tk pump, sleep and clock). Since step 8.4 `offload.offload_drive_wait` puts the drive lookup, the reset and the sleep on the worker.
 
-1. Volume label (`drive_wait.msc_disk_label`): `DUCKYPAD_MS_MOUNTPOINT` (`app_config.ENV_MSC_MOUNTPOINT`) if set, else `f"DP{hid_msg[6]}_{hid_msg[9]:02X}{hid_msg[10]:02X}"`, i.e. model plus the low 16 bits of the serial, e.g. `DP24_1A2B`.
+1. Volume label (`drive_wait.msc_disk_label`): `DUCKYPAD_MS_MOUNTPOINT` (`app_config.ENV_MSC_MOUNTPOINT`) if set, else `f"DP{hid_msg[6]}_{hid_msg[9]:02X}{hid_msg[10]:02X}"`, i.e. model plus the low 16 bits of the serial, e.g. `DP24_1A2B`. This mirrors the label the firmware gives the card at boot (`app_main` in `main.c`: `f_setlabel` with `"DP24_%02x%02x"` of the last two MAC bytes; B45, closed as not a bug).
 2. `hid_op.get_duckypad_drive(label)`. If already mounted, use it.
 3. Else `duckypad_hid_sw_reset(info, reboot_into_usb_msc_mode=1)`, then poll every `drive_wait.MSC_POLL_S` (0.5 s), pumping Tk (`root.update`) and showing a countdown in the status line, until `MscWait.timeout_s`. The timeout comes from `DUCKYPAD_MS_TIMEOUT` (`app_config.AppConfig.msc_timeout_s`, default `app_config.DEFAULT_MSC_TIMEOUT_S` = 20 s). Timeout -> None -> "duckyPad didn't show up in time!".
 

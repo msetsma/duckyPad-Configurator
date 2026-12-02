@@ -2,7 +2,8 @@
 
 Run from ``src/``. The archive leaves out the named top-level build files
 (``EXCLUDED_TOP_LEVEL``) and every ``__pycache__`` folder at any depth; package
-folders and their ``__init__.py`` files are kept on every OS.
+folders and their ``__init__.py`` files are kept on every OS. The PyInstaller
+build scripts import ``main_version`` from here.
 """
 
 import platform
@@ -12,7 +13,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 
-__all__ = ['EXCLUDED_TOP_LEVEL', 'read_version', 'zip_command']
+__all__ = ['EXCLUDED_TOP_LEVEL', 'main_version', 'read_version', 'zip_command']
 
 MAIN_SCRIPT = 'duckypad_config.py'
 EXCLUDED_TOP_LEVEL: tuple[str, ...] = (
@@ -28,11 +29,18 @@ CACHE_DIR = '__pycache__'
 
 def read_version(main_text: str) -> str | None:
     """The quoted value on the ``THIS_VERSION_NUMBER =`` line, None when absent."""
-    # B91
     version = None
     for line in main_text.splitlines(keepends=True):
         if "THIS_VERSION_NUMBER =" in line:
             version = line.replace('\n', '').replace('\r', '').split("'")[-2]
+    return version
+
+
+def main_version() -> str:
+    """The app version in the working directory's ``MAIN_SCRIPT``; exits with a message when it has none."""
+    version = read_version(Path(MAIN_SCRIPT).read_text(encoding='utf-8'))
+    if version is None:
+        sys.exit('could not find version number!')
     return version
 
 
@@ -49,10 +57,7 @@ def zip_command(system: str, zip_name: str) -> Sequence[str] | None:
 
 def main() -> None:
     """Delete old zips in the working directory, then build the source zip there."""
-    version = read_version(Path(MAIN_SCRIPT).read_text(encoding='utf-8'))
-    if version is None:
-        sys.exit('could not find version number!')
-    command = zip_command(platform.system(), f'duckypad_config_{version}_source.zip')
+    command = zip_command(platform.system(), f'duckypad_config_{main_version()}_source.zip')
     if command is None:
         sys.exit('Unsupported OS')
     for old_zip in Path().glob('*.zip'):

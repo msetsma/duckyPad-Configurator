@@ -69,3 +69,17 @@ def test_delete_path_dir_skips_undeletable_files(tmp_path: Path, monkeypatch: py
     monkeypatch.setattr(os, 'unlink', _unlink)
     shared.delete_path(folder)
     assert [p.name for p in folder.iterdir()] == [locked]
+
+
+def test_delete_path_shows_the_error_on_the_console(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    file = tmp_path / 'f.txt'
+    file.write_bytes(b'x')
+
+    def _unlink(_path: Path) -> None:
+        raise PermissionError('100% locked')
+
+    monkeypatch.setattr(Path, 'unlink', _unlink)
+    shared.delete_path(file)
+    assert capsys.readouterr().out == 'delete_path: 100% locked\n'
