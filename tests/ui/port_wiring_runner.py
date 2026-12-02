@@ -224,8 +224,9 @@ def _transfer_callbacks(g: dict[str, Any]) -> Checks:
 def _script_editor_ports(g: dict[str, Any]) -> Checks:
     """Step 7.9c: the script editor's ports, with ``messagebox.showinfo`` looked up per call.
 
-    ``tab`` checks that the variable the flow reads (through the view) is the one
-    the key grid reads through its ``TkScriptPanel`` (step 7.9e; it was ``key_button_click``'s before).
+    ``tab`` checks that the variable the flow reads (through the view) is the press/release
+    tab ``build_app`` made right after ``Tk()``, so Tk named it ``PY_VAR0`` (step 7.10; the
+    key grid reaches the same editor through its ``TkScriptPanel``, checked in ``_key_grid_ports``).
     """
     ports = g['script_editor_ports']()
     view = ports.view
@@ -234,7 +235,7 @@ def _script_editor_ports(g: dict[str, Any]) -> Checks:
         'view': type(view) is g['ui_script_editor'].TkScriptEditorView,
         'editor': view.editor is app_of(g).script_editor,
         'theme': view.theme is app_of(g).theme,
-        'tab': view.editor.tab is app_of(g).script_editor.tab,
+        'tab': str(view.editor.tab) == 'PY_VAR0',
         'profiles': type(profiles) is g['ui_profiles'].TkProfileListView and profiles.profiles is app_of(g).profiles,
         'show_info': ports.show_info is tkinter.messagebox.showinfo,
         'clock': ports.clock is time.time,
@@ -306,7 +307,6 @@ def _key_grid_ports(g: dict[str, Any]) -> Checks:
         'scripts': type(scripts) is ui_key_grid.TkScriptPanel,
         'view': type(scripts.view) is g['ui_script_editor'].TkScriptEditorView
         and scripts.view.editor is app_of(g).script_editor
-        and scripts.view.editor.tab is app_of(g).script_editor.tab
         and scripts.view.theme is app_of(g).theme,
         'hint': scripts.hint is app_of(g).key_grid.hint,
         'session': type(session) is ui_key_grid.TkSession,

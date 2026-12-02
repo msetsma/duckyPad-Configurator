@@ -48,7 +48,7 @@ def _production_grid_error_names() -> list[str]:
 
 
 def test_production_grid_errors_are_the_step_7_6_decision() -> None:
-    # duckypad_config imports Tk and builds the UI, so its tuple is read from the source.
+    # Importing duckypad_config pulls in Tk and the whole GUI module, so its tuple is read from the source.
     assert _production_grid_error_names() == ['TclError', 'LookupError', 'TypeError', 'ValueError']
 
 

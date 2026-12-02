@@ -2,7 +2,8 @@
 
 ``import_probe.py`` imports it in a fresh process with ``tkinter.Tk``, the
 socket layer and ``darkdetect.isDark`` replaced by functions that raise, under
-a home/app-data folder of its own. ``shared``'s import side effects stay at
+a home/app-data folder of its own; every blocked attempt is recorded, so one
+that a library catches fails the test too. ``shared``'s import side effects stay at
 import on purpose (plan §5 item 7): ``SSL_CERT_FILE`` points at certifi's
 bundle before ``main()`` can fetch anything, and its "NOTE TO MYSELF" line is
 printed. The welcome lines, the app-data folders, the stdlib load and the
@@ -55,6 +56,26 @@ def test_import_succeeds_with_tk_network_and_darkdetect_blocked(
     assert result.returncode == 0, result.stderr[-4000:]
     assert report['default_root_is_none'] is True
     assert report['window_built'] is False
+
+
+def _is_urllib3_ipv6_probe(attempt: dict[str, str]) -> bool:
+    """urllib3 binds a socket to ``::1`` at import (``HAS_IPV6 = _has_ipv6('::1')``) and catches the error: local, not network."""
+    return (
+        attempt['what'] == 'socket.socket'
+        and attempt['file'].endswith('urllib3/util/connection.py')
+        and attempt['function'] == '_has_ipv6'
+        and 'AF_INET6' in attempt['args']
+    )
+
+
+def test_import_attempts_no_blocked_call_even_a_caught_one(
+    probe: tuple[subprocess.CompletedProcess[str], dict[str, object]],
+) -> None:
+    """A blocked call that some library catches still counts; only urllib3's ``::1`` probe is allowed."""
+    _, report = probe
+    attempts = report['blocked_attempts']
+    assert isinstance(attempts, list)
+    assert [attempt for attempt in attempts if not _is_urllib3_ipv6_probe(attempt)] == []
 
 
 def test_import_writes_no_app_data_and_prints_only_shared_note(

@@ -6,8 +6,11 @@ Run as a script by ``test_gui_import.py`` (step 7.10), in a fresh process:
 
 Before the import, ``tkinter.Tk`` and ``tkinter.Tcl``, ``socket.socket``,
 ``socket.create_connection`` and ``socket.getaddrinfo``, and
-``darkdetect.isDark`` are replaced by functions that raise, so an import that
-opened a window, made a network call or probed the dark mode fails loudly.
+``darkdetect.isDark`` are replaced by functions that record the attempt in
+``ATTEMPTS`` and then raise. An import that opened a window, made a network
+call or probed the dark mode fails, and so does one whose blocked call a
+library caught: the report lists every attempt, and ``test_gui_import`` allows
+only urllib3's local ``::1`` IPv6 probe.
 Then ``main()`` runs with ``start_gui`` replaced by a stand-in, to record what
 it does after the build.
 """
@@ -17,6 +20,7 @@ import os
 import socket
 import sys
 import tkinter
+import traceback
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -26,13 +30,31 @@ __all__ = ['main']
 SRC = Path(__file__).resolve().parents[1] / 'src'
 
 
+ATTEMPTS: list[dict[str, str]] = []
+
+
 class BlockedAtImportError(RuntimeError):
     """Something import must not do (a window, a network call, a dark-mode probe) was attempted."""
 
 
+def _refuse(what: str, args: tuple[object, ...], kwargs: dict[str, object]) -> BlockedAtImportError:
+    """Record the attempt and its caller (the frame that called the blocked function), then return the error to raise."""
+    caller = traceback.extract_stack()[-3]
+    ATTEMPTS.append(
+        {
+            'what': what,
+            'args': repr(args),
+            'kwargs': repr(kwargs),
+            'file': Path(caller.filename).as_posix(),
+            'function': caller.name,
+        }
+    )
+    return BlockedAtImportError(f'{what} called with {args!r} {kwargs!r}')
+
+
 def _blocked(what: str) -> object:
     def call(*args: object, **kwargs: object) -> None:
-        raise BlockedAtImportError(f'{what} called with {args!r} {kwargs!r}')
+        raise _refuse(what, args, kwargs)
 
     return call
 
@@ -41,7 +63,7 @@ class BlockedSocket(socket.socket):
     """``socket.socket`` stays a class (``ssl.SSLSocket`` subclasses it at import), but making one raises."""
 
     def __init__(self, *args: object, **kwargs: object) -> None:
-        raise BlockedAtImportError(f'socket.socket called with {args!r} {kwargs!r}')
+        raise _refuse('socket.socket', args, kwargs)
 
 
 def _block() -> None:
@@ -101,6 +123,7 @@ def main(argv: list[str]) -> int:
         'certifi_where': certifi.where(),
         'app_data_exists': Path(shared.app_save_path).exists(),
         'main_calls': _main_calls(duckypad_config),
+        'blocked_attempts': ATTEMPTS,
     }
     Path(argv[1]).write_text(json.dumps(report, indent=1), encoding='utf-8')
     return 0

@@ -1,7 +1,7 @@
 """Check the app version string that the build scripts scrape (B25).
 
-``src/duckypad_config.py`` builds the UI at import time, so it is read as text
-and parsed with ``ast``, never imported. The changelog is the bare string after its imports;
+The build scripts read ``src/duckypad_config.py`` as text, so this test reads it
+as text too and parses it with ``ast``, without importing it. The changelog is the bare string after its imports;
 ``THIS_VERSION_NUMBER`` must match the latest changelog entry, and the changelog
 must hold no leftover merge-conflict markers.
 """
