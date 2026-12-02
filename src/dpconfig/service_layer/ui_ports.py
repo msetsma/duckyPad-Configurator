@@ -27,6 +27,7 @@ from dpconfig.adapters.progress_report import ProgressCallback
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings, dp_profile
 from dpconfig.domain.profile_codec import Rgb
+from dpconfig.domain.save_scope import SaveScope
 from dpconfig.domain.sync_plan import SyncPlan
 
 
@@ -208,6 +209,7 @@ class SaveDeps:
     eject: Callable[[str], object]
     sw_reset: Callable[[dict], object]
     linked_profiles: Callable[[str], Sequence[str]]
+    linked_files: Callable[[str, SaveScope], Sequence[str]]
     plan_sync: Callable[[str, str, frozenset[str]], SyncPlan]
     apply_sync: Callable[[SyncPlan, DuckyPadDevice, ProgressCallback | None], object]
     refresh_hid_mirror: Callable[[str, str, frozenset[str]], object]
