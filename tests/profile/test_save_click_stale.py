@@ -16,14 +16,14 @@ from app_state_support import make_app_state
 from save_fakes import RecordingGui, SaveRun, make_save_run
 
 import device_backup
-import file_sync
 import load_notice
 import profile_delete_confirm
 import profile_store
 import stale_key_files
 import sync_exec
 from app_state import AppState
-from device_model import DuckyPadDevice
+from dpconfig.domain.device_model import DuckyPadDevice
+from dpconfig.domain.sync_plan import SyncPlan
 from save_flow import SaveSteps
 from ui_ports import SavePorts
 
@@ -68,7 +68,7 @@ class StaleGui(RecordingGui):
         del message
         self.calls.append(f'warning:{title}')
 
-    def apply_sync(self, plan: file_sync.SyncPlan, device: object, progress: object) -> None:
+    def apply_sync(self, plan: SyncPlan, device: object, progress: object) -> None:
         del device, progress
         backup = Path(device_backup.device_backup_path(plan.model_root))
         assert {p.relative_to(backup).as_posix() for p in backup.rglob('*') if p.is_file()} >= STALE

@@ -26,7 +26,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from domain_errors import DeviceBusyError, DeviceReplyError, DeviceTimeoutError
+from dpconfig.domain.domain_errors import DeviceBusyError, DeviceReplyError, DeviceTimeoutError
 
 
 __all__ = [

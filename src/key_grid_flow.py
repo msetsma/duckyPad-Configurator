@@ -23,7 +23,7 @@ from typing import cast
 
 from app_config import scale_px
 from app_state import AppState, DragState, has_selected_key
-from dp_constants import (
+from dpconfig.domain.dp_constants import (
     CHANNELS_PER_EXPANSION_MODULE,
     EXP_BUTTON_START,
     MAX_EXPANSION_MODULE_COUNT,
@@ -31,7 +31,7 @@ from dp_constants import (
     is_expansion_button,
     is_rotary_encoder_button,
 )
-from duck_objs import dp_key, dp_profile
+from dpconfig.domain.duck_objs import dp_key, dp_profile
 from ui_layout import SLOT_ORDER, visible_slots
 from ui_ports import KeyGridPorts, KeyNameLimit, ProfileLook, SlotBox
 from ui_text import adapt_color, key_button_text, key_name_text, rgb_to_hex, script_text_for

@@ -2,10 +2,10 @@
 
 import pytest
 
-import device_model
 import hid_common
 from device.fake_hid import DP20_PID, FakeFirmware, FakeHidBus
 from device.goldens import assert_golden
+from dpconfig.domain import device_model
 
 
 INFO_REPLY = [4, 0, 0, 3, 10, 0, 24, 0x1A, 0x2B, 0x3C, 0x4D] + [0] * 53

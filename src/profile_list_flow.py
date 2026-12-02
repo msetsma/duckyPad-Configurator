@@ -21,9 +21,9 @@ from dataclasses import replace
 from typing import cast
 
 from app_state import AppState
-from dp_constants import MAX_PROFILE_COUNT, MAX_PROFILE_NAME_LEN
-from duck_objs import dp_profile
-from profile_names import is_name_taken
+from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT, MAX_PROFILE_NAME_LEN
+from dpconfig.domain.duck_objs import dp_profile
+from dpconfig.domain.profile_names import is_name_taken
 from profile_store import clean_input
 from ui_ports import ProfileListPorts
 

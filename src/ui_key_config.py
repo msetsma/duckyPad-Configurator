@@ -29,7 +29,7 @@ from tkinter import DISABLED, Button, Checkbutton, IntVar, Label, LabelFrame, Mi
 from typing import Any
 
 from app_config import scale_px
-from profile_codec import Rgb
+from dpconfig.domain.profile_codec import Rgb
 from ui_profiles import Toggle
 
 

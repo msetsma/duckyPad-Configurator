@@ -13,7 +13,7 @@ import pytest
 import requests
 
 import http_fetch
-from domain_errors import DuckypadError, NetworkError
+from dpconfig.domain.domain_errors import DuckypadError, NetworkError
 from services.conftest import NetworkBlockedError
 from services.fakes import FakeHttpResponse, FakeRequestsResponse, Recorder
 

@@ -2,7 +2,7 @@
 
 import pytest
 
-from script_text import is_blank_script
+from dpconfig.domain.script_text import is_blank_script
 
 
 @pytest.mark.parametrize('script', ['', '\n', '\r\n', '   ', '\t', ' \t\n \n\n'])

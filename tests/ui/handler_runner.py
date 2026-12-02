@@ -235,7 +235,7 @@ def _panels(g: Namespace) -> Observed:
 def _info(g: Namespace, model: str) -> dict[str, object]:
     """A scan result as ``hid_op.scan_duckypads`` reports it, for the stand-in device."""
     return {
-        'dp_model': getattr(sys.modules['device_model'], model),
+        'dp_model': getattr(sys.modules['dpconfig.domain.device_model'], model),
         'fw_version': '3.0.0',
         'serial': 'TEST',
         'hid_path': b'no-device',
@@ -265,7 +265,7 @@ def step_connect_not_found_cancel(ctx: Context) -> Observed:
 
 
 def step_connect_device_error(ctx: Context) -> Observed:
-    domain_errors = sys.modules['domain_errors']
+    domain_errors = sys.modules['dpconfig.domain.domain_errors']
 
     def scan() -> list[dict[str, object]]:
         raise domain_errors.DeviceError('no answer')

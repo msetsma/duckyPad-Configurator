@@ -11,7 +11,7 @@ so a test sees the order of reads, dialogs and redraws.
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from profile_codec import Rgb
+from dpconfig.domain.profile_codec import Rgb
 from ui_ports import KeyConfigPorts
 
 

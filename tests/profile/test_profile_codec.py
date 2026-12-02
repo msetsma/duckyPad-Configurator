@@ -2,8 +2,8 @@
 
 import pytest
 
-from dp_constants import MAX_KEY_COUNT
-from profile_codec import (
+from dpconfig.domain.dp_constants import MAX_KEY_COUNT
+from dpconfig.domain.profile_codec import (
     DEFAULT_BG_COLOR,
     KeyConfig,
     ProfileSettings,

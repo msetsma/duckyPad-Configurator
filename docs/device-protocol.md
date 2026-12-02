@@ -9,12 +9,12 @@ Paths are under `src/`. Firmware is not in this repo. Device-side semantics were
 | File | Role |
 |---|---|
 | `hid_common.py` | Enumeration (`get_duckypad_path`), info query (opcode 0, `_query_info` through `hid_transport.exchange`), `scan_duckypads`, `make_dp_info_dict`, `get_empty_pc_to_duckypad_buf`, `hid_txrx`, RTC sync (`duckypad_sync_rtc`, opcode `0x1A`), the 64-byte buffer sizes `PC_TO_DUCKYPAD_HID_BUF_SIZE` / `DUCKYPAD_TO_PC_HID_BUF_SIZE` and the `HID_RESPONSE_*` status codes. At `e8d5d58` it also held `dp_type` (`hid_common.py:113-132`), which step L1a moved to `device_model` |
-| `device_model.py` | (step L1a) `DuckyPadDevice` (was `hid_common.dp_type`; its `str()` still starts `dp_type(`), `DP_MODEL_OG_DUCKYPAD` (20) and `DP_MODEL_DUCKYPAD_PRO` (24); hid-free |
+| `dpconfig/domain/device_model.py` | (step L1a; in `dpconfig/domain/` since step L2) `DuckyPadDevice` (was `hid_common.dp_type`; its `str()` still starts `dp_type(`), `DP_MODEL_OG_DUCKYPAD` (20) and `DP_MODEL_DUCKYPAD_PRO` (24); hid-free |
 | `hid_transport.py` | (step 5) One frame builder (`make_frame`, `text_payload`), `exchange` (write + read with a 5 s timeout), `request` (BUSY retry + status check); raises `domain_errors.DeviceError` subclasses. Since step L1b also the `HID_COMMAND_*` opcodes and `HID_READ_FILE_PATH_SIZE_MAX = 55` (at `e8d5d58` in `shared.py:122-137`) |
 | `hid_op.py` | SW reset / MSC reboot, drive find and eject, HID file write/delete/mkdir/rmdir (`do_hid_fileop`, through `hid_transport.request`) |
-| `file_op.py` | (step L1b) `DpFileOp`, one sync step (was `shared.dp_file_op`; its `str()` still starts `dp_file_op(`) |
-| `domain_errors.py` | `DeviceError` and its subclasses `DeviceTimeoutError`, `DeviceBusyError`, `DeviceReplyError`; `SyncDeleteError` (B56) |
-| `sync_plan.py` | Builds the op list (pure planner; was `my_compare.py` before S3; since step L1d `plan_sync_ops` reads no file and plans from a `TreeScan`) |
+| `dpconfig/domain/file_op.py` | (step L1b; in `dpconfig/domain/` since step L2) `DpFileOp`, one sync step (was `shared.dp_file_op`; its `str()` still starts `dp_file_op(`) |
+| `dpconfig/domain/domain_errors.py` | `DeviceError` and its subclasses `DeviceTimeoutError`, `DeviceBusyError`, `DeviceReplyError`; `SyncDeleteError` (B56) |
+| `dpconfig/domain/sync_plan.py` | Builds the op list (pure planner; was `my_compare.py` before S3; since step L1d `plan_sync_ops` reads no file and plans from a `TreeScan`; in `dpconfig/domain/` since step L2) and holds the frozen `SyncPlan` record (moved from `file_sync` in step L2) |
 | `sync_scan.py` | (step L1d) Reads the two trees for the planner: `compare_dir`, MD5 `is_file_different`, `scan_trees`; `get_file_sync_ops` = scan, then `sync_plan.plan_sync_ops` |
 | `sync_exec.py` | Executors: `apply_ops_msc` (file copy and deletes through `_delete_planned`) and `apply_ops_hid` (HID ops, progress per op) |
 | `file_sync.py` | `plan_sync` (plans once, for every connection type) and `apply_sync` (runs a plan, dispatched by connection type); `refresh_hid_mirror`; the older one-call wrappers `duckypad_file_sync` and `duckypad_file_sync_hid` |
@@ -204,7 +204,7 @@ Drive lookup and eject by OS:
 Planning happens once, in `file_sync.plan_sync`, for every connection type; `file_sync.apply_sync` only runs a finished plan. `save_flow._sync_to_target` (since step 7.7; called from `save_flow.save_click`) does this:
 
 1. `save_flow._ready_target` makes sure the target folder is there (B18, §8).
-2. `file_sync.plan_sync(APP_STATE.root_path, backup, protected)` (through `ports.deps.plan_sync`) runs `sync_scan.get_file_sync_ops` and returns a frozen `SyncPlan`. Nothing is written yet.
+2. `file_sync.plan_sync(APP_STATE.root_path, backup, protected)` (through `ports.deps.plan_sync`) runs `sync_scan.get_file_sync_ops` and returns a frozen `sync_plan.SyncPlan`. Nothing is written yet.
 3. It asks about profile deletes (`save_flow.confirm_profile_deletes`, `profile_delete_confirm`).
 4. It asks about stale key files (`save_flow.ask_stale_key_files`, `stale_key_files`); on Yes it plans again with those paths released.
 5. It copies the device tree to `<backup>_device_before_save/` (`save_flow.back_up_device`, `device_backup`; `<backup>_<n>_device_before_save/`, n = 2, 3..., when that name is taken; a failure stops Save).
@@ -281,4 +281,4 @@ sequenceDiagram
 - `file_sync._apply_hid` (behind `apply_sync`, which Save uses, and `duckypad_file_sync_hid`, which nothing in `src/` calls now) returns 0 before opening the device when there are no ops, else `None`; `apply_sync` ignores the value.
 - After a successful 2020 save the local mirror is replaced by the backup plus the protected paths (assumed, not re-read). A failed HID save leaves the mirror as it was, so it no longer hides the divergence; the error text asks the user to press Connect before saving again.
 
-`resources/dumpsd_standalone.py` is an older copy of the dumper without the MD5 cache (every `FILE_MD5` entry is treated as a miss; the forced fetch is the 2-tuple `('', profile_info_dot_txt)`) that runs `dump_sd(..., "wtf")` when imported or run (last line of the file). It imports `hid_common`, `dp_constants` and `hid_transport`, so it needs `src/` on `sys.path`. `resources/_scrap.py` (the block around `t1_worker`; lines 987-1034 at `e8d5d58`, unchanged since) holds an older threaded HID design (`t1_worker`, `HID_NOP`/`HID_DUMP`/`HID_SAVE`, `hid_op.is_dp_ready`, `duckypad_hid_init`/`duckypad_hid_close`), none of which exists in `src/` now.
+`resources/dumpsd_standalone.py` is an older copy of the dumper without the MD5 cache (every `FILE_MD5` entry is treated as a miss; the forced fetch is the 2-tuple `('', profile_info_dot_txt)`) that runs `dump_sd(..., "wtf")` when imported or run (last line of the file). It imports `hid_common`, `dpconfig.domain.dp_constants` and `hid_transport`, so it needs `src/` on `sys.path`. `resources/_scrap.py` (the block around `t1_worker`; lines 987-1034 at `e8d5d58`, unchanged since) holds an older threaded HID design (`t1_worker`, `HID_NOP`/`HID_DUMP`/`HID_SAVE`, `hid_op.is_dp_ready`, `duckypad_hid_init`/`duckypad_hid_close`), none of which exists in `src/` now.

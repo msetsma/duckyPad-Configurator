@@ -17,13 +17,13 @@ import pytest
 from app_state_support import make_app_state
 from save_fakes import GuiStub, RecordingGui, SaveRun, make_save_run
 
-import file_sync
 import save_flow
 from app_state import AppState
-from device_model import DuckyPadDevice
-from domain_errors import SaveError
-from dp_constants import MAX_PROFILE_COUNT
-from duck_objs import dp_profile
+from dpconfig.domain.device_model import DuckyPadDevice
+from dpconfig.domain.domain_errors import SaveError
+from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT
+from dpconfig.domain.duck_objs import dp_profile
+from dpconfig.domain.sync_plan import SyncPlan
 from save_flow import SaveSteps
 from ui_ports import SavePorts
 
@@ -174,7 +174,7 @@ def _empty_plan_run(tmp_path: Path, gui: RecordingGui, state: AppState, **deps: 
         gui,
         state,
         steps=SaveSteps(save_everything=_saved, backup_dir_name=lambda state, ports: 'b1'),
-        plan_sync=lambda orig, model, protected: file_sync.SyncPlan(device_root=orig, model_root=model, ops=()),
+        plan_sync=lambda orig, model, protected: SyncPlan(device_root=orig, model_root=model, ops=()),
         **deps,
     )
 

@@ -15,11 +15,11 @@ from typing import Protocol
 
 import dsvm_make_bytecode
 import dsvm_preprocessor
-from domain_errors import CompileError, ScriptTooLargeError
-from dp_constants import STDLIB_SOURCE_TAG_NO_SPACE, USER_HEADER_SOURCE_TAG_NO_SPACE
+from dpconfig.domain.domain_errors import CompileError, ScriptTooLargeError
+from dpconfig.domain.dp_constants import STDLIB_SOURCE_TAG_NO_SPACE, USER_HEADER_SOURCE_TAG_NO_SPACE
+from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
+from dpconfig.domain.script_text import is_blank_script
 from dsvm_common import MAX_BIN_SIZE, compile_result, make_list_of_ds_line_obj_from_str_listing
-from duck_objs import dp_global_settings, dp_key, dp_profile
-from script_text import is_blank_script
 
 
 __all__ = [

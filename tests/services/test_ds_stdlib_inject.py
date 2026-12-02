@@ -11,7 +11,7 @@ import pytest
 from src_paths import module_paths
 
 import ds_stdlib
-from domain_errors import NetworkError
+from dpconfig.domain.domain_errors import NetworkError
 from services.fakes import FakeFetch, FakeRequestsResponse, Recorder
 
 

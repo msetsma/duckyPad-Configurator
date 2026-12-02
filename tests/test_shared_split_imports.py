@@ -6,30 +6,28 @@ keeps only the app-data paths and the file helpers; ``app_bootstrap`` and
 guards, plus one subprocess check that no library module has import side effects.
 """
 
-import ast
 import os
 import subprocess
 import sys
 
 import pytest
+from import_scan import imported_modules
 from src_paths import SRC, app_modules, module_name, module_path
 
 
 SHARED_IMPORTERS = frozenset({'duckypad_config', 'file_sync', 'profile_store', 'profile_transfer'})
 APP_BOOTSTRAP_IMPORTERS = frozenset({'duckypad_config'})
 WEB_LINKS_IMPORTERS = frozenset({'duckypad_config', 'ui_header_editor'})
-SIDE_EFFECT_FREE = ('shared', 'duck_objs', 'profile_reader', 'ds_stdlib', 'sync_plan', 'sync_scan', 'version_order')
+SIDE_EFFECT_FREE = (
+    'shared',
+    'dpconfig.domain.duck_objs',
+    'profile_reader',
+    'ds_stdlib',
+    'dpconfig.domain.sync_plan',
+    'sync_scan',
+    'dpconfig.domain.version_order',
+)
 SUBPROCESS_TIMEOUT_S = 60
-
-
-def _imports_of(source: str) -> set[str]:
-    found: set[str] = set()
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.Import):
-            found.update(alias.name.partition('.')[0] for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            found.add(node.module.partition('.')[0])
-    return found
 
 
 def _importers(target: str) -> set[str]:
@@ -37,13 +35,13 @@ def _importers(target: str) -> set[str]:
     return {
         module_name(path).rpartition('.')[2]
         for path in app_modules()
-        if target in _imports_of(path.read_text(encoding='utf-8'))
+        if target in imported_modules(path.read_text(encoding='utf-8'))
     }
 
 
 @pytest.mark.parametrize('name', ['dp_constants', 'file_op'])
 def test_domain_module_imports_nothing(name: str) -> None:
-    assert _imports_of(module_path(name).read_text(encoding='utf-8')) == set()
+    assert imported_modules(module_path(name).read_text(encoding='utf-8')) == set()
 
 
 @pytest.mark.parametrize(

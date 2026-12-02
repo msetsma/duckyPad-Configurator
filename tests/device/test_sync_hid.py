@@ -9,7 +9,7 @@ import file_sync
 from device.conftest import UiRecorder
 from device.fake_hid import FakeFirmware, FakeHidBus, FakeSdCard
 from device.goldens import assert_golden, normalize_path_packets, split_transactions
-from domain_errors import DeviceReplyError, DeviceTimeoutError
+from dpconfig.domain.domain_errors import DeviceReplyError, DeviceTimeoutError
 
 
 DEVICE_TREE = {

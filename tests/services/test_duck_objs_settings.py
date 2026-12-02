@@ -1,6 +1,6 @@
 """Characterize duck_objs.dp_global_settings, including the B35 fix (no shared mutable defaults)."""
 
-from duck_objs import dp_global_settings
+from dpconfig.domain.duck_objs import dp_global_settings
 
 
 def test_defaults_are_empty_lists() -> None:

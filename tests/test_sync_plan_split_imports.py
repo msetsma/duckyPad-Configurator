@@ -7,6 +7,7 @@ domain can take both in step L2. A hand-written AST scan, like the other guards.
 
 import ast
 
+from import_scan import imported_modules
 from src_paths import app_modules, module_name, module_path
 
 
@@ -20,16 +21,6 @@ VERSION_NAMES = frozenset({'versiontuple', 'version_key', 'VersionKey', 'PreRele
 
 def _source(name: str) -> str:
     return module_path(name).read_text(encoding='utf-8')
-
-
-def _imports_of(source: str) -> set[str]:
-    found: set[str] = set()
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.Import):
-            found.update(alias.name.partition('.')[0] for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            found.add(node.module.partition('.')[0])
-    return found
 
 
 def _names_used(source: str) -> set[str]:
@@ -47,7 +38,7 @@ def _top_level_names(source: str) -> set[str]:
 
 
 def test_sync_plan_imports_no_file_system_module() -> None:
-    assert _imports_of(_source('sync_plan')) == SYNC_PLAN_IMPORTS
+    assert imported_modules(_source('sync_plan')) == SYNC_PLAN_IMPORTS
 
 
 def test_sync_plan_uses_no_file_system_name() -> None:
@@ -71,17 +62,17 @@ def test_only_file_sync_imports_sync_scan() -> None:
     importers = {
         module_name(path).rpartition('.')[2]
         for path in app_modules()
-        if 'sync_scan' in _imports_of(path.read_text(encoding='utf-8'))
+        if 'sync_scan' in imported_modules(path.read_text(encoding='utf-8'))
     }
     assert importers == SYNC_SCAN_IMPORTERS
 
 
 def test_version_order_imports_only_re() -> None:
-    assert _imports_of(_source('version_order')) == {'re'}
+    assert imported_modules(_source('version_order')) == {'re'}
 
 
 def test_fw_window_imports_no_network_module() -> None:
-    assert not _imports_of(_source('fw_window')) & NETWORK_MODULES
+    assert not imported_modules(_source('fw_window')) & NETWORK_MODULES
 
 
 def test_check_update_defines_no_version_key() -> None:

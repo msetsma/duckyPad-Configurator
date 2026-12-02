@@ -16,7 +16,13 @@ import pytest
 from src_paths import module_path
 
 import ui_layout
-from dp_constants import EXP_BUTTON_START, MAX_KEY_COUNT, MECH_OBSW_COUNT, is_expansion_button, is_rotary_encoder_button
+from dpconfig.domain.dp_constants import (
+    EXP_BUTTON_START,
+    MAX_KEY_COUNT,
+    MECH_OBSW_COUNT,
+    is_expansion_button,
+    is_rotary_encoder_button,
+)
 
 
 SCALES = (0.75, 1, 1.25, 1.33, 1.5, 2)

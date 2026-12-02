@@ -8,9 +8,9 @@ model (docs/data-model.md).
 from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 
-from device_model import DP_MODEL_DUCKYPAD_PRO
-from dp_constants import MAX_KEY_COUNT
-from duck_objs import dp_key
+from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO
+from dpconfig.domain.dp_constants import MAX_KEY_COUNT
+from dpconfig.domain.duck_objs import dp_key
 
 
 __all__ = ['DP20_TO_DP24_LOOKUP_0IDX', 'DP24_TO_DP20_LOOKUP_1IDX', 'dp20_keylist_to_dp24', 'get_appropriate_key_index']

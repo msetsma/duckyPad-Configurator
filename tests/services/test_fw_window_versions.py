@@ -2,8 +2,8 @@
 
 import pytest
 
-import fw_window
-from device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
+from dpconfig.domain import fw_window
+from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 
 
 @pytest.mark.parametrize('model', [DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD])

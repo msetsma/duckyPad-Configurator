@@ -21,8 +21,8 @@ from key_grid_fakes import DEFAULT, make_key_grid_run
 
 import key_grid_flow
 from app_state import AppState, DragState
-from device_model import DuckyPadDevice
-from duck_objs import dp_key, dp_profile
+from dpconfig.domain.device_model import DuckyPadDevice
+from dpconfig.domain.duck_objs import dp_key, dp_profile
 from ui_ports import ProfileLook, SlotBox
 
 

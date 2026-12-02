@@ -25,8 +25,8 @@ from src_paths import SRC, module_paths
 
 import console_log
 from app_state import AppState, has_selected_key
-from device_model import DuckyPadDevice
-from duck_objs import dp_global_settings, dp_profile
+from dpconfig.domain.device_model import DuckyPadDevice
+from dpconfig.domain.duck_objs import dp_global_settings, dp_profile
 from load_notice import SkippedOnLoad
 
 

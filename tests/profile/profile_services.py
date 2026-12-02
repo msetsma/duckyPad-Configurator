@@ -14,10 +14,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import compile_service
-import duck_objs
 import profile_store
 import profile_transfer
-from device_model import DP_MODEL_DUCKYPAD_PRO
+from dpconfig.domain import duck_objs
+from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO
 from profile_store import SaveHooks, SaveTarget
 
 

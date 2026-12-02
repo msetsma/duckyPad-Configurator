@@ -15,35 +15,21 @@ them, on every connection type.
 
 import shutil
 from collections.abc import Collection
-from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
 import sync_exec
 import sync_scan
-from device_model import DuckyPadDevice
-from file_op import DpFileOp
+from dpconfig.domain.device_model import DuckyPadDevice
+from dpconfig.domain.sync_plan import SyncPlan
 from progress_report import ProgressCallback
 from shared import delete_path
 
 
-__all__ = ['SyncPlan', 'apply_sync', 'duckypad_file_sync', 'duckypad_file_sync_hid', 'plan_sync', 'refresh_hid_mirror']
+__all__ = ['apply_sync', 'duckypad_file_sync', 'duckypad_file_sync_hid', 'plan_sync', 'refresh_hid_mirror']
 
 _NO_PROTECTED: frozenset[str] = frozenset()
 _OLD_MIRROR_SUFFIX = '_before_save'
-
-
-@dataclass(frozen=True)
-class SyncPlan:
-    """The ops that make ``device_root`` match ``model_root``, planned but not yet run.
-
-    Save plans first so it can ask before deleting profiles (guardrail, data-loss
-    pass), then hands the same plan to ``apply_sync``.
-    """
-
-    device_root: str
-    model_root: str
-    ops: tuple[DpFileOp, ...]
 
 
 def plan_sync(orig_path: str, modified_path: str, protected: Collection[str] = _NO_PROTECTED) -> SyncPlan:

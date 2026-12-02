@@ -1,23 +1,31 @@
 import os
+import subprocess
 import sys
 import time
 from collections.abc import Sequence
-from functools import partial
 from datetime import datetime
+from functools import partial
+from tkinter import Button, Label, TclError, Tk, filedialog, messagebox, simpledialog
+from tkinter.colorchooser import askcolor
 from typing import Any, cast
-import duck_objs
+
+import darkdetect
+
+import app_bootstrap
 import check_update
-import file_sync
 import connect_flow
+import dp20_dumpsd
+import ds_stdlib
+import file_sync
 import fw_gate
-import save_flow
-import load_notice
-import profile_list_flow
-import script_editor_flow
+import hid_op
 import key_config_flow
 import key_grid_flow
+import load_notice
+import profile_list_flow
 import profile_transfer
-from app_state import AppState
+import save_flow
+import script_editor_flow
 import ui_app
 import ui_dashboard
 import ui_dialogs
@@ -28,7 +36,21 @@ import ui_profiles
 import ui_script_editor
 import ui_text
 from app_config import AppConfig
+from app_state import AppState
 from console_log import console
+from dpconfig.domain import duck_objs
+from dpconfig.domain.device_model import DuckyPadDevice
+from hid_common import duckypad_sync_rtc
+from progress_report import ui_print
+from shared import (
+    app_save_path,
+    backup_path,
+    ensure_dir,
+    ext_lib_path,
+    hid_dump_path,
+    open_directory_in_file_browser,
+    temp_dir_path,
+)
 from ui_dashboard import TkStatusLine, TkUpdateLabel
 from ui_key_grid import TkGridView
 from ui_ports import (
@@ -44,17 +66,6 @@ from ui_ports import (
     ScriptEditorPorts,
 )
 from ui_theme import Theme
-from device_model import DuckyPadDevice
-from hid_common import duckypad_sync_rtc
-from shared import (
-    app_save_path,
-    backup_path,
-    ensure_dir,
-    ext_lib_path,
-    hid_dump_path,
-    open_directory_in_file_browser,
-    temp_dir_path,
-)
 from web_links import (
     app_update_click,
     open_discord_link,
@@ -67,23 +78,7 @@ from web_links import (
     open_url_safe,
     script_instruction_click,
 )
-from progress_report import ui_print
-from tkinter import (
-    Button,
-    Label,
-    TclError,
-    Tk,
-)
-from tkinter import filedialog
-from tkinter import simpledialog
-from tkinter.colorchooser import askcolor
-from tkinter import messagebox
-import subprocess
-import hid_op
-import dp20_dumpsd
-import ds_stdlib
-import darkdetect
-import app_bootstrap
+
 
 app_bootstrap.configure_process()
 

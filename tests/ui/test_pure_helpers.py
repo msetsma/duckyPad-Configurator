@@ -15,14 +15,14 @@ from contextlib import suppress
 import pytest
 
 import app_config
-import fw_window
 import ui_text
 import ui_theme
-from device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
-from dp_constants import KEY_NAME_MAX_CHAR_PER_LINE
-from duck_objs import dp_key
+from dpconfig.domain import fw_window
+from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
+from dpconfig.domain.dp_constants import KEY_NAME_MAX_CHAR_PER_LINE
+from dpconfig.domain.duck_objs import dp_key
+from dpconfig.domain.version_order import versiontuple
 from profile_store import clean_input
-from version_order import versiontuple
 
 
 def _legacy_clean_key_name_2lines(user_text: str) -> tuple[str, str]:

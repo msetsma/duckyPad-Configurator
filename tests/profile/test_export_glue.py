@@ -14,7 +14,7 @@ from save_fakes import GuiStub, SaveRun, make_save_run
 
 import save_flow
 from app_state import AppState
-from device_model import DuckyPadDevice
+from dpconfig.domain.device_model import DuckyPadDevice
 from save_flow import SaveSteps
 from ui_ports import SavePorts
 

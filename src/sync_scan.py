@@ -13,8 +13,16 @@ from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
 from types import MappingProxyType
 
-from file_op import DpFileOp
-from sync_plan import DirDiff, DirEntry, TreeScan, is_duckypad_file, must_empty_around, plan_sync_ops, rel_path_in
+from dpconfig.domain.file_op import DpFileOp
+from dpconfig.domain.sync_plan import (
+    DirDiff,
+    DirEntry,
+    TreeScan,
+    is_duckypad_file,
+    must_empty_around,
+    plan_sync_ops,
+    rel_path_in,
+)
 
 
 __all__ = ['compare_dir', 'get_file_sync_ops', 'is_file_different', 'scan_trees']

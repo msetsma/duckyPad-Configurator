@@ -10,7 +10,7 @@ import hid
 import psutil
 
 import hid_transport
-from file_op import DpFileOp
+from dpconfig.domain.file_op import DpFileOp
 from hid_common import scan_duckypads
 from hid_transport import (
     HID_COMMAND_CLOSE_FILE,

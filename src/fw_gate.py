@@ -9,9 +9,9 @@ the GUI (``duckypad_config.fw_gate_ports``) builds per call. The GUI keeps
 
 from collections.abc import Callable
 
-import fw_window
 import ui_text
-from fw_window import FwStatus
+from dpconfig.domain import fw_window
+from dpconfig.domain.fw_window import FwStatus
 from ui_ports import DeviceInfo, FwGatePorts, UpdateLabelView
 
 

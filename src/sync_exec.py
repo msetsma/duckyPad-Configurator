@@ -23,8 +23,8 @@ from typing import cast
 import hid
 
 import hid_op
-from domain_errors import SyncDeleteError
-from file_op import DpFileOp
+from dpconfig.domain.domain_errors import SyncDeleteError
+from dpconfig.domain.file_op import DpFileOp
 from progress_report import ProgressCallback, report_progress
 
 

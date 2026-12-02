@@ -20,15 +20,14 @@ from profile_services import service_save
 from profile_support import TREES, make_setting, model_snapshot
 from sync.sync_helpers import CasePaths, assert_golden, canonical_ops, serialize_op, snapshot_tree
 
-import duck_objs
 import file_sync
 import load_report
 import profile_reader
 import profile_store
 import sync_exec
-import sync_plan
 import sync_scan
-from device_model import DP_MODEL_DUCKYPAD_PRO, DuckyPadDevice
+from dpconfig.domain import duck_objs, sync_plan
+from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DuckyPadDevice
 
 
 E2E_TREES = ['legacy_layout', 'malformed_config', 'non_ascii', 'orphan_keys', 'skipped_items']

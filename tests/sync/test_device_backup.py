@@ -14,8 +14,8 @@ import pytest
 
 import device_backup
 import profile_store
-from device_model import DP_MODEL_DUCKYPAD_PRO
-from domain_errors import DeviceBackupError, DuckypadError
+from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO
+from dpconfig.domain.domain_errors import DeviceBackupError, DuckypadError
 
 
 KEY = b'STRING hi\n'

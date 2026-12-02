@@ -14,9 +14,9 @@ from save_fakes import RecordingGui, make_save_run
 import dropped_keys
 import save_flow
 from app_state import AppState
-from device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
+from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
+from dpconfig.domain.duck_objs import dp_key, dp_profile
 from dropped_keys import DroppedKey
-from duck_objs import dp_key, dp_profile
 from save_flow import SaveSteps
 from ui_ports import SavePorts
 

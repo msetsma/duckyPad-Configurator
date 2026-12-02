@@ -25,10 +25,10 @@ from enum import Enum
 from pathlib import Path
 
 import profile_reader
-from dp_constants import MAX_KEY_COUNT, profile_info_dot_txt, user_header_dot_txt
-from duck_objs import dp_profile
-from key_layout import DP20_TO_DP24_LOOKUP_0IDX
-from sync_plan import is_duckypad_file
+from dpconfig.domain.dp_constants import MAX_KEY_COUNT, profile_info_dot_txt, user_header_dot_txt
+from dpconfig.domain.duck_objs import dp_profile
+from dpconfig.domain.key_layout import DP20_TO_DP24_LOOKUP_0IDX
+from dpconfig.domain.sync_plan import is_duckypad_file
 
 
 __all__ = ['LoadReport', 'LostLine', 'SkipReason', 'SkippedPath', 'scan_load']

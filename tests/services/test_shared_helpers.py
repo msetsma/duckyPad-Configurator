@@ -12,11 +12,11 @@ import platformdirs
 import pytest
 
 import compile_service
-import dp_constants
 import shared
 import ui_text
-from duck_objs import dp_key
-from profile_codec import Rgb
+from dpconfig.domain import dp_constants
+from dpconfig.domain.duck_objs import dp_key
+from dpconfig.domain.profile_codec import Rgb
 from services.golden import assert_golden_json
 
 

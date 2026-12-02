@@ -12,7 +12,7 @@ import pytest
 
 import sync_exec
 import sync_scan
-from file_op import DpFileOp
+from dpconfig.domain.file_op import DpFileOp
 
 
 def _write_tree(root: Path, files: Mapping[str, bytes]) -> Path:
