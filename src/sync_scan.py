@@ -126,8 +126,10 @@ def _device_dirs(top: DirDiff, protected: frozenset[str]) -> Mapping[str, tuple[
 def scan_trees(original_dir_root: str, modified_dir_root: str, protected: Collection[str] = frozenset()) -> TreeScan:
     """Read what the plan of ``original_dir_root`` (device) to ``modified_dir_root`` (backup) needs.
 
-    Reads in the plan's old order: the top level, each folder on both sides,
-    each new folder, then the device folders emptied around ``protected`` paths.
+    Reads the top level, each folder on both sides, each new folder, then the
+    device folders emptied around ``protected`` paths, in sorted order. Before
+    L1d the planner read those last folders in op order and skipped the folder
+    test of protected entries; the ops and the error types are the same.
     """
     frozen = frozenset(protected)
     top = compare_dir(original_dir_root, modified_dir_root)

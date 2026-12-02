@@ -12,6 +12,7 @@ from src_paths import app_modules, module_name, module_path
 
 SYNC_PLAN_IMPORTS = frozenset({'collections', 'dataclasses', 'pathlib', 'typing', 'dp_constants', 'file_op'})
 FILE_SYSTEM_NAMES = frozenset({'Path', 'open', 'os', 'stat', 'hashlib', 'shutil'})
+PURE_PATHS = frozenset({'PurePath', 'PurePosixPath', 'PureWindowsPath'})
 SYNC_SCAN_IMPORTERS = frozenset({'file_sync'})
 NETWORK_MODULES = frozenset({'check_update', 'http_fetch', 'requests', 'urllib'})
 VERSION_NAMES = frozenset({'versiontuple', 'version_key', 'VersionKey', 'PreReleaseId'})
@@ -51,6 +52,19 @@ def test_sync_plan_imports_no_file_system_module() -> None:
 
 def test_sync_plan_uses_no_file_system_name() -> None:
     assert not _names_used(_source('sync_plan')) & FILE_SYSTEM_NAMES
+
+
+def test_sync_plan_takes_only_pure_paths_from_pathlib() -> None:
+    tree = ast.parse(_source('sync_plan'))
+    plain = [alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names]
+    from_pathlib = {
+        alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom) and node.module == 'pathlib'
+        for alias in node.names
+    }
+    assert 'pathlib' not in plain
+    assert from_pathlib <= PURE_PATHS
 
 
 def test_only_file_sync_imports_sync_scan() -> None:
