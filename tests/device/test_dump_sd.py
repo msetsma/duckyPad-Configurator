@@ -16,6 +16,7 @@ from device.fake_hid import (
 )
 from device.goldens import assert_golden, local_tree
 from dpconfig.adapters import dp20_dumpsd
+from dpconfig.domain.domain_errors import DeviceReplyError
 
 
 CACHED = bytes(range(100))
@@ -104,7 +105,7 @@ def test_user_header_open_error_raises(hid_bus: FakeHidBus, dp20: FakeFirmware, 
 
     monkey = vars(dp20)
     monkey['handle'] = fail_second_open
-    with pytest.raises(OSError, match='HID open file for read failed'):
+    with pytest.raises(DeviceReplyError, match=r'could not open /.*\(error 1\)'):
         _dump(tmp_path, tmp_path / 'b')
     assert hid_bus.transcript[-1] == 'close dp20'
 
@@ -154,7 +155,7 @@ def test_file_before_new_dir_raises(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp
 
 def test_open_for_read_failure_raises(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
     dp20.status_override[OPEN_FOR_READING] = 1
-    with pytest.raises(OSError, match='HID open file for read failed'):
+    with pytest.raises(DeviceReplyError, match=r'could not open profile_1/key1.dsb .*\(error 1\)'):
         _dump(tmp_path, tmp_path / 'b')
     assert hid_bus.transcript[-1] == 'close dp20'
 
@@ -180,7 +181,7 @@ def test_hid_dump_file_chunks_and_limit(hid_bus: FakeHidBus, dp20: FakeFirmware)
     assert_golden('hid_dump_file_130', hid_bus.transcript)
     with pytest.raises(OSError, match='SD file path too long'):
         dp20_dumpsd.hid_dump_file('/' + 'p' * 55, dev)
-    with pytest.raises(OSError, match='open file for read failed'):
+    with pytest.raises(DeviceReplyError, match=r'could not open /p+ .*\(error 4\)'):
         dp20_dumpsd.hid_dump_file('/' + 'p' * 54, dev)
 
 

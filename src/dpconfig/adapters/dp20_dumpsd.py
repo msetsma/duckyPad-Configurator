@@ -26,7 +26,7 @@ from dpconfig.adapters.hid_transport import (
     HID_READ_FILE_PATH_SIZE_MAX,
 )
 from dpconfig.adapters.progress_report import ProgressCallback, report_progress
-from dpconfig.domain.domain_errors import DeviceBusyError, DeviceReplyError
+from dpconfig.domain.domain_errors import DeviceBusyError, DeviceError, DeviceReplyError
 from dpconfig.domain.dp_constants import profile_info_dot_txt, user_header_dot_txt
 
 
@@ -76,6 +76,20 @@ def _open_for_reading(sd_file_path: str, hid_obj: hid_transport.HidHandle) -> in
     return hid_transport.exchange(hid_obj, frame, f'opening {sd_file_path}')[2]
 
 
+def _open_error(sd_file_path: str, result: int) -> DeviceError:
+    """The error for an open reply other than 0 (B109). BUSY shares the value 2 with FatFs ``FR_INT_ERR``."""
+    if result == hid_transport.STATUS_BUSY:
+        return DeviceBusyError(
+            f'duckyPad was busy (a macro is running) while opening {sd_file_path}.\n\n'
+            'Wait for the macro to finish, then press Connect and try again. '
+            'If no macro is running, check the SD card.'
+        )
+    return DeviceReplyError(
+        f'duckyPad could not open {sd_file_path} on its SD card (error {result}).\n\n'
+        'No profiles were loaded. Check the SD card, then press Connect and try again.'
+    )
+
+
 def _read_chunk(sd_file_path: str, hid_obj: hid_transport.HidHandle) -> bytes:
     """One ``READ_FILE``: reply byte 1 is the FatFs ``f_read`` result, byte 2 the chunk length (0 = end of file)."""
     frame = hid_transport.make_frame(HID_COMMAND_READ_FILE)
@@ -118,21 +132,22 @@ def _read_open_file(sd_file_path: str, hid_obj: hid_transport.HidHandle) -> byte
 
 
 def hid_dump_file(sd_file_path: str, hid_obj: hid_transport.HidHandle) -> bytes:
-    """The whole file at ``sd_file_path``; ``OSError`` when the card cannot open it."""
+    """The whole file at ``sd_file_path``; a ``DeviceError`` when the card cannot open (B109) or read it."""
     _logger.debug('Reading file: %s', sd_file_path)
-    if _open_for_reading(sd_file_path, hid_obj) != _FR_OK:
-        raise OSError('HID open file for read failed')
+    result = _open_for_reading(sd_file_path, hid_obj)
+    if result != _FR_OK:
+        raise _open_error(sd_file_path, result)
     return _read_open_file(sd_file_path, hid_obj)
 
 
 def _dump_optional_file(sd_dir: str, sd_file_name: str, dump_dir_path: str, hid_obj: hid_transport.HidHandle) -> None:
     """Copy one file into the mirror, or nothing when the card does not have it (B15)."""
     sd_file_path = f'{sd_dir}/{sd_file_name}'
-    status = _open_for_reading(sd_file_path, hid_obj)
-    if status in _MISSING:
+    result = _open_for_reading(sd_file_path, hid_obj)
+    if result in _MISSING:
         return
-    if status != _FR_OK:
-        raise OSError('HID open file for read failed')
+    if result != _FR_OK:
+        raise _open_error(sd_file_path, result)
     save_to_file(sd_dir, dump_dir_path, sd_file_name, _read_open_file(sd_file_path, hid_obj))
 
 

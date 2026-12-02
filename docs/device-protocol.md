@@ -126,7 +126,7 @@ The opcodes in use are 0 (info), 11, 14-20, 26 (`0x1A`), 32 and 33. The named on
 | 20 | `HID_COMMAND_SW_RESET` | `[2]=20`, `[3]=1` to reboot into USB MSC, else 0 | write only, no read | `hid_op.duckypad_hid_sw_reset` |
 | 26 (`0x1A`) | Set RTC (magic number: the literal `0x1A` in `hid_common.duckypad_sync_rtc`, no constant in `hid_transport`) | `[3..6]` unix time u32 LE, `[7..8]` UTC offset minutes i16 LE | printed, not checked (older firmware may not know it); read with a timeout | `hid_common.duckypad_sync_rtc` |
 | 32 | `HID_COMMAND_DUMP_SD` | `[2]=32`, same buffer resent each step | §5 | `dp20_dumpsd._walk_sd` |
-| 33 | `HID_COMMAND_OPEN_FILE_FOR_READING` | `[2]=33`, path | `[2]` = FatFs result: 0 opened, else `OSError` (`user_header.txt`: 4 or 5 = no file, skipped) | `dp20_dumpsd._open_for_reading` |
+| 33 | `HID_COMMAND_OPEN_FILE_FOR_READING` | `[2]=33`, path | `[2]` = FatFs result: 0 opened, 2 `DeviceBusyError` (BUSY, the same value as `FR_INT_ERR`), else `DeviceReplyError` (B109; `user_header.txt`: 4 or 5 = no file, skipped) | `dp20_dumpsd._open_for_reading`, `_open_error` |
 
 `duckypad_hid_sw_reset(dp_dict, reboot_into_usb_msc_mode)` rescans and matches by `serial`, because the HID path can change after a reboot. If the device is not found it returns silently. When several paths share the serial (possible on macOS/Linux, where `usage` is not filtered) only the first is used.
 
@@ -168,7 +168,7 @@ From dekuNukem/duckyPad `46dffb33` (2020 3.0.4) and dekuNukem/duckyPad-Pro `a2d6
 4. For each queued miss, then `/profile_info.txt`: `OPEN_FILE_FOR_READING` then `READ_FILE` until length 0 (`hid_dump_file`); save under `hid_dump/<dir>/`.
 5. `/user_header.txt` (B15, fixed in step 5): fetched the same way (`_dump_optional_file`), skipped when the open answers `FR_NO_FILE` (4) or `FR_NO_PATH` (5). Before step 5 it was listed in a 3-tuple whose third item was never read, so the header never reached the mirror (the walk never covers root files).
 
-Failure modes: missing NUL -> `ValueError` from `.index(0)`; open failure -> `OSError`; a silent device during a file read -> `DeviceTimeoutError`, which `connect_flow.connect_button_click` (step 7.6) shows in a "Connect failed" dialog (the other two still propagate as before). The handle is closed in every case since step 5 (it used to leak). No guard against an endless ACK stream. A file record before the first `NEW_DIR` raises `OSError('SD walk sent a file before its folder')` (B49, fixed in step 5; the firmware always sends `NEW_DIR` first). Names are decoded with `chr()` per byte, so non-ASCII names come out as Latin-1 code points (UNCERTAIN what encoding the firmware sends). The MD5 cache matches on content only, so a hit may copy a file from a backup that had a different name or profile; this is correct because only the bytes are reused.
+Failure modes: missing NUL -> `ValueError` from `.index(0)`; a path over 55 characters -> `OSError`; an open failure -> `DeviceReplyError` or `DeviceBusyError` (B109 fixed; was `OSError`); a silent device during a file read -> `DeviceTimeoutError`. `connect_flow.connect_button_click` (step 7.6) shows the `DeviceError` subclasses in a "Connect failed" dialog; the `ValueError` and `OSError` still propagate. The handle is closed in every case since step 5 (it used to leak). No guard against an endless ACK stream. A file record before the first `NEW_DIR` raises `OSError('SD walk sent a file before its folder')` (B49, fixed in step 5; the firmware always sends `NEW_DIR` first). Names are decoded with `chr()` per byte, so non-ASCII names come out as Latin-1 code points (UNCERTAIN what encoding the firmware sends). The MD5 cache matches on content only, so a hit may copy a file from a backup that had a different name or profile; this is correct because only the bytes are reused.
 
 ```mermaid
 sequenceDiagram
@@ -195,7 +195,7 @@ sequenceDiagram
     end
     loop each miss + profile_info.txt
         D->>P: [5,0,33,path] OPEN_FILE_FOR_READING
-        P-->>D: resp[2]==0 else OSError
+        P-->>D: resp[2]==0 else DeviceError
         loop until len==0
             D->>P: [5,0,11] READ_FILE
             P-->>D: [_,_,len,data...]
