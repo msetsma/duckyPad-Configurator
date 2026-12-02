@@ -85,6 +85,7 @@ from dpconfig.entrypoints.tk.web_links import (
 from dpconfig.service_layer import connect_flow, drive_wait, file_sync, fw_gate, load_notice, save_flow, update_label
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import (
+    GRID_ERRORS,
     ConnectDeps,
     ConnectPorts,
     DeviceInfo,
@@ -177,7 +178,7 @@ def show_device_progress(text: str) -> None:
     ui_print(text, app.root, app.dashboard.status)
 
 
-CONNECT_GRID_ERRORS = (TclError, LookupError, TypeError, ValueError)
+CONNECT_GRID_ERRORS = (TclError, *GRID_ERRORS)
 
 
 class TkDialogs:

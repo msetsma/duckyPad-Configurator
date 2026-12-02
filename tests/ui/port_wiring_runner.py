@@ -82,7 +82,7 @@ def _connect(g: dict[str, Any]) -> Checks:
         'backup_path': deps.backup_path == g['backup_path'],
         'open_mac_linux_instruction': deps.open_mac_linux_instruction is g['open_mac_linux_instruction'],
         'load_tree': deps.load_tree is sys.modules['dpconfig.adapters.profile_store'].load_tree,
-        'grid_errors': ports.grid_errors == g['CONNECT_GRID_ERRORS'],
+        'grid_errors': ports.grid_errors == (tkinter.TclError, LookupError, TypeError, ValueError),
     }
 
 
@@ -259,9 +259,8 @@ def _transfer_callbacks(g: dict[str, Any]) -> Checks:
 def _script_editor_ports(g: dict[str, Any]) -> Checks:
     """Step 7.9c: the script editor's ports, with ``messagebox.showinfo`` looked up per call.
 
-    ``tab`` checks that the variable the flow reads (through the view) is the press/release
-    tab ``build_app`` made right after ``Tk()``, so Tk named it ``PY_VAR0`` (step 7.10; the
-    key grid reaches the same editor through its ``TkScriptPanel``, checked in ``_key_grid_ports``).
+    ``tab`` checks that the variable the flow reads (through the view) is the one both tabs write
+    (the key grid reaches the same editor through its ``TkScriptPanel``, checked in ``_key_grid_ports``).
     """
     ports = g['script_editor_ports']()
     view = ports.view
@@ -270,7 +269,8 @@ def _script_editor_ports(g: dict[str, Any]) -> Checks:
         'view': type(view) is g['ui_script_editor'].TkScriptEditorView,
         'editor': view.editor is app_of(g).script_editor,
         'theme': view.theme is app_of(g).theme,
-        'tab': str(view.editor.tab) == 'PY_VAR0',
+        'tab': {str(tab.cget('variable')) for tab in (view.editor.press_tab, view.editor.release_tab)}
+        == {str(view.editor.tab)},
         'profiles': type(profiles) is g['ui_profiles'].TkProfileListView and profiles.profiles is app_of(g).profiles,
         'show_info': ports.show_info is tkinter.messagebox.showinfo,
         'clock': ports.clock is time.time,

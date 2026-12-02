@@ -31,6 +31,7 @@ from dpconfig.domain.sync_plan import SyncPlan
 
 
 __all__ = [
+    'GRID_ERRORS',
     'ColorPicker',
     'ConnectDeps',
     'ConnectPorts',
@@ -160,6 +161,10 @@ class ConnectDeps:
     backup_path: str
     open_mac_linux_instruction: Callable[[], object]
     load_tree: LoadTree
+
+
+# What showing the first profile may raise without failing the load (step 7.6 decision); the Tk GUI adds ``TclError``.
+GRID_ERRORS: tuple[type[Exception], ...] = (LookupError, TypeError, ValueError)
 
 
 @dataclass(frozen=True)

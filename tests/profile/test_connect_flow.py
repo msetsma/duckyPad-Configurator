@@ -1,6 +1,5 @@
 """Step 7.6: connect_flow's console lines and the narrowed first-profile guard."""
 
-import ast
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -9,17 +8,16 @@ from typing import Any
 
 import pytest
 from app_state_support import make_session
-from connect_fakes import GRID_ERRORS, OLD_DISPLAY, FakeGui, make_connect_run
+from connect_fakes import OLD_DISPLAY, FakeGui, make_connect_run
 from profile_support import TREES, make_dp_type, make_setting
-from src_paths import module_path
 
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DuckyPadDevice
 from dpconfig.service_layer import connect_flow
 from dpconfig.service_layer.session import Session
+from dpconfig.service_layer.ui_ports import GRID_ERRORS
 
 
 REPO = Path(__file__).resolve().parents[2]
-GUI_SOURCE = module_path('tk_gui')
 USBMSC = 3
 OLD_INFO = {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': 'OLD', 'hid_path': b'old'}
 PRO_INFO = {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': 'NEWPRO', 'hid_path': b'pro', 'fw_version': '3.0.0'}
@@ -37,25 +35,9 @@ def _state() -> Session:
     return make_session(device=make_dp_type(DP_MODEL_DUCKYPAD_PRO), settings=make_setting())
 
 
-def _production_grid_error_names() -> list[str]:
-    tree = ast.parse(GUI_SOURCE.read_text(encoding='utf-8'), filename=str(GUI_SOURCE))
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and [ast.unparse(t) for t in node.targets] == ['CONNECT_GRID_ERRORS']:
-            value = node.value
-            if not isinstance(value, ast.Tuple):
-                pytest.fail(f'CONNECT_GRID_ERRORS is not a tuple literal: {ast.unparse(value)}')
-            return [ast.unparse(element) for element in value.elts]
-    pytest.fail('no module-level CONNECT_GRID_ERRORS assignment in tk_gui.py')
-
-
-def test_production_grid_errors_are_the_step_7_6_decision() -> None:
-    # B94
-    assert _production_grid_error_names() == ['TclError', 'LookupError', 'TypeError', 'ValueError']
-
-
-def test_fake_grid_errors_are_the_production_tuple_without_tcl_error() -> None:
-    names = _production_grid_error_names()
-    assert [error.__name__ for error in GRID_ERRORS] == [name for name in names if name != 'TclError']
+def test_grid_errors_are_the_step_7_6_decision() -> None:
+    """The GUI adds only ``TclError`` (``tests/ui/test_port_wiring.py``)."""
+    assert (LookupError, TypeError, ValueError) == GRID_ERRORS
 
 
 def test_grid_error_on_first_profile_goes_to_the_console(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
