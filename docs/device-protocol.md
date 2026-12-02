@@ -116,7 +116,7 @@ The opcodes in use are 0 (info), 11, 14-20, 26 (`0x1A`), 32 and 33. The named on
 | Opcode | Name | Request (after `buf[0]=5`) | Response handling | Caller |
 |---|---|---|---|---|
 | 0 | Get info (implicit) | all zero | §2; read with a timeout since step 5 | `hid_common._query_info` |
-| 11 | `HID_COMMAND_READ_FILE` | `[2]=11` | `[2]` = chunk length (0 = EOF), data at `[3:3+len]` | `dp20_dumpsd._read_open_file` |
+| 11 | `HID_COMMAND_READ_FILE` | `[2]=11` | `[1]` = FatFs `f_read` result (0 = `FR_OK`; any other value raises `DeviceReplyError`, B102), `[2]` = chunk length (0 with `[1]` = 0 is EOF; the firmware sends at most 61), data at `[3:3+len]`. A failed read can still carry the bytes read before the failure, so `[1]` is checked first. Same handler in every 2020 firmware source from 3.0.0 to 3.0.4. BUSY is `[1]` = 0, `[2]` = 2 and zeros, the same report as a chunk of two NUL bytes: such a chunk raises `DeviceBusyError` when more data follows it or when the chunk before it was not full (under 61 bytes); otherwise it is data | `dp20_dumpsd._read_chunk`, `_read_open_file` |
 | 14 | `HID_COMMAND_OPEN_FILE_FOR_WRITING` | `[2]=14`, `[3..]` path | checked (step 5) | `hid_op.hid_write_file` |
 | 15 | `HID_COMMAND_WRITE_FILE` | `[1]` = len (<= 60), `[2]=15`, `[3..62]` data | checked (step 5) | `hid_op.hid_write_file` |
 | 16 | `HID_COMMAND_CLOSE_FILE` | `[2]=16` | checked (step 5) | `hid_op.hid_write_file` |

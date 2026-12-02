@@ -26,6 +26,7 @@ from dpconfig.adapters.hid_transport import (
     HID_READ_FILE_PATH_SIZE_MAX,
 )
 from dpconfig.adapters.progress_report import ProgressCallback, report_progress
+from dpconfig.domain.domain_errors import DeviceBusyError, DeviceReplyError
 from dpconfig.domain.dp_constants import profile_info_dot_txt, user_header_dot_txt
 
 
@@ -41,11 +42,13 @@ SD_WALK_OP_EOT = 4
 
 _MD5_START = 2
 _MD5_END = 18
-# FatFs f_open results in the open reply's status byte.
+# FatFs results: f_open's in byte 2 of the open reply, f_read's in byte 1 of the read reply.
 _FR_OK = 0
 _FR_NO_FILE = 4
 _FR_NO_PATH = 5
 _MISSING = frozenset({_FR_NO_FILE, _FR_NO_PATH})
+# STATUS_BUSY (2) in the length byte, over a zeroed report.
+_BUSY_AS_CHUNK = bytes(hid_transport.STATUS_BUSY)
 
 MissList = list[tuple[str, str]]
 
@@ -73,16 +76,45 @@ def _open_for_reading(sd_file_path: str, hid_obj: hid_transport.HidHandle) -> in
     return hid_transport.exchange(hid_obj, frame, f'opening {sd_file_path}')[2]
 
 
-def _read_open_file(sd_file_path: str, hid_obj: hid_transport.HidHandle) -> bytes:
-    """``READ_FILE`` until a chunk of length 0 (reply byte 2 is the chunk length)."""
+def _read_chunk(sd_file_path: str, hid_obj: hid_transport.HidHandle) -> bytes:
+    """One ``READ_FILE``: reply byte 1 is the FatFs ``f_read`` result, byte 2 the chunk length (0 = end of file)."""
     frame = hid_transport.make_frame(HID_COMMAND_READ_FILE)
-    data = bytearray()
-    while True:
-        reply = hid_transport.exchange(hid_obj, frame, f'reading {sd_file_path}')
-        chunk_size = reply[2]
-        if chunk_size == 0:
-            return bytes(data)
-        data += bytes(reply[3 : 3 + chunk_size])
+    reply = hid_transport.exchange(hid_obj, frame, f'reading {sd_file_path}')
+    result, chunk_size = reply[1:3]
+    if result != _FR_OK:
+        raise DeviceReplyError(
+            f'duckyPad could not read {sd_file_path} from its SD card (error {result}).\n\n'
+            'No profiles were loaded. Check the SD card, then press Connect and try again.'
+        )
+    chunk = bytes(reply[3 : 3 + chunk_size])
+    if len(chunk) != chunk_size:
+        raise DeviceReplyError(
+            f'duckyPad sent an incomplete reply while reading {sd_file_path}.\n\n'
+            'No profiles were loaded. Check the cable, then press Connect and try again.'
+        )
+    return chunk
+
+
+def _shows_busy(previous: bytes, chunk: bytes) -> bool:
+    """Whether one of two successive chunks must be a BUSY reply, which is the same report as two NUL bytes of data.
+
+    The firmware fills every chunk but the last, so no data follows a real
+    two-byte chunk, and a real one only follows a full chunk.
+    """
+    return previous == _BUSY_AS_CHUNK or (chunk == _BUSY_AS_CHUNK and len(previous) < hid_transport.MAX_PAYLOAD)
+
+
+def _read_open_file(sd_file_path: str, hid_obj: hid_transport.HidHandle) -> bytes:
+    """``READ_FILE`` until the end of the file; a ``DeviceError`` when a read fails (B102)."""
+    chunks: list[bytes] = []
+    while chunk := _read_chunk(sd_file_path, hid_obj):
+        if chunks and _shows_busy(chunks[-1], chunk):
+            raise DeviceBusyError(
+                f'duckyPad was busy (a macro is running) while reading {sd_file_path}.\n\n'
+                'Wait for the macro to finish, then press Connect and try again.'
+            )
+        chunks.append(chunk)
+    return b''.join(chunks)
 
 
 def hid_dump_file(sd_file_path: str, hid_obj: hid_transport.HidHandle) -> bytes:
