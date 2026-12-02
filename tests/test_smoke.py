@@ -48,6 +48,7 @@ MODULES = [
     'dpconfig.entrypoints.tk.ui_text',
     'dpconfig.service_layer.ui_ports',
     'dpconfig.service_layer.connect_flow',
+    'dpconfig.service_layer.drive_wait',
     'dpconfig.service_layer.save_flow',
     'dpconfig.service_layer.fw_gate',
     'dpconfig.service_layer.syntax_check',

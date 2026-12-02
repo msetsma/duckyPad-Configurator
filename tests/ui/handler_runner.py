@@ -17,7 +17,7 @@ timer and ``mainloop``. The widgets are read through ``WINDOW.app``
 Dialogs are replaced in the GUI's namespace (``messagebox``, ``filedialog``,
 ``simpledialog``, ``askcolor``): each step scripts the answers it needs, and an
 unscripted question fails the step. The device layer is replaced too
-(``hid_op``, ``dp20_dumpsd``, ``duckypad_sync_rtc``, the firmware gate), with
+(``hid_op``, ``dp20_dumpsd``, ``duckypad_sync_rtc``), with
 stand-ins that only have what Connect needs (and, for Save, eject and reboot
 stand-ins that raise), so no step can reach a real
 duckyPad. Since step 7.6 Connect is ``connect_flow`` over ports that
@@ -40,6 +40,7 @@ import json
 import os
 import shutil
 import sys
+import threading
 import tkinter
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
@@ -119,6 +120,7 @@ def _install_stubs() -> None:
 
     vars(ds_stdlib)['fetch_update'] = lambda *args, **kwargs: ds_stdlib.stdlib_fetch_result.TOO_SOON
     vars(check_update)['get_pc_app_update_status'] = lambda *args, **kwargs: check_update.UpdateStatus(0)
+    vars(check_update)['get_firmware_update_status'] = lambda *args, **kwargs: check_update.UpdateStatus(0)
     vars(darkdetect)['isDark'] = lambda: False
     place_new_windows()
 
@@ -166,7 +168,6 @@ def _replace_device_layer(g: Namespace) -> None:
     )
     g['dp20_dumpsd'] = SimpleNamespace(dump_sd=_dump_dp20_fixture)
     g['duckypad_sync_rtc'] = _ignore_rtc
-    g['dpp_is_fw_compatible'] = _fw_ok
     g['datetime'] = SteppingClock()
 
 
@@ -196,11 +197,6 @@ def _no_device_write(*args: object, **kwargs: object) -> None:
 
 def _ignore_rtc(hid_path: object) -> None:
     del hid_path
-
-
-def _fw_ok(dp_info_dict: Mapping[str, object]) -> bool:
-    del dp_info_dict
-    return True
 
 
 def _dump_dp20_fixture(hid_path: object, dump_path: str, backup_path: str, progress: object) -> bool:
@@ -325,14 +321,27 @@ def step_connect_pro_storage_timeout(ctx: Context) -> Observed:
 
 
 def step_connect_pro(ctx: Context) -> Observed:
-    ctx.g['hid_op'].scan_duckypads = lambda: [device_info('DP_MODEL_DUCKYPAD_PRO')]
-    ctx.g['hid_op'].get_duckypad_drive = lambda disk_label: str(TREES / 'pro_typical')
+    """Step 8.4: the scan and the drive lookup run on the worker."""
+    on_worker: list[bool] = []
+
+    def scan() -> list[dict[str, object]]:
+        on_worker.append(threading.current_thread() is not threading.main_thread())
+        return [device_info('DP_MODEL_DUCKYPAD_PRO')]
+
+    def get_drive(disk_label: str) -> str:
+        del disk_label
+        on_worker.append(threading.current_thread() is not threading.main_thread())
+        return str(TREES / 'pro_typical')
+
+    ctx.g['hid_op'].scan_duckypads = scan
+    ctx.g['hid_op'].get_duckypad_drive = get_drive
     try:
         ctx.g['connect_button_click']()
     finally:
         ctx.g['hid_op'].scan_duckypads = _no_device_scan
         ctx.g['hid_op'].get_duckypad_drive = _no_drive
-    return {**_loaded(ctx.g), 'selected_rows': _selected_rows(ctx.g), **_panels(ctx.g)}
+    rows = _selected_rows(ctx.g)
+    return {**_loaded(ctx.g), 'on_worker': on_worker, 'selected_rows': rows, **_panels(ctx.g)}
 
 
 def step_connect_dp20_dump_fails(ctx: Context) -> Observed:

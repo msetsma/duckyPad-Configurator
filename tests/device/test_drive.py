@@ -1,13 +1,17 @@
 """hid_op drive lookup (psutil + win32api, mocked) and eject command per OS."""
 
+import subprocess
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from types import SimpleNamespace
+from typing import BinaryIO
 
 import pytest
 
 from dpconfig.adapters import hid_op
+from dpconfig.domain.domain_errors import DeviceError, EjectTimeoutError
 
 
 @dataclass(frozen=True)
@@ -123,12 +127,13 @@ def shell(monkeypatch: pytest.MonkeyPatch) -> list[object]:
     """Record each eject command (argv list, never a shell string) and each sleep."""
     calls: list[object] = []
 
-    def run(argv: list[str], **kwargs: object) -> SimpleNamespace:
-        assert kwargs == {'check': False, 'capture_output': True, 'text': True}
+    def popen(argv: list[str], *, stdout: int, stderr: object) -> SimpleNamespace:
+        assert stdout == subprocess.DEVNULL
+        assert stderr is not None
         calls.append(argv)
-        return SimpleNamespace(returncode=0, stderr='')
+        return SimpleNamespace(wait=lambda timeout_s: 0)
 
-    monkeypatch.setattr(hid_op.subprocess, 'run', run)
+    monkeypatch.setattr(hid_op.subprocess, 'Popen', popen)
     monkeypatch.setattr(hid_op.shutil, 'which', lambda name: f'/usr/bin/{name}')
     monkeypatch.setattr(hid_op.time, 'sleep', lambda s: calls.append(f'sleep {s}'))
     return calls
@@ -166,11 +171,55 @@ def test_eject_without_the_tool_does_nothing(
     assert shell == []
 
 
-def test_failed_eject_is_logged(
-    platform: Callable[[str], None], monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    platform('linux')
-    monkeypatch.setattr(hid_op.shutil, 'which', lambda name: f'/bin/{name}')
-    monkeypatch.setattr(hid_op.subprocess, 'run', lambda argv, **kw: SimpleNamespace(returncode=32, stderr='busy\n'))
+def _eject_runs(monkeypatch: pytest.MonkeyPatch, code: str) -> None:
+    """``eject_drive`` runs Python ``code`` as the unmount command's real process."""
+    monkeypatch.setattr(hid_op, '_eject_argv', lambda path: [sys.executable, '-c', code, path])
+
+
+def test_failed_eject_is_logged(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
+    _eject_runs(monkeypatch, "import sys; print('out'); print('busy', file=sys.stderr); sys.exit(32)")
     hid_op.eject_drive('/media/dp')
-    assert 'eject failed (32): busy' in caplog.text
+    assert caplog.messages[-1] == 'eject failed (32): busy'
+
+
+WAIT_FOR_GO = """
+import pathlib, sys, time
+folder = pathlib.Path(sys.argv[1])
+while not (folder / 'go').exists():
+    time.sleep(0.01)
+print('late', file=sys.stderr, flush=True)
+(folder / 'ended').touch()
+"""
+END_WAIT_S = 20
+
+
+def test_eject_timeout_raises_and_leaves_the_command_running(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Step 8.4: killing the unmount could cut a flush short, and waiting for a stuck one would hang again."""
+    started: list[subprocess.Popen[bytes]] = []
+    real_popen = subprocess.Popen
+
+    def popen(argv: list[str], *, stdout: int, stderr: BinaryIO) -> subprocess.Popen[bytes]:
+        started.append(real_popen(argv, stdout=stdout, stderr=stderr))
+        return started[-1]
+
+    _eject_runs(monkeypatch, WAIT_FOR_GO)
+    monkeypatch.setattr(hid_op.subprocess, 'Popen', popen)
+    monkeypatch.setattr(hid_op, 'EJECT_TIMEOUT_S', 0.2)
+    try:
+        with pytest.raises(EjectTimeoutError) as caught:
+            hid_op.eject_drive(str(tmp_path))
+        is_running = started[0].poll() is None
+    finally:
+        (tmp_path / 'go').touch()
+        exit_codes = [process.wait(END_WAIT_S) for process in started]
+    assert is_running
+    assert exit_codes == [0]
+    assert (tmp_path / 'ended').exists()
+    assert str(tmp_path) in str(caught.value)
+    assert 'after 0.2 seconds' in str(caught.value)
+
+
+def test_eject_limit_is_30_s_and_no_device_error() -> None:
+    """Save's ``DeviceError`` branch says "Save failed"; after an eject timeout the files are copied."""
+    assert hid_op.EJECT_TIMEOUT_S == 30
+    assert not issubclass(EjectTimeoutError, DeviceError)

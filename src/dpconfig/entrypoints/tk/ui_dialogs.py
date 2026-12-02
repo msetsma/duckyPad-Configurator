@@ -1,27 +1,22 @@
-"""The GUI's own modal windows and the wait for the duckyPad Pro's USB drive (step 7.8).
+"""The GUI's own modal windows (step 7.8).
 
 Moved from ``duckypad_config.py`` with their behaviour unchanged. Each window
 takes a ``parent`` (the app's root), grabs the input and blocks in
-``parent.wait_window`` until it closes, as before. The MSC wait keeps its
-order (status text, ``pump`` (``root.update``), sleep) with every outside call
-injected through ``MscWait``, which ``tk_gui`` builds per call. The
-firmware prompts, the model question and the other message boxes are not here:
-they are plain ``messagebox`` calls (in ``fw_gate``, ``connect_flow`` and the
-GUI's handlers), not windows of their own.
+``parent.wait_window`` until it closes, as before. The firmware prompts, the
+model question and the other message boxes are not here: they are plain
+``messagebox`` calls (in ``fw_gate``, ``connect_flow`` and the GUI's handlers),
+not windows of their own. The wait for the Pro's USB drive is ``drive_wait``
+(since step 8.4).
 """
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
 from tkinter import Button, IntVar, Label, Listbox, Misc, StringVar, Toplevel, Variable
 
-from dpconfig.adapters.console_log import console
 from dpconfig.entrypoints.tk.app_config import scale_px
-from dpconfig.service_layer.ui_ports import DeviceInfo
 
 
-__all__ = ['MSC_POLL_S', 'MscWait', 'msc_disk_label', 'msc_drive_path', 'pick_duckypad', 'pick_profiles_to_export']
+__all__ = ['pick_duckypad', 'pick_profiles_to_export']
 
-MSC_POLL_S = 0.5
 _FIXED_FONT = 'TkFixedFont'
 
 
@@ -98,59 +93,3 @@ def pick_profiles_to_export(
     select_button = Button(window, text='Select', command=on_select)
     select_button.place(x=scale_px(20, scale), y=scale_px(350, scale), width=scale_px(210, scale))
     parent.wait_window(window)
-
-
-@dataclass(frozen=True)
-class MscWait:
-    """What the wait for the duckyPad's USB drive calls; ``tk_gui.msc_wait`` builds it per call.
-
-    ``mountpoint``: the drive label to look for instead of the device's own (``DUCKYPAD_MS_MOUNTPOINT``);
-    ``status``: shows a line in the status bar; ``pump``: lets Tk redraw (``root.update``).
-    """
-
-    mountpoint: str | None
-    timeout_s: float
-    get_drive: Callable[[str], str | None]
-    sw_reset: Callable[..., object]
-    status: Callable[[str], object]
-    pump: Callable[[], object]
-    sleep: Callable[[float], object]
-    clock: Callable[[], float]
-
-
-def msc_disk_label(dp_info_dict: DeviceInfo, mountpoint: str | None) -> str:
-    """The drive label the duckyPad Pro mounts as, ``DP<model>_<serial>``, unless a mount point is set."""
-    if mountpoint:
-        return mountpoint
-    hid_msg = dp_info_dict['hid_msg']
-    return f'DP{hid_msg[6]}_{hid_msg[9]:02X}{hid_msg[10]:02X}'
-
-
-def msc_drive_path(dp_info_dict: DeviceInfo, wait: MscWait) -> str | None:
-    """The duckyPad's drive path; reboots it into USB storage mode first unless it is already mounted.
-
-    None when the drive did not show up within ``wait.timeout_s``.
-    """
-    disk_label = msc_disk_label(dp_info_dict, wait.mountpoint)
-    console.info('disk label should be %s', disk_label)
-    duckypad_drive_path = wait.get_drive(disk_label)
-    if duckypad_drive_path is not None:
-        return duckypad_drive_path
-    wait.sw_reset(dp_info_dict, reboot_into_usb_msc_mode=1)
-    return _wait_for_drive(disk_label, wait)
-
-
-def _wait_for_drive(disk_label: str, wait: MscWait) -> str | None:
-    entry_time = wait.clock()
-    while True:
-        duckypad_drive_path = wait.get_drive(disk_label)
-        if duckypad_drive_path is not None:
-            break
-        time_elapsed = wait.clock() - entry_time
-        if time_elapsed > wait.timeout_s:
-            break
-        wait.status(f'duckyPad detected! Waiting for storage... {int(wait.timeout_s - time_elapsed)}')
-        wait.pump()
-        wait.sleep(MSC_POLL_S)
-    wait.status('')
-    return duckypad_drive_path

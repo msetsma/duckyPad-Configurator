@@ -21,6 +21,7 @@ here.
 
 import json
 import sys
+import threading
 import time
 import tkinter.colorchooser
 import tkinter.messagebox
@@ -121,6 +122,27 @@ def _save(g: dict[str, Any]) -> Checks:
     }
 
 
+def _fw_status_runs_on_worker(g: dict[str, Any]) -> bool:
+    """Step 8.4: Connect's ``fw_compatible`` runs the update check on the worker."""
+    check_update = sys.modules['dpconfig.adapters.check_update']
+    real = check_update.get_firmware_update_status
+    on_worker: list[bool] = []
+
+    def fw_status(info: object) -> int:
+        del info
+        on_worker.append(threading.current_thread() is not threading.main_thread())
+        return 0
+
+    vars(check_update)['get_firmware_update_status'] = fw_status
+    try:
+        is_compatible = g['dpp_is_fw_compatible'](
+            {'dp_model': check_update.DP_MODEL_DUCKYPAD_PRO, 'fw_version': '3.0.0'}
+        )
+    finally:
+        vars(check_update)['get_firmware_update_status'] = real
+    return is_compatible and on_worker == [True]
+
+
 def _fw_gate(g: dict[str, Any]) -> Checks:
     ports = g['fw_gate_ports']()
     return {
@@ -129,12 +151,13 @@ def _fw_gate(g: dict[str, Any]) -> Checks:
         'open_url': ports.open_url is g['open_url_safe'],
         'app_update_click': ports.app_update_click is g['app_update_click'],
         'fw_status': ports.fw_status is sys.modules['dpconfig.adapters.check_update'].get_firmware_update_status,
+        'fw_status_on_worker': _fw_status_runs_on_worker(g),
         'default_button_color': ports.default_button_color == app_of(g).theme.default_button_color,
     }
 
 
 def _msc_wait(g: dict[str, Any]) -> Checks:
-    """Step 7.8: what ``put_duckypad_in_msc_mode_and_get_drive_path`` passes to ``ui_dialogs.msc_drive_path``."""
+    """Step 7.8: what ``put_duckypad_in_msc_mode_and_get_drive_path`` wraps for ``drive_wait.msc_drive_path``."""
     wait = g['msc_wait']()
     hid_op = sys.modules['dpconfig.adapters.hid_op']
     return {

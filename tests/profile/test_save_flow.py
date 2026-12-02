@@ -18,7 +18,7 @@ from app_state_support import make_session
 from save_fakes import GuiStub, RecordingGui, SaveRun, make_save_run
 
 from dpconfig.domain.device_model import DuckyPadDevice
-from dpconfig.domain.domain_errors import SaveError
+from dpconfig.domain.domain_errors import EjectTimeoutError, SaveError
 from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.sync_plan import SyncPlan
@@ -236,6 +236,18 @@ def test_pro_save_syncs_with_progress_then_ejects_the_drive_and_reboots(tmp_path
         sw_reset=lambda info: seen.append(('reset', info)),
     ).save_click()
     assert seen == [('sync', (state.device, progress)), ('eject', state.root_path), ('reset', state.device.info_dict)]
+
+
+def test_an_eject_timeout_warns_and_neither_reboots_nor_shows_done(tmp_path: Path) -> None:
+    """Step 8.4: the drive may still flush, so no reboot; the sync itself is done."""
+    gui = RecordingGui()
+
+    def eject(path: str) -> None:
+        raise EjectTimeoutError(path)
+
+    _empty_plan_run(tmp_path, gui, _connected('usbmsc'), eject=eject).save_click()
+    assert gui.calls[-4:] == ['sync', 'status:Ejecting...', 'status:Saved, but not ejected', 'warning']
+    assert gui.titles[-1] == ('warning', save_flow.EJECT_TIMEOUT_TITLE)
 
 
 def test_2020_save_reboots_then_refreshes_the_hid_mirror(tmp_path: Path) -> None:

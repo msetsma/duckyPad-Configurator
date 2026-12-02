@@ -26,7 +26,7 @@ from dpconfig.entrypoints.tk import ui_layout
 
 
 SCALES = (0.75, 1, 1.25, 1.33, 1.5, 2)
-GUI_SOURCE = module_path('tk_gui')
+LINKS_SOURCE = module_path('web_links')
 
 PlaceArgs = tuple[int, int, int | None, int | None]
 CaptionArgs = tuple[str, PlaceArgs]
@@ -183,7 +183,7 @@ def _caption_args(caption: ui_layout.Caption) -> CaptionArgs:
 
 def _resource_links() -> dict[str, str]:
     """``RESOURCE_LINKS`` of the GUI as ``{key: command name}``, read with ``ast``."""
-    tree = ast.parse(GUI_SOURCE.read_text(encoding='utf-8'))
+    tree = ast.parse(LINKS_SOURCE.read_text(encoding='utf-8'))
     for node in tree.body:
         if not isinstance(node, ast.Assign) or not isinstance(node.value, ast.Dict):
             continue
@@ -194,7 +194,7 @@ def _resource_links() -> dict[str, str]:
             for key, value in zip(node.value.keys, node.value.values, strict=True)
             if isinstance(key, ast.Constant) and isinstance(key.value, str) and isinstance(value, ast.Name)
         }
-    pytest.fail('RESOURCE_LINKS not found in tk_gui.py')
+    pytest.fail('RESOURCE_LINKS not found in web_links.py')
 
 
 @pytest.mark.parametrize('scale', SCALES)

@@ -1,4 +1,4 @@
-"""Step 8.3 (B11): which of Connect's and Save's calls run on the worker, and that the flows do not notice."""
+"""Steps 8.3, 8.4 (B11): which of Connect's and Save's calls run on the worker, and that the flows do not notice."""
 
 import dataclasses
 import shutil
@@ -16,14 +16,22 @@ from save_fakes import RecordingGui, SaveRun, make_save_run
 from dpconfig.adapters.progress_report import ProgressCallback
 from dpconfig.domain import duck_objs
 from dpconfig.domain.device_model import DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
-from dpconfig.domain.domain_errors import DeviceBackupError, DeviceError, ProfileLoadError, SyncDeleteError
-from dpconfig.entrypoints.tk.offload import offload_connect, offload_save
+from dpconfig.domain.domain_errors import (
+    DeviceBackupError,
+    DeviceError,
+    EjectTimeoutError,
+    ProfileLoadError,
+    SyncDeleteError,
+)
+from dpconfig.entrypoints.tk.offload import offload_connect, offload_drive_wait, offload_fw_gate, offload_save
 from dpconfig.service_layer import file_sync
+from dpconfig.service_layer.drive_wait import MscWait, msc_drive_path
+from dpconfig.service_layer.ui_ports import FwGatePorts
 from dpconfig.service_layer.worker import JobRunner
 
 
-CONNECT_JOBS = {'dump_sd', 'load_tree'}
-SAVE_JOBS = {'linked_profiles', 'plan_sync', 'back_up_tree', 'apply_sync', 'refresh_hid_mirror'}
+CONNECT_JOBS = {'scan', 'sync_rtc', 'dump_sd', 'load_tree'}
+SAVE_JOBS = {'linked_profiles', 'plan_sync', 'back_up_tree', 'apply_sync', 'eject', 'sw_reset', 'refresh_hid_mirror'}
 
 
 class CallError(OSError):
@@ -66,14 +74,14 @@ def _changed_fields(before: object, after: object) -> set[str]:
     return {name for name in names if getattr(before, name) is not getattr(after, name)}
 
 
-def test_connect_offloads_the_dump_and_the_load_only(tmp_path: Path) -> None:
+def test_connect_offloads_the_device_and_load_calls_only(tmp_path: Path) -> None:
     ports = make_connect_run(tmp_path, PumpGui(), make_session()).ports
     offloaded = offload_connect(ports, JobRunner())
     assert _changed_fields(ports, offloaded) == {'deps'}
     assert _changed_fields(ports.deps, offloaded.deps) == CONNECT_JOBS
 
 
-def test_save_offloads_the_file_and_sync_calls_only(tmp_path: Path) -> None:
+def test_save_offloads_the_file_sync_and_device_calls_only(tmp_path: Path) -> None:
     ports = make_save_run(tmp_path, RecordingGui(), make_session()).ports
     offloaded = offload_save(ports, JobRunner())
     assert _changed_fields(ports, offloaded) == {'deps'}
@@ -84,6 +92,8 @@ SAVE_CALLS: dict[str, tuple[object, ...]] = {
     'linked_profiles': ('root',),
     'plan_sync': ('root', 'backup', frozenset({'kept'})),
     'back_up_tree': ('root', 'copy', 'duckyPad'),
+    'eject': ('root',),
+    'sw_reset': ('info',),
     'refresh_hid_mirror': ('mirror', 'backup', frozenset({'kept'})),
 }
 
@@ -235,6 +245,8 @@ JOB_CALLS: dict[str, tuple[object, ...]] = {
     'apply_sync': ('plan', 'device', None),
     'dump_sd': (b'path', 'dump', 'backup', None),
     'load_tree': ('root',),
+    'scan': (),
+    'sync_rtc': (b'path',),
 }
 
 
@@ -263,3 +275,106 @@ def test_every_job_pumps_the_status_line_while_it_runs(tmp_path: Path, name: str
         save = make_save_run(tmp_path, SavePump(), make_session()).with_deps(**{name: job})
         deps = offload_save(save.ports, JobRunner()).deps
     assert getattr(deps, name)(*JOB_CALLS[name]) is True
+
+
+@dataclass(frozen=True)
+class WaitLog:
+    """The drive wait's outside calls, each with whether it ran on the worker; the drive shows up after one sleep."""
+
+    calls: list[tuple[str, bool]] = field(default_factory=list)
+
+    def note(self, name: str) -> None:
+        self.calls.append((name, _is_worker()))
+
+    def get_drive(self, label: str) -> str | None:
+        del label
+        self.note('get_drive')
+        return 'E:' if ('sleep', True) in self.calls else None
+
+    def sw_reset(self, info: object, *, reboot_into_usb_msc_mode: int) -> None:
+        del info
+        assert reboot_into_usb_msc_mode == 1
+        self.note('sw_reset')
+
+    def status(self, text: str) -> None:
+        del text
+        self.note('status')
+
+    def sleep(self, seconds: float) -> None:
+        del seconds
+        self.note('sleep')
+
+    def clock(self) -> float:
+        assert not _is_worker()
+        return 0.0
+
+
+def test_drive_wait_looks_resets_and_sleeps_on_the_worker() -> None:
+    log = WaitLog()
+    pumped_on_worker: set[bool] = set()
+    wait = MscWait(
+        mountpoint='MYPAD',
+        timeout_s=5,
+        get_drive=log.get_drive,
+        sw_reset=log.sw_reset,
+        status=log.status,
+        pump=lambda: pumped_on_worker.add(_is_worker()),
+        sleep=log.sleep,
+        clock=log.clock,
+    )
+    offloaded = offload_drive_wait(wait, JobRunner())
+    assert _changed_fields(wait, offloaded) == {'get_drive', 'sw_reset', 'sleep'}
+    assert msc_drive_path({'hid_msg': []}, offloaded) == 'E:'
+    looked, shown = ('get_drive', True), ('status', False)
+    assert log.calls == [looked, ('sw_reset', True), looked, shown, ('sleep', True), looked, shown]
+    assert pumped_on_worker == {False}
+
+
+class StubLabel:
+    """An update label nobody draws."""
+
+    def config(self, **options: str) -> None:
+        del options
+
+    def bind(self, sequence: str, func: Callable[..., object]) -> None:
+        del sequence, func
+
+    def unbind(self, sequence: str) -> None:
+        del sequence
+
+
+def test_fw_gate_checks_for_updates_on_the_worker_and_pumps() -> None:
+    pumped = threading.Event()
+
+    def fw_status(info: object) -> int:
+        del info
+        assert _is_worker()
+        return int(pumped.wait(JOB_WAIT_S))
+
+    gui = RecordingGui()
+    ports = FwGatePorts(
+        dialogs=gui,
+        label=StubLabel(),
+        open_url=gui.record('url'),
+        app_update_click=gui.record('update'),
+        fw_status=fw_status,
+        default_button_color='grey',
+    )
+    offloaded = offload_fw_gate(ports, JobRunner(), pumped.set)
+    assert _changed_fields(ports, offloaded) == {'fw_status'}
+    assert offloaded.fw_status({}) == 1
+
+
+def test_save_warns_about_the_workers_eject_timeout(tmp_path: Path) -> None:
+    """The exception crosses the thread, the files are on the card and the reboot never runs."""
+
+    def eject(path: str) -> None:
+        raise EjectTimeoutError(path)
+
+    gui = YesGui()
+    run = _local_save(tmp_path, gui, eject=eject)
+    run.state.device.connection_type = run.state.device.usbmsc
+    run.save_click()
+    assert gui.calls[-2:] == ['status:Saved, but not ejected', 'warning']
+    assert 'reset' not in gui.calls
+    assert (tmp_path / 'card' / 'profile_New').is_dir()
