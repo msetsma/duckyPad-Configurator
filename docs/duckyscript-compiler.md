@@ -2,9 +2,9 @@
 
 Current-code references name the module and symbol (for example `dsvm_preprocessor.run_all`); line numbers appear only for history and are at `e8d5d58`.
 
-> **Note.** Fork `master` has every compiler fix vendored here (B59, B60 and B64 landed in msetsma/DuckStack#2). The vendored files match it except two upstream additions not vendored yet: the `_DT_*` reserved variables in `dsvm_common` and the `compile_duckyscript*` helpers in `dsvm_make_bytecode`. Running `resources/_pull_dsvm.py` pulls those in; the `_DT_*` names are new reserved memory-map slots, so pull only as a deliberate change with a firmware-compat check and the compiler goldens.
+> **Note.** The pinned commit is on fork branch `release/2.0` (tag `compiler-v2.0.0`): fork `master` with every compiler fix, minus upstream `e3054d2` (the `_DT_*` reserved variables). Those names are new reserved memory-map slots, so move to a commit that has them only as a deliberate change with a firmware-compat check and the compiler goldens.
 
-Paths are under `src/`. The six `dsvm_*.py` files are vendored copies of `duckyPad/DuckStack/ds_compiler`, pulled by `resources/_pull_dsvm.py` from the fork `msetsma/DuckStack` (no revision is recorded: the script lists `ds_compiler` on branch `master` (`BRANCH`) through the GitHub contents API and downloads every `.py` file into the current directory, `download_py_files`). Since step 2 the script pulls from the fork `msetsma/DuckStack`, which carries our compiler fixes (B1, B7, B53) on top of upstream `master`; fix a compiler bug in the fork first, then mirror it here (see [build-and-release.md §7](build-and-release.md)). The bug sweep's fixes (B59, B60, B64) landed in fork `master` on 2026-12-02 (msetsma/DuckStack#2). The vendored files mark each fix with a `# B<N> fix` comment. The vendored `dsvm_common.py` and `dsvm_make_bytecode.py` lag fork `master` (upstream reserved variables `e3054d2`, which need a firmware-compat check, and two unused CLI helpers; [tech-debt.md §2](tech-debt.md)). Firmware semantics are not in this repo; where the meaning of an opcode depends on the VM, it is marked UNCERTAIN.
+The six `dsvm_*` modules are the package `duckstack-compiler`: `ds_compiler/` of our fork `msetsma/DuckStack`, pinned to a full commit. The fork carries our compiler fixes on top of upstream `duckyPad/DuckStack`; fix a compiler bug there, then move the pin ([build-and-release.md §7](build-and-release.md)). The files mark each fix with a `# B<N> fix` comment. Firmware semantics are not in this repo; where the meaning of an opcode depends on the VM, it is marked UNCERTAIN.
 
 ## 1. Core idea
 
@@ -49,7 +49,7 @@ flowchart TD
     CB --> R["compile_result.bin_array -> keyN.dsb / keyN-release.dsb"]
 ```
 
-Driver: `dsvm_make_bytecode._make_dsb(program_listing, should_print, remove_unused_func, import_name_to_line_obj_dict, ctx_holder)` holds the body of the compile. Two public entry points wrap it, both with the signature `(program_listing, should_print=False, remove_unused_func=True, import_name_to_line_obj_dict=None)`: `make_dsb_with_exception` calls it and lets any exception escape; `make_dsb_no_exception` calls it and turns any exception into `compile_result(is_success=False)`. Every GUI caller uses `make_dsb_no_exception`. CLI: `python dsvm_make_bytecode.py <script> [out.dsb]` (the `__main__` block) always sets `should_print=True` and writes `pgmlst0_preprocessed.txt`, `pgmlst1_unoptimized.py`, `pgmlst2_optimized.py` into the current directory (only when `ast.parse` succeeds).
+Driver: `dsvm_make_bytecode._make_dsb(program_listing, should_print, remove_unused_func, import_name_to_line_obj_dict, ctx_holder)` holds the body of the compile. Two public entry points wrap it, both with the signature `(program_listing, should_print=False, remove_unused_func=True, import_name_to_line_obj_dict=None)`: `make_dsb_with_exception` calls it and lets any exception escape; `make_dsb_no_exception` calls it and turns any exception into `compile_result(is_success=False)`. Every GUI caller uses `make_dsb_no_exception`. CLI: `uv run python -m dsvm_make_bytecode <script> [out.dsb]` (the `__main__` block) always sets `should_print=True` and writes `pgmlst0_preprocessed.txt`, `pgmlst1_unoptimized.py`, `pgmlst2_optimized.py` into the current directory (only when `ast.parse` succeeds).
 
 GUI call sites (all three call `make_dsb_no_exception`; the GUI never calls `make_dsb_with_exception`):
 
@@ -262,7 +262,7 @@ One-byte opcode plus optional little-endian payload. Codes, names and lengths be
 
 Builtins with no return value get a trailing `PUSH0` so every call leaves one value; statement calls are stored to `_DSVM_DUMMY`, which becomes `DROP`.
 
-`python dsvm_common.py` runs `dsvm_common.generate_c_code()` (helpers `print_C_opcode_len_lookup` and `print_C_opcode_def`), printing an `opcode_len_lookup[100]` table (unused slots are `255`; `VMVER` = 255 lies outside it) and `#define OP_*` lines for the non-virtual opcodes. **Opcode numbers, lengths, memory map, string markers and `DS_VM_VERSION` must match the firmware.**
+`uv run python -m dsvm_common` runs `dsvm_common.generate_c_code()` (helpers `print_C_opcode_len_lookup` and `print_C_opcode_def`), printing an `opcode_len_lookup[100]` table (unused slots are `255`; `VMVER` = 255 lies outside it) and `#define OP_*` lines for the non-virtual opcodes. **Opcode numbers, lengths, memory map, string markers and `DS_VM_VERSION` must match the firmware.**
 
 ## 7. Codegen
 

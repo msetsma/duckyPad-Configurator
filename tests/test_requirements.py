@@ -7,8 +7,12 @@ users and must list the same requirements.
 B23: ``hid_op.py`` imports ``win32api`` on Windows, which comes from
 ``pywin32``. It must be listed with a ``sys_platform == "win32"`` marker so the
 same list installs on every OS.
+
+The duckyScript compiler (``dsvm_*``) comes from our DuckStack fork. Its opcodes
+and memory map must match the device firmware, so both lists pin a full commit.
 """
 
+import re
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -20,7 +24,17 @@ from packaging.requirements import Requirement
 ROOT = Path(__file__).resolve().parent.parent
 REQUIREMENTS = ROOT / 'src' / 'requirements.txt'
 PYPROJECT = ROOT / 'pyproject.toml'
-UNMARKED = {'platformdirs', 'hidapi', 'psutil', 'pyinstaller', 'requests', 'darkdetect', 'certifi'}
+UNMARKED = {
+    'platformdirs',
+    'hidapi',
+    'psutil',
+    'pyinstaller',
+    'requests',
+    'darkdetect',
+    'certifi',
+    'duckstack-compiler',
+}
+COMPILER_URL = re.compile(r'https://github\.com/msetsma/DuckStack/archive/[0-9a-f]{40}\.zip')
 
 
 def _by_name(specs: Iterable[str]) -> dict[str, Requirement]:
@@ -58,6 +72,13 @@ def test_b23_pywin32_installs_only_on_windows(source: str, sys_platform: str, ex
 def test_other_requirements_have_no_platform_marker(source: str) -> None:
     unmarked = {name for name, req in SOURCES[source]().items() if req.marker is None}
     assert unmarked == UNMARKED
+
+
+@pytest.mark.parametrize('source', SOURCES)
+def test_compiler_is_pinned_to_a_full_commit(source: str) -> None:
+    url = SOURCES[source]()['duckstack-compiler'].url
+    assert url is not None
+    assert COMPILER_URL.fullmatch(url)
 
 
 def test_requirements_txt_matches_pyproject() -> None:

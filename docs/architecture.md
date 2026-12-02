@@ -9,7 +9,7 @@ All paths are under `src/` unless noted. The app package is `src/dpconfig/`, wit
 ### 1.1 Rules that hold across the modules
 
 - **Tk-free and Tk modules.** Most modules do not import `tkinter`, and the tests import them directly. The Tk modules are `ui_app`, `ui_dashboard`, `ui_profiles`, `ui_key_config`, `ui_script_editor`, `ui_key_grid`, `ui_widgets`, `ui_dialogs`, `ui_header_editor` and, since step 8.1, `ui_input_lock`. They build no widget at import time. Only `tk_gui`, the entry shim and other Tk modules import them; a Tk-free module never does. `ui_ports`, `ui_text`, `ui_layout` and `ui_theme` are Tk-free despite the `ui_` prefix. `web_links` imports `tkinter` only inside a function, for one dialog. The `gui` tests build the Tk modules on the `tk_root` fixture of `tests/conftest.py`, one withdrawn root per test session.
-- **Package layout (step L).** `src/dpconfig/` is the app package; every `__init__.py` in it is empty. Code imports a package module as `from dpconfig.<layer> import X` or `from dpconfig.<layer>.X import Y`, never by bare name, and a vendored `dsvm_*` module by bare name. The entry shim `duckypad_config`, the vendored `dsvm_*` files and the build scripts are flat in `src/`. Modules that log through `logging.getLogger(__name__)` have dotted logger names (`dpconfig.adapters.profile_reader`, for example); `console_log` keeps its fixed logger name `duckypad.console`. How the modules got here is in [step-l-layered-layout-plan.md](step-l-layered-layout-plan.md).
+- **Package layout (step L).** `src/dpconfig/` is the app package; every `__init__.py` in it is empty. Code imports a package module as `from dpconfig.<layer> import X` or `from dpconfig.<layer>.X import Y`, never by bare name, and a `dsvm_*` compiler module (package `duckstack-compiler`, §1.8) by bare name. The entry shim `duckypad_config` and the build scripts are flat in `src/`. Modules that log through `logging.getLogger(__name__)` have dotted logger names (`dpconfig.adapters.profile_reader`, for example); `console_log` keeps its fixed logger name `duckypad.console`. How the modules got here is in [step-l-layered-layout-plan.md](step-l-layered-layout-plan.md).
 - **Layer contracts.** `tests/test_layer_contract.py` checks every import, also inside functions. Besides the stdlib and its own layer, a module may import only the "May import" column, and never the "Never" column:
 
   | Contract | Layer | May import | Never |
@@ -21,17 +21,17 @@ All paths are under `src/` unless noted. The app package is `src/dpconfig/`, wit
   | `ENTRY_SHIM` | `duckypad_config` | `dpconfig.entrypoints.tk.tk_gui` | `tkinter` |
 
   Every app module must be under exactly one contract, so a new flat module or package folder fails the test until it has one (step L6). In `dpconfig.entrypoints.tk` the Tk-free modules import neither `tkinter` nor a Tk module. `test_flows_import_no_adapter_function` pins the adapter names `connect_flow` and `save_flow` import.
-- **Explicit imports.** App modules import each name from the module that defines it (refactor step S1). Only the vendored `dsvm_*` files still use `from dsvm_common import *`.
-- **`__all__`.** Every app module defines `__all__` except `duckypad_config`, `duck_objs`, `hid_common`, `hid_op`, `dp20_dumpsd`, `scan_md5`, the vendored `dsvm_*` files and the build scripts `_build_windows` and `_build_mac_pyinstaller` (`_zip_source` has one).
+- **Explicit imports.** App modules import each name from the module that defines it (refactor step S1). Only the `dsvm_*` compiler files still use `from dsvm_common import *`.
+- **`__all__`.** Every app module defines `__all__` except `duckypad_config`, `duck_objs`, `hid_common`, `hid_op`, `dp20_dumpsd`, `scan_md5` and the build scripts `_build_windows` and `_build_mac_pyinstaller` (`_zip_source` has one).
 - **Import guards.** Tests pin the splits of the layered-layout steps: `tests/test_device_model_imports.py` (the model-only modules no longer import `hid` or `hid_common`), `tests/test_shared_split_imports.py` (who imports `shared`), `tests/test_duck_objs_split_imports.py` (who imports `profile_reader`) and `tests/test_sync_plan_split_imports.py` (`sync_plan` reads no file; only `file_sync` imports `sync_scan`); they share the import scan in `tests/import_scan.py`. `tests/test_layer_contract.py` checks the layer contracts (see Package layout above).
 - **Text files.** Every profile text file is read and written through `text_io`: UTF-8 with LF on every OS, read with a fallback to the old Windows locale codec (B54). No module opens a profile file with a bare `open()` in text mode.
-- **Known bugs.** A known bug that is kept on purpose is tagged `# B<N>` where it happens. A fixed bug loses its tag, except in the vendored `dsvm_*` files, which keep their `# B<N> fix` comments.
+- **Known bugs.** A known bug that is kept on purpose is tagged `# B<N>` where it happens. A fixed bug loses its tag, except in the `dsvm_*` compiler files (in the fork), which keep their `# B<N> fix` comments.
 
 ### 1.2 Entry point: `duckypad_config` and `tk_gui`
 
 `src/duckypad_config.py` is the entry shim (step L5b). It holds the changelog string (its leftover `<<<<<<< HEAD` merge marker was removed in step 2, B25), `THIS_VERSION_NUMBER` (`'4.0.3'`; it was `'4.0.2'` before B25; the build scripts read the file as text to find it) and `main()`, which calls `tk_gui.main(THIS_VERSION_NUMBER)`. `if __name__ == '__main__': main()` is the entry of the source run and of both PyInstaller builds. It imports only `tk_gui`.
 
-`dpconfig.entrypoints.tk.tk_gui` is the only module that wires the GUI together. It gets the app version as an argument and never imports the shim. Importing it builds nothing: no window, no network call and no app-data write. The one side effect at import is `app_bootstrap.configure_process()`, called right after the import block, which sets `SSL_CERT_FILE` and prints the "NOTE TO MYSELF" line (`app_bootstrap.DSVM_REMINDER`). No other module sets `SSL_CERT_FILE` or prints at import.
+`dpconfig.entrypoints.tk.tk_gui` is the only module that wires the GUI together. It gets the app version as an argument and never imports the shim. Importing it builds nothing: no window, no network call and no app-data write. The one side effect at import is `app_bootstrap.configure_process()`, called right after the import block, which sets `SSL_CERT_FILE`. No other module sets it, and none prints at import.
 
 What it holds:
 
@@ -83,7 +83,7 @@ Each flow function takes the `app_state.AppState` and a frozen record of ports f
 | `app_config` | Frozen `AppConfig.from_env(Mapping)`: `ui_scale` (`DUCKYPAD_UI_SCALE`, `float`), `msc_mountpoint` (`DUCKYPAD_MS_MOUNTPOINT`), `msc_timeout_s` (`DUCKYPAD_MS_TIMEOUT`, `int`); a bad value raises `ValueError`. `scale_px(size, scale)` truncates with `int()`. | none |
 | `status_print` | (step L5a; in `progress_report` before) `ui_print(text, tk_root_obj, ui_text_obj)` with the `StatusVar` and `UiPump` protocols (`str(text)` into the status variable, then `update()`; nothing when either is None). Tk-free. | none |
 | `web_links` | (entry-point helper) `open_url_safe` (on Linux as root it prints the URL and shows `ROOT_BROWSER_NOTICE`; B70: that dialog catches only `ImportError`, `TclError`, `RuntimeError`), the nine link wrappers the GUI binds, `RESOURCE_LINKS` (what each resource button opens; in `tk_gui` until step 8.4), `stdlib_readme_url` and `open_stdlib_doc_url`. Imported by `tk_gui` and `ui_header_editor`. | `console_log`; `tkinter` inside `_show_root_notice` only |
-| `app_bootstrap` | (entry-point helper) `configure_process()`: `SSL_CERT_FILE = certifi.where()` and the `DSVM_REMINDER` line through `console`. Only `tk_gui` imports it, and calls it at import, so it runs before `main()` can fetch anything. `end_process()` (step 8.3) flushes stdout and ends the process with `os._exit`, for a Yes to the close question. | `console_log`; `certifi` |
+| `app_bootstrap` | (entry-point helper) `configure_process()`: `SSL_CERT_FILE = certifi.where()`. Only `tk_gui` imports it, and calls it at import, so it runs before `main()` can fetch anything. `end_process()` (step 8.3) flushes stdout and ends the process with `os._exit`, for a Yes to the close question. | `console_log`; `certifi` |
 
 ### 1.5 `dpconfig.service_layer`: use cases
 
@@ -154,11 +154,11 @@ Every module here is Tk-free. `connect_flow` and `save_flow` take the `session.S
 | `device_model` | `DP_MODEL_OG_DUCKYPAD` = 20, `DP_MODEL_DUCKYPAD_PRO` = 24 and `DuckyPadDevice`, the mutable device record in `AppState.session.device` (`dp20` / `dp24`, `local_dir`, `usbmsc`, `hidmsg`, `unknown`, `device_type`, `connection_type`, `info_dict`). It does not import `hid`. The class was `hid_common.dp_type`; it was renamed for the gate's N801 rule, and its `str()` still starts `dp_type(`, so console output is unchanged. | none |
 | `version_order` | (imports only `re`) `versiontuple` (dot-separated numbers, a leading or trailing `v` stripped; still rejects pre-release tags) and `version_key` with the types `VersionKey` and `PreReleaseId` (B44: a pre-release sorts below its release; a plain `x.y.z` keeps `(versiontuple(v), 1, ())`). `fw_window` and `check_update` import it, so `fw_window` does not pull in the network modules. | none |
 
-### 1.8 Compiler (vendored)
+### 1.8 Compiler (package `duckstack-compiler`)
 
-The `dsvm_*` files are vendored from our fork `msetsma/DuckStack` (`ds_compiler/`, a fork of `duckyPad/DuckStack`) by `resources/_pull_dsvm.py`. They have no dependency on the app and can run standalone (`python dsvm_make_bytecode.py script.txt [out.dsb]`). Their constants (opcodes, `DS_VM_VERSION`, `MAX_BIN_SIZE`, the memory map) must match the device firmware.
+The `dsvm_*` modules come from our fork `msetsma/DuckStack` (`ds_compiler/`, a fork of `duckyPad/DuckStack`) as the dependency `duckstack-compiler`, pinned to a full commit ([build-and-release.md §7](build-and-release.md)). They have no dependency on the app and can run standalone (`python -m dsvm_make_bytecode script.txt [out.dsb]`). Their constants (opcodes, `DS_VM_VERSION`, `MAX_BIN_SIZE`, the memory map) must match the device firmware.
 
-> **Note.** Fork `master` has every compiler fix vendored here (B59, B60 and B64 landed in msetsma/DuckStack#2). The vendored files match it except two upstream additions not vendored yet: the `_DT_*` reserved variables in `dsvm_common` and the `compile_duckyscript*` helpers in `dsvm_make_bytecode`. Running `resources/_pull_dsvm.py` pulls those in; the `_DT_*` names are new reserved memory-map slots, so pull only as a deliberate change with a firmware-compat check and the compiler goldens.
+> **Note.** The pinned commit is on fork branch `release/2.0` (tag `compiler-v2.0.0`): fork `master` with every compiler fix, minus upstream `e3054d2` (the `_DT_*` reserved variables). Those names are new reserved memory-map slots, so move to a commit that has them only as a deliberate change with a firmware-compat check and the compiler goldens.
 
 | Module | Responsibility | Imports |
 |---|---|---|
@@ -176,14 +176,13 @@ With `should_print=True`, `_make_dsb` writes `pgmlst0_preprocessed.txt`, `pgmlst
 | File | Responsibility |
 |---|---|
 | `_build_windows.py`, `_build_mac_pyinstaller.py`, `_zip_source.py` | Release packaging (see [build-and-release.md](build-and-release.md)). They scrape the version from the `THIS_VERSION_NUMBER` line (B91). |
-| `requirements.txt` | The unpinned dependencies for pip users of the source zip: `platformdirs`, `hidapi`, `psutil`, `pyinstaller`, `requests`, `darkdetect`, `certifi`, `pywin32; sys_platform == "win32"` (B23). The same list is `[project].dependencies` in `../pyproject.toml`, which uv locks in `../uv.lock`; the dev group is `pytest`, `pytest-xdist` and `packaging`. `tests/test_requirements.py` keeps the two lists equal. |
-| `../resources/_pull_dsvm.py` | Downloads the `*.py` files of `msetsma/DuckStack` `ds_compiler/` (branch `master`) into the working directory. See the warning in section 1.8. |
+| `requirements.txt` | The dependencies (unpinned except `duckstack-compiler`) for pip users of the source zip: `platformdirs`, `hidapi`, `psutil`, `pyinstaller`, `requests`, `darkdetect`, `certifi`, `duckstack-compiler` (a commit URL), `pywin32; sys_platform == "win32"` (B23). The same list is `[project].dependencies` in `../pyproject.toml`, which uv locks in `../uv.lock`; the dev group is `pytest`, `pytest-xdist` and `packaging`. `tests/test_requirements.py` keeps the two lists equal. |
 | `../resources/dumpsd_standalone.py` | Old standalone 2020 SD dumper (no MD5 cache). Not imported. It imports each name from its owning module (the `HID_*` names from `hid_transport`, `profile_info_dot_txt` from `dpconfig.domain.dp_constants`). |
 | `../resources/_scrap.py` | Dead scratch code. Not imported. |
 
 ## 2. Dependency graph
 
-The two graphs below are generated from the `import` statements in `src/*.py`, `src/dpconfig/domain/*.py`, `src/dpconfig/adapters/*.py`, `src/dpconfig/service_layer/*.py` and `src/dpconfig/entrypoints/tk/*.py` (app modules only; stdlib and third-party imports are left out). A package module is drawn by its last name part (`sync_plan`, not `dpconfig.domain.sync_plan`; `sync_scan`, not `dpconfig.adapters.sync_scan`). The first shows the GUI side: `duckypad_config`, `tk_gui`, the Tk modules, the flows and the GUI support modules. The second shows the services, the sync and device layer, the network modules and the compiler.
+The two graphs below are generated from the `import` statements in `src/*.py`, `src/dpconfig/domain/*.py`, `src/dpconfig/adapters/*.py`, `src/dpconfig/service_layer/*.py` and `src/dpconfig/entrypoints/tk/*.py` (app modules only; stdlib and third-party imports are left out, except the `dsvm_*` modules, whose edges come from the installed `duckstack-compiler` package). A package module is drawn by its last name part (`sync_plan`, not `dpconfig.domain.sync_plan`; `sync_scan`, not `dpconfig.adapters.sync_scan`). The first shows the GUI side: `duckypad_config`, `tk_gui`, the Tk modules, the flows and the GUI support modules. The second shows the services, the sync and device layer, the network modules and the compiler.
 
 GUI side:
 

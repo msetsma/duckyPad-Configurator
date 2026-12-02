@@ -14,7 +14,7 @@ __all__ = ['REPO', 'SRC', 'SrcPathError', 'app_modules', 'module_name', 'module_
 
 REPO = Path(__file__).resolve().parents[1]
 SRC = REPO / 'src'
-_NOT_APP_PREFIXES = ('dsvm_', '_')
+_NOT_APP_PREFIX = '_'
 _SKIPPED_DIRS = frozenset({'__pycache__', '.venv', 'build', 'dist'})
 
 
@@ -26,13 +26,13 @@ def _is_app_file(path: Path) -> bool:
     relative = path.relative_to(SRC)
     if any(part in _SKIPPED_DIRS for part in relative.parts[:-1]):
         return False
-    return len(relative.parts) > 1 or not path.name.startswith(_NOT_APP_PREFIXES)
+    return len(relative.parts) > 1 or not path.name.startswith(_NOT_APP_PREFIX)
 
 
 def app_modules() -> tuple[Path, ...]:
     """Every app ``.py`` file under ``src/`` at any depth, sorted.
 
-    Leaves out the top-level ``dsvm_*`` and ``_*`` files and cache, venv and build folders.
+    Leaves out the top-level ``_*`` files and cache, venv and build folders.
     """
     return tuple(sorted(path for path in SRC.rglob('*.py') if _is_app_file(path)))
 

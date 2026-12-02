@@ -12,11 +12,10 @@ Paths are relative to the repo root. Current-code references name the module and
 | `push.sh` | Deletes generated files (`*.dsb`, `*.b#*`, `*.s#*`, `*.l#*`, `*.csv#*`, `.DS_Store`, `*.eggs*`, `__pycache__`, ESP-IDF `.component_hash`), then `git add --all`, commits with the given message, pushes the current branch to `origin`, and stops there. It does not run `git reset --hard HEAD; git clean -f -d`; that is `reset.sh`. |
 | `reset.sh` | `git reset --hard HEAD; git clean -f -d`. **Destroys uncommitted work and untracked files.** |
 | `src/` | All app code; also the working directory for every script. Untracked debug outputs `src/pgmlst0_preprocessed.txt`, `src/pgmlst1_unoptimized.py`, `src/pgmlst2_optimized.py` (from the compiler CLI) are gitignored (`src/pgmlst*`). |
-| `pyproject.toml`, `uv.lock`, `.python-version` | uv project (not a package, `tool.uv.package = false`): `[project].dependencies` (8 unpinned packages, `pywin32` with a `sys_platform == 'win32'` marker), dev group `pytest`, `pytest-xdist` and `packaging`, `requires-python = ">=3.13"`, pytest config. `uv.lock` pins the resolved versions; `.python-version` is `3.13`. |
-| `src/requirements.txt` | The same 8 packages for pip users of the source zip (the zip holds `src/` only), ends with a newline. `tests/test_requirements.py` keeps it equal to `pyproject.toml`. |
+| `pyproject.toml`, `uv.lock`, `.python-version` | uv project (not a package, `tool.uv.package = false`): `[project].dependencies` (9 packages, unpinned except `duckstack-compiler`, which names a commit; `pywin32` with a `sys_platform == 'win32'` marker), dev group `pytest`, `pytest-xdist` and `packaging`, `requires-python = ">=3.13"`, pytest config. `uv.lock` pins the resolved versions; `.python-version` is `3.13`. |
+| `src/requirements.txt` | The same 9 packages for pip users of the source zip (the zip holds `src/` only), ends with a newline. `tests/test_requirements.py` keeps it equal to `pyproject.toml`. |
 | `src/_build_windows.py`, `src/_build_mac_pyinstaller.py`, `src/_zip_source.py` | Packaging. |
 | `src/_icon.ico`, `src/_icon.icns` | Icons. |
-| `resources/_pull_dsvm.py` | Pulls the compiler from fork `master` of `msetsma/DuckStack`. A pull also brings in the unvendored `_DT_*` reserved variables, so run it only with a firmware-compat check (§7). |
 | `resources/_scrap.py` | 1913 lines of dead scratch code. |
 | `resources/dumpsd_standalone.py` | Old standalone 2020 SD dumper. |
 | `resources/notes.md` | Release notes, todo, migration notes. |
@@ -43,11 +42,11 @@ uv run python duckypad_config.py
 - **Linux fonts with uv:** the Linux Python that uv downloads (measured with 3.13.18) bundles Tk 9.0.4 built without Xft, so the app shows coarse X11 bitmap fonts and narrower tab stops. For normal fonts, install a system Python 3.13 with Tk 8.6 and set `UV_PYTHON_PREFERENCE=only-system` for `uv sync` and `uv run`; delete a `.venv` made with the uv Python first. This is for running the app: the Linux UI goldens match the uv Python (PR #55), so the snapshot tests fail on Tk 8.6.
 - Environment variables: `DUCKYPAD_UI_SCALE`, `DUCKYPAD_MS_MOUNTPOINT`, `DUCKYPAD_MS_TIMEOUT` (see [architecture.md §5](architecture.md)).
 - User data: `%APPDATA%\dekuNukem\duckypad_config\` (`user_data_dir(appname, appauthor, roaming=True)`, `shared.app_save_path` since step L1b), with subfolders `profile_backups`, `hid_dump`, `temp_dir`, `dpds_libs`.
-- Entry point: `python duckypad_config.py` and both PyInstaller builds run the file as `__main__`, whose last statement is `if __name__ == '__main__': main()` (step 7.10). Importing the module builds nothing; `main()` calls `tk_gui.main(THIS_VERSION_NUMBER)` (step L5b), which calls `start_gui(version)` (dark-mode check, app-data folders and welcome lines, stdlib load, `ui_app.build_app`), arms the 500 ms timer and runs `mainloop`. `app_bootstrap.configure_process()` sets `SSL_CERT_FILE` (and prints the "NOTE TO MYSELF" line) at import of `tk_gui`, right after its import block, so it is in place before the first fetch (step L1b; before it `shared.py` did both at its first import).
+- Entry point: `python duckypad_config.py` and both PyInstaller builds run the file as `__main__`, whose last statement is `if __name__ == '__main__': main()` (step 7.10). Importing the module builds nothing; `main()` calls `tk_gui.main(THIS_VERSION_NUMBER)` (step L5b), which calls `start_gui(version)` (dark-mode check, app-data folders and welcome lines, stdlib load, `ui_app.build_app`), arms the 500 ms timer and runs `mainloop`. `app_bootstrap.configure_process()` sets `SSL_CERT_FILE` at import of `tk_gui`, right after its import block, so it is in place before the first fetch (step L1b; before it `shared.py` did so at its first import).
 - Startup does blocking network I/O on the main thread, inside `main()` before the Tk main loop (at module import until step 7.10): stdlib fetch (`tk_gui.load_stdlib`; up to 30 s at `e8d5d58`, 5 s since step 6, B20; skipped if a copy younger than 12 h exists) and app update check (`tk_gui.show_app_update`, called while `ui_app.build_app` builds the footer; 2 s timeout). Offline starts can therefore be slow. The firmware check on connect (`tk_gui.dpp_is_fw_compatible`, through `fw_gate.print_fw_update_label`) uses a 2 s timeout for both models (the 2020 check had none until step 2, B20) and runs on the worker since step 8.4.
-- To compile a script without the GUI: `python dsvm_make_bytecode.py myscript.txt out.dsb` (writes `pgmlst*.txt/.py` debug files into the cwd).
+- To compile a script without the GUI: `uv run python -m dsvm_make_bytecode myscript.txt out.dsb` (writes `pgmlst*.txt/.py` debug files into the cwd).
 
-## 3. Dependencies (`pyproject.toml`, unpinned there, versions locked in `uv.lock`; `src/requirements.txt` mirrors them for pip; the dev group adds `pytest`, `pytest-xdist` and `packaging`)
+## 3. Dependencies (`pyproject.toml`, unpinned there except `duckstack-compiler`, versions locked in `uv.lock`; `src/requirements.txt` mirrors them for pip; the dev group adds `pytest`, `pytest-xdist` and `packaging`)
 
 | Package | Used for | Where |
 |---|---|---|
@@ -55,9 +54,10 @@ uv run python duckypad_config.py
 | `hidapi` | `hid` module, USB HID | `hid_common`, `hid_op`, `sync_exec`, `dp20_dumpsd` |
 | `psutil` | List partitions to find the Pro's drive | `hid_op.get_duckypad_drive_windows` and `hid_op.get_duckypad_drive_mac` (`psutil.disk_partitions`) |
 | `pyinstaller` | Builds only | `_build_*.py` |
-| `requests` | stdlib download; `_pull_dsvm.py` | `http_fetch.requests_get` (the default fetch of `ds_stdlib.fetch_update`), `ds_stdlib` (only to catch `RequestException`), `resources/_pull_dsvm.py` |
+| `requests` | stdlib download | `http_fetch.requests_get` (the default fetch of `ds_stdlib.fetch_update`), `ds_stdlib` (only to catch `RequestException`) |
 | `darkdetect` | OS dark mode at startup | `tk_gui.start_gui` (one `darkdetect.isDark()` call, since step 7.10; was at import) |
 | `certifi` | CA bundle; `SSL_CERT_FILE` set at import so `urllib` works in the frozen app | `app_bootstrap.configure_process` (since step L1b; was `shared.py:3-4` at `e8d5d58`) |
+| `duckstack-compiler` (a commit of `msetsma/DuckStack`) | The duckyScript compiler, the `dsvm_*` modules (§7) | `compile_service`, `syntax_check`, `ui_header_editor` |
 | `pywin32` (`; sys_platform == "win32"`, Windows only) | `win32api.GetVolumeInformation` for the drive label | `hid_op` (imported only on `win32`, used by `get_duckypad_drive_windows`); removed from requirements in `2a06cdd`, restored with a platform marker in step 2 (B23) |
 
 Two HTTP stacks are used, both wrapped by `http_fetch` (step 6): `urllib_get` (`urllib.request`, default for `check_update`) and `requests_get` (`requests`, default for `ds_stdlib.fetch_update`). Each caller takes a `fetch` parameter. `ds_stdlib` still imports `requests` itself, only to catch `RequestException` from an injected fetch.
@@ -111,18 +111,29 @@ Each check returns `UpdateStatus` (an `IntEnum`): 0 = up to date, 1 = update ava
 
 Other fetch: DPDS stdlib from `raw.githubusercontent.com/duckyPad/DPDS-Standard-Library/refs/heads/master/releases/duckypad_stdlib_latest.txt` (`ds_stdlib.stdlib_url`), at most every 12 h, stored as `dpds_stdlib_<unixtime>.txt` after deleting old copies. Timeouts (step 6, B20): the automatic startup fetch waits `ds_stdlib.STARTUP_FETCH_TIMEOUT_S` = 5 s; the "Fetch Latest" button (`force_fetch=True`) keeps `STDLIB_FETCH_TIMEOUT_S` = 30 s.
 
-## 7. Updating the vendored compiler
+## 7. Updating the compiler
 
-`resources/_pull_dsvm.py` lists `api.github.com/repos/msetsma/DuckStack/contents/ds_compiler?ref=master` and downloads every `*.py` into the **current directory**, overwriting same-named files. Run it from `src/` and commit. No revision or hash is recorded, so the vendored DuckStack version is unknown; commits like `e19397b` "latest dsvm", `38bcf37` "updated to latest compiler", `b584eb9` "latest vm" are such syncs. The startup line `app_bootstrap.DSVM_REMINDER`, printed by `app_bootstrap.configure_process` (at `e8d5d58` a `print` at line 12 of `shared.py`), is the maintainer's reminder.
+The compiler is the package `duckstack-compiler`, built from the root `pyproject.toml` of our fork `msetsma/DuckStack`. `pyproject.toml` and `src/requirements.txt` name a full commit (`https://github.com/msetsma/DuckStack/archive/<commit>.zip`), so pip users need no git. `uv.lock` also records the archive's hash. `tests/test_requirements.py` rejects a branch or tag URL.
 
-> **Note.** Fork `master` has every compiler fix vendored here (B59, B60 and B64 landed in msetsma/DuckStack#2). The vendored files match it except two upstream additions not vendored yet: the `_DT_*` reserved variables in `dsvm_common` and the `compile_duckyscript*` helpers in `dsvm_make_bytecode`. Running `resources/_pull_dsvm.py` pulls those in; the `_DT_*` names are new reserved memory-map slots, so pull only as a deliberate change with a firmware-compat check and the compiler goldens. After a pull, check that every `# B<N> fix` comment in `src/dsvm_*.py` survives.
+> **Note.** The pinned commit is on fork branch `release/2.0` (tag `compiler-v2.0.0`): fork `master` with every compiler fix, minus upstream `e3054d2` (the `_DT_*` reserved variables). Those names are new reserved memory-map slots, so move to a commit that has them only as a deliberate change with a firmware-compat check and the compiler goldens. It also has the unused upstream helpers `compile_duckyscript*`, which the copies once vendored here lacked.
 
-`msetsma/DuckStack` is our fork of `duckyPad/DuckStack`. Its `master` is upstream `master` plus our compiler fixes (B1, B7, B53 in [tech-debt.md](tech-debt.md)). Make every compiler fix in the fork first, then mirror it here; a local-only fix to `dsvm_*.py` is overwritten by the next pull. To take upstream changes, merge `upstream/master` into the fork, then re-pull. A re-pull is a behaviour change: run the suite, and review every changed compiler golden and ABI table (for example, upstream added the `_DT_*` reserved variables and `compile_duckyscript_from_str` after the copy vendored here).
+To change the compiler:
+
+1. Make the fix in the fork, never here. A fix goes to `master`; cherry-pick it to `release/2.0` while the Configurator stays on that branch. To take upstream changes, merge `upstream/master` into the fork. A new `ds_compiler` module must be added to `py-modules` in the fork's `pyproject.toml`.
+2. Bump `version` in the fork's `pyproject.toml` and tag the commit `compiler-v<version>`. The tag keeps the pinned commit reachable; never move or delete it.
+3. Put the new commit in `pyproject.toml` and `src/requirements.txt`, then run `uv lock` and `uv sync`.
+4. Run the suite. Moving the pin is a behaviour change: review every changed compiler golden and ABI table, and check firmware compatibility.
+
+To try a local checkout of the fork: `uv pip install -e <path to DuckStack>`, then run the tests with `uv run --no-sync`. `uv sync` restores the pin.
+
+If GitHub ever repacks the archive, `uv sync --locked` fails on the hash. Check that the commit's content is unchanged, then lock again with `uv lock --upgrade-package duckstack-compiler --refresh-package duckstack-compiler`.
+
+History: until 2026-12-02 the six `dsvm_*.py` files were copied into `src/` by `resources/_pull_dsvm.py`, with no recorded revision; commits like `e19397b` "latest dsvm", `38bcf37` "updated to latest compiler" and `b584eb9` "latest vm" are such syncs. The startup line "NOTE TO MYSELF: Don't forget to include latest DSVM compiler! Copy and replace." was the reminder for that step and went with it.
 
 ## 8. Release process (manual)
 
 1. Bump `THIS_VERSION_NUMBER` and add a changelog entry in the docstring.
-2. Optionally pull the latest compiler (`resources/_pull_dsvm.py`), but only as a deliberate change with a firmware-compat check (§7).
+2. Optionally move the compiler pin, but only as a deliberate change with a firmware-compat check (§7).
 3. In `src/`: optionally run `python _zip_source.py` **first** (it deletes every `*.zip` in `src/`). Then on Windows run `python _build_windows.py`; on macOS run `python _build_mac_pyinstaller.py`. Each build deletes `duckypad*.zip` before building, so copy each platform's zip out of `src/` before running the next script there.
 4. Upload the zips to a GitHub Release on `duckyPad/duckyPad-Configurator`; the tag must parse with `version_order.version_key` (`check_update.version_key` before step L1d; digits and dots, optional leading `v`, optionally a pre-release suffix such as `-beta.1` or `rc1`, B44) for the in-app update check.
 5. Do not commit the zips (history already carries several; see below).
@@ -160,5 +171,5 @@ Large binaries in history: Windows build zips 3.0.0 (`73b6b0e`, 12.3 MB), 3.1.0 
 | `dekunukem.github.io/duckyPad-Pro/doc/fw_update.html`, `dekunukem.github.io/duckyPad/firmware_updates_and_version_history.html` | `fw_window.FW_UPDATE_URLS` (`duckypad_config.py:363,365` at `e8d5d58`) |
 | `github.com/duckyPad/duckyPad-profile-autoswitcher` | `web_links.open_profile_autoswitcher_url` (`shared.py:49` at `e8d5d58`) |
 | `discord.gg/4sJCBx5` | `README.md`, `web_links.open_discord_link` (`shared.py:43` at `e8d5d58`) |
-| GitHub API (releases, firmware listings, DuckStack) | `check_update.pc_app_release_url`, `firmware_url_dpp`, `firmware_url_dp20`; `resources/_pull_dsvm.py` |
+| GitHub API (releases, firmware listings) | `check_update.pc_app_release_url`, `firmware_url_dpp`, `firmware_url_dp20` |
 | DPDS-Standard-Library raw file and README | `ds_stdlib.stdlib_url`, `web_links.stdlib_readme_url` (`ds_stdlib.py:108,113` at `e8d5d58`) |

@@ -1,7 +1,7 @@
 """Process-wide setup the app runs at import of ``tk_gui`` (step L1b, from ``shared``), and its forced end.
 
-``configure_process`` points OpenSSL at certifi's CA bundle (``SSL_CERT_FILE``)
-and prints the DSVM reminder line, which ``shared`` did at its first import.
+``configure_process`` points OpenSSL at certifi's CA bundle (``SSL_CERT_FILE``),
+which ``shared`` did at its first import.
 ``end_process`` is the Yes to closing the window while a worker job runs (step 8.3).
 """
 
@@ -13,15 +13,12 @@ import certifi
 from dpconfig.adapters.console_log import console
 
 
-__all__ = ['DSVM_REMINDER', 'configure_process', 'end_process']
-
-DSVM_REMINDER = "NOTE TO MYSELF: Don't forget to include latest DSVM compiler! Copy and replace."
+__all__ = ['configure_process', 'end_process']
 
 
 def configure_process() -> None:
-    """Set ``SSL_CERT_FILE`` to certifi's bundle and print the DSVM reminder."""
+    """Set ``SSL_CERT_FILE`` to certifi's bundle."""
     os.environ['SSL_CERT_FILE'] = certifi.where()
-    console.info('%s', DSVM_REMINDER)
 
 
 def end_process() -> None:

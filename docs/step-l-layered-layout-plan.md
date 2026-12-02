@@ -124,7 +124,7 @@ Mixed modules are listed where their larger part goes; L1 splits them first.
 All twelve questions are decided. Each entry keeps the date it was decided.
 
 1. **Decided 2026-12-01: `dpconfig`** (`src/dpconfig/`). ~~Package name: `duckypad`, `dpconfig` or another?~~
-2. **Decided 2026-12-01: the `dsvm_*` files stay flat in `src/`**, matching the fork (apart from the two unvendored upstream additions, see §3, Vendored compiler).
+2. **Superseded 2026-12-02: the `dsvm_*` files left `src/` for the pinned package `duckstack-compiler`** ([build-and-release.md §7](build-and-release.md)). Original decision, 2026-12-01: the `dsvm_*` files stay flat in `src/`, matching the fork (apart from the two unvendored upstream additions, see §3, Vendored compiler).
 3. **Decided 2026-12-02: yes, `sync_plan` goes to domain in L2** (`sync_scan` to adapters in L3; both done). L1d made the planner pure (`plan_sync_ops` over a `TreeScan`, no file system access, guarded by `tests/test_sync_plan_split_imports.py`); the reads and MD5 are in the adapter `sync_scan`.
 4. **Decided 2026-12-02: split AppState in step L** into a session model (service layer, usable by F4: device, settings, profiles, root path, skipped-on-load) and the Tk UI state (`entrypoints/tk`: selected key, last colour, drag, expansion page, notices, editor), in L4/L5. The session half is done in L4b, the UI half moved to `entrypoints/tk` in L5a.
 5. **Decided 2026-12-02: the service layer**, beside the use cases that ask (`load_notice`, `profile_delete_confirm`, `stale_key_files`, `connect_prompts`, `dropped_keys`), so a later F4 entrypoint reuses the same wording.
