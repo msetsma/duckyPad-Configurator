@@ -1,6 +1,6 @@
 """B102, B109: Connect over the real 2020 dump; a failed file read or open ends like every other ``DeviceError``."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -57,19 +57,23 @@ def _previous_device() -> DuckyPadDevice:
 
 
 @pytest.mark.parametrize(
-    ('firmware', 'text'),
+    ('make_firmware', 'argument', 'text'),
     [
-        (_failing_firmware(good_reads=2), 'could not read profile_Main/key1.txt'),
-        (_refusing_firmware(1), 'could not open profile_Main/key1.txt'),
-        (_refusing_firmware(2), 'busy'),
+        (_failing_firmware, 2, 'could not read profile_Main/key1.txt'),
+        (_refusing_firmware, 1, 'could not open profile_Main/key1.txt'),
+        (_refusing_firmware, 2, 'busy'),
     ],
     ids=['read_error', 'open_error', 'open_busy'],
 )
 def test_failed_dump_shows_connect_failed_and_restores(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, firmware: FakeFirmware, text: str
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    make_firmware: Callable[[int], FakeFirmware],
+    argument: int,
+    text: str,
 ) -> None:
     bus = FakeHidBus()
-    bus.add_device(b'dp20', firmware)
+    bus.add_device(b'dp20', make_firmware(argument))
     monkeypatch.setattr(hid, 'device', bus.device)
     old_profiles: list[Any] = ['old profiles']
     before = make_session(
