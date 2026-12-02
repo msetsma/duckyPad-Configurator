@@ -236,7 +236,7 @@ In memory everything uses the Pro layout. A 2020's 3 columns map onto Pro column
 
 | Limit | Value | Where |
 |---|---|---|
-| `MAX_PROFILE_COUNT` | 64 (all 64 survive a round trip since the B3 fix, see §3.1). Checked by New and Duplicate (`profile_list_flow.add_profile`, `duplicate_selected`: they do nothing when the list is full) and by Import (`save_flow.import_profile`: an error dialog before the file dialog). Before step 7.12 only New checked it (`duckypad_config.py:792` at `e8d5d58`) | `dp_constants.MAX_PROFILE_COUNT` |
+| `MAX_PROFILE_COUNT`, `MAX_PROFILE_COUNT_DP20` | 64 (all 64 survive a round trip since the B3 fix, see §3.1), or 31 on a 2020 target (B103; `profile_limit.max_profile_count(device_type)`; Save refuses more). Checked by New and Duplicate (`profile_list_flow.add_profile`, `duplicate_selected`: they do nothing when the list is full) and by Import (`save_flow.import_profile`: an error dialog before the file dialog). Before step 7.12 only New checked it (`duckypad_config.py:792` at `e8d5d58`) | `dp_constants`, `profile_limit` |
 | Profile name length | 16 (`clean_input(answer, MAX_PROFILE_NAME_LEN)` in New, Duplicate and Rename) | `dp_constants.MAX_PROFILE_NAME_LEN`; `profile_list_flow` (was `duckypad_config.py:805`, 840, 859 at `e8d5d58`) |
 | Profile name chars | printable ASCII 32-126, minus `< > : " / \ \| ? *`; space runs collapsed; result stripped | `profile_store.clean_input` (was `duckypad_config.py:780-788` at `e8d5d58`) |
 | Key label | 2 lines x 7 chars, printable ASCII; line 1 must be non-empty | `dp_constants.KEY_NAME_MAX_CHAR_PER_LINE`, `ui_text.clean_key_name_2lines`, `key_config_flow.rename_key` (was `get_clean_key_name_2lines` 1677-1689 and `key_rename_click` 1691-1708 at `e8d5d58`) |

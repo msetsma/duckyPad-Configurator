@@ -7,7 +7,7 @@ the GUI's ``save_click``, ``import_profile_click`` and ``export_profile_click``
 build the ports per click.
 
 Save's order (B4 and the data-loss guardrails): refuse a target with a linked
-profile folder (B108), ask before it leaves out keys
+profile folder (B108) or more profiles than the model loads (B103), ask before it leaves out keys
 a duckyPad 2020 has no slot for (B69; No cancels), write the new backup, show the
 once-per-load notice, remount a gone Pro drive and use its path (B18 fixed;
 a gone target cancels Save), plan the sync, ask before it deletes profiles,
@@ -36,7 +36,8 @@ from dpconfig.domain.domain_errors import (
     SaveError,
     SyncDeleteError,
 )
-from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT
+from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT_DP20
+from dpconfig.domain.profile_limit import max_profile_count
 from dpconfig.domain.profile_names import is_name_taken
 from dpconfig.domain.sync_plan import SyncPlan
 from dpconfig.service_layer import compile_service, dropped_keys, load_notice, profile_delete_confirm, stale_key_files
@@ -49,7 +50,6 @@ __all__ = [
     'DEFAULT_STEPS',
     'DRIVE_TIMEOUT_TEXT',
     'IMPORT_CLASH_TEXT',
-    'IMPORT_FULL_TEXT',
     'TARGET_GONE_TEXT',
     'SaveSteps',
     'ask_stale_key_files',
@@ -57,6 +57,8 @@ __all__ = [
     'confirm_dropped_keys',
     'confirm_profile_deletes',
     'has_linked_profiles',
+    'has_too_many_profiles',
+    'import_full_text',
     'import_profile',
     'linked_profiles_text',
     'make_backup_dir_name',
@@ -65,6 +67,7 @@ __all__ = [
     'save_everything',
     'save_profile_to_temp_dir',
     'show_skipped_notice_once',
+    'too_many_profiles_text',
 ]
 
 # B99
@@ -81,7 +84,6 @@ TARGET_GONE_TEXT = (
 LINK_CHECK_FAILED_TEXT = (
     'Could not check the {target} before saving:\n\n{error}\n\nNothing was written. Your edits are kept.'
 )
-IMPORT_FULL_TEXT = f'A duckyPad holds at most {MAX_PROFILE_COUNT} profiles.\n\nRemove one, then import again.'
 IMPORT_CLASH_TEXT = (
     'A profile named "{name}" already exists (names that differ only in case or trailing dots count as the same).'
     '\n\nRename or remove it, then import again.'
@@ -167,6 +169,38 @@ def has_linked_profiles(state: Session, ports: SavePorts) -> bool:
             return False
         text = linked_profiles_text(names, target)
     ports.dialogs.showerror('Error', text)
+    ports.status.set('Save cancelled')
+    return True
+
+
+def _holds_at_most(limit: int) -> str:
+    model = 'duckyPad 2020' if limit == MAX_PROFILE_COUNT_DP20 else 'duckyPad'
+    return f'A {model} holds at most {limit} profiles.'
+
+
+def import_full_text(limit: int) -> str:
+    """Why Import adds nothing to a list that already holds ``limit`` profiles (B12, B103)."""
+    return f'{_holds_at_most(limit)}\n\nRemove one, then import again.'
+
+
+def too_many_profiles_text(count: int, limit: int) -> str:
+    """B103: why Save refuses ``count`` profiles on a model that holds ``limit``."""
+    extra = count - limit
+    noun = 'profile' if extra == 1 else 'profiles'
+    return (
+        f'{_holds_at_most(limit)} There are {count} now, and it would not load the rest.\n\n'
+        'Nothing was written. Your edits are kept.\n\n'
+        f'Remove {extra} {noun}, then Save again. To keep a profile, Export it first.'
+    )
+
+
+def has_too_many_profiles(state: Session, ports: SavePorts) -> bool:
+    """B103: True (after a dialog) when Save must stop: the target model does not load that many profiles."""
+    count = len(state.profiles)
+    limit = max_profile_count(state.device.device_type)
+    if count <= limit:
+        return False
+    ports.dialogs.showerror('Error', too_many_profiles_text(count, limit))
     ports.status.set('Save cancelled')
     return True
 
@@ -282,7 +316,9 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
 
 def save_click(state: Session, ports: SavePorts, steps: SaveSteps = DEFAULT_STEPS) -> None:
     """Save: write a new backup of the model, then make the target equal to it (see the module docstring)."""
-    if has_linked_profiles(state, ports) or not confirm_dropped_keys(state, ports):
+    if has_linked_profiles(state, ports) or has_too_many_profiles(state, ports):
+        return
+    if not confirm_dropped_keys(state, ports):
         return
     this_backup_path = str(Path(ports.deps.backup_path) / steps.backup_dir_name(state, ports))
     if steps.save_everything(state, ports, this_backup_path, state.device) is False:
@@ -304,12 +340,13 @@ def save_click(state: Session, ports: SavePorts, steps: SaveSteps = DEFAULT_STEP
 def import_profile(state: Session, ports: SavePorts) -> None:
     """Ask for a ``duckyPad_Profile.zip`` and append its profile to the model.
 
-    B12 (fixed in step 7.12): a full list (``MAX_PROFILE_COUNT``) is refused
+    B12 (fixed in step 7.12): a full list (``max_profile_count``) is refused
     before the file dialog, and a profile whose name clashes with one in the
     list (``profile_names.is_name_taken``) is not appended; each with a dialog.
     """
-    if len(state.profiles) >= MAX_PROFILE_COUNT:
-        ports.dialogs.showerror('Error', IMPORT_FULL_TEXT)
+    limit = max_profile_count(state.device.device_type)
+    if len(state.profiles) >= limit:
+        ports.dialogs.showerror('Error', import_full_text(limit))
         return
     ports.dialogs.showinfo('Import', 'Select a duckyPad_Profile.zip file')
     file_path = ports.dialogs.askopenfilename(title='Select a file')
