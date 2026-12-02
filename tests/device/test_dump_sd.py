@@ -16,7 +16,7 @@ from device.fake_hid import (
 )
 from device.goldens import assert_golden, local_tree
 from dpconfig.adapters import dp20_dumpsd
-from dpconfig.domain.domain_errors import DeviceReplyError
+from dpconfig.domain.domain_errors import DeviceBusyError, DeviceError, DeviceReplyError
 
 
 CACHED = bytes(range(100))
@@ -91,7 +91,18 @@ def test_card_without_user_header_skips_it(hid_bus: FakeHidBus, dp20: FakeFirmwa
     assert hid_bus.transcript[-1] == 'close dp20'
 
 
-def test_user_header_open_error_raises(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    'failure',
+    [
+        (1, DeviceReplyError, r'could not open /user_header\.txt .*\(error 1\)'),
+        (2, DeviceBusyError, r'busy .* opening /user_header\.txt'),
+    ],
+    ids=['disk_error', 'busy'],
+)
+def test_user_header_open_error_raises(
+    hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path, failure: tuple[int, type[DeviceError], str]
+) -> None:
+    status, error, text = failure
     dp20.walk = [eot_record()]
     original = dp20.handle
     opens: list[int] = []
@@ -100,12 +111,12 @@ def test_user_header_open_error_raises(hid_bus: FakeHidBus, dp20: FakeFirmware, 
         if packet[2] == OPEN_FOR_READING:
             opens.append(1)
             if len(opens) == 2:
-                return [4, 0, 1] + [0] * 61
+                return [4, 0, status] + [0] * 61
         return original(packet)
 
     monkey = vars(dp20)
     monkey['handle'] = fail_second_open
-    with pytest.raises(DeviceReplyError, match=r'could not open /.*\(error 1\)'):
+    with pytest.raises(error, match=text):
         _dump(tmp_path, tmp_path / 'b')
     assert hid_bus.transcript[-1] == 'close dp20'
 
@@ -155,7 +166,7 @@ def test_file_before_new_dir_raises(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp
 
 def test_open_for_read_failure_raises(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
     dp20.status_override[OPEN_FOR_READING] = 1
-    with pytest.raises(DeviceReplyError, match=r'could not open profile_1/key1.dsb .*\(error 1\)'):
+    with pytest.raises(DeviceReplyError, match=r'could not open profile_1/key1\.dsb .*\(error 1\)'):
         _dump(tmp_path, tmp_path / 'b')
     assert hid_bus.transcript[-1] == 'close dp20'
 
