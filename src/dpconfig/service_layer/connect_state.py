@@ -22,9 +22,20 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from dpconfig.domain.device_model import DP_MODEL_OG_DUCKYPAD
+from dpconfig.domain.domain_errors import DeviceError
 
 
-__all__ = ['ConnectionState', 'DeviceRecord', 'apply_connection', 'capture_connection', 'rotary_panel_visible']
+__all__ = [
+    'NOT_CONNECTED_TEXT',
+    'ConnectionState',
+    'DeviceRecord',
+    'apply_connection',
+    'capture_connection',
+    'connected_info',
+    'rotary_panel_visible',
+]
+
+NOT_CONNECTED_TEXT = 'No duckyPad is connected.\n\nPress Connect, then try again.'
 
 
 class DeviceRecord(Protocol):
@@ -64,6 +75,13 @@ def apply_connection(device: DeviceRecord, state: ConnectionState) -> None:
     device.device_type = state.device_type
     device.connection_type = state.connection_type
     device.info_dict = state.info_dict
+
+
+def connected_info(device: DeviceRecord) -> Mapping[str, Any]:
+    """The info reply of the connected duckyPad; ``DeviceError`` when there is none (B72, B73 and B93, fixed)."""
+    if device.info_dict is None:
+        raise DeviceError(NOT_CONNECTED_TEXT)
+    return device.info_dict
 
 
 def rotary_panel_visible(device_type: int) -> bool:

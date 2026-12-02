@@ -23,6 +23,7 @@ from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT_PRO
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.sync_plan import SyncPlan
 from dpconfig.service_layer import save_flow
+from dpconfig.service_layer.connect_state import NOT_CONNECTED_TEXT
 from dpconfig.service_layer.save_flow import SaveSteps
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import SavePorts
@@ -281,6 +282,27 @@ def test_2020_save_reboots_then_refreshes_the_hid_mirror(tmp_path: Path) -> None
     run.save_click()
     mirror = (run.ports.deps.hid_dump_path, str(tmp_path / 'backups' / 'b1'), frozenset())
     assert seen == [('reset', state.device.info_dict), ('mirror', mirror)]
+
+
+@pytest.mark.parametrize('connection', ['usbmsc', 'hidmsg'])
+def test_b73_a_reboot_without_device_info_is_a_device_error(tmp_path: Path, connection: str) -> None:
+    """B73 (fixed): ``sw_reset`` got None and failed with a ``TypeError`` no dialog showed."""
+    gui = RecordingGui()
+    state = _connected(connection)
+    state.device.info_dict = None
+    _empty_plan_run(tmp_path, gui, state).save_click()
+    assert gui.calls[-2:] == ['status:Save failed', f'error:{NOT_CONNECTED_TEXT}']
+    assert 'reset' not in gui.calls
+
+
+def test_b72_a_remount_without_device_info_is_a_device_error(tmp_path: Path) -> None:
+    gui = RecordingGui()
+    state = _connected('usbmsc')
+    state.device.info_dict = None
+    run = _empty_plan_run(tmp_path, gui, state)
+    state.root_path = str(tmp_path / 'gone')
+    run.save_click()
+    assert gui.calls == ['status:Save failed', f'error:{NOT_CONNECTED_TEXT}']
 
 
 def test_a_bug_in_the_sync_propagates(tmp_path: Path) -> None:

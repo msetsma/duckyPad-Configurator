@@ -15,6 +15,7 @@ import pytest
 
 from dpconfig.adapters import hid_op, sync_exec, sync_scan
 from dpconfig.domain import device_model
+from dpconfig.domain.domain_errors import DeviceError
 from dpconfig.domain.file_op import DpFileOp
 from dpconfig.service_layer import file_sync
 from sync.sync_helpers import CASES, CasePaths, assert_golden, canonical_ops, copy_case, serialize_op, snapshot_tree
@@ -120,6 +121,16 @@ def test_hidmsg_sends_the_plan_over_hid(case: str, tmp_path: Path, monkeypatch: 
     else:
         assert calls == []
     assert (snapshot_tree(paths.device), snapshot_tree(paths.backup)) == before
+
+
+@pytest.mark.parametrize('case', ['identical', 'changed_file'])
+def test_b93_a_hid_sync_without_device_info_is_a_device_error(case: str, tmp_path: Path) -> None:
+    """B93 (fixed): it failed with ``'NoneType' object is not subscriptable``."""
+    paths = copy_case(case, tmp_path)
+    dp = _make_dp('hidmsg')
+    dp.info_dict = None
+    with pytest.raises(DeviceError, match='No duckyPad is connected'):
+        file_sync.duckypad_file_sync(str(paths.device), str(paths.backup), dp)
 
 
 class _FakeHidDevice:
