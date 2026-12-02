@@ -44,7 +44,7 @@ The goals of this fork, in order:
 ### How
 
 - **Audit first.** [`docs/`](docs/README.md) documents how the app works today: architecture, SD card data model, device protocol, the duckyScript compiler and the user flows. [`docs/tech-debt.md`](docs/tech-debt.md) ranks 66 known bugs and risks (B1..B66).
-- **Lock behaviour with tests.** A characterization suite of about 1,950 tests locks the current behaviour byte for byte, known bugs included: compiler output, load/save round trips, sync plans, dialogs and the UI's widget tree on each OS. CI runs it on Windows, macOS and Linux with Python 3.12 and 3.13.
+- **Lock behaviour with tests.** A characterization suite of about 1,950 tests locks the current behaviour byte for byte, known bugs included: compiler output, load/save round trips, sync plans, dialogs and the UI's widget tree on each OS. CI runs it on Windows, macOS and Linux with Python 3.13.
 - **Small steps.** Each step (or, for the larger steps, each slice of one) lands as a reviewed PR that keeps the suite green without changing a golden file. A bug is fixed only on purpose, with a test and a `docs/tech-debt.md` entry.
 
 ### Roadmap
@@ -79,21 +79,23 @@ Feature ideas (F1..F6: duckyScript editor tooling, a modern UI with full dark mo
 
 ## Run from source
 
-Python 3.12 or 3.13.
+Python 3.13. With [uv](https://docs.astral.sh/uv/), from the repo root:
 
 ```sh
+uv sync
 cd src
-pip install -r requirements.txt
-python duckypad_config.py
+uv run python duckypad_config.py
 ```
+
+Without uv: `pip install -r src/requirements.txt` into a Python 3.13 environment, then `python duckypad_config.py` from `src/`.
 
 On Linux, HID access needs root (or a udev rule). The macOS build runs with `sudo` and needs extra permissions. Builds and release details: [`docs/build-and-release.md`](docs/build-and-release.md).
 
 ## Tests
 
 ```sh
-pip install -r src/requirements-dev.txt
-python -m pytest
+uv sync
+uv run python -m pytest
 ```
 
 Goldens, UI snapshots, hardware tests and the regeneration rules: [`tests/README.md`](tests/README.md).

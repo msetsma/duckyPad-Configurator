@@ -79,13 +79,32 @@ def test_device_picker_select_without_a_row_keeps_the_window(tk_root: tkinter.Tk
     assert still_open == [True]
 
 
+def _record_requested_sizes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Record each size string a ``Toplevel`` asks for while the test runs.
+
+    The test reads the requested size, not ``geometry()`` after layout: a tiling
+    window manager (e.g. komorebi on Windows) may resize the window it grants.
+    """
+    requested: list[str] = []
+    real_geometry = tkinter.Toplevel.geometry
+
+    def geometry(window: tkinter.Toplevel, new_geometry: str | None = None) -> str | None:
+        if new_geometry is not None:
+            requested.append(new_geometry)
+        return real_geometry(window, new_geometry)
+
+    monkeypatch.setattr(tkinter.Toplevel, 'geometry', geometry)
+    return requested
+
+
 @pytest.mark.gui
-def test_device_picker_layout_follows_the_scale(tk_root: tkinter.Tk) -> None:
+def test_device_picker_layout_follows_the_scale(tk_root: tkinter.Tk, monkeypatch: pytest.MonkeyPatch) -> None:
     seen: dict[str, object] = {}
+    requested = _record_requested_sizes(monkeypatch)
 
     def act(window: tkinter.Toplevel) -> None:
         window.update_idletasks()
-        seen.update(size=window.geometry().split('+')[0], resizable=window.resizable())
+        seen.update(size=requested, resizable=window.resizable())
         seen['double_click_bound'] = bool(_listbox(window).bind('<Double-Button>'))
         place = _listbox(window).place_info()
         seen['listbox'] = [place[key] for key in ('x', 'y', 'width', 'height')]
@@ -93,7 +112,7 @@ def test_device_picker_layout_follows_the_scale(tk_root: tkinter.Tk) -> None:
     with driving(tk_root, act):
         pick_duckypad(tk_root, ROWS, 1.5)
     assert seen == {
-        'size': '540x480',
+        'size': ['540x480'],
         'resizable': (False, False),
         'double_click_bound': True,
         'listbox': ['30', '105', '480', '300'],

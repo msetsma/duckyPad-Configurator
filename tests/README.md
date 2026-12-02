@@ -4,14 +4,22 @@ Characterization tests: they lock the app's **current** behaviour byte for byte,
 
 ## Running
 
-From the repo root, with the repo venv (`.venv/Scripts/python` on Windows, `.venv/bin/python` elsewhere):
+From the repo root, with [uv](https://docs.astral.sh/uv/) (it makes the repo `.venv` from `uv.lock` with Python 3.13):
 
 ```sh
-pip install -r src/requirements-dev.txt   # pulls pywin32 on Windows only
-python -m pytest -q -p no:cacheprovider
+uv sync                                   # dev group included; pulls pywin32 on Windows only
+uv run python -m pytest -q -p no:cacheprovider
 ```
 
-`pyproject.toml` holds the pytest config: `testpaths = tests`, `pythonpath = src, tests` (so tests import app modules by their plain names), and `--strict-markers`. `tests/conftest.py` points `HOME`, `APPDATA`, `XDG_DATA_HOME` and the other home variables at a throwaway folder before any app module is imported, so no test reads or writes your real backups, `hid_dump` or stdlib cache. No test needs a display or a device by default. CI (`.github/workflows/tests.yml`) runs the suite on Windows, macOS and Linux with Python 3.12 and 3.13.
+Faster: the non-gui tests in parallel (pytest-xdist), then the gui tests one at a time. Do not run the gui tests with `-n`: while other workers run, their key-event tests (header editor, import, export) fail now and then, since the window does not get the keyboard focus.
+
+```sh
+uv run python -m pytest -q -p no:cacheprovider -n auto -m "not gui" && uv run python -m pytest -q -p no:cacheprovider -m gui
+```
+
+Set `DUCKYPAD_TEST_WINDOW_POS` to a Tk position such as `+-1400+-300` to open every window the tests make there, e.g. on a second monitor: the GUI's root and every dialog, in the pytest process (`tests/ui/conftest.py`) and in the runner subprocesses (`tests/ui/window_position.py`). The position is not recorded, so results are the same without it.
+
+`pyproject.toml` holds the pytest config: `testpaths = tests`, `pythonpath = src, tests` (so tests import app modules by their plain names), and `--strict-markers`. `tests/conftest.py` points `HOME`, `APPDATA`, `XDG_DATA_HOME` and the other home variables at a throwaway folder before any app module is imported, so no test reads or writes your real backups, `hid_dump` or stdlib cache. No test needs a display or a device by default. CI (`.github/workflows/tests.yml`) runs the suite on Windows, macOS and Linux with Python 3.13 only.
 
 ## Suites
 
@@ -27,7 +35,7 @@ python -m pytest -q -p no:cacheprovider
 | `test_duck_objs_split_imports.py` | Step L1c guard (AST): `duck_objs` imports only `profile_codec` and `dp_constants` and defines only `dp_key`, `dp_profile` and `dp_global_settings`; only `load_report`, `profile_store` and `profile_transfer` | `profile_transfer` import `profile_reader` | `ast` over `src_paths.app_modules()` |
 | `test_sync_plan_split_imports.py` | Step L1d guard (AST): `sync_plan` imports only `collections`, `dataclasses`, `pathlib`, `typing`, `dp_constants` and `file_op` and uses no file system name (`Path`, `open`, `os`, `stat`, `hashlib`, `shutil`); only `file_sync` imports `sync_scan`; `version_order` imports only `re`; `fw_window` imports no network module (`check_update`, `http_fetch`, `requests`, `urllib`); `check_update` no longer defines `versiontuple`, `version_key`, `VersionKey` or `PreReleaseId` | `ast` over `src_paths.app_modules()` |
 | `test_smoke.py` | The non-GUI app modules in its `MODULES` list (legacy, the step L1b `dp_constants`, `file_op`, `web_links`, `app_bootstrap`, the step L1c `profile_reader`, the step L1d `sync_scan` and `version_order`, S2 services, S3 device/sync, the later Tk-free services, the step 7.3/7.4 UI helpers and the step 7.6 `ui_ports` and `connect_flow`, the step 7.7 `save_flow` and `fw_gate`, the step 7.9b `profile_list_flow`, the step 7.9c `script_editor_flow`, the step 7.9d `key_config_flow`, the step 7.9e `key_grid_flow`; not yet `hid_transport`, `script_text`, `app_state`, `console_log`) import cleanly in the sandbox, and app data is sandboxed | `importlib.import_module` per module |
-| `test_requirements.py` | `src/requirements.txt` lists `pywin32` with a Windows-only marker (B23) and no other platform markers | `packaging.requirements` parses the file and evaluates the markers per platform |
+| `test_requirements.py` | `pyproject.toml` and `src/requirements.txt` list `pywin32` with a Windows-only marker (B23), no other platform markers, and the same requirements | `tomllib` and `packaging.requirements` parse both lists and evaluate the markers per platform |
 | `test_release_version.py` | `THIS_VERSION_NUMBER` equals the last changelog entry, `src/duckypad_config.py` has no merge-conflict markers, and the build scripts' version scrape returns the constant (B25) | `ast` on the source text (the GUI module is never imported); the scrape rule is checked to match the one in `_build_windows.py`, `_build_mac_pyinstaller.py`, `_zip_source.py` |
 | `test_text_open_guard.py` | No app module (vendored `dsvm_*` and top-level `_*` build scripts excluded) opens a file in text mode without an explicit `encoding=` (B54) | `ast` over every app module under `src/` at any depth (`src_paths.app_modules()`, step L0), with a minimum module count so a glob that finds nothing fails; `open(...)` / `.open(...)` calls in text mode must pass `encoding=` (`webbrowser.open` is not a file open) |
 | `src_paths.py` | (helper, step L0) `SRC`, `REPO`, `app_modules()`, `module_name(path)` and `module_path(name)` / `module_paths(names)`, which find a module by its last name part anywhere under `src/` and raise `SrcPathError` for no match or several | Lets the AST guards (`test_ds_stdlib_inject.py`, `test_ui_layout.py`, `test_app_state.py`, `test_app_state_ui_fields.py`, `test_text_open_guard.py`) keep working when step L moves modules into `dpconfig/` |

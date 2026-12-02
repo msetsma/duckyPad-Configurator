@@ -1,4 +1,37 @@
-# Python floor 3.12: the macOS build script uses PEP 701 f-strings.
+# Dependencies (managed with uv) and tooling config. This is not an installable
+# package (tool.uv.package = false): the app runs from src/ and the build
+# scripts freeze it there. The app version lives in src/duckypad_config.py
+# (THIS_VERSION_NUMBER); the build scripts read it from there, so the version
+# below is a placeholder.
+# Python: >= 3.13 (requires-python); .python-version pins 3.13, the only
+# version CI tests.
+# src/requirements.txt mirrors [project].dependencies for pip users of the
+# source zip; tests/test_requirements.py keeps the two equal.
+
+[project]
+name = "duckypad-configurator"
+version = "0"
+requires-python = ">=3.13"
+dependencies = [
+    "platformdirs",
+    "hidapi",
+    "psutil",
+    "pyinstaller",
+    "requests",
+    "darkdetect",
+    "certifi",
+    "pywin32; sys_platform == 'win32'",
+]
+
+[dependency-groups]
+dev = [
+    "packaging",
+    "pytest",
+    "pytest-xdist>=3.8.0",
+]
+
+[tool.uv]
+package = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

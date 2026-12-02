@@ -15,8 +15,8 @@ value differs from the Tk default, bindings, and the contents of list and
 text widgets. Command callbacks are recorded by function name.
 
 Set ``DUCKYPAD_TEST_WINDOW_POS`` to a Tk position such as ``+-1400+-300`` to
-open the window there, e.g. on a second monitor, instead of where the window
-manager puts it. The position is not recorded, so the snapshot is the same.
+open the window there, e.g. on a second monitor (``window_position``). The
+position is not recorded, so the snapshot is the same.
 """
 
 import importlib
@@ -30,6 +30,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from window_position import place_new_windows
+
 
 __all__ = ['SCENARIOS', 'Scenario', 'main']
 
@@ -38,7 +40,6 @@ SRC = REPO / 'src'
 GUI_SOURCE = SRC / 'duckypad_config.py'
 TREES = REPO / 'tests' / 'fixtures' / 'profile' / 'trees'
 
-WINDOW_POSITION_ENV = 'DUCKYPAD_TEST_WINDOW_POS'
 
 Namespace = dict[str, Any]
 Step = Callable[[Namespace], None]
@@ -116,20 +117,7 @@ def _install_stubs(scenario: Scenario) -> None:
         scenario.update_status
     )
     vars(darkdetect)['isDark'] = lambda: scenario.dark
-    position = os.environ.get(WINDOW_POSITION_ENV)
-    if position:
-        _open_root_at(position)
-
-
-def _open_root_at(position: str) -> None:
-    """Make the GUI's ``Tk()`` open at ``position``; its later size-only ``geometry`` call keeps it."""
-
-    class PositionedTk(tkinter.Tk):
-        def __init__(self) -> None:
-            super().__init__()
-            self.geometry(position)
-
-    vars(tkinter)['Tk'] = PositionedTk
+    place_new_windows()
 
 
 def _app(g: Namespace) -> Any:
