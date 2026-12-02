@@ -6,9 +6,12 @@ import (``forbidden``) and, optionally, the only prefixes it may import besides 
 stdlib, ``__future__`` and its own layer (``allowed``). An allow list is what
 catches a still-flat module (``import profile_store`` during L2) that no
 ``dpconfig.*`` deny prefix covers. Imports count wherever they are: top level,
-inside a function, relative, or ``importlib.import_module`` / ``__import__`` with
-a constant name (a computed name is not seen). Step L2 added the ``DOMAIN`` contract, L3 ``ADAPTERS`` and
-L4a ``SERVICE_LAYER`` and L5a ``ENTRYPOINTS``; L6 makes them strict.
+inside a function, relative, or a call of ``import_module`` / ``__import__``; a
+computed name in such a call counts as ``COMPUTED_NAME``, which no allow list holds.
+Step L2 added the ``DOMAIN`` contract, L3 ``ADAPTERS``, L4a ``SERVICE_LAYER`` and L5a
+``ENTRYPOINTS``. L6 made them strict and complete: ``ENTRY_SHIM`` covers
+``duckypad_config``, every app module must be under exactly one contract, and the
+Tk-free GUI modules import neither ``tkinter`` nor a Tk module.
 """
 
 import ast
@@ -23,6 +26,7 @@ from src_paths import SRC, app_modules, module_name, module_path
 
 
 PACKAGE = 'dpconfig'
+COMPUTED_NAME = '<computed name>'
 
 
 @dataclass(frozen=True)
@@ -71,6 +75,8 @@ DOMAIN = LayerContract(
         'webbrowser',
         'subprocess',
         'dpconfig.adapters',
+        'dpconfig.service_layer',
+        'dpconfig.entrypoints',
         'os',
         'shutil',
         'http',
@@ -85,7 +91,7 @@ DOMAIN = LayerContract(
 # a flat service-layer or GUI module (``import app_state``) a violation.
 ADAPTERS = LayerContract(
     'dpconfig.adapters',
-    ('tkinter', 'webbrowser'),
+    ('tkinter', 'webbrowser', 'dpconfig.service_layer', 'dpconfig.entrypoints'),
     allowed=('dpconfig.domain', 'hid', 'psutil', 'requests', 'platformdirs', 'win32api'),
 )
 
@@ -94,7 +100,17 @@ ADAPTERS = LayerContract(
 # left the list in L4b (``session.Session``) and ``ui_text`` in L5a (``update_label``).
 SERVICE_LAYER = LayerContract(
     'dpconfig.service_layer',
-    ('tkinter', 'webbrowser', 'dpconfig.adapters.shared', 'dpconfig.entrypoints'),
+    (
+        'tkinter',
+        'webbrowser',
+        'dpconfig.adapters.shared',
+        'dpconfig.entrypoints',
+        'os',
+        'subprocess',
+        'http',
+        'urllib',
+        'socket',
+    ),
     allowed=('dpconfig.domain', 'dpconfig.adapters', *VENDORED_COMPILER),
 )
 
@@ -104,7 +120,7 @@ SERVICE_LAYER = LayerContract(
 # (``import duckypad_config``) a violation.
 ENTRYPOINTS = LayerContract(
     'dpconfig.entrypoints',
-    ('hid', 'requests', 'psutil', 'platformdirs', 'win32api'),
+    ('hid', 'requests', 'psutil', 'platformdirs', 'win32api', 'http', 'urllib', 'socket'),
     allowed=(
         'dpconfig.domain',
         'dpconfig.adapters',
@@ -115,7 +131,31 @@ ENTRYPOINTS = LayerContract(
     ),
 )
 
-CONTRACTS: tuple[LayerContract, ...] = (DOMAIN, ADAPTERS, SERVICE_LAYER, ENTRYPOINTS)
+# Step L6: the entry shim (changelog, version, ``main``) reaches the app only through ``tk_gui``.
+ENTRY_SHIM = LayerContract('duckypad_config', ('tkinter',), allowed=('dpconfig.entrypoints.tk.tk_gui',))
+
+CONTRACTS: tuple[LayerContract, ...] = (DOMAIN, ADAPTERS, SERVICE_LAYER, ENTRYPOINTS, ENTRY_SHIM)
+
+# Step L6: the modules of the GUI layer that import Tk at module level. Every other one is
+# Tk-free, so tests and a later entrypoint can import it without Tk.
+TK_LAYER = 'dpconfig.entrypoints.tk'
+TK_MODULES = tuple(
+    f'{TK_LAYER}.{name}'
+    for name in (
+        'tk_gui',
+        'ui_app',
+        'ui_dashboard',
+        'ui_dialogs',
+        'ui_header_editor',
+        'ui_key_config',
+        'ui_key_grid',
+        'ui_profiles',
+        'ui_script_editor',
+        'ui_widgets',
+    )
+)
+# ``web_links`` imports ``tkinter`` inside one function, for one dialog.
+LAZY_TK_MODULES = (f'{TK_LAYER}.web_links',)
 
 
 def _is_under(name: str, prefix: str) -> bool:
@@ -127,15 +167,15 @@ def _is_stdlib(name: str) -> bool:
 
 
 def _dynamic_import(node: ast.Call) -> str | None:
-    """The constant name of ``importlib.import_module('x')`` or ``__import__('x')``, else None."""
+    """What an ``import_module`` / ``__import__`` call names (``COMPUTED_NAME`` if not a constant); None for other calls."""
     func = node.func
-    is_dynamic = (isinstance(func, ast.Name) and func.id == '__import__') or (
+    is_dynamic = (isinstance(func, ast.Name) and func.id in {'__import__', 'import_module'}) or (
         isinstance(func, ast.Attribute) and func.attr == 'import_module'
     )
-    if not is_dynamic or not node.args:
+    if not is_dynamic:
         return None
-    first = node.args[0]
-    return first.value if isinstance(first, ast.Constant) and isinstance(first.value, str) else None
+    first = node.args[0] if node.args else None
+    return first.value if isinstance(first, ast.Constant) and isinstance(first.value, str) else COMPUTED_NAME
 
 
 def _package_of(module: str, *, is_package: bool) -> str:
@@ -168,12 +208,17 @@ def imported_names(source: str, module: str, *, is_package: bool = False) -> Ite
 
 
 def breaks(contract: LayerContract, name: str) -> bool:
-    """True when ``contract`` does not let its layer import ``name``."""
+    """True when ``contract`` does not let its layer import ``name``.
+
+    The direct parent package of an allowed name passes too, because ``from a.b import c``
+    also yields ``a.b``; the package root never does, since it reaches every layer.
+    """
     if any(_is_under(name, prefix) for prefix in contract.forbidden):
         return True
     if contract.allowed is None or name == '__future__' or _is_stdlib(name):
         return False
-    return not any(_is_under(name, prefix) for prefix in (contract.layer, *contract.allowed))
+    parents = {prefix.rpartition('.')[0] for prefix in contract.allowed} - {'', PACKAGE}
+    return name not in parents and not any(_is_under(name, prefix) for prefix in (contract.layer, *contract.allowed))
 
 
 def violations(contract: LayerContract, files: Iterable[tuple[str, Path]]) -> list[Violation]:
@@ -196,6 +241,78 @@ def _app_files(root: Path, paths: Sequence[Path]) -> list[tuple[str, Path]]:
 def test_every_contract_holds() -> None:
     files = _app_files(SRC, app_modules())
     assert [found for contract in CONTRACTS for found in violations(contract, files)] == []
+
+
+def covering_layers(contracts: Iterable[LayerContract], module: str) -> list[str]:
+    """The layer of every contract that ``module`` is under."""
+    return [contract.layer for contract in contracts if _is_under(module, contract.layer)]
+
+
+def test_every_app_module_is_under_exactly_one_contract() -> None:
+    """A new flat module, or a new folder in the package, needs a contract; only the empty package root has none."""
+    modules = [module for module, _ in _app_files(SRC, app_modules())]
+    assert [module for module in modules if len(covering_layers(CONTRACTS, module)) != 1] == [PACKAGE]
+
+
+def test_coverage_catches_a_flat_module_and_a_new_package_folder() -> None:
+    assert covering_layers(CONTRACTS, 'helpers') == []
+    assert covering_layers(CONTRACTS, 'dpconfig.utils.text') == []
+    assert covering_layers(CONTRACTS, 'dpconfig.domain.duck_objs') == ['dpconfig.domain']
+
+
+def test_package_init_files_are_empty() -> None:
+    """Importing one module runs no other one through a package ``__init__``."""
+    inits = {
+        module_name(path): path.read_text(encoding='utf-8') for path in app_modules() if path.name == '__init__.py'
+    }
+    assert {PACKAGE, TK_LAYER} <= set(inits)
+    assert [module for module, text in inits.items() if text.strip()] == []
+
+
+def tk_free_contracts(modules: Iterable[str]) -> list[LayerContract]:
+    """One contract per Tk-free module of ``TK_LAYER``: no Tk module, and no ``tkinter`` unless it is a lazy user."""
+    return [
+        LayerContract(module, TK_MODULES if module in LAZY_TK_MODULES else ('tkinter', *TK_MODULES))
+        for module in modules
+        if _is_under(module, TK_LAYER) and module not in {TK_LAYER, *TK_MODULES}
+    ]
+
+
+def test_tk_free_gui_modules_import_no_tk() -> None:
+    files = _app_files(SRC, app_modules())
+    contracts = tk_free_contracts(module for module, _ in files)
+    assert f'{TK_LAYER}.key_grid_flow' in {contract.layer for contract in contracts}
+    assert [found for contract in contracts for found in violations(contract, files)] == []
+
+
+def test_listed_tk_modules_are_the_tkinter_users() -> None:
+    """A renamed module, or one that no longer needs Tk, must leave the lists."""
+    users = {
+        module
+        for module, path in _app_files(SRC, app_modules())
+        if any(_is_under(name, 'tkinter') for _, name in imported_names(path.read_text(encoding='utf-8'), module))
+    }
+    assert users == {*TK_MODULES, *LAZY_TK_MODULES}
+
+
+def test_lazy_tk_modules_import_tkinter_only_inside_functions() -> None:
+    for module in LAZY_TK_MODULES:
+        tree = ast.parse(module_path(module).read_text(encoding='utf-8'))
+        top_level = [stmt for stmt in tree.body if not isinstance(stmt, ast.FunctionDef)]
+        source = ast.unparse(ast.Module(body=top_level, type_ignores=[]))
+        assert [name for _, name in imported_names(source, module) if _is_under(name, 'tkinter')] == []
+
+
+def test_tk_free_contracts_flag_tkinter_and_tk_modules(tmp_path: Path) -> None:
+    source = 'from . import ui_text, ui_app\ndef f() -> None:\n    import tkinter\n'
+    paths = [_write(tmp_path, f'dpconfig/entrypoints/tk/{name}.py', source) for name in ('some_flow', 'web_links')]
+    files = _app_files(tmp_path, paths)
+    found = [v for contract in tk_free_contracts(m for m, _ in files) for v in violations(contract, files)]
+    assert [(v.module, v.line, v.imported) for v in found] == [
+        (f'{TK_LAYER}.some_flow', 1, f'{TK_LAYER}.ui_app'),
+        (f'{TK_LAYER}.some_flow', 3, 'tkinter'),
+        (f'{TK_LAYER}.web_links', 1, f'{TK_LAYER}.ui_app'),
+    ]
 
 
 # Step L4b: the adapter names Connect and Save may import: the console logger and the
@@ -238,7 +355,8 @@ def test_adapter_names_catch_a_module_import_beside_the_records(line: str, extra
 
 
 def test_contract_layers_sit_in_the_package() -> None:
-    assert [c.layer for c in CONTRACTS if not _is_under(c.layer, PACKAGE)] == []
+    """Every layer but the flat entry shim."""
+    assert [c.layer for c in CONTRACTS if not _is_under(c.layer, PACKAGE)] == [ENTRY_SHIM.layer]
 
 
 def unresolved_names(contracts: Iterable[LayerContract], modules: Iterable[str]) -> list[str]:
@@ -329,6 +447,70 @@ def test_allow_list_flags_flat_and_third_party_imports(tmp_path: Path) -> None:
 def test_prefix_match_is_by_whole_name_part() -> None:
     assert _is_under('tkinter.ttk', 'tkinter')
     assert not _is_under('tkinterx', 'tkinter')
+
+
+def test_domain_contract_flags_tkinter_io_and_outer_layers(tmp_path: Path) -> None:
+    """Step L6: the real ``DOMAIN`` contract fails a domain module that imports ``tkinter``."""
+    paths = [
+        _write(
+            tmp_path,
+            'dpconfig/domain/probe.py',
+            'import re\n'
+            'from . import key_layout\n'
+            'import dsvm_common\n'
+            'import tkinter\n'
+            'from tkinter import messagebox\n'
+            'import os\n'
+            'import requests\n'
+            'import profile_store\n'
+            'from ..adapters import text_io\n'
+            'from ..service_layer.session import Session\n'
+            'import dpconfig.entrypoints.tk.ui_text\n',
+        )
+    ]
+    found = violations(DOMAIN, _app_files(tmp_path, paths))
+    assert [(v.line, v.imported) for v in found] == [
+        (4, 'tkinter'),
+        (5, 'tkinter'),
+        (5, 'tkinter.messagebox'),
+        (6, 'os'),
+        (7, 'requests'),
+        (8, 'profile_store'),
+        (9, 'dpconfig.adapters'),
+        (9, 'dpconfig.adapters.text_io'),
+        (10, 'dpconfig.service_layer.session'),
+        (10, 'dpconfig.service_layer.session.Session'),
+        (11, 'dpconfig.entrypoints.tk.ui_text'),
+    ]
+
+
+@pytest.mark.parametrize('contract', CONTRACTS, ids=lambda contract: contract.layer)
+def test_no_contract_allows_the_package_root(contract: LayerContract) -> None:
+    """``import dpconfig`` would reach every layer by attribute."""
+    assert breaks(contract, PACKAGE)
+
+
+def test_allow_list_flags_dynamic_imports(tmp_path: Path) -> None:
+    """Step L6: a bare ``import_module`` counts, and a computed name cannot hide an import."""
+    paths = [
+        _write(
+            tmp_path,
+            'dpconfig/domain/probe.py',
+            'from importlib import import_module\n'
+            "import_module('tkinter')\n"
+            "import_module('re')\n"
+            'import_module(name)\n'
+            '__import__(name=name)\n',
+        )
+    ]
+    found = violations(DOMAIN, _app_files(tmp_path, paths))
+    assert [(v.line, v.imported) for v in found] == [(2, 'tkinter'), (4, COMPUTED_NAME), (5, COMPUTED_NAME)]
+
+
+def test_entry_shim_contract_allows_only_tk_gui(tmp_path: Path) -> None:
+    source = 'from dpconfig.entrypoints.tk import tk_gui\nfrom dpconfig.entrypoints.tk import ui_app\nimport tkinter\n'
+    found = violations(ENTRY_SHIM, _app_files(tmp_path, [_write(tmp_path, 'duckypad_config.py', source)]))
+    assert [(v.line, v.imported) for v in found] == [(2, 'dpconfig.entrypoints.tk.ui_app'), (3, 'tkinter')]
 
 
 def test_adapters_contract_flags_flat_service_and_tk_imports(tmp_path: Path) -> None:

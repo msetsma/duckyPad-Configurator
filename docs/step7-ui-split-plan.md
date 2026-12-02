@@ -24,7 +24,7 @@ Every flaw the judges raised is fixed below. I checked these claims against the 
 
 ## 1. End state
 
-**Superseded after step 7 (owner decision 2026-12-01):** step L moves the modules into a layered package after 7.11; see [step-l-layered-layout-plan.md](step-l-layered-layout-plan.md). Step 7 itself still keeps the flat layout below.
+**Superseded by step L (owner decision 2026-12-01, done with L6):** the modules now live in the layered package `src/dpconfig/`; see [step-l-layered-layout-plan.md](step-l-layered-layout-plan.md) and the module map in [architecture.md](architecture.md). The flat layout below is the end state of step 7 only and is kept as history.
 
 Every module sits flat in `src/`. There is no subpackage, because `_zip_source.py` drops `_*` files (so a `gui/__init__.py` would be lost) and `test_text_open_guard.py:18` uses a non-recursive glob. No module name starts with `_`. All imports are static, which PyInstaller needs. Every module has `__all__`, typed signatures, fewer than 800 lines and functions under 50 lines.
 
