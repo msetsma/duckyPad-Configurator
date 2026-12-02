@@ -13,13 +13,13 @@
   },
   {
     "is_filename": true,
-    "limit": 16,
+    "limit": 15,
     "raw": "My Profile",
     "result": "My Profile"
   },
   {
     "is_filename": false,
-    "limit": 16,
+    "limit": 15,
     "raw": "My Profile",
     "result": "My Profile"
   },
@@ -37,13 +37,13 @@
   },
   {
     "is_filename": true,
-    "limit": 16,
+    "limit": 15,
     "raw": "  a   b  ",
     "result": "a b"
   },
   {
     "is_filename": false,
-    "limit": 16,
+    "limit": 15,
     "raw": "  a   b  ",
     "result": "a b"
   },
@@ -61,15 +61,15 @@
   },
   {
     "is_filename": true,
-    "limit": 16,
+    "limit": 15,
     "raw": "a<b>c:d\"e/f\\g|h?i*j",
     "result": "abcdefghij"
   },
   {
     "is_filename": false,
-    "limit": 16,
+    "limit": 15,
     "raw": "a<b>c:d\"e/f\\g|h?i*j",
-    "result": "a<b>c:d\"e/f\\g|h?"
+    "result": "a<b>c:d\"e/f\\g|h"
   },
   {
     "is_filename": true,
@@ -85,13 +85,13 @@
   },
   {
     "is_filename": true,
-    "limit": 16,
+    "limit": 15,
     "raw": "Café 日本 ok",
     "result": "Caf ok"
   },
   {
     "is_filename": false,
-    "limit": 16,
+    "limit": 15,
     "raw": "Café 日本 ok",
     "result": "Caf ok"
   },
@@ -109,13 +109,13 @@
   },
   {
     "is_filename": true,
-    "limit": 16,
+    "limit": 15,
     "raw": "tab\there",
     "result": "tabhere"
   },
   {
     "is_filename": false,
-    "limit": 16,
+    "limit": 15,
     "raw": "tab\there",
     "result": "tabhere"
   },
@@ -133,14 +133,14 @@
   },
   {
     "is_filename": true,
-    "limit": 16,
+    "limit": 15,
     "raw": "0123456789abcdefXYZ",
-    "result": "0123456789abcdef"
+    "result": "0123456789abcde"
   },
   {
     "is_filename": false,
-    "limit": 16,
+    "limit": 15,
     "raw": "0123456789abcdefXYZ",
-    "result": "0123456789abcdef"
+    "result": "0123456789abcde"
   }
 ]

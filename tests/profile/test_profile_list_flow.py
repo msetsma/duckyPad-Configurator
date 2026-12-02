@@ -4,7 +4,7 @@ The bodies were moved 1:1 from ``duckypad_config.py``; these tests pin each
 edit's guard, its dialog text, the order of redraws and reselection, and what
 it leaves in ``AppState``. ``handler_runner`` runs the same functions in the
 real GUI. The ``# B12`` tests pin the step 7.12 fix: New and Duplicate refuse
-a clashing name like Rename, and Duplicate respects ``MAX_PROFILE_COUNT``.
+a clashing name like Rename, and Duplicate respects ``max_profile_count``.
 """
 
 import subprocess
@@ -16,7 +16,7 @@ import pytest
 from app_state_support import make_app_state
 from profile_list_fakes import FakeProfileDialogs, FakeProfileView, make_profile_list_ports
 
-from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT, MAX_PROFILE_NAME_LEN
+from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT_PRO, MAX_PROFILE_NAME_LEN
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.profile_codec import Rgb
 from dpconfig.entrypoints.tk import profile_list_flow
@@ -164,7 +164,7 @@ def test_the_name_is_cleaned_and_cut(flow: Flow, index: int) -> None:
     ports, _, _, _ = _ports(state, [0], FakeProfileDialogs(strings=['  a/b:c   ' + 'x' * 40]))
     flow(state, ports)
     name = _names(state)[index]
-    assert name == 'abc xxxxxxxxxxx'
+    assert name == 'abc xxxxxxxxxx'
     assert len(name) == MAX_PROFILE_NAME_LEN - 1
 
 
@@ -178,10 +178,10 @@ def test_add_cancel_or_blank_adds_nothing(answer: str | None) -> None:
 
 
 def test_add_at_the_profile_limit_asks_nothing() -> None:
-    state = _state([f'P{index}' for index in range(MAX_PROFILE_COUNT)])
+    state = _state([f'P{index}' for index in range(MAX_PROFILE_COUNT_PRO)])
     ports, log, _, dialogs = _ports(state, [0])
     profile_list_flow.add_profile(state, ports)
-    assert len(state.session.profiles) == MAX_PROFILE_COUNT
+    assert len(state.session.profiles) == MAX_PROFILE_COUNT_PRO
     assert (log, dialogs.calls) == ([], [])
 
 
@@ -367,18 +367,18 @@ def test_b12_new_and_duplicate_accept_a_free_name(flow: Flow) -> None:
 
 
 def test_b12_duplicate_respects_the_profile_limit() -> None:
-    state = _state([f'P{index}' for index in range(MAX_PROFILE_COUNT)])
+    state = _state([f'P{index}' for index in range(MAX_PROFILE_COUNT_PRO)])
     ports, log, _, dialogs = _ports(state, [0], FakeProfileDialogs(strings=['Extra']))
     profile_list_flow.duplicate_selected(state, ports)
-    assert len(state.session.profiles) == MAX_PROFILE_COUNT
+    assert len(state.session.profiles) == MAX_PROFILE_COUNT_PRO
     assert (dialogs.calls, log) == ([], ['selection'])
 
 
 def test_b12_duplicate_below_the_limit_still_copies() -> None:
-    state = _state([f'P{index}' for index in range(MAX_PROFILE_COUNT - 1)])
+    state = _state([f'P{index}' for index in range(MAX_PROFILE_COUNT_PRO - 1)])
     ports, _, _, _ = _ports(state, [0], FakeProfileDialogs(strings=['Extra']))
     profile_list_flow.duplicate_selected(state, ports)
-    assert len(state.session.profiles) == MAX_PROFILE_COUNT
+    assert len(state.session.profiles) == MAX_PROFILE_COUNT_PRO
 
 
 def test_profile_list_flow_does_not_load_tk() -> None:

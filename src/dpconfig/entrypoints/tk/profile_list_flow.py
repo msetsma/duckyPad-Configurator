@@ -14,7 +14,7 @@ B12 (fixed in step 7.12): New, Duplicate and Rename refuse a name that clashes
 with another profile ignoring case and trailing dots or spaces
 (``profile_names.is_name_taken``), without a dialog, as Rename did; New and
 Duplicate do nothing when the target model's profile limit is reached
-(``max_profile_count``: 31 on a 2020, B103, else 64).
+(``max_profile_count``: 31 on a 2020, B103, else 63, B106).
 """
 
 import copy

@@ -21,7 +21,7 @@ UNKNOWN_DEVICE = 255
         ('a<b>c:d"e/f\\g|h?i*j', None, False, 'a<b>c:d"e/f\\g|h?i*j'),
         ('Café 日本 ok', None, True, 'Caf ok'),
         ('tab\there\nnewline', None, True, 'tabherenewline'),
-        ('0123456789abcdefXYZ', MAX_PROFILE_NAME_LEN, True, '0123456789abcdef'),
+        ('0123456789abcdefXYZ', MAX_PROFILE_NAME_LEN, True, '0123456789abcde'),
         ('fifteen chars  x', MAX_PROFILE_NAME_LEN, True, 'fifteen chars x'),
         ('abcdefghijklmno  ', MAX_PROFILE_NAME_LEN, True, 'abcdefghijklmno'),
         ('', MAX_PROFILE_NAME_LEN, True, ''),

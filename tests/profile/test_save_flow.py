@@ -19,7 +19,7 @@ from save_fakes import GuiStub, RecordingGui, SaveRun, make_save_run
 
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.domain_errors import EjectTimeoutError, SaveError
-from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT
+from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT_PRO
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.sync_plan import SyncPlan
 from dpconfig.service_layer import save_flow
@@ -136,11 +136,11 @@ def test_b12_import_refuses_a_clashing_name(tmp_path: Path, existing: str) -> No
 
 def test_b12_import_refuses_a_full_list_before_the_file_dialog(tmp_path: Path) -> None:
     gui = GuiStub(open_path='never read')
-    state = make_session(profiles=[_named(f'P{index}') for index in range(MAX_PROFILE_COUNT)])
+    state = make_session(profiles=[_named(f'P{index}') for index in range(MAX_PROFILE_COUNT_PRO)])
     save_flow.import_profile(state, make_save_run(tmp_path, gui, state).ports)
-    assert len(state.profiles) == MAX_PROFILE_COUNT
+    assert len(state.profiles) == MAX_PROFILE_COUNT_PRO
     assert (gui.errors, gui.infos, gui.titles) == (
-        [save_flow.import_full_text(MAX_PROFILE_COUNT)],
+        [save_flow.import_full_text(MAX_PROFILE_COUNT_PRO)],
         [],
         [('error', 'Error')],
     )
@@ -148,9 +148,9 @@ def test_b12_import_refuses_a_full_list_before_the_file_dialog(tmp_path: Path) -
 
 def test_b12_import_below_the_limit_appends(tmp_path: Path) -> None:
     gui = GuiStub(open_path=str(_x_archive(tmp_path)))
-    state = make_session(profiles=[_named(f'P{index}') for index in range(MAX_PROFILE_COUNT - 1)])
+    state = make_session(profiles=[_named(f'P{index}') for index in range(MAX_PROFILE_COUNT_PRO - 1)])
     save_flow.import_profile(state, make_save_run(tmp_path, gui, state).ports)
-    assert len(state.profiles) == MAX_PROFILE_COUNT
+    assert len(state.profiles) == MAX_PROFILE_COUNT_PRO
     assert gui.errors == []
 
 
