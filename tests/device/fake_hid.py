@@ -121,8 +121,9 @@ class FakeSdCard:
 
     @staticmethod
     def norm(path: str) -> str:
-        """Firmware path to card key. Assumption: FatFs accepts both separators."""
-        return path.replace('\\', '/').strip('/')
+        """Firmware path to card key: FatFs takes both separators and drops dots and spaces after each name."""
+        segments = path.replace('\\', '/').strip('/').split('/')
+        return '/'.join(segment.rstrip(' .') for segment in segments)
 
     def put(self, path: str, content: bytes) -> None:
         key = self.norm(path)

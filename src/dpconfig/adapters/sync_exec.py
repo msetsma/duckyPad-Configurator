@@ -32,7 +32,8 @@ from dpconfig.adapters.progress_report import ProgressCallback, report_progress
 from dpconfig.domain.domain_errors import DeviceError, DeviceReplyError, SyncDeleteError
 from dpconfig.domain.dp_constants import MAX_KEY_COUNT
 from dpconfig.domain.file_op import DpFileOp, FileAction
-from dpconfig.domain.sync_plan import CONFIG_FILE_NAME, STATE_SPS_NAME
+from dpconfig.domain.profile_names import name_key
+from dpconfig.domain.sync_plan import CONFIG_FILE_NAME, STATE_SPS_NAME, op_rel_path
 
 
 __all__ = ['apply_ops_hid', 'apply_ops_msc']
@@ -177,6 +178,18 @@ def _holds_other_files(
     return any(_is_on_card(path, myh, failure) for path in key_files if path not in files)
 
 
+def _is_live_folder(item: DpFileOp, op_list: Sequence[DpFileOp]) -> bool:
+    """Whether the card takes the folder of mkdir ``item`` for one the mirror holds or the plan deletes (in).
+
+    FatFs ignores case, and dots and spaces after a name (``name_key``), so a rename
+    of ``Work`` to ``Work.`` creates the old folder, and the plan then removes it.
+    """
+    mirrored = {entry.name for entry in Path(item.source_parent).iterdir()}
+    deletes = (op for op in op_list if op.action in {FileAction.RMDIR, FileAction.DELETE_FILE})
+    deleted_in = {op_rel_path(op).partition('/')[0] for op in deletes}
+    return name_key(item.source_path) in {name_key(name) for name in mirrored | deleted_in}
+
+
 def _reuse_folder(
     item: DpFileOp, op_list: Sequence[DpFileOp], myh: hid_transport.HidHandle, failure: DeviceReplyError
 ) -> None:
@@ -185,7 +198,14 @@ def _reuse_folder(
     The mirror does not have this folder, so nobody saw its files and no backup
     may hold them (B4): nothing is deleted but the firmware's state file, and a
     folder that holds anything the copies would not replace is left alone.
+    A folder the mirror does have, under another spelling, is never reused.
     """
+    try:
+        is_live = _is_live_folder(item, op_list)
+    except OSError as e:
+        raise failure from e
+    if is_live:
+        raise failure
     folder = hid_op.make_hid_file_path(item)
     if _holds_other_files(folder, _new_folder_files(folder, op_list), myh, failure):
         raise DeviceReplyError(

@@ -13,8 +13,11 @@ from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
 from types import MappingProxyType
 
+from dpconfig.adapters import profile_reader
+from dpconfig.domain.dp_constants import profile_info_dot_txt
 from dpconfig.domain.file_op import DpFileOp
 from dpconfig.domain.sync_plan import (
+    CONFIG_FILE_NAME,
     DirDiff,
     DirEntry,
     TreeScan,
@@ -26,6 +29,8 @@ from dpconfig.domain.sync_plan import (
 
 
 __all__ = ['compare_dir', 'get_file_sync_ops', 'is_file_different', 'scan_trees']
+
+_PROFILE_PREFIX = 'profile_'
 
 
 def is_file_different(file1: str | os.PathLike[str], file2: str | os.PathLike[str]) -> bool:
@@ -130,6 +135,23 @@ def _device_dirs(top: DirDiff, protected: frozenset[str]) -> Mapping[str, tuple[
     return MappingProxyType(found)
 
 
+def _unfinished_dirs(device_root: str, kept_dirs: Mapping[str, DirDiff]) -> frozenset[str]:
+    """The profile folders of ``kept_dirs`` that a load of ``device_root`` leaves out, as after a stopped Save (B114).
+
+    Not in ``profile_info.txt`` (names compared as ``profile_reader`` does), or without a ``config.txt``.
+    """
+    info_path = Path(device_root) / profile_info_dot_txt
+    listed: set[str] = set()
+    if info_path.is_file():
+        listed = {f'{_PROFILE_PREFIX}{name}' for _, name in profile_reader.read_profile_order_file(str(info_path))}
+    return frozenset(
+        name
+        for name in kept_dirs
+        if name.startswith(_PROFILE_PREFIX)
+        and (name not in listed or not (Path(device_root) / name / CONFIG_FILE_NAME).is_file())
+    )
+
+
 def scan_trees(original_dir_root: str, modified_dir_root: str, protected: Collection[str] = frozenset()) -> TreeScan:
     """Read what the plan of ``original_dir_root`` (device) to ``modified_dir_root`` (backup) needs.
 
@@ -148,6 +170,7 @@ def scan_trees(original_dir_root: str, modified_dir_root: str, protected: Collec
     return TreeScan(
         top=top,
         kept_dirs=MappingProxyType(kept_dirs),
+        unfinished_dirs=_unfinished_dirs(original_dir_root, kept_dirs),
         new_dir_files=MappingProxyType(new_dir_files),
         device_dirs=_device_dirs(top, frozen),
         protected=frozen,

@@ -81,6 +81,8 @@ class TreeScan:
     """Everything the planner reads from the two trees, scanned by ``sync_scan.scan_trees``.
 
     ``kept_dirs`` holds the diff of each folder in ``top.dir_in_both_not_checked``;
+    ``unfinished_dirs`` names those of them that no load takes yet (not in the device's
+    ``profile_info.txt``, or without a ``config.txt``): the rest of a stopped Save (B114);
     ``new_dir_files`` the sorted file names (folders left out, names unfiltered)
     of each folder in ``top.dirs_to_create``; ``device_dirs`` the sorted listing
     of each device folder the plan empties around a ``protected`` path, keyed by
@@ -89,6 +91,7 @@ class TreeScan:
 
     top: DirDiff
     kept_dirs: Mapping[str, DirDiff]
+    unfinished_dirs: frozenset[str]
     new_dir_files: Mapping[str, tuple[str, ...]]
     device_dirs: Mapping[str, tuple[DirEntry, ...]]
     protected: frozenset[str]
@@ -199,13 +202,13 @@ def _new_dir_copy_ops(scan: TreeScan) -> list[DpFileOp]:
     return ops
 
 
-def _kept_dir_ops(scan: TreeScan) -> list[_DiffOps]:
-    """Grouped ops inside each folder present on both sides (one level deep only)."""
-    grouped: list[_DiffOps] = []
+def _kept_dir_ops(scan: TreeScan) -> dict[str, _DiffOps]:
+    """Grouped ops inside each folder present on both sides (one level deep only), by folder name."""
+    grouped: dict[str, _DiffOps] = {}
     for this_dir in scan.top.dir_in_both_not_checked:
         subdir_diff = scan.kept_dirs[this_dir]
         subdir_diff = replace(subdir_diff, dirs_to_create=(), dirs_to_delete=(), dir_in_both_not_checked=())
-        grouped.append(_diff_ops(subdir_diff, this_dir))
+        grouped[this_dir] = _diff_ops(subdir_diff, this_dir)
     return grouped
 
 
@@ -217,25 +220,28 @@ def _is_profile_list(op: DpFileOp) -> bool:
     return op.action == FileAction.COPY_FILE and op.source_path == profile_info_dot_txt
 
 
-def _top_level_writes(scan: TreeScan, top_ops: _DiffOps) -> list[DpFileOp]:
-    """Top-level writes and the files of new folders; ``profile_info.txt`` lists a new profile once it is complete.
+def _writes(scan: TreeScan, top_ops: _DiffOps, kept: Mapping[str, _DiffOps]) -> list[DpFileOp]:
+    """Every write of the plan; ``profile_info.txt`` lists a new profile once it is complete.
 
     B114: the firmware and the load take a profile that is listed and has a
     ``config.txt``. So a new folder gets its ``config.txt`` after its other files,
     and ``profile_info.txt`` follows the last new folder: a Save stopped before
-    that leaves the old list, whose profiles are all still there. When a removal
+    that leaves the old list, whose profiles are all still there. A folder that a
+    stopped Save left (``scan.unfinished_dirs``) counts as new. When a removal
     has to run first (a rename only in case), an old profile is gone already and
     the old list would name a folder with another case, which the load skips:
     that plan keeps the list first (B118).
     """
     new_files = _new_dir_copy_ops(scan)
     if top_ops.first:
-        return [*top_ops.writes, *new_files]
+        return [*top_ops.writes, *new_files, *(op for sub_ops in kept.values() for op in sub_ops.writes)]
+    new_files += [op for name, sub_ops in kept.items() if name in scan.unfinished_dirs for op in sub_ops.writes]
     return [
         *(op for op in top_ops.writes if not _is_profile_list(op)),
         *(op for op in new_files if not _is_profile_config(op)),
         *(op for op in new_files if _is_profile_config(op)),
         *(op for op in top_ops.writes if _is_profile_list(op)),
+        *(op for name, sub_ops in kept.items() if name not in scan.unfinished_dirs for op in sub_ops.writes),
     ]
 
 
@@ -244,12 +250,10 @@ def _ordered_ops(scan: TreeScan) -> list[DpFileOp]:
     top_ops = _diff_ops(scan.top, '')
     kept = _kept_dir_ops(scan)
     ops = [*top_ops.first]
-    for sub_ops in kept:
+    for sub_ops in kept.values():
         ops += sub_ops.first
-    ops += _top_level_writes(scan, top_ops)
-    for sub_ops in kept:
-        ops += sub_ops.writes
-    for sub_ops in kept:
+    ops += _writes(scan, top_ops, kept)
+    for sub_ops in kept.values():
         ops += sub_ops.last
     ops += top_ops.last
     return ops
@@ -261,7 +265,7 @@ def plan_sync_ops(scan: TreeScan) -> list[DpFileOp]:
     Order (B10, fixed in step 5): removals of names that collide with an added
     name ignoring case; then every write (top-level mkdir and copies, files of
     new top-level folders with each ``config.txt`` last, ``profile_info.txt``
-    (B114, ``_top_level_writes``), writes inside kept folders); then the other
+    (B114, ``_writes``), writes inside kept folders); then the other
     removals (inside kept folders, then top level); then the ``state_dpp.sps``
     deletes. A changed file is copied over its old version, never deleted.
 

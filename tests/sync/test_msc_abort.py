@@ -1,7 +1,7 @@
 """B114 on a Pro drive or a local folder: a Save stopped at any op loads no half-written new profile."""
 
 import shutil
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 import pytest
@@ -46,6 +46,45 @@ def test_save_stopped_at_any_op(case: str, half_file: bool, tmp_path: Path) -> N
         again = sync_scan.get_file_sync_ops(str(device), str(backup), tree.report.protected_paths)
         sync_exec.apply_ops_msc(again)
         assert new.items() <= read_tree(device).items()
+
+
+def _stopped_again(device: Path, backup: Path, connect: bool) -> Iterator[None]:
+    """Stop a second Save, from this state of ``device``, at every op and inside every copy."""
+    before = device.with_name('between_saves')
+    shutil.copytree(device, before)
+    report = profile_store.load_tree(str(device), is_dir_for_dp24=True).report
+    protected = report.protected_paths if connect else frozenset()
+    ops = sync_scan.get_file_sync_ops(str(device), str(backup), protected)
+    for index in range(len(ops) + 1):
+        for half_file in (False, True):
+            _stop_at(ops, index, half_file=half_file)
+            yield
+            shutil.rmtree(device)
+            shutil.copytree(before, device)
+    shutil.rmtree(before)
+
+
+@pytest.mark.parametrize('connect', [False, True], ids=['second_save_at_once', 'connect_between'])
+@pytest.mark.parametrize('half_file', [False, True], ids=['between_ops', 'inside_a_copy'])
+@pytest.mark.parametrize('case', CASES)
+def test_second_save_stopped_too(case: str, half_file: bool, connect: bool, tmp_path: Path) -> None:
+    """The folder of the first Save is on both sides then; it still counts as new until it is listed."""
+    old, new = CASES[case]
+    backup = write_tree(tmp_path / 'backup', new)
+    device = write_tree(tmp_path / 'device', old)
+    op_count = len(sync_scan.get_file_sync_ops(str(device), str(backup)))
+    for index in range(op_count):
+        shutil.rmtree(device)
+        ops = sync_scan.get_file_sync_ops(str(write_tree(device, old)), str(backup))
+        _stop_at(ops, index, half_file=half_file)
+        for _ in _stopped_again(device, backup, connect):
+            info = (device / INFO).read_bytes()
+            if info not in {old[INFO], new[INFO]}:
+                continue  # One of the two Saves stopped inside profile_info.txt.
+            tree = profile_store.load_tree(str(device), is_dir_for_dp24=True)
+            assert_whole_profiles(
+                case, info, {str(p.name): _files(device, f'profile_{p.name}/') for p in tree.profiles}
+            )
 
 
 def _files(root: Path, prefix: str) -> dict[str, bytes]:

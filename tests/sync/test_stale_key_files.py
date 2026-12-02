@@ -103,7 +103,10 @@ def test_files_inside_a_protected_folder_the_model_now_has(tmp_path: Path) -> No
     model_b = {'profile_B/config.txt': b'z2 New\n', 'profile_B/key2.txt': KEY, 'profile_B/key2.dsb': DSB}
     device, model = _trees(tmp_path, device_b, model_b)
     stale = find_stale(frozenset({'profile_B'}), device, model)
-    assert stale == (StaleKeyFile('profile_B/key2-release.dsb', 'B', 2, is_release=True),)
+    assert stale == (
+        StaleKeyFile('profile_B/key2-release.dsb', 'B', 2, is_release=True),
+        StaleKeyFile('profile_B/key4.txt', 'B', 4, is_release=False),  # The model has no key 4: B114 follow-up.
+    )
 
 
 def test_release_drops_protected_files(tmp_path: Path) -> None:
@@ -135,10 +138,10 @@ def test_replanned_sync_deletes_the_released_files_only(tmp_path: Path) -> None:
 def test_question_text() -> None:
     text = stale_question_text(RELEASE_3)
     assert text == (
-        'These keys have a macro in the app, but the duckyPad still holds old files for them '
-        'that the app did not load. Save keeps them unless you say otherwise:\n'
+        'The duckyPad still holds old key files that the app did not load, in profiles this Save writes. '
+        'Save keeps them unless you say otherwise:\n'
         '- Profile A, key 3: old on-release macro (key3-release.dsb, key3-release.txt)\n\n'
-        'If they stay, the duckyPad may run the old macro on the new key (for example when the key is released).\n\n'
+        'If they stay, the duckyPad may run the old macro when that key is pressed or released.\n\n'
         'Yes: delete them from the duckyPad. They are in the copy of the duckyPad this Save makes first.\n'
         'No: keep them. Save will not ask about these files again until the next load.'
     )

@@ -32,10 +32,12 @@ def _scan(
     kept_dirs: Mapping[str, DirDiff] = MappingProxyType({}),
     new_dir_files: Mapping[str, tuple[str, ...]] = MappingProxyType({}),
     device_dirs: Mapping[str, tuple[DirEntry, ...]] = MappingProxyType({}),
+    unfinished_dirs: frozenset[str] = frozenset(),
 ) -> TreeScan:
     return TreeScan(
         top=top,
         kept_dirs=MappingProxyType(dict(kept_dirs)),
+        unfinished_dirs=unfinished_dirs,
         new_dir_files=MappingProxyType(dict(new_dir_files)),
         device_dirs=MappingProxyType(dict(device_dirs)),
         protected=protected,
@@ -63,6 +65,24 @@ def test_new_folder_files_and_kept_folder_diff_come_from_the_scan() -> None:
         ('cpf', '', str(Path('profile_N') / 'config.txt')),
         ('cpf', 'profile_A', 'key2.dsb'),
         ('rmf', 'profile_A', 'state_dpp.sps'),
+    ]
+
+
+def test_rest_of_a_stopped_save_is_written_before_the_profile_list() -> None:
+    def kept(name: str) -> DirDiff:
+        return _diff(str(Path(DEVICE) / name), str(Path(BACKUP) / name), files_to_add=('config.txt', 'key1.dsb'))
+
+    scan = _scan(
+        _diff(DEVICE, BACKUP, files_to_add=('profile_info.txt',), dir_in_both_not_checked=('profile_A', 'profile_N')),
+        kept_dirs={'profile_A': kept('profile_A'), 'profile_N': kept('profile_N')},
+        unfinished_dirs=frozenset({'profile_N'}),
+    )
+    assert _view(sync_plan.plan_sync_ops(scan))[:5] == [
+        ('cpf', 'profile_N', 'key1.dsb'),
+        ('cpf', 'profile_N', 'config.txt'),
+        ('cpf', '', 'profile_info.txt'),
+        ('cpf', 'profile_A', 'config.txt'),
+        ('cpf', 'profile_A', 'key1.dsb'),
     ]
 
 
