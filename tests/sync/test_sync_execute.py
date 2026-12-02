@@ -16,9 +16,9 @@ import pytest
 import device_model
 import file_sync
 import hid_op
-import shared
 import sync_exec
 import sync_plan
+from file_op import DpFileOp
 from sync.sync_helpers import CASES, CasePaths, assert_golden, canonical_ops, copy_case, serialize_op, snapshot_tree
 
 
@@ -137,7 +137,7 @@ def test_hid_sync_ops_match_golden(case: str, tmp_path: Path, monkeypatch: pytes
     log: list[str] = []
     sent: list[dict[str, object]] = []
 
-    def record_op(op: shared.dp_file_op, hid_obj: object) -> None:
+    def record_op(op: DpFileOp, hid_obj: object) -> None:
         del hid_obj
         entry = serialize_op(op, paths)
         entry['hid_path'] = paths.rel(hid_op.make_hid_file_path(op))

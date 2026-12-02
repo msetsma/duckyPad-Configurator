@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-import shared
 import sync_exec
 import sync_plan
+from file_op import DpFileOp
 
 
 def _write_tree(root: Path, files: Mapping[str, bytes]) -> Path:
@@ -39,8 +39,8 @@ def _plan_view(device: Path, backup: Path) -> list[tuple[object, ...]]:
     )
 
 
-def _op(action: str, parent: Path, path: str, dest_parent: Path | None = None) -> shared.dp_file_op:
-    op = shared.dp_file_op()
+def _op(action: str, parent: Path, path: str, dest_parent: Path | None = None) -> DpFileOp:
+    op = DpFileOp()
     op.action = action
     op.local_dir = ''
     op.source_parent = str(parent)

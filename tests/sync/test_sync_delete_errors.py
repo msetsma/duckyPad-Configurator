@@ -1,7 +1,7 @@
 """B56 (fixed): a planned delete that fails on a Pro's drive or a local folder raises.
 
 ``sync_exec.apply_ops_msc`` used to remove files and folders through
-``shared.delete_path``, which ignored every error, so Save ended in "Done!" with
+the old ``shared.delete_path``, which ignored every error, so Save ended in "Done!" with
 the file still there. Now a failed ``rmf``/``rmdir`` raises ``SyncDeleteError``
 (a ``DuckypadError``), the ops after it do not run, and Save reports it like the
 HID executor's ``DeviceError`` (B9). A path that is already gone is still fine.
@@ -12,13 +12,13 @@ from pathlib import Path
 
 import pytest
 
-import shared
 import sync_exec
 from domain_errors import DuckypadError, SyncDeleteError
+from file_op import DpFileOp
 
 
-def _op(action: str, parent: Path, path: str) -> shared.dp_file_op:
-    op = shared.dp_file_op()
+def _op(action: str, parent: Path, path: str) -> DpFileOp:
+    op = DpFileOp()
     op.action = action
     op.local_dir = ''
     op.source_parent = str(parent)

@@ -7,6 +7,11 @@ import pytest
 
 MODULES = [
     'shared',
+    # Step L1b: the modules split out of shared.
+    'dp_constants',
+    'file_op',
+    'web_links',
+    'app_bootstrap',
     'duck_objs',
     'device_model',
     'hid_common',

@@ -12,9 +12,9 @@ without them (they stay in the app until the next load), No cancels Save.
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from dp_constants import CHANNELS_PER_EXPANSION_MODULE, EXP_BUTTON_START, MECH_OBSW_COUNT, ROTARY_ENCODER_SW_COUNT
 from duck_objs import dp_profile
 from key_layout import get_appropriate_key_index
-from shared import CHANNELS_PER_EXPANSION_MODULE, EXP_BUTTON_START, MECH_OBSW_COUNT, ROTARY_ENCODER_SW_COUNT
 
 
 __all__ = ['DROPPED_TITLE', 'MAX_LISTED', 'DroppedKey', 'dropped_question_text', 'find_dropped', 'slot_label']

@@ -34,10 +34,10 @@ import compile_service
 import ds_stdlib
 import dsvm_make_bytecode
 import syntax_check
+from dp_constants import USER_HEADER_SOURCE_TAG_NO_SPACE
 from dsvm_common import compile_result, make_list_of_ds_line_obj_from_str_listing
 from duck_objs import dp_global_settings
 from script_text import is_blank_script
-from shared import user_header_source_tag_NO_SPACE
 
 
 __all__ = [
@@ -163,7 +163,7 @@ def save_compile_key(press: str, release: str, header_lines: Sequence[str], flag
 
 def header_editor_compile(header_lines: Sequence[str]) -> compile_result:
     """Compile the user header like `check_user_header_syntax` (no imports, keep functions)."""
-    line_objs = make_list_of_ds_line_obj_from_str_listing(list(header_lines), source_fn=user_header_source_tag_NO_SPACE)
+    line_objs = make_list_of_ds_line_obj_from_str_listing(list(header_lines), source_fn=USER_HEADER_SOURCE_TAG_NO_SPACE)
     return dsvm_make_bytecode.make_dsb_no_exception(line_objs, remove_unused_func=False)
 
 

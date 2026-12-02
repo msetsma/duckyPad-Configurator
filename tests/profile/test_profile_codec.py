@@ -2,6 +2,7 @@
 
 import pytest
 
+from dp_constants import MAX_KEY_COUNT
 from profile_codec import (
     DEFAULT_BG_COLOR,
     KeyConfig,
@@ -14,7 +15,6 @@ from profile_codec import (
     parse_profile_order,
     profile_order_skips,
 )
-from shared import MAX_KEY_COUNT
 
 
 def test_empty_config_gives_defaults() -> None:

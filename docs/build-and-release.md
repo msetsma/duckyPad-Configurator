@@ -43,8 +43,8 @@ python duckypad_config.py
 - Python version: no `python_requires` anywhere. Code needs at least 3.11 (`hashlib.file_digest` in `scan_md5.py:8`; `str | None` in `dsvm_make_bytecode.py:138` needs 3.10). `sync_exec._delete_tree` walks the folder itself instead of `shutil.rmtree(onexc=...)` so it keeps working on 3.11 (bug sweep, B56). `_build_mac_pyinstaller.py:76` nests double quotes inside an f-string, which needs 3.12+ (PEP 701). The local interpreter used during this audit was 3.13.1.
 - No admin rights needed on Windows. Linux needs root (or udev rules) for HID; the app tells the user to "run me in sudo". macOS builds run via `sudo ./app`.
 - Environment variables: `DUCKYPAD_UI_SCALE`, `DUCKYPAD_MS_MOUNTPOINT`, `DUCKYPAD_MS_TIMEOUT` (see [architecture.md §5](architecture.md)).
-- User data: `%APPDATA%\dekuNukem\duckypad_config\` (`user_data_dir(appname, appauthor, roaming=True)`, `shared.py:22-28`), with subfolders `profile_backups`, `hid_dump`, `temp_dir`, `dpds_libs`.
-- Entry point: `python duckypad_config.py` and both PyInstaller builds run the file as `__main__`, whose last statement is `if __name__ == '__main__': main()` (step 7.10). Importing the module builds nothing; `main()` calls `start_gui()` (dark-mode check, app-data folders and welcome lines, stdlib load, `ui_app.build_app`), arms the 500 ms timer and runs `mainloop`. `shared.py` still sets `SSL_CERT_FILE` at import, so it is in place before the first fetch.
+- User data: `%APPDATA%\dekuNukem\duckypad_config\` (`user_data_dir(appname, appauthor, roaming=True)`, `shared.py:36-42` since step L1b), with subfolders `profile_backups`, `hid_dump`, `temp_dir`, `dpds_libs`.
+- Entry point: `python duckypad_config.py` and both PyInstaller builds run the file as `__main__`, whose last statement is `if __name__ == '__main__': main()` (step 7.10). Importing the module builds nothing; `main()` calls `start_gui()` (dark-mode check, app-data folders and welcome lines, stdlib load, `ui_app.build_app`), arms the 500 ms timer and runs `mainloop`. `app_bootstrap.configure_process()` sets `SSL_CERT_FILE` (and prints the "NOTE TO MYSELF" line) at import of `duckypad_config`, right after its import block, so it is in place before the first fetch (step L1b; before it `shared.py` did both at its first import).
 - Startup does blocking network I/O on the main thread, inside `main()` before the Tk main loop (at module import until step 7.10): stdlib fetch (`load_stdlib`, `duckypad_config.py:299`; up to 30 s at commit `e8d5d58`, 5 s since step 6, B20; skipped if a copy younger than 12 h exists) and app update check (`show_app_update`, `duckypad_config.py:740`, called while `ui_app.build_app` builds the footer; 2 s timeout). Offline starts can therefore be slow. The firmware check on connect (`dpp_is_fw_compatible`, `duckypad_config.py:461`, through `fw_gate.print_fw_update_label`, `fw_gate.py:41`) uses a 2 s timeout for both models (the 2020 check had none until step 2, B20).
 - To compile a script without the GUI: `python dsvm_make_bytecode.py myscript.txt out.dsb` (writes `pgmlst*.txt/.py` debug files into the cwd).
 
@@ -52,13 +52,13 @@ python duckypad_config.py
 
 | Package | Used for | Where |
 |---|---|---|
-| `platformdirs` | App-data path | `shared.py:6,24`, `scan_md5.py:4` (star import, appears unused there: UNCERTAIN) |
+| `platformdirs` | App-data path | `shared.py:9,38` (step L1b), `scan_md5.py:4` (star import, appears unused there: UNCERTAIN) |
 | `hidapi` | `hid` module, USB HID | `hid_common.py:1`, `hid_op.py:2`, `dp20_dumpsd.py:2` |
 | `psutil` | List partitions to find the Pro's drive | `hid_op.py:5,36,48` |
 | `pyinstaller` | Builds only | `_build_*.py` |
 | `requests` | stdlib download; `_pull_dsvm.py` | `ds_stdlib.py:3`, `resources/_pull_dsvm.py` |
 | `darkdetect` | OS dark mode at startup | `duckypad_config.py:82,848` (one call in `start_gui`, since step 7.10; was at import) |
-| `certifi` | CA bundle; `SSL_CERT_FILE` set at import so `urllib` works in the frozen app | `shared.py:3-4` |
+| `certifi` | CA bundle; `SSL_CERT_FILE` set at import so `urllib` works in the frozen app | `app_bootstrap.py:21` (since step L1b; was `shared.py:3-4`) |
 | `pywin32` (`; sys_platform == "win32"`, Windows only) | `win32api.GetVolumeInformation` for the drive label | `hid_op.py:11-12`; removed from requirements in `2a06cdd`, restored with a platform marker in step 2 (B23) |
 
 Two HTTP stacks are used, both wrapped by `http_fetch` (step 6): `urllib_get` (`urllib.request`, default for `check_update`) and `requests_get` (`requests`, default for `ds_stdlib.fetch_update`). Each caller takes a `fetch` parameter. `ds_stdlib` still imports `requests` itself, only to catch `RequestException` from an injected fetch.
@@ -152,10 +152,10 @@ Large binaries in history: Windows build zips 3.0.0 (`73b6b0e`, 12.3 MB), 3.1.0 
 
 | URL | Where |
 |---|---|
-| `github.com/duckyPad/duckyPad-Configurator/releases/latest` | `README.md:7`, `src/shared.py:46` |
-| `dekunukem.github.io/duckyPad-Pro/doc/getting_started.html`, `duckyscript_info.html`, `linux_macos_notes.html`, `troubleshooting.html`, `store_links.html`, `README.html`, `fw_update.html` | `src/shared.py`, `src/duckypad_config.py:365` |
+| `github.com/duckyPad/duckyPad-Configurator/releases/latest` | `README.md:7`, `src/web_links.py:69` (was `src/shared.py:46`) |
+| `dekunukem.github.io/duckyPad-Pro/doc/getting_started.html`, `duckyscript_info.html`, `linux_macos_notes.html`, `troubleshooting.html`, `store_links.html`, `README.html`, `fw_update.html` | `src/web_links.py` (was `src/shared.py`), `src/duckypad_config.py:365` |
 | `dekunukem.github.io/duckyPad/firmware_updates_and_version_history.html` | `src/duckypad_config.py:363` |
-| `github.com/duckyPad/duckyPad-profile-autoswitcher` | `src/shared.py:49` |
-| `discord.gg/4sJCBx5` | `README.md`, `src/shared.py:43` |
+| `github.com/duckyPad/duckyPad-profile-autoswitcher` | `src/web_links.py:74` (was `src/shared.py:49`) |
+| `discord.gg/4sJCBx5` | `README.md`, `src/web_links.py:64` (was `src/shared.py:43`) |
 | GitHub API (releases, firmware listings, DuckStack) | `src/check_update.py:5-7`, `resources/_pull_dsvm.py` |
 | DPDS-Standard-Library raw file and README | `src/ds_stdlib.py:108,113` |

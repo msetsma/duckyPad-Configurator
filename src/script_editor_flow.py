@@ -26,9 +26,8 @@ import syntax_check
 from app_state import AppState, has_selected_key
 from duck_objs import dp_key
 from script_text import is_blank_script
-from shared import edit_header_button_name
 from ui_ports import ScriptEditorPorts
-from ui_text import script_text_for
+from ui_text import edit_header_button_name, script_text_for
 
 
 __all__ = ['check_syntax', 'show_press_script', 'show_release_script', 'store_edit']

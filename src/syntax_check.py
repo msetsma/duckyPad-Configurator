@@ -13,8 +13,8 @@ from dataclasses import dataclass
 
 import dsvm_make_bytecode
 from compile_service import ImportDict
+from dp_constants import USER_HEADER_SOURCE_TAG_NO_SPACE
 from dsvm_common import compile_result, make_list_of_ds_line_obj_from_str_listing
-from shared import user_header_source_tag_NO_SPACE
 
 
 __all__ = ['OK_TEXT', 'SyntaxReport', 'check_listing', 'syntax_report']
@@ -39,8 +39,8 @@ def check_listing(listing: Sequence[str], import_dict: ImportDict) -> compile_re
 
 def _import_error_text(result: compile_result, edit_header_button: str) -> str:
     source = result.error_source_fn
-    if source in ('', user_header_source_tag_NO_SPACE):
-        return f'Errors in {user_header_source_tag_NO_SPACE}\nClick "{edit_header_button}" Button.'
+    if source in ('', USER_HEADER_SOURCE_TAG_NO_SPACE):
+        return f'Errors in {USER_HEADER_SOURCE_TAG_NO_SPACE}\nClick "{edit_header_button}" Button.'
     return f'Errors in {source}\n{result.error_comment}'
 
 

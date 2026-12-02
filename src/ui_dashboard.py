@@ -21,8 +21,8 @@ from tkinter import DISABLED, Button, Label, LabelFrame, Misc, StringVar
 from typing import Any
 
 from app_config import scale_px
-from shared import edit_header_button_name
 from ui_layout import resource_buttons
+from ui_text import edit_header_button_name
 from ui_theme import Theme
 from ui_widgets import place_at
 

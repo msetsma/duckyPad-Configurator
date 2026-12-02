@@ -3,8 +3,9 @@
 ``import_probe.py`` imports it in a fresh process with ``tkinter.Tk``, the
 socket layer and ``darkdetect.isDark`` replaced by functions that raise, under
 a home/app-data folder of its own; every blocked attempt is recorded, so one
-that a library catches fails the test too. ``shared``'s import side effects stay at
-import on purpose (plan §5 item 7): ``SSL_CERT_FILE`` points at certifi's
+that a library catches fails the test too. ``app_bootstrap.configure_process()``
+runs at import of ``duckypad_config`` on purpose (plan §5 item 7; step L1b moved
+it out of ``shared``): ``SSL_CERT_FILE`` points at certifi's
 bundle before ``main()`` can fetch anything, and its "NOTE TO MYSELF" line is
 printed. The welcome lines, the app-data folders, the stdlib load and the
 window all wait for ``main()``, which then arms the 500 ms timer and runs
@@ -88,7 +89,7 @@ def test_import_writes_no_app_data_and_prints_only_shared_note(
 
 
 def test_ssl_cert_file_is_set_by_import(probe: tuple[subprocess.CompletedProcess[str], dict[str, object]]) -> None:
-    """``shared`` sets it at import, so it is in place before ``main()`` makes the first fetch (§5 item 7)."""
+    """``app_bootstrap.configure_process()`` sets it at import, before ``main()`` makes the first fetch (§5 item 7)."""
     _, report = probe
     assert report['ssl_cert_file'] == report['certifi_where']
     assert Path(str(report['ssl_cert_file'])).is_file()

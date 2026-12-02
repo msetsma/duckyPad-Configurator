@@ -22,8 +22,9 @@ from typing import cast
 import sync_exec
 import sync_plan
 from device_model import DuckyPadDevice
+from file_op import DpFileOp
 from progress_report import ProgressCallback
-from shared import delete_path, dp_file_op
+from shared import delete_path
 
 
 __all__ = ['SyncPlan', 'apply_sync', 'duckypad_file_sync', 'duckypad_file_sync_hid', 'plan_sync', 'refresh_hid_mirror']
@@ -42,7 +43,7 @@ class SyncPlan:
 
     device_root: str
     model_root: str
-    ops: tuple[dp_file_op, ...]
+    ops: tuple[DpFileOp, ...]
 
 
 def plan_sync(orig_path: str, modified_path: str, protected: Collection[str] = _NO_PROTECTED) -> SyncPlan:

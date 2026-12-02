@@ -1,6 +1,6 @@
 # Data model and on-disk format
 
-Paths are under `src/`. The same tree layout is used on the SD card, the Pro's mounted drive, the 2020 `hid_dump/` mirror, every backup folder, and the export temp folder (`temp_dir/`). App-data paths are defined in `shared.py:22-28`.
+Paths are under `src/`. The same tree layout is used on the SD card, the Pro's mounted drive, the 2020 `hid_dump/` mirror, every backup folder, and the export temp folder (`temp_dir/`). App-data paths are defined in `shared.py:22-28`. Since step L1b the paths are at `shared.py:36-42`, and the constants this file cites in `shared.py` (slot ranges, limits, `KEY_NAME_MAX_CHAR_PER_LINE`, the file names and the `USE_UH` / `USE_STDLIB` tags, now `USER_HEADER_SOURCE_TAG_NO_SPACE` / `STDLIB_SOURCE_TAG_NO_SPACE`) live in `dp_constants.py`, `dp_file_op` is `file_op.DpFileOp` and `make_final_script` is in `compile_service`; the other `shared.py:N` citations are history.
 
 ## 1. In-memory objects
 

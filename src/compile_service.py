@@ -16,10 +16,10 @@ from typing import Protocol
 import dsvm_make_bytecode
 import dsvm_preprocessor
 from domain_errors import CompileError, ScriptTooLargeError
+from dp_constants import STDLIB_SOURCE_TAG_NO_SPACE, USER_HEADER_SOURCE_TAG_NO_SPACE
 from dsvm_common import MAX_BIN_SIZE, compile_result, make_list_of_ds_line_obj_from_str_listing
 from duck_objs import dp_global_settings, dp_key, dp_profile
 from script_text import is_blank_script
-from shared import make_final_script, stdlib_source_tag_NO_SPACE, user_header_source_tag_NO_SPACE
 
 
 __all__ = [
@@ -29,6 +29,7 @@ __all__ = [
     'compile_all_scripts',
     'compile_key',
     'compile_save_listing',
+    'make_final_script',
     'save_listing',
 ]
 
@@ -61,11 +62,22 @@ class KeyFlags(Protocol):
         ...
 
 
+def make_final_script(ds_key: KeyFlags, pgm_listing: Sequence[str]) -> list[str]:
+    """``pgm_listing`` after the ``$_ALLOW_ABORT`` / ``$_DONT_REPEAT`` lines the key's flags ask for."""
+    final_listing: list[str] = []
+    if ds_key.allow_abort:
+        final_listing.append('$_ALLOW_ABORT = 1')
+    if ds_key.dont_repeat:
+        final_listing.append('$_DONT_REPEAT = 1')
+    final_listing += pgm_listing
+    return final_listing
+
+
 def build_import_dict(setting: dp_global_settings) -> ImportDict:
     """Preprocess the user header and stdlib for ``USE_UH`` / ``USE_STDLIB``."""
     str_dict = {
-        user_header_source_tag_NO_SPACE: setting.user_header_line_list,
-        stdlib_source_tag_NO_SPACE: setting.stdlib_line_list,
+        USER_HEADER_SOURCE_TAG_NO_SPACE: setting.user_header_line_list,
+        STDLIB_SOURCE_TAG_NO_SPACE: setting.stdlib_line_list,
     }
     return dsvm_preprocessor.preprocess_import_str_dict(str_dict)
 
@@ -91,7 +103,7 @@ def _error_location(result: compile_result, listing: Sequence[str], flag_lines: 
     lnum = result.error_line_number_starting_from_1
     if lnum < 0:
         # An imported line: the number counts lines of that import (B32 names it).
-        source = result.error_source_fn or user_header_source_tag_NO_SPACE
+        source = result.error_source_fn or USER_HEADER_SOURCE_TAG_NO_SPACE
         return f'{source} line {-lnum}'
     if flag_lines < lnum <= len(listing):
         return f'Line {lnum - flag_lines}'

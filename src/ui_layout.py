@@ -18,8 +18,7 @@ from dataclasses import dataclass
 
 from app_config import scale_px
 from device_model import DP_MODEL_OG_DUCKYPAD
-from key_layout import DP24_TO_DP20_LOOKUP_1IDX
-from shared import (
+from dp_constants import (
     CHANNELS_PER_EXPANSION_MODULE,
     EXP_BUTTON_START,
     MAX_EXPANSION_CHANNEL,
@@ -28,6 +27,7 @@ from shared import (
     ONBOARD_SPARE_GPIO_COUNT,
     ROTARY_ENCODER_SW_COUNT,
 )
+from key_layout import DP24_TO_DP20_LOOKUP_1IDX
 
 
 __all__ = [

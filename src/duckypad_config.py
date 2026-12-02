@@ -48,12 +48,15 @@ from device_model import DuckyPadDevice
 from hid_common import duckypad_sync_rtc
 from shared import (
     app_save_path,
-    app_update_click,
     backup_path,
     ensure_dir,
     ext_lib_path,
     hid_dump_path,
     open_directory_in_file_browser,
+    temp_dir_path,
+)
+from web_links import (
+    app_update_click,
     open_discord_link,
     open_dpp_page,
     open_duckypad_troubleshooting_url,
@@ -63,9 +66,8 @@ from shared import (
     open_tindie_store,
     open_url_safe,
     script_instruction_click,
-    temp_dir_path,
-    ui_print,
 )
+from progress_report import ui_print
 from tkinter import (
     Button,
     Label,
@@ -81,6 +83,9 @@ import hid_op
 import dp20_dumpsd
 import ds_stdlib
 import darkdetect
+import app_bootstrap
+
+app_bootstrap.configure_process()
 
 """
 0.13.5

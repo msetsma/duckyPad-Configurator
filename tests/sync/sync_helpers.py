@@ -16,7 +16,7 @@ from pathlib import Path
 
 from conftest import FIXTURES
 
-import shared
+from file_op import DpFileOp
 
 
 __all__ = [
@@ -73,8 +73,8 @@ def copy_case(name: str, dest: Path) -> CasePaths:
     return paths
 
 
-def serialize_op(op: shared.dp_file_op, paths: CasePaths) -> dict[str, object]:
-    """All dp_file_op fields, with paths made relative and '/'-separated."""
+def serialize_op(op: DpFileOp, paths: CasePaths) -> dict[str, object]:
+    """All DpFileOp fields, with paths made relative and '/'-separated."""
     return {
         'action': op.action,
         'local_dir': paths.rel(op.local_dir),

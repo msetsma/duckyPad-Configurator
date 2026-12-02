@@ -4,7 +4,7 @@ from pathlib import Path
 
 import profile_codec
 from domain_errors import ProfileLoadError
-from shared import MAX_KEY_COUNT, MAX_PROFILE_COUNT, profile_info_dot_txt
+from dp_constants import MAX_KEY_COUNT, MAX_PROFILE_COUNT, profile_info_dot_txt
 from text_io import open_text_reader, read_text
 
 

@@ -1,11 +1,11 @@
-"""Characterization: the small pieces of the sync: filter, md5 diff, state.sps ops, dp_file_op."""
+"""Characterization: the small pieces of the sync: filter, md5 diff, state.sps ops, DpFileOp."""
 
 from pathlib import Path
 
 import pytest
 
-import shared
 import sync_plan
+from file_op import DpFileOp
 
 
 # (name, is_duckypad_file) as the current filter decides it.
@@ -68,10 +68,8 @@ def test_is_file_different(left: bytes, right: bytes, expected: bool, tmp_path: 
     assert sync_plan.is_file_different(tmp_path / 'a', tmp_path / 'b') is expected
 
 
-def _op(
-    action: str, parent: str, path: str, local_dir: str = '', destination_parent: str | None = None
-) -> shared.dp_file_op:
-    op = shared.dp_file_op()
+def _op(action: str, parent: str, path: str, local_dir: str = '', destination_parent: str | None = None) -> DpFileOp:
+    op = DpFileOp()
     op.action = action
     op.source_parent = parent
     op.source_path = path
@@ -82,7 +80,7 @@ def _op(
     return op
 
 
-def _sps_view(ops: list[shared.dp_file_op]) -> list[tuple[object, ...]]:
+def _sps_view(ops: list[DpFileOp]) -> list[tuple[object, ...]]:
     return sorted(
         (o.action, o.local_dir, o.source_parent, o.source_path, o.destination_parent, o.destination_path) for o in ops
     )
@@ -109,10 +107,11 @@ def test_get_remove_sps_ops_selects_profile_parents_and_dedups() -> None:
 
 
 def test_dp_file_op_defaults_and_action_names() -> None:
-    op = shared.dp_file_op()
+    op = DpFileOp()
     assert (op.mkdir, op.rmdir, op.copy_file, op.delete_file) == ('mkdir', 'rmdir', 'cpf', 'rmf')
     fields = (op.action, op.source_parent, op.source_path, op.destination_parent, op.destination_path, op.local_dir)
     assert fields == (None,) * 6
+    assert str(op).startswith('dp_file_op(')
 
 
 def test_dp_file_op_equality_and_hash() -> None:

@@ -16,7 +16,6 @@ import requests
 
 from domain_errors import NetworkError
 from http_fetch import HttpGet, requests_get
-from shared import open_url_safe
 from text_io import write_text
 
 
@@ -29,10 +28,8 @@ __all__ = [
     'ensure_dpds_stdlib',
     'fetch_update',
     'get_latest_stdlib_lines',
-    'open_stdlib_doc_url',
     'std_lib_filename_prefix',
     'stdlib_fetch_result',
-    'stdlib_readme_url',
     'stdlib_url',
 ]
 
@@ -163,13 +160,6 @@ class stdlib_fetch_result(IntEnum):
     TOO_SOON = 1
     NETWORK_ERROR = 2
     OTHER_ERROR = 3
-
-
-stdlib_readme_url = 'https://github.com/duckyPad/DPDS-Standard-Library/blob/master/README.md'
-
-
-def open_stdlib_doc_url():
-    open_url_safe(stdlib_readme_url)
 
 
 stdlib_url = 'https://raw.githubusercontent.com/duckyPad/DPDS-Standard-Library/refs/heads/master/releases/duckypad_stdlib_latest.txt'

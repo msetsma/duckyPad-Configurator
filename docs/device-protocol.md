@@ -7,7 +7,7 @@ Paths are under `src/`. Firmware is not in this repo. Device-side semantics were
 | File | Role |
 |---|---|
 | `hid_common.py` | Enumeration, info query (opcode 0), `get_empty_pc_to_duckypad_buf`, `hid_txrx`, RTC sync (`0x1A`), `dp_type` (110-132; moved to `device_model.py` as `DuckyPadDevice` with `DP_MODEL_*` in step L1a) |
-| `shared.py:121-135` | `HID_COMMAND_*` constants, `HID_READ_FILE_PATH_SIZE_MAX = 55` (the 64-byte HID buffer sizes `PC_TO_DUCKYPAD_HID_BUF_SIZE` / `DUCKYPAD_TO_PC_HID_BUF_SIZE` live only in `hid_common.py:29-30` since S1) |
+| `shared.py:121-135` (since step L1b `hid_transport.py:73-85`) | `HID_COMMAND_*` constants, `HID_READ_FILE_PATH_SIZE_MAX = 55` (the 64-byte HID buffer sizes `PC_TO_DUCKYPAD_HID_BUF_SIZE` / `DUCKYPAD_TO_PC_HID_BUF_SIZE` live only in `hid_common.py:29-30` since S1) |
 | `hid_transport.py` | (step 5) One frame builder (`make_frame`, `text_payload`), `exchange` (write + read with a 5 s timeout), `request` (BUSY retry + status check); raises `domain_errors.DeviceError` subclasses |
 | `hid_op.py` | SW reset / MSC reboot, drive find and eject, HID file write/delete/mkdir/rmdir (`do_hid_fileop`, through `hid_transport.request`) |
 | `sync_plan.py` | Builds the op list (pure planner; was `my_compare.py` before S3) |
