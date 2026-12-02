@@ -26,7 +26,17 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      # uv installs the Python of .python-version (3.13) and the locked deps.
+      # On Linux, uv's own Python bundles Tk 9.0 without Xft fonts. The UI goldens
+      # need the system Tk 8.6, which the setup-python build links to.
+      - name: Set up a Python that uses the system Tk (Linux)
+        if: runner.os == 'Linux'
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - name: Keep uv from downloading its own Python (Linux)
+        if: runner.os == 'Linux'
+        run: echo "UV_PYTHON_PREFERENCE=only-system" >> "$GITHUB_ENV"
+      # Python is the one of .python-version (3.13); uv installs the locked deps.
       - uses: astral-sh/setup-uv@v10.3.3
       - name: Install hidapi system library (Linux)
         if: runner.os == 'Linux'
