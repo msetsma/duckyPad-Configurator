@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from handler_support import finish_startup_checks
 from window_position import place_new_windows
 
 
@@ -132,6 +133,7 @@ def _build(scenario: Scenario) -> Namespace:
     assert module.__file__ is not None
     assert Path(module.__file__) == GUI_SOURCE
     module.start_gui(importlib.import_module('duckypad_config').THIS_VERSION_NUMBER)
+    finish_startup_checks(vars(module))
     return vars(module)
 
 

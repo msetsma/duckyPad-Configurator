@@ -87,6 +87,54 @@ def test_missing_dir_downloads_then_fails_to_write(tmp_path: Path, monkeypatch: 
     assert not missing.exists()
 
 
+@pytest.mark.parametrize('failing', ['write_text', 'replace'])
+def test_failed_write_keeps_the_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failing: str) -> None:
+    _setup(monkeypatch, _ok())
+
+    def fail(*args: object) -> None:
+        raise PermissionError(len(args))
+
+    monkeypatch.setattr(ds_stdlib if failing == 'write_text' else Path, failing, fail)
+    (tmp_path / 'dpds_stdlib_1.txt').write_bytes(b'old')
+    assert ds_stdlib.fetch_update(str(tmp_path)) == R.OTHER_ERROR
+    assert _listing(tmp_path) == ['dpds_stdlib_1.txt']
+    assert (tmp_path / 'dpds_stdlib_1.txt').read_bytes() == b'old'
+
+
+def test_old_copy_is_there_until_the_new_one_is_whole(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The app can end during the fetch's write: no loader may find a missing or cut-off cache."""
+    _setup(monkeypatch, _ok())
+    (tmp_path / 'dpds_stdlib_1.txt').write_bytes(b'old')
+    seen: list[list[str]] = []
+    real_write = ds_stdlib.write_text
+
+    def write(path: Path, text: str) -> None:
+        real_write(path, text[:3])
+        seen.append(ds_stdlib.get_latest_stdlib_lines(str(tmp_path)))
+        real_write(path, text)
+
+    monkeypatch.setattr(ds_stdlib, 'write_text', write)
+    assert ds_stdlib.fetch_update(str(tmp_path)) == R.SUCCESS
+    assert seen == [['old']]
+    assert ds_stdlib.get_latest_stdlib_lines(str(tmp_path)) == NEW_TEXT.splitlines()
+
+
+def test_fetched_file_has_normal_permissions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """After a run under sudo the next normal run must be able to read the cache."""
+    _setup(monkeypatch, _ok())
+    plain = tmp_path / 'plain.txt'
+    plain.write_bytes(b'')
+    assert ds_stdlib.fetch_update(str(tmp_path)) == R.SUCCESS
+    assert (tmp_path / f'dpds_stdlib_{NOW}.txt').stat().st_mode == plain.stat().st_mode
+
+
+def test_force_fetch_in_the_same_second_keeps_the_new_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _setup(monkeypatch, _ok())
+    (tmp_path / f'dpds_stdlib_{NOW}.txt').write_bytes(b'old')
+    assert ds_stdlib.fetch_update(str(tmp_path), force_fetch=True) == R.SUCCESS
+    assert (tmp_path / f'dpds_stdlib_{NOW}.txt').read_bytes() == NEW_TEXT.encode('utf-8')
+
+
 @pytest.mark.parametrize(
     'fake',
     [

@@ -7,6 +7,7 @@ HTTP GET (``http_fetch.HttpGet``) and the clock as parameters; the defaults are
 
 import logging
 import os
+import threading
 import time
 from collections.abc import Callable
 from enum import IntEnum
@@ -90,6 +91,7 @@ std_lib_filename_prefix = 'dpds_stdlib'
 _FETCH_NETWORK_ERRORS = (NetworkError, requests.exceptions.RequestException)
 _FETCH_OTHER_ERRORS = (OSError, ValueError, LookupError, TypeError, AttributeError)
 _LOAD_ERRORS = (OSError, ValueError)
+_EMBEDDED_STAMP = 0
 
 
 def _now() -> float:
@@ -101,12 +103,14 @@ def _is_stdlib_file(filename: str) -> bool:
 
 
 def ensure_dpds_stdlib(lib_dir_path: str) -> None:
-    """Create ``lib_dir_path`` and write the embedded stdlib if no ``dpds_stdlib*.txt`` is there."""
+    """Create ``lib_dir_path`` and write the embedded stdlib if no ``dpds_stdlib*.txt`` is there.
+
+    It gets the stamp 0, which counts as no cached copy, so the next ``fetch_update`` downloads (B111).
+    """
     os.makedirs(lib_dir_path, exist_ok=True)
     if any(_is_stdlib_file(entry.name) for entry in Path(lib_dir_path).iterdir()):
         return
-    timestamp = int(time.time())
-    new_filename = f'{std_lib_filename_prefix}_{timestamp}.txt'
+    new_filename = f'{std_lib_filename_prefix}_{_EMBEDDED_STAMP}.txt'
     file_path = os.path.join(lib_dir_path, new_filename)
     write_text(file_path, default_stdlib_code)
     logger.info('Created new stdlib file: %s', file_path)
@@ -188,12 +192,29 @@ def _remove_best_effort(file_path: Path) -> None:
         logger.debug('fetch_update: could not delete %s: %s', file_path, e)
 
 
+def _write_whole(path: Path, text: str) -> None:
+    """Write ``path`` in one step: the startup fetch's thread can end with the app at any point.
+
+    Not ``tempfile.mkstemp``: its file is private (0600), so after a run under sudo the next normal run could
+    not read the cache, and before Python 3.13.2 it hangs on Windows in a folder that denies new files.
+    """
+    temp_path = path.with_name(f'{path.name}.{os.getpid()}.{threading.get_ident()}.tmp')
+    try:
+        write_text(temp_path, text)
+        temp_path.replace(path)
+    except (OSError, ValueError):
+        _remove_best_effort(temp_path)
+        raise
+
+
 def _replace_cache(stdlib_path: str, old_files: list[str], current_time: int, text: str) -> None:
+    """Write the new copy, then delete the old ones, so a failed write keeps the cache."""
     folder = Path(stdlib_path)
+    new_name = f'{std_lib_filename_prefix}_{current_time}.txt'
+    _write_whole(folder / new_name, text)
     for filename in old_files:
-        _remove_best_effort(folder / filename)
-    new_file_path = str(folder / f'{std_lib_filename_prefix}_{current_time}.txt')
-    write_text(new_file_path, text)
+        if filename != new_name:
+            _remove_best_effort(folder / filename)
 
 
 def _fetch_and_store(

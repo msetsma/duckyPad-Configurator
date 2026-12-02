@@ -56,6 +56,8 @@ MODULES = [
     'dpconfig.service_layer.session',
     'dpconfig.service_layer.dropped_keys',
     'dpconfig.service_layer.worker',
+    'dpconfig.service_layer.background',
+    'dpconfig.entrypoints.tk.startup_checks',
     'dpconfig.entrypoints.tk.profile_list_flow',
     'dpconfig.entrypoints.tk.script_editor_flow',
     'dpconfig.entrypoints.tk.key_config_flow',

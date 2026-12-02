@@ -57,6 +57,7 @@ from handler_steps_busy import (
     step_busy_pick,
     step_busy_queued_click,
     step_busy_save,
+    step_stdlib_wait,
 )
 from handler_steps_keys import (
     step_drag_key,
@@ -83,6 +84,7 @@ from handler_support import (
     app_of,
     device_info,
     dialog_function,
+    finish_startup_checks,
     profile_names,
     require_sandboxed_app_data,
     select_profile,
@@ -146,6 +148,7 @@ def build_gui() -> Namespace:
     """Import the GUI and build its window with ``start_gui``; returns the module's namespace."""
     g = load_gui()
     g['start_gui'](app_version())
+    finish_startup_checks(g)
     return g
 
 
@@ -246,7 +249,23 @@ def _panels(g: Namespace) -> Observed:
 
 def step_startup(ctx: Context) -> Observed:
     state = state_of(ctx.g)
-    return {**_loaded(ctx.g), 'stdlib_loaded': bool(state.session.settings.stdlib_line_list), 'ui': ui_state(ctx.g)}
+    return {
+        **_loaded(ctx.g),
+        'stdlib_loaded': bool(state.session.settings.stdlib_line_list),
+        'ui': ui_state(ctx.g),
+        'update_texts': _update_texts(ctx.g),
+    }
+
+
+def _update_texts(g: Namespace) -> list[str]:
+    """Step 8.5: the app-update label before and after the check's result is applied."""
+    label = tkinter.Label(app_of(g).root)
+    g['show_app_update'](label, 'white', '1.2.3')
+    before = label.cget('text')
+    finish_startup_checks(g)
+    texts = [before, label.cget('text')]
+    label.destroy()
+    return texts
 
 
 def _click_connect(ctx: Context) -> list[list[object]]:
@@ -467,7 +486,11 @@ def _card_files(card: Path) -> Observed:
 
 
 def step_repeat_func(ctx: Context) -> Observed:
-    """The check is skipped right after an edit and while an operation runs (step 8.3); each tick re-arms."""
+    """The check is skipped right after an edit and while an operation runs (step 8.3); each tick re-arms.
+
+    Step 8.5: a tick applies the results of ended startup calls, also right after an edit, but not while an
+    operation runs.
+    """
     g = ctx.g
     state = state_of(g)
     root = app_of(g).root
@@ -475,6 +498,7 @@ def step_repeat_func(ctx: Context) -> Observed:
     armed: list[tuple[int, str]] = []
     calls: list[None] = []
     checked: list[bool] = []
+    applied: list[str | None] = []
     root.after = lambda ms, func: armed.append((ms, func.__name__))
     g['check_syntax'] = lambda: calls.append(None)
     try:
@@ -482,13 +506,25 @@ def step_repeat_func(ctx: Context) -> Observed:
             state.operation = running
             state.editor = replace(state.editor, last_edit=last_edit)
             before = len(calls)
+            ended = threading.Event()
+            state.background.start('tick', ended.set, lambda _result, running=running: applied.append(running))
+            assert ended.wait(10)
+            _join_background_threads()
             g['repeat_func']()
             checked.append(len(calls) > before)
     finally:
         state.operation = None
         del root.after
         g['check_syntax'] = real_check_syntax
-    return {'rearmed': armed, 'checked': checked}
+    applied_by_ticks = list(applied)
+    state.background.apply_finished()
+    return {'rearmed': armed, 'checked': checked, 'applied': applied_by_ticks, 'applied_later': applied[2:]}
+
+
+def _join_background_threads() -> None:
+    for thread in threading.enumerate():
+        if thread.name == 'duckypad-tick':
+            thread.join()
 
 
 def step_backups(ctx: Context) -> Observed:
@@ -549,6 +585,7 @@ STEPS: tuple[tuple[str, Step], ...] = (
     ('busy_export', step_busy_export),
     ('busy_pick', step_busy_pick),
     ('busy_queued_click', step_busy_queued_click),
+    ('stdlib_wait', step_stdlib_wait),
     ('repeat_func', step_repeat_func),
     ('backups', step_backups),
 )
@@ -612,6 +649,7 @@ def run(out: Path, work: Path) -> None:
     sys.setprofile(log.hook)
     try:
         g['start_gui'](app_version())
+        finish_startup_checks(g)
         app_of(g).root.report_callback_exception = errors.report
         for name, step in STEPS:
             results[name] = _run_step(ctx, errors, step)

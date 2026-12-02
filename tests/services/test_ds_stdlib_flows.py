@@ -1,6 +1,6 @@
 """Characterize the stdlib call sequences the GUI runs.
 
-Startup (duckypad_config.py:253-255): ensure_dpds_stdlib, fetch_update,
+Startup (``startup_checks.load_stdlib``): ensure_dpds_stdlib, fetch_update,
 get_latest_stdlib_lines. The "Update StdLib" button (duckypad_config.py:1191-1193):
 fetch_update(force_fetch=True), then get_latest_stdlib_lines.
 """
@@ -32,14 +32,24 @@ def _startup(lib_dir: Path) -> tuple[int, list[str]]:
     return result, ds_stdlib.get_latest_stdlib_lines(str(lib_dir))
 
 
-def test_first_startup_never_downloads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_first_startup_downloads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     fake = _setup(monkeypatch, NOW, '\n'.join(REMOTE_LINES))
     lib_dir = tmp_path / 'dpds_libs'
     result, lines = _startup(lib_dir)
-    assert result == R.TOO_SOON
-    assert fake.calls == []
-    assert lines == ds_stdlib.default_stdlib_code.splitlines()
+    assert result == R.SUCCESS  # B111: the embedded copy does not count as a download
+    assert len(fake.calls) == 1
+    assert lines == REMOTE_LINES
     assert sorted(p.name for p in lib_dir.iterdir()) == [f'dpds_stdlib_{NOW}.txt']
+
+
+def test_first_startup_offline_uses_the_embedded_stdlib_and_tries_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    offline = Recorder(error=ds_stdlib.requests.exceptions.ConnectionError('x'))
+    monkeypatch.setattr(ds_stdlib.requests, 'get', offline)
+    for _ in range(2):
+        assert _startup(tmp_path) == (R.NETWORK_ERROR, ds_stdlib.default_stdlib_code.splitlines())
+    assert len(offline.calls) == 2
 
 
 def test_startup_after_interval_downloads_and_loads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

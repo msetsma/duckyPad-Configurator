@@ -35,6 +35,7 @@ __all__ = [
     'app_of',
     'device_info',
     'dialog_function',
+    'finish_startup_checks',
     'key_at',
     'profile_names',
     'require_sandboxed_app_data',
@@ -71,6 +72,13 @@ class UnsandboxedAppDataError(RuntimeError):
     points the home/app-data variables at a temp folder before it starts them;
     run by hand without that, they would write into the real user's folder.
     """
+
+
+def finish_startup_checks(g: Namespace) -> None:
+    """Wait for the startup calls (stubs) and apply their results, as the timer does in the app (step 8.5)."""
+    state, checks = g['APP_STATE'], g['startup_checks']
+    for name in (checks.STDLIB_FETCH, checks.APP_UPDATE_CHECK):
+        state.background.finish(name, state.jobs, g['WINDOW'].app.root.update)
 
 
 def require_sandboxed_app_data(app_save_path: str) -> None:

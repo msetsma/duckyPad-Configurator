@@ -28,7 +28,6 @@ from dpconfig.adapters import (
     check_update,
     device_backup,
     dp20_dumpsd,
-    ds_stdlib,
     hid_op,
     link_check,
     profile_store,
@@ -57,6 +56,7 @@ from dpconfig.entrypoints.tk import (
     operation,
     profile_list_flow,
     script_editor_flow,
+    startup_checks,
     ui_app,
     ui_dashboard,
     ui_dialogs,
@@ -133,14 +133,6 @@ def prepare_app_data() -> None:
     ensure_dir(hid_dump_path)
     for line in WELCOME_LINES:
         console.info('%s', line)
-
-
-def load_stdlib() -> None:
-    """The stdlib file, its startup fetch (a network call) and its lines in ``APP_STATE`` (step 7.10: was import time)."""
-    ds_stdlib.ensure_dpds_stdlib(ext_lib_path)
-    # B20
-    ds_stdlib.fetch_update(ext_lib_path, timeout_s=ds_stdlib.STARTUP_FETCH_TIMEOUT_S)
-    APP_STATE.session.settings.stdlib_line_list = ds_stdlib.get_latest_stdlib_lines(ext_lib_path)
 
 
 def ui_reset() -> None:
@@ -445,7 +437,12 @@ def profile_rename_click() -> None:
 def save_click() -> None:
     """The Save button: ``save_flow.save_click`` over ``APP_STATE`` and this GUI's ports."""
     ports = offload.offload_save(save_ports(), APP_STATE.jobs)
-    run_exclusive('Save', lambda: save_flow.save_click(APP_STATE.session, ports))
+
+    def save() -> None:
+        startup_checks.finish_stdlib_fetch(APP_STATE, ports.status.update)
+        save_flow.save_click(APP_STATE.session, ports)
+
+    run_exclusive('Save', save)
 
 
 def backup_button_click() -> None:
@@ -638,10 +635,15 @@ def check_syntax(*, force: bool = False) -> None:
 
 
 def show_app_update(label: Label, default_color: str, version: str) -> None:
-    """The startup app-update check (a network call) and its label; ``build_footer`` calls it once, mid-build."""
-    update_stats = check_update.get_pc_app_update_status(version)
-    label_text = update_label.app_update_label(update_stats, version, default_color)
-    fw_gate.show_update_label(TkUpdateLabel(label), label_text, app_update_click)
+    """Show "Checking..." and start the app-update check (B20); ``build_footer`` calls it once, mid-build."""
+
+    def show(style: update_label.UpdateLabel) -> None:
+        fw_gate.show_update_label(TkUpdateLabel(label), style, app_update_click)
+
+    show(update_label.app_checking_label(version, default_color))
+    startup_checks.start_app_update_check(
+        APP_STATE, version, lambda status: show(update_label.app_update_label(status, version, default_color))
+    )
 
 
 def import_profile_click() -> None:
@@ -661,6 +663,7 @@ def export_profiles(selected_profiles: Sequence[int], zip_output_dir: str) -> No
 
 def save_and_zip(selected_profiles: Sequence[int], zip_output_dir: str) -> None:
     """Save every profile to the temp folder, zip the selected ones into ``zip_output_dir``, offer to show them."""
+    startup_checks.finish_stdlib_fetch(APP_STATE, WINDOW.app.root.update)
     temp_dp = DuckyPadDevice()
     temp_dp.device_type = temp_dp.dp24
     if save_flow.save_profile_to_temp_dir(APP_STATE.session, save_ports(), temp_dp):
@@ -752,16 +755,16 @@ def close_guard() -> ui_input_lock.CloseGuard:
 def start_gui(version: str) -> ui_app.App:
     """Build the main window in the order import used to (step 7.10), hold it in ``WINDOW`` and return it.
 
-    The dark-mode check, the app-data folders and welcome lines, the stdlib load
-    (its fetch is a network call), the window (``ui_app.build_app``; the app-update
-    check, another network call, runs inside it between the two update labels), the
+    The dark-mode check, the app-data folders and welcome lines, the cached stdlib
+    (its fetch starts on a background thread, B20), the window (``ui_app.build_app``;
+    the app-update check starts inside it, between the two update labels), the
     close guard, then expansion module 1 and one ``root.update()``. ``main`` calls it, and so do the UI
     test runners.
     """
     # darkdetect.isDark() returns None when the OS has no dark mode.
     theme = Theme.detect(is_dark=bool(darkdetect.isDark()), platform=sys.platform)
     prepare_app_data()
-    load_stdlib()
+    startup_checks.load_stdlib(APP_STATE, ext_lib_path)
     spec = ui_app.WindowSpec(version=version, scale=UI_SCALE, theme=theme)
     app = ui_app.build_app(Tk, spec, app_callbacks(theme, version))
     WINDOW.fill(app)
@@ -772,9 +775,11 @@ def start_gui(version: str) -> ui_app.App:
 
 
 def repeat_func() -> None:
-    """The 500 ms timer: the live check (script box idle, no operation running), the header button's colour, re-arm."""
-    if not operation.is_busy(APP_STATE) and time.time() - APP_STATE.editor.last_edit >= 0.75:
-        check_syntax()
+    """The 500 ms timer: startup results and live check (no operation running), the header button's colour, re-arm."""
+    if not operation.is_busy(APP_STATE):
+        APP_STATE.background.apply_finished()
+        if time.time() - APP_STATE.editor.last_edit >= 0.75:
+            check_syntax()
     app = WINDOW.app
     update_header_button_color(app.dashboard.edit_header_button, APP_STATE.session.settings)
     app.root.after(500, repeat_func)

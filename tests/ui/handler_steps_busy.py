@@ -46,6 +46,7 @@ __all__ = [
     'step_busy_pick',
     'step_busy_queued_click',
     'step_busy_save',
+    'step_stdlib_wait',
 ]
 
 JOB_WAIT_S = 20
@@ -508,5 +509,53 @@ def step_busy_error(ctx: Context) -> Observed:
         'edits_before': edits,
         'display': app_of(g).dashboard.status.get(),
         'card_is_model': _card_is_model(g, card),
+        'free': _is_free(g),
+    }
+
+
+def _wait_for_fetch(g: Namespace, action: Callable[[], object]) -> list[str | None]:
+    """Run ``action`` while a startup fetch runs that only Tk's pump can end; the operation that pumped."""
+    state = state_of(g)
+    settings = state.session.settings
+    real_lines = settings.stdlib_line_list
+    ended = threading.Event()
+    pumped_in: list[str | None] = []
+
+    def use_fetched(result: bool | None) -> None:
+        if result:
+            settings.stdlib_line_list = [*real_lines, 'FUN FETCHED()', 'RETURN 1', 'END_FUN']
+
+    def end_fetch() -> None:
+        pumped_in.append(state.operation)
+        ended.set()
+
+    state.background.start(g['startup_checks'].STDLIB_FETCH, lambda: ended.wait(JOB_WAIT_S), use_fetched)
+    app_of(g).root.after(100, end_fetch)
+    try:
+        action()
+    finally:
+        settings.stdlib_line_list = real_lines
+    return pumped_in
+
+
+def step_stdlib_wait(ctx: Context) -> Observed:
+    """Step 8.5: Save and Export wait for the startup fetch while Tk is pumped, then compile the fetched stdlib.
+
+    The key calls a function that only the fetched stdlib has, so a compile that did not wait fails.
+    """
+    g = ctx.g
+    card = _open_card(ctx, 'stdlib_wait')
+    out = ctx.work / 'stdlib_wait_zips'
+    out.mkdir()
+    state_of(g).session.profiles[0].keylist[0].script = 'USE_STDLIB\nFETCHED()\n'
+    saved_in = _wait_for_fetch(g, g['save_click'])
+    display = app_of(g).dashboard.status.get()
+    ctx.dialogs.answer('askyesno', False)
+    exported_in = _wait_for_fetch(g, lambda: g['export_profiles']([0], str(out)))
+    return {
+        'pumped_in': [*saved_in, *exported_in],
+        'display': display,
+        'card_is_model': _card_is_model(g, card),
+        'zips': len(list(out.iterdir())),
         'free': _is_free(g),
     }

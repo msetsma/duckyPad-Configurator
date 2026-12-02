@@ -11,6 +11,7 @@ last picked colour, no drag, expansion module 0, no one-time notice shown and
 an editor that was never edited or checked, and onboard slots not placed yet.
 ``operation`` names the running Connect, Save, Import or Export (step 8.1, B11); None when none runs.
 ``jobs`` runs its blocking calls on a worker, one at a time (step 8.3).
+``background`` runs the startup network calls on daemon threads (step 8.5, B20).
 The grouped UI fields are frozen records that a handler replaces (``dataclasses.replace``) instead of changing.
 """
 
@@ -18,6 +19,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from dpconfig.domain.profile_codec import Rgb
+from dpconfig.service_layer.background import BackgroundCalls
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.worker import JobRunner
 
@@ -55,6 +57,7 @@ class AppState:
     """The session model and the UI state that goes with it."""
 
     __slots__ = (
+        'background',
         'drag',
         'editor',
         'expansion_page',
@@ -78,6 +81,7 @@ class AppState:
         self.editor = EditorState()
         self.operation: str | None = None
         self.jobs = JobRunner()
+        self.background = BackgroundCalls()
 
 
 def has_selected_key(state: AppState, profile_selection: Sequence[int]) -> bool:

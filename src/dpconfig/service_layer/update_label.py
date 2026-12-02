@@ -8,7 +8,7 @@ open).
 from dataclasses import dataclass
 
 
-__all__ = ['CLICK_CURSOR', 'UpdateLabel', 'app_update_label', 'fw_update_label']
+__all__ = ['CLICK_CURSOR', 'UpdateLabel', 'app_checking_label', 'app_update_label', 'fw_update_label']
 
 CLICK_CURSOR = 'hand2'
 _UPDATE_LABEL_FG = 'black'  # B41
@@ -26,6 +26,11 @@ class UpdateLabel:
     fg: str
     bg: str
     clickable: bool
+
+
+def app_checking_label(version: str, default_bg: str) -> UpdateLabel:
+    """The "This app" label until the startup check has ended (step 8.5)."""
+    return UpdateLabel(f'This app ({version}): Checking...', _UPDATE_LABEL_FG, default_bg, clickable=False)
 
 
 def app_update_label(status: int, version: str, default_bg: str) -> UpdateLabel:
