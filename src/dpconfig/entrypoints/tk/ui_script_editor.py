@@ -12,9 +12,8 @@ the Tk-free ``script_editor_flow``. ``TkScriptEditorView`` is the
 ``ui_ports.ScriptEditorView`` over the built frame. Nothing here builds a
 widget at import time.
 
-The tabs' ``IntVar`` is made by the caller right after ``Tk()`` (the UI
-snapshots record it as ``PY_VAR0``) and passed in; the ``ScriptEditor``
-record holds it with the widgets. The tab width is measured with one
+The ``ScriptEditor`` record holds the tabs' ``IntVar`` with the widgets, because
+a ``Variable`` that is garbage collected unsets its Tcl variable. The tab width is measured with one
 ``font.Font`` made right before the script box, as before.
 """
 
@@ -95,16 +94,15 @@ class TkScriptEditorView:
         self.editor.status.config(text=text, fg=self.theme.ok if ok else ERROR_TEXT_COLOR)
 
 
-def build_script_editor(
-    root: Misc, scale: float, theme: Theme, tab: IntVar, callbacks: ScriptEditorCallbacks
-) -> ScriptEditor:
-    """Build the Scripts frame on ``root`` (not placed); ``tab`` is the On Press / On Release variable."""
+def build_script_editor(root: Misc, scale: float, theme: Theme, callbacks: ScriptEditorCallbacks) -> ScriptEditor:
+    """Build the Scripts frame on ``root`` (not placed), with the On Press tab chosen."""
     frame = LabelFrame(root, text='Scripts', width=scale_px(310, scale), height=scale_px(473, scale))
     instructions = Label(master=frame, text='duckyScript Instructions', fg=theme.link, cursor='hand2')
     root.update()
     instructions.place(x=scale_px(85, scale), y=0)
     instructions.bind('<Button-1>', callbacks.instructions)
     textbox = _build_textbox(root, frame, scale, theme, callbacks.modified)
+    tab = IntVar(master=frame, value=0)
     press_tab, release_tab = _build_tabs(frame, scale, tab, callbacks)
     root.update()
     status = Label(frame, text='')

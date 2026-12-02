@@ -73,7 +73,7 @@ def _callbacks(calls: Calls) -> ScriptEditorCallbacks:
 
 def _build(root: tkinter.Tk, scale: float = 1.0, calls: Calls | None = None) -> ScriptEditor:
     record = calls if calls is not None else Calls()
-    return build_script_editor(root, scale, THEME, tkinter.IntVar(master=root), _callbacks(record))
+    return build_script_editor(root, scale, THEME, _callbacks(record))
 
 
 def _spot(widget: tkinter.Misc) -> tuple[str, str, str, str]:
@@ -144,10 +144,10 @@ def test_root_updates_four_times_in_the_old_places(tk_root: tkinter.Tk, monkeypa
     assert seen == [(1, '', False), (2, 'place', False), (4, 'place', True), (5, 'place', True)]
 
 
-def test_both_tabs_write_the_variable_passed_in(tk_root: tkinter.Tk) -> None:
-    tab = tkinter.IntVar(master=tk_root)
-    editor = build_script_editor(tk_root, 1.0, THEME, tab, _callbacks(Calls()))
-    assert editor.tab is tab
+def test_both_tabs_write_the_records_variable(tk_root: tkinter.Tk) -> None:
+    editor = _build(tk_root)
+    tab = editor.tab
+    assert tab.get() == 0
     for button, value in ((editor.press_tab, '0'), (editor.release_tab, '1')):
         assert (str(button.cget('variable')), str(button.cget('value'))) == (str(tab), value)
     editor.release_tab.invoke()
@@ -167,7 +167,7 @@ def test_tabs_call_their_callbacks(tk_root: tkinter.Tk) -> None:
 def test_bindings_reach_their_callbacks(tk_root: tkinter.Tk) -> None:
     """Each binding runs a registered Tcl command named ``<digits><callback __name__>`` (see test_ui_profiles)."""
     callbacks = _callbacks(Calls())
-    editor = build_script_editor(tk_root, 1.0, THEME, tkinter.IntVar(master=tk_root), callbacks)
+    editor = build_script_editor(tk_root, 1.0, THEME, callbacks)
     bound: list[tuple[tkinter.Misc, str, Callable[..., object]]] = [
         (editor.instructions, '<Button-1>', callbacks.instructions),
         (editor.textbox, '<<Modified>>', callbacks.modified),

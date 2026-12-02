@@ -2,8 +2,7 @@
 
 ``build_app`` makes the Tk root and every frame in the order the old
 import-time code of ``duckypad_config.py`` used: the root (title, size, not
-resizable), the Scripts tab variable right after it (so it stays ``PY_VAR0``),
-Dashboard, Profiles, the encoder frames and Onboard Switches, Key Config,
+resizable), Dashboard, Profiles, the encoder frames and Onboard Switches, Key Config,
 Scripts, Resources and Updates (the startup app-update check runs in between,
 through the injected ``show_app_update``), the resource buttons, Import and
 Export, the "<-- Select a key" hint and the Expansion Modules frame. Every
@@ -17,7 +16,7 @@ opens no window.
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields, replace
-from tkinter import FALSE, IntVar, Label, Tk
+from tkinter import FALSE, Label, Tk
 from typing import Any
 
 from dpconfig.entrypoints.tk.app_config import scale_px
@@ -169,13 +168,11 @@ def build_app(make_root: Callable[[], Tk], spec: WindowSpec, callbacks: AppCallb
     """Make the root with ``make_root`` and build every frame on it in the old order; returns the ``App``."""
     root = _make_root(make_root, spec)
     scale, theme = spec.scale, spec.theme
-    tab = IntVar()  # B95
-    tab.set(0)
     dashboard = build_dashboard(root, scale, theme, callbacks.dashboard, NOT_CONNECTED_STATUS)
     profiles = build_profiles(root, scale, callbacks.profiles)
     onboard = build_onboard(root, scale, theme, profiles.frame, callbacks.key_grid)
     key_config = build_key_config(root, scale, profiles.frame, callbacks.key_config)
-    script_editor = build_script_editor(root, scale, theme, tab, callbacks.script_editor)
+    script_editor = build_script_editor(root, scale, theme, callbacks.script_editor)
     footer = build_footer(root, scale, callbacks.show_app_update)
     build_resource_buttons(footer.resources_frame, scale, callbacks.resource_links)
     transfer = build_transfer_buttons(profiles, callbacks.transfer)

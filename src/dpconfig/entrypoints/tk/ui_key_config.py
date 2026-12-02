@@ -12,9 +12,8 @@ Tk-free ``key_config_flow``. ``TkKeyConfigView`` is the
 ``ui_ports.ColorPicker`` over the ``askcolor`` the GUI looks up per call.
 Nothing here builds a widget at import time.
 
-The UI snapshots also record the variable names (``PY_VAR``) and the
-process-wide Checkbutton numbers, so each ``IntVar`` is made right before its
-Checkbutton, in the old order: custom colour, abort, no repeat. The record
+The UI snapshots also record the process-wide Checkbutton numbers, so the
+Checkbuttons are made in the old order: custom colour, abort, no repeat. The record
 holds every variable, because a ``Variable`` that is garbage collected unsets
 its Tcl variable.
 
@@ -135,7 +134,7 @@ def build_key_config(root: Misc, scale: float, left: Misc, callbacks: KeyConfigC
 
 
 def _toggle(frame: LabelFrame, text: str, command: Callable[[], object], y: int, scale: float) -> Toggle:
-    """An ``IntVar``, then its disabled Checkbutton at ``(15, y)`` (that order keeps the ``PY_VAR`` names)."""
+    """An ``IntVar``, then its disabled Checkbutton at ``(15, y)``."""
     var = IntVar(master=frame)
     box = Checkbutton(frame, text=text, variable=var, command=command, state=DISABLED)
     box.place(x=scale_px(15, scale), y=scale_px(y, scale))

@@ -517,10 +517,7 @@ def _frames(root: tkinter.Tk) -> Frames:
     grid_callbacks = _callbacks(Calls())
     onboard = build_onboard(root, 1.0, THEME, profiles.frame, grid_callbacks)
     key_config = ui_key_config.build_key_config(root, 1.0, profiles.frame, _record_of(ui_key_config.KeyConfigCallbacks))
-    tab = tkinter.IntVar(master=root)
-    editor = ui_script_editor.build_script_editor(
-        root, 1.0, THEME, tab, _record_of(ui_script_editor.ScriptEditorCallbacks)
-    )
+    editor = ui_script_editor.build_script_editor(root, 1.0, THEME, _record_of(ui_script_editor.ScriptEditorCallbacks))
     transfer = ui_profiles.build_transfer_buttons(profiles, _record_of(ui_profiles.TransferCallbacks))
     grid = join_key_grid(onboard, build_key_hint(root, 1.0), build_expansion(root, 1.0, THEME, grid_callbacks))
     return Frames(dashboard, profiles, transfer, key_config, editor, grid)

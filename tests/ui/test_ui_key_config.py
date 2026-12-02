@@ -195,12 +195,6 @@ def test_variables_and_checkbuttons_are_named_in_the_old_order(tk_root: tkinter.
     assert len(set(box_numbers)) == len(box_numbers)
 
 
-def test_each_variable_is_made_right_before_its_checkbutton(tk_root: tkinter.Tk) -> None:
-    """The variables are consecutive: no other variable is made between them (so PY_VAR8, 9, 10 stay)."""
-    numbers = [_suffix(str(toggle.var)) for toggle in _toggles(_build(tk_root))]
-    assert numbers == list(range(numbers[0], numbers[0] + 3))
-
-
 def test_variables_live_while_the_record_is_held(tk_root: tkinter.Tk) -> None:
     key_config = _build(tk_root)
     gc.collect()
