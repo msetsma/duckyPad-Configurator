@@ -214,7 +214,7 @@ def _ordered_ops(scan: TreeScan) -> list[DpFileOp]:
     ops = [*top_ops.first]
     for sub_ops in kept:
         ops += sub_ops.first
-    ops += top_ops.writes
+    ops += top_ops.writes  # B114
     ops += _new_dir_copy_ops(scan)
     for sub_ops in kept:
         ops += sub_ops.writes
