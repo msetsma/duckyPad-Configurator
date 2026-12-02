@@ -4,7 +4,7 @@ The emulated locales in ``profile_support.LOCALES`` patch
 ``locale.getpreferredencoding``, which only steers ``text_io``'s fallback codec;
 a bare ``open(path)`` would still use the real locale and so pass on every
 UTF-8 CI machine. This static check catches it on any OS. Vendored ``dsvm_*``
-files and the ``_*`` build scripts are not part of the app's file I/O.
+files and the top-level ``_*`` build scripts are not part of the app's file I/O.
 """
 
 import ast
@@ -12,10 +12,14 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from src_paths import app_modules
 
 
-SRC = Path(__file__).resolve().parents[1] / 'src'
-APP_MODULES = sorted(p for p in SRC.glob('*.py') if not p.name.startswith(('dsvm_', '_')))
+# Recursive (step L0): modules in the dpconfig package are scanned too.
+APP_MODULES = app_modules()
+# 57 app modules at step L0. A glob that finds fewer has stopped looking in the
+# right place; raise this when modules are added, never lower it for a move.
+MIN_APP_MODULES = 57
 # Receivers whose ``.open(...)`` is not a file open.
 NOT_FILE_OPENERS = frozenset({'webbrowser'})
 
@@ -61,3 +65,7 @@ def test_guard_flags_a_bare_open(tmp_path: Path) -> None:
         encoding='utf-8',
     )
     assert list(_text_opens_without_encoding(sample)) == [1, 4]
+
+
+def test_guard_scans_every_app_module() -> None:
+    assert len(APP_MODULES) >= MIN_APP_MODULES

@@ -16,9 +16,9 @@ values) and the frozen records that hold the grouped fields.
 
 import ast
 import dataclasses
-from pathlib import Path
 
 import pytest
+from src_paths import module_paths
 
 from app_state import INITIAL_LAST_RGB, AppState, DragState, EditorState, Notices
 from duck_objs import dp_global_settings
@@ -26,32 +26,30 @@ from hid_common import dp_type
 from load_notice import SkippedOnLoad
 
 
-SRC_DIR = Path(__file__).resolve().parents[2] / 'src'
 # Step 7.6: the Connect code moved to connect_flow.py, so the guard reads it too;
 # step 7.7 added save_flow.py and fw_gate.py, step 7.8 the three ui_* modules, step 7.9a ui_dashboard.py,
 # step 7.9b ui_profiles.py and profile_list_flow.py, step 7.9c ui_script_editor.py and script_editor_flow.py,
 # step 7.9d ui_key_config.py and key_config_flow.py, step 7.9e ui_key_grid.py and key_grid_flow.py,
 # step 7.10 ui_app.py (the window build; the GUI holds it in WINDOW, an AppSlot, without a global statement).
-GUI_SOURCES = tuple(
-    SRC_DIR / name
-    for name in (
-        'duckypad_config.py',
-        'connect_flow.py',
-        'save_flow.py',
-        'fw_gate.py',
-        'ui_widgets.py',
-        'ui_dialogs.py',
-        'ui_header_editor.py',
-        'ui_dashboard.py',
-        'ui_profiles.py',
-        'profile_list_flow.py',
-        'ui_script_editor.py',
-        'script_editor_flow.py',
-        'ui_key_config.py',
-        'key_config_flow.py',
-        'ui_key_grid.py',
-        'key_grid_flow.py',
-        'ui_app.py',
+GUI_SOURCES = module_paths(
+    (
+        'duckypad_config',
+        'connect_flow',
+        'save_flow',
+        'fw_gate',
+        'ui_widgets',
+        'ui_dialogs',
+        'ui_header_editor',
+        'ui_dashboard',
+        'ui_profiles',
+        'profile_list_flow',
+        'ui_script_editor',
+        'script_editor_flow',
+        'ui_key_config',
+        'key_config_flow',
+        'ui_key_grid',
+        'key_grid_flow',
+        'ui_app',
     )
 )
 RETIRED_UI_GLOBALS = frozenset(

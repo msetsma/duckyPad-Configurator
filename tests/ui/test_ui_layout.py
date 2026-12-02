@@ -11,16 +11,16 @@ bug B42 and the resource-button wiring.
 import ast
 from collections.abc import Callable
 from dataclasses import astuple
-from pathlib import Path
 
 import pytest
+from src_paths import module_path
 
 import ui_layout
 from shared import EXP_BUTTON_START, MAX_KEY_COUNT, MECH_OBSW_COUNT, is_expansion_button, is_rotary_encoder_button
 
 
 SCALES = (0.75, 1, 1.25, 1.33, 1.5, 2)
-GUI_SOURCE = Path(__file__).resolve().parents[2] / 'src' / 'duckypad_config.py'
+GUI_SOURCE = module_path('duckypad_config')
 
 PlaceArgs = tuple[int, int, int | None, int | None]
 CaptionArgs = tuple[str, PlaceArgs]

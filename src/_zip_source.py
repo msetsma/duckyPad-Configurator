@@ -1,31 +1,66 @@
-import os
-import sys
+"""Zip the source tree of ``src/`` into ``duckypad_config_<version>_source.zip``.
+
+Run from ``src/``. The archive leaves out the named top-level build files
+(``EXCLUDED_TOP_LEVEL``) and every ``__pycache__`` folder at any depth; package
+folders and their ``__init__.py`` files are kept on every OS.
+"""
+
 import platform
+import subprocess
+import sys
+from collections.abc import Sequence
+from pathlib import Path
 
-THIS_VERSION = None
-try:
-    mainfile = open('duckypad_config.py')
-    for line in mainfile:
+
+__all__ = ['EXCLUDED_TOP_LEVEL', 'read_version', 'zip_command']
+
+MAIN_SCRIPT = 'duckypad_config.py'
+# Build-only files in src/ that the source zip leaves out. A new top-level
+# ``_*`` file must be added here (tests/test_zip_source.py checks it).
+EXCLUDED_TOP_LEVEL: tuple[str, ...] = (
+    '_build_mac_pyinstaller.py',
+    '_build_windows.py',
+    '_icon.icns',
+    '_icon.ico',
+    '_zip_source.py',
+    'setup.py',
+)
+CACHE_DIR = '__pycache__'
+
+
+def read_version(main_text: str) -> str | None:
+    """The quoted value on the ``THIS_VERSION_NUMBER =`` line, None when absent."""
+    # Same scrape text as the build scripts (tests/test_release_version.py pins it).
+    version = None
+    for line in main_text.splitlines(keepends=True):
         if "THIS_VERSION_NUMBER =" in line:
-            THIS_VERSION = line.replace('\n', '').replace('\r', '').split("'")[-2]
-    mainfile.close()
-except Exception as e:
-    print('zip_source exception:', e)
-    exit()
+            version = line.replace('\n', '').replace('\r', '').split("'")[-2]
+    return version
 
-if THIS_VERSION is None:
-    print('could not find version number!')
-    exit()
 
-zip_file_name = f"duckypad_config_{THIS_VERSION}_source.zip"
+def zip_command(system: str, zip_name: str) -> Sequence[str] | None:
+    """The archiver argv for ``system`` (``platform.system()``), None when unsupported."""
+    if system == 'Windows':
+        excludes = [f'-x!{name}' for name in EXCLUDED_TOP_LEVEL]
+        return ['7z.exe', 'a', zip_name, './', *excludes, f'-xr!{CACHE_DIR}']
+    if system in {'Darwin', 'Linux'}:
+        excludes = [arg for name in EXCLUDED_TOP_LEVEL for arg in ('-x', name)]
+        return ['zip', '-r', zip_name, './', *excludes, '-x', f'*{CACHE_DIR}*']
+    return None
 
-os.system("rm -fv ./*.zip")
 
-current_os = platform.system()
+def main() -> None:
+    """Delete old zips in the working directory, then build the source zip there."""
+    version = read_version(Path(MAIN_SCRIPT).read_text(encoding='utf-8'))
+    if version is None:
+        sys.exit('could not find version number!')
+    command = zip_command(platform.system(), f'duckypad_config_{version}_source.zip')
+    if command is None:
+        sys.exit('Unsupported OS')
+    for old_zip in Path().glob('*.zip'):
+        old_zip.unlink()
+    subprocess.run(command, check=True)
 
-if current_os == "Windows":
-    os.system(f"7z.exe a {zip_file_name} ./ -x!_* -x!setup.py")
-elif current_os == "Darwin" or current_os == "Linux":
-    os.system(f"zip -r {zip_file_name} ./ -x '_*' -x 'setup.py'")
-else:
-    print("Unsupported OS")
+
+if __name__ == '__main__':
+    main()
