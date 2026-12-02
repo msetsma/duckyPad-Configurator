@@ -355,6 +355,26 @@ def step_connect_pro(ctx: Context) -> Observed:
     return {**_loaded(ctx.g), 'selected_rows': _selected_rows(ctx.g), **_panels(ctx.g)}
 
 
+def step_connect_dp20_dump_fails(ctx: Context) -> Observed:
+    """From the Pro tree, a 2020 whose SD dump fails: B6 puts the Pro back, and B13 its column 4 with it.
+
+    The 2020 attempt hid column 4 (``hide_relf``) and the restore keeps the reset grid, so only
+    ``show_relf`` places the slots again. The Pro is then connected again for the steps after this one.
+    """
+    g = ctx.g
+    real_dumpsd = g['dp20_dumpsd']
+    g['hid_op'].scan_duckypads = lambda: [_info(g, 'DP_MODEL_OG_DUCKYPAD')]
+    g['dp20_dumpsd'] = SimpleNamespace(dump_sd=lambda *args: False)
+    try:
+        g['connect_button_click']()
+    finally:
+        g['hid_op'].scan_duckypads = _no_device_scan
+        g['dp20_dumpsd'] = real_dumpsd
+    observed = {**_device(g), 'profiles': profile_names(g), **_panels(g)}
+    step_connect_pro(ctx)
+    return observed
+
+
 # ---------------------------------------------------------------- steps: header, export, import
 
 
@@ -485,6 +505,7 @@ STEPS: tuple[tuple[str, Step], ...] = (
     ('connect_dp20', step_connect_dp20),
     ('connect_pro_storage_timeout', step_connect_pro_storage_timeout),
     ('connect_pro', step_connect_pro),
+    ('connect_dp20_dump_fails', step_connect_dp20_dump_fails),
     ('profile_list_edits', step_profile_list_edits),
     ('profile_settings', step_profile_settings),
     ('profile_toggles', step_profile_toggles),

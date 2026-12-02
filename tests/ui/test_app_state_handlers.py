@@ -135,6 +135,16 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'expansion_tease_shown': False,
         'dialogs': [],
     },
+    'connect_dp20_dump_fails': {
+        'device_type': 'dp24',
+        'connection_type': 'usbmsc',
+        'profiles': _PRO,
+        'hidden_keys': [],
+        'encoders_shown': True,
+        'expansion_shown': True,
+        'expansion_tease_shown': False,
+        'dialogs': ['showerror'],
+    },
     'profile_list_edits': {
         'add': ['Coding', 'New', 'Media', 'Gaming'],
         'add_selected': 1,
