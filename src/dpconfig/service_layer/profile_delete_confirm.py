@@ -23,6 +23,7 @@ __all__ = [
     'PROFILE_FOLDER_PREFIX',
     'ProfileChanges',
     'confirm_delete_text',
+    'listed_names',
     'profile_changes',
     'target_name',
 ]
@@ -95,7 +96,8 @@ def profile_changes(ops: Sequence[DpFileOp], model_root: str) -> ProfileChanges:
     return ProfileChanges(removed=_names(deleted_in), added=_names(added))
 
 
-def _listed(names: Sequence[str], limit: int) -> list[str]:
+def listed_names(names: Sequence[str], limit: int = MAX_LISTED) -> list[str]:
+    """One dialog line per name, cut at ``limit`` with a line that counts the rest."""
     shown = [f'- {name}' for name in names[:limit]]
     hidden = len(names) - limit
     if hidden > 0:
@@ -107,9 +109,9 @@ def confirm_delete_text(changes: ProfileChanges, target: str = 'duckyPad', limit
     """The Yes/No question for ``changes`` (``target``: 'duckyPad' or 'folder'), each list cut at ``limit``."""
     count = len(changes.removed)
     head = f'these {count} profiles' if count > 1 else 'this profile'
-    sections = ['\n'.join([f'Save will delete {head} from the {target}:', *_listed(changes.removed, limit)])]
+    sections = ['\n'.join([f'Save will delete {head} from the {target}:', *listed_names(changes.removed, limit)])]
     if changes.added:
-        sections.append('\n'.join(['and add:', *_listed(changes.added, limit)]))
+        sections.append('\n'.join(['and add:', *listed_names(changes.added, limit)]))
         sections.append(_RENAME_NOTE)
     sections.append(
         'Yes: save and delete them.\n'

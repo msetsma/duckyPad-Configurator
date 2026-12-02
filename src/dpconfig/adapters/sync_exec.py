@@ -24,6 +24,7 @@ from typing import cast
 import hid
 
 from dpconfig.adapters import hid_op
+from dpconfig.adapters.link_check import is_link
 from dpconfig.adapters.progress_report import ProgressCallback, report_progress
 from dpconfig.domain.domain_errors import SyncDeleteError
 from dpconfig.domain.file_op import DpFileOp
@@ -47,15 +48,6 @@ def _delete_failed(path: Path, error: OSError) -> SyncDeleteError:
     return SyncDeleteError(f'Could not delete {path}\n\n{error}')
 
 
-def _is_link(path: Path) -> bool:
-    """True for a symlink or a Windows junction; raises OSError when the OS does not say.
-
-    ``is_symlink`` and ``is_junction`` may answer False on an error, so ``lstat`` runs first.
-    """
-    path.lstat()
-    return path.is_symlink() or path.is_junction()
-
-
 def _remove_dir_or_link(path: Path) -> None:
     """Remove an empty folder, or a symlink or junction to a folder without following it."""
     if path.is_symlink():
@@ -77,7 +69,7 @@ def _delete_content(path: Path, errors: list[OSError]) -> None:
     ``os.walk`` lists one level per call: its own bottom-up walk enters junctions (B101).
     """
     try:
-        if _is_link(path):
+        if is_link(path):
             return
     except OSError as e:
         errors.append(e)

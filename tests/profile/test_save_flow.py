@@ -138,7 +138,11 @@ def test_b12_import_refuses_a_full_list_before_the_file_dialog(tmp_path: Path) -
     state = make_session(profiles=[_named(f'P{index}') for index in range(MAX_PROFILE_COUNT)])
     save_flow.import_profile(state, make_save_run(tmp_path, gui, state).ports)
     assert len(state.profiles) == MAX_PROFILE_COUNT
-    assert (gui.errors, gui.infos, gui.titles) == ([save_flow.IMPORT_FULL_TEXT], [], [('error', 'Error')])
+    assert (gui.errors, gui.infos, gui.titles) == (
+        [save_flow.import_full_text(MAX_PROFILE_COUNT)],
+        [],
+        [('error', 'Error')],
+    )
 
 
 def test_b12_import_below_the_limit_appends(tmp_path: Path) -> None:

@@ -32,6 +32,7 @@ from dpconfig.adapters import (
     dp20_dumpsd,
     ds_stdlib,
     hid_op,
+    link_check,
     profile_store,
     profile_transfer,
 )
@@ -279,6 +280,7 @@ def save_ports() -> SavePorts:
             msc_drive=put_duckypad_in_msc_mode_and_get_drive_path,
             eject=hid_op.eject_drive,
             sw_reset=hid_op.duckypad_hid_sw_reset,
+            linked_profiles=link_check.linked_profile_dirs,
             plan_sync=file_sync.plan_sync,
             apply_sync=file_sync.apply_sync,
             refresh_hid_mirror=partial(file_sync.refresh_hid_mirror, delete_path=delete_path),
