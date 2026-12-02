@@ -233,11 +233,12 @@ def test_import_matches_golden(name: str, tmp_path: Path) -> None:
 
 
 def _check_status_events(events: list[str], errors: list[str]) -> None:
-    """Status text of one GUI save: none on a compile error, else Saving..., Writing ..., [Save FAILED!]."""
-    if errors and not events:
+    """Status text of one GUI save: Compiling..., then Save FAILED!, or Saving..., Writing ..., [Save FAILED!]."""
+    assert events[:2] == ['Compiling...', '<update>']
+    if errors and events[2:] == ['Save FAILED!']:
         return
-    assert events[:2] == ['Saving...', '<update>']
-    writes = events[2:]
+    assert events[2:4] == ['Saving...', '<update>']
+    writes = events[4:]
     if errors:
         assert writes[-1] == 'Save FAILED!'
         writes = writes[:-1]

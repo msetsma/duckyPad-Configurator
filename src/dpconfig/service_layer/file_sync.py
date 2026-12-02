@@ -45,13 +45,13 @@ def _apply_hid(hid_path: bytes, plan: SyncPlan, progress: ProgressCallback | Non
 
 
 def apply_sync(plan: SyncPlan, this_duckypad: DuckyPadDevice, progress: ProgressCallback | None = None) -> None:
-    """Run ``plan``: HID file commands for a HID-connected duckyPad, else a direct file copy (no progress)."""
+    """Run ``plan``: HID file commands for a HID-connected duckyPad, else a direct file copy."""
     if this_duckypad.connection_type == this_duckypad.hidmsg:
         # B93
         info_dict = cast('dict[str, bytes]', this_duckypad.info_dict)
         _apply_hid(info_dict['hid_path'], plan, progress)
     else:
-        sync_exec.apply_ops_msc(plan.ops)
+        sync_exec.apply_ops_msc(plan.ops, progress)
 
 
 def duckypad_file_sync_hid(
@@ -79,7 +79,7 @@ def duckypad_file_sync(
 
     ``plan_sync`` then ``apply_sync`` with no question in between. A
     HID-connected duckyPad gets the ops over HID; every other connection type
-    (USB mass storage, local folder) gets a direct file copy, with no progress.
+    (USB mass storage, local folder) gets a direct file copy.
     """
     apply_sync(plan_sync(orig_path, modified_path, protected), this_duckypad, progress)
 

@@ -189,7 +189,7 @@ Other editor details not covered above:
 
 ## 6. Save (`save_flow.save_click` and its helpers; called by the GUI wrapper `tk_gui.save_click` with the ports `tk_gui.save_ports` builds per click)
 
-Since step 8.5 `tk_gui.save_click` first waits for a running startup stdlib fetch (`startup_checks.finish_stdlib_fetch`; owner decision 2026-12-02). The input is locked and the window repaints. The compile then uses the newest cached stdlib, which is the new one after a successful fetch. A fetch that has ended costs no wait. The 5 s timeout does not limit the whole download ([step8-concurrency-plan.md](step8-concurrency-plan.md) §6).
+Since step 8.5 `tk_gui.save_click` first waits for a running startup stdlib fetch (`startup_checks.finish_stdlib_fetch`; owner decision 2026-12-02). The input is locked, the window repaints and the status line shows "Fetching standard library..." (step 8.6), then its old text again. The compile then uses the newest cached stdlib, which is the new one after a successful fetch. A fetch that has ended costs no wait. The 5 s timeout does not limit the whole download ([step8-concurrency-plan.md](step8-concurrency-plan.md) §6).
 
 The guardrail order in `save_flow.save_click` / `save_flow._sync_to_target`: linked profile folders (B108) -> too many profiles for the model (B103) -> dropped keys (B69) -> compile and write the new backup -> once-per-load notice -> `_ready_target` (B18) -> plan the sync -> profile-delete question -> stale key files question -> device backup -> apply the sync -> eject/reboot or reboot/mirror refresh -> "Done!".
 
@@ -217,7 +217,7 @@ sequenceDiagram
     end
     C->>VM: compile_service.compile_all_scripts (every key, press + release)
     alt compile error or size >= MAX_BIN_SIZE
-        C->>U: "ERROR on Profile [..] Key [..]" or "Script size too large!", then "Backup save failed" (abort)
+        C->>U: "ERROR on Profile [..] Key [..]" or "Script size too large!" and status "Save FAILED!", then "Backup save failed" (abort)
     end
     C->>FS: profile_store.write_profile_tree: profile_info.txt, user_header.txt,<br/>profile_X/config.txt, keyN.txt/.dsb, keyN-release.txt/.dsb
     alt SaveError (write failed, or clashing profile names, B12)
@@ -282,7 +282,7 @@ For each key: `compile_service.make_final_script` (`shared.py:72-79` at `e8d5d58
 
 ### 6.2 `save_flow.save_everything(state, ports, save_path, dp_obj)` (step 7.7, was GUI 917-1022 at `e8d5d58`; body in `profile_store.write_profile_tree`)
 
-1. `compile_service.compile_all_scripts(APP_STATE.session.profiles, APP_STATE.session.settings, ports.deps.pump)`; since step 8.2 it runs `root.update()` after each compiled key, with the input locked; a `CompileError` shows its text in an error dialog and aborts.
+1. Status "Compiling..." (step 8.6). `compile_service.compile_all_scripts(APP_STATE.session.profiles, APP_STATE.session.settings, ports.deps.pump)`; since step 8.2 it runs `root.update()` after each compiled key, with the input locked; a `CompileError` shows its text in an error dialog, sets the status to "Save FAILED!" (step 8.6; before, the old status text stayed) and aborts.
 2. Status "Saving...". `profile_store.validate_data_objs`: rewrite every `profile.path` to `save_path/profile_<name>`, None scripts -> `""`, `key.index = slot + 1`.
 3. `profile_info.txt`: `"{i+1} {name}"` per profile.
 4. `user_header.txt`: written, or deleted if the header list is empty.
@@ -296,6 +296,7 @@ Diff rules, op order and HID/MSC execution: [device-protocol.md §7](device-prot
 
 - Device made equal to the new backup tree for whitelisted names (`profile_`, `dpkm_`, `config.txt`, `key`, `profile_info.txt`, `user_header.txt`; anything containing `keymaps` excluded), except the protected paths of §6.4: anything the model dropped (a profile or key removed in the editor) is deleted, anything the load never read is kept. Only the top level and one level of subfolders are compared.
 - Order: top-level deletes, copies, rmdirs, mkdirs; then the files of new folders; then deletes and copies inside folders that exist on both sides; then `state.sps` deletes for touched profile folders (`sync_plan.get_remove_sps_ops`). Changed files are deleted and then copied. Not atomic.
+- The status line shows "Saving: <path>" before each op (MSC and local folder since step 8.6).
 - HID replies are checked since step 5 (B9, `hid_transport.request`): a BUSY reply is retried, and a device that stays BUSY for 10 s, a non-OK reply or a silent device (5 s read timeout) raises `DeviceError`. The sync stops at that op and Save shows "Save failed" (no reset, no HID mirror refresh). Since the bug sweep (B56 fixed) an MSC or local-folder delete the OS refuses (read-only, locked), or any delete after the drive or folder is gone, raises `SyncDeleteError` (`sync_exec._delete_planned`); Save shows "Save failed" the same way, with no eject or reboot. A folder delete removes what it can before it raises. Later ops do not run and nothing is rolled back (B10).
 - "Eject" is `diskutil unmountDisk force` on macOS, `umount -l` on Linux, and a 1 s sleep on Windows, before the reset command (`hid_op.eject_drive`, `hid_op._eject_argv`). It runs on the worker since step 8.4.
 - **Eject timeout** (macOS and Linux, step 8.4): when the unmount command does not end within 30 s (`hid_op.EJECT_TIMEOUT_S`), `eject_drive` raises `EjectTimeoutError` and leaves the command running. The profiles are copied, but the drive may still be writing. Save sets the status "Saved, but not ejected" and shows a warning titled "Do not unplug yet". The text says to wait a few minutes, eject the drive in the file manager if it is still listed, then unplug the duckyPad, plug it in again and press Connect. The duckyPad is not rebooted and "Done!" is not shown. Before step 8.4 Save waited without a limit.

@@ -67,7 +67,8 @@ def test_save_everything_reports_a_failed_write(tmp_path: Path) -> None:
     gui = GuiStub()
     run = make_save_run(tmp_path, gui, make_session(), write_tree=failing_write)
     assert save_flow.save_everything(run.state, run.ports, str(tmp_path / 'out'), DuckyPadDevice()) is False
-    assert (gui.errors, gui.events) == (['disk full'], ['Saving...', '<update>', 'Save FAILED!'])
+    assert gui.errors == ['disk full']
+    assert gui.events == ['Compiling...', '<update>', 'Saving...', '<update>', 'Save FAILED!']
 
 
 def _zip(path: Path, members: dict[str, str]) -> Path:
