@@ -325,7 +325,18 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
     },
     'busy_connect': {
         **_ATTACK_REFUSED,
-        'bells': 1,
+        'dialogs': ['askyesno'],
+        'bells': 0,
+        'on_worker': [True],
+        'close_question': [
+            {
+                'title': 'Still working',
+                'message': 'Closing now can leave the duckyPad half written. Close anyway?',
+                'icon': 'warning',
+                'default': 'no',
+            }
+        ],
+        'ends_process': True,
         'scans': 1,
         'profiles': _DP20,
         'root_is_hid_dump': True,
@@ -336,7 +347,7 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         **_ATTACK_REFUSED,
         'scans': 0,
         'edits_before': [True, True],
-        'back_ups': 1,
+        'on_worker': [True],
         'display': 'Done!',
         'root_folder': 'busy_back_up',
         'card_is_model': True,
@@ -370,7 +381,7 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'display': 'Done!',
         'dialogs': [],
     },
-    'repeat_func': {'checked': [False, True], 'rearmed': [[500, 'repeat_func'], [500, 'repeat_func']], 'dialogs': []},
+    'repeat_func': {'checked': [False, True, False], 'rearmed': [[500, 'repeat_func']] * 3, 'dialogs': []},
     'backups': {
         'opened': [['open', True], ['xdg-open', True], ['open_url_safe', True]],
         'dialogs': ['showinfo', 'showinfo', 'showinfo'],

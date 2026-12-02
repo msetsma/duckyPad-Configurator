@@ -458,7 +458,7 @@ def _card_files(card: Path) -> Observed:
 
 
 def step_repeat_func(ctx: Context) -> Observed:
-    """A tick right after an edit skips the syntax check, one long after it runs it; each re-arms the timer."""
+    """The check is skipped right after an edit and while an operation runs (step 8.3); each tick re-arms."""
     g = ctx.g
     state = state_of(g)
     root = app_of(g).root
@@ -469,12 +469,14 @@ def step_repeat_func(ctx: Context) -> Observed:
     root.after = lambda ms, func: armed.append((ms, func.__name__))
     g['check_syntax'] = lambda: calls.append(None)
     try:
-        for last_edit in (datetime.now(UTC).timestamp() + 3600, 0.0):
+        for last_edit, running in ((datetime.now(UTC).timestamp() + 3600, None), (0.0, None), (0.0, 'Save')):
+            state.operation = running
             state.editor = replace(state.editor, last_edit=last_edit)
             before = len(calls)
             g['repeat_func']()
             checked.append(len(calls) > before)
     finally:
+        state.operation = None
         del root.after
         g['check_syntax'] = real_check_syntax
     return {'rearmed': armed, 'checked': checked}
@@ -483,13 +485,15 @@ def step_repeat_func(ctx: Context) -> Observed:
 def step_backups(ctx: Context) -> Observed:
     """The Backups button per platform: the opener's name, and whether it got exactly the backup folder."""
     g = ctx.g
-    replaced = {name: g[name] for name in ('sys', 'subprocess', 'open_url_safe')}
+    opener = vars(g['backup_folder'])
+    real_subprocess = opener['subprocess']
+    replaced = {name: g[name] for name in ('sys', 'open_url_safe')}
     opened: list[list[object]] = []
 
     def popen(argv: list[str]) -> None:
         opened.append([Path(argv[0]).stem, argv[1:] == [g['backup_path']]])
 
-    g['subprocess'] = SimpleNamespace(Popen=popen)
+    opener['subprocess'] = SimpleNamespace(Popen=popen)
     g['open_url_safe'] = lambda url: opened.append(['open_url_safe', url == g['backup_path']])
     try:
         for platform in ('darwin', 'linux', 'win32'):
@@ -497,6 +501,7 @@ def step_backups(ctx: Context) -> Observed:
             g['backup_button_click']()
     finally:
         g.update(replaced)
+        opener['subprocess'] = real_subprocess
     return {'opened': opened}
 
 

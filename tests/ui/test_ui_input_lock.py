@@ -1,6 +1,5 @@
-"""Step 8.1 (B11): the input lock and the close guard, on a real Tk root."""
+"""Step 8.1 (B11): the input lock, on a real Tk root."""
 
-import sys
 import tkinter
 from collections.abc import Iterator
 
@@ -155,37 +154,3 @@ def test_hold_takes_the_grab_back_after_the_device_picker(tk_root: tkinter.Tk) -
 def test_hold_does_nothing_without_a_lock(tk_root: tkinter.Tk) -> None:
     ui_input_lock.hold(tk_root)
     assert tk_root.grab_current() is None
-
-
-def test_close_is_refused_while_busy(tk_root: tkinter.Tk, monkeypatch: pytest.MonkeyPatch) -> None:
-    calls: list[str] = []
-    monkeypatch.setattr(tk_root, 'destroy', lambda: calls.append('destroy'))
-    monkeypatch.setattr(tk_root, 'bell', lambda: calls.append('bell'))
-    busy = [True]
-    ui_input_lock.guard_close(tk_root, lambda: busy[0], platform='win32')
-    try:
-        tk_root.tk.eval(tk_root.protocol('WM_DELETE_WINDOW'))
-        busy[0] = False
-        tk_root.tk.eval(tk_root.protocol('WM_DELETE_WINDOW'))
-    finally:
-        tk_root.protocol('WM_DELETE_WINDOW', '')
-    assert calls == ['bell', 'destroy']
-
-
-@pytest.mark.skipif(sys.platform != 'darwin', reason='only Tk Aqua has ::tk::mac::Quit')
-def test_mac_quit_is_refused_while_busy(tk_root: tkinter.Tk, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Cmd-Q calls ``::tk::mac::Quit``; without it Tk would call ``exit``, also in the middle of a Save."""
-    calls: list[str] = []
-    monkeypatch.setattr(tk_root, 'destroy', lambda: calls.append('destroy'))
-    monkeypatch.setattr(tk_root, 'bell', lambda: calls.append('bell'))
-    busy = [True]
-    ui_input_lock.guard_close(tk_root, lambda: busy[0])
-    try:
-        assert str(tk_root.tk.eval('info commands ::tk::mac::Quit')) == '::tk::mac::Quit'
-        tk_root.tk.eval('::tk::mac::Quit')
-        busy[0] = False
-        tk_root.tk.eval('::tk::mac::Quit')
-    finally:
-        tk_root.tk.deletecommand('::tk::mac::Quit')
-        tk_root.protocol('WM_DELETE_WINDOW', '')
-    assert calls == ['bell', 'destroy']

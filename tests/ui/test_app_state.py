@@ -61,7 +61,17 @@ RETIRED_GLOBALS = frozenset(
     {'THIS_DUCKYPAD', 'this_global_setting', 'profile_list', 'dp_root_folder_path', 'skipped_on_load'}
 )
 SESSION_FIELDS = ('device', 'settings', 'profiles', 'root_path', 'skipped_on_load')
-UI_FIELDS = ('selected_key', 'last_rgb', 'drag', 'expansion_page', 'keys_landscape', 'notices', 'editor', 'operation')
+UI_FIELDS = (
+    'selected_key',
+    'last_rgb',
+    'drag',
+    'expansion_page',
+    'keys_landscape',
+    'notices',
+    'editor',
+    'operation',
+    'jobs',
+)
 
 
 @pytest.fixture(scope='module')
