@@ -6,8 +6,7 @@ Writing mirrors the in-memory model to a folder: ``profile_info.txt``,
 Text files are UTF-8 with LF line endings on every OS (``text_io``, B54).
 Scripts must be compiled first (``compile_service.compile_all_scripts``).
 UI feedback goes through ``SaveHooks``; failures raise ``SaveError`` with the
-text of the GUI's dialog. Known bugs are preserved and tagged with their
-docs/tech-debt.md IDs.
+text of the GUI's dialog.
 """
 
 import logging
@@ -55,6 +54,11 @@ logger = logging.getLogger(__name__)
 
 INVALID_FILENAME_CHARACTERS = frozenset({'<', '>', ':', '"', '/', '\\', '|', '?', '*'})
 BACKUP_TIME_FORMAT = '%Y-%m-%dT%H-%M-%S'
+
+# What a tree write can raise on real input (B78). OSError: the folder exists or cannot be made, the disk is full or
+# gone, a file is locked. ValueError: a name or script that is not valid UTF-8 text (UnicodeEncodeError), or a NUL in
+# a path. Any other error is a bug and propagates, which also ends Save before the sync.
+_WRITE_ERRORS = (OSError, ValueError)
 
 
 def _ignore_status(message: str) -> None:
@@ -230,12 +234,9 @@ def _write_text_lf(path: str, content: str, hooks: SaveHooks) -> None:
         key_file.write(content)
 
 
-def _write_bytes(path: str, content: bytes | None, hooks: SaveHooks) -> None:
+def _write_bytes(path: str, content: bytes, hooks: SaveHooks) -> None:
     with open(path, 'wb') as dsb_file:
         hooks.status(f'Writing {last_two_levels(path)}...')
-        if content is None:
-            # B77
-            raise TypeError("a bytes-like object is required, not 'NoneType'")
         dsb_file.write(content)
 
 
@@ -275,6 +276,16 @@ def _write_profile(this_profile: dp_profile, target: SaveTarget, hooks: SaveHook
         _write_key_files_and_colors(this_profile, profile_path, config_file, target, hooks)
 
 
+def _check_compiled(profiles: Sequence[dp_profile], device_type: int) -> None:
+    """B77 (fixed): raise ``SaveError`` for a key the target gets that has no press bytecode."""
+    for this_profile in profiles:
+        for slot, this_key in enumerate(this_profile.keylist):
+            if this_key is None or get_appropriate_key_index(slot + 1, device_type) is None:
+                continue
+            if this_key.binary_array is None:
+                raise SaveError(f'Save Failed:\n\nProfile [{this_profile.name}] Key [{this_key.name}] is not compiled.')
+
+
 def write_profile_tree(
     profiles: Sequence[dp_profile], setting: dp_global_settings, target: SaveTarget, hooks: SaveHooks
 ) -> None:
@@ -282,13 +293,14 @@ def write_profile_tree(
 
     Updates each profile's ``path`` and each key's ``index`` / ``path`` /
     ``path_on_release`` (the GUI reads them back). Raises ``SaveError`` with the
-    dialog text on any failure; files written before the failure stay.
-    Profile names that clash ignoring case (B12) fail before anything is
-    written or changed.
+    dialog text on any of ``_WRITE_ERRORS``; files written before the failure
+    stay. Profile names that clash ignoring case (B12) and keys that are not
+    compiled (B77) fail before anything is written or changed.
     """
     clashes = find_name_clashes([str(this_profile.name) for this_profile in profiles])
     if clashes:
         raise SaveError(f'Save Failed:\n\n{clash_text(clashes)}')
+    _check_compiled(profiles, target.device_type)
     try:
         validate_data_objs(profiles, target.save_path)
         ensure_dir(target.save_path)
@@ -296,6 +308,5 @@ def write_profile_tree(
         _write_user_header(setting, target)
         for this_profile in profiles:
             _write_profile(this_profile, target, hooks)
-    except Exception as e:
-        # B78
+    except _WRITE_ERRORS as e:
         raise SaveError(f'Save Failed:\n\n{e}') from e
