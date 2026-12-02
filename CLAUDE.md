@@ -25,7 +25,7 @@ A single-process Python 3 / Tkinter app that edits macro profiles for duckyPad 2
 | Launch / Connect / Save / backup / import-export flows | `docs/user-flows.md` |
 | Run from source, deps, builds, versioning | `docs/build-and-release.md` |
 | Known bugs (B1..B66) and safe refactor order | `docs/tech-debt.md` |
-| Step L: layered package layout (after step 7, before step 8) | `docs/step-l-layered-layout-plan.md` |
+| Step L: layered package layout into `src/dpconfig/` (after step 7, before step 8; L0 done) | `docs/step-l-layered-layout-plan.md` |
 | Test suites, goldens, regeneration rules | `tests/README.md` |
 
 ## Critical facts and gotchas

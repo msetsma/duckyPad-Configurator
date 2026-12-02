@@ -19,9 +19,9 @@ import logging
 import subprocess
 import sys
 from collections.abc import Callable
-from pathlib import Path
 
 import pytest
+from src_paths import SRC, module_paths
 
 import console_log
 from app_state import AppState, has_selected_key
@@ -30,32 +30,30 @@ from hid_common import dp_type
 from load_notice import SkippedOnLoad
 
 
-SRC_DIR = Path(__file__).resolve().parents[2] / 'src'
 # Step 7.6: the Connect code moved to connect_flow.py, so the guard reads it too;
 # step 7.7 added save_flow.py and fw_gate.py, step 7.8 the three ui_* modules, step 7.9a ui_dashboard.py,
 # step 7.9b ui_profiles.py and profile_list_flow.py, step 7.9c ui_script_editor.py and script_editor_flow.py,
 # step 7.9d ui_key_config.py and key_config_flow.py, step 7.9e ui_key_grid.py and key_grid_flow.py,
 # step 7.10 ui_app.py.
-GUI_SOURCES = tuple(
-    SRC_DIR / name
-    for name in (
-        'duckypad_config.py',
-        'connect_flow.py',
-        'save_flow.py',
-        'fw_gate.py',
-        'ui_widgets.py',
-        'ui_dialogs.py',
-        'ui_header_editor.py',
-        'ui_dashboard.py',
-        'ui_profiles.py',
-        'profile_list_flow.py',
-        'ui_script_editor.py',
-        'script_editor_flow.py',
-        'ui_key_config.py',
-        'key_config_flow.py',
-        'ui_key_grid.py',
-        'key_grid_flow.py',
-        'ui_app.py',
+GUI_SOURCES = module_paths(
+    (
+        'duckypad_config',
+        'connect_flow',
+        'save_flow',
+        'fw_gate',
+        'ui_widgets',
+        'ui_dialogs',
+        'ui_header_editor',
+        'ui_dashboard',
+        'ui_profiles',
+        'profile_list_flow',
+        'ui_script_editor',
+        'script_editor_flow',
+        'ui_key_config',
+        'key_config_flow',
+        'ui_key_grid',
+        'key_grid_flow',
+        'ui_app',
     )
 )
 RETIRED_GLOBALS = frozenset(
@@ -303,9 +301,7 @@ def test_console_records_do_not_reach_the_root_logger(capsys: pytest.CaptureFixt
 
 
 def _run_in_src(code: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, '-c', code], cwd=SRC_DIR, capture_output=True, text=True, timeout=60, check=True
-    )
+    return subprocess.run([sys.executable, '-c', code], cwd=SRC, capture_output=True, text=True, timeout=60, check=True)
 
 
 def test_importing_console_log_adds_no_root_handler() -> None:
@@ -321,8 +317,10 @@ def test_importing_console_log_adds_no_root_handler() -> None:
 def test_other_loggers_info_stays_hidden_with_console_imported() -> None:
     result = _run_in_src(
         'import logging\n'
+        'import check_update\n'
         'import console_log\n'
-        "logging.getLogger('check_update').info('hidden %s', 1)\n"
+        # The module's own logger, so the check follows the module when step L moves it.
+        "logging.getLogger(check_update.logger.name).info('hidden %s', 1)\n"
         "console_log.console.info('%s', 'shown')\n"
     )
     assert result.stdout == 'shown\n'
