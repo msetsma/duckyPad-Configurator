@@ -160,7 +160,7 @@ Every module here is Tk-free. `connect_flow` and `save_flow` take the `session.S
 
 The `dsvm_*` modules come from our fork `msetsma/DuckStack` (`ds_compiler/`, a fork of `duckyPad/DuckStack`) as the dependency `duckstack-compiler`, pinned to a full commit ([build-and-release.md §7](build-and-release.md)). They have no dependency on the app and can run standalone (`python -m dsvm_make_bytecode script.txt [out.dsb]`). Their constants (opcodes, `DS_VM_VERSION`, `MAX_BIN_SIZE`, the memory map) must match the device firmware.
 
-> **Note.** The pinned commit is on fork branch `release/2.0` (tag `compiler-v2.0.0`): fork `master` with every compiler fix, minus upstream `e3054d2` (the `_DT_*` reserved variables). Those names are new reserved memory-map slots, so move to a commit that has them only as a deliberate change with a firmware-compat check and the compiler goldens.
+> **Note.** The pinned commit is on fork branch `release/2.0` (tag `compiler-v2.0.1`): fork `master` with every compiler fix, minus upstream `e3054d2` (the `_DT_*` reserved variables). Those names are new reserved memory-map slots, so move to a commit that has them only as a deliberate change with a firmware-compat check and the compiler goldens.
 
 | Module | Responsibility | Imports |
 |---|---|---|
