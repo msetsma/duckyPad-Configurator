@@ -130,7 +130,6 @@ def _save(g: dict[str, Any]) -> Checks:
         and deps.refresh_hid_mirror.keywords == {'delete_path': sys.modules['dpconfig.adapters.shared'].delete_path},
         'progress': deps.progress is g['show_device_progress'],
         'pump': deps.pump == app_of(g).root.update,
-        'sleep': deps.sleep is time.sleep,
         'now': deps.now == datetime.now,
         'write_tree': deps.write_tree is store.write_profile_tree,
         'backup_dir_name': deps.backup_dir_name is store.make_backup_dir_name,

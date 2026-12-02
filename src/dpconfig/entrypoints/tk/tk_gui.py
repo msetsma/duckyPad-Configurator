@@ -288,7 +288,6 @@ def save_ports() -> SavePorts:
             refresh_hid_mirror=partial(file_sync.refresh_hid_mirror, delete_path=delete_path),
             progress=show_device_progress,
             pump=WINDOW.app.root.update,
-            sleep=time.sleep,
             now=datetime.now,
             write_tree=profile_store.write_profile_tree,
             backup_dir_name=profile_store.make_backup_dir_name,

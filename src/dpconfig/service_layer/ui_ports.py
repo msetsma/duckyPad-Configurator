@@ -215,7 +215,6 @@ class SaveDeps:
     refresh_hid_mirror: Callable[[str, str, frozenset[str]], object]
     progress: ProgressCallback | None
     pump: Callable[[], object]
-    sleep: Callable[[float], object]
     now: Callable[[], datetime]
     write_tree: Callable[[Sequence[dp_profile], dp_global_settings, SaveTarget, SaveHooks], object]
     backup_dir_name: Callable[[int, datetime], str]

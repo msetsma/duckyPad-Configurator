@@ -101,7 +101,6 @@ FIELDS = {
         'refresh_hid_mirror',
         'reset',
         'show_encoders',
-        'sleep',
         'status',
         'sw_reset',
         'temp_dir_path',

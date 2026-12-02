@@ -181,7 +181,6 @@ def make_save_run(
         refresh_hid_mirror=record('mirror'),
         progress=None,
         pump=lambda: None,
-        sleep=lambda seconds: None,
         now=datetime.now,
         write_tree=profile_store.write_profile_tree,
         backup_dir_name=profile_store.make_backup_dir_name,
