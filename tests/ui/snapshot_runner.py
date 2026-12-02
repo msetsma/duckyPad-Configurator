@@ -49,11 +49,11 @@ def _load(tree: str, *, pro: bool) -> Step:
     """Load a fixture tree the way Connect's MSC (Pro) or HID (2020) path does."""
 
     def step(g: Namespace) -> None:
-        device = g['APP_STATE'].device
+        device = g['APP_STATE'].session.device
         device.device_type = device.dp24 if pro else device.dp20
         g['show_relf' if pro else 'hide_relf']()
         assert g['connect_flow'].select_root_folder(
-            g['APP_STATE'], g['connect_ports'](), str(TREES / tree), is_dir_for_dp24=pro
+            g['APP_STATE'].session, g['connect_ports'](), str(TREES / tree), is_dir_for_dp24=pro
         )
 
     return step
@@ -76,7 +76,7 @@ def _rotate(g: Namespace) -> None:
 def _tick(g: Namespace) -> None:
     """One pass of ``repeat_func`` without re-arming its timer."""
     g['check_syntax']()
-    g['update_header_button_color'](_app(g).dashboard.edit_header_button, g['APP_STATE'].settings)
+    g['update_header_button_color'](_app(g).dashboard.edit_header_button, g['APP_STATE'].session.settings)
 
 
 @dataclass(frozen=True)

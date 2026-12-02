@@ -8,13 +8,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from app_state_support import make_app_state
+from app_state_support import make_session
 from connect_fakes import GRID_ERRORS, OLD_DISPLAY, FakeGui, make_connect_run
 from profile_support import TREES, make_dp_type, make_setting
 
-from app_state import AppState
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DuckyPadDevice
 from dpconfig.service_layer import connect_flow
+from dpconfig.service_layer.session import Session
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -32,8 +32,8 @@ class SelectFails(FakeGui):
         raise self.error('no row')
 
 
-def _state() -> AppState:
-    return make_app_state(device=make_dp_type(DP_MODEL_DUCKYPAD_PRO), settings=make_setting())
+def _state() -> Session:
+    return make_session(device=make_dp_type(DP_MODEL_DUCKYPAD_PRO), settings=make_setting())
 
 
 def _production_grid_error_names() -> list[str]:
@@ -89,7 +89,7 @@ def test_other_error_on_first_profile_during_connect_restores_the_whole_previous
     settings = make_setting()
     old_header = ['OLD HEADER']
     settings.user_header_line_list = old_header
-    state = make_app_state(device=device, settings=settings, profiles=old_profiles, root_path='E:/')
+    state = make_session(device=device, settings=settings, profiles=old_profiles, root_path='E:/')
     old_report = state.skipped_on_load.report
     gui = SelectFails(error=AttributeError, scan=[PRO_INFO], drive=str(TREES / 'pro_typical'))
     run = make_connect_run(tmp_path, gui, state)
@@ -122,7 +122,7 @@ def test_profile_info_folder_fails_the_folder_load_with_a_dialog(tmp_path: Path)
     """
     root = _tree_with_profile_info_folder(tmp_path / 'card')
     old_profiles: list[Any] = ['old profiles']
-    state = make_app_state(
+    state = make_session(
         device=make_dp_type(DP_MODEL_DUCKYPAD_PRO), settings=make_setting(), profiles=old_profiles, root_path='E:/'
     )
     gui = FakeGui()
@@ -144,7 +144,7 @@ def test_profile_info_folder_on_the_drive_restores_the_previous_target(tmp_path:
     device.connection_type = USBMSC
     device.info_dict = OLD_INFO
     old_profiles: list[Any] = ['old profiles']
-    state = make_app_state(device=device, settings=make_setting(), profiles=old_profiles, root_path='E:/')
+    state = make_session(device=device, settings=make_setting(), profiles=old_profiles, root_path='E:/')
     drive = _tree_with_profile_info_folder(tmp_path / 'drive')
     gui = FakeGui(scan=[PRO_INFO], drive=str(drive))
     make_connect_run(tmp_path, gui, state).connect_button_click()

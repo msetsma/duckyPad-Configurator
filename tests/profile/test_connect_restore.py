@@ -20,8 +20,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from app_state_support import make_app_state
-from connect_fakes import OLD_DISPLAY, ConnectRun, FakeGui, app_state_of, make_connect_run, skipped_global
+from app_state_support import make_session
+from connect_fakes import OLD_DISPLAY, ConnectRun, FakeGui, make_connect_run, session_of, skipped_global
 from profile_support import TREES, load_tree, make_setting, model_snapshot
 
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
@@ -62,9 +62,7 @@ def _previous_device() -> DuckyPadDevice:
 def _prepare(tmp_path: Path, gui: FakeGui, **overrides: object) -> ConnectRun:
     """The real Connect (``connect_flow``) over port fakes, with a loaded Pro (MSC) target as the previous state."""
     old_profiles: list[Any] = ['old profiles']
-    state = make_app_state(
-        device=_previous_device(), settings=make_setting(), profiles=old_profiles, root_path=OLD_PATH
-    )
+    state = make_session(device=_previous_device(), settings=make_setting(), profiles=old_profiles, root_path=OLD_PATH)
     return make_connect_run(tmp_path, gui, state, **overrides)
 
 
@@ -76,7 +74,7 @@ def _connect(tmp_path: Path, gui: FakeGui) -> ConnectRun:
 
 
 def _target(glue: ConnectRun) -> tuple[object, ...]:
-    state = app_state_of(glue)
+    state = session_of(glue)
     device = state.device
     return (device.device_type, device.connection_type, device.info_dict, state.root_path)
 
@@ -88,7 +86,7 @@ def _relf_calls(gui: FakeGui) -> list[str]:
 def _assert_loaded_like_load_tree(glue: ConnectRun, root: Path, *, is_dir_for_dp24: bool) -> None:
     """Profiles and user header equal a plain load of ``root`` with that model's key layout."""
     profiles, setting = load_tree(root, is_dir_for_dp24)
-    state = app_state_of(glue)
+    state = session_of(glue)
     loaded = model_snapshot(state.profiles, state.settings, root)
     assert loaded == model_snapshot(profiles, setting, root)
 
@@ -96,7 +94,7 @@ def _assert_loaded_like_load_tree(glue: ConnectRun, root: Path, *, is_dir_for_dp
 def _assert_restored(glue: ConnectRun, gui: FakeGui) -> None:
     assert _target(glue) == (DP_MODEL_DUCKYPAD_PRO, USBMSC, OLD_INFO, OLD_PATH)
     assert gui.display == OLD_DISPLAY
-    assert app_state_of(glue).profiles == ['old profiles']
+    assert session_of(glue).profiles == ['old profiles']
     assert gui.calls[-1] == 'show_relf'
     assert 'enable_buttons' not in gui.calls
 
@@ -152,7 +150,7 @@ def test_local_folder_after_failed_scan_becomes_the_new_target(tmp_path: Path) -
     glue = _connect(tmp_path, gui)
     assert _target(glue) == (DP_MODEL_OG_DUCKYPAD, LOCAL_DIR, None, folder)
     assert gui.display == 'Selected: ' + folder
-    assert app_state_of(glue).profiles != ['old profiles']
+    assert session_of(glue).profiles != ['old profiles']
     assert 'enable_buttons' in gui.calls
 
 
@@ -165,7 +163,7 @@ def test_pro_connect_targets_the_drive(tmp_path: Path) -> None:
     assert 'enable_buttons' in gui.calls
     assert 'picker' not in gui.calls
     assert _relf_calls(gui) == ['show_relf']
-    assert app_state_of(glue).settings.user_header_line_list != []
+    assert session_of(glue).settings.user_header_line_list != []
     _assert_loaded_like_load_tree(glue, drive, is_dir_for_dp24=True)
 
 
@@ -284,8 +282,8 @@ def test_failed_connect_hides_the_encoder_panel_again_for_a_2020_target(tmp_path
     previous = _previous_device()
     previous.device_type = DP_MODEL_OG_DUCKYPAD
     glue = _prepare(tmp_path, gui)
-    app_state_of(glue).device = previous
+    session_of(glue).device = previous
     glue.connect_button_click()
     assert _relf_calls(gui) == ['show_relf', 'hide_relf']
-    assert app_state_of(glue).device.device_type == DP_MODEL_OG_DUCKYPAD
+    assert session_of(glue).device.device_type == DP_MODEL_OG_DUCKYPAD
     assert gui.display == OLD_DISPLAY

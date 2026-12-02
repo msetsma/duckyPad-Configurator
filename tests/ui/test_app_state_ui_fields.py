@@ -24,6 +24,7 @@ from app_state import INITIAL_LAST_RGB, AppState, DragState, EditorState, Notice
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings
 from dpconfig.service_layer.load_notice import SkippedOnLoad
+from dpconfig.service_layer.session import Session
 
 
 GUI_SOURCES = module_paths(
@@ -109,11 +110,13 @@ def test_no_module_level_loop_leaks_a_variable(gui_tree: ast.Module) -> None:
 
 def _state() -> AppState:
     return AppState(
-        device=DuckyPadDevice(),
-        settings=dp_global_settings(),
-        profiles=[],
-        root_path='',
-        skipped_on_load=SkippedOnLoad(),
+        session=Session(
+            device=DuckyPadDevice(),
+            settings=dp_global_settings(),
+            profiles=[],
+            root_path='',
+            skipped_on_load=SkippedOnLoad(),
+        )
     )
 
 

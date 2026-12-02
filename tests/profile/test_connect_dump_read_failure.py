@@ -6,8 +6,8 @@ from typing import Any
 
 import hid
 import pytest
-from app_state_support import make_app_state
-from connect_fakes import OLD_DISPLAY, FakeGui, app_state_of, make_connect_run
+from app_state_support import make_session
+from connect_fakes import OLD_DISPLAY, FakeGui, make_connect_run, session_of
 from device.fake_hid import FakeFirmware, FakeHidBus, FakeSdCard
 from profile_support import make_setting
 
@@ -72,7 +72,7 @@ def test_failed_dump_shows_connect_failed_and_restores(
     bus.add_device(b'dp20', firmware)
     monkeypatch.setattr(hid, 'device', bus.device)
     old_profiles: list[Any] = ['old profiles']
-    before = make_app_state(
+    before = make_session(
         device=_previous_device(), settings=make_setting(), profiles=old_profiles, root_path='old root'
     )
     gui = FakeGui(scan=[DP20_INFO])
@@ -81,7 +81,7 @@ def test_failed_dump_shows_connect_failed_and_restores(
 
     run.connect_button_click()
 
-    state = app_state_of(run)
+    state = session_of(run)
     errors = [call for call in gui.calls if call.startswith('error:')]
     assert len(errors) == 1
     assert text in errors[0]

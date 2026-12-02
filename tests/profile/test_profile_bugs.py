@@ -6,8 +6,8 @@ When a bug is fixed, update the matching test deliberately.
 from pathlib import Path
 
 import pytest
-from app_state_support import make_app_state
-from connect_fakes import ConnectRun, FakeGui, app_state_of, make_connect_run
+from app_state_support import make_session
+from connect_fakes import ConnectRun, FakeGui, make_connect_run, session_of
 from profile_services import service_load, service_save
 from profile_support import TREES, add_blank_key, key_at, load_tree, make_dp_type, make_setting, tree_snapshot
 
@@ -215,16 +215,16 @@ def _gui_select_root_folder(glue: ConnectRun, root: Path, *, pro: bool) -> None:
 def test_b16_header_does_not_leak_into_next_folder(tmp_path: Path) -> None:
     """B16 (fixed): the GUI's ``select_root_folder`` drops the previous folder's header when the next has none."""
     glue = make_connect_run(
-        tmp_path, FakeGui(), make_app_state(device=make_dp_type(DP_MODEL_DUCKYPAD_PRO), settings=make_setting())
+        tmp_path, FakeGui(), make_session(device=make_dp_type(DP_MODEL_DUCKYPAD_PRO), settings=make_setting())
     )
     pro_header = read_user_header(str(TREES / 'pro_typical' / 'user_header.txt'))
     assert pro_header is not None
     assert pro_header[0] == 'DEFINE HDR_DELAY 25'
     _gui_select_root_folder(glue, TREES / 'pro_typical', pro=True)
-    assert app_state_of(glue).settings.user_header_line_list == pro_header
+    assert session_of(glue).settings.user_header_line_list == pro_header
     assert not (TREES / 'dp20_typical' / 'user_header.txt').exists()
     _gui_select_root_folder(glue, TREES / 'dp20_typical', pro=False)
-    assert app_state_of(glue).settings.user_header_line_list == []
+    assert session_of(glue).settings.user_header_line_list == []
 
 
 def test_b16_header_of_previous_folder_is_not_saved_into_next(tmp_path: Path) -> None:

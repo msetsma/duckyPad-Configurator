@@ -1,6 +1,6 @@
 """Port fakes for ``connect_flow`` (step 7.6): one ``FakeGui`` is the dialogs, the status line and the grid.
 
-``make_connect_run`` wires a ``FakeGui`` and an ``AppState`` into ``ui_ports.ConnectPorts``
+``make_connect_run`` wires a ``FakeGui`` and a ``Session`` into ``ui_ports.ConnectPorts``
 with the device layer stubbed, so the real Connect code runs and nothing talks to a device.
 """
 
@@ -10,13 +10,14 @@ from pathlib import Path
 
 from profile_support import TREES
 
-from app_state import AppState
+from dpconfig.adapters import profile_store
 from dpconfig.service_layer import connect_flow
 from dpconfig.service_layer.load_notice import SkippedOnLoad
+from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import ConnectDeps, ConnectPorts
 
 
-__all__ = ['GRID_ERRORS', 'OLD_DISPLAY', 'ConnectRun', 'FakeGui', 'app_state_of', 'make_connect_run', 'skipped_global']
+__all__ = ['GRID_ERRORS', 'OLD_DISPLAY', 'ConnectRun', 'FakeGui', 'make_connect_run', 'session_of', 'skipped_global']
 
 OLD_DISPLAY = 'Selected: E:/'
 # B96
@@ -121,14 +122,14 @@ class FakeGui:
 class ConnectRun:
     """The state Connect changes and the ports it talks through."""
 
-    state: AppState
+    state: Session
     ports: ConnectPorts
 
     def connect_button_click(self) -> None:
         connect_flow.connect_button_click(self.state, self.ports)
 
 
-def make_connect_run(tmp_path: Path, gui: FakeGui, state: AppState, **deps: object) -> ConnectRun:
+def make_connect_run(tmp_path: Path, gui: FakeGui, state: Session, **deps: object) -> ConnectRun:
     """``gui`` as every port, the 2020 dump read from ``dp20_typical``; ``deps`` replaces ``ConnectDeps`` fields."""
     defaults = ConnectDeps(
         platform=gui.platform,
@@ -143,13 +144,14 @@ def make_connect_run(tmp_path: Path, gui: FakeGui, state: AppState, **deps: obje
         hid_dump_path=str(TREES / 'dp20_typical'),
         backup_path=str(tmp_path / 'backups'),
         open_mac_linux_instruction=gui.record('instructions'),
+        load_tree=profile_store.load_tree,
     )
     ports = ConnectPorts(dialogs=gui, status=gui, grid=gui, deps=replace(defaults, **deps), grid_errors=GRID_ERRORS)
     return ConnectRun(state=state, ports=ports)
 
 
-def app_state_of(run: ConnectRun) -> AppState:
-    """The ``AppState`` Connect changed in place."""
+def session_of(run: ConnectRun) -> Session:
+    """The ``Session`` Connect changed in place."""
     return run.state
 
 

@@ -72,7 +72,7 @@ graph LR
 | 5. Device layer | HID frames with timeouts and reply checks; a pure sync planner with separate MSC/HID executors | Done |
 | 6. Services | Update check and stdlib fetch with injectable HTTP and timeouts | Done |
 | 7. UI split | `AppState` replaces the globals; Connect and Save move to Tk-free flows; then frames and a real `main()` ([plan](docs/step7-ui-split-plan.md)) | Done through 7.11; 7.12 in part (B12 rest and B69 done; B41, B42 with B52, B43, the rest of B46 and B67 stay open as bugs) |
-| L. Layered package | Move `src/` into a `dpconfig` package of domain, adapters, service layer and entrypoints ([plan](docs/step-l-layered-layout-plan.md)) | In progress: L0, L1a, L1b, L1c, L1d, L2, L3 and L4a done |
+| L. Layered package | Move `src/` into a `dpconfig` package of domain, adapters, service layer and entrypoints ([plan](docs/step-l-layered-layout-plan.md)) | In progress: L0, L1a, L1b, L1c, L1d, L2, L3, L4a and L4b done |
 | 8. Background worker | Device I/O, sync and compile off the Tk thread | Planned |
 
 Data-safety work done along the way: Save never deletes what the load skipped, asks before it deletes profiles on the device, and copies the device's current files to a backup before each sync.

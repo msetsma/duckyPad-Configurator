@@ -1,7 +1,7 @@
 """The Key Config frame's logic, Tk-free (step 7.9d): rename, remove, the key colour and the two key options.
 
 Moved from the Key Config handlers in ``duckypad_config.py`` with their
-behaviour unchanged. Each function takes the session state
+behaviour unchanged. Each function takes the GUI state
 (``app_state.AppState``) and one ``ui_ports.KeyConfigPorts`` record; the GUI
 builds that record on every call (``duckypad_config.key_config_ports``) and
 tests pass fakes.
@@ -9,7 +9,7 @@ tests pass fakes.
 Every handler starts with the GUI's "is a key selected" guard
 (``app_state.has_selected_key``), then reads the profile selection again for
 the profile index, as before. The flow changes the selected profile's
-``keylist`` and its ``dp_key`` objects in place (``AppState`` is the mutable
+``keylist`` and its ``dp_key`` objects in place (``Session`` is the mutable
 session model, as in ``profile_list_flow``); a picked key colour also becomes
 ``state.last_rgb``, which "Custom Key Color" applies later.
 """
@@ -39,7 +39,7 @@ def _selected_slot(state: AppState, ports: KeyConfigPorts) -> tuple[int, int] | 
 
 def _key_at(state: AppState, profile_index: int, slot: int) -> dp_key | None:
     """The key in ``slot`` of profile ``profile_index``; None for an empty slot."""
-    return cast('dp_key | None', state.profiles[profile_index].keylist[slot])
+    return cast('dp_key | None', state.session.profiles[profile_index].keylist[slot])
 
 
 def rename_key(state: AppState, ports: KeyConfigPorts) -> None:
@@ -59,7 +59,7 @@ def rename_key(state: AppState, ports: KeyConfigPorts) -> None:
         new_key = dp_key()
         new_key.name = line1
         new_key.name_line2 = line2
-        state.profiles[profile_index].keylist[slot] = new_key
+        state.session.profiles[profile_index].keylist[slot] = new_key
         ports.renumber_keys()
         ports.reselect_key()
     ports.redraw_keys(profile_index)
@@ -71,7 +71,7 @@ def remove_key(state: AppState, ports: KeyConfigPorts) -> None:
     if selected is None:
         return
     profile_index, slot = selected
-    state.profiles[profile_index].keylist[slot] = None
+    state.session.profiles[profile_index].keylist[slot] = None
     ports.redraw_keys(profile_index)
     ports.reselect_key()
 
@@ -89,7 +89,7 @@ def pick_key_color(state: AppState, ports: KeyConfigPorts) -> None:
     profile_index, slot = selected
     key = _key_at(state, profile_index, slot)
     if key is not None:
-        profile = state.profiles[profile_index]
+        profile = state.session.profiles[profile_index]
         initial = key.color if key.color is not None else profile.bg_color
         result = ports.dialogs.pick_color(initial, 'Key color for ' + key_name_text(key.name))
         if result is None:

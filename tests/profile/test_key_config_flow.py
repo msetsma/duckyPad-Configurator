@@ -64,7 +64,7 @@ def _state(key: dp_key | None) -> AppState:
 
 
 def _slot(state: AppState) -> dp_key | None:
-    return state.profiles[0].keylist[SLOT]
+    return state.session.profiles[0].keylist[SLOT]
 
 
 @pytest.mark.parametrize('flow', GUARDED, ids=GUARDED_IDS)
@@ -148,11 +148,11 @@ def test_rename_on_an_empty_slot_creates_a_key_renumbers_and_clicks_it() -> None
 
 def test_rename_uses_the_selected_profile() -> None:
     first, second = _state(_key('One')), _state(_key('Two'))
-    state = make_app_state(profiles=[first.profiles[0], second.profiles[0]])
+    state = make_app_state(profiles=[first.session.profiles[0], second.session.profiles[0]])
     state.selected_key = SLOT
     run = make_key_config_run(FakeKeyConfigView(name='Changed'), selected=(1,))
     key_config_flow.rename_key(state, run.ports)
-    keys = [profile.keylist[SLOT] for profile in state.profiles]
+    keys = [profile.keylist[SLOT] for profile in state.session.profiles]
     names = [key.name for key in keys if isinstance(key, dp_key)]
     assert names == ['One', 'Changed']
     assert run.log[-1] == 'redraw_keys(1)'
@@ -236,7 +236,7 @@ def test_a_picked_colour_is_what_custom_color_applies_later() -> None:
     first, second = _key(), _key()
     state = _state(first)
     key_config_flow.pick_key_color(state, make_key_config_run(colors=[(7, 8, 9)]).ports)
-    state.profiles[0].keylist[SLOT] = second
+    state.session.profiles[0].keylist[SLOT] = second
     key_config_flow.set_custom_color(state, make_key_config_run(FakeKeyConfigView(custom_color=1)).ports)
     assert second.color == (7, 8, 9)
 

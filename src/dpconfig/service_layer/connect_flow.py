@@ -2,7 +2,7 @@
 
 Moved from ``duckypad_config.py`` with its behaviour unchanged: the same
 dialogs in the same order, the same status text and console lines. Every
-function takes the session state (``app_state.AppState``) and the ports
+function takes the session state (``session.Session``) and the ports
 (``ui_ports.ConnectPorts``); the GUI's ``connect_button_click`` builds the
 ports per click.
 
@@ -17,14 +17,13 @@ import copy
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from app_state import AppState
-from dpconfig.adapters import profile_store
 from dpconfig.adapters.console_log import console
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.domain_errors import DeviceError, ProfileLoadError
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.service_layer import connect_prompts, connect_state
 from dpconfig.service_layer.load_notice import SkippedOnLoad
+from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import ConnectPorts, DeviceInfo
 
 
@@ -47,7 +46,7 @@ _EMPTY_HID_TEXT = 'Empty HID response!\n\nTry a different USB Port\nOr a USB Hub
 _LOAD_FAILED_TITLE = 'Cannot load profiles'
 
 
-def _ask_target_model(state: AppState, ports: ConnectPorts) -> None:
+def _ask_target_model(state: Session, ports: ConnectPorts) -> None:
     """Unknown device: ask which model the folder is for, and show or hide the encoder panel to match."""
     if ports.dialogs.askyesno(message=_USE_ON_TEXT):
         state.device.device_type = state.device.dp24
@@ -67,7 +66,7 @@ def _show_first_profile(ports: ConnectPorts) -> None:
 
 
 def select_root_folder(
-    state: AppState, ports: ConnectPorts, root_path: str | None = None, is_dir_for_dp24: bool | None = None
+    state: Session, ports: ConnectPorts, root_path: str | None = None, is_dir_for_dp24: bool | None = None
 ) -> bool:
     """Load the tree at ``root_path`` (ask for a folder when None) as the new target; False when cancelled."""
     if root_path is None:
@@ -82,7 +81,7 @@ def select_root_folder(
         _ask_target_model(state, ports)
 
     try:
-        loaded = profile_store.load_tree(root_path, is_dir_for_dp24=is_dir_for_dp24)
+        loaded = ports.deps.load_tree(root_path, is_dir_for_dp24=is_dir_for_dp24)
     except ProfileLoadError as e:
         ports.dialogs.showerror(_LOAD_FAILED_TITLE, str(e))
         return False
@@ -109,7 +108,7 @@ class _ModelBefore:
     skipped: SkippedOnLoad
 
 
-def _capture_model(state: AppState) -> _ModelBefore:
+def _capture_model(state: Session) -> _ModelBefore:
     return _ModelBefore(
         root_path=state.root_path,
         profiles=state.profiles,
@@ -118,7 +117,7 @@ def _capture_model(state: AppState) -> _ModelBefore:
     )
 
 
-def _restore_model(state: AppState, ports: ConnectPorts, before: _ModelBefore) -> None:
+def _restore_model(state: Session, ports: ConnectPorts, before: _ModelBefore) -> None:
     """Put the model back when a tree loaded but Connect still failed (B6, step 7.6).
 
     Only an error outside ``grid_errors`` in the first-profile step gets here.
@@ -135,7 +134,7 @@ def _restore_model(state: AppState, ports: ConnectPorts, before: _ModelBefore) -
     ports.grid.ui_reset()
 
 
-def _restore_connection(state: AppState, ports: ConnectPorts, previous: connect_state.ConnectionState) -> None:
+def _restore_connection(state: Session, ports: ConnectPorts, previous: connect_state.ConnectionState) -> None:
     connect_state.apply_connection(state.device, previous)
     ports.status.set(previous.root_folder_display)
     if connect_state.rotary_panel_visible(previous.device_type):
@@ -144,7 +143,7 @@ def _restore_connection(state: AppState, ports: ConnectPorts, previous: connect_
         ports.grid.hide_relf()
 
 
-def connect_button_click(state: AppState, ports: ConnectPorts) -> None:
+def connect_button_click(state: Session, ports: ConnectPorts) -> None:
     """Scan, pick a duckyPad and load its tree; on any exit that loads nothing, restore the previous target."""
     previous = connect_state.capture_connection(state.device, ports.status.get())
     model_before = _capture_model(state)
@@ -160,7 +159,7 @@ def connect_button_click(state: AppState, ports: ConnectPorts) -> None:
             _restore_connection(state, ports, previous)
 
 
-def _scan_failed_fallback(state: AppState, ports: ConnectPorts) -> bool:
+def _scan_failed_fallback(state: Session, ports: ConnectPorts) -> bool:
     scan_failed_text = connect_prompts.scan_failed_text(ports.deps.platform)
     if connect_prompts.scan_failed_asks_yes_no(ports.deps.platform):
         box_result = ports.dialogs.askyesno('Info', scan_failed_text)
@@ -173,7 +172,7 @@ def _scan_failed_fallback(state: AppState, ports: ConnectPorts) -> bool:
     return False
 
 
-def _not_found_fallback(state: AppState, ports: ConnectPorts) -> bool:
+def _not_found_fallback(state: Session, ports: ConnectPorts) -> bool:
     if ports.dialogs.askokcancel('Info', _NOT_FOUND_TEXT) is False:
         return False
     return select_root_folder(state, ports)
@@ -188,7 +187,7 @@ def _pick_duckypad(ports: ConnectPorts, all_dp_info_list: Sequence[DeviceInfo]) 
     return all_dp_info_list[selected_index]
 
 
-def _load_pro(state: AppState, ports: ConnectPorts, user_selected_dp: DeviceInfo) -> bool:
+def _load_pro(state: Session, ports: ConnectPorts, user_selected_dp: DeviceInfo) -> bool:
     ports.grid.show_relf()
     duckypad_drive_path = ports.deps.msc_drive(user_selected_dp)
     if duckypad_drive_path is None:
@@ -200,7 +199,7 @@ def _load_pro(state: AppState, ports: ConnectPorts, user_selected_dp: DeviceInfo
     return True
 
 
-def _load_dp20(state: AppState, ports: ConnectPorts, user_selected_dp: DeviceInfo) -> bool:
+def _load_dp20(state: Session, ports: ConnectPorts, user_selected_dp: DeviceInfo) -> bool:
     ports.grid.hide_relf()
     deps = ports.deps
     if deps.dump_sd(user_selected_dp['hid_path'], deps.hid_dump_path, deps.backup_path, deps.progress) is False:
@@ -212,7 +211,7 @@ def _load_dp20(state: AppState, ports: ConnectPorts, user_selected_dp: DeviceInf
     return True
 
 
-def _connect_and_load(state: AppState, ports: ConnectPorts) -> bool:
+def _connect_and_load(state: Session, ports: ConnectPorts) -> bool:
     state.device.device_type = state.device.unknown
     state.device.connection_type = state.device.local_dir
     state.device.info_dict = None

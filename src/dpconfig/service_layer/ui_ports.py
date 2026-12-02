@@ -1,7 +1,7 @@
 """Ports the Tk-free GUI flows talk through: dialogs, the status line, the key grid and the device layer.
 
 Step 7.6 moved Connect into ``connect_flow``. Its functions take the session
-state (``app_state.AppState``) and one ``ConnectPorts`` record. Step 7.7 did the
+state (``session.Session``) and one ``ConnectPorts`` record. Step 7.7 did the
 same for Save, import and the export's temp save (``save_flow`` over
 ``SavePorts``) and for the firmware gate (``fw_gate`` over ``FwGatePorts``).
 Step 7.9b added the profile-list edits (``profile_list_flow`` over
@@ -22,8 +22,10 @@ from datetime import datetime
 from enum import Enum
 from typing import Any, Protocol
 
+from dpconfig.adapters.profile_store import LoadedTree, SaveHooks, SaveTarget
 from dpconfig.adapters.progress_report import ProgressCallback
 from dpconfig.domain.device_model import DuckyPadDevice
+from dpconfig.domain.duck_objs import dp_global_settings, dp_profile
 from dpconfig.domain.profile_codec import Rgb
 from dpconfig.domain.sync_plan import SyncPlan
 
@@ -42,6 +44,7 @@ __all__ = [
     'KeyGridView',
     'KeyNameLimit',
     'KeyPanelView',
+    'LoadTree',
     'OkCancelDialogs',
     'ProfileDialogs',
     'ProfileListPorts',
@@ -132,9 +135,17 @@ class GridView(Protocol):
         ...
 
 
+class LoadTree(Protocol):
+    """Reads the profile tree under a folder (``profile_store.load_tree``)."""
+
+    def __call__(self, root_path: str, *, is_dir_for_dp24: bool) -> LoadedTree:
+        """The loaded tree; raises ``ProfileLoadError``."""
+        ...
+
+
 @dataclass(frozen=True)
 class ConnectDeps:
-    """The device layer and settings Connect calls."""
+    """The device layer, tree loader and settings Connect calls."""
 
     platform: str
     scan: Callable[[], Sequence[DeviceInfo] | None]
@@ -148,6 +159,7 @@ class ConnectDeps:
     hid_dump_path: str
     backup_path: str
     open_mac_linux_instruction: Callable[[], object]
+    load_tree: LoadTree
 
 
 @dataclass(frozen=True)
@@ -179,7 +191,7 @@ class SaveDialogs(Dialogs, Protocol):
 
 @dataclass(frozen=True)
 class SaveDeps:
-    """The folders, device layer and sync Save calls."""
+    """The folders, device layer, sync and tree and zip storage Save and import call."""
 
     backup_path: str
     hid_dump_path: str
@@ -193,6 +205,11 @@ class SaveDeps:
     progress: ProgressCallback | None
     sleep: Callable[[float], object]
     now: Callable[[], datetime]
+    write_tree: Callable[[Sequence[dp_profile], dp_global_settings, SaveTarget, SaveHooks], object]
+    backup_dir_name: Callable[[int, datetime], str]
+    free_backup_path: Callable[[str], str]
+    back_up_tree: Callable[[str, str, str], object]
+    import_zip: Callable[[str, str], dp_profile]
 
 
 @dataclass(frozen=True)

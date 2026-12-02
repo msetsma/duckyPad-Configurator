@@ -41,7 +41,7 @@ def step_profile_settings(ctx: Context) -> Observed:
     select_profile(g, 0)
     ctx.dialogs.answer('askcolor', ((1, 2, 3), '#010203'), ((4, 5, 6), '#040506'))
     g['bg_color_click'](None)
-    profile = state_of(g).profiles[0]
+    profile = state_of(g).session.profiles[0]
     seen: Observed = {'bg_color': profile.bg_color, 'kd_color_before': profile.kd_color}
     seen['last_rgb_after_bg'] = list(state_of(g).last_rgb)
     app_of(g).profiles.options.keydown_color.box.invoke()
@@ -57,7 +57,7 @@ def step_profile_settings(ctx: Context) -> Observed:
 def step_profile_toggles(ctx: Context) -> Observed:
     """Dim, the two half-step boxes and Rotate, each read back before and after its click."""
     g = ctx.g
-    profile = state_of(g).profiles[selected_profile(g)]
+    profile = state_of(g).session.profiles[selected_profile(g)]
     seen: Observed = {'halfstep_notice_before': state_of(g).notices.halfstep_shown}
     options = app_of(g).profiles.options
     for label, checkbox, attribute in (

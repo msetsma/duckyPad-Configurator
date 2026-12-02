@@ -38,7 +38,7 @@ class FakeProfileView:
     def reselect(self, index: int, row_count: int) -> None:
         self.calls.append(f'reselect({index}, {row_count})')
         self.selected.clear()
-        if index < len(self.state.profiles):
+        if index < len(self.state.session.profiles):
             self.selected.append(index)
 
     def dim_unused(self) -> bool:

@@ -137,7 +137,7 @@ def test_show_model_places_the_slots_again_for_the_new_model(landscape: bool) ->
     key_grid_flow.show_model(state, run.ports)
     limit = 'LANDSCAPE' if landscape else 'PORTRAIT'
     assert run.log == [f'keys.show_name_limit({limit})', f'grid.place_keys(landscape={landscape})']
-    state.device.device_type = device.dp20
+    state.session.device.device_type = device.dp20
     run = make_key_grid_run()
     key_grid_flow.show_model(state, run.ports)
     assert run.log == [
@@ -452,8 +452,8 @@ def test_release_onto_a_slot_swaps_refreshes_renumbers_and_clicks_it() -> None:
     state.drag = DragState(source=0, destination=5)
     run = make_key_grid_run()
     key_grid_flow.release_drag(state, run.ports)
-    assert state.profiles[0].keylist[5] is key
-    assert state.profiles[0].keylist[0] is None
+    assert state.session.profiles[0].keylist[5] is key
+    assert state.session.profiles[0].keylist[0] is None
     assert key.index == 6
     assert state.drag == DragState()
     assert state.selected_key == 5
@@ -469,7 +469,7 @@ def test_release_off_the_slots_clicks_the_source_again() -> None:
     state.drag = DragState(source=0, destination=None)
     run = make_key_grid_run()
     key_grid_flow.release_drag(state, run.ports)
-    assert state.profiles[0].keylist[0] is not None
+    assert state.session.profiles[0].keylist[0] is not None
     assert "profiles.show_names([' Main'])" not in run.log
     assert state.selected_key == 0
     assert state.drag == DragState()

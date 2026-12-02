@@ -1,24 +1,22 @@
-"""The GUI's session model: which device is connected, what was loaded, and the editor's UI state.
+"""The GUI's state: the session model and the editor's UI state.
 
 ``AppState`` is the one mutable object the GUI keeps (steps 7.5a and 7.5b).
 Handlers read and write its fields instead of module globals, so a test can
 hand the extracted glue one ``AppState`` and read the result back from it.
 
-The model fields (``device``, ``settings``, ``profiles``, ``root_path``,
-``skipped_on_load``) are required. The UI fields start at the values the GUI's
-old globals had: no key selected, violet as the last picked colour, no drag,
-expansion module 0, no one-time notice shown and an editor that was never
-edited or checked, and onboard slots not placed yet. The grouped UI fields are frozen records that a handler
-replaces (``dataclasses.replace``) instead of changing.
+The model is one required ``session.Session`` (step L4b: device, settings,
+profiles, folder, load report), never replaced by another one. The UI fields
+start at the values the GUI's old globals had: no key selected, violet as the
+last picked colour, no drag, expansion module 0, no one-time notice shown and
+an editor that was never edited or checked, and onboard slots not placed yet.
+The grouped UI fields are frozen records that a handler replaces (``dataclasses.replace``) instead of changing.
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from dpconfig.domain.device_model import DuckyPadDevice
-from dpconfig.domain.duck_objs import dp_global_settings, dp_profile
 from dpconfig.domain.profile_codec import Rgb
-from dpconfig.service_layer.load_notice import SkippedOnLoad
+from dpconfig.service_layer.session import Session
 
 
 __all__ = ['INITIAL_LAST_RGB', 'AppState', 'DragState', 'EditorState', 'Notices', 'has_selected_key']
@@ -51,37 +49,12 @@ class EditorState:
 
 
 class AppState:
-    """The model (device, settings, profiles, folder, load report) and the session's UI state."""
+    """The session model and the UI state that goes with it."""
 
-    __slots__ = (
-        'device',
-        'drag',
-        'editor',
-        'expansion_page',
-        'keys_landscape',
-        'last_rgb',
-        'notices',
-        'profiles',
-        'root_path',
-        'selected_key',
-        'settings',
-        'skipped_on_load',
-    )
+    __slots__ = ('drag', 'editor', 'expansion_page', 'keys_landscape', 'last_rgb', 'notices', 'selected_key', 'session')
 
-    def __init__(
-        self,
-        *,
-        device: DuckyPadDevice,
-        settings: dp_global_settings,
-        profiles: list[dp_profile],
-        root_path: str,
-        skipped_on_load: SkippedOnLoad,
-    ) -> None:
-        self.device = device
-        self.settings = settings
-        self.profiles = profiles
-        self.root_path = root_path
-        self.skipped_on_load = skipped_on_load
+    def __init__(self, *, session: Session) -> None:
+        self.session = session
         self.selected_key: int | None = None
         self.last_rgb: Rgb = INITIAL_LAST_RGB
         self.drag = DragState()

@@ -43,7 +43,7 @@ def _state(names: list[str] | None = None) -> AppState:
 
 
 def _names(state: AppState) -> list[str]:
-    return [str(profile.name) for profile in state.profiles]
+    return [str(profile.name) for profile in state.session.profiles]
 
 
 def _ports(
@@ -145,7 +145,7 @@ def test_add_makes_an_empty_profile() -> None:
     state = _state([])
     ports, _, _, _ = _ports(state, [], FakeProfileDialogs(strings=['New']))
     profile_list_flow.add_profile(state, ports)
-    [added] = state.profiles
+    [added] = state.session.profiles
     fresh = dp_profile()
     assert (added.keylist, added.bg_color, added.kd_color) == (fresh.keylist, fresh.bg_color, fresh.kd_color)
 
@@ -181,7 +181,7 @@ def test_add_at_the_profile_limit_asks_nothing() -> None:
     state = _state([f'P{index}' for index in range(MAX_PROFILE_COUNT)])
     ports, log, _, dialogs = _ports(state, [0])
     profile_list_flow.add_profile(state, ports)
-    assert len(state.profiles) == MAX_PROFILE_COUNT
+    assert len(state.session.profiles) == MAX_PROFILE_COUNT
     assert (log, dialogs.calls) == ([], [])
 
 
@@ -207,17 +207,17 @@ def test_remove_the_only_profile_clears_the_keys() -> None:
     state = _state(['Only'])
     ports, log, _, _ = _ports(state, [0])
     profile_list_flow.remove_selected(state, ports)
-    assert state.profiles == []
+    assert state.session.profiles == []
     assert log[-1] == 'clear_keys'
 
 
 def test_duplicate_inserts_a_deep_copy_after_the_selection() -> None:
     state = _state()
-    state.profiles[0].bg_color = (1, 2, 3)
+    state.session.profiles[0].bg_color = (1, 2, 3)
     ports, log, view, dialogs = _ports(state, [0], FakeProfileDialogs(strings=['Copy']))
     profile_list_flow.duplicate_selected(state, ports)
     assert _names(state) == ['Coding', 'Copy', 'Media', 'Gaming']
-    source, copy = state.profiles[0], state.profiles[1]
+    source, copy = state.session.profiles[0], state.session.profiles[1]
     assert copy is not source
     assert copy.keylist is not source.keylist
     assert copy.bg_color == (1, 2, 3)
@@ -260,9 +260,9 @@ def test_rename(answer: str | None, expected: list[str]) -> None:
 def test_bg_pick_sets_the_colour_and_the_last_colour() -> None:
     state = _state()
     ports, log, _, dialogs = _ports(state, [1], FakeProfileDialogs(colors=[(1, 2, 3)]))
-    old = state.profiles[1].bg_color
+    old = state.session.profiles[1].bg_color
     profile_list_flow.pick_bg_color(state, ports)
-    assert state.profiles[1].bg_color == (1, 2, 3)
+    assert state.session.profiles[1].bg_color == (1, 2, 3)
     assert state.last_rgb == (1, 2, 3)
     assert dialogs.calls == [('pick_color', (old, 'Background color for Media profile'), {})]
     assert log == ['selection', 'pick_color', 'refresh']
@@ -273,10 +273,10 @@ def test_kd_pick_runs_only_when_checked_and_keeps_the_last_colour() -> None:
     last = state.last_rgb
     ports, log, _, dialogs = _ports(state, [0], FakeProfileDialogs(colors=[(4, 5, 6)]))
     profile_list_flow.pick_kd_color(state, ports)
-    assert (log, dialogs.calls, state.profiles[0].kd_color) == (['selection'], [], None)
+    assert (log, dialogs.calls, state.session.profiles[0].kd_color) == (['selection'], [], None)
     ports, log, _, dialogs = _ports(state, [0], dialogs, checked={'kd'})
     profile_list_flow.pick_kd_color(state, ports)
-    assert state.profiles[0].kd_color == (4, 5, 6)
+    assert state.session.profiles[0].kd_color == (4, 5, 6)
     assert state.last_rgb is last
     assert dialogs.calls == [('pick_color', (None, 'Activation color for Coding profile'), {})]
     assert log == ['selection', 'pick_color', 'refresh']
@@ -285,11 +285,15 @@ def test_kd_pick_runs_only_when_checked_and_keeps_the_last_colour() -> None:
 @pytest.mark.parametrize('flow', [profile_list_flow.pick_bg_color, profile_list_flow.pick_kd_color])
 def test_a_cancelled_pick_changes_nothing(flow: Flow) -> None:
     state = _state()
-    state.profiles[0].kd_color = (7, 7, 7)
-    before: tuple[Rgb, Rgb | None, Rgb] = (state.profiles[0].bg_color, state.profiles[0].kd_color, state.last_rgb)
+    state.session.profiles[0].kd_color = (7, 7, 7)
+    before: tuple[Rgb, Rgb | None, Rgb] = (
+        state.session.profiles[0].bg_color,
+        state.session.profiles[0].kd_color,
+        state.last_rgb,
+    )
     ports, log, _, _ = _ports(state, [0], FakeProfileDialogs(colors=[None]), checked={'kd'})
     flow(state, ports)
-    assert (state.profiles[0].bg_color, state.profiles[0].kd_color, state.last_rgb) == before
+    assert (state.session.profiles[0].bg_color, state.session.profiles[0].kd_color, state.last_rgb) == before
     assert 'refresh' not in log
 
 
@@ -297,20 +301,20 @@ def test_a_cancelled_pick_changes_nothing(flow: Flow) -> None:
 def test_kd_checkbox_uses_the_last_colour(checked: bool, expected: Rgb | None) -> None:
     state = _state()
     state.last_rgb = (9, 9, 9)
-    state.profiles[0].kd_color = (1, 1, 1)
+    state.session.profiles[0].kd_color = (1, 1, 1)
     ports, log, _, _ = _ports(state, [0], checked={'kd'} if checked else set())
     profile_list_flow.set_kd_color_enabled(state, ports)
-    assert state.profiles[0].kd_color == expected
+    assert state.session.profiles[0].kd_color == expected
     assert log == ['selection', 'refresh']
 
 
 @pytest.mark.parametrize('checked', [True, False])
 def test_dim_sets_the_flag_and_refreshes(checked: bool) -> None:
     state = _state()
-    state.profiles[2].dim_unused = not checked
+    state.session.profiles[2].dim_unused = not checked
     ports, log, _, _ = _ports(state, [2], checked={'dim'} if checked else set())
     profile_list_flow.set_dim_unused(state, ports)
-    assert state.profiles[2].dim_unused is checked
+    assert state.session.profiles[2].dim_unused is checked
     assert log == ['selection', 'refresh']
 
 
@@ -323,7 +327,7 @@ def test_halfstep_shows_the_notice_once_and_sets_both_flags_without_a_refresh() 
     assert state.notices == Notices(halfstep_shown=True)
     assert state.notices is not old_notices
     assert old_notices.halfstep_shown is False
-    profile = state.profiles[1]
+    profile = state.session.profiles[1]
     assert (profile.is_upper_re_halfstep, profile.is_lower_re_halfstep) == (True, False)
     assert log == ['showinfo', 'selection']
     ports, log, _, dialogs = _ports(state, [1], dialogs, checked={'lower'})
@@ -340,7 +344,7 @@ def test_halfstep_notice_shows_even_without_a_selection() -> None:
     assert [call[0] for call in dialogs.calls] == ['showinfo']
     assert state.notices.halfstep_shown is True
     assert log == ['showinfo', 'selection']
-    assert all(not profile.is_upper_re_halfstep for profile in state.profiles)
+    assert all(not profile.is_upper_re_halfstep for profile in state.session.profiles)
 
 
 @pytest.mark.parametrize('flow', [profile_list_flow.add_profile, profile_list_flow.duplicate_selected])
@@ -366,7 +370,7 @@ def test_b12_duplicate_respects_the_profile_limit() -> None:
     state = _state([f'P{index}' for index in range(MAX_PROFILE_COUNT)])
     ports, log, _, dialogs = _ports(state, [0], FakeProfileDialogs(strings=['Extra']))
     profile_list_flow.duplicate_selected(state, ports)
-    assert len(state.profiles) == MAX_PROFILE_COUNT
+    assert len(state.session.profiles) == MAX_PROFILE_COUNT
     assert (dialogs.calls, log) == ([], ['selection'])
 
 
@@ -374,7 +378,7 @@ def test_b12_duplicate_below_the_limit_still_copies() -> None:
     state = _state([f'P{index}' for index in range(MAX_PROFILE_COUNT - 1)])
     ports, _, _, _ = _ports(state, [0], FakeProfileDialogs(strings=['Extra']))
     profile_list_flow.duplicate_selected(state, ports)
-    assert len(state.profiles) == MAX_PROFILE_COUNT
+    assert len(state.session.profiles) == MAX_PROFILE_COUNT
 
 
 def test_profile_list_flow_does_not_load_tk() -> None:
