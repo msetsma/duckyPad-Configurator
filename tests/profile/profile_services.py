@@ -17,7 +17,7 @@ import compile_service
 import duck_objs
 import profile_store
 import profile_transfer
-from hid_common import DP_MODEL_DUCKYPAD_PRO
+from device_model import DP_MODEL_DUCKYPAD_PRO
 from profile_store import SaveHooks, SaveTarget
 
 

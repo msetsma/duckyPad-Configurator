@@ -21,8 +21,8 @@ import pytest
 from src_paths import module_paths
 
 from app_state import INITIAL_LAST_RGB, AppState, DragState, EditorState, Notices
+from device_model import DuckyPadDevice
 from duck_objs import dp_global_settings
-from hid_common import dp_type
 from load_notice import SkippedOnLoad
 
 
@@ -120,7 +120,11 @@ def test_no_module_level_loop_leaks_a_variable(gui_tree: ast.Module) -> None:
 
 def _state() -> AppState:
     return AppState(
-        device=dp_type(), settings=dp_global_settings(), profiles=[], root_path='', skipped_on_load=SkippedOnLoad()
+        device=DuckyPadDevice(),
+        settings=dp_global_settings(),
+        profiles=[],
+        root_path='',
+        skipped_on_load=SkippedOnLoad(),
     )
 
 

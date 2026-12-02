@@ -14,9 +14,9 @@ from profile_support import TREES, key_at, load_tree, make_dp_type, make_setting
 import connect_flow
 import duck_objs
 from compile_service import compile_all_scripts
+from device_model import DP_MODEL_DUCKYPAD_PRO
 from domain_errors import CompileError, SaveError, ScriptTooLargeError
 from dsvm_common import MAX_BIN_SIZE
-from hid_common import DP_MODEL_DUCKYPAD_PRO
 from profile_store import read_user_header, validate_data_objs
 from sync_plan import get_file_sync_ops
 

@@ -19,8 +19,8 @@ import fw_window
 import ui_text
 import ui_theme
 from check_update import versiontuple
+from device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from duck_objs import dp_key
-from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from profile_store import clean_input
 from shared import KEY_NAME_MAX_CHAR_PER_LINE
 

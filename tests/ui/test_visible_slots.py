@@ -10,12 +10,12 @@ import pytest
 
 import ui_layout
 from connect_state import rotary_panel_visible
-from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, dp_type
+from device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
 from key_layout import get_appropriate_key_index
 from shared import MAX_KEY_COUNT
 
 
-UNKNOWN_MODEL = dp_type().unknown
+UNKNOWN_MODEL = DuckyPadDevice().unknown
 
 DP20_SLOTS = frozenset({0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18})
 GRID_COLUMN_4 = frozenset({3, 7, 11, 15, 19})

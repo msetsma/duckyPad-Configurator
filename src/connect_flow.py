@@ -22,9 +22,9 @@ import connect_state
 import profile_store
 from app_state import AppState
 from console_log import console
+from device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from domain_errors import DeviceError, ProfileLoadError
 from duck_objs import dp_profile
-from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from load_notice import SkippedOnLoad
 from ui_ports import ConnectPorts, DeviceInfo
 

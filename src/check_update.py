@@ -12,8 +12,8 @@ import re
 from collections.abc import Callable, Iterable, Mapping
 from enum import IntEnum
 
+from device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from domain_errors import NetworkError
-from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from http_fetch import HttpGet, urllib_get
 
 

@@ -18,7 +18,7 @@ from profile_support import TREE_SOURCES, TREES, check_golden, make_setting
 import load_notice
 import profile_store
 import sync_plan
-from hid_common import DP_MODEL_DUCKYPAD_PRO
+from device_model import DP_MODEL_DUCKYPAD_PRO
 from load_report import LoadReport, LostLine, SkippedPath, SkipReason
 
 

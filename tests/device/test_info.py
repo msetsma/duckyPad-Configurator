@@ -1,7 +1,8 @@
-"""hid_common info query (opcode 0), scan, buffers, RTC sync, and dp_type defaults."""
+"""hid_common info query (opcode 0), scan, buffers, RTC sync; device_model numbers and DuckyPadDevice defaults."""
 
 import pytest
 
+import device_model
 import hid_common
 from device.fake_hid import DP20_PID, FakeFirmware, FakeHidBus
 from device.goldens import assert_golden
@@ -16,7 +17,7 @@ def test_empty_buffer_and_constants() -> None:
     assert hid_common.DUCKYPAD_TO_PC_HID_BUF_SIZE == 64
     statuses = (hid_common.HID_RESPONSE_OK, hid_common.HID_RESPONSE_ERROR, hid_common.HID_RESPONSE_BUSY)
     assert (*statuses, hid_common.HID_RESPONSE_EOF) == (0, 1, 2, 3)
-    assert (hid_common.DP_MODEL_OG_DUCKYPAD, hid_common.DP_MODEL_DUCKYPAD_PRO) == (20, 24)
+    assert (device_model.DP_MODEL_OG_DUCKYPAD, device_model.DP_MODEL_DUCKYPAD_PRO) == (20, 24)
 
 
 def test_make_dp_info_dict() -> None:
@@ -102,8 +103,8 @@ def test_timestamp_and_offset_are_ints() -> None:
     assert -24 * 60 < offset < 24 * 60
 
 
-def test_dp_type_defaults() -> None:
-    t = hid_common.dp_type()
+def test_device_record_defaults() -> None:
+    t = device_model.DuckyPadDevice()
     assert (t.dp20, t.dp24, t.local_dir, t.usbmsc, t.hidmsg, t.unknown) == (20, 24, 2, 3, 4, 255)
     assert (t.device_type, t.connection_type, t.info_dict) == (255, 255, None)
     assert str(t) == 'dp_type(\n  device_type=255,\n  connection_type=255,\n  info_dict=None\n)'

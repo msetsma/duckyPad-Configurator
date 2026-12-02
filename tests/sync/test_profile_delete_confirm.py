@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
+import device_model
 import file_sync
-import hid_common
 import profile_delete_confirm
 import sync_exec
 import sync_plan
@@ -175,7 +175,7 @@ def test_title() -> None:
 
 
 def test_target_names() -> None:
-    dp = hid_common.dp_type()
+    dp = device_model.DuckyPadDevice()
     dp.connection_type = dp.local_dir
     assert profile_delete_confirm.target_name(dp) == 'folder'
     for connection in (dp.usbmsc, dp.hidmsg):
@@ -196,8 +196,8 @@ def test_plan_sync_is_the_planner_output_and_touches_nothing(tmp_path: Path) -> 
     assert sorted(p.name for p in Path(device).iterdir()) == ['profile_B']
 
 
-def _dp(connection: str) -> hid_common.dp_type:
-    dp = hid_common.dp_type()
+def _dp(connection: str) -> device_model.DuckyPadDevice:
+    dp = device_model.DuckyPadDevice()
     dp.connection_type = getattr(dp, connection)
     dp.info_dict = {'hid_path': b'fake'}
     return dp

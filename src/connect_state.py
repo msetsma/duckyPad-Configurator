@@ -21,14 +21,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Protocol
 
-from hid_common import DP_MODEL_OG_DUCKYPAD
+from device_model import DP_MODEL_OG_DUCKYPAD
 
 
 __all__ = ['ConnectionState', 'DeviceRecord', 'apply_connection', 'capture_connection', 'rotary_panel_visible']
 
 
 class DeviceRecord(Protocol):
-    """The mutable device record the GUI keeps (``hid_common.dp_type``)."""
+    """The mutable device record the GUI keeps (``device_model.DuckyPadDevice``)."""
 
     device_type: int
     connection_type: int
@@ -58,7 +58,7 @@ def capture_connection(device: DeviceRecord, root_folder_display: str) -> Connec
 def apply_connection(device: DeviceRecord, state: ConnectionState) -> None:
     """Put ``state``'s device fields back on the GUI's device record.
 
-    The record is the GUI's one shared ``dp_type`` object, so it is updated in
+    The record is the GUI's one shared ``DuckyPadDevice`` object, so it is updated in
     place; the status text is a Tk variable the caller restores.
     """
     device.device_type = state.device_type

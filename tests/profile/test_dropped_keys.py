@@ -14,9 +14,9 @@ from save_fakes import RecordingGui, make_save_run
 import dropped_keys
 import save_flow
 from app_state import AppState
+from device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
 from dropped_keys import DroppedKey
 from duck_objs import dp_key, dp_profile
-from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, dp_type
 from save_flow import SaveSteps
 from ui_ports import SavePorts
 
@@ -42,8 +42,8 @@ def _profile(name: str, numbers: tuple[int, ...]) -> dp_profile:
     return profile
 
 
-def _device(device_type: int, connection: str = 'usbmsc') -> dp_type:
-    device = dp_type()
+def _device(device_type: int, connection: str = 'usbmsc') -> DuckyPadDevice:
+    device = DuckyPadDevice()
     device.device_type = device_type
     device.connection_type = getattr(device, connection)
     return device
@@ -74,7 +74,7 @@ def test_slot_label(number: int, label: str) -> None:
     assert dropped_keys.slot_label(number) == label
 
 
-@pytest.mark.parametrize('device_type', [DP_MODEL_OG_DUCKYPAD, dp_type().unknown])
+@pytest.mark.parametrize('device_type', [DP_MODEL_OG_DUCKYPAD, DuckyPadDevice().unknown])
 def test_find_dropped_lists_the_slots_a_2020_save_leaves_out(device_type: int) -> None:
     profiles = [_profile('A', KEPT + DROPPED), _profile('B', KEPT)]
     profiles[0].keylist[3] = _key(4, None)
@@ -132,7 +132,7 @@ class AskGui(RecordingGui):
         return self.answer
 
 
-def _save(tmp_path: Path, gui: AskGui, device: dp_type, profiles: list[dp_profile]) -> None:
+def _save(tmp_path: Path, gui: AskGui, device: DuckyPadDevice, profiles: list[dp_profile]) -> None:
     def backup(state: AppState, ports: SavePorts, path: str, dp_obj: object) -> bool:
         del state, ports, path, dp_obj
         gui.calls.append('backup')

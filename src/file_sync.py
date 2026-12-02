@@ -21,7 +21,7 @@ from typing import cast
 
 import sync_exec
 import sync_plan
-from hid_common import dp_type
+from device_model import DuckyPadDevice
 from progress_report import ProgressCallback
 from shared import delete_path, dp_file_op
 
@@ -59,10 +59,10 @@ def _apply_hid(hid_path: bytes, plan: SyncPlan, progress: ProgressCallback | Non
     return None
 
 
-def apply_sync(plan: SyncPlan, this_duckypad: dp_type, progress: ProgressCallback | None = None) -> None:
+def apply_sync(plan: SyncPlan, this_duckypad: DuckyPadDevice, progress: ProgressCallback | None = None) -> None:
     """Run ``plan``: HID file commands for a HID-connected duckyPad, else a direct file copy (no progress)."""
     if this_duckypad.connection_type == this_duckypad.hidmsg:
-        # dp_type.info_dict starts as None and is filled on Connect. cast() is a
+        # DuckyPadDevice.info_dict starts as None and is filled on Connect. cast() is a
         # no-op, so a missing dict still fails here with TypeError, as before.
         info_dict = cast('dict[str, bytes]', this_duckypad.info_dict)
         _apply_hid(info_dict['hid_path'], plan, progress)
@@ -87,7 +87,7 @@ def duckypad_file_sync_hid(
 def duckypad_file_sync(
     orig_path: str,
     modified_path: str,
-    this_duckypad: dp_type,
+    this_duckypad: DuckyPadDevice,
     progress: ProgressCallback | None = None,
     protected: Collection[str] = _NO_PROTECTED,
 ) -> None:

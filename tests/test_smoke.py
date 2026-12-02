@@ -8,6 +8,7 @@ import pytest
 MODULES = [
     'shared',
     'duck_objs',
+    'device_model',
     'hid_common',
     'hid_op',
     'progress_report',

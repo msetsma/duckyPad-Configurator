@@ -20,9 +20,9 @@ from save_fakes import GuiStub, RecordingGui, SaveRun, make_save_run
 import file_sync
 import save_flow
 from app_state import AppState
+from device_model import DuckyPadDevice
 from domain_errors import SaveError
 from duck_objs import dp_profile
-from hid_common import dp_type
 from save_flow import SaveSteps
 from shared import MAX_PROFILE_COUNT
 from ui_ports import SavePorts
@@ -67,7 +67,7 @@ def test_save_everything_reports_a_failed_write(tmp_path: Path, monkeypatch: pyt
     monkeypatch.setattr(save_flow.profile_store, 'write_profile_tree', failing_write)
     gui = GuiStub()
     run = make_save_run(tmp_path, gui, make_app_state())
-    assert save_flow.save_everything(run.state, run.ports, str(tmp_path / 'out'), dp_type()) is False
+    assert save_flow.save_everything(run.state, run.ports, str(tmp_path / 'out'), DuckyPadDevice()) is False
     assert (gui.errors, gui.events) == (['disk full'], ['Saving...', '<update>', 'Save FAILED!'])
 
 
@@ -215,7 +215,7 @@ def test_b18_type_error_is_a_bug_and_propagates(tmp_path: Path) -> None:
 
 
 def _connected(connection: str) -> AppState:
-    device = dp_type()
+    device = DuckyPadDevice()
     device.connection_type = getattr(device, connection)
     device.info_dict = {'model': 'stand-in'}
     return make_app_state(device=device)

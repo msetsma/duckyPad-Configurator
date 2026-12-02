@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 import fw_gate
-from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
+from device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from ui_ports import FwGatePorts
 
 

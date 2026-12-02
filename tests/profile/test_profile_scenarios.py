@@ -45,8 +45,8 @@ import duck_objs
 import profile_transfer
 import save_flow
 from app_state import AppState
+from device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from domain_errors import DuckypadError
-from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 
 
 UNKNOWN_DEVICE = 255

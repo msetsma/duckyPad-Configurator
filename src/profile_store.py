@@ -19,9 +19,9 @@ from typing import IO
 
 import duck_objs
 import load_report
+from device_model import DP_MODEL_DUCKYPAD_PRO
 from domain_errors import SaveError
 from duck_objs import dp_global_settings, dp_key, dp_profile
-from hid_common import DP_MODEL_DUCKYPAD_PRO
 from key_layout import dp20_keylist_to_dp24, get_appropriate_key_index
 from load_report import LoadReport, SkippedPath, SkipReason
 from profile_codec import (
@@ -75,7 +75,7 @@ class SaveHooks:
 
 @dataclass(frozen=True)
 class SaveTarget:
-    """Where a tree is written and for which duckyPad model (``hid_common.DP_MODEL_*``)."""
+    """Where a tree is written and for which duckyPad model (``device_model.DP_MODEL_*``)."""
 
     save_path: str
     device_type: int

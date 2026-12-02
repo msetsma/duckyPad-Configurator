@@ -44,7 +44,8 @@ from ui_ports import (
     ScriptEditorPorts,
 )
 from ui_theme import Theme
-from hid_common import dp_type, duckypad_sync_rtc
+from device_model import DuckyPadDevice
+from hid_common import duckypad_sync_rtc
 from shared import (
     app_save_path,
     app_update_click,
@@ -266,7 +267,7 @@ USB_MSC_MOUNTPOINT = APP_CONFIG.msc_mountpoint
 USB_MSC_SECONDS_TO_WAIT = APP_CONFIG.msc_timeout_s
 
 APP_STATE = AppState(
-    device=dp_type(),
+    device=DuckyPadDevice(),
     settings=duck_objs.dp_global_settings(),
     profiles=[],
     root_path='',
@@ -759,7 +760,7 @@ def ask_export_dir() -> str:
 
 def export_profiles(selected_profiles: Sequence[int], zip_output_dir: str) -> None:
     """Save every profile to the temp folder, zip the selected ones into ``zip_output_dir``, offer to show them."""
-    temp_dp = dp_type()
+    temp_dp = DuckyPadDevice()
     temp_dp.device_type = temp_dp.dp24
     if save_flow.save_profile_to_temp_dir(APP_STATE, save_ports(), temp_dp):
         profile_transfer.zip_profiles(APP_STATE.profiles, selected_profiles, zip_output_dir)

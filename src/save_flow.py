@@ -33,6 +33,7 @@ import profile_transfer
 import stale_key_files
 from app_state import AppState
 from console_log import console
+from device_model import DuckyPadDevice
 from domain_errors import (
     CompileError,
     DeviceBackupError,
@@ -43,7 +44,6 @@ from domain_errors import (
     SyncDeleteError,
 )
 from file_sync import SyncPlan
-from hid_common import dp_type
 from profile_names import is_name_taken
 from profile_store import SaveHooks, SaveTarget
 from shared import MAX_PROFILE_COUNT
@@ -103,7 +103,7 @@ def make_save_hooks(status: StatusLine, sleep: Callable[[float], object]) -> Sav
     return SaveHooks(status=show, after_mkdir=pause)
 
 
-def save_everything(state: AppState, ports: SavePorts, save_path: str, dp_obj: dp_type) -> bool:
+def save_everything(state: AppState, ports: SavePorts, save_path: str, dp_obj: DuckyPadDevice) -> bool:
     """Compile every key and write the model tree to ``save_path``; False (after a dialog) on failure."""
     try:
         compile_service.compile_all_scripts(state.profiles, state.settings)
@@ -132,7 +132,7 @@ def make_backup_dir_name(state: AppState, ports: SavePorts) -> str:
 class SaveSteps:
     """The two steps Save and the export's temp save run through, replaceable as one record."""
 
-    save_everything: Callable[[AppState, SavePorts, str, dp_type], bool]
+    save_everything: Callable[[AppState, SavePorts, str, DuckyPadDevice], bool]
     backup_dir_name: Callable[[AppState, SavePorts], str]
 
 
@@ -324,7 +324,7 @@ def import_profile(state: AppState, ports: SavePorts) -> None:
 
 
 def save_profile_to_temp_dir(
-    state: AppState, ports: SavePorts, dp_obj: dp_type, steps: SaveSteps = DEFAULT_STEPS
+    state: AppState, ports: SavePorts, dp_obj: DuckyPadDevice, steps: SaveSteps = DEFAULT_STEPS
 ) -> bool:
     """Export's first half: clear the temp folder and save the model there; False (after a dialog) on failure."""
     shutil.rmtree(ports.deps.temp_dir_path, ignore_errors=True)

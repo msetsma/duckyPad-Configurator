@@ -23,7 +23,7 @@ import profile_store
 import stale_key_files
 import sync_exec
 from app_state import AppState
-from hid_common import dp_type
+from device_model import DuckyPadDevice
 from save_flow import SaveSteps
 from ui_ports import SavePorts
 
@@ -103,7 +103,7 @@ def _load(device_root: Path) -> load_notice.SkippedOnLoad:
 def _prepare(tmp_path: Path, gui: StaleGui, connection: str, model: dict[str, bytes]) -> SaveRun:
     device_root = tmp_path / 'device'
     _write(device_root, DEVICE_TREE)
-    device = dp_type()
+    device = DuckyPadDevice()
     device.connection_type = getattr(device, connection)
     device.info_dict = {'hid_path': b'x'}
     names = iter(['b1', 'b2', 'b3'])

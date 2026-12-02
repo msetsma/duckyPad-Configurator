@@ -22,8 +22,8 @@ from datetime import datetime
 from enum import Enum
 from typing import Any, Protocol
 
+from device_model import DuckyPadDevice
 from file_sync import SyncPlan
-from hid_common import dp_type
 from profile_codec import Rgb
 from progress_report import ProgressCallback
 
@@ -189,7 +189,7 @@ class SaveDeps:
     eject: Callable[[str], object]
     sw_reset: Callable[[dict], object]
     plan_sync: Callable[[str, str, frozenset[str]], SyncPlan]
-    apply_sync: Callable[[SyncPlan, dp_type, ProgressCallback | None], object]
+    apply_sync: Callable[[SyncPlan, DuckyPadDevice, ProgressCallback | None], object]
     refresh_hid_mirror: Callable[[str, str, frozenset[str]], object]
     progress: ProgressCallback | None
     sleep: Callable[[float], object]

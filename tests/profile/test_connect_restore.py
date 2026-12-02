@@ -26,8 +26,8 @@ from profile_support import TREES, load_tree, make_setting, model_snapshot
 
 import connect_flow
 import connect_state
+from device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
 from domain_errors import DeviceTimeoutError
-from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, dp_type
 
 
 LOCAL_DIR = 2
@@ -52,8 +52,8 @@ USE_ON_TEXT = (
 )
 
 
-def _previous_device() -> dp_type:
-    device = dp_type()
+def _previous_device() -> DuckyPadDevice:
+    device = DuckyPadDevice()
     device.device_type = DP_MODEL_DUCKYPAD_PRO
     device.connection_type = USBMSC
     device.info_dict = OLD_INFO

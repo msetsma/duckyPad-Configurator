@@ -22,12 +22,11 @@ from sync.sync_helpers import CasePaths, assert_golden, canonical_ops, serialize
 
 import duck_objs
 import file_sync
-import hid_common
 import load_report
 import profile_store
 import sync_exec
 import sync_plan
-from hid_common import DP_MODEL_DUCKYPAD_PRO
+from device_model import DP_MODEL_DUCKYPAD_PRO, DuckyPadDevice
 
 
 E2E_TREES = ['legacy_layout', 'malformed_config', 'non_ascii', 'orphan_keys', 'skipped_items']
@@ -175,7 +174,7 @@ def test_e2e_plan_never_deletes_protected(tree: str, tmp_path: Path) -> None:
 def test_e2e_msc_and_local_sync_keep_protected(tree: str, connection: str, tmp_path: Path) -> None:
     paths, protected = _load_save(tmp_path, tree)
     before = _protected_snapshot(paths.device, protected)
-    dp = hid_common.dp_type()
+    dp = DuckyPadDevice()
     dp.connection_type = getattr(dp, connection)
     file_sync.duckypad_file_sync(str(paths.device), str(paths.backup), dp, protected=protected)
     assert _protected_snapshot(paths.device, protected) == before
@@ -241,7 +240,7 @@ def _set_key3(profiles: list[duck_objs.dp_profile], script: str | None) -> None:
 
 def _save_sync(profiles: list[duck_objs.dp_profile], device: Path, backup: Path, protected: frozenset[str]) -> None:
     service_save(profiles, str(backup), DP_MODEL_DUCKYPAD_PRO, make_setting())
-    dp = hid_common.dp_type()
+    dp = DuckyPadDevice()
     dp.connection_type = dp.usbmsc
     file_sync.duckypad_file_sync(str(device), str(backup), dp, protected=protected)
 
@@ -313,7 +312,7 @@ def test_unreadable_key_file_survives_save_and_sync(
     backup = tmp_path / 'backup'
     service_save(loaded.profiles, str(backup), DP_MODEL_DUCKYPAD_PRO, make_setting(loaded.user_header or ()))
     assert not (backup / 'profile_P' / 'key1.txt').exists()
-    dp = hid_common.dp_type()
+    dp = DuckyPadDevice()
     dp.connection_type = getattr(dp, connection)
     file_sync.duckypad_file_sync(str(device), str(backup), dp, protected=loaded.report.protected_paths)
     assert (device / 'profile_P' / 'key1.txt').read_bytes() == b'STRING secret\n'

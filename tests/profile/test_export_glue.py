@@ -14,7 +14,7 @@ from save_fakes import GuiStub, SaveRun, make_save_run
 
 import save_flow
 from app_state import AppState
-from hid_common import dp_type
+from device_model import DuckyPadDevice
 from save_flow import SaveSteps
 from ui_ports import SavePorts
 
@@ -36,7 +36,7 @@ def _install(gui: GuiStub, temp: Path, *, ok: bool) -> SaveRun:
 
 
 def _export(run: SaveRun) -> bool:
-    return save_flow.save_profile_to_temp_dir(run.state, run.ports, dp_type(), run.steps)
+    return save_flow.save_profile_to_temp_dir(run.state, run.ports, DuckyPadDevice(), run.steps)
 
 
 def _files(root: Path) -> set[str]:
