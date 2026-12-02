@@ -2,9 +2,7 @@ import os
 import time
 import requests
 
-# Configuration
-# Our fork of duckyPad/DuckStack: carries the compiler fixes B1, B7, B32, B51 and B53
-# (docs/tech-debt.md) on top of upstream master.
+# Our fork of duckyPad/DuckStack, with compiler fixes on top of upstream master.
 REPO_OWNER = 'msetsma'
 REPO_NAME = "DuckStack"
 DIRECTORY_PATH = "ds_compiler"
@@ -15,7 +13,6 @@ def download_py_files():
     
     response = requests.get(api_url)
     
-    # Corrected attribute name below
     if response.status_code != 200:
         print(f"Error: Unable to fetch directory contents. Status code: {response.status_code}")
         print(f"Message: {response.json().get('message')}")

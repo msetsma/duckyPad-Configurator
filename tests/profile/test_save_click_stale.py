@@ -60,8 +60,6 @@ class StaleGui(RecordingGui):
     mirrored: list[frozenset[str]] = field(default_factory=list)
 
     def askyesno_warning(self, title: str, message: str) -> bool:
-        # A warning, and No as the default button: Enter must not delete anything
-        # (the Tk adapter's options are pinned by tests/ui/test_app_state_handlers.py).
         self.calls.append(f'ask:{title}')
         self.questions.append((title, message))
         return self.answers[title]
@@ -72,7 +70,6 @@ class StaleGui(RecordingGui):
 
     def apply_sync(self, plan: file_sync.SyncPlan, device: object, progress: object) -> None:
         del device, progress
-        # The device copy is complete, stale files included, before the first device write.
         backup = Path(device_backup.device_backup_path(plan.model_root))
         assert {p.relative_to(backup).as_posix() for p in backup.rglob('*') if p.is_file()} >= STALE
         sync_exec.apply_ops_msc(plan.ops)
@@ -159,7 +156,6 @@ def test_yes_deletes_the_old_files_after_the_device_backup(tmp_path: Path, conne
     assert text == stale_key_files.stale_question_text(stale, target)
     assert _files(tmp_path / 'device') == set(MODEL_TREE)
     assert _files(tmp_path / 'backups' / 'b1_device_before_save') >= STALE
-    # Deleted files are no longer protected, and the HID mirror does not get them back.
     assert skipped_global(glue).report.protected_paths == frozenset()
     assert gui.mirrored == ([frozenset()] if connection == 'hidmsg' else [])
 
@@ -174,8 +170,6 @@ def test_no_keeps_the_files_and_does_not_ask_again_until_the_next_load(tmp_path:
     assert gui.calls.count('sync') == 2
     assert _files(tmp_path / 'device') >= STALE
     assert gui.mirrored == ([STALE, STALE] if connection == 'hidmsg' else [])
-    # A new load forgets the answer. (After this Save the card has z3, so a real load
-    # would read the files as key 3's release script; put the old config.txt back.)
     _write(tmp_path / 'device', {'profile_A/config.txt': DEVICE_TREE['profile_A/config.txt']})
     skipped_global(glue).loaded(profile_store.load_tree(str(tmp_path / 'device'), is_dir_for_dp24=True).report)
     glue.save_click()

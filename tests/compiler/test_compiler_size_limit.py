@@ -14,7 +14,6 @@ from compiler.compiler_harness import save_compile_one
 from dsvm_common import MAX_BIN_SIZE
 
 
-# 296 unique 200-char STRING lines plus one tail line give 60911 bytes when the tail is 222 chars.
 FILLER_LINES = 296
 TAIL_FOR_EXACT_LIMIT = 218
 EXPECTED_LIMIT = 60911
@@ -32,7 +31,7 @@ def test_max_bin_size_value() -> None:
 
 
 def test_b38_image_of_exactly_max_bin_size_compiles() -> None:
-    # B38: compiler accepts len == MAX_BIN_SIZE; the GUI would still refuse to save it.
+    # B38
     outcome = save_compile_one(_script(TAIL_FOR_EXACT_LIMIT), [])
     assert outcome['is_success'] is True
     assert outcome['dsb_size'] == MAX_BIN_SIZE

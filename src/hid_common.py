@@ -80,15 +80,13 @@ def get_empty_pc_to_duckypad_buf():
     return ptd_buf
 
 def hid_txrx(buf_64b, hid_obj):
-    # print("\n\nSending to duckyPad:\n", buf_64b)
     hid_obj.write(buf_64b)
-    # B11 (device part, fixed in step 5): an empty list after the timeout, never a hang.
+    # B11
     duckypad_to_pc_buf = hid_obj.read(DUCKYPAD_TO_PC_HID_BUF_SIZE, hid_transport.READ_TIMEOUT_MS)
-    # print("\nduckyPad response:\n", duckypad_to_pc_buf)
     return duckypad_to_pc_buf
 
 def get_timestamp_and_utc_offset():
-    now = datetime.now().astimezone()  # Local time with timezone info
+    now = datetime.now().astimezone()
     unix_timestamp = int(now.timestamp())
     utc_offset_minutes = int(now.utcoffset().total_seconds() // 60)
     return unix_timestamp, utc_offset_minutes

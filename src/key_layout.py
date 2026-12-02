@@ -15,12 +15,9 @@ from duck_objs import dp_key
 
 __all__ = ['DP20_TO_DP24_LOOKUP_0IDX', 'DP24_TO_DP20_LOOKUP_1IDX', 'dp20_keylist_to_dp24', 'get_appropriate_key_index']
 
-# Pro key number (1-based) -> 2020 key number (1-based). Pro slots 4, 8, 12, 16
-# and 20+ have no 2020 equivalent.
 DP24_TO_DP20_LOOKUP_1IDX: Mapping[int, int] = MappingProxyType(
     {1: 1, 2: 2, 3: 3, 5: 4, 6: 5, 7: 6, 9: 7, 10: 8, 11: 9, 13: 10, 14: 11, 15: 12, 17: 13, 18: 14, 19: 15}
 )
-# 2020 key slot (0-based) -> Pro key slot (0-based).
 DP20_TO_DP24_LOOKUP_0IDX: Mapping[int, int] = MappingProxyType(
     {0: 0, 1: 1, 2: 2, 3: 4, 4: 5, 5: 6, 6: 8, 7: 9, 8: 10, 9: 12, 10: 13, 11: 14, 12: 16, 13: 17, 14: 18}
 )
@@ -48,7 +45,7 @@ def dp20_keylist_to_dp24(keylist: Sequence[dp_key | None]) -> list[dp_key | None
         dp24_index = DP20_TO_DP24_LOOKUP_0IDX.get(dp20_slot)
         if dp24_index is None or dp24_index < 0 or dp24_index >= MAX_KEY_COUNT:
             continue
-        # The freshly loaded keys are owned by the caller's load.
+        # B87
         this_key.index = dp24_index + 1
         new_klist[dp24_index] = this_key
     return new_klist

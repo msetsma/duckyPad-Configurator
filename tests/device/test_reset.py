@@ -16,7 +16,6 @@ TARGET = {'serial': '1A2B3C4D', 'hid_path': b'stale-path'}
 def test_reset_packets(hid_bus: FakeHidBus, msc: int) -> None:
     fw = hid_bus.add_device(b'new-path', FakeFirmware())
     hid_op.duckypad_hid_sw_reset(TARGET, reboot_into_usb_msc_mode=msc)
-    # The rescan finds the device under its new HID path.
     assert fw.resets == [1 if msc else 0]
     assert_golden(f'sw_reset_msc_{int(msc)}', hid_bus.transcript)
 
@@ -25,7 +24,6 @@ def test_reset_default_is_normal_reboot(hid_bus: FakeHidBus) -> None:
     fw = hid_bus.add_device(b'pro', FakeFirmware())
     hid_op.duckypad_hid_sw_reset(TARGET)
     assert fw.resets == [0]
-    # Write only: the reset packet is never followed by a read.
     assert hid_bus.transcript[-2:] == ['write 050014' + '00' * 61, 'close pro']
 
 

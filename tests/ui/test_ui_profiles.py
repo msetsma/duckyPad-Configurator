@@ -29,7 +29,6 @@ from ui_profiles import (
 
 pytestmark = pytest.mark.gui
 
-# (class, text, (x, y, width, height)) per child; '' where the place option is not set.
 Child = tuple[str, str, tuple[str, str, str, str]]
 CHILDREN: dict[float, list[Child]] = {
     1.0: [
@@ -124,9 +123,6 @@ def _suffix(name: str) -> int:
     return int(match.group(1))
 
 
-# ---------------------------------------------------------------- order, places, options
-
-
 @pytest.mark.parametrize('scale', [1.0, 1.5])
 def test_children_in_creation_order_at_their_places(tk_root: tkinter.Tk, scale: float) -> None:
     profiles = _build(tk_root, scale)
@@ -199,9 +195,6 @@ def test_root_updates_once_before_any_child_exists(tk_root: tkinter.Tk, monkeypa
     assert seen == [[0]]
 
 
-# ---------------------------------------------------------------- variable and Checkbutton names
-
-
 def test_variables_and_checkbuttons_are_named_in_the_old_order(tk_root: tkinter.Tk) -> None:
     profiles = _build(tk_root)
     options = profiles.options
@@ -225,9 +218,6 @@ def test_variables_live_while_the_record_is_held(tk_root: tkinter.Tk) -> None:
     variables += [options.lower_halfstep.var, options.keydown_color.var]
     for var in variables:
         assert tk_root.tk.call('info', 'exists', str(var)) == 1
-
-
-# ---------------------------------------------------------------- callbacks
 
 
 def test_buttons_and_boxes_call_their_callbacks(tk_root: tkinter.Tk) -> None:
@@ -260,9 +250,6 @@ def test_bindings_reach_their_callbacks(tk_root: tkinter.Tk) -> None:
         assert match is not None, sequence
         assert match.group(2) == callback.__name__
         assert tk_root.tk.call('info', 'commands', match.group(1) + match.group(2))
-
-
-# ---------------------------------------------------------------- adapters
 
 
 def test_list_view_reads_the_selection_and_the_boxes(tk_root: tkinter.Tk) -> None:

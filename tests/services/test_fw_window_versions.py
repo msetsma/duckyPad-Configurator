@@ -10,14 +10,11 @@ from device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 @pytest.mark.parametrize(
     ('version', 'expected'),
     [
-        # A pre-release used to raise ValueError out of the Connect gate; it now sorts
-        # below its release, so the window 3.0.0..3.10.0 holds 3.10.0-beta but not 3.0.0-beta.
         ('3.0.0-beta', fw_window.FwStatus.TOO_LOW),
         ('3.0.1-rc.1', fw_window.FwStatus.OK),
         ('3.10.0-beta', fw_window.FwStatus.OK),
         ('3.10.0rc2', fw_window.FwStatus.OK),
         ('3.10.1-beta', fw_window.FwStatus.TOO_HIGH),
-        # Plain versions are unchanged.
         ('2.9.9', fw_window.FwStatus.TOO_LOW),
         ('3.0.0', fw_window.FwStatus.OK),
         ('3.10.0', fw_window.FwStatus.OK),

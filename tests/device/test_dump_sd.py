@@ -60,12 +60,9 @@ def test_dump_sd_scenario(
     assert _dump(tmp_path, backups, ui) is True
     tree = local_tree(tmp_path / 'hid_dump')
     assert_golden('dump_sd_scenario', {'transcript': hid_bus.transcript, 'ui': ui.messages, 'local_tree': tree})
-    # The dump folder is wiped first.
     assert 'stale.txt' not in tree
-    # Cache hit: key1.dsb is copied from the backup and never read over HID.
     assert tree['profile_1/key1.dsb'] == CACHED.hex()
     assert not any(bytes.fromhex(p)[3:].startswith(b'profile_1/key1.dsb') for p in hid_bus.writes())
-    # B15 (fixed in step 5): the walk never covers root files, so user_header.txt is fetched by name.
     assert tree['user_header.txt'] == SD_TREE['user_header.txt'].hex()
     assert tree['profile_info.txt'] == SD_TREE['profile_info.txt'].hex()
 
@@ -73,7 +70,7 @@ def test_dump_sd_scenario(
 def test_dump_without_cache_reads_every_md5_file(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
     empty = tmp_path / 'no_backups'
     assert _dump(tmp_path, empty) is True
-    assert empty.is_dir()  # get_md5_dict creates the folder
+    assert empty.is_dir()
     fetched = sorted(
         bytes(bytes.fromhex(p)[3:]).split(b'\0')[0].decode() for p in hid_bus.writes() if bytes.fromhex(p)[2] == 33
     )
@@ -87,7 +84,6 @@ def test_dump_without_cache_reads_every_md5_file(hid_bus: FakeHidBus, dp20: Fake
 
 
 def test_card_without_user_header_skips_it(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
-    # B15: the open answers FR_NO_FILE (4); the dump goes on without the file.
     dp20.sd.files.pop('user_header.txt')
     assert _dump(tmp_path, tmp_path / 'b') is True
     assert 'user_header.txt' not in local_tree(tmp_path / 'hid_dump')
@@ -95,7 +91,6 @@ def test_card_without_user_header_skips_it(hid_bus: FakeHidBus, dp20: FakeFirmwa
 
 
 def test_user_header_open_error_raises(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
-    # Any other open failure (not 'no file' or 'no path') still stops the dump.
     dp20.walk = [eot_record()]
     original = dp20.handle
     opens: list[int] = []
@@ -142,7 +137,6 @@ def test_unknown_op_type_is_ignored(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp
 
 
 def test_short_reply_returns_false_and_closes(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
-    # A reply shorter than 64 bytes (10 here, not an empty read) ends the walk unfinished.
     dp20.reply_length[32] = 10
     assert _dump(tmp_path, tmp_path / 'b') is False
     assert hid_bus.transcript[-2:] == ['read', 'close dp20']
@@ -152,8 +146,6 @@ def test_short_reply_returns_false_and_closes(hid_bus: FakeHidBus, dp20: FakeFir
     'record', [file_content_record('key1.txt', b'x'), file_md5_record('key1.txt', b'z' * 70)], ids=['content', 'md5']
 )
 def test_file_before_new_dir_raises(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path, record: list[int]) -> None:
-    # B49 (fixed in step 5): a file record before any NEW_DIR raises a clear error
-    # (it used to crash on None.lstrip or open 'None/key1.txt'); the handle is closed.
     dp20.walk = [record, eot_record()]
     with pytest.raises(OSError, match='SD walk sent a file before its folder'):
         _dump(tmp_path, tmp_path / 'b')
@@ -164,12 +156,11 @@ def test_open_for_read_failure_raises(hid_bus: FakeHidBus, dp20: FakeFirmware, t
     dp20.status_override[OPEN_FOR_READING] = 1
     with pytest.raises(OSError, match='HID open file for read failed'):
         _dump(tmp_path, tmp_path / 'b')
-    # Step 5: the handle is closed when a read fails (it used to leak).
     assert hid_bus.transcript[-1] == 'close dp20'
 
 
 def test_silent_device_during_walk_returns_false(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
-    # B11 (device part, fixed in step 5): the read times out instead of hanging.
+    # B11
     dp20.walk = []
     vars(dp20)['handle'] = lambda packet: None
     assert _dump(tmp_path, tmp_path / 'b') is False
@@ -189,7 +180,6 @@ def test_hid_dump_file_chunks_and_limit(hid_bus: FakeHidBus, dp20: FakeFirmware)
     assert_golden('hid_dump_file_130', hid_bus.transcript)
     with pytest.raises(OSError, match='SD file path too long'):
         dp20_dumpsd.hid_dump_file('/' + 'p' * 55, dev)
-    # Exactly 55 characters is allowed (and here fails only because the file is missing).
     with pytest.raises(OSError, match='open file for read failed'):
         dp20_dumpsd.hid_dump_file('/' + 'p' * 54, dev)
 

@@ -54,13 +54,12 @@ def is_rotary_encoder_button(key_index_start_from_0: int) -> bool:
     return BUTTON_RE1_CW <= key_index_start_from_0 <= BUTTON_RE2_PUSH
 
 
-# B37: the upper bound accepts 68, one past the last slot (67).
+# B37
 def is_expansion_button(key_index_start_from_0: int) -> bool:
     """True for the expansion-channel slots (36 up to and including 68, B37)."""
     return EXP_BUTTON_START <= key_index_start_from_0 <= EXP_BUTTON_START + MAX_EXPANSION_CHANNEL
 
 
-# The OLED shows at most this many characters per key-name line.
 KEY_NAME_MAX_CHAR_PER_LINE = 7
 
 SW_MATRIX_NUM_COLS = 4

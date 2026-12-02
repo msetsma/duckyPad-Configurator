@@ -63,9 +63,6 @@ def _ports(
     return ports, log, view, fake_dialogs
 
 
-# ---------------------------------------------------------------- no selection
-
-
 @pytest.mark.parametrize(
     'flow',
     [
@@ -92,11 +89,8 @@ def test_no_selection_does_nothing(flow: Flow) -> None:
 def test_every_public_function_is_tested_for_no_selection() -> None:
     covered = {'shift_up', 'shift_down', 'remove_selected', 'duplicate_selected', 'rename_selected'}
     covered |= {'pick_bg_color', 'pick_kd_color', 'set_dim_unused', 'set_kd_color_enabled'}
-    covered |= {'add_profile', 'set_halfstep'}  # their own tests below
+    covered |= {'add_profile', 'set_halfstep'}
     assert covered == set(profile_list_flow.__all__)
-
-
-# ---------------------------------------------------------------- up and down
 
 
 def test_shift_up_swaps_and_reselects() -> None:
@@ -126,9 +120,6 @@ def test_shift_at_the_edge_does_nothing(flow: Flow, row: int) -> None:
     flow(state, ports)
     assert _names(state) == NAMES
     assert log == ['selection']
-
-
-# ---------------------------------------------------------------- New
 
 
 def test_add_inserts_after_the_selection_read_after_the_dialog() -> None:
@@ -173,7 +164,7 @@ def test_the_name_is_cleaned_and_cut(flow: Flow, index: int) -> None:
     ports, _, _, _ = _ports(state, [0], FakeProfileDialogs(strings=['  a/b:c   ' + 'x' * 40]))
     flow(state, ports)
     name = _names(state)[index]
-    assert name == 'abc xxxxxxxxxxx'  # clean_input of the answer at MAX_PROFILE_NAME_LEN
+    assert name == 'abc xxxxxxxxxxx'
     assert len(name) == MAX_PROFILE_NAME_LEN - 1
 
 
@@ -192,9 +183,6 @@ def test_add_at_the_profile_limit_asks_nothing() -> None:
     profile_list_flow.add_profile(state, ports)
     assert len(state.profiles) == MAX_PROFILE_COUNT
     assert (log, dialogs.calls) == ([], [])
-
-
-# ---------------------------------------------------------------- Remove
 
 
 def test_remove_a_middle_row_selects_the_next() -> None:
@@ -223,9 +211,6 @@ def test_remove_the_only_profile_clears_the_keys() -> None:
     assert log[-1] == 'clear_keys'
 
 
-# ---------------------------------------------------------------- Duplicate
-
-
 def test_duplicate_inserts_a_deep_copy_after_the_selection() -> None:
     state = _state()
     state.profiles[0].bg_color = (1, 2, 3)
@@ -250,16 +235,13 @@ def test_duplicate_cancel_or_blank_adds_nothing(answer: str | None) -> None:
     assert log == ['selection', 'askstring']
 
 
-# ---------------------------------------------------------------- Rename
-
-
 @pytest.mark.parametrize(
     ('answer', 'expected'),
     [
         ('Ren', ['Ren', 'Media', 'Gaming']),
-        ('MEDIA', NAMES),  # B12: a clash ignoring case is refused
-        ('gaming.', NAMES),  # B12: and ignoring trailing dots
-        ('cODING', ['cODING', 'Media', 'Gaming']),  # its own name in another case is allowed
+        ('MEDIA', NAMES),
+        ('gaming.', NAMES),
+        ('cODING', ['cODING', 'Media', 'Gaming']),
         ('  ', NAMES),
         (None, NAMES),
     ],
@@ -273,9 +255,6 @@ def test_rename(answer: str | None, expected: list[str]) -> None:
     assert dialogs.calls == [('askstring', ('Input', 'New name?'), {'initial': 'Coding'})]
     renamed = expected != NAMES
     assert log == ['selection', 'askstring', *(['refresh'] if renamed else [])]
-
-
-# ---------------------------------------------------------------- colours
 
 
 def test_bg_pick_sets_the_colour_and_the_last_colour() -> None:
@@ -306,7 +285,7 @@ def test_kd_pick_runs_only_when_checked_and_keeps_the_last_colour() -> None:
 @pytest.mark.parametrize('flow', [profile_list_flow.pick_bg_color, profile_list_flow.pick_kd_color])
 def test_a_cancelled_pick_changes_nothing(flow: Flow) -> None:
     state = _state()
-    state.profiles[0].kd_color = (7, 7, 7)  # a custom key-down colour that Cancel must keep
+    state.profiles[0].kd_color = (7, 7, 7)
     before: tuple[Rgb, Rgb | None, Rgb] = (state.profiles[0].bg_color, state.profiles[0].kd_color, state.last_rgb)
     ports, log, _, _ = _ports(state, [0], FakeProfileDialogs(colors=[None]), checked={'kd'})
     flow(state, ports)
@@ -323,9 +302,6 @@ def test_kd_checkbox_uses_the_last_colour(checked: bool, expected: Rgb | None) -
     profile_list_flow.set_kd_color_enabled(state, ports)
     assert state.profiles[0].kd_color == expected
     assert log == ['selection', 'refresh']
-
-
-# ---------------------------------------------------------------- dim and half-step
 
 
 @pytest.mark.parametrize('checked', [True, False])
@@ -367,9 +343,6 @@ def test_halfstep_notice_shows_even_without_a_selection() -> None:
     assert all(not profile.is_upper_re_halfstep for profile in state.profiles)
 
 
-# ---------------------------------------------------------------- B12 (fixed in step 7.12)
-
-
 @pytest.mark.parametrize('flow', [profile_list_flow.add_profile, profile_list_flow.duplicate_selected])
 @pytest.mark.parametrize('answer', ['media', 'MEDIA', 'Media', 'gaming.', 'Coding ', 'Coding'])
 def test_b12_new_and_duplicate_refuse_a_clashing_name(flow: Flow, answer: str) -> None:
@@ -402,9 +375,6 @@ def test_b12_duplicate_below_the_limit_still_copies() -> None:
     ports, _, _, _ = _ports(state, [0], FakeProfileDialogs(strings=['Extra']))
     profile_list_flow.duplicate_selected(state, ports)
     assert len(state.profiles) == MAX_PROFILE_COUNT
-
-
-# ---------------------------------------------------------------- Tk-free
 
 
 def test_profile_list_flow_does_not_load_tk() -> None:

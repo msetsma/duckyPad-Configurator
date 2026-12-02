@@ -37,12 +37,9 @@ def test_name_key_does_not_join_what_file_systems_keep_apart() -> None:
         ('Games', ['Home', 'Work'], None, False),
         ('Games', [], None, False),
         ('Work.', ['Home', 'Work'], None, True),
-        # Rename: a profile may keep its name or change its case.
         ('Work', ['Home', 'Work'], 1, False),
         ('WORK', ['Home', 'Work'], 1, False),
-        # ... but not take another profile's name.
         ('home', ['Home', 'Work'], 1, True),
-        # A model that already holds a clash still reports it.
         ('Work', ['Work', 'work'], 0, True),
     ],
 )

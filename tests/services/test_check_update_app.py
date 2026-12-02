@@ -27,8 +27,6 @@ def _install(monkeypatch: pytest.MonkeyPatch, fake: Recorder) -> Recorder:
         ('4.0.2', 'v4.0.2.1', 1),
         ('4.0.2', 'v4.0', 0),
         ('v4.0.2', 'v10.0.0', 1),
-        # B44 fixed: pre-release tags parse (they used to report "unknown", 2) and
-        # sort below their release, as in semver.
         ('4.0.2', 'v4.1.0-beta', 1),
         ('4.0.2-dev', 'v4.0.3', 1),
         ('4.1.0-beta', 'v4.1.0', 1),

@@ -37,7 +37,6 @@ def test_stdlib_error_names_the_stdlib_not_the_header_b32() -> None:
 
 
 def test_real_stdlib_error_end_to_end_b32() -> None:
-    # A stdlib codegen error; the label used to blame USE_UH.
     stdlib = ('FUN BAD(n)', '    RETURN n + _NOT_RESERVED', 'END_FUN')
     report = syntax_report(check_syntax_compile('USE_STDLIB\nVAR q = BAD(-3)', [], stdlib), BUTTON)
     assert report.text.startswith('Errors in USE_STDLIB\n')

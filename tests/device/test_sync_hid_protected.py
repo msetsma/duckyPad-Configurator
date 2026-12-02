@@ -55,8 +55,7 @@ def test_hid_sync_sends_no_delete_for_protected(hid_bus: FakeHidBus, tmp_path: P
     backup = write_tree(tmp_path / 'backup', BACKUP_TREE)
     file_sync.duckypad_file_sync_hid(b'dp20', str(device), str(backup), protected=PROTECTED)
     deleted = _deleted_paths(hid_bus)
-    # profile_Gone is emptied around key9.txt; the changed profile_Main/key1.txt is
-    # copied over, not deleted (B10); state.sps goes once per device folder (B14).
+    # B10
     assert deleted == [
         '/profile_Gone/config.txt',
         '/profile_Gone/key1.txt',

@@ -70,11 +70,9 @@ __all__ = [
     'show_skipped_notice_once',
 ]
 
-# The 50 ms pause after each profile folder is kept from the original save loop.
+# B71
 _MKDIR_PAUSE_S = 0.05
 
-# B18 (fixed): Save's dialogs when its target is gone. The new backup is
-# already written, so the edits are safe in app data and in the app.
 DRIVE_TIMEOUT_TEXT = (
     "duckyPad didn't show up in time!\n\nNothing was written to it. Your edits are kept: press Save to try again."
 )
@@ -82,7 +80,6 @@ TARGET_GONE_TEXT = (
     "Can't find the save target:\n{path}\n\nNothing was written to it. Your edits are kept: "
     'press Connect (or select the folder again), then Save.'
 )
-# B12 (fixed in step 7.12): Import's dialogs for a full list and a clashing name.
 IMPORT_FULL_TEXT = f'A duckyPad holds at most {MAX_PROFILE_COUNT} profiles.\n\nRemove one, then import again.'
 IMPORT_CLASH_TEXT = (
     'A profile named "{name}" already exists (names that differ only in case or trailing dots count as the same).'
@@ -162,7 +159,6 @@ def confirm_profile_deletes(state: AppState, ports: SavePorts, plan: SyncPlan) -
         return True
     target = profile_delete_confirm.target_name(state.device)
     text = profile_delete_confirm.confirm_delete_text(changes, target)
-    # No is the default button: Enter must not delete profiles.
     answer = ports.dialogs.askyesno_warning(profile_delete_confirm.CONFIRM_TITLE, text)
     return bool(answer)
 
@@ -175,7 +171,6 @@ def ask_stale_key_files(state: AppState, ports: SavePorts, plan: SyncPlan, prote
         return frozenset()
     paths = frozenset(item.path for item in stale)
     text = stale_key_files.stale_question_text(stale, profile_delete_confirm.target_name(state.device))
-    # No is the default button: Enter must not delete files.
     if ports.dialogs.askyesno_warning(stale_key_files.STALE_TITLE, text):
         return paths
     state.skipped_on_load.keep(paths)
@@ -198,7 +193,7 @@ def back_up_device(state: AppState, ports: SavePorts, plan: SyncPlan) -> bool:
 
 
 def _connected_info(state: AppState) -> DeviceInfo:
-    return cast('DeviceInfo', state.device.info_dict)  # set by Connect
+    return cast('DeviceInfo', state.device.info_dict)  # B72
 
 
 def _reboot_device(state: AppState, ports: SavePorts, this_backup_path: str, protected: frozenset[str]) -> None:
@@ -208,10 +203,9 @@ def _reboot_device(state: AppState, ports: SavePorts, this_backup_path: str, pro
         ports.status.set('Ejecting...')
         ports.status.update()
         deps.eject(state.root_path)
-        deps.sw_reset(cast('dict', state.device.info_dict))  # set by Connect
+        deps.sw_reset(cast('dict', state.device.info_dict))  # B73
     elif state.device.connection_type == state.device.hidmsg:
-        deps.sw_reset(cast('dict', state.device.info_dict))  # set by Connect
-        # The card keeps the protected paths, so the mirror keeps them too.
+        deps.sw_reset(cast('dict', state.device.info_dict))  # B73
         deps.refresh_hid_mirror(deps.hid_dump_path, this_backup_path, protected)
 
 
@@ -243,21 +237,16 @@ def _sync_to_target(state: AppState, ports: SavePorts, this_backup_path: str, pr
     if not _ready_target(state, ports):
         return
     plan = deps.plan_sync(state.root_path, this_backup_path, protected)
-    # No keeps the new backup and the edits in the app; nothing reaches the device.
     if not confirm_profile_deletes(state, ports, plan):
         ports.status.set('Save cancelled')
         return
-    # B4: old key files of a reassigned key are deleted only when the user says Yes.
     deleting = ask_stale_key_files(state, ports, plan, protected)
     if deleting:
         protected = stale_key_files.release(protected, deleting, plan.device_root)
         plan = deps.plan_sync(state.root_path, this_backup_path, protected)
-    # Nothing reaches the device unless its current tree is copied to app data first.
     if not back_up_device(state, ports, plan):
         return
     deps.apply_sync(plan, state.device, deps.progress)
-    # The device now holds the model's version of any skipped file the sync
-    # wrote over, so a later Save may delete it like any model file.
     state.skipped_on_load.synced(this_backup_path, deleting)
     _reboot_device(state, ports, this_backup_path, protected)
     ports.status.set('Done!')
@@ -272,26 +261,14 @@ def save_click(state: AppState, ports: SavePorts, steps: SaveSteps = DEFAULT_STE
         ports.dialogs.showerror('Error', 'Backup save failed')
         return
     show_skipped_notice_once(state, ports)
-    # B4: paths the load left out are never deleted by the sync.
     protected = state.skipped_on_load.report.protected_paths
     try:
         _sync_to_target(state, ports, this_backup_path, protected)
     except (DeviceError, SyncDeleteError) as e:
-        # B9 (step 5): the device rejected an op or stopped answering; B56: a
-        # delete on the Pro's drive or the local folder failed. The sync
-        # stopped there, so no reboot and no HID mirror refresh.
         ports.status.set('Save failed')
         ports.dialogs.showerror('Save failed', str(e))
     except (DuckypadError, OSError, ValueError) as e:
-        # Step 7.7 (owner decision, docs/tech-debt.md step 7 row): was
-        # ``except Exception``. A domain or file-system error ends Save with its
-        # text in a dialog and the traceback on the console. ``ValueError`` comes
-        # from data, not a bug: a HID save of a tree loaded from disk whose path
-        # is longer than one frame (``hid_transport.make_frame``) or holds a
-        # non-ASCII character (``hid_transport.text_payload``, hidapi's
-        # ``bytes()``). Any other error is a bug and propagates (Tk prints it
-        # from the button callback); since the B18 fix that includes
-        # ``TypeError``.
+        # B74
         console.exception('save_click: %s', e)
         ports.dialogs.showinfo('save_click', str(e))
 

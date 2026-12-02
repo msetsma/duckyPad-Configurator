@@ -22,12 +22,10 @@ from profile_support import (
 )
 
 
-# Tree -> profile indices selected in the export dialog (out-of-range ones are skipped).
 EXPORT_SELECTIONS = {'pro_typical': (0, 2, 99), 'dp20_typical': (1,)}
 
 
 def _zip_snapshot(zip_path: Path) -> dict[str, object]:
-    # Zip bytes hold timestamps, so only member names and contents are compared.
     with zipfile.ZipFile(zip_path) as zf:
         return {info.filename: file_entry(zf.read(info), info.filename) for info in sorted(zf.infolist(), key=str)}
 
@@ -45,7 +43,7 @@ def _export(tree: str, tmp_path: Path) -> dict[str, object]:
         imported[name] = model_snapshot([profile], make_setting(), import_dir)
     return {
         'zips': zips,
-        # B43: export saves every profile into temp_dir and re-points profile.path there.
+        # B43
         'temp_dir': tree_snapshot(Path(job.temp_dir_path)),
         'model_after_export': model_snapshot(profiles, setting, Path(job.temp_dir_path)),
         'imported': imported,

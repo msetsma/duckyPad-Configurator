@@ -73,10 +73,6 @@ def test_same_dict_twice_equals_fresh_copies() -> None:
     assert [r.bin_array for r in shared] == [fresh.bin_array, fresh.bin_array]
 
 
-# The WHILE of header function hf sits on header line 4, the line of WAITKEY's
-# WHILE in the stdlib. Labels used to be named by the (negated) import line, so
-# both loops got While_start@-4 and hf jumped into WAITKEY's loop (fixed by the
-# per-compile label counter, B8).
 _ALIGNED_HEADER = [
     'REM a',
     'REM b',

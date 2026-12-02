@@ -11,7 +11,6 @@ import pytest
 from src_paths import module_path
 
 
-# Modules that took DP_MODEL_* or the device record from hid_common before L1a and need nothing else from it.
 HID_FREE = (
     'device_model',
     'app_state',

@@ -56,9 +56,7 @@ def test_delete_path_dir_skips_undeletable_files(tmp_path: Path, monkeypatch: py
     folder.mkdir()
     for name in ('a', 'b', 'c', 'd', 'e'):
         (folder / name).write_bytes(b'x')
-    # Lock the entry the listing returns first, so rmtree hits it before the others on every
-    # filesystem (NTFS lists alphabetically; ext4/APFS do not). With ignore_errors=False the
-    # error would then stop the rest from being deleted.
+    # Lock the first-listed entry: NTFS lists alphabetically, ext4/APFS do not.
     with os.scandir(folder) as it:
         locked = next(it).name
     real_unlink = os.unlink

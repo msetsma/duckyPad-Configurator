@@ -31,7 +31,6 @@ BG = (10, 20, 30)
 BG_HEX = '#0a141e'
 RED = (255, 0, 0)
 ONBOARD_SLOTS = 20
-# B13: Pro column 4, the onboard slots a duckyPad 2020 does not have.
 DP20_HIDDEN = (3, 7, 11, 15, 19)
 SLOT_COUNT = 68
 ROTARY_SLOT = 20
@@ -66,9 +65,6 @@ def _state(*profiles: dp_profile, device_type: int | None = None) -> AppState:
 
 def _draws(log: list[str]) -> list[str]:
     return [entry for entry in log if entry.startswith('grid.draw(')]
-
-
-# ---------------------------------------------------------------- drawing
 
 
 def test_redraw_without_a_profile_blanks_the_onboard_slots_in_portrait() -> None:
@@ -162,7 +158,6 @@ def test_redraw_draws_every_slot_of_the_profile() -> None:
     assert draws[0] == f"grid.draw(0, 'Ab\\nCd', '{BG_HEX}', 'white')"
     assert draws[1] == f"grid.draw(1, '', '{BG_HEX}', None)"
     assert draws[3] == "grid.draw(3, 'Red', '#ff0000', 'white')"
-    # A rotary encoder slot shows its name only.
     assert draws[ROTARY_SLOT] == f"grid.draw(20, 'RE', '{BG_HEX}', 'white')"
 
 
@@ -184,7 +179,7 @@ def test_redraw_dims_empty_slots_with_the_default_colour() -> None:
 def test_redraw_skips_empty_slots_when_dim_is_neither_false_nor_true() -> None:
     """Quirk kept: ``dim_unused is False`` and a truthy test, so 0 draws no empty slot."""
     profile = _profile(s0=_key())
-    profile.dim_unused = cast('bool', 0)  # an int, as a hand-edited config could give; typed bool
+    profile.dim_unused = cast('bool', 0)
     run = make_key_grid_run()
     key_grid_flow.redraw_keys(_state(profile), run.ports, 0)
     assert [entry.split(',')[0] for entry in _draws(run.log)] == ['grid.draw(0']
@@ -224,9 +219,6 @@ def test_renumber_without_a_profile_does_nothing() -> None:
     assert run.log == ['profiles.selection()']
 
 
-# ---------------------------------------------------------------- a key click
-
-
 def test_click_without_a_profile_does_nothing() -> None:
     state = _state()
     run = make_key_grid_run(selected=())
@@ -258,7 +250,7 @@ def test_click_on_an_empty_slot() -> None:
 def test_click_on_a_key_shows_it_and_checks_the_syntax() -> None:
     key = _key('Ab', 'Cd')
     key.script_on_release = 'STRING up\n'
-    key.allow_abort = cast('bool', 1)  # the box stores its int (key_config_flow)
+    key.allow_abort = cast('bool', 1)
     state = _state(_profile(s0=key))
     run = make_key_grid_run()
     key_grid_flow.click_key(state, run.ports, 0)
@@ -310,9 +302,6 @@ def test_click_border_is_narrow_for_encoder_and_expansion_slots(slot: int, scale
     assert f'grid.press({slot}, {border})' in run.log
 
 
-# ---------------------------------------------------------------- Rotate
-
-
 def test_rotate_without_a_profile_does_nothing() -> None:
     profile = _profile()
     run = make_key_grid_run(selected=(), landscape=True)
@@ -332,7 +321,6 @@ def test_rotate_stores_the_layout_and_redraws() -> None:
         'keys.show_name_limit(LANDSCAPE)',
         'grid.place_keys(landscape=True)',
     ]
-    # No key is selected: no click after the redraw.
     assert run.log[-1] == 'profiles.selection()'
     assert 'keys.enable_name()' not in run.log
 
@@ -344,9 +332,6 @@ def test_rotate_clicks_the_selected_key_again() -> None:
     key_grid_flow.rotate(state, run.ports)
     assert 'grid.press(3, 7)' in run.log
     assert run.log[-1] == 'check_syntax()'
-
-
-# ---------------------------------------------------------------- drag and drop
 
 
 def _box(left: int) -> SlotBox:
@@ -490,9 +475,6 @@ def test_release_off_the_slots_clicks_the_source_again() -> None:
     assert state.drag == DragState()
 
 
-# ---------------------------------------------------------------- expansion pages
-
-
 def test_show_page_parks_every_expansion_slot_then_places_the_page() -> None:
     state = _state()
     state.expansion_page = 2
@@ -527,9 +509,6 @@ def test_page_buttons_wrap(start: int, step: object, page: int) -> None:
     assert run.log[0] == f"grid.show_module('Module {page + 1}')"
 
 
-# ---------------------------------------------------------------- refreshes that span the frames
-
-
 def test_refresh_without_a_selection_shows_the_names_only() -> None:
     run = make_key_grid_run(selected=())
     key_grid_flow.refresh_profile(_state(_profile('A'), _profile('B')), run.ports)
@@ -557,7 +536,6 @@ def test_refresh_shows_the_selected_profile_and_clears_the_key() -> None:
         'profiles.show_halfsteps(upper=False, lower=True)',
     ]
     assert run.log[6] == 'keys.show_name_limit(LANDSCAPE)'
-    # The slots are drawn (68), then the key panels cleared.
     assert len(_draws(run.log)) == SLOT_COUNT
     assert run.log[-6:] == [
         'grid.reset_relief()',
@@ -597,7 +575,6 @@ def test_select_profile_goes_to_module_1_hides_the_scripts_and_refreshes() -> No
         'keys.disable_name()',
         "profiles.show_names([' Main'])",
     ]
-    # show_page refreshes once, the pick once more.
     assert run.log.count("profiles.show_names([' Main'])") == 2
 
 
@@ -624,9 +601,6 @@ def test_reset_disables_before_it_clears_and_pumps_last() -> None:
         'session.disable_transfer()',
         'pump()',
     ]
-
-
-# ---------------------------------------------------------------- Tk-free
 
 
 def test_key_grid_flow_does_not_load_tk() -> None:

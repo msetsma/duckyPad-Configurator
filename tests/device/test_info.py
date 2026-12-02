@@ -52,7 +52,6 @@ def test_scan_single_device_packets(hid_bus: FakeHidBus) -> None:
 
 def test_scan_sorts_by_serial_and_takes_model_from_reply(hid_bus: FakeHidBus) -> None:
     hid_bus.add_device(b'b', FakeFirmware(serial=0xFFFF0000))
-    # Model comes from the reply byte 6, not from the PID.
     hid_bus.add_device(b'a', FakeFirmware(serial=0x00000002, model=24), pid=DP20_PID)
     hid_bus.add_device(b'c', FakeFirmware(serial=0x00000010, model=20))
     result = hid_common.scan_duckypads()
@@ -70,8 +69,6 @@ def test_non_ok_info_reply_is_skipped(hid_bus: FakeHidBus, status: int) -> None:
 
 
 def test_scan_returns_none_when_any_path_fails(hid_bus: FakeHidBus) -> None:
-    # One interface that cannot be opened aborts the whole scan with None; since the B17 fix
-    # Connect shows a dialog for it on every platform (tests/device/test_connect_prompts.py).
     hid_bus.add_device(b'ok', FakeFirmware())
     hid_bus.add_interface(b'unopenable')
     assert hid_common.scan_duckypads() is None

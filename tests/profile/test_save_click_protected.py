@@ -38,7 +38,6 @@ class SaveGui(RecordingGui):
     def plan_sync(self, orig: str, model: str, protected: frozenset[str]) -> file_sync.SyncPlan:
         assert isinstance(protected, frozenset)
         self.synced.append(protected)
-        # An empty plan deletes no profile, so no confirm dialog.
         return file_sync.SyncPlan(device_root=orig, model_root=model, ops=())
 
     def apply_sync(self, plan: file_sync.SyncPlan, device: object, progress: object) -> None:
@@ -64,7 +63,6 @@ def _saved(state: AppState, ports: SavePorts, path: str, device: object) -> bool
 
 
 def _prepare(tmp_path: Path, gui: SaveGui, connection: str, tree: str) -> SaveRun:
-    # One name per Save: each Save also backs up the device to <name>_device_before_save.
     names = (f'b{n}' for n in itertools.count(1))
     skipped = load_notice.SkippedOnLoad()
     skipped.loaded(profile_store.load_tree(str(TREES / tree), is_dir_for_dp24=True).report)
@@ -96,7 +94,6 @@ def test_save_passes_protected_paths_and_warns_once(tmp_path: Path, connection: 
     title, text = gui.warnings[0]
     assert title == load_notice.NOTICE_TITLE
     assert text == load_notice.skipped_notice_text(skipped_global(glue).report)
-    # The notice comes before the first sync touches the device.
     assert gui.calls.index('warning') < gui.calls.index('sync')
     assert gui.mirrored == ([expected, expected] if connection == 'hidmsg' else [])
 

@@ -28,18 +28,12 @@ GOLDENS_DIR = COMPILER_FIXTURES / 'goldens'
 HEADER_PATH = COMPILER_FIXTURES / 'user_header.txt'
 SCRIPT_NAMES = sorted(p.stem for p in SCRIPTS_DIR.glob('*.txt'))
 
-# Scripts whose golden records behaviour that docs/tech-debt.md lists as a bug.
-# The note is copied into the golden so a later fix sees why the golden changes.
 KNOWN_BUGS: dict[str, list[str]] = {
-    # B27: key operand uses `% 0xff` instead of `& 0xff` (chars >= U+00FF are mangled).
     'B27_key_operand_mod_ff': ['B27'],
-    # B30: DEFINE values cannot contain `//` (cut as a comment).
     'B30_define_with_url': ['B30'],
-    # B31: command arguments are split on single spaces.
     'B31_spaced_args_delay': ['B31'],
     'B31_double_space_args': ['B31'],
     'B31_call_args_with_space': ['B31'],
-    # B24: constant folding uses Python big integers (1 << 40 is folded, not wrapped).
     '031_constant_folding': ['B24'],
 }
 

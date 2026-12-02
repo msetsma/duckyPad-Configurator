@@ -33,8 +33,6 @@ def _startup(lib_dir: Path) -> tuple[int, list[str]]:
 
 
 def test_first_startup_never_downloads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # ensure_dpds_stdlib writes the fallback stamped "now", so the fetch right
-    # after it is always TOO_SOON: a fresh install runs on the fallback for 12 h.
     fake = _setup(monkeypatch, NOW, '\n'.join(REMOTE_LINES))
     lib_dir = tmp_path / 'dpds_libs'
     result, lines = _startup(lib_dir)
@@ -66,13 +64,11 @@ def test_update_button_replaces_fresh_default(tmp_path: Path, monkeypatch: pytes
     ds_stdlib.ensure_dpds_stdlib(str(tmp_path))
     assert ds_stdlib.fetch_update(str(tmp_path), force_fetch=True) == R.SUCCESS
     assert ds_stdlib.get_latest_stdlib_lines(str(tmp_path)) == REMOTE_LINES
-    # Same second as the default file: the download overwrites the same name.
     assert sorted(p.name for p in tmp_path.iterdir()) == [f'dpds_stdlib_{NOW}.txt']
     assert len(fake.calls) == 1
 
 
 def test_zero_or_negative_stamp_counts_as_no_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # latest_timestamp starts at 0 and only grows, so stamps <= 0 never block.
     fake = _setup(monkeypatch, NOW, 'X')
     (tmp_path / 'dpds_stdlib_0.txt').write_bytes(b'a')
     (tmp_path / 'dpds_stdlib_-9.txt').write_bytes(b'b')
@@ -82,9 +78,6 @@ def test_zero_or_negative_stamp_counts_as_no_cache(tmp_path: Path, monkeypatch: 
 
 
 def test_crlf_download_round_trip_is_platform_independent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # B54 (fixed): the download used to be written in text mode, so on Windows
-    # each '\r\n' in response.text became '\r\r\n' on disk and the loader saw
-    # an extra blank line after every line. It is now written as received.
     _setup(monkeypatch, NOW, 'A\r\nB\r\n')
     assert ds_stdlib.fetch_update(str(tmp_path), force_fetch=True) == R.SUCCESS
     on_disk = (tmp_path / f'dpds_stdlib_{NOW}.txt').read_bytes()

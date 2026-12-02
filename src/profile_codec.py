@@ -36,7 +36,6 @@ NumberedLine = tuple[int, str]
 
 DEFAULT_BG_COLOR: Rgb = (84, 22, 180)
 
-# Profile lines match the start of the (space-squeezed) line, in this order.
 _COLOR_LINES = (('BG_COLOR ', 'bg_color'), ('KEYDOWN_COLOR ', 'kd_color'))
 _FLAG_LINES = (
     ('DIM_UNUSED_KEYS 0', 'dim_unused', False),
@@ -44,8 +43,6 @@ _FLAG_LINES = (
     ('UPPER_HS 1', 'is_upper_re_halfstep', True),
     ('LOWER_HS 1', 'is_lower_re_halfstep', True),
 )
-# config.txt words whose other values are the defaults Save leaves out, so
-# skipping such a line loses nothing.
 _DEFAULT_VALUE_DIRECTIVES = frozenset({'DIM_UNUSED_KEYS', 'IS_LANDSCAPE', 'UPPER_HS', 'LOWER_HS'})
 
 
@@ -93,9 +90,6 @@ class ParsedConfig:
     unparsed_lines: tuple[NumberedLine, ...] = ()
     error: str | None = None
     key_lines: Mapping[int, tuple[NumberedLine, ...]] = field(default_factory=lambda: MappingProxyType({}))
-
-
-# ---------------------------------------------------------------- config.txt reader
 
 
 def _squeeze_spaces(line: str) -> str:
@@ -201,8 +195,6 @@ def _apply_line(state: _ReadState, numbered: NumberedLine) -> tuple[_ReadState, 
         if number is None:
             return state, not _is_lost_line(words[0])
         if number < 1:
-            # B55 fixed: key numbers 0 and below name no key (the firmware
-            # ignores them too); they used to wrap onto the last slots.
             return state, False
         slot = _key_slot(number, MAX_KEY_COUNT)
     except (ValueError, IndexError) as e:
@@ -244,9 +236,6 @@ def parse_config(lines: Sequence[str]) -> ParsedConfig:
     )
 
 
-# ---------------------------------------------------------------- config.txt writer
-
-
 def _fmt_rgb(color: Sequence[int]) -> str:
     red, green, blue = color
     return f'{int(red)} {int(green)} {int(blue)}'
@@ -280,9 +269,8 @@ def _name_line(key: KeyConfig) -> str:
 
 def format_key_lines(key: KeyConfig) -> str:
     """The name and option lines of ``key`` (its color line comes later, see format_color_line)."""
-    # B68 fixed: a key with no name gets no z<N> line, or 'z<N> ' (see _name_line), never 'z<N> None'.
     out = _name_line(key)
-    # B50: x<N> is written for a 2020 target too.
+    # B50
     if _has_line2(key):
         out += f'x{key.number} {key.name_line2}\n'
     if key.allow_abort:
@@ -313,9 +301,6 @@ def format_color_line(number: int, color: Sequence[int]) -> str:
     return f'SWCOLOR_{number} {_fmt_rgb(color)}\n'
 
 
-# ---------------------------------------------------------------- profile_info.txt
-
-
 def _parse_profile_order_line(line: str) -> tuple[int, str] | None:
     """(number, name) of one ``profile_info.txt`` line, or None when the loader ignores it."""
     line_split = line.strip(' \r\n').split(' ', 1)
@@ -325,7 +310,6 @@ def _parse_profile_order_line(line: str) -> tuple[int, str] | None:
         pf_number = int(line_split[0])
     except ValueError:
         return None
-    # B3 fixed: numbers are 1-based (save writes 1..64), so only > 64 is out of range.
     if pf_number > MAX_PROFILE_COUNT:
         return None
     return pf_number, line_split[1]

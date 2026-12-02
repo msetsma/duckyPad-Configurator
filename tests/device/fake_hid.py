@@ -174,7 +174,6 @@ class FakeFirmware:
         self.sd = FakeSdCard()
         self.walk: list[list[int]] | None = None
         self.status_override: dict[int, int] = {}
-        # opcode -> how many BUSY replies (command not run) come before the real one.
         self.busy_replies: dict[int, int] = {}
         self.reply_length: dict[int, int] = {}
         self.resets: list[int] = []

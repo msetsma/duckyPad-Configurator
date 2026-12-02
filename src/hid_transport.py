@@ -63,14 +63,13 @@ MAX_PAYLOAD = FRAME_SIZE - PAYLOAD_START
 STATUS_INDEX = 2
 STATUS_OK = 0
 STATUS_BUSY = 2
-# Long enough for an SD write or a recursive folder delete on the 2020.
+# An SD write or recursive folder delete on the 2020 takes this long.
 READ_TIMEOUT_MS = 5000
-# A macro can run for a while; give up after this long of BUSY replies.
+# The device replies BUSY while a macro runs.
 BUSY_TIMEOUT_S = 10.0
 BUSY_RETRY_DELAY_S = 0.05
 _MS_PER_S = 1000
 
-# Command opcodes (byte [2] of a request); moved from ``shared`` in step L1b.
 HID_COMMAND_READ_FILE = 11
 HID_COMMAND_OPEN_FILE_FOR_WRITING = 14
 HID_COMMAND_WRITE_FILE = 15
@@ -81,7 +80,6 @@ HID_COMMAND_DELETE_DIR = 19
 HID_COMMAND_SW_RESET = 20
 HID_COMMAND_DUMP_SD = 32
 HID_COMMAND_OPEN_FILE_FOR_READING = 33
-# The longest SD path a file command accepts.
 HID_READ_FILE_PATH_SIZE_MAX = 55
 
 

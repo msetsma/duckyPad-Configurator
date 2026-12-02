@@ -36,10 +36,9 @@ from ui_theme import Theme
 
 pytestmark = pytest.mark.gui
 
-# The host's theme: Tk on Linux has no 'SystemButtonFace', the win32 default button colour.
+# Tk on Linux has no 'SystemButtonFace', the win32 default button colour.
 THEME = Theme.detect(is_dark=False, platform=sys.platform)
 SPEC = WindowSpec(version='9.8.7', scale=1.0, theme=THEME)
-# The root's children in creation order, as the win32 startup golden lists them.
 TOP_LEVEL = [
     ('Labelframe', 'Dashboard'),
     ('Labelframe', 'Profiles'),
@@ -52,7 +51,7 @@ TOP_LEVEL = [
     ('Labelframe', 'Updates'),
     ('Label', '<-- Select a key'),
     ('Labelframe', 'Expansion Modules'),
-    ('Labelframe', 'Expansion Modules'),  # step 7.11: its 2020 stand-in, made last (B13)
+    ('Labelframe', 'Expansion Modules'),
 ]
 SLOT_COUNT = 68
 

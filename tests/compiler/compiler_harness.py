@@ -55,12 +55,9 @@ __all__ = [
 ]
 
 DEFAULT_STDLIB_LINES: tuple[str, ...] = tuple(ds_stdlib.default_stdlib_code.splitlines())
-# Marker the goldens keep for a Save compile that failed without raising. It was
-# the whole Save dialog text before B21; Save now names the line and message.
 SAVE_ERROR_MESSAGE = 'Compile failed'
 _OBJECT_ADDRESS = re.compile(r' at 0x[0-9A-Fa-f]+')
-# Messages that embed an AST node: Python < 3.14 prints '<ast.IfExp object at 0x..>',
-# 3.14 prints 'IfExp(test=...)'. Keep only the node class so goldens are version-independent.
+# Python < 3.14 prints '<ast.IfExp object at 0x..>', 3.14 prints 'IfExp(test=...)'.
 _AST_NODE_MESSAGE = re.compile(r'^(Unknown AST Node|Unsupported leaf node): (?:<ast\.)?(\w+).*$', re.DOTALL)
 
 COMPILER_ERRORS = (
@@ -122,15 +119,13 @@ def check_syntax_compile(
 def _save_compile_with_dict(script: str, flags: KeyFlags, import_dict: Mapping[str, list[object]]) -> JsonDict:
     line_objs = make_list_of_ds_line_obj_from_str_listing(compile_service.save_listing(script, flags))
     try:
-        # The compiler deep-copies the import dict itself (B2, fixed).
         result = dsvm_make_bytecode.make_dsb_with_exception(line_objs, import_name_to_line_obj_dict=dict(import_dict))
-    except COMPILER_ERRORS as exc:  # the raw compiler outcome; Save turns it into a failed result (B63)
+    except COMPILER_ERRORS as exc:
         return describe_exception(exc)
     described = describe_result(result)
     if not result.is_success:
         described['gui_message'] = SAVE_ERROR_MESSAGE
         return described
-    # The goldens record the raw compiler call; Save's own entry point must give the same bytecode.
     production = compile_service.compile_save_listing(script, flags, import_dict)
     assert production.is_success, production.error_comment
     assert production.bin_array == result.bin_array
@@ -155,7 +150,6 @@ def save_compile_key(press: str, release: str, header_lines: Sequence[str], flag
     outcome: JsonDict = {'press': press_outcome, 'release': None}
     if press_outcome.get('is_success') is not True:
         return outcome
-    # B48: a whitespace/newline-only release script is not compiled.
     if not is_blank_script(release):
         outcome['release'] = _save_compile_with_dict(release, flags, import_dict)
     return outcome

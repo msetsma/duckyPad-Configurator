@@ -24,10 +24,8 @@ from pathlib import Path
 __all__ = ['MAX_LISTED', 'STALE_TITLE', 'StaleKeyFile', 'find_stale', 'release', 'stale_question_text']
 
 STALE_TITLE = 'Delete old key files?'
-# Entries listed before the rest is folded into a count.
 MAX_LISTED = 12
 PROFILE_DIR_PREFIX = 'profile_'
-# key<N>.txt, key<N>-release.txt, key<N>.dsb, key<N>-release.dsb, as Save names them.
 _KEY_FILE = re.compile(r'key(?P<number>\d+)(?P<release>-release)?\.(?:txt|dsb)')
 _MODEL_KEY_FILES = ('key{}.txt', 'key{}.dsb')
 

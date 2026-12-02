@@ -39,7 +39,6 @@ def test_app_check_uses_injected_fetch(tag: str, expected: UpdateStatus) -> None
 
 
 def test_app_check_default_path_accepts_bom_body(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Before step 6, json.loads(bytes) stripped a UTF-8 BOM; the default fetch must too.
     body = b'\xef\xbb\xbf{"tag_name": "9.0.0"}'
     monkeypatch.setattr('urllib.request.urlopen', Recorder(result=FakeHttpResponse(body)))
     assert check_update.get_pc_app_update_status('4.0.2') is UpdateStatus.UPDATE_AVAILABLE

@@ -15,7 +15,6 @@ FIXED_NOW = 1_700_000_000.75
 
 
 def _expected_written_bytes() -> bytes:
-    # B54: written as UTF-8 with LF on every OS (was os.linesep).
     return ds_stdlib.default_stdlib_code.encode('utf-8')
 
 
@@ -24,8 +23,6 @@ def test_default_stdlib_text_golden() -> None:
 
 
 def test_fallback_stdlib_reads_only_reserved_variables_b33() -> None:
-    # B33 fixed: the fallback ABS read _UNSIGNED_MATH, which is not a reserved variable,
-    # so any script calling ABS failed to compile. Every _NAME it reads is now reserved.
     underscored = set(re.findall(r'\b_[A-Z][A-Z0-9_]*\b', ds_stdlib.default_stdlib_code))
     assert underscored
     assert underscored <= set(dsvm_common.reserved_variables_dict)
@@ -40,7 +37,6 @@ def test_fallback_stdlib_abs_compiles_b33(script: str) -> None:
 
 
 def test_fetch_result_names() -> None:
-    # The GUI shows ``fetch_result.name`` in the stdlib dialog.
     assert [m.name for m in ds_stdlib.stdlib_fetch_result] == ['SUCCESS', 'TOO_SOON', 'NETWORK_ERROR', 'OTHER_ERROR']
 
 
@@ -56,7 +52,6 @@ def test_ensure_creates_dir_and_default_file(tmp_path: Path, monkeypatch: pytest
     'existing', ['dpds_stdlib_5.txt', 'dpds_stdlib.txt', 'dpds_stdlib_notanumber.txt', 'dpds_stdlibXYZ.txt']
 )
 def test_ensure_keeps_any_prefixed_txt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, existing: str) -> None:
-    # Any 'dpds_stdlib*.txt' counts as present, even names the loader cannot use.
     monkeypatch.setattr(ds_stdlib.time, 'time', lambda: FIXED_NOW)
     (tmp_path / existing).write_bytes(b'X')
     ds_stdlib.ensure_dpds_stdlib(str(tmp_path))

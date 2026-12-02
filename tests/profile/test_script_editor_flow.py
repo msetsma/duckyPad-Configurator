@@ -47,9 +47,6 @@ def _state(key: dp_key | None, *, settings: dp_global_settings | None = None) ->
     return state
 
 
-# ---------------------------------------------------------------- guards
-
-
 @pytest.mark.parametrize('flow', [script_editor_flow.store_edit, script_editor_flow.check_syntax])
 def test_guarded_handlers_do_nothing_without_a_profile(flow: Flow) -> None:
     key = _key('STRING a')
@@ -99,9 +96,6 @@ def test_every_public_function_is_tested() -> None:
     assert covered == set(script_editor_flow.__all__)
 
 
-# ---------------------------------------------------------------- store_edit
-
-
 def test_store_edit_on_an_empty_slot_only_notes_the_time() -> None:
     state = _state(None)
     run = make_script_editor_run(text='typed', now=42.0)
@@ -112,12 +106,7 @@ def test_store_edit_on_an_empty_slot_only_notes_the_time() -> None:
 
 @pytest.mark.parametrize(
     ('box', 'stored'),
-    [
-        ('STRING hi', 'STRING hi\n'),
-        ('  \tSTRING hi', 'STRING hi\n'),
-        ('\n  STRING hi', '\n  STRING hi\n'),  # only leading spaces and tabs are stripped
-        ('', '\n'),  # the press script keeps Tk's lone line break
-    ],
+    [('STRING hi', 'STRING hi\n'), ('  \tSTRING hi', 'STRING hi\n'), ('\n  STRING hi', '\n  STRING hi\n'), ('', '\n')],
     ids=['plain', 'leading-blanks', 'leading-break', 'empty'],
 )
 def test_store_edit_on_press_stores_the_box_with_tks_line_break(box: str, stored: str) -> None:
@@ -154,9 +143,6 @@ def test_store_edit_marks_on_release_from_the_script_stored_before(release_befor
     script_editor_flow.store_edit(_state(key), run.ports)
     assert run.log[3] == f'mark_release_tab({marked})'
     assert key.script_on_release == ''
-
-
-# ---------------------------------------------------------------- the tabs
 
 
 def test_press_tab_shows_the_trimmed_press_script() -> None:
@@ -201,9 +187,6 @@ def test_tabs_on_an_empty_slot_show_nothing(flow: Flow) -> None:
     assert run.log == ['selection']
     assert run.view.box == ['was here']
     assert (run.notices, state.notices) == ([], Notices())
-
-
-# ---------------------------------------------------------------- check_syntax
 
 
 def test_check_on_an_empty_slot_does_nothing() -> None:
@@ -271,9 +254,6 @@ def test_check_runs_again_after_the_script_changed() -> None:
     script_editor_flow.check_syntax(state, run.ports)
     assert state.editor.last_listing == ('BLAH_BLAH 1',)
     assert 'highlight_error(1)' in run.log
-
-
-# ---------------------------------------------------------------- Tk-free
 
 
 def test_script_editor_flow_does_not_load_tk() -> None:

@@ -21,8 +21,6 @@ from save_flow import SaveSteps
 from ui_ports import SavePorts
 
 
-# Pro key numbers: 1 and 5 map to 2020 keys 1 and 4; 4 is column 4, 21 the first
-# encoder turn, 30 a spare slot, 37 expansion module 1 channel 1, 68 the last slot.
 KEPT = (1, 5)
 DROPPED = (4, 21, 30, 37, 68)
 
@@ -47,9 +45,6 @@ def _device(device_type: int, connection: str = 'usbmsc') -> DuckyPadDevice:
     device.device_type = device_type
     device.connection_type = getattr(device, connection)
     return device
-
-
-# ---------------------------------------------------------------- dropped_keys
 
 
 @pytest.mark.parametrize(
@@ -116,9 +111,6 @@ def test_question_text_folds_the_rest_into_a_count() -> None:
     ]
 
 
-# ---------------------------------------------------------------- save_click
-
-
 @dataclass(frozen=True)
 class AskGui(RecordingGui):
     """Records the question; ``answer`` is the Yes/No reply."""
@@ -136,7 +128,7 @@ def _save(tmp_path: Path, gui: AskGui, device: DuckyPadDevice, profiles: list[dp
     def backup(state: AppState, ports: SavePorts, path: str, dp_obj: object) -> bool:
         del state, ports, path, dp_obj
         gui.calls.append('backup')
-        return False  # stop right after the backup step: the rest of Save has its own tests
+        return False
 
     state = make_app_state(device=device, profiles=profiles, root_path=str(tmp_path))
     steps = SaveSteps(save_everything=backup, backup_dir_name=lambda state, ports: 'b1')

@@ -97,9 +97,6 @@ class LoadedTree:
     report: LoadReport = field(default_factory=LoadReport)
 
 
-# ---------------------------------------------------------------- names
-
-
 def clean_input(str_input: str, len_limit: int | None = None, *, is_filename: bool = True) -> str:
     """Keep printable ASCII (minus filename-unsafe characters), squeeze spaces, cut and strip."""
     result = ''.join([x for x in str_input if 32 <= ord(x) <= 126 and x not in INVALID_FILENAME_CHARACTERS])
@@ -116,9 +113,6 @@ def make_backup_dir_name(device_type: int, now: datetime) -> str:
     """Folder name of a timestamped backup for a ``device_type`` duckyPad."""
     prefix = 'duckyPad_Pro_backup_' if device_type == DP_MODEL_DUCKYPAD_PRO else 'duckyPad_backup_'
     return prefix + now.strftime(BACKUP_TIME_FORMAT)
-
-
-# ---------------------------------------------------------------- loading
 
 
 def read_user_header(path: str) -> list[str] | None:
@@ -156,13 +150,9 @@ def load_tree(root_path: str, *, is_dir_for_dp24: bool) -> LoadedTree:
     report = load_report.scan_load(root_path, profiles, is_dir_for_dp24=is_dir_for_dp24)
     user_header, report = _load_user_header(root_path, report)
     if is_dir_for_dp24 is False:
-        # The freshly built profiles are owned here; their key lists are replaced.
         for this_profile in profiles:
             this_profile.keylist = dp20_keylist_to_dp24(this_profile.keylist)
     return LoadedTree(profiles=profiles, user_header=user_header, report=report)
-
-
-# ---------------------------------------------------------------- saving
 
 
 def _profile_dir(save_path: str, this_profile: dp_profile) -> str:
@@ -189,7 +179,6 @@ def validate_data_objs(profiles: Sequence[dp_profile], save_path: str) -> None:
 
 def _write_profile_info(profiles: Sequence[dp_profile], target: SaveTarget) -> None:
     path = Path(target.save_path) / profile_info_dot_txt
-    # Written 1-based (1..64); the loader accepts 1..MAX_PROFILE_COUNT (B3 fixed).
     write_text(path, format_profile_info([str(this_profile.name) for this_profile in profiles]))
 
 
@@ -246,7 +235,7 @@ def _write_bytes(path: str, content: bytes | None, hooks: SaveHooks) -> None:
     with open(path, 'wb') as dsb_file:
         hooks.status(f'Writing {last_two_levels(path)}...')
         if content is None:
-            # Not reachable after compile_all_scripts; the same error write(None) gave.
+            # B77
             raise TypeError("a bytes-like object is required, not 'NoneType'")
         dsb_file.write(content)
 
@@ -255,10 +244,8 @@ def _write_key_files(this_key: dp_key, profile_path: str, correct_index: int, ho
     this_key.path = str(Path(profile_path) / f'key{correct_index}.txt')
     this_key.path_on_release = str(Path(profile_path) / f'key{correct_index}-release.txt')
     _write_text_lf(this_key.path, this_key.script, hooks)
-    # B48: a whitespace/newline-only release script is not written.
     if not is_blank_script(this_key.script_on_release):
         _write_text_lf(this_key.path_on_release, this_key.script_on_release, hooks)
-    # key<N>.txt -> key<N>.dsb and key<N>-release.dsb
     pre = str(Path(this_key.path).with_suffix(''))
     _write_bytes(pre + '.dsb', this_key.binary_array, hooks)
     if this_key.binary_array_on_release is not None:
@@ -280,14 +267,9 @@ def _write_key_files_and_colors(
 
 
 def _write_profile(this_profile: dp_profile, target: SaveTarget, hooks: SaveHooks) -> None:
-    # The folder validate_data_objs stored in this_profile.path.
     profile_path = _profile_dir(target.save_path, this_profile)
-    # B12 (fixed): write_profile_tree refuses clashing names before any write,
-    # so this mkdir no longer meets a folder of an earlier profile.
     Path(profile_path).mkdir()
     hooks.after_mkdir()
-    # B22: the GUI left config.txt open on errors; here it is always closed. The
-    # write order (key lines, profile lines, then SWCOLOR_ lines) is unchanged.
     with open_text_writer(Path(profile_path) / 'config.txt') as config_file:
         config_file.write(_config_key_lines(this_profile, target.device_type))
         config_file.write(format_profile_lines(_profile_settings(this_profile)))
@@ -316,5 +298,5 @@ def write_profile_tree(
         for this_profile in profiles:
             _write_profile(this_profile, target, hooks)
     except Exception as e:
-        # The GUI reported any exception here as a failed save.
+        # B78
         raise SaveError(f'Save Failed:\n\n{e}') from e

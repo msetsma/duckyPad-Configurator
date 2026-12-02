@@ -35,9 +35,7 @@ __all__ = ['LoadReport', 'LostLine', 'SkipReason', 'SkippedPath', 'scan_load']
 
 CONFIG_FILE_NAME = 'config.txt'
 PROFILE_DIR_PREFIX = 'profile_'
-# Files Save writes at the tree root; the model owns them.
 _ROOT_MODEL_FILES = frozenset({profile_info_dot_txt, user_header_dot_txt})
-# key<N>.txt, key<N>-release.txt, key<N>.dsb, key<N>-release.dsb, as Save names them.
 _KEY_FILE = re.compile(r'key(\d+)(?:-release)?\.(?:txt|dsb)')
 
 
@@ -47,7 +45,6 @@ class SkipReason(Enum):
     UNLISTED_PROFILE = 'profile folder not loaded'
     KEY_NOT_LOADED = 'key file with no key in config.txt'
     UNRECOGNIZED = 'not a file this app reads'
-    # B57, B16: a file that exists but cannot be read; the load leaves it out and the sync protects it.
     UNREADABLE = 'file could not be read'
 
 
@@ -111,7 +108,6 @@ def _is_key_loaded(profile: dp_profile, key_number: int, *, is_dir_for_dp24: boo
     slot = key_number - 1
     if not 0 <= slot < MAX_KEY_COUNT or profile.keylist[slot] is None:
         return False
-    # A 2020 tree is converted to the Pro layout; slots with no Pro twin are dropped.
     return is_dir_for_dp24 or slot in DP20_TO_DP24_LOOKUP_0IDX
 
 
@@ -188,7 +184,6 @@ def scan_load(root_path: str, profiles: Sequence[dp_profile], *, is_dir_for_dp24
         if reason is not None:
             skipped.append(SkippedPath(entry.name, reason))
     for folder_name, profile in sorted(loaded.items()):
-        # A legacy folder (profile3_Name) is not a synced name: the sync never touches it.
         if is_duckypad_file(folder_name):
             skipped += _scan_profile_dir(root / folder_name, profile, is_dir_for_dp24=is_dir_for_dp24)
         lost_lines += _config_lost_lines(folder_name, profile)

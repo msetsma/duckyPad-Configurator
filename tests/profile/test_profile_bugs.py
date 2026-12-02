@@ -91,7 +91,6 @@ def _press_len(profile: duck_objs.dp_profile) -> int:
 
 
 def _sized_script(pad: int) -> str:
-    # 4 header bytes + 99 bytes per line + (5 + pad) for the last line.
     lines = [f'STRING {i:04d}' + 'x' * 90 for i in range(615)]
     return '\n'.join([*lines, 'STRING ' + 'y' * pad])
 

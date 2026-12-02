@@ -40,7 +40,6 @@ __all__ = [
 
 CHECK_DELAY_MS = 500
 _ERROR_TAG = 'error_highlight'
-# Events after which the header is checked again (once typing pauses for CHECK_DELAY_MS).
 _EDIT_EVENTS = ('<KeyRelease>', '<<Paste>>', '<<Cut>>', '<<Undo>>', '<<Redo>>')
 _STDLIB_INFO = (
     'duckyPad STDLIB contains many handy helper functions.\nTo include, add "USE_STDLIB" to your script.\n'
@@ -87,7 +86,7 @@ def color_header_button(button: Button, header_lines: Sequence[str] | None, them
     if platform == 'darwin':
         button.configure(highlightbackground=theme.ok if has_content else theme.default_button_color)
     else:
-        button.configure(fg=theme.ok if has_content else 'black')  # B41: 'black' in dark mode too
+        button.configure(fg=theme.ok if has_content else 'black')  # B41
 
 
 class HeaderEditor:
@@ -116,7 +115,6 @@ class HeaderEditor:
             return
         self._status.config(text=comp_result.error_comment, fg='red')
         line_no = abs(comp_result.error_line_number_starting_from_1)
-        # The next line's start, so the whole line is highlighted.
         self._textbox.tag_add(_ERROR_TAG, f'{line_no}.0', f'{line_no + 1}.0')
 
     def schedule_check(self, theme: Theme, event: object = None) -> None:
@@ -137,7 +135,6 @@ class HeaderEditor:
 def _build_stdlib_frame(frame: LabelFrame, settings: dp_global_settings, deps: HeaderEditorDeps) -> None:
     stdlib_info_label = Label(frame, text=_STDLIB_INFO, justify='center')
     stdlib_info_label.pack(side='top', pady=(5, 5))
-    # Container for buttons to ensure they are next to each other
     stdlib_btn_container = Frame(frame)
     stdlib_btn_container.pack(side='bottom', fill='x', padx=5, pady=5)
     btn_stdlib_docs = Button(stdlib_btn_container, text='StdLib Docs', command=web_links.open_stdlib_doc_url)
@@ -175,10 +172,9 @@ def _make_window(parent: Misc, scale: float) -> tuple[Toplevel, LabelFrame, Labe
     window = Toplevel(parent)
     window.title(edit_header_button_name)
     window.geometry(f'{scale_px(640, scale)}x{scale_px(600, scale)}')
-    # pack the StdLib frame at the BOTTOM first, so it's always visible.
+    # Packed first so it stays visible when the window shrinks.
     stdlib_frame = LabelFrame(window, text='duckyPad Standard Library')
     stdlib_frame.pack(side='bottom', fill='x', padx=10, pady=(0, 10))
-    # pack the User Header frame to fill the REST of the space.
     user_header_frame = LabelFrame(window, text='User Header')
     user_header_frame.pack(side='top', fill='both', expand=True, padx=10, pady=10)
     return window, stdlib_frame, user_header_frame
@@ -196,7 +192,6 @@ def open_header_editor(parent: Misc, settings: dp_global_settings, deps: HeaderE
         textbox.bind(sequence, partial(editor.schedule_check, deps.theme))
     window.bind('<Escape>', partial(editor.save_and_close, deps))
     save_btn.config(command=partial(editor.save_and_close, deps))
-    # Run the check immediately on window open
     editor.check(deps.theme)
     window.grab_set()
     textbox.focus_set()

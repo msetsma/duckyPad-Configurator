@@ -73,14 +73,14 @@ def open_directory_in_file_browser(path):
     system = platform.system()
     if system == 'Windows':
         os.startfile(path)
-    elif system == 'Darwin':  # macOS
+    elif system == 'Darwin':
         subprocess.run(['open', path])
     elif system == 'Linux':
         subprocess.run(['xdg-open', path])
 
-MAX_TOTAL_UNCOMPRESSED_SIZE = 10 * 1024 * 1024  # 10 MB
+MAX_TOTAL_UNCOMPRESSED_SIZE = 10 * 1024 * 1024
 MAX_FILE_COUNT = 256
-MAX_FILE_SIZE = 1 * 1024 * 1024  # 1 MB
+MAX_FILE_SIZE = 1 * 1024 * 1024
 
 
 def is_safe_path(base_path: str, target_path: str) -> bool:
@@ -94,7 +94,7 @@ def is_safe_path(base_path: str, target_path: str) -> bool:
     target = os.path.normcase(os.path.realpath(target_path))
     try:
         return os.path.commonpath([base, target]) == base
-    except ValueError:  # different drives on Windows, or mixed absolute/relative
+    except ValueError:  # different drives on Windows
         return False
 
 def reset_directory(dir_path):

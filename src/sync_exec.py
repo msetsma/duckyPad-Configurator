@@ -63,8 +63,7 @@ def _try_delete(path: Path, remove: Callable[[Path], None], errors: list[OSError
 
 def _delete_tree(path: Path) -> None:
     """Remove the folder ``path``, going on past entries the OS refuses, then raise for the first one."""
-    # A bottom-up walk instead of shutil.rmtree(onexc=...), which needs Python 3.12;
-    # the app still runs from source on 3.11.
+    # B92
     errors: list[OSError] = []
     for folder, dirs, files in os.walk(path, topdown=False, onerror=errors.append):
         for name in files:

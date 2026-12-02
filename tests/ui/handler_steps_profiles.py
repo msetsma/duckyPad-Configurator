@@ -23,14 +23,14 @@ def step_profile_list_edits(ctx: Context) -> Observed:
         ('down', 'down'),
         ('remove', 'remove'),
     ):
-        getattr(app_of(g).profiles.buttons, button).invoke()  # step 7.9e: the GUI no longer rebinds the buttons
+        getattr(app_of(g).profiles.buttons, button).invoke()
         seen[label] = profile_names(g)
         seen[label + '_selected'] = selected_profile(g)
     select_profile(g, 1)
     app_of(g).profiles.buttons.remove.invoke()
     seen['remove_new'] = profile_names(g)
     select_profile(g, 0)
-    for label in ('case_clash', 'dot_clash', 'own_case', 'restored'):  # B12: clashes refused, own case allowed
+    for label in ('case_clash', 'dot_clash', 'own_case', 'restored'):
         app_of(g).profiles.buttons.rename.invoke()
         seen['rename_' + label] = profile_names(g)
     return seen
@@ -59,12 +59,12 @@ def step_profile_toggles(ctx: Context) -> Observed:
     g = ctx.g
     profile = state_of(g).profiles[selected_profile(g)]
     seen: Observed = {'halfstep_notice_before': state_of(g).notices.halfstep_shown}
-    options = app_of(g).profiles.options  # step 7.9e: the GUI no longer rebinds the boxes
+    options = app_of(g).profiles.options
     for label, checkbox, attribute in (
         ('dim_unused', options.dim_unused.box, 'dim_unused'),
         ('upper_halfstep', options.upper_halfstep.box, 'is_upper_re_halfstep'),
         ('lower_halfstep', options.lower_halfstep.box, 'is_lower_re_halfstep'),
-        ('landscape', app_of(g).key_grid.onboard.rotate.box, 'is_landscape'),  # step 7.9e: Rotate is in ONBOARD
+        ('landscape', app_of(g).key_grid.onboard.rotate.box, 'is_landscape'),
     ):
         before = getattr(profile, attribute)
         checkbox.invoke()

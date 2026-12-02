@@ -63,7 +63,7 @@ def _profile(name: str, scripts: dict[int, tuple[str | None, str]]) -> duck_objs
         profile.add_key_if_doesnt_exist(slot)
         key = key_at(profile, slot)
         key.name = f'K{slot + 1}'
-        vars(key)['script'] = press  # None is a legal legacy state (see None-script scenario)
+        vars(key)['script'] = press
         key.script_on_release = release
     return profile
 
@@ -91,7 +91,6 @@ def _decorated() -> list[duck_objs.dp_profile]:
 
 
 def _script_none() -> list[duck_objs.dp_profile]:
-    # validate_data_objs (which turns None into '') runs after compile_all_scripts.
     return [_profile('P', {0: (None, '')})]
 
 
@@ -166,9 +165,6 @@ def test_scenario_matches_golden(name: str, tmp_path: Path) -> None:
     check_golden(f'scenarios/{name}.json', _run(SCENARIOS[name], _service_save, tmp_path))
 
 
-# ---------------------------------------------------------------- import / export
-
-
 def _zip_snapshot(zip_path: Path) -> dict[str, object]:
     with zipfile.ZipFile(zip_path) as zf:
         return {info.filename: file_entry(zf.read(info), info.filename) for info in zf.infolist()}
@@ -235,16 +231,10 @@ def test_import_matches_golden(name: str, tmp_path: Path) -> None:
     check_golden(f'import/{name}.json', result)
 
 
-# ---------------------------------------------------------------- the GUI's own glue
-# ``profile_services`` repeats the GUI's glue; the tests below run the real glue
-# (``save_flow``, step 7.7) over the port fakes in ``save_fakes`` against the
-# goldens written by the service tests above.
-
-
 def _check_status_events(events: list[str], errors: list[str]) -> None:
     """Status text of one GUI save: none on a compile error, else Saving..., Writing ..., [Save FAILED!]."""
     if errors and not events:
-        return  # compile error: dialog only, the status line is untouched
+        return
     assert events[:2] == ['Saving...', '<update>']
     writes = events[2:]
     if errors:
@@ -262,7 +252,6 @@ def _gui_saver(work: Path) -> SaveFn:
         gui = GuiStub()
         run = make_save_run(work, gui, make_app_state(profiles=profiles, settings=setting))
         ok = save_flow.save_everything(run.state, run.ports, str(out), make_dp_type(device))
-        # Save compiles the model in place: the state keeps the caller's objects.
         state = run.state
         assert state.profiles is profiles
         assert state.settings is setting
@@ -309,7 +298,6 @@ def test_gui_export_temp_save_matches_golden(tree: str, tmp_path: Path) -> None:
         tmp_path, gui, make_app_state(profiles=profiles, settings=setting), temp_dir_path=str(tmp_path / 'temp_dir')
     )
     assert save_flow.save_profile_to_temp_dir(run.state, run.ports, make_dp_type(DP_MODEL_DUCKYPAD_PRO)) is True
-    # The export zips the model the temp save compiled in place.
     state = run.state
     assert state.profiles is profiles
     assert state.settings is setting
@@ -331,6 +319,5 @@ def test_gui_backup_dir_name(device: int, prefix: str, tmp_path: Path) -> None:
     before = datetime.now().astimezone().strftime(BACKUP_STAMP)
     name = save_flow.make_backup_dir_name(run.state, run.ports)
     after = datetime.now().astimezone().strftime(BACKUP_STAMP)
-    # ISO-like stamps sort as text, so the name lies between the two readings.
     assert prefix + before <= name <= prefix + after
     assert len(name) == len(prefix + before)

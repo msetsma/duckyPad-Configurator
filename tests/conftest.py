@@ -24,8 +24,7 @@ _SANDBOX = Path(tempfile.mkdtemp(prefix='duckypad_test_home_'))
 for _var in ('HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'XDG_DATA_HOME'):
     os.environ[_var] = str(_SANDBOX)
 if sys.platform == 'darwin':
-    # platformdirs 4.14 honours XDG_DATA_HOME on macOS too; without it the app
-    # folder is $HOME/Library/Application Support, still inside the sandbox.
+    # platformdirs 4.14 honours XDG_DATA_HOME on macOS too.
     del os.environ['XDG_DATA_HOME']
 
 FIXTURES = Path(__file__).parent / 'fixtures'

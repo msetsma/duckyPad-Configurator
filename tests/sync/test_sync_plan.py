@@ -39,8 +39,6 @@ from sync.sync_helpers import (
 )
 
 
-# A name that is a file on the device and a folder in the backup makes compare_dir
-# call os.listdir on a file. Planning fails before any op runs.
 PLAN_ERROR_CASES = {'file_vs_dir_clash'}
 PLAN_CASES = [c for c in CASES if c not in PLAN_ERROR_CASES]
 
@@ -83,7 +81,6 @@ def _phase(op: dict[str, object]) -> int:
 
 
 def test_changed_file_is_copied_over_without_a_delete(tmp_path: Path) -> None:
-    # shutil.copy and the firmware's open-for-write (FA_CREATE_ALWAYS) both truncate.
     ops = _plan(copy_case('changed_file', tmp_path))
     assert [op for op in ops if op['action'] == 'rmf' and op['source_path'] != 'state.sps'] == []
     assert any(op['action'] == 'cpf' for op in ops)
@@ -118,7 +115,6 @@ def test_case_only_rename_removes_first(tmp_path: Path) -> None:
     actions = [(op.action, Path(str(op.source_path)).as_posix()) for op in ops]
     assert sorted(actions[:2]) == [('rmdir', 'profile_Alpha'), ('rmf', 'Key2.txt')]
     assert sorted(actions[2:]) == [('cpf', 'key2.txt'), ('cpf', 'profile_alpha/key1.txt'), ('mkdir', 'profile_alpha')]
-    # On a case-insensitive file system the old order deleted what it had just written.
     sync_exec.apply_ops_msc(ops)
     assert snapshot_tree(device) == snapshot_tree(backup)
 

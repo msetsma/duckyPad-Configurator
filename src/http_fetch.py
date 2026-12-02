@@ -22,11 +22,9 @@ from domain_errors import NetworkError
 
 __all__ = ['HTTPS_PREFIX', 'HttpGet', 'requests_get', 'urllib_get']
 
-# urllib_get opens https URLs only (no file: or custom schemes); every app URL is https.
 HTTPS_PREFIX = 'https://'
 
-# What urlopen and read() raise when the transport fails: URLError, HTTPError,
-# TimeoutError and socket errors are OSErrors; a dropped connection is an HTTPException.
+# A dropped connection is an HTTPException, not an OSError.
 _URLLIB_TRANSPORT_ERRORS = (OSError, http.client.HTTPException)
 
 
@@ -47,9 +45,7 @@ def urllib_get(url: str, timeout_s: float, /) -> str:
     dropped. A body that does not decode raises ``UnicodeDecodeError``: a payload
     error, not a network one.
     """
-    # The removeprefix is the https check: the address is what follows the scheme,
-    # and the URL opened is rebuilt from the https literal, so no other scheme
-    # (file:, ftp:, custom openers) can reach urlopen even if this check changes.
+    # Rebuilt from the https literal so no other scheme can reach urlopen.
     address = url.removeprefix(HTTPS_PREFIX)
     if address == url:
         raise ValueError(f'only {HTTPS_PREFIX} URLs are fetched: {url!r}')

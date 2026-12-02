@@ -46,7 +46,7 @@ def _show_root_notice() -> None:
         return
     try:
         messagebox.showinfo(title='Info', message=ROOT_BROWSER_NOTICE)
-    except (TclError, RuntimeError) as e:  # B70: narrowed from Exception
+    except (TclError, RuntimeError) as e:
         console.info('%s', e)
 
 

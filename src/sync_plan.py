@@ -40,14 +40,12 @@ __all__ = [
     'op_rel_path',
 ]
 
-# A name is synced when it starts with one of these (case-insensitive)...
 DUCKYPAD_FILE_WHITELIST = ('profile_', 'dpkm_', 'config.txt', 'key', profile_info_dot_txt, user_header_dot_txt)
-# ...and contains none of these.
 DUCKYPAD_FILE_BLACKLIST = ('keymaps',)
 
 STATE_SPS_NAME = 'state.sps'
 PROFILE_DIR_PREFIX = 'profile'
-# DpFileOp keeps its action names as instance attributes; read them once.
+# B79
 _ACTIONS = DpFileOp()
 
 
@@ -140,7 +138,7 @@ def compare_dir(orig_path: str, new_path: str) -> DirDiff:
     dirs_to_delete = {x for x in items_to_delete if _is_dir(_child(orig_path, x))}
 
     changed, unchecked = _changed_and_unchecked(orig_path, new_path, new_items.intersection(old_items))
-    # A changed file is in both lists; the plan copies it over the old one (B10).
+    # B10
     files_to_delete |= changed
     files_to_add |= changed
 
@@ -239,8 +237,6 @@ def _kept_dir_ops(top: DirDiff, original_dir_root: str, modified_dir_root: str) 
     grouped: list[_DiffOps] = []
     for this_dir in top.dir_in_both_not_checked:
         subdir_diff = compare_dir(_child(original_dir_root, this_dir), _child(modified_dir_root, this_dir))
-        # B36 (fixed in step 5): one level deep, as the original meant (it cleared a
-        # misspelled "dirs_to_add" key): no sub-folder is created or deleted here.
         subdir_diff = replace(subdir_diff, dirs_to_create=(), dirs_to_delete=(), dir_in_both_not_checked=())
         grouped.append(_diff_ops(subdir_diff, this_dir))
     return grouped
@@ -362,8 +358,7 @@ def get_remove_sps_ops(fops: Sequence[DpFileOp]) -> list[DpFileOp]:
     """
     sps_delete_ops: set[DpFileOp] = set()
     for item in fops:
-        # DpFileOp fields are untyped (None until set); cast() only narrows for
-        # the type checker, so a missing field still raises TypeError as before.
+        # B80
         parent = _device_parent(item)
         last_part = Path(parent).name
         if not str(last_part).strip().startswith(PROFILE_DIR_PREFIX):

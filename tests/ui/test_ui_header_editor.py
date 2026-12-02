@@ -36,7 +36,6 @@ pytestmark = pytest.mark.gui
 
 THEME = Theme.detect(is_dark=False, platform=sys.platform)
 STDLIB_PATH = 'C:/stdlib'
-# What the window re-checks after: written out here, so dropping one from ui_header_editor fails a test.
 EDIT_EVENTS = ('<KeyRelease>', '<<Paste>>', '<<Cut>>', '<<Undo>>', '<<Redo>>')
 
 

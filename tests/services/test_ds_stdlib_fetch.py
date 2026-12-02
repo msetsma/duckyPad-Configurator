@@ -40,7 +40,6 @@ def _listing(path: Path) -> list[str]:
     ],
 )
 def test_interval(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, age_seconds: int, expected: int) -> None:
-    # A cached file from the future (clock skew) also counts as too soon.
     fake = _setup(monkeypatch, _ok())
     (tmp_path / f'dpds_stdlib_{NOW - age_seconds}.txt').write_bytes(b'old')
     assert ds_stdlib.fetch_update(str(tmp_path)) == expected
@@ -63,14 +62,12 @@ def test_force_fetch_ignores_interval(tmp_path: Path, monkeypatch: pytest.Monkey
 
 
 def test_success_replaces_all_prefixed_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # Every 'dpds_stdlib*.txt' is deleted, including names without a timestamp.
     fake = _setup(monkeypatch, _ok())
     for name in ['dpds_stdlib_1.txt', 'dpds_stdlib.txt', 'dpds_stdlib_x.txt', 'dpds_stdlibZ.txt', 'keep.txt']:
         (tmp_path / name).write_bytes(b'old')
     assert ds_stdlib.fetch_update(str(tmp_path)) == R.SUCCESS
     assert _listing(tmp_path) == sorted(['keep.txt', f'dpds_stdlib_{NOW}.txt'])
     written = (tmp_path / f'dpds_stdlib_{NOW}.txt').read_bytes()
-    # B54: the download is written as received on every OS (was os.linesep).
     assert written == NEW_TEXT.encode('utf-8')
     assert [(c.args, c.kwargs) for c in fake.calls] == [((ds_stdlib.stdlib_url,), {'timeout': 30})]
 
@@ -83,7 +80,6 @@ def test_only_untimestamped_files_triggers_download(tmp_path: Path, monkeypatch:
 
 
 def test_missing_dir_downloads_then_fails_to_write(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # fetch_update does not create the folder; the open() fails -> OTHER_ERROR.
     fake = _setup(monkeypatch, _ok())
     missing = tmp_path / 'nope'
     assert ds_stdlib.fetch_update(str(missing)) == R.OTHER_ERROR

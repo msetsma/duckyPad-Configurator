@@ -119,14 +119,14 @@ SLOT_ORDER = _slot_order()
 GRID_COLUMNS = 4
 GRID_ROWS = 5
 
-# Portrait grid: the headroom and key size scale, the gaps do not (B42).
+# B42
 PORTRAIT_HEADROOM = 20
 PORTRAIT_KEY_WIDTH = 60
 PORTRAIT_KEY_HEIGHT = 50
 PORTRAIT_KEY_GAP = 12
 PORTRAIT_ROW_GAP = 6
 
-# Landscape grid: positions scale, the key size does not (B42).
+# B42
 LANDSCAPE_KEY_SIZE = 53
 LANDSCAPE_GAP = 5
 LANDSCAPE_Y_START = 45
@@ -140,7 +140,7 @@ ROTARY_SLOT_WIDTH = 80
 ROTARY_SLOT_HEIGHT = 25
 ROTARY_CAPTIONS = ('RE1 -->', 'RE1 <--', 'RE1   ↓', 'RE2 -->', 'RE2 <--', 'RE2   ↓')
 
-# Expansion channels: positions scale, the channel size does not (B42).
+# B42
 EXPANSION_CAPTION_X = 5
 EXPANSION_SLOT_X = 45
 EXPANSION_Y_START = 30
@@ -149,7 +149,6 @@ EXPANSION_SLOT_Y_OFFSET = -2
 EXPANSION_SLOT_WIDTH = 85
 EXPANSION_SLOT_HEIGHT = 25
 
-# (key, text, x, width) at scale 1; every button sits at y = 0.
 RESOURCE_BUTTONS = (
     ('user_manual', 'User\nManual', 10, 100),
     ('autoswitcher', 'Profile\nAutoswitcher', 150, 100),
@@ -243,10 +242,7 @@ def resource_buttons(scale: float) -> tuple[ResourceButton, ...]:
     )
 
 
-# The 15 grid slots a duckyPad 2020 has: the Pro slots its save mapping keeps
-# (Pro column 4, slots 3, 7, 11, 15, 19, has no 2020 key).
 _DP20_SLOTS = frozenset(key_number - 1 for key_number in DP24_TO_DP20_LOOKUP_1IDX)
-# Every slot the GUI places: the spare pads are created but never placed.
 _ALL_PLACED_SLOTS = frozenset((*SLOT_ORDER.grid, *SLOT_ORDER.rotary, *SLOT_ORDER.expansion))
 
 

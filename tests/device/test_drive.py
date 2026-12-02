@@ -62,7 +62,6 @@ def test_windows_matches_removable_fat_label(
 ) -> None:
     parts(WIN_PARTS)
     platform('win32')
-    # Case-insensitive, stripped substring match; NTFS F: is never queried.
     assert hid_op.get_duckypad_drive('  DP24_1A2B ') == 'E:\\'
     assert win32.queried == ['D:\\', 'E:\\']
 
@@ -70,7 +69,6 @@ def test_windows_matches_removable_fat_label(
 def test_windows_single_removable_fat_drive(
     parts: Callable[[list[Part]], None], win32: FakeWin32Api, platform: Callable[[str], None]
 ) -> None:
-    # The usual case: the Pro is the only removable FAT drive.
     parts([WIN_PARTS[0], WIN_PARTS[2]])
     platform('win32')
     assert hid_op.get_duckypad_drive('DP24_1A2B') == 'E:\\'
@@ -78,7 +76,6 @@ def test_windows_single_removable_fat_drive(
 
 
 def test_win32api_is_imported_only_on_windows() -> None:
-    # The Windows drive lookup reads volume labels through pywin32's win32api.
     if 'win32' in sys.platform:
         assert hid_op.win32api is sys.modules['win32api']
     else:
@@ -112,7 +109,6 @@ def test_posix_first_mountpoint_containing_label(
     assert hid_op.get_duckypad_drive(' DP24_1A2B ') == '/media/me/dp24_1a2b'
     assert hid_op.get_duckypad_drive('DP24_1A2B1') == '/media/me/DP24_1A2B1'
     assert hid_op.get_duckypad_drive('DP20') is None
-    # Any partition qualifies, removable or not, any filesystem.
     assert hid_op.get_duckypad_drive('/') == '/'
 
 
@@ -128,7 +124,6 @@ def shell(monkeypatch: pytest.MonkeyPatch) -> list[object]:
     calls: list[object] = []
 
     def run(argv: list[str], **kwargs: object) -> SimpleNamespace:
-        # No shell; a failed eject returns (never raises) with stderr as text.
         assert kwargs == {'check': False, 'capture_output': True, 'text': True}
         calls.append(argv)
         return SimpleNamespace(returncode=0, stderr='')
@@ -142,10 +137,9 @@ def shell(monkeypatch: pytest.MonkeyPatch) -> list[object]:
 @pytest.mark.parametrize(
     ('name', 'expected'),
     [
-        # B19 (fixed in step 5): the mount path is one argument, spaces included.
+        # B19
         ('darwin', ['/usr/bin/diskutil', 'unmountDisk', 'force', '/Volumes/DP24 1A2B']),
         ('linux', ['/usr/bin/umount', '-l', '/Volumes/DP24 1A2B']),
-        # Windows only waits one second; the reboot that follows releases the drive.
         ('win32', 'sleep 1'),
         ('freebsd13', 'sleep 1'),
     ],
@@ -157,7 +151,7 @@ def test_eject_command(shell: list[object], platform: Callable[[str], None], nam
 
 
 def test_eject_keeps_shell_metacharacters_in_the_path(shell: list[object], platform: Callable[[str], None]) -> None:
-    # B19 (fixed in step 5): no shell, so '; touch pwned' stays part of the path argument.
+    # B19
     platform('linux')
     hid_op.eject_drive('/media/x; touch pwned')
     assert shell == [['/usr/bin/umount', '-l', '/media/x; touch pwned']]

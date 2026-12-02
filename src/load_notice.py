@@ -14,7 +14,6 @@ from load_report import LoadReport
 __all__ = ['MAX_LISTED', 'NOTICE_TITLE', 'SkippedOnLoad', 'skipped_notice_text']
 
 NOTICE_TITLE = 'Some files were not loaded'
-# Entries listed per section before the rest is folded into a count.
 MAX_LISTED = 12
 
 _KEPT_HEADER = 'These files and folders on the duckyPad were not loaded. Save keeps them on the device untouched:'

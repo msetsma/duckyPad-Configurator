@@ -12,8 +12,7 @@ def test_configure_process_points_ssl_at_certifi_and_prints_the_reminder(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Frozen builds without system CAs verify HTTPS with certifi's bundle; the NOTE line is printed once."""
-    # setenv first so monkeypatch records the variable and teardown restores the
-    # absent state; delenv(raising=False) on an absent name records no undo.
+    # delenv(raising=False) on an absent name records no undo, so setenv first.
     monkeypatch.setenv('SSL_CERT_FILE', 'sentinel')
     monkeypatch.delenv('SSL_CERT_FILE')
     configure_process()

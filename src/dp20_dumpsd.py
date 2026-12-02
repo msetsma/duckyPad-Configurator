@@ -42,7 +42,7 @@ SD_WALK_OP_EOT = 4
 
 _MD5_START = 2
 _MD5_END = 18
-# FatFs f_open results the firmware returns in the open reply's status byte.
+# FatFs f_open results in the open reply's status byte.
 _FR_OK = 0
 _FR_NO_FILE = 4
 _FR_NO_PATH = 5
@@ -118,8 +118,6 @@ class _Walk:
         self.dump_dir_path = dump_dir_path
         self.backup_md5_dict = backup_md5_dict
         self.progress = progress
-        # B49 (fixed in step 5): None until the first NEW_DIR; a file record
-        # before it raises OSError (the firmware always sends NEW_DIR first).
         self.current_dir: str | None = None
         self.misses: MissList = []
 

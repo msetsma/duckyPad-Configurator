@@ -67,7 +67,7 @@ def _select_key(slot: int) -> Step:
 
 def _rotate(g: Namespace) -> None:
     """Toggle Rotate (``pro_typical`` starts in landscape, so this goes to portrait)."""
-    variable = _app(g).key_grid.onboard.rotate.var  # step 7.9e: Rotate is in the key grid's onboard part
+    variable = _app(g).key_grid.onboard.rotate.var
     variable.set(1 - variable.get())
     g['rotate_keys_click']()
 
@@ -110,8 +110,7 @@ def _install_stubs(scenario: Scenario) -> None:
     import check_update
     import ds_stdlib
 
-    # The GUI looks these up on the module when it calls them, so replacing the
-    # module attribute is enough. ``vars()`` keeps the stub's looser signature.
+    # B83
     vars(ds_stdlib)['fetch_update'] = lambda *args, **kwargs: ds_stdlib.stdlib_fetch_result.TOO_SOON
     vars(check_update)['get_pc_app_update_status'] = lambda *args, **kwargs: check_update.UpdateStatus(
         scenario.update_status
@@ -142,7 +141,6 @@ def _build(scenario: Scenario) -> Namespace:
     os.environ['DUCKYPAD_UI_SCALE'] = scenario.scale
     sys.path.insert(0, str(SRC))
     _install_stubs(scenario)
-    # Step 7.10: importing builds nothing; start_gui builds the window the way main() does.
     module = importlib.import_module('duckypad_config')
     assert module.__file__ is not None
     assert Path(module.__file__) == GUI_SOURCE

@@ -15,12 +15,9 @@ import pytest
 from src_paths import app_modules
 
 
-# Recursive (step L0): modules in the dpconfig package are scanned too.
 APP_MODULES = app_modules()
-# 57 app modules at step L0. A glob that finds fewer has stopped looking in the
-# right place; raise this when modules are added, never lower it for a move.
+# Raise when modules are added; never lower it for a move.
 MIN_APP_MODULES = 57
-# Receivers whose ``.open(...)`` is not a file open.
 NOT_FILE_OPENERS = frozenset({'webbrowser'})
 
 

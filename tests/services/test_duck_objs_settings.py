@@ -10,8 +10,6 @@ def test_defaults_are_empty_lists() -> None:
 
 
 def test_default_lists_are_fresh_per_instance_b35() -> None:
-    # B35 fixed: the defaults were two list objects shared by every default-built
-    # instance (the function's __defaults__); each instance now gets its own lists.
     first = dp_global_settings()
     second = dp_global_settings()
     assert first.user_header_line_list is not second.user_header_line_list

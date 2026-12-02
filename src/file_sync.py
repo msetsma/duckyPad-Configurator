@@ -63,8 +63,7 @@ def _apply_hid(hid_path: bytes, plan: SyncPlan, progress: ProgressCallback | Non
 def apply_sync(plan: SyncPlan, this_duckypad: DuckyPadDevice, progress: ProgressCallback | None = None) -> None:
     """Run ``plan``: HID file commands for a HID-connected duckyPad, else a direct file copy (no progress)."""
     if this_duckypad.connection_type == this_duckypad.hidmsg:
-        # DuckyPadDevice.info_dict starts as None and is filled on Connect. cast() is a
-        # no-op, so a missing dict still fails here with TypeError, as before.
+        # B93
         info_dict = cast('dict[str, bytes]', this_duckypad.info_dict)
         _apply_hid(info_dict['hid_path'], plan, progress)
     else:

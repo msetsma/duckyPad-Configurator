@@ -28,9 +28,7 @@ __all__ = [
 ]
 
 CONFIRM_TITLE = 'Delete profiles?'
-# Names listed per section before the rest is folded into a count.
 MAX_LISTED = 12
-# The sync whitelist matches this prefix case-insensitively (sync_plan.DUCKYPAD_FILE_WHITELIST).
 PROFILE_FOLDER_PREFIX = 'profile_'
 
 _ACTIONS = DpFileOp()

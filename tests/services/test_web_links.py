@@ -44,7 +44,6 @@ def _set_platform(monkeypatch: pytest.MonkeyPatch, platform: str, euid: int | No
 
 @pytest.mark.parametrize(('platform', 'euid'), [('win32', None), ('darwin', 0), ('linux', 1000), ('Linux2', 1000)])
 def test_opens_browser(monkeypatch: pytest.MonkeyPatch, opened: list[str], platform: str, euid: int | None) -> None:
-    # macOS root still opens the browser; only Linux root is special-cased.
     _set_platform(monkeypatch, platform, euid)
     web_links.open_url_safe(URL)
     assert opened == [URL]

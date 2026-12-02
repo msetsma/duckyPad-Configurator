@@ -23,7 +23,6 @@ STDLIB_SCRIPT = 'USE_STDLIB\nVAR m = MAX(1, 2)\nSTRING $m\n'
 
 @pytest.mark.parametrize('header', BROKEN_HEADERS)
 def test_broken_header_keeps_both_imports(header: tuple[str, ...]) -> None:
-    # The header failure keeps its raw lines; the stdlib after it is still preprocessed.
     import_dict = build_import_dict(header, DEFAULT_STDLIB_LINES)
     assert set(import_dict) == {USER_HEADER_SOURCE_TAG_NO_SPACE, STDLIB_SOURCE_TAG_NO_SPACE}
     header_lines = import_dict[USER_HEADER_SOURCE_TAG_NO_SPACE]
@@ -33,6 +32,5 @@ def test_broken_header_keeps_both_imports(header: tuple[str, ...]) -> None:
 
 @pytest.mark.parametrize('header', BROKEN_HEADERS)
 def test_broken_header_does_not_break_stdlib_scripts(header: tuple[str, ...]) -> None:
-    # B53 (fixed): a USE_STDLIB script compiles although the header is broken.
     assert check_syntax_compile(STDLIB_SCRIPT, header).is_success is True
     assert save_compile_one(STDLIB_SCRIPT, header)['is_success'] is True

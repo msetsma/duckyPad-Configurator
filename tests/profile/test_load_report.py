@@ -127,7 +127,6 @@ def test_bad_config_line_loses_it_and_every_later_line(tmp_path: Path) -> None:
         LostLine('profile_P/config.txt', 3, 'z2 B'),
         LostLine('profile_P/config.txt', 4, 'SWCOLOR_1 1 2 3'),
     )
-    # z2 was never read, so key2.txt is kept on the card.
     assert report.skipped == (SkippedPath('profile_P/key2.txt', SkipReason.KEY_NOT_LOADED),)
 
 
@@ -203,9 +202,6 @@ def test_legacy_bare_profile_dir_is_kept() -> None:
     """B34 fixed: the skipped 'profile' folder needs no report: the sync never touches it."""
     assert _report(TREES / 'legacy_bare_profile_dir').is_empty
     assert not sync_plan.is_duckypad_file('profile')
-
-
-# ---------------------------------------------------------------- notice
 
 
 def test_notice_lists_items_and_lines() -> None:
@@ -292,12 +288,10 @@ def test_save_releases_files_the_model_wrote_but_keeps_the_notice_state(tmp_path
     backup = _write(tmp_path / 'backup', {'profile_A/key3.txt': 'STRING mine\n'})
     state.synced(str(backup))
     assert state.report.protected_paths == {'profile_A/key3-release.txt'}
-    # The notice is still owed: a save without one (the GUI takes it first) does not use it up.
     assert state.take_notice() != ''
 
 
 def test_save_releases_the_files_it_deleted(tmp_path: Path) -> None:
-    # Old key files of a reassigned key that the user agreed to delete (stale_key_files).
     state = load_notice.SkippedOnLoad()
     state.loaded(
         LoadReport(

@@ -22,14 +22,9 @@ from file_op import DpFileOp
 from sync.sync_helpers import CASES, CasePaths, assert_golden, canonical_ops, copy_case, serialize_op, snapshot_tree
 
 
-# Planning raises before any op runs (os.listdir on a file).
 PLAN_ERROR_CASES = {'file_vs_dir_clash'}
-# Planning succeeds; execution raises on a `cpf` whose source is a folder.
 EXEC_ERROR_CASES = {'new_profile_with_subfolder'}
 OK_CASES = [c for c in CASES if c not in PLAN_ERROR_CASES | EXEC_ERROR_CASES]
-# goldens/plan/<case>.json already locks each case's op list; these cover what the HID
-# path adds (hid_path, device open/close): no op, a new profile (mkdir, nested cpf),
-# rmf in and below the root, rmdir of a root folder, and the state.sps deletes (B14).
 HID_CASES = ['added_profile', 'identical', 'state_sps', 'whitelist_filter']
 FAKE_HID_PATH = b'fake-hid-path'
 
@@ -60,7 +55,6 @@ def test_msc_sync_is_idempotent_for_whitelisted_files(case: str, tmp_path: Path)
     paths = copy_case(case, tmp_path)
     _sync(paths, 'usbmsc')
     ops = sync_plan.get_file_sync_ops(str(paths.device), str(paths.backup))
-    # B36 (fixed in step 5): a nested folder is never planned, so nothing is left over.
     leftovers = {(op.action, op.source_path) for op in ops}
     assert leftovers <= {('rmf', 'state.sps')}
 

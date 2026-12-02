@@ -14,7 +14,6 @@ from dsvm_common import DSVM_DEFAULT_FN, compile_result
 
 HEADER = ('DEFINE X 5', 'FUN show()', '    STRING X', 'END_FUN')
 NO_STDLIB: tuple[str, ...] = ()
-# A stdlib whose function reads a variable that is neither declared nor reserved.
 BROKEN_STDLIB = ('FUN BAD(n)', '    RETURN n + _NOT_RESERVED', 'END_FUN')
 
 
@@ -71,7 +70,6 @@ def test_unclosed_block_in_an_import_names_that_import_b32(tag: str) -> None:
 
 def test_python_syntax_error_in_header_names_the_header_b32() -> None:
     result = _check('USE_UH\nf()', header=('FUN f()', 'VAR k = 1 +', 'END_FUN'))
-    # B64 (fixed): not Python's bare 'invalid syntax'.
     assert result.error_comment == 'Unknown command or invalid syntax'
     assert result.error_line_number_starting_from_1 < 0
     assert result.error_source_fn == 'USE_UH'
@@ -109,7 +107,6 @@ def test_combo_error_in_an_import_names_that_import_b32(tag: str) -> None:
 
 @pytest.mark.parametrize('script', ['USE_STDLIB\nUSE_UH\ng()', 'USE_UH\nUSE_STDLIB\ng()'])
 def test_unclosed_block_with_both_imports_is_unknown_not_guessed_b32(script: str) -> None:
-    # Both imports have a line -2, so the line number alone cannot name the file.
     header = ('FUN g()', 'IF 1', 'END_FUN')
     stdlib = ('FUN h()', 'IF 1', 'END_IF', 'END_FUN')
     result = _check(script, header=header, stdlib=stdlib)

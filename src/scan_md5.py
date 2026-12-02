@@ -18,7 +18,6 @@ def list_all_files(directory):
 def get_md5_dict(backup_dir_path):
     os.makedirs(backup_dir_path, exist_ok=1)
     all_backup_dirs = [name for name in os.listdir(backup_dir_path) if os.path.isdir(os.path.join(backup_dir_path, name))]
-    # The device's tree copied before each Save stays out: the cache keeps the newest model backups, as before.
     all_backup_dirs = [x for x in all_backup_dirs if not is_device_backup_name(x)]
     duckypad_backup_dirs = sorted([x for x in all_backup_dirs if "duckyPad_backup" in x], reverse=1)[:5]
     duckypad_pro_backup_dirs = sorted([x for x in all_backup_dirs if "duckyPad_Pro_backup" in x], reverse=1)[:5]

@@ -20,7 +20,6 @@ from key_layout import get_appropriate_key_index
 __all__ = ['DROPPED_TITLE', 'MAX_LISTED', 'DroppedKey', 'dropped_question_text', 'find_dropped', 'slot_label']
 
 DROPPED_TITLE = 'Keys a duckyPad 2020 does not have'
-# Entries listed before the rest is folded into a count.
 MAX_LISTED = 12
 _ENCODER_ACTIONS = ('turn right', 'turn left', 'push')
 _ENCODER_START = MECH_OBSW_COUNT + 1

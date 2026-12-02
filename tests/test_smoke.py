@@ -7,7 +7,6 @@ import pytest
 
 MODULES = [
     'shared',
-    # Step L1b: the modules split out of shared.
     'dp_constants',
     'file_op',
     'web_links',
@@ -52,7 +51,6 @@ MODULES = [
     'script_editor_flow',
     'key_config_flow',
     'key_grid_flow',
-    # Step 7.10: the window build imports tkinter but makes no widget at import.
     'ui_app',
     'dsvm_make_bytecode',
 ]

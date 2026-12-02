@@ -40,7 +40,6 @@ def _compile_assembly(script: str, monkeypatch: pytest.MonkeyPatch) -> list[Inst
     def spy(rdict: dict) -> list[int]:
         out = real_compile_to_bin(rdict)
         if captured:
-            # The harness compiles again through compile_service to cross-check; keep the first.
             return out
         captured.extend(
             Inst(i.addr, i.opcode.name, i.label, i.payload, (i.comment or '').strip())
@@ -101,7 +100,6 @@ END_WHILE
 STRING done
 """
 
-# Three levels; each level has its own CONTINUE/LBREAK, the outer two after an inner loop.
 THREE_LEVELS = """VAR a = 0
 VAR b = 0
 VAR c = 0
@@ -129,7 +127,6 @@ END_WHILE
 STRING done
 """
 
-# Two sibling inner loops: the outer CONTINUE between them and the LBREAK after them.
 SIBLINGS = """VAR a = 0
 VAR b = 0
 WHILE a < 3

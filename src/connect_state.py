@@ -19,7 +19,7 @@ grid, so the new tree never stays under the previous device record.
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 from device_model import DP_MODEL_OG_DUCKYPAD
 
@@ -32,7 +32,7 @@ class DeviceRecord(Protocol):
 
     device_type: int
     connection_type: int
-    info_dict: Mapping[str, object] | None
+    info_dict: Mapping[str, Any] | None
 
 
 @dataclass(frozen=True)
@@ -41,7 +41,7 @@ class ConnectionState:
 
     device_type: int
     connection_type: int
-    info_dict: Mapping[str, object] | None
+    info_dict: Mapping[str, Any] | None
     root_folder_display: str
 
 

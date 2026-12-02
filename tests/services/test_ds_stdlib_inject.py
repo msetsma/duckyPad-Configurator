@@ -18,9 +18,6 @@ from services.fakes import FakeFetch, FakeRequestsResponse, Recorder
 NOW = 1_800_000_000
 HOUR = 3600
 R = ds_stdlib.stdlib_fetch_result
-# Every GUI file that may call ``ds_stdlib.fetch_update``; step-7 slices that
-# move GUI code into new modules append them here.
-# Step 7.8 moved the "Fetch Latest" call into ``ui_header_editor.py``.
 GUI_SOURCES: tuple[Path, ...] = module_paths(('duckypad_config', 'ui_header_editor'))
 
 
@@ -84,6 +81,6 @@ def _keywords(call: ast.Call) -> dict[str, str]:
 
 
 def test_gui_startup_fetch_uses_short_timeout() -> None:
-    # B20: the startup fetch passes the 5 s timeout; the button keeps the 30 s default.
+    # B20
     calls = sorted((_keywords(call) for call in _fetch_update_calls()), key=lambda kw: 'force_fetch' in kw)
     assert calls == [{'timeout_s': 'ds_stdlib.STARTUP_FETCH_TIMEOUT_S'}, {'force_fetch': 'True'}]

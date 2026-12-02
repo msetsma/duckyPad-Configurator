@@ -149,7 +149,6 @@ def test_b6_tree_load_failure_keeps_previous_path(tmp_path: Path) -> None:
 def test_local_folder_after_failed_scan_becomes_the_new_target(tmp_path: Path) -> None:
     """B66 (fixed): the local folder target drops the previous device's ``info_dict``."""
     folder = str(TREES / 'pro_typical')
-    # OK on "not found", then the folder, then "made from" Yes (Pro), "use on" No (2020).
     gui = FakeGui(scan=[], ok_cancel=[True], folder=folder, yes_no=[True, False])
     glue = _connect(tmp_path, gui)
     assert _target(glue) == (DP_MODEL_OG_DUCKYPAD, LOCAL_DIR, None, folder)
@@ -226,12 +225,10 @@ def test_picker_choice_is_the_target(tmp_path: Path) -> None:
 
 
 SCAN_FAILED_FOLDER: dict[str, Callable[[str], FakeGui]] = {
-    # OK, then "made from" Yes (Pro), "use on" No (2020).
     'windows_ok': lambda folder: FakeGui(scan=None, ok_cancel=[True], folder=folder, yes_no=[True, False]),
     'linux_ok': lambda folder: FakeGui(
         scan=None, platform='linux', ok_cancel=[True], folder=folder, yes_no=[True, False]
     ),
-    # macOS: No means "select a folder", then the same two model questions.
     'mac_no': lambda folder: FakeGui(scan=None, platform='darwin', folder=folder, yes_no=[False, True, False]),
 }
 

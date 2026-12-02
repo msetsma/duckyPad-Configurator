@@ -62,7 +62,6 @@ def test_edits_inside_kept_profiles_are_not_listed(tmp_path: Path) -> None:
         {'profile_A/key1.txt': KEY, 'profile_A/key2.txt': KEY, 'profile_A/state.sps': b'x'},
         {'profile_A/key1.txt': b'STRING changed\n', 'profile_New/key1.txt': KEY},
     )
-    # Adding a profile deletes nothing: no dialog.
     assert changes == ProfileChanges(removed=(), added=('New',))
     assert not changes.needs_confirm
 
@@ -73,7 +72,6 @@ def test_prefix_is_case_insensitive_and_other_folders_are_ignored(tmp_path: Path
         {'PROFILE_Up/key1.txt': KEY, 'dpkm_x/key1.txt': KEY, 'profile1_legacy/key1.txt': KEY},
         {'config.txt': b''},
     )
-    # dpkm_ folders are not profiles; legacy profile<k>_ folders are never synced.
     assert changes.removed == ('Up',)
 
 
@@ -84,7 +82,6 @@ def test_profile_emptied_around_a_protected_file_is_listed(tmp_path: Path) -> No
         {'profile_A/key1.txt': KEY},
         protected=frozenset({'profile_B/notes.bin'}),
     )
-    # The folder stays (it holds the protected file) but its keys are deleted.
     assert changes.removed == ('B',)
 
 
@@ -99,8 +96,6 @@ def test_wholly_protected_profile_is_not_listed(tmp_path: Path) -> None:
 
 
 def test_root_files_with_the_prefix_are_not_profiles(tmp_path: Path) -> None:
-    # The device's PROFILE_INFO.TXT is replaced by the model's profile_info.txt
-    # (delete + copy): a root file, not a profile folder, so no question.
     changes = _changes(
         tmp_path,
         {'PROFILE_INFO.TXT': b'1 A\n', 'profile_stray.txt': b'x', 'profile_A/key1.txt': KEY},
@@ -181,9 +176,6 @@ def test_target_names() -> None:
     for connection in (dp.usbmsc, dp.hidmsg):
         dp.connection_type = connection
         assert profile_delete_confirm.target_name(dp) == 'duckyPad'
-
-
-# --- file_sync: plan, then apply -------------------------------------------------
 
 
 def test_plan_sync_is_the_planner_output_and_touches_nothing(tmp_path: Path) -> None:

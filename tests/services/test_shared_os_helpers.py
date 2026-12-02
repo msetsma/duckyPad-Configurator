@@ -59,7 +59,6 @@ def test_ui_print_noop_when_either_is_none(which: str) -> None:
 def test_open_directory_dispatches_on_platform_system(
     monkeypatch: pytest.MonkeyPatch, system: str, expected: list[tuple[str, object]]
 ) -> None:
-    # The match is exact and case-sensitive; other systems do nothing.
     calls: list[tuple[str, object]] = []
 
     def fake_run(argv: list[str]) -> None:

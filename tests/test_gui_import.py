@@ -36,7 +36,7 @@ def probe(tmp_path_factory: pytest.TempPathFactory) -> tuple[subprocess.Complete
     env = {key: value for key, value in os.environ.items() if key != 'SSL_CERT_FILE'}
     env.update(dict.fromkeys(HOME_VARS, str(home)))
     if sys.platform == 'darwin':
-        del env['XDG_DATA_HOME']  # as in conftest.py: platformdirs would honour it on macOS too
+        del env['XDG_DATA_HOME']  # platformdirs honours it on macOS too
     out = home / 'report.json'
     result = subprocess.run(
         [sys.executable, str(PROBE), str(out)],

@@ -128,7 +128,7 @@ def build_app(make_root: Callable[[], Tk], spec: WindowSpec, callbacks: AppCallb
     """Make the root with ``make_root`` and build every frame on it in the old order; returns the ``App``."""
     root = _make_root(make_root, spec)
     scale, theme = spec.scale, spec.theme
-    tab = IntVar()  # the Scripts tab (0 On Press, 1 On Release); the first Tk variable, so PY_VAR0
+    tab = IntVar()  # B95
     tab.set(0)
     dashboard = build_dashboard(root, scale, theme, callbacks.dashboard, NOT_CONNECTED_STATUS)
     profiles = build_profiles(root, scale, callbacks.profiles)

@@ -48,13 +48,11 @@ def test_versiontuple_compares_numerically() -> None:
     assert check_update.versiontuple('v1.2') < check_update.versiontuple('1.2.0')
 
 
-# Every VERSION_INPUTS entry versiontuple parses, in ascending order of version.
 PLAIN_ASCENDING = ['0.0.0', 'v1.2', '1.2.3', '01.002.3', '1.2.3.4.5', '3.9.12', '3.10.0', '10']
 
 
 @pytest.mark.parametrize('version', [v for v in VERSION_INPUTS if 'error' not in _describe(v)])
 def test_version_key_of_plain_version_wraps_versiontuple(version: str) -> None:
-    # B44 fix keeps every version that parsed before: same numbers, release rank 1.
     assert check_update.version_key(version) == (check_update.versiontuple(version), 1, ())
 
 

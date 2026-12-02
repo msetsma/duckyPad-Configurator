@@ -33,14 +33,10 @@ __all__ = [
     'save_listing',
 ]
 
-# Import name (USE_UH / USE_STDLIB) -> preprocessed line objects.
 ImportDict = Mapping[str, list[object]]
-# Shown when the compiler gives no message of its own.
 COMPILE_FAILED_MESSAGE = 'Compile failed'
 RELEASE_TAG = ' (release script)'
-# Errors the compiler raises after walking every statement (group_vars,
-# compile_to_bin): they concern the whole program, and the line it reports is
-# only the last one walked, so the dialog names no line for them.
+# The compiler reports only the last line walked for these, not the faulty one.
 WHOLE_PROGRAM_ERRORS = (
     'Too many user-declared global variables',
     'Too many local variables in function',
@@ -90,10 +86,7 @@ def save_listing(script: str, flags: KeyFlags) -> list[str]:
 def compile_save_listing(script: str, flags: KeyFlags, import_dict: ImportDict) -> compile_result:
     """Compile one script exactly as Save does; a compiler exception comes back as a failed result (B63)."""
     line_objs = make_list_of_ds_line_obj_from_str_listing(save_listing(script, flags))
-    # B2 (fixed): the compiler mutates the imported line objects in place
-    # (flip_import_line_number, run_all), so every compile gets its own deep copy.
     fresh_imports = copy.deepcopy(dict(import_dict))
-    # B63 (fixed): the non-raising entry point keeps the line of a raised error.
     return dsvm_make_bytecode.make_dsb_no_exception(line_objs, import_name_to_line_obj_dict=fresh_imports)
 
 
@@ -102,7 +95,6 @@ def _error_location(result: compile_result, listing: Sequence[str], flag_lines: 
         return None
     lnum = result.error_line_number_starting_from_1
     if lnum < 0:
-        # An imported line: the number counts lines of that import (B32 names it).
         source = result.error_source_fn or USER_HEADER_SOURCE_TAG_NO_SPACE
         return f'{source} line {-lnum}'
     if flag_lines < lnum <= len(listing):
@@ -140,13 +132,10 @@ def compile_key(this_key: dp_key, setting: dp_global_settings, import_dict: Impo
     without it the key builds its own. A failed compile raises ``CompileError``
     naming the line and the compiler message (B21, B63).
     """
-    # B2 (fixed): each compile works on its own deep copy of the import dict.
     if import_dict is None:
         import_dict = build_import_dict(setting)
     press = _compile_or_error(this_key.script, this_key, import_dict, on_release=False)
     this_key.binary_array = press
-    # B48: a whitespace/newline-only release script is empty.
-    # B5: an empty release script resets the bytecode, so no stale .dsb is written.
     if is_blank_script(this_key.script_on_release):
         this_key.binary_array_on_release = None
     else:
@@ -159,17 +148,14 @@ def _compile_or_raise(
     this_profile: dp_profile, this_key: dp_key, setting: dp_global_settings, imports: Callable[[], ImportDict]
 ) -> bytes:
     try:
-        # The import dict is built inside the try, so a failure names the key, as before.
         press = compile_key(this_key, setting, imports())
     except Exception as e:
-        # str(e) is the dialog text: a CompileError names the line (B21, B63); any
-        # other exception (e.g. building the import dict) shows its own text.
         raise CompileError(f'ERROR on Profile [{this_profile.name}] Key [{this_key.name}]:\n-------\n{e}') from e
     return press
 
 
 def _is_too_large(press: bytes, release: bytes | None) -> bool:
-    # B38: Save rejects >= MAX_BIN_SIZE, the compiler only > MAX_BIN_SIZE.
+    # B38
     return len(press) >= MAX_BIN_SIZE or (release is not None and len(release) >= MAX_BIN_SIZE)
 
 

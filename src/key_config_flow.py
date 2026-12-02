@@ -32,7 +32,7 @@ def _selected_slot(state: AppState, ports: KeyConfigPorts) -> tuple[int, int] | 
         return None
     profile_index = ports.profiles.selection()[0]
     slot = state.selected_key
-    if slot is None:  # has_selected_key checked it; this narrows the type
+    if slot is None:
         return None
     return profile_index, slot
 
@@ -91,7 +91,6 @@ def pick_key_color(state: AppState, ports: KeyConfigPorts) -> None:
     if key is not None:
         profile = state.profiles[profile_index]
         initial = key.color if key.color is not None else profile.bg_color
-        # B68: a key with no name gets the title 'Key color for ' instead of a TypeError.
         result = ports.dialogs.pick_color(initial, 'Key color for ' + key_name_text(key.name))
         if result is None:
             return
@@ -126,7 +125,7 @@ def set_allow_abort(state: AppState, ports: KeyConfigPorts) -> None:
     key = _key_at(state, *selected)
     if key is None:
         return
-    # The box's 0 or 1 is stored as is, an int as before (``dp_key`` starts it as False); the console prints 1 or 0.
+    # B88
     key.allow_abort = cast('bool', ports.view.allow_abort_value())
     console.info('%s', key.allow_abort)
 
@@ -139,6 +138,6 @@ def set_dont_repeat(state: AppState, ports: KeyConfigPorts) -> None:
     key = _key_at(state, *selected)
     if key is None:
         return
-    # Stored as is, like ``allow_abort`` above.
+    # B89
     key.dont_repeat = cast('bool', ports.view.dont_repeat_value())
     console.info('%s', key.dont_repeat)

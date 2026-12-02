@@ -30,11 +30,6 @@ from duck_objs import dp_global_settings, dp_profile
 from load_notice import SkippedOnLoad
 
 
-# Step 7.6: the Connect code moved to connect_flow.py, so the guard reads it too;
-# step 7.7 added save_flow.py and fw_gate.py, step 7.8 the three ui_* modules, step 7.9a ui_dashboard.py,
-# step 7.9b ui_profiles.py and profile_list_flow.py, step 7.9c ui_script_editor.py and script_editor_flow.py,
-# step 7.9d ui_key_config.py and key_config_flow.py, step 7.9e ui_key_grid.py and key_grid_flow.py,
-# step 7.10 ui_app.py.
 GUI_SOURCES = module_paths(
     (
         'duckypad_config',
@@ -60,11 +55,7 @@ RETIRED_GLOBALS = frozenset(
     {'THIS_DUCKYPAD', 'this_global_setting', 'profile_list', 'dp_root_folder_path', 'skipped_on_load'}
 )
 APP_STATE_FIELDS = ('device', 'settings', 'profiles', 'root_path', 'skipped_on_load')
-# Step 7.5b: set by AppState itself, not passed in (test_app_state_ui_fields.py).
 UI_FIELDS = ('selected_key', 'last_rgb', 'drag', 'expansion_page', 'keys_landscape', 'notices', 'editor')
-
-
-# ---------------------------------------------------------------- AST guard
 
 
 @pytest.fixture(scope='module')
@@ -164,9 +155,6 @@ def test_app_state_is_never_rebound(gui_tree: ast.Module) -> None:
     assert len(store_hits) == 1
 
 
-# ---------------------------------------------------------------- AppState
-
-
 def _fields() -> dict[str, object]:
     return {
         'device': DuckyPadDevice(),
@@ -246,9 +234,6 @@ def test_has_selected_key_needs_a_profile_row_and_a_key(
     assert has_selected_key(state, profile_selection) is expected
 
 
-# ---------------------------------------------------------------- console
-
-
 class _Shown:
     def __str__(self) -> str:
         return 'shown <obj>'
@@ -319,7 +304,6 @@ def test_other_loggers_info_stays_hidden_with_console_imported() -> None:
         'import logging\n'
         'import check_update\n'
         'import console_log\n'
-        # The module's own logger, so the check follows the module when step L moves it.
         "logging.getLogger(check_update.logger.name).info('hidden %s', 1)\n"
         "console_log.console.info('%s', 'shown')\n"
     )

@@ -25,9 +25,6 @@ from duck_objs import dp_key
 from profile_store import clean_input
 
 
-# ---------------------------------------------------------------- legacy copies
-
-
 def _legacy_clean_key_name_2lines(user_text: str) -> tuple[str, str]:
     split_line = user_text.replace('\r', '').split('\n')[:2]
     line1_clean = ''
@@ -91,9 +88,6 @@ def _legacy_monospace_font(platform: str) -> tuple[str, int]:
     return (family, 10)
 
 
-# ---------------------------------------------------------------- app_config
-
-
 def test_env_defaults() -> None:
     config = app_config.AppConfig.from_env({})
     assert config == app_config.AppConfig(ui_scale=1.0, msc_mountpoint=None, msc_timeout_s=20)
@@ -129,9 +123,6 @@ def test_scale_px_truncates_toward_zero() -> None:
     assert app_config.scale_px(-7, 1.5) == -10
 
 
-# ---------------------------------------------------------------- ui_theme
-
-
 @pytest.mark.parametrize('platform', ['win32', 'darwin', 'linux', 'linux2', 'freebsd14', 'cygwin'])
 @pytest.mark.parametrize('is_dark', [False, True])
 def test_theme_matches_the_legacy_literals(platform: str, is_dark: bool) -> None:
@@ -150,9 +141,6 @@ def test_monospace_families() -> None:
     assert ui_theme.monospace_font('sunos5') == ('Courier', 10)
 
 
-# ---------------------------------------------------------------- fw_window
-
-
 def test_window_is_exactly_3_0_0_to_3_10_0() -> None:
     expected = fw_window.FwWindow('3.0.0', '3.10.0')
     assert fw_window.window_for(DP_MODEL_DUCKYPAD_PRO) == expected
@@ -165,8 +153,6 @@ def test_status_values_are_the_old_ints() -> None:
     assert [s.name for s in fw_window.FwStatus] == ['OK', 'TOO_LOW', 'TOO_HIGH', 'UNKNOWN']
 
 
-# Window boundaries, a two-digit minor and a 'v' prefix. OG and Pro share one
-# window (test_window_is_exactly_3_0_0_to_3_10_0), so one known model is enough.
 VERSIONS = ['2.9.9', '3.0.0', '3.10.0', '3.10.1', 'v3.2.0', '10.0.0']
 
 
@@ -204,8 +190,6 @@ def test_names_and_update_pages() -> None:
     )
     assert fw_window.fw_update_url(7) is None
 
-
-# ---------------------------------------------------------------- ui_text
 
 KEY_NAMES = [
     '',

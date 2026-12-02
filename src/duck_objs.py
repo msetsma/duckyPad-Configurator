@@ -43,7 +43,6 @@ class dp_key(object):
 def _key_from_config(key_config: profile_codec.KeyConfig, slot: int) -> 'dp_key':
     """A loaded key in key-list ``slot`` holding the config.txt lines of ``key_config``."""
     key = dp_key()
-    # B26 fixed: index is always the 1-based key number of the key's slot.
     key.index = slot + 1
     key.name = key_config.name
     key.name_line2 = key_config.name_line2
@@ -51,8 +50,6 @@ def _key_from_config(key_config: profile_codec.KeyConfig, slot: int) -> 'dp_key'
     key.allow_abort = key_config.allow_abort
     key.dont_repeat = key_config.dont_repeat
     return key
-
-# -----------------------------------------------------------
 
 def get_script(path: str | None) -> str:
     """The key script in ``path``; '' when there is no such file.
@@ -93,7 +90,6 @@ class dp_profile(object):
         """
         self.unparsed_config_lines = ()
         try:
-            # B54: UTF-8 with a legacy fallback (was the locale encoding).
             with open_text_reader(Path(path) / 'config.txt') as configfile:
                 config_lines = [line.rstrip('\r\n') for line in configfile]
         except (OSError, ValueError) as e:
@@ -101,7 +97,6 @@ class dp_profile(object):
             return profile_codec.ParsedConfig()
         parsed = profile_codec.parse_config(config_lines)
         if parsed.error is not None:
-            # The first bad line ends the read: it and every later line are lost.
             logger.info('read_config: %s %s', path, parsed.error)
         self._apply_settings(parsed.settings)
         self.unparsed_config_lines = parsed.unparsed_lines
@@ -124,7 +119,6 @@ class dp_profile(object):
         self.name = folder_name.split('_', 1)[-1]
         parsed = self.read_config(path)
         for slot, key_config in parsed.keys.items():
-            # Scripts come from the key number in the file (key0.txt for 'z0').
             scripts = self._read_key_scripts(path, key_config.number)
             if scripts is None:
                 self._leave_key_out(parsed.key_lines.get(slot, ()))
@@ -164,10 +158,6 @@ class dp_profile(object):
         ret += "kd_color:\t" + str(self.kd_color) + '\n'
         ret += "dim_unused:\t" + str(self.dim_unused) + '\n'
         ret += "key count:\t" + str(len([x for x in self.keylist if x is not None])) + '\n'
-        # ret += "keys:\n"
-        # for item in [x for x in self.keylist]:
-        # 	ret += str(item) + '\n'
-        # ret += str('----------------------') + '\n'
         return ret
 
     def __init__(self):
@@ -182,11 +172,9 @@ class dp_profile(object):
         self.is_upper_re_halfstep = False
         self.is_lower_re_halfstep = False
         self.unparsed_config_lines = ()
-        # B57: key files of this folder that could not be read (their keys were left out).
         self.unreadable_key_files: tuple[str, ...] = ()
 
 def _read_profile_order_lines(txt_path: str) -> list[str]:
-    # B54: UTF-8 with a legacy fallback (was the locale encoding).
     with open_text_reader(txt_path) as fff:
         return [line.rstrip('\r\n') for line in fff]
 
@@ -253,9 +241,6 @@ def build_profile(root_dir_path):
     if Path(profile_info_txt_path).is_file():
         return build_profile_with_pfinfo_txt(root_dir_path, profile_info_txt_path)
     if Path(profile_info_txt_path).exists():
-        # B65 fixed: a folder named profile_info.txt used to switch the load to
-        # legacy profile<N>_<name> discovery, and Save then had to write a
-        # profile_info.txt file where that folder stands.
         raise ProfileLoadError(
             f'{profile_info_dot_txt} is a folder, not a file:\n\n{profile_info_txt_path}\n\n'
             'Rename or remove that folder, then try again.'
@@ -271,7 +256,5 @@ class dp_global_settings:
     """The user header and stdlib lines every key's USE_UH / USE_STDLIB compiles against."""
 
     def __init__(self, user_header_line_list: list[str] | None = None, stdlib_line_list: list[str] | None = None) -> None:
-        # B35 fixed: the defaults were two shared mutable lists; each instance now gets
-        # its own. A list passed in is still stored by reference.
         self.user_header_line_list: list[str] = [] if user_header_line_list is None else user_header_line_list
         self.stdlib_line_list: list[str] = [] if stdlib_line_list is None else stdlib_line_list

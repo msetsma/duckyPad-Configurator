@@ -14,7 +14,6 @@ from compiler.compiler_harness import save_compile_one
 import dsvm_common
 
 
-# Printable ASCII without space and without upper case (parse_combo lowers each word first).
 COMBO_CHARS = frozenset(chr(code) for code in range(0x21, 0x7F)) - frozenset(string.ascii_uppercase)
 
 
@@ -33,8 +32,6 @@ def test_combo_with_each_char_compiles(char: str) -> None:
 
 
 def test_combo_with_exclamation_mark_presses_it() -> None:
-    # B60 (fixed): on a key combo line '!' is a key, not the 'not' operator.
-    # KEYDOWN CTRL, KEYDOWN '!' (0x21), KEYUP '!', KEYUP CTRL, HALT.
     outcome = save_compile_one('CTRL !\n', [])
     assert outcome['is_success'] is True
     assert outcome['dsb_hex'] == 'ff0200010102410121014101210142010102420b'
@@ -47,17 +44,14 @@ def test_combo_with_exclamation_mark_in_a_longer_word_still_fails() -> None:
 
 
 def test_exclamation_mark_outside_combos_is_still_not() -> None:
-    # The operator rewrite is unchanged on every other line.
     negated = save_compile_one('VAR a = 0\nIF !a THEN\nSTRING x\nEND_IF\n', [])
     spelled = save_compile_one('VAR a = 0\nIF not a THEN\nSTRING x\nEND_IF\n', [])
     assert negated['is_success'] is True
     assert negated == spelled
 
 
-# B61: locked as is (docs/tech-debt.md).
+# B61
 def test_combo_upper_case_letter_is_checked_lowered_but_sent_as_typed() -> None:
-    # B61: suspected bug, locked as current behaviour (firmware-compat check needed before a fix).
-    # parse_combo lowers a word only for the whitelist check; KEYDOWN gets 'S' (0x53), not 's'.
     upper = save_compile_one('CTRL S\n', [])
     assert upper['is_success'] is True
     assert upper != save_compile_one('CTRL s\n', [])
