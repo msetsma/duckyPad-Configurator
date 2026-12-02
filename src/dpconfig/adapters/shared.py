@@ -108,19 +108,19 @@ def unzip_to_own_directory(zip_file_path, output_dir_path):
     with zipfile.ZipFile(zip_file_path, 'r') as zip_ref:
         infos = zip_ref.infolist()
         if len(infos) > MAX_FILE_COUNT:
-            raise Exception("Too many files in zip archive")
+            raise ValueError('Too many files in zip archive')
 
         total_uncompressed_size = sum(info.file_size for info in infos)
         if total_uncompressed_size > MAX_TOTAL_UNCOMPRESSED_SIZE:
-            raise Exception("Uncompressed size too large")
+            raise ValueError('Uncompressed size too large')
 
         for info in infos:
             if info.file_size > MAX_FILE_SIZE:
-                raise Exception(f"File {info.filename} is too large")
+                raise ValueError(f'File {info.filename} is too large')
 
             extracted_path = os.path.join(output_dir_path, info.filename)
             if not is_safe_path(output_dir_path, extracted_path):
-                raise Exception(f"Unsafe file path detected: {info.filename}")
+                raise ValueError(f'Unsafe file path detected: {info.filename}')
 
             zip_ref.extract(info, output_dir_path)
 
