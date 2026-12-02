@@ -18,8 +18,6 @@ from typing import IO
 __all__ = ['TEXT_ENCODING', 'legacy_encoding', 'open_text_reader', 'open_text_writer', 'read_text', 'write_text']
 
 TEXT_ENCODING = 'utf-8'
-# What older builds wrote on a Windows machine whose locale encoding is UTF-8 is
-# still UTF-8, so the usual Windows ANSI code page is the next best guess.
 _LEGACY_FALLBACK = 'cp1252'
 
 
@@ -39,7 +37,6 @@ def _decode(data: bytes) -> str:
     try:
         return data.decode(TEXT_ENCODING)
     except UnicodeDecodeError:
-        # Raises UnicodeDecodeError (a ValueError) when the legacy codec fails too.
         return data.decode(legacy_encoding())
 
 

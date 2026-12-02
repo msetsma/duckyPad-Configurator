@@ -123,7 +123,6 @@ def test_b68_nameless_key_with_other_lines_writes_no_z_line() -> None:
         (KeyConfig(number=3, name_line2='foo'), 'x3 foo\n'),
         (KeyConfig(number=3, allow_abort=True), 'ab 3\n'),
         (KeyConfig(number=3, dont_repeat=True), 'dr 3\n'),
-        # The colour line comes later (format_color_line), so this key writes no line here.
         (KeyConfig(number=3, color=(9, 9, 9)), ''),
     ],
 )

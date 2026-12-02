@@ -69,7 +69,6 @@ def test_no_keys_builds_no_imports(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_shared_imports_give_the_same_bytes_as_per_key_imports() -> None:
-    # B2: one shared import dict must compile exactly like a fresh one per key.
     together = [_profile('A'), _profile('B')]
     compile_service.compile_all_scripts(together, make_setting())
     alone = [_profile('A'), _profile('B')]
@@ -96,8 +95,6 @@ def test_compile_key_uses_a_prebuilt_import_dict(monkeypatch: pytest.MonkeyPatch
 
 
 def test_import_build_failure_still_names_the_first_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    # The import dict is built when the first key compiles, so a failure there
-    # keeps the dialog text that names that key.
     def broken(import_str_dict: dict[str, list[str]]) -> dict[str, list[object]]:
         raise ValueError(f'bad header {sorted(import_str_dict)}')
 

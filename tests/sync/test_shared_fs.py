@@ -25,7 +25,7 @@ def test_delete_path_file_dir_and_missing(tmp_path: Path) -> None:
     (tmp_path / 'f.txt').write_bytes(b'x')
     shared.delete_path(tmp_path / 'd')
     shared.delete_path(str(tmp_path / 'f.txt'))
-    shared.delete_path(tmp_path / 'missing')  # silently does nothing
+    shared.delete_path(tmp_path / 'missing')
     assert list(tmp_path.iterdir()) == []
 
 
@@ -46,10 +46,10 @@ def test_reset_directory_creates_missing_parents(tmp_path: Path) -> None:
 
 def test_get_profile_dir(tmp_path: Path) -> None:
     assert shared.get_profile_dir(str(tmp_path / 'missing')) is None
-    (tmp_path / 'profile_file.txt').write_bytes(b'')  # files never match
+    (tmp_path / 'profile_file.txt').write_bytes(b'')
     (tmp_path / 'other').mkdir()
     assert shared.get_profile_dir(str(tmp_path)) is None
-    (tmp_path / 'profileX').mkdir()  # prefix is 'profile', no underscore needed
+    (tmp_path / 'profileX').mkdir()
     assert shared.get_profile_dir(str(tmp_path)) == str(tmp_path / 'profileX')
 
 
@@ -59,7 +59,6 @@ def test_get_profile_dir_on_file_returns_none(tmp_path: Path) -> None:
 
 
 def test_zip_limits_constants() -> None:
-    # B39 fixed: the comment next to MAX_TOTAL_UNCOMPRESSED_SIZE now says 10 MiB, like the value.
     assert (shared.MAX_TOTAL_UNCOMPRESSED_SIZE, shared.MAX_FILE_COUNT, shared.MAX_FILE_SIZE) == (10 * MIB, 256, MIB)
 
 
@@ -72,7 +71,6 @@ def test_zip_directory_entries_golden(tmp_path: Path) -> None:
             {'name': i.filename, 'size': i.file_size, 'deflated': i.compress_type == zipfile.ZIP_DEFLATED}
             for i in infos
         ]
-    # Entries sit under the source folder's own name; no folder entries are written.
     assert_golden('zip/zip_directory_entries', entries)
 
 
@@ -89,7 +87,7 @@ def test_zip_unzip_round_trip_is_byte_exact(tmp_path: Path) -> None:
     out_zip = tmp_path / 'p.zip'
     shared.zip_directory(str(SAMPLE_TREE), str(out_zip))
     out_dir = tmp_path / 'temp_dir'
-    (out_dir / 'stale').mkdir(parents=True)  # wiped by reset_directory first
+    (out_dir / 'stale').mkdir(parents=True)
     shared.unzip_to_own_directory(str(out_zip), str(out_dir))
     assert sorted(p.name for p in out_dir.iterdir()) == ['backup']
     assert snapshot_tree(out_dir / 'backup') == snapshot_tree(SAMPLE_TREE)
@@ -117,7 +115,7 @@ def test_unzip_rejects(entries: dict[str, bytes], message: str, tmp_path: Path) 
     out_dir = tmp_path / 'temp_dir'
     with pytest.raises(Exception, match=message) as info:
         shared.unzip_to_own_directory(str(tmp_path / 'bad.zip'), str(out_dir))
-    assert type(info.value) is Exception  # plain Exception, no domain error type
+    assert type(info.value) is Exception
     assert not (tmp_path / 'evil.txt').exists()
 
 

@@ -39,19 +39,16 @@ def _error_text(profile: duck_objs.dp_profile, header: tuple[str, ...] = ()) -> 
 
 
 def test_b63_unknown_symbol_names_the_line() -> None:
-    # B63 (fixed): the compiler raised ValueError('Unknown symbol "a"'); Save showed it with no line.
     text = _error_text(_profile('STRING ok\na\n'))
     assert text == PREFIX + 'Line 2: a\nUnknown symbol "a"'
 
 
 def test_b21_failed_result_names_the_line_and_message() -> None:
-    # B21 (fixed): a result with is_success=False showed only "Compile failed".
     text = _error_text(_profile('STRING ok\nIF 1\nSTRING a\n'))
     assert text == PREFIX + 'Line 2: IF 1\nMissing END_IF'
 
 
 def test_line_number_ignores_the_prepended_flag_lines() -> None:
-    # The `ab` / `dr` flag lines Save prepends do not count: the line is the one the editor shows.
     text = _error_text(_profile('STRING ok\nx = 1\n', allow_abort=True, dont_repeat=True))
     assert text == PREFIX + 'Line 2: x = 1\nUnknown symbol "x"'
 
@@ -62,7 +59,6 @@ def test_release_script_error_says_release() -> None:
 
 
 def test_error_in_the_user_header_names_the_import_line() -> None:
-    # B53: a broken header fails the compile on an import (negative) line.
     text = _error_text(_profile('USE_UH\nSTRING x\n'), header=('IF 1',))
     assert text == PREFIX + 'USE_UH line 1\nMissing END_IF'
 
@@ -74,7 +70,6 @@ def test_error_inside_an_imported_function_names_the_import_line() -> None:
 
 
 def test_error_without_a_line_shows_the_message_only() -> None:
-    # A NUL byte fails before any line is known (line 0).
     text = _error_text(_profile('VAR $x = 1\x00'))
     assert text == PREFIX + 'source code string cannot contain null bytes'
 
@@ -87,14 +82,12 @@ def test_compile_save_listing_returns_a_raised_error_as_a_result() -> None:
 
 
 def test_too_many_globals_has_no_line() -> None:
-    # A whole-program error: the last walked line is not the culprit, so no line is named.
     script = ''.join(f'VAR $v{n} = {n}\n' for n in range(600)) + 'STRING end\n'
     text = _error_text(_profile(script))
     assert text == PREFIX + 'Too many user-declared global variables'
 
 
 def test_bin_size_too_large_has_no_line() -> None:
-    # Distinct strings: the compiler stores each unique string once.
     script = ''.join(f'STRING {n:04d}{"x" * 200}\n' for n in range(300)) + 'DELAY 10\n'
     text = _error_text(_profile(script))
     assert text.startswith(PREFIX + 'Bin size too large!\nThis: ')

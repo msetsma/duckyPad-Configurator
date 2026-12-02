@@ -58,19 +58,15 @@ def _delete_selection(widget: Text) -> None:
     widget.delete('sel.first', 'sel.last')
 
 
-# The menu in order; ``None`` is a separator.
 RIGHT_CLICK_MENU: tuple[MenuEntry | None, ...] = (
-    # --- Standard Clipboard ---
     MenuEntry('Cut', _send('<<Cut>>'), Needs.SELECTION),
     MenuEntry('Copy', _send('<<Copy>>'), Needs.SELECTION),
     MenuEntry('Paste', _send('<<Paste>>'), Needs.CLIPBOARD),
     MenuEntry('Delete', _delete_selection, Needs.SELECTION),
     None,
-    # --- Undo / Redo ---
     MenuEntry('Undo', _send('<<Undo>>')),
     MenuEntry('Redo', _send('<<Redo>>')),
     None,
-    # --- Selection ---
     MenuEntry('Select All', _send('<<SelectAll>>')),
 )
 

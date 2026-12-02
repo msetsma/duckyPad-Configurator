@@ -37,7 +37,6 @@ def _version_constant() -> str:
 
 
 def _changelog() -> str:
-    # The changelog is the first bare string statement (it follows the imports).
     for node in ast.parse(_source()).body:
         if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
             return node.value.value

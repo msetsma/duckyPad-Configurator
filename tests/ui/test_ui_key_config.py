@@ -32,7 +32,6 @@ from ui_key_config import (
 
 pytestmark = pytest.mark.gui
 
-# (class, text, (x, y, width, height)) per child; '' where the place option is not set.
 Child = tuple[str, str, tuple[str, str, str, str]]
 CHILDREN: dict[float, list[Child]] = {
     1.0: [
@@ -54,7 +53,6 @@ CHILDREN: dict[float, list[Child]] = {
         ('Label', '', ('225', '85', '90', '30')),
     ],
 }
-# The Profiles frame's place and size, then the Key Config frame's place and size.
 FRAMES = {
     1.0: ((10, 50, 260, 473), (('280', '380'), ('300', '143'))),
     1.5: ((15, 75, 390, 709), (('420', '570'), ('450', '214'))),
@@ -114,9 +112,6 @@ def _suffix(name: str) -> int:
 
 def _toggles(key_config: KeyConfig) -> list[Any]:
     return [key_config.custom_color, key_config.allow_abort, key_config.dont_repeat]
-
-
-# ---------------------------------------------------------------- order, places, options
 
 
 @pytest.mark.parametrize('scale', [1.0, 1.5])
@@ -188,9 +183,6 @@ def test_constants_are_the_old_limit_texts() -> None:
     assert KEY_NAME_LIMIT_DP20 == 'Key Name:\n7 Letters/1 Line'
 
 
-# ---------------------------------------------------------------- variable and Checkbutton names
-
-
 def test_variables_and_checkbuttons_are_named_in_the_old_order(tk_root: tkinter.Tk) -> None:
     toggles = _toggles(_build(tk_root))
     numbers = [_suffix(str(toggle.var)) for toggle in toggles]
@@ -214,9 +206,6 @@ def test_variables_live_while_the_record_is_held(tk_root: tkinter.Tk) -> None:
     gc.collect()
     for toggle in _toggles(key_config):
         assert tk_root.tk.call('info', 'exists', str(toggle.var)) == 1
-
-
-# ---------------------------------------------------------------- callbacks
 
 
 def test_button_and_boxes_call_their_callbacks(tk_root: tkinter.Tk) -> None:
@@ -255,9 +244,6 @@ def test_an_edit_fires_name_modified(tk_root: tkinter.Tk) -> None:
     assert calls.names == ['name_modified']
 
 
-# ---------------------------------------------------------------- adapters
-
-
 def test_view_reads_the_name_box(tk_root: tkinter.Tk) -> None:
     key_config = _build(tk_root)
     view = TkKeyConfigView(key_config)
@@ -271,7 +257,6 @@ def test_view_reads_the_boxes(tk_root: tkinter.Tk) -> None:
     key_config = _build(tk_root)
     view = TkKeyConfigView(key_config)
     assert (view.custom_color_checked(), view.allow_abort_value(), view.dont_repeat_value()) == (False, 0, 0)
-    # Distinct patterns, so a reader that reads another box fails.
     for pattern in [(1, 0, 1), (0, 1, 0)]:
         for toggle, value in zip(_toggles(key_config), pattern, strict=True):
             toggle.var.set(value)

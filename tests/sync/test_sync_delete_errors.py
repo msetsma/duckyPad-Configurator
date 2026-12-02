@@ -54,7 +54,6 @@ def test_failed_file_delete_raises_and_stops_the_sync(tmp_path: Path, monkeypatc
     assert str(caught.value).startswith(f'Could not delete {device / "locked.txt"}')
     assert 'Access is denied' in str(caught.value)
     assert isinstance(caught.value.__cause__, PermissionError)
-    # The failed file stays; the op after it never ran.
     assert sorted(p.name for p in device.iterdir()) == ['later.txt', 'locked.txt']
 
 
@@ -69,7 +68,6 @@ def test_failed_folder_delete_removes_the_rest_then_raises(tmp_path: Path, monke
         sync_exec.apply_ops_msc([_op('rmdir', device, 'profile_Old')])
     assert str(caught.value).startswith(f'Could not delete {folder}')
     assert 'Access is denied' in str(caught.value)
-    # Every other file went, as before; the locked one and its folder stay.
     assert [p.name for p in folder.iterdir()] == ['c']
 
 

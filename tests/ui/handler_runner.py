@@ -84,20 +84,13 @@ __all__ = ['FLOW_SOURCE', 'GRID_FLOW_SOURCE', 'KEY_FLOW_SOURCE', 'SCRIPT_FLOW_SO
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / 'src'
 GUI_SOURCE = SRC / 'duckypad_config.py'
-# Step 7.9b: the profile-list handlers' bodies run here; their names are logged with a prefix.
 FLOW_SOURCE = SRC / 'profile_list_flow.py'
-# Step 7.9c: the same for the script editor's handlers.
 SCRIPT_FLOW_SOURCE = SRC / 'script_editor_flow.py'
-# Step 7.9d: the same for the Key Config handlers.
 KEY_FLOW_SOURCE = SRC / 'key_config_flow.py'
-# Step 7.9e: the same for the key grid and the refreshes that span the frames.
 GRID_FLOW_SOURCE = SRC / 'key_grid_flow.py'
 TREES = REPO / 'tests' / 'fixtures' / 'profile' / 'trees'
 WINDOW_POSITION_ENV = 'DUCKYPAD_TEST_WINDOW_POS'
 CLOCK_START = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
-
-
-# ---------------------------------------------------------------- build
 
 
 def _require_sandbox() -> None:
@@ -213,9 +206,6 @@ def _dump_dp20_fixture(hid_path: object, dump_path: str, backup_path: str, progr
     return True
 
 
-# ---------------------------------------------------------------- readers
-
-
 def _device(g: Namespace) -> Observed:
     device = state_of(g).device
     device_names = {device.dp20: 'dp20', device.dp24: 'dp24', device.unknown: 'unknown'}
@@ -264,9 +254,6 @@ def _info(g: Namespace, model: str) -> dict[str, object]:
     }
 
 
-# ---------------------------------------------------------------- steps: startup and Connect
-
-
 def step_startup(ctx: Context) -> Observed:
     state = state_of(ctx.g)
     return {**_loaded(ctx.g), 'stdlib_loaded': bool(state.settings.stdlib_line_list), 'ui': ui_state(ctx.g)}
@@ -308,7 +295,6 @@ def step_connect_local_folder(ctx: Context) -> Observed:
     ctx.dialogs.answer('askdirectory', str(TREES / 'dp20_typical'))
     ctx.dialogs.answer('askyesno', False, False)
     dialog_args = _click_connect(ctx)
-    # Step 7.9e: the GUI no longer rebinds the limit label and texts; read them from KEY_CONFIG and ui_key_config.
     limit_text = app_of(ctx.g).key_config.limit_label.cget('text')
     return {
         **_loaded(ctx.g),
@@ -375,9 +361,6 @@ def step_connect_dp20_dump_fails(ctx: Context) -> Observed:
     return observed
 
 
-# ---------------------------------------------------------------- steps: header, export, import
-
-
 def step_export(ctx: Context) -> Observed:
     g = ctx.g
     out = ctx.work / 'export'
@@ -425,9 +408,6 @@ def step_import(ctx: Context) -> Observed:
     }
 
 
-# ---------------------------------------------------------------- steps: Save to a local folder
-
-
 def step_save_local(ctx: Context) -> Observed:
     """Load a copy of ``skipped_items`` as a local Pro folder, duplicate its profile, Save."""
     g = ctx.g
@@ -451,7 +431,6 @@ def step_save_declined_delete(ctx: Context) -> Observed:
     ctx.dialogs.answer('askyesno', False)
     first = len(ctx.dialogs.calls)
     _save(ctx)
-    # Step 7.7: the delete question's options, as ``TkDialogs.askyesno_warning`` passes them.
     options = [
         {key: value for key, value in kwargs.items() if key not in {'title', 'message'}}
         for _, _, kwargs in ctx.dialogs.calls[first:]
@@ -478,9 +457,6 @@ def _card_files(card: Path) -> Observed:
         'card_has_main': (card / 'profile_Main').is_dir(),
         'skipped_kept': all((card / name).exists() for name in ('profile_Extra', 'dpkm_Custom.txt', 'key9.txt')),
     }
-
-
-# ---------------------------------------------------------------- steps: timer
 
 
 def step_repeat_func(ctx: Context) -> Observed:
@@ -535,9 +511,6 @@ STEPS: tuple[tuple[str, Step], ...] = (
     ('save_confirmed_delete', step_save_confirmed_delete),
     ('repeat_func', step_repeat_func),
 )
-
-
-# ---------------------------------------------------------------- run
 
 
 @dataclass(frozen=True)

@@ -271,12 +271,9 @@ APP_STATE = AppState(
     settings=duck_objs.dp_global_settings(),
     profiles=[],
     root_path='',
-    # B4: what the last load left out on disk, and whether Save has told the user yet.
     skipped_on_load=load_notice.SkippedOnLoad(),
 )
 
-# Step 7.10: the main window, held once start_gui (main() and the UI test runners) has built it.
-# Empty at import: the handlers below read the widgets through WINDOW.app when they run.
 WINDOW = ui_app.AppSlot()
 
 WELCOME_LINES = (
@@ -296,7 +293,7 @@ def prepare_app_data() -> None:
 def load_stdlib() -> None:
     """The stdlib file, its startup fetch (a network call) and its lines in ``APP_STATE`` (step 7.10: was import time)."""
     ds_stdlib.ensure_dpds_stdlib(ext_lib_path)
-    # B20: the automatic fetch gives up after 5 s; "Fetch Latest" keeps 30 s.
+    # B20
     ds_stdlib.fetch_update(ext_lib_path, timeout_s=ds_stdlib.STARTUP_FETCH_TIMEOUT_S)
     APP_STATE.settings.stdlib_line_list = ds_stdlib.get_latest_stdlib_lines(ext_lib_path)
 
@@ -337,10 +334,6 @@ def show_device_progress(text: str) -> None:
     app = WINDOW.app
     ui_print(text, app.root, app.dashboard.status)
 
-# select_root_folder's guard around selecting and showing the first profile (connect_flow;
-# `except Exception` until step 7.6). TclError: a Tk widget call failed. LookupError, TypeError,
-# ValueError: a profile or key the display code indexes or formats (rgb_to_hex) does not fit.
-# Any other error is a bug and propagates.
 CONNECT_GRID_ERRORS = (TclError, LookupError, TypeError, ValueError)
 
 
@@ -598,7 +591,6 @@ def kd_color_checkbox_click() -> None:
     """The "Custom Key-down Color" box: ``profile_list_flow.set_kd_color_enabled``."""
     profile_list_flow.set_kd_color_enabled(APP_STATE, profile_list_ports())
 
-# ------------- Folder select -------------
 def update_header_button_color(btn_widget: Button, setting_obj: duck_objs.dp_global_settings) -> None:
     """Mark the "Edit Headers" button when the user header has content (``repeat_func`` and the editor's close)."""
     ui_header_editor.color_header_button(btn_widget, setting_obj.user_header_line_list, WINDOW.app.theme, sys.platform)
@@ -620,8 +612,6 @@ def edit_header_button_click(global_setting_obj: duck_objs.dp_global_settings) -
     ui_header_editor.open_header_editor(app.root, global_setting_obj, header_editor_deps())
     update_header_button_color(app.dashboard.edit_header_button, global_setting_obj)
 
-# ------------- Key grid: encoders and Onboard Switches -------------
-# Step 7.9e: built by ui_key_grid; the handlers are one-line wrappers over key_grid_flow.
 def hide_relf() -> None:
     """A 2020: the "None on this duckyPad" frames instead of the encoder and expansion ones, its 15 slots (B13)."""
     key_grid = WINDOW.app.key_grid
@@ -662,8 +652,6 @@ def exp_page_minus_button_click() -> None:
     """The - button: ``key_grid_flow.previous_page``."""
     key_grid_flow.previous_page(APP_STATE, key_grid_ports())
 
-# ------------- Key Config frame -------------
-# Step 7.9d: built by ui_key_config; the handlers are one-line wrappers over key_config_flow.
 def click_selected_key() -> None:
     """Click the selected key again (``key_config_flow``'s ``reselect_key``): redraws Key Config and Scripts."""
     key_button_click(selected_key_button())
@@ -698,7 +686,6 @@ def selected_key_button() -> Label:
     """The slot widget of the selected key; callers check ``app_state.has_selected_key`` first (key_config_flow's guard)."""
     key = APP_STATE.selected_key
     if key is None:
-        # Before step 7.5b, key_button_list[None] raised TypeError here.
         raise TypeError('no key is selected')
     return WINDOW.app.key_grid.slots[key]
 
@@ -719,8 +706,6 @@ def dont_repeat_click() -> None:
     """The "Disable Auto-Repeat" box: ``key_config_flow.set_dont_repeat``."""
     key_config_flow.set_dont_repeat(APP_STATE, key_config_ports())
 
-# ------------- Scripts frame -------------
-# Step 7.9c: built by ui_script_editor; the handlers are one-line wrappers over script_editor_flow.
 def script_textbox_modified() -> None:
     """The script box changed: ``script_editor_flow.store_edit``."""
     script_editor_flow.store_edit(APP_STATE, script_editor_ports())
@@ -743,7 +728,6 @@ def check_syntax(*, force: bool = False) -> None:
     """The live syntax check (``repeat_func``, a key click, the header window): ``script_editor_flow.check_syntax``."""
     script_editor_flow.check_syntax(APP_STATE, script_editor_ports(), force=force)
 
-# ------------- Footer, Import and Export -------------
 def show_app_update(label: Label, default_color: str) -> None:
     """The startup app-update check (a network call) and its label; ``build_footer`` calls it once, mid-build."""
     update_stats = check_update.get_pc_app_update_status(THIS_VERSION_NUMBER)
@@ -772,9 +756,7 @@ def export_profile_click() -> None:
     names = [cast('str', x.name) for x in APP_STATE.profiles]
     ui_dialogs.pick_profiles_to_export(WINDOW.app.root, names, UI_SCALE, ask_export_dir, export_profiles)
 
-# ------------- What the frames call -------------
-# Each record carries the GUI's same-named functions, so Tk's registered command names (and the
-# UI snapshots) stay. The Edit Headers command stays a lambda: the snapshots record its name, '<lambda>'.
+# B74
 DASHBOARD_CALLBACKS = ui_dashboard.DashboardCallbacks(
     connect=connect_button_click,
     save=save_click,
@@ -827,8 +809,6 @@ RESOURCE_LINKS = {
 }
 TRANSFER_CALLBACKS = ui_profiles.TransferCallbacks(import_profiles=import_profile_click, export_profiles=export_profile_click)
 
-# ------------- Startup --------------------
-
 def app_callbacks(theme: Theme) -> ui_app.AppCallbacks:
     """Every frame's callbacks; the update check draws its label with ``theme``'s default button colour."""
     return ui_app.AppCallbacks(
@@ -851,14 +831,13 @@ def start_gui() -> ui_app.App:
     expansion module 1 and one ``root.update()``. ``main`` calls it, and so do the UI
     test runners.
     """
-    # darkdetect.isDark() can return None (no dark-mode support), which means light.
+    # darkdetect.isDark() returns None when the OS has no dark mode.
     theme = Theme.detect(is_dark=bool(darkdetect.isDark()), platform=sys.platform)
     prepare_app_data()
     load_stdlib()
     spec = ui_app.WindowSpec(version=THIS_VERSION_NUMBER, scale=UI_SCALE, theme=theme)
     app = ui_app.build_app(Tk, spec, app_callbacks(theme))
     WINDOW.fill(app)
-    # Module 1 (the old exp_page_update()); the flow's page buttons and profile pick call show_page themselves.
     key_grid_flow.show_page(APP_STATE, key_grid_ports())
     app.root.update()
     return app
@@ -877,6 +856,5 @@ def main() -> None:
     root.after(500, repeat_func)
     root.mainloop()
 
-# Step 7.10: importing this module builds nothing and opens no window; running it as a program does.
 if __name__ == '__main__':
     main()

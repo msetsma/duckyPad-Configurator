@@ -39,10 +39,8 @@ if THIS_VERSION is None:
     print('could not find version number!')
     exit()
 
-# --noconsole
 clean(additional='duckypad*.zip')
 
-# Using --collect-all=certifi to automatically grab all certs and modules
 PyInstaller.__main__.run([
     'duckypad_config.py',
     '--icon=_icon.ico',

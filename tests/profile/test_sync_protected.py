@@ -101,7 +101,6 @@ def test_folder_holding_a_protected_file_is_emptied_around_it(tmp_path: Path) ->
         'profile_Gone/state.sps',
         'profile_Gone/sub',
     }
-    # state.sps is deleted once, not again by the state.sps phase.
     assert len(plan) == len({tuple(sorted(op.items())) for op in plan})
     sync_exec.apply_ops_msc(sync_plan.get_file_sync_ops(str(paths.device), str(paths.backup), protected))
     left = sorted(
@@ -131,16 +130,12 @@ def test_writes_into_a_protected_folder_keep_its_other_files(tmp_path: Path) -> 
     }
     paths = _pair(tmp_path, device, backup)
     plan = _plan(paths, frozenset({'profile_B'}))
-    # Nothing is deleted: the changed profile_info.txt is copied over (B10), nothing inside profile_B goes.
     assert _deleted(plan) == set()
     assert sorted((op['action'], op['local_dir'], op['source_path']) for op in plan) == [
         ('cpf', '', 'profile_info.txt'),
         ('cpf', 'profile_B', 'config.txt'),
         ('cpf', 'profile_B', 'key1.txt'),
     ]
-
-
-# ---------------------------------------------------------------- end to end
 
 
 def _load_save(tmp_path: Path, tree: str) -> tuple[CasePaths, frozenset[str]]:
@@ -162,7 +157,6 @@ def test_e2e_plan_never_deletes_protected(tree: str, tmp_path: Path) -> None:
     paths, protected = _load_save(tmp_path, tree)
     assert protected
     unprotected = _deleted(_plan(paths))
-    # Before the fix the sync deleted protected paths in every one of these trees.
     assert unprotected & protected
     plan = _plan(paths, protected)
     assert not any(sync_plan.is_protected(path, protected) for path in _deleted(plan))
@@ -178,7 +172,6 @@ def test_e2e_msc_and_local_sync_keep_protected(tree: str, connection: str, tmp_p
     dp.connection_type = getattr(dp, connection)
     file_sync.duckypad_file_sync(str(paths.device), str(paths.backup), dp, protected=protected)
     assert _protected_snapshot(paths.device, protected) == before
-    # The model's files were written: the device loads back to the backup's model.
     device_model = model_snapshot(*_reload(paths.device), paths.device)
     backup_model = model_snapshot(*_reload(paths.backup), paths.backup)
     assert device_model == backup_model
@@ -216,8 +209,6 @@ def test_refresh_hid_mirror_without_protected_is_a_copy(tmp_path: Path) -> None:
     file_sync.refresh_hid_mirror(str(mirror), str(backup))
     assert snapshot_tree(mirror) == snapshot_tree(backup)
 
-
-# ---------------------------------------------------------------- released after a save
 
 ORPHAN_DEVICE = {
     **BASE,

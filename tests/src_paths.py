@@ -14,7 +14,6 @@ __all__ = ['REPO', 'SRC', 'SrcPathError', 'app_modules', 'module_name', 'module_
 
 REPO = Path(__file__).resolve().parents[1]
 SRC = REPO / 'src'
-# Top-level files that are not app code: the vendored compiler and the build scripts.
 _NOT_APP_PREFIXES = ('dsvm_', '_')
 _SKIPPED_DIRS = frozenset({'__pycache__', '.venv', 'build', 'dist'})
 

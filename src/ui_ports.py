@@ -61,7 +61,6 @@ __all__ = [
     'UpdateLabelView',
 ]
 
-# One entry of ``hid_op.scan_duckypads()``: ``dp_model``, ``fw_version``, ``serial``, ``hid_path``, ``hid_msg``.
 DeviceInfo = Mapping[str, Any]
 
 

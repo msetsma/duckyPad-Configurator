@@ -23,10 +23,8 @@ from ui_widgets import RIGHT_CLICK_SEQUENCES
 
 pytestmark = pytest.mark.gui
 
-# A theme whose colours differ from Tk's defaults, so each one shows.
 THEME = Theme(link='blue', ok='green', text='purple', default_button_color='grey', monospace_font=('Courier', 10))
 
-# (class, name, text, (x, y, width, height)) per child; '' where the place option is not set.
 Child = tuple[str, str, str, tuple[str, str, str, str]]
 CHILDREN: dict[float, list[Child]] = {
     1.0: [
@@ -81,9 +79,6 @@ def _spot(widget: tkinter.Misc) -> tuple[str, str, str, str]:
 
 def _text(widget: tkinter.Misc) -> str:
     return '' if widget.winfo_class() == 'Text' else str(widget.cget('text'))
-
-
-# ---------------------------------------------------------------- order, places, options
 
 
 @pytest.mark.parametrize('scale', [1.0, 1.5])
@@ -144,9 +139,6 @@ def test_root_updates_four_times_in_the_old_places(tk_root: tkinter.Tk, monkeypa
     assert seen == [(1, '', False), (2, 'place', False), (4, 'place', True), (5, 'place', True)]
 
 
-# ---------------------------------------------------------------- the tabs' variable
-
-
 def test_both_tabs_write_the_variable_passed_in(tk_root: tkinter.Tk) -> None:
     tab = tkinter.IntVar(master=tk_root)
     editor = build_script_editor(tk_root, 1.0, THEME, tab, _callbacks(Calls()))
@@ -157,9 +149,6 @@ def test_both_tabs_write_the_variable_passed_in(tk_root: tkinter.Tk) -> None:
     assert tab.get() == 1
     editor.press_tab.invoke()
     assert tab.get() == 0
-
-
-# ---------------------------------------------------------------- callbacks
 
 
 def test_tabs_call_their_callbacks(tk_root: tkinter.Tk) -> None:
@@ -191,9 +180,6 @@ def test_an_edit_fires_modified(tk_root: tkinter.Tk) -> None:
     editor.textbox.insert('1.0', 'STRING a')
     tk_root.update()
     assert calls.names == ['modified']
-
-
-# ---------------------------------------------------------------- adapter
 
 
 def test_view_reads_the_tab(tk_root: tkinter.Tk) -> None:

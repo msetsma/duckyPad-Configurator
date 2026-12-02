@@ -42,15 +42,12 @@ class ConfirmGui(RecordingGui):
     questions: list[tuple[str, str]] = field(default_factory=list)
 
     def askyesno_warning(self, title: str, message: str) -> bool:
-        # A warning, and No as the default button: Enter must not delete profiles
-        # (the Tk adapter's options are pinned by tests/ui/test_app_state_handlers.py).
         self.calls.append('ask')
         self.questions.append((title, message))
         return self.answer
 
     def apply_sync(self, plan: file_sync.SyncPlan, device: object, progress: object) -> None:
         del device, progress
-        # The device backup is complete before the first device write.
         backup = Path(device_backup.device_backup_path(plan.model_root))
         assert {p.relative_to(backup).as_posix() for p in backup.rglob('*') if p.is_file()} == set(DEVICE_TREE)
         self.calls.append('sync')
@@ -99,7 +96,6 @@ def test_no_cancels_before_any_device_write(tmp_path: Path, connection: str) -> 
     assert title == profile_delete_confirm.CONFIRM_TITLE
     target = 'folder' if connection == 'local_dir' else 'duckyPad'
     assert text == profile_delete_confirm.confirm_delete_text(ProfileChanges(removed=('B',), added=()), target)
-    # The backup of the new state stays; the device tree is untouched.
     assert (tmp_path / 'backups' / 'b1' / 'profile_A' / 'key1.txt').exists()
     assert (tmp_path / 'device' / 'profile_B' / 'key1.txt').exists()
 
@@ -153,7 +149,6 @@ def test_failed_device_backup_aborts_before_any_device_write(
         del src, dst, follow_symlinks
         raise OSError(28, 'No space left on device')
 
-    # The disk fills up during the copy.
     monkeypatch.setattr(shutil, 'copy2', failing_copy)
     glue.save_click()
     target = 'folder' if connection == 'local_dir' else 'duckyPad'
@@ -162,7 +157,6 @@ def test_failed_device_backup_aborts_before_any_device_write(
     assert errors[0].startswith(f'error:Could not back up the {target} before saving')
     assert gui.calls == [BACKING_UP, errors[0], 'status:Save cancelled']
     assert _snapshot(tmp_path / 'device') == DEVICE_TREE
-    # The new backup of the edits stays.
     assert (tmp_path / 'backups' / 'b1' / 'profile_A' / 'key1.txt').read_bytes() == b'STRING new\n'
 
 
@@ -239,7 +233,6 @@ def test_missing_target_is_rebooted_into_msc_first(tmp_path: Path) -> None:
     reboots: list[object] = []
 
     def remount(info: object) -> str:
-        # The drive comes back at the same path with its old tree once the reboot is done.
         reboots.append(info)
         _write(device_root, DEVICE_TREE)
         return str(device_root)
@@ -290,7 +283,6 @@ def test_b18_drive_that_does_not_come_back_cancels_before_the_plan(tmp_path: Pat
     assert gui.titles[0] == ('error', 'Error')
     assert glue.state.root_path == old_root
     assert not (tmp_path / 'device').exists()
-    # The new backup of the edits stays in app data.
     assert (tmp_path / 'backups' / 'b1' / 'profile_A' / 'key1.txt').exists()
 
 
@@ -300,7 +292,7 @@ def test_b18_gone_folder_cancels_without_an_msc_reboot(tmp_path: Path, connectio
     gui = ConfirmGui(answer=True)
     glue = _prepare(tmp_path, gui, connection, {'profile_A/key1.txt': KEY})
     if connection == 'local_dir':
-        glue.state.device.info_dict = None  # a folder picked without a duckyPad
+        glue.state.device.info_dict = None
     shutil.rmtree(tmp_path / 'device')
     reboots: list[object] = []
     glue = glue.with_deps(msc_drive=reboots.append)

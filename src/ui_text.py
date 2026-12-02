@@ -28,12 +28,11 @@ __all__ = [
     'script_text_for',
 ]
 
-# Above this perceived brightness (ITU-R BT.601 weights) a key's text is black.
 DARK_TEXT_LUMA_THRESHOLD = 145
 CLICK_CURSOR = 'hand2'
-_UPDATE_LABEL_FG = 'black'  # B41: not themed
+_UPDATE_LABEL_FG = 'black'  # B41
 _UPDATE_AVAILABLE_BG = 'orange'
-# check_update.UpdateStatus values.
+# B89
 _NO_UPDATE = 0
 _UPDATE_AVAILABLE = 1
 

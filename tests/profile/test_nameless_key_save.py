@@ -71,6 +71,5 @@ def test_bare_z_line_key_saves_as_an_empty_z_line(tmp_path: Path) -> None:
     assert 'None' not in config_text
     assert config_text == 'z1 \nz2 Two\nBG_COLOR 84 22 180\n'
     assert second == first
-    # The key stays in the model with the empty name the firmware reads.
     assert key_at(reloaded[0], 0).name == ''
     assert key_at(reloaded[0], 0).script == SCRIPT

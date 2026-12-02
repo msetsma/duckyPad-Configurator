@@ -26,9 +26,6 @@ ROWS = (
 NAMES = ('Coding', 'Media', 'Gaming')
 
 
-# ---------------------------------------------------------------- the pickers, on Tk
-
-
 def _child(window: tkinter.Misc, kind: type[tkinter.Widget]) -> tkinter.Widget:
     return next(child for child in window.winfo_children() if isinstance(child, kind))
 
@@ -171,9 +168,6 @@ def test_b43_cancelled_folder_then_select_again_exports_duplicates(tk_root: tkin
     assert recorder.exports == [([1, 1], 'C:/out')]
 
 
-# ---------------------------------------------------------------- the MSC wait, without Tk
-
-
 @dataclass(frozen=True)
 class FakeMsc:
     """A drive that shows up at a given clock reading, and a log of every outside call in order."""
@@ -232,7 +226,6 @@ def test_already_mounted_drive_needs_no_reboot(capsys: pytest.CaptureFixture[str
     fake = FakeMsc(appears_at=None, already_mounted=True)
     assert msc_drive_path(INFO, fake.wait()) == 'E:\\'
     assert fake.calls == [('get_drive', LABEL)]
-    # B46 (GUI part): the old print, same text, through console_log.console.
     assert capsys.readouterr().out == f'disk label should be {LABEL}\n'
 
 
@@ -258,7 +251,6 @@ def test_gives_up_after_the_timeout_and_clears_the_status() -> None:
     fake = FakeMsc(appears_at=None)
     assert msc_drive_path(INFO, fake.wait(timeout_s=1, mountpoint='MYPAD')) is None
     statuses = [call[1] for call in fake.calls if call[0] == 'status']
-    # Elapsed 0, 0.5 and 1.0 are within the timeout; 1.5 is past it.
     assert statuses == [
         'duckyPad detected! Waiting for storage... 1',
         'duckyPad detected! Waiting for storage... 0',

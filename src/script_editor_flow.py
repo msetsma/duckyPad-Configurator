@@ -64,11 +64,10 @@ def store_edit(state: AppState, ports: ScriptEditorPorts) -> None:
     key = _selected_key(state, ports)
     if key is None:
         return
-    # More than one character, from the release script stored before this edit (as before).
+    # B85
     ports.view.mark_release_tab(has_script=len(key.script_on_release) > 1)
     current_text = ports.view.text().lstrip(' \t')
     if ports.view.on_release():
-        # B48: a blank release box (Tk always adds a "\n") stores "", not "\n".
         key.script_on_release = '' if is_blank_script(current_text) else current_text
     else:
         key.script = current_text
@@ -76,7 +75,7 @@ def store_edit(state: AppState, ports: ScriptEditorPorts) -> None:
 
 def show_press_script(state: AppState, ports: ScriptEditorPorts) -> None:
     """The On Press tab: show the key's press script (no notice, no syntax check)."""
-    key = _selected_key(state, ports)  # B67: no guard, see the module docstring
+    key = _selected_key(state, ports)  # B67
     if key is None:
         return
     ports.view.show_text(script_text_for(key, on_release=False))
@@ -84,7 +83,7 @@ def show_press_script(state: AppState, ports: ScriptEditorPorts) -> None:
 
 def show_release_script(state: AppState, ports: ScriptEditorPorts) -> None:
     """The On Release tab: the one-time notice, then show the key's release script."""
-    key = _selected_key(state, ports)  # B67: no guard, see the module docstring
+    key = _selected_key(state, ports)  # B67
     if key is None:
         return
     if state.notices.onrelease_shown is False:

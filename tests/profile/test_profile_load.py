@@ -31,7 +31,6 @@ import profile_store
 def test_loaded_model_matches_golden(tree: str, locale_name: str) -> None:
     root = TREES / tree
     profiles, setting = load_tree(root, TREE_SOURCES[tree], LOCALES[locale_name])
-    # The golden is recorded under the UTF-8 locale; the others only compare.
     check_golden(f'load/{tree}.json', model_snapshot(profiles, setting, root), writable=locale_name == 'utf8')
 
 

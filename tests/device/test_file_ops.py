@@ -26,8 +26,6 @@ def make_op(action: str, local_dir: str, source_path: str, source_parent: str = 
         ('', 'profile_info.txt', '/profile_info.txt'),
         ('profile_1', 'key1.txt', '/profile_1/key1.txt'),
         ('', '//profile_1', '/profile_1'),
-        # B47 (fixed in step 5): every backslash becomes '/' on every OS, so the
-        # device never sees one (Windows used to send '/profile_1\\key1.txt').
         ('', 'profile_new\\key1.txt', '/profile_new/key1.txt'),
         ('', '\\profile_1', '/profile_1'),
         ('profile_1', 'sub\\key1.txt', '/profile_1/sub/key1.txt'),
@@ -87,7 +85,6 @@ def test_do_hid_fileop_packets(hid_bus: FakeHidBus, action: str) -> None:
 
 @pytest.mark.parametrize('opcode', [14, 15, 16])
 def test_write_stops_at_the_first_error_reply(hid_bus: FakeHidBus, tmp_path: Path, opcode: int) -> None:
-    # B9 (fixed in step 5): an ERROR reply raises; nothing after it is sent.
     fw = FakeFirmware(model=20)
     fw.status_override[opcode] = 1
     dev = _open(hid_bus, fw)
@@ -102,7 +99,6 @@ def test_write_stops_at_the_first_error_reply(hid_bus: FakeHidBus, tmp_path: Pat
     ('action', 'verb'), [('rmf', 'deleting'), ('rmdir', 'deleting folder'), ('mkdir', 'creating folder')]
 )
 def test_folder_op_error_reply_raises(hid_bus: FakeHidBus, action: str, verb: str) -> None:
-    # The DeviceReplyError text (the dialog text) names the verb and the device path.
     fw = FakeFirmware(model=20)
     fw.status_override = {17: 1, 18: 1, 19: 1}
     dev = _open(hid_bus, fw)
@@ -111,7 +107,6 @@ def test_folder_op_error_reply_raises(hid_bus: FakeHidBus, action: str, verb: st
 
 
 def test_busy_replies_are_resent(hid_bus: FakeHidBus, tmp_path: Path) -> None:
-    # BUSY means the firmware did not run the command, so it is sent again.
     fw = FakeFirmware(model=20)
     fw.busy_replies = {14: 2, 15: 1}
     dev = _open(hid_bus, fw)

@@ -71,9 +71,6 @@ def test_save_everything_reports_a_failed_write(tmp_path: Path, monkeypatch: pyt
     assert (gui.errors, gui.events) == (['disk full'], ['Saving...', '<update>', 'Save FAILED!'])
 
 
-# ---------------------------------------------------------------- import
-
-
 def _zip(path: Path, members: dict[str, str]) -> Path:
     with zipfile.ZipFile(path, 'w') as zf:
         for name, text in members.items():
@@ -151,9 +148,6 @@ def test_b12_import_below_the_limit_appends(tmp_path: Path) -> None:
     save_flow.import_profile(state, make_save_run(tmp_path, gui, state).ports)
     assert len(state.profiles) == MAX_PROFILE_COUNT
     assert gui.errors == []
-
-
-# ---------------------------------------------------------------- Save's boundary
 
 
 def _saved(state: AppState, ports: SavePorts, path: str, device: object) -> bool:

@@ -57,15 +57,12 @@ THEME = Theme.detect(is_dark=False, platform=sys.platform)
 CALLBACK_NAMES = ('rotate', 'click', 'drag_start', 'drag_release', 'page_minus', 'page_plus', 'open_dpp')
 SLOT_SEQUENCES = ('<B1-Motion>', '<Button-1>', '<ButtonRelease-1>')
 Spot = tuple[str, str, str, str]
-# The Profiles frame's place and size at each scale (the grid sits right of it).
 LEFT = {1.0: (10, 50, 260, 473), 1.5: (15, 75, 390, 709)}
-# Per scale: the encoder frame's and Onboard Switches' place and size.
 FRAMES = {
     1.0: {'encoders': (('590', '50'), ('150', '205')), 'switches': (('280', '50'), ('300', '330'))},
     1.5: {'encoders': (('885', '75'), ('225', '307')), 'switches': (('420', '75'), ('450', '495'))},
 }
 ROTARY_CAPTIONS = ['RE1 -->', 'RE1 <--', 'RE1   ↓', 'RE2 -->', 'RE2 <--', 'RE2   ↓']
-# Per scale: each encoder slot's place, then its caption's (x, y).
 ROTARY = {
     1.0: [(('60', str(5 + 30 * row), '80', '25'), ('5', str(7 + 30 * row))) for row in range(6)],
     1.5: [(('90', str(7 + 45 * row), '120', '37'), ('7', str(10 + 45 * row))) for row in range(6)],
@@ -146,9 +143,6 @@ def _bound_name(widget: tkinter.Misc, sequence: str) -> str:
     return match.group(2)
 
 
-# ---------------------------------------------------------------- build_onboard
-
-
 @pytest.mark.parametrize('scale', [1.0, 1.5])
 def test_encoder_frames_in_order_at_their_places(tk_root: tkinter.Tk, scale: float) -> None:
     onboard = _onboard(tk_root, scale)
@@ -186,7 +180,7 @@ def test_switches_frame_in_order_at_its_place(tk_root: tkinter.Tk, scale: float)
 
 def test_root_children_in_creation_order(tk_root: tkinter.Tk) -> None:
     grid = _grid(tk_root)
-    children = tk_root.winfo_children()[1:]  # after the Profiles stand-in
+    children = tk_root.winfo_children()[1:]
     onboard = grid.onboard
     expansion = grid.expansion
     assert children == [
@@ -273,9 +267,6 @@ def test_check_slot_count_raises_on_a_short_list(tk_root: tkinter.Tk) -> None:
     check_slot_count(slots, SLOT_ORDER.grid)
     with pytest.raises(SlotCountError, match='has 19 slots, expected 20'):
         check_slot_count(slots[1:], SLOT_ORDER.grid)
-
-
-# ---------------------------------------------------------------- hint, expansion, join
 
 
 @pytest.mark.parametrize('scale', [1.0, 1.5])
@@ -396,9 +387,6 @@ def test_show_and_hide_expansion(tk_root: tkinter.Tk, scale: float) -> None:
     assert (_frame_spot(expansion.frame)[0], expansion.tease.winfo_manager()) == (place, '')
 
 
-# ---------------------------------------------------------------- TkKeyGridView
-
-
 def test_view_press_and_reset_relief(tk_root: tkinter.Tk) -> None:
     grid = _grid(tk_root)
     view = TkKeyGridView(grid)
@@ -414,7 +402,7 @@ def test_view_places_portrait_and_landscape(tk_root: tkinter.Tk) -> None:
     view.place_keys(landscape=False)
     assert (_spot(grid.slots[0]), _spot(grid.slots[19])) == (('12', '26', '60', '50'), ('228', '250', '60', '50'))
     assert all(slot.winfo_manager() == 'place' for slot in grid.slots[:20])
-    assert grid.slots[20].winfo_manager() == 'place'  # an encoder slot was placed at build
+    assert grid.slots[20].winfo_manager() == 'place'
     assert grid.slots[26].winfo_manager() == ''
 
 
@@ -499,9 +487,6 @@ def test_view_places_channel_anchors_from_the_goldens(tk_root: tkinter.Tk) -> No
     assert (_spot(grid.slots[36]), _spot(grid.slots[43])) == (('45', '28', '85', '25'), ('45', '217', '85', '25'))
 
 
-# ---------------------------------------------------------------- the other frames' adapters
-
-
 @dataclass(frozen=True)
 class Frames:
     """The Dashboard, Profiles (with Import and Export), Key Config and Scripts frames, and the key grid."""
@@ -578,7 +563,7 @@ def test_key_panel(tk_root: tkinter.Tk) -> None:
     assert (str(box.cget('state')), box.get('1.0', 'end-1c')) == ('normal', 'Ab')
     panel.disable_name()
     panel.clear_name()
-    assert (str(box.cget('state')), box.get('1.0', 'end-1c')) == ('disabled', 'Ab')  # a disabled box ignores delete
+    assert (str(box.cget('state')), box.get('1.0', 'end-1c')) == ('disabled', 'Ab')
     panel.enable_name()
     panel.clear_name()
     assert box.get('1.0', 'end-1c') == ''
@@ -607,7 +592,7 @@ def test_key_panel_options(tk_root: tkinter.Tk) -> None:
     key_config.custom_color.box.select()
     panel.clear_options()
     assert [str(box.cget('state')) for box in boxes] == ['disabled'] * 3
-    assert [_checked(box) for box in boxes] == [0, 1, 0]  # only Custom Key Color is unchecked
+    assert [_checked(box) for box in boxes] == [0, 1, 0]
 
 
 def test_script_panel(tk_root: tkinter.Tk) -> None:
@@ -668,11 +653,11 @@ def test_session_keeps_the_asymmetry(tk_root: tkinter.Tk) -> None:
     backup, header = frames.dashboard.backup_button, frames.dashboard.edit_header_button
     session.enable_controls()
     assert _states([*controls, *transfer, backup, header]) == ['normal'] * 17
-    assert str(name_box.cget('state')) == 'disabled'  # a load never enables the name box
+    assert str(name_box.cget('state')) == 'disabled'
     name_box.config(state='normal')
     session.disable_controls()
     assert _states([*controls, name_box]) == ['disabled'] * 14
-    assert _states([*transfer, backup, header]) == ['normal'] * 4  # a reset never disables Backups or Edit Headers
+    assert _states([*transfer, backup, header]) == ['normal'] * 4
     session.disable_transfer()
     assert _states(transfer) == ['disabled'] * 2
 

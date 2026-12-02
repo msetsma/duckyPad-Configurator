@@ -44,7 +44,6 @@ __all__ = [
     'build_key_config',
 ]
 
-# The key-name limit label's text: Pro portrait, Pro landscape, duckyPad 2020.
 KEY_NAME_LIMIT_PORTRAIT = 'Key Name:\n5 Letters/2 Lines'
 KEY_NAME_LIMIT_LANDSCAPE = 'Key Name:\n4 Letters/2 Lines'
 KEY_NAME_LIMIT_DP20 = 'Key Name:\n7 Letters/1 Line'

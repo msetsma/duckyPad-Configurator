@@ -37,10 +37,8 @@ def step_key_edits(ctx: Context) -> Observed:
     seen['last_rgb_after_pick'] = list(state_of(g).last_rgb)
     app_of(g).key_config.custom_color.box.invoke()
     seen['color_unchecked'] = key_at(g, 0, 0).color
-    # Re-checking applies the last picked colour; unchecking again leaves the key as it was.
     app_of(g).key_config.custom_color.box.invoke()
     seen['color_rechecked'] = key_at(g, 0, 0).color
-    # Clicking a key with its own colour makes that colour the last colour.
     state_of(g).last_rgb = (1, 1, 1)
     g['key_button_click'](key_button_list[0])
     seen['last_rgb_after_click'] = list(state_of(g).last_rgb)
@@ -69,11 +67,10 @@ def step_key_scripts(ctx: Context) -> Observed:
     g['check_syntax'](force=True)
     syntax_text = app_of(g).script_editor.status.cget('text')
     checked_listing = list(state_of(g).editor.last_listing)
-    # An unforced check of the listing just checked does nothing (the label keeps its text).
     app_of(g).script_editor.status.config(text='not rechecked')
     g['check_syntax']()
     skipped_same_listing = app_of(g).script_editor.status.cget('text') == 'not rechecked'
-    app_of(g).script_editor.press_tab.invoke()  # step 7.9c: nothing in the GUI reads on_press_rb any more
+    app_of(g).script_editor.press_tab.invoke()
     key = key_at(g, 0, 0)
     return {
         'edit_time_set': edited,
@@ -107,7 +104,6 @@ def step_script_box_events(ctx: Context) -> Observed:
         root.update()
         stored.append(key_at(g, 0, 0).script)
         flags.append(bool(script_box.edit_modified()))
-    # Put key 0 back as the later steps expect it (no further edit fires: the flag is clear).
     key_at(g, 0, 0).script = original
     return {'stored': stored, 'modified_flags': flags}
 
@@ -131,7 +127,6 @@ def step_key_name_events(ctx: Context) -> Observed:
         root.update()
         names.append([key.name, key.name_line2])
         flags.append(bool(name_box.edit_modified()))
-    # Put key 0 back as the later steps expect it (no further edit fires: the flag is clear).
     key.name, key.name_line2 = original
     return {'names': names, 'modified_flags': flags}
 
@@ -208,7 +203,6 @@ def step_expansion_paging(ctx: Context) -> Observed:
     pages: list[int] = []
     labels: list[str] = []
     seen: Observed = {'selected_before': state_of(g).selected_key, 'pages': pages, 'labels': labels}
-    # Step 7.9e: the GUI no longer rebinds the page buttons and the module label; 7.10: read through WINDOW.app.
     expansion = app_of(g).key_grid.expansion
     for button in (expansion.minus_button, expansion.plus_button, expansion.plus_button):
         button.invoke()

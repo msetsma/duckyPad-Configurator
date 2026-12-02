@@ -107,11 +107,11 @@ def test_execute_msc_copy_overwrites_and_deletes(tmp_path: Path) -> None:
     ops = [
         _op('cpf', backup, 'key1.txt', device),
         _op('rmf', device, 'gone.txt'),
-        _op('rmf', device, 'never_existed.txt'),  # delete_path ignores a missing path
-        _op('rmdir', device, 'old_dir'),  # non-empty folder removed recursively
-        _op('mkdir', device, 'p/q'),  # parents=True
-        _op('mkdir', device, 'kept'),  # exist_ok=True: an existing folder and its files stay
-        _op('bogus', device, 'key1.txt'),  # unknown action does nothing
+        _op('rmf', device, 'never_existed.txt'),
+        _op('rmdir', device, 'old_dir'),
+        _op('mkdir', device, 'p/q'),
+        _op('mkdir', device, 'kept'),
+        _op('bogus', device, 'key1.txt'),
     ]
     sync_exec.apply_ops_msc(ops)
     found = sorted(p.relative_to(device).as_posix() for p in device.rglob('*'))

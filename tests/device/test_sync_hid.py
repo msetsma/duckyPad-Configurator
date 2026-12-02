@@ -62,21 +62,18 @@ def test_sync_scenario(hid_bus: FakeHidBus, tmp_path: Path, ui: UiRecorder) -> N
     assert result is None
     assert hid_bus.transcript[0] == 'open dp20'
     assert hid_bus.transcript[-1] == 'close dp20'
-    # One write then one read per request; every reply is OK here (B9 checks them).
     body = hid_bus.transcript[1:-1]
     assert body[1::2] == ['read'] * (len(body) // 2)
     groups = split_transactions(normalize_path_packets(hid_bus.writes()))
     assert_golden(
         'sync_hid_scenario',
         {
-            # The plan's op order is the same on every run (step 5).
             'opcode_sequence': [bytes.fromhex(g[0])[2] for g in groups],
             'transactions_sorted': sorted(groups),
             'ui_messages_sorted': sorted(m.replace('\\', '/') for m in ui.messages),
             'sd_after': fw.sd.snapshot(),
         },
     )
-    # notes.md is not a duckyPad file, so it survives; state.sps is removed.
     assert fw.sd.files['notes.md'] == b'not a duckyPad file'
     assert 'profile_1/state.sps' not in fw.sd.files
     assert ui.updates == len(ui.messages)
@@ -84,9 +81,6 @@ def test_sync_scenario(hid_bus: FakeHidBus, tmp_path: Path, ui: UiRecorder) -> N
 
 @pytest.mark.parametrize('opcode', [14, 15, 16, 17, 18, 19])
 def test_sync_stops_at_the_first_error_reply(hid_bus: FakeHidBus, tmp_path: Path, opcode: int) -> None:
-    # B9 (fixed in step 5): an ERROR reply raises DeviceReplyError and stops the
-    # sync at that request; the handle is closed. (The real DELETE_FILE never
-    # fails, but any status other than OK is treated as an error.)
     fw, device, backup = _setup(hid_bus, tmp_path)
     fw.status_override[opcode] = 1
     with pytest.raises(DeviceReplyError, match='status 1'):
@@ -96,7 +90,7 @@ def test_sync_stops_at_the_first_error_reply(hid_bus: FakeHidBus, tmp_path: Path
 
 
 def test_sync_silent_device_raises_timeout(hid_bus: FakeHidBus, tmp_path: Path) -> None:
-    # B11 (device part, fixed in step 5): no reply within the timeout raises instead of hanging.
+    # B11
     fw, device, backup = _setup(hid_bus, tmp_path)
     vars(fw)['handle'] = lambda packet: None
     with pytest.raises(DeviceTimeoutError, match='did not answer within 5 s'):
@@ -111,7 +105,6 @@ def test_sync_open_failure_propagates(hid_bus: FakeHidBus, tmp_path: Path) -> No
 
 
 def test_sync_path_too_long_closes_handle(hid_bus: FakeHidBus, tmp_path: Path) -> None:
-    # Step 5: an OSError mid-sync still closes the device (it used to leak).
     fw, device, backup = _setup(hid_bus, tmp_path)
     long_name = 'profile_' + 'x' * 50
     write_tree(backup, {f'{long_name}/key1.txt': b'a'})

@@ -98,7 +98,7 @@ EXP_BUTTON_START = 36
 def is_rotary_encoder_button(key_index_start_from_0):
     return BUTTON_RE1_CW <= key_index_start_from_0 <= BUTTON_RE2_PUSH
 
-# B37: the upper bound accepts 68, one past the last slot (67).
+# B37
 def is_expansion_button(key_index_start_from_0):
     return EXP_BUTTON_START <= key_index_start_from_0 <= EXP_BUTTON_START + MAX_EXPANSION_CHANNEL
 
@@ -131,7 +131,6 @@ HID_COMMAND_SW_RESET = 20
 HID_COMMAND_DUMP_SD = 32
 HID_COMMAND_OPEN_FILE_FOR_READING = 33
 
-# HID report sizes live in hid_common (PC_TO_DUCKYPAD_HID_BUF_SIZE, DUCKYPAD_TO_PC_HID_BUF_SIZE).
 HID_READ_FILE_PATH_SIZE_MAX = 55
 
 class dp_file_op(object):
@@ -213,14 +212,14 @@ def open_directory_in_file_browser(path):
     system = platform.system()
     if system == 'Windows':
         os.startfile(path)
-    elif system == 'Darwin':  # macOS
+    elif system == 'Darwin':
         subprocess.run(['open', path])
     elif system == 'Linux':
         subprocess.run(['xdg-open', path])
 
-MAX_TOTAL_UNCOMPRESSED_SIZE = 10 * 1024 * 1024  # 10 MB
+MAX_TOTAL_UNCOMPRESSED_SIZE = 10 * 1024 * 1024
 MAX_FILE_COUNT = 256
-MAX_FILE_SIZE = 1 * 1024 * 1024  # 1 MB
+MAX_FILE_SIZE = 1 * 1024 * 1024
 
 
 def is_safe_path(base_path: str, target_path: str) -> bool:
@@ -234,7 +233,7 @@ def is_safe_path(base_path: str, target_path: str) -> bool:
     target = os.path.normcase(os.path.realpath(target_path))
     try:
         return os.path.commonpath([base, target]) == base
-    except ValueError:  # different drives on Windows, or mixed absolute/relative
+    except ValueError:  # different drives on Windows
         return False
 
 def reset_directory(dir_path):

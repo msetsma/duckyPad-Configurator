@@ -52,9 +52,9 @@ MAX_PAYLOAD = FRAME_SIZE - PAYLOAD_START
 STATUS_INDEX = 2
 STATUS_OK = 0
 STATUS_BUSY = 2
-# Long enough for an SD write or a recursive folder delete on the 2020.
+# An SD write or recursive folder delete on the 2020 takes this long.
 READ_TIMEOUT_MS = 5000
-# A macro can run for a while; give up after this long of BUSY replies.
+# The device replies BUSY while a macro runs.
 BUSY_TIMEOUT_S = 10.0
 BUSY_RETRY_DELAY_S = 0.05
 _MS_PER_S = 1000

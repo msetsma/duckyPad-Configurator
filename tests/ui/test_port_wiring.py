@@ -181,9 +181,6 @@ PORTS = {
 
 
 DEPS = {'connect_ports': ConnectDeps, 'save_ports': SaveDeps}
-# Step 7.9b: record fields whose own fields are checked too (the field itself stays checked);
-# step 7.9d: the key config has two (its view and its colour picker); step 7.9e: Connect's and Save's
-# grid view, and the key grid's five panels.
 SUBRECORDS = {
     'connect_ports': (TkGridView,),
     'save_ports': (TkGridView,),

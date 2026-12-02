@@ -19,7 +19,6 @@ from domain_errors import DeviceBackupError, DuckypadError
 
 
 KEY = b'STRING hi\n'
-# What the app manages, plus what a load skips and the sync keeps (B4).
 PROFILE_TREE = {
     'profile_info.txt': b'1 A\n',
     'user_header.txt': b'VAR $x = 1\n',
@@ -32,7 +31,6 @@ PROFILE_TREE = {
     'profile_Unlisted/key1.txt': KEY,
     'dpkm_custom.txt': b'keymap',
 }
-# Never copied: not profile-tree content.
 SYSTEM_FILES = {
     'System Volume Information/IndexerVolumeGuid': b'x',
     '$RECYCLE.BIN/desktop.ini': b'x',
@@ -69,7 +67,6 @@ def test_copies_the_profile_tree_and_nothing_else(tmp_path: Path, mode: str) -> 
     assert result.source == str(device_root)
     assert result.destination == str(destination)
     assert result.entries == ('dpkm_custom.txt', 'profile_A', 'profile_Unlisted', 'profile_info.txt', 'user_header.txt')
-    # The device is only read.
     assert _snapshot(device_root) == ({**PROFILE_TREE, **SYSTEM_FILES} if mode == 'pro_msc_drive' else PROFILE_TREE)
 
 
@@ -136,7 +133,6 @@ def test_free_path_skips_taken_names(tmp_path: Path) -> None:
     Path(new_backup + '_2_device_before_save').write_bytes(b'')
     free = device_backup.free_device_backup_path(new_backup)
     assert free == new_backup + '_3_device_before_save'
-    # Still recognised as a device backup, so the 2020 MD5 cache leaves it out.
     assert device_backup.is_device_backup_name(Path(free).name)
 
 

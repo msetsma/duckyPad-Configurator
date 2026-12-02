@@ -36,7 +36,6 @@ GUARDED: list[Flow] = [
     key_config_flow.set_dont_repeat,
 ]
 GUARDED_IDS = ['rename', 'remove', 'pick_color', 'custom_color', 'allow_abort', 'dont_repeat']
-# The handlers that do nothing on an empty slot (rename creates a key, remove and the colour pick redraw).
 KEY_ONLY: list[Flow] = [
     key_config_flow.set_custom_color,
     key_config_flow.set_allow_abort,
@@ -66,9 +65,6 @@ def _state(key: dp_key | None) -> AppState:
 
 def _slot(state: AppState) -> dp_key | None:
     return state.profiles[0].keylist[SLOT]
-
-
-# ---------------------------------------------------------------- guards
 
 
 @pytest.mark.parametrize('flow', GUARDED, ids=GUARDED_IDS)
@@ -108,9 +104,6 @@ def test_option_handlers_do_nothing_on_an_empty_slot(flow: Flow, capsys: pytest.
 def test_every_public_function_is_tested() -> None:
     covered = {'rename_key', 'remove_key', 'pick_key_color', 'set_custom_color', 'set_allow_abort', 'set_dont_repeat'}
     assert covered == set(key_config_flow.__all__)
-
-
-# ---------------------------------------------------------------- rename_key
 
 
 def test_rename_names_the_selected_key_then_redraws() -> None:
@@ -165,9 +158,6 @@ def test_rename_uses_the_selected_profile() -> None:
     assert run.log[-1] == 'redraw_keys(1)'
 
 
-# ---------------------------------------------------------------- remove_key
-
-
 @pytest.mark.parametrize('key', [_key(), None], ids=['key', 'empty-slot'])
 def test_remove_empties_the_slot_redraws_then_clicks_it(key: dp_key | None) -> None:
     state = _state(key)
@@ -175,9 +165,6 @@ def test_remove_empties_the_slot_redraws_then_clicks_it(key: dp_key | None) -> N
     key_config_flow.remove_key(state, run.ports)
     assert _slot(state) is None
     assert run.log == ['selection', 'selection', 'redraw_keys(0)', 'reselect_key']
-
-
-# ---------------------------------------------------------------- pick_key_color
 
 
 @pytest.mark.parametrize(('color', 'initial'), [((1, 2, 3), (1, 2, 3)), (None, BG)], ids=['own', 'background'])
@@ -225,9 +212,6 @@ def test_b68_pick_for_a_key_without_a_name_uses_an_empty_name() -> None:
     assert run.log == ['selection', 'selection', 'pick_color', 'redraw_keys(0)', 'reselect_key']
 
 
-# ---------------------------------------------------------------- set_custom_color
-
-
 def test_custom_color_checked_applies_the_last_colour() -> None:
     key = _key()
     state = _state(key)
@@ -257,16 +241,13 @@ def test_a_picked_colour_is_what_custom_color_applies_later() -> None:
     assert second.color == (7, 8, 9)
 
 
-# ---------------------------------------------------------------- the two key options
-
-
 @pytest.mark.parametrize('value', [1, 0])
 def test_allow_abort_stores_the_box_value_and_prints_it(value: int, capsys: pytest.CaptureFixture[str]) -> None:
     key = _key()
     run = make_key_config_run(FakeKeyConfigView(allow_abort=value))
     key_config_flow.set_allow_abort(_state(key), run.ports)
     assert key.allow_abort == value
-    assert type(key.allow_abort) is int  # the box's 0 or 1, not a bool, as before
+    assert type(key.allow_abort) is int
     assert key.dont_repeat is False
     assert capsys.readouterr().out == f'{value}\n'
     assert run.log == ['selection', 'selection', 'allow_abort_value']
@@ -282,9 +263,6 @@ def test_dont_repeat_stores_the_box_value_and_prints_it(value: int, capsys: pyte
     assert key.allow_abort is False
     assert capsys.readouterr().out == f'{value}\n'
     assert run.log == ['selection', 'selection', 'dont_repeat_value']
-
-
-# ---------------------------------------------------------------- Tk-free
 
 
 def test_key_config_flow_does_not_load_tk() -> None:

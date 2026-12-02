@@ -41,13 +41,9 @@ firmware_url_dp20 = 'https://api.github.com/repos/dekuNukem/duckyPad/contents/fi
 
 logger = logging.getLogger(__name__)
 
-# Seconds every check (app, Pro firmware, 2020 firmware) waits for GitHub (B20).
+# B20
 UPDATE_CHECK_TIMEOUT_S = 2
 
-# Every error a check reports as UNKNOWN: the request (NetworkError from http_fetch),
-# and JSON, listing and version parse errors (ValueError covers JSONDecodeError and
-# UnicodeDecodeError; LookupError a missing key or an empty listing; TypeError and
-# AttributeError a payload of the wrong shape).
 _CHECK_ERRORS = (NetworkError, ValueError, LookupError, TypeError, AttributeError)
 
 
@@ -68,15 +64,11 @@ def versiontuple(v: str) -> tuple[int, ...]:
     return tuple(map(int, (v.strip('v').split("."))))
 
 
-# One pre-release identifier: (0, number, '') sorts below (1, 0, word), as in semver.
 PreReleaseId = tuple[int, int, str]
-# (numbers, 1 for a release or 0 for a pre-release, pre-release identifiers).
 VersionKey = tuple[tuple[int, ...], int, tuple[PreReleaseId, ...]]
 
 _RELEASE_RANK = 1
 _PRE_RELEASE_RANK = 0
-# Dot-separated identifiers after the numbers: '1.2.3-beta.1' (semver, after '-') or
-# '1.10.0rc1' (starting with a letter right after the numbers).
 _MORE_IDENTIFIERS = r'(?:\.[0-9A-Za-z-]+)*'
 _PRE_RELEASE_VERSION = re.compile(
     r'(?P<core>\d+(?:\.\d+)*)'
@@ -131,12 +123,10 @@ def get_pc_app_update_status(this_version: str, fetch: HttpGet = urllib_get) -> 
 
 
 def _dpp_versions(names: Iterable[str]) -> list[str]:
-    # 'DPP_FW_3.10.0_<hash>.bin' -> '3.10.0'
     return [d.replace('DPP_FW_', '').replace('.bin', '').split('_')[0] for d in names if d.startswith('DPP_FW_') and d.endswith('.bin')]
 
 
 def _dp20_versions(names: Iterable[str]) -> list[str]:
-    # 'duckypad_v1.10.0.dfu' -> '1.10.0'
     return [d.replace('duckypad_v', '').replace('.dfu', '') for d in names if d.startswith('duckypad_v') and d.endswith('.dfu')]
 
 

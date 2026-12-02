@@ -18,7 +18,7 @@ class _PrintHandler(logging.Handler):
 
     def emit(self, record: logging.LogRecord) -> None:
         stream = sys.stdout
-        if stream is None:  # no console (pythonw, --noconsole): print() writes nothing there either
+        if stream is None:  # None under pythonw or --noconsole
             return
         stream.write(self.format(record) + '\n')
 

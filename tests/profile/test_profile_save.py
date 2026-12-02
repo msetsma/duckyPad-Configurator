@@ -24,6 +24,5 @@ def _case_id(case: SaveCase) -> str:
 
 @pytest.mark.parametrize('case', CASES, ids=_case_id)
 def test_saved_tree_matches_golden(case: SaveCase, tmp_path: Path) -> None:
-    # The golden is recorded under the UTF-8 locale; the others only compare.
     snapshot = save_case_snapshot(case, tmp_path / 'out')
     check_golden(case.golden_name, snapshot, writable=case.locale_name == 'utf8')

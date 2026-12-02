@@ -33,9 +33,6 @@ def _scaler(scale: float) -> Callable[[float], int]:
     return scaled_size
 
 
-# ---------------------------------------------------------------- legacy copies
-
-
 def _legacy_portrait(scale: float) -> list[PlaceArgs]:
     scaled_size = _scaler(scale)
     key_button_headroom = scaled_size(20)
@@ -46,27 +43,22 @@ def _legacy_portrait(scale: float) -> list[PlaceArgs]:
     gap, width, height, top = key_button_gap, key_button_width, key_button_height, key_button_headroom
 
     key_button_xy_list = [
-        # ROW 0
         (gap, top + col_gap),
         (gap * 2 + width, top + col_gap),
         (gap * 3 + width * 2, top + col_gap),
         (gap * 4 + width * 3, top + col_gap),
-        # ROW 1
         (gap, top + col_gap * 2 + height),
         (gap * 2 + width, top + col_gap * 2 + height),
         (gap * 3 + width * 2, top + col_gap * 2 + height),
         (gap * 4 + width * 3, top + col_gap * 2 + height),
-        # ROW 2
         (gap, top + col_gap * 3 + height * 2),
         (gap * 2 + width, top + col_gap * 3 + height * 2),
         (gap * 3 + width * 2, top + col_gap * 3 + height * 2),
         (gap * 4 + width * 3, top + col_gap * 3 + height * 2),
-        # ROW 3
         (gap, top + col_gap * 4 + height * 3),
         (gap * 2 + width, top + col_gap * 4 + height * 3),
         (gap * 3 + width * 2, top + col_gap * 4 + height * 3),
         (gap * 4 + width * 3, top + col_gap * 4 + height * 3),
-        # ROW 4
         (gap, top + col_gap * 5 + height * 4),
         (gap * 2 + width, top + col_gap * 5 + height * 4),
         (gap * 3 + width * 2, top + col_gap * 5 + height * 4),
@@ -78,9 +70,9 @@ def _legacy_portrait(scale: float) -> list[PlaceArgs]:
 def _legacy_landscape(scale: float) -> list[tuple[int, PlaceArgs]]:
     """``(slot, place args)`` of the 20 ``key_button_list[slot].place`` calls, in call order."""
     s = _scaler(scale)
-    wh = 53  # ROTATED_BUTTON_WIDTH_HEIGHT
-    gap = 5  # ROTATED_BUTTON_GAP
-    y0 = 45  # ROTATED_BUTTON_Y_START
+    wh = 53
+    gap = 5
+    y0 = 45
     calls = [
         (3, s(gap), s(y0)),
         (7, s(gap * 2 + wh), s(y0)),
@@ -174,9 +166,6 @@ def _legacy_resource_buttons(scale: float) -> list[tuple[str, str, PlaceArgs]]:
     return [(text, command, (x, y, width, None)) for text, command, x, y, width in buttons]
 
 
-# ---------------------------------------------------------------- helpers
-
-
 def _args(spot: ui_layout.Placement) -> PlaceArgs:
     x, y, width, height = astuple(spot)
     return (x, y, width, height)
@@ -200,9 +189,6 @@ def _resource_links() -> dict[str, str]:
             if isinstance(key, ast.Constant) and isinstance(key.value, str) and isinstance(value, ast.Name)
         }
     pytest.fail('RESOURCE_LINKS not found in duckypad_config.py')
-
-
-# ---------------------------------------------------------------- legacy parity
 
 
 @pytest.mark.parametrize('scale', SCALES)
@@ -239,9 +225,6 @@ def test_resource_buttons_match_legacy(scale: float) -> None:
     links = _resource_links()
     got = [(button.text, links[button.key], _args(button.place)) for button in ui_layout.resource_buttons(scale)]
     assert got == _legacy_resource_buttons(scale)
-
-
-# ---------------------------------------------------------------- anchors and invariants
 
 
 @pytest.mark.parametrize(('slot', 'expected'), [(0, (12, 26, 60, 50)), (19, (228, 250, 60, 50))])

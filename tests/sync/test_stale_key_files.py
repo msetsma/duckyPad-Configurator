@@ -26,7 +26,6 @@ DEVICE = {
     'profile_A/key3-release.dsb': DSB,
 }
 ORPHANS = frozenset({'profile_A/key3-release.txt', 'profile_A/key3-release.dsb'})
-# The user assigned key 3 in the app; it has no on-release script.
 MODEL = {
     'profile_A/config.txt': b'z1 One\nz3 Three\n',
     'profile_A/key1.txt': KEY,
@@ -69,14 +68,12 @@ def test_key_not_in_the_model_is_not_stale(tmp_path: Path) -> None:
 
 
 def test_files_the_model_writes_are_not_stale(tmp_path: Path) -> None:
-    # The new key 3 has an on-release script: the sync overwrites both files (released after the sync).
     model_with_release = {**MODEL, 'profile_A/key3-release.txt': KEY, 'profile_A/key3-release.dsb': DSB}
     device, model = _trees(tmp_path, DEVICE, model_with_release)
     assert find_stale(ORPHANS, device, model) == ()
 
 
 def test_only_the_file_the_model_does_not_write_is_stale(tmp_path: Path) -> None:
-    # A press-only orphan dsb whose slot the model now owns with a txt only (hand-built: Save writes both).
     device, model = _trees(
         tmp_path, {'profile_A/key5.dsb': DSB, 'profile_A/key5.txt': KEY}, {'profile_A/key5.txt': KEY}
     )
@@ -103,7 +100,6 @@ def test_other_protected_paths_are_ignored(tmp_path: Path) -> None:
 
 
 def test_files_inside_a_protected_folder_the_model_now_has(tmp_path: Path) -> None:
-    # profile_B was not in profile_info.txt; the user then made a profile B with key 2.
     device_b = {'profile_B/config.txt': b'z2 Old\n', 'profile_B/key2-release.dsb': DSB, 'profile_B/key4.txt': KEY}
     model_b = {'profile_B/config.txt': b'z2 New\n', 'profile_B/key2.txt': KEY, 'profile_B/key2.dsb': DSB}
     device, model = _trees(tmp_path, device_b, model_b)

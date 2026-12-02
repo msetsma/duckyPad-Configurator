@@ -40,7 +40,6 @@ if THIS_VERSION is None:
 
 exe_file_name = f"duckypad_config_{THIS_VERSION.replace('.', '_')}_macOS_ARM"
 
-# --noconsole
 clean(additional='duckypad*.zip')
 PyInstaller.__main__.run(['duckypad_config.py','--icon=_icon.icns', '--onefile', f"--name={exe_file_name}"])
 

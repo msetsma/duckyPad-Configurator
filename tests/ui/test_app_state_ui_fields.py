@@ -26,11 +26,6 @@ from duck_objs import dp_global_settings
 from load_notice import SkippedOnLoad
 
 
-# Step 7.6: the Connect code moved to connect_flow.py, so the guard reads it too;
-# step 7.7 added save_flow.py and fw_gate.py, step 7.8 the three ui_* modules, step 7.9a ui_dashboard.py,
-# step 7.9b ui_profiles.py and profile_list_flow.py, step 7.9c ui_script_editor.py and script_editor_flow.py,
-# step 7.9d ui_key_config.py and key_config_flow.py, step 7.9e ui_key_grid.py and key_grid_flow.py,
-# step 7.10 ui_app.py (the window build; the GUI holds it in WINDOW, an AppSlot, without a global statement).
 GUI_SOURCES = module_paths(
     (
         'duckypad_config',
@@ -65,9 +60,6 @@ RETIRED_UI_GLOBALS = frozenset(
         'last_check_syntax_listing',
     }
 )
-
-
-# ---------------------------------------------------------------- AST guard
 
 
 @pytest.fixture(scope='module')
@@ -115,9 +107,6 @@ def test_no_module_level_loop_leaks_a_variable(gui_tree: ast.Module) -> None:
     assert hits == []
 
 
-# ---------------------------------------------------------------- AppState UI fields
-
-
 def _state() -> AppState:
     return AppState(
         device=DuckyPadDevice(),
@@ -135,7 +124,7 @@ def test_ui_fields_start_at_the_old_globals_values() -> None:
     assert state.last_rgb is INITIAL_LAST_RGB
     assert state.drag == DragState(source=None, destination=None)
     assert state.expansion_page == 0
-    assert state.keys_landscape is None  # step 7.11: no onboard slot placed yet
+    assert state.keys_landscape is None
     assert state.notices == Notices(halfstep_shown=False, onrelease_shown=False)
     assert state.editor == EditorState(last_edit=0.0, last_listing=())
 

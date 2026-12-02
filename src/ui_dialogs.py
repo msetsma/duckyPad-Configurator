@@ -55,7 +55,7 @@ def pick_duckypad(parent: Misc, rows: Sequence[str], scale: float) -> int:
         window.destroy()
 
     rows_var = StringVar(master=parent)
-    Variable.set(rows_var, list(rows))  # a Tcl list, as StringVar(value=list) did
+    Variable.set(rows_var, list(rows))  # B83
     listbox = Listbox(
         window, listvariable=rows_var, height=16, exportselection=0, font=_FIXED_FONT, selectmode='single'
     )
@@ -83,8 +83,7 @@ def pick_profiles_to_export(
     def on_select() -> None:
         if len(listbox.curselection()) == 0:
             return
-        # B43: the rows are added before the folder dialog and kept when it is cancelled,
-        # so pressing Select again exports them twice.
+        # B43
         selected_profiles.extend(listbox.curselection())
         zip_output_dir = ask_dir()
         if len(zip_output_dir) <= 0:
@@ -93,7 +92,7 @@ def pick_profiles_to_export(
         export(selected_profiles, zip_output_dir)
 
     names_var = StringVar(master=parent)
-    Variable.set(names_var, list(names))  # a Tcl list, as StringVar(value=list) did
+    Variable.set(names_var, list(names))  # B84
     listbox = Listbox(window, listvariable=names_var, height=16, exportselection=1, selectmode='multiple')
     listbox.place(x=scale_px(20, scale), y=scale_px(40, scale), width=scale_px(210, scale), height=scale_px(300, scale))
     select_button = Button(window, text='Select', command=on_select)
@@ -135,7 +134,6 @@ def msc_drive_path(dp_info_dict: DeviceInfo, wait: MscWait) -> str | None:
     disk_label = msc_disk_label(dp_info_dict, wait.mountpoint)
     console.info('disk label should be %s', disk_label)
     duckypad_drive_path = wait.get_drive(disk_label)
-    # already mounted
     if duckypad_drive_path is not None:
         return duckypad_drive_path
     wait.sw_reset(dp_info_dict, reboot_into_usb_msc_mode=1)

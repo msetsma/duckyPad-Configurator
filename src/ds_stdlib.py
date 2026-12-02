@@ -38,17 +38,12 @@ __all__ = [
 
 logger = logging.getLogger(__name__)
 
-# Seconds to wait for the stdlib download. The "Fetch Latest" button keeps the long
-# timeout; the automatic fetch at startup gives up sooner, because the window is not
-# up yet while it waits (B20; the fetch still runs on the Tk thread until step 8).
+# B20
 STDLIB_FETCH_TIMEOUT_S = 30
 STARTUP_FETCH_TIMEOUT_S = 5
 
 Clock = Callable[[], float]
 
-# The fallback stdlib, written when the lib folder has none. Every `_NAME` it reads
-# must be a reserved variable (`dsvm_common.reserved_variables_dict`); ABS used to
-# read an undefined `_UNSIGNED_MATH`, so any script calling it failed (B33, fixed).
 default_stdlib_code: str = """
 
 FUN WAITKEY(key_id)
@@ -94,14 +89,9 @@ END_FUN
 
 std_lib_filename_prefix = 'dpds_stdlib'
 
-# What fetch_update reports as NETWORK_ERROR: http_fetch's error, or a requests error
-# raised by an injected fetch. RequestException is an OSError, so it is caught first.
+# requests.RequestException subclasses OSError: catch these before _FETCH_OTHER_ERRORS.
 _FETCH_NETWORK_ERRORS = (NetworkError, requests.exceptions.RequestException)
-# What it reports as OTHER_ERROR: file errors (listing, deleting, writing the cache),
-# and encoding or payload errors (ValueError, LookupError, TypeError, AttributeError).
 _FETCH_OTHER_ERRORS = (OSError, ValueError, LookupError, TypeError, AttributeError)
-# What makes get_latest_stdlib_lines fall back to the embedded code: a missing or
-# unreadable folder or file, or a file that is not UTF-8 (UnicodeDecodeError).
 _LOAD_ERRORS = (OSError, ValueError)
 
 
@@ -121,7 +111,6 @@ def ensure_dpds_stdlib(lib_dir_path: str) -> None:
     timestamp = int(time.time())
     new_filename = f'{std_lib_filename_prefix}_{timestamp}.txt'
     file_path = os.path.join(lib_dir_path, new_filename)
-    # B54: UTF-8 and LF (was the locale encoding and the platform newline).
     write_text(file_path, default_stdlib_code)
     logger.info('Created new stdlib file: %s', file_path)
 
@@ -188,7 +177,6 @@ def _latest_stamp(filenames: list[str]) -> int:
     """Largest positive ``<int>`` in ``dpds_stdlib_<int>.txt``, or 0."""
     latest_timestamp = 0
     for filename in filenames:
-        # Remove prefix (len + 1 for underscore) and suffix (.txt is 4 chars).
         try:
             ts = int(filename[len(std_lib_filename_prefix) + 1 : -4])
         except ValueError:
@@ -207,7 +195,6 @@ def _remove_best_effort(file_path: Path) -> None:
     try:
         file_path.unlink()
     except OSError as e:
-        # An old copy that cannot be deleted stays; the newest stamp still wins on load.
         logger.debug('fetch_update: could not delete %s: %s', file_path, e)
 
 
@@ -216,7 +203,6 @@ def _replace_cache(stdlib_path: str, old_files: list[str], current_time: int, te
     for filename in old_files:
         _remove_best_effort(folder / filename)
     new_file_path = str(folder / f'{std_lib_filename_prefix}_{current_time}.txt')
-    # B54: written as received (was the platform newline).
     write_text(new_file_path, text)
 
 

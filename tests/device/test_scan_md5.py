@@ -22,7 +22,6 @@ def _backups(root: Path) -> None:
         stamp = f'2025-01-0{day}T00-00-00'
         _put(root, f'duckyPad_backup_{stamp}/profile_1/key1.txt', f'dp20 day {day}'.encode())
         _put(root, f'duckyPad_Pro_backup_{stamp}/profile_1/key1.txt', f'pro day {day}'.encode())
-    # Same content in an older and a newer backup: the older one is iterated last and wins.
     _put(root, 'duckyPad_backup_2025-01-07T00-00-00/shared.txt', b'shared')
     _put(root, 'duckyPad_backup_2025-01-05T00-00-00/nested/deeper/shared.txt', b'shared')
     _put(root, 'some_other_folder/x.txt', b'ignored folder')
@@ -36,8 +35,6 @@ def test_md5_dict_selection(tmp_path: Path) -> None:
     result = scan_md5.get_md5_dict(str(root))
     rel = {k: Path(v).relative_to(root).as_posix() for k, v in result.items()}
     assert_golden('md5_dict_selection', rel)
-    # Only the 5 newest of each kind (reverse lexical sort of the name). "duckyPad_backup"
-    # is a substring test, so my_duckyPad_backup_old sorts first and takes one of the 5 slots.
     assert _md5(b'dp20 day 4') in rel
     assert _md5(b'dp20 day 3') not in rel
     assert _md5(b'pro day 3') in rel
@@ -62,9 +59,6 @@ def test_md5_helpers(tmp_path: Path) -> None:
 
 
 def test_device_backups_are_not_in_the_md5_cache(tmp_path: Path) -> None:
-    # Guardrail (data-loss pass): Save also copies the device's tree to
-    # <backup>_device_before_save. Those folders stay out of the cache, so it
-    # still holds the newest 5 model backups of each kind, as before.
     root = tmp_path / 'profile_backups'
     for day in range(1, 7):
         stamp = f'2025-01-0{day}T00-00-00'

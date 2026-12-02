@@ -15,8 +15,6 @@ from pathlib import Path
 __all__ = ['EXCLUDED_TOP_LEVEL', 'read_version', 'zip_command']
 
 MAIN_SCRIPT = 'duckypad_config.py'
-# Build-only files in src/ that the source zip leaves out. A new top-level
-# ``_*`` file must be added here (tests/test_zip_source.py checks it).
 EXCLUDED_TOP_LEVEL: tuple[str, ...] = (
     '_build_mac_pyinstaller.py',
     '_build_windows.py',
@@ -30,7 +28,7 @@ CACHE_DIR = '__pycache__'
 
 def read_version(main_text: str) -> str | None:
     """The quoted value on the ``THIS_VERSION_NUMBER =`` line, None when absent."""
-    # Same scrape text as the build scripts (tests/test_release_version.py pins it).
+    # B90
     version = None
     for line in main_text.splitlines(keepends=True):
         if "THIS_VERSION_NUMBER =" in line:

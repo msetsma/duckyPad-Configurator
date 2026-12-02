@@ -33,7 +33,6 @@ pytestmark = pytest.mark.gui
 
 INITIAL_STATUS = '<---- Press to connect'
 THEME = Theme.detect(is_dark=False, platform='win32')
-# (x, y, width, height) as place_info strings; '' where the option is not set.
 Spot = tuple[str, str, str, str]
 DASHBOARD_FRAME = {1.0: (('10', '0'), ('1050', '50')), 1.5: (('15', '0'), ('1575', '75'))}
 DASHBOARD_CHILDREN: dict[float, list[tuple[str, str, Spot]]] = {
@@ -95,9 +94,6 @@ def _build(root: tkinter.Tk, scale: float, calls: Calls) -> Dashboard:
     return build_dashboard(root, scale, THEME, _callbacks(calls), INITIAL_STATUS)
 
 
-# ---------------------------------------------------------------- the Dashboard frame
-
-
 @pytest.mark.parametrize('scale', [1.0, 1.5])
 def test_dashboard_widgets_in_order_at_their_places(tk_root: tkinter.Tk, scale: float) -> None:
     _build(tk_root, scale, Calls())
@@ -150,8 +146,6 @@ def test_buttons_call_their_callbacks(tk_root: tkinter.Tk) -> None:
 
 
 def test_root_updates_once_after_the_frame_is_placed(tk_root: tkinter.Tk, monkeypatch: pytest.MonkeyPatch) -> None:
-    # Per update(): each LabelFrame's (text, place x, place y), and whether any frame has children yet.
-    # place_info() is empty for a frame not placed yet, so .get() gives None there.
     seen: list[tuple[list[tuple[str, str, str]], bool]] = []
 
     def update() -> None:
@@ -175,9 +169,6 @@ def test_status_line_adapter(tk_root: tkinter.Tk) -> None:
     assert (var.get(), status.get()) == ('Saving...', 'Saving...')
     status.update()
     assert pumped == ['Saving...']
-
-
-# ---------------------------------------------------------------- the Resources and Updates frames
 
 
 @pytest.mark.parametrize('scale', [1.0, 1.5])

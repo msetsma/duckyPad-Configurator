@@ -80,7 +80,7 @@ def test_rotary_range() -> None:
 
 
 def test_expansion_upper_bound_off_by_one_b37() -> None:
-    # B37: slots are 0..MAX_KEY_COUNT-1 (0..67), but the check accepts 36..68.
+    # B37
     hits = [i for i in SLOT_PROBE_RANGE if shared.is_expansion_button(i)]
     assert hits == list(range(36, 69))
     assert shared.MAX_KEY_COUNT == 68
@@ -131,7 +131,6 @@ def test_app_data_paths_are_under_sandbox(sandbox_home: Path) -> None:
 
 def test_app_save_path_is_the_roaming_dekunukem_folder() -> None:
     """The app-data folder that holds backups and the stdlib cache must not move between releases."""
-    # This line derives the path the way shared.py does; the per-OS tail asserts below are the real pin.
     assert shared.app_save_path == platformdirs.user_data_dir('duckypad_config', 'dekuNukem', roaming=True)
     parts = Path(shared.app_save_path).parts
     if sys.platform == 'win32':

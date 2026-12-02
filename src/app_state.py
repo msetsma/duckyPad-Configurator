@@ -23,7 +23,6 @@ from profile_codec import Rgb
 
 __all__ = ['INITIAL_LAST_RGB', 'AppState', 'DragState', 'EditorState', 'Notices', 'has_selected_key']
 
-# The colour the "custom colour" checkboxes use before the user picks any colour.
 INITIAL_LAST_RGB: Rgb = (238, 130, 238)
 
 
@@ -83,14 +82,10 @@ class AppState:
         self.profiles = profiles
         self.root_path = root_path
         self.skipped_on_load = skipped_on_load
-        # The key slot being edited (an index into key_button_list), or None.
         self.selected_key: int | None = None
-        # The last colour picked or shown; the custom key and key-down colour checkboxes apply it.
         self.last_rgb: Rgb = INITIAL_LAST_RGB
         self.drag = DragState()
-        # The expansion module shown (0 to MAX_EXPANSION_MODULE_COUNT - 1).
         self.expansion_page = 0
-        # The layout the 20 onboard slots were last placed in (True: landscape); None before the first place.
         self.keys_landscape: bool | None = None
         self.notices = Notices()
         self.editor = EditorState()

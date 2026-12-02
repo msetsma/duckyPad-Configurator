@@ -17,7 +17,6 @@ from compiler.compiler_harness import save_compile_one
 from dsvm_common import OP_ADD, OP_MOD
 
 
-# (dividend, divisor, C-style remainder)
 CASES: tuple[tuple[int, int, int], ...] = ((7, 3, 1), (8, 4, 0), (2, 5, 2), (-7, 3, -1), (7, -3, 1), (-7, -3, -1))
 MOD_HEX = f'{OP_MOD.code:02x}'
 

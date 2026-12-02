@@ -16,7 +16,6 @@ from ui_ports import ProfileListPorts
 
 __all__ = ['DialogCall', 'FakeProfileDialogs', 'FakeProfileView', 'make_profile_list_ports']
 
-# (method, args, kwargs) as the flow called it.
 DialogCall = tuple[str, tuple[object, ...], dict[str, object]]
 
 

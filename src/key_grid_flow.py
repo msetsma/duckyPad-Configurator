@@ -56,10 +56,8 @@ __all__ = [
     'start_drag',
 ]
 
-# A clicked key's border: onboard keys get the wide one, encoder and expansion slots the narrow one (scaled).
 PRESSED_BORDER = 7
 PRESSED_BORDER_NARROW = 5
-# A dragged key's border: not scaled, as before.
 DRAGGED_BORDER = 7
 
 
@@ -75,9 +73,6 @@ def _key_at(state: AppState, profile_index: int, slot: int) -> dp_key | None:
 def _is_narrow_slot(slot: int) -> bool:
     """A rotary encoder or expansion slot (the narrow border, the short drop text)."""
     return bool(is_rotary_encoder_button(slot) or is_expansion_button(slot))
-
-
-# ---------------------------------------------------------------- drawing
 
 
 def _visible(state: AppState) -> frozenset[int]:
@@ -126,7 +121,6 @@ def redraw_keys(state: AppState, ports: KeyGridPorts, profile_index: int | None)
         return
     profile = _profile(state, profile_index)
     _place_keys(state, ports, landscape=bool(profile.is_landscape))
-    # Every slot is drawn, also one a 2020 does not show (B13: _place_keys takes those out of the grid).
     for slot, item in enumerate(profile.keylist):
         key = cast('dp_key | None', item)
         if key is not None:
@@ -134,7 +128,7 @@ def redraw_keys(state: AppState, ports: KeyGridPorts, profile_index: int | None)
             background = rgb_to_hex(color)
             text = key_button_text(key.name, key.name_line2)
             if is_rotary_encoder_button(slot):
-                text = key_name_text(key.name)  # B68: '' for no name, not a kept old label
+                text = key_name_text(key.name)
             ports.grid.draw(slot, text=text, background=background, foreground=adapt_color(color))
         elif profile.dim_unused is False:
             ports.grid.draw(slot, text='', background=rgb_to_hex(profile.bg_color))
@@ -156,9 +150,6 @@ def renumber_keys(state: AppState, ports: KeyGridPorts) -> None:
     for slot, item in enumerate(_profile(state, profile_index).keylist):
         if item is not None:
             cast('dp_key', item).index = slot + 1
-
-
-# ---------------------------------------------------------------- a key click
 
 
 def click_key(state: AppState, ports: KeyGridPorts, slot: int) -> None:
@@ -224,9 +215,6 @@ def rotate(state: AppState, ports: KeyGridPorts) -> None:
         click_key(state, ports, slot)
 
 
-# ---------------------------------------------------------------- drag and drop
-
-
 def find_slot(boxes: Iterable[SlotBox], x_root: int, y_root: int, visible: Container[int]) -> int | None:
     """The first ``visible`` slot whose area holds the point strictly inside it; None when no slot does.
 
@@ -250,7 +238,6 @@ def start_drag(state: AppState, ports: KeyGridPorts, slot: int, x_root: int, y_r
     if _key_at(state, profile_index, slot) is None:
         state.drag = DragState()
         return
-    # B13 (fixed in step 7.11): a slot the model does not show is no drop target.
     destination = find_slot(ports.grid.slot_boxes(), x_root, y_root, _visible(state))
     if slot == destination:
         state.drag = DragState()
@@ -268,7 +255,6 @@ def release_drag(state: AppState, ports: KeyGridPorts) -> None:
     """The button came up: swap the two slots of a drag onto a slot, then click the slot the key is now in."""
     if len(ports.profiles.selection()) <= 0:
         return
-    # The functions called below never change state.drag, so one read is enough.
     drag = state.drag
     if drag.source == drag.destination:
         return
@@ -287,9 +273,6 @@ def release_drag(state: AppState, ports: KeyGridPorts) -> None:
     state.drag = DragState()
 
 
-# ---------------------------------------------------------------- expansion pages
-
-
 def show_page(state: AppState, ports: KeyGridPorts) -> None:
     """Show expansion module ``state.expansion_page``: park every expansion slot, place this page's 8, then refresh.
 
@@ -300,7 +283,6 @@ def show_page(state: AppState, ports: KeyGridPorts) -> None:
         if is_expansion_button(slot):
             ports.grid.park(slot)
             ports.pump()
-    # On a 2020 the channels are placed in the hidden expansion frame (B13: hide_relf shows the stand-in).
     ports.grid.place_channels(EXP_BUTTON_START + state.expansion_page * CHANNELS_PER_EXPANSION_MODULE)
     ports.scripts.hide_scripts()
     ports.keys.clear_name()
@@ -320,9 +302,6 @@ def previous_page(state: AppState, ports: KeyGridPorts) -> None:
     """The - button: the previous expansion module (before the first comes the last)."""
     state.expansion_page = (state.expansion_page - 1) % MAX_EXPANSION_MODULE_COUNT
     show_page(state, ports)
-
-
-# ---------------------------------------------------------------- refreshes that span the frames
 
 
 def refresh_profile(state: AppState, ports: KeyGridPorts) -> None:
@@ -348,7 +327,7 @@ def refresh_profile(state: AppState, ports: KeyGridPorts) -> None:
     redraw_keys(state, ports, index)
     ports.grid.reset_relief()
     ports.keys.clear_name()
-    state.selected_key = None  # B67: the Scripts frame is not hidden here
+    state.selected_key = None  # B67
     ports.keys.show_key_color(ports.default_color)
     ports.keys.clear_options()
     ports.scripts.clear_text()

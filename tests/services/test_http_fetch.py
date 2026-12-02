@@ -51,7 +51,6 @@ def test_urllib_get_wraps_transport_errors(monkeypatch: pytest.MonkeyPatch, erro
 
 
 def test_urllib_get_rejects_undecodable_body(monkeypatch: pytest.MonkeyPatch) -> None:
-    # A body that does not decode is a payload error, not a network error.
     monkeypatch.setattr(urllib.request, 'urlopen', Recorder(result=FakeHttpResponse(b'{"a": "\x80"}')))
     with pytest.raises(UnicodeDecodeError):
         http_fetch.urllib_get(URL, 2)
@@ -67,7 +66,6 @@ def test_urllib_get_rejects_undecodable_body(monkeypatch: pytest.MonkeyPatch) ->
     ids=['utf8-bom', 'utf16-bom', 'utf32-le'],
 )
 def test_urllib_get_decodes_like_json_loads_bytes(monkeypatch: pytest.MonkeyPatch, body: bytes) -> None:
-    # The update checks used json.loads(bytes), which detects the encoding and drops a BOM.
     monkeypatch.setattr(urllib.request, 'urlopen', Recorder(result=FakeHttpResponse(body)))
     assert json.loads(http_fetch.urllib_get(URL, 2)) == json.loads(body)
 
@@ -112,7 +110,5 @@ def test_requests_get_lets_other_errors_through(monkeypatch: pytest.MonkeyPatch)
 
 @pytest.mark.parametrize('get', [http_fetch.urllib_get, http_fetch.requests_get])
 def test_defaults_hit_the_network_guard(get: http_fetch.HttpGet) -> None:
-    # The guard replaces the library functions after http_fetch was imported;
-    # the defaults still reach it, so they look the functions up per call.
     with pytest.raises(NetworkBlockedError):
         get(URL, 1)

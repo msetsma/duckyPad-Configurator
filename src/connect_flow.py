@@ -85,18 +85,12 @@ def select_root_folder(
     try:
         loaded = profile_store.load_tree(root_path, is_dir_for_dp24=is_dir_for_dp24)
     except ProfileLoadError as e:
-        # B65 fixed: a tree that cannot be loaded as it stands loads nothing.
         ports.dialogs.showerror(_LOAD_FAILED_TITLE, str(e))
         return False
-    # B6: the target path changes only once the tree has loaded, so a failed
-    # load during Connect leaves the previous target in place.
     state.root_path = root_path
     ports.status.set('Selected: ' + root_path)
     state.profiles = loaded.profiles
-    # B4 (fixed in data-loss pass): what the load left out stays on the device;
-    # the first Save after this load says so once.
     state.skipped_on_load.loaded(loaded.report)
-    # B16 (fixed): a folder without a readable header loads an empty one.
     state.settings.user_header_line_list = loaded.user_header
 
     ports.grid.ui_reset()
@@ -153,18 +147,13 @@ def _restore_connection(state: AppState, ports: ConnectPorts, previous: connect_
 
 def connect_button_click(state: AppState, ports: ConnectPorts) -> None:
     """Scan, pick a duckyPad and load its tree; on any exit that loads nothing, restore the previous target."""
-    # B6 (fixed in data-loss pass): a Connect that loads no new tree (cancel,
-    # no device, failed scan, firmware rejected, storage timeout, empty HID
-    # response, exception) puts the previous target back, so Save does not use
-    # the 2020 layout or a plain folder sync on the old tree. The root folder
-    # path changes only when select_root_folder loads a tree.
     previous = connect_state.capture_connection(state.device, ports.status.get())
     model_before = _capture_model(state)
     connected = False
     try:
         connected = _connect_and_load(state, ports)
     except DeviceError as e:
-        # B9/B11 (step 5): a silent or failing device ends Connect with a dialog.
+        # B11
         ports.dialogs.showerror('Connect failed', str(e))
     finally:
         if not connected:
@@ -173,7 +162,6 @@ def connect_button_click(state: AppState, ports: ConnectPorts) -> None:
 
 
 def _scan_failed_fallback(state: AppState, ports: ConnectPorts) -> bool:
-    # B17 (fixed in step 2): every platform, Windows included, now gets a message.
     scan_failed_text = connect_prompts.scan_failed_text(ports.deps.platform)
     if connect_prompts.scan_failed_asks_yes_no(ports.deps.platform):
         box_result = ports.dialogs.askyesno('Info', scan_failed_text)
@@ -228,7 +216,6 @@ def _load_dp20(state: AppState, ports: ConnectPorts, user_selected_dp: DeviceInf
 def _connect_and_load(state: AppState, ports: ConnectPorts) -> bool:
     state.device.device_type = state.device.unknown
     state.device.connection_type = state.device.local_dir
-    # B66 (fixed): a local folder target has no device; a device path sets it below.
     state.device.info_dict = None
     all_dp_info_list = ports.deps.scan()
     if all_dp_info_list is None:

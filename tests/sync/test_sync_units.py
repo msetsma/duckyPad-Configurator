@@ -8,24 +8,23 @@ import shared
 import sync_plan
 
 
-# (name, is_duckypad_file) as the current filter decides it.
 FILTER_TABLE = [
     ('profile_Alpha', True),
     ('PROFILE_Upper', True),
-    ('profile1_legacy', False),  # legacy folder: no underscore after 'profile'
+    ('profile1_legacy', False),
     ('profile', False),
     ('dpkm_German.txt', True),
     ('config.txt', True),
     ('Config.TXT', True),
     ('key1.txt', True),
     ('key12-release.dsb', True),
-    ('keyboard_notes.txt', True),  # any 'key' prefix passes
+    ('keyboard_notes.txt', True),
     ('KEY7.TXT', True),
     ('profile_info.txt', True),
     ('user_header.txt', True),
-    ('  key1.txt  ', True),  # names are stripped before matching
-    ('keymaps', False),  # blacklist wins over the 'key' prefix
-    ('my_keymaps_dpkm_x.txt', False),  # blacklist is a substring match
+    ('  key1.txt  ', True),
+    ('keymaps', False),
+    ('my_keymaps_dpkm_x.txt', False),
     ('profile_KEYMAPS', False),
     ('state.sps', False),
     ('dp_settings.txt', False),
@@ -57,7 +56,7 @@ def test_whitelist_and_blacklist_contents() -> None:
     [
         (b'abc', b'abc', False),
         (b'abc', b'abd', True),
-        (b'abc\n', b'abc\r\n', True),  # byte compare, no newline normalization
+        (b'abc\n', b'abc\r\n', True),
         (b'', b'', False),
         (b'', b'\x00', True),
     ],
@@ -91,13 +90,12 @@ def _sps_view(ops: list[shared.dp_file_op]) -> list[tuple[object, ...]]:
 def test_get_remove_sps_ops_selects_profile_parents_and_dedups() -> None:
     ops = [
         _op('rmf', '/dev/profile_A', 'key1.txt', 'profile_A'),
-        # B14 (fixed in step 5): a copy's folder is its device-side destination.
         _op('cpf', '/bak/profile_A', 'key3.txt', 'profile_A', destination_parent='/dev/profile_A'),
         _op('cpf', '/bak/profile_N', 'key1.txt', 'profile_N', destination_parent='/dev/profile_N'),
-        _op('cpf', '/bak', 'profile_G/key1.txt', '', destination_parent='/dev'),  # new folder: none
+        _op('cpf', '/bak', 'profile_G/key1.txt', '', destination_parent='/dev'),
         _op('mkdir', '/dev', 'profile_B'),
-        _op('rmf', '/dev/profileX', 'key1.txt', 'profileX'),  # prefix is 'profile', no underscore
-        _op('rmf', '/dev/Profile_C', 'key1.txt', 'Profile_C'),  # case-sensitive here
+        _op('rmf', '/dev/profileX', 'key1.txt', 'profileX'),
+        _op('rmf', '/dev/Profile_C', 'key1.txt', 'Profile_C'),
         _op('rmf', '/dev/notes', 'key1.txt', 'notes'),
     ]
     result = sync_plan.get_remove_sps_ops(ops)

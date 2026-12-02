@@ -5,6 +5,7 @@ import ``hid``. The record was ``hid_common.dp_type``; as ``DuckyPadDevice`` it 
 and its ``str()`` text, which still starts ``dp_type(``.
 """
 
+from collections.abc import Mapping
 from typing import Any
 
 
@@ -31,7 +32,7 @@ class DuckyPadDevice:
         self.unknown = _UNKNOWN
         self.device_type = self.unknown
         self.connection_type = self.unknown
-        self.info_dict: dict[str, Any] | None = None
+        self.info_dict: Mapping[str, Any] | None = None
 
     def __str__(self) -> str:
         return (

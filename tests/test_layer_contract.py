@@ -47,7 +47,6 @@ class Violation:
     imported: str
 
 
-# Filled in by L2 (domain), L3 (adapters), L4 (service_layer) and L5 (entrypoints).
 CONTRACTS: tuple[LayerContract, ...] = ()
 
 

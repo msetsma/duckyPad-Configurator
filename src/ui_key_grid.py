@@ -80,14 +80,14 @@ __all__ = [
     'show_expansion',
 ]
 
-# Tk receives the old font=(None, 13) as the string 'None 13': an unknown family, so Tk's default family at size 13.
+# B80
 KEY_SLOT_FONT = 'None 13'
 _NAME_LIMITS = {
     KeyNameLimit.PORTRAIT: KEY_NAME_LIMIT_PORTRAIT,
     KeyNameLimit.LANDSCAPE: KEY_NAME_LIMIT_LANDSCAPE,
     KeyNameLimit.DP20: KEY_NAME_LIMIT_DP20,
 }
-# Where an expansion slot of another page goes (scaled; place_forget did not work for the old code).
+# B81
 _PARKED_AT = 999
 
 SlotHandlers = tuple[tuple[str, Callable[[Any], object]], ...]
@@ -147,9 +147,6 @@ class KeyGrid:
     landscape: tuple[tuple[int, Placement], ...]
     channels: tuple[Placement, ...]
     scale: float
-
-
-# ---------------------------------------------------------------- build
 
 
 def check_slot_count(slots: Sequence[Label], section: range) -> None:
@@ -261,7 +258,6 @@ def build_onboard(root: Misc, scale: float, theme: Theme, left: Misc, callbacks:
     check_slot_count(slots, SLOT_ORDER.grid)
     slots.extend(_add_rotary_slots(encoders, scale, handlers, background))
     check_slot_count(slots, SLOT_ORDER.rotary)
-    # unused, just to pad it out
     slots.extend(Label(master=frame) for _ in SLOT_ORDER.spare)
     check_slot_count(slots, SLOT_ORDER.spare)
     return Onboard(encoders, tease, frame, rotate, tuple(slots), scale)
@@ -315,13 +311,10 @@ def join_key_grid(onboard: Onboard, hint: Label, expansion: Expansion) -> KeyGri
         expansion=expansion,
         slots=slots,
         portrait=portrait_placements(scale),
-        landscape=landscape_placements(scale),  # B42: key size not scaled
-        channels=expansion_placements(scale),  # B42: channel size not scaled
+        landscape=landscape_placements(scale),  # B42
+        channels=expansion_placements(scale),  # B42
         scale=scale,
     )
-
-
-# ---------------------------------------------------------------- adapters
 
 
 @dataclass(frozen=True)

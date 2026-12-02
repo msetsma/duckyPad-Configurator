@@ -40,7 +40,6 @@ _STARTUP = {
     'skipped_paths': 0,
     'display': '<---- Press to connect',
 }
-# Step 7.5b: the UI fields APP_STATE starts with (the old globals' start values).
 _UI_START = {
     'selected_key': None,
     'last_rgb': [238, 130, 238],
@@ -51,7 +50,6 @@ _UI_START = {
 }
 _PRO = ['Coding', 'Media', 'Gaming']
 _DP20 = ['Default', 'Photoshop']
-# Step 7.6: the dialog text Connect shows, as ``TkDialogs`` passes it to ``messagebox`` / ``filedialog``.
 _NOT_FOUND = {
     'title': 'Info',
     'message': (
@@ -169,10 +167,8 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'bg_color': [1, 2, 3],
         'kd_color_before': [255, 255, 255],
         'kd_color_unchecked': None,
-        # Re-checking uses the last picked colour (the background pick above).
         'kd_color_rechecked': [1, 2, 3],
         'kd_color_picked': [4, 5, 6],
-        # The background pick sets the last colour; the key-down pick does not.
         'last_rgb_after_bg': [1, 2, 3],
         'last_rgb_after_kd': [1, 2, 3],
         'dialogs': ['askcolor', 'askcolor'],
@@ -182,7 +178,6 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'upper_halfstep': [True, False],
         'lower_halfstep': [True, False],
         'landscape': [True, False],
-        # The half-step notice shows once, for the first of the two half-step clicks.
         'halfstep_notice_before': False,
         'halfstep_notice_after': True,
         'dialogs': ['showinfo'],
@@ -233,7 +228,6 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'selected_after': 5,
         'dialogs': [],
     },
-    # Step 7.9e: a click, then key 5 to slot 6 and back, through the slots' real bindings.
     'key_slot_events': {
         'clicked': 5,
         'moves': [[[5, 6], 'Hello', True, 6], [[6, 5], 'Hello', True, 5]],
@@ -248,7 +242,6 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'page_after_select': 0,
         'dialogs': [],
     },
-    # Step 7.8: through the header window's "Fetch Latest", then "Save & Close" (one forced script re-check).
     'stdlib_fetch': {
         'stdlib_reloaded': True,
         'header_kept': True,
@@ -257,11 +250,9 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
     },
     'header_editor': {
         'opened_with_header': True,
-        # Save & Close stores the text box's lines; blank lines leave the button unmarked.
         'saved': ['  ', ''],
         'save_rechecks': [{'force': True}],
         'marked_after_save': False,
-        # Escape stores and closes the same way.
         'header_restored': True,
         'escape_rechecks': [{'force': True}],
         'marked_after_escape': True,
@@ -273,7 +264,6 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'dialogs': ['askdirectory', 'askyesno'],
     },
     'import': {
-        # B12 (step 7.12): the first import clashes with 'Coding' and is refused with a dialog.
         'refused_added': 0,
         'added': 1,
         'name': 'Coding',
@@ -287,7 +277,6 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'card_has_main': True,
         'card_has_copy2': True,
         'skipped_kept': True,
-        # Which model, the new profile's name, then the once-per-load skipped notice (B4).
         'dialogs': ['askyesno', 'askstring', 'showwarning'],
     },
     'save_declined_delete': {
@@ -298,7 +287,6 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'card_has_copy2': True,
         'skipped_kept': True,
         'dialogs': ['askyesno'],
-        # A warning, and No as the default button: Enter must not delete profiles.
         'dialog_options': [{'icon': 'warning', 'default': 'no'}],
     },
     'save_confirmed_delete': {

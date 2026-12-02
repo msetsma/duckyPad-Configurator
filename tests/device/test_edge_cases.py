@@ -16,7 +16,7 @@ from device.fake_hid import FakeFirmware, FakeHidBus, FakeSdCard, eot_record, fi
 from device.goldens import local_tree
 
 
-FIXED_UTC = datetime(2023, 11, 14, 22, 13, 20, tzinfo=UTC)  # unix 1700000000
+FIXED_UTC = datetime(2023, 11, 14, 22, 13, 20, tzinfo=UTC)
 
 
 def _fixed_clock(offset_minutes: int) -> type:
@@ -49,7 +49,6 @@ def test_timestamp_and_offset_from_clock(monkeypatch: pytest.MonkeyPatch, offset
 
 @pytest.mark.parametrize('status', [1, 2, 3])
 def test_sync_rtc_ignores_error_reply(hid_bus: FakeHidBus, monkeypatch: pytest.MonkeyPatch, status: int) -> None:
-    # B9: the RTC reply is read but never checked; the handle is still closed.
     fw = hid_bus.add_device(b'pro', FakeFirmware())
     fw.status_override[0x1A] = status
     monkeypatch.setattr(hid_common, 'get_timestamp_and_utc_offset', lambda: (1, 0))
@@ -63,7 +62,6 @@ def test_sync_rtc_open_failure_propagates(hid_bus: FakeHidBus) -> None:
 
 
 def test_posix_scan_lists_one_device_per_interface(hid_bus: FakeHidBus, platform: Callable[[str], None]) -> None:
-    # Without the usage filter, one device that answers on two interfaces is listed twice.
     platform('linux')
     fw = FakeFirmware()
     hid_bus.add_device(b'if0', fw, usage=6)
@@ -107,7 +105,6 @@ def test_dump_saves_empty_inline_file(hid_bus: FakeHidBus, dp20: FakeFirmware, t
 
 
 def test_dump_open_failure_after_wipe(hid_bus: FakeHidBus, tmp_path: Path) -> None:
-    # The dump folder is deleted and the backup folder created before the device is opened.
     dump = tmp_path / 'dump'
     (dump / 'profile_1').mkdir(parents=True)
     (dump / 'profile_1' / 'key1.txt').write_bytes(b'kept?')
@@ -120,7 +117,6 @@ def test_dump_open_failure_after_wipe(hid_bus: FakeHidBus, tmp_path: Path) -> No
 
 
 def test_dump_later_dir_record_switches_folder(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
-    # Each NEW_DIR record replaces current_dir; files are not nested under the previous folder.
     dp20.walk = [
         new_dir_record('profile_1'),
         file_content_record('a.txt', b'1'),

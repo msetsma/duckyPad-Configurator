@@ -29,7 +29,6 @@ def read_binary_file(file_path):
 
 def save_to_file(sd_path, pc_dump_dir_path, file_name, file_content):
     sd_path = sd_path.lstrip("\\/")
-    # print("save_to_file:", sd_path, pc_dump_dir_path, file_name, file_content)
     script_dir = os.path.dirname(os.path.abspath(__file__))
     full_dir_path = os.path.join(script_dir, pc_dump_dir_path, sd_path)
     full_file_path = os.path.join(full_dir_path, file_name)
@@ -45,8 +44,8 @@ def hid_dump_file(sd_file_path, hid_obj):
 
     pc_to_duckypad_buf = [0] * PC_TO_DUCKYPAD_HID_BUF_SIZE
     pc_to_duckypad_buf[0] = 5   # HID Usage ID, always 5
-    pc_to_duckypad_buf[1] = 0   # unused
-    pc_to_duckypad_buf[2] = HID_COMMAND_OPEN_FILE_FOR_READING # Command type
+    pc_to_duckypad_buf[1] = 0
+    pc_to_duckypad_buf[2] = HID_COMMAND_OPEN_FILE_FOR_READING
 
     for index, value in enumerate(sd_file_path):
         pc_to_duckypad_buf[3+index] = ord(value)
@@ -60,7 +59,7 @@ def hid_dump_file(sd_file_path, hid_obj):
     while 1:
         pc_to_duckypad_buf = [0] * PC_TO_DUCKYPAD_HID_BUF_SIZE
         pc_to_duckypad_buf[0] = 5   # HID Usage ID, always 5
-        pc_to_duckypad_buf[1] = 0   # unused
+        pc_to_duckypad_buf[1] = 0
         pc_to_duckypad_buf[2] = HID_COMMAND_READ_FILE
         hid_obj.write(pc_to_duckypad_buf)
         duckypad_to_pc_buf = hid_obj.read(DUCKYPAD_TO_PC_HID_BUF_SIZE)
@@ -77,8 +76,8 @@ def dump_sd(dp_path, dump_dir_path):
     current_dir = None
     pc_to_duckypad_buf = [0] * PC_TO_DUCKYPAD_HID_BUF_SIZE
     pc_to_duckypad_buf[0] = 5   # HID Usage ID, always 5
-    pc_to_duckypad_buf[1] = 0   # unused
-    pc_to_duckypad_buf[2] = HID_COMMAND_DUMP_SD # Command type
+    pc_to_duckypad_buf[1] = 0
+    pc_to_duckypad_buf[2] = HID_COMMAND_DUMP_SD
 
     shutil.rmtree(dump_dir_path, ignore_errors=True)
     md5_miss_list = []
@@ -138,8 +137,6 @@ this_dp_hid_path = hid_common.get_duckypad_path()
 if len(this_dp_hid_path) == 0:
     print("duckypad not found")
     exit()
-
-# this_dp_hid_path = this_dp_hid_path[0]
 
 print(this_dp_hid_path)
 

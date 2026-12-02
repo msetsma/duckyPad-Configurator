@@ -53,17 +53,13 @@ PROFILE_FIXTURES = Path(__file__).resolve().parents[1] / 'fixtures' / 'profile'
 TREES = PROFILE_FIXTURES / 'trees'
 GOLDENS = PROFILE_FIXTURES / 'goldens'
 
-# Emulated locale encodings (macOS/Linux, Windows). Since B54 the locale only
-# picks text_io's fallback codec for files that are not UTF-8, so every locale
-# must load and save the same bytes. 'native' is whatever this machine uses.
 LOCALES: dict[str, str | None] = {'utf8': 'UTF-8', 'cp1252': 'cp1252', 'native': None}
 
-# Binary files the loader never decodes as text, so their bytes ignore the locale.
 _BINARY_SUFFIXES = frozenset({'.dsb'})
 
 TARGETS = {'pro': DP_MODEL_DUCKYPAD_PRO, 'dp20': DP_MODEL_OG_DUCKYPAD}
 
-# Tree name -> is_dir_for_dp24 (the model the folder was made for).
+# Tree name -> is_dir_for_dp24.
 TREE_SOURCES = {
     'pro_typical': True,
     'dp20_typical': False,
@@ -93,7 +89,6 @@ def locales_for_tree(tree: str) -> tuple[str, ...]:
     return ('utf8',)
 
 
-# The offline fallback stdlib: deterministic, unlike the fetched one.
 STDLIB_LINES = ds_stdlib.default_stdlib_code.splitlines()
 
 
