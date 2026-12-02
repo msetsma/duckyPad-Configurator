@@ -115,7 +115,7 @@ def test_unzip_rejects(entries: dict[str, bytes], message: str, tmp_path: Path) 
     out_dir = tmp_path / 'temp_dir'
     with pytest.raises(Exception, match=message) as info:
         shared.unzip_to_own_directory(str(tmp_path / 'bad.zip'), str(out_dir))
-    assert type(info.value) is Exception
+    assert type(info.value) is ValueError
     assert not (tmp_path / 'evil.txt').exists()
 
 
