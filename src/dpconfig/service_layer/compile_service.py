@@ -155,7 +155,7 @@ def _compile_or_raise(
 
 
 def _is_too_large(press: bytes, release: bytes | None) -> bool:
-    # B38
+    """B38 (fixed): the Pro firmware refuses a file of ``MAX_BIN_SIZE`` bytes, although the compiler accepts it."""
     return len(press) >= MAX_BIN_SIZE or (release is not None and len(release) >= MAX_BIN_SIZE)
 
 

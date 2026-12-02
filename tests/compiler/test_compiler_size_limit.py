@@ -1,9 +1,10 @@
 """Compiler side of the `.dsb` size limit (B38).
 
 The compiler rejects an image only when `len > MAX_BIN_SIZE`
-(dsvm_make_bytecode.py:568), so an image of exactly MAX_BIN_SIZE bytes
-compiles. The GUI rejects `len >= MAX_BIN_SIZE` (duckypad_config.py:907;
-covered in tests/profile). Fixing B38 changes the `exact_limit` case here.
+(`dsvm_make_bytecode.compile_to_bin`), so an image of exactly MAX_BIN_SIZE
+bytes compiles. The Pro firmware (`load_dsb`) refuses it, so Save keeps the
+stricter `len >= MAX_BIN_SIZE` (`compile_service._is_too_large`; covered in
+tests/profile). The golden still lists B38: the compiler itself is unchanged.
 """
 
 import hashlib
@@ -31,7 +32,6 @@ def test_max_bin_size_value() -> None:
 
 
 def test_b38_image_of_exactly_max_bin_size_compiles() -> None:
-    # B38
     outcome = save_compile_one(_script(TAIL_FOR_EXACT_LIMIT), [])
     assert outcome['is_success'] is True
     assert outcome['dsb_size'] == MAX_BIN_SIZE

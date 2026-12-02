@@ -96,7 +96,7 @@ def _sized_script(pad: int) -> str:
 
 
 def test_b38_size_limit_boundary() -> None:
-    """B38: the GUI rejects len >= MAX_BIN_SIZE, one byte below the compiler's own limit."""
+    """B38 (fixed): Save rejects len >= MAX_BIN_SIZE like the Pro firmware; the compiler accepts one byte more."""
     fits = _profile('P', {0: (_sized_script(16), '')})
     compile_all_scripts([fits], make_setting())
     assert _press_len(fits) == MAX_BIN_SIZE - 1
@@ -108,7 +108,7 @@ def test_b38_size_limit_boundary() -> None:
 
 
 def test_b38_release_size_limit_boundary() -> None:
-    """B38 on the release script: MAX_BIN_SIZE - 1 bytes passes, exactly MAX_BIN_SIZE is rejected."""
+    """B38 (fixed) on the release script: MAX_BIN_SIZE - 1 bytes passes, exactly MAX_BIN_SIZE is rejected."""
     fits = _profile('P', {0: ('STRING a\n', _sized_script(16))})
     compile_all_scripts([fits], make_setting())
     assert len(key_at(fits, 0).binary_array_on_release or b'') == MAX_BIN_SIZE - 1
