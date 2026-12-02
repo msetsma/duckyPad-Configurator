@@ -439,7 +439,7 @@ def save_click() -> None:
     ports = offload.offload_save(save_ports(), APP_STATE.jobs)
 
     def save() -> None:
-        startup_checks.finish_stdlib_fetch(APP_STATE, ports.status.update)
+        startup_checks.finish_stdlib_fetch(APP_STATE, ports.status)
         save_flow.save_click(APP_STATE.session, ports)
 
     run_exclusive('Save', save)
@@ -663,7 +663,7 @@ def export_profiles(selected_profiles: Sequence[int], zip_output_dir: str) -> No
 
 def save_and_zip(selected_profiles: Sequence[int], zip_output_dir: str) -> None:
     """Save every profile to the temp folder, zip the selected ones into ``zip_output_dir``, offer to show them."""
-    startup_checks.finish_stdlib_fetch(APP_STATE, WINDOW.app.root.update)
+    startup_checks.finish_stdlib_fetch(APP_STATE, status_line())
     temp_dp = DuckyPadDevice()
     temp_dp.device_type = temp_dp.dp24
     if save_flow.save_profile_to_temp_dir(APP_STATE.session, save_ports(), temp_dp):

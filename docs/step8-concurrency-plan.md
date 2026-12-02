@@ -4,7 +4,7 @@ Current-code references name the module and symbol.
 
 Written 2026-12-02 at `cd97cde` (step L done through L6), rebased on `1ccd853` (B103, B108). Each slice is one PR. It covers B11 (re-entrancy and all I/O on the Tk thread) and B20 (network calls on the Tk thread). See [tech-debt.md](tech-debt.md).
 
-**Status:** slice 8.1 is merged (PR #70). Slice 8.2 is merged (PR #71). Slice 8.3 is merged (PR #72): the SD dump, the load, the link check, the plan, the device backup, the sync and the mirror refresh run on a worker thread. Slice 8.4 is done (PR #74): the scan, the RTC, the reset, the eject, the drive wait's calls and Connect's firmware update check run there too. Slice 8.5 is done on branch `feat/step8-5-save-waits-fetch`: the startup stdlib fetch and the app update check run on daemon threads, and Save and Export wait for a running fetch. Slice 8.6 is not started. §6 lists what still runs on the Tk thread.
+**Status:** slice 8.1 is merged (PR #70). Slice 8.2 is merged (PR #71). Slice 8.3 is merged (PR #72): the SD dump, the load, the link check, the plan, the device backup, the sync and the mirror refresh run on a worker thread. Slice 8.4 is done (PR #74): the scan, the RTC, the reset, the eject, the drive wait's calls and Connect's firmware update check run there too. Slice 8.5 is merged (PR #75): the startup stdlib fetch and the app update check run on daemon threads, and Save and Export wait for a running fetch. Slice 8.6 is done on branch `feat/step8-6-concurrency`: status texts for the compile, for the wait on the startup fetch and for each step of the Pro copy, and a watch cursor. Every slice is done. §6 lists what still runs on the Tk thread.
 
 ## 1. The problem
 
@@ -14,11 +14,11 @@ The points that pump Tk:
 
 | Pump | Operation |
 |---|---|
-| `save_flow.save_everything` ("Saving...", right after the compile) | Save, Export |
+| `save_flow.save_everything` ("Compiling..." before the compile, since 8.6; "Saving..." right after it) | Save, Export |
 | `save_flow.save_everything` (after each compiled key, since 8.2) | Save, Export |
 | `save_flow.make_save_hooks` (one per written file) | Save, Export |
 | `save_flow.back_up_device` | Save |
-| `tk_gui.show_device_progress` -> `status_print.ui_print` | 2020 dump and 2020 sync |
+| `tk_gui.show_device_progress` -> `status_print.ui_print` | 2020 dump; the sync on every connection type (Pro and local folder since 8.6) |
 | `save_flow._reboot_device` ("Ejecting...") | Pro Save |
 | `drive_wait._wait_for_drive` (every 0.5 s; in `ui_dialogs` until 8.4) | Connect, Save |
 | `key_grid_flow.reset_ui`, `show_page` | Connect, startup, page change |
@@ -109,8 +109,8 @@ Rules for every slice: no `tests/fixtures/` change; no compiler output change; n
 | 8.2 | The compile pumps after each key: `compile_all_scripts(..., after_key=None)` and a new `SaveDeps.pump`. No new status text. | None | **Done**, PR #71 |
 | 8.3 | A worker, `service_layer/worker.py` (`JobRunner`), and `entrypoints/tk/offload.py`, for `dump_sd`, `load_tree`, `plan_sync`, `linked_profiles`, `back_up_tree`, `apply_sync` and `refresh_hid_mirror`. A close question while a job runs. `repeat_func` skips `check_syntax` while busy, but always re-arms. | None | **Done**, PR #72 |
 | 8.4 | The worker also runs `scan`, `sync_rtc`, `sw_reset`, `eject`, the drive wait's `get_drive`, `sw_reset` and `sleep`, and `fw_status`, on every platform. An eject timeout on macOS and Linux. No hardware checks (decision 4). | None | **Done**, PR #74 |
-| 8.5 | B20: load the cached stdlib first, then fetch and check for updates on daemon threads. Apply the results on Tk when idle, then check the shown script again. Save and Export wait for a running fetch (decision 5). `ds_stdlib._replace_cache` writes before it deletes. Also fixes B111. "Fetch Latest" stays on the Tk thread. | None: the UI runners wait for both calls | **Done** on branch `feat/step8-5-save-waits-fetch` |
-| 8.6 | Optional visible feedback: "Compiling...", a watch cursor, progress for the Pro copy. | None expected; exact-status tests change | Planned |
+| 8.5 | B20: load the cached stdlib first, then fetch and check for updates on daemon threads. Apply the results on Tk when idle, then check the shown script again. Save and Export wait for a running fetch (decision 5). `ds_stdlib._replace_cache` writes before it deletes. Also fixes B111. "Fetch Latest" stays on the Tk thread. | None: the UI runners wait for both calls | **Done**, PR #75 |
+| 8.6 | Visible feedback: "Compiling...", a text while Save or Export waits for the startup fetch, progress for the Pro and local-folder copy, a watch cursor. | None; exact-status tests changed | **Done** on branch `feat/step8-6-concurrency` |
 
 **The worker (8.3).** One non-daemon thread per job. The Tk caller blocks, pumps under the lock, and drains a queue of progress texts. It raises the same exception object that the job raised, so the flows' `except` clauses stay as they are. It never returns while the job still runs. The dependencies are wrapped at click time, so the port builders stay raw and the wiring tests stay green. HID calls must never run at the same time, so there is only one job at a time.
 
@@ -143,6 +143,13 @@ As built (8.5):
 - `ds_stdlib._write_whole` writes a temporary file in the cache folder and moves it to the new name. It does not use `tempfile.mkstemp`: that makes a private file (mode 0600), which a normal run could not read after a run under sudo, and on Windows with an older Python 3.13 it hangs in a folder that denies new files. Only then does `_replace_cache` delete the old copies. So a failed write, or an app that ends during the fetch, leaves a whole cached copy.
 - **B111.** `ds_stdlib.ensure_dpds_stdlib` writes the built-in stdlib as `dpds_stdlib_0.txt`. Stamp 0 counts as no cached copy, so the first start downloads. Offline, every start tries again.
 
+As built (8.6). Only status texts and the pointer change, never what is written:
+
+- `save_flow.save_everything` shows `COMPILE_STATUS` ("Compiling...") before the compile, for Save and Export. A `CompileError` now ends with the status "Save FAILED!", as a failed write did before. Without that, "Compiling..." would stay.
+- `startup_checks.finish_stdlib_fetch(state, status)` takes the status line instead of a pump. While the fetch still runs (`BackgroundCalls.is_running`) it shows `STDLIB_WAIT_STATUS` ("Fetching standard library..."). Then it puts the old text back, because Save can end right after it without a text of its own (a No to the B69 question).
+- `sync_exec.apply_ops_msc(op_list, progress)` reports "Saving: <path>" before each op, deletes and new folders included, with the same text as the HID sync. `file_sync.apply_sync` passes `progress` to it. `offload_save` already queued the texts of `apply_sync`, so it did not change.
+- `ui_input_lock.input_locked` sets the root's cursor to `BUSY_CURSOR` ("watch") for the block and puts the old one back, also after an error. It covers Connect, Save, Import and Export. Only the root's own option changes: widgets without a cursor of their own show the root's.
+
 **Rules for a job:** no widget, no dialog, no live profile or setting. Report progress only through the callback that `run` passes in.
 
 **Rules for a background call:** the same, and no HID device. It reports no progress. Only its `apply` changes settings or widgets.
@@ -151,11 +158,11 @@ As built (8.5):
 
 **The compile pump (8.2).** `compile_service.compile_all_scripts` calls `after_key` after each compiled key that passed the size check. The call is outside the `try` that makes a `CompileError`, so an error in the pump propagates unchanged. `save_flow.save_everything` passes `SaveDeps.pump` (`root.update`), so Save and Export both pump, under the lock of 8.1. In 8.2 the 500 ms timer could run the live syntax check between two keys. That was safe: the compiler keeps no module state, the check builds its own import dict, and it only reads the model. Since 8.3 the timer skips the check while an operation runs. One key still compiles in one go.
 
-**Room in `tk_gui`.** It has 792 of 800 lines after 8.5, which moved `load_stdlib` to `startup_checks`. 8.4 moved `RESOURCE_LINKS` to `web_links`, and 8.3 moved `open_backups_with` to `backup_folder.open_backup_folder`. 8.6 may have to move something out first too.
+**Room in `tk_gui`.** It has 792 of 800 lines. 8.6 added none. 8.5 moved `load_stdlib` to `startup_checks`. 8.4 moved `RESOURCE_LINKS` to `web_links`, and 8.3 moved `open_backups_with` to `backup_folder.open_backup_folder`.
 
 ## 5. Owner decisions
 
-8.1 and 8.2 needed none. Decisions 1 (8.3), 2 to 4 (8.4) and 5 (8.5) are made and built. Decision 6 (8.6) is **OPEN**. It is needed only when its slice starts.
+8.1 and 8.2 needed none. Decisions 1 (8.3), 2 to 4 (8.4), 5 (8.5) and 6 (8.6) are made and built. None is open.
 
 | # | Slice | Question | Recommendation | State |
 |---|---|---|---|---|
@@ -164,9 +171,9 @@ As built (8.5):
 | 3 | 8.4 | Eject timeout on macOS and Linux (none today) | 30 s, then a warning not to unplug yet. Do not show "Done!" in that case. | **Accepted** 2026-12-02: 30 s, the warning, no reboot, no "Done!". The command is left running. |
 | 4 | 8.4 | Hardware checks | One Connect and one Save by the owner, each on a Pro and a 2020, before the merge. | **Declined** 2026-12-02: 8.4 merges without hardware checks. No real device was used. |
 | 5 | 8.5 | A Save before the startup fetch ends uses the cached stdlib | Accept. An offline start already does this. | **Declined** 2026-12-02: Save and Export wait for a running startup fetch while the window repaints, then compile. Before 8.5 a Save never ran before the fetch had ended, and this keeps that. After a failed fetch the cached copy is used, as before. |
-| 6 | 8.6 | Visible feedback | Yes, as its own PR, because exact-status tests change. | OPEN |
+| 6 | 8.6 | Visible feedback | Yes, as its own PR, because exact-status tests change. | **Accepted** 2026-12-02: "Compiling...", the Pro copy progress and the watch cursor, plus a text for the wait on the startup fetch, which was not in the 8.6 row. |
 
-## 6. Known limits after 8.5
+## 6. Known limits after 8.6
 
 - **Some freezes remain.** These still run on the Tk thread:
   - "Fetch Latest" in the header editor: one network call with a 30 s timeout. It is the open rest of B20.
@@ -176,14 +183,15 @@ As built (8.5):
   - Import and Export: the zips, and clearing the temp folder.
 - **A slow HID open or close can still freeze the window**, even on the worker, because hidapi holds the GIL there (§7).
 - **macOS scan and reset on the worker are not tested on a Mac.** hidapi's `hid_init` uses the run loop of the importing thread, and `hid_enumerate` runs the caller's, now the worker's. Tk pumping on the main thread keeps running the main run loop. If a rescan on a Mac misses a device after a reboot, look here first.
-- **A slow startup fetch can make Save and Export wait longer than 5 s.** `STARTUP_FETCH_TIMEOUT_S` limits the connect and each read, not the whole download, and it does not cover the DNS lookup. So a fetch that trickles in slowly, or hangs in DNS, can take much longer. The window repaints meanwhile, but no status text says what Save waits for. The close question offers the way out.
+- **A slow startup fetch can make Save and Export wait longer than 5 s.** `STARTUP_FETCH_TIMEOUT_S` limits the connect and each read, not the whole download, and it does not cover the DNS lookup. So a fetch that trickles in slowly, or hangs in DNS, can take much longer. The window repaints meanwhile, and since 8.6 the status text says what Save waits for. The close question offers the way out.
 - **The close question appears during every job**, also during the scan, the firmware check, the drive wait and the wait for the startup fetch, when nothing is being written. Its text speaks of the duckyPad all the same.
 - **The cyclic collector stays off while a startup call hangs**, also when only the app update check does.
 - **Startup results wait for an operation to end.** During Connect, Save, Import or Export the app label keeps "Checking...". Only Save and Export take the fetched stdlib, at their start.
 - An app that ends during the cache write can leave a `dpds_stdlib*.tmp` file in `dpds_libs/`. No code reads or deletes it.
 - A built-in stdlib copy that a version before 8.5 wrote keeps its time stamp. The download comes once that copy is 12 h old, as before (B111).
 - **After an eject timeout** the unmount command runs on, and the app does not watch it. Nothing stops a later Save or Connect from rebooting the duckyPad while it still flushes; the warning asks the user not to press them yet.
-- **The Pro copy shows no progress.** The window repaints, but the status text stays at "Backing up current profiles..." (8.6).
+- **The watch cursor does not cover every widget.** Text boxes, entries and links set their own cursor and keep it. Dialogs show their own.
+- **The device backup shows no progress per file.** The status text stays at "Backing up current profiles..." until the sync starts.
 - **Input made during a freeze is dropped**, typed text included, and so is input queued behind the operation's click. The user must repeat it. Text already in a box is kept.
 - `root.update()` stays. It is contained, not removed.
 - The 500 ms `repeat_func` timer still runs during an operation. It changes only `state.editor` and widgets.
@@ -204,6 +212,8 @@ As built (8.5):
 - `compile_all_scripts` for 32 profiles of 20 keys, with press and release scripts: about 7 s. Four compiles on four threads, each with its own model, gave the same bytecode as one after the other.
 - `StringVar.set` from a worker raises `RuntimeError` when only `root.update()` runs, without `mainloop`. So a worker must queue its status texts.
 
+- 1920 small file copies on the worker, each with a status text in a real status label (8.6, Windows, local SSD): 0.5 s in all.
+
 **Read in sources or documentation, not run:**
 
 - hidapi 0.15.0: scan, open and close must not run at the same time. `open_path` and `close` hold the GIL, so a slow one still freezes Tk, even on a worker.
@@ -212,4 +222,4 @@ As built (8.5):
 
 **Tested with fakes or stand-in processes (8.4):** which thread each wrapped call runs on, the eject timeout with a real Python child process that goes on after it, and Save's warning through the worker.
 
-**Not run:** macOS by hand (the scan and the reset on the worker included), a real `diskutil` or `umount` that hangs, frozen builds, real devices, Wayland, and native dialogs in the real app under the lock.
+**Not run:** the watch cursor by eye on any platform (the tests read the root's option), macOS by hand (the scan and the reset on the worker included), a real `diskutil` or `umount` that hangs, frozen builds, real devices, Wayland, and native dialogs in the real app under the lock.

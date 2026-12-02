@@ -89,10 +89,21 @@ def test_a_live_syntax_check_between_keys_does_not_change_the_bytecode() -> None
     ]
 
 
-def test_save_pumps_between_keys_before_it_shows_saving(tmp_path: Path) -> None:
+def test_save_shows_compiling_and_pumps_between_keys_before_it_shows_saving(tmp_path: Path) -> None:
     gui = GuiStub()
     state = make_session(profiles=[_profile()], settings=make_setting(HEADER))
     run = make_save_run(tmp_path, gui, state, pump=partial(gui.events.append, '<pump>'))
     assert save_flow.save_everything(state, run.ports, str(tmp_path / 'out'), DuckyPadDevice()) is True
-    assert gui.events[:5] == ['<pump>', '<pump>', '<pump>', 'Saving...', '<update>']
-    assert '<pump>' not in gui.events[5:]
+    assert gui.events[:7] == ['Compiling...', '<update>', '<pump>', '<pump>', '<pump>', 'Saving...', '<update>']
+    assert '<pump>' not in gui.events[7:]
+
+
+def test_a_failed_compile_does_not_leave_compiling_in_the_status(tmp_path: Path) -> None:
+    profile = _profile()
+    key_at(profile, 0).script = 'nope = 1\n'
+    gui = GuiStub()
+    state = make_session(profiles=[profile], settings=make_setting(HEADER))
+    run = make_save_run(tmp_path, gui, state)
+    assert save_flow.save_everything(state, run.ports, str(tmp_path / 'out'), DuckyPadDevice()) is False
+    assert (len(gui.errors), gui.events) == (1, ['Compiling...', '<update>', 'Save FAILED!'])
+    assert not (tmp_path / 'out').exists()

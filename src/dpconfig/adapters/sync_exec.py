@@ -130,10 +130,11 @@ def _apply_op_msc(item: DpFileOp) -> None:
         shutil.copy(src, dst)
 
 
-def apply_ops_msc(op_list: Sequence[DpFileOp]) -> None:
-    """Apply ``op_list`` with direct file operations. Unknown actions do nothing."""
+def apply_ops_msc(op_list: Sequence[DpFileOp], progress: ProgressCallback | None = None) -> None:
+    """Apply ``op_list`` with direct file operations, reporting ``Saving: <path>`` per op. Unknown actions do nothing."""
     for item in op_list:
         logger.debug('%s', item)
+        report_progress(progress, f'Saving: {item.source_path}')
         _apply_op_msc(item)
 
 

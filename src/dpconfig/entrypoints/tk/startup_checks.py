@@ -11,12 +11,21 @@ from dataclasses import replace
 
 from dpconfig.adapters import check_update, ds_stdlib
 from dpconfig.entrypoints.tk.app_state import AppState
+from dpconfig.service_layer.ui_ports import StatusLine
 
 
-__all__ = ['APP_UPDATE_CHECK', 'STDLIB_FETCH', 'finish_stdlib_fetch', 'load_stdlib', 'start_app_update_check']
+__all__ = [
+    'APP_UPDATE_CHECK',
+    'STDLIB_FETCH',
+    'STDLIB_WAIT_STATUS',
+    'finish_stdlib_fetch',
+    'load_stdlib',
+    'start_app_update_check',
+]
 
 STDLIB_FETCH = 'stdlib-fetch'
 APP_UPDATE_CHECK = 'app-update-check'
+STDLIB_WAIT_STATUS = 'Fetching standard library...'
 
 
 def load_stdlib(state: AppState, lib_path: str) -> None:
@@ -39,9 +48,21 @@ def load_stdlib(state: AppState, lib_path: str) -> None:
     state.background.start(STDLIB_FETCH, fetch, use_fetched)
 
 
-def finish_stdlib_fetch(state: AppState, pump: Callable[[], object]) -> None:
-    """Wait for a running startup fetch while ``pump`` repaints the window, and use its result."""
-    state.background.finish(STDLIB_FETCH, state.jobs, pump)
+def finish_stdlib_fetch(state: AppState, status: StatusLine) -> None:
+    """Wait for a running startup fetch and use its result.
+
+    ``status`` says so and repaints the window meanwhile, then gets its old text back:
+    Save may end right after this without a text of its own (the B69 question).
+    """
+    if not state.background.is_running(STDLIB_FETCH):
+        state.background.finish(STDLIB_FETCH, state.jobs, status.update)
+        return
+    shown = status.get()
+    status.set(STDLIB_WAIT_STATUS)
+    try:
+        state.background.finish(STDLIB_FETCH, state.jobs, status.update)
+    finally:
+        status.set(shown)
 
 
 def start_app_update_check(state: AppState, version: str, show: Callable[[check_update.UpdateStatus], object]) -> None:

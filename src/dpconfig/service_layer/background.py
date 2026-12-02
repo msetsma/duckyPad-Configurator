@@ -58,6 +58,10 @@ class BackgroundCalls:
         """Apply the result of every call that has ended, in start order; returns at once."""
         self._apply([pending for pending in self._pending if not pending.thread.is_alive()])
 
+    def is_running(self, name: str) -> bool:
+        """The call ``name`` was started and has not ended."""
+        return any(pending.name == name and pending.thread.is_alive() for pending in self._pending)
+
     def finish(self, name: str, jobs: JobRunner, pump: Callable[[], object]) -> None:
         """Wait for the call ``name`` while ``pump`` runs, then apply its result; nothing when it was applied before."""
         waiting = [pending for pending in self._pending if pending.name == name]

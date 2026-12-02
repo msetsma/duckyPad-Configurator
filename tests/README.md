@@ -70,7 +70,7 @@ The GUI's thin wrappers are covered by `tests/ui/handler_runner.py`, which drive
 Step 8.1 (one operation at a time, B11; [step8-concurrency-plan.md](../docs/step8-concurrency-plan.md)) has four suites:
 
 - `tests/ui/test_operation.py` (no Tk): the gate `operation.run_exclusive` and `unless_busy`.
-- `tests/ui/test_ui_input_lock.py` (`gui`): the grab, the focus and queued keys on the real `tk_root` (the close guard's tests are in `test_close_guard.py` since step 8.3).
+- `tests/ui/test_ui_input_lock.py` (`gui`): the grab, the focus, the busy cursor (step 8.6) and queued keys on the real `tk_root` (the close guard's tests are in `test_close_guard.py` since step 8.3).
 - `tests/ui/test_ui_app.py`: `ui_app.guard_callbacks` guards every callback field except the ones listed there. A new record or field fails until it is classified.
 - `tests/ui/handler_steps_busy.py`, steps of `handler_runner.py`: the real GUI is attacked (Save, Connect, Import, edits, window close) from inside a running operation, over fake device calls. Collect the errors an attack raises in a list and check that it is empty: `write_tree` turns them into "Save FAILED!".
 
@@ -94,7 +94,7 @@ Step 8.4 (the rest of the device calls on the worker) adds:
 Step 8.5 (the startup network calls on daemon threads, B20; B111) adds:
 
 - `tests/services/test_background.py`: `BackgroundCalls` (daemon threads, the wait and its pump, results applied once and on the caller's thread, a call that raises, the paused collector).
-- `tests/profile/test_startup_checks.py`: the cached stdlib is loaded before the fetch ends, the cache is read again when the fetch has ended, also when another instance replaced it, and changed lines clear `last_listing`, and the app update status reaches `show` on the caller's thread.
+- `tests/profile/test_startup_checks.py`: the cached stdlib is loaded before the fetch ends, the cache is read again when the fetch has ended, also when another instance replaced it, and changed lines clear `last_listing`, the status text during the wait (step 8.6), and the app update status reaches `show` on the caller's thread.
 - `tests/services/test_ds_stdlib_fetch.py`: a failed write keeps the cache, and the old copy stays until the new one is whole. `test_ds_stdlib_flows.py`: a first start downloads (B111), and an offline one tries again.
 - `handler_steps_busy.py`, step `stdlib_wait`: Save and Export wait for a fetch that only Tk's pump can end, then compile a key that calls a function only the fetched stdlib has.
 - `handler_support.finish_startup_checks(g)`: waits for both startup calls (stubs) and applies their results. The UI runners call it right after `start_gui`, so no snapshot shows "Checking...". A new runner must do the same.
