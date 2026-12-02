@@ -2,10 +2,10 @@ import os
 import hid
 import time
 import shutil
-import hid_common
-from hid_common import DUCKYPAD_TO_PC_HID_BUF_SIZE, PC_TO_DUCKYPAD_HID_BUF_SIZE
+from dpconfig.adapters import hid_common
+from dpconfig.adapters.hid_common import DUCKYPAD_TO_PC_HID_BUF_SIZE, PC_TO_DUCKYPAD_HID_BUF_SIZE
 from dpconfig.domain.dp_constants import profile_info_dot_txt
-from hid_transport import (
+from dpconfig.adapters.hid_transport import (
     HID_COMMAND_DUMP_SD,
     HID_COMMAND_OPEN_FILE_FOR_READING,
     HID_COMMAND_READ_FILE,

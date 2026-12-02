@@ -262,3 +262,31 @@ def test_allow_list_flags_flat_and_third_party_imports(tmp_path: Path) -> None:
 def test_prefix_match_is_by_whole_name_part() -> None:
     assert _is_under('tkinter.ttk', 'tkinter')
     assert not _is_under('tkinterx', 'tkinter')
+
+
+def test_adapters_contract_flags_flat_service_and_tk_imports(tmp_path: Path) -> None:
+    paths = [
+        _write(
+            tmp_path,
+            'dpconfig/adapters/probe.py',
+            'import os\n'
+            'import hid\n'
+            'from . import hid_op\n'
+            'from dpconfig.domain.file_op import DpFileOp\n'
+            'from dpconfig.adapters.text_io import read_text\n'
+            'import file_sync\n'
+            'import ui_text\n'
+            'import tkinter\n'
+            'import certifi\n'
+            'from ..service_layer import save_flow\n',
+        )
+    ]
+    found = violations(ADAPTERS, _app_files(tmp_path, paths))
+    assert [(v.line, v.imported) for v in found] == [
+        (6, 'file_sync'),
+        (7, 'ui_text'),
+        (8, 'tkinter'),
+        (9, 'certifi'),
+        (10, 'dpconfig.service_layer'),
+        (10, 'dpconfig.service_layer.save_flow'),
+    ]
