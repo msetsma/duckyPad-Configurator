@@ -33,11 +33,6 @@ class dp_key(object):
         self.dont_repeat = False
 
 class dp_profile(object):
-    def add_key_if_doesnt_exist(self, index):
-        if self.keylist[index] is None:
-            self.keylist[index] = dp_key()
-            self.keylist[index].index = index + 1
-
     def __str__(self):
         ret = ""
         ret += str('-----Profile info-----') + '\n'

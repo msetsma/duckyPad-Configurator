@@ -13,6 +13,7 @@ from profile_support import (
     LOCALES,
     TREE_SOURCES,
     TREES,
+    add_blank_key,
     check_golden,
     load_tree,
     locale_encoding,
@@ -144,7 +145,7 @@ def test_dp20_conversion_renumbers_moved_keys() -> None:
 def test_dp20_conversion_drops_unmappable_keys() -> None:
     profile = duck_objs.dp_profile()
     for slot in (0, 14, 15, 20):
-        profile.add_key_if_doesnt_exist(slot)
+        add_blank_key(profile, slot)
     profile.keylist = key_layout.dp20_keylist_to_dp24(profile.keylist)
     assert [i for i, k in enumerate(profile.keylist) if k is not None] == [0, 18]
 

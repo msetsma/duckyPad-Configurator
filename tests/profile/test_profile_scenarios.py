@@ -30,6 +30,7 @@ from profile_services import ExportJob, service_export, service_import, service_
 from profile_support import (
     TREE_SOURCES,
     TREES,
+    add_blank_key,
     check_golden,
     file_entry,
     key_at,
@@ -60,7 +61,7 @@ def _profile(name: str, scripts: dict[int, tuple[str | None, str]]) -> duck_objs
     profile = duck_objs.dp_profile()
     profile.name = name
     for slot, (press, release) in scripts.items():
-        profile.add_key_if_doesnt_exist(slot)
+        add_blank_key(profile, slot)
         key = key_at(profile, slot)
         key.name = f'K{slot + 1}'
         vars(key)['script'] = press

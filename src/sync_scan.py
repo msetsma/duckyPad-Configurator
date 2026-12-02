@@ -83,7 +83,6 @@ def compare_dir(orig_path: str, new_path: str) -> DirDiff:
     dirs_to_delete = {x for x in items_to_delete if _is_dir(_child(orig_path, x))}
 
     changed, unchecked = _changed_and_unchecked(orig_path, new_path, new_items.intersection(old_items))
-    # B10
     files_to_delete |= changed
     files_to_add |= changed
 

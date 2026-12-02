@@ -31,6 +31,7 @@ __all__ = [
     'TREES',
     'TREE_SOURCES',
     'SaveCase',
+    'add_blank_key',
     'check_golden',
     'error_snapshot',
     'file_entry',
@@ -147,6 +148,14 @@ def locale_encoding(encoding: str | None) -> Iterator[None]:
         return
     with mock.patch.object(locale, 'getpreferredencoding', return_value=encoding):
         yield
+
+
+def add_blank_key(profile: duck_objs.dp_profile, slot: int) -> None:
+    """Put a blank key in ``slot`` (1-based ``index``) unless the slot already holds one."""
+    if profile.keylist[slot] is None:
+        key = duck_objs.dp_key()
+        key.index = slot + 1
+        profile.keylist[slot] = key
 
 
 def key_at(profile: duck_objs.dp_profile, slot: int) -> duck_objs.dp_key:

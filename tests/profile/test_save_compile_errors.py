@@ -7,7 +7,7 @@ script, without the prepended flag lines), the line text and the compiler messag
 """
 
 import pytest
-from profile_support import key_at, make_setting
+from profile_support import add_blank_key, key_at, make_setting
 
 import duck_objs
 from compile_service import compile_all_scripts, compile_save_listing
@@ -22,7 +22,7 @@ def _profile(
 ) -> duck_objs.dp_profile:
     profile = duck_objs.dp_profile()
     profile.name = 'P'
-    profile.add_key_if_doesnt_exist(0)
+    add_blank_key(profile, 0)
     key = key_at(profile, 0)
     key.name = 'K1'
     key.script = press
