@@ -4,6 +4,8 @@ import PyInstaller.__main__
 import shutil
 import sys
 
+from _zip_source import main_version
+
 if 'win32' not in sys.platform:
     print("this script is for windows only!")
     exit()
@@ -24,20 +26,7 @@ def clean(additional=None):
                 print(f'Error deleting {_target}.')
 
 
-THIS_VERSION = None
-try:
-    mainfile = open('duckypad_config.py')
-    for line in mainfile:
-        if "THIS_VERSION_NUMBER =" in line:
-            THIS_VERSION = line.replace('\n', '').replace('\r', '').split("'")[-2]
-    mainfile.close()
-except Exception as e:
-    print('build_windows exception:', e)
-    exit()
-
-if THIS_VERSION is None:
-    print('could not find version number!')
-    exit()
+THIS_VERSION = main_version()
 
 clean(additional='duckypad*.zip')
 
