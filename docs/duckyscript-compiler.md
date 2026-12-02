@@ -2,7 +2,7 @@
 
 Current-code references name the module and symbol (for example `dsvm_preprocessor.run_all`); line numbers appear only for history and are at `e8d5d58`.
 
-> **Note.** The pinned commit is on fork branch `release/2.0` (tag `compiler-v2.0.0`): fork `master` with every compiler fix, minus upstream `e3054d2` (the `_DT_*` reserved variables). Those names are new reserved memory-map slots, so move to a commit that has them only as a deliberate change with a firmware-compat check and the compiler goldens.
+> **Note.** The pinned commit is on fork branch `release/2.0` (tag `compiler-v2.0.1`): fork `master` with every compiler fix, minus upstream `e3054d2` (the `_DT_*` reserved variables). Those names are new reserved memory-map slots, so move to a commit that has them only as a deliberate change with a firmware-compat check and the compiler goldens.
 
 The six `dsvm_*` modules are the package `duckstack-compiler`: `ds_compiler/` of our fork `msetsma/DuckStack`, pinned to a full commit. The fork carries our compiler fixes on top of upstream `duckyPad/DuckStack`; fix a compiler bug there, then move the pin ([build-and-release.md §7](build-and-release.md)). The files mark each fix with a `# B<N> fix` comment. Firmware semantics are not in this repo; where the meaning of an opcode depends on the VM, it is marked UNCERTAIN.
 
@@ -342,6 +342,6 @@ See [tech-debt.md](tech-debt.md) for full detail. Summary:
 | `% 0xff` where `& 0xff` meant | `dsvm_make_bytecode.get_key_combined_value` |
 | Module-global state (`global_context_dict`, `print_asm`, `already_imported_header_set`); not re-entrant. **Fixed in step 3:** all per compile ([architecture.md §4.2](architecture.md)) | [architecture.md §4.2](architecture.md), `dsvm_make_bytecode._make_dsb`, `dsvm_preprocessor.run_all` |
 | `DEFINE X a//b//c` failed as "already defined": `new_define` cut the comment at the last `//`, the comment pass at the first. **Fixed in the bug sweep (B59):** both cut at the first `//` (`strip_define_comment`). A DEFINE value still cannot hold `//` (B30, open: a fix changes the bytecode of scripts that compile today, owner decision) | `dsvm_preprocessor.strip_define_comment` |
-| An identity `DEFINE` (`DEFINE LONGNAME LONGNAME`) stops other DEFINEs on the same line from being replaced. Open (B58): the fix changes the bytecode of golden `087_define_identity_order`, owner decision | `dsvm_preprocessor.replace_DEFINE_once`, `replace_DEFINE` |
+| An identity `DEFINE` (`DEFINE LONGNAME LONGNAME`) stopped other DEFINEs on the same line from being replaced. Fixed in compiler 2.0.1 (B58); golden `087_define_identity_order` changed | `dsvm_preprocessor.replace_DEFINE_once`, `replace_DEFINE` |
 | `CTRL !` rejected as "Invalid combo character" (`!` rewritten to ` not `). **Fixed in the bug sweep (B60):** `replace_line_operators` keeps `!` on combo lines | `dsvm_preprocessor.replace_line_operators` |
 | Errors only Python's parser catches said "invalid syntax", with a trailing newline in `error_line_str`. **Fixed in the bug sweep (B64):** "Unknown command or invalid syntax", no newline (error text only) | `dsvm_make_bytecode.parser_error_comment`, `_make_dsb` |
