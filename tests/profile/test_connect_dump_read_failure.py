@@ -1,0 +1,74 @@
+"""B102: Connect over the real 2020 dump; a failed file read ends like every other ``DeviceError``."""
+
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+import hid
+import pytest
+from app_state_support import make_app_state
+from connect_fakes import OLD_DISPLAY, FakeGui, app_state_of, make_connect_run
+from device.fake_hid import FakeFirmware, FakeHidBus, FakeSdCard
+from profile_support import make_setting
+
+from dpconfig.adapters import dp20_dumpsd
+from dpconfig.domain.device_model import DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
+
+
+READ_FILE = 11
+HIDMSG = 4
+OLD_INFO = {'dp_model': DP_MODEL_OG_DUCKYPAD, 'serial': 'OLD', 'hid_path': b'old'}
+DP20_INFO = {'dp_model': DP_MODEL_OG_DUCKYPAD, 'serial': 'NEW20', 'hid_path': b'dp20', 'fw_version': '3.0.4'}
+
+
+def _failing_firmware(good_reads: int) -> FakeFirmware:
+    """A 2020 whose READ_FILE answers FR_DISK_ERR (1) with no data after ``good_reads`` chunks."""
+    fw = FakeFirmware(model=DP_MODEL_OG_DUCKYPAD)
+    fw.sd = FakeSdCard({'profile_info.txt': b'1 Main\n', 'profile_Main/key1.txt': b'STRING ' + b'a' * 200})
+    original = fw.handle
+    reads: list[int] = []
+
+    def handle(packet: Sequence[int]) -> list[int] | None:
+        if packet[2] == READ_FILE:
+            reads.append(1)
+            if len(reads) > good_reads:
+                return [4, 1] + [0] * 62
+        return original(packet)
+
+    vars(fw)['handle'] = handle
+    return fw
+
+
+def _previous_device() -> DuckyPadDevice:
+    device = DuckyPadDevice()
+    device.device_type = DP_MODEL_OG_DUCKYPAD
+    device.connection_type = HIDMSG
+    device.info_dict = OLD_INFO
+    return device
+
+
+def test_failed_read_shows_connect_failed_and_restores(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    bus = FakeHidBus()
+    bus.add_device(b'dp20', _failing_firmware(good_reads=2))
+    monkeypatch.setattr(hid, 'device', bus.device)
+    old_profiles: list[Any] = ['old profiles']
+    before = make_app_state(
+        device=_previous_device(), settings=make_setting(), profiles=old_profiles, root_path='old root'
+    )
+    gui = FakeGui(scan=[DP20_INFO])
+    mirror = tmp_path / 'hid_dump'
+    run = make_connect_run(tmp_path, gui, before, dump_sd=dp20_dumpsd.dump_sd, hid_dump_path=str(mirror))
+
+    run.connect_button_click()
+
+    state = app_state_of(run)
+    errors = [call for call in gui.calls if call.startswith('error:')]
+    assert len(errors) == 1
+    assert 'could not read profile_Main/key1.txt' in errors[0]
+    assert (state.profiles, state.root_path) == (['old profiles'], 'old root')
+    assert (state.device.device_type, state.device.connection_type) == (DP_MODEL_OG_DUCKYPAD, HIDMSG)
+    assert state.device.info_dict == OLD_INFO
+    assert gui.display == OLD_DISPLAY
+    assert 'ui_reset' in gui.calls
+    assert 'enable_buttons' not in gui.calls
+    assert not (mirror / 'profile_Main' / 'key1.txt').exists()
