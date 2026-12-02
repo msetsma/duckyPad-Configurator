@@ -251,7 +251,7 @@ Duplicate profile names: names differing only by case, or by trailing dots or sp
 
 Save never edits the device directly. It writes a complete new tree into a fresh backup folder, then makes the device tree match it. The steps in `save_flow.save_click` and `save_flow._sync_to_target` (was `save_click`, `duckypad_config.py:1029-1051` at `e8d5d58`):
 
-1. `save_flow.has_linked_profiles` stops Save when a profile folder is a symlink or junction (B108); then `save_flow.confirm_dropped_keys` (B69: Yes/No before keys a 2020 has no slot for are left out).
+1. `save_flow.has_linked_profiles` stops Save when a profile folder is a symlink or junction (B108), `save_flow.has_too_many_profiles` when the model does not load that many (B103); then `save_flow.confirm_dropped_keys` (B69: Yes/No before keys a 2020 has no slot for are left out).
 2. `save_flow.save_everything` writes the backup tree; `save_flow.show_skipped_notice_once` then shows the once-per-load notice of what the load skipped (B4).
 3. `save_flow._ready_target` checks that the target folder is still there (B18).
 4. `file_sync.plan_sync` plans the ops (`sync_scan.get_file_sync_ops`) and returns a frozen `sync_plan.SyncPlan`; nothing is written.

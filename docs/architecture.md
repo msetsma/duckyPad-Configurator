@@ -140,7 +140,7 @@ Every module here is Tk-free. `connect_flow` and `save_flow` take the `session.S
 | `profile_names` | Profile name clashes (B12): `name_key` (`lower` after dropping trailing dots and spaces; the SD card and the default Windows and macOS file systems ignore case, and Windows and FAT drop trailing dots; not `casefold`, which would join `ß` and `ss`), `is_name_taken(name, names, skip_index=None)` (Rename passes its own index; New, Duplicate and Import pass none), `find_name_clashes` (groups of two or more, in first-appearance order), `clash_text`. | none |
 | `key_layout` | 2020 <-> Pro slot tables `DP24_TO_DP20_LOOKUP_1IDX` / `DP20_TO_DP24_LOOKUP_0IDX` (read-only `MappingProxyType`), `get_appropriate_key_index` (B6, B13), `dp20_keylist_to_dp24` (renumbers moved keys, B26 fixed; it changes the given keys in place, B87). | `device_model`, `dp_constants`, `duck_objs` |
 | `script_text` | `is_blank_script`: the one "script is empty" rule (only whitespace and newlines, B48), used by `compile_service`, `profile_store` and `script_editor_flow.store_edit`. | none |
-| `dp_constants` | (no imports) `MAX_PROFILE_NAME_LEN` (16), `MAX_EXPANSION_MODULE_COUNT` (4), `CHANNELS_PER_EXPANSION_MODULE` (8), `MAX_EXPANSION_CHANNEL`, the slot constants `BUTTON_RE1_CW` ... `BUTTON_RE2_PUSH` (20 to 25), `EXP_BUTTON_START` (36), `SW_MATRIX_NUM_COLS` / `SW_MATRIX_NUM_ROWS`, `MECH_OBSW_COUNT` (20), `ROTARY_ENCODER_SW_COUNT` (6), `ONBOARD_SPARE_GPIO_COUNT` (10), `MAX_PROFILE_COUNT`, `MAX_PROFILE_COUNT_DP20` (64), `MAX_KEY_COUNT` (68), `KEY_NAME_MAX_CHAR_PER_LINE` (7, the OLED limit), the file names `profile_info_dot_txt` / `user_header_dot_txt`, the import tags `STDLIB_SOURCE_TAG_NO_SPACE` (`USE_STDLIB`) / `USER_HEADER_SOURCE_TAG_NO_SPACE` (`USE_UH`), `is_rotary_encoder_button` and `is_expansion_button` (B37). | none |
+| `dp_constants` | (no imports) `MAX_PROFILE_NAME_LEN` (16), `MAX_EXPANSION_MODULE_COUNT` (4), `CHANNELS_PER_EXPANSION_MODULE` (8), `MAX_EXPANSION_CHANNEL`, the slot constants `BUTTON_RE1_CW` ... `BUTTON_RE2_PUSH` (20 to 25), `EXP_BUTTON_START` (36), `SW_MATRIX_NUM_COLS` / `SW_MATRIX_NUM_ROWS`, `MECH_OBSW_COUNT` (20), `ROTARY_ENCODER_SW_COUNT` (6), `ONBOARD_SPARE_GPIO_COUNT` (10), `MAX_PROFILE_COUNT` (64), `MAX_PROFILE_COUNT_DP20` (31), `MAX_KEY_COUNT` (68), `KEY_NAME_MAX_CHAR_PER_LINE` (7, the OLED limit), the file names `profile_info_dot_txt` / `user_header_dot_txt`, the import tags `STDLIB_SOURCE_TAG_NO_SPACE` (`USE_STDLIB`) / `USER_HEADER_SOURCE_TAG_NO_SPACE` (`USE_UH`), `is_rotary_encoder_button` and `is_expansion_button` (B37). | none |
 | `domain_errors` | `DuckypadError` > `CompileError` > `ScriptTooLargeError`, `SaveError`, `ProfileImportError`, `ProfileLoadError` (B65), `DeviceBackupError`, `SyncDeleteError` (B56), `DeviceError` > `DeviceTimeoutError`, `DeviceBusyError`, `DeviceReplyError` (B9, B11), `NetworkError`; `str(error)` is the dialog text. | none |
 | `sync_plan` | The pure sync planner; it reads no file. It also holds the frozen `SyncPlan` record (`device_root`, `model_root`, `ops`), which moved here from `file_sync` in step L2. `plan_sync_ops(scan)` turns a frozen `TreeScan` (`DirDiff` per folder, `DirEntry` listings of removed folders emptied around protected paths, `protected`) into the `DpFileOp` list: writes before removals, a changed file copied over without a delete (B10), one level deep inside folders (B36). The B4 protected-path rules: `rel_path_in`, `op_rel_path`, `is_protected`, `holds_protected`, `must_empty_around`; no delete or rmdir touches a protected path. Also `make_file_op`, `get_remove_sps_ops` (device-side folder, B14), `is_duckypad_file` and `DUCKYPAD_FILE_WHITELIST` / `DUCKYPAD_FILE_BLACKLIST`. B79 and B80 tag workarounds around `DpFileOp`. | `dp_constants`, `file_op` |
 | `file_op` | (no imports) `DpFileOp`: one planned sync step (`action`, the source and destination parent and path, `local_dir`), a mutable plain class the planner fills; its `str()` still starts `dp_file_op(`; `==` and `hash` over the six fields. Import it as `from dpconfig.domain.file_op import DpFileOp`, because `hid_op` has parameters named `file_op`. | none |
@@ -289,6 +289,7 @@ graph LR
     save_flow --> domain_errors
     save_flow --> dp_constants
     save_flow --> sync_plan
+    save_flow --> profile_limit
     save_flow --> profile_names
     save_flow --> ui_ports
     fw_gate --> fw_window
@@ -297,6 +298,7 @@ graph LR
     profile_list_flow --> app_state
     profile_list_flow --> dp_constants
     profile_list_flow --> duck_objs
+    profile_list_flow --> profile_limit
     profile_list_flow --> profile_names
     profile_list_flow --> profile_store
     profile_list_flow --> ui_ports
@@ -399,6 +401,8 @@ graph LR
     profile_store --> key_layout
     profile_store --> profile_codec
     profile_store --> profile_names
+    profile_limit --> device_model
+    profile_limit --> dp_constants
     profile_store --> script_text
     profile_store --> shared
     profile_store --> text_io
