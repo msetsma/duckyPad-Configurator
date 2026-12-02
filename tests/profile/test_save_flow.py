@@ -22,9 +22,9 @@ import save_flow
 from app_state import AppState
 from device_model import DuckyPadDevice
 from domain_errors import SaveError
+from dp_constants import MAX_PROFILE_COUNT
 from duck_objs import dp_profile
 from save_flow import SaveSteps
-from shared import MAX_PROFILE_COUNT
 from ui_ports import SavePorts
 
 

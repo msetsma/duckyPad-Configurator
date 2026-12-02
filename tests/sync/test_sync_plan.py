@@ -3,7 +3,7 @@
 Each case under tests/fixtures/sync/trees/<case>/ holds a `device` tree (what is on
 the SD card, `orig_path`) and a `backup` tree (the new save, `modified_path`). The
 golden goldens/plan/<case>.json records the top-level compare_dir result and every
-op with all dp_file_op fields, paths relative to the case roots.
+op with all DpFileOp fields, paths relative to the case roots.
 
 Fixed in step 5 (goldens updated): B10, every write runs before the removals
 and a changed file is copied over its old version (no rmf); B14, state.sps

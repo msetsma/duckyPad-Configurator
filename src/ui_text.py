@@ -8,10 +8,11 @@ open).
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from dp_constants import KEY_NAME_MAX_CHAR_PER_LINE
 from duck_objs import dp_key
 from fw_window import model_name
+from profile_codec import Rgb
 from profile_store import clean_input
-from shared import KEY_NAME_MAX_CHAR_PER_LINE
 
 
 __all__ = [
@@ -22,9 +23,11 @@ __all__ = [
     'app_update_label',
     'clean_key_name_2lines',
     'dp_info_str',
+    'edit_header_button_name',
     'fw_update_label',
     'key_button_text',
     'key_name_text',
+    'rgb_to_hex',
     'script_text_for',
 ]
 
@@ -36,6 +39,14 @@ _UPDATE_AVAILABLE_BG = 'orange'
 # check_update.UpdateStatus values.
 _NO_UPDATE = 0
 _UPDATE_AVAILABLE = 1
+# The Dashboard button that opens the header editor; error texts name it.
+edit_header_button_name = 'Edit Headers'
+
+
+def rgb_to_hex(rgb_tuple: Rgb) -> str:
+    """``'#rrggbb'`` for an RGB tuple (B70: a malformed one raises ``ValueError``)."""
+    red, green, blue = rgb_tuple
+    return f'#{red:02x}{green:02x}{blue:02x}'
 
 
 def _clean_key_line(line: str) -> str:

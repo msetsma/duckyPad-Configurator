@@ -10,8 +10,9 @@ import hid
 import psutil
 
 import hid_transport
+from file_op import DpFileOp
 from hid_common import scan_duckypads
-from shared import (
+from hid_transport import (
     HID_COMMAND_CLOSE_FILE,
     HID_COMMAND_CREATE_DIR,
     HID_COMMAND_DELETE_DIR,
@@ -20,7 +21,6 @@ from shared import (
     HID_COMMAND_SW_RESET,
     HID_COMMAND_WRITE_FILE,
     HID_READ_FILE_PATH_SIZE_MAX,
-    dp_file_op,
 )
 
 
@@ -112,7 +112,7 @@ def eject_drive(vol_str: str) -> None:
         _logger.warning('eject failed (%s): %s', result.returncode, result.stderr.strip())
 
 
-def make_hid_file_path(file_op: dp_file_op) -> str:
+def make_hid_file_path(file_op: DpFileOp) -> str:
     """The device path of ``file_op``: '/' + local_dir/source_path, at most 55 characters."""
     # B47 (fixed in step 5): the device gets '/' separators on every OS. FAT
     # names cannot hold a backslash, so every backslash here is a separator.
@@ -129,7 +129,7 @@ def split_file_to_chunks(path: str | os.PathLike[str], chunk_size: int = 60) -> 
     return [data[i : i + chunk_size] for i in range(0, len(data), chunk_size)]
 
 
-def hid_write_file(file_op: dp_file_op, hid_obj: hid_transport.HidHandle) -> None:
+def hid_write_file(file_op: DpFileOp, hid_obj: hid_transport.HidHandle) -> None:
     """Open ``file_op``'s device path for writing (the firmware truncates it), send its chunks, close it."""
     file_path = make_hid_file_path(file_op)
     what = f'writing {file_path}'
@@ -149,7 +149,7 @@ _PATH_OPCODES = {
 }
 
 
-def do_hid_fileop(this_op: dp_file_op, hid_obj: hid_transport.HidHandle) -> None:
+def do_hid_fileop(this_op: DpFileOp, hid_obj: hid_transport.HidHandle) -> None:
     """Run one sync op over HID; a reply other than OK raises ``DeviceReplyError`` (B9, fixed in step 5)."""
     if this_op.action == this_op.copy_file:
         hid_write_file(this_op, hid_obj)

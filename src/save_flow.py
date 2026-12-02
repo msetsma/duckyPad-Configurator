@@ -43,10 +43,10 @@ from domain_errors import (
     SaveError,
     SyncDeleteError,
 )
+from dp_constants import MAX_PROFILE_COUNT
 from file_sync import SyncPlan
 from profile_names import is_name_taken
 from profile_store import SaveHooks, SaveTarget
-from shared import MAX_PROFILE_COUNT
 from ui_ports import DeviceInfo, SavePorts, StatusLine
 
 

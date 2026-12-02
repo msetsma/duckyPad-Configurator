@@ -14,7 +14,7 @@ from pathlib import Path
 
 import sync_plan
 from device_model import DuckyPadDevice
-from shared import dp_file_op
+from file_op import DpFileOp
 
 
 __all__ = [
@@ -33,7 +33,7 @@ MAX_LISTED = 12
 # The sync whitelist matches this prefix case-insensitively (sync_plan.DUCKYPAD_FILE_WHITELIST).
 PROFILE_FOLDER_PREFIX = 'profile_'
 
-_ACTIONS = dp_file_op()
+_ACTIONS = DpFileOp()
 _DELETES = frozenset({_ACTIONS.delete_file, _ACTIONS.rmdir})
 _RENAME_NOTE = (
     'A renamed profile is saved this way: the old name is removed and the new name added. '
@@ -54,7 +54,7 @@ class ProfileChanges:
         return bool(self.removed)
 
 
-def _profile_folder(op: dp_file_op) -> str | None:
+def _profile_folder(op: DpFileOp) -> str | None:
     """The top-level ``profile_*`` folder ``op`` acts in (or is), else None.
 
     A root file op (``rmf PROFILE_INFO.TXT``, ``rmf profile_notes.txt``) is not
@@ -74,7 +74,7 @@ def _names(folders: Iterable[str]) -> tuple[str, ...]:
     return tuple(_profile_name(folder) for folder in sorted(set(folders)))
 
 
-def profile_changes(ops: Sequence[dp_file_op], model_root: str) -> ProfileChanges:
+def profile_changes(ops: Sequence[DpFileOp], model_root: str) -> ProfileChanges:
     """Profiles ``ops`` delete from the device (rmdir, or deletes inside), and top-level profile folders they create.
 
     A folder counts as removed only when the new tree at ``model_root`` has no

@@ -18,10 +18,12 @@ from typing import Protocol
 
 import ds_stdlib
 import dsvm_make_bytecode
+import web_links
 from app_config import scale_px
+from dp_constants import USER_HEADER_SOURCE_TAG_NO_SPACE
 from dsvm_common import make_list_of_ds_line_obj_from_str_listing
 from duck_objs import dp_global_settings
-from shared import edit_header_button_name, user_header_source_tag_NO_SPACE
+from ui_text import edit_header_button_name
 from ui_theme import Theme
 from ui_widgets import add_right_click_menu
 
@@ -106,7 +108,7 @@ class HeaderEditor:
         program_listing = self._textbox.get('1.0', 'end-1c').replace('\r', '').split('\n')
         self._settings.user_header_line_list = program_listing
         ds_line_obj_list = make_list_of_ds_line_obj_from_str_listing(
-            program_listing, source_fn=user_header_source_tag_NO_SPACE
+            program_listing, source_fn=USER_HEADER_SOURCE_TAG_NO_SPACE
         )
         comp_result = dsvm_make_bytecode.make_dsb_no_exception(ds_line_obj_list, remove_unused_func=False)
         if comp_result.is_success:
@@ -138,7 +140,7 @@ def _build_stdlib_frame(frame: LabelFrame, settings: dp_global_settings, deps: H
     # Container for buttons to ensure they are next to each other
     stdlib_btn_container = Frame(frame)
     stdlib_btn_container.pack(side='bottom', fill='x', padx=5, pady=5)
-    btn_stdlib_docs = Button(stdlib_btn_container, text='StdLib Docs', command=ds_stdlib.open_stdlib_doc_url)
+    btn_stdlib_docs = Button(stdlib_btn_container, text='StdLib Docs', command=web_links.open_stdlib_doc_url)
     btn_stdlib_docs.pack(side='left', fill='x', expand=True, padx=(0, 2))
     fetch = partial(stdlib_fetch_click, settings, deps)
     btn_fetch_latest = Button(stdlib_btn_container, text='Fetch Latest', command=fetch)
@@ -149,7 +151,7 @@ def _build_header_frame(frame: LabelFrame, theme: Theme) -> tuple[Button, Label,
     """The User Header frame's widgets, packed: Save & Close (no command yet), the status label, the text box."""
     top_label = Label(
         frame,
-        text=f'To include this header, add  "{user_header_source_tag_NO_SPACE}"  to your script.',
+        text=f'To include this header, add  "{USER_HEADER_SOURCE_TAG_NO_SPACE}"  to your script.',
         justify='center',
     )
     top_label.pack(side='top', pady=(0, 0))

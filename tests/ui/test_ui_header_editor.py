@@ -18,6 +18,7 @@ import pytest
 from dialog_driver import driving
 
 import ds_stdlib
+import web_links
 from duck_objs import dp_global_settings
 from ui_header_editor import (
     CHECK_DELAY_MS,
@@ -274,7 +275,7 @@ def test_text_box_has_the_right_click_menu(tk_root: tkinter.Tk) -> None:
 
 def test_stdlib_docs_button_opens_the_docs(tk_root: tkinter.Tk, monkeypatch: pytest.MonkeyPatch) -> None:
     opened: list[None] = []
-    monkeypatch.setattr(ds_stdlib, 'open_stdlib_doc_url', lambda: opened.append(None))
+    monkeypatch.setattr(web_links, 'open_stdlib_doc_url', lambda: opened.append(None))
     settings = dp_global_settings(user_header_line_list=[], stdlib_line_list=[])
     _run(tk_root, settings, Recorder(), lambda window: _button(window, 'StdLib Docs').invoke())
     assert opened == [None]
