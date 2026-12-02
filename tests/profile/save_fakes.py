@@ -175,6 +175,7 @@ def make_save_run(
         eject=record('eject'),
         sw_reset=record('reset'),
         linked_profiles=link_check.linked_profile_dirs,
+        linked_files=link_check.linked_files,
         plan_sync=file_sync.plan_sync,
         apply_sync=record('sync'),
         refresh_hid_mirror=record('mirror'),

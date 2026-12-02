@@ -281,6 +281,7 @@ def save_ports() -> SavePorts:
             eject=hid_op.eject_drive,
             sw_reset=hid_op.duckypad_hid_sw_reset,
             linked_profiles=link_check.linked_profile_dirs,
+            linked_files=link_check.linked_files,
             plan_sync=file_sync.plan_sync,
             apply_sync=file_sync.apply_sync,
             refresh_hid_mirror=partial(file_sync.refresh_hid_mirror, delete_path=delete_path),

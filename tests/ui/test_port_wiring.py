@@ -88,6 +88,7 @@ FIELDS = {
         'hid_dump_path',
         'hide_encoders',
         'import_zip',
+        'linked_files',
         'linked_profiles',
         'listbox',
         'msc_drive',

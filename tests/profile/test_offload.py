@@ -31,7 +31,16 @@ from dpconfig.service_layer.worker import JobRunner
 
 
 CONNECT_JOBS = {'scan', 'sync_rtc', 'dump_sd', 'load_tree'}
-SAVE_JOBS = {'linked_profiles', 'plan_sync', 'back_up_tree', 'apply_sync', 'eject', 'sw_reset', 'refresh_hid_mirror'}
+SAVE_JOBS = {
+    'linked_profiles',
+    'linked_files',
+    'plan_sync',
+    'back_up_tree',
+    'apply_sync',
+    'eject',
+    'sw_reset',
+    'refresh_hid_mirror',
+}
 
 
 class CallError(OSError):
@@ -90,6 +99,7 @@ def test_save_offloads_the_file_sync_and_device_calls_only(tmp_path: Path) -> No
 
 SAVE_CALLS: dict[str, tuple[object, ...]] = {
     'linked_profiles': ('root',),
+    'linked_files': ('root', 'scope'),
     'plan_sync': ('root', 'backup', frozenset({'kept'})),
     'back_up_tree': ('root', 'copy', 'duckyPad'),
     'eject': ('root',),
@@ -218,13 +228,14 @@ def test_save_through_the_worker_makes_the_folder_equal_to_the_model(tmp_path: P
     ('name', 'error', 'last'),
     [
         ('linked_profiles', PermissionError('denied'), 'status:Save cancelled'),
+        ('linked_files', PermissionError('denied'), 'status:Save cancelled'),
         ('back_up_tree', DeviceBackupError('no room'), 'status:Save cancelled'),
         ('apply_sync', SyncDeleteError('locked'), 'error:locked'),
         ('plan_sync', OSError('odd tree'), 'info:odd tree'),
     ],
 )
 def test_save_handles_the_workers_errors_as_before(tmp_path: Path, name: str, error: Exception, last: str) -> None:
-    """The order of the steps too: a refused link check writes nothing, the new backup included (B108)."""
+    """The order of the steps too: a refused link check writes nothing, the new backup included (B108, B110)."""
 
     def fail(*args: object) -> None:
         del args
@@ -234,7 +245,7 @@ def test_save_handles_the_workers_errors_as_before(tmp_path: Path, name: str, er
     run = _local_save(tmp_path, gui, **{name: fail})
     run.save_click()
     assert gui.calls[-1] == last
-    assert (tmp_path / 'backups').exists() is (name != 'linked_profiles')
+    assert (tmp_path / 'backups').exists() is (name not in {'linked_profiles', 'linked_files'})
     assert (tmp_path / 'card' / 'profile_New').exists() is False
     assert set(gui.on_main) == {True}
 

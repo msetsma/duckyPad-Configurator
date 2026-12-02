@@ -7,7 +7,7 @@ the GUI's ``save_click``, ``import_profile_click`` and ``export_profile_click``
 build the ports per click.
 
 Save's order (B4 and the data-loss guardrails): refuse a target with a linked
-profile folder (B108), more profiles than the model loads (B103) or a profile
+profile folder (B108) or file it could change (B110), more profiles than the model loads (B103) or a profile
 name too long to load (B105), ask before it leaves out keys
 a duckyPad 2020 has no slot for (B69; No cancels), write the new backup, show the
 once-per-load notice, remount a gone Pro drive and use its path (B18 fixed;
@@ -40,6 +40,7 @@ from dpconfig.domain.domain_errors import (
 from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT_DP20, MAX_PROFILE_NAME_LEN
 from dpconfig.domain.profile_limit import max_profile_count
 from dpconfig.domain.profile_names import find_long_names, is_name_taken
+from dpconfig.domain.save_scope import make_save_scope
 from dpconfig.domain.sync_plan import SyncPlan
 from dpconfig.service_layer import compile_service, dropped_keys, load_notice, profile_delete_confirm, stale_key_files
 from dpconfig.service_layer.connect_state import connected_info
@@ -112,7 +113,9 @@ def save_everything(state: Session, ports: SavePorts, save_path: str, dp_obj: Du
     ports.status.set(COMPILE_STATUS)
     ports.status.update()
     try:
-        compile_service.compile_all_scripts(state.profiles, state.settings, ports.deps.pump)
+        compile_service.compile_all_scripts(
+            state.profiles, state.settings, ports.deps.pump, device_type=dp_obj.device_type
+        )
     except CompileError as e:
         ports.dialogs.showerror('Error', str(e))
         ports.status.set('Save FAILED!')
@@ -153,28 +156,43 @@ def show_skipped_notice_once(state: Session, ports: SavePorts) -> None:
         ports.dialogs.showwarning(load_notice.NOTICE_TITLE, notice)
 
 
-def linked_profiles_text(names: Sequence[str], target: str) -> str:
-    """B108: why Save refuses the linked profile folders ``names`` (``target``: 'duckyPad' or 'folder')."""
-    head = 'These profile folders are links' if len(names) > 1 else 'This profile folder is a link'
-    listed = '\n'.join(profile_delete_confirm.listed_names(names))
-    return (
-        f'{head} (symlink or junction) to another place:\n{listed}\n\n'
-        'Saving would change or delete files there. Nothing was written. Your edits are kept.\n\n'
-        f'Replace each link in the {target} with a real folder, then Save again.'
-    )
+def linked_profiles_text(folders: Sequence[str], target: str, files: Sequence[str] = ()) -> str:
+    """Why Save refuses the linked profile ``folders`` (B108) and ``files`` (B110; ``target``: 'duckyPad' or 'folder')."""
+    sections: list[str] = []
+    if folders:
+        head = 'These profile folders are links' if len(folders) > 1 else 'This profile folder is a link'
+        listed = '\n'.join(profile_delete_confirm.listed_names(folders))
+        sections.append(f'{head} (symlink or junction) to another place:\n{listed}')
+    if files:
+        head = 'These files are links' if len(files) > 1 else 'This file is a link'
+        listed = '\n'.join(profile_delete_confirm.listed_names(files))
+        sections.append(f'{head} (symlink) to another place:\n{listed}')
+    harm = 'change or delete files there' if folders else 'change the file there or delete the link'
+    kinds = ' or '.join([*(['folder'] if folders else []), *(['file'] if files else [])])
+    sections += [
+        f'Saving would {harm}. Nothing was written. Your edits are kept.',
+        f'Replace each link in the {target} with a real {kinds}, then Save again.',
+    ]
+    return '\n\n'.join(sections)
 
 
 def has_linked_profiles(state: Session, ports: SavePorts) -> bool:
-    """B108: True (after a dialog) when Save must stop: a profile folder is a link, or the check itself failed."""
+    """True (after a dialog) when Save must stop: the check failed, or found a link.
+
+    That is a linked profile folder (B108) or a linked file Save could write or delete (B110).
+    """
     target = profile_delete_confirm.target_name(state.device)
+    protected = state.skipped_on_load.report.protected_paths
+    scope = make_save_scope(state.profiles, state.settings, state.device.device_type, protected)
     try:
-        names = ports.deps.linked_profiles(state.root_path)
+        folders = ports.deps.linked_profiles(state.root_path)
+        files = [path for path in ports.deps.linked_files(state.root_path, scope) if path not in folders]
     except OSError as e:
         text = LINK_CHECK_FAILED_TEXT.format(target=target, error=e)
     else:
-        if not names:
+        if not folders and not files:
             return False
-        text = linked_profiles_text(names, target)
+        text = linked_profiles_text(folders, target, files)
     ports.dialogs.showerror('Error', text)
     ports.status.set('Save cancelled')
     return True
