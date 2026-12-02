@@ -1,6 +1,6 @@
 """Drive the real Tk-free services the way the GUI does.
 
-``src/duckypad_config.py`` delegates profile load, compile, save, import and
+``tk_gui`` delegates profile load, compile, save, import and
 export to ``profile_store``, ``compile_service`` and ``profile_transfer``. The
 functions below repeat the GUI's thin glue around them (``connect_flow.select_root_folder``,
 ``save_everything``, ``save_profile_to_temp_dir`` + ``zip_profiles``,

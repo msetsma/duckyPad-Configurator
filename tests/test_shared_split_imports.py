@@ -15,9 +15,11 @@ from import_scan import imported_modules
 from src_paths import SRC, app_modules, module_name, module_path
 
 
-SHARED_IMPORTERS = frozenset({'duckypad_config', 'profile_store', 'profile_transfer'})
-APP_BOOTSTRAP_IMPORTERS = frozenset({'duckypad_config'})
-WEB_LINKS_IMPORTERS = frozenset({'duckypad_config', 'ui_header_editor'})
+SHARED_IMPORTERS = frozenset({'tk_gui', 'profile_store', 'profile_transfer'})
+APP_BOOTSTRAP_IMPORTERS = frozenset({'tk_gui'})
+WEB_LINKS_IMPORTERS = frozenset({'tk_gui', 'ui_header_editor'})
+# Step L5b: the layer contract allows imports within a layer, so this pins that no GUI module imports the wiring back.
+TK_GUI_IMPORTERS = frozenset({'duckypad_config'})
 SIDE_EFFECT_FREE = (
     'dpconfig.adapters.shared',
     'dpconfig.domain.duck_objs',
@@ -51,7 +53,12 @@ def test_domain_module_imports_nothing(name: str) -> None:
 
 @pytest.mark.parametrize(
     ('target', 'allowed'),
-    [('shared', SHARED_IMPORTERS), ('app_bootstrap', APP_BOOTSTRAP_IMPORTERS), ('web_links', WEB_LINKS_IMPORTERS)],
+    [
+        ('shared', SHARED_IMPORTERS),
+        ('app_bootstrap', APP_BOOTSTRAP_IMPORTERS),
+        ('web_links', WEB_LINKS_IMPORTERS),
+        ('tk_gui', TK_GUI_IMPORTERS),
+    ],
 )
 def test_only_the_listed_modules_import(target: str, allowed: frozenset[str]) -> None:
     assert _importers(target) == allowed

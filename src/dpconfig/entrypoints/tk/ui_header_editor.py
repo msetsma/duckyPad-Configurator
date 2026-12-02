@@ -5,8 +5,8 @@ modal (``grab_set`` and ``parent.wait_window``). Its text goes into
 ``settings.user_header_line_list`` when it opens, 500 ms after each edit, and on
 "Save & Close" or Escape, which then closes it and re-checks the selected key's
 script. "Fetch Latest" is the stdlib fetch with ``force_fetch=True`` (the
-startup fetch stays in ``duckypad_config``). What the window calls outside Tk
-comes in through ``HeaderEditorDeps``, which ``duckypad_config`` builds per
+startup fetch stays in ``tk_gui``). What the window calls outside Tk
+comes in through ``HeaderEditorDeps``, which ``tk_gui`` builds per
 click.
 """
 
@@ -48,7 +48,7 @@ _STDLIB_INFO = (
 
 
 class YesNoDialogs(Protocol):
-    """The one dialog the window asks (``duckypad_config.TkDialogs`` provides it)."""
+    """The one dialog the window asks (``tk_gui.TkDialogs`` provides it)."""
 
     def askyesno(self, title: str | None = None, message: str | None = None) -> bool:
         """Yes/No question; True for Yes."""

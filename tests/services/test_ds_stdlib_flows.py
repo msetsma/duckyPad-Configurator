@@ -1,4 +1,4 @@
-"""Characterize the stdlib call sequences duckypad_config.py runs.
+"""Characterize the stdlib call sequences the GUI runs.
 
 Startup (duckypad_config.py:253-255): ensure_dpds_stdlib, fetch_update,
 get_latest_stdlib_lines. The "Update StdLib" button (duckypad_config.py:1191-1193):

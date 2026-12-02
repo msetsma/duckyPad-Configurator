@@ -9,7 +9,7 @@ The caller sets the sandboxed home/app-data variables (``tests/conftest.py``);
 system temp folder, so a run by hand cannot write into the real one.
 Like ``snapshot_runner.py``, this script stubs the network (stdlib fetch, app
 update check) and dark-mode detection, honours ``DUCKYPAD_TEST_WINDOW_POS`` (``window_position``),
-imports ``duckypad_config`` (since step 7.10 that builds nothing) and builds
+imports ``tk_gui`` (that builds nothing) and builds
 the window with its ``start_gui``, the call ``main()`` makes, without the
 timer and ``mainloop``. The widgets are read through ``WINDOW.app``
 (``handler_support.app_of``).
@@ -21,15 +21,15 @@ unscripted question fails the step. The device layer is replaced too
 stand-ins that only have what Connect needs (and, for Save, eject and reboot
 stand-ins that raise), so no step can reach a real
 duckyPad. Since step 7.6 Connect is ``connect_flow`` over ports that
-``duckypad_config.connect_ports`` builds on every click from the GUI's current
+``tk_gui.connect_ports`` builds on every click from the GUI's current
 globals, so the replaced names reach it; since step 7.7 Save, import and export
-go through ``save_flow`` over the ports ``duckypad_config.save_ports`` builds the
+go through ``save_flow`` over the ports ``tk_gui.save_ports`` builds the
 same way. Fixture trees are only read; every step that saves works on a copy
 under the work dir.
 
 The output holds, per step, the observed model (names, colours, flags read
 back through ``APP_STATE``) and the dialogs it asked, plus the names of every
-function of ``duckypad_config.py`` that ran. An exception in a handler, also
+function of ``tk_gui.py`` that ran. An exception in a handler, also
 one Tk would only print from a button callback, stops the run with a
 traceback and a non-zero exit, so a missed rename fails the test.
 """
@@ -84,8 +84,8 @@ __all__ = ['FLOW_SOURCE', 'GRID_FLOW_SOURCE', 'KEY_FLOW_SOURCE', 'SCRIPT_FLOW_SO
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / 'src'
-GUI_SOURCE = SRC / 'duckypad_config.py'
 TK_LAYER = SRC / 'dpconfig' / 'entrypoints' / 'tk'
+GUI_SOURCE = TK_LAYER / 'tk_gui.py'
 FLOW_SOURCE = TK_LAYER / 'profile_list_flow.py'
 SCRIPT_FLOW_SOURCE = TK_LAYER / 'script_editor_flow.py'
 KEY_FLOW_SOURCE = TK_LAYER / 'key_config_flow.py'
@@ -113,21 +113,26 @@ def _install_stubs() -> None:
 
 
 def load_gui() -> Namespace:
-    """Import ``duckypad_config`` with the stubs in place; no window yet (step 7.10)."""
+    """Import ``tk_gui`` with the stubs in place; no window yet (step 7.10)."""
     os.environ['DUCKYPAD_UI_SCALE'] = '1'
     sys.path.insert(0, str(SRC))
     _require_sandbox()
     _install_stubs()
-    module = importlib.import_module('duckypad_config')
+    module = importlib.import_module('dpconfig.entrypoints.tk.tk_gui')
     assert module.__file__ is not None
     assert Path(module.__file__) == GUI_SOURCE
     return vars(module)
 
 
+def app_version() -> str:
+    """The version the entry script ``duckypad_config`` passes to the GUI."""
+    return importlib.import_module('duckypad_config').THIS_VERSION_NUMBER
+
+
 def build_gui() -> Namespace:
     """Import the GUI and build its window with ``start_gui``; returns the module's namespace."""
     g = load_gui()
-    g['start_gui']()
+    g['start_gui'](app_version())
     return g
 
 
@@ -475,6 +480,26 @@ def step_repeat_func(ctx: Context) -> Observed:
     return {'rearmed': armed, 'checked': checked}
 
 
+def step_backups(ctx: Context) -> Observed:
+    """The Backups button per platform: the opener's name, and whether it got exactly the backup folder."""
+    g = ctx.g
+    replaced = {name: g[name] for name in ('sys', 'subprocess', 'open_url_safe')}
+    opened: list[list[object]] = []
+
+    def popen(argv: list[str]) -> None:
+        opened.append([Path(argv[0]).stem, argv[1:] == [g['backup_path']]])
+
+    g['subprocess'] = SimpleNamespace(Popen=popen)
+    g['open_url_safe'] = lambda url: opened.append(['open_url_safe', url == g['backup_path']])
+    try:
+        for platform in ('darwin', 'linux', 'win32'):
+            g['sys'] = SimpleNamespace(platform=platform)
+            g['backup_button_click']()
+    finally:
+        g.update(replaced)
+    return {'opened': opened}
+
+
 STEPS: tuple[tuple[str, Step], ...] = (
     ('startup', step_startup),
     ('connect_not_found_cancel', step_connect_not_found_cancel),
@@ -503,6 +528,7 @@ STEPS: tuple[tuple[str, Step], ...] = (
     ('save_declined_delete', step_save_declined_delete),
     ('save_confirmed_delete', step_save_confirmed_delete),
     ('repeat_func', step_repeat_func),
+    ('backups', step_backups),
 )
 
 
@@ -563,7 +589,7 @@ def run(out: Path, work: Path) -> None:
     results: dict[str, Observed] = {}
     sys.setprofile(log.hook)
     try:
-        g['start_gui']()
+        g['start_gui'](app_version())
         app_of(g).root.report_callback_exception = errors.report
         for name, step in STEPS:
             results[name] = _run_step(ctx, errors, step)

@@ -9,7 +9,7 @@ Step 7.9b added the profile-list edits (``profile_list_flow`` over
 ``ScriptEditorPorts``), step 7.9d the key config (``key_config_flow`` over
 ``KeyConfigPorts``), step 7.9e the key grid and the refreshes that span the
 frames (``key_grid_flow`` over ``KeyGridPorts``). The GUI
-(``duckypad_config.connect_ports``, ``save_ports``, ``fw_gate_ports``,
+(``tk_gui.connect_ports``, ``save_ports``, ``fw_gate_ports``,
 ``profile_list_ports``, ``script_editor_ports``, ``key_config_ports``,
 ``key_grid_ports``) builds
 each record from its widgets, Tk dialogs and device modules on every click;

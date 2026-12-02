@@ -99,13 +99,20 @@ SERVICE_LAYER = LayerContract(
 )
 
 # Step L5a: the entrypoints may import every layer below, Tk (stdlib), the vendored
-# compiler and ``certifi`` (``app_bootstrap``); device and network libraries only
+# compiler, ``certifi`` (``app_bootstrap``) and, since L5b, ``darkdetect`` (``tk_gui``); device and network libraries only
 # through the adapters. The allow list makes an import of the entry script
 # (``import duckypad_config``) a violation.
 ENTRYPOINTS = LayerContract(
     'dpconfig.entrypoints',
     ('hid', 'requests', 'psutil', 'platformdirs', 'win32api'),
-    allowed=('dpconfig.domain', 'dpconfig.adapters', 'dpconfig.service_layer', 'certifi', *VENDORED_COMPILER),
+    allowed=(
+        'dpconfig.domain',
+        'dpconfig.adapters',
+        'dpconfig.service_layer',
+        'certifi',
+        'darkdetect',
+        *VENDORED_COMPILER,
+    ),
 )
 
 CONTRACTS: tuple[LayerContract, ...] = (DOMAIN, ADAPTERS, SERVICE_LAYER, ENTRYPOINTS)
@@ -401,7 +408,8 @@ def test_entrypoints_contract_flags_device_network_and_entry_script_imports(tmp_
             'import hid\n'
             'import requests\n'
             'import duckypad_config\n'
-            'import ui_layout\n',
+            'import ui_layout\n'
+            'import darkdetect\n',
         )
     ]
     found = violations(ENTRYPOINTS, _app_files(tmp_path, paths))

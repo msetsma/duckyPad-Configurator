@@ -8,10 +8,10 @@ Scripts, Resources and Updates (the startup app-update check runs in between,
 through the injected ``show_app_update``), the resource buttons, Import and
 Export, the "<-- Select a key" hint and the Expansion Modules frame. Every
 ``root.update()`` stays inside the frame builders, where it was. Nothing here
-makes a widget at import time; ``duckypad_config.start_gui`` calls it once.
+makes a widget at import time; ``tk_gui.start_gui`` calls it once.
 
 ``AppSlot`` holds the built ``App`` for the GUI's handlers, which read the
-widgets through it. It is empty at import, so importing ``duckypad_config``
+widgets through it. It is empty at import, so importing ``tk_gui``
 opens no window.
 """
 

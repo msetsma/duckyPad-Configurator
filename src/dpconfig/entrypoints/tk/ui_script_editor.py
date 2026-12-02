@@ -7,7 +7,7 @@ before it is placed, after the script box is placed and before its
 ``<<Modified>>`` binding, after the tabs, after the syntax label). The frame
 itself is not placed here: ``key_button_click`` shows it when a key with a
 script is selected. The label, the box and the tabs call what
-``duckypad_config`` passes in ``ScriptEditorCallbacks``; the logic lives in
+``tk_gui`` passes in ``ScriptEditorCallbacks``; the logic lives in
 the Tk-free ``script_editor_flow``. ``TkScriptEditorView`` is the
 ``ui_ports.ScriptEditorView`` over the built frame. Nothing here builds a
 widget at import time.

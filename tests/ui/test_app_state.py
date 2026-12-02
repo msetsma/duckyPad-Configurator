@@ -1,6 +1,6 @@
 """Step 7.5a: the GUI keeps its state in one ``AppState``, and prints through ``console``.
 
-The AST guard reads ``duckypad_config.py`` (and, since step 7.6,
+The AST guard reads ``duckypad_config.py`` and ``tk_gui.py`` (and, since step 7.6,
 ``connect_flow.py``; since step 7.7 ``save_flow.py`` and ``fw_gate.py``; since step 7.8
 ``ui_widgets.py``, ``ui_dialogs.py`` and ``ui_header_editor.py``; since step 7.9a
 ``ui_dashboard.py``; since step 7.9b ``ui_profiles.py`` and
@@ -35,6 +35,7 @@ from dpconfig.service_layer.session import Session
 GUI_SOURCES = module_paths(
     (
         'duckypad_config',
+        'tk_gui',
         'connect_flow',
         'save_flow',
         'fw_gate',

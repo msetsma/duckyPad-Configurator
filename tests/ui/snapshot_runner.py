@@ -1,13 +1,13 @@
 """Build the real GUI in this process and write its widget tree to a text file.
 
 Run as a script by ``test_ui_snapshot.py``, one subprocess per scenario,
-because a process holds one main window (``duckypad_config.WINDOW``):
+because a process holds one main window (``tk_gui.WINDOW``):
 
     python snapshot_runner.py <scenario> <output file>
 
 The caller sets the sandboxed home/app-data variables. This script stubs the
 network (stdlib fetch, app update check) and dark-mode detection, imports
-``duckypad_config`` (since step 7.10 that builds nothing) and builds the window
+``tk_gui`` (that builds nothing) and builds the window
 with its ``start_gui``, the call ``main()`` makes, without the timer and
 ``mainloop``; it runs the scenario's steps through the GUI's own handlers, and
 records every widget: geometry manager and place info, every option whose
@@ -37,7 +37,7 @@ __all__ = ['SCENARIOS', 'Scenario', 'main']
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / 'src'
-GUI_SOURCE = SRC / 'duckypad_config.py'
+GUI_SOURCE = SRC / 'dpconfig' / 'entrypoints' / 'tk' / 'tk_gui.py'
 TREES = REPO / 'tests' / 'fixtures' / 'profile' / 'trees'
 
 
@@ -120,7 +120,7 @@ def _install_stubs(scenario: Scenario) -> None:
 
 
 def _app(g: Namespace) -> Any:
-    """The built window (``duckypad_config.WINDOW.app``, a ``ui_app.App``)."""
+    """The built window (``tk_gui.WINDOW.app``, a ``ui_app.App``)."""
     return g['WINDOW'].app
 
 
@@ -128,10 +128,10 @@ def _build(scenario: Scenario) -> Namespace:
     os.environ['DUCKYPAD_UI_SCALE'] = scenario.scale
     sys.path.insert(0, str(SRC))
     _install_stubs(scenario)
-    module = importlib.import_module('duckypad_config')
+    module = importlib.import_module('dpconfig.entrypoints.tk.tk_gui')
     assert module.__file__ is not None
     assert Path(module.__file__) == GUI_SOURCE
-    module.start_gui()
+    module.start_gui(importlib.import_module('duckypad_config').THIS_VERSION_NUMBER)
     return vars(module)
 
 

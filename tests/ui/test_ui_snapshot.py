@@ -1,6 +1,6 @@
 """Widget-tree snapshots of the real GUI, the safety net for the step-7 UI split.
 
-Each scenario builds ``src/duckypad_config.py`` in a subprocess
+Each scenario builds the GUI (``tk_gui``) in a subprocess
 (``snapshot_runner.py``), runs a few steps through the GUI's own handlers and
 compares the widget tree with ``golden/<platform>/<scenario>.txt``. Goldens
 are per platform because Tk defaults, fonts and a few app branches (Linux

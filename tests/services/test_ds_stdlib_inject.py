@@ -18,7 +18,7 @@ from services.fakes import FakeFetch, FakeRequestsResponse, Recorder
 NOW = 1_800_000_000
 HOUR = 3600
 R = ds_stdlib.stdlib_fetch_result
-GUI_SOURCES: tuple[Path, ...] = module_paths(('duckypad_config', 'ui_header_editor'))
+GUI_SOURCES: tuple[Path, ...] = module_paths(('tk_gui', 'ui_header_editor'))
 
 
 def _clock() -> float:

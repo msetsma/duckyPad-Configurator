@@ -4,7 +4,7 @@ Moved from ``duckypad_config.py`` with their behaviour unchanged. Each window
 takes a ``parent`` (the app's root), grabs the input and blocks in
 ``parent.wait_window`` until it closes, as before. The MSC wait keeps its
 order (status text, ``pump`` (``root.update``), sleep) with every outside call
-injected through ``MscWait``, which ``duckypad_config`` builds per call. The
+injected through ``MscWait``, which ``tk_gui`` builds per call. The
 firmware prompts, the model question and the other message boxes are not here:
 they are plain ``messagebox`` calls (in ``fw_gate``, ``connect_flow`` and the
 GUI's handlers), not windows of their own.
@@ -102,7 +102,7 @@ def pick_profiles_to_export(
 
 @dataclass(frozen=True)
 class MscWait:
-    """What the wait for the duckyPad's USB drive calls; ``duckypad_config.msc_wait`` builds it per call.
+    """What the wait for the duckyPad's USB drive calls; ``tk_gui.msc_wait`` builds it per call.
 
     ``mountpoint``: the drive label to look for instead of the device's own (``DUCKYPAD_MS_MOUNTPOINT``);
     ``status``: shows a line in the status bar; ``pump``: lets Tk redraw (``root.update``).

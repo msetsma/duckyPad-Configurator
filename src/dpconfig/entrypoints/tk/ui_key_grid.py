@@ -10,7 +10,7 @@ slots, the 6 encoder slots and their captions, and the 10 spare slots),
 ``build_expansion`` (the expansion frame, its page buttons, captions and 32
 slots, then its unplaced 2020 stand-in, step 7.11). ``join_key_grid`` puts the 68 slots in ``ui_layout.SLOT_ORDER``, the
 GUI's ``key_button_list``, and checks the count after each part with an explicit
-``raise``. The slots, Rotate and the page buttons call what ``duckypad_config``
+``raise``. The slots, Rotate and the page buttons call what ``tk_gui``
 passes in ``KeyGridCallbacks``; the logic lives in the Tk-free
 ``key_grid_flow``. Nothing here builds a widget at import time.
 

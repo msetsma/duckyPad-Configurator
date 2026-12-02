@@ -1,4 +1,4 @@
-"""Import ``duckypad_config`` with Tk, the network and dark-mode detection blocked, and report what import did.
+"""Import ``duckypad_config`` (and with it ``tk_gui``) with Tk, the network and dark-mode detection blocked, and report what import did.
 
 Run as a script by ``test_gui_import.py`` (step 7.10), in a fresh process:
 
@@ -11,8 +11,8 @@ Before the import, ``tkinter.Tk`` and ``tkinter.Tcl``, ``socket.socket``,
 call or probed the dark mode fails, and so does one whose blocked call a
 library caught: the report lists every attempt, and ``test_gui_import`` allows
 only urllib3's local ``::1`` IPv6 probe.
-Then ``main()`` runs with ``start_gui`` replaced by a stand-in, to record what
-it does after the build.
+Then the entry script's ``main()`` runs with ``tk_gui.start_gui`` replaced by a
+stand-in, to record the version it passes and what the GUI does after the build.
 """
 
 import json
@@ -100,10 +100,15 @@ def _window_built(module: object) -> bool:
     return True
 
 
-def _main_calls(module: object) -> list[list[object]]:
+def _main_calls(entry: object, gui: object) -> list[list[object]]:
     root = RootStandIn()
-    vars(module)['start_gui'] = lambda: SimpleNamespace(root=root)
-    vars(module)['main']()
+
+    def start_gui(version: str) -> SimpleNamespace:
+        root.calls.append(['start_gui', version])
+        return SimpleNamespace(root=root)
+
+    vars(gui)['start_gui'] = start_gui
+    vars(entry)['main']()
     return root.calls
 
 
@@ -115,14 +120,16 @@ def main(argv: list[str]) -> int:
 
     import duckypad_config
     from dpconfig.adapters import shared
+    from dpconfig.entrypoints.tk import tk_gui
 
     report = {
         'default_root_is_none': getattr(tkinter, '_default_root', None) is None,
-        'window_built': _window_built(duckypad_config),
+        'window_built': _window_built(tk_gui),
         'ssl_cert_file': os.environ.get('SSL_CERT_FILE'),
         'certifi_where': certifi.where(),
         'app_data_exists': Path(shared.app_save_path).exists(),
-        'main_calls': _main_calls(duckypad_config),
+        'main_calls': _main_calls(duckypad_config, tk_gui),
+        'version': duckypad_config.THIS_VERSION_NUMBER,
         'blocked_attempts': ATTEMPTS,
     }
     Path(argv[1]).write_text(json.dumps(report, indent=1), encoding='utf-8')

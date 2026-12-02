@@ -4,7 +4,7 @@
 socket layer and ``darkdetect.isDark`` replaced by functions that raise, under
 a home/app-data folder of its own; every blocked attempt is recorded, so one
 that a library catches fails the test too. ``app_bootstrap.configure_process()``
-runs at import of ``duckypad_config`` on purpose (plan §5 item 7; step L1b moved
+runs at import of ``tk_gui`` (which ``duckypad_config`` imports) on purpose (plan §5 item 7; step L1b moved
 it out of ``shared``): ``SSL_CERT_FILE`` points at certifi's
 bundle before ``main()`` can fetch anything, and its "NOTE TO MYSELF" line is
 printed. The welcome lines, the app-data folders, the stdlib load and the
@@ -25,7 +25,7 @@ import pytest
 
 HERE = Path(__file__).resolve().parent
 PROBE = HERE / 'import_probe.py'
-GUI_SOURCE = HERE.parent / 'src' / 'duckypad_config.py'
+ENTRY_SOURCE = HERE.parent / 'src' / 'duckypad_config.py'
 HOME_VARS = ('HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'XDG_DATA_HOME')
 RUN_TIMEOUT_S = 120
 
@@ -95,14 +95,22 @@ def test_ssl_cert_file_is_set_by_import(probe: tuple[subprocess.CompletedProcess
     assert Path(str(report['ssl_cert_file'])).is_file()
 
 
-def test_main_arms_the_timer_then_runs_mainloop(
+def test_main_builds_with_the_version_arms_the_timer_then_runs_mainloop(
     probe: tuple[subprocess.CompletedProcess[str], dict[str, object]],
 ) -> None:
     _, report = probe
-    assert report['main_calls'] == [['after', 500, 'repeat_func'], ['mainloop']]
+    assert report['main_calls'] == [['start_gui', report['version']], ['after', 500, 'repeat_func'], ['mainloop']]
+
+
+def test_entry_script_imports_only_the_gui_module() -> None:
+    """Step L5b: the entry script holds the changelog, the version and ``main``; everything else is in ``tk_gui``."""
+    tree = ast.parse(ENTRY_SOURCE.read_text(encoding='utf-8'))
+    imports = [ast.unparse(node) for node in ast.walk(tree) if isinstance(node, ast.Import | ast.ImportFrom)]
+    assert imports == ['from dpconfig.entrypoints.tk import tk_gui']
+    assert [node.name for node in ast.walk(tree) if isinstance(node, ast.FunctionDef | ast.ClassDef)] == ['main']
 
 
 def test_running_the_file_calls_main() -> None:
     """The module ends with ``if __name__ == '__main__': main()``, the entry of the source run and both builds."""
-    last = ast.parse(GUI_SOURCE.read_text(encoding='utf-8')).body[-1]
+    last = ast.parse(ENTRY_SOURCE.read_text(encoding='utf-8')).body[-1]
     assert ast.unparse(last) == "if __name__ == '__main__':\n    main()"

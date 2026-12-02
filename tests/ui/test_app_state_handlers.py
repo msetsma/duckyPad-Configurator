@@ -1,6 +1,6 @@
 """Every GUI handler that reads or writes ``APP_STATE`` runs in the real GUI (step 7.5a).
 
-``handler_runner.py`` builds ``src/duckypad_config.py`` once in a subprocess,
+``handler_runner.py`` builds the GUI (``tk_gui``) once in a subprocess,
 drives each handler through the GUI's own globals with dialogs and the device
 layer stubbed, and writes what each step read back through ``APP_STATE``.
 These tests check those outcomes; they hold no widget-tree goldens, so they
@@ -296,6 +296,10 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'dialogs': ['askyesno'],
     },
     'repeat_func': {'checked': [False, True], 'rearmed': [[500, 'repeat_func'], [500, 'repeat_func']], 'dialogs': []},
+    'backups': {
+        'opened': [['open', True], ['xdg-open', True], ['open_url_safe', True]],
+        'dialogs': ['showinfo', 'showinfo', 'showinfo'],
+    },
 }
 
 

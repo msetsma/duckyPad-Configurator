@@ -11,6 +11,7 @@ import pytest
 from app_state_support import make_session
 from connect_fakes import GRID_ERRORS, OLD_DISPLAY, FakeGui, make_connect_run
 from profile_support import TREES, make_dp_type, make_setting
+from src_paths import module_path
 
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DuckyPadDevice
 from dpconfig.service_layer import connect_flow
@@ -18,7 +19,7 @@ from dpconfig.service_layer.session import Session
 
 
 REPO = Path(__file__).resolve().parents[2]
-GUI_SOURCE = REPO / 'src' / 'duckypad_config.py'
+GUI_SOURCE = module_path('tk_gui')
 USBMSC = 3
 OLD_INFO = {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': 'OLD', 'hid_path': b'old'}
 PRO_INFO = {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': 'NEWPRO', 'hid_path': b'pro', 'fw_version': '3.0.0'}
@@ -44,7 +45,7 @@ def _production_grid_error_names() -> list[str]:
             if not isinstance(value, ast.Tuple):
                 pytest.fail(f'CONNECT_GRID_ERRORS is not a tuple literal: {ast.unparse(value)}')
             return [ast.unparse(element) for element in value.elts]
-    pytest.fail('no module-level CONNECT_GRID_ERRORS assignment in duckypad_config.py')
+    pytest.fail('no module-level CONNECT_GRID_ERRORS assignment in tk_gui.py')
 
 
 def test_production_grid_errors_are_the_step_7_6_decision() -> None:

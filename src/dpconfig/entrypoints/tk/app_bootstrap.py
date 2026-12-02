@@ -1,4 +1,4 @@
-"""Process-wide setup the app runs at import of ``duckypad_config`` (step L1b, from ``shared``).
+"""Process-wide setup the app runs at import of ``tk_gui`` (step L1b, from ``shared``).
 
 ``configure_process`` points OpenSSL at certifi's CA bundle (``SSL_CERT_FILE``)
 and prints the DSVM reminder line, which ``shared`` did at its first import.
