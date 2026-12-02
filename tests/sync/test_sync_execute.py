@@ -70,6 +70,24 @@ def test_msc_sync_skips_subfolder_of_a_new_profile(connection: str, tmp_path: Pa
     assert gamma == ['profile_Gamma/config.txt']
 
 
+@pytest.mark.parametrize('connection', ['usbmsc', 'local_dir'])
+def test_msc_sync_reports_each_op_before_it_runs(connection: str, tmp_path: Path) -> None:
+    """Step 8.6: the same ``Saving: <path>`` line per op as the HID sync."""
+    paths = copy_case('added_profile', tmp_path)
+    plan = file_sync.plan_sync(str(paths.device), str(paths.backup))
+    before = snapshot_tree(paths.device)
+    texts: list[str] = []
+
+    def progress(text: str) -> None:
+        if not texts:
+            assert snapshot_tree(paths.device) == before
+        texts.append(text)
+
+    file_sync.apply_sync(plan, _make_dp(connection), progress)
+    assert texts == [f'Saving: {op.source_path}' for op in plan.ops]
+    assert len(texts) > 1
+
+
 def test_msc_sync_file_vs_dir_raises_without_changes(tmp_path: Path) -> None:
     paths = copy_case('file_vs_dir_clash', tmp_path)
     before = snapshot_tree(paths.device)

@@ -90,10 +90,22 @@ def test_lock_frame_has_no_class_toplevel_or_all_bindings(tk_root: tkinter.Tk) -
         assert tk_root.children[ui_input_lock.LOCK_NAME].bindtags() == ('.input_lock',)
 
 
+@pytest.mark.parametrize('cursor', ['', 'hand2'])
+def test_lock_shows_the_busy_cursor_then_the_old_one(tk_root: tkinter.Tk, cursor: str) -> None:
+    tk_root.configure(cursor=cursor)
+    try:
+        with ui_input_lock.input_locked(tk_root):
+            assert str(tk_root.cget('cursor')) == ui_input_lock.BUSY_CURSOR
+        assert str(tk_root.cget('cursor')) == cursor
+    finally:
+        tk_root.configure(cursor='')
+
+
 def test_lock_is_released_when_the_block_raises(tk_root: tkinter.Tk) -> None:
     with pytest.raises(BlockFailedError), ui_input_lock.input_locked(tk_root):
         raise BlockFailedError
     assert tk_root.grab_current() is None
+    assert str(tk_root.cget('cursor')) == ''
     assert ui_input_lock.LOCK_NAME not in tk_root.children
 
 

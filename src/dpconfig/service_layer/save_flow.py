@@ -48,6 +48,7 @@ from dpconfig.service_layer.ui_ports import DeviceInfo, SavePorts, StatusLine
 
 __all__ = [
     'BACKUP_STATUS',
+    'COMPILE_STATUS',
     'DEFAULT_STEPS',
     'DRIVE_TIMEOUT_TEXT',
     'EJECT_TIMEOUT_STATUS',
@@ -76,6 +77,7 @@ __all__ = [
 # B99
 _MKDIR_PAUSE_S = 0.05
 
+COMPILE_STATUS = 'Compiling...'
 BACKUP_STATUS = 'Backing up current profiles...'
 EJECT_TIMEOUT_STATUS = 'Saved, but not ejected'
 EJECT_TIMEOUT_TITLE = 'Do not unplug yet'
@@ -110,10 +112,13 @@ def make_save_hooks(status: StatusLine, sleep: Callable[[float], object]) -> Sav
 
 def save_everything(state: Session, ports: SavePorts, save_path: str, dp_obj: DuckyPadDevice) -> bool:
     """Compile every key, pump after each, write the model tree to ``save_path``; False (after a dialog) on failure."""
+    ports.status.set(COMPILE_STATUS)
+    ports.status.update()
     try:
         compile_service.compile_all_scripts(state.profiles, state.settings, ports.deps.pump)
     except CompileError as e:
         ports.dialogs.showerror('Error', str(e))
+        ports.status.set('Save FAILED!')
         return False
     ports.status.set('Saving...')
     ports.status.update()

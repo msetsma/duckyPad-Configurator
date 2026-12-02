@@ -16,9 +16,10 @@ from tkinter import Frame, TclError, Tk
 from dpconfig.adapters.console_log import console
 
 
-__all__ = ['CLOSE_TEXT', 'CLOSE_TITLE', 'LOCK_NAME', 'CloseGuard', 'guard_close', 'hold', 'input_locked']
+__all__ = ['BUSY_CURSOR', 'CLOSE_TEXT', 'CLOSE_TITLE', 'LOCK_NAME', 'CloseGuard', 'guard_close', 'hold', 'input_locked']
 
 LOCK_NAME = 'input_lock'
+BUSY_CURSOR = 'watch'
 CLOSE_TITLE = 'Still working'
 CLOSE_TEXT = 'Closing now can leave the duckyPad half written. Close anyway?'
 
@@ -45,10 +46,15 @@ def input_locked(root: Tk) -> Iterator[None]:
     no longer match the model. The first one also delivers the pending
     ``<<Modified>>`` of text already in a box; the last one drops what was clicked
     or typed while a step blocked.
+
+    The pointer is ``BUSY_CURSOR`` for the block (step 8.6). Widgets without a cursor
+    of their own take the root's; text boxes and links keep theirs.
     """
     focused = str(root.tk.call('focus', '-lastfor', str(root)))
+    cursor = str(root.cget('cursor'))
     sink = Frame(root, name=LOCK_NAME, takefocus=0)
     try:
+        root.configure(cursor=BUSY_CURSOR)
         sink.bindtags((str(sink),))
         sink.place(x=0, y=0, width=1, height=1)
         sink.update_idletasks()  # maps the frame: Tk delays the focus of an unmapped one; queued keys would slip past
@@ -60,6 +66,7 @@ def input_locked(root: Tk) -> Iterator[None]:
             root.update()
         finally:
             sink.destroy()
+            root.configure(cursor=cursor)
         if root.tk.getboolean(root.tk.call('winfo', 'exists', focused)):
             root.tk.call('focus', focused)
 
