@@ -7,7 +7,8 @@ The AST guard reads ``duckypad_config.py`` and ``tk_gui.py`` (and, since step 7.
 ``profile_list_flow.py``; since step 7.9c ``ui_script_editor.py`` and
 ``script_editor_flow.py``; since step 7.9d ``ui_key_config.py`` and
 ``key_config_flow.py``; since step 7.9e ``ui_key_grid.py`` and
-``key_grid_flow.py``; since step 7.10 ``ui_app.py``) as text, without
+``key_grid_flow.py``; since step 7.10 ``ui_app.py``; since step 8.1
+``operation.py`` and ``ui_input_lock.py``) as text, without
 importing it: no code names a retired model global, and ``APP_STATE`` is
 built once at module level and never rebound. The unit tests pin
 ``AppState`` and, since step L4b, the ``session.Session`` that holds its model
@@ -52,13 +53,15 @@ GUI_SOURCES = module_paths(
         'ui_key_grid',
         'key_grid_flow',
         'ui_app',
+        'operation',
+        'ui_input_lock',
     )
 )
 RETIRED_GLOBALS = frozenset(
     {'THIS_DUCKYPAD', 'this_global_setting', 'profile_list', 'dp_root_folder_path', 'skipped_on_load'}
 )
 SESSION_FIELDS = ('device', 'settings', 'profiles', 'root_path', 'skipped_on_load')
-UI_FIELDS = ('selected_key', 'last_rgb', 'drag', 'expansion_page', 'keys_landscape', 'notices', 'editor')
+UI_FIELDS = ('selected_key', 'last_rgb', 'drag', 'expansion_page', 'keys_landscape', 'notices', 'editor', 'operation')
 
 
 @pytest.fixture(scope='module')

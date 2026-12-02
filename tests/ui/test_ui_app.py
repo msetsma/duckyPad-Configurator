@@ -6,13 +6,17 @@ root (the frames in their old creation order, the Scripts tab variable made
 before any other variable, the startup app-update check called once, after the
 app-update label exists and before the firmware label and the resource
 buttons do), the root's title and resizability, and the slot's fill-once rule.
+
+Step 8.1 (B11): ``guard_callbacks``, with every callback listed as refused or
+allowed while an operation runs.
 """
 
 import inspect
 import sys
 import tkinter
-from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass, field, fields, is_dataclass, replace
+from typing import Any
 
 import pytest
 
@@ -25,6 +29,7 @@ from dpconfig.entrypoints.tk.ui_app import (
     AppSlotError,
     WindowSpec,
     build_app,
+    guard_callbacks,
 )
 from dpconfig.entrypoints.tk.ui_dashboard import DashboardCallbacks
 from dpconfig.entrypoints.tk.ui_key_config import KeyConfigCallbacks
@@ -171,3 +176,81 @@ def test_slot_is_empty_until_filled_once(root: tkinter.Tk) -> None:
     assert slot.app is app
     with pytest.raises(AppSlotError, match='already built'):
         slot.fill(app)
+
+
+# A new record or field fails the test until it is listed here. Decide first whether skipping it while an
+# operation runs is safe: for a ``<<Modified>>`` handler it is not (``ui_app.UNGUARDED``).
+REFUSED_WHILE_BUSY: Mapping[str, tuple[str, ...]] = {
+    'dashboard': ('connect', 'save', 'backups', 'edit_header'),
+    'profiles': (
+        'select',
+        'shift_up',
+        'remove',
+        'shift_down',
+        'add',
+        'duplicate',
+        'rename',
+        'bg_color',
+        'kd_color',
+        'dim_unused',
+        'halfstep',
+        'kd_checkbox',
+    ),
+    'key_grid': ('rotate', 'click', 'drag_start', 'drag_release', 'page_minus', 'page_plus', 'open_dpp'),
+    'key_config': ('remove', 'custom_color', 'allow_abort', 'dont_repeat', 'color'),
+    'script_editor': ('instructions', 'press', 'release'),
+    'transfer': ('import_profiles', 'export_profiles'),
+}
+ALLOWED_WHILE_BUSY = frozenset(
+    {'key_config.name_modified', 'script_editor.modified', 'resource_links', 'show_app_update'}
+)
+
+
+def _answer(*args: object) -> object:
+    return args
+
+
+def _answering(value: Any) -> Any:
+    """``value`` (a callbacks record, a mapping of callbacks or one callback) with ``_answer`` for every callback."""
+    if is_dataclass(value) and not isinstance(value, type):
+        return replace(value, **{item.name: _answer for item in fields(value)})
+    return dict.fromkeys(value, _answer) if isinstance(value, Mapping) else _answer
+
+
+def _guarded(busy: Callable[[], bool]) -> AppCallbacks:
+    """Guarded callbacks that return their arguments when they run."""
+    plain = _callbacks(_ignore)
+    answering = replace(plain, **{item.name: _answering(getattr(plain, item.name)) for item in fields(plain)})
+    return guard_callbacks(answering, busy)
+
+
+def _results(callbacks: AppCallbacks) -> dict[str, set[object]]:
+    """What each callback returns for the argument 1, by path (``dashboard.save``); a mapping shares one path."""
+    found: dict[str, set[object]] = {}
+    for item in fields(callbacks):
+        value = getattr(callbacks, item.name)
+        if is_dataclass(value):
+            found.update({f'{item.name}.{sub.name}': {getattr(value, sub.name)(1)} for sub in fields(value)})
+        else:
+            found[item.name] = {call(1) for call in (value.values() if isinstance(value, Mapping) else [value])}
+    return found
+
+
+def test_guard_refuses_every_callback_while_busy_except_the_listed_ones() -> None:
+    results = _results(_guarded(lambda: True))
+    refused = {f'{record}.{name}' for record, names in REFUSED_WHILE_BUSY.items() for name in names}
+    assert {path for path, seen in results.items() if seen == {None}} == refused
+    assert {path for path, seen in results.items() if seen == {(1,)}} == ALLOWED_WHILE_BUSY
+
+
+def test_guard_lets_every_callback_through_when_idle() -> None:
+    results = _results(_guarded(lambda: False))
+    assert {path for path, seen in results.items() if seen != {(1,)}} == set()
+
+
+def test_guard_asks_busy_on_every_call() -> None:
+    busy = [False]
+    save = _guarded(lambda: busy[0]).dashboard.save
+    assert save() == ()
+    busy[0] = True
+    assert save() is None

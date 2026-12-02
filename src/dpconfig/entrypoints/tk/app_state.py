@@ -9,6 +9,7 @@ profiles, folder, load report), never replaced by another one. The UI fields
 start at the values the GUI's old globals had: no key selected, violet as the
 last picked colour, no drag, expansion module 0, no one-time notice shown and
 an editor that was never edited or checked, and onboard slots not placed yet.
+``operation`` names the running Connect, Save, Import or Export (step 8.1, B11); None when none runs.
 The grouped UI fields are frozen records that a handler replaces (``dataclasses.replace``) instead of changing.
 """
 
@@ -51,7 +52,17 @@ class EditorState:
 class AppState:
     """The session model and the UI state that goes with it."""
 
-    __slots__ = ('drag', 'editor', 'expansion_page', 'keys_landscape', 'last_rgb', 'notices', 'selected_key', 'session')
+    __slots__ = (
+        'drag',
+        'editor',
+        'expansion_page',
+        'keys_landscape',
+        'last_rgb',
+        'notices',
+        'operation',
+        'selected_key',
+        'session',
+    )
 
     def __init__(self, *, session: Session) -> None:
         self.session = session
@@ -62,6 +73,7 @@ class AppState:
         self.keys_landscape: bool | None = None
         self.notices = Notices()
         self.editor = EditorState()
+        self.operation: str | None = None
 
 
 def has_selected_key(state: AppState, profile_selection: Sequence[int]) -> bool:

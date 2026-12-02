@@ -47,6 +47,15 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import FrameType, SimpleNamespace
 
+from handler_steps_busy import (
+    step_busy_back_up,
+    step_busy_connect,
+    step_busy_error,
+    step_busy_export,
+    step_busy_pick,
+    step_busy_queued_click,
+    step_busy_save,
+)
 from handler_steps_keys import (
     step_drag_key,
     step_expansion_paging,
@@ -59,6 +68,7 @@ from handler_steps_keys import (
 )
 from handler_steps_profiles import step_profile_list_edits, step_profile_settings, step_profile_toggles
 from handler_support import (
+    TREES,
     CallbackErrors,
     Context,
     DialogModule,
@@ -69,6 +79,7 @@ from handler_support import (
     Observed,
     Step,
     app_of,
+    device_info,
     dialog_function,
     profile_names,
     require_sandboxed_app_data,
@@ -90,7 +101,6 @@ FLOW_SOURCE = TK_LAYER / 'profile_list_flow.py'
 SCRIPT_FLOW_SOURCE = TK_LAYER / 'script_editor_flow.py'
 KEY_FLOW_SOURCE = TK_LAYER / 'key_config_flow.py'
 GRID_FLOW_SOURCE = TK_LAYER / 'key_grid_flow.py'
-TREES = REPO / 'tests' / 'fixtures' / 'profile' / 'trees'
 CLOCK_START = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 
 
@@ -237,17 +247,6 @@ def _panels(g: Namespace) -> Observed:
     }
 
 
-def _info(g: Namespace, model: str) -> dict[str, object]:
-    """A scan result as ``hid_op.scan_duckypads`` reports it, for the stand-in device."""
-    return {
-        'dp_model': getattr(sys.modules['dpconfig.domain.device_model'], model),
-        'fw_version': '3.0.0',
-        'serial': 'TEST',
-        'hid_path': b'no-device',
-        'hid_msg': [0] * 16,
-    }
-
-
 def step_startup(ctx: Context) -> Observed:
     state = state_of(ctx.g)
     return {**_loaded(ctx.g), 'stdlib_loaded': bool(state.session.settings.stdlib_line_list), 'ui': ui_state(ctx.g)}
@@ -300,7 +299,7 @@ def step_connect_local_folder(ctx: Context) -> Observed:
 
 
 def step_connect_dp20(ctx: Context) -> Observed:
-    ctx.g['hid_op'].scan_duckypads = lambda: [_info(ctx.g, 'DP_MODEL_OG_DUCKYPAD')]
+    ctx.g['hid_op'].scan_duckypads = lambda: [device_info('DP_MODEL_OG_DUCKYPAD')]
     try:
         ctx.g['connect_button_click']()
     finally:
@@ -313,7 +312,7 @@ def step_connect_pro_storage_timeout(ctx: Context) -> Observed:
     """From the 2020 tree, a Pro whose drive never shows up: B6 puts the 2020 back, and B13 its look with it."""
     g = ctx.g
     real_msc_drive = g['put_duckypad_in_msc_mode_and_get_drive_path']
-    g['hid_op'].scan_duckypads = lambda: [_info(g, 'DP_MODEL_DUCKYPAD_PRO')]
+    g['hid_op'].scan_duckypads = lambda: [device_info('DP_MODEL_DUCKYPAD_PRO')]
     g['put_duckypad_in_msc_mode_and_get_drive_path'] = lambda dp_info_dict: None
     try:
         g['connect_button_click']()
@@ -325,7 +324,7 @@ def step_connect_pro_storage_timeout(ctx: Context) -> Observed:
 
 
 def step_connect_pro(ctx: Context) -> Observed:
-    ctx.g['hid_op'].scan_duckypads = lambda: [_info(ctx.g, 'DP_MODEL_DUCKYPAD_PRO')]
+    ctx.g['hid_op'].scan_duckypads = lambda: [device_info('DP_MODEL_DUCKYPAD_PRO')]
     ctx.g['hid_op'].get_duckypad_drive = lambda disk_label: str(TREES / 'pro_typical')
     try:
         ctx.g['connect_button_click']()
@@ -343,7 +342,7 @@ def step_connect_dp20_dump_fails(ctx: Context) -> Observed:
     """
     g = ctx.g
     real_dumpsd = g['dp20_dumpsd']
-    g['hid_op'].scan_duckypads = lambda: [_info(g, 'DP_MODEL_OG_DUCKYPAD')]
+    g['hid_op'].scan_duckypads = lambda: [device_info('DP_MODEL_OG_DUCKYPAD')]
     g['dp20_dumpsd'] = SimpleNamespace(dump_sd=lambda *args: False)
     try:
         g['connect_button_click']()
@@ -527,6 +526,13 @@ STEPS: tuple[tuple[str, Step], ...] = (
     ('save_local', step_save_local),
     ('save_declined_delete', step_save_declined_delete),
     ('save_confirmed_delete', step_save_confirmed_delete),
+    ('busy_save', step_busy_save),
+    ('busy_connect', step_busy_connect),
+    ('busy_back_up', step_busy_back_up),
+    ('busy_error', step_busy_error),
+    ('busy_export', step_busy_export),
+    ('busy_pick', step_busy_pick),
+    ('busy_queued_click', step_busy_queued_click),
     ('repeat_func', step_repeat_func),
     ('backups', step_backups),
 )

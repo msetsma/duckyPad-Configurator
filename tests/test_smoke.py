@@ -59,6 +59,7 @@ MODULES = [
     'dpconfig.entrypoints.tk.key_config_flow',
     'dpconfig.entrypoints.tk.key_grid_flow',
     'dpconfig.entrypoints.tk.status_print',
+    'dpconfig.entrypoints.tk.operation',
     'dpconfig.entrypoints.tk.ui_app',
     'dsvm_make_bytecode',
 ]
