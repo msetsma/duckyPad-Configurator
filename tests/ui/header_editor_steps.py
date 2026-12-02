@@ -10,7 +10,7 @@ import sys
 import tkinter
 from collections.abc import Callable
 
-from handler_support import Context, Namespace, Observed, set_text, state_of
+from handler_support import Context, Namespace, Observed, app_of, set_text, state_of
 
 
 __all__ = ['step_header_editor', 'step_stdlib_fetch']
@@ -37,7 +37,7 @@ def _in_header_editor(ctx: Context, act: Callable[[tkinter.Toplevel], None]) -> 
     Returns the calls of ``check_syntax`` the window made (its deps read the GUI's ``check_syntax`` per click).
     """
     g = ctx.g
-    root = g['root']
+    root = app_of(g).root
     rechecks: list[dict[str, object]] = []
     real_check_syntax = g['check_syntax']
 
@@ -49,7 +49,7 @@ def _in_header_editor(ctx: Context, act: Callable[[tkinter.Toplevel], None]) -> 
     root.wait_window = drive
     g['check_syntax'] = lambda **kwargs: rechecks.append(kwargs)
     try:
-        g['edit_header_button'].invoke()
+        app_of(g).dashboard.edit_header_button.invoke()
     finally:
         del root.wait_window
         g['check_syntax'] = real_check_syntax
@@ -59,7 +59,7 @@ def _in_header_editor(ctx: Context, act: Callable[[tkinter.Toplevel], None]) -> 
 def _header_marked(g: Namespace) -> bool:
     """Whether "Edit Headers" shows the green "has content" colour (``highlightbackground`` on macOS)."""
     option = 'highlightbackground' if sys.platform == 'darwin' else 'fg'
-    return str(g['edit_header_button'].cget(option)) == g['THEME'].ok
+    return str(app_of(g).dashboard.edit_header_button.cget(option)) == app_of(g).theme.ok
 
 
 def step_stdlib_fetch(ctx: Context) -> Observed:

@@ -1,15 +1,15 @@
 """Build the real GUI in this process and write its widget tree to a text file.
 
 Run as a script by ``test_ui_snapshot.py``, one subprocess per scenario,
-because ``src/duckypad_config.py`` builds its Tk root and widgets at import
-time and keeps them in module globals:
+because a process holds one main window (``duckypad_config.WINDOW``):
 
     python snapshot_runner.py <scenario> <output file>
 
 The caller sets the sandboxed home/app-data variables. This script stubs the
-network (stdlib fetch, app update check) and dark-mode detection, executes
-the GUI source as a module that is not ``__main__`` (so no timer and no
-``mainloop``), runs the scenario's steps through the GUI's own handlers, and
+network (stdlib fetch, app update check) and dark-mode detection, imports
+``duckypad_config`` (since step 7.10 that builds nothing) and builds the window
+with its ``start_gui``, the call ``main()`` makes, without the timer and
+``mainloop``; it runs the scenario's steps through the GUI's own handlers, and
 records every widget: geometry manager and place info, every option whose
 value differs from the Tk default, bindings, and the contents of list and
 text widgets. Command callbacks are recorded by function name.
@@ -19,7 +19,7 @@ open the window there, e.g. on a second monitor, instead of where the window
 manager puts it. The position is not recorded, so the snapshot is the same.
 """
 
-import importlib.util
+import importlib
 import json
 import os
 import re
@@ -60,14 +60,14 @@ def _load(tree: str, *, pro: bool) -> Step:
 
 def _select_key(slot: int) -> Step:
     def step(g: Namespace) -> None:
-        g['key_button_click'](g['key_button_list'][slot])
+        g['key_button_click'](_app(g).key_grid.slots[slot])
 
     return step
 
 
 def _rotate(g: Namespace) -> None:
     """Toggle Rotate (``pro_typical`` starts in landscape, so this goes to portrait)."""
-    variable = g['ONBOARD'].rotate.var  # step 7.9e: Rotate's variable is in ONBOARD
+    variable = _app(g).key_grid.onboard.rotate.var  # step 7.9e: Rotate is in the key grid's onboard part
     variable.set(1 - variable.get())
     g['rotate_keys_click']()
 
@@ -75,7 +75,7 @@ def _rotate(g: Namespace) -> None:
 def _tick(g: Namespace) -> None:
     """One pass of ``repeat_func`` without re-arming its timer."""
     g['check_syntax']()
-    g['update_header_button_color'](g['edit_header_button'], g['APP_STATE'].settings)
+    g['update_header_button_color'](_app(g).dashboard.edit_header_button, g['APP_STATE'].settings)
 
 
 @dataclass(frozen=True)
@@ -133,17 +133,20 @@ def _open_root_at(position: str) -> None:
     vars(tkinter)['Tk'] = PositionedTk
 
 
+def _app(g: Namespace) -> Any:
+    """The built window (``duckypad_config.WINDOW.app``, a ``ui_app.App``)."""
+    return g['WINDOW'].app
+
+
 def _build(scenario: Scenario) -> Namespace:
     os.environ['DUCKYPAD_UI_SCALE'] = scenario.scale
     sys.path.insert(0, str(SRC))
     _install_stubs(scenario)
-    # Imported under another name, so its ``__name__ == '__main__'`` blocks stay off.
-    spec = importlib.util.spec_from_file_location('duckypad_config_snapshot', GUI_SOURCE)
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
+    # Step 7.10: importing builds nothing; start_gui builds the window the way main() does.
+    module = importlib.import_module('duckypad_config')
+    assert module.__file__ is not None
+    assert Path(module.__file__) == GUI_SOURCE
+    module.start_gui()
     return vars(module)
 
 
@@ -200,10 +203,10 @@ def _walk(widget: tkinter.Misc) -> list[tuple[str, dict[str, object]]]:
 
 def snapshot_text(g: Namespace) -> str:
     """One line per widget, then the slot order of ``key_button_list``."""
-    root = g['root']
+    root = _app(g).root
     root.update()
     lines = [f'{path} {json.dumps(record, sort_keys=True, ensure_ascii=False)}' for path, record in _walk(root)]
-    lines.append('key_button_list ' + json.dumps([str(w) for w in g['key_button_list']]))
+    lines.append('key_button_list ' + json.dumps([str(w) for w in _app(g).key_grid.slots]))
     return _machine_neutral('\n'.join(lines) + '\n')
 
 
@@ -221,7 +224,7 @@ def main(argv: list[str]) -> int:
     for step in scenario.steps:
         step(g)
     Path(argv[2]).write_text(snapshot_text(g), encoding='utf-8', newline='\n')
-    g['root'].destroy()
+    _app(g).root.destroy()
     return 0
 
 

@@ -18,6 +18,7 @@ import key_config_flow
 import key_grid_flow
 import profile_transfer
 from app_state import AppState
+import ui_app
 import ui_dashboard
 import ui_dialogs
 import ui_header_editor
@@ -26,7 +27,8 @@ import ui_key_grid
 import ui_profiles
 import ui_script_editor
 import ui_text
-from app_config import AppConfig, scale_px
+from app_config import AppConfig
+from console_log import console
 from ui_dashboard import TkStatusLine, TkUpdateLabel
 from ui_key_grid import TkGridView
 from ui_ports import (
@@ -64,9 +66,7 @@ from shared import (
     ui_print,
 )
 from tkinter import (
-    FALSE,
     Button,
-    IntVar,
     Label,
     TclError,
     Tk,
@@ -274,30 +274,30 @@ APP_STATE = AppState(
     skipped_on_load=load_notice.SkippedOnLoad(),
 )
 
-def scaled_size(size: int) -> int:
-    return scale_px(size, UI_SCALE)
+# Step 7.10: the main window, held once start_gui (main() and the UI test runners) has built it.
+# Empty at import: the handlers below read the widgets through WINDOW.app when they run.
+WINDOW = ui_app.AppSlot()
 
-# darkdetect.isDark() can return None (no dark-mode support), which means light.
-THEME = Theme.detect(is_dark=bool(darkdetect.isDark()), platform=sys.platform)
+WELCOME_LINES = (
+    '\n\n--------------------------',
+    '\n\nWelcome to duckyPad Configurator!\n',
+    'This window prints debug information.',
+)
 
-ensure_dir(app_save_path)
-ensure_dir(backup_path)
-ensure_dir(hid_dump_path)
+def prepare_app_data() -> None:
+    """The app-data folders, then the console's welcome lines (step 7.10: was import time, same order)."""
+    ensure_dir(app_save_path)
+    ensure_dir(backup_path)
+    ensure_dir(hid_dump_path)
+    for line in WELCOME_LINES:
+        console.info('%s', line)
 
-print("\n\n--------------------------")
-print("\n\nWelcome to duckyPad Configurator!\n")
-print("This window prints debug information.")
-
-default_button_color = THEME.default_button_color
-
-MAIN_WINDOW_WIDTH = scaled_size(1070)
-MAIN_WINDOW_HEIGHT = scaled_size(605)
-INVALID_ROOT_FOLDER_STRING = "<---- Press to connect"
-
-ds_stdlib.ensure_dpds_stdlib(ext_lib_path)
-# B20: the automatic fetch gives up after 5 s; "Fetch Latest" keeps 30 s.
-ds_stdlib.fetch_update(ext_lib_path, timeout_s=ds_stdlib.STARTUP_FETCH_TIMEOUT_S)
-APP_STATE.settings.stdlib_line_list = ds_stdlib.get_latest_stdlib_lines(ext_lib_path)
+def load_stdlib() -> None:
+    """The stdlib file, its startup fetch (a network call) and its lines in ``APP_STATE`` (step 7.10: was import time)."""
+    ds_stdlib.ensure_dpds_stdlib(ext_lib_path)
+    # B20: the automatic fetch gives up after 5 s; "Fetch Latest" keeps 30 s.
+    ds_stdlib.fetch_update(ext_lib_path, timeout_s=ds_stdlib.STARTUP_FETCH_TIMEOUT_S)
+    APP_STATE.settings.stdlib_line_list = ds_stdlib.get_latest_stdlib_lines(ext_lib_path)
 
 def ui_reset() -> None:
     """Before a load (Connect's ``ui_reset``): ``key_grid_flow.reset_ui``."""
@@ -305,13 +305,14 @@ def ui_reset() -> None:
 
 def msc_wait() -> ui_dialogs.MscWait:
     """What the MSC wait calls, built on every call from this module's current globals (like ``connect_ports``)."""
+    app = WINDOW.app
     return ui_dialogs.MscWait(
         mountpoint=USB_MSC_MOUNTPOINT,
         timeout_s=USB_MSC_SECONDS_TO_WAIT,
         get_drive=hid_op.get_duckypad_drive,
         sw_reset=hid_op.duckypad_hid_sw_reset,
-        status=dp_root_folder_display.set,
-        pump=root.update,
+        status=app.dashboard.status.set,
+        pump=app.root.update,
         sleep=time.sleep,
         clock=time.time,
     )
@@ -327,12 +328,13 @@ make_dp_info_str = ui_text.dp_info_str
 
 def ask_user_to_select_a_duckypad(dp_info_list: Sequence[DeviceInfo]) -> int:
     """Connect's ``pick``: the device picker (``ui_dialogs.pick_duckypad``) over the main window."""
-    return ui_dialogs.pick_duckypad(root, [make_dp_info_str(x) for x in dp_info_list], UI_SCALE)
+    return ui_dialogs.pick_duckypad(WINDOW.app.root, [make_dp_info_str(x) for x in dp_info_list], UI_SCALE)
 
 
 def show_device_progress(text: str) -> None:
     """Progress callback for dump_sd and file sync: show text in the status line, then root.update()."""
-    ui_print(text, root, dp_root_folder_display)
+    app = WINDOW.app
+    ui_print(text, app.root, app.dashboard.status)
 
 # select_root_folder's guard around selecting and showing the first profile (connect_flow;
 # `except Exception` until step 7.6). TclError: a Tk widget call failed. LookupError, TypeError,
@@ -371,7 +373,8 @@ class TkDialogs:
 
 def status_line() -> TkStatusLine:
     """The Dashboard's status line as a ``ui_ports.StatusLine``, built per call (``root.update`` looked up then)."""
-    return TkStatusLine(dp_root_folder_display, root.update)
+    app = WINDOW.app
+    return TkStatusLine(app.dashboard.status, app.root.update)
 
 
 def grid_view() -> TkGridView:
@@ -382,15 +385,15 @@ def grid_view() -> TkGridView:
         enable=enable_buttons,
         show_encoders=show_relf,
         hide_encoders=hide_relf,
-        listbox=profile_lstbox,
+        listbox=WINDOW.app.profiles.listbox,
     )
 
 
 def connect_ports() -> ConnectPorts:
     """Connect's ports, built on every call from this module's current globals.
 
-    Not at import: the status line and widgets are created further down, and the
-    dialog and device names can be replaced after the module is built.
+    Not at import: the status line and widgets exist only once ``start_gui`` has
+    built the window, and the dialog and device names can be replaced after import.
     """
     return ConnectPorts(
         dialogs=TkDialogs(),
@@ -443,14 +446,15 @@ def save_ports() -> SavePorts:
 
 
 def fw_gate_ports() -> FwGatePorts:
-    """The firmware gate's ports, built on every call (the firmware label is created further down)."""
+    """The firmware gate's ports, built on every call (the firmware label exists once the window is built)."""
+    app = WINDOW.app
     return FwGatePorts(
         dialogs=TkDialogs(),
-        label=TkUpdateLabel(dp_fw_update_label),
+        label=TkUpdateLabel(app.footer.fw_update_label),
         open_url=open_url_safe,
         app_update_click=app_update_click,
         fw_status=check_update.get_firmware_update_status,
-        default_button_color=default_button_color,
+        default_button_color=app.theme.default_button_color,
     )
 
 
@@ -466,9 +470,10 @@ def clear_key_grid() -> None:
 
 def profile_list_ports() -> ProfileListPorts:
     """The profile-list ports, built on every click like ``connect_ports`` (dialogs looked up now)."""
+    profiles = WINDOW.app.profiles
     return ProfileListPorts(
-        view=ui_profiles.TkProfileListView(PROFILES),
-        dialogs=ui_profiles.TkProfileDialogs(profiles_lf, simpledialog.askstring, askcolor, messagebox.showinfo),
+        view=ui_profiles.TkProfileListView(profiles),
+        dialogs=ui_profiles.TkProfileDialogs(profiles.frame, simpledialog.askstring, askcolor, messagebox.showinfo),
         refresh=update_profile_display,
         clear_keys=clear_key_grid,
     )
@@ -476,33 +481,36 @@ def profile_list_ports() -> ProfileListPorts:
 
 def script_editor_ports() -> ScriptEditorPorts:
     """The script editor's ports, built on every call like ``connect_ports`` (``messagebox`` looked up now)."""
+    app = WINDOW.app
     return ScriptEditorPorts(
-        view=ui_script_editor.TkScriptEditorView(SCRIPT_EDITOR, THEME),
-        profiles=ui_profiles.TkProfileListView(PROFILES),
+        view=ui_script_editor.TkScriptEditorView(app.script_editor, app.theme),
+        profiles=ui_profiles.TkProfileListView(app.profiles),
         show_info=messagebox.showinfo,
         clock=time.time,
     )
 
 
 def session_view() -> ui_key_grid.TkSession:
-    """The edit controls a reset disables and a load enables, built per call (the frames are built further down)."""
-    return ui_key_grid.TkSession(DASHBOARD, PROFILES, TRANSFER, KEY_CONFIG, ONBOARD.rotate)
+    """The edit controls a reset disables and a load enables, built per call over the built window."""
+    app = WINDOW.app
+    return ui_key_grid.TkSession(app.dashboard, app.profiles, app.transfer, app.key_config, app.key_grid.onboard.rotate)
 
 
 def key_grid_ports() -> KeyGridPorts:
     """The key grid's ports, built on every call like ``connect_ports`` (``check_syntax`` looked up now)."""
+    app = WINDOW.app
     return KeyGridPorts(
-        grid=ui_key_grid.TkKeyGridView(KEY_GRID),
-        profiles=ui_key_grid.TkProfilePanel(PROFILES),
-        keys=ui_key_grid.TkKeyPanel(KEY_CONFIG),
+        grid=ui_key_grid.TkKeyGridView(app.key_grid),
+        profiles=ui_key_grid.TkProfilePanel(app.profiles),
+        keys=ui_key_grid.TkKeyPanel(app.key_config),
         scripts=ui_key_grid.TkScriptPanel(
-            ui_script_editor.TkScriptEditorView(SCRIPT_EDITOR, THEME), KEY_GRID.hint, UI_SCALE
+            ui_script_editor.TkScriptEditorView(app.script_editor, app.theme), app.key_grid.hint, UI_SCALE
         ),
         session=session_view(),
         check_syntax=check_syntax,
-        pump=root.update,
+        pump=app.root.update,
         scale=UI_SCALE,
-        default_color=default_button_color,
+        default_color=app.theme.default_button_color,
     )
 
 
@@ -577,16 +585,9 @@ def backup_button_click():
 def key_button_click_event(event):
     key_button_click(event.widget)
 
-root = Tk()
-root.title("duckyPad Configurator v" + THIS_VERSION_NUMBER)
-root.geometry(str(MAIN_WINDOW_WIDTH) + "x" + str(MAIN_WINDOW_HEIGHT))
-root.resizable(width=FALSE, height=FALSE)
-on_press_release_rb_var = IntVar()
-on_press_release_rb_var.set(0)
-
 def key_button_click(button_widget: Label) -> None:
-    """A click on a key slot: ``key_grid_flow.click_key`` for its index in ``key_button_list``."""
-    key_grid_flow.click_key(APP_STATE, key_grid_ports(), key_button_list.index(button_widget))
+    """A click on a key slot: ``key_grid_flow.click_key`` for its index in the grid's slots."""
+    key_grid_flow.click_key(APP_STATE, key_grid_ports(), WINDOW.app.key_grid.slots.index(button_widget))
 
 def halfstep_checkbox_click() -> None:
     """Both half-step boxes: ``profile_list_flow.set_halfstep``."""
@@ -599,64 +600,34 @@ def kd_color_checkbox_click() -> None:
 # ------------- Folder select -------------
 def update_header_button_color(btn_widget: Button, setting_obj: duck_objs.dp_global_settings) -> None:
     """Mark the "Edit Headers" button when the user header has content (``repeat_func`` and the editor's close)."""
-    ui_header_editor.color_header_button(btn_widget, setting_obj.user_header_line_list, THEME, sys.platform)
+    ui_header_editor.color_header_button(btn_widget, setting_obj.user_header_line_list, WINDOW.app.theme, sys.platform)
 
 def header_editor_deps() -> ui_header_editor.HeaderEditorDeps:
-    """The header window's deps, built on every click like ``connect_ports`` (``check_syntax`` is defined further down)."""
+    """The header window's deps, built on every click like ``connect_ports`` (``check_syntax`` looked up now)."""
     return ui_header_editor.HeaderEditorDeps(
         dialogs=TkDialogs(),
         stdlib_path=ext_lib_path,
         open_folder=open_directory_in_file_browser,
         recheck_script=partial(check_syntax, force=True),
-        theme=THEME,
+        theme=WINDOW.app.theme,
         scale=UI_SCALE,
     )
 
 def edit_header_button_click(global_setting_obj: duck_objs.dp_global_settings) -> None:
     """The "Edit Headers" button (through its lambda): the modal header window, then the button's colour."""
-    ui_header_editor.open_header_editor(root, global_setting_obj, header_editor_deps())
-    update_header_button_color(edit_header_button, global_setting_obj)
-
-# The Edit Headers command stays a lambda here: the snapshots record its name, '<lambda>'.
-DASHBOARD_CALLBACKS = ui_dashboard.DashboardCallbacks(
-    connect=connect_button_click,
-    save=save_click,
-    backups=backup_button_click,
-    edit_header=lambda: edit_header_button_click(APP_STATE.settings),
-)
-DASHBOARD = ui_dashboard.build_dashboard(root, UI_SCALE, THEME, DASHBOARD_CALLBACKS, INVALID_ROOT_FOLDER_STRING)
-dp_root_folder_display = DASHBOARD.status
-edit_header_button = DASHBOARD.edit_header_button
-
-# ------------- Profiles frame -------------
-# Step 7.9b: built by ui_profiles; the handlers above are one-line wrappers over profile_list_flow.
-PROFILES_CALLBACKS = ui_profiles.ProfilesCallbacks(
-    select=on_profile_lstbox_select,
-    shift_up=profile_shift_up,
-    remove=profile_remove_click,
-    shift_down=profile_shift_down,
-    add=profile_add_click,
-    duplicate=profile_dupe_click,
-    rename=profile_rename_click,
-    bg_color=bg_color_click,
-    kd_color=kd_color_click,
-    dim_unused=dim_unused_keys_click,
-    halfstep=halfstep_checkbox_click,
-    kd_checkbox=kd_color_checkbox_click,
-)
-PROFILES = ui_profiles.build_profiles(root, UI_SCALE, PROFILES_CALLBACKS)
-profiles_lf = PROFILES.frame
-profile_lstbox = PROFILES.listbox
+    app = WINDOW.app
+    ui_header_editor.open_header_editor(app.root, global_setting_obj, header_editor_deps())
+    update_header_button_color(app.dashboard.edit_header_button, global_setting_obj)
 
 # ------------- Key grid: encoders and Onboard Switches -------------
 # Step 7.9e: built by ui_key_grid; the handlers are one-line wrappers over key_grid_flow.
 def hide_relf() -> None:
     """A 2020: the "None on this duckyPad" frame instead of the Rotary Encoders one."""
-    ui_key_grid.hide_encoders(ONBOARD)
+    ui_key_grid.hide_encoders(WINDOW.app.key_grid.onboard)
 
 def show_relf() -> None:
     """A Pro (and at startup): the Rotary Encoders frame."""
-    ui_key_grid.show_encoders(ONBOARD)
+    ui_key_grid.show_encoders(WINDOW.app.key_grid.onboard)
 
 def rotate_keys_click() -> None:
     """The Rotate box: ``key_grid_flow.rotate``."""
@@ -664,7 +635,7 @@ def rotate_keys_click() -> None:
 
 def button_drag_start(event: Any) -> None:
     """A slot's ``<B1-Motion>``: ``key_grid_flow.start_drag`` from that slot, to the pointer."""
-    slot = key_button_list.index(event.widget)
+    slot = WINDOW.app.key_grid.slots.index(event.widget)
     key_grid_flow.start_drag(APP_STATE, key_grid_ports(), slot, event.x_root, event.y_root)
 
 def button_drag_release(event: object) -> None:
@@ -684,17 +655,6 @@ def exp_page_minus_button_click() -> None:
     """The - button: ``key_grid_flow.previous_page``."""
     key_grid_flow.previous_page(APP_STATE, key_grid_ports())
 
-KEY_GRID_CALLBACKS = ui_key_grid.KeyGridCallbacks(
-    rotate=rotate_keys_click,
-    click=key_button_click_event,
-    drag_start=button_drag_start,
-    drag_release=button_drag_release,
-    page_minus=exp_page_minus_button_click,
-    page_plus=exp_page_plus_button_click,
-    open_dpp=open_dpp_page,
-)
-ONBOARD = ui_key_grid.build_onboard(root, UI_SCALE, THEME, profiles_lf, KEY_GRID_CALLBACKS)
-
 # ------------- Key Config frame -------------
 # Step 7.9d: built by ui_key_config; the handlers are one-line wrappers over key_config_flow.
 def click_selected_key() -> None:
@@ -703,9 +663,10 @@ def click_selected_key() -> None:
 
 def key_config_ports() -> KeyConfigPorts:
     """The key config's ports, built on every call like ``connect_ports`` (``askcolor`` looked up now)."""
+    app = WINDOW.app
     return KeyConfigPorts(
-        view=ui_key_config.TkKeyConfigView(KEY_CONFIG),
-        profiles=ui_profiles.TkProfileListView(PROFILES),
+        view=ui_key_config.TkKeyConfigView(app.key_config),
+        profiles=ui_profiles.TkProfileListView(app.profiles),
         dialogs=ui_key_config.TkColorPicker(askcolor),
         redraw_keys=update_key_button_appearances,
         renumber_keys=update_keylist_index,
@@ -716,7 +677,7 @@ def keyname_textbox_modified_event(event: object) -> None:
     """The name box's ``<<Modified>>``: rename the key, then clear Tk's modified flag so the next edit fires again."""
     del event
     key_rename_click()
-    key_name_textbox.edit_modified(False)
+    WINDOW.app.key_config.name_box.edit_modified(False)
 
 def key_rename_click() -> None:
     """The name box changed: ``key_config_flow.rename_key``."""
@@ -732,7 +693,7 @@ def selected_key_button() -> Label:
     if key is None:
         # Before step 7.5b, key_button_list[None] raised TypeError here.
         raise TypeError('no key is selected')
-    return key_button_list[key]
+    return WINDOW.app.key_grid.slots[key]
 
 def key_color_button_click(event: object) -> None:
     """A click on the key colour swatch: ``key_config_flow.pick_key_color``."""
@@ -751,16 +712,6 @@ def dont_repeat_click() -> None:
     """The "Disable Auto-Repeat" box: ``key_config_flow.set_dont_repeat``."""
     key_config_flow.set_dont_repeat(APP_STATE, key_config_ports())
 
-KEY_CONFIG_CALLBACKS = ui_key_config.KeyConfigCallbacks(
-    name_modified=keyname_textbox_modified_event,
-    remove=key_remove_click,
-    custom_color=custom_key_color_click,
-    allow_abort=allow_abort_click,
-    dont_repeat=dont_repeat_click,
-    color=key_color_button_click,
-)
-KEY_CONFIG = ui_key_config.build_key_config(root, UI_SCALE, profiles_lf, KEY_CONFIG_CALLBACKS)
-key_name_textbox = KEY_CONFIG.name_box
 # ------------- Scripts frame -------------
 # Step 7.9c: built by ui_script_editor; the handlers are one-line wrappers over script_editor_flow.
 def script_textbox_modified() -> None:
@@ -771,7 +722,7 @@ def script_textbox_event(event: object) -> None:
     """The box's ``<<Modified>>``: store the edit, then clear Tk's modified flag so the next edit fires again."""
     del event
     script_textbox_modified()
-    script_textbox.edit_modified(False)
+    WINDOW.app.script_editor.textbox.edit_modified(False)
 
 def on_press_rb_click() -> None:
     """The On Press tab: ``script_editor_flow.show_press_script``."""
@@ -785,26 +736,12 @@ def check_syntax(*, force: bool = False) -> None:
     """The live syntax check (``repeat_func``, a key click, the header window): ``script_editor_flow.check_syntax``."""
     script_editor_flow.check_syntax(APP_STATE, script_editor_ports(), force=force)
 
-SCRIPT_EDITOR_CALLBACKS = ui_script_editor.ScriptEditorCallbacks(
-    instructions=script_instruction_click,
-    modified=script_textbox_event,
-    press=on_press_rb_click,
-    release=on_release_rb_click,
-)
-SCRIPT_EDITOR = ui_script_editor.build_script_editor(
-    root, UI_SCALE, THEME, on_press_release_rb_var, SCRIPT_EDITOR_CALLBACKS
-)
-script_textbox = SCRIPT_EDITOR.textbox
-
-def show_app_update(label: Label) -> None:
-    """The startup app-update check (a network call) and its label; ``build_footer`` calls it once."""
+# ------------- Footer, Import and Export -------------
+def show_app_update(label: Label, default_color: str) -> None:
+    """The startup app-update check (a network call) and its label; ``build_footer`` calls it once, mid-build."""
     update_stats = check_update.get_pc_app_update_status(THIS_VERSION_NUMBER)
-    label_text = ui_text.app_update_label(update_stats, THIS_VERSION_NUMBER, default_button_color)
+    label_text = ui_text.app_update_label(update_stats, THIS_VERSION_NUMBER, default_color)
     fw_gate.show_update_label(TkUpdateLabel(label), label_text, app_update_click)
-
-FOOTER = ui_dashboard.build_footer(root, UI_SCALE, show_app_update)
-resources_lf = FOOTER.resources_frame
-dp_fw_update_label = FOOTER.fw_update_label
 
 def import_profile_click() -> None:
     """The Import button: ``save_flow.import_profile`` over ``APP_STATE`` and this GUI's ports."""
@@ -826,8 +763,54 @@ def export_profiles(selected_profiles: Sequence[int], zip_output_dir: str) -> No
 def export_profile_click() -> None:
     """The Export button: pick profiles and a folder (``ui_dialogs.pick_profiles_to_export``), then ``export_profiles``."""
     names = [cast('str', x.name) for x in APP_STATE.profiles]
-    ui_dialogs.pick_profiles_to_export(root, names, UI_SCALE, ask_export_dir, export_profiles)
+    ui_dialogs.pick_profiles_to_export(WINDOW.app.root, names, UI_SCALE, ask_export_dir, export_profiles)
 
+# ------------- What the frames call -------------
+# Each record carries the GUI's same-named functions, so Tk's registered command names (and the
+# UI snapshots) stay. The Edit Headers command stays a lambda: the snapshots record its name, '<lambda>'.
+DASHBOARD_CALLBACKS = ui_dashboard.DashboardCallbacks(
+    connect=connect_button_click,
+    save=save_click,
+    backups=backup_button_click,
+    edit_header=lambda: edit_header_button_click(APP_STATE.settings),
+)
+PROFILES_CALLBACKS = ui_profiles.ProfilesCallbacks(
+    select=on_profile_lstbox_select,
+    shift_up=profile_shift_up,
+    remove=profile_remove_click,
+    shift_down=profile_shift_down,
+    add=profile_add_click,
+    duplicate=profile_dupe_click,
+    rename=profile_rename_click,
+    bg_color=bg_color_click,
+    kd_color=kd_color_click,
+    dim_unused=dim_unused_keys_click,
+    halfstep=halfstep_checkbox_click,
+    kd_checkbox=kd_color_checkbox_click,
+)
+KEY_GRID_CALLBACKS = ui_key_grid.KeyGridCallbacks(
+    rotate=rotate_keys_click,
+    click=key_button_click_event,
+    drag_start=button_drag_start,
+    drag_release=button_drag_release,
+    page_minus=exp_page_minus_button_click,
+    page_plus=exp_page_plus_button_click,
+    open_dpp=open_dpp_page,
+)
+KEY_CONFIG_CALLBACKS = ui_key_config.KeyConfigCallbacks(
+    name_modified=keyname_textbox_modified_event,
+    remove=key_remove_click,
+    custom_color=custom_key_color_click,
+    allow_abort=allow_abort_click,
+    dont_repeat=dont_repeat_click,
+    color=key_color_button_click,
+)
+SCRIPT_EDITOR_CALLBACKS = ui_script_editor.ScriptEditorCallbacks(
+    instructions=script_instruction_click,
+    modified=script_textbox_event,
+    press=on_press_rb_click,
+    release=on_release_rb_click,
+)
 RESOURCE_LINKS = {
     'user_manual': open_duckypad_user_manual_url,
     'autoswitcher': open_profile_autoswitcher_url,
@@ -835,35 +818,58 @@ RESOURCE_LINKS = {
     'troubleshooting': open_duckypad_troubleshooting_url,
     'tindie': open_tindie_store,
 }
-ui_dashboard.build_resource_buttons(resources_lf, UI_SCALE, RESOURCE_LINKS)
-
 TRANSFER_CALLBACKS = ui_profiles.TransferCallbacks(import_profiles=import_profile_click, export_profiles=export_profile_click)
-TRANSFER = ui_profiles.build_transfer_buttons(PROFILES, TRANSFER_CALLBACKS)
 
-KEY_HINT = ui_key_grid.build_key_hint(root, UI_SCALE)
+# ------------- Startup --------------------
 
-# ------------- Expansion frame ------------
-EXPANSION = ui_key_grid.build_expansion(root, UI_SCALE, KEY_GRID_CALLBACKS)
-KEY_GRID = ui_key_grid.join_key_grid(ONBOARD, KEY_HINT, EXPANSION)
-key_button_list = KEY_GRID.slots
+def app_callbacks(theme: Theme) -> ui_app.AppCallbacks:
+    """Every frame's callbacks; the update check draws its label with ``theme``'s default button colour."""
+    return ui_app.AppCallbacks(
+        dashboard=DASHBOARD_CALLBACKS,
+        profiles=PROFILES_CALLBACKS,
+        key_grid=KEY_GRID_CALLBACKS,
+        key_config=KEY_CONFIG_CALLBACKS,
+        script_editor=SCRIPT_EDITOR_CALLBACKS,
+        show_app_update=partial(show_app_update, default_color=theme.default_button_color),
+        resource_links=RESOURCE_LINKS,
+        transfer=TRANSFER_CALLBACKS,
+    )
 
-# Module 1 (the old exp_page_update()); the flow's page buttons and profile pick call show_page themselves.
-key_grid_flow.show_page(APP_STATE, key_grid_ports())
-root.update()
+def start_gui() -> ui_app.App:
+    """Build the main window in the order import used to (step 7.10), hold it in ``WINDOW`` and return it.
 
-# --------------------
+    The dark-mode check, the app-data folders and welcome lines, the stdlib load
+    (its fetch is a network call), the window (``ui_app.build_app``; the app-update
+    check, another network call, runs inside it between the two update labels), then
+    expansion module 1 and one ``root.update()``. ``main`` calls it, and so do the UI
+    test runners.
+    """
+    # darkdetect.isDark() can return None (no dark-mode support), which means light.
+    theme = Theme.detect(is_dark=bool(darkdetect.isDark()), platform=sys.platform)
+    prepare_app_data()
+    load_stdlib()
+    spec = ui_app.WindowSpec(version=THIS_VERSION_NUMBER, scale=UI_SCALE, theme=theme)
+    app = ui_app.build_app(Tk, spec, app_callbacks(theme))
+    WINDOW.fill(app)
+    # Module 1 (the old exp_page_update()); the flow's page buttons and profile pick call show_page themselves.
+    key_grid_flow.show_page(APP_STATE, key_grid_ports())
+    app.root.update()
+    return app
 
-def repeat_func():
+def repeat_func() -> None:
+    """The 500 ms timer: the live syntax check once the script box is idle, the header button's colour, re-arm."""
     if time.time() - APP_STATE.editor.last_edit >= 0.75:
         check_syntax()
-    update_header_button_color(edit_header_button, APP_STATE.settings)
-    root.after(500, repeat_func)
+    app = WINDOW.app
+    update_header_button_color(app.dashboard.edit_header_button, APP_STATE.settings)
+    app.root.after(500, repeat_func)
 
-# Step 7.2: the timer and the event loop start only when run as a program
-# (python duckypad_config.py and the PyInstaller builds), so the UI snapshot
-# test can build the window without entering mainloop.
-if __name__ == '__main__':
+def main() -> None:
+    """``python duckypad_config.py`` and both PyInstaller builds: build the window, arm the timer, run Tk."""
+    root = start_gui().root
     root.after(500, repeat_func)
-
-if __name__ == '__main__':
     root.mainloop()
+
+# Step 7.10: importing this module builds nothing and opens no window; running it as a program does.
+if __name__ == '__main__':
+    main()

@@ -4,7 +4,7 @@ Moved out of ``handler_runner.py`` in step 7.9e (it had reached the 800-line
 limit); ``handler_runner.STEPS`` runs them in the same order as before.
 """
 
-from handler_support import Context, Observed, profile_names, select_profile, selected_profile, state_of
+from handler_support import Context, Observed, app_of, profile_names, select_profile, selected_profile, state_of
 
 
 __all__ = ['step_profile_list_edits', 'step_profile_settings', 'step_profile_toggles']
@@ -23,15 +23,15 @@ def step_profile_list_edits(ctx: Context) -> Observed:
         ('down', 'down'),
         ('remove', 'remove'),
     ):
-        getattr(g['PROFILES'].buttons, button).invoke()  # step 7.9e: the GUI no longer rebinds the buttons
+        getattr(app_of(g).profiles.buttons, button).invoke()  # step 7.9e: the GUI no longer rebinds the buttons
         seen[label] = profile_names(g)
         seen[label + '_selected'] = selected_profile(g)
     select_profile(g, 1)
-    g['PROFILES'].buttons.remove.invoke()
+    app_of(g).profiles.buttons.remove.invoke()
     seen['remove_new'] = profile_names(g)
     select_profile(g, 0)
     for label in ('case_clash', 'dot_clash', 'own_case', 'restored'):  # B12: clashes refused, own case allowed
-        g['PROFILES'].buttons.rename.invoke()
+        app_of(g).profiles.buttons.rename.invoke()
         seen['rename_' + label] = profile_names(g)
     return seen
 
@@ -44,9 +44,9 @@ def step_profile_settings(ctx: Context) -> Observed:
     profile = state_of(g).profiles[0]
     seen: Observed = {'bg_color': profile.bg_color, 'kd_color_before': profile.kd_color}
     seen['last_rgb_after_bg'] = list(state_of(g).last_rgb)
-    g['PROFILES'].options.keydown_color.box.invoke()
+    app_of(g).profiles.options.keydown_color.box.invoke()
     seen['kd_color_unchecked'] = profile.kd_color
-    g['PROFILES'].options.keydown_color.box.invoke()
+    app_of(g).profiles.options.keydown_color.box.invoke()
     seen['kd_color_rechecked'] = profile.kd_color
     g['kd_color_click'](None)
     seen['kd_color_picked'] = profile.kd_color
@@ -59,12 +59,12 @@ def step_profile_toggles(ctx: Context) -> Observed:
     g = ctx.g
     profile = state_of(g).profiles[selected_profile(g)]
     seen: Observed = {'halfstep_notice_before': state_of(g).notices.halfstep_shown}
-    options = g['PROFILES'].options  # step 7.9e: the GUI no longer rebinds the boxes
+    options = app_of(g).profiles.options  # step 7.9e: the GUI no longer rebinds the boxes
     for label, checkbox, attribute in (
         ('dim_unused', options.dim_unused.box, 'dim_unused'),
         ('upper_halfstep', options.upper_halfstep.box, 'is_upper_re_halfstep'),
         ('lower_halfstep', options.lower_halfstep.box, 'is_lower_re_halfstep'),
-        ('landscape', g['ONBOARD'].rotate.box, 'is_landscape'),  # step 7.9e: Rotate is in ONBOARD
+        ('landscape', app_of(g).key_grid.onboard.rotate.box, 'is_landscape'),  # step 7.9e: Rotate is in ONBOARD
     ):
         before = getattr(profile, attribute)
         checkbox.invoke()
