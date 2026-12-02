@@ -33,7 +33,7 @@ REPO = Path(__file__).resolve().parents[2]
 
 @dataclass(frozen=True)
 class HookGui(RecordingGui):
-    """Records the status line's ``set`` and ``update`` and the pauses in one list."""
+    """Records the status line's ``set`` and ``update`` in one list."""
 
     events: list[str] = field(default_factory=list)
 
@@ -44,12 +44,22 @@ class HookGui(RecordingGui):
         self.events.append('update')
 
 
-def test_save_hooks_show_the_status_then_update_and_pause_50_ms() -> None:
+def test_save_hooks_show_the_status_then_update() -> None:
     gui = HookGui()
-    hooks = save_flow.make_save_hooks(gui, lambda seconds: gui.events.append(f'sleep:{seconds}'))
+    hooks = save_flow.make_save_hooks(gui)
     hooks.status('Writing x...')
-    hooks.after_mkdir()
-    assert gui.events == ['set:Writing x...', 'update', 'sleep:0.05']
+    assert gui.events == ['set:Writing x...', 'update']
+
+
+def test_b99_the_tree_write_does_not_pause(tmp_path: Path) -> None:
+    """B99 (fixed): Save slept 50 ms after each profile folder it wrote to app data."""
+    pauses: list[float] = []
+    state = make_session(profiles=[_named('A'), _named('B')])
+    run = make_save_run(tmp_path, GuiStub(), state, sleep=pauses.append)
+    out = tmp_path / 'out'
+    assert save_flow.save_everything(state, run.ports, str(out), DuckyPadDevice()) is True
+    assert sorted(path.name for path in out.glob('profile_*/')) == ['profile_A', 'profile_B']
+    assert pauses == []
 
 
 def test_default_steps_are_save_flows_own_functions() -> None:

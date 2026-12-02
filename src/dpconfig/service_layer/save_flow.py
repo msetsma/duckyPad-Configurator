@@ -77,9 +77,6 @@ __all__ = [
     'too_many_profiles_text',
 ]
 
-# B99
-_MKDIR_PAUSE_S = 0.05
-
 COMPILE_STATUS = 'Compiling...'
 BACKUP_STATUS = 'Backing up current profiles...'
 EJECT_TIMEOUT_STATUS = 'Saved, but not ejected'
@@ -100,17 +97,14 @@ IMPORT_CLASH_TEXT = (
 )
 
 
-def make_save_hooks(status: StatusLine, sleep: Callable[[float], object]) -> SaveHooks:
-    """The tree write's UI hooks: each file's status text (then a UI update), a pause after each profile folder."""
+def make_save_hooks(status: StatusLine) -> SaveHooks:
+    """The tree write's UI hooks: each file's status text, then a UI update."""
 
     def show(message: str) -> None:
         status.set(message)
         status.update()
 
-    def pause() -> None:
-        sleep(_MKDIR_PAUSE_S)
-
-    return SaveHooks(status=show, after_mkdir=pause)
+    return SaveHooks(status=show)
 
 
 def save_everything(state: Session, ports: SavePorts, save_path: str, dp_obj: DuckyPadDevice) -> bool:
@@ -126,7 +120,7 @@ def save_everything(state: Session, ports: SavePorts, save_path: str, dp_obj: Du
     ports.status.set('Saving...')
     ports.status.update()
     target = SaveTarget(save_path=save_path, device_type=dp_obj.device_type)
-    hooks = make_save_hooks(ports.status, ports.deps.sleep)
+    hooks = make_save_hooks(ports.status)
     try:
         ports.deps.write_tree(state.profiles, state.settings, target, hooks)
     except SaveError as e:
