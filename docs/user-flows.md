@@ -385,7 +385,7 @@ Both questions come before any device write: a No to §6.5 cancels the Save befo
 
 - Scan sorted by serial (`hid_common.scan_duckypads`); 2 or more opens `Select-a-duckyPad` (`ui_dialogs.pick_duckypad` since step 7.8, called by `tk_gui.ask_user_to_select_a_duckypad`; was lines 477-509 at `e8d5d58`) listing model, serial, firmware (`ui_text.dp_info_str`).
 - Only one device is edited at a time; `APP_STATE.session.device` (`THIS_DUCKYPAD` before step 7.5a) is overwritten on each Connect.
-- Reset rescans and matches by serial (`hid_op.duckypad_hid_sw_reset`). The Pro MSC label embeds only the low 16 bits of the serial, so two Pros sharing them would be ambiguous. `DUCKYPAD_MS_MOUNTPOINT` overrides the label for every device.
+- Reset rescans and matches by serial (`hid_op.duckypad_hid_sw_reset`). The Pro's firmware puts only the low 16 bits of the serial in the MSC label (B45), so two Pros sharing them would be ambiguous. `DUCKYPAD_MS_MOUNTPOINT` overrides the label for every device.
 
 ## 10. Where errors are swallowed
 
