@@ -133,13 +133,17 @@ def test_b78_save_never_syncs_after_a_failed_write(error: Exception, tmp_path: P
     (tmp_path / 'device').mkdir()
     state = make_session(profiles=[_profile()], root_path=str(tmp_path / 'device'))
     state.device.device_type = DP_MODEL_DUCKYPAD_PRO
-    gui = RecordingGui()
 
-    def sleep(seconds: float) -> None:
-        del seconds
-        raise error
+    class FailingGui(RecordingGui):
+        """Raises ``error`` at the first file the tree write reports."""
 
-    run = make_save_run(tmp_path, gui, state, sleep=sleep)
+        def set(self, text: str, /) -> None:
+            super().set(text)
+            if text.startswith('Writing '):
+                raise error
+
+    gui = FailingGui()
+    run = make_save_run(tmp_path, gui, state)
     if isinstance(error, OSError):
         run.save_click()
         expected = ['error:Save Failed:\n\ndisk gone', 'error:Backup save failed']
