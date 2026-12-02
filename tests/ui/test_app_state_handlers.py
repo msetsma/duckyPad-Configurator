@@ -272,7 +272,14 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'display': 'Done!',
         'dialogs': ['askdirectory', 'askyesno'],
     },
-    'import': {'added': 1, 'name': 'Coding', 'renamed_key_kept': 'Hello', 'dialogs': ['showinfo', 'askopenfilename']},
+    'import': {
+        # B12 (step 7.12): the first import clashes with 'Coding' and is refused with a dialog.
+        'refused_added': 0,
+        'added': 1,
+        'name': 'Coding',
+        'renamed_key_kept': 'Hello',
+        'dialogs': ['showinfo', 'askopenfilename', 'showerror', 'askstring', 'showinfo', 'askopenfilename'],
+    },
     'save_local': {
         **_CARD,
         'profiles': ['Main', 'Copy2'],

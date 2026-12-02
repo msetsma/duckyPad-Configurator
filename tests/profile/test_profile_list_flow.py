@@ -3,8 +3,8 @@
 The bodies were moved 1:1 from ``duckypad_config.py``; these tests pin each
 edit's guard, its dialog text, the order of redraws and reselection, and what
 it leaves in ``AppState``. ``handler_runner`` runs the same functions in the
-real GUI. Two ``# B12`` tests pin the open rest (New and Duplicate accept a
-clashing name, Duplicate ignores ``MAX_PROFILE_COUNT``); step 7.12 flips them.
+real GUI. The ``# B12`` tests pin the step 7.12 fix: New and Duplicate refuse
+a clashing name like Rename, and Duplicate respects ``MAX_PROFILE_COUNT``.
 """
 
 import subprocess
@@ -367,26 +367,41 @@ def test_halfstep_notice_shows_even_without_a_selection() -> None:
     assert all(not profile.is_upper_re_halfstep for profile in state.profiles)
 
 
-# ---------------------------------------------------------------- B12 open rest (step 7.12 flips these)
+# ---------------------------------------------------------------- B12 (fixed in step 7.12)
 
 
-@pytest.mark.parametrize(
-    ('flow', 'answer'),
-    [(profile_list_flow.add_profile, 'media'), (profile_list_flow.duplicate_selected, 'MEDIA')],
-    ids=['new', 'duplicate'],
-)
-def test_b12_new_and_duplicate_still_accept_a_clashing_name(flow: Flow, answer: str) -> None:
+@pytest.mark.parametrize('flow', [profile_list_flow.add_profile, profile_list_flow.duplicate_selected])
+@pytest.mark.parametrize('answer', ['media', 'MEDIA', 'Media', 'gaming.', 'Coding ', 'Coding'])
+def test_b12_new_and_duplicate_refuse_a_clashing_name(flow: Flow, answer: str) -> None:
     state = _state()
-    ports, _, _, _ = _ports(state, [0], FakeProfileDialogs(strings=[answer]))
+    ports, log, _, dialogs = _ports(state, [0], FakeProfileDialogs(strings=[answer]))
     flow(state, ports)
-    assert _names(state) == ['Coding', answer, 'Media', 'Gaming']
+    assert _names(state) == NAMES
+    assert [call[0] for call in dialogs.calls] == ['askstring']
+    assert 'refresh' not in log
 
 
-def test_b12_duplicate_still_ignores_the_profile_limit() -> None:
+@pytest.mark.parametrize('flow', [profile_list_flow.add_profile, profile_list_flow.duplicate_selected])
+def test_b12_new_and_duplicate_accept_a_free_name(flow: Flow) -> None:
+    state = _state()
+    ports, _, _, _ = _ports(state, [0], FakeProfileDialogs(strings=['Music']))
+    flow(state, ports)
+    assert _names(state) == ['Coding', 'Music', 'Media', 'Gaming']
+
+
+def test_b12_duplicate_respects_the_profile_limit() -> None:
     state = _state([f'P{index}' for index in range(MAX_PROFILE_COUNT)])
+    ports, log, _, dialogs = _ports(state, [0], FakeProfileDialogs(strings=['Extra']))
+    profile_list_flow.duplicate_selected(state, ports)
+    assert len(state.profiles) == MAX_PROFILE_COUNT
+    assert (dialogs.calls, log) == ([], ['selection'])
+
+
+def test_b12_duplicate_below_the_limit_still_copies() -> None:
+    state = _state([f'P{index}' for index in range(MAX_PROFILE_COUNT - 1)])
     ports, _, _, _ = _ports(state, [0], FakeProfileDialogs(strings=['Extra']))
     profile_list_flow.duplicate_selected(state, ports)
-    assert len(state.profiles) == MAX_PROFILE_COUNT + 1
+    assert len(state.profiles) == MAX_PROFILE_COUNT
 
 
 # ---------------------------------------------------------------- Tk-free

@@ -10,9 +10,10 @@ The flow changes ``state.profiles`` and its ``dp_profile`` objects in place:
 ``AppState`` is the mutable session model, as in ``connect_flow`` and
 ``save_flow``. The ``Notices`` record is replaced, not changed.
 
-B12 open rest: New and Duplicate do not refuse a name that clashes with
-another profile yet, and Duplicate does not check ``MAX_PROFILE_COUNT``. Both
-are tagged ``# B12`` where they happen; step 7.12 fixes them.
+B12 (fixed in step 7.12): New, Duplicate and Rename refuse a name that clashes
+with another profile ignoring case and trailing dots or spaces
+(``profile_names.is_name_taken``), without a dialog, as Rename did; New and
+Duplicate do nothing when ``MAX_PROFILE_COUNT`` profiles exist.
 """
 
 import copy
@@ -48,7 +49,7 @@ _HALFSTEP_NOTICE = (
 
 
 def _names(state: AppState) -> list[str]:
-    """Every profile's name, as Rename's clash check reads them."""
+    """Every profile's name, as the clash checks read them."""
     return [str(profile.name) for profile in state.profiles]
 
 
@@ -93,7 +94,8 @@ def add_profile(state: AppState, ports: ProfileListPorts) -> None:
     selection = ports.view.selection()
     insert_point = selection[0] + 1 if selection else len(state.profiles)
     name = clean_input(answer, MAX_PROFILE_NAME_LEN)
-    if not name:  # B12: no clash check yet (step 7.12)
+    # B12 (fixed in step 7.12): a clash ignoring case or trailing dots is refused, as in Rename.
+    if not name or is_name_taken(name, _names(state)):
         return
     new_profile = dp_profile()
     new_profile.name = name
@@ -116,14 +118,16 @@ def remove_selected(state: AppState, ports: ProfileListPorts) -> None:
 def duplicate_selected(state: AppState, ports: ProfileListPorts) -> None:
     """The Duplicate button: copy the selected profile under a new name, right after it."""
     selection = ports.view.selection()
-    if not selection:
+    # B12 (fixed in step 7.12): the profile limit, as New checks it.
+    if not selection or len(state.profiles) >= MAX_PROFILE_COUNT:
         return
     source = state.profiles[selection[0]]
     answer = ports.dialogs.askstring('Input', 'New name?', initial=cast('str', source.name))
     if answer is None:
         return
     name = clean_input(answer, MAX_PROFILE_NAME_LEN)
-    if not name:  # B12: no clash check and no MAX_PROFILE_COUNT check yet (step 7.12)
+    # B12 (fixed in step 7.12): the source's own name is a clash too, since the copy is a new profile.
+    if not name or is_name_taken(name, _names(state)):
         return
     new_profile = copy.deepcopy(source)
     new_profile.name = name

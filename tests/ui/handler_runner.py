@@ -405,12 +405,21 @@ def _pick_all_profiles(window: tkinter.Misc) -> None:
 
 
 def step_import(ctx: Context) -> Observed:
-    count_before = len(state_of(ctx.g).profiles)
-    ctx.dialogs.answer('askopenfilename', str(ctx.work / 'export' / 'duckyPad_Profile_Coding.zip'))
-    ctx.g['import_profile_click']()
-    imported = state_of(ctx.g).profiles[-1]
+    """B12 (step 7.12): importing a name the list holds is refused; after a Rename of the old one it is added."""
+    g = ctx.g
+    archive = str(ctx.work / 'export' / 'duckyPad_Profile_Coding.zip')
+    count_before = len(state_of(g).profiles)
+    ctx.dialogs.answer('askopenfilename', archive, archive)
+    g['import_profile_click']()
+    refused = len(state_of(g).profiles) - count_before
+    select_profile(g, [profile.name for profile in state_of(g).profiles].index('Coding'))
+    ctx.dialogs.answer('askstring', 'OldCode')
+    app_of(g).profiles.buttons.rename.invoke()
+    g['import_profile_click']()
+    imported = state_of(g).profiles[-1]
     return {
-        'added': len(state_of(ctx.g).profiles) - count_before,
+        'refused_added': refused,
+        'added': len(state_of(g).profiles) - count_before,
         'name': imported.name,
         'renamed_key_kept': imported.keylist[5].name if imported.keylist[5] else None,
     }
