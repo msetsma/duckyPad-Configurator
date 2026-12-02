@@ -33,7 +33,7 @@ def import_profile_zip(zip_path: str, temp_dir_path: str) -> dp_profile:
     try:
         profile_dir = _unzip_profile_dir(zip_path, temp_dir_path)
     except Exception as e:
-        # B96
+        # B97
         raise ProfileImportError(f'Import Failed:\n\n{e!s}') from e
     this_profile = duck_objs.import_profile_single(profile_dir)
     if this_profile.name is None:

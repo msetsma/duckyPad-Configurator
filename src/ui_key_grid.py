@@ -80,14 +80,14 @@ __all__ = [
     'show_expansion',
 ]
 
-# B80
+# B81
 KEY_SLOT_FONT = 'None 13'
 _NAME_LIMITS = {
     KeyNameLimit.PORTRAIT: KEY_NAME_LIMIT_PORTRAIT,
     KeyNameLimit.LANDSCAPE: KEY_NAME_LIMIT_LANDSCAPE,
     KeyNameLimit.DP20: KEY_NAME_LIMIT_DP20,
 }
-# B81
+# B82
 _PARKED_AT = 999
 
 SlotHandlers = tuple[tuple[str, Callable[[Any], object]], ...]

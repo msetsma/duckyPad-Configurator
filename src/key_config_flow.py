@@ -125,7 +125,7 @@ def set_allow_abort(state: AppState, ports: KeyConfigPorts) -> None:
     key = _key_at(state, *selected)
     if key is None:
         return
-    # B87
+    # B88
     key.allow_abort = cast('bool', ports.view.allow_abort_value())
     console.info('%s', key.allow_abort)
 
@@ -138,6 +138,6 @@ def set_dont_repeat(state: AppState, ports: KeyConfigPorts) -> None:
     key = _key_at(state, *selected)
     if key is None:
         return
-    # B88
+    # B89
     key.dont_repeat = cast('bool', ports.view.dont_repeat_value())
     console.info('%s', key.dont_repeat)

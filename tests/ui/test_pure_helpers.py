@@ -20,9 +20,9 @@ import ui_text
 import ui_theme
 from check_update import versiontuple
 from device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
+from dp_constants import KEY_NAME_MAX_CHAR_PER_LINE
 from duck_objs import dp_key
 from profile_store import clean_input
-from shared import KEY_NAME_MAX_CHAR_PER_LINE
 
 
 def _legacy_clean_key_name_2lines(user_text: str) -> tuple[str, str]:

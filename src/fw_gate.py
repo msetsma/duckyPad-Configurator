@@ -33,7 +33,7 @@ def show_update_label(label: UpdateLabelView, style: ui_text.UpdateLabel, on_cli
         label.config(text=style.text, fg=style.fg, bg=style.bg, cursor=ui_text.CLICK_CURSOR)
         label.bind(_CLICK, on_click)
     else:
-        # B97
+        # B98
         label.config(text=style.text, fg=style.fg, bg=style.bg)
         label.unbind(_CLICK)
 

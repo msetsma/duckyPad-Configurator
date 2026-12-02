@@ -22,8 +22,9 @@ from typing import cast
 import sync_exec
 import sync_plan
 from device_model import DuckyPadDevice
+from file_op import DpFileOp
 from progress_report import ProgressCallback
-from shared import delete_path, dp_file_op
+from shared import delete_path
 
 
 __all__ = ['SyncPlan', 'apply_sync', 'duckypad_file_sync', 'duckypad_file_sync_hid', 'plan_sync', 'refresh_hid_mirror']
@@ -42,7 +43,7 @@ class SyncPlan:
 
     device_root: str
     model_root: str
-    ops: tuple[dp_file_op, ...]
+    ops: tuple[DpFileOp, ...]
 
 
 def plan_sync(orig_path: str, modified_path: str, protected: Collection[str] = _NO_PROTECTED) -> SyncPlan:
@@ -62,7 +63,7 @@ def _apply_hid(hid_path: bytes, plan: SyncPlan, progress: ProgressCallback | Non
 def apply_sync(plan: SyncPlan, this_duckypad: DuckyPadDevice, progress: ProgressCallback | None = None) -> None:
     """Run ``plan``: HID file commands for a HID-connected duckyPad, else a direct file copy (no progress)."""
     if this_duckypad.connection_type == this_duckypad.hidmsg:
-        # B92
+        # B93
         info_dict = cast('dict[str, bytes]', this_duckypad.info_dict)
         _apply_hid(info_dict['hid_path'], plan, progress)
     else:

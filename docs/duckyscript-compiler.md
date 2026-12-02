@@ -18,7 +18,7 @@ Consequence: expressions follow **Python grammar and precedence**. The preproces
 
 ```mermaid
 flowchart TD
-    A["Key script text"] --> A1["shared.make_final_script (shared.py:72-79)<br/>prepend $_ALLOW_ABORT = 1 / $_DONT_REPEAT = 1<br/>(save path only; check_syntax skips it)"]
+    A["Key script text"] --> A1["compile_service.make_final_script (compile_service.py:65-73; shared.py:72-79 before step L1b)<br/>prepend $_ALLOW_ABORT = 1 / $_DONT_REPEAT = 1<br/>(save path only; check_syntax skips it)"]
     A1 --> B["make_list_of_ds_line_obj_from_str_listing<br/>(dsvm_common.py:1013)"]
     IMP["user_header lines (USE_UH)<br/>stdlib lines (USE_STDLIB)"] --> IMP1["preprocess_import_str_dict<br/>(dsvm_preprocessor.py:806-821)"]
     IMP1 --> IMP2["flip_import_line_number<br/>orig_lnum *= -1 (in place)"]

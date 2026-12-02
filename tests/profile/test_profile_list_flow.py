@@ -18,9 +18,9 @@ from profile_list_fakes import FakeProfileDialogs, FakeProfileView, make_profile
 
 import profile_list_flow
 from app_state import AppState, Notices
+from dp_constants import MAX_PROFILE_COUNT, MAX_PROFILE_NAME_LEN
 from duck_objs import dp_profile
 from profile_codec import Rgb
-from shared import MAX_PROFILE_COUNT, MAX_PROFILE_NAME_LEN
 from ui_ports import ProfileListPorts
 
 

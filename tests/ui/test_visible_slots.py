@@ -11,8 +11,8 @@ import pytest
 import ui_layout
 from connect_state import rotary_panel_visible
 from device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
+from dp_constants import MAX_KEY_COUNT
 from key_layout import get_appropriate_key_index
-from shared import MAX_KEY_COUNT
 
 
 UNKNOWN_MODEL = DuckyPadDevice().unknown

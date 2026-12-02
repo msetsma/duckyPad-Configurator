@@ -43,10 +43,10 @@ from domain_errors import (
     SaveError,
     SyncDeleteError,
 )
+from dp_constants import MAX_PROFILE_COUNT
 from file_sync import SyncPlan
 from profile_names import is_name_taken
 from profile_store import SaveHooks, SaveTarget
-from shared import MAX_PROFILE_COUNT
 from ui_ports import DeviceInfo, SavePorts, StatusLine
 
 
@@ -70,7 +70,7 @@ __all__ = [
     'show_skipped_notice_once',
 ]
 
-# B70
+# B71
 _MKDIR_PAUSE_S = 0.05
 
 DRIVE_TIMEOUT_TEXT = (
@@ -193,7 +193,7 @@ def back_up_device(state: AppState, ports: SavePorts, plan: SyncPlan) -> bool:
 
 
 def _connected_info(state: AppState) -> DeviceInfo:
-    return cast('DeviceInfo', state.device.info_dict)  # B71
+    return cast('DeviceInfo', state.device.info_dict)  # B72
 
 
 def _reboot_device(state: AppState, ports: SavePorts, this_backup_path: str, protected: frozenset[str]) -> None:
@@ -203,9 +203,9 @@ def _reboot_device(state: AppState, ports: SavePorts, this_backup_path: str, pro
         ports.status.set('Ejecting...')
         ports.status.update()
         deps.eject(state.root_path)
-        deps.sw_reset(cast('dict', state.device.info_dict))  # B72
+        deps.sw_reset(cast('dict', state.device.info_dict))  # B73
     elif state.device.connection_type == state.device.hidmsg:
-        deps.sw_reset(cast('dict', state.device.info_dict))  # B72
+        deps.sw_reset(cast('dict', state.device.info_dict))  # B73
         deps.refresh_hid_mirror(deps.hid_dump_path, this_backup_path, protected)
 
 
@@ -268,7 +268,7 @@ def save_click(state: AppState, ports: SavePorts, steps: SaveSteps = DEFAULT_STE
         ports.status.set('Save failed')
         ports.dialogs.showerror('Save failed', str(e))
     except (DuckypadError, OSError, ValueError) as e:
-        # B73
+        # B74
         console.exception('save_click: %s', e)
         ports.dialogs.showinfo('save_click', str(e))
 

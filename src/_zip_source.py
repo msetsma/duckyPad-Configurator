@@ -28,7 +28,7 @@ CACHE_DIR = '__pycache__'
 
 def read_version(main_text: str) -> str | None:
     """The quoted value on the ``THIS_VERSION_NUMBER =`` line, None when absent."""
-    # B90
+    # B91
     version = None
     for line in main_text.splitlines(keepends=True):
         if "THIS_VERSION_NUMBER =" in line:

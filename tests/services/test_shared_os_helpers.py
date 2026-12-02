@@ -1,10 +1,11 @@
-"""Characterize shared.ui_print and shared.open_directory_in_file_browser."""
+"""Characterize progress_report.ui_print and shared.open_directory_in_file_browser."""
 
 from dataclasses import dataclass, field
 
 import pytest
 
 import shared
+from progress_report import ui_print
 
 
 @dataclass(frozen=True)
@@ -32,7 +33,7 @@ class _FakeRoot:
 
 def test_ui_print_sets_str_then_updates() -> None:
     calls = _Calls()
-    shared.ui_print(42, _FakeRoot(calls), _FakeVar(calls))
+    ui_print(42, _FakeRoot(calls), _FakeVar(calls))
     assert calls.log == [('set', '42'), ('update', None)]
 
 
@@ -41,7 +42,7 @@ def test_ui_print_noop_when_either_is_none(which: str) -> None:
     calls = _Calls()
     root = None if which in {'root', 'both'} else _FakeRoot(calls)
     var = None if which in {'var', 'both'} else _FakeVar(calls)
-    shared.ui_print('x', root, var)
+    ui_print('x', root, var)
     assert calls.log == []
 
 

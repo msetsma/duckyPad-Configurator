@@ -99,10 +99,3 @@ def test_load_falls_back_to_default(tmp_path: Path, setup: str) -> None:
         (lib_dir / 'dpds_stdlib_1.txt').write_bytes(b'\xff\xfe\xfa\n')
     expected = ds_stdlib.default_stdlib_code.splitlines()
     assert ds_stdlib.get_latest_stdlib_lines(str(lib_dir)) == expected
-
-
-def test_open_stdlib_doc_url(monkeypatch: pytest.MonkeyPatch) -> None:
-    opened: list[str] = []
-    monkeypatch.setattr(ds_stdlib, 'open_url_safe', opened.append)
-    ds_stdlib.open_stdlib_doc_url()
-    assert opened == ['https://github.com/duckyPad/DPDS-Standard-Library/blob/master/README.md']

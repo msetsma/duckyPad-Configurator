@@ -1,4 +1,4 @@
-"""Run a list of planned ``dp_file_op`` sync ops (from ``sync_plan``).
+"""Run a list of planned ``DpFileOp`` sync ops (from ``sync_plan``).
 
 Two executors, one per connection type:
 
@@ -24,8 +24,8 @@ import hid
 
 import hid_op
 from domain_errors import SyncDeleteError
+from file_op import DpFileOp
 from progress_report import ProgressCallback, report_progress
-from shared import dp_file_op
 
 
 __all__ = ['apply_ops_hid', 'apply_ops_msc']
@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 
 
 def _join(parent: object, path: object) -> Path:
-    """``parent / path`` for two ``dp_file_op`` fields.
+    """``parent / path`` for two ``DpFileOp`` fields.
 
     The fields are untyped (None until set); cast() only narrows for the type
     checker, so a missing field still raises TypeError, as os.path.join did.
@@ -63,7 +63,7 @@ def _try_delete(path: Path, remove: Callable[[Path], None], errors: list[OSError
 
 def _delete_tree(path: Path) -> None:
     """Remove the folder ``path``, going on past entries the OS refuses, then raise for the first one."""
-    # B91
+    # B92
     errors: list[OSError] = []
     for folder, dirs, files in os.walk(path, topdown=False, onerror=errors.append):
         for name in files:
@@ -81,7 +81,7 @@ def _delete_planned(root: Path, path: Path) -> None:
     A ``path`` already gone is fine; a ``root`` that is gone (a Pro drive
     unplugged or unmounted mid-sync, a local folder removed) is not.
 
-    B56 (fixed): was ``shared.delete_path``, which ignored every error, so a
+    B56 (fixed): was the old ``shared.delete_path``, which ignored every error, so a
     file the OS refused to delete (read-only, locked, drive gone) stayed and
     Save still ended in "Done!". A failure now raises ``SyncDeleteError``.
     """
@@ -96,7 +96,7 @@ def _delete_planned(root: Path, path: Path) -> None:
         raise _delete_failed(path, e) from e
 
 
-def _apply_op_msc(item: dp_file_op) -> None:
+def _apply_op_msc(item: DpFileOp) -> None:
     if item.action == item.mkdir:
         _join(item.source_parent, item.source_path).mkdir(parents=True, exist_ok=True)
     elif item.action in {item.rmdir, item.delete_file}:
@@ -107,14 +107,14 @@ def _apply_op_msc(item: dp_file_op) -> None:
         shutil.copy(src, dst)
 
 
-def apply_ops_msc(op_list: Sequence[dp_file_op]) -> None:
+def apply_ops_msc(op_list: Sequence[DpFileOp]) -> None:
     """Apply ``op_list`` with direct file operations. Unknown actions do nothing."""
     for item in op_list:
         logger.debug('%s', item)
         _apply_op_msc(item)
 
 
-def apply_ops_hid(hid_path: bytes, op_list: Sequence[dp_file_op], progress: ProgressCallback | None = None) -> None:
+def apply_ops_hid(hid_path: bytes, op_list: Sequence[DpFileOp], progress: ProgressCallback | None = None) -> None:
     """Send ``op_list`` to the duckyPad at ``hid_path``, reporting ``Saving: <path>`` per op.
 
     B9 (fixed in step 5): a reply other than OK, a silent device or a device

@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 
-from shared import MAX_KEY_COUNT, MAX_PROFILE_COUNT
+from dp_constants import MAX_KEY_COUNT, MAX_PROFILE_COUNT
 
 
 __all__ = [

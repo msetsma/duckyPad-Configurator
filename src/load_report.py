@@ -25,9 +25,9 @@ from enum import Enum
 from pathlib import Path
 
 import duck_objs
+from dp_constants import MAX_KEY_COUNT, profile_info_dot_txt, user_header_dot_txt
 from duck_objs import dp_profile
 from key_layout import DP20_TO_DP24_LOOKUP_0IDX
-from shared import MAX_KEY_COUNT, profile_info_dot_txt, user_header_dot_txt
 from sync_plan import is_duckypad_file
 
 

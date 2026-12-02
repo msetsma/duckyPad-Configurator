@@ -21,6 +21,7 @@ import duck_objs
 import load_report
 from device_model import DP_MODEL_DUCKYPAD_PRO
 from domain_errors import SaveError
+from dp_constants import profile_info_dot_txt, user_header_dot_txt
 from duck_objs import dp_global_settings, dp_key, dp_profile
 from key_layout import dp20_keylist_to_dp24, get_appropriate_key_index
 from load_report import LoadReport, SkippedPath, SkipReason
@@ -34,7 +35,7 @@ from profile_codec import (
 )
 from profile_names import clash_text, find_name_clashes
 from script_text import is_blank_script
-from shared import delete_path, ensure_dir, last_two_levels, profile_info_dot_txt, user_header_dot_txt
+from shared import delete_path, ensure_dir, last_two_levels
 from text_io import open_text_reader, open_text_writer, write_text
 
 
@@ -234,7 +235,7 @@ def _write_bytes(path: str, content: bytes | None, hooks: SaveHooks) -> None:
     with open(path, 'wb') as dsb_file:
         hooks.status(f'Writing {last_two_levels(path)}...')
         if content is None:
-            # B76
+            # B77
             raise TypeError("a bytes-like object is required, not 'NoneType'")
         dsb_file.write(content)
 
@@ -297,5 +298,5 @@ def write_profile_tree(
         for this_profile in profiles:
             _write_profile(this_profile, target, hooks)
     except Exception as e:
-        # B77
+        # B78
         raise SaveError(f'Save Failed:\n\n{e}') from e

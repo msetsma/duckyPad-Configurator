@@ -13,8 +13,8 @@ once by `compile_service.build_import_dict` for every key (B53, fixed):
 import pytest
 from compiler.compiler_harness import DEFAULT_STDLIB_LINES, build_import_dict, check_syntax_compile, save_compile_one
 
+from dp_constants import STDLIB_SOURCE_TAG_NO_SPACE, USER_HEADER_SOURCE_TAG_NO_SPACE
 from dsvm_common import ds_line
-from shared import stdlib_source_tag_NO_SPACE, user_header_source_tag_NO_SPACE
 
 
 BROKEN_HEADERS: tuple[tuple[str, ...], ...] = (('IF 1',), ('VAR = 5',))
@@ -24,8 +24,8 @@ STDLIB_SCRIPT = 'USE_STDLIB\nVAR m = MAX(1, 2)\nSTRING $m\n'
 @pytest.mark.parametrize('header', BROKEN_HEADERS)
 def test_broken_header_keeps_both_imports(header: tuple[str, ...]) -> None:
     import_dict = build_import_dict(header, DEFAULT_STDLIB_LINES)
-    assert set(import_dict) == {user_header_source_tag_NO_SPACE, stdlib_source_tag_NO_SPACE}
-    header_lines = import_dict[user_header_source_tag_NO_SPACE]
+    assert set(import_dict) == {USER_HEADER_SOURCE_TAG_NO_SPACE, STDLIB_SOURCE_TAG_NO_SPACE}
+    header_lines = import_dict[USER_HEADER_SOURCE_TAG_NO_SPACE]
     assert all(isinstance(line, ds_line) for line in header_lines)
     assert [line.content for line in header_lines if isinstance(line, ds_line)] == list(header)
 

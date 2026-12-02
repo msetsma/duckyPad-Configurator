@@ -1,16 +1,22 @@
-"""Characterize shared.py helpers: script prefix, key-slot ranges, ensure_dir, app-data path."""
+"""Characterize the helpers that left shared.py in step L1b and the ones it keeps.
 
-import os
+Script prefix (compile_service), key-slot ranges and constants (dp_constants),
+rgb_to_hex (ui_text), ensure_dir, last_two_levels and the app-data paths (shared).
+"""
+
 import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-import certifi
 import platformdirs
 import pytest
 
+import compile_service
+import dp_constants
 import shared
+import ui_text
 from duck_objs import dp_key
+from profile_codec import Rgb
 from services.golden import assert_golden_json
 
 
@@ -35,7 +41,7 @@ def _key(*, allow_abort: bool, dont_repeat: bool) -> dp_key:
 )
 def test_make_final_script(*, allow_abort: bool, dont_repeat: bool, prefix: list[str]) -> None:
     body = ['STRING hi', 'ENTER']
-    result = shared.make_final_script(_key(allow_abort=allow_abort, dont_repeat=dont_repeat), body)
+    result = compile_service.make_final_script(_key(allow_abort=allow_abort, dont_repeat=dont_repeat), body)
     assert result == [*prefix, 'STRING hi', 'ENTER']
     assert body == ['STRING hi', 'ENTER']
     assert result is not body
@@ -43,11 +49,14 @@ def test_make_final_script(*, allow_abort: bool, dont_repeat: bool, prefix: list
 
 def test_make_final_script_uses_truthiness() -> None:
     key = SimpleNamespace(allow_abort=1, dont_repeat='')
-    assert shared.make_final_script(key, []) == ['$_ALLOW_ABORT = 1']
+    assert compile_service.make_final_script(key, []) == ['$_ALLOW_ABORT = 1']
 
 
 def test_key_slot_table_golden() -> None:
-    table = {str(i): [shared.is_rotary_encoder_button(i), shared.is_expansion_button(i)] for i in SLOT_PROBE_RANGE}
+    table = {
+        str(i): [dp_constants.is_rotary_encoder_button(i), dp_constants.is_expansion_button(i)]
+        for i in SLOT_PROBE_RANGE
+    }
     assert_golden_json('key_slots.json', table)
 
 
@@ -71,20 +80,20 @@ def test_key_slot_constants_golden() -> None:
         'MAX_PROFILE_NAME_LEN',
         'KEY_NAME_MAX_CHAR_PER_LINE',
     ]
-    assert_golden_json('shared_constants.json', {n: getattr(shared, n) for n in names})
+    assert_golden_json('shared_constants.json', {n: getattr(dp_constants, n) for n in names})
 
 
 def test_rotary_range() -> None:
-    hits = [i for i in SLOT_PROBE_RANGE if shared.is_rotary_encoder_button(i)]
+    hits = [i for i in SLOT_PROBE_RANGE if dp_constants.is_rotary_encoder_button(i)]
     assert hits == [20, 21, 22, 23, 24, 25]
 
 
 def test_expansion_upper_bound_off_by_one_b37() -> None:
     # B37
-    hits = [i for i in SLOT_PROBE_RANGE if shared.is_expansion_button(i)]
+    hits = [i for i in SLOT_PROBE_RANGE if dp_constants.is_expansion_button(i)]
     assert hits == list(range(36, 69))
-    assert shared.MAX_KEY_COUNT == 68
-    assert shared.is_expansion_button(shared.MAX_KEY_COUNT) is True
+    assert dp_constants.MAX_KEY_COUNT == 68
+    assert dp_constants.is_expansion_button(dp_constants.MAX_KEY_COUNT) is True
 
 
 def test_ensure_dir_creates_nested_and_is_idempotent(tmp_path: Path) -> None:
@@ -107,7 +116,14 @@ def test_ensure_dir_on_existing_file_raises(tmp_path: Path) -> None:
     ('rgb', 'expected'), [((0, 0, 0), '#000000'), ((255, 128, 1), '#ff8001'), ((16, 32, 48), '#102030')]
 )
 def test_rgb_to_hex(rgb: tuple[int, int, int], expected: str) -> None:
-    assert shared.rgb_to_hex(rgb) == expected
+    assert ui_text.rgb_to_hex(rgb) == expected
+
+
+@pytest.mark.parametrize('rgb', [(1, 2), (1, 2, 3, 4), (1.0, 2, 3), ('a', 2, 3)])
+def test_rgb_to_hex_malformed_raises_value_error_b70(rgb: Rgb) -> None:
+    """B70: a wrong-length tuple or a non-int channel raises ValueError (was TypeError)."""
+    with pytest.raises(ValueError, match=r'unpack|Unknown format code'):
+        ui_text.rgb_to_hex(rgb)
 
 
 def test_last_two_levels_uses_os_sep() -> None:
@@ -139,8 +155,3 @@ def test_app_save_path_is_the_roaming_dekunukem_folder() -> None:
         assert parts[-2:] == ('Application Support', 'duckypad_config')
     else:
         assert parts[-1] == 'duckypad_config'
-
-
-def test_import_points_ssl_at_the_certifi_bundle() -> None:
-    """Frozen builds without system CAs verify HTTPS with certifi's bundle."""
-    assert os.environ['SSL_CERT_FILE'] == certifi.where()

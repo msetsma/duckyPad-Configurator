@@ -15,7 +15,6 @@ from dataclasses import dataclass, field
 import pytest
 
 import ui_layout
-from shared import edit_header_button_name
 from ui_dashboard import (
     FW_UNKNOWN_TEXT,
     Dashboard,
@@ -26,6 +25,7 @@ from ui_dashboard import (
     build_footer,
     build_resource_buttons,
 )
+from ui_text import edit_header_button_name
 from ui_theme import Theme
 
 

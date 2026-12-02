@@ -8,11 +8,11 @@ import hid_op
 from device.fake_hid import FakeFirmware, FakeHidBus, FakeHidDevice
 from device.goldens import assert_golden
 from domain_errors import DeviceReplyError
-from shared import dp_file_op
+from file_op import DpFileOp
 
 
-def make_op(action: str, local_dir: str, source_path: str, source_parent: str = '') -> dp_file_op:
-    op = dp_file_op()
+def make_op(action: str, local_dir: str, source_path: str, source_parent: str = '') -> DpFileOp:
+    op = DpFileOp()
     op.action = action
     op.local_dir = local_dir
     op.source_path = source_path

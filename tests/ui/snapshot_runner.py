@@ -110,7 +110,7 @@ def _install_stubs(scenario: Scenario) -> None:
     import check_update
     import ds_stdlib
 
-    # B82
+    # B83
     vars(ds_stdlib)['fetch_update'] = lambda *args, **kwargs: ds_stdlib.stdlib_fetch_result.TOO_SOON
     vars(check_update)['get_pc_app_update_status'] = lambda *args, **kwargs: check_update.UpdateStatus(
         scenario.update_status

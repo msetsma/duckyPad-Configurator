@@ -9,8 +9,8 @@ from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 
 from device_model import DP_MODEL_DUCKYPAD_PRO
+from dp_constants import MAX_KEY_COUNT
 from duck_objs import dp_key
-from shared import MAX_KEY_COUNT
 
 
 __all__ = ['DP20_TO_DP24_LOOKUP_0IDX', 'DP24_TO_DP20_LOOKUP_1IDX', 'dp20_keylist_to_dp24', 'get_appropriate_key_index']
@@ -45,7 +45,7 @@ def dp20_keylist_to_dp24(keylist: Sequence[dp_key | None]) -> list[dp_key | None
         dp24_index = DP20_TO_DP24_LOOKUP_0IDX.get(dp20_slot)
         if dp24_index is None or dp24_index < 0 or dp24_index >= MAX_KEY_COUNT:
             continue
-        # B86
+        # B87
         this_key.index = dp24_index + 1
         new_klist[dp24_index] = this_key
     return new_klist

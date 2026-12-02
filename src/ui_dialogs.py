@@ -55,7 +55,7 @@ def pick_duckypad(parent: Misc, rows: Sequence[str], scale: float) -> int:
         window.destroy()
 
     rows_var = StringVar(master=parent)
-    Variable.set(rows_var, list(rows))  # B83
+    Variable.set(rows_var, list(rows))  # B84
     listbox = Listbox(
         window, listvariable=rows_var, height=16, exportselection=0, font=_FIXED_FONT, selectmode='single'
     )
@@ -92,7 +92,7 @@ def pick_profiles_to_export(
         export(selected_profiles, zip_output_dir)
 
     names_var = StringVar(master=parent)
-    Variable.set(names_var, list(names))  # B84
+    Variable.set(names_var, list(names))  # B85
     listbox = Listbox(window, listvariable=names_var, height=16, exportselection=1, selectmode='multiple')
     listbox.place(x=scale_px(20, scale), y=scale_px(40, scale), width=scale_px(210, scale), height=scale_px(300, scale))
     select_button = Button(window, text='Select', command=on_select)

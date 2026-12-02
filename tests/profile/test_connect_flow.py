@@ -48,7 +48,7 @@ def _production_grid_error_names() -> list[str]:
 
 
 def test_production_grid_errors_are_the_step_7_6_decision() -> None:
-    # B93
+    # B94
     assert _production_grid_error_names() == ['TclError', 'LookupError', 'TypeError', 'ValueError']
 
 

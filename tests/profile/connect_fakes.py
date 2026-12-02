@@ -19,7 +19,7 @@ from ui_ports import ConnectDeps, ConnectPorts
 __all__ = ['GRID_ERRORS', 'OLD_DISPLAY', 'ConnectRun', 'FakeGui', 'app_state_of', 'make_connect_run', 'skipped_global']
 
 OLD_DISPLAY = 'Selected: E:/'
-# B95
+# B96
 GRID_ERRORS: tuple[type[Exception], ...] = (LookupError, TypeError, ValueError)
 
 

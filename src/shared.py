@@ -1,18 +1,34 @@
+"""App-data paths and the file, zip and folder helpers (step L1b: the rest of the old ``shared``).
+
+The constants went to ``dp_constants``, ``dp_file_op`` to ``file_op.DpFileOp``,
+the URL helpers to ``web_links`` and the import-time setup to ``app_bootstrap``.
+These bodies are unchanged; they move to the adapters layer in L3.
+"""
 import os
 import shutil
-import sys
-import certifi
-os.environ["SSL_CERT_FILE"] = certifi.where()
-import webbrowser
 from platformdirs import user_data_dir
 from pathlib import Path
 
-print("NOTE TO MYSELF: Don't forget to include latest DSVM compiler! Copy and replace.")
+__all__ = [
+    'MAX_FILE_COUNT',
+    'MAX_FILE_SIZE',
+    'MAX_TOTAL_UNCOMPRESSED_SIZE',
+    'app_save_path',
+    'backup_path',
+    'delete_path',
+    'ensure_dir',
+    'ext_lib_path',
+    'get_profile_dir',
+    'hid_dump_path',
+    'is_safe_path',
+    'last_two_levels',
+    'open_directory_in_file_browser',
+    'reset_directory',
+    'temp_dir_path',
+    'unzip_to_own_directory',
+    'zip_directory',
+]
 
-MAX_PROFILE_NAME_LEN = 16
-MAX_EXPANSION_MODULE_COUNT = 4
-CHANNELS_PER_EXPANSION_MODULE = 8
-MAX_EXPANSION_CHANNEL = MAX_EXPANSION_MODULE_COUNT * CHANNELS_PER_EXPANSION_MODULE
 
 def ensure_dir(dir_path):
     os.makedirs(dir_path, exist_ok=True)
@@ -25,164 +41,9 @@ hid_dump_path = os.path.join(app_save_path, "hid_dump")
 temp_dir_path = os.path.join(app_save_path, "temp_dir")
 ext_lib_path = os.path.join(app_save_path, "dpds_libs")
 
-def open_url_safe(url):
-    if 'linux' in sys.platform.lower() and os.geteuid() == 0:
-        print(f"\nOpen this URL manually ------>   {url}\n")
-        try:
-            from tkinter import messagebox
-            messagebox.showinfo(title="Info",message="Cannot open webbrowser as root.\n\nPlease click the link printed in your terminal manually.")
-            return
-        except Exception as e:
-            print(e)
-            return
-    webbrowser.open(url)
-
-def open_discord_link():
-    open_url_safe("https://discord.gg/4sJCBx5")
-
-def app_update_click(event):
-    open_url_safe('https://github.com/duckyPad/duckyPad-Configurator/releases/latest')
-
-def open_profile_autoswitcher_url():
-    open_url_safe('https://github.com/duckyPad/duckyPad-profile-autoswitcher/blob/master/README.md')
-
-def open_tindie_store():
-    open_url_safe('https://dekunukem.github.io/duckyPad-Pro/doc/store_links.html')
-
-def open_mac_linux_instruction():
-    open_url_safe('https://dekunukem.github.io/duckyPad-Pro/doc/linux_macos_notes.html')
-
-def script_instruction_click(event):
-    open_url_safe('https://dekunukem.github.io/duckyPad-Pro/doc/duckyscript_info.html')
-
-def open_dpp_page(event):
-    open_url_safe('https://dekunukem.github.io/duckyPad-Pro/README.html')
-
-def open_duckypad_user_manual_url():
-    open_url_safe('https://dekunukem.github.io/duckyPad-Pro/doc/getting_started.html')
-
-def open_duckypad_troubleshooting_url():
-    open_url_safe('https://dekunukem.github.io/duckyPad-Pro/doc/troubleshooting.html')
-
-def rgb_to_hex(rgb_tuple):
-    return '#%02x%02x%02x' % rgb_tuple
-
-def make_final_script(ds_key, pgm_listing):
-    final_listing = []
-    if ds_key.allow_abort:
-        final_listing.append("$_ALLOW_ABORT = 1")
-    if ds_key.dont_repeat:
-        final_listing.append("$_DONT_REPEAT = 1")
-    final_listing += pgm_listing
-    return final_listing
 
 def last_two_levels(full_path):
     return os.path.join(*full_path.split(os.sep)[-2:])
-
-"""
-0 to 19: mechanical switches
-20 to 25: rotary encoders
-26 to 35: spare gpio pins, unused
-36 to 65: expansion channels
-"""
-
-BUTTON_RE1_CW = 20
-BUTTON_RE1_CCW = 21
-BUTTON_RE1_PUSH = 22
-BUTTON_RE2_CW = 23
-BUTTON_RE2_CCW = 24
-BUTTON_RE2_PUSH = 25
-
-EXP_BUTTON_START = 36
-
-def is_rotary_encoder_button(key_index_start_from_0):
-    return BUTTON_RE1_CW <= key_index_start_from_0 <= BUTTON_RE2_PUSH
-
-# B37
-def is_expansion_button(key_index_start_from_0):
-    return EXP_BUTTON_START <= key_index_start_from_0 <= EXP_BUTTON_START + MAX_EXPANSION_CHANNEL
-
-KEY_NAME_MAX_CHAR_PER_LINE = 7
-
-SW_MATRIX_NUM_COLS = 4
-SW_MATRIX_NUM_ROWS = 5
-MECH_OBSW_COUNT = (SW_MATRIX_NUM_COLS * SW_MATRIX_NUM_ROWS)
-ROTARY_ENCODER_SW_COUNT = 6
-ONBOARD_SPARE_GPIO_COUNT = 10
-MAX_PROFILE_COUNT = 64
-MAX_KEY_COUNT = (MECH_OBSW_COUNT + ROTARY_ENCODER_SW_COUNT + ONBOARD_SPARE_GPIO_COUNT + MAX_EXPANSION_CHANNEL)
-
-profile_info_dot_txt = "profile_info.txt"
-user_header_dot_txt = "user_header.txt"
-stdlib_source_tag_NO_SPACE = "USE_STDLIB"
-user_header_source_tag_NO_SPACE = "USE_UH"
-edit_header_button_name = "Edit Headers"
-
-HID_COMMAND_READ_FILE = 11
-
-HID_COMMAND_OPEN_FILE_FOR_WRITING = 14
-HID_COMMAND_WRITE_FILE = 15
-HID_COMMAND_CLOSE_FILE = 16
-HID_COMMAND_DELETE_FILE = 17
-HID_COMMAND_CREATE_DIR = 18
-HID_COMMAND_DELETE_DIR = 19
-HID_COMMAND_SW_RESET = 20
-
-HID_COMMAND_DUMP_SD = 32
-HID_COMMAND_OPEN_FILE_FOR_READING = 33
-
-HID_READ_FILE_PATH_SIZE_MAX = 55
-
-class dp_file_op(object):
-    def __str__(self):
-        return (f"dp_file_op(\n"
-                f"  action={self.action},\n"
-                f"  local_dir={self.local_dir},\n"
-                f"  source_parent={self.source_parent},\n"
-                f"  source_path={self.source_path},\n"
-                f"  destination_parent={self.destination_parent},\n"
-                f"  destination_path={self.destination_path}\n"
-                f")")
-
-    def __init__(self):
-        self.mkdir = "mkdir"
-        self.rmdir = "rmdir"
-        self.copy_file = "cpf"
-        self.delete_file = "rmf"
-        self.action = None
-        self.source_parent = None
-        self.source_path = None
-        self.destination_parent = None
-        self.destination_path = None
-        self.local_dir = None
-    
-    def __eq__(self, other):
-        if not isinstance(other, dp_file_op):
-            return NotImplemented
-        return (
-            self.action == other.action and
-            self.source_parent == other.source_parent and
-            self.source_path == other.source_path and
-            self.destination_parent == other.destination_parent and
-            self.destination_path == other.destination_path and
-            self.local_dir == other.local_dir
-        )
-
-    def __hash__(self):
-        return hash((
-            self.action,
-            self.source_parent,
-            self.source_path,
-            self.destination_parent,
-            self.destination_path,
-            self.local_dir
-        ))
-
-def ui_print(text, tk_root_obj, ui_text_obj):
-    if tk_root_obj is None or ui_text_obj is None:
-        return
-    ui_text_obj.set(str(text))
-    tk_root_obj.update()
 
 def delete_path(path):
     path = Path(path)

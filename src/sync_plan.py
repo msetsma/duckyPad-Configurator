@@ -21,7 +21,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path, PurePath
 from typing import cast
 
-from shared import dp_file_op, profile_info_dot_txt, user_header_dot_txt
+from dp_constants import profile_info_dot_txt, user_header_dot_txt
+from file_op import DpFileOp
 
 
 __all__ = [
@@ -44,8 +45,8 @@ DUCKYPAD_FILE_BLACKLIST = ('keymaps',)
 
 STATE_SPS_NAME = 'state.sps'
 PROFILE_DIR_PREFIX = 'profile'
-# B78
-_ACTIONS = dp_file_op()
+# B79
+_ACTIONS = DpFileOp()
 
 
 @dataclass(frozen=True)
@@ -154,9 +155,9 @@ def compare_dir(orig_path: str, new_path: str) -> DirDiff:
 
 def _new_op(
     action: str, local_dir: str, source: tuple[str, str], destination: tuple[str, str] | None = None
-) -> dp_file_op:
-    """Build a ``dp_file_op``; ``source`` and ``destination`` are (parent, path) pairs."""
-    op = dp_file_op()
+) -> DpFileOp:
+    """Build a ``DpFileOp``; ``source`` and ``destination`` are (parent, path) pairs."""
+    op = DpFileOp()
     op.local_dir = local_dir
     op.action = action
     op.source_parent, op.source_path = source
@@ -169,12 +170,12 @@ def _new_op(
 class _DiffOps:
     """The ops of one ``DirDiff`` in three groups: run ``first``, then ``writes``, then ``last``."""
 
-    first: tuple[dp_file_op, ...]
-    writes: tuple[dp_file_op, ...]
-    last: tuple[dp_file_op, ...]
+    first: tuple[DpFileOp, ...]
+    writes: tuple[DpFileOp, ...]
+    last: tuple[DpFileOp, ...]
 
 
-def _write_ops(diff: DirDiff, current_dir: str) -> list[dp_file_op]:
+def _write_ops(diff: DirDiff, current_dir: str) -> list[DpFileOp]:
     """mkdir of every new folder, then a copy of every new or changed file.
 
     A changed file is copied over the old one: ``shutil.copy`` truncates, and
@@ -208,19 +209,19 @@ def _diff_ops(diff: DirDiff, current_dir: str) -> _DiffOps:
     return _DiffOps(first=first, writes=tuple(_write_ops(diff, current_dir)), last=last)
 
 
-def make_file_op(diff: DirDiff, current_dir: str) -> list[dp_file_op]:
+def make_file_op(diff: DirDiff, current_dir: str) -> list[DpFileOp]:
     """Ops for one ``DirDiff``: case-colliding removals, mkdir, copies, then the other removals (B10)."""
     grouped = _diff_ops(diff, current_dir)
     return [*grouped.first, *grouped.writes, *grouped.last]
 
 
-def _new_dir_copy_ops(top: DirDiff, modified_dir_root: str) -> list[dp_file_op]:
+def _new_dir_copy_ops(top: DirDiff, modified_dir_root: str) -> list[DpFileOp]:
     """A ``cpf`` for every file of each new top-level folder (names unfiltered).
 
     B36 (fixed in step 5): sub-folders are skipped (one level deep), where the
     plan used to emit a ``cpf`` of the folder itself, which fails on MSC and HID.
     """
-    ops: list[dp_file_op] = []
+    ops: list[DpFileOp] = []
     for this_dir in top.dirs_to_create:
         new_dir = _child(modified_dir_root, this_dir)
         for this_file in sorted(_list_names(new_dir)):
@@ -241,7 +242,7 @@ def _kept_dir_ops(top: DirDiff, original_dir_root: str, modified_dir_root: str) 
     return grouped
 
 
-def _ordered_ops(top: DirDiff, original_dir_root: str, modified_dir_root: str) -> list[dp_file_op]:
+def _ordered_ops(top: DirDiff, original_dir_root: str, modified_dir_root: str) -> list[DpFileOp]:
     """Every op of the plan, writes before removals across all folders (B10)."""
     top_ops = _diff_ops(top, '')
     kept = _kept_dir_ops(top, original_dir_root, modified_dir_root)
@@ -260,7 +261,7 @@ def _ordered_ops(top: DirDiff, original_dir_root: str, modified_dir_root: str) -
 
 def get_file_sync_ops(
     original_dir_root: str, modified_dir_root: str, protected: Collection[str] = frozenset()
-) -> list[dp_file_op]:
+) -> list[DpFileOp]:
     """Every op that makes ``original_dir_root`` (device) match ``modified_dir_root`` (backup).
 
     Order (B10, fixed in step 5): removals of names that collide with an added
@@ -284,7 +285,7 @@ def get_file_sync_ops(
     return file_ops_all + get_remove_sps_ops(file_ops_all)
 
 
-def op_rel_path(op: dp_file_op) -> str:
+def op_rel_path(op: DpFileOp) -> str:
     """The device path an op acts on, relative to the device root, with '/' separators.
 
     The same path ``hid_op.make_hid_file_path`` sends: ``local_dir`` joined with ``source_path``.
@@ -303,18 +304,18 @@ def holds_protected(rel_path: str, protected: Collection[str]) -> bool:
     return any(item.startswith(rel_path + '/') for item in protected)
 
 
-def _deletes_protected(op: dp_file_op, protected: Collection[str]) -> bool:
+def _deletes_protected(op: DpFileOp, protected: Collection[str]) -> bool:
     return op.action in {_ACTIONS.delete_file, _ACTIONS.rmdir} and is_protected(op_rel_path(op), protected)
 
 
-def _empty_dir_around(op: dp_file_op, protected: frozenset[str]) -> list[dp_file_op]:
+def _empty_dir_around(op: DpFileOp, protected: frozenset[str]) -> list[DpFileOp]:
     """Ops that delete everything in the folder of rmdir ``op`` except the protected paths.
 
     The folder itself stays, holding only the protected entries.
     """
     rel_dir = op_rel_path(op)
     device_dir = _child(cast('str', op.source_parent), cast('str', op.source_path))
-    ops: list[dp_file_op] = []
+    ops: list[DpFileOp] = []
     for name in sorted(_list_names(device_dir)):
         rel = f'{rel_dir}/{name}'
         if is_protected(rel, protected):
@@ -328,9 +329,9 @@ def _empty_dir_around(op: dp_file_op, protected: frozenset[str]) -> list[dp_file
     return ops
 
 
-def _keep_protected(ops: Sequence[dp_file_op], protected: frozenset[str]) -> list[dp_file_op]:
+def _keep_protected(ops: Sequence[DpFileOp], protected: frozenset[str]) -> list[DpFileOp]:
     """``ops`` without deletes of protected paths; an rmdir around a protected path empties the folder instead."""
-    kept: list[dp_file_op] = []
+    kept: list[DpFileOp] = []
     for op in ops:
         if _deletes_protected(op, protected):
             continue
@@ -341,23 +342,23 @@ def _keep_protected(ops: Sequence[dp_file_op], protected: frozenset[str]) -> lis
     return kept
 
 
-def _device_parent(op: dp_file_op) -> str:
+def _device_parent(op: DpFileOp) -> str:
     """The device-side folder ``op`` acts in: a copy's destination, else its source (B14)."""
     if op.action == _ACTIONS.copy_file:
         return cast('str', op.destination_parent)
     return cast('str', op.source_parent)
 
 
-def get_remove_sps_ops(fops: Sequence[dp_file_op]) -> list[dp_file_op]:
+def get_remove_sps_ops(fops: Sequence[DpFileOp]) -> list[DpFileOp]:
     """One ``rmf state.sps`` per distinct (local_dir, device folder) under a ``profile*`` folder.
 
     B14 (fixed in step 5): a copy's folder is its destination on the device,
     so a profile that only gains files also loses its stale state.sps on MSC
     (it used to target the backup folder).
     """
-    sps_delete_ops: set[dp_file_op] = set()
+    sps_delete_ops: set[DpFileOp] = set()
     for item in fops:
-        # B79
+        # B80
         parent = _device_parent(item)
         last_part = Path(parent).name
         if not str(last_part).strip().startswith(PROFILE_DIR_PREFIX):

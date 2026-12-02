@@ -14,7 +14,7 @@ encoder, 26-35 spare, 36-67 expansion), the order of the GUI's
 ``profile_list_flow``). B13 is fixed (step 7.11): on a duckyPad 2020 the
 onboard slots it does not have (Pro column 4) are taken out of the grid and a
 drag cannot drop on them; which slots show is ``ui_layout.visible_slots``. The
-tagged bugs stay: B37 (in ``shared.is_expansion_button``), B42 (in
+tagged bugs stay: B37 (in ``dp_constants.is_expansion_button``), B42 (in
 ``ui_layout``) and B67 (a refresh leaves the Scripts frame shown).
 """
 
@@ -23,19 +23,18 @@ from typing import cast
 
 from app_config import scale_px
 from app_state import AppState, DragState, has_selected_key
-from duck_objs import dp_key, dp_profile
-from shared import (
+from dp_constants import (
     CHANNELS_PER_EXPANSION_MODULE,
     EXP_BUTTON_START,
     MAX_EXPANSION_MODULE_COUNT,
     MECH_OBSW_COUNT,
     is_expansion_button,
     is_rotary_encoder_button,
-    rgb_to_hex,
 )
+from duck_objs import dp_key, dp_profile
 from ui_layout import SLOT_ORDER, visible_slots
 from ui_ports import KeyGridPorts, KeyNameLimit, ProfileLook, SlotBox
-from ui_text import adapt_color, key_button_text, key_name_text, script_text_for
+from ui_text import adapt_color, key_button_text, key_name_text, rgb_to_hex, script_text_for
 
 
 __all__ = [
