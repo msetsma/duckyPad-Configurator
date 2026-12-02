@@ -25,8 +25,8 @@ from dataclasses import dataclass
 from tkinter import DISABLED, Button, Checkbutton, IntVar, Label, LabelFrame, Listbox, Misc, StringVar
 from typing import Any
 
-from app_config import scale_px
 from dpconfig.domain.profile_codec import Rgb
+from dpconfig.entrypoints.tk.app_config import scale_px
 
 
 __all__ = [

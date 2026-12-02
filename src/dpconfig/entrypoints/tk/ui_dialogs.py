@@ -14,8 +14,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from tkinter import Button, IntVar, Label, Listbox, Misc, StringVar, Toplevel, Variable
 
-from app_config import scale_px
 from dpconfig.adapters.console_log import console
+from dpconfig.entrypoints.tk.app_config import scale_px
 from dpconfig.service_layer.ui_ports import DeviceInfo
 
 

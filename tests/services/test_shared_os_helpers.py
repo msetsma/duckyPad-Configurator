@@ -1,11 +1,11 @@
-"""Characterize progress_report.ui_print and shared.open_directory_in_file_browser."""
+"""Characterize status_print.ui_print and shared.open_directory_in_file_browser."""
 
 from dataclasses import dataclass, field
 
 import pytest
 
 from dpconfig.adapters import shared
-from dpconfig.adapters.progress_report import ui_print
+from dpconfig.entrypoints.tk.status_print import ui_print
 
 
 @dataclass(frozen=True)

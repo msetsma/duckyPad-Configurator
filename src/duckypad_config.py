@@ -11,22 +11,6 @@ from typing import Any, cast
 
 import darkdetect
 
-import app_bootstrap
-import key_config_flow
-import key_grid_flow
-import profile_list_flow
-import script_editor_flow
-import ui_app
-import ui_dashboard
-import ui_dialogs
-import ui_header_editor
-import ui_key_config
-import ui_key_grid
-import ui_profiles
-import ui_script_editor
-import ui_text
-from app_config import AppConfig
-from app_state import AppState
 from dpconfig.adapters import (
     check_update,
     device_backup,
@@ -38,7 +22,6 @@ from dpconfig.adapters import (
 )
 from dpconfig.adapters.console_log import console
 from dpconfig.adapters.hid_common import duckypad_sync_rtc
-from dpconfig.adapters.progress_report import ui_print
 from dpconfig.adapters.shared import (
     app_save_path,
     backup_path,
@@ -51,7 +34,41 @@ from dpconfig.adapters.shared import (
 )
 from dpconfig.domain import duck_objs
 from dpconfig.domain.device_model import DuckyPadDevice
-from dpconfig.service_layer import connect_flow, file_sync, fw_gate, load_notice, save_flow
+from dpconfig.entrypoints.tk import (
+    app_bootstrap,
+    key_config_flow,
+    key_grid_flow,
+    profile_list_flow,
+    script_editor_flow,
+    ui_app,
+    ui_dashboard,
+    ui_dialogs,
+    ui_header_editor,
+    ui_key_config,
+    ui_key_grid,
+    ui_profiles,
+    ui_script_editor,
+    ui_text,
+)
+from dpconfig.entrypoints.tk.app_config import AppConfig
+from dpconfig.entrypoints.tk.app_state import AppState
+from dpconfig.entrypoints.tk.status_print import ui_print
+from dpconfig.entrypoints.tk.ui_dashboard import TkStatusLine, TkUpdateLabel
+from dpconfig.entrypoints.tk.ui_key_grid import TkGridView
+from dpconfig.entrypoints.tk.ui_theme import Theme
+from dpconfig.entrypoints.tk.web_links import (
+    app_update_click,
+    open_discord_link,
+    open_dpp_page,
+    open_duckypad_troubleshooting_url,
+    open_duckypad_user_manual_url,
+    open_mac_linux_instruction,
+    open_profile_autoswitcher_url,
+    open_tindie_store,
+    open_url_safe,
+    script_instruction_click,
+)
+from dpconfig.service_layer import connect_flow, file_sync, fw_gate, load_notice, save_flow, update_label
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import (
     ConnectDeps,
@@ -64,21 +81,6 @@ from dpconfig.service_layer.ui_ports import (
     SaveDeps,
     SavePorts,
     ScriptEditorPorts,
-)
-from ui_dashboard import TkStatusLine, TkUpdateLabel
-from ui_key_grid import TkGridView
-from ui_theme import Theme
-from web_links import (
-    app_update_click,
-    open_discord_link,
-    open_dpp_page,
-    open_duckypad_troubleshooting_url,
-    open_duckypad_user_manual_url,
-    open_mac_linux_instruction,
-    open_profile_autoswitcher_url,
-    open_tindie_store,
-    open_url_safe,
-    script_instruction_click,
 )
 
 
@@ -741,7 +743,7 @@ def check_syntax(*, force: bool = False) -> None:
 def show_app_update(label: Label, default_color: str) -> None:
     """The startup app-update check (a network call) and its label; ``build_footer`` calls it once, mid-build."""
     update_stats = check_update.get_pc_app_update_status(THIS_VERSION_NUMBER)
-    label_text = ui_text.app_update_label(update_stats, THIS_VERSION_NUMBER, default_color)
+    label_text = update_label.app_update_label(update_stats, THIS_VERSION_NUMBER, default_color)
     fw_gate.show_update_label(TkUpdateLabel(label), label_text, app_update_click)
 
 def import_profile_click() -> None:

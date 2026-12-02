@@ -20,12 +20,8 @@ from typing import Any
 
 import pytest
 
-import ui_dashboard
-import ui_key_config
-import ui_profiles
-import ui_script_editor
-from dpconfig.service_layer.ui_ports import KeyNameLimit, ProfileLook, SlotBox
-from ui_key_grid import (
+from dpconfig.entrypoints.tk import ui_dashboard, ui_key_config, ui_profiles, ui_script_editor
+from dpconfig.entrypoints.tk.ui_key_grid import (
     KEY_SLOT_FONT,
     KeyGrid,
     KeyGridCallbacks,
@@ -47,8 +43,14 @@ from ui_key_grid import (
     show_encoders,
     show_expansion,
 )
-from ui_layout import SLOT_ORDER, expansion_placements, landscape_placements, portrait_placements
-from ui_theme import Theme
+from dpconfig.entrypoints.tk.ui_layout import (
+    SLOT_ORDER,
+    expansion_placements,
+    landscape_placements,
+    portrait_placements,
+)
+from dpconfig.entrypoints.tk.ui_theme import Theme
+from dpconfig.service_layer.ui_ports import KeyNameLimit, ProfileLook, SlotBox
 
 
 pytestmark = pytest.mark.gui

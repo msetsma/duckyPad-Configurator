@@ -23,9 +23,9 @@ from dataclasses import dataclass
 from tkinter import IntVar, Label, LabelFrame, Misc, Radiobutton, Text, font
 from typing import Any
 
-from app_config import scale_px
-from ui_theme import Theme
-from ui_widgets import add_right_click_menu
+from dpconfig.entrypoints.tk.app_config import scale_px
+from dpconfig.entrypoints.tk.ui_theme import Theme
+from dpconfig.entrypoints.tk.ui_widgets import add_right_click_menu
 
 
 __all__ = ['ScriptEditor', 'ScriptEditorCallbacks', 'TkScriptEditorView', 'build_script_editor']

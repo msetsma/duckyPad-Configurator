@@ -14,8 +14,8 @@ from dataclasses import dataclass, field
 
 import pytest
 
-import ui_layout
-from ui_dashboard import (
+from dpconfig.entrypoints.tk import ui_layout
+from dpconfig.entrypoints.tk.ui_dashboard import (
     FW_UNKNOWN_TEXT,
     Dashboard,
     DashboardCallbacks,
@@ -25,8 +25,8 @@ from ui_dashboard import (
     build_footer,
     build_resource_buttons,
 )
-from ui_text import edit_header_button_name
-from ui_theme import Theme
+from dpconfig.entrypoints.tk.ui_text import edit_header_button_name
+from dpconfig.entrypoints.tk.ui_theme import Theme
 
 
 pytestmark = pytest.mark.gui

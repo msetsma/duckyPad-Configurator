@@ -15,7 +15,6 @@ from dataclasses import astuple
 import pytest
 from src_paths import module_path
 
-import ui_layout
 from dpconfig.domain.dp_constants import (
     EXP_BUTTON_START,
     MAX_KEY_COUNT,
@@ -23,6 +22,7 @@ from dpconfig.domain.dp_constants import (
     is_expansion_button,
     is_rotary_encoder_button,
 )
+from dpconfig.entrypoints.tk import ui_layout
 
 
 SCALES = (0.75, 1, 1.25, 1.33, 1.5, 2)

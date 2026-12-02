@@ -14,15 +14,14 @@ from contextlib import suppress
 
 import pytest
 
-import app_config
-import ui_text
-import ui_theme
 from dpconfig.adapters.profile_store import clean_input
 from dpconfig.domain import fw_window
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.dp_constants import KEY_NAME_MAX_CHAR_PER_LINE
 from dpconfig.domain.duck_objs import dp_key
 from dpconfig.domain.version_order import versiontuple
+from dpconfig.entrypoints.tk import app_config, ui_text, ui_theme
+from dpconfig.service_layer import update_label
 
 
 def _legacy_clean_key_name_2lines(user_text: str) -> tuple[str, str]:
@@ -322,7 +321,9 @@ def test_script_text_for(script: str, expected: str) -> None:
     ],
 )
 def test_app_update_label(status: int, text: str, bg: str, clickable: bool) -> None:
-    assert ui_text.app_update_label(status, '4.0.3', 'DEFAULT') == ui_text.UpdateLabel(text, 'black', bg, clickable)
+    assert update_label.app_update_label(status, '4.0.3', 'DEFAULT') == update_label.UpdateLabel(
+        text, 'black', bg, clickable
+    )
 
 
 @pytest.mark.parametrize(
@@ -334,4 +335,6 @@ def test_app_update_label(status: int, text: str, bg: str, clickable: bool) -> N
     ],
 )
 def test_fw_update_label(status: int, text: str, bg: str, clickable: bool) -> None:
-    assert ui_text.fw_update_label(status, '3.2.0', 'DEFAULT') == ui_text.UpdateLabel(text, 'black', bg, clickable)
+    assert update_label.fw_update_label(status, '3.2.0', 'DEFAULT') == update_label.UpdateLabel(
+        text, 'black', bg, clickable
+    )

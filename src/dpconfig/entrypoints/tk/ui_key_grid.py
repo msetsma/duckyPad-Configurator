@@ -36,11 +36,15 @@ from dataclasses import dataclass
 from tkinter import DISABLED, NORMAL, Button, Checkbutton, IntVar, Label, LabelFrame, Listbox, Misc, Variable
 from typing import Any
 
-from app_config import scale_px
-from dpconfig.service_layer.ui_ports import KeyNameLimit, ProfileLook, SlotBox
-from ui_dashboard import Dashboard
-from ui_key_config import KEY_NAME_LIMIT_DP20, KEY_NAME_LIMIT_LANDSCAPE, KEY_NAME_LIMIT_PORTRAIT, KeyConfig
-from ui_layout import (
+from dpconfig.entrypoints.tk.app_config import scale_px
+from dpconfig.entrypoints.tk.ui_dashboard import Dashboard
+from dpconfig.entrypoints.tk.ui_key_config import (
+    KEY_NAME_LIMIT_DP20,
+    KEY_NAME_LIMIT_LANDSCAPE,
+    KEY_NAME_LIMIT_PORTRAIT,
+    KeyConfig,
+)
+from dpconfig.entrypoints.tk.ui_layout import (
     SLOT_ORDER,
     Placement,
     expansion_captions,
@@ -49,10 +53,11 @@ from ui_layout import (
     portrait_placements,
     rotary_rows,
 )
-from ui_profiles import Profiles, Toggle, TransferButtons
-from ui_script_editor import TkScriptEditorView
-from ui_theme import Theme
-from ui_widgets import make_slot_label, place_at
+from dpconfig.entrypoints.tk.ui_profiles import Profiles, Toggle, TransferButtons
+from dpconfig.entrypoints.tk.ui_script_editor import TkScriptEditorView
+from dpconfig.entrypoints.tk.ui_theme import Theme
+from dpconfig.entrypoints.tk.ui_widgets import make_slot_label, place_at
+from dpconfig.service_layer.ui_ports import KeyNameLimit, ProfileLook, SlotBox
 
 
 __all__ = [

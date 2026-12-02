@@ -8,7 +8,7 @@ imports ``os`` too, so a stale ``shared.os`` patch would pass silently.
 
 import pytest
 
-import web_links
+from dpconfig.entrypoints.tk import web_links
 
 
 tkinter_messagebox = pytest.importorskip('tkinter.messagebox')

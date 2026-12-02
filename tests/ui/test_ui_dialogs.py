@@ -15,7 +15,14 @@ from dataclasses import dataclass, field
 import pytest
 from dialog_driver import driving
 
-from ui_dialogs import MSC_POLL_S, MscWait, msc_disk_label, msc_drive_path, pick_duckypad, pick_profiles_to_export
+from dpconfig.entrypoints.tk.ui_dialogs import (
+    MSC_POLL_S,
+    MscWait,
+    msc_disk_label,
+    msc_drive_path,
+    pick_duckypad,
+    pick_profiles_to_export,
+)
 
 
 ROWS = (

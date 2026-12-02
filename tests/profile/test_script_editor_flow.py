@@ -17,9 +17,9 @@ import pytest
 from app_state_support import make_app_state
 from script_editor_fakes import make_script_editor_run
 
-import script_editor_flow
-from app_state import AppState, EditorState, Notices
 from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
+from dpconfig.entrypoints.tk import script_editor_flow
+from dpconfig.entrypoints.tk.app_state import AppState, EditorState, Notices
 from dpconfig.service_layer.syntax_check import OK_TEXT
 from dpconfig.service_layer.ui_ports import ScriptEditorPorts
 
@@ -258,7 +258,11 @@ def test_check_runs_again_after_the_script_changed() -> None:
 
 def test_script_editor_flow_does_not_load_tk() -> None:
     result = subprocess.run(
-        [sys.executable, '-c', "import sys, script_editor_flow; sys.exit('tkinter' in sys.modules)"],
+        [
+            sys.executable,
+            '-c',
+            "import sys; from dpconfig.entrypoints.tk import script_editor_flow; sys.exit('tkinter' in sys.modules)",
+        ],
         cwd=SRC_DIR,
         capture_output=True,
         text=True,

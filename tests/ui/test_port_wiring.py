@@ -16,6 +16,21 @@ from pathlib import Path
 
 import pytest
 
+from dpconfig.entrypoints.tk.ui_dashboard import DashboardCallbacks
+from dpconfig.entrypoints.tk.ui_dialogs import MscWait
+from dpconfig.entrypoints.tk.ui_header_editor import HeaderEditorDeps
+from dpconfig.entrypoints.tk.ui_key_config import KeyConfigCallbacks, TkColorPicker, TkKeyConfigView
+from dpconfig.entrypoints.tk.ui_key_grid import (
+    KeyGridCallbacks,
+    TkGridView,
+    TkKeyGridView,
+    TkKeyPanel,
+    TkProfilePanel,
+    TkScriptPanel,
+    TkSession,
+)
+from dpconfig.entrypoints.tk.ui_profiles import ProfilesCallbacks, TkProfileDialogs, TransferCallbacks
+from dpconfig.entrypoints.tk.ui_script_editor import ScriptEditorCallbacks, TkScriptEditorView
 from dpconfig.service_layer.ui_ports import (
     ConnectDeps,
     ConnectPorts,
@@ -27,21 +42,6 @@ from dpconfig.service_layer.ui_ports import (
     SavePorts,
     ScriptEditorPorts,
 )
-from ui_dashboard import DashboardCallbacks
-from ui_dialogs import MscWait
-from ui_header_editor import HeaderEditorDeps
-from ui_key_config import KeyConfigCallbacks, TkColorPicker, TkKeyConfigView
-from ui_key_grid import (
-    KeyGridCallbacks,
-    TkGridView,
-    TkKeyGridView,
-    TkKeyPanel,
-    TkProfilePanel,
-    TkScriptPanel,
-    TkSession,
-)
-from ui_profiles import ProfilesCallbacks, TkProfileDialogs, TransferCallbacks
-from ui_script_editor import ScriptEditorCallbacks, TkScriptEditorView
 
 
 pytestmark = pytest.mark.gui

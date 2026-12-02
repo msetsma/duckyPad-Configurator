@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from ui_app import (
+from dpconfig.entrypoints.tk.ui_app import (
     NOT_CONNECTED_STATUS,
     WINDOW_TITLE_PREFIX,
     App,
@@ -26,12 +26,12 @@ from ui_app import (
     WindowSpec,
     build_app,
 )
-from ui_dashboard import DashboardCallbacks
-from ui_key_config import KeyConfigCallbacks
-from ui_key_grid import KeyGridCallbacks
-from ui_profiles import ProfilesCallbacks, TransferCallbacks
-from ui_script_editor import ScriptEditorCallbacks
-from ui_theme import Theme
+from dpconfig.entrypoints.tk.ui_dashboard import DashboardCallbacks
+from dpconfig.entrypoints.tk.ui_key_config import KeyConfigCallbacks
+from dpconfig.entrypoints.tk.ui_key_grid import KeyGridCallbacks
+from dpconfig.entrypoints.tk.ui_profiles import ProfilesCallbacks, TransferCallbacks
+from dpconfig.entrypoints.tk.ui_script_editor import ScriptEditorCallbacks
+from dpconfig.entrypoints.tk.ui_theme import Theme
 
 
 pytestmark = pytest.mark.gui

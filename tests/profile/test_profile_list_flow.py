@@ -16,11 +16,11 @@ import pytest
 from app_state_support import make_app_state
 from profile_list_fakes import FakeProfileDialogs, FakeProfileView, make_profile_list_ports
 
-import profile_list_flow
-from app_state import AppState, Notices
 from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT, MAX_PROFILE_NAME_LEN
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.profile_codec import Rgb
+from dpconfig.entrypoints.tk import profile_list_flow
+from dpconfig.entrypoints.tk.app_state import AppState, Notices
 from dpconfig.service_layer.ui_ports import ProfileListPorts
 
 
@@ -383,7 +383,11 @@ def test_b12_duplicate_below_the_limit_still_copies() -> None:
 
 def test_profile_list_flow_does_not_load_tk() -> None:
     result = subprocess.run(
-        [sys.executable, '-c', "import sys, profile_list_flow; sys.exit('tkinter' in sys.modules)"],
+        [
+            sys.executable,
+            '-c',
+            "import sys; from dpconfig.entrypoints.tk import profile_list_flow; sys.exit('tkinter' in sys.modules)",
+        ],
         cwd=SRC_DIR,
         capture_output=True,
         text=True,

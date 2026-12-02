@@ -16,7 +16,6 @@ out of the grid and only lets a drag drop on the slots it keeps.
 
 from dataclasses import dataclass
 
-from app_config import scale_px
 from dpconfig.domain.device_model import DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.dp_constants import (
     CHANNELS_PER_EXPANSION_MODULE,
@@ -28,6 +27,7 @@ from dpconfig.domain.dp_constants import (
     ROTARY_ENCODER_SW_COUNT,
 )
 from dpconfig.domain.key_layout import DP24_TO_DP20_LOOKUP_1IDX
+from dpconfig.entrypoints.tk.app_config import scale_px
 
 
 __all__ = [
