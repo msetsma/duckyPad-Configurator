@@ -65,16 +65,11 @@ def _ignore_status(message: str) -> None:
     del message
 
 
-def _no_pause() -> None:
-    return
-
-
 @dataclass(frozen=True)
 class SaveHooks:
-    """UI callbacks of a save: a status line before each file, a pause after each profile folder."""
+    """UI callback of a save: a status line before each file."""
 
     status: Callable[[str], None] = _ignore_status
-    after_mkdir: Callable[[], None] = _no_pause
 
 
 @dataclass(frozen=True)
@@ -269,7 +264,6 @@ def _write_key_files_and_colors(
 def _write_profile(this_profile: dp_profile, target: SaveTarget, hooks: SaveHooks) -> None:
     profile_path = _profile_dir(target.save_path, this_profile)
     Path(profile_path).mkdir()
-    hooks.after_mkdir()
     with open_text_writer(Path(profile_path) / 'config.txt') as config_file:
         config_file.write(_config_key_lines(this_profile, target.device_type))
         config_file.write(format_profile_lines(_profile_settings(this_profile)))

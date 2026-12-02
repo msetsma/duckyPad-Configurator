@@ -3,7 +3,7 @@
 The Save order, the guardrails and the goldens are pinned by
 ``test_save_click_*.py`` and ``test_profile_scenarios.py``; these tests cover
 what the move introduced: the save hooks factory, the import function over
-ports, the default steps and the ``except (DuckypadError, OSError, ValueError)``
+ports, the default steps and the ``except (DuckypadError, OSError)``
 boundary that replaced ``except Exception``.
 """
 
@@ -18,11 +18,12 @@ from app_state_support import make_session
 from save_fakes import GuiStub, RecordingGui, SaveRun, make_save_run
 
 from dpconfig.domain.device_model import DuckyPadDevice
-from dpconfig.domain.domain_errors import EjectTimeoutError, SaveError
+from dpconfig.domain.domain_errors import EjectTimeoutError, HidRequestError, SaveError
 from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT_PRO
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.sync_plan import SyncPlan
 from dpconfig.service_layer import save_flow
+from dpconfig.service_layer.connect_state import NOT_CONNECTED_TEXT
 from dpconfig.service_layer.save_flow import SaveSteps
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import SavePorts
@@ -33,7 +34,7 @@ REPO = Path(__file__).resolve().parents[2]
 
 @dataclass(frozen=True)
 class HookGui(RecordingGui):
-    """Records the status line's ``set`` and ``update`` and the pauses in one list."""
+    """Records the status line's ``set`` and ``update`` in one list."""
 
     events: list[str] = field(default_factory=list)
 
@@ -44,12 +45,22 @@ class HookGui(RecordingGui):
         self.events.append('update')
 
 
-def test_save_hooks_show_the_status_then_update_and_pause_50_ms() -> None:
+def test_save_hooks_show_the_status_then_update() -> None:
     gui = HookGui()
-    hooks = save_flow.make_save_hooks(gui, lambda seconds: gui.events.append(f'sleep:{seconds}'))
+    hooks = save_flow.make_save_hooks(gui)
     hooks.status('Writing x...')
-    hooks.after_mkdir()
-    assert gui.events == ['set:Writing x...', 'update', 'sleep:0.05']
+    assert gui.events == ['set:Writing x...', 'update']
+
+
+def test_b99_the_tree_write_does_not_pause(tmp_path: Path) -> None:
+    """B99 (fixed): Save slept 50 ms after each profile folder it wrote to app data."""
+    pauses: list[float] = []
+    state = make_session(profiles=[_named('A'), _named('B')])
+    run = make_save_run(tmp_path, GuiStub(), state, sleep=pauses.append)
+    out = tmp_path / 'out'
+    assert save_flow.save_everything(state, run.ports, str(out), DuckyPadDevice()) is True
+    assert sorted(path.name for path in out.glob('profile_*/')) == ['profile_A', 'profile_B']
+    assert pauses == []
 
 
 def test_default_steps_are_save_flows_own_functions() -> None:
@@ -197,11 +208,18 @@ def test_unexpected_sync_error_shows_its_text_and_logs_the_traceback(
 
 
 def test_a_bad_hid_path_in_the_sync_shows_its_text(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Step 7.7: a ``ValueError`` from data (a HID path too long or not ASCII) still ends in the dialog."""
+    """B74 (fixed): a HID path the device cannot take is a domain error now; the dialog is the same."""
     gui = RecordingGui()
-    _run(tmp_path, gui, ValueError('bytes must be in range(0, 256)')).save_click()
+    _run(tmp_path, gui, HidRequestError('bytes must be in range(0, 256)')).save_click()
     assert (gui.calls[-1], gui.titles[-1]) == ('info:bytes must be in range(0, 256)', ('info', 'save_click'))
     assert capsys.readouterr().out.startswith('save_click: bytes must be in range(0, 256)\nTraceback')
+
+
+def test_b74_a_value_error_is_a_bug_and_propagates(tmp_path: Path) -> None:
+    gui = RecordingGui()
+    with pytest.raises(ValueError, match='bug'):
+        _run(tmp_path, gui, ValueError('bug')).save_click()
+    assert not [call for call in gui.calls if call.startswith('info:')]
 
 
 def test_b18_type_error_is_a_bug_and_propagates(tmp_path: Path) -> None:
@@ -264,6 +282,27 @@ def test_2020_save_reboots_then_refreshes_the_hid_mirror(tmp_path: Path) -> None
     run.save_click()
     mirror = (run.ports.deps.hid_dump_path, str(tmp_path / 'backups' / 'b1'), frozenset())
     assert seen == [('reset', state.device.info_dict), ('mirror', mirror)]
+
+
+@pytest.mark.parametrize('connection', ['usbmsc', 'hidmsg'])
+def test_b73_a_reboot_without_device_info_is_a_device_error(tmp_path: Path, connection: str) -> None:
+    """B73 (fixed): ``sw_reset`` got None and failed with a ``TypeError`` no dialog showed."""
+    gui = RecordingGui()
+    state = _connected(connection)
+    state.device.info_dict = None
+    _empty_plan_run(tmp_path, gui, state).save_click()
+    assert gui.calls[-2:] == ['status:Save failed', f'error:{NOT_CONNECTED_TEXT}']
+    assert 'reset' not in gui.calls
+
+
+def test_b72_a_remount_without_device_info_is_a_device_error(tmp_path: Path) -> None:
+    gui = RecordingGui()
+    state = _connected('usbmsc')
+    state.device.info_dict = None
+    run = _empty_plan_run(tmp_path, gui, state)
+    state.root_path = str(tmp_path / 'gone')
+    run.save_click()
+    assert gui.calls == ['status:Save failed', f'error:{NOT_CONNECTED_TEXT}']
 
 
 def test_a_bug_in_the_sync_propagates(tmp_path: Path) -> None:

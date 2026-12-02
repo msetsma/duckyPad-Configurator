@@ -178,7 +178,7 @@ As built (8.6). Only status texts and the pointer change, never what is written:
 - **Some freezes remain.** These still run on the Tk thread:
   - "Fetch Latest" in the header editor: one network call with a 30 s timeout. It is the open rest of B20.
   - Connect: the 0.1 s sleep after the RTC sync.
-  - Save and Export: the compile of one key, the write of one file, and the 50 ms pause after each profile folder (B99).
+  - Save and Export: the compile of one key and the write of one file (the 50 ms pause after each profile folder is gone, B99).
   - Save: the `is_dir` check in `save_flow._ready_target`, the stale-key check (`stale_key_files.find_stale`), the choice of the device backup's folder name (`free_backup_path`), and the file checks in `SkippedOnLoad.synced`.
   - Import and Export: the zips, and clearing the temp folder.
 - **A slow HID open or close can still freeze the window**, even on the worker, because hidapi holds the GIL there (§7).

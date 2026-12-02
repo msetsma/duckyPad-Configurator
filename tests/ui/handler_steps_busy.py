@@ -282,7 +282,7 @@ def _attack_tree_write(g: Namespace, attack: Attack) -> list[str | None]:
             if 'key' in message:
                 attack.run(app_of(g).root, _everything(g))
 
-        attacked_hooks = store.SaveHooks(status=status, after_mkdir=hooks.after_mkdir)
+        attacked_hooks = store.SaveHooks(status=status)
         store.write_profile_tree(profiles, settings, target, attacked_hooks)
 
     _replace_function(g, 'profile_store', 'write_profile_tree', write)

@@ -16,12 +16,12 @@ them, on every connection type.
 import shutil
 from collections.abc import Callable, Collection
 from pathlib import Path
-from typing import cast
 
 from dpconfig.adapters import sync_exec, sync_scan
 from dpconfig.adapters.progress_report import ProgressCallback
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.sync_plan import SyncPlan
+from dpconfig.service_layer.connect_state import connected_info
 
 
 __all__ = ['apply_sync', 'duckypad_file_sync', 'duckypad_file_sync_hid', 'plan_sync', 'refresh_hid_mirror']
@@ -45,11 +45,12 @@ def _apply_hid(hid_path: bytes, plan: SyncPlan, progress: ProgressCallback | Non
 
 
 def apply_sync(plan: SyncPlan, this_duckypad: DuckyPadDevice, progress: ProgressCallback | None = None) -> None:
-    """Run ``plan``: HID file commands for a HID-connected duckyPad, else a direct file copy."""
+    """Run ``plan``: HID file commands for a HID-connected duckyPad, else a direct file copy.
+
+    ``DeviceError`` for a HID sync with no connected duckyPad, also for an empty plan (B93, fixed).
+    """
     if this_duckypad.connection_type == this_duckypad.hidmsg:
-        # B93
-        info_dict = cast('dict[str, bytes]', this_duckypad.info_dict)
-        _apply_hid(info_dict['hid_path'], plan, progress)
+        _apply_hid(connected_info(this_duckypad)['hid_path'], plan, progress)
     else:
         sync_exec.apply_ops_msc(plan.ops, progress)
 

@@ -23,7 +23,6 @@ import shutil
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
 
 from dpconfig.adapters.console_log import console
 from dpconfig.adapters.profile_store import SaveHooks, SaveTarget
@@ -43,8 +42,9 @@ from dpconfig.domain.profile_limit import max_profile_count
 from dpconfig.domain.profile_names import find_long_names, is_name_taken
 from dpconfig.domain.sync_plan import SyncPlan
 from dpconfig.service_layer import compile_service, dropped_keys, load_notice, profile_delete_confirm, stale_key_files
+from dpconfig.service_layer.connect_state import connected_info
 from dpconfig.service_layer.session import Session
-from dpconfig.service_layer.ui_ports import DeviceInfo, SavePorts, StatusLine
+from dpconfig.service_layer.ui_ports import SavePorts, StatusLine
 
 
 __all__ = [
@@ -77,9 +77,6 @@ __all__ = [
     'too_many_profiles_text',
 ]
 
-# B99
-_MKDIR_PAUSE_S = 0.05
-
 COMPILE_STATUS = 'Compiling...'
 BACKUP_STATUS = 'Backing up current profiles...'
 EJECT_TIMEOUT_STATUS = 'Saved, but not ejected'
@@ -100,17 +97,14 @@ IMPORT_CLASH_TEXT = (
 )
 
 
-def make_save_hooks(status: StatusLine, sleep: Callable[[float], object]) -> SaveHooks:
-    """The tree write's UI hooks: each file's status text (then a UI update), a pause after each profile folder."""
+def make_save_hooks(status: StatusLine) -> SaveHooks:
+    """The tree write's UI hooks: each file's status text, then a UI update."""
 
     def show(message: str) -> None:
         status.set(message)
         status.update()
 
-    def pause() -> None:
-        sleep(_MKDIR_PAUSE_S)
-
-    return SaveHooks(status=show, after_mkdir=pause)
+    return SaveHooks(status=show)
 
 
 def save_everything(state: Session, ports: SavePorts, save_path: str, dp_obj: DuckyPadDevice) -> bool:
@@ -126,7 +120,7 @@ def save_everything(state: Session, ports: SavePorts, save_path: str, dp_obj: Du
     ports.status.set('Saving...')
     ports.status.update()
     target = SaveTarget(save_path=save_path, device_type=dp_obj.device_type)
-    hooks = make_save_hooks(ports.status, ports.deps.sleep)
+    hooks = make_save_hooks(ports.status)
     try:
         ports.deps.write_tree(state.profiles, state.settings, target, hooks)
     except SaveError as e:
@@ -288,10 +282,6 @@ def back_up_device(state: Session, ports: SavePorts, plan: SyncPlan) -> bool:
     return True
 
 
-def _connected_info(state: Session) -> DeviceInfo:
-    return cast('DeviceInfo', state.device.info_dict)  # B72
-
-
 def _reboot_device(state: Session, ports: SavePorts, this_backup_path: str, protected: frozenset[str]) -> None:
     """After the sync: eject and reboot a Pro drive, or reboot a 2020 and refresh its HID mirror."""
     deps = ports.deps
@@ -299,9 +289,9 @@ def _reboot_device(state: Session, ports: SavePorts, this_backup_path: str, prot
         ports.status.set('Ejecting...')
         ports.status.update()
         deps.eject(state.root_path)
-        deps.sw_reset(cast('dict', state.device.info_dict))  # B73
+        deps.sw_reset(dict(connected_info(state.device)))
     elif state.device.connection_type == state.device.hidmsg:
-        deps.sw_reset(cast('dict', state.device.info_dict))  # B73
+        deps.sw_reset(dict(connected_info(state.device)))
         deps.refresh_hid_mirror(deps.hid_dump_path, this_backup_path, protected)
 
 
@@ -316,7 +306,7 @@ def _ready_target(state: Session, ports: SavePorts) -> bool:
     if state.root_path and Path(state.root_path).is_dir():
         return True
     if state.device.connection_type == state.device.usbmsc:
-        drive_path = ports.deps.msc_drive(_connected_info(state))
+        drive_path = ports.deps.msc_drive(connected_info(state.device))
         if drive_path is not None:
             state.root_path = drive_path
             return True
@@ -368,8 +358,7 @@ def save_click(state: Session, ports: SavePorts, steps: SaveSteps = DEFAULT_STEP
     except (DeviceError, SyncDeleteError) as e:
         ports.status.set('Save failed')
         ports.dialogs.showerror('Save failed', str(e))
-    except (DuckypadError, OSError, ValueError) as e:
-        # B74
+    except (DuckypadError, OSError) as e:
         console.exception('save_click: %s', e)
         ports.dialogs.showinfo('save_click', str(e))
 

@@ -220,7 +220,7 @@ def test_save_through_the_worker_makes_the_folder_equal_to_the_model(tmp_path: P
         ('linked_profiles', PermissionError('denied'), 'status:Save cancelled'),
         ('back_up_tree', DeviceBackupError('no room'), 'status:Save cancelled'),
         ('apply_sync', SyncDeleteError('locked'), 'error:locked'),
-        ('plan_sync', ValueError('odd tree'), 'info:odd tree'),
+        ('plan_sync', OSError('odd tree'), 'info:odd tree'),
     ],
 )
 def test_save_handles_the_workers_errors_as_before(tmp_path: Path, name: str, error: Exception, last: str) -> None:
