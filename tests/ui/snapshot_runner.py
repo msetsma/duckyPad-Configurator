@@ -12,7 +12,8 @@ with its ``start_gui``, the call ``main()`` makes, without the timer and
 ``mainloop``; it runs the scenario's steps through the GUI's own handlers, and
 records every widget: geometry manager and place info, every option whose
 value differs from the Tk default, bindings, and the contents of list and
-text widgets. Command callbacks are recorded by function name.
+text widgets. A command is recorded as set or not, and an unnamed variable by
+its first use (``snapshot_normalise``).
 
 Set ``DUCKYPAD_TEST_WINDOW_POS`` to a Tk position such as ``+-1400+-300`` to
 open the window there, e.g. on a second monitor (``window_position``). The
@@ -30,7 +31,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from handler_support import finish_startup_checks
+from handler_support import finish_startup_checks, stub_network_and_dark_mode
+from snapshot_normalise import command_text, number_variables
 from window_position import place_new_windows
 
 
@@ -71,7 +73,7 @@ def _rotate(g: Namespace) -> None:
     """Toggle Rotate (``pro_typical`` starts in landscape, so this goes to portrait)."""
     variable = _app(g).key_grid.onboard.rotate.var
     variable.set(1 - variable.get())
-    g['rotate_keys_click']()
+    g['KEY_GRID_CALLBACKS'].rotate()
 
 
 def _tick(g: Namespace) -> None:
@@ -102,22 +104,7 @@ SCENARIOS: Mapping[str, Scenario] = {
     'dp20_loaded': Scenario(steps=(_load('dp20_typical', pro=False), _select_key(0), _tick)),
 }
 
-_TCL_COMMAND = re.compile(r'^\d+')
 _HEX_ID = re.compile(r'0x[0-9a-fA-F]+')
-
-
-def _install_stubs(scenario: Scenario) -> None:
-    import darkdetect
-
-    from dpconfig.adapters import check_update, ds_stdlib
-
-    # B83
-    vars(ds_stdlib)['fetch_update'] = lambda *args, **kwargs: ds_stdlib.stdlib_fetch_result.TOO_SOON
-    vars(check_update)['get_pc_app_update_status'] = lambda *args, **kwargs: check_update.UpdateStatus(
-        scenario.update_status
-    )
-    vars(darkdetect)['isDark'] = lambda: scenario.dark
-    place_new_windows()
 
 
 def _app(g: Namespace) -> Any:
@@ -128,7 +115,8 @@ def _app(g: Namespace) -> Any:
 def _build(scenario: Scenario) -> Namespace:
     os.environ['DUCKYPAD_UI_SCALE'] = scenario.scale
     sys.path.insert(0, str(SRC))
-    _install_stubs(scenario)
+    stub_network_and_dark_mode(dark=scenario.dark, app_update_status=scenario.update_status)
+    place_new_windows()
     module = importlib.import_module('dpconfig.entrypoints.tk.tk_gui')
     assert module.__file__ is not None
     assert Path(module.__file__) == GUI_SOURCE
@@ -137,12 +125,10 @@ def _build(scenario: Scenario) -> Namespace:
     return vars(module)
 
 
-def _option_text(widget: tkinter.Misc, name: str, value: object) -> str:
+def _option_text(name: str, value: object) -> str:
     text = str(value)
-    if name == 'command' and text:
-        # Tkinter registers a callback as "<id(func)><func.__name__>".
-        return 'callback:' + _TCL_COMMAND.sub('', text)
-    del widget
+    if name.endswith('command'):
+        return command_text(text)
     return _HEX_ID.sub('0x?', text)
 
 
@@ -154,7 +140,7 @@ def _changed_options(widget: tkinter.Misc) -> dict[str, str]:
             continue
         default, current = spec[3], spec[4]
         if str(current) != str(default):
-            changed[name] = _option_text(widget, name, current)
+            changed[name] = _option_text(name, current)
     return changed
 
 
@@ -194,7 +180,7 @@ def snapshot_text(g: Namespace) -> str:
     root.update()
     lines = [f'{path} {json.dumps(record, sort_keys=True, ensure_ascii=False)}' for path, record in _walk(root)]
     lines.append('key_button_list ' + json.dumps([str(w) for w in _app(g).key_grid.slots]))
-    return _machine_neutral('\n'.join(lines) + '\n')
+    return _machine_neutral(number_variables('\n'.join(lines) + '\n'))
 
 
 def _machine_neutral(text: str) -> str:

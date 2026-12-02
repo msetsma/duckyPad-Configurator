@@ -32,7 +32,7 @@ def step_key_edits(ctx: Context) -> Observed:
     g['key_rename_click']()
     seen['name_after'] = key_at(g, 0, 0).name
     ctx.dialogs.answer('askcolor', ((7, 8, 9), '#070809'))
-    g['key_color_button_click'](None)
+    g['KEY_CONFIG_CALLBACKS'].color(None)
     seen['color_picked'] = key_at(g, 0, 0).color
     seen['last_rgb_after_pick'] = list(state_of(g).last_rgb)
     app_of(g).key_config.custom_color.box.invoke()
@@ -140,7 +140,7 @@ def step_key_add_remove(ctx: Context) -> Observed:
     g['key_rename_click']()
     seen['added_name'] = key_at(g, 0, slot).name
     seen['added_index'] = key_at(g, 0, slot).index
-    g['key_remove_click']()
+    g['KEY_CONFIG_CALLBACKS'].remove()
     seen['empty_after'] = key_at(g, 0, slot) is None
     return seen
 
@@ -158,7 +158,7 @@ def step_drag_key(ctx: Context) -> Observed:
     seen: Observed = {'slot5_empty_before': key_at(g, 0, 5) is None}
     g['button_drag_start'](event)
     seen['drag_started'] = ui_state(g)['drag']
-    g['button_drag_release'](event)
+    g['KEY_GRID_CALLBACKS'].drag_release(event)
     moved = key_at(g, 0, 5)
     seen.update(slot0_empty=key_at(g, 0, 0) is None, slot5_name=moved.name, slot5_index=moved.index)
     seen.update(drag_released=ui_state(g)['drag'], selected_after=state_of(g).selected_key)
@@ -174,7 +174,7 @@ def step_key_slot_events(ctx: Context) -> Observed:
     """A click, then key 5 dragged to slot 6 and back, through the slots' real bindings (step 7.9e).
 
     ``event_generate`` runs the bound wrappers (``key_button_click_event``,
-    ``button_drag_start``, ``button_drag_release``) as Tk would, with the
+    ``button_drag_start``, ``key_grid_flow.release_drag``) as Tk would, with the
     pointer at the target slot's centre; the profile ends as it began.
     """
     g = ctx.g

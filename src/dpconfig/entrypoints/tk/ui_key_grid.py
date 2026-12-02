@@ -26,9 +26,7 @@ stand-ins for both the encoder and the expansion frame (``hide_encoders``,
 does not have out of the grid.
 
 B42 kept: the landscape keys and the expansion channels are not scaled (see
-``ui_layout``). The Rotate ``IntVar`` is made right before its Checkbutton, so
-the snapshots' ``PY_VAR`` name and Checkbutton number stay; the record holds
-it, because a ``Variable`` that is garbage collected unsets its Tcl variable.
+``ui_layout``). The record holds the Rotate ``IntVar``, because a ``Variable`` that is garbage collected unsets its Tcl variable.
 """
 
 from collections.abc import Callable, Iterator, Sequence

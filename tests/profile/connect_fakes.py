@@ -14,14 +14,12 @@ from dpconfig.adapters import profile_store
 from dpconfig.service_layer import connect_flow
 from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.session import Session
-from dpconfig.service_layer.ui_ports import ConnectDeps, ConnectPorts
+from dpconfig.service_layer.ui_ports import GRID_ERRORS, ConnectDeps, ConnectPorts
 
 
-__all__ = ['GRID_ERRORS', 'OLD_DISPLAY', 'ConnectRun', 'FakeGui', 'make_connect_run', 'session_of', 'skipped_global']
+__all__ = ['OLD_DISPLAY', 'ConnectRun', 'FakeGui', 'make_connect_run', 'session_of', 'skipped_global']
 
 OLD_DISPLAY = 'Selected: E:/'
-# B96
-GRID_ERRORS: tuple[type[Exception], ...] = (LookupError, TypeError, ValueError)
 
 
 @dataclass(frozen=True)

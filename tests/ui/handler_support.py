@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType, TracebackType
 from typing import Any
+from unittest.mock import patch
 
 
 __all__ = [
@@ -43,6 +44,7 @@ __all__ = [
     'selected_profile',
     'set_text',
     'state_of',
+    'stub_network_and_dark_mode',
     'ui_state',
 ]
 
@@ -72,6 +74,26 @@ class UnsandboxedAppDataError(RuntimeError):
     points the home/app-data variables at a temp folder before it starts them;
     run by hand without that, they would write into the real user's folder.
     """
+
+
+def stub_network_and_dark_mode(*, dark: bool = False, app_update_status: int = 0) -> None:
+    """For the rest of this process: no stdlib fetch, no update check, ``dark`` as the OS setting.
+
+    Each stub has the real function's signature (``autospec``), so a call the
+    real function would refuse fails here too (B83).
+    """
+    import darkdetect
+
+    from dpconfig.adapters import check_update, ds_stdlib
+
+    status = check_update.UpdateStatus
+    for module, name, result in (
+        (ds_stdlib, 'fetch_update', ds_stdlib.stdlib_fetch_result.TOO_SOON),
+        (check_update, 'get_pc_app_update_status', status(app_update_status)),
+        (check_update, 'get_firmware_update_status', status.NO_UPDATE),
+        (darkdetect, 'isDark', dark),
+    ):
+        patch.object(module, name, autospec=True, return_value=result).start()
 
 
 def finish_startup_checks(g: Namespace) -> None:
@@ -207,7 +229,7 @@ def select_profile(g: Namespace, index: int) -> None:
     listbox = app_of(g).profiles.listbox
     listbox.selection_clear(0, 'end')
     listbox.selection_set(index)
-    g['on_profile_lstbox_select'](None)
+    g['PROFILES_CALLBACKS'].select(None)
 
 
 def selected_profile(g: Namespace) -> int:

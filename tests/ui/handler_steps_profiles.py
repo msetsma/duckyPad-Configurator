@@ -40,7 +40,7 @@ def step_profile_settings(ctx: Context) -> Observed:
     g = ctx.g
     select_profile(g, 0)
     ctx.dialogs.answer('askcolor', ((1, 2, 3), '#010203'), ((4, 5, 6), '#040506'))
-    g['bg_color_click'](None)
+    g['PROFILES_CALLBACKS'].bg_color(None)
     profile = state_of(g).session.profiles[0]
     seen: Observed = {'bg_color': profile.bg_color, 'kd_color_before': profile.kd_color}
     seen['last_rgb_after_bg'] = list(state_of(g).last_rgb)
@@ -48,7 +48,7 @@ def step_profile_settings(ctx: Context) -> Observed:
     seen['kd_color_unchecked'] = profile.kd_color
     app_of(g).profiles.options.keydown_color.box.invoke()
     seen['kd_color_rechecked'] = profile.kd_color
-    g['kd_color_click'](None)
+    g['PROFILES_CALLBACKS'].kd_color(None)
     seen['kd_color_picked'] = profile.kd_color
     seen['last_rgb_after_kd'] = list(state_of(g).last_rgb)
     return seen

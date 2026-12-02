@@ -2,8 +2,7 @@
 
 The UI snapshots compare the finished window with the goldens. These tests pin
 what the snapshots cannot see: the build's order on the session's withdrawn Tk
-root (the frames in their old creation order, the Scripts tab variable made
-before any other variable, the startup app-update check called once, after the
+root (the frames in their old creation order, the startup app-update check called once, after the
 app-update label exists and before the firmware label and the resource
 buttons do), the root's title and resizability, and the slot's fill-once rule.
 
@@ -125,10 +124,6 @@ def _build(root: tkinter.Tk, check: Callable[[tkinter.Label], object] | None = N
     return app
 
 
-def _var_number(variable: tkinter.Variable) -> int:
-    return int(str(variable).removeprefix('PY_VAR'))
-
-
 def test_frames_are_built_in_the_old_order(root: tkinter.Tk) -> None:
     app = _build(root)
     assert [(w.winfo_class(), _text(w)) for w in root.winfo_children()] == TOP_LEVEL
@@ -143,17 +138,9 @@ def test_root_title_and_not_resizable(root: tkinter.Tk) -> None:
     assert tuple(bool(x) for x in root.resizable()) == (False, False)
 
 
-def test_tab_variable_comes_before_every_other_variable(root: tkinter.Tk) -> None:
+def test_window_opens_on_the_press_tab_and_not_connected(root: tkinter.Tk) -> None:
     app = _build(root)
-    tab = app.script_editor.tab
-    assert tab.get() == 0
-    others = [
-        app.dashboard.status,
-        app.profiles.names,
-        app.key_config.custom_color.var,
-        app.key_grid.onboard.rotate.var,
-    ]
-    assert all(_var_number(tab) < _var_number(other) for other in others)
+    assert app.script_editor.tab.get() == 0
     assert app.dashboard.status.get() == NOT_CONNECTED_STATUS
 
 

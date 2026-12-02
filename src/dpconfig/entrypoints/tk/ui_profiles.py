@@ -13,10 +13,8 @@ click. Nothing here builds a widget at import time.
 The frame is built in two calls, like before: ``build_profiles`` makes
 everything but Import and Export, and ``build_transfer_buttons`` adds those two
 much later, where the old code made them, so the frame's children keep their
-order and names. The UI snapshots also record the variable names (``PY_VAR``)
-and the process-wide Checkbutton numbers, so the names ``StringVar`` comes
-first and each ``IntVar`` is made right before its Checkbutton, in the old
-order: dim, upper, lower, key-down. The records hold every variable, because a
+order and names. The UI snapshots also record the process-wide Checkbutton
+numbers, so the Checkbuttons are made in the old order: dim, upper, lower, key-down. The records hold every variable, because a
 ``Variable`` that is garbage collected unsets its Tcl variable.
 """
 
@@ -270,7 +268,7 @@ def _build_swatches(frame: LabelFrame, scale: float, callbacks: ProfilesCallback
 
 
 def _toggle(frame: LabelFrame, text: str, command: Callable[[], object], *, left_aligned: bool = False) -> Toggle:
-    """An ``IntVar``, then its disabled Checkbutton (that order keeps the ``PY_VAR`` names).
+    """An ``IntVar``, then its disabled Checkbutton.
 
     ``left_aligned`` passes ``anchor='w'`` and ``justify='left'`` (the two-line key-down box only).
     """

@@ -89,6 +89,7 @@ from handler_support import (
     require_sandboxed_app_data,
     select_profile,
     state_of,
+    stub_network_and_dark_mode,
     ui_state,
 )
 from header_editor_steps import step_header_editor, step_stdlib_fetch
@@ -115,24 +116,13 @@ def _require_sandbox() -> None:
     require_sandboxed_app_data(shared.app_save_path)
 
 
-def _install_stubs() -> None:
-    import darkdetect
-
-    from dpconfig.adapters import check_update, ds_stdlib
-
-    vars(ds_stdlib)['fetch_update'] = lambda *args, **kwargs: ds_stdlib.stdlib_fetch_result.TOO_SOON
-    vars(check_update)['get_pc_app_update_status'] = lambda *args, **kwargs: check_update.UpdateStatus(0)
-    vars(check_update)['get_firmware_update_status'] = lambda *args, **kwargs: check_update.UpdateStatus(0)
-    vars(darkdetect)['isDark'] = lambda: False
-    place_new_windows()
-
-
 def load_gui() -> Namespace:
     """Import ``tk_gui`` with the stubs in place; no window yet (step 7.10)."""
     os.environ['DUCKYPAD_UI_SCALE'] = '1'
     sys.path.insert(0, str(SRC))
     _require_sandbox()
-    _install_stubs()
+    stub_network_and_dark_mode()
+    place_new_windows()
     module = importlib.import_module('dpconfig.entrypoints.tk.tk_gui')
     assert module.__file__ is not None
     assert Path(module.__file__) == GUI_SOURCE

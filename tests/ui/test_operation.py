@@ -107,14 +107,12 @@ def test_nested_operation_is_refused_with_one_console_line(state: AppState, caps
     assert not is_busy(state)
 
 
-def test_unless_busy_passes_arguments_and_result_and_keeps_the_name() -> None:
+def test_unless_busy_passes_arguments_and_result() -> None:
     def save_click(*args: object) -> object:
         return args
 
     guarded = unless_busy(save_click, lambda: False)
     assert guarded('event', 2) == ('event', 2)
-    assert vars(guarded)['__wrapped__'] is save_click
-    assert getattr(guarded, '__name__', None) == 'save_click'
 
 
 def test_unless_busy_does_nothing_while_busy() -> None:
