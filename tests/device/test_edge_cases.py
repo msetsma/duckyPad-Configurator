@@ -84,7 +84,7 @@ def test_windows_scan_ignores_other_usages(hid_bus: FakeHidBus, platform: Callab
 @pytest.fixture
 def dp20(hid_bus: FakeHidBus) -> FakeFirmware:
     fw = hid_bus.add_device(b'dp20', FakeFirmware(model=20))
-    fw.sd = FakeSdCard({'profile_info.txt': b'1 Main\n'})
+    fw.sd = FakeSdCard({'profile_info.txt': b'1 1\n'})
     return fw
 
 
@@ -100,7 +100,7 @@ def test_hid_dump_file_empty_file(hid_bus: FakeHidBus, dp20: FakeFirmware) -> No
 def test_dump_saves_empty_inline_file(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
     dp20.walk = [new_dir_record('profile_1'), file_content_record('key1.txt', b''), eot_record()]
     assert dp20_dumpsd.dump_sd(b'dp20', str(tmp_path / 'dump'), str(tmp_path / 'b')) is True
-    assert local_tree(tmp_path / 'dump') == {'profile_1/key1.txt': '', 'profile_info.txt': b'1 Main\n'.hex()}
+    assert local_tree(tmp_path / 'dump') == {'profile_1/key1.txt': '', 'profile_info.txt': b'1 1\n'.hex()}
 
 
 def test_dump_open_failure_after_wipe(hid_bus: FakeHidBus, tmp_path: Path) -> None:
@@ -125,4 +125,4 @@ def test_dump_later_dir_record_switches_folder(hid_bus: FakeHidBus, dp20: FakeFi
     ]
     assert dp20_dumpsd.dump_sd(b'dp20', str(tmp_path / 'dump'), str(tmp_path / 'b')) is True
     tree = local_tree(tmp_path / 'dump')
-    assert tree == {'profile_1/a.txt': '31', 'profile_2/a.txt': '32', 'profile_info.txt': b'1 Main\n'.hex()}
+    assert tree == {'profile_1/a.txt': '31', 'profile_2/a.txt': '32', 'profile_info.txt': b'1 1\n'.hex()}

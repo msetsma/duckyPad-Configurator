@@ -24,7 +24,7 @@ A single-process Python 3 / Tkinter app that edits macro profiles for duckyPad 2
 | duckyScript language, compiler pipeline, instruction set, `.dsb` format | `docs/duckyscript-compiler.md` |
 | Launch / Connect / Save / backup / import-export flows | `docs/user-flows.md` |
 | Run from source, deps, builds, versioning | `docs/build-and-release.md` |
-| Known bugs (B1..B111) and safe refactor order | `docs/tech-debt.md` |
+| Known bugs (B1..B114) and safe refactor order | `docs/tech-debt.md` |
 | Step 7 UI split (done through 7.11; 7.12 in part) | `docs/step7-ui-split-plan.md` |
 | Step L: layered package layout into `src/dpconfig/` (done, L0 to L6) | `docs/step-l-layered-layout-plan.md` |
 | Test suites, port fakes, UI runners, goldens, regeneration rules | `tests/README.md` |

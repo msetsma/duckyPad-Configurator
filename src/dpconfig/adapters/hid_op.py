@@ -171,7 +171,7 @@ def hid_write_file(file_op: DpFileOp, hid_obj: hid_transport.HidHandle) -> None:
 _PATH_OPCODES = {
     'rmf': (HID_COMMAND_DELETE_FILE, 'deleting'),
     'rmdir': (HID_COMMAND_DELETE_DIR, 'deleting folder'),
-    'mkdir': (HID_COMMAND_CREATE_DIR, 'creating folder'),
+    'mkdir': (HID_COMMAND_CREATE_DIR, 'creating folder'),  # B113
 }
 
 

@@ -1,19 +1,27 @@
 """Read a duckyPad 2020's SD card over HID into a local mirror folder (``hid_dump``).
 
 The firmware walks only the ``/profile_*`` folders of the profiles it loaded
-(``sd_walk`` in dekuNukem/duckyPad ``firmware/evo/Src/hid_task.c``) and always
-sends ``NEW_DIR`` before a folder's files. Root files are never walked, so
+(``sd_walk`` in dekuNukem/duckyPad ``firmware/evo/Src/hid_task.c``) and, from a
+fresh start, sends ``NEW_DIR`` before a folder's files. Root files are never walked, so
 ``profile_info.txt`` and ``user_header.txt`` are fetched by name afterwards.
 
 Step 5: every read has a timeout (B11, device part), the handle is closed when
 a read fails, ``user_header.txt`` is fetched too (B15), skipped when the card
-has none, and a file record before any folder raises ``OSError`` (B49).
+has none, and a file record before any folder raises ``OSError`` (B49; since
+B107 only when the second walk sends it).
+
+B107: the firmware keeps its place in the walk when a dump is aborted, and the
+next dump goes on from there. A walk that starts inside a folder or misses a
+listed profile is therefore repeated once: after ``EOT`` the firmware starts at
+the first folder. A profile that the second walk misses too, although its
+``config.txt`` is on the card, ends the dump (B112).
 """
 
 import logging
 import os
 import shutil
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from pathlib import Path
 
 import hid
 
@@ -27,7 +35,13 @@ from dpconfig.adapters.hid_transport import (
 )
 from dpconfig.adapters.progress_report import ProgressCallback, report_progress
 from dpconfig.domain.domain_errors import DeviceBusyError, DeviceError, DeviceReplyError
-from dpconfig.domain.dp_constants import profile_info_dot_txt, user_header_dot_txt
+from dpconfig.domain.dp_constants import (
+    MAX_PROFILE_COUNT_DP20,
+    MAX_PROFILE_NAME_LEN,
+    profile_info_dot_txt,
+    user_header_dot_txt,
+)
+from dpconfig.domain.profile_codec import parse_profile_order
 
 
 _logger = logging.getLogger(__name__)
@@ -46,7 +60,11 @@ _MD5_END = 18
 _FR_OK = 0
 _FR_NO_FILE = 4
 _FR_NO_PATH = 5
+_FR_INVALID_NAME = 6
+_FR_INVALID_DRIVE = 11
 _MISSING = frozenset({_FR_NO_FILE, _FR_NO_PATH})
+# A listed profile whose config.txt gives one of these is skipped by the firmware at every start.
+_NEVER_LOADED = _MISSING | {_FR_INVALID_NAME, _FR_INVALID_DRIVE}
 # STATUS_BUSY (2) in the length byte, over a zeroed report.
 _BUSY_AS_CHUNK = bytes(hid_transport.STATUS_BUSY)
 
@@ -165,19 +183,24 @@ class _Walk:
         self.backup_md5_dict = backup_md5_dict
         self.progress = progress
         self.current_dir: str | None = None
+        self.folders: set[str] = set()
+        self.file_before_folder = False
         self.misses: MissList = []
 
-    def folder(self) -> str:
-        """The folder of the file records that follow its NEW_DIR."""
+    def folder(self) -> str | None:
+        """The folder of the file records that follow its NEW_DIR; None, and noted, before the first one."""
         if self.current_dir is None:
-            raise OSError('SD walk sent a file before its folder')
+            self.file_before_folder = True
         return self.current_dir
 
     def new_dir(self, reply: Sequence[int]) -> None:
         self.current_dir = _decode_name(reply[2:])
+        self.folders.add(self.current_dir.strip('/'))
 
     def file_md5(self, reply: Sequence[int]) -> None:
         folder = self.folder()
+        if folder is None:
+            return
         this_file_name = _decode_name(reply[_MD5_END:])
         md5_string = ''.join(f'{x:02x}' for x in reply[_MD5_START:_MD5_END])
         report_progress(self.progress, f'Loading {folder}/{this_file_name}')
@@ -189,6 +212,8 @@ class _Walk:
 
     def file_content(self, reply: Sequence[int]) -> None:
         folder = self.folder()
+        if folder is None:
+            return
         file_name_end = reply[2] + 1
         file_content_end = reply[3] + 1
         this_file_name = _decode_name(reply[4:file_name_end])
@@ -228,16 +253,91 @@ def _read_misses(dp20_h: hid_transport.HidHandle, walk: _Walk) -> None:
     _dump_optional_file('', user_header_dot_txt, walk.dump_dir_path, dp20_h)
 
 
+def _firmware_name(name: str) -> str:
+    """``name`` without the spaces before it (``goto_next_arg`` skips them) and the spaces and dots after it (FatFs)."""
+    return name.lstrip(' ').rstrip(' .')
+
+
+def _missed_profiles(walk: _Walk) -> list[str]:
+    """The profiles in the mirrored ``profile_info.txt`` that had no NEW_DIR (B107).
+
+    Names are compared one character per byte, as ``_decode_name`` reads them.
+    As in the firmware, each line counts alone and the last line of a number
+    wins. A line that starts with a space is left out: the firmware takes its
+    number for a part of the name. The firmware leaves out some listed profiles itself (no
+    ``config.txt``, maybe a 16-byte name, B105); such a card costs one more
+    walk on every dump.
+    """
+    raw_bytes = read_binary_file(Path(walk.dump_dir_path) / profile_info_dot_txt)
+    lines = raw_bytes.decode('latin-1').split('\n')
+    listed = {
+        number: _firmware_name(name)
+        for line in lines
+        if not line.startswith(' ')
+        for number, name in parse_profile_order([line])
+    }
+    walked = {_firmware_name(folder) for folder in walk.folders}
+    return [
+        name
+        for number, name in listed.items()
+        if 0 <= number <= MAX_PROFILE_COUNT_DP20 and f'profile_{name}' not in walked
+    ]
+
+
+def _refuse_stale_list(dp20_h: hid_transport.HidHandle, missed: Sequence[str]) -> None:
+    """Raise ``DeviceError`` when a profile the full walk left out is on the card (B112).
+
+    The firmware reads ``profile_info.txt`` only at start, so after an aborted
+    Save it walks its old list. A folder without ``config.txt``, or a name FatFs
+    rejects, is one it skips after a restart too. A name over 15 bytes is not judged: a restart may not
+    make the firmware load it (B105), and Connect would never work again.
+    """
+    for name in missed:
+        if len(name) > MAX_PROFILE_NAME_LEN:
+            continue
+        config_path = f'/profile_{name}/config.txt'
+        result = _open_for_reading(config_path, dp20_h)
+        if result in _NEVER_LOADED:
+            continue
+        if result != _FR_OK:
+            raise _open_error(config_path, result)
+        raise DeviceError(
+            f'duckyPad has not loaded the profile "{name}", which is on its SD card. '
+            'A Save that stopped part way can cause this.\n\n'
+            'No profiles were loaded. Unplug the duckyPad, plug it in again, then press Connect.\n\n'
+            'The profile may be incomplete: compare it with your newest backup before you save.\n\n'
+            'If this message comes back, check profile_info.txt on the SD card.'
+        )
+
+
+def _mirror_card(dp20_h: hid_transport.HidHandle, new_walk: Callable[[], _Walk]) -> bool:
+    """Fill the mirror, with a second walk when the first one started part way (B107)."""
+    walk = new_walk()
+    if not _walk_sd(dp20_h, walk):
+        return False
+    if not walk.file_before_folder:
+        _read_misses(dp20_h, walk)
+        if not _missed_profiles(walk):
+            return True
+    _logger.info('The SD walk missed a profile folder; reading the card again from the start')
+    shutil.rmtree(walk.dump_dir_path, ignore_errors=True)
+    walk = new_walk()
+    if not _walk_sd(dp20_h, walk):
+        return False
+    if walk.file_before_folder:
+        raise OSError('SD walk sent a file before its folder')
+    _read_misses(dp20_h, walk)
+    _refuse_stale_list(dp20_h, _missed_profiles(walk))
+    return True
+
+
 def dump_sd(dp_path: bytes, dump_dir_path: str, backup_dir_path: str, progress: ProgressCallback | None = None) -> bool:
     """Mirror the card at ``dp_path`` into ``dump_dir_path``; False when the device stops answering the walk."""
     shutil.rmtree(dump_dir_path, ignore_errors=True)
-    walk = _Walk(dump_dir_path, scan_md5.get_md5_dict(backup_dir_path), progress)
+    backup_md5_dict = scan_md5.get_md5_dict(backup_dir_path)
     dp20_h = hid.device()
     dp20_h.open_path(dp_path)
     try:
-        if not _walk_sd(dp20_h, walk):
-            return False
-        _read_misses(dp20_h, walk)
+        return _mirror_card(dp20_h, lambda: _Walk(dump_dir_path, backup_md5_dict, progress))
     finally:
         dp20_h.close()
-    return True

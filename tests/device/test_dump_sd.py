@@ -21,8 +21,9 @@ from dpconfig.domain.domain_errors import DeviceBusyError, DeviceError, DeviceRe
 
 CACHED = bytes(range(100))
 OPEN_FOR_READING = 33
+DUMP_SD = 32
 SD_TREE = {
-    'profile_info.txt': b'1 Main\n2 Second\n',
+    'profile_info.txt': b'1 1\n2 2\n',
     'user_header.txt': b'DEFINE X 1\n',
     'profile_1/config.txt': b'BG 0 0 0\n',
     'profile_1/key1.txt': b'STRING hi\n',
@@ -122,6 +123,8 @@ def test_user_header_open_error_raises(
 
 
 def test_ack_is_resent_and_names_decode_latin1(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
+    profile_info = b'1 \xe9\n'
+    dp20.sd.put('profile_info.txt', profile_info)
     dp20.walk = [
         [4, 0] + [0] * 62,
         new_dir_record('profile_\xe9'),
@@ -133,19 +136,22 @@ def test_ack_is_resent_and_names_decode_latin1(hid_bus: FakeHidBus, dp20: FakeFi
     tree = local_tree(tmp_path / 'hid_dump')
     assert tree == {
         'profile_\xe9/k\xe91.txt': b'abc'.hex(),
-        'profile_info.txt': SD_TREE['profile_info.txt'].hex(),
+        'profile_info.txt': profile_info.hex(),
         'user_header.txt': SD_TREE['user_header.txt'].hex(),
     }
     assert [bytes.fromhex(p)[2] for p in hid_bus.writes()][:5] == [32] * 5
 
 
 def test_unknown_op_type_is_ignored(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
-    dp20.walk = [[4, 9, 1, 2, 3] + [0] * 59, eot_record()]
+    profile_info = b'1 1\n'
+    dp20.sd.put('profile_info.txt', profile_info)
+    dp20.walk = [new_dir_record('profile_1'), [4, 9, 1, 2, 3] + [0] * 59, eot_record()]
     assert _dump(tmp_path, tmp_path / 'b') is True
     assert local_tree(tmp_path / 'hid_dump') == {
-        'profile_info.txt': SD_TREE['profile_info.txt'].hex(),
+        'profile_info.txt': profile_info.hex(),
         'user_header.txt': SD_TREE['user_header.txt'].hex(),
     }
+    assert [bytes.fromhex(p)[2] for p in hid_bus.writes()].count(DUMP_SD) == 3
 
 
 def test_short_reply_returns_false_and_closes(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
@@ -158,7 +164,9 @@ def test_short_reply_returns_false_and_closes(hid_bus: FakeHidBus, dp20: FakeFir
     'record', [file_content_record('key1.txt', b'x'), file_md5_record('key1.txt', b'z' * 70)], ids=['content', 'md5']
 )
 def test_file_before_new_dir_raises(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path, record: list[int]) -> None:
-    dp20.walk = [record, eot_record()]
+    original = dp20.handle
+    walk = [record, eot_record()] * 2  # B107: the first one may have started part way
+    vars(dp20)['handle'] = lambda packet: walk.pop(0) if packet[2] == DUMP_SD else original(packet)
     with pytest.raises(OSError, match='SD walk sent a file before its folder'):
         _dump(tmp_path, tmp_path / 'b')
     assert hid_bus.transcript[-1] == 'close dp20'
