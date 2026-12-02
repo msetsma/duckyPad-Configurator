@@ -5,6 +5,7 @@ load; on save, each Pro slot is mapped back to the slot number of the target
 model (docs/data-model.md).
 """
 
+import copy
 from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 
@@ -33,10 +34,16 @@ def get_appropriate_key_index(key_index: int, device_type: int) -> int | None:
     return DP24_TO_DP20_LOOKUP_1IDX.get(key_index)
 
 
-def dp20_keylist_to_dp24(keylist: Sequence[dp_key | None]) -> list[dp_key | None]:
-    """A Pro-layout key list holding the keys of a 2020-layout ``keylist``.
+def _renumbered(this_key: dp_key, index: int) -> dp_key:
+    moved = copy.copy(this_key)
+    moved.index = index
+    return moved
 
-    B26 fixed: each moved key's ``index`` becomes its new 1-based key number.
+
+def dp20_keylist_to_dp24(keylist: Sequence[dp_key | None]) -> list[dp_key | None]:
+    """A Pro-layout key list holding copies of the keys of a 2020-layout ``keylist``.
+
+    B26 fixed: each copy's ``index`` is its new 1-based key number; the given keys do not change (B87 fixed).
     """
     new_klist: list[dp_key | None] = [None] * MAX_KEY_COUNT
     for dp20_slot, this_key in enumerate(keylist):
@@ -45,7 +52,5 @@ def dp20_keylist_to_dp24(keylist: Sequence[dp_key | None]) -> list[dp_key | None
         dp24_index = DP20_TO_DP24_LOOKUP_0IDX.get(dp20_slot)
         if dp24_index is None or dp24_index < 0 or dp24_index >= MAX_KEY_COUNT:
             continue
-        # B87
-        this_key.index = dp24_index + 1
-        new_klist[dp24_index] = this_key
+        new_klist[dp24_index] = _renumbered(this_key, dp24_index + 1)
     return new_klist

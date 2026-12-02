@@ -15,6 +15,7 @@ from profile_support import (
     TREES,
     add_blank_key,
     check_golden,
+    key_at,
     load_tree,
     locale_encoding,
     locales_for_tree,
@@ -146,6 +147,21 @@ def test_dp20_conversion_drops_unmappable_keys() -> None:
         add_blank_key(profile, slot)
     profile.keylist = key_layout.dp20_keylist_to_dp24(profile.keylist)
     assert [i for i, k in enumerate(profile.keylist) if k is not None] == [0, 18]
+
+
+def test_b87_dp20_conversion_leaves_the_given_keys_alone() -> None:
+    """B87 (fixed): the converted list holds renumbered copies; every other field is the same."""
+    profile = duck_objs.dp_profile()
+    add_blank_key(profile, 3)
+    given = key_at(profile, 3)
+    given.script = 'STRING a'
+    given.color = (1, 2, 3)
+    before = dict(vars(given))
+    moved = key_layout.dp20_keylist_to_dp24(profile.keylist)[4]
+    assert vars(given) == before
+    assert moved is not None
+    assert moved is not given
+    assert vars(moved) == {**before, 'index': 5}
 
 
 def test_load_from_non_profile_folder_leaves_name_none() -> None:
