@@ -6,7 +6,8 @@ session state (``app_state.AppState``) and the ports (``ui_ports.SavePorts``);
 the GUI's ``save_click``, ``import_profile_click`` and ``export_profile_click``
 build the ports per click.
 
-Save's order (B4 and the data-loss guardrails): write the new backup, show the
+Save's order (B4 and the data-loss guardrails): ask before it leaves out keys
+a duckyPad 2020 has no slot for (B69; No cancels), write the new backup, show the
 once-per-load notice, remount a gone Pro drive and use its path (B18 fixed;
 a gone target cancels Save), plan the sync, ask before it deletes profiles,
 ask before it keeps old key files of a reassigned key (re-plan on Yes), copy
@@ -24,6 +25,7 @@ from typing import cast
 
 import compile_service
 import device_backup
+import dropped_keys
 import load_notice
 import profile_delete_confirm
 import profile_store
@@ -42,17 +44,22 @@ from domain_errors import (
 )
 from file_sync import SyncPlan
 from hid_common import dp_type
+from profile_names import is_name_taken
 from profile_store import SaveHooks, SaveTarget
+from shared import MAX_PROFILE_COUNT
 from ui_ports import DeviceInfo, SavePorts, StatusLine
 
 
 __all__ = [
     'DEFAULT_STEPS',
     'DRIVE_TIMEOUT_TEXT',
+    'IMPORT_CLASH_TEXT',
+    'IMPORT_FULL_TEXT',
     'TARGET_GONE_TEXT',
     'SaveSteps',
     'ask_stale_key_files',
     'back_up_device',
+    'confirm_dropped_keys',
     'confirm_profile_deletes',
     'import_profile',
     'make_backup_dir_name',
@@ -74,6 +81,12 @@ DRIVE_TIMEOUT_TEXT = (
 TARGET_GONE_TEXT = (
     "Can't find the save target:\n{path}\n\nNothing was written to it. Your edits are kept: "
     'press Connect (or select the folder again), then Save.'
+)
+# B12 (fixed in step 7.12): Import's dialogs for a full list and a clashing name.
+IMPORT_FULL_TEXT = f'A duckyPad holds at most {MAX_PROFILE_COUNT} profiles.\n\nRemove one, then import again.'
+IMPORT_CLASH_TEXT = (
+    'A profile named "{name}" already exists (names that differ only in case or trailing dots count as the same).'
+    '\n\nRename or remove it, then import again.'
 )
 
 
@@ -131,6 +144,15 @@ def show_skipped_notice_once(state: AppState, ports: SavePorts) -> None:
     notice = state.skipped_on_load.take_notice()
     if notice:
         ports.dialogs.showwarning(load_notice.NOTICE_TITLE, notice)
+
+
+def confirm_dropped_keys(state: AppState, ports: SavePorts) -> bool:
+    """B69: ask before Save leaves out keys the target model has no slot for; False cancels Save."""
+    dropped = dropped_keys.find_dropped(state.profiles, state.device.device_type)
+    if not dropped:
+        return True
+    text = dropped_keys.dropped_question_text(dropped, profile_delete_confirm.target_name(state.device))
+    return ports.dialogs.askyesno_warning(dropped_keys.DROPPED_TITLE, text)
 
 
 def confirm_profile_deletes(state: AppState, ports: SavePorts, plan: SyncPlan) -> bool:
@@ -243,6 +265,8 @@ def _sync_to_target(state: AppState, ports: SavePorts, this_backup_path: str, pr
 
 def save_click(state: AppState, ports: SavePorts, steps: SaveSteps = DEFAULT_STEPS) -> None:
     """Save: write a new backup of the model, then make the target equal to it (see the module docstring)."""
+    if not confirm_dropped_keys(state, ports):
+        return
     this_backup_path = str(Path(ports.deps.backup_path) / steps.backup_dir_name(state, ports))
     if steps.save_everything(state, ports, this_backup_path, state.device) is False:
         ports.dialogs.showerror('Error', 'Backup save failed')
@@ -273,7 +297,15 @@ def save_click(state: AppState, ports: SavePorts, steps: SaveSteps = DEFAULT_STE
 
 
 def import_profile(state: AppState, ports: SavePorts) -> None:
-    """Ask for a ``duckyPad_Profile.zip`` and append its profile to the model."""
+    """Ask for a ``duckyPad_Profile.zip`` and append its profile to the model.
+
+    B12 (fixed in step 7.12): a full list (``MAX_PROFILE_COUNT``) is refused
+    before the file dialog, and a profile whose name clashes with one in the
+    list (``profile_names.is_name_taken``) is not appended; each with a dialog.
+    """
+    if len(state.profiles) >= MAX_PROFILE_COUNT:
+        ports.dialogs.showerror('Error', IMPORT_FULL_TEXT)
+        return
     ports.dialogs.showinfo('Import', 'Select a duckyPad_Profile.zip file')
     file_path = ports.dialogs.askopenfilename(title='Select a file')
     if file_path == '':
@@ -282,6 +314,10 @@ def import_profile(state: AppState, ports: SavePorts) -> None:
         this_profile = profile_transfer.import_profile_zip(file_path, ports.deps.temp_dir_path)
     except ProfileImportError as e:
         ports.dialogs.showerror('Error', str(e))
+        return
+    name = str(this_profile.name)
+    if is_name_taken(name, [str(profile.name) for profile in state.profiles]):
+        ports.dialogs.showerror('Error', IMPORT_CLASH_TEXT.format(name=name))
         return
     state.profiles.append(this_profile)
     ports.grid.update_profile_display()

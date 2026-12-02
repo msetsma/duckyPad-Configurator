@@ -21,8 +21,10 @@ import file_sync
 import save_flow
 from app_state import AppState
 from domain_errors import SaveError
+from duck_objs import dp_profile
 from hid_common import dp_type
 from save_flow import SaveSteps
+from shared import MAX_PROFILE_COUNT
 from ui_ports import SavePorts
 
 
@@ -113,6 +115,41 @@ def test_import_appends_the_profile_and_redraws(tmp_path: Path) -> None:
     save_flow.import_profile(state, make_save_run(tmp_path, gui, state).ports)
     assert [profile.name for profile in state.profiles] == ['X']
     assert gui.calls == ['display']
+    assert gui.errors == []
+
+
+def _named(name: str) -> dp_profile:
+    profile = dp_profile()
+    profile.name = name
+    return profile
+
+
+def _x_archive(tmp_path: Path) -> Path:
+    return _zip(tmp_path / 'x.zip', {'profile_X/config.txt': 'z1 One\n', 'profile_X/key1.txt': 'STRING 1\n'})
+
+
+@pytest.mark.parametrize('existing', ['X', 'x', 'X.', 'x '])
+def test_b12_import_refuses_a_clashing_name(tmp_path: Path, existing: str) -> None:
+    gui = GuiStub(open_path=str(_x_archive(tmp_path)))
+    state = make_app_state(profiles=[_named(existing)])
+    save_flow.import_profile(state, make_save_run(tmp_path, gui, state).ports)
+    assert [profile.name for profile in state.profiles] == [existing]
+    assert gui.errors == [save_flow.IMPORT_CLASH_TEXT.format(name='X')]
+
+
+def test_b12_import_refuses_a_full_list_before_the_file_dialog(tmp_path: Path) -> None:
+    gui = GuiStub(open_path='never read')
+    state = make_app_state(profiles=[_named(f'P{index}') for index in range(MAX_PROFILE_COUNT)])
+    save_flow.import_profile(state, make_save_run(tmp_path, gui, state).ports)
+    assert len(state.profiles) == MAX_PROFILE_COUNT
+    assert (gui.errors, gui.infos, gui.titles) == ([save_flow.IMPORT_FULL_TEXT], [], [('error', 'Error')])
+
+
+def test_b12_import_below_the_limit_appends(tmp_path: Path) -> None:
+    gui = GuiStub(open_path=str(_x_archive(tmp_path)))
+    state = make_app_state(profiles=[_named(f'P{index}') for index in range(MAX_PROFILE_COUNT - 1)])
+    save_flow.import_profile(state, make_save_run(tmp_path, gui, state).ports)
+    assert len(state.profiles) == MAX_PROFILE_COUNT
     assert gui.errors == []
 
 
