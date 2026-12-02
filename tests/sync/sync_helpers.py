@@ -85,7 +85,7 @@ def serialize_op(op: DpFileOp, paths: CasePaths) -> dict[str, object]:
 
 def op_block(op: Mapping[str, object]) -> tuple[int, str]:
     """Which phase of get_file_sync_ops produced a serialized op."""
-    if op['action'] == 'rmf' and op['source_path'] == 'state.sps':
+    if op['action'] == 'rmf' and op['source_path'] == 'state_dpp.sps':
         return BLOCK_RANK['sps'], ''
     local_dir = str(op['local_dir'])
     if local_dir:

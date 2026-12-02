@@ -9,7 +9,7 @@ and copy runs before the deletes of removed files and folders, and a changed
 file is copied over its old version (no delete: ``shutil.copy`` and the 2020
 firmware's open-for-write, ``FA_CREATE_ALWAYS``, both truncate). A removal
 whose name differs from an added name only by case runs first, because FAT
-(and NTFS) see the two names as one entry. ``state.sps`` deletes target the
+(and NTFS) see the two names as one entry. ``state_dpp.sps`` deletes target the
 device folder (B14). Inside a folder the plan is one level deep: sub-folders
 are neither created, copied nor deleted (B36).
 """
@@ -44,7 +44,7 @@ __all__ = [
 DUCKYPAD_FILE_WHITELIST = ('profile_', 'dpkm_', 'config.txt', 'key', profile_info_dot_txt, user_header_dot_txt)
 DUCKYPAD_FILE_BLACKLIST = ('keymaps',)
 
-STATE_SPS_NAME = 'state.sps'
+STATE_SPS_NAME = 'state_dpp.sps'
 PROFILE_DIR_PREFIX = 'profile'
 # B79
 _ACTIONS = DpFileOp()
@@ -230,7 +230,7 @@ def plan_sync_ops(scan: TreeScan) -> list[DpFileOp]:
     Order (B10, fixed in step 5): removals of names that collide with an added
     name ignoring case; then every write (top-level mkdir and copies, files of
     new top-level folders, writes inside kept folders); then the other
-    removals (inside kept folders, then top level); then the ``state.sps``
+    removals (inside kept folders, then top level); then the ``state_dpp.sps``
     deletes. A changed file is copied over its old version, never deleted.
 
     B4 (fixed in the data-loss pass): ``scan.protected`` holds paths relative to
@@ -323,10 +323,10 @@ def _device_parent(op: DpFileOp) -> str:
 
 
 def get_remove_sps_ops(fops: Sequence[DpFileOp]) -> list[DpFileOp]:
-    """One ``rmf state.sps`` per distinct (local_dir, device folder) under a ``profile*`` folder.
+    """One ``rmf state_dpp.sps`` per distinct (local_dir, device folder) under a ``profile*`` folder.
 
     B14 (fixed in step 5): a copy's folder is its destination on the device,
-    so a profile that only gains files also loses its stale state.sps on MSC
+    so a profile that only gains files also loses its stale state_dpp.sps on MSC
     (it used to target the backup folder).
     """
     sps_delete_ops: set[DpFileOp] = set()

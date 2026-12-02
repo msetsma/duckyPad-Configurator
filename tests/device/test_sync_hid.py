@@ -20,7 +20,7 @@ DEVICE_TREE = {
     'profile_1/key1.txt': b'STRING old\n',
     'profile_1/key1.dsb': b'\x01' * 65,
     'profile_1/key2.txt': b'STRING gone\n',
-    'profile_1/state.sps': b'\x00\x01',
+    'profile_1/state_dpp.sps': b'\x00\x01',
     'profile_2_Old/key1.txt': b'STRING x\n',
 }
 BACKUP_TREE = {
@@ -75,7 +75,7 @@ def test_sync_scenario(hid_bus: FakeHidBus, tmp_path: Path, ui: UiRecorder) -> N
         },
     )
     assert fw.sd.files['notes.md'] == b'not a duckyPad file'
-    assert 'profile_1/state.sps' not in fw.sd.files
+    assert 'profile_1/state_dpp.sps' not in fw.sd.files
     assert ui.updates == len(ui.messages)
 
 

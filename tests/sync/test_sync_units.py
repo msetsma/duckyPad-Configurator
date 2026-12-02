@@ -1,4 +1,4 @@
-"""Characterization: the small pieces of the sync: filter, md5 diff, state.sps ops, DpFileOp."""
+"""Characterization: the small pieces of the sync: filter, md5 diff, state_dpp.sps ops, DpFileOp."""
 
 from pathlib import Path
 
@@ -28,6 +28,7 @@ FILTER_TABLE = [
     ('my_keymaps_dpkm_x.txt', False),
     ('profile_KEYMAPS', False),
     ('state.sps', False),
+    ('state_dpp.sps', False),
     ('dp_settings.txt', False),
     ('README.md', False),
     ('notes.md', False),
@@ -99,9 +100,9 @@ def test_get_remove_sps_ops_selects_profile_parents_and_dedups() -> None:
     ]
     result = sync_plan.get_remove_sps_ops(ops)
     assert _sps_view(result) == [
-        ('rmf', 'profileX', '/dev/profileX', 'state.sps', None, None),
-        ('rmf', 'profile_A', '/dev/profile_A', 'state.sps', None, None),
-        ('rmf', 'profile_N', '/dev/profile_N', 'state.sps', None, None),
+        ('rmf', 'profileX', '/dev/profileX', 'state_dpp.sps', None, None),
+        ('rmf', 'profile_A', '/dev/profile_A', 'state_dpp.sps', None, None),
+        ('rmf', 'profile_N', '/dev/profile_N', 'state_dpp.sps', None, None),
     ]
 
 

@@ -76,7 +76,7 @@ def test_protected_folder_is_not_removed(tmp_path: Path) -> None:
 def test_protected_file_in_kept_profile_is_not_deleted(tmp_path: Path) -> None:
     paths = _pair(tmp_path, {**BASE, 'profile_A/key3.txt': b'orphan', 'profile_A/key3.dsb': b'\x01'}, BASE)
     plan = _plan(paths, frozenset({'profile_A/key3.txt'}))
-    assert _deleted(plan) == {'profile_A/key3.dsb', 'profile_A/state.sps'}
+    assert _deleted(plan) == {'profile_A/key3.dsb', 'profile_A/state_dpp.sps'}
 
 
 def test_folder_holding_a_protected_file_is_emptied_around_it(tmp_path: Path) -> None:
@@ -86,7 +86,7 @@ def test_folder_holding_a_protected_file_is_emptied_around_it(tmp_path: Path) ->
         'profile_Gone/config.txt': b'z1 g\n',
         'profile_Gone/key1.txt': b'g',
         'profile_Gone/key5.txt': b'orphan',
-        'profile_Gone/state.sps': b'\x00',
+        'profile_Gone/state_dpp.sps': b'\x00',
         'profile_Gone/sub/a.txt': b'a',
         'profile_Gone/kept/b.txt': b'b',
     }
@@ -96,7 +96,7 @@ def test_folder_holding_a_protected_file_is_emptied_around_it(tmp_path: Path) ->
     assert _deleted(plan) == {
         'profile_Gone/config.txt',
         'profile_Gone/key1.txt',
-        'profile_Gone/state.sps',
+        'profile_Gone/state_dpp.sps',
         'profile_Gone/sub',
     }
     assert len(plan) == len({tuple(sorted(op.items())) for op in plan})
@@ -111,14 +111,14 @@ def test_changed_protected_file_is_overwritten_not_deleted_first(tmp_path: Path)
     """A changed file is copied over its old version (B10, step 5), protected or not."""
     paths = _pair(tmp_path, {**BASE, 'profile_A/key1.txt': b'old'}, BASE)
     plan = _plan(paths, frozenset({'profile_A/key1.txt'}))
-    assert [(op['action'], op['source_path']) for op in plan if op['source_path'] != 'state.sps'] == [
+    assert [(op['action'], op['source_path']) for op in plan if op['source_path'] != 'state_dpp.sps'] == [
         ('cpf', 'key1.txt')
     ]
 
 
 def test_writes_into_a_protected_folder_keep_its_other_files(tmp_path: Path) -> None:
     """A new profile named like an unlisted folder: its files are written, the folder's own files stay."""
-    device = {**BASE, 'profile_B/config.txt': b'z2 b\n', 'profile_B/key2.txt': b'old b', 'profile_B/state.sps': b''}
+    device = {**BASE, 'profile_B/config.txt': b'z2 b\n', 'profile_B/key2.txt': b'old b', 'profile_B/state_dpp.sps': b''}
     backup = {
         'profile_info.txt': b'1 A\n2 B\n',
         'profile_A/config.txt': b'z1 a\n',

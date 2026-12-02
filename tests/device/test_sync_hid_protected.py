@@ -21,7 +21,7 @@ DEVICE_TREE = {
     'profile_Main/key1.txt': b'STRING old\n',
     'profile_Main/key3.txt': b'STRING orphan\n',
     'profile_Main/key3.dsb': b'\x03',
-    'profile_Main/state.sps': b'\x00',
+    'profile_Main/state_dpp.sps': b'\x00',
     'profile_Extra/config.txt': b'z1 Extra\n',
     'profile_Extra/key1.txt': b'STRING extra\n',
     'profile_Gone/config.txt': b'z1 Gone\n',
@@ -59,8 +59,8 @@ def test_hid_sync_sends_no_delete_for_protected(hid_bus: FakeHidBus, tmp_path: P
     assert deleted == [
         '/profile_Gone/config.txt',
         '/profile_Gone/key1.txt',
-        '/profile_Gone/state.sps',
-        '/profile_Main/state.sps',
+        '/profile_Gone/state_dpp.sps',
+        '/profile_Main/state_dpp.sps',
     ]
     for rel, content in DEVICE_TREE.items():
         if any(rel == p or rel.startswith(p + '/') for p in PROTECTED):

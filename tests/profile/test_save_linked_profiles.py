@@ -28,7 +28,7 @@ def outside(tmp_path: Path) -> Path:
     folder.mkdir()
     (folder / 'key1.txt').write_bytes(b'STRING mine\n')
     (folder / 'key9.txt').write_bytes(b'STRING mine too\n')
-    (folder / 'state.sps').write_bytes(b'x')
+    (folder / 'state_dpp.sps').write_bytes(b'x')
     return folder
 
 

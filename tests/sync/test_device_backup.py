@@ -24,7 +24,7 @@ PROFILE_TREE = {
     'profile_A/config.txt': b'z1 a\n',
     'profile_A/key1.txt': KEY,
     'profile_A/key1.dsb': b'\x01\x02',
-    'profile_A/state.sps': b'\x00',
+    'profile_A/state_dpp.sps': b'\x00',
     'profile_A/notes.txt': b'kept by the sync, deleted with the folder',
     'profile_A/key9.txt': b'orphan key file (B4)',
     'profile_Unlisted/key1.txt': KEY,

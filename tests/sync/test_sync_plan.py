@@ -6,7 +6,7 @@ golden goldens/plan/<case>.json records the top-level compare_dir result and eve
 op with all DpFileOp fields, paths relative to the case roots.
 
 Fixed in step 5 (goldens updated): B10, every write runs before the removals
-and a changed file is copied over its old version (no rmf); B14, state.sps
+and a changed file is copied over its old version (no rmf); B14, state_dpp.sps
 deletes target the device folder (cases added_file_existing_profile,
 state_sps); B36, the plan is one level deep inside folders: no mkdir for a
 nested folder (case nested_subfolder_b36) and no cpf of a subfolder of a new
@@ -61,7 +61,7 @@ def test_plan_matches_golden(case: str, tmp_path: Path) -> None:
 
 @pytest.mark.parametrize('case', PLAN_CASES)
 def test_plan_phase_order(case: str, tmp_path: Path) -> None:
-    """Raw order (B10, fixed in step 5): every write, then every removal, then state.sps deletes.
+    """Raw order (B10, fixed in step 5): every write, then every removal, then state_dpp.sps deletes.
 
     No fixture renames by case only, so no removal runs before the writes here
     (see test_case_only_rename_removes_first).
@@ -81,7 +81,7 @@ def _phase(op: dict[str, object]) -> int:
 
 def test_changed_file_is_copied_over_without_a_delete(tmp_path: Path) -> None:
     ops = _plan(copy_case('changed_file', tmp_path))
-    assert [op for op in ops if op['action'] == 'rmf' and op['source_path'] != 'state.sps'] == []
+    assert [op for op in ops if op['action'] == 'rmf' and op['source_path'] != 'state_dpp.sps'] == []
     assert any(op['action'] == 'cpf' for op in ops)
 
 

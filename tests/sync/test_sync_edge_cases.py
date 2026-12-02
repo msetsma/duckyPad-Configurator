@@ -76,7 +76,7 @@ def test_new_empty_profile_is_only_mkdir(tmp_path: Path) -> None:
 
 
 def test_new_profile_copies_every_file_unfiltered_without_state_sps(tmp_path: Path) -> None:
-    """Files in a new top-level folder skip is_duckypad_file, and get no state.sps delete.
+    """Files in a new top-level folder skip is_duckypad_file, and get no state_dpp.sps delete.
 
     The ops' source_parent is the backup root (not a profile_* folder), so
     get_remove_sps_ops adds nothing for them.

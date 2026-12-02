@@ -166,7 +166,7 @@
       "destination_path": null,
       "local_dir": "profile_BadInt",
       "source_parent": "<device>/profile_BadInt",
-      "source_path": "state.sps"
+      "source_path": "state_dpp.sps"
     },
     {
       "action": "rmf",
@@ -174,7 +174,7 @@
       "destination_path": null,
       "local_dir": "profile_CaseSens",
       "source_parent": "<device>/profile_CaseSens",
-      "source_path": "state.sps"
+      "source_path": "state_dpp.sps"
     },
     {
       "action": "rmf",
@@ -182,7 +182,7 @@
       "destination_path": null,
       "local_dir": "profile_Negative",
       "source_parent": "<device>/profile_Negative",
-      "source_path": "state.sps"
+      "source_path": "state_dpp.sps"
     },
     {
       "action": "rmf",
@@ -190,7 +190,7 @@
       "destination_path": null,
       "local_dir": "profile_NoLabelText",
       "source_parent": "<device>/profile_NoLabelText",
-      "source_path": "state.sps"
+      "source_path": "state_dpp.sps"
     },
     {
       "action": "rmf",
@@ -198,7 +198,7 @@
       "destination_path": null,
       "local_dir": "profile_ShortColor",
       "source_parent": "<device>/profile_ShortColor",
-      "source_path": "state.sps"
+      "source_path": "state_dpp.sps"
     },
     {
       "action": "rmf",
@@ -206,7 +206,7 @@
       "destination_path": null,
       "local_dir": "profile_Spacing",
       "source_parent": "<device>/profile_Spacing",
-      "source_path": "state.sps"
+      "source_path": "state_dpp.sps"
     },
     {
       "action": "rmf",
@@ -214,7 +214,7 @@
       "destination_path": null,
       "local_dir": "profile_TooHigh",
       "source_parent": "<device>/profile_TooHigh",
-      "source_path": "state.sps"
+      "source_path": "state_dpp.sps"
     },
     {
       "action": "rmf",
@@ -222,7 +222,7 @@
       "destination_path": null,
       "local_dir": "profile_Wraps",
       "source_parent": "<device>/profile_Wraps",
-      "source_path": "state.sps"
+      "source_path": "state_dpp.sps"
     },
     {
       "action": "rmf",
@@ -230,7 +230,7 @@
       "destination_path": null,
       "local_dir": "profile_XWord",
       "source_parent": "<device>/profile_XWord",
-      "source_path": "state.sps"
+      "source_path": "state_dpp.sps"
     }
   ],
   "protected": [

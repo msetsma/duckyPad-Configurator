@@ -34,7 +34,7 @@
       "destination_path": null,
       "local_dir": "profile_Alpha",
       "source_parent": "<device>/profile_Alpha",
-      "source_path": "state.sps"
+      "source_path": "state_dpp.sps"
     }
   ]
 }

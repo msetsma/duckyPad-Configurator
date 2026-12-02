@@ -64,7 +64,7 @@
       "destination_path": null,
       "local_dir": "profile_Alpha",
       "source_parent": "<device>/profile_Alpha",
-      "source_path": "state.sps"
+      "source_path": "state_dpp.sps"
     },
     {
       "action": "rmf",
@@ -72,7 +72,7 @@
       "destination_path": null,
       "local_dir": "profile_Beta",
       "source_parent": "<device>/profile_Beta",
-      "source_path": "state.sps"
+      "source_path": "state_dpp.sps"
     }
   ]
 }

@@ -57,7 +57,7 @@ def test_renamed_profile_is_removed_plus_added(tmp_path: Path) -> None:
 def test_edits_inside_kept_profiles_are_not_listed(tmp_path: Path) -> None:
     changes = _changes(
         tmp_path,
-        {'profile_A/key1.txt': KEY, 'profile_A/key2.txt': KEY, 'profile_A/state.sps': b'x'},
+        {'profile_A/key1.txt': KEY, 'profile_A/key2.txt': KEY, 'profile_A/state_dpp.sps': b'x'},
         {'profile_A/key1.txt': b'STRING changed\n', 'profile_New/key1.txt': KEY},
     )
     assert changes == ProfileChanges(removed=(), added=('New',))

@@ -62,7 +62,7 @@ def test_new_folder_files_and_kept_folder_diff_come_from_the_scan() -> None:
         ('cpf', '', str(Path('profile_N') / 'config.txt')),
         ('cpf', '', str(Path('profile_N') / 'key1.dsb')),
         ('cpf', 'profile_A', 'key2.dsb'),
-        ('rmf', 'profile_A', 'state.sps'),
+        ('rmf', 'profile_A', 'state_dpp.sps'),
     ]
 
 
@@ -79,7 +79,7 @@ def test_removed_folder_is_emptied_around_a_protected_path_from_the_listing() ->
     assert _view(sync_plan.plan_sync_ops(scan)) == [
         ('rmf', 'profile_X', 'key1.dsb'),
         ('rmf', 'profile_X/keep', 'old.txt'),
-        ('rmf', 'profile_X', 'state.sps'),
+        ('rmf', 'profile_X', 'state_dpp.sps'),
     ]
 
 
