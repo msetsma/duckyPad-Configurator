@@ -1,12 +1,13 @@
 """Characterization: the small pieces of the sync: filter, md5 diff, state_dpp.sps ops, DpFileOp."""
 
+import dataclasses
 from pathlib import Path
 
 import pytest
 
 from dpconfig.adapters import sync_scan
 from dpconfig.domain import sync_plan
-from dpconfig.domain.file_op import DpFileOp
+from dpconfig.domain.file_op import DpFileOp, FileAction
 
 
 FILTER_TABLE = [
@@ -70,15 +71,14 @@ def test_is_file_different(left: bytes, right: bytes, expected: bool, tmp_path: 
 
 
 def _op(action: str, parent: str, path: str, local_dir: str = '', destination_parent: str | None = None) -> DpFileOp:
-    op = DpFileOp()
-    op.action = action
-    op.source_parent = parent
-    op.source_path = path
-    op.local_dir = local_dir
-    if destination_parent is not None:
-        op.destination_parent = destination_parent
-        op.destination_path = path
-    return op
+    return DpFileOp(
+        action=action,
+        local_dir=local_dir,
+        source_parent=parent,
+        source_path=path,
+        destination_parent=destination_parent,
+        destination_path=None if destination_parent is None else path,
+    )
 
 
 def _sps_view(ops: list[DpFileOp]) -> list[tuple[object, ...]]:
@@ -106,12 +106,36 @@ def test_get_remove_sps_ops_selects_profile_parents_and_dedups() -> None:
     ]
 
 
-def test_dp_file_op_defaults_and_action_names() -> None:
-    op = DpFileOp()
-    assert (op.mkdir, op.rmdir, op.copy_file, op.delete_file) == ('mkdir', 'rmdir', 'cpf', 'rmf')
-    fields = (op.action, op.source_parent, op.source_path, op.destination_parent, op.destination_path, op.local_dir)
-    assert fields == (None,) * 6
-    assert str(op).startswith('dp_file_op(')
+def test_action_names() -> None:
+    """B79: the names are constants, not attributes of an op."""
+    assert [str(action) for action in FileAction] == ['mkdir', 'rmdir', 'cpf', 'rmf']
+
+
+def test_dp_file_op_is_frozen_and_has_no_empty_source() -> None:
+    """B80: a planned op cannot change, and an op without its source cannot exist."""
+    op = _op(FileAction.MKDIR, '/dev', 'profile_B')
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        vars(DpFileOp)['__setattr__'](op, 'action', 'rmdir')
+    required = {field.name for field in dataclasses.fields(DpFileOp) if field.default is dataclasses.MISSING}
+    assert required == {'action', 'local_dir', 'source_parent', 'source_path'}
+
+
+def test_device_side_is_the_destination_of_a_copy() -> None:
+    copy = DpFileOp(
+        action=FileAction.COPY_FILE,
+        local_dir='',
+        source_parent='/bak',
+        source_path='a',
+        destination_parent='/dev',
+        destination_path='b',
+    )
+    delete = _op(FileAction.DELETE_FILE, '/dev', 'c')
+    assert (copy.device_parent, copy.device_path) == ('/dev', 'b')
+    assert (delete.device_parent, delete.device_path) == ('/dev', 'c')
+
+
+def test_op_without_a_destination_says_none() -> None:
+    assert str(_op('rmf', '/dev', 'c')).endswith('  destination_parent=None,\n  destination_path=None\n)')
 
 
 def test_dp_file_op_equality_and_hash() -> None:
@@ -126,9 +150,7 @@ def test_dp_file_op_equality_and_hash() -> None:
 
 
 def test_dp_file_op_str() -> None:
-    op = _op('cpf', 'SRC', 'key1.txt', 'profile_A')
-    op.destination_parent = 'DST'
-    op.destination_path = 'key1.txt'
+    op = _op('cpf', 'SRC', 'key1.txt', 'profile_A', destination_parent='DST')
     assert str(op) == (
         'dp_file_op(\n'
         '  action=cpf,\n'

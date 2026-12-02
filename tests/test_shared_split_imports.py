@@ -1,6 +1,7 @@
 """Step L1b guard: who imports what after ``shared`` was split.
 
-``dp_constants`` and ``file_op`` are domain modules with no imports; ``shared``
+``dp_constants`` and ``file_op`` are domain modules with no imports but the
+standard library's record helpers (``file_op``, B80); ``shared``
 keeps only the app-data paths and the file helpers; ``app_bootstrap`` and
 ``web_links`` are entrypoint modules. A hand-written AST scan, like the other
 guards, plus one subprocess check that no library module has import side effects.
@@ -46,9 +47,9 @@ def test_scan_names_modules_of_a_nested_layer() -> None:
     assert imported_modules('from dpconfig.entrypoints.tk.ui_text import rgb_to_hex') == {'ui_text'}
 
 
-@pytest.mark.parametrize('name', ['dp_constants', 'file_op'])
-def test_domain_module_imports_nothing(name: str) -> None:
-    assert imported_modules(module_path(name).read_text(encoding='utf-8')) == set()
+@pytest.mark.parametrize(('name', 'allowed'), [('dp_constants', set()), ('file_op', {'dataclasses', 'enum'})])
+def test_domain_module_imports_nothing_of_the_app(name: str, allowed: set[str]) -> None:
+    assert imported_modules(module_path(name).read_text(encoding='utf-8')) == allowed
 
 
 @pytest.mark.parametrize(

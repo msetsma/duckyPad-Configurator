@@ -17,10 +17,9 @@ are neither created, copied nor deleted (B36).
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import PurePath
-from typing import cast
 
 from dpconfig.domain.dp_constants import profile_info_dot_txt, user_header_dot_txt
-from dpconfig.domain.file_op import DpFileOp
+from dpconfig.domain.file_op import DpFileOp, FileAction
 
 
 __all__ = [
@@ -46,8 +45,6 @@ DUCKYPAD_FILE_BLACKLIST = ('keymaps',)
 
 STATE_SPS_NAME = 'state_dpp.sps'
 PROFILE_DIR_PREFIX = 'profile'
-# B79
-_ACTIONS = DpFileOp()
 
 
 @dataclass(frozen=True)
@@ -124,13 +121,15 @@ def _new_op(
     action: str, local_dir: str, source: tuple[str, str], destination: tuple[str, str] | None = None
 ) -> DpFileOp:
     """Build a ``DpFileOp``; ``source`` and ``destination`` are (parent, path) pairs."""
-    op = DpFileOp()
-    op.local_dir = local_dir
-    op.action = action
-    op.source_parent, op.source_path = source
-    if destination is not None:
-        op.destination_parent, op.destination_path = destination
-    return op
+    destination_parent, destination_path = destination or (None, None)
+    return DpFileOp(
+        action=action,
+        local_dir=local_dir,
+        source_parent=source[0],
+        source_path=source[1],
+        destination_parent=destination_parent,
+        destination_path=destination_path,
+    )
 
 
 @dataclass(frozen=True)
@@ -149,9 +148,9 @@ def _write_ops(diff: DirDiff, current_dir: str) -> list[DpFileOp]:
     the 2020 firmware opens a file for writing with ``FA_CREATE_ALWAYS``
     (dekuNukem/duckyPad ``firmware/evo/Src/hid_task.c``), which truncates too.
     """
-    ops = [_new_op(_ACTIONS.mkdir, current_dir, (diff.orig_path, x)) for x in diff.dirs_to_create]
+    ops = [_new_op(FileAction.MKDIR, current_dir, (diff.orig_path, x)) for x in diff.dirs_to_create]
     ops += [
-        _new_op(_ACTIONS.copy_file, current_dir, (diff.new_path, x), (diff.orig_path, x)) for x in diff.files_to_add
+        _new_op(FileAction.COPY_FILE, current_dir, (diff.new_path, x), (diff.orig_path, x)) for x in diff.files_to_add
     ]
     return ops
 
@@ -166,12 +165,12 @@ def _diff_ops(diff: DirDiff, current_dir: str) -> _DiffOps:
     changed = set(diff.files_to_add) & set(diff.files_to_delete)
     added = {x.casefold() for x in (*diff.files_to_add, *diff.dirs_to_create)}
     removals = [
-        _new_op(_ACTIONS.delete_file, current_dir, (diff.orig_path, x))
+        _new_op(FileAction.DELETE_FILE, current_dir, (diff.orig_path, x))
         for x in diff.files_to_delete
         if x not in changed
     ]
-    removals += [_new_op(_ACTIONS.rmdir, current_dir, (diff.orig_path, x)) for x in diff.dirs_to_delete]
-    first = tuple(op for op in removals if cast('str', op.source_path).casefold() in added)
+    removals += [_new_op(FileAction.RMDIR, current_dir, (diff.orig_path, x)) for x in diff.dirs_to_delete]
+    first = tuple(op for op in removals if op.source_path.casefold() in added)
     last = tuple(op for op in removals if op not in first)
     return _DiffOps(first=first, writes=tuple(_write_ops(diff, current_dir)), last=last)
 
@@ -193,7 +192,7 @@ def _new_dir_copy_ops(scan: TreeScan) -> list[DpFileOp]:
     for this_dir in top.dirs_to_create:
         for this_file in scan.new_dir_files[this_dir]:
             rel_path = _child(this_dir, this_file)
-            ops.append(_new_op(_ACTIONS.copy_file, '', (top.new_path, rel_path), (top.orig_path, rel_path)))
+            ops.append(_new_op(FileAction.COPY_FILE, '', (top.new_path, rel_path), (top.orig_path, rel_path)))
     return ops
 
 
@@ -258,7 +257,7 @@ def op_rel_path(op: DpFileOp) -> str:
 
     The same path ``hid_op.make_hid_file_path`` sends: ``local_dir`` joined with ``source_path``.
     """
-    return rel_path_in(cast('str', op.local_dir), cast('str', op.source_path))
+    return rel_path_in(op.local_dir, op.source_path)
 
 
 def is_protected(rel_path: str, protected: Collection[str]) -> bool:
@@ -277,7 +276,7 @@ def must_empty_around(rel_path: str, protected: Collection[str]) -> bool:
 
 
 def _deletes_protected(op: DpFileOp, protected: Collection[str]) -> bool:
-    return op.action in {_ACTIONS.delete_file, _ACTIONS.rmdir} and is_protected(op_rel_path(op), protected)
+    return op.action in {FileAction.DELETE_FILE, FileAction.RMDIR} and is_protected(op_rel_path(op), protected)
 
 
 def _empty_dir_around(op: DpFileOp, scan: TreeScan) -> list[DpFileOp]:
@@ -287,13 +286,13 @@ def _empty_dir_around(op: DpFileOp, scan: TreeScan) -> list[DpFileOp]:
     """
     protected = scan.protected
     rel_dir = op_rel_path(op)
-    device_dir = _child(cast('str', op.source_parent), cast('str', op.source_path))
+    device_dir = _child(op.source_parent, op.source_path)
     ops: list[DpFileOp] = []
     for entry in scan.device_dirs[rel_dir]:
         rel = f'{rel_dir}/{entry.name}'
         if is_protected(rel, protected):
             continue
-        action = _ACTIONS.rmdir if entry.is_dir else _ACTIONS.delete_file
+        action = FileAction.RMDIR if entry.is_dir else FileAction.DELETE_FILE
         child = _new_op(action, rel_dir, (device_dir, entry.name))
         if entry.is_dir and holds_protected(rel, protected):
             ops += _empty_dir_around(child, scan)
@@ -308,18 +307,11 @@ def _keep_protected(ops: Sequence[DpFileOp], scan: TreeScan) -> list[DpFileOp]:
     for op in ops:
         if _deletes_protected(op, scan.protected):
             continue
-        if op.action == _ACTIONS.rmdir and holds_protected(op_rel_path(op), scan.protected):
+        if op.action == FileAction.RMDIR and holds_protected(op_rel_path(op), scan.protected):
             kept += _empty_dir_around(op, scan)
         else:
             kept.append(op)
     return kept
-
-
-def _device_parent(op: DpFileOp) -> str:
-    """The device-side folder ``op`` acts in: a copy's destination, else its source (B14)."""
-    if op.action == _ACTIONS.copy_file:
-        return cast('str', op.destination_parent)
-    return cast('str', op.source_parent)
 
 
 def get_remove_sps_ops(fops: Sequence[DpFileOp]) -> list[DpFileOp]:
@@ -331,11 +323,8 @@ def get_remove_sps_ops(fops: Sequence[DpFileOp]) -> list[DpFileOp]:
     """
     sps_delete_ops: set[DpFileOp] = set()
     for item in fops:
-        # B80
-        parent = _device_parent(item)
-        last_part = PurePath(parent).name
-        if not str(last_part).strip().startswith(PROFILE_DIR_PREFIX):
+        parent = item.device_parent
+        if not PurePath(parent).name.strip().startswith(PROFILE_DIR_PREFIX):
             continue
-        local_dir = cast('str', item.local_dir)
-        sps_delete_ops.add(_new_op(_ACTIONS.delete_file, local_dir, (parent, STATE_SPS_NAME)))
-    return sorted(sps_delete_ops, key=lambda op: (str(op.local_dir), str(op.source_parent)))
+        sps_delete_ops.add(_new_op(FileAction.DELETE_FILE, item.local_dir, (parent, STATE_SPS_NAME)))
+    return sorted(sps_delete_ops, key=lambda op: (op.local_dir, op.source_parent))

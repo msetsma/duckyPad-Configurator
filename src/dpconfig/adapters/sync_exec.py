@@ -19,7 +19,6 @@ import shutil
 from collections.abc import Callable, Sequence
 from itertools import islice
 from pathlib import Path
-from typing import cast
 
 import hid
 
@@ -27,21 +26,12 @@ from dpconfig.adapters import hid_op
 from dpconfig.adapters.link_check import is_link
 from dpconfig.adapters.progress_report import ProgressCallback, report_progress
 from dpconfig.domain.domain_errors import SyncDeleteError
-from dpconfig.domain.file_op import DpFileOp
+from dpconfig.domain.file_op import DpFileOp, FileAction
 
 
 __all__ = ['apply_ops_hid', 'apply_ops_msc']
 
 logger = logging.getLogger(__name__)
-
-
-def _join(parent: object, path: object) -> Path:
-    """``parent / path`` for two ``DpFileOp`` fields.
-
-    The fields are untyped (None until set); cast() only narrows for the type
-    checker, so a missing field still raises TypeError, as os.path.join did.
-    """
-    return Path(cast('str', parent)) / cast('str', path)
 
 
 def _delete_failed(path: Path, error: OSError) -> SyncDeleteError:
@@ -120,14 +110,13 @@ def _delete_planned(root: Path, path: Path) -> None:
 
 
 def _apply_op_msc(item: DpFileOp) -> None:
-    if item.action == item.mkdir:
-        _join(item.source_parent, item.source_path).mkdir(parents=True, exist_ok=True)
-    elif item.action in {item.rmdir, item.delete_file}:
-        _delete_planned(Path(cast('str', item.source_parent)), _join(item.source_parent, item.source_path))
-    elif item.action == item.copy_file:
-        src = _join(item.source_parent, item.source_path)
-        dst = _join(item.destination_parent, item.destination_path)
-        shutil.copy(src, dst)
+    source = Path(item.source_parent) / item.source_path
+    if item.action == FileAction.MKDIR:
+        source.mkdir(parents=True, exist_ok=True)
+    elif item.action in {FileAction.RMDIR, FileAction.DELETE_FILE}:
+        _delete_planned(Path(item.source_parent), source)
+    elif item.action == FileAction.COPY_FILE:
+        shutil.copy(source, Path(item.device_parent) / item.device_path)
 
 
 def apply_ops_msc(op_list: Sequence[DpFileOp], progress: ProgressCallback | None = None) -> None:

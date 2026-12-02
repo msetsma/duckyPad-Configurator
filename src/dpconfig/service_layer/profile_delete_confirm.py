@@ -14,7 +14,7 @@ from pathlib import Path
 
 from dpconfig.domain import sync_plan
 from dpconfig.domain.device_model import DuckyPadDevice
-from dpconfig.domain.file_op import DpFileOp
+from dpconfig.domain.file_op import DpFileOp, FileAction
 
 
 __all__ = [
@@ -32,8 +32,7 @@ CONFIRM_TITLE = 'Delete profiles?'
 MAX_LISTED = 12
 PROFILE_FOLDER_PREFIX = 'profile_'
 
-_ACTIONS = DpFileOp()
-_DELETES = frozenset({_ACTIONS.delete_file, _ACTIONS.rmdir})
+_DELETES = frozenset({FileAction.DELETE_FILE, FileAction.RMDIR})
 _RENAME_NOTE = (
     'A renamed profile is saved this way: the old name is removed and the new name added. '
     'If that is all you did, nothing is lost.'
@@ -60,7 +59,7 @@ def _profile_folder(op: DpFileOp) -> str | None:
     a profile folder; only an op on a folder or inside one counts.
     """
     top, _, rest = sync_plan.op_rel_path(op).partition('/')
-    if not rest and op.action not in {_ACTIONS.rmdir, _ACTIONS.mkdir}:
+    if not rest and op.action not in {FileAction.RMDIR, FileAction.MKDIR}:
         return None
     return top if top.lower().startswith(PROFILE_FOLDER_PREFIX) else None
 
@@ -88,7 +87,7 @@ def profile_changes(ops: Sequence[DpFileOp], model_root: str) -> ProfileChanges:
             continue
         if op.action in _DELETES:
             deleted_in.add(folder)
-        elif op.action == _ACTIONS.mkdir and op.local_dir == '':
+        elif op.action == FileAction.MKDIR and op.local_dir == '':
             added.append(folder)
     if deleted_in:
         model_names = {entry.name for entry in Path(model_root).iterdir()}

@@ -12,12 +12,7 @@ from dpconfig.domain.file_op import DpFileOp
 
 
 def make_op(action: str, local_dir: str, source_path: str, source_parent: str = '') -> DpFileOp:
-    op = DpFileOp()
-    op.action = action
-    op.local_dir = local_dir
-    op.source_path = source_path
-    op.source_parent = source_parent
-    return op
+    return DpFileOp(action=action, local_dir=local_dir, source_parent=source_parent, source_path=source_path)
 
 
 @pytest.mark.parametrize(
