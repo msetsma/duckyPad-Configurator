@@ -44,8 +44,8 @@ def test_ensure_creates_dir_and_default_file(tmp_path: Path, monkeypatch: pytest
     monkeypatch.setattr(ds_stdlib.time, 'time', lambda: FIXED_NOW)
     lib_dir = tmp_path / 'a' / 'dpds_libs'
     ds_stdlib.ensure_dpds_stdlib(str(lib_dir))
-    assert sorted(p.name for p in lib_dir.iterdir()) == ['dpds_stdlib_1700000000.txt']
-    assert (lib_dir / 'dpds_stdlib_1700000000.txt').read_bytes() == _expected_written_bytes()
+    assert sorted(p.name for p in lib_dir.iterdir()) == ['dpds_stdlib_0.txt']
+    assert (lib_dir / 'dpds_stdlib_0.txt').read_bytes() == _expected_written_bytes()
 
 
 @pytest.mark.parametrize(
@@ -64,7 +64,7 @@ def test_ensure_ignores_non_matching_names(tmp_path: Path, monkeypatch: pytest.M
     monkeypatch.setattr(ds_stdlib.time, 'time', lambda: FIXED_NOW)
     (tmp_path / other).write_bytes(b'X')
     ds_stdlib.ensure_dpds_stdlib(str(tmp_path))
-    assert sorted(p.name for p in tmp_path.iterdir()) == sorted([other, 'dpds_stdlib_1700000000.txt'])
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted([other, 'dpds_stdlib_0.txt'])
 
 
 def test_load_picks_numerically_newest(tmp_path: Path) -> None:

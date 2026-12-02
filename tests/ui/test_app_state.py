@@ -71,6 +71,7 @@ UI_FIELDS = (
     'editor',
     'operation',
     'jobs',
+    'background',
 )
 
 

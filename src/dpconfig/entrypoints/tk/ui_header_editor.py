@@ -5,7 +5,7 @@ modal (``grab_set`` and ``parent.wait_window``). Its text goes into
 ``settings.user_header_line_list`` when it opens, 500 ms after each edit, and on
 "Save & Close" or Escape, which then closes it and re-checks the selected key's
 script. "Fetch Latest" is the stdlib fetch with ``force_fetch=True`` (the
-startup fetch stays in ``tk_gui``). What the window calls outside Tk
+startup fetch is in ``startup_checks``). What the window calls outside Tk
 comes in through ``HeaderEditorDeps``, which ``tk_gui`` builds per
 click.
 """

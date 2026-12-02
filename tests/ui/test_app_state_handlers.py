@@ -37,6 +37,7 @@ _STARTUP = {
     'skipped_paths': 0,
     'display': '<---- Press to connect',
 }
+_UPDATE_TEXTS = ['This app (1.2.3): Checking...', 'This app (1.2.3): Up to date']
 _UI_START = {
     'selected_key': None,
     'last_rgb': [238, 130, 238],
@@ -67,7 +68,7 @@ _CARD = {'device_type': 'dp24', 'connection_type': 'local_dir', 'root_folder': '
 _ATTACK_REFUSED = {'attacks': ['.input_lock'], 'attack_errors': [], 'free': True, 'dialogs': []}
 
 EXPECTED: Mapping[str, Mapping[str, object]] = {
-    'startup': {**_STARTUP, 'stdlib_loaded': True, 'ui': _UI_START, 'dialogs': []},
+    'startup': {**_STARTUP, 'stdlib_loaded': True, 'ui': _UI_START, 'dialogs': [], 'update_texts': _UPDATE_TEXTS},
     'connect_not_found_cancel': {
         **_STARTUP,
         'dialogs': ['askokcancel'],
@@ -382,7 +383,21 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'display': 'Done!',
         'dialogs': [],
     },
-    'repeat_func': {'checked': [False, True, False], 'rearmed': [[500, 'repeat_func']] * 3, 'dialogs': []},
+    'stdlib_wait': {
+        'pumped_in': ['Save', 'Export'],
+        'display': 'Done!',
+        'card_is_model': True,
+        'zips': 1,
+        'free': True,
+        'dialogs': ['askyesno'],
+    },
+    'repeat_func': {
+        'applied': [None, None],
+        'applied_later': ['Save'],
+        'checked': [False, True, False],
+        'rearmed': [[500, 'repeat_func']] * 3,
+        'dialogs': [],
+    },
     'backups': {
         'opened': [['open', True], ['xdg-open', True], ['open_url_safe', True]],
         'dialogs': ['showinfo', 'showinfo', 'showinfo'],

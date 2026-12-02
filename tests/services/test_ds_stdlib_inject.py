@@ -1,6 +1,6 @@
 """ds_stdlib.fetch_update with an injected HTTP GET and clock, and the B20 startup timeout.
 
-B20 (partly fixed in step 6): the automatic startup fetch gives up after
+B20: the automatic startup fetch gives up after
 STARTUP_FETCH_TIMEOUT_S (5 s); the "Fetch Latest" button keeps 30 s.
 """
 
@@ -18,7 +18,7 @@ from services.fakes import FakeFetch, FakeRequestsResponse, Recorder
 NOW = 1_800_000_000
 HOUR = 3600
 R = ds_stdlib.stdlib_fetch_result
-GUI_SOURCES: tuple[Path, ...] = module_paths(('tk_gui', 'ui_header_editor'))
+GUI_SOURCES: tuple[Path, ...] = module_paths(('startup_checks', 'tk_gui', 'ui_header_editor'))
 
 
 def _clock() -> float:
@@ -81,6 +81,5 @@ def _keywords(call: ast.Call) -> dict[str, str]:
 
 
 def test_gui_startup_fetch_uses_short_timeout() -> None:
-    # B20
     calls = sorted((_keywords(call) for call in _fetch_update_calls()), key=lambda kw: 'force_fetch' in kw)
     assert calls == [{'timeout_s': 'ds_stdlib.STARTUP_FETCH_TIMEOUT_S'}, {'force_fetch': 'True'}]

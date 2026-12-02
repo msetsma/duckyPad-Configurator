@@ -37,7 +37,6 @@ firmware_url_dp20 = 'https://api.github.com/repos/dekuNukem/duckyPad/contents/fi
 
 logger = logging.getLogger(__name__)
 
-# B20
 UPDATE_CHECK_TIMEOUT_S = 2
 
 _CHECK_ERRORS = (NetworkError, ValueError, LookupError, TypeError, AttributeError)

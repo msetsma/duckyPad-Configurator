@@ -326,6 +326,12 @@ def test_app_update_label(status: int, text: str, bg: str, clickable: bool) -> N
     )
 
 
+def test_app_checking_label() -> None:
+    assert update_label.app_checking_label('4.0.3', 'DEFAULT') == update_label.UpdateLabel(
+        'This app (4.0.3): Checking...', 'black', 'DEFAULT', clickable=False
+    )
+
+
 @pytest.mark.parametrize(
     ('status', 'text', 'bg', 'clickable'),
     [
