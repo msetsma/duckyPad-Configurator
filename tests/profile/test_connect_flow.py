@@ -14,7 +14,7 @@ from profile_support import TREES, make_dp_type, make_setting
 
 import connect_flow
 from app_state import AppState
-from hid_common import DP_MODEL_DUCKYPAD_PRO, dp_type
+from device_model import DP_MODEL_DUCKYPAD_PRO, DuckyPadDevice
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -81,7 +81,7 @@ def test_other_error_on_first_profile_during_connect_restores_the_whole_previous
     never stays under the old device. Before 7.6 ``except Exception`` swallowed
     the error and Connect succeeded.
     """
-    device = dp_type()
+    device = DuckyPadDevice()
     device.device_type = DP_MODEL_DUCKYPAD_PRO
     device.connection_type = USBMSC
     device.info_dict = OLD_INFO
@@ -139,7 +139,7 @@ def test_profile_info_folder_fails_the_folder_load_with_a_dialog(tmp_path: Path)
 
 def test_profile_info_folder_on_the_drive_restores_the_previous_target(tmp_path: Path) -> None:
     """B65 fixed: Connect to a Pro whose drive has a profile_info.txt folder keeps the previous target (B6)."""
-    device = dp_type()
+    device = DuckyPadDevice()
     device.device_type = DP_MODEL_DUCKYPAD_PRO
     device.connection_type = USBMSC
     device.info_dict = OLD_INFO

@@ -21,8 +21,8 @@ import load_notice
 import profile_delete_confirm
 import save_flow
 from app_state import AppState
+from device_model import DuckyPadDevice
 from domain_errors import DeviceReplyError, SyncDeleteError
-from hid_common import dp_type
 from profile_delete_confirm import ProfileChanges
 from save_flow import SaveSteps
 from ui_ports import SavePorts
@@ -70,7 +70,7 @@ def _write(root: Path, files: dict[str, bytes]) -> None:
 def _prepare(tmp_path: Path, gui: ConfirmGui, connection: str, model: dict[str, bytes]) -> SaveRun:
     device_root = tmp_path / 'device'
     _write(device_root, DEVICE_TREE)
-    device = dp_type()
+    device = DuckyPadDevice()
     device.connection_type = getattr(device, connection)
     device.info_dict = {'hid_path': b'x'}
 

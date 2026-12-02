@@ -17,7 +17,7 @@ out of the grid and only lets a drag drop on the slots it keeps.
 from dataclasses import dataclass
 
 from app_config import scale_px
-from hid_common import DP_MODEL_OG_DUCKYPAD
+from device_model import DP_MODEL_OG_DUCKYPAD
 from key_layout import DP24_TO_DP20_LOOKUP_1IDX
 from shared import (
     CHANNELS_PER_EXPANSION_MODULE,

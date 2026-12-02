@@ -25,8 +25,8 @@ from src_paths import SRC, module_paths
 
 import console_log
 from app_state import AppState, has_selected_key
+from device_model import DuckyPadDevice
 from duck_objs import dp_global_settings, dp_profile
-from hid_common import dp_type
 from load_notice import SkippedOnLoad
 
 
@@ -169,7 +169,7 @@ def test_app_state_is_never_rebound(gui_tree: ast.Module) -> None:
 
 def _fields() -> dict[str, object]:
     return {
-        'device': dp_type(),
+        'device': DuckyPadDevice(),
         'settings': dp_global_settings(),
         'profiles': [dp_profile()],
         'root_path': '/media/DUCKYPAD',
@@ -184,7 +184,7 @@ def _untyped_app_state() -> Callable[..., object]:
 
 def _state() -> AppState:
     return AppState(
-        device=dp_type(),
+        device=DuckyPadDevice(),
         settings=dp_global_settings(),
         profiles=[dp_profile()],
         root_path='/media/DUCKYPAD',

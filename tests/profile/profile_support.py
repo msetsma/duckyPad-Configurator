@@ -20,8 +20,8 @@ from profile_services import service_load, service_save
 
 import ds_stdlib
 import duck_objs
+from device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
 from domain_errors import DuckypadError
-from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, dp_type
 
 
 __all__ = [
@@ -166,9 +166,9 @@ def make_setting(header: Sequence[str] = ()) -> duck_objs.dp_global_settings:
     return duck_objs.dp_global_settings(user_header_line_list=list(header), stdlib_line_list=list(STDLIB_LINES))
 
 
-def make_dp_type(device_type: int) -> dp_type:
-    """A ``dp_type`` with ``device_type`` set, as Connect / export do."""
-    dp_obj = dp_type()
+def make_dp_type(device_type: int) -> DuckyPadDevice:
+    """A ``DuckyPadDevice`` with ``device_type`` set, as Connect / export do."""
+    dp_obj = DuckyPadDevice()
     dp_obj.device_type = device_type
     return dp_obj
 

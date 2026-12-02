@@ -6,7 +6,7 @@ Moved from the retired ``gui_glue_extract`` in step 7.7.
 import duck_objs
 import load_notice
 from app_state import AppState
-from hid_common import dp_type
+from device_model import DuckyPadDevice
 
 
 __all__ = ['make_app_state']
@@ -14,7 +14,7 @@ __all__ = ['make_app_state']
 
 def make_app_state(
     *,
-    device: dp_type | None = None,
+    device: DuckyPadDevice | None = None,
     settings: duck_objs.dp_global_settings | None = None,
     profiles: list[duck_objs.dp_profile] | None = None,
     root_path: str = '',
@@ -22,7 +22,7 @@ def make_app_state(
 ) -> AppState:
     """An ``AppState`` as the GUI creates it at startup, with the given fields replaced."""
     return AppState(
-        device=device if device is not None else dp_type(),
+        device=device if device is not None else DuckyPadDevice(),
         settings=settings if settings is not None else duck_objs.dp_global_settings([], []),
         profiles=profiles if profiles is not None else [],
         root_path=root_path,

@@ -18,7 +18,7 @@ import file_sync
 import load_notice
 import profile_store
 from app_state import AppState
-from hid_common import dp_type
+from device_model import DuckyPadDevice
 from save_flow import SaveSteps
 from ui_ports import SavePorts
 
@@ -51,8 +51,8 @@ class SaveGui(RecordingGui):
         self.mirrored.append(protected)
 
 
-def _device(connection: str) -> dp_type:
-    device = dp_type()
+def _device(connection: str) -> DuckyPadDevice:
+    device = DuckyPadDevice()
     device.connection_type = getattr(device, connection)
     device.info_dict = {'hid_path': b'x'}
     return device

@@ -14,7 +14,7 @@ Since refactor steps S2 and S3 the non-UI logic lives in Tk-free modules: `compi
 | 2 | `shared.py:10` | Prints "NOTE TO MYSELF: Don't forget to include latest DSVM compiler! Copy and replace." | - |
 | 3 | 261 | `THIS_VERSION_NUMBER = '4.0.3'` (matches the last changelog entry since B25; was `'4.0.2'`); firmware window `3.0.0`-`3.10.0` for both models | - |
 | 4 | 263-266 | Read `DUCKYPAD_UI_SCALE` (float, default 1), `DUCKYPAD_MS_MOUNTPOINT` (default None), `DUCKYPAD_MS_TIMEOUT` (int, default 20 s) | bad value raises |
-| 5 | 268-275 | `APP_STATE = AppState(device=dp_type(), settings=duck_objs.dp_global_settings(), profiles=[], root_path='', skipped_on_load=load_notice.SkippedOnLoad())` (step 7.5a: one model object instead of the globals `THIS_DUCKYPAD`, `this_global_setting`, `profile_list`, `dp_root_folder_path`, `skipped_on_load`; the last three were created after `Tk()` before) | - |
+| 5 | 268-275 | `APP_STATE = AppState(device=DuckyPadDevice(), settings=duck_objs.dp_global_settings(), profiles=[], root_path='', skipped_on_load=load_notice.SkippedOnLoad())` (`dp_type()` until step L1a moved the class to `device_model`; step 7.5a: one model object instead of the globals `THIS_DUCKYPAD`, `this_global_setting`, `profile_list`, `dp_root_folder_path`, `skipped_on_load`; the last three were created after `Tk()` before) | - |
 | 6 | 279 | `WINDOW = ui_app.AppSlot()`, empty. **Import ends here**: importing `duckypad_config` opens no window, makes no network call and writes nothing (step 7.10) | - |
 | 7 | 874, 867-869 | Run as a program (`python duckypad_config.py`, both PyInstaller builds): `main()` calls `start_gui` (838) | - |
 | 8 | 848 | `darkdetect.isDark()` once -> `ui_theme.Theme` (no live switching) | - |
@@ -340,7 +340,7 @@ Both questions come before any device write: a No to §6.5 cancels the Save befo
 **Export** (`export_profile_click`, 1406-1409; since step 7.8 the window is `ui_dialogs.pick_profiles_to_export`, `ui_dialogs.py:70`, and the temp save, zip and question are `duckypad_config.export_profiles`):
 
 1. Modal `Select-a-Profile` multi-select, then `askdirectory`. (Cancelling the folder dialog keeps the selection appended; a second click duplicates entries. B43, kept and tagged.)
-2. `save_flow.save_profile_to_temp_dir` (`save_flow.py:280-289`, step 7.7): `rmtree(temp_dir)` then `save_everything(temp_dir, dp_type with device_type forced to dp24)` for **all** profiles; a compile error in any profile blocks the export ("Profile Export Failed"); every `profile.path` now points into `temp_dir`.
+2. `save_flow.save_profile_to_temp_dir` (`save_flow.py:280-289`, step 7.7): `rmtree(temp_dir)` then `save_everything(temp_dir, DuckyPadDevice with device_type forced to dp24)` for **all** profiles; a compile error in any profile blocks the export ("Profile Export Failed"); every `profile.path` now points into `temp_dir`.
 3. `profile_transfer.zip_profiles` (`profile_transfer.py:44`): `duckyPad_Profile_<name>.zip` per selected profile, then "Export Complete!" with an offer to open the folder.
 
 ## 9. Multiple devices

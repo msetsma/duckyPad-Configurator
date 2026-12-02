@@ -21,8 +21,8 @@ from key_grid_fakes import DEFAULT, make_key_grid_run
 
 import key_grid_flow
 from app_state import AppState, DragState
+from device_model import DuckyPadDevice
 from duck_objs import dp_key, dp_profile
-from hid_common import dp_type
 from ui_ports import ProfileLook, SlotBox
 
 
@@ -58,7 +58,7 @@ def _profile(name: str = 'Main', **keys: dp_key) -> dp_profile:
 
 
 def _state(*profiles: dp_profile, device_type: int | None = None) -> AppState:
-    device = dp_type()
+    device = DuckyPadDevice()
     if device_type is not None:
         device.device_type = device_type
     return make_app_state(device=device, profiles=list(profiles) or [_profile()])
@@ -85,7 +85,7 @@ def test_redraw_without_a_profile_blanks_the_onboard_slots_in_portrait() -> None
 def test_redraw_shows_the_name_limit_then_places_the_keys(landscape: bool, dp20: bool, limit: str) -> None:
     profile = _profile()
     profile.is_landscape = landscape
-    device = dp_type()
+    device = DuckyPadDevice()
     state = _state(profile, device_type=device.dp20 if dp20 else device.dp24)
     run = make_key_grid_run()
     key_grid_flow.redraw_keys(state, run.ports, 0)
@@ -101,7 +101,7 @@ def test_redraw_shows_the_name_limit_then_places_the_keys(landscape: bool, dp20:
 @pytest.mark.parametrize('model', ['dp24', 'unknown'])
 def test_redraw_hides_no_slot_but_on_a_2020(model: str) -> None:
     """B13 (fixed in step 7.11): a Pro and an unknown model show every onboard slot (owner decision 1d)."""
-    device = dp_type()
+    device = DuckyPadDevice()
     run = make_key_grid_run()
     key_grid_flow.redraw_keys(_state(device_type=getattr(device, model)), run.ports, 0)
     assert not [entry for entry in run.log if entry.startswith('grid.hide_keys')]
@@ -109,7 +109,7 @@ def test_redraw_hides_no_slot_but_on_a_2020(model: str) -> None:
 
 def test_redraw_without_a_profile_hides_column_4_on_a_2020() -> None:
     """B13: the blank grid of a reset hides the 2020's missing slots too."""
-    device = dp_type()
+    device = DuckyPadDevice()
     state = _state(device_type=device.dp20)
     run = make_key_grid_run()
     key_grid_flow.redraw_keys(state, run.ports, None)
@@ -123,7 +123,7 @@ def test_redraw_without_a_profile_hides_column_4_on_a_2020() -> None:
 
 def test_show_model_does_nothing_before_the_first_place() -> None:
     """At startup no profile is shown and the onboard slots are not placed; a failed Connect keeps it so."""
-    device = dp_type()
+    device = DuckyPadDevice()
     state = _state(device_type=device.dp20)
     run = make_key_grid_run()
     key_grid_flow.show_model(state, run.ports)
@@ -134,7 +134,7 @@ def test_show_model_does_nothing_before_the_first_place() -> None:
 @pytest.mark.parametrize('landscape', [False, True])
 def test_show_model_places_the_slots_again_for_the_new_model(landscape: bool) -> None:
     """B13 with B6: after a failed Connect puts a model back, the slots follow it in the layout they had."""
-    device = dp_type()
+    device = DuckyPadDevice()
     state = _state(device_type=device.dp24)
     state.keys_landscape = landscape
     run = make_key_grid_run()
@@ -381,7 +381,7 @@ def test_find_slot_skips_a_slot_that_is_not_visible() -> None:
 
 def test_drag_on_a_2020_does_not_drop_on_column_4() -> None:
     """B13 (fixed in step 7.11): before, a key dragged onto Pro column 4 of a 2020 profile was lost on Save."""
-    device = dp_type()
+    device = DuckyPadDevice()
     boxes = [SlotBox(0, 0, 0, 0)] * 3 + [_box(0)]
     state = _state(_profile(s0=_key()), device_type=device.dp20)
     run = make_key_grid_run(boxes=boxes)
@@ -393,7 +393,7 @@ def test_drag_on_a_2020_does_not_drop_on_column_4() -> None:
 @pytest.mark.parametrize('slot', [ROTARY_SLOT, EXPANSION_SLOT])
 def test_drag_on_a_2020_does_not_drop_on_the_hidden_frames(slot: int) -> None:
     """B13: the encoder and expansion slots sit in frames a 2020 hides."""
-    device = dp_type()
+    device = DuckyPadDevice()
     boxes = [SlotBox(0, 0, 0, 0)] * slot + [_box(0)]
     state = _state(_profile(s0=_key()), device_type=device.dp20)
     run = make_key_grid_run(boxes=boxes)

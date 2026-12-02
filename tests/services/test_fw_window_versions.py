@@ -3,7 +3,7 @@
 import pytest
 
 import fw_window
-from hid_common import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
+from device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 
 
 @pytest.mark.parametrize('model', [DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD])

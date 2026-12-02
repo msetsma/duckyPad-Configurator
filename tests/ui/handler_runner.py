@@ -256,7 +256,7 @@ def _panels(g: Namespace) -> Observed:
 def _info(g: Namespace, model: str) -> dict[str, object]:
     """A scan result as ``hid_op.scan_duckypads`` reports it, for the stand-in device."""
     return {
-        'dp_model': getattr(sys.modules['hid_common'], model),
+        'dp_model': getattr(sys.modules['device_model'], model),
         'fw_version': '3.0.0',
         'serial': 'TEST',
         'hid_path': b'no-device',

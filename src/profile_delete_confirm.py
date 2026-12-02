@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import sync_plan
-from hid_common import dp_type
+from device_model import DuckyPadDevice
 from shared import dp_file_op
 
 
@@ -120,6 +120,6 @@ def confirm_delete_text(changes: ProfileChanges, target: str = 'duckyPad', limit
     return '\n\n'.join(sections)
 
 
-def target_name(device: dp_type) -> str:
+def target_name(device: DuckyPadDevice) -> str:
     """'folder' for local-folder mode, else 'duckyPad' (USB mass storage or HID)."""
     return 'folder' if device.connection_type == device.local_dir else 'duckyPad'

@@ -28,7 +28,7 @@ import duck_objs
 import profile_store
 import sync_plan
 import text_io
-from hid_common import DP_MODEL_DUCKYPAD_PRO
+from device_model import DP_MODEL_DUCKYPAD_PRO
 from load_notice import skipped_notice_text
 from load_report import SkippedPath, SkipReason
 from profile_store import read_user_header

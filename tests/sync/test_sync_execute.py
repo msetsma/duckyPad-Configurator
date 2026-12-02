@@ -13,12 +13,12 @@ from pathlib import Path
 
 import pytest
 
+import device_model
 import file_sync
-import hid_common
 import hid_op
-import sync_plan
 import shared
 import sync_exec
+import sync_plan
 from sync.sync_helpers import CASES, CasePaths, assert_golden, canonical_ops, copy_case, serialize_op, snapshot_tree
 
 
@@ -34,8 +34,8 @@ HID_CASES = ['added_profile', 'identical', 'state_sps', 'whitelist_filter']
 FAKE_HID_PATH = b'fake-hid-path'
 
 
-def _make_dp(connection: str) -> hid_common.dp_type:
-    dp = hid_common.dp_type()
+def _make_dp(connection: str) -> device_model.DuckyPadDevice:
+    dp = device_model.DuckyPadDevice()
     dp.connection_type = getattr(dp, connection)
     dp.info_dict = {'hid_path': FAKE_HID_PATH}
     return dp

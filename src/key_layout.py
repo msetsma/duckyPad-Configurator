@@ -8,8 +8,8 @@ model (docs/data-model.md).
 from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 
+from device_model import DP_MODEL_DUCKYPAD_PRO
 from duck_objs import dp_key
-from hid_common import DP_MODEL_DUCKYPAD_PRO
 from shared import MAX_KEY_COUNT
 
 

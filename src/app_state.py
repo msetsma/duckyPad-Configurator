@@ -15,8 +15,8 @@ replaces (``dataclasses.replace``) instead of changing.
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from device_model import DuckyPadDevice
 from duck_objs import dp_global_settings, dp_profile
-from hid_common import dp_type
 from load_notice import SkippedOnLoad
 from profile_codec import Rgb
 
@@ -72,7 +72,7 @@ class AppState:
     def __init__(
         self,
         *,
-        device: dp_type,
+        device: DuckyPadDevice,
         settings: dp_global_settings,
         profiles: list[dp_profile],
         root_path: str,
