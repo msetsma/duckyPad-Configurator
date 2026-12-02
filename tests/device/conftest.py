@@ -6,7 +6,7 @@ import hid
 import pytest
 
 from device.fake_hid import FakeHidBus
-from progress_report import ui_print
+from dpconfig.adapters.progress_report import ui_print
 
 
 @pytest.fixture

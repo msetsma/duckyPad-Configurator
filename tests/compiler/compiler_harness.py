@@ -31,9 +31,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import compile_service
-import ds_stdlib
 import dsvm_make_bytecode
 import syntax_check
+from dpconfig.adapters import ds_stdlib
 from dpconfig.domain.dp_constants import USER_HEADER_SOURCE_TAG_NO_SPACE
 from dpconfig.domain.duck_objs import dp_global_settings
 from dpconfig.domain.script_text import is_blank_script

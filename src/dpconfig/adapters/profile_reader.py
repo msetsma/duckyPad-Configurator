@@ -11,12 +11,12 @@ import logging
 import os
 from pathlib import Path
 
-from console_log import console
+from dpconfig.adapters.console_log import console
+from dpconfig.adapters.text_io import open_text_reader, read_text
 from dpconfig.domain import profile_codec
 from dpconfig.domain.domain_errors import ProfileLoadError
 from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT, profile_info_dot_txt
 from dpconfig.domain.duck_objs import dp_key, dp_profile
-from text_io import open_text_reader, read_text
 
 
 __all__ = [

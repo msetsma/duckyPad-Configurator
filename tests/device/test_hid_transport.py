@@ -2,8 +2,8 @@
 
 import pytest
 
-import hid_transport
 from device.fake_hid import FakeFirmware, FakeHidBus, FakeHidDevice
+from dpconfig.adapters import hid_transport
 from dpconfig.domain.domain_errors import DeviceBusyError, DeviceReplyError, DeviceTimeoutError
 
 

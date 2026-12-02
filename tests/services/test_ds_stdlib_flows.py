@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-import ds_stdlib
+from dpconfig.adapters import ds_stdlib
 from services.fakes import FakeRequestsResponse, Recorder
 
 

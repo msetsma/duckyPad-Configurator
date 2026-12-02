@@ -4,9 +4,9 @@ from collections.abc import Callable
 
 import pytest
 
-import hid_op
 from device.fake_hid import FakeFirmware, FakeHidBus
 from device.goldens import assert_golden
+from dpconfig.adapters import hid_op
 
 
 TARGET = {'serial': '1A2B3C4D', 'hid_path': b'stale-path'}

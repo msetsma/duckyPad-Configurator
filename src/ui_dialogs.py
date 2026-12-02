@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from tkinter import Button, IntVar, Label, Listbox, Misc, StringVar, Toplevel, Variable
 
 from app_config import scale_px
-from console_log import console
+from dpconfig.adapters.console_log import console
 from ui_ports import DeviceInfo
 
 

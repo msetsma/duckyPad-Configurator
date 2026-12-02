@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-import shared
+from dpconfig.adapters import shared
 from sync.sync_helpers import TREES_DIR, assert_golden, snapshot_tree
 
 

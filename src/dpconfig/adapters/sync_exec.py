@@ -22,10 +22,10 @@ from typing import cast
 
 import hid
 
-import hid_op
+from dpconfig.adapters import hid_op
+from dpconfig.adapters.progress_report import ProgressCallback, report_progress
 from dpconfig.domain.domain_errors import SyncDeleteError
 from dpconfig.domain.file_op import DpFileOp
-from progress_report import ProgressCallback, report_progress
 
 
 __all__ = ['apply_ops_hid', 'apply_ops_msc']

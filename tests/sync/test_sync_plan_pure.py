@@ -9,7 +9,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import MappingProxyType
 
-import sync_scan
+from dpconfig.adapters import sync_scan
 from dpconfig.domain import sync_plan
 from dpconfig.domain.file_op import DpFileOp
 from dpconfig.domain.sync_plan import DirDiff, DirEntry, TreeScan

@@ -10,7 +10,7 @@ import re
 import hid
 import pytest
 
-import hid_common
+from dpconfig.adapters import hid_common
 
 
 pytestmark = pytest.mark.hardware

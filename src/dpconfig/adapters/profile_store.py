@@ -17,8 +17,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import IO
 
-import load_report
-import profile_reader
+from dpconfig.adapters import load_report, profile_reader
+from dpconfig.adapters.load_report import LoadReport, SkippedPath, SkipReason
+from dpconfig.adapters.shared import delete_path, ensure_dir, last_two_levels
+from dpconfig.adapters.text_io import open_text_reader, open_text_writer, write_text
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO
 from dpconfig.domain.domain_errors import SaveError
 from dpconfig.domain.dp_constants import profile_info_dot_txt, user_header_dot_txt
@@ -34,9 +36,6 @@ from dpconfig.domain.profile_codec import (
 )
 from dpconfig.domain.profile_names import clash_text, find_name_clashes
 from dpconfig.domain.script_text import is_blank_script
-from load_report import LoadReport, SkippedPath, SkipReason
-from shared import delete_path, ensure_dir, last_two_levels
-from text_io import open_text_reader, open_text_writer, write_text
 
 
 __all__ = [

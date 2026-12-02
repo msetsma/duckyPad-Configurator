@@ -17,7 +17,7 @@ session model, as in ``profile_list_flow``); a picked key colour also becomes
 from typing import cast
 
 from app_state import AppState, has_selected_key
-from console_log import console
+from dpconfig.adapters.console_log import console
 from dpconfig.domain.duck_objs import dp_key
 from ui_ports import KeyConfigPorts
 from ui_text import clean_key_name_2lines, key_name_text

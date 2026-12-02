@@ -18,12 +18,11 @@ from collections.abc import Collection
 from pathlib import Path
 from typing import cast
 
-import sync_exec
-import sync_scan
+from dpconfig.adapters import sync_exec, sync_scan
+from dpconfig.adapters.progress_report import ProgressCallback
+from dpconfig.adapters.shared import delete_path
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.sync_plan import SyncPlan
-from progress_report import ProgressCallback
-from shared import delete_path
 
 
 __all__ = ['apply_sync', 'duckypad_file_sync', 'duckypad_file_sync_hid', 'plan_sync', 'refresh_hid_mirror']

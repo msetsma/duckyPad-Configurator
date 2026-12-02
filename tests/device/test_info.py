@@ -2,9 +2,9 @@
 
 import pytest
 
-import hid_common
 from device.fake_hid import DP20_PID, FakeFirmware, FakeHidBus
 from device.goldens import assert_golden
+from dpconfig.adapters import hid_common
 from dpconfig.domain import device_model
 
 

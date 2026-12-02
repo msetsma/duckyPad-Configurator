@@ -14,9 +14,7 @@ from pathlib import Path
 import pytest
 
 import file_sync
-import hid_op
-import sync_exec
-import sync_scan
+from dpconfig.adapters import hid_op, sync_exec, sync_scan
 from dpconfig.domain import device_model
 from dpconfig.domain.file_op import DpFileOp
 from sync.sync_helpers import CASES, CasePaths, assert_golden, canonical_ops, copy_case, serialize_op, snapshot_tree

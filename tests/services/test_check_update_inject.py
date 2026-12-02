@@ -7,8 +7,8 @@ import json
 
 import pytest
 
-import check_update
-from check_update import UpdateStatus
+from dpconfig.adapters import check_update
+from dpconfig.adapters.check_update import UpdateStatus
 from dpconfig.domain.domain_errors import NetworkError
 from services.fakes import FakeFetch, FakeHttpResponse, Recorder
 

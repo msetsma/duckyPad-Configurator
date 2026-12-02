@@ -13,12 +13,12 @@ from profile_support import TREES, add_blank_key, key_at, load_tree, make_dp_typ
 
 import connect_flow
 from compile_service import compile_all_scripts
+from dpconfig.adapters.profile_store import read_user_header, validate_data_objs
+from dpconfig.adapters.sync_scan import get_file_sync_ops
 from dpconfig.domain import duck_objs
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO
 from dpconfig.domain.domain_errors import CompileError, SaveError, ScriptTooLargeError
 from dsvm_common import MAX_BIN_SIZE
-from profile_store import read_user_header, validate_data_objs
-from sync_scan import get_file_sync_ops
 
 
 UNKNOWN_DEVICE = 255

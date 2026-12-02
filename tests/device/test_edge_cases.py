@@ -10,10 +10,9 @@ from pathlib import Path
 
 import pytest
 
-import dp20_dumpsd
-import hid_common
 from device.fake_hid import FakeFirmware, FakeHidBus, FakeSdCard, eot_record, file_content_record, new_dir_record
 from device.goldens import local_tree
+from dpconfig.adapters import dp20_dumpsd, hid_common
 
 
 FIXED_UTC = datetime(2023, 11, 14, 22, 13, 20, tzinfo=UTC)

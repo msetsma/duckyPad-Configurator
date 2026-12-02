@@ -17,12 +17,12 @@ import pytest
 import app_config
 import ui_text
 import ui_theme
+from dpconfig.adapters.profile_store import clean_input
 from dpconfig.domain import fw_window
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.dp_constants import KEY_NAME_MAX_CHAR_PER_LINE
 from dpconfig.domain.duck_objs import dp_key
 from dpconfig.domain.version_order import versiontuple
-from profile_store import clean_input
 
 
 def _legacy_clean_key_name_2lines(user_text: str) -> tuple[str, str]:

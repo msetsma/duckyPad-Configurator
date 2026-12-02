@@ -19,12 +19,12 @@ SHARED_IMPORTERS = frozenset({'duckypad_config', 'file_sync', 'profile_store', '
 APP_BOOTSTRAP_IMPORTERS = frozenset({'duckypad_config'})
 WEB_LINKS_IMPORTERS = frozenset({'duckypad_config', 'ui_header_editor'})
 SIDE_EFFECT_FREE = (
-    'shared',
+    'dpconfig.adapters.shared',
     'dpconfig.domain.duck_objs',
-    'profile_reader',
-    'ds_stdlib',
+    'dpconfig.adapters.profile_reader',
+    'dpconfig.adapters.ds_stdlib',
     'dpconfig.domain.sync_plan',
-    'sync_scan',
+    'dpconfig.adapters.sync_scan',
     'dpconfig.domain.version_order',
 )
 SUBPROCESS_TIMEOUT_S = 60

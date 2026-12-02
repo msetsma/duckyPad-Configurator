@@ -13,8 +13,7 @@ import pytest
 
 import file_sync
 import profile_delete_confirm
-import sync_exec
-import sync_scan
+from dpconfig.adapters import sync_exec, sync_scan
 from dpconfig.domain import device_model
 from profile_delete_confirm import ProfileChanges, confirm_delete_text, profile_changes
 

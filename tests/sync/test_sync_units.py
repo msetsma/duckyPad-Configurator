@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-import sync_scan
+from dpconfig.adapters import sync_scan
 from dpconfig.domain import sync_plan
 from dpconfig.domain.file_op import DpFileOp
 

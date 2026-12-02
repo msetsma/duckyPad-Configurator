@@ -69,13 +69,13 @@ def _connect(g: dict[str, Any]) -> Checks:
         'status': _is_status_line(g, ports.status),
         **_grid_view(g, ports.grid),
         'platform': deps.platform == sys.platform,
-        'scan': deps.scan is sys.modules['hid_op'].scan_duckypads,
+        'scan': deps.scan is sys.modules['dpconfig.adapters.hid_op'].scan_duckypads,
         'pick': deps.pick is g['ask_user_to_select_a_duckypad'],
         'fw_compatible': deps.fw_compatible is g['dpp_is_fw_compatible'],
         'sync_rtc': deps.sync_rtc is g['duckypad_sync_rtc'],
         'sleep': deps.sleep is time.sleep,
         'msc_drive': deps.msc_drive is g['put_duckypad_in_msc_mode_and_get_drive_path'],
-        'dump_sd': deps.dump_sd is sys.modules['dp20_dumpsd'].dump_sd,
+        'dump_sd': deps.dump_sd is sys.modules['dpconfig.adapters.dp20_dumpsd'].dump_sd,
         'progress': deps.progress is g['show_device_progress'],
         'hid_dump_path': deps.hid_dump_path == g['hid_dump_path'],
         'backup_path': deps.backup_path == g['backup_path'],
@@ -88,7 +88,7 @@ def _save(g: dict[str, Any]) -> Checks:
     ports = g['save_ports']()
     deps = ports.deps
     file_sync = sys.modules['file_sync']
-    hid_op = sys.modules['hid_op']
+    hid_op = sys.modules['dpconfig.adapters.hid_op']
     return {
         'dialogs': type(ports.dialogs) is g['TkDialogs'],
         'status': _is_status_line(g, ports.status),
@@ -116,7 +116,7 @@ def _fw_gate(g: dict[str, Any]) -> Checks:
         'label': ports.label.widget is app_of(g).footer.fw_update_label,
         'open_url': ports.open_url is g['open_url_safe'],
         'app_update_click': ports.app_update_click is g['app_update_click'],
-        'fw_status': ports.fw_status is sys.modules['check_update'].get_firmware_update_status,
+        'fw_status': ports.fw_status is sys.modules['dpconfig.adapters.check_update'].get_firmware_update_status,
         'default_button_color': ports.default_button_color == app_of(g).theme.default_button_color,
     }
 
@@ -124,7 +124,7 @@ def _fw_gate(g: dict[str, Any]) -> Checks:
 def _msc_wait(g: dict[str, Any]) -> Checks:
     """Step 7.8: what ``put_duckypad_in_msc_mode_and_get_drive_path`` passes to ``ui_dialogs.msc_drive_path``."""
     wait = g['msc_wait']()
-    hid_op = sys.modules['hid_op']
+    hid_op = sys.modules['dpconfig.adapters.hid_op']
     return {
         'mountpoint': wait.mountpoint == g['USB_MSC_MOUNTPOINT'],
         'timeout_s': wait.timeout_s == g['USB_MSC_SECONDS_TO_WAIT'],

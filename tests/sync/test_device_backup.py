@@ -12,8 +12,7 @@ from pathlib import Path
 
 import pytest
 
-import device_backup
-import profile_store
+from dpconfig.adapters import device_backup, profile_store
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO
 from dpconfig.domain.domain_errors import DeviceBackupError, DuckypadError
 

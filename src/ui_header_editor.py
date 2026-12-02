@@ -16,10 +16,10 @@ from functools import partial
 from tkinter import Button, Frame, Label, LabelFrame, Misc, Text, Toplevel, font
 from typing import Protocol
 
-import ds_stdlib
 import dsvm_make_bytecode
 import web_links
 from app_config import scale_px
+from dpconfig.adapters import ds_stdlib
 from dpconfig.domain.dp_constants import USER_HEADER_SOURCE_TAG_NO_SPACE
 from dpconfig.domain.duck_objs import dp_global_settings
 from dsvm_common import make_list_of_ds_line_obj_from_str_listing

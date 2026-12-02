@@ -23,8 +23,7 @@ from pathlib import Path
 
 import pytest
 
-import sync_exec
-import sync_scan
+from dpconfig.adapters import sync_exec, sync_scan
 from sync.sync_helpers import (
     BLOCK_RANK,
     CASES,

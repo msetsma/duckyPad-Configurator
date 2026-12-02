@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import hid_op
+from dpconfig.adapters import hid_op
 
 
 @dataclass(frozen=True)

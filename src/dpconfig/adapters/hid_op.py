@@ -9,10 +9,9 @@ from pathlib import Path
 import hid
 import psutil
 
-import hid_transport
-from dpconfig.domain.file_op import DpFileOp
-from hid_common import scan_duckypads
-from hid_transport import (
+from dpconfig.adapters import hid_transport
+from dpconfig.adapters.hid_common import scan_duckypads
+from dpconfig.adapters.hid_transport import (
     HID_COMMAND_CLOSE_FILE,
     HID_COMMAND_CREATE_DIR,
     HID_COMMAND_DELETE_DIR,
@@ -22,6 +21,7 @@ from hid_transport import (
     HID_COMMAND_WRITE_FILE,
     HID_READ_FILE_PATH_SIZE_MAX,
 )
+from dpconfig.domain.file_op import DpFileOp
 
 
 if 'win32' in sys.platform:

@@ -12,7 +12,7 @@ import urllib.request
 import pytest
 import requests
 
-import http_fetch
+from dpconfig.adapters import http_fetch
 from dpconfig.domain.domain_errors import DuckypadError, NetworkError
 from services.conftest import NetworkBlockedError
 from services.fakes import FakeHttpResponse, FakeRequestsResponse, Recorder

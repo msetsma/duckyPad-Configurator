@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-import shared
+from dpconfig.adapters import shared
 
 
 MIB = 1024 * 1024

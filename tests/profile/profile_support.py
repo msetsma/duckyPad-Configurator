@@ -18,7 +18,7 @@ from unittest import mock
 
 from profile_services import service_load, service_save
 
-import ds_stdlib
+from dpconfig.adapters import ds_stdlib
 from dpconfig.domain import duck_objs
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
 from dpconfig.domain.domain_errors import DuckypadError

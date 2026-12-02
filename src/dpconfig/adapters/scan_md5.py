@@ -1,7 +1,8 @@
-import os
 import hashlib
+import os
 
-from device_backup import is_device_backup_name
+from dpconfig.adapters.device_backup import is_device_backup_name
+
 
 def get_md5_str(filepath):
     with open(filepath, "rb") as f:

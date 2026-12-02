@@ -14,11 +14,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import compile_service
-import profile_store
-import profile_transfer
+from dpconfig.adapters import profile_store, profile_transfer
+from dpconfig.adapters.profile_store import SaveHooks, SaveTarget
 from dpconfig.domain import duck_objs
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO
-from profile_store import SaveHooks, SaveTarget
 
 
 __all__ = ['ExportJob', 'service_export', 'service_import', 'service_load', 'service_save']

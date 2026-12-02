@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-import hid_op
 from device.fake_hid import FakeFirmware, FakeHidBus, FakeHidDevice
 from device.goldens import assert_golden
+from dpconfig.adapters import hid_op
 from dpconfig.domain.domain_errors import DeviceReplyError
 from dpconfig.domain.file_op import DpFileOp
 
