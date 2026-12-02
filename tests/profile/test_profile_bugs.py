@@ -10,14 +10,15 @@ from app_state_support import make_session
 from connect_fakes import ConnectRun, FakeGui, make_connect_run, session_of
 from profile_services import service_load, service_save
 from profile_support import TREES, add_blank_key, key_at, load_tree, make_dp_type, make_setting, tree_snapshot
+from save_fakes import GuiStub, make_save_run
 
 from dpconfig.adapters.profile_store import read_user_header, validate_data_objs
 from dpconfig.adapters.sync_scan import get_file_sync_ops
 from dpconfig.domain import duck_objs
-from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO
+from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
 from dpconfig.domain.domain_errors import CompileError, SaveError, ScriptTooLargeError
-from dpconfig.service_layer import connect_flow
-from dpconfig.service_layer.compile_service import compile_all_scripts
+from dpconfig.service_layer import connect_flow, save_flow
+from dpconfig.service_layer.compile_service import MAX_DSB_SIZE_DP20, compile_all_scripts
 from dsvm_common import MAX_BIN_SIZE
 
 
@@ -117,6 +118,58 @@ def test_b38_release_size_limit_boundary() -> None:
         compile_all_scripts([exact], make_setting())
     assert len(key_at(exact, 0).binary_array_on_release or b'') == MAX_BIN_SIZE
     assert str(info.value) == 'Script size too large!\n\nProfile: P\nKey: K1'
+
+
+B121_TEXT = (
+    'Script size too large!\n\nProfile: P\nKey: K1\n\nA duckyPad 2020 runs compiled scripts of at most 57343 bytes.'
+)
+
+
+def _dp20_sized_script(extra: int) -> str:
+    """A script that compiles to ``MAX_DSB_SIZE_DP20 + extra`` bytes."""
+    lines = [f'STRING {i:04d}' + 'x' * 90 for i in range(577)]
+    probe = _profile('P', {0: ('\n'.join([*lines, 'STRING y']), '')})
+    compile_all_scripts([probe], make_setting())
+    pad = MAX_DSB_SIZE_DP20 + extra - _press_len(probe) + 1
+    return '\n'.join([*lines, 'STRING ' + 'y' * pad])
+
+
+@pytest.mark.parametrize('on_release', [False, True], ids=['press', 'release'])
+def test_b121_a_2020_gets_at_most_57343_bytes(*, on_release: bool) -> None:
+    """B121 (fixed): the 2020 firmware reads no byte past 57343; a Pro and an unknown model keep their limit."""
+
+    def profile(extra: int) -> duck_objs.dp_profile:
+        script = _dp20_sized_script(extra)
+        return _profile('P', {0: ('STRING a\n', script) if on_release else (script, '')})
+
+    fits = profile(0)
+    compile_all_scripts([fits], make_setting(), device_type=DP_MODEL_OG_DUCKYPAD)
+    sizes = {len(key_at(fits, 0).binary_array or b''), len(key_at(fits, 0).binary_array_on_release or b'')}
+    assert max(sizes) == MAX_DSB_SIZE_DP20 == 57343
+    too_large = profile(1)
+    for other in (DP_MODEL_DUCKYPAD_PRO, 255, None):
+        compile_all_scripts([too_large], make_setting(), device_type=other)
+    with pytest.raises(ScriptTooLargeError) as info:
+        compile_all_scripts([too_large], make_setting(), device_type=DP_MODEL_OG_DUCKYPAD)
+    assert str(info.value) == B121_TEXT
+
+
+def test_b121_a_key_a_2020_does_not_get_keeps_the_old_limit() -> None:
+    compile_all_scripts(
+        [_profile('P', {3: (_dp20_sized_script(1), '')})], make_setting(), device_type=DP_MODEL_OG_DUCKYPAD
+    )
+
+
+def test_b121_save_passes_the_target_model(tmp_path: Path) -> None:
+    gui = GuiStub()
+    run = make_save_run(tmp_path, gui, make_session(profiles=[_profile('P', {0: (_dp20_sized_script(1), '')})]))
+    device = DuckyPadDevice()
+    device.device_type = device.dp24
+    assert save_flow.save_everything(run.state, run.ports, str(tmp_path / 'pro'), device) is True
+    device.device_type = device.dp20
+    assert save_flow.save_everything(run.state, run.ports, str(tmp_path / 'dp20'), device) is False
+    assert gui.errors == [B121_TEXT]
+    assert not (tmp_path / 'dp20').exists()
 
 
 def test_b5_clearing_release_script_removes_release_dsb(tmp_path: Path) -> None:

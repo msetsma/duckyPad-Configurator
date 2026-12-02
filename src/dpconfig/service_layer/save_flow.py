@@ -112,7 +112,9 @@ def save_everything(state: Session, ports: SavePorts, save_path: str, dp_obj: Du
     ports.status.set(COMPILE_STATUS)
     ports.status.update()
     try:
-        compile_service.compile_all_scripts(state.profiles, state.settings, ports.deps.pump)
+        compile_service.compile_all_scripts(
+            state.profiles, state.settings, ports.deps.pump, device_type=dp_obj.device_type
+        )
     except CompileError as e:
         ports.dialogs.showerror('Error', str(e))
         ports.status.set('Save FAILED!')

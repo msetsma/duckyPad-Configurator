@@ -15,14 +15,17 @@ from typing import Protocol
 
 import dsvm_make_bytecode
 import dsvm_preprocessor
+from dpconfig.domain.device_model import DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.domain_errors import CompileError, ScriptTooLargeError
 from dpconfig.domain.dp_constants import STDLIB_SOURCE_TAG_NO_SPACE, USER_HEADER_SOURCE_TAG_NO_SPACE
 from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
+from dpconfig.domain.key_layout import get_appropriate_key_index
 from dpconfig.domain.script_text import is_blank_script
 from dsvm_common import MAX_BIN_SIZE, compile_result, make_list_of_ds_line_obj_from_str_listing
 
 
 __all__ = [
+    'MAX_DSB_SIZE_DP20',
     'ImportDict',
     'KeyFlags',
     'build_import_dict',
@@ -34,6 +37,9 @@ __all__ = [
 ]
 
 ImportDict = Mapping[str, list[object]]
+# The 2020 firmware refuses a read whose end (address + size) is past EXE_BIN_END_ADDRESS_INCLUSIVE, 0xDFFF
+# (dekuNukem/duckyPad 46dffb33, firmware/evo/Src/ds_vm.c, read_binexe_bytes_safe).
+MAX_DSB_SIZE_DP20 = 0xDFFF
 COMPILE_FAILED_MESSAGE = 'Compile failed'
 RELEASE_TAG = ' (release script)'
 # The compiler reports only the last line walked for these, not the faulty one.
@@ -146,12 +152,11 @@ def compile_key(this_key: dp_key, setting: dp_global_settings, import_dict: Impo
 
 def _compile_or_raise(
     this_profile: dp_profile, this_key: dp_key, setting: dp_global_settings, imports: Callable[[], ImportDict]
-) -> bytes:
+) -> None:
     try:
-        press = compile_key(this_key, setting, imports())
+        compile_key(this_key, setting, imports())
     except Exception as e:
         raise CompileError(f'ERROR on Profile [{this_profile.name}] Key [{this_key.name}]:\n-------\n{e}') from e
-    return press
 
 
 def _is_too_large(press: bytes, release: bytes | None) -> bool:
@@ -159,8 +164,30 @@ def _is_too_large(press: bytes, release: bytes | None) -> bool:
     return len(press) >= MAX_BIN_SIZE or (release is not None and len(release) >= MAX_BIN_SIZE)
 
 
+def _is_too_large_for_dp20(this_key: dp_key, slot: int) -> bool:
+    """B121 (fixed): the key is written to a duckyPad 2020 and one of its files is larger than that firmware reads."""
+    if get_appropriate_key_index(slot + 1, DP_MODEL_OG_DUCKYPAD) is None:
+        return False
+    return any(
+        len(data or b'') > MAX_DSB_SIZE_DP20 for data in (this_key.binary_array, this_key.binary_array_on_release)
+    )
+
+
+def _check_size(this_profile: dp_profile, slot: int, this_key: dp_key, device_type: int | None) -> None:
+    text = f'Script size too large!\n\nProfile: {this_profile.name}\nKey: {this_key.name}'
+    if device_type == DP_MODEL_OG_DUCKYPAD and _is_too_large_for_dp20(this_key, slot):
+        limit = f'A duckyPad 2020 runs compiled scripts of at most {MAX_DSB_SIZE_DP20} bytes.'
+        raise ScriptTooLargeError(f'{text}\n\n{limit}')
+    if _is_too_large(this_key.binary_array or b'', this_key.binary_array_on_release):
+        raise ScriptTooLargeError(text)
+
+
 def compile_all_scripts(
-    profiles: Sequence[dp_profile], setting: dp_global_settings, after_key: Callable[[], object] | None = None
+    profiles: Sequence[dp_profile],
+    setting: dp_global_settings,
+    after_key: Callable[[], object] | None = None,
+    *,
+    device_type: int | None = None,
 ) -> None:
     """Compile every key of every profile, stopping at the first failure.
 
@@ -168,15 +195,14 @@ def compile_all_scripts(
     The user header and stdlib are preprocessed once, when the first key compiles;
     every compile still gets its own deep copy (B2). ``after_key`` runs after each
     compiled key (step 8.2: Save pumps Tk there); its exceptions propagate unchanged.
+    ``device_type`` is the target model: a duckyPad 2020 reads less of a file than a Pro (B121).
     """
     imports = cache(partial(build_import_dict, setting))
     for this_profile in profiles:
-        for this_key in this_profile.keylist:
+        for slot, this_key in enumerate(this_profile.keylist):
             if this_key is None:
                 continue
-            press = _compile_or_raise(this_profile, this_key, setting, imports)
-            if _is_too_large(press, this_key.binary_array_on_release):
-                msg = f'Script size too large!\n\nProfile: {this_profile.name}\nKey: {this_key.name}'
-                raise ScriptTooLargeError(msg)
+            _compile_or_raise(this_profile, this_key, setting, imports)
+            _check_size(this_profile, slot, this_key, device_type)
             if after_key is not None:
                 after_key()
