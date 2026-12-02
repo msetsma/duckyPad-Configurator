@@ -10,7 +10,7 @@ goes to one ordered log, so a test sees the order of reads, dialogs and draws.
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from ui_ports import ScriptEditorPorts
+from dpconfig.service_layer.ui_ports import ScriptEditorPorts
 
 
 __all__ = ['FakeProfiles', 'FakeScriptView', 'ScriptEditorRun', 'make_script_editor_run']

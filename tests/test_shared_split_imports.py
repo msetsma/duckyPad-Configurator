@@ -15,7 +15,7 @@ from import_scan import imported_modules
 from src_paths import SRC, app_modules, module_name, module_path
 
 
-SHARED_IMPORTERS = frozenset({'duckypad_config', 'file_sync', 'profile_store', 'profile_transfer'})
+SHARED_IMPORTERS = frozenset({'duckypad_config', 'profile_store', 'profile_transfer'})
 APP_BOOTSTRAP_IMPORTERS = frozenset({'duckypad_config'})
 WEB_LINKS_IMPORTERS = frozenset({'duckypad_config', 'ui_header_editor'})
 SIDE_EFFECT_FREE = (

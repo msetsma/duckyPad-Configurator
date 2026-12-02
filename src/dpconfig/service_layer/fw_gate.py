@@ -12,7 +12,7 @@ from collections.abc import Callable
 import ui_text
 from dpconfig.domain import fw_window
 from dpconfig.domain.fw_window import FwStatus
-from ui_ports import DeviceInfo, FwGatePorts, UpdateLabelView
+from dpconfig.service_layer.ui_ports import DeviceInfo, FwGatePorts, UpdateLabelView
 
 
 __all__ = ['dpp_is_fw_compatible', 'fw_update_click', 'is_dp_fw_valid', 'print_fw_update_label', 'show_update_label']

@@ -23,7 +23,7 @@ import key_grid_flow
 from app_state import AppState, DragState
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_key, dp_profile
-from ui_ports import ProfileLook, SlotBox
+from dpconfig.service_layer.ui_ports import ProfileLook, SlotBox
 
 
 SRC_DIR = Path(__file__).resolve().parents[2] / 'src'

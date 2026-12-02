@@ -20,7 +20,7 @@ from compiler.compiler_harness import (
     save_compile_one,
 )
 
-import compile_service
+from dpconfig.service_layer import compile_service
 
 
 GOLDENS_DIR = COMPILER_FIXTURES / 'save_path'

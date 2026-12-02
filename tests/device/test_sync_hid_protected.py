@@ -8,10 +8,10 @@ the planner's device tree, as in the GUI.
 
 from pathlib import Path
 
-import file_sync
 from device.fake_hid import OP_DELETE_DIR, OP_DELETE_FILE, FakeFirmware, FakeHidBus, FakeSdCard
 from device.goldens import assert_golden, normalize_path_packets, split_transactions
 from device.test_sync_hid import write_tree
+from dpconfig.service_layer import file_sync
 
 
 DEVICE_TREE = {

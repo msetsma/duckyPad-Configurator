@@ -12,7 +12,7 @@ areas (``grid.slot_boxes`` measures lazily and logs ``grid.measure(<slot>)``).
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 
-from ui_ports import KeyGridPorts, KeyNameLimit, ProfileLook, SlotBox
+from dpconfig.service_layer.ui_ports import KeyGridPorts, KeyNameLimit, ProfileLook, SlotBox
 
 
 __all__ = [

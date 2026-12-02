@@ -37,6 +37,7 @@ from tkinter import DISABLED, NORMAL, Button, Checkbutton, IntVar, Label, LabelF
 from typing import Any
 
 from app_config import scale_px
+from dpconfig.service_layer.ui_ports import KeyNameLimit, ProfileLook, SlotBox
 from ui_dashboard import Dashboard
 from ui_key_config import KEY_NAME_LIMIT_DP20, KEY_NAME_LIMIT_LANDSCAPE, KEY_NAME_LIMIT_PORTRAIT, KeyConfig
 from ui_layout import (
@@ -48,7 +49,6 @@ from ui_layout import (
     portrait_placements,
     rotary_rows,
 )
-from ui_ports import KeyNameLimit, ProfileLook, SlotBox
 from ui_profiles import Profiles, Toggle, TransferButtons
 from ui_script_editor import TkScriptEditorView
 from ui_theme import Theme

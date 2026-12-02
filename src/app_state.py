@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings, dp_profile
 from dpconfig.domain.profile_codec import Rgb
-from load_notice import SkippedOnLoad
+from dpconfig.service_layer.load_notice import SkippedOnLoad
 
 
 __all__ = ['INITIAL_LAST_RGB', 'AppState', 'DragState', 'EditorState', 'Notices', 'has_selected_key']

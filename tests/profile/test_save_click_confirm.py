@@ -15,18 +15,15 @@ import pytest
 from app_state_support import make_app_state
 from save_fakes import RecordingGui, SaveRun, make_save_run
 
-import file_sync
-import load_notice
-import profile_delete_confirm
-import save_flow
 from app_state import AppState
 from dpconfig.adapters import device_backup
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.domain_errors import DeviceReplyError, SyncDeleteError
 from dpconfig.domain.sync_plan import SyncPlan
-from profile_delete_confirm import ProfileChanges
-from save_flow import SaveSteps
-from ui_ports import SavePorts
+from dpconfig.service_layer import file_sync, load_notice, profile_delete_confirm, save_flow
+from dpconfig.service_layer.profile_delete_confirm import ProfileChanges
+from dpconfig.service_layer.save_flow import SaveSteps
+from dpconfig.service_layer.ui_ports import SavePorts
 
 
 KEY = b'STRING hi\n'

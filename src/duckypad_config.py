@@ -12,14 +12,9 @@ from typing import Any, cast
 import darkdetect
 
 import app_bootstrap
-import connect_flow
-import file_sync
-import fw_gate
 import key_config_flow
 import key_grid_flow
-import load_notice
 import profile_list_flow
-import save_flow
 import script_editor_flow
 import ui_app
 import ui_dashboard
@@ -39,6 +34,7 @@ from dpconfig.adapters.progress_report import ui_print
 from dpconfig.adapters.shared import (
     app_save_path,
     backup_path,
+    delete_path,
     ensure_dir,
     ext_lib_path,
     hid_dump_path,
@@ -47,9 +43,8 @@ from dpconfig.adapters.shared import (
 )
 from dpconfig.domain import duck_objs
 from dpconfig.domain.device_model import DuckyPadDevice
-from ui_dashboard import TkStatusLine, TkUpdateLabel
-from ui_key_grid import TkGridView
-from ui_ports import (
+from dpconfig.service_layer import connect_flow, file_sync, fw_gate, load_notice, save_flow
+from dpconfig.service_layer.ui_ports import (
     ConnectDeps,
     ConnectPorts,
     DeviceInfo,
@@ -61,6 +56,8 @@ from ui_ports import (
     SavePorts,
     ScriptEditorPorts,
 )
+from ui_dashboard import TkStatusLine, TkUpdateLabel
+from ui_key_grid import TkGridView
 from ui_theme import Theme
 from web_links import (
     app_update_click,
@@ -427,7 +424,7 @@ def save_ports() -> SavePorts:
             sw_reset=hid_op.duckypad_hid_sw_reset,
             plan_sync=file_sync.plan_sync,
             apply_sync=file_sync.apply_sync,
-            refresh_hid_mirror=file_sync.refresh_hid_mirror,
+            refresh_hid_mirror=partial(file_sync.refresh_hid_mirror, delete_path=delete_path),
             progress=show_device_progress,
             sleep=time.sleep,
             now=datetime.now,

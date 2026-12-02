@@ -10,10 +10,10 @@ from pathlib import Path
 
 from profile_support import TREES
 
-import connect_flow
 from app_state import AppState
-from load_notice import SkippedOnLoad
-from ui_ports import ConnectDeps, ConnectPorts
+from dpconfig.service_layer import connect_flow
+from dpconfig.service_layer.load_notice import SkippedOnLoad
+from dpconfig.service_layer.ui_ports import ConnectDeps, ConnectPorts
 
 
 __all__ = ['GRID_ERRORS', 'OLD_DISPLAY', 'ConnectRun', 'FakeGui', 'app_state_of', 'make_connect_run', 'skipped_global']

@@ -16,7 +16,7 @@ This folder documents how the duckyPad Configurator works. The audit was first w
 | [build-and-release.md](build-and-release.md) | Running from source with uv and Python 3.13, dependencies, PyInstaller builds, versioning, update checks, repo scripts, git history |
 | [tech-debt.md](tech-debt.md) | Ranked bugs and risks (B1..B100) with citations, refactor seams, suggested safe refactor order, test gap, deferred features |
 | [step7-ui-split-plan.md](step7-ui-split-plan.md) | Step 7 (UI split): end-state modules, PR-sized slices 7.1..7.12, slice specs, owner decisions, review corrections. Finished through 7.11; from 7.12, B12 (rest) and B69 are done, while B41, B42 with B52, B43, the rest of B46 and B67 stay open as bugs. Ready to archive. |
-| [step-l-layered-layout-plan.md](step-l-layered-layout-plan.md) | Step L (after step 7, before step 8): move `src/` into a domain / adapters / service_layer / entrypoints package; blockers, slices L0..L6, open questions. L0, L1a, L1b, L1c, L1d, L2 (the `dpconfig.domain` package) and L3 (the `dpconfig.adapters` package) are done. |
+| [step-l-layered-layout-plan.md](step-l-layered-layout-plan.md) | Step L (after step 7, before step 8): move `src/` into a domain / adapters / service_layer / entrypoints package; blockers, slices L0..L6, open questions. L0, L1a, L1b, L1c, L1d, L2 (the `dpconfig.domain` package), L3 (the `dpconfig.adapters` package) and L4a (the `dpconfig.service_layer` package) are done. |
 | [../tests/README.md](../tests/README.md) | Test suites, golden files, regeneration rules, hardware and local-only tests |
 
 ## System overview
@@ -40,7 +40,7 @@ flowchart LR
         COMP["DSVM compiler<br/>dsvm_preprocessor, dsvm_ds2py, ast.parse,<br/>dsvm_optimizer (AST), dsvm_myast walk,<br/>dsvm_optimizer (asm), dsvm_make_bytecode"]
         STD["stdlib + user header<br/>dpconfig/adapters/ds_stdlib.py (GitHub fetch, 12 h cache)<br/>user_header.txt"]
         BK["Backup tree<br/>app-data dir (Windows: APPDATA/dekuNukem/duckypad_config)<br/>profile_backups/duckyPad*_backup_TS/"]
-        DIFF["Diff + sync planner<br/>dpconfig/adapters/sync_scan.py (tree reads, MD5),<br/>dpconfig/domain/sync_plan.py (pure planner, whitelist),<br/>dpconfig/adapters/sync_exec.py, file_sync.py"]
+        DIFF["Diff + sync planner<br/>dpconfig/adapters/sync_scan.py (tree reads, MD5),<br/>dpconfig/domain/sync_plan.py (pure planner, whitelist),<br/>dpconfig/adapters/sync_exec.py,<br/>dpconfig/service_layer/file_sync.py"]
         HID["HID layer<br/>dpconfig/adapters/: hid_common.py,<br/>hid_transport.py, hid_op.py, dp20_dumpsd.py"]
         UPD["Update checks<br/>dpconfig/adapters/check_update.py (GitHub API),<br/>dpconfig/domain/version_order.py (version keys)"]
     end

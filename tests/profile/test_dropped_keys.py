@@ -11,14 +11,13 @@ import pytest
 from app_state_support import make_app_state
 from save_fakes import RecordingGui, make_save_run
 
-import dropped_keys
-import save_flow
 from app_state import AppState
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_key, dp_profile
-from dropped_keys import DroppedKey
-from save_flow import SaveSteps
-from ui_ports import SavePorts
+from dpconfig.service_layer import dropped_keys, save_flow
+from dpconfig.service_layer.dropped_keys import DroppedKey
+from dpconfig.service_layer.save_flow import SaveSteps
+from dpconfig.service_layer.ui_ports import SavePorts
 
 
 KEPT = (1, 5)

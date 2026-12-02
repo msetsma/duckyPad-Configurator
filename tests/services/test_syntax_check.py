@@ -3,8 +3,8 @@
 import pytest
 from compiler.compiler_harness import check_syntax_compile
 
+from dpconfig.service_layer.syntax_check import OK_TEXT, SyntaxReport, syntax_report
 from dsvm_common import compile_result
-from syntax_check import OK_TEXT, SyntaxReport, syntax_report
 
 
 BUTTON = 'Edit Header'

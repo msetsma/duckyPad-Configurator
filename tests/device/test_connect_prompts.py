@@ -6,7 +6,7 @@ did nothing. Every platform now gets a message.
 
 import pytest
 
-import connect_prompts
+from dpconfig.service_layer import connect_prompts
 
 
 @pytest.mark.parametrize('platform', ['darwin', 'linux', 'win32', 'cygwin', 'freebsd14'])

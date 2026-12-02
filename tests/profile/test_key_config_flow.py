@@ -19,7 +19,7 @@ from key_config_fakes import FakeKeyConfigView, make_key_config_run
 import key_config_flow
 from app_state import INITIAL_LAST_RGB, AppState
 from dpconfig.domain.duck_objs import dp_key, dp_profile
-from ui_ports import KeyConfigPorts
+from dpconfig.service_layer.ui_ports import KeyConfigPorts
 from ui_text import clean_key_name_2lines
 
 

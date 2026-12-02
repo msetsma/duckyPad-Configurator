@@ -24,10 +24,9 @@ from app_state_support import make_app_state
 from connect_fakes import OLD_DISPLAY, ConnectRun, FakeGui, app_state_of, make_connect_run, skipped_global
 from profile_support import TREES, load_tree, make_setting, model_snapshot
 
-import connect_flow
-import connect_state
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
 from dpconfig.domain.domain_errors import DeviceTimeoutError
+from dpconfig.service_layer import connect_flow, connect_state
 
 
 LOCAL_DIR = 2
