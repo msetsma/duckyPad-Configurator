@@ -7,7 +7,8 @@ the GUI's ``save_click``, ``import_profile_click`` and ``export_profile_click``
 build the ports per click.
 
 Save's order (B4 and the data-loss guardrails): refuse a target with a linked
-profile folder (B108) or more profiles than the model loads (B103), ask before it leaves out keys
+profile folder (B108), more profiles than the model loads (B103) or a profile
+name too long to load (B105), ask before it leaves out keys
 a duckyPad 2020 has no slot for (B69; No cancels), write the new backup, show the
 once-per-load notice, remount a gone Pro drive and use its path (B18 fixed;
 a gone target cancels Save), plan the sync, ask before it deletes profiles,
@@ -37,9 +38,9 @@ from dpconfig.domain.domain_errors import (
     SaveError,
     SyncDeleteError,
 )
-from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT_DP20
+from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT_DP20, MAX_PROFILE_NAME_LEN
 from dpconfig.domain.profile_limit import max_profile_count
-from dpconfig.domain.profile_names import is_name_taken
+from dpconfig.domain.profile_names import find_long_names, is_name_taken
 from dpconfig.domain.sync_plan import SyncPlan
 from dpconfig.service_layer import compile_service, dropped_keys, load_notice, profile_delete_confirm, stale_key_files
 from dpconfig.service_layer.session import Session
@@ -61,10 +62,12 @@ __all__ = [
     'confirm_dropped_keys',
     'confirm_profile_deletes',
     'has_linked_profiles',
+    'has_long_names',
     'has_too_many_profiles',
     'import_full_text',
     'import_profile',
     'linked_profiles_text',
+    'long_names_text',
     'make_backup_dir_name',
     'make_save_hooks',
     'save_click',
@@ -215,6 +218,27 @@ def has_too_many_profiles(state: Session, ports: SavePorts) -> bool:
     return True
 
 
+def long_names_text(names: Sequence[str]) -> str:
+    """B105: why Save refuses the too long profile ``names``."""
+    listed = '\n'.join(profile_delete_confirm.listed_names(names))
+    return (
+        f'A duckyPad does not load a profile whose name is longer than {MAX_PROFILE_NAME_LEN} characters '
+        f'(an accented letter counts as 2 or more):\n{listed}\n\n'
+        'Nothing was written. Your edits are kept.\n\n'
+        f'Rename {"it" if len(names) == 1 else "them"}, then Save again.'
+    )
+
+
+def has_long_names(state: Session, ports: SavePorts) -> bool:
+    """B105: True (after a dialog) when Save must stop: no duckyPad loads a profile with so long a name."""
+    names = find_long_names([str(profile.name) for profile in state.profiles])
+    if not names:
+        return False
+    ports.dialogs.showerror('Error', long_names_text(names))
+    ports.status.set('Save cancelled')
+    return True
+
+
 def confirm_dropped_keys(state: Session, ports: SavePorts) -> bool:
     """B69: ask before Save leaves out keys the target model has no slot for; False cancels Save."""
     dropped = dropped_keys.find_dropped(state.profiles, state.device.device_type)
@@ -326,7 +350,7 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
 
 def save_click(state: Session, ports: SavePorts, steps: SaveSteps = DEFAULT_STEPS) -> None:
     """Save: write a new backup of the model, then make the target equal to it (see the module docstring)."""
-    if has_linked_profiles(state, ports) or has_too_many_profiles(state, ports):
+    if has_linked_profiles(state, ports) or has_too_many_profiles(state, ports) or has_long_names(state, ports):
         return
     if not confirm_dropped_keys(state, ports):
         return

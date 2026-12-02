@@ -120,7 +120,7 @@ The UI's slot list (`ui_key_grid.KeyGrid.slots`, built by `ui_key_grid.join_key_
 ├── profile_info.txt           profile order, one "<n> <name>" per line (n written 1-based)
 ├── user_header.txt            optional user header duckyScript (deleted on save if empty)
 ├── keymaps/                   keyboard layouts (dpkm_<Layout>.txt, UNCERTAIN: inferred from the sync whitelist); owned by the device, never synced
-├── profile_<name>/            one per profile, name <= 16 chars
+├── profile_<name>/            one per profile, name <= 15 chars (B105)
 │   ├── config.txt             labels, flags, colours (section 4)
 │   ├── key<N>.txt             on-press source, N = 1-based slot in the TARGET device's numbering
 │   ├── key<N>.dsb             compiled on-press bytecode (always written, even for an empty script)
@@ -152,7 +152,7 @@ The UI's slot list (`ui_key_grid.KeyGrid.slots`, built by `ui_key_grid.join_key_
 
 - **With `profile_info.txt`** (`profile_reader.read_profile_order_file`, then `profile_reader._build_profile_with_pfinfo_txt`; the line rule is `profile_codec._parse_profile_order_line`):
   - Each line `"<int> <name>"`. A line that has no name after the number, or whose first word is not an integer, is skipped.
-  - Lines with `n > MAX_PROFILE_COUNT (64)` are skipped. Save writes `index+1` (1..64) (`profile_store._write_profile_info`), so all 64 profiles reload (B3, fixed in step 2; it used to skip `n >= 64` and drop the 64th, `duck_objs.py:152` at `e8d5d58`). There is no lower bound: a number of 0 or below is accepted and only sorts the profile first.
+  - Lines with `n > MAX_PROFILE_COUNT (64)` are skipped. Save writes `index+1` (1..63 on a Pro since B106, 1..31 on a 2020; 1..64 before) (`profile_store._write_profile_info`), so all 64 profiles reload (B3, fixed in step 2; it used to skip `n >= 64` and drop the 64th, `duck_objs.py:152` at `e8d5d58`). There is no lower bound: a number of 0 or below is accepted and only sorts the profile first.
   - Stored in a dict keyed by name (duplicates collapse, last number wins), sorted by number.
   - Folder `profile_<name>` must exist; folders not listed are ignored (B4: the load report lists them and the sync keeps them). Skipped lines are listed as lost lines (`profile_reader.read_profile_order_skips`).
 - **If `profile_info.txt` is a folder** (B65, fixed in the bug sweep): `build_profile` raises `domain_errors.ProfileLoadError`; the load fails with an error dialog and loads nothing, and Connect puts the previous target back (B6). It used to fall back to legacy discovery, and the next Save tried to write a `profile_info.txt` file where the folder is.
@@ -236,8 +236,8 @@ In memory everything uses the Pro layout. A 2020's 3 columns map onto Pro column
 
 | Limit | Value | Where |
 |---|---|---|
-| `MAX_PROFILE_COUNT`, `MAX_PROFILE_COUNT_DP20` | 64 (all 64 survive a round trip since the B3 fix, see §3.1), or 31 on a 2020 target (B103; `profile_limit.max_profile_count(device_type)`; Save refuses more). Checked by New and Duplicate (`profile_list_flow.add_profile`, `duplicate_selected`: they do nothing when the list is full) and by Import (`save_flow.import_profile`: an error dialog before the file dialog). Before step 7.12 only New checked it (`duckypad_config.py:792` at `e8d5d58`) | `dp_constants`, `profile_limit` |
-| Profile name length | 16 (`clean_input(answer, MAX_PROFILE_NAME_LEN)` in New, Duplicate and Rename) | `dp_constants.MAX_PROFILE_NAME_LEN`; `profile_list_flow` (was `duckypad_config.py:805`, 840, 859 at `e8d5d58`) |
+| `MAX_PROFILE_COUNT_PRO`, `MAX_PROFILE_COUNT_DP20`, `MAX_PROFILE_COUNT` | 63 (B106), or 31 on a 2020 target (B103; `profile_limit.max_profile_count(device_type)`; Save refuses more). The loader still reads up to `MAX_PROFILE_COUNT` (64), so a 64th profile an older version saved is loaded (B3, see §3.1). Checked by New and Duplicate (`profile_list_flow.add_profile`, `duplicate_selected`: they do nothing when the list is full) and by Import (`save_flow.import_profile`: an error dialog before the file dialog). Before step 7.12 only New checked it (`duckypad_config.py:792` at `e8d5d58`) | `dp_constants`, `profile_limit` |
+| Profile name length | 15 UTF-8 bytes, because neither firmware loads a longer name (B105; 16 before). `clean_input(answer, MAX_PROFILE_NAME_LEN)` cuts it in New, Duplicate and Rename, and Save refuses a longer loaded or imported name (`save_flow.has_long_names`) | `dp_constants.MAX_PROFILE_NAME_LEN`; `profile_list_flow` (was `duckypad_config.py:805`, 840, 859 at `e8d5d58`) |
 | Profile name chars | printable ASCII 32-126, minus `< > : " / \ \| ? *`; space runs collapsed; result stripped | `profile_store.clean_input` (was `duckypad_config.py:780-788` at `e8d5d58`) |
 | Key label | 2 lines x 7 chars, printable ASCII; line 1 must be non-empty | `dp_constants.KEY_NAME_MAX_CHAR_PER_LINE`, `ui_text.clean_key_name_2lines`, `key_config_flow.rename_key` (was `get_clean_key_name_2lines` 1677-1689 and `key_rename_click` 1691-1708 at `e8d5d58`) |
 | `.dsb` size | `MAX_BIN_SIZE = 0xEFFF - 512 - 16 = 60911` bytes | `dsvm_common.MAX_BIN_SIZE`; Save rejects `>=` (`compile_service._is_too_large`; was `duckypad_config.py:907` at `e8d5d58`), the compiler rejects `>` (`dsvm_make_bytecode`, after the bytecode is assembled) |
@@ -245,13 +245,13 @@ In memory everything uses the Pro layout. A 2020's 3 columns map onto Pro column
 
 History: at `e8d5d58` the zip limits were at `shared.py:225-258`, and the comment on `MAX_TOTAL_UNCOMPRESSED_SIZE` said "50 MB" for a 10 MB value. Commit #47 removed that stale comment.
 
-Duplicate profile names: names differing only by case, or by trailing dots or spaces, name one folder on FAT/NTFS. Since the B12 fix, Rename rejects such a clash (`profile_names.is_name_taken`) and Save (`profile_store.write_profile_tree`) refuses a model that holds one before it writes anything. Since step 7.12 New, Duplicate (`profile_list_flow.add_profile`, `duplicate_selected`) and Import (`save_flow.import_profile`) refuse a clash too (they did not at `duckypad_config.py:807`, 841, 1937 at `e8d5d58`), and Duplicate and Import respect `MAX_PROFILE_COUNT` like New.
+Duplicate profile names: names differing only by case, or by trailing dots or spaces, name one folder on FAT/NTFS. Since the B12 fix, Rename rejects such a clash (`profile_names.is_name_taken`) and Save (`profile_store.write_profile_tree`) refuses a model that holds one before it writes anything. Since step 7.12 New, Duplicate (`profile_list_flow.add_profile`, `duplicate_selected`) and Import (`save_flow.import_profile`) refuse a clash too (they did not at `duckypad_config.py:807`, 841, 1937 at `e8d5d58`), and Duplicate and Import respect the profile limit like New.
 
 ## 7. Diff and sync model
 
 Save never edits the device directly. It writes a complete new tree into a fresh backup folder, then makes the device tree match it. The steps in `save_flow.save_click` and `save_flow._sync_to_target` (was `save_click`, `duckypad_config.py:1029-1051` at `e8d5d58`):
 
-1. `save_flow.has_linked_profiles` stops Save when a profile folder is a symlink or junction (B108), `save_flow.has_too_many_profiles` when the model does not load that many (B103); then `save_flow.confirm_dropped_keys` (B69: Yes/No before keys a 2020 has no slot for are left out).
+1. `save_flow.has_linked_profiles` stops Save when a profile folder is a symlink or junction (B108), `save_flow.has_too_many_profiles` when the model does not load that many (B103), `save_flow.has_long_names` when a profile name is too long to load (B105); then `save_flow.confirm_dropped_keys` (B69: Yes/No before keys a 2020 has no slot for are left out).
 2. `save_flow.save_everything` writes the backup tree; `save_flow.show_skipped_notice_once` then shows the once-per-load notice of what the load skipped (B4).
 3. `save_flow._ready_target` checks that the target folder is still there (B18).
 4. `file_sync.plan_sync` plans the ops (`sync_scan.get_file_sync_ops`) and returns a frozen `sync_plan.SyncPlan`; nothing is written.

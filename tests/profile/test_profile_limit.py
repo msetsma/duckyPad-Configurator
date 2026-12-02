@@ -1,7 +1,8 @@
 """B103 (fixed): a duckyPad 2020 loads profile numbers 1 to 31 only, so the app stops there on a 2020 target.
 
 New and Duplicate do nothing at the limit, Import shows an error before its file dialog, and Save refuses a model
-with more profiles before it writes anything. A Pro and an unknown model keep the limit of 64.
+with more profiles before it writes anything. B106 (fixed): a Pro loads numbers 1 to 63 only, so a Pro and an
+unknown model stop at 63. The loader still reads number 64 (B3), so a profile saved there is not lost.
 """
 
 from collections.abc import Callable
@@ -13,7 +14,7 @@ from profile_list_fakes import FakeProfileDialogs, FakeProfileView, make_profile
 from save_fakes import GuiStub, make_save_run
 
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
-from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT, MAX_PROFILE_COUNT_DP20
+from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT_DP20, MAX_PROFILE_COUNT_PRO
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.profile_limit import max_profile_count
 from dpconfig.entrypoints.tk import profile_list_flow
@@ -47,7 +48,7 @@ def _device(device_type: int, connection: str = 'local_dir') -> DuckyPadDevice:
 
 
 @pytest.mark.parametrize(
-    ('device_type', 'limit'), [(DP_MODEL_OG_DUCKYPAD, 31), (DP_MODEL_DUCKYPAD_PRO, 64), (UNKNOWN_MODEL, 64)]
+    ('device_type', 'limit'), [(DP_MODEL_OG_DUCKYPAD, 31), (DP_MODEL_DUCKYPAD_PRO, 63), (UNKNOWN_MODEL, 63)]
 )
 def test_limit_per_model(device_type: int, limit: int) -> None:
     assert max_profile_count(device_type) == limit
@@ -110,9 +111,22 @@ def test_save_refuses_32_profiles_on_a_2020_before_any_write(tmp_path: Path, con
     assert len(state.profiles) == 32
 
 
+@pytest.mark.parametrize('device_type', [DP_MODEL_DUCKYPAD_PRO, UNKNOWN_MODEL], ids=['pro', 'unknown'])
+def test_b106_save_refuses_a_64th_profile(tmp_path: Path, device_type: int) -> None:
+    target = tmp_path / 'target'
+    target.mkdir()
+    gui = GuiStub()
+    state = make_session(device=_device(device_type), profiles=_profiles(64), root_path=str(target))
+    make_save_run(tmp_path, gui, state).save_click()
+    assert gui.errors == [save_flow.too_many_profiles_text(64, MAX_PROFILE_COUNT_PRO)]
+    assert gui.events == ['Save cancelled']
+    assert list(target.iterdir()) == []
+    assert not (tmp_path / 'backups').exists()
+
+
 @pytest.mark.parametrize(
     ('device_type', 'count'),
-    [(DP_MODEL_OG_DUCKYPAD, MAX_PROFILE_COUNT_DP20), (DP_MODEL_DUCKYPAD_PRO, 32), (DP_MODEL_DUCKYPAD_PRO, 64)],
+    [(DP_MODEL_OG_DUCKYPAD, MAX_PROFILE_COUNT_DP20), (DP_MODEL_DUCKYPAD_PRO, 32), (DP_MODEL_DUCKYPAD_PRO, 63)],
 )
 def test_save_at_the_limit_writes_every_profile(tmp_path: Path, device_type: int, count: int) -> None:
     target = tmp_path / 'target'
@@ -127,6 +141,6 @@ def test_save_at_the_limit_writes_every_profile(tmp_path: Path, device_type: int
 
 def test_texts_count_the_profiles_to_remove() -> None:
     assert 'Remove 9 profiles,' in save_flow.too_many_profiles_text(40, MAX_PROFILE_COUNT_DP20)
-    assert save_flow.import_full_text(MAX_PROFILE_COUNT) == (
-        'A duckyPad holds at most 64 profiles.\n\nRemove one, then import again.'
+    assert save_flow.import_full_text(MAX_PROFILE_COUNT_PRO) == (
+        'A duckyPad holds at most 63 profiles.\n\nRemove one, then import again.'
     )

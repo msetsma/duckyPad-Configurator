@@ -1,4 +1,4 @@
-"""Profile name clashes, without Tk (B12).
+"""Profile name rules, without Tk: clashes (B12) and length (B105).
 
 Each profile is saved to the folder ``profile_<name>``. The duckyPad's SD card
 (FAT) and the default Windows and macOS file systems ignore letter case, so two
@@ -11,13 +11,15 @@ fits on the card.
 ``is_name_taken`` is the check for one new or changed name (Rename now; New
 and Duplicate in ``profile_list_flow``, Import in ``save_flow`` (step 7.12)). ``find_name_clashes``
 and ``clash_text`` let Save refuse a model with clashing names before it
-writes anything.
+writes anything. ``find_long_names`` does the same for names too long to load.
 """
 
 from collections.abc import Sequence
 
+from dpconfig.domain.dp_constants import MAX_PROFILE_NAME_LEN
 
-__all__ = ['clash_text', 'find_name_clashes', 'is_name_taken', 'name_key']
+
+__all__ = ['clash_text', 'find_long_names', 'find_name_clashes', 'is_name_taken', 'name_key']
 
 
 def name_key(name: str) -> str:
@@ -47,6 +49,11 @@ def find_name_clashes(names: Sequence[str]) -> tuple[tuple[str, ...], ...]:
         tuple(name for name, key in zip(names, keys, strict=True) if key == first) for first in dict.fromkeys(keys)
     )
     return tuple(group for group in groups if len(group) > 1)
+
+
+def find_long_names(names: Sequence[str]) -> tuple[str, ...]:
+    """The ``names`` no duckyPad loads: more than ``MAX_PROFILE_NAME_LEN`` UTF-8 bytes (B105)."""
+    return tuple(name for name in names if len(name.encode('utf-8', 'surrogatepass')) > MAX_PROFILE_NAME_LEN)
 
 
 def clash_text(clashes: Sequence[Sequence[str]]) -> str:
