@@ -7,7 +7,7 @@ its normal save path, Pro layout) and then zips the selected profile folders.
 from collections.abc import Sequence
 from pathlib import Path
 
-import duck_objs
+import profile_reader
 from domain_errors import ProfileImportError
 from duck_objs import dp_profile
 from shared import get_profile_dir, unzip_to_own_directory, zip_directory
@@ -35,7 +35,7 @@ def import_profile_zip(zip_path: str, temp_dir_path: str) -> dp_profile:
     except Exception as e:
         # B97
         raise ProfileImportError(f'Import Failed:\n\n{e!s}') from e
-    this_profile = duck_objs.import_profile_single(profile_dir)
+    this_profile = profile_reader.import_profile_single(profile_dir)
     if this_profile.name is None:
         raise ProfileImportError('Invalid Profile')
     return this_profile

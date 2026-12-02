@@ -24,7 +24,7 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
 
-import duck_objs
+import profile_reader
 from dp_constants import MAX_KEY_COUNT, profile_info_dot_txt, user_header_dot_txt
 from duck_objs import dp_profile
 from key_layout import DP20_TO_DP24_LOOKUP_0IDX
@@ -164,13 +164,13 @@ def _profile_info_lost_lines(root: Path) -> list[LostLine]:
     path = root / profile_info_dot_txt
     if not path.is_file():
         return []
-    return [LostLine(profile_info_dot_txt, n, text) for n, text in duck_objs.read_profile_order_skips(str(path))]
+    return [LostLine(profile_info_dot_txt, n, text) for n, text in profile_reader.read_profile_order_skips(str(path))]
 
 
 def scan_load(root_path: str, profiles: Sequence[dp_profile], *, is_dir_for_dp24: bool) -> LoadReport:
     """Compare the tree at ``root_path`` with the ``profiles`` loaded from it.
 
-    ``profiles`` must be fresh from ``duck_objs.build_profile`` (before the
+    ``profiles`` must be fresh from ``profile_reader.build_profile`` (before the
     2020 -> Pro key conversion): ``path`` is the folder each was read from and
     the key list uses the slot numbers on disk.
     """

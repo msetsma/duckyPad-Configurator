@@ -22,6 +22,7 @@ from profile_support import (
 
 import duck_objs
 import key_layout
+import profile_reader
 import profile_store
 
 
@@ -44,13 +45,13 @@ def test_profile_number_above_max_is_skipped(tmp_path: Path) -> None:
     """B3 fixed: only numbers above MAX_PROFILE_COUNT (64) are skipped."""
     order_file = tmp_path / 'profile_info.txt'
     order_file.write_bytes(b'63 A\n64 B\n65 C\n')
-    assert duck_objs.read_profile_order_file(str(order_file)) == [(63, 'A'), (64, 'B')]
+    assert profile_reader.read_profile_order_file(str(order_file)) == [(63, 'A'), (64, 'B')]
 
 
 def test_read_profile_order_file_quirks() -> None:
     """Unparsable lines skipped, n > 64 skipped, duplicates keep the last number, negatives sort first."""
     with locale_encoding(LOCALES['utf8']):
-        order = duck_objs.read_profile_order_file(str(TREES / 'malformed_config' / 'profile_info.txt'))
+        order = profile_reader.read_profile_order_file(str(TREES / 'malformed_config' / 'profile_info.txt'))
     assert order == [
         (-1, 'Negative'),
         (0, 'Spacing'),
@@ -74,7 +75,7 @@ def _by_name(tree: str) -> dict[str, duck_objs.dp_profile]:
 
 
 def test_malformed_config_abandons_rest_of_file() -> None:
-    """B4: the first bad line ends read_config; later keys are lost and their files ignored."""
+    """B4: the first bad line ends the config.txt read; later keys are lost and their files ignored."""
     profiles = _by_name('malformed_config')
     assert 'Unlisted' not in profiles
     assert 'Ghost' not in profiles
@@ -118,12 +119,12 @@ def test_legacy_bare_profile_dir_is_skipped() -> None:
 @pytest.mark.parametrize('name', ['profile', 'profile1x_Bad', 'profile_NoNumber', 'profile1', 'Profile1_Case'])
 def test_legacy_number_rejects_odd_folder_names(name: str) -> None:
     """B34 fixed: folder names the legacy loader cannot number are skipped."""
-    assert duck_objs._legacy_profile_number(name) is None
+    assert profile_reader._legacy_profile_number(name) is None
 
 
 @pytest.mark.parametrize(('name', 'number'), [('profile1_A', 1), ('profile10_B_C', 10), ('profile2 _Spaced', 2)])
 def test_legacy_number_keeps_accepted_names(name: str, number: int) -> None:
-    assert duck_objs._legacy_profile_number(name) == number
+    assert profile_reader._legacy_profile_number(name) == number
 
 
 def test_key_index_is_slot_number_after_load() -> None:
@@ -149,8 +150,7 @@ def test_dp20_conversion_drops_unmappable_keys() -> None:
 
 
 def test_load_from_non_profile_folder_leaves_name_none() -> None:
-    profile = duck_objs.dp_profile()
-    profile.load_from_path(str(TREES / 'pro_typical' / 'keymaps'))
+    profile = profile_reader.load_profile(str(TREES / 'pro_typical' / 'keymaps'))
     assert (profile.name, profile.path) == (None, None)
 
 

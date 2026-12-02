@@ -17,8 +17,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import IO
 
-import duck_objs
 import load_report
+import profile_reader
 from device_model import DP_MODEL_DUCKYPAD_PRO
 from domain_errors import SaveError
 from dp_constants import profile_info_dot_txt, user_header_dot_txt
@@ -146,7 +146,7 @@ def load_tree(root_path: str, *, is_dir_for_dp24: bool) -> LoadedTree:
     A tree saved from a duckyPad 2020 is converted to the Pro key layout.
     The report is taken before that conversion, on the slot numbers on disk.
     """
-    profiles = duck_objs.build_profile(root_path)
+    profiles = profile_reader.build_profile(root_path)
     report = load_report.scan_load(root_path, profiles, is_dir_for_dp24=is_dir_for_dp24)
     user_header, report = _load_user_header(root_path, report)
     if is_dir_for_dp24 is False:
