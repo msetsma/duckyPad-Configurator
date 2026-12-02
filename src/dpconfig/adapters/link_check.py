@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from dpconfig.domain.dp_constants import profile_info_dot_txt
 from dpconfig.domain.sync_plan import is_duckypad_file
 
 
@@ -20,14 +21,15 @@ def is_link(path: Path) -> bool:
 
 
 def _is_profile_folder_name(name: str) -> bool:
-    return is_duckypad_file(name) and name.lower().strip().startswith(_PROFILE_FOLDER_PREFIX)
+    folded = name.lower().strip()
+    return is_duckypad_file(name) and folded.startswith(_PROFILE_FOLDER_PREFIX) and folded != profile_info_dot_txt
 
 
 def linked_profile_dirs(device_root: str) -> tuple[str, ...]:
     """Sorted names of the ``profile_*`` folders in ``device_root`` that are symlinks or junctions (B108).
 
     The sync reads, deletes and writes through such a link. A link whose target
-    is gone counts; a link to a file does not. Empty when ``device_root`` is not
+    is gone counts; a link to a file and ``profile_info.txt`` do not. Empty when ``device_root`` is not
     a folder; raises OSError when it cannot be read.
     """
     root = Path(device_root)

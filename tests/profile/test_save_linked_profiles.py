@@ -159,6 +159,12 @@ def test_a_linked_file_is_not_a_profile_folder(tmp_path: Path, target: Path) -> 
     assert link_check.linked_profile_dirs(str(target)) == ()
 
 
+def test_a_profile_info_link_whose_target_is_gone_is_not_a_profile_folder(tmp_path: Path, target: Path) -> None:
+    for name in ('profile_info.txt', 'other'):
+        make_symlink(target / name, tmp_path / 'gone.txt')
+    assert link_check.linked_profile_dirs(str(target)) == ()
+
+
 def test_text_cuts_a_long_list() -> None:
     names = tuple(f'profile_{index}' for index in range(15))
     text = save_flow.linked_profiles_text(names, 'folder')
