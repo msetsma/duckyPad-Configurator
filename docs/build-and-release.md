@@ -12,7 +12,8 @@ Paths are relative to the repo root.
 | `push.sh` | Deletes generated files (`*.dsb`, `*.b#*`, `*.s#*`, `*.l#*`, `*.csv#*`, `.DS_Store`, `*.eggs*`, `__pycache__`, ESP-IDF `.component_hash`; `push.sh:6-14`), then `git add --all`, commits with the given message, pushes the current branch to `origin` (`push.sh:16-20`), and stops there (`push.sh` ends at line 20). It does not run `git reset --hard HEAD; git clean -f -d`; that is `reset.sh`. |
 | `reset.sh` | `git reset --hard HEAD; git clean -f -d`. **Destroys uncommitted work and untracked files.** |
 | `src/` | All app code; also the working directory for every script. Untracked debug outputs `src/pgmlst0_preprocessed.txt`, `src/pgmlst1_unoptimized.py`, `src/pgmlst2_optimized.py` (from the compiler CLI) are gitignored (`src/pgmlst*`). |
-| `src/requirements.txt` | 8 unpinned packages (`pywin32` with a `sys_platform == "win32"` marker), ends with a newline. `src/requirements-dev.txt` adds `pytest`. |
+| `pyproject.toml`, `uv.lock`, `.python-version` | uv project (not a package, `tool.uv.package = false`): `[project].dependencies` (8 unpinned packages, `pywin32` with a `sys_platform == 'win32'` marker), dev group `pytest`, `pytest-xdist` and `packaging`, `requires-python = ">=3.13"`, pytest config. `uv.lock` pins the resolved versions; `.python-version` is `3.13`. |
+| `src/requirements.txt` | The same 8 packages for pip users of the source zip (the zip holds `src/` only), ends with a newline. `tests/test_requirements.py` keeps it equal to `pyproject.toml`. |
 | `src/_build_windows.py`, `src/_build_mac_pyinstaller.py`, `src/_zip_source.py` | Packaging. |
 | `src/_icon.ico`, `src/_icon.icns` | Icons. |
 | `resources/_pull_dsvm.py` | Pulls the compiler from DuckStack. |
@@ -21,26 +22,23 @@ Paths are relative to the repo root.
 | `resources/notes.md` | Release notes, todo, migration notes. |
 | `resources/dpp convert.odt` | LibreOffice doc, probably about profile conversion (UNCERTAIN, not opened). |
 
-CI: `.github/workflows/tests.yml` installs `src/requirements-dev.txt` and runs `python -m pytest` on Windows, macOS and Linux with Python 3.12 and 3.13. It skips pushes and pull requests that change only Markdown files or `docs/` (Markdown under `tests/fixtures/` is test data and still triggers it). On Linux it runs under `xvfb-run` and also installs the hidapi system libraries. When a run fails, it uploads `tests/ui/_actual/` as an artifact. `.github/workflows/frozen-build.yml` (step 7.10) runs only by hand (`workflow_dispatch`): on `macos-latest` and `windows-latest` it installs `src/requirements.txt` and PyInstaller, runs the repo's own build script (`_build_mac_pyinstaller.py` / `_build_windows.py`), launches the result for 15 s (macOS through the generated `run.sh`, in the background; Windows from the unzipped build), fails if the app exited or printed a `Traceback`, then kills it and uploads the launch logs (artifact `frozen-launch-*`). Only stderr reaches those logs: the frozen app's stdout, redirected to a file, is block-buffered (the PyInstaller bootloader ignores `PYTHONUNBUFFERED`) and the forced kill drops the buffer, so the welcome lines and the stdlib fetch never show. Tracebacks go to stderr, which Python line-buffers, so the `Traceback` check still sees a startup or Tk-callback crash. The tests are in `tests/` (see `tests/README.md`). `pyproject.toml` holds only the pytest config. There is still no `setup.py`, no lint config and no release automation.
+CI: `.github/workflows/tests.yml` sets up uv (`astral-sh/setup-uv`, which installs the Python of `.python-version`), runs `uv sync --locked` and `uv run --locked python -m pytest` on Windows, macOS and Linux with Python 3.13 only. It skips pushes and pull requests that change only Markdown files or `docs/` (Markdown under `tests/fixtures/` is test data and still triggers it). On Linux it runs under `xvfb-run` and also installs the hidapi system libraries. When a run fails, it uploads `tests/ui/_actual/` as an artifact. `.github/workflows/frozen-build.yml` (step 7.10) runs only by hand (`workflow_dispatch`): on `macos-latest` and `windows-latest` it runs `uv sync --locked --no-dev` (the runtime deps, PyInstaller included), runs the repo's own build script through `uv run` (`_build_mac_pyinstaller.py` / `_build_windows.py`), launches the result for 15 s (macOS through the generated `run.sh`, in the background; Windows from the unzipped build), fails if the app exited or printed a `Traceback`, then kills it and uploads the launch logs (artifact `frozen-launch-*`). Only stderr reaches those logs: the frozen app's stdout, redirected to a file, is block-buffered (the PyInstaller bootloader ignores `PYTHONUNBUFFERED`) and the forced kill drops the buffer, so the welcome lines and the stdlib fetch never show. Tracebacks go to stderr, which Python line-buffers, so the `Traceback` check still sees a startup or Tk-callback crash. The tests are in `tests/` (see `tests/README.md`). `pyproject.toml` holds the dependencies and the pytest config. There is still no `setup.py`, no lint config and no release automation.
 
 ## 2. Run from source on Windows
 
 All scripts use paths relative to the current directory, so run from `src/`.
 
 ```powershell
-# keep the venv OUTSIDE the repo: a venv inside src/ would be swept into the
-# source zip by _zip_source.py. A .venv elsewhere in the repo (e.g. the repo root, as the
-# test docs use) is fine: .gitignore ignores .venv/, so reset.sh's `git clean -f -d` keeps it,
+# from the repo root: uv makes .venv there (not in src/, which _zip_source.py
+# zips whole); .gitignore ignores .venv/, so reset.sh's `git clean -f -d` keeps it,
 # and push.sh runs no git clean
-py -m venv ..\duckypad-venv
-..\duckypad-venv\Scripts\Activate.ps1
+uv sync                            # Python 3.13 and the locked deps; pywin32 on Windows only
 cd src
-pip install -r requirements.txt   # installs pywin32 on Windows only (platform marker)
-python duckypad_config.py
+uv run python duckypad_config.py
 ```
 
 - Tkinter ships with the python.org Windows installer.
-- Python version: no `python_requires` anywhere. Code needs at least 3.11 (`hashlib.file_digest` in `scan_md5.py:8`; `str | None` in `dsvm_make_bytecode.py:138` needs 3.10). `sync_exec._delete_tree` walks the folder itself instead of `shutil.rmtree(onexc=...)` so it keeps working on 3.11 (bug sweep, B56). `_build_mac_pyinstaller.py:76` nests double quotes inside an f-string, which needs 3.12+ (PEP 701). The local interpreter used during this audit was 3.13.1.
+- Python version: `requires-python = ">=3.13"` in `pyproject.toml`; `.python-version` pins `3.13`, the one version CI tests (before the uv move CI also tested 3.12). The code itself needs at least 3.11 (`hashlib.file_digest` in `scan_md5.py:8`; `str | None` in `dsvm_make_bytecode.py:138` needs 3.10). `sync_exec._delete_tree` walks the folder itself instead of `shutil.rmtree(onexc=...)` so it keeps working on 3.11 (bug sweep, B56). `_build_mac_pyinstaller.py:76` nests double quotes inside an f-string, which needs 3.12+ (PEP 701). The local interpreter used during this audit was 3.13.1.
 - No admin rights needed on Windows. Linux needs root (or udev rules) for HID; the app tells the user to "run me in sudo". macOS builds run via `sudo ./app`.
 - Environment variables: `DUCKYPAD_UI_SCALE`, `DUCKYPAD_MS_MOUNTPOINT`, `DUCKYPAD_MS_TIMEOUT` (see [architecture.md §5](architecture.md)).
 - User data: `%APPDATA%\dekuNukem\duckypad_config\` (`user_data_dir(appname, appauthor, roaming=True)`, `shared.py:36-42` since step L1b), with subfolders `profile_backups`, `hid_dump`, `temp_dir`, `dpds_libs`.
@@ -48,7 +46,7 @@ python duckypad_config.py
 - Startup does blocking network I/O on the main thread, inside `main()` before the Tk main loop (at module import until step 7.10): stdlib fetch (`load_stdlib`, `duckypad_config.py:299`; up to 30 s at commit `e8d5d58`, 5 s since step 6, B20; skipped if a copy younger than 12 h exists) and app update check (`show_app_update`, `duckypad_config.py:740`, called while `ui_app.build_app` builds the footer; 2 s timeout). Offline starts can therefore be slow. The firmware check on connect (`dpp_is_fw_compatible`, `duckypad_config.py:461`, through `fw_gate.print_fw_update_label`, `fw_gate.py:41`) uses a 2 s timeout for both models (the 2020 check had none until step 2, B20).
 - To compile a script without the GUI: `python dsvm_make_bytecode.py myscript.txt out.dsb` (writes `pgmlst*.txt/.py` debug files into the cwd).
 
-## 3. Dependencies (`src/requirements.txt`, all unpinned; `requirements-dev.txt` includes it and adds `pytest`)
+## 3. Dependencies (`pyproject.toml`, unpinned there, versions locked in `uv.lock`; `src/requirements.txt` mirrors them for pip; dev group adds `pytest`)
 
 | Package | Used for | Where |
 |---|---|---|

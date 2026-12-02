@@ -8,7 +8,7 @@ The caller sets the sandboxed home/app-data variables (``tests/conftest.py``);
 ``build_gui`` refuses to start when the app-data folder is not under the
 system temp folder, so a run by hand cannot write into the real one.
 Like ``snapshot_runner.py``, this script stubs the network (stdlib fetch, app
-update check) and dark-mode detection, honours ``DUCKYPAD_TEST_WINDOW_POS``,
+update check) and dark-mode detection, honours ``DUCKYPAD_TEST_WINDOW_POS`` (``window_position``),
 imports ``duckypad_config`` (since step 7.10 that builds nothing) and builds
 the window with its ``start_gui``, the call ``main()`` makes, without the
 timer and ``mainloop``. The widgets are read through ``WINDOW.app``
@@ -77,6 +77,7 @@ from handler_support import (
     ui_state,
 )
 from header_editor_steps import step_header_editor, step_stdlib_fetch
+from window_position import place_new_windows
 
 
 __all__ = ['FLOW_SOURCE', 'GRID_FLOW_SOURCE', 'KEY_FLOW_SOURCE', 'SCRIPT_FLOW_SOURCE', 'STEPS', 'build_gui', 'main']
@@ -89,7 +90,6 @@ SCRIPT_FLOW_SOURCE = SRC / 'script_editor_flow.py'
 KEY_FLOW_SOURCE = SRC / 'key_config_flow.py'
 GRID_FLOW_SOURCE = SRC / 'key_grid_flow.py'
 TREES = REPO / 'tests' / 'fixtures' / 'profile' / 'trees'
-WINDOW_POSITION_ENV = 'DUCKYPAD_TEST_WINDOW_POS'
 CLOCK_START = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 
 
@@ -109,18 +109,7 @@ def _install_stubs() -> None:
     vars(ds_stdlib)['fetch_update'] = lambda *args, **kwargs: ds_stdlib.stdlib_fetch_result.TOO_SOON
     vars(check_update)['get_pc_app_update_status'] = lambda *args, **kwargs: check_update.UpdateStatus(0)
     vars(darkdetect)['isDark'] = lambda: False
-    position = os.environ.get(WINDOW_POSITION_ENV)
-    if position:
-        _open_root_at(position)
-
-
-def _open_root_at(position: str) -> None:
-    class PositionedTk(tkinter.Tk):
-        def __init__(self) -> None:
-            super().__init__()
-            self.geometry(position)
-
-    vars(tkinter)['Tk'] = PositionedTk
+    place_new_windows()
 
 
 def load_gui() -> Namespace:

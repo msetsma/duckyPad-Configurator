@@ -38,23 +38,23 @@ A single-process Python 3 / Tkinter app that edits macro profiles for duckyPad 2
 - Save makes the device **equal** to the in-memory model, except the paths the load skipped: since the data-loss pass (B4) `profile_store.load_tree` reports them and `sync_scan.get_file_sync_ops(protected=...)` (`sync_plan.get_file_sync_ops` before step L1d) never deletes them. Lost `config.txt`/`profile_info.txt` lines are still not written back. Treat load/save changes as data-loss risk (B3, B4, B6 in `docs/tech-debt.md`).
 - Firmware compatibility window: `3.0.0`..`3.10.0` (`fw_window.FW_WINDOWS`; since step 7.7 `fw_gate.is_dp_fw_valid` keeps the dialogs).
 - A characterization suite (~2190 tests) locks current behaviour byte for byte, known bugs included; its goldens under `tests/fixtures/` are the single reference (there is no second implementation to compare against). A refactor must keep it green without touching `tests/fixtures/`. Known bugs are preserved on purpose and tagged `# B<N>` at their location; fix one only as a deliberate, documented change (see `tests/README.md`).
-- `pywin32` is needed on Windows; `src/requirements.txt` lists it with a `sys_platform == "win32"` marker (B23), so the same file installs on every OS.
+- `pywin32` is needed on Windows; `pyproject.toml` (`[project].dependencies`) and `src/requirements.txt` list it with a `sys_platform == "win32"` marker (B23), so the same lists install on every OS.
 - Running `dsvm_make_bytecode.py` as a CLI writes `pgmlst*` debug files into the working directory. Do not commit them.
 
 ## Running
 
-From `src/` on Windows: `pip install -r requirements.txt`, then `python duckypad_config.py`. Details in `docs/build-and-release.md`.
+From the repo root: `uv sync`, then `cd src` and `uv run python duckypad_config.py`. Python: `requires-python = ">=3.13"` in `pyproject.toml`; `.python-version` pins 3.13, the only version CI tests. Dependencies live in `pyproject.toml` (`[project].dependencies`, dev group `pytest`, `pytest-xdist`, `packaging`) and are locked in `uv.lock`; after changing them run `uv lock` and keep `src/requirements.txt` (the pip list shipped in the source zip) equal, which `tests/test_requirements.py` checks. Details in `docs/build-and-release.md`.
 
 ## Tests
 
-- Use the repo venv: `.venv/Scripts/python` on Windows (`.venv/bin/python` elsewhere). Install with `pip install -r src/requirements-dev.txt` (it pulls `pywin32` on Windows).
-- Run from the repo root: `python -m pytest` (config in `pyproject.toml`: `testpaths = tests`, `pythonpath = src, tests`, `--strict-markers`). Add `-p no:cacheprovider` to keep the tree clean.
+- Use uv: `uv sync` makes the repo `.venv` from `uv.lock` (dev group included, `pywin32` on Windows only); run commands with `uv run` (e.g. `uv run python -m pytest`).
+- Run from the repo root: `uv run python -m pytest` (config in `pyproject.toml`: `testpaths = tests`, `pythonpath = src, tests`, `--strict-markers`). Add `-p no:cacheprovider` to keep the tree clean. Faster: `uv run python -m pytest -n auto -m "not gui"`, then `uv run python -m pytest -m gui` (never run the `gui` tests with `-n`: their key-event tests lose the focus to other workers and fail now and then). `DUCKYPAD_TEST_WINDOW_POS` (a Tk position such as `+-1400+-300`) opens every test window there, root and dialogs, in pytest and in the runner subprocesses (`tests/ui/window_position.py`, applied by `tests/ui/conftest.py` and both runners).
 - Goldens live under `tests/fixtures/`. `DUCKYPAD_REGEN_GOLDENS=1` rewrites them instead of asserting. Never use it for a refactor: a changed golden means behaviour changed. Use it only for a deliberate, documented behaviour change, and review every changed golden.
 - `@pytest.mark.hardware` tests talk to a real plugged-in duckyPad and are skipped unless `DUCKYPAD_HW_TESTS=1`. They are read-only (enumeration and the info query); never add reset, file, dump or MSC commands to them.
 - `DUCKYPAD_REAL_CORPUS=<profile tree>` enables a local-only check that recompiling real saved profiles reproduces their `.dsb` files (optional `DUCKYPAD_REAL_STDLIB=<dpds_stdlib_*.txt>`). The corpus is private user data: read it in place, never copy or commit it. CI never sets it.
-- CI (`.github/workflows/tests.yml`) runs the suite on Windows, macOS and Linux with Python 3.12 and 3.13; Linux runs under `xvfb-run` for the `gui` tests.
+- CI (`.github/workflows/tests.yml`) runs the suite on Windows, macOS and Linux with Python 3.13 only (`astral-sh/setup-uv`, `uv sync --locked`); Linux runs under `xvfb-run` for the `gui` tests.
 - `@pytest.mark.gui` UI snapshots (`tests/ui/`) build the real GUI in a subprocess and compare its widget tree with `tests/ui/golden/<platform>/`. A step-7 refactor keeps them byte for byte; regenerate (`DUCKYPAD_REGEN_UI_SNAPSHOTS=1`) only for a documented UI change, reviewing every diff. Mismatches land in `tests/ui/_actual/` (CI artifact `ui-actual-*`).
-- After changing `src/duckypad_config.py`: `python -m py_compile src/duckypad_config.py`, then launch it briefly and check for a traceback. `.github/workflows/frozen-build.yml` (manual, `workflow_dispatch`) builds and launches the macOS and Windows PyInstaller apps. Never press Connect or Save with a real device plugged in unless that is the task.
+- After changing `src/duckypad_config.py`: `uv run python -m py_compile src/duckypad_config.py`, then launch it briefly and check for a traceback. `.github/workflows/frozen-build.yml` (manual, `workflow_dispatch`) builds and launches the macOS and Windows PyInstaller apps. Never press Connect or Save with a real device plugged in unless that is the task.
 
 ## Keeping docs true
 
