@@ -15,7 +15,7 @@ ask before it keeps old key files of a reassigned key (re-plan on Yes), copy
 the device's tree to app data, apply the sync, release the skipped files it
 wrote over, eject and reboot (MSC) or reboot and refresh the HID mirror
 (2020), show "Done!". B9: a ``DeviceError`` stops Save with no reboot; B56: so does
-a ``SyncDeleteError``.
+a ``SyncDeleteError``. Step 8.4: an ``EjectTimeoutError`` ends it with a warning, no reboot and no "Done!".
 """
 
 import shutil
@@ -32,6 +32,7 @@ from dpconfig.domain.domain_errors import (
     DeviceBackupError,
     DeviceError,
     DuckypadError,
+    EjectTimeoutError,
     ProfileImportError,
     SaveError,
     SyncDeleteError,
@@ -49,6 +50,8 @@ __all__ = [
     'BACKUP_STATUS',
     'DEFAULT_STEPS',
     'DRIVE_TIMEOUT_TEXT',
+    'EJECT_TIMEOUT_STATUS',
+    'EJECT_TIMEOUT_TITLE',
     'IMPORT_CLASH_TEXT',
     'TARGET_GONE_TEXT',
     'SaveSteps',
@@ -74,6 +77,8 @@ __all__ = [
 _MKDIR_PAUSE_S = 0.05
 
 BACKUP_STATUS = 'Backing up current profiles...'
+EJECT_TIMEOUT_STATUS = 'Saved, but not ejected'
+EJECT_TIMEOUT_TITLE = 'Do not unplug yet'
 DRIVE_TIMEOUT_TEXT = (
     "duckyPad didn't show up in time!\n\nNothing was written to it. Your edits are kept: press Save to try again."
 )
@@ -328,6 +333,9 @@ def save_click(state: Session, ports: SavePorts, steps: SaveSteps = DEFAULT_STEP
     protected = state.skipped_on_load.report.protected_paths
     try:
         _sync_to_target(state, ports, this_backup_path, protected)
+    except EjectTimeoutError as e:
+        ports.status.set(EJECT_TIMEOUT_STATUS)
+        ports.dialogs.showwarning(EJECT_TIMEOUT_TITLE, str(e))
     except (DeviceError, SyncDeleteError) as e:
         ports.status.set('Save failed')
         ports.dialogs.showerror('Save failed', str(e))

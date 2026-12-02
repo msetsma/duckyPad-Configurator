@@ -13,6 +13,7 @@ from dpconfig.adapters.console_log import console
 
 
 __all__ = [
+    'RESOURCE_LINKS',
     'ROOT_BROWSER_NOTICE',
     'app_update_click',
     'open_discord_link',
@@ -107,3 +108,13 @@ def open_duckypad_troubleshooting_url() -> None:
 def open_stdlib_doc_url() -> None:
     """Open the stdlib README (the header editor's StdLib Docs button)."""
     open_url_safe(stdlib_readme_url)
+
+
+# What each of the footer's resource buttons opens (``ui_layout`` names them).
+RESOURCE_LINKS = {
+    'user_manual': open_duckypad_user_manual_url,
+    'autoswitcher': open_profile_autoswitcher_url,
+    'discord': open_discord_link,
+    'troubleshooting': open_duckypad_troubleshooting_url,
+    'tindie': open_tindie_store,
+}

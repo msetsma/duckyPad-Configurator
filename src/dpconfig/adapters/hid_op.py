@@ -3,6 +3,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -21,6 +22,7 @@ from dpconfig.adapters.hid_transport import (
     HID_COMMAND_WRITE_FILE,
     HID_READ_FILE_PATH_SIZE_MAX,
 )
+from dpconfig.domain.domain_errors import EjectTimeoutError
 from dpconfig.domain.file_op import DpFileOp
 
 
@@ -84,6 +86,13 @@ _EJECT_COMMANDS: dict[str, tuple[str, ...]] = {
     'linux': ('umount', '-l'),
 }
 _WINDOWS_EJECT_WAIT_S = 1
+EJECT_TIMEOUT_S = 30
+_EJECT_TIMEOUT_TEXT = (
+    'Your profiles were copied, but the drive is still ejecting after {seconds} seconds:\n{path}\n\n'
+    'Do not unplug the duckyPad, and do not press Save or Connect yet: it may still be writing. It was not restarted.\n\n'
+    'Wait a few minutes. If the drive is still listed in your file manager, eject it there. '
+    'Then unplug the duckyPad, plug it in again and press Connect.'
+)
 
 
 def _eject_argv(vol_str: str) -> list[str] | None:
@@ -98,17 +107,37 @@ def _eject_argv(vol_str: str) -> list[str] | None:
     return None
 
 
+def _run_eject(argv: list[str]) -> tuple[int, str]:
+    """The unmount command's exit code and error text; ``subprocess.TimeoutExpired`` after ``EJECT_TIMEOUT_S``.
+
+    Not ``subprocess.run``: on a timeout that kills the command and then waits for it
+    without a limit, and one stuck in the kernel does not die. Here it keeps running, and
+    its error text goes to a file, so it has no pipe that could break.
+    """
+    with tempfile.TemporaryFile() as errors:
+        process = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=errors)
+        returncode = process.wait(EJECT_TIMEOUT_S)
+        errors.seek(0)
+        return returncode, errors.read().decode(errors='replace').strip()
+
+
 def eject_drive(vol_str: str) -> None:
-    """Unmount the Pro's drive (macOS, Linux); Windows only waits a second before the reboot."""
+    """Unmount the Pro's drive (macOS, Linux); Windows only waits a second before the reboot.
+
+    ``EjectTimeoutError`` when the command does not end in time: the drive may still be written to.
+    """
     _logger.info('ejecting %s', vol_str)
     argv = _eject_argv(vol_str)
     if argv is None:
         if not any(prefix in sys.platform for prefix in _EJECT_COMMANDS):
             time.sleep(_WINDOWS_EJECT_WAIT_S)  # B76
         return
-    result = subprocess.run(argv, check=False, capture_output=True, text=True)
-    if result.returncode != 0:
-        _logger.warning('eject failed (%s): %s', result.returncode, result.stderr.strip())
+    try:
+        returncode, error_text = _run_eject(argv)
+    except subprocess.TimeoutExpired as e:
+        raise EjectTimeoutError(_EJECT_TIMEOUT_TEXT.format(seconds=EJECT_TIMEOUT_S, path=vol_str)) from e
+    if returncode != 0:
+        _logger.warning('eject failed (%s): %s', returncode, error_text)
 
 
 def make_hid_file_path(file_op: DpFileOp) -> str:

@@ -1,11 +1,11 @@
-"""Step 7.8: ``ui_dialogs``, the device picker, the export picker and the MSC wait.
+"""Step 7.8: ``ui_dialogs``, the device picker and the export picker.
 
 The pickers run on a real (withdrawn) Tk root: each test queues a driver with
 ``after`` (``dialog_driver.driving``) that acts on the open window (select
 rows, press Select, close it) the way a user would, while the picker blocks in
 ``wait_window``; the driver always closes the window, so a broken picker fails
-the test instead of hanging it. The MSC wait
-runs over a fake clock, drive lookup, status line, pump and sleep, without Tk.
+the test instead of hanging it. The MSC wait is in
+``tests/services/test_drive_wait.py`` (step 8.4).
 """
 
 import tkinter
@@ -15,14 +15,7 @@ from dataclasses import dataclass, field
 import pytest
 from dialog_driver import driving
 
-from dpconfig.entrypoints.tk.ui_dialogs import (
-    MSC_POLL_S,
-    MscWait,
-    msc_disk_label,
-    msc_drive_path,
-    pick_duckypad,
-    pick_profiles_to_export,
-)
+from dpconfig.entrypoints.tk.ui_dialogs import pick_duckypad, pick_profiles_to_export
 
 
 ROWS = (
@@ -192,96 +185,3 @@ def test_b43_cancelled_folder_then_select_again_exports_duplicates(tk_root: tkin
         pick_profiles_to_export(tk_root, NAMES, 1.0, recorder.ask_dir, recorder.export)
     assert open_after_cancel == [True]
     assert recorder.exports == [([1, 1], 'C:/out')]
-
-
-@dataclass(frozen=True)
-class FakeMsc:
-    """A drive that shows up at a given clock reading, and a log of every outside call in order."""
-
-    appears_at: float | None
-    already_mounted: bool = False
-    now: list[float] = field(default_factory=lambda: [100.0])
-    calls: list[tuple[object, ...]] = field(default_factory=list)
-
-    def clock(self) -> float:
-        return self.now[0]
-
-    def get_drive(self, label: str) -> str | None:
-        self.calls.append(('get_drive', label))
-        if self.already_mounted or (self.appears_at is not None and self.now[0] >= self.appears_at):
-            return 'E:\\'
-        return None
-
-    def sw_reset(self, info: object, **kwargs: object) -> None:
-        self.calls.append(('sw_reset', kwargs))
-
-    def status(self, text: str) -> None:
-        self.calls.append(('status', text))
-
-    def pump(self) -> None:
-        self.calls.append(('pump',))
-
-    def sleep(self, seconds: float) -> None:
-        self.calls.append(('sleep', seconds))
-        self.now[0] += seconds
-
-    def wait(self, timeout_s: float = 2, mountpoint: str | None = None) -> MscWait:
-        return MscWait(
-            mountpoint=mountpoint,
-            timeout_s=timeout_s,
-            get_drive=self.get_drive,
-            sw_reset=self.sw_reset,
-            status=self.status,
-            pump=self.pump,
-            sleep=self.sleep,
-            clock=self.clock,
-        )
-
-
-INFO = {'hid_msg': [0, 0, 0, 0, 0, 0, 24, 0, 0, 0xAB, 0x0C, 0, 0, 0, 0, 0]}
-LABEL = 'DP24_AB0C'
-
-
-def test_disk_label_from_the_device_or_the_mount_point() -> None:
-    assert msc_disk_label(INFO, None) == LABEL
-    assert msc_disk_label(INFO, '') == LABEL
-    assert msc_disk_label(INFO, 'MYPAD') == 'MYPAD'
-
-
-def test_already_mounted_drive_needs_no_reboot(capsys: pytest.CaptureFixture[str]) -> None:
-    fake = FakeMsc(appears_at=None, already_mounted=True)
-    assert msc_drive_path(INFO, fake.wait()) == 'E:\\'
-    assert fake.calls == [('get_drive', LABEL)]
-    assert capsys.readouterr().out == f'disk label should be {LABEL}\n'
-
-
-def test_reboots_then_polls_until_the_drive_appears() -> None:
-    fake = FakeMsc(appears_at=101.0)
-    assert msc_drive_path(INFO, fake.wait(timeout_s=2)) == 'E:\\'
-    waiting = [('status', 'duckyPad detected! Waiting for storage... 2'), ('pump',), ('sleep', MSC_POLL_S)]
-    assert fake.calls == [
-        ('get_drive', LABEL),
-        ('sw_reset', {'reboot_into_usb_msc_mode': 1}),
-        ('get_drive', LABEL),
-        *waiting,
-        ('get_drive', LABEL),
-        ('status', 'duckyPad detected! Waiting for storage... 1'),
-        ('pump',),
-        ('sleep', MSC_POLL_S),
-        ('get_drive', LABEL),
-        ('status', ''),
-    ]
-
-
-def test_gives_up_after_the_timeout_and_clears_the_status() -> None:
-    fake = FakeMsc(appears_at=None)
-    assert msc_drive_path(INFO, fake.wait(timeout_s=1, mountpoint='MYPAD')) is None
-    statuses = [call[1] for call in fake.calls if call[0] == 'status']
-    assert statuses == [
-        'duckyPad detected! Waiting for storage... 1',
-        'duckyPad detected! Waiting for storage... 0',
-        'duckyPad detected! Waiting for storage... 0',
-        '',
-    ]
-    assert fake.calls[0] == ('get_drive', 'MYPAD')
-    assert sum(1 for call in fake.calls if call[0] == 'get_drive') == 5
