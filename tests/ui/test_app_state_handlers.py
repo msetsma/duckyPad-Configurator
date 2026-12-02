@@ -125,6 +125,7 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'connection_type': 'usbmsc',
         'profiles': _PRO,
         'root_folder': 'pro_typical',
+        'on_worker': [True, True],
         'selected_rows': [0],
         'hidden_keys': [],
         'encoders_shown': True,

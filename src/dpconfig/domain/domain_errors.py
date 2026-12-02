@@ -12,6 +12,7 @@ __all__ = [
     'DeviceReplyError',
     'DeviceTimeoutError',
     'DuckypadError',
+    'EjectTimeoutError',
     'NetworkError',
     'ProfileImportError',
     'ProfileLoadError',
@@ -67,6 +68,10 @@ class DeviceReplyError(DeviceError):
 
 class SyncDeleteError(DuckypadError):
     """A planned delete on a mounted duckyPad Pro drive or a local folder failed; the sync stopped there (B56)."""
+
+
+class EjectTimeoutError(DuckypadError):
+    """The unmount command of a synced Pro drive did not end in time; it was left running (step 8.4)."""
 
 
 class NetworkError(DuckypadError):

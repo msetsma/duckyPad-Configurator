@@ -4,7 +4,7 @@ Current-code references name the module and symbol.
 
 Written 2026-12-02 at `cd97cde` (step L done through L6), rebased on `1ccd853` (B103, B108). Each slice is one PR. It covers B11 (re-entrancy and all I/O on the Tk thread) and B20 (network calls on the Tk thread). See [tech-debt.md](tech-debt.md).
 
-**Status:** slice 8.1 is merged (PR #70). Slice 8.2 is merged (PR #71). Slice 8.3 is done on branch `feat/step8-3-concurrency`: the SD dump, the load, the link check, the plan, the device backup, the sync and the mirror refresh run on a worker thread. Slices 8.4 to 8.6 are not started, so the scan, the RTC, the reset, the eject, the drive wait and every network call still freeze the window.
+**Status:** slice 8.1 is merged (PR #70). Slice 8.2 is merged (PR #71). Slice 8.3 is merged (PR #72): the SD dump, the load, the link check, the plan, the device backup, the sync and the mirror refresh run on a worker thread. Slice 8.4 is done on branch `feat/step8-4-concurrency`: the scan, the RTC, the reset, the eject, the drive wait's calls and Connect's firmware update check run there too. Slices 8.5 and 8.6 are not started. §6 lists what still runs on the Tk thread.
 
 ## 1. The problem
 
@@ -20,12 +20,12 @@ The points that pump Tk:
 | `save_flow.back_up_device` | Save |
 | `tk_gui.show_device_progress` -> `status_print.ui_print` | 2020 dump and 2020 sync |
 | `save_flow._reboot_device` ("Ejecting...") | Pro Save |
-| `ui_dialogs._wait_for_drive` (every 0.5 s) | Connect, Save |
+| `drive_wait._wait_for_drive` (every 0.5 s; in `ui_dialogs` until 8.4) | Connect, Save |
 | `key_grid_flow.reset_ui`, `show_page` | Connect, startup, page change |
 
 Since 8.3 `JobRunner.run` pumps too, every 50 ms while a job runs (Connect, Save).
 
-The scan, the firmware check and the stdlib fetch do not pump. They freeze the window and queue the clicks. `apply_ops_msc`, `plan_sync` and `linked_profiles` (B108) did the same until 8.3.
+The startup stdlib fetch does not pump: startup waits for it. The scan and the firmware check did not pump until 8.4. They froze the window and queued the clicks. `apply_ops_msc`, `plan_sync` and `linked_profiles` (B108) did the same until 8.3.
 
 ### Corruption scenarios (before 8.1)
 
@@ -101,26 +101,35 @@ If the grab fails, `hold` logs the `TclError` and the operation goes on. The gat
 
 ## 4. Slices
 
-Rules for every slice: no `tests/fixtures/` change; no compiler output change; never press Connect or Save with a device plugged in, except the owner's manual checks in 8.4.
+Rules for every slice: no `tests/fixtures/` change; no compiler output change; never press Connect or Save with a device plugged in, unless that is the task.
 
 | ID | Scope | Goldens | State |
 |---|---|---|---|
 | 8.1 | Gate, callback guard, input lock, close guard, regression tests. No threads. | None | **Done**, PR #70 |
 | 8.2 | The compile pumps after each key: `compile_all_scripts(..., after_key=None)` and a new `SaveDeps.pump`. No new status text. | None | **Done**, PR #71 |
-| 8.3 | A worker, `service_layer/worker.py` (`JobRunner`), and `entrypoints/tk/offload.py`, for `dump_sd`, `load_tree`, `plan_sync`, `linked_profiles`, `back_up_tree`, `apply_sync` and `refresh_hid_mirror`. A close question while a job runs. `repeat_func` skips `check_syntax` while busy, but always re-arms. | None | **Done** on branch `feat/step8-3-concurrency` |
-| 8.4 | The worker also runs `scan`, `sync_rtc`, `sw_reset`, `eject`, the drive-wait members and `fw_status`. macOS keeps `scan` and `sw_reset` on Tk. An eject timeout. Manual hardware checks. | None | Planned |
+| 8.3 | A worker, `service_layer/worker.py` (`JobRunner`), and `entrypoints/tk/offload.py`, for `dump_sd`, `load_tree`, `plan_sync`, `linked_profiles`, `back_up_tree`, `apply_sync` and `refresh_hid_mirror`. A close question while a job runs. `repeat_func` skips `check_syntax` while busy, but always re-arms. | None | **Done**, PR #72 |
+| 8.4 | The worker also runs `scan`, `sync_rtc`, `sw_reset`, `eject`, the drive wait's `get_drive`, `sw_reset` and `sleep`, and `fw_status`, on every platform. An eject timeout on macOS and Linux. No hardware checks (decision 4). | None | **Done** on branch `feat/step8-4-concurrency` |
 | 8.5 | B20: load the cached stdlib first, then fetch and check for updates on daemon threads. Apply the results on Tk when idle, then `check_syntax(force=True)`. First make `ds_stdlib._replace_cache` write before it deletes. | None, if the UI runners wait for the jobs | Planned |
 | 8.6 | Optional visible feedback: "Compiling...", a watch cursor, progress for the Pro copy. | None expected; exact-status tests change | Planned |
 
 **The worker (8.3).** One non-daemon thread per job. The Tk caller blocks, pumps under the lock, and drains a queue of progress texts. It raises the same exception object that the job raised, so the flows' `except` clauses stay as they are. It never returns while the job still runs. The dependencies are wrapped at click time, so the port builders stay raw and the wiring tests stay green. HID calls must never run at the same time, so there is only one job at a time.
 
-As built:
+As built (8.3):
 
 - `AppState.jobs` is the one `JobRunner`. `run(job, pump, show)` uses a one-thread `ThreadPoolExecutor` per job. `run` waits for the job also when `pump` or `show` raises, and through a repeated Ctrl-C. A second `run` inside the first raises `JobRunningError`.
-- `offload.offload_connect` and `offload.offload_save` replace only the seven fields named in the table. `tk_gui.connect_button_click` and `tk_gui.save_click` call them on every click.
+- `offload.offload_connect` and `offload.offload_save` replaced only the seven fields named in the 8.3 row (8.4 added four). `tk_gui.connect_button_click` and `tk_gui.save_click` call them on every click.
 - The cyclic garbage collector is paused while a job runs. It runs on whichever thread allocates, so on the worker it could finalize the Tk variables of a closed dialog (the device picker's, for example) off the Tk thread.
 - `apply_sync` gets the live `Session.device`. Only Connect changes it, and Connect cannot run during a Save.
 - **Close question (decision 1).** While a job runs, closing the window asks, default No. Yes calls `app_bootstrap.end_process` (`os._exit`), because a normal exit would wait for the job's thread. The flow waits under the question, so nothing new starts even when the job ends meanwhile. Between jobs, and while the question is open, the close is refused with a beep.
+
+As built (8.4):
+
+- `offload_connect` also wraps `scan` and `sync_rtc`. `offload_save` also wraps `eject` and `sw_reset`.
+- The drive wait and the firmware gate are built inside the flow, so their records are wrapped there. `tk_gui.put_duckypad_in_msc_mode_and_get_drive_path` uses `offload_drive_wait` (`get_drive`, `sw_reset`, `sleep`). `tk_gui.dpp_is_fw_compatible` uses `offload_fw_gate` (`fw_status`). The builders `msc_wait` and `fw_gate_ports` stay raw. The wait's status text, `pump` and clock, and the gate's dialogs and label, stay on the Tk thread.
+- `offload` is Tk-free, so it cannot import a Tk module. `MscWait`, `MSC_POLL_S`, `msc_disk_label` and `msc_drive_path` moved from `ui_dialogs` to the new Tk-free `service_layer/drive_wait.py`. The wait now reads the clock before each lookup: the lookup pumps Tk, and time lost there (a dialog, a title-bar drag) must still lead to one more lookup.
+- **Eject timeout (decision 3).** `hid_op._run_eject` starts the unmount command with `Popen` and waits `EJECT_TIMEOUT_S` (30 s). After that `eject_drive` raises `EjectTimeoutError` and leaves the command running. `subprocess.run` is not used: on a timeout it kills the command, which could cut a flush short, and then waits without a limit for a command that may be stuck in the kernel. The error text goes to a temporary file, so the running command has no pipe that could break.
+- `EjectTimeoutError` is a `DuckypadError` but not a `DeviceError`, because the files are already copied. `save_flow.save_click` sets the status "Saved, but not ejected" and shows a warning titled "Do not unplug yet". There is no reboot and no "Done!". A non-zero exit is still only logged, and the reboot follows.
+- Windows has no eject command. Its 1 s wait (B76) now runs on the worker.
 
 **Rules for a job:** no widget, no dialog, no live profile or setting. Report progress only through the callback that `run` passes in.
 
@@ -128,24 +137,33 @@ As built:
 
 **The compile pump (8.2).** `compile_service.compile_all_scripts` calls `after_key` after each compiled key that passed the size check. The call is outside the `try` that makes a `CompileError`, so an error in the pump propagates unchanged. `save_flow.save_everything` passes `SaveDeps.pump` (`root.update`), so Save and Export both pump, under the lock of 8.1. In 8.2 the 500 ms timer could run the live syntax check between two keys. That was safe: the compiler keeps no module state, the check builds its own import dict, and it only reads the model. Since 8.3 the timer skips the check while an operation runs. One key still compiles in one go.
 
-**Room in `tk_gui`.** It has 797 of 800 lines after 8.3, which moved `open_backups_with` to `backup_folder.open_backup_folder`. 8.4 must move something out first too.
+**Room in `tk_gui`.** It has 787 of 800 lines after 8.4, which moved `RESOURCE_LINKS` to `web_links`. 8.3 moved `open_backups_with` to `backup_folder.open_backup_folder`. 8.5 may have to move something out first too.
 
 ## 5. Owner decisions
 
-8.1 and 8.2 needed none. Decision 1 (8.3) is accepted and built; the other five are **OPEN**. Each one is needed only when its slice starts.
+8.1 and 8.2 needed none. Decisions 1 (8.3) and 2 to 4 (8.4) are made. Decisions 5 and 6 are **OPEN**. Each one is needed only when its slice starts.
 
 | # | Slice | Question | Recommendation | State |
 |---|---|---|---|---|
 | 1 | 8.3 | Window closed while a worker job runs | Ask "Closing now can leave the duckyPad half written. Close anyway?", default No. Yes ends the process. Keep refusing between jobs. Never close automatically after a Save. | **Accepted** 2026-12-02 |
-| 2 | 8.4 | macOS `scan` and `sw_reset` | Keep them on the Tk thread until someone tests a reboot and a rescan on a Mac. The cost is a possible freeze of up to 5 s per silent path. | OPEN |
-| 3 | 8.4 | Eject timeout on macOS and Linux (none today) | 30 s, then a warning not to unplug yet. Do not show "Done!" in that case. | OPEN |
-| 4 | 8.4 | Hardware checks | One Connect and one Save by the owner, each on a Pro and a 2020, before the merge. | OPEN |
+| 2 | 8.4 | macOS `scan` and `sw_reset` | Keep them on the Tk thread until someone tests a reboot and a rescan on a Mac. The cost is a possible freeze of up to 5 s per silent path. | **Declined** 2026-12-02: macOS uses the worker too, like the other platforms. Not tested on a Mac (risk in §6). |
+| 3 | 8.4 | Eject timeout on macOS and Linux (none today) | 30 s, then a warning not to unplug yet. Do not show "Done!" in that case. | **Accepted** 2026-12-02: 30 s, the warning, no reboot, no "Done!". The command is left running. |
+| 4 | 8.4 | Hardware checks | One Connect and one Save by the owner, each on a Pro and a 2020, before the merge. | **Declined** 2026-12-02: 8.4 merges without hardware checks. No real device was used. |
 | 5 | 8.5 | A Save before the startup fetch ends uses the cached stdlib | Accept. An offline start already does this. | OPEN |
 | 6 | 8.6 | Visible feedback | Yes, as its own PR, because exact-status tests change. | OPEN |
 
-## 6. Known limits after 8.3
+## 6. Known limits after 8.4
 
-- **Some freezes remain.** The scan, the RTC, the reset, the eject, the drive wait's calls and the network calls still run on the Tk thread (8.4, 8.5). So do the compile of one key, the write of one file, the stale-key check and the import and export zips.
+- **Some freezes remain.** These still run on the Tk thread:
+  - Startup: the stdlib fetch (up to 5 s) and the app update check (up to 2 s) (8.5). Also "Fetch Latest" in the header editor (up to 30 s).
+  - Connect: the 0.1 s sleep after the RTC sync.
+  - Save and Export: the compile of one key, the write of one file, and the 50 ms pause after each profile folder (B99).
+  - Save: the `is_dir` check in `save_flow._ready_target`, the stale-key check (`stale_key_files.find_stale`), the choice of the device backup's folder name (`free_backup_path`), and the file checks in `SkippedOnLoad.synced`.
+  - Import and Export: the zips, and clearing the temp folder.
+- **A slow HID open or close can still freeze the window**, even on the worker, because hidapi holds the GIL there (§7).
+- **macOS scan and reset on the worker are not tested on a Mac.** hidapi's `hid_init` uses the run loop of the importing thread, and `hid_enumerate` runs the caller's, now the worker's. Tk pumping on the main thread keeps running the main run loop. If a rescan on a Mac misses a device after a reboot, look here first.
+- **The close question appears during every job**, also during the scan, the firmware check and the drive wait, when nothing is being written.
+- **After an eject timeout** the unmount command runs on, and the app does not watch it. Nothing stops a later Save or Connect from rebooting the duckyPad while it still flushes; the warning asks the user not to press them yet.
 - **The Pro copy shows no progress.** The window repaints, but the status text stays at "Backing up current profiles..." (8.6).
 - **Input made during a freeze is dropped**, typed text included, and so is input queued behind the operation's click. The user must repeat it. Text already in a box is kept.
 - `root.update()` stays. It is contained, not removed.
@@ -153,7 +171,7 @@ As built:
 - The header editor is not an exclusive operation. It is modal, and its button is guarded, so it cannot open during one.
 - A hung job can be ended with the close question. A hung call on the Tk thread still needs the task manager.
 - Ctrl-C in the console waits for the running job, however often it is pressed.
-- 8.3 was not run on real devices. Decision 4 covers the hardware checks, before 8.4 merges.
+- 8.3 and 8.4 were not run on real devices. The owner chose to merge 8.4 without hardware checks (decision 4).
 - macOS: the local grab is supported by the Tk source only. Real clicks, Cmd-Q and the red close button need a manual check. CI runs the lock tests there. If the queued-key test is flaky on that runner because the app is not active, find the cause. Do not skip it silently.
 
 ## 7. Measured and inferred
@@ -170,7 +188,9 @@ As built:
 **Read in sources or documentation, not run:**
 
 - hidapi 0.15.0: scan, open and close must not run at the same time. `open_path` and `close` hold the GIL, so a slow one still freezes Tk, even on a worker.
-- hidapi 0.15.0 on macOS: `hid_init` uses the run loop of the importing thread, and `hid_enumerate` runs the caller's. This is why 8.4 keeps `scan` and `sw_reset` on Tk there.
+- hidapi 0.15.0 on macOS: `hid_init` uses the run loop of the importing thread, and `hid_enumerate` runs the caller's. This was the reason for the recommendation in decision 2, which the owner declined.
 - Tk on macOS: the grab drops mouse events, and keys go to the focus widget.
 
-**Not run:** macOS by hand, frozen builds, real devices, Wayland, and native dialogs in the real app under the lock.
+**Tested with fakes or stand-in processes (8.4):** which thread each wrapped call runs on, the eject timeout with a real Python child process that goes on after it, and Save's warning through the worker.
+
+**Not run:** macOS by hand (the scan and the reset on the worker included), a real `diskutil` or `umount` that hangs, frozen builds, real devices, Wayland, and native dialogs in the real app under the lock.

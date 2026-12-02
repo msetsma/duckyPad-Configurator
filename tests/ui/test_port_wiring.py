@@ -17,7 +17,6 @@ from pathlib import Path
 import pytest
 
 from dpconfig.entrypoints.tk.ui_dashboard import DashboardCallbacks
-from dpconfig.entrypoints.tk.ui_dialogs import MscWait
 from dpconfig.entrypoints.tk.ui_header_editor import HeaderEditorDeps
 from dpconfig.entrypoints.tk.ui_key_config import KeyConfigCallbacks, TkColorPicker, TkKeyConfigView
 from dpconfig.entrypoints.tk.ui_key_grid import (
@@ -31,6 +30,7 @@ from dpconfig.entrypoints.tk.ui_key_grid import (
 )
 from dpconfig.entrypoints.tk.ui_profiles import ProfilesCallbacks, TkProfileDialogs, TransferCallbacks
 from dpconfig.entrypoints.tk.ui_script_editor import ScriptEditorCallbacks, TkScriptEditorView
+from dpconfig.service_layer.drive_wait import MscWait
 from dpconfig.service_layer.ui_ports import (
     ConnectDeps,
     ConnectPorts,
@@ -106,7 +106,15 @@ FIELDS = {
         'temp_dir_path',
         'write_tree',
     ],
-    'fw_gate_ports': ['app_update_click', 'default_button_color', 'dialogs', 'fw_status', 'label', 'open_url'],
+    'fw_gate_ports': [
+        'app_update_click',
+        'default_button_color',
+        'dialogs',
+        'fw_status',
+        'fw_status_on_worker',
+        'label',
+        'open_url',
+    ],
     'msc_wait': ['clock', 'get_drive', 'mountpoint', 'pump', 'sleep', 'status', 'sw_reset', 'timeout_s'],
     'header_editor_deps': ['dialogs', 'open_folder', 'recheck_script', 'scale', 'stdlib_path', 'theme'],
     'dashboard_callbacks': ['backups', 'connect', 'edit_header', 'save'],

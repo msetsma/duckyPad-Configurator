@@ -1,10 +1,10 @@
-"""Connect's and Save's ports with the blocking file and device calls on a worker (step 8.3, B11). Tk-free.
+"""Connect's and Save's ports with the blocking calls on a worker (steps 8.3 and 8.4, B11). Tk-free.
 
 ``tk_gui`` wraps the ports at click time, so ``connect_ports`` and ``save_ports``
 still carry the real callables. Each wrapped call blocks its flow as before and
-pumps ``ports.status.update`` (``root.update``) while it waits. Dialogs, the
-compile, the tree write, the scan, the RTC, the reset, the eject and the drive
-wait stay on the Tk thread.
+pumps ``ports.status.update`` (``root.update``) while it waits. The drive wait
+and the firmware gate are built inside the flow, so ``tk_gui`` wraps their
+records there. Dialogs, the compile and the tree write stay on the Tk thread.
 """
 
 from collections.abc import Callable
@@ -13,11 +13,12 @@ from dataclasses import replace
 from dpconfig.adapters.progress_report import ProgressCallback
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.sync_plan import SyncPlan
-from dpconfig.service_layer.ui_ports import ConnectPorts, SavePorts
+from dpconfig.service_layer.drive_wait import MscWait
+from dpconfig.service_layer.ui_ports import ConnectPorts, FwGatePorts, SavePorts
 from dpconfig.service_layer.worker import JobRunner
 
 
-__all__ = ['offload_connect', 'offload_save']
+__all__ = ['offload_connect', 'offload_drive_wait', 'offload_fw_gate', 'offload_save']
 
 
 def _offloaded[**P, T](function: Callable[P, T], jobs: JobRunner, pump: Callable[[], object]) -> Callable[P, T]:
@@ -30,17 +31,41 @@ def _offloaded[**P, T](function: Callable[P, T], jobs: JobRunner, pump: Callable
 
 
 def offload_connect(ports: ConnectPorts, jobs: JobRunner) -> ConnectPorts:
-    """``ports`` whose SD dump and tree load run through ``jobs``; the dump's progress is shown on the Tk thread."""
+    """``ports`` whose scan, RTC, SD dump and tree load run through ``jobs``; progress shows on the Tk thread."""
     deps, pump = ports.deps, ports.status.update
 
     def dump_sd(hid_path: bytes, dump_path: str, backup_path: str, progress: ProgressCallback | None) -> bool:
         return jobs.run(lambda report: deps.dump_sd(hid_path, dump_path, backup_path, report), pump, progress)
 
-    return replace(ports, deps=replace(deps, dump_sd=dump_sd, load_tree=_offloaded(deps.load_tree, jobs, pump)))
+    return replace(
+        ports,
+        deps=replace(
+            deps,
+            scan=_offloaded(deps.scan, jobs, pump),
+            sync_rtc=_offloaded(deps.sync_rtc, jobs, pump),
+            dump_sd=dump_sd,
+            load_tree=_offloaded(deps.load_tree, jobs, pump),
+        ),
+    )
+
+
+def offload_drive_wait(wait: MscWait, jobs: JobRunner) -> MscWait:
+    """``wait`` whose drive lookup, reboot and sleep run through ``jobs``; its status and clock stay on the Tk thread."""
+    return replace(
+        wait,
+        get_drive=_offloaded(wait.get_drive, jobs, wait.pump),
+        sw_reset=_offloaded(wait.sw_reset, jobs, wait.pump),
+        sleep=_offloaded(wait.sleep, jobs, wait.pump),
+    )
+
+
+def offload_fw_gate(ports: FwGatePorts, jobs: JobRunner, pump: Callable[[], object]) -> FwGatePorts:
+    """``ports`` whose firmware update check (a network call) runs through ``jobs``."""
+    return replace(ports, fw_status=_offloaded(ports.fw_status, jobs, pump))
 
 
 def offload_save(ports: SavePorts, jobs: JobRunner) -> SavePorts:
-    """``ports`` whose link check, sync plan, device backup, sync and mirror refresh run through ``jobs``."""
+    """``ports`` whose link check, plan, backup, sync, eject, reset and mirror refresh run through ``jobs``."""
     deps, pump = ports.deps, ports.status.update
 
     def apply_sync(plan: SyncPlan, device: DuckyPadDevice, progress: ProgressCallback | None) -> object:
@@ -54,6 +79,8 @@ def offload_save(ports: SavePorts, jobs: JobRunner) -> SavePorts:
             plan_sync=_offloaded(deps.plan_sync, jobs, pump),
             back_up_tree=_offloaded(deps.back_up_tree, jobs, pump),
             apply_sync=apply_sync,
+            eject=_offloaded(deps.eject, jobs, pump),
+            sw_reset=_offloaded(deps.sw_reset, jobs, pump),
             refresh_hid_mirror=_offloaded(deps.refresh_hid_mirror, jobs, pump),
         ),
     )

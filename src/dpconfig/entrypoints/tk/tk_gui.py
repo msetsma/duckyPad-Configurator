@@ -75,18 +75,14 @@ from dpconfig.entrypoints.tk.ui_dashboard import TkStatusLine, TkUpdateLabel
 from dpconfig.entrypoints.tk.ui_key_grid import TkGridView
 from dpconfig.entrypoints.tk.ui_theme import Theme
 from dpconfig.entrypoints.tk.web_links import (
+    RESOURCE_LINKS,
     app_update_click,
-    open_discord_link,
     open_dpp_page,
-    open_duckypad_troubleshooting_url,
-    open_duckypad_user_manual_url,
     open_mac_linux_instruction,
-    open_profile_autoswitcher_url,
-    open_tindie_store,
     open_url_safe,
     script_instruction_click,
 )
-from dpconfig.service_layer import connect_flow, file_sync, fw_gate, load_notice, save_flow, update_label
+from dpconfig.service_layer import connect_flow, drive_wait, file_sync, fw_gate, load_notice, save_flow, update_label
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import (
     ConnectDeps,
@@ -152,10 +148,10 @@ def ui_reset() -> None:
     key_grid_flow.reset_ui(APP_STATE, key_grid_ports())
 
 
-def msc_wait() -> ui_dialogs.MscWait:
+def msc_wait() -> drive_wait.MscWait:
     """What the MSC wait calls, built on every call from this module's current globals (like ``connect_ports``)."""
     app = WINDOW.app
-    return ui_dialogs.MscWait(
+    return drive_wait.MscWait(
         mountpoint=USB_MSC_MOUNTPOINT,
         timeout_s=USB_MSC_SECONDS_TO_WAIT,
         get_drive=hid_op.get_duckypad_drive,
@@ -168,8 +164,8 @@ def msc_wait() -> ui_dialogs.MscWait:
 
 
 def put_duckypad_in_msc_mode_and_get_drive_path(dp_info_dict: DeviceInfo) -> str | None:
-    """Connect's and Save's ``msc_drive``: ``ui_dialogs.msc_drive_path`` over this GUI's device layer and status line."""
-    return ui_dialogs.msc_drive_path(dp_info_dict, msc_wait())
+    """Connect's and Save's ``msc_drive``: ``drive_wait.msc_drive_path``, its blocking calls on the worker."""
+    return drive_wait.msc_drive_path(dp_info_dict, offload.offload_drive_wait(msc_wait(), APP_STATE.jobs))
 
 
 make_dp_info_str = ui_text.dp_info_str
@@ -322,8 +318,9 @@ def fw_gate_ports() -> FwGatePorts:
 
 
 def dpp_is_fw_compatible(dp_info_dict: DeviceInfo) -> bool:
-    """Connect's firmware gate (``fw_gate``); ``connect_ports`` passes it as ``fw_compatible``."""
-    return fw_gate.dpp_is_fw_compatible(fw_gate_ports(), dp_info_dict)
+    """Connect's ``fw_compatible``: the firmware gate (``fw_gate``), its update check on the worker."""
+    ports = offload.offload_fw_gate(fw_gate_ports(), APP_STATE.jobs, WINDOW.app.root.update)
+    return fw_gate.dpp_is_fw_compatible(ports, dp_info_dict)
 
 
 def clear_key_grid() -> None:
@@ -722,13 +719,6 @@ SCRIPT_EDITOR_CALLBACKS = ui_script_editor.ScriptEditorCallbacks(
     press=on_press_rb_click,
     release=on_release_rb_click,
 )
-RESOURCE_LINKS = {
-    'user_manual': open_duckypad_user_manual_url,
-    'autoswitcher': open_profile_autoswitcher_url,
-    'discord': open_discord_link,
-    'troubleshooting': open_duckypad_troubleshooting_url,
-    'tindie': open_tindie_store,
-}
 TRANSFER_CALLBACKS = ui_profiles.TransferCallbacks(
     import_profiles=import_profile_click, export_profiles=export_profile_click
 )
