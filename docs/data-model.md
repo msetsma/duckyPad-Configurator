@@ -126,7 +126,7 @@ The UI's slot list (`ui_key_grid.KeyGrid.slots`, built by `ui_key_grid.join_key_
 │   ├── key<N>.dsb             compiled on-press bytecode (always written, even for an empty script)
 │   ├── key<N>-release.txt     on-release source (written only if not blank; whitespace/newlines only counts as empty, B48)
 │   ├── key<N>-release.dsb     compiled on-release bytecode (written if binary_array_on_release is not None)
-│   └── state_dpp.sps          written by firmware 3.x; the sync deletes state.sps instead (B104, see 7)
+│   └── state_dpp.sps          written by firmware 3.x; the sync deletes it in every profile folder it changes (see 7)
 └── profile<k>_<name>/         legacy naming, read only when profile_info.txt is absent
 ```
 
@@ -266,10 +266,10 @@ Sync filter `sync_plan.is_duckypad_file(name)` (was `my_compare.py:9-29` at `e8d
 
 - Blacklist first: any name containing `keymaps` (case-insensitive) is never touched.
 - Whitelist: name must start (case-insensitive) with `profile_`, `dpkm_`, `config.txt`, `key`, `profile_info.txt` or `user_header.txt`.
-- Consequence: `state.sps` and legacy `profile<k>_x` folders are invisible to the diff; any `profile_*` folder present on the device but not in the backup is deleted, as are `key*` / `config.txt` files inside a kept profile folder that the backup lacks, except paths the load skipped (`LoadReport.protected_paths`, passed as `sync_scan.get_file_sync_ops(..., protected=...)`): those are never deleted, and a folder holding one is emptied around it instead of removed (B4).
+- Consequence: `state_dpp.sps` and legacy `profile<k>_x` folders are invisible to the diff; any `profile_*` folder present on the device but not in the backup is deleted, as are `key*` / `config.txt` files inside a kept profile folder that the backup lacks, except paths the load skipped (`LoadReport.protected_paths`, passed as `sync_scan.get_file_sync_ops(..., protected=...)`): those are never deleted, and a folder holding one is emptied around it instead of removed (B4).
 - Only the top level and one level of subfolders are compared: `sync_scan.scan_trees` reads those two levels and `sync_plan.plan_sync_ops` plans from them (since step L1d; was `get_file_sync_ops`, `my_compare.py:113-144` at `e8d5d58`).
 
-`state.sps` deletion (`sync_plan.get_remove_sps_ops`): for every op whose device-side folder (`sync_plan._device_parent`: a copy's `destination_parent`, otherwise `source_parent`) starts with `profile`, one `rmf state.sps` op on that folder is added, one per distinct (local_dir, device folder), sorted. `sync_plan.plan_sync_ops` drops any of these that would delete a protected path (B4). Since step 5 (B14 fixed) a copy's folder is taken from its `destination_parent` (the device), so on MSC and local-folder saves a profile that only gains files also loses the device's `state.sps`. Before step 5 the delete for an added file targeted the backup folder (`my_compare.py:88-96` at `e8d5d58`).
+`state_dpp.sps` deletion (`sync_plan.get_remove_sps_ops`): for every op whose device-side folder (`sync_plan._device_parent`: a copy's `destination_parent`, otherwise `source_parent`) starts with `profile`, one `rmf state_dpp.sps` op on that folder is added, one per distinct (local_dir, device folder), sorted. `sync_plan.plan_sync_ops` drops any of these that would delete a protected path (B4). Since step 5 (B14 fixed) a copy's folder is taken from its `destination_parent` (the device), so on MSC and local-folder saves a profile that only gains files also loses the device's `state_dpp.sps`. Before step 5 the delete for an added file targeted the backup folder (`my_compare.py:88-96` at `e8d5d58`).
 
 ```mermaid
 flowchart TD

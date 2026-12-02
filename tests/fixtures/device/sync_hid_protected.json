@@ -2,8 +2,8 @@
  "deleted": [
   "/profile_Gone/config.txt",
   "/profile_Gone/key1.txt",
-  "/profile_Gone/state.sps",
-  "/profile_Main/state.sps"
+  "/profile_Gone/state_dpp.sps",
+  "/profile_Main/state_dpp.sps"
  ],
  "sd_after": {
   "dirs": [

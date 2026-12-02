@@ -62,7 +62,7 @@
       "destination_path": null,
       "local_dir": "profile_Ascii",
       "source_parent": "<device>/profile_Ascii",
-      "source_path": "state.sps"
+      "source_path": "state_dpp.sps"
     },
     {
       "action": "rmf",
@@ -70,7 +70,7 @@
       "destination_path": null,
       "local_dir": "profile_Caf\u00e9",
       "source_parent": "<device>/profile_Caf\u00e9",
-      "source_path": "state.sps"
+      "source_path": "state_dpp.sps"
     },
     {
       "action": "rmf",
@@ -78,7 +78,7 @@
       "destination_path": null,
       "local_dir": "profile_\u65e5\u672c",
       "source_parent": "<device>/profile_\u65e5\u672c",
-      "source_path": "state.sps"
+      "source_path": "state_dpp.sps"
     }
   ],
   "protected": [

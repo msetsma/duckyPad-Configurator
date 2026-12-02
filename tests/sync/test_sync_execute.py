@@ -3,7 +3,7 @@
 MSC path (usbmsc and local_dir run the same code): the golden
 goldens/after_sync/<case>.json records both trees after the sync, as sha256 per
 file. The backup tree is recorded too because B14 makes the sync delete
-state.sps inside the *backup* folder instead of the device.
+state_dpp.sps inside the *backup* folder instead of the device.
 
 HID path: file_sync.duckypad_file_sync_hid is mocked, or run against a fake
 hid.device with do_hid_fileop recorded (goldens/hid/<case>.json).
@@ -49,12 +49,12 @@ def test_msc_sync_result_matches_golden(case: str, connection: str, tmp_path: Pa
 
 @pytest.mark.parametrize('case', OK_CASES)
 def test_msc_sync_is_idempotent_for_whitelisted_files(case: str, tmp_path: Path) -> None:
-    """A second sync of the result plans only state.sps deletes, or nothing."""
+    """A second sync of the result plans only state_dpp.sps deletes, or nothing."""
     paths = copy_case(case, tmp_path)
     _sync(paths, 'usbmsc')
     ops = sync_scan.get_file_sync_ops(str(paths.device), str(paths.backup))
     leftovers = {(op.action, op.source_path) for op in ops}
-    assert leftovers <= {('rmf', 'state.sps')}
+    assert leftovers <= {('rmf', 'state_dpp.sps')}
 
 
 @pytest.mark.parametrize('connection', ['usbmsc', 'local_dir'])
@@ -121,7 +121,7 @@ class _FakeHidDevice:
 def test_hid_sync_ops_match_golden(case: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Ops file_sync.duckypad_file_sync_hid sends, with the device path make_hid_file_path builds.
 
-    hid_path joins local_dir and source_path, so on HID the B14 state.sps delete
+    hid_path joins local_dir and source_path, so on HID the B14 state_dpp.sps delete
     reaches the device. Separators are normalized to '/' in the golden; on Windows
     the real path string holds a backslash for nested source paths.
     """
