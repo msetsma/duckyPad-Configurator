@@ -26,7 +26,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from dpconfig.domain.domain_errors import DeviceBusyError, DeviceReplyError, DeviceTimeoutError
+from dpconfig.domain.domain_errors import DeviceBusyError, DeviceReplyError, DeviceTimeoutError, HidRequestError
 
 
 __all__ = [
@@ -106,9 +106,12 @@ DEFAULT_PACING = Pacing()
 
 
 def make_frame(opcode: int, payload: Sequence[int] = (), length: int = 0) -> list[int]:
-    """A 64-byte request: report ID, ``length`` byte, ``opcode``, ``payload`` from byte 3, zero padded."""
+    """A 64-byte request: report ID, ``length`` byte, ``opcode``, ``payload`` from byte 3, zero padded.
+
+    ``HidRequestError`` when ``payload`` does not fit.
+    """
     if len(payload) > MAX_PAYLOAD:
-        raise ValueError(f'HID payload too long: {len(payload)} > {MAX_PAYLOAD} bytes')
+        raise HidRequestError(f'HID payload too long: {len(payload)} > {MAX_PAYLOAD} bytes')
     frame = [0] * FRAME_SIZE
     frame[0] = REPORT_ID
     frame[1] = length
@@ -118,8 +121,15 @@ def make_frame(opcode: int, payload: Sequence[int] = (), length: int = 0) -> lis
 
 
 def text_payload(text: str) -> list[int]:
-    """One ``ord(c)`` per character, as the firmware's C strings expect; the zeroed frame ends the string."""
-    return [ord(char) for char in text]
+    """One ``ord(c)`` per character, as the firmware's C strings expect; the zeroed frame ends the string.
+
+    B74 (fixed): a character above 255 raises ``HidRequestError``, with the text of the ``ValueError``
+    hidapi used to raise for it.
+    """
+    try:
+        return list(bytes(ord(char) for char in text))
+    except ValueError as e:
+        raise HidRequestError(str(e)) from e
 
 
 def exchange(dev: HidHandle, frame: Sequence[int], what: str, pacing: Pacing = DEFAULT_PACING) -> list[int]:

@@ -3,7 +3,7 @@
 The Save order, the guardrails and the goldens are pinned by
 ``test_save_click_*.py`` and ``test_profile_scenarios.py``; these tests cover
 what the move introduced: the save hooks factory, the import function over
-ports, the default steps and the ``except (DuckypadError, OSError, ValueError)``
+ports, the default steps and the ``except (DuckypadError, OSError)``
 boundary that replaced ``except Exception``.
 """
 
@@ -18,7 +18,7 @@ from app_state_support import make_session
 from save_fakes import GuiStub, RecordingGui, SaveRun, make_save_run
 
 from dpconfig.domain.device_model import DuckyPadDevice
-from dpconfig.domain.domain_errors import EjectTimeoutError, SaveError
+from dpconfig.domain.domain_errors import EjectTimeoutError, HidRequestError, SaveError
 from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT_PRO
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.sync_plan import SyncPlan
@@ -207,11 +207,18 @@ def test_unexpected_sync_error_shows_its_text_and_logs_the_traceback(
 
 
 def test_a_bad_hid_path_in_the_sync_shows_its_text(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Step 7.7: a ``ValueError`` from data (a HID path too long or not ASCII) still ends in the dialog."""
+    """B74 (fixed): a HID path the device cannot take is a domain error now; the dialog is the same."""
     gui = RecordingGui()
-    _run(tmp_path, gui, ValueError('bytes must be in range(0, 256)')).save_click()
+    _run(tmp_path, gui, HidRequestError('bytes must be in range(0, 256)')).save_click()
     assert (gui.calls[-1], gui.titles[-1]) == ('info:bytes must be in range(0, 256)', ('info', 'save_click'))
     assert capsys.readouterr().out.startswith('save_click: bytes must be in range(0, 256)\nTraceback')
+
+
+def test_b74_a_value_error_is_a_bug_and_propagates(tmp_path: Path) -> None:
+    gui = RecordingGui()
+    with pytest.raises(ValueError, match='bug'):
+        _run(tmp_path, gui, ValueError('bug')).save_click()
+    assert not [call for call in gui.calls if call.startswith('info:')]
 
 
 def test_b18_type_error_is_a_bug_and_propagates(tmp_path: Path) -> None:

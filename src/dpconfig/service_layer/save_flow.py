@@ -362,8 +362,7 @@ def save_click(state: Session, ports: SavePorts, steps: SaveSteps = DEFAULT_STEP
     except (DeviceError, SyncDeleteError) as e:
         ports.status.set('Save failed')
         ports.dialogs.showerror('Save failed', str(e))
-    except (DuckypadError, OSError, ValueError) as e:
-        # B74
+    except (DuckypadError, OSError) as e:
         console.exception('save_click: %s', e)
         ports.dialogs.showinfo('save_click', str(e))
 

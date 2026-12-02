@@ -4,7 +4,7 @@ import pytest
 
 from device.fake_hid import FakeFirmware, FakeHidBus, FakeHidDevice
 from dpconfig.adapters import hid_transport
-from dpconfig.domain.domain_errors import DeviceBusyError, DeviceReplyError, DeviceTimeoutError
+from dpconfig.domain.domain_errors import DeviceBusyError, DeviceReplyError, DeviceTimeoutError, HidRequestError
 
 
 DELETE_FILE = 17
@@ -42,12 +42,19 @@ def test_make_frame_layout() -> None:
 
 def test_make_frame_payload_limit() -> None:
     assert hid_transport.make_frame(14, [1] * 61)[-1] == 1
-    with pytest.raises(ValueError, match='HID payload too long: 62 > 61 bytes'):
+    with pytest.raises(HidRequestError, match=r'^HID payload too long: 62 > 61 bytes$'):
         hid_transport.make_frame(14, [1] * 62)
 
 
 def test_text_payload_is_one_byte_per_char() -> None:
     assert hid_transport.text_payload('/a\xe9') == [0x2F, 0x61, 0xE9]
+
+
+def test_b74_text_payload_refuses_a_character_above_one_byte() -> None:
+    """B74 (fixed): hidapi raised a bare ``ValueError`` for it at the write; the text is the same."""
+    assert hid_transport.text_payload('\xff') == [0xFF]
+    with pytest.raises(HidRequestError, match=r'^bytes must be in range\(0, 256\)$'):
+        hid_transport.text_payload('/\u0100')
 
 
 def test_request_returns_ok_reply(hid_bus: FakeHidBus) -> None:

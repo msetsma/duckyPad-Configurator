@@ -8,7 +8,7 @@ import pytest
 from device.conftest import UiRecorder
 from device.fake_hid import FakeFirmware, FakeHidBus, FakeSdCard
 from device.goldens import assert_golden, normalize_path_packets, split_transactions
-from dpconfig.domain.domain_errors import DeviceReplyError, DeviceTimeoutError
+from dpconfig.domain.domain_errors import DeviceReplyError, DeviceTimeoutError, HidRequestError
 from dpconfig.service_layer import file_sync
 
 
@@ -112,3 +112,13 @@ def test_sync_path_too_long_closes_handle(hid_bus: FakeHidBus, tmp_path: Path) -
     with pytest.raises(OSError, match='HID file path too long'):
         file_sync.duckypad_file_sync_hid(b'dp20', str(device), str(backup))
     assert hid_bus.transcript[-1] == 'close dp20'
+
+
+def test_b74_a_name_above_one_byte_stops_the_sync_before_its_op_is_sent(hid_bus: FakeHidBus, tmp_path: Path) -> None:
+    device = write_tree(tmp_path / 'device', {'profile_A/key1.txt': b'a'})
+    backup = write_tree(tmp_path / 'backup', {'profile_A/key1.txt': b'a', 'profile_\u0416/key1.txt': b'a'})
+    hid_bus.add_device(b'dp20', FakeFirmware(model=20))
+    with pytest.raises(HidRequestError, match=r'^bytes must be in range\(0, 256\)$'):
+        file_sync.duckypad_file_sync_hid(b'dp20', str(device), str(backup))
+    assert hid_bus.transcript[-1] == 'close dp20'
+    assert hid_bus.writes() == []

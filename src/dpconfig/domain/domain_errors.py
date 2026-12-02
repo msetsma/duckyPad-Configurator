@@ -13,6 +13,7 @@ __all__ = [
     'DeviceTimeoutError',
     'DuckypadError',
     'EjectTimeoutError',
+    'HidRequestError',
     'NetworkError',
     'ProfileImportError',
     'ProfileLoadError',
@@ -64,6 +65,10 @@ class DeviceBusyError(DeviceError):
 
 class DeviceReplyError(DeviceError):
     """The duckyPad replied to a HID request with a status other than OK."""
+
+
+class HidRequestError(DuckypadError):
+    """A HID request that cannot be built (text above one byte per character, or too long); nothing was sent (B74)."""
 
 
 class SyncDeleteError(DuckypadError):
