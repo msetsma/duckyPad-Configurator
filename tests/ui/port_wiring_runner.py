@@ -80,6 +80,7 @@ def _connect(g: dict[str, Any]) -> Checks:
         'hid_dump_path': deps.hid_dump_path == g['hid_dump_path'],
         'backup_path': deps.backup_path == g['backup_path'],
         'open_mac_linux_instruction': deps.open_mac_linux_instruction is g['open_mac_linux_instruction'],
+        'load_tree': deps.load_tree is sys.modules['dpconfig.adapters.profile_store'].load_tree,
         'grid_errors': ports.grid_errors == g['CONNECT_GRID_ERRORS'],
     }
 
@@ -88,6 +89,8 @@ def _save(g: dict[str, Any]) -> Checks:
     ports = g['save_ports']()
     deps = ports.deps
     file_sync = sys.modules['dpconfig.service_layer.file_sync']
+    store = sys.modules['dpconfig.adapters.profile_store']
+    backup = sys.modules['dpconfig.adapters.device_backup']
     hid_op = sys.modules['dpconfig.adapters.hid_op']
     return {
         'dialogs': type(ports.dialogs) is g['TkDialogs'],
@@ -108,6 +111,11 @@ def _save(g: dict[str, Any]) -> Checks:
         'progress': deps.progress is g['show_device_progress'],
         'sleep': deps.sleep is time.sleep,
         'now': deps.now == datetime.now,
+        'write_tree': deps.write_tree is store.write_profile_tree,
+        'backup_dir_name': deps.backup_dir_name is store.make_backup_dir_name,
+        'free_backup_path': deps.free_backup_path is backup.free_device_backup_path,
+        'back_up_tree': deps.back_up_tree is backup.back_up_device_tree,
+        'import_zip': deps.import_zip is sys.modules['dpconfig.adapters.profile_transfer'].import_profile_zip,
     }
 
 
@@ -160,7 +168,7 @@ def _dashboard(g: dict[str, Any]) -> Checks:
     """Step 7.9a: what the Dashboard buttons call (``DASHBOARD_CALLBACKS``), read without calling them.
 
     Edit Headers is a lambda (the snapshots record ``<lambda>``); its code must call
-    ``edit_header_button_click`` with ``APP_STATE.settings``.
+    ``edit_header_button_click`` with ``APP_STATE.session.settings``.
     """
     callbacks = g['DASHBOARD_CALLBACKS']
     edit_header = callbacks.edit_header
@@ -170,7 +178,7 @@ def _dashboard(g: dict[str, Any]) -> Checks:
         'backups': callbacks.backups is g['backup_button_click'],
         'edit_header': edit_header.__name__ == '<lambda>'
         and edit_header.__globals__ is g
-        and {'edit_header_button_click', 'APP_STATE', 'settings'} <= set(edit_header.__code__.co_names),
+        and {'edit_header_button_click', 'APP_STATE', 'session', 'settings'} <= set(edit_header.__code__.co_names),
     }
 
 

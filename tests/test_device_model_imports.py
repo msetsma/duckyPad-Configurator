@@ -23,6 +23,7 @@ HID_FREE = (
     'profile_delete_confirm',
     'profile_store',
     'save_flow',
+    'session',
     'ui_layout',
     'ui_ports',
 )

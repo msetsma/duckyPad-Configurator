@@ -1,6 +1,6 @@
 """Port fakes for ``save_flow`` (step 7.7): one recording fake is the dialogs, the status line and the grid.
 
-``make_save_run`` wires a fake and an ``AppState`` into ``ui_ports.SavePorts`` with the
+``make_save_run`` wires a fake and a ``Session`` into ``ui_ports.SavePorts`` with the
 device layer stubbed (``plan_sync`` stays the real, pure planner), so the real Save,
 import and export code runs and nothing talks to a device. The fakes are records:
 every port call lands in a list the test reads, so no stub can go dead.
@@ -12,9 +12,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from app_state import AppState
+from dpconfig.adapters import device_backup, profile_store, profile_transfer
 from dpconfig.service_layer import file_sync, save_flow
 from dpconfig.service_layer.save_flow import SaveSteps
+from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import SaveDeps, SavePorts
 
 
@@ -145,7 +146,7 @@ class GuiStub(RecordingGui):
 class SaveRun:
     """The state Save changes, the ports it talks through and the steps it runs."""
 
-    state: AppState
+    state: Session
     ports: SavePorts
     steps: SaveSteps = save_flow.DEFAULT_STEPS
 
@@ -162,7 +163,7 @@ class SaveRun:
 
 
 def make_save_run(
-    tmp_path: Path, gui: RecordingGui, state: AppState, steps: SaveSteps = save_flow.DEFAULT_STEPS, **deps: Any
+    tmp_path: Path, gui: RecordingGui, state: Session, steps: SaveSteps = save_flow.DEFAULT_STEPS, **deps: Any
 ) -> SaveRun:
     """``gui`` as every port; the sync and device calls only record; ``deps`` replaces ``SaveDeps`` fields."""
     record = gui.record
@@ -179,6 +180,11 @@ def make_save_run(
         progress=None,
         sleep=lambda seconds: None,
         now=datetime.now,
+        write_tree=profile_store.write_profile_tree,
+        backup_dir_name=profile_store.make_backup_dir_name,
+        free_backup_path=device_backup.free_device_backup_path,
+        back_up_tree=device_backup.back_up_device_tree,
+        import_zip=profile_transfer.import_profile_zip,
     )
     ports = SavePorts(dialogs=gui, status=gui, grid=gui, deps=replace(defaults, **deps))
     return SaveRun(state=state, ports=ports, steps=steps)

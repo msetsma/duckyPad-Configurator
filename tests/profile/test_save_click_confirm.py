@@ -12,10 +12,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
-from app_state_support import make_app_state
+from app_state_support import make_session
 from save_fakes import RecordingGui, SaveRun, make_save_run
 
-from app_state import AppState
 from dpconfig.adapters import device_backup
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.domain_errors import DeviceReplyError, SyncDeleteError
@@ -23,12 +22,13 @@ from dpconfig.domain.sync_plan import SyncPlan
 from dpconfig.service_layer import file_sync, load_notice, profile_delete_confirm, save_flow
 from dpconfig.service_layer.profile_delete_confirm import ProfileChanges
 from dpconfig.service_layer.save_flow import SaveSteps
+from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import SavePorts
 
 
 KEY = b'STRING hi\n'
 CONNECTIONS = ['usbmsc', 'hidmsg', 'local_dir']
-BACKING_UP = f'status:{device_backup.BACKUP_STATUS}'
+BACKING_UP = f'status:{save_flow.BACKUP_STATUS}'
 DEVICE_TREE = {'profile_A/key1.txt': KEY, 'profile_B/key1.txt': KEY}
 
 
@@ -69,7 +69,7 @@ def _prepare(tmp_path: Path, gui: ConfirmGui, connection: str, model: dict[str, 
     device.connection_type = getattr(device, connection)
     device.info_dict = {'hid_path': b'x'}
 
-    def save_everything(state: AppState, ports: SavePorts, path: str, dp_obj: object) -> bool:
+    def save_everything(state: Session, ports: SavePorts, path: str, dp_obj: object) -> bool:
         del state, ports, dp_obj
         _write(Path(path), model)
         return True
@@ -77,7 +77,7 @@ def _prepare(tmp_path: Path, gui: ConfirmGui, connection: str, model: dict[str, 
     return make_save_run(
         tmp_path,
         gui,
-        make_app_state(device=device, root_path=str(device_root), skipped_on_load=load_notice.SkippedOnLoad()),
+        make_session(device=device, root_path=str(device_root), skipped_on_load=load_notice.SkippedOnLoad()),
         steps=SaveSteps(save_everything=save_everything, backup_dir_name=lambda state, ports: 'b1'),
         apply_sync=gui.apply_sync,
         refresh_hid_mirror=gui.refresh_hid_mirror,
@@ -197,7 +197,7 @@ def test_failed_backup_save_stops_before_the_device(tmp_path: Path) -> None:
     gui = ConfirmGui(answer=True)
     glue = _prepare(tmp_path, gui, 'usbmsc', {'profile_A/key1.txt': KEY})
 
-    def failing_save(state: AppState, ports: SavePorts, path: str, dp_obj: object) -> bool:
+    def failing_save(state: Session, ports: SavePorts, path: str, dp_obj: object) -> bool:
         del state, ports, path, dp_obj
         return False
 

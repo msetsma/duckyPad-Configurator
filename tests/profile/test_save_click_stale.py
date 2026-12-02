@@ -12,22 +12,22 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
-from app_state_support import make_app_state
+from app_state_support import make_session
 from save_fakes import RecordingGui, SaveRun, make_save_run
 
-from app_state import AppState
 from dpconfig.adapters import device_backup, profile_store, sync_exec
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.sync_plan import SyncPlan
-from dpconfig.service_layer import load_notice, profile_delete_confirm, stale_key_files
+from dpconfig.service_layer import load_notice, profile_delete_confirm, save_flow, stale_key_files
 from dpconfig.service_layer.save_flow import SaveSteps
+from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import SavePorts
 
 
 KEY = b'STRING hi\n'
 DSB = b'\xff\x02\x00\x0b'
 CONNECTIONS = ['usbmsc', 'hidmsg', 'local_dir']
-BACKING_UP = f'status:{device_backup.BACKUP_STATUS}'
+BACKING_UP = f'status:{save_flow.BACKUP_STATUS}'
 STALE = frozenset({'profile_A/key3-release.txt', 'profile_A/key3-release.dsb'})
 DEVICE_TREE = {
     'profile_info.txt': b'1 A\n',
@@ -101,7 +101,7 @@ def _prepare(tmp_path: Path, gui: StaleGui, connection: str, model: dict[str, by
     device.info_dict = {'hid_path': b'x'}
     names = iter(['b1', 'b2', 'b3'])
 
-    def save_everything(state: AppState, ports: SavePorts, path: str, dp_obj: object) -> bool:
+    def save_everything(state: Session, ports: SavePorts, path: str, dp_obj: object) -> bool:
         del state, ports, dp_obj
         _write(Path(path), model)
         return True
@@ -109,7 +109,7 @@ def _prepare(tmp_path: Path, gui: StaleGui, connection: str, model: dict[str, by
     return make_save_run(
         tmp_path,
         gui,
-        make_app_state(device=device, root_path=str(device_root), skipped_on_load=_load(device_root)),
+        make_session(device=device, root_path=str(device_root), skipped_on_load=_load(device_root)),
         steps=SaveSteps(save_everything=save_everything, backup_dir_name=lambda state, ports: next(names)),
         apply_sync=gui.apply_sync,
         refresh_hid_mirror=gui.refresh_hid_mirror,

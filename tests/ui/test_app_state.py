@@ -1,4 +1,4 @@
-"""Step 7.5a: the GUI keeps its model in one ``AppState``, and prints through ``console``.
+"""Step 7.5a: the GUI keeps its state in one ``AppState``, and prints through ``console``.
 
 The AST guard reads ``duckypad_config.py`` (and, since step 7.6,
 ``connect_flow.py``; since step 7.7 ``save_flow.py`` and ``fw_gate.py``; since step 7.8
@@ -10,7 +10,8 @@ The AST guard reads ``duckypad_config.py`` (and, since step 7.6,
 ``key_grid_flow.py``; since step 7.10 ``ui_app.py``) as text, without
 importing it: no code names a retired model global, and ``APP_STATE`` is
 built once at module level and never rebound. The unit tests pin
-``AppState`` (slots, keyword-only required fields) and ``console_log.console``
+``AppState`` and, since step L4b, the ``session.Session`` that holds its model
+(slots, keyword-only required fields) and ``console_log.console``
 (writes like ``print``, leaves the root logger alone).
 """
 
@@ -28,6 +29,7 @@ from dpconfig.adapters import console_log
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings, dp_profile
 from dpconfig.service_layer.load_notice import SkippedOnLoad
+from dpconfig.service_layer.session import Session
 
 
 GUI_SOURCES = module_paths(
@@ -54,7 +56,7 @@ GUI_SOURCES = module_paths(
 RETIRED_GLOBALS = frozenset(
     {'THIS_DUCKYPAD', 'this_global_setting', 'profile_list', 'dp_root_folder_path', 'skipped_on_load'}
 )
-APP_STATE_FIELDS = ('device', 'settings', 'profiles', 'root_path', 'skipped_on_load')
+SESSION_FIELDS = ('device', 'settings', 'profiles', 'root_path', 'skipped_on_load')
 UI_FIELDS = ('selected_key', 'last_rgb', 'drag', 'expansion_page', 'keys_landscape', 'notices', 'editor')
 
 
@@ -65,8 +67,8 @@ def gui_tree() -> ast.Module:
     return ast.Module(body=[stmt for tree in trees for stmt in tree.body], type_ignores=[])
 
 
-def _is_app_state_call(node: ast.AST) -> bool:
-    return isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == 'AppState'
+def _is_call_of(node: ast.AST, name: str) -> bool:
+    return isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == name
 
 
 def _bound_names(target: ast.expr) -> list[str]:
@@ -112,11 +114,11 @@ def test_no_global_or_nonlocal_statement_names_a_retired_global(gui_tree: ast.Mo
     assert hits == []
 
 
-def test_no_keyword_argument_names_a_retired_global_outside_app_state(gui_tree: ast.Module) -> None:
+def test_no_keyword_argument_names_a_retired_global_outside_session(gui_tree: ast.Module) -> None:
     hits = [
         f'{node.lineno}: {keyword.arg}'
         for node in ast.walk(gui_tree)
-        if isinstance(node, ast.Call) and not _is_app_state_call(node)
+        if isinstance(node, ast.Call) and not _is_call_of(node, 'Session')
         for keyword in node.keywords
         if keyword.arg in RETIRED_GLOBALS
     ]
@@ -134,10 +136,25 @@ def test_app_state_is_built_once_at_module_level_with_every_field(gui_tree: ast.
     stmt = bindings[0]
     assert isinstance(stmt, ast.Assign)
     assert [ast.unparse(target) for target in stmt.targets] == ['APP_STATE']
-    assert _is_app_state_call(stmt.value)
+    assert _is_call_of(stmt.value, 'AppState')
     assert isinstance(stmt.value, ast.Call)
     assert stmt.value.args == []
-    assert sorted(keyword.arg or '**' for keyword in stmt.value.keywords) == sorted(APP_STATE_FIELDS)
+    assert [keyword.arg for keyword in stmt.value.keywords] == ['session']
+    session = stmt.value.keywords[0].value
+    assert _is_call_of(session, 'Session')
+    assert isinstance(session, ast.Call)
+    assert session.args == []
+    assert sorted(keyword.arg or '**' for keyword in session.keywords) == sorted(SESSION_FIELDS)
+
+
+def test_the_session_of_app_state_is_never_rebound(gui_tree: ast.Module) -> None:
+    """Step L4b: Connect and Save get ``APP_STATE.session``, so a second ``Session`` would split the model."""
+    hits = [
+        node.lineno
+        for node in ast.walk(gui_tree)
+        if isinstance(node, ast.Attribute) and node.attr == 'session' and isinstance(node.ctx, ast.Store | ast.Del)
+    ]
+    assert hits == []
 
 
 def test_app_state_is_never_rebound(gui_tree: ast.Module) -> None:
@@ -165,13 +182,13 @@ def _fields() -> dict[str, object]:
     }
 
 
-def _untyped_app_state() -> Callable[..., object]:
-    """``AppState`` seen as an untyped callable, so a test can make the calls its signature forbids."""
-    return AppState
+def _untyped(cls: Callable[..., object]) -> Callable[..., object]:
+    """A class seen as an untyped callable, so a test can make the calls its signature forbids."""
+    return cls
 
 
-def _state() -> AppState:
-    return AppState(
+def _session() -> Session:
+    return Session(
         device=DuckyPadDevice(),
         settings=dp_global_settings(),
         profiles=[dp_profile()],
@@ -180,44 +197,71 @@ def _state() -> AppState:
     )
 
 
-def test_app_state_stores_what_was_passed() -> None:
+def _state() -> AppState:
+    return AppState(session=_session())
+
+
+def test_session_stores_what_was_passed() -> None:
     fields = _fields()
-    state = _untyped_app_state()(**fields)
+    session = _untyped(Session)(**fields)
     for name, value in fields.items():
-        assert getattr(state, name) is value
+        assert getattr(session, name) is value
 
 
-def test_app_state_slots_are_exactly_the_fields() -> None:
-    assert sorted(AppState.__slots__) == sorted(APP_STATE_FIELDS + UI_FIELDS)
+def test_app_state_stores_the_session() -> None:
+    session = _session()
+    assert AppState(session=session).session is session
 
 
-def test_app_state_has_no_instance_dict() -> None:
-    assert not hasattr(_state(), '__dict__')
+def test_slots_are_exactly_the_fields() -> None:
+    assert sorted(Session.__slots__) == sorted(SESSION_FIELDS)
+    assert sorted(AppState.__slots__) == sorted(('session', *UI_FIELDS))
 
 
+@pytest.mark.parametrize('make', [_session, _state], ids=['session', 'app_state'])
+def test_state_objects_have_no_instance_dict(make: Callable[[], object]) -> None:
+    assert not hasattr(make(), '__dict__')
+
+
+@pytest.mark.parametrize('make', [_session, _state], ids=['session', 'app_state'])
 @pytest.mark.parametrize('name', ['connected', 'profile_list', 'THIS_DUCKYPAD'])
-def test_app_state_refuses_an_unknown_attribute(name: str) -> None:
-    state = _state()
+def test_state_objects_refuse_an_unknown_attribute(make: Callable[[], object], name: str) -> None:
+    state = make()
     with pytest.raises(AttributeError):
         setattr(state, name, True)
 
 
-def test_app_state_fields_can_be_changed_in_place() -> None:
+@pytest.mark.parametrize('name', SESSION_FIELDS)
+def test_app_state_refuses_the_old_model_fields(name: str) -> None:
+    """Step L4b: the model fields are on ``AppState.session`` only, so a stale write cannot go unnoticed."""
     state = _state()
-    state.root_path = 'profiles_dir'
-    assert state.root_path == 'profiles_dir'
+    with pytest.raises(AttributeError):
+        setattr(state, name, None)
 
 
-def test_app_state_refuses_positional_arguments() -> None:
+def test_session_fields_can_be_changed_in_place() -> None:
+    session = _session()
+    session.root_path = 'profiles_dir'
+    assert session.root_path == 'profiles_dir'
+
+
+def test_state_objects_refuse_positional_arguments() -> None:
     with pytest.raises(TypeError):
-        _untyped_app_state()(*_fields().values())
+        _untyped(Session)(*_fields().values())
+    with pytest.raises(TypeError):
+        _untyped(AppState)(_session())
 
 
-@pytest.mark.parametrize('missing', APP_STATE_FIELDS)
-def test_app_state_requires_every_field(missing: str) -> None:
+@pytest.mark.parametrize('missing', SESSION_FIELDS)
+def test_session_requires_every_field(missing: str) -> None:
     fields = {name: value for name, value in _fields().items() if name != missing}
     with pytest.raises(TypeError, match=missing):
-        _untyped_app_state()(**fields)
+        _untyped(Session)(**fields)
+
+
+def test_app_state_requires_the_session() -> None:
+    with pytest.raises(TypeError, match='session'):
+        _untyped(AppState)()
 
 
 @pytest.mark.parametrize(

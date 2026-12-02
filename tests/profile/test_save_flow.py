@@ -14,10 +14,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
-from app_state_support import make_app_state
+from app_state_support import make_session
 from save_fakes import GuiStub, RecordingGui, SaveRun, make_save_run
 
-from app_state import AppState
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.domain_errors import SaveError
 from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT
@@ -25,6 +24,7 @@ from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.sync_plan import SyncPlan
 from dpconfig.service_layer import save_flow
 from dpconfig.service_layer.save_flow import SaveSteps
+from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import SavePorts
 
 
@@ -59,14 +59,13 @@ def test_default_steps_are_save_flows_own_functions() -> None:
     )
 
 
-def test_save_everything_reports_a_failed_write(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_save_everything_reports_a_failed_write(tmp_path: Path) -> None:
     def failing_write(*args: object) -> None:
         del args
         raise SaveError('disk full')
 
-    monkeypatch.setattr(save_flow.profile_store, 'write_profile_tree', failing_write)
     gui = GuiStub()
-    run = make_save_run(tmp_path, gui, make_app_state())
+    run = make_save_run(tmp_path, gui, make_session(), write_tree=failing_write)
     assert save_flow.save_everything(run.state, run.ports, str(tmp_path / 'out'), DuckyPadDevice()) is False
     assert (gui.errors, gui.events) == (['disk full'], ['Saving...', '<update>', 'Save FAILED!'])
 
@@ -78,9 +77,9 @@ def _zip(path: Path, members: dict[str, str]) -> Path:
     return path
 
 
-def _import(tmp_path: Path, open_path: str) -> tuple[GuiStub, AppState]:
+def _import(tmp_path: Path, open_path: str) -> tuple[GuiStub, Session]:
     gui = GuiStub(open_path=open_path)
-    state = make_app_state()
+    state = make_session()
     run = make_save_run(tmp_path, gui, state)
     save_flow.import_profile(run.state, run.ports)
     return gui, state
@@ -108,7 +107,7 @@ def test_import_appends_the_profile_and_redraws(tmp_path: Path) -> None:
 
     archive = _zip(tmp_path / 'x.zip', {'profile_X/config.txt': 'z1 One\n', 'profile_X/key1.txt': 'STRING 1\n'})
     gui = DisplayGui(open_path=str(archive))
-    state = make_app_state()
+    state = make_session()
     save_flow.import_profile(state, make_save_run(tmp_path, gui, state).ports)
     assert [profile.name for profile in state.profiles] == ['X']
     assert gui.calls == ['display']
@@ -128,7 +127,7 @@ def _x_archive(tmp_path: Path) -> Path:
 @pytest.mark.parametrize('existing', ['X', 'x', 'X.', 'x '])
 def test_b12_import_refuses_a_clashing_name(tmp_path: Path, existing: str) -> None:
     gui = GuiStub(open_path=str(_x_archive(tmp_path)))
-    state = make_app_state(profiles=[_named(existing)])
+    state = make_session(profiles=[_named(existing)])
     save_flow.import_profile(state, make_save_run(tmp_path, gui, state).ports)
     assert [profile.name for profile in state.profiles] == [existing]
     assert gui.errors == [save_flow.IMPORT_CLASH_TEXT.format(name='X')]
@@ -136,7 +135,7 @@ def test_b12_import_refuses_a_clashing_name(tmp_path: Path, existing: str) -> No
 
 def test_b12_import_refuses_a_full_list_before_the_file_dialog(tmp_path: Path) -> None:
     gui = GuiStub(open_path='never read')
-    state = make_app_state(profiles=[_named(f'P{index}') for index in range(MAX_PROFILE_COUNT)])
+    state = make_session(profiles=[_named(f'P{index}') for index in range(MAX_PROFILE_COUNT)])
     save_flow.import_profile(state, make_save_run(tmp_path, gui, state).ports)
     assert len(state.profiles) == MAX_PROFILE_COUNT
     assert (gui.errors, gui.infos, gui.titles) == ([save_flow.IMPORT_FULL_TEXT], [], [('error', 'Error')])
@@ -144,13 +143,13 @@ def test_b12_import_refuses_a_full_list_before_the_file_dialog(tmp_path: Path) -
 
 def test_b12_import_below_the_limit_appends(tmp_path: Path) -> None:
     gui = GuiStub(open_path=str(_x_archive(tmp_path)))
-    state = make_app_state(profiles=[_named(f'P{index}') for index in range(MAX_PROFILE_COUNT - 1)])
+    state = make_session(profiles=[_named(f'P{index}') for index in range(MAX_PROFILE_COUNT - 1)])
     save_flow.import_profile(state, make_save_run(tmp_path, gui, state).ports)
     assert len(state.profiles) == MAX_PROFILE_COUNT
     assert gui.errors == []
 
 
-def _saved(state: AppState, ports: SavePorts, path: str, device: object) -> bool:
+def _saved(state: Session, ports: SavePorts, path: str, device: object) -> bool:
     del state, ports, device
     Path(path).mkdir(parents=True)
     return True
@@ -161,10 +160,10 @@ def _run(tmp_path: Path, gui: RecordingGui, error: Exception) -> SaveRun:
         del args
         raise error
 
-    return _empty_plan_run(tmp_path, gui, make_app_state(), apply_sync=failing_sync)
+    return _empty_plan_run(tmp_path, gui, make_session(), apply_sync=failing_sync)
 
 
-def _empty_plan_run(tmp_path: Path, gui: RecordingGui, state: AppState, **deps: object) -> SaveRun:
+def _empty_plan_run(tmp_path: Path, gui: RecordingGui, state: Session, **deps: object) -> SaveRun:
     """Save of ``state`` to ``tmp_path/device`` with a plan of no ops and the backup named ``b1``."""
     device_root = tmp_path / 'device'
     device_root.mkdir()
@@ -208,11 +207,11 @@ def test_b18_type_error_is_a_bug_and_propagates(tmp_path: Path) -> None:
     assert not [call for call in gui.calls if call.startswith('info:')]
 
 
-def _connected(connection: str) -> AppState:
+def _connected(connection: str) -> Session:
     device = DuckyPadDevice()
     device.connection_type = getattr(device, connection)
     device.info_dict = {'model': 'stand-in'}
-    return make_app_state(device=device)
+    return make_session(device=device)
 
 
 def test_pro_save_syncs_with_progress_then_ejects_the_drive_and_reboots(tmp_path: Path) -> None:

@@ -1,13 +1,13 @@
 """The Profiles frame's edits, Tk-free (step 7.9b): New, Duplicate, Rename, Remove, Up, Down, colours, options.
 
 Moved from the button and checkbox handlers in ``duckypad_config.py`` with
-their behaviour unchanged. Each function takes the session state
+their behaviour unchanged. Each function takes the GUI state
 (``app_state.AppState``) and one ``ui_ports.ProfileListPorts`` record; the GUI
 builds that record on every click (``duckypad_config.profile_list_ports``) and
 tests pass fakes.
 
-The flow changes ``state.profiles`` and its ``dp_profile`` objects in place:
-``AppState`` is the mutable session model, as in ``connect_flow`` and
+The flow changes ``state.session.profiles`` and its ``dp_profile`` objects in place:
+``Session`` is the mutable session model, as in ``connect_flow`` and
 ``save_flow``. The ``Notices`` record is replaced, not changed.
 
 B12 (fixed in step 7.12): New, Duplicate and Rename refuse a name that clashes
@@ -50,19 +50,19 @@ _HALFSTEP_NOTICE = (
 
 def _names(state: AppState) -> list[str]:
     """Every profile's name, as the clash checks read them."""
-    return [str(profile.name) for profile in state.profiles]
+    return [str(profile.name) for profile in state.session.profiles]
 
 
 def _reselect(state: AppState, ports: ProfileListPorts, index: int) -> None:
     """Redraw, select row ``index`` only, redraw again (the old order after every move or insert)."""
     ports.refresh()
-    ports.view.reselect(index, len(state.profiles))
+    ports.view.reselect(index, len(state.session.profiles))
     ports.refresh()
 
 
 def _move(state: AppState, ports: ProfileListPorts, source: int, destination: int) -> None:
     """Swap two profiles and select the moved one at ``destination``."""
-    profiles = state.profiles
+    profiles = state.session.profiles
     profiles[destination], profiles[source] = profiles[source], profiles[destination]
     _reselect(state, ports, destination)
 
@@ -78,26 +78,26 @@ def shift_up(state: AppState, ports: ProfileListPorts) -> None:
 def shift_down(state: AppState, ports: ProfileListPorts) -> None:
     """The ↓ button: move the selected profile down one row."""
     selection = ports.view.selection()
-    if not selection or selection[0] == len(state.profiles) - 1:
+    if not selection or selection[0] == len(state.session.profiles) - 1:
         return
     _move(state, ports, selection[0], selection[0] + 1)
 
 
 def add_profile(state: AppState, ports: ProfileListPorts) -> None:
     """The New button: ask a name, insert an empty profile after the selection (or at the end)."""
-    if len(state.profiles) >= MAX_PROFILE_COUNT:
+    if len(state.session.profiles) >= MAX_PROFILE_COUNT:
         return
     answer = ports.dialogs.askstring('Input', 'New profile name?')
     if answer is None:
         return
     selection = ports.view.selection()
-    insert_point = selection[0] + 1 if selection else len(state.profiles)
+    insert_point = selection[0] + 1 if selection else len(state.session.profiles)
     name = clean_input(answer, MAX_PROFILE_NAME_LEN)
     if not name or is_name_taken(name, _names(state)):
         return
     new_profile = dp_profile()
     new_profile.name = name
-    state.profiles.insert(insert_point, new_profile)
+    state.session.profiles.insert(insert_point, new_profile)
     _reselect(state, ports, insert_point)
 
 
@@ -106,19 +106,19 @@ def remove_selected(state: AppState, ports: ProfileListPorts) -> None:
     selection = ports.view.selection()
     if not selection:
         return
-    state.profiles.pop(selection[0])
+    state.session.profiles.pop(selection[0])
     _reselect(state, ports, selection[0])
     # Selecting past the end (last row removed) leaves nothing selected.
-    if not state.profiles or not ports.view.selection():
+    if not state.session.profiles or not ports.view.selection():
         ports.clear_keys()
 
 
 def duplicate_selected(state: AppState, ports: ProfileListPorts) -> None:
     """The Duplicate button: copy the selected profile under a new name, right after it."""
     selection = ports.view.selection()
-    if not selection or len(state.profiles) >= MAX_PROFILE_COUNT:
+    if not selection or len(state.session.profiles) >= MAX_PROFILE_COUNT:
         return
-    source = state.profiles[selection[0]]
+    source = state.session.profiles[selection[0]]
     answer = ports.dialogs.askstring('Input', 'New name?', initial=cast('str', source.name))
     if answer is None:
         return
@@ -127,7 +127,7 @@ def duplicate_selected(state: AppState, ports: ProfileListPorts) -> None:
         return
     new_profile = copy.deepcopy(source)
     new_profile.name = name
-    state.profiles.insert(selection[0] + 1, new_profile)
+    state.session.profiles.insert(selection[0] + 1, new_profile)
     _reselect(state, ports, selection[0] + 1)
 
 
@@ -136,7 +136,7 @@ def rename_selected(state: AppState, ports: ProfileListPorts) -> None:
     selection = ports.view.selection()
     if not selection:
         return
-    profile = state.profiles[selection[0]]
+    profile = state.session.profiles[selection[0]]
     answer = ports.dialogs.askstring('Input', 'New name?', initial=cast('str', profile.name))
     if answer is None:
         return
@@ -152,7 +152,7 @@ def pick_bg_color(state: AppState, ports: ProfileListPorts) -> None:
     selection = ports.view.selection()
     if not selection:
         return
-    profile = state.profiles[selection[0]]
+    profile = state.session.profiles[selection[0]]
     title = 'Background color for ' + cast('str', profile.name) + ' profile'
     result = ports.dialogs.pick_color(profile.bg_color, title)
     if result is None:
@@ -167,7 +167,7 @@ def pick_kd_color(state: AppState, ports: ProfileListPorts) -> None:
     selection = ports.view.selection()
     if not selection or not ports.view.kd_checked():
         return
-    profile = state.profiles[selection[0]]
+    profile = state.session.profiles[selection[0]]
     title = 'Activation color for ' + cast('str', profile.name) + ' profile'
     result = ports.dialogs.pick_color(profile.kd_color, title)
     if result is None:
@@ -181,7 +181,7 @@ def set_dim_unused(state: AppState, ports: ProfileListPorts) -> None:
     selection = ports.view.selection()
     if not selection:
         return
-    state.profiles[selection[0]].dim_unused = ports.view.dim_unused()
+    state.session.profiles[selection[0]].dim_unused = ports.view.dim_unused()
     ports.refresh()
 
 
@@ -193,7 +193,7 @@ def set_halfstep(state: AppState, ports: ProfileListPorts) -> None:
     selection = ports.view.selection()
     if not selection:
         return
-    profile = state.profiles[selection[0]]
+    profile = state.session.profiles[selection[0]]
     profile.is_upper_re_halfstep, profile.is_lower_re_halfstep = ports.view.halfstep()
 
 
@@ -202,5 +202,5 @@ def set_kd_color_enabled(state: AppState, ports: ProfileListPorts) -> None:
     selection = ports.view.selection()
     if not selection:
         return
-    state.profiles[selection[0]].kd_color = state.last_rgb if ports.view.kd_checked() else None
+    state.session.profiles[selection[0]].kd_color = state.last_rgb if ports.view.kd_checked() else None
     ports.refresh()

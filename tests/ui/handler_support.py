@@ -156,7 +156,7 @@ def set_text(widget: tkinter.Text, text: str) -> None:
 
 def profile_names(g: Namespace) -> list[str]:
     """The loaded profiles' names, in list order."""
-    return [profile.name for profile in state_of(g).profiles]
+    return [profile.name for profile in state_of(g).session.profiles]
 
 
 def ui_state(g: Namespace) -> Observed:
@@ -174,7 +174,7 @@ def ui_state(g: Namespace) -> Observed:
 
 def key_at(g: Namespace, profile_index: int, slot: int) -> Any:
     """The key in ``slot`` of profile ``profile_index`` (None for an empty slot)."""
-    return state_of(g).profiles[profile_index].keylist[slot]
+    return state_of(g).session.profiles[profile_index].keylist[slot]
 
 
 def select_profile(g: Namespace, index: int) -> None:

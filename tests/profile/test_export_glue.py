@@ -9,13 +9,13 @@ is zipped.
 
 from pathlib import Path
 
-from app_state_support import make_app_state
+from app_state_support import make_session
 from save_fakes import GuiStub, SaveRun, make_save_run
 
-from app_state import AppState
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.service_layer import save_flow
 from dpconfig.service_layer.save_flow import SaveSteps
+from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import SavePorts
 
 
@@ -24,7 +24,7 @@ WRITTEN = 'profile_A/key1.txt'
 
 
 def _install(gui: GuiStub, temp: Path, *, ok: bool) -> SaveRun:
-    def save_everything(state: AppState, ports: SavePorts, path: str, dp_obj: object) -> bool:
+    def save_everything(state: Session, ports: SavePorts, path: str, dp_obj: object) -> bool:
         del state, ports, dp_obj
         target = Path(path) / WRITTEN
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -32,7 +32,7 @@ def _install(gui: GuiStub, temp: Path, *, ok: bool) -> SaveRun:
         return ok
 
     steps = SaveSteps(save_everything=save_everything, backup_dir_name=save_flow.make_backup_dir_name)
-    return make_save_run(temp.parent, gui, make_app_state(), steps=steps, temp_dir_path=str(temp))
+    return make_save_run(temp.parent, gui, make_session(), steps=steps, temp_dir_path=str(temp))
 
 
 def _export(run: SaveRun) -> bool:

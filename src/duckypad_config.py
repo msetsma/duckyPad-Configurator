@@ -27,7 +27,15 @@ import ui_script_editor
 import ui_text
 from app_config import AppConfig
 from app_state import AppState
-from dpconfig.adapters import check_update, dp20_dumpsd, ds_stdlib, hid_op, profile_transfer
+from dpconfig.adapters import (
+    check_update,
+    device_backup,
+    dp20_dumpsd,
+    ds_stdlib,
+    hid_op,
+    profile_store,
+    profile_transfer,
+)
 from dpconfig.adapters.console_log import console
 from dpconfig.adapters.hid_common import duckypad_sync_rtc
 from dpconfig.adapters.progress_report import ui_print
@@ -44,6 +52,7 @@ from dpconfig.adapters.shared import (
 from dpconfig.domain import duck_objs
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.service_layer import connect_flow, file_sync, fw_gate, load_notice, save_flow
+from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import (
     ConnectDeps,
     ConnectPorts,
@@ -260,11 +269,13 @@ USB_MSC_MOUNTPOINT = APP_CONFIG.msc_mountpoint
 USB_MSC_SECONDS_TO_WAIT = APP_CONFIG.msc_timeout_s
 
 APP_STATE = AppState(
-    device=DuckyPadDevice(),
-    settings=duck_objs.dp_global_settings(),
-    profiles=[],
-    root_path='',
-    skipped_on_load=load_notice.SkippedOnLoad(),
+    session=Session(
+        device=DuckyPadDevice(),
+        settings=duck_objs.dp_global_settings(),
+        profiles=[],
+        root_path='',
+        skipped_on_load=load_notice.SkippedOnLoad(),
+    )
 )
 
 WINDOW = ui_app.AppSlot()
@@ -288,7 +299,7 @@ def load_stdlib() -> None:
     ds_stdlib.ensure_dpds_stdlib(ext_lib_path)
     # B20
     ds_stdlib.fetch_update(ext_lib_path, timeout_s=ds_stdlib.STARTUP_FETCH_TIMEOUT_S)
-    APP_STATE.settings.stdlib_line_list = ds_stdlib.get_latest_stdlib_lines(ext_lib_path)
+    APP_STATE.session.settings.stdlib_line_list = ds_stdlib.get_latest_stdlib_lines(ext_lib_path)
 
 def ui_reset() -> None:
     """Before a load (Connect's ``ui_reset``): ``key_grid_flow.reset_ui``."""
@@ -399,6 +410,7 @@ def connect_ports() -> ConnectPorts:
             hid_dump_path=hid_dump_path,
             backup_path=backup_path,
             open_mac_linux_instruction=open_mac_linux_instruction,
+            load_tree=profile_store.load_tree,
         ),
         grid_errors=CONNECT_GRID_ERRORS,
     )
@@ -406,7 +418,7 @@ def connect_ports() -> ConnectPorts:
 
 def connect_button_click() -> None:
     """The Connect button: ``connect_flow.connect_button_click`` over ``APP_STATE`` and this GUI's ports."""
-    connect_flow.connect_button_click(APP_STATE, connect_ports())
+    connect_flow.connect_button_click(APP_STATE.session, connect_ports())
 
 
 def save_ports() -> SavePorts:
@@ -428,6 +440,11 @@ def save_ports() -> SavePorts:
             progress=show_device_progress,
             sleep=time.sleep,
             now=datetime.now,
+            write_tree=profile_store.write_profile_tree,
+            backup_dir_name=profile_store.make_backup_dir_name,
+            free_backup_path=device_backup.free_device_backup_path,
+            back_up_tree=device_backup.back_up_device_tree,
+            import_zip=profile_transfer.import_profile_zip,
         ),
     )
 
@@ -558,7 +575,7 @@ def profile_rename_click() -> None:
 
 def save_click() -> None:
     """The Save button: ``save_flow.save_click`` over ``APP_STATE`` and this GUI's ports."""
-    save_flow.save_click(APP_STATE, save_ports())
+    save_flow.save_click(APP_STATE.session, save_ports())
 
 def backup_button_click():
     messagebox.showinfo("Backups", "All your backups are here!\n\nCopy back to SD card to restore")
@@ -729,7 +746,7 @@ def show_app_update(label: Label, default_color: str) -> None:
 
 def import_profile_click() -> None:
     """The Import button: ``save_flow.import_profile`` over ``APP_STATE`` and this GUI's ports."""
-    save_flow.import_profile(APP_STATE, save_ports())
+    save_flow.import_profile(APP_STATE.session, save_ports())
 
 def ask_export_dir() -> str:
     """The export's folder dialog; '' when cancelled."""
@@ -739,14 +756,14 @@ def export_profiles(selected_profiles: Sequence[int], zip_output_dir: str) -> No
     """Save every profile to the temp folder, zip the selected ones into ``zip_output_dir``, offer to show them."""
     temp_dp = DuckyPadDevice()
     temp_dp.device_type = temp_dp.dp24
-    if save_flow.save_profile_to_temp_dir(APP_STATE, save_ports(), temp_dp):
-        profile_transfer.zip_profiles(APP_STATE.profiles, selected_profiles, zip_output_dir)
+    if save_flow.save_profile_to_temp_dir(APP_STATE.session, save_ports(), temp_dp):
+        profile_transfer.zip_profiles(APP_STATE.session.profiles, selected_profiles, zip_output_dir)
         if messagebox.askyesno("Info", "Export Complete!\n\nFeel Free to Share Them!\n\nSee the Files?"):
             open_directory_in_file_browser(zip_output_dir)
 
 def export_profile_click() -> None:
     """The Export button: pick profiles and a folder (``ui_dialogs.pick_profiles_to_export``), then ``export_profiles``."""
-    names = [cast('str', x.name) for x in APP_STATE.profiles]
+    names = [cast('str', x.name) for x in APP_STATE.session.profiles]
     ui_dialogs.pick_profiles_to_export(WINDOW.app.root, names, UI_SCALE, ask_export_dir, export_profiles)
 
 # B75
@@ -754,7 +771,7 @@ DASHBOARD_CALLBACKS = ui_dashboard.DashboardCallbacks(
     connect=connect_button_click,
     save=save_click,
     backups=backup_button_click,
-    edit_header=lambda: edit_header_button_click(APP_STATE.settings),
+    edit_header=lambda: edit_header_button_click(APP_STATE.session.settings),
 )
 PROFILES_CALLBACKS = ui_profiles.ProfilesCallbacks(
     select=on_profile_lstbox_select,
@@ -840,7 +857,7 @@ def repeat_func() -> None:
     if time.time() - APP_STATE.editor.last_edit >= 0.75:
         check_syntax()
     app = WINDOW.app
-    update_header_button_color(app.dashboard.edit_header_button, APP_STATE.settings)
+    update_header_button_color(app.dashboard.edit_header_button, APP_STATE.session.settings)
     app.root.after(500, repeat_func)
 
 def main() -> None:

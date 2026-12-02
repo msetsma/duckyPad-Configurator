@@ -13,11 +13,13 @@ L4a ``SERVICE_LAYER``; L5 adds the last layer's contract, and L6 makes them stri
 
 import ast
 import sys
+from collections import Counter
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from src_paths import SRC, app_modules, module_name
+import pytest
+from src_paths import SRC, app_modules, module_name, module_path
 
 
 PACKAGE = 'dpconfig'
@@ -88,13 +90,13 @@ ADAPTERS = LayerContract(
 )
 
 # Step L4a: the service layer imports the domain, the adapters, the stdlib and the flat
-# vendored compiler; no Tk, no device or network library. Two flat modules are still
-# allowed: ``app_state`` until L4b splits it, and ``ui_text``, which ``fw_gate`` uses for
-# the update label (a wrong-way edge, plan section 3), until L5.
+# vendored compiler; no Tk, no device or network library. One flat module is still
+# allowed: ``ui_text``, which ``fw_gate`` uses for the update label (a wrong-way edge,
+# plan section 3), until L5. ``app_state`` left the list in L4b (``session.Session``).
 SERVICE_LAYER = LayerContract(
     'dpconfig.service_layer',
     ('tkinter', 'webbrowser', 'dpconfig.adapters.shared'),
-    allowed=('dpconfig.domain', 'dpconfig.adapters', 'app_state', 'ui_text', *VENDORED_COMPILER),
+    allowed=('dpconfig.domain', 'dpconfig.adapters', 'ui_text', *VENDORED_COMPILER),
 )
 
 CONTRACTS: tuple[LayerContract, ...] = (DOMAIN, ADAPTERS, SERVICE_LAYER)
@@ -178,6 +180,45 @@ def _app_files(root: Path, paths: Sequence[Path]) -> list[tuple[str, Path]]:
 def test_every_contract_holds() -> None:
     files = _app_files(SRC, app_modules())
     assert [found for contract in CONTRACTS for found in violations(contract, files)] == []
+
+
+# Step L4b: the adapter names Connect and Save may import: the console logger and the
+# records Save builds. Every adapter function reaches them through ConnectDeps / SaveDeps.
+FLOW_ADAPTER_NAMES = {
+    'connect_flow': {'console_log.console'},
+    'save_flow': {'console_log.console', 'profile_store.SaveHooks', 'profile_store.SaveTarget'},
+}
+
+
+def adapter_names(source: str, module: str) -> set[str]:
+    """What ``source`` imports from the adapters; ``from a import b`` counts as ``a.b`` only, so a module import shows."""
+    package = _package_of(module, is_package=False)
+    bases = Counter(
+        _resolve_from(node, package) for node in ast.walk(ast.parse(source)) if isinstance(node, ast.ImportFrom)
+    )
+    names = Counter(name for _, name in imported_names(source, module)) - bases
+    return {name.removeprefix('dpconfig.adapters.') for name in names if _is_under(name, 'dpconfig.adapters')}
+
+
+@pytest.mark.parametrize('flow', sorted(FLOW_ADAPTER_NAMES))
+def test_flows_import_no_adapter_function(flow: str) -> None:
+    source = module_path(flow).read_text(encoding='utf-8')
+    assert adapter_names(source, f'dpconfig.service_layer.{flow}') == FLOW_ADAPTER_NAMES[flow]
+
+
+@pytest.mark.parametrize(
+    ('line', 'extra'),
+    [
+        ('from dpconfig.adapters import profile_store', 'profile_store'),
+        ('from ..adapters import profile_store', 'profile_store'),
+        ('import dpconfig.adapters.profile_store', 'profile_store'),
+        ('from dpconfig.adapters.profile_store import write_profile_tree', 'profile_store.write_profile_tree'),
+        ("__import__('dpconfig.adapters.device_backup')", 'device_backup'),
+    ],
+)
+def test_adapter_names_catch_a_module_import_beside_the_records(line: str, extra: str) -> None:
+    source = f'from dpconfig.adapters.profile_store import SaveHooks\n{line}\n'
+    assert adapter_names(source, 'dpconfig.service_layer.save_flow') == {'profile_store.SaveHooks', extra}
 
 
 def test_contract_layers_sit_in_the_package() -> None:
@@ -310,14 +351,15 @@ def test_service_layer_contract_flags_tk_shared_and_flat_ui_imports(tmp_path: Pa
             'import shutil\n'
             'import dsvm_make_bytecode\n'
             'from . import ui_ports\n'
-            'from app_state import AppState\n'
+            'from ui_text import rgb_to_hex\n'
             'from dpconfig.domain.file_op import DpFileOp\n'
             'from dpconfig.adapters import sync_exec\n'
             'from dpconfig.adapters.shared import delete_path\n'
             'import tkinter\n'
             'import hid\n'
             'import ui_dialogs\n'
-            'import save_flow\n',
+            'import save_flow\n'
+            'import app_state\n',
         )
     ]
     found = violations(SERVICE_LAYER, _app_files(tmp_path, paths))
@@ -328,4 +370,5 @@ def test_service_layer_contract_flags_tk_shared_and_flat_ui_imports(tmp_path: Pa
         (9, 'hid'),
         (10, 'ui_dialogs'),
         (11, 'save_flow'),
+        (12, 'app_state'),
     ]

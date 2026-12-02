@@ -64,7 +64,7 @@ def _header_marked(g: Namespace) -> bool:
 
 def step_stdlib_fetch(ctx: Context) -> Observed:
     """Fetch Latest in the header window, answer No, then Save & Close: the stdlib is reloaded, the header kept."""
-    settings = state_of(ctx.g).settings
+    settings = state_of(ctx.g).session.settings
     settings.stdlib_line_list = []
     header_before = list(settings.user_header_line_list)
     ctx.dialogs.answer('askyesno', False)
@@ -88,7 +88,7 @@ def step_header_editor(ctx: Context) -> Observed:
     second edit puts the loaded header back, which later steps' scripts include.
     """
     g = ctx.g
-    settings = state_of(g).settings
+    settings = state_of(g).session.settings
     loaded = '\n'.join(settings.user_header_line_list)
     seen: Observed = {}
 

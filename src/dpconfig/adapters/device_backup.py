@@ -29,7 +29,6 @@ from dpconfig.domain.sync_plan import is_duckypad_file
 
 
 __all__ = [
-    'BACKUP_STATUS',
     'DEVICE_BACKUP_SUFFIX',
     'MAX_NAME_TRIES',
     'DeviceBackup',
@@ -41,7 +40,6 @@ __all__ = [
 ]
 
 DEVICE_BACKUP_SUFFIX = '_device_before_save'
-BACKUP_STATUS = 'Backing up current profiles...'
 MAX_NAME_TRIES = 100
 
 

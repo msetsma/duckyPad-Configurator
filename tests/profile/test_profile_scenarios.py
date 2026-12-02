@@ -25,7 +25,7 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-from app_state_support import make_app_state
+from app_state_support import make_session
 from profile_services import ExportJob, service_export, service_import, service_load, service_save
 from profile_support import (
     TREE_SOURCES,
@@ -42,12 +42,12 @@ from profile_support import (
 )
 from save_fakes import GuiStub, make_save_run
 
-from app_state import AppState
 from dpconfig.adapters import profile_transfer
 from dpconfig.domain import duck_objs
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.domain_errors import DuckypadError
 from dpconfig.service_layer import save_flow
+from dpconfig.service_layer.session import Session
 
 
 UNKNOWN_DEVICE = 255
@@ -251,7 +251,7 @@ def _gui_saver(work: Path) -> SaveFn:
         profiles: list[duck_objs.dp_profile], setting: duck_objs.dp_global_settings, out: Path, device: int
     ) -> list[str]:
         gui = GuiStub()
-        run = make_save_run(work, gui, make_app_state(profiles=profiles, settings=setting))
+        run = make_save_run(work, gui, make_session(profiles=profiles, settings=setting))
         ok = save_flow.save_everything(run.state, run.ports, str(out), make_dp_type(device))
         state = run.state
         assert state.profiles is profiles
@@ -271,7 +271,7 @@ def test_gui_save_scenario_matches_golden(name: str, tmp_path: Path) -> None:
 
 def _gui_import(archive: Path | None, temp: Path) -> dict[str, object]:
     gui = GuiStub(open_path='' if archive is None else str(archive))
-    state: AppState = make_app_state(profiles=[])
+    state: Session = make_session(profiles=[])
     run = make_save_run(temp.parent, gui, state, temp_dir_path=str(temp))
     save_flow.import_profile(run.state, run.ports)
     assert gui.infos == ['Select a duckyPad_Profile.zip file']
@@ -296,7 +296,7 @@ def test_gui_export_temp_save_matches_golden(tree: str, tmp_path: Path) -> None:
     profiles, setting = _load_export_tree(tree, tmp_path)
     gui = GuiStub()
     run = make_save_run(
-        tmp_path, gui, make_app_state(profiles=profiles, settings=setting), temp_dir_path=str(tmp_path / 'temp_dir')
+        tmp_path, gui, make_session(profiles=profiles, settings=setting), temp_dir_path=str(tmp_path / 'temp_dir')
     )
     assert save_flow.save_profile_to_temp_dir(run.state, run.ports, make_dp_type(DP_MODEL_DUCKYPAD_PRO)) is True
     state = run.state
@@ -316,7 +316,7 @@ def test_gui_export_temp_save_matches_golden(tree: str, tmp_path: Path) -> None:
     ],
 )
 def test_gui_backup_dir_name(device: int, prefix: str, tmp_path: Path) -> None:
-    run = make_save_run(tmp_path, GuiStub(), make_app_state(device=make_dp_type(device)))
+    run = make_save_run(tmp_path, GuiStub(), make_session(device=make_dp_type(device)))
     before = datetime.now().astimezone().strftime(BACKUP_STAMP)
     name = save_flow.make_backup_dir_name(run.state, run.ports)
     after = datetime.now().astimezone().strftime(BACKUP_STAMP)

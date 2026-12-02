@@ -3,14 +3,14 @@
 Moved from ``duckypad_config.py`` with its behaviour unchanged: drawing the key
 slots, a key click, Rotate, dragging a key, the expansion pages, the profile
 refresh, a profile pick and the reset after Connect. Each function takes the
-session state (``app_state.AppState``) and one ``ui_ports.KeyGridPorts``
+GUI state (``app_state.AppState``) and one ``ui_ports.KeyGridPorts``
 record; the GUI builds that record on every call
 (``duckypad_config.key_grid_ports``) and tests pass fakes.
 
 Slots are numbered in ``ui_layout.SLOT_ORDER`` (0-19 onboard, 20-25 rotary
 encoder, 26-35 spare, 36-67 expansion), the order of the GUI's
 ``key_button_list``. The flow changes the selected profile's ``keylist`` and its
-``dp_key`` objects in place (``AppState`` is the mutable session model, as in
+``dp_key`` objects in place (``Session`` is the mutable session model, as in
 ``profile_list_flow``). B13 is fixed (step 7.11): on a duckyPad 2020 the
 onboard slots it does not have (Pro column 4) are taken out of the grid and a
 drag cannot drop on them; which slots show is ``ui_layout.visible_slots``. The
@@ -61,7 +61,7 @@ DRAGGED_BORDER = 7
 
 
 def _profile(state: AppState, profile_index: int) -> dp_profile:
-    return state.profiles[profile_index]
+    return state.session.profiles[profile_index]
 
 
 def _key_at(state: AppState, profile_index: int, slot: int) -> dp_key | None:
@@ -76,7 +76,7 @@ def _is_narrow_slot(slot: int) -> bool:
 
 def _visible(state: AppState) -> frozenset[int]:
     """The slots the grid shows for the target model (B13)."""
-    return visible_slots(state.device.device_type)
+    return visible_slots(state.session.device.device_type)
 
 
 def _place_keys(state: AppState, ports: KeyGridPorts, *, landscape: bool) -> None:
@@ -86,7 +86,7 @@ def _place_keys(state: AppState, ports: KeyGridPorts, *, landscape: bool) -> Non
     taken out again (only a 2020 has any). The layout is remembered, so
     ``show_model`` can place the slots again when the model changes.
     """
-    if state.device.device_type == state.device.dp20:
+    if state.session.device.device_type == state.session.device.dp20:
         limit = KeyNameLimit.DP20
     else:
         limit = KeyNameLimit.LANDSCAPE if landscape else KeyNameLimit.PORTRAIT
@@ -308,7 +308,7 @@ def refresh_profile(state: AppState, ports: KeyGridPorts) -> None:
 
     B67 kept: the Scripts frame stays as it was.
     """
-    ports.profiles.show_names([' ' + cast('str', profile.name) for profile in state.profiles])
+    ports.profiles.show_names([' ' + cast('str', profile.name) for profile in state.session.profiles])
     if len(ports.profiles.selection()) <= 0:
         return
     index = ports.profiles.selection()[0]

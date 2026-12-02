@@ -195,7 +195,7 @@ def _dump_dp20_fixture(hid_path: object, dump_path: str, backup_path: str, progr
 
 
 def _device(g: Namespace) -> Observed:
-    device = state_of(g).device
+    device = state_of(g).session.device
     device_names = {device.dp20: 'dp20', device.dp24: 'dp24', device.unknown: 'unknown'}
     connection_names = {
         device.local_dir: 'local_dir',
@@ -214,8 +214,8 @@ def _loaded(g: Namespace) -> Observed:
     return {
         **_device(g),
         'profiles': profile_names(g),
-        'root_folder': Path(state.root_path).name if state.root_path else '',
-        'skipped_paths': len(state.skipped_on_load.report.skipped),
+        'root_folder': Path(state.session.root_path).name if state.session.root_path else '',
+        'skipped_paths': len(state.session.skipped_on_load.report.skipped),
         'display': app_of(g).dashboard.status.get(),
     }
 
@@ -244,7 +244,7 @@ def _info(g: Namespace, model: str) -> dict[str, object]:
 
 def step_startup(ctx: Context) -> Observed:
     state = state_of(ctx.g)
-    return {**_loaded(ctx.g), 'stdlib_loaded': bool(state.settings.stdlib_line_list), 'ui': ui_state(ctx.g)}
+    return {**_loaded(ctx.g), 'stdlib_loaded': bool(state.session.settings.stdlib_line_list), 'ui': ui_state(ctx.g)}
 
 
 def _click_connect(ctx: Context) -> list[list[object]]:
@@ -299,7 +299,7 @@ def step_connect_dp20(ctx: Context) -> Observed:
         ctx.g['connect_button_click']()
     finally:
         ctx.g['hid_op'].scan_duckypads = _no_device_scan
-    is_dump = Path(state_of(ctx.g).root_path) == Path(ctx.g['hid_dump_path'])
+    is_dump = Path(state_of(ctx.g).session.root_path) == Path(ctx.g['hid_dump_path'])
     return {**_loaded(ctx.g), 'root_is_hid_dump': is_dump, 'selected_rows': _selected_rows(ctx.g), **_panels(ctx.g)}
 
 
@@ -379,18 +379,18 @@ def step_import(ctx: Context) -> Observed:
     """B12 (step 7.12): importing a name the list holds is refused; after a Rename of the old one it is added."""
     g = ctx.g
     archive = str(ctx.work / 'export' / 'duckyPad_Profile_Coding.zip')
-    count_before = len(state_of(g).profiles)
+    count_before = len(state_of(g).session.profiles)
     ctx.dialogs.answer('askopenfilename', archive, archive)
     g['import_profile_click']()
-    refused = len(state_of(g).profiles) - count_before
-    select_profile(g, [profile.name for profile in state_of(g).profiles].index('Coding'))
+    refused = len(state_of(g).session.profiles) - count_before
+    select_profile(g, [profile.name for profile in state_of(g).session.profiles].index('Coding'))
     ctx.dialogs.answer('askstring', 'OldCode')
     app_of(g).profiles.buttons.rename.invoke()
     g['import_profile_click']()
-    imported = state_of(g).profiles[-1]
+    imported = state_of(g).session.profiles[-1]
     return {
         'refused_added': refused,
-        'added': len(state_of(g).profiles) - count_before,
+        'added': len(state_of(g).session.profiles) - count_before,
         'name': imported.name,
         'renamed_key_kept': imported.keylist[5].name if imported.keylist[5] else None,
     }
@@ -401,10 +401,12 @@ def step_save_local(ctx: Context) -> Observed:
     g = ctx.g
     card = ctx.work / 'card'
     shutil.copytree(TREES / 'skipped_items', card)
-    device = state_of(g).device
+    device = state_of(g).session.device
     device.device_type, device.connection_type = device.unknown, device.local_dir
     ctx.dialogs.answer('askyesno', True)
-    assert g['connect_flow'].select_root_folder(g['APP_STATE'], g['connect_ports'](), str(card), is_dir_for_dp24=True)
+    assert g['connect_flow'].select_root_folder(
+        g['APP_STATE'].session, g['connect_ports'](), str(card), is_dir_for_dp24=True
+    )
     select_profile(g, 0)
     ctx.dialogs.answer('askstring', 'Copy2')
     app_of(g).profiles.buttons.duplicate.invoke()
@@ -434,8 +436,10 @@ def step_save_confirmed_delete(ctx: Context) -> Observed:
 
 def _save(ctx: Context) -> None:
     state = state_of(ctx.g)
-    if state.device.connection_type != state.device.local_dir or not Path(state.root_path).is_relative_to(ctx.work):
-        raise FixtureWriteError(f'refusing to Save to {state.root_path}')
+    if state.session.device.connection_type != state.session.device.local_dir or not Path(
+        state.session.root_path
+    ).is_relative_to(ctx.work):
+        raise FixtureWriteError(f'refusing to Save to {state.session.root_path}')
     ctx.g['save_click']()
 
 

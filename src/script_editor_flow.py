@@ -2,11 +2,11 @@
 
 Moved from the script-box and radio handlers and ``check_syntax`` in
 ``duckypad_config.py`` with their behaviour unchanged. Each function takes the
-session state (``app_state.AppState``) and one ``ui_ports.ScriptEditorPorts``
+GUI state (``app_state.AppState``) and one ``ui_ports.ScriptEditorPorts``
 record; the GUI builds that record on every call
 (``duckypad_config.script_editor_ports``) and tests pass fakes.
 
-The flow changes the selected ``dp_key`` in place (``AppState`` is the mutable
+The flow changes the selected ``dp_key`` in place (``Session`` is the mutable
 session model, as in ``profile_list_flow``). The ``EditorState`` and
 ``Notices`` records are replaced, not changed.
 
@@ -51,7 +51,7 @@ def _selected_key(state: AppState, ports: ScriptEditorPorts) -> dp_key | None:
     slot = state.selected_key
     if slot is None:
         raise TypeError('no key is selected')
-    return cast('dp_key | None', state.profiles[profile_index].keylist[slot])
+    return cast('dp_key | None', state.session.profiles[profile_index].keylist[slot])
 
 
 def store_edit(state: AppState, ports: ScriptEditorPorts) -> None:
@@ -101,7 +101,7 @@ def check_syntax(state: AppState, ports: ScriptEditorPorts, *, force: bool = Fal
     listing = script.split('\n')
     if force is False and tuple(listing) == state.editor.last_listing:
         return
-    import_dict = compile_service.build_import_dict(state.settings)
+    import_dict = compile_service.build_import_dict(state.session.settings)
     state.editor = replace(state.editor, last_listing=tuple(listing))
     result = syntax_check.check_listing(listing, import_dict)
     report = syntax_check.syntax_report(result, edit_header_button_name)

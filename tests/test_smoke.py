@@ -51,6 +51,7 @@ MODULES = [
     'dpconfig.service_layer.save_flow',
     'dpconfig.service_layer.fw_gate',
     'dpconfig.service_layer.syntax_check',
+    'dpconfig.service_layer.session',
     'dpconfig.service_layer.dropped_keys',
     'profile_list_flow',
     'script_editor_flow',

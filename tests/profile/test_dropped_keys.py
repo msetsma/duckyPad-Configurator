@@ -8,15 +8,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
-from app_state_support import make_app_state
+from app_state_support import make_session
 from save_fakes import RecordingGui, make_save_run
 
-from app_state import AppState
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_key, dp_profile
 from dpconfig.service_layer import dropped_keys, save_flow
 from dpconfig.service_layer.dropped_keys import DroppedKey
 from dpconfig.service_layer.save_flow import SaveSteps
+from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import SavePorts
 
 
@@ -124,12 +124,12 @@ class AskGui(RecordingGui):
 
 
 def _save(tmp_path: Path, gui: AskGui, device: DuckyPadDevice, profiles: list[dp_profile]) -> None:
-    def backup(state: AppState, ports: SavePorts, path: str, dp_obj: object) -> bool:
+    def backup(state: Session, ports: SavePorts, path: str, dp_obj: object) -> bool:
         del state, ports, path, dp_obj
         gui.calls.append('backup')
         return False
 
-    state = make_app_state(device=device, profiles=profiles, root_path=str(tmp_path))
+    state = make_session(device=device, profiles=profiles, root_path=str(tmp_path))
     steps = SaveSteps(save_everything=backup, backup_dir_name=lambda state, ports: 'b1')
     make_save_run(tmp_path, gui, state, steps=steps).save_click()
 

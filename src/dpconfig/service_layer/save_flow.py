@@ -2,7 +2,7 @@
 
 Moved from ``duckypad_config.py`` with its behaviour unchanged: the same
 dialogs in the same order, the same status text. Every function takes the
-session state (``app_state.AppState``) and the ports (``ui_ports.SavePorts``);
+session state (``session.Session``) and the ports (``ui_ports.SavePorts``);
 the GUI's ``save_click``, ``import_profile_click`` and ``export_profile_click``
 build the ports per click.
 
@@ -23,8 +23,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
-from app_state import AppState
-from dpconfig.adapters import device_backup, profile_store, profile_transfer
 from dpconfig.adapters.console_log import console
 from dpconfig.adapters.profile_store import SaveHooks, SaveTarget
 from dpconfig.domain.device_model import DuckyPadDevice
@@ -41,10 +39,12 @@ from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT
 from dpconfig.domain.profile_names import is_name_taken
 from dpconfig.domain.sync_plan import SyncPlan
 from dpconfig.service_layer import compile_service, dropped_keys, load_notice, profile_delete_confirm, stale_key_files
+from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import DeviceInfo, SavePorts, StatusLine
 
 
 __all__ = [
+    'BACKUP_STATUS',
     'DEFAULT_STEPS',
     'DRIVE_TIMEOUT_TEXT',
     'IMPORT_CLASH_TEXT',
@@ -67,6 +67,7 @@ __all__ = [
 # B99
 _MKDIR_PAUSE_S = 0.05
 
+BACKUP_STATUS = 'Backing up current profiles...'
 DRIVE_TIMEOUT_TEXT = (
     "duckyPad didn't show up in time!\n\nNothing was written to it. Your edits are kept: press Save to try again."
 )
@@ -94,7 +95,7 @@ def make_save_hooks(status: StatusLine, sleep: Callable[[float], object]) -> Sav
     return SaveHooks(status=show, after_mkdir=pause)
 
 
-def save_everything(state: AppState, ports: SavePorts, save_path: str, dp_obj: DuckyPadDevice) -> bool:
+def save_everything(state: Session, ports: SavePorts, save_path: str, dp_obj: DuckyPadDevice) -> bool:
     """Compile every key and write the model tree to ``save_path``; False (after a dialog) on failure."""
     try:
         compile_service.compile_all_scripts(state.profiles, state.settings)
@@ -106,7 +107,7 @@ def save_everything(state: AppState, ports: SavePorts, save_path: str, dp_obj: D
     target = SaveTarget(save_path=save_path, device_type=dp_obj.device_type)
     hooks = make_save_hooks(ports.status, ports.deps.sleep)
     try:
-        profile_store.write_profile_tree(state.profiles, state.settings, target, hooks)
+        ports.deps.write_tree(state.profiles, state.settings, target, hooks)
     except SaveError as e:
         ports.dialogs.showerror('Error', str(e))
         ports.status.set('Save FAILED!')
@@ -114,30 +115,30 @@ def save_everything(state: AppState, ports: SavePorts, save_path: str, dp_obj: D
     return True
 
 
-def make_backup_dir_name(state: AppState, ports: SavePorts) -> str:
+def make_backup_dir_name(state: Session, ports: SavePorts) -> str:
     """The new backup's folder name: model prefix and the local time now."""
-    return profile_store.make_backup_dir_name(state.device.device_type, ports.deps.now().astimezone())
+    return ports.deps.backup_dir_name(state.device.device_type, ports.deps.now().astimezone())
 
 
 @dataclass(frozen=True)
 class SaveSteps:
     """The two steps Save and the export's temp save run through, replaceable as one record."""
 
-    save_everything: Callable[[AppState, SavePorts, str, DuckyPadDevice], bool]
-    backup_dir_name: Callable[[AppState, SavePorts], str]
+    save_everything: Callable[[Session, SavePorts, str, DuckyPadDevice], bool]
+    backup_dir_name: Callable[[Session, SavePorts], str]
 
 
 DEFAULT_STEPS = SaveSteps(save_everything=save_everything, backup_dir_name=make_backup_dir_name)
 
 
-def show_skipped_notice_once(state: AppState, ports: SavePorts) -> None:
+def show_skipped_notice_once(state: Session, ports: SavePorts) -> None:
     """B4: tell the user once per load which skipped items Save keeps on the device."""
     notice = state.skipped_on_load.take_notice()
     if notice:
         ports.dialogs.showwarning(load_notice.NOTICE_TITLE, notice)
 
 
-def confirm_dropped_keys(state: AppState, ports: SavePorts) -> bool:
+def confirm_dropped_keys(state: Session, ports: SavePorts) -> bool:
     """B69: ask before Save leaves out keys the target model has no slot for; False cancels Save."""
     dropped = dropped_keys.find_dropped(state.profiles, state.device.device_type)
     if not dropped:
@@ -146,7 +147,7 @@ def confirm_dropped_keys(state: AppState, ports: SavePorts) -> bool:
     return ports.dialogs.askyesno_warning(dropped_keys.DROPPED_TITLE, text)
 
 
-def confirm_profile_deletes(state: AppState, ports: SavePorts, plan: SyncPlan) -> bool:
+def confirm_profile_deletes(state: Session, ports: SavePorts, plan: SyncPlan) -> bool:
     """Guardrail: ask before a sync deletes profile folders the device has; True when there are none."""
     changes = profile_delete_confirm.profile_changes(plan.ops, plan.model_root)
     if not changes.needs_confirm:
@@ -157,7 +158,7 @@ def confirm_profile_deletes(state: AppState, ports: SavePorts, plan: SyncPlan) -
     return bool(answer)
 
 
-def ask_stale_key_files(state: AppState, ports: SavePorts, plan: SyncPlan, protected: frozenset[str]) -> frozenset[str]:
+def ask_stale_key_files(state: Session, ports: SavePorts, plan: SyncPlan, protected: frozenset[str]) -> frozenset[str]:
     """B4: ask whether to delete old key files the model would revive for a reassigned key; the paths to delete."""
     stale = stale_key_files.find_stale(protected, plan.device_root, plan.model_root)
     stale = tuple(item for item in stale if item.path not in state.skipped_on_load.kept)
@@ -171,14 +172,14 @@ def ask_stale_key_files(state: AppState, ports: SavePorts, plan: SyncPlan, prote
     return frozenset()
 
 
-def back_up_device(state: AppState, ports: SavePorts, plan: SyncPlan) -> bool:
+def back_up_device(state: Session, ports: SavePorts, plan: SyncPlan) -> bool:
     """Guardrail: copy the device's current tree next to the new backup; False (after a dialog) when that fails."""
-    ports.status.set(device_backup.BACKUP_STATUS)
+    ports.status.set(BACKUP_STATUS)
     ports.status.update()
     target = profile_delete_confirm.target_name(state.device)
     try:
-        destination = device_backup.free_device_backup_path(plan.model_root)
-        device_backup.back_up_device_tree(plan.device_root, destination, target)
+        destination = ports.deps.free_backup_path(plan.model_root)
+        ports.deps.back_up_tree(plan.device_root, destination, target)
     except DeviceBackupError as e:
         ports.dialogs.showerror('Error', str(e))
         ports.status.set('Save cancelled')
@@ -186,11 +187,11 @@ def back_up_device(state: AppState, ports: SavePorts, plan: SyncPlan) -> bool:
     return True
 
 
-def _connected_info(state: AppState) -> DeviceInfo:
+def _connected_info(state: Session) -> DeviceInfo:
     return cast('DeviceInfo', state.device.info_dict)  # B72
 
 
-def _reboot_device(state: AppState, ports: SavePorts, this_backup_path: str, protected: frozenset[str]) -> None:
+def _reboot_device(state: Session, ports: SavePorts, this_backup_path: str, protected: frozenset[str]) -> None:
     """After the sync: eject and reboot a Pro drive, or reboot a 2020 and refresh its HID mirror."""
     deps = ports.deps
     if state.device.connection_type == state.device.usbmsc:
@@ -203,7 +204,7 @@ def _reboot_device(state: AppState, ports: SavePorts, this_backup_path: str, pro
         deps.refresh_hid_mirror(deps.hid_dump_path, this_backup_path, protected)
 
 
-def _ready_target(state: AppState, ports: SavePorts) -> bool:
+def _ready_target(state: Session, ports: SavePorts) -> bool:
     """Make sure ``state.root_path`` is a folder; False (after a dialog) when Save must stop before the sync.
 
     B18 (fixed): a Pro whose drive is gone is put back in MSC mode and Save
@@ -226,7 +227,7 @@ def _ready_target(state: AppState, ports: SavePorts) -> bool:
     return False
 
 
-def _sync_to_target(state: AppState, ports: SavePorts, this_backup_path: str, protected: frozenset[str]) -> None:
+def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, protected: frozenset[str]) -> None:
     deps = ports.deps
     if not _ready_target(state, ports):
         return
@@ -246,7 +247,7 @@ def _sync_to_target(state: AppState, ports: SavePorts, this_backup_path: str, pr
     ports.status.set('Done!')
 
 
-def save_click(state: AppState, ports: SavePorts, steps: SaveSteps = DEFAULT_STEPS) -> None:
+def save_click(state: Session, ports: SavePorts, steps: SaveSteps = DEFAULT_STEPS) -> None:
     """Save: write a new backup of the model, then make the target equal to it (see the module docstring)."""
     if not confirm_dropped_keys(state, ports):
         return
@@ -267,7 +268,7 @@ def save_click(state: AppState, ports: SavePorts, steps: SaveSteps = DEFAULT_STE
         ports.dialogs.showinfo('save_click', str(e))
 
 
-def import_profile(state: AppState, ports: SavePorts) -> None:
+def import_profile(state: Session, ports: SavePorts) -> None:
     """Ask for a ``duckyPad_Profile.zip`` and append its profile to the model.
 
     B12 (fixed in step 7.12): a full list (``MAX_PROFILE_COUNT``) is refused
@@ -282,7 +283,7 @@ def import_profile(state: AppState, ports: SavePorts) -> None:
     if file_path == '':
         return
     try:
-        this_profile = profile_transfer.import_profile_zip(file_path, ports.deps.temp_dir_path)
+        this_profile = ports.deps.import_zip(file_path, ports.deps.temp_dir_path)
     except ProfileImportError as e:
         ports.dialogs.showerror('Error', str(e))
         return
@@ -295,7 +296,7 @@ def import_profile(state: AppState, ports: SavePorts) -> None:
 
 
 def save_profile_to_temp_dir(
-    state: AppState, ports: SavePorts, dp_obj: DuckyPadDevice, steps: SaveSteps = DEFAULT_STEPS
+    state: Session, ports: SavePorts, dp_obj: DuckyPadDevice, steps: SaveSteps = DEFAULT_STEPS
 ) -> bool:
     """Export's first half: clear the temp folder and save the model there; False (after a dialog) on failure."""
     shutil.rmtree(ports.deps.temp_dir_path, ignore_errors=True)

@@ -10,16 +10,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
-from app_state_support import make_app_state
+from app_state_support import make_session
 from profile_support import TREES
 from save_fakes import RecordingGui, SaveRun, make_save_run
 
-from app_state import AppState
 from dpconfig.adapters import profile_store
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.sync_plan import SyncPlan
 from dpconfig.service_layer import load_notice
 from dpconfig.service_layer.save_flow import SaveSteps
+from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import SavePorts
 
 
@@ -57,7 +57,7 @@ def _device(connection: str) -> DuckyPadDevice:
     return device
 
 
-def _saved(state: AppState, ports: SavePorts, path: str, device: object) -> bool:
+def _saved(state: Session, ports: SavePorts, path: str, device: object) -> bool:
     del state, ports, path, device
     return True
 
@@ -69,7 +69,7 @@ def _prepare(tmp_path: Path, gui: SaveGui, connection: str, tree: str) -> SaveRu
     return make_save_run(
         tmp_path,
         gui,
-        make_app_state(device=_device(connection), root_path=str(tmp_path), skipped_on_load=skipped),
+        make_session(device=_device(connection), root_path=str(tmp_path), skipped_on_load=skipped),
         steps=SaveSteps(save_everything=_saved, backup_dir_name=lambda state, ports: next(names)),
         plan_sync=gui.plan_sync,
         apply_sync=gui.apply_sync,
@@ -116,7 +116,7 @@ def test_failed_backup_shows_no_notice_and_keeps_it_owed(tmp_path: Path) -> None
     assert skipped_global(glue).take_notice() != ''
 
 
-def _write_key3(state: AppState, ports: SavePorts, path: str, device: object) -> bool:
+def _write_key3(state: Session, ports: SavePorts, path: str, device: object) -> bool:
     del state, ports, device
     target = Path(path) / 'profile_Orphans' / 'key3.txt'
     target.parent.mkdir(parents=True)
