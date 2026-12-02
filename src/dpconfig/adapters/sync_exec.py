@@ -17,6 +17,7 @@ import logging
 import os
 import shutil
 from collections.abc import Callable, Sequence
+from itertools import islice
 from pathlib import Path
 from typing import cast
 
@@ -46,8 +47,17 @@ def _delete_failed(path: Path, error: OSError) -> SyncDeleteError:
     return SyncDeleteError(f'Could not delete {path}\n\n{error}')
 
 
+def _is_link(path: Path) -> bool:
+    """True for a symlink or a Windows junction; raises OSError when the OS does not say.
+
+    ``is_symlink`` and ``is_junction`` may answer False on an error, so ``lstat`` runs first.
+    """
+    path.lstat()
+    return path.is_symlink() or path.is_junction()
+
+
 def _remove_dir_or_link(path: Path) -> None:
-    """Remove an empty folder, or a symlink to a folder without following it."""
+    """Remove an empty folder, or a symlink or junction to a folder without following it."""
     if path.is_symlink():
         path.unlink()
     else:
@@ -61,15 +71,36 @@ def _try_delete(path: Path, remove: Callable[[Path], None], errors: list[OSError
         errors.append(e)
 
 
-def _delete_tree(path: Path) -> None:
-    """Remove the folder ``path``, going on past entries the OS refuses, then raise for the first one."""
-    # B92
-    errors: list[OSError] = []
-    for folder, dirs, files in os.walk(path, topdown=False, onerror=errors.append):
+def _delete_content(path: Path, errors: list[OSError]) -> None:
+    """Delete everything inside the folder ``path``, sub-folders first; a link has no content of its own.
+
+    ``os.walk`` lists one level per call: its own bottom-up walk enters junctions (B101).
+    """
+    try:
+        if _is_link(path):
+            return
+    except OSError as e:
+        errors.append(e)
+        return
+    for folder, dirs, files in islice(os.walk(path, onerror=errors.append), 1):
+        for name in dirs:
+            _delete_content(Path(folder) / name, errors)
         for name in files:
             _try_delete(Path(folder) / name, Path.unlink, errors)
         for name in dirs:
             _try_delete(Path(folder) / name, _remove_dir_or_link, errors)
+
+
+def _delete_tree(path: Path) -> None:
+    """Remove the folder ``path``, going on past entries the OS refuses, then raise for the first one.
+
+    B101 (fixed): a symlink or junction, ``path`` itself or inside it, is removed
+    as a link; nothing outside ``path`` is deleted. Not ``shutil.rmtree``: it
+    drops FileNotFoundError before ``onexc``, so a drive that vanishes
+    mid-delete could end in "Done!" (B56).
+    """
+    errors: list[OSError] = []
+    _delete_content(path, errors)
     _try_delete(path, _remove_dir_or_link, errors)
     if errors:
         raise _delete_failed(path, errors[0]) from errors[0]

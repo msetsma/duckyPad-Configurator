@@ -1,4 +1,4 @@
-"""B102: Connect over the real 2020 dump; a failed file read ends like every other ``DeviceError``."""
+"""B102, B109: Connect over the real 2020 dump; a failed file read or open ends like every other ``DeviceError``."""
 
 from collections.abc import Sequence
 from pathlib import Path
@@ -16,6 +16,7 @@ from dpconfig.domain.device_model import DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
 
 
 READ_FILE = 11
+OPEN_FOR_READING = 33
 HIDMSG = 4
 OLD_INFO = {'dp_model': DP_MODEL_OG_DUCKYPAD, 'serial': 'OLD', 'hid_path': b'old'}
 DP20_INFO = {'dp_model': DP_MODEL_OG_DUCKYPAD, 'serial': 'NEW20', 'hid_path': b'dp20', 'fw_version': '3.0.4'}
@@ -39,6 +40,14 @@ def _failing_firmware(good_reads: int) -> FakeFirmware:
     return fw
 
 
+def _refusing_firmware(status: int) -> FakeFirmware:
+    """A 2020 that answers every open for reading with ``status``."""
+    fw = FakeFirmware(model=DP_MODEL_OG_DUCKYPAD)
+    fw.sd = FakeSdCard({'profile_info.txt': b'1 Main\n', 'profile_Main/key1.txt': b'STRING ' + b'a' * 200})
+    fw.status_override[OPEN_FOR_READING] = status
+    return fw
+
+
 def _previous_device() -> DuckyPadDevice:
     device = DuckyPadDevice()
     device.device_type = DP_MODEL_OG_DUCKYPAD
@@ -47,9 +56,20 @@ def _previous_device() -> DuckyPadDevice:
     return device
 
 
-def test_failed_read_shows_connect_failed_and_restores(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    ('firmware', 'text'),
+    [
+        (_failing_firmware(good_reads=2), 'could not read profile_Main/key1.txt'),
+        (_refusing_firmware(1), 'could not open profile_Main/key1.txt'),
+        (_refusing_firmware(2), 'busy'),
+    ],
+    ids=['read_error', 'open_error', 'open_busy'],
+)
+def test_failed_dump_shows_connect_failed_and_restores(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, firmware: FakeFirmware, text: str
+) -> None:
     bus = FakeHidBus()
-    bus.add_device(b'dp20', _failing_firmware(good_reads=2))
+    bus.add_device(b'dp20', firmware)
     monkeypatch.setattr(hid, 'device', bus.device)
     old_profiles: list[Any] = ['old profiles']
     before = make_session(
@@ -64,7 +84,7 @@ def test_failed_read_shows_connect_failed_and_restores(tmp_path: Path, monkeypat
     state = session_of(run)
     errors = [call for call in gui.calls if call.startswith('error:')]
     assert len(errors) == 1
-    assert 'could not read profile_Main/key1.txt' in errors[0]
+    assert text in errors[0]
     assert (state.profiles, state.root_path) == (['old profiles'], 'old root')
     assert (state.device.device_type, state.device.connection_type) == (DP_MODEL_OG_DUCKYPAD, HIDMSG)
     assert state.device.info_dict == OLD_INFO
