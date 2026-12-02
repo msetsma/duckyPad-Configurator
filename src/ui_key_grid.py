@@ -8,7 +8,7 @@ code built it, so the frames between them keep their names: ``build_onboard``
 slots, the 6 encoder slots and their captions, and the 10 spare slots),
 ``build_key_hint`` (much later, after Import and Export) and
 ``build_expansion`` (the expansion frame, its page buttons, captions and 32
-slots). ``join_key_grid`` puts the 68 slots in ``ui_layout.SLOT_ORDER``, the
+slots, then its unplaced 2020 stand-in, step 7.11). ``join_key_grid`` puts the 68 slots in ``ui_layout.SLOT_ORDER``, the
 GUI's ``key_button_list``, and checks the count after each part with an explicit
 ``raise``. The slots, Rotate and the page buttons call what ``duckypad_config``
 passes in ``KeyGridCallbacks``; the logic lives in the Tk-free
@@ -19,6 +19,11 @@ The Tk adapters ``key_grid_flow`` talks through are here too:
 ``TkKeyPanel`` (the Key Config frame), ``TkScriptPanel`` (the Scripts frame and
 the hint) and ``TkSession`` (the edit controls a reset disables and a load
 enables), plus ``TkGridView``, the ``ui_ports.GridView`` Connect and Save use.
+
+B13 (fixed in step 7.11): a duckyPad 2020 shows the "None on this duckyPad"
+stand-ins for both the encoder and the expansion frame (``hide_encoders``,
+``hide_expansion``), and ``TkKeyGridView.hide_keys`` takes the onboard slots it
+does not have out of the grid.
 
 B42 kept: the landscape keys and the expansion channels are not scaled (see
 ``ui_layout``). The Rotate ``IntVar`` is made right before its Checkbutton, so
@@ -68,9 +73,11 @@ __all__ = [
     'build_onboard',
     'check_slot_count',
     'hide_encoders',
+    'hide_expansion',
     'join_key_grid',
     'make_key_slot',
     'show_encoders',
+    'show_expansion',
 ]
 
 # Tk receives the old font=(None, 13) as the string 'None 13': an unknown family, so Tk's default family at size 13.
@@ -117,13 +124,15 @@ class Onboard:
 
 @dataclass(frozen=True)
 class Expansion:
-    """The expansion frame, its page buttons and module name, and its 32 slots."""
+    """The expansion frame, its page buttons and module name, its 32 slots, and its 2020 stand-in."""
 
     frame: LabelFrame
     minus_button: Button
     plus_button: Button
     module_label: Label
     slots: tuple[Label, ...]
+    tease: LabelFrame
+    scale: float
 
 
 @dataclass(frozen=True)
@@ -180,16 +189,37 @@ def hide_encoders(onboard: Onboard) -> None:
     onboard.encoders.place_forget()
 
 
+def _fill_tease(tease: LabelFrame, scale: float, theme: Theme, open_dpp: Callable[[Any], object]) -> None:
+    """A 2020 stand-in's text and its "Check out duckyPad Pro" link."""
+    Label(master=tease, text='None on this duckyPad :(').place(x=scale_px(2, scale), y=scale_px(60, scale))
+    link = Label(master=tease, text='Check out duckyPad Pro', fg=theme.link, cursor='hand2')
+    link.place(x=scale_px(5, scale), y=scale_px(80, scale))
+    link.bind('<Button-1>', open_dpp)
+
+
+def _place_expansion_frame(frame: LabelFrame, scale: float) -> None:
+    frame.place(x=scale_px(590, scale), y=scale_px(260, scale))
+
+
+def show_expansion(expansion: Expansion) -> None:
+    """Show the Expansion Modules frame (a Pro, an unknown model) instead of its 2020 stand-in."""
+    _place_expansion_frame(expansion.frame, expansion.scale)
+    expansion.tease.place_forget()
+
+
+def hide_expansion(expansion: Expansion) -> None:
+    """Show the 2020 stand-in instead of the Expansion Modules frame (B13, step 7.11)."""
+    _place_expansion_frame(expansion.tease, expansion.scale)
+    expansion.frame.place_forget()
+
+
 def _build_encoder_frames(
     root: Misc, scale: float, theme: Theme, open_dpp: Callable[[Any], object]
 ) -> tuple[LabelFrame, LabelFrame]:
     """The Rotary Encoders frame and its 2020 stand-in with the "Check out duckyPad Pro" link; the first shown."""
     encoders = LabelFrame(root, text='Rotary Encoders', width=scale_px(150, scale), height=scale_px(205, scale))
     tease = LabelFrame(root, text='Rotary Encoders', width=scale_px(150, scale), height=scale_px(205, scale))
-    Label(master=tease, text='None on this duckyPad :(').place(x=scale_px(2, scale), y=scale_px(60, scale))
-    link = Label(master=tease, text='Check out duckyPad Pro', fg=theme.link, cursor='hand2')
-    link.place(x=scale_px(5, scale), y=scale_px(80, scale))
-    link.bind('<Button-1>', open_dpp)
+    _fill_tease(tease, scale, theme, open_dpp)
     _show_encoders(encoders, tease, scale)
     root.update()
     return encoders, tease
@@ -245,10 +275,14 @@ def build_key_hint(root: Misc, scale: float) -> Label:
     return hint
 
 
-def build_expansion(root: Misc, scale: float, callbacks: KeyGridCallbacks) -> Expansion:
-    """The Expansion Modules frame: -, +, the module name, the CH1-CH8 captions and the 32 slots (plain look)."""
+def build_expansion(root: Misc, scale: float, theme: Theme, callbacks: KeyGridCallbacks) -> Expansion:
+    """The Expansion Modules frame: -, +, the module name, the CH1-CH8 captions and the 32 slots (plain look).
+
+    Its 2020 stand-in is made last and not placed (step 7.11), so every older
+    widget keeps its Tk name.
+    """
     frame = LabelFrame(root, text='Expansion Modules', width=scale_px(150, scale), height=scale_px(263, scale))
-    frame.place(x=scale_px(590, scale), y=scale_px(260, scale))
+    _place_expansion_frame(frame, scale)
     root.update()
     minus_button = Button(frame, text='-', command=callbacks.page_minus, state=NORMAL)
     minus_button.place(
@@ -265,7 +299,9 @@ def build_expansion(root: Misc, scale: float, callbacks: KeyGridCallbacks) -> Ex
         place_at(Label(master=frame, text=caption.text), caption.place)
     handlers = _slot_handlers(callbacks)
     slots = tuple(make_slot_label(frame, handlers) for _ in SLOT_ORDER.expansion)
-    return Expansion(frame, minus_button, plus_button, module_label, slots)
+    tease = LabelFrame(root, text='Expansion Modules', width=scale_px(150, scale), height=scale_px(263, scale))
+    _fill_tease(tease, scale, theme, callbacks.open_dpp)
+    return Expansion(frame, minus_button, plus_button, module_label, slots, tease, scale)
 
 
 def join_key_grid(onboard: Onboard, hint: Label, expansion: Expansion) -> KeyGrid:
@@ -311,6 +347,11 @@ class TkKeyGridView:
         else:
             for slot, spot in enumerate(self.grid.portrait):
                 place_at(self.grid.slots[slot], spot)
+
+    def hide_keys(self, slots: Sequence[int]) -> None:
+        """``place_forget`` on each of ``slots`` (B13: the onboard slots a 2020 does not have)."""
+        for slot in slots:
+            self.grid.slots[slot].place_forget()
 
     def draw(self, slot: int, *, text: str, background: str, foreground: str | None = None) -> None:
         """Background and text, then the text colour when one is given."""

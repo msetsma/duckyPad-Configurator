@@ -202,7 +202,8 @@ SWCOLOR_1 238 130 238
 | Key label hint | "7 Letters/1 Line" | "5 Letters/2 Lines" portrait, "4 Letters/2 Lines" landscape (`duckypad_config.py:1661-1663`; enforced limit is 7 for both). The editor accepts a second line for both models, and the serializer writes `x<N>` for a 2020 too (953-954); 2020 firmware handling of `x` lines is UNCERTAIN (tech-debt B50) |
 | "Rotate" / `IS_LANDSCAPE` | Checkbox shown and saved for both models (effect on 2020 firmware UNCERTAIN) | In this app `IS_LANDSCAPE` only changes the on-screen grid; slot numbers and file names are identical in both orientations (`place_obsw_buttons_landscape`, `duckypad_config.py:1567-1596`) |
 | Encoder frame | Hidden, replaced by a "Check out duckyPad Pro" teaser (`hide_relf`, `duckypad_config.py:1401-1411`) | Shown |
-| Expansion frame | **Still shown and editable** (`expansion_lf` placed unconditionally, `duckypad_config.py:2066-2067`), but not saved | Shown |
+| Expansion frame | Was **still shown and editable** but not saved (B13, `duckypad_config.py:2066-2067` at `e8d5d58`). Since step 7.11 hidden and replaced by the same teaser (`ui_key_grid.hide_expansion`) | Shown |
+| Pro column 4 | Was shown and editable but not saved (B13). Since step 7.11 taken out of the grid in portrait and landscape and no drag target (`key_grid_flow._place_keys`, `find_slot`; the slots come from `ui_layout.visible_slots`) | Shown |
 
 ### 5.1 Key mapping (`duckypad_config.py:865-871`, 381-391)
 
@@ -213,7 +214,7 @@ In memory everything uses the Pro layout. A 2020's 3 columns map onto Pro column
 | Pro file N | 1 | 2 | 3 | 5 | 6 | 7 | 9 | 10 | 11 | 13 | 14 | 15 | 17 | 18 | 19 |
 
 - **Load** (`key_layout.dp20_keylist_to_dp24`): `DP20_TO_DP24_LOOKUP_0IDX = {0:0, 1:1, 2:2, 3:4, 4:5, 5:6, 6:8, ..., 14:18}`, keyed on the 2020 key-list slot. It runs when `is_dir_for_dp24 is False`, i.e. a 2020 HID dump or a local folder the user said came from a 2020 (`duckypad_config.py:428-429`). Since step 4 it sets each moved key's `index` to its new Pro slot + 1 (B26 fixed); before, the key kept its 0-based 2020 index.
-- **Save** (`key_layout.get_appropriate_key_index`, `key_layout.py:29-36`): if `device_type == dp24`, identity; otherwise `DP24_TO_DP20_LOOKUP_1IDX = {1:1, 2:2, 3:3, 5:4, ..., 19:15}` (`key_layout.py:20`). Pro column 4 (N = 4, 8, 12, 16, 20), encoders (21-26) and expansion (37-68) get None and are **silently skipped** (`duckypad_config.py:950-951, 975-976` at `e8d5d58`).
+- **Save** (`key_layout.get_appropriate_key_index`, `key_layout.py:29-36`): if `device_type == dp24`, identity; otherwise `DP24_TO_DP20_LOOKUP_1IDX = {1:1, 2:2, 3:3, 5:4, ..., 19:15}` (`key_layout.py:20`). Pro column 4 (N = 4, 8, 12, 16, 20), encoders (21-26) and expansion (37-68) get None and are **silently skipped** (`duckypad_config.py:950-951, 975-976` at `e8d5d58`). Since step 7.11 (B13) the grid neither shows these slots on a 2020 nor lets a drag drop a key on them, so the UI matches what Save writes; keys that are already there (a Pro tree opened as a 2020 folder) are still dropped without a notice (B69, open).
 - Any `device_type` other than `dp24`, including `unknown` (255), saves in **2020 layout**. In practice `connect_flow.select_root_folder` forces the user to pick dp24 or dp20 when the type is still unknown (`duckypad_config.py:414-420` at `e8d5d58`; since step 7.6 `connect_flow._ask_target_model`, `connect_flow.py:49-56`).
 - Export always uses Pro layout (it builds a temporary `dp_type` with `device_type = dp24`, 1982-1983). Import (`duck_objs.import_profile_single`, `duck_objs.py:199-202`) assumes Pro layout; a profile exported from 2020 data is already in Pro layout, but a hand-made zip of a raw 2020 SD folder would be misread (UNCERTAIN whether anyone does this).
 

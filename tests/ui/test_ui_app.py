@@ -50,6 +50,7 @@ TOP_LEVEL = [
     ('Labelframe', 'Updates'),
     ('Label', '<-- Select a key'),
     ('Labelframe', 'Expansion Modules'),
+    ('Labelframe', 'Expansion Modules'),  # step 7.11: its 2020 stand-in, made last (B13)
 ]
 SLOT_COUNT = 68
 
