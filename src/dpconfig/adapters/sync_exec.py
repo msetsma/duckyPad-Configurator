@@ -11,27 +11,38 @@ Both run the ops in list order and stop at the first error. Neither rolls back
 (the planner puts writes before removals, B10). The HID executor checks every
 reply (B9) and closes its handle when an op raises (step 5); the MSC executor
 raises ``SyncDeleteError`` when a delete fails (B56).
+
+B113: the 2020 answers ERROR for every failed ``CREATE_DIR``, an existing folder
+included, so the HID executor then looks on the card (``_reuse_folder``).
 """
 
 import logging
 import os
 import shutil
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from itertools import islice
 from pathlib import Path
 
 import hid
 
-from dpconfig.adapters import hid_op
+from dpconfig.adapters import dp20_dumpsd, hid_op, hid_transport
 from dpconfig.adapters.link_check import is_link
 from dpconfig.adapters.progress_report import ProgressCallback, report_progress
-from dpconfig.domain.domain_errors import SyncDeleteError
+from dpconfig.domain.domain_errors import DeviceError, DeviceReplyError, SyncDeleteError
+from dpconfig.domain.dp_constants import MAX_KEY_COUNT
 from dpconfig.domain.file_op import DpFileOp, FileAction
+from dpconfig.domain.sync_plan import CONFIG_FILE_NAME, STATE_SPS_NAME
 
 
 __all__ = ['apply_ops_hid', 'apply_ops_msc']
 
 logger = logging.getLogger(__name__)
+
+# FatFs results of OPEN_FILE_FOR_READING; a missing folder answers FR_NO_PATH (5) instead.
+_FR_OK = 0
+_FR_NO_FILE = 4
+_KEY_FILE_SUFFIXES = ('.txt', '.dsb', '-release.txt', '-release.dsb')
 
 
 def _delete_failed(path: Path, error: OSError) -> SyncDeleteError:
@@ -127,6 +138,78 @@ def apply_ops_msc(op_list: Sequence[DpFileOp], progress: ProgressCallback | None
         _apply_op_msc(item)
 
 
+def _new_folder_files(folder: str, op_list: Sequence[DpFileOp]) -> dict[str, Path]:
+    """The card path (``/profile_X/key1.txt``) and the local file of each copy into ``folder``."""
+    copies = {
+        hid_op.make_hid_file_path(op): Path(op.source_parent) / op.source_path
+        for op in op_list
+        if op.action == FileAction.COPY_FILE
+    }
+    return {path: source for path, source in copies.items() if path.startswith(f'{folder}/')}
+
+
+def _is_on_card(path: str, myh: hid_transport.HidHandle, failure: DeviceReplyError) -> bool:
+    """Whether the file ``path`` exists; raises ``failure`` when its folder does not, or the card cannot tell."""
+    frame = hid_transport.make_frame(hid_transport.HID_COMMAND_OPEN_FILE_FOR_READING, hid_transport.text_payload(path))
+    result = hid_transport.exchange(myh, frame, f'looking for {path}')[2]
+    if result not in {_FR_OK, _FR_NO_FILE}:
+        raise failure
+    return result == _FR_OK
+
+
+def _holds_other_files(
+    folder: str, files: Mapping[str, Path], myh: hid_transport.HidHandle, failure: DeviceReplyError
+) -> bool:
+    """Whether ``folder`` is another profile, or has a key file that the copies ``files`` would leave there.
+
+    The firmware runs any ``.dsb`` it finds. ``config.txt`` is this profile's when
+    it equals the new one or is the start of it (a Save stopped inside the file).
+    """
+    config_path = f'{folder}/{CONFIG_FILE_NAME}'
+    if _is_on_card(config_path, myh, failure):
+        try:
+            on_card = dp20_dumpsd.hid_dump_file(config_path, myh)
+        except DeviceError as e:
+            raise failure from e
+        if config_path not in files or not files[config_path].read_bytes().startswith(on_card):
+            return True
+    key_files = (f'{folder}/key{n}{suffix}' for n in range(1, MAX_KEY_COUNT + 1) for suffix in _KEY_FILE_SUFFIXES)
+    return any(_is_on_card(path, myh, failure) for path in key_files if path not in files)
+
+
+def _reuse_folder(
+    item: DpFileOp, op_list: Sequence[DpFileOp], myh: hid_transport.HidHandle, failure: DeviceReplyError
+) -> None:
+    """Go on after ``CREATE_DIR`` failed when the folder is what a stopped Save left; else raise (B113).
+
+    The mirror does not have this folder, so nobody saw its files and no backup
+    may hold them (B4): nothing is deleted but the firmware's state file, and a
+    folder that holds anything the copies would not replace is left alone.
+    """
+    folder = hid_op.make_hid_file_path(item)
+    if _holds_other_files(folder, _new_folder_files(folder, op_list), myh, failure):
+        raise DeviceReplyError(
+            f'The SD card already has a folder {folder} with other files in it, which were not loaded. '
+            'Save did not change that folder.\n\n'
+            'Your profiles are kept in the new backup. Press Connect to reload the device. '
+            'If this message comes back, give the profile another name, '
+            'or move that folder off the SD card.'
+        ) from failure
+    logger.info('%s is on the card already; writing the profile into it', folder)
+    hid_op.do_hid_fileop(
+        replace(item, action=FileAction.DELETE_FILE, source_path=f'{item.source_path}/{STATE_SPS_NAME}'), myh
+    )
+
+
+def _apply_op_hid(item: DpFileOp, op_list: Sequence[DpFileOp], myh: hid_transport.HidHandle) -> None:
+    try:
+        hid_op.do_hid_fileop(item, myh)
+    except DeviceReplyError as e:
+        if item.action != FileAction.MKDIR:
+            raise
+        _reuse_folder(item, op_list, myh, e)
+
+
 def apply_ops_hid(hid_path: bytes, op_list: Sequence[DpFileOp], progress: ProgressCallback | None = None) -> None:
     """Send ``op_list`` to the duckyPad at ``hid_path``, reporting ``Saving: <path>`` per op.
 
@@ -140,6 +223,6 @@ def apply_ops_hid(hid_path: bytes, op_list: Sequence[DpFileOp], progress: Progre
         for item in op_list:
             logger.debug('%s', item)
             report_progress(progress, f'Saving: {item.source_path}')
-            hid_op.do_hid_fileop(item, myh)
+            _apply_op_hid(item, op_list, myh)
     finally:
         myh.close()

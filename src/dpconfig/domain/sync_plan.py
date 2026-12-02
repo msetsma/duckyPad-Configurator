@@ -23,8 +23,10 @@ from dpconfig.domain.file_op import DpFileOp, FileAction
 
 
 __all__ = [
+    'CONFIG_FILE_NAME',
     'DUCKYPAD_FILE_BLACKLIST',
     'DUCKYPAD_FILE_WHITELIST',
+    'STATE_SPS_NAME',
     'DirDiff',
     'DirEntry',
     'SyncPlan',
@@ -43,6 +45,7 @@ __all__ = [
 DUCKYPAD_FILE_WHITELIST = ('profile_', 'dpkm_', 'config.txt', 'key', profile_info_dot_txt, user_header_dot_txt)
 DUCKYPAD_FILE_BLACKLIST = ('keymaps',)
 
+CONFIG_FILE_NAME = 'config.txt'
 STATE_SPS_NAME = 'state_dpp.sps'
 PROFILE_DIR_PREFIX = 'profile'
 
@@ -206,6 +209,36 @@ def _kept_dir_ops(scan: TreeScan) -> list[_DiffOps]:
     return grouped
 
 
+def _is_profile_config(op: DpFileOp) -> bool:
+    return PurePath(op.source_path).name == CONFIG_FILE_NAME
+
+
+def _is_profile_list(op: DpFileOp) -> bool:
+    return op.action == FileAction.COPY_FILE and op.source_path == profile_info_dot_txt
+
+
+def _top_level_writes(scan: TreeScan, top_ops: _DiffOps) -> list[DpFileOp]:
+    """Top-level writes and the files of new folders; ``profile_info.txt`` lists a new profile once it is complete.
+
+    B114: the firmware and the load take a profile that is listed and has a
+    ``config.txt``. So a new folder gets its ``config.txt`` after its other files,
+    and ``profile_info.txt`` follows the last new folder: a Save stopped before
+    that leaves the old list, whose profiles are all still there. When a removal
+    has to run first (a rename only in case), an old profile is gone already and
+    the old list would name a folder with another case, which the load skips:
+    that plan keeps the list first (B118).
+    """
+    new_files = _new_dir_copy_ops(scan)
+    if top_ops.first:
+        return [*top_ops.writes, *new_files]
+    return [
+        *(op for op in top_ops.writes if not _is_profile_list(op)),
+        *(op for op in new_files if not _is_profile_config(op)),
+        *(op for op in new_files if _is_profile_config(op)),
+        *(op for op in top_ops.writes if _is_profile_list(op)),
+    ]
+
+
 def _ordered_ops(scan: TreeScan) -> list[DpFileOp]:
     """Every op of the plan, writes before removals across all folders (B10)."""
     top_ops = _diff_ops(scan.top, '')
@@ -213,8 +246,7 @@ def _ordered_ops(scan: TreeScan) -> list[DpFileOp]:
     ops = [*top_ops.first]
     for sub_ops in kept:
         ops += sub_ops.first
-    ops += top_ops.writes  # B114
-    ops += _new_dir_copy_ops(scan)
+    ops += _top_level_writes(scan, top_ops)
     for sub_ops in kept:
         ops += sub_ops.writes
     for sub_ops in kept:
@@ -228,7 +260,8 @@ def plan_sync_ops(scan: TreeScan) -> list[DpFileOp]:
 
     Order (B10, fixed in step 5): removals of names that collide with an added
     name ignoring case; then every write (top-level mkdir and copies, files of
-    new top-level folders, writes inside kept folders); then the other
+    new top-level folders with each ``config.txt`` last, ``profile_info.txt``
+    (B114, ``_top_level_writes``), writes inside kept folders); then the other
     removals (inside kept folders, then top level); then the ``state_dpp.sps``
     deletes. A changed file is copied over its old version, never deleted.
 

@@ -100,9 +100,26 @@ def test_renamed_profile_is_written_before_the_old_one_is_removed(tmp_path: Path
     actions = [(op.action, Path(str(op.source_path)).as_posix()) for op in ops]
     assert actions == [
         ('mkdir', 'profile_New'),
-        ('cpf', 'profile_info.txt'),
         ('cpf', 'profile_New/key1.txt'),
+        ('cpf', 'profile_info.txt'),
         ('rmdir', 'profile_Old'),
+    ]
+
+
+def test_case_only_rename_keeps_the_profile_list_first(tmp_path: Path) -> None:
+    """B118: the old folder is gone already, and the load skips a listed name with another case."""
+    device = _write_files(tmp_path / 'device', {'profile_info.txt': 'a\n', 'profile_Alpha/key1.txt': 'x\n'})
+    backup = _write_files(
+        tmp_path / 'backup',
+        {'profile_info.txt': 'b\n', 'profile_alpha/config.txt': 'c\n', 'profile_alpha/key1.txt': 'x\n'},
+    )
+    ops = sync_scan.get_file_sync_ops(str(device), str(backup))
+    assert [(op.action, Path(op.source_path).as_posix()) for op in ops] == [
+        ('rmdir', 'profile_Alpha'),
+        ('mkdir', 'profile_alpha'),
+        ('cpf', 'profile_info.txt'),
+        ('cpf', 'profile_alpha/config.txt'),
+        ('cpf', 'profile_alpha/key1.txt'),
     ]
 
 

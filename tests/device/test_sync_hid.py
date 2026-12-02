@@ -12,6 +12,8 @@ from dpconfig.domain.domain_errors import DeviceReplyError, DeviceTimeoutError, 
 from dpconfig.service_layer import file_sync
 
 
+CREATE_DIR = 18
+OPEN_FOR_READING = 33
 DEVICE_TREE = {
     'profile_info.txt': b'1 Main\n2 Old\n',
     'user_header.txt': b'DEFINE X 1\n',
@@ -86,7 +88,10 @@ def test_sync_stops_at_the_first_error_reply(hid_bus: FakeHidBus, tmp_path: Path
     with pytest.raises(DeviceReplyError, match='status 1'):
         file_sync.duckypad_file_sync_hid(b'dp20', str(device), str(backup))
     assert hid_bus.transcript[-1] == 'close dp20'
-    assert bytes.fromhex(hid_bus.writes()[-1])[2] == opcode
+    sent = [bytes.fromhex(packet)[2] for packet in hid_bus.writes()]
+    if opcode == CREATE_DIR:
+        assert sent.pop() == OPEN_FOR_READING  # B113: is the folder on the card already?
+    assert sent[-1] == opcode
 
 
 def test_sync_silent_device_raises_timeout(hid_bus: FakeHidBus, tmp_path: Path) -> None:

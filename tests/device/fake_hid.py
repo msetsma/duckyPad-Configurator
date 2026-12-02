@@ -3,7 +3,8 @@
 The firmware is not in this repository. The file-command replies follow the
 2020 firmware source (dekuNukem/duckyPad ``firmware/evo/Src/hid_task.c``):
 DELETE_FILE always answers OK, CREATE_DIR fails on an existing folder, a file
-that is missing opens with FatFs status 4 (FR_NO_FILE), and a busy device
+that is missing opens with FatFs status 4 (FR_NO_FILE), or 5 (FR_NO_PATH) when
+its folder is missing too, and a busy device
 answers BUSY without running the command. Where the real firmware behaviour is
 UNCERTAIN the choice made here is stated next to the code.
 """
@@ -41,6 +42,7 @@ STATUS_OK = 0
 STATUS_ERROR = 1
 STATUS_BUSY = 2
 FR_NO_FILE = 4
+FR_NO_PATH = 5
 
 OP_INFO = 0
 OP_READ_FILE = 11
@@ -218,8 +220,11 @@ class FakeFirmware:
         return _pad([REPLY_BYTE0, 0, STATUS_OK, *self.fw, self.model, *self.serial.to_bytes(4, 'big')])
 
     def _open_read(self, packet: Sequence[int]) -> list[int]:
-        self._reading = self.sd.files.get(self.sd.norm(_cstr(packet, 3)))
-        return _pad([REPLY_BYTE0, 0, STATUS_OK if self._reading is not None else FR_NO_FILE])
+        path = self.sd.norm(_cstr(packet, 3))
+        self._reading = self.sd.files.get(path)
+        folder = path.rpartition('/')[0]
+        missing = FR_NO_PATH if folder and folder not in self.sd.dirs else FR_NO_FILE
+        return _pad([REPLY_BYTE0, 0, STATUS_OK if self._reading is not None else missing])
 
     def _read_file(self, packet: Sequence[int]) -> list[int]:
         data = self._reading or b''

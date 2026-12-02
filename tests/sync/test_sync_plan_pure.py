@@ -59,8 +59,8 @@ def test_new_folder_files_and_kept_folder_diff_come_from_the_scan() -> None:
     )
     assert _view(sync_plan.plan_sync_ops(scan)) == [
         ('mkdir', '', 'profile_N'),
-        ('cpf', '', str(Path('profile_N') / 'config.txt')),
         ('cpf', '', str(Path('profile_N') / 'key1.dsb')),
+        ('cpf', '', str(Path('profile_N') / 'config.txt')),
         ('cpf', 'profile_A', 'key2.dsb'),
         ('rmf', 'profile_A', 'state_dpp.sps'),
     ]
