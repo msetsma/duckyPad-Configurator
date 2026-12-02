@@ -11,10 +11,10 @@ import logging
 from collections.abc import Callable, Iterable, Mapping
 from enum import IntEnum
 
+from dpconfig.adapters.http_fetch import HttpGet, urllib_get
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.domain_errors import NetworkError
 from dpconfig.domain.version_order import VersionKey, version_key
-from http_fetch import HttpGet, urllib_get
 
 
 __all__ = [

@@ -8,7 +8,7 @@ import urllib.request
 
 import pytest
 
-import check_update
+from dpconfig.adapters import check_update
 from services.fakes import FakeHttpResponse, Recorder
 
 

@@ -4,8 +4,8 @@ from collections.abc import Callable
 
 import pytest
 
-import hid_common
 from device.fake_hid import DP20_PID, DPP_PID, FakeHidBus
+from dpconfig.adapters import hid_common
 
 
 def _populate(bus: FakeHidBus) -> None:

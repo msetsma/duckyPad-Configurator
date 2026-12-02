@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-import sync_exec
+from dpconfig.adapters import sync_exec
 from dpconfig.domain.domain_errors import DuckypadError, SyncDeleteError
 from dpconfig.domain.file_op import DpFileOp
 

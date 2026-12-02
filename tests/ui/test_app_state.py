@@ -23,8 +23,8 @@ from collections.abc import Callable
 import pytest
 from src_paths import SRC, module_paths
 
-import console_log
 from app_state import AppState, has_selected_key
+from dpconfig.adapters import console_log
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings, dp_profile
 from load_notice import SkippedOnLoad
@@ -293,7 +293,7 @@ def test_importing_console_log_adds_no_root_handler() -> None:
     result = _run_in_src(
         'import logging, sys\n'
         'before = list(logging.getLogger().handlers)\n'
-        'import console_log\n'
+        'from dpconfig.adapters import console_log\n'
         'sys.stdout.write(repr((before, logging.getLogger().handlers, logging.getLogger().level)))\n'
     )
     assert result.stdout == f'([], [], {logging.WARNING})'
@@ -302,8 +302,7 @@ def test_importing_console_log_adds_no_root_handler() -> None:
 def test_other_loggers_info_stays_hidden_with_console_imported() -> None:
     result = _run_in_src(
         'import logging\n'
-        'import check_update\n'
-        'import console_log\n'
+        'from dpconfig.adapters import check_update, console_log\n'
         "logging.getLogger(check_update.logger.name).info('hidden %s', 1)\n"
         "console_log.console.info('%s', 'shown')\n"
     )

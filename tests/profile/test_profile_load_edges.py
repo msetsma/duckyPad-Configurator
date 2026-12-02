@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-import profile_reader
+from dpconfig.adapters import profile_reader
+from dpconfig.adapters.profile_store import read_user_header
 from dpconfig.domain.domain_errors import ProfileLoadError
 from dpconfig.domain.profile_codec import parse_config, parse_profile_order, profile_order_skips
-from profile_store import read_user_header
 
 
 def _write_profile(root: Path, name: str, config: str) -> Path:

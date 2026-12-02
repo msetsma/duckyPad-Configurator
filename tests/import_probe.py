@@ -114,7 +114,7 @@ def main(argv: list[str]) -> int:
     import certifi
 
     import duckypad_config
-    import shared
+    from dpconfig.adapters import shared
 
     report = {
         'default_root_is_none': getattr(tkinter, '_default_root', None) is None,

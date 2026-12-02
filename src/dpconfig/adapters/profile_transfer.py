@@ -7,10 +7,10 @@ its normal save path, Pro layout) and then zips the selected profile folders.
 from collections.abc import Sequence
 from pathlib import Path
 
-import profile_reader
+from dpconfig.adapters import profile_reader
+from dpconfig.adapters.shared import get_profile_dir, unzip_to_own_directory, zip_directory
 from dpconfig.domain.domain_errors import ProfileImportError
 from dpconfig.domain.duck_objs import dp_profile
-from shared import get_profile_dir, unzip_to_own_directory, zip_directory
 
 
 __all__ = ['import_profile_zip', 'zip_profiles']

@@ -108,8 +108,7 @@ _HEX_ID = re.compile(r'0x[0-9a-fA-F]+')
 def _install_stubs(scenario: Scenario) -> None:
     import darkdetect
 
-    import check_update
-    import ds_stdlib
+    from dpconfig.adapters import check_update, ds_stdlib
 
     # B83
     vars(ds_stdlib)['fetch_update'] = lambda *args, **kwargs: ds_stdlib.stdlib_fetch_result.TOO_SOON

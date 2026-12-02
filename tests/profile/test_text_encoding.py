@@ -25,14 +25,12 @@ from profile_support import (
     tree_snapshot,
 )
 
-import profile_store
-import sync_scan
-import text_io
+from dpconfig.adapters import profile_store, sync_scan, text_io
+from dpconfig.adapters.load_report import SkippedPath, SkipReason
+from dpconfig.adapters.profile_store import read_user_header
 from dpconfig.domain import duck_objs, sync_plan
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO
 from load_notice import skipped_notice_text
-from load_report import SkippedPath, SkipReason
-from profile_store import read_user_header
 
 
 EMULATED = ('cp1252', 'utf8')

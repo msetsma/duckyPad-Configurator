@@ -15,8 +15,8 @@ from profile_support import TREES
 from save_fakes import RecordingGui, SaveRun, make_save_run
 
 import load_notice
-import profile_store
 from app_state import AppState
+from dpconfig.adapters import profile_store
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.sync_plan import SyncPlan
 from save_flow import SaveSteps

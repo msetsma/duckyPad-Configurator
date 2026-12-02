@@ -12,8 +12,8 @@ import platformdirs
 import pytest
 
 import compile_service
-import shared
 import ui_text
+from dpconfig.adapters import shared
 from dpconfig.domain import dp_constants
 from dpconfig.domain.duck_objs import dp_key
 from dpconfig.domain.profile_codec import Rgb

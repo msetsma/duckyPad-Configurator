@@ -4,8 +4,8 @@ from dataclasses import dataclass, field
 
 import pytest
 
-import shared
-from progress_report import ui_print
+from dpconfig.adapters import shared
+from dpconfig.adapters.progress_report import ui_print
 
 
 @dataclass(frozen=True)

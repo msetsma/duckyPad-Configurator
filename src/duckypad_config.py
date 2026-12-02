@@ -12,18 +12,13 @@ from typing import Any, cast
 import darkdetect
 
 import app_bootstrap
-import check_update
 import connect_flow
-import dp20_dumpsd
-import ds_stdlib
 import file_sync
 import fw_gate
-import hid_op
 import key_config_flow
 import key_grid_flow
 import load_notice
 import profile_list_flow
-import profile_transfer
 import save_flow
 import script_editor_flow
 import ui_app
@@ -37,12 +32,11 @@ import ui_script_editor
 import ui_text
 from app_config import AppConfig
 from app_state import AppState
-from console_log import console
-from dpconfig.domain import duck_objs
-from dpconfig.domain.device_model import DuckyPadDevice
-from hid_common import duckypad_sync_rtc
-from progress_report import ui_print
-from shared import (
+from dpconfig.adapters import check_update, dp20_dumpsd, ds_stdlib, hid_op, profile_transfer
+from dpconfig.adapters.console_log import console
+from dpconfig.adapters.hid_common import duckypad_sync_rtc
+from dpconfig.adapters.progress_report import ui_print
+from dpconfig.adapters.shared import (
     app_save_path,
     backup_path,
     ensure_dir,
@@ -51,6 +45,8 @@ from shared import (
     open_directory_in_file_browser,
     temp_dir_path,
 )
+from dpconfig.domain import duck_objs
+from dpconfig.domain.device_model import DuckyPadDevice
 from ui_dashboard import TkStatusLine, TkUpdateLabel
 from ui_key_grid import TkGridView
 from ui_ports import (

@@ -9,7 +9,7 @@ import os
 import sys
 import webbrowser
 
-from console_log import console
+from dpconfig.adapters.console_log import console
 
 
 __all__ = [

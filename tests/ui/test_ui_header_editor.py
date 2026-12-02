@@ -17,8 +17,8 @@ from dataclasses import dataclass, field
 import pytest
 from dialog_driver import driving
 
-import ds_stdlib
 import web_links
+from dpconfig.adapters import ds_stdlib
 from dpconfig.domain.duck_objs import dp_global_settings
 from ui_header_editor import (
     CHECK_DELAY_MS,

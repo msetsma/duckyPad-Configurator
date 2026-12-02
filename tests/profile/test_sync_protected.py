@@ -21,11 +21,7 @@ from profile_support import TREES, make_setting, model_snapshot
 from sync.sync_helpers import CasePaths, assert_golden, canonical_ops, serialize_op, snapshot_tree
 
 import file_sync
-import load_report
-import profile_reader
-import profile_store
-import sync_exec
-import sync_scan
+from dpconfig.adapters import load_report, profile_reader, profile_store, sync_exec, sync_scan
 from dpconfig.domain import duck_objs, sync_plan
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DuckyPadDevice
 

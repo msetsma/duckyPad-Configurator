@@ -8,7 +8,7 @@ import os
 
 import certifi
 
-from console_log import console
+from dpconfig.adapters.console_log import console
 
 
 __all__ = ['DSVM_REMINDER', 'configure_process']

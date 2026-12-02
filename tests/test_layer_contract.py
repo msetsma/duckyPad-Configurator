@@ -7,8 +7,8 @@ stdlib, ``__future__`` and its own layer (``allowed``). An allow list is what
 catches a still-flat module (``import profile_store`` during L2) that no
 ``dpconfig.*`` deny prefix covers. Imports count wherever they are: top level,
 inside a function, relative, or ``importlib.import_module`` / ``__import__`` with
-a constant name (a computed name is not seen). Step L2 added the ``DOMAIN`` contract;
-L3-L5 add a contract per layer as its modules move, and L6 makes them strict.
+a constant name (a computed name is not seen). Step L2 added the ``DOMAIN`` contract and L3 ``ADAPTERS``;
+L4-L5 add a contract per layer as its modules move, and L6 makes them strict.
 """
 
 import ast
@@ -68,7 +68,7 @@ DOMAIN = LayerContract(
         'platformdirs',
         'webbrowser',
         'subprocess',
-        'shared',
+        'dpconfig.adapters',
         'os',
         'shutil',
         'http',
@@ -78,7 +78,16 @@ DOMAIN = LayerContract(
     allowed=VENDORED_COMPILER,
 )
 
-CONTRACTS: tuple[LayerContract, ...] = (DOMAIN,)
+# Step L3: adapters import the domain, each other, the stdlib and the device,
+# file and network libraries; no Tk and no flat app module. The allow list makes
+# a still-flat service-layer or GUI module (``import file_sync``) a violation.
+ADAPTERS = LayerContract(
+    'dpconfig.adapters',
+    ('tkinter', 'webbrowser'),
+    allowed=('dpconfig.domain', 'hid', 'psutil', 'requests', 'platformdirs', 'win32api'),
+)
+
+CONTRACTS: tuple[LayerContract, ...] = (DOMAIN, ADAPTERS)
 
 
 def _is_under(name: str, prefix: str) -> bool:
@@ -253,3 +262,31 @@ def test_allow_list_flags_flat_and_third_party_imports(tmp_path: Path) -> None:
 def test_prefix_match_is_by_whole_name_part() -> None:
     assert _is_under('tkinter.ttk', 'tkinter')
     assert not _is_under('tkinterx', 'tkinter')
+
+
+def test_adapters_contract_flags_flat_service_and_tk_imports(tmp_path: Path) -> None:
+    paths = [
+        _write(
+            tmp_path,
+            'dpconfig/adapters/probe.py',
+            'import os\n'
+            'import hid\n'
+            'from . import hid_op\n'
+            'from dpconfig.domain.file_op import DpFileOp\n'
+            'from dpconfig.adapters.text_io import read_text\n'
+            'import file_sync\n'
+            'import ui_text\n'
+            'import tkinter\n'
+            'import certifi\n'
+            'from ..service_layer import save_flow\n',
+        )
+    ]
+    found = violations(ADAPTERS, _app_files(tmp_path, paths))
+    assert [(v.line, v.imported) for v in found] == [
+        (6, 'file_sync'),
+        (7, 'ui_text'),
+        (8, 'tkinter'),
+        (9, 'certifi'),
+        (10, 'dpconfig.service_layer'),
+        (10, 'dpconfig.service_layer.save_flow'),
+    ]

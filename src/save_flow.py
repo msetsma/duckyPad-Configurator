@@ -24,15 +24,14 @@ from pathlib import Path
 from typing import cast
 
 import compile_service
-import device_backup
 import dropped_keys
 import load_notice
 import profile_delete_confirm
-import profile_store
-import profile_transfer
 import stale_key_files
 from app_state import AppState
-from console_log import console
+from dpconfig.adapters import device_backup, profile_store, profile_transfer
+from dpconfig.adapters.console_log import console
+from dpconfig.adapters.profile_store import SaveHooks, SaveTarget
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.domain_errors import (
     CompileError,
@@ -46,7 +45,6 @@ from dpconfig.domain.domain_errors import (
 from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT
 from dpconfig.domain.profile_names import is_name_taken
 from dpconfig.domain.sync_plan import SyncPlan
-from profile_store import SaveHooks, SaveTarget
 from ui_ports import DeviceInfo, SavePorts, StatusLine
 
 

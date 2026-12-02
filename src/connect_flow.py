@@ -19,9 +19,9 @@ from dataclasses import dataclass
 
 import connect_prompts
 import connect_state
-import profile_store
 from app_state import AppState
-from console_log import console
+from dpconfig.adapters import profile_store
+from dpconfig.adapters.console_log import console
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.domain_errors import DeviceError, ProfileLoadError
 from dpconfig.domain.duck_objs import dp_profile

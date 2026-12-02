@@ -95,7 +95,7 @@ CLOCK_START = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 
 def _require_sandbox() -> None:
     """Stop before the GUI is built if its app-data folder is the real one (run by hand, outside pytest)."""
-    import shared
+    from dpconfig.adapters import shared
 
     require_sandboxed_app_data(shared.app_save_path)
 
@@ -103,8 +103,7 @@ def _require_sandbox() -> None:
 def _install_stubs() -> None:
     import darkdetect
 
-    import check_update
-    import ds_stdlib
+    from dpconfig.adapters import check_update, ds_stdlib
 
     vars(ds_stdlib)['fetch_update'] = lambda *args, **kwargs: ds_stdlib.stdlib_fetch_result.TOO_SOON
     vars(check_update)['get_pc_app_update_status'] = lambda *args, **kwargs: check_update.UpdateStatus(0)

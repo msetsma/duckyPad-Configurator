@@ -8,7 +8,7 @@ rewrites ``config.txt`` and ``profile_info.txt`` from the model.
 from collections.abc import Collection
 from dataclasses import replace
 
-from load_report import LoadReport
+from dpconfig.adapters.load_report import LoadReport
 
 
 __all__ = ['MAX_LISTED', 'NOTICE_TITLE', 'SkippedOnLoad', 'skipped_notice_text']

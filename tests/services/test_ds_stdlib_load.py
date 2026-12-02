@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 from compiler.compiler_harness import check_syntax_compile
 
-import ds_stdlib
 import dsvm_common
+from dpconfig.adapters import ds_stdlib
 from services.golden import assert_golden_bytes
 
 

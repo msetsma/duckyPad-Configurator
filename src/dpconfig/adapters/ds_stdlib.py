@@ -14,9 +14,9 @@ from pathlib import Path
 
 import requests
 
+from dpconfig.adapters.http_fetch import HttpGet, requests_get
+from dpconfig.adapters.text_io import write_text
 from dpconfig.domain.domain_errors import NetworkError
-from http_fetch import HttpGet, requests_get
-from text_io import write_text
 
 
 __all__ = [

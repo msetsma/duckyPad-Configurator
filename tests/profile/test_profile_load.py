@@ -21,8 +21,7 @@ from profile_support import (
     model_snapshot,
 )
 
-import profile_reader
-import profile_store
+from dpconfig.adapters import profile_reader, profile_store
 from dpconfig.domain import duck_objs, key_layout
 
 

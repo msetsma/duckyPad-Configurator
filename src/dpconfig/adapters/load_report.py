@@ -24,7 +24,7 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
 
-import profile_reader
+from dpconfig.adapters import profile_reader
 from dpconfig.domain.dp_constants import MAX_KEY_COUNT, profile_info_dot_txt, user_header_dot_txt
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.key_layout import DP20_TO_DP24_LOOKUP_0IDX

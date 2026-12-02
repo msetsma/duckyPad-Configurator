@@ -4,7 +4,7 @@ import itertools
 
 import pytest
 
-import check_update
+from dpconfig.adapters import check_update
 from dpconfig.domain import version_order
 from services.golden import assert_golden_json
 

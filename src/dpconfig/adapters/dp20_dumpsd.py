@@ -17,17 +17,16 @@ from collections.abc import Sequence
 
 import hid
 
-import hid_transport
-import scan_md5
-from dpconfig.domain.dp_constants import profile_info_dot_txt, user_header_dot_txt
-from hid_common import DUCKYPAD_TO_PC_HID_BUF_SIZE
-from hid_transport import (
+from dpconfig.adapters import hid_transport, scan_md5
+from dpconfig.adapters.hid_common import DUCKYPAD_TO_PC_HID_BUF_SIZE
+from dpconfig.adapters.hid_transport import (
     HID_COMMAND_DUMP_SD,
     HID_COMMAND_OPEN_FILE_FOR_READING,
     HID_COMMAND_READ_FILE,
     HID_READ_FILE_PATH_SIZE_MAX,
 )
-from progress_report import ProgressCallback, report_progress
+from dpconfig.adapters.progress_report import ProgressCallback, report_progress
+from dpconfig.domain.dp_constants import profile_info_dot_txt, user_header_dot_txt
 
 
 _logger = logging.getLogger(__name__)

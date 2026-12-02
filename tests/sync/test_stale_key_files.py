@@ -12,7 +12,7 @@ import pytest
 
 import file_sync
 import stale_key_files
-import sync_exec
+from dpconfig.adapters import sync_exec
 from stale_key_files import StaleKeyFile, find_stale, release, stale_question_text
 
 

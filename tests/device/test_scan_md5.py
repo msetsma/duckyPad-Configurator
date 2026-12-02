@@ -3,8 +3,8 @@
 import hashlib
 from pathlib import Path
 
-import scan_md5
 from device.goldens import assert_golden
+from dpconfig.adapters import scan_md5
 
 
 def _md5(data: bytes) -> str:

@@ -15,12 +15,12 @@ import pytest
 from app_state_support import make_app_state
 from save_fakes import RecordingGui, SaveRun, make_save_run
 
-import device_backup
 import file_sync
 import load_notice
 import profile_delete_confirm
 import save_flow
 from app_state import AppState
+from dpconfig.adapters import device_backup
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.domain_errors import DeviceReplyError, SyncDeleteError
 from dpconfig.domain.sync_plan import SyncPlan

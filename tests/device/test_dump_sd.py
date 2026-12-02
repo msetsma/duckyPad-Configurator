@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pytest
 
-import dp20_dumpsd
 from device.conftest import UiRecorder
 from device.fake_hid import (
     FakeFirmware,
@@ -16,6 +15,7 @@ from device.fake_hid import (
     new_dir_record,
 )
 from device.goldens import assert_golden, local_tree
+from dpconfig.adapters import dp20_dumpsd
 
 
 CACHED = bytes(range(100))
