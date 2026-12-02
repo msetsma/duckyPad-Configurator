@@ -14,8 +14,7 @@ encoder, 26-35 spare, 36-67 expansion), the order of the GUI's
 ``profile_list_flow``). B13 is fixed (step 7.11): on a duckyPad 2020 the
 onboard slots it does not have (Pro column 4) are taken out of the grid and a
 drag cannot drop on them; which slots show is ``ui_layout.visible_slots``. The
-tagged bugs stay: B37 (in ``dp_constants.is_expansion_button``), B42 (in
-``ui_layout``) and B67 (a refresh leaves the Scripts frame shown).
+tagged bug B42 (in ``ui_layout``) stays.
 """
 
 from collections.abc import Container, Iterable
@@ -30,6 +29,7 @@ from dpconfig.domain.dp_constants import (
     is_rotary_encoder_button,
 )
 from dpconfig.domain.duck_objs import dp_key, dp_profile
+from dpconfig.domain.script_text import is_blank_script
 from dpconfig.entrypoints.tk.app_config import scale_px
 from dpconfig.entrypoints.tk.app_state import AppState, DragState, has_selected_key
 from dpconfig.entrypoints.tk.ui_layout import SLOT_ORDER, visible_slots
@@ -187,7 +187,7 @@ def _show_key(state: AppState, ports: KeyGridPorts, key: dp_key) -> None:
     ports.scripts.show_scripts()
     ports.keys.show_name(key_button_text(key.name, key.name_line2))
     ports.scripts.show_text(script_text_for(key, on_release=ports.scripts.on_release()))
-    ports.scripts.mark_release_tab(has_script=len(key.script_on_release) > 1)
+    ports.scripts.mark_release_tab(has_script=not is_blank_script(key.script_on_release))
     ports.keys.enable_options()
     if key.color is None:
         color = ports.default_color
@@ -306,9 +306,10 @@ def previous_page(state: AppState, ports: KeyGridPorts) -> None:
 def refresh_profile(state: AppState, ports: KeyGridPorts) -> None:
     """Show the profile names, then the selected profile's settings and keys; clear the key selection.
 
-    B67 kept: the Scripts frame stays as it was.
+    No key is selected afterwards, so the Scripts frame is hidden.
     """
     ports.profiles.show_names([' ' + cast('str', profile.name) for profile in state.session.profiles])
+    ports.scripts.hide_scripts()
     if len(ports.profiles.selection()) <= 0:
         return
     index = ports.profiles.selection()[0]
@@ -326,7 +327,7 @@ def refresh_profile(state: AppState, ports: KeyGridPorts) -> None:
     redraw_keys(state, ports, index)
     ports.grid.reset_relief()
     ports.keys.clear_name()
-    state.selected_key = None  # B67
+    state.selected_key = None
     ports.keys.show_key_color(ports.default_color)
     ports.keys.clear_options()
     ports.scripts.clear_text()
@@ -356,6 +357,7 @@ def reset_ui(state: AppState, ports: KeyGridPorts) -> None:
     ports.keys.show_key_color(ports.default_color)
     ports.profiles.paint_swatches(ports.default_color)
     ports.keys.clear_options()
+    ports.scripts.hide_scripts()
     ports.scripts.clear_text()
     ports.profiles.hide_list()
     ports.scripts.clear_status()

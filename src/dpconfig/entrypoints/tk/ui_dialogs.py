@@ -10,7 +10,7 @@ not windows of their own. The wait for the Pro's USB drive is ``drive_wait``
 """
 
 from collections.abc import Callable, Sequence
-from tkinter import Button, IntVar, Label, Listbox, Misc, StringVar, Toplevel, Variable
+from tkinter import Button, IntVar, Label, Listbox, Misc, Toplevel
 
 from dpconfig.entrypoints.tk.app_config import scale_px
 
@@ -49,11 +49,8 @@ def pick_duckypad(parent: Misc, rows: Sequence[str], scale: float) -> int:
         selected.set(this_selection[0])
         window.destroy()
 
-    rows_var = StringVar(master=parent)
-    Variable.set(rows_var, list(rows))  # B84
-    listbox = Listbox(
-        window, listvariable=rows_var, height=16, exportselection=0, font=_FIXED_FONT, selectmode='single'
-    )
+    listbox = Listbox(window, height=16, exportselection=0, font=_FIXED_FONT, selectmode='single')
+    listbox.insert('end', *rows)
     listbox.place(x=scale_px(20, scale), y=scale_px(70, scale), width=scale_px(320, scale), height=scale_px(200, scale))
     listbox.bind('<Double-Button>', on_select)
     select_button = Button(window, text='Select', command=on_select)
@@ -73,22 +70,19 @@ def pick_profiles_to_export(
     window = _modal_window(parent, 'Select-a-Profile', (256, 390), scale)
     heading = Label(master=window, text='Select the Profile(s) to Export:')
     heading.place(x=scale_px(50, scale), y=scale_px(10, scale))
-    selected_profiles: list[int] = []
 
     def on_select() -> None:
-        if len(listbox.curselection()) == 0:
+        selected_profiles: tuple[int, ...] = tuple(listbox.curselection())
+        if not selected_profiles:
             return
-        # B43
-        selected_profiles.extend(listbox.curselection())
         zip_output_dir = ask_dir()
         if len(zip_output_dir) <= 0:
             return
         window.destroy()
         export(selected_profiles, zip_output_dir)
 
-    names_var = StringVar(master=parent)
-    Variable.set(names_var, list(names))  # B85
-    listbox = Listbox(window, listvariable=names_var, height=16, exportselection=1, selectmode='multiple')
+    listbox = Listbox(window, height=16, exportselection=1, selectmode='multiple')
+    listbox.insert('end', *names)
     listbox.place(x=scale_px(20, scale), y=scale_px(40, scale), width=scale_px(210, scale), height=scale_px(300, scale))
     select_button = Button(window, text='Select', command=on_select)
     select_button.place(x=scale_px(20, scale), y=scale_px(350, scale), width=scale_px(210, scale))

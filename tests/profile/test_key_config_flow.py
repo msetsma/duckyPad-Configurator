@@ -247,9 +247,9 @@ def test_allow_abort_stores_the_box_value_and_prints_it(value: int, capsys: pyte
     run = make_key_config_run(FakeKeyConfigView(allow_abort=value))
     key_config_flow.set_allow_abort(_state(key), run.ports)
     assert key.allow_abort == value
-    assert type(key.allow_abort) is int
+    assert type(key.allow_abort) is bool
     assert key.dont_repeat is False
-    assert capsys.readouterr().out == f'{value}\n'
+    assert capsys.readouterr().out == f'{bool(value)}\n'
     assert run.log == ['selection', 'selection', 'allow_abort_value']
 
 
@@ -259,9 +259,9 @@ def test_dont_repeat_stores_the_box_value_and_prints_it(value: int, capsys: pyte
     run = make_key_config_run(FakeKeyConfigView(dont_repeat=value))
     key_config_flow.set_dont_repeat(_state(key), run.ports)
     assert key.dont_repeat == value
-    assert type(key.dont_repeat) is int
+    assert type(key.dont_repeat) is bool
     assert key.allow_abort is False
-    assert capsys.readouterr().out == f'{value}\n'
+    assert capsys.readouterr().out == f'{bool(value)}\n'
     assert run.log == ['selection', 'selection', 'dont_repeat_value']
 
 

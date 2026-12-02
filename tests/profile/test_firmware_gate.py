@@ -136,7 +136,7 @@ def test_label_up_to_date() -> None:
     gui = FakeFirmwareGui(fw_status=0)
     ports = _ports(gui)
     assert fw_gate.print_fw_update_label(ports, _info(DP_MODEL_DUCKYPAD_PRO, '3.2.0')) == '3.2.0'
-    assert gui.label_config == {'text': 'Firmware (3.2.0): Up to date', 'fg': 'black', 'bg': 'DEFAULT'}
+    assert gui.label_config == {'text': 'Firmware (3.2.0): Up to date', 'fg': 'black', 'bg': 'DEFAULT', 'cursor': ''}
     assert gui.bindings == {}
 
 
@@ -156,12 +156,12 @@ def test_label_update_available_is_clickable() -> None:
     assert gui.opened == [DP20_PAGE]
 
 
-def test_label_unknown_unbinds_and_keeps_the_cursor() -> None:
-    """Going back from "update available" unbinds the click but never resets the hand cursor (as before)."""
+def test_label_unknown_unbinds_and_resets_the_cursor() -> None:
+    """B98 (fixed): going back from "update available" left the hand cursor on a label without a click."""
     gui = FakeFirmwareGui(fw_status=1)
     ports = _ports(gui)
     fw_gate.print_fw_update_label(ports, _info(DP_MODEL_DUCKYPAD_PRO, '3.2.0'))
     gui.fw_status = 2
     fw_gate.print_fw_update_label(ports, _info(DP_MODEL_DUCKYPAD_PRO, '3.2.0'))
-    assert gui.label_config == {'text': 'Firmware: Unknown', 'fg': 'black', 'bg': 'DEFAULT', 'cursor': 'hand2'}
+    assert gui.label_config == {'text': 'Firmware: Unknown', 'fg': 'black', 'bg': 'DEFAULT', 'cursor': ''}
     assert gui.bindings == {}

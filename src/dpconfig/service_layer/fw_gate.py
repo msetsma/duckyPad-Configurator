@@ -35,8 +35,7 @@ def show_update_label(
         label.config(text=style.text, fg=style.fg, bg=style.bg, cursor=update_label.CLICK_CURSOR)
         label.bind(_CLICK, on_click)
     else:
-        # B98
-        label.config(text=style.text, fg=style.fg, bg=style.bg)
+        label.config(text=style.text, fg=style.fg, bg=style.bg, cursor='')
         label.unbind(_CLICK)
 
 

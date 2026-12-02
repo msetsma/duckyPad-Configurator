@@ -7,15 +7,14 @@ open).
 
 from dataclasses import dataclass
 
+from dpconfig.adapters.check_update import UpdateStatus
+
 
 __all__ = ['CLICK_CURSOR', 'UpdateLabel', 'app_checking_label', 'app_update_label', 'fw_update_label']
 
 CLICK_CURSOR = 'hand2'
 _UPDATE_LABEL_FG = 'black'  # B41
 _UPDATE_AVAILABLE_BG = 'orange'
-# B90
-_NO_UPDATE = 0
-_UPDATE_AVAILABLE = 1
 
 
 @dataclass(frozen=True)
@@ -36,9 +35,9 @@ def app_checking_label(version: str, default_bg: str) -> UpdateLabel:
 def app_update_label(status: int, version: str, default_bg: str) -> UpdateLabel:
     """The "This app" label for a ``check_update.get_pc_app_update_status`` result."""
     prefix = 'This app (' + version + '): '
-    if status == _NO_UPDATE:
+    if status == UpdateStatus.NO_UPDATE:
         return UpdateLabel(prefix + 'Up to date', _UPDATE_LABEL_FG, default_bg, clickable=False)
-    if status == _UPDATE_AVAILABLE:
+    if status == UpdateStatus.UPDATE_AVAILABLE:
         return UpdateLabel(
             prefix + 'Update available! Click me!', _UPDATE_LABEL_FG, _UPDATE_AVAILABLE_BG, clickable=True
         )
@@ -47,9 +46,9 @@ def app_update_label(status: int, version: str, default_bg: str) -> UpdateLabel:
 
 def fw_update_label(status: int, version: str, default_bg: str) -> UpdateLabel:
     """The "Firmware" label for a ``check_update.get_firmware_update_status`` result."""
-    if status == _NO_UPDATE:
+    if status == UpdateStatus.NO_UPDATE:
         return UpdateLabel(f'Firmware ({version}): Up to date', _UPDATE_LABEL_FG, default_bg, clickable=False)
-    if status == _UPDATE_AVAILABLE:
+    if status == UpdateStatus.UPDATE_AVAILABLE:
         text = f'Firmware ({version}): Update available! Click me!'
         return UpdateLabel(text, _UPDATE_LABEL_FG, _UPDATE_AVAILABLE_BG, clickable=True)
     return UpdateLabel('Firmware: Unknown', _UPDATE_LABEL_FG, default_bg, clickable=False)

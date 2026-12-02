@@ -88,12 +88,12 @@ def test_rotary_range() -> None:
     assert hits == [20, 21, 22, 23, 24, 25]
 
 
-def test_expansion_upper_bound_off_by_one_b37() -> None:
-    # B37
+def test_expansion_range_ends_at_the_last_slot() -> None:
+    """B37 (fixed): slot 68, one past the last, counted as an expansion slot."""
     hits = [i for i in SLOT_PROBE_RANGE if dp_constants.is_expansion_button(i)]
-    assert hits == list(range(36, 69))
+    assert hits == list(range(36, 68))
     assert dp_constants.MAX_KEY_COUNT == 68
-    assert dp_constants.is_expansion_button(dp_constants.MAX_KEY_COUNT) is True
+    assert dp_constants.is_expansion_button(dp_constants.MAX_KEY_COUNT) is False
 
 
 def test_ensure_dir_creates_nested_and_is_idempotent(tmp_path: Path) -> None:
