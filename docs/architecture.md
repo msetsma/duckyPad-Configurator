@@ -2,7 +2,7 @@
 
 Current-code references name the module and symbol; line numbers appear only for history and are at `e8d5d58`.
 
-All paths are under `src/` unless noted. The app package is `src/dpconfig/`, with one folder per layer; sections 1.3 to 1.7 list the modules by layer. This page describes the code as it is now: step 7 (UI split) is done through 7.11, 7.12 is done in part (the rest of B12, and B69), and step L (layered layout) is done, with its macOS frozen-build check still pending. The refactor history is in [step7-ui-split-plan.md](step7-ui-split-plan.md), [step-l-layered-layout-plan.md](step-l-layered-layout-plan.md) and [tech-debt.md](tech-debt.md). Bug IDs (`B<N>`) refer to [tech-debt.md](tech-debt.md).
+All paths are under `src/` unless noted. The app package is `src/dpconfig/`, with one folder per layer; sections 1.3 to 1.7 list the modules by layer. This page describes the code as it is now: step 7 (UI split) is done through 7.11, 7.12 is done in part (the rest of B12, and B69), and step L (layered layout) is done. The refactor history is in [step7-ui-split-plan.md](step7-ui-split-plan.md), [step-l-layered-layout-plan.md](step-l-layered-layout-plan.md) and [tech-debt.md](tech-debt.md). Bug IDs (`B<N>`) refer to [tech-debt.md](tech-debt.md).
 
 ## 1. Module map
 
