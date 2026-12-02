@@ -19,10 +19,10 @@ import pytest
 from app_state_support import make_app_state
 from key_grid_fakes import DEFAULT, make_key_grid_run
 
-import key_grid_flow
-from app_state import AppState, DragState
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_key, dp_profile
+from dpconfig.entrypoints.tk import key_grid_flow
+from dpconfig.entrypoints.tk.app_state import AppState, DragState
 from dpconfig.service_layer.ui_ports import ProfileLook, SlotBox
 
 
@@ -605,7 +605,11 @@ def test_reset_disables_before_it_clears_and_pumps_last() -> None:
 
 def test_key_grid_flow_does_not_load_tk() -> None:
     result = subprocess.run(
-        [sys.executable, '-c', "import sys, key_grid_flow; sys.exit('tkinter' in sys.modules)"],
+        [
+            sys.executable,
+            '-c',
+            "import sys; from dpconfig.entrypoints.tk import key_grid_flow; sys.exit('tkinter' in sys.modules)",
+        ],
         cwd=SRC_DIR,
         capture_output=True,
         text=True,

@@ -4,16 +4,20 @@ A third-party or stdlib import counts by its top-level name (``os.path`` -> ``os
 A ``dpconfig`` module counts by its last name part, so the guards keep naming
 modules the same way while step L moves them into the package:
 ``from dpconfig.domain.duck_objs import dp_key`` and
-``from dpconfig.domain import duck_objs`` both count as ``duck_objs``.
+``from dpconfig.domain import duck_objs`` both count as ``duck_objs``, and so do
+the modules of the nested layer ``dpconfig.entrypoints.tk``.
 """
 
 import ast
+
+from src_paths import app_modules, module_name
 
 
 __all__ = ['imported_modules']
 
 PACKAGE = 'dpconfig'
 _PACKAGE_PREFIX = f'{PACKAGE}.'
+_PACKAGES = frozenset(module_name(path) for path in app_modules() if path.name == '__init__.py')
 
 
 def _short(name: str) -> str:
@@ -24,7 +28,7 @@ def _short(name: str) -> str:
 
 def _from_names(node: ast.ImportFrom) -> set[str]:
     module = node.module or ''
-    if module == PACKAGE or (module.startswith(_PACKAGE_PREFIX) and module.count('.') == 1):
+    if module in _PACKAGES:
         return {alias.name for alias in node.names}
     return {_short(module)}
 

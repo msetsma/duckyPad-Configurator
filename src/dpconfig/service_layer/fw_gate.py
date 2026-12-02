@@ -9,9 +9,9 @@ the GUI (``duckypad_config.fw_gate_ports``) builds per call. The GUI keeps
 
 from collections.abc import Callable
 
-import ui_text
 from dpconfig.domain import fw_window
 from dpconfig.domain.fw_window import FwStatus
+from dpconfig.service_layer import update_label
 from dpconfig.service_layer.ui_ports import DeviceInfo, FwGatePorts, UpdateLabelView
 
 
@@ -27,10 +27,12 @@ def fw_update_click(ports: FwGatePorts, dp_info_dict: DeviceInfo) -> None:
         ports.open_url(url)
 
 
-def show_update_label(label: UpdateLabelView, style: ui_text.UpdateLabel, on_click: Callable[[object], object]) -> None:
+def show_update_label(
+    label: UpdateLabelView, style: update_label.UpdateLabel, on_click: Callable[[object], object]
+) -> None:
     """Show an update label; only a clickable one gets the hand cursor and the click binding."""
     if style.clickable:
-        label.config(text=style.text, fg=style.fg, bg=style.bg, cursor=ui_text.CLICK_CURSOR)
+        label.config(text=style.text, fg=style.fg, bg=style.bg, cursor=update_label.CLICK_CURSOR)
         label.bind(_CLICK, on_click)
     else:
         # B98
@@ -42,7 +44,7 @@ def print_fw_update_label(ports: FwGatePorts, dp_info_dict: DeviceInfo) -> str:
     """Check for a firmware update and show the result on the firmware label; the device's version."""
     this_version = dp_info_dict['fw_version']
     fw_result = ports.fw_status(dp_info_dict)
-    style = ui_text.fw_update_label(fw_result, this_version, ports.default_button_color)
+    style = update_label.fw_update_label(fw_result, this_version, ports.default_button_color)
 
     def on_click(event: object) -> None:
         del event

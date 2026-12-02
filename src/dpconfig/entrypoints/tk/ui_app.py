@@ -19,11 +19,25 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from tkinter import FALSE, IntVar, Label, Tk
 
-from app_config import scale_px
-from ui_dashboard import Dashboard, DashboardCallbacks, Footer, build_dashboard, build_footer, build_resource_buttons
-from ui_key_config import KeyConfig, KeyConfigCallbacks, build_key_config
-from ui_key_grid import KeyGrid, KeyGridCallbacks, build_expansion, build_key_hint, build_onboard, join_key_grid
-from ui_profiles import (
+from dpconfig.entrypoints.tk.app_config import scale_px
+from dpconfig.entrypoints.tk.ui_dashboard import (
+    Dashboard,
+    DashboardCallbacks,
+    Footer,
+    build_dashboard,
+    build_footer,
+    build_resource_buttons,
+)
+from dpconfig.entrypoints.tk.ui_key_config import KeyConfig, KeyConfigCallbacks, build_key_config
+from dpconfig.entrypoints.tk.ui_key_grid import (
+    KeyGrid,
+    KeyGridCallbacks,
+    build_expansion,
+    build_key_hint,
+    build_onboard,
+    join_key_grid,
+)
+from dpconfig.entrypoints.tk.ui_profiles import (
     Profiles,
     ProfilesCallbacks,
     TransferButtons,
@@ -31,8 +45,8 @@ from ui_profiles import (
     build_profiles,
     build_transfer_buttons,
 )
-from ui_script_editor import ScriptEditor, ScriptEditorCallbacks, build_script_editor
-from ui_theme import Theme
+from dpconfig.entrypoints.tk.ui_script_editor import ScriptEditor, ScriptEditorCallbacks, build_script_editor
+from dpconfig.entrypoints.tk.ui_theme import Theme
 
 
 __all__ = [

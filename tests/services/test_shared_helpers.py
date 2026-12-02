@@ -11,11 +11,11 @@ from types import SimpleNamespace
 import platformdirs
 import pytest
 
-import ui_text
 from dpconfig.adapters import shared
 from dpconfig.domain import dp_constants
 from dpconfig.domain.duck_objs import dp_key
 from dpconfig.domain.profile_codec import Rgb
+from dpconfig.entrypoints.tk import ui_text
 from dpconfig.service_layer import compile_service
 from services.golden import assert_golden_json
 

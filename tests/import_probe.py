@@ -91,7 +91,7 @@ class RootStandIn:
 
 
 def _window_built(module: object) -> bool:
-    import ui_app
+    from dpconfig.entrypoints.tk import ui_app
 
     try:
         _ = vars(module)['WINDOW'].app

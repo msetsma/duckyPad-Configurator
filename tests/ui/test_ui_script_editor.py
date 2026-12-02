@@ -16,9 +16,14 @@ from tkinter import font
 
 import pytest
 
-from ui_script_editor import ScriptEditor, ScriptEditorCallbacks, TkScriptEditorView, build_script_editor
-from ui_theme import Theme
-from ui_widgets import RIGHT_CLICK_SEQUENCES
+from dpconfig.entrypoints.tk.ui_script_editor import (
+    ScriptEditor,
+    ScriptEditorCallbacks,
+    TkScriptEditorView,
+    build_script_editor,
+)
+from dpconfig.entrypoints.tk.ui_theme import Theme
+from dpconfig.entrypoints.tk.ui_widgets import RIGHT_CLICK_SEQUENCES
 
 
 pytestmark = pytest.mark.gui

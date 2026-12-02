@@ -21,8 +21,6 @@ tagged bugs stay: B37 (in ``dp_constants.is_expansion_button``), B42 (in
 from collections.abc import Container, Iterable
 from typing import cast
 
-from app_config import scale_px
-from app_state import AppState, DragState, has_selected_key
 from dpconfig.domain.dp_constants import (
     CHANNELS_PER_EXPANSION_MODULE,
     EXP_BUTTON_START,
@@ -32,9 +30,11 @@ from dpconfig.domain.dp_constants import (
     is_rotary_encoder_button,
 )
 from dpconfig.domain.duck_objs import dp_key, dp_profile
+from dpconfig.entrypoints.tk.app_config import scale_px
+from dpconfig.entrypoints.tk.app_state import AppState, DragState, has_selected_key
+from dpconfig.entrypoints.tk.ui_layout import SLOT_ORDER, visible_slots
+from dpconfig.entrypoints.tk.ui_text import adapt_color, key_button_text, key_name_text, rgb_to_hex, script_text_for
 from dpconfig.service_layer.ui_ports import KeyGridPorts, KeyNameLimit, ProfileLook, SlotBox
-from ui_layout import SLOT_ORDER, visible_slots
-from ui_text import adapt_color, key_button_text, key_name_text, rgb_to_hex, script_text_for
 
 
 __all__ = [

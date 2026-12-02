@@ -10,8 +10,14 @@ import tkinter
 
 import pytest
 
-from ui_layout import Placement
-from ui_widgets import RIGHT_CLICK_SEQUENCES, add_right_click_menu, make_slot_label, place_at, update_menu_states
+from dpconfig.entrypoints.tk.ui_layout import Placement
+from dpconfig.entrypoints.tk.ui_widgets import (
+    RIGHT_CLICK_SEQUENCES,
+    add_right_click_menu,
+    make_slot_label,
+    place_at,
+    update_menu_states,
+)
 
 
 pytestmark = pytest.mark.gui

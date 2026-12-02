@@ -5,7 +5,7 @@ import os
 import certifi
 import pytest
 
-from app_bootstrap import DSVM_REMINDER, configure_process
+from dpconfig.entrypoints.tk.app_bootstrap import DSVM_REMINDER, configure_process
 
 
 def test_configure_process_points_ssl_at_certifi_and_prints_the_reminder(

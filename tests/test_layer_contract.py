@@ -8,7 +8,7 @@ catches a still-flat module (``import profile_store`` during L2) that no
 ``dpconfig.*`` deny prefix covers. Imports count wherever they are: top level,
 inside a function, relative, or ``importlib.import_module`` / ``__import__`` with
 a constant name (a computed name is not seen). Step L2 added the ``DOMAIN`` contract, L3 ``ADAPTERS`` and
-L4a ``SERVICE_LAYER``; L5 adds the last layer's contract, and L6 makes them strict.
+L4a ``SERVICE_LAYER`` and L5a ``ENTRYPOINTS``; L6 makes them strict.
 """
 
 import ast
@@ -90,16 +90,25 @@ ADAPTERS = LayerContract(
 )
 
 # Step L4a: the service layer imports the domain, the adapters, the stdlib and the flat
-# vendored compiler; no Tk, no device or network library. One flat module is still
-# allowed: ``ui_text``, which ``fw_gate`` uses for the update label (a wrong-way edge,
-# plan section 3), until L5. ``app_state`` left the list in L4b (``session.Session``).
+# vendored compiler; no Tk, no device or network library, no entrypoint. ``app_state``
+# left the list in L4b (``session.Session``) and ``ui_text`` in L5a (``update_label``).
 SERVICE_LAYER = LayerContract(
     'dpconfig.service_layer',
-    ('tkinter', 'webbrowser', 'dpconfig.adapters.shared'),
-    allowed=('dpconfig.domain', 'dpconfig.adapters', 'ui_text', *VENDORED_COMPILER),
+    ('tkinter', 'webbrowser', 'dpconfig.adapters.shared', 'dpconfig.entrypoints'),
+    allowed=('dpconfig.domain', 'dpconfig.adapters', *VENDORED_COMPILER),
 )
 
-CONTRACTS: tuple[LayerContract, ...] = (DOMAIN, ADAPTERS, SERVICE_LAYER)
+# Step L5a: the entrypoints may import every layer below, Tk (stdlib), the vendored
+# compiler and ``certifi`` (``app_bootstrap``); device and network libraries only
+# through the adapters. The allow list makes an import of the entry script
+# (``import duckypad_config``) a violation.
+ENTRYPOINTS = LayerContract(
+    'dpconfig.entrypoints',
+    ('hid', 'requests', 'psutil', 'platformdirs', 'win32api'),
+    allowed=('dpconfig.domain', 'dpconfig.adapters', 'dpconfig.service_layer', 'certifi', *VENDORED_COMPILER),
+)
+
+CONTRACTS: tuple[LayerContract, ...] = (DOMAIN, ADAPTERS, SERVICE_LAYER, ENTRYPOINTS)
 
 
 def _is_under(name: str, prefix: str) -> bool:
@@ -351,7 +360,7 @@ def test_service_layer_contract_flags_tk_shared_and_flat_ui_imports(tmp_path: Pa
             'import shutil\n'
             'import dsvm_make_bytecode\n'
             'from . import ui_ports\n'
-            'from ui_text import rgb_to_hex\n'
+            'from .update_label import UpdateLabel\n'
             'from dpconfig.domain.file_op import DpFileOp\n'
             'from dpconfig.adapters import sync_exec\n'
             'from dpconfig.adapters.shared import delete_path\n'
@@ -359,7 +368,8 @@ def test_service_layer_contract_flags_tk_shared_and_flat_ui_imports(tmp_path: Pa
             'import hid\n'
             'import ui_dialogs\n'
             'import save_flow\n'
-            'import app_state\n',
+            'import app_state\n'
+            'from dpconfig.entrypoints.tk import ui_text\n',
         )
     ]
     found = violations(SERVICE_LAYER, _app_files(tmp_path, paths))
@@ -371,4 +381,33 @@ def test_service_layer_contract_flags_tk_shared_and_flat_ui_imports(tmp_path: Pa
         (10, 'ui_dialogs'),
         (11, 'save_flow'),
         (12, 'app_state'),
+        (13, 'dpconfig.entrypoints.tk'),
+        (13, 'dpconfig.entrypoints.tk.ui_text'),
+    ]
+
+
+def test_entrypoints_contract_flags_device_network_and_entry_script_imports(tmp_path: Path) -> None:
+    paths = [
+        _write(
+            tmp_path,
+            'dpconfig/entrypoints/tk/probe.py',
+            'import tkinter\n'
+            'import webbrowser\n'
+            'import certifi\n'
+            'import dsvm_make_bytecode\n'
+            'from . import ui_text\n'
+            'from dpconfig.adapters import ds_stdlib\n'
+            'from dpconfig.service_layer import save_flow\n'
+            'import hid\n'
+            'import requests\n'
+            'import duckypad_config\n'
+            'import ui_layout\n',
+        )
+    ]
+    found = violations(ENTRYPOINTS, _app_files(tmp_path, paths))
+    assert [(v.line, v.imported) for v in found] == [
+        (8, 'hid'),
+        (9, 'requests'),
+        (10, 'duckypad_config'),
+        (11, 'ui_layout'),
     ]

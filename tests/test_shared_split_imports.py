@@ -39,6 +39,11 @@ def _importers(target: str) -> set[str]:
     }
 
 
+def test_scan_names_modules_of_a_nested_layer() -> None:
+    assert imported_modules('from dpconfig.entrypoints.tk import ui_text, web_links') == {'ui_text', 'web_links'}
+    assert imported_modules('from dpconfig.entrypoints.tk.ui_text import rgb_to_hex') == {'ui_text'}
+
+
 @pytest.mark.parametrize('name', ['dp_constants', 'file_op'])
 def test_domain_module_imports_nothing(name: str) -> None:
     assert imported_modules(module_path(name).read_text(encoding='utf-8')) == set()

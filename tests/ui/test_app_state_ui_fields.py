@@ -20,9 +20,9 @@ import dataclasses
 import pytest
 from src_paths import module_paths
 
-from app_state import INITIAL_LAST_RGB, AppState, DragState, EditorState, Notices
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings
+from dpconfig.entrypoints.tk.app_state import INITIAL_LAST_RGB, AppState, DragState, EditorState, Notices
 from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.session import Session
 

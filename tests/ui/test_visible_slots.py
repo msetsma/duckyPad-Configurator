@@ -8,10 +8,10 @@ does not read the table yet; that waits for the KeyGrid frame (step 7.9e).
 
 import pytest
 
-import ui_layout
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
 from dpconfig.domain.dp_constants import MAX_KEY_COUNT
 from dpconfig.domain.key_layout import get_appropriate_key_index
+from dpconfig.entrypoints.tk import ui_layout
 from dpconfig.service_layer.connect_state import rotary_panel_visible
 
 

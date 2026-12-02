@@ -17,10 +17,10 @@ from dataclasses import dataclass, field
 import pytest
 from dialog_driver import driving
 
-import web_links
 from dpconfig.adapters import ds_stdlib
 from dpconfig.domain.duck_objs import dp_global_settings
-from ui_header_editor import (
+from dpconfig.entrypoints.tk import web_links
+from dpconfig.entrypoints.tk.ui_header_editor import (
     CHECK_DELAY_MS,
     HeaderEditor,
     HeaderEditorDeps,
@@ -28,8 +28,8 @@ from ui_header_editor import (
     open_header_editor,
     stdlib_fetch_click,
 )
-from ui_theme import Theme
-from ui_widgets import RIGHT_CLICK_MENU, RIGHT_CLICK_SEQUENCES
+from dpconfig.entrypoints.tk.ui_theme import Theme
+from dpconfig.entrypoints.tk.ui_widgets import RIGHT_CLICK_MENU, RIGHT_CLICK_SEQUENCES
 
 
 pytestmark = pytest.mark.gui

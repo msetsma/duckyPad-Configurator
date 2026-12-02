@@ -15,7 +15,7 @@ from enum import Enum
 from functools import partial
 from tkinter import DISABLED, NORMAL, Event, Label, Menu, Misc, TclError, Text, Widget
 
-from ui_layout import Placement
+from dpconfig.entrypoints.tk.ui_layout import Placement
 
 
 __all__ = [

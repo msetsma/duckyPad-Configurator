@@ -28,9 +28,9 @@ from dataclasses import dataclass
 from tkinter import DISABLED, Button, Checkbutton, IntVar, Label, LabelFrame, Misc, Text
 from typing import Any
 
-from app_config import scale_px
 from dpconfig.domain.profile_codec import Rgb
-from ui_profiles import Toggle
+from dpconfig.entrypoints.tk.app_config import scale_px
+from dpconfig.entrypoints.tk.ui_profiles import Toggle
 
 
 __all__ = [

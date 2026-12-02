@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 import pytest
 
-import web_links
+from dpconfig.entrypoints.tk import web_links
 from services.golden import assert_golden_json
 
 

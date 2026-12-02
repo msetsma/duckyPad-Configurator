@@ -23,7 +23,7 @@ Paths are under `src/`. Firmware is not in this repo. Device-side semantics were
 | `dpconfig/adapters/scan_md5.py` | (in `dpconfig/adapters/` since step L3) MD5 cache from recent backups |
 | `dpconfig/service_layer/connect_flow.py` | (in `dpconfig/service_layer/` since step L4a) (step 7.6) Connect: scan, device pick, firmware gate call, RTC sync, then load (`_load_pro` over MSC, `_load_dp20` over the HID dump) |
 | `dpconfig/service_layer/fw_gate.py` | (in `dpconfig/service_layer/` since step L4a) (step 7.7) The firmware gate `is_dp_fw_valid` and its dialogs, over `ui_ports.FwGatePorts`; the window itself is `fw_window.FW_WINDOWS` |
-| `ui_dialogs.py` | (step 7.8) Device picker `pick_duckypad`; the MSC wait `msc_drive_path` over a frozen `MscWait` |
+| `dpconfig/entrypoints/tk/ui_dialogs.py` | (in `dpconfig/entrypoints/tk/` since step L5a) (step 7.8) Device picker `pick_duckypad`; the MSC wait `msc_drive_path` over a frozen `MscWait` |
 | `dpconfig/service_layer/save_flow.py` | (in `dpconfig/service_layer/` since step L4a) (step 7.7) Save: backup tree, `_ready_target` (B18), plan, confirmations, device backup, sync, eject and reboot |
 | `duckypad_config.py` | The GUI wrappers that build the ports (`connect_ports`, `save_ports`, `msc_wait`). At `e8d5d58` it held the Connect flow (544-598), the MSC wait (440-467) and Save (1029-1051) itself |
 

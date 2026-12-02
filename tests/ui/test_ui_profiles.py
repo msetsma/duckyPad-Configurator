@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from ui_profiles import (
+from dpconfig.entrypoints.tk.ui_profiles import (
     Profiles,
     ProfilesCallbacks,
     TkProfileDialogs,

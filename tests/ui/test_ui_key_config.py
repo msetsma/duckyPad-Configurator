@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 
-from ui_key_config import (
+from dpconfig.entrypoints.tk.ui_key_config import (
     KEY_NAME_LIMIT_DP20,
     KEY_NAME_LIMIT_LANDSCAPE,
     KEY_NAME_LIMIT_PORTRAIT,
