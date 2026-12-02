@@ -147,6 +147,7 @@ TK_MODULES = tuple(
         'ui_dashboard',
         'ui_dialogs',
         'ui_header_editor',
+        'ui_input_lock',
         'ui_key_config',
         'ui_key_grid',
         'ui_profiles',

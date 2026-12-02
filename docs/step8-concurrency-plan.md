@@ -1,0 +1,158 @@
+# Step 8 (concurrency): plan
+
+Current-code references name the module and symbol.
+
+Written 2026-12-02 at `cd97cde` (step L done through L6), rebased on `1ccd853` (B103, B108). Each slice is one PR. It covers B11 (re-entrancy and all I/O on the Tk thread) and B20 (network calls on the Tk thread). See [tech-debt.md](tech-debt.md).
+
+**Status:** slice 8.1 is done on branch `refactor/next-refactor-step-1`. Slices 8.2 to 8.6 are not started. **There is still no threading:** every I/O call runs on the Tk thread, and the window still freezes during long steps. 8.1 only makes those freezes safe.
+
+## 1. The problem
+
+Long operations (Connect, Save, Import, Export) repaint the window with `root.update()`. That call also runs user clicks, keys and timers. Before 8.1 nothing stopped them, so a click could change the model, or start a second operation, in the middle of the first one. A click made during a freeze was queued and ran at the next `root.update()`. An impatient click was enough.
+
+The points that pump Tk:
+
+| Pump | Operation |
+|---|---|
+| `save_flow.save_everything` ("Saving...", right after the compile) | Save, Export |
+| `save_flow.make_save_hooks` (one per written file) | Save, Export |
+| `save_flow.back_up_device` | Save |
+| `tk_gui.show_device_progress` -> `status_print.ui_print` | 2020 dump and 2020 sync |
+| `save_flow._reboot_device` ("Ejecting...") | Pro Save |
+| `ui_dialogs._wait_for_drive` (every 0.5 s) | Connect, Save |
+| `key_grid_flow.reset_ui`, `show_page` | Connect, startup, page change |
+
+`apply_ops_msc`, `plan_sync`, `linked_profiles` (B108), the scan, the compile, the firmware check and the stdlib fetch do not pump. They freeze the window and queue the clicks.
+
+### Corruption scenarios (before 8.1)
+
+**Measured** means it was run with the real flows on temp folders, with fake dialogs and a fake device. **Inferred** means it was read from the code. No real duckyPad was used.
+
+| # | Scenario | Result | Evidence |
+|---|---|---|---|
+| 1 | Connect during Save's tree write | Save wrote the old model to the **newly connected** target, with no question | Measured |
+| 2 | Connect during `back_up_device` | Local to local: the old target was written while the session pointed at the new one | Measured |
+| 2b | The same, from a Pro to a 2020 | The Pro's plan, deletes included, goes over HID to the 2020 | Inferred |
+| 3 | Connect inside Connect's drive wait | A mixed device record (2020 model, Pro drive). After one Yes to the B69 question, the next Save removed two keys from the fake Pro | Measured |
+| 4 | Key drag during the tree write | One script was written twice and another was lost from the target and the new backup, under "Done!" | Measured |
+| 5 | Remove a profile during the tree write | The next profile was skipped. Save then asked to delete **that** profile; Yes deleted it | Measured |
+| 6 | Second Save or Connect during a 2020 sync | Stale mirror, mixed card, wrong later diffs | Inferred |
+| 7 | Edit and second Save during `back_up_device` | The outer Save applied its older plan. The target went back to the old text, under "Done!" | Measured |
+| 8 | Second Save or Connect on a Pro (drive wait, copy, eject) | Double reset, wrong drive ejected, or a write to a drive that is about to vanish | Inferred |
+| 9 | Window closed during the tree write | The operation goes on with no window | Measured with Tk only |
+| 10 | Script edit during the tree write | The edit was missing from the saved files | Measured |
+| 11 | Remove, Connect, Save or Import during Export or Save | Wrong profile zipped, or an uncompiled key in the tree (B77) | Inferred |
+
+## 2. Decision
+
+**Make the operations exclusive first, with no threads. Then move only the blocking device, file and network calls to a worker.**
+
+- The proven data loss comes from re-entrancy. A gate and an input lock remove it without threads.
+- The flows stay linear and stay on the Tk thread. Dialogs and every `Session` and `AppState` write stay there too.
+- Later, a worker runs only calls that never touch the live profiles or settings. This rule needs no snapshot of the model.
+- The compile and the tree write change the live model, so they stay on Tk and pump under the lock. A thread would not make the compile faster: it is pure Python and shares the GIL.
+
+### Rejected options
+
+| Option | Why not |
+|---|---|
+| Run the whole flow on a worker | It moves `Session` writes and hidden Tk calls off the Tk thread, and needs a signal handler to avoid a hang |
+| Flow on Tk, worker owns the live model during compile and write | The same model is shared by two threads, for no speed gain |
+| Continue the flow with `root.after` callbacks | It splits every flow. Tests need a handler to be finished when it returns; a probe of this shape failed the Save steps of the handler runner |
+| `tk busy` alone | It lets keys through (measured on Windows and Linux), and does nothing on macOS (Tk documentation) |
+| `state=disabled` on every widget | It changes looks, blocks the app's own `Text` inserts, and breaks the pinned enable and disable rules of `TkSession` |
+| Close the window automatically after the Save | A failed Save would throw away the edits |
+
+## 3. Mechanism (slice 8.1)
+
+Three layers. Each one covers what the others cannot.
+
+1. **The gate.** `AppState.operation` holds the running operation's name, or None. `operation.run_exclusive` sets it, runs the action under the lock, and clears it in `finally`. If one is already running, it writes one console line and does nothing. `tk_gui.run_exclusive` wraps Connect, Save, Import and `tk_gui.export_profiles`. The export picker is outside it, because the picker needs its own grab.
+2. **The callback guard.** `ui_app.guard_callbacks` wraps every callback of the six frame records with `operation.unless_busy`. While an operation runs, they do nothing. `tk_gui.app_callbacks` applies it once, so the raw records stay as they were. `functools.wraps` keeps the callback names, which the UI snapshots record. The resource links and `show_app_update` are not guarded.
+3. **The input lock.** `ui_input_lock.input_locked` puts a 1x1 frame into the root. The frame holds the local grab and the focus, and has no class, toplevel or `all` bindings. Clicks elsewhere and typed keys end there. The window still repaints, and message boxes still work.
+
+Two callbacks are **never** guarded: the `<<Modified>>` handlers `key_config.name_modified` and `script_editor.modified` (`ui_app.UNGUARDED`). Connect and the key grid write into these boxes while an operation runs, and the handlers clear Tk's modified flag. A skipped call would leave the flag set, and the user's next edit would be lost.
+
+The lock's order:
+
+1. Close the gate.
+2. Place the frame, then `update_idletasks()`. This is required: Tk delays the focus of a frame that is not mapped yet, and a queued key would still reach the text box (measured on Windows and Linux).
+3. Take the grab and the focus.
+4. `root.update()`, under the lock. This delivers the pending `<<Modified>>` of text already in a box, and drops clicks and keys queued behind the operation's click. The order matters: with this update before the grab, a queued click moved a list row or a tab while its guarded callback did nothing, and the next edit went to the wrong profile or script (measured; `busy_queued_click` in the handler runner).
+5. Run the operation. Then `root.update()` while still locked. This drops input queued while a step blocked.
+6. Destroy the frame, give the focus back, open the gate.
+
+A window with its own grab releases ours. The device picker is the only such window inside an operation, so `tk_gui.ask_user_to_select_a_duckypad` calls `ui_input_lock.hold` after it.
+
+If the grab fails, `hold` logs the `TclError` and the operation goes on. The gate still refuses every command.
+
+**Close.** `ui_input_lock.guard_close` handles `WM_DELETE_WINDOW`, and `::tk::mac::Quit` on macOS. While an operation runs, the window beeps, writes one console line and stays open. Otherwise it closes as before. `tk_gui.start_gui` installs it right after `WINDOW.fill`.
+
+### Rules for new code
+
+- A new long operation goes through `tk_gui.run_exclusive`.
+- A new callback record goes into `ui_app.guard_callbacks`.
+- Never guard a `<<Modified>>` handler.
+- A window with its own grab inside an operation is followed by `ui_input_lock.hold`.
+- Do not use `root.bind` for the lock: it would change every UI golden.
+
+## 4. Slices
+
+Rules for every slice: no `tests/fixtures/` change; no compiler output change; never press Connect or Save with a device plugged in, except the owner's manual checks in 8.4.
+
+| ID | Scope | Goldens | State |
+|---|---|---|---|
+| 8.1 | Gate, callback guard, input lock, close guard, regression tests. No threads. | None | **Done** on branch `refactor/next-refactor-step-1` |
+| 8.2 | The compile pumps between keys: `compile_all_scripts(..., after_key=None)` and a new `SaveDeps.pump`. No new status text. | None | Planned |
+| 8.3 | A worker, `service_layer/worker.py` (`JobRunner`), and `entrypoints/tk/offload.py`, for `dump_sd`, `load_tree`, `plan_sync`, `linked_profiles`, `back_up_tree`, `apply_sync` and `refresh_hid_mirror`. A close question while a job runs. `repeat_func` skips `check_syntax` while busy, but always re-arms. | None | Planned |
+| 8.4 | The worker also runs `scan`, `sync_rtc`, `sw_reset`, `eject`, the drive-wait members and `fw_status`. macOS keeps `scan` and `sw_reset` on Tk. An eject timeout. Manual hardware checks. | None | Planned |
+| 8.5 | B20: load the cached stdlib first, then fetch and check for updates on daemon threads. Apply the results on Tk when idle, then `check_syntax(force=True)`. First make `ds_stdlib._replace_cache` write before it deletes. | None, if the UI runners wait for the jobs | Planned |
+| 8.6 | Optional visible feedback: "Compiling...", a watch cursor, progress for the Pro copy. | None expected; exact-status tests change | Planned |
+
+**The worker (8.3).** One non-daemon thread per job. The Tk caller blocks, pumps under the lock, and drains a queue of progress texts. It raises the same exception object that the job raised, so the flows' `except` clauses stay as they are. It never returns while the job still runs. The dependencies are wrapped at click time, so the port builders stay raw and the wiring tests stay green. HID calls must never run at the same time, so there is only one job at a time.
+
+**Save's first steps keep their order.** Inside the lock, `save_flow.save_click` first runs `has_linked_profiles` (B108), then `has_too_many_profiles` (B103), then `confirm_dropped_keys` (B69). Nothing is written before them, the new backup included. All three show their dialogs on the Tk thread, in every slice. Only `SaveDeps.linked_profiles` does file I/O: it lists `state.root_path`. From 8.3 on the worker runs that call, and Save waits for its answer before the next step. An `OSError` it raises must reach `has_linked_profiles` unchanged, because that function turns it into a refusal.
+
+**Room in `tk_gui`.** It has 794 of 800 lines after 8.1. 8.2 and 8.3 need about 8 lines, so move the logic of `open_backups_with` out first.
+
+## 5. Owner decisions
+
+8.1 needed none. All six below are **OPEN**. Each one is needed only when its slice starts.
+
+| # | Slice | Question | Recommendation | State |
+|---|---|---|---|---|
+| 1 | 8.3 | Window closed while a worker job runs | Ask "Closing now can leave the duckyPad half written. Close anyway?", default No. Yes ends the process. Keep refusing between jobs. Never close automatically after a Save. | OPEN |
+| 2 | 8.4 | macOS `scan` and `sw_reset` | Keep them on the Tk thread until someone tests a reboot and a rescan on a Mac. The cost is a possible freeze of up to 5 s per silent path. | OPEN |
+| 3 | 8.4 | Eject timeout on macOS and Linux (none today) | 30 s, then a warning not to unplug yet. Do not show "Done!" in that case. | OPEN |
+| 4 | 8.4 | Hardware checks | One Connect and one Save by the owner, each on a Pro and a 2020, before the merge. | OPEN |
+| 5 | 8.5 | A Save before the startup fetch ends uses the cached stdlib | Accept. An offline start already does this. | OPEN |
+| 6 | 8.6 | Visible feedback | Yes, as its own PR, because exact-status tests change. | OPEN |
+
+## 6. Known limits after 8.1
+
+- **Freezes remain.** All I/O still runs on the Tk thread. The window still looks dead during the compile, a Pro copy, a scan or a network call.
+- **Input made during a freeze is dropped**, typed text included, and so is input queued behind the operation's click. The user must repeat it. Text already in a box is kept.
+- `root.update()` stays. It is contained, not removed.
+- The 500 ms `repeat_func` timer still runs during an operation. It changes only `state.editor` and widgets.
+- The header editor is not an exclusive operation. It is modal, and its button is guarded, so it cannot open during one.
+- A hung blocking call still needs the task manager.
+- macOS: the local grab is supported by the Tk source only. Real clicks, Cmd-Q and the red close button need a manual check. CI runs the lock tests there. If the queued-key test is flaky on that runner because the app is not active, find the cause. Do not skip it silently.
+
+## 7. Measured and inferred
+
+**Measured** (off-screen windows, fakes only):
+
+- The scenarios marked so in §1, before 8.1.
+- A probe attacked the real GUI from inside Save's tree write: Connect, Save, Import, Remove, move down, drag, a key press and window close. Before 8.1 the model changed and the probe crashed on a missing key. With 8.1 every attack was refused, Save ended in "Done!", the window and the focus were intact, and two later edits reached the model. Windows only.
+- Grab plus focus on a child frame blocks clicks, typing, shortcuts and Tab on Windows (Tk 8.6 and 9.0) and Linux (Xvfb, Tk 8.6). Nested windows still work. On Windows the native dialogs left the grab intact. On Linux the message box and the file dialog gave it back.
+- A custom window with its own grab does not give the grab back, so `hold` is needed.
+- `compile_all_scripts` for 32 profiles of 20 keys, with press and release scripts: about 7 s. Four compiles on four threads, each with its own model, gave the same bytecode as one after the other.
+- `StringVar.set` from a worker raises `RuntimeError` when only `root.update()` runs, without `mainloop`. So a worker must queue its status texts.
+
+**Read in sources or documentation, not run:**
+
+- hidapi 0.15.0: scan, open and close must not run at the same time. `open_path` and `close` hold the GIL, so a slow one still freezes Tk, even on a worker.
+- hidapi 0.15.0 on macOS: `hid_init` uses the run loop of the importing thread, and `hid_enumerate` runs the caller's. This is why 8.4 keeps `scan` and `sw_reset` on Tk there.
+- Tk on macOS: the grab drops mouse events, and keys go to the focus widget.
+
+**Not run:** macOS by hand, frozen builds, real devices, Wayland, and native dialogs in the real app under the lock.

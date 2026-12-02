@@ -67,6 +67,15 @@ What the real GUI wires into those ports is checked by `tests/ui/test_port_wirin
 
 The GUI's thin wrappers are covered by `tests/ui/handler_runner.py`, which drives them in the real GUI: `connect_button_click`, `save_click`, `import_profile_click`, `dpp_is_fw_compatible`, since 7.8 `export_profile_click` and `edit_header_button_click`, and since 7.9b-e the profile-list, script-editor, key-config and key-grid wrappers. Its `CallLog` also logs the `profile_list_flow`, `script_editor_flow`, `key_config_flow` and `key_grid_flow` functions, so a test can check that each one ran. Since 7.9e the runner's steps live in `handler_steps_profiles.py` and `handler_steps_keys.py` (the header steps, since 7.8, in `header_editor_steps.py`), and the shared readers in `handler_support.py`, which keeps `handler_runner.py` under 800 lines. The clean-python gate rejects a new module-level name in `src/` that only tests read, so the runners read the frame records instead of rebound widget names; since 7.10 they reach them through `handler_support.app_of(g)`, which returns `WINDOW.app`.
 
+Step 8.1 (one operation at a time, B11; [step8-concurrency-plan.md](../docs/step8-concurrency-plan.md)) has four suites:
+
+- `tests/ui/test_operation.py` (no Tk): the gate `operation.run_exclusive` and `unless_busy`.
+- `tests/ui/test_ui_input_lock.py` (`gui`): the grab, the focus, queued keys and the close guard on the real `tk_root`.
+- `tests/ui/test_ui_app.py`: `ui_app.guard_callbacks` guards every callback field except the ones listed there. A new record or field fails until it is classified.
+- `tests/ui/handler_steps_busy.py`, steps of `handler_runner.py`: the real GUI is attacked (Save, Connect, Import, edits, window close) from inside a running operation, over fake device calls. Collect the errors an attack raises in a list and check that it is empty: `write_tree` turns them into "Save FAILED!".
+
+`handler_runner.py` calls the handlers directly and expects them to be finished when they return. Keep that when a later slice adds a worker.
+
 `tk_gui` and `duckypad_config` are imported only by the UI runners (snapshot, handler, port wiring), which call `start_gui`, and by `test_gui_import.py` through `import_probe.py`, in a subprocess with Tk, sockets and `darkdetect` blocked. Other tests do not import either.
 
 ## Goldens

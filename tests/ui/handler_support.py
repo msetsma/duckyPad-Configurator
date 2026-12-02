@@ -4,9 +4,11 @@ Split out of ``handler_runner.py`` in step 7.8 (which added the header-editor
 steps in ``header_editor_steps.py``), so both can use them. Step 7.9e moved the
 profile and key steps into ``handler_steps_profiles.py`` and
 ``handler_steps_keys.py``, and the readers they share (``profile_names``,
-``ui_state``, ``key_at``, ``select_profile``, ``selected_profile``) here.
+``ui_state``, ``key_at``, ``select_profile``, ``selected_profile``) here. Step 8.1 moved
+``TREES`` and ``device_info`` here for ``handler_steps_busy.py``.
 """
 
+import sys
 import tempfile
 import tkinter
 from collections import deque
@@ -18,6 +20,7 @@ from typing import Any
 
 
 __all__ = [
+    'TREES',
     'CallbackErrors',
     'Context',
     'DialogModule',
@@ -30,6 +33,7 @@ __all__ = [
     'UnsandboxedAppDataError',
     'UnscriptedDialogError',
     'app_of',
+    'device_info',
     'dialog_function',
     'key_at',
     'profile_names',
@@ -40,6 +44,8 @@ __all__ = [
     'state_of',
     'ui_state',
 ]
+
+TREES = Path(__file__).resolve().parents[1] / 'fixtures' / 'profile' / 'trees'
 
 Namespace = dict[str, Any]
 Observed = dict[str, object]
@@ -146,6 +152,17 @@ def state_of(g: Namespace) -> Any:
 def app_of(g: Namespace) -> Any:
     """The GUI's built window (step 7.10: ``WINDOW.app``, a ``ui_app.App``); its widgets are no module globals any more."""
     return g['WINDOW'].app
+
+
+def device_info(model: str) -> dict[str, object]:
+    """A scan result as ``hid_op.scan_duckypads`` reports it, for the stand-in device."""
+    return {
+        'dp_model': getattr(sys.modules['dpconfig.domain.device_model'], model),
+        'fw_version': '3.0.0',
+        'serial': 'TEST',
+        'hid_path': b'no-device',
+        'hid_msg': [0] * 16,
+    }
 
 
 def set_text(widget: tkinter.Text, text: str) -> None:

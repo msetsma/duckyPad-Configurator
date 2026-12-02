@@ -63,6 +63,8 @@ _USE_ON = (
     'Press YES for duckyPad Pro (2024)\n\nPress NO for OG duckyPad (2020)'
 )
 _CARD = {'device_type': 'dp24', 'connection_type': 'local_dir', 'root_folder': 'card', 'skipped_paths': 10}
+# Step 8.1 (B11): one attack, under the lock's grab; nothing ran, asked or raised.
+_ATTACK_REFUSED = {'attacks': ['.input_lock'], 'attack_errors': [], 'free': True, 'dialogs': []}
 
 EXPECTED: Mapping[str, Mapping[str, object]] = {
     'startup': {**_STARTUP, 'stdlib_loaded': True, 'ui': _UI_START, 'dialogs': []},
@@ -294,6 +296,68 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'card_has_copy2': False,
         'skipped_kept': True,
         'dialogs': ['askyesno'],
+    },
+    'busy_save': {
+        **_ATTACK_REFUSED,
+        'operations': ['Save'],
+        'bells': 1,
+        'scans': 0,
+        'display': 'Done!',
+        'root_folder': 'busy_save',
+        'same_profiles': True,
+        'profiles': _PRO,
+        'same_model': True,
+        'same_text': True,
+        'card_is_model': True,
+        'window_exists': True,
+        'edits_reach_model': [True, True],
+    },
+    'busy_connect': {
+        **_ATTACK_REFUSED,
+        'bells': 1,
+        'scans': 1,
+        'profiles': _DP20,
+        'root_is_hid_dump': True,
+        'is_hid_dp20': True,
+        'old_card_kept': True,
+    },
+    'busy_back_up': {
+        **_ATTACK_REFUSED,
+        'scans': 0,
+        'edits_before': [True, True],
+        'back_ups': 1,
+        'display': 'Done!',
+        'root_folder': 'busy_back_up',
+        'card_is_model': True,
+    },
+    'busy_error': {
+        'raised': 'TreeWriteError',
+        'free_after_error': True,
+        'edits_before': [True, True],
+        'display': 'Done!',
+        'card_is_model': True,
+        'free': True,
+        'dialogs': [],
+    },
+    'busy_export': {
+        **_ATTACK_REFUSED,
+        'operations': ['Export'],
+        'bells': 1,
+        'scans': 0,
+        'display': 'Done!',
+        'same_profiles': True,
+        'same_model': True,
+        'zips': ['duckyPad_Profile_Coding.zip'],
+        'dialogs': ['askyesno'],
+    },
+    'busy_pick': {'picked_then_grab': [-1, '.input_lock'], 'free': True, 'dialogs': []},
+    'busy_queued_click': {
+        'selection': [0],
+        'selected_key': 0,
+        'edits_reach_model': [True, True],
+        'others_kept': True,
+        'display': 'Done!',
+        'dialogs': [],
     },
     'repeat_func': {'checked': [False, True], 'rearmed': [[500, 'repeat_func'], [500, 'repeat_func']], 'dialogs': []},
     'backups': {

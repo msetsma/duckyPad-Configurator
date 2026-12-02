@@ -17,7 +17,7 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from functools import partial
 from tkinter import Button, Label, TclError, Tk, filedialog, messagebox, simpledialog
@@ -54,12 +54,14 @@ from dpconfig.entrypoints.tk import (
     app_bootstrap,
     key_config_flow,
     key_grid_flow,
+    operation,
     profile_list_flow,
     script_editor_flow,
     ui_app,
     ui_dashboard,
     ui_dialogs,
     ui_header_editor,
+    ui_input_lock,
     ui_key_config,
     ui_key_grid,
     ui_profiles,
@@ -175,7 +177,10 @@ make_dp_info_str = ui_text.dp_info_str
 
 def ask_user_to_select_a_duckypad(dp_info_list: Sequence[DeviceInfo]) -> int:
     """Connect's ``pick``: the device picker (``ui_dialogs.pick_duckypad``) over the main window."""
-    return ui_dialogs.pick_duckypad(WINDOW.app.root, [make_dp_info_str(x) for x in dp_info_list], UI_SCALE)
+    root = WINDOW.app.root
+    picked = ui_dialogs.pick_duckypad(root, [make_dp_info_str(x) for x in dp_info_list], UI_SCALE)
+    ui_input_lock.hold(root)  # the picker took the grab
+    return picked
 
 
 def show_device_progress(text: str) -> None:
@@ -262,9 +267,14 @@ def connect_ports() -> ConnectPorts:
     )
 
 
+def run_exclusive(name: str, action: Callable[[], object]) -> None:
+    """Run Connect, Save, Import or Export with the input locked; ignored while another one runs (B11)."""
+    operation.run_exclusive(APP_STATE, name, action, partial(ui_input_lock.input_locked, WINDOW.app.root))
+
+
 def connect_button_click() -> None:
     """The Connect button: ``connect_flow.connect_button_click`` over ``APP_STATE`` and this GUI's ports."""
-    connect_flow.connect_button_click(APP_STATE.session, connect_ports())
+    run_exclusive('Connect', lambda: connect_flow.connect_button_click(APP_STATE.session, connect_ports()))
 
 
 def save_ports() -> SavePorts:
@@ -435,7 +445,7 @@ def profile_rename_click() -> None:
 
 def save_click() -> None:
     """The Save button: ``save_flow.save_click`` over ``APP_STATE`` and this GUI's ports."""
-    save_flow.save_click(APP_STATE.session, save_ports())
+    run_exclusive('Save', lambda: save_flow.save_click(APP_STATE.session, save_ports()))
 
 
 def open_backups_with(command: str) -> None:
@@ -646,7 +656,7 @@ def show_app_update(label: Label, default_color: str, version: str) -> None:
 
 def import_profile_click() -> None:
     """The Import button: ``save_flow.import_profile`` over ``APP_STATE`` and this GUI's ports."""
-    save_flow.import_profile(APP_STATE.session, save_ports())
+    run_exclusive('Import', lambda: save_flow.import_profile(APP_STATE.session, save_ports()))
 
 
 def ask_export_dir() -> str:
@@ -655,6 +665,11 @@ def ask_export_dir() -> str:
 
 
 def export_profiles(selected_profiles: Sequence[int], zip_output_dir: str) -> None:
+    """The export window's ``export``, once that window (and its grab) is gone: ``save_and_zip``, exclusively."""
+    run_exclusive('Export', partial(save_and_zip, selected_profiles, zip_output_dir))
+
+
+def save_and_zip(selected_profiles: Sequence[int], zip_output_dir: str) -> None:
     """Save every profile to the temp folder, zip the selected ones into ``zip_output_dir``, offer to show them."""
     temp_dp = DuckyPadDevice()
     temp_dp.device_type = temp_dp.dp24
@@ -728,7 +743,7 @@ TRANSFER_CALLBACKS = ui_profiles.TransferCallbacks(
 
 def app_callbacks(theme: Theme, version: str) -> ui_app.AppCallbacks:
     """Every frame's callbacks; the update check compares ``version`` and uses ``theme``'s default button colour."""
-    return ui_app.AppCallbacks(
+    callbacks = ui_app.AppCallbacks(
         dashboard=DASHBOARD_CALLBACKS,
         profiles=PROFILES_CALLBACKS,
         key_grid=KEY_GRID_CALLBACKS,
@@ -738,6 +753,7 @@ def app_callbacks(theme: Theme, version: str) -> ui_app.AppCallbacks:
         resource_links=RESOURCE_LINKS,
         transfer=TRANSFER_CALLBACKS,
     )
+    return ui_app.guard_callbacks(callbacks, partial(operation.is_busy, APP_STATE))
 
 
 def start_gui(version: str) -> ui_app.App:
@@ -745,8 +761,8 @@ def start_gui(version: str) -> ui_app.App:
 
     The dark-mode check, the app-data folders and welcome lines, the stdlib load
     (its fetch is a network call), the window (``ui_app.build_app``; the app-update
-    check, another network call, runs inside it between the two update labels), then
-    expansion module 1 and one ``root.update()``. ``main`` calls it, and so do the UI
+    check, another network call, runs inside it between the two update labels), the
+    close guard, then expansion module 1 and one ``root.update()``. ``main`` calls it, and so do the UI
     test runners.
     """
     # darkdetect.isDark() returns None when the OS has no dark mode.
@@ -756,6 +772,7 @@ def start_gui(version: str) -> ui_app.App:
     spec = ui_app.WindowSpec(version=version, scale=UI_SCALE, theme=theme)
     app = ui_app.build_app(Tk, spec, app_callbacks(theme, version))
     WINDOW.fill(app)
+    ui_input_lock.guard_close(app.root, partial(operation.is_busy, APP_STATE))
     key_grid_flow.show_page(APP_STATE, key_grid_ports())
     app.root.update()
     return app

@@ -7,7 +7,8 @@ The AST guard reads ``duckypad_config.py`` and ``tk_gui.py`` (and, since step 7.
 ``profile_list_flow.py``; since step 7.9c ``ui_script_editor.py`` and
 ``script_editor_flow.py``; since step 7.9d ``ui_key_config.py`` and
 ``key_config_flow.py``; since step 7.9e ``ui_key_grid.py`` and
-``key_grid_flow.py``; since step 7.10 ``ui_app.py``) as text, without
+``key_grid_flow.py``; since step 7.10 ``ui_app.py``; since step 8.1
+``operation.py`` and ``ui_input_lock.py``) as text, without
 importing it: no ``global`` statement is left, no code names a retired UI
 global, and no module-level ``for`` loop leaks its loop variable into the
 module. The unit tests pin the UI fields' start values (the old globals'
@@ -47,6 +48,8 @@ GUI_SOURCES = module_paths(
         'ui_key_grid',
         'key_grid_flow',
         'ui_app',
+        'operation',
+        'ui_input_lock',
     )
 )
 RETIRED_UI_GLOBALS = frozenset(

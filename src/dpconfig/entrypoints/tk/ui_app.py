@@ -16,10 +16,12 @@ opens no window.
 """
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, replace
 from tkinter import FALSE, IntVar, Label, Tk
+from typing import Any
 
 from dpconfig.entrypoints.tk.app_config import scale_px
+from dpconfig.entrypoints.tk.operation import unless_busy
 from dpconfig.entrypoints.tk.ui_dashboard import (
     Dashboard,
     DashboardCallbacks,
@@ -51,6 +53,7 @@ from dpconfig.entrypoints.tk.ui_theme import Theme
 
 __all__ = [
     'NOT_CONNECTED_STATUS',
+    'UNGUARDED',
     'WINDOW_HEIGHT',
     'WINDOW_TITLE_PREFIX',
     'WINDOW_WIDTH',
@@ -60,6 +63,7 @@ __all__ = [
     'AppSlotError',
     'WindowSpec',
     'build_app',
+    'guard_callbacks',
 ]
 
 WINDOW_TITLE_PREFIX = 'duckyPad Configurator v'
@@ -93,6 +97,29 @@ class AppCallbacks:
     show_app_update: Callable[[Label], object]
     resource_links: Mapping[str, Callable[[], object]]
     transfer: TransferCallbacks
+
+
+# Connect and the key grid write into these boxes while an operation runs, and the handlers clear Tk's modified
+# flag. A skipped call would leave the flag set, so the user's next edit would fire no event and be lost.
+UNGUARDED = frozenset({'name_modified', 'modified'})
+
+
+def _guard_record(record: Any, busy: Callable[[], bool]) -> Any:
+    names = [item.name for item in fields(record) if item.name not in UNGUARDED]
+    return replace(record, **{name: unless_busy(getattr(record, name), busy) for name in names})
+
+
+def guard_callbacks(callbacks: AppCallbacks, busy: Callable[[], bool]) -> AppCallbacks:
+    """``callbacks`` whose handlers do nothing while ``busy()``, except ``UNGUARDED`` and the resource links (B11)."""
+    return replace(
+        callbacks,
+        dashboard=_guard_record(callbacks.dashboard, busy),
+        profiles=_guard_record(callbacks.profiles, busy),
+        key_grid=_guard_record(callbacks.key_grid, busy),
+        key_config=_guard_record(callbacks.key_config, busy),
+        script_editor=_guard_record(callbacks.script_editor, busy),
+        transfer=_guard_record(callbacks.transfer, busy),
+    )
 
 
 @dataclass(frozen=True)

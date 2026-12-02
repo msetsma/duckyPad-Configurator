@@ -73,7 +73,7 @@ graph LR
 | 6. Services | Update check and stdlib fetch with injectable HTTP and timeouts | Done |
 | 7. UI split | `AppState` replaces the globals; Connect and Save move to Tk-free flows; then frames and a real `main()` ([plan](docs/step7-ui-split-plan.md)) | Done through 7.11; 7.12 in part (B12 rest and B69 done; B41, B42 with B52, B43, the rest of B46 and B67 stay open as bugs) |
 | L. Layered package | Move `src/` into a `dpconfig` package of domain, adapters, service layer and entrypoints ([plan](docs/step-l-layered-layout-plan.md)) | Done (L0 to L6) |
-| 8. Background worker | Device I/O, sync and compile off the Tk thread | Planned |
+| 8. Concurrency | One operation at a time with the input locked (8.1), then device I/O and network off the Tk thread ([plan](docs/step8-concurrency-plan.md)) | 8.1 done |
 
 Data-safety work done along the way: Save never deletes what the load skipped, asks before it deletes profiles on the device, and copies the device's current files to a backup before each sync.
 
