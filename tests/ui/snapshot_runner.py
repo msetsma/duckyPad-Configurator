@@ -31,7 +31,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from handler_support import finish_startup_checks
+from handler_support import finish_startup_checks, stub_network_and_dark_mode
 from snapshot_normalise import command_text, number_variables
 from window_position import place_new_windows
 
@@ -107,20 +107,6 @@ SCENARIOS: Mapping[str, Scenario] = {
 _HEX_ID = re.compile(r'0x[0-9a-fA-F]+')
 
 
-def _install_stubs(scenario: Scenario) -> None:
-    import darkdetect
-
-    from dpconfig.adapters import check_update, ds_stdlib
-
-    # B83
-    vars(ds_stdlib)['fetch_update'] = lambda *args, **kwargs: ds_stdlib.stdlib_fetch_result.TOO_SOON
-    vars(check_update)['get_pc_app_update_status'] = lambda *args, **kwargs: check_update.UpdateStatus(
-        scenario.update_status
-    )
-    vars(darkdetect)['isDark'] = lambda: scenario.dark
-    place_new_windows()
-
-
 def _app(g: Namespace) -> Any:
     """The built window (``tk_gui.WINDOW.app``, a ``ui_app.App``)."""
     return g['WINDOW'].app
@@ -129,7 +115,8 @@ def _app(g: Namespace) -> Any:
 def _build(scenario: Scenario) -> Namespace:
     os.environ['DUCKYPAD_UI_SCALE'] = scenario.scale
     sys.path.insert(0, str(SRC))
-    _install_stubs(scenario)
+    stub_network_and_dark_mode(dark=scenario.dark, app_update_status=scenario.update_status)
+    place_new_windows()
     module = importlib.import_module('dpconfig.entrypoints.tk.tk_gui')
     assert module.__file__ is not None
     assert Path(module.__file__) == GUI_SOURCE
