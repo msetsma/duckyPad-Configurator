@@ -9,7 +9,6 @@ as a context manager.
 
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from functools import wraps
 
 from dpconfig.adapters.console_log import console
 from dpconfig.entrypoints.tk.app_state import AppState
@@ -42,9 +41,8 @@ def run_exclusive(
 
 
 def unless_busy(callback: Callable[..., object], busy: Callable[[], bool]) -> Callable[..., object]:
-    """``callback`` that does nothing while ``busy()``; it keeps its name, which the widget snapshots record."""
+    """``callback`` that does nothing while ``busy()``."""
 
-    @wraps(callback)
     def guarded(*args: object) -> object:
         return None if busy() else callback(*args)
 

@@ -40,6 +40,23 @@ __all__ = ['main', 'wiring']
 Checks = dict[str, bool]
 
 
+def _carries(g: dict[str, Any], callback: Any, target: str) -> bool:
+    """``callback`` is the GUI function ``target``, or runs the flow function ``target`` (``<flow>.<function>``, B75).
+
+    A flow callback is ``partial(run_flow, <flow>.<function>, <that flow's port builder>)``.
+    """
+    flow, _, function = target.rpartition('.')
+    if not flow:
+        return callback is g[target]
+    ports = g[flow.removesuffix('_flow') + '_ports']
+    return (
+        isinstance(callback, partial)
+        and callback.func is g['run_flow']
+        and callback.args == (getattr(g[flow], function), ports)
+        and not callback.keywords
+    )
+
+
 def _is_status_line(g: dict[str, Any], status: Any) -> bool:
     """Step 7.9a: the Dashboard's ``TkStatusLine`` over its status ``StringVar`` and ``root.update``."""
     return (
@@ -190,20 +207,13 @@ def _header_editor(g: dict[str, Any]) -> Checks:
 
 
 def _dashboard(g: dict[str, Any]) -> Checks:
-    """Step 7.9a: what the Dashboard buttons call (``DASHBOARD_CALLBACKS``), read without calling them.
-
-    Edit Headers is a lambda (the snapshots record ``<lambda>``); its code must call
-    ``edit_header_button_click`` with ``APP_STATE.session.settings``.
-    """
+    """Step 7.9a: what the Dashboard buttons call (``DASHBOARD_CALLBACKS``), read without calling them."""
     callbacks = g['DASHBOARD_CALLBACKS']
-    edit_header = callbacks.edit_header
     return {
         'connect': callbacks.connect is g['connect_button_click'],
         'save': callbacks.save is g['save_click'],
         'backups': callbacks.backups is g['backup_button_click'],
-        'edit_header': edit_header.__name__ == '<lambda>'
-        and edit_header.__globals__ is g
-        and {'edit_header_button_click', 'APP_STATE', 'session', 'settings'} <= set(edit_header.__code__.co_names),
+        'edit_header': callbacks.edit_header is g['edit_header_button_click'],
     }
 
 
@@ -225,26 +235,26 @@ def _profile_list_ports(g: dict[str, Any]) -> Checks:
     }
 
 
-_PROFILES_WRAPPERS = {
-    'select': 'on_profile_lstbox_select',
-    'shift_up': 'profile_shift_up',
-    'remove': 'profile_remove_click',
-    'shift_down': 'profile_shift_down',
-    'add': 'profile_add_click',
-    'duplicate': 'profile_dupe_click',
-    'rename': 'profile_rename_click',
-    'bg_color': 'bg_color_click',
-    'kd_color': 'kd_color_click',
-    'dim_unused': 'dim_unused_keys_click',
-    'halfstep': 'halfstep_checkbox_click',
-    'kd_checkbox': 'kd_color_checkbox_click',
+_PROFILES_TARGETS = {
+    'select': 'key_grid_flow.select_profile',
+    'shift_up': 'profile_list_flow.shift_up',
+    'remove': 'profile_list_flow.remove_selected',
+    'shift_down': 'profile_list_flow.shift_down',
+    'add': 'profile_list_flow.add_profile',
+    'duplicate': 'profile_list_flow.duplicate_selected',
+    'rename': 'profile_list_flow.rename_selected',
+    'bg_color': 'profile_list_flow.pick_bg_color',
+    'kd_color': 'profile_list_flow.pick_kd_color',
+    'dim_unused': 'profile_list_flow.set_dim_unused',
+    'halfstep': 'profile_list_flow.set_halfstep',
+    'kd_checkbox': 'profile_list_flow.set_kd_color_enabled',
 }
 
 
 def _profiles_callbacks(g: dict[str, Any]) -> Checks:
-    """Step 7.9b: what the Profiles frame calls (``PROFILES_CALLBACKS``), each the GUI's same-named wrapper."""
+    """Step 7.9b: what the Profiles frame calls (``PROFILES_CALLBACKS``), each a flow function (B75)."""
     callbacks = g['PROFILES_CALLBACKS']
-    return {field: getattr(callbacks, field) is g[wrapper] for field, wrapper in _PROFILES_WRAPPERS.items()}
+    return {field: _carries(g, getattr(callbacks, field), target) for field, target in _PROFILES_TARGETS.items()}
 
 
 def _transfer_callbacks(g: dict[str, Any]) -> Checks:
@@ -277,18 +287,18 @@ def _script_editor_ports(g: dict[str, Any]) -> Checks:
     }
 
 
-_SCRIPT_EDITOR_WRAPPERS = {
+_SCRIPT_EDITOR_TARGETS = {
     'instructions': 'script_instruction_click',
     'modified': 'script_textbox_event',
-    'press': 'on_press_rb_click',
-    'release': 'on_release_rb_click',
+    'press': 'script_editor_flow.show_press_script',
+    'release': 'script_editor_flow.show_release_script',
 }
 
 
 def _script_editor_callbacks(g: dict[str, Any]) -> Checks:
-    """Step 7.9c: what the Scripts frame calls (``SCRIPT_EDITOR_CALLBACKS``), each the GUI's same-named function."""
+    """Step 7.9c: what the Scripts frame calls (``SCRIPT_EDITOR_CALLBACKS``), each a GUI function or a flow function (B75)."""
     callbacks = g['SCRIPT_EDITOR_CALLBACKS']
-    return {field: getattr(callbacks, field) is g[wrapper] for field, wrapper in _SCRIPT_EDITOR_WRAPPERS.items()}
+    return {field: _carries(g, getattr(callbacks, field), target) for field, target in _SCRIPT_EDITOR_TARGETS.items()}
 
 
 def _key_config_ports(g: dict[str, Any]) -> Checks:
@@ -310,20 +320,20 @@ def _key_config_ports(g: dict[str, Any]) -> Checks:
     }
 
 
-_KEY_CONFIG_WRAPPERS = {
+_KEY_CONFIG_TARGETS = {
     'name_modified': 'keyname_textbox_modified_event',
-    'remove': 'key_remove_click',
-    'custom_color': 'custom_key_color_click',
-    'allow_abort': 'allow_abort_click',
-    'dont_repeat': 'dont_repeat_click',
-    'color': 'key_color_button_click',
+    'remove': 'key_config_flow.remove_key',
+    'custom_color': 'key_config_flow.set_custom_color',
+    'allow_abort': 'key_config_flow.set_allow_abort',
+    'dont_repeat': 'key_config_flow.set_dont_repeat',
+    'color': 'key_config_flow.pick_key_color',
 }
 
 
 def _key_config_callbacks(g: dict[str, Any]) -> Checks:
-    """Step 7.9d: what the Key Config frame calls (``KEY_CONFIG_CALLBACKS``), each the GUI's same-named function."""
+    """Step 7.9d: what the Key Config frame calls (``KEY_CONFIG_CALLBACKS``), each a GUI function or a flow function (B75)."""
     callbacks = g['KEY_CONFIG_CALLBACKS']
-    return {field: getattr(callbacks, field) is g[wrapper] for field, wrapper in _KEY_CONFIG_WRAPPERS.items()}
+    return {field: _carries(g, getattr(callbacks, field), target) for field, target in _KEY_CONFIG_TARGETS.items()}
 
 
 def _key_grid_ports(g: dict[str, Any]) -> Checks:
@@ -355,21 +365,21 @@ def _key_grid_ports(g: dict[str, Any]) -> Checks:
     }
 
 
-_KEY_GRID_WRAPPERS = {
-    'rotate': 'rotate_keys_click',
+_KEY_GRID_TARGETS = {
+    'rotate': 'key_grid_flow.rotate',
     'click': 'key_button_click_event',
     'drag_start': 'button_drag_start',
-    'drag_release': 'button_drag_release',
-    'page_minus': 'exp_page_minus_button_click',
-    'page_plus': 'exp_page_plus_button_click',
+    'drag_release': 'key_grid_flow.release_drag',
+    'page_minus': 'key_grid_flow.previous_page',
+    'page_plus': 'key_grid_flow.next_page',
     'open_dpp': 'open_dpp_page',
 }
 
 
 def _key_grid_callbacks(g: dict[str, Any]) -> Checks:
-    """Step 7.9e: what the key grid calls (``KEY_GRID_CALLBACKS``), each the GUI's same-named function."""
+    """Step 7.9e: what the key grid calls (``KEY_GRID_CALLBACKS``), each a GUI function or a flow function (B75)."""
     callbacks = g['KEY_GRID_CALLBACKS']
-    return {field: getattr(callbacks, field) is g[wrapper] for field, wrapper in _KEY_GRID_WRAPPERS.items()}
+    return {field: _carries(g, getattr(callbacks, field), target) for field, target in _KEY_GRID_TARGETS.items()}
 
 
 def wiring(g: dict[str, Any]) -> dict[str, Checks]:

@@ -207,7 +207,7 @@ def select_profile(g: Namespace, index: int) -> None:
     listbox = app_of(g).profiles.listbox
     listbox.selection_clear(0, 'end')
     listbox.selection_set(index)
-    g['on_profile_lstbox_select'](None)
+    g['PROFILES_CALLBACKS'].select(None)
 
 
 def selected_profile(g: Namespace) -> int:

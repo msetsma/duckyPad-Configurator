@@ -73,7 +73,7 @@ def _rotate(g: Namespace) -> None:
     """Toggle Rotate (``pro_typical`` starts in landscape, so this goes to portrait)."""
     variable = _app(g).key_grid.onboard.rotate.var
     variable.set(1 - variable.get())
-    g['rotate_keys_click']()
+    g['KEY_GRID_CALLBACKS'].rotate()
 
 
 def _tick(g: Namespace) -> None:

@@ -461,7 +461,7 @@ def app_state_handlers(source: Path) -> set[str]:
 
 def test_every_app_state_handler_ran(run_result: tuple[subprocess.CompletedProcess[str], dict[str, object]]) -> None:
     handlers = app_state_handlers(GUI_SOURCE)
-    assert len(handlers) >= 40, 'the APP_STATE scan found too few handlers; did the source move?'
+    assert len(handlers) >= 25, 'the APP_STATE scan found too few handlers; did the source move?'
     called_names = run_result[1].get('called', [])
     assert isinstance(called_names, list)
     called = {str(name) for name in called_names}

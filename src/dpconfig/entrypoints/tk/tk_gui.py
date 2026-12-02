@@ -372,16 +372,6 @@ def enable_buttons() -> None:
     session_view().enable_controls()
 
 
-def profile_shift_up() -> None:
-    """The ↑ button: ``profile_list_flow.shift_up``."""
-    profile_list_flow.shift_up(APP_STATE, profile_list_ports())
-
-
-def profile_shift_down() -> None:
-    """The ↓ button: ``profile_list_flow.shift_down``."""
-    profile_list_flow.shift_down(APP_STATE, profile_list_ports())
-
-
 def update_profile_display() -> None:
     """Show the profile names and the selected profile: ``key_grid_flow.refresh_profile``."""
     key_grid_flow.refresh_profile(APP_STATE, key_grid_ports())
@@ -390,49 +380,6 @@ def update_profile_display() -> None:
 def update_key_button_appearances(profile_index: int | None) -> None:
     """Draw the key slots of a profile, or blank them for None: ``key_grid_flow.redraw_keys``."""
     key_grid_flow.redraw_keys(APP_STATE, key_grid_ports(), profile_index)
-
-
-def dim_unused_keys_click() -> None:
-    """The "Dim Unused Keys" box: ``profile_list_flow.set_dim_unused``."""
-    profile_list_flow.set_dim_unused(APP_STATE, profile_list_ports())
-
-
-def on_profile_lstbox_select(event: object) -> None:
-    """A pick in the profile list: ``key_grid_flow.select_profile``."""
-    del event
-    key_grid_flow.select_profile(APP_STATE, key_grid_ports())
-
-
-def bg_color_click(event: object) -> None:
-    """A click on the background swatch: ``profile_list_flow.pick_bg_color``."""
-    del event
-    profile_list_flow.pick_bg_color(APP_STATE, profile_list_ports())
-
-
-def kd_color_click(event: object) -> None:
-    """A click on the key-down swatch: ``profile_list_flow.pick_kd_color``."""
-    del event
-    profile_list_flow.pick_kd_color(APP_STATE, profile_list_ports())
-
-
-def profile_add_click() -> None:
-    """The New button: ``profile_list_flow.add_profile``."""
-    profile_list_flow.add_profile(APP_STATE, profile_list_ports())
-
-
-def profile_remove_click() -> None:
-    """The X button: ``profile_list_flow.remove_selected``."""
-    profile_list_flow.remove_selected(APP_STATE, profile_list_ports())
-
-
-def profile_dupe_click() -> None:
-    """The Duplicate button: ``profile_list_flow.duplicate_selected``."""
-    profile_list_flow.duplicate_selected(APP_STATE, profile_list_ports())
-
-
-def profile_rename_click() -> None:
-    """The Rename button: ``profile_list_flow.rename_selected``."""
-    profile_list_flow.rename_selected(APP_STATE, profile_list_ports())
 
 
 def save_click() -> None:
@@ -462,16 +409,6 @@ def key_button_click(button_widget: Label) -> None:
     key_grid_flow.click_key(APP_STATE, key_grid_ports(), WINDOW.app.key_grid.slots.index(button_widget))
 
 
-def halfstep_checkbox_click() -> None:
-    """Both half-step boxes: ``profile_list_flow.set_halfstep``."""
-    profile_list_flow.set_halfstep(APP_STATE, profile_list_ports())
-
-
-def kd_color_checkbox_click() -> None:
-    """The "Custom Key-down Color" box: ``profile_list_flow.set_kd_color_enabled``."""
-    profile_list_flow.set_kd_color_enabled(APP_STATE, profile_list_ports())
-
-
 def update_header_button_color(btn_widget: Button, setting_obj: duck_objs.dp_global_settings) -> None:
     """Mark the "Edit Headers" button when the user header has content (``repeat_func`` and the editor's close)."""
     ui_header_editor.color_header_button(btn_widget, setting_obj.user_header_line_list, WINDOW.app.theme, sys.platform)
@@ -489,11 +426,11 @@ def header_editor_deps() -> ui_header_editor.HeaderEditorDeps:
     )
 
 
-def edit_header_button_click(global_setting_obj: duck_objs.dp_global_settings) -> None:
-    """The "Edit Headers" button (through its lambda): the modal header window, then the button's colour."""
-    app = WINDOW.app
-    ui_header_editor.open_header_editor(app.root, global_setting_obj, header_editor_deps())
-    update_header_button_color(app.dashboard.edit_header_button, global_setting_obj)
+def edit_header_button_click() -> None:
+    """The "Edit Headers" button: the modal header window, then the button's colour."""
+    app, settings = WINDOW.app, APP_STATE.session.settings
+    ui_header_editor.open_header_editor(app.root, settings, header_editor_deps())
+    update_header_button_color(app.dashboard.edit_header_button, settings)
 
 
 def hide_relf() -> None:
@@ -512,36 +449,15 @@ def show_relf() -> None:
     key_grid_flow.show_model(APP_STATE, key_grid_ports())
 
 
-def rotate_keys_click() -> None:
-    """The Rotate box: ``key_grid_flow.rotate``."""
-    key_grid_flow.rotate(APP_STATE, key_grid_ports())
-
-
 def button_drag_start(event: Any) -> None:
     """A slot's ``<B1-Motion>``: ``key_grid_flow.start_drag`` from that slot, to the pointer."""
     slot = WINDOW.app.key_grid.slots.index(event.widget)
     key_grid_flow.start_drag(APP_STATE, key_grid_ports(), slot, event.x_root, event.y_root)
 
 
-def button_drag_release(event: object) -> None:
-    """A slot's ``<ButtonRelease-1>``: ``key_grid_flow.release_drag``."""
-    del event
-    key_grid_flow.release_drag(APP_STATE, key_grid_ports())
-
-
 def update_keylist_index() -> None:
     """Number the selected profile's keys by slot: ``key_grid_flow.renumber_keys``."""
     key_grid_flow.renumber_keys(APP_STATE, key_grid_ports())
-
-
-def exp_page_plus_button_click() -> None:
-    """The + button: ``key_grid_flow.next_page``."""
-    key_grid_flow.next_page(APP_STATE, key_grid_ports())
-
-
-def exp_page_minus_button_click() -> None:
-    """The - button: ``key_grid_flow.previous_page``."""
-    key_grid_flow.previous_page(APP_STATE, key_grid_ports())
 
 
 def click_selected_key() -> None:
@@ -574,38 +490,12 @@ def key_rename_click() -> None:
     key_config_flow.rename_key(APP_STATE, key_config_ports())
 
 
-def key_remove_click() -> None:
-    """The "Remove Key" button: ``key_config_flow.remove_key``."""
-    key_config_flow.remove_key(APP_STATE, key_config_ports())
-
-
 def selected_key_button() -> Label:
     """The slot widget of the selected key; callers check ``app_state.has_selected_key`` first (key_config_flow's guard)."""
     key = APP_STATE.selected_key
     if key is None:
         raise TypeError('no key is selected')
     return WINDOW.app.key_grid.slots[key]
-
-
-def key_color_button_click(event: object) -> None:
-    """A click on the key colour swatch: ``key_config_flow.pick_key_color``."""
-    del event
-    key_config_flow.pick_key_color(APP_STATE, key_config_ports())
-
-
-def custom_key_color_click() -> None:
-    """The "Custom Key Color" box: ``key_config_flow.set_custom_color``."""
-    key_config_flow.set_custom_color(APP_STATE, key_config_ports())
-
-
-def allow_abort_click() -> None:
-    """The "Press Any Key to Abort" box: ``key_config_flow.set_allow_abort``."""
-    key_config_flow.set_allow_abort(APP_STATE, key_config_ports())
-
-
-def dont_repeat_click() -> None:
-    """The "Disable Auto-Repeat" box: ``key_config_flow.set_dont_repeat``."""
-    key_config_flow.set_dont_repeat(APP_STATE, key_config_ports())
 
 
 def script_textbox_modified() -> None:
@@ -618,16 +508,6 @@ def script_textbox_event(event: object) -> None:
     del event
     script_textbox_modified()
     WINDOW.app.script_editor.textbox.edit_modified(False)
-
-
-def on_press_rb_click() -> None:
-    """The On Press tab: ``script_editor_flow.show_press_script``."""
-    script_editor_flow.show_press_script(APP_STATE, script_editor_ports())
-
-
-def on_release_rb_click() -> None:
-    """The On Release tab: ``script_editor_flow.show_release_script``."""
-    script_editor_flow.show_release_script(APP_STATE, script_editor_ports())
 
 
 def check_syntax(*, force: bool = False) -> None:
@@ -679,49 +559,51 @@ def export_profile_click() -> None:
     ui_dialogs.pick_profiles_to_export(WINDOW.app.root, names, UI_SCALE, ask_export_dir, export_profiles)
 
 
-# B75
+def run_flow[Ports](flow: Callable[[AppState, Ports], object], ports: Callable[[], Ports], *event: object) -> None:
+    """A widget callback, bound with ``partial``: ``flow`` over ``APP_STATE`` and ports built now; drops a Tk event."""
+    del event
+    flow(APP_STATE, ports())
+
+
 DASHBOARD_CALLBACKS = ui_dashboard.DashboardCallbacks(
-    connect=connect_button_click,
-    save=save_click,
-    backups=backup_button_click,
-    edit_header=lambda: edit_header_button_click(APP_STATE.session.settings),
+    connect=connect_button_click, save=save_click, backups=backup_button_click, edit_header=edit_header_button_click
 )
 PROFILES_CALLBACKS = ui_profiles.ProfilesCallbacks(
-    select=on_profile_lstbox_select,
-    shift_up=profile_shift_up,
-    remove=profile_remove_click,
-    shift_down=profile_shift_down,
-    add=profile_add_click,
-    duplicate=profile_dupe_click,
-    rename=profile_rename_click,
-    bg_color=bg_color_click,
-    kd_color=kd_color_click,
-    dim_unused=dim_unused_keys_click,
-    halfstep=halfstep_checkbox_click,
-    kd_checkbox=kd_color_checkbox_click,
+    select=partial(run_flow, key_grid_flow.select_profile, key_grid_ports),
+    shift_up=partial(run_flow, profile_list_flow.shift_up, profile_list_ports),
+    remove=partial(run_flow, profile_list_flow.remove_selected, profile_list_ports),
+    shift_down=partial(run_flow, profile_list_flow.shift_down, profile_list_ports),
+    add=partial(run_flow, profile_list_flow.add_profile, profile_list_ports),
+    duplicate=partial(run_flow, profile_list_flow.duplicate_selected, profile_list_ports),
+    rename=partial(run_flow, profile_list_flow.rename_selected, profile_list_ports),
+    bg_color=partial(run_flow, profile_list_flow.pick_bg_color, profile_list_ports),
+    kd_color=partial(run_flow, profile_list_flow.pick_kd_color, profile_list_ports),
+    dim_unused=partial(run_flow, profile_list_flow.set_dim_unused, profile_list_ports),
+    halfstep=partial(run_flow, profile_list_flow.set_halfstep, profile_list_ports),
+    kd_checkbox=partial(run_flow, profile_list_flow.set_kd_color_enabled, profile_list_ports),
 )
 KEY_GRID_CALLBACKS = ui_key_grid.KeyGridCallbacks(
-    rotate=rotate_keys_click,
+    rotate=partial(run_flow, key_grid_flow.rotate, key_grid_ports),
     click=key_button_click_event,
     drag_start=button_drag_start,
-    drag_release=button_drag_release,
-    page_minus=exp_page_minus_button_click,
-    page_plus=exp_page_plus_button_click,
+    drag_release=partial(run_flow, key_grid_flow.release_drag, key_grid_ports),
+    page_minus=partial(run_flow, key_grid_flow.previous_page, key_grid_ports),
+    page_plus=partial(run_flow, key_grid_flow.next_page, key_grid_ports),
     open_dpp=open_dpp_page,
 )
 KEY_CONFIG_CALLBACKS = ui_key_config.KeyConfigCallbacks(
     name_modified=keyname_textbox_modified_event,
-    remove=key_remove_click,
-    custom_color=custom_key_color_click,
-    allow_abort=allow_abort_click,
-    dont_repeat=dont_repeat_click,
-    color=key_color_button_click,
+    remove=partial(run_flow, key_config_flow.remove_key, key_config_ports),
+    custom_color=partial(run_flow, key_config_flow.set_custom_color, key_config_ports),
+    allow_abort=partial(run_flow, key_config_flow.set_allow_abort, key_config_ports),
+    dont_repeat=partial(run_flow, key_config_flow.set_dont_repeat, key_config_ports),
+    color=partial(run_flow, key_config_flow.pick_key_color, key_config_ports),
 )
 SCRIPT_EDITOR_CALLBACKS = ui_script_editor.ScriptEditorCallbacks(
     instructions=script_instruction_click,
     modified=script_textbox_event,
-    press=on_press_rb_click,
-    release=on_release_rb_click,
+    press=partial(run_flow, script_editor_flow.show_press_script, script_editor_ports),
+    release=partial(run_flow, script_editor_flow.show_release_script, script_editor_ports),
 )
 TRANSFER_CALLBACKS = ui_profiles.TransferCallbacks(
     import_profiles=import_profile_click, export_profiles=export_profile_click
