@@ -12,7 +12,8 @@ with its ``start_gui``, the call ``main()`` makes, without the timer and
 ``mainloop``; it runs the scenario's steps through the GUI's own handlers, and
 records every widget: geometry manager and place info, every option whose
 value differs from the Tk default, bindings, and the contents of list and
-text widgets. Command callbacks are recorded by function name.
+text widgets. A command is recorded as set or not, and an unnamed variable by
+its first use (``snapshot_normalise``).
 
 Set ``DUCKYPAD_TEST_WINDOW_POS`` to a Tk position such as ``+-1400+-300`` to
 open the window there, e.g. on a second monitor (``window_position``). The
@@ -31,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from handler_support import finish_startup_checks
+from snapshot_normalise import command_text, number_variables
 from window_position import place_new_windows
 
 
@@ -102,7 +104,6 @@ SCENARIOS: Mapping[str, Scenario] = {
     'dp20_loaded': Scenario(steps=(_load('dp20_typical', pro=False), _select_key(0), _tick)),
 }
 
-_TCL_COMMAND = re.compile(r'^\d+')
 _HEX_ID = re.compile(r'0x[0-9a-fA-F]+')
 
 
@@ -137,12 +138,10 @@ def _build(scenario: Scenario) -> Namespace:
     return vars(module)
 
 
-def _option_text(widget: tkinter.Misc, name: str, value: object) -> str:
+def _option_text(name: str, value: object) -> str:
     text = str(value)
-    if name == 'command' and text:
-        # Tkinter registers a callback as "<id(func)><func.__name__>".
-        return 'callback:' + _TCL_COMMAND.sub('', text)
-    del widget
+    if name.endswith('command'):
+        return command_text(text)
     return _HEX_ID.sub('0x?', text)
 
 
@@ -154,7 +153,7 @@ def _changed_options(widget: tkinter.Misc) -> dict[str, str]:
             continue
         default, current = spec[3], spec[4]
         if str(current) != str(default):
-            changed[name] = _option_text(widget, name, current)
+            changed[name] = _option_text(name, current)
     return changed
 
 
@@ -194,7 +193,7 @@ def snapshot_text(g: Namespace) -> str:
     root.update()
     lines = [f'{path} {json.dumps(record, sort_keys=True, ensure_ascii=False)}' for path, record in _walk(root)]
     lines.append('key_button_list ' + json.dumps([str(w) for w in _app(g).key_grid.slots]))
-    return _machine_neutral('\n'.join(lines) + '\n')
+    return _machine_neutral(number_variables('\n'.join(lines) + '\n'))
 
 
 def _machine_neutral(text: str) -> str:
