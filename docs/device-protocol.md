@@ -32,7 +32,7 @@ Which transport is used for what:
 | | duckyPad Pro (24) | duckyPad 2020 (20) |
 |---|---|---|
 | Discovery, firmware version, model, serial | HID opcode 0 | HID opcode 0 |
-| RTC sync | HID `0x1A` | HID `0x1A` (UNCERTAIN whether 2020 firmware implements it; reply only printed) |
+| RTC sync | HID `0x1A` | HID `0x1A` (implemented in 2020 firmware 3.0.4, `hid_task.c`; reply only printed) |
 | Read profiles | USB MSC drive | HID `DUMP_SD` (32) + file reads (`OPEN_FILE_FOR_READING` 33, `READ_FILE` 11) |
 | Write profiles | USB MSC drive (`shutil`) | HID file ops, opcodes 14-19 |
 | Reboot after save | HID opcode 20 | HID opcode 20 |
@@ -55,11 +55,12 @@ Info reply, decoded by `make_dp_info_dict`:
 
 | Byte | Meaning |
 |---|---|
-| 0-1 | Not read (byte 0 is probably the report ID; UNCERTAIN) |
+| 0-1 | Not read (byte 0 is the report ID, 4) |
 | 2 | Status: 0 OK, 1 ERROR, 2 BUSY, 3 EOF |
 | 3, 4, 5 | Firmware major, minor, patch -> `fw_version "a.b.c"` |
 | 6 | Model: 20 or 24 -> `dp_model` |
-| 7-10 | Serial, uint32 big-endian -> `serial` `%08X` |
+| 7-10 | Serial, uint32 big-endian -> `serial` `%08X`. The 2020 sends it little-endian, so its displayed serial is byte-reversed; it still identifies the device |
+| 11-19 | Not read: current profile, sleeping flag, RTC valid (meaningless on a 2020, which stores the function instead of its result), UTC offset i16 LE (14-15), unix time u32 LE (16-19) |
 
 `scan_duckypads()` returns `[]` if no paths, **`None` if any exception occurs** (one bad interface aborts the whole scan; this includes a `DeviceTimeoutError` from a device that does not answer the info query in 5 s), else the list sorted by serial. The model is taken from byte 6, not from the PID.
 
@@ -91,7 +92,7 @@ History: at `e8d5d58` the enumeration was `hid_common.py:5-25`, the info query 3
 
 Firmware behaviour the PC code relies on, from the 2020 firmware source (dekuNukem/duckyPad `firmware/evo/Src/hid_task.c`, read 2026-11-30):
 
-- While a key's macro runs (`is_busy`), every command is answered BUSY and not run.
+- While a key's macro runs (`is_busy`), every command except 24 and 25 (GV dump and write, not used by the app) is answered BUSY and not run.
 - `OPEN_FILE_FOR_WRITING` opens with `FA_CREATE_ALWAYS | FA_WRITE`, so it truncates an existing file. The sync therefore copies a changed file over the old one without deleting it first (B10).
 - `DELETE_FILE` ignores `f_unlink`'s result and always answers OK; `CREATE_DIR` answers ERROR when `f_mkdir` fails (an existing folder included); `DELETE_DIR` deletes recursively (`delete_node`) and answers ERROR when that fails.
 - The SD walk covers only the `/profile_<name>` folders of the profiles the firmware loaded, skips sub-folders, and sends `NEW_DIR` before a folder's files. Root files are never walked.
@@ -103,7 +104,7 @@ Firmware behaviour the PC code relies on, from the 2020 firmware source (dekuNuk
 | `HID_RESPONSE_OK` | 0 | Info query, open-for-read (FatFs `FR_OK`), every file op since step 5 |
 | `HID_RESPONSE_ERROR` | 1 | `GENERIC_ERROR` in the firmware; raises `DeviceReplyError` (step 5) |
 | `HID_RESPONSE_BUSY` | 2 | A macro is running; `hid_transport.request` resends (step 5) |
-| `HID_RESPONSE_EOF` | 3 | Never checked; `READ_FILE` signals EOF by chunk length 0 |
+| `HID_RESPONSE_EOF` | 3 | Not defined in either firmware. Never checked; `READ_FILE` signals EOF by chunk length 0 |
 | (firmware only) | 4, 5, 6 | `NO_PROFILE`, `INVALID_ARG`, `UNKNOWN_CMD`; raise `DeviceReplyError` on a file op |
 
 At `e8d5d58` the four codes were at `hid_common.py:30-33`.
@@ -128,6 +129,27 @@ The opcodes in use are 0 (info), 11, 14-20, 26 (`0x1A`), 32 and 33. The named on
 | 33 | `HID_COMMAND_OPEN_FILE_FOR_READING` | `[2]=33`, path | `[2]` = FatFs result: 0 opened, else `OSError` (`user_header.txt`: 4 or 5 = no file, skipped) | `dp20_dumpsd._open_for_reading` |
 
 `duckypad_hid_sw_reset(dp_dict, reboot_into_usb_msc_mode)` rescans and matches by `serial`, because the HID path can change after a reboot. If the device is not found it returns silently. When several paths share the serial (possible on macOS/Linux, where `usage` is not filtered) only the first is used.
+
+A busy device answers opcode 20 with BUSY and does not reset; otherwise it answers OK before the reset. The app does not read either reply. A 2020 ignores `[3]` of opcode 20.
+
+### 4.1 Firmware opcodes the app does not use
+
+From dekuNukem/duckyPad `46dffb33` (2020 3.0.4) and dekuNukem/duckyPad-Pro `a2d6c4ea` (Pro 3.3.5), read 2026-12-02; not tested on a device. Byte numbers are as the host sees them, with the report ID at byte 0.
+
+| Opcode | Command | 2020 | Pro |
+|---|---|---|---|
+| 1 | Go to profile by number, `[3]` = number in `profile_info.txt` | yes | yes |
+| 2, 3 | Previous, next profile | yes | yes |
+| 4 | Set one LED: `[3]` index 0-19, `[4..6]` RGB; lost at the next background redraw | defined, no handler (`UNKNOWN_CMD`) | yes |
+| 21, 22 | Sleep, wake | yes | yes |
+| 23 | Go to profile by name, `[3..]` NUL-terminated, case-sensitive | yes | yes |
+| 24 | Dump GVs: `[3]` = start index; up to 15 u32 LE from `[3]` | yes | yes |
+| 25 | Write GVs: repeated `[0x80 + index, u32 LE]` from `[3]`; 32 GVs | yes | yes |
+
+- The Pro has no file opcodes (11, 14-19, 32, 33). Neither firmware has an opcode that runs a macro.
+- Until its profiles are loaded, which includes MSC mode, the Pro answers `NO_PROFILE` to everything except 0, 20, 24 and 25.
+- After a file command a 2020 stays in File Access Mode, where it runs no keys, until it is reset.
+- The Pro's opcodes 24 and 25 use this layout only since `b17db6dd` (2026-01-17, numbered 3.3.1); earlier 3.x builds used 16-bit big-endian values. Those builds also read the RTC time and offset of opcode 26 as big-endian, so the app sets a wrong clock on them.
 
 ## 5. 2020 SD dump (`dp20_dumpsd.dump_sd`)
 

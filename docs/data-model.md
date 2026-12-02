@@ -126,7 +126,7 @@ The UI's slot list (`ui_key_grid.KeyGrid.slots`, built by `ui_key_grid.join_key_
 │   ├── key<N>.dsb             compiled on-press bytecode (always written, even for an empty script)
 │   ├── key<N>-release.txt     on-release source (written only if not blank; whitespace/newlines only counts as empty, B48)
 │   ├── key<N>-release.dsb     compiled on-release bytecode (written if binary_array_on_release is not None)
-│   └── state.sps              written by firmware (UNCERTAIN, no code here writes it); the sync adds delete ops for it (see 7)
+│   └── state_dpp.sps          written by firmware 3.x; the sync deletes state.sps instead (B104, see 7)
 └── profile<k>_<name>/         legacy naming, read only when profile_info.txt is absent
 ```
 
@@ -213,8 +213,8 @@ SWCOLOR_1 238 130 238
 | Load path | HID `DUMP_SD` into `hid_dump/` (`connect_flow._load_dp20`; was `duckypad_config.py:593-596` at `e8d5d58`) | Reboot into USB MSC, read the drive (`connect_flow._load_pro`; was 585-589) |
 | Save path | HID file ops, then refresh `hid_dump/` from the backup (`save_flow._reboot_device`, `file_sync.refresh_hid_mirror`; was `duckypad_config.py:1043-1046` at `e8d5d58`) | `shutil` copy to the drive, eject, reboot (`save_flow._reboot_device`; was 1038-1042) |
 | In-memory layout | Converted to Pro layout on load | Native |
-| Key label hint | "7 Letters/1 Line" | "5 Letters/2 Lines" portrait, "4 Letters/2 Lines" landscape (`ui_key_config.KEY_NAME_LIMIT_*`; was `duckypad_config.py:1661-1663` at `e8d5d58`; enforced limit is 7 for both). The editor accepts a second line for both models, and the serializer writes `x<N>` for a 2020 too (`profile_codec.format_key_lines`, tagged `# B50`); 2020 firmware handling of `x` lines is UNCERTAIN (tech-debt B50) |
-| "Rotate" / `IS_LANDSCAPE` | Checkbox shown and saved for both models (effect on 2020 firmware UNCERTAIN) | In this app `IS_LANDSCAPE` only changes the on-screen grid; slot numbers and file names are identical in both orientations (`ui_layout.landscape_placements`; was `place_obsw_buttons_landscape`, `duckypad_config.py:1567-1596` at `e8d5d58`) |
+| Key label hint | "7 Letters/1 Line" | "5 Letters/2 Lines" portrait, "4 Letters/2 Lines" landscape (`ui_key_config.KEY_NAME_LIMIT_*`; was `duckypad_config.py:1661-1663` at `e8d5d58`; enforced limit is 7 for both). The editor accepts a second line for both models, and the serializer writes `x<N>` for a 2020 too (`profile_codec.format_key_lines`, tagged `# B50`); 2020 firmware 3.0.0 to 3.0.4 skips `x` lines (tech-debt B50) |
+| "Rotate" / `IS_LANDSCAPE` | Checkbox shown and saved for both models (2020 firmware 3.0.0 to 3.0.4 ignores the line: its parser has no branch for it) | In this app `IS_LANDSCAPE` only changes the on-screen grid; slot numbers and file names are identical in both orientations (`ui_layout.landscape_placements`; was `place_obsw_buttons_landscape`, `duckypad_config.py:1567-1596` at `e8d5d58`) |
 | Encoder frame | Hidden, replaced by a "Check out duckyPad Pro" teaser (`ui_key_grid.hide_encoders`, GUI wrapper `duckypad_config.hide_relf`; was `hide_relf`, `duckypad_config.py:1405-1407` at `e8d5d58`) | Shown |
 | Expansion frame | Was **still shown and editable** but not saved (B13, `duckypad_config.py:2066-2067` at `e8d5d58`). Since step 7.11 hidden and replaced by the same teaser (`ui_key_grid.hide_expansion`) | Shown |
 | Pro column 4 | Was shown and editable but not saved (B13). Since step 7.11 taken out of the grid in portrait and landscape and no drag target (`key_grid_flow._place_keys`, `key_grid_flow.find_slot`; the slots come from `ui_layout.visible_slots`) | Shown |

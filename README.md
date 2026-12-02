@@ -43,7 +43,7 @@ The goals of this fork, in order:
 
 ### How
 
-- **Audit first.** [`docs/`](docs/README.md) documents how the app works today: architecture, SD card data model, device protocol, the duckyScript compiler and the user flows. [`docs/tech-debt.md`](docs/tech-debt.md) ranks the known bugs and risks (B1..B100).
+- **Audit first.** [`docs/`](docs/README.md) documents how the app works today: architecture, SD card data model, device protocol, the duckyScript compiler and the user flows. [`docs/tech-debt.md`](docs/tech-debt.md) ranks the known bugs and risks (B1..B109).
 - **Lock behaviour with tests.** A characterization suite of about 2,700 tests locks the current behaviour byte for byte, known bugs included: compiler output, load/save round trips, sync plans, dialogs and the UI's widget tree on each OS. CI runs it on Windows, macOS and Linux with Python 3.13.
 - **Small steps.** Each step (or, for the larger steps, each slice of one) lands as a reviewed PR that keeps the suite green without changing a golden file. A bug is fixed only on purpose, with a test and a `docs/tech-debt.md` entry.
 
@@ -112,7 +112,7 @@ Goldens, UI snapshots, hardware tests and the regeneration rules: [`tests/README
 | [duckyscript-compiler.md](docs/duckyscript-compiler.md) | duckyScript language, compiler pipeline, instruction set, `.dsb` format |
 | [user-flows.md](docs/user-flows.md) | Launch, Connect, Save, backups, import/export |
 | [build-and-release.md](docs/build-and-release.md) | Running from source, dependencies, builds, versioning |
-| [tech-debt.md](docs/tech-debt.md) | Known bugs B1..B100, refactor order, deferred features |
+| [tech-debt.md](docs/tech-debt.md) | Known bugs B1..B109, refactor order, deferred features |
 | [step7-ui-split-plan.md](docs/step7-ui-split-plan.md) | The UI split, slice by slice |
 | [step-l-layered-layout-plan.md](docs/step-l-layered-layout-plan.md) | Step L: the layered `src/dpconfig/` package layout, slice by slice |
 
