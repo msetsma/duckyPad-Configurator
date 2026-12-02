@@ -5,7 +5,7 @@ fixed), so the bytecode equals compiling each key on its own.
 """
 
 import pytest
-from profile_support import key_at, make_setting
+from profile_support import add_blank_key, key_at, make_setting
 
 import compile_service
 import dsvm_preprocessor
@@ -27,7 +27,7 @@ def _profile(name: str) -> duck_objs.dp_profile:
     profile = duck_objs.dp_profile()
     profile.name = name
     for slot, (press, release) in KEYS.items():
-        profile.add_key_if_doesnt_exist(slot)
+        add_blank_key(profile, slot)
         key = key_at(profile, slot)
         key.name = f'K{slot + 1}'
         key.script = press

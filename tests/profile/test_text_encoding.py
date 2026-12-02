@@ -16,6 +16,7 @@ from profile_services import service_save
 from profile_support import (
     LOCALES,
     TREES,
+    add_blank_key,
     key_at,
     load_tree,
     locale_encoding,
@@ -150,7 +151,7 @@ def _non_ascii_model() -> tuple[list[duck_objs.dp_profile], duck_objs.dp_global_
     for name, key_name, script in (('Café', 'Ünï', 'STRING héllo 😀\n'), ('日本', '鍵', 'STRING 日本語\n')):
         profile = duck_objs.dp_profile()
         profile.name = name
-        profile.add_key_if_doesnt_exist(0)
+        add_blank_key(profile, 0)
         key = key_at(profile, 0)
         key.name = key_name
         key.name_line2 = 'ß€'

@@ -9,7 +9,7 @@ import pytest
 from app_state_support import make_app_state
 from connect_fakes import ConnectRun, FakeGui, app_state_of, make_connect_run
 from profile_services import service_load, service_save
-from profile_support import TREES, key_at, load_tree, make_dp_type, make_setting, tree_snapshot
+from profile_support import TREES, add_blank_key, key_at, load_tree, make_dp_type, make_setting, tree_snapshot
 
 import connect_flow
 import duck_objs
@@ -29,7 +29,7 @@ def _profile(name: str, scripts: dict[int, tuple[str, str]]) -> duck_objs.dp_pro
     profile = duck_objs.dp_profile()
     profile.name = name
     for slot, (press, release) in scripts.items():
-        profile.add_key_if_doesnt_exist(slot)
+        add_blank_key(profile, slot)
         key = key_at(profile, slot)
         key.name = f'K{slot + 1}'
         key.script = press
