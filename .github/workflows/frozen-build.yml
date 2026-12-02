@@ -5,6 +5,11 @@ name: frozen-build
 # Run by hand only: it builds release-like artifacts and the app makes its
 # startup network calls (stdlib fetch, update check).
 # The run fails if the app exits within LAUNCH_SECONDS or prints a Traceback.
+# Only stderr is seen: redirected to a file, the frozen app's stdout is
+# block-buffered (the bootloader ignores PYTHONUNBUFFERED) and the forced kill
+# drops the buffer, so the logs show no stdout lines (welcome lines, stdlib
+# fetch). Startup and Tk-callback tracebacks go to stderr, which Python
+# line-buffers, so the Traceback check still sees them.
 # Linux has no build script, so it is checked from source only (tests.yml).
 on:
   workflow_dispatch:
