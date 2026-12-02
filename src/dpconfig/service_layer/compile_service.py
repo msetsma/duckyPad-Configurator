@@ -159,12 +159,15 @@ def _is_too_large(press: bytes, release: bytes | None) -> bool:
     return len(press) >= MAX_BIN_SIZE or (release is not None and len(release) >= MAX_BIN_SIZE)
 
 
-def compile_all_scripts(profiles: Sequence[dp_profile], setting: dp_global_settings) -> None:
+def compile_all_scripts(
+    profiles: Sequence[dp_profile], setting: dp_global_settings, after_key: Callable[[], object] | None = None
+) -> None:
     """Compile every key of every profile, stopping at the first failure.
 
     Raises ``CompileError`` (or ``ScriptTooLargeError``) carrying the dialog text.
     The user header and stdlib are preprocessed once, when the first key compiles;
-    every compile still gets its own deep copy (B2).
+    every compile still gets its own deep copy (B2). ``after_key`` runs after each
+    compiled key (step 8.2: Save pumps Tk there); its exceptions propagate unchanged.
     """
     imports = cache(partial(build_import_dict, setting))
     for this_profile in profiles:
@@ -175,3 +178,5 @@ def compile_all_scripts(profiles: Sequence[dp_profile], setting: dp_global_setti
             if _is_too_large(press, this_key.binary_array_on_release):
                 msg = f'Script size too large!\n\nProfile: {this_profile.name}\nKey: {this_key.name}'
                 raise ScriptTooLargeError(msg)
+            if after_key is not None:
+                after_key()

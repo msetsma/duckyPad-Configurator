@@ -18,7 +18,7 @@ This folder documents how the duckyPad Configurator works. The audit was first w
 | [step7-ui-split-plan.md](step7-ui-split-plan.md) | Step 7 (UI split): end-state modules, PR-sized slices 7.1..7.12, slice specs, owner decisions, review corrections. Finished through 7.11; from 7.12, B12 (rest) and B69 are done, while B41, B42 with B52, B43, the rest of B46 and B67 stay open as bugs. Ready to archive. |
 | [step-l-layered-layout-plan.md](step-l-layered-layout-plan.md) | Step L (after step 7, before step 8): move `src/` into a domain / adapters / service_layer / entrypoints package; blockers, slices L0..L6, open questions. L0, L1a, L1b, L1c, L1d, L2 (the `dpconfig.domain` package), L3 (the `dpconfig.adapters` package), L4a (the `dpconfig.service_layer` package), L4b (`session.Session`, adapters injected into Connect and Save), L5a (the `dpconfig.entrypoints.tk` package), L5b (`tk_gui` and the entry shim) and L6 (strict contracts, docs) are done. |
 | [../tests/README.md](../tests/README.md) | Test suites, golden files, regeneration rules, hardware and local-only tests |
-| [step8-concurrency-plan.md](step8-concurrency-plan.md) | Step 8 (concurrency, B11 and B20): the re-entrancy scenarios, the decision, slices 8.1..8.6, open owner decisions, known limits. 8.1 (one operation at a time, input lock, close guard; no threads) is done; 8.2 to 8.6 are planned. |
+| [step8-concurrency-plan.md](step8-concurrency-plan.md) | Step 8 (concurrency, B11 and B20): the re-entrancy scenarios, the decision, slices 8.1..8.6, open owner decisions, known limits. 8.1 (one operation at a time, input lock, close guard; no threads) and 8.2 (the compile pumps after each key) are done; 8.3 to 8.6 are planned. |
 
 ## System overview
 

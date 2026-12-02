@@ -95,6 +95,7 @@ FIELDS = {
         'paths_distinct',
         'plan_sync',
         'progress',
+        'pump',
         'refresh',
         'refresh_hid_mirror',
         'reset',

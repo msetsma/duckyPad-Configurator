@@ -104,9 +104,9 @@ def make_save_hooks(status: StatusLine, sleep: Callable[[float], object]) -> Sav
 
 
 def save_everything(state: Session, ports: SavePorts, save_path: str, dp_obj: DuckyPadDevice) -> bool:
-    """Compile every key and write the model tree to ``save_path``; False (after a dialog) on failure."""
+    """Compile every key, pump after each, write the model tree to ``save_path``; False (after a dialog) on failure."""
     try:
-        compile_service.compile_all_scripts(state.profiles, state.settings)
+        compile_service.compile_all_scripts(state.profiles, state.settings, ports.deps.pump)
     except CompileError as e:
         ports.dialogs.showerror('Error', str(e))
         return False

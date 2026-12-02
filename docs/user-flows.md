@@ -274,7 +274,7 @@ For each key: `compile_service.make_final_script` (`shared.py:72-79` at `e8d5d58
 
 ### 6.2 `save_flow.save_everything(state, ports, save_path, dp_obj)` (step 7.7, was GUI 917-1022 at `e8d5d58`; body in `profile_store.write_profile_tree`)
 
-1. `compile_service.compile_all_scripts(APP_STATE.session.profiles, APP_STATE.session.settings)`; a `CompileError` shows its text in an error dialog and aborts.
+1. `compile_service.compile_all_scripts(APP_STATE.session.profiles, APP_STATE.session.settings, ports.deps.pump)`; since step 8.2 it runs `root.update()` after each compiled key, with the input locked; a `CompileError` shows its text in an error dialog and aborts.
 2. Status "Saving...". `profile_store.validate_data_objs`: rewrite every `profile.path` to `save_path/profile_<name>`, None scripts -> `""`, `key.index = slot + 1`.
 3. `profile_info.txt`: `"{i+1} {name}"` per profile.
 4. `user_header.txt`: written, or deleted if the header list is empty.

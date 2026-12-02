@@ -191,7 +191,10 @@ class SaveDialogs(Dialogs, Protocol):
 
 @dataclass(frozen=True)
 class SaveDeps:
-    """The folders, device layer, sync and tree and zip storage Save and import call."""
+    """The folders, device layer, sync and tree and zip storage Save and import call.
+
+    ``pump`` processes pending UI events after each compiled key (Tk: ``root.update``).
+    """
 
     backup_path: str
     hid_dump_path: str
@@ -204,6 +207,7 @@ class SaveDeps:
     apply_sync: Callable[[SyncPlan, DuckyPadDevice, ProgressCallback | None], object]
     refresh_hid_mirror: Callable[[str, str, frozenset[str]], object]
     progress: ProgressCallback | None
+    pump: Callable[[], object]
     sleep: Callable[[float], object]
     now: Callable[[], datetime]
     write_tree: Callable[[Sequence[dp_profile], dp_global_settings, SaveTarget, SaveHooks], object]

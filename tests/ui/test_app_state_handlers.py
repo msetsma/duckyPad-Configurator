@@ -312,6 +312,17 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'window_exists': True,
         'edits_reach_model': [True, True],
     },
+    'busy_compile': {
+        **_ATTACK_REFUSED,
+        'operation_and_compiled': [['Save', 1]],
+        'bells': 1,
+        'scans': 0,
+        'display': 'Done!',
+        'same_profiles': True,
+        'same_model': True,
+        'card_is_model': True,
+        'edits_reach_model': [True, True],
+    },
     'busy_connect': {
         **_ATTACK_REFUSED,
         'bells': 1,

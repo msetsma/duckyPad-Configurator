@@ -179,6 +179,7 @@ def make_save_run(
         apply_sync=record('sync'),
         refresh_hid_mirror=record('mirror'),
         progress=None,
+        pump=lambda: None,
         sleep=lambda seconds: None,
         now=datetime.now,
         write_tree=profile_store.write_profile_tree,
