@@ -89,7 +89,7 @@ Step 8.3 (the worker) adds:
 
 Step 8.4 (the rest of the device calls on the worker) adds:
 
-- `tests/profile/test_offload.py`: the scan, RTC, eject and reset fields, `offload_drive_wait`, `offload_fw_gate`, and Save's warning after an eject timeout on the worker.
+- `tests/profile/test_offload.py`: the scan, RTC, eject and reset fields, `offload_drive_wait`, `offload_fw_gate`, and Save's warning after an eject timeout on the worker. Later also Connect's pause, `free_backup_path`, `import_zip` and `file_job`: which of Save's, Import's and Export's file checks run on the worker, and their errors (B11). `handler_steps_busy.py` has `busy_import`, and `busy_export` notes where the zips run.
 - `tests/services/test_drive_wait.py`: the drive wait, moved from `tests/ui/test_ui_dialogs.py`.
 - `tests/device/test_drive.py`: the eject timeout. The command is a real Python child process that must go on after the timeout.
 - `tests/profile/test_save_flow.py`: an eject timeout warns, and there is no reboot and no "Done!".

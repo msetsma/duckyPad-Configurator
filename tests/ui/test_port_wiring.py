@@ -84,6 +84,7 @@ FIELDS = {
         'dialogs',
         'eject',
         'enable',
+        'file_job',
         'free_backup_path',
         'grid',
         'hid_dump_path',

@@ -4,7 +4,7 @@ Current-code references name the module and symbol.
 
 Written 2026-12-02 at `cd97cde` (step L done through L6), rebased on `1ccd853` (B103, B108). Each slice is one PR. It covers B11 (re-entrancy and all I/O on the Tk thread) and B20 (network calls on the Tk thread). See [tech-debt.md](tech-debt.md).
 
-**Status:** slice 8.1 is merged (PR #70). Slice 8.2 is merged (PR #71). Slice 8.3 is merged (PR #72): the SD dump, the load, the link check, the plan, the device backup, the sync and the mirror refresh run on a worker thread. Slice 8.4 is done (PR #74): the scan, the RTC, the reset, the eject, the drive wait's calls and Connect's firmware update check run there too. Slice 8.5 is merged (PR #75): the startup stdlib fetch and the app update check run on daemon threads, and Save and Export wait for a running fetch. Slice 8.6 is done on branch `feat/step8-6-concurrency`: status texts for the compile, for the wait on the startup fetch and for each step of the Pro copy, and a watch cursor. Every slice is done. §6 lists what still runs on the Tk thread.
+**Status:** slice 8.1 is merged (PR #70). Slice 8.2 is merged (PR #71). Slice 8.3 is merged (PR #72): the SD dump, the load, the link check, the plan, the device backup, the sync and the mirror refresh run on a worker thread. Slice 8.4 is done (PR #74): the scan, the RTC, the reset, the eject, the drive wait's calls and Connect's firmware update check run there too. Slice 8.5 is merged (PR #75): the startup stdlib fetch and the app update check run on daemon threads, and Save and Export wait for a running fetch. Slice 8.6 is done on branch `feat/step8-6-concurrency`: status texts for the compile, for the wait on the startup fetch and for each step of the Pro copy, and a watch cursor. Every slice is done. After them, branch `fix/b11-remaining-freezes` moved more short file work to the worker (§4, "As built (after 8.6)"). §6 lists what still runs on the Tk thread.
 
 ## 1. The problem
 
@@ -150,6 +150,15 @@ As built (8.6). Only status texts and the pointer change, never what is written:
 - `sync_exec.apply_ops_msc(op_list, progress)` reports "Saving: <path>" before each op, deletes and new folders included, with the same text as the HID sync. `file_sync.apply_sync` passes `progress` to it. `offload_save` already queued the texts of `apply_sync`, so it did not change.
 - `ui_input_lock.input_locked` sets the root's cursor to `BUSY_CURSOR` ("watch") for the block and puts the old one back, also after an error. It covers Connect, Save, Import and Export. Only the root's own option changes: widgets without a cursor of their own show the root's.
 
+As built (after 8.6, B11). No dialog, text or order of steps changed:
+
+- `worker.FileJob` runs a function without arguments and gives its result or its own exception. `SaveDeps.file_job` is one. `save_ports` passes the plain `run_here`, and `offload_save` replaces it. It is there for file checks that `save_flow` calls itself, so each one needs no port field of its own.
+- Through `file_job`: the `is_dir` check in `save_flow._ready_target`, `stale_key_files.find_stale` and `release`, the clearing of Export's temp folder, the zip of each exported profile, and the file reads in `SkippedOnLoad.written_over`, `sync_started` and `synced`. The job gets paths and frozen records, and returns a value. `SkippedOnLoad` changes its own fields on the Tk thread, in the order of before.
+- `offload_save` also wraps `free_backup_path` and `import_zip`. `tk_gui.import_profile_click` and `save_and_zip` now use it too. The imported profile is new: it joins the live list on the Tk thread, after the job.
+- `profile_transfer.zip_profiles` reads the live profiles on the Tk thread and gives `zip_folder` two paths, one job per profile.
+- `offload_connect` also wraps `sleep` (the 0.1 s after the RTC sync).
+- A job that ends within `POLL_S` does not pump, so a quick check changes nothing visible.
+
 **Rules for a job:** no widget, no dialog, no live profile or setting. Report progress only through the callback that `run` passes in.
 
 **Rules for a background call:** the same, and no HID device. It reports no progress. Only its `apply` changes settings or widgets.
@@ -173,17 +182,17 @@ As built (8.6). Only status texts and the pointer change, never what is written:
 | 5 | 8.5 | A Save before the startup fetch ends uses the cached stdlib | Accept. An offline start already does this. | **Declined** 2026-12-02: Save and Export wait for a running startup fetch while the window repaints, then compile. Before 8.5 a Save never ran before the fetch had ended, and this keeps that. After a failed fetch the cached copy is used, as before. |
 | 6 | 8.6 | Visible feedback | Yes, as its own PR, because exact-status tests change. | **Accepted** 2026-12-02: "Compiling...", the Pro copy progress and the watch cursor, plus a text for the wait on the startup fetch, which was not in the 8.6 row. |
 
-## 6. Known limits after 8.6
+## 6. Known limits
 
 - **Some freezes remain.** These still run on the Tk thread:
-  - Connect: the 0.1 s sleep after the RTC sync.
-  - Save and Export: the compile of one key and the write of one file (the 50 ms pause after each profile folder is gone, B99).
-  - Save: the `is_dir` check in `save_flow._ready_target`, the stale-key check (`stale_key_files.find_stale`), the choice of the device backup's folder name (`free_backup_path`), and the file checks in `SkippedOnLoad.synced`.
-  - Import and Export: the zips, and clearing the temp folder.
+  - Save and Export: the compile of one key and the write of one file (the 50 ms pause after each profile folder is gone, B99). They stay: both use the live model (§2).
+  - Save: `profile_delete_confirm.profile_changes` lists the new backup folder, which is in the app data and not on the target.
+  - Export: the file browser that opens after a Yes to "See the Files?" (`open_directory_in_file_browser`). On macOS and Linux the app waits for the `open` or `xdg-open` command.
 - **A slow HID open or close can still freeze the window**, even on the worker, because hidapi holds the GIL there (§7).
 - **macOS scan and reset on the worker are not tested on a Mac.** hidapi's `hid_init` uses the run loop of the importing thread, and `hid_enumerate` runs the caller's, now the worker's. Tk pumping on the main thread keeps running the main run loop. If a rescan on a Mac misses a device after a reboot, look here first.
 - **A slow fetch can make Save and Export wait longer than 5 s** (30 s for "Fetch Latest")**.** `STARTUP_FETCH_TIMEOUT_S` limits the connect and each read, not the whole download, and it does not cover the DNS lookup. So a fetch that trickles in slowly, or hangs in DNS, can take much longer. The window repaints meanwhile, and since 8.6 the status text says what Save waits for. The close question offers the way out.
-- **The close question appears during every job**, also during the scan, the firmware check, the drive wait and the wait for the startup fetch, when nothing is being written. Its text speaks of the duckyPad all the same.
+- **Yes to the close question during Export can leave half a zip** in the chosen folder. Before, the window could not be closed while it zipped.
+- **The close question appears during every job**, also during the import and export zips, Save's file checks, the scan, the firmware check, the drive wait and the wait for the startup fetch, when nothing is being written. Its text speaks of the duckyPad all the same.
 - **The cyclic collector stays off while a startup call hangs**, also when only the app update check does.
 - **Startup results wait for an operation to end.** During Connect, Save, Import or Export the app label keeps "Checking...". Only Save and Export take the fetched stdlib, at their start.
 - An app that ends during the cache write can leave a `dpds_stdlib_<time>.txt.<pid>.<thread id>.tmp` file in `dpds_libs/`. No code reads it. `ds_stdlib.fetch_update` (each start, and "Fetch Latest") deletes such a file once it is at least `STALE_TEMP_HOURS` = 24 h old, because another running instance may be writing a younger one. A failed delete is only logged.

@@ -7,11 +7,13 @@ rewrites ``config.txt`` and ``profile_info.txt`` from the model.
 
 from collections.abc import Collection, Mapping
 from dataclasses import replace
+from functools import partial
 from types import MappingProxyType
 
 from dpconfig.adapters.load_report import LoadReport, follow
 from dpconfig.adapters.stopped_save import ProtectedWrite, is_written_over, protected_writes
 from dpconfig.domain.sync_plan import SyncPlan
+from dpconfig.service_layer.worker import FileJob, run_here
 
 
 __all__ = ['MAX_LISTED', 'NOTICE_TITLE', 'SkippedOnLoad', 'skipped_notice_text']
@@ -53,6 +55,10 @@ def skipped_notice_text(report: LoadReport, limit: int = MAX_LISTED) -> str:
     return '\n\n'.join(sections)
 
 
+def _written_paths(root_path: str, writes: tuple[ProtectedWrite, ...]) -> frozenset[str]:
+    return frozenset(write.path for write in writes if is_written_over(root_path, write))
+
+
 class SkippedOnLoad:
     """The last load's report, and whether Save still owes the user its notice.
 
@@ -63,6 +69,7 @@ class SkippedOnLoad:
     (``stale_key_files``) are not asked about again until the next load
     (``keep``, ``kept``). After a sync that stopped, the next Save releases the
     skipped files it surely began to write over (``sync_started``, ``written_over``, B148).
+    These three read files only inside the caller's ``file_job`` (B11); the fields change on the caller's thread.
     """
 
     def __init__(self) -> None:
@@ -92,21 +99,27 @@ class SkippedOnLoad:
         """Record that the user answered No to deleting ``paths`` (old key files of a reassigned key)."""
         self._kept = self._kept | frozenset(paths)
 
-    def written_over(self, root_path: str) -> frozenset[str]:
+    def written_over(self, root_path: str, file_job: FileJob = run_here) -> frozenset[str]:
         """The skipped files that a stopped sync of the target at ``root_path`` wrote over (B148).
 
         Their old content is gone, so a Save may delete what is there. A file that sync may not have reached is
         not one of them. Changes nothing: a Save that is cancelled leaves it to the next one to look again.
         """
-        return frozenset(write.path for write in self._writes if is_written_over(root_path, write))
+        return file_job(partial(_written_paths, root_path, self._writes))
 
-    def sync_started(self, plan: SyncPlan, written: Collection[str]) -> None:
+    def sync_started(self, plan: SyncPlan, written: Collection[str], file_job: FileJob = run_here) -> None:
         """Stop protecting ``written``, and remember which skipped files ``plan`` writes over, in case its sync stops."""
         kept = tuple(item for item in self._report.skipped if item.path not in written)
         self._report = replace(self._report, skipped=kept)
-        self._writes = protected_writes(plan, self._report.protected_paths)
+        self._writes = file_job(partial(protected_writes, plan, self._report.protected_paths))
 
-    def synced(self, model_root: str, deleted: Collection[str] = (), renamed: Mapping[str, str] = _NO_RENAMES) -> None:
+    def synced(
+        self,
+        model_root: str,
+        deleted: Collection[str] = (),
+        renamed: Mapping[str, str] = _NO_RENAMES,
+        file_job: FileJob = run_here,
+    ) -> None:
         """Record a finished sync from the model tree at ``model_root`` that also deleted ``deleted``.
 
         Skipped files the sync wrote over (``LoadReport.released_by``) or
@@ -114,7 +127,7 @@ class SkippedOnLoad:
         ``renamed`` (B118), and no other folder of a similar name. Whether the notice is owed is unchanged.
         """
         self._writes = ()
-        released = self._report.following(renamed).released_by(model_root)
+        released = file_job(partial(self._report.following(renamed).released_by, model_root))
         gone = frozenset(follow(path, renamed) for path in deleted)
         self._kept = frozenset(follow(path, renamed) for path in self._kept)
         self._report = replace(released, skipped=tuple(item for item in released.skipped if item.path not in gone))

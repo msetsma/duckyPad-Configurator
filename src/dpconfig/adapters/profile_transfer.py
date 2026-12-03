@@ -6,8 +6,9 @@ its normal save path, Pro layout) and then zips the selected profile folders.
 
 import zipfile
 import zlib
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import cast
 
 from dpconfig.adapters import profile_reader
 from dpconfig.adapters.shared import get_profile_dir, unzip_to_own_directory, zip_directory
@@ -62,14 +63,19 @@ def import_profile_zip(zip_path: str, temp_dir_path: str) -> dp_profile:
     return this_profile
 
 
-def zip_profiles(profiles: Sequence[dp_profile], selection: Sequence[int], output_dir: str) -> None:
+def zip_profiles(
+    profiles: Sequence[dp_profile],
+    selection: Sequence[int],
+    output_dir: str,
+    zip_folder: Callable[[str, str], object] = zip_directory,
+) -> None:
     """Zip each selected (already saved) profile folder to ``duckyPad_Profile_<name>.zip``.
 
-    Indices outside ``profiles`` are skipped.
+    Indices outside ``profiles`` are skipped. ``zip_folder`` gets only paths, so it can run on a worker (B11).
     """
     for pfidx in selection:
         if pfidx < 0 or pfidx >= len(profiles):
             continue
         this_profile = profiles[pfidx]
         full_output_path = str(Path(output_dir) / f'duckyPad_Profile_{this_profile.name}.zip')
-        zip_directory(this_profile.path, full_output_path)
+        zip_folder(cast('str', this_profile.path), full_output_path)
