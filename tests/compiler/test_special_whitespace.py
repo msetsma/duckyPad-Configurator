@@ -6,6 +6,8 @@ compile of every key. Inside STRING and STRINGLN blocks it is typed text.
 
 B166 (fixed): a tab ends a command word as a space does, so `DEFINE<tab>NAME value`
 works. Every result equals that of the same script with spaces.
+
+B168 (fixed): `ELSE<tab>IF` and `FUNCTION<tab>name()` compile like the form with a space.
 """
 
 import pytest
@@ -129,3 +131,86 @@ def test_no_key_name_can_be_a_variable_b166() -> None:
 def test_text_after_a_tab_is_rewritten_like_code_b167(script: str, same_as: str) -> None:
     """B167 (open): a fix changes the bytecode of scripts that compile."""
     assert _compiled(script) == _compiled(same_as)
+
+
+IF_ELSE = 'VAR a = 1\nIF a == 2\nSTRING x\n{}\nSTRING y\nELSE\nSTRING z\nEND_IF'
+DEAD_FUN = 'FUN g()\n{}\nEND_FUN\nSTRING q'
+
+
+@pytest.mark.parametrize(
+    'script',
+    [
+        IF_ELSE.format('ELSE~IF a == 3'),
+        IF_ELSE.format('  ELSE~IF a == 3 THEN // see http://a.b'),
+        IF_ELSE.format('ELSE~IF !a || a == 3'),
+        'DEFINE N a == 3\n' + IF_ELSE.format('ELSE~IF N'),
+        'DEFINE E ELSE~IF\n' + IF_ELSE.format('E a == 3'),
+        'FUNCTION~f()\nSTRING a\nEND_FUNCTION\nf()',
+        'FUNCTION~f(a, b)\nRETURN a + b\nEND_FUN\nVAR c = f(1, 2)',
+        'DEFINE N f\nFUNCTION~N()\nSTRING a\nEND_FUN\nN()',
+    ],
+)
+def test_tab_in_else_if_and_after_function_b168(script: str) -> None:
+    spaces = script.replace('~', ' ')
+    assert _compiled(script.replace('~', '\t')) == _compiled(spaces)
+    header = ['FUN h()', *script.replace('~', '\t').split('\n'), 'END_FUN']
+    if 'FUN' not in script:
+        assert _compiled('USE_UH\nh()', header) == _compiled(
+            'USE_UH\nh()', [line.replace('\t', ' ') for line in header]
+        )
+
+
+def test_tab_after_the_if_of_else_if_keeps_the_condition_b168() -> None:
+    assert _compiled(IF_ELSE.format('ELSE\tIF\ta == 3')) == _compiled(IF_ELSE.format('ELSE IF a == 3'))
+
+
+@pytest.mark.parametrize('rest', ['in x', 'and x', 'is x', 'if x else y', '(x)', '= 2', '- x', '# x'])
+def test_dead_function_line_that_is_valid_python_keeps_its_bytes_b168(rest: str) -> None:
+    assert _compiled(DEAD_FUN.format('FUNCTION\t' + rest)) == _compiled('STRING q')
+
+
+def test_comprehension_over_two_lines_keeps_its_bytes_b168() -> None:
+    assert _compiled(DEAD_FUN.format('VAR a = [\nFUNCTION\tfor x in y]')) == _compiled('STRING q')
+
+
+def test_else_if_with_a_tab_and_a_url_define_keeps_its_bytes_b168() -> None:
+    """`else_check` lets a line with `//` pass, so this was compiled as a plain ELSE."""
+    script = 'DEFINE U a://b\nVAR a = 1\nIF a\nSTRING x\n{}\nSTRING y\nEND_IF'
+    assert _compiled(script.format('ELSE\tIF U')) == _compiled(script.format('ELSE'))
+
+
+def test_function_and_else_if_lines_in_a_block_are_typed_b168() -> None:
+    text = ['FUNCTION\tf()', 'ELSE\tIF a']
+    assert _compiled('\n'.join(['STRING_BLOCK', *text, 'END_STRING'])) == _compiled(
+        '\n'.join(f'STRING {line}' for line in text)
+    )
+    assert b'FUNCTION\tf()' in _compiled('STRING FUNCTION\tf()')
+
+
+@pytest.mark.parametrize('line', ['ELSE IF\ta == 3', 'ELSE IF(a == 3)', 'ELSE IFa', 'ELSE IF'])
+def test_else_if_without_a_space_after_it_drops_the_condition_b169(line: str) -> None:
+    """B169 (open): a fix changes the bytecode of scripts that compile."""
+    script = 'VAR a = 1\nIF a == 2\nSTRING x\n{}\nSTRING y\nEND_IF'
+    assert _compiled(script.format(line)) == _compiled(script.format('ELSE'))
+
+
+@pytest.mark.parametrize('line', ['CTRL\t- ab', 'REPEAT\t(x)', 'INJECT_MOD\t= 2'])
+def test_dead_header_line_with_a_tab_fails_every_key_with_the_header_b166(line: str) -> None:
+    """Known limit of B166: as valid Python in a function nobody calls it compiled to nothing.
+
+    The form with a space failed before and still does.
+    """
+    header = ['FUN unused()', line, 'END_FUN', 'FUN f()', 'STRING a', 'END_FUN']
+    for head in (header, [text.replace('\t', ' ') for text in header]):
+        result = check_syntax_compile('USE_UH\nf()', head)
+        assert result.is_success is False
+        assert (result.error_source_fn, result.error_line_number_starting_from_1) == ('USE_UH', -2)
+    assert check_syntax_compile('STRING a', header).is_success is True
+
+
+def test_else_if_with_a_tab_and_a_url_define_of_the_header_is_an_error_b168() -> None:
+    """It never compiled, so it must not become a plain ELSE either."""
+    script = 'USE_UH\nVAR a = 1\nIF a\nSTRING x\n{}\nSTRING y\nEND_IF'
+    for line in ('ELSE\tIF U', 'ELSE IF U'):
+        result = check_syntax_compile(script.format(line), ['DEFINE U a://b'])
+        assert (result.is_success, result.error_line_number_starting_from_1) == (False, 5)
