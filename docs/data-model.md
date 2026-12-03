@@ -8,7 +8,7 @@ The slot ranges, limits, `KEY_NAME_MAX_CHAR_PER_LINE`, the file names and the im
 
 ## 1. In-memory objects
 
-Field defaults are in the tables below; the diagram shows only names and types. The class names are those in the code at HEAD.
+Field defaults are in the tables below; the diagram shows only names and types.
 
 ```mermaid
 classDiagram
@@ -61,7 +61,7 @@ classDiagram
 
 Notes on the diagram: `keylist` has 68 slots in Pro layout; `dp_key.index` is always `slot + 1` (B26); `DuckyPadDevice.device_type` is 20 / 24 / 255; `DuckyPadDevice.connection_type` is 2 local_dir / 3 usbmsc / 4 hidmsg / 255 unknown; `DpFileOp.action` is `mkdir` / `rmdir` / `cpf` / `rmf`.
 
-The `str()` text of `DuckyPadDevice` and `DpFileOp` still starts `dp_type(` and `dp_file_op(` (their old class names).
+The `str()` text of `DuckyPadDevice` and `DpFileOp` still starts `dp_type(` and `dp_file_op(`, so console output keeps that text.
 
 ### 1.1 `dp_key` (`duck_objs.dp_key`)
 
@@ -158,7 +158,7 @@ The UI's slot list (`ui_key_grid.KeyGrid.slots`, built by `ui_key_grid.join_key_
 - **If `profile_info.txt` is a folder** (B65): `build_profile` raises `domain_errors.ProfileLoadError`; the load fails with an error dialog and loads nothing, and Connect puts the previous target back (B6).
 - **Without it** (legacy, `profile_reader._build_profile_without_pfinfo_txt`): directories `profile<digit>..._<name>`, sorted by the number, first 64. Folders the loader cannot number (`profile`, `profile1x_A`) are skipped (`profile_reader._legacy_profile_number`, B34).
 - `profile_reader.load_profile(path)` (returns a new profile): rejects folders not starting with `profile`; name = text after the first `_`; `profile_reader._read_config`; then loads `key<N>.txt` / `key<N>-release.txt` **only for keys that `config.txt` created** (via a `z<N>`, `x<N>`, `ab`, `dr` or `SWCOLOR_<N>` line), each built by `profile_reader._key_from_config`. A `key<N>.txt` with none of those is ignored; the load report lists it and the sync keeps it (B4). A missing script file loads as `''`. For a script file that exists but cannot be read (permissions, I/O error, a folder of that name) `profile_reader.get_script` raises (B57), and `load_profile` leaves that key out of the model: the file goes to `dp_profile.unreadable_key_files`, the key's `config.txt` lines (`ParsedConfig.key_lines`) become lost lines, and the load report lists the file as `SkipReason.UNREADABLE` and the key's other files as `KEY_NOT_LOADED`, so the sync protects them and Save writes nothing over them.
-- B71 (accepted 2026-12-02, open): `build_profile` and `load_profile` build the profile folder paths and the `profile_info.txt` path with `pathlib`, so on Windows a root given with `/` gives native separators (`E:\profile_info.txt`) where it used to give a mixed path (`E:/profile_info.txt`). Visible only in the B65 dialog text and the loader's log lines; macOS and Linux are unchanged. See [tech-debt.md](tech-debt.md).
+- B71 (accepted, see tech-debt.md): `build_profile` and `load_profile` build the profile folder paths and the `profile_info.txt` path with `pathlib`, so on Windows a root given with `/` gives native separators (`E:\profile_info.txt`) where it used to give a mixed path (`E:/profile_info.txt`). Visible only in the B65 dialog text and the loader's log lines; macOS and Linux are unchanged. See [tech-debt.md](tech-debt.md).
 - For a 2020 source, `connect_flow.select_root_folder(..., is_dir_for_dp24=False)` makes `profile_store.load_tree` remap the slots with `key_layout.dp20_keylist_to_dp24`. For a local folder the user is asked which model the backup came from (`connect_flow._ask_target_model`).
 
 ### 3.2 App-local storage
@@ -267,7 +267,7 @@ Sync filter `sync_plan.is_duckypad_file(name)`:
 - Consequence: `state_dpp.sps` and legacy `profile<k>_x` folders are invisible to the diff; any `profile_*` folder present on the device but not in the backup is deleted, as are `key*` / `config.txt` files inside a kept profile folder that the backup lacks, except paths the load skipped (`LoadReport.protected_paths`, passed as `sync_scan.get_file_sync_ops(..., protected=...)`): those are never deleted, and a folder holding one is emptied around it instead of removed (B4).
 - Only the top level and one level of subfolders are compared: `sync_scan.scan_trees` reads those two levels and `sync_plan.plan_sync_ops` plans from them.
 
-`state_dpp.sps` deletion (`sync_plan.get_remove_sps_ops`): for every op whose device-side folder (`sync_plan._device_parent`: a copy's `destination_parent`, otherwise `source_parent`) starts with `profile` in any case, one `rmf state_dpp.sps` op on that folder is added (never for a top-level op, whose folder is the device root, B149), one per distinct (local_dir, device folder), sorted. `sync_plan.plan_sync_ops` drops any of these that would delete a protected path (B4). A copy's folder is taken from its `destination_parent` (the device, B14), so on MSC and local-folder saves a profile that only gains files also loses the device's `state_dpp.sps`.
+`state_dpp.sps` deletion (`sync_plan.get_remove_sps_ops`): for every op whose device-side folder (`DpFileOp.device_parent`: a copy's `destination_parent`, otherwise `source_parent`) starts with `profile` in any case, one `rmf state_dpp.sps` op on that folder is added (never for a top-level op, whose folder is the device root, B149), one per distinct (local_dir, device folder), sorted. `sync_plan.plan_sync_ops` drops any of these that would delete a protected path (B4). A copy's folder is taken from its `destination_parent` (the device, B14), so on MSC and local-folder saves a profile that only gains files also loses the device's `state_dpp.sps`.
 
 ```mermaid
 flowchart TD

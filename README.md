@@ -44,7 +44,7 @@ The goals of this fork, in order:
 ### How
 
 - **Audit first.** [`docs/`](docs/README.md) documents how the app works today: architecture, SD card data model, device protocol, the duckyScript compiler and the user flows. [`docs/tech-debt.md`](docs/tech-debt.md) lists the open bugs; fixed ones (B1..B174) are in [`docs/archive/`](docs/archive/tech-debt-fixed.md).
-- **Lock behaviour with tests.** A characterization suite of about 3,700 tests locks the current behaviour byte for byte, known bugs included: compiler output, load/save round trips, sync plans, dialogs and the UI's widget tree on each OS. CI runs it on Windows, macOS and Linux with Python 3.13.
+- **Lock behaviour with tests.** A characterization suite of about 4,300 tests locks the current behaviour byte for byte, known bugs included: compiler output, load/save round trips, sync plans, dialogs and the UI's widget tree on each OS. CI runs it on Windows, macOS and Linux with Python 3.13.
 - **Small steps.** Each step (or, for the larger steps, each slice of one) lands as a reviewed PR that keeps the suite green without changing a golden file. A bug is fixed only on purpose, with a test and a `docs/tech-debt.md` entry.
 
 Refactor steps 1 to 8 and L are done; their plans and history are in [`docs/archive/`](docs/archive/).

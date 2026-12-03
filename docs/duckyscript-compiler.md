@@ -55,7 +55,7 @@ GUI call sites (all three call `make_dsb_no_exception`; the GUI never calls `mak
 
 | Caller | Entry point | Imports | `make_final_script` |
 |---|---|---|---|
-| Save: `compile_service.compile_all_scripts` -> `compile_key` -> `compile_save_listing` | `make_dsb_no_exception` (B63) | one dict per Save, built when the first key compiles (`cache(partial(build_import_dict, setting))`); `compile_save_listing` deep-copies it for every compile, press and release, and `_make_dsb` deep-copies it again, so each compile copies it twice (B2) | yes (`compile_service.save_listing`) |
+| Save: `compile_service.compile_all_scripts` -> `compile_key` -> `compile_save_listing` | `make_dsb_no_exception` (B63) | one dict per Save, built when the first key compiles (`cache(partial(build_import_dict, setting))`); `compile_save_listing` deep-copies it for every compile, press and release, and `_make_dsb` deep-copies it again, so each compile copies it twice (B2) | yes (`compile_service.compile_save_listing`) |
 | Live check: `script_editor_flow.check_syntax` -> `syntax_check.check_listing` | `make_dsb_no_exception` | a fresh `compile_service.build_import_dict(state.session.settings)` per check that sees changed text | no, raw script |
 | Header editor: `header_check.store_and_check`, called by `ui_header_editor.HeaderEditor.check` | `make_dsb_no_exception(..., remove_unused_func=False)` | none | no |
 

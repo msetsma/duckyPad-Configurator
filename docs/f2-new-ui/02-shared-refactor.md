@@ -1,4 +1,4 @@
-# Phase 2: shared refactor (in review)
+# Phase 2: shared refactor (done)
 
 **Goal:** move the toolkit-neutral code out of `dpconfig/entrypoints/tk`, with no behaviour change, so that a second entrypoint does not depend on the Tk package. Tk stays the only UI.
 
@@ -6,7 +6,7 @@ This phase does not depend on the UI stack. It reopens step L decision 4 (owner,
 
 ## Status
 
-Four stacked PRs on the fork, opened 2026-12-03, not merged. The owner decides on the merge; merge them in order.
+Four stacked PRs on the fork, merged 2026-12-03 in order.
 
 | PR | Content |
 |---|---|

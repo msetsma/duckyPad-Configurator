@@ -17,7 +17,7 @@ This folder documents how the duckyPad Configurator works (app version string `4
 | [tech-debt.md](tech-debt.md) | Live work only: open bugs, bugs fixed in code that still owe a device test, open structural remainders, deferred features, next free bug ID |
 | [archive/](archive/) | History of finished work, not current guidance: [tech-debt-fixed.md](archive/tech-debt-fixed.md) (every fixed, closed or accepted bug, the finished refactor order, the old test-gap map) and the done plans of step 7 ([UI split](archive/step7-ui-split-plan.md)), step L ([layered layout](archive/step-l-layered-layout-plan.md)) and step 8 ([concurrency](archive/step8-concurrency-plan.md)). Read only when a task needs that history |
 | [../tests/README.md](../tests/README.md) | Test suites, golden files, regeneration rules, hardware and local-only tests |
-| [f2-new-ui/](f2-new-ui/README.md) | Feature F2 (new UI): Tauri v2 shell, React UI, the Python core as a bundled process. Owner decisions of 2026-12-03, phases 0 to 6, research summary. Phase 2 in review; nothing else started. |
+| [f2-new-ui/](f2-new-ui/README.md) | Feature F2 (new UI): Tauri v2 shell, React UI, the Python core as a bundled process. Owner decisions of 2026-12-03, phases 0 to 6, research summary. Phase 2 done (PRs #107 to #110, merged); nothing else started. |
 
 ## System overview
 
@@ -70,7 +70,7 @@ flowchart LR
 | **duckyPad** | Family of open-source macropads by dekuNukem. Keys run duckyScript macros. |
 | **DP20 / duckyPad 2020 / "OG"** | Original model, 15 keys (3x5). Model byte `20` (`device_model.DP_MODEL_OG_DUCKYPAD`; read from `hid_msg[6]` in `hid_common.make_dp_info_dict`), USB PID `0xd11c` (`hid_common.dp20_pid`). Accessed over HID only (`connection_type = hidmsg`). |
 | **DPP / DP24 / duckyPad Pro** | 2024 model, 20 keys (4x5), 2 rotary encoders, expansion modules. Model byte `24` (`device_model.DP_MODEL_DUCKYPAD_PRO`), PID `0xd11d` (`hid_common.dpp_pid`). Both share VID `0x0483`; on Windows only the interface with `usage == 58` is used (`hid_common.get_duckypad_path`). Accessed as a USB mass-storage drive (`connection_type = usbmsc`). Internally the code calls it `dp24`. |
-| **duckyScript (DS)** | Macro language derived from the USB Rubber Ducky language, extended (variables, IF/WHILE, functions, OLED, LEDs). Version 3 here (changelog at the top of `dsvm_make_bytecode.py`). See [duckyscript-compiler.md](duckyscript-compiler.md). |
+| **duckyScript (DS)** | Macro language derived from the USB Rubber Ducky language, extended (variables, IF/WHILE, functions, OLED, LEDs). Version 3 here (changelog at the top of `dsvm_make_bytecode.py` in the compiler fork `msetsma/DuckStack`). See [duckyscript-compiler.md](duckyscript-compiler.md). |
 | **DSVM** | duckyScript Virtual Machine: the stack VM in the firmware that executes compiled bytecode. Bytecode version `dsvm_make_bytecode.DS_VM_VERSION = 2`. |
 | **`.dsb`** | duckyScript binary: compiled bytecode file, one per key and per press/release (`key<N>.dsb`, `key<N>-release.dsb`; written by `profile_store._write_key_files`). `key<N>.dsb` is always written; the release `.txt`/`.dsb` only when the release script is non-empty. Compiled size must be below `dsvm_common.MAX_BIN_SIZE`. |
 | **DuckStack** | Upstream GitHub repo (`duckyPad/DuckStack`, folder `ds_compiler`) of the compiler. The `dsvm_*` modules are installed from our fork `msetsma/DuckStack`, which adds our compiler fixes, as the package `duckstack-compiler` at a pinned commit ([build-and-release.md §7](build-and-release.md)). |

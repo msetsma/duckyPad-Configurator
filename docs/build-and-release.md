@@ -56,7 +56,7 @@ uv run python duckypad_config.py
 | `requests` | stdlib download | `http_fetch.requests_get` (the default fetch of `ds_stdlib.fetch_update`), `ds_stdlib` (only to catch `RequestException`) |
 | `darkdetect` | macOS dark mode at startup | `tk_gui.is_window_dark` (one `darkdetect.isDark()` call, on macOS only) |
 | `certifi` | CA bundle; `SSL_CERT_FILE` set at import so `urllib` works in the frozen app | `app_bootstrap.configure_process` |
-| `duckstack-compiler` (a commit of `msetsma/DuckStack`) | The duckyScript compiler, the `dsvm_*` modules (§7) | `compile_service`, `syntax_check`, `ui_header_editor` |
+| `duckstack-compiler` (a commit of `msetsma/DuckStack`) | The duckyScript compiler, the `dsvm_*` modules (§7) | `compile_service`, `syntax_check`, `header_check`, `ui_header_editor` |
 | `pywin32` (`; sys_platform == "win32"`, Windows only) | `win32api.GetVolumeInformation` for the drive label; `win32file` for the eject (B76) | `hid_op` (imported only on `win32`, used by `get_duckypad_drive_windows`) and `win_volume` (`win32file`, same condition) |
 
 Two HTTP stacks are used, both wrapped by `http_fetch`: `urllib_get` (`urllib.request`, default for `check_update`) and `requests_get` (`requests`, default for `ds_stdlib.fetch_update`). Each caller takes a `fetch` parameter. `ds_stdlib` still imports `requests` itself, only to catch `RequestException` from an injected fetch.

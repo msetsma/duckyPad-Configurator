@@ -13,7 +13,7 @@ uv sync                                   # dev group included; pulls pywin32 on
 uv run python -m pytest -q -p no:cacheprovider
 ```
 
-pytest collects about 3,700 tests, about 290 of them `gui` and one `hardware`.
+pytest collects about 4,300 tests, about 295 of them `gui` and one `hardware`.
 
 Faster: the non-gui tests in parallel (pytest-xdist), then the gui tests one at a time. Do not run the gui tests with `-n`: while other workers run, their key-event tests (header editor, import, export) fail now and then, since the window does not get the keyboard focus.
 
