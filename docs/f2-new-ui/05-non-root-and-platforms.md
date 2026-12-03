@@ -34,7 +34,9 @@ The locked `hidapi` wheel's `hid` module uses the libusb backend, so the rule ne
 
 ## 5.3 Unmount fix (data safety)
 
-Today `hid_op.eject_drive` only logs a non-zero exit of the unmount command or a missing unmount tool, and `save_flow._reboot_device` then reboots the Pro. Without root, `umount -l` is likely to fail, so this would become a common case.
+Done in code as B174 ([device-protocol.md](../device-protocol.md) §6), not tested on a device: the drive is flushed first, and Save warns and does not reboot when neither the flush nor the unmount is confirmed. A failed unmount of a flushed drive does not stop the reboot, so a normal Linux user is not warned at every Save. The text below is the plan from before the fix.
+
+`hid_op.eject_drive` only logged a non-zero exit of the unmount command or a missing unmount tool, and `save_flow._reboot_device` then rebooted the Pro. Without root, `umount -l` is likely to fail, so this would become a common case.
 
 - A failed or missing unmount on macOS and Linux must stop the reboot and tell the user, as `EjectTimeoutError` does today.
 - Replace `umount -l` on Linux with an unmount a normal user may do.

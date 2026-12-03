@@ -18,7 +18,7 @@ from src_paths import app_modules
 APP_MODULES = app_modules()
 # Raise when modules are added; never lower it for a move.
 MIN_APP_MODULES = 57
-NOT_FILE_OPENERS = frozenset({'webbrowser'})
+NOT_FILE_OPENERS = frozenset({'os', 'webbrowser'})  # ``os.open`` returns a descriptor, which has no text mode
 
 
 def _open_mode(call: ast.Call) -> ast.expr | None:
