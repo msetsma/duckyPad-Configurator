@@ -8,7 +8,8 @@ ports per click.
 
 B6 (fixed in the data-loss pass): a Connect that loads no new tree puts the
 previous target back (``connect_state``). B9/B11 (step 5): a ``DeviceError``
-ends Connect with a dialog. B17 (step 2): every platform gets a failed-scan
+ends Connect with a dialog; so does an ``OSError``, e.g. of an unplugged
+duckyPad (B170). B17 (step 2): every platform gets a failed-scan
 dialog (``connect_prompts``). B65: a ``ProfileLoadError`` from the load ends
 it with a dialog and loads nothing. B142: with unsaved changes Connect asks
 first, before the scan.
@@ -44,6 +45,12 @@ _NOT_FOUND_TEXT = (
 )
 _STORAGE_TIMEOUT_TEXT = "duckyPad didn't show up in time!\n\nTry pressing the connect button again."
 _EMPTY_HID_TEXT = 'Empty HID response!\n\nTry a different USB Port\nOr a USB Hub'
+_CONNECT_FAILED_TITLE = 'Connect failed'
+_OS_ERROR_TEXT = (
+    'Connect stopped because of an error:\n\n{error}\n\nNo profiles were loaded.\n\n'
+    'The duckyPad may have been unplugged, or its drive or the folder is gone or cannot be read. '
+    'Check it, then press Connect and try again.'
+)
 _LOAD_FAILED_TITLE = 'Cannot load profiles'
 
 
@@ -172,7 +179,11 @@ def connect_button_click(state: Session, ports: ConnectPorts) -> None:
         connected = _connect_and_load(state, ports)
     except DeviceError as e:
         # B11
-        ports.dialogs.showerror('Connect failed', str(e))
+        ports.dialogs.showerror(_CONNECT_FAILED_TITLE, str(e))
+    except OSError as e:
+        # B170
+        console.exception('connect_button_click: %s', e)
+        ports.dialogs.showerror(_CONNECT_FAILED_TITLE, _OS_ERROR_TEXT.format(error=e))
     finally:
         if not connected:
             _restore_model(state, ports, model_before)
@@ -251,6 +262,8 @@ def _connect_and_load(state: Session, ports: ConnectPorts) -> bool:
     state.device.info_dict = user_selected_dp
     ports.grid.ui_reset()
 
+    if user_selected_dp['dp_model'] == DP_MODEL_OG_DUCKYPAD:
+        ports.deps.wait_for_start(user_selected_dp, ports.deps.progress)  # B158
     ports.deps.sync_rtc(user_selected_dp['hid_path'])
     ports.deps.sleep(0.1)
 

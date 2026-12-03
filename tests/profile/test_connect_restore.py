@@ -121,7 +121,7 @@ def test_b6_connect_without_new_tree_restores_previous_target(tmp_path: Path, na
     _assert_restored(glue, gui)
 
 
-def test_b6_exception_during_connect_restores_and_propagates(tmp_path: Path) -> None:
+def test_b6_os_error_during_connect_restores_with_a_dialog(tmp_path: Path) -> None:
     gui = FakeGui(scan=[PRO_INFO])
 
     def broken_rtc(hid_path: bytes) -> None:
@@ -129,8 +129,8 @@ def test_b6_exception_during_connect_restores_and_propagates(tmp_path: Path) -> 
         raise OSError('rtc failed')
 
     glue = _prepare(tmp_path, gui, sync_rtc=broken_rtc)
-    with pytest.raises(OSError, match='rtc failed'):
-        glue.connect_button_click()
+    glue.connect_button_click()
+    assert any(call.startswith('error:') and 'rtc failed' in call for call in gui.calls)
     _assert_restored(glue, gui)
 
 
@@ -138,8 +138,8 @@ def test_b6_tree_load_failure_keeps_previous_path(tmp_path: Path) -> None:
     """The drive vanished between mount and load: the old target stays, path included."""
     gui = FakeGui(scan=[PRO_INFO], drive=str(tmp_path / 'gone'))
     glue = _prepare(tmp_path, gui)
-    with pytest.raises(FileNotFoundError):
-        glue.connect_button_click()
+    glue.connect_button_click()
+    assert any(call.startswith('error:') and 'gone' in call for call in gui.calls)
     _assert_restored(glue, gui)
 
 

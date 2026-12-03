@@ -189,7 +189,7 @@ def test_silent_device_during_walk_returns_false(hid_bus: FakeHidBus, dp20: Fake
 
 def test_missing_nul_in_dir_name_raises(hid_bus: FakeHidBus, dp20: FakeFirmware, tmp_path: Path) -> None:
     dp20.walk = [[4, 1] + [0x41] * 62]
-    with pytest.raises(ValueError, match='not in list'):
+    with pytest.raises(DeviceReplyError, match='damaged reply'):
         _dump(tmp_path, tmp_path / 'b')
 
 

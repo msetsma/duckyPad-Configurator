@@ -13,7 +13,10 @@ finds most swapped cards, not an edit of other files.
 A 2020 answers the info query before it has read its card at start, and file
 commands then run in between (firmware 3.0.4: USB starts first in ``main``, the
 commands run in the USB interrupt). So a pad that was away, or has a new path,
-gets ``_START_S`` before any file command.
+gets ``_START_S`` before any file command. So does one whose info reply names
+profile 0 (B158): firmware 3.0.0 to 3.0.4 says 0 until it has loaded its first
+profile, and the app numbers profiles from 1. Not seen: the last moment of a
+start, after that number is set, when the firmware writes ``dpp_config.txt``.
 """
 
 import logging
@@ -38,7 +41,7 @@ from dpconfig.domain.domain_errors import (
 from dpconfig.domain.dp_constants import profile_info_dot_txt
 
 
-__all__ = ['FIND_PACING', 'find_connected_path']
+__all__ = ['FIND_PACING', 'find_connected_path', 'wait_for_start']
 
 _logger = logging.getLogger(__name__)
 
@@ -46,9 +49,11 @@ _logger = logging.getLogger(__name__)
 FIND_PACING = Pacing(retry_delay_s=0.5)
 # The serial ends at byte 10 of the info reply.
 _INFO_SIZE = 11
+_CURRENT_PROFILE_INDEX = 11
 # Not measured on a device.
 _START_S = 5.0
 _NOTHING_WRITTEN = 'Nothing was written to the SD card.'
+_LOOKING_STATUS = 'Looking for the duckyPad...'
 
 
 @dataclass(frozen=True)
@@ -57,6 +62,20 @@ class _Look:
 
     info: Mapping[str, Any] | None
     error: DeviceError | None = None
+
+
+def _may_be_starting(info: Mapping[str, Any]) -> bool:
+    """The 2020 has no current profile yet, or is on a profile number 0, which this app never writes."""
+    return list(info['hid_msg'][_CURRENT_PROFILE_INDEX : _CURRENT_PROFILE_INDEX + 1]) == [0]
+
+
+def wait_for_start(
+    info: Mapping[str, Any], progress: ProgressCallback | None = None, pacing: Pacing = FIND_PACING
+) -> None:
+    """Give a 2020 time to start when its info reply says that it may be starting (B158); sends nothing."""
+    if _may_be_starting(info):
+        report_progress(progress, _LOOKING_STATUS)
+        pacing.sleep(_START_S)
 
 
 def _unreachable(error: OSError) -> DeviceUnreachableError:
@@ -109,12 +128,12 @@ def _look(connected: Mapping[str, Any]) -> _Look:
 
 
 def _wait_for(connected: Mapping[str, Any], progress: ProgressCallback | None, pacing: Pacing) -> Mapping[str, Any]:
-    """The info reply of the wanted duckyPad, which has had time to start when it was away or has a new path."""
+    """The info reply of the wanted duckyPad, which has had time to start unless it was there, and started, at once."""
     deadline = pacing.clock() + pacing.busy_timeout_s
     look = _look(connected)
-    if look.info is not None and look.info['hid_path'] == connected['hid_path']:
+    if look.info is not None and look.info['hid_path'] == connected['hid_path'] and not _may_be_starting(look.info):
         return look.info
-    report_progress(progress, 'Looking for the duckyPad...')
+    report_progress(progress, _LOOKING_STATUS)
     while look.info is None and pacing.clock() < deadline:
         pacing.sleep(pacing.retry_delay_s)
         look = _look(connected)

@@ -175,8 +175,13 @@ def _dump_optional_file(sd_dir: str, sd_file_name: str, dump_dir_path: str, hid_
 
 
 def _decode_name(raw: Sequence[int]) -> str:
-    """A NUL-terminated name, one ``chr`` per byte (``ValueError`` without a NUL)."""
+    """A NUL-terminated name, one ``chr`` per byte; ``DeviceReplyError`` without a NUL (B170)."""
     raw_list = list(raw)
+    if 0 not in raw_list:
+        raise DeviceReplyError(
+            'duckyPad sent a damaged reply while the SD card was read.\n\n'
+            'No profiles were loaded. Check the cable, then press Connect and try again.'
+        )
     return ''.join(chr(c) for c in raw_list[: raw_list.index(0)])
 
 

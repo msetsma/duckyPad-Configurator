@@ -70,6 +70,28 @@ def test_windows_matches_removable_fat_label(
     assert win32.queried == ['D:\\', 'E:\\']
 
 
+class VolumeError(Exception):
+    """Stands for ``pywintypes.error``, which is no ``OSError``."""
+
+
+def test_windows_skips_a_drive_that_goes_away_or_is_not_ready(
+    parts: Callable[[list[Part]], None], monkeypatch: pytest.MonkeyPatch, platform: Callable[[str], None]
+) -> None:
+    """B170: it ended Connect without a dialog; the wait for the duckyPad's drive now goes on."""
+
+    def volume_information(path: str) -> tuple[str]:
+        if path == 'D:\\':
+            raise VolumeError(21, 'GetVolumeInformation', 'The device is not ready.')
+        return (LABELS[path],)
+
+    module = SimpleNamespace(GetVolumeInformation=volume_information, error=VolumeError)
+    monkeypatch.setattr(hid_op, 'win32api', module, raising=False)
+    parts(WIN_PARTS)
+    platform('win32')
+    assert hid_op.get_duckypad_drive('DP24_1A2B') == 'E:\\'
+    assert hid_op.get_duckypad_drive('USB STICK') is None
+
+
 def test_windows_single_removable_fat_drive(
     parts: Callable[[list[Part]], None], win32: FakeWin32Api, platform: Callable[[str], None]
 ) -> None:

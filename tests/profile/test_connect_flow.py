@@ -11,7 +11,7 @@ from app_state_support import make_session
 from connect_fakes import OLD_DISPLAY, FakeGui, make_connect_run
 from profile_support import TREES, make_dp_type, make_setting
 
-from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DuckyPadDevice
+from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
 from dpconfig.service_layer import connect_flow
 from dpconfig.service_layer.model_snapshot import take_snapshot
 from dpconfig.service_layer.session import Session
@@ -153,6 +153,18 @@ def test_connect_prints_like_before(tmp_path: Path, capsys: pytest.CaptureFixtur
     out = capsys.readouterr().out
     assert f'user selected: {PRO_INFO}\n' in out
     assert out.endswith(f'{state.device}\n')
+
+
+def test_connect_lets_only_a_dp20_start_first(tmp_path: Path) -> None:
+    """B158: before the RTC sync and the dump. A Pro is not asked to wait."""
+    dp20 = FakeGui(scan=[{**PRO_INFO, 'dp_model': DP_MODEL_OG_DUCKYPAD}])
+    make_connect_run(tmp_path, dp20, _state()).connect_button_click()
+    steps = [call for call in dp20.calls if call in {'wait_for_start', 'rtc', 'dump_sd'}]
+    assert steps == ['wait_for_start', 'rtc', 'dump_sd']
+    pro = FakeGui(scan=[PRO_INFO], drive=str(TREES / 'pro_typical'))
+    make_connect_run(tmp_path, pro, _state()).connect_button_click()
+    assert 'rtc' in pro.calls
+    assert 'wait_for_start' not in pro.calls
 
 
 def test_connect_modules_do_not_load_tk() -> None:

@@ -87,15 +87,22 @@ def _read_config(profile: dp_profile, path: str) -> profile_codec.ParsedConfig:
 
     B4: the lines not loaded go to ``unparsed_config_lines`` as (line
     number, text) for the load report; Save does not write them back.
+    A missing file is an empty one. B172: one that cannot be read is a ``ProfileLoadError``; as an
+    empty one the next Save would have written over it.
     Returns what was read; ``load_profile`` adds its keys.
     """
     profile.unparsed_config_lines = ()
     try:
         with open_text_reader(Path(path) / 'config.txt') as configfile:
             config_lines = [line.rstrip('\r\n') for line in configfile]
-    except (OSError, ValueError) as e:
+    except FileNotFoundError as e:
         logger.info('read_config: %s %s', path, e)
         return profile_codec.ParsedConfig()
+    except (OSError, ValueError) as e:
+        raise ProfileLoadError(
+            f'config.txt of a profile cannot be read:\n\n{path}\n{e}\n\n'
+            'Check the SD card or replace the file with the one from a backup, then try again.'
+        ) from e
     parsed = profile_codec.parse_config(config_lines)
     if parsed.error is not None:
         logger.info('read_config: %s %s', path, parsed.error)
@@ -224,11 +231,17 @@ def _build_profile_without_pfinfo_txt(root_dir_path: str) -> list[dp_profile]:
 def build_profile(root_dir_path: str) -> list[dp_profile]:
     """Every profile under ``root_dir_path``, in ``profile_info.txt`` order or, without it, legacy folder order.
 
-    Raises ``ProfileLoadError`` when ``profile_info.txt`` is a folder (B65).
+    Raises ``ProfileLoadError`` when ``profile_info.txt`` is a folder (B65) or cannot be decoded (B171).
     """
     profile_info_txt_path = str(Path(root_dir_path) / profile_info_dot_txt)
     if Path(profile_info_txt_path).is_file():
-        return _build_profile_with_pfinfo_txt(root_dir_path, profile_info_txt_path)
+        try:
+            return _build_profile_with_pfinfo_txt(root_dir_path, profile_info_txt_path)
+        except UnicodeDecodeError as e:
+            raise ProfileLoadError(
+                f'{profile_info_dot_txt} is damaged or in an unknown text encoding:\n\n{profile_info_txt_path}\n{e}\n\n'
+                'Replace it with the one from a backup, then try again.'
+            ) from e
     if Path(profile_info_txt_path).exists():
         raise ProfileLoadError(
             f'{profile_info_dot_txt} is a folder, not a file:\n\n{profile_info_txt_path}\n\n'

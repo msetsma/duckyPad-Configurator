@@ -35,7 +35,7 @@ from dpconfig.service_layer.update_label import LabelColors
 from dpconfig.service_layer.worker import JobRunner
 
 
-CONNECT_JOBS = {'scan', 'sync_rtc', 'sleep', 'dump_sd', 'load_tree'}
+CONNECT_JOBS = {'scan', 'wait_for_start', 'sync_rtc', 'sleep', 'dump_sd', 'load_tree'}
 SAVE_JOBS = {
     'linked_profiles',
     'linked_files',
@@ -144,6 +144,12 @@ def _dump_call(tmp_path: Path, work: Callable[..., bool]) -> Callable[[ProgressC
     return lambda progress: deps.dump_sd(b'path', 'dump', 'backup', progress)
 
 
+def _start_call(tmp_path: Path, work: Callable[..., bool]) -> Callable[[ProgressCallback | None], object]:
+    ports = make_connect_run(tmp_path, PumpGui(), make_session(), wait_for_start=work).ports
+    deps = offload_connect(ports, JobRunner()).deps
+    return lambda progress: deps.wait_for_start({}, progress)
+
+
 def _sync_call(tmp_path: Path, work: Callable[..., bool]) -> Callable[[ProgressCallback | None], object]:
     ports = make_save_run(tmp_path, RecordingGui(), make_session(), apply_sync=work).ports
     deps = offload_save(ports, JobRunner()).deps
@@ -151,7 +157,7 @@ def _sync_call(tmp_path: Path, work: Callable[..., bool]) -> Callable[[ProgressC
     return lambda progress: deps.apply_sync(plan, DuckyPadDevice(), progress)
 
 
-@pytest.mark.parametrize('make', [_dump_call, _sync_call])
+@pytest.mark.parametrize('make', [_dump_call, _start_call, _sync_call])
 def test_progress_of_the_worker_is_shown_on_the_main_thread(
     tmp_path: Path, make: Callable[[Path, Callable[..., bool]], Callable[[ProgressCallback | None], object]]
 ) -> None:
@@ -269,6 +275,7 @@ JOB_CALLS: dict[str, tuple[object, ...]] = {
     'load_tree': ('root',),
     'scan': (),
     'sync_rtc': (b'path',),
+    'wait_for_start': ({'hid_msg': []}, None),
     'sleep': (0.1,),
 }
 
