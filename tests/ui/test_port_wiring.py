@@ -58,6 +58,7 @@ FIELDS = {
         'fw_compatible',
         'grid',
         'grid_errors',
+        'has_unsaved_changes',
         'hid_dump_path',
         'hide_encoders',
         'listbox',

@@ -59,7 +59,7 @@ from handler_steps_busy import (
     step_busy_save,
     step_stdlib_wait,
 )
-from handler_steps_close import step_dp20_key_name, step_unsaved_close
+from handler_steps_close import step_dp20_key_name, step_unsaved_close, step_unsaved_connect
 from handler_steps_keys import (
     step_drag_key,
     step_expansion_drag,
@@ -580,6 +580,7 @@ STEPS: tuple[tuple[str, Step], ...] = (
     ('busy_queued_click', step_busy_queued_click),
     ('stdlib_wait', step_stdlib_wait),
     ('unsaved_close', step_unsaved_close),
+    ('unsaved_connect', step_unsaved_connect),
     ('dp20_key_name', step_dp20_key_name),
     ('repeat_func', step_repeat_func),
     ('backups', step_backups),

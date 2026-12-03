@@ -30,6 +30,7 @@ class FakeGui:
     platform: str = 'win32'
     yes_no: list[bool] = field(default_factory=list)
     ok_cancel: list[bool] = field(default_factory=list)
+    replace_answers: list[bool] = field(default_factory=list)
     folder: str = ''
     picked: int = 0
     fw_ok: bool = True
@@ -48,6 +49,10 @@ class FakeGui:
         del title
         self.asked.append(message)
         return self.ok_cancel.pop(0)
+
+    def askyesno_warning(self, title: str, message: str) -> bool:
+        self.calls.append(f'warning:{title}:{message}')
+        return self.replace_answers.pop(0)
 
     def showinfo(self, title: str | None = None, message: str | None = None) -> None:
         del title
@@ -143,6 +148,7 @@ def make_connect_run(tmp_path: Path, gui: FakeGui, state: Session, **deps: objec
         backup_path=str(tmp_path / 'backups'),
         open_mac_linux_instruction=gui.record('instructions'),
         load_tree=profile_store.load_tree,
+        has_unsaved_changes=state.has_unsaved_changes,
     )
     ports = ConnectPorts(dialogs=gui, status=gui, grid=gui, deps=replace(defaults, **deps), grid_errors=GRID_ERRORS)
     return ConnectRun(state=state, ports=ports)

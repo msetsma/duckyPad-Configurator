@@ -99,6 +99,7 @@ def _connect(g: dict[str, Any]) -> Checks:
         'backup_path': deps.backup_path == g['backup_path'],
         'open_mac_linux_instruction': deps.open_mac_linux_instruction is g['open_mac_linux_instruction'],
         'load_tree': deps.load_tree is sys.modules['dpconfig.adapters.profile_store'].load_tree,
+        'has_unsaved_changes': deps.has_unsaved_changes is g['has_unsaved_changes'],
         'grid_errors': ports.grid_errors == (tkinter.TclError, LookupError, TypeError, ValueError),
     }
 

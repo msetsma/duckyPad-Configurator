@@ -1,4 +1,4 @@
-"""Dialog text for Connect when the HID scan fails, without Tk.
+"""Connect's question about unsaved changes (B142) and its dialog text when the HID scan fails, without Tk.
 
 ``hid_common.scan_duckypads()`` returns ``None`` when a duckyPad interface was
 found but could not be opened or queried. The GUI asks the platform's question
@@ -6,7 +6,10 @@ from here and offers a local folder instead. Before step 2 (B17) Windows and
 any other non-mac, non-Linux platform showed nothing and Connect did nothing.
 """
 
-__all__ = ['scan_failed_asks_yes_no', 'scan_failed_text']
+__all__ = ['UNSAVED_TEXT', 'UNSAVED_TITLE', 'scan_failed_asks_yes_no', 'scan_failed_text']
+
+UNSAVED_TITLE = 'Unsaved changes'
+UNSAVED_TEXT = 'Some changes are not saved. Connecting replaces them.\n\nConnect without saving?'
 
 _MAC_TEXT = (
     'duckyPad detected, but I need additional permissions!\n\n'

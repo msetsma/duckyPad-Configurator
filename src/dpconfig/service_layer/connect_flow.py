@@ -10,7 +10,8 @@ B6 (fixed in the data-loss pass): a Connect that loads no new tree puts the
 previous target back (``connect_state``). B9/B11 (step 5): a ``DeviceError``
 ends Connect with a dialog. B17 (step 2): every platform gets a failed-scan
 dialog (``connect_prompts``). B65: a ``ProfileLoadError`` from the load ends
-it with a dialog and loads nothing.
+it with a dialog and loads nothing. B142: with unsaved changes Connect asks
+first, before the scan.
 """
 
 import copy
@@ -23,8 +24,7 @@ from dpconfig.domain.domain_errors import DeviceError, ProfileLoadError
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.service_layer import connect_prompts, connect_state
 from dpconfig.service_layer.load_notice import SkippedOnLoad
-from dpconfig.service_layer.model_snapshot import ModelSnapshot
-from dpconfig.service_layer.session import Session
+from dpconfig.service_layer.session import SavedModel, Session
 from dpconfig.service_layer.ui_ports import ConnectPorts, DeviceInfo
 
 
@@ -108,7 +108,7 @@ class _ModelBefore:
     profiles: list[dp_profile]
     user_header: list[str]
     skipped: SkippedOnLoad
-    saved: ModelSnapshot | None
+    saved: SavedModel
 
 
 def _capture_model(state: Session) -> _ModelBefore:
@@ -148,8 +148,23 @@ def _restore_connection(state: Session, ports: ConnectPorts, previous: connect_s
         ports.grid.hide_relf()
 
 
+def _may_replace_model(ports: ConnectPorts) -> bool:
+    """B142: ask when there are unsaved changes; also when the check fails, so Yes can always connect."""
+    try:
+        is_unsaved = ports.deps.has_unsaved_changes()
+    except ports.grid_errors as e:
+        console.exception('has_unsaved_changes: %s', e)
+        is_unsaved = True
+    return not is_unsaved or ports.dialogs.askyesno_warning(connect_prompts.UNSAVED_TITLE, connect_prompts.UNSAVED_TEXT)
+
+
 def connect_button_click(state: Session, ports: ConnectPorts) -> None:
-    """Scan, pick a duckyPad and load its tree; on any exit that loads nothing, restore the previous target."""
+    """Scan, pick a duckyPad and load its tree; on any exit that loads nothing, restore the previous target.
+
+    With unsaved changes it asks first; No changes nothing (B142).
+    """
+    if not _may_replace_model(ports):
+        return
     previous = connect_state.capture_connection(state.device, ports.status.get())
     model_before = _capture_model(state)
     connected = False

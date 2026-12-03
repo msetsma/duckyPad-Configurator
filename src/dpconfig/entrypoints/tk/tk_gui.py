@@ -252,6 +252,7 @@ def connect_ports() -> ConnectPorts:
             backup_path=backup_path,
             open_mac_linux_instruction=open_mac_linux_instruction,
             load_tree=profile_store.load_tree,
+            has_unsaved_changes=has_unsaved_changes,
         ),
         grid_errors=CONNECT_GRID_ERRORS,
     )
@@ -631,7 +632,7 @@ def app_callbacks(theme: Theme, version: str) -> ui_app.AppCallbacks:
 
 
 def has_unsaved_changes() -> bool:
-    """B40: store what the text boxes still hold, then compare the model with the last load or Save."""
+    """The close's and Connect's check (B40, B142): store what the text boxes still hold, then ask the session."""
     app, session = WINDOW.app, APP_STATE.session
     ui_pending_edits.store_box_edit(app.key_config.name_box, keyname_textbox_modified_event)
     ui_pending_edits.store_box_edit(app.script_editor.textbox, script_textbox_event)
