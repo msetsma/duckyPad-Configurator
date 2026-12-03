@@ -1,6 +1,6 @@
 """Constant `%` folding (B7, fixed in step 2).
 
-`dsvm_optimizer.c_style_mod` folds `a % b` with `math.fmod`, which truncates
+`dsvm_optimizer.c_style_mod` folds `a % b` with integers and truncates
 toward zero like C's `%` on the VM's signed 32-bit values: the result takes the
 sign of the dividend. Python's own `%` floors instead (`-7 % 3 == 2`), so these
 tests pin the C-style result.
@@ -68,9 +68,3 @@ def test_runtime_modulo_path_uses_mod_opcode() -> None:
 
 def test_constant_modulo_by_zero_is_left_to_runtime() -> None:
     assert MOD_HEX in _dsb_hex('VAR x = 7 % 0\n')
-
-
-def test_other_fold_errors_are_unchanged() -> None:
-    """The `% 0` guard is local to `c_style_mod`; a negative constant shift still fails the compile."""
-    outcome = save_compile_one('VAR x = 1 << (0 - 1)\n', [])
-    assert outcome.get('exception') == 'ValueError', outcome

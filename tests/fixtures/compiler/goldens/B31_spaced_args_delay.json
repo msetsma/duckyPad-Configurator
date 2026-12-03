@@ -1,19 +1,14 @@
 {
   "check_syntax": {
-    "error_comment": "Unknown command or invalid syntax",
-    "error_line": 1,
-    "error_line_str": "DELAY(10, +, 5)",
-    "is_success": false
+    "dsb_hex": "ff0200130f400b",
+    "dsb_size": 7,
+    "is_success": true
   },
-  "known_bugs": [
-    "B31"
-  ],
+  "known_bugs": [],
   "save": {
-    "error_comment": "Unknown command or invalid syntax",
-    "error_line": 1,
-    "error_line_str": "DELAY(10, +, 5)",
-    "gui_message": "Compile failed",
-    "is_success": false
+    "dsb_hex": "ff0200130f400b",
+    "dsb_size": 7,
+    "is_success": true
   },
   "script": "B31_spaced_args_delay.txt"
 }

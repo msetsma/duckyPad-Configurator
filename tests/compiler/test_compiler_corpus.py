@@ -28,14 +28,7 @@ GOLDENS_DIR = COMPILER_FIXTURES / 'goldens'
 HEADER_PATH = COMPILER_FIXTURES / 'user_header.txt'
 SCRIPT_NAMES = sorted(p.stem for p in SCRIPTS_DIR.glob('*.txt'))
 
-KNOWN_BUGS: dict[str, list[str]] = {
-    'B27_key_operand_mod_ff': ['B27'],
-    'B30_define_with_url': ['B30'],
-    'B31_spaced_args_delay': ['B31'],
-    'B31_double_space_args': ['B31'],
-    'B31_call_args_with_space': ['B31'],
-    '031_constant_folding': ['B24'],
-}
+KNOWN_BUGS: dict[str, list[str]] = {}
 
 
 def test_corpus_is_large_enough() -> None:
