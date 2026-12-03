@@ -8,6 +8,27 @@ from dpconfig.adapters import hid_transport
 from dpconfig.adapters.console_log import console
 
 
+__all__ = [
+    'DUCKYPAD_TO_PC_HID_BUF_SIZE',
+    'HID_RESPONSE_BUSY',
+    'HID_RESPONSE_EOF',
+    'HID_RESPONSE_ERROR',
+    'HID_RESPONSE_OK',
+    'PC_TO_DUCKYPAD_HID_BUF_SIZE',
+    'all_dp_pids',
+    'dp20_pid',
+    'dpp_pid',
+    'duckypad_sync_rtc',
+    'get_all_dp_info',
+    'get_duckypad_path',
+    'get_empty_pc_to_duckypad_buf',
+    'get_timestamp_and_utc_offset',
+    'hid_txrx',
+    'is_duckypad_pid',
+    'make_dp_info_dict',
+    'scan_duckypads',
+]
+
 _logger = logging.getLogger(__name__)
 
 dp20_pid = 0xd11c

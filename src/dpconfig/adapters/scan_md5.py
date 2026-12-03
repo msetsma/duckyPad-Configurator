@@ -4,6 +4,9 @@ import os
 from dpconfig.adapters.device_backup import is_device_backup_name
 
 
+__all__ = ['get_md5_dict', 'get_md5_str', 'list_all_files']
+
+
 def get_md5_str(filepath):
     with open(filepath, "rb") as f:
         return hashlib.file_digest(f, "md5").hexdigest()
