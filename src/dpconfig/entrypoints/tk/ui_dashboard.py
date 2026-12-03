@@ -18,16 +18,17 @@ check runs between them, through ``show_app_update``), and
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from tkinter import DISABLED, Button, Label, LabelFrame, Misc, StringVar
-from typing import Any
 
 from dpconfig.entrypoints.tk.ui_layout import resource_buttons
 from dpconfig.entrypoints.tk.ui_theme import Theme
 from dpconfig.entrypoints.tk.ui_widgets import place_at
 from dpconfig.service_layer.app_config import scale_px
 from dpconfig.service_layer.ui_text import edit_header_button_name
+from dpconfig.service_layer.update_label import UpdateLabel
 
 
 __all__ = [
+    'CLICK_CURSOR',
     'FW_UNKNOWN_TEXT',
     'Dashboard',
     'DashboardCallbacks',
@@ -40,6 +41,8 @@ __all__ = [
 ]
 
 FW_UNKNOWN_TEXT = 'Firmware: Unknown'
+CLICK_CURSOR = 'hand2'
+_CLICK = '<Button-1>'
 _BUTTON_HEIGHT = 25
 
 
@@ -97,17 +100,19 @@ class TkUpdateLabel:
 
     widget: Label
 
-    def config(self, **options: str) -> object:
-        """Set label options."""
-        return self.widget.config(**options)
+    def show(self, style: UpdateLabel, on_click: Callable[[], object] | None) -> None:
+        """Show the text and colours; a click calls ``on_click`` (``CLICK_CURSOR`` then), or nothing for None (B98)."""
+        cursor = '' if on_click is None else CLICK_CURSOR
+        self.widget.config(text=style.text, fg=style.fg, bg=style.bg, cursor=cursor)
+        if on_click is None:
+            self.widget.unbind(_CLICK)
+            return
 
-    def bind(self, sequence: str, func: Callable[[Any], object]) -> object:
-        """Call ``func`` on ``sequence``."""
-        return self.widget.bind(sequence, func)
+        def clicked(event: object) -> None:
+            del event
+            on_click()
 
-    def unbind(self, sequence: str) -> None:
-        """Drop the binding of ``sequence``."""
-        self.widget.unbind(sequence)
+        self.widget.bind(_CLICK, clicked)
 
 
 def _place_button(button: Button, x: int, width: int, scale: float) -> None:

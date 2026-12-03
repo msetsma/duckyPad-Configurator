@@ -25,8 +25,9 @@ from dpconfig.entrypoints.tk.ui_dashboard import (
     build_footer,
     build_resource_buttons,
 )
-from dpconfig.service_layer.ui_text import edit_header_button_name
 from dpconfig.entrypoints.tk.ui_theme import Theme
+from dpconfig.service_layer.ui_text import edit_header_button_name
+from dpconfig.service_layer.update_label import UpdateLabel
 
 
 pytestmark = pytest.mark.gui
@@ -216,12 +217,20 @@ def test_resource_buttons_in_table_order_with_their_commands(tk_root: tkinter.Tk
 
 
 def test_update_label_adapter(tk_root: tkinter.Tk) -> None:
-    label = tkinter.Label(tk_root)
+    """The hand cursor and the click go together, also back to a label without a click (B98)."""
+    label = tkinter.Label(tkinter.Toplevel(tk_root))  # the root is withdrawn and gets no pointer events
     view = TkUpdateLabel(label)
-    clicks: list[object] = []
-    view.config(text='Firmware: 3.0.0', fg='black')
-    view.bind('<Button-1>', clicks.append)
-    assert (str(label.cget('text')), str(label.cget('fg'))) == ('Firmware: 3.0.0', 'black')
-    assert label.bind('<Button-1>')
-    view.unbind('<Button-1>')
+    clicks: list[str] = []
+
+    def options() -> list[str]:
+        return [str(label.cget(name)) for name in ('text', 'fg', 'bg', 'cursor')]
+
+    view.show(UpdateLabel('Update!', 'black', 'orange', clickable=True), lambda: clicks.append('click'))
+    assert options() == ['Update!', 'black', 'orange', 'hand2']
+    label.pack()
+    tk_root.update()
+    label.event_generate('<Button-1>')
+    assert clicks == ['click']
+    view.show(UpdateLabel('Up to date', 'grey', 'white', clickable=False), None)
+    assert options() == ['Up to date', 'grey', 'white', '']
     assert not label.bind('<Button-1>')

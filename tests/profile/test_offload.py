@@ -31,7 +31,7 @@ from dpconfig.service_layer import file_sync, load_notice, save_flow, stale_key_
 from dpconfig.service_layer.drive_wait import MscWait, msc_drive_path
 from dpconfig.service_layer.offload import offload_connect, offload_drive_wait, offload_fw_gate, offload_save
 from dpconfig.service_layer.ui_ports import FwGatePorts
-from dpconfig.service_layer.update_label import LabelColors
+from dpconfig.service_layer.update_label import LabelColors, UpdateLabel
 from dpconfig.service_layer.worker import JobRunner
 
 
@@ -363,14 +363,8 @@ def test_drive_wait_looks_resets_and_sleeps_on_the_worker() -> None:
 class StubLabel:
     """An update label nobody draws."""
 
-    def config(self, **options: str) -> None:
-        del options
-
-    def bind(self, sequence: str, func: Callable[..., object]) -> None:
-        del sequence, func
-
-    def unbind(self, sequence: str) -> None:
-        del sequence
+    def show(self, style: UpdateLabel, on_click: Callable[[], object] | None) -> None:
+        del style, on_click
 
 
 def test_fw_gate_checks_for_updates_on_the_worker_and_pumps() -> None:

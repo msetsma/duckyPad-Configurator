@@ -10,9 +10,8 @@ from dataclasses import dataclass
 from dpconfig.adapters.check_update import UpdateStatus
 
 
-__all__ = ['CLICK_CURSOR', 'LabelColors', 'UpdateLabel', 'app_checking_label', 'app_update_label', 'fw_update_label']
+__all__ = ['LabelColors', 'UpdateLabel', 'app_checking_label', 'app_update_label', 'fw_update_label']
 
-CLICK_CURSOR = 'hand2'
 _UPDATE_AVAILABLE_FG = 'black'
 _UPDATE_AVAILABLE_BG = 'orange'
 
@@ -27,7 +26,7 @@ class LabelColors:
 
 @dataclass(frozen=True)
 class UpdateLabel:
-    """Text and colours of an update label; a clickable one also gets ``CLICK_CURSOR``."""
+    """Text and colours of an update label; a clickable one also offers the update page."""
 
     text: str
     fg: str

@@ -8,6 +8,7 @@ the GUI (``tk_gui.fw_gate_ports``) builds per call. The GUI keeps
 """
 
 from collections.abc import Callable
+from functools import partial
 
 from dpconfig.domain import fw_window
 from dpconfig.domain.fw_window import FwStatus
@@ -17,8 +18,6 @@ from dpconfig.service_layer.ui_ports import DeviceInfo, FwGatePorts, UpdateLabel
 
 __all__ = ['dpp_is_fw_compatible', 'fw_update_click', 'is_dp_fw_valid', 'print_fw_update_label', 'show_update_label']
 
-_CLICK = '<Button-1>'
-
 
 def fw_update_click(ports: FwGatePorts, dp_info_dict: DeviceInfo) -> None:
     """Open the firmware update page of the device's model (nothing for an unknown model)."""
@@ -27,16 +26,9 @@ def fw_update_click(ports: FwGatePorts, dp_info_dict: DeviceInfo) -> None:
         ports.open_url(url)
 
 
-def show_update_label(
-    label: UpdateLabelView, style: update_label.UpdateLabel, on_click: Callable[[object], object]
-) -> None:
-    """Show an update label; only a clickable one gets the hand cursor and the click binding."""
-    if style.clickable:
-        label.config(text=style.text, fg=style.fg, bg=style.bg, cursor=update_label.CLICK_CURSOR)
-        label.bind(_CLICK, on_click)
-    else:
-        label.config(text=style.text, fg=style.fg, bg=style.bg, cursor='')
-        label.unbind(_CLICK)
+def show_update_label(label: UpdateLabelView, style: update_label.UpdateLabel, on_click: Callable[[], object]) -> None:
+    """Show an update label; only a clickable one gets ``on_click``."""
+    label.show(style, on_click if style.clickable else None)
 
 
 def print_fw_update_label(ports: FwGatePorts, dp_info_dict: DeviceInfo) -> str:
@@ -44,12 +36,7 @@ def print_fw_update_label(ports: FwGatePorts, dp_info_dict: DeviceInfo) -> str:
     this_version = dp_info_dict['fw_version']
     fw_result = ports.fw_status(dp_info_dict)
     style = update_label.fw_update_label(fw_result, this_version, ports.label_colors)
-
-    def on_click(event: object) -> None:
-        del event
-        fw_update_click(ports, dp_info_dict)
-
-    show_update_label(ports.label, style, on_click)
+    show_update_label(ports.label, style, partial(fw_update_click, ports, dp_info_dict))
     return this_version
 
 
@@ -69,7 +56,7 @@ def is_dp_fw_valid(ports: FwGatePorts, dp_info_dict: DeviceInfo) -> FwStatus:
     elif status == FwStatus.TOO_HIGH and ports.dialogs.askokcancel(
         'Info', f'duckyPad firmware too new!\n\n{supported}\n\nSee how to update this app?'
     ):
-        ports.app_update_click(None)
+        ports.app_update_click()
     return status
 
 
