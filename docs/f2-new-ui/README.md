@@ -1,8 +1,8 @@
 # F2: new UI (Tauri v2 + React, Python core as a bundled process)
 
-Implementation plan for feature F2 ([tech-debt.md §5](../tech-debt.md)). It was agreed with the owner on 2026-12-03. The research behind it is summarised in [research.md](research.md).
+Implementation plan for feature F2 ([tech-debt.md §4](../tech-debt.md)). It was agreed with the owner on 2026-12-03. The research behind it is summarised in [research.md](research.md).
 
-**Status:** phase 2 is in review (PRs #107 to #110, not merged). No other phase has started.
+**Status:** phase 2 is done (PRs #107 to #110, merged). No other phase has started.
 
 ## 1. Decisions (owner, 2026-12-03)
 
@@ -49,7 +49,7 @@ Proposed UI libraries (to confirm in phase 1): React 19, Vite, Tailwind with sha
 |---|---|---|---|
 | 0 | [00-mockups.md](00-mockups.md) | The owner picks one new layout | none |
 | 1 | [01-spike-windows.md](01-spike-windows.md) | Throwaway proof on Windows; Tauri confirmed or replaced by Electron | none |
-| 2 | [02-shared-refactor.md](02-shared-refactor.md) | Toolkit-neutral code is out of `entrypoints/tk` | none (in review) |
+| 2 | [02-shared-refactor.md](02-shared-refactor.md) | Toolkit-neutral code is out of `entrypoints/tk` | none (done) |
 | 3 | [03-core-process.md](03-core-process.md) | The core runs as a process with a typed message contract | 1, 2 |
 | 4 | [04-new-ui-slices.md](04-new-ui-slices.md) | The new UI, built in slices beside Tk | 0, 3 |
 | 5 | [05-non-root-and-platforms.md](05-non-root-and-platforms.md) | No `sudo` on Linux and macOS; unmount fix; macOS and Linux checks | 1 (can start early) |

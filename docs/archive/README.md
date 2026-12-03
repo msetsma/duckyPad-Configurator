@@ -1,0 +1,11 @@
+# Archive
+
+History of finished work, moved out of the live docs on 2026-12-03 so that agents do not load it by default. Nothing here is current guidance: module names, line numbers and step notes describe the code at the time they were written. The live docs are indexed in [../README.md](../README.md). Read a file here only when a task needs that history; `git log -S "<text>"` also finds when something changed.
+
+| File | What it holds |
+|---|---|
+| [tech-debt-fixed.md](tech-debt-fixed.md) | Every fixed, closed or accepted bug row (B1..B174 except those still in [../tech-debt.md](../tech-debt.md)), the resolved structural debt, the old test-gap map and the finished refactor order (steps 1 to 8 and L) |
+| [step7-ui-split-plan.md](step7-ui-split-plan.md) | Step 7 (UI split) plan, slices 7.1 to 7.12, done |
+| [step-l-layered-layout-plan.md](step-l-layered-layout-plan.md) | Step L (layered `src/dpconfig/` package) plan, slices L0 to L6, done |
+| [step8-concurrency-plan.md](step8-concurrency-plan.md) | Step 8 (concurrency, B11 and B20) plan, slices 8.1 to 8.6, done; its §6 known limits are summarised in the B11 row of [../tech-debt.md](../tech-debt.md) |
+| `<doc>-history.md` | History paragraphs cut from one live doc: [architecture](architecture-history.md), [build-and-release](build-and-release-history.md), [data-model](data-model-history.md), [device-protocol](device-protocol-history.md), [duckyscript-compiler](duckyscript-compiler-history.md), [user-flows](user-flows-history.md), [docs README](README-history.md), [repo README](repo-readme-history.md), [tests README](tests-readme-history.md) |
