@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from dpconfig.adapters import sync_exec, sync_scan
-from dpconfig.domain.file_op import DpFileOp
+from dpconfig.domain.file_op import DpFileOp, FileAction
 from dpconfig.domain.sync_plan import STATE_SPS_NAME
 from dpconfig.service_layer import stale_key_files
 from sync.abort_cases import INFO, read_tree, write_tree
@@ -38,7 +38,7 @@ def _is_one_folder(device: Path, folder: str) -> bool:
     return other.is_dir() and other.samefile(device / folder)
 
 
-@pytest.mark.parametrize('folder', ['profile_N', 'profile_n'])
+@pytest.mark.parametrize('folder', ['profile_N', 'profile_n', 'PROFILE_N'])
 @pytest.mark.parametrize('release_old', [False, True], ids=['keep_old_keys', 'delete_old_keys'])
 def test_state_file_goes_before_the_first_change_in_the_folder(tmp_path: Path, folder: str, release_old: bool) -> None:
     """Stopped at every op, then saved again: the state file never outlives a write into its folder."""
@@ -57,6 +57,8 @@ def test_state_file_goes_before_the_first_change_in_the_folder(tmp_path: Path, f
         _device(device, folder)
         before = read_tree(device / folder)
         ops = plan()
+        copies = [Path(op.device_path).name for op in ops if op.action == FileAction.COPY_FILE]
+        assert copies[-1] == INFO  # B114: the folder is complete before it is listed.
         sync_exec.apply_ops_msc(ops[:index])
         now = read_tree(device / folder)
         if STATE_SPS_NAME in now:

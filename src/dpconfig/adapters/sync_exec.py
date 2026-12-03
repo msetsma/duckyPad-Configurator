@@ -220,6 +220,8 @@ def _holds_other_files(
     if _is_on_card(config_path, myh, failure):
         try:
             on_card = dp20_dumpsd.hid_dump_file(config_path, myh)
+        except DeviceUnreachableError:
+            raise
         except DeviceError as e:
             raise failure from e
         if config_path not in files or not files[config_path].read_bytes().startswith(on_card):

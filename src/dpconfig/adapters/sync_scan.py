@@ -164,7 +164,7 @@ def _unfinished_dirs(device_root: str, kept_dirs: Mapping[str, DirDiff]) -> froz
     return frozenset(
         name
         for name in kept_dirs
-        if name.startswith(_PROFILE_PREFIX)
+        if name.lower().startswith(_PROFILE_PREFIX)
         and (name not in listed or not (Path(device_root) / name / CONFIG_FILE_NAME).is_file())
     )
 

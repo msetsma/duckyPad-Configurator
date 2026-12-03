@@ -19,6 +19,7 @@ from sync.abort_cases import INFO, read_tree, write_tree
 
 from dpconfig.adapters import profile_store, shared, sync_exec
 from dpconfig.domain.device_model import DuckyPadDevice
+from dpconfig.domain.domain_errors import DeviceBackupError
 from dpconfig.domain.file_op import FileAction
 from dpconfig.domain.sync_plan import SyncPlan
 from dpconfig.service_layer import file_sync, save_errors
@@ -230,6 +231,26 @@ def test_file_the_user_put_there_after_the_stop_is_kept(tmp_path: Path, content:
     (target / 'profile_A/key3.txt').write_bytes(content)
     run.save_click()
     assert (target / 'profile_A/key3.txt').read_bytes() == content
+
+
+@pytest.mark.parametrize('put_back', [True, False])
+def test_cancelled_save_releases_nothing(tmp_path: Path, put_back: bool) -> None:
+    """The next Save looks at the target again: the user may have put the old file back meanwhile."""
+    run = _run(tmp_path, 'local_dir', [WITH_KEY, WITHOUT_KEY], apply_sync=_stopping([(3, 5)]))
+    run.save_click()
+
+    def no_copy(*args: object) -> None:
+        del args
+        raise DeviceBackupError('no copy')
+
+    run.with_deps(back_up_tree=no_copy).save_click()
+    assert _calls(run)[-1] == 'status:Save cancelled'
+    target = tmp_path / 'device'
+    if put_back:
+        write_tree(target, ORPHANS)
+    run.save_click()
+    assert _calls(run)[-1] == 'status:Done!'
+    assert read_tree(target) == (ON_CARD if put_back else WITHOUT_KEY)
 
 
 def test_old_file_that_equals_the_start_of_the_new_one_is_kept(tmp_path: Path) -> None:

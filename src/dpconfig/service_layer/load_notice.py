@@ -62,7 +62,7 @@ class SkippedOnLoad:
     (``synced``). Old key files the user chose to keep for a reassigned key
     (``stale_key_files``) are not asked about again until the next load
     (``keep``, ``kept``). After a sync that stopped, the next Save releases the
-    skipped files it surely began to write over (``sync_started``, ``release_written``, B148).
+    skipped files it surely began to write over (``sync_started``, ``written_over``, B148).
     """
 
     def __init__(self) -> None:
@@ -92,19 +92,19 @@ class SkippedOnLoad:
         """Record that the user answered No to deleting ``paths`` (old key files of a reassigned key)."""
         self._kept = self._kept | frozenset(paths)
 
-    def sync_started(self, plan: SyncPlan) -> None:
-        """Remember which skipped files ``plan`` writes over, in case its sync stops part way."""
-        self._writes = protected_writes(plan, self._report.protected_paths)
+    def written_over(self, root_path: str) -> frozenset[str]:
+        """The skipped files that a stopped sync of the target at ``root_path`` wrote over (B148).
 
-    def release_written(self, root_path: str) -> None:
-        """Stop protecting the files that a stopped sync of the target at ``root_path`` wrote over (B148).
-
-        Their old content is gone, so a Save may delete what it wrote. A file it may not have reached stays protected.
+        Their old content is gone, so a Save may delete what is there. A file that sync may not have reached is
+        not one of them. Changes nothing: a Save that is cancelled leaves it to the next one to look again.
         """
-        written = {write.path for write in self._writes if is_written_over(root_path, write)}
-        self._writes = ()
+        return frozenset(write.path for write in self._writes if is_written_over(root_path, write))
+
+    def sync_started(self, plan: SyncPlan, written: Collection[str]) -> None:
+        """Stop protecting ``written``, and remember which skipped files ``plan`` writes over, in case its sync stops."""
         kept = tuple(item for item in self._report.skipped if item.path not in written)
         self._report = replace(self._report, skipped=kept)
+        self._writes = protected_writes(plan, self._report.protected_paths)
 
     def synced(self, model_root: str, deleted: Collection[str] = (), renamed: Mapping[str, str] = _NO_RENAMES) -> None:
         """Record a finished sync from the model tree at ``model_root`` that also deleted ``deleted``.

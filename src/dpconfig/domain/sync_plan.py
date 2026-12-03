@@ -484,7 +484,7 @@ def get_remove_sps_ops(fops: Sequence[DpFileOp]) -> list[DpFileOp]:
     sps_delete_ops: set[DpFileOp] = set()
     for item in fops:
         parent = item.device_parent
-        if not PurePath(parent).name.strip().startswith(PROFILE_DIR_PREFIX):
+        if not PurePath(parent).name.strip().lower().startswith(PROFILE_DIR_PREFIX):
             continue
         sps_delete_ops.add(_new_op(FileAction.DELETE_FILE, item.local_dir, (parent, STATE_SPS_NAME)))
     return sorted(sps_delete_ops, key=lambda op: (op.local_dir, op.source_parent))

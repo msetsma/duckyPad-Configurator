@@ -17,7 +17,7 @@ the device's tree to app data, apply the sync, release the skipped files it
 wrote over, eject and reboot (MSC) or reboot and refresh the HID mirror
 (2020), show "Done!". B9: a ``DeviceError`` stops Save with no reboot; B56: so does
 a ``SyncDeleteError``. Step 8.4: an ``EjectTimeoutError`` ends it with a warning, no reboot and no "Done!".
-B152: every other error after the new backup says how to keep the edits and finish the Save (``save_errors``).
+B152: every other error that stops the sync says how to keep the edits and finish the Save (``save_errors``).
 """
 
 import shutil
@@ -386,8 +386,8 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str) -> 
     deps = ports.deps
     if not _ready_target(state, ports):
         return
-    state.skipped_on_load.release_written(state.root_path)
-    protected = state.skipped_on_load.report.protected_paths
+    written = state.skipped_on_load.written_over(state.root_path)
+    protected = state.skipped_on_load.report.protected_paths - written
     plan = deps.plan_sync(state.root_path, this_backup_path, protected)
     if not confirm_profile_deletes(state, ports, plan):
         ports.status.set('Save cancelled')
@@ -399,7 +399,7 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str) -> 
     if not back_up_device(state, ports, plan):
         return
     state.mark_sync_started()
-    state.skipped_on_load.sync_started(plan)
+    state.skipped_on_load.sync_started(plan, written)
     deps.apply_sync(plan, state.device, deps.progress)
     state.skipped_on_load.synced(this_backup_path, deleting, renamed_dirs(plan.ops))
     _reboot_device(state, ports, this_backup_path, protected)
