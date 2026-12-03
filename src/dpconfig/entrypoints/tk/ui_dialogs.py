@@ -12,7 +12,7 @@ not windows of their own. The wait for the Pro's USB drive is ``drive_wait``
 from collections.abc import Callable, Sequence
 from tkinter import Button, IntVar, Label, Listbox, Misc, Toplevel
 
-from dpconfig.entrypoints.tk.app_config import scale_px
+from dpconfig.service_layer.app_config import scale_px
 
 
 __all__ = ['pick_duckypad', 'pick_profiles_to_export']

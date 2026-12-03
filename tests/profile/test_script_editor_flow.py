@@ -19,7 +19,7 @@ from script_editor_fakes import make_script_editor_run
 
 from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
 from dpconfig.entrypoints.tk import script_editor_flow
-from dpconfig.entrypoints.tk.app_state import AppState, EditorState, Notices
+from dpconfig.service_layer.app_state import AppState, EditorState, Notices
 from dpconfig.service_layer.syntax_check import OK_TEXT
 from dpconfig.service_layer.ui_ports import ScriptEditorPorts
 

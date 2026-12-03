@@ -11,7 +11,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 
 from dpconfig.adapters.console_log import console
-from dpconfig.entrypoints.tk.app_state import AppState
+from dpconfig.service_layer.app_state import AppState
 
 
 __all__ = ['is_busy', 'run_exclusive', 'unless_busy']

@@ -17,6 +17,7 @@ from dataclasses import astuple
 import pytest
 from src_paths import module_path
 
+from dpconfig.domain import key_slots
 from dpconfig.domain.dp_constants import (
     EXP_BUTTON_START,
     MAX_EXPANSION_MODULE_COUNT,
@@ -243,7 +244,7 @@ def test_landscape_covers_every_grid_slot_once() -> None:
 
 
 def test_slot_order_ranges() -> None:
-    order = ui_layout.SLOT_ORDER
+    order = key_slots.SLOT_ORDER
     assert order.grid == range(20)
     assert order.rotary == range(20, 26)
     assert order.spare == range(26, 36)
@@ -252,7 +253,7 @@ def test_slot_order_ranges() -> None:
 
 
 def test_slot_order_agrees_with_shared() -> None:
-    order = ui_layout.SLOT_ORDER
+    order = key_slots.SLOT_ORDER
     assert order.grid.stop == MECH_OBSW_COUNT
     assert order.expansion.start == EXP_BUTTON_START
     assert order.total == MAX_KEY_COUNT
@@ -261,8 +262,8 @@ def test_slot_order_agrees_with_shared() -> None:
 
 
 def test_slot_order_raises_runtime_error_on_count_mismatch(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(ui_layout, 'MAX_KEY_COUNT', MAX_KEY_COUNT + 1)
-    slot_order = ui_layout.__dict__['_slot_order']
+    monkeypatch.setattr(key_slots, 'MAX_KEY_COUNT', MAX_KEY_COUNT + 1)
+    slot_order = key_slots.__dict__['_slot_order']
     with pytest.raises(RuntimeError, match='expected 69'):
         slot_order()
 
@@ -295,7 +296,7 @@ def test_slots_stay_in_their_frame_and_do_not_overlap(scale: float) -> None:
 
 def test_page_slots_split_the_expansion_slots() -> None:
     """B82: the slots of the one module that is shown."""
-    pages = [ui_layout.page_slots(page) for page in range(MAX_EXPANSION_MODULE_COUNT)]
+    pages = [key_slots.page_slots(page) for page in range(MAX_EXPANSION_MODULE_COUNT)]
     assert [(page.start, len(page)) for page in pages] == [(36, 8), (44, 8), (52, 8), (60, 8)]
 
 

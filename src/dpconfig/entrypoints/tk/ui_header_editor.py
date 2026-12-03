@@ -20,8 +20,8 @@ from dpconfig.adapters.ds_stdlib import stdlib_fetch_result
 from dpconfig.domain.dp_constants import USER_HEADER_SOURCE_TAG_NO_SPACE
 from dpconfig.domain.duck_objs import dp_global_settings
 from dpconfig.entrypoints.tk import web_links
-from dpconfig.entrypoints.tk.app_config import scale_px
-from dpconfig.entrypoints.tk.ui_text import edit_header_button_name
+from dpconfig.service_layer.app_config import scale_px
+from dpconfig.service_layer.ui_text import edit_header_button_name
 from dpconfig.entrypoints.tk.ui_theme import Theme
 from dpconfig.entrypoints.tk.ui_widgets import add_right_click_menu
 from dsvm_common import make_list_of_ds_line_obj_from_str_listing

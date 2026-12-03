@@ -18,10 +18,10 @@ from typing import cast
 
 from dpconfig.domain.duck_objs import dp_key
 from dpconfig.domain.script_text import is_blank_script
-from dpconfig.entrypoints.tk.app_state import AppState, has_selected_key
-from dpconfig.entrypoints.tk.ui_text import edit_header_button_name, script_text_for
 from dpconfig.service_layer import compile_service, syntax_check
+from dpconfig.service_layer.app_state import AppState, has_selected_key
 from dpconfig.service_layer.ui_ports import ScriptEditorPorts
+from dpconfig.service_layer.ui_text import edit_header_button_name, script_text_for
 
 
 __all__ = ['check_syntax', 'show_press_script', 'show_release_script', 'store_edit']

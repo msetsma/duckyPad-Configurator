@@ -7,7 +7,7 @@ import pytest
 
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings
-from dpconfig.entrypoints.tk.app_state import AppState
+from dpconfig.service_layer.app_state import AppState
 from dpconfig.entrypoints.tk.operation import is_busy, run_exclusive, unless_busy
 from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.session import Session

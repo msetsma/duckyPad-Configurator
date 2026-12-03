@@ -19,7 +19,6 @@ from dataclasses import dataclass, fields, replace
 from tkinter import FALSE, Label, Tk
 from typing import Any
 
-from dpconfig.entrypoints.tk.app_config import scale_px
 from dpconfig.entrypoints.tk.operation import unless_busy
 from dpconfig.entrypoints.tk.ui_dashboard import (
     Dashboard,
@@ -49,6 +48,7 @@ from dpconfig.entrypoints.tk.ui_profiles import (
 from dpconfig.entrypoints.tk.ui_script_editor import ScriptEditor, ScriptEditorCallbacks, build_script_editor
 from dpconfig.entrypoints.tk.ui_theme import Theme
 from dpconfig.entrypoints.tk.ui_widgets import scale_tk_fonts
+from dpconfig.service_layer.app_config import scale_px
 
 
 __all__ = [

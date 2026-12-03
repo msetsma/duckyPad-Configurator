@@ -9,7 +9,7 @@ from app_state_support import make_session
 from dpconfig.adapters import profile_store
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO
 from dpconfig.domain.duck_objs import dp_key, dp_profile
-from dpconfig.entrypoints.tk.ui_text import clean_key_name_2lines, key_button_text, script_text_for
+from dpconfig.service_layer.ui_text import clean_key_name_2lines, key_button_text, script_text_for
 from dpconfig.service_layer import compile_service
 from dpconfig.service_layer.session import Session
 

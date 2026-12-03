@@ -15,8 +15,8 @@ from enum import Enum
 from functools import partial
 from tkinter import DISABLED, NORMAL, Event, Label, Menu, Misc, TclError, Text, Widget, font
 
-from dpconfig.entrypoints.tk.app_config import scale_font_size
 from dpconfig.entrypoints.tk.ui_layout import Placement
+from dpconfig.entrypoints.tk.ui_theme import scale_font_size
 
 
 __all__ = [

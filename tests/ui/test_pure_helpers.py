@@ -20,8 +20,8 @@ from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCK
 from dpconfig.domain.dp_constants import KEY_NAME_MAX_CHAR_PER_LINE
 from dpconfig.domain.duck_objs import dp_key
 from dpconfig.domain.version_order import versiontuple
-from dpconfig.entrypoints.tk import app_config, ui_text, ui_theme
-from dpconfig.service_layer import update_label
+from dpconfig.entrypoints.tk import ui_theme
+from dpconfig.service_layer import app_config, ui_text, update_label
 
 
 def _legacy_clean_key_name_2lines(user_text: str) -> tuple[str, str]:
@@ -128,7 +128,7 @@ def test_scale_px_truncates_toward_zero() -> None:
 )
 def test_font_sizes_follow_the_scale_and_are_never_0(size: int, scale: float, expected: int) -> None:
     """B52: negative sizes are pixels; Tk reads 0 as "default size", so the smallest is 1."""
-    assert app_config.scale_font_size(size, scale) == expected
+    assert ui_theme.scale_font_size(size, scale) == expected
 
 
 @pytest.mark.parametrize(('scale', 'size'), [(0.75, 7), (1, 10), (1.5, 15), (2, 20)])

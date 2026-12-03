@@ -7,13 +7,13 @@ GUI state (``app_state.AppState``) and one ``ui_ports.KeyGridPorts``
 record; the GUI builds that record on every call
 (``tk_gui.key_grid_ports``) and tests pass fakes.
 
-Slots are numbered in ``ui_layout.SLOT_ORDER`` (0-19 onboard, 20-25 rotary
+Slots are numbered in ``key_slots.SLOT_ORDER`` (0-19 onboard, 20-25 rotary
 encoder, 26-35 spare, 36-67 expansion), the order of the GUI's
 ``key_button_list``. The flow changes the selected profile's ``keylist`` and its
 ``dp_key`` objects in place (``Session`` is the mutable session model, as in
 ``profile_list_flow``). B13 is fixed (step 7.11): on a duckyPad 2020 the
 onboard slots it does not have (Pro column 4) are taken out of the grid and a
-drag cannot drop on them; which slots show is ``ui_layout.visible_slots``.
+drag cannot drop on them; which slots show is ``key_slots.visible_slots``.
 """
 
 from collections.abc import Container, Iterable
@@ -26,12 +26,12 @@ from dpconfig.domain.dp_constants import (
     is_rotary_encoder_button,
 )
 from dpconfig.domain.duck_objs import dp_key, dp_profile
+from dpconfig.domain.key_slots import SLOT_ORDER, page_slots, visible_slots
 from dpconfig.domain.script_text import is_blank_script
-from dpconfig.entrypoints.tk.app_config import scale_px
-from dpconfig.entrypoints.tk.app_state import AppState, DragState, has_one_line_labels, has_selected_key
-from dpconfig.entrypoints.tk.ui_layout import SLOT_ORDER, page_slots, visible_slots
-from dpconfig.entrypoints.tk.ui_text import adapt_color, key_button_text, key_name_text, rgb_to_hex, script_text_for
+from dpconfig.service_layer.app_config import scale_px
+from dpconfig.service_layer.app_state import AppState, DragState, has_one_line_labels, has_selected_key
 from dpconfig.service_layer.ui_ports import KeyGridPorts, KeyNameLimit, ProfileLook, SlotBox
+from dpconfig.service_layer.ui_text import adapt_color, key_button_text, key_name_text, rgb_to_hex, script_text_for
 
 
 __all__ = [

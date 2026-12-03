@@ -22,7 +22,7 @@ from key_grid_fakes import DEFAULT, make_key_grid_run
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_key, dp_profile
 from dpconfig.entrypoints.tk import key_grid_flow
-from dpconfig.entrypoints.tk.app_state import AppState, DragState
+from dpconfig.service_layer.app_state import AppState, DragState
 from dpconfig.service_layer.ui_ports import ProfileLook, SlotBox
 
 

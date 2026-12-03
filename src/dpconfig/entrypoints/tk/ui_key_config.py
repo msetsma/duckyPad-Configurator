@@ -28,8 +28,8 @@ from tkinter import DISABLED, Button, Checkbutton, IntVar, Label, LabelFrame, Mi
 from typing import Any
 
 from dpconfig.domain.profile_codec import Rgb
-from dpconfig.entrypoints.tk.app_config import scale_px
 from dpconfig.entrypoints.tk.ui_profiles import Toggle
+from dpconfig.service_layer.app_config import scale_px
 
 
 __all__ = [

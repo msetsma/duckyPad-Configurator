@@ -7,11 +7,19 @@ background: on Windows and Linux Tk does not follow the system's dark mode (B41)
 
 from dataclasses import dataclass
 
-from dpconfig.entrypoints.tk.app_config import scale_font_size
+from dpconfig.service_layer.app_config import scale_px
 from dpconfig.service_layer.update_label import LabelColors
 
 
-__all__ = ['MONOSPACE_FONT_SIZE', 'Theme', 'default_button_color', 'is_dark_color', 'label_colors', 'monospace_font']
+__all__ = [
+    'MONOSPACE_FONT_SIZE',
+    'Theme',
+    'default_button_color',
+    'is_dark_color',
+    'label_colors',
+    'monospace_font',
+    'scale_font_size',
+]
 
 MONOSPACE_FONT_SIZE = 10
 _FALLBACK_MONOSPACE = 'Courier'
@@ -78,3 +86,9 @@ def monospace_font(platform: str, scale: float = 1) -> tuple[str, int]:
     else:
         family = _FALLBACK_MONOSPACE
     return (family, scale_font_size(MONOSPACE_FONT_SIZE, scale))
+
+
+def scale_font_size(size: int, scale: float) -> int:
+    """A Tk font size (points, or pixels when negative) at ``scale``, at least 1: Tk reads 0 as "default size"."""
+    scaled = max(1, scale_px(abs(size), scale))
+    return scaled if size >= 0 else -scaled

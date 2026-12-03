@@ -18,7 +18,7 @@ from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT_DP20, MAX_PROFILE_COU
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.profile_limit import max_profile_count
 from dpconfig.entrypoints.tk import profile_list_flow
-from dpconfig.entrypoints.tk.app_state import AppState
+from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer import file_sync, save_flow
 from dpconfig.service_layer.ui_ports import ProfileListPorts
 

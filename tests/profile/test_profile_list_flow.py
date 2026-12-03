@@ -20,7 +20,7 @@ from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT_PRO, MAX_PROFILE_NAME
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.profile_codec import Rgb
 from dpconfig.entrypoints.tk import profile_list_flow
-from dpconfig.entrypoints.tk.app_state import AppState, Notices
+from dpconfig.service_layer.app_state import AppState, Notices
 from dpconfig.service_layer.ui_ports import ProfileListPorts
 
 
