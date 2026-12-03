@@ -186,7 +186,7 @@ As built (8.6). Only status texts and the pointer change, never what is written:
 - **The close question appears during every job**, also during the scan, the firmware check, the drive wait and the wait for the startup fetch, when nothing is being written. Its text speaks of the duckyPad all the same.
 - **The cyclic collector stays off while a startup call hangs**, also when only the app update check does.
 - **Startup results wait for an operation to end.** During Connect, Save, Import or Export the app label keeps "Checking...". Only Save and Export take the fetched stdlib, at their start.
-- An app that ends during the cache write can leave a `dpds_stdlib*.tmp` file in `dpds_libs/`. No code reads or deletes it.
+- An app that ends during the cache write can leave a `dpds_stdlib_<time>.txt.<pid>.<thread id>.tmp` file in `dpds_libs/`. No code reads it. `ds_stdlib.fetch_update` (each start, and "Fetch Latest") deletes such a file once it is at least `STALE_TEMP_HOURS` = 24 h old, because another running instance may be writing a younger one. A failed delete is only logged.
 - A built-in stdlib copy that a version before 8.5 wrote keeps its time stamp. The download comes once that copy is 12 h old, as before (B111).
 - **After an eject timeout** the unmount command runs on, and the app does not watch it. Nothing stops a later Save or Connect from rebooting the duckyPad while it still flushes; the warning asks the user not to press them yet.
 - **The watch cursor does not cover every widget.** Text boxes, entries and links set their own cursor and keep it. Dialogs show their own.

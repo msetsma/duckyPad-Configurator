@@ -31,6 +31,21 @@ from dpconfig.domain.file_op import DpFileOp, FileAction
 if 'win32' in sys.platform:
     import win32api
 
+__all__ = [
+    'EJECT_TIMEOUT_S',
+    'do_hid_fileop',
+    'duckypad_hid_sw_reset',
+    'eject_drive',
+    'get_duckypad_drive',
+    'get_duckypad_drive_linux',
+    'get_duckypad_drive_mac',
+    'get_duckypad_drive_windows',
+    'hid_write_file',
+    'make_hid_file_path',
+    'scan_duckypads',
+    'split_file_to_chunks',
+]
+
 _logger = logging.getLogger(__name__)
 
 

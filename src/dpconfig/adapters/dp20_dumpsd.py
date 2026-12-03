@@ -45,6 +45,8 @@ from dpconfig.domain.profile_codec import parse_profile_order
 from dpconfig.domain.profile_names import trim_name
 
 
+__all__ = ['dump_sd', 'hid_dump_file', 'read_binary_file', 'save_to_file']
+
 _logger = logging.getLogger(__name__)
 
 SD_WALK_OP_TYPE_INDEX = 1
