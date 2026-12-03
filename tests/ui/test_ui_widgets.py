@@ -7,6 +7,8 @@ what its commands do. The clipboard is never touched: a ``Text`` subclass fakes 
 """
 
 import tkinter
+from collections.abc import Iterator
+from tkinter import font
 
 import pytest
 
@@ -16,6 +18,7 @@ from dpconfig.entrypoints.tk.ui_widgets import (
     add_right_click_menu,
     make_slot_label,
     place_at,
+    scale_tk_fonts,
     update_menu_states,
 )
 
@@ -54,6 +57,37 @@ def _entries(menu: tkinter.Menu) -> list[str]:
 
 def _states(menu: tkinter.Menu) -> dict[str, str]:
     return {label: str(menu.entrycget(label, 'state')) for label in MENU if label != SEPARATOR}
+
+
+def _font_sizes(root: tkinter.Tk) -> dict[str, int]:
+    names = [name for name in font.names(root) if name.startswith('Tk')]
+    return {name: int(font.nametofont(name, root=root).cget('size')) for name in names}
+
+
+@pytest.fixture
+def font_root(tk_root: tkinter.Tk) -> Iterator[tkinter.Tk]:
+    """The session root, given back with its own font sizes."""
+    sizes = _font_sizes(tk_root)
+    yield tk_root
+    for name, size in sizes.items():
+        font.nametofont(name, root=tk_root).configure(size=size)
+
+
+@pytest.mark.parametrize('scale', [0.75, 1, 1.5, 2])
+def test_tk_fonts_follow_the_scale(font_root: tkinter.Tk, scale: float) -> None:
+    """B52 (fixed): captions, buttons and lists kept Tk's size at every scale."""
+    before = _font_sizes(font_root)
+    scale_tk_fonts(font_root, scale)
+    assert {'TkDefaultFont', 'TkTextFont', 'TkFixedFont', 'TkMenuFont'} <= before.keys()
+    assert _font_sizes(font_root) == {name: int(size * scale) for name, size in before.items()}
+
+
+def test_tk_fonts_are_not_configured_at_scale_1(tk_root: tkinter.Tk, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows keeps fractional system font sizes (10.5 pt); Tk reports them as integers, so a write shrinks the text."""
+    configured: list[object] = []
+    monkeypatch.setattr(font.Font, 'configure', lambda _self, **options: configured.append(options))
+    scale_tk_fonts(tk_root, 1.0)
+    assert configured == []
 
 
 @pytest.fixture

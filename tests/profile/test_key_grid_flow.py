@@ -5,7 +5,7 @@ each function reads and draws and in which order across the frames (one shared
 log): the key-name limit before the slots are placed, the slot looks (colour,
 text, dimmed, the ``dim_unused is False`` quirk), a key click (the border, the
 On Press tab before the script is read, ``last_rgb``), Rotate, the drag's hit
-test and drop, the expansion pages (a pump after each parked slot), the
+test and drop, the expansion pages (one pump, at the end), the
 profile refresh, a profile pick and the reset (the name box disabled before
 it is cleared). ``handler_runner`` runs the same functions in the real GUI.
 """
@@ -477,15 +477,24 @@ def test_release_off_the_slots_clicks_the_source_again() -> None:
     assert state.drag == DragState()
 
 
-def test_show_page_parks_every_expansion_slot_then_places_the_page() -> None:
+@pytest.mark.parametrize(('page', 'slot'), [(0, 36), (1, 44), (2, 52), (3, 60)])
+def test_drag_finds_the_channel_of_the_shown_module(page: int, slot: int) -> None:
+    """B82 (fixed): a hidden channel keeps its last area, where the shown module's channel is now."""
+    boxes = [SlotBox(0, 0, 0, 0)] * EXPANSION_SLOT + [_box(0)] * (SLOT_COUNT - EXPANSION_SLOT)
+    state = _state(_profile(s0=_key()))
+    state.expansion_page = page
+    run = make_key_grid_run(boxes=boxes)
+    key_grid_flow.start_drag(state, run.ports, 0, 5, 5)
+    assert state.drag == DragState(source=0, destination=slot)
+
+
+def test_show_page_hides_every_expansion_slot_then_places_the_page() -> None:
     state = _state()
     state.expansion_page = 2
     run = make_key_grid_run()
     key_grid_flow.show_page(state, run.ports)
-    parked = [entry for slot in range(EXPANSION_SLOT, SLOT_COUNT) for entry in (f'grid.park({slot})', 'pump()')]
-    assert run.log[0] == "grid.show_module('Module 3')"
-    assert run.log[1 : 1 + len(parked)] == parked
-    rest = run.log[1 + len(parked) :]
+    assert run.log[:2] == ["grid.show_module('Module 3')", 'grid.hide_channels()']
+    rest = run.log[2:]
     assert rest[:6] == [
         'grid.place_channels(52)',
         'scripts.hide_scripts()',
@@ -495,6 +504,7 @@ def test_show_page_parks_every_expansion_slot_then_places_the_page() -> None:
         "profiles.show_names([' Main'])",
     ]
     assert rest[-1] == 'pump()'
+    assert run.log.count('pump()') == 1
 
 
 @pytest.mark.parametrize(

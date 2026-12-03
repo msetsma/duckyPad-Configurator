@@ -486,8 +486,8 @@ class KeyGridView(Protocol):
         """Show ``text`` as the expansion module's name."""
         ...
 
-    def park(self, slot: int) -> None:
-        """Move an expansion slot out of sight and give it the plain look."""
+    def hide_channels(self) -> None:
+        """Take every expansion slot out of its frame and give it the plain look."""
         ...
 
     def place_channels(self, first_slot: int) -> None:

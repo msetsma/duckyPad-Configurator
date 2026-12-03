@@ -75,8 +75,8 @@ class FakeGridView:
     def show_module(self, text: str) -> None:
         self.log.append(_call('grid.show_module', text))
 
-    def park(self, slot: int) -> None:
-        self.log.append(_call('grid.park', slot))
+    def hide_channels(self) -> None:
+        self.log.append('grid.hide_channels()')
 
     def place_channels(self, first_slot: int) -> None:
         self.log.append(_call('grid.place_channels', first_slot))

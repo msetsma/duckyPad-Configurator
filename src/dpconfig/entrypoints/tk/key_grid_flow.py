@@ -13,16 +13,13 @@ encoder, 26-35 spare, 36-67 expansion), the order of the GUI's
 ``dp_key`` objects in place (``Session`` is the mutable session model, as in
 ``profile_list_flow``). B13 is fixed (step 7.11): on a duckyPad 2020 the
 onboard slots it does not have (Pro column 4) are taken out of the grid and a
-drag cannot drop on them; which slots show is ``ui_layout.visible_slots``. The
-tagged bug B42 (in ``ui_layout``) stays.
+drag cannot drop on them; which slots show is ``ui_layout.visible_slots``.
 """
 
 from collections.abc import Container, Iterable
 from typing import cast
 
 from dpconfig.domain.dp_constants import (
-    CHANNELS_PER_EXPANSION_MODULE,
-    EXP_BUTTON_START,
     MAX_EXPANSION_MODULE_COUNT,
     MECH_OBSW_COUNT,
     is_expansion_button,
@@ -32,7 +29,7 @@ from dpconfig.domain.duck_objs import dp_key, dp_profile
 from dpconfig.domain.script_text import is_blank_script
 from dpconfig.entrypoints.tk.app_config import scale_px
 from dpconfig.entrypoints.tk.app_state import AppState, DragState, has_selected_key
-from dpconfig.entrypoints.tk.ui_layout import SLOT_ORDER, visible_slots
+from dpconfig.entrypoints.tk.ui_layout import SLOT_ORDER, page_slots, visible_slots
 from dpconfig.entrypoints.tk.ui_text import adapt_color, key_button_text, key_name_text, rgb_to_hex, script_text_for
 from dpconfig.service_layer.ui_ports import KeyGridPorts, KeyNameLimit, ProfileLook, SlotBox
 
@@ -75,8 +72,9 @@ def _is_narrow_slot(slot: int) -> bool:
 
 
 def _visible(state: AppState) -> frozenset[int]:
-    """The slots the grid shows for the target model (B13)."""
-    return visible_slots(state.session.device.device_type)
+    """The slots the grid shows for the target model (B13), with the shown expansion module's only (B82)."""
+    other_pages = frozenset(SLOT_ORDER.expansion) - frozenset(page_slots(state.expansion_page))
+    return visible_slots(state.session.device.device_type) - other_pages
 
 
 def _place_keys(state: AppState, ports: KeyGridPorts, *, landscape: bool) -> None:
@@ -273,16 +271,13 @@ def release_drag(state: AppState, ports: KeyGridPorts) -> None:
 
 
 def show_page(state: AppState, ports: KeyGridPorts) -> None:
-    """Show expansion module ``state.expansion_page``: park every expansion slot, place this page's 8, then refresh.
+    """Show expansion module ``state.expansion_page``: hide every expansion slot, place this page's 8, then refresh.
 
-    The UI is pumped after each parked slot and at the end, as before.
+    The UI is pumped once, at the end.
     """
     ports.grid.show_module(f'Module {state.expansion_page + 1}')
-    for slot in range(SLOT_ORDER.expansion.stop):
-        if is_expansion_button(slot):
-            ports.grid.park(slot)
-            ports.pump()
-    ports.grid.place_channels(EXP_BUTTON_START + state.expansion_page * CHANNELS_PER_EXPANSION_MODULE)
+    ports.grid.hide_channels()
+    ports.grid.place_channels(page_slots(state.expansion_page).start)
     ports.scripts.hide_scripts()
     ports.keys.clear_name()
     ports.keys.disable_name()

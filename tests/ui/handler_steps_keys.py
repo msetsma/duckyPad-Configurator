@@ -6,12 +6,14 @@ limit); ``handler_runner.STEPS`` runs them in the same order as before.
 
 import tkinter
 from types import SimpleNamespace
+from typing import Any
 
 from handler_support import Context, Observed, app_of, key_at, select_profile, set_text, state_of, ui_state
 
 
 __all__ = [
     'step_drag_key',
+    'step_expansion_drag',
     'step_expansion_paging',
     'step_key_add_remove',
     'step_key_edits',
@@ -194,6 +196,35 @@ def step_key_slot_events(ctx: Context) -> Observed:
     seen['moves'] = moves
     seen['drag_after'] = ui_state(g)['drag']
     return seen
+
+
+def _drag(g: Any, source: int, target: int) -> list[object]:
+    """Drag ``source`` onto the middle of ``target`` through the bindings; the drag and the key selected after it."""
+    app_of(g).root.update()
+    slots = app_of(g).key_grid.slots
+    x_root, y_root = _centre(slots[target])
+    slots[source].event_generate('<B1-Motion>', rootx=x_root, rooty=y_root)
+    drag = ui_state(g)['drag']
+    slots[source].event_generate('<ButtonRelease-1>', rootx=x_root, rooty=y_root)
+    return [drag, state_of(g).selected_key]
+
+
+def step_expansion_drag(ctx: Context) -> Observed:
+    """Key 5 dragged to the last channel of every expansion module and back (B82)."""
+    g = ctx.g
+    moves: list[object] = []
+    shown: list[list[int]] = []
+    slots = app_of(g).key_grid.slots
+    for first in (36, 44, 52, 60):
+        shown.append([slot for slot in range(36, 68) if slots[slot].winfo_ismapped()])
+        moves.extend((_drag(g, 5, first + 7), _drag(g, first + 7, 5)))
+        app_of(g).key_grid.expansion.plus_button.invoke()
+    return {
+        'moves': moves,
+        'shown': [[page[0], page[-1], len(page)] for page in shown],
+        'key5': key_at(g, 0, 5).name,
+        'page': state_of(g).expansion_page,
+    }
 
 
 def step_expansion_paging(ctx: Context) -> Observed:

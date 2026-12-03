@@ -243,6 +243,22 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'page_after_select': 0,
         'dialogs': [],
     },
+    'expansion_drag': {
+        'moves': [
+            [[5, 43], 43],
+            [[43, 5], 5],
+            [[5, 51], 51],
+            [[51, 5], 5],
+            [[5, 59], 59],
+            [[59, 5], 5],
+            [[5, 67], 67],
+            [[67, 5], 5],
+        ],
+        'shown': [[36, 43, 8], [44, 51, 8], [52, 59, 8], [60, 67, 8]],
+        'key5': 'Hello',
+        'page': 0,
+        'dialogs': [],
+    },
     'stdlib_fetch': {
         'stdlib_reloaded': True,
         'header_kept': True,

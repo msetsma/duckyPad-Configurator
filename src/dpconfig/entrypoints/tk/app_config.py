@@ -1,4 +1,4 @@
-"""Settings the GUI reads from the environment at startup, and the UI scale helper.
+"""Settings the GUI reads from the environment at startup, and the UI scale helpers.
 
 ``AppConfig.from_env`` converts the values exactly as the GUI always has
 (``float`` for the scale, ``int`` for the timeout), so a bad value raises the
@@ -16,6 +16,7 @@ __all__ = [
     'ENV_MSC_TIMEOUT',
     'ENV_UI_SCALE',
     'AppConfig',
+    'scale_font_size',
     'scale_px',
 ]
 
@@ -47,3 +48,9 @@ class AppConfig:
 def scale_px(size: float, scale: float) -> int:
     """``size`` times ``scale``, truncated toward zero by ``int()`` like the GUI's ``scaled_size``."""
     return int(size * scale)
+
+
+def scale_font_size(size: int, scale: float) -> int:
+    """A Tk font size (points, or pixels when negative) at ``scale``, at least 1: Tk reads 0 as "default size"."""
+    scaled = max(1, scale_px(abs(size), scale))
+    return scaled if size >= 0 else -scaled

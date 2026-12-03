@@ -646,7 +646,7 @@ def start_gui(version: str) -> ui_app.App:
     test runners.
     """
     # darkdetect.isDark() returns None when the OS has no dark mode.
-    theme = Theme.detect(is_dark=bool(darkdetect.isDark()), platform=sys.platform)
+    theme = Theme.detect(is_dark=bool(darkdetect.isDark()), platform=sys.platform, scale=UI_SCALE)
     prepare_app_data()
     startup_checks.load_stdlib(APP_STATE, ext_lib_path)
     spec = ui_app.WindowSpec(version=version, scale=UI_SCALE, theme=theme)

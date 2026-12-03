@@ -25,8 +25,7 @@ stand-ins for both the encoder and the expansion frame (``hide_encoders``,
 ``hide_expansion``), and ``TkKeyGridView.hide_keys`` takes the onboard slots it
 does not have out of the grid.
 
-B42 kept: the landscape keys and the expansion channels are not scaled (see
-``ui_layout``). The record holds the Rotate ``IntVar``, because a ``Variable`` that is garbage collected unsets its Tcl variable.
+Places, sizes and the key font follow the UI scale (B42, B52). The record holds the Rotate ``IntVar``, because a ``Variable`` that is garbage collected unsets its Tcl variable.
 """
 
 from collections.abc import Callable, Iterator, Sequence
@@ -34,7 +33,7 @@ from dataclasses import dataclass
 from tkinter import DISABLED, NORMAL, Button, Checkbutton, IntVar, Label, LabelFrame, Listbox, Misc, Variable
 from typing import Any
 
-from dpconfig.entrypoints.tk.app_config import scale_px
+from dpconfig.entrypoints.tk.app_config import scale_font_size, scale_px
 from dpconfig.entrypoints.tk.ui_dashboard import Dashboard
 from dpconfig.entrypoints.tk.ui_key_config import (
     KEY_NAME_LIMIT_DP20,
@@ -59,7 +58,6 @@ from dpconfig.service_layer.ui_ports import KeyNameLimit, ProfileLook, SlotBox
 
 
 __all__ = [
-    'KEY_SLOT_FONT',
     'Expansion',
     'KeyGrid',
     'KeyGridCallbacks',
@@ -78,20 +76,18 @@ __all__ = [
     'hide_encoders',
     'hide_expansion',
     'join_key_grid',
+    'key_slot_font',
     'make_key_slot',
     'show_encoders',
     'show_expansion',
 ]
 
-# B81
-KEY_SLOT_FONT = 'None 13'
+_KEY_FONT_SIZE = 13
 _NAME_LIMITS = {
     KeyNameLimit.PORTRAIT: KEY_NAME_LIMIT_PORTRAIT,
     KeyNameLimit.LANDSCAPE: KEY_NAME_LIMIT_LANDSCAPE,
     KeyNameLimit.DP20: KEY_NAME_LIMIT_DP20,
 }
-# B82
-_PARKED_AT = 999
 
 SlotHandlers = tuple[tuple[str, Callable[[Any], object]], ...]
 
@@ -149,7 +145,6 @@ class KeyGrid:
     portrait: tuple[Placement, ...]
     landscape: tuple[tuple[int, Placement], ...]
     channels: tuple[Placement, ...]
-    scale: float
 
 
 def check_slot_count(slots: Sequence[Label], section: range) -> None:
@@ -158,10 +153,18 @@ def check_slot_count(slots: Sequence[Label], section: range) -> None:
         raise SlotCountError(f'key_button_list has {len(slots)} slots, expected {section.stop}')
 
 
-def make_key_slot(parent: Misc, handlers: SlotHandlers, background: str) -> Label:
+def key_slot_font(scale: float) -> str:
+    """The key slots' font: size 13 at scale 1. No family is named, so Tk uses its fallback one.
+
+    That is the family the old spec ``None 13`` (the unknown family "None") ended at; it is not ``TkDefaultFont``'s.
+    """
+    return f'-size {scale_font_size(_KEY_FONT_SIZE, scale)}'
+
+
+def make_key_slot(parent: Misc, handlers: SlotHandlers, background: str, scale: float) -> Label:
     """An onboard or encoder slot: a slot label in the key look."""
     slot_label = make_slot_label(parent, handlers)
-    slot_label.config(borderwidth=1, background=background, font=KEY_SLOT_FONT)
+    slot_label.config(borderwidth=1, background=background, font=key_slot_font(scale))
     return slot_label
 
 
@@ -244,7 +247,7 @@ def _add_rotary_slots(encoders: LabelFrame, scale: float, handlers: SlotHandlers
     """The 6 encoder slots, each followed by its caption, as before."""
     slots: list[Label] = []
     for row in rotary_rows(scale):
-        rotary_slot = make_key_slot(encoders, handlers, background)
+        rotary_slot = make_key_slot(encoders, handlers, background, scale)
         place_at(rotary_slot, row.slot)
         slots.append(rotary_slot)
         place_at(Label(master=encoders, text=row.caption.text), row.caption.place)
@@ -257,7 +260,7 @@ def build_onboard(root: Misc, scale: float, theme: Theme, left: Misc, callbacks:
     frame, rotate = _build_switches_frame(root, scale, left, callbacks.rotate)
     handlers = _slot_handlers(callbacks)
     background = theme.default_button_color
-    slots = [make_key_slot(frame, handlers, background) for _ in SLOT_ORDER.grid]
+    slots = [make_key_slot(frame, handlers, background, scale) for _ in SLOT_ORDER.grid]
     check_slot_count(slots, SLOT_ORDER.grid)
     slots.extend(_add_rotary_slots(encoders, scale, handlers, background))
     check_slot_count(slots, SLOT_ORDER.rotary)
@@ -314,9 +317,8 @@ def join_key_grid(onboard: Onboard, hint: Label, expansion: Expansion) -> KeyGri
         expansion=expansion,
         slots=slots,
         portrait=portrait_placements(scale),
-        landscape=landscape_placements(scale),  # B42
-        channels=expansion_placements(scale),  # B42
-        scale=scale,
+        landscape=landscape_placements(scale),
+        channels=expansion_placements(scale),
     )
 
 
@@ -381,12 +383,11 @@ class TkKeyGridView:
         """The expansion module's name."""
         self.grid.expansion.module_label.config(text=text)
 
-    def park(self, slot: int) -> None:
-        """Out of sight (place_forget did not work for the old code), plain look."""
-        item = self.grid.slots[slot]
-        item.place(x=scale_px(_PARKED_AT, self.grid.scale), y=scale_px(_PARKED_AT, self.grid.scale))
-        item.config(relief='solid')
-        item.config(borderwidth=1)
+    def hide_channels(self) -> None:
+        """``place_forget`` on every expansion slot, plain look."""
+        for item in self.grid.expansion.slots:
+            item.place_forget()
+            item.config(relief='solid', borderwidth=1)
 
     def place_channels(self, first_slot: int) -> None:
         """Slots ``first_slot`` to ``first_slot + 7`` at channels 1 to 8."""
