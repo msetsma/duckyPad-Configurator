@@ -179,7 +179,7 @@ def eject_drive(vol_str: str) -> None:
         returncode, error_text = _run_eject(argv)
     except subprocess.TimeoutExpired as e:
         raise EjectTimeoutError(_EJECT_TIMEOUT_TEXT.format(seconds=EJECT_TIMEOUT_S, path=vol_str)) from e
-    if returncode != 0:
+    if returncode != 0:  # B174
         _logger.warning('eject failed (%s): %s', returncode, error_text)
 
 
