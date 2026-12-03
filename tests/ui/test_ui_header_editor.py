@@ -18,7 +18,6 @@ from dialog_driver import driving
 
 from dpconfig.adapters.ds_stdlib import stdlib_fetch_result
 from dpconfig.domain.duck_objs import dp_global_settings
-from dpconfig.entrypoints.tk import web_links
 from dpconfig.entrypoints.tk.ui_header_editor import (
     CHECK_DELAY_MS,
     HeaderEditor,
@@ -46,6 +45,7 @@ class Recorder:
     questions: list[tuple[str | None, str | None]] = field(default_factory=list)
     opened: list[str] = field(default_factory=list)
     rechecks: list[None] = field(default_factory=list)
+    docs: list[None] = field(default_factory=list)
     fetches: list[Callable[[stdlib_fetch_result], object]] = field(default_factory=list)
 
     def askyesno(self, title: str | None = None, message: str | None = None) -> bool:
@@ -59,6 +59,7 @@ class Recorder:
             open_folder=self.opened.append,
             fetch_stdlib=self.fetches.append,
             recheck_script=lambda: self.rechecks.append(None),
+            open_stdlib_docs=lambda: self.docs.append(None),
             theme=THEME,
             scale=1.0,
         )
@@ -276,12 +277,11 @@ def test_text_box_has_the_right_click_menu(tk_root: tkinter.Tk) -> None:
     }
 
 
-def test_stdlib_docs_button_opens_the_docs(tk_root: tkinter.Tk, monkeypatch: pytest.MonkeyPatch) -> None:
-    opened: list[None] = []
-    monkeypatch.setattr(web_links, 'open_stdlib_doc_url', lambda: opened.append(None))
+def test_stdlib_docs_button_opens_the_docs(tk_root: tkinter.Tk) -> None:
+    recorder = Recorder()
     settings = dp_global_settings(user_header_line_list=[], stdlib_line_list=[])
-    _run(tk_root, settings, Recorder(), lambda window: _button(window, 'StdLib Docs').invoke())
-    assert opened == [None]
+    _run(tk_root, settings, recorder, lambda window: _button(window, 'StdLib Docs').invoke())
+    assert recorder.docs == [None]
 
 
 def _fetch_latest(window: tkinter.Misc) -> tkinter.Button:

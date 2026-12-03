@@ -49,9 +49,8 @@ from dpconfig.adapters.shared import (
 )
 from dpconfig.domain import duck_objs
 from dpconfig.domain.device_model import DuckyPadDevice
+from dpconfig.entrypoints.common import app_bootstrap, backup_folder, web_links
 from dpconfig.entrypoints.tk import (
-    app_bootstrap,
-    backup_folder,
     ui_app,
     ui_dashboard,
     ui_dialogs,
@@ -67,14 +66,6 @@ from dpconfig.entrypoints.tk.status_print import ui_print
 from dpconfig.entrypoints.tk.ui_dashboard import TkStatusLine, TkUpdateLabel
 from dpconfig.entrypoints.tk.ui_key_grid import TkGridView
 from dpconfig.entrypoints.tk.ui_theme import Theme, is_dark_color
-from dpconfig.entrypoints.tk.web_links import (
-    RESOURCE_LINKS,
-    app_update_click,
-    open_dpp_page,
-    open_mac_linux_instruction,
-    open_url_safe,
-    script_instruction_click,
-)
 from dpconfig.service_layer import (
     connect_flow,
     drive_wait,
@@ -132,6 +123,9 @@ APP_STATE = AppState(
 
 WINDOW = ui_app.AppSlot()
 
+open_url_safe = partial(web_links.open_url_safe, show_root_notice=ui_dialogs.show_root_notice)
+open_mac_linux_instruction = partial(web_links.open_mac_linux_instruction, open_url_safe)
+
 WELCOME_LINES = (
     '\n\n--------------------------',
     '\n\nWelcome to duckyPad Configurator!\n',
@@ -151,6 +145,24 @@ def prepare_app_data() -> None:
 def ui_reset() -> None:
     """Before a load (Connect's ``ui_reset``): ``key_grid_flow.reset_ui``."""
     key_grid_flow.reset_ui(APP_STATE, key_grid_ports())
+
+
+def app_update_click(event: object) -> None:
+    """The update label's ``<Button-1>``: the latest Configurator release."""
+    del event
+    web_links.app_update_click(open_url_safe)
+
+
+def script_instruction_click(event: object) -> None:
+    """The script instruction label's ``<Button-1>``: the duckyScript documentation."""
+    del event
+    web_links.script_instruction_click(open_url_safe)
+
+
+def open_dpp_page(event: object) -> None:
+    """The key grid's duckyPad Pro label: the Pro's README."""
+    del event
+    web_links.open_dpp_page(open_url_safe)
 
 
 def msc_wait() -> drive_wait.MscWait:
@@ -439,6 +451,7 @@ def header_editor_deps() -> ui_header_editor.HeaderEditorDeps:
         open_folder=open_directory_in_file_browser,
         fetch_stdlib=partial(startup_checks.fetch_latest_stdlib, APP_STATE, ext_lib_path),
         recheck_script=partial(check_syntax, force=True),
+        open_stdlib_docs=partial(web_links.open_stdlib_doc_url, open_url_safe),
         theme=WINDOW.app.theme,
         scale=UI_SCALE,
     )
@@ -644,7 +657,7 @@ def app_callbacks(theme: Theme, version: str) -> ui_app.AppCallbacks:
         key_config=KEY_CONFIG_CALLBACKS,
         script_editor=SCRIPT_EDITOR_CALLBACKS,
         show_app_update=partial(show_app_update, colors=theme.label_colors, version=version),
-        resource_links=RESOURCE_LINKS,
+        resource_links={key: partial(link, open_url_safe) for key, link in web_links.RESOURCE_LINKS.items()},
         transfer=TRANSFER_CALLBACKS,
     )
     return ui_app.guard_callbacks(callbacks, partial(operation.is_busy, APP_STATE))

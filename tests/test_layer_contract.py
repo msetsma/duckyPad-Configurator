@@ -142,8 +142,11 @@ TK_MODULES = tuple(
         'ui_widgets',
     )
 )
-# ``web_links`` imports ``tkinter`` inside one function, for one dialog.
-LAZY_TK_MODULES = (f'{TK_LAYER}.web_links',)
+
+# F2 preparation slice 2: entrypoint code a second UI can share. It is under ``ENTRYPOINTS`` like
+# every entrypoint module; on top of that it imports no Tk, not even in a function, and no Tk UI module.
+COMMON_LAYER = 'dpconfig.entrypoints.common'
+COMMON = LayerContract(COMMON_LAYER, ('tkinter', 'darkdetect', TK_LAYER))
 
 
 def _is_under(name: str, prefix: str) -> bool:
@@ -253,14 +256,14 @@ def test_package_init_files_are_empty() -> None:
     inits = {
         module_name(path): path.read_text(encoding='utf-8') for path in app_modules() if path.name == '__init__.py'
     }
-    assert {PACKAGE, TK_LAYER} <= set(inits)
+    assert {PACKAGE, TK_LAYER, COMMON_LAYER} <= set(inits)
     assert [module for module, text in inits.items() if text.strip()] == []
 
 
 def tk_free_contracts(modules: Iterable[str]) -> list[LayerContract]:
-    """One contract per Tk-free module of ``TK_LAYER``: no Tk module, and no ``tkinter`` unless it is a lazy user."""
+    """One contract per Tk-free module of ``TK_LAYER``: no Tk module and no ``tkinter``."""
     return [
-        LayerContract(module, TK_MODULES if module in LAZY_TK_MODULES else ('tkinter', *TK_MODULES))
+        LayerContract(module, ('tkinter', *TK_MODULES))
         for module in modules
         if _is_under(module, TK_LAYER) and module not in {TK_LAYER, *TK_MODULES}
     ]
@@ -274,32 +277,46 @@ def test_tk_free_gui_modules_import_no_tk() -> None:
 
 
 def test_listed_tk_modules_are_the_tkinter_users() -> None:
-    """A renamed module, or one that no longer needs Tk, must leave the lists."""
+    """A renamed module, or one that no longer needs Tk, must leave the list; lazy imports count."""
     users = {
         module
         for module, path in _app_files(SRC, app_modules())
         if any(_is_under(name, 'tkinter') for _, name in imported_names(path.read_text(encoding='utf-8'), module))
     }
-    assert users == {*TK_MODULES, *LAZY_TK_MODULES}
+    assert users == set(TK_MODULES)
 
 
-def test_lazy_tk_modules_import_tkinter_only_inside_functions() -> None:
-    for module in LAZY_TK_MODULES:
-        tree = ast.parse(module_path(module).read_text(encoding='utf-8'))
-        top_level = [stmt for stmt in tree.body if not isinstance(stmt, ast.FunctionDef)]
-        source = ast.unparse(ast.Module(body=top_level, type_ignores=[]))
-        assert [name for _, name in imported_names(source, module) if _is_under(name, 'tkinter')] == []
+def test_common_modules_import_no_tk_and_no_tk_ui() -> None:
+    files = _app_files(SRC, app_modules())
+    assert f'{COMMON_LAYER}.web_links' in {module for module, _ in files}
+    assert violations(COMMON, files) == []
+
+
+def test_common_contract_flags_lazy_tkinter_and_the_tk_package(tmp_path: Path) -> None:
+    source = (
+        'import os\nimport webbrowser\nfrom dpconfig.service_layer import save_flow\nfrom . import web_links\n'
+        'from ..tk import ui_layout\nimport darkdetect\ndef f() -> None:\n    from tkinter import messagebox\n'
+    )
+    path = _write(tmp_path, 'dpconfig/entrypoints/common/some_wiring.py', source)
+    assert [(v.line, v.imported) for v in violations(COMMON, _app_files(tmp_path, [path]))] == [
+        (5, TK_LAYER),
+        (5, f'{TK_LAYER}.ui_layout'),
+        (6, 'darkdetect'),
+        (8, 'tkinter'),
+        (8, 'tkinter.messagebox'),
+    ]
 
 
 def test_tk_free_contracts_flag_tkinter_and_tk_modules(tmp_path: Path) -> None:
     source = 'from . import ui_text, ui_app\ndef f() -> None:\n    import tkinter\n'
-    paths = [_write(tmp_path, f'dpconfig/entrypoints/tk/{name}.py', source) for name in ('some_flow', 'web_links')]
+    paths = [_write(tmp_path, f'dpconfig/entrypoints/tk/{name}.py', source) for name in ('some_flow', 'status_print')]
     files = _app_files(tmp_path, paths)
     found = [v for contract in tk_free_contracts(m for m, _ in files) for v in violations(contract, files)]
     assert [(v.module, v.line, v.imported) for v in found] == [
         (f'{TK_LAYER}.some_flow', 1, f'{TK_LAYER}.ui_app'),
         (f'{TK_LAYER}.some_flow', 3, 'tkinter'),
-        (f'{TK_LAYER}.web_links', 1, f'{TK_LAYER}.ui_app'),
+        (f'{TK_LAYER}.status_print', 1, f'{TK_LAYER}.ui_app'),
+        (f'{TK_LAYER}.status_print', 3, 'tkinter'),
     ]
 
 

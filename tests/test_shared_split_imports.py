@@ -18,7 +18,7 @@ from src_paths import SRC, app_modules, module_name, module_path
 
 SHARED_IMPORTERS = frozenset({'tk_gui', 'profile_store', 'profile_transfer'})
 APP_BOOTSTRAP_IMPORTERS = frozenset({'tk_gui'})
-WEB_LINKS_IMPORTERS = frozenset({'tk_gui', 'ui_header_editor'})
+WEB_LINKS_IMPORTERS = frozenset({'tk_gui', 'ui_dialogs'})
 # Step L5b: the layer contract allows imports within a layer, so this pins that no GUI module imports the wiring back.
 TK_GUI_IMPORTERS = frozenset({'duckypad_config'})
 SIDE_EFFECT_FREE = (
@@ -43,7 +43,8 @@ def _importers(target: str) -> set[str]:
 
 
 def test_scan_names_modules_of_a_nested_layer() -> None:
-    assert imported_modules('from dpconfig.entrypoints.tk import ui_text, web_links') == {'ui_text', 'web_links'}
+    assert imported_modules('from dpconfig.entrypoints.tk import ui_layout, ui_theme') == {'ui_layout', 'ui_theme'}
+    assert imported_modules('from dpconfig.entrypoints.common import web_links') == {'web_links'}
     assert imported_modules('from dpconfig.service_layer.ui_text import rgb_to_hex') == {'ui_text'}
 
 

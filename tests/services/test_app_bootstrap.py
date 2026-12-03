@@ -5,7 +5,7 @@ import os
 import certifi
 import pytest
 
-from dpconfig.entrypoints.tk.app_bootstrap import configure_process
+from dpconfig.entrypoints.common.app_bootstrap import configure_process
 
 
 def test_configure_process_points_ssl_at_certifi_and_prints_nothing(
