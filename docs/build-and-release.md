@@ -114,7 +114,7 @@ Other fetch: DPDS stdlib from `raw.githubusercontent.com/duckyPad/DPDS-Standard-
 
 The compiler is the package `duckstack-compiler`, built from the root `pyproject.toml` of our fork `msetsma/DuckStack`. `pyproject.toml` and `src/requirements.txt` name a full commit (`https://github.com/msetsma/DuckStack/archive/<commit>.zip`), so pip users need no git. `uv.lock` also records the archive's hash. `tests/test_requirements.py` rejects a branch or tag URL.
 
-> **Note.** The pinned commit is on fork branch `release/2.0` (tag `compiler-v2.0.4`): fork `master` with every compiler fix, minus upstream `e3054d2` (the `_DT_*` reserved variables). Those names are new reserved memory-map slots, so move to a commit that has them only as a deliberate change with a firmware-compat check and the compiler goldens. It also has the unused upstream helpers `compile_duckyscript*`, which the copies once vendored here lacked.
+> **Note.** The pinned commit is on fork branch `release/2.0` (tag `compiler-v2.0.5`): fork `master` with every compiler fix, minus upstream `e3054d2` (the `_DT_*` reserved variables). Those names are new reserved memory-map slots, so move to a commit that has them only as a deliberate change with a firmware-compat check and the compiler goldens. It also has the unused upstream helpers `compile_duckyscript*`, which the copies once vendored here lacked.
 
 To change the compiler:
 

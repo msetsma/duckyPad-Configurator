@@ -2,7 +2,7 @@
 
 Current-code references name the module and symbol (for example `dsvm_preprocessor.run_all`); line numbers appear only for history and are at `e8d5d58`.
 
-> **Note.** The pinned commit is on fork branch `release/2.0` (tag `compiler-v2.0.4`): fork `master` with every compiler fix, minus upstream `e3054d2` (the `_DT_*` reserved variables). Those names are new reserved memory-map slots, so move to a commit that has them only as a deliberate change with a firmware-compat check and the compiler goldens.
+> **Note.** The pinned commit is on fork branch `release/2.0` (tag `compiler-v2.0.5`): fork `master` with every compiler fix, minus upstream `e3054d2` (the `_DT_*` reserved variables). Those names are new reserved memory-map slots, so move to a commit that has them only as a deliberate change with a firmware-compat check and the compiler goldens.
 
 The six `dsvm_*` modules are the package `duckstack-compiler`: `ds_compiler/` of our fork `msetsma/DuckStack`, pinned to a full commit. The fork carries our compiler fixes on top of upstream `duckyPad/DuckStack`; fix a compiler bug there, then move the pin ([build-and-release.md §7](build-and-release.md)). The files mark each fix with a `# B<N> fix` comment. Firmware semantics are not in this repo; where the meaning of an opcode depends on the VM, it is marked UNCERTAIN.
 
@@ -96,6 +96,8 @@ Because the live check does not prepend the `$_ALLOW_ABORT`/`$_DONT_REPEAT` line
 | `USE_STDLIB`, `USE_UH` | Line replaced by the preprocessed stdlib or user header (`dsvm_preprocessor.get_import_lineobjs`, spliced in `run_all` after the first `single_pass`). Later occurrences are dropped. If the import's preprocessed listing is empty (e.g. an all-comment header), the `USE_*` line is kept and fails as `Unknown symbol "USE_UH"` (verified by running the compiler). Without an import dict (header editor, CLI) the word is an ordinary name and also fails as an unknown symbol. |
 
 There is no line continuation.
+
+Whitespace: a line of only spaces, tabs or special whitespace (no-break space, form feed) is empty; in a STRING or STRINGLN block it is typed text (B164, compiler 2.0.5). A tab ends a command word like a space (B166, `dsvm_preprocessor.get_first_word`). Exceptions: after `STRING<tab>`, `STRINGLN<tab>` and the other commands whose argument is text, the text is rewritten like code (B167, open), and `ELSE<tab>IF` and `FUNCTION<tab>` fail (B168, open).
 
 ### 4.2 Expressions
 
