@@ -82,6 +82,14 @@ def test_tk_fonts_follow_the_scale(font_root: tkinter.Tk, scale: float) -> None:
     assert _font_sizes(font_root) == {name: int(size * scale) for name, size in before.items()}
 
 
+def test_tk_fonts_are_not_configured_at_scale_1(tk_root: tkinter.Tk, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows keeps fractional system font sizes (10.5 pt); Tk reports them as integers, so a write shrinks the text."""
+    configured: list[object] = []
+    monkeypatch.setattr(font.Font, 'configure', lambda _self, **options: configured.append(options))
+    scale_tk_fonts(tk_root, 1.0)
+    assert configured == []
+
+
 @pytest.fixture
 def text_box(tk_root: tkinter.Tk) -> FakeClipboardText:
     box = FakeClipboardText(tk_root, undo=True)

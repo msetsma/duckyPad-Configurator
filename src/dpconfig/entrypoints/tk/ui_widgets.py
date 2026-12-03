@@ -120,7 +120,11 @@ def scale_tk_fonts(root: Misc, scale: float) -> None:
     """Scale Tk's own named fonts (``TkDefaultFont``, ``TkFixedFont``, ...), so every plain widget's text follows (B52).
 
     Call it once per root, before a widget is made. The sizes are per Tcl interpreter.
+    At scale 1 nothing is written: Windows keeps fractional sizes (10.5 pt) that Tk reports as integers, so writing
+    one back would shrink the text.
     """
+    if scale == 1:
+        return
     for name in font.names(root):
         if name.startswith('Tk'):
             named = font.nametofont(name, root=root)
