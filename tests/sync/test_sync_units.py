@@ -100,6 +100,7 @@ def test_get_remove_sps_ops_selects_profile_parents_and_dedups() -> None:
     ]
     result = sync_plan.get_remove_sps_ops(ops)
     assert _sps_view(result) == [
+        ('rmf', 'Profile_C', '/dev/Profile_C', 'state_dpp.sps', None, None),  # B149: any case, as the load
         ('rmf', 'profileX', '/dev/profileX', 'state_dpp.sps', None, None),
         ('rmf', 'profile_A', '/dev/profile_A', 'state_dpp.sps', None, None),
         ('rmf', 'profile_N', '/dev/profile_N', 'state_dpp.sps', None, None),
