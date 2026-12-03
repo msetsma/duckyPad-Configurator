@@ -21,11 +21,18 @@ from app_state_support import make_session
 from save_fakes import GuiStub, RecordingGui, SaveRun, make_save_run
 
 from dpconfig.domain.device_model import DuckyPadDevice
-from dpconfig.domain.domain_errors import DeviceBackupError, DeviceError, EjectTimeoutError, HidRequestError, SaveError
+from dpconfig.domain.domain_errors import (
+    DeviceBackupError,
+    DeviceError,
+    EjectTimeoutError,
+    HidRequestError,
+    NotConnectedError,
+    SaveError,
+)
 from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT_PRO
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.sync_plan import SyncPlan
-from dpconfig.service_layer import save_flow
+from dpconfig.service_layer import save_errors, save_flow
 from dpconfig.service_layer.connect_state import NOT_CONNECTED_TEXT
 from dpconfig.service_layer.save_flow import SaveSteps
 from dpconfig.service_layer.session import Session
@@ -33,6 +40,7 @@ from dpconfig.service_layer.ui_ports import SavePorts
 
 
 REPO = Path(__file__).resolve().parents[2]
+NOT_CONNECTED = save_errors.save_failed_text(NotConnectedError(NOT_CONNECTED_TEXT))
 
 
 @dataclass(frozen=True)
@@ -204,7 +212,7 @@ def test_unexpected_sync_error_shows_its_text_and_logs_the_traceback(
     """Step 7.7: ``print`` plus ``traceback`` became ``console.exception``; the dialog is unchanged."""
     gui = RecordingGui()
     _run(tmp_path, gui, OSError('drive gone')).save_click()
-    assert gui.calls[-1] == 'info:drive gone'
+    assert gui.calls[-1] == f'info:{save_errors.save_failed_text(OSError("drive gone"))}'
     assert gui.titles[-1] == ('info', 'save_click')
     out = capsys.readouterr().out
     assert out.startswith('save_click: drive gone\nTraceback (most recent call last):\n')
@@ -215,7 +223,8 @@ def test_a_bad_hid_path_in_the_sync_shows_its_text(tmp_path: Path, capsys: pytes
     """B74 (fixed): a HID path the device cannot take is a domain error now; the dialog is the same."""
     gui = RecordingGui()
     _run(tmp_path, gui, HidRequestError('bytes must be in range(0, 256)')).save_click()
-    assert (gui.calls[-1], gui.titles[-1]) == ('info:bytes must be in range(0, 256)', ('info', 'save_click'))
+    assert gui.calls[-1].startswith('info:bytes must be in range(0, 256)\n\nYour edits are still in this window')
+    assert gui.titles[-1] == ('info', 'save_click')
     assert capsys.readouterr().out.startswith('save_click: bytes must be in range(0, 256)\nTraceback')
 
 
@@ -374,7 +383,7 @@ def test_b73_a_reboot_without_device_info_is_a_device_error(tmp_path: Path, conn
     state = _connected(connection)
     state.device.info_dict = None
     _empty_plan_run(tmp_path, gui, state).save_click()
-    assert gui.calls[-2:] == ['status:Save failed', f'error:{NOT_CONNECTED_TEXT}']
+    assert gui.calls[-2:] == ['status:Save failed', f'error:{NOT_CONNECTED}']
     assert 'reset' not in gui.calls
 
 
@@ -385,7 +394,7 @@ def test_b72_a_remount_without_device_info_is_a_device_error(tmp_path: Path) -> 
     run = _empty_plan_run(tmp_path, gui, state)
     state.root_path = str(tmp_path / 'gone')
     run.save_click()
-    assert gui.calls == ['status:Save failed', f'error:{NOT_CONNECTED_TEXT}']
+    assert gui.calls == ['status:Save failed', f'error:{NOT_CONNECTED}']
 
 
 def test_a_bug_in_the_sync_propagates(tmp_path: Path) -> None:

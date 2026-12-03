@@ -247,7 +247,7 @@ def test_save_handles_the_workers_errors_as_before(tmp_path: Path, name: str, er
     gui = YesGui()
     run = _local_save(tmp_path, gui, **{name: fail})
     run.save_click()
-    assert gui.calls[-1] == last
+    assert gui.calls[-1].splitlines()[0] == last
     assert (tmp_path / 'backups').exists() is (name not in {'linked_profiles', 'linked_files'})
     assert (tmp_path / 'card' / 'profile_New').exists() is False
     assert set(gui.on_main) == {True}

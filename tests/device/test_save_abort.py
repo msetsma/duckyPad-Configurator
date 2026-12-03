@@ -18,12 +18,13 @@ from sync.abort_cases import CASES, INFO, assert_whole_profiles, read_tree, writ
 from device.fake_hid import FakeHidBus, FakeSdCard
 from device.test_dump_resumed_walk import DUMP_SD, WalkingFirmware
 from dpconfig.adapters import dp20_dumpsd, sync_exec
-from dpconfig.domain.domain_errors import DeviceError, DeviceReplyError
+from dpconfig.domain.domain_errors import DeviceError, DeviceReplyError, DeviceUnreachableError, FolderTakenError
 from dpconfig.domain.file_op import DpFileOp, FileAction
 from dpconfig.domain.sync_plan import DirDiff, TreeScan, pair_renamed_dirs, plan_sync_ops
 from dpconfig.service_layer import file_sync
 
 
+READ_FILE = 11
 OPEN_WRITE = 14
 DELETE_FILE = 17
 CREATE_DIR = 18
@@ -248,7 +249,7 @@ def test_folder_with_anything_else_is_not_written(
     card = FakeSdCard({**OLD, **leftover})
     fw = SavingFirmware(card.files)
     hid_bus.add_device(b'dp20', fw)
-    with pytest.raises(DeviceReplyError, match=r'already has a folder /profile_New(?s:.*)another name'):
+    with pytest.raises(FolderTakenError, match='already has a folder /profile_New'):
         _save(write_tree(tmp_path / 'mirror', OLD), write_tree(tmp_path / 'backup', NEW))
     assert fw.sd.files == card.files
     assert hid_bus.transcript[-1] == 'close dp20'
@@ -323,6 +324,23 @@ def test_folder_that_is_live_under_another_spelling_is_not_reused(
     with pytest.raises(DeviceReplyError, match='while creating folder /profile_New'):
         sync_exec.apply_ops_hid(b'dp20', [create] if in_mirror else [create, delete])
     assert fw.sd.files == before
+
+
+def test_cable_pulled_while_the_folder_is_checked(hid_bus: FakeHidBus, tmp_path: Path) -> None:
+    """B152: the error names the lost connection, not the ``CREATE_DIR`` that started the check."""
+    fw = SavingFirmware({**OLD, 'profile_New/config.txt': b'z1 a\n'})
+    fw.sd.dirs.add('profile_New')
+    hid_bus.add_device(b'dp20', fw)
+    answer = fw.handle
+
+    def handle(packet: Sequence[int]) -> list[int] | None:
+        if packet[2] == READ_FILE:
+            raise OSError('read error')
+        return answer(packet)
+
+    vars(fw)['handle'] = handle
+    with pytest.raises(DeviceUnreachableError, match='read error'):
+        _save(write_tree(tmp_path / 'mirror', OLD), write_tree(tmp_path / 'backup', NEW))
 
 
 def test_unreadable_mirror_stops_the_save(hid_bus: FakeHidBus, tmp_path: Path) -> None:

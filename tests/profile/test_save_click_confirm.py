@@ -20,7 +20,7 @@ from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.domain_errors import DeviceReplyError, SyncDeleteError
 from dpconfig.domain.file_op import FileAction
 from dpconfig.domain.sync_plan import SyncPlan
-from dpconfig.service_layer import file_sync, load_notice, profile_delete_confirm, save_flow
+from dpconfig.service_layer import file_sync, load_notice, profile_delete_confirm, save_errors, save_flow
 from dpconfig.service_layer.profile_delete_confirm import ProfileChanges
 from dpconfig.service_layer.save_flow import SaveSteps
 from dpconfig.service_layer.session import Session
@@ -172,7 +172,8 @@ def test_device_error_stops_save_without_reboot_or_mirror(tmp_path: Path, connec
 
     glue = glue.with_deps(apply_sync=failing_sync)
     glue.save_click()
-    assert gui.calls == ['ask', BACKING_UP, 'sync', 'status:Save failed', 'error:duckyPad reported an error']
+    text = save_errors.save_failed_text(DeviceReplyError('duckyPad reported an error'))
+    assert gui.calls == ['ask', BACKING_UP, 'sync', 'status:Save failed', f'error:{text}']
     assert gui.titles[-1] == ('error', 'Save failed')
 
 
@@ -189,7 +190,8 @@ def test_failed_delete_stops_save_without_reboot(tmp_path: Path, connection: str
 
     glue = glue.with_deps(apply_sync=failing_sync)
     glue.save_click()
-    assert gui.calls == ['ask', BACKING_UP, 'sync', 'status:Save failed', 'error:Could not delete x']
+    text = save_errors.save_failed_text(SyncDeleteError('Could not delete x'))
+    assert gui.calls == ['ask', BACKING_UP, 'sync', 'status:Save failed', f'error:{text}']
     assert gui.titles[-1] == ('error', 'Save failed')
 
 

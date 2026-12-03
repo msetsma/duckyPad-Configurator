@@ -8,7 +8,7 @@ import pytest
 from device.conftest import UiRecorder
 from device.fake_hid import FakeFirmware, FakeHidBus, FakeSdCard
 from device.goldens import assert_golden, normalize_path_packets, split_transactions
-from dpconfig.domain.domain_errors import DeviceReplyError, DeviceTimeoutError, HidRequestError
+from dpconfig.domain.domain_errors import DeviceReplyError, DeviceTimeoutError, DeviceUnreachableError, HidRequestError
 from dpconfig.service_layer import file_sync
 
 
@@ -104,10 +104,24 @@ def test_sync_silent_device_raises_timeout(hid_bus: FakeHidBus, tmp_path: Path) 
     assert hid_bus.transcript[-2:] == ['read timeout', 'close dp20']
 
 
-def test_sync_open_failure_propagates(hid_bus: FakeHidBus, tmp_path: Path) -> None:
+def test_sync_open_failure_is_a_device_error(hid_bus: FakeHidBus, tmp_path: Path) -> None:
     _, device, backup = _setup(hid_bus, tmp_path)
-    with pytest.raises(OSError, match='open failed'):
+    with pytest.raises(DeviceUnreachableError, match=r'lost the connection to the duckyPad \(open failed\)'):
         file_sync.duckypad_file_sync_hid(b'unplugged', str(device), str(backup))
+
+
+def test_unplugged_device_is_a_device_error(hid_bus: FakeHidBus, tmp_path: Path) -> None:
+    """B152: hidapi raises a bare ``OSError('read error')`` when the cable is pulled during a Save."""
+    fw, device, backup = _setup(hid_bus, tmp_path)
+
+    def unplugged(packet: object) -> None:
+        del packet
+        raise OSError('read error')
+
+    vars(fw)['handle'] = unplugged
+    with pytest.raises(DeviceUnreachableError, match='read error'):
+        file_sync.duckypad_file_sync_hid(b'dp20', str(device), str(backup))
+    assert hid_bus.transcript[-1] == 'close dp20'
 
 
 def test_sync_path_too_long_closes_handle(hid_bus: FakeHidBus, tmp_path: Path) -> None:

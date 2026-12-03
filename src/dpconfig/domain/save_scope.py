@@ -44,15 +44,22 @@ class SaveScope:
         if _file_key(rel_path) in self.files:
             return True
         if is_protected(rel_path, self.protected):
-            return self._is_stale_key_file(top, rest)
+            return self._is_deleted_in_skipped_folder(top, rest)
         if top in self.folders and rest:
             return is_duckypad_file(rest) or rest == STATE_SPS_NAME
         return True
 
-    def _is_stale_key_file(self, top: str, rest: str) -> bool:
-        """True for a key file in a skipped folder the model has too: Save may ask to delete it (``stale_key_files``)."""
+    def _is_deleted_in_skipped_folder(self, top: str, rest: str) -> bool:
+        """True for what Save may delete in a skipped folder the model has too.
+
+        Key files, after a question (``stale_key_files``), and the state file (B149).
+        """
         is_model_folder = _file_key(top) in {_file_key(folder) for folder in self.folders}
-        return top in self.protected and is_model_folder and KEY_FILE.fullmatch(rest) is not None
+        return (
+            top in self.protected
+            and is_model_folder
+            and (rest == STATE_SPS_NAME or KEY_FILE.fullmatch(rest) is not None)
+        )
 
     def may_enter(self, rel_path: str) -> bool:
         """True when Save could touch files in the folder ``rel_path``; sub-folders of a kept one stay as they are."""

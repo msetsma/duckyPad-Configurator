@@ -23,7 +23,8 @@ import logging
 import os
 import shutil
 import tempfile
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import replace
 from functools import partial
 from itertools import islice
@@ -31,10 +32,17 @@ from pathlib import Path
 
 import hid
 
-from dpconfig.adapters import dp20_dumpsd, hid_op, hid_transport
+from dpconfig.adapters import dp20_dumpsd, hid_op, hid_transport, stopped_save
 from dpconfig.adapters.link_check import is_link
 from dpconfig.adapters.progress_report import ProgressCallback, report_progress
-from dpconfig.domain.domain_errors import DeviceError, DeviceReplyError, MirrorUpdateError, SyncDeleteError
+from dpconfig.domain.domain_errors import (
+    DeviceError,
+    DeviceReplyError,
+    DeviceUnreachableError,
+    FolderTakenError,
+    MirrorUpdateError,
+    SyncDeleteError,
+)
 from dpconfig.domain.dp_constants import MAX_KEY_COUNT
 from dpconfig.domain.file_op import DpFileOp, FileAction
 from dpconfig.domain.profile_names import name_key
@@ -49,7 +57,6 @@ logger = logging.getLogger(__name__)
 _FR_OK = 0
 _FR_NO_FILE = 4
 _FR_NO_PATH = 5
-_UNKNOWN_CONTENT = b'\x00 A Save stopped while it changed this file on the card.'
 _KEY_FILE_SUFFIXES = ('.txt', '.dsb', '-release.txt', '-release.dsb')
 
 
@@ -213,6 +220,8 @@ def _holds_other_files(
     if _is_on_card(config_path, myh, failure):
         try:
             on_card = dp20_dumpsd.hid_dump_file(config_path, myh)
+        except DeviceUnreachableError:
+            raise
         except DeviceError as e:
             raise failure from e
         if config_path not in files or not files[config_path].read_bytes().startswith(on_card):
@@ -251,12 +260,9 @@ def _reuse_folder(
         raise failure
     folder = hid_op.make_hid_file_path(item)
     if _holds_other_files(folder, _new_folder_files(folder, op_list), myh, failure):
-        raise DeviceReplyError(
+        raise FolderTakenError(
             f'The SD card already has a folder {folder} with other files in it, which were not loaded. '
-            'Save did not change that folder.\n\n'
-            'Your profiles are kept in the new backup. Press Connect to reload the device. '
-            'If this message comes back, give the profile another name, '
-            'or move that folder off the SD card.'
+            'Save did not change that folder.'
         ) from failure
     logger.info('%s is on the card already; writing the profile into it', folder)
     hid_op.do_hid_fileop(
@@ -266,8 +272,9 @@ def _reuse_folder(
 
 def _apply_op_hid(item: DpFileOp, op_list: Sequence[DpFileOp], myh: hid_transport.HidHandle) -> bool:
     """Send ``item``; True when its folder was on the card already, with files of a stopped Save (``_reuse_folder``)."""
+    target = Path(item.device_parent) / item.device_path
     try:
-        hid_op.do_hid_fileop(item, myh)
+        hid_op.do_hid_fileop(item, myh, partial(stopped_save.mark_opened, target))
     except DeviceReplyError as e:
         if item.action == FileAction.MKDIR:
             _reuse_folder(item, op_list, myh, e)
@@ -288,11 +295,11 @@ def _mark_unknown(item: DpFileOp) -> None:
     """
     target = Path(item.device_parent) / item.device_path
     if item.action == FileAction.COPY_FILE:
-        target.write_bytes(_UNKNOWN_CONTENT)
+        stopped_save.mark_unknown(target)
     elif item.action in {FileAction.DELETE_FILE, FileAction.RMDIR}:
         files = target.rglob('*') if target.is_dir() else [target]
         for path in [file for file in files if file.is_file()]:
-            path.write_bytes(_UNKNOWN_CONTENT)
+            stopped_save.mark_unknown(path)
 
 
 def _mirror_reused_folder(item: DpFileOp, op_list: Sequence[DpFileOp]) -> None:
@@ -308,7 +315,7 @@ def _mirror_reused_folder(item: DpFileOp, op_list: Sequence[DpFileOp]) -> None:
         folder.mkdir()
         for name in names:
             if name != CONFIG_FILE_NAME:
-                (folder / name).write_bytes(_UNKNOWN_CONTENT)
+                stopped_save.mark_unknown(folder / name)
         folder.rename(root / item.source_path)
 
 
@@ -319,7 +326,7 @@ def _update_mirror(item: DpFileOp, change: Callable[[], None]) -> None:
         path = Path(item.device_parent) / item.device_path
         raise MirrorUpdateError(
             f'Could not update the local copy of the SD card:\n{path}\n\n{e}\n\n'
-            'The Save stopped part way. The new backup holds all your profiles, and your edits are kept.\n\n'
+            'The Save stopped part way. '
             'Close any program that uses this file, check that the disk is not full, then press Save again.'
         ) from e
 
@@ -328,6 +335,29 @@ def _apply_op_and_mirror(item: DpFileOp, op_list: Sequence[DpFileOp], myh: hid_t
     _update_mirror(item, partial(_mark_unknown, item))
     is_reused = _apply_op_hid(item, op_list, myh)
     _update_mirror(item, partial(_mirror_reused_folder, item, op_list) if is_reused else partial(_apply_op_msc, item))
+
+
+@contextmanager
+def _unreachable() -> Iterator[None]:
+    try:
+        yield
+    except OSError as e:
+        raise DeviceUnreachableError(f'The computer lost the connection to the duckyPad ({e}).') from e
+
+
+class _SaveHandle:
+    """An open ``hid.device`` whose OS errors are ``DeviceUnreachableError``s: hidapi says only "read error" (B152)."""
+
+    def __init__(self, handle: hid_transport.HidHandle) -> None:
+        self._handle = handle
+
+    def write(self, buff: Sequence[int], /) -> int:
+        with _unreachable():
+            return self._handle.write(buff)
+
+    def read(self, max_length: int, timeout_ms: int = 0, /) -> list[int]:
+        with _unreachable():
+            return self._handle.read(max_length, timeout_ms)
 
 
 def apply_ops_hid(hid_path: bytes, op_list: Sequence[DpFileOp], progress: ProgressCallback | None = None) -> None:
@@ -344,11 +374,13 @@ def apply_ops_hid(hid_path: bytes, op_list: Sequence[DpFileOp], progress: Progre
     there, and report success.
     """
     myh = hid.device()
-    myh.open_path(hid_path)
+    with _unreachable():
+        myh.open_path(hid_path)
+    handle = _SaveHandle(myh)
     try:
         for item in op_list:
             logger.debug('%s', item)
             report_progress(progress, f'Saving: {item.source_path}')
-            _apply_op_and_mirror(item, op_list, myh)
+            _apply_op_and_mirror(item, op_list, handle)
     finally:
         myh.close()

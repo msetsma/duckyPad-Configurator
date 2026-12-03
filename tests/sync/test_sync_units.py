@@ -5,9 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from dpconfig.adapters import sync_scan
+from dpconfig.adapters import sync_exec, sync_scan
 from dpconfig.domain import sync_plan
 from dpconfig.domain.file_op import DpFileOp, FileAction
+from sync.abort_cases import read_tree, write_tree
 
 
 FILTER_TABLE = [
@@ -100,10 +101,21 @@ def test_get_remove_sps_ops_selects_profile_parents_and_dedups() -> None:
     ]
     result = sync_plan.get_remove_sps_ops(ops)
     assert _sps_view(result) == [
+        ('rmf', 'Profile_C', '/dev/Profile_C', 'state_dpp.sps', None, None),  # B149: any case, as the load
         ('rmf', 'profileX', '/dev/profileX', 'state_dpp.sps', None, None),
         ('rmf', 'profile_A', '/dev/profile_A', 'state_dpp.sps', None, None),
         ('rmf', 'profile_N', '/dev/profile_N', 'state_dpp.sps', None, None),
     ]
+
+
+@pytest.mark.parametrize('root', ['Profiles', 'profiles_backup', 'profile_A'])
+def test_state_file_of_a_root_named_like_a_profile_stays(tmp_path: Path, root: str) -> None:
+    """B149: a user-picked folder may be named 'Profiles'; its top level is no profile folder."""
+    device, backup = tmp_path / root, tmp_path / 'backup'
+    write_tree(device, {'profile_info.txt': b'1 A', 'state_dpp.sps': b'mine', 'profile_A/state_dpp.sps': b'old'})
+    write_tree(backup, {'profile_info.txt': b'1 A\n2 B', 'profile_A/key1.txt': b'a', 'profile_B/key1.txt': b'b'})
+    sync_exec.apply_ops_msc(sync_scan.get_file_sync_ops(str(device), str(backup)))
+    assert read_tree(device) == {**read_tree(backup), 'state_dpp.sps': b'mine'}
 
 
 def test_action_names() -> None:

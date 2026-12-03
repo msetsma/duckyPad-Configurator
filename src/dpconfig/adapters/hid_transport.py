@@ -19,6 +19,9 @@ Facts from the 2020 firmware source (dekuNukem/duckyPad,
 B9 (fixed in step 5): ``request`` raises ``DeviceReplyError`` for any status
 but OK. B11, device part (fixed in step 5): every read has a timeout and a
 silent device raises ``DeviceTimeoutError`` instead of blocking forever.
+
+B152: only Save's file commands use ``request``, and Save adds its own advice
+(``save_errors``); ``exchange`` also serves Connect, so its error carries Connect's.
 """
 
 import time
@@ -139,8 +142,8 @@ def exchange(dev: HidHandle, frame: Sequence[int], what: str, pacing: Pacing = D
     if len(reply) <= STATUS_INDEX:
         seconds = pacing.timeout_ms / _MS_PER_S
         raise DeviceTimeoutError(
-            f'duckyPad did not answer within {seconds:g} s while {what}.\n\n'
-            'Check the cable, then press Connect and try again.'
+            f'duckyPad did not answer within {seconds:g} s while {what}.',
+            'Check the cable, then press Connect and try again.',
         )
     return list(reply)
 
@@ -152,16 +155,12 @@ def request(dev: HidHandle, frame: Sequence[int], what: str, pacing: Pacing = DE
     while reply[STATUS_INDEX] == STATUS_BUSY:
         if pacing.clock() >= deadline:
             raise DeviceBusyError(
-                f'duckyPad stayed busy (a macro is running) while {what}.\n\n'
-                'Wait for the macro to finish, then press Connect and try again.'
+                f'duckyPad stayed busy (a macro is running) while {what}.',
+                'Wait for the macro to finish, then try again.',
             )
         pacing.sleep(pacing.retry_delay_s)
         reply = exchange(dev, frame, what, pacing)
     status = reply[STATUS_INDEX]
     if status != STATUS_OK:
-        raise DeviceReplyError(
-            f'duckyPad reported an error (status {status}) while {what}.\n\n'
-            'The device may be partly updated; your profiles are kept in the new backup.\n'
-            'Press Connect to reload the device before you save again.'
-        )
+        raise DeviceReplyError(f'duckyPad reported an error (status {status}) while {what}.')
     return reply

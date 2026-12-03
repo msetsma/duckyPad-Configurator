@@ -117,7 +117,7 @@ def test_changed_protected_file_is_overwritten_not_deleted_first(tmp_path: Path)
 
 
 def test_writes_into_a_protected_folder_keep_its_other_files(tmp_path: Path) -> None:
-    """A new profile named like an unlisted folder: its files are written, the folder's own files stay."""
+    """A new profile named like an unlisted folder: its files are written, the folder's own files stay but the state file (B149)."""
     device = {**BASE, 'profile_B/config.txt': b'z2 b\n', 'profile_B/key2.txt': b'old b', 'profile_B/state_dpp.sps': b''}
     backup = {
         'profile_info.txt': b'1 A\n2 B\n',
@@ -128,11 +128,12 @@ def test_writes_into_a_protected_folder_keep_its_other_files(tmp_path: Path) -> 
     }
     paths = _pair(tmp_path, device, backup)
     plan = _plan(paths, frozenset({'profile_B'}))
-    assert _deleted(plan) == set()
+    assert _deleted(plan) == {'profile_B/state_dpp.sps'}
     assert sorted((op['action'], op['local_dir'], op['source_path']) for op in plan) == [
         ('cpf', '', 'profile_info.txt'),
         ('cpf', 'profile_B', 'config.txt'),
         ('cpf', 'profile_B', 'key1.txt'),
+        ('rmf', 'profile_B', 'state_dpp.sps'),
     ]
 
 
