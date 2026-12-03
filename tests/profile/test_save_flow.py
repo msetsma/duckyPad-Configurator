@@ -10,6 +10,7 @@ boundary that replaced ``except Exception``.
 import subprocess
 import sys
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from app_state_support import make_session
 from save_fakes import GuiStub, RecordingGui, SaveRun, make_save_run
 
 from dpconfig.domain.device_model import DuckyPadDevice
-from dpconfig.domain.domain_errors import EjectTimeoutError, HidRequestError, SaveError
+from dpconfig.domain.domain_errors import DeviceBackupError, DeviceError, EjectTimeoutError, HidRequestError, SaveError
 from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT_PRO
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.sync_plan import SyncPlan
@@ -237,6 +238,46 @@ def _connected(connection: str) -> Session:
     return make_session(device=device)
 
 
+def _edited(state: Session) -> Session:
+    """``state`` with one change since its last load (B40)."""
+    state.mark_saved()
+    state.profiles.append(_named('New'))
+    assert state.has_unsaved_changes() is True
+    return state
+
+
+def test_b40_a_save_leaves_nothing_unsaved(tmp_path: Path) -> None:
+    state = _edited(make_session())
+    _empty_plan_run(tmp_path, RecordingGui(), state).save_click()
+    assert state.has_unsaved_changes() is False
+
+
+def _failing(error: Exception) -> Callable[..., None]:
+    def fail(*args: object) -> None:
+        del args
+        raise error
+
+    return fail
+
+
+@pytest.mark.parametrize('step', ['plan_sync', 'apply_sync', 'sw_reset', 'back_up_tree'])
+def test_b40_a_failed_save_stays_unsaved(tmp_path: Path, step: str) -> None:
+    error = DeviceBackupError('no') if step == 'back_up_tree' else DeviceError('no answer')
+    state = _edited(_connected('hidmsg'))
+    _empty_plan_run(tmp_path, RecordingGui(), state).with_deps(**{step: _failing(error)}).save_click()
+    assert state.has_unsaved_changes() is True
+
+
+def test_b40_a_refused_save_and_the_export_save_stay_unsaved(tmp_path: Path) -> None:
+    state = _edited(make_session())
+    run = make_save_run(tmp_path, GuiStub(), state)
+    assert save_flow.save_profile_to_temp_dir(state, run.ports, state.device) is True
+    assert state.has_unsaved_changes() is True
+    state.root_path = str(tmp_path / 'gone')
+    run.save_click()
+    assert state.has_unsaved_changes() is True
+
+
 def test_pro_save_syncs_with_progress_then_ejects_the_drive_and_reboots(tmp_path: Path) -> None:
     """The B4 tail: ``apply_sync`` gets the progress callback; eject gets the drive; reset gets the device info."""
     seen: list[tuple[str, object]] = []
@@ -264,9 +305,11 @@ def test_an_eject_timeout_warns_and_neither_reboots_nor_shows_done(tmp_path: Pat
     def eject(path: str) -> None:
         raise EjectTimeoutError(path)
 
-    _empty_plan_run(tmp_path, gui, _connected('usbmsc'), eject=eject).save_click()
+    state = _edited(_connected('usbmsc'))
+    _empty_plan_run(tmp_path, gui, state, eject=eject).save_click()
     assert gui.calls[-4:] == ['sync', 'status:Ejecting...', 'status:Saved, but not ejected', 'warning']
     assert gui.titles[-1] == ('warning', save_flow.EJECT_TIMEOUT_TITLE)
+    assert state.has_unsaved_changes() is False
 
 
 def test_2020_save_reboots_then_refreshes_the_hid_mirror(tmp_path: Path) -> None:

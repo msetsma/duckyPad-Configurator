@@ -122,6 +122,7 @@ FIELDS = {
     'profile_list_ports': [
         'ask_color',
         'ask_string',
+        'ask_yesno_warning',
         'clear_keys',
         'dialogs',
         'parent',

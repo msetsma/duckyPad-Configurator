@@ -157,12 +157,13 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'down_selected': 2,
         'remove': ['Coding', 'New', 'Media', 'Gaming'],
         'remove_selected': 2,
+        'remove_declined': ['Coding', 'New', 'Media', 'Gaming'],
         'remove_new': _PRO,
         'rename_case_clash': _PRO,
         'rename_dot_clash': _PRO,
         'rename_own_case': ['cODING', 'Media', 'Gaming'],
         'rename_restored': _PRO,
-        'dialogs': ['askstring'] * 7,
+        'dialogs': [*['askstring'] * 3, *['askyesno'] * 3, *['askstring'] * 4],
     },
     'profile_settings': {
         'bg_color': [1, 2, 3],
@@ -303,7 +304,7 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'card_has_main': True,
         'card_has_copy2': True,
         'skipped_kept': True,
-        'dialogs': ['askyesno'],
+        'dialogs': ['askyesno', 'askyesno'],
         'dialog_options': [{'icon': 'warning', 'default': 'no'}],
     },
     'save_confirmed_delete': {
@@ -406,6 +407,25 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'zips': 1,
         'free': True,
         'dialogs': ['askyesno'],
+    },
+    'unsaved_close': {
+        'asked_after_looking': [],
+        'name_stored': 'Typed',
+        'script_stored': True,
+        'header_stored': 'VAR typed = 1',
+        'questions': [
+            *[['Unsaved changes', 'Some changes are not saved.\n\nClose without saving?', 'no']] * 3,
+            [None, None, None],  # the export's "See the Files?", with positional arguments
+            ['Unsaved changes', 'Some changes are not saved.\n\nClose without saving?', 'no'],
+        ],
+        'closed': [False, True, True, False, False, True, False],
+        'dialogs': ['askyesno'] * 6,
+    },
+    'dp20_key_name': {
+        'box': 'One',
+        'after_click': ['One', 'ProLineTwo'],
+        'after_edit': ['New', 'ProLineTwo'],
+        'dialogs': [],
     },
     'repeat_func': {
         'applied': [None, None],

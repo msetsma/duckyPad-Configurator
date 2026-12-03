@@ -15,6 +15,7 @@ def step_profile_list_edits(ctx: Context) -> Observed:
     select_profile(g, 0)
     seen: Observed = {}
     ctx.dialogs.answer('askstring', 'New', 'Dup', 'Ren', 'MEDIA', 'gaming.', 'cODING', 'Coding')
+    ctx.dialogs.answer('askyesno', True, False, True)
     for label, button in (
         ('add', 'add'),
         ('dupe', 'duplicate'),
@@ -27,6 +28,8 @@ def step_profile_list_edits(ctx: Context) -> Observed:
         seen[label] = profile_names(g)
         seen[label + '_selected'] = selected_profile(g)
     select_profile(g, 1)
+    app_of(g).profiles.buttons.remove.invoke()
+    seen['remove_declined'] = profile_names(g)
     app_of(g).profiles.buttons.remove.invoke()
     seen['remove_new'] = profile_names(g)
     select_profile(g, 0)

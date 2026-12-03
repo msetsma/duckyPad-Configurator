@@ -59,6 +59,7 @@ from handler_steps_busy import (
     step_busy_save,
     step_stdlib_wait,
 )
+from handler_steps_close import step_dp20_key_name, step_unsaved_close
 from handler_steps_keys import (
     step_drag_key,
     step_expansion_drag,
@@ -442,8 +443,8 @@ def step_save_local(ctx: Context) -> Observed:
 def step_save_declined_delete(ctx: Context) -> Observed:
     """Remove the new profile, Save, answer No to the delete question: the card keeps it."""
     select_profile(ctx.g, 1)
+    ctx.dialogs.answer('askyesno', True, False)
     app_of(ctx.g).profiles.buttons.remove.invoke()
-    ctx.dialogs.answer('askyesno', False)
     first = len(ctx.dialogs.calls)
     _save(ctx)
     options = [
@@ -578,6 +579,8 @@ STEPS: tuple[tuple[str, Step], ...] = (
     ('busy_pick', step_busy_pick),
     ('busy_queued_click', step_busy_queued_click),
     ('stdlib_wait', step_stdlib_wait),
+    ('unsaved_close', step_unsaved_close),
+    ('dp20_key_name', step_dp20_key_name),
     ('repeat_func', step_repeat_func),
     ('backups', step_backups),
 )

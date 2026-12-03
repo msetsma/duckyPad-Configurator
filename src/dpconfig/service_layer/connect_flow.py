@@ -23,6 +23,7 @@ from dpconfig.domain.domain_errors import DeviceError, ProfileLoadError
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.service_layer import connect_prompts, connect_state
 from dpconfig.service_layer.load_notice import SkippedOnLoad
+from dpconfig.service_layer.model_snapshot import ModelSnapshot
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import ConnectPorts, DeviceInfo
 
@@ -90,6 +91,7 @@ def select_root_folder(
     state.profiles = loaded.profiles
     state.skipped_on_load.loaded(loaded.report)
     state.settings.user_header_line_list = loaded.user_header
+    state.mark_saved()
 
     ports.grid.ui_reset()
     ports.grid.update_profile_display()
@@ -106,6 +108,7 @@ class _ModelBefore:
     profiles: list[dp_profile]
     user_header: list[str]
     skipped: SkippedOnLoad
+    saved: ModelSnapshot | None
 
 
 def _capture_model(state: Session) -> _ModelBefore:
@@ -114,6 +117,7 @@ def _capture_model(state: Session) -> _ModelBefore:
         profiles=state.profiles,
         user_header=state.settings.user_header_line_list,
         skipped=copy.copy(state.skipped_on_load),
+        saved=state.saved,
     )
 
 
@@ -131,6 +135,7 @@ def _restore_model(state: Session, ports: ConnectPorts, before: _ModelBefore) ->
     state.profiles = before.profiles
     state.settings.user_header_line_list = before.user_header
     state.skipped_on_load = before.skipped
+    state.saved = before.saved
     ports.grid.ui_reset()
 
 

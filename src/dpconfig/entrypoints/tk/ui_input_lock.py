@@ -16,12 +16,25 @@ from tkinter import Frame, TclError, Tk
 from dpconfig.adapters.console_log import console
 
 
-__all__ = ['BUSY_CURSOR', 'CLOSE_TEXT', 'CLOSE_TITLE', 'LOCK_NAME', 'CloseGuard', 'guard_close', 'hold', 'input_locked']
+__all__ = [
+    'BUSY_CURSOR',
+    'CLOSE_TEXT',
+    'CLOSE_TITLE',
+    'LOCK_NAME',
+    'UNSAVED_TEXT',
+    'UNSAVED_TITLE',
+    'CloseGuard',
+    'guard_close',
+    'hold',
+    'input_locked',
+]
 
 LOCK_NAME = 'input_lock'
 BUSY_CURSOR = 'watch'
 CLOSE_TITLE = 'Still working'
 CLOSE_TEXT = 'Closing now can leave the duckyPad half written. Close anyway?'
+UNSAVED_TITLE = 'Unsaved changes'
+UNSAVED_TEXT = 'Some changes are not saved.\n\nClose without saving?'
 
 
 def hold(root: Tk) -> None:
@@ -80,41 +93,50 @@ class CloseGuard:
 
     is_busy: Callable[[], bool]
     is_job_running: Callable[[], bool]
+    has_unsaved_changes: Callable[[], bool]
     ask: Callable[[str, str], bool]
     end_process: Callable[[], object]
 
 
-def _refuse_close(root: Tk) -> None:
+def _refuse_close(root: Tk, reason: str) -> None:
     root.bell()
-    console.info('close ignored: an operation is still running')
+    console.info('close ignored: %s', reason)
 
 
 def guard_close(root: Tk, guard: CloseGuard, platform: str = sys.platform) -> None:
     """Handle closing the window, and Quit on macOS.
 
-    Idle, the window closes as before. While a worker job runs (step 8.3) it asks,
+    Idle, the window closes; with unsaved changes it asks first (B40). While a worker job runs (step 8.3) it asks,
     and Yes ends the process at once. The flow waits under the question, so nothing
     new starts even when the job ends meanwhile. At any other moment of an operation,
-    and while the question is open, it beeps and does nothing.
+    and while either question is open, it beeps and does nothing.
     """
     open_questions: list[str] = []
 
-    def ask_to_end() -> None:
-        open_questions.append(CLOSE_TEXT)
+    def ask(title: str, text: str) -> bool:
+        open_questions.append(text)
         try:
-            if guard.ask(CLOSE_TITLE, CLOSE_TEXT):
-                guard.end_process()
+            return guard.ask(title, text)
         finally:
             open_questions.clear()
+
+    def ask_to_end() -> None:
+        try:
+            if ask(CLOSE_TITLE, CLOSE_TEXT):
+                guard.end_process()
+        finally:
             hold(root)
 
     def close() -> None:
-        if not guard.is_busy():
-            root.destroy()
-        elif open_questions or not guard.is_job_running():
-            _refuse_close(root)
-        else:
+        if open_questions:
+            _refuse_close(root, 'the close question is open')
+        elif not guard.is_busy():
+            if not guard.has_unsaved_changes() or ask(UNSAVED_TITLE, UNSAVED_TEXT):
+                root.destroy()
+        elif guard.is_job_running():
             ask_to_end()
+        else:
+            _refuse_close(root, 'an operation is still running')
 
     root.protocol('WM_DELETE_WINDOW', close)
     if platform == 'darwin':

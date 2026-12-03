@@ -11,7 +11,7 @@ import pytest
 from src_paths import SRC
 
 from dpconfig.entrypoints.tk import ui_input_lock
-from dpconfig.entrypoints.tk.ui_input_lock import CLOSE_TEXT, CLOSE_TITLE, CloseGuard
+from dpconfig.entrypoints.tk.ui_input_lock import CLOSE_TEXT, CLOSE_TITLE, UNSAVED_TEXT, UNSAVED_TITLE, CloseGuard
 
 
 pytestmark = pytest.mark.gui
@@ -30,6 +30,7 @@ class Closing:
         return CloseGuard(
             is_busy=lambda: 'operation' in self.running,
             is_job_running=lambda: 'job' in self.running,
+            has_unsaved_changes=lambda: 'unsaved' in self.running,
             ask=ask,
             end_process=lambda: self.calls.append('end'),
         )
@@ -77,7 +78,41 @@ def test_close_asks_while_a_job_runs(tk_root: tkinter.Tk, closing: Closing, answ
     assert CLOSE_TEXT == 'Closing now can leave the duckyPad half written. Close anyway?'
 
 
-def test_a_second_close_under_the_question_only_beeps(tk_root: tkinter.Tk, closing: Closing) -> None:
+@pytest.mark.parametrize(('answer', 'calls'), [(True, ['destroy']), (False, [])])
+def test_b40_close_asks_with_unsaved_changes(
+    tk_root: tkinter.Tk, closing: Closing, answer: bool, calls: list[str]
+) -> None:
+    asked: list[tuple[str, str]] = []
+
+    def ask(title: str, text: str) -> bool:
+        asked.append((title, text))
+        return answer
+
+    closing.running.add('unsaved')
+    ui_input_lock.guard_close(tk_root, closing.guard(ask), platform='win32')
+    _close(tk_root)
+    assert asked == [(UNSAVED_TITLE, UNSAVED_TEXT)]
+    assert closing.calls == calls
+
+
+def test_b40_unsaved_changes_add_no_question_to_a_running_operation(tk_root: tkinter.Tk, closing: Closing) -> None:
+    asked: list[str] = []
+
+    def ask(title: str, text: str) -> bool:
+        del text
+        asked.append(title)
+        return True
+
+    ui_input_lock.guard_close(tk_root, closing.guard(ask), platform='win32')
+    closing.running.update({'unsaved', 'operation'})
+    _close(tk_root)
+    closing.running.add('job')
+    _close(tk_root)
+    assert (asked, closing.calls) == ([CLOSE_TITLE], ['bell', 'end'])
+
+
+@pytest.mark.parametrize('running', [{'operation', 'job'}, {'unsaved'}], ids=['job', 'unsaved'])
+def test_a_second_close_under_the_question_only_beeps(tk_root: tkinter.Tk, closing: Closing, running: set[str]) -> None:
     """Window managers deliver the close while a message box is open."""
     asked: list[str] = []
 
@@ -87,7 +122,7 @@ def test_a_second_close_under_the_question_only_beeps(tk_root: tkinter.Tk, closi
         _close(tk_root)
         return False
 
-    closing.running.update({'operation', 'job'})
+    closing.running.update(running)
     ui_input_lock.guard_close(tk_root, closing.guard(ask), platform='win32')
     _close(tk_root)
     _close(tk_root)
@@ -167,6 +202,7 @@ ui_input_lock.guard_close(
     ui_input_lock.CloseGuard(
         is_busy=lambda: True,
         is_job_running=lambda: jobs.is_running,
+        has_unsaved_changes=lambda: True,
         ask=lambda title, text: True,
         end_process=end_process,
     ),

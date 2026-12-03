@@ -151,12 +151,13 @@ class TkProfileListView:
 
 @dataclass(frozen=True)
 class TkProfileDialogs:
-    """``ui_ports.ProfileDialogs`` over Tk's ``askstring``, ``askcolor`` and ``showinfo``, modal over ``parent``."""
+    """``ui_ports.ProfileDialogs`` over the GUI's dialog functions; ``askstring`` is modal over ``parent``."""
 
     parent: Misc
     ask_string: Callable[..., str | None]
     ask_color: Callable[..., Any]
     show_info: Callable[..., object]
+    ask_yesno_warning: Callable[[str, str], bool]
 
     def askstring(self, title: str, prompt: str, initial: str | None = None) -> str | None:
         """Text question; ``initialvalue`` is passed only when ``initial`` is given, as before."""
@@ -167,6 +168,10 @@ class TkProfileDialogs:
     def pick_color(self, initial: Rgb | None, title: str) -> Rgb | None:
         """Colour picker: the RGB part of ``askcolor``'s answer, None when cancelled."""
         return self.ask_color(color=initial, title=title)[0]
+
+    def askyesno_warning(self, title: str, message: str) -> bool:
+        """Yes/No question with the warning icon, No as the default."""
+        return self.ask_yesno_warning(title, message)
 
     def showinfo(self, title: str, message: str) -> object:
         """Information message."""
