@@ -75,6 +75,7 @@ FIELDS = {
         'sleep',
         'status',
         'sync_rtc',
+        'wait_for_start',
     ],
     'save_ports': [
         'apply_sync',

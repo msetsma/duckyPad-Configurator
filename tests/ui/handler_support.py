@@ -191,7 +191,7 @@ def device_info(model: str) -> dict[str, object]:
         'fw_version': '3.0.0',
         'serial': 'TEST',
         'hid_path': b'no-device',
-        'hid_msg': [0] * 16,
+        'hid_msg': [0] * 11 + [1] + [0] * 4,  # byte 11: the current profile, 0 while a 2020 starts (B158)
     }
 
 

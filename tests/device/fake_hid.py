@@ -174,6 +174,7 @@ class FakeFirmware:
         self.model = model
         self.fw = fw
         self.serial = serial
+        self.profile = 1  # The current profile; a 2020 says 0 until it has loaded one (B158).
         self.sd = FakeSdCard()
         self.walk: list[list[int]] | None = None
         self.status_override: dict[int, int] = {}
@@ -218,7 +219,7 @@ class FakeFirmware:
         return _pad([REPLY_BYTE0, 0, STATUS_OK if ok else STATUS_ERROR])
 
     def _info(self, packet: Sequence[int]) -> list[int]:
-        return _pad([REPLY_BYTE0, 0, STATUS_OK, *self.fw, self.model, *self.serial.to_bytes(4, 'big')])
+        return _pad([REPLY_BYTE0, 0, STATUS_OK, *self.fw, self.model, *self.serial.to_bytes(4, 'big'), self.profile])
 
     def info(self, path: bytes) -> dict[str, object]:
         """The info record Connect keeps for this duckyPad at ``path``."""

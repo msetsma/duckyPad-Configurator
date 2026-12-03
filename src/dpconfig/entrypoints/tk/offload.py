@@ -14,7 +14,7 @@ from dpconfig.adapters.progress_report import ProgressCallback
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.sync_plan import SyncPlan
 from dpconfig.service_layer.drive_wait import MscWait
-from dpconfig.service_layer.ui_ports import ConnectPorts, FwGatePorts, SavePorts
+from dpconfig.service_layer.ui_ports import ConnectPorts, DeviceInfo, FwGatePorts, SavePorts
 from dpconfig.service_layer.worker import JobRunner
 
 
@@ -31,16 +31,20 @@ def _offloaded[**P, T](function: Callable[P, T], jobs: JobRunner, pump: Callable
 
 
 def offload_connect(ports: ConnectPorts, jobs: JobRunner) -> ConnectPorts:
-    """``ports`` whose scan, RTC, pause, SD dump and tree load run through ``jobs``; progress shows on the Tk thread."""
+    """``ports`` whose scan, waits, RTC, SD dump and tree load run through ``jobs``; progress shows on the Tk thread."""
     deps, pump = ports.deps, ports.status.update
 
     def dump_sd(hid_path: bytes, dump_path: str, backup_path: str, progress: ProgressCallback | None) -> bool:
         return jobs.run(lambda report: deps.dump_sd(hid_path, dump_path, backup_path, report), pump, progress)
 
+    def wait_for_start(info: DeviceInfo, progress: ProgressCallback | None) -> object:
+        return jobs.run(lambda report: deps.wait_for_start(info, report), pump, progress)
+
     return replace(
         ports,
         deps=replace(
             deps,
+            wait_for_start=wait_for_start,
             scan=_offloaded(deps.scan, jobs, pump),
             sync_rtc=_offloaded(deps.sync_rtc, jobs, pump),
             sleep=_offloaded(deps.sleep, jobs, pump),

@@ -251,6 +251,8 @@ def _connect_and_load(state: Session, ports: ConnectPorts) -> bool:
     state.device.info_dict = user_selected_dp
     ports.grid.ui_reset()
 
+    if user_selected_dp['dp_model'] == DP_MODEL_OG_DUCKYPAD:
+        ports.deps.wait_for_start(user_selected_dp, ports.deps.progress)  # B158
     ports.deps.sync_rtc(user_selected_dp['hid_path'])
     ports.deps.sleep(0.1)
 

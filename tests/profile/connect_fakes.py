@@ -139,6 +139,7 @@ def make_connect_run(tmp_path: Path, gui: FakeGui, state: Session, **deps: objec
         scan=gui.scan_duckypads,
         pick=gui.pick,
         fw_compatible=lambda info: gui.fw_ok,
+        wait_for_start=gui.record('wait_for_start'),
         sync_rtc=gui.record('rtc'),
         sleep=lambda seconds: None,
         msc_drive=gui.msc_drive,

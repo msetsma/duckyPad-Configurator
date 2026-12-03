@@ -159,6 +159,7 @@ class ConnectDeps:
     scan: Callable[[], Sequence[DeviceInfo] | None]
     pick: Callable[[Sequence[DeviceInfo]], int]
     fw_compatible: Callable[[DeviceInfo], bool]
+    wait_for_start: Callable[[DeviceInfo, ProgressCallback | None], object]
     sync_rtc: Callable[[bytes], object]
     sleep: Callable[[float], object]
     msc_drive: Callable[[DeviceInfo], str | None]
