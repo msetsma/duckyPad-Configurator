@@ -1,0 +1,92 @@
+# F2: new UI (Tauri v2 + React, Python core as a bundled process)
+
+Implementation plan for feature F2 ([tech-debt.md §5](../tech-debt.md)). It was agreed with the owner on 2026-12-03. The research behind it is summarised in [research.md](research.md).
+
+**Status:** phase 2 is in review (PRs #107 to #110, not merged). No other phase has started.
+
+## 1. Decisions (owner, 2026-12-03)
+
+| # | Decision |
+|---|---|
+| D1 | F2 is the first feature. The new UI gets a new layout; it is not a port of the Tk window. Parity means features and safety behaviour, not widget placement. |
+| D2 | The window is not written in Python. Shell: **Tauri v2**. UI: **React + TypeScript**. Electron is the fallback shell, and the same UI must run in it. |
+| D3 | The Python core stays (domain, adapters, service layer, compiler). It ships inside the app as a background process, so users do not install Python. |
+| D4 | The app is for other duckyPad users, not only the owner. Users install it from GitHub Releases first; CLI installs (Homebrew, winget, a Linux script) come later and point at the same releases. |
+| D5 | No paid code signing. Builds ship unsigned (section 4). |
+| D6 | The spike (phase 1) runs on Windows only. The macOS and Linux checks move to phase 5. |
+| D7 | Step L decision 4 is reopened: `AppState` and the Tk-free flows leave `entrypoints/tk` (phase 2). |
+| D8 | The owner has a Mac, a Linux desktop, a duckyPad Pro and a duckyPad 2020 for tests. |
+
+## 2. Target shape
+
+```mermaid
+flowchart LR
+    subgraph APP["Installed app (one package per OS)"]
+        SHELL["Tauri shell (Rust, small)<br/>window, native dialogs, updater,<br/>starts and stops the core"]
+        UI["React + TypeScript UI<br/>shows snapshots, sends commands"]
+        CORE["Python core process (frozen)<br/>dpconfig domain, adapters, service layer,<br/>compiler; owns all state"]
+    end
+    UI <-->|"typed messages"| SHELL
+    SHELL <-->|"JSON messages over stdio"| CORE
+    CORE <-->|"HID, mass storage, local folders"| DEV["duckyPad 2020 / Pro"]
+```
+
+Rules that every phase keeps:
+
+1. **Python owns the state.** The UI holds no profile data of its own. It renders versioned snapshots and sends commands.
+2. **The flows stay synchronous.** `connect_flow`, `save_flow` and `fw_gate` run unchanged on one thread in the core. A question (`Dialogs.askyesno` and the like) is sent to the UI and the flow blocks until the answer arrives.
+3. **One operation at a time**, enforced in the core. The UI overlay is only a display of that rule.
+4. **A missing UI answers No.** If the window closes, reloads or crashes during a question, the core answers No or cancel. A Save that has started its device writes is never killed halfway.
+5. **The shell is replaceable.** The UI talks to the shell through one small transport module, so that a move to Electron changes that module and the shell only.
+6. **Compiler output does not change.** The goldens under `tests/fixtures/` stay untouched.
+7. **Tk keeps working** until the switch in phase 6.
+
+Proposed UI libraries (to confirm in phase 1): React 19, Vite, Tailwind with shadcn/ui, CodeMirror 6 for the script editor, pointer-event drag (no HTML5 drag and drop, which is broken in WebKitGTK), TypeScript types generated from Pydantic models.
+
+## 3. Phases
+
+| Phase | File | Result | Depends on |
+|---|---|---|---|
+| 0 | [00-mockups.md](00-mockups.md) | The owner picks one new layout | none |
+| 1 | [01-spike-windows.md](01-spike-windows.md) | Throwaway proof on Windows; Tauri confirmed or replaced by Electron | none |
+| 2 | [02-shared-refactor.md](02-shared-refactor.md) | Toolkit-neutral code is out of `entrypoints/tk` | none (in review) |
+| 3 | [03-core-process.md](03-core-process.md) | The core runs as a process with a typed message contract | 1, 2 |
+| 4 | [04-new-ui-slices.md](04-new-ui-slices.md) | The new UI, built in slices beside Tk | 0, 3 |
+| 5 | [05-non-root-and-platforms.md](05-non-root-and-platforms.md) | No `sudo` on Linux and macOS; unmount fix; macOS and Linux checks | 1 (can start early) |
+| 6 | [06-release-and-tk-retirement.md](06-release-and-tk-retirement.md) | Release pipeline, beta, new UI as default, Tk removed | 4, 5 |
+
+Phases 0, 1, 2 and the hardware tests of phase 5 can run at the same time.
+
+## 4. What "unsigned" means for users (D5)
+
+- **Windows:** SmartScreen shows a warning on first run ("More info", then "Run anyway"). Smart App Control, where it is on, blocks unknown unsigned apps and has no per-app bypass.
+- **macOS:** the app is ad-hoc signed (free), which Apple Silicon requires. Gatekeeper still blocks the first start; the user approves it under System Settings, Privacy & Security. A permission grant such as Input Monitoring may be lost on each update, because an ad-hoc signature changes with every build. Phase 5 tests this.
+- **Linux:** no effect.
+- **Updater:** the Tauri updater has its own free signing key, which is separate from OS code signing. The decision to use the updater is open (section 5).
+
+The install text in the README and on the release page must explain these steps.
+
+## 5. Open questions
+
+| # | Question | Decide by |
+|---|---|---|
+| Q1 | Final scope of the script editor in this feature: highlighting plus the compiler's one error line, or more (completion, hover)? More belongs to F1. | Phase 0 |
+| Q2 | Which accessibility and keyboard goals does the new layout have? Today the key slots are mouse-only. | Phase 0 |
+| Q3 | Use the Tauri auto-updater, or keep the current "new version" link to the release page? | Phase 6 |
+| Q4 | Linux package forms: `.deb`, `.rpm`, AppImage, or a subset? An AppImage cannot install the udev rule. | Phase 5 |
+| Q5 | Does the source zip for pip users (`_zip_source.py`) stay after Tk is removed? Without Tk it has no UI unless it carries the built web files and a way to show them. | Phase 6 |
+| Q6 | Minimum OS versions. The system webview sets them (WebView2 on Windows, WKWebView on macOS, WebKitGTK 4.1 on Linux, for example Ubuntu 22.04 and later). | Phase 5 |
+| Q7 | The second review quote of 2026-12-03 ("New UI in slices, with Tk still available") came without a comment. The plan keeps it as written until the owner says otherwise. | Before phase 4 |
+
+## 6. Risks
+
+| Risk | Where it is handled |
+|---|---|
+| The window dies during a Save | Rule 4; proven in phase 1, tested in phase 3 |
+| Linux rendering in WebKitGTK (blank windows on some NVIDIA and AMD GPUs) | Checked on the owner's Linux desktop in phase 5; fallback is Electron (rule 5) |
+| macOS HID without root is unproven; one upstream report says Pro commands fail on macOS 26 even as root | Hardware test first in phase 5 |
+| A failed unmount on Linux or macOS is only logged and Save still reboots the Pro | Fixed in phase 5 before any non-root build may save to a Pro |
+| The sidecar outlives the window, or an installer leaves an old sidecar behind | Phase 3 (process group, stdin end-of-file, version handshake) |
+| Three toolchains (Rust, Node, Python) for one owner | The Rust part stays small; phase 1 measures the real cost |
+| Tauri v3 is in alpha with breaking changes | Stay on v2; rule 5 limits the cost of a later move |
+| The stack was chosen on Windows data only (D6) | Phase 5 can still reverse the shell choice before much shell-specific code exists |
