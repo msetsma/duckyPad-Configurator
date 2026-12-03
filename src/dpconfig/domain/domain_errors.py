@@ -114,7 +114,7 @@ class EjectTimeoutError(DuckypadError):
 
 
 class EjectUnconfirmedError(EjectTimeoutError):
-    """Windows could not flush a synced Pro drive, or not in time, so files may be missing on the card (B76)."""
+    """The OS could not flush a synced Pro drive, or not in time, so files may be missing on the card (B76, B174)."""
 
 
 class NetworkError(DuckypadError):
