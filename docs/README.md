@@ -42,7 +42,7 @@ flowchart LR
         STD["stdlib + user header<br/>dpconfig/adapters/ds_stdlib.py (GitHub fetch, 12 h cache)<br/>user_header.txt"]
         BK["Backup tree<br/>app-data dir (Windows: APPDATA/dekuNukem/duckypad_config)<br/>profile_backups/duckyPad*_backup_TS/"]
         DIFF["Diff + sync planner<br/>dpconfig/adapters/sync_scan.py (tree reads, MD5),<br/>dpconfig/domain/sync_plan.py (pure planner, whitelist),<br/>dpconfig/adapters/sync_exec.py,<br/>dpconfig/service_layer/file_sync.py"]
-        HID["HID layer<br/>dpconfig/adapters/: hid_common.py,<br/>hid_transport.py, hid_op.py, dp20_dumpsd.py"]
+        HID["HID layer<br/>dpconfig/adapters/: hid_common.py,<br/>hid_transport.py, hid_find.py, hid_op.py, dp20_dumpsd.py"]
         UPD["Update checks<br/>dpconfig/adapters/check_update.py (GitHub API),<br/>dpconfig/domain/version_order.py (version keys)"]
     end
     subgraph DEV["duckyPad device"]

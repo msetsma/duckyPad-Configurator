@@ -26,6 +26,7 @@ __all__ = [
     'hid_txrx',
     'is_duckypad_pid',
     'make_dp_info_dict',
+    'query_info',
     'scan_duckypads',
 ]
 
@@ -71,7 +72,7 @@ def make_dp_info_dict(hid_msg, hid_path):
     this_dict['hid_msg'] = hid_msg
     return this_dict
 
-def _query_info(this_path: bytes) -> list[int]:
+def query_info(this_path: bytes) -> list[int]:
     """Send the info query (opcode 0) to one path; DeviceTimeoutError when it does not answer (B11)."""
     myh = hid.device()
     myh.open_path(this_path)
@@ -83,7 +84,7 @@ def _query_info(this_path: bytes) -> list[int]:
 def get_all_dp_info(dp_path_list):
     dp_info_list = []
     for this_path in dp_path_list:
-        result = _query_info(this_path)
+        result = query_info(this_path)
         if result[2] != HID_RESPONSE_OK:
             continue
         this_dict = make_dp_info_dict(result, this_path)

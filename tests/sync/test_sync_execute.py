@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from dpconfig.adapters import hid_op, sync_exec, sync_scan
+from dpconfig.adapters import hid_find, hid_op, sync_exec, sync_scan
 from dpconfig.domain import device_model
 from dpconfig.domain.domain_errors import DeviceError
 from dpconfig.domain.file_op import DpFileOp
@@ -108,6 +108,7 @@ def test_hidmsg_sends_the_plan_over_hid(case: str, tmp_path: Path, monkeypatch: 
     paths = copy_case(case, tmp_path)
     calls: list[tuple[object, ...]] = []
     monkeypatch.setattr(sync_exec, 'apply_ops_hid', lambda *args: calls.append(args))
+    monkeypatch.setattr(hid_find, 'find_connected_path', lambda connected, *args: connected['hid_path'])
     expected = sync_scan.get_file_sync_ops(str(paths.device), str(paths.backup), frozenset())
     before = (snapshot_tree(paths.device), snapshot_tree(paths.backup))
     progress = [].append
@@ -166,5 +167,6 @@ def test_hid_sync_ops_match_golden(case: str, tmp_path: Path, monkeypatch: pytes
 
     monkeypatch.setattr(hid_op.hid, 'device', lambda: _FakeHidDevice(log))
     monkeypatch.setattr(hid_op, 'do_hid_fileop', record_op)
+    monkeypatch.setattr(hid_find, 'find_connected_path', lambda connected, *args: connected['hid_path'])
     file_sync.duckypad_file_sync(str(paths.device), str(paths.backup), _make_dp('hidmsg'))
     assert_golden(f'hid/{case}', {'device_calls': log, 'ops': canonical_ops(sent)})

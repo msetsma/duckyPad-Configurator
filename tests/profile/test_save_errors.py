@@ -21,6 +21,7 @@ MAY_NEED_CONNECT = [
     domain_errors.DeviceReplyError('p'),
     domain_errors.DeviceUnreachableError('p'),
     domain_errors.NotConnectedError('p'),
+    domain_errors.DeviceChangedError('p'),
 ]
 
 
@@ -41,9 +42,9 @@ def test_connect_is_named_only_after_the_steps_that_keep_the_edits(error: Device
     assert text.index('Export the profiles') < text.index('press Connect')
 
 
-def test_missing_connection_is_the_only_one_that_save_again_cannot_help() -> None:
+def test_errors_that_save_again_cannot_help() -> None:
     without = [type(e).__name__ for e in MAY_NEED_CONNECT if 'ress Save again' not in save_failed_text(e)]
-    assert without == ['NotConnectedError']
+    assert without == ['NotConnectedError', 'DeviceChangedError']
 
 
 class _SilentHandle:

@@ -50,6 +50,7 @@ __all__ = [
     'READ_TIMEOUT_MS',
     'REPORT_ID',
     'STATUS_BUSY',
+    'STATUS_INDEX',
     'STATUS_OK',
     'HidHandle',
     'Pacing',
