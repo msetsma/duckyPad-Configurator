@@ -23,6 +23,8 @@ _OLD: Tree = MappingProxyType(
     {'user_header.txt': b'DEFINE A 1\n', INFO: b'1 One\n2 Two\n3 Three\n', **_ONE, **_TWO, **_THREE}
 )
 
+_TWO_KEY_2 = frozenset({'profile_Two/key2.txt', 'profile_Two/key2.dsb'})
+
 
 def _edited(changes: Tree, without: str = '//') -> Tree:
     """``_OLD`` without the files of profile ``without``, then ``changes``."""
@@ -42,6 +44,11 @@ CASES: Mapping[str, tuple[Tree, Tree]] = MappingProxyType(
         'insert_shifts_numbers': (_OLD, _edited({INFO: b'1 One\n2 Mid\n3 Two\n4 Three\n', **_profile('Mid', b'mid')})),
         'swap_numbers': (_OLD, _edited({INFO: b'1 Two\n2 One\n3 Three\n'})),
         'edit_two': (_OLD, _edited({**_profile('One', b'one!'), **_profile('Three', b'three!')})),
+        'remove_key': (
+            _OLD,
+            {path: content for path, content in _OLD.items() if path not in _TWO_KEY_2}
+            | {'profile_Two/config.txt': b'z1 two\n'},
+        ),
         'delete': (_OLD, _edited({INFO: b'1 One\n2 Three\n'}, 'Two')),
         'rename_and_edit': (
             _OLD,

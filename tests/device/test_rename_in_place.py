@@ -11,9 +11,10 @@ from device.test_dump_resumed_walk import ACK
 from device.test_save_abort import CREATE_DIR, DELETE_DIR, SavingFirmware
 from dpconfig.adapters import dp20_dumpsd, profile_store, sync_exec
 from dpconfig.adapters.shared import delete_path
+from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.domain_errors import DeviceError
 from dpconfig.domain.file_op import DpFileOp, FileAction
-from dpconfig.domain.sync_plan import without_alias_deletes
+from dpconfig.domain.sync_plan import SyncPlan, without_alias_deletes
 from dpconfig.service_layer import file_sync
 
 
@@ -153,3 +154,29 @@ def test_folder_rename_sends_nothing(hid_bus: FakeHidBus, tmp_path: Path) -> Non
     sync_exec.apply_ops_hid(b'dp20', [rename])
     assert hid_bus.writes() == []
     assert 'profile_Work' in {p.name for p in mirror.iterdir()}
+
+
+ONE_FOLDER = {INFO: b'1 work\n2 Work\n', 'profile_work/config.txt': b'z1 a\n', 'profile_work/key1.txt': b'STRING a'}
+KEPT = {INFO: b'1 Work\n', 'profile_Work/config.txt': b'z1 a\n', 'profile_Work/key1.txt': b'STRING a'}
+
+
+def test_hid_sync_does_not_send_a_delete_of_the_kept_folder(hid_bus: FakeHidBus, tmp_path: Path) -> None:
+    """B120: with the plan of a case-sensitive mirror, on every OS."""
+    fw = _firmware(hid_bus, ONE_FOLDER)
+    mirror, backup = write_tree(tmp_path / 'mirror', ONE_FOLDER), write_tree(tmp_path / 'backup', KEPT)
+    rmdir = DpFileOp(action=FileAction.RMDIR, local_dir='', source_parent=str(mirror), source_path='profile_work')
+    device = DuckyPadDevice()
+    device.connection_type, device.info_dict = device.hidmsg, {'hid_path': b'dp20'}
+    file_sync.apply_sync(SyncPlan(device_root=str(mirror), model_root=str(backup), ops=(rmdir,)), device)
+    assert fw.sd.files['profile_work/key1.txt'] == b'STRING a'
+
+
+def test_one_of_two_spellings_is_removed(hid_bus: FakeHidBus, tmp_path: Path) -> None:
+    """B120: the list names one folder twice, the mirror holds both, and the user removes one profile."""
+    fw = _firmware(hid_bus, ONE_FOLDER)
+    mirror = write_tree(tmp_path / 'mirror', ONE_FOLDER)
+    if (mirror / 'profile_Work').exists():
+        pytest.skip('this file system has one folder for both names')
+    write_tree(mirror, {path: content for path, content in KEPT.items() if path != INFO})
+    _save(mirror, write_tree(tmp_path / 'backup', KEPT))
+    assert fw.sd.files == {path if path == INFO else path.lower(): content for path, content in KEPT.items()}

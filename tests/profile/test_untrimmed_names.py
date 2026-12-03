@@ -169,6 +169,36 @@ def test_one_folder_belongs_to_one_profile_and_the_exact_name_comes_first(tmp_pa
     assert [profile.name for profile in tree.profiles] == ['Work']
 
 
+def test_two_listed_spellings_load_one_folder_once(tmp_path: Path) -> None:
+    """Neither is the exact name: the first one listed gets the folder, and the keys are not loaded twice."""
+    files = {'profile_info.txt': '1 Work.\n2 work\n', 'profile_Work/config.txt': 'z1 a\n'}
+    tree = profile_store.load_tree(_write(tmp_path, files), is_dir_for_dp24=True)
+    assert [profile.name for profile in tree.profiles] == ['Work.']
+
+
+def test_save_of_a_rename_in_case_keeps_protecting_the_skipped_files(tmp_path: Path) -> None:
+    """B4, B118: ``save_click`` tells the load report that the folder has another name now."""
+    files = {
+        'profile_info.txt': '1 work\n',
+        'profile_work/config.txt': 'z1 a\n',
+        'profile_work/key1.txt': 'STRING x',
+        'profile_work/key9.txt': 'STRING not loaded',
+    }
+    root = _write(tmp_path / 'device', files)
+    tree = profile_store.load_tree(root, is_dir_for_dp24=True)
+    device = DuckyPadDevice()
+    device.device_type, device.connection_type = DP_MODEL_DUCKYPAD_PRO, device.local_dir
+    tree.profiles[0].name = 'Work'
+    state = make_session(device=device, profiles=tree.profiles, root_path=root)
+    state.skipped_on_load.loaded(tree.report)
+    assert tree.report.protected_paths == {'profile_work/key9.txt'}
+    run = make_save_run(tmp_path, GuiStub(), state, apply_sync=file_sync.apply_sync)
+    run.save_click()
+    assert state.skipped_on_load.report.protected_paths == {'profile_Work/key9.txt'}
+    run.save_click()
+    assert (tmp_path / 'device' / 'profile_Work' / 'key9.txt').read_bytes() == b'STRING not loaded'
+
+
 def test_folder_key_joins_only_what_every_code_page_joins() -> None:
     assert folder_key('profile_Work. .') == folder_key('PROFILE_work')
     assert folder_key('É') != folder_key('é')
