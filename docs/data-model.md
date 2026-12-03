@@ -111,7 +111,7 @@ The loader builds each key with `profile_reader._key_from_config`. `dp_profile` 
 
 `dp_constants.is_expansion_button` is true for 36 to 67. Before the B37 fix it also took 68, one past the end.
 
-The UI's slot list (`ui_key_grid.KeyGrid.slots`, built by `ui_key_grid.join_key_grid` in `ui_layout.SLOT_ORDER`) is in the same order, so its list position equals the slot. At `e8d5d58` this was `key_button_list`, appended at `duckypad_config.py:1548-1554`, 1598-1655 and 2112-2119.
+The UI's slot list (`ui_key_grid.KeyGrid.slots`, built by `ui_key_grid.join_key_grid` in `key_slots.SLOT_ORDER`) is in the same order, so its list position equals the slot. At `e8d5d58` this was `key_button_list`, appended at `duckypad_config.py:1548-1554`, 1598-1655 and 2112-2119.
 
 ## 3. On-disk layout
 
@@ -217,7 +217,7 @@ SWCOLOR_1 238 130 238
 | "Rotate" / `IS_LANDSCAPE` | Checkbox shown and saved for both models (2020 firmware 3.0.0 to 3.0.4 ignores the line: its parser has no branch for it) | In this app `IS_LANDSCAPE` only changes the on-screen grid; slot numbers and file names are identical in both orientations (`ui_layout.landscape_placements`; was `place_obsw_buttons_landscape`, `duckypad_config.py:1567-1596` at `e8d5d58`) |
 | Encoder frame | Hidden, replaced by a "Check out duckyPad Pro" teaser (`ui_key_grid.hide_encoders`, GUI wrapper `tk_gui.hide_relf`; was `hide_relf`, `duckypad_config.py:1405-1407` at `e8d5d58`) | Shown |
 | Expansion frame | Was **still shown and editable** but not saved (B13, `duckypad_config.py:2066-2067` at `e8d5d58`). Since step 7.11 hidden and replaced by the same teaser (`ui_key_grid.hide_expansion`) | Shown |
-| Pro column 4 | Was shown and editable but not saved (B13). Since step 7.11 taken out of the grid in portrait and landscape and no drag target (`key_grid_flow._place_keys`, `key_grid_flow.find_slot`; the slots come from `ui_layout.visible_slots`) | Shown |
+| Pro column 4 | Was shown and editable but not saved (B13). Since step 7.11 taken out of the grid in portrait and landscape and no drag target (`key_grid_flow._place_keys`, `key_grid_flow.find_slot`; the slots come from `key_slots.visible_slots`) | Shown |
 
 ### 5.1 Key mapping (`key_layout`; at `e8d5d58` `duckypad_config.py:865-871`, 381-391)
 

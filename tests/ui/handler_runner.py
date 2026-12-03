@@ -104,11 +104,12 @@ __all__ = ['FLOW_SOURCE', 'GRID_FLOW_SOURCE', 'KEY_FLOW_SOURCE', 'SCRIPT_FLOW_SO
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / 'src'
 TK_LAYER = SRC / 'dpconfig' / 'entrypoints' / 'tk'
+SERVICE_LAYER = SRC / 'dpconfig' / 'service_layer'
 GUI_SOURCE = TK_LAYER / 'tk_gui.py'
-FLOW_SOURCE = TK_LAYER / 'profile_list_flow.py'
-SCRIPT_FLOW_SOURCE = TK_LAYER / 'script_editor_flow.py'
-KEY_FLOW_SOURCE = TK_LAYER / 'key_config_flow.py'
-GRID_FLOW_SOURCE = TK_LAYER / 'key_grid_flow.py'
+FLOW_SOURCE = SERVICE_LAYER / 'profile_list_flow.py'
+SCRIPT_FLOW_SOURCE = SERVICE_LAYER / 'script_editor_flow.py'
+KEY_FLOW_SOURCE = SERVICE_LAYER / 'key_config_flow.py'
+GRID_FLOW_SOURCE = SERVICE_LAYER / 'key_grid_flow.py'
 CLOCK_START = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 
 

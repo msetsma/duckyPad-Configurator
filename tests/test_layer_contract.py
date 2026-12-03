@@ -269,7 +269,7 @@ def tk_free_contracts(modules: Iterable[str]) -> list[LayerContract]:
 def test_tk_free_gui_modules_import_no_tk() -> None:
     files = _app_files(SRC, app_modules())
     contracts = tk_free_contracts(module for module, _ in files)
-    assert f'{TK_LAYER}.key_grid_flow' in {contract.layer for contract in contracts}
+    assert f'{TK_LAYER}.ui_layout' in {contract.layer for contract in contracts}
     assert [found for contract in contracts for found in violations(contract, files)] == []
 
 
@@ -453,7 +453,7 @@ def test_domain_contract_flags_tkinter_io_and_outer_layers(tmp_path: Path) -> No
             'import profile_store\n'
             'from ..adapters import text_io\n'
             'from ..service_layer.session import Session\n'
-            'import dpconfig.entrypoints.tk.ui_text\n',
+            'import dpconfig.entrypoints.tk.ui_layout\n',
         )
     ]
     found = violations(DOMAIN, _app_files(tmp_path, paths))
@@ -468,7 +468,7 @@ def test_domain_contract_flags_tkinter_io_and_outer_layers(tmp_path: Path) -> No
         (9, 'dpconfig.adapters.text_io'),
         (10, 'dpconfig.service_layer.session'),
         (10, 'dpconfig.service_layer.session.Session'),
-        (11, 'dpconfig.entrypoints.tk.ui_text'),
+        (11, 'dpconfig.entrypoints.tk.ui_layout'),
     ]
 
 
@@ -546,7 +546,7 @@ def test_service_layer_contract_flags_tk_shared_and_flat_ui_imports(tmp_path: Pa
             'import ui_dialogs\n'
             'import save_flow\n'
             'import app_state\n'
-            'from dpconfig.entrypoints.tk import ui_text\n',
+            'from dpconfig.entrypoints.tk import ui_layout\n',
         )
     ]
     found = violations(SERVICE_LAYER, _app_files(tmp_path, paths))
@@ -559,7 +559,7 @@ def test_service_layer_contract_flags_tk_shared_and_flat_ui_imports(tmp_path: Pa
         (11, 'save_flow'),
         (12, 'app_state'),
         (13, 'dpconfig.entrypoints.tk'),
-        (13, 'dpconfig.entrypoints.tk.ui_text'),
+        (13, 'dpconfig.entrypoints.tk.ui_layout'),
     ]
 
 

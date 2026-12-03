@@ -18,7 +18,7 @@ from app_state_support import make_app_state
 from script_editor_fakes import make_script_editor_run
 
 from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
-from dpconfig.entrypoints.tk import script_editor_flow
+from dpconfig.service_layer import script_editor_flow
 from dpconfig.service_layer.app_state import AppState, EditorState, Notices
 from dpconfig.service_layer.syntax_check import OK_TEXT
 from dpconfig.service_layer.ui_ports import ScriptEditorPorts
@@ -270,7 +270,7 @@ def test_script_editor_flow_does_not_load_tk() -> None:
         [
             sys.executable,
             '-c',
-            "import sys; from dpconfig.entrypoints.tk import script_editor_flow; sys.exit('tkinter' in sys.modules)",
+            "import sys; from dpconfig.service_layer import script_editor_flow; sys.exit('tkinter' in sys.modules)",
         ],
         cwd=SRC_DIR,
         capture_output=True,

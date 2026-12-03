@@ -19,7 +19,7 @@ from profile_list_fakes import FakeProfileDialogs, FakeProfileView, make_profile
 from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT_PRO, MAX_PROFILE_NAME_LEN
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.profile_codec import Rgb
-from dpconfig.entrypoints.tk import profile_list_flow
+from dpconfig.service_layer import profile_list_flow
 from dpconfig.service_layer.app_state import AppState, Notices
 from dpconfig.service_layer.ui_ports import ProfileListPorts
 
@@ -399,7 +399,7 @@ def test_profile_list_flow_does_not_load_tk() -> None:
         [
             sys.executable,
             '-c',
-            "import sys; from dpconfig.entrypoints.tk import profile_list_flow; sys.exit('tkinter' in sys.modules)",
+            "import sys; from dpconfig.service_layer import profile_list_flow; sys.exit('tkinter' in sys.modules)",
         ],
         cwd=SRC_DIR,
         capture_output=True,

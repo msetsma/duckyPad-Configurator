@@ -16,9 +16,8 @@ from save_fakes import GuiStub, make_save_run
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.profile_names import find_long_names
-from dpconfig.entrypoints.tk import profile_list_flow
+from dpconfig.service_layer import file_sync, profile_list_flow, save_flow
 from dpconfig.service_layer.app_state import AppState
-from dpconfig.service_layer import file_sync, save_flow
 from dpconfig.service_layer.ui_ports import ProfileListPorts
 
 

@@ -27,9 +27,9 @@ from dpconfig.domain.domain_errors import (
     ProfileLoadError,
     SyncDeleteError,
 )
-from dpconfig.entrypoints.tk.offload import offload_connect, offload_drive_wait, offload_fw_gate, offload_save
 from dpconfig.service_layer import file_sync, load_notice, save_flow, stale_key_files
 from dpconfig.service_layer.drive_wait import MscWait, msc_drive_path
+from dpconfig.service_layer.offload import offload_connect, offload_drive_wait, offload_fw_gate, offload_save
 from dpconfig.service_layer.ui_ports import FwGatePorts
 from dpconfig.service_layer.update_label import LabelColors
 from dpconfig.service_layer.worker import JobRunner

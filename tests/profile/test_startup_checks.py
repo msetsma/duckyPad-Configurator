@@ -11,7 +11,7 @@ from app_state_support import make_app_state
 
 from dpconfig.adapters import check_update, ds_stdlib
 from dpconfig.adapters.check_update import UpdateStatus
-from dpconfig.entrypoints.tk import startup_checks
+from dpconfig.service_layer import startup_checks
 from dpconfig.service_layer.app_state import AppState
 
 

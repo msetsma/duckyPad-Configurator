@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 from handler_runner import GUI_SOURCE, STEPS
 
-from dpconfig.entrypoints.tk import key_config_flow, key_grid_flow, profile_list_flow, script_editor_flow
+from dpconfig.service_layer import key_config_flow, key_grid_flow, profile_list_flow, script_editor_flow
 
 
 pytestmark = pytest.mark.gui
