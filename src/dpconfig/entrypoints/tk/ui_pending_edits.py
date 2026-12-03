@@ -8,6 +8,7 @@ from collections.abc import Callable
 from tkinter import Misc, Text, Toplevel
 
 from dpconfig.domain.duck_objs import dp_global_settings
+from dpconfig.service_layer import header_check
 from dpconfig.service_layer.ui_text import edit_header_button_name
 
 
@@ -36,4 +37,4 @@ def store_open_header(root: Misc, settings: dp_global_settings) -> None:
             continue
         box = _find_text(window)
         if box is not None:
-            settings.user_header_line_list = box.get('1.0', 'end-1c').replace('\r', '').split('\n')
+            header_check.store_header(settings, box.get('1.0', 'end-1c'))

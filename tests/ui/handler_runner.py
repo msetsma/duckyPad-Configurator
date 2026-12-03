@@ -17,7 +17,7 @@ timer and ``mainloop``. The widgets are read through ``WINDOW.app``
 Dialogs are replaced in the GUI's namespace (``messagebox``, ``filedialog``,
 ``simpledialog``, ``askcolor``): each step scripts the answers it needs, and an
 unscripted question fails the step. The device layer is replaced too
-(``hid_op``, ``dp20_dumpsd``, ``duckypad_sync_rtc``), with
+(``hid_op``, ``dp20_dumpsd``, ``duckypad_sync_rtc`` in ``device_wiring``), with
 stand-ins that only have what Connect needs (and, for Save, eject and reboot
 stand-ins that raise), so no step can reach a real
 duckyPad. Since step 7.6 Connect is ``connect_flow`` over ports that
@@ -94,6 +94,7 @@ from handler_support import (
     state_of,
     stub_network_and_dark_mode,
     ui_state,
+    wiring_of,
 )
 from header_editor_steps import step_header_editor, step_stdlib_fetch
 from window_position import place_new_windows
@@ -157,15 +158,32 @@ def _replace_dialogs(g: Namespace, dialogs: Dialogs) -> None:
 
 def _replace_device_layer(g: Namespace) -> None:
     """No step may reach a real duckyPad: the device modules become bare stand-ins."""
-    g['hid_op'] = SimpleNamespace(
+    wiring_of(g)['hid_op'] = SimpleNamespace(
         scan_duckypads=_no_device_scan,
         get_duckypad_drive=_no_drive,
         eject_drive=_no_device_write,
         duckypad_hid_sw_reset=_no_device_write,
     )
-    g['dp20_dumpsd'] = SimpleNamespace(dump_sd=_dump_dp20_fixture)
-    g['duckypad_sync_rtc'] = _ignore_rtc
-    g['datetime'] = SteppingClock()
+    wiring_of(g)['dp20_dumpsd'] = SimpleNamespace(dump_sd=_dump_dp20_fixture)
+    wiring_of(g)['duckypad_sync_rtc'] = _ignore_rtc
+    wiring_of(g)['datetime'] = SteppingClock()
+
+
+def _require_no_device(g: Namespace) -> None:
+    """Stop before the first step when a port builder would hand out a real device call."""
+    connect, save, wait = g['connect_ports']().deps, g['save_ports']().deps, g['msc_wait']()
+    stand_ins = (
+        (connect.scan, _no_device_scan),
+        (connect.dump_sd, _dump_dp20_fixture),
+        (connect.sync_rtc, _ignore_rtc),
+        (save.eject, _no_device_write),
+        (save.sw_reset, _no_device_write),
+        (wait.get_drive, _no_drive),
+        (wait.sw_reset, _no_device_write),
+    )
+    real = [call for call, stand_in in stand_ins if call is not stand_in]
+    if real:
+        raise FixtureWriteError(f'the GUI would call the real device: {real!r}')
 
 
 class SteppingClock:
@@ -284,11 +302,11 @@ def step_connect_device_error(ctx: Context) -> Observed:
     def scan() -> list[dict[str, object]]:
         raise domain_errors.DeviceError('no answer')
 
-    ctx.g['hid_op'].scan_duckypads = scan
+    wiring_of(ctx.g)['hid_op'].scan_duckypads = scan
     try:
         dialog_args = _click_connect(ctx)
     finally:
-        ctx.g['hid_op'].scan_duckypads = _no_device_scan
+        wiring_of(ctx.g)['hid_op'].scan_duckypads = _no_device_scan
     return {**_loaded(ctx.g), 'dialog_args': dialog_args}
 
 
@@ -309,11 +327,11 @@ def step_connect_local_folder(ctx: Context) -> Observed:
 
 
 def step_connect_dp20(ctx: Context) -> Observed:
-    ctx.g['hid_op'].scan_duckypads = lambda: [device_info('DP_MODEL_OG_DUCKYPAD')]
+    wiring_of(ctx.g)['hid_op'].scan_duckypads = lambda: [device_info('DP_MODEL_OG_DUCKYPAD')]
     try:
         ctx.g['connect_button_click']()
     finally:
-        ctx.g['hid_op'].scan_duckypads = _no_device_scan
+        wiring_of(ctx.g)['hid_op'].scan_duckypads = _no_device_scan
     is_dump = Path(state_of(ctx.g).session.root_path) == Path(ctx.g['hid_dump_path'])
     return {**_loaded(ctx.g), 'root_is_hid_dump': is_dump, 'selected_rows': _selected_rows(ctx.g), **_panels(ctx.g)}
 
@@ -322,12 +340,12 @@ def step_connect_pro_storage_timeout(ctx: Context) -> Observed:
     """From the 2020 tree, a Pro whose drive never shows up: B6 puts the 2020 back, and B13 its look with it."""
     g = ctx.g
     real_msc_drive = g['put_duckypad_in_msc_mode_and_get_drive_path']
-    g['hid_op'].scan_duckypads = lambda: [device_info('DP_MODEL_DUCKYPAD_PRO')]
+    wiring_of(g)['hid_op'].scan_duckypads = lambda: [device_info('DP_MODEL_DUCKYPAD_PRO')]
     g['put_duckypad_in_msc_mode_and_get_drive_path'] = lambda dp_info_dict: None
     try:
         g['connect_button_click']()
     finally:
-        g['hid_op'].scan_duckypads = _no_device_scan
+        wiring_of(g)['hid_op'].scan_duckypads = _no_device_scan
         g['put_duckypad_in_msc_mode_and_get_drive_path'] = real_msc_drive
     limit_text = app_of(g).key_config.limit_label.cget('text')
     return {**_loaded(g), 'dp20_key_name_limit': limit_text == g['ui_key_config'].KEY_NAME_LIMIT_DP20, **_panels(g)}
@@ -346,13 +364,13 @@ def step_connect_pro(ctx: Context) -> Observed:
         on_worker.append(threading.current_thread() is not threading.main_thread())
         return str(TREES / 'pro_typical')
 
-    ctx.g['hid_op'].scan_duckypads = scan
-    ctx.g['hid_op'].get_duckypad_drive = get_drive
+    wiring_of(ctx.g)['hid_op'].scan_duckypads = scan
+    wiring_of(ctx.g)['hid_op'].get_duckypad_drive = get_drive
     try:
         ctx.g['connect_button_click']()
     finally:
-        ctx.g['hid_op'].scan_duckypads = _no_device_scan
-        ctx.g['hid_op'].get_duckypad_drive = _no_drive
+        wiring_of(ctx.g)['hid_op'].scan_duckypads = _no_device_scan
+        wiring_of(ctx.g)['hid_op'].get_duckypad_drive = _no_drive
     rows = _selected_rows(ctx.g)
     return {**_loaded(ctx.g), 'on_worker': on_worker, 'selected_rows': rows, **_panels(ctx.g)}
 
@@ -364,14 +382,14 @@ def step_connect_dp20_dump_fails(ctx: Context) -> Observed:
     ``show_relf`` places the slots again. The Pro is then connected again for the steps after this one.
     """
     g = ctx.g
-    real_dumpsd = g['dp20_dumpsd']
-    g['hid_op'].scan_duckypads = lambda: [device_info('DP_MODEL_OG_DUCKYPAD')]
-    g['dp20_dumpsd'] = SimpleNamespace(dump_sd=lambda *args: False)
+    real_dumpsd = wiring_of(g)['dp20_dumpsd']
+    wiring_of(g)['hid_op'].scan_duckypads = lambda: [device_info('DP_MODEL_OG_DUCKYPAD')]
+    wiring_of(g)['dp20_dumpsd'] = SimpleNamespace(dump_sd=lambda *args: False)
     try:
         g['connect_button_click']()
     finally:
-        g['hid_op'].scan_duckypads = _no_device_scan
-        g['dp20_dumpsd'] = real_dumpsd
+        wiring_of(g)['hid_op'].scan_duckypads = _no_device_scan
+        wiring_of(g)['dp20_dumpsd'] = real_dumpsd
     observed = {**_device(g), 'profiles': profile_names(g), **_panels(g)}
     step_connect_pro(ctx)
     return observed
@@ -649,6 +667,7 @@ def run(out: Path, work: Path) -> None:
     try:
         g['start_gui'](app_version())
         finish_startup_checks(g)
+        _require_no_device(g)
         app_of(g).root.report_callback_exception = errors.report
         for name, step in STEPS:
             results[name] = _run_step(ctx, errors, step)

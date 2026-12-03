@@ -91,7 +91,7 @@ def _connect(g: dict[str, Any]) -> Checks:
         'pick': deps.pick is g['ask_user_to_select_a_duckypad'],
         'fw_compatible': deps.fw_compatible is g['dpp_is_fw_compatible'],
         'wait_for_start': deps.wait_for_start is sys.modules['dpconfig.adapters.hid_find'].wait_for_start,
-        'sync_rtc': deps.sync_rtc is g['duckypad_sync_rtc'],
+        'sync_rtc': deps.sync_rtc is sys.modules['dpconfig.adapters.hid_common'].duckypad_sync_rtc,
         'sleep': deps.sleep is time.sleep,
         'msc_drive': deps.msc_drive is g['put_duckypad_in_msc_mode_and_get_drive_path'],
         'dump_sd': deps.dump_sd is sys.modules['dpconfig.adapters.dp20_dumpsd'].dump_sd,
@@ -118,7 +118,7 @@ def _save(g: dict[str, Any]) -> Checks:
         **_grid_view(g, ports.grid),
         'backup_path': deps.backup_path == g['backup_path'],
         'hid_dump_path': deps.hid_dump_path == g['hid_dump_path'],
-        'temp_dir_path': deps.temp_dir_path == g['temp_dir_path'],
+        'temp_dir_path': deps.temp_dir_path == sys.modules['dpconfig.adapters.shared'].temp_dir_path,
         'paths_distinct': len({deps.backup_path, deps.hid_dump_path, deps.temp_dir_path}) == 3,
         'msc_drive': deps.msc_drive is g['put_duckypad_in_msc_mode_and_get_drive_path'],
         'eject': deps.eject is hid_op.eject_drive,
@@ -181,8 +181,8 @@ def _msc_wait(g: dict[str, Any]) -> Checks:
     wait = g['msc_wait']()
     hid_op = sys.modules['dpconfig.adapters.hid_op']
     return {
-        'mountpoint': wait.mountpoint == g['USB_MSC_MOUNTPOINT'],
-        'timeout_s': wait.timeout_s == g['USB_MSC_SECONDS_TO_WAIT'],
+        'mountpoint': wait.mountpoint == g['APP_CONFIG'].msc_mountpoint,
+        'timeout_s': wait.timeout_s == g['APP_CONFIG'].msc_timeout_s,
         'get_drive': wait.get_drive is hid_op.get_duckypad_drive,
         'sw_reset': wait.sw_reset is hid_op.duckypad_hid_sw_reset,
         'status': wait.status == app_of(g).dashboard.status.set,
