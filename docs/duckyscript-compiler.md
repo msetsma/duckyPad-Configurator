@@ -97,7 +97,7 @@ Because the live check does not prepend the `$_ALLOW_ABORT`/`$_DONT_REPEAT` line
 
 There is no line continuation.
 
-Whitespace: a line of only spaces, tabs or special whitespace (no-break space, form feed) is empty; in a STRING or STRINGLN block it is typed text (B164, compiler 2.0.5). A tab ends a command word like a space (B166, `dsvm_preprocessor.get_first_word`). Since compiler 2.0.6 this holds for the commands whose argument is text too: the text after `STRING<tab>` is typed as written (B167), and for `ELSE<tab>IF` and `FUNCTION<tab>name` (B168). One tab after the command is replaced in `dsvm_preprocessor.single_pass` (`replace_command_tab`), not in the lines of a text block and, for `FUNCTION`, not inside a Python string that is open over several lines. More than one space or tab between `ELSE` and `IF` still fails.
+Whitespace: a line of only spaces, tabs or special whitespace (no-break space, form feed) is empty; in a STRING or STRINGLN block it is typed text (B164, compiler 2.0.5). A tab ends a command word like a space (B166, `dsvm_preprocessor.get_first_word`). Since compiler 2.0.6 this holds for the commands whose argument is text too: the text after `STRING<tab>` is typed as written (B167), and for `ELSE<tab>IF` and `FUNCTION<tab>name` (B168). One tab after the command is replaced in `dsvm_preprocessor.single_pass` (`replace_command_tab`), not in the lines of a text block and, for `FUNCTION`, not inside a Python string that is open over several lines. More than one space or tab between `ELSE` and `IF` still fails (with a `//` from a DEFINE it is a plain `ELSE`).
 
 ### 4.2 Expressions
 
