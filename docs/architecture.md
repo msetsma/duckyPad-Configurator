@@ -189,7 +189,7 @@ The `dsvm_*` modules come from our fork `msetsma/DuckStack` (`ds_compiler/`, a f
 | `dsvm_preprocessor` | Line-level validation and expansion (DEFINE, blocks, LOOP, REPEAT, combos, imports); `run_all`. | `dsvm_common *` |
 | `dsvm_ds2py` | duckyScript lines to Python-syntax lines; `run_all`. | `dsvm_common *`, `dsvm_preprocessor` |
 | `dsvm_myast` | Post-order walk of the Python `ast` (`postorder_walk`); emits pseudo-nodes for code generation. Its `@dataclass` comes from `dsvm_common`'s star import. | `dsvm_common *` |
-| `dsvm_optimizer` | AST dead-function removal and constant folding (`optimize_ast`); instruction peephole (`optimize_pass`). | `dsvm_common *`; `math` (B7) |
+| `dsvm_optimizer` | AST dead-function removal and constant folding (`optimize_ast`); instruction peephole (`optimize_pass`). | `dsvm_common *` |
 | `dsvm_make_bytecode` | Compiler driver and back end: code generation, label and address resolution, binary output (`make_dsb_with_exception`, `make_dsb_no_exception`, both over `_make_dsb`), and a CLI under `if __name__ == "__main__"`. | `dsvm_common *`, `dsvm_preprocessor`, `dsvm_ds2py`, `dsvm_myast`, `dsvm_optimizer` |
 
 With `should_print=True`, `_make_dsb` writes `pgmlst0_preprocessed.txt`, `pgmlst1_unoptimized.py` and `pgmlst2_optimized.py` into the working directory. The app never passes `should_print=True`; only the CLI does. Do not commit those files.
