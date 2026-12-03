@@ -2,7 +2,7 @@
 
 Current-code references name the module and symbol.
 
-Written 2026-12-02 at `cd97cde` (step L done through L6), rebased on `1ccd853` (B103, B108). Each slice is one PR. It covers B11 (re-entrancy and all I/O on the Tk thread) and B20 (network calls on the Tk thread). See [tech-debt.md](tech-debt.md).
+Written 2026-12-02 at `cd97cde` (step L done through L6), rebased on `1ccd853` (B103, B108). Each slice is one PR. It covers B11 (re-entrancy and all I/O on the Tk thread) and B20 (network calls on the Tk thread). See [tech-debt.md](../tech-debt.md).
 
 **Status:** slice 8.1 is merged (PR #70). Slice 8.2 is merged (PR #71). Slice 8.3 is merged (PR #72): the SD dump, the load, the link check, the plan, the device backup, the sync and the mirror refresh run on a worker thread. Slice 8.4 is done (PR #74): the scan, the RTC, the reset, the eject, the drive wait's calls and Connect's firmware update check run there too. Slice 8.5 is merged (PR #75): the startup stdlib fetch and the app update check run on daemon threads, and Save and Export wait for a running fetch. Slice 8.6 is done on branch `feat/step8-6-concurrency`: status texts for the compile, for the wait on the startup fetch and for each step of the Pro copy, and a watch cursor. Every slice is done. After them, branch `fix/b11-remaining-freezes` moved more short file work to the worker (§4, "As built (after 8.6)"). §6 lists what still runs on the Tk thread.
 

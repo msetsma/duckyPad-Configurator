@@ -1,6 +1,6 @@
 # F2: new UI (Tauri v2 + React, Python core as a bundled process)
 
-Implementation plan for feature F2 ([tech-debt.md §5](../tech-debt.md)). It was agreed with the owner on 2026-12-03. The research behind it is summarised in [research.md](research.md).
+Implementation plan for feature F2 ([tech-debt.md §4](../tech-debt.md)). It was agreed with the owner on 2026-12-03. The research behind it is summarised in [research.md](research.md).
 
 **Status:** phase 2 is in review (PRs #107 to #110, not merged). No other phase has started.
 
