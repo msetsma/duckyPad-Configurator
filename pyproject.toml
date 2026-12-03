@@ -20,7 +20,7 @@ dependencies = [
     "requests",
     "darkdetect",
     "certifi",
-    "duckstack-compiler @ https://github.com/msetsma/DuckStack/archive/059ceaf26d47aba8650b7829b331d3fb602e7234.zip",
+    "duckstack-compiler @ https://github.com/msetsma/DuckStack/archive/1118b0efe58815ffcc6cfb604d80e3aba89b0cd1.zip",
     "pywin32; sys_platform == 'win32'",
 ]
 
