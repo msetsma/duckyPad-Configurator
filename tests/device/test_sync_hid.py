@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from device.conftest import UiRecorder
-from device.fake_hid import FakeFirmware, FakeHidBus, FakeSdCard
+from device.fake_hid import FakeFirmware, FakeHidBus, FakeHidDevice, FakeSdCard
 from device.goldens import assert_golden, normalize_path_packets, split_transactions
 from dpconfig.domain.domain_errors import DeviceReplyError, DeviceTimeoutError, DeviceUnreachableError, HidRequestError
 from dpconfig.service_layer import file_sync
@@ -121,6 +121,22 @@ def test_unplugged_device_is_a_device_error(hid_bus: FakeHidBus, tmp_path: Path)
     vars(fw)['handle'] = unplugged
     with pytest.raises(DeviceUnreachableError, match='read error'):
         file_sync.duckypad_file_sync_hid(b'dp20', str(device), str(backup))
+    assert hid_bus.transcript[-1] == 'close dp20'
+
+
+def test_unplugged_while_reading_the_reply_is_a_device_error(
+    hid_bus: FakeHidBus, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B152: the packet went out and the cable is pulled before the answer."""
+    _, device, backup = _setup(hid_bus, tmp_path)
+
+    def unplugged(*_args: object) -> list[int]:
+        raise OSError('read error')
+
+    monkeypatch.setattr(FakeHidDevice, 'read', unplugged)
+    with pytest.raises(DeviceUnreachableError, match='read error'):
+        file_sync.duckypad_file_sync_hid(b'dp20', str(device), str(backup))
+    assert len(hid_bus.writes()) == 1
     assert hid_bus.transcript[-1] == 'close dp20'
 
 

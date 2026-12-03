@@ -24,8 +24,8 @@ A single-process Python 3 / Tkinter app that edits macro profiles for duckyPad 2
 | duckyScript language, compiler pipeline, instruction set, `.dsb` format | `docs/duckyscript-compiler.md` |
 | Launch / Connect / Save / backup / import-export flows | `docs/user-flows.md` |
 | Run from source, deps, builds, versioning | `docs/build-and-release.md` |
-| Known bugs (B1..B114) and safe refactor order | `docs/tech-debt.md` |
-| Step 7 UI split (done through 7.11; 7.12 in part) | `docs/step7-ui-split-plan.md` |
+| Known bugs (B1..B154) and safe refactor order | `docs/tech-debt.md` |
+| Step 7 UI split (done, 7.1 to 7.12) | `docs/step7-ui-split-plan.md` |
 | Step L: layered package layout into `src/dpconfig/` (done, L0 to L6) | `docs/step-l-layered-layout-plan.md` |
 | Test suites, port fakes, UI runners, goldens, regeneration rules | `tests/README.md` |
 | Step 8: concurrency, B11 and B20 (done, 8.1 to 8.6) | `docs/step8-concurrency-plan.md` |
@@ -48,7 +48,7 @@ A single-process Python 3 / Tkinter app that edits macro profiles for duckyPad 2
 - Every text file the app writes is UTF-8 with LF on every OS; profile files are read as UTF-8 with a fallback to the old Windows locale codec (B54, `text_io`). Never use a bare `open()` in text mode for profile files.
 - Save makes the device **equal** to the in-memory model, except the paths the load skipped: `profile_store.load_tree` reports them and `sync_scan.get_file_sync_ops(protected=...)` never deletes them (B4). Lost `config.txt`/`profile_info.txt` lines are still not written back. Treat load/save changes as data-loss risk (B3, B4, B6 in `docs/tech-debt.md`).
 - Firmware compatibility window: `3.0.0`..`3.10.0` (`fw_window.FW_WINDOWS`; `fw_gate.is_dp_fw_valid` shows the dialogs).
-- A characterization suite (about 2,700 tests) locks current behaviour byte for byte, known bugs included; its goldens under `tests/fixtures/` are the single reference (there is no second implementation to compare against). A refactor must keep it green without touching `tests/fixtures/`. Known bugs are preserved on purpose and tagged `# B<N>` at their location; fix one only as a deliberate, documented change (see `tests/README.md`).
+- A characterization suite (about 3,700 tests) locks current behaviour byte for byte, known bugs included; its goldens under `tests/fixtures/` are the single reference (there is no second implementation to compare against). A refactor must keep it green without touching `tests/fixtures/`. Known bugs are preserved on purpose and tagged `# B<N>` at their location; fix one only as a deliberate, documented change (see `tests/README.md`).
 - Gate-forced renames keep their old text: `device_model.DuckyPadDevice` `str()` still starts `dp_type(`, `file_op.DpFileOp` `str()` still starts `dp_file_op(`. Import the latter as `from dpconfig.domain.file_op import DpFileOp`, since `hid_op` has parameters named `file_op`.
 - `pywin32` is needed on Windows; `pyproject.toml` (`[project].dependencies`) and `src/requirements.txt` list it with a `sys_platform == "win32"` marker (B23), so the same lists install on every OS.
 - Running `python -m dsvm_make_bytecode` as a CLI writes `pgmlst*` debug files into the working directory. Do not commit them.

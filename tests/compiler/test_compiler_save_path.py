@@ -6,6 +6,7 @@ script (B48), stale error lines (B28), empty headers and the header editor.
 Goldens live in tests/fixtures/compiler/save_path/.
 """
 
+import dsvm_preprocessor
 import pytest
 from compiler.compiler_goldens import COMPILER_FIXTURES, assert_golden
 from compiler.compiler_harness import (
@@ -110,6 +111,21 @@ def test_b28_stale_error_line_after_previous_compile() -> None:
     data = {'fresh_process': fresh, 'previous_compile': previous, 'after_previous_compile': stale}
     assert stale == fresh
     assert_golden(GOLDENS_DIR / 'b28_stale_error_line.json', data)
+
+
+def test_b28_error_before_preprocessing_ends_reports_line_zero(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The generic error path: the line is this compile's own, never the one of the compile before it."""
+    previous = check_syntax_compile('STRING a\nSTRING b\nSTRING c\nnope = 1\n', HEADER_LINES)
+    assert previous.error_line_number_starting_from_1 == 4
+
+    def broken(*_args: object, **_kwargs: object) -> None:
+        raise ValueError('broken preprocessor')
+
+    monkeypatch.setattr(dsvm_preprocessor, 'run_all', broken)
+    result = compile_service.compile_save_listing('STRING a\n', KeyFlags(), {})
+    assert result.is_success is False
+    assert result.error_comment == 'broken preprocessor'
+    assert result.error_line_number_starting_from_1 == 0
 
 
 def test_empty_and_comment_only_headers() -> None:
