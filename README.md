@@ -43,8 +43,8 @@ The goals of this fork, in order:
 
 ### How
 
-- **Audit first.** [`docs/`](docs/README.md) documents how the app works today: architecture, SD card data model, device protocol, the duckyScript compiler and the user flows. [`docs/tech-debt.md`](docs/tech-debt.md) ranks the known bugs and risks (B1..B114).
-- **Lock behaviour with tests.** A characterization suite of about 2,700 tests locks the current behaviour byte for byte, known bugs included: compiler output, load/save round trips, sync plans, dialogs and the UI's widget tree on each OS. CI runs it on Windows, macOS and Linux with Python 3.13.
+- **Audit first.** [`docs/`](docs/README.md) documents how the app works today: architecture, SD card data model, device protocol, the duckyScript compiler and the user flows. [`docs/tech-debt.md`](docs/tech-debt.md) ranks the known bugs and risks (B1..B154).
+- **Lock behaviour with tests.** A characterization suite of about 3,700 tests locks the current behaviour byte for byte, known bugs included: compiler output, load/save round trips, sync plans, dialogs and the UI's widget tree on each OS. CI runs it on Windows, macOS and Linux with Python 3.13.
 - **Small steps.** Each step (or, for the larger steps, each slice of one) lands as a reviewed PR that keeps the suite green without changing a golden file. A bug is fixed only on purpose, with a test and a `docs/tech-debt.md` entry.
 
 ### Roadmap
@@ -57,10 +57,9 @@ graph LR
     S4 --> S5["5. Device layer"]:::done
     S5 --> S6["6. Services"]:::done
     S6 --> S7["7. UI split"]:::done
-    S7 --> SL["L. Layered package"]:::wip
-    SL --> S8["8. Background worker"]
+    S7 --> SL["L. Layered package"]:::done
+    SL --> S8["8. Background worker"]:::done
     classDef done fill:#2e7d32,color:#fff
-    classDef wip fill:#f9a825,color:#000
 ```
 
 | Step | What it does | Status |
@@ -71,9 +70,9 @@ graph LR
 | 4. Model + codec | `config.txt` / `profile_info.txt` grammar in a Tk-free module; one 2020 <-> Pro key table | Done |
 | 5. Device layer | HID frames with timeouts and reply checks; a pure sync planner with separate MSC/HID executors | Done |
 | 6. Services | Update check and stdlib fetch with injectable HTTP and timeouts | Done |
-| 7. UI split | `AppState` replaces the globals; Connect and Save move to Tk-free flows; then frames and a real `main()` ([plan](docs/step7-ui-split-plan.md)) | Done through 7.11; 7.12 in part (B12 rest and B69 done; B41, B42 with B52, B43, the rest of B46 and B67 stay open as bugs) |
+| 7. UI split | `AppState` replaces the globals; Connect and Save move to Tk-free flows; then frames and a real `main()` ([plan](docs/step7-ui-split-plan.md)) | Done (7.1 to 7.12) |
 | L. Layered package | Move `src/` into a `dpconfig` package of domain, adapters, service layer and entrypoints ([plan](docs/step-l-layered-layout-plan.md)) | Done (L0 to L6) |
-| 8. Concurrency | One operation at a time with the input locked (8.1), repaints during the compile (8.2), a worker for the dump, load, backup and sync (8.3) and for the rest of the device I/O and the firmware check (8.4), then the startup network calls off the Tk thread (8.5) ([plan](docs/step8-concurrency-plan.md)) | 8.1 to 8.5 done |
+| 8. Concurrency | One operation at a time with the input locked (8.1), repaints during the compile (8.2), a worker for the dump, load, backup and sync (8.3) and for the rest of the device I/O and the firmware check (8.4), then the startup network calls off the Tk thread (8.5) ([plan](docs/step8-concurrency-plan.md)) | Done (8.1 to 8.6) |
 
 Data-safety work done along the way: Save never deletes what the load skipped, asks before it deletes profiles on the device, and copies the device's current files to a backup before each sync.
 
@@ -112,7 +111,7 @@ Goldens, UI snapshots, hardware tests and the regeneration rules: [`tests/README
 | [duckyscript-compiler.md](docs/duckyscript-compiler.md) | duckyScript language, compiler pipeline, instruction set, `.dsb` format |
 | [user-flows.md](docs/user-flows.md) | Launch, Connect, Save, backups, import/export |
 | [build-and-release.md](docs/build-and-release.md) | Running from source, dependencies, builds, versioning |
-| [tech-debt.md](docs/tech-debt.md) | Known bugs B1..B114, refactor order, deferred features |
+| [tech-debt.md](docs/tech-debt.md) | Known bugs B1..B154, refactor order, deferred features |
 | [step7-ui-split-plan.md](docs/step7-ui-split-plan.md) | The UI split, slice by slice |
 | [step-l-layered-layout-plan.md](docs/step-l-layered-layout-plan.md) | Step L: the layered `src/dpconfig/` package layout, slice by slice |
 
