@@ -169,7 +169,7 @@ def _fw_gate(g: dict[str, Any]) -> Checks:
         'app_update_click': ports.app_update_click is g['app_update_click'],
         'fw_status': ports.fw_status is sys.modules['dpconfig.adapters.check_update'].get_firmware_update_status,
         'fw_status_on_worker': _fw_status_runs_on_worker(g),
-        'default_button_color': ports.default_button_color == app_of(g).theme.default_button_color,
+        'label_colors': ports.label_colors is app_of(g).theme.label_colors,
     }
 
 

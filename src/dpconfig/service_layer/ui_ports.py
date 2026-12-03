@@ -29,6 +29,7 @@ from dpconfig.domain.duck_objs import dp_global_settings, dp_profile
 from dpconfig.domain.profile_codec import Rgb
 from dpconfig.domain.save_scope import SaveScope
 from dpconfig.domain.sync_plan import SyncPlan
+from dpconfig.service_layer.update_label import LabelColors
 
 
 __all__ = [
@@ -266,7 +267,7 @@ class FwGatePorts:
     open_url: Callable[[str], object]
     app_update_click: Callable[[object], object]
     fw_status: Callable[[DeviceInfo], int]
-    default_button_color: str
+    label_colors: LabelColors
 
 
 class ProfileListView(Protocol):

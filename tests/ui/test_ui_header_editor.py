@@ -348,3 +348,10 @@ def test_header_button_colour(tk_root: tkinter.Tk, lines: list[str], platform: s
     button = tkinter.Button(tk_root)
     color_header_button(button, lines, THEME, platform)
     assert str(button.cget(option)) == expected
+
+
+def test_header_button_text_follows_a_dark_window(tk_root: tkinter.Tk) -> None:
+    """B41: the plain colour was always black."""
+    button = tkinter.Button(tk_root)
+    color_header_button(button, [], Theme.detect(is_dark=True, platform=sys.platform), 'win32')
+    assert str(button.cget('fg')) == 'white'

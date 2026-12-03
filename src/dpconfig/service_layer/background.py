@@ -1,7 +1,7 @@
 """Calls that run on daemon threads while the app goes on; the Tk thread applies their results (step 8.5, B20).
 
-``start`` is for the startup network calls and "Fetch Latest": the window does not wait for them,
-closing the app ends them, and they may run next to a ``worker.JobRunner`` job.
+``start`` is for the startup network calls and "Fetch Latest": the window does
+not wait for them, closing the app ends them, and they may run next to a ``worker.JobRunner`` job.
 A call must not touch widgets, the model, a setting or a HID device. Its result
 reaches the app only when the Tk thread calls ``apply_finished`` (the idle
 timer) or ``finish`` (Save and Export). Every method belongs to the Tk thread.

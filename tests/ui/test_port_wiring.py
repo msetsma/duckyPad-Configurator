@@ -108,11 +108,11 @@ FIELDS = {
     ],
     'fw_gate_ports': [
         'app_update_click',
-        'default_button_color',
         'dialogs',
         'fw_status',
         'fw_status_on_worker',
         'label',
+        'label_colors',
         'open_url',
     ],
     'msc_wait': ['clock', 'get_drive', 'mountpoint', 'pump', 'sleep', 'status', 'sw_reset', 'timeout_s'],

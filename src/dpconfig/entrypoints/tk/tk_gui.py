@@ -74,7 +74,7 @@ from dpconfig.entrypoints.tk.app_state import AppState
 from dpconfig.entrypoints.tk.status_print import ui_print
 from dpconfig.entrypoints.tk.ui_dashboard import TkStatusLine, TkUpdateLabel
 from dpconfig.entrypoints.tk.ui_key_grid import TkGridView
-from dpconfig.entrypoints.tk.ui_theme import Theme
+from dpconfig.entrypoints.tk.ui_theme import Theme, is_dark_color
 from dpconfig.entrypoints.tk.web_links import (
     RESOURCE_LINKS,
     app_update_click,
@@ -307,7 +307,7 @@ def fw_gate_ports() -> FwGatePorts:
         open_url=open_url_safe,
         app_update_click=app_update_click,
         fw_status=check_update.get_firmware_update_status,
-        default_button_color=app.theme.default_button_color,
+        label_colors=app.theme.label_colors,
     )
 
 
@@ -519,15 +519,15 @@ def check_syntax(*, force: bool = False) -> None:
     script_editor_flow.check_syntax(APP_STATE, script_editor_ports(), force=force)
 
 
-def show_app_update(label: Label, default_color: str, version: str) -> None:
+def show_app_update(label: Label, colors: update_label.LabelColors, version: str) -> None:
     """Show "Checking..." and start the app-update check (B20); ``build_footer`` calls it once, mid-build."""
 
     def show(style: update_label.UpdateLabel) -> None:
         fw_gate.show_update_label(TkUpdateLabel(label), style, app_update_click)
 
-    show(update_label.app_checking_label(version, default_color))
+    show(update_label.app_checking_label(version, colors))
     startup_checks.start_app_update_check(
-        APP_STATE, version, lambda status: show(update_label.app_update_label(status, version, default_color))
+        APP_STATE, version, lambda status: show(update_label.app_update_label(status, version, colors))
     )
 
 
@@ -615,14 +615,14 @@ TRANSFER_CALLBACKS = ui_profiles.TransferCallbacks(
 
 
 def app_callbacks(theme: Theme, version: str) -> ui_app.AppCallbacks:
-    """Every frame's callbacks; the update check compares ``version`` and uses ``theme``'s default button colour."""
+    """Every frame's callbacks; the update check compares ``version`` and uses ``theme``'s label colours."""
     callbacks = ui_app.AppCallbacks(
         dashboard=DASHBOARD_CALLBACKS,
         profiles=PROFILES_CALLBACKS,
         key_grid=KEY_GRID_CALLBACKS,
         key_config=KEY_CONFIG_CALLBACKS,
         script_editor=SCRIPT_EDITOR_CALLBACKS,
-        show_app_update=partial(show_app_update, default_color=theme.default_button_color, version=version),
+        show_app_update=partial(show_app_update, colors=theme.label_colors, version=version),
         resource_links=RESOURCE_LINKS,
         transfer=TRANSFER_CALLBACKS,
     )
@@ -649,21 +649,28 @@ def close_guard() -> ui_input_lock.CloseGuard:
     )
 
 
+def is_window_dark(root: Tk) -> bool:
+    """Whether ``root`` is dark: macOS follows the system's dark mode, elsewhere only its background tells (B41)."""
+    if sys.platform == 'darwin':
+        return bool(darkdetect.isDark())  # None when the OS has no dark mode
+    return is_dark_color(root.winfo_rgb(root.cget('background')))
+
+
 def start_gui(version: str) -> ui_app.App:
     """Build the main window in the order import used to (step 7.10), hold it in ``WINDOW`` and return it.
 
-    The dark-mode check, the app-data folders and welcome lines, the cached stdlib
-    (its fetch starts on a background thread, B20), the window (``ui_app.build_app``;
+    The app-data folders and welcome lines, the cached stdlib (its fetch starts on a
+    background thread, B20), the root, the dark-window check, the window (``ui_app.build_app``;
     the app-update check starts inside it, between the two update labels), the
     close guard, then expansion module 1 and one ``root.update()``. ``main`` calls it, and so do the UI
     test runners.
     """
-    # darkdetect.isDark() returns None when the OS has no dark mode.
-    theme = Theme.detect(is_dark=bool(darkdetect.isDark()), platform=sys.platform, scale=UI_SCALE)
     prepare_app_data()
     startup_checks.load_stdlib(APP_STATE, ext_lib_path)
+    root = Tk()
+    theme = Theme.detect(is_dark=is_window_dark(root), platform=sys.platform, scale=UI_SCALE)
     spec = ui_app.WindowSpec(version=version, scale=UI_SCALE, theme=theme)
-    app = ui_app.build_app(Tk, spec, app_callbacks(theme, version))
+    app = ui_app.build_app(lambda: root, spec, app_callbacks(theme, version))
     WINDOW.fill(app)
     ui_input_lock.guard_close(app.root, close_guard())
     key_grid_flow.show_page(APP_STATE, key_grid_ports())

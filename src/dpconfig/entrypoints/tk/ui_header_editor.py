@@ -98,7 +98,7 @@ def color_header_button(button: Button, header_lines: Sequence[str] | None, them
     if platform == 'darwin':
         button.configure(highlightbackground=theme.ok if has_content else theme.default_button_color)
     else:
-        button.configure(fg=theme.ok if has_content else 'black')  # B41
+        button.configure(fg=theme.ok if has_content else theme.text)
 
 
 class HeaderEditor:

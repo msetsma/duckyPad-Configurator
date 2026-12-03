@@ -252,7 +252,7 @@ def step_startup(ctx: Context) -> Observed:
 def _update_texts(g: Namespace) -> list[str]:
     """Step 8.5: the app-update label before and after the check's result is applied."""
     label = tkinter.Label(app_of(g).root)
-    g['show_app_update'](label, 'white', '1.2.3')
+    g['show_app_update'](label, app_of(g).theme.label_colors, '1.2.3')
     before = label.cget('text')
     finish_startup_checks(g)
     texts = [before, label.cget('text')]
