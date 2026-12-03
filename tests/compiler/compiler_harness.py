@@ -7,8 +7,8 @@ for line (as of commit e8d5d58):
 
 - `check_syntax_compile` runs `syntax_check.check_listing`, which `check_syntax`
   calls: raw `script.split('\\n')`, a fresh import dict, `make_dsb_no_exception`.
-- `save_compile_one` / `save_compile_key` compile `compile_service.save_listing`
-  (`script.lstrip(' \\t').split('\\n')`, `make_final_script`) with the raising
+- `save_compile_one` / `save_compile_key` compile `compile_service.save_line_objs`
+  (the flag lines as line 0, then `script.lstrip(' \\t').split('\\n')`) with the raising
   `make_dsb_with_exception`, so the goldens keep the compiler's raw outcome
   (exception type and text). Save itself calls `make_dsb_no_exception` through
   `compile_service.compile_save_listing` and builds its dialog text from the
@@ -116,7 +116,7 @@ def check_syntax_compile(
 
 
 def _save_compile_with_dict(script: str, flags: KeyFlags, import_dict: Mapping[str, list[object]]) -> JsonDict:
-    line_objs = make_list_of_ds_line_obj_from_str_listing(compile_service.save_listing(script, flags))
+    line_objs = compile_service.save_line_objs(script, flags)
     try:
         result = dsvm_make_bytecode.make_dsb_with_exception(line_objs, import_name_to_line_obj_dict=dict(import_dict))
     except COMPILER_ERRORS as exc:

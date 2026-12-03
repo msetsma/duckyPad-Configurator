@@ -53,6 +53,17 @@ def test_line_number_ignores_the_prepended_flag_lines() -> None:
     assert text == PREFIX + 'Line 2: x = 1\nUnknown symbol "x"'
 
 
+def test_line_number_inside_a_message_ignores_the_flag_lines_b161() -> None:
+    text = _error_text(_profile('REM note\nVAR a = (1 +\na = 2 ]\n', allow_abort=True, dont_repeat=True))
+    message = "closing parenthesis ']' does not match opening parenthesis '(' on line 2"
+    assert text == PREFIX + 'Line 3: a = 2 ]\n' + message
+
+
+def test_symtable_error_names_the_line_b162() -> None:
+    text = _error_text(_profile('STRING ok\nnonlocal a\n', dont_repeat=True))
+    assert text == PREFIX + 'Line 2: nonlocal a\nnonlocal declaration not allowed at module level'
+
+
 def test_release_script_error_says_release() -> None:
     text = _error_text(_profile('STRING ok\n', 'STRING ok\nzz\n'))
     assert text == PREFIX + 'Line 2 (release script): zz\nUnknown symbol "zz"'
