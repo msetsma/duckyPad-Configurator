@@ -5,5 +5,5 @@ pyinstaller
 requests
 darkdetect
 certifi
-duckstack-compiler @ https://github.com/msetsma/DuckStack/archive/139a0022a3606690371974227131715b1a0bc461.zip
+duckstack-compiler @ https://github.com/msetsma/DuckStack/archive/c3f537bd1641224c5ef7fbeb623132ed52750ec6.zip
 pywin32; sys_platform == "win32"
