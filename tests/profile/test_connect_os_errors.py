@@ -135,6 +135,19 @@ def test_profile_list_that_does_not_decode_shows_a_dialog(tmp_path: Path, monkey
     _assert_restored(run, gui)
 
 
+@pytest.mark.parametrize('info', [PRO, DP20], ids=['pro', 'dp20'])
+def test_load_error_of_a_2020_names_the_card_not_its_copy(tmp_path: Path, info: dict[str, object]) -> None:
+    """B173: the path in the error is in ``hid_dump``, which each Connect deletes and reads again."""
+    error = ProfileLoadError('replace the file')
+    gui = FakeGui(scan=[info], drive=str(tmp_path))
+    run = _connect_from_a_pro(tmp_path, gui, load_tree=_raiser(error))
+    run.connect_button_click()
+    text = _only_error(gui)
+    assert 'replace the file' in text
+    assert ('card reader' in text) == (info is DP20)
+    _assert_restored(run, gui)
+
+
 def test_drive_unmounted_during_the_load_whose_mount_point_stays(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
