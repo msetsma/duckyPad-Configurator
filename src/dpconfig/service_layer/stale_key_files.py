@@ -21,10 +21,11 @@ that the model does not write is stale, also for a key the model does not have.
 deletes them and nothing else.
 """
 
-import re
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+
+from dpconfig.domain.save_scope import KEY_FILE
 
 
 __all__ = ['MAX_LISTED', 'STALE_TITLE', 'StaleKeyFile', 'find_stale', 'release', 'stale_question_text']
@@ -32,7 +33,6 @@ __all__ = ['MAX_LISTED', 'STALE_TITLE', 'StaleKeyFile', 'find_stale', 'release',
 STALE_TITLE = 'Delete old key files?'
 MAX_LISTED = 12
 PROFILE_DIR_PREFIX = 'profile_'
-_KEY_FILE = re.compile(r'key(?P<number>\d+)(?P<release>-release)?\.(?:txt|dsb)')
 _MODEL_KEY_FILES = ('key{}.txt', 'key{}.dsb')
 
 _HEADER = (
@@ -72,7 +72,7 @@ def _model_has_key(model_folder: Path, key_number: int) -> bool:
 def _as_stale(rel_path: str, protected: Collection[str], device_root: Path, model_root: Path) -> StaleKeyFile | None:
     """``rel_path`` (``profile_X/keyN...``) as a stale file, or None when the model does not revive it."""
     folder, _, name = rel_path.partition('/')
-    match = _KEY_FILE.fullmatch(name)
+    match = KEY_FILE.fullmatch(name)
     if match is None or '/' in name or not folder.lower().startswith(PROFILE_DIR_PREFIX):
         return None
     if not (device_root / rel_path).is_file() or (model_root / rel_path).is_file():
