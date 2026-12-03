@@ -13,6 +13,7 @@ from app_state_support import make_session
 from save_fakes import GuiStub, SaveRun, make_save_run
 
 from dpconfig.domain.device_model import DuckyPadDevice
+from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.service_layer import save_flow
 from dpconfig.service_layer.save_flow import SaveSteps
 from dpconfig.service_layer.session import Session
@@ -52,6 +53,21 @@ def test_export_clears_the_temp_folder_first(tmp_path: Path) -> None:
     assert _export(_install(gui, temp, ok=True)) is True
     assert _files(temp) == {WRITTEN}
     assert (gui.errors, gui.events) == ([], ['Done!'])
+
+
+def test_export_refuses_a_name_with_a_dot_at_the_end(tmp_path: Path) -> None:
+    """B120: Windows may not write its folder; the temp folder of an earlier export is not touched."""
+    temp = tmp_path / 'temp_dir'
+    gui = GuiStub()
+    run = _install(gui, temp, ok=True)
+    profile = dp_profile()
+    profile.name = 'Etc...'
+    run.state.profiles.append(profile)
+    assert _export(run) is False
+    assert gui.errors == [save_flow.untrimmed_names_text(['Etc...'], 'Export')]
+    assert gui.errors[0].endswith('Rename it, then Export again.')
+    assert gui.events == ['Export cancelled']
+    assert not temp.exists()
 
 
 def test_failed_export_save_shows_error_and_returns_false(tmp_path: Path) -> None:

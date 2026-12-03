@@ -63,8 +63,8 @@ def test_new_folder_files_and_kept_folder_diff_come_from_the_scan() -> None:
         ('mkdir', '', 'profile_N'),
         ('cpf', '', str(Path('profile_N') / 'key1.dsb')),
         ('cpf', '', str(Path('profile_N') / 'config.txt')),
-        ('cpf', 'profile_A', 'key2.dsb'),
         ('rmf', 'profile_A', 'state_dpp.sps'),
+        ('cpf', 'profile_A', 'key2.dsb'),
     ]
 
 
@@ -77,10 +77,12 @@ def test_rest_of_a_stopped_save_is_written_before_the_profile_list() -> None:
         kept_dirs={'profile_A': kept('profile_A'), 'profile_N': kept('profile_N')},
         unfinished_dirs=frozenset({'profile_N'}),
     )
-    assert _view(sync_plan.plan_sync_ops(scan))[:5] == [
+    assert _view(sync_plan.plan_sync_ops(scan)) == [
+        ('rmf', 'profile_N', 'state_dpp.sps'),
         ('cpf', 'profile_N', 'key1.dsb'),
         ('cpf', 'profile_N', 'config.txt'),
         ('cpf', '', 'profile_info.txt'),
+        ('rmf', 'profile_A', 'state_dpp.sps'),
         ('cpf', 'profile_A', 'config.txt'),
         ('cpf', 'profile_A', 'key1.dsb'),
     ]
@@ -97,9 +99,9 @@ def test_removed_folder_is_emptied_around_a_protected_path_from_the_listing() ->
         },
     )
     assert _view(sync_plan.plan_sync_ops(scan)) == [
+        ('rmf', 'profile_X', 'state_dpp.sps'),
         ('rmf', 'profile_X', 'key1.dsb'),
         ('rmf', 'profile_X/keep', 'old.txt'),
-        ('rmf', 'profile_X', 'state_dpp.sps'),
     ]
 
 

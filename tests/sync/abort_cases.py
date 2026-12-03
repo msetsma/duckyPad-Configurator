@@ -41,6 +41,7 @@ CASES: Mapping[str, tuple[Tree, Tree]] = MappingProxyType(
         ),
         'insert_shifts_numbers': (_OLD, _edited({INFO: b'1 One\n2 Mid\n3 Two\n4 Three\n', **_profile('Mid', b'mid')})),
         'swap_numbers': (_OLD, _edited({INFO: b'1 Two\n2 One\n3 Three\n'})),
+        'edit_two': (_OLD, _edited({**_profile('One', b'one!'), **_profile('Three', b'three!')})),
         'delete': (_OLD, _edited({INFO: b'1 One\n2 Three\n'}, 'Two')),
         'rename_and_edit': (
             _OLD,

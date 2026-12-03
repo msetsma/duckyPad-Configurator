@@ -25,9 +25,11 @@ from dpconfig.service_layer import file_sync
 
 
 OPEN_WRITE = 14
+DELETE_FILE = 17
 CREATE_DIR = 18
 DELETE_DIR = 19
 OPEN_READ = 33
+STATE = 'state_dpp.sps'
 
 
 class SavingFirmware(WalkingFirmware):
@@ -89,12 +91,31 @@ def _walked(mirror: Path) -> dict[str, dict[str, bytes]]:
     }
 
 
+def _with_states(files: Mapping[str, bytes]) -> dict[str, bytes]:
+    """``files`` and a ``state_dpp.sps`` in each profile folder, which the walk and the mirror do not show."""
+    folders = {path.partition('/')[0] for path in files if '/' in path}
+    return {**files, **{f'{folder}/{STATE}': b'DP' for folder in folders}}
+
+
+def _stale_states(hid_bus: FakeHidBus, fw: SavingFirmware) -> list[str]:
+    """B104: the state files left in folders where a request changed another file."""
+    packets = [bytes.fromhex(packet) for packet in hid_bus.writes()]
+    changed = [p[3:].split(b'\0')[0].decode().strip('/') for p in packets if p[2] in {OPEN_WRITE, DELETE_FILE}]
+    folders = {path.partition('/')[0] for path in changed if '/' in path and not path.endswith(STATE)}
+    return [path for path in fw.sd.files if path.endswith(STATE) and path.partition('/')[0] in folders]
+
+
+def _without_states(fw: SavingFirmware) -> dict[str, bytes]:
+    return {path: content for path, content in fw.sd.files.items() if not path.endswith(STATE)}
+
+
 def _request_count(hid_bus: FakeHidBus, case: str, tmp_path: Path) -> int:
     old, new = CASES[case]
-    fw = SavingFirmware(old)
+    fw = SavingFirmware(_with_states(old))
     hid_bus.firmware[b'dp20'] = fw
     _save(write_tree(tmp_path / 'full' / 'mirror', old), write_tree(tmp_path / 'full' / 'backup', new))
-    assert fw.sd.files == dict(new)
+    assert _without_states(fw) == dict(new)
+    assert _stale_states(hid_bus, fw) == []
     return fw.handled
 
 
@@ -126,33 +147,41 @@ def test_second_save_without_a_connect(hid_bus: FakeHidBus, tmp_path: Path, case
     old, new = CASES[case]
     backup = write_tree(tmp_path / 'backup', new)
     for budget in range(_request_count(hid_bus, case, tmp_path)):
-        fw = SavingFirmware(old)
+        fw = SavingFirmware(_with_states(old))
         hid_bus.firmware[b'dp20'] = fw
+        hid_bus.transcript.clear()
         fw.budget = budget
         mirror = write_tree(tmp_path / f'old{budget}', old)
         with pytest.raises(DeviceError):
             _save(mirror, backup)
         fw.budget = None
         _save(mirror, backup)
-        assert fw.sd.files == dict(new)
+        assert _without_states(fw) == dict(new)
+        assert _stale_states(hid_bus, fw) == []
         assert read_tree(mirror) == dict(new)
 
 
+@pytest.mark.parametrize('dropped', ['//', '/key2.'], ids=['undone', 'undone_without_key2'])
 @pytest.mark.parametrize('is_last_run', [False, True], ids=['not_run', 'answer_lost'])
 @pytest.mark.parametrize('case', CASES)
-def test_undone_edit_after_a_stopped_save(hid_bus: FakeHidBus, tmp_path: Path, case: str, is_last_run: bool) -> None:
+def test_undone_edit_after_a_stopped_save(
+    hid_bus: FakeHidBus, tmp_path: Path, case: str, is_last_run: bool, dropped: str
+) -> None:
     """B119: the mirror follows the card, so the old profiles are written back, or Save stops with an error.
 
     It never reports success for a card that differs: the second Save sees a folder
     that is gone, and files the first one changed. Only the delete whose answer was
-    lost leaves a doubt; writing into a folder that is gone fails on the card.
+    lost leaves a doubt; writing into a folder that is gone fails on the card. Without
+    key 2 the second Save also deletes files that a folder delete may have left.
     """
     old, new = CASES[case]
     backup = write_tree(tmp_path / 'backup', new)
-    undone = write_tree(tmp_path / 'undone', old)
+    last = {path: content for path, content in old.items() if dropped not in path}
+    undone = write_tree(tmp_path / 'undone', last)
     for budget in range(_request_count(hid_bus, case, tmp_path)):
-        fw = SavingFirmware(old)
+        fw = SavingFirmware(_with_states(old))
         hid_bus.firmware[b'dp20'] = fw
+        hid_bus.transcript.clear()
         fw.budget, fw.is_last_run = budget, is_last_run
         mirror = write_tree(tmp_path / f'old{budget}', old)
         with pytest.raises(DeviceError):
@@ -166,7 +195,8 @@ def test_undone_edit_after_a_stopped_save(hid_bus: FakeHidBus, tmp_path: Path, c
             assert is_last_run
             assert fw.sd.files[INFO] in {old[INFO], new[INFO]}
         else:
-            assert fw.sd.files == dict(old)
+            assert _without_states(fw) == last
+            assert _stale_states(hid_bus, fw) == []
 
 
 NEW = {INFO: b'1 One\n2 New\n', 'profile_New/config.txt': b'z1 a\n', 'profile_New/key1.txt': b'STRING new'}

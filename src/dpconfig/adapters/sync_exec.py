@@ -22,8 +22,10 @@ plan of a Save after a stopped one starts from what is on the card.
 import logging
 import os
 import shutil
+import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
+from functools import partial
 from itertools import islice
 from pathlib import Path
 
@@ -32,7 +34,7 @@ import hid
 from dpconfig.adapters import dp20_dumpsd, hid_op, hid_transport
 from dpconfig.adapters.link_check import is_link
 from dpconfig.adapters.progress_report import ProgressCallback, report_progress
-from dpconfig.domain.domain_errors import DeviceError, DeviceReplyError, SyncDeleteError
+from dpconfig.domain.domain_errors import DeviceError, DeviceReplyError, MirrorUpdateError, SyncDeleteError
 from dpconfig.domain.dp_constants import MAX_KEY_COUNT
 from dpconfig.domain.file_op import DpFileOp, FileAction
 from dpconfig.domain.profile_names import name_key
@@ -130,8 +132,9 @@ def _rename_dir(old: Path, new: Path) -> None:
     """Rename a folder whose files are all written; only its spelling changes (B118).
 
     Not fatal while the folder is there: the firmware and the load find it under
-    both spellings, and the next Save plans the rename again. Linux ignores a
-    rename only in case on a mounted FAT drive.
+    both spellings (the load only when no other folder has that ``folder_key``),
+    and the next Save plans the rename again. Linux ignores a rename only in case
+    on a mounted FAT drive.
     """
     try:
         old.rename(new)
@@ -261,42 +264,70 @@ def _reuse_folder(
     )
 
 
-def _apply_op_hid(item: DpFileOp, op_list: Sequence[DpFileOp], myh: hid_transport.HidHandle) -> None:
+def _apply_op_hid(item: DpFileOp, op_list: Sequence[DpFileOp], myh: hid_transport.HidHandle) -> bool:
+    """Send ``item``; True when its folder was on the card already, with files of a stopped Save (``_reuse_folder``)."""
     try:
         hid_op.do_hid_fileop(item, myh)
     except DeviceReplyError as e:
         if item.action == FileAction.MKDIR:
             _reuse_folder(item, op_list, myh, e)
-        elif item.action == FileAction.RMDIR:
-            _require_gone(item, myh, e)
-        else:
+            return True
+        if item.action != FileAction.RMDIR:
             raise
+        _require_gone(item, myh, e)
+    return False
 
 
-def _forget_in_mirror(item: DpFileOp) -> None:
-    """Make the mirror differ from every model where ``item`` failed: the card may hold the old state, the new or a mix.
+def _mark_unknown(item: DpFileOp) -> None:
+    """Before ``item`` is sent: give the files it changes content in the mirror that no model has.
 
-    The next plan then writes or deletes there again. A failed mkdir stays out of the mirror (``_reuse_folder``).
+    When the op then fails, the card may hold the old state, the new one or a mix.
+    The next plan writes or deletes there again, also for another model. Files keep
+    their names, because a plan only deletes files that the mirror lists. A failed
+    mkdir stays out of the mirror (``_reuse_folder``).
     """
     target = Path(item.device_parent) / item.device_path
-    if item.action == FileAction.RMDIR and target.is_dir():
-        errors: list[OSError] = []
-        _delete_content(target, errors)
-        if errors:
-            raise _delete_failed(target, errors[0]) from errors[0]
-    elif target.is_file() or (item.action == FileAction.COPY_FILE and target.parent.is_dir()):
+    if item.action == FileAction.COPY_FILE:
         target.write_bytes(_UNKNOWN_CONTENT)
+    elif item.action in {FileAction.DELETE_FILE, FileAction.RMDIR}:
+        files = target.rglob('*') if target.is_dir() else [target]
+        for path in [file for file in files if file.is_file()]:
+            path.write_bytes(_UNKNOWN_CONTENT)
+
+
+def _mirror_reused_folder(item: DpFileOp, op_list: Sequence[DpFileOp]) -> None:
+    """Add the reused folder of mkdir ``item`` to the mirror: each file the plan copies there may be on the card.
+
+    Without ``config.txt``, so the folder counts as unfinished (B114). It is renamed
+    into place: when that fails the mirror has no such folder, and the next Save checks the card again.
+    """
+    root = Path(item.source_parent)
+    names = [Path(path).name for path in _new_folder_files(hid_op.make_hid_file_path(item), op_list)]
+    with tempfile.TemporaryDirectory(dir=root.parent, ignore_cleanup_errors=True) as temp_dir:
+        folder = Path(temp_dir) / 'folder'
+        folder.mkdir()
+        for name in names:
+            if name != CONFIG_FILE_NAME:
+                (folder / name).write_bytes(_UNKNOWN_CONTENT)
+        folder.rename(root / item.source_path)
+
+
+def _update_mirror(item: DpFileOp, change: Callable[[], None]) -> None:
+    try:
+        change()
+    except (OSError, SyncDeleteError) as e:
+        path = Path(item.device_parent) / item.device_path
+        raise MirrorUpdateError(
+            f'Could not update the local copy of the SD card:\n{path}\n\n{e}\n\n'
+            'The Save stopped part way. The new backup holds all your profiles, and your edits are kept.\n\n'
+            'Close any program that uses this file, check that the disk is not full, then press Save again.'
+        ) from e
 
 
 def _apply_op_and_mirror(item: DpFileOp, op_list: Sequence[DpFileOp], myh: hid_transport.HidHandle) -> None:
-    is_done = False
-    try:
-        _apply_op_hid(item, op_list, myh)
-        is_done = True
-    finally:
-        if not is_done:
-            _forget_in_mirror(item)
-    _apply_op_msc(item)
+    _update_mirror(item, partial(_mark_unknown, item))
+    is_reused = _apply_op_hid(item, op_list, myh)
+    _update_mirror(item, partial(_mirror_reused_folder, item, op_list) if is_reused else partial(_apply_op_msc, item))
 
 
 def apply_ops_hid(hid_path: bytes, op_list: Sequence[DpFileOp], progress: ProgressCallback | None = None) -> None:
@@ -308,8 +339,9 @@ def apply_ops_hid(hid_path: bytes, op_list: Sequence[DpFileOp], progress: Progre
     the firmware has no such command and finds the folder under both spellings.
 
     The ops' device paths are the local mirror of the card, and it follows every
-    op (B119). Without that, a Save after a stopped one would take a folder that is
-    gone for one that is still there, and report success.
+    op (B119); when it cannot, the sync stops with ``MirrorUpdateError``. A Save after
+    a stopped one would otherwise take a folder that is gone for one that is still
+    there, and report success.
     """
     myh = hid.device()
     myh.open_path(hid_path)

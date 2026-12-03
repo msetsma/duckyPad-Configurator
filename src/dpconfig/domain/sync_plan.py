@@ -342,8 +342,9 @@ def plan_sync_ops(scan: TreeScan) -> list[DpFileOp]:
     name ignoring case; then every write (top-level mkdir and copies, files of
     new top-level folders with each ``config.txt`` last, ``profile_info.txt``
     (B114, ``_writes``), writes inside kept folders); then the other
-    removals (inside kept folders, then top level); then the ``state_dpp.sps``
-    deletes; then the renames of folders whose spelling changed (B118). A changed
+    removals (inside kept folders, then top level); then the renames of folders
+    whose spelling changed (B118). The ``state_dpp.sps`` of a changed folder is
+    deleted before the first other op in it (``_state_deletes_first``). A changed
     file is copied over its old version, never deleted.
 
     B4 (fixed in the data-loss pass): ``scan.protected`` holds paths relative to
@@ -356,9 +357,22 @@ def plan_sync_ops(scan: TreeScan) -> list[DpFileOp]:
     protected = scan.protected
     if protected:
         file_ops_all = _keep_protected(file_ops_all, scan)
-        sps_ops = [op for op in get_remove_sps_ops(file_ops_all) if not _deletes_protected(op, protected)]
-        return file_ops_all + [op for op in sps_ops if op not in file_ops_all] + _rename_ops(scan)
-    return file_ops_all + get_remove_sps_ops(file_ops_all) + _rename_ops(scan)
+    sps_ops = [op for op in get_remove_sps_ops(file_ops_all) if not _deletes_protected(op, protected)]
+    return _state_deletes_first(file_ops_all, sps_ops) + _rename_ops(scan)
+
+
+def _state_deletes_first(ops: Sequence[DpFileOp], sps_ops: Sequence[DpFileOp]) -> list[DpFileOp]:
+    """``ops`` with each of ``sps_ops`` before the first op in its folder.
+
+    A Save after a stopped one may find nothing to change in a folder that was finished,
+    so the old state file must be gone by then (B104). Neither firmware writes one during a Save.
+    """
+    waiting = {op.source_parent: op for op in sps_ops if op not in ops}
+    ordered: list[DpFileOp] = []
+    for op in ops:
+        state_delete = waiting.pop(op.device_parent, None)
+        ordered += [op] if state_delete is None else [state_delete, op]
+    return ordered
 
 
 def without_alias_deletes(ops: Sequence[DpFileOp], model_names: Collection[str]) -> tuple[DpFileOp, ...]:

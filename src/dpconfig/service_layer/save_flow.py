@@ -33,6 +33,7 @@ from dpconfig.domain.domain_errors import (
     DeviceError,
     DuckypadError,
     EjectTimeoutError,
+    MirrorUpdateError,
     ProfileImportError,
     SaveError,
     SyncDeleteError,
@@ -267,24 +268,24 @@ def has_long_names(state: Session, ports: SavePorts) -> bool:
     return True
 
 
-def untrimmed_names_text(names: Sequence[str]) -> str:
-    """B120: why Save refuses the profile ``names`` that end in a dot or a space."""
+def untrimmed_names_text(names: Sequence[str], action: str = 'Save') -> str:
+    """B120: why ``action`` (Save or Export) refuses the profile ``names`` that end in a dot or a space."""
     listed = '\n'.join(profile_delete_confirm.listed_names([f'"{name}"' for name in names]))
     return (
         'A profile name must not end in a dot or a space, because the SD card drops them '
         f'from the folder name:\n{listed}\n\n'
         'Nothing was written. Your edits are kept.\n\n'
-        f'Rename {"it" if len(names) == 1 else "them"}, then Save again.'
+        f'Rename {"it" if len(names) == 1 else "them"}, then {action} again.'
     )
 
 
-def has_untrimmed_names(state: Session, ports: SavePorts) -> bool:
-    """B120: True (after a dialog) when Save must stop: a name ends in a dot or a space."""
+def has_untrimmed_names(state: Session, ports: SavePorts, action: str = 'Save') -> bool:
+    """B120: True (after a dialog) when ``action`` must stop: a name ends in a dot or a space."""
     names = find_untrimmed_names([str(profile.name) for profile in state.profiles])
     if not names:
         return False
-    ports.dialogs.showerror('Error', untrimmed_names_text(names))
-    ports.status.set('Save cancelled')
+    ports.dialogs.showerror('Error', untrimmed_names_text(names, action))
+    ports.status.set(f'{action} cancelled')
     return True
 
 
@@ -416,7 +417,7 @@ def save_click(state: Session, ports: SavePorts, steps: SaveSteps = DEFAULT_STEP
         state.mark_saved()  # every file was written
         ports.status.set(EJECT_TIMEOUT_STATUS)
         ports.dialogs.showwarning(EJECT_TIMEOUT_TITLE, str(e))
-    except (DeviceError, SyncDeleteError) as e:
+    except (DeviceError, MirrorUpdateError, SyncDeleteError) as e:
         ports.status.set('Save failed')
         ports.dialogs.showerror('Save failed', str(e))
     except (DuckypadError, OSError) as e:
@@ -460,7 +461,12 @@ def import_profile(state: Session, ports: SavePorts) -> None:
 def save_profile_to_temp_dir(
     state: Session, ports: SavePorts, dp_obj: DuckyPadDevice, steps: SaveSteps = DEFAULT_STEPS
 ) -> bool:
-    """Export's first half: clear the temp folder and save the model there; False (after a dialog) on failure."""
+    """Export's first half: clear the temp folder and save the model there; False (after a dialog) on failure.
+
+    B120: refuses a name that ends in a dot or a space, as Save does; Windows may not open its folder.
+    """
+    if has_untrimmed_names(state, ports, 'Export'):
+        return False
     shutil.rmtree(ports.deps.temp_dir_path, ignore_errors=True)
     if steps.save_everything(state, ports, ports.deps.temp_dir_path, dp_obj) is False:
         ports.dialogs.showerror('Error', 'Profile Export Failed')

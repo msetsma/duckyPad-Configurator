@@ -20,6 +20,7 @@ from dpconfig.domain.domain_errors import (
     DeviceBackupError,
     DeviceError,
     EjectTimeoutError,
+    MirrorUpdateError,
     ProfileLoadError,
     SyncDeleteError,
 )
@@ -232,6 +233,7 @@ def test_save_through_the_worker_makes_the_folder_equal_to_the_model(tmp_path: P
         ('linked_files', PermissionError('denied'), 'status:Save cancelled'),
         ('back_up_tree', DeviceBackupError('no room'), 'status:Save cancelled'),
         ('apply_sync', SyncDeleteError('locked'), 'error:locked'),
+        ('apply_sync', MirrorUpdateError('no copy'), 'error:no copy'),
         ('plan_sync', OSError('odd tree'), 'info:odd tree'),
     ],
 )

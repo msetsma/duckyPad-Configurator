@@ -42,6 +42,7 @@ from dpconfig.domain.dp_constants import (
     user_header_dot_txt,
 )
 from dpconfig.domain.profile_codec import parse_profile_order
+from dpconfig.domain.profile_names import trim_name
 
 
 _logger = logging.getLogger(__name__)
@@ -77,13 +78,15 @@ def read_binary_file(file_path: str | os.PathLike[str]) -> bytes:
 
 
 def save_to_file(sd_path: str, pc_dump_dir_path: str, file_name: str, file_content: bytes) -> None:
-    sd_path = sd_path.lstrip('\\/')
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    full_dir_path = os.path.join(script_dir, pc_dump_dir_path, sd_path)
-    full_file_path = os.path.join(full_dir_path, file_name)
-    os.makedirs(full_dir_path, exist_ok=True)
-    with open(full_file_path, 'wb') as file:
-        file.write(file_content)
+    """Write one file of the card's folder ``sd_path`` into the mirror.
+
+    The mirror folder has no dots or spaces at its end, like the folder on the card:
+    Windows cannot open files in ``profile_Etc...`` (B120). The load finds it (``listed_folders``).
+    """
+    sd_path = trim_name(sd_path.lstrip('\\/'))
+    folder = Path(__file__).resolve().parent / pc_dump_dir_path / sd_path
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / file_name).write_bytes(file_content)
 
 
 def _open_for_reading(sd_file_path: str, hid_obj: hid_transport.HidHandle) -> int:

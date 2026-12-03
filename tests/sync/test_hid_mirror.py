@@ -6,7 +6,10 @@ does not: a protected folder with nested sub-folders, and a ``<mirror>_before_sa
 folder left over from an interrupted refresh. Trees are hand-built in ``tmp_path``.
 """
 
+import shutil
 from pathlib import Path
+
+import pytest
 
 from dpconfig.adapters.shared import delete_path
 from dpconfig.service_layer import file_sync
@@ -43,3 +46,32 @@ def test_leftover_old_mirror_is_replaced_not_used(tmp_path: Path) -> None:
     file_sync.refresh_hid_mirror(str(mirror), str(backup), frozenset({'stale.txt'}), delete_path=delete_path)
     assert _files(mirror) == BASE
     assert sorted(p.name for p in tmp_path.iterdir()) == ['backup', 'hid_dump']
+
+
+@pytest.mark.parametrize('fails', ['copy', 'rename'])
+def test_failed_refresh_keeps_the_whole_old_mirror(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fails: str) -> None:
+    """B151 (fixed): the next Save plans against ``hid_dump``, so it must never hold only a part of the card."""
+    old = {**BASE, 'profile_B/config.txt': b'z1 b\n'}
+    mirror, backup = _write(tmp_path / 'hid_dump', old), _write(tmp_path / 'backup', BASE)
+    real_rename = Path.rename
+
+    def copytree(source: str, target: Path) -> None:
+        _write(Path(target), {'profile_info.txt': Path(source, 'profile_info.txt').read_bytes()})
+        raise OSError(28, 'No space left on device')
+
+    def rename(self: Path, target: Path) -> Path:
+        if self.name == 'hid_dump_new':
+            raise PermissionError(13, 'in use')
+        return real_rename(self, target)
+
+    if fails == 'copy':
+        monkeypatch.setattr(shutil, 'copytree', copytree)
+    else:
+        monkeypatch.setattr(Path, 'rename', rename)
+    with pytest.raises(OSError, match=r'No space|in use'):
+        file_sync.refresh_hid_mirror(str(mirror), str(backup), delete_path=delete_path)
+    assert _files(mirror) == old
+    monkeypatch.undo()
+    file_sync.refresh_hid_mirror(str(mirror), str(backup), delete_path=delete_path)
+    assert _files(mirror) == BASE
+    assert sorted(path.name for path in tmp_path.iterdir()) == ['backup', 'hid_dump']
