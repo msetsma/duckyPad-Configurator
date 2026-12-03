@@ -29,6 +29,7 @@ from dpconfig.domain.duck_objs import dp_global_settings, dp_profile
 from dpconfig.domain.profile_codec import Rgb
 from dpconfig.domain.save_scope import SaveScope
 from dpconfig.domain.sync_plan import SyncPlan
+from dpconfig.service_layer.update_label import LabelColors
 
 
 __all__ = [
@@ -215,7 +216,6 @@ class SaveDeps:
     refresh_hid_mirror: Callable[[str, str, frozenset[str]], object]
     progress: ProgressCallback | None
     pump: Callable[[], object]
-    sleep: Callable[[float], object]
     now: Callable[[], datetime]
     write_tree: Callable[[Sequence[dp_profile], dp_global_settings, SaveTarget, SaveHooks], object]
     backup_dir_name: Callable[[int, datetime], str]
@@ -267,7 +267,7 @@ class FwGatePorts:
     open_url: Callable[[str], object]
     app_update_click: Callable[[object], object]
     fw_status: Callable[[DeviceInfo], int]
-    default_button_color: str
+    label_colors: LabelColors
 
 
 class ProfileListView(Protocol):

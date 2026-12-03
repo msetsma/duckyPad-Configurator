@@ -9,6 +9,7 @@ boundary that replaced ``except Exception``.
 
 import subprocess
 import sys
+import time
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -53,11 +54,12 @@ def test_save_hooks_show_the_status_then_update() -> None:
     assert gui.events == ['set:Writing x...', 'update']
 
 
-def test_b99_the_tree_write_does_not_pause(tmp_path: Path) -> None:
+def test_b99_the_tree_write_does_not_pause(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """B99 (fixed): Save slept 50 ms after each profile folder it wrote to app data."""
     pauses: list[float] = []
+    monkeypatch.setattr(time, 'sleep', pauses.append)
     state = make_session(profiles=[_named('A'), _named('B')])
-    run = make_save_run(tmp_path, GuiStub(), state, sleep=pauses.append)
+    run = make_save_run(tmp_path, GuiStub(), state)
     out = tmp_path / 'out'
     assert save_flow.save_everything(state, run.ports, str(out), DuckyPadDevice()) is True
     assert sorted(path.name for path in out.glob('profile_*/')) == ['profile_A', 'profile_B']

@@ -27,6 +27,7 @@ from dpconfig.entrypoints.tk.offload import offload_connect, offload_drive_wait,
 from dpconfig.service_layer import file_sync
 from dpconfig.service_layer.drive_wait import MscWait, msc_drive_path
 from dpconfig.service_layer.ui_ports import FwGatePorts
+from dpconfig.service_layer.update_label import LabelColors
 from dpconfig.service_layer.worker import JobRunner
 
 
@@ -369,7 +370,7 @@ def test_fw_gate_checks_for_updates_on_the_worker_and_pumps() -> None:
         open_url=gui.record('url'),
         app_update_click=gui.record('update'),
         fw_status=fw_status,
-        default_button_color='grey',
+        label_colors=LabelColors(fg='black', bg='grey'),
     )
     offloaded = offload_fw_gate(ports, JobRunner(), pumped.set)
     assert _changed_fields(ports, offloaded) == {'fw_status'}

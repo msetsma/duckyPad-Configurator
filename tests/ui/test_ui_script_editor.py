@@ -24,11 +24,19 @@ from dpconfig.entrypoints.tk.ui_script_editor import (
 )
 from dpconfig.entrypoints.tk.ui_theme import Theme
 from dpconfig.entrypoints.tk.ui_widgets import RIGHT_CLICK_SEQUENCES
+from dpconfig.service_layer.update_label import LabelColors
 
 
 pytestmark = pytest.mark.gui
 
-THEME = Theme(link='blue', ok='green', text='purple', default_button_color='grey', monospace_font=('Courier', 10))
+THEME = Theme(
+    link='blue',
+    ok='green',
+    text='purple',
+    default_button_color='grey',
+    label_colors=LabelColors(fg='black', bg='grey'),
+    monospace_font=('Courier', 10),
+)
 
 Child = tuple[str, str, str, tuple[str, str, str, str]]
 CHILDREN: dict[float, list[Child]] = {

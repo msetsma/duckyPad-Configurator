@@ -10,7 +10,7 @@ import sys
 import tkinter
 from collections.abc import Callable
 
-from handler_support import Context, Namespace, Observed, app_of, set_text, state_of
+from handler_support import Context, Namespace, Observed, app_of, finish_startup_checks, set_text, state_of
 
 
 __all__ = ['step_header_editor', 'step_stdlib_fetch']
@@ -63,7 +63,7 @@ def _header_marked(g: Namespace) -> bool:
 
 
 def step_stdlib_fetch(ctx: Context) -> Observed:
-    """Fetch Latest in the header window, answer No, then Save & Close: the stdlib is reloaded, the header kept."""
+    """Fetch Latest in the header window, its result (the timer applies it in the app), answer No, then Save & Close: the stdlib is reloaded, the header kept."""
     settings = state_of(ctx.g).session.settings
     settings.stdlib_line_list = []
     header_before = list(settings.user_header_line_list)
@@ -71,6 +71,8 @@ def step_stdlib_fetch(ctx: Context) -> Observed:
 
     def act(window: tkinter.Toplevel) -> None:
         _button(window, 'Fetch Latest').invoke()
+        finish_startup_checks(ctx.g)
+        window.update()
         _button(window, 'Save & Close').invoke()
 
     rechecks = _in_header_editor(ctx, act)

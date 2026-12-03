@@ -55,7 +55,7 @@ uv run python duckypad_config.py
 | `psutil` | List partitions to find the Pro's drive | `hid_op.get_duckypad_drive_windows` and `hid_op.get_duckypad_drive_mac` (`psutil.disk_partitions`) |
 | `pyinstaller` | Builds only | `_build_*.py` |
 | `requests` | stdlib download | `http_fetch.requests_get` (the default fetch of `ds_stdlib.fetch_update`), `ds_stdlib` (only to catch `RequestException`) |
-| `darkdetect` | OS dark mode at startup | `tk_gui.start_gui` (one `darkdetect.isDark()` call, since step 7.10; was at import) |
+| `darkdetect` | macOS dark mode at startup | `tk_gui.is_window_dark` (one `darkdetect.isDark()` call, on macOS only since the B41 fix) |
 | `certifi` | CA bundle; `SSL_CERT_FILE` set at import so `urllib` works in the frozen app | `app_bootstrap.configure_process` (since step L1b; was `shared.py:3-4` at `e8d5d58`) |
 | `duckstack-compiler` (a commit of `msetsma/DuckStack`) | The duckyScript compiler, the `dsvm_*` modules (§7) | `compile_service`, `syntax_check`, `ui_header_editor` |
 | `pywin32` (`; sys_platform == "win32"`, Windows only) | `win32api.GetVolumeInformation` for the drive label | `hid_op` (imported only on `win32`, used by `get_duckypad_drive_windows`); removed from requirements in `2a06cdd`, restored with a platform marker in step 2 (B23) |

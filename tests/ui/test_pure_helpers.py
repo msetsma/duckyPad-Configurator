@@ -149,6 +149,38 @@ def test_theme_matches_the_legacy_literals(platform: str, is_dark: bool) -> None
     assert theme.monospace_font == _legacy_monospace_font(platform)
 
 
+@pytest.mark.parametrize(
+    ('platform', 'is_dark', 'expected'),
+    [
+        ('win32', False, ('black', 'SystemButtonFace')),
+        ('darwin', False, ('black', 'SystemButtonFace')),
+        ('linux', False, ('black', 'grey')),
+        ('win32', True, ('white', 'SystemButtonFace')),
+        ('darwin', True, ('systemTextColor', 'systemWindowBackgroundColor')),
+        ('linux', True, ('black', 'grey')),
+    ],
+)
+def test_update_label_colours_are_readable_in_a_dark_window(
+    platform: str, is_dark: bool, expected: tuple[str, str]
+) -> None:
+    """B41: light windows keep the old black; a dark one gets a pair that contrasts."""
+    theme = ui_theme.Theme.detect(is_dark=is_dark, platform=platform)
+    assert (theme.label_colors.fg, theme.label_colors.bg) == expected
+
+
+@pytest.mark.parametrize(
+    ('rgb', 'expected'),
+    [
+        ((0xF0F0, 0xF0F0, 0xF0F0), False),
+        ((0xD9D9, 0xD9D9, 0xD9D9), False),
+        ((0x3232, 0x3232, 0x3232), True),
+        ((0, 0, 0), True),
+    ],
+)
+def test_is_dark_color(rgb: tuple[int, int, int], expected: bool) -> None:
+    assert ui_theme.is_dark_color(rgb) is expected
+
+
 def test_monospace_families() -> None:
     assert ui_theme.monospace_font('win32') == ('Consolas', 10)
     assert ui_theme.monospace_font('darwin') == ('Menlo', 10)
@@ -327,6 +359,9 @@ def test_script_text_for(script: str, expected: str) -> None:
     assert ui_text.script_text_for(_key('other', script), on_release=True) == expected
 
 
+COLORS = update_label.LabelColors(fg='FG', bg='DEFAULT')
+
+
 @pytest.mark.parametrize(
     ('status', 'text', 'bg', 'clickable'),
     [
@@ -337,14 +372,14 @@ def test_script_text_for(script: str, expected: str) -> None:
     ],
 )
 def test_app_update_label(status: int, text: str, bg: str, clickable: bool) -> None:
-    assert update_label.app_update_label(status, '4.0.3', 'DEFAULT') == update_label.UpdateLabel(
-        text, 'black', bg, clickable
+    assert update_label.app_update_label(status, '4.0.3', COLORS) == update_label.UpdateLabel(
+        text, 'black' if clickable else 'FG', bg, clickable
     )
 
 
 def test_app_checking_label() -> None:
-    assert update_label.app_checking_label('4.0.3', 'DEFAULT') == update_label.UpdateLabel(
-        'This app (4.0.3): Checking...', 'black', 'DEFAULT', clickable=False
+    assert update_label.app_checking_label('4.0.3', COLORS) == update_label.UpdateLabel(
+        'This app (4.0.3): Checking...', 'FG', 'DEFAULT', clickable=False
     )
 
 
@@ -357,6 +392,6 @@ def test_app_checking_label() -> None:
     ],
 )
 def test_fw_update_label(status: int, text: str, bg: str, clickable: bool) -> None:
-    assert update_label.fw_update_label(status, '3.2.0', 'DEFAULT') == update_label.UpdateLabel(
-        text, 'black', bg, clickable
+    assert update_label.fw_update_label(status, '3.2.0', COLORS) == update_label.UpdateLabel(
+        text, 'black' if clickable else 'FG', bg, clickable
     )

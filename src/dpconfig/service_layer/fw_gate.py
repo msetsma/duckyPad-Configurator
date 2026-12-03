@@ -43,7 +43,7 @@ def print_fw_update_label(ports: FwGatePorts, dp_info_dict: DeviceInfo) -> str:
     """Check for a firmware update and show the result on the firmware label; the device's version."""
     this_version = dp_info_dict['fw_version']
     fw_result = ports.fw_status(dp_info_dict)
-    style = update_label.fw_update_label(fw_result, this_version, ports.default_button_color)
+    style = update_label.fw_update_label(fw_result, this_version, ports.label_colors)
 
     def on_click(event: object) -> None:
         del event

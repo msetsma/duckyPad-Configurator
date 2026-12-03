@@ -130,7 +130,6 @@ def _save(g: dict[str, Any]) -> Checks:
         and deps.refresh_hid_mirror.keywords == {'delete_path': sys.modules['dpconfig.adapters.shared'].delete_path},
         'progress': deps.progress is g['show_device_progress'],
         'pump': deps.pump == app_of(g).root.update,
-        'sleep': deps.sleep is time.sleep,
         'now': deps.now == datetime.now,
         'write_tree': deps.write_tree is store.write_profile_tree,
         'backup_dir_name': deps.backup_dir_name is store.make_backup_dir_name,
@@ -170,7 +169,7 @@ def _fw_gate(g: dict[str, Any]) -> Checks:
         'app_update_click': ports.app_update_click is g['app_update_click'],
         'fw_status': ports.fw_status is sys.modules['dpconfig.adapters.check_update'].get_firmware_update_status,
         'fw_status_on_worker': _fw_status_runs_on_worker(g),
-        'default_button_color': ports.default_button_color == app_of(g).theme.default_button_color,
+        'label_colors': ports.label_colors is app_of(g).theme.label_colors,
     }
 
 
@@ -193,11 +192,15 @@ def _msc_wait(g: dict[str, Any]) -> Checks:
 def _header_editor(g: dict[str, Any]) -> Checks:
     """Step 7.8: the header window's deps."""
     deps = g['header_editor_deps']()
-    recheck = deps.recheck_script
+    recheck, fetch = deps.recheck_script, deps.fetch_stdlib
     return {
         'dialogs': type(deps.dialogs) is g['TkDialogs'],
         'stdlib_path': deps.stdlib_path == g['ext_lib_path'],
         'open_folder': deps.open_folder is g['open_directory_in_file_browser'],
+        'fetch_stdlib': isinstance(fetch, partial)
+        and fetch.func is g['startup_checks'].fetch_latest_stdlib
+        and fetch.args == (g['APP_STATE'], g['ext_lib_path'])
+        and not fetch.keywords,
         'recheck_script': isinstance(recheck, partial)
         and recheck.func is g['check_syntax']
         and recheck.args == ()

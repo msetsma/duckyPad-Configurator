@@ -4,20 +4,19 @@ Moved from ``duckypad_config.py`` with its behaviour unchanged. The window is
 modal (``grab_set`` and ``parent.wait_window``). Its text goes into
 ``settings.user_header_line_list`` when it opens, 500 ms after each edit, and on
 "Save & Close" or Escape, which then closes it and re-checks the selected key's
-script. "Fetch Latest" is the stdlib fetch with ``force_fetch=True`` (the
-startup fetch is in ``startup_checks``). What the window calls outside Tk
-comes in through ``HeaderEditorDeps``, which ``tk_gui`` builds per
-click.
+script. "Fetch Latest" starts ``startup_checks.fetch_latest_stdlib``, which runs
+off the Tk thread (B20). What the window calls outside Tk comes in through
+``HeaderEditorDeps``, which ``tk_gui`` builds per click.
 """
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
-from tkinter import Button, Frame, Label, LabelFrame, Misc, Text, Toplevel, font
+from tkinter import DISABLED, NORMAL, Button, Frame, Label, LabelFrame, Misc, Text, Toplevel, font
 from typing import Protocol
 
 import dsvm_make_bytecode
-from dpconfig.adapters import ds_stdlib
+from dpconfig.adapters.ds_stdlib import stdlib_fetch_result
 from dpconfig.domain.dp_constants import USER_HEADER_SOURCE_TAG_NO_SPACE
 from dpconfig.domain.duck_objs import dp_global_settings
 from dpconfig.entrypoints.tk import web_links
@@ -60,24 +59,37 @@ class HeaderEditorDeps:
     """What the header window calls outside Tk.
 
     ``stdlib_path``: the stdlib cache folder; ``open_folder``: shows a folder in the file browser;
+    ``fetch_stdlib(show)``: starts the stdlib download and returns; ``show`` gets its result later;
     ``recheck_script``: re-checks the selected key's script after Save & Close.
     """
 
     dialogs: YesNoDialogs
     stdlib_path: str
     open_folder: Callable[[str], object]
+    fetch_stdlib: Callable[[Callable[[stdlib_fetch_result], object]], object]
     recheck_script: Callable[[], object]
     theme: Theme
     scale: float
 
 
-def stdlib_fetch_click(settings: dp_global_settings, deps: HeaderEditorDeps) -> None:
-    """Fetch the latest stdlib now, reload it, and offer to show the fetched file."""
-    fetch_result = ds_stdlib.fetch_update(deps.stdlib_path, force_fetch=True)
-    result_string = f'Fetch result: {fetch_result.name}\n\nSee fetched file?'
-    settings.stdlib_line_list = ds_stdlib.get_latest_stdlib_lines(deps.stdlib_path)
-    if deps.dialogs.askyesno('Info', result_string):
+def _show_fetch_result(button: Button, deps: HeaderEditorDeps, result: stdlib_fetch_result) -> None:
+    """Enable the button again and offer to show the fetched file; nothing once the window is closed."""
+    if not button.winfo_exists():
+        return
+    button.configure(state=NORMAL)
+    if deps.dialogs.askyesno('Info', f'Fetch result: {result.name}\n\nSee fetched file?'):
         deps.open_folder(deps.stdlib_path)
+
+
+def stdlib_fetch_click(button: Button, deps: HeaderEditorDeps) -> None:
+    """Start the fetch of the latest stdlib; ``button`` stays disabled until its result is shown.
+
+    The result's question waits for an idle event loop: the result can arrive inside the 500 ms timer,
+    which a dialog would stop. The root runs it, because the window may be gone by then.
+    """
+    root = button.nametowidget('.')
+    button.configure(state=DISABLED)
+    deps.fetch_stdlib(lambda result: root.after_idle(_show_fetch_result, button, deps, result))
 
 
 def color_header_button(button: Button, header_lines: Sequence[str] | None, theme: Theme, platform: str) -> None:
@@ -86,7 +98,7 @@ def color_header_button(button: Button, header_lines: Sequence[str] | None, them
     if platform == 'darwin':
         button.configure(highlightbackground=theme.ok if has_content else theme.default_button_color)
     else:
-        button.configure(fg=theme.ok if has_content else 'black')  # B41
+        button.configure(fg=theme.ok if has_content else theme.text)
 
 
 class HeaderEditor:
@@ -132,15 +144,15 @@ class HeaderEditor:
         deps.recheck_script()
 
 
-def _build_stdlib_frame(frame: LabelFrame, settings: dp_global_settings, deps: HeaderEditorDeps) -> None:
+def _build_stdlib_frame(frame: LabelFrame, deps: HeaderEditorDeps) -> None:
     stdlib_info_label = Label(frame, text=_STDLIB_INFO, justify='center')
     stdlib_info_label.pack(side='top', pady=(5, 5))
     stdlib_btn_container = Frame(frame)
     stdlib_btn_container.pack(side='bottom', fill='x', padx=5, pady=5)
     btn_stdlib_docs = Button(stdlib_btn_container, text='StdLib Docs', command=web_links.open_stdlib_doc_url)
     btn_stdlib_docs.pack(side='left', fill='x', expand=True, padx=(0, 2))
-    fetch = partial(stdlib_fetch_click, settings, deps)
-    btn_fetch_latest = Button(stdlib_btn_container, text='Fetch Latest', command=fetch)
+    btn_fetch_latest = Button(stdlib_btn_container, text='Fetch Latest')
+    btn_fetch_latest.configure(command=partial(stdlib_fetch_click, btn_fetch_latest, deps))
     btn_fetch_latest.pack(side='right', fill='x', expand=True, padx=(2, 0))
 
 
@@ -183,7 +195,7 @@ def _make_window(parent: Misc, scale: float) -> tuple[Toplevel, LabelFrame, Labe
 def open_header_editor(parent: Misc, settings: dp_global_settings, deps: HeaderEditorDeps) -> None:
     """Show the header window over ``parent`` and return when it is closed."""
     window, stdlib_frame, user_header_frame = _make_window(parent, deps.scale)
-    _build_stdlib_frame(stdlib_frame, settings, deps)
+    _build_stdlib_frame(stdlib_frame, deps)
     save_btn, status, textbox = _build_header_frame(user_header_frame, deps.theme)
     if settings.user_header_line_list:
         textbox.insert('1.0', '\n'.join(settings.user_header_line_list))

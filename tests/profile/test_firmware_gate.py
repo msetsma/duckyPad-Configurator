@@ -15,6 +15,7 @@ import pytest
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from dpconfig.service_layer import fw_gate
 from dpconfig.service_layer.ui_ports import FwGatePorts
+from dpconfig.service_layer.update_label import LabelColors
 
 
 DP20_PAGE = 'https://dekunukem.github.io/duckyPad/firmware_updates_and_version_history.html'
@@ -61,7 +62,7 @@ def _ports(gui: FakeFirmwareGui) -> FwGatePorts:
         open_url=gui.open_url,
         app_update_click=gui.app_update_click,
         fw_status=lambda info: gui.fw_status,
-        default_button_color='DEFAULT',
+        label_colors=LabelColors(fg='FG', bg='DEFAULT'),
     )
 
 
@@ -136,7 +137,7 @@ def test_label_up_to_date() -> None:
     gui = FakeFirmwareGui(fw_status=0)
     ports = _ports(gui)
     assert fw_gate.print_fw_update_label(ports, _info(DP_MODEL_DUCKYPAD_PRO, '3.2.0')) == '3.2.0'
-    assert gui.label_config == {'text': 'Firmware (3.2.0): Up to date', 'fg': 'black', 'bg': 'DEFAULT', 'cursor': ''}
+    assert gui.label_config == {'text': 'Firmware (3.2.0): Up to date', 'fg': 'FG', 'bg': 'DEFAULT', 'cursor': ''}
     assert gui.bindings == {}
 
 
@@ -163,5 +164,5 @@ def test_label_unknown_unbinds_and_resets_the_cursor() -> None:
     fw_gate.print_fw_update_label(ports, _info(DP_MODEL_DUCKYPAD_PRO, '3.2.0'))
     gui.fw_status = 2
     fw_gate.print_fw_update_label(ports, _info(DP_MODEL_DUCKYPAD_PRO, '3.2.0'))
-    assert gui.label_config == {'text': 'Firmware: Unknown', 'fg': 'black', 'bg': 'DEFAULT', 'cursor': ''}
+    assert gui.label_config == {'text': 'Firmware: Unknown', 'fg': 'FG', 'bg': 'DEFAULT', 'cursor': ''}
     assert gui.bindings == {}

@@ -5,12 +5,14 @@ STARTUP_FETCH_TIMEOUT_S (5 s); the "Fetch Latest" button keeps 30 s.
 """
 
 import ast
+import threading
 from pathlib import Path
 
 import pytest
 from src_paths import module_paths
 
 from dpconfig.adapters import ds_stdlib
+from dpconfig.adapters.http_fetch import HttpGet
 from dpconfig.domain.domain_errors import NetworkError
 from services.fakes import FakeFetch, FakeRequestsResponse, Recorder
 
@@ -64,6 +66,44 @@ def test_force_fetch_keeps_30s(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(ds_stdlib.time, 'time', _clock)
     assert ds_stdlib.fetch_update(str(tmp_path), force_fetch=True) == R.SUCCESS
     assert [c.kwargs for c in fake.calls] == [{'timeout': 30}]
+
+
+def test_two_fetches_never_overlap(tmp_path: Path) -> None:
+    """B20: "Fetch Latest" may start while the startup fetch still runs; then it waits, and downloads after it."""
+    started, release = threading.Event(), threading.Event()
+    events: list[str] = []
+
+    def slow(url: str, timeout_s: float) -> str:
+        del url, timeout_s
+        started.set()
+        assert release.wait(10)
+        events.append('slow ended')
+        return 'SLOW'
+
+    def forced(url: str, timeout_s: float) -> str:
+        del url, timeout_s
+        events.append('forced began')
+        return 'FORCED'
+
+    def run(get: HttpGet, stamp: int) -> threading.Thread:
+        thread = threading.Thread(
+            target=lambda: ds_stdlib.fetch_update(str(tmp_path), True, fetch=get, clock=lambda: stamp), daemon=True
+        )
+        thread.start()
+        return thread
+
+    first = run(slow, NOW)
+    assert started.wait(10)
+    second = run(forced, NOW + 1)
+    second.join(0.2)
+    assert events == []
+    release.set()
+    for thread in (first, second):
+        thread.join(10)
+    assert events == ['slow ended', 'forced began']
+    assert [(p.name, p.read_text(encoding='utf-8')) for p in tmp_path.iterdir()] == [
+        (f'dpds_stdlib_{NOW + 1}.txt', 'FORCED')
+    ]
 
 
 def _fetch_update_calls() -> list[ast.Call]:
