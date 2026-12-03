@@ -18,6 +18,7 @@ from save_fakes import RecordingGui, SaveRun, make_save_run
 from dpconfig.adapters import device_backup
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.domain_errors import DeviceReplyError, SyncDeleteError
+from dpconfig.domain.file_op import FileAction
 from dpconfig.domain.sync_plan import SyncPlan
 from dpconfig.service_layer import file_sync, load_notice, profile_delete_confirm, save_flow
 from dpconfig.service_layer.profile_delete_confirm import ProfileChanges
@@ -284,8 +285,10 @@ def test_b18_drive_that_does_not_come_back_cancels_before_the_plan(tmp_path: Pat
     assert (tmp_path / 'backups' / 'b1' / 'profile_A' / 'key1.txt').exists()
 
 
-@pytest.mark.parametrize('connection', ['hidmsg', 'local_dir'])
-def test_b18_gone_folder_cancels_without_an_msc_reboot(tmp_path: Path, connection: str) -> None:
+@pytest.mark.parametrize(
+    ('connection', 'template'), [('hidmsg', save_flow.MIRROR_GONE_TEXT), ('local_dir', save_flow.TARGET_GONE_TEXT)]
+)
+def test_b18_gone_folder_cancels_without_an_msc_reboot(tmp_path: Path, connection: str, template: str) -> None:
     """B18 (fixed): a local folder or HID mirror that is gone is not an MSC drive; Save stops with a dialog."""
     gui = ConfirmGui(answer=True)
     glue = _prepare(tmp_path, gui, connection, {'profile_A/key1.txt': KEY})
@@ -295,7 +298,43 @@ def test_b18_gone_folder_cancels_without_an_msc_reboot(tmp_path: Path, connectio
     reboots: list[object] = []
     glue = glue.with_deps(msc_drive=reboots.append)
     glue.save_click()
-    text = save_flow.TARGET_GONE_TEXT.format(path=tmp_path / 'device')
+    text = template.format(path=tmp_path / 'device')
     assert gui.calls == [f'error:{text}', 'status:Save cancelled']
     assert reboots == []
     assert not (tmp_path / 'device').exists()
+    assert (tmp_path / 'backups' / 'b1' / 'profile_A' / 'key1.txt').exists()
+
+
+@pytest.mark.parametrize('connection', ['usbmsc', 'local_dir'])
+def test_b142_save_again_works_once_the_target_is_back(tmp_path: Path, connection: str) -> None:
+    """What ``DRIVE_TIMEOUT_TEXT`` and ``TARGET_GONE_TEXT`` tell the user: no Connect, so the edits stay."""
+    gui = ConfirmGui(answer=True)
+    glue = _prepare(tmp_path, gui, connection, {'profile_A/key1.txt': b'STRING new\n', 'profile_B/key1.txt': KEY})
+    target, away = tmp_path / 'device', tmp_path / 'away'
+    target.rename(away)
+    glue = glue.with_deps(msc_drive=lambda info: None, apply_sync=file_sync.apply_sync)
+    glue.save_click()
+    assert gui.calls[-1] == 'status:Save cancelled'
+    away.rename(target)
+    glue.with_steps(backup_dir_name=lambda state, ports: 'b2').save_click()
+    assert gui.calls[-1] == 'status:Done!'
+    assert (target / 'profile_A' / 'key1.txt').read_bytes() == b'STRING new\n'
+
+
+def test_b142_an_empty_2020_mirror_would_hide_the_cards_files_from_the_sync(tmp_path: Path) -> None:
+    """Why ``MIRROR_GONE_TEXT`` sends the user to Connect: the removed ``profile_B`` would stay on the card."""
+    gui = ConfirmGui(answer=True)
+    glue = _prepare(tmp_path, gui, 'hidmsg', {'profile_A/key1.txt': KEY})
+    deletes: list[list[str]] = []
+
+    def plan(orig: str, model: str, protected: frozenset[str]) -> SyncPlan:
+        made = file_sync.plan_sync(orig, model, protected)
+        deletes.append([op.action for op in made.ops if op.action in {FileAction.RMDIR, FileAction.DELETE_FILE}])
+        return SyncPlan(device_root=orig, model_root=model, ops=())
+
+    glue = glue.with_deps(plan_sync=plan, apply_sync=lambda *args: None)
+    glue.save_click()
+    shutil.rmtree(tmp_path / 'device')
+    (tmp_path / 'device').mkdir()
+    glue.with_steps(backup_dir_name=lambda state, ports: 'b2').save_click()
+    assert [bool(found) for found in deletes] == [True, False]

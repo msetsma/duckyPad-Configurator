@@ -77,7 +77,7 @@ def test_other_error_on_first_profile_during_connect_restores_the_whole_previous
     old_report = state.skipped_on_load.report
     state.saved = old_saved = take_snapshot([], settings)
     gui = SelectFails(error=AttributeError, scan=[PRO_INFO], drive=str(TREES / 'pro_typical'))
-    run = make_connect_run(tmp_path, gui, state)
+    run = make_connect_run(tmp_path, gui, state, has_unsaved_changes=lambda: False)
     with pytest.raises(AttributeError, match='no row'):
         run.connect_button_click()
     assert (device.device_type, device.connection_type, device.info_dict, state.root_path) == (

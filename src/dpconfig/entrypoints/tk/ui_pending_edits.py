@@ -1,4 +1,4 @@
-"""Edits the model does not have yet when the window closes (B40).
+"""Edits the model does not have yet when the window closes (B40) or Connect starts (B142).
 
 A text box's ``<<Modified>>`` is queued, so a close can come before its handler
 ran; the header window stores its text only 500 ms after an edit.

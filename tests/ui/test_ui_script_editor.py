@@ -124,7 +124,7 @@ def test_options(tk_root: tkinter.Tk) -> None:
     assert str(box.cget('font')) == 'Courier 10'
     char_width = font.Font(root=tk_root, font=THEME.monospace_font).measure('0')
     assert [int(str(stop)) for stop in tk_root.tk.splitlist(box.cget('tabs'))] == [char_width * 2]
-    assert str(box.tag_cget('error', 'background')) == '#ffff00'
+    assert [str(box.tag_cget('error', name)) for name in ('foreground', 'background')] == ['black', '#ffff00']
     assert str(editor.status.cget('text')) == ''
     assert str(editor.release_tab.cget('fg')) != THEME.ok
 

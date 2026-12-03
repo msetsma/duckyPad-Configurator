@@ -56,6 +56,7 @@ __all__ = [
     'EJECT_TIMEOUT_STATUS',
     'EJECT_TIMEOUT_TITLE',
     'IMPORT_CLASH_TEXT',
+    'MIRROR_GONE_TEXT',
     'TARGET_GONE_TEXT',
     'SaveSteps',
     'ask_stale_key_files',
@@ -86,8 +87,19 @@ DRIVE_TIMEOUT_TEXT = (
     "duckyPad didn't show up in time!\n\nNothing was written to it. Your edits are kept: press Save to try again."
 )
 TARGET_GONE_TEXT = (
-    "Can't find the save target:\n{path}\n\nNothing was written to it. Your edits are kept: "
-    'press Connect (or select the folder again), then Save.'
+    "Can't find the save target:\n{path}\n\nNothing was written to it. Your edits are still in this window, "
+    'and the new backup holds what Save would write.\n\n'
+    'Make the folder available again at the same path, then press Save again. '
+    'Do not press Connect: it replaces your edits.'
+)
+# Not "Save again": a mirror that is empty or old hides files of the card from the sync. Only Connect reads the card.
+MIRROR_GONE_TEXT = (
+    "Can't find the copy of the SD card that Connect made:\n{path}\n\n"
+    'Nothing was written to the duckyPad. Your edits are still in this window, '
+    'and the new backup holds what Save would write.\n\n'
+    'Only Connect can make the copy again, and it replaces your edits. '
+    'So first Export the profiles you changed. Then press Connect, remove their old versions, Import yours and Save. '
+    'Export leaves out the header ("Edit Headers"): copy its text too if you changed it.'
 )
 LINK_CHECK_FAILED_TEXT = (
     'Could not check the {target} before saving:\n\n{error}\n\nNothing was written. Your edits are kept.'
@@ -330,7 +342,8 @@ def _ready_target(state: Session, ports: SavePorts) -> bool:
             return True
         text = DRIVE_TIMEOUT_TEXT
     else:
-        text = TARGET_GONE_TEXT.format(path=state.root_path)
+        is_mirror = state.device.connection_type == state.device.hidmsg
+        text = (MIRROR_GONE_TEXT if is_mirror else TARGET_GONE_TEXT).format(path=state.root_path)
     ports.dialogs.showerror('Error', text)
     ports.status.set('Save cancelled')
     return False
@@ -350,6 +363,7 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
         plan = deps.plan_sync(state.root_path, this_backup_path, protected)
     if not back_up_device(state, ports, plan):
         return
+    state.mark_sync_started()
     deps.apply_sync(plan, state.device, deps.progress)
     state.skipped_on_load.synced(this_backup_path, deleting)
     _reboot_device(state, ports, this_backup_path, protected)

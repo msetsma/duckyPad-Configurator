@@ -93,6 +93,10 @@ class Dialogs(Protocol):
         """Folder picker; '' when cancelled."""
         ...
 
+    def askyesno_warning(self, title: str, message: str) -> bool:
+        """Yes/No question with the warning icon; No is the default button, so Enter answers No."""
+        ...
+
 
 class StatusLine(Protocol):
     """The root-folder status text under the Connect button (Tk: a ``StringVar``)."""
@@ -148,7 +152,7 @@ class LoadTree(Protocol):
 
 @dataclass(frozen=True)
 class ConnectDeps:
-    """The device layer, tree loader and settings Connect calls."""
+    """The device layer, tree loader, settings and unsaved-changes check Connect calls."""
 
     platform: str
     scan: Callable[[], Sequence[DeviceInfo] | None]
@@ -163,6 +167,7 @@ class ConnectDeps:
     backup_path: str
     open_mac_linux_instruction: Callable[[], object]
     load_tree: LoadTree
+    has_unsaved_changes: Callable[[], bool]
 
 
 # What showing the first profile may raise without failing the load (step 7.6 decision); the Tk GUI adds ``TclError``.
@@ -189,10 +194,6 @@ class SaveDialogs(Dialogs, Protocol):
 
     def askopenfilename(self, title: str) -> str:
         """File picker; '' when cancelled."""
-        ...
-
-    def askyesno_warning(self, title: str, message: str) -> bool:
-        """Yes/No question with the warning icon; No is the default button, so Enter answers No."""
         ...
 
 

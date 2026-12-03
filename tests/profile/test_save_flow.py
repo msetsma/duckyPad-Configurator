@@ -7,6 +7,7 @@ ports, the default steps and the ``except (DuckypadError, OSError)``
 boundary that replaced ``except Exception``.
 """
 
+import contextlib
 import subprocess
 import sys
 import time
@@ -268,6 +269,43 @@ def test_b40_a_failed_save_stays_unsaved(tmp_path: Path, step: str) -> None:
     state = _edited(_connected('hidmsg'))
     _empty_plan_run(tmp_path, RecordingGui(), state).with_deps(**{step: _failing(error)}).save_click()
     assert state.has_unsaved_changes() is True
+
+
+@pytest.mark.parametrize('step', ['apply_sync', 'sw_reset'])
+@pytest.mark.parametrize('error', [DeviceError('no answer'), OSError('full'), KeyError('bug')])
+def test_b144_a_save_that_failed_after_it_wrote_stays_unsaved_without_the_edit(
+    tmp_path: Path, step: str, error: Exception
+) -> None:
+    """The target may hold the edit or a part of it, so the model of the last load is not saved either."""
+    state = _edited(_connected('hidmsg'))
+    run = _empty_plan_run(tmp_path, RecordingGui(), state)
+    with contextlib.suppress(KeyError):
+        run.with_deps(**{step: _failing(error)}).save_click()
+    state.profiles.pop()
+    assert state.has_unsaved_changes() is True
+    again = run.with_deps(backup_path=str(tmp_path / 'again'))
+    again.with_deps(plan_sync=_failing(DeviceError('no answer'))).save_click()
+    assert state.has_unsaved_changes() is True
+    run.with_deps(backup_path=str(tmp_path / 'last')).save_click()
+    assert state.has_unsaved_changes() is False
+
+
+def test_b144_a_save_that_failed_before_the_sync_keeps_the_last_saved_model(tmp_path: Path) -> None:
+    state = _edited(_connected('hidmsg'))
+    run = _empty_plan_run(tmp_path, RecordingGui(), state)
+    run.with_deps(back_up_tree=_failing(DeviceBackupError('no'))).save_click()
+    state.profiles.pop()
+    assert state.has_unsaved_changes() is False
+
+
+def test_b144_the_model_counts_as_unsaved_while_the_sync_runs(tmp_path: Path) -> None:
+    seen: list[bool] = []
+    state = make_session()
+    state.mark_saved()
+    _empty_plan_run(
+        tmp_path, RecordingGui(), state, apply_sync=lambda *args: seen.append(state.has_unsaved_changes())
+    ).save_click()
+    assert (seen, state.has_unsaved_changes()) == ([True], False)
 
 
 def test_b40_a_refused_save_and_the_export_save_stay_unsaved(tmp_path: Path) -> None:

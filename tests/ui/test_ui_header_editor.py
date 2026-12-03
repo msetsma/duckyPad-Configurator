@@ -190,14 +190,17 @@ def test_closing_without_saving_keeps_what_the_last_check_stored(tk_root: tkinte
 def test_a_bad_line_is_shown_and_highlighted(tk_root: tkinter.Tk) -> None:
     settings = dp_global_settings(user_header_line_list=['DEFINE X 1', 'NOT_A_COMMAND'], stdlib_line_list=[])
     seen: dict[str, object] = {}
+    colors: list[str] = []
 
     def act(window: tkinter.Toplevel) -> None:
         status = _status(window)
         ranges = _textbox(window).tag_ranges('error_highlight')
         seen.update(text=status.cget('text'), fg=str(status.cget('fg')), ranges=[str(index) for index in ranges])
+        colors.extend(str(_textbox(window).tag_cget('error_highlight', name)) for name in ('foreground', 'background'))
 
     _run(tk_root, settings, Recorder(), act)
     assert seen == {'text': 'Unknown symbol "NOT_A_COMMAND"', 'fg': 'red', 'ranges': ['2.0', '3.0']}
+    assert colors == ['black', 'yellow']
 
 
 def test_an_edit_is_checked_once_after_the_delay(tk_root: tkinter.Tk) -> None:

@@ -176,7 +176,7 @@ def _build_header_frame(frame: LabelFrame, theme: Theme) -> tuple[Button, Label,
     textbox.configure(font=script_box_font, tabs=(char_width * 2))
     textbox.pack(side='top', fill='both', expand=True, padx=10)
     add_right_click_menu(textbox)
-    textbox.tag_config(_ERROR_TAG, background='yellow')
+    textbox.tag_config(_ERROR_TAG, foreground='black', background='yellow')  # black: B136
     return save_btn, bottom_label, textbox
 
 

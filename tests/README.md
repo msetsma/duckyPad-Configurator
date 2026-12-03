@@ -73,7 +73,8 @@ Step 8.1 (one operation at a time, B11; [step8-concurrency-plan.md](../docs/step
 - `tests/ui/test_operation.py` (no Tk): the gate `operation.run_exclusive` and `unless_busy`.
 - `tests/ui/test_ui_input_lock.py` (`gui`): the grab, the focus, the busy cursor (step 8.6) and queued keys on the real `tk_root` (the close guard's tests are in `test_close_guard.py` since step 8.3).
 - `tests/ui/test_ui_app.py`: `ui_app.guard_callbacks` guards every callback field except the ones listed there. A new record or field fails until it is classified.
-- `tests/ui/handler_steps_close.py`, steps of `handler_runner.py`: the real window's close with unsaved changes (B40; the rules are in `tests/profile/test_unsaved_changes.py`) and the 2020's one-line key names (B50).
+- `tests/ui/handler_steps_close.py`, steps of `handler_runner.py`: the real window's close with unsaved changes (B40; the rules are in `tests/profile/test_unsaved_changes.py`), Connect with them (B142; the flow is in `tests/profile/test_connect_unsaved.py`) and the 2020's one-line key names (B50).
+- `tests/ui/test_close_under_header.py` (`gui`): the real app closed while "Edit Headers" is open ends without a traceback (B143).
 - `tests/ui/handler_steps_busy.py`, steps of `handler_runner.py`: the real GUI is attacked (Save, Connect, Import, edits, window close) from inside a running operation, over fake device calls. Collect the errors an attack raises in a list and check that it is empty: `write_tree` turns them into "Save FAILED!".
 
 Step 8.2 (the compile pumps after each key) adds `tests/profile/test_compile_pump.py` (when `after_key` runs, its errors, the bytecode with a live syntax check in between, the pump in `save_everything`) and the step `busy_compile` in `handler_steps_busy.py`.

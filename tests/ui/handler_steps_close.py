@@ -1,4 +1,4 @@
-"""Handler-runner steps for closing the window with unsaved changes (B40) and the 2020's one-line key names (B50)."""
+"""Handler-runner steps for closing the window with unsaved changes (B40), Connect with them (B142) and the 2020's one-line key names (B50)."""
 
 import shutil
 import tkinter
@@ -7,7 +7,7 @@ from collections.abc import Callable
 from handler_support import TREES, Context, Namespace, Observed, app_of, key_at, select_profile, set_text, state_of
 
 
-__all__ = ['step_dp20_key_name', 'step_unsaved_close']
+__all__ = ['step_dp20_key_name', 'step_unsaved_close', 'step_unsaved_connect']
 
 
 def _load(ctx: Context, tree: str, *, is_dp24: bool) -> None:
@@ -127,6 +127,61 @@ def step_unsaved_close(ctx: Context) -> Observed:
     _header_typed(g, closed)
     seen['header_stored'] = state_of(g).session.settings.user_header_line_list[0]
     return {**seen, 'closed': closed}
+
+
+def step_unsaved_connect(ctx: Context) -> Observed:
+    """B142: text still in the header window or a box makes Connect ask, under the lock and before the scan.
+
+    The first Connect runs while "Edit Headers" is open (Tk's grab keeps a user from that). The last one gets Yes.
+    """
+    g = ctx.g
+    root = app_of(g).root
+    hid_op = g['hid_op']
+    real_scan = hid_op.scan_duckypads
+    scans: list[str | None] = []
+    grabs: list[str] = []
+    real_ask = g['TkDialogs'].askyesno_warning
+
+    def scan() -> list[dict[str, object]]:
+        scans.append(state_of(g).operation)
+        return []
+
+    def ask(dialogs: object, title: str, message: str) -> bool:
+        grabs.append(str(root.grab_current()))
+        return real_ask(dialogs, title, message)
+
+    def type_and_connect(box: tkinter.Text) -> None:
+        box.insert('1.0', 'VAR typed = 1\n')
+        g['connect_button_click']()
+
+    _load(ctx, 'pro_typical', is_dp24=True)
+    session = state_of(g).session
+    profiles, display = session.profiles, app_of(g).dashboard.status.get()
+    first = len(ctx.dialogs.calls)
+    ctx.dialogs.answer('askyesno', False, False, True)
+    ctx.dialogs.answer('askokcancel', False)
+    hid_op.scan_duckypads = scan
+    g['TkDialogs'].askyesno_warning = ask
+    try:
+        _with_header_window(g, type_and_connect)
+        session.settings.user_header_line_list = session.settings.user_header_line_list[1:]
+        select_profile(g, 0)
+        g['key_button_click'](app_of(g).key_grid.slots[0])
+        root.update()
+        app_of(g).script_editor.textbox.insert('1.0', 'REM typed\n')
+        g['connect_button_click']()
+        kept = [len(scans), session.profiles is profiles, app_of(g).dashboard.status.get() == display]
+        g['connect_button_click']()
+    finally:
+        hid_op.scan_duckypads = real_scan
+        g['TkDialogs'].askyesno_warning = real_ask
+    return {
+        'scans_then_model_and_status_kept': kept,
+        'scanned_in': scans,
+        'grabs': grabs,
+        'script_stored': key_at(g, 0, 0).script.startswith('REM typed\n'),
+        'question': list(ctx.dialogs.calls[first][2].values())[:2],
+    }
 
 
 def step_dp20_key_name(ctx: Context) -> Observed:

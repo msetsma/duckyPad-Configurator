@@ -48,6 +48,9 @@ sequenceDiagram
     participant DO as profile_store / profile_reader
     participant DP as duckyPad
     U->>C: Connect
+    opt unsaved changes (B142)
+        C->>U: "Connect without saving?" (No: nothing changes, no scan)
+    end
     C->>C: capture previous target (connect_state), then APP_STATE.session.device = unknown / local_dir, info_dict = None (B66)
     C->>HC: hid_op.scan_duckypads()
     HC->>DP: info query (64-byte report, byte0 = 5, byte2 = 0)
@@ -93,6 +96,7 @@ sequenceDiagram
 
 Error and edge handling:
 
+- **Unsaved changes** (B142, fixed): `connect_flow._may_replace_model` asks "Connect without saving?" before the scan and before anything is reset, also when Connect will end in a local folder. Text still in the name box, the script box or an open header window is stored first (`tk_gui.has_unsaved_changes`, the close's check). No, the default, changes nothing. Without unsaved changes there is no question. After Yes, a Connect that loads nothing keeps the edits, still unsaved.
 - **Input during Connect** (step 8.1): locked from the click to the end. The device picker takes the grab, so `tk_gui.ask_user_to_select_a_duckypad` takes it back with `ui_input_lock.hold`.
 - **Windows scan exception** (`None`): until step 2 there was no branch and Connect silently did nothing (B17). Now `connect_prompts.scan_failed_text` gives Windows (and any non-mac, non-Linux platform) an OK/Cancel dialog with hints; OK selects a local folder (`connect_flow._scan_failed_fallback`).
 - **BUSY/ERROR info reply**: any reply whose status byte 2 is not `HID_RESPONSE_OK` is dropped from the list silently (`hid_common.get_all_dp_info`), so the user sees "not found".
@@ -117,7 +121,7 @@ Loading details (profile discovery, `config.txt` parsing, silent drops): [data-m
 
 ## 4. Edit (in memory only)
 
-Every edit mutates `APP_STATE.session.profiles` (`profile_list` before step 7.5a) immediately. Closing the window (`ui_input_lock.guard_close`: `WM_DELETE_WINDOW`, and `::tk::mac::Quit` on macOS) refuses with a beep while Connect, Save, Import or Export runs, and asks while its worker job runs (steps 8.1, 8.3). Otherwise it asks "Close without saving?" when the model differs from what was loaded or last saved (B40, fixed); if not, it closes at once. The comparison is `Session.has_unsaved_changes` over a `model_snapshot.ModelSnapshot` taken after a load and after a Save that ended; text still in the name box, the script box or an open header window is stored first. A failed or cancelled Save, and an Export, leave the changes unsaved; after an eject timeout they count as saved, because every file was written. A change of line breaks at the end of a script alone is not a change, because selecting a key makes one. There is no model-level undo. Text undo exists only in the two script editors (Tk `undo=True`, in `ui_script_editor._build_textbox` and `ui_header_editor._build_header_frame`; lines 1254 and 1825 at `e8d5d58`; `edit_reset()` is never called when switching keys, so Ctrl+Z after switching may restore another key's text, UNCERTAIN).
+Every edit mutates `APP_STATE.session.profiles` (`profile_list` before step 7.5a) immediately. Closing the window (`ui_input_lock.guard_close`: `WM_DELETE_WINDOW`, and `::tk::mac::Quit` on macOS) refuses with a beep while Connect, Save, Import or Export runs, and asks while its worker job runs (steps 8.1, 8.3). Otherwise it asks "Close without saving?" when the model differs from what was loaded or last saved (B40, fixed); if not, it closes at once. The comparison is `Session.has_unsaved_changes` over a `model_snapshot.ModelSnapshot` taken after a load and after a Save that ended; text still in the name box, the script box or an open header window is stored first. A failed or cancelled Save, and an Export, leave the changes unsaved; a Save that failed after its sync started makes any model count as unsaved, also one whose edit is taken back, until a Save ends well or a tree loads (B144, fixed); after an eject timeout they count as saved, because every file was written. A change of line breaks at the end of a script alone is not a change, because selecting a key makes one. There is no model-level undo. Text undo exists only in the two script editors (Tk `undo=True`, in `ui_script_editor._build_textbox` and `ui_header_editor._build_header_frame`; lines 1254 and 1825 at `e8d5d58`; `edit_reset()` is never called when switching keys, so Ctrl+Z after switching may restore another key's text, UNCERTAIN).
 
 The handler column names the `tk_gui` wrapper and the flow function it calls.
 
@@ -239,7 +243,7 @@ sequenceDiagram
                 C->>U: showerror DRIVE_TIMEOUT_TEXT, "Save cancelled" (backup kept, device untouched, stop)
             end
         else local folder or HID mirror
-            C->>U: showerror TARGET_GONE_TEXT, "Save cancelled" (no MSC reboot, stop)
+            C->>U: showerror TARGET_GONE_TEXT or MIRROR_GONE_TEXT, "Save cancelled" (backup kept, no MSC reboot, stop)
         end
     end
     C->>MC: plan_sync(orig = device root, modified = backup, protected)
@@ -406,7 +410,7 @@ Both questions come before any device write: a No to §6.5 cancels the Save befo
 | `connect_flow._show_first_profile` (`ports.grid_errors` = `tk_gui.CONNECT_GRID_ERRORS`: `TclError`, `LookupError`, `TypeError`, `ValueError`) | Selecting or showing the first profile after a load fails: the error goes to the console (`select_root_folder: ...`) and the load still counts. Other errors propagate (step 7.6; was `except Exception`) |
 | `compile_service.compile_all_scripts` (`_error_text`, `compile_save_listing`) | Fixed in the bug sweep (B21, B63): the Save dialog names the line and the compiler message; "Compile failed" only when the compiler gives no message |
 | `profile_store._config_key_lines`, `profile_store._write_key_files_and_colors` | 2020-unmappable keys skipped (Save asks about them first since the B69 fix) |
-| `save_flow._ready_target` | B18 fixed: a gone Pro drive is remounted and Save uses the returned path; a remount timeout or a gone local folder / HID mirror cancels Save with an error dialog (`DRIVE_TIMEOUT_TEXT` / `TARGET_GONE_TEXT`) before any device write |
+| `save_flow._ready_target` | B18 fixed: a gone Pro drive is remounted and Save uses the returned path; a remount timeout or a gone local folder / HID mirror cancels Save with an error dialog (`DRIVE_TIMEOUT_TEXT` / `TARGET_GONE_TEXT` / `MIRROR_GONE_TEXT`) before any device write. The first two say to press Save again, the last how to keep the edits over the Connect a 2020 needs (B142) |
 | `save_flow.save_click` | Sync/eject/reset `DuckypadError` (with `HidRequestError`, a HID path with a character above 255, B74) / `OSError` (with a HID path over 55 characters) other than `DeviceError`, `SyncDeleteError` and `EjectTimeoutError` shown as raw `str(e)` in a `showinfo`, traceback on the console (`DeviceError`, B9, and since the bug sweep `SyncDeleteError`, B56, set the status to "Save failed" and show a "Save failed" error dialog with `str(e)`); any other error propagates (step 7.7; was `except Exception`) |
 | `hid_op.eject_drive` (macOS, Linux) | A missing tool or a non-zero exit is logged at WARNING; Save goes on with the reboot and "Done!". Since step 8.4 a command that still runs after 30 s is not swallowed: `EjectTimeoutError`, status "Saved, but not ejected", warning "Do not unplug yet", no reboot (§6.3) |
 | `shared.delete_path` | Ignores errors; since the bug sweep (B56) the sync no longer calls it |

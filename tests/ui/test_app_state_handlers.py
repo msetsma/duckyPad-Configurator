@@ -421,6 +421,17 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'closed': [False, True, True, False, False, True, False],
         'dialogs': ['askyesno'] * 6,
     },
+    'unsaved_connect': {
+        'scans_then_model_and_status_kept': [0, True, True],
+        'scanned_in': ['Connect'],
+        'grabs': ['.input_lock'] * 3,
+        'script_stored': True,
+        'question': [
+            'Unsaved changes',
+            'Some changes are not saved. Connecting replaces them.\n\nConnect without saving?',
+        ],
+        'dialogs': ['askyesno'] * 3 + ['askokcancel'],
+    },
     'dp20_key_name': {
         'box': 'One',
         'after_click': ['One', 'ProLineTwo'],
