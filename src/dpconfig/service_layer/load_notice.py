@@ -10,6 +10,8 @@ from dataclasses import replace
 from types import MappingProxyType
 
 from dpconfig.adapters.load_report import LoadReport, follow
+from dpconfig.adapters.stopped_save import ProtectedWrite, is_written_over, protected_writes
+from dpconfig.domain.sync_plan import SyncPlan
 
 
 __all__ = ['MAX_LISTED', 'NOTICE_TITLE', 'SkippedOnLoad', 'skipped_notice_text']
@@ -59,13 +61,15 @@ class SkippedOnLoad:
     Each finished sync releases the skipped files it wrote over or deleted
     (``synced``). Old key files the user chose to keep for a reassigned key
     (``stale_key_files``) are not asked about again until the next load
-    (``keep``, ``kept``).
+    (``keep``, ``kept``). After a sync that stopped, the next Save releases the
+    skipped files it surely began to write over (``sync_started``, ``release_written``, B148).
     """
 
     def __init__(self) -> None:
         self._report = LoadReport()
         self._notice_pending = False
         self._kept: frozenset[str] = frozenset()
+        self._writes: tuple[ProtectedWrite, ...] = ()
 
     @property
     def report(self) -> LoadReport:
@@ -77,6 +81,7 @@ class SkippedOnLoad:
         self._report = report
         self._notice_pending = not report.is_empty
         self._kept = frozenset()
+        self._writes = ()
 
     @property
     def kept(self) -> frozenset[str]:
@@ -87,6 +92,20 @@ class SkippedOnLoad:
         """Record that the user answered No to deleting ``paths`` (old key files of a reassigned key)."""
         self._kept = self._kept | frozenset(paths)
 
+    def sync_started(self, plan: SyncPlan) -> None:
+        """Remember which skipped files ``plan`` writes over, in case its sync stops part way."""
+        self._writes = protected_writes(plan, self._report.protected_paths)
+
+    def release_written(self, root_path: str) -> None:
+        """Stop protecting the files that a stopped sync of the target at ``root_path`` wrote over (B148).
+
+        Their old content is gone, so a Save may delete what it wrote. A file it may not have reached stays protected.
+        """
+        written = {write.path for write in self._writes if is_written_over(root_path, write)}
+        self._writes = ()
+        kept = tuple(item for item in self._report.skipped if item.path not in written)
+        self._report = replace(self._report, skipped=kept)
+
     def synced(self, model_root: str, deleted: Collection[str] = (), renamed: Mapping[str, str] = _NO_RENAMES) -> None:
         """Record a finished sync from the model tree at ``model_root`` that also deleted ``deleted``.
 
@@ -94,6 +113,7 @@ class SkippedOnLoad:
         deleted are no longer protected. The others follow the folders that the sync
         ``renamed`` (B118), and no other folder of a similar name. Whether the notice is owed is unchanged.
         """
+        self._writes = ()
         released = self._report.following(renamed).released_by(model_root)
         gone = frozenset(follow(path, renamed) for path in deleted)
         self._kept = frozenset(follow(path, renamed) for path in self._kept)

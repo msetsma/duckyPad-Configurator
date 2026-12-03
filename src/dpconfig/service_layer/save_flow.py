@@ -11,12 +11,13 @@ profile folder (B108) or file it could change (B110), more profiles than the mod
 name too long to load (B105) or with a dot or space at its end (B120), ask before it leaves out keys
 a duckyPad 2020 has no slot for (B69; No cancels), write the new backup, show the
 once-per-load notice, remount a gone Pro drive and use its path (B18 fixed;
-a gone target cancels Save), plan the sync, ask before it deletes profiles,
+a gone target cancels Save), release the skipped files that a stopped Save wrote over (B148), plan the sync, ask before it deletes profiles,
 ask before it keeps old key files of a reassigned key (re-plan on Yes), copy
 the device's tree to app data, apply the sync, release the skipped files it
 wrote over, eject and reboot (MSC) or reboot and refresh the HID mirror
 (2020), show "Done!". B9: a ``DeviceError`` stops Save with no reboot; B56: so does
 a ``SyncDeleteError``. Step 8.4: an ``EjectTimeoutError`` ends it with a warning, no reboot and no "Done!".
+B152: every other error after the new backup says how to keep the edits and finish the Save (``save_errors``).
 """
 
 import shutil
@@ -43,7 +44,14 @@ from dpconfig.domain.profile_limit import max_profile_count
 from dpconfig.domain.profile_names import find_long_names, find_untrimmed_names, is_name_taken, trim_name
 from dpconfig.domain.save_scope import make_save_scope
 from dpconfig.domain.sync_plan import SyncPlan, renamed_dirs
-from dpconfig.service_layer import compile_service, dropped_keys, load_notice, profile_delete_confirm, stale_key_files
+from dpconfig.service_layer import (
+    compile_service,
+    dropped_keys,
+    load_notice,
+    profile_delete_confirm,
+    save_errors,
+    stale_key_files,
+)
 from dpconfig.service_layer.connect_state import connected_info
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import SavePorts, StatusLine
@@ -102,8 +110,7 @@ MIRROR_GONE_TEXT = (
     'Nothing was written to the duckyPad. Your edits are still in this window, '
     'and the new backup holds what Save would write.\n\n'
     'Only Connect can make the copy again, and it replaces your edits. '
-    'So first Export the profiles you changed. Then press Connect, remove their old versions, Import yours and Save. '
-    'Export leaves out the header ("Edit Headers"): copy its text too if you changed it.'
+    f'{save_errors.CONNECT_STEPS}'
 )
 LINK_CHECK_FAILED_TEXT = (
     'Could not check the {target} before saving:\n\n{error}\n\nNothing was written. Your edits are kept.'
@@ -375,10 +382,12 @@ def _ready_target(state: Session, ports: SavePorts) -> bool:
     return False
 
 
-def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, protected: frozenset[str]) -> None:
+def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str) -> None:
     deps = ports.deps
     if not _ready_target(state, ports):
         return
+    state.skipped_on_load.release_written(state.root_path)
+    protected = state.skipped_on_load.report.protected_paths
     plan = deps.plan_sync(state.root_path, this_backup_path, protected)
     if not confirm_profile_deletes(state, ports, plan):
         ports.status.set('Save cancelled')
@@ -390,6 +399,7 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
     if not back_up_device(state, ports, plan):
         return
     state.mark_sync_started()
+    state.skipped_on_load.sync_started(plan)
     deps.apply_sync(plan, state.device, deps.progress)
     state.skipped_on_load.synced(this_backup_path, deleting, renamed_dirs(plan.ops))
     _reboot_device(state, ports, this_backup_path, protected)
@@ -410,19 +420,18 @@ def save_click(state: Session, ports: SavePorts, steps: SaveSteps = DEFAULT_STEP
         ports.dialogs.showerror('Error', 'Backup save failed')
         return
     show_skipped_notice_once(state, ports)
-    protected = state.skipped_on_load.report.protected_paths
     try:
-        _sync_to_target(state, ports, this_backup_path, protected)
+        _sync_to_target(state, ports, this_backup_path)
     except EjectTimeoutError as e:
         state.mark_saved()  # every file was written
         ports.status.set(EJECT_TIMEOUT_STATUS)
         ports.dialogs.showwarning(EJECT_TIMEOUT_TITLE, str(e))
     except (DeviceError, MirrorUpdateError, SyncDeleteError) as e:
         ports.status.set('Save failed')
-        ports.dialogs.showerror('Save failed', str(e))
+        ports.dialogs.showerror('Save failed', save_errors.save_failed_text(e))
     except (DuckypadError, OSError) as e:
         console.exception('save_click: %s', e)
-        ports.dialogs.showinfo('save_click', str(e))
+        ports.dialogs.showinfo('save_click', save_errors.save_failed_text(e))
 
 
 def import_profile(state: Session, ports: SavePorts) -> None:

@@ -15,6 +15,9 @@ puts at a drive root (``System Volume Information``, ``$RECYCLE.BIN``,
 ``.Trashes``, ``.Spotlight-V100``, ``.fseventsd``, dotfiles) and the
 ``keymaps`` folder are never whitelisted, so they are never copied.
 
+Files whose content is unknown since a Save to a 2020 stopped are placeholders
+in the mirror (``stopped_save``) and are left out (B148); the copy that the stopped Save made has the old ones.
+
 A failed copy raises ``DeviceBackupError``; Save shows it and stops before any
 device write. Backups are never pruned.
 """
@@ -24,6 +27,7 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
+from dpconfig.adapters.stopped_save import is_placeholder
 from dpconfig.domain.domain_errors import DeviceBackupError
 from dpconfig.domain.sync_plan import is_duckypad_file
 
@@ -93,11 +97,16 @@ def _top_level_entries(root: Path) -> list[Path]:
     return sorted((entry for entry in root.iterdir() if is_duckypad_file(entry.name)), key=lambda p: p.name)
 
 
+def _copy_file(source: str | os.PathLike[str], destination: str | os.PathLike[str]) -> None:
+    if not is_placeholder(Path(source)):
+        shutil.copy2(source, destination)
+
+
 def _copy_entry(entry: Path, destination: Path) -> None:
     if entry.is_dir():
-        shutil.copytree(entry, destination / entry.name, copy_function=shutil.copy2)
+        shutil.copytree(entry, destination / entry.name, copy_function=_copy_file)
     else:
-        shutil.copy2(entry, destination / entry.name)
+        _copy_file(entry, destination / entry.name)
 
 
 def back_up_device_tree(device_root: str, destination: str, target: str = 'duckyPad') -> DeviceBackup:

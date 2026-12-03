@@ -158,8 +158,8 @@ def test_hid_sync_ops_match_golden(case: str, tmp_path: Path, monkeypatch: pytes
     log: list[str] = []
     sent: list[dict[str, object]] = []
 
-    def record_op(op: DpFileOp, hid_obj: object) -> None:
-        del hid_obj
+    def record_op(op: DpFileOp, hid_obj: object, on_open: object) -> None:
+        del hid_obj, on_open
         entry = serialize_op(op, paths)
         entry['hid_path'] = paths.rel(hid_op.make_hid_file_path(op))
         sent.append(entry)

@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import hid
@@ -156,12 +157,16 @@ def split_file_to_chunks(path: str | os.PathLike[str], chunk_size: int = 60) -> 
     return [data[i : i + chunk_size] for i in range(0, len(data), chunk_size)]
 
 
-def hid_write_file(file_op: DpFileOp, hid_obj: hid_transport.HidHandle) -> None:
-    """Open ``file_op``'s device path for writing (the firmware truncates it), send its chunks, close it."""
+def hid_write_file(
+    file_op: DpFileOp, hid_obj: hid_transport.HidHandle, on_open: Callable[[], None] | None = None
+) -> None:
+    """Open ``file_op``'s device path for writing (the firmware truncates it), call ``on_open``, send its chunks, close it."""
     file_path = make_hid_file_path(file_op)
     what = f'writing {file_path}'
     opening = hid_transport.make_frame(HID_COMMAND_OPEN_FILE_FOR_WRITING, hid_transport.text_payload(file_path))
     hid_transport.request(hid_obj, opening, what)
+    if on_open is not None:
+        on_open()
     source = Path(str(file_op.source_parent)) / str(file_op.source_path)
     for this_chunk in split_file_to_chunks(source):
         chunk_frame = hid_transport.make_frame(HID_COMMAND_WRITE_FILE, this_chunk, length=len(this_chunk))
@@ -176,10 +181,15 @@ _PATH_OPCODES: dict[str, tuple[int, str]] = {
 }
 
 
-def do_hid_fileop(this_op: DpFileOp, hid_obj: hid_transport.HidHandle) -> None:
-    """Run one sync op over HID; a reply other than OK raises ``DeviceReplyError`` (B9, fixed in step 5)."""
+def do_hid_fileop(
+    this_op: DpFileOp, hid_obj: hid_transport.HidHandle, on_open: Callable[[], None] | None = None
+) -> None:
+    """Run one sync op over HID; a reply other than OK raises ``DeviceReplyError`` (B9, fixed in step 5).
+
+    ``on_open`` is called once the device has opened (and truncated) the file of a copy.
+    """
     if this_op.action == FileAction.COPY_FILE:
-        hid_write_file(this_op, hid_obj)
+        hid_write_file(this_op, hid_obj, on_open)
         return
     entry = _PATH_OPCODES.get(this_op.action)
     if entry is None:

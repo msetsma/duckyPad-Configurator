@@ -1,7 +1,8 @@
 """Domain errors of the Tk-free services (compile, save, import, network).
 
 ``str(error)`` is exactly the text the GUI shows in its error dialog, so the GUI
-only catches the error and displays it.
+only catches the error and displays it. Only Save adds to it, and replaces a
+``DeviceError``'s advice, which is for Connect (``save_errors``, B152).
 """
 
 __all__ = [
@@ -11,11 +12,14 @@ __all__ = [
     'DeviceError',
     'DeviceReplyError',
     'DeviceTimeoutError',
+    'DeviceUnreachableError',
     'DuckypadError',
     'EjectTimeoutError',
+    'FolderTakenError',
     'HidRequestError',
     'MirrorUpdateError',
     'NetworkError',
+    'NotConnectedError',
     'ProfileImportError',
     'ProfileLoadError',
     'SaveError',
@@ -53,7 +57,14 @@ class DeviceBackupError(DuckypadError):
 
 
 class DeviceError(DuckypadError):
-    """A duckyPad did not answer a HID request, or answered it with an error (B9, B11)."""
+    """A duckyPad did not answer a HID request, or answered it with an error (B9, B11).
+
+    ``problem`` is what happened; ``advice`` is what a user who pressed Connect does next.
+    """
+
+    def __init__(self, problem: str, advice: str = '') -> None:
+        super().__init__(f'{problem}\n\n{advice}' if advice else problem)
+        self.problem = problem
 
 
 class DeviceTimeoutError(DeviceError):
@@ -66,6 +77,18 @@ class DeviceBusyError(DeviceError):
 
 class DeviceReplyError(DeviceError):
     """The duckyPad replied to a HID request with a status other than OK."""
+
+
+class FolderTakenError(DeviceReplyError):
+    """The folder of a new profile is on the card already, with other files in it (B113)."""
+
+
+class DeviceUnreachableError(DeviceError):
+    """The OS could not open the duckyPad, or read from or write to it: it was unplugged, restarted or has a new path."""
+
+
+class NotConnectedError(DeviceError):
+    """Save needs the info reply of a duckyPad, and no Connect got one (B72, B73, B93)."""
 
 
 class HidRequestError(DuckypadError):

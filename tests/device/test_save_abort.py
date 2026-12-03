@@ -18,7 +18,7 @@ from sync.abort_cases import CASES, INFO, assert_whole_profiles, read_tree, writ
 from device.fake_hid import FakeHidBus, FakeSdCard
 from device.test_dump_resumed_walk import DUMP_SD, WalkingFirmware
 from dpconfig.adapters import dp20_dumpsd, sync_exec
-from dpconfig.domain.domain_errors import DeviceError, DeviceReplyError
+from dpconfig.domain.domain_errors import DeviceError, DeviceReplyError, FolderTakenError
 from dpconfig.domain.file_op import DpFileOp, FileAction
 from dpconfig.domain.sync_plan import DirDiff, TreeScan, pair_renamed_dirs, plan_sync_ops
 from dpconfig.service_layer import file_sync
@@ -248,7 +248,7 @@ def test_folder_with_anything_else_is_not_written(
     card = FakeSdCard({**OLD, **leftover})
     fw = SavingFirmware(card.files)
     hid_bus.add_device(b'dp20', fw)
-    with pytest.raises(DeviceReplyError, match=r'already has a folder /profile_New(?s:.*)another name'):
+    with pytest.raises(FolderTakenError, match='already has a folder /profile_New'):
         _save(write_tree(tmp_path / 'mirror', OLD), write_tree(tmp_path / 'backup', NEW))
     assert fw.sd.files == card.files
     assert hid_bus.transcript[-1] == 'close dp20'

@@ -17,7 +17,7 @@ from save_fakes import RecordingGui, SaveRun, make_save_run
 from dpconfig.adapters import profile_store
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.sync_plan import SyncPlan
-from dpconfig.service_layer import load_notice
+from dpconfig.service_layer import load_notice, save_errors
 from dpconfig.service_layer.save_flow import SaveSteps
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import SavePorts
@@ -147,4 +147,4 @@ def test_failed_sync_releases_nothing(tmp_path: Path) -> None:
     glue = glue.with_steps(save_everything=_write_key3).with_deps(apply_sync=failing_sync)
     glue.save_click()
     assert skipped_global(glue).report.protected_paths == before
-    assert gui.calls[-1] == 'info:drive gone'
+    assert gui.calls[-1] == f'info:{save_errors.save_failed_text(OSError("drive gone"))}'
