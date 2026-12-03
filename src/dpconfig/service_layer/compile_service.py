@@ -21,7 +21,7 @@ from dpconfig.domain.dp_constants import STDLIB_SOURCE_TAG_NO_SPACE, USER_HEADER
 from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
 from dpconfig.domain.key_layout import get_appropriate_key_index
 from dpconfig.domain.script_text import is_blank_script
-from dsvm_common import MAX_BIN_SIZE, compile_result, make_list_of_ds_line_obj_from_str_listing
+from dsvm_common import MAX_BIN_SIZE, compile_result, ds_line, make_list_of_ds_line_obj_from_str_listing
 
 
 __all__ = [
@@ -33,7 +33,7 @@ __all__ = [
     'compile_key',
     'compile_save_listing',
     'make_final_script',
-    'save_listing',
+    'save_line_objs',
 ]
 
 ImportDict = Mapping[str, list[object]]
@@ -84,33 +84,43 @@ def build_import_dict(setting: dp_global_settings) -> ImportDict:
     return dsvm_preprocessor.preprocess_import_str_dict(str_dict)
 
 
-def save_listing(script: str, flags: KeyFlags) -> list[str]:
-    """The lines Save compiles: spaces/tabs stripped before the first line only, flag lines prepended."""
-    return make_final_script(flags, script.lstrip(' \t').split('\n'))
+def _script_lines(script: str) -> list[str]:
+    """The user's lines as Save compiles them: spaces/tabs stripped before the first line only."""
+    return script.lstrip(' \t').split('\n')
+
+
+def save_line_objs(script: str, flags: KeyFlags) -> list[ds_line]:
+    """The compiler lines of Save: the flag lines as line 0, then the script counted from 1.
+
+    The compiler numbers the lines it makes itself 0 too, so every line number it reports,
+    also one inside a message (B161), is a line of the user's script.
+    """
+    flag_lines = [ds_line(line, 0, orig_content='') for line in make_final_script(flags, [])]
+    return [*flag_lines, *make_list_of_ds_line_obj_from_str_listing(_script_lines(script))]
 
 
 def compile_save_listing(script: str, flags: KeyFlags, import_dict: ImportDict) -> compile_result:
     """Compile one script exactly as Save does; a compiler exception comes back as a failed result (B63)."""
-    line_objs = make_list_of_ds_line_obj_from_str_listing(save_listing(script, flags))
+    line_objs = save_line_objs(script, flags)
     fresh_imports = copy.deepcopy(dict(import_dict))
     return dsvm_make_bytecode.make_dsb_no_exception(line_objs, import_name_to_line_obj_dict=fresh_imports)
 
 
-def _error_location(result: compile_result, listing: Sequence[str], flag_lines: int) -> str | None:
+def _error_location(result: compile_result, listing: Sequence[str]) -> str | None:
     if (result.error_comment or '').startswith(WHOLE_PROGRAM_ERRORS):
         return None
     lnum = result.error_line_number_starting_from_1
     if lnum < 0:
         source = result.error_source_fn or USER_HEADER_SOURCE_TAG_NO_SPACE
         return f'{source} line {-lnum}'
-    if flag_lines < lnum <= len(listing):
-        return f'Line {lnum - flag_lines}'
+    if 0 < lnum <= len(listing):
+        return f'Line {lnum}'
     return None
 
 
-def _error_text(result: compile_result, listing: Sequence[str], flags: KeyFlags, *, on_release: bool) -> str:
+def _error_text(result: compile_result, listing: Sequence[str], *, on_release: bool) -> str:
     """The dialog text of a failed compile: where it failed, then the compiler message (B21)."""
-    location = _error_location(result, listing, len(make_final_script(flags, [])))
+    location = _error_location(result, listing)
     message = result.error_comment or COMPILE_FAILED_MESSAGE
     if location is None:
         return f'Release script:\n{message}' if on_release else message
@@ -123,8 +133,7 @@ def _error_text(result: compile_result, listing: Sequence[str], flags: KeyFlags,
 def _compile_or_error(script: str, flags: KeyFlags, import_dict: ImportDict, *, on_release: bool) -> bytes:
     result = compile_save_listing(script, flags, import_dict)
     if result.is_success is False:
-        listing = save_listing(script, flags)
-        raise CompileError(_error_text(result, listing, flags, on_release=on_release))
+        raise CompileError(_error_text(result, _script_lines(script), on_release=on_release))
     return result.bin_array
 
 

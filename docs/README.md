@@ -29,7 +29,7 @@ Startup and connect in brief: `main()` runs `start_gui()`, which loads the cache
 History: at `e8d5d58` the module built the whole Tk UI at import time, refreshed the stdlib and checked GitHub for an app update while importing, and had no `main()`. Save, Connect, the compile loop and the firmware window lived in `duckypad_config.py`, and the sync planner was `my_compare.py`.
 
 > [!NOTE]
-> The pinned commit is on fork branch `release/2.0` (tag `compiler-v2.0.3`): fork `master` with every compiler fix, minus upstream `e3054d2` (the `_DT_*` reserved variables). Those names are new reserved memory-map slots, so move to a commit that has them only as a deliberate change with a firmware-compat check and the compiler goldens.
+> The pinned commit is on fork branch `release/2.0` (tag `compiler-v2.0.4`): fork `master` with every compiler fix, minus upstream `e3054d2` (the `_DT_*` reserved variables). Those names are new reserved memory-map slots, so move to a commit that has them only as a deliberate change with a firmware-compat check and the compiler goldens.
 
 ## Top-level architecture
 
