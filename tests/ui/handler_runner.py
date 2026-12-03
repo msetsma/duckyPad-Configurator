@@ -61,6 +61,7 @@ from handler_steps_busy import (
 )
 from handler_steps_keys import (
     step_drag_key,
+    step_expansion_drag,
     step_expansion_paging,
     step_key_add_remove,
     step_key_edits,
@@ -560,6 +561,7 @@ STEPS: tuple[tuple[str, Step], ...] = (
     ('drag_key', step_drag_key),
     ('key_slot_events', step_key_slot_events),
     ('expansion_paging', step_expansion_paging),
+    ('expansion_drag', step_expansion_drag),
     ('stdlib_fetch', step_stdlib_fetch),
     ('header_editor', step_header_editor),
     ('export', step_export),

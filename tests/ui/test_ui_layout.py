@@ -4,11 +4,13 @@ Each ``_legacy_*`` function copies the layout code of ``duckypad_config.py`` at
 ``d59f48e`` line for line, with ``scaled_size(x)`` written as
 ``int(x * scale)`` and the upper-case local names lowered. The tests compare
 every ``ui_layout`` table with its copy at several scales (1.33 makes the
-truncation matter), and pin the anchors, the slot order, the unscaled sizes of
-bug B42 and the resource-button wiring.
+truncation matter; the key grid and the expansion channels only at scale 1,
+since the old code scaled them unevenly, B42), and pin the scaled sizes, the
+anchors, the slot order and the resource-button wiring.
 """
 
 import ast
+import itertools
 from collections.abc import Callable
 from dataclasses import astuple
 
@@ -17,6 +19,7 @@ from src_paths import module_path
 
 from dpconfig.domain.dp_constants import (
     EXP_BUTTON_START,
+    MAX_EXPANSION_MODULE_COUNT,
     MAX_KEY_COUNT,
     MECH_OBSW_COUNT,
     is_expansion_button,
@@ -197,15 +200,13 @@ def _resource_links() -> dict[str, str]:
     pytest.fail('RESOURCE_LINKS not found in web_links.py')
 
 
-@pytest.mark.parametrize('scale', SCALES)
-def test_portrait_matches_legacy(scale: float) -> None:
-    assert [_args(spot) for spot in ui_layout.portrait_placements(scale)] == _legacy_portrait(scale)
+def test_portrait_matches_legacy_at_scale_1() -> None:
+    assert [_args(spot) for spot in ui_layout.portrait_placements(1)] == _legacy_portrait(1)
 
 
-@pytest.mark.parametrize('scale', SCALES)
-def test_landscape_matches_legacy_call_order(scale: float) -> None:
-    got = [(slot, _args(spot)) for slot, spot in ui_layout.landscape_placements(scale)]
-    assert got == _legacy_landscape(scale)
+def test_landscape_matches_legacy_call_order_at_scale_1() -> None:
+    got = [(slot, _args(spot)) for slot, spot in ui_layout.landscape_placements(1)]
+    assert got == _legacy_landscape(1)
 
 
 @pytest.mark.parametrize('scale', SCALES)
@@ -220,10 +221,8 @@ def test_expansion_captions_match_legacy(scale: float) -> None:
     assert got == _legacy_expansion_captions(scale)
 
 
-@pytest.mark.parametrize('scale', SCALES)
-def test_expansion_placements_match_legacy(scale: float) -> None:
-    got = [_args(spot) for spot in ui_layout.expansion_placements(scale)]
-    assert got == _legacy_expansion_places(scale)
+def test_expansion_placements_match_legacy_at_scale_1() -> None:
+    assert [_args(spot) for spot in ui_layout.expansion_placements(1)] == _legacy_expansion_places(1)
 
 
 @pytest.mark.parametrize('scale', SCALES)
@@ -268,12 +267,36 @@ def test_slot_order_raises_runtime_error_on_count_mismatch(monkeypatch: pytest.M
         slot_order()
 
 
+def _grids(scale: float) -> list[tuple[list[PlaceArgs], tuple[int, int]]]:
+    """Each slot table with the size of the frame it is in (Onboard Switches, or Expansion Modules), at scale 1."""
+    return [
+        ([_args(spot) for spot in ui_layout.portrait_placements(scale)], (300, 330)),
+        ([_args(spot) for _, spot in ui_layout.landscape_placements(scale)], (300, 330)),
+        ([_args(spot) for spot in ui_layout.expansion_placements(scale)], (150, 263)),
+    ]
+
+
 @pytest.mark.parametrize('scale', SCALES)
-def test_b42_unscaled_sizes(scale: float) -> None:
-    assert {(spot.width, spot.height) for _, spot in ui_layout.landscape_placements(scale)} == {(53, 53)}
-    assert {(spot.width, spot.height) for spot in ui_layout.expansion_placements(scale)} == {(85, 25)}
-    portrait = ui_layout.portrait_placements(scale)
-    assert [spot.x for spot in portrait[:4]] == [12 * (c + 1) + int(60 * scale) * c for c in range(4)]
+def test_every_position_size_and_gap_is_scaled(scale: float) -> None:
+    """B42 (fixed): the landscape and channel sizes and the portrait gaps stayed unscaled."""
+    for (scaled, _), (plain, _) in zip(_grids(scale), _grids(1), strict=True):
+        assert scaled == [tuple(int((value or 0) * scale) for value in spot) for spot in plain]
+
+
+@pytest.mark.parametrize('scale', SCALES)
+def test_slots_stay_in_their_frame_and_do_not_overlap(scale: float) -> None:
+    for spots, (frame_width, frame_height) in _grids(scale):
+        boxes = [(x, y, x + (width or 0), y + (height or 0)) for x, y, width, height in spots]
+        assert max(box[2] for box in boxes) <= int(frame_width * scale)
+        assert max(box[3] for box in boxes) <= int(frame_height * scale)
+        for a, b in itertools.combinations(boxes, 2):
+            assert a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1]
+
+
+def test_page_slots_split_the_expansion_slots() -> None:
+    """B82: the slots of the one module that is shown."""
+    pages = [ui_layout.page_slots(page) for page in range(MAX_EXPANSION_MODULE_COUNT)]
+    assert [(page.start, len(page)) for page in pages] == [(36, 8), (44, 8), (52, 8), (60, 8)]
 
 
 def test_resource_keys_match_gui_wiring() -> None:

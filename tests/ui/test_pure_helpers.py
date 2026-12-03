@@ -122,6 +122,22 @@ def test_scale_px_truncates_toward_zero() -> None:
     assert app_config.scale_px(-7, 1.5) == -10
 
 
+@pytest.mark.parametrize(
+    ('size', 'scale', 'expected'),
+    [(13, 1, 13), (13, 0.75, 9), (13, 1.25, 16), (13, 1.5, 19), (13, 2, 26), (-12, 1.5, -18), (9, 0.1, 1), (-9, 0, -1)],
+)
+def test_font_sizes_follow_the_scale_and_are_never_0(size: int, scale: float, expected: int) -> None:
+    """B52: negative sizes are pixels; Tk reads 0 as "default size", so the smallest is 1."""
+    assert app_config.scale_font_size(size, scale) == expected
+
+
+@pytest.mark.parametrize(('scale', 'size'), [(0.75, 7), (1, 10), (1.5, 15), (2, 20)])
+def test_the_monospace_font_follows_the_scale(scale: float, size: int) -> None:
+    """B52 (fixed): both script editors stayed at size 10."""
+    theme = ui_theme.Theme.detect(is_dark=False, platform='win32', scale=scale)
+    assert theme.monospace_font == ('Consolas', size)
+
+
 @pytest.mark.parametrize('platform', ['win32', 'darwin', 'linux', 'linux2', 'freebsd14', 'cygwin'])
 @pytest.mark.parametrize('is_dark', [False, True])
 def test_theme_matches_the_legacy_literals(platform: str, is_dark: bool) -> None:

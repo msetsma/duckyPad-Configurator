@@ -19,6 +19,7 @@ from typing import Any
 
 import pytest
 
+from dpconfig.entrypoints.tk import ui_app
 from dpconfig.entrypoints.tk.ui_app import (
     NOT_CONNECTED_STATUS,
     WINDOW_TITLE_PREFIX,
@@ -241,3 +242,13 @@ def test_guard_asks_busy_on_every_call() -> None:
     assert save() == ()
     busy[0] = True
     assert save() is None
+
+
+def test_tk_fonts_are_scaled_before_the_first_widget(root: tkinter.Tk, monkeypatch: pytest.MonkeyPatch) -> None:
+    """B52 (fixed): the window scales Tk's own fonts with its UI scale, once."""
+    seen: list[tuple[float, int]] = []
+    monkeypatch.setattr(
+        ui_app, 'scale_tk_fonts', lambda on, scale: seen.append((scale, len(on.winfo_children()))), raising=True
+    )
+    _build(root)
+    assert seen == [(1.0, 0)]

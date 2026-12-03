@@ -22,7 +22,6 @@ import pytest
 
 from dpconfig.entrypoints.tk import ui_dashboard, ui_key_config, ui_profiles, ui_script_editor
 from dpconfig.entrypoints.tk.ui_key_grid import (
-    KEY_SLOT_FONT,
     KeyGrid,
     KeyGridCallbacks,
     Onboard,
@@ -40,6 +39,7 @@ from dpconfig.entrypoints.tk.ui_key_grid import (
     hide_encoders,
     hide_expansion,
     join_key_grid,
+    key_slot_font,
     show_encoders,
     show_expansion,
 )
@@ -205,15 +205,28 @@ def test_onboard_slots_are_grid_then_encoders_then_spares(tk_root: tkinter.Tk) -
 
 def test_key_slots_have_the_key_look_and_spares_none(tk_root: tkinter.Tk) -> None:
     onboard = _onboard(tk_root)
+    assert key_slot_font(1.0) == '-size 13'
     for slot in onboard.slots[: SLOT_ORDER.rotary.stop]:
         look = (int(slot.cget('borderwidth')), str(slot.cget('relief')), str(slot.cget('font')), str(slot.cget('bg')))
-        assert look == (1, 'solid', KEY_SLOT_FONT, THEME.default_button_color)
+        assert look == (1, 'solid', key_slot_font(1.0), THEME.default_button_color)
     plain = tkinter.Label(tk_root)
     for spare in onboard.slots[SLOT_ORDER.spare.start :]:
         assert [str(spare.cget(name)) for name in ('relief', 'font', 'bg')] == [
             str(plain.cget(name)) for name in ('relief', 'font', 'bg')
         ]
         assert spare.bind() == ()
+
+
+def test_the_key_font_looks_like_the_old_spec(tk_root: tkinter.Tk) -> None:
+    """B81 (fixed): ``None 13`` named an unknown family; the new spec ends at the same font on every OS."""
+    old, new = (tk_root.tk.call('font', 'actual', spec) for spec in ('None 13', key_slot_font(1.0)))
+    assert new == old
+
+
+def test_the_key_font_follows_the_scale(tk_root: tkinter.Tk) -> None:
+    """B52 (fixed): onboard and encoder slots stayed at size 13."""
+    onboard = _onboard(tk_root, 1.5)
+    assert {str(slot.cget('font')) for slot in onboard.slots[: SLOT_ORDER.rotary.stop]} == {'-size 19'}
 
 
 def test_slots_and_the_link_reach_their_callbacks_by_name(tk_root: tkinter.Tk) -> None:
@@ -337,11 +350,10 @@ def test_join_puts_the_slots_in_slot_order_with_the_places(tk_root: tkinter.Tk, 
     grid = _grid(tk_root, scale)
     assert grid.slots == (*grid.onboard.slots, *grid.expansion.slots)
     assert len(grid.slots) == SLOT_ORDER.expansion.stop
-    assert (grid.portrait, grid.landscape, grid.channels, grid.scale) == (
+    assert (grid.portrait, grid.landscape, grid.channels) == (
         portrait_placements(scale),
         landscape_placements(scale),
         expansion_placements(scale),
-        scale,
     )
 
 
@@ -421,11 +433,11 @@ def test_view_hides_keys_until_they_are_placed_again(tk_root: tkinter.Tk, landsc
     assert all(slot.winfo_manager() == 'place' for slot in grid.slots[:20])
 
 
-def test_view_places_landscape_with_unscaled_keys(tk_root: tkinter.Tk) -> None:
-    """B42 kept: at 1.5 the landscape key size stays 53."""
+def test_view_places_landscape_with_scaled_keys(tk_root: tkinter.Tk) -> None:
+    """B42 (fixed): at 1.5 the landscape key size stayed 53."""
     grid = _grid(tk_root, 1.5)
     TkKeyGridView(grid).place_keys(landscape=True)
-    assert (_spot(grid.slots[0]), _spot(grid.slots[19])) == (('7', '328', '53', '53'), ('355', '67', '53', '53'))
+    assert (_spot(grid.slots[0]), _spot(grid.slots[19])) == (('7', '328', '79', '79'), ('355', '67', '79', '79'))
 
 
 def test_view_draws_and_marks(tk_root: tkinter.Tk) -> None:
@@ -466,18 +478,18 @@ def test_view_rotate_and_module_name(tk_root: tkinter.Tk) -> None:
     assert str(grid.expansion.module_label.cget('text')) == 'Module 3'
 
 
-@pytest.mark.parametrize(('scale', 'parked'), [(1.0, '999'), (1.5, '1498')])
-def test_view_parks_and_places_channels(tk_root: tkinter.Tk, scale: float, parked: str) -> None:
+@pytest.mark.parametrize('scale', [1.0, 1.5])
+def test_view_hides_and_places_channels(tk_root: tkinter.Tk, scale: float) -> None:
+    """B82 (fixed): the channels of the other modules are taken out of the frame."""
     grid = _grid(tk_root, scale)
     view = TkKeyGridView(grid)
     grid.slots[40].config(relief='sunken', borderwidth=5)
-    view.park(40)
-    assert (_spot(grid.slots[40]), str(grid.slots[40].cget('relief')), int(grid.slots[40].cget('borderwidth'))) == (
-        (parked, parked, '', ''),
-        'solid',
-        1,
-    )
+    view.place_channels(36)
+    view.hide_channels()
+    assert (str(grid.slots[40].cget('relief')), int(grid.slots[40].cget('borderwidth'))) == ('solid', 1)
+    assert all(grid.slots[slot].winfo_manager() == '' for slot in SLOT_ORDER.expansion)
     view.place_channels(44)
+    assert [slot for slot in SLOT_ORDER.expansion if grid.slots[slot].winfo_manager()] == list(range(44, 52))
     assert [_spot(grid.slots[44 + channel]) for channel in range(8)] == [
         (str(spot.x), str(spot.y), str(spot.width), str(spot.height)) for spot in expansion_placements(scale)
     ]

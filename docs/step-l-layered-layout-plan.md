@@ -47,7 +47,7 @@ Step L is its own step **after 7.11 and before step 8**. It is not renumbered as
 - History (at `30f1b91`, when this plan was written): the 7.x slices still to come (7.8, 7.9a-e, 7.10) created `ui_*` modules and rewrote `duckypad_config.py` imports, so moving files during them would have touched the same import blocks twice; and `duckypad_config.py` built the GUI at import, so tests exec'd it by path (`tests/ui/snapshot_runner.py:36-38`, `tests/ui/handler_runner.py:51-53`, `tests/profile/test_connect_flow.py:20-21`, `tests/profile/test_save_flow.py:29`). Those slices are done: since 7.10 import builds nothing, and the file can shrink to the entry shim in §1 (L5).
 - 7.11 is the only planned slice that regenerates UI goldens (dp20 steps, B13). Keeping it out of step L gives step L a simple rule: **no step-L PR changes a golden.** The UI goldens record widget paths and `callback:<__name__>`, not module paths, so a pure move leaves all of them unchanged.
 - Step 8 (worker), F2 (new UI) and F4 (MCP server) each add an entrypoint or a service-layer job. With the layers in place they land in their final home.
-- 7.12 (optional bug fixes) does not depend on step L and can run on either side of it. Its B12 rest and B69 landed before L0; B43, B67 and the B46 rest are fixed too; B41 and B42+B52 are still open ([tech-debt.md](tech-debt.md)).
+- 7.12 (optional bug fixes) does not depend on step L and can run on either side of it. Its B12 rest and B69 landed before L0; B42+B52, B43, B67 and the B46 rest are fixed too; B41 is still open ([tech-debt.md](tech-debt.md)).
 
 ## 3. What blocks a pure move today
 

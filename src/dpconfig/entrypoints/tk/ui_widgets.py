@@ -13,8 +13,9 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from functools import partial
-from tkinter import DISABLED, NORMAL, Event, Label, Menu, Misc, TclError, Text, Widget
+from tkinter import DISABLED, NORMAL, Event, Label, Menu, Misc, TclError, Text, Widget, font
 
+from dpconfig.entrypoints.tk.app_config import scale_font_size
 from dpconfig.entrypoints.tk.ui_layout import Placement
 
 
@@ -26,6 +27,7 @@ __all__ = [
     'add_right_click_menu',
     'make_slot_label',
     'place_at',
+    'scale_tk_fonts',
     'update_menu_states',
 ]
 
@@ -112,6 +114,17 @@ def add_right_click_menu(text_widget: Text) -> None:
 
     for sequence in RIGHT_CLICK_SEQUENCES:
         text_widget.bind(sequence, show_menu)
+
+
+def scale_tk_fonts(root: Misc, scale: float) -> None:
+    """Scale Tk's own named fonts (``TkDefaultFont``, ``TkFixedFont``, ...), so every plain widget's text follows (B52).
+
+    Call it once per root, before a widget is made. The sizes are per Tcl interpreter.
+    """
+    for name in font.names(root):
+        if name.startswith('Tk'):
+            named = font.nametofont(name, root=root)
+            named.configure(size=scale_font_size(named.cget('size'), scale))
 
 
 def place_at(widget: Widget, spot: Placement) -> None:

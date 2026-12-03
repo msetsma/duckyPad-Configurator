@@ -48,6 +48,7 @@ from dpconfig.entrypoints.tk.ui_profiles import (
 )
 from dpconfig.entrypoints.tk.ui_script_editor import ScriptEditor, ScriptEditorCallbacks, build_script_editor
 from dpconfig.entrypoints.tk.ui_theme import Theme
+from dpconfig.entrypoints.tk.ui_widgets import scale_tk_fonts
 
 
 __all__ = [
@@ -161,6 +162,7 @@ def _make_root(make_root: Callable[[], Tk], spec: WindowSpec) -> Tk:
     root.title(WINDOW_TITLE_PREFIX + spec.version)
     root.geometry(f'{scale_px(WINDOW_WIDTH, spec.scale)}x{scale_px(WINDOW_HEIGHT, spec.scale)}')
     root.resizable(width=FALSE, height=FALSE)
+    scale_tk_fonts(root, spec.scale)
     return root
 
 
