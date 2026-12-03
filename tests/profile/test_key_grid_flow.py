@@ -266,6 +266,13 @@ def test_click_on_a_key_shows_it_and_checks_the_syntax() -> None:
     ]
 
 
+def test_b50_click_on_a_2020_shows_line_1_of_the_name() -> None:
+    state = _state(_profile(s0=_key('Ab', 'Cd')), device_type=DuckyPadDevice().dp20)
+    run = make_key_grid_run()
+    key_grid_flow.click_key(state, run.ports, 0)
+    assert "keys.show_name('Ab')" in run.log
+
+
 def test_click_reads_the_tab_after_choosing_on_press() -> None:
     """The tab is set to On Press first, so the shown script is the On Press one (the fake answers On Release)."""
     key = _key()

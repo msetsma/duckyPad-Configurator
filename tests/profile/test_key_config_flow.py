@@ -146,6 +146,25 @@ def test_rename_on_an_empty_slot_creates_a_key_renumbers_and_clicks_it() -> None
     assert run.log == ['selection', 'selection', 'name_text', 'renumber_keys', 'reselect_key', 'redraw_keys(0)']
 
 
+@pytest.mark.parametrize('line2', ['Keep', 'LongerThan7', '', None])
+def test_b50_rename_on_a_2020_keeps_line_2_and_ignores_a_typed_one(line2: str | None) -> None:
+    key = _key()
+    key.name_line2 = line2
+    state = _state(key)
+    state.session.device.device_type = state.session.device.dp20
+    key_config_flow.rename_key(state, make_key_config_run(FakeKeyConfigView(name='New\nTyped')).ports)
+    assert (key.name, key.name_line2) == ('New', line2)
+
+
+def test_b50_a_new_key_on_a_2020_has_no_line_2() -> None:
+    state = _state(None)
+    state.session.device.device_type = state.session.device.dp20
+    key_config_flow.rename_key(state, make_key_config_run(FakeKeyConfigView(name='New\nTyped')).ports)
+    new_key = _slot(state)
+    assert isinstance(new_key, dp_key)
+    assert (new_key.name, new_key.name_line2) == ('New', '')
+
+
 def test_rename_uses_the_selected_profile() -> None:
     first, second = _state(_key('One')), _state(_key('Two'))
     state = make_app_state(profiles=[first.session.profiles[0], second.session.profiles[0]])

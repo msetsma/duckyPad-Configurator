@@ -268,9 +268,11 @@ def _name_line(key: KeyConfig) -> str:
 
 
 def format_key_lines(key: KeyConfig) -> str:
-    """The name and option lines of ``key`` (its color line comes later, see format_color_line)."""
+    """The name and option lines of ``key`` (its color line comes later, see format_color_line).
+
+    Label line 2 is written for a 2020 too: its firmware skips the line, and a profile made for a Pro keeps it (B50).
+    """
     out = _name_line(key)
-    # B50
     if _has_line2(key):
         out += f'x{key.number} {key.name_line2}\n'
     if key.allow_abort:

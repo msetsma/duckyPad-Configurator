@@ -28,7 +28,7 @@ from dpconfig.domain.dp_constants import (
 from dpconfig.domain.duck_objs import dp_key, dp_profile
 from dpconfig.domain.script_text import is_blank_script
 from dpconfig.entrypoints.tk.app_config import scale_px
-from dpconfig.entrypoints.tk.app_state import AppState, DragState, has_selected_key
+from dpconfig.entrypoints.tk.app_state import AppState, DragState, has_one_line_labels, has_selected_key
 from dpconfig.entrypoints.tk.ui_layout import SLOT_ORDER, page_slots, visible_slots
 from dpconfig.entrypoints.tk.ui_text import adapt_color, key_button_text, key_name_text, rgb_to_hex, script_text_for
 from dpconfig.service_layer.ui_ports import KeyGridPorts, KeyNameLimit, ProfileLook, SlotBox
@@ -84,7 +84,7 @@ def _place_keys(state: AppState, ports: KeyGridPorts, *, landscape: bool) -> Non
     taken out again (only a 2020 has any). The layout is remembered, so
     ``show_model`` can place the slots again when the model changes.
     """
-    if state.session.device.device_type == state.session.device.dp20:
+    if has_one_line_labels(state):
         limit = KeyNameLimit.DP20
     else:
         limit = KeyNameLimit.LANDSCAPE if landscape else KeyNameLimit.PORTRAIT
@@ -183,7 +183,8 @@ def _show_key(state: AppState, ports: KeyGridPorts, key: dp_key) -> None:
     A key with its own colour makes that colour the last colour (``state.last_rgb``).
     """
     ports.scripts.show_scripts()
-    ports.keys.show_name(key_button_text(key.name, key.name_line2))
+    line2 = None if has_one_line_labels(state) else key.name_line2  # B50: rename_key keeps it on a 2020
+    ports.keys.show_name(key_button_text(key.name, line2))
     ports.scripts.show_text(script_text_for(key, on_release=ports.scripts.on_release()))
     ports.scripts.mark_release_tab(has_script=not is_blank_script(key.script_on_release))
     ports.keys.enable_options()

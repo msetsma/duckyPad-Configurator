@@ -24,7 +24,15 @@ from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.worker import JobRunner
 
 
-__all__ = ['INITIAL_LAST_RGB', 'AppState', 'DragState', 'EditorState', 'Notices', 'has_selected_key']
+__all__ = [
+    'INITIAL_LAST_RGB',
+    'AppState',
+    'DragState',
+    'EditorState',
+    'Notices',
+    'has_one_line_labels',
+    'has_selected_key',
+]
 
 INITIAL_LAST_RGB: Rgb = (238, 130, 238)
 
@@ -82,6 +90,12 @@ class AppState:
         self.operation: str | None = None
         self.jobs = JobRunner()
         self.background = BackgroundCalls()
+
+
+def has_one_line_labels(state: AppState) -> bool:
+    """The target is a duckyPad 2020, which shows only line 1 of a key label; False for a Pro and an unknown model."""
+    device = state.session.device
+    return device.device_type == device.dp20
 
 
 def has_selected_key(state: AppState, profile_selection: Sequence[int]) -> bool:
