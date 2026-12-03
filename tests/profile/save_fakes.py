@@ -17,6 +17,7 @@ from dpconfig.service_layer import file_sync, save_flow
 from dpconfig.service_layer.save_flow import SaveSteps
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import SaveDeps, SavePorts
+from dpconfig.service_layer.worker import run_here
 
 
 __all__ = ['GuiStub', 'RecordingGui', 'SaveRun', 'make_save_run']
@@ -187,6 +188,7 @@ def make_save_run(
         free_backup_path=device_backup.free_device_backup_path,
         back_up_tree=device_backup.back_up_device_tree,
         import_zip=profile_transfer.import_profile_zip,
+        file_job=run_here,
     )
     ports = SavePorts(dialogs=gui, status=gui, grid=gui, deps=replace(defaults, **deps))
     return SaveRun(state=state, ports=ports, steps=steps)

@@ -137,6 +137,7 @@ def _save(g: dict[str, Any]) -> Checks:
         'free_backup_path': deps.free_backup_path is backup.free_device_backup_path,
         'back_up_tree': deps.back_up_tree is backup.back_up_device_tree,
         'import_zip': deps.import_zip is sys.modules['dpconfig.adapters.profile_transfer'].import_profile_zip,
+        'file_job': deps.file_job is sys.modules['dpconfig.service_layer.worker'].run_here,
     }
 
 

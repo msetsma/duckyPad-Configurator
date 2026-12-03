@@ -43,6 +43,7 @@ __all__ = [
     'step_busy_connect',
     'step_busy_error',
     'step_busy_export',
+    'step_busy_import',
     'step_busy_pick',
     'step_busy_queued_click',
     'step_busy_save',
@@ -125,7 +126,7 @@ def _attacking(ctx: Context, first_scan: Sequence[dict[str, object]] = ()) -> It
         attack.scans.append(1)
         return list(first_scan) if len(attack.scans) == 1 else []
 
-    real = {name: g[name] for name in ('profile_store', 'dp20_dumpsd', 'device_backup')}
+    real = {name: g[name] for name in ('profile_store', 'dp20_dumpsd', 'device_backup', 'profile_transfer')}
     real_scan, real_report = g['hid_op'].scan_duckypads, root.report_callback_exception
     g['hid_op'].scan_duckypads = scan
     root.report_callback_exception = attack.report
@@ -373,16 +374,55 @@ def step_busy_export(ctx: Context) -> Observed:
     out.mkdir()
     session = state_of(g).session
     profiles, model = session.profiles, _model(session.profiles)
-    with _attacking(ctx) as attack:
-        operations = _attack_tree_write(g, attack)
-        attack.attempt(lambda: g['export_profiles']([0], str(out)))
+    real_zip = g['zip_directory']
+    zipped_on_worker: list[bool] = []
+
+    def zip_directory(*args: object) -> None:
+        zipped_on_worker.append(threading.current_thread() is not threading.main_thread())
+        real_zip(*args)
+
+    g['zip_directory'] = zip_directory
+    try:
+        with _attacking(ctx) as attack:
+            operations = _attack_tree_write(g, attack)
+            attack.attempt(lambda: g['export_profiles']([0, 1], str(out)))
+    finally:
+        g['zip_directory'] = real_zip
     return {
         **attack.outcome(),
+        'zipped_on_worker': zipped_on_worker,
         'operations': operations,
         'display': app_of(g).dashboard.status.get(),
         'same_profiles': session.profiles is profiles,
         'same_model': _model(session.profiles) == model,
         'zips': sorted(path.name for path in out.iterdir()),
+        'free': _is_free(g),
+    }
+
+
+def step_busy_import(ctx: Context) -> Observed:
+    """Everything but the close from inside Import's unzip, on the worker: one profile is added, nothing else changes."""
+    g = ctx.g
+    _open_card(ctx, 'busy_import')
+    session = state_of(g).session
+    session.profiles[0].name = 'OldCode'
+    before = _model(session.profiles)
+    real_import = g['profile_transfer'].import_profile_zip
+    ctx.dialogs.answer('askopenfilename', str(ctx.work / 'export' / 'duckyPad_Profile_Coding.zip'))
+    with _attacking(ctx) as attack:
+        wait_for_attack, on_worker = _attack_during_job(g, attack, _everything(g)[:-1])
+
+        def import_zip(*args: object) -> object:
+            wait_for_attack()
+            return real_import(*args)
+
+        _replace_function(g, 'profile_transfer', 'import_profile_zip', import_zip)
+        attack.attempt(g['import_profile_click'])
+    return {
+        **attack.outcome(),
+        'on_worker': on_worker,
+        'others_kept': _model(session.profiles[:-1]) == before,
+        'added': str(session.profiles[-1].name),
         'free': _is_free(g),
     }
 

@@ -10,8 +10,8 @@ from typing import BinaryIO
 
 import pytest
 
-from dpconfig.adapters import hid_op
-from dpconfig.domain.domain_errors import DeviceError, EjectTimeoutError
+from dpconfig.adapters import hid_op, win_volume
+from dpconfig.domain.domain_errors import DeviceError, EjectTimeoutError, EjectUnconfirmedError
 
 
 @dataclass(frozen=True)
@@ -158,7 +158,6 @@ def shell(monkeypatch: pytest.MonkeyPatch) -> list[object]:
         # B19
         ('darwin', ['/usr/bin/diskutil', 'unmountDisk', 'force', '/Volumes/DP24 1A2B']),
         ('linux', ['/usr/bin/umount', '-l', '/Volumes/DP24 1A2B']),
-        ('win32', 'sleep 1'),
         ('freebsd13', 'sleep 1'),
     ],
 )
@@ -166,6 +165,35 @@ def test_eject_command(shell: list[object], platform: Callable[[str], None], nam
     platform(name)
     assert hid_op.eject_drive('/Volumes/DP24 1A2B') is None
     assert shell == [expected]
+
+
+def test_windows_eject_flushes_and_dismounts_then_waits(
+    shell: list[object], platform: Callable[[str], None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B76: the Win32 eject, with the 30 s limit; the old 1 s wait stays before the reboot."""
+    platform('win32')
+    monkeypatch.setattr(hid_op.win_volume, 'eject', lambda root, timeout_s: shell.append(('eject', root, timeout_s)))
+    hid_op.eject_drive('E:\\')
+    assert shell == [('eject', 'E:\\', 30), 'sleep 1']
+
+
+@pytest.mark.parametrize(
+    'failure', [TimeoutError('did not end within 30 seconds'), win_volume.VolumeError(1117, 'FlushFileBuffers: I/O')]
+)
+def test_windows_eject_failure_raises_before_the_reboot(
+    shell: list[object], platform: Callable[[str], None], monkeypatch: pytest.MonkeyPatch, failure: Exception
+) -> None:
+    def eject(root: str, timeout_s: float) -> None:
+        raise failure
+
+    platform('win32')
+    monkeypatch.setattr(hid_op.win_volume, 'eject', eject)
+    with pytest.raises(EjectTimeoutError) as caught:
+        hid_op.eject_drive('E:\\')
+    assert type(caught.value) is EjectUnconfirmedError
+    assert str(failure) in str(caught.value)
+    assert 'E:\\' in str(caught.value)
+    assert shell == []
 
 
 def test_eject_keeps_shell_metacharacters_in_the_path(shell: list[object], platform: Callable[[str], None]) -> None:

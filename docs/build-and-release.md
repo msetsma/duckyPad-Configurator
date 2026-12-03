@@ -8,7 +8,7 @@ Paths are relative to the repo root. Current-code references name the module and
 |---|---|
 | `README.md` | The fork's README (about 120 lines): what the app does, screenshots, the refactor's goals and roadmap, run from source, tests, a docs index, upstream links and the licence. History: at `e8d5d58` it was upstream's 15-line user README (download, docs, feedback), whose link `[duckyPad Macropads](duckypad.com)` at line 3 had no scheme, so GitHub treated it as a relative path; the fork's README links `https://duckypad.com`. |
 | `LICENSE` | Licence file. |
-| `.gitignore` | `src/sample_*`, `src/test.txt`, `src/out.dsb`, `.venv/`, `__pycache__/`, `.pytest_cache/`, `src/pgmlst*`, `build/`, `dist/`, `tests/ui/_actual/`. Does **not** ignore `*.zip` or `*.spec`, or `pgmlst*` files outside `src/`. |
+| `.gitignore` | `src/sample_*`, `src/test.txt`, `src/out.dsb`, `.venv/`, `__pycache__/`, `.pytest_cache/`, `src/pgmlst*`, `build/`, `dist/`, `tests/ui/_actual/`, and the build scripts' outputs `src/*.zip`, `src/*.spec` and `src/duckypad_config_*/` (the macOS build leaves its folder there). Does **not** ignore zips outside `src/`, or `pgmlst*` files outside `src/`. |
 | `push.sh` | Deletes generated files (`*.dsb`, `*.b#*`, `*.s#*`, `*.l#*`, `*.csv#*`, `.DS_Store`, `*.eggs*`, `__pycache__`, ESP-IDF `.component_hash`), then `git add --all`, commits with the given message, pushes the current branch to `origin`, and stops there. It does not run `git reset --hard HEAD; git clean -f -d`; that is `reset.sh`. |
 | `reset.sh` | `git reset --hard HEAD; git clean -f -d`. **Destroys uncommitted work and untracked files.** |
 | `src/` | All app code; also the working directory for every script. Untracked debug outputs `src/pgmlst0_preprocessed.txt`, `src/pgmlst1_unoptimized.py`, `src/pgmlst2_optimized.py` (from the compiler CLI) are gitignored (`src/pgmlst*`). |
@@ -16,7 +16,6 @@ Paths are relative to the repo root. Current-code references name the module and
 | `src/requirements.txt` | The same 9 packages for pip users of the source zip (the zip holds `src/` only), ends with a newline. `tests/test_requirements.py` keeps it equal to `pyproject.toml`. |
 | `src/_build_windows.py`, `src/_build_mac_pyinstaller.py`, `src/_zip_source.py` | Packaging. |
 | `src/_icon.ico`, `src/_icon.icns` | Icons. |
-| `resources/_scrap.py` | 1913 lines of dead scratch code. |
 | `resources/dumpsd_standalone.py` | Old standalone 2020 SD dumper. |
 | `resources/notes.md` | Release notes, todo, migration notes. |
 | `resources/dpp convert.odt` | LibreOffice doc, probably about profile conversion (UNCERTAIN, not opened). |
@@ -58,7 +57,7 @@ uv run python duckypad_config.py
 | `darkdetect` | macOS dark mode at startup | `tk_gui.is_window_dark` (one `darkdetect.isDark()` call, on macOS only since the B41 fix) |
 | `certifi` | CA bundle; `SSL_CERT_FILE` set at import so `urllib` works in the frozen app | `app_bootstrap.configure_process` (since step L1b; was `shared.py:3-4` at `e8d5d58`) |
 | `duckstack-compiler` (a commit of `msetsma/DuckStack`) | The duckyScript compiler, the `dsvm_*` modules (§7) | `compile_service`, `syntax_check`, `ui_header_editor` |
-| `pywin32` (`; sys_platform == "win32"`, Windows only) | `win32api.GetVolumeInformation` for the drive label | `hid_op` (imported only on `win32`, used by `get_duckypad_drive_windows`); removed from requirements in `2a06cdd`, restored with a platform marker in step 2 (B23) |
+| `pywin32` (`; sys_platform == "win32"`, Windows only) | `win32api.GetVolumeInformation` for the drive label; `win32file` for the eject (B76) | `hid_op` (imported only on `win32`, used by `get_duckypad_drive_windows`) and `win_volume` (`win32file`, same condition); removed from requirements in `2a06cdd`, restored with a platform marker in step 2 (B23) |
 
 Two HTTP stacks are used, both wrapped by `http_fetch` (step 6): `urllib_get` (`urllib.request`, default for `check_update`) and `requests_get` (`requests`, default for `ds_stdlib.fetch_update`). Each caller takes a `fetch` parameter. `ds_stdlib` still imports `requests` itself, only to catch `RequestException` from an injected fetch.
 
@@ -160,7 +159,7 @@ Recent commits:
 | `083d386` | 2026-01-17 | New HID RTC set format |
 | `d399707`..`0a257ed` | 2026-01-07..10 | User header (import) editor with periodic syntax check ("half second check", `a12b1ab`), right-click menu, stdlib load/fetch/docs buttons |
 
-Large binaries in history: Windows build zips 3.0.0 (`73b6b0e`, 12.3 MB), 3.1.0 (`7a9e52e`, 12.3 MB), 4.0.2 (`99955c7`, 13.1 MB); `duckyPad-profile-autoswitcher.zip` (27.5 MB) plus `duckyPad_Profile_Firefox.zip` (4 KB) (`5f0b895`); a whole PyInstaller output folder in `50d1969` (995 files, including a 2.3 MB `duckypad_config.exe` and 1.4 MB `_internal/base_library.zip`); `sample_profiles.zip` (0.23 MB, `4f769f2`). Sizes are from `git show --stat`. Removing them needs a history rewrite. Cause: `push.sh` runs `git add --all` and `.gitignore` does not exclude build outputs.
+Large binaries in history: Windows build zips 3.0.0 (`73b6b0e`, 12.3 MB), 3.1.0 (`7a9e52e`, 12.3 MB), 4.0.2 (`99955c7`, 13.1 MB); `duckyPad-profile-autoswitcher.zip` (27.5 MB) plus `duckyPad_Profile_Firefox.zip` (4 KB) (`5f0b895`); a whole PyInstaller output folder in `50d1969` (995 files, including a 2.3 MB `duckypad_config.exe` and 1.4 MB `_internal/base_library.zip`); `sample_profiles.zip` (0.23 MB, `4f769f2`). Sizes are from `git show --stat`. Removing them needs a history rewrite. Cause: `push.sh` runs `git add --all`, and `.gitignore` did not exclude build outputs. It does now (§1).
 
 ## 10. External URLs
 

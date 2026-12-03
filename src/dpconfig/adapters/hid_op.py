@@ -11,7 +11,7 @@ from pathlib import Path
 import hid
 import psutil
 
-from dpconfig.adapters import hid_transport
+from dpconfig.adapters import hid_transport, win_volume
 from dpconfig.adapters.console_log import console
 from dpconfig.adapters.hid_common import scan_duckypads
 from dpconfig.adapters.hid_transport import (
@@ -24,12 +24,27 @@ from dpconfig.adapters.hid_transport import (
     HID_COMMAND_WRITE_FILE,
     HID_READ_FILE_PATH_SIZE_MAX,
 )
-from dpconfig.domain.domain_errors import EjectTimeoutError
+from dpconfig.domain.domain_errors import EjectTimeoutError, EjectUnconfirmedError
 from dpconfig.domain.file_op import DpFileOp, FileAction
 
 
 if 'win32' in sys.platform:
     import win32api
+
+__all__ = [
+    'EJECT_TIMEOUT_S',
+    'do_hid_fileop',
+    'duckypad_hid_sw_reset',
+    'eject_drive',
+    'get_duckypad_drive',
+    'get_duckypad_drive_linux',
+    'get_duckypad_drive_mac',
+    'get_duckypad_drive_windows',
+    'hid_write_file',
+    'make_hid_file_path',
+    'scan_duckypads',
+    'split_file_to_chunks',
+]
 
 _logger = logging.getLogger(__name__)
 
@@ -87,13 +102,20 @@ _EJECT_COMMANDS: dict[str, tuple[str, ...]] = {
     'darwin': ('diskutil', 'unmountDisk', 'force'),
     'linux': ('umount', '-l'),
 }
-_WINDOWS_EJECT_WAIT_S = 1
+_REBOOT_WAIT_S = 1
 EJECT_TIMEOUT_S = 30
 _EJECT_TIMEOUT_TEXT = (
     'Your profiles were copied, but the drive is still ejecting after {seconds} seconds:\n{path}\n\n'
     'Do not unplug the duckyPad, and do not press Save or Connect yet: it may still be writing. It was not restarted.\n\n'
     'Wait a few minutes. If the drive is still listed in your file manager, eject it there. '
     'Then unplug the duckyPad, plug it in again and press Connect.'
+)
+_EJECT_UNCONFIRMED_TEXT = (
+    'Your profiles were copied, but Windows could not confirm that they are all on the SD card:\n{path}\n{error}\n\n'
+    'Do not unplug the duckyPad, and do not press Save or Connect yet: it may still be writing. It was not restarted.\n\n'
+    'Wait a few minutes. If the drive is still listed in your file manager, eject it there. '
+    'Then unplug the duckyPad, plug it in again and press Save again: it writes what is missing. '
+    'Your edits are still in this window.'
 )
 
 
@@ -123,16 +145,26 @@ def _run_eject(argv: list[str]) -> tuple[int, str]:
         return returncode, errors.read().decode(errors='replace').strip()
 
 
-def eject_drive(vol_str: str) -> None:
-    """Unmount the Pro's drive (macOS, Linux); Windows only waits a second before the reboot.
+def _eject_windows(vol_str: str) -> None:
+    try:
+        win_volume.eject(vol_str, EJECT_TIMEOUT_S)
+    except (TimeoutError, win_volume.VolumeError) as e:
+        raise EjectUnconfirmedError(_EJECT_UNCONFIRMED_TEXT.format(path=vol_str, error=e)) from e
 
-    ``EjectTimeoutError`` when the command does not end in time: the drive may still be written to.
+
+def eject_drive(vol_str: str) -> None:
+    """Unmount the Pro's drive; Windows also waits a second before the reboot, as it always did (B76).
+
+    ``EjectTimeoutError`` when that does not end in time: the drive may still be written to.
+    On Windows its subclass ``EjectUnconfirmedError``, also when the drive cannot be flushed.
     """
     _logger.info('ejecting %s', vol_str)
     argv = _eject_argv(vol_str)
     if argv is None:
+        if 'win32' in sys.platform:
+            _eject_windows(vol_str)  # B76
         if not any(prefix in sys.platform for prefix in _EJECT_COMMANDS):
-            time.sleep(_WINDOWS_EJECT_WAIT_S)  # B76
+            time.sleep(_REBOOT_WAIT_S)
         return
     try:
         returncode, error_text = _run_eject(argv)

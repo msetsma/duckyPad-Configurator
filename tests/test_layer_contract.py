@@ -85,7 +85,7 @@ DOMAIN = LayerContract(
 ADAPTERS = LayerContract(
     'dpconfig.adapters',
     ('tkinter', 'webbrowser', 'dpconfig.service_layer', 'dpconfig.entrypoints'),
-    allowed=('dpconfig.domain', 'hid', 'psutil', 'requests', 'platformdirs', 'win32api'),
+    allowed=('dpconfig.domain', 'hid', 'psutil', 'requests', 'platformdirs', 'win32api', 'win32file'),
 )
 
 # Step L4a: the service layer imports the domain, the adapters, the stdlib and the
@@ -113,7 +113,7 @@ SERVICE_LAYER = LayerContract(
 # (``import duckypad_config``) a violation.
 ENTRYPOINTS = LayerContract(
     'dpconfig.entrypoints',
-    ('hid', 'requests', 'psutil', 'platformdirs', 'win32api', 'http', 'urllib', 'socket'),
+    ('hid', 'requests', 'psutil', 'platformdirs', 'win32api', 'win32file', 'http', 'urllib', 'socket'),
     allowed=('dpconfig.domain', 'dpconfig.adapters', 'dpconfig.service_layer', 'certifi', 'darkdetect', *COMPILER),
 )
 

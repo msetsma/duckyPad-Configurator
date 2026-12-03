@@ -30,6 +30,7 @@ from dpconfig.domain.profile_codec import Rgb
 from dpconfig.domain.save_scope import SaveScope
 from dpconfig.domain.sync_plan import SyncPlan
 from dpconfig.service_layer.update_label import LabelColors
+from dpconfig.service_layer.worker import FileJob
 
 
 __all__ = [
@@ -202,6 +203,7 @@ class SaveDeps:
     """The folders, device layer, sync and tree and zip storage Save and import call.
 
     ``pump`` processes pending UI events after each compiled key (Tk: ``root.update``).
+    ``file_job`` runs the flow's own file checks, so ``offload`` can put them on the worker (B11).
     """
 
     backup_path: str
@@ -223,6 +225,7 @@ class SaveDeps:
     free_backup_path: Callable[[str], str]
     back_up_tree: Callable[[str, str, str], object]
     import_zip: Callable[[str, str], dp_profile]
+    file_job: FileJob
 
 
 @dataclass(frozen=True)
