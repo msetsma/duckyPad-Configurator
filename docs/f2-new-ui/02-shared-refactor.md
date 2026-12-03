@@ -27,7 +27,7 @@ Each PR describes what moved and why. After the merge, `docs/architecture.md` an
 
 - The four editor flows still read values from view ports and push widget-shaped calls. Phase 3 puts commands and snapshots over them.
 - The selected profile is still only the list selection, not a field of the state. Phase 3 needs it as state or as a command argument.
-- A finding from this work, not fixed here: on macOS and Linux `hid_op.eject_drive` only logs a failed unmount, and Save then still reboots the Pro. It is fixed in [phase 5](05-non-root-and-platforms.md).
+- A finding from this work, not fixed here: on macOS and Linux `hid_op.eject_drive` only logs a failed unmount, and Save then still reboots the Pro. Fixed since as B174 (device-protocol.md §6); the hardware checks stay in [phase 5](05-non-root-and-platforms.md).
 
 ## Done when
 
