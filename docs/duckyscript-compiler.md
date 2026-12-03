@@ -97,7 +97,7 @@ Because the live check does not prepend the `$_ALLOW_ABORT`/`$_DONT_REPEAT` line
 
 There is no line continuation.
 
-Whitespace: a line of only spaces, tabs or special whitespace (no-break space, form feed) is empty; in a STRING or STRINGLN block it is typed text (B164, compiler 2.0.5). A tab ends a command word like a space (B166, `dsvm_preprocessor.get_first_word`). Exceptions: after `STRING<tab>`, `STRINGLN<tab>` and the other commands whose argument is text, the text is rewritten like code (B167, open), and `ELSE IF` followed by a tab or `(` is a plain `ELSE` (B169, open). `ELSE<tab>IF cond` and `FUNCTION<tab>name()` equal the form with a space (B168, `dsvm_preprocessor.replace_command_tab`).
+Whitespace: a line of only spaces, tabs or special whitespace (no-break space, form feed) is empty; in a STRING or STRINGLN block it is typed text (B164, compiler 2.0.5). A tab ends a command word like a space (B166, `dsvm_preprocessor.get_first_word`). Exceptions: after `STRING<tab>`, `STRINGLN<tab>` and the other commands whose argument is text, the text is rewritten like code (B167, open), `ELSE<tab>IF` and `FUNCTION<tab>` fail (B168, open; with a `//` from a DEFINE, `ELSE<tab>IF` is a plain `ELSE`), and `ELSE IF` followed by a tab or `(` is a plain `ELSE` (B169, open).
 
 ### 4.2 Expressions
 

@@ -7,7 +7,8 @@ compile of every key. Inside STRING and STRINGLN blocks it is typed text.
 B166 (fixed): a tab ends a command word as a space does, so `DEFINE<tab>NAME value`
 works. Every result equals that of the same script with spaces.
 
-B168 (fixed): `ELSE<tab>IF` and `FUNCTION<tab>name()` compile like the form with a space.
+B168 (open): `ELSE<tab>IF` and `FUNCTION<tab>name()` do not work. The tests pin the failure
+and the lines that compile today, which a fix must keep.
 """
 
 import pytest
@@ -133,35 +134,49 @@ def test_text_after_a_tab_is_rewritten_like_code_b167(script: str, same_as: str)
     assert _compiled(script) == _compiled(same_as)
 
 
-IF_ELSE = 'VAR a = 1\nIF a == 2\nSTRING x\n{}\nSTRING y\nELSE\nSTRING z\nEND_IF'
 DEAD_FUN = 'FUN g()\n{}\nEND_FUN\nSTRING q'
+IF_LINE = 'VAR a = 1\nIF a == 2\nSTRING x\n{}\nSTRING y\nEND_IF'
 
 
 @pytest.mark.parametrize(
-    'script',
+    ('script', 'line', 'message'),
     [
-        IF_ELSE.format('ELSE~IF a == 3'),
-        IF_ELSE.format('  ELSE~IF a == 3 THEN // see http://a.b'),
-        IF_ELSE.format('ELSE~IF !a || a == 3'),
-        'DEFINE N a == 3\n' + IF_ELSE.format('ELSE~IF N'),
-        'DEFINE E ELSE~IF\n' + IF_ELSE.format('E a == 3'),
-        'FUNCTION~f()\nSTRING a\nEND_FUNCTION\nf()',
-        'FUNCTION~f(a, b)\nRETURN a + b\nEND_FUN\nVAR c = f(1, 2)',
-        'DEFINE N f\nFUNCTION~N()\nSTRING a\nEND_FUN\nN()',
+        (IF_LINE.format('ELSE\tIF a == 3'), 4, 'extra stuff at end'),
+        (IF_LINE.format('ELSE\tIF // note'), 4, 'extra stuff at end'),
+        ('FUNCTION\tf()\nSTRING a\nEND_FUNCTION\nf()', 3, 'Invalid indent level'),
+        ('FUNCTION\t1f()\nSTRING a\nEND_FUNCTION', 3, 'Invalid indent level'),
     ],
 )
-def test_tab_in_else_if_and_after_function_b168(script: str) -> None:
-    spaces = script.replace('~', ' ')
-    assert _compiled(script.replace('~', '\t')) == _compiled(spaces)
-    header = ['FUN h()', *script.replace('~', '\t').split('\n'), 'END_FUN']
-    if 'FUN' not in script:
-        assert _compiled('USE_UH\nh()', header) == _compiled(
-            'USE_UH\nh()', [line.replace('\t', ' ') for line in header]
-        )
+def test_tab_in_else_if_or_after_function_fails_b168(script: str, line: int, message: str) -> None:
+    result = check_syntax_compile(script, [])
+    assert (result.is_success, result.error_comment) == (False, message)
+    assert result.error_line_number_starting_from_1 == line
 
 
-def test_tab_after_the_if_of_else_if_keeps_the_condition_b168() -> None:
-    assert _compiled(IF_ELSE.format('ELSE\tIF\ta == 3')) == _compiled(IF_ELSE.format('ELSE IF a == 3'))
+@pytest.mark.parametrize(
+    ('template', 'line'),
+    [
+        ('DEFINE U a://b\n' + IF_LINE, 'ELSE\tIF U'),
+        ('DEFINE S /\n' + IF_LINE, 'ELSE\tIF a == 4 S/ 2'),
+        ('DEFINE S /\n' + IF_LINE, 'ELSE\tIF a S/ 2'),
+        (IF_LINE + '\nDEFINE U http://x', 'ELSE\tIF U // note'),
+        ('USE_UH\n' + IF_LINE, 'ELSE\tIF U // note'),
+    ],
+)
+def test_else_if_with_a_tab_and_a_double_slash_is_a_plain_else_b168(template: str, line: str) -> None:
+    """`else_check` lets a line with `//` pass, so these compile today: a fix must keep their bytes."""
+    header = ['DEFINE U http://x']
+    assert _compiled(template.format(line), header) == _compiled(template.format('ELSE'), header)
+
+
+@pytest.mark.parametrize('opening', ['IF 1', 'LOOP0:'])
+def test_function_with_a_tab_in_a_python_string_compiles_b168(opening: str) -> None:
+    """A line of a multi-line string in live code; a fix must not read it as a function."""
+    end = ['END_IF'] if opening == 'IF 1' else []
+    script = '\n'.join([opening, 'STRING a', "'''x", 'FUNCTION\tname', "y'''", *end])
+    assert _compiled(script) == _compiled(script.replace('FUNCTION\tname', 'other\ttext')).replace(
+        b'other\ttext', b'FUNCTION\tname'
+    )
 
 
 @pytest.mark.parametrize('rest', ['in x', 'and x', 'is x', 'if x else y', '(x)', '= 2', '- x', '# x'])
@@ -171,12 +186,6 @@ def test_dead_function_line_that_is_valid_python_keeps_its_bytes_b168(rest: str)
 
 def test_comprehension_over_two_lines_keeps_its_bytes_b168() -> None:
     assert _compiled(DEAD_FUN.format('VAR a = [\nFUNCTION\tfor x in y]')) == _compiled('STRING q')
-
-
-def test_else_if_with_a_tab_and_a_url_define_keeps_its_bytes_b168() -> None:
-    """`else_check` lets a line with `//` pass, so this was compiled as a plain ELSE."""
-    script = 'DEFINE U a://b\nVAR a = 1\nIF a\nSTRING x\n{}\nSTRING y\nEND_IF'
-    assert _compiled(script.format('ELSE\tIF U')) == _compiled(script.format('ELSE'))
 
 
 def test_function_and_else_if_lines_in_a_block_are_typed_b168() -> None:
@@ -190,8 +199,7 @@ def test_function_and_else_if_lines_in_a_block_are_typed_b168() -> None:
 @pytest.mark.parametrize('line', ['ELSE IF\ta == 3', 'ELSE IF(a == 3)', 'ELSE IFa', 'ELSE IF'])
 def test_else_if_without_a_space_after_it_drops_the_condition_b169(line: str) -> None:
     """B169 (open): a fix changes the bytecode of scripts that compile."""
-    script = 'VAR a = 1\nIF a == 2\nSTRING x\n{}\nSTRING y\nEND_IF'
-    assert _compiled(script.format(line)) == _compiled(script.format('ELSE'))
+    assert _compiled(IF_LINE.format(line)) == _compiled(IF_LINE.format('ELSE'))
 
 
 @pytest.mark.parametrize('line', ['CTRL\t- ab', 'REPEAT\t(x)', 'INJECT_MOD\t= 2'])
@@ -206,11 +214,3 @@ def test_dead_header_line_with_a_tab_fails_every_key_with_the_header_b166(line: 
         assert result.is_success is False
         assert (result.error_source_fn, result.error_line_number_starting_from_1) == ('USE_UH', -2)
     assert check_syntax_compile('STRING a', header).is_success is True
-
-
-def test_else_if_with_a_tab_and_a_url_define_of_the_header_is_an_error_b168() -> None:
-    """It never compiled, so it must not become a plain ELSE either."""
-    script = 'USE_UH\nVAR a = 1\nIF a\nSTRING x\n{}\nSTRING y\nEND_IF'
-    for line in ('ELSE\tIF U', 'ELSE IF U'):
-        result = check_syntax_compile(script.format(line), ['DEFINE U a://b'])
-        assert (result.is_success, result.error_line_number_starting_from_1) == (False, 5)
