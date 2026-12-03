@@ -67,6 +67,15 @@ def duckypad_hid_sw_reset(dp_dict: dict, reboot_into_usb_msc_mode: bool | int = 
         myh.close()
 
 
+def _volume_label(mountpoint: str) -> str | None:
+    """The label of the Windows volume at ``mountpoint``; None when it went away or is not ready (B170)."""
+    try:
+        return win32api.GetVolumeInformation(mountpoint)[0]
+    except win32api.error as e:
+        _logger.info('no volume label for %s: %s', mountpoint, e)
+        return None
+
+
 def get_duckypad_drive_windows(vol_str):
     removable_drives = [x for x in psutil.disk_partitions() if ('removable' in x.opts.lower() and 'fat' in x.fstype.lower())]
     if len(removable_drives) == 0:
@@ -74,8 +83,8 @@ def get_duckypad_drive_windows(vol_str):
     for item in removable_drives:
         console.info('removable drives: %s', item)
     for item in removable_drives:
-        vol_label = win32api.GetVolumeInformation(item.mountpoint)[0]
-        if vol_str.strip().lower() in vol_label.strip().lower():
+        vol_label = _volume_label(item.mountpoint)
+        if vol_label is not None and vol_str.strip().lower() in vol_label.strip().lower():
             return item.mountpoint
     return None
 
