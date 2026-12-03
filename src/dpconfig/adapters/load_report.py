@@ -19,7 +19,7 @@ Paths are POSIX, relative to the tree root (``profile_X/key3.txt``).
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
@@ -31,7 +31,7 @@ from dpconfig.domain.key_layout import DP20_TO_DP24_LOOKUP_0IDX
 from dpconfig.domain.sync_plan import is_duckypad_file
 
 
-__all__ = ['LoadReport', 'LostLine', 'SkipReason', 'SkippedPath', 'scan_load']
+__all__ = ['LoadReport', 'LostLine', 'SkipReason', 'SkippedPath', 'follow', 'scan_load']
 
 CONFIG_FILE_NAME = 'config.txt'
 PROFILE_DIR_PREFIX = 'profile_'
@@ -46,6 +46,12 @@ class SkipReason(Enum):
     KEY_NOT_LOADED = 'key file with no key in config.txt'
     UNRECOGNIZED = 'not a file this app reads'
     UNREADABLE = 'file could not be read'
+
+
+def follow(path: str, renamed: Mapping[str, str]) -> str:
+    """``path`` after the top folders in ``renamed`` got their new names."""
+    top, slash, rest = path.partition('/')
+    return f'{renamed.get(top, top)}{slash}{rest}'
 
 
 @dataclass(frozen=True)
@@ -88,6 +94,10 @@ class LoadReport:
     def with_skipped(self, item: SkippedPath) -> 'LoadReport':
         """A copy that also lists ``item``."""
         return replace(self, skipped=(*self.skipped, item))
+
+    def following(self, renamed: Mapping[str, str]) -> 'LoadReport':
+        """A copy whose paths follow the top folders that a Save ``renamed``, {old name: new name} (B118)."""
+        return replace(self, skipped=tuple(replace(item, path=follow(item.path, renamed)) for item in self.skipped))
 
     def released_by(self, model_root: str) -> 'LoadReport':
         """A copy without the skipped files that the model tree at ``model_root`` also holds.

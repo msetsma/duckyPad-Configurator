@@ -25,6 +25,7 @@ from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from dpconfig.domain.profile_names import same_folder
 from dpconfig.domain.save_scope import KEY_FILE
 
 
@@ -69,16 +70,40 @@ def _model_has_key(model_folder: Path, key_number: int) -> bool:
     return any((model_folder / pattern.format(key_number)).is_file() for pattern in _MODEL_KEY_FILES)
 
 
+def _names(root: Path) -> list[str]:
+    return [entry.name for entry in root.iterdir()] if root.is_dir() else []
+
+
+def _model_folder(folder: str, protected: Collection[str], device_root: Path, model_root: Path) -> Path | None:
+    """The model's folder that Save writes into the device folder ``folder``, also under another spelling (B118).
+
+    Under another spelling only when the device takes both names for one folder,
+    or has only ``folder`` and it was loaded (the sync then renames it).
+    """
+    if (model_root / folder).is_dir():
+        return model_root / folder
+    name = same_folder(folder, _names(model_root))
+    if name is None:
+        return None
+    on_device = device_root / name
+    if on_device.is_dir() and (device_root / folder).is_dir():
+        is_same = on_device.samefile(device_root / folder)
+    else:
+        is_same = folder not in protected
+    return model_root / name if is_same else None
+
+
 def _as_stale(rel_path: str, protected: Collection[str], device_root: Path, model_root: Path) -> StaleKeyFile | None:
     """``rel_path`` (``profile_X/keyN...``) as a stale file, or None when the model does not revive it."""
     folder, _, name = rel_path.partition('/')
     match = KEY_FILE.fullmatch(name)
     if match is None or '/' in name or not folder.lower().startswith(PROFILE_DIR_PREFIX):
         return None
-    if not (device_root / rel_path).is_file() or (model_root / rel_path).is_file():
+    model_folder = _model_folder(folder, protected, device_root, model_root)
+    if model_folder is None or not (device_root / rel_path).is_file() or (model_folder / name).is_file():
         return None
     key_number = int(match['number'])
-    if folder not in protected and not _model_has_key(model_root / folder, key_number):
+    if folder not in protected and not _model_has_key(model_folder, key_number):
         return None
     return StaleKeyFile(rel_path, _profile_name(folder), key_number, is_release=match['release'] is not None)
 
@@ -89,7 +114,7 @@ def _candidates(protected: Collection[str], device_root: Path, model_root: Path)
     for item in protected:
         if '/' in item:
             paths.add(item)
-        elif (model_root / item).is_dir() and (device_root / item).is_dir():
+        elif (device_root / item).is_dir() and _model_folder(item, protected, device_root, model_root) is not None:
             paths.update(f'{item}/{entry.name}' for entry in (device_root / item).iterdir())
     return sorted(paths)
 

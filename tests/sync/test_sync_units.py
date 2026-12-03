@@ -108,7 +108,7 @@ def test_get_remove_sps_ops_selects_profile_parents_and_dedups() -> None:
 
 def test_action_names() -> None:
     """B79: the names are constants, not attributes of an op."""
-    assert [str(action) for action in FileAction] == ['mkdir', 'rmdir', 'cpf', 'rmf']
+    assert [str(action) for action in FileAction] == ['mkdir', 'rmdir', 'cpf', 'rmf', 'mvdir']
 
 
 def test_dp_file_op_is_frozen_and_has_no_empty_source() -> None:

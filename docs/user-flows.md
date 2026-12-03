@@ -130,7 +130,7 @@ A handler that is only a flow function is called by `tk_gui.run_flow` (B75).
 | Action | Handler | Notes |
 |---|---|---|
 | Select profile | `key_grid_flow.select_profile` (step 7.9e) | Resets expansion page to module 1, clears key selection |
-| New profile | `profile_list_flow.add_profile` (step 7.9b) | `clean_input(name, 15)` (B105); silently refuses at 63 (B106; 31 on a 2020, B103) and a name that clashes ignoring case and trailing dots/spaces (B12, fixed in step 7.12) |
+| New profile | `profile_list_flow.add_profile` (step 7.9b) | `clean_input(name, 15)` (B105), which also drops dots and spaces at the end (B120; Duplicate and Rename too); silently refuses at 63 (B106; 31 on a 2020, B103) and a name that clashes ignoring case and trailing dots/spaces (B12, fixed in step 7.12) |
 | Duplicate | `profile_list_flow.duplicate_selected` (step 7.9b) | `deepcopy`; silently refuses at 63 (B106; 31 on a 2020, B103) and a clashing name, the source's own name included (B12, fixed in step 7.12) |
 | Rename | `profile_list_flow.rename_selected` (step 7.9b) | Rejects a name that clashes ignoring case and trailing dots/spaces (`profile_names.is_name_taken`; the profile may change the case of its own name) silently (B12) |
 | Remove / move | `profile_list_flow.remove_selected`, `shift_up`, `shift_down` (step 7.9b) | Remove asks Yes/No with the profile's name, No is the default (B40, fixed) |
@@ -197,7 +197,7 @@ Other editor details not covered above:
 
 Since step 8.5 `tk_gui.save_click` first waits for a running startup stdlib fetch (`startup_checks.finish_stdlib_fetch`; owner decision 2026-12-02). The input is locked, the window repaints and the status line shows "Fetching standard library..." (step 8.6), then its old text again. The compile then uses the newest cached stdlib, which is the new one after a successful fetch. A fetch that has ended costs no wait. The 5 s timeout does not limit the whole download ([step8-concurrency-plan.md](step8-concurrency-plan.md) §6).
 
-The guardrail order in `save_flow.save_click` / `save_flow._sync_to_target`: linked profile folders (B108) and files (B110, same dialog) -> too many profiles for the model (B103) -> a profile name too long to load (B105) -> dropped keys (B69) -> compile and write the new backup -> once-per-load notice -> `_ready_target` (B18) -> plan the sync -> profile-delete question -> stale key files question -> device backup -> apply the sync -> eject/reboot or reboot/mirror refresh -> "Done!".
+The guardrail order in `save_flow.save_click` / `save_flow._sync_to_target`: linked profile folders (B108) and files (B110, same dialog) -> too many profiles for the model (B103) -> a profile name too long to load (B105) -> a profile name that ends in a dot or a space (B120) -> dropped keys (B69) -> compile and write the new backup -> once-per-load notice -> `_ready_target` (B18) -> plan the sync -> profile-delete question -> stale key files question -> device backup -> apply the sync -> eject/reboot or reboot/mirror refresh -> "Done!".
 
 ```mermaid
 sequenceDiagram
@@ -219,6 +219,10 @@ sequenceDiagram
     end
     opt a profile name longer than 15 bytes (B105)
         C->>U: showerror (long_names_text), status "Save cancelled"
+        Note over C: return, nothing written (no backup either)
+    end
+    opt a profile name that ends in a dot or a space (B120)
+        C->>U: showerror (untrimmed_names_text), status "Save cancelled"
         Note over C: return, nothing written (no backup either)
     end
     opt target not a Pro and a key sits in a slot a 2020 has no number for (B69)
@@ -281,7 +285,7 @@ sequenceDiagram
         MC->>DP: shutil copy / delete in the folder (a refused delete or a gone folder raises SyncDeleteError, B56)
     end
     C->>U: "Done!" in the status line
-    Note over C: Errors from the plan on: DeviceError (B9) or SyncDeleteError (B56): "Save failed" status + showerror "Save failed", no eject, reset or mirror refresh.<br/>EjectTimeoutError (step 8.4): the warning above.<br/>Other DuckypadError or OSError: showinfo(str(e)) and the traceback on the console.<br/>Any other error propagates (step 7.7; ValueError too since B74).
+    Note over C: Errors from the plan on: DeviceError (B9), MirrorUpdateError (B119) or SyncDeleteError (B56): "Save failed" status + showerror "Save failed", no eject, reset or mirror refresh.<br/>EjectTimeoutError (step 8.4): the warning above.<br/>Other DuckypadError or OSError: showinfo(str(e)) and the traceback on the console.<br/>Any other error propagates (step 7.7; ValueError too since B74).
 ```
 
 Since refactor step S2 the logic below lives in Tk-free modules: §6.1 in `compile_service.compile_all_scripts` (per key `compile_service.compile_key`), steps 2-5 of §6.2 in `profile_store.write_profile_tree` (with `key_layout.get_appropriate_key_index`), §7's folder name in `profile_store.make_backup_dir_name`, and §8's unzip/zip steps in `profile_transfer`. Since S3 the sync in §6.3 is `sync_plan` (planner) plus `sync_exec` (executors). The GUI (since step 7.7 `save_flow` through `ui_ports.SavePorts`) keeps the dialogs, the status line and the order of operations described here. Bare line numbers inside §6.1 and §6.2 are at `e8d5d58`; the bug IDs are tagged at the new locations.
@@ -305,7 +309,7 @@ For each key: `compile_service.make_final_script` (`shared.py:72-79` at `e8d5d58
 Diff rules, op order and HID/MSC execution: [device-protocol.md §7](device-protocol.md). Key behaviours (`sync_plan.plan_sync_ops` and the protected-path rules in `sync_plan`; the tree reads in `sync_scan.scan_trees` since step L1d; was `my_compare.get_file_sync_ops`, `my_compare.py:113-180` at `e8d5d58`):
 
 - Device made equal to the new backup tree for whitelisted names (`profile_`, `dpkm_`, `config.txt`, `key`, `profile_info.txt`, `user_header.txt`; anything containing `keymaps` excluded), except the protected paths of §6.4: anything the model dropped (a profile or key removed in the editor) is deleted, anything the load never read is kept. Only the top level and one level of subfolders are compared.
-- Order: every write, then the removals (B10), then the `state_dpp.sps` deletes for touched profile folders. Among the writes, `profile_info.txt` follows the files of the new folders and of folders a stopped Save left (B114), so a Save that stops part way does not list a half-written new profile. Changed files are copied over in place. Not atomic. Details: [device-protocol.md §7.1](device-protocol.md).
+- Order: every write, then the removals (B10), then the renames of folders whose spelling changed: a profile renamed only in case is updated in place (B118). The `state_dpp.sps` of a changed profile folder is deleted before anything else in it changes (B104). Among the writes, `profile_info.txt` follows the files of the new folders and of folders a stopped Save left (B114), so a Save that stops part way does not list a half-written new profile. Changed files are copied over in place. Not atomic. Details: [device-protocol.md §7.1](device-protocol.md).
 - The status line shows "Saving: <path>" before each op (MSC and local folder since step 8.6).
 - HID replies are checked since step 5 (B9, `hid_transport.request`): a BUSY reply is retried, and a device that stays BUSY for 10 s, a non-OK reply or a silent device (5 s read timeout) raises `DeviceError`. The sync stops at that op and Save shows "Save failed" (no reset, no HID mirror refresh). Since the bug sweep (B56 fixed) an MSC or local-folder delete the OS refuses (read-only, locked), or any delete after the drive or folder is gone, raises `SyncDeleteError` (`sync_exec._delete_planned`); Save shows "Save failed" the same way, with no eject or reboot. A folder delete removes what it can before it raises. Later ops do not run and nothing is rolled back (B10).
 - "Eject" is `diskutil unmountDisk force` on macOS, `umount -l` on Linux, and a 1 s sleep on Windows, before the reset command (`hid_op.eject_drive`, `hid_op._eject_argv`). It runs on the worker since step 8.4.
@@ -338,7 +342,7 @@ Save plans the sync before running it (`file_sync.plan_sync`, the same ops `duck
 After the plan (and the §6.5 and §6.7 questions, if any) and before the first device write, `save_flow.back_up_device` copies the sync's device root (`plan.device_root`, i.e. `APP_STATE.session.root_path`) to `profile_backups/<backup name>_device_before_save/`, next to the new backup of the same Save (`device_backup.free_device_backup_path`; the name is `profile_store.make_backup_dir_name` plus the suffix). Backup names have one-second resolution, so a second Save in the same second writes into the same new backup folder; its device copy then goes to `<backup name>_2_device_before_save/` (then `_3`, ...) instead of failing. The status line shows "Backing up current profiles..." meanwhile. The source per mode:
 
 - duckyPad Pro (USB mass storage): the mounted drive.
-- duckyPad 2020 (HID): the `hid_dump` mirror, i.e. the card as dumped at Connect, or as `refresh_hid_mirror` left it after the last Save. It is not read from the card again, so if an earlier HID sync failed half way the copy shows the mirror, not the card.
+- duckyPad 2020 (HID): the `hid_dump` mirror, i.e. the card as dumped at Connect, or as `refresh_hid_mirror` left it after the last Save. It is not read from the card again, but it follows every HID op (B119). A file whose op failed has unknown content on the card, so the copy holds a placeholder there; the old version is in the copy that the failed Save made.
 - Local folder: the folder.
 
 Only the top-level names the sync may touch are copied (`sync_plan.is_duckypad_file`: `profile_*`, `dpkm_*`, `config.txt`, `key*`, `profile_info.txt`, `user_header.txt`, nothing containing `keymaps`), each with everything inside it. So every file the sync can delete or overwrite is in the copy, including the paths a load skipped (B4, §6.4) and extra files inside profile folders (an rmdir removes them too). System entries at a drive root (`System Volume Information`, `$RECYCLE.BIN`, `.Trashes`, `.Spotlight-V100`, `.fseventsd`, other dotfiles) are never whitelisted and never copied. The device is only read.
@@ -381,12 +385,12 @@ Both questions come before any device write: a No to §6.5 cancels the Save befo
 1. With 63 profiles already (B106; 31 on a 2020, B103), Import shows `save_flow.import_full_text` and stops (B12, fixed in step 7.12). Otherwise an info box "Select a duckyPad_Profile.zip file", then the file dialog; `shared.unzip_to_own_directory(file, temp_dir)` (resets `temp_dir`; limits 256 entries, 1 MB/file, 10 MB total; path-traversal check, a `commonpath` containment test since B39, `shared.is_safe_path`). Errors -> `ProfileImportError` ("Import Failed: ..." for the errors in `profile_transfer._UNZIP_ERRORS`, any other error propagates, B97 fixed; "Profile not found" when no `profile*` folder exists).
 2. `shared.get_profile_dir` takes the first directory (in `os.listdir` order) whose name starts with `profile`.
 3. `profile_reader.import_profile_single` (`duck_objs` before step L1c; assumes Pro layout, no 2020 conversion); name None -> "Invalid Profile" (practically unreachable, since step 2 already requires the `profile` prefix).
-4. `APP_STATE.session.profiles.append`. B12 (fixed in step 7.12): a profile whose name clashes with one in the list (ignoring case and trailing dots/spaces, `profile_names.is_name_taken`) is not appended, with `save_flow.IMPORT_CLASH_TEXT`. A name over 15 bytes is accepted, so that it can be renamed; Save refuses it until then (B105).
+4. `APP_STATE.session.profiles.append`. B12 (fixed in step 7.12): a profile whose name clashes with one in the list (ignoring case and trailing dots/spaces, `profile_names.is_name_taken`) is not appended, with `save_flow.IMPORT_CLASH_TEXT`. A name over 15 bytes is accepted, so that it can be renamed; Save refuses it until then (B105). Dots and spaces at the end of the name are dropped, and a name of nothing else is refused with `save_flow.IMPORT_NO_NAME_TEXT` (B120).
 
 **Export** (`tk_gui.export_profile_click`; since step 7.8 the window is `ui_dialogs.pick_profiles_to_export`, and the temp save, zip and question are `tk_gui.save_and_zip`, which `tk_gui.export_profiles` runs through `run_exclusive` since step 8.1; the picker is outside it, with its own grab):
 
 1. Modal `Select-a-Profile` multi-select, then `askdirectory` (`tk_gui.ask_export_dir`). (Cancelling the folder dialog keeps the window open; the next Select exports the rows selected then.)
-2. `tk_gui.save_and_zip` waits for a running startup stdlib fetch, as Save does (step 8.5, §6). Then `save_flow.save_profile_to_temp_dir` (step 7.7): `rmtree(temp_dir)` then `save_everything(temp_dir, DuckyPadDevice with device_type forced to dp24)` for **all** profiles; a compile error in any profile blocks the export ("Profile Export Failed"); every `profile.path` now points into `temp_dir`.
+2. `tk_gui.save_and_zip` waits for a running startup stdlib fetch, as Save does (step 8.5, §6). Then `save_flow.save_profile_to_temp_dir` (step 7.7): a name that ends in a dot or a space is refused with `untrimmed_names_text` (B120); then `rmtree(temp_dir)` and `save_everything(temp_dir, DuckyPadDevice with device_type forced to dp24)` for **all** profiles; a compile error in any profile blocks the export ("Profile Export Failed"); every `profile.path` now points into `temp_dir`.
 3. `profile_transfer.zip_profiles`: `duckyPad_Profile_<name>.zip` per selected profile, then "Export Complete!" with an offer to open the folder.
 
 ## 9. Multiple devices

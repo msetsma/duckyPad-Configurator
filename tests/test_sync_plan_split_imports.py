@@ -11,7 +11,9 @@ from import_scan import imported_modules
 from src_paths import app_modules, module_name, module_path
 
 
-SYNC_PLAN_IMPORTS = frozenset({'collections', 'dataclasses', 'pathlib', 'dp_constants', 'file_op'})
+SYNC_PLAN_IMPORTS = frozenset(
+    {'collections', 'dataclasses', 'pathlib', 'types', 'dp_constants', 'file_op', 'profile_names'}
+)
 FILE_SYSTEM_NAMES = frozenset({'Path', 'open', 'os', 'stat', 'hashlib', 'shutil'})
 PURE_PATHS = frozenset({'PurePath', 'PurePosixPath', 'PureWindowsPath'})
 SYNC_SCAN_IMPORTERS = frozenset({'file_sync'})

@@ -24,8 +24,10 @@ from dpconfig.domain.sync_plan import (
     TreeScan,
     is_duckypad_file,
     must_empty_around,
+    pair_renamed_dirs,
     plan_sync_ops,
     rel_path_in,
+    respell_path,
 )
 
 
@@ -139,22 +141,24 @@ def _device_dirs(top: DirDiff, protected: frozenset[str]) -> Mapping[str, tuple[
 
 
 def _listed_dirs(device_root: str) -> frozenset[str]:
-    """The folder names ``profile_info.txt`` lists; none when it is missing or does not decode (cut by a stopped Save)."""
+    """The folders a load of ``device_root`` finds through ``profile_info.txt``.
+
+    None when it is missing or does not decode (cut by a stopped Save).
+    """
     info_path = Path(device_root) / profile_info_dot_txt
     if not info_path.is_file():
         return frozenset()
     try:
-        order = profile_reader.read_profile_order_file(str(info_path))
+        return frozenset(folder for _, folder in profile_reader.listed_folders(device_root, str(info_path)))
     except ValueError as e:
         _logger.warning('%s does not decode, every profile folder counts as unlisted: %s', info_path, e)
         return frozenset()
-    return frozenset(f'{_PROFILE_PREFIX}{name}' for _, name in order)
 
 
 def _unfinished_dirs(device_root: str, kept_dirs: Mapping[str, DirDiff]) -> frozenset[str]:
     """The profile folders of ``kept_dirs`` that a load of ``device_root`` leaves out, as after a stopped Save (B114).
 
-    Not in ``profile_info.txt`` (names compared as ``profile_reader`` does), or without a ``config.txt``.
+    Not in ``profile_info.txt`` (folders found as ``profile_reader`` does), or without a ``config.txt``.
     """
     listed = _listed_dirs(device_root)
     return frozenset(
@@ -172,11 +176,15 @@ def scan_trees(original_dir_root: str, modified_dir_root: str, protected: Collec
     device folders emptied around ``protected`` paths, in sorted order. Before
     L1d the planner read those last folders in op order and skipped the folder
     test of protected entries; the ops and the error types are the same.
+
+    A device folder that the model has under another spelling is a kept folder
+    (``pair_renamed_dirs``, B118, B120); its ``kept_dirs`` diff has the two paths.
     """
-    frozen = frozenset(protected)
-    top = compare_dir(original_dir_root, modified_dir_root)
+    device_names = _list_names(original_dir_root) if protected else []
+    frozen = frozenset(respell_path(path, device_names) for path in protected)
+    top, renamed = pair_renamed_dirs(compare_dir(original_dir_root, modified_dir_root), frozen)
     kept_dirs = {
-        name: compare_dir(_child(original_dir_root, name), _child(modified_dir_root, name))
+        name: compare_dir(_child(original_dir_root, name), _child(modified_dir_root, renamed.get(name, name)))
         for name in top.dir_in_both_not_checked
     }
     new_dir_files = {name: _new_dir_files(_child(modified_dir_root, name)) for name in top.dirs_to_create}

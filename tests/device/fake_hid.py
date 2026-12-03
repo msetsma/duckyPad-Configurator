@@ -233,7 +233,11 @@ class FakeFirmware:
         return _pad([REPLY_BYTE0, 0, len(chunk), *chunk])
 
     def _open_write(self, packet: Sequence[int]) -> list[int]:
-        self._writing = (_cstr(packet, 3), bytearray())
+        path = _cstr(packet, 3)
+        folder = self.sd.norm(path).rpartition('/')[0]
+        if folder and folder not in self.sd.dirs:
+            return self._status(ok=False)  # f_open never creates a folder (FR_NO_PATH).
+        self._writing = (path, bytearray())
         return self._status(ok=True)
 
     def _write_file(self, packet: Sequence[int]) -> list[int]:

@@ -17,12 +17,14 @@ from dpconfig.domain import profile_codec
 from dpconfig.domain.domain_errors import ProfileLoadError
 from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT, profile_info_dot_txt
 from dpconfig.domain.duck_objs import dp_key, dp_profile
+from dpconfig.domain.profile_names import same_folder
 
 
 __all__ = [
     'build_profile',
     'get_script',
     'import_profile_single',
+    'listed_folders',
     'load_profile',
     'read_profile_order_file',
     'read_profile_order_skips',
@@ -166,14 +168,32 @@ def _sub_dirs(root_dir_path: str) -> list[str]:
     return [d.name for d in Path(root_dir_path).iterdir() if d.is_dir()]
 
 
+def listed_folders(root_dir_path: str, profile_info_txt_path: str) -> list[tuple[str, str]]:
+    """(profile name, folder name) of each profile in ``profile_info.txt`` that has a folder, in order.
+
+    B118, B120: a folder under another spelling counts when the card takes both
+    names for one folder (``profile_names.same_folder``), as the firmware does:
+    ``Work.`` is in ``profile_Work``. A folder belongs to one profile, and the
+    profile of its exact name comes first.
+    """
+    names = [name for _, name in read_profile_order_file(profile_info_txt_path)]
+    free = {d for d in _sub_dirs(root_dir_path) if d.startswith(NAMED_PREFIX)}
+    folders = {name: f'{NAMED_PREFIX}{name}' for name in names if f'{NAMED_PREFIX}{name}' in free}
+    free -= set(folders.values())
+    for name in names:
+        folder = None if name in folders else same_folder(f'{NAMED_PREFIX}{name}', free)
+        if folder is not None:
+            folders[name] = folder
+            free.discard(folder)
+    return [(name, folders[name]) for name in names if name in folders]
+
+
 def _build_profile_with_pfinfo_txt(root_dir_path: str, profile_info_txt_path: str) -> list[dp_profile]:
-    my_dirs = [d for d in _sub_dirs(root_dir_path) if d.startswith(NAMED_PREFIX)]
     profile_list = []
-    for _, pf_name in read_profile_order_file(profile_info_txt_path):
-        this_profile_folder_name = f'{NAMED_PREFIX}{pf_name}'
-        if this_profile_folder_name not in my_dirs:
-            continue
-        profile_list.append(load_profile(str(Path(root_dir_path) / this_profile_folder_name)))
+    for name, folder in listed_folders(root_dir_path, profile_info_txt_path):
+        this_profile = load_profile(str(Path(root_dir_path) / folder))
+        this_profile.name = name
+        profile_list.append(this_profile)
     return profile_list
 
 

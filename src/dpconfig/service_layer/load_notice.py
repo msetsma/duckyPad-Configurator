@@ -5,16 +5,18 @@ the device untouched, and the listed lines are not written back because Save
 rewrites ``config.txt`` and ``profile_info.txt`` from the model.
 """
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from dataclasses import replace
+from types import MappingProxyType
 
-from dpconfig.adapters.load_report import LoadReport
+from dpconfig.adapters.load_report import LoadReport, follow
 
 
 __all__ = ['MAX_LISTED', 'NOTICE_TITLE', 'SkippedOnLoad', 'skipped_notice_text']
 
 NOTICE_TITLE = 'Some files were not loaded'
 MAX_LISTED = 12
+_NO_RENAMES: Mapping[str, str] = MappingProxyType({})
 
 _KEPT_HEADER = 'These files and folders on the duckyPad were not loaded. Save keeps them on the device untouched:'
 _LOST_HEADER = (
@@ -85,14 +87,16 @@ class SkippedOnLoad:
         """Record that the user answered No to deleting ``paths`` (old key files of a reassigned key)."""
         self._kept = self._kept | frozenset(paths)
 
-    def synced(self, model_root: str, deleted: Collection[str] = ()) -> None:
+    def synced(self, model_root: str, deleted: Collection[str] = (), renamed: Mapping[str, str] = _NO_RENAMES) -> None:
         """Record a finished sync from the model tree at ``model_root`` that also deleted ``deleted``.
 
         Skipped files the sync wrote over (``LoadReport.released_by``) or
-        deleted are no longer protected. Whether the notice is owed is unchanged.
+        deleted are no longer protected. The others follow the folders that the sync
+        ``renamed`` (B118), and no other folder of a similar name. Whether the notice is owed is unchanged.
         """
-        released = self._report.released_by(model_root)
-        gone = frozenset(deleted)
+        released = self._report.following(renamed).released_by(model_root)
+        gone = frozenset(follow(path, renamed) for path in deleted)
+        self._kept = frozenset(follow(path, renamed) for path in self._kept)
         self._report = replace(released, skipped=tuple(item for item in released.skipped if item.path not in gone))
 
     def take_notice(self) -> str:

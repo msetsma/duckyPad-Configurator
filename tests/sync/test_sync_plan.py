@@ -61,13 +61,20 @@ def test_plan_matches_golden(case: str, tmp_path: Path) -> None:
 
 @pytest.mark.parametrize('case', PLAN_CASES)
 def test_plan_phase_order(case: str, tmp_path: Path) -> None:
-    """Raw order (B10, fixed in step 5): every write, then every removal, then state_dpp.sps deletes.
+    """Raw order (B10, fixed in step 5): every write, then every removal.
+
+    Each state_dpp.sps delete comes right before the first other op in its folder (B104).
 
     No fixture renames by case only, so no removal runs before the writes here
-    (see test_case_only_rename_removes_first).
+    (see test_file_renamed_only_in_case_is_removed_right_before_its_copy).
     """
     ops = _plan(copy_case(case, tmp_path))
-    assert is_sorted([_phase(op) for op in ops])
+    assert is_sorted([_phase(op) for op in ops if _phase(op) != _SPS])
+    folders = [str(op['destination_parent'] or op['source_parent']) for op in ops]
+    for index, op in enumerate(ops):
+        if _phase(op) == _SPS:
+            assert folders.index(folders[index]) == index
+            assert folders[index + 1] == folders[index]
 
 
 _WRITE, _REMOVE, _SPS = 0, 1, 2
@@ -106,31 +113,43 @@ def test_renamed_profile_is_written_before_the_old_one_is_removed(tmp_path: Path
     ]
 
 
-def test_case_only_rename_keeps_the_profile_list_first(tmp_path: Path) -> None:
-    """B118: the old folder is gone already, and the load skips a listed name with another case."""
-    device = _write_files(tmp_path / 'device', {'profile_info.txt': 'a\n', 'profile_Alpha/key1.txt': 'x\n'})
+def test_case_only_rename_updates_the_folder_in_place(tmp_path: Path) -> None:
+    """B118 fixed: FAT has one entry for both names, so the folder is not removed; its name changes last."""
+    device = _write_files(
+        tmp_path / 'device',
+        {'profile_info.txt': 'a\n', 'profile_Alpha/key1.txt': 'x\n', 'profile_Alpha/key2.txt': 'y\n'},
+    )
     backup = _write_files(
         tmp_path / 'backup',
         {'profile_info.txt': 'b\n', 'profile_alpha/config.txt': 'c\n', 'profile_alpha/key1.txt': 'x\n'},
     )
     ops = sync_scan.get_file_sync_ops(str(device), str(backup))
-    assert [(op.action, Path(op.source_path).as_posix()) for op in ops] == [
-        ('rmdir', 'profile_Alpha'),
-        ('mkdir', 'profile_alpha'),
-        ('cpf', 'profile_info.txt'),
-        ('cpf', 'profile_alpha/config.txt'),
-        ('cpf', 'profile_alpha/key1.txt'),
+    assert [(op.action, op.local_dir, op.source_path) for op in ops] == [
+        ('rmf', 'profile_Alpha', 'state_dpp.sps'),
+        ('cpf', 'profile_Alpha', 'config.txt'),
+        ('cpf', '', 'profile_info.txt'),
+        ('rmf', 'profile_Alpha', 'key2.txt'),
+        ('mvdir', '', 'profile_Alpha'),
     ]
+    sync_exec.apply_ops_msc(ops)
+    assert snapshot_tree(device) == snapshot_tree(backup)
 
 
-def test_case_only_rename_removes_first(tmp_path: Path) -> None:
-    """FAT and NTFS see profile_Alpha and profile_alpha as one folder: remove it before writing."""
-    device = _write_files(tmp_path / 'device', {'profile_Alpha/key1.txt': 'x\n', 'Key2.txt': 'y\n'})
-    backup = _write_files(tmp_path / 'backup', {'profile_alpha/key1.txt': 'x\n', 'key2.txt': 'y\n'})
+def test_file_renamed_only_in_case_is_removed_right_before_its_copy(tmp_path: Path) -> None:
+    """The profile list too: a Save that stops earlier leaves the old list (B114, B118)."""
+    device = _write_files(tmp_path / 'device', {'Key2.txt': 'y\n', 'PROFILE_INFO.TXT': '1 A\n'})
+    backup = _write_files(
+        tmp_path / 'backup', {'key2.txt': 'y\n', 'profile_info.txt': '1 B\n', 'profile_B/config.txt': 'c\n'}
+    )
     ops = sync_scan.get_file_sync_ops(str(device), str(backup))
-    actions = [(op.action, Path(str(op.source_path)).as_posix()) for op in ops]
-    assert sorted(actions[:2]) == [('rmdir', 'profile_Alpha'), ('rmf', 'Key2.txt')]
-    assert sorted(actions[2:]) == [('cpf', 'key2.txt'), ('cpf', 'profile_alpha/key1.txt'), ('mkdir', 'profile_alpha')]
+    assert [(op.action, Path(op.source_path).as_posix()) for op in ops] == [
+        ('mkdir', 'profile_B'),
+        ('rmf', 'Key2.txt'),
+        ('cpf', 'key2.txt'),
+        ('cpf', 'profile_B/config.txt'),
+        ('rmf', 'PROFILE_INFO.TXT'),
+        ('cpf', 'profile_info.txt'),
+    ]
     sync_exec.apply_ops_msc(ops)
     assert snapshot_tree(device) == snapshot_tree(backup)
 

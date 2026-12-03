@@ -13,14 +13,19 @@ reply (B9) and closes its handle when an op raises (step 5); the MSC executor
 raises ``SyncDeleteError`` when a delete fails (B56).
 
 B113: the 2020 answers ERROR for every failed ``CREATE_DIR``, an existing folder
-included, so the HID executor then looks on the card (``_reuse_folder``).
+included, so the HID executor then looks on the card (``_reuse_folder``). B119:
+it also answers ERROR for every failed ``DELETE_DIR``, a missing folder included
+(``_require_gone``). Each op also runs in the local mirror of the card, so the
+plan of a Save after a stopped one starts from what is on the card.
 """
 
 import logging
 import os
 import shutil
+import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
+from functools import partial
 from itertools import islice
 from pathlib import Path
 
@@ -29,7 +34,7 @@ import hid
 from dpconfig.adapters import dp20_dumpsd, hid_op, hid_transport
 from dpconfig.adapters.link_check import is_link
 from dpconfig.adapters.progress_report import ProgressCallback, report_progress
-from dpconfig.domain.domain_errors import DeviceError, DeviceReplyError, SyncDeleteError
+from dpconfig.domain.domain_errors import DeviceError, DeviceReplyError, MirrorUpdateError, SyncDeleteError
 from dpconfig.domain.dp_constants import MAX_KEY_COUNT
 from dpconfig.domain.file_op import DpFileOp, FileAction
 from dpconfig.domain.profile_names import name_key
@@ -43,6 +48,8 @@ logger = logging.getLogger(__name__)
 # FatFs results of OPEN_FILE_FOR_READING; a missing folder answers FR_NO_PATH (5) instead.
 _FR_OK = 0
 _FR_NO_FILE = 4
+_FR_NO_PATH = 5
+_UNKNOWN_CONTENT = b'\x00 A Save stopped while it changed this file on the card.'
 _KEY_FILE_SUFFIXES = ('.txt', '.dsb', '-release.txt', '-release.dsb')
 
 
@@ -121,12 +128,30 @@ def _delete_planned(root: Path, path: Path) -> None:
         raise _delete_failed(path, e) from e
 
 
+def _rename_dir(old: Path, new: Path) -> None:
+    """Rename a folder whose files are all written; only its spelling changes (B118).
+
+    Not fatal while the folder is there: the firmware and the load find it under
+    both spellings (the load only when no other folder has that ``folder_key``),
+    and the next Save plans the rename again. Linux ignores a rename only in case
+    on a mounted FAT drive.
+    """
+    try:
+        old.rename(new)
+    except OSError as e:
+        if not old.is_dir():
+            raise
+        logger.warning('%s keeps its name, %s: %s', old, new.name, e)
+
+
 def _apply_op_msc(item: DpFileOp) -> None:
     source = Path(item.source_parent) / item.source_path
     if item.action == FileAction.MKDIR:
         source.mkdir(parents=True, exist_ok=True)
     elif item.action in {FileAction.RMDIR, FileAction.DELETE_FILE}:
         _delete_planned(Path(item.source_parent), source)
+    elif item.action == FileAction.RENAME_DIR:
+        _rename_dir(source, Path(item.device_parent) / item.device_path)
     elif item.action == FileAction.COPY_FILE:
         shutil.copy(source, Path(item.device_parent) / item.device_path)
 
@@ -149,10 +174,28 @@ def _new_folder_files(folder: str, op_list: Sequence[DpFileOp]) -> dict[str, Pat
     return {path: source for path, source in copies.items() if path.startswith(f'{folder}/')}
 
 
+def _open_result(path: str, myh: hid_transport.HidHandle) -> int:
+    """The FatFs result of opening ``path`` for reading; BUSY looks like ``FR_INT_ERR`` (2)."""
+    frame = hid_transport.make_frame(hid_transport.HID_COMMAND_OPEN_FILE_FOR_READING, hid_transport.text_payload(path))
+    return hid_transport.exchange(myh, frame, f'looking for {path}')[2]
+
+
+def _require_gone(item: DpFileOp, myh: hid_transport.HidHandle, failure: DeviceReplyError) -> None:
+    """Raise ``failure`` of rmdir ``item`` unless the card says that the folder does not exist (B119).
+
+    A Save that stopped may have removed it. Only ``FR_NO_PATH`` for a file in it
+    proves that; the firmware cuts a longer path, so its answer proves nothing.
+    """
+    folder = hid_op.make_hid_file_path(item)
+    path = f'{folder}/{CONFIG_FILE_NAME}'
+    if len(path) > hid_transport.HID_READ_FILE_PATH_SIZE_MAX or _open_result(path, myh) != _FR_NO_PATH:
+        raise failure
+    logger.info('%s is not on the card any more', folder)
+
+
 def _is_on_card(path: str, myh: hid_transport.HidHandle, failure: DeviceReplyError) -> bool:
     """Whether the file ``path`` exists; raises ``failure`` when its folder does not, or the card cannot tell."""
-    frame = hid_transport.make_frame(hid_transport.HID_COMMAND_OPEN_FILE_FOR_READING, hid_transport.text_payload(path))
-    result = hid_transport.exchange(myh, frame, f'looking for {path}')[2]
+    result = _open_result(path, myh)
     if result not in {_FR_OK, _FR_NO_FILE}:
         raise failure
     return result == _FR_OK
@@ -221,13 +264,70 @@ def _reuse_folder(
     )
 
 
-def _apply_op_hid(item: DpFileOp, op_list: Sequence[DpFileOp], myh: hid_transport.HidHandle) -> None:
+def _apply_op_hid(item: DpFileOp, op_list: Sequence[DpFileOp], myh: hid_transport.HidHandle) -> bool:
+    """Send ``item``; True when its folder was on the card already, with files of a stopped Save (``_reuse_folder``)."""
     try:
         hid_op.do_hid_fileop(item, myh)
     except DeviceReplyError as e:
-        if item.action != FileAction.MKDIR:
+        if item.action == FileAction.MKDIR:
+            _reuse_folder(item, op_list, myh, e)
+            return True
+        if item.action != FileAction.RMDIR:
             raise
-        _reuse_folder(item, op_list, myh, e)
+        _require_gone(item, myh, e)
+    return False
+
+
+def _mark_unknown(item: DpFileOp) -> None:
+    """Before ``item`` is sent: give the files it changes content in the mirror that no model has.
+
+    When the op then fails, the card may hold the old state, the new one or a mix.
+    The next plan writes or deletes there again, also for another model. Files keep
+    their names, because a plan only deletes files that the mirror lists. A failed
+    mkdir stays out of the mirror (``_reuse_folder``).
+    """
+    target = Path(item.device_parent) / item.device_path
+    if item.action == FileAction.COPY_FILE:
+        target.write_bytes(_UNKNOWN_CONTENT)
+    elif item.action in {FileAction.DELETE_FILE, FileAction.RMDIR}:
+        files = target.rglob('*') if target.is_dir() else [target]
+        for path in [file for file in files if file.is_file()]:
+            path.write_bytes(_UNKNOWN_CONTENT)
+
+
+def _mirror_reused_folder(item: DpFileOp, op_list: Sequence[DpFileOp]) -> None:
+    """Add the reused folder of mkdir ``item`` to the mirror: each file the plan copies there may be on the card.
+
+    Without ``config.txt``, so the folder counts as unfinished (B114). It is renamed
+    into place: when that fails the mirror has no such folder, and the next Save checks the card again.
+    """
+    root = Path(item.source_parent)
+    names = [Path(path).name for path in _new_folder_files(hid_op.make_hid_file_path(item), op_list)]
+    with tempfile.TemporaryDirectory(dir=root.parent, ignore_cleanup_errors=True) as temp_dir:
+        folder = Path(temp_dir) / 'folder'
+        folder.mkdir()
+        for name in names:
+            if name != CONFIG_FILE_NAME:
+                (folder / name).write_bytes(_UNKNOWN_CONTENT)
+        folder.rename(root / item.source_path)
+
+
+def _update_mirror(item: DpFileOp, change: Callable[[], None]) -> None:
+    try:
+        change()
+    except (OSError, SyncDeleteError) as e:
+        path = Path(item.device_parent) / item.device_path
+        raise MirrorUpdateError(
+            f'Could not update the local copy of the SD card:\n{path}\n\n{e}\n\n'
+            'The Save stopped part way. The new backup holds all your profiles, and your edits are kept.\n\n'
+            'Close any program that uses this file, check that the disk is not full, then press Save again.'
+        ) from e
+
+
+def _apply_op_and_mirror(item: DpFileOp, op_list: Sequence[DpFileOp], myh: hid_transport.HidHandle) -> None:
+    _update_mirror(item, partial(_mark_unknown, item))
+    is_reused = _apply_op_hid(item, op_list, myh)
+    _update_mirror(item, partial(_mirror_reused_folder, item, op_list) if is_reused else partial(_apply_op_msc, item))
 
 
 def apply_ops_hid(hid_path: bytes, op_list: Sequence[DpFileOp], progress: ProgressCallback | None = None) -> None:
@@ -235,7 +335,13 @@ def apply_ops_hid(hid_path: bytes, op_list: Sequence[DpFileOp], progress: Progre
 
     B9 (fixed in step 5): a reply other than OK, a silent device or a device
     that stays busy raises a ``DeviceError`` and stops the sync there. The
-    handle is closed either way.
+    handle is closed either way. A folder rename (``RENAME_DIR``) sends nothing:
+    the firmware has no such command and finds the folder under both spellings.
+
+    The ops' device paths are the local mirror of the card, and it follows every
+    op (B119); when it cannot, the sync stops with ``MirrorUpdateError``. A Save after
+    a stopped one would otherwise take a folder that is gone for one that is still
+    there, and report success.
     """
     myh = hid.device()
     myh.open_path(hid_path)
@@ -243,6 +349,6 @@ def apply_ops_hid(hid_path: bytes, op_list: Sequence[DpFileOp], progress: Progre
         for item in op_list:
             logger.debug('%s', item)
             report_progress(progress, f'Saving: {item.source_path}')
-            _apply_op_hid(item, op_list, myh)
+            _apply_op_and_mirror(item, op_list, myh)
     finally:
         myh.close()

@@ -1,4 +1,4 @@
-"""One planned sync step (make folder, remove folder, copy file, delete file), step L1b.
+"""One planned sync step (make, remove or rename a folder, copy or delete a file), step L1b.
 
 ``DpFileOp`` was ``shared.dp_file_op``; its ``str()`` still starts ``dp_file_op(``.
 Since B79 and B80 it is a frozen record with typed fields, and the action names
@@ -19,14 +19,15 @@ class FileAction(StrEnum):
     RMDIR = 'rmdir'
     COPY_FILE = 'cpf'
     DELETE_FILE = 'rmf'
+    RENAME_DIR = 'mvdir'
 
 
 @dataclass(frozen=True, kw_only=True)
 class DpFileOp:
     """A sync step: ``action`` plus source / destination (parent, path) and ``local_dir``.
 
-    Only a copy has a destination, on the device; the source of every other
-    action is the device path itself.
+    Only a copy and a folder rename have a destination, on the device; the source
+    of every action but a copy is the device path itself.
     """
 
     action: str

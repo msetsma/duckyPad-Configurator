@@ -14,6 +14,7 @@ __all__ = [
     'DuckypadError',
     'EjectTimeoutError',
     'HidRequestError',
+    'MirrorUpdateError',
     'NetworkError',
     'ProfileImportError',
     'ProfileLoadError',
@@ -69,6 +70,10 @@ class DeviceReplyError(DeviceError):
 
 class HidRequestError(DuckypadError):
     """A HID request that cannot be built (text above one byte per character, or too long); nothing was sent (B74)."""
+
+
+class MirrorUpdateError(DuckypadError):
+    """The local mirror of a duckyPad 2020's card could not follow a HID op; the sync stopped there (B119)."""
 
 
 class SyncDeleteError(DuckypadError):

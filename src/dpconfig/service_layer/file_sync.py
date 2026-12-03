@@ -20,13 +20,14 @@ from pathlib import Path
 from dpconfig.adapters import sync_exec, sync_scan
 from dpconfig.adapters.progress_report import ProgressCallback
 from dpconfig.domain.device_model import DuckyPadDevice
-from dpconfig.domain.sync_plan import SyncPlan
+from dpconfig.domain.sync_plan import SyncPlan, respell_path, without_alias_deletes
 from dpconfig.service_layer.connect_state import connected_info
 
 
 __all__ = ['apply_sync', 'duckypad_file_sync', 'duckypad_file_sync_hid', 'plan_sync', 'refresh_hid_mirror']
 
 _NO_PROTECTED: frozenset[str] = frozenset()
+_NEW_MIRROR_SUFFIX = '_new'
 _OLD_MIRROR_SUFFIX = '_before_save'
 
 
@@ -40,7 +41,8 @@ def _apply_hid(hid_path: bytes, plan: SyncPlan, progress: ProgressCallback | Non
     """Send ``plan`` over HID; 0 without opening the device when it is empty, else None."""
     if len(plan.ops) == 0:
         return 0
-    sync_exec.apply_ops_hid(hid_path, plan.ops, progress)
+    model_names = [entry.name for entry in Path(plan.model_root).iterdir()]
+    sync_exec.apply_ops_hid(hid_path, without_alias_deletes(plan.ops, model_names), progress)
     return None
 
 
@@ -97,6 +99,21 @@ def _copy_missing(source: Path, destination: Path) -> None:
             shutil.copy2(this_file, target)
 
 
+def _swap_in(new_mirror: Path, mirror: Path, delete_path: Callable[[Path], object]) -> None:
+    """Put ``new_mirror`` in the place of ``mirror``; on an error ``mirror`` is there as it was."""
+    old_mirror = mirror.with_name(mirror.name + _OLD_MIRROR_SUFFIX)
+    delete_path(old_mirror)
+    if mirror.exists():
+        mirror.rename(old_mirror)
+    try:
+        new_mirror.rename(mirror)
+    except OSError:
+        if old_mirror.exists():
+            old_mirror.rename(mirror)
+        raise
+    delete_path(old_mirror)
+
+
 def refresh_hid_mirror(
     mirror_path: str,
     backup_path: str,
@@ -108,18 +125,21 @@ def refresh_hid_mirror(
 
     The card now holds the backup tree plus the ``protected`` paths the sync
     kept (B4), so the mirror becomes a copy of ``backup_path`` with those paths
-    copied back from the old mirror. A file the backup also holds keeps the
-    backup's version: the sync wrote that one to the card. ``delete_path`` removes
+    copied back from the old mirror, into the backup's spelling of their folder
+    (B118; the sync may have renamed it in the old mirror too).
+    A file the backup also holds keeps the backup's version: the sync wrote that one to the card.
+    The new mirror is built in another folder and then renamed into place, so when that
+    fails the old one, which followed the sync, is still whole (B151). ``delete_path`` removes
     a file or folder tree, or nothing when it is missing (the GUI passes ``shared.delete_path``).
     """
     mirror = Path(mirror_path)
-    old_mirror = mirror.with_name(mirror.name + _OLD_MIRROR_SUFFIX)
-    delete_path(old_mirror)
-    if mirror.exists():
-        mirror.rename(old_mirror)
-    shutil.copytree(backup_path, mirror)
+    new_mirror = mirror.with_name(mirror.name + _NEW_MIRROR_SUFFIX)
+    delete_path(new_mirror)
+    shutil.copytree(backup_path, new_mirror)
+    old_names = [entry.name for entry in mirror.iterdir()] if mirror.is_dir() else []
+    names = [entry.name for entry in new_mirror.iterdir()]
     for rel in sorted(protected):
-        source = old_mirror / rel
+        source = mirror / respell_path(rel, old_names)
         if source.exists():
-            _copy_missing(source, mirror / rel)
-    delete_path(old_mirror)
+            _copy_missing(source, new_mirror / respell_path(rel, names))
+    _swap_in(new_mirror, mirror, delete_path)
