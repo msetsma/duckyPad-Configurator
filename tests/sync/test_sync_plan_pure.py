@@ -95,6 +95,7 @@ def test_case_change_of_a_letter_that_is_not_ascii(protected: frozenset[str]) ->
     """B118, a limit: the folder is removed first, and then the list is written first, as an old profile is gone.
 
     A folder the load skipped is not removed (B4), so the list follows the new files (B114).
+    A FAT card may take both names for one folder, so its state file goes first (B149).
     """
     top = _diff(
         DEVICE,
@@ -111,8 +112,9 @@ def test_case_change_of_a_letter_that_is_not_ascii(protected: frozenset[str]) ->
     files = [('cpf', '', config), ('cpf', '', key)]
     info = ('cpf', '', 'profile_info.txt')
     mkdir = ('mkdir', '', 'profile_\u00e9')
+    state = ('rmf', 'profile_\u00e9', 'state_dpp.sps')
     if protected:
-        assert _view(sync_plan.plan_sync_ops(scan)) == [mkdir, *reversed(files), info]
+        assert _view(sync_plan.plan_sync_ops(scan)) == [mkdir, state, *reversed(files), info]
     else:
         assert _view(sync_plan.plan_sync_ops(scan)) == [('rmdir', '', 'profile_\u00c9'), mkdir, info, *files]
 

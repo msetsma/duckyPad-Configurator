@@ -261,10 +261,15 @@ def _new_dir_copy_ops(scan: TreeScan) -> list[DpFileOp]:
 
     B36 (fixed in step 5): sub-folders are skipped (one level deep), where the
     plan used to emit a ``cpf`` of the folder itself, which fails on MSC and HID.
+    B149: on FAT a folder may be one the load skipped, under another spelling;
+    its state file is deleted before the first copy.
     """
     top = scan.top
+    skipped = {_collision_key(name) for name in top.dirs_to_delete if is_protected(name, scan.protected)}
     ops: list[DpFileOp] = []
     for this_dir in top.dirs_to_create:
+        if _collision_key(this_dir) in skipped:
+            ops.append(_new_op(FileAction.DELETE_FILE, this_dir, (_child(top.orig_path, this_dir), STATE_SPS_NAME)))
         for this_file in scan.new_dir_files[this_dir]:
             rel_path = _child(this_dir, this_file)
             ops.append(_new_op(FileAction.COPY_FILE, '', (top.new_path, rel_path), (top.orig_path, rel_path)))
@@ -352,12 +357,20 @@ def plan_sync_ops(scan: TreeScan) -> list[DpFileOp]:
     out. No op deletes one of them or anything inside a protected folder; a
     folder that holds a protected path is emptied around it instead of
     removed. Copies are kept, so files the model owns are still written.
+
+    B149: the ``state_dpp.sps`` of a folder the model owns is deleted like any
+    other (B104), also when the load skipped that folder: the firmware would give the
+    new profile the old colours and LOOP counts.
     """
     file_ops_all = _ordered_ops(scan)
     protected = scan.protected
     if protected:
         file_ops_all = _keep_protected(file_ops_all, scan)
-    sps_ops = [op for op in get_remove_sps_ops(file_ops_all) if not _deletes_protected(op, protected)]
+    sps_ops = [
+        op
+        for op in get_remove_sps_ops(file_ops_all)
+        if op.local_dir in scan.kept_dirs or not _deletes_protected(op, protected)
+    ]
     return _state_deletes_first(file_ops_all, sps_ops) + _rename_ops(scan)
 
 
