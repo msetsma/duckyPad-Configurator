@@ -16,15 +16,15 @@ from tkinter import DISABLED, NORMAL, Button, Frame, Label, LabelFrame, Misc, Te
 from typing import Protocol
 
 import dsvm_make_bytecode
+from dsvm_common import make_list_of_ds_line_obj_from_str_listing
+
 from dpconfig.adapters.ds_stdlib import stdlib_fetch_result
 from dpconfig.domain.dp_constants import USER_HEADER_SOURCE_TAG_NO_SPACE
 from dpconfig.domain.duck_objs import dp_global_settings
-from dpconfig.entrypoints.tk import web_links
-from dpconfig.service_layer.app_config import scale_px
-from dpconfig.service_layer.ui_text import edit_header_button_name
 from dpconfig.entrypoints.tk.ui_theme import Theme
 from dpconfig.entrypoints.tk.ui_widgets import add_right_click_menu
-from dsvm_common import make_list_of_ds_line_obj_from_str_listing
+from dpconfig.service_layer.app_config import scale_px
+from dpconfig.service_layer.ui_text import edit_header_button_name
 
 
 __all__ = [
@@ -60,7 +60,8 @@ class HeaderEditorDeps:
 
     ``stdlib_path``: the stdlib cache folder; ``open_folder``: shows a folder in the file browser;
     ``fetch_stdlib(show)``: starts the stdlib download and returns; ``show`` gets its result later;
-    ``recheck_script``: re-checks the selected key's script after Save & Close.
+    ``recheck_script``: re-checks the selected key's script after Save & Close;
+    ``open_stdlib_docs``: opens the stdlib README in the browser.
     """
 
     dialogs: YesNoDialogs
@@ -68,6 +69,7 @@ class HeaderEditorDeps:
     open_folder: Callable[[str], object]
     fetch_stdlib: Callable[[Callable[[stdlib_fetch_result], object]], object]
     recheck_script: Callable[[], object]
+    open_stdlib_docs: Callable[[], object]
     theme: Theme
     scale: float
 
@@ -149,7 +151,7 @@ def _build_stdlib_frame(frame: LabelFrame, deps: HeaderEditorDeps) -> None:
     stdlib_info_label.pack(side='top', pady=(5, 5))
     stdlib_btn_container = Frame(frame)
     stdlib_btn_container.pack(side='bottom', fill='x', padx=5, pady=5)
-    btn_stdlib_docs = Button(stdlib_btn_container, text='StdLib Docs', command=web_links.open_stdlib_doc_url)
+    btn_stdlib_docs = Button(stdlib_btn_container, text='StdLib Docs', command=deps.open_stdlib_docs)
     btn_stdlib_docs.pack(side='left', fill='x', expand=True, padx=(0, 2))
     btn_fetch_latest = Button(stdlib_btn_container, text='Fetch Latest')
     btn_fetch_latest.configure(command=partial(stdlib_fetch_click, btn_fetch_latest, deps))

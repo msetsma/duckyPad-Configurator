@@ -195,7 +195,7 @@ def _msc_wait(g: dict[str, Any]) -> Checks:
 def _header_editor(g: dict[str, Any]) -> Checks:
     """Step 7.8: the header window's deps."""
     deps = g['header_editor_deps']()
-    recheck, fetch = deps.recheck_script, deps.fetch_stdlib
+    recheck, fetch, docs = deps.recheck_script, deps.fetch_stdlib, deps.open_stdlib_docs
     return {
         'dialogs': type(deps.dialogs) is g['TkDialogs'],
         'stdlib_path': deps.stdlib_path == g['ext_lib_path'],
@@ -208,6 +208,10 @@ def _header_editor(g: dict[str, Any]) -> Checks:
         and recheck.func is g['check_syntax']
         and recheck.args == ()
         and recheck.keywords == {'force': True},
+        'open_stdlib_docs': isinstance(docs, partial)
+        and docs.func is g['web_links'].open_stdlib_doc_url
+        and docs.args == (g['open_url_safe'],)
+        and not docs.keywords,
         'theme': deps.theme is app_of(g).theme,
         'scale': deps.scale == g['UI_SCALE'],
     }

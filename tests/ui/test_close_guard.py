@@ -188,7 +188,7 @@ END_WITH_BROKEN_STDOUT = """
 import os
 import sys
 
-from dpconfig.entrypoints.tk.app_bootstrap import end_process
+from dpconfig.entrypoints.common.app_bootstrap import end_process
 
 reader, writer = os.pipe()
 os.close(reader)
@@ -210,7 +210,7 @@ import threading
 import tkinter
 
 from dpconfig.entrypoints.tk import ui_input_lock
-from dpconfig.entrypoints.tk.app_bootstrap import end_process
+from dpconfig.entrypoints.common.app_bootstrap import end_process
 from dpconfig.service_layer.worker import JobRunner
 
 root = tkinter.Tk()

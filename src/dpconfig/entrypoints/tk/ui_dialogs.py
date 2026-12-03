@@ -6,18 +6,29 @@ takes a ``parent`` (the app's root), grabs the input and blocks in
 model question and the other message boxes are not here: they are plain
 ``messagebox`` calls (in ``fw_gate``, ``connect_flow`` and the GUI's handlers),
 not windows of their own. The wait for the Pro's USB drive is ``drive_wait``
-(since step 8.4).
+(since step 8.4). ``show_root_notice`` is the exception: ``tk_gui`` gives it to
+``web_links.open_url_safe``, which knows no toolkit.
 """
 
 from collections.abc import Callable, Sequence
-from tkinter import Button, IntVar, Label, Listbox, Misc, Toplevel
+from tkinter import Button, IntVar, Label, Listbox, Misc, TclError, Toplevel, messagebox
 
+from dpconfig.adapters.console_log import console
+from dpconfig.entrypoints.common.web_links import ROOT_BROWSER_NOTICE
 from dpconfig.service_layer.app_config import scale_px
 
 
-__all__ = ['pick_duckypad', 'pick_profiles_to_export']
+__all__ = ['pick_duckypad', 'pick_profiles_to_export', 'show_root_notice']
 
 _FIXED_FONT = 'TkFixedFont'
+
+
+def show_root_notice() -> None:
+    """Say that root cannot open the browser; B70: ``TclError`` and ``RuntimeError`` are printed, others propagate."""
+    try:
+        messagebox.showinfo(title='Info', message=ROOT_BROWSER_NOTICE)
+    except (TclError, RuntimeError) as e:
+        console.info('%s', e)
 
 
 def _modal_window(parent: Misc, title: str, size: tuple[int, int], scale: float) -> Toplevel:
