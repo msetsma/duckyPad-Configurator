@@ -9,7 +9,9 @@ UI feedback goes through ``SaveHooks``; failures raise ``SaveError`` with the
 text of the GUI's dialog.
 """
 
+import errno
 import logging
+import os
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -146,10 +148,16 @@ def load_tree(root_path: str, *, is_dir_for_dp24: bool) -> LoadedTree:
 
     A tree saved from a duckyPad 2020 is converted to the Pro key layout.
     The report is taken before that conversion, on the slot numbers on disk.
+    ``FileNotFoundError`` when the folder went away meanwhile, or is now the empty mount
+    point of a drive that did: a file that is gone reads as one that never was, and the
+    next Save would delete it on the card (B170).
     """
+    device_before = Path(root_path).stat().st_dev
     profiles = profile_reader.build_profile(root_path)
     report = load_report.scan_load(root_path, profiles, is_dir_for_dp24=is_dir_for_dp24)
     user_header, report = _load_user_header(root_path, report)
+    if Path(root_path).stat().st_dev != device_before:
+        raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), root_path)
     if is_dir_for_dp24 is False:
         for this_profile in profiles:
             this_profile.keylist = dp20_keylist_to_dp24(this_profile.keylist)

@@ -12,7 +12,7 @@ from typing import cast
 
 from dpconfig.adapters import profile_reader
 from dpconfig.adapters.shared import get_profile_dir, unzip_to_own_directory, zip_directory
-from dpconfig.domain.domain_errors import ProfileImportError
+from dpconfig.domain.domain_errors import ProfileImportError, ProfileLoadError
 from dpconfig.domain.duck_objs import dp_profile
 
 
@@ -57,7 +57,10 @@ def import_profile_zip(zip_path: str, temp_dir_path: str) -> dp_profile:
         profile_dir = _unzip_profile_dir(zip_path, temp_dir_path)
     except _UNZIP_ERRORS as e:
         raise ProfileImportError(f'Import Failed:\n\n{e!s}') from e
-    this_profile = profile_reader.import_profile_single(profile_dir)
+    try:
+        this_profile = profile_reader.import_profile_single(profile_dir)
+    except ProfileLoadError as e:
+        raise ProfileImportError(f'Import Failed:\n\n{e!s}') from e
     if this_profile.name is None:
         raise ProfileImportError('Invalid Profile')
     return this_profile
