@@ -90,6 +90,7 @@ def _connect(g: dict[str, Any]) -> Checks:
         'scan': deps.scan is sys.modules['dpconfig.adapters.hid_op'].scan_duckypads,
         'pick': deps.pick is g['ask_user_to_select_a_duckypad'],
         'fw_compatible': deps.fw_compatible is g['dpp_is_fw_compatible'],
+        'wait_for_start': deps.wait_for_start is sys.modules['dpconfig.adapters.hid_find'].wait_for_start,
         'sync_rtc': deps.sync_rtc is g['duckypad_sync_rtc'],
         'sleep': deps.sleep is time.sleep,
         'msc_drive': deps.msc_drive is g['put_duckypad_in_msc_mode_and_get_drive_path'],

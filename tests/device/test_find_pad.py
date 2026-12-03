@@ -14,7 +14,7 @@ from sync.abort_cases import CASES, INFO, read_tree, write_tree
 
 from device.fake_hid import FakeFirmware, FakeHidBus
 from device.test_save_abort import SavingFirmware
-from dpconfig.adapters import stopped_save
+from dpconfig.adapters import hid_common, hid_find, stopped_save
 from dpconfig.adapters.hid_transport import Pacing
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
 from dpconfig.domain.domain_errors import (
@@ -323,7 +323,9 @@ class BootingFirmware(SavingFirmware):
         self.serial, self.model, self.fw = SERIAL, DP_MODEL_OG_DUCKYPAD, (3, 0, 4)
 
     def handle(self, packet: Sequence[int]) -> list[int] | None:
-        assert packet[2] == 0 or self.clock.now >= self.ready_at, 'file command while the duckyPad starts'
+        is_ready = self.clock.now >= self.ready_at
+        assert packet[2] == 0 or is_ready, 'file command while the duckyPad starts'
+        self.profile = 1 if is_ready else 0
         return super().handle(packet)
 
 
@@ -340,6 +342,43 @@ def test_pad_on_a_new_path_at_once_gets_time_to_start(hid_bus: FakeHidBus, savin
     hid_bus.add_device(b'new', fw)
     saving.run()
     assert fw.sd.files == NEW
+
+
+def test_pad_that_starts_on_its_old_path_gets_time_to_start(hid_bus: FakeHidBus, saving: Saving) -> None:
+    """B158: it answers at once, so only its current profile (0 until it has loaded one) shows the restart."""
+    fw = BootingFirmware(saving.clock, ready_at=4)
+    hid_bus.add_device(b'old', fw)
+    saving.run()
+    assert fw.sd.files == NEW
+    assert saving.clock.sleeps == [5.0]
+    assert saving.texts[0] == 'Looking for the duckyPad...'
+
+
+def test_card_with_a_profile_number_0_waits_once(hid_bus: FakeHidBus, saving: Saving) -> None:
+    """Such a card looks like a start for ever; Save must still work, and numbers its profiles from 1."""
+    fw = hid_bus.add_device(b'old', _pad())
+    fw.profile = 0
+    saving.run()
+    assert fw.sd.files == NEW
+    assert saving.clock.sleeps == [5.0]
+
+
+def test_starting_pad_on_its_old_path_that_goes_away_is_not_written(hid_bus: FakeHidBus, saving: Saving) -> None:
+    hid_bus.add_device(b'old', BootingFirmware(saving.clock, ready_at=4))
+    saving.clock.events.append(hid_bus.interfaces.clear)
+    saving.fails(DeviceUnreachableError, hid_bus)
+
+
+@pytest.mark.parametrize(('ready_at', 'sleeps'), [(4, [5.0]), (0, [])], ids=['starting', 'started'])
+def test_connect_waits_for_a_pad_that_starts(
+    hid_bus: FakeHidBus, saving: Saving, ready_at: float, sleeps: list[float]
+) -> None:
+    """B158: ``DUMP_SD`` before the profile list is read stops the firmware with "Fatal Error:10"."""
+    hid_bus.add_device(b'old', BootingFirmware(saving.clock, ready_at))
+    (info,) = hid_common.scan_duckypads()
+    hid_find.wait_for_start(info, saving.texts.append, saving.clock.pacing())
+    assert saving.clock.sleeps == sleeps
+    assert len(saving.texts) == len(sleeps)
 
 
 def test_pad_that_goes_away_while_it_starts(hid_bus: FakeHidBus, saving: Saving) -> None:
