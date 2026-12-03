@@ -167,7 +167,7 @@ As built (after 8.6, B11). No dialog, text or order of steps changed:
 
 **The compile pump (8.2).** `compile_service.compile_all_scripts` calls `after_key` after each compiled key that passed the size check. The call is outside the `try` that makes a `CompileError`, so an error in the pump propagates unchanged. `save_flow.save_everything` passes `SaveDeps.pump` (`root.update`), so Save and Export both pump, under the lock of 8.1. In 8.2 the 500 ms timer could run the live syntax check between two keys. That was safe: the compiler keeps no module state, the check builds its own import dict, and it only reads the model. Since 8.3 the timer skips the check while an operation runs. One key still compiles in one go.
 
-**Room in `tk_gui`.** It has 792 of 800 lines. 8.6 added none. 8.5 moved `load_stdlib` to `startup_checks`. 8.4 moved `RESOURCE_LINKS` to `web_links`, and 8.3 moved `open_backups_with` to `backup_folder.open_backup_folder`.
+**Room in `tk_gui`.** It had 792 of 800 lines after 8.6, and has about 710 since. 8.6 added none. 8.5 moved `load_stdlib` to `startup_checks`. 8.4 moved `RESOURCE_LINKS` to `web_links`, and 8.3 moved `open_backups_with` to `backup_folder.open_backup_folder`.
 
 ## 5. Owner decisions
 
@@ -175,7 +175,7 @@ As built (after 8.6, B11). No dialog, text or order of steps changed:
 
 | # | Slice | Question | Recommendation | State |
 |---|---|---|---|---|
-| 1 | 8.3 | Window closed while a worker job runs | Ask "Closing now can leave the duckyPad half written. Close anyway?", default No. Yes ends the process. Keep refusing between jobs. Never close automatically after a Save. | **Accepted** 2026-12-02 |
+| 1 | 8.3 | Window closed while a worker job runs | Ask "Closing now can leave the duckyPad half written. Close anyway?", default No. Yes ends the process. Keep refusing between jobs. Never close automatically after a Save. | **Accepted** 2026-12-02. Text changed 2026-12-03 (owner decision): "Closing now can leave the duckyPad or a file half written. Changes that are not saved are lost. Close anyway?" |
 | 2 | 8.4 | macOS `scan` and `sw_reset` | Keep them on the Tk thread until someone tests a reboot and a rescan on a Mac. The cost is a possible freeze of up to 5 s per silent path. | **Declined** 2026-12-02: macOS uses the worker too, like the other platforms. Not tested on a Mac (risk in §6). |
 | 3 | 8.4 | Eject timeout on macOS and Linux (none today) | 30 s, then a warning not to unplug yet. Do not show "Done!" in that case. | **Accepted** 2026-12-02: 30 s, the warning, no reboot, no "Done!". The command is left running. |
 | 4 | 8.4 | Hardware checks | One Connect and one Save by the owner, each on a Pro and a 2020, before the merge. | **Declined** 2026-12-02: 8.4 merges without hardware checks. No real device was used. |
@@ -192,7 +192,7 @@ As built (after 8.6, B11). No dialog, text or order of steps changed:
 - **macOS scan and reset on the worker are not tested on a Mac.** hidapi's `hid_init` uses the run loop of the importing thread, and `hid_enumerate` runs the caller's, now the worker's. Tk pumping on the main thread keeps running the main run loop. If a rescan on a Mac misses a device after a reboot, look here first.
 - **A slow fetch can make Save and Export wait longer than 5 s** (30 s for "Fetch Latest")**.** `STARTUP_FETCH_TIMEOUT_S` limits the connect and each read, not the whole download, and it does not cover the DNS lookup. So a fetch that trickles in slowly, or hangs in DNS, can take much longer. The window repaints meanwhile, and since 8.6 the status text says what Save waits for. The close question offers the way out.
 - **Yes to the close question during Export can leave half a zip** in the chosen folder. Before, the window could not be closed while it zipped.
-- **The close question appears during every job**, also during the import and export zips, Save's file checks, the scan, the firmware check, the drive wait and the wait for the startup fetch, when nothing is being written. Its text speaks of the duckyPad all the same.
+- **The close question appears during every job**, also during the import and export zips, Save's file checks, the scan, the firmware check, the drive wait and the wait for the startup fetch, when nothing is being written. Its text speaks of half written data all the same. It does not check for unsaved changes (B40), so it always says that they are lost: the check would store pending edits in the live model in the middle of an operation.
 - **The cyclic collector stays off while a startup call hangs**, also when only the app update check does.
 - **Startup results wait for an operation to end.** During Connect, Save, Import or Export the app label keeps "Checking...". Only Save and Export take the fetched stdlib, at their start.
 - An app that ends during the cache write can leave a `dpds_stdlib_<time>.txt.<pid>.<thread id>.tmp` file in `dpds_libs/`. No code reads it. `ds_stdlib.fetch_update` (each start, and "Fetch Latest") deletes such a file once it is at least `STALE_TEMP_HOURS` = 24 h old, because another running instance may be writing a younger one. A failed delete is only logged.

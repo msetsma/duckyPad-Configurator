@@ -75,7 +75,9 @@ def test_close_asks_while_a_job_runs(tk_root: tkinter.Tk, closing: Closing, answ
     _close(tk_root)
     assert asked == [(CLOSE_TITLE, CLOSE_TEXT)]
     assert closing.calls == calls
-    assert CLOSE_TEXT == 'Closing now can leave the duckyPad half written. Close anyway?'
+    assert CLOSE_TEXT == (
+        'Closing now can leave the duckyPad or a file half written. Changes that are not saved are lost.\n\nClose anyway?'
+    )
 
 
 @pytest.mark.parametrize(('answer', 'calls'), [(True, ['destroy']), (False, [])])

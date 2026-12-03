@@ -32,7 +32,9 @@ __all__ = [
 LOCK_NAME = 'input_lock'
 BUSY_CURSOR = 'watch'
 CLOSE_TITLE = 'Still working'
-CLOSE_TEXT = 'Closing now can leave the duckyPad half written. Close anyway?'
+CLOSE_TEXT = (
+    'Closing now can leave the duckyPad or a file half written. Changes that are not saved are lost.\n\nClose anyway?'
+)
 UNSAVED_TITLE = 'Unsaved changes'
 UNSAVED_TEXT = 'Some changes are not saved.\n\nClose without saving?'
 

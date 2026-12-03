@@ -350,7 +350,7 @@ EXPECTED: Mapping[str, Mapping[str, object]] = {
         'close_question': [
             {
                 'title': 'Still working',
-                'message': 'Closing now can leave the duckyPad half written. Close anyway?',
+                'message': 'Closing now can leave the duckyPad or a file half written. Changes that are not saved are lost.\n\nClose anyway?',
                 'icon': 'warning',
                 'default': 'no',
             }
