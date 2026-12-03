@@ -36,11 +36,13 @@ __all__ = [
 
 logger = logging.getLogger(__name__)
 
-# B20
 STDLIB_FETCH_TIMEOUT_S = 30
 STARTUP_FETCH_TIMEOUT_S = 5
 
 Clock = Callable[[], float]
+
+# One fetch at a time: the startup fetch may still run when "Fetch Latest" starts (B20).
+_fetch_lock = threading.Lock()
 
 default_stdlib_code: str = """
 
@@ -242,9 +244,11 @@ def fetch_update(
     Skipped (TOO_SOON) while the newest cached copy is under
     ``STDLIB_CHECK_INTERVAL_HOURS`` old, unless ``force_fetch``. Never raises for a
     network or file error: those return NETWORK_ERROR / OTHER_ERROR and keep the cache.
+    Waits for a fetch that another thread runs, so call it off the Tk thread.
     """
     try:
-        return _fetch_and_store(stdlib_path, force_fetch, timeout_s, fetch, clock)
+        with _fetch_lock:
+            return _fetch_and_store(stdlib_path, force_fetch, timeout_s, fetch, clock)
     except _FETCH_NETWORK_ERRORS as e:
         logger.warning('fetch_update: %s', e)
         return stdlib_fetch_result.NETWORK_ERROR

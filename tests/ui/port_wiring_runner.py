@@ -192,11 +192,15 @@ def _msc_wait(g: dict[str, Any]) -> Checks:
 def _header_editor(g: dict[str, Any]) -> Checks:
     """Step 7.8: the header window's deps."""
     deps = g['header_editor_deps']()
-    recheck = deps.recheck_script
+    recheck, fetch = deps.recheck_script, deps.fetch_stdlib
     return {
         'dialogs': type(deps.dialogs) is g['TkDialogs'],
         'stdlib_path': deps.stdlib_path == g['ext_lib_path'],
         'open_folder': deps.open_folder is g['open_directory_in_file_browser'],
+        'fetch_stdlib': isinstance(fetch, partial)
+        and fetch.func is g['startup_checks'].fetch_latest_stdlib
+        and fetch.args == (g['APP_STATE'], g['ext_lib_path'])
+        and not fetch.keywords,
         'recheck_script': isinstance(recheck, partial)
         and recheck.func is g['check_syntax']
         and recheck.args == ()

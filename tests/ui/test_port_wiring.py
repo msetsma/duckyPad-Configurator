@@ -116,7 +116,7 @@ FIELDS = {
         'open_url',
     ],
     'msc_wait': ['clock', 'get_drive', 'mountpoint', 'pump', 'sleep', 'status', 'sw_reset', 'timeout_s'],
-    'header_editor_deps': ['dialogs', 'open_folder', 'recheck_script', 'scale', 'stdlib_path', 'theme'],
+    'header_editor_deps': ['dialogs', 'fetch_stdlib', 'open_folder', 'recheck_script', 'scale', 'stdlib_path', 'theme'],
     'dashboard_callbacks': ['backups', 'connect', 'edit_header', 'save'],
     'profile_list_ports': [
         'ask_color',

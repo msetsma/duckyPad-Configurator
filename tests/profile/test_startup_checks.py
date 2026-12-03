@@ -142,6 +142,61 @@ def test_an_ended_fetch_shows_no_wait_text(tmp_path: Path, monkeypatch: pytest.M
 
 
 @pytest.mark.parametrize('is_failing', [False, True])
+def test_fetch_latest_returns_at_once_and_save_waits_for_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, is_failing: bool
+) -> None:
+    """B20: "Fetch Latest" runs on a daemon thread; its result is used and shown on this one."""
+    monkeypatch.setattr(threading, 'excepthook', lambda args: None)
+    _cache(tmp_path, CACHED, 1)
+    state, release = _checked_state(), threading.Event()
+    seen: list[tuple[str, bool, bool]] = []
+    shown: list[tuple[ds_stdlib.stdlib_fetch_result, list[str], threading.Thread]] = []
+
+    def fetch(path: str, *, force_fetch: bool) -> ds_stdlib.stdlib_fetch_result:
+        seen.append((path, force_fetch, threading.current_thread().daemon))
+        assert release.wait(WAIT_S)
+        _cache(tmp_path, FETCHED, 2)
+        if is_failing:
+            raise CheckFailedError
+        return R.SUCCESS
+
+    monkeypatch.setattr(ds_stdlib, 'fetch_update', fetch)
+    startup_checks.fetch_latest_stdlib(
+        state,
+        str(tmp_path),
+        lambda result: shown.append((result, state.session.settings.stdlib_line_list, threading.current_thread())),
+    )
+    state.background.apply_finished()
+    assert shown == []
+
+    status = _RecordedStatus('/old', on_update=release.set)
+    startup_checks.finish_stdlib_fetch(state, status)
+    expected = R.OTHER_ERROR if is_failing else R.SUCCESS
+    assert shown == [(expected, FETCHED.splitlines(), threading.current_thread())]
+    assert seen == [(str(tmp_path), True, True)]
+    assert status.texts == ['/old', startup_checks.STDLIB_WAIT_STATUS, '/old']
+    assert state.editor.last_listing == ()
+
+
+def test_save_waits_for_the_startup_fetch_and_fetch_latest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _cache(tmp_path, CACHED, 1)
+    state, release = _checked_state(), threading.Event()
+    ended: list[bool] = []
+
+    def fetch(path: str, **kwargs: object) -> ds_stdlib.stdlib_fetch_result:
+        del path
+        assert release.wait(WAIT_S)
+        ended.append('force_fetch' in kwargs)
+        return R.SUCCESS
+
+    monkeypatch.setattr(ds_stdlib, 'fetch_update', fetch)
+    startup_checks.load_stdlib(state, str(tmp_path))
+    startup_checks.fetch_latest_stdlib(state, str(tmp_path), lambda result: None)
+    startup_checks.finish_stdlib_fetch(state, _RecordedStatus('/old', on_update=release.set))
+    assert sorted(ended) == [False, True]
+
+
+@pytest.mark.parametrize('is_failing', [False, True])
 def test_app_update_status_reaches_show_on_this_thread(monkeypatch: pytest.MonkeyPatch, is_failing: bool) -> None:
     monkeypatch.setattr(threading, 'excepthook', lambda args: None)
     versions: list[str] = []

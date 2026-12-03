@@ -3,9 +3,8 @@
 Each test queues a driver with ``after`` (``dialog_driver.driving``, which
 always closes the window) that acts on the open window while
 ``open_header_editor`` blocks in ``wait_window``: it reads the text box, types,
-presses Save & Close or Escape, or Fetch Latest. Dialogs, the folder browser and
-the script re-check are fakes; the stdlib fetch is monkeypatched on
-``ds_stdlib``. The header window has no widget-tree snapshot: goldens are per
+presses Save & Close or Escape, or Fetch Latest. Dialogs, the folder browser, the
+script re-check and the stdlib fetch are fakes. The header window has no widget-tree snapshot: goldens are per
 platform and only Windows could be generated for this slice.
 """
 
@@ -17,7 +16,7 @@ from dataclasses import dataclass, field
 import pytest
 from dialog_driver import driving
 
-from dpconfig.adapters import ds_stdlib
+from dpconfig.adapters.ds_stdlib import stdlib_fetch_result
 from dpconfig.domain.duck_objs import dp_global_settings
 from dpconfig.entrypoints.tk import web_links
 from dpconfig.entrypoints.tk.ui_header_editor import (
@@ -26,7 +25,6 @@ from dpconfig.entrypoints.tk.ui_header_editor import (
     HeaderEditorDeps,
     color_header_button,
     open_header_editor,
-    stdlib_fetch_click,
 )
 from dpconfig.entrypoints.tk.ui_theme import Theme
 from dpconfig.entrypoints.tk.ui_widgets import RIGHT_CLICK_MENU, RIGHT_CLICK_SEQUENCES
@@ -41,12 +39,13 @@ EDIT_EVENTS = ('<KeyRelease>', '<<Paste>>', '<<Cut>>', '<<Undo>>', '<<Redo>>')
 
 @dataclass(frozen=True)
 class Recorder:
-    """The fakes the window calls: Yes/No answers, folders opened, script re-checks, questions asked."""
+    """The fakes the window calls: Yes/No answers, folders opened, script re-checks, questions asked, fetches started."""
 
     answers: list[bool] = field(default_factory=list)
     questions: list[tuple[str | None, str | None]] = field(default_factory=list)
     opened: list[str] = field(default_factory=list)
     rechecks: list[None] = field(default_factory=list)
+    fetches: list[Callable[[stdlib_fetch_result], object]] = field(default_factory=list)
 
     def askyesno(self, title: str | None = None, message: str | None = None) -> bool:
         self.questions.append((title, message))
@@ -57,6 +56,7 @@ class Recorder:
             dialogs=self,
             stdlib_path=STDLIB_PATH,
             open_folder=self.opened.append,
+            fetch_stdlib=self.fetches.append,
             recheck_script=lambda: self.rechecks.append(None),
             theme=THEME,
             scale=1.0,
@@ -280,33 +280,56 @@ def test_stdlib_docs_button_opens_the_docs(tk_root: tkinter.Tk, monkeypatch: pyt
     assert opened == [None]
 
 
-def test_fetch_latest_reloads_the_stdlib_and_offers_the_folder(
-    tk_root: tkinter.Tk, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    fetches: list[tuple[str, dict[str, object]]] = []
+def _fetch_latest(window: tkinter.Misc) -> tkinter.Button:
+    return _button(window, 'Fetch Latest')
 
-    def fetch_update(path: str, **kwargs: object) -> ds_stdlib.stdlib_fetch_result:
-        fetches.append((path, kwargs))
-        return ds_stdlib.stdlib_fetch_result.SUCCESS
 
-    monkeypatch.setattr(ds_stdlib, 'fetch_update', fetch_update)
-    monkeypatch.setattr(ds_stdlib, 'get_latest_stdlib_lines', lambda path: ['FUN NEW()', 'END_FUN'])
-    settings = dp_global_settings(user_header_line_list=[], stdlib_line_list=[])
-    recorder = Recorder(answers=[True])
-    _run(tk_root, settings, recorder, lambda window: _button(window, 'Fetch Latest').invoke())
-    assert fetches == [(STDLIB_PATH, {'force_fetch': True})]
-    assert settings.stdlib_line_list == ['FUN NEW()', 'END_FUN']
-    assert recorder.questions == [('Info', 'Fetch result: SUCCESS\n\nSee fetched file?')]
+def test_fetch_latest_leaves_the_window_usable_and_shows_the_result_later(tk_root: tkinter.Tk) -> None:
+    """B20: the click only starts the fetch; the button is disabled until the result is shown, so it starts once."""
+    recorder = Recorder(answers=[True, False])
+    states: list[str] = []
+    asked: list[int] = []
+
+    def act(window: tkinter.Toplevel) -> None:
+        button = _fetch_latest(window)
+        for _ in range(2):
+            button.invoke()
+        states.append(str(button.cget('state')))
+        recorder.fetches[0](stdlib_fetch_result.SUCCESS)
+        asked.append(len(recorder.questions))
+        window.update()
+        states.append(str(button.cget('state')))
+        button.invoke()
+        recorder.fetches[1](stdlib_fetch_result.NETWORK_ERROR)
+        window.update()
+
+    _run(tk_root, dp_global_settings(user_header_line_list=[], stdlib_line_list=[]), recorder, act)
+    assert states == ['disabled', 'normal']
+    assert asked == [0]
+    assert len(recorder.fetches) == 2
+    assert recorder.questions == [
+        ('Info', 'Fetch result: SUCCESS\n\nSee fetched file?'),
+        ('Info', 'Fetch result: NETWORK_ERROR\n\nSee fetched file?'),
+    ]
     assert recorder.opened == [STDLIB_PATH]
 
 
-def test_fetch_answered_no_opens_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(ds_stdlib, 'fetch_update', lambda path, **kwargs: ds_stdlib.stdlib_fetch_result.TOO_SOON)
-    monkeypatch.setattr(ds_stdlib, 'get_latest_stdlib_lines', lambda path: ['X'])
-    settings = dp_global_settings(user_header_line_list=[], stdlib_line_list=[])
-    recorder = Recorder(answers=[False])
-    stdlib_fetch_click(settings, recorder.deps())
-    assert settings.stdlib_line_list == ['X']
+@pytest.mark.parametrize('is_closed_first', [True, False])
+def test_a_window_closed_during_the_fetch_shows_nothing(tk_root: tkinter.Tk, is_closed_first: bool) -> None:
+    """Closed before the result arrives, or between the result and its question."""
+    recorder = Recorder()
+
+    def act(window: tkinter.Toplevel) -> None:
+        _fetch_latest(window).invoke()
+        if is_closed_first:
+            _button(window, 'Save & Close').invoke()
+        recorder.fetches[0](stdlib_fetch_result.SUCCESS)
+        if not is_closed_first:
+            _button(window, 'Save & Close').invoke()
+        tk_root.update()
+
+    _run(tk_root, dp_global_settings(user_header_line_list=[], stdlib_line_list=[]), recorder, act)
+    assert recorder.questions == []
     assert recorder.opened == []
 
 

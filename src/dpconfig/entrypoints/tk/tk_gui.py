@@ -423,6 +423,7 @@ def header_editor_deps() -> ui_header_editor.HeaderEditorDeps:
         dialogs=TkDialogs(),
         stdlib_path=ext_lib_path,
         open_folder=open_directory_in_file_browser,
+        fetch_stdlib=partial(startup_checks.fetch_latest_stdlib, APP_STATE, ext_lib_path),
         recheck_script=partial(check_syntax, force=True),
         theme=WINDOW.app.theme,
         scale=UI_SCALE,
