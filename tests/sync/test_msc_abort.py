@@ -1,6 +1,5 @@
 """B114 on a Pro drive or a local folder: a Save stopped at any op loads no half-written new profile."""
 
-import logging
 import shutil
 from collections.abc import Iterator, Sequence
 from pathlib import Path
@@ -89,25 +88,36 @@ def test_second_save_stopped_too(case: str, half_file: bool, connect: bool, tmp_
             )
 
 
-def test_profile_list_that_does_not_decode_is_replaced(
+def _copies(ops: Sequence[DpFileOp]) -> list[str]:
+    return [op_rel_path(op) for op in ops if op.action == FileAction.COPY_FILE]
+
+
+def test_profile_list_cut_at_any_byte_is_replaced(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A Save cut inside the last character of the list: not UTF-8, and 0x81 is no cp1252 byte either."""
+    """A list cut inside a character is not UTF-8, and 0x90 (the second byte of one letter here) is no cp1252 byte."""
     monkeypatch.setattr(text_io, 'legacy_encoding', lambda: 'cp1252')
-    info = '1 A\n2 Áb\n3 é\n'.encode()
-    cut = info[:-2]
-    with pytest.raises(UnicodeDecodeError):
-        cut.decode('cp1252')
-    device = write_tree(tmp_path / 'device', {INFO: cut, 'profile_A/config.txt': b'z1 a\n'})
-    new = {INFO: info, 'profile_A/config.txt': b'z1 b\n', 'profile_A/key1.txt': b'STRING b'}
+    info = '1 Работа\n2 Атом\n'.encode()
+    names = ('profile_Работа', 'profile_Атом')
+    new = {INFO: info, **{f'{name}/config.txt': b'z1 b\n' for name in names}}
     backup = write_tree(tmp_path / 'backup', new)
-    with caplog.at_level(logging.WARNING, logger='dpconfig.adapters.sync_scan'):
+    for length in range(len(info)):
+        old = {INFO: info[:length], **{f'{name}/config.txt': b'z1 a\n' for name in names}}
+        device = write_tree(tmp_path / f'device{length}', old)
         ops = sync_scan.get_file_sync_ops(str(device), str(backup))
-    copies = [op_rel_path(op) for op in ops if op.action == FileAction.COPY_FILE]
-    assert copies == ['profile_A/key1.txt', 'profile_A/config.txt', INFO]
-    assert INFO in caplog.text
-    sync_exec.apply_ops_msc(ops)
-    assert read_tree(device) == new
+        assert INFO in _copies(ops)
+        sync_exec.apply_ops_msc(ops)
+        assert read_tree(device) == new
+    assert 'does not decode' in caplog.text
+
+
+def test_listed_folder_without_a_config_is_written_before_the_list(tmp_path: Path) -> None:
+    """No load takes such a folder, so it counts as new although the old list names it."""
+    old = {INFO: b'1 A\n2 B\n', 'profile_A/key1.txt': b'STRING a', 'profile_B/config.txt': b'z1 a\n'}
+    new = {INFO: b'1 B\n2 A\n', **{f'profile_{n}/config.txt': b'z1 b\n' for n in 'AB'}, 'profile_A/key1.txt': b'x'}
+    device, backup = write_tree(tmp_path / 'device', old), write_tree(tmp_path / 'backup', new)
+    ops = sync_scan.get_file_sync_ops(str(device), str(backup))
+    assert _copies(ops) == ['profile_A/key1.txt', 'profile_A/config.txt', INFO, 'profile_B/config.txt']
 
 
 def _files(root: Path, prefix: str) -> dict[str, bytes]:

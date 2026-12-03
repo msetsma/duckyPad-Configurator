@@ -145,7 +145,7 @@ def _listed_dirs(device_root: str) -> frozenset[str]:
         return frozenset()
     try:
         order = profile_reader.read_profile_order_file(str(info_path))
-    except UnicodeDecodeError as e:
+    except ValueError as e:
         _logger.warning('%s does not decode, every profile folder counts as unlisted: %s', info_path, e)
         return frozenset()
     return frozenset(f'{_PROFILE_PREFIX}{name}' for _, name in order)
