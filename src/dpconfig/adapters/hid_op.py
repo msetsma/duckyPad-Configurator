@@ -24,7 +24,7 @@ from dpconfig.adapters.hid_transport import (
     HID_READ_FILE_PATH_SIZE_MAX,
 )
 from dpconfig.domain.domain_errors import EjectTimeoutError
-from dpconfig.domain.file_op import DpFileOp
+from dpconfig.domain.file_op import DpFileOp, FileAction
 
 
 if 'win32' in sys.platform:
@@ -169,19 +169,19 @@ def hid_write_file(file_op: DpFileOp, hid_obj: hid_transport.HidHandle) -> None:
     hid_transport.request(hid_obj, hid_transport.make_frame(HID_COMMAND_CLOSE_FILE), what)
 
 
-_PATH_OPCODES = {
-    'rmf': (HID_COMMAND_DELETE_FILE, 'deleting'),
-    'rmdir': (HID_COMMAND_DELETE_DIR, 'deleting folder'),
-    'mkdir': (HID_COMMAND_CREATE_DIR, 'creating folder'),  # B113
+_PATH_OPCODES: dict[str, tuple[int, str]] = {
+    FileAction.DELETE_FILE: (HID_COMMAND_DELETE_FILE, 'deleting'),
+    FileAction.RMDIR: (HID_COMMAND_DELETE_DIR, 'deleting folder'),
+    FileAction.MKDIR: (HID_COMMAND_CREATE_DIR, 'creating folder'),
 }
 
 
 def do_hid_fileop(this_op: DpFileOp, hid_obj: hid_transport.HidHandle) -> None:
     """Run one sync op over HID; a reply other than OK raises ``DeviceReplyError`` (B9, fixed in step 5)."""
-    if this_op.action == this_op.copy_file:
+    if this_op.action == FileAction.COPY_FILE:
         hid_write_file(this_op, hid_obj)
         return
-    entry = _PATH_OPCODES.get(str(this_op.action))
+    entry = _PATH_OPCODES.get(this_op.action)
     if entry is None:
         return
     opcode, verb = entry

@@ -121,6 +121,20 @@ def test_protected_key_file_blocks_once_the_model_has_that_key(tmp_path: Path, o
     assert outside.read_bytes() == OUTSIDE_TEXT
 
 
+@pytest.mark.parametrize('folder', ['profile_Main', 'profile_main'])
+def test_linked_key_file_blocks_in_a_skipped_folder_the_model_has(
+    tmp_path: Path, outside: Path, target: Path, folder: str
+) -> None:
+    """Save may ask to delete any key file there, also of a key the model lacks (``stale_key_files``)."""
+    (target / 'profile_Main').rmdir()
+    (target / folder).mkdir()
+    make_symlink(target / folder / 'key7.dsb', outside)
+    make_symlink(target / folder / 'keynotes.txt', outside)
+    gui = GuiStub()
+    _run(tmp_path, gui, target, protected=(folder,)).save_click()
+    _assert_refused(tmp_path, gui, save_flow.linked_profiles_text((), 'folder', (f'{folder}/key7.dsb',)))
+
+
 def test_linked_files_save_never_touches_do_not_block(tmp_path: Path, outside: Path, target: Path) -> None:
     links = [
         'notes.txt',

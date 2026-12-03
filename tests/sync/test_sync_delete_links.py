@@ -46,12 +46,7 @@ def _tree(root: Path) -> list[str]:
 
 
 def _op(action: str, parent: Path, path: str) -> DpFileOp:
-    op = DpFileOp()
-    op.action = action
-    op.local_dir = ''
-    op.source_parent = str(parent)
-    op.source_path = path
-    return op
+    return DpFileOp(action=action, local_dir='', source_parent=str(parent), source_path=path)
 
 
 @pytest.mark.parametrize('action', ['rmdir', 'rmf'])

@@ -39,15 +39,14 @@ def _plan_view(device: Path, backup: Path) -> list[tuple[object, ...]]:
 
 
 def _op(action: str, parent: Path, path: str, dest_parent: Path | None = None) -> DpFileOp:
-    op = DpFileOp()
-    op.action = action
-    op.local_dir = ''
-    op.source_parent = str(parent)
-    op.source_path = path
-    if dest_parent is not None:
-        op.destination_parent = str(dest_parent)
-        op.destination_path = path
-    return op
+    return DpFileOp(
+        action=action,
+        local_dir='',
+        source_parent=str(parent),
+        source_path=path,
+        destination_parent=None if dest_parent is None else str(dest_parent),
+        destination_path=None if dest_parent is None else path,
+    )
 
 
 def test_folder_on_device_file_in_backup_raises(tmp_path: Path) -> None:

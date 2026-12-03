@@ -12,7 +12,7 @@ from src_paths import app_modules, module_name, module_path
 
 
 DUCK_OBJS_IMPORTS = frozenset({'dp_constants', 'profile_codec'})
-READER_IMPORTERS = frozenset({'load_report', 'profile_store', 'profile_transfer'})
+READER_IMPORTERS = frozenset({'load_report', 'profile_store', 'profile_transfer', 'sync_scan'})
 
 
 def _top_level_names(source: str) -> set[str]:
@@ -28,7 +28,7 @@ def test_duck_objs_defines_only_the_model_classes() -> None:
     assert names == {'dp_key', 'dp_profile', 'dp_global_settings'}
 
 
-def test_only_the_loaders_import_profile_reader() -> None:
+def test_only_the_loaders_and_the_scan_import_profile_reader() -> None:
     importers = {
         module_name(path).rpartition('.')[2]
         for path in app_modules()

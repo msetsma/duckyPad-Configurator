@@ -1,5 +1,6 @@
 """Which files of the target a Save could write or delete, by name, before anything is compiled (B110)."""
 
+import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
@@ -9,7 +10,9 @@ from dpconfig.domain.key_layout import get_appropriate_key_index
 from dpconfig.domain.sync_plan import STATE_SPS_NAME, is_duckypad_file, is_protected
 
 
-__all__ = ['SaveScope', 'make_save_scope']
+__all__ = ['KEY_FILE', 'SaveScope', 'make_save_scope']
+
+KEY_FILE = re.compile(r'key(?P<number>\d+)(?P<release>-release)?\.(?:txt|dsb)')
 
 _KEY_FILE_SUFFIXES = ('.txt', '.dsb', '-release.txt', '-release.dsb')
 
@@ -34,10 +37,15 @@ class SaveScope:
         if rel_path.casefold() in self.files:
             return True
         if is_protected(rel_path, self.protected):
-            return False
+            return self._is_stale_key_file(top, rest)
         if top in self.folders and rest:
             return is_duckypad_file(rest) or rest == STATE_SPS_NAME
         return True
+
+    def _is_stale_key_file(self, top: str, rest: str) -> bool:
+        """True for a key file in a skipped folder the model has too: Save may ask to delete it (``stale_key_files``)."""
+        is_model_folder = top.casefold() in {folder.casefold() for folder in self.folders}
+        return top in self.protected and is_model_folder and KEY_FILE.fullmatch(rest) is not None
 
     def may_enter(self, rel_path: str) -> bool:
         """True when Save could touch files in the folder ``rel_path``; sub-folders of a kept one stay as they are."""

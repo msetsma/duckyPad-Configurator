@@ -1,15 +1,50 @@
 """One planned sync step (make folder, remove folder, copy file, delete file), step L1b.
 
 ``DpFileOp`` was ``shared.dp_file_op``; its ``str()`` still starts ``dp_file_op(``.
-The planner (``sync_plan``) fills it field by field, so it stays a mutable plain
-class; equality and the hash cover the six op fields.
+Since B79 and B80 it is a frozen record with typed fields, and the action names
+are ``FileAction``.
 """
 
-__all__ = ['DpFileOp']
+from dataclasses import dataclass
+from enum import StrEnum
 
 
+__all__ = ['DpFileOp', 'FileAction']
+
+
+class FileAction(StrEnum):
+    """The action names of a ``DpFileOp``."""
+
+    MKDIR = 'mkdir'
+    RMDIR = 'rmdir'
+    COPY_FILE = 'cpf'
+    DELETE_FILE = 'rmf'
+
+
+@dataclass(frozen=True, kw_only=True)
 class DpFileOp:
-    """A sync step: ``action`` plus source / destination (parent, path) and ``local_dir``."""
+    """A sync step: ``action`` plus source / destination (parent, path) and ``local_dir``.
+
+    Only a copy has a destination, on the device; the source of every other
+    action is the device path itself.
+    """
+
+    action: str
+    local_dir: str
+    source_parent: str
+    source_path: str
+    destination_parent: str | None = None
+    destination_path: str | None = None
+
+    @property
+    def device_parent(self) -> str:
+        """The device-side folder the op acts in: the destination of a copy, else the source (B14)."""
+        return self.source_parent if self.destination_parent is None else self.destination_parent
+
+    @property
+    def device_path(self) -> str:
+        """The path below ``device_parent`` the op acts on."""
+        return self.source_path if self.destination_path is None else self.destination_path
 
     def __str__(self) -> str:
         return (
@@ -21,40 +56,4 @@ class DpFileOp:
             f'  destination_parent={self.destination_parent},\n'
             f'  destination_path={self.destination_path}\n'
             f')'
-        )
-
-    def __init__(self) -> None:
-        self.mkdir = 'mkdir'
-        self.rmdir = 'rmdir'
-        self.copy_file = 'cpf'
-        self.delete_file = 'rmf'
-        self.action = None
-        self.source_parent = None
-        self.source_path = None
-        self.destination_parent = None
-        self.destination_path = None
-        self.local_dir = None
-
-    def __eq__(self, other: object) -> bool:
-        if not isinstance(other, DpFileOp):
-            return NotImplemented
-        return (
-            self.action == other.action
-            and self.source_parent == other.source_parent
-            and self.source_path == other.source_path
-            and self.destination_parent == other.destination_parent
-            and self.destination_path == other.destination_path
-            and self.local_dir == other.local_dir
-        )
-
-    def __hash__(self) -> int:
-        return hash(
-            (
-                self.action,
-                self.source_parent,
-                self.source_path,
-                self.destination_parent,
-                self.destination_path,
-                self.local_dir,
-            )
         )
