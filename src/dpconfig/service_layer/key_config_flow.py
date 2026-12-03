@@ -21,9 +21,9 @@ from typing import cast
 
 from dpconfig.adapters.console_log import console
 from dpconfig.domain.duck_objs import dp_key
-from dpconfig.entrypoints.tk.app_state import AppState, has_one_line_labels, has_selected_key
-from dpconfig.entrypoints.tk.ui_text import clean_key_name_2lines, key_name_text
+from dpconfig.service_layer.app_state import AppState, has_one_line_labels, has_selected_key
 from dpconfig.service_layer.ui_ports import KeyConfigPorts
+from dpconfig.service_layer.ui_text import clean_key_name_2lines, key_name_text
 
 
 __all__ = ['pick_key_color', 'remove_key', 'rename_key', 'set_allow_abort', 'set_custom_color', 'set_dont_repeat']

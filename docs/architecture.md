@@ -8,7 +8,7 @@ All paths are under `src/` unless noted. The app package is `src/dpconfig/`, wit
 
 ### 1.1 Rules that hold across the modules
 
-- **Tk-free and Tk modules.** Most modules do not import `tkinter`, and the tests import them directly. The Tk modules are `ui_app`, `ui_dashboard`, `ui_profiles`, `ui_key_config`, `ui_script_editor`, `ui_key_grid`, `ui_widgets`, `ui_dialogs`, `ui_header_editor`, `ui_input_lock` (step 8.1) and `ui_pending_edits` (B40). They build no widget at import time. Only `tk_gui`, the entry shim and other Tk modules import them; a Tk-free module never does. `ui_ports`, `ui_text`, `ui_layout` and `ui_theme` are Tk-free despite the `ui_` prefix. `web_links` imports `tkinter` only inside a function, for one dialog. The `gui` tests build the Tk modules on the `tk_root` fixture of `tests/conftest.py`, one withdrawn root per test session.
+- **Tk-free and Tk modules.** Most modules do not import `tkinter`, and the tests import them directly. The Tk modules are `ui_app`, `ui_dashboard`, `ui_profiles`, `ui_key_config`, `ui_script_editor`, `ui_key_grid`, `ui_widgets`, `ui_dialogs`, `ui_header_editor`, `ui_input_lock` (step 8.1) and `ui_pending_edits` (B40). They build no widget at import time. Only `tk_gui`, the entry shim and other Tk modules import them; a Tk-free module never does. `ui_ports` and `ui_text` (service layer), `ui_layout` and `ui_theme` are Tk-free despite the `ui_` prefix. `web_links` imports `tkinter` only inside a function, for one dialog. The `gui` tests build the Tk modules on the `tk_root` fixture of `tests/conftest.py`, one withdrawn root per test session.
 - **Package layout (step L).** `src/dpconfig/` is the app package; every `__init__.py` in it is empty. Code imports a package module as `from dpconfig.<layer> import X` or `from dpconfig.<layer>.X import Y`, never by bare name, and a `dsvm_*` compiler module (package `duckstack-compiler`, §1.8) by bare name. The entry shim `duckypad_config` and the build scripts are flat in `src/`. Modules that log through `logging.getLogger(__name__)` have dotted logger names (`dpconfig.adapters.profile_reader`, for example); `console_log` keeps its fixed logger name `duckypad.console`. How the modules got here is in [step-l-layered-layout-plan.md](step-l-layered-layout-plan.md).
 - **Layer contracts.** `tests/test_layer_contract.py` checks every import, also inside functions. Besides the stdlib and its own layer, a module may import only the "May import" column, and never the "Never" column:
 
@@ -57,39 +57,29 @@ History: until step L5b all of this was in `duckypad_config.py`. At `e8d5d58` th
 | `ui_profiles` | The Profiles frame. Frozen `ProfilesCallbacks` (`select`, `shift_up`, `remove`, `shift_down`, `add`, `duplicate`, `rename`, `bg_color`, `kd_color`, `dim_unused`, `halfstep`, `kd_checkbox`), `TransferCallbacks` (`import_profiles`, `export_profiles`), `Toggle` (`var`, `box`), `ProfileButtons`, `ProfileOptions`, `Profiles` (`frame`, `names`, `listbox`, `buttons`, `options`, `scale`; it holds every variable so none is collected) and `TransferButtons`. Port adapters `TkProfileListView` (`ui_ports.ProfileListView`) and `TkProfileDialogs` (`ui_ports.ProfileDialogs` over the injected `askstring`, `askcolor` and `showinfo`; `parent=` always, `initialvalue` only when given). `build_profiles` makes the names `StringVar` before the frame, calls `root.update()` once after it is placed, measures the New/Duplicate width from it and makes each `IntVar` right before its Checkbutton, so the Checkbutton numbers stay as they were. `build_transfer_buttons` builds Import and Export late, where the old code built them. | `app_config`, `profile_codec` (`Rgb`) |
 | `ui_key_config` | The Key Config frame. Frozen `KeyConfigCallbacks` (`name_modified`, `remove`, `custom_color`, `allow_abort`, `dont_repeat`, `color`) and `KeyConfig` (`frame`, `limit_label`, `name_box`, `remove_button`, the three `ui_profiles.Toggle`s `custom_color`, `allow_abort`, `dont_repeat`, and `color_swatch`); the limit texts `KEY_NAME_LIMIT_PORTRAIT`, `KEY_NAME_LIMIT_LANDSCAPE`, `KEY_NAME_LIMIT_DP20`. Port adapters `TkKeyConfigView` (`ui_ports.KeyConfigView`) and `TkColorPicker` (`ui_ports.ColorPicker` over an injected `askcolor`, no parent). `build_key_config(root, scale, left, callbacks)` places the frame right of `left` (the Profiles frame), keeps the three old `root.update()` points, makes each `IntVar` right before its Checkbutton and starts the name box disabled. | `app_config`, `profile_codec` (`Rgb`), `ui_profiles` (`Toggle`) |
 | `ui_script_editor` | The Scripts frame. Frozen `ScriptEditorCallbacks` (`instructions`, `modified`, `press`, `release`) and `ScriptEditor` (`frame`, `instructions`, `textbox`, `press_tab`, `release_tab`, `status`, `tab`). Port adapter `TkScriptEditorView` (`ui_ports.ScriptEditorView` over the frame and a `Theme`: `ok` / `text` colours for the On Release tab, `ok` or `'red'` for the label, the `error` tag). `build_script_editor(root, scale, theme, callbacks)` builds the frame unplaced, with the four old `root.update()` points; it makes the tab `IntVar` itself (B95), and the record holds it. The tab width is measured with one `font.Font` right before the box; the `<<Modified>>` binding, the `error` tag (`#ffff00`) and the right-click menu come after the box is placed. | `app_config`, `ui_theme`, `ui_widgets` (`add_right_click_menu`) |
-| `ui_key_grid` | The key grid, built in three calls where the old code built it: `build_onboard(root, scale, theme, left, callbacks)` (the Rotary Encoders frame and its 2020 stand-in with the "Check out duckyPad Pro" link, the encoder frame shown, then Onboard Switches right of `left` with Rotate, its `IntVar` made right before it, the instruction, the 20 onboard slots, the 6 encoder slots with their captions and the 10 spare labels; returns the frozen `Onboard`), `build_key_hint` (the "<-- Select a key" label) and `build_expansion` (Expansion Modules: -, +, the module name, CH1 to CH8 and 32 slot labels; it takes the theme and makes the frame's 2020 stand-in last and unplaced; returns the frozen `Expansion`, with `tease` and `scale`). `join_key_grid` returns the frozen `KeyGrid`, whose `slots` tuple is the 68 slots in `ui_layout.SLOT_ORDER` (the old `key_button_list`), with the places at the UI scale. `check_slot_count` raises `SlotCountError` after each part. `make_key_slot` gives a slot the key look, with the font of `key_slot_font(scale)` (`-size 13` at scale 1; no family, so Tk's fallback one, B81). `show_encoders` / `hide_encoders` and `show_expansion` / `hide_expansion` swap the frames and their 2020 stand-ins (B13). Expansion slots of another page are not placed (`TkKeyGridView.hide_channels`, B82). Frozen `KeyGridCallbacks` (`rotate`, `click`, `drag_start`, `drag_release`, `page_minus`, `page_plus`, `open_dpp`). Port adapters: `TkKeyGridView` (`ui_ports.KeyGridView` over the `KeyGrid`; `hide_keys` is `place_forget` on the given slots, B13), `TkProfilePanel` (`ProfilePanelView` over `ui_profiles.Profiles`), `TkKeyPanel` (`KeyPanelView` over `ui_key_config.KeyConfig`), `TkScriptPanel` (`ScriptPanelView` over a `ui_script_editor.TkScriptEditorView` and the hint), `TkSession` (`SessionView` over the Dashboard, Profiles, transfer buttons, Key Config and Rotate; it keeps the old asymmetry between reset and load, plan §5 item 9) and `TkGridView` (`ui_ports.GridView` for Connect and Save: a frozen record of the GUI's functions and the profile list). | `app_config`, `ui_dashboard`, `ui_key_config`, `ui_layout`, `ui_ports`, `ui_profiles`, `ui_script_editor`, `ui_theme`, `ui_widgets` |
-| `ui_widgets` | Widget helpers. The right-click menu of the script and header text boxes, built from the `RIGHT_CLICK_MENU` table of frozen `MenuEntry` records (Cut, Copy, Paste, Delete, separator, Undo, Redo, separator, Select All) and bound to `RIGHT_CLICK_SEQUENCES` (`<Button-3>`, `<Button-2>`, `<Control-Button-1>`); `update_menu_states` (Cut, Copy and Delete need a selection, Paste a clipboard; its two excepts catch only `TclError`); `add_right_click_menu`; `place_at` and `make_slot_label`; `scale_tk_fonts(root, scale)` scales Tk's named fonts (B52). | `app_config` (`scale_font_size`), `ui_layout` (`Placement`) |
+| `ui_key_grid` | The key grid, built in three calls where the old code built it: `build_onboard(root, scale, theme, left, callbacks)` (the Rotary Encoders frame and its 2020 stand-in with the "Check out duckyPad Pro" link, the encoder frame shown, then Onboard Switches right of `left` with Rotate, its `IntVar` made right before it, the instruction, the 20 onboard slots, the 6 encoder slots with their captions and the 10 spare labels; returns the frozen `Onboard`), `build_key_hint` (the "<-- Select a key" label) and `build_expansion` (Expansion Modules: -, +, the module name, CH1 to CH8 and 32 slot labels; it takes the theme and makes the frame's 2020 stand-in last and unplaced; returns the frozen `Expansion`, with `tease` and `scale`). `join_key_grid` returns the frozen `KeyGrid`, whose `slots` tuple is the 68 slots in `key_slots.SLOT_ORDER` (the old `key_button_list`), with the places at the UI scale. `check_slot_count` raises `SlotCountError` after each part. `make_key_slot` gives a slot the key look, with the font of `key_slot_font(scale)` (`-size 13` at scale 1; no family, so Tk's fallback one, B81). `show_encoders` / `hide_encoders` and `show_expansion` / `hide_expansion` swap the frames and their 2020 stand-ins (B13). Expansion slots of another page are not placed (`TkKeyGridView.hide_channels`, B82). Frozen `KeyGridCallbacks` (`rotate`, `click`, `drag_start`, `drag_release`, `page_minus`, `page_plus`, `open_dpp`). Port adapters: `TkKeyGridView` (`ui_ports.KeyGridView` over the `KeyGrid`; `hide_keys` is `place_forget` on the given slots, B13), `TkProfilePanel` (`ProfilePanelView` over `ui_profiles.Profiles`), `TkKeyPanel` (`KeyPanelView` over `ui_key_config.KeyConfig`), `TkScriptPanel` (`ScriptPanelView` over a `ui_script_editor.TkScriptEditorView` and the hint), `TkSession` (`SessionView` over the Dashboard, Profiles, transfer buttons, Key Config and Rotate; it keeps the old asymmetry between reset and load, plan §5 item 9) and `TkGridView` (`ui_ports.GridView` for Connect and Save: a frozen record of the GUI's functions and the profile list). | `app_config`, `key_slots`, `ui_dashboard`, `ui_key_config`, `ui_layout`, `ui_ports`, `ui_profiles`, `ui_script_editor`, `ui_theme`, `ui_widgets` |
+| `ui_widgets` | Widget helpers. The right-click menu of the script and header text boxes, built from the `RIGHT_CLICK_MENU` table of frozen `MenuEntry` records (Cut, Copy, Paste, Delete, separator, Undo, Redo, separator, Select All) and bound to `RIGHT_CLICK_SEQUENCES` (`<Button-3>`, `<Button-2>`, `<Control-Button-1>`); `update_menu_states` (Cut, Copy and Delete need a selection, Paste a clipboard; its two excepts catch only `TclError`); `add_right_click_menu`; `place_at` and `make_slot_label`; `scale_tk_fonts(root, scale)` scales Tk's named fonts (B52). | `ui_theme` (`scale_font_size`), `ui_layout` (`Placement`) |
 | `ui_dialogs` | The GUI's own modal windows. `pick_duckypad(parent, rows, scale)` (the device picker), `pick_profiles_to_export` (the export picker), both modal over `parent`. The firmware prompts and other message boxes are plain `messagebox` calls elsewhere. The wait for the Pro's drive is `drive_wait` since step 8.4. | `app_config` |
 | `ui_header_editor` | The "Edit Headers" window: the user header editor and the stdlib frame, modal (`grab_set`, `parent.wait_window`). `open_header_editor(parent, settings, deps)` over the frozen `HeaderEditorDeps` (`dialogs`, `stdlib_path`, `open_folder`, `recheck_script`, `theme`, `scale`) and the `YesNoDialogs` protocol. `HeaderEditor` checks the text (stores it in `settings.user_header_line_list`, compiles it with `dsvm_make_bytecode.make_dsb_no_exception`, highlights the bad line), keeps one pending check (`schedule_check`, `CHECK_DELAY_MS` = 500) and saves and closes (then re-checks the selected key's script). `stdlib_fetch_click` starts the stdlib download through `HeaderEditorDeps.fetch_stdlib` and shows its result later (B20); `color_header_button` marks the button when the header has content (the plain colour is the theme's `text`, B41). | `ds_stdlib`, `dsvm_make_bytecode`, `dsvm_common`, `web_links`, `app_config`, `dp_constants`, `duck_objs`, `ui_text`, `ui_theme`, `ui_widgets` |
 | `ui_input_lock` | (step 8.1, B11) Keeps mouse and keyboard away from the main window while an operation runs. `input_locked(root)` is a context manager: `root.update()`, a 1x1 frame named `LOCK_NAME` (`input_lock`) whose only bindtag is its own, `update_idletasks()` to map it, then grab and focus; at the end one more `root.update()` under the lock, then the frame is destroyed and the focus given back if that widget still exists. Meanwhile the root's cursor is `BUSY_CURSOR` (`watch`, step 8.6). `hold(root)` takes the grab and the focus again after a window with its own grab; it does nothing when not locked, and logs a `TclError`. `guard_close(root, guard, platform)` sets `WM_DELETE_WINDOW` and, on macOS, `::tk::mac::Quit`. The frozen `CloseGuard` holds `is_busy`, `is_job_running`, `has_unsaved_changes` (B40), `ask` and `end_process`. Idle: `root.destroy()`, after the `UNSAVED_TEXT` question when the model has unsaved changes. While a worker job runs (step 8.3): the `CLOSE_TEXT` question, and Yes calls `end_process`. Otherwise while busy, or while either question is open: a beep and a console line. The frame exists only while locked, so the idle UI snapshots do not change. | `console_log` |
 | `ui_pending_edits` | (B40, B142) Text the model does not have yet when the window closes or Connect starts: `store_box_edit(box, store)` runs the box's `<<Modified>>` handler when that event is still queued, `store_open_header(root, settings)` stores the text of an open header window (it stores its own text 500 ms after an edit). | `duck_objs`, `ui_text` |
 
-### 1.4 `dpconfig.entrypoints.tk`: Tk-free flows and support
+### 1.4 `dpconfig.entrypoints.tk`: Tk-free support
 
-Each flow function takes the `app_state.AppState` and a frozen record of ports from `ui_ports`. The flows were moved from `duckypad_config.py` with their dialogs, status text, console lines and call order unchanged, except for the bug fixes named below. `tk_gui` builds the ports on every call.
+These modules import no Tk but serve the Tk window: pixel places, fonts and colour names, the status `StringVar`. The UI flows, `AppState`, `operation`, `offload`, `startup_checks`, `ui_text` and `app_config` were here until F2 preparation slice 1 and are in section 1.5.
 
 | Module | Responsibility | Imports |
 |---|---|---|
-| `profile_list_flow` | The Profiles frame's edits: `shift_up`, `shift_down`, `add_profile`, `remove_selected` (asks Yes/No first, B40), `duplicate_selected`, `rename_selected`, `pick_bg_color` (sets `last_rgb`), `pick_kd_color`, `set_dim_unused`, `set_halfstep` (the one-time notice; `Notices` replaced), `set_kd_color_enabled`. Changes `state.session.profiles` in place. B12 fixed: New, Duplicate and Rename refuse a clashing name silently, and Duplicate respects the limit (`max_profile_count`: 31 on a 2020, B103, else 63, B106). Ports: `ui_ports.ProfileListPorts`. | `app_state`, `dp_constants`, `duck_objs`, `profile_limit`, `profile_names`, `profile_store` (`clean_input`), `ui_ports` |
-| `script_editor_flow` | The Scripts frame's logic: `store_edit` (`last_edit` from `ports.clock`; the box text, `lstrip(' \t')`, into `script` or `script_on_release`, B48; then the On Release tab colour, marked unless the stored release script is blank), `show_press_script`, `show_release_script` (the one-time notice) and `check_syntax(force=)` (the `last_listing` memo, `syntax_check.check_listing` / `syntax_report`, the error highlight). Its key guard is `app_state.has_selected_key`. The tab handlers do nothing without a selected key. Changes the selected `dp_key` in place. Ports: `ui_ports.ScriptEditorPorts`. | `compile_service`, `syntax_check`, `app_state`, `duck_objs`, `script_text`, `ui_ports`, `ui_text` |
-| `key_config_flow` | The Key Config frame's logic: `rename_key` (names the key, or creates one in an empty slot, then `renumber_keys` and `reselect_key`; on a 2020 a typed line 2 is ignored and the key keeps its own, B50), `remove_key`, `pick_key_color` (initial colour the key's or the profile's `bg_color`; title `'Key color for ' + name`, `''` for a key with no name, B68; sets `last_rgb`), `set_custom_color` (applies `last_rgb` or `None`), `set_allow_abort` and `set_dont_repeat` (store a `bool` and print it through `console`). Its key guard is `app_state.has_selected_key`; the selection is then read again for the profile index, as before. Ports: `ui_ports.KeyConfigPorts`. | `app_state`, `console_log`, `duck_objs`, `ui_ports`, `ui_text` |
-| `key_grid_flow` | The key grid's logic and the refreshes that span the frames: `redraw_keys` (the key-name limit first, then the portrait or landscape places, then each slot's text and colours; the `dim_unused is False` test kept; an encoder slot shows `ui_text.key_name_text`), `clear_keys`, `renumber_keys`, `click_key` (border scaled 7 or 5; the On Press tab chosen before the script is read; a key colour becomes `last_rgb`; on a 2020 the name box gets label line 1 only, B50), `rotate`, `find_slot(boxes, x, y, visible)` (the pure hit test; it skips hidden slots, the other expansion pages' included, B82), `start_drag` / `release_drag` (the drag border of 7 stays unscaled), `show_page` / `next_page` / `previous_page` (hides every expansion slot, places the page's 8, pumps once at the end), `refresh_profile` (clears the key selection and hides the Scripts frame), `select_profile`, `reset_ui` (the name box disabled before it is cleared) and `show_model`. B13 fixed: `_place_keys` hides the onboard slots `ui_layout.visible_slots` leaves out (a 2020 only) and stores the layout in `AppState.keys_landscape`; `show_model` places the slots again for the current model and is called by the GUI's `show_relf` / `hide_relf`, so the B6 restore of a failed Connect puts them back. Ports: `ui_ports.KeyGridPorts`. | `app_config`, `app_state`, `dp_constants`, `duck_objs`, `ui_layout`, `ui_ports`, `ui_text` |
-| `app_state` | `AppState`, the GUI's one mutable state object: a plain `__slots__` class, keyword-only, not frozen because the handlers change it in place. The model is the one required field `session` (`session.Session`, step L4b), never rebound. UI fields, set by the constructor: `selected_key` (None), `last_rgb` (`INITIAL_LAST_RGB` = `(238, 130, 238)`), `drag` (frozen `DragState`), `expansion_page` (0), `notices` (frozen `Notices`), `editor` (frozen `EditorState`), `keys_landscape` (None until the first place), `operation` (since step 8.1: None, or the name of the running operation), `jobs` (since step 8.3: the one `worker.JobRunner`) and `background` (since step 8.5: the one `background.BackgroundCalls`). Handlers replace the frozen records with `dataclasses.replace`. `has_selected_key(state, profile_selection)` is the one "is a key selected" rule, used by `script_editor_flow`, `key_config_flow` and `key_grid_flow.rotate`. `has_one_line_labels(state)` is True for a 2020 target (B50). Flow tests build one with `tests/profile/app_state_support.make_app_state(...)`. | `session`, `background` (`BackgroundCalls`), `worker` (`JobRunner`), `profile_codec` (`Rgb`) |
-| `offload` | (steps 8.3 and 8.4, B11) `offload_connect(ports, jobs)`, `offload_save(ports, jobs)`, `offload_drive_wait(wait, jobs)` and `offload_fw_gate(ports, jobs, pump)`: the same record, with the blocking file, sync, zip, device and firmware-check calls (`SaveDeps.file_job` included) run through a `JobRunner` that pumps Tk (`root.update`) meanwhile. Tk-free. | `worker`, `drive_wait`, `ui_ports`, `progress_report`, `device_model`, `sync_plan` |
-| `startup_checks` | (step 8.5, B20) The stdlib fetches and the startup update check, over `AppState.background`. `load_stdlib(state, lib_path)`: the cached stdlib into the settings, then the fetch (5 s timeout) on a daemon thread; when it ends the cache is read again, whatever the result; if the lines differ they replace the old ones and `editor.last_listing` is cleared, so the next idle tick checks the shown script again. `fetch_latest_stdlib(state, lib_path, show)` ("Fetch Latest", B20): the forced download (30 s timeout) under the same call name; then the cache is read and `show` gets the result. `finish_stdlib_fetch(state, status)`: the wait of Save and Export for both; while the fetch runs the status line shows `STDLIB_WAIT_STATUS`, then its old text again (step 8.6). `start_app_update_check(state, version, show)`: `show` gets the status on the Tk thread, `UNKNOWN` when the check raised. The call names are `STDLIB_FETCH` and `APP_UPDATE_CHECK`. Tk-free. | `app_state`, `check_update`, `ds_stdlib`, `ui_ports` |
 | `backup_folder` | (step 8.3, moved out of `tk_gui`) `open_backup_folder(path, platform, open_url)`: `open` on macOS, `xdg-open` on Linux, `open_url` elsewhere. Tk-free. | - |
-| `operation` | (step 8.1, B11) The one-operation-at-a-time gate over `AppState.operation`: `is_busy(state)`, `run_exclusive(state, name, action, lock)` (while another one runs: one console line, nothing else; otherwise runs `action` inside `lock()` and opens the gate in `finally`; exceptions propagate) and `unless_busy(callback, busy)` (a wrapper that returns None while busy). Tk-free. | `app_state`, `console_log` |
-| `ui_text` | Text and colours for widgets: `clean_key_name_2lines`, `key_button_text`, `key_name_text` (`''` for a key with no `z<N>` line, B68), `adapt_color` (luma threshold 145), `dp_info_str` (a device-picker row), `script_text_for` (the script per tab), `rgb_to_hex` (an f-string; a malformed tuple raises `ValueError`, B70) and `edit_header_button_name`. | `dp_constants`, `duck_objs`, `fw_window`, `profile_codec`, `profile_store` (`clean_input`) |
-| `ui_layout` | Frozen `Placement`, `Caption`, `RotaryRow` and `ResourceButton` records built per UI scale: `portrait_placements` (20 grid keys), `landscape_placements` (`(slot, placement)` in the old call order), `rotary_rows` (6 encoder slots and captions), `expansion_captions` (CH1 to CH8), `expansion_placements` (8 channels of the shown module), `resource_buttons` (5, keyed to their link). `SLOT_ORDER` (grid 0-19, rotary 20-25, spare 26-35, expansion 36-67) is the order of `KeyGrid.slots`; building it raises `RuntimeError` if it disagrees with `dp_constants.MAX_KEY_COUNT` or `EXP_BUTTON_START`. Every position, size and gap is scaled (B42). `page_slots(page)`: the 8 expansion slots of one module. `visible_slots(model)` (B13): the slots the grid shows per model (a 2020: the 15 slots `key_layout.DP24_TO_DP20_LOOKUP_1IDX` keeps; any other model: grid, rotary and expansion; spare pads never). | `app_config` (`scale_px`), `device_model`, `dp_constants`, `key_layout` |
-| `ui_theme` | Frozen `Theme.detect(is_dark=, platform=, scale=)`: `link` (blue / skyblue1), `ok` (green / palegreen), `text` (black / white), `default_button_color` (grey on Linux, else `SystemButtonFace`), `monospace_font` (Consolas / Menlo / Monospace / Courier, size 10 at scale 1). `label_colors` (the update labels, B41). `is_dark_color` tells a dark Tk colour. It never imports `darkdetect`; the GUI passes one `tk_gui.is_window_dark` result. | `app_config` (`scale_font_size`), `update_label` |
-| `app_config` | Frozen `AppConfig.from_env(Mapping)`: `ui_scale` (`DUCKYPAD_UI_SCALE`, `float`), `msc_mountpoint` (`DUCKYPAD_MS_MOUNTPOINT`), `msc_timeout_s` (`DUCKYPAD_MS_TIMEOUT`, `int`); a bad value raises `ValueError`. `scale_px(size, scale)` truncates with `int()`; `scale_font_size` does the same for a Tk font size, never 0. | none |
+| `ui_layout` | Frozen `Placement`, `Caption`, `RotaryRow` and `ResourceButton` records built per UI scale: `portrait_placements` (20 grid keys), `landscape_placements` (`(slot, placement)` in the old call order), `rotary_rows` (6 encoder slots and captions), `expansion_captions` (CH1 to CH8), `expansion_placements` (8 channels of the shown module), `resource_buttons` (5, keyed to their link). Every position, size and gap is scaled (B42). | `app_config` (`scale_px`), `dp_constants`, `key_slots` (`SLOT_ORDER`) |
+| `ui_theme` | Frozen `Theme.detect(is_dark=, platform=, scale=)`: `link` (blue / skyblue1), `ok` (green / palegreen), `text` (black / white), `default_button_color` (grey on Linux, else `SystemButtonFace`), `monospace_font` (Consolas / Menlo / Monospace / Courier, size 10 at scale 1). `label_colors` (the update labels, B41). `is_dark_color` tells a dark Tk colour. It never imports `darkdetect`; the GUI passes one `tk_gui.is_window_dark` result. `scale_font_size` is `scale_px` for a Tk font size, never 0. | `app_config` (`scale_px`), `update_label` |
 | `status_print` | (step L5a; in `progress_report` before) `ui_print(text, tk_root_obj, ui_text_obj)` with the `StatusVar` and `UiPump` protocols (`str(text)` into the status variable, then `update()`; nothing when either is None). Tk-free. | none |
 | `web_links` | (entry-point helper) `open_url_safe` (on Linux as root it prints the URL and shows `ROOT_BROWSER_NOTICE`; B70: that dialog catches only `ImportError`, `TclError`, `RuntimeError`), the nine link wrappers the GUI binds, `RESOURCE_LINKS` (what each resource button opens; in `tk_gui` until step 8.4), `stdlib_readme_url` and `open_stdlib_doc_url`. Imported by `tk_gui` and `ui_header_editor`. | `console_log`; `tkinter` inside `_show_root_notice` only |
 | `app_bootstrap` | (entry-point helper) `configure_process()`: `SSL_CERT_FILE = certifi.where()`. Only `tk_gui` imports it, and calls it at import, so it runs before `main()` can fetch anything. `end_process()` (step 8.3) flushes stdout and ends the process with `os._exit`, for a Yes to the close question. | `console_log`; `certifi` |
 
 ### 1.5 `dpconfig.service_layer`: use cases
 
-Every module here is Tk-free. `connect_flow` and `save_flow` take the `session.Session` (step L4b) and a frozen record of ports; they call no adapter function directly: `profile_store`, `device_backup` and `profile_transfer` reach them through `ConnectDeps` / `SaveDeps`. They import only `console_log.console` and (`save_flow`) the records `SaveHooks` and `SaveTarget`. They were moved from `duckypad_config.py` like the flows of section 1.4.
+Every module here is Tk-free. The four UI flows (`profile_list_flow`, `script_editor_flow`, `key_config_flow`, `key_grid_flow`) take the `app_state.AppState` and a frozen record of ports from `ui_ports`, which `tk_gui` builds on every call. They, `app_state`, `operation`, `offload`, `startup_checks`, `ui_text` and `app_config` moved here from `entrypoints/tk` in F2 preparation slice 1, because they fit the `SERVICE_LAYER` contract unchanged and the flows belong beside the ports they talk through; the import direction then needs `AppState` here too. `connect_flow` and `save_flow` take the `session.Session` (step L4b) and a frozen record of ports; they call no adapter function directly: `profile_store`, `device_backup` and `profile_transfer` reach them through `ConnectDeps` / `SaveDeps`. They import only `console_log.console` and (`save_flow`) the records `SaveHooks` and `SaveTarget`. They were moved from `duckypad_config.py` like the four UI flows.
 
 | Module | Responsibility | Imports |
 |---|---|---|
@@ -104,6 +94,16 @@ Every module here is Tk-free. `connect_flow` and `save_flow` take the `session.S
 | `update_label` | (step L5a; in `ui_text` before) `UpdateLabel` with `app_checking_label` (step 8.5: "This app (x): Checking...", not clickable, until the check's result is applied), `app_update_label` / `fw_update_label` (normal colours from `LabelColors`, an available update always black on orange, B41; the status is `check_update.UpdateStatus`) and `CLICK_CURSOR`. Used by `fw_gate` and the GUI's `show_app_update`. | `check_update` |
 | `load_notice` | The once-per-load Save notice (B4): `skipped_notice_text` (lists cut at `MAX_LISTED` with "...and N more"), `NOTICE_TITLE`, and `SkippedOnLoad`, the GUI's holder of the last report. It hands out the notice once per load (`take_notice`), releases the protected files a finished sync wrote over or deleted (`synced(model_root, deleted, renamed)`, through `LoadReport.released_by`; the other paths follow the folders the sync `renamed`, B118), and records with `keep` / `kept` the old key files the user chose to keep until the next load. `written_over` and `sync_started` release what a stopped sync wrote over (B148). These two and `synced` read files only inside the `file_job` they get (B11). | `load_report`, `stopped_save`, `sync_plan` (`SyncPlan`), `worker` (`FileJob`, `run_here`) |
 | `save_errors` | (B152) `save_failed_text(error)`: what Save's error dialogs say (cause, `KEEP_EDITS_TEXT`, advice by error type), and `CONNECT_STEPS` (Export, Connect, Import). | `domain_errors` |
+| `app_state` | `AppState`, the GUI's one mutable state object: a plain `__slots__` class, keyword-only, not frozen because the handlers change it in place. The model is the one required field `session` (`session.Session`, step L4b), never rebound. UI fields, set by the constructor: `selected_key` (None), `last_rgb` (`INITIAL_LAST_RGB` = `(238, 130, 238)`), `drag` (frozen `DragState`), `expansion_page` (0), `notices` (frozen `Notices`), `editor` (frozen `EditorState`), `keys_landscape` (None until the first place), `operation` (since step 8.1: None, or the name of the running operation), `jobs` (since step 8.3: the one `worker.JobRunner`) and `background` (since step 8.5: the one `background.BackgroundCalls`). Handlers replace the frozen records with `dataclasses.replace`. `has_selected_key(state, profile_selection)` is the one "is a key selected" rule, used by `script_editor_flow`, `key_config_flow` and `key_grid_flow.rotate`. `has_one_line_labels(state)` is True for a 2020 target (B50). Flow tests build one with `tests/profile/app_state_support.make_app_state(...)`. | `session`, `background` (`BackgroundCalls`), `worker` (`JobRunner`), `profile_codec` (`Rgb`) |
+| `operation` | (step 8.1, B11) The one-operation-at-a-time gate over `AppState.operation`: `is_busy(state)`, `run_exclusive(state, name, action, lock)` (while another one runs: one console line, nothing else; otherwise runs `action` inside `lock()` and opens the gate in `finally`; exceptions propagate) and `unless_busy(callback, busy)` (a wrapper that returns None while busy). Tk-free. | `app_state`, `console_log` |
+| `offload` | (steps 8.3 and 8.4, B11) `offload_connect(ports, jobs)`, `offload_save(ports, jobs)`, `offload_drive_wait(wait, jobs)` and `offload_fw_gate(ports, jobs, pump)`: the same record, with the blocking file, sync, zip, device and firmware-check calls (`SaveDeps.file_job` included) run through a `JobRunner` that pumps Tk (`root.update`) meanwhile. Tk-free. | `worker`, `drive_wait`, `ui_ports`, `progress_report`, `device_model`, `sync_plan` |
+| `startup_checks` | (step 8.5, B20) The stdlib fetches and the startup update check, over `AppState.background`. `load_stdlib(state, lib_path)`: the cached stdlib into the settings, then the fetch (5 s timeout) on a daemon thread; when it ends the cache is read again, whatever the result; if the lines differ they replace the old ones and `editor.last_listing` is cleared, so the next idle tick checks the shown script again. `fetch_latest_stdlib(state, lib_path, show)` ("Fetch Latest", B20): the forced download (30 s timeout) under the same call name; then the cache is read and `show` gets the result. `finish_stdlib_fetch(state, status)`: the wait of Save and Export for both; while the fetch runs the status line shows `STDLIB_WAIT_STATUS`, then its old text again (step 8.6). `start_app_update_check(state, version, show)`: `show` gets the status on the Tk thread, `UNKNOWN` when the check raised. The call names are `STDLIB_FETCH` and `APP_UPDATE_CHECK`. Tk-free. | `app_state`, `check_update`, `ds_stdlib`, `ui_ports` |
+| `profile_list_flow` | The Profiles frame's edits: `shift_up`, `shift_down`, `add_profile`, `remove_selected` (asks Yes/No first, B40), `duplicate_selected`, `rename_selected`, `pick_bg_color` (sets `last_rgb`), `pick_kd_color`, `set_dim_unused`, `set_halfstep` (the one-time notice; `Notices` replaced), `set_kd_color_enabled`. Changes `state.session.profiles` in place. B12 fixed: New, Duplicate and Rename refuse a clashing name silently, and Duplicate respects the limit (`max_profile_count`: 31 on a 2020, B103, else 63, B106). Ports: `ui_ports.ProfileListPorts`. | `app_state`, `dp_constants`, `duck_objs`, `profile_limit`, `profile_names`, `profile_store` (`clean_input`), `ui_ports` |
+| `script_editor_flow` | The Scripts frame's logic: `store_edit` (`last_edit` from `ports.clock`; the box text, `lstrip(' \t')`, into `script` or `script_on_release`, B48; then the On Release tab colour, marked unless the stored release script is blank), `show_press_script`, `show_release_script` (the one-time notice) and `check_syntax(force=)` (the `last_listing` memo, `syntax_check.check_listing` / `syntax_report`, the error highlight). Its key guard is `app_state.has_selected_key`. The tab handlers do nothing without a selected key. Changes the selected `dp_key` in place. Ports: `ui_ports.ScriptEditorPorts`. | `compile_service`, `syntax_check`, `app_state`, `duck_objs`, `script_text`, `ui_ports`, `ui_text` |
+| `key_config_flow` | The Key Config frame's logic: `rename_key` (names the key, or creates one in an empty slot, then `renumber_keys` and `reselect_key`; on a 2020 a typed line 2 is ignored and the key keeps its own, B50), `remove_key`, `pick_key_color` (initial colour the key's or the profile's `bg_color`; title `'Key color for ' + name`, `''` for a key with no name, B68; sets `last_rgb`), `set_custom_color` (applies `last_rgb` or `None`), `set_allow_abort` and `set_dont_repeat` (store a `bool` and print it through `console`). Its key guard is `app_state.has_selected_key`; the selection is then read again for the profile index, as before. Ports: `ui_ports.KeyConfigPorts`. | `app_state`, `console_log`, `duck_objs`, `ui_ports`, `ui_text` |
+| `key_grid_flow` | The key grid's logic and the refreshes that span the frames: `redraw_keys` (the key-name limit first, then the portrait or landscape places, then each slot's text and colours; the `dim_unused is False` test kept; an encoder slot shows `ui_text.key_name_text`), `clear_keys`, `renumber_keys`, `click_key` (border scaled 7 or 5; the On Press tab chosen before the script is read; a key colour becomes `last_rgb`; on a 2020 the name box gets label line 1 only, B50), `rotate`, `find_slot(boxes, x, y, visible)` (the pure hit test; it skips hidden slots, the other expansion pages' included, B82), `start_drag` / `release_drag` (the drag border of 7 stays unscaled), `show_page` / `next_page` / `previous_page` (hides every expansion slot, places the page's 8, pumps once at the end), `refresh_profile` (clears the key selection and hides the Scripts frame), `select_profile`, `reset_ui` (the name box disabled before it is cleared) and `show_model`. B13 fixed: `_place_keys` hides the onboard slots `key_slots.visible_slots` leaves out (a 2020 only) and stores the layout in `AppState.keys_landscape`; `show_model` places the slots again for the current model and is called by the GUI's `show_relf` / `hide_relf`, so the B6 restore of a failed Connect puts them back. Ports: `ui_ports.KeyGridPorts`. | `app_config`, `app_state`, `dp_constants`, `duck_objs`, `key_slots`, `script_text`, `ui_ports`, `ui_text` |
+| `ui_text` | Text and colours for widgets: `clean_key_name_2lines`, `key_button_text`, `key_name_text` (`''` for a key with no `z<N>` line, B68), `adapt_color` (luma threshold 145), `dp_info_str` (a device-picker row), `script_text_for` (the script per tab), `rgb_to_hex` (an f-string; a malformed tuple raises `ValueError`, B70) and `edit_header_button_name`. | `dp_constants`, `duck_objs`, `fw_window`, `profile_codec`, `profile_store` (`clean_input`) |
+| `app_config` | Frozen `AppConfig.from_env(Mapping)`: `ui_scale` (`DUCKYPAD_UI_SCALE`, `float`), `msc_mountpoint` (`DUCKYPAD_MS_MOUNTPOINT`), `msc_timeout_s` (`DUCKYPAD_MS_TIMEOUT`, `int`); a bad value raises `ValueError`. `scale_px(size, scale)` truncates with `int()`. | none |
 | `dropped_keys` | Keys a Save to a non-Pro target leaves out (B69): `find_dropped(profiles, device_type)` returns a frozen `DroppedKey` (profile, Pro key number, name) for each key `key_layout.get_appropriate_key_index` maps to None; `slot_label` (column 4 key, encoder action, spare slot, expansion module and channel); `dropped_question_text` (the Yes/No text, cut at `MAX_LISTED`) and `DROPPED_TITLE`. | `dp_constants`, `duck_objs`, `key_layout` |
 | `stale_key_files` | Protected key files the firmware would run after this Save (B4): `find_stale(protected, device_root, model_root)` returns frozen `StaleKeyFile`s, the protected `key<N>[-release].txt/.dsb` files (directly, or inside a protected profile folder the model now also has) in a profile where the new model tree holds key N but not that file, so the kept file would belong to the new key. In a protected profile folder key N need not be in the model (the rest of a stopped Save, B114). The model folder may have another spelling when the device takes both for one folder (`_model_folder`, B118). `release(protected, paths, device_root)` returns the protected set without them (a protected folder is replaced by its other device entries). `stale_question_text` (one line per profile, key and kind, cut at `MAX_LISTED`) and `STALE_TITLE`. `StaleKeyFile.is_unknown` marks a placeholder of a stopped 2020 Save, which the copy before the sync leaves out; the text then says so (B148). | `stopped_save` (`is_placeholder`), `save_scope` (`KEY_FILE`), `profile_names` |
 | `profile_delete_confirm` | Which profiles a planned sync deletes: `profile_changes(ops, model_root)` returns a frozen `ProfileChanges` (`removed`: `profile_*` folders the plan deletes or empties that the new tree lacks; `added`: top-level `profile_*` mkdirs; names without the prefix, sorted; `needs_confirm`). `confirm_delete_text` (the Yes/No text; lists cut at `MAX_LISTED`; a rename note when the plan also adds profiles), `target_name` ('folder' for local-folder mode, else 'duckyPad'), `CONFIRM_TITLE`. | `sync_plan` (`op_rel_path`), `device_model`, `file_op` |
@@ -155,6 +155,7 @@ Every module here is Tk-free. `connect_flow` and `save_flow` take the `session.S
 | `profile_limit` | `max_profile_count(device_type)`: 31 on a 2020 (B103), else 63 (B106). | `device_model`, `dp_constants` |
 | `profile_names` | Profile name clashes (B12): `name_key` (`lower` after dropping trailing dots and spaces; the SD card and the default Windows and macOS file systems ignore case, and Windows and FAT drop trailing dots; not `casefold`, which would join `ß` and `ss`), `is_name_taken(name, names, skip_index=None)` (Rename passes its own index; New, Duplicate and Import pass none), `find_name_clashes` (groups of two or more, in first-appearance order), `clash_text`. Name length (B105): `find_long_names` (over `MAX_PROFILE_NAME_LEN` UTF-8 bytes). Dots and spaces at the end (B120): `trim_name`, `find_untrimmed_names`. One folder under two spellings (B118, B120): `folder_key` (only what every FAT code page joins: the trimmed name with ASCII letters in lower case) and `same_folder`. | `dp_constants` |
 | `key_layout` | 2020 <-> Pro slot tables `DP24_TO_DP20_LOOKUP_1IDX` / `DP20_TO_DP24_LOOKUP_0IDX` (read-only `MappingProxyType`), `get_appropriate_key_index` (B6, B13), `dp20_keylist_to_dp24` (returns renumbered copies of the moved keys, B26 and B87 fixed). | `device_model`, `dp_constants`, `duck_objs` |
+| `key_slots` | (F2 preparation slice 1; in `ui_layout` before) `SLOT_ORDER` (grid 0-19, rotary 20-25, spare 26-35, expansion 36-67): the order of `keylist` and of `KeyGrid.slots`; building it raises `RuntimeError` if it disagrees with `dp_constants.MAX_KEY_COUNT` or `EXP_BUTTON_START`. `page_slots(page)`: the 8 expansion slots of one module. `visible_slots(model)` (B13): the slots the grid shows per model (a 2020: the 15 slots `key_layout.DP24_TO_DP20_LOOKUP_1IDX` keeps; any other model: grid, rotary and expansion; spare pads never). | `device_model`, `dp_constants`, `key_layout` |
 | `save_scope` | `make_save_scope` and the frozen `SaveScope` (`may_touch`, `may_enter`), and the key file name pattern `KEY_FILE`: which target files a Save could write or delete, by name, before the compile (B110). | `dp_constants`, `duck_objs`, `key_layout`, `profile_names` (`name_key`), `sync_plan` |
 | `script_text` | `is_blank_script`: the one "script is empty" rule (only whitespace and newlines, B48), used by `compile_service`, `profile_store` and `script_editor_flow.store_edit`. | none |
 | `dp_constants` | (no imports) `MAX_PROFILE_NAME_LEN` (15, B105), `MAX_EXPANSION_MODULE_COUNT` (4), `CHANNELS_PER_EXPANSION_MODULE` (8), `MAX_EXPANSION_CHANNEL`, the slot constants `BUTTON_RE1_CW` ... `BUTTON_RE2_PUSH` (20 to 25), `EXP_BUTTON_START` (36), `SW_MATRIX_NUM_COLS` / `SW_MATRIX_NUM_ROWS`, `MECH_OBSW_COUNT` (20), `ROTARY_ENCODER_SW_COUNT` (6), `ONBOARD_SPARE_GPIO_COUNT` (10), `MAX_PROFILE_COUNT` (64, the highest number the loader reads), `MAX_PROFILE_COUNT_DP20` (31), `MAX_PROFILE_COUNT_PRO` (63, B106), `MAX_KEY_COUNT` (68), `KEY_NAME_MAX_CHAR_PER_LINE` (7, the OLED limit), the file names `profile_info_dot_txt` / `user_header_dot_txt`, the import tags `STDLIB_SOURCE_TAG_NO_SPACE` (`USE_STDLIB`) / `USER_HEADER_SOURCE_TAG_NO_SPACE` (`USE_UH`), `is_rotary_encoder_button` and `is_expansion_button` (36 to 67). | none |
@@ -256,6 +257,7 @@ graph LR
     ui_app --> ui_profiles
     ui_app --> ui_script_editor
     ui_app --> ui_theme
+    ui_app --> ui_widgets
     ui_dashboard --> app_config
     ui_dashboard --> ui_layout
     ui_dashboard --> ui_text
@@ -278,7 +280,9 @@ graph LR
     ui_key_grid --> ui_script_editor
     ui_key_grid --> ui_theme
     ui_key_grid --> ui_widgets
+    ui_key_grid --> key_slots
     ui_widgets --> ui_layout
+    ui_widgets --> ui_theme
     ui_dialogs --> app_config
     ui_header_editor --> ds_stdlib
     ui_header_editor --> dsvm_make_bytecode
@@ -300,7 +304,6 @@ graph LR
     connect_flow --> domain_errors
     connect_flow --> duck_objs
     connect_flow --> load_notice
-    connect_flow --> model_snapshot
     connect_flow --> ui_ports
     save_flow --> compile_service
     save_flow --> dropped_keys
@@ -310,6 +313,7 @@ graph LR
     save_flow --> stale_key_files
     stale_key_files --> save_scope
     stale_key_files --> stopped_save
+    stale_key_files --> profile_names
     save_flow --> connect_state
     save_flow --> session
     save_flow --> console_log
@@ -320,6 +324,8 @@ graph LR
     save_flow --> profile_limit
     save_flow --> profile_names
     save_flow --> ui_ports
+    save_flow --> save_errors
+    save_flow --> save_scope
     drive_wait --> console_log
     drive_wait --> ui_ports
     fw_gate --> fw_window
@@ -348,9 +354,10 @@ graph LR
     key_grid_flow --> app_state
     key_grid_flow --> dp_constants
     key_grid_flow --> duck_objs
-    key_grid_flow --> ui_layout
     key_grid_flow --> ui_ports
     key_grid_flow --> ui_text
+    key_grid_flow --> key_slots
+    key_grid_flow --> script_text
     syntax_check --> dsvm_make_bytecode
     syntax_check --> compile_service
     syntax_check --> dp_constants
@@ -362,15 +369,16 @@ graph LR
     ui_ports --> profile_codec
     ui_ports --> progress_report
     ui_ports --> worker
+    ui_ports --> save_scope
+    ui_ports --> update_label
     ui_text --> dp_constants
     ui_text --> duck_objs
     ui_text --> fw_window
     ui_text --> profile_codec
     ui_text --> profile_store
     ui_layout --> app_config
-    ui_layout --> device_model
     ui_layout --> dp_constants
-    ui_layout --> key_layout
+    ui_layout --> key_slots
     operation --> app_state
     operation --> console_log
     ui_input_lock --> console_log
@@ -389,6 +397,7 @@ graph LR
     offload --> device_model
     offload --> sync_plan
     worker --> progress_report
+    worker --> console_log
     app_state --> profile_codec
     session --> device_model
     session --> duck_objs
@@ -399,6 +408,8 @@ graph LR
     model_snapshot --> profile_codec
     model_snapshot --> profile_store
     model_snapshot --> script_text
+    ui_theme --> app_config
+    ui_theme --> update_label
 ```
 
 Services, sync, device, network and compiler:
@@ -419,6 +430,7 @@ graph LR
     sync_scan --> sync_plan
     sync_plan --> dp_constants
     sync_plan --> file_op
+    sync_plan --> profile_names
     hid_find --> dp20_dumpsd
     hid_find --> hid_common
     hid_find --> hid_transport
@@ -437,7 +449,9 @@ graph LR
     sync_exec --> link_check
     link_check --> dp_constants
     link_check --> sync_plan
+    link_check --> save_scope
     sync_exec --> progress_report
+    sync_exec --> stopped_save
     hid_op --> hid_transport
     hid_op --> posix_volume
     hid_op --> win_volume
@@ -454,9 +468,11 @@ graph LR
     dp20_dumpsd --> progress_report
     dp20_dumpsd --> domain_errors
     dp20_dumpsd --> profile_codec
+    dp20_dumpsd --> profile_names
     scan_md5 --> device_backup
     device_backup --> domain_errors
     device_backup --> sync_plan
+    device_backup --> stopped_save
     profile_delete_confirm --> sync_plan
     profile_delete_confirm --> device_model
     profile_delete_confirm --> file_op
@@ -465,6 +481,8 @@ graph LR
     dropped_keys --> key_layout
     load_notice --> load_report
     load_notice --> worker
+    load_notice --> stopped_save
+    load_notice --> sync_plan
     load_report --> profile_reader
     load_report --> dp_constants
     load_report --> duck_objs
@@ -497,6 +515,7 @@ graph LR
     profile_reader --> dp_constants
     profile_reader --> duck_objs
     profile_reader --> text_io
+    profile_reader --> profile_names
     duck_objs --> profile_codec
     duck_objs --> dp_constants
     profile_codec --> dp_constants
@@ -510,6 +529,8 @@ graph LR
     compile_service --> dsvm_common
     compile_service --> duck_objs
     compile_service --> script_text
+    compile_service --> device_model
+    compile_service --> key_layout
     check_update --> device_model
     check_update --> domain_errors
     check_update --> http_fetch
@@ -532,6 +553,19 @@ graph LR
     dsvm_myast --> dsvm_common
     dsvm_optimizer --> dsvm_common
     dsvm_preprocessor --> dsvm_common
+    key_slots --> device_model
+    key_slots --> dp_constants
+    key_slots --> key_layout
+    profile_names --> dp_constants
+    save_errors --> domain_errors
+    save_scope --> dp_constants
+    save_scope --> duck_objs
+    save_scope --> key_layout
+    save_scope --> profile_names
+    save_scope --> sync_plan
+    stopped_save --> file_op
+    stopped_save --> sync_plan
+    update_label --> check_update
 ```
 
 Layering in practice:
@@ -539,8 +573,8 @@ Layering in practice:
 - **Compiler (`dsvm_*`)** has no dependency on the app (section 1.8).
 - **Domain** (section 1.7): no I/O.
 - **Adapters** (section 1.6): profile files (`text_io`, `profile_reader`, `profile_store`, `profile_transfer`, `load_report`, `device_backup`, `shared`), the device (`hid_transport`, `hid_common`, `hid_find`, `hid_op`, `posix_volume`, `win_volume`, `dp20_dumpsd`, `scan_md5`, `sync_scan`, `sync_exec`, `link_check`), the network (`http_fetch`, `check_update`, `ds_stdlib`) and the console and progress output (`console_log`, `progress_report`).
-- **Service layer** (section 1.5): Connect (`connect_flow`, `connect_state`, `connect_prompts`, `drive_wait`, `fw_gate`, `update_label`), Save (`save_flow`, `file_sync`, `load_notice`, `dropped_keys`, `stale_key_files`, `profile_delete_confirm`), the compile (`compile_service`, `syntax_check`), the session model (`session`), the job runner (`worker`), the background calls (`background`) and the ports (`ui_ports`).
-- **Entrypoint** (sections 1.2 to 1.4): the flows hold the GUI logic over ports, the Tk modules hold the widgets, and `tk_gui` wires them to the adapters.
+- **Service layer** (section 1.5): Connect (`connect_flow`, `connect_state`, `connect_prompts`, `drive_wait`, `fw_gate`, `update_label`), Save (`save_flow`, `file_sync`, `load_notice`, `dropped_keys`, `stale_key_files`, `profile_delete_confirm`), the compile (`compile_service`, `syntax_check`), the session model (`session`), the GUI state and its flows (`app_state`, `operation`, `offload`, `startup_checks`, `profile_list_flow`, `script_editor_flow`, `key_config_flow`, `key_grid_flow`, `ui_text`, `app_config`), the job runner (`worker`), the background calls (`background`) and the ports (`ui_ports`).
+- **Entrypoint** (sections 1.2 to 1.4): the Tk modules hold the widgets, and `tk_gui` wires them and the service layer's flows to the adapters.
 - **A sync crosses three layers.** `file_sync` (service) asks `sync_scan` (adapter) to read the two trees (listings, MD5) into a frozen `TreeScan`, `sync_plan.plan_sync_ops` (domain) turns it into ops without touching a file, and `sync_exec` (adapter) applies them. Progress goes through a callback: the GUI's `show_device_progress` calls `status_print.ui_print(text, root, status)`, which also runs `root.update()` after each message. The per-op records are `logging` DEBUG.
 - **No GUI globals below the entrypoint.** The service and adapter modules take the profiles, the settings, the target device type and the save path as parameters, and raise instead of calling `messagebox`. `save_flow.save_everything` is thin glue: the "Compiling..." status, `compile_all_scripts`, the "Saving..." status, `write_profile_tree` and the error dialogs; it serves both Save (the backup folder) and the export (`temp_dir`).
 

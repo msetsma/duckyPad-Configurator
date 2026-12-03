@@ -44,7 +44,7 @@ def _importers(target: str) -> set[str]:
 
 def test_scan_names_modules_of_a_nested_layer() -> None:
     assert imported_modules('from dpconfig.entrypoints.tk import ui_text, web_links') == {'ui_text', 'web_links'}
-    assert imported_modules('from dpconfig.entrypoints.tk.ui_text import rgb_to_hex') == {'ui_text'}
+    assert imported_modules('from dpconfig.service_layer.ui_text import rgb_to_hex') == {'ui_text'}
 
 
 @pytest.mark.parametrize(('name', 'allowed'), [('dp_constants', set()), ('file_op', {'dataclasses', 'enum'})])

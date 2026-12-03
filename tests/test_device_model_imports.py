@@ -20,6 +20,7 @@ HID_FREE = (
     'file_sync',
     'fw_window',
     'key_layout',
+    'key_slots',
     'profile_delete_confirm',
     'profile_store',
     'save_flow',

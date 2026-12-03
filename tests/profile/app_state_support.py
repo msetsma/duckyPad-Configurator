@@ -5,7 +5,7 @@ Moved from the retired ``gui_glue_extract`` in step 7.7; split in two with ``App
 
 from dpconfig.domain import duck_objs
 from dpconfig.domain.device_model import DuckyPadDevice
-from dpconfig.entrypoints.tk.app_state import AppState
+from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer import load_notice
 from dpconfig.service_layer.session import Session
 

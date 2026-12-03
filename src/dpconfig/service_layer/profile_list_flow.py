@@ -28,7 +28,7 @@ from dpconfig.domain.dp_constants import MAX_PROFILE_NAME_LEN
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.profile_limit import max_profile_count
 from dpconfig.domain.profile_names import is_name_taken
-from dpconfig.entrypoints.tk.app_state import AppState
+from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.ui_ports import ProfileListPorts
 
 

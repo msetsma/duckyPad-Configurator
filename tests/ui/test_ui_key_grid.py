@@ -20,6 +20,7 @@ from typing import Any
 
 import pytest
 
+from dpconfig.domain.key_slots import SLOT_ORDER
 from dpconfig.entrypoints.tk import ui_dashboard, ui_key_config, ui_profiles, ui_script_editor
 from dpconfig.entrypoints.tk.ui_key_grid import (
     KeyGrid,
@@ -43,12 +44,7 @@ from dpconfig.entrypoints.tk.ui_key_grid import (
     show_encoders,
     show_expansion,
 )
-from dpconfig.entrypoints.tk.ui_layout import (
-    SLOT_ORDER,
-    expansion_placements,
-    landscape_placements,
-    portrait_placements,
-)
+from dpconfig.entrypoints.tk.ui_layout import expansion_placements, landscape_placements, portrait_placements
 from dpconfig.entrypoints.tk.ui_theme import Theme
 from dpconfig.service_layer.ui_ports import KeyNameLimit, ProfileLook, SlotBox
 

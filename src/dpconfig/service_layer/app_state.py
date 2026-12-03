@@ -1,4 +1,4 @@
-"""The GUI's state: the session model and the editor's UI state.
+"""The GUI's state: the session model and the editor's UI state, for any toolkit.
 
 ``AppState`` is the one mutable object the GUI keeps (steps 7.5a and 7.5b).
 Handlers read and write its fields instead of module globals, so a test can

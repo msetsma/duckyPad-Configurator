@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import replace
 
 from dpconfig.adapters import check_update, ds_stdlib
-from dpconfig.entrypoints.tk.app_state import AppState
+from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.ui_ports import StatusLine
 
 

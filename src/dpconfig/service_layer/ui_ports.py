@@ -453,7 +453,7 @@ class ProfileLook:
 
 
 class KeyGridView(Protocol):
-    """The key slots (onboard, rotary encoder, spare, expansion: ``ui_layout.SLOT_ORDER``), Rotate and the module name."""
+    """The key slots (onboard, rotary encoder, spare, expansion: ``key_slots.SLOT_ORDER``), Rotate and the module name."""
 
     def reset_relief(self) -> None:
         """Give every slot the plain look: a solid border of 1."""

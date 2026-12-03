@@ -52,13 +52,6 @@ from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.entrypoints.tk import (
     app_bootstrap,
     backup_folder,
-    key_config_flow,
-    key_grid_flow,
-    offload,
-    operation,
-    profile_list_flow,
-    script_editor_flow,
-    startup_checks,
     ui_app,
     ui_dashboard,
     ui_dialogs,
@@ -69,10 +62,7 @@ from dpconfig.entrypoints.tk import (
     ui_pending_edits,
     ui_profiles,
     ui_script_editor,
-    ui_text,
 )
-from dpconfig.entrypoints.tk.app_config import AppConfig
-from dpconfig.entrypoints.tk.app_state import AppState
 from dpconfig.entrypoints.tk.status_print import ui_print
 from dpconfig.entrypoints.tk.ui_dashboard import TkStatusLine, TkUpdateLabel
 from dpconfig.entrypoints.tk.ui_key_grid import TkGridView
@@ -85,7 +75,25 @@ from dpconfig.entrypoints.tk.web_links import (
     open_url_safe,
     script_instruction_click,
 )
-from dpconfig.service_layer import connect_flow, drive_wait, file_sync, fw_gate, load_notice, save_flow, update_label
+from dpconfig.service_layer import (
+    connect_flow,
+    drive_wait,
+    file_sync,
+    fw_gate,
+    key_config_flow,
+    key_grid_flow,
+    load_notice,
+    offload,
+    operation,
+    profile_list_flow,
+    save_flow,
+    script_editor_flow,
+    startup_checks,
+    ui_text,
+    update_label,
+)
+from dpconfig.service_layer.app_config import AppConfig
+from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import (
     GRID_ERRORS,

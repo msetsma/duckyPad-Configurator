@@ -8,7 +8,7 @@ code built it, so the frames between them keep their names: ``build_onboard``
 slots, the 6 encoder slots and their captions, and the 10 spare slots),
 ``build_key_hint`` (much later, after Import and Export) and
 ``build_expansion`` (the expansion frame, its page buttons, captions and 32
-slots, then its unplaced 2020 stand-in, step 7.11). ``join_key_grid`` puts the 68 slots in ``ui_layout.SLOT_ORDER``, the
+slots, then its unplaced 2020 stand-in, step 7.11). ``join_key_grid`` puts the 68 slots in ``key_slots.SLOT_ORDER``, the
 GUI's ``key_button_list``, and checks the count after each part with an explicit
 ``raise``. The slots, Rotate and the page buttons call what ``tk_gui``
 passes in ``KeyGridCallbacks``; the logic lives in the Tk-free
@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from tkinter import DISABLED, NORMAL, Button, Checkbutton, IntVar, Label, LabelFrame, Listbox, Misc, Variable
 from typing import Any
 
-from dpconfig.entrypoints.tk.app_config import scale_font_size, scale_px
+from dpconfig.domain.key_slots import SLOT_ORDER
 from dpconfig.entrypoints.tk.ui_dashboard import Dashboard
 from dpconfig.entrypoints.tk.ui_key_config import (
     KEY_NAME_LIMIT_DP20,
@@ -42,7 +42,6 @@ from dpconfig.entrypoints.tk.ui_key_config import (
     KeyConfig,
 )
 from dpconfig.entrypoints.tk.ui_layout import (
-    SLOT_ORDER,
     Placement,
     expansion_captions,
     expansion_placements,
@@ -52,8 +51,9 @@ from dpconfig.entrypoints.tk.ui_layout import (
 )
 from dpconfig.entrypoints.tk.ui_profiles import Profiles, Toggle, TransferButtons
 from dpconfig.entrypoints.tk.ui_script_editor import TkScriptEditorView
-from dpconfig.entrypoints.tk.ui_theme import Theme
+from dpconfig.entrypoints.tk.ui_theme import Theme, scale_font_size
 from dpconfig.entrypoints.tk.ui_widgets import make_slot_label, place_at
+from dpconfig.service_layer.app_config import scale_px
 from dpconfig.service_layer.ui_ports import KeyNameLimit, ProfileLook, SlotBox
 
 
@@ -93,7 +93,7 @@ SlotHandlers = tuple[tuple[str, Callable[[Any], object]], ...]
 
 
 class SlotCountError(RuntimeError):
-    """``key_button_list`` does not end where a section of ``ui_layout.SLOT_ORDER`` ends (startup stops)."""
+    """``key_button_list`` does not end where a section of ``key_slots.SLOT_ORDER`` ends (startup stops)."""
 
 
 @dataclass(frozen=True)

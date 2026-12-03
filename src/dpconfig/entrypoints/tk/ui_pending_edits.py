@@ -8,7 +8,7 @@ from collections.abc import Callable
 from tkinter import Misc, Text, Toplevel
 
 from dpconfig.domain.duck_objs import dp_global_settings
-from dpconfig.entrypoints.tk.ui_text import edit_header_button_name
+from dpconfig.service_layer.ui_text import edit_header_button_name
 
 
 __all__ = ['store_box_edit', 'store_open_header']
