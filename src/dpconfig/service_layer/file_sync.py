@@ -17,7 +17,8 @@ import shutil
 from collections.abc import Callable, Collection
 from pathlib import Path
 
-from dpconfig.adapters import sync_exec, sync_scan
+from dpconfig.adapters import hid_find, sync_exec, sync_scan
+from dpconfig.adapters.hid_transport import Pacing
 from dpconfig.adapters.progress_report import ProgressCallback
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.sync_plan import SyncPlan, respell_path, without_alias_deletes
@@ -46,13 +47,23 @@ def _apply_hid(hid_path: bytes, plan: SyncPlan, progress: ProgressCallback | Non
     return None
 
 
-def apply_sync(plan: SyncPlan, this_duckypad: DuckyPadDevice, progress: ProgressCallback | None = None) -> None:
+def apply_sync(
+    plan: SyncPlan,
+    this_duckypad: DuckyPadDevice,
+    progress: ProgressCallback | None = None,
+    *,
+    pacing: Pacing = hid_find.FIND_PACING,
+) -> None:
     """Run ``plan``: HID file commands for a HID-connected duckyPad, else a direct file copy.
 
     ``DeviceError`` for a HID sync with no connected duckyPad, also for an empty plan (B93, fixed).
+    An empty plan sends nothing. Else the duckyPad is found again first, because its path may
+    have changed since Connect (B154, ``hid_find``); ``this_duckypad`` is only read.
     """
     if this_duckypad.connection_type == this_duckypad.hidmsg:
-        _apply_hid(connected_info(this_duckypad)['hid_path'], plan, progress)
+        connected = connected_info(this_duckypad)
+        if plan.ops:
+            _apply_hid(hid_find.find_connected_path(connected, plan.device_root, progress, pacing), plan, progress)
     else:
         sync_exec.apply_ops_msc(plan.ops, progress)
 

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from dpconfig.adapters import sync_exec, sync_scan
+from dpconfig.adapters import hid_find, sync_exec, sync_scan
 from dpconfig.domain import device_model
 from dpconfig.service_layer import file_sync, profile_delete_confirm
 from dpconfig.service_layer.profile_delete_confirm import ProfileChanges, confirm_delete_text, profile_changes
@@ -207,6 +207,7 @@ def test_apply_sync_hid_sends_the_plan_ops(tmp_path: Path, monkeypatch: pytest.M
     device, model = _trees(tmp_path, {'profile_B/key1.txt': KEY}, {'profile_A/key1.txt': KEY})
     calls: list[tuple[object, ...]] = []
     monkeypatch.setattr(sync_exec, 'apply_ops_hid', lambda *args: calls.append(args))
+    monkeypatch.setattr(hid_find, 'find_connected_path', lambda connected, *args: connected['hid_path'])
     plan = file_sync.plan_sync(device, model)
     progress = [].append
     file_sync.apply_sync(plan, _dp('hidmsg'), progress)

@@ -7,6 +7,7 @@ The real ``save_flow.save_click`` runs over the port fakes, the 2020 over the fi
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 
 import hid
@@ -18,6 +19,7 @@ from save_fakes import RecordingGui, SaveRun, make_save_run
 from sync.abort_cases import INFO, read_tree, write_tree
 
 from dpconfig.adapters import profile_store, shared, sync_exec
+from dpconfig.adapters.hid_transport import Pacing
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.domain_errors import DeviceBackupError
 from dpconfig.domain.file_op import FileAction
@@ -33,6 +35,7 @@ WITHOUT_KEY = {INFO: b'1 A\n', 'profile_A/config.txt': b'z1 a\n', 'profile_A/key
 WITH_KEY = {**WITHOUT_KEY, **NEW_KEY, 'profile_A/config.txt': b'z1 a\nz3 c\n'}
 ON_CARD = {**WITHOUT_KEY, **ORPHANS}
 OPEN_WRITE = 14
+NO_WAIT = Pacing(busy_timeout_s=0)
 
 
 @dataclass(frozen=True)
@@ -70,7 +73,7 @@ def _run(root: Path, connection: str, trees: list[Tree], card: Tree = ON_CARD, *
     target = write_tree(root / 'device', card)
     device = DuckyPadDevice()
     device.connection_type = getattr(device, connection)
-    device.info_dict = {'hid_path': b'dp20'}
+    device.info_dict = SavingFirmware(card).info(b'dp20')
     state = make_session(device=device, root_path=str(target))
     state.skipped_on_load.loaded(profile_store.load_tree(str(target), is_dir_for_dp24=False).report)
     assert state.skipped_on_load.report.protected_paths == card.keys() - WITHOUT_KEY.keys()
@@ -81,7 +84,7 @@ def _run(root: Path, connection: str, trees: list[Tree], card: Tree = ON_CARD, *
         state,
         steps=SaveSteps(save_everything=models.save_everything, backup_dir_name=models.name),
         hid_dump_path=str(target),
-        **{'apply_sync': file_sync.apply_sync, **deps},
+        **{'apply_sync': partial(file_sync.apply_sync, pacing=NO_WAIT), **deps},
     )
 
 
@@ -112,7 +115,8 @@ def hid_bus(monkeypatch: pytest.MonkeyPatch) -> FakeHidBus:
 
 def _hid_run(hid_bus: FakeHidBus, root: Path, trees: list[Tree]) -> tuple[SaveRun, SavingFirmware]:
     fw = SavingFirmware(ON_CARD)
-    hid_bus.firmware[b'dp20'] = fw
+    hid_bus.interfaces.clear()
+    hid_bus.add_device(b'dp20', fw)
     hid_bus.transcript.clear()
     return _run(root, 'hidmsg', trees, refresh_hid_mirror=_refresh), fw
 
@@ -208,7 +212,7 @@ def test_question_about_a_file_that_this_save_cannot_copy(hid_bus: FakeHidBus, t
     old = {'profile_A/key3-release.dsb': b'old' * 30}
     with_release = {**WITH_KEY, 'profile_A/key3-release.dsb': b'new' * 30}
     fw = RefusingFirmware({**WITHOUT_KEY, **old})
-    hid_bus.firmware[b'dp20'] = fw
+    hid_bus.add_device(b'dp20', fw)
     run = _run(tmp_path, 'hidmsg', [with_release, WITH_KEY], {**WITHOUT_KEY, **old}, refresh_hid_mirror=_refresh)
     gui = run.ports.status
     assert isinstance(gui, YesGui)

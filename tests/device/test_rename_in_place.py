@@ -166,7 +166,8 @@ def test_hid_sync_does_not_send_a_delete_of_the_kept_folder(hid_bus: FakeHidBus,
     mirror, backup = write_tree(tmp_path / 'mirror', ONE_FOLDER), write_tree(tmp_path / 'backup', KEPT)
     rmdir = DpFileOp(action=FileAction.RMDIR, local_dir='', source_parent=str(mirror), source_path='profile_work')
     device = DuckyPadDevice()
-    device.connection_type, device.info_dict = device.hidmsg, {'hid_path': b'dp20'}
+    device.connection_type, device.info_dict = device.hidmsg, fw.info(b'dp20')
+    hid_bus.add_interface(b'dp20')
     file_sync.apply_sync(SyncPlan(device_root=str(mirror), model_root=str(backup), ops=(rmdir,)), device)
     assert fw.sd.files['profile_work/key1.txt'] == b'STRING a'
 

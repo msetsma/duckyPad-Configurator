@@ -220,6 +220,11 @@ class FakeFirmware:
     def _info(self, packet: Sequence[int]) -> list[int]:
         return _pad([REPLY_BYTE0, 0, STATUS_OK, *self.fw, self.model, *self.serial.to_bytes(4, 'big')])
 
+    def info(self, path: bytes) -> dict[str, object]:
+        """The info record Connect keeps for this duckyPad at ``path``."""
+        version = '.'.join(str(number) for number in self.fw)
+        return {'hid_path': path, 'serial': f'{self.serial:08X}', 'dp_model': self.model, 'fw_version': version}
+
     def _open_read(self, packet: Sequence[int]) -> list[int]:
         path = self.sd.norm(_cstr(packet, 3))
         self._reading = self.sd.files.get(path)
