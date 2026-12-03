@@ -8,12 +8,13 @@ Paths are under `src/`. Firmware is not in this repo. Device-side semantics were
 
 | File | Role |
 |---|---|
-| `dpconfig/adapters/hid_common.py` | (in `dpconfig/adapters/` since step L3) Enumeration (`get_duckypad_path`), info query (opcode 0, `_query_info` through `hid_transport.exchange`), `scan_duckypads`, `make_dp_info_dict`, `get_empty_pc_to_duckypad_buf`, `hid_txrx`, RTC sync (`duckypad_sync_rtc`, opcode `0x1A`), the 64-byte buffer sizes `PC_TO_DUCKYPAD_HID_BUF_SIZE` / `DUCKYPAD_TO_PC_HID_BUF_SIZE` and the `HID_RESPONSE_*` status codes. At `e8d5d58` it also held `dp_type` (`hid_common.py:113-132`), which step L1a moved to `device_model` |
+| `dpconfig/adapters/hid_common.py` | (in `dpconfig/adapters/` since step L3) Enumeration (`get_duckypad_path`), info query (opcode 0, `query_info` through `hid_transport.exchange`), `scan_duckypads`, `make_dp_info_dict`, `get_empty_pc_to_duckypad_buf`, `hid_txrx`, RTC sync (`duckypad_sync_rtc`, opcode `0x1A`), the 64-byte buffer sizes `PC_TO_DUCKYPAD_HID_BUF_SIZE` / `DUCKYPAD_TO_PC_HID_BUF_SIZE` and the `HID_RESPONSE_*` status codes. At `e8d5d58` it also held `dp_type` (`hid_common.py:113-132`), which step L1a moved to `device_model` |
 | `dpconfig/domain/device_model.py` | (step L1a; in `dpconfig/domain/` since step L2) `DuckyPadDevice` (was `hid_common.dp_type`; its `str()` still starts `dp_type(`), `DP_MODEL_OG_DUCKYPAD` (20) and `DP_MODEL_DUCKYPAD_PRO` (24); hid-free |
 | `dpconfig/adapters/hid_transport.py` | (step 5; in `dpconfig/adapters/` since step L3) One frame builder (`make_frame`, `text_payload`), `exchange` (write + read with a 5 s timeout), `request` (BUSY retry + status check); raises `domain_errors.DeviceError` subclasses. Since step L1b also the `HID_COMMAND_*` opcodes and `HID_READ_FILE_PATH_SIZE_MAX = 55` (at `e8d5d58` in `shared.py:122-137`) |
 | `dpconfig/adapters/hid_op.py` | (in `dpconfig/adapters/` since step L3) SW reset / MSC reboot, drive find and eject, HID file write/delete/mkdir/rmdir (`do_hid_fileop`, through `hid_transport.request`) |
+| `dpconfig/adapters/hid_find.py` | (B154) Finds the 2020 of the last Connect again before a HID sync (§7) |
 | `dpconfig/domain/file_op.py` | (step L1b; in `dpconfig/domain/` since step L2) `DpFileOp`, one sync step (was `shared.dp_file_op`; its `str()` still starts `dp_file_op(`) |
-| `dpconfig/domain/domain_errors.py` | `DeviceError` and its subclasses `DeviceTimeoutError`, `DeviceBusyError`, `DeviceReplyError`; `SyncDeleteError` (B56); `EjectTimeoutError` (step 8.4, not a `DeviceError`) |
+| `dpconfig/domain/domain_errors.py` | `DeviceError` and its subclasses `DeviceTimeoutError`, `DeviceBusyError`, `DeviceReplyError`, `DeviceUnreachableError`, `DeviceChangedError` (B154); `SyncDeleteError` (B56); `EjectTimeoutError` (step 8.4, not a `DeviceError`) |
 | `dpconfig/domain/sync_plan.py` | Builds the op list (pure planner; was `my_compare.py` before S3; since step L1d `plan_sync_ops` reads no file and plans from a `TreeScan`; in `dpconfig/domain/` since step L2) and holds the frozen `SyncPlan` record (moved from `file_sync` in step L2) |
 | `dpconfig/adapters/sync_scan.py` | (step L1d; in `dpconfig/adapters/` since step L3) Reads the two trees for the planner: `compare_dir`, MD5 `is_file_different`, `scan_trees`; `get_file_sync_ops` = scan, then `sync_plan.plan_sync_ops` |
 | `dpconfig/adapters/sync_exec.py` | (in `dpconfig/adapters/` since step L3) Executors: `apply_ops_msc` (file copy and deletes through `_delete_planned`) and `apply_ops_hid` (HID ops); both report progress per op (`apply_ops_msc` since step 8.6) |
@@ -50,7 +51,7 @@ Which transport is used for what:
 
 On macOS/Linux every interface with a matching VID/PID is returned (may include keyboard/mouse interfaces that cannot be opened without permissions). Paths are de-duplicated with a set.
 
-`get_all_dp_info()` calls `_query_info` per path: it opens the path, sends a 64-byte buffer that is all zero except `buf[0]=5` (so opcode 0) through `hid_transport.exchange`, and closes the handle in `finally`. `exchange` reads with the 5 s timeout and raises `DeviceTimeoutError` when the reply is 2 bytes or shorter (no status byte). A reply with `result[2] != 0` is skipped silently.
+`get_all_dp_info()` calls `query_info` per path: it opens the path, sends a 64-byte buffer that is all zero except `buf[0]=5` (so opcode 0) through `hid_transport.exchange`, and closes the handle in `finally`. `exchange` reads with the 5 s timeout and raises `DeviceTimeoutError` when the reply is 2 bytes or shorter (no status byte). A reply with `result[2] != 0` is skipped silently.
 
 Info reply, decoded by `make_dp_info_dict`:
 
@@ -117,7 +118,7 @@ The opcodes in use are 0 (info), 11, 14-20, 26 (`0x1A`), 32 and 33. The named on
 
 | Opcode | Name | Request (after `buf[0]=5`) | Response handling | Caller |
 |---|---|---|---|---|
-| 0 | Get info (implicit) | all zero | §2; read with a timeout since step 5 | `hid_common._query_info` |
+| 0 | Get info (implicit) | all zero | §2; read with a timeout since step 5 | `hid_common.query_info` |
 | 11 | `HID_COMMAND_READ_FILE` | `[2]=11` | `[1]` = FatFs `f_read` result (0 = `FR_OK`; any other value raises `DeviceReplyError`, B102), `[2]` = chunk length (0 with `[1]` = 0 is EOF; the firmware sends at most 61), data at `[3:3+len]`. A failed read can still carry the bytes read before the failure, so `[1]` is checked first. Same handler in every 2020 firmware source from 3.0.0 to 3.0.4. BUSY is `[1]` = 0, `[2]` = 2 and zeros, the same report as a chunk of two NUL bytes: such a chunk raises `DeviceBusyError` when more data follows it or when the chunk before it was not full (under 61 bytes); otherwise it is data | `dp20_dumpsd._read_chunk`, `_read_open_file` |
 | 14 | `HID_COMMAND_OPEN_FILE_FOR_WRITING` | `[2]=14`, `[3..]` path | checked (step 5) | `hid_op.hid_write_file` |
 | 15 | `HID_COMMAND_WRITE_FILE` | `[1]` = len (<= 60), `[2]=15`, `[3..62]` data | checked (step 5) | `hid_op.hid_write_file` |
@@ -238,8 +239,17 @@ Planning happens once, in `file_sync.plan_sync`, for every connection type; `fil
 
 `apply_sync` dispatches on `connection_type`:
 
-- `hidmsg` -> `file_sync._apply_hid(info_dict['hid_path'], plan, progress)` -> `sync_exec.apply_ops_hid` (returns 0 without opening the device when the plan is empty) (HID path cached at connect time, not rescanned). `apply_sync` reads the info through `connect_state.connected_info`, so a HID sync with no connected device is a `DeviceError` (B93, fixed).
+- `hidmsg` -> `hid_find.find_connected_path(info, device_root, ...)` (B154, below) -> `file_sync._apply_hid(path, plan, progress)` -> `sync_exec.apply_ops_hid`. An empty plan neither scans nor opens the device. `apply_sync` reads the info through `connect_state.connected_info`, so a HID sync with no connected device is a `DeviceError` (B93, fixed).
 - otherwise (`usbmsc` **and** `local_dir`) -> `sync_exec.apply_ops_msc` (`execute_sync_ops_msc` before S3; plain filesystem). A local folder opened via "no device" is therefore updated in place.
+
+**Finding the 2020 again (B154, `hid_find`; firmware model and fakes, not tested on a device, macOS and Linux still need a check).** The path from Connect can be gone after a replug or a restart, or belong to another duckyPad.
+
+- Each path from `get_duckypad_path` gets the info query, Connect's path first, until one answers with the serial **and** the model that Connect saw. A path that cannot be opened or does not answer does not hide the right one (unlike `scan_duckypads`). The device record is only read, so the path from Connect stays in it and is only a hint.
+- A pass without a match is repeated every 0.5 s for 10 s (`FIND_PACING`; a silent path can add 5 s per pass). That covers a restart and a running macro. Then the first path's error is raised (`DeviceUnreachableError`, `DeviceTimeoutError`, `DeviceBusyError`), or `DeviceUnreachableError` when no duckyPad is the right one.
+- Another firmware version than at Connect is a `DeviceChangedError`: only Connect has the firmware gate, and the card may have been changed with the update.
+- On another path than at Connect, `/profile_info.txt` is read and must equal the mirror's, else `DeviceChangedError`. A placeholder of a stopped Save (B119) or a missing mirror file is not compared.
+- Nothing is written to the card before all of this passed.
+- **Not noticed:** a card that was edited outside the app with the same `profile_info.txt`, or any change of the card while the path stays the same. The second was always so. The first is new only for a new path, where Save failed before. Save then deletes or overwrites by the mirror of Connect, and the `_device_before_save` copy (made from the mirror) does not hold the outside edit. Press Connect after changing the card outside the app.
 
 `file_sync.duckypad_file_sync` (plan + apply with no question) and `file_sync.duckypad_file_sync_hid` (plan + HID apply) are kept, but nothing in `src/` calls them now; the sync tests still do. History: at `e8d5d58` Save called `my_compare.duckypad_file_sync` (`my_compare.py:161-166`), which planned and applied in one call, and the HID branch was `hid_op.duckypad_file_sync_hid` (`hid_op.py:141` at `e8d5d58`); `my_compare` existed until S3, which split it into `sync_plan` and `sync_exec`.
 

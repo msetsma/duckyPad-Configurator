@@ -9,6 +9,7 @@ __all__ = [
     'CompileError',
     'DeviceBackupError',
     'DeviceBusyError',
+    'DeviceChangedError',
     'DeviceError',
     'DeviceReplyError',
     'DeviceTimeoutError',
@@ -84,7 +85,11 @@ class FolderTakenError(DeviceReplyError):
 
 
 class DeviceUnreachableError(DeviceError):
-    """The OS could not open the duckyPad, or read from or write to it: it was unplugged, restarted or has a new path."""
+    """The OS could not open the duckyPad, or read from or write to it: it was unplugged or restarted. Or Save did not find it (B154)."""
+
+
+class DeviceChangedError(DeviceError):
+    """Save found the duckyPad of the last Connect with another firmware or another profile list on its card (B154)."""
 
 
 class NotConnectedError(DeviceError):

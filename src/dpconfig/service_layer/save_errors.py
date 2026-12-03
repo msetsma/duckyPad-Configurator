@@ -9,6 +9,7 @@ own errors say "press Connect" (the ``advice`` of a ``DeviceError``).
 
 from dpconfig.domain.domain_errors import (
     DeviceBusyError,
+    DeviceChangedError,
     DeviceError,
     DeviceReplyError,
     DeviceTimeoutError,
@@ -30,12 +31,12 @@ CONNECT_STEPS = (
     'So first Export the profiles you changed. Then press Connect, remove their old versions, Import yours and Save. '
     'Export leaves out the header ("Edit Headers"): copy its text too if you changed it.'
 )
-_RESTART = 'unplug the duckyPad, plug it into the same USB port, wait until it has started, then press Save again.'
+_RESTART = 'unplug the duckyPad, plug it in again, wait until it has started, then press Save again.'
 _SAVE_AGAIN = 'Press Save again when the cause is fixed.'
 _UNREACHABLE = (
     f'Check the cable, then {_RESTART}\n\n'
-    'If this message comes back, the computer may have given the duckyPad a new address, '
-    f'which only Connect finds. {CONNECT_STEPS}'
+    'If this message comes back, try another cable or USB port. '
+    f'Only Connect can change to another duckyPad. {CONNECT_STEPS}'
 )
 _REFUSED = (
     f'Press Save again. If the same error comes back, {_RESTART}\n\n'
@@ -46,6 +47,7 @@ _ADVICE: tuple[tuple[type[DuckypadError], str], ...] = (
     (DeviceTimeoutError, f'Check the cable, then press Save again. If it still does not answer, {_RESTART}'),
     (DeviceBusyError, f'Wait for the macro to finish, then press Save again. If it stays busy, {_RESTART}'),
     (DeviceUnreachableError, _UNREACHABLE),
+    (DeviceChangedError, f'Only Connect checks the firmware and reads the card again. {CONNECT_STEPS}'),
     (FolderTakenError, 'Give the profile another name, then press Save again. Or move that folder off the SD card.'),
     (DeviceReplyError, _REFUSED),
     (NotConnectedError, f'Only Connect finds it. {CONNECT_STEPS}'),

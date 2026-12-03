@@ -1,0 +1,314 @@
+"""B154: before a HID sync, Save finds the duckyPad of the last Connect again, by its info reply.
+
+``file_sync.apply_sync`` runs against the fake bus and the 2020 firmware model;
+a fake clock replaces the wait for a pad that restarts.
+"""
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import pytest
+from sync.abort_cases import CASES, INFO, read_tree, write_tree
+
+from device.fake_hid import FakeFirmware, FakeHidBus
+from device.test_save_abort import SavingFirmware
+from dpconfig.adapters import stopped_save
+from dpconfig.adapters.hid_transport import Pacing
+from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
+from dpconfig.domain.domain_errors import (
+    DeviceBusyError,
+    DeviceChangedError,
+    DeviceError,
+    DeviceReplyError,
+    DeviceTimeoutError,
+    DeviceUnreachableError,
+)
+from dpconfig.service_layer import file_sync
+from dpconfig.service_layer.save_errors import KEEP_EDITS_TEXT, save_failed_text
+
+
+SERIAL = 0x1A2B3C4D
+OLD, NEW = CASES['edit_two']
+OPEN_READ = 33
+HARMLESS = {0, 11, OPEN_READ}
+
+
+@dataclass  # gate: mutable: a clock that runs
+class FakeClock:
+    """``sleep`` advances the clock and runs the next planned event."""
+
+    now: float = 0.0
+    events: list[Callable[[], object]] = field(default_factory=list)
+    sleeps: list[float] = field(default_factory=list)
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+        self.sleeps.append(seconds)
+        if self.events:
+            self.events.pop(0)()
+
+    def pacing(self) -> Pacing:
+        return Pacing(busy_timeout_s=10, retry_delay_s=0.5, sleep=self.sleep, clock=lambda: self.now)
+
+
+def _pad(
+    files: Mapping[str, bytes] = OLD, *, serial: int = SERIAL, model: int = DP_MODEL_OG_DUCKYPAD
+) -> SavingFirmware:
+    fw = SavingFirmware(files)
+    fw.serial, fw.model, fw.fw = serial, model, (3, 0, 4)
+    return fw
+
+
+def _connected(path: bytes = b'old') -> DuckyPadDevice:
+    device = DuckyPadDevice()
+    device.device_type, device.connection_type = device.dp20, device.hidmsg
+    device.info_dict = {
+        'hid_path': path,
+        'serial': f'{SERIAL:08X}',
+        'dp_model': DP_MODEL_OG_DUCKYPAD,
+        'fw_version': '3.0.4',
+    }
+    return device
+
+
+@dataclass(frozen=True)
+class Saving:
+    """A mirror of ``OLD`` and a backup of ``NEW``."""
+
+    root: Path
+    device: DuckyPadDevice = field(default_factory=_connected)
+    clock: FakeClock = field(default_factory=FakeClock)
+    texts: list[str] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        write_tree(self.mirror, OLD)
+        write_tree(self.root / 'backup', NEW)
+
+    @property
+    def mirror(self) -> Path:
+        return self.root / 'mirror'
+
+    def run(self) -> None:
+        plan = file_sync.plan_sync(str(self.mirror), str(self.root / 'backup'))
+        file_sync.apply_sync(plan, self.device, self.texts.append, pacing=self.clock.pacing())
+
+    def fails(self, kind: type[DeviceError], bus: FakeHidBus) -> str:
+        """The error's Save dialog; nothing was written to any pad, and the mirror is as it was."""
+        before = read_tree(self.mirror)
+        with pytest.raises(DeviceError) as caught:
+            self.run()
+        assert type(caught.value) is kind
+        assert _opcodes(bus) <= HARMLESS
+        assert read_tree(self.mirror) == before
+        text = save_failed_text(caught.value)
+        assert KEEP_EDITS_TEXT in text
+        assert 'press Connect and try again' not in text
+        return text
+
+
+def _opcodes(bus: FakeHidBus) -> set[int]:
+    return {bytes.fromhex(packet)[2] for packet in bus.writes()}
+
+
+@pytest.fixture
+def saving(tmp_path: Path) -> Saving:
+    return Saving(tmp_path)
+
+
+def test_same_path_syncs_without_reading_the_card(hid_bus: FakeHidBus, saving: Saving) -> None:
+    fw = hid_bus.add_device(b'old', _pad())
+    saving.run()
+    assert fw.sd.files == NEW
+    assert OPEN_READ not in _opcodes(hid_bus)
+    assert saving.clock.sleeps == []
+
+
+def test_pad_with_a_new_path_is_found_and_the_record_stays(hid_bus: FakeHidBus, saving: Saving) -> None:
+    fw = hid_bus.add_device(b'new', _pad())
+    before = dict(saving.device.info_dict or {})
+    saving.run()
+    assert fw.sd.files == NEW
+    assert dict(saving.device.info_dict or {}) == before
+
+
+def test_another_pad_on_the_old_path_is_not_written(hid_bus: FakeHidBus, saving: Saving) -> None:
+    """Before the fix it was: the OS may give the freed path to any pad."""
+    other = hid_bus.add_device(b'old', _pad(serial=7))
+    mine = hid_bus.add_device(b'new', _pad())
+    saving.run()
+    assert (other.sd.files, mine.sd.files) == (dict(OLD), NEW)
+
+
+@pytest.mark.parametrize('other', [_pad(serial=7), _pad(model=DP_MODEL_DUCKYPAD_PRO)], ids=['serial', 'model'])
+def test_only_another_pad_is_an_error(hid_bus: FakeHidBus, saving: Saving, other: SavingFirmware) -> None:
+    hid_bus.add_device(b'old', other)
+    text = saving.fails(DeviceUnreachableError, hid_bus)
+    assert '1A2B3C4D' in text
+    assert 'Nothing was written' in text
+
+
+def test_no_pad_waits_a_bounded_time(hid_bus: FakeHidBus, saving: Saving) -> None:
+    saving.fails(DeviceUnreachableError, hid_bus)
+    assert saving.clock.now == 10
+    assert len(saving.texts) == 1
+
+
+def test_pad_that_restarts_is_waited_for(hid_bus: FakeHidBus, saving: Saving) -> None:
+    fw = _pad()
+    saving.clock.events += [lambda: None, lambda: hid_bus.add_device(b'new', fw)]
+    saving.run()
+    assert fw.sd.files == NEW
+    assert saving.clock.now == 1
+
+
+def test_path_that_cannot_be_opened_does_not_hide_the_pad(hid_bus: FakeHidBus, saving: Saving) -> None:
+    hid_bus.add_interface(b'a-locked-one')
+    fw = hid_bus.add_device(b'new', _pad())
+    saving.run()
+    assert fw.sd.files == NEW
+
+
+def test_pad_that_cannot_be_opened(hid_bus: FakeHidBus, saving: Saving) -> None:
+    hid_bus.add_interface(b'old')
+    assert 'open failed' in saving.fails(DeviceUnreachableError, hid_bus)
+
+
+def test_failed_enumeration(hid_bus: FakeHidBus, saving: Saving) -> None:
+    hid_bus.enumerate_error = OSError('no bus')
+    assert 'no bus' in saving.fails(DeviceUnreachableError, hid_bus)
+
+
+def test_silent_pad_is_a_timeout(hid_bus: FakeHidBus, saving: Saving) -> None:
+    fw = _pad()
+    hid_bus.add_device(b'old', fw)
+    fw.budget = 0
+    saving.fails(DeviceTimeoutError, hid_bus)
+
+
+def test_short_info_reply_is_no_match(hid_bus: FakeHidBus, saving: Saving) -> None:
+    fw = hid_bus.add_device(b'old', _pad())
+    fw.reply_length[0] = 5
+    saving.fails(DeviceUnreachableError, hid_bus)
+
+
+def test_busy_pad_is_waited_for(hid_bus: FakeHidBus, saving: Saving) -> None:
+    """A macro may run after a restart; the sync itself waits as long for it."""
+    fw = hid_bus.add_device(b'old', _pad())
+    fw.busy_replies[0] = 3
+    saving.run()
+    assert fw.sd.files == NEW
+
+
+def test_pad_that_stays_busy(hid_bus: FakeHidBus, saving: Saving) -> None:
+    fw = hid_bus.add_device(b'old', _pad())
+    fw.busy_replies[0] = 1000
+    saving.fails(DeviceBusyError, hid_bus)
+
+
+@pytest.mark.parametrize('path', [b'old', b'new'])
+def test_other_firmware_is_refused(hid_bus: FakeHidBus, saving: Saving, path: bytes) -> None:
+    fw = hid_bus.add_device(path, _pad())
+    fw.fw = (3, 0, 5)
+    text = saving.fails(DeviceChangedError, hid_bus)
+    assert '3.0.4' in text
+    assert '3.0.5' in text
+    assert text.index('Export the profiles') < text.index('press Connect')
+    assert saving.clock.sleeps == []
+
+
+def test_other_profile_list_after_a_new_path_is_refused(hid_bus: FakeHidBus, saving: Saving) -> None:
+    """The card was swapped or edited; before the fix a Save to a new path always failed."""
+    hid_bus.add_device(b'new', _pad({**OLD, INFO: b'1 One\n2 Mine\n'}))
+    saving.fails(DeviceChangedError, hid_bus)
+
+
+@pytest.mark.parametrize('status', [2, 4, 1], ids=['busy', 'no_file', 'card_error'])
+def test_profile_list_that_cannot_be_read_is_refused(hid_bus: FakeHidBus, saving: Saving, status: int) -> None:
+    fw = hid_bus.add_device(b'new', _pad())
+    fw.status_override[OPEN_READ] = status
+    text = saving.fails(DeviceBusyError if status == 2 else DeviceReplyError, hid_bus)
+    assert 'No profiles were loaded' not in text
+
+
+class UnpluggedAtOpen(SavingFirmware):
+    """The cable is pulled when the card is read."""
+
+    def handle(self, packet: Sequence[int]) -> list[int] | None:
+        if packet[2] == OPEN_READ:
+            raise OSError('read error')
+        return super().handle(packet)
+
+
+def test_pad_unplugged_while_its_profile_list_is_read(hid_bus: FakeHidBus, saving: Saving) -> None:
+    fw = UnpluggedAtOpen(OLD)
+    fw.serial, fw.model, fw.fw = SERIAL, DP_MODEL_OG_DUCKYPAD, (3, 0, 4)
+    hid_bus.add_device(b'new', fw)
+    saving.fails(DeviceUnreachableError, hid_bus)
+
+
+def test_stopped_save_is_finished_on_a_new_path(hid_bus: FakeHidBus, tmp_path: Path) -> None:
+    """Stop at every request, replug on another path, save again (B119): the card check must not refuse that."""
+    old, new = CASES['rename_and_edit']
+    for budget in range(1, 200):
+        for is_last_run in (False, True):
+            root = tmp_path / f'{budget}_{is_last_run}'
+            saving = Saving(root)
+            write_tree(root / 'backup', new)
+            for path in read_tree(root / 'backup').keys() - new.keys():
+                (root / 'backup' / path).unlink()
+            fw = _pad(old)
+            hid_bus.interfaces.clear()
+            hid_bus.firmware.clear()
+            hid_bus.add_device(b'old', fw)
+            fw.budget, fw.is_last_run = budget, is_last_run
+            try:
+                saving.run()
+            except DeviceError:
+                hid_bus.interfaces.clear()
+                hid_bus.firmware.clear()
+                hid_bus.add_device(b'new', fw)
+                fw.restart()
+                saving.run()
+                assert fw.sd.files == new
+            else:
+                assert budget > 20
+                return
+    pytest.fail('the Save never finished')
+
+
+@pytest.mark.parametrize('is_missing', [True, False], ids=['missing', 'placeholder'])
+def test_mirror_without_a_known_profile_list_is_not_compared(
+    hid_bus: FakeHidBus, saving: Saving, is_missing: bool
+) -> None:
+    info = saving.mirror / INFO
+    if is_missing:
+        info.unlink()
+    else:
+        stopped_save.mark_unknown(info)
+    fw = hid_bus.add_device(b'new', _pad({**OLD, INFO: b'1 One\n'}))
+    saving.run()
+    assert fw.sd.files == NEW
+
+
+def test_empty_plan_neither_scans_nor_waits(monkeypatch: pytest.MonkeyPatch, saving: Saving) -> None:
+    def no_scan() -> Any:
+        raise AssertionError('an empty plan must not scan')
+
+    monkeypatch.setattr('hid.enumerate', no_scan)
+    plan = file_sync.plan_sync(str(saving.mirror), str(saving.mirror))
+    assert plan.ops == ()
+    file_sync.apply_sync(plan, saving.device, pacing=saving.clock.pacing())
+
+
+def test_duplicate_interfaces_use_the_connect_path(
+    hid_bus: FakeHidBus, saving: Saving, platform: Callable[[str], None]
+) -> None:
+    """macOS and Linux do not filter by usage: one pad may show up twice."""
+    platform('linux')
+    twin = hid_bus.add_device(b'a-first', FakeFirmware(model=DP_MODEL_OG_DUCKYPAD, fw=(3, 0, 4)))
+    fw = hid_bus.add_device(b'old', _pad(), usage=6)
+    saving.run()
+    assert fw.sd.files == NEW
+    assert twin.sd.files == {}
