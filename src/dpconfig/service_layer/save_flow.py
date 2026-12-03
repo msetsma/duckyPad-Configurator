@@ -16,7 +16,8 @@ ask before it keeps old key files of a reassigned key (re-plan on Yes), copy
 the device's tree to app data, apply the sync, release the skipped files it
 wrote over, eject and reboot (MSC) or reboot and refresh the HID mirror
 (2020), show "Done!". B9: a ``DeviceError`` stops Save with no reboot; B56: so does
-a ``SyncDeleteError``. Step 8.4: an ``EjectTimeoutError`` ends it with a warning, no reboot and no "Done!".
+a ``SyncDeleteError``. Step 8.4: an ``EjectTimeoutError`` ends it with a warning, no reboot and no "Done!"
+(B76: after an ``EjectUnconfirmedError`` the edits also count as unsaved).
 B152: every other error that stops the sync says how to keep the edits and finish the Save (``save_errors``).
 """
 
@@ -34,6 +35,7 @@ from dpconfig.domain.domain_errors import (
     DeviceError,
     DuckypadError,
     EjectTimeoutError,
+    EjectUnconfirmedError,
     MirrorUpdateError,
     ProfileImportError,
     SaveError,
@@ -423,7 +425,8 @@ def save_click(state: Session, ports: SavePorts, steps: SaveSteps = DEFAULT_STEP
     try:
         _sync_to_target(state, ports, this_backup_path)
     except EjectTimeoutError as e:
-        state.mark_saved()  # every file was written
+        if not isinstance(e, EjectUnconfirmedError):  # B76: the edits stay unsaved, so Connect asks first
+            state.mark_saved()  # every file was written
         ports.status.set(EJECT_TIMEOUT_STATUS)
         ports.dialogs.showwarning(EJECT_TIMEOUT_TITLE, str(e))
     except (DeviceError, MirrorUpdateError, SyncDeleteError) as e:

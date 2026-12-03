@@ -129,7 +129,7 @@ As built (8.4):
 - `offload` is Tk-free, so it cannot import a Tk module. `MscWait`, `MSC_POLL_S`, `msc_disk_label` and `msc_drive_path` moved from `ui_dialogs` to the new Tk-free `service_layer/drive_wait.py`. The wait now reads the clock before each lookup: the lookup pumps Tk, and time lost there (a dialog, a title-bar drag) must still lead to one more lookup.
 - **Eject timeout (decision 3).** `hid_op._run_eject` starts the unmount command with `Popen` and waits `EJECT_TIMEOUT_S` (30 s). After that `eject_drive` raises `EjectTimeoutError` and leaves the command running. `subprocess.run` is not used: on a timeout it kills the command, which could cut a flush short, and then waits without a limit for a command that may be stuck in the kernel. The error text goes to a temporary file, so the running command has no pipe that could break.
 - `EjectTimeoutError` is a `DuckypadError` but not a `DeviceError`, because the files are already copied. `save_flow.save_click` sets the status "Saved, but not ejected" and shows a warning titled "Do not unplug yet". There is no reboot and no "Done!". A non-zero exit is still only logged, and the reboot follows.
-- Windows has no eject command. Its 1 s wait (B76) now runs on the worker.
+- Windows has no eject command. Its 1 s wait (B76) now runs on the worker. (Since the B76 fix it has a real eject, `win_volume`, with the same 30 s limit.)
 
 As built (8.5):
 
@@ -189,6 +189,8 @@ As built (8.6). Only status texts and the pointer change, never what is written:
 - An app that ends during the cache write can leave a `dpds_stdlib*.tmp` file in `dpds_libs/`. No code reads or deletes it.
 - A built-in stdlib copy that a version before 8.5 wrote keeps its time stamp. The download comes once that copy is 12 h old, as before (B111).
 - **After an eject timeout** the unmount command runs on, and the app does not watch it. Nothing stops a later Save or Connect from rebooting the duckyPad while it still flushes; the warning asks the user not to press them yet.
+  - On Windows (B76) no guard is needed. Connect does not reboot a duckyPad whose drive is still listed, and a later Save reboots it only after its own flush of the same volume ended. The left-behind thread starts no lock or dismount any more. When its hung call returns, it may allocate a few objects off the Tk thread while the cyclic collector is on.
+  - On macOS and Linux a guard was left out. It would need the running command's state in the adapter, the session and both flows' ports, and a command that hangs forever would need a way around it, or the user is locked out.
 - **The watch cursor does not cover every widget.** Text boxes, entries and links set their own cursor and keep it. Dialogs show their own.
 - **The device backup shows no progress per file.** The status text stays at "Backing up current profiles..." until the sync starts.
 - **Input made during a freeze is dropped**, typed text included, and so is input queued behind the operation's click. The user must repeat it. Text already in a box is kept.
