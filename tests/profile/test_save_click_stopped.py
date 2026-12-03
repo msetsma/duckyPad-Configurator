@@ -5,7 +5,7 @@ The first Save writes a key 3 over it and stops; then the user removes key 3 aga
 The real ``save_flow.save_click`` runs over the port fakes, the 2020 over the firmware model.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -53,6 +53,18 @@ class Models:
         return self.names[-1]
 
 
+@dataclass(frozen=True)
+class YesGui(RecordingGui):
+    """Answers Yes to every question and keeps its text."""
+
+    questions: list[str] = field(default_factory=list)
+
+    def askyesno_warning(self, title: str, message: str) -> bool:
+        del title
+        self.questions.append(message)
+        return True
+
+
 def _run(root: Path, connection: str, trees: list[Tree], card: Tree = ON_CARD, **deps: object) -> SaveRun:
     """Saves of ``trees`` to ``root/device`` (the mirror of a 2020), loaded from ``card``."""
     target = write_tree(root / 'device', card)
@@ -61,11 +73,11 @@ def _run(root: Path, connection: str, trees: list[Tree], card: Tree = ON_CARD, *
     device.info_dict = {'hid_path': b'dp20'}
     state = make_session(device=device, root_path=str(target))
     state.skipped_on_load.loaded(profile_store.load_tree(str(target), is_dir_for_dp24=False).report)
-    assert state.skipped_on_load.report.protected_paths == frozenset(ORPHANS)
+    assert state.skipped_on_load.report.protected_paths == card.keys() - WITHOUT_KEY.keys()
     models = Models(trees)
     return make_save_run(
         root,
-        RecordingGui(),
+        YesGui(),
         state,
         steps=SaveSteps(save_everything=models.save_everything, backup_dir_name=models.name),
         hid_dump_path=str(target),
@@ -178,6 +190,40 @@ def test_old_key_survives_a_busy_or_failing_open(hid_bus: FakeHidBus, tmp_path: 
     assert _calls(run)[-1] == 'status:Done!'
     assert {path: fw.sd.files[path] for path in ORPHANS} == ORPHANS
     assert run.state.skipped_on_load.report.protected_paths == frozenset(ORPHANS)
+
+
+class RefusingFirmware(SavingFirmware):
+    """Answers ERROR to an open for writing of the file named ``refused``."""
+
+    refused = b''
+
+    def handle(self, packet: Sequence[int]) -> list[int] | None:
+        is_refused = packet[2] == OPEN_WRITE and bool(self.refused) and self.refused in bytes(packet)
+        self.status_override = {OPEN_WRITE: 1} if is_refused else {}
+        return super().handle(packet)
+
+
+def test_question_about_a_file_that_this_save_cannot_copy(hid_bus: FakeHidBus, tmp_path: Path) -> None:
+    """The refused open left a placeholder in the mirror: only the stopped Save's copy holds the old release macro."""
+    old = {'profile_A/key3-release.dsb': b'old' * 30}
+    with_release = {**WITH_KEY, 'profile_A/key3-release.dsb': b'new' * 30}
+    fw = RefusingFirmware({**WITHOUT_KEY, **old})
+    hid_bus.firmware[b'dp20'] = fw
+    run = _run(tmp_path, 'hidmsg', [with_release, WITH_KEY], {**WITHOUT_KEY, **old}, refresh_hid_mirror=_refresh)
+    gui = run.ports.status
+    assert isinstance(gui, YesGui)
+    fw.refused = b'key3-release.dsb'
+    run.save_click()
+    fw.refused = b''
+    assert not gui.questions
+    run.save_click()
+    assert _calls(run)[-1] == 'status:Done!'
+    assert dict(fw.sd.files) == WITH_KEY
+    (question,) = gui.questions
+    assert 'this Save makes first: profile_A/key3-release.dsb. An earlier Save stopped' in question
+    backups = tmp_path / 'backups'
+    assert old.items() <= read_tree(backups / 'b0_device_before_save').items()
+    assert not old.keys() & read_tree(backups / 'b1_device_before_save').keys()
 
 
 def _apply_until(plan: SyncPlan, stop: tuple[int, int | None]) -> None:

@@ -6,11 +6,12 @@ delete from the protected set, and a new ``file_sync.plan_sync`` then deletes
 them and nothing else. Trees are small hand-built folders in ``tmp_path``.
 """
 
+import dataclasses
 from pathlib import Path
 
 import pytest
 
-from dpconfig.adapters import sync_exec
+from dpconfig.adapters import stopped_save, sync_exec
 from dpconfig.service_layer import file_sync, stale_key_files
 from dpconfig.service_layer.stale_key_files import StaleKeyFile, find_stale, release, stale_question_text
 
@@ -152,6 +153,38 @@ def test_question_text_names_the_folder_and_cuts_the_list() -> None:
     text = stale_question_text(stale, 'folder', limit=2)
     assert '- Profile A, key 1: old macro (key1.dsb)\n- Profile A, key 2: old macro (key2.dsb)\n...and 3 more' in text
     assert 'delete them from the folder. They are in the copy of the folder' in text
+
+
+def test_question_text_when_a_stopped_save_left_no_content_to_copy() -> None:
+    """B148: placeholders are in no copy, so the text names the older one."""
+    unknown = [dataclasses.replace(item, is_unknown=True) for item in RELEASE_3]
+    text = stale_question_text(unknown)
+    assert text.partition('Yes: ')[2] == (
+        'delete them from the duckyPad.\n'
+        'Not in the copy of the duckyPad this Save makes first: '
+        'profile_A/key3-release.dsb, profile_A/key3-release.txt. An earlier Save stopped while it changed them, '
+        'so only the copy that Save made first can hold their old content: '
+        'a backup folder whose name ends in "_device_before_save".\n'
+        'No: keep them. Save will not ask about these files again until the next load.'
+    )
+
+
+def test_question_text_tells_files_in_the_copy_from_the_others() -> None:
+    text = stale_question_text([dataclasses.replace(RELEASE_3[0], is_unknown=True), RELEASE_3[1]])
+    assert 'this Save makes first: profile_A/key3-release.dsb. An earlier' in text
+    assert 'ends in "_device_before_save". The other files are in the copy this Save makes first.\nNo: ' in text
+    assert 'They are in the copy' not in text
+
+
+def test_question_text_cuts_the_files_without_a_copy() -> None:
+    stale = [StaleKeyFile(f'profile_A/key{n}.dsb', 'A', n, is_release=False, is_unknown=True) for n in range(1, 6)]
+    assert 'first: profile_A/key1.dsb, profile_A/key2.dsb and 3 more. An earlier' in stale_question_text(stale, limit=2)
+
+
+def test_placeholder_of_a_stopped_save_is_unknown(tmp_path: Path) -> None:
+    device, model = _trees(tmp_path, DEVICE, MODEL)
+    stopped_save.mark_unknown(Path(device) / RELEASE_3[0].path)
+    assert find_stale(ORPHANS, device, model) == (dataclasses.replace(RELEASE_3[0], is_unknown=True), RELEASE_3[1])
 
 
 def test_protected_folder_gone_from_the_device_finds_nothing(tmp_path: Path) -> None:

@@ -17,19 +17,26 @@ stopped Save. When the model now has a folder of that name, Save lists it, and
 the firmware runs every ``key<N>.dsb`` it finds in it. So every key file in it
 that the model does not write is stale, also for a key the model does not have.
 
+A file may be only a placeholder in the mirror of a 2020's card (``stopped_save``).
+The copy made before the sync leaves it out, so the question says so (B148).
+
 ``release`` gives the protected set without the stale files, so a new plan
 deletes them and nothing else.
 """
 
+import logging
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from dpconfig.adapters import stopped_save
 from dpconfig.domain.profile_names import same_folder
 from dpconfig.domain.save_scope import KEY_FILE
 
 
 __all__ = ['MAX_LISTED', 'STALE_TITLE', 'StaleKeyFile', 'find_stale', 'release', 'stale_question_text']
+
+_logger = logging.getLogger(__name__)
 
 STALE_TITLE = 'Delete old key files?'
 MAX_LISTED = 12
@@ -42,19 +49,30 @@ _HEADER = (
 )
 _RISK = 'If they stay, the duckyPad may run the old macro when that key is pressed or released.'
 _ANSWERS = (
-    'Yes: delete them from the {target}. They are in the copy of the {target} this Save makes first.\n'
+    'Yes: delete them from the {target}.{copies}\n'
     'No: keep them. Save will not ask about these files again until the next load.'
 )
+_IN_COPY = ' They are in the copy of the {target} this Save makes first.'
+_NOT_IN_COPY = (
+    '\nNot in the copy of the {target} this Save makes first: {files}. An earlier Save stopped while it changed them, '
+    'so only the copy that Save made first can hold their old content: '
+    'a backup folder whose name ends in "_device_before_save".'
+)
+_OTHERS_IN_COPY = ' The other files are in the copy this Save makes first.'
 
 
 @dataclass(frozen=True)
 class StaleKeyFile:
-    """A protected key file on the device that the firmware would run for key ``key_number`` after this Save."""
+    """A protected key file on the device that the firmware would run for key ``key_number`` after this Save.
+
+    ``is_unknown``: the mirror has only a placeholder, so this Save's copy of the device leaves the file out.
+    """
 
     path: str
     profile: str
     key_number: int
     is_release: bool
+    is_unknown: bool = False
 
     @property
     def label(self) -> str:
@@ -93,6 +111,14 @@ def _model_folder(folder: str, protected: Collection[str], device_root: Path, mo
     return model_root / name if is_same else None
 
 
+def _is_unknown(path: Path) -> bool:
+    try:
+        return stopped_save.is_placeholder(path)
+    except OSError as e:
+        _logger.warning('%s cannot be read; the copy before the sync will refuse it: %s', path, e)
+        return False
+
+
 def _as_stale(rel_path: str, protected: Collection[str], device_root: Path, model_root: Path) -> StaleKeyFile | None:
     """``rel_path`` (``profile_X/keyN...``) as a stale file, or None when the model does not revive it."""
     folder, _, name = rel_path.partition('/')
@@ -105,7 +131,13 @@ def _as_stale(rel_path: str, protected: Collection[str], device_root: Path, mode
     key_number = int(match['number'])
     if folder not in protected and not _model_has_key(model_folder, key_number):
         return None
-    return StaleKeyFile(rel_path, _profile_name(folder), key_number, is_release=match['release'] is not None)
+    return StaleKeyFile(
+        rel_path,
+        _profile_name(folder),
+        key_number,
+        is_release=match['release'] is not None,
+        is_unknown=_is_unknown(device_root / rel_path),
+    )
 
 
 def _candidates(protected: Collection[str], device_root: Path, model_root: Path) -> list[str]:
@@ -162,6 +194,18 @@ def _entries(stale: Sequence[StaleKeyFile]) -> list[str]:
     ]
 
 
+def _copies_text(stale: Sequence[StaleKeyFile], target: str, limit: int) -> str:
+    """Which copy of the target holds the files that a Yes deletes."""
+    unknown = [item.path for item in stale if item.is_unknown]
+    if not unknown:
+        return _IN_COPY.format(target=target)
+    files = ', '.join(unknown[:limit])
+    if len(unknown) > limit:
+        files += f' and {len(unknown) - limit} more'
+    others = _OTHERS_IN_COPY if len(unknown) < len(stale) else ''
+    return _NOT_IN_COPY.format(target=target, files=files) + others
+
+
 def stale_question_text(stale: Sequence[StaleKeyFile], target: str = 'duckyPad', limit: int = MAX_LISTED) -> str:
     """The Yes/No question for ``stale`` (``target``: 'duckyPad' or 'folder'), the list cut at ``limit``."""
     entries = _entries(stale)
@@ -169,5 +213,6 @@ def stale_question_text(stale: Sequence[StaleKeyFile], target: str = 'duckyPad',
     hidden = len(entries) - limit
     if hidden > 0:
         shown.append(f'...and {hidden} more')
-    sections = ['\n'.join([_HEADER.format(target=target), *shown]), _RISK, _ANSWERS.format(target=target)]
+    answers = _ANSWERS.format(target=target, copies=_copies_text(stale, target, limit))
+    sections = ['\n'.join([_HEADER.format(target=target), *shown]), _RISK, answers]
     return '\n\n'.join(sections)

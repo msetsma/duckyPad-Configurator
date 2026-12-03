@@ -477,6 +477,8 @@ def _keep_protected(ops: Sequence[DpFileOp], scan: TreeScan) -> list[DpFileOp]:
 def get_remove_sps_ops(fops: Sequence[DpFileOp]) -> list[DpFileOp]:
     """One ``rmf state_dpp.sps`` per distinct (local_dir, device folder) under a ``profile*`` folder.
 
+    Never for a top-level op: a user-picked root may be named ``Profiles`` too.
+
     B14 (fixed in step 5): a copy's folder is its destination on the device,
     so a profile that only gains files also loses its stale state_dpp.sps on MSC
     (it used to target the backup folder).
@@ -484,7 +486,7 @@ def get_remove_sps_ops(fops: Sequence[DpFileOp]) -> list[DpFileOp]:
     sps_delete_ops: set[DpFileOp] = set()
     for item in fops:
         parent = item.device_parent
-        if not PurePath(parent).name.strip().lower().startswith(PROFILE_DIR_PREFIX):
+        if not item.local_dir or not PurePath(parent).name.strip().lower().startswith(PROFILE_DIR_PREFIX):
             continue
         sps_delete_ops.add(_new_op(FileAction.DELETE_FILE, item.local_dir, (parent, STATE_SPS_NAME)))
     return sorted(sps_delete_ops, key=lambda op: (op.local_dir, op.source_parent))
