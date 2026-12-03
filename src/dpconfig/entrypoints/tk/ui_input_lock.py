@@ -103,6 +103,16 @@ def _refuse_close(root: Tk, reason: str) -> None:
     console.info('close ignored: %s', reason)
 
 
+def _close_idle(root: Tk, guard: CloseGuard, ask: Callable[[str, str], bool]) -> None:
+    """Close the window, after the question when there are unsaved changes (B40)."""
+    is_unsaved = True  # also when the check raises: Yes must always close the window
+    try:
+        is_unsaved = guard.has_unsaved_changes()
+    finally:
+        if not is_unsaved or ask(UNSAVED_TITLE, UNSAVED_TEXT):
+            root.destroy()
+
+
 def guard_close(root: Tk, guard: CloseGuard, platform: str = sys.platform) -> None:
     """Handle closing the window, and Quit on macOS.
 
@@ -131,8 +141,7 @@ def guard_close(root: Tk, guard: CloseGuard, platform: str = sys.platform) -> No
         if open_questions:
             _refuse_close(root, 'the close question is open')
         elif not guard.is_busy():
-            if not guard.has_unsaved_changes() or ask(UNSAVED_TITLE, UNSAVED_TEXT):
-                root.destroy()
+            _close_idle(root, guard, ask)
         elif guard.is_job_running():
             ask_to_end()
         else:

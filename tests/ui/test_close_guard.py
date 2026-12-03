@@ -5,7 +5,7 @@ import sys
 import tkinter
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import pytest
 from src_paths import SRC
@@ -93,6 +93,23 @@ def test_b40_close_asks_with_unsaved_changes(
     _close(tk_root)
     assert asked == [(UNSAVED_TITLE, UNSAVED_TEXT)]
     assert closing.calls == calls
+
+
+def test_b40_a_failing_check_asks_and_yes_still_closes(
+    tk_root: tkinter.Tk, closing: Closing, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A colour above 255 in config.txt makes the key redraw raise, also when the close stores a queued edit."""
+    errors: list[object] = []
+    monkeypatch.setattr(tk_root, 'report_callback_exception', lambda *args: errors.append(args[1]))
+
+    def failing_check() -> bool:
+        raise tkinter.TclError('invalid color name')
+
+    guard = replace(closing.guard(lambda title, text: title == UNSAVED_TITLE), has_unsaved_changes=failing_check)
+    ui_input_lock.guard_close(tk_root, guard, platform='win32')
+    _close(tk_root)
+    assert closing.calls == ['destroy']
+    assert [str(error) for error in errors] == ['invalid color name']
 
 
 def test_b40_unsaved_changes_add_no_question_to_a_running_operation(tk_root: tkinter.Tk, closing: Closing) -> None:
