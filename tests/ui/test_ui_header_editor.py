@@ -26,6 +26,7 @@ from dpconfig.entrypoints.tk.ui_header_editor import (
     color_header_button,
     open_header_editor,
 )
+from dpconfig.entrypoints.tk.ui_pending_edits import store_open_header
 from dpconfig.entrypoints.tk.ui_theme import Theme
 from dpconfig.entrypoints.tk.ui_widgets import RIGHT_CLICK_MENU, RIGHT_CLICK_SEQUENCES
 
@@ -312,6 +313,24 @@ def test_fetch_latest_leaves_the_window_usable_and_shows_the_result_later(tk_roo
         ('Info', 'Fetch result: NETWORK_ERROR\n\nSee fetched file?'),
     ]
     assert recorder.opened == [STDLIB_PATH]
+
+
+def test_b40_the_close_check_reads_the_open_window_during_a_fetch(tk_root: tkinter.Tk) -> None:
+    """``ui_pending_edits`` finds the window by its title and its only text box, also while a fetch runs."""
+    settings = dp_global_settings(user_header_line_list=['old'], stdlib_line_list=[])
+    boxes: list[int] = []
+    stored: list[list[str]] = []
+
+    def act(window: tkinter.Toplevel) -> None:
+        _fetch_latest(window).invoke()
+        _set_text(_textbox(window), 'VAR $typed = 1')
+        boxes.append(sum(isinstance(w, tkinter.Text) for w in _descendants(window)))
+        store_open_header(tk_root, settings)
+        stored.append(settings.user_header_line_list)
+
+    _run(tk_root, settings, Recorder(), act)
+    assert boxes == [1]
+    assert stored == [['VAR $typed = 1']]
 
 
 @pytest.mark.parametrize('is_closed_first', [True, False])
