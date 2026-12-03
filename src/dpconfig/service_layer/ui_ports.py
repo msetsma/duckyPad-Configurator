@@ -29,7 +29,7 @@ from dpconfig.domain.duck_objs import dp_global_settings, dp_profile
 from dpconfig.domain.profile_codec import Rgb
 from dpconfig.domain.save_scope import SaveScope
 from dpconfig.domain.sync_plan import SyncPlan
-from dpconfig.service_layer.update_label import LabelColors
+from dpconfig.service_layer.update_label import LabelColors, UpdateLabel
 from dpconfig.service_layer.worker import FileJob
 
 
@@ -248,18 +248,10 @@ class OkCancelDialogs(Protocol):
 
 
 class UpdateLabelView(Protocol):
-    """An update label (Tk: a ``Label``): options, and a click binding."""
+    """An update label the flows show text on; the UI decides how a clickable one looks."""
 
-    def config(self, **options: str) -> object:
-        """Set label options (``text``, ``fg``, ``bg``, ``cursor``)."""
-        ...
-
-    def bind(self, sequence: str, func: Callable[[Any], object]) -> object:
-        """Call ``func`` on ``sequence``."""
-        ...
-
-    def unbind(self, sequence: str) -> None:
-        """Drop the binding of ``sequence``."""
+    def show(self, style: UpdateLabel, on_click: Callable[[], object] | None) -> object:
+        """Show ``style``; a click calls ``on_click``, and does nothing when it is None."""
         ...
 
 
@@ -270,7 +262,7 @@ class FwGatePorts:
     dialogs: OkCancelDialogs
     label: UpdateLabelView
     open_url: Callable[[str], object]
-    app_update_click: Callable[[object], object]
+    app_update_click: Callable[[], object]
     fw_status: Callable[[DeviceInfo], int]
     label_colors: LabelColors
 

@@ -8,14 +8,13 @@ these tests pin them to the text and behaviour at ``3ed70df``.
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
 
 import pytest
 
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from dpconfig.service_layer import fw_gate
 from dpconfig.service_layer.ui_ports import FwGatePorts
-from dpconfig.service_layer.update_label import LabelColors
+from dpconfig.service_layer.update_label import LabelColors, UpdateLabel
 
 
 DP20_PAGE = 'https://dekunukem.github.io/duckyPad/firmware_updates_and_version_history.html'
@@ -24,15 +23,15 @@ PRO_PAGE = 'https://dekunukem.github.io/duckyPad-Pro/doc/fw_update.html'
 
 @dataclass  # gate: mutable: a recording test fake; tests flip fw_status between calls
 class FakeFirmwareGui:
-    """Records dialogs, opened pages, the app-update click and the label's options and bindings."""
+    """Records dialogs, opened pages, the app-update click and what the label showed, with its click."""
 
     answer: bool = True
     fw_status: int = 0
     asked: list[tuple[str, str]] = field(default_factory=list)
     opened: list[str] = field(default_factory=list)
     app_update_clicks: int = 0
-    label_config: dict[str, object] = field(default_factory=dict)
-    bindings: dict[str, object] = field(default_factory=dict)
+    shown: list[UpdateLabel] = field(default_factory=list)
+    clicks: list[Callable[[], object] | None] = field(default_factory=list)
 
     def askokcancel(self, title: str | None = None, message: str | None = None) -> bool:
         self.asked.append((str(title), str(message)))
@@ -41,18 +40,12 @@ class FakeFirmwareGui:
     def open_url(self, url: str) -> None:
         self.opened.append(url)
 
-    def app_update_click(self, event: object) -> None:
-        assert event is None
+    def app_update_click(self) -> None:
         self.app_update_clicks += 1
 
-    def config(self, **options: str) -> None:
-        self.label_config.update(options)
-
-    def bind(self, sequence: str, func: Callable[[Any], object]) -> None:
-        self.bindings[sequence] = func
-
-    def unbind(self, sequence: str) -> None:
-        self.bindings.pop(sequence, None)
+    def show(self, style: UpdateLabel, on_click: Callable[[], object] | None) -> None:
+        self.shown.append(style)
+        self.clicks.append(on_click)
 
 
 def _ports(gui: FakeFirmwareGui) -> FwGatePorts:
@@ -117,9 +110,9 @@ def test_supported_firmware_passes_without_a_dialog() -> None:
     gui = FakeFirmwareGui()
     ports = _ports(gui)
     assert fw_gate.is_dp_fw_valid(ports, _info(DP_MODEL_DUCKYPAD_PRO, '3.9.0')) == 0
-    assert gui.label_config == {}
+    assert gui.shown == []
     assert fw_gate.dpp_is_fw_compatible(ports, _info(DP_MODEL_DUCKYPAD_PRO, '3.9.0')) is True
-    assert gui.label_config['text'] == 'Firmware (3.9.0): Up to date'
+    assert gui.shown[-1].text == 'Firmware (3.9.0): Up to date'
     assert gui.asked == []
 
 
@@ -137,32 +130,28 @@ def test_label_up_to_date() -> None:
     gui = FakeFirmwareGui(fw_status=0)
     ports = _ports(gui)
     assert fw_gate.print_fw_update_label(ports, _info(DP_MODEL_DUCKYPAD_PRO, '3.2.0')) == '3.2.0'
-    assert gui.label_config == {'text': 'Firmware (3.2.0): Up to date', 'fg': 'FG', 'bg': 'DEFAULT', 'cursor': ''}
-    assert gui.bindings == {}
+    assert gui.shown == [UpdateLabel('Firmware (3.2.0): Up to date', 'FG', 'DEFAULT', clickable=False)]
+    assert gui.clicks == [None]
 
 
 def test_label_update_available_is_clickable() -> None:
     gui = FakeFirmwareGui(fw_status=1)
     ports = _ports(gui)
     fw_gate.print_fw_update_label(ports, _info(DP_MODEL_OG_DUCKYPAD, '3.2.0'))
-    assert gui.label_config == {
-        'text': 'Firmware (3.2.0): Update available! Click me!',
-        'fg': 'black',
-        'bg': 'orange',
-        'cursor': 'hand2',
-    }
-    handler = gui.bindings['<Button-1>']
-    assert callable(handler)
-    handler(object())
+    text = 'Firmware (3.2.0): Update available! Click me!'
+    assert gui.shown == [UpdateLabel(text, 'black', 'orange', clickable=True)]
+    handler = gui.clicks[-1]
+    assert handler is not None
+    handler()
     assert gui.opened == [DP20_PAGE]
 
 
-def test_label_unknown_unbinds_and_resets_the_cursor() -> None:
-    """B98 (fixed): going back from "update available" left the hand cursor on a label without a click."""
+def test_label_unknown_drops_the_click() -> None:
+    """B98: the cursor that goes with it is the Tk adapter's, ``test_ui_dashboard.test_update_label_adapter``."""
     gui = FakeFirmwareGui(fw_status=1)
     ports = _ports(gui)
     fw_gate.print_fw_update_label(ports, _info(DP_MODEL_DUCKYPAD_PRO, '3.2.0'))
     gui.fw_status = 2
     fw_gate.print_fw_update_label(ports, _info(DP_MODEL_DUCKYPAD_PRO, '3.2.0'))
-    assert gui.label_config == {'text': 'Firmware: Unknown', 'fg': 'FG', 'bg': 'DEFAULT', 'cursor': ''}
-    assert gui.bindings == {}
+    assert gui.shown[-1] == UpdateLabel('Firmware: Unknown', 'FG', 'DEFAULT', clickable=False)
+    assert gui.clicks[-1] is None

@@ -106,6 +106,7 @@ APP_STATE = AppState(
 WINDOW = ui_app.AppSlot()
 
 open_url_safe = partial(web_links.open_url_safe, show_root_notice=ui_dialogs.show_root_notice)
+app_update_click = partial(web_links.app_update_click, open_url_safe)
 open_mac_linux_instruction = partial(web_links.open_mac_linux_instruction, open_url_safe)
 
 WELCOME_LINES = (
@@ -127,12 +128,6 @@ def prepare_app_data() -> None:
 def ui_reset() -> None:
     """Before a load (Connect's ``ui_reset``): ``key_grid_flow.reset_ui``."""
     key_grid_flow.reset_ui(APP_STATE, key_grid_ports())
-
-
-def app_update_click(event: object) -> None:
-    """The update label's ``<Button-1>``: the latest Configurator release."""
-    del event
-    web_links.app_update_click(open_url_safe)
 
 
 def script_instruction_click(event: object) -> None:
