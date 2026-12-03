@@ -1,0 +1,41 @@
+# Phase 4: the new UI in slices
+
+**Goal:** build the chosen layout over the core process, one slice at a time. Tk stays the default UI and keeps working until [phase 6](06-release-and-tk-retirement.md).
+
+Depends on phase 0 (the layout) and phase 3 (the core process).
+
+## Layout of the code
+
+- The web UI lives in its own top-level folder with its own `package.json`; the Tauri shell lives beside it. Neither is inside `src/dpconfig`.
+- The UI reaches the shell only through one transport module ([README.md](README.md) rule 5). A second implementation of that module is a fake backend for tests and for work in a plain browser.
+- The Rust part only opens the window, shows native file and folder dialogs, starts and stops the core, and passes messages.
+
+## Slices
+
+Each slice is one or more PRs, is usable on its own, and ticks rows of `feature-checklist.md` (phase 0).
+
+| Slice | Content |
+|---|---|
+| 4.1 | App frame, theme (system, light, dark), start of the core, status line, error display, the "busy" overlay |
+| 4.2 | Open a local folder; profile list and key grid, read-only; Pro and 2020 views |
+| 4.3 | Profile edits: new, duplicate, rename, delete, reorder, colours and the profile settings |
+| 4.4 | Key grid edits: select, drag to swap, encoders, expansion channels, orientation |
+| 4.5 | Key settings: name, colour, the per-key options |
+| 4.6 | Script editor: on press and on release, highlighting, the live compiler error line; the user header editor |
+| 4.7 | Import and export, backups folder, the stdlib fetch, update notice, links |
+| 4.8 | Save to a local folder with every question and warning |
+| 4.9 | Connect and Save with a device: device picker, firmware gate, Pro mass-storage mode, 2020 HID path |
+| 4.10 | Close guard, unsaved-changes prompts, window size memory, remaining checklist rows |
+
+Slice 4.9 is the data-loss risk. It ships only after 4.8 has passed its tests, and its first device test uses a spare SD card or a backed-up one.
+
+## Tests
+
+- Component tests for the UI (Vitest), and end-to-end tests in a browser against the fake backend (Playwright).
+- The dialog-order checks stay in the Python tests of phase 3; the UI tests check that each question is shown and answered.
+- A smoke test of the packaged app on each OS in CI: the window opens and shows the main screen (a screenshot check, not only "the process is alive").
+- A manual device checklist for 4.9 on the owner's Pro and 2020.
+
+## Done when
+
+Every row of `feature-checklist.md` is ticked, on Windows at least. The macOS and Linux state comes from [phase 5](05-non-root-and-platforms.md).
