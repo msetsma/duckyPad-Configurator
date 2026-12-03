@@ -185,27 +185,40 @@ def test_add_at_the_profile_limit_asks_nothing() -> None:
     assert (log, dialogs.calls) == ([], [])
 
 
+def test_b40_remove_asks_with_the_profile_name_and_no_changes_nothing() -> None:
+    state = _state()
+    before = list(state.session.profiles)
+    ports, log, view, dialogs = _ports(state, [1], FakeProfileDialogs(yes_no=[False]))
+    profile_list_flow.remove_selected(state, ports)
+    text = 'Remove profile "Media" and all its keys?\n\nThis cannot be undone.'
+    assert dialogs.calls == [('askyesno_warning', ('Remove profile', text), {})]
+    assert state.session.profiles == before
+    assert log == ['selection', 'askyesno_warning']
+    assert view.selected == [1]
+
+
 def test_remove_a_middle_row_selects_the_next() -> None:
     state = _state()
-    ports, log, view, _ = _ports(state, [1])
+    ports, log, view, _ = _ports(state, [1], FakeProfileDialogs(yes_no=[True]))
     profile_list_flow.remove_selected(state, ports)
     assert _names(state) == ['Coding', 'Gaming']
-    assert log == ['selection', 'refresh', 'reselect(1, 2)', 'refresh', 'selection']
+    assert log == ['selection', 'askyesno_warning', 'refresh', 'reselect(1, 2)', 'refresh', 'selection']
     assert view.selected == [1]
 
 
 def test_remove_the_last_row_clears_the_keys() -> None:
     state = _state()
-    ports, log, view, _ = _ports(state, [2])
+    ports, log, view, _ = _ports(state, [2], FakeProfileDialogs(yes_no=[True]))
     profile_list_flow.remove_selected(state, ports)
     assert _names(state) == ['Coding', 'Media']
-    assert log == ['selection', 'refresh', 'reselect(2, 2)', 'refresh', 'selection', 'clear_keys']
+    assert log[:2] == ['selection', 'askyesno_warning']
+    assert log[2:] == ['refresh', 'reselect(2, 2)', 'refresh', 'selection', 'clear_keys']
     assert view.selected == []
 
 
 def test_remove_the_only_profile_clears_the_keys() -> None:
     state = _state(['Only'])
-    ports, log, _, _ = _ports(state, [0])
+    ports, log, _, _ = _ports(state, [0], FakeProfileDialogs(yes_no=[True]))
     profile_list_flow.remove_selected(state, ports)
     assert state.session.profiles == []
     assert log[-1] == 'clear_keys'

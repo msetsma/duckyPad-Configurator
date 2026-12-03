@@ -13,6 +13,7 @@ from profile_support import TREES, make_dp_type, make_setting
 
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DuckyPadDevice
 from dpconfig.service_layer import connect_flow
+from dpconfig.service_layer.model_snapshot import take_snapshot
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import GRID_ERRORS
 
@@ -74,6 +75,7 @@ def test_other_error_on_first_profile_during_connect_restores_the_whole_previous
     settings.user_header_line_list = old_header
     state = make_session(device=device, settings=settings, profiles=old_profiles, root_path='E:/')
     old_report = state.skipped_on_load.report
+    state.saved = old_saved = take_snapshot([], settings)
     gui = SelectFails(error=AttributeError, scan=[PRO_INFO], drive=str(TREES / 'pro_typical'))
     run = make_connect_run(tmp_path, gui, state)
     with pytest.raises(AttributeError, match='no row'):
@@ -88,6 +90,7 @@ def test_other_error_on_first_profile_during_connect_restores_the_whole_previous
     assert state.profiles is old_profiles
     assert state.settings.user_header_line_list is old_header
     assert state.skipped_on_load.report is old_report
+    assert state.saved is old_saved
     assert gui.calls.count('ui_reset') == 3
 
 

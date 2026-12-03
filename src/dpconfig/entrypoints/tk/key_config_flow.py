@@ -12,13 +12,16 @@ the profile index, as before. The flow changes the selected profile's
 ``keylist`` and its ``dp_key`` objects in place (``Session`` is the mutable
 session model, as in ``profile_list_flow``); a picked key colour also becomes
 ``state.last_rgb``, which "Custom Key Color" applies later.
+
+B50 (fixed): on a duckyPad 2020 the name box holds only label line 1. A second
+line typed there is ignored, and a key keeps the line 2 it has.
 """
 
 from typing import cast
 
 from dpconfig.adapters.console_log import console
 from dpconfig.domain.duck_objs import dp_key
-from dpconfig.entrypoints.tk.app_state import AppState, has_selected_key
+from dpconfig.entrypoints.tk.app_state import AppState, has_one_line_labels, has_selected_key
 from dpconfig.entrypoints.tk.ui_text import clean_key_name_2lines, key_name_text
 from dpconfig.service_layer.ui_ports import KeyConfigPorts
 
@@ -52,6 +55,8 @@ def rename_key(state: AppState, ports: KeyConfigPorts) -> None:
     if len(line1) == 0:
         return
     key = _key_at(state, profile_index, slot)
+    if has_one_line_labels(state):
+        line2 = '' if key is None else key.name_line2
     if key is not None:
         key.name = line1
         key.name_line2 = line2

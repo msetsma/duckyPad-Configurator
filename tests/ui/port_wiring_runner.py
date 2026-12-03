@@ -231,6 +231,7 @@ def _profile_list_ports(g: dict[str, Any]) -> Checks:
         'ask_string': dialogs.ask_string is tkinter.simpledialog.askstring,
         'ask_color': dialogs.ask_color is tkinter.colorchooser.askcolor,
         'show_info': dialogs.show_info is tkinter.messagebox.showinfo,
+        'ask_yesno_warning': dialogs.ask_yesno_warning.__func__ is g['TkDialogs'].askyesno_warning,
         'refresh': ports.refresh is g['update_profile_display'],
         'clear_keys': ports.clear_keys is g['clear_key_grid'],
     }

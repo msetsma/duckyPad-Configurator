@@ -353,6 +353,7 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
     deps.apply_sync(plan, state.device, deps.progress)
     state.skipped_on_load.synced(this_backup_path, deleting)
     _reboot_device(state, ports, this_backup_path, protected)
+    state.mark_saved()
     ports.status.set('Done!')
 
 
@@ -371,6 +372,7 @@ def save_click(state: Session, ports: SavePorts, steps: SaveSteps = DEFAULT_STEP
     try:
         _sync_to_target(state, ports, this_backup_path, protected)
     except EjectTimeoutError as e:
+        state.mark_saved()  # every file was written
         ports.status.set(EJECT_TIMEOUT_STATUS)
         ports.dialogs.showwarning(EJECT_TIMEOUT_TITLE, str(e))
     except (DeviceError, SyncDeleteError) as e:

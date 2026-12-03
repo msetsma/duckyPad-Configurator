@@ -68,11 +68,12 @@ What the real GUI wires into those ports is checked by `tests/ui/test_port_wirin
 
 The GUI's thin wrappers are covered by `tests/ui/handler_runner.py`, which drives them in the real GUI: `connect_button_click`, `save_click`, `import_profile_click`, `dpp_is_fw_compatible`, since 7.8 `export_profile_click` and `edit_header_button_click`, and since 7.9b-e the profile-list, script-editor, key-config and key-grid callbacks (since B75 most are flow functions bound with `tk_gui.run_flow`). Its `CallLog` also logs the `profile_list_flow`, `script_editor_flow`, `key_config_flow` and `key_grid_flow` functions, so a test can check that each one ran. Since 7.9e the runner's steps live in `handler_steps_profiles.py` and `handler_steps_keys.py` (the header steps, since 7.8, in `header_editor_steps.py`), and the shared readers in `handler_support.py`, which keeps `handler_runner.py` under 800 lines. The clean-python gate rejects a new module-level name in `src/` that only tests read, so the runners read the frame records instead of rebound widget names; since 7.10 they reach them through `handler_support.app_of(g)`, which returns `WINDOW.app`.
 
-Step 8.1 (one operation at a time, B11; [step8-concurrency-plan.md](../docs/step8-concurrency-plan.md)) has four suites:
+Step 8.1 (one operation at a time, B11; [step8-concurrency-plan.md](../docs/step8-concurrency-plan.md)) has these suites, with the close steps of B40:
 
 - `tests/ui/test_operation.py` (no Tk): the gate `operation.run_exclusive` and `unless_busy`.
 - `tests/ui/test_ui_input_lock.py` (`gui`): the grab, the focus, the busy cursor (step 8.6) and queued keys on the real `tk_root` (the close guard's tests are in `test_close_guard.py` since step 8.3).
 - `tests/ui/test_ui_app.py`: `ui_app.guard_callbacks` guards every callback field except the ones listed there. A new record or field fails until it is classified.
+- `tests/ui/handler_steps_close.py`, steps of `handler_runner.py`: the real window's close with unsaved changes (B40; the rules are in `tests/profile/test_unsaved_changes.py`) and the 2020's one-line key names (B50).
 - `tests/ui/handler_steps_busy.py`, steps of `handler_runner.py`: the real GUI is attacked (Save, Connect, Import, edits, window close) from inside a running operation, over fake device calls. Collect the errors an attack raises in a list and check that it is empty: `write_tree` turns them into "Save FAILED!".
 
 Step 8.2 (the compile pumps after each key) adds `tests/profile/test_compile_pump.py` (when `after_key` runs, its errors, the bytecode with a live syntax check in between, the pump in `save_everything`) and the step `busy_compile` in `handler_steps_busy.py`.

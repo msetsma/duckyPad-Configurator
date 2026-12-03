@@ -57,6 +57,7 @@ class FakeProfileDialogs:
 
     strings: list[str | None] = field(default_factory=list)
     colors: list[Rgb | None] = field(default_factory=list)
+    yes_no: list[bool] = field(default_factory=list)
     calls: list[DialogCall] = field(default_factory=list)
 
     def askstring(self, title: str, prompt: str, initial: str | None = None) -> str | None:
@@ -66,6 +67,10 @@ class FakeProfileDialogs:
     def pick_color(self, initial: Rgb | None, title: str) -> Rgb | None:
         self.calls.append(('pick_color', (initial, title), {}))
         return self.colors.pop(0)
+
+    def askyesno_warning(self, title: str, message: str) -> bool:
+        self.calls.append(('askyesno_warning', (title, message), {}))
+        return self.yes_no.pop(0)
 
     def showinfo(self, title: str, message: str) -> object:
         self.calls.append(('showinfo', (title, message), {}))
@@ -103,6 +108,10 @@ class _SharedLog:
     def pick_color(self, initial: Rgb | None, title: str) -> Rgb | None:
         self.log.append('pick_color')
         return self.dialogs.pick_color(initial, title)
+
+    def askyesno_warning(self, title: str, message: str) -> bool:
+        self.log.append('askyesno_warning')
+        return self.dialogs.askyesno_warning(title, message)
 
     def showinfo(self, title: str, message: str) -> object:
         self.log.append('showinfo')

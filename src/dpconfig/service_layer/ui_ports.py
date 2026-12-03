@@ -305,6 +305,10 @@ class ProfileDialogs(Protocol):
         """Colour picker; None when cancelled."""
         ...
 
+    def askyesno_warning(self, title: str, message: str) -> bool:
+        """Yes/No question with the warning icon; No is the default button, so Enter answers No."""
+        ...
+
     def showinfo(self, title: str, message: str) -> object:
         """Information message."""
         ...

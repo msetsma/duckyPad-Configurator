@@ -64,6 +64,7 @@ from dpconfig.entrypoints.tk import (
     ui_input_lock,
     ui_key_config,
     ui_key_grid,
+    ui_pending_edits,
     ui_profiles,
     ui_script_editor,
     ui_text,
@@ -327,7 +328,9 @@ def profile_list_ports() -> ProfileListPorts:
     profiles = WINDOW.app.profiles
     return ProfileListPorts(
         view=ui_profiles.TkProfileListView(profiles),
-        dialogs=ui_profiles.TkProfileDialogs(profiles.frame, simpledialog.askstring, askcolor, messagebox.showinfo),
+        dialogs=ui_profiles.TkProfileDialogs(
+            profiles.frame, simpledialog.askstring, askcolor, messagebox.showinfo, TkDialogs().askyesno_warning
+        ),
         refresh=update_profile_display,
         clear_keys=clear_key_grid,
     )
@@ -626,11 +629,21 @@ def app_callbacks(theme: Theme, version: str) -> ui_app.AppCallbacks:
     return ui_app.guard_callbacks(callbacks, partial(operation.is_busy, APP_STATE))
 
 
+def has_unsaved_changes() -> bool:
+    """B40: store what the text boxes still hold, then compare the model with the last load or Save."""
+    app, session = WINDOW.app, APP_STATE.session
+    ui_pending_edits.store_box_edit(app.key_config.name_box, keyname_textbox_modified_event)
+    ui_pending_edits.store_box_edit(app.script_editor.textbox, script_textbox_event)
+    ui_pending_edits.store_open_header(app.root, session.settings)
+    return session.has_unsaved_changes()
+
+
 def close_guard() -> ui_input_lock.CloseGuard:
-    """What closing the window asks and calls while an operation runs (step 8.1) or its worker job does (step 8.3)."""
+    """What closing the window checks: an operation (step 8.1), its worker job (step 8.3), unsaved changes (B40)."""
     return ui_input_lock.CloseGuard(
         is_busy=partial(operation.is_busy, APP_STATE),
         is_job_running=lambda: APP_STATE.jobs.is_running,
+        has_unsaved_changes=has_unsaved_changes,
         ask=lambda title, text: TkDialogs().askyesno_warning(title, text),
         end_process=app_bootstrap.end_process,
     )

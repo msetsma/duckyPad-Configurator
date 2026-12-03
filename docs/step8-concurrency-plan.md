@@ -89,7 +89,7 @@ A window with its own grab releases ours. The device picker is the only such win
 
 If the grab fails, `hold` logs the `TclError` and the operation goes on. The gate still refuses every command.
 
-**Close.** `ui_input_lock.guard_close` handles `WM_DELETE_WINDOW`, and `::tk::mac::Quit` on macOS. While an operation runs, the window beeps, writes one console line and stays open. Since 8.3 it asks instead while a worker job runs (§4). Otherwise it closes as before. `tk_gui.start_gui` installs it right after `WINDOW.fill`.
+**Close.** `ui_input_lock.guard_close` handles `WM_DELETE_WINDOW`, and `::tk::mac::Quit` on macOS. While an operation runs, the window beeps, writes one console line and stays open. Since 8.3 it asks instead while a worker job runs (§4). Otherwise it closes as before; since B40 it asks first when there are unsaved changes. `tk_gui.start_gui` installs it right after `WINDOW.fill`.
 
 ### Rules for new code
 

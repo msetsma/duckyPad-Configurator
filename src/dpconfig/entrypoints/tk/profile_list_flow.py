@@ -15,6 +15,8 @@ with another profile ignoring case and trailing dots or spaces
 (``profile_names.is_name_taken``), without a dialog, as Rename did; New and
 Duplicate do nothing when the target model's profile limit is reached
 (``max_profile_count``: 31 on a 2020, B103, else 63, B106).
+
+B40 (fixed): Remove asks first; there is no undo.
 """
 
 import copy
@@ -44,6 +46,8 @@ __all__ = [
     'shift_up',
 ]
 
+_REMOVE_TITLE = 'Remove profile'
+_REMOVE_TEXT = 'Remove profile "{name}" and all its keys?\n\nThis cannot be undone.'
 _HALFSTEP_NOTICE = (
     'howdy!',
     "This doubles the rotary encoder's sensitivity.\n\nOnly for SMOOTH encoders!\n\nLeave unchecked if unsure.",
@@ -109,9 +113,12 @@ def add_profile(state: AppState, ports: ProfileListPorts) -> None:
 
 
 def remove_selected(state: AppState, ports: ProfileListPorts) -> None:
-    """The X button: remove the selected profile, select the row that took its place."""
+    """The X button: ask, remove the selected profile, select the row that took its place; No changes nothing."""
     selection = ports.view.selection()
     if not selection:
+        return
+    name = state.session.profiles[selection[0]].name
+    if not ports.dialogs.askyesno_warning(_REMOVE_TITLE, _REMOVE_TEXT.format(name=name)):
         return
     state.session.profiles.pop(selection[0])
     _reselect(state, ports, selection[0])

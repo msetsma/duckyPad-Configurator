@@ -282,7 +282,8 @@ class Recorder:
 
 def test_dialogs_adapter(tk_root: tkinter.Tk) -> None:
     ask_string, ask_color, show_info = Recorder('typed'), Recorder(((1, 2, 3), '#010203')), Recorder('ok')
-    dialogs = TkProfileDialogs(tk_root, ask_string, ask_color, show_info)
+    ask_yesno = Recorder(answer=False)
+    dialogs = TkProfileDialogs(tk_root, ask_string, ask_color, show_info, ask_yesno)
     assert dialogs.askstring('Input', 'New profile name?') == 'typed'
     assert dialogs.askstring('Input', 'New name?', initial='Old') == 'typed'
     assert ask_string.calls == [
@@ -293,9 +294,11 @@ def test_dialogs_adapter(tk_root: tkinter.Tk) -> None:
     assert ask_color.calls == [((), {'color': (4, 5, 6), 'title': 'Pick'})]
     assert dialogs.showinfo('howdy!', 'text') == 'ok'
     assert show_info.calls == [(('howdy!', 'text'), {})]
+    assert dialogs.askyesno_warning('Remove profile', 'Sure?') is False
+    assert ask_yesno.calls == [(('Remove profile', 'Sure?'), {})]
 
 
 def test_dialogs_adapter_passes_a_cancelled_colour_on(tk_root: tkinter.Tk) -> None:
-    dialogs = TkProfileDialogs(tk_root, Recorder(None), Recorder((None, None)), Recorder(None))
+    dialogs = TkProfileDialogs(tk_root, Recorder(None), Recorder((None, None)), Recorder(None), Recorder(None))
     assert dialogs.pick_color(None, 'Pick') is None
     assert dialogs.askstring('Input', 'New name?') is None
