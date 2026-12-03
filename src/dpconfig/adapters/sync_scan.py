@@ -7,6 +7,7 @@ the scan is one level deep, like the plan (B36).
 """
 
 import hashlib
+import logging
 import os
 import stat
 from collections.abc import Collection, Iterable, Mapping
@@ -29,6 +30,8 @@ from dpconfig.domain.sync_plan import (
 
 
 __all__ = ['compare_dir', 'get_file_sync_ops', 'is_file_different', 'scan_trees']
+
+_logger = logging.getLogger(__name__)
 
 _PROFILE_PREFIX = 'profile_'
 
@@ -135,15 +138,25 @@ def _device_dirs(top: DirDiff, protected: frozenset[str]) -> Mapping[str, tuple[
     return MappingProxyType(found)
 
 
+def _listed_dirs(device_root: str) -> frozenset[str]:
+    """The folder names ``profile_info.txt`` lists; none when it is missing or does not decode (cut by a stopped Save)."""
+    info_path = Path(device_root) / profile_info_dot_txt
+    if not info_path.is_file():
+        return frozenset()
+    try:
+        order = profile_reader.read_profile_order_file(str(info_path))
+    except UnicodeDecodeError as e:
+        _logger.warning('%s does not decode, every profile folder counts as unlisted: %s', info_path, e)
+        return frozenset()
+    return frozenset(f'{_PROFILE_PREFIX}{name}' for _, name in order)
+
+
 def _unfinished_dirs(device_root: str, kept_dirs: Mapping[str, DirDiff]) -> frozenset[str]:
     """The profile folders of ``kept_dirs`` that a load of ``device_root`` leaves out, as after a stopped Save (B114).
 
     Not in ``profile_info.txt`` (names compared as ``profile_reader`` does), or without a ``config.txt``.
     """
-    info_path = Path(device_root) / profile_info_dot_txt
-    listed: set[str] = set()
-    if info_path.is_file():
-        listed = {f'{_PROFILE_PREFIX}{name}' for _, name in profile_reader.read_profile_order_file(str(info_path))}
+    listed = _listed_dirs(device_root)
     return frozenset(
         name
         for name in kept_dirs

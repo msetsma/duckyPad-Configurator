@@ -1,14 +1,16 @@
 """B114 on a Pro drive or a local folder: a Save stopped at any op loads no half-written new profile."""
 
+import logging
 import shutil
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 import pytest
 
-from dpconfig.adapters import profile_store, sync_exec, sync_scan
+from dpconfig.adapters import profile_store, sync_exec, sync_scan, text_io
 from dpconfig.adapters.load_report import SkipReason
 from dpconfig.domain.file_op import DpFileOp, FileAction
+from dpconfig.domain.sync_plan import op_rel_path
 from sync.abort_cases import CASES, INFO, assert_whole_profiles, read_tree, write_tree
 
 
@@ -85,6 +87,27 @@ def test_second_save_stopped_too(case: str, half_file: bool, connect: bool, tmp_
             assert_whole_profiles(
                 case, info, {str(p.name): _files(device, f'profile_{p.name}/') for p in tree.profiles}
             )
+
+
+def test_profile_list_that_does_not_decode_is_replaced(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A Save cut inside the last character of the list: not UTF-8, and 0x81 is no cp1252 byte either."""
+    monkeypatch.setattr(text_io, 'legacy_encoding', lambda: 'cp1252')
+    info = '1 A\n2 Áb\n3 é\n'.encode()
+    cut = info[:-2]
+    with pytest.raises(UnicodeDecodeError):
+        cut.decode('cp1252')
+    device = write_tree(tmp_path / 'device', {INFO: cut, 'profile_A/config.txt': b'z1 a\n'})
+    new = {INFO: info, 'profile_A/config.txt': b'z1 b\n', 'profile_A/key1.txt': b'STRING b'}
+    backup = write_tree(tmp_path / 'backup', new)
+    with caplog.at_level(logging.WARNING, logger='dpconfig.adapters.sync_scan'):
+        ops = sync_scan.get_file_sync_ops(str(device), str(backup))
+    copies = [op_rel_path(op) for op in ops if op.action == FileAction.COPY_FILE]
+    assert copies == ['profile_A/key1.txt', 'profile_A/config.txt', INFO]
+    assert INFO in caplog.text
+    sync_exec.apply_ops_msc(ops)
+    assert read_tree(device) == new
 
 
 def _files(root: Path, prefix: str) -> dict[str, bytes]:
