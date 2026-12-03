@@ -29,6 +29,7 @@ A single-process Python 3 / Tkinter app that edits macro profiles for duckyPad 2
 | Step L: layered package layout into `src/dpconfig/` (done, L0 to L6) | `docs/step-l-layered-layout-plan.md` |
 | Test suites, port fakes, UI runners, goldens, regeneration rules | `tests/README.md` |
 | Step 8: concurrency, B11 and B20 (done, 8.1 to 8.6) | `docs/step8-concurrency-plan.md` |
+| F2: new UI plan (Tauri v2 + React, Python core as a bundled process; agreed 2026-12-03) | `docs/f2-new-ui/README.md` |
 
 ## Critical facts and gotchas
 
