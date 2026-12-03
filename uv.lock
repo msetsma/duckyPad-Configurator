@@ -156,8 +156,8 @@ wheels = [
 [[package]]
 name = "duckstack-compiler"
 version = "2.0.6"
-source = { url = "https://github.com/msetsma/DuckStack/archive/c3f537bd1641224c5ef7fbeb623132ed52750ec6.zip" }
-sdist = { hash = "sha256:4800a89944d0aba740fcd0fabf37273e2e72dd608f3b9b55fb8ae6d07d50ce88" }
+source = { url = "https://github.com/msetsma/DuckStack/archive/c97653da77b9f3d6e5eb40e8af5f64e243b980c6.zip" }
+sdist = { hash = "sha256:adc1de82faa515aa9c11da8c7f81772eee57dbafff9d9d20fc49f3ae3c21d5a3" }
 
 [[package]]
 name = "duckypad-configurator"
@@ -186,7 +186,7 @@ dev = [
 requires-dist = [
     { name = "certifi" },
     { name = "darkdetect" },
-    { name = "duckstack-compiler", url = "https://github.com/msetsma/DuckStack/archive/c3f537bd1641224c5ef7fbeb623132ed52750ec6.zip" },
+    { name = "duckstack-compiler", url = "https://github.com/msetsma/DuckStack/archive/c97653da77b9f3d6e5eb40e8af5f64e243b980c6.zip" },
     { name = "hidapi" },
     { name = "platformdirs" },
     { name = "psutil" },

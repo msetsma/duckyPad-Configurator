@@ -180,7 +180,7 @@ def eject_drive(vol_str: str) -> None:
     except subprocess.TimeoutExpired as e:
         raise EjectTimeoutError(_EJECT_TIMEOUT_TEXT.format(seconds=EJECT_TIMEOUT_S, path=vol_str)) from e
     if returncode != 0:
-        _logger.warning('eject failed (%s): %s', returncode, error_text)
+        _logger.warning('eject failed (%s): %s', returncode, error_text)  # B174
 
 
 def make_hid_file_path(file_op: DpFileOp) -> str:
