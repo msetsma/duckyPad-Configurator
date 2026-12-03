@@ -138,3 +138,19 @@ def test_imported_define_is_reported_on_its_own_line_b165() -> None:
     result = check_syntax_compile('USE_UH\nUSE_STDLIB', ['DEFINE Y 5'], ['STRING a', 'REM note', define])
     assert (result.error_comment, result.error_source_fn) == ('Y is already defined', 'USE_STDLIB')
     assert (result.error_line_number_starting_from_1, result.error_line_str) == (-3, define)
+
+
+def test_unclosed_block_is_not_blamed_on_an_imported_define_b165() -> None:
+    """A DEFINE opens no block, so one on the same line number of the other import is ignored."""
+    header = ['REM my header', 'DEFINE SPEED 5']
+    result = check_syntax_compile('USE_UH\nUSE_STDLIB\nSTRING x', header, ['REM lib', '  FUN helper()', 'STRING a'])
+    assert (result.error_comment, result.error_line_number_starting_from_1) == ('Missing END_FUN', -2)
+    assert (result.error_source_fn, result.error_line_str) == ('USE_STDLIB', '  FUN helper()')
+
+
+def test_unclosed_block_next_to_an_ordinary_line_of_the_other_import_has_no_source_b163() -> None:
+    """Known limit: the block tables hold only the number, and two imports can share it."""
+    header = ['REM my header', 'VAR speed = 5']
+    result = check_syntax_compile('USE_UH\nUSE_STDLIB\nSTRING x', header, ['REM lib', 'FUN helper()', 'STRING a'])
+    assert (result.error_comment, result.error_line_number_starting_from_1) == ('Missing END_FUN', -2)
+    assert (result.error_source_fn, result.error_line_str) == ('', '')
