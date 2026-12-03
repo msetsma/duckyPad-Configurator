@@ -121,6 +121,11 @@ def _wait_for(connected: Mapping[str, Any], progress: ProgressCallback | None, p
     if look.info is not None:
         pacing.sleep(_START_S)
         look = _look(connected)
+        # Only BUSY: after any other fault it may have restarted, and would need another start wait.
+        deadline = pacing.clock() + pacing.busy_timeout_s
+        while isinstance(look.error, DeviceBusyError) and pacing.clock() < deadline:
+            pacing.sleep(pacing.retry_delay_s)
+            look = _look(connected)
     if look.info is None:
         raise look.error or _not_found(connected, None)
     return look.info

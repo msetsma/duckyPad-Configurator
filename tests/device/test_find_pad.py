@@ -163,6 +163,17 @@ def test_pad_that_restarts_is_waited_for(hid_bus: FakeHidBus, saving: Saving) ->
     assert saving.clock.now == 6
 
 
+def test_pad_that_is_busy_again_after_the_start_wait_is_waited_for(hid_bus: FakeHidBus, saving: Saving) -> None:
+    """One macro at the press of Save and another one 5 s later must not refuse the Save."""
+    fw = _pad()
+    hid_bus.add_device(b'old', fw)
+    fw.busy_replies[0] = 1
+    saving.clock.events += [lambda: None, lambda: fw.busy_replies.update({0: 1})]
+    saving.run()
+    assert fw.sd.files == NEW
+    assert saving.clock.sleeps == [0.5, 5.0, 0.5]
+
+
 def test_path_that_cannot_be_opened_does_not_hide_the_pad(hid_bus: FakeHidBus, saving: Saving) -> None:
     hid_bus.add_interface(b'a-locked-one')
     fw = hid_bus.add_device(b'new', _pad())
