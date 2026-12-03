@@ -31,6 +31,7 @@ __all__ = ['ScriptEditor', 'ScriptEditorCallbacks', 'TkScriptEditorView', 'build
 
 ERROR_TAG = 'error'
 ERROR_BACKGROUND = '#ffff00'
+ERROR_FOREGROUND = 'black'  # a dark window's own text colour is white (B136)
 ERROR_TEXT_COLOR = 'red'
 
 
@@ -124,7 +125,7 @@ def _build_textbox(
     textbox.place(x=scale_px(10, scale), y=scale_px(50, scale), width=scale_px(285, scale), height=scale_px(360, scale))
     root.update()
     textbox.bind('<<Modified>>', on_modified)
-    textbox.tag_configure(ERROR_TAG, background=ERROR_BACKGROUND)
+    textbox.tag_configure(ERROR_TAG, foreground=ERROR_FOREGROUND, background=ERROR_BACKGROUND)
     add_right_click_menu(textbox)
     return textbox
 
