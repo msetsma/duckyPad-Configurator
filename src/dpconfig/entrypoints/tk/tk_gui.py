@@ -431,10 +431,11 @@ def header_editor_deps() -> ui_header_editor.HeaderEditorDeps:
 
 
 def edit_header_button_click() -> None:
-    """The "Edit Headers" button: the modal header window, then the button's colour."""
+    """The "Edit Headers" button: the modal header window, then the button's colour unless the app was closed (B143)."""
     app, settings = WINDOW.app, APP_STATE.session.settings
     ui_header_editor.open_header_editor(app.root, settings, header_editor_deps())
-    update_header_button_color(app.dashboard.edit_header_button, settings)
+    if app.root.tk.call('info', 'commands', '.'):  # empty once the root is destroyed; ``winfo`` would raise then
+        update_header_button_color(app.dashboard.edit_header_button, settings)
 
 
 def hide_relf() -> None:
