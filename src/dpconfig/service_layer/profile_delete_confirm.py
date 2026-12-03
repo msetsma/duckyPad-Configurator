@@ -76,7 +76,7 @@ def profile_changes(ops: Sequence[DpFileOp], model_root: str) -> ProfileChanges:
     """Profiles ``ops`` delete from the device (rmdir, or deletes inside), and top-level profile folders they create.
 
     A folder counts as removed only when the new tree at ``model_root`` has no
-    entry of that exact name, so edits inside a kept profile never count. A
+    entry of that exact name and the plan does not rename it (B118), so edits inside a kept profile never count. A
     profile folder emptied around a protected file (B4) counts: its keys go.
     """
     deleted_in: set[str] = set()
@@ -91,7 +91,7 @@ def profile_changes(ops: Sequence[DpFileOp], model_root: str) -> ProfileChanges:
             added.append(folder)
     if deleted_in:
         model_names = {entry.name for entry in Path(model_root).iterdir()}
-        deleted_in -= model_names
+        deleted_in -= model_names | set(sync_plan.renamed_dirs(ops))
     return ProfileChanges(removed=_names(deleted_in), added=_names(added))
 
 

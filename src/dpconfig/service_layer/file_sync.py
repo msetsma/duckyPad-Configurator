@@ -20,7 +20,7 @@ from pathlib import Path
 from dpconfig.adapters import sync_exec, sync_scan
 from dpconfig.adapters.progress_report import ProgressCallback
 from dpconfig.domain.device_model import DuckyPadDevice
-from dpconfig.domain.sync_plan import SyncPlan
+from dpconfig.domain.sync_plan import SyncPlan, respell_path, without_alias_deletes
 from dpconfig.service_layer.connect_state import connected_info
 
 
@@ -40,7 +40,8 @@ def _apply_hid(hid_path: bytes, plan: SyncPlan, progress: ProgressCallback | Non
     """Send ``plan`` over HID; 0 without opening the device when it is empty, else None."""
     if len(plan.ops) == 0:
         return 0
-    sync_exec.apply_ops_hid(hid_path, plan.ops, progress)
+    model_names = [entry.name for entry in Path(plan.model_root).iterdir()]
+    sync_exec.apply_ops_hid(hid_path, without_alias_deletes(plan.ops, model_names), progress)
     return None
 
 
@@ -108,8 +109,9 @@ def refresh_hid_mirror(
 
     The card now holds the backup tree plus the ``protected`` paths the sync
     kept (B4), so the mirror becomes a copy of ``backup_path`` with those paths
-    copied back from the old mirror. A file the backup also holds keeps the
-    backup's version: the sync wrote that one to the card. ``delete_path`` removes
+    copied back from the old mirror, into the backup's spelling of their folder
+    (B118; the sync may have renamed it in the old mirror too).
+    A file the backup also holds keeps the backup's version: the sync wrote that one to the card. ``delete_path`` removes
     a file or folder tree, or nothing when it is missing (the GUI passes ``shared.delete_path``).
     """
     mirror = Path(mirror_path)
@@ -117,9 +119,11 @@ def refresh_hid_mirror(
     delete_path(old_mirror)
     if mirror.exists():
         mirror.rename(old_mirror)
+    old_names = [entry.name for entry in old_mirror.iterdir()] if old_mirror.is_dir() else []
     shutil.copytree(backup_path, mirror)
+    names = [entry.name for entry in mirror.iterdir()]
     for rel in sorted(protected):
-        source = old_mirror / rel
+        source = old_mirror / respell_path(rel, old_names)
         if source.exists():
-            _copy_missing(source, mirror / rel)
+            _copy_missing(source, mirror / respell_path(rel, names))
     delete_path(old_mirror)

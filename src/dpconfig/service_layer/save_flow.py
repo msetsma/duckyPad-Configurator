@@ -8,7 +8,7 @@ build the ports per click.
 
 Save's order (B4 and the data-loss guardrails): refuse a target with a linked
 profile folder (B108) or file it could change (B110), more profiles than the model loads (B103) or a profile
-name too long to load (B105), ask before it leaves out keys
+name too long to load (B105) or with a dot or space at its end (B120), ask before it leaves out keys
 a duckyPad 2020 has no slot for (B69; No cancels), write the new backup, show the
 once-per-load notice, remount a gone Pro drive and use its path (B18 fixed;
 a gone target cancels Save), plan the sync, ask before it deletes profiles,
@@ -39,9 +39,9 @@ from dpconfig.domain.domain_errors import (
 )
 from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT_DP20, MAX_PROFILE_NAME_LEN
 from dpconfig.domain.profile_limit import max_profile_count
-from dpconfig.domain.profile_names import find_long_names, is_name_taken
+from dpconfig.domain.profile_names import find_long_names, find_untrimmed_names, is_name_taken, trim_name
 from dpconfig.domain.save_scope import make_save_scope
-from dpconfig.domain.sync_plan import SyncPlan
+from dpconfig.domain.sync_plan import SyncPlan, renamed_dirs
 from dpconfig.service_layer import compile_service, dropped_keys, load_notice, profile_delete_confirm, stale_key_files
 from dpconfig.service_layer.connect_state import connected_info
 from dpconfig.service_layer.session import Session
@@ -56,6 +56,7 @@ __all__ = [
     'EJECT_TIMEOUT_STATUS',
     'EJECT_TIMEOUT_TITLE',
     'IMPORT_CLASH_TEXT',
+    'IMPORT_NO_NAME_TEXT',
     'MIRROR_GONE_TEXT',
     'TARGET_GONE_TEXT',
     'SaveSteps',
@@ -66,6 +67,7 @@ __all__ = [
     'has_linked_profiles',
     'has_long_names',
     'has_too_many_profiles',
+    'has_untrimmed_names',
     'import_full_text',
     'import_profile',
     'linked_profiles_text',
@@ -77,6 +79,7 @@ __all__ = [
     'save_profile_to_temp_dir',
     'show_skipped_notice_once',
     'too_many_profiles_text',
+    'untrimmed_names_text',
 ]
 
 COMPILE_STATUS = 'Compiling...'
@@ -108,6 +111,7 @@ IMPORT_CLASH_TEXT = (
     'A profile named "{name}" already exists (names that differ only in case or trailing dots count as the same).'
     '\n\nRename or remove it, then import again.'
 )
+IMPORT_NO_NAME_TEXT = 'The profile in this file has no name. Rename its folder inside the zip, then import again.'
 
 
 def make_save_hooks(status: StatusLine) -> SaveHooks:
@@ -263,6 +267,27 @@ def has_long_names(state: Session, ports: SavePorts) -> bool:
     return True
 
 
+def untrimmed_names_text(names: Sequence[str]) -> str:
+    """B120: why Save refuses the profile ``names`` that end in a dot or a space."""
+    listed = '\n'.join(profile_delete_confirm.listed_names([f'"{name}"' for name in names]))
+    return (
+        'A profile name must not end in a dot or a space, because the SD card drops them '
+        f'from the folder name:\n{listed}\n\n'
+        'Nothing was written. Your edits are kept.\n\n'
+        f'Rename {"it" if len(names) == 1 else "them"}, then Save again.'
+    )
+
+
+def has_untrimmed_names(state: Session, ports: SavePorts) -> bool:
+    """B120: True (after a dialog) when Save must stop: a name ends in a dot or a space."""
+    names = find_untrimmed_names([str(profile.name) for profile in state.profiles])
+    if not names:
+        return False
+    ports.dialogs.showerror('Error', untrimmed_names_text(names))
+    ports.status.set('Save cancelled')
+    return True
+
+
 def confirm_dropped_keys(state: Session, ports: SavePorts) -> bool:
     """B69: ask before Save leaves out keys the target model has no slot for; False cancels Save."""
     dropped = dropped_keys.find_dropped(state.profiles, state.device.device_type)
@@ -365,7 +390,7 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
         return
     state.mark_sync_started()
     deps.apply_sync(plan, state.device, deps.progress)
-    state.skipped_on_load.synced(this_backup_path, deleting)
+    state.skipped_on_load.synced(this_backup_path, deleting, renamed_dirs(plan.ops))
     _reboot_device(state, ports, this_backup_path, protected)
     state.mark_saved()
     ports.status.set('Done!')
@@ -373,7 +398,9 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
 
 def save_click(state: Session, ports: SavePorts, steps: SaveSteps = DEFAULT_STEPS) -> None:
     """Save: write a new backup of the model, then make the target equal to it (see the module docstring)."""
-    if has_linked_profiles(state, ports) or has_too_many_profiles(state, ports) or has_long_names(state, ports):
+    if has_linked_profiles(state, ports) or has_too_many_profiles(state, ports):
+        return
+    if has_long_names(state, ports) or has_untrimmed_names(state, ports):
         return
     if not confirm_dropped_keys(state, ports):
         return
@@ -403,6 +430,7 @@ def import_profile(state: Session, ports: SavePorts) -> None:
     B12 (fixed in step 7.12): a full list (``max_profile_count``) is refused
     before the file dialog, and a profile whose name clashes with one in the
     list (``profile_names.is_name_taken``) is not appended; each with a dialog.
+    B120: dots and spaces at the end of its name are dropped; a name of nothing else is refused.
     """
     limit = max_profile_count(state.device.device_type)
     if len(state.profiles) >= limit:
@@ -417,10 +445,14 @@ def import_profile(state: Session, ports: SavePorts) -> None:
     except ProfileImportError as e:
         ports.dialogs.showerror('Error', str(e))
         return
-    name = str(this_profile.name)
+    name = trim_name(str(this_profile.name))
+    if not name:
+        ports.dialogs.showerror('Error', IMPORT_NO_NAME_TEXT)
+        return
     if is_name_taken(name, [str(profile.name) for profile in state.profiles]):
         ports.dialogs.showerror('Error', IMPORT_CLASH_TEXT.format(name=name))
         return
+    this_profile.name = name
     state.profiles.append(this_profile)
     ports.grid.update_profile_display()
 

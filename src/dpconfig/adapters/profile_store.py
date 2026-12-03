@@ -33,7 +33,7 @@ from dpconfig.domain.profile_codec import (
     format_profile_info,
     format_profile_lines,
 )
-from dpconfig.domain.profile_names import clash_text, find_name_clashes
+from dpconfig.domain.profile_names import clash_text, find_name_clashes, trim_name
 from dpconfig.domain.script_text import is_blank_script
 
 
@@ -96,7 +96,10 @@ class LoadedTree:
 
 
 def clean_input(str_input: str, len_limit: int | None = None, *, is_filename: bool = True) -> str:
-    """Keep printable ASCII (minus filename-unsafe characters), squeeze spaces, cut and strip."""
+    """Keep printable ASCII (minus filename-unsafe characters), squeeze spaces, cut and strip.
+
+    A filename also loses the dots at its end (B120).
+    """
     result = ''.join([x for x in str_input if 32 <= ord(x) <= 126 and x not in INVALID_FILENAME_CHARACTERS])
     if is_filename is False:
         result = ''.join([x for x in str_input if 32 <= ord(x) <= 126])
@@ -104,7 +107,7 @@ def clean_input(str_input: str, len_limit: int | None = None, *, is_filename: bo
         result = result.replace('  ', ' ')
     if len_limit is not None:
         result = result[:len_limit]
-    return result.strip()
+    return trim_name(result.strip()) if is_filename else result.strip()
 
 
 def make_backup_dir_name(device_type: int, now: datetime) -> str:

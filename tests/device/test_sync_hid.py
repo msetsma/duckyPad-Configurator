@@ -13,6 +13,7 @@ from dpconfig.service_layer import file_sync
 
 
 CREATE_DIR = 18
+DELETE_DIR = 19
 OPEN_FOR_READING = 33
 DEVICE_TREE = {
     'profile_info.txt': b'1 Main\n2 Old\n',
@@ -89,8 +90,8 @@ def test_sync_stops_at_the_first_error_reply(hid_bus: FakeHidBus, tmp_path: Path
         file_sync.duckypad_file_sync_hid(b'dp20', str(device), str(backup))
     assert hid_bus.transcript[-1] == 'close dp20'
     sent = [bytes.fromhex(packet)[2] for packet in hid_bus.writes()]
-    if opcode == CREATE_DIR:
-        assert sent.pop() == OPEN_FOR_READING  # B113: is the folder on the card already?
+    if opcode in {CREATE_DIR, DELETE_DIR}:
+        assert sent.pop() == OPEN_FOR_READING  # B113: is the folder on the card already? B119: is it gone?
     assert sent[-1] == opcode
 
 
