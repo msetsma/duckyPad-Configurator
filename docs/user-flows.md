@@ -48,6 +48,9 @@ sequenceDiagram
     participant DO as profile_store / profile_reader
     participant DP as duckyPad
     U->>C: Connect
+    opt unsaved changes (B142)
+        C->>U: "Connect without saving?" (No: nothing changes, no scan)
+    end
     C->>C: capture previous target (connect_state), then APP_STATE.session.device = unknown / local_dir, info_dict = None (B66)
     C->>HC: hid_op.scan_duckypads()
     HC->>DP: info query (64-byte report, byte0 = 5, byte2 = 0)
@@ -93,6 +96,7 @@ sequenceDiagram
 
 Error and edge handling:
 
+- **Unsaved changes** (B142, fixed): `connect_flow._may_replace_model` asks "Connect without saving?" before the scan and before anything is reset, also when Connect will end in a local folder. Text still in the name box, the script box or an open header window is stored first (`tk_gui.has_unsaved_changes`, the close's check). No, the default, changes nothing. Without unsaved changes there is no question. After Yes, a Connect that loads nothing keeps the edits, still unsaved.
 - **Input during Connect** (step 8.1): locked from the click to the end. The device picker takes the grab, so `tk_gui.ask_user_to_select_a_duckypad` takes it back with `ui_input_lock.hold`.
 - **Windows scan exception** (`None`): until step 2 there was no branch and Connect silently did nothing (B17). Now `connect_prompts.scan_failed_text` gives Windows (and any non-mac, non-Linux platform) an OK/Cancel dialog with hints; OK selects a local folder (`connect_flow._scan_failed_fallback`).
 - **BUSY/ERROR info reply**: any reply whose status byte 2 is not `HID_RESPONSE_OK` is dropped from the list silently (`hid_common.get_all_dp_info`), so the user sees "not found".
@@ -117,7 +121,7 @@ Loading details (profile discovery, `config.txt` parsing, silent drops): [data-m
 
 ## 4. Edit (in memory only)
 
-Every edit mutates `APP_STATE.session.profiles` (`profile_list` before step 7.5a) immediately. Closing the window (`ui_input_lock.guard_close`: `WM_DELETE_WINDOW`, and `::tk::mac::Quit` on macOS) refuses with a beep while Connect, Save, Import or Export runs, and asks while its worker job runs (steps 8.1, 8.3). Otherwise it asks "Close without saving?" when the model differs from what was loaded or last saved (B40, fixed); if not, it closes at once. The comparison is `Session.has_unsaved_changes` over a `model_snapshot.ModelSnapshot` taken after a load and after a Save that ended; text still in the name box, the script box or an open header window is stored first. A failed or cancelled Save, and an Export, leave the changes unsaved; after an eject timeout they count as saved, because every file was written. A change of line breaks at the end of a script alone is not a change, because selecting a key makes one. There is no model-level undo. Text undo exists only in the two script editors (Tk `undo=True`, in `ui_script_editor._build_textbox` and `ui_header_editor._build_header_frame`; lines 1254 and 1825 at `e8d5d58`; `edit_reset()` is never called when switching keys, so Ctrl+Z after switching may restore another key's text, UNCERTAIN).
+Every edit mutates `APP_STATE.session.profiles` (`profile_list` before step 7.5a) immediately. Closing the window (`ui_input_lock.guard_close`: `WM_DELETE_WINDOW`, and `::tk::mac::Quit` on macOS) refuses with a beep while Connect, Save, Import or Export runs, and asks while its worker job runs (steps 8.1, 8.3). Otherwise it asks "Close without saving?" when the model differs from what was loaded or last saved (B40, fixed); if not, it closes at once. The comparison is `Session.has_unsaved_changes` over a `model_snapshot.ModelSnapshot` taken after a load and after a Save that ended; text still in the name box, the script box or an open header window is stored first. A failed or cancelled Save, and an Export, leave the changes unsaved; a Save that failed after its sync started makes any model count as unsaved, also one whose edit is taken back, until a Save ends well or a tree loads (B144, fixed); after an eject timeout they count as saved, because every file was written. A change of line breaks at the end of a script alone is not a change, because selecting a key makes one. There is no model-level undo. Text undo exists only in the two script editors (Tk `undo=True`, in `ui_script_editor._build_textbox` and `ui_header_editor._build_header_frame`; lines 1254 and 1825 at `e8d5d58`; `edit_reset()` is never called when switching keys, so Ctrl+Z after switching may restore another key's text, UNCERTAIN).
 
 The handler column names the `tk_gui` wrapper and the flow function it calls.
 
