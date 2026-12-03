@@ -201,7 +201,7 @@ def test_connect_shows_the_workers_error_and_restores(tmp_path: Path, name: str,
     gui = PumpGui(scan=[{'dp_model': DP_MODEL_OG_DUCKYPAD, 'hid_path': b'x', 'serial': 'S'}])
     run = make_connect_run(tmp_path, gui, make_session(root_path='before'), **{name: fail})
     dataclasses.replace(run, ports=offload_connect(run.ports, JobRunner())).connect_button_click()
-    assert title in gui.calls
+    assert any(call.startswith(title) for call in gui.calls)
     assert run.state.root_path == 'before'
     assert run.state.profiles == []
 

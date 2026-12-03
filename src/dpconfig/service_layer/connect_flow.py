@@ -52,6 +52,10 @@ _OS_ERROR_TEXT = (
     'Check it, then press Connect and try again.'
 )
 _LOAD_FAILED_TITLE = 'Cannot load profiles'
+_MIRROR_HINT = (
+    '\n\nThis path is a copy of the SD card that Connect makes again each time. '
+    'Change the file on the SD card itself, with a card reader.'
+)
 
 
 def _ask_target_model(state: Session, ports: ConnectPorts) -> None:
@@ -91,7 +95,8 @@ def select_root_folder(
     try:
         loaded = ports.deps.load_tree(root_path, is_dir_for_dp24=is_dir_for_dp24)
     except ProfileLoadError as e:
-        ports.dialogs.showerror(_LOAD_FAILED_TITLE, str(e))
+        hint = _MIRROR_HINT if root_path == ports.deps.hid_dump_path else ''
+        ports.dialogs.showerror(_LOAD_FAILED_TITLE, f'{e}{hint}')
         return False
     state.root_path = root_path
     ports.status.set('Selected: ' + root_path)
