@@ -67,6 +67,10 @@ MODULES = [
     'dpconfig.service_layer.operation',
     'dpconfig.service_layer.offload',
     'dpconfig.entrypoints.common.backup_folder',
+    'dpconfig.entrypoints.common.device_wiring',
+    'dpconfig.service_layer.close_flow',
+    'dpconfig.service_layer.export_flow',
+    'dpconfig.service_layer.header_check',
     'dpconfig.entrypoints.tk.ui_app',
     'dsvm_make_bytecode',
 ]

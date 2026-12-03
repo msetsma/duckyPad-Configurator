@@ -27,7 +27,7 @@ Paths are under `src/`. Firmware is not in this repo. Device-side semantics were
 | `dpconfig/entrypoints/tk/ui_dialogs.py` | (in `dpconfig/entrypoints/tk/` since step L5a) (step 7.8) Device picker `pick_duckypad` |
 | `dpconfig/service_layer/drive_wait.py` | (step 8.4; in `ui_dialogs` since step 7.8 before that) The MSC wait `msc_drive_path` over a frozen `MscWait`; Tk-free |
 | `dpconfig/service_layer/save_flow.py` | (in `dpconfig/service_layer/` since step L4a) (step 7.7) Save: backup tree, `_ready_target` (B18), plan, confirmations, device backup, sync, eject and reboot |
-| `tk_gui` | The GUI wrappers that build the ports (`connect_ports`, `save_ports`, `msc_wait`). At `e8d5d58` it held the Connect flow (544-598), the MSC wait (440-467) and Save (1029-1051) itself |
+| `tk_gui` | The GUI wrappers that build the ports (`connect_ports`, `save_ports`, `msc_wait`), with the device calls from `device_wiring`. At `e8d5d58` it held the Connect flow (544-598), the MSC wait (440-467) and Save (1029-1051) itself |
 
 Which transport is used for what:
 
@@ -213,7 +213,7 @@ sequenceDiagram
 
 ## 6. Pro mass-storage mode (`drive_wait.msc_drive_path`, `hid_op`; at `e8d5d58` `duckypad_config.py:440-467`, `hid_op.py:14-72`)
 
-Connect (`connect_flow._load_pro`) and Save (`save_flow._ready_target`) reach the wait through the GUI wrapper `tk_gui.put_duckypad_in_msc_mode_and_get_drive_path`, which passes the frozen `drive_wait.MscWait` that `tk_gui.msc_wait` builds per call (mount point, timeout, drive lookup, reset, status line, Tk pump, sleep and clock). Since step 8.4 `offload.offload_drive_wait` puts the drive lookup, the reset and the sleep on the worker.
+Connect (`connect_flow._load_pro`) and Save (`save_flow._ready_target`) reach the wait through the GUI wrapper `tk_gui.put_duckypad_in_msc_mode_and_get_drive_path`, which passes the frozen `drive_wait.MscWait` that `tk_gui.msc_wait` builds per call with `device_wiring.msc_wait` (mount point, timeout, drive lookup, reset, status line, Tk pump, sleep and clock). Since step 8.4 `offload.offload_drive_wait` puts the drive lookup, the reset and the sleep on the worker.
 
 1. Volume label (`drive_wait.msc_disk_label`): `DUCKYPAD_MS_MOUNTPOINT` (`app_config.ENV_MSC_MOUNTPOINT`) if set, else `f"DP{hid_msg[6]}_{hid_msg[9]:02X}{hid_msg[10]:02X}"`, i.e. model plus the low 16 bits of the serial, e.g. `DP24_1A2B`. This mirrors the label the firmware gives the card at boot (`app_main` in `main.c`: `f_setlabel` with `"DP24_%02x%02x"` of the last two MAC bytes; B45, closed as not a bug).
 2. `hid_op.get_duckypad_drive(label)`. If already mounted, use it.

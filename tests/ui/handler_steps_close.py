@@ -4,7 +4,18 @@ import shutil
 import tkinter
 from collections.abc import Callable
 
-from handler_support import TREES, Context, Namespace, Observed, app_of, key_at, select_profile, set_text, state_of
+from handler_support import (
+    TREES,
+    Context,
+    Namespace,
+    Observed,
+    app_of,
+    key_at,
+    select_profile,
+    set_text,
+    state_of,
+    wiring_of,
+)
 
 
 __all__ = ['step_dp20_key_name', 'step_unsaved_close', 'step_unsaved_connect']
@@ -136,7 +147,7 @@ def step_unsaved_connect(ctx: Context) -> Observed:
     """
     g = ctx.g
     root = app_of(g).root
-    hid_op = g['hid_op']
+    hid_op = wiring_of(g)['hid_op']
     real_scan = hid_op.scan_duckypads
     scans: list[str | None] = []
     grabs: list[str] = []

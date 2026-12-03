@@ -15,14 +15,12 @@ from functools import partial
 from tkinter import DISABLED, NORMAL, Button, Frame, Label, LabelFrame, Misc, Text, Toplevel, font
 from typing import Protocol
 
-import dsvm_make_bytecode
-from dsvm_common import make_list_of_ds_line_obj_from_str_listing
-
 from dpconfig.adapters.ds_stdlib import stdlib_fetch_result
 from dpconfig.domain.dp_constants import USER_HEADER_SOURCE_TAG_NO_SPACE
 from dpconfig.domain.duck_objs import dp_global_settings
 from dpconfig.entrypoints.tk.ui_theme import Theme
 from dpconfig.entrypoints.tk.ui_widgets import add_right_click_menu
+from dpconfig.service_layer import header_check
 from dpconfig.service_layer.app_config import scale_px
 from dpconfig.service_layer.ui_text import edit_header_button_name
 
@@ -118,18 +116,12 @@ class HeaderEditor:
         if not self._textbox.winfo_exists():
             return
         self._textbox.tag_remove(_ERROR_TAG, '1.0', 'end')
-        program_listing = self._textbox.get('1.0', 'end-1c').replace('\r', '').split('\n')
-        self._settings.user_header_line_list = program_listing
-        ds_line_obj_list = make_list_of_ds_line_obj_from_str_listing(
-            program_listing, source_fn=USER_HEADER_SOURCE_TAG_NO_SPACE
-        )
-        comp_result = dsvm_make_bytecode.make_dsb_no_exception(ds_line_obj_list, remove_unused_func=False)
-        if comp_result.is_success:
-            self._status.config(text='Code seems OK...', fg=theme.ok)
+        report = header_check.store_and_check(self._settings, self._textbox.get('1.0', 'end-1c'))
+        if report.highlight_line is None:
+            self._status.config(text=report.text, fg=theme.ok)
             return
-        self._status.config(text=comp_result.error_comment, fg='red')
-        line_no = abs(comp_result.error_line_number_starting_from_1)
-        self._textbox.tag_add(_ERROR_TAG, f'{line_no}.0', f'{line_no + 1}.0')
+        self._status.config(text=report.text, fg='red')
+        self._textbox.tag_add(_ERROR_TAG, f'{report.highlight_line}.0', f'{report.highlight_line + 1}.0')
 
     def schedule_check(self, theme: Theme, event: object = None) -> None:
         """Check CHECK_DELAY_MS after the last edit: a newer edit cancels the pending check."""

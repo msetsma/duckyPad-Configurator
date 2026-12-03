@@ -34,6 +34,7 @@ from handler_support import (
     profile_names,
     select_profile,
     state_of,
+    wiring_of,
 )
 
 
@@ -126,24 +127,26 @@ def _attacking(ctx: Context, first_scan: Sequence[dict[str, object]] = ()) -> It
         attack.scans.append(1)
         return list(first_scan) if len(attack.scans) == 1 else []
 
-    real = {name: g[name] for name in ('profile_store', 'dp20_dumpsd', 'device_backup', 'profile_transfer')}
-    real_scan, real_report = g['hid_op'].scan_duckypads, root.report_callback_exception
-    g['hid_op'].scan_duckypads = scan
+    wiring = wiring_of(g)
+    real = {name: wiring[name] for name in ('profile_store', 'dp20_dumpsd', 'device_backup', 'profile_transfer')}
+    real_scan, real_report = wiring_of(g)['hid_op'].scan_duckypads, root.report_callback_exception
+    wiring_of(g)['hid_op'].scan_duckypads = scan
     root.report_callback_exception = attack.report
     root.bell = lambda: attack.bells.append(1)
     try:
         yield attack
     finally:
-        g.update(real)
-        g['hid_op'].scan_duckypads = real_scan
+        wiring.update(real)
+        wiring_of(g)['hid_op'].scan_duckypads = real_scan
         root.report_callback_exception = real_report
         del root.bell
         ctx.dialogs.answers.clear()
 
 
 def _replace_function(g: Namespace, module: str, name: str, function: Callable[..., object]) -> None:
-    """Put a copy of the GUI's ``module`` with another ``name`` in its namespace; ``_attacking`` puts it back."""
-    g[module] = SimpleNamespace(**{**vars(g[module]), name: function})
+    """Put a copy of ``device_wiring``'s ``module`` with another ``name`` in its namespace; ``_attacking`` puts it back."""
+    wiring = wiring_of(g)
+    wiring[module] = SimpleNamespace(**{**vars(wiring[module]), name: function})
 
 
 def _open_card(ctx: Context, name: str) -> Path:
@@ -178,7 +181,7 @@ def _model(profiles: Sequence[Any]) -> list[object]:
 
 def _card_is_model(g: Namespace, card: Path) -> bool:
     """The card, read back with the app's own loader, holds the model in memory."""
-    loaded = g['profile_store'].load_tree(str(card), is_dir_for_dp24=True)
+    loaded = wiring_of(g)['profile_store'].load_tree(str(card), is_dir_for_dp24=True)
     return _model(loaded.profiles) == _model(state_of(g).session.profiles)
 
 
@@ -272,7 +275,7 @@ def _attack_during_job(
 
 def _attack_tree_write(g: Namespace, attack: Attack) -> list[str | None]:
     """Attack with everything at the tree write's first key file; the list gets the operation each write runs in."""
-    store = g['profile_store']
+    store = wiring_of(g)['profile_store']
     operations: list[str | None] = []
 
     def write(profiles: Any, settings: Any, target: Any, hooks: Any) -> None:
@@ -374,20 +377,20 @@ def step_busy_export(ctx: Context) -> Observed:
     out.mkdir()
     session = state_of(g).session
     profiles, model = session.profiles, _model(session.profiles)
-    real_zip = g['zip_directory']
+    real_zip = wiring_of(g)['zip_directory']
     zipped_on_worker: list[bool] = []
 
     def zip_directory(*args: object) -> None:
         zipped_on_worker.append(threading.current_thread() is not threading.main_thread())
         real_zip(*args)
 
-    g['zip_directory'] = zip_directory
+    wiring_of(g)['zip_directory'] = zip_directory
     try:
         with _attacking(ctx) as attack:
             operations = _attack_tree_write(g, attack)
             attack.attempt(lambda: g['export_profiles']([0, 1], str(out)))
     finally:
-        g['zip_directory'] = real_zip
+        wiring_of(g)['zip_directory'] = real_zip
     return {
         **attack.outcome(),
         'zipped_on_worker': zipped_on_worker,
@@ -407,7 +410,7 @@ def step_busy_import(ctx: Context) -> Observed:
     session = state_of(g).session
     session.profiles[0].name = 'OldCode'
     before = _model(session.profiles)
-    real_import = g['profile_transfer'].import_profile_zip
+    real_import = wiring_of(g)['profile_transfer'].import_profile_zip
     ctx.dialogs.answer('askopenfilename', str(ctx.work / 'export' / 'duckyPad_Profile_Coding.zip'))
     with _attacking(ctx) as attack:
         wait_for_attack, on_worker = _attack_during_job(g, attack, _everything(g)[:-1])
@@ -473,7 +476,7 @@ def step_busy_connect(ctx: Context) -> Observed:
     g = ctx.g
     card = _open_card(ctx, 'busy_connect')
     before = _files(card)
-    dump_sd = g['dp20_dumpsd'].dump_sd
+    dump_sd = wiring_of(g)['dp20_dumpsd'].dump_sd
     first_dialog = len(ctx.dialogs.calls)
     with _attacking(ctx, [device_info('DP_MODEL_OG_DUCKYPAD')]) as attack:
         wait_for_attack, on_worker = _attack_during_job(g, attack, _everything(g))
@@ -504,7 +507,7 @@ def step_busy_back_up(ctx: Context) -> Observed:
     g = ctx.g
     card = _open_card(ctx, 'busy_back_up')
     edits = _edits_reach_model(g)
-    real_back_up = g['device_backup'].back_up_device_tree
+    real_back_up = wiring_of(g)['device_backup'].back_up_device_tree
     with _attacking(ctx) as attack:
         wait_for_attack, on_worker = _attack_during_job(g, attack, (g['save_click'], g['connect_button_click']))
 

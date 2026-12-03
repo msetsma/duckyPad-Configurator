@@ -11,7 +11,7 @@ import pytest
 from src_paths import SRC
 
 from dpconfig.entrypoints.tk import ui_input_lock
-from dpconfig.entrypoints.tk.ui_input_lock import CLOSE_TEXT, CLOSE_TITLE, UNSAVED_TEXT, UNSAVED_TITLE, CloseGuard
+from dpconfig.service_layer.close_flow import CLOSE_TEXT, CLOSE_TITLE, UNSAVED_TEXT, UNSAVED_TITLE, CloseGuard
 
 
 pytestmark = pytest.mark.gui
@@ -211,6 +211,7 @@ import tkinter
 
 from dpconfig.entrypoints.tk import ui_input_lock
 from dpconfig.entrypoints.common.app_bootstrap import end_process
+from dpconfig.service_layer.close_flow import CloseGuard
 from dpconfig.service_layer.worker import JobRunner
 
 root = tkinter.Tk()
@@ -218,7 +219,7 @@ root.withdraw()
 jobs = JobRunner()
 ui_input_lock.guard_close(
     root,
-    ui_input_lock.CloseGuard(
+    CloseGuard(
         is_busy=lambda: True,
         is_job_running=lambda: jobs.is_running,
         has_unsaved_changes=lambda: True,

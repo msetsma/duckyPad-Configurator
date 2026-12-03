@@ -8,7 +8,8 @@ The AST guard reads ``duckypad_config.py`` and ``tk_gui.py`` (and, since step 7.
 ``script_editor_flow.py``; since step 7.9d ``ui_key_config.py`` and
 ``key_config_flow.py``; since step 7.9e ``ui_key_grid.py`` and
 ``key_grid_flow.py``; since step 7.10 ``ui_app.py``; since step 8.1
-``operation.py`` and ``ui_input_lock.py``) as text, without
+``operation.py`` and ``ui_input_lock.py``; since F2 preparation slice 3
+``close_flow.py``, ``device_wiring.py``, ``export_flow.py`` and ``header_check.py``) as text, without
 importing it: no code names a retired model global, and ``APP_STATE`` is
 built once at module level and never rebound. The unit tests pin
 ``AppState`` and, since step L4b, the ``session.Session`` that holds its model
@@ -55,6 +56,10 @@ GUI_SOURCES = module_paths(
         'ui_app',
         'operation',
         'ui_input_lock',
+        'close_flow',
+        'device_wiring',
+        'export_flow',
+        'header_check',
     )
 )
 RETIRED_GLOBALS = frozenset(

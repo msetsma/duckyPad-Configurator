@@ -46,6 +46,7 @@ __all__ = [
     'state_of',
     'stub_network_and_dark_mode',
     'ui_state',
+    'wiring_of',
 ]
 
 TREES = Path(__file__).resolve().parents[1] / 'fixtures' / 'profile' / 'trees'
@@ -177,6 +178,11 @@ Step = Callable[[Context], Observed]
 def state_of(g: Namespace) -> Any:
     """The GUI's ``APP_STATE``."""
     return g['APP_STATE']
+
+
+def wiring_of(g: Namespace) -> Namespace:
+    """The namespace of ``device_wiring``, where the device, sync and file adapters of the GUI's ports are looked up."""
+    return vars(g['device_wiring'])
 
 
 def app_of(g: Namespace) -> Any:

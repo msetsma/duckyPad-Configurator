@@ -16,7 +16,6 @@ import os
 import sys
 import time
 from collections.abc import Callable, Sequence
-from datetime import datetime
 from functools import partial
 from tkinter import Button, Label, TclError, Tk, filedialog, messagebox, simpledialog
 from tkinter.colorchooser import askcolor
@@ -24,32 +23,19 @@ from typing import Any, cast
 
 import darkdetect
 
-from dpconfig.adapters import (
-    check_update,
-    device_backup,
-    dp20_dumpsd,
-    hid_find,
-    hid_op,
-    link_check,
-    profile_store,
-    profile_transfer,
-)
+from dpconfig.adapters import check_update
 from dpconfig.adapters.console_log import console
-from dpconfig.adapters.hid_common import duckypad_sync_rtc
 from dpconfig.adapters.shared import (
     app_save_path,
     backup_path,
-    delete_path,
     ensure_dir,
     ext_lib_path,
     hid_dump_path,
     open_directory_in_file_browser,
-    temp_dir_path,
-    zip_directory,
 )
 from dpconfig.domain import duck_objs
 from dpconfig.domain.device_model import DuckyPadDevice
-from dpconfig.entrypoints.common import app_bootstrap, backup_folder, web_links
+from dpconfig.entrypoints.common import app_bootstrap, backup_folder, device_wiring, web_links
 from dpconfig.entrypoints.tk import (
     ui_app,
     ui_dashboard,
@@ -67,9 +53,10 @@ from dpconfig.entrypoints.tk.ui_dashboard import TkStatusLine, TkUpdateLabel
 from dpconfig.entrypoints.tk.ui_key_grid import TkGridView
 from dpconfig.entrypoints.tk.ui_theme import Theme, is_dark_color
 from dpconfig.service_layer import (
+    close_flow,
     connect_flow,
     drive_wait,
-    file_sync,
+    export_flow,
     fw_gate,
     key_config_flow,
     key_grid_flow,
@@ -88,18 +75,15 @@ from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import (
     GRID_ERRORS,
-    ConnectDeps,
     ConnectPorts,
     DeviceInfo,
     FwGatePorts,
     KeyConfigPorts,
     KeyGridPorts,
     ProfileListPorts,
-    SaveDeps,
     SavePorts,
     ScriptEditorPorts,
 )
-from dpconfig.service_layer.worker import run_here
 
 
 __all__ = ['main', 'start_gui']
@@ -108,8 +92,6 @@ app_bootstrap.configure_process()
 
 APP_CONFIG = AppConfig.from_env(os.environ)
 UI_SCALE = APP_CONFIG.ui_scale
-USB_MSC_MOUNTPOINT = APP_CONFIG.msc_mountpoint
-USB_MSC_SECONDS_TO_WAIT = APP_CONFIG.msc_timeout_s
 
 APP_STATE = AppState(
     session=Session(
@@ -166,18 +148,9 @@ def open_dpp_page(event: object) -> None:
 
 
 def msc_wait() -> drive_wait.MscWait:
-    """What the MSC wait calls, built on every call from this module's current globals (like ``connect_ports``)."""
+    """What the MSC wait calls, built on every call like ``connect_ports``."""
     app = WINDOW.app
-    return drive_wait.MscWait(
-        mountpoint=USB_MSC_MOUNTPOINT,
-        timeout_s=USB_MSC_SECONDS_TO_WAIT,
-        get_drive=hid_op.get_duckypad_drive,
-        sw_reset=hid_op.duckypad_hid_sw_reset,
-        status=app.dashboard.status.set,
-        pump=app.root.update,
-        sleep=time.sleep,
-        clock=time.time,
-    )
+    return device_wiring.msc_wait(APP_CONFIG, app.dashboard.status.set, app.root.update)
 
 
 def put_duckypad_in_msc_mode_and_get_drive_path(dp_info_dict: DeviceInfo) -> str | None:
@@ -252,31 +225,24 @@ def grid_view() -> TkGridView:
 
 
 def connect_ports() -> ConnectPorts:
-    """Connect's ports, built on every call from this module's current globals.
+    """Connect's ports, built on every call: the UI's side from this module, the adapters from ``device_wiring``.
 
     Not at import: the status line and widgets exist only once ``start_gui`` has
-    built the window, and the dialog and device names can be replaced after import.
+    built the window, and the dialog and device names (here and in ``device_wiring``) can be replaced after import.
     """
     return ConnectPorts(
         dialogs=TkDialogs(),
         status=status_line(),
         grid=grid_view(),
-        deps=ConnectDeps(
-            platform=sys.platform,
-            scan=hid_op.scan_duckypads,
-            pick=ask_user_to_select_a_duckypad,
-            fw_compatible=dpp_is_fw_compatible,
-            wait_for_start=hid_find.wait_for_start,
-            sync_rtc=duckypad_sync_rtc,
-            sleep=time.sleep,
-            msc_drive=put_duckypad_in_msc_mode_and_get_drive_path,
-            dump_sd=dp20_dumpsd.dump_sd,
-            progress=show_device_progress,
-            hid_dump_path=hid_dump_path,
-            backup_path=backup_path,
-            open_mac_linux_instruction=open_mac_linux_instruction,
-            load_tree=profile_store.load_tree,
-            has_unsaved_changes=has_unsaved_changes,
+        deps=device_wiring.connect_deps(
+            device_wiring.ConnectUi(
+                pick=ask_user_to_select_a_duckypad,
+                fw_compatible=dpp_is_fw_compatible,
+                msc_drive=put_duckypad_in_msc_mode_and_get_drive_path,
+                progress=show_device_progress,
+                open_mac_linux_instruction=open_mac_linux_instruction,
+                has_unsaved_changes=has_unsaved_changes,
+            )
         ),
         grid_errors=CONNECT_GRID_ERRORS,
     )
@@ -299,27 +265,12 @@ def save_ports() -> SavePorts:
         dialogs=TkDialogs(),
         status=status_line(),
         grid=grid_view(),
-        deps=SaveDeps(
-            backup_path=backup_path,
-            hid_dump_path=hid_dump_path,
-            temp_dir_path=temp_dir_path,
-            msc_drive=put_duckypad_in_msc_mode_and_get_drive_path,
-            eject=hid_op.eject_drive,
-            sw_reset=hid_op.duckypad_hid_sw_reset,
-            linked_profiles=link_check.linked_profile_dirs,
-            linked_files=link_check.linked_files,
-            plan_sync=file_sync.plan_sync,
-            apply_sync=file_sync.apply_sync,
-            refresh_hid_mirror=partial(file_sync.refresh_hid_mirror, delete_path=delete_path),
-            progress=show_device_progress,
-            pump=WINDOW.app.root.update,
-            now=datetime.now,
-            write_tree=profile_store.write_profile_tree,
-            backup_dir_name=profile_store.make_backup_dir_name,
-            free_backup_path=device_backup.free_device_backup_path,
-            back_up_tree=device_backup.back_up_device_tree,
-            import_zip=profile_transfer.import_profile_zip,
-            file_job=run_here,
+        deps=device_wiring.save_deps(
+            device_wiring.SaveUi(
+                msc_drive=put_duckypad_in_msc_mode_and_get_drive_path,
+                progress=show_device_progress,
+                pump=WINDOW.app.root.update,
+            )
         ),
     )
 
@@ -578,17 +529,8 @@ def export_profiles(selected_profiles: Sequence[int], zip_output_dir: str) -> No
 def save_and_zip(selected_profiles: Sequence[int], zip_output_dir: str) -> None:
     """Save every profile to the temp folder, zip the selected ones into ``zip_output_dir``, offer to show them."""
     ports = offload.offload_save(save_ports(), APP_STATE.jobs)
-
-    def zip_folder(source: str, zip_path: str) -> None:
-        ports.deps.file_job(partial(zip_directory, source, zip_path))
-
-    startup_checks.finish_stdlib_fetch(APP_STATE, ports.status)
-    temp_dp = DuckyPadDevice()
-    temp_dp.device_type = temp_dp.dp24
-    if save_flow.save_profile_to_temp_dir(APP_STATE.session, ports, temp_dp):
-        profile_transfer.zip_profiles(APP_STATE.session.profiles, selected_profiles, zip_output_dir, zip_folder)
-        if messagebox.askyesno('Info', 'Export Complete!\n\nFeel Free to Share Them!\n\nSee the Files?'):
-            open_directory_in_file_browser(zip_output_dir)
+    deps = device_wiring.export_deps(messagebox.askyesno)
+    export_flow.save_and_zip(APP_STATE, ports, deps, selected_profiles, zip_output_dir)
 
 
 def export_profile_click() -> None:
@@ -672,9 +614,9 @@ def has_unsaved_changes() -> bool:
     return session.has_unsaved_changes()
 
 
-def close_guard() -> ui_input_lock.CloseGuard:
+def close_guard() -> close_flow.CloseGuard:
     """What closing the window checks: an operation (step 8.1), its worker job (step 8.3), unsaved changes (B40)."""
-    return ui_input_lock.CloseGuard(
+    return close_flow.CloseGuard(
         is_busy=partial(operation.is_busy, APP_STATE),
         is_job_running=lambda: APP_STATE.jobs.is_running,
         has_unsaved_changes=has_unsaved_changes,
