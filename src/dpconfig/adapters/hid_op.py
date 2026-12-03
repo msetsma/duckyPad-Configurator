@@ -11,7 +11,7 @@ from pathlib import Path
 import hid
 import psutil
 
-from dpconfig.adapters import hid_transport, win_volume
+from dpconfig.adapters import hid_transport, posix_volume, win_volume
 from dpconfig.adapters.console_log import console
 from dpconfig.adapters.hid_common import scan_duckypads
 from dpconfig.adapters.hid_transport import (
@@ -111,6 +111,9 @@ _EJECT_COMMANDS: dict[str, tuple[str, ...]] = {
     'darwin': ('diskutil', 'unmountDisk', 'force'),
     'linux': ('umount', '-l'),
 }
+# Without a flush (B174) only a real unmount will do; a lazy one succeeds while another program uses the drive.
+_UNFLUSHED_EJECT_COMMANDS: dict[str, tuple[str, ...]] = {**_EJECT_COMMANDS, 'linux': ('umount',)}
+_SYSTEM_NAMES = {'darwin': 'macOS', 'linux': 'Linux'}
 _REBOOT_WAIT_S = 1
 EJECT_TIMEOUT_S = 30
 _EJECT_TIMEOUT_TEXT = (
@@ -120,7 +123,7 @@ _EJECT_TIMEOUT_TEXT = (
     'Then unplug the duckyPad, plug it in again and press Connect.'
 )
 _EJECT_UNCONFIRMED_TEXT = (
-    'Your profiles were copied, but Windows could not confirm that they are all on the SD card:\n{path}\n{error}\n\n'
+    'Your profiles were copied, but {system} could not confirm that they are all on the SD card:\n{path}\n{error}\n\n'
     'Do not unplug the duckyPad, and do not press Save or Connect yet: it may still be writing. It was not restarted.\n\n'
     'Wait a few minutes. If the drive is still listed in your file manager, eject it there. '
     'Then unplug the duckyPad, plug it in again and press Save again: it writes what is missing. '
@@ -128,16 +131,14 @@ _EJECT_UNCONFIRMED_TEXT = (
 )
 
 
-def _eject_argv(vol_str: str) -> list[str] | None:
-    """The unmount command for this platform, or None (Windows, other platforms, tool not found)."""
-    for platform_prefix, command in _EJECT_COMMANDS.items():
-        if platform_prefix in sys.platform:
-            tool = shutil.which(command[0])
-            if tool is None:
-                _logger.warning('eject: %s not found', command[0])
-                return None
-            return [tool, *command[1:], vol_str]
-    return None
+def _unconfirmed(system: str, path: str, error: object) -> EjectUnconfirmedError:
+    return EjectUnconfirmedError(_EJECT_UNCONFIRMED_TEXT.format(system=system, path=path, error=error))
+
+
+def _eject_argv(command: tuple[str, ...], vol_str: str) -> list[str] | None:
+    """``command`` with the path of its tool and the drive, or None when the tool is not found."""
+    tool = shutil.which(command[0])
+    return None if tool is None else [tool, *command[1:], vol_str]
 
 
 def _run_eject(argv: list[str]) -> tuple[int, str]:
@@ -158,29 +159,60 @@ def _eject_windows(vol_str: str) -> None:
     try:
         win_volume.eject(vol_str, EJECT_TIMEOUT_S)
     except (TimeoutError, win_volume.VolumeError) as e:
-        raise EjectUnconfirmedError(_EJECT_UNCONFIRMED_TEXT.format(path=vol_str, error=e)) from e
+        raise _unconfirmed('Windows', vol_str, e) from e
 
 
-def eject_drive(vol_str: str) -> None:
-    """Unmount the Pro's drive; Windows also waits a second before the reboot, as it always did (B76).
-
-    ``EjectTimeoutError`` when that does not end in time: the drive may still be written to.
-    On Windows its subclass ``EjectUnconfirmedError``, also when the drive cannot be flushed.
-    """
-    _logger.info('ejecting %s', vol_str)
-    argv = _eject_argv(vol_str)
-    if argv is None:
-        if 'win32' in sys.platform:
-            _eject_windows(vol_str)  # B76
-        if not any(prefix in sys.platform for prefix in _EJECT_COMMANDS):
-            time.sleep(_REBOOT_WAIT_S)
-        return
+def _unmount(argv: list[str], vol_str: str) -> str | None:
+    """Run the unmount command; what went wrong, or None. ``EjectTimeoutError`` when it does not end in time."""
     try:
         returncode, error_text = _run_eject(argv)
     except subprocess.TimeoutExpired as e:
         raise EjectTimeoutError(_EJECT_TIMEOUT_TEXT.format(seconds=EJECT_TIMEOUT_S, path=vol_str)) from e
-    if returncode != 0:
-        _logger.warning('eject failed (%s): %s', returncode, error_text)
+    return None if returncode == 0 else f'eject failed ({returncode}): {error_text}'
+
+
+def _eject_posix(platform: str, vol_str: str) -> None:
+    """Flush the drive, then unmount it (B174).
+
+    A flushed drive counts as ejected when the unmount fails: on Linux a normal user may
+    often not unmount it. A drive whose flush was refused must really be unmounted.
+    """
+    system = _SYSTEM_NAMES[platform]
+    try:
+        is_flushed = posix_volume.flush(vol_str, EJECT_TIMEOUT_S)
+    except OSError as e:
+        raise _unconfirmed(system, vol_str, e) from e
+    command = (_EJECT_COMMANDS if is_flushed else _UNFLUSHED_EJECT_COMMANDS)[platform]
+    argv = _eject_argv(command, vol_str)
+    try:
+        problem = f'eject: {command[0]} not found' if argv is None else _unmount(argv, vol_str)
+    except EjectTimeoutError as e:
+        if is_flushed:
+            raise
+        raise _unconfirmed(system, vol_str, f'{command[0]} did not end within {EJECT_TIMEOUT_S} seconds.') from e
+    if problem is None:
+        return
+    _logger.warning('%s', problem)
+    if not is_flushed:
+        raise _unconfirmed(system, vol_str, problem)
+
+
+def eject_drive(vol_str: str) -> None:
+    """Flush and unmount the Pro's drive; Windows also waits a second before the reboot, as it always did (B76).
+
+    ``EjectTimeoutError`` when the unmount does not end in time: the drive may still be written to.
+    Its subclass ``EjectUnconfirmedError`` when the files may not all be on the card: on Windows
+    also after a timeout, on macOS and Linux when the flush fails or does not end in time, or is
+    refused and the unmount does not succeed either (B174).
+    """
+    _logger.info('ejecting %s', vol_str)
+    for platform in _EJECT_COMMANDS:
+        if platform in sys.platform:
+            _eject_posix(platform, vol_str)
+            return
+    if 'win32' in sys.platform:
+        _eject_windows(vol_str)  # B76
+    time.sleep(_REBOOT_WAIT_S)
 
 
 def make_hid_file_path(file_op: DpFileOp) -> str:

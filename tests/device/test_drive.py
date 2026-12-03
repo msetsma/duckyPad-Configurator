@@ -10,7 +10,7 @@ from typing import BinaryIO
 
 import pytest
 
-from dpconfig.adapters import hid_op, win_volume
+from dpconfig.adapters import hid_op, posix_volume, win_volume
 from dpconfig.domain.domain_errors import DeviceError, EjectTimeoutError, EjectUnconfirmedError
 
 
@@ -157,6 +157,11 @@ def test_unknown_platform_has_no_drive(parts: Callable[[list[Part]], None], plat
     assert hid_op.get_duckypad_drive('DP24_1A2B') is None
 
 
+REAL_FLUSH = posix_volume.flush
+SYSTEMS = [('darwin', 'macOS'), ('linux', 'Linux')]
+FLUSHED = ('flush', '/Volumes/DP24 1A2B', 30)
+
+
 @pytest.fixture
 def shell(monkeypatch: pytest.MonkeyPatch) -> list[object]:
     """Record each eject command (argv list, never a shell string) and each sleep."""
@@ -171,22 +176,25 @@ def shell(monkeypatch: pytest.MonkeyPatch) -> list[object]:
     monkeypatch.setattr(hid_op.subprocess, 'Popen', popen)
     monkeypatch.setattr(hid_op.shutil, 'which', lambda name: f'/usr/bin/{name}')
     monkeypatch.setattr(hid_op.time, 'sleep', lambda s: calls.append(f'sleep {s}'))
+    monkeypatch.setattr(
+        hid_op.posix_volume, 'flush', lambda root, timeout_s: calls.append(('flush', root, timeout_s)) or True
+    )
     return calls
 
 
 @pytest.mark.parametrize(
     ('name', 'expected'),
     [
-        # B19
-        ('darwin', ['/usr/bin/diskutil', 'unmountDisk', 'force', '/Volumes/DP24 1A2B']),
-        ('linux', ['/usr/bin/umount', '-l', '/Volumes/DP24 1A2B']),
-        ('freebsd13', 'sleep 1'),
+        # B19; B174: the flush comes first
+        ('darwin', [FLUSHED, ['/usr/bin/diskutil', 'unmountDisk', 'force', '/Volumes/DP24 1A2B']]),
+        ('linux', [FLUSHED, ['/usr/bin/umount', '-l', '/Volumes/DP24 1A2B']]),
+        ('freebsd13', ['sleep 1']),
     ],
 )
-def test_eject_command(shell: list[object], platform: Callable[[str], None], name: str, expected: object) -> None:
+def test_eject_command(shell: list[object], platform: Callable[[str], None], name: str, expected: list[object]) -> None:
     platform(name)
     assert hid_op.eject_drive('/Volumes/DP24 1A2B') is None
-    assert shell == [expected]
+    assert shell == expected
 
 
 def test_windows_eject_flushes_and_dismounts_then_waits(
@@ -222,27 +230,121 @@ def test_eject_keeps_shell_metacharacters_in_the_path(shell: list[object], platf
     # B19
     platform('linux')
     hid_op.eject_drive('/media/x; touch pwned')
-    assert shell == [['/usr/bin/umount', '-l', '/media/x; touch pwned']]
+    assert shell[1:] == [['/usr/bin/umount', '-l', '/media/x; touch pwned']]
 
 
-def test_eject_without_the_tool_does_nothing(
-    shell: list[object], platform: Callable[[str], None], monkeypatch: pytest.MonkeyPatch
+def _eject_runs(monkeypatch: pytest.MonkeyPatch, code: str, *, is_flushed: bool = True) -> None:
+    """``eject_drive`` runs Python ``code`` as the unmount command's real process, after a fake flush."""
+    monkeypatch.setattr(hid_op.posix_volume, 'flush', lambda _root, _timeout_s: is_flushed)
+    monkeypatch.setattr(hid_op, '_eject_argv', lambda _command, path: [sys.executable, '-c', code, path])
+
+
+FAILS = "import sys; print('out'); print('busy', file=sys.stderr); sys.exit(32)"
+
+
+@pytest.mark.parametrize('name', ['darwin', 'linux'])
+def test_a_failed_unmount_of_a_flushed_drive_is_logged(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, platform: Callable[[str], None], name: str
 ) -> None:
-    platform('darwin')
-    monkeypatch.setattr(hid_op.shutil, 'which', lambda name: None)
-    hid_op.eject_drive('/Volumes/DP24')
+    """B174: a normal Linux user may often not unmount the drive, and the files are on the card."""
+    _eject_runs(monkeypatch, FAILS)
+    platform(name)
+    hid_op.eject_drive('/media/dp')
+    assert caplog.messages[-1] == 'eject failed (32): busy'
+
+
+@pytest.mark.parametrize(('name', 'system'), SYSTEMS)
+def test_b174_neither_a_flush_nor_an_unmount_raises(
+    monkeypatch: pytest.MonkeyPatch, platform: Callable[[str], None], name: str, system: str
+) -> None:
+    _eject_runs(monkeypatch, FAILS, is_flushed=False)
+    platform(name)
+    with pytest.raises(EjectUnconfirmedError) as caught:
+        hid_op.eject_drive('/media/dp')
+    text = str(caught.value)
+    assert text.startswith(
+        f'Your profiles were copied, but {system} could not confirm that they are all on the SD card:'
+    )
+    assert '/media/dp\neject failed (32): busy\n' in text
+    assert 'press Save again' in text
+
+
+@pytest.mark.parametrize(
+    ('name', 'command'), [('darwin', ['/usr/bin/diskutil', 'unmountDisk', 'force']), ('linux', ['/usr/bin/umount'])]
+)
+def test_b174_without_a_flush_a_real_unmount_is_enough(
+    shell: list[object], monkeypatch: pytest.MonkeyPatch, platform: Callable[[str], None], name: str, command: list[str]
+) -> None:
+    """Not ``umount -l``: it succeeds before the writes are on the card when another program uses the drive."""
+    monkeypatch.setattr(hid_op.posix_volume, 'flush', lambda _root, _timeout_s: False)
+    platform(name)
+    hid_op.eject_drive('/media/dp')
+    assert shell == [[*command, '/media/dp']]
+
+
+@pytest.mark.parametrize('failure', [OSError(5, 'I/O error'), TimeoutError('not within 30 seconds')])
+def test_b174_a_failed_flush_raises_and_leaves_the_drive_mounted(
+    shell: list[object], monkeypatch: pytest.MonkeyPatch, platform: Callable[[str], None], failure: OSError
+) -> None:
+    """An unmount after it could succeed and hide the error: both kernels ignore write errors there."""
+
+    def flush(root: str, timeout_s: float) -> bool:
+        raise failure
+
+    monkeypatch.setattr(hid_op.posix_volume, 'flush', flush)
+    for name, system in SYSTEMS:
+        platform(name)
+        with pytest.raises(EjectUnconfirmedError) as caught:
+            hid_op.eject_drive('/media/dp')
+        assert f'but {system} could not' in str(caught.value)
+        assert str(failure) in str(caught.value)
     assert shell == []
 
 
-def _eject_runs(monkeypatch: pytest.MonkeyPatch, code: str) -> None:
-    """``eject_drive`` runs Python ``code`` as the unmount command's real process."""
-    monkeypatch.setattr(hid_op, '_eject_argv', lambda path: [sys.executable, '-c', code, path])
+@pytest.mark.parametrize('name', ['darwin', 'linux'])
+def test_b174_a_gone_drive_is_not_confirmed(
+    shell: list[object], monkeypatch: pytest.MonkeyPatch, platform: Callable[[str], None], tmp_path: Path, name: str
+) -> None:
+    """The real flush, on a path that is gone: pulled out or ejected, nothing proves that the files are on the card."""
+    monkeypatch.setattr(hid_op.posix_volume, 'flush', REAL_FLUSH)
+    platform(name)
+    with pytest.raises(EjectUnconfirmedError):
+        hid_op.eject_drive(str(tmp_path / 'gone'))
+    assert shell == []
 
 
-def test_failed_eject_is_logged(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
-    _eject_runs(monkeypatch, "import sys; print('out'); print('busy', file=sys.stderr); sys.exit(32)")
+@pytest.mark.parametrize('name', ['darwin', 'linux'])
+def test_b174_a_missing_tool_needs_a_flush(
+    shell: list[object], monkeypatch: pytest.MonkeyPatch, platform: Callable[[str], None], name: str
+) -> None:
+    platform(name)
+    monkeypatch.setattr(hid_op.shutil, 'which', lambda _name: None)
     hid_op.eject_drive('/media/dp')
-    assert caplog.messages[-1] == 'eject failed (32): busy'
+    assert shell == [('flush', '/media/dp', 30)]
+    monkeypatch.setattr(hid_op.posix_volume, 'flush', lambda _root, _timeout_s: False)
+    with pytest.raises(EjectUnconfirmedError, match='not found'):
+        hid_op.eject_drive('/media/dp')
+
+
+def test_the_windows_warning_text_is_unchanged(
+    shell: list[object], platform: Callable[[str], None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def eject(root: str, timeout_s: float) -> None:
+        raise TimeoutError('slow')
+
+    platform('win32')
+    monkeypatch.setattr(hid_op.win_volume, 'eject', eject)
+    with pytest.raises(EjectUnconfirmedError) as caught:
+        hid_op.eject_drive('E:\\')
+    assert str(caught.value) == (
+        'Your profiles were copied, but Windows could not confirm that they are all on the SD card:\nE:\\\nslow\n\n'
+        'Do not unplug the duckyPad, and do not press Save or Connect yet: it may still be writing. '
+        'It was not restarted.\n\n'
+        'Wait a few minutes. If the drive is still listed in your file manager, eject it there. '
+        'Then unplug the duckyPad, plug it in again and press Save again: it writes what is missing. '
+        'Your edits are still in this window.'
+    )
+    assert shell == []
 
 
 WAIT_FOR_GO = """
@@ -256,7 +358,17 @@ print('late', file=sys.stderr, flush=True)
 END_WAIT_S = 20
 
 
-def test_eject_timeout_raises_and_leaves_the_command_running(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize('name', ['darwin', 'linux'])
+@pytest.mark.parametrize(('is_flushed', 'error'), [(True, EjectTimeoutError), (False, EjectUnconfirmedError)])
+def test_eject_timeout_raises_and_leaves_the_command_running(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    platform: Callable[[str], None],
+    name: str,
+    *,
+    is_flushed: bool,
+    error: type[EjectTimeoutError],
+) -> None:
     """Step 8.4: killing the unmount could cut a flush short, and waiting for a stuck one would hang again."""
     started: list[subprocess.Popen[bytes]] = []
     real_popen = subprocess.Popen
@@ -265,7 +377,8 @@ def test_eject_timeout_raises_and_leaves_the_command_running(tmp_path: Path, mon
         started.append(real_popen(argv, stdout=stdout, stderr=stderr))
         return started[-1]
 
-    _eject_runs(monkeypatch, WAIT_FOR_GO)
+    _eject_runs(monkeypatch, WAIT_FOR_GO, is_flushed=is_flushed)
+    platform(name)
     monkeypatch.setattr(hid_op.subprocess, 'Popen', popen)
     monkeypatch.setattr(hid_op, 'EJECT_TIMEOUT_S', 0.2)
     try:
@@ -278,8 +391,9 @@ def test_eject_timeout_raises_and_leaves_the_command_running(tmp_path: Path, mon
     assert is_running
     assert exit_codes == [0]
     assert (tmp_path / 'ended').exists()
+    assert type(caught.value) is error  # B174: only a flushed drive's edits count as saved
     assert str(tmp_path) in str(caught.value)
-    assert 'after 0.2 seconds' in str(caught.value)
+    assert '0.2 seconds' in str(caught.value)
 
 
 def test_eject_limit_is_30_s_and_no_device_error() -> None:
