@@ -23,6 +23,7 @@ B152: every other error that stops the sync says how to keep the edits and finis
 import shutil
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 from dpconfig.adapters.console_log import console
@@ -318,7 +319,8 @@ def confirm_profile_deletes(state: Session, ports: SavePorts, plan: SyncPlan) ->
 
 def ask_stale_key_files(state: Session, ports: SavePorts, plan: SyncPlan, protected: frozenset[str]) -> frozenset[str]:
     """B4: ask whether to delete old key files the model would revive for a reassigned key; the paths to delete."""
-    stale = stale_key_files.find_stale(protected, plan.device_root, plan.model_root)
+    find_stale = partial(stale_key_files.find_stale, protected, plan.device_root, plan.model_root)
+    stale = ports.deps.file_job(find_stale)
     stale = tuple(item for item in stale if item.path not in state.skipped_on_load.kept)
     if not stale:
         return frozenset()
@@ -366,7 +368,7 @@ def _ready_target(state: Session, ports: SavePorts) -> bool:
     A drive that does not come back, or a local folder or HID mirror that is
     gone, cancels Save with a dialog before anything reaches the device.
     """
-    if state.root_path and Path(state.root_path).is_dir():
+    if state.root_path and ports.deps.file_job(Path(state.root_path).is_dir):
         return True
     if state.device.connection_type == state.device.usbmsc:
         drive_path = ports.deps.msc_drive(connected_info(state.device))
@@ -386,7 +388,7 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str) -> 
     deps = ports.deps
     if not _ready_target(state, ports):
         return
-    written = state.skipped_on_load.written_over(state.root_path)
+    written = state.skipped_on_load.written_over(state.root_path, deps.file_job)
     protected = state.skipped_on_load.report.protected_paths - written
     plan = deps.plan_sync(state.root_path, this_backup_path, protected)
     if not confirm_profile_deletes(state, ports, plan):
@@ -394,14 +396,14 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str) -> 
         return
     deleting = ask_stale_key_files(state, ports, plan, protected)
     if deleting:
-        protected = stale_key_files.release(protected, deleting, plan.device_root)
+        protected = deps.file_job(partial(stale_key_files.release, protected, deleting, plan.device_root))
         plan = deps.plan_sync(state.root_path, this_backup_path, protected)
     if not back_up_device(state, ports, plan):
         return
     state.mark_sync_started()
-    state.skipped_on_load.sync_started(plan, written)
+    state.skipped_on_load.sync_started(plan, written, deps.file_job)
     deps.apply_sync(plan, state.device, deps.progress)
-    state.skipped_on_load.synced(this_backup_path, deleting, renamed_dirs(plan.ops))
+    state.skipped_on_load.synced(this_backup_path, deleting, renamed_dirs(plan.ops), deps.file_job)
     _reboot_device(state, ports, this_backup_path, protected)
     state.mark_saved()
     ports.status.set('Done!')
@@ -476,7 +478,7 @@ def save_profile_to_temp_dir(
     """
     if has_untrimmed_names(state, ports, 'Export'):
         return False
-    shutil.rmtree(ports.deps.temp_dir_path, ignore_errors=True)
+    ports.deps.file_job(partial(shutil.rmtree, ports.deps.temp_dir_path, ignore_errors=True))
     if steps.save_everything(state, ports, ports.deps.temp_dir_path, dp_obj) is False:
         ports.dialogs.showerror('Error', 'Profile Export Failed')
         return False

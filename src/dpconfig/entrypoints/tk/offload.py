@@ -1,6 +1,6 @@
-"""Connect's and Save's ports with the blocking calls on a worker (steps 8.3 and 8.4, B11). Tk-free.
+"""Connect's, Save's, Import's and Export's ports with the blocking calls on a worker (steps 8.3 and 8.4, B11).
 
-``tk_gui`` wraps the ports at click time, so ``connect_ports`` and ``save_ports``
+Tk-free. ``tk_gui`` wraps the ports at click time, so ``connect_ports`` and ``save_ports``
 still carry the real callables. Each wrapped call blocks its flow as before and
 pumps ``ports.status.update`` (``root.update``) while it waits. The drive wait
 and the firmware gate are built inside the flow, so ``tk_gui`` wraps their
@@ -31,7 +31,7 @@ def _offloaded[**P, T](function: Callable[P, T], jobs: JobRunner, pump: Callable
 
 
 def offload_connect(ports: ConnectPorts, jobs: JobRunner) -> ConnectPorts:
-    """``ports`` whose scan, RTC, SD dump and tree load run through ``jobs``; progress shows on the Tk thread."""
+    """``ports`` whose scan, RTC, pause, SD dump and tree load run through ``jobs``; progress shows on the Tk thread."""
     deps, pump = ports.deps, ports.status.update
 
     def dump_sd(hid_path: bytes, dump_path: str, backup_path: str, progress: ProgressCallback | None) -> bool:
@@ -43,6 +43,7 @@ def offload_connect(ports: ConnectPorts, jobs: JobRunner) -> ConnectPorts:
             deps,
             scan=_offloaded(deps.scan, jobs, pump),
             sync_rtc=_offloaded(deps.sync_rtc, jobs, pump),
+            sleep=_offloaded(deps.sleep, jobs, pump),
             dump_sd=dump_sd,
             load_tree=_offloaded(deps.load_tree, jobs, pump),
         ),
@@ -65,11 +66,14 @@ def offload_fw_gate(ports: FwGatePorts, jobs: JobRunner, pump: Callable[[], obje
 
 
 def offload_save(ports: SavePorts, jobs: JobRunner) -> SavePorts:
-    """``ports`` whose link checks, plan, backup, sync, eject, reset and mirror refresh run through ``jobs``."""
+    """``ports`` whose file checks, plan, backup, sync, eject, reset, mirror refresh and unzip run through ``jobs``."""
     deps, pump = ports.deps, ports.status.update
 
     def apply_sync(plan: SyncPlan, device: DuckyPadDevice, progress: ProgressCallback | None) -> object:
         return jobs.run(lambda report: deps.apply_sync(plan, device, report), pump, progress)
+
+    def file_job[T](job: Callable[[], T], /) -> T:
+        return jobs.run(lambda _report: deps.file_job(job), pump)
 
     return replace(
         ports,
@@ -78,10 +82,13 @@ def offload_save(ports: SavePorts, jobs: JobRunner) -> SavePorts:
             linked_profiles=_offloaded(deps.linked_profiles, jobs, pump),
             linked_files=_offloaded(deps.linked_files, jobs, pump),
             plan_sync=_offloaded(deps.plan_sync, jobs, pump),
+            free_backup_path=_offloaded(deps.free_backup_path, jobs, pump),
             back_up_tree=_offloaded(deps.back_up_tree, jobs, pump),
             apply_sync=apply_sync,
             eject=_offloaded(deps.eject, jobs, pump),
             sw_reset=_offloaded(deps.sw_reset, jobs, pump),
             refresh_hid_mirror=_offloaded(deps.refresh_hid_mirror, jobs, pump),
+            import_zip=_offloaded(deps.import_zip, jobs, pump),
+            file_job=file_job,
         ),
     )

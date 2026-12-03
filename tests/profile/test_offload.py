@@ -5,6 +5,7 @@ import shutil
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,7 @@ from connect_fakes import FakeGui, make_connect_run
 from profile_support import TREES, add_blank_key, key_at
 from save_fakes import RecordingGui, SaveRun, make_save_run
 
+from dpconfig.adapters.load_report import LoadReport, SkippedPath, SkipReason
 from dpconfig.adapters.progress_report import ProgressCallback
 from dpconfig.domain import duck_objs
 from dpconfig.domain.device_model import DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
@@ -21,27 +23,31 @@ from dpconfig.domain.domain_errors import (
     DeviceError,
     EjectTimeoutError,
     MirrorUpdateError,
+    ProfileImportError,
     ProfileLoadError,
     SyncDeleteError,
 )
 from dpconfig.entrypoints.tk.offload import offload_connect, offload_drive_wait, offload_fw_gate, offload_save
-from dpconfig.service_layer import file_sync
+from dpconfig.service_layer import file_sync, load_notice, save_flow, stale_key_files
 from dpconfig.service_layer.drive_wait import MscWait, msc_drive_path
 from dpconfig.service_layer.ui_ports import FwGatePorts
 from dpconfig.service_layer.update_label import LabelColors
 from dpconfig.service_layer.worker import JobRunner
 
 
-CONNECT_JOBS = {'scan', 'sync_rtc', 'dump_sd', 'load_tree'}
+CONNECT_JOBS = {'scan', 'sync_rtc', 'sleep', 'dump_sd', 'load_tree'}
 SAVE_JOBS = {
     'linked_profiles',
     'linked_files',
     'plan_sync',
+    'free_backup_path',
     'back_up_tree',
     'apply_sync',
     'eject',
     'sw_reset',
     'refresh_hid_mirror',
+    'import_zip',
+    'file_job',
 }
 
 
@@ -103,10 +109,12 @@ SAVE_CALLS: dict[str, tuple[object, ...]] = {
     'linked_profiles': ('root',),
     'linked_files': ('root', 'scope'),
     'plan_sync': ('root', 'backup', frozenset({'kept'})),
+    'free_backup_path': ('backup',),
     'back_up_tree': ('root', 'copy', 'duckyPad'),
     'eject': ('root',),
     'sw_reset': ('info',),
     'refresh_hid_mirror': ('mirror', 'backup', frozenset({'kept'})),
+    'import_zip': ('profile.zip', 'temp'),
 }
 
 
@@ -261,10 +269,11 @@ JOB_CALLS: dict[str, tuple[object, ...]] = {
     'load_tree': ('root',),
     'scan': (),
     'sync_rtc': (b'path',),
+    'sleep': (0.1,),
 }
 
 
-@pytest.mark.parametrize('name', sorted(CONNECT_JOBS | SAVE_JOBS))
+@pytest.mark.parametrize('name', sorted((CONNECT_JOBS | SAVE_JOBS) - {'file_job'}))
 def test_every_job_pumps_the_status_line_while_it_runs(tmp_path: Path, name: str) -> None:
     pumped = threading.Event()
 
@@ -392,3 +401,146 @@ def test_save_warns_about_the_workers_eject_timeout(tmp_path: Path) -> None:
     assert gui.calls[-2:] == ['status:Saved, but not ejected', 'warning']
     assert 'reset' not in gui.calls
     assert (tmp_path / 'card' / 'profile_New').is_dir()
+
+
+def test_file_job_runs_on_the_worker_pumps_and_raises_the_same_error(tmp_path: Path) -> None:
+    pumped = threading.Event()
+    error = CallError('drive gone')
+
+    @dataclass(frozen=True)
+    class PumpedGui(RecordingGui):
+        def update(self) -> None:
+            assert not _is_worker()
+            pumped.set()
+
+    def fail() -> None:
+        raise error
+
+    file_job = offload_save(make_save_run(tmp_path, PumpedGui(), make_session()).ports, JobRunner()).deps.file_job
+    assert file_job(lambda: (_is_worker(), pumped.wait(JOB_WAIT_S))) == (True, True)
+    with pytest.raises(CallError) as caught:
+        file_job(fail)
+    assert caught.value is error
+
+
+OLD_RELEASE = 'profile_New/key1-release.txt'
+OLD_PRESS = 'profile_New/key1.txt'
+CHECKS = {
+    (Path, 'is_dir'),
+    (load_notice, 'is_written_over'),
+    (load_notice, 'protected_writes'),
+    (LoadReport, 'released_by'),
+    (stale_key_files, 'find_stale'),
+    (stale_key_files, 'release'),
+}
+
+
+def _save_over_old_key_files(tmp_path: Path, gui: RecordingGui) -> SaveRun:
+    """A Save of profile New to a card that holds key files of an old New, which the load skipped."""
+    run = _local_save(tmp_path, gui)
+    (tmp_path / 'card' / 'profile_New').mkdir()
+    for path in (OLD_RELEASE, OLD_PRESS):
+        (tmp_path / 'card' / path).write_bytes(b'STRING old\n')
+    skipped = tuple(SkippedPath(path, SkipReason.KEY_NOT_LOADED) for path in (OLD_PRESS, OLD_RELEASE))
+    run.state.skipped_on_load.loaded(LoadReport(skipped=skipped))
+    return run
+
+
+def test_saves_target_checks_run_on_the_worker(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The target's folder, the old key files, and which skipped files a sync writes, wrote or released."""
+    on_worker: dict[str, set[bool]] = {}
+
+    def watch(owner: object, name: str) -> None:
+        real = getattr(owner, name)
+
+        def call(*args: object, **kwargs: object) -> object:
+            if name != 'is_dir' or args == (tmp_path / 'card',):
+                on_worker.setdefault(name, set()).add(_is_worker())
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(owner, name, call)
+
+    run = _save_over_old_key_files(tmp_path, YesGui())
+
+    def stop(*args: object) -> None:
+        del args
+        raise SyncDeleteError('locked')
+
+    # Not the second Save's second: the two would share a backup folder.
+    stopped = run.with_deps(apply_sync=stop, now=lambda: datetime(2026, 1, 2, tzinfo=UTC))
+    for owner, name in CHECKS:
+        watch(owner, name)
+    stopped.save_click()
+    run.save_click()
+    assert on_worker == {name: {True} for _, name in CHECKS}
+    assert not (tmp_path / 'card' / OLD_RELEASE).exists()
+    assert run.state.skipped_on_load.report.skipped == ()
+
+
+@pytest.mark.parametrize('name', ['find_stale', 'release'])
+def test_a_failed_check_stops_save_before_the_sync(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    def fail(*args: object) -> None:
+        del args
+        raise PermissionError('denied')
+
+    gui = YesGui()
+    run = _save_over_old_key_files(tmp_path, gui)
+    before = run.state.skipped_on_load.report
+    monkeypatch.setattr(stale_key_files, name, fail)
+    run.save_click()
+    assert gui.calls[-1].splitlines()[0] == 'info:denied'
+    assert 'status:Done!' not in gui.calls
+    assert run.state.skipped_on_load.report == before
+    assert (tmp_path / 'card' / OLD_PRESS).read_bytes() == b'STRING old\n'
+    assert set(gui.on_main) == {True}
+
+
+@dataclass(frozen=True)
+class ImportGui(SaveGui):
+    """Picks ``profile.zip``."""
+
+    def askopenfilename(self, title: str) -> str:
+        del title
+        return 'profile.zip'
+
+
+def test_import_unzips_on_the_worker_and_adds_the_profile(tmp_path: Path) -> None:
+    profile = duck_objs.dp_profile()
+    profile.name = 'New'
+    on_worker: list[bool] = []
+
+    def import_zip(zip_path: str, temp_dir: str) -> duck_objs.dp_profile:
+        assert (zip_path, temp_dir) == ('profile.zip', str(tmp_path / 'temp_dir'))
+        on_worker.append(_is_worker())
+        return profile
+
+    gui = ImportGui()
+    run = make_save_run(tmp_path, gui, make_session(), import_zip=import_zip)
+    save_flow.import_profile(run.state, offload_save(run.ports, JobRunner()))
+    assert (on_worker, run.state.profiles, gui.calls[-1]) == ([True], [profile], 'display')
+
+
+def test_import_shows_the_workers_error_and_adds_nothing(tmp_path: Path) -> None:
+    def import_zip(*args: object) -> None:
+        del args
+        raise ProfileImportError('bad zip')
+
+    gui = ImportGui()
+    run = make_save_run(tmp_path, gui, make_session(), import_zip=import_zip)
+    save_flow.import_profile(run.state, offload_save(run.ports, JobRunner()))
+    assert (gui.calls[-1], run.state.profiles, gui.on_main) == ('error:bad zip', [], [True])
+
+
+def test_export_clears_the_temp_folder_on_the_worker(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / 'temp_dir' / 'profile_Old').mkdir(parents=True)
+    real, on_worker = shutil.rmtree, []
+
+    def rmtree(path: str, *, ignore_errors: bool) -> None:
+        on_worker.append(_is_worker())
+        real(path, ignore_errors=ignore_errors)
+
+    monkeypatch.setattr(shutil, 'rmtree', rmtree)
+    run = _local_save(tmp_path, SaveGui())
+    assert save_flow.save_profile_to_temp_dir(run.state, run.ports, run.state.device) is True
+    assert on_worker == [True]
+    assert [path.name for path in (tmp_path / 'temp_dir').glob('profile_*/')] == ['profile_New']
