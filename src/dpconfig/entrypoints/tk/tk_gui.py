@@ -44,6 +44,7 @@ from dpconfig.adapters.shared import (
     hid_dump_path,
     open_directory_in_file_browser,
     temp_dir_path,
+    zip_directory,
 )
 from dpconfig.domain import duck_objs
 from dpconfig.domain.device_model import DuckyPadDevice
@@ -98,6 +99,7 @@ from dpconfig.service_layer.ui_ports import (
     SavePorts,
     ScriptEditorPorts,
 )
+from dpconfig.service_layer.worker import run_here
 
 
 __all__ = ['main', 'start_gui']
@@ -295,6 +297,7 @@ def save_ports() -> SavePorts:
             free_backup_path=device_backup.free_device_backup_path,
             back_up_tree=device_backup.back_up_device_tree,
             import_zip=profile_transfer.import_profile_zip,
+            file_job=run_here,
         ),
     )
 
@@ -535,7 +538,8 @@ def show_app_update(label: Label, colors: update_label.LabelColors, version: str
 
 def import_profile_click() -> None:
     """The Import button: ``save_flow.import_profile`` over ``APP_STATE`` and this GUI's ports."""
-    run_exclusive('Import', lambda: save_flow.import_profile(APP_STATE.session, save_ports()))
+    ports = offload.offload_save(save_ports(), APP_STATE.jobs)
+    run_exclusive('Import', lambda: save_flow.import_profile(APP_STATE.session, ports))
 
 
 def ask_export_dir() -> str:
@@ -550,11 +554,16 @@ def export_profiles(selected_profiles: Sequence[int], zip_output_dir: str) -> No
 
 def save_and_zip(selected_profiles: Sequence[int], zip_output_dir: str) -> None:
     """Save every profile to the temp folder, zip the selected ones into ``zip_output_dir``, offer to show them."""
-    startup_checks.finish_stdlib_fetch(APP_STATE, status_line())
+    ports = offload.offload_save(save_ports(), APP_STATE.jobs)
+
+    def zip_folder(source: str, zip_path: str) -> None:
+        ports.deps.file_job(partial(zip_directory, source, zip_path))
+
+    startup_checks.finish_stdlib_fetch(APP_STATE, ports.status)
     temp_dp = DuckyPadDevice()
     temp_dp.device_type = temp_dp.dp24
-    if save_flow.save_profile_to_temp_dir(APP_STATE.session, save_ports(), temp_dp):
-        profile_transfer.zip_profiles(APP_STATE.session.profiles, selected_profiles, zip_output_dir)
+    if save_flow.save_profile_to_temp_dir(APP_STATE.session, ports, temp_dp):
+        profile_transfer.zip_profiles(APP_STATE.session.profiles, selected_profiles, zip_output_dir, zip_folder)
         if messagebox.askyesno('Info', 'Export Complete!\n\nFeel Free to Share Them!\n\nSee the Files?'):
             open_directory_in_file_browser(zip_output_dir)
 

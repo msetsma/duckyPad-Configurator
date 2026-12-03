@@ -25,6 +25,7 @@ from dpconfig.domain.domain_errors import (
     DeviceBackupError,
     DeviceError,
     EjectTimeoutError,
+    EjectUnconfirmedError,
     HidRequestError,
     NotConnectedError,
     SaveError,
@@ -359,6 +360,19 @@ def test_an_eject_timeout_warns_and_neither_reboots_nor_shows_done(tmp_path: Pat
     assert gui.calls[-4:] == ['sync', 'status:Ejecting...', 'status:Saved, but not ejected', 'warning']
     assert gui.titles[-1] == ('warning', save_flow.EJECT_TIMEOUT_TITLE)
     assert state.has_unsaved_changes() is False
+
+
+def test_an_unconfirmed_eject_also_keeps_the_edits_unsaved(tmp_path: Path) -> None:
+    """B76: files may be missing on the card, so a later Connect must ask before it drops the edits."""
+    gui = RecordingGui()
+
+    def eject(path: str) -> None:
+        raise EjectUnconfirmedError(path)
+
+    state = _edited(_connected('usbmsc'))
+    _empty_plan_run(tmp_path, gui, state, eject=eject).save_click()
+    assert gui.calls[-4:] == ['sync', 'status:Ejecting...', 'status:Saved, but not ejected', 'warning']
+    assert state.has_unsaved_changes() is True
 
 
 def test_2020_save_reboots_then_refreshes_the_hid_mirror(tmp_path: Path) -> None:

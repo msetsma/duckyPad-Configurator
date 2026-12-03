@@ -12,14 +12,31 @@ from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from queue import SimpleQueue
+from typing import Protocol
 
 from dpconfig.adapters.console_log import console
 from dpconfig.adapters.progress_report import ProgressCallback, report_progress
 
 
-__all__ = ['POLL_S', 'JobRunner', 'JobRunningError']
+__all__ = ['POLL_S', 'FileJob', 'JobRunner', 'JobRunningError', 'run_here']
 
 POLL_S = 0.05
+
+
+class FileJob(Protocol):
+    """Runs a check of files that can stall on a slow or gone drive; its result or its own exception comes back.
+
+    The rules for a job hold for what it gets: no widget, dialog, live profile or setting, and no state write.
+    """
+
+    def __call__[T](self, job: Callable[[], T], /) -> T:
+        """The result of ``job()``."""
+        ...
+
+
+def run_here[T](job: Callable[[], T], /) -> T:
+    """The plain ``FileJob``: ``job()`` on the caller's thread; ``offload`` puts it on the worker."""
+    return job()
 
 
 class JobRunningError(RuntimeError):

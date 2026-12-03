@@ -7,6 +7,8 @@ HTTP GET (``http_fetch.HttpGet``) and the clock as parameters; the defaults are
 
 import logging
 import os
+import re
+import stat
 import threading
 import time
 from collections.abc import Callable
@@ -21,6 +23,7 @@ from dpconfig.domain.domain_errors import NetworkError
 
 
 __all__ = [
+    'STALE_TEMP_HOURS',
     'STARTUP_FETCH_TIMEOUT_S',
     'STDLIB_CHECK_INTERVAL_HOURS',
     'STDLIB_FETCH_TIMEOUT_S',
@@ -38,6 +41,8 @@ logger = logging.getLogger(__name__)
 
 STDLIB_FETCH_TIMEOUT_S = 30
 STARTUP_FETCH_TIMEOUT_S = 5
+# A cache write takes far less than a second; a running one never leaves its file unchanged this long.
+STALE_TEMP_HOURS = 24
 
 Clock = Callable[[], float]
 
@@ -88,6 +93,8 @@ END_FUN
 """
 
 std_lib_filename_prefix = 'dpds_stdlib'
+# The name _write_whole gives its temporary file: <cache file>.<process id>.<thread id>.tmp
+_TEMP_NAME = re.compile(rf'{std_lib_filename_prefix}_[0-9]+\.txt\.[0-9]+\.[0-9]+\.tmp')
 
 # requests.RequestException subclasses OSError: catch these before _FETCH_OTHER_ERRORS.
 _FETCH_NETWORK_ERRORS = (NetworkError, requests.exceptions.RequestException)
@@ -194,6 +201,36 @@ def _remove_best_effort(file_path: Path) -> None:
         logger.debug('fetch_update: could not delete %s: %s', file_path, e)
 
 
+def _is_stale_temp(path: Path, current_time: int) -> bool:
+    if not _TEMP_NAME.fullmatch(path.name):
+        return False
+    info = path.lstat()
+    return stat.S_ISREG(info.st_mode) and current_time - info.st_mtime >= STALE_TEMP_HOURS * 3600
+
+
+def _remove_if_stale(path: Path, current_time: int) -> None:
+    try:
+        if _is_stale_temp(path, current_time):
+            path.unlink()
+    except OSError as e:
+        logger.debug('fetch_update: could not delete %s: %s', path, e)
+
+
+def _remove_stale_temps(stdlib_path: str, current_time: int) -> None:
+    """Delete the temporary files of writes that the end of the app cut off; an ``OSError`` only leaves them.
+
+    A younger one may belong to another running instance. Losing a file it still writes would only fail that
+    write, which keeps the cache.
+    """
+    try:
+        entries = list(Path(stdlib_path).iterdir())
+    except OSError as e:
+        logger.debug('fetch_update: could not list %s: %s', stdlib_path, e)
+        return
+    for entry in entries:
+        _remove_if_stale(entry, current_time)
+
+
 def _write_whole(path: Path, text: str) -> None:
     """Write ``path`` in one step: the startup fetch's thread can end with the app at any point.
 
@@ -223,6 +260,7 @@ def _fetch_and_store(
     stdlib_path: str, force_fetch: bool, timeout_s: float, fetch: HttpGet, clock: Clock
 ) -> stdlib_fetch_result:
     current_time = int(clock())
+    _remove_stale_temps(stdlib_path, current_time)
     existing_files = _cached_files(stdlib_path)
     if not force_fetch and _is_too_soon(current_time, _latest_stamp(existing_files)):
         return stdlib_fetch_result.TOO_SOON
@@ -241,6 +279,7 @@ def fetch_update(
 ) -> stdlib_fetch_result:
     """Download the latest stdlib into ``stdlib_path``, replacing every cached copy.
 
+    First deletes old temporary files that a cut-off write left (``_remove_stale_temps``).
     Skipped (TOO_SOON) while the newest cached copy is under
     ``STDLIB_CHECK_INTERVAL_HOURS`` old, unless ``force_fetch``. Never raises for a
     network or file error: those return NETWORK_ERROR / OTHER_ERROR and keep the cache.

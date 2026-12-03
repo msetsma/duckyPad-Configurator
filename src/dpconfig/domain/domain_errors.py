@@ -16,6 +16,7 @@ __all__ = [
     'DeviceUnreachableError',
     'DuckypadError',
     'EjectTimeoutError',
+    'EjectUnconfirmedError',
     'FolderTakenError',
     'HidRequestError',
     'MirrorUpdateError',
@@ -109,7 +110,11 @@ class SyncDeleteError(DuckypadError):
 
 
 class EjectTimeoutError(DuckypadError):
-    """The unmount command of a synced Pro drive did not end in time; it was left running (step 8.4)."""
+    """The eject of a synced Pro drive did not end in time; it was left running (step 8.4)."""
+
+
+class EjectUnconfirmedError(EjectTimeoutError):
+    """Windows could not flush a synced Pro drive, or not in time, so files may be missing on the card (B76)."""
 
 
 class NetworkError(DuckypadError):

@@ -2,6 +2,9 @@ from dpconfig.domain import profile_codec
 from dpconfig.domain.dp_constants import MAX_KEY_COUNT
 
 
+__all__ = ['dp_global_settings', 'dp_key', 'dp_profile']
+
+
 class dp_key(object):
     def __str__(self):
         ret = ""

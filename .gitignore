@@ -8,3 +8,8 @@ src/pgmlst*
 build/
 dist/
 tests/ui/_actual/
+
+# Outputs of the build scripts in src/ (docs/build-and-release.md, section 4)
+src/*.zip
+src/*.spec
+src/duckypad_config_*/

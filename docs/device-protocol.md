@@ -222,9 +222,24 @@ Drive lookup and eject by OS:
 | | Windows | macOS | Linux |
 |---|---|---|---|
 | Find drive | `psutil.disk_partitions()` with `removable` in opts and `fat` in fstype, then `win32api.GetVolumeInformation(mountpoint)[0]` contains label (case-insensitive) | first partition whose **mountpoint** contains label | same as macOS |
-| Eject (`hid_op.eject_drive`) | no eject: only `time.sleep(1)` (`_WINDOWS_EJECT_WAIT_S`) before the reboot (B76, open) | `diskutil unmountDisk force <path>`, 30 s limit | `umount -l <path>`, 30 s limit |
+| Eject (`hid_op.eject_drive`) | `win_volume.eject`: flush, lock, flush, dismount; 30 s limit; then 1 s (`_REBOOT_WAIT_S`) before the reboot (B76) | `diskutil unmountDisk force <path>`, 30 s limit | `umount -l <path>`, 30 s limit |
 
-`win32api` comes from `pywin32`, which `requirements.txt` installs on Windows only (`sys_platform == "win32"` marker; missing before the B23 fix). Since step 5 (B19) the macOS/Linux eject runs with an argument list built by `hid_op._eject_argv` (no shell; the tool is found with `shutil.which`), so spaces and shell metacharacters in the mount path stay part of it; a missing tool or a non-zero exit is logged at WARNING, not shown. Since step 8.4 `hid_op._run_eject` uses `subprocess.Popen` and waits `EJECT_TIMEOUT_S` (30 s; `subprocess.run` with no limit before). On a timeout it leaves the command running and `eject_drive` raises `EjectTimeoutError`. Save then warns the user not to unplug yet and sends no reset. Before step 5 both commands ran through `os.system` with the path unquoted (`hid_op.py:65-72` at `e8d5d58`). B76 is the open Windows part of B19: the proper fix is a real flush, lock or dismount of the volume instead of a fixed sleep.
+`win32api` comes from `pywin32`, which `requirements.txt` installs on Windows only (`sys_platform == "win32"` marker; missing before the B23 fix). Since step 5 (B19) the macOS/Linux eject runs with an argument list built by `hid_op._eject_argv` (no shell; the tool is found with `shutil.which`), so spaces and shell metacharacters in the mount path stay part of it; a missing tool or a non-zero exit is logged at WARNING, not shown. Since step 8.4 `hid_op._run_eject` uses `subprocess.Popen` and waits `EJECT_TIMEOUT_S` (30 s; `subprocess.run` with no limit before). On a timeout it leaves the command running and `eject_drive` raises `EjectTimeoutError`. Save then warns the user not to unplug yet and sends no reset. Before step 5 both commands ran through `os.system` with the path unquoted (`hid_op.py:65-72` at `e8d5d58`). B76 was the Windows part of B19, a fixed 1 s sleep. It is fixed in code and not yet tested on a real duckyPad.
+
+The Windows eject (`win_volume`, through pywin32's `win32file`), as a normal user:
+
+| Step | Rights | When it is refused |
+|---|---|---|
+| 1. Open the root folder `X:\` for writing and `FlushFileBuffers` | None beyond writing files. On FAT this flushes the whole volume (Microsoft's `fastfat` sample source; for exFAT inferred) | Go on; the flush in step 4 must then succeed |
+| 2. Open `\\.\X:` for reading and writing | Microsoft's general pages ask for admin rights. Its page on device ACLs exempts removable media for the user at the computer, but not a remote session or a policy that forbids it. The drive lookup only finds removable drives | Done if step 1 flushed |
+| 3. `FSCTL_LOCK_VOLUME` | The handle of step 2 | Error 5 (files are open): retried for 5 s. Then go on without the lock |
+| 4. `FlushFileBuffers` on the volume | The handle of step 2 | Fine if step 1 flushed |
+| 5. `FSCTL_DISMOUNT_VOLUME`, only with the lock | The handle of step 2 | Logged |
+
+- A drive that is flushed but not dismounted counts as ejected: Explorer, a virus scanner or the indexer may hold it at every Save. There is no forced dismount, which would break their open files.
+- Any other error code from an open or a flush (steps 1, 2 and 4), or no successful flush at all, raises `EjectUnconfirmedError`. A failed lock or dismount is only logged, whatever its code.
+- Each call can hang in the kernel, so all run on a daemon thread. After 30 s `EjectUnconfirmedError` is raised (a later error is only logged), and the thread starts no lock or dismount any more.
+- `IOCTL_STORAGE_EJECT_MEDIA` is not sent: it would reach the duckyPad's firmware as a new command, and the reboot follows anyway.
 
 ## 7. Writing changes (sync)
 
