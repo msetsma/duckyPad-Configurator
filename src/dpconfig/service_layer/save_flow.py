@@ -350,6 +350,7 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
         plan = deps.plan_sync(state.root_path, this_backup_path, protected)
     if not back_up_device(state, ports, plan):
         return
+    state.mark_sync_started()
     deps.apply_sync(plan, state.device, deps.progress)
     state.skipped_on_load.synced(this_backup_path, deleting)
     _reboot_device(state, ports, this_backup_path, protected)
