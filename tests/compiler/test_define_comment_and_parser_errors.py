@@ -2,7 +2,7 @@
 
 B59 (fixed): a DEFINE line's trailing comment starts at its first `//`, in
 every pass, so `DEFINE X a//b//c` defines X as `a` instead of failing with
-"X is already defined". A DEFINE value still cannot contain `//` (B30, open).
+"X is already defined". The `//` of `://` starts no comment (B30, fixed).
 
 B64 (fixed): a line the preprocessor lets through but whose transpiled Python
 does not parse reports "Unknown command or invalid syntax" instead of Python's
@@ -27,6 +27,30 @@ def test_define_value_with_one_comment_is_unchanged() -> None:
     assert one_comment == save_compile_one('DEFINE X a\nSTRING X\n', [])
 
 
+@pytest.mark.parametrize(
+    ('define', 'typed'),
+    [
+        ('https://a.b/c', 'https://a.b/c'),
+        ('https://a.b/c // note', 'https://a.b/c'),
+        ('https://a.b//c', 'https://a.b'),
+        ('file:///c//note', 'file:///c'),
+        ('a:// note', 'a:// note'),
+        ('a: // note', 'a:'),
+        ('5//note', '5'),
+        ('5 // http://a.b', '5'),
+    ],
+)
+def test_url_in_define_is_no_comment(define: str, typed: str) -> None:
+    plain = save_compile_one(f'STRING {typed}\n', [])
+    assert save_compile_one(f'DEFINE VALUE {define}\nSTRING VALUE\n', []) == plain
+    assert save_compile_one('USE_UH\nSTRING VALUE\n', [f'DEFINE VALUE {define}']) == plain
+
+
+def test_url_in_another_line_is_still_cut() -> None:
+    assert save_compile_one('DELAY 5 // see http://a.b\n', []) == save_compile_one('DELAY 5\n', [])
+    assert save_compile_one('DELAY 5 ://x\n', [])['is_success'] is False
+
+
 def test_define_redefined_after_comment_cut_still_clashes() -> None:
     outcome = save_compile_one('DEFINE X a//b\nDEFINE X b//a\nSTRING X\n', [])
     assert outcome['is_success'] is False
@@ -44,7 +68,7 @@ def test_define_with_two_comments_in_header_imports_the_cut_value() -> None:
     [
         ('STRING a\nXLOOP0:\nSTRING b\n', 2, 'XLOOP0:'),
         ('string lowercase is a name\n', 1, 'string lowercase is a name'),
-        ('MOUSE_MOVE 1  2\n', 1, 'MOUSE_MOVE(1, , 2)'),
+        ('MOUSE_MOVE 1 , 2\n', 1, 'MOUSE_MOVE(1, ,, 2)'),
     ],
 )
 def test_parser_only_error_names_the_problem(script: str, line: int, line_str: str) -> None:

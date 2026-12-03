@@ -1,19 +1,14 @@
 {
   "check_syntax": {
-    "error_comment": "Unknown command or invalid syntax",
-    "error_line": 1,
-    "error_line_str": "MOUSE_MOVE(1, , 2)",
-    "is_success": false
+    "dsb_hex": "ff020013020d440b",
+    "dsb_size": 8,
+    "is_success": true
   },
-  "known_bugs": [
-    "B31"
-  ],
+  "known_bugs": [],
   "save": {
-    "error_comment": "Unknown command or invalid syntax",
-    "error_line": 1,
-    "error_line_str": "MOUSE_MOVE(1, , 2)",
-    "gui_message": "Compile failed",
-    "is_success": false
+    "dsb_hex": "ff020013020d440b",
+    "dsb_size": 8,
+    "is_success": true
   },
   "script": "B31_double_space_args.txt"
 }

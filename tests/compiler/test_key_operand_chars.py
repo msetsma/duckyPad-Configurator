@@ -53,3 +53,8 @@ def test_header_error_names_the_header_line(command: str) -> None:
 
 def test_combo_still_rejects_the_euro_sign() -> None:
     assert save_compile_one('CTRL \u20ac\n', [])['error_comment'] == 'Invalid combo character'
+
+
+def test_code_255_bytes_are_pinned() -> None:
+    """B27: was code 0 (`0001`). The corpus script `B27_key_operand_mod_ff` now ends in an error, so the bytes are here."""
+    assert save_compile_one('KEYDOWN \u00ff\nKEYUP \u00ff\n', [])['dsb_hex'] == 'ff020001ff014101ff01420b'

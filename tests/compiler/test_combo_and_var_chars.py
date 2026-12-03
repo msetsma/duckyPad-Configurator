@@ -50,7 +50,7 @@ def test_exclamation_mark_outside_combos_is_still_not() -> None:
     assert negated == spelled
 
 
-# B61
+# B61: kept on purpose (owner decision 2026-12-02)
 def test_combo_upper_case_letter_is_checked_lowered_but_sent_as_typed() -> None:
     upper = save_compile_one('CTRL S\n', [])
     assert upper['is_success'] is True

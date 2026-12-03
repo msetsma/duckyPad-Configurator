@@ -1,14 +1,14 @@
 {
   "after_previous_compile": {
     "error_comment": "Recursive DEFINE",
-    "error_line": 0,
-    "error_line_str": "",
+    "error_line": 3,
+    "error_line_str": "VAR x = A",
     "is_success": false
   },
   "fresh_process": {
     "error_comment": "Recursive DEFINE",
-    "error_line": 0,
-    "error_line_str": "",
+    "error_line": 3,
+    "error_line_str": "VAR x = A",
     "is_success": false
   },
   "previous_compile": {
