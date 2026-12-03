@@ -31,7 +31,7 @@ CONNECT_STEPS = (
     'So first Export the profiles you changed. Then press Connect, remove their old versions, Import yours and Save. '
     'Export leaves out the header ("Edit Headers"): copy its text too if you changed it.'
 )
-_RESTART = 'unplug the duckyPad, plug it in again, wait until it has started, then press Save again.'
+_RESTART = 'unplug the duckyPad, plug it into the same USB port, wait until it has started, then press Save again.'
 _SAVE_AGAIN = 'Press Save again when the cause is fixed.'
 _UNREACHABLE = (
     f'Check the cable, then {_RESTART}\n\n'

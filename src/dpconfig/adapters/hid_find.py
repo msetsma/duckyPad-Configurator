@@ -8,11 +8,16 @@ and the read of ``profile_info.txt`` change nothing on the card.
 The mirror of the card is from Connect. Another firmware version is refused:
 Connect checks the version, and an update may come with another card content.
 On a new path the card's ``profile_info.txt`` must equal the mirror's. That
-finds a swapped card, not an edit of other files.
+finds most swapped cards, not an edit of other files.
+
+A 2020 answers the info query before it has read its card at start, and file
+commands then run in between (firmware 3.0.4: USB starts first in ``main``, the
+commands run in the USB interrupt). So a pad that was away, or has a new path,
+gets ``_START_S`` before any file command.
 """
 
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -27,6 +32,7 @@ from dpconfig.domain.domain_errors import (
     DeviceChangedError,
     DeviceError,
     DeviceReplyError,
+    DeviceTimeoutError,
     DeviceUnreachableError,
 )
 from dpconfig.domain.dp_constants import profile_info_dot_txt
@@ -40,6 +46,8 @@ _logger = logging.getLogger(__name__)
 FIND_PACING = Pacing(retry_delay_s=0.5)
 # The serial ends at byte 10 of the info reply.
 _INFO_SIZE = 11
+# Not measured on a device.
+_START_S = 5.0
 _NOTHING_WRITTEN = 'Nothing was written to the SD card.'
 
 
@@ -48,7 +56,7 @@ class _Look:
     """What one path, or one pass over all of them, gave: an info reply, or why there is none."""
 
     info: Mapping[str, Any] | None
-    errors: Sequence[DeviceError] = ()
+    error: DeviceError | None = None
 
 
 def _unreachable(error: OSError) -> DeviceUnreachableError:
@@ -60,15 +68,26 @@ def _ask(path: bytes) -> _Look:
     try:
         reply = hid_common.query_info(path)
     except OSError as e:
-        return _Look(None, (_unreachable(e),))
-    except DeviceError as e:
-        return _Look(None, (e,))
+        return _Look(None, _unreachable(e))
+    except DeviceTimeoutError as e:
+        return _Look(None, DeviceTimeoutError(f'{e.problem} {_NOTHING_WRITTEN}'))
     if reply[STATUS_INDEX] == STATUS_BUSY:
-        text = f'A duckyPad stayed busy (a macro is running) while Save looked for yours. {_NOTHING_WRITTEN}'
-        return _Look(None, (DeviceBusyError(text),))
+        text = f'duckyPad stayed busy (a macro is running) while Save looked for it. {_NOTHING_WRITTEN}'
+        return _Look(None, DeviceBusyError(text))
     if reply[STATUS_INDEX] != STATUS_OK or len(reply) < _INFO_SIZE:
         return _Look(None)
     return _Look(hid_common.make_dp_info_dict(reply, path))
+
+
+def _not_found(connected: Mapping[str, Any], other: DeviceError | None) -> DeviceUnreachableError:
+    """``other`` is why another path gave no reply: another duckyPad, or the wanted one at a new path."""
+    text = (
+        f'Could not find the duckyPad that Connect found (serial {connected["serial"]}). '
+        f'{_NOTHING_WRITTEN} Save does not write to another duckyPad.'
+    )
+    if other is not None:
+        text += f'\n\nAnother duckyPad, or yours at a new address, gave no information: {other.problem}'
+    return DeviceUnreachableError(text)
 
 
 def _look(connected: Mapping[str, Any]) -> _Look:
@@ -76,32 +95,34 @@ def _look(connected: Mapping[str, Any]) -> _Look:
     try:
         paths = hid_common.get_duckypad_path()
     except OSError as e:
-        return _Look(None, (_unreachable(e),))
-    errors: list[DeviceError] = []
+        return _Look(None, _unreachable(e))
+    own: DeviceError | None = None  # at Connect's path, so most likely the wanted duckyPad's
+    other: DeviceError | None = None
     for path in sorted(paths, key=lambda item: (item != connected['hid_path'], item)):
         answer = _ask(path)
         if answer.info is not None and all(answer.info[key] == connected[key] for key in ('serial', 'dp_model')):
             return answer
-        errors.extend(answer.errors)
-    return _Look(None, tuple(errors))
+        if answer.error is not None and path == connected['hid_path']:
+            own = answer.error
+        other = other or answer.error
+    return _Look(None, own or _not_found(connected, other))
 
 
 def _wait_for(connected: Mapping[str, Any], progress: ProgressCallback | None, pacing: Pacing) -> Mapping[str, Any]:
+    """The info reply of the wanted duckyPad, which has had time to start when it was away or has a new path."""
     deadline = pacing.clock() + pacing.busy_timeout_s
     look = _look(connected)
-    if look.info is None:
-        report_progress(progress, 'Looking for the duckyPad...')
-    while look.info is None:
-        if pacing.clock() >= deadline:
-            raise next(
-                iter(look.errors),
-                DeviceUnreachableError(
-                    f'Could not find the duckyPad that Connect found (serial {connected["serial"]}). '
-                    f'{_NOTHING_WRITTEN} Save does not write to another duckyPad.'
-                ),
-            )
+    if look.info is not None and look.info['hid_path'] == connected['hid_path']:
+        return look.info
+    report_progress(progress, 'Looking for the duckyPad...')
+    while look.info is None and pacing.clock() < deadline:
         pacing.sleep(pacing.retry_delay_s)
         look = _look(connected)
+    if look.info is not None:
+        pacing.sleep(_START_S)
+        look = _look(connected)
+    if look.info is None:
+        raise look.error or _not_found(connected, None)
     return look.info
 
 
@@ -127,15 +148,19 @@ def _read_profile_list(path: bytes) -> bytes:
 
 
 def _require_same_profile_list(path: bytes, mirror_root: str) -> None:
-    """``DeviceChangedError`` when the card lists other profiles than the mirror.
+    """``DeviceChangedError`` unless the card lists the same profiles as the mirror.
 
-    The mirror follows every HID op (B119), so only a file that a stopped Save
-    was writing (a placeholder), or one that is gone, cannot be compared.
+    The mirror follows every HID op (B119). When a Save stopped at this very file,
+    it holds a placeholder, and nothing shows that the card is the same one.
     """
     mirrored = Path(mirror_root) / profile_info_dot_txt
     if not mirrored.is_file() or stopped_save.is_placeholder(mirrored):
-        _logger.info('%s is not known; the card is not compared', mirrored)
-        return
+        raise DeviceChangedError(
+            'The duckyPad has a new address, and the app cannot tell whether its SD card is still the same one, '
+            f'because a Save stopped while it wrote the list of profiles. {_NOTHING_WRITTEN}\n\n'
+            'If it is the same card, plug the duckyPad into the USB port it had when you pressed Connect, '
+            'wait until it has started, then press Save again.'
+        )
     if _read_profile_list(path) != mirrored.read_bytes():
         raise DeviceChangedError(
             'The SD card does not have the list of profiles that the app knows. '

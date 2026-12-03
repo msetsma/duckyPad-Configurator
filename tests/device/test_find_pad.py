@@ -160,7 +160,7 @@ def test_pad_that_restarts_is_waited_for(hid_bus: FakeHidBus, saving: Saving) ->
     saving.clock.events += [lambda: None, lambda: hid_bus.add_device(b'new', fw)]
     saving.run()
     assert fw.sd.files == NEW
-    assert saving.clock.now == 1
+    assert saving.clock.now == 6
 
 
 def test_path_that_cannot_be_opened_does_not_hide_the_pad(hid_bus: FakeHidBus, saving: Saving) -> None:
@@ -215,7 +215,7 @@ def test_other_firmware_is_refused(hid_bus: FakeHidBus, saving: Saving, path: by
     assert '3.0.4' in text
     assert '3.0.5' in text
     assert text.index('Export the profiles') < text.index('press Connect')
-    assert saving.clock.sleeps == []
+    assert 0.5 not in saving.clock.sleeps
 
 
 def test_other_profile_list_after_a_new_path_is_refused(hid_bus: FakeHidBus, saving: Saving) -> None:
@@ -249,7 +249,7 @@ def test_pad_unplugged_while_its_profile_list_is_read(hid_bus: FakeHidBus, savin
 
 
 def test_stopped_save_is_finished_on_a_new_path(hid_bus: FakeHidBus, tmp_path: Path) -> None:
-    """Stop at every request, replug on another path, save again (B119): the card check must not refuse that."""
+    """Stop at every request, replug on another path, save again (B119): the card check refuses only an unknown list."""
     old, new = CASES['rename_and_edit']
     for budget in range(1, 200):
         for is_last_run in (False, True):
@@ -270,6 +270,11 @@ def test_stopped_save_is_finished_on_a_new_path(hid_bus: FakeHidBus, tmp_path: P
                 hid_bus.firmware.clear()
                 hid_bus.add_device(b'new', fw)
                 fw.restart()
+                if stopped_save.is_placeholder(saving.mirror / INFO):
+                    with pytest.raises(DeviceChangedError):
+                        saving.run()
+                    hid_bus.interfaces.clear()
+                    hid_bus.add_device(b'old', fw)
                 saving.run()
                 assert fw.sd.files == new
             else:
@@ -279,17 +284,74 @@ def test_stopped_save_is_finished_on_a_new_path(hid_bus: FakeHidBus, tmp_path: P
 
 
 @pytest.mark.parametrize('is_missing', [True, False], ids=['missing', 'placeholder'])
-def test_mirror_without_a_known_profile_list_is_not_compared(
+def test_card_that_cannot_be_compared_is_refused_on_a_new_path(
     hid_bus: FakeHidBus, saving: Saving, is_missing: bool
 ) -> None:
+    """A Save that stopped at ``profile_info.txt``, then maybe another card: nothing shows that it is the same one."""
     info = saving.mirror / INFO
     if is_missing:
         info.unlink()
     else:
         stopped_save.mark_unknown(info)
-    fw = hid_bus.add_device(b'new', _pad({**OLD, INFO: b'1 One\n'}))
+    fw = _pad()
+    hid_bus.add_device(b'new', fw)
+    text = saving.fails(DeviceChangedError, hid_bus)
+    assert 'USB port' in text
+    hid_bus.interfaces.clear()
+    hid_bus.add_device(b'old', fw)
     saving.run()
     assert fw.sd.files == NEW
+
+
+class BootingFirmware(SavingFirmware):
+    """Answers the info query at once, but its card is not free before ``ready_at`` (firmware 3.0.4 ``main``)."""
+
+    def __init__(self, clock: FakeClock, ready_at: float) -> None:
+        super().__init__(OLD)
+        self.clock, self.ready_at = clock, ready_at
+        self.serial, self.model, self.fw = SERIAL, DP_MODEL_OG_DUCKYPAD, (3, 0, 4)
+
+    def handle(self, packet: Sequence[int]) -> list[int] | None:
+        assert packet[2] == 0 or self.clock.now >= self.ready_at, 'file command while the duckyPad starts'
+        return super().handle(packet)
+
+
+@pytest.mark.parametrize('path', [b'old', b'new'])
+def test_pad_that_came_back_gets_time_to_start(hid_bus: FakeHidBus, saving: Saving, path: bytes) -> None:
+    fw = BootingFirmware(saving.clock, ready_at=4)
+    saving.clock.events.append(lambda: hid_bus.add_device(path, fw))
+    saving.run()
+    assert fw.sd.files == NEW
+
+
+def test_pad_on_a_new_path_at_once_gets_time_to_start(hid_bus: FakeHidBus, saving: Saving) -> None:
+    fw = BootingFirmware(saving.clock, ready_at=4)
+    hid_bus.add_device(b'new', fw)
+    saving.run()
+    assert fw.sd.files == NEW
+
+
+def test_pad_that_goes_away_while_it_starts(hid_bus: FakeHidBus, saving: Saving) -> None:
+    hid_bus.add_device(b'new', _pad())
+    saving.clock.events.append(hid_bus.interfaces.clear)
+    assert '1A2B3C4D' in saving.fails(DeviceUnreachableError, hid_bus)
+
+
+@pytest.mark.parametrize('fault', ['silent', 'busy', 'locked'])
+def test_fault_of_another_path_does_not_hide_that_the_pad_is_missing(
+    hid_bus: FakeHidBus, saving: Saving, fault: str
+) -> None:
+    hid_bus.add_device(b'old', _pad(serial=8))
+    hid_bus.add_interface(b'other')
+    if fault != 'locked':
+        other = _pad(serial=7)
+        hid_bus.firmware[b'other'] = other
+        other.budget = 0 if fault == 'silent' else None
+        other.busy_replies[0] = 1000
+    text = saving.fails(DeviceUnreachableError, hid_bus)
+    assert '1A2B3C4D' in text
+    assert 'Nothing was written' in text
+    assert {'silent': 'did not answer', 'busy': 'busy', 'locked': 'open failed'}[fault] in text
 
 
 def test_empty_plan_neither_scans_nor_waits(monkeypatch: pytest.MonkeyPatch, saving: Saving) -> None:
