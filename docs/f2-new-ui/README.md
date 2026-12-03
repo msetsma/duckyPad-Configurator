@@ -85,7 +85,7 @@ The install text in the README and on the release page must explain these steps.
 | The window dies during a Save | Rule 4; proven in phase 1, tested in phase 3 |
 | Linux rendering in WebKitGTK (blank windows on some NVIDIA and AMD GPUs) | Checked on the owner's Linux desktop in phase 5; fallback is Electron (rule 5) |
 | macOS HID without root is unproven; one upstream report says Pro commands fail on macOS 26 even as root | Hardware test first in phase 5 |
-| A failed unmount on Linux or macOS is only logged and Save still reboots the Pro | Fixed in phase 5 before any non-root build may save to a Pro |
+| Files not on the card when Save reboots the Pro after a failed unmount on Linux or macOS | Fixed in code as B174 (flush before the unmount, [device-protocol.md](../device-protocol.md) §6); the hardware checks in [phase 5](05-non-root-and-platforms.md) come before any non-root build may save to a Pro |
 | The sidecar outlives the window, or an installer leaves an old sidecar behind | Phase 3 (process group, stdin end-of-file, version handshake) |
 | Three toolchains (Rust, Node, Python) for one owner | The Rust part stays small; phase 1 measures the real cost |
 | Tauri v3 is in alpha with breaking changes | Stay on v2; rule 5 limits the cost of a later move |
