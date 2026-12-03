@@ -8,10 +8,14 @@ import pytest
 from app_state_support import make_session
 from connect_fakes import OLD_DISPLAY, FakeGui, make_connect_run
 from profile_support import TREES, make_dp_type, make_setting
+from save_fakes import GuiStub, make_save_run
 
-from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO
+from dpconfig.adapters import profile_store, profile_transfer
+from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.duck_objs import dp_profile
+from dpconfig.service_layer import save_flow
 from dpconfig.service_layer.connect_prompts import UNSAVED_TEXT, UNSAVED_TITLE
+from dpconfig.service_layer.model_snapshot import take_snapshot
 from dpconfig.service_layer.session import Session
 
 
@@ -107,3 +111,19 @@ def test_a_check_that_fails_asks_and_yes_still_connects(tmp_path: Path, *, answe
     replace(run, ports=ports).connect_button_click()
     assert gui.calls[0] == QUESTION
     assert (state.root_path != '') is answer
+
+
+def test_a_2020s_edits_survive_connect_through_export_and_import(tmp_path: Path) -> None:
+    """What ``save_flow.MIRROR_GONE_TEXT`` tells the user to do when the 2020's mirror is gone."""
+    loaded = profile_store.load_tree(str(TREES / 'dp20_typical'), is_dir_for_dp24=False)
+    state = make_session(device=make_dp_type(DP_MODEL_OG_DUCKYPAD), profiles=loaded.profiles)
+    state.root_path = str(tmp_path / 'gone')
+    key = next(key for key in state.profiles[0].keylist if key is not None)
+    key.script = 'STRING edited\n'
+    edited = take_snapshot(state.profiles[:1], state.settings)
+    run = make_save_run(tmp_path, GuiStub(), state)
+    assert save_flow.save_profile_to_temp_dir(state, run.ports, make_dp_type(DP_MODEL_DUCKYPAD_PRO)) is True
+    profile_transfer.zip_profiles(state.profiles, [0], str(tmp_path))
+    [archive] = tmp_path.glob('duckyPad_Profile_*.zip')
+    imported = profile_transfer.import_profile_zip(str(archive), str(tmp_path / 'import'))
+    assert take_snapshot([imported], state.settings) == edited

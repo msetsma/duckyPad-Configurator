@@ -558,7 +558,7 @@ flowchart TD
     G -->|"no, Pro over MSC"| G1["deps.msc_drive: reboot into MSC and wait"]
     G1 -->|"drive path"| I
     G1 -->|"None"| Z1["DRIVE_TIMEOUT_TEXT; 'Save cancelled'"]
-    G -->|"no, local folder or HID mirror"| Z2["TARGET_GONE_TEXT; 'Save cancelled'"]
+    G -->|"no, local folder or HID mirror"| Z2["TARGET_GONE_TEXT or MIRROR_GONE_TEXT; 'Save cancelled'"]
     G -->|"yes"| I["deps.plan_sync (file_sync.plan_sync) with the protected paths"]
     I --> J{"confirm_profile_deletes"}
     J -->|"No"| Z3["'Save cancelled'"]

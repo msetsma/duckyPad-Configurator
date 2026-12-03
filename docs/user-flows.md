@@ -243,7 +243,7 @@ sequenceDiagram
                 C->>U: showerror DRIVE_TIMEOUT_TEXT, "Save cancelled" (backup kept, device untouched, stop)
             end
         else local folder or HID mirror
-            C->>U: showerror TARGET_GONE_TEXT, "Save cancelled" (no MSC reboot, stop)
+            C->>U: showerror TARGET_GONE_TEXT or MIRROR_GONE_TEXT, "Save cancelled" (backup kept, no MSC reboot, stop)
         end
     end
     C->>MC: plan_sync(orig = device root, modified = backup, protected)
@@ -410,7 +410,7 @@ Both questions come before any device write: a No to §6.5 cancels the Save befo
 | `connect_flow._show_first_profile` (`ports.grid_errors` = `tk_gui.CONNECT_GRID_ERRORS`: `TclError`, `LookupError`, `TypeError`, `ValueError`) | Selecting or showing the first profile after a load fails: the error goes to the console (`select_root_folder: ...`) and the load still counts. Other errors propagate (step 7.6; was `except Exception`) |
 | `compile_service.compile_all_scripts` (`_error_text`, `compile_save_listing`) | Fixed in the bug sweep (B21, B63): the Save dialog names the line and the compiler message; "Compile failed" only when the compiler gives no message |
 | `profile_store._config_key_lines`, `profile_store._write_key_files_and_colors` | 2020-unmappable keys skipped (Save asks about them first since the B69 fix) |
-| `save_flow._ready_target` | B18 fixed: a gone Pro drive is remounted and Save uses the returned path; a remount timeout or a gone local folder / HID mirror cancels Save with an error dialog (`DRIVE_TIMEOUT_TEXT` / `TARGET_GONE_TEXT`) before any device write |
+| `save_flow._ready_target` | B18 fixed: a gone Pro drive is remounted and Save uses the returned path; a remount timeout or a gone local folder / HID mirror cancels Save with an error dialog (`DRIVE_TIMEOUT_TEXT` / `TARGET_GONE_TEXT` / `MIRROR_GONE_TEXT`) before any device write. The first two say to press Save again, the last how to keep the edits over the Connect a 2020 needs (B142) |
 | `save_flow.save_click` | Sync/eject/reset `DuckypadError` (with `HidRequestError`, a HID path with a character above 255, B74) / `OSError` (with a HID path over 55 characters) other than `DeviceError`, `SyncDeleteError` and `EjectTimeoutError` shown as raw `str(e)` in a `showinfo`, traceback on the console (`DeviceError`, B9, and since the bug sweep `SyncDeleteError`, B56, set the status to "Save failed" and show a "Save failed" error dialog with `str(e)`); any other error propagates (step 7.7; was `except Exception`) |
 | `hid_op.eject_drive` (macOS, Linux) | A missing tool or a non-zero exit is logged at WARNING; Save goes on with the reboot and "Done!". Since step 8.4 a command that still runs after 30 s is not swallowed: `EjectTimeoutError`, status "Saved, but not ejected", warning "Do not unplug yet", no reboot (§6.3) |
 | `shared.delete_path` | Ignores errors; since the bug sweep (B56) the sync no longer calls it |
