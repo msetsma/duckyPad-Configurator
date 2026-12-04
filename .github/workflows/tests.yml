@@ -19,8 +19,18 @@ on:
   # release.yml runs the suite before it builds.
   workflow_call:
 
+# GitHub often has no macOS arm64 runner free and drops a queued job after about
+# 15 minutes ("not acquired by Runner"). A new push to a PR cancels that PR's older
+# run, so fewer macOS jobs wait at once. Runs on master and release tags are never
+# cancelled (the release run has its own group through its tag ref).
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
+    # On a PR a failed macOS job does not fail the run; master and releases still need it.
+    continue-on-error: ${{ matrix.os == 'macos-latest' && github.event_name == 'pull_request' }}
     strategy:
       fail-fast: false
       matrix:
