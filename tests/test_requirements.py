@@ -32,6 +32,7 @@ UNMARKED = {
     'requests',
     'darkdetect',
     'certifi',
+    'mcp',
     'duckstack-compiler',
 }
 COMPILER_URL = re.compile(r'https://github\.com/msetsma/DuckStack/archive/[0-9a-f]{40}\.zip')
