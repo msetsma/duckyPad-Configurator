@@ -116,13 +116,26 @@ Compare-Object (H $t) (H $b.FullName)   # no output means equal
 
 | # | Result | Numbers and notes |
 |---|---|---|
-| S1 | partial | 2026-12-04, owner's Windows 11 Pro 26200 PC (has Python, Node and Rust, so "without" is not proven here). Artifact of run 47399183512: installer 12.8 MB, silent install 1.3 s, `spike_core.exe` running 0.6 s after launch, child of the shell, no visible console window (a windowless `conhost` is attached). Shell killed with `Stop-Process -Force`: core gone 0.2 s later. Core tests from source: 9 of 9 pass in 12 s. Header "usable after" times: owner to read. |
-| S2 | | |
-| S3 | | |
-| S4 | | |
-| S5 | | |
-| S6 | | |
-| S7 | | |
-| S8 | | |
-| S9 | | |
+| S1 | partial | Owner's Windows 11 Pro 26200 PC, which has Python, Node and Rust, so "without" is not proven. Artifact of run 47399183512: installer 12.8 MB, silent install 1.3 s, `spike_core.exe` running 0.6 s after launch as a child of the shell, no visible console window (a windowless `conhost` is attached). Warm start "usable after" 467 to 545 ms. Shell killed with `Stop-Process -Force`: core gone 0.2 s later. Core tests from source: 9 of 9 pass in 12 s. Owed: a cold start after a reboot, and a PC without Python, Node and Rust. |
+| S2 | pass | 50 drags: ok 50, wrong 0, refused 0; pairs encoder↔onboard 19, expansion↔onboard 13, encoder↔expansion 6, onboard↔onboard 6 (includes a key to an empty slot), expansion↔expansion 6. A drop on spare pad #26 did nothing; a click without moving selected the key. |
+| S3 | pass | Real key presses (SendInput): type, Shift+Home, Ctrl+C, Ctrl+V, Ctrl+Z, Ctrl+Y, Ctrl+A, Ctrl+X, Ctrl+V all gave the expected text. Shift+F10 opened the WebView2 context menu (Undo, Cut, Copy, Paste, Paste as plain text, Select all). `NOT_A_COMMAND` on line 3: line 3 marked, message `Unknown symbol "NOT_A_COMMAND" (line 3)`. |
+| S4 | pass | Normal launch (no debug flag). Windows app and system mode switched through the registry and the `ImmersiveColorSet` broadcast: header "page light, window light", then "page dark, window dark"; the title bar followed both ways once "Show accent colour on title bars" was off (with it on, the title bar keeps the accent colour in both modes, as Windows intends). |
+| S5 | pass | asked 50, paths 50, slowest 0.40 s, every dialog open within 0.26 s. With Cancel in dialog 18: asked 50, paths 49, the loop went on. |
+| S6 | pass | (a) During the fake job: close button refused with the "Close refused" notice, Alt+F4 refused, window kept. (b) Unsaved edits: "Unsaved edits" asked; Cancel kept the window; Close closed it, shell and core gone within 0.05 s. (c) No edits: closed at once, core gone. |
+| S7 | pass | (a) Questions `[["askyesno_warning","Delete profiles?"]]`, status "Done!", `profile_Spike1` gone, key 0's edit saved. (b) Edits during Save: sent 100, refused 100, accepted 0; worst frame gap 7 ms; grid stayed enabled. |
+| S8 | **fail (core)** | (a) reload, (b) crash shell, (c) kill shell at "Delete profiles?": folder unchanged, no core left (gone at once). (d) reload at the model question: the open ended, page idle, core alive. (f) reload during the writes: folder complete. (e) crash shell during the writes: folder **partial**, the core exited 0.25 s after the shell. Cause below. |
+| S9 | not run | No duckyPad was plugged into this PC; the scan found none. Owed. |
+| S10 | pass | From the page: log ticks 500, non-JSON stdout lines 0; `core.log` holds all four kinds of line 499. Also driven over stdio against the installed `spike_core.exe`: the same. |
+
+### How the Windows run was driven
+
+S2, S3, S5 to S8 and S10 ran from a script, not by hand: the installed app was started with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333`, Playwright drove the page over CDP (`connect_over_cdp`; mouse events reach the page as real pointer events), and pywinauto answered the native folder dialogs (Win32 backend; UI Automation did not list them), pressed the close button (`WM_SYSCOMMAND SC_CLOSE`) and Alt+F4, and sent the S3 key presses. S4 ran on a normal launch with screenshots. The debug flag changes the page: with it, the page reported `light` while Windows was dark, so the flag replaces the shell's own WebView2 arguments; never judge S4 under it.
+
+### S8 (e) cause
+
+When the shell dies, the core's stdin, stdout and stderr all break. The core test `test_shell_crash_during_the_writes_completes_the_save` sends stderr to a file, so it never sees a dead stderr pipe. In the real shell: a progress message fails on the dead stdout, `send` logs "send failed" through `console`, and `console_log._PrintHandler.emit` writes to the dead stderr without `handleError`, so `OSError: [Errno 22] Invalid argument` leaves `send`, ends `save_flow` in the middle of `sync_exec.apply_ops_msc`, kills the flow thread, and the main thread's last `console.info` exits the process with code 1. Reproduced without the shell (frozen core and source core, all three pipes broken during a slow Save). With `emit` guarded (`try` / `except OSError: self.handleError(record)`) the same run completes and the folder equals the new backup. This is a bug in `src`, not in the shell: phase 3 needs `console_log` fixed (a new B number) and a core test with a broken stderr pipe, and a macOS or Linux pipe would fail the same way.
+
+### Other findings
+
+- The page's editor reloads its text only when `docKey` (`selected/slot`, indexes) changes. After Open folder or Remove profile the same indexes point at another key, the editor keeps the old text, and the next keystroke writes that old text over the new key. Phase 4: key the editor on the key's identity and the model version, not on indexes.
 | S10 | pass (core) | Installed `spike_core.exe` driven over stdio, `log_flood` 500: 500 ticks, 0 non-JSON stdout lines, stderr has `console_log`, `sys.stdout`, `raw fd1` and `stderr` line 499. The page counter and `core.log` from the app: owner to read. |
