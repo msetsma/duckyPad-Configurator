@@ -191,6 +191,7 @@ def make_save_run(
         free_backup_path=device_backup.free_device_backup_path,
         back_up_tree=device_backup.back_up_device_tree,
         import_zip=profile_transfer.import_profile_zip,
+        prune_backups=lambda backup_path, current: (),
         file_job=run_here,
     )
     ports = SavePorts(dialogs=gui, status=gui, grid=gui, deps=replace(defaults, **deps))

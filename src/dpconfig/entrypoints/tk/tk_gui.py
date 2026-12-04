@@ -265,7 +265,8 @@ def save_ports() -> SavePorts:
                 msc_drive=put_duckypad_in_msc_mode_and_get_drive_path,
                 progress=show_device_progress,
                 pump=WINDOW.app.root.update,
-            )
+            ),
+            APP_CONFIG,
         ),
     )
 
