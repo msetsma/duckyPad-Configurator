@@ -170,11 +170,17 @@ def device_drive_name(path: Path, label_of: Callable[[str], str | None], mountpo
     against the whole mount point, ``hid_op.get_duckypad_drive_mac``), ignoring case.
     """
     names = [*path.parts, label_of(str(path)) or '', str(path)]
-    wanted = (mountpoint or '').strip().lower()
+    wanted = _path_text(mountpoint or '')
     for name in names:
-        if _DRIVE_LABEL.search(name) or (wanted and wanted in name.lower()):
+        if _DRIVE_LABEL.search(name) or (wanted and wanted in _path_text(name)):
             return name
     return None
+
+
+def _path_text(text: str) -> str:
+    """``text`` lower case with the OS's separators (``/`` and ``\\`` both on Windows), for the mount-point match."""
+    text = text.strip()
+    return os.path.normcase(os.path.normpath(text)).lower() if text else ''
 
 
 def _writable(ws: Workspace, path: Path, given: str) -> Path:

@@ -402,7 +402,9 @@ def test_drive_name_check_needs_the_label_pattern() -> None:
     assert tree_tools.device_drive_name(Path('/home/me/DP24_profiles'), no_label, None) is None
     assert tree_tools.device_drive_name(Path('/home/me/DP_1234'), no_label, None) is None
     assert tree_tools.device_drive_name(Path('E:/'), lambda path: 'DP24_0A0B', None) == 'DP24_0A0B'
-    assert tree_tools.device_drive_name(Path('/media/me/PAD/x'), no_label, '/media/me/pad') == '/media/me/PAD/x'
+    linked = Path('/media/me/PAD/x')
+    assert tree_tools.device_drive_name(linked, no_label, '/media/me/pad') == str(linked)
+    assert tree_tools.device_drive_name(linked, no_label, '/media/me/pad/') == str(linked)
     assert tree_tools.device_drive_name(Path('/media/me/PADS'), no_label, '/media/you/pad') is None
 
 
