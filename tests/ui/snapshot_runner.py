@@ -36,6 +36,10 @@ from snapshot_normalise import command_text, number_variables
 from window_position import place_new_windows
 
 
+# The goldens hold the version in the "This app" label; a fixed one keeps a release bump from changing them.
+SNAPSHOT_VERSION = '4.0.3'
+
+
 __all__ = ['SCENARIOS', 'Scenario', 'main']
 
 REPO = Path(__file__).resolve().parents[2]
@@ -120,7 +124,7 @@ def _build(scenario: Scenario) -> Namespace:
     module = importlib.import_module('dpconfig.entrypoints.tk.tk_gui')
     assert module.__file__ is not None
     assert Path(module.__file__) == GUI_SOURCE
-    module.start_gui(importlib.import_module('duckypad_config').THIS_VERSION_NUMBER)
+    module.start_gui(SNAPSHOT_VERSION)
     finish_startup_checks(vars(module))
     return vars(module)
 

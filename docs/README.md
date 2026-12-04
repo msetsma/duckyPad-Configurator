@@ -2,7 +2,7 @@
 
 Current-code references name the module and symbol (for example `save_flow._ready_target`) or a file path; line numbers appear only for history and are at `e8d5d58`.
 
-This folder documents how the duckyPad Configurator works (app version string `4.0.3`, `duckypad_config.THIS_VERSION_NUMBER`). It describes behaviour as implemented, including bugs. Paths are relative to `src/` unless another directory is named. Anything not verifiable from this repo (mostly firmware behaviour) is marked **UNCERTAIN**.
+This folder documents how the duckyPad Configurator works (app version string `5.0.0-alpha.1`, `duckypad_config.THIS_VERSION_NUMBER`). It describes behaviour as implemented, including bugs. Paths are relative to `src/` unless another directory is named. Anything not verifiable from this repo (mostly firmware behaviour) is marked **UNCERTAIN**.
 
 ## Index
 

@@ -31,7 +31,8 @@ __all__ = [
     'pc_app_release_url',
 ]
 
-pc_app_release_url = "https://api.github.com/repos/duckyPad/duckyPad-Configurator/releases/latest"
+# B176: the fork publishes alpha and beta builds as pre-releases, which ``releases/latest`` never returns.
+pc_app_release_url = "https://api.github.com/repos/msetsma/duckyPad-Configurator/releases"
 firmware_url_dpp = 'https://api.github.com/repos/dekuNukem/duckyPad-Pro/contents/firmware?ref=master'
 firmware_url_dp20 = 'https://api.github.com/repos/dekuNukem/duckyPad/contents/firmware?ref=master'
 
@@ -63,11 +64,14 @@ def _version_text(value: object) -> str:
 
 
 def get_pc_app_update_status(this_version: str, fetch: HttpGet = urllib_get) -> UpdateStatus:
-    """Compare ``this_version`` with the tag of the latest GitHub release."""
+    """Compare ``this_version`` with the highest release tag, pre-releases included (B176).
+
+    The API lists the newest releases first (30 per page); an empty list is UNKNOWN.
+    """
     try:
-        result_dict = json.loads(fetch(pc_app_release_url, UPDATE_CHECK_TIMEOUT_S))
+        releases = json.loads(fetch(pc_app_release_url, UPDATE_CHECK_TIMEOUT_S))
         this_key = version_key(this_version)
-        remote_key = version_key(_version_text(result_dict['tag_name']))
+        remote_key = max(version_key(_version_text(release['tag_name'])) for release in releases)
     except _CHECK_ERRORS as e:
         logger.warning('get_pc_app_update_status: %s', e)
         return UpdateStatus.UNKNOWN

@@ -176,9 +176,13 @@ fixed SSL certificate not found error
 4.0.3
 2026 01 30
 Dark mode detect
+
+5.0.0-alpha.1
+2026 12 04
+First build of the msetsma fork; GitHub Releases on the fork, update check against them
 """
 
-THIS_VERSION_NUMBER = '4.0.3'
+THIS_VERSION_NUMBER = '5.0.0-alpha.1'
 
 
 def main() -> None:

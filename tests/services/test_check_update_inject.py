@@ -32,14 +32,14 @@ def test_update_status_values_compare_as_ints() -> None:
     ('tag', 'expected'), [('v4.0.3', UpdateStatus.UPDATE_AVAILABLE), ('v4.0.2', UpdateStatus.NO_UPDATE)]
 )
 def test_app_check_uses_injected_fetch(tag: str, expected: UpdateStatus) -> None:
-    fetch = _text({'tag_name': tag})
+    fetch = _text([{'tag_name': tag}])
     result = check_update.get_pc_app_update_status('4.0.2', fetch=fetch)
     assert result is expected
     assert fetch.calls == [(check_update.pc_app_release_url, check_update.UPDATE_CHECK_TIMEOUT_S)]
 
 
 def test_app_check_default_path_accepts_bom_body(monkeypatch: pytest.MonkeyPatch) -> None:
-    body = b'\xef\xbb\xbf{"tag_name": "9.0.0"}'
+    body = b'\xef\xbb\xbf[{"tag_name": "9.0.0"}]'
     monkeypatch.setattr('urllib.request.urlopen', Recorder(result=FakeHttpResponse(body)))
     assert check_update.get_pc_app_update_status('4.0.2') is UpdateStatus.UPDATE_AVAILABLE
 
