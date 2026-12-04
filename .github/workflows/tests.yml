@@ -27,7 +27,7 @@ jobs:
         os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # uv installs the Python of .python-version (3.13) and the locked deps.
       - uses: astral-sh/setup-uv@v10.3.3
       - name: Install hidapi system library (Linux)
@@ -43,7 +43,7 @@ jobs:
         run: xvfb-run -a uv run --locked python -m pytest
       - name: Upload UI snapshots that did not match
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ui-actual-${{ matrix.os }}
           path: tests/ui/_actual/

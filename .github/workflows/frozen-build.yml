@@ -17,7 +17,7 @@ jobs:
         os: [macos-latest, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # uv installs the Python of .python-version (3.13) and the locked
       # runtime deps, PyInstaller included; the dev group (pytest) is left out.
       - uses: astral-sh/setup-uv@v10.3.3
@@ -99,7 +99,7 @@ jobs:
           fi
 
       - name: Upload the build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: build-${{ matrix.os }}
           path: |
@@ -110,7 +110,7 @@ jobs:
 
       - name: Upload the launch logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: frozen-launch-${{ matrix.os }}
           path: |
