@@ -4,7 +4,8 @@ History of finished work, moved out of the live docs on 2026-12-03 so that agent
 
 | File | What it holds |
 |---|---|
-| [tech-debt-fixed.md](tech-debt-fixed.md) | Every fixed, closed or accepted bug row (B1..B174 except those still in [../tech-debt.md](../tech-debt.md)), the resolved structural debt, the old test-gap map and the finished refactor order (steps 1 to 8 and L) |
+| [tech-debt-fixed.md](tech-debt-fixed.md) | Every fixed, closed or accepted bug row (B1..B176 except those still in [../tech-debt.md](../tech-debt.md)), the resolved structural debt, the old test-gap map and the finished refactor order (steps 1 to 8 and L) |
+| [roadmap-history.md](roadmap-history.md) | Finished roadmap entries (releases, fixes the graph waited on), removed from [../roadmap.md](../roadmap.md) |
 | [step7-ui-split-plan.md](step7-ui-split-plan.md) | Step 7 (UI split) plan, slices 7.1 to 7.12, done |
 | [step-l-layered-layout-plan.md](step-l-layered-layout-plan.md) | Step L (layered `src/dpconfig/` package) plan, slices L0 to L6, done |
 | [step8-concurrency-plan.md](step8-concurrency-plan.md) | Step 8 (concurrency, B11 and B20) plan, slices 8.1 to 8.6, done; its §6 known limits are summarised in the B11 row of [../tech-debt.md](../tech-debt.md) |
