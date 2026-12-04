@@ -15,17 +15,13 @@ flowchart LR
     subgraph NOW["Can start now, side by side"]
         P1["F2 phase 1<br/>spike on Windows"]
         P5["F2 phase 5 = F6<br/>no root on macOS and Linux,<br/>device checks"]
-        B175["B175 fix<br/>(drive label check)"]
-        REL["Merge #119, #120<br/>tag v4.1.0-alpha.1"]
         RET["Backup retention<br/>(core only)"]
         F4["F4 MCP server<br/>(core only)"]
     end
     P1 --> P3["F2 phase 3<br/>core process and message contract"]
     P3 --> P4["F2 phase 4<br/>UI slices 4.1 to 4.10"]
-    B175 --> P4
     P4 --> P6["F2 phase 6<br/>new app release; Tk support ends (D12)"]
     P5 --> P6
-    REL --> P6
     P6 --> F8["F8 offline save and Deploy<br/>(per-key unsaved marks)"]
     P6 --> F7["F7 OLED preview"]
     P6 --> F1["F1 language tooling<br/>in the new editor"]
@@ -35,7 +31,7 @@ flowchart LR
     F9 -.shares the HID device question.-> F3["F3 host-to-pad HID control<br/>(needs firmware work)"]
 ```
 
-- **Now, in parallel:** the phase 1 spike (Windows) and phase 5 (owner's Mac and Linux desktop, the duckyPad Pro and 2020) use different machines and touch no shared code. The B175 fix is a small core change. The first alpha release only needs #119 and #120 merged. Backup retention and F4 touch only the core and do not wait for F2.
+- **Now, in parallel:** the phase 1 spike (Windows) and phase 5 (owner's Mac and Linux desktop, the duckyPad Pro and 2020) use different machines and touch no shared code. Backup retention and F4 touch only the core and do not wait for F2.
 - **F2 is a chain:** phase 3 needs the spike's result, and phase 4 needs phase 3. Inside phase 4, slice 4.1 comes first; after 4.2, the slices 4.3 to 4.7 can run side by side; 4.8 comes before 4.9 (device Save), and 4.10 is last ([f2-new-ui/04-new-ui-slices.md](f2-new-ui/04-new-ui-slices.md)).
 - **After F2:** F8, F7, F1 and F9 each build on the new UI and can run side by side. F5 needs F8's local copy. F9 also needs F6 (no root). F3 needs firmware changes outside this repo and shares F9's open question of who holds the HID device.
 
