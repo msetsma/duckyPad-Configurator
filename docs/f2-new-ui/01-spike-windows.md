@@ -14,7 +14,7 @@ A minimal Tauri v2 app with a React page and the Python core as a frozen sidecar
 |---|---|---|
 | S1 | **Build.** A GitHub Actions job builds a Windows installer with the sidecar inside. | The installer installs and the app starts on a Windows PC without Python, Node or Rust. Record the installer size and the time from start to a usable window. |
 | S2 | **Key grid.** 68 slots, drag by pointer events. | 50 of 50 swaps work, including onboard key to encoder and to expansion channel. |
-| S3 | **Editor.** CodeMirror 6 with basic duckyScript highlighting. | Copy, paste and undo work. One compiler error from the real compiler marks the right line. |
+| S3 | **Editor.** CodeMirror 6, plain text, no language support (D9). | Copy, paste and undo work. One compiler error from the real compiler marks the right line. |
 | S4 | **Theme.** | A change of the Windows theme reaches the page and the title bar without a restart. |
 | S5 | **Folder dialog.** Opened from a core request. | A path comes back 50 of 50 times with no hang. |
 | S6 | **Close guard.** During a fake 10 s job, and with unsaved edits. | The close button and Alt+F4 are refused during the job, and ask when edits are unsaved. |

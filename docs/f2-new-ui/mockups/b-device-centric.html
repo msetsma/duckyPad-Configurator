@@ -1,0 +1,877 @@
+<!doctype html>
+<!--
+  Data model notes for this mockup (docs/data-model.md):
+  - The six encoder actions (RE1 CW, CCW, push; RE2 CW, CCW, push) are key slots 21-26.
+    Each is a full key: name, script, and an optional colour from a SWCOLOR_<N> line in config.txt.
+    The Tk app draws each action in its colour, or the profile background when it has none,
+    with black or white text (key_grid_flow.redraw_keys, ui_text.adapt_color), and the colour
+    picker works on them like on any key (key_config_flow.pick_key_color).
+  - The knob itself has no colour in the data model. It is drawn as a plain metal knob;
+    the action chips next to it carry the colours.
+  - Key and chip labels pick black or white by WCAG contrast (textOn below).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup B: Device-centric canvas</title>
+<style>
+/* Tokens. Contrast (WCAG): text >= 4.5:1, control borders and focus rings >= 3:1.
+   --border edges controls (buttons, inputs, swatches); --divider only splits layout areas.
+   The device body stays dark in both themes, so --sel, --focus and the key colours are set for it. */
+:root {
+  --bg: #f4f4f2; --surface: #ffffff; --surface-2: #f0efec; --border: #8e8c86; --divider: #e1dfda; --card-edge: #cfcdc7;
+  --text: #1c1c1a; --muted: #62615d; --accent: #2f5bd3; --accent-fg: #ffffff; --ring: #2f5bd3;
+  --ok: #1a7a43; --warn: #9a5b00; --warn-fg: #ffffff; --err: #b42323; --err-line: #fff1c2;
+  --disabled-fg: #85837e; --disabled-bg: #f0efec;
+  --device: #2a2a2c; --device-edge: #18181a; --screen: #0c0d10; --screen-fg: #9ad1ff;
+  --key-empty: #3a3a3d; --key-empty-edge: #73737d; --key-empty-fg: #c4c4ca;
+  --focus: #ffb020; --sel: #8fb0ff; --shadow: 0 10px 30px rgba(20,20,20,.12);
+  --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, "DejaVu Sans Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+}
+:root[data-theme="dark"] {
+  --bg: #121214; --surface: #1c1c20; --surface-2: #27272c; --border: #74747d; --divider: #34343b; --card-edge: #4a4a53;
+  --text: #ededeb; --muted: #a8a8a4; --accent: #7c9cff; --accent-fg: #0b1226; --ring: #7c9cff;
+  --ok: #5ccf8a; --warn: #f0b44c; --warn-fg: #1a1200; --err: #ff7a7a; --err-line: #3d2f08;
+  --disabled-fg: #85858d; --disabled-bg: #232327;
+  --device: #2a2a30; --device-edge: #6b6b74; --screen: #050608;
+  --key-empty: #3b3b42; --key-empty-edge: #73737d; --key-empty-fg: #c4c4ca;
+  --shadow: 0 10px 30px rgba(0,0,0,.55);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 14px/1.4 var(--sans); overflow: hidden; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.btn { border: 1px solid var(--border); background: var(--surface); border-radius: 7px; padding: 6px 12px; }
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: transparent; font-weight: 600; }
+.btn.ghost { border-color: transparent; background: transparent; }
+/* Disabled: own colours, no opacity, so the label stays readable on every surface. */
+.btn:disabled, .btn.primary:disabled { color: var(--disabled-fg); background: var(--disabled-bg); border-color: var(--divider); cursor: not-allowed; font-weight: 400; }
+.btn.ghost:disabled { background: transparent; border-color: transparent; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+input[type="checkbox"] { accent-color: var(--accent); }
+kbd { font: 11px var(--mono); color: var(--text); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--surface); }
+.btn:disabled kbd { color: var(--disabled-fg); border-color: var(--divider); background: transparent; }
+
+/* Mockup chrome: not part of the design */
+/* A full-width strip under the app, so it never covers the action card or the editor check line. */
+.mock-bar { position: fixed; left: 0; right: 0; bottom: 0; height: 40px; z-index: 50; justify-content: center;
+  display: flex; gap: 10px; align-items: center; padding: 6px 10px; font-size: 12px;
+  background: repeating-linear-gradient(45deg, #fff7d6, #fff7d6 8px, #fbefc0 8px, #fbefc0 16px);
+  color: #4a3b00; border-top: 2px dashed #c9a400; }
+.mock-bar b { letter-spacing: .08em; }
+.mock-bar .seg { display: flex; border: 1px solid #c9a400; border-radius: 5px; overflow: hidden; }
+.mock-bar .seg button { border: 0; background: transparent; padding: 3px 8px; color: #4a3b00; }
+.mock-bar .seg button.on { background: #4a3b00; color: #fff7d6; }
+
+/* App frame */
+.app { display: grid; grid-template-rows: 52px 1fr; height: calc(100% - 40px); }
+.topbar { display: flex; align-items: center; gap: 14px; padding: 0 16px; border-bottom: 1px solid var(--divider); background: var(--surface); }
+.brand { font-weight: 650; white-space: nowrap; }
+.brand small { color: var(--muted); font-weight: 400; margin-left: 4px; }
+.profiles { display: flex; gap: 2px; align-items: center; overflow-x: auto; scrollbar-width: thin; flex: 1; min-width: 0; }
+.ptab { border: 0; background: transparent; padding: 6px 12px; border-radius: 7px; color: var(--muted); display: flex; gap: 7px; align-items: center; white-space: nowrap; }
+.ptab .sw { width: 10px; height: 10px; border-radius: 3px; }
+.ptab.on { background: var(--surface-2); color: var(--text); font-weight: 600; }
+.ptab .num { font-size: 11px; color: var(--muted); }
+.pmenu { position: relative; }
+.top-right { display: flex; gap: 6px; align-items: center; }
+
+.stage { position: relative; display: grid; grid-template-columns: 1fr auto; overflow: hidden; }
+.canvas { position: relative; display: flex; flex-direction: column; align-items: center; overflow: auto; padding: 18px 24px 16px; }
+
+.view-tabs { display: flex; gap: 4px; background: var(--surface-2); padding: 3px; border-radius: 9px; margin-bottom: 14px; border: 1px solid var(--divider); }
+.view-tabs button { border: 1px solid transparent; background: transparent; padding: 5px 14px; border-radius: 7px; color: var(--muted); }
+.view-tabs button.on { background: var(--surface); color: var(--text); border-color: var(--border); font-weight: 600; }
+
+.profile-strip { margin: 16px auto 0; max-width: 760px; width: 100%; box-sizing: border-box;
+  background: var(--surface); border: 1px solid var(--card-edge); border-radius: 10px; padding: 10px 14px 12px; }
+.profile-strip:empty { display: none; }
+.profile-strip .ps-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px;
+  padding-bottom: 6px; border-bottom: 1px solid var(--divider); }
+.profile-strip .ps-title { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.profile-strip .ps-name { font-size: 13px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-strip .ps-body { display: flex; gap: 8px 18px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--text); }
+.profile-strip label { display: flex; gap: 6px; align-items: center; }
+.chip-sw { width: 18px; height: 18px; border-radius: 5px; border: 1px solid var(--border); display: inline-block; }
+
+/* Device rendering */
+.device { background: var(--device); border-radius: 26px; padding: 22px; box-shadow: var(--shadow), inset 0 0 0 2px var(--device-edge);
+  display: grid; gap: 18px; transition: filter .2s; }
+/* Not connected: greyed, but the outline of every key stays visible (no opacity on the body). */
+.device.off { filter: grayscale(.8); }
+.device.off .key, .device.off .eslot { color: var(--key-empty-fg); }
+.dev-head { display: flex; gap: 18px; align-items: center; justify-content: space-between; }
+.screen { background: var(--screen); color: var(--screen-fg); font: 12px var(--mono); border-radius: 6px; padding: 8px 12px;
+  width: 190px; height: 70px; border: 2px solid #000; display: flex; flex-direction: column; justify-content: center; }
+.screen .t { font-size: 14px; }
+.encoders { display: flex; gap: 16px; }
+.enc { display: grid; grid-template-columns: auto auto; gap: 4px 8px; align-items: center; }
+/* Knob: a metal cap in a knurled ring with a dark pointer. The knob has no colour of its own in the
+   data model; its three actions (CW, CCW, push) are key slots 21-26 and carry the colour. */
+.knob-wrap { grid-row: span 3; display: grid; justify-items: center; gap: 3px; }
+.knob { width: 60px; height: 60px; border-radius: 50%; position: relative;
+  background: repeating-conic-gradient(#8d8d95 0 4deg, #5d5d65 4deg 8deg);
+  box-shadow: 0 3px 6px rgba(0,0,0,.6), 0 0 0 2px #121214, 0 0 0 3px #8d8d95; }
+.knob::before { content: ""; position: absolute; inset: 7px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f2f2f5, #b9b9c1 45%, #7c7c85 100%); box-shadow: inset 0 -2px 3px rgba(0,0,0,.35); }
+.knob::after { content: ""; position: absolute; left: 50%; top: 9px; width: 4px; height: 15px; background: #1c1c20; transform: translateX(-50%); border-radius: 2px; }
+.knob-cap { font: 600 10px var(--mono); color: #d6d6dc; letter-spacing: .06em; }
+/* Knob state follows its three action chips: the ring takes the selection or focus colour when one of
+   them is open or focused, and the cap goes dark when no device is loaded. */
+.knob-wrap.sel .knob { box-shadow: 0 3px 6px rgba(0,0,0,.6), 0 0 0 2px #121214, 0 0 0 5px var(--sel); }
+.knob-wrap.kfocus .knob { box-shadow: 0 3px 6px rgba(0,0,0,.6), 0 0 0 2px #121214, 0 0 0 5px var(--focus); }
+.knob-wrap.sel .knob-cap { color: var(--sel); }
+.knob-wrap.kfocus .knob-cap { color: var(--focus); }
+.device.off .knob { background: repeating-conic-gradient(#55555c 0 4deg, #3c3c42 4deg 8deg); box-shadow: 0 0 0 2px #121214, 0 0 0 3px #55555c; }
+.device.off .knob::before { background: radial-gradient(circle at 35% 30%, #77777f, #55555c 60%, #3c3c42 100%); }
+.device.off .knob::after { background: #2a2a30; }
+.device.off .knob-cap { color: var(--key-empty-fg); }
+/* Encoder action chips: filled with the slot's key colour like a key; an empty slot is a dashed outline. */
+.eslot { font: 600 11px var(--mono); min-width: 92px; height: 22px; padding: 0 7px; border-radius: 5px; border: 1px solid rgba(0,0,0,.45);
+  text-align: left; display: flex; gap: 6px; align-items: center; box-shadow: inset 0 -2px 0 rgba(0,0,0,.25); }
+/* No opacity on chip and key labels: the label colour is picked for 4.5:1 and opacity would lower it. */
+.eslot i { font-style: normal; width: 12px; }
+.eslot .act { font-weight: 400; font-size: 10px; }
+.eslot.empty { background: var(--key-empty); color: var(--key-empty-fg); border: 1px dashed var(--key-empty-edge); box-shadow: none; font-weight: 400; }
+.grid { display: grid; gap: 10px; }
+.key { width: 76px; height: 76px; border-radius: 9px; border: 0; position: relative; font: 600 12px/1.15 var(--mono);
+  display: flex; align-items: center; justify-content: center; text-align: center; white-space: pre;
+  box-shadow: inset 0 -4px 0 rgba(0,0,0,.25), 0 1px 0 #000; }
+.key.empty { background: var(--key-empty) !important; color: var(--key-empty-fg); font-weight: 400; box-shadow: inset 0 0 0 1px var(--key-empty-edge); }
+.key .idx { position: absolute; left: 6px; top: 4px; font-size: 9px; font-weight: 400; }
+.key .flag { position: absolute; right: 5px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: #e02424; box-shadow: 0 0 0 2px #fff, 0 0 0 3px #000; }
+.key.sel, .eslot.sel { outline: 3px solid var(--sel); outline-offset: 2px; }
+.key:focus-visible, .eslot:focus-visible, .key.kfocus, .eslot.kfocus { outline: 3px solid var(--focus); outline-offset: 3px; }
+.eslot.carry { outline: 3px dashed var(--focus); outline-offset: 3px; }
+.eslot.target::after { content: "move"; margin-left: auto; }
+.key.carry { transform: translateY(-4px) scale(1.04); box-shadow: 0 10px 18px rgba(0,0,0,.5); outline: 3px dashed var(--focus); outline-offset: 3px; }
+.key.target::before { content: "move here"; position: absolute; bottom: 4px; font: 10px var(--sans); }
+
+.expansion { display: grid; gap: 12px; justify-items: center; }
+.exp-nav { display: flex; gap: 8px; align-items: center; }
+.exp-mod { background: var(--device); border-radius: 16px; padding: 16px; display: grid; grid-template-columns: repeat(4, 76px); gap: 10px; box-shadow: var(--shadow); }
+.exp-mod .key { height: 56px; }
+
+/* Canvas foot: the hint (left) and the action card (right) sit in the canvas flow under the profile strip,
+   so they never cover the strip or the device, whatever the window size. A short window scrolls the canvas;
+   Ctrl/Cmd+S saves without the button in view. */
+.canvas-foot { position: relative; z-index: 5; width: 100%; margin-top: 18px; display: flex; gap: 16px;
+  align-items: flex-end; justify-content: space-between; }
+.hint { font-size: 12px; color: var(--muted); background: var(--surface);
+  border: 1px solid var(--card-edge); border-radius: 9px; padding: 8px 10px; display: grid; gap: 3px; max-width: 420px; }
+
+/* Floating action area */
+.fab { margin-left: auto; flex: none; width: 330px; background: var(--surface);
+  border: 1px solid var(--card-edge); border-radius: 14px; box-shadow: var(--shadow); padding: 12px; display: grid; gap: 10px; }
+.status-row { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; flex: none; background: var(--muted); }
+.dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.err { background: var(--err); }
+.status-row .sub { color: var(--muted); font-size: 12px; }
+.fab-actions { display: flex; gap: 8px; }
+.fab-actions .btn { flex: 1; }
+.save-wrap { position: relative; flex: 1.4; display: flex; }
+.save-wrap .btn { flex: 1; }
+.unsaved { position: absolute; top: -6px; right: -6px; background: var(--warn); font-size: 10px; font-weight: 700;
+  border-radius: 9px; padding: 1px 6px; color: var(--warn-fg); }
+.progress { height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; }
+.progress > div { height: 100%; background: var(--accent); width: 62%; }
+.fab-links { display: flex; gap: 10px; font-size: 12px; color: var(--muted); }
+.fab-links button { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; }
+.fab-links button:disabled { color: var(--disabled-fg); text-decoration: none; cursor: not-allowed; }
+
+/* Disconnected overlay */
+.empty-card { position: absolute; top: 38%; left: 50%; transform: translate(-50%, -50%); background: var(--surface); border: 1px solid var(--card-edge);
+  border-radius: 14px; padding: 20px 24px; box-shadow: var(--shadow); text-align: center; display: grid; gap: 10px; width: 340px; z-index: 3; }
+.empty-card p { margin: 0; color: var(--muted); font-size: 13px; }
+.lock { position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 35%, transparent); cursor: progress; z-index: 4; }
+
+/* Slide-over key editor */
+.panel { width: 0; overflow: hidden; transition: width .2s ease; border-left: 1px solid var(--card-edge); background: var(--surface); }
+.stage.panel-open .panel { width: 580px; }
+.panel-inner { width: 580px; height: 100%; display: grid; grid-template-rows: auto auto 1fr; }
+.ph { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--divider); }
+.ph .crumb { color: var(--muted); font-size: 12px; }
+.ph h2 { font-size: 16px; margin: 0; flex: 1; }
+.settings { display: grid; grid-template-columns: 150px 1fr; gap: 14px; padding: 14px 16px; border-bottom: 1px solid var(--divider); }
+.name-box textarea { width: 100%; height: 52px; resize: none; font: 600 15px/1.3 var(--mono); background: var(--surface-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 7px; padding: 4px 8px; }
+.field-hint { font-size: 11px; color: var(--muted); }
+.opts { display: grid; gap: 7px; font-size: 13px; }
+.opts label { display: flex; gap: 8px; align-items: center; }
+.opts .row { display: flex; gap: 8px; align-items: center; }
+.editor-wrap { display: grid; grid-template-rows: auto 1fr auto; padding: 10px 16px 16px; min-height: 0; }
+.ed-tabs { display: flex; gap: 4px; align-items: center; margin-bottom: 8px; }
+.ed-tabs .tab { border: 0; background: transparent; padding: 5px 10px; border-radius: 6px; color: var(--muted); }
+.ed-tabs .tab.on { background: var(--surface-2); color: var(--text); font-weight: 600; }
+.ed-tabs .sp { flex: 1; }
+.ed-tabs a { font-size: 12px; color: var(--accent); }
+.editor { display: grid; grid-template-columns: 40px 1fr; border: 1px solid var(--border); border-radius: 8px; overflow: auto;
+  background: var(--surface); font: 13px/20px var(--mono); min-height: 0; }
+.editor:focus-within { border-color: var(--ring); box-shadow: 0 0 0 1px var(--ring); }
+.gutter { text-align: right; padding: 8px 8px 8px 0; color: var(--muted); background: var(--surface-2); user-select: none; }
+.gutter div.err { color: var(--err); font-weight: 700; background: var(--err-line); }
+.code { position: relative; }
+.code .bands { position: absolute; inset: 8px 0 auto 0; pointer-events: none; }
+.code .bands div { height: 20px; }
+.code .bands div.err { background: var(--err-line); box-shadow: inset 3px 0 0 var(--err); }
+.code textarea { position: relative; display: block; width: 100%; min-height: 260px; height: 100%; border: 0; outline: 0; resize: none;
+  background: transparent; color: var(--text); font: inherit; padding: 8px 10px; white-space: pre; overflow: hidden; tab-size: 2; }
+.check { margin-top: 8px; font: 12px var(--mono); padding: 7px 10px; border-radius: 7px; background: var(--surface-2); }
+.check.ok { color: var(--ok); }
+.check.bad { color: var(--err); font-weight: 600; box-shadow: inset 3px 0 0 var(--err); }
+.btn.has-uh { color: var(--ok); border-color: var(--ok); }
+.btn.has-uh:disabled { color: var(--disabled-fg); border-color: var(--divider); }
+
+/* Menus, placeholder dialogs, header editor */
+.menu { position: fixed; z-index: 60; min-width: 230px; background: var(--surface); border: 1px solid var(--card-edge); border-radius: 10px;
+  box-shadow: var(--shadow); padding: 5px; display: grid; }
+.menu button { border: 0; background: transparent; color: var(--text); text-align: left; padding: 6px 10px; border-radius: 6px; display: flex; justify-content: space-between; gap: 12px; }
+.menu button:hover { background: var(--surface-2); }
+.menu button:focus-visible { background: var(--surface-2); outline: 2px solid var(--ring); outline-offset: -2px; }
+.menu hr { border: 0; border-top: 1px solid var(--divider); margin: 4px 2px; }
+.menu .lbl { font-size: 11px; color: var(--muted); padding: 4px 10px 2px; }
+.toast { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 70; max-width: min(560px, 92vw); background: var(--text); color: var(--bg);
+  padding: 8px 14px; border-radius: 8px; font-size: 13px; box-shadow: var(--shadow); }
+.toast b { margin-right: 6px; }
+.modal-back { position: fixed; inset: 0; z-index: 65; background: rgba(0,0,0,.6); display: grid; place-items: center; }
+.modal { width: min(780px, 92vw); background: var(--surface); border: 1px solid var(--card-edge); border-radius: 14px; box-shadow: var(--shadow);
+  display: grid; grid-template-columns: 1fr 230px; gap: 14px; padding: 16px; }
+.modal h3 { margin: 0 0 4px; font-size: 15px; }
+.modal textarea { width: 100%; height: 220px; margin-top: 8px; font: 13px/20px var(--mono); background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; resize: vertical; tab-size: 2; }
+.modal .side { background: var(--surface-2); border-radius: 10px; padding: 12px; display: grid; gap: 8px; align-content: start; font-size: 13px; }
+.modal .foot { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">duckyPad Configurator<small>v4.0.0</small></div>
+    <nav class="profiles" id="profiles" aria-label="Profiles"></nav>
+    <div class="top-right">
+      <button class="btn ghost" id="newBtn" title="New profile" data-toast="New profile name? (cut to 15 bytes; refused silently if taken or the list is full)">+ New</button>
+      <button class="btn ghost" id="profBtn" title="Duplicate, Rename, Move, Remove, Import, Export">Profile &#9662;</button>
+      <button class="btn ghost" id="hdrBtn" title="User header and standard library">Edit Headers</button>
+      <button class="btn ghost" id="moreBtn" title="Backups, open folder, theme, links, updates">&#8943;</button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <section class="canvas" id="canvas">
+      <div class="view-tabs" id="viewTabs">
+        <button class="on" data-view="keys">Keys &amp; encoders</button>
+        <button data-view="exp">Expansion modules</button>
+      </div>
+      <div id="deviceView"></div>
+      <div class="profile-strip" id="profileStrip"></div>
+      <div class="canvas-foot">
+        <div class="hint" id="hint"></div>
+        <div class="fab" id="fab"></div>
+      </div>
+    </section>
+
+    <aside class="panel" id="panel" aria-label="Key editor">
+      <div class="panel-inner">
+        <div class="ph">
+          <div>
+            <div class="crumb" id="crumb">VS Code / Key 6</div>
+            <h2 id="panelTitle">Key</h2>
+          </div>
+          <button class="btn" id="removeKey" data-toast="Remove Key: empties the slot, no question">Remove key</button>
+          <button class="btn ghost" id="closePanel" title="Close (Esc)">&#10005;</button>
+        </div>
+        <div class="settings">
+          <div class="name-box">
+            <textarea id="nameBox" spellcheck="false" aria-label="Key name"></textarea>
+            <div class="field-hint" id="nameHint">5 letters / 2 lines</div>
+          </div>
+          <div class="opts" id="keyOpts">
+            <div class="row"><label><input type="checkbox" id="customCol" checked> Custom key colour</label>
+              <span class="chip-sw" id="keySw" data-toast="Colour picker: Key color for this key"></span><span class="field-hint" id="keyHex"></span></div>
+            <label><input type="checkbox"> Press any key to abort</label>
+            <label><input type="checkbox"> Disable auto-repeat</label>
+          </div>
+        </div>
+        <div class="editor-wrap" id="editorWrap">
+          <div class="ed-tabs">
+            <button class="tab on" data-tab="press">On Press</button>
+            <button class="tab" data-tab="release">On Release</button>
+            <span class="sp"></span>
+            <a href="#" data-toast="Opens the duckyScript guide in the browser">duckyScript guide</a>
+          </div>
+          <div class="editor">
+            <div class="gutter" id="gutter"></div>
+            <div class="code">
+              <div class="bands" id="bands"></div>
+              <textarea id="script" spellcheck="false" wrap="off" aria-label="Script"></textarea>
+            </div>
+          </div>
+          <div class="check" id="check"></div>
+        </div>
+      </div>
+    </aside>
+
+  </main>
+</div>
+
+<div class="modal-back" id="hdrModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="hdrTitle">
+    <div>
+      <h3 id="hdrTitle">Edit Headers</h3>
+      <div class="field-hint">To include this header, add "USE_UH" to your script.</div>
+      <textarea id="hdrText" spellcheck="false" wrap="off" aria-label="User header"></textarea>
+      <div class="check ok" id="hdrCheck">Code seems OK...</div>
+    </div>
+    <div class="side">
+      <b>Standard library</b>
+      <div>To include, add "USE_STDLIB" to your script. Updates checked daily.</div>
+      <button class="btn" data-toast="Opens the standard library README in the browser">StdLib Docs</button>
+      <button class="btn" data-toast="Fetch result: up to date. See fetched file? (opens the folder)">Fetch Latest</button>
+    </div>
+    <div class="foot"><button class="btn primary" id="hdrClose">Save &amp; Close <kbd>Esc</kbd></button></div>
+  </div>
+</div>
+
+<div class="mock-bar" role="toolbar" aria-label="Mockup controls">
+  <b>MOCKUP B</b>
+  <div class="seg" data-group="theme"><button data-v="light" class="on">Light</button><button data-v="dark">Dark</button></div>
+  <div class="seg" data-group="model"><button data-v="pro" class="on">Pro</button><button data-v="2020">2020</button></div>
+  <div class="seg" data-group="state">
+    <button data-v="disc">Disconnected</button><button data-v="idle" class="on">Connected</button>
+    <button data-v="saving">Saving</button><button data-v="error">Script error</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ---------- Sample data ---------- */
+const PROFILES = [
+  { name: 'Photoshop', bg: '#3d6fd6' }, { name: 'VS Code', bg: '#2c8a6b' },
+  { name: 'Media', bg: '#b4472f' }, { name: 'Zoom', bg: '#7a54c9' }, { name: 'Blender', bg: '#d08a1e' },
+];
+const KEYS = {
+  pro: ['Save', 'Find', 'Term', 'Run', 'Cmd\nPal', 'Debug', 'Fmt', 'Cmnt', 'Split', 'Prev\nTab', 'Next\nTab', 'Git',
+        'Push', 'Pull', 'Copy', 'Paste', 'Undo', 'Redo', '', 'Hello'],
+  '2020': ['Save', 'Find', 'Term', 'Cmd\nPal', 'Debug', 'Fmt', 'Split', 'Prev', 'Next', 'Copy', 'Paste', 'Undo', 'Redo', '', 'Hello'],
+};
+const ENC = [
+  { id: 'RE1', glyphs: ['↻', '↺', '↓'], names: ['Vol+', 'Vol-', 'Mute'] },
+  { id: 'RE2', glyphs: ['↻', '↺', '↓'], names: ['Zm+', 'Zm-', 'Fit'] },
+];
+const ENC_ACTIONS = ['turn right', 'turn left', 'push'];
+const ENC_SHORT = ['CW', 'CCW', 'Push'];
+/* Encoder slots e0..e5 are drawn as two columns (RE1, RE2) of three rows. */
+const ENC_ROWS = [[0, 3], [1, 4], [2, 5]];
+const EXP = [
+  ['Mic', 'Cam', 'Rec', 'Scn 1', 'Scn 2', '', 'BRB', 'Live'],
+  ['Lamp', '', '', 'Fan', '', '', '', ''], ['', '', '', '', '', '', '', ''], ['', '', '', '', '', '', '', ''],
+];
+const SCRIPT_OK = 'REM Type a greeting, then save\nSTRING hello\nDELAY 100\nENTER\nCTRL s\n';
+const SCRIPT_BAD = 'REM Type a greeting, then save\nSTRING hello\nDELAYY 100\nENTER\nCTRL s\n';
+const ERR_LINE = 3;
+
+/* ---------- State ---------- */
+const S = {
+  themePref: 'light', model: 'pro', state: 'idle', profile: 1, view: 'keys', tab: 'press', releaseSeen: false,
+  focus: { r: 0, c: 0 }, open: null, carry: null, page: 0, menu: null, modal: false,
+  header: 'REM User header\nDEFINE #GREETING hello\n',
+  keys: { pro: KEYS.pro.slice(), '2020': KEYS['2020'].slice() },
+  /* Key colours (SWCOLOR_<N>). Encoder actions e0..e5 are slots 21-26 and carry a colour the same way;
+     e5 has none, so it shows the profile background, like a key without a custom colour. */
+  col: { pro: { k0: '#e0e0e0', k5: '#f0c040', k19: '#f0c040', e0: '#4cc9f0', e1: '#4cc9f0', e2: '#e63946', e3: '#f4a261', e4: '#f4a261' },
+    '2020': { k0: '#e0e0e0', k4: '#f0c040', k14: '#e76f51' } },
+  enc: ENC.flatMap((e) => e.names.slice()),
+  exp: EXP.flat(),
+};
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const cols = () => (S.model === 'pro' ? 4 : 3);
+const busy = () => S.state === 'saving';
+const loaded = () => S.state !== 'disc';
+const errKey = () => (S.model === 'pro' ? 'k19' : 'k14');
+/* Label colour on a key colour: black or white, whichever has the higher WCAG contrast.
+   (The Tk app uses ui_text.adapt_color, a luma > 145 test, which keeps white on some mid tones
+   where black reads better; this rule is the proposal for F2.) */
+const luminance = (hex) => {
+  const n = parseInt(hex.slice(1), 16);
+  const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+};
+const textOn = (hex) => {
+  const l = luminance(hex);
+  return (l + 0.05) / 0.05 >= 1.05 / (l + 0.05) ? '#000' : '#fff';
+};
+const keyColor = (id) => S.col[S.model][id] || PROFILES[S.profile].bg;
+const effectiveTheme = () => (S.themePref === 'system'
+  ? (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : S.themePref);
+
+/* Slots: k<i> pad key, e<i> encoder action, x<page*8+ch> expansion channel. */
+function slotLabel(id) {
+  const i = +id.slice(1);
+  if (id[0] === 'k') return S.keys[S.model][i];
+  if (id[0] === 'e') return S.enc[i];
+  return S.exp[i];
+}
+function setSlotLabel(id, v) {
+  const i = +id.slice(1);
+  if (id[0] === 'k') S.keys[S.model][i] = v;
+  else if (id[0] === 'e') S.enc[i] = v;
+  else S.exp[i] = v;
+}
+function swap(a, b) {
+  if (a === b) return;
+  const la = slotLabel(a); setSlotLabel(a, slotLabel(b)); setSlotLabel(b, la);
+  const c = S.col[S.model], ca = c[a], cb = c[b];
+  delete c[a]; delete c[b];
+  if (cb) c[a] = cb;
+  if (ca) c[b] = ca;
+}
+
+/* ---------- Keyboard focus model (D10) ---------- */
+function navRows() {
+  if (S.view === 'exp') return [0, 1].map((r) => [0, 1, 2, 3].map((c) => 'x' + (S.page * 8 + r * 4 + c)));
+  const rows = S.model === 'pro' ? ENC_ROWS.map((row) => row.map((i) => 'e' + i)) : [];
+  const n = S.keys[S.model].length, w = cols();
+  for (let r = 0; r < n / w; r++) rows.push(Array.from({ length: w }, (_, c) => 'k' + (r * w + c)));
+  return rows;
+}
+function focusId() {
+  const rows = navRows(); const r = clamp(S.focus.r, 0, rows.length - 1);
+  return rows[r][clamp(S.focus.c, 0, rows[r].length - 1)];
+}
+function moveFocus(dr, dc) {
+  const rows = navRows(); const r0 = clamp(S.focus.r, 0, rows.length - 1); const from = rows[r0];
+  const r = clamp(r0 + dr, 0, rows.length - 1);
+  let c = clamp(S.focus.c, 0, from.length - 1) + dc;
+  if (dr && rows[r].length !== from.length) c = Math.round((c / Math.max(1, from.length - 1)) * (rows[r].length - 1));
+  S.focus = { r, c: clamp(c, 0, rows[r].length - 1) };
+}
+function setFocusFromId(id) {
+  navRows().forEach((row, r) => { const c = row.indexOf(id); if (c >= 0) S.focus = { r, c }; });
+}
+function resetFocus() { setFocusFromId(S.view === 'exp' ? 'x' + S.page * 8 : 'k0'); }
+
+/* ---------- Rendering ---------- */
+function slotClasses(id, base, empty) {
+  const fid = loaded() ? focusId() : null;
+  return [base, empty && 'empty', S.open === id && 'sel', S.carry === id && 'carry',
+    S.carry && S.carry !== id && fid === id && 'target', fid === id && 'kfocus'].filter(Boolean).join(' ');
+}
+
+/* A knob shows the state of its own three slots: focused wins over open. */
+function knobClasses(ei) {
+  if (!loaded()) return 'knob-wrap';
+  const mine = [0, 1, 2].map((si) => 'e' + (ei * 3 + si));
+  const fid = focusId();
+  const st = mine.includes(fid) ? 'kfocus' : mine.includes(S.open) ? 'sel' : '';
+  return ['knob-wrap', st].filter(Boolean).join(' ');
+}
+
+function renderProfiles() {
+  if (!loaded()) {
+    $('profiles').innerHTML = '<span class="field-hint">No profiles loaded</span>';
+    return;
+  }
+  $('profiles').innerHTML = PROFILES.map((p, i) =>
+    `<button class="ptab ${i === S.profile ? 'on' : ''}" data-p="${i}" title="Ctrl+${i + 1}"><span class="num">${i + 1}</span>
+     <span class="sw" style="background:${p.bg}"></span>${p.name}${p.name === 'VS Code' ? ' <span title="Unsaved changes" style="color:var(--warn)">&#9679;</span>' : ''}</button>`
+  ).join('') + `<span class="field-hint" style="margin-left:6px;white-space:nowrap">${PROFILES.length} of ${S.model === 'pro' ? 63 : 31}</span>`;
+}
+
+function keyButton(id, label, idxText) {
+  const empty = !label;
+  const bg = empty ? '' : keyColor(id);
+  const style = empty ? '' : `background:${bg};color:${textOn(bg)}`;
+  const flag = S.state === 'error' && id === errKey() && !empty ? '<span class="flag" title="Script error"></span>' : '';
+  const drag = !empty && loaded() ? 'draggable="true"' : '';
+  return `<button class="${slotClasses(id, 'key', empty)}" data-id="${id}" style="${style}" tabindex="-1" ${drag}><span class="idx">${idxText}</span>${flag}${empty ? (loaded() ? '+' : '') : label}</button>`;
+}
+
+function renderDevice() {
+  if (S.view === 'exp' && S.model === 'pro') return renderExpansion();
+  const off = !loaded();
+  const keys = S.keys[S.model];
+  const enc = S.model === 'pro' ? `<div class="encoders">${ENC.map((e, ei) => `
+      <div class="enc"><div class="${knobClasses(ei)}"><div class="knob" title="${e.id}"></div><span class="knob-cap">${e.id}</span></div>
+      ${e.glyphs.map((g, si) => {
+        const id = 'e' + (ei * 3 + si), name = off ? '' : S.enc[ei * 3 + si];
+        const drag = name ? 'draggable="true"' : '';
+        const style = name ? `background:${keyColor(id)};color:${textOn(keyColor(id))}` : '';
+        const label = name ? name.split('\n')[0] : (off ? '' : '+');
+        return `<button class="${slotClasses(id, 'eslot', !name)}" data-id="${id}" style="${style}" tabindex="-1" ${drag}
+          title="${e.id} ${ENC_ACTIONS[si]}"><i>${g}</i><span class="act">${ENC_SHORT[si]}</span>${label}</button>`;
+      }).join('')}</div>`).join('')}</div>` : '';
+  $('deviceView').innerHTML = `
+    <div class="device ${off ? 'off' : ''}">
+      <div class="dev-head">
+        <div class="screen"><div class="t">${off ? 'duckyPad' : PROFILES[S.profile].name}</div>
+          <div>${off ? 'not connected' : 'profile ' + (S.profile + 1)}</div></div>${enc}
+      </div>
+      <div class="grid" style="grid-template-columns:repeat(${cols()},76px)">
+        ${keys.map((k, i) => keyButton('k' + i, off ? '' : k, i + 1)).join('')}
+      </div>
+    </div>`;
+}
+
+function renderExpansion() {
+  const base = S.page * 8;
+  $('deviceView').innerHTML = `
+    <div class="expansion">
+      <div class="exp-nav"><button class="btn" data-page="-1" title="Previous module ([)">&lsaquo;</button>
+        <b>Module ${S.page + 1}</b><span class="field-hint">of 4 &middot; 8 channels</span>
+        <button class="btn" data-page="1" title="Next module (])">&rsaquo;</button></div>
+      <div class="exp-mod">${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => keyButton('x' + (base + i), S.exp[base + i], 'CH' + (i + 1))).join('')}</div>
+      <div class="field-hint">Keys move between the pad, the encoders and the module pages (drag, or M then arrows and Enter).</div>
+    </div>`;
+}
+
+function renderStrip() {
+  const p = PROFILES[S.profile];
+  $('profileStrip').innerHTML = !loaded() ? '' : `
+    <div class="ps-head"><span class="ps-title">Profile settings</span><span class="ps-name" title="${p.name}">${p.name}</span></div>
+    <div class="ps-body" role="group" aria-label="Profile settings for ${p.name}">
+    <label>Background <span class="chip-sw" style="background:${p.bg}" data-toast="Colour picker: Background color for ${p.name} profile"></span></label>
+    <label><input type="checkbox" checked> Key-down colour <span class="chip-sw" style="background:#ffffff" data-toast="Colour picker: Activation color for ${p.name} profile"></span></label>
+    <label><input type="checkbox"> Dim unused keys</label>
+    ${S.model === 'pro' ? '<label title="Only for SMOOTH encoders" data-toast="Only for SMOOTH encoders! (shown once)">RE sensitivity <input type="checkbox"> Upper <input type="checkbox"> Lower</label>' : ''}
+    <label><input type="checkbox"> Rotate</label>
+    </div>`;
+  $('viewTabs').style.display = S.model === 'pro' && loaded() ? '' : 'none';
+}
+
+function renderHint() {
+  const h = $('hint');
+  h.hidden = !loaded();
+  h.innerHTML = `
+    <div><b>${S.open ? 'Click to edit, drag to swap' : '&larr; Select a key to edit it'}</b></div>
+    <div><kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&rarr;</kbd><kbd>&darr;</kbd> move &nbsp; <kbd>Enter</kbd> open key &nbsp; <kbd>Esc</kbd> close</div>
+    <div><kbd>M</kbd> pick up key, arrows to a slot, <kbd>Enter</kbd> drop (swaps)</div>
+    ${S.model === 'pro' ? '<div><kbd>E</kbd> expansion view &nbsp; <kbd>[</kbd><kbd>]</kbd> module page</div>' : ''}
+    <div><kbd>PgUp</kbd>/<kbd>PgDn</kbd> or <kbd>Ctrl</kbd>+<kbd>1..9</kbd> profile</div>
+    <div><kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>S</kbd> Save &nbsp; <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>K</kbd> Connect</div>`;
+}
+
+function renderFab() {
+  const dev = S.model === 'pro' ? 'duckyPad Pro' : 'duckyPad 2020';
+  const keyNo = S.model === 'pro' ? 20 : 15;
+  const where = S.model === 'pro' ? 'Selected: drive DP24_4F21' : 'Selected: hid_dump (copy of the SD card)';
+  const st = {
+    disc: ['', 'Not connected', 'Press Connect, or open a profile folder.<br>Firmware: Unknown &middot; App: up to date'],
+    idle: ['ok', `${dev} &middot; serial 4F21`, `${where}<br>Firmware 3.2.0: up to date &middot; App: up to date`],
+    saving: ['warn', 'Saving... 14 of 22 files', S.model === 'pro' ? 'Copying to drive DP24_4F21, then eject and reboot' : 'Writing over HID, then reboot'],
+    error: ['err', 'Save FAILED!', `VS Code, key ${keyNo}, line ${ERR_LINE}: DELAYY 100: Unknown command. Edits are kept.`],
+  }[S.state];
+  const b = busy();
+  $('fab').innerHTML = `
+    <div class="status-row"><span class="dot ${st[0]}"></span><div><div>${st[1]}</div><div class="sub">${st[2]}</div></div></div>
+    ${b ? '<div class="progress"><div></div></div>' : ''}
+    <div class="fab-actions">
+      <button class="btn" data-act="connect" ${b ? 'disabled' : ''}>${loaded() ? 'Reconnect' : 'Connect'}</button>
+      <div class="save-wrap"><button class="btn primary" data-act="save" ${!loaded() || b ? 'disabled' : ''}>${b ? 'Saving...' : 'Save'} <kbd>Ctrl S</kbd></button>
+        ${loaded() && !b ? '<span class="unsaved" title="Unsaved changes">3 unsaved</span>' : ''}</div>
+    </div>
+    <div class="fab-links">
+      <button ${b ? 'disabled' : ''} data-toast="All your backups are here! Copy back to SD card to restore (opens the backup folder)">Backups</button>
+      <button ${b ? 'disabled' : ''} data-toast="Folder dialog, then: Which duckyPad model was this backup made from?">Open folder...</button>
+      <button ${!loaded() || b ? 'disabled' : ''} data-toast="Select a duckyPad_Profile.zip file">Import</button>
+      <button ${!loaded() || b ? 'disabled' : ''} data-toast="Select-a-Profile (multi-select), then Export Location">Export</button></div>`;
+  $('canvas').querySelector('.empty-card')?.remove();
+  if (!loaded()) {
+    $('canvas').insertAdjacentHTML('beforeend', `<div class="empty-card"><b>No duckyPad loaded</b>
+      <p>Plug in your duckyPad and press Connect, or open a backup or profile folder to edit it offline.</p>
+      <div style="display:flex;gap:8px;justify-content:center"><button class="btn primary" data-act="connect">Connect</button>
+      <button class="btn" data-toast="Folder dialog, then: Which duckyPad model was this backup made from?">Open folder...</button></div></div>`);
+  }
+  $('stage').querySelector('.lock')?.remove();
+  if (b) $('stage').insertAdjacentHTML('beforeend', '<div class="lock" title="Input is locked while saving"></div>');
+}
+
+function renderPanel() {
+  const open = !!S.open && loaded();
+  $('stage').classList.toggle('panel-open', open);
+  /* A closed panel is only 0 px wide: inert keeps its controls out of Tab order and screen readers. */
+  $('panel').inert = !open;
+  if (!open) return;
+  const t = S.open[0], i = +S.open.slice(1);
+  const name = slotLabel(S.open) || '';
+  const where = t === 'k' ? `Key ${i + 1}` : t === 'e' ? `${ENC[Math.floor(i / 3)].id} ${ENC_ACTIONS[i % 3]}` : `Module ${Math.floor(i / 8) + 1} CH${(i % 8) + 1}`;
+  const dp20 = S.model === '2020';
+  $('crumb').textContent = `${PROFILES[S.profile].name} / ${where}`;
+  $('panelTitle').textContent = name ? name.replace('\n', ' ') : 'Empty slot (type a name to create a key)';
+  $('nameBox').value = dp20 ? name.split('\n')[0] : name;
+  $('nameBox').style.height = dp20 ? '30px' : '';
+  $('nameHint').textContent = dp20 ? '7 letters / 1 line' : '5 letters / 2 lines';
+  $('removeKey').disabled = !name;
+  $('keyOpts').hidden = !name;
+  $('editorWrap').hidden = !name;
+  const col = keyColor(S.open);
+  $('keySw').style.background = col; $('keyHex').textContent = col;
+  document.querySelectorAll('.ed-tabs .tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === S.tab));
+  $('script').value = S.tab === 'release' ? '' : (S.state === 'error' && S.open === errKey() ? SCRIPT_BAD : SCRIPT_OK);
+  renderEditor();
+}
+
+/* D9: plain text, no colouring. Only the compiler's error line is marked. */
+function renderEditor() {
+  const lines = $('script').value.split('\n');
+  const bad = S.state === 'error' && S.open === errKey() && S.tab === 'press';
+  $('gutter').innerHTML = lines.map((_, n) => `<div class="${bad && n + 1 === ERR_LINE ? 'err' : ''}">${n + 1}</div>`).join('');
+  $('bands').innerHTML = lines.map((_, n) => `<div class="${bad && n + 1 === ERR_LINE ? 'err' : ''}"></div>`).join('');
+  $('script').style.height = (lines.length * 20 + 16) + 'px';
+  $('check').className = 'check ' + (bad ? 'bad' : 'ok');
+  $('check').textContent = bad ? `Line ${ERR_LINE}: DELAYY 100  -  Unknown command` : 'Code seems OK...';
+}
+
+function render() {
+  const theme = effectiveTheme();
+  document.documentElement.dataset.theme = theme;
+  document.querySelectorAll('[data-group="theme"] button').forEach((b) => b.classList.toggle('on', b.dataset.v === theme));
+  if (S.model === '2020' || !loaded()) S.view = 'keys';
+  const locked = !loaded() || busy();
+  ['newBtn', 'profBtn', 'hdrBtn'].forEach((id) => { $(id).disabled = locked; });
+  $('moreBtn').disabled = busy();
+  $('hdrBtn').classList.toggle('has-uh', /\S/.test(S.header));
+  renderProfiles(); renderDevice(); renderStrip(); renderFab(); renderPanel(); renderHint();
+  document.querySelectorAll('#viewTabs button').forEach((b) => b.classList.toggle('on', b.dataset.view === S.view));
+}
+
+/* ---------- Actions ---------- */
+let toastTimer = 0;
+function toast(text) {
+  let t = $('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  t.innerHTML = '<b>Placeholder</b>'; t.append(text);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 3200);
+}
+function selectProfile(i) {
+  S.profile = clamp(i, 0, PROFILES.length - 1); S.open = null; S.carry = null; S.page = 0;
+  resetFocus(); render();
+}
+function moveProfile(d) {
+  const j = S.profile + d;
+  if (j < 0 || j >= PROFILES.length) return;
+  [PROFILES[S.profile], PROFILES[j]] = [PROFILES[j], PROFILES[S.profile]];
+  S.profile = j; render();
+}
+function setView(v) { S.view = v; S.open = null; resetFocus(); render(); }
+function setPage(p) { S.page = (p + 4) % 4; S.open = null; render(); }
+function setTheme(v) { S.themePref = v; render(); }
+let saveTimer = 0;
+function connect() {
+  if (busy()) return;
+  if (!loaded()) { S.profile = 0; S.page = 0; resetFocus(); setState('idle'); return; }
+  toast('Connect without saving? (No is the default), then scan, device picker or firmware dialogs');
+}
+function save() {
+  if (!loaded() || busy()) return;
+  setState('saving');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { if (S.state === 'saving') { setState('idle'); toast('Done!'); } }, 1800);
+}
+function setState(v) {
+  S.state = v;
+  document.querySelectorAll('[data-group="state"] button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+  if (v === 'error') { S.view = 'keys'; S.tab = 'press'; S.open = errKey(); setFocusFromId(S.open); }
+  /* Saving locks the input, so an open menu or the header dialog closes too. */
+  if (v === 'disc' || v === 'saving') { closeMenu(); if (S.modal) closeHeaders(); }
+  if (v === 'disc') { S.open = null; S.carry = null; S.view = 'keys'; }
+  render();
+}
+function openRelease() {
+  S.tab = 'release';
+  if (!S.releaseSeen) { S.releaseSeen = true; toast('For advanced users only! Leave blank if unsure'); }
+  renderPanel();
+}
+
+/* ---------- Menus and the header editor ---------- */
+const MENUS = {
+  profBtn: () => [
+    { t: 'Duplicate...', toast: 'New name? (prefilled with the source name)' },
+    { t: 'Rename...', toast: 'New name? (prefilled with the current name)' },
+    { t: 'Move left', run: () => moveProfile(-1) },
+    { t: 'Move right', run: () => moveProfile(1) },
+    { t: 'Remove...', toast: `Remove profile "${PROFILES[S.profile].name}" and all its keys? This cannot be undone. (No is the default)` },
+    '-',
+    { t: 'Import...', toast: 'Select a duckyPad_Profile.zip file' },
+    { t: 'Export...', toast: 'Select-a-Profile (multi-select), then Export Location' },
+  ],
+  moreBtn: () => [
+    { t: 'Backups', toast: 'All your backups are here! Copy back to SD card to restore (opens the backup folder)' },
+    { t: 'Open folder...', toast: 'Folder dialog, then: Which duckyPad model was this backup made from?' },
+    '-', 'Theme',
+    ...['system', 'light', 'dark'].map((v) => ({ t: v[0].toUpperCase() + v.slice(1), on: S.themePref === v, run: () => setTheme(v) })),
+    '-', 'Help and links',
+    { t: 'User Manual', toast: 'Opens the user manual in the browser' },
+    { t: 'Profile Autoswitcher', toast: 'Opens the Profile Autoswitcher page in the browser' },
+    { t: 'Discord Chatroom', toast: 'Opens the Discord invite in the browser' },
+    { t: 'Troubleshooting', toast: 'Opens the troubleshooting guide in the browser' },
+    { t: 'Accessories & Upgrades', toast: 'Opens the store page in the browser' },
+    ...(S.model === '2020' ? [{ t: 'Check out duckyPad Pro', toast: 'Opens the duckyPad Pro page in the browser' }] : []),
+    '-',
+    { t: 'App v4.0.0: up to date', toast: 'App update check: "Update available! Click me!" opens the latest release' },
+  ],
+};
+let menuItems = [];
+function openMenu(btn) {
+  const same = S.menu === btn.id;
+  closeMenu();
+  if (same) return;
+  S.menu = btn.id; menuItems = MENUS[btn.id]();
+  const r = btn.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'menu'; el.id = 'menu'; el.setAttribute('role', 'menu');
+  el.style.top = (r.bottom + 4) + 'px'; el.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+  el.innerHTML = menuItems.map((it, n) => (it === '-' ? '<hr>' : typeof it === 'string' ? `<div class="lbl">${it}</div>`
+    : `<button role="menuitem" data-mi="${n}">${it.t.replace('&', '&amp;')}${it.on ? '<span>&#10003;</span>' : ''}</button>`)).join('');
+  document.body.appendChild(el);
+  el.querySelector('button')?.focus();
+}
+/* refocus: after Esc, focus goes back to the button that opened the menu (D10). */
+function closeMenu(refocus) {
+  const from = S.menu;
+  $('menu')?.remove(); S.menu = null;
+  if (refocus && from) $(from).focus();
+}
+function menuKeys(e) {
+  if (e.key === 'Escape') { e.preventDefault(); closeMenu(true); return; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const items = [...$('menu').querySelectorAll('button')];
+    const i = items.indexOf(document.activeElement);
+    items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+  }
+}
+function openHeaders() {
+  S.modal = true; $('hdrText').value = S.header; $('hdrModal').hidden = false;
+  document.querySelector('.app').inert = true; $('hdrText').focus();
+}
+function closeHeaders() {
+  S.header = $('hdrText').value; $('hdrText').blur(); $('hdrModal').hidden = true; S.modal = false;
+  document.querySelector('.app').inert = false; render(); $('hdrBtn').focus();
+}
+
+/* ---------- Keyboard (D10) ---------- */
+document.addEventListener('keydown', (e) => {
+  const mod = e.ctrlKey || e.metaKey;
+  const k = e.key.toLowerCase();
+  if (S.modal) { if (e.key === 'Escape') { e.preventDefault(); closeHeaders(); } return; }
+  if (S.menu) { menuKeys(e); return; }
+  if (busy()) { if (mod && (k === 's' || k === 'k')) e.preventDefault(); return; }
+  if (mod && k === 'k') { e.preventDefault(); connect(); return; }
+  if (!loaded()) return;
+  if (mod && k === 's') { e.preventDefault(); save(); return; }
+  if (mod && /^[1-9]$/.test(e.key)) { e.preventDefault(); if (+e.key <= PROFILES.length) selectProfile(+e.key - 1); return; }
+  if (e.key === 'Escape') {
+    if (S.carry) S.carry = null; else S.open = null;
+    document.activeElement?.blur(); render(); return;
+  }
+  const t = e.target instanceof Element ? e.target : document.body;
+  if (t.closest('textarea, input, select') || mod || e.altKey) return;
+  /* A focused profile tab: Left and Right go through the profiles. */
+  if (t.closest('.ptab') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault(); selectProfile(S.profile + (e.key === 'ArrowRight' ? 1 : -1));
+    document.querySelector('.ptab.on')?.focus(); return;
+  }
+  /* Enter and Space on another focused control keep their default action. */
+  if ((e.key === 'Enter' || e.key === ' ') && t !== document.body && t.closest('button, a') && !t.closest('#deviceView')) return;
+  if (e.key === 'PageUp' || e.key === 'PageDown') { e.preventDefault(); selectProfile(S.profile + (e.key === 'PageDown' ? 1 : -1)); return; }
+  if (S.model === 'pro' && k === 'e') { setView(S.view === 'exp' ? 'keys' : 'exp'); return; }
+  if (S.view === 'exp' && (e.key === '[' || e.key === ']')) { setPage(S.page + (e.key === ']' ? 1 : -1)); return; }
+  const dirs = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+  if (dirs[e.key]) { e.preventDefault(); moveFocus(...dirs[e.key]); render(); return; }
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const fid = focusId();
+    if (S.carry) { swap(S.carry, fid); S.carry = null; }
+    S.open = fid; S.tab = 'press'; render(); return;
+  }
+  if (k === 'm') {
+    if (S.carry) S.carry = null;
+    else if (slotLabel(focusId())) S.carry = focusId();
+    else toast('Empty slot: nothing to move');
+    render();
+  }
+});
+
+/* ---------- Mouse ---------- */
+document.addEventListener('click', (e) => {
+  const t = e.target instanceof Element ? e.target : null;
+  if (!t) return;
+  if (t.closest('a[href="#"]')) e.preventDefault();
+  const seg = t.closest('.mock-bar .seg button');
+  if (seg) {
+    const g = seg.parentElement.dataset.group;
+    if (g === 'theme') return setTheme(seg.dataset.v);
+    if (g === 'state') return setState(seg.dataset.v);
+    seg.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === seg));
+    S.model = seg.dataset.v; S.carry = null; S.page = 0;
+    if (S.model === '2020') S.view = 'keys';
+    if (S.open) S.open = errKey();
+    resetFocus(); if (S.open) setFocusFromId(S.open);
+    return render();
+  }
+  const mi = t.closest('[data-mi]');
+  if (mi) { const it = menuItems[+mi.dataset.mi]; closeMenu(); if (it.run) it.run(); if (it.toast) toast(it.toast); return; }
+  const menuBtn = t.closest('#profBtn, #moreBtn');
+  if (menuBtn) return openMenu(menuBtn);
+  if (S.menu && !t.closest('#menu')) closeMenu();
+  if (t.closest('#hdrClose')) return closeHeaders();
+  if (t.closest('#removeKey')) { setSlotLabel(S.open, ''); render(); return toast('Remove Key: empties the slot, no question'); }
+  if (t.closest('[data-toast]')) return toast(t.closest('[data-toast]').dataset.toast);
+  const act = t.closest('[data-act]');
+  if (act) return act.dataset.act === 'connect' ? connect() : save();
+  if (!loaded() || busy()) return;
+  if (t.closest('#hdrBtn')) return openHeaders();
+  const key = t.closest('[data-id]');
+  if (key) {
+    const id = key.dataset.id;
+    if (S.carry) { swap(S.carry, id); S.carry = null; }
+    setFocusFromId(id); S.open = id; S.tab = 'press'; return render();
+  }
+  const pt = t.closest('.ptab');
+  if (pt) return selectProfile(+pt.dataset.p);
+  const vt = t.closest('#viewTabs button');
+  if (vt) return setView(vt.dataset.view);
+  const pg = t.closest('[data-page]');
+  if (pg) return setPage(S.page + +pg.dataset.page);
+  const tab = t.closest('.ed-tabs .tab');
+  if (tab) { if (tab.dataset.tab === 'release') openRelease(); else { S.tab = 'press'; renderPanel(); } return; }
+  if (t.closest('#closePanel')) { S.open = null; render(); }
+});
+
+/* Drag to swap (G8): only visible slots are targets. */
+let dragFrom = null;
+const slotOf = (e) => (e.target instanceof Element ? e.target.closest('#deviceView [data-id]') : null);
+document.addEventListener('dragstart', (e) => {
+  const s = slotOf(e);
+  if (!s || !loaded() || busy()) return;
+  dragFrom = s.dataset.id; e.dataTransfer.setData('text/plain', dragFrom); s.classList.add('carry');
+});
+document.addEventListener('dragover', (e) => {
+  const s = slotOf(e);
+  if (!dragFrom || !s) return;
+  e.preventDefault();
+  document.querySelectorAll('#deviceView .target').forEach((n) => n.classList.remove('target'));
+  if (s.dataset.id !== dragFrom) s.classList.add('target');
+});
+document.addEventListener('drop', (e) => {
+  const s = slotOf(e);
+  if (dragFrom && s) { e.preventDefault(); swap(dragFrom, s.dataset.id); S.open = s.dataset.id; setFocusFromId(S.open); }
+  else if (dragFrom) S.open = dragFrom;
+  dragFrom = null; render();
+});
+document.addEventListener('dragend', () => { if (dragFrom) { S.open = dragFrom; dragFrom = null; render(); } });
+
+$('script').addEventListener('input', renderEditor);
+
+/* Start with the "Hello" key open so the editor shows. */
+S.open = 'k19'; setFocusFromId('k19');
+render();
+</script>
+</body>
+</html>
