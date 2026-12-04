@@ -1,0 +1,17 @@
+[package]
+name = "duckypad-f2-spike"
+version = "0.0.1"
+description = "F2 phase 1 spike (throwaway)"
+edition = "2021"
+
+[lib]
+name = "spike_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde_json = "1"

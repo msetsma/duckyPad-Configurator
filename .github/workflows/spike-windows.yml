@@ -1,0 +1,100 @@
+name: spike-windows
+
+# F2 phase 1 spike, check S1 (docs/f2-new-ui/01-spike-windows.md). Throwaway: lives on the spike branch only.
+# Freezes the Python core (PyInstaller one-folder), builds the Tauri app with the core as a resource,
+# makes the NSIS installer, installs it silently, launches it and uploads the installer.
+on:
+  workflow_dispatch:
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
+      - uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: spike/app/package-lock.json
+
+      - name: Install the core's dependencies (PyInstaller included)
+        run: uv sync --locked --no-dev
+
+      - name: Freeze the core (one-folder)
+        run: >
+          uv run --locked --no-dev pyinstaller spike/core/spike_core.py
+          --name spike_core --paths src --collect-all certifi --noconfirm
+          --distpath spike/core/dist --workpath spike/core/build --specpath spike/core/build
+
+      - name: Smoke test the frozen core over stdio
+        run: |
+          $in = '{"type":"hello"}', '{"type":"cmd","id":1,"name":"check_script","args":{"text":"STRING hi\nNOPE\n"}}', '{"type":"cmd","id":2,"name":"log_flood","args":{"lines":20}}'
+          $out = $in | & spike/core/dist/spike_core/spike_core.exe 2> core-stderr.log
+          $out
+          foreach ($line in $out) { $null = $line | ConvertFrom-Json }   # every stdout line must be JSON (S10)
+          $reply = $out | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.type -eq 'reply' -and $_.id -eq 1 }
+          if ($reply.result.line -ne 2) { throw "expected the compiler error on line 2, got: $($reply | ConvertTo-Json -Depth 5)" }
+          if (-not (Select-String -Path core-stderr.log -Pattern 'raw fd1 line 19' -Quiet)) { throw 'fd 1 writes did not reach stderr' }
+
+      - name: Frozen core size
+        run: |
+          $mb = (Get-ChildItem spike/core/dist/spike_core -Recurse | Measure-Object Length -Sum).Sum / 1MB
+          "Frozen core folder: $([math]::Round($mb, 1)) MB" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+
+      - name: Install the page's dependencies
+        working-directory: spike/app
+        run: npm ci
+
+      # Rust is preinstalled on the Windows runner; tauri build runs npm run build first.
+      - name: Build the installer (NSIS)
+        working-directory: spike/app
+        run: npx tauri build --bundles nsis
+
+      - name: Installer size
+        run: |
+          $exe = Get-ChildItem spike/app/src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+          if (-not $exe) { throw 'no installer' }
+          "Installer: $($exe.Name), $([math]::Round($exe.Length / 1MB, 1)) MB" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          "INSTALLER=$($exe.FullName)" >> $env:GITHUB_ENV
+
+      - name: Install silently and launch
+        run: |
+          $p = Start-Process -FilePath $env:INSTALLER -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "installer exit code $($p.ExitCode)" }
+          $app = Get-ChildItem "$env:LOCALAPPDATA\duckyPad F2 spike" -Filter *.exe -Recurse | Where-Object { $_.Name -notmatch 'uninstall|spike_core' } | Select-Object -First 1
+          if (-not $app) { Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter spike_core.exe -ErrorAction SilentlyContinue; throw 'installed app not found' }
+          "Installed: $($app.FullName)"
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $proc = Start-Process -FilePath $app.FullName -PassThru
+          $core = $null
+          while ($sw.Elapsed.TotalSeconds -lt 30 -and -not $core) { Start-Sleep -Milliseconds 250; $core = Get-Process spike_core -ErrorAction SilentlyContinue }
+          if (-not $core) { throw 'the core process did not start' }
+          "Core process up after $([math]::Round($sw.Elapsed.TotalSeconds, 1)) s (runner, no display check)" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          Start-Sleep -Seconds 5
+          if ($proc.HasExited) { throw "the app exited, code $($proc.ExitCode)" }
+          Stop-Process -Id $proc.Id -Force
+          # The shell is gone, so the core reads end of file on stdin and must exit by itself (rule 4, check S8).
+          $core | Wait-Process -Timeout 20 -ErrorAction SilentlyContinue
+          if (Get-Process spike_core -ErrorAction SilentlyContinue) { throw 'the core outlived the shell' }
+          'Core exited by itself after the shell was killed' | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: spike-windows-installer
+          path: spike/app/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+
+      - name: Upload the core log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: spike-windows-logs
+          path: |
+            core-stderr.log
+            ${{ env.LOCALAPPDATA }}/io.github.msetsma.duckypad-f2-spike/logs/core.log
+          if-no-files-found: ignore
