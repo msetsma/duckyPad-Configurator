@@ -2,7 +2,7 @@
 
 Implementation plan for feature F2 ([roadmap.md](../roadmap.md)). It was agreed with the owner on 2026-12-03. The research behind it is summarised in [research.md](research.md).
 
-**Status:** phase 2 is done (PRs #107 to #110, merged). Phase 0 is done: layout B is picked, and the owner decided the edge cases on 2026-12-04 ([edge-cases.md](edge-cases.md) §6). Next: phase 1 (spike) and the B175 fix.
+**Status:** phase 2 is done (PRs #107 to #110, merged). Phase 0 is done: layout B is picked, and the owner decided the edge cases on 2026-12-04 ([edge-cases.md](edge-cases.md) §6). Next: phase 1 (spike). B175 is fixed in the core (2026-12-04).
 
 ## 1. Decisions (owner, 2026-12-03)
 

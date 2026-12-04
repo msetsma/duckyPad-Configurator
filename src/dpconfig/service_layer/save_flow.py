@@ -11,7 +11,7 @@ profile folder (B108) or file it could change (B110), more profiles than the mod
 name too long to load (B105) or with a dot or space at its end (B120), ask before it leaves out keys
 a duckyPad 2020 has no slot for (B69; No cancels), write the new backup, show the
 once-per-load notice, remount a gone Pro drive and use its path (B18 fixed;
-a gone target cancels Save), release the skipped files that a stopped Save wrote over (B148), plan the sync, ask before it deletes profiles,
+a gone target cancels Save; B175: a Pro's drive is found again by its label), release the skipped files that a stopped Save wrote over (B148), plan the sync, ask before it deletes profiles,
 ask before it keeps old key files of a reassigned key (re-plan on Yes), copy
 the device's tree to app data, apply the sync, release the skipped files it
 wrote over, eject and reboot (MSC) or reboot and refresh the HID mirror
@@ -363,21 +363,27 @@ def _reboot_device(state: Session, ports: SavePorts, this_backup_path: str, prot
 
 
 def _ready_target(state: Session, ports: SavePorts) -> bool:
-    """Make sure ``state.root_path`` is a folder; False (after a dialog) when Save must stop before the sync.
+    """Make sure ``state.root_path`` is the target folder; False (after a dialog) when Save must stop before the sync.
 
-    B18 (fixed): a Pro whose drive is gone is put back in MSC mode and Save
-    syncs to the drive path that remount returns (it may be a new mount point).
-    A drive that does not come back, or a local folder or HID mirror that is
-    gone, cancels Save with a dialog before anything reaches the device.
+    B175 (fixed): a Pro's drive is always looked up again by its label
+    (``msc_drive``, which sends no reboot while the drive is mounted), so a
+    folder at the old path, such as another USB drive that took the old drive
+    letter, is never the target. B18 (fixed): a Pro whose drive is gone is put
+    back in MSC mode and Save syncs to the drive path that remount returns (it
+    may be a new mount point). A drive that does not come back, or a local
+    folder or HID mirror that is gone, cancels Save with a dialog before
+    anything reaches the device.
     """
-    if state.root_path and ports.deps.file_job(Path(state.root_path).is_dir):  # B175
-        return True
     if state.device.connection_type == state.device.usbmsc:
         drive_path = ports.deps.msc_drive(connected_info(state.device))
         if drive_path is not None:
+            if drive_path != state.root_path:
+                console.info('duckyPad drive moved from %s to %s', state.root_path, drive_path)
             state.root_path = drive_path
             return True
         text = DRIVE_TIMEOUT_TEXT
+    elif state.root_path and ports.deps.file_job(Path(state.root_path).is_dir):
+        return True
     else:
         is_mirror = state.device.connection_type == state.device.hidmsg
         text = (MIRROR_GONE_TEXT if is_mirror else TARGET_GONE_TEXT).format(path=state.root_path)

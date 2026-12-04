@@ -398,6 +398,7 @@ def test_save_warns_about_the_workers_eject_timeout(tmp_path: Path) -> None:
     gui = YesGui()
     run = _local_save(tmp_path, gui, eject=eject)
     run.state.device.connection_type = run.state.device.usbmsc
+    run.state.device.info_dict = {'hid_path': b'x'}  # B175: Save looks the drive up by its label
     run.save_click()
     assert gui.calls[-2:] == ['status:Saved, but not ejected', 'warning']
     assert 'reset' not in gui.calls
