@@ -116,7 +116,7 @@ Compare-Object (H $t) (H $b.FullName)   # no output means equal
 
 | # | Result | Numbers and notes |
 |---|---|---|
-| S1 | | |
+| S1 | partial | 2026-12-04, owner's Windows 11 Pro 26200 PC (has Python, Node and Rust, so "without" is not proven here). Artifact of run 47399183512: installer 12.8 MB, silent install 1.3 s, `spike_core.exe` running 0.6 s after launch, child of the shell, no visible console window (a windowless `conhost` is attached). Shell killed with `Stop-Process -Force`: core gone 0.2 s later. Core tests from source: 9 of 9 pass in 12 s. Header "usable after" times: owner to read. |
 | S2 | | |
 | S3 | | |
 | S4 | | |
@@ -125,4 +125,4 @@ Compare-Object (H $t) (H $b.FullName)   # no output means equal
 | S7 | | |
 | S8 | | |
 | S9 | | |
-| S10 | | |
+| S10 | pass (core) | Installed `spike_core.exe` driven over stdio, `log_flood` 500: 500 ticks, 0 non-JSON stdout lines, stderr has `console_log`, `sys.stdout`, `raw fd1` and `stderr` line 499. The page counter and `core.log` from the app: owner to read. |
