@@ -370,7 +370,7 @@ def _ready_target(state: Session, ports: SavePorts) -> bool:
     A drive that does not come back, or a local folder or HID mirror that is
     gone, cancels Save with a dialog before anything reaches the device.
     """
-    if state.root_path and ports.deps.file_job(Path(state.root_path).is_dir):
+    if state.root_path and ports.deps.file_job(Path(state.root_path).is_dir):  # B175
         return True
     if state.device.connection_type == state.device.usbmsc:
         drive_path = ports.deps.msc_drive(connected_info(state.device))
