@@ -6,6 +6,8 @@ The MCP server lets an agent (Claude Code or any other MCP client) draft duckySc
 
 It never talks to a duckyPad (owner decision 2026-12-04). It sends no HID command, writes nothing to the Pro's USB drive, and never resets or reboots a pad. To put a profile the agent wrote on a pad, zip its `profile_<name>` folder, Connect the pad in the duckyPad Configurator, Import the zip and Save ([user-flows.md §8](user-flows.md); Import reads the Pro layout). The app's Save then applies every safety rule (backup, delete confirm, protected paths). To review the work first, open the folder in the app as a local folder ([user-flows.md §3](user-flows.md)); a Save there writes that folder, not the pad. Agent chat inside the app is out of scope (owner decision 2026-12-01).
 
+Follow-ups ([roadmap.md](roadmap.md)): F12 tests how well an agent uses these tools and improves them from the results; F11 ships the server with the app, sets it up from the app and tells users it exists. Until then it runs from a source checkout only.
+
 ## 1. Run it
 
 From a checkout, after `uv sync`:
