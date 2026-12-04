@@ -19,7 +19,7 @@ Implementation plan for feature F2 ([tech-debt.md §4](../tech-debt.md)). It was
 | D9 | (Q1, answered 2026-12-03.) The script editor in F2 has no syntax highlighting, completion, hover or linting. It keeps today's behaviour: the compiler's error line is marked. Language tooling comes later (F1) and is then enabled in the new editor, so the editor must allow it to be added without a rewrite. |
 | D10 | (Q2, answered 2026-12-03.) The new layout is keyboard-friendly: arrow keys move through the key grid, Enter opens the selected key, shortcuts cover the main actions (for example Ctrl+S or Cmd+S for Save), and keys can be moved or swapped without a mouse. Screen-reader support and contrast checks are not goals of F2. |
 | D11 | (2026-12-04.) Releases come from a tag-driven GitHub Actions pipeline on the fork, numbered `5.0.0-alpha.N`, then `5.0.0-beta.N` when others try the app. The pipeline exists now for the Tk app ([build-and-release.md](../build-and-release.md) §8). The new app updates itself in the app (Tauri updater: download, replace, relaunch) after asking about unsaved edits; this answers Q3. Details: [06-release-and-tk-retirement.md](06-release-and-tk-retirement.md) §6.1. |
-| D12 | (2026-12-04.) Once the new UI is the default (phase 6.3), the Tk UI is no longer supported: it gets no new features, fixes or releases. The last Tk release stays on the releases page. Until then Tk keeps working (rule 7). |
+| D12 | (2026-12-04.) Tk support ends with the first release of the new UI: from then on the Tk UI gets no new features, fixes or releases, and the release workflow stops building it. The last Tk release stays on the releases page. Until then Tk keeps working (rule 7). |
 
 ## 2. Target shape
 
