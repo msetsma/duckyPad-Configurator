@@ -75,6 +75,15 @@ The writes keep the rules of the app's Save (`tree_tools` module docstring):
 - **Symlinks.** Every write follows the symlinks of its tree folder and of each file and folder it writes (`tree_tools._writable`), then runs these checks and the root check on the real path. A profile folder, key file or `profile_info.txt` that links out of the root, onto a drive or into the app's data folder is refused.
 - **The app's data folder** (`shared.app_save_path`): the backups and the 2020 mirror that Save and the 2020 dump rely on.
 
+The mount-point text and each path are compared in Unicode NFC (APFS opens the NFC and NFD spellings of a name as one folder). A `DUCKYPAD_MS_MOUNTPOINT` of only whitespace refuses every write: the app takes it as set, and it then matches every drive. An empty value counts as unset, as in the app.
+
+Each file is written to a new temp file in its folder and renamed onto the target (`tree_tools._write`), so a hard link from the tree to a file elsewhere is replaced, not written through.
+
+Limits:
+
+- A folder on the path that another process swaps for a symlink between the check and the write is not caught; the checks guard against links that are there when the call starts, not against a process racing the server.
+- A write of several files (a key's `.txt`, `.dsb`, release pair, then `config.txt`; a new profile's `config.txt`, then `profile_info.txt`) is not one transaction: a failure part way leaves the files written before it.
+
 ## 5. Working next to the app
 
 The app holds the opened folder in memory, and its Save makes the folder equal to that model. Close the folder in the app (or open it again after the agent's writes) before saving there, or the app writes its copy over the agent's work. The server holds no state between calls: each call loads the tree again.

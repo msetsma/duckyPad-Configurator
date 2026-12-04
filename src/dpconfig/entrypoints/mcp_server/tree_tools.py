@@ -26,6 +26,8 @@ Every refusal raises ``RefusedError`` with the text the agent reads.
 
 import os
 import re
+import tempfile
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -81,6 +83,9 @@ _DRIVE_LABEL = re.compile(r'DP\d+_[0-9A-F]{4}', re.IGNORECASE)
 _HEX_COLOR = re.compile(r'#?([0-9A-Fa-f]{6})')
 _DP20_KEY_COUNT = len(DP20_TO_DP24_LOOKUP_0IDX)
 _PRO_SLOTS = frozenset((*SLOT_ORDER.grid, *SLOT_ORDER.rotary, *SLOT_ORDER.expansion))
+# The process umask, read once at import (single-threaded then): a written file gets the mode open() would give it.
+_UMASK = os.umask(0)
+os.umask(_UMASK)
 
 
 class RefusedError(Exception):
@@ -178,8 +183,8 @@ def device_drive_name(path: Path, label_of: Callable[[str], str | None], mountpo
 
 
 def _path_text(text: str) -> str:
-    """``text`` lower case with the OS's separators (``/`` and ``\\`` both on Windows), for the mount-point match."""
-    text = text.strip()
+    """``text`` in NFC (APFS opens NFC and NFD names as one), lower case, with the OS's separators (``/`` and ``\\`` both on Windows), for the mount-point match."""
+    text = unicodedata.normalize('NFC', text.strip())
     return os.path.normcase(os.path.normpath(text)).lower() if text else ''
 
 
@@ -190,7 +195,14 @@ def _writable(ws: Workspace, path: Path, given: str) -> Path:
     symlink inside the tree cannot lead a write out of the root, onto a drive or into the app's data.
     """
     path = _inside_root(ws, path, given)
-    drive = device_drive_name(path, ws.label_of, os.environ.get(ENV_MSC_MOUNTPOINT))
+    mountpoint = os.environ.get(ENV_MSC_MOUNTPOINT)
+    if mountpoint and not mountpoint.strip():
+        # The app takes a blank value as set, and its stripped text then matches every mount point.
+        raise RefusedError(
+            f'{ENV_MSC_MOUNTPOINT} is blank (only whitespace), so this server cannot tell which folder is the '
+            "duckyPad drive. Unset it, or set it to the drive's mount point."
+        )
+    drive = device_drive_name(path, ws.label_of, mountpoint)
     if drive is not None:
         raise RefusedError(
             f'{path} looks like a mounted duckyPad drive ({drive!r}). This server never writes to a device. '
@@ -209,12 +221,24 @@ def _writable_tree(ws: Workspace, tree: str) -> Path:
 
 
 def _write(ws: Workspace, path: Path, content: str | bytes) -> str:
-    """Write one file after ``_writable``; text as UTF-8 with LF (``text_io``). Returns its path under the root."""
+    """Write one file after ``_writable``; text as UTF-8 with LF (``text_io``). Returns its path under the root.
+
+    The content goes to a new file in the same folder, renamed onto the target: a hard link from the tree
+    to a file outside it is replaced, not written through, and so is a symlink put in place after the check.
+    """
     real = _writable(ws, path, _relative(ws, path))
-    if isinstance(content, str):
-        write_text(real, content)
-    else:
-        real.write_bytes(content)
+    fd, tmp = tempfile.mkstemp(prefix=f'.{real.name}.', suffix='.tmp', dir=real.parent)
+    os.close(fd)
+    try:
+        Path(tmp).chmod(0o666 & ~_UMASK)
+        if isinstance(content, str):
+            write_text(tmp, content)
+        else:
+            Path(tmp).write_bytes(content)
+        Path(tmp).replace(real)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)  # only the server's own temp file
+        raise
     return _relative(ws, path)
 
 

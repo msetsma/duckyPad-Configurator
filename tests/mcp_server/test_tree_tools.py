@@ -5,6 +5,8 @@ would write it, never delete a file, and never write into a folder that looks li
 drive or into the app's data folder.
 """
 
+import os
+import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 
@@ -489,6 +491,51 @@ def test_a_linked_profile_info_out_of_the_root_is_not_written(ws: Workspace, tmp
     _link(_tree(ws) / 'profile_info.txt', outside)
     _refused(lambda: tree_tools.create_profile(ws, 'Work', PRO), match='outside the root')
     assert outside.read_bytes() == b''
+
+
+HARD_LINK_WRITES = {
+    'key1.txt': lambda ws: tree_tools.write_key(ws, 'Work', 1, KeyEdit('STRING new'), PRO),
+    'key1.dsb': lambda ws: tree_tools.write_key(ws, 'Work', 1, KeyEdit('STRING new'), PRO),
+    'config.txt': lambda ws: tree_tools.write_profile_config(ws, 'Work', ProfileEdit(landscape=True), PRO),
+    'profile_info.txt': lambda ws: tree_tools.create_profile(ws, 'Games', PRO),
+}
+
+
+@pytest.mark.parametrize('name', HARD_LINK_WRITES)
+def test_a_hard_link_out_of_the_root_is_replaced_not_written_through(ws: Workspace, tmp_path: Path, name: str) -> None:
+    _new_profile(ws)
+    tree_tools.write_key(ws, 'Work', 1, KeyEdit('ENTER', name='k'), PRO)
+    path = _tree(ws) / (name if name == 'profile_info.txt' else f'profile_Work/{name}')
+    outside = tmp_path / 'outside'
+    outside.write_bytes(path.read_bytes())
+    kept = outside.read_bytes()
+    path.unlink()
+    try:
+        os.link(outside, path)
+    except OSError:
+        pytest.skip('this file system cannot make hard links')
+    HARD_LINK_WRITES[name](ws)
+    assert outside.read_bytes() == kept
+    assert not path.samefile(outside)
+    assert path.read_bytes() != kept
+    assert [p.name for p in path.parent.iterdir() if p.name.endswith('.tmp')] == []
+
+
+def test_a_mountpoint_override_matches_either_unicode_spelling(ws: Workspace, monkeypatch: pytest.MonkeyPatch) -> None:
+    """APFS opens the NFC and NFD spellings of a name as one folder."""
+    monkeypatch.setenv(ENV_MSC_MOUNTPOINT, unicodedata.normalize('NFC', 'D\u00fccky'))
+    tree = unicodedata.normalize('NFD', 'D\u00fccky') + '/profiles'
+    _refused(lambda: tree_tools.create_profile(ws, 'Work', Target(tree)), match='duckyPad drive')
+
+
+@pytest.mark.parametrize('value', [' ', '\t  '])
+def test_a_blank_mountpoint_override_refuses_every_write(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    """The app takes a blank value as set; stripped, it matches every mount point."""
+    monkeypatch.setenv(ENV_MSC_MOUNTPOINT, value)
+    _refused(lambda: tree_tools.create_profile(ws, 'Work', PRO), match='DUCKYPAD_MS_MOUNTPOINT is blank')
+    assert snapshot(ws.root) == {}
 
 
 # --- Save writes the same tree, and nothing is ever deleted ---
