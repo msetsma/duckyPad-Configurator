@@ -3,8 +3,13 @@ name: spike-windows
 # F2 phase 1 spike, check S1 (docs/f2-new-ui/01-spike-windows.md). Throwaway: lives on the spike branch only.
 # Freezes the Python core (PyInstaller one-folder), builds the Tauri app with the core as a resource,
 # makes the NSIS installer, installs it silently, launches it and uploads the installer.
+# workflow_dispatch only works once the file is on the default branch, which a spike never reaches,
+# so a push to the spike branch runs it too.
 on:
   workflow_dispatch:
+  push:
+    branches: [spike/f2-windows]
+    paths: [spike/**, .github/workflows/spike-windows.yml]
 
 jobs:
   installer:
