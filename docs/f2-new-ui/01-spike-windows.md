@@ -44,7 +44,7 @@ The spike is on branch `spike/f2-windows` (draft PR, never merged). The code is 
 - **Core** (`spike/core/spike_core.py`). The Python core as a process. One JSON object per line on stdin and stdout. The main thread reads stdin; one flow thread runs every command that touches the `Session`, in order. Open folder runs the real `connect_flow.select_root_folder`; Save runs the real `save_flow.save_click` with `device_wiring.save_deps`, its backups moved to a spike folder. Dialogs are questions to the page, and the flow thread blocks until the answer. An edit or a second operation during an operation is refused, not queued. A page load (`ui_gone`) or end of file on stdin answers every pending question No, cancel or no path. On end of file the running command finishes (a Save in its writes completes) and the process exits. At start the core duplicates fd 1 for the protocol and points fd 1 at stderr, so `print`, `console_log` and C code write to stderr (S10).
 - **Shell** (`spike/app/src-tauri/src/lib.rs`, about 180 lines of Rust). Starts the core with `CREATE_NO_WINDOW`, forwards stdout lines as events, counts lines that are not JSON, writes stderr to `core.log`. Every page load start sends `ui_gone`. The close button and Alt+F4 are held back and sent to the core as `close_request`; the core answers `ok` (the shell exits), `refused` (an operation runs) or `ask` (unsaved edits, the page asks). The shell never kills the core.
 - **Page** (`spike/app/src/`). React 19, Vite 8, CodeMirror 6 (line numbers, history, default keymap, one line decoration for the error), the 68 slots with pointer-event drag. `transport.ts` is the only module that imports Tauri (rule 5). Tailwind and shadcn/ui were not tried; plain CSS was enough for the spike.
-- **Core tests** (`spike/core/test_spike_core.py`, 8 tests, about 20 s, pass on macOS). They drive the core as a subprocess: the Save question order equals the record fake's (`tests/profile/save_fakes.make_save_run`, same tree, same answers), 100 edits during a slow Save are all refused, end of file or `ui_gone` at the delete question answers No and leaves the folder unchanged, end of file during the writes still completes the Save (the folder equals the new backup), close verdicts `ok` / `ask` / `refused`, the compiler error line, and 300 log lines of every kind next to 300 protocol lines with no stray line on stdout.
+- **Core tests** (`spike/core/test_spike_core.py`, 9 tests, about 40 s, pass on macOS). They drive the core as a subprocess: the Save question order equals the record fake's (`tests/profile/save_fakes.make_save_run`, same tree, same answers), 100 edits during a slow Save are all refused, end of file or `ui_gone` at the delete question answers No and leaves the folder unchanged, end of file during the writes still completes the Save (the folder equals the new backup), also when stdout breaks at the same time (a crashed shell), close verdicts `ok` / `ask` / `refused`, the compiler error line, and 300 log lines of every kind next to 300 protocol lines with no stray line on stdout.
 
 ### Lessons so far
 
@@ -54,16 +54,23 @@ The spike is on branch `spike/f2-windows` (draft PR, never merged). The code is 
 - Not killing the core on shell exit is what rule 4 needs, and end of file on stdin is enough to end it. A Windows job object with kill-on-close would break rule 4, so phase 3 should not add one for the core.
 - The core must claim stdout before anything else writes to it. Swapping `sys.stdout` alone is not enough: C code and `os.write(1, ...)` bypass it. Duplicating fd 1 covers both.
 - Tauri's `Builder::on_page_load` with `PageLoadEvent::Started` is a reliable "the page is gone" signal for reloads. A dead shell process is covered by end of file.
+- The operation gate refuses an edit or a second operation sent before the running operation's reply. A client that pipelines commands (Open folder, then an edit at once) gets refusals; the page must wait for each operation's reply, as the spike's page does. Phase 3's contract should say so.
 - The page is about 520 kB of JavaScript (166 kB gzipped); CodeMirror and React are most of it.
 
 ### S1 numbers (CI)
 
+From run [47396874257](https://github.com/msetsma/duckyPad-Configurator/actions/runs/47396874257) (`windows-latest`, 2026-12-04, Tauri 2.13.0, PyInstaller 6.22.3). The runner has Python, Node and Rust installed, so it does not prove the "without Python, Node or Rust" part; the manual sheet does.
+
 | Item | Value |
 |---|---|
-| Installer (NSIS, x64) | see below |
-| Frozen core folder | see below |
-| Silent install, launch, core process up | see below |
-| Core exits by itself after the shell is killed | see below |
+| Whole job (freeze the core, build Rust and the page, NSIS, install, launch) | 4 min 8 s, no caches |
+| Frozen core folder (one-folder, unpacked) | 25.1 MB |
+| Installer `duckyPad F2 spike_0.0.1_x64-setup.exe` (NSIS, current user) | 12.8 MB |
+| Frozen core over stdio, before packaging | Answers hello; the compiler error is on line 2; `raw fd1` lines reach stderr, stdout has only JSON |
+| Silent install (`/S`), then launch the installed app | Installs to `%LOCALAPPDATA%\duckyPad F2 spike`; `spike_core.exe` is running 3.1 s after the launch (no display check on a runner) |
+| Kill the shell process (`Stop-Process -Force`) | `spike_core.exe` exits by itself within 20 s (end of file on stdin) |
+
+The time to a usable window on a real PC is in the manual sheet (header "usable after N ms").
 
 ### Manual check sheet (Windows PC, from the installed app)
 

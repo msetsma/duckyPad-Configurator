@@ -32,7 +32,6 @@ import queue
 import sys
 import threading
 import time
-import traceback
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -235,7 +234,7 @@ class Core:
                 result = self.handlers()[name](**args)
                 reply = {'type': 'reply', 'id': cid, 'ok': True, 'result': result}
             except COMMAND_ERRORS as e:
-                traceback.print_exc()
+                console.exception('%s failed', name)  # logging drops an OSError of a dead stderr
                 reply = {'type': 'reply', 'id': cid, 'ok': False, 'error': f'{type(e).__name__}: {e}'}
             finally:
                 with self.lock:

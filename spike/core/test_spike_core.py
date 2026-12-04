@@ -223,6 +223,50 @@ def test_end_of_file_during_the_writes_completes_the_save(peer: Peer, demo: Path
     assert tree_bytes(demo) == tree_bytes(model)
 
 
+def test_shell_crash_during_the_writes_completes_the_save(demo: Path, tmp_path: Path) -> None:
+    """A crashed shell closes stdin and stdout at once; the core keeps writing until the Save is done, then exits.
+
+    stderr goes to a file here: an undrained pipe would block the core, and a pipe cannot be broken while a
+    thread reads it. A dead stderr is only written through ``logging``, which drops its ``OSError``.
+    """
+    data = tmp_path / 'spike_data'
+    env = {**os.environ, 'PYTHONPATH': str(SRC), 'DUCKYPAD_SPIKE_DATA': str(data)}
+    with (tmp_path / 'stderr.log').open('wb') as err:
+        proc = subprocess.Popen(
+            [sys.executable, str(CORE)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, env=env
+        )
+    stdin, stdout = proc.stdin, proc.stdout
+    assert stdin is not None
+    assert stdout is not None
+
+    def write(msg: Msg) -> None:
+        stdin.write((json.dumps(msg) + '\n').encode())
+        stdin.flush()
+
+    def until(pred: Callable[[Msg], bool]) -> None:
+        for raw in stdout:
+            msg = json.loads(raw)
+            if msg['type'] == 'question':
+                write({'type': 'answer', 'id': msg['id'], 'value': True})
+            if pred(msg):
+                return
+
+    write({'type': 'hello'})
+    steps = [('open_folder', {'path': str(demo)}), ('remove_profile', {'index': 0}), ('save', {'slow_ms': 150})]
+    for cid, (name, args) in enumerate(steps, 1):
+        write({'type': 'cmd', 'id': cid, 'name': name, 'args': args})
+        if name != 'save':
+            until(lambda m, cid=cid: m['type'] == 'reply' and m['id'] == cid)
+    until(lambda m: m['type'] == 'progress' and m['text'].startswith('Saving'))
+    stdin.close()
+    stdout.close()
+    assert proc.wait(TIMEOUT) == 0
+    backups = sorted((data / 'profile_backups').iterdir())
+    model = next(b for b in backups if not b.name.endswith('_device_before_save'))
+    assert tree_bytes(demo) == tree_bytes(model)
+    assert not (demo / 'profile_Spike1').exists()
+
+
 def test_close_request_verdicts(peer: Peer, demo: Path) -> None:
     def verdict() -> str:
         peer.send({'type': 'close_request'})
