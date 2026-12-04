@@ -1,8 +1,10 @@
 name: frozen-build
 
 # The frozen app's stdout is block-buffered and lost on the forced kill; only stderr tracebacks are seen.
+# release.yml calls it too and attaches the uploaded build-* archives to the release.
 on:
   workflow_dispatch:
+  workflow_call:
 
 env:
   LAUNCH_SECONDS: 15
@@ -12,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-latest, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -67,6 +69,44 @@ jobs:
             echo 'the app printed a Traceback'
             exit 1
           fi
+
+      - name: Install hidapi and a virtual display (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libhidapi-hidraw0 libhidapi-libusb0 xvfb
+      - name: Build (Linux, PyInstaller one-folder)
+        if: runner.os == 'Linux'
+        working-directory: src
+        run: |
+          version=$(uv run --locked --no-dev python -c "import _zip_source; print(_zip_source.main_version())")
+          name="duckypad_config_${version}_linux_x64"
+          uv run --locked --no-dev pyinstaller duckypad_config.py --name "$name" --collect-all=certifi --noconfirm
+          tar -czf "$name.tar.gz" -C dist "$name"
+          echo "LINUX_APP=src/dist/$name/$name" >> "$GITHUB_ENV"
+      - name: Launch the built app (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          xvfb-run -a "$LINUX_APP" > frozen.log 2>&1 &
+          sleep "$LAUNCH_SECONDS"
+          cat frozen.log
+          if ! pgrep -f "$(basename "$LINUX_APP")" > /dev/null; then
+            echo "the app exited within $LAUNCH_SECONDS s"
+            exit 1
+          fi
+          pkill -f "$(basename "$LINUX_APP")" || true
+          if grep -q Traceback frozen.log; then
+            echo 'the app printed a Traceback'
+            exit 1
+          fi
+
+      - name: Upload the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-${{ matrix.os }}
+          path: |
+            src/duckypad_config_*_win10_x64.zip
+            src/duckypad_config_*_macOS_ARM.zip
+            src/duckypad_config_*_linux_x64.tar.gz
+          if-no-files-found: error
 
       - name: Upload the launch logs
         if: always()

@@ -13,11 +13,12 @@ from pathlib import Path
 import pytest
 
 import _zip_source
+from dpconfig.domain.version_order import version_key
 
 
 SRC = Path(__file__).resolve().parent.parent / 'src'
 MAIN = SRC / 'duckypad_config.py'
-VERSION_LINE = re.compile(r'^(\d+\.\d+\.\d+)\b')
+VERSION_LINE = re.compile(r'^(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)$')
 SCRAPE_MARKER = 'THIS_VERSION_NUMBER ='
 
 
@@ -57,13 +58,18 @@ def test_b25_no_merge_conflict_markers() -> None:
 
 def test_b25_version_matches_latest_changelog_entry() -> None:
     versions = _changelog_versions()
-    assert versions[-1] == '4.0.3'
+    assert versions[-1] == '5.0.0-alpha.1'
     assert _version_constant() == versions[-1]
 
 
 def test_b25_build_scripts_scrape_the_version() -> None:
     assert _source().count(SCRAPE_MARKER) == 1
     assert _zip_source.read_version(_source()) == _version_constant()
+
+
+def test_the_version_is_a_valid_release_tag() -> None:
+    """The release workflow tags ``v<version>``; ``version_key`` must sort it (B44)."""
+    assert version_key(_version_constant()) > version_key('4.0.3')
 
 
 def test_b91_only_one_scrape_exists() -> None:

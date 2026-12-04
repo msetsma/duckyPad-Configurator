@@ -37,16 +37,25 @@ def _install(monkeypatch: pytest.MonkeyPatch, fake: Recorder) -> Recorder:
     ],
 )
 def test_app_update_status(monkeypatch: pytest.MonkeyPatch, this_version: str, tag_name: str, expected: int) -> None:
-    _install(monkeypatch, Recorder.json_body({'tag_name': tag_name}))
+    _install(monkeypatch, Recorder.json_body([{'tag_name': tag_name}]))
     assert check_update.get_pc_app_update_status(this_version) == expected
 
 
 def test_app_update_calls_release_url_with_2s_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake = _install(monkeypatch, Recorder.json_body({'tag_name': 'v1.0.0'}))
+    fake = _install(monkeypatch, Recorder.json_body([{'tag_name': 'v1.0.0'}]))
     check_update.get_pc_app_update_status('1.0.0')
     assert len(fake.calls) == 1
     assert fake.calls[0].args == (check_update.pc_app_release_url,)
     assert fake.calls[0].kwargs == {'timeout': 2}
+
+
+def test_app_update_takes_the_highest_tag_pre_releases_included(monkeypatch: pytest.MonkeyPatch) -> None:
+    """B176: the alpha and beta builds are pre-releases; the API lists them newest first."""
+    tags = [{'tag_name': 'v5.0.0-alpha.2'}, {'tag_name': 'v5.0.0-alpha.10'}, {'tag_name': 'v4.0.3'}]
+    _install(monkeypatch, Recorder.json_body(tags))
+    assert check_update.get_pc_app_update_status('5.0.0-alpha.9') == 1
+    _install(monkeypatch, Recorder.json_body(tags))
+    assert check_update.get_pc_app_update_status('5.0.0-alpha.10') == 0
 
 
 @pytest.mark.parametrize(
@@ -58,7 +67,7 @@ def test_app_update_network_errors_return_unknown(monkeypatch: pytest.MonkeyPatc
     assert check_update.get_pc_app_update_status('4.0.2') == 2
 
 
-@pytest.mark.parametrize('body', [b'not json', b'{}', b'[]', b'{"tag_name": null}', b'{"tag_name": 4}', b''])
+@pytest.mark.parametrize('body', [b'not json', b'{}', b'[]', b'[{}]', b'[{"tag_name": null}]', b'[{"tag_name": 4}]', b''])
 def test_app_update_bad_payload_returns_unknown(monkeypatch: pytest.MonkeyPatch, body: bytes) -> None:
     _install(monkeypatch, Recorder(result=FakeHttpResponse(body)))
     assert check_update.get_pc_app_update_status('4.0.2') == 2

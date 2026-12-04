@@ -65,18 +65,18 @@ Two HTTP stacks are used, both wrapped by `http_fetch`: `urllib_get` (`urllib.re
 
 ```mermaid
 flowchart TD
-    V["duckypad_config.py<br/>THIS_VERSION_NUMBER = '4.0.3'"] -->|"text scan, split on single quote"| W & M & Z
+    V["duckypad_config.py<br/>THIS_VERSION_NUMBER = '5.0.0-alpha.1'"] -->|"text scan, split on single quote"| W & M & Z
     W["_build_windows.py (win32 only)"] --> W1["clean: __pycache__, build, dist, *.spec, duckypad*.zip"]
     W1 --> W2["PyInstaller duckypad_config.py --icon=_icon.ico --collect-all=certifi<br/>one-folder, console kept"]
-    W2 --> W3["rename dist/duckypad_config -> dist/duckypad_config_4.0.3_win10_x64"]
-    W3 --> W4["zip -> src/duckypad_config_4.0.3_win10_x64.zip"]
+    W2 --> W3["rename dist/duckypad_config -> dist/duckypad_config_5.0.0-alpha.1_win10_x64"]
+    W3 --> W4["zip -> src/duckypad_config_5.0.0-alpha.1_win10_x64.zip"]
     W4 --> W5["clean again (removes dist)"]
-    M["_build_mac_pyinstaller.py (darwin only)"] --> M1["PyInstaller --onefile --icon=_icon.icns<br/>name duckypad_config_4_0_3_macOS_ARM"]
-    M1 --> M2["rename dist/ to folder duckypad_config_4_0_3_macOS_ARM<br/>add run.sh (sudo ./exe) + README.txt"]
-    M2 --> M3["zip duckypad_config_4_0_3_macOS_ARM.zip<br/>then clean (folder is left in src)"]
+    M["_build_mac_pyinstaller.py (darwin only)"] --> M1["PyInstaller --onefile --icon=_icon.icns<br/>name duckypad_config_5_0_0-alpha_1_macOS_ARM"]
+    M1 --> M2["rename dist/ to folder duckypad_config_5_0_0-alpha_1_macOS_ARM<br/>add run.sh (sudo ./exe) + README.txt"]
+    M2 --> M3["zip duckypad_config_5_0_0-alpha_1_macOS_ARM.zip<br/>then clean (folder is left in src)"]
     Z["_zip_source.py"] --> Z1["delete every *.zip in src/ (Path.glob, unlink)<br/>(also deletes the Windows/mac build zips)"]
-    Z1 --> Z2["Windows: 7z.exe a duckypad_config_4.0.3_source.zip ./<br/>-x!name for each EXCLUDED_TOP_LEVEL entry, -xr!__pycache__<br/>macOS/Linux: zip -r ... ./ -x name for each entry, -x *__pycache__*"]
-    W4 & M3 & Z2 -.manual upload.-> R["GitHub Release on duckyPad/duckyPad-Configurator"]
+    Z1 --> Z2["Windows: 7z.exe a duckypad_config_5.0.0-alpha.1_source.zip ./<br/>-x!name for each EXCLUDED_TOP_LEVEL entry, -xr!__pycache__<br/>macOS/Linux: zip -r ... ./ -x name for each entry, -x *__pycache__*"]
+    W4 & M3 -.release.yml (tag v*).-> R["draft GitHub Release on msetsma/duckyPad-Configurator"]
 ```
 
 Notes:
@@ -87,12 +87,12 @@ Notes:
 - **Source zip** (`src/_zip_source.py`): needs `7z.exe` on PATH on Windows and `zip` on macOS/Linux, run without a shell (`subprocess.run(..., check=True)`, so a failed archiver stops the script). It leaves out the named top-level build files in `EXCLUDED_TOP_LEVEL` (the three `_*.py` scripts, both `_icon.*` files and a nonexistent `setup.py`) and every `__pycache__` folder at any depth; package folders and their `__init__.py` files are kept. `tests/test_zip_source.py` pins both argvs and fails when a new top-level `_*` file is not in the list. It first deletes every `*.zip` in the working directory, which removes any build zip already in `src/`, so run it before the platform builds or after uploading their zips. A missing version line or an unsupported OS exits with status 1. Anything else in `src/` (e.g. `pgmlst*` debug files, a `.venv`) is zipped too.
 - Both PyInstaller scripts start with `clean(additional='duckypad*.zip')`, so they also delete earlier zips in `src/`; the final `clean()` keeps the new zip.
 - **Entry point**: both scripts give PyInstaller `duckypad_config.py`, which the frozen app runs as `__main__`, so `if __name__ == '__main__': main()` starts it.
-- **Linux**: no build script; users run from source.
+- **Linux**: no build script. CI builds a PyInstaller one-folder app inline in `.github/workflows/frozen-build.yml` (`duckypad_config_<version>_linux_x64.tar.gz`, `--collect-all=certifi`); it needs the system `libhidapi` and root like the source run.
 - No code signing, no Windows version resource.
 
 ## 5. Versioning
 
-- App version: single constant `duckypad_config.THIS_VERSION_NUMBER = '4.0.3'`. The changelog is the bare string after the import in `duckypad_config.py`, running 0.13.5 to 4.0.3. `tests/test_release_version.py` checks that the constant equals the last changelog entry, that the file has no conflict markers, and that the build scripts' scrape rule returns the constant (B25).
+- App version: single constant `duckypad_config.THIS_VERSION_NUMBER = '5.0.0-alpha.1'`. The fork numbers its builds from 5.0.0: alpha (`5.0.0-alpha.N`) while only the owner uses them, then beta (`5.0.0-beta.N`) once others try them, then `5.0.0`. `version_key` sorts a pre-release below its release. The UI snapshot runner passes a fixed `SNAPSHOT_VERSION` (`tests/ui/snapshot_runner.py`), so a version bump does not change the UI goldens. The changelog is the bare string after the import in `duckypad_config.py`, running 0.13.5 to 5.0.0-alpha.1. `tests/test_release_version.py` checks that the constant equals the last changelog entry (a pre-release suffix such as `-alpha.1` is part of the entry), that it sorts above 4.0.3, that the file has no conflict markers, and that the build scripts' scrape rule returns the constant (B25).
 - Milestones from the changelog: 1.0.0 (2023-02-06, duckyScript 3 public beta), 2.0.0 (2024-11-21, duckyPad Pro), 3.0.0 (undated, unified configurator public beta), 4.0.0 (2025-12-25, DSVM v2), 4.0.1 (2026-01-17, "New HID command format"; the matching commit `083d386` is "new HID RTC set format"), 4.0.2 (2026-01-28, `SSL_CERT_FILE` fix), 4.0.3 (2026-01-30, dark mode).
 - Firmware window: `3.0.0`-`3.10.0` for both models (`fw_window.FW_WINDOWS`).
 - Bytecode: `dsvm_make_bytecode.DS_VM_VERSION = 2`, unused duplicate `dsvm_common.DSVM_VERSION = 2`.
@@ -101,7 +101,7 @@ Notes:
 
 | Function | Endpoint | Parse | Timeout |
 |---|---|---|---|
-| `get_pc_app_update_status(v)` | `pc_app_release_url` = `api.github.com/repos/duckyPad/duckyPad-Configurator/releases/latest` | `version_key(tag_name)` (a pre-release tag sorts below its release, B44) | 2 s |
+| `get_pc_app_update_status(v)` | `pc_app_release_url` = `api.github.com/repos/msetsma/duckyPad-Configurator/releases` (the fork's newest 30 releases, pre-releases included, B176) | highest `version_key(tag_name)` in the list (a pre-release tag sorts below its release, B44); an empty list is unknown | 2 s |
 | `get_firmware_update_status_dpp` | `firmware_url_dpp` = `api.github.com/repos/dekuNukem/duckyPad-Pro/contents/firmware?ref=master` | files `DPP_FW_<ver>[_...].bin`, highest version by `version_key` (B44) | 2 s |
 | `get_firmware_update_status_dp20` | `firmware_url_dp20` = `api.github.com/repos/dekuNukem/duckyPad/contents/firmware?ref=master` | files `duckypad_v<ver>.dfu`, highest version by `version_key` (B44) | 2 s |
 | `get_firmware_update_status(info)` | dispatch on `dp_model` | | |
@@ -127,13 +127,17 @@ To try a local checkout of the fork: `uv pip install -e <path to DuckStack>`, th
 
 If GitHub ever repacks the archive, `uv sync --locked` fails on the hash. Check that the commit's content is unchanged, then lock again with `uv lock --upgrade-package duckstack-compiler --refresh-package duckstack-compiler`.
 
-## 8. Release process (manual)
+## 8. Release process
 
-1. Bump `THIS_VERSION_NUMBER` and add a changelog entry in the docstring.
+Releases go to GitHub Releases on the fork `msetsma/duckyPad-Configurator` (the app's update check reads them, §6). `.github/workflows/release.yml` does the work:
+
+1. Bump `THIS_VERSION_NUMBER` and add a changelog entry in the docstring (§5). Merge to `master`.
 2. Optionally move the compiler pin, but only as a deliberate change with a firmware-compat check (§7).
-3. In `src/`: optionally run `python _zip_source.py` **first** (it deletes every `*.zip` in `src/`). Then on Windows run `python _build_windows.py`; on macOS run `python _build_mac_pyinstaller.py`. Each build deletes `duckypad*.zip` before building, so copy each platform's zip out of `src/` before running the next script there.
-4. Upload the zips to a GitHub Release on `duckyPad/duckyPad-Configurator`; the tag must parse with `version_order.version_key` (digits and dots, optional leading `v`, optionally a pre-release suffix such as `-beta.1` or `rc1`, B44) for the in-app update check.
-5. Do not commit the zips. Git history still holds old release zips (the 3.0.0, 3.1.0 and 4.0.2 Windows builds, about 13 MB each), the profile autoswitcher zip (27.5 MB) and a whole PyInstaller output folder (`50d1969`); removing them needs a history rewrite, which was decided against on 2026-12-03 because it changes every commit hash.
+3. Tag the merge commit `v<THIS_VERSION_NUMBER>` (for example `git tag v5.0.0-alpha.1 && git push origin v5.0.0-alpha.1`).
+4. The workflow checks that the tag equals `v` plus `THIS_VERSION_NUMBER`, runs `tests.yml` on all three OSes, then `frozen-build.yml` (build and a 15 s launch check on Windows, macOS and Linux). It attaches the Windows zip, the macOS zip, the Linux `.tar.gz` and `SHA256SUMS.txt` to a **draft** release with generated notes. A tag with a `-` (alpha, beta, rc) makes a pre-release.
+5. Review the draft on GitHub and publish it. Only a published release reaches the update check.
+
+The source zip (`_zip_source.py`) is not built by the workflow; run it by hand if a release needs it (it deletes every `*.zip` in `src/` first). Do not commit build zips. Git history still holds old release zips (the 3.0.0, 3.1.0 and 4.0.2 Windows builds, about 13 MB each), the profile autoswitcher zip (27.5 MB) and a whole PyInstaller output folder (`50d1969`); removing them needs a history rewrite, which was decided against on 2026-12-03 because it changes every commit hash.
 
 ## 9. Git history
 

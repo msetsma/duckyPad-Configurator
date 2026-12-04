@@ -59,8 +59,8 @@ def open_discord_link(open_url: OpenUrl) -> None:
 
 
 def app_update_click(open_url: OpenUrl) -> None:
-    """Open the latest Configurator release (the app-update label)."""
-    open_url('https://github.com/duckyPad/duckyPad-Configurator/releases/latest')
+    """Open the fork's release list, pre-releases included (the app-update label, B176)."""
+    open_url('https://github.com/msetsma/duckyPad-Configurator/releases')
 
 
 def open_profile_autoswitcher_url(open_url: OpenUrl) -> None:

@@ -6,10 +6,12 @@ Depends on phases 4 and 5.
 
 ## 6.1 Release pipeline
 
+The pipeline for the Tk app exists since 2026-12-04 ([build-and-release.md](../build-and-release.md) §8): a `v*` tag runs the tests, builds Windows, macOS and Linux, and attaches the archives and checksums to a draft release on the fork. Versions run `5.0.0-alpha.N`, then `5.0.0-beta.N` (owner decision). The update check already reads the fork's releases (B176). Phase 6 adds the new app's packages to the same workflow:
+
 - A workflow builds on a version tag: a Windows installer, a macOS `.dmg` (ad-hoc signed), and the Linux packages chosen in Q4. Each OS builds on its own runner, because PyInstaller does not cross-compile.
 - The workflow attaches the files and their checksums to a draft GitHub release on the fork. The owner publishes it.
 - The app version keeps one source. Today the build scripts read `THIS_VERSION_NUMBER` from `src/duckypad_config.py` as text; the Tauri config and the web package must take the same value, and a test checks that they agree.
-- The update check points at the fork's releases, not upstream's, for the new app.
+- In-app update (owner decision 2026-12-04, answers Q3): the Tauri updater plugin. A coloured badge shows a new version; a click downloads it, replaces the app and relaunches. Before the replace, unsaved edits get the close question (Save, Discard, Cancel), and the update never starts while an operation runs. The workflow signs the update files with the updater key (a free key, separate from OS code signing, README §4) and publishes the updater manifest with the release. Tk keeps its badge that opens the release page.
 - The frozen core is built with locked dependencies (`uv sync --locked`), and the web build with a lock file.
 
 ## 6.2 Beta
@@ -33,4 +35,4 @@ CLI installs that point at the same releases: a Homebrew tap, a winget manifest,
 
 - A tagged release with packages for all three OSes exists on the fork, and the owner has installed each on a clean machine.
 - Tk is removed and the suite is green.
-- Q3 and Q5 are answered.
+- Q5 is answered.

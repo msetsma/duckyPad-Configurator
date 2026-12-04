@@ -16,6 +16,8 @@ on:
       - '!docs/**'
       - 'tests/fixtures/**'
   workflow_dispatch:
+  # release.yml runs the suite before it builds.
+  workflow_call:
 
 jobs:
   test:
