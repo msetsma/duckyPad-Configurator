@@ -15,13 +15,14 @@ from typing import Protocol
 
 import dsvm_make_bytecode
 import dsvm_preprocessor
+from dsvm_common import MAX_BIN_SIZE, compile_result, ds_line, make_list_of_ds_line_obj_from_str_listing
+
 from dpconfig.domain.device_model import DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.domain_errors import CompileError, ScriptTooLargeError
 from dpconfig.domain.dp_constants import STDLIB_SOURCE_TAG_NO_SPACE, USER_HEADER_SOURCE_TAG_NO_SPACE
 from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
 from dpconfig.domain.key_layout import get_appropriate_key_index
 from dpconfig.domain.script_text import is_blank_script
-from dsvm_common import MAX_BIN_SIZE, compile_result, ds_line, make_list_of_ds_line_obj_from_str_listing
 
 
 __all__ = [
@@ -32,8 +33,10 @@ __all__ = [
     'compile_all_scripts',
     'compile_key',
     'compile_save_listing',
+    'describe_error',
     'make_final_script',
     'save_line_objs',
+    'size_error',
 ]
 
 ImportDict = Mapping[str, list[object]]
@@ -130,6 +133,11 @@ def _error_text(result: compile_result, listing: Sequence[str], *, on_release: b
     return f'{head}: {line_text}\n{message}' if line_text else f'{head}\n{message}'
 
 
+def describe_error(result: compile_result, script: str, *, on_release: bool = False) -> str:
+    """The text Save shows for a failed ``compile_save_listing(script, ...)``: where it failed, then the message."""
+    return _error_text(result, _script_lines(script), on_release=on_release)
+
+
 def _compile_or_error(script: str, flags: KeyFlags, import_dict: ImportDict, *, on_release: bool) -> bytes:
     result = compile_save_listing(script, flags, import_dict)
     if result.is_success is False:
@@ -180,6 +188,15 @@ def _is_too_large_for_dp20(this_key: dp_key, slot: int) -> bool:
     return any(
         len(data or b'') > MAX_DSB_SIZE_DP20 for data in (this_key.binary_array, this_key.binary_array_on_release)
     )
+
+
+def size_error(this_key: dp_key, slot: int, device_type: int | None) -> str | None:
+    """Why the compiled key in key-list ``slot`` is too large for a ``device_type`` target, or None (B38, B121)."""
+    if device_type == DP_MODEL_OG_DUCKYPAD and _is_too_large_for_dp20(this_key, slot):
+        return f'A duckyPad 2020 runs compiled scripts of at most {MAX_DSB_SIZE_DP20} bytes.'
+    if _is_too_large(this_key.binary_array or b'', this_key.binary_array_on_release):
+        return f'The firmware runs compiled scripts of less than {MAX_BIN_SIZE} bytes.'
+    return None
 
 
 def _check_size(this_profile: dp_profile, slot: int, this_key: dp_key, device_type: int | None) -> None:

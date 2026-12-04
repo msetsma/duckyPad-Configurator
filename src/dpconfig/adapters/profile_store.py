@@ -16,7 +16,6 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import IO
 
 from dpconfig.adapters import load_report, profile_reader
 from dpconfig.adapters.load_report import LoadReport, SkippedPath, SkipReason
@@ -27,14 +26,7 @@ from dpconfig.domain.domain_errors import SaveError
 from dpconfig.domain.dp_constants import profile_info_dot_txt, user_header_dot_txt
 from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
 from dpconfig.domain.key_layout import dp20_keylist_to_dp24, get_appropriate_key_index
-from dpconfig.domain.profile_codec import (
-    KeyConfig,
-    ProfileSettings,
-    format_color_line,
-    format_key_lines,
-    format_profile_info,
-    format_profile_lines,
-)
+from dpconfig.domain.profile_codec import KeyConfig, ProfileSettings, format_config, format_profile_info
 from dpconfig.domain.profile_names import clash_text, find_name_clashes, trim_name
 from dpconfig.domain.script_text import is_blank_script
 
@@ -45,6 +37,7 @@ __all__ = [
     'SaveHooks',
     'SaveTarget',
     'clean_input',
+    'config_text',
     'load_tree',
     'make_backup_dir_name',
     'read_user_header',
@@ -221,16 +214,24 @@ def _profile_settings(this_profile: dp_profile) -> ProfileSettings:
     )
 
 
-def _config_key_lines(this_profile: dp_profile, device_type: int) -> str:
-    out = ''
+def _key_configs(this_profile: dp_profile, device_type: int) -> list[KeyConfig]:
+    """The config.txt records of the keys a ``device_type`` target gets, numbered for it, in key-list order."""
+    configs = []
     for this_key in this_profile.keylist:
         if this_key is None:
             continue
         correct_index = get_appropriate_key_index(this_key.index, device_type)
-        if correct_index is None:
-            continue
-        out += format_key_lines(_key_config(this_key, correct_index))
-    return out
+        if correct_index is not None:
+            configs.append(_key_config(this_key, correct_index))
+    return configs
+
+
+def config_text(this_profile: dp_profile, device_type: int) -> str:
+    """The ``config.txt`` Save writes for ``this_profile`` on a ``device_type`` target.
+
+    Each key's ``index`` must be its 1-based slot number, as the loader and ``validate_data_objs`` set it.
+    """
+    return format_config(_profile_settings(this_profile), _key_configs(this_profile, device_type))
 
 
 def _write_text_lf(path: str, content: str, hooks: SaveHooks) -> None:
@@ -252,33 +253,25 @@ def _write_key_files(this_key: dp_key, profile_path: str, correct_index: int, ho
     _write_text_lf(this_key.path, this_key.script, hooks)
     if not is_blank_script(this_key.script_on_release):
         _write_text_lf(this_key.path_on_release, this_key.script_on_release, hooks)
+    press = this_key.binary_array
+    if press is None:  # write_profile_tree refuses an uncompiled key before any write (B77)
+        raise SaveError(f'Save Failed:\n\nKey [{this_key.name}] is not compiled.')
     pre = str(Path(this_key.path).with_suffix(''))
-    _write_bytes(pre + '.dsb', this_key.binary_array, hooks)
+    _write_bytes(pre + '.dsb', press, hooks)
     if this_key.binary_array_on_release is not None:
         _write_bytes(pre + '-release.dsb', this_key.binary_array_on_release, hooks)
-
-
-def _write_key_files_and_colors(
-    this_profile: dp_profile, profile_path: str, config_file: IO[str], target: SaveTarget, hooks: SaveHooks
-) -> None:
-    for this_key in this_profile.keylist:
-        if this_key is None:
-            continue
-        correct_index = get_appropriate_key_index(this_key.index, target.device_type)
-        if correct_index is None:
-            continue
-        _write_key_files(this_key, profile_path, correct_index, hooks)
-        if this_key.color is not None:
-            config_file.write(format_color_line(correct_index, this_key.color))
 
 
 def _write_profile(this_profile: dp_profile, target: SaveTarget, hooks: SaveHooks) -> None:
     profile_path = _profile_dir(target.save_path, this_profile)
     Path(profile_path).mkdir()
-    with open_text_writer(Path(profile_path) / 'config.txt') as config_file:
-        config_file.write(_config_key_lines(this_profile, target.device_type))
-        config_file.write(format_profile_lines(_profile_settings(this_profile)))
-        _write_key_files_and_colors(this_profile, profile_path, config_file, target, hooks)
+    write_text(Path(profile_path) / 'config.txt', config_text(this_profile, target.device_type))
+    for this_key in this_profile.keylist:
+        if this_key is None:
+            continue
+        correct_index = get_appropriate_key_index(this_key.index, target.device_type)
+        if correct_index is not None:
+            _write_key_files(this_key, profile_path, correct_index, hooks)
 
 
 def _check_compiled(profiles: Sequence[dp_profile], device_type: int) -> None:
