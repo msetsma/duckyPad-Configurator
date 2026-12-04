@@ -31,4 +31,5 @@ Real data, a backend, or production UI code. The mockup pages are throwaway.
   - a todo list for drawing both pads accurately ([device-drawing.md](device-drawing.md)), for later;
   - better dark-mode contrast and coloured knobs in mockup B;
   - a list of edge cases ([edge-cases.md](edge-cases.md)), starting with how the profile strip at the top holds many profiles.
-- Still open: whether the script editor keeps today's line wrapping or switches to line numbers with wrapping off.
+- The follow-ups are done (#118).
+- **2026-12-04:** the owner decided the edge cases ([edge-cases.md](edge-cases.md) §6). The script editor shows line numbers with wrapping off, and Connect and Save move to a bottom bar under the pad.

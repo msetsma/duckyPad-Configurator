@@ -2,7 +2,7 @@
 
 Implementation plan for feature F2 ([tech-debt.md §4](../tech-debt.md)). It was agreed with the owner on 2026-12-03. The research behind it is summarised in [research.md](research.md).
 
-**Status:** phase 2 is done (PRs #107 to #110, merged). Phase 0 is in progress: layout B is picked, and the owner decisions in [edge-cases.md](edge-cases.md) §6 are open.
+**Status:** phase 2 is done (PRs #107 to #110, merged). Phase 0 is done: layout B is picked, and the owner decided the edge cases on 2026-12-04 ([edge-cases.md](edge-cases.md) §6). Next: phase 1 (spike) and the B175 fix.
 
 ## 1. Decisions (owner, 2026-12-03)
 

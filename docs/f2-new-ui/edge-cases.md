@@ -8,7 +8,8 @@ Each case has one mark:
 
 - **must handle in F2**: parity or safety. Phase 4 cannot finish without it.
 - **later**: a new feature or a convenience. It can wait until after F2.
-- **decision needed**: the owner must choose, usually because it changes behaviour or the UI shape. The list is in [section 6](#6-decisions-for-the-owner).
+- **in F2**: a new feature the owner chose to build in F2 ([section 6](#6-owner-decisions-2026-12-04), item 16).
+- A mark that ends in "(owner, 6.N)" records an owner decision; [section 6](#6-owner-decisions-2026-12-04) has the full list.
 
 Rules that apply to every case:
 
@@ -68,7 +69,7 @@ Keep A2 as the fallback if a test with 30 or more profiles feels cramped. None o
 | PR-4 | More profiles loaded than the limit. With `profile_info.txt` the load has no cap (`profile_reader._build_profile_with_pfinfo_txt`). Without it, legacy folders are cut at `dp_constants.MAX_PROFILE_COUNT` = 64 (`profile_reader._build_profile_without_pfinfo_txt`). So a Pro can load 64 or more, and a local folder read as a 2020 more than 31. Save refuses with `save_flow.has_too_many_profiles` (B103). | "64 of 63" with no warning. | Counter in red, "N too many". Banner: "Save is blocked. Remove or Export N profiles." Badge the tabs past the limit "not loaded by the device". Test with 100 profiles. | must handle in F2 |
 | PR-5 | Zero profiles: an empty card or folder, or the last profile removed. `profile_list_flow.remove_selected` calls `ports.clear_keys()`. `connect_flow._show_first_profile` handles a missing first profile. | "No profiles loaded" only when nothing is loaded. With an empty list, `selectProfile` clamps to -1 and the crumb, the grid and the strip break. | An empty state for "loaded, 0 profiles": "No profiles. **+ New** or **Import**." Hide the grid. Hide Duplicate, Rename, Move and Remove. Save stays allowed: an empty model is valid, and D12 asks before deleting profile folders. | must handle in F2 |
 | PR-6 | One profile, or the selected tab is at an end. | Move left and right are enabled and do nothing. | Disable Move left on the first tab and Move right on the last. | must handle in F2 |
-| PR-7 | After Remove, the row that took its place is selected. Removing the last row selects nothing. `profile_list_flow.remove_selected`, `_reselect`. | Not modelled. | Mirror the core: show "No profile selected" and a prompt to pick one. Selecting the previous profile instead is a behaviour change. | must handle in F2 (mirror); decision needed (select previous) |
+| PR-7 | After Remove, the row that took its place is selected. Removing the last row selects nothing. `profile_list_flow.remove_selected`, `_reselect`. | Not modelled. | Mirror the core: show "No profile selected" and a prompt to pick one. Selecting the previous profile instead is a behaviour change. | must handle in F2: select the previous profile (owner, 6.3) |
 
 ### 2.2 Names
 
@@ -82,7 +83,7 @@ Keep A2 as the fallback if a test with 30 or more profiles feels cramped. None o
 | PR-13 | Names that differ only in case or in trailing dots or spaces (`Work`, `work`, `work.`). They load from a Linux folder. `profile_names.name_key` treats them as one. Save refuses with `find_name_clashes`, `clash_text` (B12). | Two tabs that look alike. | Badge every tab of a clash group ("same name as #4, case ignored"). Use the `clash_text` lines in the banner. | must handle in F2 |
 | PR-14 | New, Duplicate or Rename to a taken name is refused silently. `is_name_taken`. Rename passes `skip_index`, so a profile may change the case of its own name (P5, P6). | A toast. | Validate in the dialog: "'work' is taken by profile 3 (Work)". Disable OK. Let `Work` to `WORK` through. The core stays silent. | must handle in F2 |
 | PR-15 | The same name twice in `profile_info.txt`: the last number wins (data-model §3.1). | Not visible. | No UI work. | must handle in F2 (nothing to build) |
-| PR-16 | Import of a clashing name, or a name of only dots and spaces: `IMPORT_CLASH_TEXT`, `IMPORT_NO_NAME_TEXT` (I4). | A toast. | Keep the core dialogs. "Import as..." with the name dialog is a new feature. | must handle in F2 (dialogs); later ("Import as") |
+| PR-16 | Import of a clashing name, or a name of only dots and spaces: `IMPORT_CLASH_TEXT`, `IMPORT_NO_NAME_TEXT` (I4). | A toast. | Keep the core dialogs. "Import as..." with the name dialog is a new feature. | must handle in F2 (dialogs); in F2 ("Import as"), owner 6.16 |
 
 Names with `_` and the legacy `profile3_name` form need nothing special.
 
@@ -90,25 +91,25 @@ Names with `_` and the legacy `profile3_name` form need nothing special.
 
 | # | Case and source | B today | Handling | Mark |
 |---|---|---|---|---|
-| PR-17 | Order is device order. Tab N is profile N on the OLED. `profile_store._write_profile_info` writes `index+1`. Reorder is one step at a time: `shift_up`, `shift_down` (P9). Moving profile 1 to 40 takes 39 steps. A reorder alone counts as unsaved. | The number badge shows i+1. Move is in the menu only. | Keep the number visible. After a Move, flash the tabs whose number changed. Add `Alt+Left/Right` and drag reorder (a series of swaps in the core). "Move to position..." or a `move_to` port is new and needs a test. | must handle in F2 (keyboard Move); later (drag, move to) |
+| PR-17 | Order is device order. Tab N is profile N on the OLED. `profile_store._write_profile_info` writes `index+1`. Reorder is one step at a time: `shift_up`, `shift_down` (P9). Moving profile 1 to 40 takes 39 steps. A reorder alone counts as unsaved. | The number badge shows i+1. Move is in the menu only. | Keep the number visible. After a Move, flash the tabs whose number changed. Add `Alt+Left/Right` and drag reorder (a series of swaps in the core). "Move to position..." or a `move_to` port is new and needs a test. | must handle in F2 (keyboard Move); in F2 (drag, move to), owner 6.16 |
 | PR-18 | Gaps or numbers ≤ 0 in `profile_info.txt`. They sort first and gaps collapse. | — | Tabs show 1..n. The first Save rewrites the file. | must handle in F2 (nothing to build) |
-| PR-19 | New inserts at `insert_point`, Duplicate after the source, Import at the end. Import does not select the new profile (`save_flow.import_profile`). | — | Scroll the new tab into view and flash it. Selecting the imported tab is a behaviour change. | must handle in F2 (scroll); decision needed (select) |
-| PR-20 | The Profile Autoswitcher (A10) may name profiles by number. **UNCERTAIN**: its rule format was not checked. | — | Show "Profile numbers changed" in the Save summary after a Move or Remove. | later |
+| PR-19 | New inserts at `insert_point`, Duplicate after the source, Import at the end. Import does not select the new profile (`save_flow.import_profile`). | — | Scroll the new tab into view and flash it. Selecting the imported tab is a behaviour change. | must handle in F2: scroll to and select the imported profile (owner, 6.4) |
+| PR-20 | The Profile Autoswitcher (A10) may name profiles by number. **UNCERTAIN**: its rule format was not checked. | — | Show "Profile numbers changed" in the Save summary after a Move or Remove. | in F2, owner 6.16 |
 
 ### 2.4 Switching profiles
 
 | # | Case and source | B today | Handling | Mark |
 |---|---|---|---|---|
-| PR-21 | Switching never loses edits. The model holds every profile, and unsaved state is one flag for the session: `session.Session.has_unsaved_changes` compares one `ModelSnapshot` (D4, D5). There is no count. | A dot on one tab (hard-coded) and "3 unsaved". | One "Unsaved" badge with no count, as the core has now. A per-profile dot needs a new core query keyed by profile identity, which rename and reorder make hard. | must handle in F2 (global badge); decision needed (per-profile dots) |
+| PR-21 | Switching never loses edits. The model holds every profile, and unsaved state is one flag for the session: `session.Session.has_unsaved_changes` compares one `ModelSnapshot` (D4, D5). There is no count. | A dot on one tab (hard-coded) and "3 unsaved". | One "Unsaved" badge with no count, as the core has now. A per-profile dot needs a new core query keyed by profile identity, which rename and reorder make hard. | must handle in F2 (global badge); per-profile and per-key marks come with F8 (owner, 6.2) |
 | PR-22 | Editor text not yet in the model when the user switches profile, connects, saves or closes. Tk needs `ui_pending_edits.store_box_edit` because `<<Modified>>` is queued (B40, B142). Covers the script box, the key name box and the open header modal. | Switching just re-renders. | Flush every pending edit to the core before a profile switch, Connect, Save and close. Wait for the flush. Add a test. | must handle in F2 |
-| PR-23 | Selecting a profile clears the key selection, closes the editor and resets the expansion page (`key_grid_flow.select_profile`, P2, P15, B67). | `selectProfile` does the same. | Keep it. Remembering the last key per profile is a UI-only convenience. | must handle in F2; later (remember key) |
+| PR-23 | Selecting a profile clears the key selection, closes the editor and resets the expansion page (`key_grid_flow.select_profile`, P2, P15, B67). | `selectProfile` does the same. | Keep it. Remembering the last key per profile is a UI-only convenience. | must handle in F2; in F2 (remember key), owner 6.16 |
 
 ### 2.5 Profile keys (D10)
 
 | # | Case and source | B today | Handling | Mark |
 |---|---|---|---|---|
-| PR-24 | `Ctrl+1..9` reaches only profiles 1 to 9. `Ctrl+P` may open Print in WebView2 or WebKit. `Ctrl+K` is already Connect. | Profiles 10 to 63 have no direct key. | `Ctrl+9` = last profile. `Ctrl+P` opens the switcher (A4), with `preventDefault`; check it in the spike. Fallback: `Ctrl+Shift+P` or `Ctrl+O`. | must handle in F2 (switcher); decision needed (key) |
-| PR-25 | PgUp/PgDn and Left/Right stop at the ends. | Clamp. The active tab is not scrolled into view. | Always scroll the active tab into view. Clamp or wrap. | decision needed (clamp or wrap) |
+| PR-24 | `Ctrl+1..9` reaches only profiles 1 to 9. `Ctrl+P` may open Print in WebView2 or WebKit. `Ctrl+K` is already Connect. | Profiles 10 to 63 have no direct key. | `Ctrl+9` = last profile. `Ctrl+P` opens the switcher (A4), with `preventDefault`; check it in the spike. Fallback: `Ctrl+Shift+P` or `Ctrl+O`. | must handle in F2: `Ctrl+P`, fallback `Ctrl+Shift+P` (owner, 6.5) |
+| PR-25 | PgUp/PgDn and Left/Right stop at the ends. | Clamp. The active tab is not scrolled into view. | Always scroll the active tab into view. Clamp or wrap. | must handle in F2: clamp (owner, 6.6) |
 | PR-26 | Tk moves with Up/Down in the focused list (P16). | Left/Right on tabs. | Fine for the strip. Use Up/Down in a rail (A2). | must handle in F2 |
 
 ## 3. Keys and slots
@@ -132,7 +133,7 @@ The biggest gap: B treats a key as empty when its label is empty (`keyButton`: `
 | # | Case and source | B today | Handling | Mark |
 |---|---|---|---|---|
 | KY-8 | Release-only key: press script blank, release script set. `compile_service.compile_key`, `script_text.is_blank_script` (B48). S5 marks the release tab. | The release tab gets no mark. | Dot on the On Release tab when it is not blank. A small "↑" on the key face. With a blank press script, note "Empty: this key acts on release only". | must handle in F2 |
-| KY-9 | Script near the size limit. Save refuses at 60911 bytes or more on a Pro (`MAX_BIN_SIZE` from the compiler, `compile_service._is_too_large`, B38) and above 57343 on a 2020 (`compile_service.MAX_DSB_SIZE_DP20` = 0xDFFF, `_is_too_large_for_dp20`, B121). `syntax_check` never checks size, so the live check says "Code seems OK..." until Save. | No size shown. The editor rebuilds one gutter line per input. | Show the compiled size against the model's limit, warning at 90 %. This needs the size from the core. Debounce the live check. CodeMirror draws only visible lines. | later (size meter); must handle in F2 (debounce) |
+| KY-9 | Script near the size limit. Save refuses at 60911 bytes or more on a Pro (`MAX_BIN_SIZE` from the compiler, `compile_service._is_too_large`, B38) and above 57343 on a 2020 (`compile_service.MAX_DSB_SIZE_DP20` = 0xDFFF, `_is_too_large_for_dp20`, B121). `syntax_check` never checks size, so the live check says "Code seems OK..." until Save. | No size shown. The editor rebuilds one gutter line per input. | Show the compiled size against the model's limit, warning at 90 %. This needs the size from the core. Debounce the live check. CodeMirror draws only visible lines. | in F2 (size meter), owner 6.16; must handle in F2 (debounce) |
 | KY-26 | Paste of a huge text into the script box (for example 1 MB, or a `STRING` line thousands of characters long). Tk takes it; `script_editor_flow.store_edit` stores it, `check_syntax` compiles the whole listing, and only Save refuses the size (KY-9). | A textarea re-renders the gutter on every input. | Send the text to the core once per debounce, not per keystroke. Run the live check off the input path, with the old result greyed while it runs. CodeMirror keeps long lines usable. No paste limit in the UI: the core decides. | must handle in F2 |
 | KY-27 | Undo across a key or tab switch. The Tk script box has `undo=True` (`ui_script_editor._build_textbox`), and `TkScriptEditorView.show_text` replaces the text with no `edit_reset`. So Ctrl+Z after a switch can bring back the previous key's script, and `store_edit` writes it into the new key. From the code; not reproduced. | One textarea; browser undo spans re-renders the same way. | Never undo into another key's text: one CodeMirror history per key and tab, or clear the history on every switch. File the Tk behaviour as a bug in `tech-debt.md` first. | must handle in F2 |
 | KY-28 | Paste of many lines or a long text into the key name box. `ui_text.clean_key_name_2lines` keeps the first two lines and cuts each to 7 characters. | One input per line. | Show the cleaned result live (KY-4). A multi-line paste into line 1 fills line 2, as in Tk. | must handle in F2 |
@@ -143,11 +144,11 @@ Compile errors are in DV-25.
 
 | # | Case and source | B today | Handling | Mark |
 |---|---|---|---|---|
-| KY-10 | Label colour on the key. `ui_text.adapt_color`, `DARK_TEXT_LUMA_THRESHOLD = 145`. | `textOn` uses 140 and another formula, so mid-tones can differ from Tk. | Use one core rule: the core sends `foreground` per slot, as `redraw_keys` does. WCAG contrast is a documented change that alters UI snapshots. | must handle in F2 (core rule); decision needed (WCAG) |
+| KY-10 | Label colour on the key. `ui_text.adapt_color`, `DARK_TEXT_LUMA_THRESHOLD = 145`. | `textOn` uses 140 and another formula, so mid-tones can differ from Tk. | Use one core rule: the core sends `foreground` per slot, as `redraw_keys` does. WCAG contrast is a documented change that alters UI snapshots. | must handle in F2: WCAG contrast, one core rule (owner, 6.9) |
 | KY-11 | Key colour near black or near the empty-slot colour. `key.color`, else `profile.bg_color`. | A black key vanishes on the dark device body. A key near #3a3a3d looks empty. | A 1 px border in a lighter or darker shade of the key colour. Draw empty slots by shape (dashed outline, "+"), not by fill alone. | must handle in F2 |
 | KY-12 | White profile colour on the light theme. | `.ptab .sw` has no border. | A 1 px border on every swatch. | must handle in F2 |
 | KY-13 | Dim unused keys (G3, `key_grid_flow.redraw_keys`). An empty slot uses the profile colour when Dim is off. The firmware also dims keys with an empty first name line. | The checkbox changes nothing. | Empty slots in the profile colour when Dim is off. When Dim is on, also dim nameless keys. Keep the "+" either way. | must handle in F2 |
-| KY-14 | Key-down colour. `profile.kd_color`. Turning it on uses `state.last_rgb` (P11). The firmware default when off is **UNCERTAIN** (data-model §3). | A static white swatch, always on. | Show `kd_color`, greyed when off ("firmware default"). A "preview pressed" state is new. | must handle in F2; later (preview) |
+| KY-14 | Key-down colour. `profile.kd_color`. Turning it on uses `state.last_rgb` (P11). The firmware default when off is **UNCERTAIN** (data-model §3). | A static white swatch, always on. | Show `kd_color`, greyed when off ("firmware default"). A "preview pressed" state is new. | must handle in F2; in F2 (preview), owner 6.16 |
 | KY-15 | Colour on encoder or expansion slots. `key_config_flow.pick_key_color` takes any slot, and Save writes `SWCOLOR_N`. Whether encoders or modules have LEDs is **UNCERTAIN**. | Encoders show the profile colour, modules show the key colour. | Show the real value for every slot type. Add "(no LED on this part)" once LED presence is confirmed. | must handle in F2 |
 
 ### 3.4 Layout, drag and pages
@@ -155,12 +156,12 @@ Compile errors are in DV-25.
 | # | Case and source | B today | Handling | Mark |
 |---|---|---|---|---|
 | KY-16 | Rotated Pro. `IS_LANDSCAPE` changes only the placement (`ui_layout.landscape_placements`), never slot numbers. The hint becomes 4 letters. Old 2020 firmware (3.0.0 to 3.0.4) ignores it. | The Rotate box does not rotate the grid. | Draw a 5 x 4 grid from `landscape_placements`. Keep the slot numbers. Arrow keys follow the screen, not slot order. Rotate is a button with a rotate icon, not a checkbox (owner request 2026-12-04). It toggles between the only two states the profile can store: upright and a quarter turn to the left. A button that turns 90° each press would show 180° and 270° states that `config.txt` cannot store, so it is not used unless new firmware adds them. See [device-drawing.md](device-drawing.md). | must handle in F2 |
-| KY-17 | Drag onto an occupied slot always swaps (`key_grid_flow.release_drag`, `renumber_keys`, G8). The target is selected after the drop (G19). Swaps rename `key<N>` files, which leads to the `stale_key_files` question at Save. | Swaps and opens the target. | Keep it. Say "swap with Undo" in the drop hint. Undo (Ctrl+Z) for the last swap or remove is new. | must handle in F2; decision needed (undo) |
-| KY-18 | Carry a key across views or expansion pages with M. Tk allows only visible targets (`_visible`, B82) and cannot drag between pages. | `setPage` and `setView` keep the carry, so B allows a pad-to-module move. | This is new behaviour (G18). If kept, show a chip "Carrying Undo: Enter to drop, Esc to cancel". Cancel the carry when a dialog or menu opens. | decision needed |
+| KY-17 | Drag onto an occupied slot always swaps (`key_grid_flow.release_drag`, `renumber_keys`, G8). The target is selected after the drop (G19). Swaps rename `key<N>` files, which leads to the `stale_key_files` question at Save. | Swaps and opens the target. | Keep it. Say "swap with Undo" in the drop hint. Undo (Ctrl+Z) for the last swap or remove is new. | must handle in F2, with undo (owner, 6.8) |
+| KY-18 | Carry a key across views or expansion pages with M. Tk allows only visible targets (`_visible`, B82) and cannot drag between pages. | `setPage` and `setView` keep the carry, so B allows a pad-to-module move. | This is new behaviour (G18). If kept, show a chip "Carrying Undo: Enter to drop, Esc to cancel". Cancel the carry when a dialog or menu opens. | must handle in F2: keep the cross-view carry (owner, 6.7) |
 | KY-19 | A 2-line key on an encoder slot: encoder labels show line 1 only. | Line 2 hidden. | A small "+1 line" marker. The panel still edits both lines. | must handle in F2 |
 | KY-20 | Encoder slots 20 to 25. Captions `ui_layout.ROTARY_CAPTIONS`, wording `dropped_keys.slot_label`. Half-step setting P14. Which encoder is "Upper" in `profile_list_flow.set_halfstep` is **UNCERTAIN**. | Two knobs with three slots each. | Use the `slot_label` wording. Show the half-step state in the panel once the mapping is confirmed. | must handle in F2 |
 | KY-21 | Expansion modules: 4 x 8 slots (36 to 67), pages wrap (G20). The app cannot detect attached modules. A page change clears the selection. | "Module N of 4". Keys on other pages are invisible. | Page dots with a key count per page. Note "Keys on a module that is not plugged in do nothing". No "attached" state. | must handle in F2 |
-| KY-22 | Spare slots 26 to 35 holding keys from a hand-edited `z27`. `visible_slots` never shows them. A Pro Save writes them; a 2020 Save drops them (B69). | Not shown. | A "Hidden keys" note per profile with `slot_label` ("spare slot N") and Remove. Tk does not show them either. | later |
+| KY-22 | Spare slots 26 to 35 holding keys from a hand-edited `z27`. `visible_slots` never shows them. A Pro Save writes them; a 2020 Save drops them (B69). | Not shown. | A "Hidden keys" note per profile with `slot_label` ("spare slot N") and Remove. Tk does not show them either. | in F2, owner 6.16 |
 
 ### 3.5 2020 specifics
 
@@ -168,7 +169,7 @@ Compile errors are in DV-25.
 |---|---|---|---|---|
 | KY-23 | Keys a 2020 cannot hold (column 4, encoders, expansion, spares) still in the model. Hidden by `key_slots.visible_slots` (B13). Save asks with `save_flow.confirm_dropped_keys`, No by default (B69, D10). | Hidden with no hint until Save. | A banner per profile: "3 keys this duckyPad 2020 cannot hold", listed with `slot_label`, with Export or Remove. Count from `dropped_keys`. The Save question stays. | must handle in F2 |
 | KY-24 | 2020 key numbers. The model is always in Pro layout. The 2020 file number comes from `key_layout.get_appropriate_key_index` (Pro key 5 is 2020 key 4). | The crumb shows the 2020 array index. | The core sends the slot and the target key number. The crumb shows the target number. Drag uses the slot. | must handle in F2 |
-| KY-25 | A Pro tree opened as a 2020 folder. `load_tree(is_dir_for_dp24=False)` keeps key files 1 to 15 (`load_report._is_key_loaded`, the rest reported and protected, B4) and remaps them with `dp20_keylist_to_dp24`, so the grid shifts. | Not modelled. | Show the B4 load notice (DV-27). A warning before load when the folder has `key16` or higher ("This looks like a Pro backup") is new. | must handle in F2 (notice); later (warning) |
+| KY-25 | A Pro tree opened as a 2020 folder. `load_tree(is_dir_for_dp24=False)` keeps key files 1 to 15 (`load_report._is_key_loaded`, the rest reported and protected, B4) and remaps them with `dp20_keylist_to_dp24`, so the grid shifts. | Not modelled. | Show the B4 load notice (DV-27). A warning before load when the folder has `key16` or higher ("This looks like a Pro backup") is new. | must handle in F2 (notice); in F2 (warning), owner 6.16 |
 
 ## 4. Device and operation states
 
@@ -191,7 +192,7 @@ The FAB also shows phase texts from the core: "Fetching standard library...", "W
 | DV-3 | The device replies BUSY or ERROR. `hid_common.get_all_dp_info` drops it, so the user sees "not found" (C2). | Not shown. | As DV-1. An extra tip "If the duckyPad is busy, wait and press Connect again" is wording only. | must handle in F2 |
 | DV-4 | Two or more devices. `connect_flow._pick_duckypad`, columns from `ui_text.dp_info_str`. Closing the picker stops Connect. Select with no row does nothing (C5). | No picker. | A modal picker: arrows move, Enter picks, Esc cancels. The FAB and the drawing follow the picked model from the core snapshot, not a toggle. | must handle in F2 |
 | DV-5 | Two Pros with the same low 16 bits of serial. The drive label `DP24_XXYY` holds only those bits (B45, `drive_wait.msc_disk_label`). `DUCKYPAD_MS_MOUNTPOINT` overrides it. | "drive DP24_4F21". | Show the full serial and the drive label, so a mismatch is visible. Keep the logic (known bug B45). | must handle in F2 |
-| DV-6 | Unplugged while idle. Nothing watches the device; the app finds out at the next Save. | A green "connected" dot forever. | Say "Loaded from duckyPad Pro 4F21" with a neutral dot. Live device polling is new. | must handle in F2 (wording); later (polling) |
+| DV-6 | Unplugged while idle. Nothing watches the device; the app finds out at the next Save. | A green "connected" dot forever. | Say "Loaded from duckyPad Pro 4F21" with a neutral dot. Live device polling is new. | must handle in F2 (wording); in F2 (polling), owner 6.16 |
 
 ### 4.2 Firmware and update labels
 
@@ -199,7 +200,7 @@ The FAB also shows phase texts from the core: "Fetching standard library...", "W
 |---|---|---|---|---|
 | DV-7 | Firmware too old or too new. `fw_gate.is_dp_fw_valid`, `fw_window.FW_WINDOWS` (3.0.0 to 3.10.0). OK opens the firmware guide (D6) or the app release page (D7). Connect stops. | The sub-line always says "up to date". | A core dialog, then the previous state. FAB sub-line "Firmware 2.x is too old for this app". | must handle in F2 |
 | DV-8 | Pre-release firmware such as `3.10.0-beta` sorts below its release (`version_order.version_key`, B44). | — | Show the version as the core reports it. | must handle in F2 (nothing to build) |
-| DV-9 | Unknown model byte: `fw_window.check` returns `FwStatus.UNKNOWN`, `fw_gate.is_dp_fw_valid` shows no dialog, `fw_gate.dpp_is_fw_compatible` returns False, and Connect stops silently (D7). | — | Return to the previous state, never a stuck "Connecting". A message is a behaviour change. | must handle in F2; decision needed (message) |
+| DV-9 | Unknown model byte: `fw_window.check` returns `FwStatus.UNKNOWN`, `fw_gate.is_dp_fw_valid` shows no dialog, `fw_gate.dpp_is_fw_compatible` returns False, and Connect stops silently (D7). | — | Return to the previous state, never a stuck "Connecting". A message is a behaviour change. | must handle in F2, with a message (owner, 6.10) |
 | DV-10 | Firmware check offline or slow. `fw_gate.print_fw_update_label`, 2 s timeout (`check_update.UPDATE_CHECK_TIMEOUT_S`). The label is set before the version gate, so a rejected device can get one (D8). | Always "up to date". | Use the core's states: Unknown, Up to date, Update available (a link). Clear the label when the gate rejects the device. | must handle in F2 |
 | DV-11 | App update label. `update_label.app_update_label`: Checking..., Up to date, "Update available! Click me!", Unknown (D9). | Always "up to date". | The four core states. For "Update available", an amber dot on the More button and a menu item that opens the release page. | must handle in F2 |
 
@@ -246,16 +247,16 @@ Pro keys hidden in a 2020 target are KY-23.
 | DV-31 | Pro unplugged during the copy, card full (ENOSPC) or card read-only. A delete raises `SyncDeleteError` (B56). A copy raises a plain `OSError`, shown in an info box titled "save_click" with the status unchanged (B25). | Not shown. | The operation-end event always ends `saving`. Show B25 as an error state with the core text. The unchanged Tk status is not copied. | must handle in F2 |
 | DV-32 | Eject still running after 30 s (macOS, Linux): `hid_op.eject_drive` raises `domain_errors.EjectTimeoutError` (`hid_op.EJECT_TIMEOUT_S` = 30). "Saved, but not ejected", "Do not unplug yet", no reboot, no "Done!". Edits count as saved (B19). | Every Save ends with "Done!". | A FAB warning state that stays (amber dot, not a toast). Clear the unsaved badge. Draw the drive as still mounted. | must handle in F2 |
 | DV-33 | Eject not confirmed (Windows B76; macOS and Linux B174, including a read-only remount): `EjectUnconfirmedError`. Same title, text ends "press Save again", edits stay unsaved. | Not shown. | The same warning state, but the unsaved badge stays. Tell DV-32 and DV-33 apart by the core's `saved` flag, never by text. | must handle in F2 |
-| DV-34 | Windows drive flushed but held by another program: only logged, then "Done!" (user-flows §10). | "Done!". | Keep "Done!". Showing the log line needs a new core event. | later |
+| DV-34 | Windows drive flushed but held by another program: only logged, then "Done!" (user-flows §10). | "Done!". | Keep "Done!". Showing the log line needs a new core event. | in F2, owner 6.16 |
 | DV-35 | Save worked: "Done!" (B17), then `mark_saved`. | A toast, then `idle`. | Keep it. The FAB sub-line also says "Done!". | must handle in F2 |
 
 ### 4.7 Startup checks
 
 | # | Case and source | B today | Handling | Mark |
 |---|---|---|---|---|
-| DV-36 | Startup stdlib fetch offline: `ds_stdlib.fetch_update` returns `NETWORK_ERROR` and the cache stays (H10). | Not shown. | Show nothing. "Stdlib: cached (date)" in Edit Headers is new. | must handle in F2; later (date) |
+| DV-36 | Startup stdlib fetch offline: `ds_stdlib.fetch_update` returns `NETWORK_ERROR` and the cache stays (H10). | Not shown. | Show nothing. "Stdlib: cached (date)" in Edit Headers is new. | must handle in F2; in F2 (date), owner 6.16 |
 | DV-37 | A startup result arrives during an operation. `tk_gui.repeat_func` applies it only when no operation runs. | Not shown. | The core sends it after the operation; the UI only renders it. | must handle in F2 |
-| DV-38 | "Fetch Latest" finishes after the header modal closed: nothing is shown (H9). | A toast at once. | Disable the button until the result arrives. Drop a late result (keeps H9) or show a toast. | decision needed |
+| DV-38 | "Fetch Latest" finishes after the header modal closed: nothing is shown (H9). | A toast at once. | Disable the button until the result arrives. Drop a late result (keeps H9) or show a toast. | must handle in F2: toast for a late result (owner, 6.11) |
 
 ### 4.8 Closing and locking
 
@@ -272,10 +273,10 @@ Pro keys hidden in a 2020 target are KY-23.
 | # | Case and source | B today | Handling | Mark |
 |---|---|---|---|---|
 | DV-44 | Folders and files on the card that are not profiles: `System Volume Information`, macOS `._*` and `.Trashes`, user files, `keymaps`. The sync touches only names that pass `sync_plan.is_duckypad_file` (`DUCKYPAD_FILE_WHITELIST`, `DUCKYPAD_FILE_BLACKLIST`). Other names are never read, never reported and never deleted. | Not shown. | Show nothing. Never list the card's root in the UI as if it were the profile set. | must handle in F2 (nothing to build) |
-| DV-45 | Paths the load skipped (B4): a `profile_*` folder not in `profile_info.txt` (`load_report.SkipReason.UNLISTED_PROFILE`), key files with no key in `config.txt`, unreadable files, other `is_duckypad_file` names. `LoadReport.protected_paths` keeps them; `sync_scan.get_file_sync_ops(protected=...)` never deletes them. When the user removes a profile whose folder holds one, Save empties the folder around it (`sync_plan.must_empty_around`), so the folder stays. Lost `config.txt` and `profile_info.txt` lines are not written back (B4 rest). | Not shown. | The DV-27 notice. Remove says "removed from the duckyPad's list", not "deleted from the card". No tab for an unlisted folder: listing it needs a new core query. | must handle in F2 (wording); later (list unlisted folders) |
-| DV-46 | Two app instances. The app has no single-instance lock. Both may load and save the same device or folder, and the last Save wins. Backup folders are named to the second (`profile_store.BACKUP_TIME_FORMAT`), so two Saves in one second may share one name. The stdlib cache allows another instance (`ds_stdlib._remove_stale_temps`). | — | Tauri's single-instance plugin would focus the open window. That is a behaviour change (it narrows nothing, but it is new). Without it, nothing to build. | decision needed |
-| DV-47 | The Pro's drive letter changes (Windows), for example after the reboot that follows Save, or when another USB drive takes the old letter. `save_flow._ready_target` reuses `Session.root_path` when it is still a folder and checks no drive label. Only a gone path makes it call `msc_drive` (`drive_wait.msc_drive_path`, by label). So Save can sync into another drive that now has the old letter. From the code; not reproduced. macOS and Linux mount by label (`/Volumes/DP24_XXYY`), so they are not hit the same way. | "drive DP24_4F21". | Candidate bug: file it in `tech-debt.md` (check the label before the sync) before F2 relies on it. The FAB shows the drive path and label (DV-5). | decision needed (file as a bug) |
-| DV-48 | The PC sleeps or resumes during Connect or Save. On resume the USB device is reset: the Pro drive vanishes mid-copy (DV-31, B25 or `SyncDeleteError`), a 2020 handle fails (DV-29), the drive wait times out (DV-12), or an eject times out (DV-32). There is no handling of its own. The webview may also reload. | Not shown. | Every operation-end event ends the busy state. After a reload, rebuild from the core snapshot (DV-42). Keeping the PC awake during Save is new. | must handle in F2; later (keep awake) |
+| DV-45 | Paths the load skipped (B4): a `profile_*` folder not in `profile_info.txt` (`load_report.SkipReason.UNLISTED_PROFILE`), key files with no key in `config.txt`, unreadable files, other `is_duckypad_file` names. `LoadReport.protected_paths` keeps them; `sync_scan.get_file_sync_ops(protected=...)` never deletes them. When the user removes a profile whose folder holds one, Save empties the folder around it (`sync_plan.must_empty_around`), so the folder stays. Lost `config.txt` and `profile_info.txt` lines are not written back (B4 rest). | Not shown. | The DV-27 notice. Remove says "removed from the duckyPad's list", not "deleted from the card". No tab for an unlisted folder: listing it needs a new core query. | must handle in F2 (wording); in F2 (list unlisted folders), owner 6.16 |
+| DV-46 | Two app instances. The app has no single-instance lock. Both may load and save the same device or folder, and the last Save wins. Backup folders are named to the second (`profile_store.BACKUP_TIME_FORMAT`), so two Saves in one second may share one name. The stdlib cache allows another instance (`ds_stdlib._remove_stale_temps`). | — | Tauri's single-instance plugin would focus the open window. That is a behaviour change (it narrows nothing, but it is new). Without it, nothing to build. | must handle in F2: single instance (owner, 6.14) |
+| DV-47 | The Pro's drive letter changes (Windows), for example after the reboot that follows Save, or when another USB drive takes the old letter. `save_flow._ready_target` reuses `Session.root_path` when it is still a folder and checks no drive label. Only a gone path makes it call `msc_drive` (`drive_wait.msc_drive_path`, by label). So Save can sync into another drive that now has the old letter. From the code; not reproduced. macOS and Linux mount by label (`/Volumes/DP24_XXYY`), so they are not hit the same way. | "drive DP24_4F21". | Candidate bug: file it in `tech-debt.md` (check the label before the sync) before F2 relies on it. The FAB shows the drive path and label (DV-5). | B175, fix in the core before F2 (owner, 6.15) |
+| DV-48 | The PC sleeps or resumes during Connect or Save. On resume the USB device is reset: the Pro drive vanishes mid-copy (DV-31, B25 or `SyncDeleteError`), a 2020 handle fails (DV-29), the drive wait times out (DV-12), or an eject times out (DV-32). There is no handling of its own. The webview may also reload. | Not shown. | Every operation-end event ends the busy state. After a reload, rebuild from the core snapshot (DV-42). Keeping the PC awake during Save is new. | must handle in F2; in F2 (keep awake), owner 6.16 |
 
 ## 5. Window and display
 
@@ -286,10 +287,10 @@ Sizes are from the mockup CSS in logical px: a Pro pad is about 520 x 560, the e
 | # | Case and source | B today | Handling | Mark |
 |---|---|---|---|---|
 | WN-1 | Smallest window. Tk is fixed at 1070 x 605 (`ui_app.build_app`). The new window is resizable (A5). | No minimum. Panel, FAB and hint collide. | Tauri `minWidth`/`minHeight` about 900 x 600. Below about 1150 wide the panel overlays the canvas. Below about 700 high the pad shrinks (WN-7). Test both models at the minimum. | must handle in F2 |
-| WN-2 | The FAB covers keys. Below about 930 px it leaves the window. At 1366 px it covers key 20, the key the error state opens. | Floats over the canvas. | The FAB never covers a key slot: a bottom bar under the canvas, docked to the top bar, or a one-line collapsed card when space is short. | decision needed (placement) |
+| WN-2 | The FAB covers keys. Below about 930 px it leaves the window. At 1366 px it covers key 20, the key the error state opens. | Floats over the canvas. | The FAB never covers a key slot: a bottom bar under the canvas, docked to the top bar, or a one-line collapsed card when space is short. | must handle in F2: bottom bar under the pad (owner, 6.12) |
 | WN-3 | The hint box overlaps the FAB and the pad (`.hint`, 290 px). | Overlaps in small windows. | Collapsible behind `?`. Hide it below a set height. Remember the choice (localStorage). | must handle in F2 |
 | WN-4 | Restored window size on a monitor that is gone, or at another DPI (A5, slice 4.10). | — | Store size, position and maximised state in logical px. Clamp to an existing monitor, else centre. Check the Tauri window-state plugin. Test with a monitor unplugged. | must handle in F2 |
-| WN-5 | Huge monitors (4K at 100 %, ultrawide). | The pad stays small; the FAB and toast are far away. | Key size grows with the canvas, capped at about 120 px. Keep the FAB near the pad. The panel may grow to about 40 % for a wider editor. | later |
+| WN-5 | Huge monitors (4K at 100 %, ultrawide). | The pad stays small; the FAB and toast are far away. | Key size grows with the canvas, capped at about 120 px. Keep the FAB near the pad. The panel may grow to about 40 % for a wider editor. | in F2, owner 6.16 |
 
 ### 5.2 DPI, scaling and fonts
 
@@ -327,7 +328,7 @@ Sizes are from the mockup CSS in logical px: a Pro pad is about 520 x 560, the e
 | # | Case and source | B today | Handling | Mark |
 |---|---|---|---|---|
 | WN-22 | Short window: rows `auto auto 1fr`, textarea `min-height: 260px`. | Below about 550 px the check bar with the error leaves the view; the panel does not scroll. | Let the editor fill the `1fr` row and scroll. Pin the check bar. Fold the key settings in short windows. Scroll the marked line into view on error. | must handle in F2 |
-| WN-23 | Line wrap vs line numbers ([00-mockups.md](00-mockups.md)). Tk wraps and shows no numbers (S12). CodeMirror 6 keeps numbers correct with wrapping. | `wrap="off"` with a gutter. | Decide before slice 4.6. | decision needed |
+| WN-23 | Line wrap vs line numbers ([00-mockups.md](00-mockups.md)). Tk wraps and shows no numbers (S12). CodeMirror 6 keeps numbers correct with wrapping. | `wrap="off"` with a gutter. | Decide before slice 4.6. | must handle in F2: line numbers, no wrap (owner, 6.13) |
 
 ### 5.6 Keyboard focus (D10)
 
@@ -343,23 +344,23 @@ Notes for other work:
 - WebKitGTK has no HTML5 drag and drop for the pad (README §2). Drag highlights must also work with pointer events.
 - Keep the default macOS title bar. The top bar reserves no space for window buttons unless an overlay title bar is chosen later.
 
-## 6. Decisions for the owner
+## 6. Owner decisions (2026-12-04)
 
-1. **Profile switcher.** Recommended: A1 + A4 (strip with overflow chip and filter, plus a Ctrl+P switcher), with A2 (left rail) as the fallback. Alternatives: A2 now, A3, or A5. (Section 1.)
-2. **Per-profile unsaved dots.** Keep one global "Unsaved" badge (parity), or add a new core query that compares each profile with its loaded snapshot. (PR-21.)
-3. **Selection after removing the last profile.** Keep "nothing selected" (parity), or select the previous profile (behaviour change, a `tech-debt.md` row and tests). (PR-7.)
-4. **Select the imported profile.** Keep the current selection (parity), or select the new one. (PR-19.)
-5. **Switcher key.** `Ctrl+P` if the spike shows it can be taken from Print, else `Ctrl+Shift+P` or `Ctrl+O`. (PR-24.)
-6. **PgUp/PgDn at the ends.** Clamp or wrap. (PR-25.)
-7. **Carry across views and pages.** Keep B's new pad-to-module move (G18) or limit it to visible slots like Tk. (KY-18.)
-8. **Undo** for the last key swap and remove. New feature. (KY-17.)
-9. **Key label contrast.** Keep Tk's luma rule (threshold 145), or switch to WCAG contrast, which changes UI snapshots. (KY-10.)
-10. **Unknown model byte.** Stay silent (parity) or show a message (behaviour change). (DV-9.)
-11. **Late "Fetch Latest" result.** Drop it when the modal is closed (keeps H9), or show a toast. (DV-38.)
-12. **FAB placement.** A bottom bar under the canvas, docked to the top bar, or floating with a one-line collapse. It must never cover a key. (WN-2.)
-13. **Line wrap vs line numbers** in the script editor, before slice 4.6. (WN-23.)
-14. **Single instance.** Allow two app instances (parity), or focus the open window with Tauri's single-instance plugin. (DV-46.)
-15. **Drive letter check.** File DV-47 as a bug and fix it in the core (check the drive label before the sync), or accept it. (DV-47.)
-16. **Later features to schedule or drop:** drag reorder and "Move to position" (PR-17), "Import as..." (PR-16), Autoswitcher note (PR-20), script size meter (KY-9), key-down preview (KY-14), hidden spare-slot list (KY-22), Pro-backup warning for 2020 folders (KY-25), live device polling (DV-6), Windows "drive held" note (DV-34), stdlib cache date (DV-36), large-monitor scaling (WN-5), remembering the last key per profile (PR-23), a list of unlisted profile folders (DV-45), keeping the PC awake during Save (DV-48).
+1. **Profile switcher:** A1 + A4. B's strip stays, tabs get a `max-width` with an ellipsis, an overflow chip with a filter holds the rest, and a quick switcher opens from the keyboard. A2 (left rail) stays the fallback if 30 or more profiles feel cramped. (Section 1.)
+2. **Unsaved marks:** F2 keeps one global "Unsaved" badge. The owner wants a mark per profile and per key, shown while the item differs from its saved copy (editing back to the saved text clears it). That comes with F8 ([tech-debt.md](../tech-debt.md) §4), which gives each profile a saved local copy to compare with. (PR-21.)
+3. **Selection after removing the last profile:** select the previous profile. Behaviour change: needs a `tech-debt.md` row and tests. (PR-7.)
+4. **Import:** select the imported profile. Behaviour change: needs a row and tests. (PR-19.)
+5. **Switcher key:** `Ctrl+P` if the spike shows it can be taken from Print, else `Ctrl+Shift+P`. (PR-24.)
+6. **PgUp/PgDn at the ends:** clamp. (PR-25.)
+7. **Carry across views and pages:** keep B's cross-view move (G18), with the "Carrying" chip; a dialog or menu cancels the carry. (KY-18.)
+8. **Undo** (Ctrl+Z) for the last key swap and Remove key: in F2. (KY-17.)
+9. **Key label contrast:** WCAG contrast, as one core rule. A documented change; it alters the UI snapshots. (KY-10.)
+10. **Unknown model byte:** show a message. Behaviour change: needs a row and tests. (DV-9.)
+11. **Late "Fetch Latest" result:** show a toast. (DV-38.)
+12. **Connect and Save placement:** a bottom bar under the pad. It never covers a key. (WN-2.)
+13. **Script editor:** line numbers, wrapping off. (WN-23.)
+14. **Instances:** single instance; a second start focuses the open window (Tauri single-instance plugin). (DV-46.)
+15. **Drive letter:** filed as B175, fixed in the core before F2 relies on it. (DV-47.)
+16. **Features once marked later:** all are in F2: drag reorder and "Move to position" (PR-17), "Import as..." (PR-16), Autoswitcher note (PR-20), remembering the last key per profile (PR-23), script size meter (KY-9), key-down preview (KY-14), hidden spare-slot list (KY-22), Pro-backup warning for 2020 folders (KY-25), live device polling (DV-6), Windows "drive held" note (DV-34), stdlib cache date (DV-36), a list of unlisted profile folders (DV-45), keeping the PC awake during Save (DV-48), large-monitor scaling (WN-5). Those that change core behaviour need their own `tech-debt.md` row and tests when their slice starts.
 
 Facts to confirm before the matching slice (not decisions): the Autoswitcher rule format (PR-20), the firmware key-down default (KY-14), LEDs on encoders and modules (KY-15), the encoder half-step mapping (KY-20), and the Tk undo leak across keys (KY-27).
