@@ -154,7 +154,7 @@ Corpus goldens that keep an old name: `E067` and `E072` compile (B59, B60; names
 
 ## Hardware and local-only tests
 
-- **Hardware** (`@pytest.mark.hardware`, `device/test_hardware_readonly.py`): needs a real duckyPad plugged in and runs only with `DUCKYPAD_HW_TESTS=1`. It sends only enumeration and the info query (opcode 0) and reads with a 3 s timeout, so a silent device fails instead of hanging (B11). It must stay read-only: no reset, RTC, file, dump or mass-storage command.
+- **Hardware** (`@pytest.mark.hardware`, `device/test_hardware_readonly.py`): needs a real duckyPad plugged in and runs only with `DUCKYPAD_HW_TESTS=1`. It sends only enumeration and the info query (opcode 0) and reads with a 3 s timeout, so a silent device fails instead of hanging (B11). It must stay read-only: no reset, RTC, file, dump or mass-storage command. The F2 phase 5 probe `tools/hw/info_probe.py` (macOS exclusive and non-exclusive open, Linux udev rule) follows the same rule; `device/test_hw_probe.py` checks without hardware that it sends the app's info frame ([how to run](../docs/f2-new-ui/05-non-root-and-platforms.md)).
 - **Real corpus** (`compiler/test_compiler_real_corpus.py`): set `DUCKYPAD_REAL_CORPUS` to a profile tree written by the app (a device drive, a local folder or one backup folder) to check that recompiling every `key<N>.txt` reproduces its `.dsb`. Set `DUCKYPAD_REAL_STDLIB` to a cached `dpds_stdlib_<time>.txt` if the scripts use `USE_STDLIB`. The corpus is private user data: it is read in place, never copied, and never committed. CI never sets it.
 
 ## GUI

@@ -1,0 +1,8 @@
+# duckyPad (VID 0483; PID d11c = 2020, d11d = Pro): let a normal user open the HID interface.
+# Copied from upstream, duckyPad-Pro/doc/linux_macos_notes.md ("Use Without sudo").
+# The hidapi wheel the app locks uses the libusb backend, which opens the USB device
+# node, so the SUBSYSTEM=="usb" lines are needed; the hidraw lines cover the hidraw backend.
+SUBSYSTEM=="usb" ATTRS{idVendor}=="0483", ATTRS{idProduct}=="d11d", MODE="0660", TAG+="uaccess", TAG+="udev-acl", TAG+="DuckyPad Pro"
+SUBSYSTEM=="usb" ATTRS{idVendor}=="0483", ATTRS{idProduct}=="d11c", MODE="0660", TAG+="uaccess", TAG+="udev-acl", TAG+="DuckyPad"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="d11d", MODE="0660", GROUP="plugdev", TAG+="uaccess", TAG+="udev-acl", TAG+="DuckyPad Pro"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="d11c", MODE="0660", GROUP="plugdev", TAG+="uaccess", TAG+="udev-acl", TAG+="DuckyPad"

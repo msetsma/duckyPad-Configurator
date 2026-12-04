@@ -32,6 +32,48 @@ If the normal-user cases fail: macOS needs a firmware change or a path without H
 
 The locked `hidapi` wheel's `hid` module uses the libusb backend, so the rule needs a `SUBSYSTEM=="usb"` line as well as the hidraw line. Upstream already publishes such a rule.
 
+## How to run 5.1 and 5.2
+
+The tooling is in `tools/hw/`, outside the app package: `info_probe.py` (the probe) and `41-duckypad.rules` (the Linux udev rule). The probe enumerates the pads, sends only the info query (opcode 0, the frame `hid_common.query_info` builds) to every HID path, and counts the valid firmware replies. It sends no reset, RTC, file, dump or mass-storage command. A reply is valid when its status is OK, its model byte is 20 or 24 and its firmware version parses. Each try opens, queries and closes the path. Plug in one pad at a time, or both.
+
+```
+uv sync
+uv run python tools/hw/info_probe.py              # 20 tries per path, every mode of the platform
+uv run python tools/hw/info_probe.py --tries 5    # fewer tries
+```
+
+It prints one row per case and HID path (`PASS` only at N of N, plus the firmware of the last valid reply), with the reason and count of each failure below the row. Exit code 0 is all rows pass, 1 a failed row, 2 no pad found. Copy the whole output into the test notes.
+
+### macOS (5.1)
+
+`--mode both` (the default) runs the exclusive open first and the non-exclusive open second. The non-exclusive open calls `hid_darwin_set_open_exclusive(0)` of hidapi 0.15.0 (`hidapi_darwin.h`) through `ctypes`, on the shared object of the `hid` module, which links hidapi statically. hidapi resets the mode to exclusive in `hid_init()`, so the probe enumerates first, then sets the mode before every open and reads it back.
+
+| Case | Command |
+|---|---|
+| `sudo`, exclusive open | `sudo uv run python tools/hw/info_probe.py --mode exclusive` |
+| `sudo`, non-exclusive open | `sudo uv run python tools/hw/info_probe.py --mode non-exclusive` |
+| Normal user, non-exclusive open | grant Input Monitoring to the terminal app (System Settings, Privacy & Security), restart the terminal, then `uv run python tools/hw/info_probe.py --mode non-exclusive` |
+
+The row label says `sudo` or `normal user` from the effective user, so the three outputs identify themselves. A normal user with the exclusive open is expected to fail (`OSError: open failed`); it is the control, not a pass criterion. Record: macOS version, the pad (the row names the model, and `interface_number` and `usage_page/usage` of the path), firmware version (the `fw` column), and each failure reason.
+
+The fourth case of the table (ad-hoc signed `.app`, then again after a rebuild) needs a built `.app` and is not covered by this script.
+
+### Linux (5.2)
+
+```
+sudo cp tools/hw/41-duckypad.rules /etc/udev/rules.d/41-duckypad.rules
+sudo chmod 644 /etc/udev/rules.d/41-duckypad.rules
+sudo chown root:root /etc/udev/rules.d/41-duckypad.rules
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+```
+
+Unplug and replug the pad, then run `uv run python tools/hw/info_probe.py` as a normal user (no `sudo`), once in a Wayland session and once in an X11 session. Record the distribution, the session type (`echo $XDG_SESSION_TYPE`) and which rule line matched (`udevadm test $(udevadm info -q path -n /dev/hidraw0) 2>&1 | grep -i duckypad`, optional). An `OSError: open failed` row means the rule did not apply: check that the file is in place, the pad was replugged, and `ls -l /dev/bus/usb/*/*` shows the node with your user's ACL.
+
+`41-duckypad.rules` is the rule that upstream publishes in [duckyPad-Pro `doc/linux_macos_notes.md`](https://github.com/duckyPad/duckyPad-Pro/blob/master/doc/linux_macos_notes.md) ("Use Without `sudo`"), copied line for line with a comment header: two `SUBSYSTEM=="usb"` lines (the libusb backend of the locked wheel opens the USB node) and two `KERNEL=="hidraw*"` lines, for PIDs `d11d` (Pro) and `d11c` (2020). The hidraw lines name `GROUP="plugdev"`, which some distributions lack; `TAG+="uaccess"` grants the logged-in user access without it.
+
+The unmount check of 5.2 (spare USB stick) is not part of the probe.
+
 ## 5.3 Unmount fix (data safety)
 
 Done in code as B174 ([device-protocol.md](../device-protocol.md) §6), not tested on a device: the drive is flushed first, and Save warns and does not reboot when neither the flush nor the unmount is confirmed. A failed unmount of a flushed drive does not stop the reboot, so a normal Linux user is not warned at every Save. The text below is the plan from before the fix.
