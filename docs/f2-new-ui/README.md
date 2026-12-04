@@ -2,7 +2,7 @@
 
 Implementation plan for feature F2 ([tech-debt.md §4](../tech-debt.md)). It was agreed with the owner on 2026-12-03. The research behind it is summarised in [research.md](research.md).
 
-**Status:** phase 2 is done (PRs #107 to #110, merged). No other phase has started.
+**Status:** phase 2 is done (PRs #107 to #110, merged). Phase 0 is in progress: layout B is picked, and the owner decisions in [edge-cases.md](edge-cases.md) §6 are open.
 
 ## 1. Decisions (owner, 2026-12-03)
 
@@ -16,6 +16,8 @@ Implementation plan for feature F2 ([tech-debt.md §4](../tech-debt.md)). It was
 | D6 | The spike (phase 1) runs on Windows only. The macOS and Linux checks move to phase 5. |
 | D7 | Step L decision 4 is reopened: `AppState` and the Tk-free flows leave `entrypoints/tk` (phase 2). |
 | D8 | The owner has a Mac, a Linux desktop, a duckyPad Pro and a duckyPad 2020 for tests. |
+| D9 | (Q1, answered 2026-12-03.) The script editor in F2 has no syntax highlighting, completion, hover or linting. It keeps today's behaviour: the compiler's error line is marked. Language tooling comes later (F1) and is then enabled in the new editor, so the editor must allow it to be added without a rewrite. |
+| D10 | (Q2, answered 2026-12-03.) The new layout is keyboard-friendly: arrow keys move through the key grid, Enter opens the selected key, shortcuts cover the main actions (for example Ctrl+S or Cmd+S for Save), and keys can be moved or swapped without a mouse. Screen-reader support and contrast checks are not goals of F2. |
 
 ## 2. Target shape
 
@@ -70,8 +72,6 @@ The install text in the README and on the release page must explain these steps.
 
 | # | Question | Decide by |
 |---|---|---|
-| Q1 | Final scope of the script editor in this feature: highlighting plus the compiler's one error line, or more (completion, hover)? More belongs to F1. | Phase 0 |
-| Q2 | Which accessibility and keyboard goals does the new layout have? Today the key slots are mouse-only. | Phase 0 |
 | Q3 | Use the Tauri auto-updater, or keep the current "new version" link to the release page? | Phase 6 |
 | Q4 | Linux package forms: `.deb`, `.rpm`, AppImage, or a subset? An AppImage cannot install the udev rule. | Phase 5 |
 | Q5 | Does the source zip for pip users (`_zip_source.py`) stay after Tk is removed? Without Tk it has no UI unless it carries the built web files and a way to show them. | Phase 6 |

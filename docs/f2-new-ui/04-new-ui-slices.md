@@ -21,7 +21,7 @@ Each slice is one or more PRs, is usable on its own, and ticks rows of `feature-
 | 4.3 | Profile edits: new, duplicate, rename, delete, reorder, colours and the profile settings |
 | 4.4 | Key grid edits: select, drag to swap, encoders, expansion channels, orientation |
 | 4.5 | Key settings: name, colour, the per-key options |
-| 4.6 | Script editor: on press and on release, highlighting, the live compiler error line; the user header editor |
+| 4.6 | Script editor: on press and on release, the live compiler error line (no highlighting, D9); the user header editor |
 | 4.7 | Import and export, backups folder, the stdlib fetch, update notice, links |
 | 4.8 | Save to a local folder with every question and warning |
 | 4.9 | Connect and Save with a device: device picker, firmware gate, Pro mass-storage mode, 2020 HID path |
