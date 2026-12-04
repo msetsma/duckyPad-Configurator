@@ -65,17 +65,17 @@ Two HTTP stacks are used, both wrapped by `http_fetch`: `urllib_get` (`urllib.re
 
 ```mermaid
 flowchart TD
-    V["duckypad_config.py<br/>THIS_VERSION_NUMBER = '5.0.0-alpha.1'"] -->|"text scan, split on single quote"| W & M & Z
+    V["duckypad_config.py<br/>THIS_VERSION_NUMBER = '4.1.0-alpha.1'"] -->|"text scan, split on single quote"| W & M & Z
     W["_build_windows.py (win32 only)"] --> W1["clean: __pycache__, build, dist, *.spec, duckypad*.zip"]
     W1 --> W2["PyInstaller duckypad_config.py --icon=_icon.ico --collect-all=certifi<br/>one-folder, console kept"]
-    W2 --> W3["rename dist/duckypad_config -> dist/duckypad_config_5.0.0-alpha.1_win10_x64"]
-    W3 --> W4["zip -> src/duckypad_config_5.0.0-alpha.1_win10_x64.zip"]
+    W2 --> W3["rename dist/duckypad_config -> dist/duckypad_config_4.1.0-alpha.1_win10_x64"]
+    W3 --> W4["zip -> src/duckypad_config_4.1.0-alpha.1_win10_x64.zip"]
     W4 --> W5["clean again (removes dist)"]
-    M["_build_mac_pyinstaller.py (darwin only)"] --> M1["PyInstaller --onefile --icon=_icon.icns<br/>name duckypad_config_5_0_0-alpha_1_macOS_ARM"]
-    M1 --> M2["rename dist/ to folder duckypad_config_5_0_0-alpha_1_macOS_ARM<br/>add run.sh (sudo ./exe) + README.txt"]
-    M2 --> M3["zip duckypad_config_5_0_0-alpha_1_macOS_ARM.zip<br/>then clean (folder is left in src)"]
+    M["_build_mac_pyinstaller.py (darwin only)"] --> M1["PyInstaller --onefile --icon=_icon.icns<br/>name duckypad_config_4_1_0-alpha_1_macOS_ARM"]
+    M1 --> M2["rename dist/ to folder duckypad_config_4_1_0-alpha_1_macOS_ARM<br/>add run.sh (sudo ./exe) + README.txt"]
+    M2 --> M3["zip duckypad_config_4_1_0-alpha_1_macOS_ARM.zip<br/>then clean (folder is left in src)"]
     Z["_zip_source.py"] --> Z1["delete every *.zip in src/ (Path.glob, unlink)<br/>(also deletes the Windows/mac build zips)"]
-    Z1 --> Z2["Windows: 7z.exe a duckypad_config_5.0.0-alpha.1_source.zip ./<br/>-x!name for each EXCLUDED_TOP_LEVEL entry, -xr!__pycache__<br/>macOS/Linux: zip -r ... ./ -x name for each entry, -x *__pycache__*"]
+    Z1 --> Z2["Windows: 7z.exe a duckypad_config_4.1.0-alpha.1_source.zip ./<br/>-x!name for each EXCLUDED_TOP_LEVEL entry, -xr!__pycache__<br/>macOS/Linux: zip -r ... ./ -x name for each entry, -x *__pycache__*"]
     W4 & M3 -.release.yml (tag v*).-> R["draft GitHub Release on msetsma/duckyPad-Configurator"]
 ```
 
@@ -92,7 +92,7 @@ Notes:
 
 ## 5. Versioning
 
-- App version: single constant `duckypad_config.THIS_VERSION_NUMBER = '5.0.0-alpha.1'`. The fork numbers its builds from 5.0.0: alpha (`5.0.0-alpha.N`) while only the owner uses them, then beta (`5.0.0-beta.N`) once others try them, then `5.0.0`. `version_key` sorts a pre-release below its release. The UI snapshot runner passes a fixed `SNAPSHOT_VERSION` (`tests/ui/snapshot_runner.py`), so a version bump does not change the UI goldens. The changelog is the bare string after the import in `duckypad_config.py`, running 0.13.5 to 5.0.0-alpha.1. `tests/test_release_version.py` checks that the constant equals the last changelog entry (a pre-release suffix such as `-alpha.1` is part of the entry), that it sorts above 4.0.3, that the file has no conflict markers, and that the build scripts' scrape rule returns the constant (B25).
+- App version: single constant `duckypad_config.THIS_VERSION_NUMBER = '4.1.0-alpha.1'`. Numbering on the fork (owner, 2026-12-04): the Tk app with the fork's fixes is `4.1.x` (`4.1.0-alpha.N`, then `4.1.0-beta.N`, then `4.1.0`). `5.0.0` is kept for the new app (F2): its first build is `5.0.0-alpha.1`, then beta once others try it, then `5.0.0`. Tk gets no release after the first new-app release (F2 decision D12). `version_key` sorts a pre-release below its release. The UI snapshot runner passes a fixed `SNAPSHOT_VERSION` (`tests/ui/snapshot_runner.py`), so a version bump does not change the UI goldens. The changelog is the bare string after the import in `duckypad_config.py`, running 0.13.5 to 4.1.0-alpha.1. `tests/test_release_version.py` checks that the constant equals the last changelog entry (a pre-release suffix such as `-alpha.1` is part of the entry), that it sorts above 4.0.3, that the file has no conflict markers, and that the build scripts' scrape rule returns the constant (B25).
 - Milestones from the changelog: 1.0.0 (2023-02-06, duckyScript 3 public beta), 2.0.0 (2024-11-21, duckyPad Pro), 3.0.0 (undated, unified configurator public beta), 4.0.0 (2025-12-25, DSVM v2), 4.0.1 (2026-01-17, "New HID command format"; the matching commit `083d386` is "new HID RTC set format"), 4.0.2 (2026-01-28, `SSL_CERT_FILE` fix), 4.0.3 (2026-01-30, dark mode).
 - Firmware window: `3.0.0`-`3.10.0` for both models (`fw_window.FW_WINDOWS`).
 - Bytecode: `dsvm_make_bytecode.DS_VM_VERSION = 2`, unused duplicate `dsvm_common.DSVM_VERSION = 2`.
@@ -133,7 +133,7 @@ Releases go to GitHub Releases on the fork `msetsma/duckyPad-Configurator` (the 
 
 1. Bump `THIS_VERSION_NUMBER` and add a changelog entry in the docstring (§5). Merge to `master`.
 2. Optionally move the compiler pin, but only as a deliberate change with a firmware-compat check (§7).
-3. Tag the merge commit `v<THIS_VERSION_NUMBER>` (for example `git tag v5.0.0-alpha.1 && git push origin v5.0.0-alpha.1`).
+3. Tag the merge commit `v<THIS_VERSION_NUMBER>` (for example `git tag v4.1.0-alpha.1 && git push origin v4.1.0-alpha.1`).
 4. The workflow checks that the tag equals `v` plus `THIS_VERSION_NUMBER`, runs `tests.yml` on all three OSes, then `frozen-build.yml` (build and a 15 s launch check on Windows, macOS and Linux). It attaches the Windows zip, the macOS zip, the Linux `.tar.gz` and `SHA256SUMS.txt` to a **draft** release with generated notes. A tag with a `-` (alpha, beta, rc) makes a pre-release.
 5. Review the draft on GitHub and publish it. Only a published release reaches the update check.
 

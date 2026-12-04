@@ -2,7 +2,7 @@
 
 Current-code references name the module and symbol (for example `save_flow._ready_target`) or a file path; line numbers appear only for history and are at `e8d5d58`.
 
-This folder documents how the duckyPad Configurator works (app version string `5.0.0-alpha.1`, `duckypad_config.THIS_VERSION_NUMBER`). It describes behaviour as implemented, including bugs. Paths are relative to `src/` unless another directory is named. Anything not verifiable from this repo (mostly firmware behaviour) is marked **UNCERTAIN**.
+This folder documents how the duckyPad Configurator works (app version string `4.1.0-alpha.1`, `duckypad_config.THIS_VERSION_NUMBER`). It describes behaviour as implemented, including bugs. Paths are relative to `src/` unless another directory is named. Anything not verifiable from this repo (mostly firmware behaviour) is marked **UNCERTAIN**.
 
 ## Index
 
@@ -14,10 +14,11 @@ This folder documents how the duckyPad Configurator works (app version string `5
 | [duckyscript-compiler.md](duckyscript-compiler.md) | duckyScript language as implemented (incl. key-code table and reserved names), preprocess -> Python -> `ast` pipeline, codegen, instruction set, memory map, `.dsb` format, optimizer |
 | [user-flows.md](user-flows.md) | Launch, Connect, load, edit (incl. script-editor gotchas, §4.1), live syntax check, Save (compile + backup + diff sync), backups, import/export, with sequence diagrams |
 | [build-and-release.md](build-and-release.md) | Running from source with uv and Python 3.13, dependencies, PyInstaller builds, versioning, update checks, repo scripts, git history |
-| [tech-debt.md](tech-debt.md) | Live work only: open bugs, bugs fixed in code that still owe a device test, open structural remainders, deferred features, next free bug ID |
+| [roadmap.md](roadmap.md) | Features (F1...) in priority order, the dependency graph of work that can run side by side, next free feature ID |
+| [tech-debt.md](tech-debt.md) | Open bugs, bugs fixed in code that still owe a device test, open structural remainders, next free bug ID |
 | [archive/](archive/) | History of finished work, not current guidance: [tech-debt-fixed.md](archive/tech-debt-fixed.md) (every fixed, closed or accepted bug, the finished refactor order, the old test-gap map) and the done plans of step 7 ([UI split](archive/step7-ui-split-plan.md)), step L ([layered layout](archive/step-l-layered-layout-plan.md)) and step 8 ([concurrency](archive/step8-concurrency-plan.md)). Read only when a task needs that history |
 | [../tests/README.md](../tests/README.md) | Test suites, golden files, regeneration rules, hardware and local-only tests |
-| [f2-new-ui/](f2-new-ui/README.md) | Feature F2 (new UI): Tauri v2 shell, React UI, the Python core as a bundled process. Owner decisions of 2026-12-03, phases 0 to 6, research summary. Phase 2 done (PRs #107 to #110, merged); nothing else started. |
+| [f2-new-ui/](f2-new-ui/README.md) | Feature F2 (new UI): Tauri v2 shell, React UI, the Python core as a bundled process. Owner decisions of 2026-12-03, phases 0 to 6, research summary. Phases 0 and 2 done; phases 1 and 5 can start (see [roadmap.md](roadmap.md) §1). |
 
 ## System overview
 

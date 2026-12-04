@@ -347,7 +347,7 @@ Notes for other work:
 ## 6. Owner decisions (2026-12-04)
 
 1. **Profile switcher:** A1 + A4. B's strip stays, tabs get a `max-width` with an ellipsis, an overflow chip with a filter holds the rest, and a quick switcher opens from the keyboard. A2 (left rail) stays the fallback if 30 or more profiles feel cramped. (Section 1.)
-2. **Unsaved marks:** F2 keeps one global "Unsaved" badge. The owner wants a mark per profile and per key, shown while the item differs from its saved copy (editing back to the saved text clears it). That comes with F8 ([tech-debt.md](../tech-debt.md) §4), which gives each profile a saved local copy to compare with. (PR-21.)
+2. **Unsaved marks:** F2 keeps one global "Unsaved" badge. The owner wants a mark per profile and per key, shown while the item differs from its saved copy (editing back to the saved text clears it). That comes with F8 ([roadmap.md](../roadmap.md)), which gives each profile a saved local copy to compare with. (PR-21.)
 3. **Selection after removing the last profile:** select the previous profile. Behaviour change: needs a `tech-debt.md` row and tests. (PR-7.)
 4. **Import:** select the imported profile. Behaviour change: needs a row and tests. (PR-19.)
 5. **Switcher key:** `Ctrl+P` if the spike shows it can be taken from Print, else `Ctrl+Shift+P`. (PR-24.)

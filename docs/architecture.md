@@ -30,7 +30,7 @@ All paths are under `src/` unless noted. The app package is `src/dpconfig/`, wit
 
 ### 1.2 Entry point: `duckypad_config` and `tk_gui`
 
-`src/duckypad_config.py` is the entry shim. It holds the changelog string, `THIS_VERSION_NUMBER` (`'5.0.0-alpha.1'`; the build scripts read the file as text to find it) and `main()`, which calls `tk_gui.main(THIS_VERSION_NUMBER)`. `if __name__ == '__main__': main()` is the entry of the source run and of both PyInstaller builds. It imports only `tk_gui`.
+`src/duckypad_config.py` is the entry shim. It holds the changelog string, `THIS_VERSION_NUMBER` (`'4.1.0-alpha.1'`; the build scripts read the file as text to find it) and `main()`, which calls `tk_gui.main(THIS_VERSION_NUMBER)`. `if __name__ == '__main__': main()` is the entry of the source run and of both PyInstaller builds. It imports only `tk_gui`.
 
 `dpconfig.entrypoints.tk.tk_gui` is the only module that wires the GUI together. It gets the app version as an argument and never imports the shim. Importing it builds nothing: no window, no network call and no app-data write. The one side effect at import is `app_bootstrap.configure_process()`, called right after the import block, which sets `SSL_CERT_FILE`. No other module sets it, and none prints at import.
 
