@@ -219,7 +219,7 @@ def test_end_of_file_during_the_writes_completes_the_save(peer: Peer, demo: Path
     peer.expect(lambda m: m['type'] == 'progress' and m['text'].startswith('Saving'), yes)
     assert peer.close() == 0
     backups = sorted((tmp_path / 'spike_data' / 'profile_backups').iterdir())
-    model = next(b for b in backups if not b.name.endswith('device'))
+    model = next(b for b in backups if not b.name.endswith('_device_before_save'))
     assert tree_bytes(demo) == tree_bytes(model)
 
 
