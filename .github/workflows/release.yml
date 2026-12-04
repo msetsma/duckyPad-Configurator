@@ -1,6 +1,6 @@
 name: release
 
-# Push a tag v<THIS_VERSION_NUMBER> (for example v5.0.0-alpha.1). The workflow runs the
+# Push a tag v<THIS_VERSION_NUMBER> (for example v4.1.0-alpha.1). The workflow runs the
 # tests, builds Windows, macOS and Linux, and attaches the archives and SHA256SUMS.txt
 # to a draft release. A tag with a "-" (alpha, beta, rc) makes a pre-release.
 # The owner reviews the draft and publishes it.

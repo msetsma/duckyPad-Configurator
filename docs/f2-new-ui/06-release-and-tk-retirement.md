@@ -6,7 +6,7 @@ Depends on phases 4 and 5.
 
 ## 6.1 Release pipeline
 
-The pipeline for the Tk app exists since 2026-12-04 ([build-and-release.md](../build-and-release.md) §8): a `v*` tag runs the tests, builds Windows, macOS and Linux, and attaches the archives and checksums to a draft release on the fork. Versions run `5.0.0-alpha.N`, then `5.0.0-beta.N` (owner decision). The update check already reads the fork's releases (B176). Phase 6 adds the new app's packages to the same workflow:
+The pipeline for the Tk app exists since 2026-12-04 ([build-and-release.md](../build-and-release.md) §8): a `v*` tag runs the tests, builds Windows, macOS and Linux, and attaches the archives and checksums to a draft release on the fork. The Tk app releases as `4.1.x`; the new app starts at `5.0.0-alpha.1`, then beta, then `5.0.0` (owner decision). The update check already reads the fork's releases (B176). Phase 6 adds the new app's packages to the same workflow:
 
 - A workflow builds on a version tag: a Windows installer, a macOS `.dmg` (ad-hoc signed), and the Linux packages chosen in Q4. Each OS builds on its own runner, because PyInstaller does not cross-compile.
 - The workflow attaches the files and their checksums to a draft GitHub release on the fork. The owner publishes it.

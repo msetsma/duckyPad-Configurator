@@ -6,9 +6,9 @@ Fork `msetsma/duckyPad-Configurator` (git remote `origin`) of `duckyPad/duckyPad
 
 1. Keep every existing feature working: duckyPad 2020 (HID path) and Pro (MSC path), local-folder mode, backups, import/export, user header, stdlib, encoders, expansion modules, update checks.
 2. Keep every supported platform: Windows, macOS, Linux, including the PyInstaller builds.
-3. Improve code quality and fix bugs first. Add new features only after the codebase is in good shape.
+3. The refactor and audit bug fixes are done. Work now goes to features, in the order of `docs/roadmap.md` (F2, the new UI, first). Bugs found along the way are still fixed first when they risk data loss.
 
-Behaviour changes are allowed only as deliberate bug fixes that are listed in `docs/tech-debt.md` and covered by tests. Do not remove or narrow a feature or platform to simplify a refactor.
+Behaviour changes are allowed as deliberate bug fixes listed in `docs/tech-debt.md`, or as features listed in `docs/roadmap.md` with an owner decision, and either way covered by tests. Do not remove or narrow a feature or platform to simplify a change. Exception, owner decision D12: the Tk UI gets no new features, fixes or releases after the first release of the new app.
 
 ## What this is
 
@@ -24,7 +24,8 @@ A single-process Python 3 / Tkinter app that edits macro profiles for duckyPad 2
 | duckyScript language, compiler pipeline, instruction set, `.dsb` format | `docs/duckyscript-compiler.md` |
 | Launch / Connect / Save / backup / import-export flows | `docs/user-flows.md` |
 | Run from source, deps, builds, versioning | `docs/build-and-release.md` |
-| Open bugs, bugs owed a device test, deferred features; next free ID | `docs/tech-debt.md` |
+| Features in priority order, what can run in parallel, next free feature ID | `docs/roadmap.md` |
+| Open bugs, bugs owed a device test; next free bug ID | `docs/tech-debt.md` |
 | Test suites, port fakes, UI runners, goldens, regeneration rules | `tests/README.md` |
 | History of finished work: fixed bugs, the done step 7, L and 8 plans. Read only when a task needs that history | `docs/archive/` |
 | F2: new UI plan (Tauri v2 + React, Python core as a bundled process; agreed 2026-12-03) | `docs/f2-new-ui/README.md` |
@@ -66,8 +67,8 @@ From the repo root: `uv sync`, then `cd src` and `uv run python duckypad_config.
 - `DUCKYPAD_REAL_CORPUS=<profile tree>` enables a local-only check that recompiling real saved profiles reproduces their `.dsb` files (optional `DUCKYPAD_REAL_STDLIB=<dpds_stdlib_*.txt>`). The corpus is private user data: read it in place, never copy or commit it. CI never sets it.
 - CI (`.github/workflows/tests.yml`) runs the suite on Windows, macOS and Linux with Python 3.13 only (`astral-sh/setup-uv`, `uv sync --locked`); Linux runs under `xvfb-run` for the `gui` tests.
 - `@pytest.mark.gui` UI snapshots (`tests/ui/`) build the real GUI in a subprocess and compare its widget tree with `tests/ui/golden/<platform>/`. A refactor keeps them byte for byte; regenerate (`DUCKYPAD_REGEN_UI_SNAPSHOTS=1`) only for a documented UI change, reviewing every diff. Mismatches land in `tests/ui/_actual/` (CI artifact `ui-actual-*`).
-- After changing `tk_gui` or `src/duckypad_config.py`: `uv run python -m py_compile src/duckypad_config.py src/dpconfig/entrypoints/tk/tk_gui.py`, then launch it briefly and check for a traceback. `.github/workflows/frozen-build.yml` (manual, `workflow_dispatch`) builds and launches the macOS and Windows PyInstaller apps. Never press Connect or Save with a real device plugged in unless that is the task.
+- After changing `tk_gui` or `src/duckypad_config.py`: `uv run python -m py_compile src/duckypad_config.py src/dpconfig/entrypoints/tk/tk_gui.py`, then launch it briefly and check for a traceback. `.github/workflows/frozen-build.yml` (manual, and called by `release.yml` on a `v*` tag) builds and launches the Windows, macOS and Linux PyInstaller apps. Never press Connect or Save with a real device plugged in unless that is the task.
 
 ## Keeping docs true
 
-Current-code references name the module and symbol (for example `save_flow._ready_target`), without line numbers. Live docs describe the code as it is now: no old line numbers, no "since step N" or "was X" notes, no history of fixed bugs. History goes to `docs/archive/` (line numbers there are at commit `e8d5d58` unless noted). When you change code, update the matching doc section. When you fix a bug, move its row from `docs/tech-debt.md` to `docs/archive/tech-debt-fixed.md`; if it still needs a run on a real device, add a line to the checklist in `docs/tech-debt.md` §2.
+Current-code references name the module and symbol (for example `save_flow._ready_target`), without line numbers. Live docs describe the code as it is now: no old line numbers, no "since step N" or "was X" notes, no history of fixed bugs. History goes to `docs/archive/` (line numbers there are at commit `e8d5d58` unless noted). When you change code, update the matching doc section. When a feature ships, remove its row from `docs/roadmap.md`, update the graph there, and record it in `docs/archive/`. When you fix a bug, move its row from `docs/tech-debt.md` to `docs/archive/tech-debt-fixed.md`; if it still needs a run on a real device, add a line to the checklist in `docs/tech-debt.md` §2.
