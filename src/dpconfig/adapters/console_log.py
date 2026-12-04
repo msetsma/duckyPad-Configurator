@@ -4,6 +4,10 @@ Both PyInstaller builds keep a console window, and the GUI prints debug lines
 to it. ``console`` writes each record's message alone to ``sys.stdout``, as
 ``print`` did, without configuring the root logger, so the INFO records of
 other modules stay hidden as before.
+
+B177: a write the OS refuses (``OSError``: a pipe whose reader is gone, such as
+a dead parent process) goes to ``logging.Handler.handleError`` like the stdlib
+stream handler, so a log line never stops a Save in the middle of its writes.
 """
 
 import logging
@@ -20,7 +24,10 @@ class _PrintHandler(logging.Handler):
         stream = sys.stdout
         if stream is None:  # None under pythonw or --noconsole
             return
-        stream.write(self.format(record) + '\n')
+        try:
+            stream.write(self.format(record) + '\n')
+        except OSError:  # B177: a dead pipe (its reader is gone) must not raise into the caller, as in StreamHandler
+            self.handleError(record)
 
 
 def _make_console() -> logging.Logger:
