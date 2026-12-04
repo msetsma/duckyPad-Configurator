@@ -6,9 +6,9 @@ Fork `msetsma/duckyPad-Configurator` (git remote `origin`) of `duckyPad/duckyPad
 
 1. Keep every existing feature working: duckyPad 2020 (HID path) and Pro (MSC path), local-folder mode, backups, import/export, user header, stdlib, encoders, expansion modules, update checks.
 2. Keep every supported platform: Windows, macOS, Linux, including the PyInstaller builds.
-3. Improve code quality and fix bugs first. Add new features only after the codebase is in good shape.
+3. The refactor and audit bug fixes are done. Work now goes to features, in the order of `docs/roadmap.md` (F2, the new UI, first). Bugs found along the way are still fixed first when they risk data loss.
 
-Behaviour changes are allowed only as deliberate bug fixes that are listed in `docs/tech-debt.md` and covered by tests. Do not remove or narrow a feature or platform to simplify a refactor.
+Behaviour changes are allowed as deliberate bug fixes listed in `docs/tech-debt.md`, or as features listed in `docs/roadmap.md` with an owner decision, and either way covered by tests. Do not remove or narrow a feature or platform to simplify a change. Exception, owner decision D12: the Tk UI gets no new features, fixes or releases after the first release of the new app.
 
 ## What this is
 
@@ -24,7 +24,8 @@ A single-process Python 3 / Tkinter app that edits macro profiles for duckyPad 2
 | duckyScript language, compiler pipeline, instruction set, `.dsb` format | `docs/duckyscript-compiler.md` |
 | Launch / Connect / Save / backup / import-export flows | `docs/user-flows.md` |
 | Run from source, deps, builds, versioning | `docs/build-and-release.md` |
-| Open bugs, bugs owed a device test, deferred features; next free ID | `docs/tech-debt.md` |
+| Features in priority order, what can run in parallel, next free feature ID | `docs/roadmap.md` |
+| Open bugs, bugs owed a device test; next free bug ID | `docs/tech-debt.md` |
 | Test suites, port fakes, UI runners, goldens, regeneration rules | `tests/README.md` |
 | History of finished work: fixed bugs, the done step 7, L and 8 plans. Read only when a task needs that history | `docs/archive/` |
 | F2: new UI plan (Tauri v2 + React, Python core as a bundled process; agreed 2026-12-03) | `docs/f2-new-ui/README.md` |
@@ -70,4 +71,4 @@ From the repo root: `uv sync`, then `cd src` and `uv run python duckypad_config.
 
 ## Keeping docs true
 
-Current-code references name the module and symbol (for example `save_flow._ready_target`), without line numbers. Live docs describe the code as it is now: no old line numbers, no "since step N" or "was X" notes, no history of fixed bugs. History goes to `docs/archive/` (line numbers there are at commit `e8d5d58` unless noted). When you change code, update the matching doc section. When you fix a bug, move its row from `docs/tech-debt.md` to `docs/archive/tech-debt-fixed.md`; if it still needs a run on a real device, add a line to the checklist in `docs/tech-debt.md` §2.
+Current-code references name the module and symbol (for example `save_flow._ready_target`), without line numbers. Live docs describe the code as it is now: no old line numbers, no "since step N" or "was X" notes, no history of fixed bugs. History goes to `docs/archive/` (line numbers there are at commit `e8d5d58` unless noted). When you change code, update the matching doc section. When a feature ships, remove its row from `docs/roadmap.md`, update the graph there, and record it in `docs/archive/`. When you fix a bug, move its row from `docs/tech-debt.md` to `docs/archive/tech-debt-fixed.md`; if it still needs a run on a real device, add a line to the checklist in `docs/tech-debt.md` §2.

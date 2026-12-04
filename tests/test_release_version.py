@@ -58,7 +58,7 @@ def test_b25_no_merge_conflict_markers() -> None:
 
 def test_b25_version_matches_latest_changelog_entry() -> None:
     versions = _changelog_versions()
-    assert versions[-1] == '5.0.0-alpha.1'
+    assert versions[-1] == '4.1.0-alpha.1'
     assert _version_constant() == versions[-1]
 
 
