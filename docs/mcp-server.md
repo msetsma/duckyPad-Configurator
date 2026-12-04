@@ -70,7 +70,9 @@ The writes keep the rules of the app's Save (`tree_tools` module docstring):
 
 ## 4. Folders it never writes
 
-- **A mounted duckyPad drive.** A folder whose path has a name matching `DP<digits>_<4 hex digits>` (the label `drive_wait.msc_disk_label` makes, `DP24_XXYY` for a Pro), or the `DUCKYPAD_MS_MOUNTPOINT` text, anywhere in the name and ignoring case, as the app matches the drive. macOS and Linux mount the drive at a folder of that name (`/Volumes/DP24_XXYY`). On Windows the drive is a letter, so the server also reads the volume label of the path's drive (`volume_label.volume_label`). Reading such a folder is allowed.
+- **A mounted duckyPad drive.** A folder whose path has a name matching `DP<digits>_<4 hex digits>` (the label `drive_wait.msc_disk_label` makes, `DP24_XXYY` for a Pro), ignoring case. macOS and Linux mount the drive at a folder of that name (`/Volumes/DP24_XXYY`). On Windows the drive is a letter, so the server also reads the volume label of the path's drive (`volume_label.volume_label`). Reading such a folder is allowed.
+- **The `DUCKYPAD_MS_MOUNTPOINT` override.** When it is set, a path that contains its text anywhere, ignoring case, is refused too: in one folder name, or in the whole path, as the app matches the mount point (`hid_op.get_duckypad_drive_mac`), so `/media/me/PAD` works. The server reads the variable from its own environment, so a client must pass it in the server's `env` (in `.mcp.json`, `"env": {"DUCKYPAD_MS_MOUNTPOINT": "/media/me/PAD"}`; with `claude mcp add`, `-e DUCKYPAD_MS_MOUNTPOINT=/media/me/PAD`).
+- **Symlinks.** Every write follows the symlinks of its tree folder and of each file and folder it writes (`tree_tools._writable`), then runs these checks and the root check on the real path. A profile folder, key file or `profile_info.txt` that links out of the root, onto a drive or into the app's data folder is refused.
 - **The app's data folder** (`shared.app_save_path`): the backups and the 2020 mirror that Save and the 2020 dump rely on.
 
 ## 5. Working next to the app

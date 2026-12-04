@@ -141,13 +141,18 @@ class ProfileEdit:
 # --- paths and the write guards ---
 
 
-def _tree_path(ws: Workspace, tree: str) -> Path:
-    path = (ws.root / tree).resolve()
-    if not path.is_relative_to(ws.root.resolve()):
+def _inside_root(ws: Workspace, path: Path, given: str) -> Path:
+    """``path`` with every symlink followed; refused when that leads out of the root."""
+    real = path.resolve()
+    if not real.is_relative_to(ws.root.resolve()):
         raise RefusedError(
-            f'{tree!r} is outside the root folder {ws.root}. Give a folder under it, or "." for the root.'
+            f'{given!r} is outside the root folder {ws.root}. Give a folder under it, or "." for the root.'
         )
-    return path
+    return real
+
+
+def _tree_path(ws: Workspace, tree: str) -> Path:
+    return _inside_root(ws, ws.root / tree, tree)
 
 
 def _existing_tree(ws: Workspace, tree: str) -> Path:
@@ -161,9 +166,10 @@ def device_drive_name(path: Path, label_of: Callable[[str], str | None], mountpo
     """The part of ``path`` (a folder name, or its drive's label) that names a duckyPad drive; None if none does.
 
     The match is the one the app uses to find the drive: a label ``DP<model>_<serial>``, or the
-    ``DUCKYPAD_MS_MOUNTPOINT`` text, anywhere in a name, ignoring case.
+    ``DUCKYPAD_MS_MOUNTPOINT`` text, anywhere in a name or in the whole path (the app matches it
+    against the whole mount point, ``hid_op.get_duckypad_drive_mac``), ignoring case.
     """
-    names = [*path.parts, label_of(str(path)) or '']
+    names = [*path.parts, label_of(str(path)) or '', str(path)]
     wanted = (mountpoint or '').strip().lower()
     for name in names:
         if _DRIVE_LABEL.search(name) or (wanted and wanted in name.lower()):
@@ -171,9 +177,13 @@ def device_drive_name(path: Path, label_of: Callable[[str], str | None], mountpo
     return None
 
 
-def _writable_tree(ws: Workspace, tree: str) -> Path:
-    """The tree folder for a write, after the folder-only rule (owner decision 2026-12-04)."""
-    path = _tree_path(ws, tree)
+def _writable(ws: Workspace, path: Path, given: str) -> Path:
+    """``path`` with every symlink followed, after the folder-only rule (owner decision 2026-12-04).
+
+    Every write goes through here, for the tree folder and for each file and folder it writes, so a
+    symlink inside the tree cannot lead a write out of the root, onto a drive or into the app's data.
+    """
+    path = _inside_root(ws, path, given)
     drive = device_drive_name(path, ws.label_of, os.environ.get(ENV_MSC_MOUNTPOINT))
     if drive is not None:
         raise RefusedError(
@@ -186,6 +196,20 @@ def _writable_tree(ws: Workspace, tree: str) -> Path:
             'Write to another folder.'
         )
     return path
+
+
+def _writable_tree(ws: Workspace, tree: str) -> Path:
+    return _writable(ws, ws.root / tree, tree)
+
+
+def _write(ws: Workspace, path: Path, content: str | bytes) -> str:
+    """Write one file after ``_writable``; text as UTF-8 with LF (``text_io``). Returns its path under the root."""
+    real = _writable(ws, path, _relative(ws, path))
+    if isinstance(content, str):
+        write_text(real, content)
+    else:
+        real.write_bytes(content)
+    return _relative(ws, path)
 
 
 # --- loading ---
@@ -456,9 +480,7 @@ def _write_config_if_changed(ws: Workspace, this_profile: dp_profile, device_typ
     after = config_text(this_profile, device_type)
     if after == before:
         return []
-    path = _folder(this_profile) / CONFIG_FILE
-    write_text(path, after)
-    return [_relative(ws, path)]
+    return [_write(ws, _folder(this_profile) / CONFIG_FILE, after)]
 
 
 def _refuse_release_delete(folder: Path, number: int, old_release: str) -> None:
@@ -499,12 +521,7 @@ def _write_key_files(ws: Workspace, folder: Path, number: int, this_key: dp_key)
             (folder / f'key{number}-release.txt', this_key.script_on_release),
             (folder / f'key{number}-release.dsb', this_key.binary_array_on_release or b''),
         ]
-    for path, content in files:
-        if isinstance(content, str):
-            write_text(path, content)
-        else:
-            path.write_bytes(content)
-    return [_relative(ws, path) for path, _ in files]
+    return [_write(ws, path, content) for path, content in files]
 
 
 def _key_files(number: int) -> tuple[str, ...]:
@@ -628,12 +645,11 @@ def create_profile(ws: Workspace, name: str, target: Target) -> dict[str, Any]:
             f'A duckyPad {model} loads profiles numbered up to {limit}; this tree has no free number left.'
         )
     folder = path / f'{PROFILE_PREFIX}{name}'
-    folder.mkdir()
-    new_profile = dp_profile()
-    write_text(folder / CONFIG_FILE, config_text(new_profile, MODELS[model]))
+    _writable(ws, folder, _relative(ws, folder)).mkdir()
+    written = [_write(ws, folder / CONFIG_FILE, config_text(dp_profile(), MODELS[model]))]
     info = path / profile_info_dot_txt
     text = read_text(info) if info.is_file() else ''
     if text and not text.endswith('\n'):
         text += '\n'
-    write_text(info, f'{text}{number} {name}\n')
-    return {'number': number, 'written': [_relative(ws, folder / CONFIG_FILE), _relative(ws, info)]}
+    written.append(_write(ws, info, f'{text}{number} {name}\n'))
+    return {'number': number, 'written': written}

@@ -384,6 +384,16 @@ def test_writes_refuse_the_mountpoint_override(ws: Workspace, monkeypatch: pytes
     assert tree_tools.create_profile(ws, 'Work', Target('backup of mypad'))['number'] == 1
 
 
+def test_a_mountpoint_override_with_a_separator_matches_the_whole_path(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The app matches the override against the whole mount point (``hid_op.get_duckypad_drive_mac``)."""
+    monkeypatch.setenv(ENV_MSC_MOUNTPOINT, str(ws.root.resolve() / 'media' / 'PAD').upper())
+    _refused(lambda: tree_tools.create_profile(ws, 'Work', Target('media/pad/profiles')), match='duckyPad drive')
+    assert not (ws.root / 'media').exists()
+    assert tree_tools.create_profile(ws, 'Work', Target('media/other'))['number'] == 1
+
+
 def test_drive_name_check_needs_the_label_pattern() -> None:
     def no_label(path: str) -> None:
         del path
@@ -392,6 +402,8 @@ def test_drive_name_check_needs_the_label_pattern() -> None:
     assert tree_tools.device_drive_name(Path('/home/me/DP24_profiles'), no_label, None) is None
     assert tree_tools.device_drive_name(Path('/home/me/DP_1234'), no_label, None) is None
     assert tree_tools.device_drive_name(Path('E:/'), lambda path: 'DP24_0A0B', None) == 'DP24_0A0B'
+    assert tree_tools.device_drive_name(Path('/media/me/PAD/x'), no_label, '/media/me/pad') == '/media/me/PAD/x'
+    assert tree_tools.device_drive_name(Path('/media/me/PADS'), no_label, '/media/you/pad') is None
 
 
 @pytest.mark.parametrize('write', WRITES)
@@ -421,6 +433,60 @@ def test_a_link_out_of_the_root_is_outside(ws: Workspace, tmp_path: Path) -> Non
         pytest.skip('this account cannot make symlinks')
     _refused(lambda: tree_tools.create_profile(ws, 'X', Target('link')), match='outside the root')
     assert list(outside.iterdir()) == []
+
+
+def _link(link: Path, target: Path) -> None:
+    link.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        link.symlink_to(target, target_is_directory=target.is_dir())
+    except OSError:
+        pytest.skip('this account cannot make symlinks')
+
+
+def test_a_linked_profile_folder_on_a_drive_is_not_written(ws: Workspace, tmp_path: Path) -> None:
+    drive = tmp_path / 'DP24_ABCD'
+    write_files(drive, {'profile_Work/config.txt': ''})
+    write_files(_tree(ws), {'profile_info.txt': '1 Work\n'})
+    _link(_tree(ws) / 'profile_Work', drive / 'profile_Work')
+    before = snapshot(drive)
+    _refused(lambda: WRITES['write_key'](ws, 'pad'), match='outside the root')
+    _refused(lambda: WRITES['write_profile_config'](ws, 'pad'), match='outside the root')
+    assert snapshot(drive) == before
+
+
+def test_a_linked_profile_folder_to_a_drive_under_the_root_is_not_written(ws: Workspace) -> None:
+    drive = ws.root / 'DP24_ABCD'
+    write_files(drive, {'profile_Work/config.txt': ''})
+    write_files(_tree(ws), {'profile_info.txt': '1 Work\n'})
+    _link(_tree(ws) / 'profile_Work', drive / 'profile_Work')
+    before = snapshot(drive)
+    _refused(lambda: WRITES['write_key'](ws, 'pad'), match='looks like a mounted duckyPad drive')
+    _refused(lambda: WRITES['write_profile_config'](ws, 'pad'), match='looks like a mounted duckyPad drive')
+    assert snapshot(drive) == before
+
+
+@pytest.mark.parametrize('name', ['key1.txt', 'key1.dsb', 'config.txt'])
+def test_a_linked_key_or_config_file_out_of_the_root_is_not_written(ws: Workspace, tmp_path: Path, name: str) -> None:
+    _new_profile(ws)
+    tree_tools.write_key(ws, 'Work', 1, KeyEdit('ENTER', name='k'), PRO)
+    path = _tree(ws) / 'profile_Work' / name
+    outside = tmp_path / 'outside'
+    outside.write_bytes(path.read_bytes())
+    path.unlink()
+    _link(path, outside)
+    _refused(
+        lambda: tree_tools.write_key(ws, 'Work', 1, KeyEdit('STRING new', name='n', allow_abort=True), PRO),
+        match='outside the root',
+    )
+    assert outside.read_bytes() == _tree(ws).joinpath('profile_Work', name).read_bytes()
+
+
+def test_a_linked_profile_info_out_of_the_root_is_not_written(ws: Workspace, tmp_path: Path) -> None:
+    outside = tmp_path / 'outside.txt'
+    outside.write_bytes(b'')
+    _link(_tree(ws) / 'profile_info.txt', outside)
+    _refused(lambda: tree_tools.create_profile(ws, 'Work', PRO), match='outside the root')
+    assert outside.read_bytes() == b''
 
 
 # --- Save writes the same tree, and nothing is ever deleted ---
