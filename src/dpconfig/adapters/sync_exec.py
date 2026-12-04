@@ -49,7 +49,7 @@ from dpconfig.domain.profile_names import name_key
 from dpconfig.domain.sync_plan import CONFIG_FILE_NAME, STATE_SPS_NAME, op_rel_path
 
 
-__all__ = ['apply_ops_hid', 'apply_ops_msc']
+__all__ = ['apply_ops_hid', 'apply_ops_msc', 'delete_tree']
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +99,7 @@ def _delete_content(path: Path, errors: list[OSError]) -> None:
             _try_delete(Path(folder) / name, _remove_dir_or_link, errors)
 
 
-def _delete_tree(path: Path) -> None:
+def delete_tree(path: Path) -> None:
     """Remove the folder ``path``, going on past entries the OS refuses, then raise for the first one.
 
     B101 (fixed): a symlink or junction, ``path`` itself or inside it, is removed
@@ -127,7 +127,7 @@ def _delete_planned(root: Path, path: Path) -> None:
     if not root.is_dir():
         raise SyncDeleteError(f'Could not delete {path}\n\n{root} is no longer there.')
     if path.is_dir():
-        _delete_tree(path)
+        delete_tree(path)
         return
     try:
         path.unlink(missing_ok=True)

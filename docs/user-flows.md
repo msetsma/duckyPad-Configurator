@@ -18,7 +18,7 @@ Steps 7 to 17 run in `main()`, not at import. The entry shim imports `tk_gui` fi
 |---|---|---|---|
 | 1 | `app_bootstrap.configure_process`, called by `tk_gui` right after its import block | `os.environ["SSL_CERT_FILE"] = certifi.where()` (before any fetch; the frozen builds need it for `urllib`). | - |
 | 2 | (no step) | Number kept so later step numbers stay the same. | - |
-| 3 | `tk_gui.APP_CONFIG` (`app_config.AppConfig.from_env`) | Read `DUCKYPAD_UI_SCALE` (float, default 1), `DUCKYPAD_MS_MOUNTPOINT` (default None), `DUCKYPAD_MS_TIMEOUT` (int, default 20 s) | bad value raises |
+| 3 | `tk_gui.APP_CONFIG` (`app_config.AppConfig.from_env`) | Read `DUCKYPAD_UI_SCALE` (float, default 1), `DUCKYPAD_MS_MOUNTPOINT` (default None), `DUCKYPAD_MS_TIMEOUT` (int, default 20 s), `DUCKYPAD_BACKUP_KEEP` (int >= 1, default 20, §7) | bad value raises; a bad `DUCKYPAD_BACKUP_KEEP` is logged and takes the default |
 | 4 | `tk_gui.APP_STATE` | `AppState(session=Session(device=DuckyPadDevice(), settings=dp_global_settings(), profiles=[], root_path='', skipped_on_load=load_notice.SkippedOnLoad()))` | - |
 | 5 | `tk_gui.WINDOW` | `ui_app.AppSlot()`, empty. | - |
 | 6 | `duckypad_config.THIS_VERSION_NUMBER` | `'4.1.0-alpha.1'` (matches the last changelog entry, B25); firmware window `3.0.0`-`3.10.0` for both models (`fw_window.FW_WINDOWS`). **Import ends here**: importing `duckypad_config` opens no window, makes no network call and writes nothing | - |
@@ -185,7 +185,7 @@ Other editor details not covered above:
 
 `tk_gui.save_click` first waits for a running startup stdlib fetch (`startup_checks.finish_stdlib_fetch`; owner decision 2026-12-02). The input is locked, the window repaints and the status line shows "Fetching standard library...", then its old text again. The compile then uses the newest cached stdlib, which is the new one after a successful fetch. A fetch that has ended costs no wait. The 5 s timeout does not limit the whole download ([step8-concurrency-plan.md](archive/step8-concurrency-plan.md) §6).
 
-The guardrail order in `save_flow.save_click` / `save_flow._sync_to_target`: linked profile folders (B108) and files (B110, same dialog) -> too many profiles for the model (B103) -> a profile name too long to load (B105) -> a profile name that ends in a dot or a space (B120) -> dropped keys (B69) -> compile and write the new backup -> once-per-load notice -> `_ready_target` (B18, B175) -> plan the sync -> profile-delete question -> stale key files question -> device backup -> apply the sync -> eject/reboot or reboot/mirror refresh -> "Done!".
+The guardrail order in `save_flow.save_click` / `save_flow._sync_to_target`: linked profile folders (B108) and files (B110, same dialog) -> too many profiles for the model (B103) -> a profile name too long to load (B105) -> a profile name that ends in a dot or a space (B120) -> dropped keys (B69) -> compile and write the new backup -> once-per-load notice -> `_ready_target` (B18, B175) -> plan the sync -> profile-delete question -> stale key files question -> device backup -> apply the sync -> eject/reboot or reboot/mirror refresh -> "Done!" -> prune old backups (F10, §7).
 
 ```mermaid
 sequenceDiagram
@@ -273,6 +273,7 @@ sequenceDiagram
         MC->>DP: shutil copy / delete in the folder (a refused delete or a gone folder raises SyncDeleteError, B56)
     end
     C->>U: "Done!" in the status line
+    C->>FS: prune_backups(profile_backups, [new backup, target]) on the worker (F10, §7; a failure is only logged)
     Note over C: Errors from the plan on: DeviceError (B9), MirrorUpdateError (B119) or SyncDeleteError (B56): "Save failed" status + showerror "Save failed", no eject, reset or mirror refresh.<br/>EjectTimeoutError: the warning above.<br/>Other DuckypadError or OSError: showinfo and the traceback on the console.<br/>Both texts come from save_errors.save_failed_text (B152).<br/>Any other error propagates (ValueError too, B74).
 ```
 
@@ -364,7 +365,13 @@ Both questions come before any device write: a No to §6.5 cancels the Save befo
 - Every Save writes a full tree to `profile_backups/duckyPad[_Pro]_backup_<YYYY-MM-DDTHH-MM-SS>/` first (`save_flow.make_backup_dir_name`, which calls `profile_store.make_backup_dir_name`; `_Pro` only when `device_type` is `dp24`); that tree is also what gets synced. Export also runs a full save into `temp_dir/`.
 - A backup is the model tree only: the paths the load skipped (B4, §6.4) stay on the device but are **not** in the backup, and lost `config.txt` / `profile_info.txt` lines are in neither. The notice says so.
 - Every Save that reaches the sync also writes `<backup name>_device_before_save/`, the device's tree before that Save (§6.6).
-- Backups are never pruned, so `profile_backups/` grows by up to two full trees per Save (the new tree, plus the device copy); a typical tree is well under 1 MB, but nothing caps it. Retention (keep-last-N or age-based pruning) is a deferred feature: [roadmap.md](roadmap.md). The 2020 dump uses the newest 5 `duckyPad_backup*` + 5 `duckyPad_Pro_backup*` folders as an MD5 cache (`scan_md5.get_md5_dict`); `_device_before_save` folders are left out of that cache, so it holds the same model backups as before.
+- Retention (F10): after a Save that ends in "Done!", `save_flow.prune_backups` calls `SaveDeps.prune_backups` (`backup_retention.prune_backups`, run as a worker job, B11) for the same three targets (Pro drive, 2020, local folder). A Save that is cancelled, fails, or ends in the eject warning prunes nothing. The policy (`backup_retention.plan_prune`):
+  - Keep the newest N model backups (`duckyPad_backup_<time>` and `duckyPad_Pro_backup_<time>` counted together, newest by the time in the name). N is `DUCKYPAD_BACKUP_KEEP` (`app_config.AppConfig.backup_keep`, default 20); a value that is not a whole number of at least 1 is logged and N stays 20. There is no UI control yet (D12; F2 can add one).
+  - Whatever N is, also keep the newest 5 of each pad type (`backup_retention.MIN_KEPT_PER_MODEL`): the 2020 dump uses the newest 5 `duckyPad_backup*` + 5 `duckyPad_Pro_backup*` folders as an MD5 cache (`scan_md5.get_md5_dict`; `_device_before_save` folders are left out of that cache). Also keep the newest N by folder modification time, so a clock set back or a time zone change never ranks the newest Saves as the oldest names, and the backups in use: the one this Save wrote and a backup (or a device copy, which keeps its model backup) that holds the Save's target, as when a backup is opened as the local folder to restore it (below). The target is matched by file identity, not by its spelling; if it cannot be checked, nothing is pruned.
+  - A device copy (`<name>_device_before_save`, `<name>_<n>_device_before_save`) is deleted only with its model backup `<name>`, just before it; a copy whose model backup is gone stays.
+  - Only real folders with exactly those names are touched. Other names, files, symlinks and junctions in `profile_backups/` stay. The delete is `sync_exec.delete_tree`, which removes a link inside a backup as a link and never deletes what it points to (B101).
+  - A failed delete is logged on the console and skips the rest of that backup (its model backup stays while a device copy is left); the next Save tries again. Any `OSError` or `DuckypadError` of the prune is logged and never changes the Save's result; another error is a bug and propagates.
+  So `profile_backups/` holds at most 2N model backups (N by name, N by folder time; the same N in normal use) plus up to 5 per pad type and the ones in use, each with its device copies, plus what the user put there.
 - "Backups" button (`tk_gui.backup_button_click`): info box "All your backups are here! Copy back to SD card to restore", then opens the folder (`open` on macOS, `xdg-open` on Linux, `web_links.open_url_safe` (`webbrowser.open`) on Windows).
 - Restore is manual: copy a backup to the SD card, or Connect -> no device -> choose the backup folder (local-dir flow; but note that Save then syncs **into that backup folder in place**).
 
