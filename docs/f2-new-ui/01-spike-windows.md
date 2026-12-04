@@ -112,7 +112,7 @@ function H($root) { Get-ChildItem $root -Recurse -File | ForEach-Object { "$($_.
 Compare-Object (H $t) (H $b.FullName)   # no output means equal
 ```
 
-### Results on Windows (to fill in)
+### Results on Windows
 
 | # | Result | Numbers and notes |
 |---|---|---|
@@ -133,9 +133,21 @@ S2, S3, S5 to S8 and S10 ran from a script, not by hand: the installed app was s
 
 ### S8 (e) cause
 
-When the shell dies, the core's stdin, stdout and stderr all break. The core test `test_shell_crash_during_the_writes_completes_the_save` sends stderr to a file, so it never sees a dead stderr pipe. In the real shell: a progress message fails on the dead stdout, `send` logs "send failed" through `console`, and `console_log._PrintHandler.emit` writes to the dead stderr without `handleError`, so `OSError: [Errno 22] Invalid argument` leaves `send`, ends `save_flow` in the middle of `sync_exec.apply_ops_msc`, kills the flow thread, and the main thread's last `console.info` exits the process with code 1. Reproduced without the shell (frozen core and source core, all three pipes broken during a slow Save). With `emit` guarded (`try` / `except OSError: self.handleError(record)`) the same run completes and the folder equals the new backup. This is a bug in `src`, not in the shell: phase 3 needs `console_log` fixed (a new B number) and a core test with a broken stderr pipe, and a macOS or Linux pipe would fail the same way.
+When the shell dies, the core's stdin, stdout and stderr all break. The core test `test_shell_crash_during_the_writes_completes_the_save` sends stderr to a file, so it never sees a dead stderr pipe. In the real shell: a progress message fails on the dead stdout, `send` logs "send failed" through `console`, and `console_log._PrintHandler.emit` writes to the dead stderr without `handleError`, so `OSError: [Errno 22] Invalid argument` leaves `send`, ends `save_flow` in the middle of `sync_exec.apply_ops_msc`, kills the flow thread, and the main thread's last `console.info` exits the process with code 1. Reproduced without the shell (frozen core and source core, all three pipes broken during a slow Save). With `emit` guarded (`try` / `except OSError: self.handleError(record)`) the same run completes and the folder equals the new backup. This is a bug in `src`, not in the shell: phase 3 needs `console_log` fixed (B177) and a core test with a broken stderr pipe, and a macOS or Linux pipe would fail the same way.
 
 ### Other findings
 
 - The page's editor reloads its text only when `docKey` (`selected/slot`, indexes) changes. After Open folder or Remove profile the same indexes point at another key, the editor keeps the old text, and the next keystroke writes that old text over the new key. Phase 4: key the editor on the key's identity and the model version, not on indexes.
-| S10 | pass (core) | Installed `spike_core.exe` driven over stdio, `log_flood` 500: 500 ticks, 0 non-JSON stdout lines, stderr has `console_log`, `sys.stdout`, `raw fd1` and `stderr` line 499. The page counter and `core.log` from the app: owner to read. |
+
+### What to test next
+
+In this order. Phase 1 ends when every row passes; then apply "Decision at the end".
+
+| # | What | Who | Pass |
+|---|---|---|---|
+| 1 | B177: fix `console_log._PrintHandler.emit` on `master` (an `OSError` on a dead stream goes to `handleError`), with a test that breaks the stderr pipe. | Agent, PR to `master` | The new test fails before the fix and passes after it; the full suite is green. |
+| 2 | Merge `master` into `spike/f2-windows`. Add a core test like `test_shell_crash_during_the_writes_completes_the_save`, with stderr on a pipe that is closed during the writes. Let `spike-windows` build a new installer. | Agent | The new core test passes; the CI run is green. |
+| 3 | S8 (e) again on Windows, from the new installer: **Save slowly**, **Crash shell** during the writes. Repeat 5 times. | Agent (scripted driver) or owner | Folder equals the newest backup 5 of 5 times; no core left. |
+| 4 | S1 cold start: reboot, then start the app from the Start menu. | Owner | Header "usable after N ms" recorded; no console window. |
+| 5 | S1 on a PC without Python, Node and Rust. Windows Sandbox (Windows 11 Pro) is enough: copy the installer in, install, start. | Owner | Installs and starts; no console window; record whether SmartScreen or Smart App Control blocked it. |
+| 6 | S9: the Pro alone, then the 2020 alone, then both: **Device query ×20**. | Owner (plug the pads in), agent can read the result | ok 20, bad 0 per pad; a valid firmware version. |
