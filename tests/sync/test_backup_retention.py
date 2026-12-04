@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 
 import pytest
-from link_support import LINK_IDS, LINK_MAKERS, MakeLink
+from link_support import LINK_IDS, LINK_MAKERS, MakeLink, make_symlink
 
 from dpconfig.adapters import backup_retention, scan_md5
 from dpconfig.adapters.backup_retention import MIN_KEPT_PER_MODEL, plan_prune, prune_backups
@@ -188,6 +188,56 @@ def test_prune_ignores_in_use_paths_outside_the_folder(tmp_path: Path) -> None:
     _make(root, *models)
     _make(tmp_path / 'drive', models[0])
     assert prune_backups(str(root), [str(tmp_path / 'drive' / models[0]), str(root)], keep=5) == tuple(models[:2])
+
+
+def test_prune_matches_an_in_use_path_through_a_link_to_the_folder(tmp_path: Path) -> None:
+    """Another spelling of the open target (here a symlink to ``profile_backups``) still keeps it."""
+    root = tmp_path / 'profile_backups'
+    models = [_pro(day) for day in range(1, 8)]
+    _make(root, *models)
+    make_symlink(tmp_path / 'other_spelling', root)
+    in_use = [str(root / models[-1]), str(tmp_path / 'other_spelling' / models[0] / 'profile_A')]
+    assert prune_backups(str(root), in_use, keep=5) == (models[1],)
+
+
+def test_prune_matches_an_in_use_path_spelled_in_another_case(tmp_path: Path) -> None:
+    root = tmp_path / 'profile_backups'
+    models = [_pro(day) for day in range(1, 8)]
+    _make(root, *models)
+    other_case = tmp_path / 'PROFILE_BACKUPS' / models[0].upper()
+    if not other_case.exists():
+        pytest.skip('this file system tells names apart by case')
+    assert prune_backups(str(root), [str(root / models[-1]), str(other_case)], keep=5) == (models[1],)
+
+
+def test_prune_checks_the_ancestors_of_an_in_use_path_that_is_gone(tmp_path: Path) -> None:
+    """An ejected drive is gone; a gone path inside a backup still keeps that backup."""
+    root = tmp_path / 'profile_backups'
+    models = [_pro(day) for day in range(1, 8)]
+    _make(root, *models)
+    in_use = [str(tmp_path / 'ejected_drive'), str(root / models[0] / 'gone' / 'deeper')]
+    assert prune_backups(str(root), in_use, keep=5) == (models[1],)
+
+
+def test_prune_deletes_nothing_when_an_in_use_path_cannot_be_checked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    root = tmp_path / 'profile_backups'
+    models = [_pro(day) for day in range(1, 8)]
+    _make(root, *models)
+    blocked = tmp_path / 'blocked'
+    real_stat = Path.stat
+
+    def stat(self: Path, *, follow_symlinks: bool = True) -> os.stat_result:
+        if self == blocked:
+            raise PermissionError('denied')
+        return real_stat(self, follow_symlinks=follow_symlinks)
+
+    monkeypatch.setattr(Path, 'stat', stat)
+    with caplog.at_level('INFO'):
+        assert prune_backups(str(root), [str(blocked)], keep=5) == ()
+    assert {path.name for path in root.iterdir()} == set(models)
+    assert 'nothing pruned' in caplog.text
 
 
 def test_prune_keeps_what_scan_md5_reads(tmp_path: Path) -> None:

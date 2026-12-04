@@ -89,26 +89,52 @@ def _real_folders(root: Path) -> dict[str, float]:
         }
 
 
-def _top_level_name(root: Path, path: str) -> str | None:
-    """The name of the entry of ``root`` that holds ``path`` (links followed), None when ``path`` is outside it."""
+def _identity(path: Path) -> tuple[int, int]:
+    """The folder's ``(st_dev, st_ino)``, links followed; no spelling of the path matters."""
+    st = path.stat()
+    return st.st_dev, st.st_ino
+
+
+def _used_names(root: Path, names: Iterable[str], in_use: Iterable[str]) -> set[str] | None:
+    """The folders of ``root`` that hold an ``in_use`` path, matched by identity; None when one cannot be checked.
+
+    A path, or its nearest ancestor that exists, is compared with every folder of
+    ``root``, so case, firmlinks and links in its spelling do not hide a match. A
+    path that is gone (an ejected drive) only has its ancestors checked; any other
+    error gives None, and then nothing is pruned.
+    """
     try:
-        relative = Path(os.path.realpath(path)).relative_to(os.path.realpath(root))
-    except (OSError, ValueError):
+        folders = {_identity(root / name): name for name in names}
+        used: set[str] = set()
+        for path in filter(None, in_use):
+            for candidate in (Path(path), *Path(path).parents):
+                try:
+                    name = folders.get(_identity(candidate))
+                except FileNotFoundError:
+                    continue
+                if name is not None:
+                    used.add(name)
+                    break
+    except OSError as e:
+        console.info('prune_backups: cannot check what is in use, nothing pruned: %s', e)
         return None
-    return relative.parts[0] if relative.parts else None
+    return used
 
 
 def prune_backups(backup_root: str, in_use: Iterable[str], keep: int) -> tuple[str, ...]:
     """Delete the backups ``plan_prune`` names under ``backup_root``; the names deleted.
 
     ``in_use`` are paths (the new backup, the Save's target); a backup folder that
-    holds one is kept. A model backup is deleted only after all its device copies
+    holds one is kept, matched by file identity, and when one cannot be checked
+    nothing is deleted. A model backup is deleted only after all its device copies
     are. A failed delete is logged and skips the rest of that backup; the next Save
     tries again. Raises OSError only when ``backup_root`` cannot be listed.
     """
     root = Path(backup_root)
     folders = _real_folders(root)
-    used = {name for name in (_top_level_name(root, path) for path in in_use if path) if name}
+    used = _used_names(root, folders, in_use)
+    if used is None:
+        return ()
     deleted: list[str] = []
     failed: set[str] = set()
     for name in plan_prune(folders, keep, used, folders):
