@@ -89,17 +89,18 @@ The 2020's firmware 0.19.8 is below the app's window (`fw_window.FW_WINDOWS`, 3.
 
 | Case | Pro | 2020 |
 |---|---|---|
-| `sudo`, exclusive open | 20/20 PASS | not run yet |
-| `sudo`, non-exclusive open | 20/20 PASS | not run yet |
+| `sudo`, exclusive open | 20/20 PASS, twice | 20/20 PASS |
+| `sudo`, non-exclusive open | 20/20 PASS, twice | 20/20 PASS |
 | Normal user, exclusive open (control) | 0/20, `OSError: open failed` | 0/20, `OSError: open failed` |
 | Normal user, non-exclusive open, no Input Monitoring decision yet (the app was never listed, and again after `tccutil reset ListenEvent com.t3tools.t3code`) | 20/20 PASS, twice | 20/20 PASS |
 | Normal user, non-exclusive open, Input Monitoring on | 20/20 PASS | 20/20 PASS |
 | Normal user, non-exclusive open, Input Monitoring off (switched off in System Settings) | 0/20, `OSError: open failed` | 0/20, `OSError: open failed` |
-| Ad-hoc signed `.app`, before and after a rebuild | not run | not run |
+| Ad-hoc signed `.app`, before and after a rebuild | not run yet | not run yet |
 
 Findings:
 
 - The upstream report (duckyPad-Pro issue #35) does not reproduce: the info query works on macOS 26 as root, with either open mode.
+- macOS showed no permission dialog when the probe opened a pad with no decision recorded.
 - A normal user can talk to both pads with the non-exclusive open. The exclusive open always fails without root.
 - The Input Monitoring permission decides it. With no decision recorded for the app, the open works. When the user has switched the app off, every open fails with the same `OSError: open failed` as the exclusive open, so the app cannot tell the two causes apart from the error alone. The new app needs the non-exclusive open plus a hint that names Input Monitoring when the open fails.
 
@@ -117,6 +118,17 @@ Case 2, `sudo`, non-exclusive open (Pro only plugged in):
 ```
 platform darwin, hidapi 0.15.0, tries 20
 sudo, non-exclusive open  Pro (iface 0, usage 1/58)           20/20  PASS  fw 3.3.5
+```
+
+Cases 1 and 2 again, both pads, run by the owner in their own terminal app:
+
+```
+platform darwin, hidapi 0.15.0, tries 20
+sudo, exclusive open  Pro (iface 0, usage 1/58)           20/20  PASS  fw 3.3.5
+sudo, exclusive open  2020 (iface 0, usage 1/58)          20/20  PASS  fw 0.19.8
+platform darwin, hidapi 0.15.0, tries 20
+sudo, non-exclusive open  Pro (iface 0, usage 1/58)           20/20  PASS  fw 3.3.5
+sudo, non-exclusive open  2020 (iface 0, usage 1/58)          20/20  PASS  fw 0.19.8
 ```
 
 Control, normal user, both modes, before any Input Monitoring decision (Pro only, 5 tries):
