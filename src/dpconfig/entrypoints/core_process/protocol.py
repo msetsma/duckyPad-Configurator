@@ -6,21 +6,33 @@ classes (``dp_key``, ``dp_profile``) never cross it. The TypeScript types of the
 new UI are generated from them. The rules a client must keep are in
 docs/f2-new-ui/core-protocol.md.
 
+Incoming lines are parsed with ``json.loads`` and then validated in Python mode
+(``parse_client_message``): pydantic's JSON parser rejects a lone-surrogate
+escape (``\\udcxx``), which a path that is not UTF-8 needs. Strict Python mode
+takes no ``StrEnum`` value from a string and no tuple from a JSON array, so a
+record the UI sends uses ``Literal`` and ``list`` fields instead
+(``tests/core_process/test_protocol.py`` checks this).
+
 ``PROTOCOL`` changes whenever a message changes in a way an older peer cannot read.
 """
 
+import json
 from enum import StrEnum
-from typing import Annotated, ClassVar, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 
 __all__ = [
+    'NO_ANSWER',
     'PROTOCOL',
+    'Answer',
+    'AnswerValue',
     'ClientMessage',
     'Command',
     'CommandKind',
     'CommandMessage',
+    'Connect',
     'ConnectionKind',
     'CoreMessage',
     'DeviceModel',
@@ -30,9 +42,15 @@ __all__ = [
     'GetState',
     'Hello',
     'HelloReply',
+    'OpenFolder',
+    'Progress',
+    'Question',
+    'QuestionKind',
     'Record',
     'Reply',
+    'Save',
     'State',
+    'Status',
     'parse_client_message',
 ]
 
@@ -66,7 +84,38 @@ class GetState(Record):
     name: Literal['get_state'] = 'get_state'
 
 
-Command = Annotated[GetState, Field(discriminator='name')]
+class OpenFolder(Record):
+    """Load a local profile folder as the target, as Connect's "not found" path does after its OK.
+
+    ``path`` None asks the UI for a folder (an ``askdirectory`` question). It may hold
+    lone surrogates (a non-UTF-8 name on Linux, sent back as the core sent it).
+    The unsaved-changes question comes first; a load that fails or is cancelled
+    keeps the previous target (``connect_flow.open_folder``).
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.OPERATION
+    name: Literal['open_folder'] = 'open_folder'
+    path: str | None = None
+
+
+class Connect(Record):
+    """Scan for a duckyPad and load its profiles (``connect_flow.connect_button_click``)."""
+
+    kind: ClassVar[CommandKind] = CommandKind.OPERATION
+    name: Literal['connect'] = 'connect'
+
+
+class Save(Record):
+    """Write a backup of the model, then make the target equal to it (``save_flow.save_click``).
+
+    Waits for a running stdlib fetch first, as Tk's Save does.
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.OPERATION
+    name: Literal['save'] = 'save'
+
+
+Command = Annotated[GetState | OpenFolder | Connect | Save, Field(discriminator='name')]
 
 
 class Hello(Record):
@@ -84,7 +133,21 @@ class CommandMessage(Record):
     command: Command
 
 
-ClientMessage = Annotated[Hello | CommandMessage, Field(discriminator='type')]
+AnswerValue = bool | int | str | None
+
+
+class Answer(Record):
+    """The UI's answer to ``Question`` ``id``: see ``QuestionKind`` for the value each kind takes.
+
+    An answer to a question that is not open is ignored; a value of the wrong type counts as No.
+    """
+
+    type: Literal['answer'] = 'answer'
+    id: int
+    value: AnswerValue
+
+
+ClientMessage = Annotated[Hello | CommandMessage | Answer, Field(discriminator='type')]
 
 
 class DeviceModel(StrEnum):
@@ -129,6 +192,67 @@ class State(Record):
     profile_names: tuple[str, ...]
 
 
+class QuestionKind(StrEnum):
+    """A dialog a flow opens, and the ``Answer.value`` it takes (``NO_ANSWER`` is the value when no UI answers).
+
+    ``askyesno``, ``askokcancel``, ``askyesno_warning`` (No is the default button): a bool.
+    ``showinfo``, ``showerror``, ``showwarning``: null, once the user closed the message.
+    ``askdirectory``, ``askopenfilename``: a path, '' for Cancel.
+    ``pick_device``: the index of the chosen row of ``choices``, -1 for Cancel.
+    """
+
+    ASKYESNO = 'askyesno'
+    ASKOKCANCEL = 'askokcancel'
+    ASKYESNO_WARNING = 'askyesno_warning'
+    SHOWINFO = 'showinfo'
+    SHOWERROR = 'showerror'
+    SHOWWARNING = 'showwarning'
+    ASKDIRECTORY = 'askdirectory'
+    ASKOPENFILENAME = 'askopenfilename'
+    PICK_DEVICE = 'pick_device'
+
+
+NO_ANSWER: dict[QuestionKind, AnswerValue] = {
+    QuestionKind.ASKYESNO: False,
+    QuestionKind.ASKOKCANCEL: False,
+    QuestionKind.ASKYESNO_WARNING: False,
+    QuestionKind.SHOWINFO: None,
+    QuestionKind.SHOWERROR: None,
+    QuestionKind.SHOWWARNING: None,
+    QuestionKind.ASKDIRECTORY: '',
+    QuestionKind.ASKOPENFILENAME: '',
+    QuestionKind.PICK_DEVICE: -1,
+}
+
+
+class Question(Record):
+    """A dialog of the running command. The command waits until the UI sends its ``Answer`` with this ``id``.
+
+    Questions come one at a time. ``choices`` holds the rows of ``pick_device``, else it is empty.
+    """
+
+    type: Literal['question'] = 'question'
+    id: int
+    kind: QuestionKind
+    title: str | None
+    message: str | None
+    choices: tuple[str, ...] = ()
+
+
+class Status(Record):
+    """The status line's new text (Tk: the line under Connect)."""
+
+    type: Literal['status'] = 'status'
+    text: str
+
+
+class Progress(Record):
+    """A progress line of a long device or file step: the 2020's SD dump, the sync, the wait for the Pro's drive."""
+
+    type: Literal['progress'] = 'progress'
+    text: str
+
+
 class ErrorCode(StrEnum):
     """``refused``: another operation runs. ``no_hello``: no accepted ``Hello`` yet.
     ``bad_message``: the line is not a valid message. ``internal``: a bug in the core; the core keeps running.
@@ -161,11 +285,19 @@ class ErrorMessage(Record):
     error: ErrorInfo
 
 
-CoreMessage = Annotated[HelloReply | State | Reply | ErrorMessage, Field(discriminator='type')]
+CoreMessage = Annotated[
+    HelloReply | State | Reply | ErrorMessage | Question | Status | Progress, Field(discriminator='type')
+]
 
-_CLIENT = TypeAdapter[Hello | CommandMessage](ClientMessage)
+_CLIENT = TypeAdapter[Hello | CommandMessage | Answer](ClientMessage)
 
 
-def parse_client_message(line: str | bytes) -> Hello | CommandMessage:
-    """One line from the UI as its record; raises ``pydantic.ValidationError`` when it is none."""
-    return _CLIENT.validate_json(line)
+def parse_client_message(line: str | bytes) -> Hello | CommandMessage | Answer:
+    """One line from the UI as its record.
+
+    Raises ``ValueError`` when it is none: ``pydantic.ValidationError`` (a subclass), or the
+    ``json.JSONDecodeError`` or ``UnicodeDecodeError`` of a line that is not JSON in UTF-8;
+    ``RecursionError`` for a line nested too deep.
+    """
+    raw: Any = json.loads(line)
+    return _CLIENT.validate_python(raw)

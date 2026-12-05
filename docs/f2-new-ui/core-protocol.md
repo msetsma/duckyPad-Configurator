@@ -6,10 +6,10 @@ Run from source: `cd src`, then `uv run python duckypad_core.py` (the entry file
 
 ## Transport
 
-- One JSON object per line, UTF-8, each way. `type` tells the messages apart. The core writes ASCII only: `json.dumps` with `ensure_ascii` escapes every other character, a lone surrogate included, so a path Python decoded with `surrogateescape` (a file name that is not UTF-8 on Linux) goes out as `\udcxx`. This works one way only: the core parses incoming lines with pydantic, which rejects a lone-surrogate escape as invalid JSON, so a command that sends such a path back gets `bad_message`. No command takes a path yet; the first one that does must parse with `json.loads` and then validate, or the path stays unusable.
+- One JSON object per line, UTF-8, each way. `type` tells the messages apart. The core writes ASCII only: `json.dumps` with `ensure_ascii` escapes every other character, a lone surrogate included, so a path Python decoded with `surrogateescape` (a file name that is not UTF-8 on Linux) goes out as `\udcxx`. A client sends such a path back as it got it (a JS string keeps the lone surrogate, and `JSON.stringify` writes it as `\udcxx`). The core parses each incoming line with `json.loads`, which takes the escape, and then validates it with pydantic in strict Python mode (`protocol.parse_client_message`): pydantic's own JSON parser rejects a lone surrogate. Strict Python mode takes no enum value from a string and no tuple from an array, so the records a client sends use `Literal` and `list` fields only (`tests/core_process/test_bridge.py` checks it).
 - stdout carries protocol lines only. At start the core keeps a duplicate of fd 1 for the protocol and points fd 1 at stderr, so `print`, `console_log`, `os.write(1, ...)` and C libraries all write to stderr (spike check S10). The shell sends stderr to a log file.
-- End of file on stdin means the UI is gone. The core finishes the command it runs and the ones it already accepted, then exits with code 0. A Save in its writes completes (rule 4). The shell never kills the core, and it uses no Windows job object with kill-on-close for it (that would break rule 4).
-- A failed write to stdout marks the UI gone. The core drops later messages and keeps running its commands until end of file.
+- End of file on stdin means the UI is gone. The core answers the open question No, finishes the command it runs and the ones it already accepted (every later question is No at once), then exits with code 0. A Save in its writes completes (rule 4). The shell never kills the core, and it uses no Windows job object with kill-on-close for it (that would break rule 4).
+- A failed write to stdout marks the UI gone. The core answers the open question No, drops later messages, answers every later question No and keeps running its commands until end of file.
 
 ## TypeScript types
 
@@ -26,10 +26,14 @@ Run from source: `cd src`, then `uv run python duckypad_core.py` (the entry file
 |---|---|---|---|
 | UI to core | `hello` | `Hello` | First message: the protocol the UI speaks. |
 | UI to core | `cmd` | `CommandMessage` | A command (`command.name` tells which) with an `id` the reply carries. |
+| UI to core | `answer` | `Answer` | The answer to question `id`. |
 | core to UI | `hello` | `HelloReply` | `accepted` is False when the protocols differ. Then the core refuses every command with `no_hello`. The last `hello` decides: a refused one also detaches a UI that an earlier one attached. |
 | core to UI | `state` | `State` | Everything the UI shows. `version` grows by one with each state; drop a state whose version is lower than one already shown. |
 | core to UI | `reply` | `Reply` | The end of command `id`: `ok`, or an `error` with a `code`. |
 | core to UI | `error` | `ErrorMessage` | A line the core could not tie to a command id. |
+| core to UI | `question` | `Question` | A dialog of the running command, which waits for its `answer`. |
+| core to UI | `status` | `Status` | The status line's new text (Tk: the line under Connect), such as `Compiling...` or `Done!`. |
+| core to UI | `progress` | `Progress` | A progress line of a long step: the 2020's SD dump or the sync. |
 
 ## Rules for a client
 
@@ -38,6 +42,7 @@ Run from source: `cd src`, then `uv run python duckypad_core.py` (the entry file
 3. **Wait for each reply.** Send the next edit or operation only after the reply to the last one. The core refuses an edit or an operation that arrives while an operation runs (`refused`); it never queues one. A client that pipelines commands (Open folder, then an edit at once) gets refusals.
 4. **The state comes before the reply.** When a reply arrives, the state it caused has already arrived.
 5. **Queries never wait.** A query (`get_state`) is answered at once, also during an operation. It reads the last state sent, never the model while a flow changes it.
+6. **Answer every question.** The command waits until its answer comes; there is no timeout. Questions come one at a time. A page that reloads sends `hello` again, and that answers the open question No: the new page never sees it, and the next question goes to the new page.
 
 ## Command kinds
 
@@ -46,6 +51,31 @@ Each command record has a `kind` (`protocol.CommandKind`):
 - `query`: answered at once on the reading thread.
 - `edit`: runs on the flow thread in order. Refused while an operation runs.
 - `operation` (Connect, Save, Import, Export): runs on the flow thread, one at a time. Accepting one sends a state with `operation` set. While it runs, every edit and operation is refused.
+
+## Commands
+
+| `name` | Kind | Fields | What it does |
+|---|---|---|---|
+| `get_state` | query | | Sends the current `State` again. |
+| `open_folder` | operation | `path`: a folder, or null to ask (`askdirectory`) | Loads a local profile folder as the target (`connect_flow.open_folder`): Connect's "not found" path after its OK, without the scan. Asks about unsaved changes first; a load that fails or is cancelled keeps the previous target. |
+| `connect` | operation | | Scans for a duckyPad and loads its profiles (`connect_flow.connect_button_click`), the device picker and the firmware gate included. |
+| `save` | operation | | Waits for a running stdlib fetch (status `Fetching standard library...`), then Saves (`save_flow.save_click`). |
+
+## Questions
+
+Each dialog a flow opens is a `question`, in the order the Tk GUI shows them, with Tk's titles and texts. `kind` says which dialog and which `value` its `answer` takes:
+
+| `kind` | Tk dialog | `value` | No answer |
+|---|---|---|---|
+| `askyesno` | Yes/No | `true` for Yes | `false` |
+| `askokcancel` | OK/Cancel | `true` for OK | `false` |
+| `askyesno_warning` | Yes/No with the warning icon; No is the default button | `true` for Yes | `false` |
+| `showinfo`, `showerror`, `showwarning` | a message | `null` once it was closed | `null` |
+| `askdirectory` | folder picker | the path, `""` for Cancel | `""` |
+| `askopenfilename` | file picker | the path, `""` for Cancel | `""` |
+| `pick_device` | the device picker; `choices` holds its rows | the row's index, `-1` for Cancel | `-1` |
+
+An answer of the wrong type counts as no answer; an answer to a question that is not open is ignored. No answer means No or Cancel: that is the safe side of every data-loss question (deleting profiles, dropping keys, replacing unsaved edits).
 
 ## Errors
 
@@ -58,4 +88,6 @@ Each command record has a `kind` (`protocol.CommandKind`):
 
 ## Threads in the core
 
-The main thread reads stdin, answers `hello`, queries and refusals, and queues edits and operations. One flow thread runs them in order, so every read and write of the model (the `Session` and the `AppState` UI fields) happens on that thread. The one exception is `AppState.operation`: the main thread sets it when it accepts an operation and the flow thread clears it at the end, both under one lock. The blocking device and file calls keep using the `AppState.jobs` worker, as in Tk.
+The main thread reads stdin, answers `hello`, queries and refusals, hands each `answer` to the waiting question, and queues edits and operations. One flow thread runs them in order, so every read and write of the model (the `Session` and the `AppState` UI fields) happens on that thread; a question blocks it until its answer. The one exception is `AppState.operation`: the main thread sets it when it accepts an operation and the flow thread clears it at the end, both under one lock. The blocking device and file calls keep using the `AppState.jobs` worker, as in Tk.
+
+At start the core loads the cached stdlib and starts its fetch, as Tk does. While the flow thread waits for a command, it applies the finished background calls every half second (Tk: `repeat_func`); Save waits for a running fetch before its compile.

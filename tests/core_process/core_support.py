@@ -1,13 +1,15 @@
 """A fake UI peer for the core process: drives a ``Core`` in this process through its message lines.
 
 ``Peer`` runs ``Core.serve`` on a thread that reads the lines the test sends;
-``close`` is end of file on stdin. Every line the core writes is checked
-against ``protocol.CoreMessage`` and kept as a dict.
+``close`` is end of file on stdin and ``break_stdout`` makes every later write
+fail, as a dead UI's pipe does. Every line the core writes is checked against
+``protocol.CoreMessage`` and kept as a dict.
 """
 
 import json
 import queue
 import threading
+from collections.abc import Callable
 from typing import Any, ClassVar, Literal
 
 from pydantic import TypeAdapter
@@ -18,7 +20,9 @@ from dpconfig.entrypoints.core_process.transport import LineWriter
 from dpconfig.service_layer.app_state import AppState
 
 
-__all__ = ['CORE_MESSAGE', 'TIMEOUT_S', 'Block', 'Edit', 'Fail', 'Peer', 'Slow']
+__all__ = ['CORE_MESSAGE', 'TIMEOUT_S', 'Block', 'BuildCore', 'Edit', 'Fail', 'Peer', 'Slow']
+
+BuildCore = Callable[[LineWriter, AppState], Core]
 
 TIMEOUT_S = 10
 CORE_MESSAGE: TypeAdapter[Any] = TypeAdapter(CoreMessage)
@@ -58,8 +62,11 @@ class _Sink:
 
     def __init__(self, lines: 'queue.SimpleQueue[dict[str, Any]]') -> None:
         self._lines = lines
+        self.broken = False
 
     def write(self, data: bytes) -> int:
+        if self.broken:
+            raise BrokenPipeError
         for line in data.splitlines():
             CORE_MESSAGE.validate_json(line)
             self._lines.put(json.loads(line))
@@ -72,16 +79,26 @@ class _Sink:
 class Peer:
     """The test's side of the pipes: ``send`` a line, ``recv`` the core's next message, ``close`` stdin."""
 
-    def __init__(self, handlers: dict[type[Record], Handler] | None = None, app: AppState | None = None) -> None:
+    def __init__(
+        self,
+        handlers: dict[type[Record], Handler] | None = None,
+        app: AppState | None = None,
+        build: BuildCore | None = None,
+    ) -> None:
+        """``build`` makes the core from the writer and the state; by default a ``Core`` over ``handlers``."""
         self.out: queue.SimpleQueue[dict[str, Any]] = queue.SimpleQueue()
         self._lines: queue.SimpleQueue[bytes | None] = queue.SimpleQueue()
         self.release = threading.Event()
         self._closed = False
         self.edits: list[tuple[int, str]] = []
+        self._sink = _Sink(self.out)
         default: dict[type[Record], Handler] = {Slow: self._slow, Block: self._slow, Edit: self._edit, Fail: _fail}
-        self.core = Core(
-            LineWriter(_Sink(self.out)), app or new_app_state(), handlers=default if handlers is None else handlers
-        )
+        chosen = default if handlers is None else handlers
+
+        def plain(writer: LineWriter, state: AppState) -> Core:
+            return Core(writer, state, handlers=chosen)
+
+        self.core = (build or plain)(LineWriter(self._sink), app or new_app_state())
         self._thread = threading.Thread(target=self.core.serve, args=(iter(self._lines.get, None),), daemon=True)
         self._thread.start()
 
@@ -102,6 +119,13 @@ class Peer:
         assert self.recv()['accepted'] is True
         assert self.recv()['type'] == 'state'
 
+    def answer(self, qid: int, value: object) -> None:
+        self.send({'type': 'answer', 'id': qid, 'value': value})
+
+    def break_stdout(self) -> None:
+        """From now on every write to the protocol stream fails, as when the UI died."""
+        self._sink.broken = True
+
     def submit(self, cid: int, command: Record) -> None:
         """Send a command that only tests define (the wire union holds the app's commands only)."""
         self.core.submit(cid, command)
@@ -117,6 +141,12 @@ class Peer:
             got.append(message)
             if message['type'] == 'reply' and message['id'] == cid:
                 return got
+
+    def recv_until_type(self, kind: str) -> dict[str, Any]:
+        """The next message of ``type`` ``kind``; the ones before it are dropped."""
+        while (message := self.recv())['type'] != kind:
+            pass
+        return message
 
     def close(self) -> None:
         """End of file on stdin (once); waits until ``serve`` returned."""
