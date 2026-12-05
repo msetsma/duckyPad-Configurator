@@ -6,7 +6,7 @@ Run from source: `cd src`, then `uv run python duckypad_core.py` (the entry file
 
 ## Transport
 
-- One JSON object per line, UTF-8, each way. `type` tells the messages apart. The core writes ASCII only: `json.dumps` with `ensure_ascii` escapes every other character, a lone surrogate included, so a path Python decoded with `surrogateescape` (a file name that is not UTF-8 on Linux) goes out as `\udcxx`. A client sends such a path back as it got it (a JS string keeps the lone surrogate, and `JSON.stringify` writes it as `\udcxx`). The core parses each incoming line with `json.loads`, which takes the escape, and then validates it with pydantic in strict Python mode (`protocol.parse_client_message`): pydantic's own JSON parser rejects a lone surrogate. Strict Python mode takes no enum value from a string and no tuple from an array, so the records a client sends use `Literal` and `list` fields only (`tests/core_process/test_bridge.py` checks it).
+- One JSON object per line, UTF-8, each way. `type` tells the messages apart. The core writes ASCII only: `json.dumps` with `ensure_ascii` escapes every other character, a lone surrogate included, so a path Python decoded with `surrogateescape` (a file name that is not UTF-8 on Linux) goes out as `\udcxx`. A client sends such a path back as it got it (a JS string keeps the lone surrogate, and `JSON.stringify` writes it as `\udcxx`). The core decodes each incoming line as strict UTF-8 and parses it with `json.loads`, which takes the escape, and then validates it with pydantic in strict Python mode (`protocol.parse_client_message`): pydantic's own JSON parser rejects a lone surrogate. Strict Python mode takes no enum value from a string and no tuple from an array, so the records a client sends use `Literal` and `list` fields only (`tests/core_process/test_bridge.py` checks it).
 - stdout carries protocol lines only. At start the core keeps a duplicate of fd 1 for the protocol and points fd 1 at stderr, so `print`, `console_log`, `os.write(1, ...)` and C libraries all write to stderr (spike check S10). The shell sends stderr to a log file.
 - End of file on stdin means the UI is gone. The core answers the open question No, finishes the command it runs and the ones it already accepted (every later question is No at once), then exits with code 0. A Save in its writes completes (rule 4). The shell never kills the core, and it uses no Windows job object with kill-on-close for it (that would break rule 4).
 - A failed write to stdout marks the UI gone. The core answers the open question No, drops later messages, answers every later question No and keeps running its commands until end of file.
@@ -42,7 +42,7 @@ Run from source: `cd src`, then `uv run python duckypad_core.py` (the entry file
 3. **Wait for each reply.** Send the next edit or operation only after the reply to the last one. The core refuses an edit or an operation that arrives while an operation runs (`refused`); it never queues one. A client that pipelines commands (Open folder, then an edit at once) gets refusals.
 4. **The state comes before the reply.** When a reply arrives, the state it caused has already arrived.
 5. **Queries never wait.** A query (`get_state`) is answered at once, also during an operation. It reads the last state sent, never the model while a flow changes it.
-6. **Answer every question.** The command waits until its answer comes; there is no timeout. Questions come one at a time. A page that reloads sends `hello` again, and that answers the open question No: the new page never sees it, and the next question goes to the new page.
+6. **Answer every question.** The command waits until its answer comes; there is no timeout. Questions come one at a time. A page that reloads sends `hello` again, and that answers the open question No: the new page never sees it (a question being written when the `hello` arrives goes out before the `HelloReply`), and the next question goes to the new page after its `HelloReply` and state.
 
 ## Command kinds
 
@@ -59,7 +59,7 @@ Each command record has a `kind` (`protocol.CommandKind`):
 | `get_state` | query | | Sends the current `State` again. |
 | `open_folder` | operation | `path`: a folder, or null to ask (`askdirectory`) | Loads a local profile folder as the target (`connect_flow.open_folder`): Connect's "not found" path after its OK, without the scan. Asks about unsaved changes first; a load that fails or is cancelled keeps the previous target. |
 | `connect` | operation | | Scans for a duckyPad and loads its profiles (`connect_flow.connect_button_click`), the device picker and the firmware gate included. |
-| `save` | operation | | Waits for a running stdlib fetch (status `Fetching standard library...`), then Saves (`save_flow.save_click`). |
+| `save` | operation | | Waits for a running stdlib fetch (status `Fetching standard library...`), then Saves (`save_flow.save_click`). With nothing loaded yet (Tk keeps its Save button off then) it shows one `showerror` and writes nothing. |
 
 ## Questions
 
@@ -83,7 +83,7 @@ An answer of the wrong type counts as no answer; an answer to a question that is
 |---|---|
 | `no_hello` | No accepted `hello` yet, or the last `hello` was refused. |
 | `refused` | An operation runs; the message names it. |
-| `bad_message` | The line is not a valid message. With a readable integer `id`, the error comes as that command's `reply`, else as an `error` message. |
+| `bad_message` | The line is not a valid message. A `cmd` with a readable integer `id` gets it as that command's `reply`; every other line gets an `error` message. A malformed `answer` with a readable integer `id` also counts as no answer to that question (No), so it never stays open. |
 | `internal` | A bug in a command, or a state that could not be built after it (then the last state goes out again with `operation` cleared). The core logs it to stderr and keeps running; the gate never stays shut. |
 
 ## Threads in the core

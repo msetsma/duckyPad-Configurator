@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from core_process.core_support import TIMEOUT_S, Peer
 from dpconfig.entrypoints.core_process import protocol
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, Questions
+from dpconfig.entrypoints.core_process.core import Core, new_app_state
 from dpconfig.entrypoints.core_process.protocol import NO_ANSWER, OpenFolder, QuestionKind
 from dpconfig.entrypoints.core_process.transport import LineWriter
 
@@ -151,7 +152,7 @@ def test_a_ui_that_is_gone_answers_the_open_question_no(make_peer: Callable[...,
             peer.close()
         case 'failed_write':
             peer.break_stdout()
-            peer.core.questions.ask(QuestionKind.SHOWINFO, 'the next write fails')
+            assert _Asker(lambda: peer.core.questions.ask(QuestionKind.SHOWINFO, 'fails')).get() is None
         case 'new_hello':
             peer.send({'type': 'hello', 'protocol': protocol.PROTOCOL})
         case 'refused_hello':
@@ -163,10 +164,10 @@ def test_after_a_failed_write_every_question_is_no_at_once(make_peer: Callable[.
     peer = make_peer()
     dialogs = _attached(peer)
     peer.break_stdout()
-    assert dialogs.askyesno('T', 'M') is False
-    assert dialogs.askyesno('T', 'M') is False
+    assert _Asker(lambda: dialogs.askyesno('T', 'M')).get() is False
+    assert _Asker(lambda: dialogs.askyesno('T', 'M')).get() is False
     peer.send({'type': 'hello', 'protocol': protocol.PROTOCOL})  # a hello cannot revive a dead stdout
-    assert dialogs.askokcancel('T', 'M') is False
+    assert _Asker(lambda: dialogs.askokcancel('T', 'M')).get() is False
 
 
 def test_a_new_page_gets_the_next_question(make_peer: Callable[..., Peer]) -> None:
@@ -231,6 +232,8 @@ def test_an_answer_with_lone_surrogates_is_a_path() -> None:
         b'{"type":"answer","id":1.0,"value":true}',
         b'{"type":"hello","protocol":"1"}',
         b'\xff\xfe',
+        b'\xef\xbb\xbf{"type":"hello","protocol":1}',
+        '{"type":"hello","protocol":1}'.encode('utf-16'),
         b'not json',
     ],
 )
@@ -270,3 +273,37 @@ def test_records_the_ui_sends_have_no_enum_and_no_tuple_fields() -> None:
                 origin = typing.get_origin(leaf) or leaf
                 assert origin is not tuple, f'{record.__name__}.{name}'
                 assert not (isinstance(leaf, type) and issubclass(leaf, enum.Enum)), f'{record.__name__}.{name}'
+
+
+class _PausedWriter(LineWriter):
+    """Holds the flow thread inside the write of each ``Question`` until the test lets it go."""
+
+    def __init__(self, stream: io.BytesIO) -> None:
+        super().__init__(stream)
+        self.writing = threading.Event()
+        self.go = threading.Event()
+
+    def send(self, message: protocol.Record) -> None:
+        if isinstance(message, protocol.Question):
+            self.writing.set()
+            assert self.go.wait(TIMEOUT_S)
+        super().send(message)
+
+
+def test_a_hello_during_the_write_of_a_question_comes_after_it() -> None:
+    """The reviewer's race: a reload must never get a question already answered No, nor one before its HelloReply."""
+    sent = io.BytesIO()
+    writer = _PausedWriter(sent)
+    core = Core(writer, new_app_state(), handlers={})
+    core.handle_line(b'{"type":"hello","protocol":%d}' % protocol.PROTOCOL)
+    asker = _Asker(lambda: core.questions.ask(QuestionKind.ASKYESNO, 'old page'))
+    assert writer.writing.wait(TIMEOUT_S)
+    hello = threading.Thread(target=core.handle_line, args=(b'{"type":"hello","protocol":%d}' % protocol.PROTOCOL,))
+    hello.start()
+    hello.join(0.2)
+    assert hello.is_alive(), 'the hello did not wait for the question being written'
+    writer.go.set()
+    hello.join(TIMEOUT_S)
+    assert asker.get() is False
+    types = [json.loads(line)['type'] for line in sent.getvalue().splitlines()]
+    assert types == ['hello', 'state', 'question', 'hello', 'state']

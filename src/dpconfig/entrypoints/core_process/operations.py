@@ -39,7 +39,9 @@ from dpconfig.service_layer.ui_text import dp_info_str
 from dpconfig.service_layer.update_label import LabelColors, UpdateLabel
 
 
-__all__ = ['Adapters', 'CoreGrid', 'FwLabel', 'Operations', 'prepare_app_data']
+__all__ = ['NOTHING_LOADED_TEXT', 'Adapters', 'CoreGrid', 'FwLabel', 'Operations', 'prepare_app_data']
+
+NOTHING_LOADED_TEXT = 'Nothing to save yet: open a profile folder or connect a duckyPad first.'
 
 # The core sends no colours for the firmware label yet; the UI styles it.
 _NO_COLORS = LabelColors(fg='', bg='')
@@ -142,8 +144,14 @@ class Operations:
         connect_flow.connect_button_click(self._app.session, self._connect_ports())
 
     def save(self, command: Save) -> None:
-        """Tk's ``save_click``: wait for a running stdlib fetch, then Save."""
+        """Tk's ``save_click``: wait for a running stdlib fetch, then Save.
+
+        Tk's Save button is off until a load; here a Save with nothing loaded gets an error and writes nothing.
+        """
         del command
+        if not self._app.session.root_path:
+            self._dialogs.showerror('Error', NOTHING_LOADED_TEXT)
+            return
         ports = offload.offload_save(self._save_ports(), self._app.jobs)
         startup_checks.finish_stdlib_fetch(self._app, ports.status)
         save_flow.save_click(self._app.session, ports)

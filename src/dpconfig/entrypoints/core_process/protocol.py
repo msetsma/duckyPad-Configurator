@@ -11,7 +11,7 @@ Incoming lines are parsed with ``json.loads`` and then validated in Python mode
 escape (``\\udcxx``), which a path that is not UTF-8 needs. Strict Python mode
 takes no ``StrEnum`` value from a string and no tuple from a JSON array, so a
 record the UI sends uses ``Literal`` and ``list`` fields instead
-(``tests/core_process/test_protocol.py`` checks this).
+(``tests/core_process/test_bridge.py`` checks this).
 
 ``PROTOCOL`` changes whenever a message changes in a way an older peer cannot read.
 """
@@ -296,8 +296,9 @@ def parse_client_message(line: str | bytes) -> Hello | CommandMessage | Answer:
     """One line from the UI as its record.
 
     Raises ``ValueError`` when it is none: ``pydantic.ValidationError`` (a subclass), or the
-    ``json.JSONDecodeError`` or ``UnicodeDecodeError`` of a line that is not JSON in UTF-8;
+    ``json.JSONDecodeError`` or ``UnicodeDecodeError`` of a line that is not JSON in UTF-8
+    (decoded strictly first: ``json.loads`` of bytes would also take UTF-16 or a BOM);
     ``RecursionError`` for a line nested too deep.
     """
-    raw: Any = json.loads(line)
+    raw: Any = json.loads(line.decode('utf-8') if isinstance(line, bytes) else line)
     return _CLIENT.validate_python(raw)

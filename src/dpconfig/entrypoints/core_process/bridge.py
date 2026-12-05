@@ -15,8 +15,9 @@ later one at once. The core resets at end of file on stdin, at every ``hello``
 
 import itertools
 import threading
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from typing import cast
 
 from dpconfig.adapters.console_log import console
 from dpconfig.entrypoints.core_process.protocol import NO_ANSWER, AnswerValue, Progress, Question, QuestionKind, Status
@@ -38,9 +39,9 @@ class _Open:
     value: AnswerValue = None
 
 
-def _fits(question: _Open, value: AnswerValue) -> bool:
+def _fits(question: _Open, value: object) -> bool:
     """Whether ``value`` answers ``question``: a bool, null, a path, or a row of its choices (-1 for Cancel)."""
-    if question.kind in _BOOL:
+    if question.kind in _BOOL:  # value: object, as a malformed answer arrives as one that fits nothing
         return isinstance(value, bool)
     if question.kind in _SHOW:
         return value is None
@@ -54,17 +55,25 @@ class Questions:
 
     def __init__(self, writer: LineWriter) -> None:
         self._writer = writer
-        self._lock = threading.Lock()
+        # Held while a question is registered and written, and while a hello resets and replies, so a new page
+        # never gets a question that was answered No already, nor one before its HelloReply. Reentrant: a failed
+        # write in ``ask`` calls ``reset`` through the writer's ``when_gone`` hook on the same thread.
+        self._lock = threading.RLock()
         self._open: dict[int, _Open] = {}
         self._ids = itertools.count(1)
         self._attached = False
         writer.when_gone(lambda: self.reset(attached=False, reason='send failed'))
 
-    def reset(self, *, attached: bool, reason: str) -> None:
-        """Answer every open question No; from now on questions go to a UI only when ``attached``."""
+    def reset(self, *, attached: bool, reason: str, then: Callable[[], object] | None = None) -> None:
+        """Answer every open question No; from now on questions go to a UI only when ``attached``.
+
+        ``then`` runs before any new question can be written (a hello sends its replies there).
+        """
         with self._lock:
             self._attached = attached
             open_now, self._open = self._open, {}
+            if then is not None:
+                then()
         for question in open_now.values():
             question.value = NO_ANSWER[question.kind]
             question.event.set()
@@ -82,11 +91,11 @@ class Questions:
             qid = next(self._ids)
             question = _Open(kind, len(choices))
             self._open[qid] = question
-        self._writer.send(Question(id=qid, kind=kind, title=title, message=message, choices=tuple(choices)))
+            self._writer.send(Question(id=qid, kind=kind, title=title, message=message, choices=tuple(choices)))
         question.event.wait()  # a failed send has reset already, so this returns
         return question.value
 
-    def answer(self, qid: int, value: AnswerValue) -> None:
+    def answer(self, qid: int, value: object) -> None:
         """The UI's answer to question ``qid``; one that is not open is ignored, a value of the wrong type is No."""
         with self._lock:
             question = self._open.pop(qid, None)
@@ -94,7 +103,7 @@ class Questions:
             console.info('answer to question %d ignored: it is not open', qid)
             return
         if _fits(question, value):
-            question.value = value
+            question.value = cast(AnswerValue, value)
         else:
             console.info('answer %r does not fit question %d (%s): counted as No', value, qid, question.kind)
             question.value = NO_ANSWER[question.kind]

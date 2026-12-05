@@ -75,6 +75,7 @@ from dpconfig.service_layer.session import Session
 __all__ = ['IDLE_S', 'Core', 'Handler', 'build_core', 'main', 'new_app_state', 'serve_stdio', 'take_state']
 
 IDLE_S = 0.5
+_MALFORMED = object()
 
 Handler = Callable[[Any], object]
 logger = console  # the name ruff knows for a logger: a logged catch-all is not a blind one
@@ -199,22 +200,30 @@ class Core:
             raw = json.loads(line)
         except (ValueError, RecursionError):  # RecursionError: a line nested too deep, such as '[' * 100000
             raw = None
-        cid = raw.get('id') if isinstance(raw, dict) else None
-        if isinstance(cid, int) and not isinstance(cid, bool):
-            self._writer.send(Reply(id=cid, ok=False, error=info))
-        else:
-            self._writer.send(ErrorMessage(error=info))
+        kind = raw.get('type') if isinstance(raw, dict) else None
+        rid = raw.get('id') if isinstance(raw, dict) else None
+        has_id = isinstance(rid, int) and not isinstance(rid, bool)
+        if kind == 'cmd' and has_id:
+            self._writer.send(Reply(id=rid, ok=False, error=info))
+            return
+        self._writer.send(ErrorMessage(error=info))
+        if kind == 'answer' and has_id:
+            self.questions.answer(rid, _MALFORMED)  # fits no question: the open one counts as No, never stays open
 
     def _hello(self, hello: Hello) -> None:
         accepted = hello.protocol == PROTOCOL
         if not accepted:
             console.info('hello refused: the UI speaks protocol %s, the core %s', hello.protocol, PROTOCOL)
-        with self._lock:
-            self._attached = accepted  # the last hello decides: a refused one detaches the UI
-            self.questions.reset(attached=accepted, reason='hello')  # the open question was the old page's
+
+        def reply() -> None:
             self._writer.send(HelloReply(protocol=PROTOCOL, accepted=accepted, pid=os.getpid(), frozen=self._frozen))
             if accepted:
                 self._writer.send(self._state)
+
+        with self._lock:
+            self._attached = accepted  # the last hello decides: a refused one detaches the UI
+            # The open question was the old page's: No. The replies go out before the next question can.
+            self.questions.reset(attached=accepted, reason='hello', then=reply)
 
     def submit(self, cid: int, command: Record) -> None:
         """Gate command ``cid``: answer a query or a refusal now, queue an edit or an operation for the flow thread."""

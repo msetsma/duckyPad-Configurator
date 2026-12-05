@@ -15,6 +15,7 @@ so the core ends exactly as the direct run whose answers are No from there on.
 
 import itertools
 import threading
+import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -36,8 +37,17 @@ from dpconfig.domain.sync_plan import SyncPlan
 from dpconfig.entrypoints.common import device_wiring
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus, Questions
 from dpconfig.entrypoints.core_process.core import Core, new_app_state
-from dpconfig.entrypoints.core_process.operations import Adapters, CoreGrid, FwLabel, Operations
-from dpconfig.entrypoints.core_process.protocol import NO_ANSWER, PROTOCOL, CommandKind, QuestionKind, Record
+from dpconfig.entrypoints.core_process.operations import NOTHING_LOADED_TEXT, Adapters, CoreGrid, FwLabel, Operations
+from dpconfig.entrypoints.core_process.protocol import (
+    NO_ANSWER,
+    PROTOCOL,
+    CommandKind,
+    Connect,
+    OpenFolder,
+    QuestionKind,
+    Record,
+    Save,
+)
 from dpconfig.entrypoints.core_process.transport import LineWriter
 from dpconfig.service_layer import (
     connect_flow,
@@ -349,6 +359,8 @@ def _run_direct(side: Side, answers: Sequence[object], last_step: int | None = N
                 connect_flow.open_folder(session, connect_ports, str(side.target))
             case 'connect':
                 connect_flow.connect_button_click(session, connect_ports)
+            case 'save' if not session.root_path:  # Tk's Save button is off until a load; the core says so
+                ui.showerror('Error', NOTHING_LOADED_TEXT)
             case 'save':
                 save_flow.save_click(session, save_ports)
             case 'touch':
@@ -436,7 +448,8 @@ class CoreRun:  # gate: mutable: the peer's record of one run
             return
         if self.gone_at is not None and index + 1 == self.gone_at and self.how == 'failed_write':
             self.peer.break_stdout()  # the write of the next question fails
-            self.end(answer=(message['id'], self._answer(index, message['kind'])))
+            self.peer.answer(message['id'], self._answer(index, message['kind']))
+            self.finish_without_end_of_input()
             return
         if self.gone_at is None or index < self.gone_at:
             self.peer.answer(message['id'], self._answer(index, message['kind']))
@@ -446,12 +459,27 @@ class CoreRun:  # gate: mutable: the peer's record of one run
     def _answer(self, index: int, kind: str) -> object:
         return self.side.resolve(self.answers[index]) if index < len(self.answers) else NO_ANSWER[QuestionKind(kind)]
 
-    def end(self, answer: tuple[int, object] | None = None) -> None:
-        """End of file on stdin (after a last answer): the core finishes the command with No for every question."""
-        if answer is not None:
-            self.peer.answer(*answer)
+    def end(self) -> None:
+        """End of file on stdin: the core finishes the command with No for every question."""
         self.peer.close()
         self.ended = True
+
+    def finish_without_end_of_input(self) -> None:
+        """Wait until the running operation ended with stdin still open, then end.
+
+        Only the failed write can then have answered its questions: a hook that never
+        fires leaves the operation waiting, and this fails on the timeout.
+        """
+        deadline = time.monotonic() + TIMEOUT_S
+        while self.peer.core.app.operation is not None:
+            assert time.monotonic() < deadline, 'the failed write did not answer the question No'
+            time.sleep(0.01)
+        self.end()
+
+    def submit(self, cid: int, step: Step) -> None:
+        """The step's operation through the gate at once (accepted when this returns), bypassing stdin."""
+        commands = {'open': OpenFolder(path=str(self.side.target)), 'connect': Connect(), 'save': Save()}
+        self.peer.submit(cid, commands[step.action])
 
 
 def _run_core(
@@ -475,8 +503,8 @@ def _run_core(
             continue
         if gone_at == 0 and how == 'failed_write' and cid - 1 == first_asking_step:
             peer.break_stdout()
-            run.send(cid, step)
-            run.end()  # the command was accepted before end of file, so it runs, its questions all No
+            run.submit(cid, step)
+            run.finish_without_end_of_input()
             break
         run.command(cid, step)
     if not run.ended:
@@ -626,3 +654,37 @@ def test_a_finished_background_call_is_applied_on_the_flow_thread_while_idle(mak
     peer.core.app.background.start('test-call', lambda: None, apply)
     assert done.wait(TIMEOUT_S)
     assert threads == ['core-flow']
+
+
+def test_save_with_nothing_loaded_says_so_and_writes_nothing(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
+    """Tk's Save button is off until a load; the core answers such a Save with one error and no backup."""
+    side = _side(tmp_path, 'core', SCENARIOS['open_with_unsaved_edits'])
+    peer = make_peer(build=_core_build(side))
+    peer.hello()
+    peer.send({'type': 'cmd', 'id': 1, 'command': {'name': 'save'}})
+    question = peer.recv_until_type('question')
+    assert (question['kind'], question['message']) == ('showerror', NOTHING_LOADED_TEXT)
+    peer.answer(question['id'], None)
+    assert peer.recv_until_reply(1)[-1]['ok'] is True
+    assert not (side.root / 'backups').exists()
+
+
+def test_a_malformed_answer_is_an_error_message_and_counts_as_no(
+    tmp_path: Path, make_peer: Callable[..., Peer]
+) -> None:
+    """Not a reply: question ids and command ids are separate counters. The question must not stay open."""
+    scenario = SCENARIOS['open_with_unsaved_edits']
+    side = _side(tmp_path, 'core', scenario)
+    peer = make_peer(build=_core_build(side))
+    peer.hello()
+    peer.send({'type': 'cmd', 'id': 1, 'command': {'name': 'open_folder', 'path': str(side.target)}})
+    question = peer.recv_until_type('question')
+    assert question['id'] == 1
+    peer.send({'type': 'answer', 'id': question['id'], 'value': 1.5})
+    error = peer.recv()
+    assert (error['type'], error['error']['code']) == ('error', 'bad_message')
+    second = peer.recv_until_type('question')  # the made-from question got No; the use-on one comes next
+    assert (second['kind'], second['id']) == ('askyesno', 2)
+    peer.answer(second['id'], True)
+    assert peer.recv_until_reply(1)[-1]['ok'] is True
+    assert peer.core.app.session.device.device_type == peer.core.app.session.device.dp24
