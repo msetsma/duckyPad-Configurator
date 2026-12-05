@@ -111,7 +111,8 @@ SERVICE_LAYER = LayerContract(
 # compiler, ``certifi`` (``app_bootstrap``) and, since L5b, ``darkdetect`` (``tk_gui``); device and network libraries only
 # through the adapters. The allow list makes an import of the entry script
 # (``import duckypad_config``) a violation. F4 added the MCP SDK (``mcp``, ``pydantic``), which only
-# ``MCP_SERVER_LAYER`` imports (``test_only_the_mcp_server_imports_the_sdk``).
+# ``MCP_SERVER_LAYER`` imports; F2 phase 3 let ``CORE_PROCESS_LAYER`` import ``pydantic`` too
+# (``test_only_the_mcp_server_imports_the_mcp_sdk``, ``test_only_the_mcp_server_and_the_core_import_pydantic``).
 SDK = ('mcp', 'pydantic')
 ENTRYPOINTS = LayerContract(
     'dpconfig.entrypoints',
@@ -130,7 +131,11 @@ ENTRYPOINTS = LayerContract(
 # Step L6: the entry shim (changelog, version, ``main``) reaches the app only through ``tk_gui``.
 ENTRY_SHIM = LayerContract('duckypad_config', ('tkinter',), allowed=('dpconfig.entrypoints.tk.tk_gui',))
 
-CONTRACTS: tuple[LayerContract, ...] = (DOMAIN, ADAPTERS, SERVICE_LAYER, ENTRYPOINTS, ENTRY_SHIM)
+# F2 phase 3: the core process's entry file (the frozen build's script) reaches the app only through its package.
+CORE_PROCESS_LAYER = 'dpconfig.entrypoints.core_process'
+CORE_SHIM = LayerContract('duckypad_core', ('tkinter',), allowed=(CORE_PROCESS_LAYER,))
+
+CONTRACTS: tuple[LayerContract, ...] = (DOMAIN, ADAPTERS, SERVICE_LAYER, ENTRYPOINTS, ENTRY_SHIM, CORE_SHIM)
 
 # Step L6: the modules of the GUI layer that import Tk at module level. Every other one is
 # Tk-free, so tests and a later entrypoint can import it without Tk.
@@ -183,6 +188,10 @@ DEVICE_MODULES = (
     'dpconfig.entrypoints.common.device_wiring',
 )
 MCP_SERVER = LayerContract(MCP_SERVER_LAYER, ('tkinter', 'darkdetect', TK_LAYER, *DEVICE_MODULES))
+
+# F2 phase 3: the core process serves a UI in another process. It is under ``ENTRYPOINTS``; on top of that it
+# imports no UI library (no Tk, not even in a function, no ``darkdetect``), no Tk UI module and not the MCP server.
+CORE_PROCESS = LayerContract(CORE_PROCESS_LAYER, ('tkinter', 'darkdetect', TK_LAYER, MCP_SERVER_LAYER))
 
 
 def _is_under(name: str, prefix: str) -> bool:
@@ -342,15 +351,44 @@ def test_mcp_server_contract_flags_a_device_module(tmp_path: Path) -> None:
     ]
 
 
-def test_only_the_mcp_server_imports_the_sdk() -> None:
-    users = {
+def _users_of(package: str) -> set[str]:
+    return {
         module
         for module, path in _app_files(SRC, app_modules())
-        if any(
-            _is_under(name, sdk) for _, name in imported_names(path.read_text(encoding='utf-8'), module) for sdk in SDK
-        )
+        if any(_is_under(name, package) for _, name in imported_names(path.read_text(encoding='utf-8'), module))
     }
-    assert users == {f'{MCP_SERVER_LAYER}.mcp_app'}
+
+
+def test_only_the_mcp_server_imports_the_mcp_sdk() -> None:
+    assert _users_of('mcp') == {f'{MCP_SERVER_LAYER}.mcp_app'}
+
+
+def test_only_the_mcp_server_and_the_core_import_pydantic() -> None:
+    assert _users_of('pydantic') == {
+        f'{MCP_SERVER_LAYER}.mcp_app',
+        f'{CORE_PROCESS_LAYER}.core',
+        f'{CORE_PROCESS_LAYER}.protocol',
+    }
+
+
+def test_core_process_imports_no_ui_library() -> None:
+    files = _app_files(SRC, app_modules())
+    assert f'{CORE_PROCESS_LAYER}.core' in {module for module, _ in files}
+    assert violations(CORE_PROCESS, files) == []
+
+
+def test_core_process_contract_flags_lazy_tkinter_and_the_mcp_server(tmp_path: Path) -> None:
+    source = (
+        'from dpconfig.service_layer import save_flow\nimport darkdetect\n'
+        'from dpconfig.entrypoints.mcp_server import tree_tools\ndef f() -> None:\n    import tkinter\n'
+    )
+    path = _write(tmp_path, 'dpconfig/entrypoints/core_process/some_module.py', source)
+    assert [(v.line, v.imported) for v in violations(CORE_PROCESS, _app_files(tmp_path, [path]))] == [
+        (2, 'darkdetect'),
+        (3, 'dpconfig.entrypoints.mcp_server'),
+        (3, 'dpconfig.entrypoints.mcp_server.tree_tools'),
+        (5, 'tkinter'),
+    ]
 
 
 def test_common_contract_flags_lazy_tkinter_and_the_tk_package(tmp_path: Path) -> None:
@@ -422,7 +460,7 @@ def test_adapter_names_catch_a_module_import_beside_the_records(line: str, extra
 
 def test_contract_layers_sit_in_the_package() -> None:
     """Every layer but the flat entry shim."""
-    assert [c.layer for c in CONTRACTS if not _is_under(c.layer, PACKAGE)] == [ENTRY_SHIM.layer]
+    assert [c.layer for c in CONTRACTS if not _is_under(c.layer, PACKAGE)] == [ENTRY_SHIM.layer, CORE_SHIM.layer]
 
 
 def unresolved_names(contracts: Iterable[LayerContract], modules: Iterable[str]) -> list[str]:
