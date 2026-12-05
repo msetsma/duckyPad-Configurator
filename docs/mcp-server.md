@@ -6,7 +6,7 @@ The MCP server lets an agent (Claude Code or any other MCP client) draft duckySc
 
 It never talks to a duckyPad (owner decision 2026-12-04). It sends no HID command, writes nothing to the Pro's USB drive, and never resets or reboots a pad. To put a profile the agent wrote on a pad, zip its `profile_<name>` folder, Connect the pad in the duckyPad Configurator, Import the zip and Save ([user-flows.md §8](user-flows.md); Import reads the Pro layout). The app's Save then applies every safety rule (backup, delete confirm, protected paths). To review the work first, open the folder in the app as a local folder ([user-flows.md §3](user-flows.md)); a Save there writes that folder, not the pad. Agent chat inside the app is out of scope (owner decision 2026-12-01).
 
-Follow-ups ([roadmap.md](roadmap.md)): F12 tests how well an agent uses these tools and improves them from the results; F11 ships the server with the app, sets it up from the app and tells users it exists. Until then it runs from a source checkout only.
+Follow-ups ([roadmap.md](roadmap.md)): F12 tests how well an agent uses these tools ([mcp-evals.md](mcp-evals.md): the eval harness, its results and the proposed tool changes) and improves them from the results; F11 ships the server with the app, sets it up from the app and tells users it exists. Until then it runs from a source checkout only.
 
 ## 1. Run it
 
@@ -104,7 +104,11 @@ Limits:
 
 The app holds the opened folder in memory, and its Save makes the folder equal to that model. Close the folder in the app (or open it again after the agent's writes) before saving there, or the app writes its copy over the agent's work. The server holds no state between calls: each call loads the tree again.
 
-## 6. Code
+## 6. Agent evals (F12)
+
+`tools/mcp_evals/` runs Claude Code in headless mode against this server on seeded temp trees and scores what it wrote with `profile_store.load_tree` and the compiler. It is local only and makes paid model calls, so only the owner starts it. How to run it, the task set, the results and the proposed changes: [mcp-evals.md](mcp-evals.md).
+
+## 7. Code
 
 | Module | Responsibility |
 |---|---|

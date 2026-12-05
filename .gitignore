@@ -13,3 +13,6 @@ tests/ui/_actual/
 src/*.zip
 src/*.spec
 src/duckypad_config_*/
+
+# MCP eval results (tools/mcp_evals/run_evals.py, docs/mcp-evals.md)
+tools/mcp_evals/results/
