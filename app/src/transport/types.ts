@@ -1,4 +1,4 @@
-import type { ClientMessage } from '../core/protocol-shim';
+import type { ClientMessage } from '../generated/core-protocol';
 
 /** What the shell itself reports about the core process (not a core message). */
 export type ShellEvent =

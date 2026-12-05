@@ -3,7 +3,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import type { ClientMessage } from '../core/protocol-shim';
+import type { ClientMessage } from '../generated/core-protocol';
 import type { CoreStatus, ShellEvent, Transport, WindowTheme } from './types';
 
 export const tauriTransport: Transport = {

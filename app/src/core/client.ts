@@ -2,7 +2,7 @@
 // load, versioned states, replies matched by id. It holds no profile data of its own
 // (README rule 1): `view.state` is the core's last snapshot.
 import type { Transport } from '../transport';
-import { PROTOCOL, type Command, type CoreMessage, type HelloReply, type Reply, type State } from './protocol-shim';
+import { PROTOCOL, type Command, type CoreMessage, type HelloReply, type Reply, type State } from '../generated/core-protocol';
 
 export type Phase =
   /** Waiting for the core's hello. */

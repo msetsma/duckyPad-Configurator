@@ -41,7 +41,7 @@ A release build looks for the frozen core in its resources (`core/duckypad_core`
 |---|---|
 | `src/transport/` | The only way to the shell (README rule 5): `types.ts` (the interface), `tauri.ts` (the one module that imports Tauri; `rule5.test.ts` checks that), `fake.ts` (the fake backend), `index.ts` (picks one) |
 | `src/core/client.ts` | The client side of the protocol: hello, `get_state` on every page load, versioned states, replies by id, errors |
-| `src/core/protocol-shim.ts` | Hand-written protocol types until phase 3 PR 2 generates `src/generated/core-protocol.ts` |
+| `src/generated/core-protocol.ts` | The protocol types, generated from the Python records ([core-protocol.md](../docs/f2-new-ui/core-protocol.md)); never edit it. `pnpm typecheck` checks the app against it |
 | `src/App.tsx`, `status.ts`, `theme.ts`, `styles.css` | The frame in layout B: top bar, canvas, bottom bar with the status line, busy overlay, error list, theme (system, light, dark) |
 | `src-tauri/src/lib.rs` | Starts the core in its own process group, passes messages, logs stderr; never kills the core (stdin end of file on exit) |
 | `e2e/` | Playwright tests |

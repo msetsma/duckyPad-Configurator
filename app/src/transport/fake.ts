@@ -1,7 +1,7 @@
 // A stand-in for the shell and the core process, for tests and for work in a plain browser
 // (`pnpm dev`). It keeps the rules of docs/f2-new-ui/core-protocol.md that slice 4.1 needs:
 // hello first, the state after an accepted hello, queries answered at once, versioned states.
-import { PROTOCOL, type ClientMessage, type CoreMessage, type ErrorCode, type State } from '../core/protocol-shim';
+import { PROTOCOL, type ClientMessage, type CoreMessage, type ErrorCode, type State } from '../generated/core-protocol';
 import type { CoreStatus, ShellEvent, Transport, WindowTheme } from './types';
 
 export interface FakeOptions {

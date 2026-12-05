@@ -1,5 +1,5 @@
 import type { CoreView } from './core/client';
-import { PROTOCOL } from './core/protocol-shim';
+import { PROTOCOL } from './generated/core-protocol';
 
 export type Tone = 'idle' | 'ok' | 'warn' | 'err';
 
