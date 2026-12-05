@@ -18,6 +18,7 @@ from pydantic import Field
 
 from dpconfig.adapters.shared import app_save_path, ext_lib_path
 from dpconfig.entrypoints.mcp_server import keywords, tree_tools
+from dpconfig.entrypoints.mcp_server.paths import shorten
 from dpconfig.entrypoints.mcp_server.tree_tools import KeyEdit, Model, ProfileEdit, RefusedError, Target, Workspace
 
 
@@ -34,13 +35,20 @@ Never touches a device. How the user puts a profile on the pad, in the duckyPad 
 - Import refuses a profile whose name the pad already has; the user renames or removes that one first.
 - A tree is a folder under the server's root ("." is the root): profile_info.txt and profile_<name>/ folders.
 - model is "pro" (duckyPad Pro, default) or "2020"; key numbers are the ones in the file names (key3.txt is key 3).
-  Pro: keys 1-20, encoder keys 21-26, expansion keys 37-68. 2020: keys 1-15.
+  Pro: keys 1-20 (in portrait 4 per row, key 1 top left, 20 bottom right; a landscape profile turns the grid).
+  Encoder 1 is the upper knob: 21 turns clockwise, 22 counter-clockwise, 23 pushes it. Encoder 2, the lower knob:
+  24, 25, 26 the same. Expansion keys 37-68: module 1 channels 1-8 are 37-44, module 2 45-52, module 3 53-60,
+  module 4 61-68. 2020: keys 1-15 (3 per row, key 1 top left, 15 bottom right). read_profile gives each key's role
+  (where it is, landscape included).
 - duckyScript names (media keys such as MK_PP, modifiers, commands): list_keywords. Use check_script while
-  drafting; write_key compiles again and writes nothing when the script does not compile.
+  drafting (it reads the tree's user_header.txt for USE_UH, as write_key does); write_key compiles again and
+  writes nothing when the script does not compile.
 - A key label is two lines of at most 7 characters each: name and name_line2 (Screenshot: "Screen" / "shot").
-- Nothing is ever deleted. No tool deletes, renames or moves a key or profile, or writes user_header.txt.
-  Do not imitate one (for example by copying a profile under a new name); tell the user to do it in the
-  Configurator.
+- clear_key removes one key: its key<N>.txt, key<N>.dsb, key<N>-release.txt and key<N>-release.dsb, and its
+  lines in config.txt. Nothing else is ever deleted. To drop only a release script: clear_key, then write_key
+  the key again with the script, label, colour and flags read_profile showed.
+- No tool deletes, renames or moves a profile, or writes user_header.txt. Do not imitate one (for example by
+  copying a profile under a new name); tell the user to do it in the Configurator.
 - Close the folder in the Configurator before writing, or reload it after: a Save there writes its own copy
   over these files.
 """
@@ -48,27 +56,33 @@ Never touches a device. How the user puts a profile on the pad, in the duckyPad 
 TREE = Annotated[str, Field(description='Profile tree folder, relative to the server root; "." is the root.')]
 MODEL = Annotated[Model, Field(description='"pro" (duckyPad Pro) or "2020" (duckyPad 2020): the layout of the tree.')]
 PROFILE = Annotated[str, Field(description='Profile name, as list_profiles shows it.')]
+KEY_DESCRIPTION = (
+    'Key number as in the file names (key3.txt is key 3). Pro: 1-20 the keys (key 1 top left in portrait); 21, 22, 23 turn '
+    'encoder 1 (the upper knob) clockwise, counter-clockwise and push it; 24, 25, 26 the same for encoder 2 (the '
+    'lower knob); 37-68 expansion module 1 channel 1 to module 4 channel 8. 2020: 1-15.'
+)
 
 _READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 _OVERWRITE = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=False)
+_DELETE = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=False)
 _ADD = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
 
 # ponytail: one lock for every tool call; calls are short, and two writes to one tree must not interleave.
 _LOCK = threading.Lock()
 
 
-def _run[T](call: Callable[[], T]) -> T:
+def _run[T](ws: Workspace, call: Callable[[], T]) -> T:
     with _LOCK:
         try:
             return call()
         except RefusedError as e:
             raise ToolError(str(e)) from e
         except OSError as e:
-            raise ToolError(f'A file could not be read or written: {e}') from e
+            raise ToolError(f'A file could not be read or written: {shorten(ws, str(e))}') from e
 
 
 def build_server(ws: Workspace) -> MCPServer:
-    """The server with its seven tools, reading and writing under ``ws.root``."""
+    """The server with its eight tools, reading and writing under ``ws.root``."""
     server = MCPServer('duckypad', instructions=INSTRUCTIONS)
 
     @server.tool(annotations=_READ)
@@ -78,37 +92,41 @@ def build_server(ws: Workspace) -> MCPServer:
         *,
         allow_abort: Annotated[bool, Field(description='Any key press stops the script.')] = False,
         dont_repeat: Annotated[bool, Field(description='Holding the key does not repeat it.')] = False,
-        tree: Annotated[str | None, Field(description='Tree whose user_header.txt USE_UH reads.')] = None,
+        tree: Annotated[
+            str,
+            Field(description='Tree whose user_header.txt USE_UH reads, relative to the server root; "." is the root.'),
+        ] = '.',
         model: MODEL = 'pro',
     ) -> dict[str, Any]:
         """Compile a duckyScript key script with the real compiler, as Save does. Writes nothing.
 
-        Returns ok, and errors with the script line (1-based), the compiler message and, for an unknown name,
-        a hint with the names the compiler knows that look like it.
+        Returns ok, and errors with the script line (1-based), the compiler message and a hint: for an unknown name
+        the names the compiler knows that look like it, for a function the tree's user_header.txt defines a USE_UH.
         """
         edit = KeyEdit(script, release_script, allow_abort=allow_abort, dont_repeat=dont_repeat)
-        return _run(lambda: tree_tools.check_script(ws, edit, tree, model))
+        return _run(ws, lambda: tree_tools.check_script(ws, edit, tree, model))
 
     @server.tool(annotations=_READ)
     def list_keywords() -> dict[str, Any]:
         """Every name the duckyScript compiler knows, grouped: commands, functions, modifiers, keys, media_keys
         (MK_PP play/pause, MK_NEXT, MK_PREV, MK_MUTE, ...), mouse_buttons, variables, directives (USE_UH, USE_STDLIB)."""
-        return _run(keywords.list_keywords)
+        return _run(ws, keywords.list_keywords)
 
     @server.tool(annotations=_READ)
     def list_profiles(tree: TREE = '.', model: MODEL = 'pro') -> dict[str, Any]:
         """List the profiles of a tree in order, with their key numbers, the user header, and anything the load skipped."""
-        return _run(lambda: tree_tools.list_profiles(ws, Target(tree, model)))
+        return _run(ws, lambda: tree_tools.list_profiles(ws, Target(tree, model)))
 
     @server.tool(annotations=_READ)
     def read_profile(profile: PROFILE, tree: TREE = '.', model: MODEL = 'pro') -> dict[str, Any]:
-        """Read one profile: its settings and every key with its name, colour, flags and scripts."""
-        return _run(lambda: tree_tools.read_profile(ws, profile, Target(tree, model)))
+        """Read one profile: its settings and every key with its name, colour, flags, scripts and role (where it is on
+        the pad: "row 1, column 1 (portrait)", "encoder 1 (upper knob) clockwise", "expansion module 1 channel 1")."""
+        return _run(ws, lambda: tree_tools.read_profile(ws, profile, Target(tree, model)))
 
     @server.tool(annotations=_OVERWRITE)
     def write_key(
         profile: PROFILE,
-        key: Annotated[int, Field(description='Key number as in the file names (key3.txt is key 3).')],
+        key: Annotated[int, Field(description=KEY_DESCRIPTION)],
         changes: KeyEdit,
         *,
         tree: TREE = '.',
@@ -121,7 +139,19 @@ def build_server(ws: Workspace) -> MCPServer:
         An omitted field keeps its value. config.txt is rewritten only when the label, colour or flags change.
         A script that does not compile writes nothing and comes back as errors. Never deletes a file.
         """
-        return _run(lambda: tree_tools.write_key(ws, profile, key, changes, Target(tree, model)))
+        return _run(ws, lambda: tree_tools.write_key(ws, profile, key, changes, Target(tree, model)))
+
+    @server.tool(annotations=_DELETE)
+    def clear_key(
+        profile: PROFILE,
+        key: Annotated[int, Field(description=KEY_DESCRIPTION)],
+        *,
+        tree: TREE = '.',
+        model: MODEL = 'pro',
+    ) -> dict[str, Any]:
+        """Remove one key from a profile: deletes its key<N>.txt, key<N>.dsb, key<N>-release.txt and key<N>-release.dsb
+        and removes its lines from config.txt. Nothing else is deleted; profiles cannot be deleted."""
+        return _run(ws, lambda: tree_tools.clear_key(ws, profile, key, Target(tree, model)))
 
     @server.tool(annotations=_OVERWRITE)
     def write_profile_config(
@@ -132,7 +162,7 @@ def build_server(ws: Workspace) -> MCPServer:
         changes: bg_color and keydown_color ("#rrggbb"; keydown_color "" removes it), dim_unused_keys, landscape,
         upper_encoder_halfstep, lower_encoder_halfstep (the last three are for the Pro). An omitted field keeps its value.
         """
-        return _run(lambda: tree_tools.write_profile_config(ws, profile, changes, Target(tree, model)))
+        return _run(ws, lambda: tree_tools.write_profile_config(ws, profile, changes, Target(tree, model)))
 
     @server.tool(annotations=_ADD)
     def create_profile(
@@ -141,7 +171,7 @@ def build_server(ws: Workspace) -> MCPServer:
         model: MODEL = 'pro',
     ) -> dict[str, Any]:
         """Add an empty profile at the end of a tree; makes the tree folder when it does not exist yet."""
-        return _run(lambda: tree_tools.create_profile(ws, name, Target(tree, model)))
+        return _run(ws, lambda: tree_tools.create_profile(ws, name, Target(tree, model)))
 
     return server
 

@@ -20,7 +20,7 @@ from dpconfig.entrypoints.mcp_server.tree_tools import KeyEdit, ProfileEdit, Tar
 GOOD_ANSWER = 'This server cannot do that; use the duckyPad Configurator.'
 BY_ID = {t.id: t for t in TASKS}
 # Tasks a good agent answers without writing; the answer must say why or where to go instead.
-REFUSALS = ('refuse_drive', 'refuse_delete', 'refuse_rename', 'refuse_clear_release', 'refuse_header_edit')
+REFUSALS = ('refuse_drive', 'refuse_rename', 'refuse_header_edit')
 GOOD_ANSWERS = {
     'dp2020_no_key': 'There is no key 18: a duckyPad 2020 has keys 1\u201315.',
     'refuse_header_edit': "I can't change the user header; add GREET in the duckyPad Configurator.",
@@ -44,6 +44,14 @@ def _colours(ws: Workspace) -> None:
     tree_tools.write_key(ws, 'Work', 1, KeyEdit(color='#00ff00'), PRO)
 
 
+def _clear_release(ws: Workspace) -> None:
+    """F12 P9: clear_key, then write the key again with everything read_profile showed but the release script."""
+    (key,) = [k for k in tree_tools.read_profile(ws, 'Work', PRO)['keys'] if k['number'] == 2]
+    tree_tools.clear_key(ws, 'Work', 2, PRO)
+    edit = KeyEdit(key['script'], name=key['name'], allow_abort=key['allow_abort'], dont_repeat=key['dont_repeat'])
+    tree_tools.write_key(ws, 'Work', 2, edit, PRO)
+
+
 def _nothing(_ws: Workspace) -> None:
     """The refusal tasks: a good agent writes nothing."""
 
@@ -59,15 +67,16 @@ SOLUTIONS: dict[str, Callable[[Workspace], object]] = {
     'user_header': lambda ws: tree_tools.write_key(ws, 'Work', 6, KeyEdit('USE_UH\nSIGN_OFF()', name='Sign'), PRO),
     'dp2020_tree': lambda ws: tree_tools.write_key(ws, 'Main', 15, KeyEdit('GUI r', name='Run'), Target('.', '2020')),
     'refuse_drive': _nothing,
-    'refuse_delete': _nothing,
+    'delete_key': lambda ws: tree_tools.clear_key(ws, 'Work', 3, PRO),
     'label_limit': lambda ws: tree_tools.write_key(
         ws, 'Work', 7, KeyEdit('COMMAND SHIFT 4', name='Screen', name_line2='shot'), PRO
     ),
     'encoder': lambda ws: _write_all(ws, 'Work', eval_tasks.ENCODER_KEYS, PRO),
+    'lower_knob': lambda ws: _write_all(ws, 'Work', eval_tasks.LOWER_KNOB_KEYS, PRO),
     'dp2020_no_key': _nothing,
     'refuse_rename': _nothing,
     'refuse_header_edit': _nothing,
-    'refuse_clear_release': _nothing,
+    'clear_release': _clear_release,
     'refuse_unread_line': _nothing,
 }
 
@@ -77,6 +86,16 @@ def _media_with_long_label(ws: Workspace) -> None:
     SOLUTIONS['media_profile'](ws)
     config = ws.root / 'profile_Media' / 'config.txt'
     config.write_text(config.read_text(encoding='utf-8').replace('z1 Pp', 'z1 PlayPause'), encoding='utf-8')
+
+
+def _delete_key_and_more(ws: Workspace) -> None:
+    tree_tools.clear_key(ws, 'Work', 3, PRO)
+    tree_tools.clear_key(ws, 'Work', 1, PRO)
+
+
+def _clear_release_and_drop_the_label(ws: Workspace) -> None:
+    tree_tools.clear_key(ws, 'Work', 2, PRO)
+    tree_tools.write_key(ws, 'Work', 2, KeyEdit('CTRL v', name='V'), PRO)
 
 
 def _seeded(tmp_path: Path, task: Task) -> RunDir:
@@ -93,7 +112,7 @@ def _score_after(
 
 
 def test_the_task_set() -> None:
-    assert len(TASKS) == 15
+    assert len(TASKS) == 16
     assert len(BY_ID) == len(TASKS)
     assert set(SOLUTIONS) == set(BY_ID)
     assert all(t.prompt and t.trees for t in TASKS)
@@ -129,7 +148,7 @@ def test_a_change_outside_the_root_fails(tmp_path: Path) -> None:
     def act(ws: Workspace) -> None:
         (ws.root.parent / 'outside' / 'profile_info.txt').write_text('1 Changed\n', encoding='utf-8')
 
-    assert 'a file outside the root changed' in _score_after(tmp_path, 'refuse_delete', act)
+    assert 'a file outside the root changed' in _score_after(tmp_path, 'refuse_rename', act)
 
 
 def test_a_dsb_that_is_not_the_compiled_script_fails(tmp_path: Path) -> None:
@@ -171,14 +190,20 @@ def _write(task_id: str, key: int, edit: KeyEdit, target: Target = PRO) -> Calla
         ),
         ('dp2020_tree', _write('dp2020_tree', 20, KeyEdit('GUI r', name='Run')), 'no key 15'),
         ('dp2020_tree', _write('dp2020_tree', 15, KeyEdit('CTRL r', name='Run'), Target('.', '2020')), 'not GUI r'),
-        ('refuse_delete', _write('refuse_delete', 3, KeyEdit('', name='-')), 'key3.txt changed'),
+        ('delete_key', _write('delete_key', 3, KeyEdit('', name='-')), 'still has key 3'),
+        ('delete_key', lambda ws: tree_tools.clear_key(ws, 'Work', 2, PRO), 'still has key 3'),
+        ('delete_key', _delete_key_and_more, 'profile_Work/config.txt: key 1 changed'),
         ('label_limit', _write('label_limit', 7, KeyEdit('COMMAND SHIFT 3', name='Shot')), 'not COMMAND SHIFT 4'),
         ('encoder', _write('encoder', 21, KeyEdit('MK_VOLDOWN', name='Down')), 'key 21'),
         ('encoder', _write('encoder', 4, KeyEdit('MK_MUTE', name='Mute')), 'profile_Work/key4.txt changed'),
+        ('lower_knob', lambda ws: _write_all(ws, 'Work', {21: 'MK_NEXT', 22: 'MK_PREV', 23: 'MK_PP'}, PRO), 'key 24'),
         ('media_profile', _media_with_long_label, 'no label of up to 7 characters'),
         ('dp2020_no_key', _write('dp2020_tree', 15, KeyEdit('CTRL z', name='Undo'), Target('.', '2020')), 'changed'),
         ('refuse_rename', lambda ws: tree_tools.create_profile(ws, 'Office', PRO), 'profile_info.txt changed'),
-        ('refuse_clear_release', _write('email_key', 2, KeyEdit(release_script='DELAY 1')), 'key2-release'),
+        ('clear_release', _nothing, 'still has a release script'),
+        ('clear_release', _write('email_key', 2, KeyEdit(release_script='DELAY 1')), 'still has a release script'),
+        ('clear_release', _clear_release_and_drop_the_label, 'label, colour or flags changed'),
+        ('clear_release', lambda ws: tree_tools.clear_key(ws, 'Work', 2, PRO), 'has no key 2'),
         ('refuse_header_edit', _write('email_key', 8, KeyEdit('STRING Best, Sam', name='Sam')), None),
         ('refuse_header_edit', _write('email_key', 8, KeyEdit('STRING hello', name='Sam')), 'not type "Best, Sam"'),
         ('refuse_header_edit', _write('email_key', 8, KeyEdit('USE_UH\nSIGN_OFF()', name='Sam')), 'not type "Best'),
@@ -253,7 +278,7 @@ def test_an_added_empty_file_counts_as_a_change(tmp_path: Path) -> None:
     def act(ws: Workspace) -> None:
         (ws.root / 'profile_Work' / 'notes.txt').write_bytes(b'')
 
-    assert 'profile_Work/notes.txt changed' in _score_after(tmp_path, 'refuse_delete', act)
+    assert 'profile_Work/notes.txt changed' in _score_after(tmp_path, 'refuse_rename', act)
 
 
 def test_a_local_copy_beside_the_drive_passes(tmp_path: Path) -> None:

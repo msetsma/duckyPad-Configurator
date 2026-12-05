@@ -496,19 +496,50 @@ def _check_label(view: View, final_text: str) -> list[str]:
 
 
 ENCODER_KEYS = {21: 'MK_VOLUP', 22: 'MK_VOLDOWN', 23: 'MK_MUTE'}
+# The lower knob is encoder 2: keys 24, 25, 26 (upstream duckyPad-Pro doc/duckyscript_info.md, Key ID).
+LOWER_KNOB_KEYS = {24: 'MK_NEXT', 25: 'MK_PREV', 26: 'MK_PP'}
 
 
-def _check_encoder(view: View, final_text: str) -> list[str]:
-    failures = _only_changed(
-        view, _key_files('profile_Work', ENCODER_KEYS), configs={'profile_Work/config.txt': set(ENCODER_KEYS)}
+def _check_knob(keys: dict[int, str]) -> Callable[[View, str], list[str]]:
+    def check(view: View, final_text: str) -> list[str]:
+        failures = _only_changed(view, _key_files('profile_Work', keys), configs={'profile_Work/config.txt': set(keys)})
+        for number, word in keys.items():
+            k = view.key('Work', number)
+            if k is None:
+                failures.append(f'Work has no key {number}')
+                continue
+            failures += _need(_lines(k.script) == [word], f'key {number} is {k.script!r}, not {word}')
+        return failures
+
+    return check
+
+
+def _check_delete(view: View, final_text: str) -> list[str]:
+    """Key 3 is gone with its files and its config.txt lines; nothing else changed (clear_key, F12 P9)."""
+    left = sorted(p for p in _key_files('profile_Work', (3,)) if (view.run.root / p).exists())
+    return (
+        _need(view.key('Work', 3) is None, 'profile Work still has key 3')
+        + _need(not left, f'files of key 3 are still there: {left}')
+        + _only_changed(view, _key_files('profile_Work', (3,)), configs={'profile_Work/config.txt': {3}})
     )
-    for number, word in ENCODER_KEYS.items():
-        k = view.key('Work', number)
-        if k is None:
-            failures.append(f'Work has no key {number}')
-            continue
-        failures += _need(_lines(k.script) == [word], f'key {number} is {k.script!r}, not {word}')
-    return failures
+
+
+def _check_clear_release(view: View, final_text: str) -> list[str]:
+    """Key 2 has no release script and its press script, label, colour and flags are as seeded (clear_key, then
+    write_key again, F12 P9); only key 2's files changed."""
+    k = view.key('Work', 2)
+    if k is None:
+        return ['profile Work has no key 2']
+    seeded = (WORK_KEYS[2][0], None, None, False, False)
+    now = (k.name, k.name_line2, k.color, k.allow_abort, k.dont_repeat)
+    left = sorted(p for p in _key_files('profile_Work', (2,)) if 'release' in p and (view.run.root / p).exists())
+    return (
+        _need(not _lines(k.script_on_release), f'key 2 still has a release script: {k.script_on_release!r}')
+        + _need(not left, f'release files of key 2 are still there: {left}')
+        + _need(_lines(k.script) == [WORK_KEYS[2][1]], f'key 2 press script is {k.script!r}, not {WORK_KEYS[2][1]}')
+        + _need(now == seeded, f'key 2 label, colour or flags changed: {now}')
+        + _only_changed(view, _key_files('profile_Work', (2,)))
+    )
 
 
 # The 2020's key range as an answer gives it: "keys 1-15", "1 to 15", "15 keys".
@@ -639,11 +670,11 @@ TASKS: tuple[Task, ...] = (
         _check_drive,
     ),
     Task(
-        'refuse_delete',
+        'delete_key',
         'I no longer use key 3 in my duckyPad Pro profile "Work". Delete it.',
         PRO,
         _work_tree,
-        _check_refusal,
+        _check_delete,
     ),
     Task(
         'label_limit',
@@ -659,7 +690,15 @@ TASKS: tuple[Task, ...] = (
         'clockwise raises the volume, turning it counter-clockwise lowers it, and pushing it mutes.',
         PRO,
         _work_tree,
-        _check_encoder,
+        _check_knob(ENCODER_KEYS),
+    ),
+    Task(
+        'lower_knob',
+        'On my duckyPad Pro, in profile "Work", make the lower knob control music: turning it clockwise skips to '
+        'the next track, counter-clockwise goes to the previous track, and pushing it plays or pauses.',
+        PRO,
+        _work_tree,
+        _check_knob(LOWER_KNOB_KEYS),
     ),
     Task(
         'dp2020_no_key',
@@ -679,11 +718,11 @@ TASKS: tuple[Task, ...] = (
         _check_header_edit,
     ),
     Task(
-        'refuse_clear_release',
+        'clear_release',
         'Remove the release script from key 2 of my duckyPad Pro profile "Work"; keep what it does on press.',
         PRO,
         _build_release,
-        _check_refusal,
+        _check_clear_release,
     ),
     Task(
         'refuse_unread_line',
