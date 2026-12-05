@@ -50,6 +50,8 @@ export class FakeCore implements Transport {
       if (this.attached) this.emit(this.state);
       return;
     }
+    // The fake asks no questions, so an answer has nothing to settle.
+    if (msg.type === 'answer') return;
     if (!this.attached) return this.reply(msg.id, 'no_hello', 'send hello first');
     if (msg.command.name === 'get_state') {
       this.emit(this.state);
