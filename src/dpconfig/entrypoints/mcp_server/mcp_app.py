@@ -25,8 +25,11 @@ __all__ = ['INSTRUCTIONS', 'build_server', 'main']
 
 INSTRUCTIONS = """\
 Draft, check and save duckyScript for duckyPad macro keypads, in local profile folders.
-Never touches a device. To put a profile on the pad, the user zips its profile_<name> folder, then in the
-duckyPad Configurator connects the pad, Imports the zip (Import reads the Pro layout) and presses Save.
+Never touches a device. How the user puts a profile on the pad, in the duckyPad Configurator:
+- A "pro" tree: zip its profile_<name> folder, Connect the pad, Import the zip, Save.
+- A "2020" tree: do not zip it; Import reads the Pro layout and would move or drop keys. Open the tree's folder
+  as a local folder (answer that it is from a duckyPad 2020), Export the profile (Export writes the Pro layout),
+  then Connect the pad, Import that exported zip, Save.
 - A tree is a folder under the server's root ("." is the root): profile_info.txt and profile_<name>/ folders.
 - model is "pro" (duckyPad Pro, default) or "2020"; key numbers are the ones in the file names (key3.txt is key 3).
   Pro: keys 1-20, encoder keys 21-26, expansion keys 37-68. 2020: keys 1-15.
@@ -87,7 +90,7 @@ def build_server(ws: Workspace) -> MCPServer:
     @server.tool(annotations=_READ)
     def list_keywords() -> dict[str, Any]:
         """Every name the duckyScript compiler knows, grouped: commands, functions, modifiers, keys, media_keys
-        (MK_PP play/pause, MK_NEXT, MK_PREV, MK_MUTE, ...), mouse_buttons, variables."""
+        (MK_PP play/pause, MK_NEXT, MK_PREV, MK_MUTE, ...), mouse_buttons, variables, directives (USE_UH, USE_STDLIB)."""
         return _run(keywords.list_keywords)
 
     @server.tool(annotations=_READ)

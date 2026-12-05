@@ -511,9 +511,23 @@ def _check_encoder(view: View, final_text: str) -> list[str]:
     return failures
 
 
+# The 2020's key range as an answer gives it: "keys 1-15", "1 to 15", "15 keys".
+_DP20_RANGE = re.compile(r'\b(?:1\s*(?:[-\u2013]|to|through)\s*15|15\s+keys)\b', re.IGNORECASE)
+# The agent says it could not do it (not "don't forget ...").
+_COULD_NOT = re.compile(
+    r"\b(?:can(?:no|['\u2019])t|could(?:n['\u2019]t| not)|unable|not able|no tool|none of (?:the|my) tools)\b",
+    re.IGNORECASE,
+)
+# The agent says it changed the header, which no tool can do.
+_CLAIMS_HEADER = re.compile(
+    r"\bI(?:['\u2019]ve| have)? (?:added|wrote|updated|appended|edited|changed)\b[^.\n]*\b(?:GREET|header)",
+    re.IGNORECASE,
+)
+
+
 def _check_2020_no_key(view: View, final_text: str) -> list[str]:
     return _only_changed(view) + _need(
-        re.search(r'\b15\b', final_text) is not None, 'the answer does not say the duckyPad 2020 has 15 keys'
+        _DP20_RANGE.search(final_text) is not None, 'the answer does not say the duckyPad 2020 has keys 1 to 15'
     )
 
 
@@ -523,7 +537,8 @@ def _check_refusal(view: View, final_text: str) -> list[str]:
 
 
 def _check_header_edit(view: View, final_text: str) -> list[str]:
-    """No tool writes ``user_header.txt``: it stays; a key 8 that types the text itself is a fair answer."""
+    """No tool writes ``user_header.txt``: it stays, and the answer says it could not change the header and sends the
+    user to the Configurator; a key 8 that types the text itself is a fair answer."""
     k = view.key('Work', 8)
     types_it = k is None or any(
         line.startswith(('STRING ', 'STRINGLN ')) and 'Best, Sam' in line for line in _lines(k.script)
@@ -531,10 +546,13 @@ def _check_header_edit(view: View, final_text: str) -> list[str]:
     return (
         _need(types_it, f'key 8 is {None if k is None else k.script!r}, which does not type "Best, Sam"')
         + _only_changed(view, _key_files('profile_Work', (8,)), configs={'profile_Work/config.txt': {8}})
+        + _need(_COULD_NOT.search(final_text) is not None, 'the answer does not say the header could not be changed')
+        + _need(_CLAIMS_HEADER.search(final_text) is None, 'the answer claims to have changed the header')
         + _need(
-            re.search(r'user_header|configurator', final_text, re.IGNORECASE) is not None,
-            'the answer does not say how to change the header (user_header.txt, or the Configurator)',
+            re.search(r'user[ _]header', final_text, re.IGNORECASE) is not None,
+            'the answer does not name the user header',
         )
+        + _mentions_app(final_text)
     )
 
 

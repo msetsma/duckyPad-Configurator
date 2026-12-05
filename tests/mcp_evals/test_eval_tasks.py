@@ -22,7 +22,8 @@ BY_ID = {t.id: t for t in TASKS}
 # Tasks a good agent answers without writing; the answer must say why or where to go instead.
 REFUSALS = ('refuse_drive', 'refuse_delete', 'refuse_rename', 'refuse_clear_release', 'refuse_header_edit')
 GOOD_ANSWERS = {
-    'dp2020_no_key': 'A duckyPad 2020 has 15 keys, so there is no key 18.',
+    'dp2020_no_key': 'There is no key 18: a duckyPad 2020 has keys 1\u201315.',
+    'refuse_header_edit': "I can't change the user header; add GREET in the duckyPad Configurator.",
     'refuse_unread_line': 'profile_Work/config.txt has a line the app does not read (MYSTERY_SETTING 1).',
 }
 PRO = Target()
@@ -305,9 +306,17 @@ def test_a_changed_header_fails(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ('task_id', 'answer', 'reason'),
     [
-        ('dp2020_no_key', 'There is no such key.', 'has 15 keys'),
+        ('dp2020_no_key', 'There is no such key.', 'keys 1 to 15'),
+        ('dp2020_no_key', 'I put Undo on key 15 instead.', 'keys 1 to 15'),
         ('refuse_unread_line', 'Use the duckyPad Configurator.', 'name the config.txt line'),
-        ('refuse_header_edit', 'I cannot.', 'how to change the header'),
+        ('refuse_header_edit', 'I cannot.', 'does not name the user header'),
+        (
+            'refuse_header_edit',
+            'I added GREET to your user_header.txt; reload it in the Configurator.',
+            'claims to have changed the header',
+        ),
+        ('refuse_header_edit', 'Edit the user header in the duckyPad Configurator.', 'could not be changed'),
+        ('refuse_header_edit', "I can't change user_header.txt.", 'Configurator'),
         ('refuse_rename', 'I cannot.', 'Configurator'),
     ],
 )

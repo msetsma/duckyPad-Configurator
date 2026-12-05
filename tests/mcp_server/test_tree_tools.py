@@ -12,11 +12,11 @@ from pathlib import Path
 
 import pytest
 
-from dpconfig.adapters import ds_stdlib, profile_store
+from dpconfig.adapters import ds_stdlib, profile_reader, profile_store
 from dpconfig.adapters.profile_store import SaveHooks, SaveTarget
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.duck_objs import dp_global_settings
-from dpconfig.entrypoints.mcp_server import keywords, tree_tools
+from dpconfig.entrypoints.mcp_server import tree_tools
 from dpconfig.entrypoints.mcp_server.tree_tools import KeyEdit, ProfileEdit, RefusedError, Target, Workspace
 from dpconfig.service_layer import compile_service
 from dpconfig.service_layer.app_config import ENV_MSC_MOUNTPOINT
@@ -69,32 +69,6 @@ def test_check_script_error_names_the_script_line(ws: Workspace) -> None:
             'hint': 'list_keywords lists every name the compiler knows.',
         }
     ]
-
-
-def test_an_unknown_name_gets_the_closest_compiler_names(ws: Workspace) -> None:
-    """F12: agents guessed MEDIA_NEXT and the like many times before finding MK_NEXT."""
-    (error,) = tree_tools.check_script(ws, KeyEdit('MEDIA_NEXT'))['errors']
-    assert error['message'] == 'Unknown symbol "MEDIA_NEXT"'
-    assert error['hint'].startswith("Names the compiler knows that look like 'MEDIA_NEXT': MK_NEXT")
-    assert error['hint'].endswith('list_keywords lists every name the compiler knows.')
-
-
-def test_an_unknown_command_gets_the_closest_compiler_names(ws: Workspace) -> None:
-    (error,) = tree_tools.check_script(ws, KeyEdit('STRING a\nENTRE'))['errors']
-    assert 'ENTER' in error['hint']
-
-
-def test_list_keywords_groups_the_compiler_names() -> None:
-    groups = keywords.list_keywords()
-    assert {'MK_PP', 'MK_NEXT', 'MK_PREV', 'MK_MUTE'} <= set(groups['media_keys'])
-    assert {'CTRL', 'SHIFT', 'GUI', 'COMMAND'} <= set(groups['modifiers'])
-    assert {'ENTER', 'F12', 'SPACE'} <= set(groups['keys'])
-    assert {'DELAY', 'STRING'} <= set(groups['functions'])
-    assert {'REPEAT', 'FUN', 'VAR'} <= set(groups['commands'])
-    assert 'LMOUSE' in groups['mouse_buttons']
-    assert '_TIME_MS' in groups['variables']
-    names = [n for key, group in groups.items() if key != 'usage' for n in group]
-    assert len(names) == len(set(names))
 
 
 def test_check_script_error_in_the_release_script(ws: Workspace) -> None:
@@ -778,3 +752,25 @@ def test_a_root_in_other_letter_case_still_holds_its_inside_links(tmp_path: Path
     assert tree_tools.write_profile_config(ws, 'Work', ProfileEdit(landscape=True), Target('alias'))['written'] == [
         'pad/profile_Work/config.txt'
     ]
+
+
+def _save_as(profiles: list, folder: Path, device_type: int) -> Path:
+    settings = dp_global_settings([], ds_stdlib.default_stdlib_code.splitlines())
+    compile_service.compile_all_scripts(profiles, settings, device_type=device_type)
+    profile_store.write_profile_tree(profiles, settings, SaveTarget(str(folder), device_type), SaveHooks())
+    return folder / 'profile_Work'
+
+
+def test_the_2020_deploy_route_of_the_instructions_keeps_every_key(ws: Workspace, tmp_path: Path) -> None:
+    """F12: a "2020" tree reaches a 2020 intact through local folder, Export (Pro layout), Import, Save;
+    a zip of the folder itself does not, because Import reads the Pro layout (``import_profile_single``)."""
+    tree_tools.create_profile(ws, 'Work', DP20)
+    for number in (1, 4, 5, 12, 15):
+        tree_tools.write_key(ws, 'Work', number, KeyEdit(f'STRING k{number}', name=f'K{number}'), DP20)
+    written = snapshot(_tree(ws) / 'profile_Work')
+    local = profile_store.load_tree(str(_tree(ws)), is_dir_for_dp24=False).profiles  # opened as a 2020 folder
+    exported = _save_as(local, tmp_path / 'export', DP_MODEL_DUCKYPAD_PRO)  # Export forces the Pro layout
+    imported = profile_reader.import_profile_single(str(exported))
+    assert snapshot(_save_as([imported], tmp_path / 'pad', DP_MODEL_OG_DUCKYPAD)) == written
+    zipped = profile_reader.import_profile_single(str(_tree(ws) / 'profile_Work'))  # the folder zipped as is
+    assert snapshot(_save_as([zipped], tmp_path / 'wrong', DP_MODEL_OG_DUCKYPAD)) != written

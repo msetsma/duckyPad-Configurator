@@ -290,8 +290,9 @@ def _writable(ws: Workspace, path: Path, given: str) -> Path:
     if drive is not None:
         raise RefusedError(
             f'{path} looks like a mounted duckyPad drive ({drive!r}). This server never writes to a device. '
-            'Write to a local folder. To put a profile on the pad, zip its profile_<name> folder, then in the '
-            'duckyPad Configurator Connect the pad, Import the zip and Save.'
+            'Write to a local folder. To put a Pro profile on the pad, zip its profile_<name> folder, then in the '
+            'duckyPad Configurator Connect the pad, Import the zip and Save. Import reads the Pro layout: for a '
+            '"2020" tree, follow the 2020 steps in the server instructions instead.'
         )
     if path.is_relative_to(Path(ws.app_data).resolve()):
         raise RefusedError(

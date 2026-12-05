@@ -67,7 +67,8 @@ def test_a_refusal_comes_back_as_a_tool_error(tmp_path: Path) -> None:
     result = _with_client(tmp_path, body)
     assert result.is_error is True
     assert 'looks like a mounted duckyPad drive' in result.content[0].text
-    assert 'zip its profile_<name> folder' in result.content[0].text  # F12 P1: Import takes a zip
+    assert 'To put a Pro profile on the pad, zip its profile_<name> folder' in result.content[0].text  # F12 P1
+    assert 'for a "2020" tree, follow the 2020 steps in the server instructions' in result.content[0].text
     assert not (tmp_path / 'root' / 'DP24_ABCD').exists()
 
 
@@ -75,8 +76,9 @@ def test_the_instructions_carry_the_rules_the_evals_showed_missing(tmp_path: Pat
     """F12 P1 to P4: the deploy steps, the keyword tool, the label lines, and no imitation of a missing tool."""
 
     text = ' '.join(INSTRUCTIONS.split())
-    assert 'zips its profile_<name> folder' in text  # P1
-    assert 'Imports the zip' in text
+    assert 'A "pro" tree: zip its profile_<name> folder, Connect the pad, Import the zip, Save.' in text  # P1
+    assert 'A "2020" tree: do not zip it; Import reads the Pro layout' in text
+    assert 'Export the profile (Export writes the Pro layout), then Connect the pad, Import that exported zip' in text
     assert 'list_keywords' in text  # P2
     assert 'two lines of at most 7 characters each: name and name_line2' in text  # P4
     assert 'No tool deletes, renames or moves a key or profile, or writes user_header.txt' in text  # P3
