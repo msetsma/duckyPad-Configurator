@@ -13,7 +13,7 @@
 //!   tells a page that loads later what happened before it listened.
 
 use std::fs::OpenOptions;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::{ChildStdin, Command, Stdio};
 use std::sync::Mutex;
@@ -75,6 +75,23 @@ fn core_command(app: &AppHandle) -> Result<Command, String> {
     Ok(cmd)
 }
 
+/// Calls `f` with each line of `pipe` until end of file. A line that is not UTF-8 (the core's
+/// stderr in the Windows ANSI code page, B178) is decoded lossily, so the pipe keeps draining.
+fn for_each_line(pipe: impl Read, mut f: impl FnMut(String)) {
+    let mut reader = BufReader::new(pipe);
+    let mut buf = Vec::new();
+    loop {
+        buf.clear();
+        match reader.read_until(b'\n', &mut buf) {
+            Ok(0) | Err(_) => break,
+            Ok(_) => {
+                let line = String::from_utf8_lossy(&buf);
+                f(line.trim_end_matches(['\n', '\r']).to_owned());
+            }
+        }
+    }
+}
+
 fn start_core(app: &AppHandle) -> Result<(), String> {
     let mut cmd = core_command(app)?;
     cmd.stdin(Stdio::piped())
@@ -100,9 +117,8 @@ fn start_core(app: &AppHandle) -> Result<(), String> {
     core().stdin = child.stdin.take();
 
     let out_app = app.clone();
-    thread::spawn(move || {
-        for line in BufReader::new(stdout).lines() {
-            let Ok(line) = line else { break };
+    let reader = thread::spawn(move || {
+        for_each_line(stdout, |line| {
             if cfg!(debug_assertions) {
                 eprintln!("[core >] {line}");
             }
@@ -110,7 +126,7 @@ fn start_core(app: &AppHandle) -> Result<(), String> {
                 Ok(msg) => drop(out_app.emit("core", msg)),
                 Err(_) => drop(out_app.emit("core-garbage", line)),
             }
-        }
+        });
     });
 
     let log_path = core().log_path.clone();
@@ -119,20 +135,21 @@ fn start_core(app: &AppHandle) -> Result<(), String> {
             std::fs::create_dir_all(p.parent()?).ok()?;
             OpenOptions::new().create(true).append(true).open(p).ok()
         });
-        for line in BufReader::new(stderr).lines() {
-            let Ok(line) = line else { break };
+        for_each_line(stderr, |line| {
             if let Some(f) = file.as_mut() {
                 let _ = writeln!(f, "{line}");
             }
             if cfg!(debug_assertions) {
                 eprintln!("[core] {line}");
             }
-        }
+        });
     });
 
     let exit_app = app.clone();
     thread::spawn(move || {
         let code = child.wait().ok().and_then(|s| s.code());
+        // Every stdout line goes out before `core-exit`, so a page never sees a reply after the exit.
+        let _ = reader.join();
         {
             let mut state = core();
             state.exited = true;

@@ -105,6 +105,17 @@ describe('app frame', () => {
     expect(screen.queryByTestId('busy-overlay')).toBeNull();
   });
 
+  it('keeps "stopped" when a late hello arrives after the exit', async () => {
+    const fake = setup();
+    await waitFor(() => expect(status()).toHaveTextContent('Not connected'));
+    act(() => fake.exit(3));
+    await waitFor(() => expect(status()).toHaveTextContent('exit code 3'));
+    // A line the core wrote before it ended, delivered after the exit event.
+    act(() => (fake as unknown as { emit: (m: unknown) => void }).emit({ type: 'hello', protocol: 1, accepted: true, pid: 1, frozen: false }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(status()).toHaveTextContent('exit code 3');
+  });
+
   it('shows a core that could not start, with the log path', async () => {
     const fake = new FakeCore();
     const broken: Transport = Object.assign(Object.create(fake), {

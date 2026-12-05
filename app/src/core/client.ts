@@ -136,6 +136,7 @@ export class CoreClient {
   }
 
   private onHello(hello: HelloReply): void {
+    if (this.view.phase === 'stopped') return; // a late line from a core that has ended
     if (!hello.accepted) {
       this.set({ phase: 'refused', hello, state: null });
       return;

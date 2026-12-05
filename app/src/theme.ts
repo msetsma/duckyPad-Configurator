@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import type { Transport } from './transport';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
@@ -34,6 +34,12 @@ function onSystemChange(fn: () => void): () => void {
   return () => query?.removeEventListener('change', fn);
 }
 
+/** Set `data-theme` before React renders, so a dark start never paints the light tokens. */
+export function applyStoredTheme(): void {
+  const choice = loadChoice();
+  document.documentElement.dataset.theme = choice === 'system' ? (systemIsDark() ? 'dark' : 'light') : choice;
+}
+
 /**
  * The theme choice (system, light, dark; feature A3) and the theme it resolves to. Sets
  * `data-theme` on <html> and the window theme, so the title bar follows (edge case WN-11).
@@ -44,7 +50,7 @@ export function useTheme(transport: Transport): [ThemeChoice, (choice: ThemeChoi
   const dark = useSyncExternalStore(onSystemChange, systemIsDark);
   const resolved = choice === 'system' ? (dark ? 'dark' : 'light') : choice;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = resolved;
   }, [resolved]);
 
