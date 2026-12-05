@@ -8,8 +8,8 @@ Run from source: `cd src`, then `uv run python duckypad_core.py` (the entry file
 
 - One JSON object per line, UTF-8, each way. `type` tells the messages apart. The core writes ASCII only: `json.dumps` with `ensure_ascii` escapes every other character, a lone surrogate included, so a path Python decoded with `surrogateescape` (a file name that is not UTF-8 on Linux) goes out as `\udcxx`. A client sends such a path back as it got it (a JS string keeps the lone surrogate, and `JSON.stringify` writes it as `\udcxx`). The core decodes each incoming line as strict UTF-8 and parses it with `json.loads`, which takes the escape, and then validates it with pydantic in strict Python mode (`protocol.parse_client_message`): pydantic's own JSON parser rejects a lone surrogate. Strict Python mode takes no enum value from a string and no tuple from an array, so the records a client sends use `Literal` and `list` fields only (`tests/core_process/test_bridge.py` checks it).
 - stdout carries protocol lines only. At start the core keeps a duplicate of fd 1 for the protocol and points fd 1 at stderr, so `print`, `console_log`, `os.write(1, ...)` and C libraries all write to stderr (spike check S10). The shell sends stderr to a log file.
-- End of file on stdin means the UI is gone. The core answers the open question No, finishes the command it runs and the ones it already accepted (every later question is No at once), then exits with code 0. A Save in its writes completes (rule 4). The shell never kills the core, and it uses no Windows job object with kill-on-close for it (that would break rule 4).
-- A failed write to stdout marks the UI gone. The core answers the open question No, drops later messages, answers every later question No and keeps running its commands until end of file.
+- End of file on stdin means the UI is gone. The core gives the open question its no-answer result (see Questions: No or Cancel, or a cancelled command where No would go on, D17), finishes the command it runs and the ones it already accepted (every later question gets its no-answer result at once), then exits with code 0. A Save in its writes completes (rule 4). The shell never kills the core, and it uses no Windows job object with kill-on-close for it (that would break rule 4).
+- A failed write to stdout marks the UI gone. The core gives the open question its no-answer result, drops later messages, gives every later question its no-answer result and keeps running its commands until end of file.
 
 ## TypeScript types
 
@@ -114,7 +114,7 @@ Each dialog a flow opens is a `question`, in the order the Tk GUI shows them, wi
 | `askyesno` | Yes/No, a choice where No is an answer too (No picks the duckyPad 2020 in the model questions) | `true` for Yes | the command is cancelled: Connect or Open folder loads nothing and keeps the previous target |
 | `askokcancel` | OK/Cancel | `true` for OK | `false` |
 | `askyesno_warning` | Yes/No with the warning icon; No is the default button | `true` for Yes | `false`; for the stale key file question the Save is cancelled (D17) |
-| `showinfo`, `showerror`, `showwarning` | a message | `null` once it was closed | `null` |
+| `showinfo`, `showerror`, `showwarning` | a message | `null` once it was closed | `null`; for the skipped-items notice the Save is cancelled (D17) |
 | `askdirectory` | folder picker | the path, `""` for Cancel | `""` |
 | `askopenfilename` | file picker | the path, `""` for Cancel | `""` |
 | `pick_device` | the device picker; `choices` holds its rows | the row's index, `-1` for Cancel | `-1` |
