@@ -184,9 +184,11 @@ DEFAULT_STEPS = SaveSteps(save_everything=save_everything, backup_dir_name=make_
 
 def show_skipped_notice_once(state: Session, ports: SavePorts) -> None:
     """B4: tell the user once per load which skipped items Save keeps on the device."""
-    notice = state.skipped_on_load.take_notice()
+    notice = state.skipped_on_load.pending_notice()
     if notice:
+        # D17: a UI gone here raises ChoiceUnansweredError, so the notice stays owed for the next Save.
         ports.dialogs.showwarning(load_notice.NOTICE_TITLE, notice)
+        state.skipped_on_load.take_notice()
 
 
 def linked_profiles_text(folders: Sequence[str], target: str, files: Sequence[str] = ()) -> str:
@@ -471,11 +473,11 @@ def save_click(
     if steps.save_everything(state, ports, this_backup_path, state.device) is False:
         ports.dialogs.showerror('Error', 'Backup save failed')
         return
-    show_skipped_notice_once(state, ports)
     try:
+        show_skipped_notice_once(state, ports)
         _sync_to_target(state, ports, this_backup_path, profile_name)
     except ChoiceUnansweredError:
-        # D17: the UI is gone at a question whose No goes on writing; raised before the sync starts.
+        # D17: the UI is gone at a question whose No or OK goes on writing; raised before the sync starts.
         console.info('save_click: a choice got no answer: Save cancelled')
         ports.status.set('Save cancelled')
     except EjectTimeoutError as e:

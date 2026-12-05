@@ -119,7 +119,7 @@ Each dialog a flow opens is a `question`, in the order the Tk GUI shows them, wi
 | `askopenfilename` | file picker | the path, `""` for Cancel | `""` |
 | `pick_device` | the device picker; `choices` holds its rows | the row's index, `-1` for Cancel | `-1` |
 
-An answer of the wrong type counts as no answer; an answer to a question that is not open is ignored. No answer means No or Cancel where No stops or cancels: that is the safe side of the data-loss questions (deleting profiles, dropping keys, replacing unsaved edits). Where No is a choice that goes on, no answer cancels the command instead (D17): a plain `askyesno` (No picks the duckyPad 2020; Connect or Open folder loads nothing) and Save's `askyesno_warning` about stale key files (`bridge.CHOICE_WARNINGS`; No keeps the old files and goes on writing, so Save cancels before its device backup and sync, with the edits still unsaved).
+An answer of the wrong type counts as no answer; an answer to a question that is not open is ignored. No answer means No or Cancel where No stops or cancels: that is the safe side of the data-loss questions (deleting profiles, dropping keys, replacing unsaved edits). Where No is a choice that goes on, no answer cancels the command instead (D17): a plain `askyesno` (No picks the duckyPad 2020; Connect or Open folder loads nothing) and the Save warnings in `bridge.CHOICE_WARNINGS`: the `askyesno_warning` about stale key files (No keeps the old files and goes on writing) and the `showwarning` skipped-items notice (OK goes on writing). Save then cancels before its device backup and sync, with the edits still unsaved and the notice still owed to the next Save.
 
 ## Errors
 

@@ -18,7 +18,7 @@ from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, Questions
 from dpconfig.entrypoints.core_process.core import Core, new_app_state
 from dpconfig.entrypoints.core_process.protocol import NO_ANSWER, OpenFolder, QuestionKind
 from dpconfig.entrypoints.core_process.transport import LineWriter
-from dpconfig.service_layer import stale_key_files
+from dpconfig.service_layer import load_notice, stale_key_files
 from dpconfig.service_layer.ui_ports import ChoiceUnansweredError
 
 
@@ -121,6 +121,28 @@ def test_an_answer_of_the_wrong_type_counts_as_no(
         assert asker.get() == NO_ANSWER[kind]
 
 
+# D17: the warnings whose No or OK goes on writing: (the call, an answer that fits, one that does not).
+CHOICE_ASKS: dict[str, tuple[Callable[[BridgeDialogs], object], object, object]] = {
+    'stale_key_files': (lambda d: d.askyesno_warning(stale_key_files.STALE_TITLE, 'M'), False, None),
+    'skipped_notice': (lambda d: d.showwarning(load_notice.NOTICE_TITLE, 'M'), None, 0),
+}
+
+
+@pytest.mark.parametrize('name', CHOICE_ASKS)
+def test_a_choice_warning_goes_on_with_its_answer_and_cancels_with_a_wrong_one(
+    make_peer: Callable[..., Peer], name: str
+) -> None:
+    ask, fits, wrong = CHOICE_ASKS[name]
+    peer = make_peer()
+    dialogs = _attached(peer)
+    asker = _Asker(lambda: ask(dialogs))
+    peer.answer(_question(peer)['id'], fits)
+    assert asker.get() is fits
+    asker = _Asker(lambda: ask(dialogs))
+    peer.answer(_question(peer)['id'], wrong)
+    assert isinstance(asker.get(), ChoiceUnansweredError)
+
+
 def test_pick_device_sends_its_rows_and_cancel_is_minus_one(make_peer: Callable[..., Peer]) -> None:
     peer = make_peer()
     dialogs = _attached(peer)
@@ -182,6 +204,8 @@ def test_after_a_failed_write_every_question_is_no_at_once(make_peer: Callable[.
     assert isinstance(_Asker(lambda: dialogs.askyesno('T', 'M')).get(), ChoiceUnansweredError)
     stale = _Asker(lambda: dialogs.askyesno_warning(stale_key_files.STALE_TITLE, 'M')).get()
     assert isinstance(stale, ChoiceUnansweredError)  # D17: its No goes on writing
+    notice = _Asker(lambda: dialogs.showwarning(load_notice.NOTICE_TITLE, 'M')).get()
+    assert isinstance(notice, ChoiceUnansweredError)  # D17: its OK goes on writing
     peer.send({'type': 'hello', 'protocol': protocol.PROTOCOL})  # a hello cannot revive a dead stdout
     assert _Asker(lambda: dialogs.askokcancel('T', 'M')).get() is False
 

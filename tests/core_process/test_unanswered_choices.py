@@ -14,6 +14,7 @@ import pytest
 from core_process.core_support import Peer
 from core_process.test_operations import (
     GONE,
+    NOTICE,
     SCENARIOS,
     STALE,
     Side,
@@ -28,18 +29,21 @@ from dpconfig.entrypoints.core_process.protocol import PROTOCOL
 
 
 @pytest.mark.parametrize('how', [*GONE, 'malformed'])
-def test_a_gone_ui_at_the_stale_key_file_question_cancels_the_save(
-    tmp_path: Path, make_peer: Callable[..., Peer], how: str
+@pytest.mark.parametrize('at', [STALE, NOTICE], ids=['stale_key_files', 'skipped_notice'])
+def test_a_gone_ui_at_a_save_question_that_goes_on_writing_cancels_the_save(
+    tmp_path: Path, make_peer: Callable[..., Peer], at: tuple[str, str], how: str
 ) -> None:
-    """D17: No there keeps the old key files and goes on writing, so no answer must cancel, not answer No.
+    """D17: No at the stale key file question keeps the old files and OK at the skipped-items notice goes on,
+    and both go on writing, so no answer must cancel the Save, not answer for the user.
 
     The Save stops before its device backup and sync: the target keeps its files, the edits stay
-    unsaved and the old files are not remembered as kept (``skipped_on_load.keep`` is not called).
+    unsaved, the old files are not remembered as kept (``skipped_on_load.keep`` is not called), and
+    a notice that got no answer is still owed to the next Save.
     """
     scenario = SCENARIOS['open_and_save_every_data_loss_question']
-    stale = scenario.order.index(STALE)
+    index = scenario.order.index(at)
     save = scenario.steps.index(Step('save'))
-    before = _run_direct(_side(tmp_path, 'before', scenario), scenario.answers[:stale], last_step=save - 1)
+    before = _run_direct(_side(tmp_path, 'before', scenario), scenario.answers[:index], last_step=save - 1)
     peers: list[Peer] = []
 
     def capture(**kwargs: Any) -> Peer:
@@ -48,11 +52,13 @@ def test_a_gone_ui_at_the_stale_key_file_question_cancels_the_save(
 
     side = _side(tmp_path, 'core', scenario)
     first = before.steps_with_questions[0]
-    core = _run_core(side, scenario.answers[:stale], capture, gone_at=stale, how=how, first_asking_step=first)
-    assert core.order()[-1] == STALE or how == 'failed_write'
+    core = _run_core(side, scenario.answers[:index], capture, gone_at=index, how=how, first_asking_step=first)
+    assert core.order()[-1] == at or how == 'failed_write'
     assert core.files == before.files
     assert core.model[-1] is True  # unsaved
-    assert not peers[0].core.app.session.skipped_on_load.kept
+    skipped = peers[0].core.app.session.skipped_on_load
+    assert not skipped.kept
+    assert (skipped.pending_notice() != '') == (at == NOTICE)
     assert all(status != 'Done!' for status in core.statuses)
 
 
