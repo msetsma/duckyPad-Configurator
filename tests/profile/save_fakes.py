@@ -193,6 +193,7 @@ def make_save_run(
         import_zip=profile_transfer.import_profile_zip,
         prune_backups=lambda backup_path, current: (),
         file_job=run_here,
+        show_profile=record('show_profile'),
     )
     ports = SavePorts(dialogs=gui, status=gui, grid=gui, deps=replace(defaults, **deps))
     return SaveRun(state=state, ports=ports, steps=steps)

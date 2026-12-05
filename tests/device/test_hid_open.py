@@ -10,6 +10,7 @@ import pytest
 
 from device.fake_hid import FakeFirmware, FakeHidBus, FakeSdCard
 from dpconfig.adapters import dp20_dumpsd, hid_common, hid_find, hid_op, hid_open, sync_exec
+from dpconfig.domain.domain_errors import DeviceReplyError
 from dpconfig.domain.dp_constants import profile_info_dot_txt
 from dpconfig.service_layer import connect_prompts
 
@@ -121,6 +122,12 @@ def _reset(_tmp: Path) -> None:
     hid_op.duckypad_hid_sw_reset({'serial': '1A2B3C4D', 'hid_path': b'pad'})
 
 
+def _show(_tmp: Path) -> None:
+    # The fake pad has loaded no profile of that name, so it answers INVALID_ARG after the open.
+    with pytest.raises(DeviceReplyError):
+        hid_op.show_profile({'serial': '1A2B3C4D', 'hid_path': b'pad'}, 'work')
+
+
 def _dump(tmp: Path) -> None:
     dp20_dumpsd.dump_sd(b'pad', str(tmp / 'dump'), str(tmp / 'backups'))
 
@@ -134,6 +141,7 @@ SITES = {
     'hid_common.duckypad_sync_rtc': _sync_rtc,
     'hid_find._read_profile_list': _read_profile_list,
     'hid_op.duckypad_hid_sw_reset': _reset,
+    'hid_op.show_profile': _show,
     'dp20_dumpsd.dump_sd': _dump,
     'sync_exec.apply_ops_hid': _sync,
 }

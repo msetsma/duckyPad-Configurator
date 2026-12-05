@@ -30,6 +30,7 @@ A single-process Python 3 / Tkinter app that edits macro profiles for duckyPad 2
 | History of finished work: fixed bugs, the done step 7, L and 8 plans. Read only when a task needs that history | `docs/archive/` |
 | F4: the MCP server (tools, write rules, registering it with Claude Code) | `docs/mcp-server.md` |
 | F12: agent evals of the MCP server (harness in `tools/mcp_evals/`, results, gap ranking) | `docs/mcp-evals.md` |
+| F13, F14: HID dev loop; `tools/hw/dp_ctl.py` to drive a real pad (info, go to profile, next and previous, sleep, wake, LED, reboot) and its rules for agents; Save's profile switch; firmware-fork plan | `docs/hid-dev-loop.md` |
 | F2: new UI plan (Tauri v2 + React, Python core as a bundled process; agreed 2026-12-03) | `docs/f2-new-ui/README.md` |
 | F2: the core process's message protocol and client rules | `docs/f2-new-ui/core-protocol.md` |
 
@@ -72,6 +73,7 @@ From the repo root: `uv sync`, then `cd src` and `uv run python duckypad_config.
 - `DUCKYPAD_REAL_CORPUS=<profile tree>` enables a local-only check that recompiling real saved profiles reproduces their `.dsb` files (optional `DUCKYPAD_REAL_STDLIB=<dpds_stdlib_*.txt>`). The corpus is private user data: read it in place, never copy or commit it. CI never sets it.
 - CI (`.github/workflows/tests.yml`) runs the suite on Windows, macOS and Linux with Python 3.13 only (`astral-sh/setup-uv`, `uv sync --locked`); it runs no `gui` tests (D14).
 - `@pytest.mark.gui` UI snapshots (`tests/ui/`, not run since D14) build the real GUI in a subprocess and compare its widget tree with `tests/ui/golden/<platform>/`. A refactor keeps them byte for byte; regenerate (`DUCKYPAD_REGEN_UI_SNAPSHOTS=1`) only for a documented UI change, reviewing every diff. Mismatches land in `tests/ui/_actual/` 
+- To test on a real pad, use `uv run python tools/hw/dp_ctl.py [--model pro|2020] <command>` (`docs/hid-dev-loop.md` §2): `info`, `goto <name|number>`, `next`, `prev`, `sleep`, `wake` and `led` are free to run (put the pad back on its profile afterwards); run `reboot` (`--msc` mounts the SD card) only when the task needs it. It sends no file, dump or SD command and works on macOS without root.
 - After changing `tk_gui` or `src/duckypad_config.py`: `uv run python -m py_compile src/duckypad_config.py src/dpconfig/entrypoints/tk/tk_gui.py`, then launch it briefly and check for a traceback. `.github/workflows/frozen-build.yml` (manual, and called by `release.yml` on a `v*` tag) builds and launches the Windows, macOS and Linux PyInstaller apps. Never press Connect or Save with a real device plugged in unless that is the task.
 
 ## Keeping docs true

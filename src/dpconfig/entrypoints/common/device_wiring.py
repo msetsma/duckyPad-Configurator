@@ -112,6 +112,7 @@ def save_deps(ui: SaveUi, config: AppConfig) -> SaveDeps:
         import_zip=profile_transfer.import_profile_zip,
         prune_backups=partial(backup_retention.prune_backups, keep=config.backup_keep),
         file_job=run_here,
+        show_profile=hid_op.show_profile,
     )
 
 

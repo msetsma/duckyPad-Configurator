@@ -105,6 +105,7 @@ FIELDS = {
         'refresh_hid_mirror',
         'reset',
         'show_encoders',
+        'show_profile',
         'status',
         'sw_reset',
         'temp_dir_path',

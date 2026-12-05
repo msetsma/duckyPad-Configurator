@@ -40,6 +40,7 @@ __all__ = [
     'HID_COMMAND_DELETE_DIR',
     'HID_COMMAND_DELETE_FILE',
     'HID_COMMAND_DUMP_SD',
+    'HID_COMMAND_GOTO_PROFILE_BY_NAME',
     'HID_COMMAND_OPEN_FILE_FOR_READING',
     'HID_COMMAND_OPEN_FILE_FOR_WRITING',
     'HID_COMMAND_READ_FILE',
@@ -51,6 +52,7 @@ __all__ = [
     'REPORT_ID',
     'STATUS_BUSY',
     'STATUS_INDEX',
+    'STATUS_NO_PROFILE',
     'STATUS_OK',
     'HidHandle',
     'Pacing',
@@ -67,6 +69,8 @@ MAX_PAYLOAD = FRAME_SIZE - PAYLOAD_START
 STATUS_INDEX = 2
 STATUS_OK = 0
 STATUS_BUSY = 2
+# The firmware's answer until it has loaded its profiles (a Pro in MSC mode never has).
+STATUS_NO_PROFILE = 4
 # An SD write or recursive folder delete on the 2020 takes this long.
 READ_TIMEOUT_MS = 5000
 # The device replies BUSY while a macro runs.
@@ -82,6 +86,7 @@ HID_COMMAND_DELETE_FILE = 17
 HID_COMMAND_CREATE_DIR = 18
 HID_COMMAND_DELETE_DIR = 19
 HID_COMMAND_SW_RESET = 20
+HID_COMMAND_GOTO_PROFILE_BY_NAME = 23
 HID_COMMAND_DUMP_SD = 32
 HID_COMMAND_OPEN_FILE_FOR_READING = 33
 HID_READ_FILE_PATH_SIZE_MAX = 55

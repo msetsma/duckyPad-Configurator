@@ -206,6 +206,7 @@ class SaveDeps:
     ``pump`` processes pending UI events after each compiled key (Tk: ``root.update``).
     ``file_job`` runs the flow's own file checks, so ``offload`` can put them on the worker (B11).
     ``prune_backups(backup_path, in_use_paths)`` deletes old backups after a successful Save (F10).
+    ``show_profile(device_info, name)`` waits for the rebooted duckyPad and switches it to profile ``name`` (F13).
     """
 
     backup_path: str
@@ -229,6 +230,7 @@ class SaveDeps:
     import_zip: Callable[[str, str], dp_profile]
     prune_backups: Callable[[str, Sequence[str]], object]
     file_job: FileJob
+    show_profile: Callable[[dict, str], object]
 
 
 @dataclass(frozen=True)

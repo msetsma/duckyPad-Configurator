@@ -19,12 +19,17 @@ from dpconfig.adapters.hid_transport import (
     HID_COMMAND_CREATE_DIR,
     HID_COMMAND_DELETE_DIR,
     HID_COMMAND_DELETE_FILE,
+    HID_COMMAND_GOTO_PROFILE_BY_NAME,
     HID_COMMAND_OPEN_FILE_FOR_WRITING,
     HID_COMMAND_SW_RESET,
     HID_COMMAND_WRITE_FILE,
     HID_READ_FILE_PATH_SIZE_MAX,
+    STATUS_BUSY,
+    STATUS_INDEX,
+    STATUS_NO_PROFILE,
+    STATUS_OK,
 )
-from dpconfig.domain.domain_errors import EjectTimeoutError, EjectUnconfirmedError
+from dpconfig.domain.domain_errors import DeviceReplyError, DeviceTimeoutError, EjectTimeoutError, EjectUnconfirmedError
 from dpconfig.domain.file_op import DpFileOp, FileAction
 
 
@@ -33,6 +38,7 @@ if 'win32' in sys.platform:
 
 __all__ = [
     'EJECT_TIMEOUT_S',
+    'SHOW_PROFILE_TIMEOUT_S',
     'do_hid_fileop',
     'duckypad_hid_sw_reset',
     'eject_drive',
@@ -43,6 +49,7 @@ __all__ = [
     'hid_write_file',
     'make_hid_file_path',
     'scan_duckypads',
+    'show_profile',
     'split_file_to_chunks',
 ]
 
@@ -65,6 +72,59 @@ def duckypad_hid_sw_reset(dp_dict: dict, reboot_into_usb_msc_mode: bool | int = 
         myh.write(frame)
     finally:
         myh.close()
+
+
+# A Pro back from MSC mode boots and loads its profiles in about 5 s (not measured); allow for a slow card.
+SHOW_PROFILE_TIMEOUT_S = 20.0
+_SHOW_PROFILE_RETRY_S = 0.5
+# Not there yet, or there but still starting: ask again.
+_TRY_AGAIN = (None, STATUS_BUSY, STATUS_NO_PROFILE)
+
+
+def _try_goto(serial: str, frame: list[int]) -> int | None:
+    """The status the duckyPad with ``serial`` answers to ``frame``; None when it is not there or does not answer."""
+    try:
+        matching = [dp['hid_path'] for dp in scan_duckypads() or () if dp['serial'] == serial]
+        if not matching:
+            return None
+        dev = hid.device()
+        hid_open.open_path(dev, matching[0])
+    except OSError:
+        return None
+    try:
+        return hid_transport.exchange(dev, frame, 'switching profile')[STATUS_INDEX]
+    except (OSError, DeviceTimeoutError):
+        return None
+    finally:
+        dev.close()
+
+
+def show_profile(
+    dp_dict: dict,
+    name: str,
+    timeout_s: float = SHOW_PROFILE_TIMEOUT_S,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> None:
+    """F13: after Save's reset, wait for the duckyPad with ``dp_dict``'s serial and switch it to profile ``name``.
+
+    Opcode 23 (go to profile by name, both firmwares). The pad is matched by serial, like
+    ``duckypad_hid_sw_reset``, since its HID path can change after the reboot. While it is gone, busy or still
+    loading its profiles (``NO_PROFILE``) the request is sent again until ``timeout_s``, then
+    ``DeviceTimeoutError``; any other status but OK (5 when no loaded profile has that name) raises
+    ``DeviceReplyError``. ``HidRequestError`` when ``name`` in UTF-8 does not fit a frame (61 bytes).
+    """
+    # UTF-8, as the app writes the profile names to the card (B54) and the firmware compares bytes (strcmp).
+    frame = hid_transport.make_frame(HID_COMMAND_GOTO_PROFILE_BY_NAME, list(name.encode('utf-8')))
+    deadline = clock() + timeout_s
+    status = _try_goto(dp_dict['serial'], frame)
+    while status in _TRY_AGAIN:
+        if clock() >= deadline:
+            raise DeviceTimeoutError(f'duckyPad did not come back within {timeout_s:g} s to show profile {name!r}.')
+        sleep(_SHOW_PROFILE_RETRY_S)
+        status = _try_goto(dp_dict['serial'], frame)
+    if status != STATUS_OK:
+        raise DeviceReplyError(f'duckyPad could not show profile {name!r} (status {status}).')
 
 
 def _volume_label(mountpoint: str) -> str | None:
