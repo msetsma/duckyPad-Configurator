@@ -4,7 +4,7 @@ History of finished work, moved out of the live docs on 2026-12-03 so that agent
 
 | File | What it holds |
 |---|---|
-| [tech-debt-fixed.md](tech-debt-fixed.md) | Every fixed, closed or accepted bug row (B1..B177 except those still in [../tech-debt.md](../tech-debt.md)), the resolved structural debt, the old test-gap map and the finished refactor order (steps 1 to 8 and L) |
+| [tech-debt-fixed.md](tech-debt-fixed.md) | Every fixed, closed or accepted bug row (B1..B178 except those still in [../tech-debt.md](../tech-debt.md)), the resolved structural debt, the old test-gap map and the finished refactor order (steps 1 to 8 and L) |
 | [roadmap-history.md](roadmap-history.md) | Finished roadmap entries (releases, fixes the graph waited on), removed from [../roadmap.md](../roadmap.md) |
 | [features-shipped.md](features-shipped.md) | Features removed from the roadmap when they shipped (F4, and F10 onwards) |
 | [step7-ui-split-plan.md](step7-ui-split-plan.md) | Step 7 (UI split) plan, slices 7.1 to 7.12, done |

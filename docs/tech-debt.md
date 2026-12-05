@@ -1,10 +1,10 @@
 # Technical debt: open bugs
 
-This file lists only live work: open bugs, a checklist of device tests owed, and open structural remainders. Features and their order are in [roadmap.md](roadmap.md). Every fixed, closed or accepted bug (B1..B177 not listed below), the finished refactor order (steps 1 to 8 and L) and the old test-gap map are in [archive/tech-debt-fixed.md](archive/tech-debt-fixed.md). Read the archive only when a task touches one of those IDs; `git log -S "B<N>"` also finds a bug's fix.
+This file lists only live work: open bugs, a checklist of device tests owed, and open structural remainders. Features and their order are in [roadmap.md](roadmap.md). Every fixed, closed or accepted bug (B1..B178 not listed below), the finished refactor order (steps 1 to 8 and L) and the old test-gap map are in [archive/tech-debt-fixed.md](archive/tech-debt-fixed.md). Read the archive only when a task touches one of those IDs; `git log -S "B<N>"` also finds a bug's fix.
 
 ## Rules
 
-- IDs (B1...) are stable labels. **Next free ID: B178.** Numbers reserved and never used: 116, 117, 122 to 129, 131 to 135, 138 to 141, 145 to 147, 150, 153, 155 to 157, 159 and 160.
+- IDs (B1...) are stable labels. **Next free ID: B179.** Numbers reserved and never used: 116, 117, 122 to 129, 131 to 135, 138 to 141, 145 to 147, 150, 153, 155 to 157, 159 and 160.
 - Current-code references name the module and symbol; line numbers appear only in history notes and are at `e8d5d58` unless the row names another commit or step. "Confirmed" means reproduced by running the code or unambiguous from it; "Plausible" means traced in code but not run. Firmware-dependent effects are UNCERTAIN.
 - Tag rule. A bug that is still open (fully or in part, or unconfirmed) is tagged with a bare `# B<N>` comment at its location (`grep -rn "# B<N>" src`) when it has one location in app code. A fixed bug's tag is removed with the fix. Exception: the `dsvm_*` compiler files (package `duckstack-compiler`, in the fork `msetsma/DuckStack`) keep their `# B<N> fix` comments. Two open bugs have no `# B<N>` tag in `src/`: B71, whose pin is the `_b71` test in `tests/`, and B154, which has more than one location.
 - Fixing a bug: make it a deliberate, documented change with a test (see [tests/README.md](../tests/README.md)), then move its row from this file to the archive with its status.
