@@ -29,6 +29,7 @@ A single-process Python 3 / Tkinter app that edits macro profiles for duckyPad 2
 | Test suites, port fakes, UI runners, goldens, regeneration rules | `tests/README.md` |
 | History of finished work: fixed bugs, the done step 7, L and 8 plans. Read only when a task needs that history | `docs/archive/` |
 | F4: the MCP server (tools, write rules, registering it with Claude Code) | `docs/mcp-server.md` |
+| F12: the agent eval harness for the MCP server (`tools/mcp_evals/`), its results and the proposed server changes | `docs/mcp-evals.md` |
 | F2: new UI plan (Tauri v2 + React, Python core as a bundled process; agreed 2026-12-03) | `docs/f2-new-ui/README.md` |
 | F2: the core process's message protocol and client rules | `docs/f2-new-ui/core-protocol.md` |
 

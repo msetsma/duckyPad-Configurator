@@ -6,7 +6,7 @@ The MCP server lets an agent (Claude Code or any other MCP client) draft duckySc
 
 It never talks to a duckyPad (owner decision 2026-12-04). It sends no HID command, writes nothing to the Pro's USB drive, and never resets or reboots a pad. To put a profile the agent wrote on a pad, zip its `profile_<name>` folder, Connect the pad in the duckyPad Configurator, Import the zip and Save ([user-flows.md §8](user-flows.md); Import reads the Pro layout). The app's Save then applies every safety rule (backup, delete confirm, protected paths). To review the work first, open the folder in the app as a local folder ([user-flows.md §3](user-flows.md)); a Save there writes that folder, not the pad. Agent chat inside the app is out of scope (owner decision 2026-12-01).
 
-Follow-ups ([roadmap.md](roadmap.md)): F12 tests how well an agent uses these tools and improves them from the results; F11 ships the server with the app, sets it up from the app and tells users it exists. Until then it runs from a source checkout only.
+Follow-ups ([roadmap.md](roadmap.md)): F12 tests how well an agent uses these tools ([mcp-evals.md](mcp-evals.md): the eval harness, its results and the proposed tool changes) and improves them from the results; F11 ships the server with the app, sets it up from the app and tells users it exists. Until then it runs from a source checkout only.
 
 ## 1. Run it
 
@@ -16,7 +16,7 @@ From a checkout, after `uv sync`:
 uv --directory <repo>/src run python -m dpconfig.entrypoints.mcp_server --root <folder>
 ```
 
-`--root` is required. It names the one folder the server may read and write. Every tool takes a `tree` argument, a folder under the root (`"."` is the root itself), and refuses a path that leads out of it, also through a symlink. A missing root exits with status 2. Give an absolute path: `uv --directory` changes the working folder.
+`--root` is required. It names the one folder the server may read and write. Every tool takes a `tree` argument, a folder under the root (`"."` is the root itself), and refuses a path that leads out of it, also through a symlink (§4). A missing root exits with status 2. Give an absolute path: `uv --directory` changes the working folder.
 
 Register it with Claude Code (all on one line; `--scope user` makes it available in every project):
 
@@ -47,13 +47,13 @@ Key numbers are the ones the tree's files use: `key3.txt` is key 3. A Pro tree h
 | Tool | What it does | Writes |
 |---|---|---|
 | `check_script` | Compiles a press script and an optional release script with the `allow_abort` / `dont_repeat` flags, exactly as Save does (`compile_service.compile_key`, then `compile_service.size_error`). `tree` supplies the `user_header.txt` that `USE_UH` reads; `USE_STDLIB` reads the app's cached stdlib (`shared.ext_lib_path`), or the built-in copy when there is none. Returns `ok`, `press_bytes`, `release_bytes`, and `errors`: per failing script its `line` (1-based, in the script), the compiler `message`, the `text` the app's dialog shows, and for an error in an imported line `imported_from` (`USE_UH` or `USE_STDLIB`) and `imported_line`. | nothing |
-| `list_profiles` | The profiles in `profile_info.txt` order with their key numbers, the user header text, the profile limit of the model, and what the load left out (`not_loaded`: paths the app does not read; `lost_lines`: lines of `profile_info.txt` and `config.txt` it does not read), as `profile_store.load_tree` reports them. | nothing |
-| `read_profile` | One profile: background and key-down colour, dim, landscape and encoder half-step settings, and every key with its number, kind (`key`, `encoder`, `expansion`), label lines, colour, flags and both scripts. A profile name matches ignoring case. | nothing |
+| `list_profiles` | The profiles in `profile_info.txt` order with their key numbers, the user header text, the profile limit of the model, and what the load left out (`not_loaded`: paths the app does not read; `lost_lines`: lines of `profile_info.txt` and `config.txt` it does not read), as `profile_store.load_tree` reports them (§4). | nothing |
+| `read_profile` | One profile: background and key-down colour, dim, landscape and encoder half-step settings, and every key with its number, kind (`key`, `encoder`, `expansion`), label lines, colour, flags and both scripts. A profile name matches ignoring case. `not_loaded` and `lost_lines` list what concerns this profile's folder. | nothing |
 | `write_key` | Creates or changes one key. `changes` holds `script`, `release_script`, `name` (label line 1, needed for a new key), `name_line2`, `color` (`"#rrggbb"`; `""` uses the background), `allow_abort`, `dont_repeat`; an omitted field keeps its value. It compiles the key first; a script that does not compile writes nothing and comes back as `ok: false` with `errors` as above. Then it writes `key<N>.txt` and `key<N>.dsb`, the release pair when the release script is not blank, and `config.txt` when the label, colour or flags changed. | key files, `config.txt` |
 | `write_profile_config` | Changes `bg_color`, `keydown_color` (`""` removes it), `dim_unused_keys`, `landscape`, `upper_encoder_halfstep`, `lower_encoder_halfstep`. | `config.txt`, only when it changes |
 | `create_profile` | Adds an empty profile at the end: makes `profile_<name>/config.txt` and appends `<number> <name>` to `profile_info.txt` (made when the tree is new; the tree folder too). | new profile folder, `profile_info.txt` |
 
-The tools return JSON objects (MCP structured content). A refusal comes back as a tool error whose text says why and what to do instead; so does a file the system refuses to read or write (`OSError`).
+The tools return JSON objects (MCP structured content). A refusal comes back as a tool error whose text says why and what to do instead; so does a file the system refuses to read or write (`OSError`). Every tool also refuses a tree that holds a symlink out of the root, or whose folder, or a user header read by `check_script`, is one (§4).
 
 Why these tools: the owner asked for compile, list, read and write. `create_profile` lets an agent start a new tree or add a profile without the app. Left out on purpose: deleting or renaming a key or profile, moving keys, and writing `user_header.txt` (a header change would need every key that uses `USE_UH` compiled and written again). Those stay in the app.
 
@@ -70,12 +70,26 @@ The writes keep the rules of the app's Save (`tree_tools` module docstring):
 - **Names.** A profile name the app would change (`profile_store.clean_input` with `MAX_PROFILE_NAME_LEN`: printable ASCII, no `< > : " / \ | ? *`, single spaces, at most 15 characters, no dot or space at the end) is refused, not changed, and so is one that clashes ignoring case with a profile in `profile_info.txt` or a `profile_*` folder (`profile_names.is_name_taken`, B12). Key label lines follow the editor's rule (`clean_input` with `KEY_NAME_MAX_CHAR_PER_LINE`, 7 characters).
 - **One call at a time.** A lock serializes the tool calls (`mcp_app._run`).
 
-## 4. Folders it never writes
+## 4. Folders it never writes, and symlinks
 
 - **A mounted duckyPad drive.** A folder whose path has a name matching `DP<digits>_<4 hex digits>` (the label `drive_wait.msc_disk_label` makes, `DP24_XXYY` for a Pro), ignoring case. macOS and Linux mount the drive at a folder of that name (`/Volumes/DP24_XXYY`). On Windows the drive is a letter, so the server also reads the volume label of the path's drive (`volume_label.volume_label`). Reading such a folder is allowed.
 - **The `DUCKYPAD_MS_MOUNTPOINT` override.** When it is set, a path that contains its text anywhere, ignoring case, is refused too: in one folder name, or in the whole path, as the app matches the mount point (`hid_op.get_duckypad_drive_mac`), so `/media/me/PAD` works. The server reads the variable from its own environment, so a client must pass it in the server's `env` (in `.mcp.json`, `"env": {"DUCKYPAD_MS_MOUNTPOINT": "/media/me/PAD"}`; with `claude mcp add`, `-e DUCKYPAD_MS_MOUNTPOINT=/media/me/PAD`).
 - **Symlinks.** Every write follows the symlinks of its tree folder and of each file and folder it writes (`tree_tools._writable`), then runs these checks and the root check on the real path. A profile folder, key file or `profile_info.txt` that links out of the root, onto a drive or into the app's data folder is refused.
 - **The app's data folder** (`shared.app_save_path`): the backups and the 2020 mirror that Save and the 2020 dump rely on.
+
+### Reads and symlinks
+
+Reads follow the same rule as writes (owner request 2026-12-04): the real path of every folder and file the server opens must be inside the root (`tree_tools._inside_root`).
+
+- **A link that ends inside the root is allowed**, as on the write side. Only the real path counts, so a chain of links is judged by where it ends, and an intermediate hop outside the root does not matter if the last one is inside. The key, profile folder or header it leads to is read as an ordinary file.
+- **A link that ends outside the root is refused**, never skipped without a word, never followed. A dangling link, or a loop, is judged by the path where its resolution stops: inside the root it reads as a missing file, outside it is refused as any other link. A Windows junction counts as a link: every entry is resolved, not only those `is_symlink` reports.
+- **The inside test is on identity** (`tree_tools._under_root`: the real path, or one of its parents, is the same folder as the root, by `samefile`), not on the spelling. A `--root` given in other letter case than the folder has, or through a firmlink (`/System/Volumes/Data/...`), still holds the links that lead into it. The paths are not lower-cased as `_path_text` does for the mount-point match: that would let `/data/Root` pass for `/data/root` on a case-sensitive file system.
+- **`tree`.** Every tool resolves the `tree` argument first; a tree folder that links out is a refusal (`'<tree>' is outside the root folder ...`).
+- **`check_script`.** The `user_header.txt` of `tree` is resolved the same way and refused when it links out.
+- **The load.** `profile_store.load_tree` opens whatever the tree names, links included; the GUI needs that and it is unchanged. The server looks first (`tree_tools._escaping_links`): it checks the real path of the tree's entries and of the entries in each `profile*` folder, which are the paths the load and its report touch. Other folders are not looked into. A folder that cannot be listed is left to the load, which refuses it as before (`The profile tree ... cannot be read`).
+  - Every tool that loads the tree (`list_profiles`, `read_profile`, `write_key`, `write_profile_config`, `create_profile`) refuses it while any such link exists. The refusal names each link by its path under the root, and where it leads, so the agent can tell the user which to remove or retarget: `pad/profile_Work/key3.txt (a symlink to /elsewhere/x)`. It does not list the profiles that are fine, and it never opens the file behind the link.
+- A hard link to a file outside the root cannot be told from a file and is read; nothing can be written through it (§4, `_write`).
+- A link swapped in by another process between the scan and the load is not caught (the same limit as §4 for writes).
 
 The mount-point text and each path are compared in Unicode NFC (APFS opens the NFC and NFD spellings of a name as one folder). A `DUCKYPAD_MS_MOUNTPOINT` of only whitespace refuses every write: the app takes it as set, and it then matches every drive. An empty value counts as unset, as in the app.
 
@@ -90,7 +104,11 @@ Limits:
 
 The app holds the opened folder in memory, and its Save makes the folder equal to that model. Close the folder in the app (or open it again after the agent's writes) before saving there, or the app writes its copy over the agent's work. The server holds no state between calls: each call loads the tree again.
 
-## 6. Code
+## 6. Agent evals (F12)
+
+`tools/mcp_evals/` runs Claude Code in headless mode against this server on seeded temp trees and scores what it wrote with `profile_store.load_tree` and the compiler. It is local only and makes paid model calls, so only the owner starts it. How to run it, the task set, the results and the proposed changes: [mcp-evals.md](mcp-evals.md).
+
+## 7. Code
 
 | Module | Responsibility |
 |---|---|
