@@ -117,10 +117,11 @@ fn start_core(app: &AppHandle) -> Result<(), String> {
     core().stdin = child.stdin.take();
 
     let out_app = app.clone();
+    // `writeln!` with the result dropped, not `eprintln!`: a closed shell stderr must not panic a thread that drains a core pipe.
     let reader = thread::spawn(move || {
         for_each_line(stdout, |line| {
             if cfg!(debug_assertions) {
-                eprintln!("[core >] {line}");
+                let _ = writeln!(std::io::stderr(), "[core >] {line}");
             }
             match serde_json::from_str::<Value>(&line) {
                 Ok(msg) => drop(out_app.emit("core", msg)),
@@ -140,7 +141,7 @@ fn start_core(app: &AppHandle) -> Result<(), String> {
                 let _ = writeln!(f, "{line}");
             }
             if cfg!(debug_assertions) {
-                eprintln!("[core] {line}");
+                let _ = writeln!(std::io::stderr(), "[core] {line}");
             }
         });
     });
@@ -168,7 +169,7 @@ fn core_send(msg: Value) -> Result<(), String> {
     let stdin = state.stdin.as_mut().ok_or("the core is not running")?;
     let mut line = msg.to_string();
     if cfg!(debug_assertions) {
-        eprintln!("[core <] {line}");
+        let _ = writeln!(std::io::stderr(), "[core <] {line}");
     }
     line.push('\n');
     stdin
