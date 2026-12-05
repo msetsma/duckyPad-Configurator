@@ -15,7 +15,8 @@ a gone target cancels Save; B175: a Pro's drive is found again by its label), re
 ask before it keeps old key files of a reassigned key (re-plan on Yes), copy
 the device's tree to app data, apply the sync, release the skipped files it
 wrote over, eject and reboot (MSC) or reboot and refresh the HID mirror
-(2020), show "Done!", then delete old backups (F10, a failure is only logged).
+(2020), switch the rebooted duckyPad to the profile the caller names (F13; the Tk app names none; a failure is only logged),
+show "Done!", then delete old backups (F10, a failure is only logged).
 B9: a ``DeviceError`` stops Save with no reboot; B56: so does
 a ``SyncDeleteError``. Step 8.4: an ``EjectTimeoutError`` ends it with a warning, no reboot and no "Done!"
 (B76: after an ``EjectUnconfirmedError`` the edits also count as unsaved).
@@ -71,6 +72,7 @@ __all__ = [
     'IMPORT_CLASH_TEXT',
     'IMPORT_NO_NAME_TEXT',
     'MIRROR_GONE_TEXT',
+    'SHOW_PROFILE_STATUS',
     'TARGET_GONE_TEXT',
     'SaveSteps',
     'ask_stale_key_files',
@@ -91,6 +93,7 @@ __all__ = [
     'save_click',
     'save_everything',
     'save_profile_to_temp_dir',
+    'show_profile',
     'show_skipped_notice_once',
     'too_many_profiles_text',
     'untrimmed_names_text',
@@ -99,6 +102,7 @@ __all__ = [
 COMPILE_STATUS = 'Compiling...'
 BACKUP_STATUS = 'Backing up current profiles...'
 EJECT_TIMEOUT_STATUS = 'Saved, but not ejected'
+SHOW_PROFILE_STATUS = 'Opening {name} on the duckyPad...'
 EJECT_TIMEOUT_TITLE = 'Do not unplug yet'
 DRIVE_TIMEOUT_TEXT = (
     "duckyPad didn't show up in time!\n\nNothing was written to it. Your edits are kept: press Save to try again."
@@ -394,7 +398,23 @@ def _ready_target(state: Session, ports: SavePorts) -> bool:
     return False
 
 
-def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str) -> None:
+def show_profile(state: Session, ports: SavePorts, name: str | None) -> None:
+    """F13: switch the duckyPad Save just rebooted to profile ``name``; a failure is only logged.
+
+    Not for a local folder, or when the caller names no profile (the Tk app never does). The edits are saved by now, so a pad that does
+    not come back, or answers with an error, must not turn the Save into a failure.
+    """
+    if name is None or state.device.connection_type not in (state.device.usbmsc, state.device.hidmsg):
+        return
+    ports.status.set(SHOW_PROFILE_STATUS.format(name=name))
+    ports.status.update()
+    try:
+        ports.deps.show_profile(dict(connected_info(state.device)), name)
+    except (DuckypadError, OSError) as e:
+        console.warning('show_profile %r: %s', name, e)
+
+
+def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, profile_name: str | None) -> None:
     deps = ports.deps
     if not _ready_target(state, ports):
         return
@@ -416,6 +436,7 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str) -> 
     state.skipped_on_load.synced(this_backup_path, deleting, renamed_dirs(plan.ops), deps.file_job)
     _reboot_device(state, ports, this_backup_path, protected)
     state.mark_saved()
+    show_profile(state, ports, profile_name)
     ports.status.set('Done!')
     prune_backups(state, ports, this_backup_path)
 
@@ -433,8 +454,13 @@ def prune_backups(state: Session, ports: SavePorts, this_backup_path: str) -> No
         console.exception('prune_backups: %s', e)
 
 
-def save_click(state: Session, ports: SavePorts, steps: SaveSteps = DEFAULT_STEPS) -> None:
-    """Save: write a new backup of the model, then make the target equal to it (see the module docstring)."""
+def save_click(
+    state: Session, ports: SavePorts, steps: SaveSteps = DEFAULT_STEPS, profile_name: str | None = None
+) -> None:
+    """Save: write a new backup of the model, then make the target equal to it (see the module docstring).
+
+    ``profile_name``, when given, is the profile the rebooted duckyPad then shows (F13). The Tk app passes none.
+    """
     if has_linked_profiles(state, ports) or has_too_many_profiles(state, ports):
         return
     if has_long_names(state, ports) or has_untrimmed_names(state, ports):
@@ -447,7 +473,7 @@ def save_click(state: Session, ports: SavePorts, steps: SaveSteps = DEFAULT_STEP
         return
     show_skipped_notice_once(state, ports)
     try:
-        _sync_to_target(state, ports, this_backup_path)
+        _sync_to_target(state, ports, this_backup_path, profile_name)
     except EjectTimeoutError as e:
         if not isinstance(e, EjectUnconfirmedError):  # B76: the edits stay unsaved, so Connect asks first
             state.mark_saved()  # every file was written

@@ -70,7 +70,7 @@ def offload_fw_gate(ports: FwGatePorts, jobs: JobRunner, pump: Callable[[], obje
 
 
 def offload_save(ports: SavePorts, jobs: JobRunner) -> SavePorts:
-    """``ports`` whose file checks, plan, backups, sync, eject, reset, mirror refresh and unzip run through ``jobs``."""
+    """``ports`` whose file checks, plan, backups, sync, eject, reset, mirror refresh, profile switch and unzip run through ``jobs``."""
     deps, pump = ports.deps, ports.status.update
 
     def apply_sync(plan: SyncPlan, device: DuckyPadDevice, progress: ProgressCallback | None) -> object:
@@ -95,5 +95,6 @@ def offload_save(ports: SavePorts, jobs: JobRunner) -> SavePorts:
             import_zip=_offloaded(deps.import_zip, jobs, pump),
             prune_backups=_offloaded(deps.prune_backups, jobs, pump),
             file_job=file_job,
+            show_profile=_offloaded(deps.show_profile, jobs, pump),
         ),
     )
