@@ -67,7 +67,7 @@ Each dialog a flow opens is a `question`, in the order the Tk GUI shows them, wi
 
 | `kind` | Tk dialog | `value` | No answer |
 |---|---|---|---|
-| `askyesno` | Yes/No | `true` for Yes | `false` |
+| `askyesno` | Yes/No, a choice where No is an answer too (No picks the duckyPad 2020 in the model questions) | `true` for Yes | the command is cancelled: Connect or Open folder loads nothing and keeps the previous target |
 | `askokcancel` | OK/Cancel | `true` for OK | `false` |
 | `askyesno_warning` | Yes/No with the warning icon; No is the default button | `true` for Yes | `false` |
 | `showinfo`, `showerror`, `showwarning` | a message | `null` once it was closed | `null` |
@@ -75,7 +75,7 @@ Each dialog a flow opens is a `question`, in the order the Tk GUI shows them, wi
 | `askopenfilename` | file picker | the path, `""` for Cancel | `""` |
 | `pick_device` | the device picker; `choices` holds its rows | the row's index, `-1` for Cancel | `-1` |
 
-An answer of the wrong type counts as no answer; an answer to a question that is not open is ignored. No answer means No or Cancel: that is the safe side of every data-loss question (deleting profiles, dropping keys, replacing unsaved edits).
+An answer of the wrong type counts as no answer; an answer to a question that is not open is ignored. No answer means No or Cancel: that is the safe side of every data-loss question (deleting profiles, dropping keys, replacing unsaved edits). A plain `askyesno` is the exception: there No is a choice (the duckyPad 2020), so no answer cancels the command instead.
 
 ## Errors
 

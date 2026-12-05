@@ -5,6 +5,7 @@ The real flow runs over the ``connect_fakes`` port fakes; nothing talks to a dev
 
 from pathlib import Path
 
+import pytest
 from app_state_support import make_session
 from connect_fakes import OLD_DISPLAY, FakeGui, make_connect_run
 from profile_support import TREES, make_dp_type, make_setting
@@ -82,3 +83,28 @@ def test_a_folder_that_fails_to_load_keeps_the_target(tmp_path: Path) -> None:
     assert [call.split(':')[0] for call in gui.calls] == ['show_relf', 'error', 'show_relf']
     assert state.root_path == 'E:/'
     assert state.device.connection_type == state.device.usbmsc
+
+
+class _GoneGui(FakeGui):
+    """A UI that answers the first ``answered`` Yes/No choices, then is gone (the core's bridge raises)."""
+
+    def __init__(self, answered: int) -> None:
+        super().__init__(yes_no=[True] * answered)
+
+    def askyesno(self, title: str | None = None, message: str | None = None) -> bool:
+        if not self.yes_no:
+            raise connect_flow.ChoiceUnansweredError
+        return super().askyesno(title, message)
+
+
+@pytest.mark.parametrize('answered', [0, 1], ids=['made_from', 'use_on'])
+def test_a_model_choice_without_an_answer_keeps_the_target(tmp_path: Path, answered: int) -> None:
+    """No would mean the duckyPad 2020, so no answer cancels the load: the previous target stays (B6)."""
+    state = _connected(edited=False)
+    state.device.device_type = state.device.unknown  # so the use-on question is asked too
+    profiles = state.profiles
+    gui = _GoneGui(answered)
+    connect_flow.open_folder(state, make_connect_run(tmp_path, gui, state, scan=_no_scan).ports, PRO)
+    assert (state.profiles, state.root_path) == (profiles, 'E:/')
+    assert (state.device.device_type, state.device.connection_type) == (state.device.unknown, state.device.usbmsc)
+    assert gui.display == OLD_DISPLAY

@@ -196,6 +196,8 @@ class QuestionKind(StrEnum):
     """A dialog a flow opens, and the ``Answer.value`` it takes (``NO_ANSWER`` is the value when no UI answers).
 
     ``askyesno``, ``askokcancel``, ``askyesno_warning`` (No is the default button): a bool.
+    ``askyesno`` is a choice where No is an answer too (the duckyPad 2020 for the model questions),
+    so no answer cancels the command instead; the other two are No.
     ``showinfo``, ``showerror``, ``showwarning``: null, once the user closed the message.
     ``askdirectory``, ``askopenfilename``: a path, '' for Cancel.
     ``pick_device``: the index of the chosen row of ``choices``, -1 for Cancel.
@@ -213,7 +215,7 @@ class QuestionKind(StrEnum):
 
 
 NO_ANSWER: dict[QuestionKind, AnswerValue] = {
-    QuestionKind.ASKYESNO: False,
+    QuestionKind.ASKYESNO: None,  # a choice, not a refusal: no answer cancels the command
     QuestionKind.ASKOKCANCEL: False,
     QuestionKind.ASKYESNO_WARNING: False,
     QuestionKind.SHOWINFO: None,

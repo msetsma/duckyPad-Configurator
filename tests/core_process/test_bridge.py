@@ -18,6 +18,7 @@ from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, Questions
 from dpconfig.entrypoints.core_process.core import Core, new_app_state
 from dpconfig.entrypoints.core_process.protocol import NO_ANSWER, OpenFolder, QuestionKind
 from dpconfig.entrypoints.core_process.transport import LineWriter
+from dpconfig.service_layer.connect_flow import ChoiceUnansweredError
 
 
 @pytest.fixture
@@ -35,11 +36,18 @@ def make_peer() -> Iterator[Callable[..., Peer]]:
 
 
 class _Asker:
-    """Runs one bridge call on its own thread, as the flow thread would, and keeps what it returned."""
+    """Runs one bridge call on its own thread, as the flow thread would, and keeps what it returned or raised."""
 
     def __init__(self, call: Callable[[], object]) -> None:
         self.result: list[object] = []
-        self._thread = threading.Thread(target=lambda: self.result.append(call()), daemon=True)
+
+        def run() -> None:
+            try:
+                self.result.append(call())
+            except ChoiceUnansweredError as e:
+                self.result.append(e)
+
+        self._thread = threading.Thread(target=run, daemon=True)
         self._thread.start()
 
     def get(self) -> object:
@@ -106,7 +114,10 @@ def test_an_answer_of_the_wrong_type_counts_as_no(
     dialogs = _attached(peer)
     asker = _Asker(lambda: ask(dialogs))
     peer.answer(_question(peer)['id'], WRONG[kind])
-    assert asker.get() == NO_ANSWER[kind]
+    if kind is QuestionKind.ASKYESNO:  # a choice: no fitting answer cancels
+        assert isinstance(asker.get(), ChoiceUnansweredError)
+    else:
+        assert asker.get() == NO_ANSWER[kind]
 
 
 def test_pick_device_sends_its_rows_and_cancel_is_minus_one(make_peer: Callable[..., Peer]) -> None:
@@ -137,7 +148,9 @@ def test_an_answer_to_a_question_that_is_not_open_is_ignored(make_peer: Callable
 def test_without_a_hello_every_question_is_no_at_once(make_peer: Callable[..., Peer]) -> None:
     peer = make_peer()
     dialogs = BridgeDialogs(peer.core.questions)
-    assert (dialogs.askyesno('T', 'M'), dialogs.askdirectory(), dialogs.pick_device(['a'])) == (False, '', -1)
+    assert (dialogs.askokcancel('T', 'M'), dialogs.askdirectory(), dialogs.pick_device(['a'])) == (False, '', -1)
+    with pytest.raises(ChoiceUnansweredError):
+        dialogs.askyesno('T', 'M')
     assert peer.drain() == []
 
 
@@ -164,8 +177,8 @@ def test_after_a_failed_write_every_question_is_no_at_once(make_peer: Callable[.
     peer = make_peer()
     dialogs = _attached(peer)
     peer.break_stdout()
-    assert _Asker(lambda: dialogs.askyesno('T', 'M')).get() is False
-    assert _Asker(lambda: dialogs.askyesno('T', 'M')).get() is False
+    assert _Asker(lambda: dialogs.askyesno_warning('T', 'M')).get() is False
+    assert isinstance(_Asker(lambda: dialogs.askyesno('T', 'M')).get(), ChoiceUnansweredError)
     peer.send({'type': 'hello', 'protocol': protocol.PROTOCOL})  # a hello cannot revive a dead stdout
     assert _Asker(lambda: dialogs.askokcancel('T', 'M')).get() is False
 
@@ -176,7 +189,7 @@ def test_a_new_page_gets_the_next_question(make_peer: Callable[..., Peer]) -> No
     dialogs = _attached(peer)
 
     def two() -> tuple[bool, bool]:
-        return dialogs.askyesno('first', 'M'), dialogs.askyesno('second', 'M')
+        return dialogs.askyesno_warning('first', 'M'), dialogs.askyesno_warning('second', 'M')
 
     asker = _Asker(two)
     _question(peer)
@@ -296,7 +309,7 @@ def test_a_hello_during_the_write_of_a_question_comes_after_it() -> None:
     writer = _PausedWriter(sent)
     core = Core(writer, new_app_state(), handlers={})
     core.handle_line(b'{"type":"hello","protocol":%d}' % protocol.PROTOCOL)
-    asker = _Asker(lambda: core.questions.ask(QuestionKind.ASKYESNO, 'old page'))
+    asker = _Asker(lambda: core.questions.ask(QuestionKind.ASKYESNO_WARNING, 'old page'))
     assert writer.writing.wait(TIMEOUT_S)
     hello = threading.Thread(target=core.handle_line, args=(b'{"type":"hello","protocol":%d}' % protocol.PROTOCOL,))
     hello.start()

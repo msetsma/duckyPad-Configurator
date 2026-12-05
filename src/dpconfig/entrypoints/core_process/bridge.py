@@ -10,6 +10,10 @@ later one at once. The core resets at end of file on stdin, at every ``hello``
 ``BridgeDialogs`` is the ``ui_ports`` dialog protocols (``Dialogs``,
 ``SaveDialogs``, ``OkCancelDialogs``) and Connect's device picker over
 ``Questions``, as ``tk_gui.TkDialogs`` is over ``messagebox`` and ``filedialog``.
+A refusal (``askyesno_warning``, ``askokcancel``) without an answer is No. A
+plain ``askyesno`` is a choice where No is an answer too (No picks the duckyPad
+2020), so without an answer it raises ``connect_flow.ChoiceUnansweredError``, and
+Connect or Open folder loads nothing.
 ``CoreStatus`` is ``ui_ports.StatusLine`` over ``Status`` messages.
 """
 
@@ -22,6 +26,7 @@ from typing import cast
 from dpconfig.adapters.console_log import console
 from dpconfig.entrypoints.core_process.protocol import NO_ANSWER, AnswerValue, Progress, Question, QuestionKind, Status
 from dpconfig.entrypoints.core_process.transport import LineWriter
+from dpconfig.service_layer.connect_flow import ChoiceUnansweredError
 
 
 __all__ = ['BridgeDialogs', 'CoreStatus', 'Questions']
@@ -120,7 +125,11 @@ class BridgeDialogs:
         return self._questions.ask(kind, title, message) is True
 
     def askyesno(self, title: str | None = None, message: str | None = None) -> bool:
-        return self._ask_bool(QuestionKind.ASKYESNO, title, message)
+        """A choice where No is an answer too (the 2020 model): no answer raises ``ChoiceUnansweredError``."""
+        answer = self._questions.ask(QuestionKind.ASKYESNO, title, message)
+        if not isinstance(answer, bool):
+            raise ChoiceUnansweredError
+        return answer
 
     def askokcancel(self, title: str | None = None, message: str | None = None) -> bool:
         return self._ask_bool(QuestionKind.ASKOKCANCEL, title, message)

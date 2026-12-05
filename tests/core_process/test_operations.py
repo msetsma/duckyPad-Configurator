@@ -61,6 +61,7 @@ from dpconfig.service_layer import (
     startup_checks,
 )
 from dpconfig.service_layer.app_state import AppState
+from dpconfig.service_layer.connect_flow import ChoiceUnansweredError
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import GRID_ERRORS, ConnectPorts, FwGatePorts, SavePorts
 from dpconfig.service_layer.ui_text import dp_info_str
@@ -128,6 +129,7 @@ class Scenario:
     order: tuple[tuple[str, str | None], ...]  # the (kind, title) of each question
     scan: list[Mapping[str, object]] | None = None
     fw_status: UpdateStatus = UpdateStatus.NO_UPDATE
+    platform: str = 'win32'
 
 
 SCENARIOS = {
@@ -162,6 +164,14 @@ SCENARIOS = {
         order=(DELETE,),
         scan=[PRO],
         fw_status=UpdateStatus.UPDATE_AVAILABLE,
+    ),
+    'connect_scan_fails_on_macos_and_opens_a_folder': Scenario(
+        tree=_tree('pro_typical'),
+        steps=(Step('connect'),),
+        answers=(False, TARGET, True, True),
+        order=(('askyesno', 'Info'), FOLDER, MADE_FROM, USE_ON),
+        scan=None,
+        platform='darwin',
     ),
     'connect_finds_nothing_and_opens_a_folder': Scenario(
         tree=_tree('pro_typical'),
@@ -198,7 +208,7 @@ class Side:
         return str(self.target) if answer == TARGET else answer
 
     def connect_deps(self, session: Session, ui: device_wiring.ConnectUi) -> Any:
-        gui = FakeGui(scan=self.scenario.scan, drive=str(self.target))
+        gui = FakeGui(scan=self.scenario.scan, drive=str(self.target), platform=self.scenario.platform)
         deps = make_connect_run(self.root, gui, session).ports.deps
         return replace(
             deps,
@@ -233,7 +243,9 @@ class Side:
 
 
 def set_key(session: Session, slot: int, name: str, script: str) -> None:
-    """The edit a later PR makes a command: name and script of a key of the first profile."""
+    """The edit a later PR makes a command: name and script of a key of the first profile, if one is loaded."""
+    if not session.profiles:
+        return
     keylist = session.profiles[0].keylist
     key = keylist[slot]
     if key is None:
@@ -286,7 +298,11 @@ class ScriptedUi:  # gate: mutable: a recorder; answers run out into the kind's 
     def _ask(self, kind: QuestionKind, title: str | None = None, message: str | None = None) -> Any:
         self.asked.append((kind.value, title, _text(self.side, message)))
         self.steps.append(self.step)
-        return self.side.resolve(self.answers.pop(0)) if self.answers else NO_ANSWER[kind]
+        if self.answers:
+            return self.side.resolve(self.answers.pop(0))
+        if kind is QuestionKind.ASKYESNO:  # as the bridge: a choice without an answer cancels
+            raise ChoiceUnansweredError
+        return NO_ANSWER[kind]
 
     def askyesno(self, title: str | None = None, message: str | None = None) -> bool:
         return self._ask(QuestionKind.ASKYESNO, title, message)
@@ -683,8 +699,72 @@ def test_a_malformed_answer_is_an_error_message_and_counts_as_no(
     peer.send({'type': 'answer', 'id': question['id'], 'value': 1.5})
     error = peer.recv()
     assert (error['type'], error['error']['code']) == ('error', 'bad_message')
-    second = peer.recv_until_type('question')  # the made-from question got No; the use-on one comes next
-    assert (second['kind'], second['id']) == ('askyesno', 2)
-    peer.answer(second['id'], True)
-    assert peer.recv_until_reply(1)[-1]['ok'] is True
-    assert peer.core.app.session.device.device_type == peer.core.app.session.device.dp24
+    end = peer.recv_until_reply(1)  # the made-from choice got no answer: Open folder loads nothing
+    assert end[-1]['ok'] is True
+    assert [m for m in end if m['type'] == 'question'] == []
+    assert peer.core.app.session.root_path == ''
+
+
+def _open(peer: Peer, side: Side, cid: int, answers: Sequence[object]) -> list[dict[str, Any]]:
+    """``open_folder`` on the target, answering its questions from ``answers`` in turn; its messages."""
+    peer.send({'type': 'cmd', 'id': cid, 'command': {'name': 'open_folder', 'path': str(side.target)}})
+    got: list[dict[str, Any]] = []
+    left = list(answers)
+    while not ((message := peer.recv())['type'] == 'reply' and message['id'] == cid):
+        got.append(message)
+        if message['type'] == 'question':
+            peer.answer(message['id'], left.pop(0))
+    return [*got, message]
+
+
+@pytest.mark.parametrize('how', ['new_hello', 'refused_hello', 'end_of_input', 'malformed_answer'])
+@pytest.mark.parametrize('at', ['made_from', 'use_on'])
+def test_a_model_question_without_an_answer_keeps_the_previous_target(
+    tmp_path: Path, make_peer: Callable[..., Peer], at: str, how: str
+) -> None:
+    """No means the duckyPad 2020 here, so a gone UI must not answer No: the load is cancelled (B6 keeps the target).
+
+    The first Open loads the folder as a Pro folder for a Pro; the second one loses its UI at a model question.
+    """
+    side = _side(tmp_path, 'core', SCENARIOS['open_with_unsaved_edits'])
+    peer = make_peer(build=_core_build(side))
+    peer.hello()
+    assert _open(peer, side, 1, [True, True])[-1]['ok'] is True
+    session = peer.core.app.session
+    before = _model(session, side)
+    peer.send({'type': 'cmd', 'id': 2, 'command': {'name': 'open_folder', 'path': str(side.target)}})
+    made_from = peer.recv_until_type('question')
+    question = made_from
+    if at == 'use_on':
+        peer.answer(made_from['id'], False)  # a 2020 folder, to be sure the answer below decides nothing
+        question = peer.recv_until_type('question')
+    assert question['kind'] == 'askyesno'
+    match how:
+        case 'new_hello':
+            peer.send({'type': 'hello', 'protocol': PROTOCOL})
+        case 'refused_hello':
+            peer.send({'type': 'hello', 'protocol': PROTOCOL + 1})
+        case 'end_of_input':
+            peer.close()
+        case 'malformed_answer':
+            peer.send({'type': 'answer', 'id': question['id'], 'value': 'yes'})
+    peer.close()
+    assert _model(session, side) == before
+    assert session.device.device_type == session.device.dp24
+
+
+def test_a_scan_failed_choice_without_an_answer_loads_nothing(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
+    """macOS and Linux: Yes opens the notes, No asks for a folder. A gone UI does neither."""
+    scenario = replace(SCENARIOS['connect_finds_nothing_and_opens_a_folder'], scan=None, platform='darwin')
+    side = _side(tmp_path, 'core', scenario)
+    peer = make_peer(build=_core_build(side))
+    peer.hello()
+    peer.send({'type': 'cmd', 'id': 1, 'command': {'name': 'connect'}})
+    question = peer.recv_until_type('question')
+    assert (question['kind'], question['title']) == ('askyesno', 'Info')
+    peer.send({'type': 'hello', 'protocol': PROTOCOL})
+    end = peer.recv_until_reply(1)
+    assert end[-1]['ok'] is True
+    assert [m for m in end if m['type'] == 'question'] == []
+    assert side.opened_urls == []
+    assert peer.core.app.session.root_path == ''

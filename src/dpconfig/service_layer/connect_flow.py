@@ -29,7 +29,7 @@ from dpconfig.service_layer.session import SavedModel, Session
 from dpconfig.service_layer.ui_ports import ConnectPorts, DeviceInfo
 
 
-__all__ = ['connect_button_click', 'open_folder', 'select_root_folder']
+__all__ = ['ChoiceUnansweredError', 'connect_button_click', 'open_folder', 'select_root_folder']
 
 _MADE_FROM_TEXT = (
     'Which duckyPad model was this backup made from?\n\n'
@@ -56,6 +56,14 @@ _MIRROR_HINT = (
     '\n\nThis path is a copy of the SD card that Connect makes again each time. '
     'Change the file on the SD card itself, with a card reader.'
 )
+
+
+class ChoiceUnansweredError(Exception):
+    """A Yes/No choice (``askyesno``, where No picks the duckyPad 2020) got no answer: the UI is gone.
+
+    A dialog port raises it instead of answering, since neither answer is safe. Connect and
+    Open folder then load nothing and keep the previous target (B6). Tk's dialogs never raise it.
+    """
 
 
 def _ask_target_model(state: Session, ports: ConnectPorts) -> None:
@@ -201,6 +209,8 @@ def _replace_model(state: Session, ports: ConnectPorts, load: Callable[[Session,
     connected = False
     try:
         connected = load(state, ports)
+    except ChoiceUnansweredError:
+        console.info('a choice got no answer: nothing loaded')
     except DeviceError as e:
         # B11
         ports.dialogs.showerror(_CONNECT_FAILED_TITLE, str(e))
