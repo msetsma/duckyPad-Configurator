@@ -17,9 +17,9 @@ from src_paths import SRC, app_modules, module_name, module_path
 
 
 # F4: ``mcp_app`` reads the app-data paths to keep the MCP server out of the app's data folder.
-SHARED_IMPORTERS = frozenset({'tk_gui', 'device_wiring', 'profile_store', 'profile_transfer', 'mcp_app'})
+SHARED_IMPORTERS = frozenset({'tk_gui', 'device_wiring', 'profile_store', 'profile_transfer', 'mcp_app', 'operations'})
 APP_BOOTSTRAP_IMPORTERS = frozenset({'tk_gui', 'core'})
-WEB_LINKS_IMPORTERS = frozenset({'tk_gui', 'ui_dialogs'})
+WEB_LINKS_IMPORTERS = frozenset({'tk_gui', 'ui_dialogs', 'operations'})
 # Step L5b: the layer contract allows imports within a layer, so this pins that no GUI module imports the wiring back.
 TK_GUI_IMPORTERS = frozenset({'duckypad_config'})
 SIDE_EFFECT_FREE = (

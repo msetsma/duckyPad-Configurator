@@ -19,9 +19,19 @@ and sends it, then the ``Reply``. Accepting an operation sends the last state
 again with the operation set. ``version`` grows by one with each state sent;
 ``_lock`` keeps the versions in order on the wire.
 
+Questions. A flow's dialog is a ``Question`` the flow thread waits on
+(``bridge.Questions``); the main thread hands in each ``Answer``. A UI that is
+gone answers No: end of file, a failed write to stdout and every ``hello``
+(a new page detaches the old one) answer the open question No.
+
 End of file on stdin means the UI is gone: the flow thread finishes the
 command it runs and the ones already queued, then the process exits (rule 4:
 a Save in its writes completes).
+
+Background results. While the flow thread waits for a command it applies the
+finished background calls (the stdlib fetch) every ``IDLE_S``, as Tk's
+``repeat_func`` does; no operation runs then, since operations run on that thread.
+Save waits for a running fetch itself (``operations.Operations.save``).
 """
 
 import json
@@ -33,15 +43,15 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from pydantic import ValidationError
-
 from dpconfig.adapters.console_log import console
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings
 from dpconfig.entrypoints.common import app_bootstrap
-from dpconfig.entrypoints.core_process import transport
+from dpconfig.entrypoints.core_process import operations, transport
+from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus, Questions
 from dpconfig.entrypoints.core_process.protocol import (
     PROTOCOL,
+    Answer,
     CommandKind,
     ConnectionKind,
     DeviceModel,
@@ -56,12 +66,16 @@ from dpconfig.entrypoints.core_process.protocol import (
     State,
     parse_client_message,
 )
+from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.session import Session
 
 
-__all__ = ['Core', 'Handler', 'main', 'new_app_state', 'take_state']
+__all__ = ['IDLE_S', 'Core', 'Handler', 'build_core', 'main', 'new_app_state', 'serve_stdio', 'take_state']
+
+IDLE_S = 0.5
+_MALFORMED = object()
 
 Handler = Callable[[Any], object]
 logger = console  # the name ruff knows for a logger: a logged catch-all is not a blind one
@@ -129,7 +143,8 @@ class Core:
     """Reads client lines, gates commands, runs edits and operations on the flow thread, sends states and replies.
 
     ``handlers`` maps each edit and operation record type to the function that
-    runs it on the flow thread; queries are answered here.
+    runs it on the flow thread; queries are answered here. ``questions`` are the
+    handlers' dialogs; the core attaches and detaches them with the UI.
     """
 
     def __init__(
@@ -138,10 +153,12 @@ class Core:
         app: AppState,
         *,
         handlers: Mapping[type[Record], Handler] | None = None,
+        questions: Questions | None = None,
         frozen: bool = False,
     ) -> None:
         self._writer = writer
         self.app = app
+        self.questions = questions or Questions(writer)
         self._handlers: dict[type[Record], Handler] = dict(handlers or {})
         self._frozen = frozen
         self._lock = threading.Lock()  # guards app.operation, _state, _attached, and keeps state versions in order
@@ -160,41 +177,53 @@ class Core:
                 self.handle_line(line)
         finally:
             console.info('end of input: finishing the queued commands')
+            self.questions.reset(attached=False, reason='end of input')
             self._jobs.put(None)
             self._flow.join()
 
     def handle_line(self, line: bytes) -> None:
         try:
             message = parse_client_message(line)
-        except ValidationError as e:
+        except (ValueError, RecursionError) as e:  # RecursionError: a line nested too deep, such as '[' * 100000
             self._bad_message(line, e)
             return
         if isinstance(message, Hello):
             self._hello(message)
+        elif isinstance(message, Answer):
+            self.questions.answer(message.id, message.value)
         else:
             self.submit(message.id, message.command)
 
-    def _bad_message(self, line: bytes, error: ValidationError) -> None:
+    def _bad_message(self, line: bytes, error: Exception) -> None:
         info = ErrorInfo(code=ErrorCode.BAD_MESSAGE, message=str(error))
         try:
             raw = json.loads(line)
         except (ValueError, RecursionError):  # RecursionError: a line nested too deep, such as '[' * 100000
             raw = None
-        cid = raw.get('id') if isinstance(raw, dict) else None
-        if isinstance(cid, int) and not isinstance(cid, bool):
-            self._writer.send(Reply(id=cid, ok=False, error=info))
-        else:
-            self._writer.send(ErrorMessage(error=info))
+        kind = raw.get('type') if isinstance(raw, dict) else None
+        rid = raw.get('id') if isinstance(raw, dict) else None
+        has_id = isinstance(rid, int) and not isinstance(rid, bool)
+        if kind == 'cmd' and has_id:
+            self._writer.send(Reply(id=rid, ok=False, error=info))
+            return
+        self._writer.send(ErrorMessage(error=info))
+        if kind == 'answer' and has_id:
+            self.questions.answer(rid, _MALFORMED)  # fits no question: the open one counts as No, never stays open
 
     def _hello(self, hello: Hello) -> None:
         accepted = hello.protocol == PROTOCOL
         if not accepted:
             console.info('hello refused: the UI speaks protocol %s, the core %s', hello.protocol, PROTOCOL)
-        with self._lock:
-            self._attached = accepted  # the last hello decides: a refused one detaches the UI
+
+        def reply() -> None:
             self._writer.send(HelloReply(protocol=PROTOCOL, accepted=accepted, pid=os.getpid(), frozen=self._frozen))
             if accepted:
                 self._writer.send(self._state)
+
+        with self._lock:
+            self._attached = accepted  # the last hello decides: a refused one detaches the UI
+            # The open question was the old page's: No. The replies go out before the next question can.
+            self.questions.reset(attached=accepted, reason='hello', then=reply)
 
     def submit(self, cid: int, command: Record) -> None:
         """Gate command ``cid``: answer a query or a refusal now, queue an edit or an operation for the flow thread."""
@@ -230,8 +259,21 @@ class Core:
     # --- the flow thread --------------------------------------------------------
 
     def _flow_loop(self) -> None:
-        while (job := self._jobs.get()) is not None:
+        while True:
+            try:
+                job = self._jobs.get(timeout=IDLE_S)
+            except queue.Empty:
+                self._apply_background()
+                continue
+            if job is None:
+                return
             self._finish(job, self._run(job))
+
+    def _apply_background(self) -> None:
+        try:
+            self.app.background.apply_finished()
+        except Exception:  # gate: catch-all: a failed result must not end the flow thread
+            logger.exception('a background result could not be applied')
 
     def _finish(self, job: _Job, error: ErrorInfo | None) -> None:
         """End ``job``: clear the gate, send the new state and the reply, whatever fails on the way.
@@ -264,9 +306,27 @@ class Core:
         return None
 
 
+def build_core(
+    writer: transport.LineWriter, app: AppState, adapters: operations.Adapters, *, frozen: bool = False
+) -> Core:
+    """A core whose operations (Open folder, Connect, Save) call ``adapters``, with the dialog bridge as their UI."""
+    questions = Questions(writer)
+    ops = operations.Operations(app, BridgeDialogs(questions), CoreStatus(writer), adapters)
+    return Core(writer, app, handlers=ops.handlers(), questions=questions, frozen=frozen)
+
+
+def serve_stdio(out: transport.OutStream, adapters: operations.Adapters, *, frozen: bool = False) -> None:
+    """Make the app-data folders, load the cached stdlib (its fetch starts), then serve stdin until end of file."""
+    operations.prepare_app_data()
+    app = new_app_state()
+    adapters.load_stdlib(app)
+    core = build_core(transport.LineWriter(out), app, adapters, frozen=frozen)
+    core.serve(transport.read_lines(sys.stdin.buffer))
+
+
 def main() -> None:
     """Run the core over stdio until end of file on stdin."""
     out = transport.claim_stdout()
     app_bootstrap.configure_process()
-    core = Core(transport.LineWriter(out), new_app_state(), frozen=bool(getattr(sys, 'frozen', False)))
-    core.serve(transport.read_lines(sys.stdin.buffer))
+    adapters = operations.Adapters.real(AppConfig.from_env(os.environ))
+    serve_stdio(out, adapters, frozen=bool(getattr(sys, 'frozen', False)))

@@ -11,7 +11,7 @@ import json
 import os
 import sys
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import BinaryIO, Protocol
 
 from dpconfig.adapters.console_log import console
@@ -43,12 +43,22 @@ class LineWriter:
 
     ``alive`` turns False at the first failed write. Later writes are dropped: the
     UI is gone, and end of file on stdin ends the process once the flow thread is done.
+    The hooks given to ``when_gone`` run once then, on the thread whose write failed.
     """
 
     def __init__(self, stream: OutStream) -> None:
         self._stream = stream
         self._lock = threading.Lock()
+        self._gone_hooks: list[Callable[[], object]] = []
         self.alive = True
+
+    def when_gone(self, hook: Callable[[], object]) -> None:
+        """Call ``hook`` at the first failed write; at once when one has failed already."""
+        with self._lock:
+            if self.alive:
+                self._gone_hooks.append(hook)
+                return
+        hook()
 
     def send(self, message: Record) -> None:
         """Write ``message`` as one line of ASCII JSON.
@@ -68,7 +78,12 @@ class LineWriter:
                 self._stream.flush()
             except (OSError, ValueError):  # ValueError: the stream is closed
                 self.alive = False
-                console.info('send failed: the UI is gone')
+                hooks, self._gone_hooks = self._gone_hooks, []
+            else:
+                return
+        console.info('send failed: the UI is gone')
+        for hook in hooks:  # outside the lock: a hook may write, or take locks of its own
+            hook()
 
 
 def read_lines(stream: BinaryIO) -> Iterator[bytes]:
