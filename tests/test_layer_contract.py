@@ -173,6 +173,7 @@ DEVICE_MODULES = (
             'dp20_dumpsd',
             'hid_common',
             'hid_find',
+            'hid_open',
             'hid_op',
             'hid_transport',
             'posix_volume',

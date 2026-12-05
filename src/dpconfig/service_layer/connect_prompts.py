@@ -4,9 +4,22 @@
 found but could not be opened or queried. The GUI asks the platform's question
 from here and offers a local folder instead. Before step 2 (B17) Windows and
 any other non-mac, non-Linux platform showed nothing and Connect did nothing.
+
+F6: on macOS the open is non-exclusive (``hid_open``), which a normal user may do
+once the app has the Input Monitoring permission. Without it the open fails with
+the same ``OSError: open failed`` as any other failed open, so a failed open on
+macOS gets ``open_failed_hint``. The new UI takes it from the core; the Tk dialog
+keeps its text.
 """
 
-__all__ = ['UNSAVED_TEXT', 'UNSAVED_TITLE', 'scan_failed_asks_yes_no', 'scan_failed_text']
+__all__ = [
+    'INPUT_MONITORING_HINT',
+    'UNSAVED_TEXT',
+    'UNSAVED_TITLE',
+    'open_failed_hint',
+    'scan_failed_asks_yes_no',
+    'scan_failed_text',
+]
 
 UNSAVED_TITLE = 'Unsaved changes'
 UNSAVED_TEXT = 'Some changes are not saved. Connecting replaces them.\n\nConnect without saving?'
@@ -24,6 +37,18 @@ _OTHER_TEXT = (
     '* Try another USB port\n\n'
     'Click OK to select a folder manually.'
 )
+
+INPUT_MONITORING_HINT = (
+    'macOS lets an app talk to duckyPad only with the Input Monitoring permission. '
+    'Allow this app in System Settings, Privacy & Security, Input Monitoring, then Connect again.\n\n'
+    'After an update of the app, select its entry there, remove it with the - button, and allow the app again. '
+    'Switching the entry off and on is not enough.'
+)
+
+
+def open_failed_hint(platform: str) -> str | None:
+    """What to do when a duckyPad was found but could not be opened on ``platform``; None where no hint applies."""
+    return INPUT_MONITORING_HINT if 'darwin' in platform else None
 
 
 def scan_failed_asks_yes_no(platform: str) -> bool:
