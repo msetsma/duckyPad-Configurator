@@ -10,6 +10,7 @@ from typing import Any
 import anyio
 import pytest
 from mcp import Client, StdioServerParameters
+from mcp.types import TextContent
 from src_paths import SRC
 
 from dpconfig.entrypoints.mcp_server.mcp_app import INSTRUCTIONS, build_server, main
@@ -22,6 +23,7 @@ TOOLS = {
     'list_profiles': True,
     'read_profile': True,
     'write_key': False,
+    'clear_key': False,
     'write_profile_config': False,
     'create_profile': False,
 }
@@ -86,9 +88,68 @@ def test_the_instructions_carry_the_rules_the_evals_showed_missing(tmp_path: Pat
     assert 'Import refuses a profile whose name the pad already has' in text
     assert 'list_keywords' in text  # P2
     assert 'two lines of at most 7 characters each: name and name_line2' in text  # P4
-    assert 'No tool deletes, renames or moves a key or profile, or writes user_header.txt' in text  # P3
+    assert 'No tool deletes, renames or moves a profile, or writes user_header.txt' in text  # P3, P9
     assert 'Do not imitate one' in text
+    assert 'Nothing is ever deleted. No tool' not in text  # P9: clear_key deletes one key's files
+    assert (
+        'clear_key removes one key: its key<N>.txt, key<N>.dsb, key<N>-release.txt and key<N>-release.dsb, and its '
+        'lines in config.txt. Nothing else is ever deleted.'
+    ) in text
+    assert 'Encoder 1 is the upper knob: 21 turns clockwise, 22 counter-clockwise, 23 pushes it.' in text  # P6
+    assert 'Encoder 2, the lower knob: 24, 25, 26 the same.' in text
+    assert 'a landscape profile turns the grid' in text
+    assert 'module 1 channels 1-8 are 37-44' in text
+    assert "it reads the tree's user_header.txt for USE_UH" in text  # P7
     assert build_server(make_workspace(tmp_path)).instructions == INSTRUCTIONS
+
+
+def test_the_key_argument_says_what_the_encoder_keys_are(tmp_path: Path) -> None:
+    """F12 P6: write_key and clear_key describe keys 21 to 26 and the expansion keys."""
+
+    async def body(client: Client) -> dict[str, str]:
+        listed = await client.list_tools()
+        return {
+            t.name: t.input_schema['properties']['key']['description'] for t in listed.tools if t.name.endswith('_key')
+        }
+
+    described = _with_client(tmp_path, body)
+    assert set(described) == {'write_key', 'clear_key'}
+    for text in described.values():
+        assert '21, 22, 23 turn encoder 1 (the upper knob) clockwise, counter-clockwise and push it' in text
+        assert '24, 25, 26 the same for encoder 2 (the lower knob)' in text
+
+
+def test_check_script_reads_the_root_header_by_default(tmp_path: Path) -> None:
+    """F12 P7: with no tree, check_script compiles with the root's user_header.txt, as write_key does."""
+
+    async def body(client: Client) -> Any:
+        write_files(tmp_path / 'root', {'user_header.txt': 'FUN HI()\n    STRING hi\nEND_FUN\n'})
+        return await client.call_tool('check_script', {'script': 'USE_UH\nHI()'})
+
+    assert _with_client(tmp_path, body).structured_content['ok'] is True
+
+
+def test_a_refusal_names_no_absolute_path(tmp_path: Path) -> None:
+    """F12 P8: refusals, and the file errors the server passes on, name paths under the root only."""
+
+    async def body(client: Client) -> list[str]:
+        write_files(tmp_path / 'root', {'pad/profile_info.txt': '1 Work\n', 'pad/profile_Work/config.txt': 'z1 a\n'})
+        (tmp_path / 'root' / 'pad' / 'profile_Work' / 'key1.dsb').mkdir()
+        drive = await client.call_tool('create_profile', {'name': 'Work', 'tree': 'x/DP24_ABCD'})
+        missing = await client.call_tool('list_profiles', {'tree': 'nope'})
+        folder = await client.call_tool('clear_key', {'profile': 'Work', 'key': 1, 'tree': 'pad'})
+        return [
+            c.text for r in (drive, missing, folder) if r.is_error for c in r.content[:1] if isinstance(c, TextContent)
+        ]
+
+    texts = _with_client(tmp_path, body)
+    assert len(texts) == 3
+    assert texts[0].startswith(
+        "Error executing tool create_profile: 'x/DP24_ABCD' looks like a mounted duckyPad drive ('DP24_ABCD')."
+    )
+    assert texts[1].startswith("Error executing tool list_profiles: There is no folder 'nope'.")
+    assert texts[2].startswith("Error executing tool clear_key: key1.dsb in 'pad/profile_Work' is a folder")
+    assert not [t for t in texts if str(tmp_path) in t or str(tmp_path.resolve()) in t]
 
 
 def test_main_needs_an_existing_root(tmp_path: Path) -> None:
