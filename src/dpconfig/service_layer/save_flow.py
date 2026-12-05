@@ -59,7 +59,7 @@ from dpconfig.service_layer import (
 )
 from dpconfig.service_layer.connect_state import connected_info
 from dpconfig.service_layer.session import Session
-from dpconfig.service_layer.ui_ports import SavePorts, StatusLine
+from dpconfig.service_layer.ui_ports import ChoiceUnansweredError, SavePorts, StatusLine
 
 
 __all__ = [
@@ -474,6 +474,10 @@ def save_click(
     show_skipped_notice_once(state, ports)
     try:
         _sync_to_target(state, ports, this_backup_path, profile_name)
+    except ChoiceUnansweredError:
+        # D17: the UI is gone at a question whose No goes on writing; raised before the sync starts.
+        console.info('save_click: a choice got no answer: Save cancelled')
+        ports.status.set('Save cancelled')
     except EjectTimeoutError as e:
         if not isinstance(e, EjectUnconfirmedError):  # B76: the edits stay unsaved, so Connect asks first
             state.mark_saved()  # every file was written

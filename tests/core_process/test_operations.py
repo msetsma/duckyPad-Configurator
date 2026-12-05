@@ -35,7 +35,7 @@ from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO
 from dpconfig.domain.duck_objs import dp_key
 from dpconfig.domain.sync_plan import SyncPlan
 from dpconfig.entrypoints.common import device_wiring
-from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus, Questions
+from dpconfig.entrypoints.core_process.bridge import CHOICE_WARNINGS, BridgeDialogs, CoreStatus, Questions
 from dpconfig.entrypoints.core_process.core import Core, new_app_state
 from dpconfig.entrypoints.core_process.editor import Editor, EditorView
 from dpconfig.entrypoints.core_process.operations import NOTHING_LOADED_TEXT, Adapters, CoreGrid, FwLabel, Operations
@@ -63,9 +63,8 @@ from dpconfig.service_layer import (
 )
 from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.app_state import AppState
-from dpconfig.service_layer.connect_flow import ChoiceUnansweredError
 from dpconfig.service_layer.session import Session
-from dpconfig.service_layer.ui_ports import GRID_ERRORS, ConnectPorts, FwGatePorts, SavePorts
+from dpconfig.service_layer.ui_ports import GRID_ERRORS, ChoiceUnansweredError, ConnectPorts, FwGatePorts, SavePorts
 from dpconfig.service_layer.ui_text import dp_info_str
 from dpconfig.service_layer.update_label import LabelColors
 
@@ -309,7 +308,9 @@ class ScriptedUi:  # gate: mutable: a recorder; answers run out into the kind's 
         self.steps.append(self.step)
         if self.answers:
             return self.side.resolve(self.answers.pop(0))
-        if kind is QuestionKind.ASKYESNO:  # as the bridge: a choice without an answer cancels
+        if (
+            kind is QuestionKind.ASKYESNO or title in CHOICE_WARNINGS
+        ):  # as the bridge: a choice without an answer cancels
             raise ChoiceUnansweredError
         return NO_ANSWER[kind]
 
@@ -477,6 +478,9 @@ class CoreRun:  # gate: mutable: the peer's record of one run
         if index == self.gone_at and self.how == 'new_hello':
             self.peer.send({'type': 'hello', 'protocol': PROTOCOL})
             return
+        if index == self.gone_at and self.how == 'malformed':
+            self.peer.send({'type': 'answer', 'id': message['id'], 'value': {'not': 'an answer'}})
+            return
         if self.gone_at is not None and index + 1 == self.gone_at and self.how == 'failed_write':
             self.peer.break_stdout()  # the write of the next question fails
             self.peer.answer(message['id'], self._answer(index, message['kind']))
@@ -542,19 +546,6 @@ def _run_core(
         peer.close()
     assert all(reply['ok'] for reply in run.replies), run.replies
     return Outcome(run.asked, run.statuses, _model(peer.core.app.session, side), _snapshot(side.target), run.steps)
-
-
-@pytest.fixture
-def make_peer() -> Iterator[Callable[..., Peer]]:
-    peers: list[Peer] = []
-
-    def make(**kwargs: Any) -> Peer:
-        peers.append(Peer(**kwargs))
-        return peers[-1]
-
-    yield make
-    for peer in peers:
-        peer.close()
 
 
 def _side(tmp_path: Path, name: str, scenario: Scenario) -> Side:
@@ -720,71 +711,6 @@ def test_a_malformed_answer_is_an_error_message_and_counts_as_no(
     end = peer.recv_until_reply(1)  # the made-from choice got no answer: Open folder loads nothing
     assert end[-1]['ok'] is True
     assert [m for m in end if m['type'] == 'question'] == []
-    assert peer.core.app.session.root_path == ''
-
-
-def _open(peer: Peer, side: Side, cid: int, answers: Sequence[object]) -> list[dict[str, Any]]:
-    """``open_folder`` on the target, answering its questions from ``answers`` in turn; its messages."""
-    peer.send({'type': 'cmd', 'id': cid, 'command': {'name': 'open_folder', 'path': str(side.target)}})
-    got: list[dict[str, Any]] = []
-    left = list(answers)
-    while not ((message := peer.recv())['type'] == 'reply' and message['id'] == cid):
-        got.append(message)
-        if message['type'] == 'question':
-            peer.answer(message['id'], left.pop(0))
-    return [*got, message]
-
-
-@pytest.mark.parametrize('how', ['new_hello', 'refused_hello', 'end_of_input', 'malformed_answer'])
-@pytest.mark.parametrize('at', ['made_from', 'use_on'])
-def test_a_model_question_without_an_answer_keeps_the_previous_target(
-    tmp_path: Path, make_peer: Callable[..., Peer], at: str, how: str
-) -> None:
-    """No means the duckyPad 2020 here, so a gone UI must not answer No: the load is cancelled (B6 keeps the target).
-
-    The first Open loads the folder as a Pro folder for a Pro; the second one loses its UI at a model question.
-    """
-    side = _side(tmp_path, 'core', SCENARIOS['open_with_unsaved_edits'])
-    peer = make_peer(build=_core_build(side))
-    peer.hello()
-    assert _open(peer, side, 1, [True, True])[-1]['ok'] is True
-    session = peer.core.app.session
-    before = _model(session, side)
-    peer.send({'type': 'cmd', 'id': 2, 'command': {'name': 'open_folder', 'path': str(side.target)}})
-    made_from = peer.recv_until_type('question')
-    question = made_from
-    if at == 'use_on':
-        peer.answer(made_from['id'], False)  # a 2020 folder, to be sure the answer below decides nothing
-        question = peer.recv_until_type('question')
-    assert question['kind'] == 'askyesno'
-    match how:
-        case 'new_hello':
-            peer.send({'type': 'hello', 'protocol': PROTOCOL})
-        case 'refused_hello':
-            peer.send({'type': 'hello', 'protocol': PROTOCOL + 1})
-        case 'end_of_input':
-            peer.close()
-        case 'malformed_answer':
-            peer.send({'type': 'answer', 'id': question['id'], 'value': 'yes'})
-    peer.close()
-    assert _model(session, side) == before
-    assert session.device.device_type == session.device.dp24
-
-
-def test_a_scan_failed_choice_without_an_answer_loads_nothing(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
-    """macOS and Linux: Yes opens the notes, No asks for a folder. A gone UI does neither."""
-    scenario = replace(SCENARIOS['connect_finds_nothing_and_opens_a_folder'], scan=None, platform='darwin')
-    side = _side(tmp_path, 'core', scenario)
-    peer = make_peer(build=_core_build(side))
-    peer.hello()
-    peer.send({'type': 'cmd', 'id': 1, 'command': {'name': 'connect'}})
-    question = peer.recv_until_type('question')
-    assert (question['kind'], question['title']) == ('askyesno', 'Info')
-    peer.send({'type': 'hello', 'protocol': PROTOCOL})
-    end = peer.recv_until_reply(1)
-    assert end[-1]['ok'] is True
-    assert [m for m in end if m['type'] == 'question'] == []
-    assert side.opened_urls == []
     assert peer.core.app.session.root_path == ''
 
 

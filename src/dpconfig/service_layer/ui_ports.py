@@ -35,6 +35,7 @@ from dpconfig.service_layer.worker import FileJob
 
 __all__ = [
     'GRID_ERRORS',
+    'ChoiceUnansweredError',
     'ColorPicker',
     'ConnectDeps',
     'ConnectPorts',
@@ -69,6 +70,16 @@ __all__ = [
 ]
 
 DeviceInfo = Mapping[str, Any]
+
+
+class ChoiceUnansweredError(Exception):
+    """A question where No is a choice that goes on got no answer: the UI is gone (core process only).
+
+    A dialog port raises it instead of answering, since neither answer is safe: in Connect's model
+    questions (``askyesno``, where No picks the duckyPad 2020) and Save's stale key file question
+    (where No keeps the old files and goes on writing). Connect and Open folder then load nothing and
+    keep the previous target (B6); Save cancels before any device write (D17). Tk's dialogs never raise it.
+    """
 
 
 class Dialogs(Protocol):

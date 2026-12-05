@@ -18,7 +18,8 @@ from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, Questions
 from dpconfig.entrypoints.core_process.core import Core, new_app_state
 from dpconfig.entrypoints.core_process.protocol import NO_ANSWER, OpenFolder, QuestionKind
 from dpconfig.entrypoints.core_process.transport import LineWriter
-from dpconfig.service_layer.connect_flow import ChoiceUnansweredError
+from dpconfig.service_layer import stale_key_files
+from dpconfig.service_layer.ui_ports import ChoiceUnansweredError
 
 
 @pytest.fixture
@@ -179,6 +180,8 @@ def test_after_a_failed_write_every_question_is_no_at_once(make_peer: Callable[.
     peer.break_stdout()
     assert _Asker(lambda: dialogs.askyesno_warning('T', 'M')).get() is False
     assert isinstance(_Asker(lambda: dialogs.askyesno('T', 'M')).get(), ChoiceUnansweredError)
+    stale = _Asker(lambda: dialogs.askyesno_warning(stale_key_files.STALE_TITLE, 'M')).get()
+    assert isinstance(stale, ChoiceUnansweredError)  # D17: its No goes on writing
     peer.send({'type': 'hello', 'protocol': protocol.PROTOCOL})  # a hello cannot revive a dead stdout
     assert _Asker(lambda: dialogs.askokcancel('T', 'M')).get() is False
 

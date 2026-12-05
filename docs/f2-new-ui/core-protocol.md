@@ -113,13 +113,13 @@ Each dialog a flow opens is a `question`, in the order the Tk GUI shows them, wi
 |---|---|---|---|
 | `askyesno` | Yes/No, a choice where No is an answer too (No picks the duckyPad 2020 in the model questions) | `true` for Yes | the command is cancelled: Connect or Open folder loads nothing and keeps the previous target |
 | `askokcancel` | OK/Cancel | `true` for OK | `false` |
-| `askyesno_warning` | Yes/No with the warning icon; No is the default button | `true` for Yes | `false` |
+| `askyesno_warning` | Yes/No with the warning icon; No is the default button | `true` for Yes | `false`; for the stale key file question the Save is cancelled (D17) |
 | `showinfo`, `showerror`, `showwarning` | a message | `null` once it was closed | `null` |
 | `askdirectory` | folder picker | the path, `""` for Cancel | `""` |
 | `askopenfilename` | file picker | the path, `""` for Cancel | `""` |
 | `pick_device` | the device picker; `choices` holds its rows | the row's index, `-1` for Cancel | `-1` |
 
-An answer of the wrong type counts as no answer; an answer to a question that is not open is ignored. No answer means No or Cancel: that is the safe side of every data-loss question (deleting profiles, dropping keys, replacing unsaved edits). A plain `askyesno` is the exception: there No is a choice (the duckyPad 2020), so no answer cancels the command instead.
+An answer of the wrong type counts as no answer; an answer to a question that is not open is ignored. No answer means No or Cancel where No stops or cancels: that is the safe side of the data-loss questions (deleting profiles, dropping keys, replacing unsaved edits). Where No is a choice that goes on, no answer cancels the command instead (D17): a plain `askyesno` (No picks the duckyPad 2020; Connect or Open folder loads nothing) and Save's `askyesno_warning` about stale key files (`bridge.CHOICE_WARNINGS`; No keeps the old files and goes on writing, so Save cancels before its device backup and sync, with the edits still unsaved).
 
 ## Errors
 

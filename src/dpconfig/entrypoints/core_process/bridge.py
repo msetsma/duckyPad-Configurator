@@ -11,9 +11,11 @@ later one at once. The core resets at end of file on stdin, at every ``hello``
 ``SaveDialogs``, ``OkCancelDialogs``) and Connect's device picker over
 ``Questions``, as ``tk_gui.TkDialogs`` is over ``messagebox`` and ``filedialog``.
 A refusal (``askyesno_warning``, ``askokcancel``) without an answer is No. A
-plain ``askyesno`` is a choice where No is an answer too (No picks the duckyPad
-2020), so without an answer it raises ``connect_flow.ChoiceUnansweredError``, and
-Connect or Open folder loads nothing.
+question whose No is a choice that goes on cannot take No for a missing answer
+(D17): a plain ``askyesno`` (No picks the duckyPad 2020) and Save's stale key file
+question (``CHOICE_WARNINGS``: No keeps the old files and goes on writing) raise
+``ui_ports.ChoiceUnansweredError`` instead, so Connect or Open folder loads nothing
+and Save cancels before any device write.
 ``CoreStatus`` is ``ui_ports.StatusLine`` over ``Status`` messages.
 """
 
@@ -26,20 +28,24 @@ from typing import cast
 from dpconfig.adapters.console_log import console
 from dpconfig.entrypoints.core_process.protocol import NO_ANSWER, AnswerValue, Progress, Question, QuestionKind, Status
 from dpconfig.entrypoints.core_process.transport import LineWriter
-from dpconfig.service_layer.connect_flow import ChoiceUnansweredError
+from dpconfig.service_layer import stale_key_files
+from dpconfig.service_layer.ui_ports import ChoiceUnansweredError
 
 
-__all__ = ['BridgeDialogs', 'CoreStatus', 'Questions']
+__all__ = ['CHOICE_WARNINGS', 'BridgeDialogs', 'CoreStatus', 'Questions']
 
 _BOOL = frozenset({QuestionKind.ASKYESNO, QuestionKind.ASKOKCANCEL, QuestionKind.ASKYESNO_WARNING})
 _SHOW = frozenset({QuestionKind.SHOWINFO, QuestionKind.SHOWERROR, QuestionKind.SHOWWARNING})
 _PATH = frozenset({QuestionKind.ASKDIRECTORY, QuestionKind.ASKOPENFILENAME})
+# The ``askyesno_warning`` titles whose No goes on writing: no answer must cancel, never answer No (D17).
+CHOICE_WARNINGS = frozenset({stale_key_files.STALE_TITLE})
 
 
 @dataclass  # gate: mutable: the main thread sets value, then the event
 class _Open:
     kind: QuestionKind
     choices: int
+    no_answer: AnswerValue
     event: threading.Event = field(default_factory=threading.Event)
     value: AnswerValue = None
 
@@ -80,21 +86,31 @@ class Questions:
             if then is not None:
                 then()
         for question in open_now.values():
-            question.value = NO_ANSWER[question.kind]
+            question.value = question.no_answer
             question.event.set()
         if open_now:
             console.info('%s: %d open question(s) answered No', reason, len(open_now))
 
     def ask(
-        self, kind: QuestionKind, title: str | None = None, message: str | None = None, choices: Sequence[str] = ()
+        self,
+        kind: QuestionKind,
+        title: str | None = None,
+        message: str | None = None,
+        choices: Sequence[str] = (),
+        *,
+        unanswered: bool = False,
     ) -> AnswerValue:
-        """Send the question and wait for its answer; ``NO_ANSWER[kind]`` when no UI is there."""
+        """Send the question and wait for its answer; ``NO_ANSWER[kind]`` when no UI answers it.
+
+        ``unanswered``: no answer is None instead, for a question whose No goes on (D17).
+        """
+        no_answer = None if unanswered else NO_ANSWER[kind]
         with self._lock:
             if not (self._attached and self._writer.alive):
-                console.info('question %s %r answered No: no UI', kind, title)
-                return NO_ANSWER[kind]
+                console.info('question %s %r got no answer: no UI', kind, title)
+                return no_answer
             qid = next(self._ids)
-            question = _Open(kind, len(choices))
+            question = _Open(kind, len(choices), no_answer)
             self._open[qid] = question
             self._writer.send(Question(id=qid, kind=kind, title=title, message=message, choices=tuple(choices)))
         question.event.wait()  # a failed send has reset already, so this returns
@@ -110,8 +126,8 @@ class Questions:
         if _fits(question, value):
             question.value = cast(AnswerValue, value)
         else:
-            console.info('answer %r does not fit question %d (%s): counted as No', value, qid, question.kind)
-            question.value = NO_ANSWER[question.kind]
+            console.info('answer %r does not fit question %d (%s): counted as no answer', value, qid, question.kind)
+            question.value = question.no_answer
         question.event.set()
 
 
@@ -135,7 +151,13 @@ class BridgeDialogs:
         return self._ask_bool(QuestionKind.ASKOKCANCEL, title, message)
 
     def askyesno_warning(self, title: str, message: str) -> bool:
-        return self._ask_bool(QuestionKind.ASKYESNO_WARNING, title, message)
+        """No answer is No, except for ``CHOICE_WARNINGS``, where it raises ``ChoiceUnansweredError`` (D17)."""
+        if title not in CHOICE_WARNINGS:
+            return self._ask_bool(QuestionKind.ASKYESNO_WARNING, title, message)
+        answer = self._questions.ask(QuestionKind.ASKYESNO_WARNING, title, message, unanswered=True)
+        if not isinstance(answer, bool):
+            raise ChoiceUnansweredError
+        return answer
 
     def showinfo(self, title: str | None = None, message: str | None = None) -> None:
         self._questions.ask(QuestionKind.SHOWINFO, title, message)
