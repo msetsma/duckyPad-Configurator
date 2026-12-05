@@ -2,7 +2,7 @@
 
 Implementation plan for feature F2 ([roadmap.md](../roadmap.md)). It was agreed with the owner on 2026-12-03. The research behind it is summarised in [research.md](research.md).
 
-**Status:** phase 2 is done (PRs #107 to #110, merged). Phase 0 is done: layout B is picked, and the owner decided the edge cases on 2026-12-04 ([edge-cases.md](edge-cases.md) §6). Phase 1 is done (D13): Tauri is confirmed, six checks stay as todo tests T1 to T6 ([01-spike-windows.md](01-spike-windows.md), "Todo tests"). Phase 3 is in progress in five PRs ([03-core-process.md](03-core-process.md)). B175 is fixed in the core (2026-12-04).
+**Status:** phase 2 is done (PRs #107 to #110, merged). Phase 0 is done: layout B is picked, and the owner decided the edge cases on 2026-12-04 ([edge-cases.md](edge-cases.md) §6). Phase 1 is done (D13): Tauri is confirmed, six checks stay as todo tests T1 to T6 ([01-spike-windows.md](01-spike-windows.md), "Todo tests"). Phase 3 is in progress in five PRs ([03-core-process.md](03-core-process.md)). Phase 4 slice 4.1 (the app frame in `app/`) is in progress beside phase 3 (owner approved the early start on 2026-12-05); it uses the generated protocol types in `app/src/generated/core-protocol.ts`. B175 is fixed in the core (2026-12-04).
 
 ## 1. Decisions (owner, 2026-12-03)
 
@@ -23,7 +23,7 @@ Implementation plan for feature F2 ([roadmap.md](../roadmap.md)). It was agreed 
 | D13 | (2026-12-04.) Phase 1 is done and Tauri is confirmed. The S1 cold start, S1 on a PC without Python, Node and Rust, S9 (devices) and the Windows edge-case checks WN-6, WN-9 and WN-12 were not run; they stay as todo tests T1 to T6 in [01-spike-windows.md](01-spike-windows.md) and do not block phase 3. |
 | D14 | (2026-12-04.) The Tk UI is no longer tested: the `gui` tests (widget snapshots, handler and port-wiring runners in `tests/ui/`) are left out of every default run and of CI by `pyproject.toml`'s `addopts`, and CI needs no virtual display. They stay in the tree and still run with `-m gui` until phase 6 removes Tk. The Tk-free flows the new UI shares keep their tests. |
 | D15 | (2026-12-05.) The Linux checks are deferred and block nothing: the phase 5.2 hardware test, the WebKitGTK rendering check, and the Linux parts of Q4 and Q6 run later, when the owner sets up the Linux desktop. Linux stays a supported platform: CI keeps testing and building it, and the new app keeps a Linux build. Phases 4 and 6 and every later feature go ahead without the Linux results. Until the checks run, a Linux build of the new app is marked untested on its release page. |
-| D16 | (2026-12-05.) The Tk UI gets no changes from now on: no features, fixes or patches. It stays available until the new app reaches feature parity, then phase 6 removes it. Stricter than D12. |
+| D16 | (2026-12-05, answers Q7.) The Tk UI gets no changes from now on: no features, fixes or patches. It stays available until the new app reaches feature parity, then phase 6 removes it. Stricter than D12. |
 
 ## 2. Target shape
 
@@ -81,7 +81,6 @@ The install text in the README and on the release page must explain these steps.
 | Q4 | Linux package forms: `.deb`, `.rpm`, AppImage, or a subset? An AppImage cannot install the udev rule. | When the Linux checks run (D15) |
 | Q5 | Does the source zip for pip users (`_zip_source.py`) stay after Tk is removed? Without Tk it has no UI unless it carries the built web files and a way to show them. | Phase 6 |
 | Q6 | Minimum OS versions. The system webview sets them (WebView2 on Windows, WKWebView on macOS, WebKitGTK 4.1 on Linux, for example Ubuntu 22.04 and later). | Phase 5; the Linux minimum when the Linux checks run (D15) |
-| Q7 | The second review quote of 2026-12-03 ("New UI in slices, with Tk still available") came without a comment. The plan keeps it as written until the owner says otherwise. | Before phase 4 |
 
 ## 6. Risks
 

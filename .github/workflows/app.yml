@@ -1,0 +1,61 @@
+name: app
+
+# The new UI (F2): app/ (React + TypeScript + Vite) and its Tauri shell app/src-tauri.
+# Type check, Vitest and a release build of the shell (no installer) on every OS;
+# the Playwright test against the fake backend on Linux.
+on:
+  push:
+    branches: [master]
+    paths: ['app/**', '.github/workflows/app.yml']
+  pull_request:
+    paths: ['app/**', '.github/workflows/app.yml']
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: app
+
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      # pnpm's version comes from packageManager in app/package.json.
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          package_json_file: app/package.json
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - name: Install Tauri system libraries (Linux)
+        if: runner.os == 'Linux'
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Type check
+        run: pnpm typecheck
+      - name: Vitest
+        run: pnpm test
+      - name: Rust format check
+        working-directory: app/src-tauri
+        run: cargo fmt --check
+      - name: Playwright (fake backend)
+        if: runner.os == 'Linux'
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm e2e
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: app/src-tauri
+      # A release build of the shell and the page; the installers come with phase 6.
+      - name: Tauri build check
+        run: pnpm tauri build --ci --no-bundle
