@@ -60,6 +60,7 @@ from dpconfig.domain.profile_codec import Rgb, format_config, parse_config, pars
 from dpconfig.domain.profile_limit import max_profile_count
 from dpconfig.domain.profile_names import is_name_taken, name_key
 from dpconfig.domain.script_text import is_blank_script
+from dpconfig.entrypoints.mcp_server import keywords
 from dpconfig.service_layer import compile_service
 from dpconfig.service_layer.app_config import ENV_MSC_MOUNTPOINT
 from dpconfig.service_layer.ui_text import rgb_to_hex
@@ -289,7 +290,9 @@ def _writable(ws: Workspace, path: Path, given: str) -> Path:
     if drive is not None:
         raise RefusedError(
             f'{path} looks like a mounted duckyPad drive ({drive!r}). This server never writes to a device. '
-            'Write to a local folder; the duckyPad Configurator puts a profile on the pad (Import, then Save).'
+            'Write to a local folder. To put a Pro profile on the pad, zip its profile_<name> folder, then in the '
+            'duckyPad Configurator Connect the pad, Import the zip and Save. Import reads the Pro layout: for a '
+            '"2020" tree, follow the 2020 steps in the server instructions instead.'
         )
     if path.is_relative_to(Path(ws.app_data).resolve()):
         raise RefusedError(
@@ -469,6 +472,9 @@ def _error_record(which: str, script: str, settings: dp_global_settings, flags: 
         'message': result.error_comment or compile_service.COMPILE_FAILED_MESSAGE,
         'text': compile_service.describe_error(result, script, on_release=which == 'release'),
     }
+    hint = keywords.hint(record['message'], script, line)
+    if hint is not None:
+        record['hint'] = hint
     if line < 0:
         record['imported_from'] = result.error_source_fn or 'USE_UH'
         record['imported_line'] = -line
