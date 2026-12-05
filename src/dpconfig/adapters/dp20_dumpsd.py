@@ -25,7 +25,7 @@ from pathlib import Path
 
 import hid
 
-from dpconfig.adapters import hid_transport, scan_md5
+from dpconfig.adapters import hid_open, hid_transport, scan_md5
 from dpconfig.adapters.hid_common import DUCKYPAD_TO_PC_HID_BUF_SIZE
 from dpconfig.adapters.hid_transport import (
     HID_COMMAND_DUMP_SD,
@@ -346,7 +346,7 @@ def dump_sd(dp_path: bytes, dump_dir_path: str, backup_dir_path: str, progress: 
     shutil.rmtree(dump_dir_path, ignore_errors=True)
     backup_md5_dict = scan_md5.get_md5_dict(backup_dir_path)
     dp20_h = hid.device()
-    dp20_h.open_path(dp_path)
+    hid_open.open_path(dp20_h, dp_path)
     try:
         return _mirror_card(dp20_h, lambda: _Walk(dump_dir_path, backup_md5_dict, progress))
     finally:

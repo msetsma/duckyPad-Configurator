@@ -11,7 +11,7 @@ from pathlib import Path
 import hid
 import psutil
 
-from dpconfig.adapters import hid_transport, posix_volume, win_volume
+from dpconfig.adapters import hid_open, hid_transport, posix_volume, win_volume
 from dpconfig.adapters.console_log import console
 from dpconfig.adapters.hid_common import scan_duckypads
 from dpconfig.adapters.hid_transport import (
@@ -60,7 +60,7 @@ def duckypad_hid_sw_reset(dp_dict: dict, reboot_into_usb_msc_mode: bool | int = 
         return
     frame = hid_transport.make_frame(HID_COMMAND_SW_RESET, [1] if reboot_into_usb_msc_mode else [])
     myh = hid.device()
-    myh.open_path(matching[0])
+    hid_open.open_path(myh, matching[0])
     try:
         myh.write(frame)
     finally:

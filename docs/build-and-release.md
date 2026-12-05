@@ -50,7 +50,7 @@ uv run python duckypad_config.py
 | Package | Used for | Where |
 |---|---|---|
 | `platformdirs` | App-data path | `shared` (`user_data_dir` for `shared.app_save_path`) |
-| `hidapi` | `hid` module, USB HID | `hid_common`, `hid_find`, `hid_op`, `sync_exec`, `dp20_dumpsd` |
+| `hidapi` | `hid` module, USB HID | `hid_common`, `hid_find`, `hid_open`, `hid_op`, `sync_exec`, `dp20_dumpsd` |
 | `psutil` | List partitions to find the Pro's drive | `hid_op.get_duckypad_drive_windows` and `hid_op.get_duckypad_drive_mac` (`psutil.disk_partitions`) |
 | `pyinstaller` | Builds only | `_build_*.py` |
 | `requests` | stdlib download | `http_fetch.requests_get` (the default fetch of `ds_stdlib.fetch_update`), `ds_stdlib` (only to catch `RequestException`) |
