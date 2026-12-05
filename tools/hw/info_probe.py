@@ -8,7 +8,9 @@ macOS runs two open modes, exclusive (today's way: hidapi seizes the device) and
 non-exclusive; Linux and Windows run one (the default open). Run it from the
 repo root, as the user and the way the test names (``sudo`` or not):
 
-    uv run python tools/hw/info_probe.py [--tries 20] [--mode both|exclusive|non-exclusive]
+    uv run python tools/hw/info_probe.py [--tries 20] [--mode both|exclusive|non-exclusive] [--log FILE]
+
+``--log FILE`` appends the output to FILE as well, for a frozen ``.app`` that has no console.
 
 Exit code 0 when every row passes, 1 when a row fails, 2 when no duckyPad is found.
 """
@@ -18,9 +20,11 @@ import ctypes
 import os
 import re
 import sys
+import traceback
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TextIO
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'src'))
@@ -39,10 +43,13 @@ STATUS_NAMES = {1: 'error', 2: 'busy', 3: 'eof'}
 KNOWN_MODELS = {20, 24}  # dp_model byte of the reply: 2020, Pro (same set as tests/device/test_hardware_readonly)
 READ_TIMEOUT_MS = 3000
 IS_MAC = sys.platform == 'darwin'
+_log_files: list[TextIO] = []  # the --log file while main() runs
 
 
 def out(text: str) -> None:
-    sys.stdout.write(text + '\n')
+    for stream in (sys.stdout, *_log_files):
+        if stream is not None:  # a windowed frozen app may have no stdout
+            stream.write(text + '\n')
 
 
 def build_query() -> list[int]:
@@ -136,8 +143,22 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--tries', type=int, default=20)
     parser.add_argument('--mode', choices=['both', 'exclusive', 'non-exclusive'], default='both', help='macOS only')
+    parser.add_argument('--log', type=Path, help='append the output to this file as well')
     args = parser.parse_args(argv)
+    if args.log is None:
+        return _run(args)
+    with args.log.open('a', encoding='utf-8', newline='\n') as log:
+        _log_files.append(log)
+        try:
+            return _run(args)
+        except Exception:  # a frozen .app has no console: put the traceback where the user looks
+            log.write(traceback.format_exc())
+            raise
+        finally:
+            _log_files.remove(log)
 
+
+def _run(args: argparse.Namespace) -> int:
     meta = {d['path']: d for d in hid.enumerate(VENDOR_ID)}  # also runs hid_init()
     paths = sorted(hid_common.get_duckypad_path())
     if not paths:

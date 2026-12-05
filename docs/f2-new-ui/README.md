@@ -66,7 +66,7 @@ Phases 0, 1, 2 and the hardware tests of phase 5 can run at the same time.
 ## 4. What "unsigned" means for users (D5)
 
 - **Windows:** SmartScreen shows a warning on first run ("More info", then "Run anyway"). Smart App Control, where it is on, blocks unknown unsigned apps and has no per-app bypass.
-- **macOS:** the app is ad-hoc signed (free), which Apple Silicon requires. Gatekeeper still blocks the first start; the user approves it under System Settings, Privacy & Security. A permission grant such as Input Monitoring may be lost on each update, because an ad-hoc signature changes with every build. Phase 5 tests this.
+- **macOS:** the app is ad-hoc signed (free), which Apple Silicon requires. Gatekeeper still blocks the first start; the user approves it under System Settings, Privacy & Security. The Input Monitoring grant is lost on each update, because an ad-hoc signature changes with every build: the old entry still shows on but no longer applies, and the user must remove it with `-` and allow the app again ([phase 5.1 results](05-non-root-and-platforms.md#51-results-macos-2026-12-04)).
 - **Linux:** no effect.
 - **Updater:** the Tauri updater has its own free signing key, which is separate from OS code signing. The decision to use the updater is open (section 5).
 
@@ -87,7 +87,7 @@ The install text in the README and on the release page must explain these steps.
 |---|---|
 | The window dies during a Save | Rule 4; proven in phase 1, tested in phase 3 |
 | Linux rendering in WebKitGTK (blank windows on some NVIDIA and AMD GPUs) | Checked on the owner's Linux desktop in phase 5; fallback is Electron (rule 5) |
-| macOS HID without root is unproven; one upstream report says Pro commands fail on macOS 26 even as root | Hardware test first in phase 5 |
+| macOS HID without root | Phase 5.1 on macOS 26.7.2: the info query works as root with both open modes, and as a normal user with the non-exclusive open, for the Pro and the 2020; it fails when the app is switched off under Input Monitoring ([results](05-non-root-and-platforms.md#51-results-macos-2026-12-04)). An ad-hoc signed `.app` fails until the user switches it on (macOS asks on the first open), and every rebuild loses the grant: the entry stays on but is stale, and only removing it and allowing the app again works. Phase 5.4 must guide the user through both |
 | Files not on the card when Save reboots the Pro after a failed unmount on Linux or macOS | Fixed in code as B174 (flush before the unmount, [device-protocol.md](../device-protocol.md) §6); the hardware checks in [phase 5](05-non-root-and-platforms.md) come before any non-root build may save to a Pro |
 | The sidecar outlives the window, or an installer leaves an old sidecar behind | Phase 3 (process group, stdin end-of-file, version handshake) |
 | Three toolchains (Rust, Node, Python) for one owner | The Rust part stays small; phase 1 measures the real cost |
