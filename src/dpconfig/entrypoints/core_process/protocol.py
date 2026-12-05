@@ -297,11 +297,15 @@ class RenameKey(Record):
     """The key name box's text: name the selected key, or make a key in an empty slot (``key_config_flow.rename_key``).
 
     Two lines, each cleaned and cut to 7 characters; line 2 is ignored on a 2020; an
-    empty line 1 changes nothing (use ``remove_key``).
+    empty line 1 changes nothing (use ``remove_key``). ``profile`` and ``slot`` are the
+    selection the text was typed for: when it changed since, the command is ``invalid``
+    and changes nothing (a late debounced text never lands on another key).
     """
 
     kind: ClassVar[CommandKind] = CommandKind.EDIT
     name: Literal['rename_key'] = 'rename_key'
+    profile: int
+    slot: int
     text: str
 
 
@@ -359,11 +363,16 @@ class StoreScript(Record):
     """The script box's text, as CodeMirror gives it, into the shown script of the selected key (``store_edit``).
 
     The core adds the one line break a Tk text box ends with, so the model is the one Tk keeps.
-    Send it once per pause in typing, then ``check_script``.
+    ``profile``, ``slot`` and ``tab`` are the selection the text was typed for: when any changed
+    since (a key command clicks the key again, which shows On Press), the command is ``invalid``
+    and changes nothing. Send it once per pause in typing, then ``check_script``.
     """
 
     kind: ClassVar[CommandKind] = CommandKind.EDIT
     name: Literal['store_script'] = 'store_script'
+    profile: int
+    slot: int
+    tab: Literal['press', 'release']
     text: str
 
 

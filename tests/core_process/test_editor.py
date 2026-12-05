@@ -40,7 +40,7 @@ class Ui:
         self.asked: list[tuple[str, str | None]] = []
         self.state: dict[str, Any] = {}
 
-    def cmd(self, name: str, answers: tuple[object, ...] = (), **fields: object) -> dict[str, Any]:
+    def cmd(self, name: str, answers: tuple[object, ...] = (), /, **fields: object) -> dict[str, Any]:
         """Send command ``name``; returns its reply. ``self.state`` is the last state before it."""
         self.cid += 1
         self.peer.send({'type': 'cmd', 'id': self.cid, 'command': {'name': name, **fields}})
@@ -57,10 +57,21 @@ class Ui:
                     assert not pending, f'unasked answers left: {pending}'
                     return message
 
-    def ok(self, name: str, answers: tuple[object, ...] = (), **fields: object) -> dict[str, Any]:
+    def ok(self, name: str, answers: tuple[object, ...] = (), /, **fields: object) -> dict[str, Any]:
         reply = self.cmd(name, answers, **fields)
         assert reply['ok'], reply
         return self.state
+
+    def target(self, *, tab: bool = True) -> dict[str, object]:
+        """The selection a text is typed for, from the last state."""
+        target = {'profile': self.state['selected_profile'], 'slot': self.state['selected_key']}
+        return {**target, 'tab': self.state['tab']} if tab else target
+
+    def script(self, text: str) -> dict[str, Any]:
+        return self.ok('store_script', text=text, **self.target())
+
+    def name(self, text: str) -> dict[str, Any]:
+        return self.ok('rename_key', text=text, **self.target(tab=False))
 
     @property
     def app(self) -> AppState:
@@ -197,8 +208,10 @@ def test_profile_list_commands(make_ui: Callable[..., Ui]) -> None:
 def test_removing_the_last_row_selects_nothing(make_ui: Callable[..., Ui]) -> None:
     ui = make_ui()
     ui.ok('select_profile', index=2)
+    ui.ok('select_key', slot=6)
     state = ui.ok('remove_profile', (True,))
     assert (state['selected_profile'], state['profile'], state['key_name_limit']) == (None, None, None)
+    assert (state['selected_key'], state['key_editor']) == (None, None)
 
 
 def test_profile_settings(make_ui: Callable[..., Ui]) -> None:
@@ -245,7 +258,7 @@ def test_selecting_a_key_sends_its_name_and_the_shown_script_and_checks_it(make_
 def test_a_syntax_error_is_marked_on_its_line(make_ui: Callable[..., Ui]) -> None:
     ui = make_ui()
     ui.ok('select_key', slot=0)
-    ui.ok('store_script', text='STRING ok\nNOT_A_COMMAND')
+    ui.script('STRING ok\nNOT_A_COMMAND')
     check = ui.ok('check_script')['key_editor']['check']
     assert (check['ok'], check['line']) == (False, 2)
     assert ui.ok('check_script')['key_editor']['check'] == check  # the same listing is not checked again
@@ -254,11 +267,11 @@ def test_a_syntax_error_is_marked_on_its_line(make_ui: Callable[..., Ui]) -> Non
 def test_key_config_commands(make_ui: Callable[..., Ui]) -> None:
     ui = make_ui()
     ui.ok('select_key', slot=2)
-    state = ui.ok('rename_key', text='New\nKey!\nthird')
+    state = ui.name('New\nKey!\nthird')
     key = ui.slots()[2]
     assert (key['name'], key['name_line2'], key['number']) == ('New', 'Key!', 3)
     assert state['key_editor']['exists'] is True
-    assert ui.ok('rename_key', text='')['profile'] == state['profile']  # an empty line 1 changes nothing
+    assert ui.name('')['profile'] == state['profile']  # an empty line 1 changes nothing
     ui.ok('set_key_color', color='#010101')
     assert (ui.slots()[2]['color'], ui.slots()[2]['foreground']) == ('#010101', 'white')
     ui.ok('set_key_custom_color', enabled=False)
@@ -319,7 +332,7 @@ def test_a_script_from_codemirror_leaves_the_model_and_unsaved_as_tk_does(
         ui.ok('select_key', slot=1)
         if release:
             ui.ok('select_tab', (None,), tab='release')
-    core_ui.ok('store_script', text=box)
+    core_ui.script(box)
     run = make_script_editor_run(text=box, release_tab=release)
     script_editor_flow.store_edit(tk_ui.app, run.ports)  # the Tk box: flow thread idle between commands
     core_key, tk_key = core_ui.key(1), tk_ui.key(1)
@@ -330,9 +343,9 @@ def test_a_script_from_codemirror_leaves_the_model_and_unsaved_as_tk_does(
 def test_the_shown_script_sent_back_unchanged_is_not_unsaved(make_ui: Callable[..., Ui]) -> None:
     ui = make_ui()
     shown = ui.ok('select_key', slot=4)['key_editor']['script']
-    assert ui.ok('store_script', text=shown)['unsaved'] is False
-    assert ui.ok('store_script', text=shown + '\n')['unsaved'] is False  # CodeMirror's last empty line
-    assert ui.ok('store_script', text=shown + ' x')['unsaved'] is True
+    assert ui.script(shown)['unsaved'] is False
+    assert ui.script(shown + '\n')['unsaved'] is False  # CodeMirror's last empty line
+    assert ui.script(shown + ' x')['unsaved'] is True
 
 
 @pytest.mark.parametrize('box', ['Ab\ncd', 'Ab\ncd\n', 'Ab', 'Abcdefghij\nklmnopqrs\nthird', ' Ab \n'])
@@ -341,9 +354,23 @@ def test_a_key_name_from_the_ui_leaves_the_model_as_tk_does(make_ui: Callable[..
     tk_ui = make_ui()
     for ui in (core_ui, tk_ui):
         ui.ok('select_key', slot=2)
-    core_ui.ok('rename_key', text=box)
+    core_ui.name(box)
     run = make_key_config_run(FakeKeyConfigView(name=box), selected=(0,))  # Tk's box adds the line break
     key_config_flow.rename_key(tk_ui.app, run.ports)
     core_key, tk_key = core_ui.key(2), tk_ui.key(2)
     assert (core_key.name, core_key.name_line2) == (tk_key.name, tk_key.name_line2)
     assert core_ui.app.session.has_unsaved_changes() == tk_ui.app.session.has_unsaved_changes()
+
+
+def test_a_late_text_never_lands_on_another_tab_or_key(make_ui: Callable[..., Ui]) -> None:
+    """A debounced text typed in On Release arrives after a key command showed On Press again: refused."""
+    ui = make_ui()
+    ui.ok('select_key', slot=0)
+    typed_for = ui.ok('select_tab', (None,), tab='release') and ui.target()
+    ui.ok('set_key_color', color='#010101')  # clicks the key again: On Press
+    reply = ui.cmd('store_script', text='STRING late', **typed_for)
+    assert reply['error']['code'] == 'invalid'
+    assert (ui.key(0).script, ui.key(0).script_on_release) == ('CONTROL c\n', 'STRING released\n')  # as loaded
+    reply = ui.cmd('rename_key', text='Late', profile=0, slot=1)
+    assert reply['error']['code'] == 'invalid'
+    assert ui.key(1).name == 'Paste'

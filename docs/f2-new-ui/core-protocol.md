@@ -79,19 +79,19 @@ Every editor command is an `edit`. It runs the Tk handler of the same widget (`p
 | `select_key` | `slot` | a click on a slot; also an empty one, which `rename_key` then fills; runs the syntax check | |
 | `move_key` | `source`, `destination` | a drag: the two slots swap, `destination` is selected | |
 | `turn_page` | `direction`: `next`, `previous` | the expansion module's + and - (they wrap) | |
-| `rename_key` | `text` | the key name box: two lines of 7 characters; line 2 ignored on a 2020; an empty line 1 changes nothing | |
+| `rename_key` | `profile`, `slot`, `text` | the key name box: two lines of 7 characters; line 2 ignored on a 2020; an empty line 1 changes nothing | |
 | `remove_key` | | Remove Key | |
 | `set_key_color` | `color` | the key swatch | |
 | `set_key_custom_color` | `enabled` | "Custom Key Color": on takes the last picked colour, off the profile's | |
 | `set_allow_abort`, `set_dont_repeat` | `value` | the two key boxes | |
 | `select_tab` | `tab`: `press`, `release` | the On Press and On Release tabs; no check runs | `showinfo`, the first On Release |
-| `store_script` | `text` | the script box's text into the shown tab's script | |
+| `store_script` | `profile`, `slot`, `tab`, `text` | the script box's text into the shown tab's script | |
 | `check_script` | `force` (default false) | the live syntax check (Tk: its 500 ms timer) | |
 | `store_header` | `text` | the header window's text, stored and checked | |
 
 `slot` (and `source`, `destination`) must be one of `State.visible_slots`, and `index` a row of `profile_names`; anything else is `invalid`. Every edit is `invalid` while `State.editable` is False.
 
-**Text.** Send the text as the editor holds it, without adding a line break: the core adds the one a Tk text box ends with, so the model holds what Tk keeps and `unsaved` gives Tk's result (`model_snapshot` compares scripts without their trailing line breaks). A script sent back unchanged, with or without a last empty line, is not an unsaved change. Send `store_script` and `rename_key` once per pause in typing, not per key stroke, and flush the pending text before another command acts on another key or profile (phase 3 PR 5 adds the core's flush request before Connect, Save, Export and close).
+**Text.** Send the text as the editor holds it, without adding a line break: the core adds the one a Tk text box ends with, so the model holds what Tk keeps and `unsaved` gives Tk's result (`model_snapshot` compares scripts without their trailing line breaks). A script sent back unchanged, with or without a last empty line, is not an unsaved change. Send `store_script` and `rename_key` once per pause in typing, not per key stroke, with the `profile`, `slot` (and `tab`) the text was typed for. Flush the pending text before every other command: several key commands (the key colour, Custom Key Color, Remove Key, Rotate, naming an empty slot) click the key again, which shows On Press. A text whose selection changed since is `invalid` and changes nothing, so a late text never lands on another key or tab (phase 3 PR 5 adds the core's flush request before Connect, Save, Export and close).
 
 **`check_script` is an edit, not a query.** It compiles the live model, so it must run on the flow thread after the `store_script` before it; a query reads only the last state sent (rule 5). Like Tk's timer it does not run during an operation (refused). Send it after a pause in typing, after `select_tab`, and with `force` after the header changed (Tk re-checks the script when the header window closes); unforced, a listing that was checked last is not compiled again. The result is `State.key_editor.check`.
 
@@ -127,7 +127,7 @@ An answer of the wrong type counts as no answer; an answer to a question that is
 |---|---|
 | `no_hello` | No accepted `hello` yet, or the last `hello` was refused. |
 | `refused` | An operation runs; the message names it. |
-| `invalid` | An edit that does not fit the state: nothing is editable yet, or the profile row or slot does not exist or is not shown. It changed nothing. |
+| `invalid` | An edit that does not fit the state: nothing is editable yet, the profile row or slot does not exist or is not shown, or a text's `profile`, `slot` or `tab` is no longer the selection. It changed nothing. |
 | `bad_message` | The line is not a valid message. A `cmd` with a readable integer `id` gets it as that command's `reply`; every other line gets an `error` message. A malformed `answer` with a readable integer `id` also counts as no answer to that question (No), so it never stays open. |
 | `internal` | A bug in a command, or a state that could not be built after it (then the last state goes out again with `operation` cleared). The core logs it to stderr and keeps running; the gate never stays shut. |
 

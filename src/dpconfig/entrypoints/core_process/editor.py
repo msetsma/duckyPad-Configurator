@@ -78,9 +78,18 @@ from dpconfig.service_layer.ui_ports import (
 from dpconfig.service_layer.ui_text import key_button_text, rgb_to_hex, script_text_for
 
 
-__all__ = ['NOTHING_TO_EDIT_TEXT', 'Editor', 'EditorFields', 'EditorView', 'InvalidCommandError', 'state_fields']
+__all__ = [
+    'NOTHING_TO_EDIT_TEXT',
+    'STALE_TEXT',
+    'Editor',
+    'EditorFields',
+    'EditorView',
+    'InvalidCommandError',
+    'state_fields',
+]
 
 NOTHING_TO_EDIT_TEXT = 'Nothing to edit yet: open a profile folder or connect a duckyPad first.'
+STALE_TEXT = 'the text was typed for another profile, key or tab; send it before changing the selection'
 _TK_LINE_BREAK = '\n'  # a Tk text box's text always ends with one
 _NO_COLOR = ''  # the default button colour: the core draws nothing
 _HIT = SlotBox(left=-1, right=1, top=-1, bottom=1)  # holds the point (0, 0)
@@ -498,7 +507,17 @@ class Editor:
 
     # --- the key config ---------------------------------------------------------
 
+    def _typed_for(self, profile: int, slot: int, tab: ScriptTab | None = None) -> None:
+        """Refuse a text typed for another selection: it must never land on another key or tab."""
+        if (
+            _selection(self.app, self.view) != (profile,)
+            or self.app.selected_key != slot
+            or (tab is not None and self.view.tab is not tab)
+        ):
+            raise InvalidCommandError(STALE_TEXT)
+
     def _rename_key(self, command: RenameKey) -> None:
+        self._typed_for(command.profile, command.slot)
         key_config_flow.rename_key(self.app, self._key_ports(_Input(text=command.text)))
 
     def _remove_key(self, command: RemoveKey) -> None:
@@ -528,6 +547,7 @@ class Editor:
         show(self.app, self._script_ports())
 
     def _store_script(self, command: StoreScript) -> None:
+        self._typed_for(command.profile, command.slot, ScriptTab(command.tab))
         script_editor_flow.store_edit(self.app, self._script_ports(_Input(text=command.text)))
 
     def _check_script(self, command: CheckScript) -> None:
@@ -633,7 +653,7 @@ def state_fields(app: AppState, view: EditorView) -> EditorFields:
         expansion_page=app.expansion_page,
         visible_slots=tuple(sorted(key_grid_flow.shown_slots(app))),
         key_name_limit=limit,
-        selected_key=app.selected_key,
+        selected_key=None if profile is None else app.selected_key,  # Tk keeps a stale slot with no profile shown
         tab=view.tab,
         key_editor=None if profile is None else _key_editor(app, view, profile),
         user_header='\n'.join(app.session.settings.user_header_line_list),
