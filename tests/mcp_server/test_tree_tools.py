@@ -576,3 +576,220 @@ def test_writes_never_delete_a_file(ws: Workspace) -> None:
     tree_tools.write_profile_config(ws, 'Work', ProfileEdit(bg_color='#010101'), PRO)
     tree_tools.create_profile(ws, 'New', PRO)
     assert before <= set(snapshot(ws.root))
+
+
+# --- reads stay under the root (symlinks) ---
+
+SECRET = 'STRING top secret from outside the root\n'
+
+
+def _tree_with_key(ws: Workspace) -> Path:
+    """A Pro tree with profile Work and key 1 (ENTER), and a user header."""
+    _new_profile(ws)
+    tree_tools.write_key(ws, 'Work', 1, KeyEdit('ENTER', name='k'), PRO)
+    (_tree(ws) / 'user_header.txt').write_text('DEFINE HDR 1\n')
+    return _tree(ws)
+
+
+def _outside(tmp_path: Path) -> Path:
+    outside = tmp_path / 'outside'
+    write_files(
+        outside, {'secret.txt': SECRET, 'profile_Evil/config.txt': 'BG_COLOR 1 2 3\n', 'profile_Evil/key1.txt': SECRET}
+    )
+    return outside
+
+
+def _leaks(result: object) -> bool:
+    return 'top secret' in str(result) or 'Evil' in str(result)
+
+
+def test_a_file_link_out_of_the_root_is_left_out_of_the_read_and_reported(ws: Workspace, tmp_path: Path) -> None:
+    tree = _tree_with_key(ws)
+    key = tree / 'profile_Work' / 'key1.txt'
+    key.unlink()
+    _link(key, _outside(tmp_path) / 'secret.txt')
+    listing = tree_tools.list_profiles(ws, PRO)
+    profile = tree_tools.read_profile(ws, 'Work', PRO)
+    assert not _leaks(listing)
+    assert not _leaks(profile)
+    assert profile['keys'][0]['script'] == ''
+    for result in (listing, profile):
+        (text,) = result['escaping_links']
+        assert text.startswith('profile_Work/key1.txt (a symlink to ')
+        assert 'outside the root' in text
+
+
+def test_a_profile_info_link_out_of_the_root_reads_as_no_profiles(ws: Workspace, tmp_path: Path) -> None:
+    tree = _tree_with_key(ws)
+    info = tree / 'profile_info.txt'
+    info.unlink()
+    _link(info, _outside(tmp_path) / 'secret.txt')
+    listing = tree_tools.list_profiles(ws, PRO)
+    assert not _leaks(listing)
+    assert listing['escaping_links'][0].startswith('profile_info.txt (a symlink to ')
+
+
+def test_a_user_header_link_out_of_the_root_is_not_read(ws: Workspace, tmp_path: Path) -> None:
+    tree = _tree_with_key(ws)
+    header = tree / 'user_header.txt'
+    header.unlink()
+    _link(header, _outside(tmp_path) / 'secret.txt')
+    listing = tree_tools.list_profiles(ws, PRO)
+    assert listing['user_header'] == ''
+    assert not _leaks(listing)
+    _refused(lambda: tree_tools.check_script(ws, KeyEdit('USE_UH'), 'pad'), match='outside the root')
+
+
+def test_a_folder_link_out_of_the_root_is_left_out_of_the_read_and_reported(ws: Workspace, tmp_path: Path) -> None:
+    tree = _tree_with_key(ws)
+    profile_info = tree / 'profile_info.txt'
+    profile_info.write_text(profile_info.read_text() + '2 Evil\n')
+    _link(tree / 'profile_Evil', _outside(tmp_path) / 'profile_Evil')
+    listing = tree_tools.list_profiles(ws, PRO)
+    assert [p['name'] for p in listing['profiles']] == ['Work']
+    assert not _leaks({k: v for k, v in listing.items() if k not in {'escaping_links', 'lost_lines'}})
+    assert listing['escaping_links'][0].startswith('profile_Evil (a symlink to ')
+    _refused(lambda: tree_tools.read_profile(ws, 'Evil', PRO), match='There is no profile')
+    assert tree_tools.read_profile(ws, 'Work', PRO)['escaping_links'] == []
+
+
+def test_a_tree_folder_link_out_of_the_root_is_refused_by_every_read(ws: Workspace, tmp_path: Path) -> None:
+    _link(ws.root / 'pad', _outside(tmp_path))
+    _refused(lambda: tree_tools.list_profiles(ws, PRO), match='outside the root')
+    _refused(lambda: tree_tools.read_profile(ws, 'Evil', PRO), match='outside the root')
+    _refused(lambda: tree_tools.check_script(ws, KeyEdit('ENTER'), 'pad'), match='outside the root')
+
+
+def test_a_link_inside_the_root_is_followed_like_on_the_write_side(ws: Workspace) -> None:
+    tree = _tree_with_key(ws)
+    (ws.root / 'shared').mkdir()
+    shared = ws.root / 'shared' / 'key1.txt'
+    shared.write_text('STRING from inside the root\n')
+    key = tree / 'profile_Work' / 'key1.txt'
+    key.unlink()
+    _link(key, shared)
+    result = tree_tools.read_profile(ws, 'Work', PRO)
+    assert result['keys'][0]['script'] == 'STRING from inside the root\n'
+    assert result['escaping_links'] == []
+    _link(ws.root / 'alias', tree)
+    assert [p['name'] for p in tree_tools.list_profiles(ws, Target('alias'))['profiles']] == ['Work']
+    assert tree_tools.write_profile_config(ws, 'Work', ProfileEdit(landscape=True), PRO)['written'] == [
+        'pad/profile_Work/config.txt'
+    ]
+
+
+def test_a_chain_of_links_is_judged_by_where_it_ends(ws: Workspace, tmp_path: Path) -> None:
+    tree = _tree_with_key(ws)
+    outside = _outside(tmp_path)
+    inside = ws.root / 'shared.txt'
+    inside.write_text('STRING inside\n')
+    key = tree / 'profile_Work' / 'key1.txt'
+    key.unlink()
+    hops = tree.parent / 'hops'
+    _link(hops / 'one', inside)
+    _link(hops / 'two', hops / 'one')
+    _link(key, hops / 'two')  # key1.txt -> two -> one -> shared.txt, all inside
+    assert tree_tools.read_profile(ws, 'Work', PRO)['keys'][0]['script'] == 'STRING inside\n'
+    key.unlink()
+    out_chain = ws.root / 'chain'
+    _link(out_chain / 'one', outside / 'secret.txt')
+    _link(out_chain / 'two', out_chain / 'one')
+    _link(key, out_chain / 'two')  # key1.txt -> two -> one -> outside
+    result = tree_tools.read_profile(ws, 'Work', PRO)
+    assert not _leaks(result)
+    assert len(result['escaping_links']) == 1
+    _refused(lambda: WRITES['write_key'](ws, 'pad'), match='outside the root')
+
+
+def test_a_loop_or_dangling_link_reads_as_a_missing_file(ws: Workspace, tmp_path: Path) -> None:
+    tree = _tree_with_key(ws)
+    folder = tree / 'profile_Work'
+    try:
+        (folder / 'key9.txt').symlink_to('key9.txt')
+        (folder / 'key8.txt').symlink_to('nowhere.txt')
+        (folder / 'key7.txt').symlink_to(tmp_path / 'outside' / 'nowhere.txt')
+    except OSError:
+        pytest.skip('this account cannot make symlinks')
+    result = tree_tools.read_profile(ws, 'Work', PRO)  # the copy path runs: key7 escapes
+    assert [k['number'] for k in result['keys']] == [1]
+    assert [t.split(' ')[0] for t in result['escaping_links']] == ['profile_Work/key7.txt']
+
+
+@pytest.mark.parametrize('write', ['write_key', 'write_profile_config', 'create_profile'])
+def test_a_write_refuses_a_tree_with_a_link_out_of_the_root_anywhere(ws: Workspace, tmp_path: Path, write: str) -> None:
+    tree = _tree_with_key(ws)
+    _link(tree / 'profile_Work' / 'key7.txt', _outside(tmp_path) / 'secret.txt')
+    before = snapshot(ws.root)
+    _refused(lambda: WRITES[write](ws, 'pad'), match='symlinks that lead outside the root')
+    assert snapshot(ws.root) == before
+    _refused(lambda: WRITES[write](ws, 'pad'), match='key7.txt')
+
+
+def test_a_read_leaves_no_copy_behind_and_changes_nothing(ws: Workspace, tmp_path: Path) -> None:
+    tree = _tree_with_key(ws)
+    _link(tree / 'profile_Work' / 'key7.txt', _outside(tmp_path) / 'secret.txt')
+    before = snapshot(ws.root)
+    tree_tools.list_profiles(ws, PRO)
+    assert snapshot(ws.root) == before
+
+
+def test_a_hop_outside_the_root_that_ends_inside_is_read(ws: Workspace, tmp_path: Path) -> None:
+    tree = _tree_with_key(ws)
+    shared = ws.root / 'shared.txt'
+    shared.write_text('STRING inside\n')
+    hop = tmp_path / 'outside' / 'hop'
+    _link(hop, shared)
+    key = tree / 'profile_Work' / 'key1.txt'
+    key.unlink()
+    _link(key, hop)  # key1.txt -> outside/hop -> root/shared.txt
+    result = tree_tools.read_profile(ws, 'Work', PRO)
+    assert result['keys'][0]['script'] == 'STRING inside\n'
+    assert result['escaping_links'] == []
+
+
+def test_a_link_inside_the_root_is_still_read_next_to_one_that_escapes(ws: Workspace, tmp_path: Path) -> None:
+    tree = _tree_with_key(ws)
+    shared = ws.root / 'shared.txt'
+    shared.write_text('STRING inside\n')
+    key = tree / 'profile_Work' / 'key1.txt'
+    key.unlink()
+    _link(key, shared)
+    _link(tree / 'profile_Work' / 'key7.txt', _outside(tmp_path) / 'secret.txt')
+    (tree / 'profile_Work' / 'key9.txt').symlink_to('nowhere.txt')  # dangling, as before the copy
+    result = tree_tools.read_profile(ws, 'Work', PRO)  # loaded from the copy
+    assert result['keys'][0]['script'] == 'STRING inside\n'
+    assert [t.split(' ')[0] for t in result['escaping_links']] == ['profile_Work/key7.txt']
+    assert not _leaks(result)
+
+
+def test_a_link_in_a_folder_the_load_never_opens_is_not_a_reason_to_refuse(ws: Workspace, tmp_path: Path) -> None:
+    tree = _tree_with_key(ws)
+    _link(tree / 'notes' / 'x.txt', _outside(tmp_path) / 'secret.txt')
+    assert tree_tools.list_profiles(ws, PRO)['escaping_links'] == []
+    assert tree_tools.write_profile_config(ws, 'Work', ProfileEdit(landscape=True), PRO)['written']
+
+
+def test_a_profile_folder_name_does_not_pick_up_another_folders_links(ws: Workspace, tmp_path: Path) -> None:
+    tree = _tree_with_key(ws)
+    tree_tools.create_profile(ws, 'Work Foo', PRO)
+    _link(tree / 'profile_Work Foo' / 'key7.txt', _outside(tmp_path) / 'secret.txt')
+    assert tree_tools.read_profile(ws, 'Work', PRO)['escaping_links'] == []
+    assert len(tree_tools.read_profile(ws, 'Work Foo', PRO)['escaping_links']) == 1
+
+
+def test_a_dangling_relative_link_cannot_reach_outside_from_the_copy(ws: Workspace, tmp_path: Path) -> None:
+    """In the real tree the link dangles inside the root; copied with its text it would reach the outside file."""
+    target = Target('/'.join('abcdefghijkl') + '/pad')  # deeper than the temp copy, so extra ".." stop at "/" there
+    tree_tools.create_profile(ws, 'Work', target)
+    tree_tools.write_key(ws, 'Work', 1, KeyEdit('ENTER', name='k'), target)
+    folder = ws.root / target.tree / 'profile_Work'
+    outside = _outside(tmp_path) / 'secret.txt'
+    _link(folder / 'key7.txt', outside)  # makes the read load the copy
+    (folder / 'key1.txt').unlink()
+    ups = len(Path(target.tree).parts) + 1  # from profile_Work up to exactly the root
+    try:
+        (folder / 'key1.txt').symlink_to('../' * ups + str(outside).lstrip('/'))
+    except OSError:
+        pytest.skip('this account cannot make symlinks')
+    assert (folder / 'key1.txt').resolve().is_relative_to(ws.root.resolve())
+    assert not _leaks(tree_tools.read_profile(ws, 'Work', target))
