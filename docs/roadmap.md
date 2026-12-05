@@ -13,11 +13,10 @@ Rules:
 ```mermaid
 flowchart LR
     subgraph NOW["Can start now, side by side"]
-        P1["F2 phase 1<br/>spike on Windows"]
+        P3["F2 phase 3<br/>core process and message contract"]
         P5["F2 phase 5 = F6<br/>no root on macOS and Linux,<br/>device checks"]
         F12["F12 agent evals<br/>for the MCP server"]
     end
-    P1 --> P3["F2 phase 3<br/>core process and message contract"]
     P3 --> P4["F2 phase 4<br/>UI slices 4.1 to 4.10"]
     P4 --> P6["F2 phase 6<br/>new app release; Tk support ends (D12)"]
     P5 --> P6
@@ -32,8 +31,8 @@ flowchart LR
     F9 -.shares the HID device question.-> F3["F3 host-to-pad HID control<br/>(needs firmware work)"]
 ```
 
-- **Now, in parallel:** the phase 1 spike (Windows) and phase 5 (owner's Mac and Linux desktop, the duckyPad Pro and 2020) use different machines and touch no shared code.
-- **F2 is a chain:** phase 3 needs the spike's result, and phase 4 needs phase 3. Inside phase 4, slice 4.1 comes first; after 4.2, the slices 4.3 to 4.7 can run side by side; 4.8 comes before 4.9 (device Save), and 4.10 is last ([f2-new-ui/04-new-ui-slices.md](f2-new-ui/04-new-ui-slices.md)).
+- **Now, in parallel:** phase 3 (the phase 1 spike confirmed Tauri, D13 in [f2-new-ui/README.md](f2-new-ui/README.md); its todo tests T1 to T6 do not block) and phase 5 (owner's Mac and Linux desktop, the duckyPad Pro and 2020) touch no shared code.
+- **F2 is a chain:** phase 4 needs phase 3. Inside phase 4, slice 4.1 comes first; after 4.2, the slices 4.3 to 4.7 can run side by side; 4.8 comes before 4.9 (device Save), and 4.10 is last ([f2-new-ui/04-new-ui-slices.md](f2-new-ui/04-new-ui-slices.md)).
 - **F12 can start now:** it tests the MCP server (F4, shipped, [mcp-server.md](mcp-server.md)) from source and touches no F2 code. Its results feed the tool changes F11 ships.
 - **After F2:** F8, F7, F1, F9 and F11 each build on the new UI and can run side by side. F5 needs F8's local copy. F9 also needs F6 (no root). F3 needs firmware changes outside this repo and shares F9's open question of who holds the HID device.
 
