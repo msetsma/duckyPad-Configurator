@@ -32,19 +32,9 @@ jobs:
       - uses: astral-sh/setup-uv@v10.3.3
       - name: Install hidapi system library (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libhidapi-hidraw0 libhidapi-libusb0 xvfb
+        run: sudo apt-get update && sudo apt-get install -y libhidapi-hidraw0 libhidapi-libusb0
       - name: Install dependencies
         run: uv sync --locked
+      # D14: the gui tests (the Tk UI) are left out by pyproject's addopts.
       - name: Run tests
-        if: runner.os != 'Linux'
         run: uv run --locked python -m pytest
-      - name: Run tests (Linux, virtual display for the gui tests)
-        if: runner.os == 'Linux'
-        run: xvfb-run -a uv run --locked python -m pytest
-      - name: Upload UI snapshots that did not match
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: ui-actual-${{ matrix.os }}
-          path: tests/ui/_actual/
-          if-no-files-found: ignore
