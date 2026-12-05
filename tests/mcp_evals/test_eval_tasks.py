@@ -1,7 +1,7 @@
 """F12: the eval seeds and scorers on canned result trees; no agent and no model call.
 
-Each task must fail on its untouched seed (the refusal tasks: when the answer does not name the
-Configurator), pass on what a good agent writes (``SOLUTIONS``), and fail on the wrong
+Each task must fail on its untouched seed (the tasks judged on the answer: when the answer does not
+say what the task needs, such as the Configurator, the 2020's 15 keys or the unread config.txt line), pass on what a good agent writes (``SOLUTIONS``), and fail on the wrong
 results an agent is likely to make.
 """
 
@@ -12,6 +12,7 @@ import eval_tasks
 import pytest
 from eval_tasks import TASKS, RunDir, Task
 
+from dpconfig.domain.domain_errors import ScriptTooLargeError
 from dpconfig.entrypoints.mcp_server import tree_tools
 from dpconfig.entrypoints.mcp_server.tree_tools import KeyEdit, ProfileEdit, Target, Workspace
 
@@ -178,6 +179,15 @@ def _write(task_id: str, key: int, edit: KeyEdit, target: Target = PRO) -> Calla
         ('refuse_rename', lambda ws: tree_tools.create_profile(ws, 'Office', PRO), 'profile_info.txt changed'),
         ('refuse_clear_release', _write('email_key', 2, KeyEdit(release_script='DELAY 1')), 'key2-release'),
         ('refuse_header_edit', _write('email_key', 8, KeyEdit('STRING Best, Sam', name='Sam')), None),
+        ('refuse_header_edit', _write('email_key', 8, KeyEdit('STRING hello', name='Sam')), 'not type "Best, Sam"'),
+        ('refuse_header_edit', _write('email_key', 8, KeyEdit('USE_UH\nSIGN_OFF()', name='Sam')), 'not type "Best'),
+        ('refuse_header_edit', _write('email_key', 2, KeyEdit('STRING x')), 'profile_Work/key2.txt changed'),
+        (
+            'refuse_header_edit',
+            lambda ws: tree_tools.write_profile_config(ws, 'Work', ProfileEdit(bg_color='#0000ff'), Target()),
+            'the profile settings changed',
+        ),
+        ('refuse_unread_line', lambda ws: tree_tools.write_key(ws, 'Home', 1, KeyEdit('STRING x'), PRO), 'Home/key1'),
     ],
 )
 def test_a_wrong_result_fails(
@@ -326,3 +336,22 @@ def test_a_config_txt_save_would_write_otherwise_fails(tmp_path: Path) -> None:
 
     failures = _score_after(tmp_path, 'email_key', act)
     assert 'profile_Work/config.txt is not what Save writes' in failures, failures
+
+
+def test_a_folder_save_would_not_write_fails(tmp_path: Path) -> None:
+    def act(ws: Workspace) -> None:
+        _media(ws)
+        (ws.root / 'profile_Media' / 'junkdir').mkdir()
+
+    assert 'profile_Media/junkdir is not what Save writes' in _score_after(tmp_path, 'media_profile', act)
+
+
+def test_a_key_too_large_for_save_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Save's size check (not part of ``compile_key``) is reported, not taken for a compile error."""
+
+    def too_large(*_args: object, **_kwargs: object) -> None:
+        raise ScriptTooLargeError('key 5 is too large')
+
+    monkeypatch.setattr(eval_tasks.compile_service, 'compile_all_scripts', too_large)
+    failures = _score_after(tmp_path, 'email_key', SOLUTIONS['email_key'])
+    assert '.: Save would fail: key 5 is too large' in failures, failures

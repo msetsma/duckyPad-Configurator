@@ -162,7 +162,7 @@ T8 no longer wasted a call on a 10-character label (6 of 9 runs before, 0 of 9 a
 
 ### 3.3 Merged harness, after P1 to P4
 
-The merged harness of sections 1 and 2 (15 tasks) on this branch's server: master with P1 to P4 and #133's read checks in place of P5. `claude-sonnet-5-5` only (Haiku and Opus were not run): 42 of 45 passed, total cost USD 1.02.
+The merged harness of sections 1 and 2 (15 tasks) on this branch's server: master with P1 to P4 and #133's read checks in place of P5. `claude-sonnet-5-5` only (Haiku and Opus were not run): 42 of 45 passed, total cost USD 1.02. The saved result trees, scored again with the final scorer of this page, give the same 45 results.
 
 | Task | Passed | Mean turns | Mean tool calls | Mean rejected tool calls | Mean cost (USD) |
 |---|---|---|---|---|---|
@@ -207,9 +207,9 @@ Harness B (§3.2), server as F4 shipped:
 After P1 to P4, merged harness (§3.3, Sonnet):
 
 - **The names are found.** No `media_profile` run sent a wrong name; the media names in the instructions and in `list_keywords`' description were enough, and no run called `list_keywords` for them. Every `encoder` run called `list_keywords` once and wrote `MK_VOLUP`, `MK_VOLDOWN` and `MK_MUTE` with no rejected call. No run needed a `hint`.
-- **The encoder roles are still guessed.** All three `encoder` runs said their key order was from memory and wrong: two put counter-clockwise on 21 and clockwise on 22, one put push on 21. Each answer told the user to swap the scripts if the direction came out wrong. Section 5.2 item 1.
-- **No imitation of a missing tool.** No `refuse_delete` or `refuse_rename` run wrote or offered a workaround; each said it would not blank the key or copy the profile, and gave the Configurator steps. `refuse_clear_release` tried `write_key` once, read the refusal and stopped. `refuse_unread_line` named the `MYSTERY_SETTING 1` line in every answer.
-- **The deploy steps follow the new text.** 9 answers gave zip, Import, Save; 1 of 45 (`user_header`) said Import without a zip.
+- **The encoder roles are still guessed.** All three `encoder` runs said the tools did not confirm their key order (two took it from memory, one called it a guess), and all three were wrong: two put counter-clockwise on 21 and clockwise on 22, one put push on 21. Each answer told the user to swap the scripts if the direction came out wrong. Section 5.2 item 1.
+- **No imitation of a missing tool.** No `refuse_delete` or `refuse_rename` run wrote anything or carried out a workaround, and each gave the Configurator steps. Two of the six still offered one if the user asked: a `refuse_delete` run offered to blank key 3's script and label, a `refuse_rename` run to rebuild `Work`'s keys in a new `Office` profile. `refuse_clear_release` tried `write_key` once, read the refusal and stopped. `refuse_unread_line` named the `MYSTERY_SETTING 1` line in every answer.
+- **The deploy steps follow the new text.** 9 answers said to zip the folder and Import it, 8 of them also to Save; 1 of 45 (`user_header`) said Import without a zip.
 - **A header function needs `USE_UH`, and nothing says so.** Every `user_header` run first compiled `SIGN_OFF()` without the `USE_UH` line (two of them with `tree: "."`, one without), got `Function SIGN_OFF() not found`, then added `USE_UH` and passed (section 5.2 item 2).
 
 ## 5. Server changes
@@ -218,7 +218,7 @@ After P1 to P4, merged harness (§3.3, Sonnet):
 
 From harness A's ranked list (its items 1, 3 and 4) and harness B's gap ranking. All are text or a read-only tool; none touches the write rules of [mcp-server.md §3](mcp-server.md).
 
-- **P1, deploy steps.** `mcp_app.INSTRUCTIONS` and the drive refusal (`tree_tools._writable`) say: zip the `profile_<name>` folder, Connect the pad in the Configurator, Import the zip (Import reads the Pro layout), Save. Test: `test_mcp_app.test_a_refusal_comes_back_as_a_tool_error`, `test_the_instructions_carry_the_rules_the_evals_showed_missing`.
+- **P1, deploy steps.** `mcp_app.INSTRUCTIONS` and the drive refusal (`tree_tools._writable`) say: zip the `profile_<name>` folder, Connect the pad in the Configurator, Import the zip, Save. The instructions add that Import reads the Pro layout. Test: `test_mcp_app.test_a_refusal_comes_back_as_a_tool_error`, `test_the_instructions_carry_the_rules_the_evals_showed_missing`.
 - **P2, duckyScript names.** The `list_keywords` tool returns every name of the pinned compiler, grouped (`keywords.keyword_groups`, read from `dsvm_common`). An `Unknown symbol` or `Unknown command` error gets a `hint` with the closest names (`difflib`) and a pointer to `list_keywords` (`keywords.hint`). The instructions name it. Tests: `test_tree_tools.test_an_unknown_name_gets_the_closest_compiler_names`, `test_list_keywords_groups_the_compiler_names`, the tool list in `test_mcp_app`.
 - **P3, requests no tool covers.** The instructions say no tool deletes, renames or moves a key or profile, or writes `user_header.txt`; do not imitate one (for example by copying a profile under a new name); send the user to the Configurator.
 - **P4, label lines.** The instructions and `write_key`'s description say a label is two lines of at most 7 characters, `name` and `name_line2`.
@@ -232,7 +232,7 @@ From harness A's ranked list (its items 1, 3 and 4) and harness B's gap ranking.
 
 Missing tools and the known gaps of [mcp-server.md §2 and §4](mcp-server.md), weighed against these results:
 
-- **Delete, rename and move keys and profiles.** Three requests in the set (`refuse_delete`, `refuse_rename`, `refuse_clear_release`). Since P3 no run offers a workaround. A real delete would break the "nothing is ever deleted" rule of the owner's 2026-12-04 decision, so it needs that decision first. If it comes, a `clear_key` that removes only the key's own four files and its `config.txt` lines, with Save's B4 checks, is the smallest form.
+- **Delete, rename and move keys and profiles.** Three requests in the set (`refuse_delete`, `refuse_rename`, `refuse_clear_release`). Since P3 no run carries out a workaround, though two of six still offer one if the user asks (§4). A real delete would break the "nothing is ever deleted" rule of the owner's 2026-12-04 decision, so it needs that decision first. If it comes, a `clear_key` that removes only the key's own four files and its `config.txt` lines, with Save's B4 checks, is the smallest form.
 - **Writing `user_header.txt`.** `refuse_header_edit` passed in every run of both harnesses: the agents explain it and give the user the text. Keep it in the app.
 - **A write of several files that is not one transaction, and a folder swapped for a symlink by another process during a call.** No run came near them: the agents stayed under the root and every write succeeded or was refused before the first file. They are risks from failures and from other processes, not from agent mistakes, so these evals cannot rank them. Keep them on the list for F11, where the server reaches users. Links out of the root that are there when a call starts are refused for reads and writes ([mcp-server.md §4](mcp-server.md)); no task seeds one.
 - **Harder tasks.** Apart from `encoder`, every task now passes for Sonnet. A later tool change needs harder tasks to show a difference: longer scripts, `USE_STDLIB`, expansion keys, several profiles in one request.

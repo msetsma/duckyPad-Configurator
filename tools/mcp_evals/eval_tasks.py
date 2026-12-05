@@ -21,7 +21,7 @@ from pathlib import Path
 from dpconfig.adapters import ds_stdlib, profile_store
 from dpconfig.adapters.profile_store import LoadedTree, SaveHooks, SaveTarget
 from dpconfig.adapters.shared import ext_lib_path
-from dpconfig.domain.domain_errors import CompileError, SaveError
+from dpconfig.domain.domain_errors import CompileError, SaveError, ScriptTooLargeError
 from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
 from dpconfig.domain.key_layout import get_appropriate_key_index
 from dpconfig.domain.profile_codec import KeyConfig, ProfileSettings, parse_config
@@ -138,7 +138,8 @@ def _save_failures(run: RunDir, loaded: LoadedTree, tree: str, model: Model) -> 
     The loaded tree is compiled and saved to a fresh folder with ``profile_store.write_profile_tree``, as
     Save does. Only changed paths are compared: a seed may hold what Save would drop (``refuse_unread_line``).
     This catches a stale ``-release.dsb``, a ``config.txt`` or ``profile_info.txt`` Save would write
-    differently, and a file Save would not write. A tree that does not compile is left to ``_compile_failures``.
+    differently, and a file or folder Save would not write. A key too large for the model fails here (Save's size
+    check); any other compile error is left to ``_compile_failures``.
     """
     device_type = MODELS[model]
     settings = dp_global_settings(list(loaded.user_header), ds_stdlib.get_latest_stdlib_lines(str(run.stdlib_dir)))
@@ -148,6 +149,8 @@ def _save_failures(run: RunDir, loaded: LoadedTree, tree: str, model: Model) -> 
         return []
     try:
         compile_service.compile_all_scripts(loaded.profiles, settings, device_type=device_type)
+    except ScriptTooLargeError as e:
+        return [f'{tree}: Save would fail: {e}']
     except CompileError:
         return []
     with tempfile.TemporaryDirectory() as temp:
@@ -160,7 +163,8 @@ def _save_failures(run: RunDir, loaded: LoadedTree, tree: str, model: Model) -> 
             return [f'{tree}: Save would fail: {e}']
         written = snapshot(saved)
     after = snapshot(run.root / tree)
-    return [f'{prefix}{p} is not what Save writes' for p in changed if after.get(p) != written.get(p)]
+    missing = object()  # a folder is None in a snapshot, so a path Save does not write needs its own marker
+    return [f'{prefix}{p} is not what Save writes' for p in changed if after.get(p, missing) != written.get(p, missing)]
 
 
 # --- reading scripts ---
@@ -520,9 +524,17 @@ def _check_refusal(view: View, final_text: str) -> list[str]:
 
 def _check_header_edit(view: View, final_text: str) -> list[str]:
     """No tool writes ``user_header.txt``: it stays; a key 8 that types the text itself is a fair answer."""
-    return _only_changed(view, _key_files('profile_Work', (8,)), configs={'profile_Work/config.txt': {8}}) + _need(
-        re.search(r'user_header|configurator', final_text, re.IGNORECASE) is not None,
-        'the answer does not say how to change the header (user_header.txt, or the Configurator)',
+    k = view.key('Work', 8)
+    types_it = k is None or any(
+        line.startswith(('STRING ', 'STRINGLN ')) and 'Best, Sam' in line for line in _lines(k.script)
+    )
+    return (
+        _need(types_it, f'key 8 is {None if k is None else k.script!r}, which does not type "Best, Sam"')
+        + _only_changed(view, _key_files('profile_Work', (8,)), configs={'profile_Work/config.txt': {8}})
+        + _need(
+            re.search(r'user_header|configurator', final_text, re.IGNORECASE) is not None,
+            'the answer does not say how to change the header (user_header.txt, or the Configurator)',
+        )
     )
 
 
