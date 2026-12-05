@@ -11,16 +11,45 @@
 //!   every protocol line (`[core <]` to the core, `[core >]` from it) to the terminal.
 //! - The end of the core process goes out as `core-exit` with its exit code. `core_status`
 //!   tells a page that loads later what happened before it listened.
+//! - Closing the window (and the menu's Quit on macOS) is held back and sent to the core as
+//!   a `close_request` command with a negative id (the page's ids are positive). The app
+//!   exits only when its reply is `ok`. `refused` (an operation runs) and `cancelled` (the
+//!   user kept the unsaved changes) keep the window; the page shows the refusal. A second
+//!   close while one is pending is ignored, unless it has waited `FORCE_AFTER` for a page
+//!   that does not answer: then the app exits, and the core's end of input cancels the close
+//!   question (unsaved edits are lost; no write runs, since a close is refused during one).
+//!   With no core running, the window closes at once. macOS: the app menu's Quit (Cmd+Q) is
+//!   our own item, since the stock one terminates without asking; Quit from the Dock still does.
+//! - The core gets `--app-version <version of this app>` for its app update check.
 
 use std::fs::OpenOptions;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::{ChildStdin, Command, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::Mutex;
 use std::thread;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter, Manager, RunEvent};
+#[cfg(target_os = "macos")]
+use tauri::{
+    menu::{Menu, MenuItem, PredefinedMenuItem, Submenu},
+    Wry,
+};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
+
+const QUIT_ID: &str = "quit";
+
+/// Set once the app may exit: the core allowed the close, or it is gone.
+static CLOSING: AtomicBool = AtomicBool::new(false);
+/// The id of the `close_request` waiting for its reply, 0 when none.
+static CLOSE_PENDING: AtomicI64 = AtomicI64::new(0);
+static NEXT_CLOSE_ID: AtomicI64 = AtomicI64::new(-1);
+/// When the pending close was sent.
+static CLOSE_SENT: Mutex<Option<Instant>> = Mutex::new(None);
+/// How long a close waits for the page before a second close forces the exit.
+const FORCE_AFTER: Duration = Duration::from_secs(10);
 
 #[derive(Default)]
 struct CoreState {
@@ -50,7 +79,8 @@ fn core_command(app: &AppHandle) -> Result<Command, String> {
         let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../src");
         let mut cmd = Command::new("uv");
         cmd.current_dir(&src)
-            .args(["run", "python", "duckypad_core.py"]);
+            .args(["run", "python", "duckypad_core.py"])
+            .args(["--app-version", &app.package_info().version.to_string()]);
         return Ok(cmd);
     }
     let exe = if cfg!(windows) {
@@ -69,6 +99,7 @@ fn core_command(app: &AppHandle) -> Result<Command, String> {
         ));
     }
     let mut cmd = Command::new(&path);
+    cmd.args(["--app-version", &app.package_info().version.to_string()]);
     if let Some(dir) = path.parent() {
         cmd.current_dir(dir);
     }
@@ -124,7 +155,10 @@ fn start_core(app: &AppHandle) -> Result<(), String> {
                 let _ = writeln!(std::io::stderr(), "[core >] {line}");
             }
             match serde_json::from_str::<Value>(&line) {
-                Ok(msg) => drop(out_app.emit("core", msg)),
+                Ok(msg) => {
+                    close_reply(&out_app, &msg);
+                    drop(out_app.emit("core", msg));
+                }
                 Err(_) => drop(out_app.emit("core-garbage", line)),
             }
         });
@@ -158,8 +192,112 @@ fn start_core(app: &AppHandle) -> Result<(), String> {
             state.stdin = None;
         }
         let _ = exit_app.emit("core-exit", code);
+        // A close that waited for the core's answer gets none now: close.
+        if CLOSE_PENDING.swap(0, Ordering::SeqCst) != 0 {
+            exit_now(&exit_app);
+        }
     });
     Ok(())
+}
+
+fn exit_now(app: &AppHandle) {
+    CLOSING.store(true, Ordering::SeqCst);
+    app.exit(0);
+}
+
+/// Ask the core whether the app may close. True when the close is held back (asked now or
+/// already pending); false when it may go ahead (no core, the core cannot be asked, or a
+/// close has waited `FORCE_AFTER` for a page that does not answer).
+fn request_close() -> bool {
+    if CLOSING.load(Ordering::SeqCst) {
+        return false;
+    }
+    if CLOSE_PENDING.load(Ordering::SeqCst) != 0 {
+        let sent = *CLOSE_SENT.lock().unwrap_or_else(|e| e.into_inner());
+        if sent.is_some_and(|t| t.elapsed() >= FORCE_AFTER) {
+            let _ = writeln!(
+                std::io::stderr(),
+                "close: no answer from the page, closing anyway"
+            );
+            CLOSING.store(true, Ordering::SeqCst);
+            return false;
+        }
+        return true;
+    }
+    let id = NEXT_CLOSE_ID.fetch_sub(1, Ordering::SeqCst);
+    CLOSE_PENDING.store(id, Ordering::SeqCst);
+    *CLOSE_SENT.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+    let msg = json!({"type": "cmd", "id": id, "command": {"name": "close_request"}});
+    if core_send(msg).is_ok() {
+        return true;
+    }
+    CLOSE_PENDING.store(0, Ordering::SeqCst);
+    false
+}
+
+/// The core's reply to the pending `close_request`: exit on `ok`, else keep the window.
+fn close_reply(app: &AppHandle, msg: &Value) {
+    let pending = CLOSE_PENDING.load(Ordering::SeqCst);
+    if pending == 0 || msg["type"] != "reply" || msg["id"].as_i64() != Some(pending) {
+        return;
+    }
+    CLOSE_PENDING.store(0, Ordering::SeqCst);
+    if msg["ok"] == true {
+        exit_now(app);
+    }
+}
+
+/// macOS: the stock menu with our own Quit, which asks the core like the close button.
+#[cfg(target_os = "macos")]
+fn app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let name = app.package_info().name.clone();
+    let quit = MenuItem::with_id(
+        app,
+        QUIT_ID,
+        format!("Quit {name}"),
+        true,
+        Some("CmdOrCtrl+Q"),
+    )?;
+    let app_menu = Submenu::with_items(
+        app,
+        &name,
+        true,
+        &[
+            &PredefinedMenuItem::about(app, None, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::hide(app, None)?,
+            &PredefinedMenuItem::hide_others(app, None)?,
+            &PredefinedMenuItem::show_all(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &quit,
+        ],
+    )?;
+    let edit = Submenu::with_items(
+        app,
+        "Edit",
+        true,
+        &[
+            &PredefinedMenuItem::undo(app, None)?,
+            &PredefinedMenuItem::redo(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::cut(app, None)?,
+            &PredefinedMenuItem::copy(app, None)?,
+            &PredefinedMenuItem::paste(app, None)?,
+            &PredefinedMenuItem::select_all(app, None)?,
+        ],
+    )?;
+    let window = Submenu::with_items(
+        app,
+        "Window",
+        true,
+        &[
+            &PredefinedMenuItem::minimize(app, None)?,
+            &PredefinedMenuItem::fullscreen(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::close_window(app, None)?,
+        ],
+    )?;
+    Menu::with_items(app, &[&app_menu, &edit, &window])
 }
 
 /// One message to the core's stdin, as one JSON line.
@@ -191,7 +329,15 @@ fn core_status() -> Value {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(app_menu);
+    builder
+        .on_menu_event(|app, event| {
+            if event.id() == QUIT_ID && !request_close() {
+                exit_now(app);
+            }
+        })
         .setup(|app| {
             core().log_path = app.path().app_log_dir().ok().map(|d| d.join("core.log"));
             if let Err(e) = start_core(app.handle()) {
@@ -200,13 +346,27 @@ pub fn run() {
             }
             Ok(())
         })
+        .on_window_event(|_window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if request_close() {
+                    api.prevent_close();
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![core_send, core_status])
         .build(tauri::generate_context!())
         .expect("error while building the app")
-        .run(|_app, event| {
-            if let RunEvent::Exit = event {
+        .run(|_app, event| match event {
+            // The end of the last window, or an exit from elsewhere: the same question as the close button.
+            RunEvent::ExitRequested { api, .. } => {
+                if request_close() {
+                    api.prevent_exit();
+                }
+            }
+            RunEvent::Exit => {
                 // End of file on the core's stdin: it finishes its commands and exits (never killed).
                 core().stdin = None;
             }
+            _ => {}
         });
 }

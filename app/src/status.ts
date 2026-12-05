@@ -12,8 +12,10 @@ export interface StatusLine {
 const OPERATION_TEXT: Record<string, string> = {
   connect: 'Connecting...',
   save: 'Saving...',
-  import: 'Importing...',
-  export: 'Exporting...',
+  open_folder: 'Opening the folder...',
+  import_profile: 'Importing...',
+  export_profiles: 'Exporting...',
+  close_request: 'Closing...',
 };
 
 const MODEL_TEXT = { pro: 'duckyPad Pro', dp20: 'duckyPad 2020', unknown: 'unknown model' } as const;
@@ -30,7 +32,11 @@ export function statusLine(view: CoreView): StatusLine {
   const state = view.state;
   if (view.phase === 'starting' || !state) return { tone: 'idle', title: 'Starting the core...', sub: '' };
   if (state.operation)
-    return { tone: 'warn', title: OPERATION_TEXT[state.operation] ?? `${state.operation}...`, sub: 'Input is locked until it ends.' };
+    return {
+      tone: 'warn',
+      title: OPERATION_TEXT[state.operation] ?? `${state.operation}...`,
+      sub: view.progress || view.status || 'Input is locked until it ends.',
+    };
   const model = MODEL_TEXT[state.device_model];
   switch (state.connection) {
     case 'local_dir':

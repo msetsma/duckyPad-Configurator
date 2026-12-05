@@ -2,13 +2,13 @@
 
 The core is the app without a window: `dpconfig.entrypoints.core_process`. The new UI's shell starts it as a child process and talks to it in JSON lines over stdio. The records are Pydantic models in `core_process.protocol`; this page states the rules a client must keep, which the types alone cannot say.
 
-Run from source: `cd src`, then `uv run python duckypad_core.py` (the entry file of the frozen build) or `uv run python -m dpconfig.entrypoints.core_process`.
+Run from source: `cd src`, then `uv run python duckypad_core.py` (the entry file of the frozen build) or `uv run python -m dpconfig.entrypoints.core_process`. `--app-version <version>` turns on the app update check (`State.app_update`); the shell passes its own version.
 
 ## Transport
 
 - One JSON object per line, UTF-8, each way. `type` tells the messages apart. The core writes ASCII only: `json.dumps` with `ensure_ascii` escapes every other character, a lone surrogate included, so a path Python decoded with `surrogateescape` (a file name that is not UTF-8 on Linux) goes out as `\udcxx`. A client sends such a path back as it got it (a JS string keeps the lone surrogate, and `JSON.stringify` writes it as `\udcxx`). The core decodes each incoming line as strict UTF-8 and parses it with `json.loads`, which takes the escape, and then validates it with pydantic in strict Python mode (`protocol.parse_client_message`): pydantic's own JSON parser rejects a lone surrogate. Strict Python mode takes no enum value from a string and no tuple from an array, so the records a client sends use `Literal` and `list` fields only (`tests/core_process/test_bridge.py` checks it).
 - stdout carries protocol lines only. At start the core keeps a duplicate of fd 1 for the protocol and points fd 1 at stderr, so `print`, `console_log`, `os.write(1, ...)` and C libraries all write to stderr (spike check S10). The shell sends stderr to a log file.
-- End of file on stdin means the UI is gone. The core gives the open question its no-answer result (see Questions: No or Cancel, or a cancelled command where No would go on, D17), finishes the command it runs and the ones it already accepted (every later question gets its no-answer result at once), then exits with code 0. A Save in its writes completes (rule 4). The shell never kills the core, and it uses no Windows job object with kill-on-close for it (that would break rule 4).
+- End of file on stdin means the UI is gone. The core gives the open question or flush request its no-answer result (see Questions: No or Cancel, or a cancelled command where No would go on, D17; a flush request without an answer always cancels), finishes the command it runs and the ones it already accepted (every later question gets its no-answer result at once), then exits with code 0. A Save in its writes completes (rule 4). The shell never kills the core, and it uses no Windows job object with kill-on-close for it (that would break rule 4).
 - A failed write to stdout marks the UI gone. The core gives the open question its no-answer result, drops later messages, gives every later question its no-answer result and keeps running its commands until end of file.
 
 ## TypeScript types
@@ -27,22 +27,24 @@ Run from source: `cd src`, then `uv run python duckypad_core.py` (the entry file
 | UI to core | `hello` | `Hello` | First message: the protocol the UI speaks. |
 | UI to core | `cmd` | `CommandMessage` | A command (`command.name` tells which) with an `id` the reply carries. |
 | UI to core | `answer` | `Answer` | The answer to question `id`. |
+| UI to core | `flushed` | `Flushed` | The answer to flush request `id`: the text edits the UI still holds (`store_script`, `rename_key`, `store_header`), often none. |
 | core to UI | `hello` | `HelloReply` | `accepted` is False when the protocols differ. Then the core refuses every command with `no_hello`. The last `hello` decides: a refused one also detaches a UI that an earlier one attached. |
 | core to UI | `state` | `State` | Everything the UI shows. `version` grows by one with each state; drop a state whose version is lower than one already shown. |
 | core to UI | `reply` | `Reply` | The end of command `id`: `ok`, or an `error` with a `code`. |
 | core to UI | `error` | `ErrorMessage` | A line the core could not tie to a command id. |
 | core to UI | `question` | `Question` | A dialog of the running command, which waits for its `answer`. |
+| core to UI | `flush` | `FlushRequest` | Before each operation: send the pending text edits now (`flushed`). The operation waits for it. |
 | core to UI | `status` | `Status` | The status line's new text (Tk: the line under Connect), such as `Compiling...` or `Done!`. |
 | core to UI | `progress` | `Progress` | A progress line of a long step: the 2020's SD dump or the sync. |
 
 ## Rules for a client
 
-1. **Hello first.** Send `hello` with `PROTOCOL`. Until the core accepts it, every command gets `no_hello`. The core answers with its own `hello` and the current state.
+1. **Hello first.** Send `hello` with `PROTOCOL`. Until the core accepts it, every command gets `no_hello`, except `close_request`, which the shell sends for itself. The core answers with its own `hello` and the current state.
 2. **Ask for the state on every page load.** A reloaded page knows nothing: send `get_state` and keep the controls disabled until the state arrives. It says whether an operation runs (`operation`), so a page reloaded during a Save shows the Save at once.
 3. **Wait for each reply.** Send the next edit or operation only after the reply to the last one. The core refuses an edit or an operation that arrives while an operation runs (`refused`); it never queues one. A client that pipelines commands (Open folder, then an edit at once) gets refusals.
 4. **The state comes before the reply.** When a reply arrives, the state it caused has already arrived.
 5. **Queries never wait.** A query (`get_state`) is answered at once, also during an operation. It reads the last state sent, never the model while a flow changes it.
-6. **Answer every question.** The command waits until its answer comes; there is no timeout. Questions come one at a time. A page that reloads sends `hello` again, and that answers the open question No: the new page never sees it (a question being written when the `hello` arrives goes out before the `HelloReply`), and the next question goes to the new page after its `HelloReply` and state.
+6. **Answer every question and flush request.** The command waits until its answer comes; there is no timeout. Questions come one at a time. Answer a `flush` with `flushed` and every edit not sent yet, in the order typed; an empty list when there is none. A page that reloads sends `hello` again, and that answers the open question No: the new page never sees it (a question being written when the `hello` arrives goes out before the `HelloReply`), and the next question goes to the new page after its `HelloReply` and state.
 
 ## Command kinds
 
@@ -50,7 +52,7 @@ Each command record has a `kind` (`protocol.CommandKind`):
 
 - `query`: answered at once on the reading thread.
 - `edit`: runs on the flow thread in order. Refused while an operation runs.
-- `operation` (Connect, Save, Import, Export): runs on the flow thread, one at a time. Accepting one sends a state with `operation` set. While it runs, every edit and operation is refused.
+- `operation` (Open folder, Connect, Save, Import, Export, the close request): runs on the flow thread, one at a time. Each starts with a flush request; no answer cancels it (`cancelled`). Accepting one sends a state with `operation` set. While it runs, every edit and operation is refused.
 
 ## Commands
 
@@ -60,6 +62,10 @@ Each command record has a `kind` (`protocol.CommandKind`):
 | `open_folder` | operation | `path`: a folder, or null to ask (`askdirectory`) | Loads a local profile folder as the target (`connect_flow.open_folder`): Connect's "not found" path after its OK, without the scan. Asks about unsaved changes first; a load that fails or is cancelled keeps the previous target. |
 | `connect` | operation | | Scans for a duckyPad and loads its profiles (`connect_flow.connect_button_click`), the device picker and the firmware gate included. |
 | `save` | operation | | Waits for a running stdlib fetch (status `Fetching standard library...`), then Saves (`save_flow.save_click`) with the selected profile's name, so after a device Save the duckyPad shows that profile (F13; status `Opening <name> on the duckyPad...`; a failure is only logged). While `State.editable` is False (nothing loaded yet, or a failed Connect: Tk keeps its Save button off then) it shows one `showerror` and writes nothing. |
+| `import_profile` | operation | | Tk's Import (`save_flow.import_profile`): a `showinfo`, then an `askopenfilename` for the `duckyPad_Profile.zip`; the profile goes to the end of the list. While `editable` is False: one `showerror`. |
+| `export_profiles` | operation | `profiles`: rows of `profile_names`; `folder`: a folder, or null to ask (`askdirectory` titled `Export Location`) | Tk's Export after its picker (`export_flow.save_and_zip`): waits for a running stdlib fetch, saves every profile to the temp folder, zips the picked ones, then asks `askyesno` "See the Files?" (no answer is No). An empty `profiles` or a cancelled folder does nothing; a row that does not exist is `invalid`. While `editable` is False: one `showerror`. |
+| `close_request` | operation | | May the window close? Refused (`refused`) while an operation runs. Else, after the flush, with unsaved changes it asks Tk's close question (`askyesno_warning` "Unsaved changes", No by default). `ok`: close; No or no answer: `cancelled`. The shell sends it with a negative id when the user closes the window or quits; the core keeps running until end of file. The one command taken without an accepted `hello`: with no page attached the core asks for no flush, and unsaved changes give `cancelled` (the question has no one to answer it). |
+| `fetch_stdlib` | edit | | The header editor's "Fetch Latest": starts the download and returns; `State.stdlib_fetch` shows it running, then its result. Nothing while one runs. Allowed before a load. |
 
 ### Editor commands
 
@@ -91,7 +97,7 @@ Every editor command is an `edit`. It runs the Tk handler of the same widget (`p
 
 `slot` (and `source`, `destination`) must be one of `State.visible_slots`, and `index` a row of `profile_names`; anything else is `invalid`. Every edit is `invalid` while `State.editable` is False.
 
-**Text.** Send the text as the editor holds it, without adding a line break: the core adds the one a Tk text box ends with, so the model holds what Tk keeps and `unsaved` gives Tk's result (`model_snapshot` compares scripts without their trailing line breaks). A script sent back unchanged, with or without a last empty line, is not an unsaved change. Send `store_script` and `rename_key` once per pause in typing, not per key stroke, with the `profile`, `slot` (and `tab`) the text was typed for. Flush the pending text before every other command: several key commands (the key colour, Custom Key Color, Remove Key, Rotate, naming an empty slot) click the key again, which shows On Press. A text whose selection changed since is `invalid` and changes nothing, so a late text never lands on another key or tab (phase 3 PR 5 adds the core's flush request before Connect, Save, Export and close).
+**Text.** Send the text as the editor holds it, without adding a line break: the core adds the one a Tk text box ends with, so the model holds what Tk keeps and `unsaved` gives Tk's result (`model_snapshot` compares scripts without their trailing line breaks). A script sent back unchanged, with or without a last empty line, is not an unsaved change. Send `store_script` and `rename_key` once per pause in typing, not per key stroke, with the `profile`, `slot` (and `tab`) the text was typed for. Flush the pending text before every other command: several key commands (the key colour, Custom Key Color, Remove Key, Rotate, naming an empty slot) click the key again, which shows On Press. A text whose selection changed since is `invalid` and changes nothing, so a late text never lands on another key or tab. Before every operation the core also asks for the pending text itself (`flush`), so a Save or a close never misses text the UI still holds; a flushed text whose selection changed is dropped the same way.
 
 **`check_script` is an edit, not a query.** It compiles the live model, so it must run on the flow thread after the `store_script` before it; a query reads only the last state sent (rule 5). Like Tk's timer it does not run during an operation (refused). Send it after a pause in typing, after `select_tab`, and with `force` after the header changed (Tk re-checks the script when the header window closes); unforced, a listing that was checked last is not compiled again. The result is `State.key_editor.check`.
 
@@ -104,6 +110,8 @@ Every editor command is an `edit`. It runs the Tk handler of the same widget (`p
 - `key_name_limit`: `portrait`, `landscape` or `dp20`, the hint by model and layout (KY-4); null with no profile selected.
 - `key_editor`: the selected slot (null when none): the name box's text and the shown tab's script, as Tk shows them, and the last syntax `check` (`ok`, `text`, the `line` to mark); `exists` is False for an empty slot. Only the selected key's script is sent.
 - `user_header` and `header_check`: the header editor's text and its last check.
+- `app_update`: the app update label's text (`This app (<version>): Checking...`, then the result) and `update_available`; null when the core got no `--app-version`.
+- `stdlib_fetch`: "Fetch Latest" `running`, then its `result` (`SUCCESS`, `TOO_SOON`, `NETWORK_ERROR`, `OTHER_ERROR`); null before the first one. Tk then asks "Fetch result: <result>  See fetched file?"; the UI shows that itself (slice 4.7).
 
 ## Questions
 
@@ -125,8 +133,9 @@ An answer of the wrong type counts as no answer; an answer to a question that is
 
 | `code` | When |
 |---|---|
-| `no_hello` | No accepted `hello` yet, or the last `hello` was refused. |
+| `no_hello` | No accepted `hello` yet, or the last `hello` was refused. Never for `close_request`. |
 | `refused` | An operation runs; the message names it. |
+| `cancelled` | The command changed nothing because the user said No to going on (the close question), or no UI answered a flush request. Not an error to show. |
 | `invalid` | An edit that does not fit the state: nothing is editable yet, the profile row or slot does not exist or is not shown, or a text's `profile`, `slot` or `tab` is no longer the selection. It changed nothing. |
 | `bad_message` | The line is not a valid message. A `cmd` with a readable integer `id` gets it as that command's `reply`; every other line gets an `error` message. A malformed `answer` with a readable integer `id` also counts as no answer to that question (No), so it never stays open. |
 | `internal` | A bug in a command, or a state that could not be built after it (then the last state goes out again with `operation` cleared). The core logs it to stderr and keeps running; the gate never stays shut. |
@@ -135,4 +144,10 @@ An answer of the wrong type counts as no answer; an answer to a question that is
 
 The main thread reads stdin, answers `hello`, queries and refusals, hands each `answer` to the waiting question, and queues edits and operations. One flow thread runs them in order, so every read and write of the model (the `Session` and the `AppState` UI fields) happens on that thread; a question blocks it until its answer. The one exception is `AppState.operation`: the main thread sets it when it accepts an operation and the flow thread clears it at the end, both under one lock. The blocking device and file calls keep using the `AppState.jobs` worker, as in Tk.
 
-At start the core loads the cached stdlib and starts its fetch, as Tk does. While the flow thread waits for a command, it applies the finished background calls every half second (Tk: `repeat_func`); Save waits for a running fetch before its compile.
+At start the core loads the cached stdlib and starts its fetch, and with `--app-version` the app update check, as Tk does. While the flow thread waits for a command, it applies the finished background calls every half second (Tk: `repeat_func`: the stdlib fetches, the update check, "Fetch Latest"), re-checks the shown script when one was applied (a new stdlib), and then sends a new state. Save and Export wait for a running fetch before their compile.
+
+## The shell's side of closing
+
+The shell (`app/src-tauri/src/lib.rs`) holds back the window's close and an exit request (`prevent_close`, `prevent_exit`) and sends `close_request` with a negative id. It exits only on `ok`; `refused` and `cancelled` keep the window, and the page shows a refusal or another error. A second close while one waits is ignored for 10 s (`FORCE_AFTER`); after that it exits anyway, for a page that hangs and never answers. The core then reads end of file, the flush and the close question get no answer, and unsaved edits are lost; no write runs then, since a close is refused during one. A core that ends meanwhile lets the window close. With no core running the window closes at once. The page answers the flush and the close question like any other. So the close button never orphans a Save; only a crashed or killed shell leaves one, and rule 4 lets it finish.
+
+macOS: the stock app menu's Quit (Cmd+Q) terminates without an exit request the shell could hold back, so the shell builds its own menu with a Quit item that asks the core the same way. Quit from the Dock still terminates the shell at once: tao offers no hook for it. A running Save still finishes (rule 4), but unsaved edits are lost without the question.

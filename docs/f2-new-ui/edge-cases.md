@@ -213,7 +213,7 @@ The FAB also shows phase texts from the core: "Fetching standard library...", "W
 | DV-14 | Unplugged during Connect. `OSError` or `DeviceError` gives "Connect failed" (B11, B170). `connect_flow.connect_button_click` restores the previous device and status (B6, `connect_state.capture_connection`). | Not shown. | The error dialog, then the exact previous snapshot. Never show a half-loaded device. | must handle in F2 |
 | DV-15 | Connect fails after the UI reset: the old profiles come back but Save stays disabled until the next load (user-flows §2). | Save is on whenever profiles exist. | A `loaded, no target` state: profiles read-only, Save off with "Press Connect or open a folder". The core snapshot says whether editing is enabled. | must handle in F2 |
 | DV-16 | A tree that cannot load: `ProfileLoadError`, "Cannot load profiles" (B65, B171, B172). On a 2020 the text adds the mirror hint (B173, `connect_flow._MIRROR_HINT`). | Not shown. | A core dialog, then the previous state. | must handle in F2 |
-| DV-17 | Connect with unsaved changes. `connect_flow._may_replace_model` asks, No by default (B142, D1). | A toast, asked even without changes. | Ask only when the core says unsaved. Flush pending edits first (PR-22). | must handle in F2 |
+| DV-17 | Connect with unsaved changes. `connect_flow._may_replace_model` asks, No by default (B142, D1). | A toast, asked even without changes. | Ask only when the core says unsaved. Flush pending edits first (PR-22). Done in phase 3 PR 5, except Quit from the Dock (`core-protocol.md`, the shell's side of closing). | must handle in F2 |
 
 ### 4.4 Local-folder mode
 
@@ -264,7 +264,7 @@ Pro keys hidden in a 2020 target are KY-23.
 |---|---|---|---|---|
 | DV-39 | Close during Connect, Save, Import or Export: `close_flow.close_handler` refuses with a beep (D2). | Not handled. | The Tauri close event goes to the core. On refusal, a toast "Wait for Save to finish". | must handle in F2 |
 | DV-40 | Close during a worker job: "Still working... Close anyway?", No by default (D3). | Not handled. | A core dialog. The UI never kills a Save on its own. | must handle in F2 |
-| DV-41 | Close with unsaved changes: "Close without saving?", No by default (B40, D4). macOS Quit is guarded too. | Not handled. | Route Cmd+Q and the window X to the core. Flush pending edits first (PR-22). | must handle in F2 |
+| DV-41 | Close with unsaved changes: "Close without saving?", No by default (B40, D4). macOS Quit is guarded too. | Not handled. | Route Cmd+Q and the window X to the core. Flush pending edits first (PR-22). Done in phase 3 PR 5, except Quit from the Dock (`core-protocol.md`, the shell's side of closing). | must handle in F2 |
 | DV-42 | The UI crashes or reloads during a question: the answer is No or Cancel. A Save already writing finishes (D17). | — | After a reload, rebuild from the core snapshot, including the running operation and its FAB phase. | must handle in F2 |
 | DV-43 | Input during an operation: `operation.run_exclusive`, `ui_input_lock` (A7). | Only `saving` has the lock overlay. Profile tabs, the hint and toast links still take input. | Make the stage and the top bar `inert` for every operation, except the FAB status (a live region). Disable profile tabs and their keys too. Core dialogs sit above the lock and take the focus. Esc never answers Yes. | must handle in F2 |
 

@@ -74,6 +74,8 @@ class Child:
             if message['type'] == 'question':
                 kind = message['kind']
                 self.send({'type': 'answer', 'id': message['id'], 'value': kind.startswith('ask') or None})
+            if message['type'] == 'flush':
+                self.send({'type': 'flushed', 'id': message['id'], 'edits': []})
             if message['type'] == 'reply' and message['id'] == cid:
                 return got
 
@@ -114,6 +116,8 @@ def test_a_save_in_its_writes_refuses_commands_and_outlives_end_of_input(tmp_pat
     child.send({'type': 'cmd', 'id': 2, 'command': {'name': 'save'}})
     deleting = child.recv()
     while deleting['type'] != 'question':
+        if deleting['type'] == 'flush':
+            child.send({'type': 'flushed', 'id': deleting['id'], 'edits': []})
         deleting = child.recv()
     assert deleting['kind'] == 'askyesno_warning'
     child.send({'type': 'answer', 'id': deleting['id'], 'value': True})

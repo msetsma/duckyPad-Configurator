@@ -217,6 +217,11 @@ def _replace_model(state: Session, ports: ConnectPorts, load: Callable[[Session,
 
 
 def _scan_failed_fallback(state: Session, ports: ConnectPorts) -> bool:
+    hint = ports.deps.open_failed_hint
+    if hint is not None:
+        if ports.dialogs.askokcancel('Info', connect_prompts.open_failed_text(hint)):
+            return select_root_folder(state, ports)
+        return False
     scan_failed_text = connect_prompts.scan_failed_text(ports.deps.platform)
     if connect_prompts.scan_failed_asks_yes_no(ports.deps.platform):
         box_result = ports.dialogs.askyesno('Info', scan_failed_text)

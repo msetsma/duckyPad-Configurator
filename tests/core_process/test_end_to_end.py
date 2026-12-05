@@ -1,0 +1,146 @@
+"""F2 phase 3 done-when: the core process loads a local profile folder, edits it and saves it, driven only by messages.
+
+The core runs as a child process (``local_core.py``: ``core.serve_stdio`` with the app's
+adapters, the cached stdlib), and this test is its UI: it sends JSON lines on stdin and
+reads them from stdout, nothing else. The edit the UI still holds when Save starts
+reaches the core through the flush request. Then the window closes: ``close_request``
+is ``ok`` and end of file on stdin ends the core with code 0.
+"""
+
+import json
+import os
+import queue
+import shutil
+import subprocess
+import sys
+import threading
+from collections.abc import Iterator
+from pathlib import Path
+from typing import IO, Any
+
+import pytest
+from profile_support import TREES
+from src_paths import SRC
+
+from core_process.core_support import CORE_MESSAGE
+from dpconfig.entrypoints.core_process.protocol import PROTOCOL
+
+
+TIMEOUT_S = 60
+LAUNCHER = Path(__file__).with_name('local_core.py')
+
+
+class Ui:
+    """The UI's end of the pipes. ``pending`` is the text the next flush request gets."""
+
+    def __init__(self) -> None:
+        self.proc = subprocess.Popen(
+            [sys.executable, str(LAUNCHER)],
+            cwd=SRC,
+            env={**os.environ, 'PYTHONPATH': str(SRC)},
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+        self._out: queue.SimpleQueue[dict[str, Any] | None] = queue.SimpleQueue()
+        self._ids = iter(range(1, 1000))
+        self.pending: list[dict[str, Any]] = []
+        self.state: dict[str, Any] = {}
+        self.questions: list[tuple[str, str | None]] = []
+        self.statuses: list[str] = []
+        assert self.proc.stdout is not None
+        threading.Thread(target=self._read, args=(self.proc.stdout,), daemon=True).start()
+
+    def _read(self, stream: IO[bytes]) -> None:
+        for line in stream:
+            CORE_MESSAGE.validate_json(line)
+            self._out.put(json.loads(line))
+        self._out.put(None)
+
+    def send(self, message: dict[str, Any]) -> None:
+        assert self.proc.stdin is not None
+        self.proc.stdin.write(json.dumps(message).encode() + b'\n')
+        self.proc.stdin.flush()
+
+    def recv(self) -> dict[str, Any]:
+        message = self._out.get(timeout=TIMEOUT_S)
+        assert message is not None, 'the core closed stdout'
+        if message['type'] == 'state':
+            assert message['version'] > self.state.get('version', -1)
+            self.state = message
+        return message
+
+    def hello(self) -> None:
+        self.send({'type': 'hello', 'protocol': PROTOCOL})
+        assert self.recv()['accepted'] is True
+        assert self.recv()['type'] == 'state'
+
+    def run(self, command: dict[str, Any], answers: dict[str, object] | None = None) -> dict[str, Any]:
+        """Send ``command`` and play the UI until its reply: answer each question by title (Yes, OK, closed
+        by default), each flush request with ``pending``; return the reply."""
+        cid = next(self._ids)
+        self.send({'type': 'cmd', 'id': cid, 'command': command})
+        while True:
+            message = self.recv()
+            match message['type']:
+                case 'question':
+                    self.questions.append((message['kind'], message['title']))
+                    default = message['kind'].startswith('ask') or None
+                    value = (answers or {}).get(message['title'] or '', default)
+                    self.send({'type': 'answer', 'id': message['id'], 'value': value})
+                case 'flush':
+                    edits, self.pending = self.pending, []
+                    self.send({'type': 'flushed', 'id': message['id'], 'edits': edits})
+                case 'status':
+                    self.statuses.append(message['text'])
+                case 'reply' if message['id'] == cid:
+                    return message
+
+    def ok(self, command: dict[str, Any], answers: dict[str, object] | None = None) -> None:
+        reply = self.run(command, answers)
+        assert reply['ok'] is True, reply
+
+
+@pytest.fixture
+def ui() -> Iterator[Ui]:
+    started = Ui()
+    yield started
+    if started.proc.poll() is None:
+        started.proc.kill()
+    started.proc.wait(TIMEOUT_S)
+
+
+def test_load_edit_and_save_a_local_folder_driven_only_by_messages(tmp_path: Path, ui: Ui) -> None:
+    target = tmp_path / 'target'
+    shutil.copytree(TREES / 'pro_typical', target)
+    ui.hello()
+
+    ui.ok({'name': 'open_folder', 'path': str(target)})
+    assert ui.state['editable'] is True
+    assert ui.state['profile_names'] == ['Coding', 'Media', 'Gaming']
+    assert ui.state['selected_profile'] == 0
+    assert ui.state['unsaved'] is False
+
+    ui.ok({'name': 'select_key', 'slot': 0})
+    assert ui.state['key_editor']['script'] == 'CONTROL c'
+    ui.ok({'name': 'rename_key', 'profile': 0, 'slot': 0, 'text': 'Kopie'})
+    ui.ok({'name': 'store_script', 'profile': 0, 'slot': 0, 'tab': 'press', 'text': 'STRING first'})
+    assert ui.state['unsaved'] is True
+    # Typed after the last pause: the UI still holds it when Save starts, and the flush hands it over.
+    ui.pending = [{'name': 'store_script', 'profile': 0, 'slot': 0, 'tab': 'press', 'text': 'STRING last'}]
+
+    ui.ok({'name': 'save'})
+    assert ui.pending == []
+    assert ui.statuses[-1] == 'Done!'
+    assert ui.state['unsaved'] is False
+    assert ui.state['operation'] is None
+    coding = target / 'profile_Coding'
+    assert (coding / 'key1.txt').read_bytes() == b'STRING last\n'
+    assert b'z1 Kopie\n' in (coding / 'config.txt').read_bytes()
+    assert (coding / 'key1.dsb').stat().st_size > 0
+
+    ui.ok({'name': 'close_request'})  # nothing unsaved: the window may close without a question
+    assert ('askyesno_warning', 'Unsaved changes') not in ui.questions
+    assert ui.proc.stdin is not None
+    ui.proc.stdin.close()
+    assert ui.proc.wait(TIMEOUT_S) == 0
