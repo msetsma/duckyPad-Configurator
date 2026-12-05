@@ -1,8 +1,8 @@
 """F4: the MCP server's tools on temp-dir trees: compile checks, reads, writes, and every refusal.
 
 Owner decision 2026-12-04: local folders only, never a device. The writes must leave the tree as Save
-would write it, never delete a file, and never write into a folder that looks like a mounted duckyPad
-drive or into the app's data folder.
+would write it, never delete a file (only ``clear_key`` does, ``test_clear_key.py``), and never write into a
+folder that looks like a mounted duckyPad drive or into the app's data folder.
 """
 
 import os
@@ -256,6 +256,7 @@ def test_write_key_refuses_to_clear_a_release_script(ws: Workspace) -> None:
     tree_tools.write_key(ws, 'Work', 1, KeyEdit('ENTER', 'ENTER', name='k'), PRO)
     before = snapshot(ws.root)
     _refused(lambda: tree_tools.write_key(ws, 'Work', 1, KeyEdit(release_script=' \n'), PRO), match='never deletes')
+    _refused(lambda: tree_tools.write_key(ws, 'Work', 1, KeyEdit(release_script=''), PRO), match='Either clear_key 1')
     assert snapshot(ws.root) == before
 
 
@@ -332,6 +333,7 @@ def test_list_and_read_report_what_the_load_left_out(ws: Workspace) -> None:
     assert profile['keys'][0] == {
         'number': 1,
         'kind': 'key',
+        'role': 'row 1, column 1 (portrait)',
         'name': 'Copy',
         'name_line2': None,
         'color': '#010203',
@@ -359,6 +361,7 @@ WRITES = {
     'write_profile_config': lambda ws, tree: tree_tools.write_profile_config(
         ws, 'Work', ProfileEdit(landscape=True), Target(tree)
     ),
+    'clear_key': lambda ws, tree: tree_tools.clear_key(ws, 'Work', 1, Target(tree)),
 }
 
 
@@ -539,7 +542,7 @@ def test_a_blank_mountpoint_override_refuses_every_write(
     assert snapshot(ws.root) == {}
 
 
-# --- Save writes the same tree, and nothing is ever deleted ---
+# --- Save writes the same tree, and only clear_key deletes ---
 
 
 @pytest.mark.parametrize(('target', 'device_type'), [(PRO, DP_MODEL_DUCKYPAD_PRO), (DP20, DP_MODEL_OG_DUCKYPAD)])
@@ -561,7 +564,7 @@ def test_save_of_the_written_tree_writes_the_same_files(
     assert snapshot(_tree(ws)) == snapshot(saved)
 
 
-def test_writes_never_delete_a_file(ws: Workspace) -> None:
+def test_the_other_writes_never_delete_a_file(ws: Workspace) -> None:
     write_files(_tree(ws), {
         'profile_info.txt': '1 Work\n',
         'profile_Work/config.txt': 'z2 a\n',
