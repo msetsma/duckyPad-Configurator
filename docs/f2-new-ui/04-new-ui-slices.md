@@ -14,18 +14,18 @@ Depends on phase 0 (the layout) and phase 3 (the core process).
 
 Each slice is one or more PRs, is usable on its own, and ticks rows of `feature-checklist.md` (phase 0).
 
-| Slice | Content |
-|---|---|
-| 4.1 | App frame, theme (system, light, dark), start of the core, status line, error display, the "busy" overlay |
-| 4.2 | Open a local folder; profile list and key grid, read-only; Pro and 2020 views |
-| 4.3 | Profile edits: new, duplicate, rename, delete, reorder, colours and the profile settings |
-| 4.4 | Key grid edits: select, drag to swap, encoders, expansion channels, orientation |
-| 4.5 | Key settings: name, colour, the per-key options |
-| 4.6 | Script editor: on press and on release, the live compiler error line (no highlighting, D9); the user header editor |
-| 4.7 | Import and export, backups folder, the stdlib fetch, update notice, links |
-| 4.8 | Save to a local folder with every question and warning |
-| 4.9 | Connect and Save with a device: device picker, firmware gate, Pro mass-storage mode, 2020 HID path |
-| 4.10 | Close guard, unsaved-changes prompts, window size memory, remaining checklist rows |
+| Slice | Content | Status |
+|---|---|---|
+| 4.1 | App frame, theme (system, light, dark), start of the core, status line, error display, the "busy" overlay | in progress (`app/`, [app/README.md](../../app/README.md)) |
+| 4.2 | Open a local folder; profile list and key grid, read-only; Pro and 2020 views | todo |
+| 4.3 | Profile edits: new, duplicate, rename, delete, reorder, colours and the profile settings | todo |
+| 4.4 | Key grid edits: select, drag to swap, encoders, expansion channels, orientation | todo |
+| 4.5 | Key settings: name, colour, the per-key options | todo |
+| 4.6 | Script editor: on press and on release, the live compiler error line (no highlighting, D9); the user header editor | todo |
+| 4.7 | Import and export, backups folder, the stdlib fetch, update notice, links | todo |
+| 4.8 | Save to a local folder with every question and warning | todo |
+| 4.9 | Connect and Save with a device: device picker, firmware gate, Pro mass-storage mode, 2020 HID path | todo |
+| 4.10 | Close guard, unsaved-changes prompts, window size memory, remaining checklist rows | todo |
 
 Slice 4.9 is the data-loss risk. It ships only after 4.8 has passed its tests, and its first device test uses a spare SD card or a backed-up one.
 

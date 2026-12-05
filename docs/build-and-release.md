@@ -18,6 +18,7 @@ Paths are relative to the repo root. Current-code references name the module and
 | `src/_icon.ico`, `src/_icon.icns` | Icons. |
 | `resources/dumpsd_standalone.py` | Old standalone 2020 SD dumper. |
 | `resources/notes.md` | Release notes, todo, migration notes. |
+| `app/` | The new UI (F2): React + TypeScript + Vite page, Tauri v2 shell in `app/src-tauri/`, own `package.json` and `pnpm-lock.yaml`. See §11 and `app/README.md`. |
 | `resources/dpp convert.odt` | LibreOffice doc, probably about profile conversion (UNCERTAIN, not opened). |
 
 CI: `.github/workflows/tests.yml` sets up uv (`astral-sh/setup-uv`, which installs the Python of `.python-version`), runs `uv sync --locked` and `uv run --locked python -m pytest` on Windows, macOS and Linux with Python 3.13 only. It skips pushes and pull requests that change only Markdown files or `docs/` (Markdown under `tests/fixtures/` is test data and still triggers it). It runs no `gui` tests (owner decision D14: `addopts` in `pyproject.toml` leaves them out). On Linux it installs the hidapi system libraries. `.github/workflows/frozen-build.yml` runs only by hand (`workflow_dispatch`): on `macos-latest` and `windows-latest` it runs `uv sync --locked --no-dev` (the runtime deps, PyInstaller included), runs the repo's own build script through `uv run` (`_build_mac_pyinstaller.py` / `_build_windows.py`), launches the result for 15 s (macOS through the generated `run.sh`, in the background; Windows from the unzipped build), fails if the app exited or printed a `Traceback`, then kills it and uploads the launch logs (artifact `frozen-launch-*`). Only stderr reaches those logs: the frozen app's stdout, redirected to a file, is block-buffered (the PyInstaller bootloader ignores `PYTHONUNBUFFERED`) and the forced kill drops the buffer, so the welcome lines and the stdlib fetch never show. Tracebacks go to stderr, which Python line-buffers, so the `Traceback` check still sees a startup or Tk-callback crash. The tests are in `tests/` (see `tests/README.md`). `pyproject.toml` holds the dependencies and the pytest config. There is still no `setup.py`, no lint config and no release automation.
@@ -89,7 +90,7 @@ Notes:
 - **Source zip** (`src/_zip_source.py`): needs `7z.exe` on PATH on Windows and `zip` on macOS/Linux, run without a shell (`subprocess.run(..., check=True)`, so a failed archiver stops the script). It leaves out the named top-level build files in `EXCLUDED_TOP_LEVEL` (the three `_*.py` scripts, both `_icon.*` files and a nonexistent `setup.py`) and every `__pycache__` folder at any depth; package folders and their `__init__.py` files are kept. `tests/test_zip_source.py` pins both argvs and fails when a new top-level `_*` file is not in the list. It first deletes every `*.zip` in the working directory, which removes any build zip already in `src/`, so run it before the platform builds or after uploading their zips. A missing version line or an unsupported OS exits with status 1. Anything else in `src/` (e.g. `pgmlst*` debug files, a `.venv`) is zipped too.
 - Both PyInstaller scripts start with `clean(additional='duckypad*.zip')`, so they also delete earlier zips in `src/`; the final `clean()` keeps the new zip.
 - **MCP server not frozen**: the builds bundle only what `duckypad_config.py` imports, and nothing it imports reaches `dpconfig.entrypoints.mcp_server` or `mcp`, so the frozen apps hold neither ([mcp-server.md](mcp-server.md)). `uv sync --locked --no-dev` still installs `mcp` in the build environment.
-- **Core process not frozen yet**: `src/duckypad_core.py` is the entry file the core's frozen build will use (F2 phase 4 bundles it with the new UI). Nothing `duckypad_config.py` imports reaches it, so today's builds do not hold it.
+- **Core process not frozen yet**: `src/duckypad_core.py` is the entry file the core's frozen build will use (F2 bundles it with the new UI, §11). Nothing `duckypad_config.py` imports reaches it, so today's builds do not hold it.
 - **Entry point**: both scripts give PyInstaller `duckypad_config.py`, which the frozen app runs as `__main__`, so `if __name__ == '__main__': main()` starts it.
 - **Linux**: no build script. CI builds a PyInstaller one-folder app inline in `.github/workflows/frozen-build.yml` (`duckypad_config_<version>_linux_x64.tar.gz`, `--collect-all=certifi`); it needs the system `libhidapi` and root like the source run.
 - No code signing, no Windows version resource.
@@ -158,3 +159,19 @@ History moved to [archive](archive/build-and-release-history.md#9-git-history).
 | `discord.gg/4sJCBx5` | `README.md`, `web_links.open_discord_link` |
 | GitHub API (releases, firmware listings) | `check_update.pc_app_release_url`, `firmware_url_dpp`, `firmware_url_dp20` |
 | DPDS-Standard-Library raw file and README | `ds_stdlib.stdlib_url`, `web_links.stdlib_readme_url` |
+
+## 11. The new UI's toolchains (F2, `app/`)
+
+The new UI adds two toolchains beside uv. The Tk app and its builds do not use them.
+
+| Tool | Version | Used for |
+|---|---|---|
+| Node | 26 | Vite, Vitest, Playwright, the Tauri CLI |
+| pnpm | `packageManager` in `app/package.json` | Installs `app/` from `app/pnpm-lock.yaml` |
+| Rust | stable (rustup) | The Tauri shell `app/src-tauri/` (`Cargo.lock` checked in) |
+| WebKitGTK 4.1 and friends | system packages (Linux only) | Building the shell on Linux; the package list is in `app/README.md` |
+
+- Versions are exact: `app/package.json` (with `save-exact` in `app/.npmrc`) and `=` pins in `app/src-tauri/Cargo.toml`, both locked.
+- The app version is `version` in `app/package.json` (`5.0.0-alpha.0` until the first new-app release, §5); `tauri.conf.json` reads it and `Cargo.toml` repeats it.
+- `pnpm tauri dev` starts the core from source with `uv run python duckypad_core.py` in `src/`, so it needs `uv sync` first. A release build looks for a frozen core in its resources; none is bundled yet.
+- CI: `.github/workflows/app.yml` runs on changes under `app/`: type check, Vitest, `cargo fmt --check` and `pnpm tauri build --ci --no-bundle` on Windows, macOS and Linux, Playwright against the fake backend on Linux. It builds no installer. `tests.yml` also runs on such changes, but its suite (`tests/`) does not cover `app/`.
