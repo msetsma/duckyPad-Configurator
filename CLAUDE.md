@@ -8,7 +8,7 @@ Fork `msetsma/duckyPad-Configurator` (git remote `origin`) of `duckyPad/duckyPad
 2. Keep every supported platform: Windows, macOS, Linux, including the PyInstaller builds.
 3. The refactor and audit bug fixes are done. Work now goes to features, in the order of `docs/roadmap.md` (F2, the new UI, first). Bugs found along the way are still fixed first when they risk data loss.
 
-Behaviour changes are allowed as deliberate bug fixes listed in `docs/tech-debt.md`, or as features listed in `docs/roadmap.md` with an owner decision, and either way covered by tests. Do not remove or narrow a feature or platform to simplify a change. Exception, owner decision D12: the Tk UI gets no new features, fixes or releases after the first release of the new app.
+Behaviour changes are allowed as deliberate bug fixes listed in `docs/tech-debt.md`, or as features listed in `docs/roadmap.md` with an owner decision, and either way covered by tests. Do not remove or narrow a feature or platform to simplify a change. Exception, owner decision D16 (2026-12-05, stricter than D12): the Tk UI gets no changes from now on, no features, fixes or patches; it stays available until the new app reaches feature parity, then phase 6 removes it.
 
 ## What this is
 

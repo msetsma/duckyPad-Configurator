@@ -6,9 +6,10 @@ non-exclusive open works as a normal user once the app has the Input Monitoring
 permission, and as root too. The ``hid`` package has no call for it, so this module
 calls ``hid_darwin_set_open_exclusive(0)`` of hidapi (``hidapi_darwin.h``) through
 ``ctypes``, on the shared object of the ``hid`` module, which links hidapi statically.
-hidapi keeps one global mode and resets it to exclusive in ``hid_init()``, so the mode
-is set before every open and read back. When the symbol is missing the open falls back
-to hidapi's default, as before. Other platforms open as before.
+hidapi keeps one global mode and sets it to exclusive on its first ``hid_init()`` (when
+``hid`` is imported); the mode is still set before every open, to be safe, and read
+back. When the symbol is missing the open falls back to hidapi's default, as before.
+Other platforms open as before.
 """
 
 import ctypes

@@ -1,5 +1,6 @@
 """hid_open.open_path: the non-exclusive open on macOS (F6), and every HID open of the app goes through it."""
 
+import ast
 import logging
 import sys
 from collections.abc import Callable, Iterator
@@ -174,3 +175,30 @@ def test_mac_open_failure_gets_the_input_monitoring_hint(
 @pytest.mark.parametrize('name', ['linux', 'win32', 'freebsd14'])
 def test_other_platforms_get_no_input_monitoring_hint(name: str) -> None:
     assert connect_prompts.open_failed_hint(name) is None
+
+
+def _direct_open_path_calls(source: str) -> list[int]:
+    """Line numbers of ``<anything>.open_path(...)`` calls, other than ``hid_open.open_path(...)``."""
+    lines = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == 'open_path':
+            owner = node.func.value
+            if not (isinstance(owner, ast.Name) and owner.id == 'hid_open'):
+                lines.append(node.lineno)
+    return lines
+
+
+def test_scan_finds_a_direct_open_and_allows_the_helper() -> None:
+    source = 'dev.open_path(p)\nhid_open.open_path(dev, p)\nhid.device().open_path(p)\n'
+    assert _direct_open_path_calls(source) == [1, 3]
+
+
+def test_no_module_opens_a_hid_path_past_the_helper() -> None:
+    package = Path(hid_open.__file__).parents[1]
+    direct = [
+        f'{path.relative_to(package)}:{line}'
+        for path in sorted(package.rglob('*.py'))
+        if path != Path(hid_open.__file__)
+        for line in _direct_open_path_calls(path.read_text(encoding='utf-8'))
+    ]
+    assert direct == [], 'open HID paths through hid_open.open_path'

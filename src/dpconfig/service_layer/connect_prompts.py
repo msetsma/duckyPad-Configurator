@@ -9,7 +9,7 @@ F6: on macOS the open is non-exclusive (``hid_open``), which a normal user may d
 once the app has the Input Monitoring permission. Without it the open fails with
 the same ``OSError: open failed`` as any other failed open, so a failed open on
 macOS gets ``open_failed_hint``. The new UI takes it from the core; the Tk dialog
-keeps its text.
+keeps its text (owner decision D16: no Tk changes).
 """
 
 __all__ = [
