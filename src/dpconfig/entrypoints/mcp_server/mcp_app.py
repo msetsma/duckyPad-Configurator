@@ -17,7 +17,7 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from dpconfig.adapters.shared import app_save_path, ext_lib_path
-from dpconfig.entrypoints.mcp_server import tree_tools
+from dpconfig.entrypoints.mcp_server import keywords, tree_tools
 from dpconfig.entrypoints.mcp_server.tree_tools import KeyEdit, Model, ProfileEdit, RefusedError, Target, Workspace
 
 
@@ -25,13 +25,19 @@ __all__ = ['INSTRUCTIONS', 'build_server', 'main']
 
 INSTRUCTIONS = """\
 Draft, check and save duckyScript for duckyPad macro keypads, in local profile folders.
-Never touches a device: the user puts a profile on the pad with the duckyPad Configurator (Import, then Save).
+Never touches a device. To put a profile on the pad, the user zips its profile_<name> folder, then in the
+duckyPad Configurator connects the pad, Imports the zip (Import reads the Pro layout) and presses Save.
 - A tree is a folder under the server's root ("." is the root): profile_info.txt and profile_<name>/ folders.
 - model is "pro" (duckyPad Pro, default) or "2020"; key numbers are the ones in the file names (key3.txt is key 3).
   Pro: keys 1-20, encoder keys 21-26, expansion keys 37-68. 2020: keys 1-15.
-- Use check_script while drafting; write_key compiles again and writes nothing when the script does not compile.
-- Nothing is ever deleted. Close the folder in the Configurator before writing, or reload it after:
-  a Save there writes its own copy over these files.
+- duckyScript names (media keys such as MK_PP, modifiers, commands): list_keywords. Use check_script while
+  drafting; write_key compiles again and writes nothing when the script does not compile.
+- A key label is two lines of at most 7 characters each: name and name_line2 (Screenshot: "Screen" / "shot").
+- Nothing is ever deleted. No tool deletes, renames or moves a key or profile, or writes user_header.txt.
+  Do not imitate one (for example by copying a profile under a new name); tell the user to do it in the
+  Configurator.
+- Close the folder in the Configurator before writing, or reload it after: a Save there writes its own copy
+  over these files.
 """
 
 TREE = Annotated[str, Field(description='Profile tree folder, relative to the server root; "." is the root.')]
@@ -57,7 +63,7 @@ def _run[T](call: Callable[[], T]) -> T:
 
 
 def build_server(ws: Workspace) -> MCPServer:
-    """The server with its six tools, reading and writing under ``ws.root``."""
+    """The server with its seven tools, reading and writing under ``ws.root``."""
     server = MCPServer('duckypad', instructions=INSTRUCTIONS)
 
     @server.tool(annotations=_READ)
@@ -72,10 +78,17 @@ def build_server(ws: Workspace) -> MCPServer:
     ) -> dict[str, Any]:
         """Compile a duckyScript key script with the real compiler, as Save does. Writes nothing.
 
-        Returns ok, and errors with the script line (1-based) and the compiler message.
+        Returns ok, and errors with the script line (1-based), the compiler message and, for an unknown name,
+        a hint with the names the compiler knows that look like it.
         """
         edit = KeyEdit(script, release_script, allow_abort=allow_abort, dont_repeat=dont_repeat)
         return _run(lambda: tree_tools.check_script(ws, edit, tree, model))
+
+    @server.tool(annotations=_READ)
+    def list_keywords() -> dict[str, Any]:
+        """Every name the duckyScript compiler knows, grouped: commands, functions, modifiers, keys, media_keys
+        (MK_PP play/pause, MK_NEXT, MK_PREV, MK_MUTE, ...), mouse_buttons, variables."""
+        return _run(keywords.list_keywords)
 
     @server.tool(annotations=_READ)
     def list_profiles(tree: TREE = '.', model: MODEL = 'pro') -> dict[str, Any]:
@@ -99,7 +112,7 @@ def build_server(ws: Workspace) -> MCPServer:
         """Create or change one key of a profile and save it like the app: compile, then write key<N>.txt and .dsb.
 
         changes: script, release_script, name (label line 1, up to 7 characters, needed for a new key),
-        name_line2 ("" clears), color ("#rrggbb", "" uses the background), allow_abort, dont_repeat.
+        name_line2 (label line 2, up to 7 characters, for a longer label; "" clears), color ("#rrggbb", "" uses the background), allow_abort, dont_repeat.
         An omitted field keeps its value. config.txt is rewritten only when the label, colour or flags change.
         A script that does not compile writes nothing and comes back as errors. Never deletes a file.
         """

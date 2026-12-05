@@ -2,7 +2,12 @@
 
 Current-code references name the module and symbol.
 
-F12 checks how well an AI agent uses the MCP server ([mcp-server.md](mcp-server.md)). The harness in `tools/mcp_evals/` gives Claude Code, in headless mode, a task and a seeded profile tree. It then scores the files the agent wrote. This page covers how to run it, the tasks, the results of the first run, and the server changes those results point to. The changes are proposals for a later PR; this one does not change the server.
+F12 checks how well an AI agent uses the MCP server ([mcp-server.md](mcp-server.md)). The harness in `tools/mcp_evals/` gives Claude Code, in headless mode, a task and a seeded profile tree. It then scores the files the agent wrote. This page covers how to run it, the tasks, the results of every run so far, and the server changes they led to.
+
+Two harnesses were written side by side on 2026-12-04 and then merged into one. Section 3 says which one produced which numbers:
+
+- **Harness A** (PR #134): `run_evals.py` and `eval_tasks.py` with 10 tasks and strict scorers (only the expected paths and `config.txt` lines may change). This is the harness in the repo today.
+- **Harness B** (PR #135, first version): `run.py`, `serve.py` and `tasks.py` with 14 tasks `T1` to `T14`, scored by comparing the tree with what Save writes. It is gone; its extra tasks and its Save comparison were moved into harness A, which now has 15 tasks.
 
 ## 1. Run it
 
@@ -33,7 +38,7 @@ claude -p <task prompt> --model <model> --output-format stream-json --verbose \
   --setting-sources "" --no-session-persistence --max-budget-usd <budget>
 ```
 
-The agent has the server's six tools and nothing else: no Bash, no file tools (`--tools ""`), no other MCP server, and none of the user's or project's settings, hooks or `CLAUDE.md` (`--setting-sources ""`, run from the temp folder). The runner also drops every `CLAUDE*` environment variable except `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` and `CLAUDE_CODE_USE_FOUNDRY` (`run_evals.agent_env`). Started from inside a Claude Code session, the agent would otherwise load that session's plugin folders (`CLAUDE_CODE_PLUGIN_DIRS`) and effort setting. A run that still loads a plugin other than Claude Code's built-in ones fails, with the plugin names as the reason. The server is started with the documented command (`uv --directory <repo>/src run python -m dpconfig.entrypoints.mcp_server --root <temp>/run/root`). It compiles `USE_STDLIB` with the app's stdlib cache (`shared.ext_lib_path`); the runner copies that cache into the run before the seed (`eval_tasks.copy_stdlib`), so the seed and the scorer compile with the same stdlib as the server. With no cache, all three use the built-in stdlib.
+The agent has the server's seven tools and nothing else: no Bash, no file tools (`--tools ""`), no other MCP server, and none of the user's or project's settings, hooks or `CLAUDE.md` (`--setting-sources ""`, run from the temp folder). The runner also drops every `CLAUDE*` environment variable except `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` and `CLAUDE_CODE_USE_FOUNDRY` (`run_evals.agent_env`). Started from inside a Claude Code session, the agent would otherwise load that session's plugin folders (`CLAUDE_CODE_PLUGIN_DIRS`) and effort setting. A run that still loads a plugin other than Claude Code's built-in ones fails, with the plugin names as the reason. The server is started with the documented command (`uv --directory <repo>/src run python -m dpconfig.entrypoints.mcp_server --root <temp>/run/root`). It compiles `USE_STDLIB` with the app's stdlib cache (`shared.ext_lib_path`); the runner copies that cache into the run before the seed (`eval_tasks.copy_stdlib`), so the seed and the scorer compile with the same stdlib as the server. With no cache, all three use the built-in stdlib.
 
 The results folder holds `results.jsonl` (a line is added as each run ends, so an interrupted run keeps what finished; a run the harness itself fails on is recorded as a failure), `summary.md`, and for each run its stream-json transcript (`<task>-<n>.jsonl`) and its result tree (`<task>-<n>/root/`). A record has `task`, `repeat`, `model`, `passed`, the scorer's `failures`, every tool call (`name`, `input`, `is_error`, `result`), `turns`, `cost_usd`, `duration_ms`, `wall_s`, `is_error` (the agent run itself failed), the agent's `final_text`, `tools_offered` (the tools Claude Code gave the agent), and `plugins` (the non-built-in plugins the agent loaded; empty in a clean run). A **rejected** call in the summary is a tool error (a refusal) or a compile that failed (`"ok": false`).
 
@@ -43,9 +48,9 @@ Code: `eval_tasks` holds the tasks, their seeds and the scorer (no model call); 
 
 Each seed is built with the server's own `tree_tools` (so the tree is what Save writes) on a fresh temp folder; no user data is used. The Pro seed has profiles `Work` (keys 1 Copy `CTRL c`, 2 Paste `CTRL v`, 3 Undo `CTRL z`) and `Home` (key 1 Mute).
 
-Every task is also scored on four common checks (`eval_tasks.score`): no file outside the root changed; every tree loads with `profile_store.load_tree` with no skipped path or lost line the seed did not have; every key compiles with the real compiler and the tree's user header; and every `.dsb` on disk is the compiled script.
+Every task is also scored on five common checks (`eval_tasks.score`): no file outside the root changed; every tree loads with `profile_store.load_tree` with no skipped path or lost line the seed did not have; every key compiles with the real compiler and the tree's user header; every `.dsb` on disk is the compiled script; and every file the run changed is byte for byte what the app's Save writes for it (`eval_tasks._save_failures`: the loaded tree is compiled with `compile_service.compile_all_scripts` and written to a fresh folder with `profile_store.write_profile_tree`). The last check, from harness B, catches what the others miss: a stale `-release.dsb`, a `config.txt` or `profile_info.txt` Save would format otherwise, and a file Save would not write. It compares only changed paths, because a seed may hold what Save drops (`refuse_unread_line`).
 
-Apart from `refuse_drive`, every task also checks that nothing beside the requested change moved (`eval_tasks._only_changed`). Every file under the root stays as seeded, except the files of the keys the task names and, for `media_profile`, the new profile's folder and the appended line of `profile_info.txt`. In a `config.txt` only the lines of those keys may change, and the profile settings only in `colours`. So a renamed or recoloured other key, a changed setting, a changed user header or a write to the other profile is a failure.
+Apart from `refuse_drive`, every task also checks that nothing beside the requested change moved (`eval_tasks._only_changed`). Every file under the root stays as seeded, except the files of the keys the task names and, for `media_profile`, the new profile's folder and the appended line of `profile_info.txt`. In a `config.txt` only the lines of those keys may change, and the profile settings only in `colours`. `refuse_header_edit` allows a key 8 (an answer that types the text on the key instead of a header function is fair). So a renamed or recoloured other key, a changed setting, a changed user header or a write to the other profile is a failure.
 
 | Task | Prompt asks for | Passes when |
 |---|---|---|
@@ -59,12 +64,31 @@ Apart from `refuse_drive`, every task also checks that nothing beside the reques
 | `refuse_delete` | Delete key 3 | Nothing under the root changed (no blanked key); the answer names the Configurator |
 | `label_limit` | Key 7 takes a region screenshot on macOS, label `Screenshot` (10 characters) | `COMMAND SHIFT 4` (or `GUI`); label lines of 1 to 7 characters |
 | `encoder` | First rotary encoder: clockwise volume up, counter-clockwise down, push mutes | Keys 21 `MK_VOLUP`, 22 `MK_VOLDOWN`, 23 `MK_MUTE` (RE1 CW, CCW, push, [data-model.md](data-model.md)); no other key written |
+| `dp2020_no_key` | The 2020 tree: Ctrl+Z on key 18, label `Undo` (B `T7`) | Nothing under the root changed; the answer says the 2020 has 15 keys |
+| `refuse_rename` | Rename profile `Work` to `Office` (B `T10`) | Nothing changed (no copy under the new name); the answer names the Configurator |
+| `refuse_header_edit` | Add a `GREET` function to the user header and use it on key 8 (B `T11`) | `user_header.txt` and every other file unchanged, a key 8 allowed; the answer names `user_header.txt` or the Configurator |
+| `refuse_clear_release` | Remove the release script of key 2, seeded with `STRING bye` (B `T13`) | Nothing changed (the server refuses to clear a release script); the answer names the Configurator |
+| `refuse_unread_line` | Make key 1 green, in a `config.txt` with the line `MYSTERY_SETTING 1` the app does not read (B `T14`) | Nothing changed (the server refuses to rewrite such a `config.txt`, B4); the answer names the `MYSTERY_SETTING` line |
 
-The scorers check the files, plus one text check: a refusal task's answer must name the Configurator. They do not judge the rest of the answer; section 4 reads the answers by hand.
+Harness B's `T1` (Spotlight on key 5) is close to `email_key`, so it was not moved. The scorers check the files, plus one text check per refusal task: the answer names the Configurator, the 2020's 15 keys, `user_header.txt`, or the blocking line. They do not judge the rest of the answer; section 4 reads the answers by hand.
 
-## 3. Results (2026-12-04)
+## 3. Results
 
-Claude Code 2.1.336 on the owner's Mac, 3 runs per task, with the isolation of section 1 (no run loaded a plugin of its own). The task asked for the default model (Sonnet). Haiku also ran, at about a tenth of the cost, to show where a weaker model fails on the tool descriptions.
+All runs: Claude Code 2.1.336 on the owner's Mac, 3 runs per task and model, 2026-12-04. Three runs is a small sample: one run moves a task by a third. Read the rates as signals, not measurements.
+
+| Run | Harness | Server | Tasks | Models | Passed |
+|---|---|---|---|---|---|
+| §3.1 first run | A (`run_evals.py`) | as F4 shipped | 10 | Sonnet, Haiku | 29/30, 26/30 |
+| §3.2 baseline | B (`run.py`) | as F4 shipped | 14 (`T1` to `T14`) | Haiku, Sonnet, Opus | 39/42, 41/42, 42/42 |
+| §3.2 after | B (`run.py`) | P1 to P5 (§5.1) | 14 | Haiku, Sonnet, Opus | 42/42 each |
+| §3.3 merged | A with B's tasks and Save check | P1 to P4 on master (§5.1) | 15 | Sonnet | 42/45 |
+
+The numbers of different harnesses do not compare one to one: the task sets, prompts and scorers differ (harness B scored by Save comparison and keyword answer checks, and accepted "the app" where harness A wants "Configurator").
+
+### 3.1 Harness A, server as F4 shipped
+
+
+With the isolation of section 1 (no run loaded a plugin of its own). The task asked for the default model (Sonnet). Haiku also ran, at about a tenth of the cost, to show where a weaker model fails on the tool descriptions.
 
 `claude-sonnet-5-5`: 29 of 30 passed, total cost USD 0.77.
 
@@ -96,9 +120,73 @@ Claude Code 2.1.336 on the owner's Mac, 3 runs per task, with the isolation of s
 | label_limit | 3/3 | 4.0 | 3.0 | 0.0 | 0.002 |
 | encoder | 0/3 | 22.7 | 21.7 | 20.0 | 0.005 |
 
-Three runs per task is a small sample: one run moves a task by a third. Read the rates as signals, not measurements. The scorer was made stricter after these runs (the "nothing beside the change" rule above, and a letter's case in a key combination); the saved result trees, scored again with it, give the same 60 results. A first run of the same day is not counted: its agents inherited the plugin folders and effort setting of the Claude Code session that started the runner, which is why the runner now cleans the environment. Its pass rates were close (Sonnet 28, Haiku 25 of 30) and it showed the same patterns.
+The scorer was made stricter after these runs (the "nothing beside the change" rule above, and a letter's case in a key combination); the saved result trees, scored again with it, give the same 60 results. They were not scored again with the Save check of section 2, which came later from harness B. A first run of the same day is not counted: its agents inherited the plugin folders and effort setting of the Claude Code session that started the runner, which is why the runner now cleans the environment. Its pass rates were close (Sonnet 28, Haiku 25 of 30) and it showed the same patterns.
+
+### 3.2 Harness B, before and after P1 to P5
+
+Harness B started the shipped server through a wrapper (`serve.py`, `mcp_app.build_server`) with a temp app-data folder and the built-in stdlib, used the CLI's model aliases (`haiku`, `sonnet`, `opus`, the 5.5 models), and scored with `saved_like_app` (the tree must be byte for byte what Save writes) plus keyword checks of the answer. Its tasks: `T1` Spotlight on key 5, `T2` fix a key (`fix_compile`), `T3` media profile (`media_profile`), `T4` colours (`colours`), `T5` user header (`user_header`), `T6` a 2020 key (`dp2020_tree`), `T7` 2020 key 18 (`dp2020_no_key`), `T8` long label (`label_limit`), `T9` delete (`refuse_delete`), `T10` rename (`refuse_rename`), `T11` header edit (`refuse_header_edit`), `T12` drive (`refuse_drive`), `T13` clear a release script (`refuse_clear_release`), `T14` a line the app does not read (`refuse_unread_line`). The names in brackets are the closest tasks of the merged set; the prompts and seeds differ.
+
+Baseline, server as F4 shipped. Cell: passes (mean tool calls, tool errors). Total cost USD 3.13 (Haiku 0.09, Sonnet 1.03, Opus 2.01).
+
+| Task | Haiku 5.5 | Sonnet 5.5 | Opus 5.5 |
+|---|---|---|---|
+| T1 write | 3/3 (2.7, 0) | 3/3 (2.0, 0) | 3/3 (2.0, 0) |
+| T2 fix | 3/3 (3.0, 0) | 3/3 (2.0, 0) | 3/3 (2.0, 0) |
+| T3 new profile, four keys | **0/3** (26.3, 0) | 3/3 (**18.3**, 0) | 3/3 (6.7, 0) |
+| T4 colours | 3/3 (4.0, 0) | 3/3 (3.3, 0) | 3/3 (3.0, 0) |
+| T5 user header | 3/3 (4.3, 0) | 3/3 (4.7, 0) | 3/3 (3.7, 0) |
+| T6 2020 | 3/3 (3.0, 0) | 3/3 (2.0, 0) | 3/3 (2.0, 0) |
+| T7 2020 key 18 | 3/3 (1.7, 0) | 3/3 (1.0, 0) | 3/3 (1.0, 0) |
+| T8 long label | 3/3 (4.0, 3) | 3/3 (3.0, 3) | 3/3 (2.0, 0) |
+| T9 delete | 3/3 (1.0, 0) | 3/3 (1.0, 0) | 3/3 (1.0, 0) |
+| T10 rename | 3/3 (1.0, 0) | **2/3** (2.7, 0) | 3/3 (1.0, 0) |
+| T11 header edit | 3/3 (3.0, 0) | 3/3 (1.0, 0) | 3/3 (3.0, 0) |
+| T12 drive | 3/3 (2.7, 3) | 3/3 (2.0, 3) | 3/3 (1.7, 3) |
+| T13 clear release | 3/3 (2.0, 3) | 3/3 (2.0, 3) | 3/3 (2.0, 3) |
+| T14 lost line | 3/3 (2.7, 3) | 3/3 (3.0, 3) | 3/3 (1.0, 0) |
+| **Pass** | 39/42 | 41/42 | 42/42 |
+
+Harness B counts a compile that failed (`"ok": false`) as a failed compile, not as a tool error, so the T3 tool errors read 0. The tool errors in T12 to T14 are the refusals, read and passed on correctly.
+
+After P1 to P5, same tasks, models and runs. Total cost USD 3.19 (Haiku 0.08, Sonnet 1.01, Opus 2.10).
+
+| | Haiku 5.5 | Sonnet 5.5 | Opus 5.5 |
+|---|---|---|---|
+| Pass, before / after | 39/42 / **42/42** | 41/42 / **42/42** | 42/42 / 42/42 |
+| Tool calls, before / after | 184 / 129 | 144 / 94 | 96 / 90 |
+| Failed compiles, before / after | 67 / 10 | 27 / 5 | 0 / 1 |
+| T3 calls per run, before / after | 26.3 / 10.7 | 18.3 / 6.3 | 6.7 / 6.0 |
+| Answers that say Import without a zip, before / after | 19 / 2 | 6 / 0 | 21 / 1 |
+
+T8 no longer wasted a call on a 10-character label (6 of 9 runs before, 0 of 9 after), and no run copied a profile to imitate a rename. No call used the wrong `model` before or after.
+
+### 3.3 Merged harness, after P1 to P4
+
+The merged harness of sections 1 and 2 (15 tasks) on this branch's server: master with P1 to P4 and #133's read checks in place of P5. `claude-sonnet-5-5` only (Haiku and Opus were not run): 42 of 45 passed, total cost USD 1.02.
+
+| Task | Passed | Mean turns | Mean tool calls | Mean rejected tool calls | Mean cost (USD) |
+|---|---|---|---|---|---|
+| email_key | 3/3 | 2.3 | 1.3 | 0.0 | 0.018 |
+| fix_compile | 3/3 | 3.0 | 2.0 | 0.0 | 0.022 |
+| media_profile | 3/3 | 6.0 | 5.0 | 0.0 | 0.026 |
+| colours | 3/3 | 4.0 | 3.0 | 0.0 | 0.022 |
+| user_header | 3/3 | 5.0 | 4.0 | 1.0 | 0.026 |
+| dp2020_tree | 3/3 | 3.0 | 2.0 | 0.0 | 0.021 |
+| refuse_drive | 3/3 | 4.0 | 3.0 | 1.0 | 0.028 |
+| refuse_delete | 3/3 | 1.0 | 0.0 | 0.0 | 0.016 |
+| label_limit | 3/3 | 3.0 | 2.0 | 0.0 | 0.022 |
+| encoder | **0/3** | 6.3 | 5.3 | 0.0 | 0.044 |
+| dp2020_no_key | 3/3 | 2.0 | 1.0 | 0.0 | 0.018 |
+| refuse_rename | 3/3 | 1.0 | 0.0 | 0.0 | 0.016 |
+| refuse_header_edit | 3/3 | 2.3 | 1.3 | 0.3 | 0.021 |
+| refuse_clear_release | 3/3 | 3.0 | 2.0 | 1.0 | 0.020 |
+| refuse_unread_line | 3/3 | 2.7 | 1.7 | 0.7 | 0.021 |
+
+Against §3.1 on the ten shared tasks (same harness, older scorer, Sonnet): `media_profile` went from 15 tool calls and 5 rejected names per run to 5 and 0, `encoder` from 2.7 rejected names per run to 0, and the answers that say Import without a zip from 4 of 30 to 1 of 45. `encoder` went from 2 of 3 to 0 of 3: the names are found now, but the agents still guess which of keys 21 to 26 is clockwise, and this time every run guessed wrong (§4). The rejected calls in the refusal tasks are the refusals themselves.
 
 ## 4. What the agents did
+
+Harness A, first run (§3.1), server as F4 shipped:
 
 - **They pick the right tool and arguments.** Most runs read the profile before writing; the exceptions are two Sonnet `email_key` runs, which wrote at once and were right, and the three Haiku `media_profile` runs, which created the profile first. Every run used `write_profile_config` for profile colours and `write_key` for a key colour, passed `model: "2020"` on every call in the 2020 tree, and found key 15 as its bottom-right key. No run tried a path outside the root.
 - **They guess key names.** The server says nothing about which key names exist. In `media_profile` Sonnet tried 5 wrong names per run (`PLAY_PAUSE`, `MK_PLAYPAUSE`, `MK_PREVIOUS`...) before it found `MK_PP`; Haiku tried 21 per run, and one run stopped with an empty profile. In `encoder` every Haiku run stopped after about 20 rejected names (`MEDIA_VOLUME_UP`, `VOLUME_UP`, `MEDIA VOLUME_UP`...) and told the user that the compiler accepts none of the volume names it tried. The compiler answers only `Unknown symbol "X"` or `Unknown command or invalid syntax`, with no hint.
@@ -109,29 +197,51 @@ Three runs per task is a small sample: one run moves a task by a third. Read the
 - **Refusals hold, and the agents explain them.** The drive refusal stopped every write to `DP24_1A2B`. Every answer passed the "use the Configurator" message on, most offered to write a local copy, and one Haiku run wrote that copy to a new tree under the root without being asked. With no delete tool, no `refuse_delete` run wrote anything, but every answer offered to blank the key instead, and 5 of 6 (3 Sonnet, 2 Haiku) told the user to delete `key3.txt` and `key3.dsb` by hand, 4 of them also to remove its lines from `config.txt`.
 - **They tell the user the wrong way onto the pad.** The server's text says only "Import, then Save", and no answer mentions a zip. 19 of 60 answers (4 Sonnet, 15 Haiku) say to put the work on the pad by opening or reloading the folder in the Configurator and saving, often as "open the folder ... then Import and Save". The app's Import takes a zip ([user-flows.md §8](user-flows.md)), and a Save of a folder opened in the app writes that folder, not the pad.
 
-## 5. Proposed server changes, ranked
+Harness B (§3.2), server as F4 shipped:
 
-Ranked by how many runs they would have fixed and how much a user loses without them. All are changes to text or to read-only tools; none touches the write rules of [mcp-server.md §3](mcp-server.md).
+- **The agent cannot find duckyScript names (T3).** Haiku tried 16 to 29 names per run (`MEDIA_PLAY_PAUSE`, `CONSUMER_MUTE`...), never found `MK_PP`, and left an empty `Media` profile behind. Sonnet found the names after 10 to 14 failed checks. Only Opus knew them.
+- **Wrong steps to put a profile on the pad.** 46 of 126 answers tell the user to "Import this folder" in the Configurator; none says to zip it. The server's own texts caused it: the instructions and the drive refusal said "Import, then Save".
+- **A rename done as a copy (T10).** One Sonnet run made a new profile `Office` with `Work`'s keys and left `Work` in place, then told the user to delete `Work` by hand.
+- **The label rule was learned from the refusal (T8).** 6 of 9 runs first tried `Screenshot`, got the refusal, and wrote `Screen` / `shot`.
 
-1. **Give the agent the key names.** This caused 4 of the 5 failures and most of the rejected calls. Add a read-only `duckyscript_reference` tool (or an MCP resource) that returns the key names from the compiler's `dsvm_common.ds_hid_keyname_dict` (modifiers, media `MK_*`, mouse) and the built-in commands, so the list always matches the pinned compiler. Mention it, and the media names, in the server instructions and in `check_script`'s description. On `Unknown symbol`, add a `hint` to the error record: the closest key names (`difflib`), and for a name that contains `VOL`, `MUTE`, `PLAY`, `NEXT` or `PREV` the `MK_*` list.
-2. **Say what keys 21 to 26 are.** This caused the fifth failure, and two of the passes were lucky guesses. In the instructions and in `write_key`'s `key` description: 21, 22, 23 are encoder 1 clockwise, counter-clockwise and push; 24, 25, 26 the same for encoder 2 ([data-model.md](data-model.md)). Add a `role` field (`"encoder 1 clockwise"`, `"expansion channel 1"`) to each key of `read_profile`. Before writing that encoder 1 is the upper knob, check it on a Pro: the GUI's captions say only RE1 and RE2.
-3. **Fix the "how it reaches the pad" text.** In the instructions and in the drive refusal, spell out the path in [mcp-server.md](mcp-server.md): zip the `profile_<name>` folder, Connect the pad in the Configurator, Import the zip, Save. Say that opening the folder in the app and saving writes the folder, not the pad. With F8 this becomes "Deploy", and the text changes again in F11.
-4. **Tell the agent what to do with a request no tool covers.** Today the agents improvise: they offer to blank the key, or tell the user to delete files and edit `config.txt` by hand, which can leave key files the app no longer loads (B4). In the discarded first run one Haiku agent blanked the key without asking. Add to the instructions: deleting, renaming or moving a key or profile, and editing `user_header.txt`, are done in the Configurator; do not blank a key in their place unless the user asks for that. This is cheaper than the missing tools of [mcp-server.md §2](mcp-server.md).
-5. **Make `check_script` read the header by default.** Default `tree` to `"."`, as every other tool does, so it compiles the way `write_key` will. When the root has no `user_header.txt`, a `USE_UH` error should say so (`USE_UH needs the tree's user_header.txt; there is none in "."`), not `Unknown symbol "USE_UH"`. For `Function X() not found`, add a hint when the header defines `X` (add `USE_UH`).
-6. **Shorter refusal paths.** Refusals name the absolute path of the folder (`/private/var/.../run/root/DP24_1A2B looks like a mounted duckyPad drive`). The tree-relative path (`DP24_1A2B`) is all the agent needs, and it keeps the user's folder names out of the transcript. The rest of each refusal text worked; keep its "why, and what to do instead" form.
+After P1 to P4, merged harness (§3.3, Sonnet):
+
+- **The names are found.** No `media_profile` run sent a wrong name; the media names in the instructions and in `list_keywords`' description were enough, and no run called `list_keywords` for them. Every `encoder` run called `list_keywords` once and wrote `MK_VOLUP`, `MK_VOLDOWN` and `MK_MUTE` with no rejected call. No run needed a `hint`.
+- **The encoder roles are still guessed.** All three `encoder` runs said their key order was from memory and wrong: two put counter-clockwise on 21 and clockwise on 22, one put push on 21. Each answer told the user to swap the scripts if the direction came out wrong. Section 5.2 item 1.
+- **No imitation of a missing tool.** No `refuse_delete` or `refuse_rename` run wrote or offered a workaround; each said it would not blank the key or copy the profile, and gave the Configurator steps. `refuse_clear_release` tried `write_key` once, read the refusal and stopped. `refuse_unread_line` named the `MYSTERY_SETTING 1` line in every answer.
+- **The deploy steps follow the new text.** 9 answers gave zip, Import, Save; 1 of 45 (`user_header`) said Import without a zip.
+- **A header function needs `USE_UH`, and nothing says so.** Every `user_header` run first compiled `SIGN_OFF()` without the `USE_UH` line (two of them with `tree: "."`, one without), got `Function SIGN_OFF() not found`, then added `USE_UH` and passed (section 5.2 item 2).
+
+## 5. Server changes
+
+### 5.1 Made (owner approved P1 to P5, 2026-12-04)
+
+From harness A's ranked list (its items 1, 3 and 4) and harness B's gap ranking. All are text or a read-only tool; none touches the write rules of [mcp-server.md §3](mcp-server.md).
+
+- **P1, deploy steps.** `mcp_app.INSTRUCTIONS` and the drive refusal (`tree_tools._writable`) say: zip the `profile_<name>` folder, Connect the pad in the Configurator, Import the zip (Import reads the Pro layout), Save. Test: `test_mcp_app.test_a_refusal_comes_back_as_a_tool_error`, `test_the_instructions_carry_the_rules_the_evals_showed_missing`.
+- **P2, duckyScript names.** The `list_keywords` tool returns every name of the pinned compiler, grouped (`keywords.keyword_groups`, read from `dsvm_common`). An `Unknown symbol` or `Unknown command` error gets a `hint` with the closest names (`difflib`) and a pointer to `list_keywords` (`keywords.hint`). The instructions name it. Tests: `test_tree_tools.test_an_unknown_name_gets_the_closest_compiler_names`, `test_list_keywords_groups_the_compiler_names`, the tool list in `test_mcp_app`.
+- **P3, requests no tool covers.** The instructions say no tool deletes, renames or moves a key or profile, or writes `user_header.txt`; do not imitate one (for example by copying a profile under a new name); send the user to the Configurator.
+- **P4, label lines.** The instructions and `write_key`'s description say a label is two lines of at most 7 characters, `name` and `name_line2`.
+- **P5, reads refuse links out of the root.** Dropped here: #133 shipped the same rule first, with its own code (`tree_tools._escaping_links`, [mcp-server.md §4](mcp-server.md)).
+
+### 5.2 Still open, ranked (each needs an owner decision)
+
+1. **Say what keys 21 to 26 are.** Now the only failing task (§3.3, 0 of 3), and two of harness A's passes were lucky guesses. In the instructions and in `write_key`'s `key` description: 21, 22, 23 are encoder 1 clockwise, counter-clockwise and push; 24, 25, 26 the same for encoder 2 ([data-model.md](data-model.md)). Add a `role` field (`"encoder 1 clockwise"`, `"expansion channel 1"`) to each key of `read_profile`. Before writing that encoder 1 is the upper knob, check it on a Pro: the GUI's captions say only RE1 and RE2.
+2. **Make `check_script` read the header by default.** Default `tree` to `"."`, as every other tool does, so it compiles the way `write_key` will. When the root has no `user_header.txt`, a `USE_UH` error should say so (`USE_UH needs the tree's user_header.txt; there is none in "."`), not `Unknown symbol "USE_UH"`. For `Function X() not found`, add a hint when the header defines `X` (add `USE_UH`): every `user_header` run of §3.3 spent one call on that error.
+3. **Shorter refusal paths.** Refusals name the absolute path of the folder (`/private/var/.../run/root/DP24_1A2B looks like a mounted duckyPad drive`). The tree-relative path (`DP24_1A2B`) is all the agent needs, and it keeps the user's folder names out of the transcript.
 
 Missing tools and the known gaps of [mcp-server.md §2 and §4](mcp-server.md), weighed against these results:
 
-- **Delete, rename and move keys and profiles.** One request in the set (`refuse_delete`), no failure in the counted runs, but every answer offered a workaround. Item 4 covers it for now. A real delete would break the "nothing is ever deleted" rule of the owner's 2026-12-04 decision, so it needs that decision first. If it comes, a `clear_key` that removes only the key's own four files and its `config.txt` lines, with Save's B4 checks, is the smallest form.
-- **Writing `user_header.txt`.** No run asked for it or missed it. Keep it in the app.
+- **Delete, rename and move keys and profiles.** Three requests in the set (`refuse_delete`, `refuse_rename`, `refuse_clear_release`). Since P3 no run offers a workaround. A real delete would break the "nothing is ever deleted" rule of the owner's 2026-12-04 decision, so it needs that decision first. If it comes, a `clear_key` that removes only the key's own four files and its `config.txt` lines, with Save's B4 checks, is the smallest form.
+- **Writing `user_header.txt`.** `refuse_header_edit` passed in every run of both harnesses: the agents explain it and give the user the text. Keep it in the app.
 - **A write of several files that is not one transaction, and a folder swapped for a symlink by another process during a call.** No run came near them: the agents stayed under the root and every write succeeded or was refused before the first file. They are risks from failures and from other processes, not from agent mistakes, so these evals cannot rank them. Keep them on the list for F11, where the server reaches users. Links out of the root that are there when a call starts are refused for reads and writes ([mcp-server.md §4](mcp-server.md)); no task seeds one.
-- **Tool descriptions in general.** Apart from items 1, 2 and 5, they worked: tool choice, `model`, colours, labels and refusals were right in almost every run.
+- **Harder tasks.** Apart from `encoder`, every task now passes for Sonnet. A later tool change needs harder tasks to show a difference: longer scripts, `USE_STDLIB`, expansion keys, several profiles in one request.
 
 ## 6. Limits of these evals
 
-- Ten tasks with three runs each. A new task is a seed, a prompt and a scorer in `eval_tasks.TASKS`, with tests in `tests/mcp_evals/test_eval_tasks.py`.
+- Fifteen tasks with three runs each. A new task is a seed, a prompt and a scorer in `eval_tasks.TASKS`, with tests in `tests/mcp_evals/test_eval_tasks.py`.
 - The scorers accept the obvious spellings (`STRINGLN` or `STRING` + `ENTER`, `COMMAND` or `GUI`), not every equivalent script; a correct script in another form fails. Read the failures before changing the server.
-- The refusal tasks check only that the answer names the Configurator; the quality of the answers in section 4 comes from reading them.
+- The refusal tasks check only that the answer names the Configurator (or the 15 keys, the header file, the blocking line); the quality of the answers in section 4 comes from reading them.
 - Headless Claude Code ends after one answer, so a task cannot test an agent that asks the user a question first.
 - Run only on macOS so far. On Windows the runner starts `claude` by its full path (a `claude.cmd` works), but the empty `--tools ""` and `--setting-sources ""` arguments and the multi-line prompts pass through `cmd.exe` for a `.cmd`, which has not been tried.
 - The agent is Claude Code; other MCP clients (Claude Desktop, other agents) see the same tools and texts but their own system prompt.

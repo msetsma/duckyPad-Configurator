@@ -6,7 +6,7 @@ The MCP server lets an agent (Claude Code or any other MCP client) draft duckySc
 
 It never talks to a duckyPad (owner decision 2026-12-04). It sends no HID command, writes nothing to the Pro's USB drive, and never resets or reboots a pad. To put a profile the agent wrote on a pad, zip its `profile_<name>` folder, Connect the pad in the duckyPad Configurator, Import the zip and Save ([user-flows.md §8](user-flows.md); Import reads the Pro layout). The app's Save then applies every safety rule (backup, delete confirm, protected paths). To review the work first, open the folder in the app as a local folder ([user-flows.md §3](user-flows.md)); a Save there writes that folder, not the pad. Agent chat inside the app is out of scope (owner decision 2026-12-01).
 
-Follow-ups ([roadmap.md](roadmap.md)): F12 tests how well an agent uses these tools ([mcp-evals.md](mcp-evals.md): the eval harness, its results and the proposed tool changes) and improves them from the results; F11 ships the server with the app, sets it up from the app and tells users it exists. Until then it runs from a source checkout only.
+Follow-ups ([roadmap.md](roadmap.md)): F12 tests how well an agent uses these tools and tunes them from the results ([mcp-evals.md](mcp-evals.md): the harness, the runs, the changes made and the ones still open); F11 ships the server with the app, sets it up from the app and tells users it exists. Until then it runs from a source checkout only.
 
 ## 1. Run it
 
@@ -46,7 +46,8 @@ Key numbers are the ones the tree's files use: `key3.txt` is key 3. A Pro tree h
 
 | Tool | What it does | Writes |
 |---|---|---|
-| `check_script` | Compiles a press script and an optional release script with the `allow_abort` / `dont_repeat` flags, exactly as Save does (`compile_service.compile_key`, then `compile_service.size_error`). `tree` supplies the `user_header.txt` that `USE_UH` reads; `USE_STDLIB` reads the app's cached stdlib (`shared.ext_lib_path`), or the built-in copy when there is none. Returns `ok`, `press_bytes`, `release_bytes`, and `errors`: per failing script its `line` (1-based, in the script), the compiler `message`, the `text` the app's dialog shows, and for an error in an imported line `imported_from` (`USE_UH` or `USE_STDLIB`) and `imported_line`. | nothing |
+| `check_script` | Compiles a press script and an optional release script with the `allow_abort` / `dont_repeat` flags, exactly as Save does (`compile_service.compile_key`, then `compile_service.size_error`). `tree` supplies the `user_header.txt` that `USE_UH` reads; `USE_STDLIB` reads the app's cached stdlib (`shared.ext_lib_path`), or the built-in copy when there is none. Returns `ok`, `press_bytes`, `release_bytes`, and `errors`: per failing script its `line` (1-based, in the script), the compiler `message`, the `text` the app's dialog shows, for an error in an imported line `imported_from` (`USE_UH` or `USE_STDLIB`) and `imported_line`, and for an unknown name (`Unknown symbol`, or the first word of an `Unknown command` line) a `hint`: the compiler names that look like it (`difflib`) and a pointer to `list_keywords`. | nothing |
+| `list_keywords` | Every name the pinned compiler knows (`dsvm_common`), grouped: `commands`, `functions`, `modifiers`, `keys`, `media_keys`, `mouse_buttons`, `variables`, and a short `usage` line. Read from the compiler, so it follows the pin. | nothing |
 | `list_profiles` | The profiles in `profile_info.txt` order with their key numbers, the user header text, the profile limit of the model, and what the load left out (`not_loaded`: paths the app does not read; `lost_lines`: lines of `profile_info.txt` and `config.txt` it does not read), as `profile_store.load_tree` reports them (§4). | nothing |
 | `read_profile` | One profile: background and key-down colour, dim, landscape and encoder half-step settings, and every key with its number, kind (`key`, `encoder`, `expansion`), label lines, colour, flags and both scripts. A profile name matches ignoring case. `not_loaded` and `lost_lines` list what concerns this profile's folder. | nothing |
 | `write_key` | Creates or changes one key. `changes` holds `script`, `release_script`, `name` (label line 1, needed for a new key), `name_line2`, `color` (`"#rrggbb"`; `""` uses the background), `allow_abort`, `dont_repeat`; an omitted field keeps its value. It compiles the key first; a script that does not compile writes nothing and comes back as `ok: false` with `errors` as above. Then it writes `key<N>.txt` and `key<N>.dsb`, the release pair when the release script is not blank, and `config.txt` when the label, colour or flags changed. | key files, `config.txt` |
@@ -55,7 +56,9 @@ Key numbers are the ones the tree's files use: `key3.txt` is key 3. A Pro tree h
 
 The tools return JSON objects (MCP structured content). A refusal comes back as a tool error whose text says why and what to do instead; so does a file the system refuses to read or write (`OSError`). Every tool also refuses a tree that holds a symlink out of the root, or whose folder, or a user header read by `check_script`, is one (§4).
 
-Why these tools: the owner asked for compile, list, read and write. `create_profile` lets an agent start a new tree or add a profile without the app. Left out on purpose: deleting or renaming a key or profile, moving keys, and writing `user_header.txt` (a header change would need every key that uses `USE_UH` compiled and written again). Those stay in the app.
+Why these tools: the owner asked for compile, list, read and write. `list_keywords` and the `hint` came from the F12 evals ([mcp-evals.md](mcp-evals.md)): without them agents guessed media key names (`MEDIA_NEXT` for `MK_NEXT`) for many calls. `create_profile` lets an agent start a new tree or add a profile without the app. Left out on purpose: deleting or renaming a key or profile, moving keys, and writing `user_header.txt` (a header change would need every key that uses `USE_UH` compiled and written again). Those stay in the app.
+
+Every client also reads the server's instructions (`mcp_app.INSTRUCTIONS`, sent at connect). Besides the tree, model and key-number rules they tell the agent what the F12 evals showed it got wrong ([mcp-evals.md](mcp-evals.md)): how a profile reaches the pad (zip the `profile_<name>` folder, Connect, Import the zip, Save); that `list_keywords` has the duckyScript names; that a label is two lines of up to 7 characters (`name`, `name_line2`); and that no tool deletes, renames or moves a key or profile or writes `user_header.txt`, so the agent must not imitate one (for example by copying a profile under a new name) and sends the user to the Configurator. The drive refusal gives the same zip, Connect, Import, Save steps.
 
 ## 3. Write rules
 
@@ -106,14 +109,15 @@ The app holds the opened folder in memory, and its Save makes the folder equal t
 
 ## 6. Agent evals (F12)
 
-`tools/mcp_evals/` runs Claude Code in headless mode against this server on seeded temp trees and scores what it wrote with `profile_store.load_tree` and the compiler. It is local only and makes paid model calls, so only the owner starts it. How to run it, the task set, the results and the proposed changes: [mcp-evals.md](mcp-evals.md).
+`tools/mcp_evals/` runs Claude Code in headless mode against this server on seeded temp trees and scores what it wrote with `profile_store.load_tree`, the compiler and Save's writer. It is local only and makes paid model calls, so only the owner starts it. Rerun it after a change to a tool, its description, the instructions or a refusal text. How to run it, the task set and the results: [mcp-evals.md](mcp-evals.md).
 
 ## 7. Code
 
 | Module | Responsibility |
 |---|---|
 | `tree_tools` | The tools as plain functions over a `Workspace` (root, app-data folder, stdlib cache, label lookup), `Target` (tree, model) and the edit records `KeyEdit` and `ProfileEdit`; `RefusedError`; `device_drive_name`. No MCP SDK import, so the tests call it directly. |
-| `mcp_app` | `build_server(Workspace)`: an `mcp.server.MCPServer` named `duckypad` with the six tools, their argument descriptions and hints (`read_only_hint` on the three readers), `RefusedError` turned into `ToolError`; `main(argv)` parses `--root` and runs stdio. |
+| `keywords` | `list_keywords` and the `hint` of an unknown name: the compiler's names from `dsvm_common`, grouped (`keyword_groups`), and the closest ones (`difflib`). |
+| `mcp_app` | `build_server(Workspace)`: an `mcp.server.MCPServer` named `duckypad` with the seven tools, the `INSTRUCTIONS` every client reads, the argument descriptions and hints (`read_only_hint` on the four readers), `RefusedError` turned into `ToolError`; `main(argv)` parses `--root` and runs stdio. |
 | `__main__` | `python -m dpconfig.entrypoints.mcp_server` calls `mcp_app.main`. |
 
 The layer contract `MCP_SERVER` in `tests/test_layer_contract.py` keeps the package away from Tk and from every module that reaches a device (the HID and drive adapters, `file_sync`, `drive_wait`, the Connect, Save and Export flows, `device_wiring`), and only `mcp_app` imports the SDK (`mcp`, `pydantic`). The SDK diverts the process's stdout to stderr while it serves, so the app's `console` lines cannot break the protocol.

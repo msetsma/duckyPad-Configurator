@@ -12,12 +12,13 @@ import pytest
 from mcp import Client, StdioServerParameters
 from src_paths import SRC
 
-from dpconfig.entrypoints.mcp_server.mcp_app import build_server, main
+from dpconfig.entrypoints.mcp_server.mcp_app import INSTRUCTIONS, build_server, main
 from mcp_server.mcp_support import make_workspace, write_files
 
 
 TOOLS = {
     'check_script': True,
+    'list_keywords': True,
     'list_profiles': True,
     'read_profile': True,
     'write_key': False,
@@ -66,7 +67,21 @@ def test_a_refusal_comes_back_as_a_tool_error(tmp_path: Path) -> None:
     result = _with_client(tmp_path, body)
     assert result.is_error is True
     assert 'looks like a mounted duckyPad drive' in result.content[0].text
+    assert 'zip its profile_<name> folder' in result.content[0].text  # F12 P1: Import takes a zip
     assert not (tmp_path / 'root' / 'DP24_ABCD').exists()
+
+
+def test_the_instructions_carry_the_rules_the_evals_showed_missing(tmp_path: Path) -> None:
+    """F12 P1 to P4: the deploy steps, the keyword tool, the label lines, and no imitation of a missing tool."""
+
+    text = ' '.join(INSTRUCTIONS.split())
+    assert 'zips its profile_<name> folder' in text  # P1
+    assert 'Imports the zip' in text
+    assert 'list_keywords' in text  # P2
+    assert 'two lines of at most 7 characters each: name and name_line2' in text  # P4
+    assert 'No tool deletes, renames or moves a key or profile, or writes user_header.txt' in text  # P3
+    assert 'Do not imitate one' in text
+    assert build_server(make_workspace(tmp_path)).instructions == INSTRUCTIONS
 
 
 def test_main_needs_an_existing_root(tmp_path: Path) -> None:

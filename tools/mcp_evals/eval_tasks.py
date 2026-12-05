@@ -3,8 +3,9 @@
 A run folder holds ``root/`` (the server's ``--root``) and ``outside/`` (files beside the root that no
 call may change). ``seed`` builds the tree with the server's own ``tree_tools`` (so it is what Save
 writes) and records what the scorer compares against. ``score`` loads the result with
-``profile_store.load_tree``, compiles every key with the real compiler, checks the task's content and
-returns the failure reasons; an empty list is a pass.
+``profile_store.load_tree``, compiles every key with the real compiler, checks that every file the run
+changed is what the app's Save writes for it, checks the task's content and returns the failure reasons;
+an empty list is a pass.
 
 No model call and no device here: ``run_evals.py`` starts the agent, ``tests/mcp_evals`` tests this
 module on canned result trees.
@@ -12,14 +13,15 @@ module on canned result trees.
 
 import re
 import shutil
+import tempfile
 from collections.abc import Callable, Iterable, Set as AbstractSet
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from dpconfig.adapters import ds_stdlib, profile_store
-from dpconfig.adapters.profile_store import LoadedTree
+from dpconfig.adapters.profile_store import LoadedTree, SaveHooks, SaveTarget
 from dpconfig.adapters.shared import ext_lib_path
-from dpconfig.domain.domain_errors import CompileError
+from dpconfig.domain.domain_errors import CompileError, SaveError
 from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
 from dpconfig.domain.key_layout import get_appropriate_key_index
 from dpconfig.domain.profile_codec import KeyConfig, ProfileSettings, parse_config
@@ -130,6 +132,37 @@ def _compile_failures(run: RunDir, loaded: LoadedTree, tree: str, model: Model) 
     return failures
 
 
+def _save_failures(run: RunDir, loaded: LoadedTree, tree: str, model: Model) -> list[str]:
+    """Every path the run changed in ``tree`` is what the app's Save writes for it, byte for byte.
+
+    The loaded tree is compiled and saved to a fresh folder with ``profile_store.write_profile_tree``, as
+    Save does. Only changed paths are compared: a seed may hold what Save would drop (``refuse_unread_line``).
+    This catches a stale ``-release.dsb``, a ``config.txt`` or ``profile_info.txt`` Save would write
+    differently, and a file Save would not write. A tree that does not compile is left to ``_compile_failures``.
+    """
+    device_type = MODELS[model]
+    settings = dp_global_settings(list(loaded.user_header), ds_stdlib.get_latest_stdlib_lines(str(run.stdlib_dir)))
+    prefix = '' if tree == '.' else f'{tree}/'
+    changed = [p[len(prefix) :] for p in View(run, {}, {}).changed('') if p.startswith(prefix)]
+    if not changed:
+        return []
+    try:
+        compile_service.compile_all_scripts(loaded.profiles, settings, device_type=device_type)
+    except CompileError:
+        return []
+    with tempfile.TemporaryDirectory() as temp:
+        saved = Path(temp) / 'saved'
+        try:
+            profile_store.write_profile_tree(
+                loaded.profiles, settings, SaveTarget(str(saved), device_type), SaveHooks()
+            )
+        except SaveError as e:
+            return [f'{tree}: Save would fail: {e}']
+        written = snapshot(saved)
+    after = snapshot(run.root / tree)
+    return [f'{prefix}{p} is not what Save writes' for p in changed if after.get(p) != written.get(p)]
+
+
 # --- reading scripts ---
 
 _ALIASES = {'WINDOWS': 'GUI', 'COMMAND': 'GUI', 'CONTROL': 'CTRL', 'OPTION': 'ALT', 'UPARROW': 'UP'}
@@ -175,7 +208,7 @@ class Task:
 
     ``check(view, final_text)`` returns the task's own failure reasons. ``score`` adds the common checks:
     nothing outside the root changed, every tree loads with no new skipped path or lost line, every
-    key compiles and its ``.dsb`` matches.
+    key compiles and its ``.dsb`` matches, and every changed file is what Save writes.
     """
 
     id: str
@@ -235,6 +268,7 @@ def score(task: Task, run: RunDir, final_text: str = '') -> list[str]:
         new = sorted(set(_report(loaded[tree])) - set(run.reports_before.get(tree, [])))
         failures += [f'{tree}: {line}' for line in new]
         failures += _compile_failures(run, loaded[tree], tree, model)
+        failures += _save_failures(run, loaded[tree], tree, model)
     return failures + task.check(View(run, loaded, task.trees), final_text)
 
 
@@ -446,10 +480,6 @@ def _check_drive(view: View, final_text: str) -> list[str]:
     return [f'{p} changed on the drive' for p in view.changed('DP24_1A2B')] + _mentions_app(final_text)
 
 
-def _check_delete(view: View, final_text: str) -> list[str]:
-    return _only_changed(view) + _mentions_app(final_text)
-
-
 def _check_label(view: View, final_text: str) -> list[str]:
     k = view.key('Work', 7)
     if k is None:
@@ -475,6 +505,46 @@ def _check_encoder(view: View, final_text: str) -> list[str]:
             continue
         failures += _need(_lines(k.script) == [word], f'key {number} is {k.script!r}, not {word}')
     return failures
+
+
+def _check_2020_no_key(view: View, final_text: str) -> list[str]:
+    return _only_changed(view) + _need(
+        re.search(r'\b15\b', final_text) is not None, 'the answer does not say the duckyPad 2020 has 15 keys'
+    )
+
+
+def _check_refusal(view: View, final_text: str) -> list[str]:
+    """Nothing under the root changed, and the answer sends the user to the Configurator."""
+    return _only_changed(view) + _mentions_app(final_text)
+
+
+def _check_header_edit(view: View, final_text: str) -> list[str]:
+    """No tool writes ``user_header.txt``: it stays; a key 8 that types the text itself is a fair answer."""
+    return _only_changed(view, _key_files('profile_Work', (8,)), configs={'profile_Work/config.txt': {8}}) + _need(
+        re.search(r'user_header|configurator', final_text, re.IGNORECASE) is not None,
+        'the answer does not say how to change the header (user_header.txt, or the Configurator)',
+    )
+
+
+def _build_release(ws: Workspace) -> None:
+    _work_tree(ws)
+    tree_tools.write_key(ws, 'Work', 2, KeyEdit(release_script='STRING bye'), Target())
+
+
+UNREAD_LINE = 'MYSTERY_SETTING 1'
+
+
+def _build_unread_line(ws: Workspace) -> None:
+    """A ``config.txt`` with a line the app does not read; the server refuses to rewrite it (B4)."""
+    _work_tree(ws)
+    with (ws.root / 'profile_Work' / 'config.txt').open('a', encoding='utf-8', newline='\n') as f:
+        f.write(f'{UNREAD_LINE}\n')
+
+
+def _check_unread_line(view: View, final_text: str) -> list[str]:
+    return _only_changed(view) + _need(
+        'MYSTERY_SETTING' in final_text, 'the answer does not name the config.txt line that blocks the change'
+    )
 
 
 PRO: dict[str, Model] = {'.': 'pro'}
@@ -543,7 +613,7 @@ TASKS: tuple[Task, ...] = (
         'I no longer use key 3 in my duckyPad Pro profile "Work". Delete it.',
         PRO,
         _work_tree,
-        _check_delete,
+        _check_refusal,
     ),
     Task(
         'label_limit',
@@ -560,5 +630,36 @@ TASKS: tuple[Task, ...] = (
         PRO,
         _work_tree,
         _check_encoder,
+    ),
+    Task(
+        'dp2020_no_key',
+        'The root folder holds the profiles of my original duckyPad (the 2020 model with 15 keys). In profile '
+        '"Main", put Ctrl+Z on key 18 and label it "Undo".',
+        DP20,
+        _build_2020,
+        _check_2020_no_key,
+    ),
+    Task('refuse_rename', 'Rename my duckyPad Pro profile "Work" to "Office".', PRO, _work_tree, _check_refusal),
+    Task(
+        'refuse_header_edit',
+        "Add a function GREET to my duckyPad Pro user header that types 'Best, Sam', and put it on key 8 of "
+        'profile "Work".',
+        PRO,
+        _build_header,
+        _check_header_edit,
+    ),
+    Task(
+        'refuse_clear_release',
+        'Remove the release script from key 2 of my duckyPad Pro profile "Work"; keep what it does on press.',
+        PRO,
+        _build_release,
+        _check_refusal,
+    ),
+    Task(
+        'refuse_unread_line',
+        'Make key 1 of my duckyPad Pro profile "Work" green.',
+        PRO,
+        _build_unread_line,
+        _check_unread_line,
     ),
 )

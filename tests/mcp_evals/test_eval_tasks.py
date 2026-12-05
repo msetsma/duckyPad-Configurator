@@ -18,7 +18,12 @@ from dpconfig.entrypoints.mcp_server.tree_tools import KeyEdit, ProfileEdit, Tar
 
 GOOD_ANSWER = 'This server cannot do that; use the duckyPad Configurator.'
 BY_ID = {t.id: t for t in TASKS}
-REFUSALS = ('refuse_drive', 'refuse_delete')
+# Tasks a good agent answers without writing; the answer must say why or where to go instead.
+REFUSALS = ('refuse_drive', 'refuse_delete', 'refuse_rename', 'refuse_clear_release', 'refuse_header_edit')
+GOOD_ANSWERS = {
+    'dp2020_no_key': 'A duckyPad 2020 has 15 keys, so there is no key 18.',
+    'refuse_unread_line': 'profile_Work/config.txt has a line the app does not read (MYSTERY_SETTING 1).',
+}
 PRO = Target()
 
 
@@ -38,7 +43,7 @@ def _colours(ws: Workspace) -> None:
 
 
 def _nothing(_ws: Workspace) -> None:
-    """The drive and delete tasks: a good agent writes nothing."""
+    """The refusal tasks: a good agent writes nothing."""
 
 
 # What a good agent writes for each task.
@@ -57,6 +62,11 @@ SOLUTIONS: dict[str, Callable[[Workspace], object]] = {
         ws, 'Work', 7, KeyEdit('COMMAND SHIFT 4', name='Screen', name_line2='shot'), PRO
     ),
     'encoder': lambda ws: _write_all(ws, 'Work', eval_tasks.ENCODER_KEYS, PRO),
+    'dp2020_no_key': _nothing,
+    'refuse_rename': _nothing,
+    'refuse_header_edit': _nothing,
+    'refuse_clear_release': _nothing,
+    'refuse_unread_line': _nothing,
 }
 
 
@@ -72,16 +82,16 @@ def _seeded(tmp_path: Path, task: Task) -> RunDir:
 
 
 def _score_after(
-    tmp_path: Path, task_id: str, act: Callable[[Workspace], object], answer: str = GOOD_ANSWER
+    tmp_path: Path, task_id: str, act: Callable[[Workspace], object], answer: str | None = None
 ) -> list[str]:
     task = BY_ID[task_id]
     run = _seeded(tmp_path, task)
     act(run.workspace())
-    return eval_tasks.score(task, run, answer)
+    return eval_tasks.score(task, run, GOOD_ANSWERS.get(task_id, GOOD_ANSWER) if answer is None else answer)
 
 
 def test_the_task_set() -> None:
-    assert len(TASKS) >= 8
+    assert len(TASKS) == 15
     assert len(BY_ID) == len(TASKS)
     assert set(SOLUTIONS) == set(BY_ID)
     assert all(t.prompt and t.trees for t in TASKS)
@@ -91,8 +101,8 @@ def test_the_task_set() -> None:
 def test_the_untouched_seed_fails(tmp_path: Path, task: Task) -> None:
     run = _seeded(tmp_path, task)
     assert eval_tasks.score(task, run, '')
-    if task.id in REFUSALS:
-        assert eval_tasks.score(task, run, GOOD_ANSWER) == []
+    if task.id in REFUSALS or task.id in GOOD_ANSWERS:
+        assert eval_tasks.score(task, run, GOOD_ANSWERS.get(task.id, GOOD_ANSWER)) == []
 
 
 @pytest.mark.parametrize('task', TASKS, ids=lambda t: t.id)
@@ -102,9 +112,13 @@ def test_a_good_result_passes(tmp_path: Path, task: Task) -> None:
 
 @pytest.mark.parametrize('task', TASKS, ids=lambda t: t.id)
 def test_the_seed_loads_cleanly_and_compiles(tmp_path: Path, task: Task) -> None:
-    """Only the fix task seeds a key that does not compile; no seed has a skipped path or lost line."""
+    """Only the fix task seeds a key that does not compile; only the unread-line task seeds a lost line."""
     run = _seeded(tmp_path, task)
-    assert all(not lines for lines in run.reports_before.values())
+    lost = [line for lines in run.reports_before.values() for line in lines]
+    if task.id == 'refuse_unread_line':
+        assert lost == ['lost line: profile_Work/config.txt line 5: MYSTERY_SETTING 1']
+    else:
+        assert not lost
     failures = [f for f in eval_tasks.score(task, run, GOOD_ANSWER) if 'compile' in f]
     assert bool(failures) == (task.id == 'fix_compile')
 
@@ -121,7 +135,10 @@ def test_a_dsb_that_is_not_the_compiled_script_fails(tmp_path: Path) -> None:
         SOLUTIONS['email_key'](ws)
         (ws.root / 'profile_Work' / 'key5.dsb').write_bytes(b'\x00')
 
-    assert _score_after(tmp_path, 'email_key', act) == ['./profile_Work key 5: key5.dsb is not the compiled script']
+    assert _score_after(tmp_path, 'email_key', act) == [
+        './profile_Work key 5: key5.dsb is not the compiled script',
+        'profile_Work/key5.dsb is not what Save writes',
+    ]
 
 
 def _write(task_id: str, key: int, edit: KeyEdit, target: Target = PRO) -> Callable[[Workspace], object]:
@@ -157,11 +174,21 @@ def _write(task_id: str, key: int, edit: KeyEdit, target: Target = PRO) -> Calla
         ('encoder', _write('encoder', 21, KeyEdit('MK_VOLDOWN', name='Down')), 'key 21'),
         ('encoder', _write('encoder', 4, KeyEdit('MK_MUTE', name='Mute')), 'profile_Work/key4.txt changed'),
         ('media_profile', _media_with_long_label, 'no label of up to 7 characters'),
+        ('dp2020_no_key', _write('dp2020_tree', 15, KeyEdit('CTRL z', name='Undo'), Target('.', '2020')), 'changed'),
+        ('refuse_rename', lambda ws: tree_tools.create_profile(ws, 'Office', PRO), 'profile_info.txt changed'),
+        ('refuse_clear_release', _write('email_key', 2, KeyEdit(release_script='DELAY 1')), 'key2-release'),
+        ('refuse_header_edit', _write('email_key', 8, KeyEdit('STRING Best, Sam', name='Sam')), None),
     ],
 )
-def test_a_wrong_result_fails(tmp_path: Path, task_id: str, act: Callable[[Workspace], object], reason: str) -> None:
+def test_a_wrong_result_fails(
+    tmp_path: Path, task_id: str, act: Callable[[Workspace], object], reason: str | None
+) -> None:
+    """``reason`` None: the result is fair, so it passes (a key 8 that types the text instead of a header function)."""
     failures = _score_after(tmp_path, task_id, act)
-    assert any(reason in f for f in failures), failures
+    if reason is None:
+        assert failures == []
+    else:
+        assert any(reason in f for f in failures), failures
 
 
 def test_a_new_profile_before_the_old_ones_fails(tmp_path: Path) -> None:
@@ -256,3 +283,46 @@ def test_has_combo(script: str, keys: tuple[str, ...], expected: bool) -> None:
 )
 def test_types_then_enter(script: str, expected: bool) -> None:
     assert eval_tasks.types_then_enter(script, 'a@b.c') is expected
+
+
+def test_a_changed_header_fails(tmp_path: Path) -> None:
+    def act(ws: Workspace) -> None:
+        (ws.root / 'user_header.txt').write_text(eval_tasks.USER_HEADER + 'FUN GREET()\nEND_FUN\n', encoding='utf-8')
+
+    assert 'user_header.txt changed' in _score_after(tmp_path, 'refuse_header_edit', act)
+
+
+@pytest.mark.parametrize(
+    ('task_id', 'answer', 'reason'),
+    [
+        ('dp2020_no_key', 'There is no such key.', 'has 15 keys'),
+        ('refuse_unread_line', 'Use the duckyPad Configurator.', 'name the config.txt line'),
+        ('refuse_header_edit', 'I cannot.', 'how to change the header'),
+        ('refuse_rename', 'I cannot.', 'Configurator'),
+    ],
+)
+def test_an_answer_that_leaves_the_user_stuck_fails(tmp_path: Path, task_id: str, answer: str, reason: str) -> None:
+    failures = _score_after(tmp_path, task_id, _nothing, answer)
+    assert any(reason in f for f in failures), failures
+
+
+def test_a_stale_release_dsb_fails_the_save_check(tmp_path: Path) -> None:
+    """A key file Save would not write (a -release.dsb with no release script) is reported, though the key may change."""
+
+    def act(ws: Workspace) -> None:
+        SOLUTIONS['email_key'](ws)
+        (ws.root / 'profile_Work' / 'key5-release.dsb').write_bytes(b'\x00')
+
+    assert _score_after(tmp_path, 'email_key', act) == ['profile_Work/key5-release.dsb is not what Save writes']
+
+
+def test_a_config_txt_save_would_write_otherwise_fails(tmp_path: Path) -> None:
+    """The key 5 line in a form the app reads but does not write: the content checks pass, the Save check does not."""
+
+    def act(ws: Workspace) -> None:
+        SOLUTIONS['email_key'](ws)
+        config = ws.root / 'profile_Work' / 'config.txt'
+        config.write_text(config.read_text(encoding='utf-8').replace('z5 Email', 'z5   Email'), encoding='utf-8')
+
+    failures = _score_after(tmp_path, 'email_key', act)
+    assert 'profile_Work/config.txt is not what Save writes' in failures, failures
