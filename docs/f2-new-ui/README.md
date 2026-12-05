@@ -23,6 +23,7 @@ Implementation plan for feature F2 ([roadmap.md](../roadmap.md)). It was agreed 
 | D13 | (2026-12-04.) Phase 1 is done and Tauri is confirmed. The S1 cold start, S1 on a PC without Python, Node and Rust, S9 (devices) and the Windows edge-case checks WN-6, WN-9 and WN-12 were not run; they stay as todo tests T1 to T6 in [01-spike-windows.md](01-spike-windows.md) and do not block phase 3. |
 | D14 | (2026-12-04.) The Tk UI is no longer tested: the `gui` tests (widget snapshots, handler and port-wiring runners in `tests/ui/`) are left out of every default run and of CI by `pyproject.toml`'s `addopts`, and CI needs no virtual display. They stay in the tree and still run with `-m gui` until phase 6 removes Tk. The Tk-free flows the new UI shares keep their tests. |
 | D15 | (2026-12-05.) The Linux checks are deferred and block nothing: the phase 5.2 hardware test, the WebKitGTK rendering check, and the Linux parts of Q4 and Q6 run later, when the owner sets up the Linux desktop. Linux stays a supported platform: CI keeps testing and building it, and the new app keeps a Linux build. Phases 4 and 6 and every later feature go ahead without the Linux results. Until the checks run, a Linux build of the new app is marked untested on its release page. |
+| D16 | (2026-12-05.) The Tk UI gets no changes from now on: no features, fixes or patches. It stays available until the new app reaches feature parity, then phase 6 removes it. Stricter than D12. |
 
 ## 2. Target shape
 

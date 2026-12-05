@@ -32,7 +32,7 @@ from pathlib import Path
 
 import hid
 
-from dpconfig.adapters import dp20_dumpsd, hid_op, hid_transport, stopped_save
+from dpconfig.adapters import dp20_dumpsd, hid_op, hid_open, hid_transport, stopped_save
 from dpconfig.adapters.link_check import is_link
 from dpconfig.adapters.progress_report import ProgressCallback, report_progress
 from dpconfig.domain.domain_errors import (
@@ -375,7 +375,7 @@ def apply_ops_hid(hid_path: bytes, op_list: Sequence[DpFileOp], progress: Progre
     """
     myh = hid.device()
     with _unreachable():
-        myh.open_path(hid_path)
+        hid_open.open_path(myh, hid_path)
     handle = _SaveHandle(myh)
     try:
         for item in op_list:

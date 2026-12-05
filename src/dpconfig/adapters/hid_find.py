@@ -27,7 +27,7 @@ from typing import Any
 
 import hid
 
-from dpconfig.adapters import dp20_dumpsd, hid_common, stopped_save
+from dpconfig.adapters import dp20_dumpsd, hid_common, hid_open, stopped_save
 from dpconfig.adapters.hid_transport import STATUS_BUSY, STATUS_INDEX, STATUS_OK, Pacing
 from dpconfig.adapters.progress_report import ProgressCallback, report_progress
 from dpconfig.domain.domain_errors import (
@@ -154,7 +154,7 @@ def _read_profile_list(path: bytes) -> bytes:
     """``profile_info.txt`` on the card, with errors that fit Save (the dump's own ones name Connect)."""
     handle = hid.device()
     try:
-        handle.open_path(path)
+        hid_open.open_path(handle, path)
         try:
             return dp20_dumpsd.hid_dump_file(f'/{profile_info_dot_txt}', handle)
         finally:

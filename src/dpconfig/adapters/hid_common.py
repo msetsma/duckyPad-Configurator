@@ -4,7 +4,7 @@ from datetime import datetime
 
 import hid
 
-from dpconfig.adapters import hid_transport
+from dpconfig.adapters import hid_open, hid_transport
 from dpconfig.adapters.console_log import console
 
 
@@ -75,7 +75,7 @@ def make_dp_info_dict(hid_msg, hid_path):
 def query_info(this_path: bytes) -> list[int]:
     """Send the info query (opcode 0) to one path; DeviceTimeoutError when it does not answer (B11)."""
     myh = hid.device()
-    myh.open_path(this_path)
+    hid_open.open_path(myh, this_path)
     try:
         return hid_transport.exchange(myh, get_empty_pc_to_duckypad_buf(), 'reading device info')
     finally:
@@ -133,7 +133,7 @@ def duckypad_sync_rtc(hid_path):
     pc_to_duckypad_buf[8] = utc_offset_u8_list[1]
     _logger.debug('duckypad_sync_rtc packet: %s', pc_to_duckypad_buf)
     myh = hid.device()
-    myh.open_path(hid_path)
+    hid_open.open_path(myh, hid_path)
     try:
         result = hid_txrx(pc_to_duckypad_buf, myh)
     finally:

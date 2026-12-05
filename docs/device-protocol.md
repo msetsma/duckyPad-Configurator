@@ -12,6 +12,7 @@ Paths are under `src/`. Firmware is not in this repo. Device-side semantics are 
 | `dpconfig/domain/device_model.py` | `DuckyPadDevice` (its `str()` still starts `dp_type(`), `DP_MODEL_OG_DUCKYPAD` (20) and `DP_MODEL_DUCKYPAD_PRO` (24); hid-free |
 | `dpconfig/adapters/hid_transport.py` | One frame builder (`make_frame`, `text_payload`), `exchange` (write + read with a 5 s timeout), `request` (BUSY retry + status check); raises `domain_errors.DeviceError` subclasses. Also the `HID_COMMAND_*` opcodes and `HID_READ_FILE_PATH_SIZE_MAX = 55` |
 | `dpconfig/adapters/hid_op.py` | SW reset / MSC reboot, drive find and eject, HID file write/delete/mkdir/rmdir (`do_hid_fileop`, through `hid_transport.request`) |
+| `dpconfig/adapters/hid_open.py` | (F6) `open_path`, the one HID open of the app: non-exclusive on macOS (§2.2) |
 | `dpconfig/adapters/hid_find.py` | (B154) Finds the 2020 of the last Connect again before a HID sync (§7) |
 | `dpconfig/domain/file_op.py` | `DpFileOp`, one sync step (its `str()` still starts `dp_file_op(`) |
 | `dpconfig/domain/domain_errors.py` | `DeviceError` and its subclasses `DeviceTimeoutError`, `DeviceBusyError`, `DeviceReplyError`, `DeviceUnreachableError`, `DeviceChangedError` (B154), `NotConnectedError`, and `FolderTakenError` (a `DeviceReplyError`, §7.2); `SyncDeleteError` (B56); `EjectTimeoutError` (not a `DeviceError`) |
@@ -83,6 +84,12 @@ Info reply, decoded by `make_dp_info_dict`:
 | `info_dict` | the selected `make_dp_info_dict` result; `None` from the connect start until a device is selected |
 
 `connect_flow._connect_and_load` sets `connection_type = local_dir` and `info_dict = None` together before the scan (B66). It sets `device_type` and `info_dict` again after the firmware gate, and a cancelled or failed Connect restores the previous values (B6).
+
+### 2.2 Opening a path (`hid_open.open_path`, F6)
+
+Every HID open of the app (`hid_common.query_info` and `duckypad_sync_rtc`, `hid_find`, `hid_op.duckypad_hid_sw_reset`, `dp20_dumpsd.dump_sd`, `sync_exec.apply_ops_hid`) goes through `hid_open.open_path(handle, path)`. On macOS hidapi opens a device exclusively by default (it seizes it), and the exclusive open fails without root. So on macOS the helper first calls `hid_darwin_set_open_exclusive(0)` of hidapi (`hidapi_darwin.h`) through `ctypes`, on the shared object of the `hid` module, which links hidapi statically, and reads the mode back with `hid_darwin_get_open_exclusive`. hidapi keeps one global mode and sets it to exclusive on its first `hid_init()`, which runs when the `hid` module is imported; the helper still sets the non-exclusive mode before every open, to be safe. When the library has no such symbol the helper logs that once and opens with hidapi's default; when the mode does not read back as 0 it logs that and opens anyway. Linux and Windows open as before.
+
+The non-exclusive open works as root and as a normal user, but a normal user also needs the Input Monitoring permission for the app (F2 phase 5.1, [f2-new-ui/05-non-root-and-platforms.md](f2-new-ui/05-non-root-and-platforms.md)). Without it the open fails with `OSError: open failed`, the same error as any other failed open, so `scan_duckypads` returns `None` (§2). `connect_prompts.open_failed_hint` gives the Input Monitoring guidance on macOS for the new UI's Connect error; the Tk dialog keeps its text (`scan_failed_text`), because the Tk UI gets no changes (owner decision D16, 2026-12-05).
 
 ## 3. Report format
 
