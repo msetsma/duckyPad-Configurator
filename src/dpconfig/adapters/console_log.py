@@ -4,10 +4,20 @@ Both PyInstaller builds keep a console window, and the GUI prints debug lines
 to it. ``console`` writes each record's message alone to ``sys.stdout``, as
 ``print`` did, without configuring the root logger, so the INFO records of
 other modules stay hidden as before.
+
+B177: a write the OS refuses (``OSError``: a pipe whose reader is gone, such as
+a dead parent process) goes to ``logging.Handler.handleError`` like the stdlib
+stream handler, so a log line never stops a Save in the middle of its writes.
+
+B178: a line the stream's codec cannot encode (a cp1252 pipe on Windows, as
+when the F2 shell runs the core as a child) is written again with those
+characters as backslash escapes (``\\u2603``); if that write fails too, it goes
+to ``handleError`` as in B177.
 """
 
 import logging
 import sys
+from typing import TextIO
 
 
 __all__ = ['console']
@@ -20,7 +30,21 @@ class _PrintHandler(logging.Handler):
         stream = sys.stdout
         if stream is None:  # None under pythonw or --noconsole
             return
-        stream.write(self.format(record) + '\n')
+        try:
+            _write_line(stream, self.format(record) + '\n')
+        # B177: a dead pipe (its reader is gone) must not raise into the caller, as in StreamHandler.
+        # B178: nor may the escaped second write of a line the codec refused.
+        except (OSError, UnicodeEncodeError):
+            self.handleError(record)
+
+
+def _write_line(stream: TextIO, line: str) -> None:
+    """Write ``line``; if the stream's codec refuses it, write it again with backslash escapes (B178)."""
+    try:
+        stream.write(line)
+    except UnicodeEncodeError:  # B178: a cp1252 pipe on Windows refuses a profile name such as 'profile ☃'
+        encoding = getattr(stream, 'encoding', None) or 'ascii'
+        stream.write(line.encode(encoding, 'backslashreplace').decode(encoding))
 
 
 def _make_console() -> logging.Logger:

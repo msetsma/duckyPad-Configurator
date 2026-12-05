@@ -205,6 +205,7 @@ class SaveDeps:
 
     ``pump`` processes pending UI events after each compiled key (Tk: ``root.update``).
     ``file_job`` runs the flow's own file checks, so ``offload`` can put them on the worker (B11).
+    ``prune_backups(backup_path, in_use_paths)`` deletes old backups after a successful Save (F10).
     """
 
     backup_path: str
@@ -226,6 +227,7 @@ class SaveDeps:
     free_backup_path: Callable[[str], str]
     back_up_tree: Callable[[str, str, str], object]
     import_zip: Callable[[str, str], dp_profile]
+    prune_backups: Callable[[str, Sequence[str]], object]
     file_job: FileJob
 
 

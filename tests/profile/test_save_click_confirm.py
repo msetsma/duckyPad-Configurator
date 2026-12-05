@@ -8,6 +8,7 @@ recorded. Nothing talks to a device.
 """
 
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -214,15 +215,82 @@ def test_failed_backup_save_stops_before_the_device(tmp_path: Path) -> None:
     assert _snapshot(tmp_path / 'device') == DEVICE_TREE
 
 
-def test_present_target_is_not_rebooted_into_msc(tmp_path: Path) -> None:
-    """An existing target folder (mounted drive, HID mirror, local folder) is used as is: no MSC reboot."""
+@pytest.mark.parametrize('connection', ['hidmsg', 'local_dir'])
+def test_present_folder_is_used_as_is(tmp_path: Path, connection: str) -> None:
+    """An existing HID mirror or local folder has no drive label: no MSC lookup, no reboot."""
+    gui = ConfirmGui(answer=True)
+    glue = _prepare(tmp_path, gui, connection, {'profile_A/key1.txt': b'STRING new\n', 'profile_B/key1.txt': KEY})
+    if connection == 'local_dir':
+        glue.state.device.info_dict = None
+    lookups: list[object] = []
+    glue = glue.with_deps(msc_drive=lookups.append)
+    glue.save_click()
+    assert lookups == []
+    assert glue.state.root_path == str(tmp_path / 'device')
+    assert 'sync' in gui.calls
+
+
+def _planned_run(glue: SaveRun, msc_drive: Callable[[object], str | None]) -> tuple[SaveRun, list[object], list[str]]:
+    """``glue`` with ``msc_drive``; the lookups it got and the roots the plan got."""
+    lookups: list[object] = []
+    planned: list[str] = []
+
+    def drive(info: object) -> str | None:
+        lookups.append(info)
+        return msc_drive(info)
+
+    def plan(orig: str, model: str, protected: frozenset[str]) -> SyncPlan:
+        planned.append(orig)
+        return file_sync.plan_sync(orig, model, protected)
+
+    return glue.with_deps(msc_drive=drive, plan_sync=plan), lookups, planned
+
+
+def test_b175_pro_drive_with_its_label_at_the_same_path_is_used(tmp_path: Path) -> None:
+    """B175 (fixed): the drive lookup by label finds the Pro where it was; Save syncs there."""
     gui = ConfirmGui(answer=True)
     glue = _prepare(tmp_path, gui, 'usbmsc', {'profile_A/key1.txt': b'STRING new\n', 'profile_B/key1.txt': KEY})
-    reboots: list[object] = []
-    glue = glue.with_deps(msc_drive=reboots.append)
+    device_root = str(tmp_path / 'device')
+    glue, lookups, planned = _planned_run(glue, lambda info: device_root)
     glue.save_click()
-    assert reboots == []
-    assert 'sync' in gui.calls
+    assert lookups == [{'hid_path': b'x'}]
+    assert planned == [device_root]
+    assert glue.state.root_path == device_root
+    assert gui.calls == [BACKING_UP, 'sync', 'status:Ejecting...', 'eject', 'reset', 'status:Done!']
+
+
+def test_b175_another_drive_at_the_old_path_is_not_the_target(tmp_path: Path) -> None:
+    """B175 (fixed): another drive took the old letter; Save syncs to the Pro's drive the label lookup finds."""
+    gui = ConfirmGui(answer=True)
+    glue = _prepare(tmp_path, gui, 'usbmsc', {'profile_A/key1.txt': b'STRING new\n', 'profile_B/key1.txt': KEY})
+    other = {'notes.txt': b'not a duckyPad'}
+    shutil.rmtree(tmp_path / 'device')
+    _write(tmp_path / 'device', other)
+    new_root = tmp_path / 'new_letter'
+    _write(new_root, DEVICE_TREE)
+    ejected: list[object] = []
+    glue, lookups, planned = _planned_run(glue.with_deps(eject=ejected.append), lambda info: str(new_root))
+    glue.save_click()
+    assert lookups == [{'hid_path': b'x'}]
+    assert planned == [str(new_root)]
+    assert glue.state.root_path == str(new_root)
+    assert ejected == [str(new_root)]
+    assert gui.calls == [BACKING_UP, 'sync', 'status:Ejecting...', 'reset', 'status:Done!']
+    assert _snapshot(tmp_path / 'device') == other
+
+
+def test_b175_old_path_without_the_pro_drive_cancels_before_the_plan(tmp_path: Path) -> None:
+    """B175 (fixed): the old path is still a folder, but no drive has the Pro's label; Save stops as for a gone drive."""
+    gui = ConfirmGui(answer=True)
+    glue = _prepare(tmp_path, gui, 'usbmsc', {'profile_A/key1.txt': KEY})
+    old_root = glue.state.root_path
+    glue, lookups, planned = _planned_run(glue, lambda info: None)
+    glue.save_click()
+    assert lookups == [{'hid_path': b'x'}]
+    assert planned == []
+    assert gui.calls == [f'error:{save_flow.DRIVE_TIMEOUT_TEXT}', 'status:Save cancelled']
+    assert glue.state.root_path == old_root
+    assert _snapshot(tmp_path / 'device') == DEVICE_TREE
 
 
 def test_missing_target_is_rebooted_into_msc_first(tmp_path: Path) -> None:
@@ -314,7 +382,12 @@ def test_b142_save_again_works_once_the_target_is_back(tmp_path: Path, connectio
     glue = _prepare(tmp_path, gui, connection, {'profile_A/key1.txt': b'STRING new\n', 'profile_B/key1.txt': KEY})
     target, away = tmp_path / 'device', tmp_path / 'away'
     target.rename(away)
-    glue = glue.with_deps(msc_drive=lambda info: None, apply_sync=file_sync.apply_sync)
+
+    def found(info: object) -> str | None:
+        del info
+        return str(target) if target.is_dir() else None
+
+    glue = glue.with_deps(msc_drive=found, apply_sync=file_sync.apply_sync)
     glue.save_click()
     assert gui.calls[-1] == 'status:Save cancelled'
     away.rename(target)

@@ -166,13 +166,16 @@ class SaveRun:
 def make_save_run(
     tmp_path: Path, gui: RecordingGui, state: Session, steps: SaveSteps = save_flow.DEFAULT_STEPS, **deps: Any
 ) -> SaveRun:
-    """``gui`` as every port; the sync and device calls only record; ``deps`` replaces ``SaveDeps`` fields."""
+    """``gui`` as every port; the sync and device calls only record; ``deps`` replaces ``SaveDeps`` fields.
+
+    The default ``msc_drive`` finds the Pro's drive where ``state.root_path`` points (B175: Save always looks it up).
+    """
     record = gui.record
     defaults = SaveDeps(
         backup_path=str(tmp_path / 'backups'),
         hid_dump_path=str(tmp_path / 'hid_dump'),
         temp_dir_path=str(tmp_path / 'temp_dir'),
-        msc_drive=lambda info: None,
+        msc_drive=lambda info: state.root_path,
         eject=record('eject'),
         sw_reset=record('reset'),
         linked_profiles=link_check.linked_profile_dirs,
@@ -188,6 +191,7 @@ def make_save_run(
         free_backup_path=device_backup.free_device_backup_path,
         back_up_tree=device_backup.back_up_device_tree,
         import_zip=profile_transfer.import_profile_zip,
+        prune_backups=lambda backup_path, current: (),
         file_job=run_here,
     )
     ports = SavePorts(dialogs=gui, status=gui, grid=gui, deps=replace(defaults, **deps))

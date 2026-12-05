@@ -110,11 +110,21 @@ SERVICE_LAYER = LayerContract(
 # Step L5a: the entrypoints may import every layer below, Tk (stdlib), the
 # compiler, ``certifi`` (``app_bootstrap``) and, since L5b, ``darkdetect`` (``tk_gui``); device and network libraries only
 # through the adapters. The allow list makes an import of the entry script
-# (``import duckypad_config``) a violation.
+# (``import duckypad_config``) a violation. F4 added the MCP SDK (``mcp``, ``pydantic``), which only
+# ``MCP_SERVER_LAYER`` imports (``test_only_the_mcp_server_imports_the_sdk``).
+SDK = ('mcp', 'pydantic')
 ENTRYPOINTS = LayerContract(
     'dpconfig.entrypoints',
     ('hid', 'requests', 'psutil', 'platformdirs', 'win32api', 'win32file', 'http', 'urllib', 'socket'),
-    allowed=('dpconfig.domain', 'dpconfig.adapters', 'dpconfig.service_layer', 'certifi', 'darkdetect', *COMPILER),
+    allowed=(
+        'dpconfig.domain',
+        'dpconfig.adapters',
+        'dpconfig.service_layer',
+        'certifi',
+        'darkdetect',
+        *COMPILER,
+        *SDK,
+    ),
 )
 
 # Step L6: the entry shim (changelog, version, ``main``) reaches the app only through ``tk_gui``.
@@ -147,6 +157,32 @@ TK_MODULES = tuple(
 # every entrypoint module; on top of that it imports no Tk, not even in a function, and no Tk UI module.
 COMMON_LAYER = 'dpconfig.entrypoints.common'
 COMMON = LayerContract(COMMON_LAYER, ('tkinter', 'darkdetect', TK_LAYER))
+
+# F4: the MCP server never talks to a device (owner decision 2026-12-04). It is under ``ENTRYPOINTS``; on
+# top of that it imports no Tk, no device or drive adapter, and none of the flows or wiring that reach one.
+MCP_SERVER_LAYER = 'dpconfig.entrypoints.mcp_server'
+DEVICE_MODULES = (
+    *(
+        f'dpconfig.adapters.{name}'
+        for name in (
+            'dp20_dumpsd',
+            'hid_common',
+            'hid_find',
+            'hid_op',
+            'hid_transport',
+            'posix_volume',
+            'scan_md5',
+            'sync_exec',
+            'win_volume',
+        )
+    ),
+    *(
+        f'dpconfig.service_layer.{name}'
+        for name in ('connect_flow', 'drive_wait', 'export_flow', 'file_sync', 'fw_gate', 'save_flow')
+    ),
+    'dpconfig.entrypoints.common.device_wiring',
+)
+MCP_SERVER = LayerContract(MCP_SERVER_LAYER, ('tkinter', 'darkdetect', TK_LAYER, *DEVICE_MODULES))
 
 
 def _is_under(name: str, prefix: str) -> bool:
@@ -256,7 +292,7 @@ def test_package_init_files_are_empty() -> None:
     inits = {
         module_name(path): path.read_text(encoding='utf-8') for path in app_modules() if path.name == '__init__.py'
     }
-    assert {PACKAGE, TK_LAYER, COMMON_LAYER} <= set(inits)
+    assert {PACKAGE, TK_LAYER, COMMON_LAYER, MCP_SERVER_LAYER} <= set(inits)
     assert [module for module, text in inits.items() if text.strip()] == []
 
 
@@ -290,6 +326,31 @@ def test_common_modules_import_no_tk_and_no_tk_ui() -> None:
     files = _app_files(SRC, app_modules())
     assert f'{COMMON_LAYER}.web_links' in {module for module, _ in files}
     assert violations(COMMON, files) == []
+
+
+def test_mcp_server_imports_no_tk_and_no_device_module() -> None:
+    files = _app_files(SRC, app_modules())
+    assert f'{MCP_SERVER_LAYER}.tree_tools' in {module for module, _ in files}
+    assert violations(MCP_SERVER, files) == []
+
+
+def test_mcp_server_contract_flags_a_device_module(tmp_path: Path) -> None:
+    source = 'from dpconfig.adapters import profile_store\ndef f() -> None:\n    from dpconfig.adapters import hid_op\n'
+    path = _write(tmp_path, 'dpconfig/entrypoints/mcp_server/some_tool.py', source)
+    assert [(v.line, v.imported) for v in violations(MCP_SERVER, _app_files(tmp_path, [path]))] == [
+        (3, 'dpconfig.adapters.hid_op')
+    ]
+
+
+def test_only_the_mcp_server_imports_the_sdk() -> None:
+    users = {
+        module
+        for module, path in _app_files(SRC, app_modules())
+        if any(
+            _is_under(name, sdk) for _, name in imported_names(path.read_text(encoding='utf-8'), module) for sdk in SDK
+        )
+    }
+    assert users == {f'{MCP_SERVER_LAYER}.mcp_app'}
 
 
 def test_common_contract_flags_lazy_tkinter_and_the_tk_package(tmp_path: Path) -> None:

@@ -22,6 +22,7 @@ __all__ = [
     'ProfileSettings',
     'Rgb',
     'format_color_line',
+    'format_config',
     'format_key_lines',
     'format_profile_info',
     'format_profile_lines',
@@ -301,6 +302,13 @@ def format_profile_lines(settings: ProfileSettings) -> str:
 def format_color_line(number: int, color: Sequence[int]) -> str:
     """The ``SWCOLOR_<number>`` line of a key."""
     return f'SWCOLOR_{number} {_fmt_rgb(color)}\n'
+
+
+def format_config(settings: ProfileSettings, keys: Sequence[KeyConfig]) -> str:
+    """A whole ``config.txt``: each key's name and option lines, the profile lines, then each key's colour line."""
+    out = ''.join(format_key_lines(key) for key in keys)
+    out += format_profile_lines(settings)
+    return out + ''.join(format_color_line(key.number, key.color) for key in keys if key.color is not None)
 
 
 def _parse_profile_order_line(line: str) -> tuple[int, str] | None:

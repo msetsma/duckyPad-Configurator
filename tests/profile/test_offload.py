@@ -47,6 +47,7 @@ SAVE_JOBS = {
     'sw_reset',
     'refresh_hid_mirror',
     'import_zip',
+    'prune_backups',
     'file_job',
 }
 
@@ -115,6 +116,7 @@ SAVE_CALLS: dict[str, tuple[object, ...]] = {
     'sw_reset': ('info',),
     'refresh_hid_mirror': ('mirror', 'backup', frozenset({'kept'})),
     'import_zip': ('profile.zip', 'temp'),
+    'prune_backups': ('backups', ('backups/new', 'root')),
 }
 
 
@@ -398,6 +400,7 @@ def test_save_warns_about_the_workers_eject_timeout(tmp_path: Path) -> None:
     gui = YesGui()
     run = _local_save(tmp_path, gui, eject=eject)
     run.state.device.connection_type = run.state.device.usbmsc
+    run.state.device.info_dict = {'hid_path': b'x'}  # B175: Save looks the drive up by its label
     run.save_click()
     assert gui.calls[-2:] == ['status:Saved, but not ejected', 'warning']
     assert 'reset' not in gui.calls

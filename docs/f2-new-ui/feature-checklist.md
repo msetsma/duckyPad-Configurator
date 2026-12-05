@@ -178,7 +178,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | B20 | Protected files a stopped Save wrote over are not protected on the next Save of the same load (B148) | `load_notice.SkippedOnLoad.sync_started`, `load_notice.SkippedOnLoad.written_over` | 4.8 | both |
 | B21 | "Backups" button: info "All your backups are here! Copy back to SD card to restore", then opens the backup folder | `tk_gui.backup_button_click`, `backup_folder.open_backup_folder` | 4.7 | both |
 | B22 | Restore: open a backup folder as a local folder (Save then writes into that folder) | `connect_flow.select_root_folder` | 4.8 | local folder |
-| B23 | Backups are never pruned; each Save adds up to two trees | none (no pruning code) | 4.7 | both |
+| B23 | After a finished Save, delete old backups: keep the newest `DUCKYPAD_BACKUP_KEEP` (default 20) by name and by folder time, the newest 5 of each pad type and the backups in use (the new one, an opened backup), each with its device copies; a failure is only logged (F10). (new) A UI control for the kept count | `save_flow.prune_backups`, `backup_retention.plan_prune`, `backup_retention.prune_backups`, `app_config.parse_backup_keep` | 4.8 | both |
 | B24 | (new) Ctrl+S or Cmd+S runs Save (D10) | none yet | 4.10 | both |
 | B25 | Any other error during the sync (not a device, mirror or delete error) shows an info box titled "save_click" with the save-failed text; the status line is not changed | `save_flow.save_click`, `save_errors.save_failed_text` | 4.8 | both |
 

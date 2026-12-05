@@ -19,7 +19,7 @@ Files whose content is unknown since a Save to a 2020 stopped are placeholders
 in the mirror (``stopped_save``) and are left out (B148); the copy that the stopped Save made has the old ones.
 
 A failed copy raises ``DeviceBackupError``; Save shows it and stops before any
-device write. Backups are never pruned.
+device write. Old copies are deleted with their model backup after a finished Save (``backup_retention``).
 """
 
 import os

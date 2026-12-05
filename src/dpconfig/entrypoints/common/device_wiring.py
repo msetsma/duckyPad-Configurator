@@ -14,7 +14,16 @@ from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
 
-from dpconfig.adapters import device_backup, dp20_dumpsd, hid_find, hid_op, link_check, profile_store, profile_transfer
+from dpconfig.adapters import (
+    backup_retention,
+    device_backup,
+    dp20_dumpsd,
+    hid_find,
+    hid_op,
+    link_check,
+    profile_store,
+    profile_transfer,
+)
 from dpconfig.adapters.hid_common import duckypad_sync_rtc
 from dpconfig.adapters.progress_report import ProgressCallback
 from dpconfig.adapters.shared import (
@@ -76,8 +85,11 @@ def connect_deps(ui: ConnectUi) -> ConnectDeps:
     )
 
 
-def save_deps(ui: SaveUi) -> SaveDeps:
-    """Save's, import's and export's folders, device layer, sync and storage, with the UI's own calls."""
+def save_deps(ui: SaveUi, config: AppConfig) -> SaveDeps:
+    """Save's, import's and export's folders, device layer, sync and storage, with the UI's own calls.
+
+    ``config.backup_keep`` is how many model backups Save keeps (F10).
+    """
     return SaveDeps(
         backup_path=backup_path,
         hid_dump_path=hid_dump_path,
@@ -98,6 +110,7 @@ def save_deps(ui: SaveUi) -> SaveDeps:
         free_backup_path=device_backup.free_device_backup_path,
         back_up_tree=device_backup.back_up_device_tree,
         import_zip=profile_transfer.import_profile_zip,
+        prune_backups=partial(backup_retention.prune_backups, keep=config.backup_keep),
         file_job=run_here,
     )
 
