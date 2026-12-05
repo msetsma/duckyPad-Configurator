@@ -1,6 +1,6 @@
 # F2 feature checklist (phase 0, step 1)
 
-This file lists every user-visible feature of today's Tk UI. It does not say where a feature is on the screen. The new layout ([00-mockups.md](00-mockups.md)) must give every row a place, and phase 4 ([04-new-ui-slices.md](04-new-ui-slices.md)) ticks each row when its slice is done.
+This file lists every user-visible feature of today's Tk UI. It does not say where a feature is on the screen. The new layout ([00-mockups.md](00-mockups.md)) must give every row a place, and phase 4 ([04-new-ui-slices.md](04-new-ui-slices.md)) ticks each row when its slice is done: the Slice cell then reads `4.N done`, or `4.N part` with the rest named in the row.
 
 Sources: [user-flows.md](../user-flows.md), [data-model.md](../data-model.md), the Tk modules under `dpconfig/entrypoints/tk`, the flows in `dpconfig/service_layer`, and [research.md](research.md) §3.
 
@@ -201,13 +201,13 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 
 | # | Feature | Where the rule lives | Slice | Applies to |
 |---|---|---|---|---|
-| A1 | Window title "duckyPad Configurator v<version>" | `ui_app.build_app` (`WINDOW_TITLE_PREFIX`) | 4.1 | both |
-| A2 | Light or dark theme, detected once at start (B41) | `ui_theme.Theme.detect`, `tk_gui.is_window_dark` | 4.1 | both |
-| A3 | (new) Theme choice: system, light, dark | none yet | 4.1 | both |
+| A1 | Window title "duckyPad Configurator v<version>" | `ui_app.build_app` (`WINDOW_TITLE_PREFIX`) | 4.1 done | both |
+| A2 | Light or dark theme, detected once at start (B41) | `ui_theme.Theme.detect`, `tk_gui.is_window_dark` | 4.1 done (follows the OS theme while running, with A3) | both |
+| A3 | (new) Theme choice: system, light, dark | `app/src/theme.ts` (`useTheme`) | 4.1 done | both |
 | A4 | UI scale from `DUCKYPAD_UI_SCALE`; fonts follow it (B52) | `app_config.AppConfig.from_env`, `ui_theme.scale_font_size` | 4.10 | both |
 | A5 | Fixed window size today; (new) window size memory | `ui_app.build_app` | 4.10 | both |
-| A6 | Status line: "<---- Press to connect" at start, then load, progress and result texts | `ui_app.NOT_CONNECTED_STATUS`, `ui_ports.StatusLine`, `tk_gui.show_device_progress` | 4.1 | both |
-| A7 | One operation at a time: during Connect, Save, Import or Export all input is locked and the window repaints (B11) | `operation.run_exclusive`, `ui_input_lock.input_locked`, `offload` | 4.1 | both |
+| A6 | Status line: "<---- Press to connect" at start, then load, progress and result texts | `ui_app.NOT_CONNECTED_STATUS`, `ui_ports.StatusLine`, `tk_gui.show_device_progress` | 4.1 part (start, connection and operation texts; load and progress texts need phase 3 PR 3) | both |
+| A7 | One operation at a time: during Connect, Save, Import or Export all input is locked and the window repaints (B11) | `operation.run_exclusive`, `ui_input_lock.input_locked`, `offload` | 4.1 done (overlay and inert frame from `state.operation`; the gate is the core's) | both |
 | A8 | Editing controls are off until a tree loads; Connect, Backups and the links are always on | `ui_key_grid.TkSession.enable_controls`, `ui_key_grid.TkSession.disable_controls`, `ui_key_grid.TkSession.disable_transfer`, `key_grid_flow.reset_ui`, `tk_gui.enable_buttons` | 4.2 | both |
 | A9 | Resource link "User Manual" | `web_links.open_duckypad_user_manual_url` | 4.7 | both |
 | A10 | Resource link "Profile Autoswitcher" | `web_links.open_profile_autoswitcher_url` | 4.7 | both |
@@ -216,8 +216,8 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | A13 | Resource link "Accessories & Upgrades" | `web_links.open_tindie_store` | 4.7 | both |
 | A14 | Linux as root: no browser opens; an info box and the URL on the console instead | `web_links.open_url_safe`, `ui_dialogs.show_root_notice` | 4.7 | both (Linux) |
 | A15 | App data folders made at start (`profile_backups`, `hid_dump`, `dpds_libs`); welcome lines on the console | `tk_gui.prepare_app_data`, `startup_checks.load_stdlib` | 4.1 | both |
-| A16 | Console log: tracebacks and warnings | `console_log.console` | 4.1 | both |
-| A17 | (new) Error display for core errors | none yet | 4.1 | both |
+| A16 | Console log: tracebacks and warnings | `console_log.console` | 4.1 done (the shell appends the core's stderr to `core.log`) | both |
+| A17 | (new) Error display for core errors | `app/src/core/client.ts` (`CoreClient`), `app/src/App.tsx` (`ErrorList`) | 4.1 done | both |
 | A18 | (new) Keyboard shortcuts for the main actions (D10) | none yet | 4.10 | both |
 | A19 | Open a folder in the OS file browser (Explorer, `open` on macOS, `xdg-open` on Linux): the backups folder, the fetched stdlib, the exported zips | `shared.open_directory_in_file_browser`, `backup_folder.open_backup_folder` | 4.7 | both |
 
