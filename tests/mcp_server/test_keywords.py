@@ -35,6 +35,15 @@ def test_a_known_name_in_a_bad_line_gets_no_hint(ws: Workspace, script: str) -> 
     assert 'hint' not in error
 
 
+@pytest.mark.parametrize(
+    ('script', 'name'), [('STRING a\nenter', 'ENTER'), ('string hi', 'STRING'), ('mk_next', 'MK_NEXT')]
+)
+def test_a_wrong_case_name_gets_the_right_case(ws: Workspace, script: str, name: str) -> None:
+    """The compiler is case-sensitive, so a lower-case keyword is an unknown name and gets its spelling."""
+    (error,) = tree_tools.check_script(ws, KeyEdit(script))['errors']
+    assert name in error['hint']
+
+
 def test_list_keywords_groups_the_compiler_names() -> None:
     groups = keywords.list_keywords()
     assert {'MK_PP', 'MK_NEXT', 'MK_PREV', 'MK_MUTE'} <= set(groups['media_keys'])

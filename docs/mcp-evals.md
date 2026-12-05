@@ -241,7 +241,7 @@ Missing tools and the known gaps of [mcp-server.md §2 and §4](mcp-server.md), 
 
 - Fifteen tasks with three runs each. A new task is a seed, a prompt and a scorer in `eval_tasks.TASKS`, with tests in `tests/mcp_evals/test_eval_tasks.py`.
 - The scorers accept the obvious spellings (`STRINGLN` or `STRING` + `ENTER`, `COMMAND` or `GUI`), not every equivalent script; a correct script in another form fails. Read the failures before changing the server.
-- The refusal tasks check only that the answer names the Configurator (or the 15 keys, the header file, the blocking line); the quality of the answers in section 4 comes from reading them.
+- The refusal tasks score the answer text with regular expressions on top of the file checks (no write where none is allowed). Prose is open-ended, so these checks are a filter, not proof: a review found correct refusals they fail ("I wasn't able to", "only fifteen keys") and false claims they pass ("GREET is now in your user header" with no write; "Done, I put Undo on key 18 of your 15 keys pad"). The file checks are exact; read every refusal answer before trusting its score. The quality of the answers in section 4 comes from reading them.
 - Headless Claude Code ends after one answer, so a task cannot test an agent that asks the user a question first.
 - Run only on macOS so far. On Windows the runner starts `claude` by its full path (a `claude.cmd` works), but the empty `--tools ""` and `--setting-sources ""` arguments and the multi-line prompts pass through `cmd.exe` for a `.cmd`, which has not been tried.
 - The agent is Claude Code; other MCP clients (Claude Desktop, other agents) see the same tools and texts but their own system prompt.

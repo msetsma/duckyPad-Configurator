@@ -45,8 +45,10 @@ _UNKNOWN_SYMBOL = re.compile(r'Unknown symbol "([^"]+)"')
 def hint(message: str, script: str, line: int) -> str | None:
     """For an unknown name: the compiler's names that look like it, and where to find the rest.
 
-    None when there is no name to look up, or when the word (upper case, without a leading ``$``) is a name the
-    compiler knows: then the syntax around it is wrong, and a list of names does not help.
+    None when there is no name to look up, or when the word (without a leading ``$``) is, in that exact case, a
+    name the compiler knows: then the syntax around it is wrong, and a list of names does not help. The compiler
+    is case-sensitive, so ``enter`` still gets ``ENTER``. USE_UH and USE_STDLIB still get the pointer: the
+    compiler rejects them when the tree has nothing to import.
     """
     found = _UNKNOWN_SYMBOL.search(message)
     if found is not None:
@@ -56,7 +58,7 @@ def hint(message: str, script: str, line: int) -> str | None:
     else:
         return None
     names = [n for group in keyword_groups().values() for n in group]
-    if word.upper().removeprefix('$') in names:
+    if word.removeprefix('$') in set(names) - set(DIRECTIVES):
         return None
     close = difflib.get_close_matches(word.upper(), names, n=5, cutoff=0.6)
     lead = f'Names the compiler knows that look like {word!r}: {", ".join(close)}. ' if close else ''
