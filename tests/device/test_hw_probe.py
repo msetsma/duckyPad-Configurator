@@ -72,3 +72,17 @@ def test_probe_counts_valid_replies_and_names_failures(fake_device: type[_FakeDe
 def test_non_duckypad_reply_is_not_valid() -> None:
     assert info_probe.check_reply(GOOD_REPLY) is None
     assert info_probe.check_reply([5, 0, 0, 3, 10, 0, 99, 0, 0, 0, 0]) is not None
+
+
+def test_log_option_appends_the_output_to_the_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(hid, 'enumerate', lambda vid: [])
+    monkeypatch.setattr(hid_common, 'get_duckypad_path', list)
+    log = tmp_path / 'probe.log'
+    log.write_text('earlier run\n', encoding='utf-8')
+    assert info_probe.main(['--log', str(log)]) == 2
+    printed = capsys.readouterr().out
+    assert printed.startswith('No duckyPad found')
+    assert log.read_text(encoding='utf-8') == 'earlier run\n' + printed
+    assert info_probe._log_files == []
