@@ -2,7 +2,7 @@
 
 Implementation plan for feature F2 ([roadmap.md](../roadmap.md)). It was agreed with the owner on 2026-12-03. The research behind it is summarised in [research.md](research.md).
 
-**Status:** phase 2 is done (PRs #107 to #110, merged). Phase 0 is done: layout B is picked, and the owner decided the edge cases on 2026-12-04 ([edge-cases.md](edge-cases.md) §6). Next: phase 1 (spike). B175 is fixed in the core (2026-12-04).
+**Status:** phase 2 is done (PRs #107 to #110, merged). Phase 0 is done: layout B is picked, and the owner decided the edge cases on 2026-12-04 ([edge-cases.md](edge-cases.md) §6). Phase 1 is done (D13): Tauri is confirmed, six checks stay as todo tests T1 to T6 ([01-spike-windows.md](01-spike-windows.md), "Todo tests"). Next: phase 3. B175 is fixed in the core (2026-12-04).
 
 ## 1. Decisions (owner, 2026-12-03)
 
@@ -20,6 +20,7 @@ Implementation plan for feature F2 ([roadmap.md](../roadmap.md)). It was agreed 
 | D10 | (Q2, answered 2026-12-03.) The new layout is keyboard-friendly: arrow keys move through the key grid, Enter opens the selected key, shortcuts cover the main actions (for example Ctrl+S or Cmd+S for Save), and keys can be moved or swapped without a mouse. Screen-reader support and contrast checks are not goals of F2. |
 | D11 | (2026-12-04.) Releases come from a tag-driven GitHub Actions pipeline on the fork, The new app is numbered `5.0.0-alpha.N`, then `5.0.0-beta.N` when others try it, then `5.0.0`; the Tk app with the fork's fixes releases as `4.1.x` until then. The pipeline exists now for the Tk app ([build-and-release.md](../build-and-release.md) §8). The new app updates itself in the app (Tauri updater: download, replace, relaunch) after asking about unsaved edits; this answers Q3. Details: [06-release-and-tk-retirement.md](06-release-and-tk-retirement.md) §6.1. |
 | D12 | (2026-12-04.) Tk support ends with the first release of the new UI: from then on the Tk UI gets no new features, fixes or releases, and the release workflow stops building it. The last Tk release stays on the releases page. Until then Tk keeps working (rule 7). |
+| D13 | (2026-12-04.) Phase 1 is done and Tauri is confirmed. The S1 cold start, S1 on a PC without Python, Node and Rust, S9 (devices) and the Windows edge-case checks WN-6, WN-9 and WN-12 were not run; they stay as todo tests T1 to T6 in [01-spike-windows.md](01-spike-windows.md) and do not block phase 3. |
 
 ## 2. Target shape
 
@@ -45,14 +46,14 @@ Rules that every phase keeps:
 6. **Compiler output does not change.** The goldens under `tests/fixtures/` stay untouched.
 7. **Tk keeps working** until the switch in phase 6.
 
-Proposed UI libraries (to confirm in phase 1): React 19, Vite, Tailwind with shadcn/ui, CodeMirror 6 for the script editor, pointer-event drag (no HTML5 drag and drop, which is broken in WebKitGTK), TypeScript types generated from Pydantic models.
+UI libraries: React 19, Vite, CodeMirror 6 for the script editor and pointer-event drag (no HTML5 drag and drop, which is broken in WebKitGTK) are confirmed by phase 1. Still proposed: Tailwind with shadcn/ui (phase 1 used plain CSS) and TypeScript types generated from Pydantic models.
 
 ## 3. Phases
 
 | Phase | File | Result | Depends on |
 |---|---|---|---|
 | 0 | [00-mockups.md](00-mockups.md) | The owner picks one new layout | none |
-| 1 | [01-spike-windows.md](01-spike-windows.md) | Throwaway proof on Windows; Tauri confirmed or replaced by Electron | none |
+| 1 | [01-spike-windows.md](01-spike-windows.md) | Throwaway proof on Windows; Tauri confirmed or replaced by Electron | none (done: Tauri confirmed, todo tests T1 to T6) |
 | 2 | [02-shared-refactor.md](02-shared-refactor.md) | Toolkit-neutral code is out of `entrypoints/tk` | none (done) |
 | 3 | [03-core-process.md](03-core-process.md) | The core runs as a process with a typed message contract | 1, 2 |
 | 4 | [04-new-ui-slices.md](04-new-ui-slices.md) | The new UI, built in slices beside Tk | 0, 3 |
