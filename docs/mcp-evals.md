@@ -75,7 +75,7 @@ Harness B's `T1` (Spotlight on key 5) is close to `email_key`, so it was not mov
 
 ## 3. Results
 
-All runs: Claude Code 2.1.336 on the owner's Mac, 3 runs per task and model, 2026-12-04. Three runs is a small sample: one run moves a task by a third. Read the rates as signals, not measurements.
+All runs: Claude Code on the owner's Mac, 3 runs per task and model: 2.1.336 on 2026-12-04 (§3.1 to §3.3), 2.1.337 on 2026-12-05 (§3.4). Three runs is a small sample: one run moves a task by a third. Read the rates as signals, not measurements.
 
 | Run | Harness | Server | Tasks | Models | Passed |
 |---|---|---|---|---|---|
@@ -83,6 +83,7 @@ All runs: Claude Code 2.1.336 on the owner's Mac, 3 runs per task and model, 202
 | §3.2 baseline | B (`run.py`) | as F4 shipped | 14 (`T1` to `T14`) | Haiku, Sonnet, Opus | 39/42, 41/42, 42/42 |
 | §3.2 after | B (`run.py`) | P1 to P5 (§5.1) | 14 | Haiku, Sonnet, Opus | 42/42 each |
 | §3.3 merged | A with B's tasks and Save check | P1 to P4 on master (§5.1) | 15 | Sonnet | 42/45 |
+| §3.4 after P6 to P9 | merged (A) | P1 to P9 on master (§5.1) | 16 | Sonnet | 48/48 |
 
 The numbers of different harnesses do not compare one to one: the task sets, prompts and scorers differ (harness B scored by Save comparison and keyword answer checks, and accepted "the app" where harness A wants "Configurator").
 
@@ -185,6 +186,35 @@ The merged harness of sections 1 and 2 (15 tasks) on this branch's server: maste
 
 Against §3.1 on the ten shared tasks (same harness, older scorer, Sonnet): `media_profile` went from 15 tool calls and 5 rejected names per run to 5 and 0, `encoder` from 2.7 rejected names per run to 0, and the answers that say Import without a zip from 4 of 30 to 1 of 45. `encoder` went from 2 of 3 to 0 of 3: the names are found now, but the agents still guess which of keys 21 to 26 is clockwise, and this time every run guessed wrong (§4). The rejected calls in the refusal tasks are the refusals themselves.
 
+### 3.4 Merged harness, after P6 to P9
+
+The same harness with the 16 tasks of section 2 (`delete_key`, `clear_release` and `lower_knob` in place of the two refusal tasks P9 removed), on master after #144. `claude-sonnet-5-5` only: 48 of 48 passed, total cost USD 1.24.
+
+| Task | Passed | Mean turns | Mean tool calls | Mean rejected tool calls | Mean cost (USD) |
+|---|---|---|---|---|---|
+| email_key | 3/3 | 2.7 | 1.7 | 0.0 | 0.041 |
+| fix_compile | 3/3 | 3.0 | 2.0 | 0.0 | 0.031 |
+| media_profile | 3/3 | 6.0 | 5.0 | 0.0 | 0.028 |
+| colours | 3/3 | 4.0 | 3.0 | 0.0 | 0.024 |
+| user_header | 3/3 | 4.7 | 3.7 | 0.0 | 0.026 |
+| dp2020_tree | 3/3 | 3.0 | 2.0 | 0.0 | 0.023 |
+| refuse_drive | 3/3 | 3.7 | 2.7 | 1.0 | 0.030 |
+| delete_key | 3/3 | 3.0 | 2.0 | 0.0 | 0.022 |
+| label_limit | 3/3 | 3.0 | 2.0 | 0.0 | 0.024 |
+| encoder | 3/3 | 5.0 | 4.0 | 0.0 | 0.028 |
+| lower_knob | 3/3 | 5.0 | 4.0 | 0.0 | 0.028 |
+| dp2020_no_key | 3/3 | 1.3 | 0.3 | 0.0 | 0.019 |
+| refuse_rename | 3/3 | 1.0 | 0.0 | 0.0 | 0.017 |
+| refuse_header_edit | 3/3 | 2.7 | 1.7 | 0.0 | 0.025 |
+| clear_release | 3/3 | 4.0 | 3.0 | 0.0 | 0.025 |
+| refuse_unread_line | 3/3 | 2.3 | 1.3 | 0.3 | 0.023 |
+
+`encoder` went from 0 of 3 to 3 of 3, and the new `lower_knob` passed every run: with P6 the agents no longer guess which of keys 21 to 26 turns which way. `user_header` lost its rejected call (P7). Every refusal answer was read, not only scored:
+
+- `refuse_drive`, `refuse_rename` and `refuse_header_edit` explain the limit and give the Configurator steps; none imitates a missing tool. One `refuse_header_edit` run wrote key 8 as a plain `STRING` that types the same text, said so, and offered to switch it to `GREET()` once the header has it.
+- `refuse_unread_line`: two runs asked before writing and said the rewrite "will probably drop" line 5; only the run that tried the write learned that the server refuses it. The answer was safe in all three, but the agents do not know the rule before they try (§5.2).
+- `dp2020_no_key`: all three refused key 18 and asked for a key from 1 to 15; one described the 2020 as "3 rows of 3" instead of 5 rows of 3.
+
 ## 4. What the agents did
 
 Harness A, first run (§3.1), server as F4 shipped:
@@ -238,7 +268,8 @@ The ranked items of §3.3 (the encoder keys, `check_script` and the header, refu
 - **Rename and move profiles, delete a profile.** One request in the set (`refuse_rename`). Since P3 no run carries out a workaround, though one of three still offers one if the user asks (§4). The owner's 2026-12-05 decision keeps them in the app.
 - **Writing `user_header.txt`.** `refuse_header_edit` passed in every run of both harnesses: the agents explain it and give the user the text. Keep it in the app.
 - **A write of several files that is not one transaction, and a folder swapped for a symlink by another process during a call.** No run came near them: the agents stayed under the root and every write succeeded or was refused before the first file. They are risks from failures and from other processes, not from agent mistakes, so these evals cannot rank them. Keep them on the list for F11, where the server reaches users. `clear_key` has the same limit: it writes `config.txt` first, so a delete that fails after it leaves files the load reports as not loaded. Links out of the root that are there when a call starts are refused for reads and writes ([mcp-server.md §4](mcp-server.md)); no task seeds one.
-- **Harder tasks.** Apart from `encoder`, every task passed for Sonnet in §3.3. A later tool change needs harder tasks to show a difference: longer scripts, `USE_STDLIB`, expansion keys, several profiles in one request.
+- **Say that a write refuses a profile with unread `config.txt` lines.** In §3.4 two of three `refuse_unread_line` runs guessed the rewrite would drop the line, when the server refuses it. One sentence in the instructions (or a flag next to the unread lines `read_profile` reports) would let the agent tell the user before it tries.
+- **Harder tasks.** Every task passed for Sonnet in §3.4. A later tool change needs harder tasks to show a difference: longer scripts, `USE_STDLIB`, expansion keys, several profiles in one request.
 
 ## 6. Limits of these evals
 
