@@ -24,11 +24,10 @@ Writes follow Save's rules and never delete a file:
 Reads and writes stay under the root also through symlinks (owner request 2026-12-04):
 
 - Every tree folder and every file the server opens is resolved to its real path and must be inside the
-  resolved root (``_inside_root``); a link whose target is inside the root is followed, as on the write side.
+  root (``_inside_root``); a link whose target is inside the root is followed, as on the write side.
 - ``profile_store.load_tree`` opens whatever the tree names, links included, and the GUI relies on that, so
-  the server looks first (``_escaping_links``, the entries the load touches). ``list_profiles`` and
-  ``read_profile`` then load a copy of the tree without the escaping links and report them
-  (``escaping_links``); the write tools refuse a tree that has one.
+  the server looks first (``_escaping_links``, the entries the load touches) and every tool that loads a tree
+  refuses one that holds a link out of the root, naming each link.
 
 Every refusal raises ``RefusedError`` with the text the agent reads.
 """
@@ -61,7 +60,6 @@ from dpconfig.domain.profile_codec import Rgb, format_config, parse_config, pars
 from dpconfig.domain.profile_limit import max_profile_count
 from dpconfig.domain.profile_names import is_name_taken, name_key
 from dpconfig.domain.script_text import is_blank_script
-from dpconfig.entrypoints.mcp_server.tree_copy import without_links
 from dpconfig.service_layer import compile_service
 from dpconfig.service_layer.app_config import ENV_MSC_MOUNTPOINT
 from dpconfig.service_layer.ui_text import rgb_to_hex
@@ -156,17 +154,34 @@ class ProfileEdit:
 # --- paths and the write guards ---
 
 
-def _inside_root(ws: Workspace, path: Path, given: str, hint: str | None = None) -> Path:
-    """``path`` with every symlink followed; refused when that leads out of the root.
+def _under_root(ws: Workspace, real: Path) -> Path | None:
+    """The path of ``real`` below the root, or None when it is not inside.
 
-    The test is on the real paths and exact: lower-casing them, as ``_path_text`` does for the mount-point
-    match, would let ``/data/Root`` pass for ``/data/root`` on a case-sensitive file system.
+    The test is on identity (``samefile`` of ``real`` and each of its parents with the root), so a root
+    given in other letter case than the folder has, or through a firmlink (``/System/Volumes/Data``), still
+    holds the paths that lead into it. It does not lower-case the paths, as ``_path_text`` does for the
+    mount-point match: that would let ``/data/Root`` pass for ``/data/root`` on a case-sensitive file system.
     """
+    root = ws.root.resolve()
+    if real.is_relative_to(root):
+        return real.relative_to(root)
+    return next((real.relative_to(p) for p in (real, *real.parents) if _same_folder(root, p)), None)
+
+
+def _same_folder(first: Path, second: Path) -> bool:
+    try:
+        return first.samefile(second)
+    except OSError:  # a path that is not there is not the root
+        return False
+
+
+def _inside_root(ws: Workspace, path: Path, given: str, hint: str | None = None) -> Path:
+    """``path`` with every symlink followed; refused when that leads out of the root."""
     try:
         real = path.resolve()
     except OSError as e:
         raise RefusedError(f'{given!r} cannot be resolved ({e}).') from e
-    if not real.is_relative_to(ws.root.resolve()):
+    if _under_root(ws, real) is None:
         raise RefusedError(
             f'{given!r} is outside the root folder {ws.root}. '
             + (hint or 'Give a folder under it, or "." for the root.')
@@ -203,10 +218,14 @@ def _escaping_links(ws: Workspace, tree: Path) -> list[Path]:
 
     These are the entries ``profile_store.load_tree`` and ``load_report.scan_load`` touch: the tree's own
     entries and the entries of each profile folder. A folder that links out is not looked into; a folder
-    that cannot be listed is left to the load, which meets the same error.
+    that cannot be listed is left to the load, which meets the same error and says so.
     """
     found: list[Path] = []
-    for entry in sorted(tree.iterdir()):
+    try:
+        entries = sorted(tree.iterdir())
+    except OSError:
+        return found
+    for entry in entries:
         if _escapes(ws, entry):
             found.append(entry)
         elif entry.is_dir() and entry.name.lower().startswith('profile'):
@@ -217,17 +236,17 @@ def _escaping_links(ws: Workspace, tree: Path) -> list[Path]:
     return found
 
 
-def _links_text(ws: Workspace, tree: Path, links: list[Path]) -> list[str]:
-    return [f'{link.relative_to(tree).as_posix()} (a symlink to {link.resolve()}, outside the root)' for link in links]
+def _link_text(ws: Workspace, link: Path) -> str:
+    return f'{_relative(ws, link)} (a symlink to {link.resolve()})'
 
 
 def _refuse_escaping_links(ws: Workspace, tree: Path) -> None:
     links = _escaping_links(ws, tree)
     if links:
         raise RefusedError(
-            f'{tree} has symlinks that lead outside the root folder {ws.root}: {"; ".join(_links_text(ws, tree, links))}. '
-            'This server reads and writes only inside the root, so it does not touch this tree. '
-            'Remove the links, or point them at files inside the root (list_profiles still lists the rest).'
+            f'The profile tree {tree} has symlinks that lead outside the root folder {ws.root}, so this server '
+            f'does not read or write it: {"; ".join(_link_text(ws, link) for link in links)}. '
+            'Ask the user to remove these links, or to point them at files inside the root.'
         )
 
 
@@ -318,16 +337,8 @@ def _load(path: Path, model: Model) -> LoadedTree:
         raise RefusedError(f'The profile tree {path} cannot be read: {e}') from e
 
 
-def _load_for_read(ws: Workspace, path: Path, model: Model) -> tuple[LoadedTree, list[str]]:
-    """The loaded tree and the links it left out; the load never opens a file that links out of the root."""
-    links = _escaping_links(ws, path)
-    if not links:
-        return _load(path, model), []
-    with without_links(path, links) as clean:
-        return _load(clean, model), _links_text(ws, path, links)
-
-
-def _load_for_write(ws: Workspace, path: Path, model: Model) -> LoadedTree:
+def _load_checked(ws: Workspace, path: Path, model: Model) -> LoadedTree:
+    """``_load`` of a tree that has no link out of the root; one that has is refused, naming the links."""
     _refuse_escaping_links(ws, path)
     return _load(path, model)
 
@@ -513,7 +524,7 @@ def check_script(ws: Workspace, edit: KeyEdit, tree: str | None = None, model: M
     return {'ok': not errors, 'errors': errors, **(_sizes(this_key) if not errors else {})}
 
 
-def _report_lines(loaded: LoadedTree, escaping_links: list[str], folder: str | None = None) -> dict[str, list[str]]:
+def _report_lines(loaded: LoadedTree, folder: str | None = None) -> dict[str, list[str]]:
     def wanted(path: str) -> bool:
         return folder is None or path == folder or path.startswith(f'{folder}/')
 
@@ -524,16 +535,13 @@ def _report_lines(loaded: LoadedTree, escaping_links: list[str], folder: str | N
             for line in loaded.report.lost_lines
             if wanted(line.file)
         ],
-        'escaping_links': [
-            t for t in escaping_links if folder is None or t.startswith((f'{folder}/', f'{folder} (a '))
-        ],
     }
 
 
 def list_profiles(ws: Workspace, target: Target) -> dict[str, Any]:
     """The profiles of a tree in order, its user header, and what the load left out."""
     path = _existing_tree(ws, target.tree)
-    loaded, escaping_links = _load_for_read(ws, path, target.model)
+    loaded = _load_checked(ws, path, target.model)
     device_type = MODELS[target.model]
     profiles = [
         {
@@ -550,7 +558,7 @@ def list_profiles(ws: Workspace, target: Target) -> dict[str, Any]:
         'max_profiles': max_profile_count(device_type),
         'profiles': profiles,
         'user_header': '\n'.join(loaded.user_header),
-        **_report_lines(loaded, escaping_links),
+        **_report_lines(loaded),
     }
 
 
@@ -570,7 +578,7 @@ def _key_record(this_key: dp_key, slot: int, device_type: int) -> dict[str, Any]
 
 def read_profile(ws: Workspace, profile: str, target: Target) -> dict[str, Any]:
     """One profile: its settings and every key with its scripts."""
-    loaded, escaping_links = _load_for_read(ws, _existing_tree(ws, target.tree), target.model)
+    loaded = _load_checked(ws, _existing_tree(ws, target.tree), target.model)
     this_profile = _find_profile(loaded, profile)
     device_type = MODELS[target.model]
     return {
@@ -583,12 +591,13 @@ def read_profile(ws: Workspace, profile: str, target: Target) -> dict[str, Any]:
         'upper_encoder_halfstep': this_profile.is_upper_re_halfstep,
         'lower_encoder_halfstep': this_profile.is_lower_re_halfstep,
         'keys': [_key_record(k, slot, device_type) for slot, k in enumerate(this_profile.keylist) if k is not None],
-        **_report_lines(loaded, escaping_links, _folder(this_profile).name),
+        **_report_lines(loaded, _folder(this_profile).name),
     }
 
 
 def _relative(ws: Workspace, path: Path) -> str:
-    return path.relative_to(ws.root.resolve()).as_posix()
+    under = _under_root(ws, path)
+    return str(path) if under is None else under.as_posix()
 
 
 def _write_config_if_changed(ws: Workspace, this_profile: dp_profile, device_type: int, before: str) -> list[str]:
@@ -677,7 +686,7 @@ def write_key(ws: Workspace, profile: str, key: int, edit: KeyEdit, target: Targ
         raise RefusedError(f'There is no folder {path}. Create a profile there first (create_profile).')
     device_type = MODELS[target.model]
     slot = _slot_of(key, target.model)
-    loaded = _load_for_write(ws, path, target.model)
+    loaded = _load_checked(ws, path, target.model)
     _require_readable_header(loaded)
     this_profile = _find_profile(loaded, profile)
     _require_lossless_config(this_profile, device_type)
@@ -701,7 +710,7 @@ def write_profile_config(ws: Workspace, profile: str, edit: ProfileEdit, target:
     if not path.is_dir():
         raise RefusedError(f'There is no folder {path}.')
     device_type = MODELS[target.model]
-    this_profile = _find_profile(_load_for_write(ws, path, target.model), profile)
+    this_profile = _find_profile(_load_checked(ws, path, target.model), profile)
     _require_lossless_config(this_profile, device_type)
     before = config_text(this_profile, device_type)
     if edit.bg_color is not None:

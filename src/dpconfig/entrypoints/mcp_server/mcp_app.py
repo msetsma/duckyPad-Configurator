@@ -79,7 +79,7 @@ def build_server(ws: Workspace) -> MCPServer:
 
     @server.tool(annotations=_READ)
     def list_profiles(tree: TREE = '.', model: MODEL = 'pro') -> dict[str, Any]:
-        """List the profiles of a tree in order, with their key numbers, the user header, and anything the load skipped or left out because it is a symlink out of the root."""
+        """List the profiles of a tree in order, with their key numbers, the user header, and anything the load skipped."""
         return _run(lambda: tree_tools.list_profiles(ws, Target(tree, model)))
 
     @server.tool(annotations=_READ)
