@@ -6,7 +6,7 @@ Run from source: `cd src`, then `uv run python duckypad_core.py` (the entry file
 
 ## Transport
 
-- One JSON object per line, UTF-8, each way. `type` tells the messages apart. The core writes ASCII only: `json.dumps` with `ensure_ascii` escapes every other character, a lone surrogate included, so a path Python decoded with `surrogateescape` (a file name that is not UTF-8 on Linux) goes out as `\udcxx` and comes back from a JS string unchanged.
+- One JSON object per line, UTF-8, each way. `type` tells the messages apart. The core writes ASCII only: `json.dumps` with `ensure_ascii` escapes every other character, a lone surrogate included, so a path Python decoded with `surrogateescape` (a file name that is not UTF-8 on Linux) goes out as `\udcxx`. This works one way only: the core parses incoming lines with pydantic, which rejects a lone-surrogate escape as invalid JSON, so a command that sends such a path back gets `bad_message`. No command takes a path yet; the first one that does must parse with `json.loads` and then validate, or the path stays unusable.
 - stdout carries protocol lines only. At start the core keeps a duplicate of fd 1 for the protocol and points fd 1 at stderr, so `print`, `console_log`, `os.write(1, ...)` and C libraries all write to stderr (spike check S10). The shell sends stderr to a log file.
 - End of file on stdin means the UI is gone. The core finishes the command it runs and the ones it already accepted, then exits with code 0. A Save in its writes completes (rule 4). The shell never kills the core, and it uses no Windows job object with kill-on-close for it (that would break rule 4).
 - A failed write to stdout marks the UI gone. The core drops later messages and keeps running its commands until end of file.
@@ -42,7 +42,7 @@ Each command record has a `kind` (`protocol.CommandKind`):
 
 | `code` | When |
 |---|---|
-| `no_hello` | No accepted `hello` yet. |
+| `no_hello` | No accepted `hello` yet, or the last `hello` was refused. |
 | `refused` | An operation runs; the message names it. |
 | `bad_message` | The line is not a valid message. With a readable integer `id`, the error comes as that command's `reply`, else as an `error` message. |
 | `internal` | A bug in a command, or a state that could not be built after it (then the last state goes out again with `operation` cleared). The core logs it to stderr and keeps running; the gate never stays shut. |
