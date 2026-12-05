@@ -116,7 +116,7 @@ Compare-Object (H $t) (H $b.FullName)   # no output means equal
 
 | # | Result | Numbers and notes |
 |---|---|---|
-| S1 | partial | Owner's Windows 11 Pro 26200 PC, which has Python, Node and Rust, so "without" is not proven. Artifact of run 47399183512: installer 12.8 MB, silent install 1.3 s, `spike_core.exe` running 0.6 s after launch as a child of the shell, no visible console window (a windowless `conhost` is attached). Warm start "usable after" 467 to 545 ms. Shell killed with `Stop-Process -Force`: core gone 0.2 s later. Core tests from source: 9 of 9 pass in 12 s. Owed: a cold start after a reboot, and a PC without Python, Node and Rust. |
+| S1 | partial (todo T1, T2) | Owner's Windows 11 Pro 26200 PC, which has Python, Node and Rust, so "without" is not proven. Artifact of run 47399183512: installer 12.8 MB, silent install 1.3 s, `spike_core.exe` running 0.6 s after launch as a child of the shell, no visible console window (a windowless `conhost` is attached). Warm start "usable after" 467 to 545 ms. Shell killed with `Stop-Process -Force`: core gone 0.2 s later. Core tests from source: 9 of 9 pass in 12 s. Owed: a cold start after a reboot, and a PC without Python, Node and Rust. |
 | S2 | pass | 50 drags: ok 50, wrong 0, refused 0; pairs encoder↔onboard 19, expansion↔onboard 13, encoder↔expansion 6, onboard↔onboard 6 (includes a key to an empty slot), expansion↔expansion 6. A drop on spare pad #26 did nothing; a click without moving selected the key. |
 | S3 | pass | Real key presses (SendInput): type, Shift+Home, Ctrl+C, Ctrl+V, Ctrl+Z, Ctrl+Y, Ctrl+A, Ctrl+X, Ctrl+V all gave the expected text. Shift+F10 opened the WebView2 context menu (Undo, Cut, Copy, Paste, Paste as plain text, Select all). `NOT_A_COMMAND` on line 3: line 3 marked, message `Unknown symbol "NOT_A_COMMAND" (line 3)`. |
 | S4 | pass | Normal launch (no debug flag). Windows app and system mode switched through the registry and the `ImmersiveColorSet` broadcast: header "page light, window light", then "page dark, window dark"; the title bar followed both ways once "Show accent colour on title bars" was off (with it on, the title bar keeps the accent colour in both modes, as Windows intends). |
@@ -124,7 +124,7 @@ Compare-Object (H $t) (H $b.FullName)   # no output means equal
 | S6 | pass | (a) During the fake job: close button refused with the "Close refused" notice, Alt+F4 refused, window kept. (b) Unsaved edits: "Unsaved edits" asked; Cancel kept the window; Close closed it, shell and core gone within 0.05 s. (c) No edits: closed at once, core gone. |
 | S7 | pass | (a) Questions `[["askyesno_warning","Delete profiles?"]]`, status "Done!", `profile_Spike1` gone, key 0's edit saved. (b) Edits during Save: sent 100, refused 100, accepted 0; worst frame gap 7 ms; grid stayed enabled. |
 | S8 | pass (after B177) | (a) reload, (b) crash shell, (c) kill shell at "Delete profiles?": folder unchanged, no core left (gone at once). (d) reload at the model question: the open ended, page idle, core alive. (f) reload during the writes: the reloaded page shows the Save running, the folder is complete 1 s later. (e) crash shell during the writes: first run folder **partial**, the core exited 0.25 s after the shell (cause below). With B177 merged (CI run 47452447392): folder complete 5 of 5 times, the core finished the Save and exited 0.55 to 0.6 s after the shell; a, b, c, d and f gave the same results as before. |
-| S9 | not run | No duckyPad was plugged into this PC; the scan found none. Owed. |
+| S9 | not run (todo T3) | No duckyPad was plugged into this PC; the scan found none. |
 | S10 | pass | From the page: log ticks 500, non-JSON stdout lines 0; `core.log` holds all four kinds of line 499. Also driven over stdio against the installed `spike_core.exe`: the same. |
 
 ### How the Windows run was driven
@@ -133,22 +133,26 @@ S2, S3, S5 to S8 and S10 ran from a script, not by hand: the installed app was s
 
 ### S8 (e) cause
 
-When the shell dies, the core's stdin, stdout and stderr all break. The core test `test_shell_crash_during_the_writes_completes_the_save` sends stderr to a file, so it never sees a dead stderr pipe. In the real shell: a progress message fails on the dead stdout, `send` logs "send failed" through `console`, and `console_log._PrintHandler.emit` writes to the dead stderr without `handleError`, so `OSError: [Errno 22] Invalid argument` leaves `send`, ends `save_flow` in the middle of `sync_exec.apply_ops_msc`, kills the flow thread, and the main thread's last `console.info` exits the process with code 1. Reproduced without the shell (frozen core and source core, all three pipes broken during a slow Save). With `emit` guarded (`try` / `except OSError: self.handleError(record)`) the same run completes and the folder equals the new backup. This is a bug in `src`, not in the shell: phase 3 needs `console_log` fixed (B177) and a core test with a broken stderr pipe, and a macOS or Linux pipe would fail the same way.
+When the shell dies, the core's stdin, stdout and stderr all break. The core test `test_shell_crash_during_the_writes_completes_the_save` sends stderr to a file, so it never sees a dead stderr pipe. In the real shell: a progress message fails on the dead stdout, `send` logs "send failed" through `console`, and `console_log._PrintHandler.emit` writes to the dead stderr without `handleError`, so `OSError: [Errno 22] Invalid argument` leaves `send`, ends `save_flow` in the middle of `sync_exec.apply_ops_msc`, kills the flow thread, and the main thread's last `console.info` exits the process with code 1. Reproduced without the shell (frozen core and source core, all three pipes broken during a slow Save). With `emit` guarded (`try` / `except OSError: self.handleError(record)`) the same run completes and the folder equals the new backup. This was a bug in `src`, not in the shell, and a macOS or Linux pipe would fail the same way. Fixed as B177 on `master` (#130); the spike core test `test_shell_crash_during_the_writes_completes_the_save[dead_pipe]` breaks the stderr pipe at the crash, fails before the fix and passes after it. Phase 3's core tests need the same case.
 
 ### Other findings
 
 - The page's editor reloads its text only when `docKey` (`selected/slot`, indexes) changes. After Open folder or Remove profile the same indexes point at another key, the editor keeps the old text, and the next keystroke writes that old text over the new key. Phase 4: key the editor on the key's identity and the model version, not on indexes.
 - A reloaded page shows idle until the core sends its next state, for up to about 1 s during a Save. Phase 3: on load the page asks the core for its current state (operation included) before it enables any control.
 
-### What to test next
+### Outcome
 
-In this order. Phase 1 ends when every row passes; then apply "Decision at the end".
+Phase 1 is done (owner decision D13, 2026-12-04). S2 to S8 and S10 pass; S8 passes after B177 (#130, with B178 in #131), which fixed the one failure, in the core. **Tauri is confirmed**; Electron is not needed. The checks below were not run and stay as todo tests: three spike checks (T1 to T3) and three Windows checks that [edge-cases.md](edge-cases.md) gave to phase 1 (T4 to T6). None blocks phase 3.
 
-| # | What | Who | Pass |
-|---|---|---|---|
-| 1 | **Done** (#130, with B178 in #131). B177: fix `console_log._PrintHandler.emit` on `master` (an `OSError` on a dead stream goes to `handleError`), with a test that breaks the stderr pipe. | Agent, PR to `master` | The new test fails before the fix and passes after it; the full suite is green. |
-| 2 | **Done** (CI run 47452447392 green). `master` merged into `spike/f2-windows` (the core passes `AppConfig.from_env` to `save_deps`, F10). `test_shell_crash_during_the_writes_completes_the_save[dead_pipe]` puts stderr on a pipe read by a drain process and kills it at the crash: it fails on the `console_log` before B177 (folder partial) and passes on `master`'s. Let `spike-windows` build a new installer. | Agent | The core tests pass (10 of 10 on Windows); the CI run is green. |
-| 3 | **Done**: 5 of 5 complete (S8 row above). S8 (e) again on Windows, from the new installer: **Save slowly**, **Crash shell** during the writes. Repeat 5 times. | Agent (scripted driver) or owner | Folder equals the newest backup 5 of 5 times; no core left. |
-| 4 | S1 cold start: reboot, then start the app from the Start menu. | Owner | Header "usable after N ms" recorded; no console window. |
-| 5 | S1 on a PC without Python, Node and Rust. Windows Sandbox (Windows 11 Pro) is enough: copy the installer in, install, start. | Owner | Installs and starts; no console window; record whether SmartScreen or Smart App Control blocked it. |
-| 6 | S9: the Pro alone, then the 2020 alone, then both: **Device query ×20**. | Owner (plug the pads in), agent can read the result | ok 20, bad 0 per pad; a valid firmware version. |
+### Todo tests (owed from phase 1)
+
+Run each from the latest `spike-windows` installer and record the result in the table above. A failure reopens the matching check: S1 against the shell or the frozen core, S9 against the core's device path.
+
+| # | Check | What to do | Who | Pass |
+|---|---|---|---|---|
+| T1 | S1 cold start | Reboot, then start the app from the Start menu. | Owner | Header "usable after N ms" recorded; no console window. |
+| T2 | S1 on a clean PC | A PC without Python, Node and Rust. Windows Sandbox (Windows 11 Pro) is enough: copy the installer in, install, start. | Owner | Installs and starts; no console window; record whether SmartScreen or Smart App Control blocked it. |
+| T3 | S9 devices | The Pro alone, then the 2020 alone, then both: **Device query ×20**. | Owner plugs the pads in; an agent can read the result | ok 20, bad 0 per pad; a valid firmware version. |
+| T4 | Edge case WN-6 (HiDPI) | Windows display scale 100, 125, 150 and 200 %, and move the window between two monitors with different scales. | Owner (needs the monitors) | The page re-fits on each change; nothing is blurred or cut off. |
+| T5 | Edge case WN-9 (text size) | Settings, Accessibility, Text size at 200 %. | Owner or agent | Record whether WebView2 follows the Windows text size; key names stay inside the keys. |
+| T6 | Edge case WN-12 (high contrast) | Turn on a contrast theme (forced colours). | Owner or agent | Record what vanishes (key colours, swatches, the error line marker) for phase 4. |
