@@ -41,6 +41,8 @@ DUCKYPAD_USAGE = 58
 STATUS_OK = 0
 STATUS_ERROR = 1
 STATUS_BUSY = 2
+STATUS_NO_PROFILE = 4
+STATUS_INVALID_ARG = 5
 FR_NO_FILE = 4
 FR_NO_PATH = 5
 
@@ -53,6 +55,7 @@ OP_DELETE_FILE = 17
 OP_CREATE_DIR = 18
 OP_DELETE_DIR = 19
 OP_SW_RESET = 20
+OP_GOTO_NAME = 23
 OP_SET_RTC = 0x1A
 OP_DUMP_SD = 32
 OP_OPEN_READ = 33
@@ -182,6 +185,8 @@ class FakeFirmware:
         self.reply_length: dict[int, int] = {}
         self.resets: list[int] = []
         self.rtc: list[tuple[int, int]] = []
+        self.profile_names: list[str] = []  # The loaded profiles, in profile_info.txt order (opcode 23).
+        self.loading = 0  # How many more requests get NO_PROFILE, as while the firmware boots.
         self._reading: bytes | None = None
         self._writing: tuple[str, bytearray] | None = None
         self._handlers: dict[int, Callable[[Sequence[int]], list[int] | None]] = {
@@ -194,6 +199,7 @@ class FakeFirmware:
             OP_CREATE_DIR: self._create_dir,
             OP_DELETE_DIR: lambda p: self._status(self.sd.remove_dir(_cstr(p, 3))),
             OP_SW_RESET: self._sw_reset,
+            OP_GOTO_NAME: self._goto_name,
             OP_SET_RTC: self._set_rtc,
             OP_DUMP_SD: self._dump_sd,
             OP_OPEN_READ: self._open_read,
@@ -274,6 +280,17 @@ class FakeFirmware:
 
     def _sw_reset(self, packet: Sequence[int]) -> None:
         self.resets.append(packet[3])
+
+    def _goto_name(self, packet: Sequence[int]) -> list[int]:
+        if self.loading > 0:
+            self.loading -= 1
+            return _pad([REPLY_BYTE0, 0, STATUS_NO_PROFILE])
+        tail = bytes(packet[3:])
+        name = tail[: tail.index(0) if 0 in tail else len(tail)].decode('utf-8', 'replace')
+        if name not in self.profile_names:
+            return _pad([REPLY_BYTE0, 0, STATUS_INVALID_ARG])
+        self.profile = self.profile_names.index(name) + 1
+        return self._status(ok=True)
 
     def _set_rtc(self, packet: Sequence[int]) -> list[int]:
         ts = int.from_bytes(bytes(packet[3:7]), 'little')

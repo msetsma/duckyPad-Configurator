@@ -49,6 +49,7 @@ SAVE_JOBS = {
     'import_zip',
     'prune_backups',
     'file_job',
+    'show_profile',
 }
 
 
@@ -117,6 +118,7 @@ SAVE_CALLS: dict[str, tuple[object, ...]] = {
     'refresh_hid_mirror': ('mirror', 'backup', frozenset({'kept'})),
     'import_zip': ('profile.zip', 'temp'),
     'prune_backups': ('backups', ('backups/new', 'root')),
+    'show_profile': ('info', 'work'),
 }
 
 

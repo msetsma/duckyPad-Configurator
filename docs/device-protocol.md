@@ -87,7 +87,7 @@ Info reply, decoded by `make_dp_info_dict`:
 
 ### 2.2 Opening a path (`hid_open.open_path`, F6)
 
-Every HID open of the app (`hid_common.query_info` and `duckypad_sync_rtc`, `hid_find`, `hid_op.duckypad_hid_sw_reset`, `dp20_dumpsd.dump_sd`, `sync_exec.apply_ops_hid`) goes through `hid_open.open_path(handle, path)`. On macOS hidapi opens a device exclusively by default (it seizes it), and the exclusive open fails without root. So on macOS the helper first calls `hid_darwin_set_open_exclusive(0)` of hidapi (`hidapi_darwin.h`) through `ctypes`, on the shared object of the `hid` module, which links hidapi statically, and reads the mode back with `hid_darwin_get_open_exclusive`. hidapi keeps one global mode and sets it to exclusive on its first `hid_init()`, which runs when the `hid` module is imported; the helper still sets the non-exclusive mode before every open, to be safe. When the library has no such symbol the helper logs that once and opens with hidapi's default; when the mode does not read back as 0 it logs that and opens anyway. Linux and Windows open as before.
+Every HID open of the app (`hid_common.query_info` and `duckypad_sync_rtc`, `hid_find`, `hid_op.duckypad_hid_sw_reset` and `show_profile`, `dp20_dumpsd.dump_sd`, `sync_exec.apply_ops_hid`) goes through `hid_open.open_path(handle, path)`. On macOS hidapi opens a device exclusively by default (it seizes it), and the exclusive open fails without root. So on macOS the helper first calls `hid_darwin_set_open_exclusive(0)` of hidapi (`hidapi_darwin.h`) through `ctypes`, on the shared object of the `hid` module, which links hidapi statically, and reads the mode back with `hid_darwin_get_open_exclusive`. hidapi keeps one global mode and sets it to exclusive on its first `hid_init()`, which runs when the `hid` module is imported; the helper still sets the non-exclusive mode before every open, to be safe. When the library has no such symbol the helper logs that once and opens with hidapi's default; when the mode does not read back as 0 it logs that and opens anyway. Linux and Windows open as before.
 
 The non-exclusive open works as root and as a normal user, but a normal user also needs the Input Monitoring permission for the app (F2 phase 5.1, [f2-new-ui/05-non-root-and-platforms.md](f2-new-ui/05-non-root-and-platforms.md)). Without it the open fails with `OSError: open failed`, the same error as any other failed open, so `scan_duckypads` returns `None` (§2). `connect_prompts.open_failed_hint` gives the Input Monitoring guidance on macOS for the new UI's Connect error; the Tk dialog keeps its text (`scan_failed_text`), because the Tk UI gets no changes (owner decision D16, 2026-12-05).
 
@@ -119,7 +119,7 @@ Firmware behaviour the PC code relies on, from the 2020 firmware source (dekuNuk
 
 ## 4. Opcode table
 
-The opcodes in use are 0 (info), 11, 14-20, 26 (`0x1A`), 32 and 33. The named ones are the `hid_transport.HID_COMMAND_*` constants.
+The opcodes in use are 0 (info), 11, 14-20, 23, 26 (`0x1A`), 32 and 33. The named ones are the `hid_transport.HID_COMMAND_*` constants.
 
 | Opcode | Name | Request (after `buf[0]=5`) | Response handling | Caller |
 |---|---|---|---|---|
@@ -132,6 +132,7 @@ The opcodes in use are 0 (info), 11, 14-20, 26 (`0x1A`), 32 and 33. The named on
 | 18 | `HID_COMMAND_CREATE_DIR` | `[2]=18`, path | checked | `hid_op.do_hid_fileop` |
 | 19 | `HID_COMMAND_DELETE_DIR` | `[2]=19`, path | checked; the firmware deletes recursively | `hid_op.do_hid_fileop` |
 | 20 | `HID_COMMAND_SW_RESET` | `[2]=20`, `[3]=1` to reboot into USB MSC, else 0 | write only, no read | `hid_op.duckypad_hid_sw_reset` |
+| 23 | `HID_COMMAND_GOTO_PROFILE_BY_NAME` (F13) | `[2]=23`, `[3..]` profile name, NUL-terminated, case-sensitive (`strcmp` in the firmware) | `[2]`: 0 switched; 4 `NO_PROFILE` (still booting, or in MSC mode) and 2 BUSY are sent again every 0.5 s until `hid_op.SHOW_PROFILE_TIMEOUT_S` (20 s, then `DeviceTimeoutError`); 5 `INVALID_ARG` (no loaded profile has the name) and any other status raise `DeviceReplyError`. A missing pad or one that does not answer counts as not back yet | `hid_op.show_profile`, after Save's reset (`save_flow.show_profile`) |
 | 26 (`0x1A`) | Set RTC (magic number: the literal `0x1A` in `hid_common.duckypad_sync_rtc`, no constant in `hid_transport`) | `[3..6]` unix time u32 LE, `[7..8]` UTC offset minutes i16 LE | printed, not checked (older firmware may not know it); read with a timeout | `hid_common.duckypad_sync_rtc` |
 | 32 | `HID_COMMAND_DUMP_SD` | `[2]=32`, same buffer resent each step | §5 | `dp20_dumpsd._walk_sd` |
 | 33 | `HID_COMMAND_OPEN_FILE_FOR_READING` | `[2]=33`, path | `[2]` = FatFs result: 0 opened, 2 `DeviceBusyError` (BUSY, the same value as `FR_INT_ERR`), else `DeviceReplyError` (B109; `user_header.txt`: 4 or 5 = no file, skipped) | `dp20_dumpsd._open_for_reading`, `_open_error` |
@@ -142,6 +143,8 @@ A busy device answers opcode 20 with BUSY and does not reset; otherwise it answe
 
 ### 4.1 Firmware opcodes the app does not use
 
+`tools/hw/dp_ctl.py` (F13) sends 1 to 4, 21 and 22 from the command line ([hid-dev-loop.md](hid-dev-loop.md) §2).
+
 From dekuNukem/duckyPad `46dffb33` (2020 3.0.4) and dekuNukem/duckyPad-Pro `a2d6c4ea` (Pro 3.3.5); not tested on a device. Byte numbers are as the host sees them, with the report ID at byte 0.
 
 | Opcode | Command | 2020 | Pro |
@@ -150,7 +153,6 @@ From dekuNukem/duckyPad `46dffb33` (2020 3.0.4) and dekuNukem/duckyPad-Pro `a2d6
 | 2, 3 | Previous, next profile | yes | yes |
 | 4 | Set one LED: `[3]` index 0-19, `[4..6]` RGB; lost at the next background redraw | defined, no handler (`UNKNOWN_CMD`) | yes |
 | 21, 22 | Sleep, wake | yes | yes |
-| 23 | Go to profile by name, `[3..]` NUL-terminated, case-sensitive | yes | yes |
 | 24 | Dump GVs: `[3]` = start index; up to 15 u32 LE from `[3]` | yes | yes |
 | 25 | Write GVs: repeated `[0x80 + index, u32 LE]` from `[3]`; 32 GVs | yes | yes |
 
