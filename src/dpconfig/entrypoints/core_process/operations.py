@@ -6,10 +6,11 @@ and calls the same flow function as the Tk button. The adapters come from
 ``device_wiring`` through ``Adapters``; tests build an ``Adapters`` from the
 record fakes of ``tests/profile`` instead, so no test reaches a device.
 
-What the core has no window for: the key grid (``CoreGrid``: every refresh is
-the ``State`` the core sends after the command), the firmware update label
-(``FwLabel``: logged; the snapshot fields for it come with the editor commands)
-and the repaint (``pump``: nothing).
+Connect and Save drive the editor's state through ``CoreGrid``: the reset
+before a load, the refresh, the first profile's selection and the edit controls
+(``editor.Editor``); the ``State`` the core sends after the command is the
+redraw. What the core has no window for: the firmware update label
+(``FwLabel``: logged) and the repaint (``pump``: nothing).
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -22,8 +23,9 @@ from dpconfig.adapters.console_log import console
 from dpconfig.adapters.shared import app_save_path, backup_path, ensure_dir, ext_lib_path
 from dpconfig.entrypoints.common import device_wiring, web_links
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus
+from dpconfig.entrypoints.core_process.editor import Editor
 from dpconfig.entrypoints.core_process.protocol import Connect, OpenFolder, Record, Save
-from dpconfig.service_layer import connect_flow, drive_wait, fw_gate, offload, save_flow, startup_checks
+from dpconfig.service_layer import connect_flow, drive_wait, fw_gate, key_grid_flow, offload, save_flow, startup_checks
 from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.ui_ports import (
@@ -93,25 +95,35 @@ def prepare_app_data() -> None:
 
 
 class CoreGrid:
-    """``ui_ports.GridView`` for a core without a window: the ``State`` after the command is the refresh."""
+    """``ui_ports.GridView`` for Connect and Save over the core's editor, as ``tk_gui``'s grid view is over Tk's."""
+
+    def __init__(self, editor: Editor) -> None:
+        self._editor = editor
 
     def ui_reset(self) -> None:
-        """Nothing to clear."""
+        """``key_grid_flow.reset_ui``: no key selected, the edit controls off; the header check is old now."""
+        self._editor.view.header_check = None
+        key_grid_flow.reset_ui(self._editor.app, self._editor.grid_ports())
 
     def update_profile_display(self) -> None:
-        """Nothing to redraw."""
+        """``key_grid_flow.refresh_profile``."""
+        key_grid_flow.refresh_profile(self._editor.app, self._editor.grid_ports())
 
     def enable_buttons(self) -> None:
-        """Nothing to enable."""
+        """The edit controls on (Tk: ``TkSession.enable_controls``)."""
+        self._editor.view.editable = True
 
     def show_relf(self) -> None:
-        """Nothing to show: ``State.device_model`` tells the UI."""
+        """``key_grid_flow.show_model``: ``State.device_model`` tells the UI the rest."""
+        key_grid_flow.show_model(self._editor.app, self._editor.grid_ports())
 
     def hide_relf(self) -> None:
-        """Nothing to hide: ``State.device_model`` tells the UI."""
+        """``key_grid_flow.show_model``: ``State.device_model`` tells the UI the rest."""
+        key_grid_flow.show_model(self._editor.app, self._editor.grid_ports())
 
     def select_first_profile(self) -> None:
-        """Nothing yet: the selected profile becomes core state with the editor commands."""
+        """Select row 0 (Tk: ``select_set(0)``, which selects nothing in an empty list)."""
+        self._editor.view.profile = 0 if self._editor.app.session.profiles else None
 
 
 class FwLabel:
@@ -125,11 +137,14 @@ class FwLabel:
 class Operations:
     """The handlers of ``OpenFolder``, ``Connect`` and ``Save`` over one ``AppState`` and one UI."""
 
-    def __init__(self, app: AppState, dialogs: BridgeDialogs, status: CoreStatus, adapters: Adapters) -> None:
+    def __init__(
+        self, app: AppState, dialogs: BridgeDialogs, status: CoreStatus, adapters: Adapters, editor: Editor
+    ) -> None:
         self._app = app
         self._dialogs = dialogs
         self._status = status
         self._adapters = adapters
+        self._editor = editor
 
     def handlers(self) -> Mapping[type[Record], Callable[[Any], object]]:
         return {OpenFolder: self.open_folder, Connect: self.connect, Save: self.save}
@@ -144,17 +159,19 @@ class Operations:
         connect_flow.connect_button_click(self._app.session, self._connect_ports())
 
     def save(self, command: Save) -> None:
-        """Tk's ``save_click``: wait for a running stdlib fetch, then Save.
+        """Tk's ``save_click``: wait for a running stdlib fetch, then Save; the duckyPad then shows the selected profile.
 
-        Tk's Save button is off until a load; here a Save with nothing loaded gets an error and writes nothing.
+        Tk's Save button is off until a load and after a failed Connect; here such a Save gets an
+        error and writes nothing. The selected profile's name goes to Save (F13).
         """
         del command
-        if not self._app.session.root_path:
+        if not self._editor.view.editable:
             self._dialogs.showerror('Error', NOTHING_LOADED_TEXT)
             return
         ports = offload.offload_save(self._save_ports(), self._app.jobs)
         startup_checks.finish_stdlib_fetch(self._app, ports.status)
-        save_flow.save_click(self._app.session, ports)
+        profile = self._editor.selected_profile()
+        save_flow.save_click(self._app.session, ports, profile_name=None if profile is None else str(profile.name))
 
     # --- the ports, built per call ----------------------------------------------
 
@@ -170,7 +187,7 @@ class Operations:
         ports = ConnectPorts(
             dialogs=self._dialogs,
             status=self._status,
-            grid=CoreGrid(),
+            grid=CoreGrid(self._editor),
             deps=self._adapters.connect_deps(ui),
             grid_errors=GRID_ERRORS,
         )
@@ -178,7 +195,8 @@ class Operations:
 
     def _save_ports(self) -> SavePorts:
         ui = device_wiring.SaveUi(msc_drive=self._msc_drive, progress=self._status.progress, pump=_nothing)
-        return SavePorts(dialogs=self._dialogs, status=self._status, grid=CoreGrid(), deps=self._adapters.save_deps(ui))
+        grid = CoreGrid(self._editor)
+        return SavePorts(dialogs=self._dialogs, status=self._status, grid=grid, deps=self._adapters.save_deps(ui))
 
     def _pick(self, infos: Sequence[DeviceInfo]) -> int:
         return self._dialogs.pick_device([dp_info_str(info) for info in infos])

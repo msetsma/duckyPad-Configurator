@@ -8,8 +8,8 @@ Run from source: `cd src`, then `uv run python duckypad_core.py` (the entry file
 
 - One JSON object per line, UTF-8, each way. `type` tells the messages apart. The core writes ASCII only: `json.dumps` with `ensure_ascii` escapes every other character, a lone surrogate included, so a path Python decoded with `surrogateescape` (a file name that is not UTF-8 on Linux) goes out as `\udcxx`. A client sends such a path back as it got it (a JS string keeps the lone surrogate, and `JSON.stringify` writes it as `\udcxx`). The core decodes each incoming line as strict UTF-8 and parses it with `json.loads`, which takes the escape, and then validates it with pydantic in strict Python mode (`protocol.parse_client_message`): pydantic's own JSON parser rejects a lone surrogate. Strict Python mode takes no enum value from a string and no tuple from an array, so the records a client sends use `Literal` and `list` fields only (`tests/core_process/test_bridge.py` checks it).
 - stdout carries protocol lines only. At start the core keeps a duplicate of fd 1 for the protocol and points fd 1 at stderr, so `print`, `console_log`, `os.write(1, ...)` and C libraries all write to stderr (spike check S10). The shell sends stderr to a log file.
-- End of file on stdin means the UI is gone. The core answers the open question No, finishes the command it runs and the ones it already accepted (every later question is No at once), then exits with code 0. A Save in its writes completes (rule 4). The shell never kills the core, and it uses no Windows job object with kill-on-close for it (that would break rule 4).
-- A failed write to stdout marks the UI gone. The core answers the open question No, drops later messages, answers every later question No and keeps running its commands until end of file.
+- End of file on stdin means the UI is gone. The core gives the open question its no-answer result (see Questions: No or Cancel, or a cancelled command where No would go on, D17), finishes the command it runs and the ones it already accepted (every later question gets its no-answer result at once), then exits with code 0. A Save in its writes completes (rule 4). The shell never kills the core, and it uses no Windows job object with kill-on-close for it (that would break rule 4).
+- A failed write to stdout marks the UI gone. The core gives the open question its no-answer result, drops later messages, gives every later question its no-answer result and keeps running its commands until end of file.
 
 ## TypeScript types
 
@@ -59,7 +59,51 @@ Each command record has a `kind` (`protocol.CommandKind`):
 | `get_state` | query | | Sends the current `State` again. |
 | `open_folder` | operation | `path`: a folder, or null to ask (`askdirectory`) | Loads a local profile folder as the target (`connect_flow.open_folder`): Connect's "not found" path after its OK, without the scan. Asks about unsaved changes first; a load that fails or is cancelled keeps the previous target. |
 | `connect` | operation | | Scans for a duckyPad and loads its profiles (`connect_flow.connect_button_click`), the device picker and the firmware gate included. |
-| `save` | operation | | Waits for a running stdlib fetch (status `Fetching standard library...`), then Saves (`save_flow.save_click`). It passes no profile name, so Save does not switch the duckyPad's profile after the reboot (F13's switch waits for the selected profile as core state). With nothing loaded yet (Tk keeps its Save button off then) it shows one `showerror` and writes nothing. |
+| `save` | operation | | Waits for a running stdlib fetch (status `Fetching standard library...`), then Saves (`save_flow.save_click`) with the selected profile's name, so after a device Save the duckyPad shows that profile (F13; status `Opening <name> on the duckyPad...`; a failure is only logged). While `State.editable` is False (nothing loaded yet, or a failed Connect: Tk keeps its Save button off then) it shows one `showerror` and writes nothing. |
+
+### Editor commands
+
+Every editor command is an `edit`. It runs the Tk handler of the same widget (`profile_list_flow`, `key_grid_flow`, `key_config_flow`, `script_editor_flow`, `header_check`) on the core's selection, with the value the Tk widget would hold taken from the command: a name for Tk's `askstring`, a colour for its picker, a box's state, a text box's text. The selection is core state (`State.selected_profile`, `selected_key`, `tab`, `expansion_page`), so the commands that act on "the selected" profile or key carry no index. A command that does what the Tk handler would ignore (a clashing or empty name, a full list, nothing selected) changes nothing and replies `ok`; the state shows it. Colours are `#rrggbb` (`HexColor`).
+
+| `name` | Fields | Tk handler | Questions |
+|---|---|---|---|
+| `select_profile` | `index` | a pick in the profile list: expansion module 1, no key selected | |
+| `new_profile`, `duplicate_profile`, `rename_profile` | `new_name` | New, Duplicate, Rename (cleaned to 15 bytes; a clash changes nothing) | |
+| `remove_profile` | | the X button; the row that took its place is selected | `askyesno_warning` |
+| `move_profile` | `direction`: `up`, `down` | the arrow buttons | |
+| `set_profile_color`, `set_keydown_color` | `color` | the two swatches (the key-down one only while it is on) | |
+| `set_keydown_color_enabled` | `enabled` | "Custom Key-down Color": on takes the last picked colour | |
+| `set_dim_unused` | `value` | "Dim Unused Keys" | |
+| `set_halfstep` | `upper`, `lower` | the half-step boxes | `showinfo`, the first time |
+| `set_landscape` | `value` | Rotate | |
+| `select_key` | `slot` | a click on a slot; also an empty one, which `rename_key` then fills; runs the syntax check | |
+| `move_key` | `source`, `destination` | a drag: the two slots swap, `destination` is selected | |
+| `turn_page` | `direction`: `next`, `previous` | the expansion module's + and - (they wrap) | |
+| `rename_key` | `profile`, `slot`, `text` | the key name box: two lines of 7 characters; line 2 ignored on a 2020; an empty line 1 changes nothing | |
+| `remove_key` | | Remove Key | |
+| `set_key_color` | `color` | the key swatch | |
+| `set_key_custom_color` | `enabled` | "Custom Key Color": on takes the last picked colour, off the profile's | |
+| `set_allow_abort`, `set_dont_repeat` | `value` | the two key boxes | |
+| `select_tab` | `tab`: `press`, `release` | the On Press and On Release tabs; no check runs | `showinfo`, the first On Release |
+| `store_script` | `profile`, `slot`, `tab`, `text` | the script box's text into the shown tab's script | |
+| `check_script` | `force` (default false) | the live syntax check (Tk: its 500 ms timer) | |
+| `store_header` | `text` | the header window's text, stored and checked | |
+
+`slot` (and `source`, `destination`) must be one of `State.visible_slots`, and `index` a row of `profile_names`; anything else is `invalid`. Every edit is `invalid` while `State.editable` is False.
+
+**Text.** Send the text as the editor holds it, without adding a line break: the core adds the one a Tk text box ends with, so the model holds what Tk keeps and `unsaved` gives Tk's result (`model_snapshot` compares scripts without their trailing line breaks). A script sent back unchanged, with or without a last empty line, is not an unsaved change. Send `store_script` and `rename_key` once per pause in typing, not per key stroke, with the `profile`, `slot` (and `tab`) the text was typed for. Flush the pending text before every other command: several key commands (the key colour, Custom Key Color, Remove Key, Rotate, naming an empty slot) click the key again, which shows On Press. A text whose selection changed since is `invalid` and changes nothing, so a late text never lands on another key or tab (phase 3 PR 5 adds the core's flush request before Connect, Save, Export and close).
+
+**`check_script` is an edit, not a query.** It compiles the live model, so it must run on the flow thread after the `store_script` before it; a query reads only the last state sent (rule 5). Like Tk's timer it does not run during an operation (refused). Send it after a pause in typing, after `select_tab`, and with `force` after the header changed (Tk re-checks the script when the header window closes); unforced, a listing that was checked last is not compiled again. The result is `State.key_editor.check`.
+
+### The editor's part of the state
+
+- `editable`: the edit controls are on (after a load; off before one and after a failed Connect).
+- `max_profiles`: the target model's limit, 63 on a Pro, 31 on a 2020 (PR-1). Never hard-code it.
+- `profile`: the selected profile, or null. Its `keys` hold every slot with a key, without scripts: `number` is the key's file number on the target (the 2020 number on a 2020, null for a slot the 2020 has no key for, KY-24); `label`, `background` and `foreground` are what Tk's grid draws (KY-10: one core rule, `key_grid_flow.key_face`); `has_release_script` marks the On Release tab. An empty slot is drawn in `bg_color`, or dimmed when `dim_unused`.
+- `visible_slots`: the slots the grid shows for the model and the shown expansion module (`expansion_page`).
+- `key_name_limit`: `portrait`, `landscape` or `dp20`, the hint by model and layout (KY-4); null with no profile selected.
+- `key_editor`: the selected slot (null when none): the name box's text and the shown tab's script, as Tk shows them, and the last syntax `check` (`ok`, `text`, the `line` to mark); `exists` is False for an empty slot. Only the selected key's script is sent.
+- `user_header` and `header_check`: the header editor's text and its last check.
 
 ## Questions
 
@@ -69,13 +113,13 @@ Each dialog a flow opens is a `question`, in the order the Tk GUI shows them, wi
 |---|---|---|---|
 | `askyesno` | Yes/No, a choice where No is an answer too (No picks the duckyPad 2020 in the model questions) | `true` for Yes | the command is cancelled: Connect or Open folder loads nothing and keeps the previous target |
 | `askokcancel` | OK/Cancel | `true` for OK | `false` |
-| `askyesno_warning` | Yes/No with the warning icon; No is the default button | `true` for Yes | `false` |
-| `showinfo`, `showerror`, `showwarning` | a message | `null` once it was closed | `null` |
+| `askyesno_warning` | Yes/No with the warning icon; No is the default button | `true` for Yes | `false`; for the stale key file question the Save is cancelled (D17) |
+| `showinfo`, `showerror`, `showwarning` | a message | `null` once it was closed | `null`; for the skipped-items notice the Save is cancelled (D17) |
 | `askdirectory` | folder picker | the path, `""` for Cancel | `""` |
 | `askopenfilename` | file picker | the path, `""` for Cancel | `""` |
 | `pick_device` | the device picker; `choices` holds its rows | the row's index, `-1` for Cancel | `-1` |
 
-An answer of the wrong type counts as no answer; an answer to a question that is not open is ignored. No answer means No or Cancel: that is the safe side of every data-loss question (deleting profiles, dropping keys, replacing unsaved edits). A plain `askyesno` is the exception: there No is a choice (the duckyPad 2020), so no answer cancels the command instead.
+An answer of the wrong type counts as no answer; an answer to a question that is not open is ignored. No answer means No or Cancel where No stops or cancels: that is the safe side of the data-loss questions (deleting profiles, dropping keys, replacing unsaved edits). Where No is a choice that goes on, no answer cancels the command instead (D17): a plain `askyesno` (No picks the duckyPad 2020; Connect or Open folder loads nothing) and the Save warnings in `bridge.CHOICE_WARNINGS`: the `askyesno_warning` about stale key files (No keeps the old files and goes on writing) and the `showwarning` skipped-items notice (OK goes on writing). Save then cancels before its device backup and sync, with the edits still unsaved and the notice still owed to the next Save.
 
 ## Errors
 
@@ -83,6 +127,7 @@ An answer of the wrong type counts as no answer; an answer to a question that is
 |---|---|
 | `no_hello` | No accepted `hello` yet, or the last `hello` was refused. |
 | `refused` | An operation runs; the message names it. |
+| `invalid` | An edit that does not fit the state: nothing is editable yet, the profile row or slot does not exist or is not shown, or a text's `profile`, `slot` or `tab` is no longer the selection. It changed nothing. |
 | `bad_message` | The line is not a valid message. A `cmd` with a readable integer `id` gets it as that command's `reply`; every other line gets an `error` message. A malformed `answer` with a readable integer `id` also counts as no answer to that question (No), so it never stays open. |
 | `internal` | A bug in a command, or a state that could not be built after it (then the last state goes out again with `operation` cleared). The core logs it to stderr and keeps running; the gate never stays shut. |
 

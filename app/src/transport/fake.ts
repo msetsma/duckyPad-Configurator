@@ -19,6 +19,19 @@ const IDLE: Omit<State, 'version'> = {
   device_model: 'unknown',
   connection: 'none',
   profile_names: [],
+  // The editor fields as the core sends them before a load.
+  editable: false,
+  max_profiles: 63,
+  selected_profile: null,
+  profile: null,
+  expansion_page: 0,
+  visible_slots: [...Array(26).keys(), 36, 37, 38, 39, 40, 41, 42, 43],
+  key_name_limit: null,
+  selected_key: null,
+  tab: 'press',
+  key_editor: null,
+  user_header: '',
+  header_check: null,
 };
 
 export class FakeCore implements Transport {

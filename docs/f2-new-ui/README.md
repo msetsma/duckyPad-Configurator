@@ -24,6 +24,7 @@ Implementation plan for feature F2 ([roadmap.md](../roadmap.md)). It was agreed 
 | D14 | (2026-12-04.) The Tk UI is no longer tested: the `gui` tests (widget snapshots, handler and port-wiring runners in `tests/ui/`) are left out of every default run and of CI by `pyproject.toml`'s `addopts`, and CI needs no virtual display. They stay in the tree and still run with `-m gui` until phase 6 removes Tk. The Tk-free flows the new UI shares keep their tests. |
 | D15 | (2026-12-05.) The Linux checks are deferred and block nothing: the phase 5.2 hardware test, the WebKitGTK rendering check, and the Linux parts of Q4 and Q6 run later, when the owner sets up the Linux desktop. Linux stays a supported platform: CI keeps testing and building it, and the new app keeps a Linux build. Phases 4 and 6 and every later feature go ahead without the Linux results. Until the checks run, a Linux build of the new app is marked untested on its release page. |
 | D16 | (2026-12-05, answers Q7.) The Tk UI gets no changes from now on: no features, fixes or patches. It stays available until the new app reaches feature parity, then phase 6 removes it. Stricter than D12. |
+| D17 | (2026-12-05.) A UI that is gone at a question cancels the operation whenever No would let it go on writing. Rule 4 "a missing UI answers No" applies only where No stops or cancels. The same holds for Save's skipped-items notice, whose OK goes on writing: a gone UI cancels the Save, nothing is written, and the notice stays owed to the next Save. |
 
 ## 2. Target shape
 
@@ -44,7 +45,7 @@ Rules that every phase keeps:
 1. **Python owns the state.** The UI holds no profile data of its own. It renders versioned snapshots and sends commands.
 2. **The flows stay synchronous.** `connect_flow`, `save_flow` and `fw_gate` run unchanged on one thread in the core. A question (`Dialogs.askyesno` and the like) is sent to the UI and the flow blocks until the answer arrives.
 3. **One operation at a time**, enforced in the core. The UI overlay is only a display of that rule.
-4. **A missing UI answers No.** If the window closes, reloads or crashes during a question, the core answers No or cancel. A Save that has started its device writes is never killed halfway.
+4. **A missing UI answers No, or cancels.** If the window closes, reloads or crashes during a question, the core answers No where No stops or cancels. Where No or OK goes on writing (Save's stale key file question and its skipped-items notice) or No picks something (Connect's model questions), a missing answer cancels the operation instead (D17). A Save that has started its device writes is never killed halfway.
 5. **The shell is replaceable.** The UI talks to the shell through one small transport module, so that a move to Electron changes that module and the shell only.
 6. **Compiler output does not change.** The goldens under `tests/fixtures/` stay untouched.
 7. **Tk keeps working** until the switch in phase 6.

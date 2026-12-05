@@ -2,7 +2,7 @@
 
 Owner request 2026-12-05: control the duckyPad over HID from the app and from the command line, so that a profile change reaches the pad, and can be tried on it, with less waiting and clicking. This page holds the findings of the spike (branch `feat/hid-profile-switch-spike`) and the plan. The roadmap rows are F13 and F14 in [roadmap.md](roadmap.md).
 
-- **F13** (app only, today's firmware): the `dp_ctl` tool (done), Save's profile switch (in the service layer; it reaches users when the new app's Save sends the selected profile (F2 phase 3 PR 4 makes the selected profile core state)), and a headless `push` command (open).
+- **F13** (app only, today's firmware): the `dp_ctl` tool (done), Save's profile switch (in the service layer; the core process's Save passes the selected profile, so it reaches users through the new app's Save), and a headless `push` command (open).
 - **F14** (needs a firmware fork): write profile files over HID and reload them without a reboot.
 
 ## 1. What the firmware can and cannot do
@@ -44,15 +44,15 @@ Results on the owner's Pro, fw 3.3.5, macOS, normal user (2026-12-05): `info`, `
 
 ## 3. F13: app-only work
 
-### 3.1 Save can switch the pad to a profile (service layer done; not yet reachable by users)
+### 3.1 Save can switch the pad to a profile (service layer and core process done; reaches users with the new app)
 
-After the reboot, Save can send opcode 23 with a profile name, so the pad shows the profile you were editing. The Tk app does not pass a name (owner decision 2026-12-05: nothing new is wired into Tk, which is removed after the new app reaches parity), so the Tk Save behaves as before. The switch is in the service layer (`save_flow.show_profile`, `SaveDeps.show_profile`); it reaches users when the new app's Save sends the selected profile (F2 phase 3 PR 4 makes the selected profile core state). Until then, `dp_ctl goto <name>` does the same switch by hand.
+After the reboot, Save can send opcode 23 with a profile name, so the pad shows the profile you were editing. The Tk app does not pass a name (owner decision 2026-12-05: nothing new is wired into Tk, which is removed after the new app reaches parity), so the Tk Save behaves as before. The switch is in the service layer (`save_flow.show_profile`, `SaveDeps.show_profile`). The core process's Save passes the selected profile's name (`core_process.operations.Operations.save`), so it reaches users through the new app's Save. Until the new app ships, `dp_ctl goto <name>` does the same switch by hand.
 
 - `save_flow.show_profile` runs after `_reboot_device` and `mark_saved`, before "Done!", with the status "Opening <name> on the duckyPad...". It runs only when the caller passes `save_click(..., profile_name=...)` (default None, which sends nothing), and only for a Pro drive or a 2020, never for a local folder.
 - The adapter is `hid_op.show_profile(dp_dict, name)`, `SaveDeps.show_profile`, run as a worker job (`offload_save`). It matches the pad by serial, like `duckypad_hid_sw_reset`, since the HID path can change after a reboot. While the pad is gone, BUSY, or still loading (`NO_PROFILE`) it asks again every 0.5 s for up to `SHOW_PROFILE_TIMEOUT_S` (20 s), then raises `DeviceTimeoutError`. Any other status but OK raises `DeviceReplyError`.
 - The edits are saved by then, so a failure only logs a warning (`console.warning`) and Save still ends in "Done!". There's no dialog.
 - Tests: `tests/device/test_show_profile.py` (the adapter against `FakeFirmware`, which now answers opcode 23 and can play a pad that is still loading) and `tests/profile/test_save_show_profile.py` (the order in Save, the cases that send nothing, failures that keep "Done!").
-- On a device: the adapter answered status 5 for an unknown name on the owner's Pro through the non-exclusive open. Still owed, once the new app passes the name: a full Save on a real Pro and a real 2020 that ends on the selected profile, a renamed profile and a non-ASCII name that work, and a pad that never comes back still ending in "Done!".
+- On a device: the adapter answered status 5 for an unknown name on the owner's Pro through the non-exclusive open. Still owed, through the new app's Save: a full Save on a real Pro and a real 2020 that ends on the selected profile, a renamed profile and a non-ASCII name that work, and a pad that never comes back still ending in "Done!".
 - The adapter opens the pad through `hid_open.open_path` like every other HID open, so on macOS it works as a normal user with the Input Monitoring permission.
 
 ### 3.2 A headless `push` command (open)

@@ -28,6 +28,7 @@ __all__ = [
     'PROTOCOL',
     'Answer',
     'AnswerValue',
+    'CheckScript',
     'ClientMessage',
     'Command',
     'CommandKind',
@@ -36,25 +37,56 @@ __all__ = [
     'ConnectionKind',
     'CoreMessage',
     'DeviceModel',
+    'DuplicateProfile',
+    'EditorCheck',
     'ErrorCode',
     'ErrorInfo',
     'ErrorMessage',
     'GetState',
     'Hello',
     'HelloReply',
+    'HexColor',
+    'KeyEditor',
+    'KeyNameLimitKind',
+    'KeyView',
+    'MoveKey',
+    'MoveProfile',
+    'NewProfile',
     'OpenFolder',
+    'ProfileView',
     'Progress',
     'Question',
     'QuestionKind',
     'Record',
+    'RemoveKey',
+    'RemoveProfile',
+    'RenameKey',
+    'RenameProfile',
     'Reply',
     'Save',
+    'ScriptTab',
+    'SelectKey',
+    'SelectProfile',
+    'SelectTab',
+    'SetAllowAbort',
+    'SetDimUnused',
+    'SetDontRepeat',
+    'SetHalfstep',
+    'SetKeyColor',
+    'SetKeyCustomColor',
+    'SetKeydownColor',
+    'SetKeydownColorEnabled',
+    'SetLandscape',
+    'SetProfileColor',
     'State',
     'Status',
+    'StoreHeader',
+    'StoreScript',
+    'TurnPage',
     'parse_client_message',
 ]
 
-PROTOCOL = 1
+PROTOCOL = 2
 
 
 class Record(BaseModel):
@@ -115,7 +147,288 @@ class Save(Record):
     name: Literal['save'] = 'save'
 
 
-Command = Annotated[GetState | OpenFolder | Connect | Save, Field(discriminator='name')]
+# --- editor commands (kind EDIT) -------------------------------------------------------
+# Each runs one Tk editor handler (``profile_list_flow``, ``key_grid_flow``,
+# ``key_config_flow``, ``script_editor_flow``, the header editor) on the selected
+# profile and key of the core (``State.selected_profile``, ``State.selected_key``),
+# with the value the Tk widget would hold taken from the command. A command that
+# names a profile or slot that does not exist, or any edit while nothing is
+# editable (``State.editable``), gets ``ErrorCode.INVALID`` and changes nothing.
+
+HexColor = Annotated[str, Field(pattern=r'^#[0-9a-fA-F]{6}$')]
+"""A colour as ``#rrggbb``."""
+
+
+class SelectProfile(Record):
+    """Select profile ``index`` (0-based): expansion module 1, no key selected (``key_grid_flow.select_profile``)."""
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['select_profile'] = 'select_profile'
+    index: int
+
+
+class NewProfile(Record):
+    """New: insert an empty profile after the selected one (or at the end) and select it (``add_profile``).
+
+    ``new_name`` is cleaned as Tk cleans it (``profile_store.clean_input``, 15 bytes); a name
+    that cleans to nothing or clashes with another profile, or a full list, changes nothing.
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['new_profile'] = 'new_profile'
+    new_name: str
+
+
+class DuplicateProfile(Record):
+    """Duplicate: copy the selected profile under ``new_name`` right after it, and select the copy (``duplicate_selected``)."""
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['duplicate_profile'] = 'duplicate_profile'
+    new_name: str
+
+
+class RenameProfile(Record):
+    """Rename the selected profile (``rename_selected``); a clash with another profile changes nothing."""
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['rename_profile'] = 'rename_profile'
+    new_name: str
+
+
+class RemoveProfile(Record):
+    """Remove the selected profile after an ``askyesno_warning`` question (``remove_selected``).
+
+    The row that took its place is selected; removing the last row selects nothing.
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['remove_profile'] = 'remove_profile'
+
+
+class MoveProfile(Record):
+    """Move the selected profile one row up or down, keeping it selected (``shift_up``, ``shift_down``)."""
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['move_profile'] = 'move_profile'
+    direction: Literal['up', 'down']
+
+
+class SetProfileColor(Record):
+    """The selected profile's background colour (``pick_bg_color``); it becomes the colour "Custom Key Color" uses."""
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['set_profile_color'] = 'set_profile_color'
+    color: HexColor
+
+
+class SetKeydownColor(Record):
+    """The selected profile's key-down colour (``pick_kd_color``); nothing while the custom key-down colour is off."""
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['set_keydown_color'] = 'set_keydown_color'
+    color: HexColor
+
+
+class SetKeydownColorEnabled(Record):
+    """ "Custom Key-down Color": on takes the last picked colour, off the firmware default (``set_kd_color_enabled``)."""
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['set_keydown_color_enabled'] = 'set_keydown_color_enabled'
+    enabled: bool
+
+
+class SetDimUnused(Record):
+    """ "Dim Unused Keys" of the selected profile (``set_dim_unused``)."""
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['set_dim_unused'] = 'set_dim_unused'
+    value: bool
+
+
+class SetHalfstep(Record):
+    """Both half-step boxes of the selected profile (``set_halfstep``); the first one asks a one-time ``showinfo``."""
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['set_halfstep'] = 'set_halfstep'
+    upper: bool
+    lower: bool
+
+
+class SetLandscape(Record):
+    """Rotate: the selected profile's layout, then the selected key is clicked again (``key_grid_flow.rotate``)."""
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['set_landscape'] = 'set_landscape'
+    value: bool
+
+
+class SelectKey(Record):
+    """Click slot ``slot`` (``key_grid_flow.click_key``): select it, the On Press tab, and check its script.
+
+    ``slot`` is one of ``State.visible_slots``. An empty slot is selected too: a ``rename_key`` then makes a key.
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['select_key'] = 'select_key'
+    slot: int
+
+
+class MoveKey(Record):
+    """Drag the key in ``source`` onto ``destination`` (both in ``State.visible_slots``): the two slots swap.
+
+    ``destination`` is then selected (``key_grid_flow.start_drag`` and ``release_drag``).
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['move_key'] = 'move_key'
+    source: int
+    destination: int
+
+
+class TurnPage(Record):
+    """The expansion module's + and - buttons; after the last module comes the first (``next_page``, ``previous_page``)."""
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['turn_page'] = 'turn_page'
+    direction: Literal['next', 'previous']
+
+
+class RenameKey(Record):
+    """The key name box's text: name the selected key, or make a key in an empty slot (``key_config_flow.rename_key``).
+
+    Two lines, each cleaned and cut to 7 characters; line 2 is ignored on a 2020; an
+    empty line 1 changes nothing (use ``remove_key``). ``profile`` and ``slot`` are the
+    selection the text was typed for: when it changed since, the command is ``invalid``
+    and changes nothing (a late debounced text never lands on another key).
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['rename_key'] = 'rename_key'
+    profile: int
+    slot: int
+    text: str
+
+
+class RemoveKey(Record):
+    """Empty the selected slot, without a question (``key_config_flow.remove_key``)."""
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['remove_key'] = 'remove_key'
+
+
+class SetKeyColor(Record):
+    """The selected key's colour (``pick_key_color``); it becomes the colour "Custom Key Color" uses."""
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['set_key_color'] = 'set_key_color'
+    color: HexColor
+
+
+class SetKeyCustomColor(Record):
+    """ "Custom Key Color": on takes the last picked colour, off the profile's background (``set_custom_color``)."""
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['set_key_custom_color'] = 'set_key_custom_color'
+    enabled: bool
+
+
+class SetAllowAbort(Record):
+    """ "Press Any Key to Abort" of the selected key (``set_allow_abort``)."""
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['set_allow_abort'] = 'set_allow_abort'
+    value: bool
+
+
+class SetDontRepeat(Record):
+    """ "Disable Auto-Repeat" of the selected key (``set_dont_repeat``)."""
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['set_dont_repeat'] = 'set_dont_repeat'
+    value: bool
+
+
+class SelectTab(Record):
+    """The On Press or On Release tab (``show_press_script``, ``show_release_script``; the first release asks a ``showinfo``).
+
+    It runs no check: send ``check_script`` after it, as Tk's timer checks the shown script.
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['select_tab'] = 'select_tab'
+    tab: Literal['press', 'release']
+
+
+class StoreScript(Record):
+    """The script box's text, as CodeMirror gives it, into the shown script of the selected key (``store_edit``).
+
+    The core adds the one line break a Tk text box ends with, so the model is the one Tk keeps.
+    ``profile``, ``slot`` and ``tab`` are the selection the text was typed for: when any changed
+    since (a key command clicks the key again, which shows On Press), the command is ``invalid``
+    and changes nothing. Send it once per pause in typing, then ``check_script``.
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['store_script'] = 'store_script'
+    profile: int
+    slot: int
+    tab: Literal['press', 'release']
+    text: str
+
+
+class CheckScript(Record):
+    """Compile the shown script and put the result in ``KeyEditor.check`` (``script_editor_flow.check_syntax``).
+
+    An edit, not a query: it reads the live model and compiles on the flow thread, after the
+    ``store_script`` before it. Unless ``force``, a listing that was checked last is not checked
+    again; send ``force`` after the user header changed (Tk: the header window's Save & Close).
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['check_script'] = 'check_script'
+    force: bool = False
+
+
+class StoreHeader(Record):
+    """The header editor's text: store it as the user header and check it (``header_check.store_and_check``)."""
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['store_header'] = 'store_header'
+    text: str
+
+
+Command = Annotated[
+    GetState
+    | OpenFolder
+    | Connect
+    | Save
+    | SelectProfile
+    | NewProfile
+    | DuplicateProfile
+    | RenameProfile
+    | RemoveProfile
+    | MoveProfile
+    | SetProfileColor
+    | SetKeydownColor
+    | SetKeydownColorEnabled
+    | SetDimUnused
+    | SetHalfstep
+    | SetLandscape
+    | SelectKey
+    | MoveKey
+    | TurnPage
+    | RenameKey
+    | RemoveKey
+    | SetKeyColor
+    | SetKeyCustomColor
+    | SetAllowAbort
+    | SetDontRepeat
+    | SelectTab
+    | StoreScript
+    | CheckScript
+    | StoreHeader,
+    Field(discriminator='name'),
+]
 
 
 class Hello(Record):
@@ -175,11 +488,95 @@ class HelloReply(Record):
     frozen: bool
 
 
+class ScriptTab(StrEnum):
+    """The script editor's tab: the On Press or the On Release script."""
+
+    PRESS = 'press'
+    RELEASE = 'release'
+
+
+class KeyNameLimitKind(StrEnum):
+    """Which key-name hint to show: 5 letters on a Pro upright, 4 rotated, 7 and one line on a 2020 (KY-4)."""
+
+    PORTRAIT = 'portrait'
+    LANDSCAPE = 'landscape'
+    DP20 = 'dp20'
+
+
+class KeyView(Record):
+    """A slot of the selected profile that holds a key, without its scripts.
+
+    ``number`` is the key's file number on the target (``key<number>.txt``): the slot plus one
+    on a Pro, the 2020 number on a 2020 (Pro key 5 is 2020 key 4), None when the target has
+    no such key (KY-24). ``name`` and ``name_line2`` are the label lines as loaded (None when
+    the file has none); ``label``, ``background`` and ``foreground`` are what the grid shows
+    (``key_grid_flow.key_face``: cleaned text, the key's or the profile's colour, ``black`` or
+    ``white`` text). ``color`` is the key's own colour, None for the profile's background.
+    """
+
+    slot: int
+    number: int | None
+    name: str | None
+    name_line2: str | None
+    label: str
+    background: str
+    foreground: str
+    color: str | None
+    allow_abort: bool
+    dont_repeat: bool
+    has_release_script: bool
+
+
+class ProfileView(Record):
+    """The selected profile: its settings and every slot that holds a key.
+
+    ``kd_color`` None means the custom key-down colour is off. An empty slot is drawn in
+    ``bg_color``, or in the UI's own dim colour when ``dim_unused`` (``key_grid_flow.redraw_keys``).
+    """
+
+    name: str
+    bg_color: str
+    kd_color: str | None
+    dim_unused: bool
+    landscape: bool
+    upper_halfstep: bool
+    lower_halfstep: bool
+    keys: tuple[KeyView, ...]
+
+
+class EditorCheck(Record):
+    """A syntax check's result: ``text`` under the box, ``ok``, and ``line`` (from 1) to mark, None for none."""
+
+    ok: bool
+    text: str
+    line: int | None
+
+
+class KeyEditor(Record):
+    """The selected slot: the name box's text and the shown tab's script, as Tk shows them.
+
+    ``exists`` is False for an empty slot (Tk then shows the hint instead of the scripts).
+    ``check`` is the last syntax check of the shown script: None before one and for an empty slot.
+    """
+
+    slot: int
+    exists: bool
+    name_text: str
+    script: str
+    check: EditorCheck | None
+
+
 class State(Record):
     """What the UI shows. ``version`` grows with every state the core sends; a lower one is stale.
 
     ``operation`` names the running operation, None when idle. ``unsaved`` is
-    ``Session.has_unsaved_changes``.
+    ``Session.has_unsaved_changes``. ``editable`` is False until a load and after a failed
+    Connect (Tk disables its edit controls and Save then); every edit is refused meanwhile.
+    ``max_profiles`` is the target model's profile limit (63 on a Pro, 31 on a 2020).
+    ``visible_slots`` are the slots the grid shows: the model's (B13) and the shown expansion
+    module's (``expansion_page``, 0 to 3). ``key_name_limit`` is None while no profile is selected.
+    ``user_header`` is the user header as the header editor shows it; ``header_check`` the
+    result of the last ``store_header``.
     """
 
     type: Literal['state'] = 'state'
@@ -190,6 +587,18 @@ class State(Record):
     device_model: DeviceModel
     connection: ConnectionKind
     profile_names: tuple[str, ...]
+    editable: bool
+    max_profiles: int
+    selected_profile: int | None
+    profile: ProfileView | None
+    expansion_page: int
+    visible_slots: tuple[int, ...]
+    key_name_limit: KeyNameLimitKind | None
+    selected_key: int | None
+    tab: ScriptTab
+    key_editor: KeyEditor | None
+    user_header: str
+    header_check: EditorCheck | None
 
 
 class QuestionKind(StrEnum):
@@ -257,10 +666,13 @@ class Progress(Record):
 
 class ErrorCode(StrEnum):
     """``refused``: another operation runs. ``no_hello``: no accepted ``Hello`` yet.
-    ``bad_message``: the line is not a valid message. ``internal``: a bug in the core; the core keeps running.
+    ``bad_message``: the line is not a valid message. ``invalid``: an edit that does not fit the
+    state (nothing editable, a profile or slot that does not exist); it changed nothing.
+    ``internal``: a bug in the core; the core keeps running.
     """
 
     REFUSED = 'refused'
+    INVALID = 'invalid'
     NO_HELLO = 'no_hello'
     BAD_MESSAGE = 'bad_message'
     INTERNAL = 'internal'

@@ -132,9 +132,12 @@ class SkippedOnLoad:
         self._kept = frozenset(follow(path, renamed) for path in self._kept)
         self._report = replace(released, skipped=tuple(item for item in released.skipped if item.path not in gone))
 
+    def pending_notice(self) -> str:
+        """The notice text while it is owed (after a load that skipped anything, until taken), else ''."""
+        return skipped_notice_text(self._report) if self._notice_pending else ''
+
     def take_notice(self) -> str:
         """The notice text the first time after a load that skipped anything, else ''."""
-        if not self._notice_pending:
-            return ''
+        notice = self.pending_notice()
         self._notice_pending = False
-        return skipped_notice_text(self._report)
+        return notice

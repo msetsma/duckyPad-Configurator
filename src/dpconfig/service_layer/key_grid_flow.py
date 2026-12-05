@@ -17,6 +17,7 @@ drag cannot drop on them; which slots show is ``key_slots.visible_slots``.
 """
 
 from collections.abc import Container, Iterable
+from dataclasses import dataclass
 from typing import cast
 
 from dpconfig.domain.dp_constants import (
@@ -35,9 +36,12 @@ from dpconfig.service_layer.ui_text import adapt_color, key_button_text, key_nam
 
 
 __all__ = [
+    'KeyFace',
     'clear_keys',
     'click_key',
     'find_slot',
+    'key_face',
+    'key_name_limit',
     'next_page',
     'previous_page',
     'redraw_keys',
@@ -49,6 +53,7 @@ __all__ = [
     'select_profile',
     'show_model',
     'show_page',
+    'shown_slots',
     'start_drag',
 ]
 
@@ -71,10 +76,40 @@ def _is_narrow_slot(slot: int) -> bool:
     return bool(is_rotary_encoder_button(slot) or is_expansion_button(slot))
 
 
-def _visible(state: AppState) -> frozenset[int]:
+@dataclass(frozen=True)
+class KeyFace:
+    """How the grid draws a slot that holds a key: its text, background and text colour (``#rrggbb``, a colour name)."""
+
+    text: str
+    background: str
+    foreground: str
+
+
+def shown_slots(state: AppState) -> frozenset[int]:
     """The slots the grid shows for the target model (B13), with the shown expansion module's only (B82)."""
     other_pages = frozenset(SLOT_ORDER.expansion) - frozenset(page_slots(state.expansion_page))
     return visible_slots(state.session.device.device_type) - other_pages
+
+
+def key_name_limit(state: AppState, *, landscape: bool) -> KeyNameLimit:
+    """The key-name limit the Key Config label shows for the layout; always the 2020 one on a 2020."""
+    if has_one_line_labels(state):
+        return KeyNameLimit.DP20
+    return KeyNameLimit.LANDSCAPE if landscape else KeyNameLimit.PORTRAIT
+
+
+def key_face(profile: dp_profile, slot: int) -> KeyFace | None:
+    """The face of ``slot`` of ``profile``; None for an empty slot.
+
+    The key's colour, else the profile's background; the label colour follows it
+    (``ui_text.adapt_color``). An encoder slot shows label line 1 only, raw.
+    """
+    key = cast('dp_key | None', profile.keylist[slot])
+    if key is None:
+        return None
+    color = key.color if key.color is not None else profile.bg_color
+    text = key_name_text(key.name) if is_rotary_encoder_button(slot) else key_button_text(key.name, key.name_line2)
+    return KeyFace(text=text, background=rgb_to_hex(color), foreground=adapt_color(color))
 
 
 def _place_keys(state: AppState, ports: KeyGridPorts, *, landscape: bool) -> None:
@@ -84,14 +119,10 @@ def _place_keys(state: AppState, ports: KeyGridPorts, *, landscape: bool) -> Non
     taken out again (only a 2020 has any). The layout is remembered, so
     ``show_model`` can place the slots again when the model changes.
     """
-    if has_one_line_labels(state):
-        limit = KeyNameLimit.DP20
-    else:
-        limit = KeyNameLimit.LANDSCAPE if landscape else KeyNameLimit.PORTRAIT
-    ports.keys.show_name_limit(limit)
+    ports.keys.show_name_limit(key_name_limit(state, landscape=landscape))
     ports.grid.place_keys(landscape=landscape)
     state.keys_landscape = landscape
-    visible = _visible(state)
+    visible = shown_slots(state)
     hidden = tuple(slot for slot in SLOT_ORDER.grid if slot not in visible)
     if hidden:
         ports.grid.hide_keys(hidden)
@@ -118,15 +149,10 @@ def redraw_keys(state: AppState, ports: KeyGridPorts, profile_index: int | None)
         return
     profile = _profile(state, profile_index)
     _place_keys(state, ports, landscape=bool(profile.is_landscape))
-    for slot, item in enumerate(profile.keylist):
-        key = cast('dp_key | None', item)
-        if key is not None:
-            color = key.color if key.color is not None else profile.bg_color
-            background = rgb_to_hex(color)
-            text = key_button_text(key.name, key.name_line2)
-            if is_rotary_encoder_button(slot):
-                text = key_name_text(key.name)
-            ports.grid.draw(slot, text=text, background=background, foreground=adapt_color(color))
+    for slot in range(len(profile.keylist)):
+        face = key_face(profile, slot)
+        if face is not None:
+            ports.grid.draw(slot, text=face.text, background=face.background, foreground=face.foreground)
         elif profile.dim_unused is False:
             ports.grid.draw(slot, text='', background=rgb_to_hex(profile.bg_color))
         elif profile.dim_unused:
@@ -236,7 +262,7 @@ def start_drag(state: AppState, ports: KeyGridPorts, slot: int, x_root: int, y_r
     if _key_at(state, profile_index, slot) is None:
         state.drag = DragState()
         return
-    destination = find_slot(ports.grid.slot_boxes(), x_root, y_root, _visible(state))
+    destination = find_slot(ports.grid.slot_boxes(), x_root, y_root, shown_slots(state))
     if slot == destination:
         state.drag = DragState()
         return

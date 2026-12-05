@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { App, TITLE } from './App';
+import { PROTOCOL } from './generated/core-protocol';
 import { FakeCore } from './transport/fake';
 import type { CoreStatus, Transport } from './transport/types';
 
@@ -16,7 +17,7 @@ describe('app frame', () => {
   it('says hello, asks for the state and shows "Not connected"', async () => {
     const fake = setup();
     await waitFor(() => expect(status()).toHaveTextContent('Not connected'));
-    expect(fake.sent[0]).toEqual({ type: 'hello', protocol: 1 });
+    expect(fake.sent[0]).toEqual({ type: 'hello', protocol: PROTOCOL });
     expect(fake.sent[1]).toMatchObject({ type: 'cmd', command: { name: 'get_state' } });
     expect(document.title).toBe(TITLE);
     expect(screen.getByText('No duckyPad loaded')).toBeInTheDocument();
@@ -111,7 +112,7 @@ describe('app frame', () => {
     act(() => fake.exit(3));
     await waitFor(() => expect(status()).toHaveTextContent('exit code 3'));
     // A line the core wrote before it ended, delivered after the exit event.
-    act(() => (fake as unknown as { emit: (m: unknown) => void }).emit({ type: 'hello', protocol: 1, accepted: true, pid: 1, frozen: false }));
+    act(() => (fake as unknown as { emit: (m: unknown) => void }).emit({ type: 'hello', protocol: PROTOCOL, accepted: true, pid: 1, frozen: false }));
     await new Promise((r) => setTimeout(r, 20));
     expect(status()).toHaveTextContent('exit code 3');
   });

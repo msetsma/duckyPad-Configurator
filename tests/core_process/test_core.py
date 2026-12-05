@@ -13,6 +13,7 @@ import pytest
 from core_process.core_support import TIMEOUT_S, Block, Edit, Fail, Peer, Slow
 from dpconfig.entrypoints.core_process import core as core_module
 from dpconfig.entrypoints.core_process.core import Core, new_app_state
+from dpconfig.entrypoints.core_process.editor import EditorView
 from dpconfig.entrypoints.core_process.protocol import PROTOCOL, GetState
 from dpconfig.entrypoints.core_process.transport import LineWriter
 
@@ -215,12 +216,12 @@ def test_a_state_that_cannot_be_built_still_ends_the_operation_and_replies(
     real = core_module.take_state
     calls = {'n': 0}
 
-    def broken_once(app: Any, version: int) -> Any:
+    def broken_once(app: Any, view: Any, version: int) -> Any:
         calls['n'] += 1
         if calls['n'] == 1:
             message = 'a broken model'
             raise ValueError(message)
-        return real(app, version)
+        return real(app, view, version)
 
     monkeypatch.setattr(core_module, 'take_state', broken_once)
     peer.submit(1, Slow())
@@ -240,7 +241,7 @@ def test_a_path_that_is_not_utf8_goes_out_escaped_and_comes_back_unchanged() -> 
     path = '/media/\udcff\udcfeprofiles/é'
     app = new_app_state()
     app.session.root_path = path
-    writer.send(core_module.take_state(app, 1))
+    writer.send(core_module.take_state(app, EditorView(), 1))
     line = sink.getvalue()
     assert writer.alive is True
     assert line.isascii()
