@@ -29,7 +29,7 @@ from profile_support import STDLIB_LINES, TREES
 from save_fakes import RecordingGui, make_save_run
 
 from core_process.core_support import TIMEOUT_S, Peer
-from dpconfig.adapters import sync_exec
+from dpconfig.adapters import hid_op, sync_exec
 from dpconfig.adapters.check_update import UpdateStatus
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO
 from dpconfig.domain.duck_objs import dp_key
@@ -60,6 +60,7 @@ from dpconfig.service_layer import (
     stale_key_files,
     startup_checks,
 )
+from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.connect_flow import ChoiceUnansweredError
 from dpconfig.service_layer.session import Session
@@ -199,6 +200,7 @@ class Side:
     root: Path
     scenario: Scenario
     opened_urls: list[str] = field(default_factory=list)
+    shown_profiles: list[str] = field(default_factory=list)
 
     @property
     def target(self) -> Path:
@@ -225,7 +227,11 @@ class Side:
         deps = make_save_run(
             self.root, RecordingGui(), session, apply_sync=_copy_ops, now=lambda: start + timedelta(seconds=next(ticks))
         ).ports.deps
-        return replace(deps, progress=ui.progress, pump=ui.pump)
+        return replace(deps, progress=ui.progress, pump=ui.pump, show_profile=self._show_profile)
+
+    def _show_profile(self, info: object, name: str) -> None:
+        del info
+        self.shown_profiles.append(name)
 
     def adapters(self, session: Session) -> Adapters:
         def msc_wait(status: object, pump: object) -> Any:
@@ -552,8 +558,10 @@ def _side(tmp_path: Path, name: str, scenario: Scenario) -> Side:
 def test_the_core_asks_what_tk_asks_in_its_order(tmp_path: Path, make_peer: Callable[..., Peer], name: str) -> None:
     scenario = SCENARIOS[name]
     direct = _run_direct(_side(tmp_path, 'direct', scenario), scenario.answers)
-    core = _run_core(_side(tmp_path, 'core', scenario), scenario.answers, make_peer)
+    core_side = _side(tmp_path, 'core', scenario)
+    core = _run_core(core_side, scenario.answers, make_peer)
     assert direct.order() == list(scenario.order)
+    assert core_side.shown_profiles == []  # the core passes no profile name to Save yet (phase 3 PR 4 does)
     assert core.asked == direct.asked
     assert core.statuses == direct.statuses
     assert core.model == direct.model
@@ -768,3 +776,11 @@ def test_a_scan_failed_choice_without_an_answer_loads_nothing(tmp_path: Path, ma
     assert [m for m in end if m['type'] == 'question'] == []
     assert side.opened_urls == []
     assert peer.core.app.session.root_path == ''
+
+
+def test_the_real_adapters_build_save_deps_through_device_wiring() -> None:
+    """``Adapters.real`` builds Save's deps with ``device_wiring.save_deps``: the F13 profile switch included."""
+    ui = device_wiring.SaveUi(msc_drive=lambda info: None, progress=lambda text: None, pump=lambda: None)
+    deps = Adapters.real(AppConfig.from_env({})).save_deps(ui)
+    assert deps.show_profile is hid_op.show_profile
+    assert (deps.msc_drive, deps.progress, deps.pump) == (ui.msc_drive, ui.progress, ui.pump)

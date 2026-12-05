@@ -59,7 +59,7 @@ Each command record has a `kind` (`protocol.CommandKind`):
 | `get_state` | query | | Sends the current `State` again. |
 | `open_folder` | operation | `path`: a folder, or null to ask (`askdirectory`) | Loads a local profile folder as the target (`connect_flow.open_folder`): Connect's "not found" path after its OK, without the scan. Asks about unsaved changes first; a load that fails or is cancelled keeps the previous target. |
 | `connect` | operation | | Scans for a duckyPad and loads its profiles (`connect_flow.connect_button_click`), the device picker and the firmware gate included. |
-| `save` | operation | | Waits for a running stdlib fetch (status `Fetching standard library...`), then Saves (`save_flow.save_click`). With nothing loaded yet (Tk keeps its Save button off then) it shows one `showerror` and writes nothing. |
+| `save` | operation | | Waits for a running stdlib fetch (status `Fetching standard library...`), then Saves (`save_flow.save_click`). It passes no profile name, so Save does not switch the duckyPad's profile after the reboot (F13's switch waits for the selected profile as core state). With nothing loaded yet (Tk keeps its Save button off then) it shows one `showerror` and writes nothing. |
 
 ## Questions
 
