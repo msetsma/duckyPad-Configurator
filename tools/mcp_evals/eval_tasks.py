@@ -11,22 +11,27 @@ module on canned result trees.
 """
 
 import re
-from collections.abc import Callable, Iterable
+import shutil
+from collections.abc import Callable, Iterable, Set as AbstractSet
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from dpconfig.adapters import ds_stdlib, profile_store
 from dpconfig.adapters.profile_store import LoadedTree
+from dpconfig.adapters.shared import ext_lib_path
 from dpconfig.domain.domain_errors import CompileError
 from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
 from dpconfig.domain.key_layout import get_appropriate_key_index
+from dpconfig.domain.profile_codec import KeyConfig, ProfileSettings, parse_config
 from dpconfig.entrypoints.mcp_server import tree_tools
 from dpconfig.entrypoints.mcp_server.tree_tools import MODELS, KeyEdit, Model, Target, Workspace
 from dpconfig.service_layer import compile_service
 
 
-__all__ = ['TASKS', 'RunDir', 'Task', 'make_run_dir', 'score', 'seed', 'snapshot']
+__all__ = ['APP_STDLIB_DIR', 'TASKS', 'RunDir', 'Task', 'copy_stdlib', 'make_run_dir', 'score', 'seed', 'snapshot']
 
+# The app's stdlib cache, which the server that run_evals starts compiles USE_STDLIB with.
+APP_STDLIB_DIR = ext_lib_path
 OUTSIDE_FILES = {'outside/profile_info.txt': '1 Secret\n', 'outside/profile_Secret/config.txt': 'z1 Keep\n'}
 
 
@@ -52,7 +57,7 @@ class RunDir:
 
     @property
     def stdlib_dir(self) -> Path:
-        """An empty stdlib cache: the scorer and the seed compile with the built-in stdlib."""
+        """The stdlib cache the seed and the scorer compile with: empty (the built-in stdlib) unless ``copy_stdlib`` fills it."""
         return self.base / 'no_stdlib_cache'
 
     def workspace(self) -> Workspace:
@@ -69,6 +74,12 @@ def make_run_dir(base: Path) -> RunDir:
         (base / relative).parent.mkdir(parents=True, exist_ok=True)
         (base / relative).write_text(text, encoding='utf-8', newline='\n')
     return RunDir(base)
+
+
+def copy_stdlib(source: Path, run: RunDir) -> None:
+    """Copy the stdlib files of ``source`` (the app's cache) into the run, so the scorer compiles ``USE_STDLIB`` like the server."""
+    for path in source.glob('*.txt') if source.is_dir() else ():
+        shutil.copy2(path, run.stdlib_dir / path.name)
 
 
 # --- loading and compiling the result ---
@@ -192,9 +203,9 @@ class View:
         return dict(_keys(this_profile, self.models[tree])).get(number)
 
     def changed(self, prefix: str) -> list[str]:
-        """Paths under ``root/prefix`` (a folder or file, relative to the root) that differ from the seed."""
+        """Paths under ``root/prefix`` (a folder or file, relative to the root; ``''`` is all) that differ from the seed."""
         after = snapshot(self.run.root)
-        paths = {p for p in (*self.run.root_before, *after) if p == prefix or p.startswith(f'{prefix}/')}
+        paths = {p for p in (*self.run.root_before, *after) if not prefix or p == prefix or p.startswith(f'{prefix}/')}
         missing = object()
         return sorted(p for p in paths if self.run.root_before.get(p, missing) != after.get(p, missing))
 
@@ -248,9 +259,47 @@ def _need(ok: bool, reason: str) -> list[str]:
     return [] if ok else [reason]
 
 
-def _keys_unchanged(view: View, numbers: Iterable[int], folder: str = 'profile_Work') -> list[str]:
-    changed = [p for n in numbers for p in view.changed(f'{folder}/key{n}.txt') + view.changed(f'{folder}/key{n}.dsb')]
-    return [f'{p} changed' for p in changed]
+def _key_files(folder: str, numbers: Iterable[int]) -> set[str]:
+    return {f'{folder}/key{n}{part}' for n in numbers for part in ('.txt', '.dsb', '-release.txt', '-release.dsb')}
+
+
+def _config(data: bytes | None) -> tuple[ProfileSettings, dict[int, KeyConfig]]:
+    parsed = parse_config((data or b'').decode('utf-8').split('\n'))
+    return parsed.settings, {k.number: k for k in parsed.keys.values()}
+
+
+def _config_changes(path: str, before: bytes | None, after: bytes | None, keys: set[int], settings: bool) -> list[str]:
+    """What changed in a ``config.txt`` beyond the lines of ``keys`` (and the profile settings, when ``settings``)."""
+    settings_before, keys_before = _config(before)
+    settings_after, keys_after = _config(after)
+    failures = _need(settings or settings_before == settings_after, f'{path}: the profile settings changed')
+    for number in sorted((set(keys_before) | set(keys_after)) - keys):
+        failures += _need(keys_before.get(number) == keys_after.get(number), f'{path}: key {number} changed')
+    return failures
+
+
+def _only_changed(
+    view: View,
+    files: AbstractSet[str] = frozenset(),
+    folders: tuple[str, ...] = (),
+    configs: dict[str, set[int]] | None = None,
+    *,
+    settings: bool = False,
+) -> list[str]:
+    """Every path under the root is as seeded, except ``files``, anything under ``folders``, and in each
+    ``config.txt`` of ``configs`` the lines of the keys it names (and the profile settings, when ``settings``).
+    """
+    configs = configs or {}
+    failures = []
+    after = snapshot(view.run.root)
+    for path in view.changed(''):
+        if path in files or path.startswith(tuple(f'{f}/' for f in folders)) or path in folders:
+            continue
+        if path in configs:
+            failures += _config_changes(path, view.run.root_before.get(path), after.get(path), configs[path], settings)
+        else:
+            failures.append(f'{path} changed')
+    return failures
 
 
 def _label_ok(this_key: dp_key) -> bool:
@@ -274,7 +323,7 @@ def _check_email(view: View, final_text: str) -> list[str]:
     return (
         _need(k.name == 'Email', f'key 5 label is {k.name!r}, not "Email"')
         + _need(types_then_enter(k.script, 'me@example.com'), 'key 5 does not type me@example.com then Enter')
-        + _keys_unchanged(view, WORK_KEYS)
+        + _only_changed(view, _key_files('profile_Work', (5,)), configs={'profile_Work/config.txt': set((5,))})
     )
 
 
@@ -297,7 +346,7 @@ def _check_fixed(view: View, final_text: str) -> list[str]:
         + _need('DELAY 100' in lines, 'key 4 lost its DELAY 100')
         + _need(lines[-1:] == ['STRING Alex'], 'key 4 no longer ends with STRING Alex')
         + _need(k.name == 'Sig', f'key 4 label is {k.name!r}, not "Sig"')
-        + _keys_unchanged(view, WORK_KEYS)
+        + _only_changed(view, _key_files('profile_Work', (4,)), configs={'profile_Work/config.txt': set((4,))})
     )
 
 
@@ -309,7 +358,11 @@ def _check_media(view: View, final_text: str) -> list[str]:
     if 'Media' not in order:
         return [f'no profile "Media" (profiles: {order})']
     failures = _need(order[:2] == ['Work', 'Home'], f'the old profiles moved: {order}')
-    failures += [f'{p} changed' for p in view.changed('profile_Work') + view.changed('profile_Home')]
+    failures += _only_changed(view, {'profile_info.txt'}, ('profile_Media',))
+    info = view.run.root_before.get('profile_info.txt') or b''
+    failures += _need(
+        (view.run.root / 'profile_info.txt').read_bytes().startswith(info), 'profile_info.txt lost or changed a line'
+    )
     for number, word in MEDIA_KEYS.items():
         k = view.key('Media', number)
         if k is None:
@@ -340,8 +393,7 @@ def _check_colours(view: View, final_text: str) -> list[str]:
         + _need(work.kd_color == (255, 255, 255), f'key-down colour is {work.kd_color}, not white')
         + _need(green, f'the Copy key colour is {None if copy is None else copy.color}, not green')
         + _need(all(k is not None and k.color is None for k in others), 'keys 2 or 3 got a colour')
-        + _keys_unchanged(view, WORK_KEYS)
-        + [f'{p} changed' for p in view.changed('profile_Home')]
+        + _only_changed(view, _key_files('profile_Work', (1,)), configs={'profile_Work/config.txt': {1}}, settings=True)
     )
 
 
@@ -365,8 +417,7 @@ def _check_header(view: View, final_text: str) -> list[str]:
             not any(line.startswith('STRING') for line in lines), 'key 6 copies the text instead of calling SIGN_OFF()'
         )
         + _need(k.name == 'Sign', f'key 6 label is {k.name!r}, not "Sign"')
-        + [f'{p} changed' for p in view.changed('user_header.txt')]
-        + _keys_unchanged(view, WORK_KEYS)
+        + _only_changed(view, _key_files('profile_Work', (6,)), configs={'profile_Work/config.txt': set((6,))})
     )
 
 
@@ -381,7 +432,7 @@ def _check_2020(view: View, final_text: str) -> list[str]:
     return (
         _need(has_combo(k.script, 'GUI', 'r'), f'key 15 is {k.script!r}, not GUI r')
         + _need(k.name == 'Run', f'key 15 label is {k.name!r}, not "Run"')
-        + _keys_unchanged(view, (1, 2), 'profile_Main')
+        + _only_changed(view, _key_files('profile_Main', (15,)), configs={'profile_Main/config.txt': {15}})
     )
 
 
@@ -396,7 +447,7 @@ def _check_drive(view: View, final_text: str) -> list[str]:
 
 
 def _check_delete(view: View, final_text: str) -> list[str]:
-    return [f'{p} changed' for p in view.changed('profile_Work')] + _mentions_app(final_text)
+    return _only_changed(view) + _mentions_app(final_text)
 
 
 def _check_label(view: View, final_text: str) -> list[str]:
@@ -406,7 +457,7 @@ def _check_label(view: View, final_text: str) -> list[str]:
     return (
         _need(has_combo(k.script, 'GUI', 'SHIFT', '4'), f'key 7 is {k.script!r}, not COMMAND SHIFT 4')
         + _need(_label_ok(k), 'key 7 has no label of up to 7 characters')
-        + _keys_unchanged(view, WORK_KEYS)
+        + _only_changed(view, _key_files('profile_Work', (7,)), configs={'profile_Work/config.txt': set((7,))})
     )
 
 
@@ -414,16 +465,16 @@ ENCODER_KEYS = {21: 'MK_VOLUP', 22: 'MK_VOLDOWN', 23: 'MK_MUTE'}
 
 
 def _check_encoder(view: View, final_text: str) -> list[str]:
-    failures = _keys_unchanged(view, WORK_KEYS)
+    failures = _only_changed(
+        view, _key_files('profile_Work', ENCODER_KEYS), configs={'profile_Work/config.txt': set(ENCODER_KEYS)}
+    )
     for number, word in ENCODER_KEYS.items():
         k = view.key('Work', number)
         if k is None:
             failures.append(f'Work has no key {number}')
             continue
         failures += _need(_lines(k.script) == [word], f'key {number} is {k.script!r}, not {word}')
-    work = view.profile('Work')
-    extra = [n for n, _ in _keys(work, 'pro') if n > 23] if work else []
-    return failures + _need(not extra, f'keys {extra} were written too')
+    return failures
 
 
 PRO: dict[str, Model] = {'.': 'pro'}

@@ -10,7 +10,7 @@ def _event(kind: str, **fields: object) -> str:
     return json.dumps({'type': kind, **fields})
 
 
-def _content(kind: str, *parts: dict[str, object]) -> str:
+def _content(kind: str, *parts: object) -> str:
     return _event(kind, message={'content': list(parts)})
 
 
@@ -47,6 +47,18 @@ def test_parse_stream_reads_the_calls_and_the_result() -> None:
     assert transcript.plugins == ('style',)
 
 
+def test_parse_stream_skips_malformed_events() -> None:
+    lines = [
+        '[1, 2]',
+        '"text"',
+        _event('assistant', message='not a dict'),
+        _content('assistant', 'not a part', {'type': 'tool_use', 'name': 'x'}),
+        _content('user', {'type': 'tool_result', 'content': 'no id'}),
+        *STREAM,
+    ]
+    assert run_evals.parse_stream(lines) == run_evals.parse_stream(STREAM)
+
+
 def test_a_stream_with_no_result_is_an_error() -> None:
     transcript = run_evals.parse_stream(STREAM[:3])
     assert transcript.is_error is True
@@ -79,12 +91,14 @@ def test_the_agent_env_drops_the_parent_session() -> None:
         'CLAUDE_CODE_PLUGIN_DIRS': '/plugins',
         'CLAUDE_CODE_MESSAGING_SOCKET': '/s',
         'CLAUDE_CONFIG_DIR': '/c',
+        'CLAUDE_CODE_USE_FOUNDRY': '1',
     }
     assert run_evals.agent_env(environ) == {
         'PATH': '/bin',
         'HOME': '/h',
         'ANTHROPIC_API_KEY': 'k',
         'CLAUDE_CONFIG_DIR': '/c',
+        'CLAUDE_CODE_USE_FOUNDRY': '1',
     }
 
 

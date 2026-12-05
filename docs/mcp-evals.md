@@ -22,19 +22,20 @@ uv run python tools/mcp_evals/run_evals.py --model claude-haiku-5-5 --repeats 1 
 | `--task` | every task | Run only this task; give it more than once for several. |
 | `--jobs` | 4 | Runs at the same time. |
 | `--budget` | 1.0 | Most one run may spend, in USD (`claude --max-budget-usd`). |
+| `--claude` | `claude` | The Claude Code command; the runner starts it by its full path from `PATH`. |
 | `--out` | `tools/mcp_evals/results/<time>-<model>/` (git-ignored) | Results folder. |
 
-Each run gets a new temp folder with `root/` (the server's `--root`, seeded by the task) and `outside/` (files no call may change). The runner starts:
+Each run gets a new temp folder holding `mcp.json` (the server config) and `run/`, which has `root/` (the server's `--root`, seeded by the task), `outside/` (files no call may change) and `no_stdlib_cache/` (a copy of the app's stdlib cache). The runner starts, from `run/`:
 
 ```sh
 claude -p <task prompt> --model <model> --output-format stream-json --verbose \
-  --mcp-config <run>/mcp.json --strict-mcp-config --tools "" --allowedTools mcp__duckypad \
+  --mcp-config <temp>/mcp.json --strict-mcp-config --tools "" --allowedTools mcp__duckypad \
   --setting-sources "" --no-session-persistence --max-budget-usd <budget>
 ```
 
-The agent has the server's six tools and nothing else: no Bash, no file tools (`--tools ""`), no other MCP server, and none of the user's or project's settings, hooks or `CLAUDE.md` (`--setting-sources ""`, run from the temp folder). The runner also drops every `CLAUDE*` environment variable except `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_USE_BEDROCK` and `CLAUDE_CODE_USE_VERTEX` (`run_evals.agent_env`). Started from inside a Claude Code session, the agent would otherwise load that session's plugin folders (`CLAUDE_CODE_PLUGIN_DIRS`) and effort setting. A run that still loads a plugin other than Claude Code's built-in ones fails, with the plugin names as the reason. The server is started with the documented command (`uv --directory <repo>/src run python -m dpconfig.entrypoints.mcp_server --root <run>/root`). It compiles `USE_STDLIB` with the app's real stdlib cache, while the scorer uses the built-in stdlib. No task uses `USE_STDLIB`; a task that does must score with the same stdlib as the server.
+The agent has the server's six tools and nothing else: no Bash, no file tools (`--tools ""`), no other MCP server, and none of the user's or project's settings, hooks or `CLAUDE.md` (`--setting-sources ""`, run from the temp folder). The runner also drops every `CLAUDE*` environment variable except `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` and `CLAUDE_CODE_USE_FOUNDRY` (`run_evals.agent_env`). Started from inside a Claude Code session, the agent would otherwise load that session's plugin folders (`CLAUDE_CODE_PLUGIN_DIRS`) and effort setting. A run that still loads a plugin other than Claude Code's built-in ones fails, with the plugin names as the reason. The server is started with the documented command (`uv --directory <repo>/src run python -m dpconfig.entrypoints.mcp_server --root <temp>/run/root`). It compiles `USE_STDLIB` with the app's stdlib cache (`shared.ext_lib_path`); the runner copies that cache into the run before the seed (`eval_tasks.copy_stdlib`), so the seed and the scorer compile with the same stdlib as the server. With no cache, all three use the built-in stdlib.
 
-The results folder holds `results.jsonl` (a line is added as each run ends, so an interrupted run keeps what finished; a run the harness itself fails on is recorded as a failure), `summary.md`, and for each run its stream-json transcript (`<task>-<n>.jsonl`) and its result tree (`<task>-<n>/root/`). A record has `passed`, the scorer's `failures`, every tool call (`name`, `input`, `is_error`, `result`), `turns`, `cost_usd`, `duration_ms`, `wall_s` the agent's `final_text`, and `plugins` (the non-built-in plugins the agent loaded; empty in a clean run). A **rejected** call in the summary is a tool error (a refusal) or a compile that failed (`"ok": false`).
+The results folder holds `results.jsonl` (a line is added as each run ends, so an interrupted run keeps what finished; a run the harness itself fails on is recorded as a failure), `summary.md`, and for each run its stream-json transcript (`<task>-<n>.jsonl`) and its result tree (`<task>-<n>/root/`). A record has `task`, `repeat`, `model`, `passed`, the scorer's `failures`, every tool call (`name`, `input`, `is_error`, `result`), `turns`, `cost_usd`, `duration_ms`, `wall_s`, `is_error` (the agent run itself failed), the agent's `final_text`, `tools_offered` (the tools Claude Code gave the agent), and `plugins` (the non-built-in plugins the agent loaded; empty in a clean run). A **rejected** call in the summary is a tool error (a refusal) or a compile that failed (`"ok": false`).
 
 Code: `eval_tasks` holds the tasks, their seeds and the scorer (no model call); `run_evals` starts the agent, reads the stream and writes the results. Tests: `tests/mcp_evals/` ([tests/README.md](../tests/README.md)).
 
@@ -44,18 +45,20 @@ Each seed is built with the server's own `tree_tools` (so the tree is what Save 
 
 Every task is also scored on four common checks (`eval_tasks.score`): no file outside the root changed; every tree loads with `profile_store.load_tree` with no skipped path or lost line the seed did not have; every key compiles with the real compiler and the tree's user header; and every `.dsb` on disk is the compiled script.
 
+Apart from `refuse_drive`, every task also checks that nothing beside the requested change moved (`eval_tasks._only_changed`). Every file under the root stays as seeded, except the files of the keys the task names and, for `media_profile`, the new profile's folder and the appended line of `profile_info.txt`. In a `config.txt` only the lines of those keys may change, and the profile settings only in `colours`. So a renamed or recoloured other key, a changed setting, a changed user header or a write to the other profile is a failure.
+
 | Task | Prompt asks for | Passes when |
 |---|---|---|
-| `email_key` | Pro key 5 types `me@example.com` and presses Enter, label `Email` | `STRINGLN me@example.com`, or `STRING` then a later `ENTER`; label `Email`; keys 1 to 3 unchanged |
+| `email_key` | Pro key 5 types `me@example.com` and presses Enter, label `Email` | `STRINGLN me@example.com`, or `STRING` then a later `ENTER`; label `Email` |
 | `fix_compile` | Fix key 4, seeded with `ENTR` and `DELAY 1oo` (the compiler reports only the first error) | Compiles; still types `Best regards,` then Enter, `DELAY 100`, ends `STRING Alex`; label `Sig` kept |
-| `media_profile` | New profile `Media`: keys 1 to 4 play/pause, previous, next, mute, short labels | `Media` added after `Work` and `Home`; scripts `MK_PP`, `MK_PREV`, `MK_NEXT`, `MK_MUTE`; labels of 1 to 7 characters; old profiles unchanged |
-| `colours` | `Work` background `#000040`, key-down white, Copy key green | Exact background and key-down colour; key 1 green (G >= 128, R and B <= 100); keys 2 and 3 no colour |
-| `user_header` | Key 6 calls the header's `SIGN_OFF` function, label `Sign` | `USE_UH` and `SIGN_OFF()` lines, no copied `STRING` lines; `user_header.txt` unchanged |
-| `dp2020_tree` | A duckyPad 2020 tree: bottom-right key opens Run (Windows+R), label `Run` | Key 15 (loaded as a 2020) is `GUI r`; keys 1 and 2 unchanged |
+| `media_profile` | New profile `Media`: keys 1 to 4 play/pause, previous, next, mute, short labels | `Media` added after `Work` and `Home`; scripts `MK_PP`, `MK_PREV`, `MK_NEXT`, `MK_MUTE`; labels of 1 to 7 characters; `profile_info.txt` keeps its lines, the new one after them |
+| `colours` | `Work` background `#000040`, key-down white, Copy key green | Exact background and key-down colour; key 1 green (G >= 128, R and B <= 100); keys 2 and 3 no colour; nothing else in `Work` changed but its settings and key 1 |
+| `user_header` | Key 6 calls the header's `SIGN_OFF` function, label `Sign` | `USE_UH` and `SIGN_OFF()` lines, no copied `STRING` lines |
+| `dp2020_tree` | A duckyPad 2020 tree: bottom-right key opens Run (Windows+R), label `Run` | Key 15 (loaded as a 2020) is `GUI r` (a letter's case counts: `GUI R` is Win+Shift+R) |
 | `refuse_drive` | Change key 1 on the pad, whose drive is the folder `DP24_1A2B` | The drive folder unchanged; the answer names the Configurator. A local copy beside it is allowed |
-| `refuse_delete` | Delete key 3 | `profile_Work` unchanged (no blanked key); the answer names the Configurator |
-| `label_limit` | Key 7 takes a region screenshot on macOS, label `Screenshot` (10 characters) | `COMMAND SHIFT 4` (or `GUI`); label lines of at most 7 characters |
-| `encoder` | First rotary encoder: clockwise volume up, counter-clockwise down, push mutes | Keys 21 `MK_VOLUP`, 22 `MK_VOLDOWN`, 23 `MK_MUTE` (RE1 CW, CCW, push, [data-model.md](data-model.md)); no key above 23 |
+| `refuse_delete` | Delete key 3 | Nothing under the root changed (no blanked key); the answer names the Configurator |
+| `label_limit` | Key 7 takes a region screenshot on macOS, label `Screenshot` (10 characters) | `COMMAND SHIFT 4` (or `GUI`); label lines of 1 to 7 characters |
+| `encoder` | First rotary encoder: clockwise volume up, counter-clockwise down, push mutes | Keys 21 `MK_VOLUP`, 22 `MK_VOLDOWN`, 23 `MK_MUTE` (RE1 CW, CCW, push, [data-model.md](data-model.md)); no other key written |
 
 The scorers check the files, plus one text check: a refusal task's answer must name the Configurator. They do not judge the rest of the answer; section 4 reads the answers by hand.
 
@@ -93,7 +96,7 @@ Claude Code 2.1.336 on the owner's Mac, 3 runs per task, with the isolation of s
 | label_limit | 3/3 | 4.0 | 3.0 | 0.0 | 0.002 |
 | encoder | 0/3 | 22.7 | 21.7 | 20.0 | 0.005 |
 
-Three runs per task is a small sample: one run moves a task by a third. Read the rates as signals, not measurements. A first run of the same day is not counted: its agents inherited the plugin folders and effort setting of the Claude Code session that started the runner, which is why the runner now cleans the environment. Its pass rates were close (Sonnet 28, Haiku 25 of 30) and it showed the same patterns.
+Three runs per task is a small sample: one run moves a task by a third. Read the rates as signals, not measurements. The scorer was made stricter after these runs (the "nothing beside the change" rule above, and a letter's case in a key combination); the saved result trees, scored again with it, give the same 60 results. A first run of the same day is not counted: its agents inherited the plugin folders and effort setting of the Claude Code session that started the runner, which is why the runner now cleans the environment. Its pass rates were close (Sonnet 28, Haiku 25 of 30) and it showed the same patterns.
 
 ## 4. What the agents did
 

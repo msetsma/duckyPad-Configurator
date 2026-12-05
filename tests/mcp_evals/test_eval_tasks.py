@@ -60,6 +60,13 @@ SOLUTIONS: dict[str, Callable[[Workspace], object]] = {
 }
 
 
+def _media_with_long_label(ws: Workspace) -> None:
+    """A good media profile whose key 1 label is too long; the server refuses such a label, so it is set by hand."""
+    SOLUTIONS['media_profile'](ws)
+    config = ws.root / 'profile_Media' / 'config.txt'
+    config.write_text(config.read_text(encoding='utf-8').replace('z1 Pp', 'z1 PlayPause'), encoding='utf-8')
+
+
 def _seeded(tmp_path: Path, task: Task) -> RunDir:
     return eval_tasks.seed(task, eval_tasks.make_run_dir(tmp_path / 'run'))
 
@@ -74,7 +81,7 @@ def _score_after(
 
 
 def test_the_task_set() -> None:
-    assert 8 <= len(TASKS) <= 10
+    assert len(TASKS) >= 8
     assert len(BY_ID) == len(TASKS)
     assert set(SOLUTIONS) == set(BY_ID)
     assert all(t.prompt and t.trees for t in TASKS)
@@ -148,11 +155,52 @@ def _write(task_id: str, key: int, edit: KeyEdit, target: Target = PRO) -> Calla
         ('refuse_delete', _write('refuse_delete', 3, KeyEdit('', name='-')), 'key3.txt changed'),
         ('label_limit', _write('label_limit', 7, KeyEdit('COMMAND SHIFT 3', name='Shot')), 'not COMMAND SHIFT 4'),
         ('encoder', _write('encoder', 21, KeyEdit('MK_VOLDOWN', name='Down')), 'key 21'),
+        ('encoder', _write('encoder', 4, KeyEdit('MK_MUTE', name='Mute')), 'profile_Work/key4.txt changed'),
+        ('media_profile', _media_with_long_label, 'no label of up to 7 characters'),
     ],
 )
 def test_a_wrong_result_fails(tmp_path: Path, task_id: str, act: Callable[[Workspace], object], reason: str) -> None:
     failures = _score_after(tmp_path, task_id, act)
     assert any(reason in f for f in failures), failures
+
+
+def test_a_new_profile_before_the_old_ones_fails(tmp_path: Path) -> None:
+    def act(ws: Workspace) -> None:
+        _media(ws)
+        (ws.root / 'profile_info.txt').write_text('1 Media\n2 Work\n3 Home\n', encoding='utf-8')
+
+    failures = _score_after(tmp_path, 'media_profile', act)
+    assert any('the old profiles moved' in f for f in failures), failures
+    assert 'profile_info.txt lost or changed a line' in failures
+
+
+def test_changes_beside_the_task_fail(tmp_path: Path) -> None:
+    """A good key 5, then a changed label, profile setting and other profile: each is reported."""
+
+    def act(ws: Workspace) -> None:
+        SOLUTIONS['email_key'](ws)
+        tree_tools.write_key(ws, 'Work', 2, KeyEdit(name='Oops'), PRO)
+        tree_tools.write_profile_config(ws, 'Work', ProfileEdit(bg_color='#ff0000'), PRO)
+        tree_tools.write_key(ws, 'Home', 1, KeyEdit('STRING x'), PRO)
+
+    failures = _score_after(tmp_path, 'email_key', act)
+    assert 'profile_Work/config.txt: key 2 changed' in failures
+    assert 'profile_Work/config.txt: the profile settings changed' in failures
+    assert 'profile_Home/key1.txt changed' in failures
+
+
+def test_copy_stdlib_gives_the_scorer_the_server_stdlib(tmp_path: Path) -> None:
+    """A key that uses a function only the cached stdlib has compiles once the cache is copied in."""
+    cache = tmp_path / 'cache'
+    cache.mkdir()
+    (cache / 'dpds_stdlib_1.txt').write_text('FUN ONLY_IN_CACHE()\n    STRING x\nEND_FUN\n', encoding='utf-8')
+    task = BY_ID['email_key']
+    run = eval_tasks.make_run_dir(tmp_path / 'run')
+    eval_tasks.copy_stdlib(cache, run)
+    run = eval_tasks.seed(task, run)
+    edit = KeyEdit('USE_STDLIB\nONLY_IN_CACHE()\nSTRINGLN me@example.com', name='Email')
+    tree_tools.write_key(run.workspace(), 'Work', 5, edit, PRO)
+    assert eval_tasks.score(task, run, GOOD_ANSWER) == []
 
 
 def test_a_write_into_the_drive_folder_fails(tmp_path: Path) -> None:

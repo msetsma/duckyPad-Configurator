@@ -23,7 +23,7 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -42,10 +42,27 @@ __all__ = ['Call', 'Transcript', 'agent_env', 'main', 'parse_stream', 'rejected'
 SERVER = 'duckypad'
 TOOL_PREFIX = f'mcp__{SERVER}__'
 RUN_TIMEOUT_S = 600
+# What a seed, a server refusal, a file copy, the subprocess or the scorer can raise in one run.
+HARNESS_ERRORS = (
+    OSError,
+    ValueError,
+    LookupError,
+    TypeError,
+    AttributeError,
+    RuntimeError,
+    subprocess.SubprocessError,
+    eval_tasks.tree_tools.RefusedError,
+)
 # What a parent Claude Code session puts in the environment (plugin folders, effort, its session and
 # messaging socket) must not reach the agent; only the variables that choose the account and provider pass.
 KEEP_CLAUDE_VARS = frozenset(
-    {'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX'}
+    {
+        'CLAUDE_CONFIG_DIR',
+        'CLAUDE_CODE_OAUTH_TOKEN',
+        'CLAUDE_CODE_USE_BEDROCK',
+        'CLAUDE_CODE_USE_VERTEX',
+        'CLAUDE_CODE_USE_FOUNDRY',
+    }
 )
 
 
@@ -79,37 +96,49 @@ def _result_text(content: Any) -> str:
     return '\n'.join(part.get('text', '') for part in content or [] if isinstance(part, dict))
 
 
+def _events(lines: Iterable[str]) -> Iterator[dict[str, Any]]:
+    """The JSON objects among ``lines``; other lines are skipped."""
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(event, dict):
+            yield event
+
+
+def _parts(event: dict[str, Any]) -> list[dict[str, Any]]:
+    """The content parts of an assistant or user message that are objects."""
+    message = event.get('message')
+    content = message.get('content') if isinstance(message, dict) else None
+    return [part for part in content if isinstance(part, dict)] if isinstance(content, list) else []
+
+
+def _own_plugins(event: dict[str, Any]) -> tuple[str, ...]:
+    plugins = event.get('plugins', ())
+    return tuple(str(p.get('name')) for p in plugins if isinstance(p, dict) and p.get('path') != 'builtin')
+
+
 def parse_stream(lines: Iterable[str]) -> Transcript:
-    """Read ``claude -p --output-format stream-json --verbose`` output; lines that are not JSON are skipped."""
+    """Read ``claude -p --output-format stream-json --verbose`` output; lines that are not JSON objects are skipped."""
     uses: dict[str, tuple[str, dict[str, Any]]] = {}
     results: dict[str, tuple[bool, str]] = {}
     order: list[str] = []
     final: dict[str, Any] = {}
     offered: tuple[str, ...] = ()
     plugins: tuple[str, ...] = ()
-    for line in lines:
-        try:
-            event = json.loads(line)
-        except json.JSONDecodeError:
-            continue
+    for event in _events(lines):
         kind = event.get('type')
         if kind == 'system' and event.get('subtype') == 'init':
-            offered = tuple(event.get('tools', ()))
-            plugins = tuple(
-                str(p.get('name'))
-                for p in event.get('plugins', ())
-                if isinstance(p, dict) and p.get('path') != 'builtin'
-            )
+            offered, plugins = tuple(event.get('tools', ())), _own_plugins(event)
         elif kind == 'result':
             final = event
-        elif kind in ('assistant', 'user'):
-            content = event.get('message', {}).get('content')
-            for part in content if isinstance(content, list) else []:
-                if part.get('type') == 'tool_use':
-                    uses[part['id']] = (part['name'].removeprefix(TOOL_PREFIX), part.get('input', {}))
-                    order.append(part['id'])
-                elif part.get('type') == 'tool_result':
-                    results[part['tool_use_id']] = (bool(part.get('is_error')), _result_text(part.get('content')))
+        for part in _parts(event) if kind in ('assistant', 'user') else []:
+            if part.get('type') == 'tool_use' and 'id' in part:
+                uses[part['id']] = (str(part.get('name', '')).removeprefix(TOOL_PREFIX), part.get('input') or {})
+                order.append(part['id'])
+            elif part.get('type') == 'tool_result' and 'tool_use_id' in part:
+                results[part['tool_use_id']] = (bool(part.get('is_error')), _result_text(part.get('content')))
     calls = tuple(Call(*uses[i], *results.get(i, (False, ''))) for i in order)
     return Transcript(
         calls=calls,
@@ -161,7 +190,9 @@ def _run_one(spec: RunSpec) -> dict[str, Any]:
     name = f'{spec.task.id}-{spec.repeat}'
     with tempfile.TemporaryDirectory(prefix=f'mcp-eval-{name}-') as temp:
         base = Path(temp).resolve()
-        run = eval_tasks.seed(spec.task, eval_tasks.make_run_dir(base / 'run'))
+        run = eval_tasks.make_run_dir(base / 'run')
+        eval_tasks.copy_stdlib(Path(eval_tasks.APP_STDLIB_DIR), run)  # the stdlib the server compiles with
+        run = eval_tasks.seed(spec.task, run)
         config = base / 'mcp.json'
         config.write_text(_mcp_config(run.root), encoding='utf-8')
         args = _claude_args(spec.claude, spec.model, spec.task.prompt, config, spec.budget)
@@ -206,7 +237,7 @@ def _run_safely(spec: RunSpec, results: Path, lock: threading.Lock) -> dict[str,
     """``_run_one``, with a harness error kept as a failed record; each record is added to ``results`` at once."""
     try:
         record = _run_one(spec)
-    except (OSError, ValueError, subprocess.SubprocessError) as e:  # one broken run must not lose the others' results
+    except HARNESS_ERRORS as e:  # a broken run is recorded as a failure and must not lose the others' paid results
         record = {
             'task': spec.task.id,
             'repeat': spec.repeat,
