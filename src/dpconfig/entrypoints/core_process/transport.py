@@ -7,6 +7,7 @@ and C libraries all land in stderr and never corrupt the message stream.
 Swapping ``sys.stdout`` alone would miss the last two.
 """
 
+import json
 import os
 import sys
 import threading
@@ -50,7 +51,15 @@ class LineWriter:
         self.alive = True
 
     def send(self, message: Record) -> None:
-        line = message.model_dump_json().encode('utf-8') + b'\n'
+        """Write ``message`` as one line of ASCII JSON.
+
+        ``ensure_ascii`` escapes every character that is not ASCII, a lone surrogate
+        included: a path that Python decoded with ``surrogateescape`` (a file name
+        that is not UTF-8 on Linux) goes out as ``\\udcxx`` and comes back from a JS
+        string unchanged, where ``model_dump_json`` would raise.
+        """
+        text = json.dumps(message.model_dump(mode='json'), ensure_ascii=True, separators=(',', ':'))
+        line = text.encode('ascii') + b'\n'
         with self._lock:
             if not self.alive:
                 return

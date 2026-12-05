@@ -1,5 +1,7 @@
 """F2 phase 3: the core's handshake, its operation gate, the flow thread and its states, driven by a fake peer."""
 
+import io
+import json
 import queue
 import threading
 import time
@@ -8,7 +10,8 @@ from typing import Any
 
 import pytest
 
-from core_process.core_support import TIMEOUT_S, Edit, Fail, Peer, Slow
+from core_process.core_support import TIMEOUT_S, Block, Edit, Fail, Peer, Slow
+from dpconfig.entrypoints.core_process import core as core_module
 from dpconfig.entrypoints.core_process.core import Core, new_app_state
 from dpconfig.entrypoints.core_process.protocol import PROTOCOL, GetState
 from dpconfig.entrypoints.core_process.transport import LineWriter
@@ -160,7 +163,7 @@ def test_a_command_without_a_handler_is_an_internal_error(make_peer: Callable[..
     assert peer.recv_until_reply(1)[-1]['error'] == {'code': 'internal', 'message': 'no handler for edit'}
 
 
-def test_end_of_input_during_an_operation_finishes_it_and_the_queued_edits(peer: Peer) -> None:
+def test_end_of_input_during_an_operation_finishes_it(peer: Peer) -> None:
     """Rule 4: the UI is gone, but a running operation (a Save in its writes) completes before the core ends."""
     peer.hello()
     peer.submit(1, Edit(value=1))
@@ -174,6 +177,75 @@ def test_end_of_input_during_an_operation_finishes_it_and_the_queued_edits(peer:
     closer.join(TIMEOUT_S)
     assert not closer.is_alive()
     assert peer.recv_until_reply(2)[-1]['ok'] is True
+
+
+def test_end_of_input_finishes_the_edits_already_queued(peer: Peer) -> None:
+    """Edits accepted before end of file still run, in order, after the one that blocks them."""
+    peer.hello()
+    peer.submit(1, Block())
+    for cid in (2, 3, 4):
+        peer.submit(cid, Edit(value=cid))
+    closer = threading.Thread(target=peer.close)
+    closer.start()
+    closer.join(0.3)
+    assert closer.is_alive(), 'the core ended with edits still queued'
+    assert peer.edits == []
+    peer.release.set()
+    closer.join(TIMEOUT_S)
+    assert not closer.is_alive()
+    assert [value for value, _ in peer.edits] == [2, 3, 4]
+    assert [m['ok'] for m in peer.recv_until_reply(4) if m['type'] == 'reply'] == [True] * 4
+
+
+def test_a_hello_of_another_protocol_detaches_an_accepted_ui(peer: Peer) -> None:
+    peer.hello()
+    peer.send({'type': 'hello', 'protocol': PROTOCOL + 1})
+    assert peer.recv()['accepted'] is False
+    peer.send(_cmd(1, GET_STATE))
+    assert peer.recv()['error']['code'] == 'no_hello'
+
+
+def test_a_state_that_cannot_be_built_still_ends_the_operation_and_replies(
+    make_peer: Callable[..., Peer], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A broken model (``take_state`` raises) must not kill the flow thread or leave the gate shut."""
+    peer = make_peer()
+    peer.hello()
+    peer.release.set()
+    real = core_module.take_state
+    calls = {'n': 0}
+
+    def broken_once(app: Any, version: int) -> Any:
+        calls['n'] += 1
+        if calls['n'] == 1:
+            message = 'a broken model'
+            raise ValueError(message)
+        return real(app, version)
+
+    monkeypatch.setattr(core_module, 'take_state', broken_once)
+    peer.submit(1, Slow())
+    got = peer.recv_until_reply(1)
+    assert got[-1]['error'] == {'code': 'internal', 'message': 'state: ValueError: a broken model'}
+    assert got[-2]['type'] == 'state'
+    assert got[-2]['operation'] is None
+    assert peer.core.app.operation is None
+    peer.submit(2, Edit(value=2))
+    assert peer.recv_until_reply(2)[-1]['ok'] is True
+
+
+def test_a_path_that_is_not_utf8_goes_out_escaped_and_comes_back_unchanged() -> None:
+    """A ``surrogateescape`` path (a non-UTF-8 file name on Linux) in a state must not break ``send``."""
+    sink = io.BytesIO()
+    writer = LineWriter(sink)
+    path = '/media/\udcff\udcfeprofiles/é'
+    app = new_app_state()
+    app.session.root_path = path
+    writer.send(core_module.take_state(app, 1))
+    line = sink.getvalue()
+    assert writer.alive is True
+    assert line.isascii()
+    assert line.endswith(b'\n')
+    assert json.loads(line)['root_path'] == path
 
 
 class _DeadPipe:
@@ -194,8 +266,7 @@ def test_a_dead_stdout_never_stops_a_command() -> None:
     """B177 at the transport: the first failed write marks the UI gone; the commands still run to their end."""
     pipe = _DeadPipe()
     writer = LineWriter(pipe)
-    ran: list[Edit] = []
-    core = Core(writer, new_app_state(), handlers={Edit: ran.append})
+    core = Core(writer, new_app_state(), handlers={})
     lines: queue.SimpleQueue[bytes | None] = queue.SimpleQueue()
     serving = threading.Thread(target=core.serve, args=(iter(lines.get, None),))
     serving.start()

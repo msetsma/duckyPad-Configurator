@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 from src_paths import SRC
@@ -28,7 +29,7 @@ def _run(argv: list[str], lines: list[str]) -> subprocess.CompletedProcess[bytes
     return subprocess.run(argv, cwd=SRC, env=env, input=stdin, capture_output=True, timeout=TIMEOUT_S, check=False)
 
 
-def _messages(stdout: bytes) -> list[dict[str, object]]:
+def _messages(stdout: bytes) -> list[dict[str, Any]]:
     """Every stdout line as a message; fails on a line that is not one."""
     lines = stdout.decode('utf-8').splitlines()
     for line in lines:
@@ -48,6 +49,16 @@ def test_the_core_serves_over_stdio_and_ends_at_end_of_input(argv: list[str]) ->
     assert got[3] == {'type': 'reply', 'id': 1, 'ok': True, 'error': None}
 
 
+def test_a_line_nested_too_deep_is_a_bad_message_and_the_core_goes_on() -> None:
+    """``'[' * 100000`` makes ``json.loads`` raise ``RecursionError``; the core must answer it, not exit."""
+    done = _run([sys.executable, 'duckypad_core.py'], [HELLO, '[' * 100_000, _get_state(1)])
+    assert done.returncode == 0, done.stderr.decode(errors='replace')
+    got = _messages(done.stdout)
+    assert [m['type'] for m in got] == ['hello', 'state', 'error', 'state', 'reply']
+    assert got[2]['error']['code'] == 'bad_message'
+    assert got[4] == {'type': 'reply', 'id': 1, 'ok': True, 'error': None}
+
+
 def test_log_output_never_reaches_the_protocol_stream() -> None:
     """S10: ``sys.stdout``, fd 1, ``console_log`` and stderr all land in stderr, next to the protocol."""
     count = 300
@@ -56,7 +67,7 @@ def test_log_output_never_reaches_the_protocol_stream() -> None:
     got = _messages(done.stdout)
     assert len(got) == 2 + 2 * count
     assert [m['id'] for m in got if m['type'] == 'reply'] == list(range(count))
-    stderr = done.stderr.decode()
+    stderr = set(done.stderr.decode().splitlines())  # Windows writes text stderr with CRLF
     last = count - 1
     for kind in ('sys.stdout', 'raw fd1', 'console_log', 'stderr'):
-        assert f'{kind} line {last}\n' in stderr
+        assert f'{kind} line {last}' in stderr

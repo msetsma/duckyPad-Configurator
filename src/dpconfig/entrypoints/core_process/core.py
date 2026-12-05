@@ -2,9 +2,11 @@
 
 Threads. The main thread reads stdin and answers what needs no model change at
 once: ``Hello``, queries such as ``GetState``, and refusals. One flow thread runs
-every edit and operation in the order they came, so all reads and writes of the
-``AppState`` and its ``Session`` happen on that thread. Blocking device and file
-calls keep using the ``AppState.jobs`` worker, as in Tk.
+every edit and operation in the order they came, so every read and write of the
+model (the ``Session`` and the ``AppState`` UI fields) happens on that thread.
+The one exception is ``AppState.operation``: the main thread sets it when it
+accepts an operation, the flow thread clears it at the end, both under ``_lock``.
+Blocking device and file calls keep using the ``AppState.jobs`` worker, as in Tk.
 
 The gate (rule 3 of docs/f2-new-ui/README.md). An operation sets
 ``AppState.operation`` when the main thread accepts it, before it reaches the
@@ -176,7 +178,7 @@ class Core:
         info = ErrorInfo(code=ErrorCode.BAD_MESSAGE, message=str(error))
         try:
             raw = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):  # RecursionError: a line nested too deep, such as '[' * 100000
             raw = None
         cid = raw.get('id') if isinstance(raw, dict) else None
         if isinstance(cid, int) and not isinstance(cid, bool):
@@ -189,7 +191,7 @@ class Core:
         if not accepted:
             console.info('hello refused: the UI speaks protocol %s, the core %s', hello.protocol, PROTOCOL)
         with self._lock:
-            self._attached = self._attached or accepted
+            self._attached = accepted  # the last hello decides: a refused one detaches the UI
             self._writer.send(HelloReply(protocol=PROTOCOL, accepted=accepted, pid=os.getpid(), frozen=self._frozen))
             if accepted:
                 self._writer.send(self._state)
@@ -229,12 +231,26 @@ class Core:
 
     def _flow_loop(self) -> None:
         while (job := self._jobs.get()) is not None:
-            error = self._run(job)
-            with self._lock:
-                if job.kind is CommandKind.OPERATION:
-                    self.app.operation = None
-                self._publish(take_state(self.app, 0))
-                self._writer.send(Reply(id=job.cid, ok=error is None, error=error))
+            self._finish(job, self._run(job))
+
+    def _finish(self, job: _Job, error: ErrorInfo | None) -> None:
+        """End ``job``: clear the gate, send the new state and the reply, whatever fails on the way.
+
+        If the state cannot be built, the last state goes out again with the gate
+        cleared, and the reply is an ``internal`` error: a client never waits for a
+        reply that does not come, and the gate never stays shut.
+        """
+        with self._lock:
+            if job.kind is CommandKind.OPERATION:
+                self.app.operation = None
+            try:
+                state = take_state(self.app, 0)
+            except Exception as e:  # gate: catch-all: a broken model must not end the flow thread
+                logger.exception('the state after %s could not be built', _command_name(job.command))
+                state = self._state.model_copy(update={'operation': self.app.operation})
+                error = error or ErrorInfo(code=ErrorCode.INTERNAL, message=f'state: {type(e).__name__}: {e}')
+            self._publish(state)
+            self._writer.send(Reply(id=job.cid, ok=error is None, error=error))
 
     def _run(self, job: _Job) -> ErrorInfo | None:
         handler = self._handlers.get(type(job.command))

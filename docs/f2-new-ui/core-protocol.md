@@ -6,7 +6,7 @@ Run from source: `cd src`, then `uv run python duckypad_core.py` (the entry file
 
 ## Transport
 
-- One JSON object per line, UTF-8, each way. `type` tells the messages apart.
+- One JSON object per line, UTF-8, each way. `type` tells the messages apart. The core writes ASCII only: `json.dumps` with `ensure_ascii` escapes every other character, a lone surrogate included, so a path Python decoded with `surrogateescape` (a file name that is not UTF-8 on Linux) goes out as `\udcxx` and comes back from a JS string unchanged.
 - stdout carries protocol lines only. At start the core keeps a duplicate of fd 1 for the protocol and points fd 1 at stderr, so `print`, `console_log`, `os.write(1, ...)` and C libraries all write to stderr (spike check S10). The shell sends stderr to a log file.
 - End of file on stdin means the UI is gone. The core finishes the command it runs and the ones it already accepted, then exits with code 0. A Save in its writes completes (rule 4). The shell never kills the core, and it uses no Windows job object with kill-on-close for it (that would break rule 4).
 - A failed write to stdout marks the UI gone. The core drops later messages and keeps running its commands until end of file.
@@ -17,7 +17,7 @@ Run from source: `cd src`, then `uv run python duckypad_core.py` (the entry file
 |---|---|---|---|
 | UI to core | `hello` | `Hello` | First message: the protocol the UI speaks. |
 | UI to core | `cmd` | `CommandMessage` | A command (`command.name` tells which) with an `id` the reply carries. |
-| core to UI | `hello` | `HelloReply` | `accepted` is False when the protocols differ. Then the core refuses every command with `no_hello`. |
+| core to UI | `hello` | `HelloReply` | `accepted` is False when the protocols differ. Then the core refuses every command with `no_hello`. The last `hello` decides: a refused one also detaches a UI that an earlier one attached. |
 | core to UI | `state` | `State` | Everything the UI shows. `version` grows by one with each state; drop a state whose version is lower than one already shown. |
 | core to UI | `reply` | `Reply` | The end of command `id`: `ok`, or an `error` with a `code`. |
 | core to UI | `error` | `ErrorMessage` | A line the core could not tie to a command id. |
@@ -45,8 +45,8 @@ Each command record has a `kind` (`protocol.CommandKind`):
 | `no_hello` | No accepted `hello` yet. |
 | `refused` | An operation runs; the message names it. |
 | `bad_message` | The line is not a valid message. With a readable integer `id`, the error comes as that command's `reply`, else as an `error` message. |
-| `internal` | A bug in a command. The core logs it to stderr and keeps running. |
+| `internal` | A bug in a command, or a state that could not be built after it (then the last state goes out again with `operation` cleared). The core logs it to stderr and keeps running; the gate never stays shut. |
 
 ## Threads in the core
 
-The main thread reads stdin, answers `hello`, queries and refusals, and queues edits and operations. One flow thread runs them in order, so every read and write of the `AppState` and its `Session` happens on that thread. The blocking device and file calls keep using the `AppState.jobs` worker, as in Tk.
+The main thread reads stdin, answers `hello`, queries and refusals, and queues edits and operations. One flow thread runs them in order, so every read and write of the model (the `Session` and the `AppState` UI fields) happens on that thread. The one exception is `AppState.operation`: the main thread sets it when it accepts an operation and the flow thread clears it at the end, both under one lock. The blocking device and file calls keep using the `AppState.jobs` worker, as in Tk.

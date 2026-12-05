@@ -18,7 +18,7 @@ from dpconfig.entrypoints.core_process.transport import LineWriter
 from dpconfig.service_layer.app_state import AppState
 
 
-__all__ = ['CORE_MESSAGE', 'TIMEOUT_S', 'Edit', 'Fail', 'Peer', 'Slow']
+__all__ = ['CORE_MESSAGE', 'TIMEOUT_S', 'Block', 'Edit', 'Fail', 'Peer', 'Slow']
 
 TIMEOUT_S = 10
 CORE_MESSAGE: TypeAdapter[Any] = TypeAdapter(CoreMessage)
@@ -29,6 +29,13 @@ class Slow(Record):
 
     kind: ClassVar[CommandKind] = CommandKind.OPERATION
     name: Literal['slow'] = 'slow'
+
+
+class Block(Record):
+    """A test edit that blocks like ``Slow``, so edits can queue behind it."""
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['block'] = 'block'
 
 
 class Edit(Record):
@@ -71,7 +78,7 @@ class Peer:
         self.release = threading.Event()
         self._closed = False
         self.edits: list[tuple[int, str]] = []
-        default: dict[type[Record], Handler] = {Slow: self._slow, Edit: self._edit, Fail: _fail}
+        default: dict[type[Record], Handler] = {Slow: self._slow, Block: self._slow, Edit: self._edit, Fail: _fail}
         self.core = Core(
             LineWriter(_Sink(self.out)), app or new_app_state(), handlers=default if handlers is None else handlers
         )
