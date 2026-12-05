@@ -22,6 +22,7 @@ Implementation plan for feature F2 ([roadmap.md](../roadmap.md)). It was agreed 
 | D12 | (2026-12-04.) Tk support ends with the first release of the new UI: from then on the Tk UI gets no new features, fixes or releases, and the release workflow stops building it. The last Tk release stays on the releases page. Until then Tk keeps working (rule 7). |
 | D13 | (2026-12-04.) Phase 1 is done and Tauri is confirmed. The S1 cold start, S1 on a PC without Python, Node and Rust, S9 (devices) and the Windows edge-case checks WN-6, WN-9 and WN-12 were not run; they stay as todo tests T1 to T6 in [01-spike-windows.md](01-spike-windows.md) and do not block phase 3. |
 | D14 | (2026-12-04.) The Tk UI is no longer tested: the `gui` tests (widget snapshots, handler and port-wiring runners in `tests/ui/`) are left out of every default run and of CI by `pyproject.toml`'s `addopts`, and CI needs no virtual display. They stay in the tree and still run with `-m gui` until phase 6 removes Tk. The Tk-free flows the new UI shares keep their tests. |
+| D15 | (2026-12-05.) The Linux checks are deferred and block nothing: the phase 5.2 hardware test, the WebKitGTK rendering check, and the Linux parts of Q4 and Q6 run later, when the owner sets up the Linux desktop. Linux stays a supported platform: CI keeps testing and building it, and the new app keeps a Linux build. Phases 4 and 6 and every later feature go ahead without the Linux results. Until the checks run, a Linux build of the new app is marked untested on its release page. |
 
 ## 2. Target shape
 
@@ -58,8 +59,8 @@ UI libraries: React 19, Vite, CodeMirror 6 for the script editor and pointer-eve
 | 2 | [02-shared-refactor.md](02-shared-refactor.md) | Toolkit-neutral code is out of `entrypoints/tk` | none (done) |
 | 3 | [03-core-process.md](03-core-process.md) | The core runs as a process with a typed message contract | 1, 2 |
 | 4 | [04-new-ui-slices.md](04-new-ui-slices.md) | The new UI, built in slices beside Tk | 0, 3 |
-| 5 | [05-non-root-and-platforms.md](05-non-root-and-platforms.md) | No `sudo` on Linux and macOS; unmount fix; macOS and Linux checks | 1 (can start early) |
-| 6 | [06-release-and-tk-retirement.md](06-release-and-tk-retirement.md) | Release pipeline, beta, new UI as default, Tk removed | 4, 5 |
+| 5 | [05-non-root-and-platforms.md](05-non-root-and-platforms.md) | No `sudo` on Linux and macOS; unmount fix; macOS and Linux checks (the Linux checks deferred, D15) | 1 (can start early) |
+| 6 | [06-release-and-tk-retirement.md](06-release-and-tk-retirement.md) | Release pipeline, beta, new UI as default, Tk removed | 4, 5 (not the deferred Linux checks, D15) |
 
 Phases 0, 1, 2 and the hardware tests of phase 5 can run at the same time.
 
@@ -76,9 +77,9 @@ The install text in the README and on the release page must explain these steps.
 
 | # | Question | Decide by |
 |---|---|---|
-| Q4 | Linux package forms: `.deb`, `.rpm`, AppImage, or a subset? An AppImage cannot install the udev rule. | Phase 5 |
+| Q4 | Linux package forms: `.deb`, `.rpm`, AppImage, or a subset? An AppImage cannot install the udev rule. | When the Linux checks run (D15) |
 | Q5 | Does the source zip for pip users (`_zip_source.py`) stay after Tk is removed? Without Tk it has no UI unless it carries the built web files and a way to show them. | Phase 6 |
-| Q6 | Minimum OS versions. The system webview sets them (WebView2 on Windows, WKWebView on macOS, WebKitGTK 4.1 on Linux, for example Ubuntu 22.04 and later). | Phase 5 |
+| Q6 | Minimum OS versions. The system webview sets them (WebView2 on Windows, WKWebView on macOS, WebKitGTK 4.1 on Linux, for example Ubuntu 22.04 and later). | Phase 5; the Linux minimum when the Linux checks run (D15) |
 | Q7 | The second review quote of 2026-12-03 ("New UI in slices, with Tk still available") came without a comment. The plan keeps it as written until the owner says otherwise. | Before phase 4 |
 
 ## 6. Risks
@@ -86,7 +87,7 @@ The install text in the README and on the release page must explain these steps.
 | Risk | Where it is handled |
 |---|---|
 | The window dies during a Save | Rule 4; proven in phase 1, tested in phase 3 |
-| Linux rendering in WebKitGTK (blank windows on some NVIDIA and AMD GPUs) | Checked on the owner's Linux desktop in phase 5; fallback is Electron (rule 5) |
+| Linux rendering in WebKitGTK (blank windows on some NVIDIA and AMD GPUs) | Checked on the owner's Linux desktop when the deferred Linux checks run (D15); fallback is Electron (rule 5). Until then the Linux build is marked untested |
 | macOS HID without root | Phase 5.1 on macOS 26.7.2: the info query works as root with both open modes, and as a normal user with the non-exclusive open, for the Pro and the 2020; it fails when the app is switched off under Input Monitoring ([results](05-non-root-and-platforms.md#51-results-macos-2026-12-04)). An ad-hoc signed `.app` fails until the user switches it on (macOS asks on the first open), and every rebuild loses the grant: the entry stays on but is stale, and only removing it and allowing the app again works. Phase 5.4 must guide the user through both |
 | Files not on the card when Save reboots the Pro after a failed unmount on Linux or macOS | Fixed in code as B174 (flush before the unmount, [device-protocol.md](../device-protocol.md) §6); the hardware checks in [phase 5](05-non-root-and-platforms.md) come before any non-root build may save to a Pro |
 | The sidecar outlives the window, or an installer leaves an old sidecar behind | Phase 3 (process group, stdin end-of-file, version handshake) |

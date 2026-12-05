@@ -14,7 +14,7 @@ Rules:
 flowchart LR
     subgraph NOW["Can start now, side by side"]
         P3["F2 phase 3<br/>core process and message contract"]
-        P5["F2 phase 5 = F6<br/>no root on macOS and Linux,<br/>device checks"]
+        P5["F2 phase 5 = F6<br/>no root on macOS and Linux,<br/>device checks (Linux deferred, D15)"]
         F12["F12 MCP server changes<br/>from the agent evals"]
     end
     P3 --> P4["F2 phase 4<br/>UI slices 4.1 to 4.10"]
@@ -31,10 +31,10 @@ flowchart LR
     F9 -.shares the HID device question.-> F3["F3 host-to-pad HID control<br/>(needs firmware work)"]
 ```
 
-- **Now, in parallel:** phase 3 (the phase 1 spike confirmed Tauri, D13 in [f2-new-ui/README.md](f2-new-ui/README.md); its todo tests T1 to T6 do not block) and phase 5 (owner's Mac and Linux desktop, the duckyPad Pro and 2020) touch no shared code.
+- **Now, in parallel:** phase 3 (the phase 1 spike confirmed Tauri, D13 in [f2-new-ui/README.md](f2-new-ui/README.md); its todo tests T1 to T6 do not block) and phase 5 (owner's Mac, the duckyPad Pro and 2020) touch no shared code. The macOS checks of phase 5 are done; the Linux checks are deferred and block nothing (D15 in [f2-new-ui/README.md](f2-new-ui/README.md)), and Linux stays supported.
 - **F2 is a chain:** phase 4 needs phase 3. Inside phase 4, slice 4.1 comes first; after 4.2, the slices 4.3 to 4.7 can run side by side; 4.8 comes before 4.9 (device Save), and 4.10 is last ([f2-new-ui/04-new-ui-slices.md](f2-new-ui/04-new-ui-slices.md)).
 - **F12 can go on now:** the harness, the runs and the first server changes are in ([mcp-evals.md](mcp-evals.md)); the open changes touch only the MCP server (F4, [mcp-server.md](mcp-server.md)), not F2 code. They feed the tool changes F11 ships.
-- **After F2:** F8, F7, F1, F9 and F11 each build on the new UI and can run side by side. F5 needs F8's local copy. F9 also needs F6 (no root). F3 needs firmware changes outside this repo and shares F9's open question of who holds the HID device.
+- **After F2:** F8, F7, F1, F9 and F11 each build on the new UI and can run side by side. F5 needs F8's local copy. F9 also needs F6 (no root; its Linux checks are deferred, D15). F3 needs firmware changes outside this repo and shares F9's open question of who holds the HID device.
 
 ## 2. Features (priority order)
 

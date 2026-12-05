@@ -25,6 +25,8 @@ If the normal-user cases fail: macOS needs a firmware change or a path without H
 
 ## 5.2 Linux hardware test
 
+Deferred (owner decision D15, 2026-12-05): this test runs later, when the owner sets up the Linux desktop, and blocks no other phase.
+
 | Check | Pass |
 |---|---|
 | udev rule installed; info query as a normal user, on Wayland and on X11 | 20 of 20 replies for each pad |
