@@ -74,6 +74,97 @@ Unplug and replug the pad, then run `uv run python tools/hw/info_probe.py` as a 
 
 The unmount check of 5.2 (spare USB stick) is not part of the probe.
 
+## 5.1 results (macOS, 2026-12-04)
+
+Setup: macOS 26.7.2 (25G332), Apple Silicon (arm64), hidapi 0.15.0 (the locked wheel), probe run with the repo `.venv` Python (`sudo .venv/bin/python tools/hw/info_probe.py ...`, the same interpreter as `uv run`; root's PATH has no `uv`). The probe ran from a shell inside the T3 Code app (`com.t3tools.t3code`), so macOS checked the Input Monitoring permission of that app, not of a terminal.
+
+| Pad | Firmware | HID path the probe used |
+|---|---|---|
+| duckyPad Pro (PID `d11d`) | 3.3.5 | iface 0, usage page 1, usage 58 |
+| duckyPad 2020 (PID `d11c`) | 0.19.8 | iface 0, usage page 1, usage 58 |
+
+The 2020's firmware 0.19.8 is below the app's window (`fw_window.FW_WINDOWS`, 3.0.0 to 3.10.0), so the app's Connect would ask for a firmware update. The info query does not depend on the firmware version, so the 2020 rows count. Retest after a firmware update if the 2020 fails anywhere.
+
+### Summary
+
+| Case | Pro | 2020 |
+|---|---|---|
+| `sudo`, exclusive open | 20/20 PASS | not run yet |
+| `sudo`, non-exclusive open | 20/20 PASS | not run yet |
+| Normal user, exclusive open (control) | 0/20, `OSError: open failed` | 0/20, `OSError: open failed` |
+| Normal user, non-exclusive open, no Input Monitoring decision yet (the app was never listed, and again after `tccutil reset ListenEvent com.t3tools.t3code`) | 20/20 PASS, twice | 20/20 PASS |
+| Normal user, non-exclusive open, Input Monitoring on | 20/20 PASS | 20/20 PASS |
+| Normal user, non-exclusive open, Input Monitoring off (switched off in System Settings) | 0/20, `OSError: open failed` | 0/20, `OSError: open failed` |
+| Ad-hoc signed `.app`, before and after a rebuild | not run | not run |
+
+Findings:
+
+- The upstream report (duckyPad-Pro issue #35) does not reproduce: the info query works on macOS 26 as root, with either open mode.
+- A normal user can talk to both pads with the non-exclusive open. The exclusive open always fails without root.
+- The Input Monitoring permission decides it. With no decision recorded for the app, the open works. When the user has switched the app off, every open fails with the same `OSError: open failed` as the exclusive open, so the app cannot tell the two causes apart from the error alone. The new app needs the non-exclusive open plus a hint that names Input Monitoring when the open fails.
+
+### Full probe output
+
+Case 1, `sudo`, exclusive open (Pro only plugged in):
+
+```
+platform darwin, hidapi 0.15.0, tries 20
+sudo, exclusive open  Pro (iface 0, usage 1/58)           20/20  PASS  fw 3.3.5
+```
+
+Case 2, `sudo`, non-exclusive open (Pro only plugged in):
+
+```
+platform darwin, hidapi 0.15.0, tries 20
+sudo, non-exclusive open  Pro (iface 0, usage 1/58)           20/20  PASS  fw 3.3.5
+```
+
+Control, normal user, both modes, before any Input Monitoring decision (Pro only, 5 tries):
+
+```
+platform darwin, hidapi 0.15.0, tries 5
+normal user, exclusive open      Pro (iface 0, usage 1/58)            0/5  FAIL  fw -
+                                   5x OSError: open failed
+normal user, non-exclusive open  Pro (iface 0, usage 1/58)            5/5  PASS  fw 3.3.5
+```
+
+Case 3, normal user, non-exclusive open, before any Input Monitoring decision (Pro only):
+
+```
+platform darwin, hidapi 0.15.0, tries 20
+normal user, non-exclusive open  Pro (iface 0, usage 1/58)           20/20  PASS  fw 3.3.5
+```
+
+Normal user, both modes, Input Monitoring on for T3 Code (both pads):
+
+```
+platform darwin, hidapi 0.15.0, tries 20
+normal user, exclusive open      Pro (iface 0, usage 1/58)            0/20  FAIL  fw -
+                                   20x OSError: open failed
+normal user, exclusive open      2020 (iface 0, usage 1/58)           0/20  FAIL  fw -
+                                   20x OSError: open failed
+normal user, non-exclusive open  Pro (iface 0, usage 1/58)           20/20  PASS  fw 3.3.5
+normal user, non-exclusive open  2020 (iface 0, usage 1/58)          20/20  PASS  fw 0.19.8
+```
+
+Normal user, non-exclusive open, Input Monitoring off for T3 Code (both pads):
+
+```
+platform darwin, hidapi 0.15.0, tries 20
+normal user, non-exclusive open  Pro (iface 0, usage 1/58)            0/20  FAIL  fw -
+                                   20x OSError: open failed
+normal user, non-exclusive open  2020 (iface 0, usage 1/58)           0/20  FAIL  fw -
+                                   20x OSError: open failed
+```
+
+Normal user, non-exclusive open, after `tccutil reset ListenEvent com.t3tools.t3code` (no decision recorded, both pads):
+
+```
+platform darwin, hidapi 0.15.0, tries 20
+normal user, non-exclusive open  Pro (iface 0, usage 1/58)           20/20  PASS  fw 3.3.5
+normal user, non-exclusive open  2020 (iface 0, usage 1/58)          20/20  PASS  fw 0.19.8
+```
+
 ## 5.3 Unmount fix (data safety)
 
 Done in code as B174 ([device-protocol.md](../device-protocol.md) §6), not tested on a device: the drive is flushed first, and Save warns and does not reboot when neither the flush nor the unmount is confirmed. A failed unmount of a flushed drive does not stop the reboot, so a normal Linux user is not warned at every Save. The text below is the plan from before the fix.
