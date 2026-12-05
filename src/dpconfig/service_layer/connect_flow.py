@@ -16,7 +16,7 @@ first, before the scan.
 """
 
 import copy
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from dpconfig.adapters.console_log import console
@@ -29,7 +29,7 @@ from dpconfig.service_layer.session import SavedModel, Session
 from dpconfig.service_layer.ui_ports import ConnectPorts, DeviceInfo
 
 
-__all__ = ['connect_button_click', 'select_root_folder']
+__all__ = ['connect_button_click', 'open_folder', 'select_root_folder']
 
 _MADE_FROM_TEXT = (
     'Which duckyPad model was this backup made from?\n\n'
@@ -175,13 +175,32 @@ def connect_button_click(state: Session, ports: ConnectPorts) -> None:
 
     With unsaved changes it asks first; No changes nothing (B142).
     """
+    _replace_model(state, ports, _connect_and_load)
+
+
+def open_folder(state: Session, ports: ConnectPorts, root_path: str | None = None) -> None:
+    """F2: load a local folder as Connect's "not found" path does after its OK, without the scan and that question.
+
+    The same guards as Connect: the unsaved-changes question first (B142), and a load that
+    fails or is cancelled puts the previous target back (B6). ``root_path`` None asks for a folder.
+    """
+
+    def load(state: Session, ports: ConnectPorts) -> bool:
+        _forget_device(state)
+        return select_root_folder(state, ports, root_path)
+
+    _replace_model(state, ports, load)
+
+
+def _replace_model(state: Session, ports: ConnectPorts, load: Callable[[Session, ConnectPorts], bool]) -> None:
+    """Ask about unsaved changes, then ``load``; on any exit that loads nothing, restore the previous target."""
     if not _may_replace_model(ports):
         return
     previous = connect_state.capture_connection(state.device, ports.status.get())
     model_before = _capture_model(state)
     connected = False
     try:
-        connected = _connect_and_load(state, ports)
+        connected = load(state, ports)
     except DeviceError as e:
         # B11
         ports.dialogs.showerror(_CONNECT_FAILED_TITLE, str(e))
@@ -247,10 +266,15 @@ def _load_dp20(state: Session, ports: ConnectPorts, user_selected_dp: DeviceInfo
     return True
 
 
-def _connect_and_load(state: Session, ports: ConnectPorts) -> bool:
+def _forget_device(state: Session) -> None:
+    """No device is known yet: the model unknown, a local folder as the target."""
     state.device.device_type = state.device.unknown
     state.device.connection_type = state.device.local_dir
     state.device.info_dict = None
+
+
+def _connect_and_load(state: Session, ports: ConnectPorts) -> bool:
+    _forget_device(state)
     all_dp_info_list = ports.deps.scan()
     if all_dp_info_list is None:
         return _scan_failed_fallback(state, ports)
