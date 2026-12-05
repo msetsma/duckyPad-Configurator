@@ -1,0 +1,203 @@
+"""The core's operations: Open folder, Connect and Save over the flows, with the dialog bridge as their UI (F2 phase 3).
+
+Each handler runs on the core's flow thread, builds its ports per call as
+``tk_gui`` does, puts the blocking calls on ``AppState.jobs`` with ``offload``,
+and calls the same flow function as the Tk button. The adapters come from
+``device_wiring`` through ``Adapters``; tests build an ``Adapters`` from the
+record fakes of ``tests/profile`` instead, so no test reaches a device.
+
+What the core has no window for: the key grid (``CoreGrid``: every refresh is
+the ``State`` the core sends after the command), the firmware update label
+(``FwLabel``: logged; the snapshot fields for it come with the editor commands)
+and the repaint (``pump``: nothing).
+"""
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from functools import partial
+from typing import Any
+
+from dpconfig.adapters import check_update
+from dpconfig.adapters.console_log import console
+from dpconfig.adapters.shared import app_save_path, backup_path, ensure_dir, ext_lib_path
+from dpconfig.entrypoints.common import device_wiring, web_links
+from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus
+from dpconfig.entrypoints.core_process.protocol import Connect, OpenFolder, Record, Save
+from dpconfig.service_layer import connect_flow, drive_wait, fw_gate, offload, save_flow, startup_checks
+from dpconfig.service_layer.app_config import AppConfig
+from dpconfig.service_layer.app_state import AppState
+from dpconfig.service_layer.ui_ports import (
+    GRID_ERRORS,
+    ConnectDeps,
+    ConnectPorts,
+    DeviceInfo,
+    FwGatePorts,
+    SaveDeps,
+    SavePorts,
+)
+from dpconfig.service_layer.ui_text import dp_info_str
+from dpconfig.service_layer.update_label import LabelColors, UpdateLabel
+
+
+__all__ = ['NOTHING_LOADED_TEXT', 'Adapters', 'CoreGrid', 'FwLabel', 'Operations', 'prepare_app_data']
+
+NOTHING_LOADED_TEXT = 'Nothing to save yet: open a profile folder or connect a duckyPad first.'
+
+# The core sends no colours for the firmware label yet; the UI styles it.
+_NO_COLORS = LabelColors(fg='', bg='')
+
+
+def _nothing() -> None:
+    """``pump``: the core has no window to repaint while a job runs."""
+
+
+@dataclass(frozen=True)
+class Adapters:
+    """What the operations call besides the UI.
+
+    ``connect_deps`` and ``save_deps`` build the ``ui_ports`` records from the
+    core's own calls; ``msc_wait(status, pump)`` builds the wait for the Pro's
+    drive; ``fw_status`` is the firmware update check; ``open_url(url, notice)``
+    opens a page, ``notice`` tells the user when it cannot (Linux as root);
+    ``load_stdlib`` puts the cached stdlib into the settings and starts its fetch.
+    """
+
+    connect_deps: Callable[[device_wiring.ConnectUi], ConnectDeps]
+    save_deps: Callable[[device_wiring.SaveUi], SaveDeps]
+    msc_wait: Callable[[Callable[[str], object], Callable[[], object]], drive_wait.MscWait]
+    fw_status: Callable[[DeviceInfo], int]
+    open_url: Callable[[str, Callable[[], object]], object]
+    load_stdlib: Callable[[AppState], object]
+
+    @classmethod
+    def real(cls, config: AppConfig) -> 'Adapters':
+        """The app's adapters (``device_wiring``), as the Tk app uses them."""
+
+        def open_url(url: str, notice: Callable[[], object]) -> None:
+            web_links.open_url_safe(url, show_root_notice=notice)
+
+        return cls(
+            connect_deps=device_wiring.connect_deps,
+            save_deps=partial(device_wiring.save_deps, config=config),
+            msc_wait=partial(device_wiring.msc_wait, config),
+            fw_status=check_update.get_firmware_update_status,
+            open_url=open_url,
+            load_stdlib=partial(startup_checks.load_stdlib, lib_path=ext_lib_path),
+        )
+
+
+def prepare_app_data() -> None:
+    """The app-data folders Save needs (Tk: ``tk_gui.prepare_app_data``, without the welcome lines)."""
+    ensure_dir(app_save_path)
+    ensure_dir(backup_path)
+
+
+class CoreGrid:
+    """``ui_ports.GridView`` for a core without a window: the ``State`` after the command is the refresh."""
+
+    def ui_reset(self) -> None:
+        """Nothing to clear."""
+
+    def update_profile_display(self) -> None:
+        """Nothing to redraw."""
+
+    def enable_buttons(self) -> None:
+        """Nothing to enable."""
+
+    def show_relf(self) -> None:
+        """Nothing to show: ``State.device_model`` tells the UI."""
+
+    def hide_relf(self) -> None:
+        """Nothing to hide: ``State.device_model`` tells the UI."""
+
+    def select_first_profile(self) -> None:
+        """Nothing yet: the selected profile becomes core state with the editor commands."""
+
+
+class FwLabel:
+    """``ui_ports.UpdateLabelView`` for the firmware label: logs the text; a click is not offered yet."""
+
+    def show(self, style: UpdateLabel, on_click: Callable[[], object] | None) -> None:
+        del on_click
+        console.info('firmware label: %s', style.text)
+
+
+class Operations:
+    """The handlers of ``OpenFolder``, ``Connect`` and ``Save`` over one ``AppState`` and one UI."""
+
+    def __init__(self, app: AppState, dialogs: BridgeDialogs, status: CoreStatus, adapters: Adapters) -> None:
+        self._app = app
+        self._dialogs = dialogs
+        self._status = status
+        self._adapters = adapters
+
+    def handlers(self) -> Mapping[type[Record], Callable[[Any], object]]:
+        return {OpenFolder: self.open_folder, Connect: self.connect, Save: self.save}
+
+    # --- the commands (flow thread) ---------------------------------------------
+
+    def open_folder(self, command: OpenFolder) -> None:
+        connect_flow.open_folder(self._app.session, self._connect_ports(), command.path)
+
+    def connect(self, command: Connect) -> None:
+        del command
+        connect_flow.connect_button_click(self._app.session, self._connect_ports())
+
+    def save(self, command: Save) -> None:
+        """Tk's ``save_click``: wait for a running stdlib fetch, then Save.
+
+        Tk's Save button is off until a load; here a Save with nothing loaded gets an error and writes nothing.
+        """
+        del command
+        if not self._app.session.root_path:
+            self._dialogs.showerror('Error', NOTHING_LOADED_TEXT)
+            return
+        ports = offload.offload_save(self._save_ports(), self._app.jobs)
+        startup_checks.finish_stdlib_fetch(self._app, ports.status)
+        save_flow.save_click(self._app.session, ports)
+
+    # --- the ports, built per call ----------------------------------------------
+
+    def _connect_ports(self) -> ConnectPorts:
+        ui = device_wiring.ConnectUi(
+            pick=self._pick,
+            fw_compatible=self._fw_compatible,
+            msc_drive=self._msc_drive,
+            progress=self._status.progress,
+            open_mac_linux_instruction=partial(web_links.open_mac_linux_instruction, self._open_url),
+            has_unsaved_changes=self._app.session.has_unsaved_changes,
+        )
+        ports = ConnectPorts(
+            dialogs=self._dialogs,
+            status=self._status,
+            grid=CoreGrid(),
+            deps=self._adapters.connect_deps(ui),
+            grid_errors=GRID_ERRORS,
+        )
+        return offload.offload_connect(ports, self._app.jobs)
+
+    def _save_ports(self) -> SavePorts:
+        ui = device_wiring.SaveUi(msc_drive=self._msc_drive, progress=self._status.progress, pump=_nothing)
+        return SavePorts(dialogs=self._dialogs, status=self._status, grid=CoreGrid(), deps=self._adapters.save_deps(ui))
+
+    def _pick(self, infos: Sequence[DeviceInfo]) -> int:
+        return self._dialogs.pick_device([dp_info_str(info) for info in infos])
+
+    def _fw_compatible(self, info: DeviceInfo) -> bool:
+        ports = FwGatePorts(
+            dialogs=self._dialogs,
+            label=FwLabel(),
+            open_url=self._open_url,
+            app_update_click=partial(web_links.app_update_click, self._open_url),
+            fw_status=self._adapters.fw_status,
+            label_colors=_NO_COLORS,
+        )
+        return fw_gate.dpp_is_fw_compatible(offload.offload_fw_gate(ports, self._app.jobs, _nothing), info)
+
+    def _msc_drive(self, info: DeviceInfo) -> str | None:
+        wait = self._adapters.msc_wait(self._status.set, _nothing)  # Tk shows the wait in the status line too
+        return drive_wait.msc_drive_path(info, offload.offload_drive_wait(wait, self._app.jobs))
+
+    def _open_url(self, url: str) -> None:
+        notice = partial(self._dialogs.showinfo, 'Info', web_links.ROOT_BROWSER_NOTICE)
+        self._adapters.open_url(url, notice)
