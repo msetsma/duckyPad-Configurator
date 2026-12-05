@@ -13,7 +13,7 @@ Phase 3 lands in five PRs, each green on its own, with Tk unchanged.
 | # | Content | Parts | Status |
 |---|---|---|---|
 | 1 | Package `dpconfig.entrypoints.core_process`, entry file `src/duckypad_core.py`, its layer contract, `pydantic` as a direct dependency; JSON-lines transport (stdout claimed); handshake; operation gate; one flow thread; `get_state` | 1, 2, 4, 6, part of 3 and 10 | merged (#136) |
-| 2 | TypeScript types generated from the records by a small Python emitter (no Node), checked in at `app/src/generated/core-protocol.ts`; a test fails when the file is stale | 3 | in review |
+| 2 | TypeScript types generated from the records by a small Python emitter (no Node), checked in at `app/src/generated/core-protocol.ts`; a test fails when the file is stale | 3 | merged (#141) |
 | 3 | Dialog bridge (questions block the flow thread; no UI answers No), status and progress messages, `open_folder`, `connect` (device path tested with fakes only), `save`; a slow-Save test launcher under `tests/` | 5, part of 10 | in review |
 | 4 | Editor commands over the four flows and the header editor; selected profile, key and tab as core state; snapshot fields the edge cases need (limits, label colour, 2020 key number); the selected profile's keys without scripts, scripts only for the selected key; `check_script`; the text rule tests | 7 | todo |
 | 5 | Flush of pending edits, background results through the flow queue, Import and Export, `close_request`, shutdown; the end-to-end test (load, edit, save, driven only by messages) | 8, 9, 10 | todo |
