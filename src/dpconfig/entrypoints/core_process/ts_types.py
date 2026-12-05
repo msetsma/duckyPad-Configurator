@@ -9,7 +9,7 @@ rewrite it from the repo root with
 ``uv --directory src run python -m dpconfig.entrypoints.core_process.ts_types``.
 
 The emitter knows only what the records use: ``str``, ``int``, ``bool``, ``None``,
-``Literal``, unions, ``tuple[X, ...]``, ``StrEnum`` and records. Anything else
+``Literal``, unions, ``tuple[X, ...]``, ``list[X]``, ``StrEnum`` and records. Anything else
 raises ``TypeError``, and so does a field alias (the TypeScript key would not
 match the wire), so a new kind of field cannot slip through unnoticed.
 
@@ -104,7 +104,8 @@ class _Writer:
             return ' | '.join(_literal(arg) for arg in args)
         if origin is Union or origin is types.UnionType:
             return ' | '.join(self.ts(arg) for arg in args)
-        if origin is tuple and len(args) == 2 and args[1] is Ellipsis:
+        # Both become a readonly array: records are frozen, and a UI may still pass a mutable array.
+        if (origin is tuple and len(args) == 2 and args[1] is Ellipsis) or (origin is list and len(args) == 1):
             item = self.ts(args[0])
             return f'readonly ({item})[]' if ' | ' in item else f'readonly {item}[]'
         raise TypeError(f'no TypeScript for {annotation!r}')

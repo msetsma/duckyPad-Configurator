@@ -38,7 +38,7 @@ def test_a_default_is_optional_only_in_a_ui_message_and_never_on_a_tag() -> None
     assert '  readonly note: string | null;' in ts_types._record_text(writer, _Sent, sent_by_ui=False)
 
 
-@pytest.mark.parametrize('annotation', [float, dict[str, int], list[str], tuple[int, str], Literal[b'x']])
+@pytest.mark.parametrize('annotation', [float, dict[str, int], list, tuple[int, str], Literal[b'x']])
 def test_an_unknown_annotation_raises(annotation: object) -> None:
     with pytest.raises(TypeError, match='no TypeScript'):
         ts_types._Writer({}).ts(annotation)
@@ -51,3 +51,16 @@ class _Aliased(Record):
 def test_an_aliased_field_raises() -> None:
     with pytest.raises(TypeError, match=r'aliased field _Aliased\.key_name'):
         ts_types._record_text(ts_types._Writer({}), _Aliased, sent_by_ui=True)
+
+
+@pytest.mark.parametrize(
+    ('annotation', 'expected'),
+    [
+        (list[str], 'readonly string[]'),
+        (tuple[str, ...], 'readonly string[]'),
+        (list[int | None], 'readonly (number | null)[]'),
+        (tuple[int | None, ...], 'readonly (number | null)[]'),
+    ],
+)
+def test_a_list_and_a_variadic_tuple_become_readonly_arrays(annotation: object, expected: str) -> None:
+    assert ts_types._Writer({}).ts(annotation) == expected
