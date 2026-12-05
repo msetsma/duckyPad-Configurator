@@ -21,6 +21,7 @@ dependencies = [
     "darkdetect",
     "certifi",
     "mcp>=2.3,<3",
+    "pydantic>=2.12,<3",
     "duckstack-compiler @ https://github.com/msetsma/DuckStack/archive/c97653da77b9f3d6e5eb40e8af5f64e243b980c6.zip",
     "pywin32; sys_platform == 'win32'",
 ]
@@ -38,7 +39,8 @@ package = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "tests"]
-addopts = "-ra --strict-markers"
+# D14: the gui tests (the Tk UI) no longer run by default; `-m gui` still runs them by hand.
+addopts = "-ra --strict-markers -m 'not gui'"
 markers = [
     "hardware: needs a real duckyPad plugged in (skipped unless DUCKYPAD_HW_TESTS=1)",
     "gui: needs a display and Tk",

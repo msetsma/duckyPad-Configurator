@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from dpconfig.adapters import ds_stdlib, profile_store
+from dpconfig.adapters import ds_stdlib, profile_reader, profile_store
 from dpconfig.adapters.profile_store import SaveHooks, SaveTarget
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.duck_objs import dp_global_settings
@@ -66,6 +66,7 @@ def test_check_script_error_names_the_script_line(ws: Workspace) -> None:
             'line': 3,
             'message': 'Unknown command or invalid syntax',
             'text': 'Line 3: FOO BAR\nUnknown command or invalid syntax',
+            'hint': 'list_keywords lists every name the compiler knows.',
         }
     ]
 
@@ -576,3 +577,200 @@ def test_writes_never_delete_a_file(ws: Workspace) -> None:
     tree_tools.write_profile_config(ws, 'Work', ProfileEdit(bg_color='#010101'), PRO)
     tree_tools.create_profile(ws, 'New', PRO)
     assert before <= set(snapshot(ws.root))
+
+
+# --- reads stay under the root (symlinks) ---
+
+SECRET = 'STRING top secret from outside the root\n'
+READS = {
+    'list_profiles': lambda ws, tree: tree_tools.list_profiles(ws, Target(tree)),
+    'read_profile': lambda ws, tree: tree_tools.read_profile(ws, 'Work', Target(tree)),
+}
+ALL_LOADS = {**READS, **WRITES}
+
+
+def _tree_with_key(ws: Workspace) -> Path:
+    """A Pro tree with profile Work and key 1 (ENTER), and a user header."""
+    _new_profile(ws)
+    tree_tools.write_key(ws, 'Work', 1, KeyEdit('ENTER', name='k'), PRO)
+    (_tree(ws) / 'user_header.txt').write_text('DEFINE HDR 1\n')
+    return _tree(ws)
+
+
+def _outside(tmp_path: Path) -> Path:
+    outside = tmp_path / 'outside'
+    write_files(
+        outside, {'secret.txt': SECRET, 'profile_Evil/config.txt': 'BG_COLOR 1 2 3\n', 'profile_Evil/key1.txt': SECRET}
+    )
+    return outside
+
+
+def _refused_for_the_link(call: Callable[[], object], link: str) -> None:
+    """The refusal names the link by its path inside the root, and says nothing the outside file holds."""
+    with pytest.raises(RefusedError, match='lead outside the root') as e:
+        call()
+    assert f'{link} (a symlink to ' in str(e.value)
+    assert 'top secret' not in str(e.value)
+
+
+@pytest.mark.parametrize('tool', ALL_LOADS)
+@pytest.mark.parametrize(
+    ('link', 'target'),
+    [
+        ('profile_Work/key1.txt', 'secret.txt'),
+        ('profile_Work/key7.txt', 'secret.txt'),
+        ('profile_Work/config.txt', 'secret.txt'),
+        ('profile_info.txt', 'secret.txt'),
+        ('user_header.txt', 'secret.txt'),
+        ('profile_Evil', 'profile_Evil'),
+        ('profile_Work/notes', 'profile_Evil'),
+    ],
+)
+def test_a_link_out_of_the_root_refuses_every_tool_that_loads_the_tree(
+    ws: Workspace, tmp_path: Path, tool: str, link: str, target: str
+) -> None:
+    tree = _tree_with_key(ws)
+    if (tree / link).is_file():
+        (tree / link).unlink()
+    _link(tree / link, _outside(tmp_path) / target)
+    before = snapshot(ws.root)
+    _refused_for_the_link(lambda: ALL_LOADS[tool](ws, 'pad'), f'pad/{link}')
+    assert snapshot(ws.root) == before
+
+
+def test_the_refusal_names_every_escaping_link(ws: Workspace, tmp_path: Path) -> None:
+    tree = _tree_with_key(ws)
+    outside = _outside(tmp_path)
+    _link(tree / 'profile_Work' / 'key7.txt', outside / 'secret.txt')
+    _link(tree / 'profile_Evil', outside / 'profile_Evil')
+    with pytest.raises(RefusedError) as e:
+        tree_tools.list_profiles(ws, PRO)
+    assert 'pad/profile_Work/key7.txt (a symlink to ' in str(e.value)
+    assert 'pad/profile_Evil (a symlink to ' in str(e.value)
+
+
+def test_a_user_header_link_out_of_the_root_is_not_read_by_check_script(ws: Workspace, tmp_path: Path) -> None:
+    tree = _tree_with_key(ws)
+    header = tree / 'user_header.txt'
+    header.unlink()
+    _link(header, _outside(tmp_path) / 'secret.txt')
+    _refused(lambda: tree_tools.check_script(ws, KeyEdit('USE_UH'), 'pad'), match='outside the root')
+
+
+def test_a_tree_folder_link_out_of_the_root_is_refused_by_every_tool(ws: Workspace, tmp_path: Path) -> None:
+    _link(ws.root / 'pad', _outside(tmp_path))
+    for call in (*ALL_LOADS.values(), lambda ws, tree: tree_tools.check_script(ws, KeyEdit('ENTER'), tree)):
+        _refused(lambda call=call: call(ws, 'pad'), match='outside the root')
+
+
+def test_a_link_inside_the_root_is_followed_like_on_the_write_side(ws: Workspace) -> None:
+    tree = _tree_with_key(ws)
+    (ws.root / 'shared').mkdir()
+    shared = ws.root / 'shared' / 'key1.txt'
+    shared.write_text('STRING from inside the root\n')
+    key = tree / 'profile_Work' / 'key1.txt'
+    key.unlink()
+    _link(key, shared)
+    assert tree_tools.read_profile(ws, 'Work', PRO)['keys'][0]['script'] == 'STRING from inside the root\n'
+    _link(ws.root / 'alias', tree)
+    assert [p['name'] for p in tree_tools.list_profiles(ws, Target('alias'))['profiles']] == ['Work']
+    assert tree_tools.write_profile_config(ws, 'Work', ProfileEdit(landscape=True), Target('alias'))['written'] == [
+        'pad/profile_Work/config.txt'
+    ]
+
+
+def test_a_chain_of_links_is_judged_by_where_it_ends(ws: Workspace, tmp_path: Path) -> None:
+    tree = _tree_with_key(ws)
+    outside = _outside(tmp_path)
+    inside = ws.root / 'shared.txt'
+    inside.write_text('STRING inside\n')
+    key = tree / 'profile_Work' / 'key1.txt'
+    key.unlink()
+    hops = ws.root / 'hops'
+    _link(hops / 'one', inside)
+    _link(hops / 'two', hops / 'one')
+    _link(key, hops / 'two')  # key1.txt -> two -> one -> shared.txt, all inside
+    assert tree_tools.read_profile(ws, 'Work', PRO)['keys'][0]['script'] == 'STRING inside\n'
+    key.unlink()
+    _link(hops / 'out', inside)
+    _link(tmp_path / 'outside' / 'hop', inside)
+    _link(key, tmp_path / 'outside' / 'hop')  # key1.txt -> outside/hop -> shared.txt: a hop outside, the end inside
+    assert tree_tools.read_profile(ws, 'Work', PRO)['keys'][0]['script'] == 'STRING inside\n'
+    key.unlink()
+    out_chain = ws.root / 'chain'
+    _link(out_chain / 'one', outside / 'secret.txt')
+    _link(out_chain / 'two', out_chain / 'one')
+    _link(key, out_chain / 'two')  # key1.txt -> two -> one -> outside
+    _refused_for_the_link(lambda: tree_tools.read_profile(ws, 'Work', PRO), 'pad/profile_Work/key1.txt')
+    _refused(lambda: WRITES['write_key'](ws, 'pad'), match='outside the root')
+
+
+def test_a_loop_or_dangling_link_inside_the_root_reads_as_a_missing_file(ws: Workspace) -> None:
+    tree = _tree_with_key(ws)
+    folder = tree / 'profile_Work'
+    try:
+        (folder / 'key9.txt').symlink_to('key9.txt')
+        (folder / 'key8.txt').symlink_to('nowhere.txt')
+    except OSError:
+        pytest.skip('this account cannot make symlinks')
+    result = tree_tools.read_profile(ws, 'Work', PRO)
+    assert [k['number'] for k in result['keys']] == [1]
+
+
+def test_a_link_in_a_folder_the_load_never_opens_is_not_a_reason_to_refuse(ws: Workspace, tmp_path: Path) -> None:
+    tree = _tree_with_key(ws)
+    _link(tree / 'notes' / 'x.txt', _outside(tmp_path) / 'secret.txt')
+    assert tree_tools.list_profiles(ws, PRO)['profiles']
+    assert tree_tools.write_profile_config(ws, 'Work', ProfileEdit(landscape=True), PRO)['written']
+
+
+def test_an_unlistable_tree_keeps_the_old_refusal(ws: Workspace) -> None:
+    tree = _tree_with_key(ws)
+    tree.chmod(0)
+    try:
+        if os.access(tree, os.R_OK):
+            pytest.skip('this account can list a folder with mode 0')
+        for call in READS.values():
+            _refused(lambda call=call: call(ws, 'pad'), match='cannot be read')
+    finally:
+        tree.chmod(0o755)
+
+
+def test_a_root_in_other_letter_case_still_holds_its_inside_links(tmp_path: Path) -> None:
+    real = make_workspace(tmp_path)
+    if not (tmp_path / 'ROOT').exists():
+        pytest.skip('this file system tells root and ROOT apart')
+    ws = Workspace(tmp_path / 'ROOT', real.app_data, real.stdlib_dir, real.label_of)
+    tree = _tree_with_key(ws)
+    shared = real.root / 'shared.txt'  # spelled as the folder is, not as the root is given
+    shared.write_text('STRING inside\n')
+    key = tree / 'profile_Work' / 'key1.txt'
+    key.unlink()
+    _link(key, shared)
+    assert tree_tools.read_profile(ws, 'Work', PRO)['keys'][0]['script'] == 'STRING inside\n'
+    _link(ws.root / 'alias', real.root / 'pad')
+    assert tree_tools.write_profile_config(ws, 'Work', ProfileEdit(landscape=True), Target('alias'))['written'] == [
+        'pad/profile_Work/config.txt'
+    ]
+
+
+def _save_as(profiles: list, folder: Path, device_type: int) -> Path:
+    settings = dp_global_settings([], ds_stdlib.default_stdlib_code.splitlines())
+    compile_service.compile_all_scripts(profiles, settings, device_type=device_type)
+    profile_store.write_profile_tree(profiles, settings, SaveTarget(str(folder), device_type), SaveHooks())
+    return folder / 'profile_Work'
+
+
+def test_the_2020_deploy_route_of_the_instructions_keeps_every_key(ws: Workspace, tmp_path: Path) -> None:
+    """F12: a "2020" tree reaches a 2020 intact through local folder, Export (Pro layout), Import, Save;
+    a zip of the folder itself does not, because Import reads the Pro layout (``import_profile_single``)."""
+    tree_tools.create_profile(ws, 'Work', DP20)
+    for number in (1, 4, 5, 12, 15):
+        tree_tools.write_key(ws, 'Work', number, KeyEdit(f'STRING k{number}', name=f'K{number}'), DP20)
+    written = snapshot(_tree(ws) / 'profile_Work')
+    local = profile_store.load_tree(str(_tree(ws)), is_dir_for_dp24=False).profiles  # opened as a 2020 folder
+    exported = _save_as(local, tmp_path / 'export', DP_MODEL_DUCKYPAD_PRO)  # Export forces the Pro layout
+    imported = profile_reader.import_profile_single(str(exported))
+    assert snapshot(_save_as([imported], tmp_path / 'pad', DP_MODEL_OG_DUCKYPAD)) == written
+    zipped = profile_reader.import_profile_single(str(_tree(ws) / 'profile_Work'))  # the folder zipped as is
+    assert snapshot(_save_as([zipped], tmp_path / 'wrong', DP_MODEL_OG_DUCKYPAD)) != written

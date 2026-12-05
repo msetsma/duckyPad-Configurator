@@ -21,6 +21,14 @@ Writes follow Save's rules and never delete a file:
   label, as ``drive_wait.msc_disk_label`` makes it, or ``DUCKYPAD_MS_MOUNTPOINT``),
   or one inside the app's data folder (backups, the 2020 mirror), is never written.
 
+Reads and writes stay under the root also through symlinks (owner request 2026-12-04):
+
+- Every tree folder and every file the server opens is resolved to its real path and must be inside the
+  root (``_inside_root``); a link whose target is inside the root is followed, as on the write side.
+- ``profile_store.load_tree`` opens whatever the tree names, links included, and the GUI relies on that, so
+  the server looks first (``_escaping_links``, the entries the load touches) and every tool that loads a tree
+  refuses one that holds a link out of the root, naming each link.
+
 Every refusal raises ``RefusedError`` with the text the agent reads.
 """
 
@@ -52,6 +60,7 @@ from dpconfig.domain.profile_codec import Rgb, format_config, parse_config, pars
 from dpconfig.domain.profile_limit import max_profile_count
 from dpconfig.domain.profile_names import is_name_taken, name_key
 from dpconfig.domain.script_text import is_blank_script
+from dpconfig.entrypoints.mcp_server import keywords
 from dpconfig.service_layer import compile_service
 from dpconfig.service_layer.app_config import ENV_MSC_MOUNTPOINT
 from dpconfig.service_layer.ui_text import rgb_to_hex
@@ -146,12 +155,37 @@ class ProfileEdit:
 # --- paths and the write guards ---
 
 
-def _inside_root(ws: Workspace, path: Path, given: str) -> Path:
+def _under_root(ws: Workspace, real: Path) -> Path | None:
+    """The path of ``real`` below the root, or None when it is not inside.
+
+    The test is on identity (``samefile`` of ``real`` and each of its parents with the root), so a root
+    given in other letter case than the folder has, or through a firmlink (``/System/Volumes/Data``), still
+    holds the paths that lead into it. It does not lower-case the paths, as ``_path_text`` does for the
+    mount-point match: that would let ``/data/Root`` pass for ``/data/root`` on a case-sensitive file system.
+    """
+    root = ws.root.resolve()
+    if real.is_relative_to(root):
+        return real.relative_to(root)
+    return next((real.relative_to(p) for p in (real, *real.parents) if _same_folder(root, p)), None)
+
+
+def _same_folder(first: Path, second: Path) -> bool:
+    try:
+        return first.samefile(second)
+    except OSError:  # a path that is not there is not the root
+        return False
+
+
+def _inside_root(ws: Workspace, path: Path, given: str, hint: str | None = None) -> Path:
     """``path`` with every symlink followed; refused when that leads out of the root."""
-    real = path.resolve()
-    if not real.is_relative_to(ws.root.resolve()):
+    try:
+        real = path.resolve()
+    except OSError as e:
+        raise RefusedError(f'{given!r} cannot be resolved ({e}).') from e
+    if _under_root(ws, real) is None:
         raise RefusedError(
-            f'{given!r} is outside the root folder {ws.root}. Give a folder under it, or "." for the root.'
+            f'{given!r} is outside the root folder {ws.root}. '
+            + (hint or 'Give a folder under it, or "." for the root.')
         )
     return real
 
@@ -165,6 +199,56 @@ def _existing_tree(ws: Workspace, tree: str) -> Path:
     if not path.is_dir():
         raise RefusedError(f'There is no folder {path}. Give a profile tree folder under the root.')
     return path
+
+
+def _escapes(ws: Workspace, entry: Path) -> bool:
+    """True when the real path of ``entry`` is outside the root.
+
+    Every entry is resolved, not only those ``is_symlink`` reports: a Windows junction is not one for Python
+    and the load follows it all the same.
+    """
+    try:
+        _inside_root(ws, entry, entry.name)
+    except RefusedError:
+        return True
+    return False
+
+
+def _escaping_links(ws: Workspace, tree: Path) -> list[Path]:
+    """The links in ``tree`` and in its ``profile*`` folders that lead out of the root, sorted.
+
+    These are the entries ``profile_store.load_tree`` and ``load_report.scan_load`` touch: the tree's own
+    entries and the entries of each profile folder. A folder that links out is not looked into; a folder
+    that cannot be listed is left to the load, which meets the same error and says so.
+    """
+    found: list[Path] = []
+    try:
+        entries = sorted(tree.iterdir())
+    except OSError:
+        return found
+    for entry in entries:
+        if _escapes(ws, entry):
+            found.append(entry)
+        elif entry.is_dir() and entry.name.lower().startswith('profile'):
+            try:
+                found += [child for child in sorted(entry.iterdir()) if _escapes(ws, child)]
+            except OSError:
+                continue
+    return found
+
+
+def _link_text(ws: Workspace, link: Path) -> str:
+    return f'{_relative(ws, link)} (a symlink to {link.resolve()})'
+
+
+def _refuse_escaping_links(ws: Workspace, tree: Path) -> None:
+    links = _escaping_links(ws, tree)
+    if links:
+        raise RefusedError(
+            f'The profile tree {tree} has symlinks that lead outside the root folder {ws.root}, so this server '
+            f'does not read or write it: {"; ".join(_link_text(ws, link) for link in links)}. '
+            'Ask the user to remove these links, or to point them at files inside the root.'
+        )
 
 
 def device_drive_name(path: Path, label_of: Callable[[str], str | None], mountpoint: str | None) -> str | None:
@@ -206,7 +290,9 @@ def _writable(ws: Workspace, path: Path, given: str) -> Path:
     if drive is not None:
         raise RefusedError(
             f'{path} looks like a mounted duckyPad drive ({drive!r}). This server never writes to a device. '
-            'Write to a local folder; the duckyPad Configurator puts a profile on the pad (Import, then Save).'
+            'Write to a local folder. To put a Pro profile on the pad, zip its profile_<name> folder, then in the '
+            'duckyPad Configurator Connect the pad, Import the zip and Save. Import reads the Pro layout: for a '
+            '"2020" tree, follow the 2020 steps in the server instructions instead.'
         )
     if path.is_relative_to(Path(ws.app_data).resolve()):
         raise RefusedError(
@@ -252,6 +338,12 @@ def _load(path: Path, model: Model) -> LoadedTree:
         raise RefusedError(str(e)) from e
     except (OSError, ValueError) as e:
         raise RefusedError(f'The profile tree {path} cannot be read: {e}') from e
+
+
+def _load_checked(ws: Workspace, path: Path, model: Model) -> LoadedTree:
+    """``_load`` of a tree that has no link out of the root; one that has is refused, naming the links."""
+    _refuse_escaping_links(ws, path)
+    return _load(path, model)
 
 
 def _find_profile(loaded: LoadedTree, name: str) -> dp_profile:
@@ -380,6 +472,9 @@ def _error_record(which: str, script: str, settings: dp_global_settings, flags: 
         'message': result.error_comment or compile_service.COMPILE_FAILED_MESSAGE,
         'text': compile_service.describe_error(result, script, on_release=which == 'release'),
     }
+    hint = keywords.hint(record['message'], script, line)
+    if hint is not None:
+        record['hint'] = hint
     if line < 0:
         record['imported_from'] = result.error_source_fn or 'USE_UH'
         record['imported_line'] = -line
@@ -418,7 +513,11 @@ def check_script(ws: Workspace, edit: KeyEdit, tree: str | None = None, model: M
     """Compile a script as Save would; ``tree`` supplies the ``user_header.txt`` for ``USE_UH``. Writes nothing."""
     header: list[str] = []
     if tree is not None:
-        lines = profile_store.read_user_header(str(_existing_tree(ws, tree) / user_header_dot_txt))
+        header_path = _existing_tree(ws, tree) / user_header_dot_txt
+        header_path = _inside_root(
+            ws, header_path, f'{tree}/{user_header_dot_txt}', 'Replace the link with a file inside it.'
+        )
+        lines = profile_store.read_user_header(str(header_path))
         if lines is None:
             raise RefusedError(f'{user_header_dot_txt} in {tree!r} cannot be read.')
         header = lines
@@ -448,7 +547,7 @@ def _report_lines(loaded: LoadedTree, folder: str | None = None) -> dict[str, li
 def list_profiles(ws: Workspace, target: Target) -> dict[str, Any]:
     """The profiles of a tree in order, its user header, and what the load left out."""
     path = _existing_tree(ws, target.tree)
-    loaded = _load(path, target.model)
+    loaded = _load_checked(ws, path, target.model)
     device_type = MODELS[target.model]
     profiles = [
         {
@@ -485,7 +584,7 @@ def _key_record(this_key: dp_key, slot: int, device_type: int) -> dict[str, Any]
 
 def read_profile(ws: Workspace, profile: str, target: Target) -> dict[str, Any]:
     """One profile: its settings and every key with its scripts."""
-    loaded = _load(_existing_tree(ws, target.tree), target.model)
+    loaded = _load_checked(ws, _existing_tree(ws, target.tree), target.model)
     this_profile = _find_profile(loaded, profile)
     device_type = MODELS[target.model]
     return {
@@ -503,7 +602,8 @@ def read_profile(ws: Workspace, profile: str, target: Target) -> dict[str, Any]:
 
 
 def _relative(ws: Workspace, path: Path) -> str:
-    return path.relative_to(ws.root.resolve()).as_posix()
+    under = _under_root(ws, path)
+    return str(path) if under is None else under.as_posix()
 
 
 def _write_config_if_changed(ws: Workspace, this_profile: dp_profile, device_type: int, before: str) -> list[str]:
@@ -592,7 +692,7 @@ def write_key(ws: Workspace, profile: str, key: int, edit: KeyEdit, target: Targ
         raise RefusedError(f'There is no folder {path}. Create a profile there first (create_profile).')
     device_type = MODELS[target.model]
     slot = _slot_of(key, target.model)
-    loaded = _load(path, target.model)
+    loaded = _load_checked(ws, path, target.model)
     _require_readable_header(loaded)
     this_profile = _find_profile(loaded, profile)
     _require_lossless_config(this_profile, device_type)
@@ -616,7 +716,7 @@ def write_profile_config(ws: Workspace, profile: str, edit: ProfileEdit, target:
     if not path.is_dir():
         raise RefusedError(f'There is no folder {path}.')
     device_type = MODELS[target.model]
-    this_profile = _find_profile(_load(path, target.model), profile)
+    this_profile = _find_profile(_load_checked(ws, path, target.model), profile)
     _require_lossless_config(this_profile, device_type)
     before = config_text(this_profile, device_type)
     if edit.bg_color is not None:
@@ -664,6 +764,7 @@ def create_profile(ws: Workspace, name: str, target: Target) -> dict[str, Any]:
             'and no dot or space at the end.'
         )
     path.mkdir(parents=True, exist_ok=True)
+    _refuse_escaping_links(ws, path)
     order = _profile_order(path)
     folders = [d.name[len(PROFILE_PREFIX) :] for d in path.iterdir() if d.name.lower().startswith(PROFILE_PREFIX)]
     if is_name_taken(name, [n for _, n in order] + folders):
