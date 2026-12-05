@@ -7,6 +7,7 @@ answers No, end of file during the writes still completes the Save, and stdout
 carries only protocol lines.
 """
 
+import contextlib
 import json
 import os
 import queue
@@ -18,7 +19,7 @@ import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 import pytest
 from app_state_support import make_session
@@ -31,6 +32,7 @@ from dpconfig.service_layer import file_sync
 
 
 CORE = Path(__file__).with_name('spike_core.py')
+DRAIN = 'import sys\nsys.stdin.buffer.read()'
 SRC = Path(__file__).resolve().parents[2] / 'src'
 TIMEOUT = 30
 
@@ -223,18 +225,70 @@ def test_end_of_file_during_the_writes_completes_the_save(peer: Peer, demo: Path
     assert tree_bytes(demo) == tree_bytes(model)
 
 
-def test_shell_crash_during_the_writes_completes_the_save(demo: Path, tmp_path: Path) -> None:
-    """A crashed shell closes stdin and stdout at once; the core keeps writing until the Save is done, then exits.
+@dataclass(frozen=True)
+class StderrSink:
+    """Where the core's stderr goes, and what a crashed shell does to it."""
 
-    stderr goes to a file here: an undrained pipe would block the core, and a pipe cannot be broken while a
-    thread reads it. A dead stderr is only written through ``logging``, which drops its ``OSError``.
+    target: IO[bytes]
+    crash: Callable[[], None]
+
+
+@contextlib.contextmanager
+def _stderr_sink(kind: str, tmp_path: Path) -> Iterator[StderrSink]:
+    """``file``: stderr stays writable. ``dead_pipe``: a drain process reads it and is killed at the crash.
+
+    A drain process, not a thread: a pipe cannot be broken while a thread of this process reads it.
+    """
+    if kind == 'file':
+        with (tmp_path / 'stderr.log').open('wb') as err:
+            yield StderrSink(err, lambda: None)
+        return
+    drain = subprocess.Popen([sys.executable, '-c', DRAIN], stdin=subprocess.PIPE)
+    assert drain.stdin is not None
+
+    def crash() -> None:
+        drain.kill()
+        drain.wait(TIMEOUT)
+
+    try:
+        yield StderrSink(drain.stdin, crash)
+    finally:
+        crash()
+
+
+@pytest.mark.parametrize('stderr_kind', ['file', 'dead_pipe'])
+def test_shell_crash_during_the_writes_completes_the_save(demo: Path, tmp_path: Path, stderr_kind: str) -> None:
+    """A crashed shell breaks stdin, stdout and stderr at once; the core keeps writing until the Save is done.
+
+    ``dead_pipe`` is S8 (e) on Windows: the core's log lines go to a dead stderr, which ``console_log`` must
+    survive (B177).
     """
     data = tmp_path / 'spike_data'
     env = {**os.environ, 'PYTHONPATH': str(SRC), 'DUCKYPAD_SPIKE_DATA': str(data)}
-    with (tmp_path / 'stderr.log').open('wb') as err:
+    with _stderr_sink(stderr_kind, tmp_path) as sink:
         proc = subprocess.Popen(
-            [sys.executable, str(CORE)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, env=env
+            [sys.executable, str(CORE)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=sink.target, env=env
         )
+        sink.target.close()  # only the core holds the write end now
+        _save_until_the_writes(proc, demo)
+        sink.crash()
+        _break_the_pipes(proc)
+        proc.wait(TIMEOUT)
+    backups = sorted((data / 'profile_backups').iterdir())
+    model = next(b for b in backups if not b.name.endswith('_device_before_save'))
+    assert tree_bytes(demo) == tree_bytes(model)
+    assert not (demo / 'profile_Spike1').exists()
+
+
+def _break_the_pipes(proc: subprocess.Popen[bytes]) -> None:
+    assert proc.stdin is not None
+    assert proc.stdout is not None
+    proc.stdin.close()
+    proc.stdout.close()
+
+
+def _save_until_the_writes(proc: subprocess.Popen[bytes], demo: Path) -> None:
+    """Open the demo, remove the first profile, start a slow Save, answer Yes, return once the writes start."""
     stdin, stdout = proc.stdin, proc.stdout
     assert stdin is not None
     assert stdout is not None
@@ -258,13 +312,6 @@ def test_shell_crash_during_the_writes_completes_the_save(demo: Path, tmp_path: 
         if name != 'save':
             until(lambda m, cid=cid: m['type'] == 'reply' and m['id'] == cid)
     until(lambda m: m['type'] == 'progress' and m['text'].startswith('Saving'))
-    stdin.close()
-    stdout.close()
-    assert proc.wait(TIMEOUT) == 0
-    backups = sorted((data / 'profile_backups').iterdir())
-    model = next(b for b in backups if not b.name.endswith('_device_before_save'))
-    assert tree_bytes(demo) == tree_bytes(model)
-    assert not (demo / 'profile_Spike1').exists()
 
 
 def test_close_request_verdicts(peer: Peer, demo: Path) -> None:

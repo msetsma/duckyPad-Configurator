@@ -145,8 +145,8 @@ In this order. Phase 1 ends when every row passes; then apply "Decision at the e
 
 | # | What | Who | Pass |
 |---|---|---|---|
-| 1 | B177: fix `console_log._PrintHandler.emit` on `master` (an `OSError` on a dead stream goes to `handleError`), with a test that breaks the stderr pipe. | Agent, PR to `master` | The new test fails before the fix and passes after it; the full suite is green. |
-| 2 | Merge `master` into `spike/f2-windows`. Add a core test like `test_shell_crash_during_the_writes_completes_the_save`, with stderr on a pipe that is closed during the writes. Let `spike-windows` build a new installer. | Agent | The new core test passes; the CI run is green. |
+| 1 | **Done** (#130, with B178 in #131). B177: fix `console_log._PrintHandler.emit` on `master` (an `OSError` on a dead stream goes to `handleError`), with a test that breaks the stderr pipe. | Agent, PR to `master` | The new test fails before the fix and passes after it; the full suite is green. |
+| 2 | **Done**, CI build pending. `master` merged into `spike/f2-windows` (the core passes `AppConfig.from_env` to `save_deps`, F10). `test_shell_crash_during_the_writes_completes_the_save[dead_pipe]` puts stderr on a pipe read by a drain process and kills it at the crash: it fails on the `console_log` before B177 (folder partial) and passes on `master`'s. Let `spike-windows` build a new installer. | Agent | The core tests pass (10 of 10 on Windows); the CI run is green. |
 | 3 | S8 (e) again on Windows, from the new installer: **Save slowly**, **Crash shell** during the writes. Repeat 5 times. | Agent (scripted driver) or owner | Folder equals the newest backup 5 of 5 times; no core left. |
 | 4 | S1 cold start: reboot, then start the app from the Start menu. | Owner | Header "usable after N ms" recorded; no console window. |
 | 5 | S1 on a PC without Python, Node and Rust. Windows Sandbox (Windows 11 Pro) is enough: copy the installer in, install, start. | Owner | Installs and starts; no console window; record whether SmartScreen or Smart App Control blocked it. |

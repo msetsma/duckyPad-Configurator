@@ -49,6 +49,7 @@ from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
 from dpconfig.domain.key_slots import visible_slots
 from dpconfig.entrypoints.common import device_wiring
 from dpconfig.service_layer import compile_service, connect_flow, save_flow, syntax_check
+from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import ConnectPorts, SavePorts
@@ -337,7 +338,7 @@ class Core:
         self.slow_s = slow_ms / 1000
         ui = device_wiring.SaveUi(msc_drive=_never, progress=self._progress, pump=self._pump)
         deps = replace(
-            device_wiring.save_deps(ui),
+            device_wiring.save_deps(ui, AppConfig.from_env(os.environ)),
             backup_path=str(SPIKE_DATA / 'profile_backups'),
             temp_dir_path=str(SPIKE_DATA / 'temp_dir'),
         )
