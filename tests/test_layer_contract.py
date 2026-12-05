@@ -365,7 +365,11 @@ def test_only_the_mcp_server_imports_the_mcp_sdk() -> None:
 
 
 def test_only_the_mcp_server_and_the_core_import_pydantic() -> None:
-    assert _users_of('pydantic') == {f'{MCP_SERVER_LAYER}.mcp_app', f'{CORE_PROCESS_LAYER}.protocol'}
+    assert _users_of('pydantic') == {
+        f'{MCP_SERVER_LAYER}.mcp_app',
+        f'{CORE_PROCESS_LAYER}.protocol',
+        f'{CORE_PROCESS_LAYER}.records',  # the part of the contract ``protocol`` re-exports
+    }
 
 
 def test_core_process_imports_no_ui_library() -> None:

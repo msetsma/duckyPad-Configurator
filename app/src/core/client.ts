@@ -2,7 +2,16 @@
 // load, versioned states, replies matched by id. It holds no profile data of its own
 // (README rule 1): `view.state` is the core's last snapshot.
 import type { Transport } from '../transport';
-import { PROTOCOL, type Command, type CoreMessage, type HelloReply, type Reply, type State } from '../generated/core-protocol';
+import {
+  PROTOCOL,
+  type Command,
+  type CoreMessage,
+  type FlushEdit,
+  type HelloReply,
+  type Question,
+  type Reply,
+  type State,
+} from '../generated/core-protocol';
 
 export type Phase =
   /** Waiting for the core's hello. */
@@ -27,9 +36,26 @@ export interface CoreView {
   errors: UiError[];
   /** Why the core stopped (start error, exit code), with the log path when known. */
   stopped: string | null;
+  /** The open question of the running command; it waits for `answer` (client rule 6). */
+  question: Question | null;
+  /** The core's last status line text (`status`), and the last progress line of a long step (`progress`). */
+  status: string | null;
+  progress: string | null;
 }
 
-const INITIAL: CoreView = { phase: 'starting', hello: null, state: null, errors: [], stopped: null };
+const INITIAL: CoreView = {
+  phase: 'starting',
+  hello: null,
+  state: null,
+  errors: [],
+  stopped: null,
+  question: null,
+  status: null,
+  progress: null,
+};
+
+/** The text edits the page still holds when the core asks (`flush`). Slice 4.6 gives the editor's; none until then. */
+export type PendingEdits = () => FlushEdit[];
 
 export class CoreClient {
   private view: CoreView = INITIAL;
@@ -42,7 +68,10 @@ export class CoreClient {
   private unsubscribe: (() => void)[] = [];
   private disposed = false;
 
-  constructor(private readonly transport: Transport) {}
+  constructor(
+    private readonly transport: Transport,
+    private readonly pendingEdits: PendingEdits = () => [],
+  ) {}
 
   // --- for React (useSyncExternalStore) ----------------------------------------
 
@@ -102,6 +131,12 @@ export class CoreClient {
     });
   }
 
+  /** Answer the open question `id` (client rule 6). */
+  answer(id: number, value: boolean | number | string | null): void {
+    if (this.view.question?.id === id) this.set({ question: null });
+    this.transport.send({ type: 'answer', id, value }).catch((e) => this.addError('Answer not sent', String(e)));
+  }
+
   dismissError(id: number): void {
     this.set({ errors: this.view.errors.filter((e) => e.id !== id) });
   }
@@ -117,15 +152,40 @@ export class CoreClient {
         const state = msg as State;
         // Drop a state older than the one shown (core-protocol.md, Messages).
         if (this.view.state && state.version < this.view.state.version) return;
+        // A new operation starts with no status or progress line of its own yet.
+        if (state.operation && state.operation !== this.view.state?.operation)
+          return this.set({ state, status: null, progress: null });
         return this.set({ state });
       }
       case 'reply': {
         const reply = msg as Reply;
-        if (!reply.ok) this.addError(`Command failed (${reply.error?.code ?? 'unknown'})`, reply.error?.message ?? '');
+        // A negative id is the shell's own `close_request` (the window's close button): `ok` closes the app
+        // and `cancelled` was the user's own answer, so only the other errors are news.
+        if (reply.id < 0) {
+          if (reply.error?.code === 'refused') this.addError('Close refused', reply.error.message);
+          else if (reply.error && reply.error.code !== 'cancelled')
+            this.addError(`Close failed (${reply.error.code})`, reply.error.message);
+          return;
+        }
+        if (!reply.ok && reply.error?.code !== 'cancelled')
+          this.addError(`Command failed (${reply.error?.code ?? 'unknown'})`, reply.error?.message ?? '');
         const done = this.waiting.get(reply.id);
         this.waiting.delete(reply.id);
         return done?.(reply);
       }
+      case 'question':
+        return this.set({ question: msg as Question });
+      case 'flush': {
+        const { id } = msg as Extract<CoreMessage, { type: 'flush' }>;
+        this.transport
+          .send({ type: 'flushed', id, edits: this.pendingEdits() })
+          .catch((e) => this.addError('Pending edits not sent', String(e)));
+        return;
+      }
+      case 'status':
+        return this.set({ status: (msg as Extract<CoreMessage, { type: 'status' }>).text, progress: null });
+      case 'progress':
+        return this.set({ progress: (msg as Extract<CoreMessage, { type: 'progress' }>).text });
       case 'error': {
         const { error } = msg as Extract<CoreMessage, { type: 'error' }>;
         return this.addError(`Core error (${error.code})`, error.message);
@@ -138,10 +198,11 @@ export class CoreClient {
   private onHello(hello: HelloReply): void {
     if (this.view.phase === 'stopped') return; // a late line from a core that has ended
     if (!hello.accepted) {
-      this.set({ phase: 'refused', hello, state: null });
+      this.set({ phase: 'refused', hello, state: null, question: null });
       return;
     }
-    this.set({ phase: 'ready', hello });
+    // A hello answers the open question No (client rule 6): it is not this page's any more.
+    this.set({ phase: 'ready', hello, question: null });
     // Client rule 2: ask for the state on every page load. The core also sends it after hello.
     void this.command({ name: 'get_state' });
   }
@@ -150,7 +211,7 @@ export class CoreClient {
 
   private stop(reason: string): void {
     const where = this.logPath ? ` Log: ${this.logPath}` : '';
-    this.set({ phase: 'stopped', stopped: reason + where });
+    this.set({ phase: 'stopped', stopped: reason + where, question: null });
   }
 
   private addError(title: string, detail: string): void {

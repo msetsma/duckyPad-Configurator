@@ -1,4 +1,10 @@
-"""The core's operations: Open folder, Connect and Save over the flows, with the dialog bridge as their UI (F2 phase 3).
+"""The core's operations over the flows, with the dialog bridge as their UI (F2 phase 3).
+
+Open folder, Connect, Save, Import, Export and the close request. Each first asks
+the UI for its pending text edits (``bridge.Questions.flush``) and runs them, so
+the operation sees the text the UI holds (Tk: ``ui_pending_edits``); no answer
+cancels the operation. "Fetch Latest" and the app update check run as background
+calls whose results the flow thread applies between commands (``core.Core``).
 
 Each handler runs on the core's flow thread, builds its ports per call as
 ``tk_gui`` does, puts the blocking calls on ``AppState.jobs`` with ``offload``,
@@ -14,18 +20,41 @@ redraw. What the core has no window for: the firmware update label
 """
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any
 
-from dpconfig.adapters import check_update
+from dpconfig.adapters import check_update, ds_stdlib
 from dpconfig.adapters.console_log import console
 from dpconfig.adapters.shared import app_save_path, backup_path, ensure_dir, ext_lib_path
 from dpconfig.entrypoints.common import device_wiring, web_links
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus
-from dpconfig.entrypoints.core_process.editor import Editor
-from dpconfig.entrypoints.core_process.protocol import Connect, OpenFolder, Record, Save
-from dpconfig.service_layer import connect_flow, drive_wait, fw_gate, key_grid_flow, offload, save_flow, startup_checks
+from dpconfig.entrypoints.core_process.editor import CommandCancelledError, Editor, EditorView, InvalidCommandError
+from dpconfig.entrypoints.core_process.protocol import (
+    AppUpdate,
+    CloseRequest,
+    Connect,
+    ExportProfiles,
+    FetchStdlib,
+    ImportProfile,
+    OpenFolder,
+    Record,
+    Save,
+    StdlibFetch,
+)
+from dpconfig.service_layer import (
+    close_flow,
+    connect_flow,
+    connect_prompts,
+    drive_wait,
+    export_flow,
+    fw_gate,
+    key_grid_flow,
+    offload,
+    save_flow,
+    startup_checks,
+    update_label,
+)
 from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.ui_ports import (
@@ -41,9 +70,23 @@ from dpconfig.service_layer.ui_text import dp_info_str
 from dpconfig.service_layer.update_label import LabelColors, UpdateLabel
 
 
-__all__ = ['NOTHING_LOADED_TEXT', 'Adapters', 'CoreGrid', 'FwLabel', 'Operations', 'prepare_app_data']
+__all__ = [
+    'EXPORT_TITLE',
+    'NOTHING_LOADED_TEXT',
+    'NOTHING_TO_TRANSFER_TEXT',
+    'Adapters',
+    'CoreGrid',
+    'FwLabel',
+    'Operations',
+    'prepare_app_data',
+    'start_app_update_check',
+]
 
 NOTHING_LOADED_TEXT = 'Nothing to save yet: open a profile folder or connect a duckyPad first.'
+NOTHING_TO_TRANSFER_TEXT = 'Nothing to import into or export yet: open a profile folder or connect a duckyPad first.'
+EXPORT_TITLE = 'Export Location'  # Tk: ``tk_gui.ask_export_dir``
+
+logger = console  # the name ruff knows for a logger: a logged catch-all is not a blind one
 
 # The core sends no colours for the firmware label yet; the UI styles it.
 _NO_COLORS = LabelColors(fg='', bg='')
@@ -61,7 +104,9 @@ class Adapters:
     core's own calls; ``msc_wait(status, pump)`` builds the wait for the Pro's
     drive; ``fw_status`` is the firmware update check; ``open_url(url, notice)``
     opens a page, ``notice`` tells the user when it cannot (Linux as root);
-    ``load_stdlib`` puts the cached stdlib into the settings and starts its fetch.
+    ``load_stdlib`` puts the cached stdlib into the settings and starts its fetch;
+    ``export_deps(ask_yesno)`` builds what Export calls after its temp save;
+    ``fetch_stdlib(app, show)`` starts "Fetch Latest".
     """
 
     connect_deps: Callable[[device_wiring.ConnectUi], ConnectDeps]
@@ -70,6 +115,8 @@ class Adapters:
     fw_status: Callable[[DeviceInfo], int]
     open_url: Callable[[str, Callable[[], object]], object]
     load_stdlib: Callable[[AppState], object]
+    export_deps: Callable[[Callable[[str, str], bool]], export_flow.ExportDeps]
+    fetch_stdlib: Callable[[AppState, Callable[[ds_stdlib.stdlib_fetch_result], object]], object]
 
     @classmethod
     def real(cls, config: AppConfig) -> 'Adapters':
@@ -78,6 +125,9 @@ class Adapters:
         def open_url(url: str, notice: Callable[[], object]) -> None:
             web_links.open_url_safe(url, show_root_notice=notice)
 
+        def fetch_stdlib(app: AppState, show: Callable[[ds_stdlib.stdlib_fetch_result], object]) -> None:
+            startup_checks.fetch_latest_stdlib(app, ext_lib_path, show)
+
         return cls(
             connect_deps=device_wiring.connect_deps,
             save_deps=partial(device_wiring.save_deps, config=config),
@@ -85,7 +135,21 @@ class Adapters:
             fw_status=check_update.get_firmware_update_status,
             open_url=open_url,
             load_stdlib=partial(startup_checks.load_stdlib, lib_path=ext_lib_path),
+            export_deps=device_wiring.export_deps,
+            fetch_stdlib=fetch_stdlib,
         )
+
+
+def start_app_update_check(app: AppState, view: EditorView, version: str) -> None:
+    """Show "Checking..." and start the app update check; the flow thread shows its result later (Tk: ``show_app_update``)."""
+
+    def show(style: update_label.UpdateLabel) -> None:
+        view.app_update = AppUpdate(text=style.text, update_available=style.clickable)
+
+    show(update_label.app_checking_label(version, _NO_COLORS))
+    startup_checks.start_app_update_check(
+        app, version, lambda status: show(update_label.app_update_label(status, version, _NO_COLORS))
+    )
 
 
 def prepare_app_data() -> None:
@@ -147,7 +211,30 @@ class Operations:
         self._editor = editor
 
     def handlers(self) -> Mapping[type[Record], Callable[[Any], object]]:
-        return {OpenFolder: self.open_folder, Connect: self.connect, Save: self.save}
+        operations: dict[type[Record], Callable[[Any], object]] = {
+            OpenFolder: self.open_folder,
+            Connect: self.connect,
+            Save: self.save,
+            ImportProfile: self.import_profile,
+            ExportProfiles: self.export_profiles,
+            CloseRequest: self.close_request,
+        }
+        return {
+            **{command: self._flushed_first(handler) for command, handler in operations.items()},
+            FetchStdlib: self.fetch_stdlib,
+        }
+
+    def _flushed_first(self, handler: Callable[[Any], object]) -> Callable[[Any], object]:
+        """``handler`` after the UI's pending text edits ran (Tk: ``ui_pending_edits``); no answer cancels it."""
+
+        def run(command: Record) -> object:
+            # The shell's close may come with no page attached: then no page holds text, and the
+            # unsaved question gets no answer (No), so unsaved changes keep the window open.
+            if not (isinstance(command, CloseRequest) and not self._dialogs.attached):
+                self._editor.run_flushed(self._dialogs.flush())
+            return handler(command)
+
+        return run
 
     # --- the commands (flow thread) ---------------------------------------------
 
@@ -157,6 +244,59 @@ class Operations:
     def connect(self, command: Connect) -> None:
         del command
         connect_flow.connect_button_click(self._app.session, self._connect_ports())
+
+    def import_profile(self, command: ImportProfile) -> None:
+        """Tk's Import button (off until a load): ``save_flow.import_profile``."""
+        del command
+        if not self._editor.view.editable:
+            self._dialogs.showerror('Error', NOTHING_TO_TRANSFER_TEXT)
+            return
+        save_flow.import_profile(self._app.session, offload.offload_save(self._save_ports(), self._app.jobs))
+
+    def export_profiles(self, command: ExportProfiles) -> None:
+        """Tk's Export window, once the profiles are picked: the folder, then ``export_flow.save_and_zip``."""
+        if not self._editor.view.editable:
+            self._dialogs.showerror('Error', NOTHING_TO_TRANSFER_TEXT)
+            return
+        count = len(self._app.session.profiles)
+        if any(not 0 <= row < count for row in command.profiles):
+            raise InvalidCommandError(f'the profile rows {command.profiles} are not all in 0..{count - 1}')
+        if not command.profiles:  # Tk: Select with no profile picked does nothing
+            return
+        folder = command.folder if command.folder is not None else self._dialogs.askdirectory(EXPORT_TITLE)
+        if not folder:
+            return
+        ports = offload.offload_save(self._save_ports(), self._app.jobs)
+        deps = self._adapters.export_deps(self._dialogs.askyesno_or_no)
+        export_flow.save_and_zip(self._app, ports, deps, command.profiles, folder)
+
+    def close_request(self, command: CloseRequest) -> None:
+        """The window's close (Tk: ``close_flow.close_handler`` when idle): with unsaved changes, ask first.
+
+        Returns to close; raises ``CommandCancelledError`` to keep the window. As in Tk, a check that
+        raises counts as unsaved, so Yes always closes.
+        """
+        del command
+        unsaved = True
+        try:
+            unsaved = self._app.session.has_unsaved_changes()
+        except Exception:  # gate: catch-all: Yes must always close the window (close_flow._close_idle)
+            logger.exception('close_request: the unsaved check failed')
+        if unsaved and not self._dialogs.askyesno_warning(close_flow.UNSAVED_TITLE, close_flow.UNSAVED_TEXT):
+            raise CommandCancelledError('the window stays open')
+
+    def fetch_stdlib(self, command: FetchStdlib) -> None:
+        """The header editor's "Fetch Latest": nothing while one runs (Tk turns the button off)."""
+        del command
+        view = self._editor.view
+        if view.stdlib_fetch is not None and view.stdlib_fetch.running:
+            return
+        view.stdlib_fetch = StdlibFetch(running=True, result=None)
+
+        def show(result: ds_stdlib.stdlib_fetch_result) -> None:
+            view.stdlib_fetch = StdlibFetch(running=False, result=result.name)
+
+        self._adapters.fetch_stdlib(self._app, show)
 
     def save(self, command: Save) -> None:
         """Tk's ``save_click``: wait for a running stdlib fetch, then Save; the duckyPad then shows the selected profile.
@@ -184,12 +324,11 @@ class Operations:
             open_mac_linux_instruction=partial(web_links.open_mac_linux_instruction, self._open_url),
             has_unsaved_changes=self._app.session.has_unsaved_changes,
         )
+        deps = self._adapters.connect_deps(ui)
+        # F6: a failed open on macOS shows the Input Monitoring hint, not Tk's sudo question.
+        deps = replace(deps, open_failed_hint=connect_prompts.open_failed_hint(deps.platform))
         ports = ConnectPorts(
-            dialogs=self._dialogs,
-            status=self._status,
-            grid=CoreGrid(self._editor),
-            deps=self._adapters.connect_deps(ui),
-            grid_errors=GRID_ERRORS,
+            dialogs=self._dialogs, status=self._status, grid=CoreGrid(self._editor), deps=deps, grid_errors=GRID_ERRORS
         )
         return offload.offload_connect(ports, self._app.jobs)
 

@@ -8,8 +8,9 @@ any other non-mac, non-Linux platform showed nothing and Connect did nothing.
 F6: on macOS the open is non-exclusive (``hid_open``), which a normal user may do
 once the app has the Input Monitoring permission. Without it the open fails with
 the same ``OSError: open failed`` as any other failed open, so a failed open on
-macOS gets ``open_failed_hint``. The new UI takes it from the core; the Tk dialog
-keeps its text (owner decision D16: no Tk changes).
+macOS gets ``open_failed_hint``. The core process passes it in ``ConnectDeps`` and
+asks ``open_failed_text`` instead of the platform's question; the Tk dialog keeps
+its text (owner decision D16: no Tk changes).
 """
 
 __all__ = [
@@ -17,6 +18,7 @@ __all__ = [
     'UNSAVED_TEXT',
     'UNSAVED_TITLE',
     'open_failed_hint',
+    'open_failed_text',
     'scan_failed_asks_yes_no',
     'scan_failed_text',
 ]
@@ -49,6 +51,11 @@ INPUT_MONITORING_HINT = (
 def open_failed_hint(platform: str) -> str | None:
     """What to do when a duckyPad was found but could not be opened on ``platform``; None where no hint applies."""
     return INPUT_MONITORING_HINT if 'darwin' in platform else None
+
+
+def open_failed_text(hint: str) -> str:
+    """The OK/Cancel question with ``hint`` when a duckyPad was found but could not be opened."""
+    return f"duckyPad detected, but I couldn't open it.\n\n{hint}\n\nClick OK to select a folder manually."
 
 
 def scan_failed_asks_yes_no(platform: str) -> bool:

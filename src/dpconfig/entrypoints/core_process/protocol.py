@@ -20,7 +20,39 @@ import json
 from enum import StrEnum
 from typing import Annotated, Any, ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+from pydantic import Field, TypeAdapter
+
+from dpconfig.entrypoints.core_process.records import (
+    CheckScript,
+    CommandKind,
+    DuplicateProfile,
+    FetchStdlib,
+    HexColor,
+    MoveKey,
+    MoveProfile,
+    NewProfile,
+    Record,
+    RemoveKey,
+    RemoveProfile,
+    RenameKey,
+    RenameProfile,
+    SelectKey,
+    SelectProfile,
+    SelectTab,
+    SetAllowAbort,
+    SetDimUnused,
+    SetDontRepeat,
+    SetHalfstep,
+    SetKeyColor,
+    SetKeyCustomColor,
+    SetKeydownColor,
+    SetKeydownColorEnabled,
+    SetLandscape,
+    SetProfileColor,
+    StoreHeader,
+    StoreScript,
+    TurnPage,
+)
 
 
 __all__ = [
@@ -28,8 +60,10 @@ __all__ = [
     'PROTOCOL',
     'Answer',
     'AnswerValue',
+    'AppUpdate',
     'CheckScript',
     'ClientMessage',
+    'CloseRequest',
     'Command',
     'CommandKind',
     'CommandMessage',
@@ -42,10 +76,16 @@ __all__ = [
     'ErrorCode',
     'ErrorInfo',
     'ErrorMessage',
+    'ExportProfiles',
+    'FetchStdlib',
+    'FlushEdit',
+    'FlushRequest',
+    'Flushed',
     'GetState',
     'Hello',
     'HelloReply',
     'HexColor',
+    'ImportProfile',
     'KeyEditor',
     'KeyNameLimitKind',
     'KeyView',
@@ -80,33 +120,14 @@ __all__ = [
     'SetProfileColor',
     'State',
     'Status',
+    'StdlibFetch',
     'StoreHeader',
     'StoreScript',
     'TurnPage',
     'parse_client_message',
 ]
 
-PROTOCOL = 2
-
-
-class Record(BaseModel):
-    """Every message and part of one: frozen and strict; an unknown field or a coerced value (``true`` as an id) is an error."""
-
-    model_config = ConfigDict(frozen=True, extra='forbid', strict=True)
-
-
-class CommandKind(StrEnum):
-    """How the core runs a command.
-
-    ``QUERY`` is answered at once, also during an operation. ``EDIT`` changes the
-    model on the flow thread and is refused while an operation runs.
-    ``OPERATION`` (Connect, Save, ...) runs on the flow thread, one at a time; while
-    it runs, every edit and operation is refused, never queued.
-    """
-
-    QUERY = 'query'
-    EDIT = 'edit'
-    OPERATION = 'operation'
+PROTOCOL = 3
 
 
 class GetState(Record):
@@ -147,254 +168,44 @@ class Save(Record):
     name: Literal['save'] = 'save'
 
 
-# --- editor commands (kind EDIT) -------------------------------------------------------
-# Each runs one Tk editor handler (``profile_list_flow``, ``key_grid_flow``,
-# ``key_config_flow``, ``script_editor_flow``, the header editor) on the selected
-# profile and key of the core (``State.selected_profile``, ``State.selected_key``),
-# with the value the Tk widget would hold taken from the command. A command that
-# names a profile or slot that does not exist, or any edit while nothing is
-# editable (``State.editable``), gets ``ErrorCode.INVALID`` and changes nothing.
+class ImportProfile(Record):
+    """Import: ask for a ``duckyPad_Profile.zip`` and add its profile at the end (``save_flow.import_profile``).
 
-HexColor = Annotated[str, Field(pattern=r'^#[0-9a-fA-F]{6}$')]
-"""A colour as ``#rrggbb``."""
-
-
-class SelectProfile(Record):
-    """Select profile ``index`` (0-based): expansion module 1, no key selected (``key_grid_flow.select_profile``)."""
-
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['select_profile'] = 'select_profile'
-    index: int
-
-
-class NewProfile(Record):
-    """New: insert an empty profile after the selected one (or at the end) and select it (``add_profile``).
-
-    ``new_name`` is cleaned as Tk cleans it (``profile_store.clean_input``, 15 bytes); a name
-    that cleans to nothing or clashes with another profile, or a full list, changes nothing.
+    The questions are Tk's: a ``showinfo``, then an ``askopenfilename``. While ``State.editable`` is
+    False it shows one ``showerror`` and changes nothing (Tk keeps its Import button off then).
     """
 
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['new_profile'] = 'new_profile'
-    new_name: str
+    kind: ClassVar[CommandKind] = CommandKind.OPERATION
+    name: Literal['import_profile'] = 'import_profile'
 
 
-class DuplicateProfile(Record):
-    """Duplicate: copy the selected profile under ``new_name`` right after it, and select the copy (``duplicate_selected``)."""
+class ExportProfiles(Record):
+    """Export: save every profile to the temp folder, zip the ``profiles`` rows into ``folder`` (``export_flow.save_and_zip``).
 
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['duplicate_profile'] = 'duplicate_profile'
-    new_name: str
-
-
-class RenameProfile(Record):
-    """Rename the selected profile (``rename_selected``); a clash with another profile changes nothing."""
-
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['rename_profile'] = 'rename_profile'
-    new_name: str
-
-
-class RemoveProfile(Record):
-    """Remove the selected profile after an ``askyesno_warning`` question (``remove_selected``).
-
-    The row that took its place is selected; removing the last row selects nothing.
+    ``profiles`` are rows of ``State.profile_names`` (Tk: the rows picked in its export window); an
+    empty list does nothing. ``folder`` None asks the UI for one (an ``askdirectory`` question titled
+    ``Export Location``); Cancel does nothing. Waits for a running stdlib fetch first, as Save does.
     """
 
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['remove_profile'] = 'remove_profile'
+    kind: ClassVar[CommandKind] = CommandKind.OPERATION
+    name: Literal['export_profiles'] = 'export_profiles'
+    profiles: list[int]
+    folder: str | None = None
 
 
-class MoveProfile(Record):
-    """Move the selected profile one row up or down, keeping it selected (``shift_up``, ``shift_down``)."""
+class CloseRequest(Record):
+    """May the window close? The shell sends it when the user closes the window, and closes only on ``ok``.
 
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['move_profile'] = 'move_profile'
-    direction: Literal['up', 'down']
-
-
-class SetProfileColor(Record):
-    """The selected profile's background colour (``pick_bg_color``); it becomes the colour "Custom Key Color" uses."""
-
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['set_profile_color'] = 'set_profile_color'
-    color: HexColor
-
-
-class SetKeydownColor(Record):
-    """The selected profile's key-down colour (``pick_kd_color``); nothing while the custom key-down colour is off."""
-
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['set_keydown_color'] = 'set_keydown_color'
-    color: HexColor
-
-
-class SetKeydownColorEnabled(Record):
-    """ "Custom Key-down Color": on takes the last picked colour, off the firmware default (``set_kd_color_enabled``)."""
-
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['set_keydown_color_enabled'] = 'set_keydown_color_enabled'
-    enabled: bool
-
-
-class SetDimUnused(Record):
-    """ "Dim Unused Keys" of the selected profile (``set_dim_unused``)."""
-
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['set_dim_unused'] = 'set_dim_unused'
-    value: bool
-
-
-class SetHalfstep(Record):
-    """Both half-step boxes of the selected profile (``set_halfstep``); the first one asks a one-time ``showinfo``."""
-
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['set_halfstep'] = 'set_halfstep'
-    upper: bool
-    lower: bool
-
-
-class SetLandscape(Record):
-    """Rotate: the selected profile's layout, then the selected key is clicked again (``key_grid_flow.rotate``)."""
-
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['set_landscape'] = 'set_landscape'
-    value: bool
-
-
-class SelectKey(Record):
-    """Click slot ``slot`` (``key_grid_flow.click_key``): select it, the On Press tab, and check its script.
-
-    ``slot`` is one of ``State.visible_slots``. An empty slot is selected too: a ``rename_key`` then makes a key.
+    An operation like the others, so while one runs it is refused (``refused``). Otherwise the
+    core asks the UI to flush its pending text (``FlushRequest``), then, with unsaved changes,
+    asks Tk's close question (``askyesno_warning``, No by default). ``ok`` means close now; No,
+    or no answer, replies ``cancelled``. The only command taken without an accepted ``hello``:
+    with no page attached there is no flush, and unsaved changes reply ``cancelled`` (reload the
+    page to answer). The core does not exit: it ends at end of file on stdin.
     """
 
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['select_key'] = 'select_key'
-    slot: int
-
-
-class MoveKey(Record):
-    """Drag the key in ``source`` onto ``destination`` (both in ``State.visible_slots``): the two slots swap.
-
-    ``destination`` is then selected (``key_grid_flow.start_drag`` and ``release_drag``).
-    """
-
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['move_key'] = 'move_key'
-    source: int
-    destination: int
-
-
-class TurnPage(Record):
-    """The expansion module's + and - buttons; after the last module comes the first (``next_page``, ``previous_page``)."""
-
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['turn_page'] = 'turn_page'
-    direction: Literal['next', 'previous']
-
-
-class RenameKey(Record):
-    """The key name box's text: name the selected key, or make a key in an empty slot (``key_config_flow.rename_key``).
-
-    Two lines, each cleaned and cut to 7 characters; line 2 is ignored on a 2020; an
-    empty line 1 changes nothing (use ``remove_key``). ``profile`` and ``slot`` are the
-    selection the text was typed for: when it changed since, the command is ``invalid``
-    and changes nothing (a late debounced text never lands on another key).
-    """
-
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['rename_key'] = 'rename_key'
-    profile: int
-    slot: int
-    text: str
-
-
-class RemoveKey(Record):
-    """Empty the selected slot, without a question (``key_config_flow.remove_key``)."""
-
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['remove_key'] = 'remove_key'
-
-
-class SetKeyColor(Record):
-    """The selected key's colour (``pick_key_color``); it becomes the colour "Custom Key Color" uses."""
-
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['set_key_color'] = 'set_key_color'
-    color: HexColor
-
-
-class SetKeyCustomColor(Record):
-    """ "Custom Key Color": on takes the last picked colour, off the profile's background (``set_custom_color``)."""
-
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['set_key_custom_color'] = 'set_key_custom_color'
-    enabled: bool
-
-
-class SetAllowAbort(Record):
-    """ "Press Any Key to Abort" of the selected key (``set_allow_abort``)."""
-
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['set_allow_abort'] = 'set_allow_abort'
-    value: bool
-
-
-class SetDontRepeat(Record):
-    """ "Disable Auto-Repeat" of the selected key (``set_dont_repeat``)."""
-
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['set_dont_repeat'] = 'set_dont_repeat'
-    value: bool
-
-
-class SelectTab(Record):
-    """The On Press or On Release tab (``show_press_script``, ``show_release_script``; the first release asks a ``showinfo``).
-
-    It runs no check: send ``check_script`` after it, as Tk's timer checks the shown script.
-    """
-
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['select_tab'] = 'select_tab'
-    tab: Literal['press', 'release']
-
-
-class StoreScript(Record):
-    """The script box's text, as CodeMirror gives it, into the shown script of the selected key (``store_edit``).
-
-    The core adds the one line break a Tk text box ends with, so the model is the one Tk keeps.
-    ``profile``, ``slot`` and ``tab`` are the selection the text was typed for: when any changed
-    since (a key command clicks the key again, which shows On Press), the command is ``invalid``
-    and changes nothing. Send it once per pause in typing, then ``check_script``.
-    """
-
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['store_script'] = 'store_script'
-    profile: int
-    slot: int
-    tab: Literal['press', 'release']
-    text: str
-
-
-class CheckScript(Record):
-    """Compile the shown script and put the result in ``KeyEditor.check`` (``script_editor_flow.check_syntax``).
-
-    An edit, not a query: it reads the live model and compiles on the flow thread, after the
-    ``store_script`` before it. Unless ``force``, a listing that was checked last is not checked
-    again; send ``force`` after the user header changed (Tk: the header window's Save & Close).
-    """
-
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['check_script'] = 'check_script'
-    force: bool = False
-
-
-class StoreHeader(Record):
-    """The header editor's text: store it as the user header and check it (``header_check.store_and_check``)."""
-
-    kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['store_header'] = 'store_header'
-    text: str
+    kind: ClassVar[CommandKind] = CommandKind.OPERATION
+    name: Literal['close_request'] = 'close_request'
 
 
 Command = Annotated[
@@ -402,6 +213,10 @@ Command = Annotated[
     | OpenFolder
     | Connect
     | Save
+    | ImportProfile
+    | ExportProfiles
+    | CloseRequest
+    | FetchStdlib
     | SelectProfile
     | NewProfile
     | DuplicateProfile
@@ -460,7 +275,23 @@ class Answer(Record):
     value: AnswerValue
 
 
-ClientMessage = Annotated[Hello | CommandMessage | Answer, Field(discriminator='type')]
+FlushEdit = Annotated[StoreScript | RenameKey | StoreHeader, Field(discriminator='name')]
+"""A text edit the UI still holds when the core asks for it (``FlushRequest``)."""
+
+
+class Flushed(Record):
+    """The answer to ``FlushRequest`` ``id``: every text edit the UI has not sent yet, in order (often none).
+
+    The core runs them before its operation goes on, as if they had come as commands; one whose
+    selection changed since is dropped, as its command would be ``invalid``.
+    """
+
+    type: Literal['flushed'] = 'flushed'
+    id: int
+    edits: list[FlushEdit]
+
+
+ClientMessage = Annotated[Hello | CommandMessage | Answer | Flushed, Field(discriminator='type')]
 
 
 class DeviceModel(StrEnum):
@@ -566,6 +397,26 @@ class KeyEditor(Record):
     check: EditorCheck | None
 
 
+class AppUpdate(Record):
+    """The app update label (Tk: "This app (<version>): Checking...", then the check's result).
+
+    ``update_available`` marks the label that offers the release page.
+    """
+
+    text: str
+    update_available: bool
+
+
+class StdlibFetch(Record):
+    """The header editor's "Fetch Latest": ``running`` until it ends, then ``result`` (a ``stdlib_fetch_result`` name).
+
+    Tk then asks "Fetch result: <result>  See fetched file?"; the UI shows that itself.
+    """
+
+    running: bool
+    result: str | None
+
+
 class State(Record):
     """What the UI shows. ``version`` grows with every state the core sends; a lower one is stale.
 
@@ -576,7 +427,8 @@ class State(Record):
     ``visible_slots`` are the slots the grid shows: the model's (B13) and the shown expansion
     module's (``expansion_page``, 0 to 3). ``key_name_limit`` is None while no profile is selected.
     ``user_header`` is the user header as the header editor shows it; ``header_check`` the
-    result of the last ``store_header``.
+    result of the last ``store_header``. ``app_update`` is None when the core runs no update
+    check (no ``--app-version`` at start); ``stdlib_fetch`` is None before the first "Fetch Latest".
     """
 
     type: Literal['state'] = 'state'
@@ -599,6 +451,8 @@ class State(Record):
     key_editor: KeyEditor | None
     user_header: str
     header_check: EditorCheck | None
+    app_update: AppUpdate | None
+    stdlib_fetch: StdlibFetch | None
 
 
 class QuestionKind(StrEnum):
@@ -650,6 +504,17 @@ class Question(Record):
     choices: tuple[str, ...] = ()
 
 
+class FlushRequest(Record):
+    """Before an operation (and a close) the core asks for the UI's pending text edits; answer with ``Flushed``.
+
+    The operation waits for the answer. Like a question, no answer (end of file, a new ``hello``,
+    a failed write) cancels the operation (D17): a Save never writes without the text the UI held.
+    """
+
+    type: Literal['flush'] = 'flush'
+    id: int
+
+
 class Status(Record):
     """The status line's new text (Tk: the line under Connect)."""
 
@@ -668,10 +533,13 @@ class ErrorCode(StrEnum):
     """``refused``: another operation runs. ``no_hello``: no accepted ``Hello`` yet.
     ``bad_message``: the line is not a valid message. ``invalid``: an edit that does not fit the
     state (nothing editable, a profile or slot that does not exist); it changed nothing.
+    ``cancelled``: the user said No to going on (a close with unsaved changes), or no UI answered a
+    question the command could not go on without (``FlushRequest``); it changed nothing.
     ``internal``: a bug in the core; the core keeps running.
     """
 
     REFUSED = 'refused'
+    CANCELLED = 'cancelled'
     INVALID = 'invalid'
     NO_HELLO = 'no_hello'
     BAD_MESSAGE = 'bad_message'
@@ -700,13 +568,13 @@ class ErrorMessage(Record):
 
 
 CoreMessage = Annotated[
-    HelloReply | State | Reply | ErrorMessage | Question | Status | Progress, Field(discriminator='type')
+    HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress, Field(discriminator='type')
 ]
 
-_CLIENT = TypeAdapter[Hello | CommandMessage | Answer](ClientMessage)
+_CLIENT = TypeAdapter[Hello | CommandMessage | Answer | Flushed](ClientMessage)
 
 
-def parse_client_message(line: str | bytes) -> Hello | CommandMessage | Answer:
+def parse_client_message(line: str | bytes) -> Hello | CommandMessage | Answer | Flushed:
     """One line from the UI as its record.
 
     Raises ``ValueError`` when it is none: ``pydantic.ValidationError`` (a subclass), or the

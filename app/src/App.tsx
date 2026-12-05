@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { CoreClient, type UiError } from './core/client';
+import type { Question } from './generated/core-protocol';
 import { statusLine } from './status';
 import { useTheme, type ThemeChoice } from './theme';
 import type { Transport } from './transport';
@@ -92,7 +93,55 @@ function Frame({ client, theme, onTheme }: FrameProps) {
         </div>
       </footer>
 
+      {view.question && <QuestionDialog key={view.question.id} question={view.question} onAnswer={(value) => client.answer(view.question!.id, value)} />}
       <ErrorList errors={view.errors} onDismiss={(id) => client.dismissError(id)} />
+    </div>
+  );
+}
+
+type AnswerValue = boolean | number | string | null;
+
+/**
+ * A plain dialog for the core's questions, so every question gets its answer (client rule 6).
+ * Slice 4.2 replaces it with the designed dialogs and native file pickers.
+ */
+function QuestionDialog({ question, onAnswer }: { question: Question; onAnswer: (value: AnswerValue) => void }) {
+  const [path, setPath] = useState('');
+  const buttons = (pairs: [string, AnswerValue][]) =>
+    pairs.map(([label, value]) => (
+      <button key={label} className="btn" onClick={() => onAnswer(value)}>
+        {label}
+      </button>
+    ));
+  let actions;
+  switch (question.kind) {
+    case 'askyesno':
+    case 'askyesno_warning':
+      actions = buttons([['Yes', true], ['No', false]]);
+      break;
+    case 'askokcancel':
+      actions = buttons([['OK', true], ['Cancel', false]]);
+      break;
+    case 'askdirectory':
+    case 'askopenfilename':
+      actions = (
+        <>
+          <input aria-label="Path" value={path} onChange={(e) => setPath(e.target.value)} />
+          {buttons([['OK', path], ['Cancel', '']])}
+        </>
+      );
+      break;
+    case 'pick_device':
+      actions = buttons([...question.choices.map((row, i): [string, AnswerValue] => [row, i]), ['Cancel', -1]]);
+      break;
+    default:
+      actions = buttons([['OK', null]]);
+  }
+  return (
+    <div className="question" role="dialog" aria-modal="true" aria-label={question.title ?? 'Question'}>
+      {question.title && <b>{question.title}</b>}
+      {question.message && <p>{question.message}</p>}
+      <div className="question-actions">{actions}</div>
     </div>
   );
 }

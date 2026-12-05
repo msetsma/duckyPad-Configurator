@@ -23,6 +23,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, TypedDict, cast
 
+from dpconfig.adapters.console_log import console
 from dpconfig.domain.duck_objs import dp_key, dp_profile
 from dpconfig.domain.key_layout import get_appropriate_key_index
 from dpconfig.domain.key_slots import SLOT_ORDER
@@ -31,9 +32,11 @@ from dpconfig.domain.profile_limit import max_profile_count
 from dpconfig.domain.script_text import is_blank_script
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs
 from dpconfig.entrypoints.core_process.protocol import (
+    AppUpdate,
     CheckScript,
     DuplicateProfile,
     EditorCheck,
+    FlushEdit,
     KeyEditor,
     KeyNameLimitKind,
     KeyView,
@@ -60,6 +63,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     SetKeydownColorEnabled,
     SetLandscape,
     SetProfileColor,
+    StdlibFetch,
     StoreHeader,
     StoreScript,
     TurnPage,
@@ -81,6 +85,7 @@ from dpconfig.service_layer.ui_text import key_button_text, rgb_to_hex, script_t
 __all__ = [
     'NOTHING_TO_EDIT_TEXT',
     'STALE_TEXT',
+    'CommandCancelledError',
     'Editor',
     'EditorFields',
     'EditorView',
@@ -100,10 +105,26 @@ class InvalidCommandError(Exception):
     """An edit that does not fit the state: nothing is editable, or the profile or slot does not exist."""
 
 
-class EditorView:  # gate: mutable: the editor state Tk keeps in widgets; flow thread only
-    """The selected profile row, the script tab, the edit controls' state and the last two checks."""
+class CommandCancelledError(Exception):
+    """The user chose not to go on (No to the close question); the command changed nothing."""
 
-    __slots__ = ('editable', 'error_line', 'header_check', 'profile', 'script_check', 'tab')
+
+class EditorView:  # gate: mutable: the editor state Tk keeps in widgets; flow thread only
+    """The selected profile row, the script tab, the edit controls' state, the last two checks and the two labels.
+
+    ``app_update`` is Tk's app update label, ``stdlib_fetch`` the header editor's "Fetch Latest" button.
+    """
+
+    __slots__ = (
+        'app_update',
+        'editable',
+        'error_line',
+        'header_check',
+        'profile',
+        'script_check',
+        'stdlib_fetch',
+        'tab',
+    )
 
     def __init__(self) -> None:
         self.profile: int | None = None
@@ -112,6 +133,8 @@ class EditorView:  # gate: mutable: the editor state Tk keeps in widgets; flow t
         self.error_line: int | None = None
         self.script_check: EditorCheck | None = None
         self.header_check: EditorCheck | None = None
+        self.app_update: AppUpdate | None = None
+        self.stdlib_fetch: StdlibFetch | None = None
 
 
 @dataclass(frozen=True)
@@ -325,7 +348,7 @@ class _View:
         self._view.editable = False
 
     def disable_transfer(self) -> None:
-        """Import and Export come with the next phase-3 PR."""
+        """Import and Export follow ``editable`` (Tk turns them on with the edit controls)."""
 
     def enable_controls(self) -> None:
         self._view.editable = True
@@ -368,6 +391,16 @@ class Editor:
             StoreHeader: self._store_header,
         }
         return {command: self._editable(handler) for command, handler in handlers.items()}
+
+    def run_flushed(self, edits: Sequence[FlushEdit]) -> None:
+        """Run the UI's pending text edits (``Flushed``) as their commands would run; drop one that is ``invalid``."""
+        handlers = self.handlers()
+        for edit in edits:
+            _run_flushed_edit(handlers[type(edit)], edit)
+
+    def recheck(self) -> None:
+        """Check the shown script unless its listing was checked last (Tk: ``repeat_func``'s idle check)."""
+        self._check_syntax()
 
     def _editable(self, handler: Callable[[Any], object]) -> Callable[[Any], object]:
         """``handler``, refused while the edit controls are off (Tk disables them until a load)."""
@@ -558,6 +591,13 @@ class Editor:
         self.view.header_check = EditorCheck(ok=report.is_ok, text=report.text, line=report.highlight_line)
 
 
+def _run_flushed_edit(handler: Callable[[Any], object], edit: FlushEdit) -> None:
+    try:
+        handler(edit)
+    except InvalidCommandError as e:
+        console.info('flushed %s dropped: %s', edit.name, e)
+
+
 def _nothing() -> None:
     """``pump``: no window to repaint."""
 
@@ -636,6 +676,8 @@ class EditorFields(TypedDict):
     key_editor: KeyEditor | None
     user_header: str
     header_check: EditorCheck | None
+    app_update: AppUpdate | None
+    stdlib_fetch: StdlibFetch | None
 
 
 def state_fields(app: AppState, view: EditorView) -> EditorFields:
@@ -658,4 +700,6 @@ def state_fields(app: AppState, view: EditorView) -> EditorFields:
         key_editor=None if profile is None else _key_editor(app, view, profile),
         user_header='\n'.join(app.session.settings.user_header_line_list),
         header_check=view.header_check,
+        app_update=view.app_update,
+        stdlib_fetch=view.stdlib_fetch,
     )

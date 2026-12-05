@@ -129,6 +129,74 @@ describe('app frame', () => {
   });
 });
 
+describe('questions, flush and close', () => {
+  const replies = (fake: FakeCore) =>
+    new Promise<unknown[]>((resolve) => setTimeout(() => resolve(fake.sent.filter((m) => m.type !== 'cmd')), 30));
+
+  it('shows a question and sends the answer the user picks', async () => {
+    const fake = setup();
+    await waitFor(() => expect(status()).toHaveTextContent('Not connected'));
+    let answer: unknown;
+    act(() => void fake.ask({ kind: 'askyesno_warning', title: 'Delete', message: 'Delete 2 profiles?' }).then((v) => (answer = v)));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete' });
+    expect(dialog).toHaveTextContent('Delete 2 profiles?');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'No' }));
+    await waitFor(() => expect(answer).toBe(false));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('answers a picker with the typed path, and a device pick with its row', async () => {
+    const fake = setup();
+    await waitFor(() => expect(status()).toHaveTextContent('Not connected'));
+    let path: unknown;
+    act(() => void fake.ask({ kind: 'askdirectory', title: 'Export Location', message: null }).then((v) => (path = v)));
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Path' }), '/tmp/out');
+    await userEvent.click(screen.getByRole('button', { name: 'OK' }));
+    await waitFor(() => expect(path).toBe('/tmp/out'));
+    let row: unknown;
+    act(() => void fake.ask({ kind: 'pick_device', title: 'Select a duckyPad', message: null, choices: ['Pro P1', 'Pro P2'] }).then((v) => (row = v)));
+    await userEvent.click(await screen.findByRole('button', { name: 'Pro P2' }));
+    await waitFor(() => expect(row).toBe(1));
+  });
+
+  it('answers a flush request with the pending edits (none yet) and shows status and progress', async () => {
+    const fake = setup();
+    await waitFor(() => expect(status()).toHaveTextContent('Not connected'));
+    let edits: unknown;
+    act(() => void fake.requestFlush().then((v) => (edits = v)));
+    await waitFor(() => expect(edits).toEqual([]));
+    act(() => fake.startOperation('save'));
+    act(() => fake.status('Compiling...'));
+    await waitFor(() => expect(status()).toHaveTextContent('Compiling...'));
+    act(() => fake.progress('copying key1.dsb'));
+    await waitFor(() => expect(status()).toHaveTextContent('copying key1.dsb'));
+    expect(screen.queryByRole('alert')).toBeNull(); // none of them is an unknown message
+  });
+
+  it('closes at once without unsaved changes; asks with them, and No keeps the window', async () => {
+    const fake = setup();
+    await waitFor(() => expect(status()).toHaveTextContent('Not connected'));
+    act(() => fake.requestClose(-1));
+    await waitFor(() => expect(fake.sent).toContainEqual({ type: 'flushed', id: 1, edits: [] }));
+    act(() => fake.publish({ unsaved: true }));
+    act(() => fake.requestClose(-2));
+    const dialog = await screen.findByRole('dialog', { name: 'Unsaved changes' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'No' }));
+    expect(await replies(fake)).toContainEqual({ type: 'answer', id: 3, value: false });
+    expect(screen.queryByRole('alert')).toBeNull(); // a cancelled close is no error
+  });
+
+  it('shows a close refused during an operation', async () => {
+    const fake = setup();
+    await waitFor(() => expect(status()).toHaveTextContent('Not connected'));
+    act(() => fake.startOperation('save'));
+    act(() => fake.requestClose(-1));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Close refused');
+    expect(alert).toHaveTextContent('save is running');
+  });
+});
+
 describe('theme', () => {
   it('starts on system and stores the choice', async () => {
     setup();

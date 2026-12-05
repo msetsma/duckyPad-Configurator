@@ -2,13 +2,15 @@
 // dpconfig.entrypoints.core_process.ts_types. Do not edit; regenerate from the repo root with
 // uv --directory src run python -m dpconfig.entrypoints.core_process.ts_types
 
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 
-export type ClientMessage = Hello | CommandMessage | Answer;
+export type ClientMessage = Hello | CommandMessage | Answer | Flushed;
 
-export type Command = GetState | OpenFolder | Connect | Save | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
+export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FetchStdlib | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
 
-export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | Status | Progress;
+export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress;
+
+export type FlushEdit = StoreScript | RenameKey | StoreHeader;
 
 export type HexColor = string;
 
@@ -34,6 +36,18 @@ export interface Answer {
   readonly type: 'answer';
   readonly id: number;
   readonly value: boolean | number | string | null;
+}
+
+/**
+ * The answer to ``FlushRequest`` ``id``: every text edit the UI has not sent yet, in order (often none).
+ *
+ * The core runs them before its operation goes on, as if they had come as commands; one whose
+ * selection changed since is dropped, as its command would be ``invalid``.
+ */
+export interface Flushed {
+  readonly type: 'flushed';
+  readonly id: number;
+  readonly edits: readonly FlushEdit[];
 }
 
 /** Send the current ``State`` again, operation included. A UI sends it on every page load. */
@@ -66,6 +80,53 @@ export interface Connect {
  */
 export interface Save {
   readonly name: 'save';
+}
+
+/**
+ * Import: ask for a ``duckyPad_Profile.zip`` and add its profile at the end (``save_flow.import_profile``).
+ *
+ * The questions are Tk's: a ``showinfo``, then an ``askopenfilename``. While ``State.editable`` is
+ * False it shows one ``showerror`` and changes nothing (Tk keeps its Import button off then).
+ */
+export interface ImportProfile {
+  readonly name: 'import_profile';
+}
+
+/**
+ * Export: save every profile to the temp folder, zip the ``profiles`` rows into ``folder`` (``export_flow.save_and_zip``).
+ *
+ * ``profiles`` are rows of ``State.profile_names`` (Tk: the rows picked in its export window); an
+ * empty list does nothing. ``folder`` None asks the UI for one (an ``askdirectory`` question titled
+ * ``Export Location``); Cancel does nothing. Waits for a running stdlib fetch first, as Save does.
+ */
+export interface ExportProfiles {
+  readonly name: 'export_profiles';
+  readonly profiles: readonly number[];
+  readonly folder?: string | null;
+}
+
+/**
+ * May the window close? The shell sends it when the user closes the window, and closes only on ``ok``.
+ *
+ * An operation like the others, so while one runs it is refused (``refused``). Otherwise the
+ * core asks the UI to flush its pending text (``FlushRequest``), then, with unsaved changes,
+ * asks Tk's close question (``askyesno_warning``, No by default). ``ok`` means close now; No,
+ * or no answer, replies ``cancelled``. The only command taken without an accepted ``hello``:
+ * with no page attached there is no flush, and unsaved changes reply ``cancelled`` (reload the
+ * page to answer). The core does not exit: it ends at end of file on stdin.
+ */
+export interface CloseRequest {
+  readonly name: 'close_request';
+}
+
+/**
+ * The header editor's "Fetch Latest": download the latest stdlib in the background (``fetch_latest_stdlib``).
+ *
+ * Returns at once; ``State.stdlib_fetch`` shows it running, then its result. Nothing while one runs.
+ * It needs nothing loaded.
+ */
+export interface FetchStdlib {
+  readonly name: 'fetch_stdlib';
 }
 
 /** Select profile ``index`` (0-based): expansion module 1, no key selected (``key_grid_flow.select_profile``). */
@@ -283,7 +344,8 @@ export interface HelloReply {
  * ``visible_slots`` are the slots the grid shows: the model's (B13) and the shown expansion
  * module's (``expansion_page``, 0 to 3). ``key_name_limit`` is None while no profile is selected.
  * ``user_header`` is the user header as the header editor shows it; ``header_check`` the
- * result of the last ``store_header``.
+ * result of the last ``store_header``. ``app_update`` is None when the core runs no update
+ * check (no ``--app-version`` at start); ``stdlib_fetch`` is None before the first "Fetch Latest".
  */
 export interface State {
   readonly type: 'state';
@@ -306,6 +368,8 @@ export interface State {
   readonly key_editor: KeyEditor | null;
   readonly user_header: string;
   readonly header_check: EditorCheck | null;
+  readonly app_update: AppUpdate | null;
+  readonly stdlib_fetch: StdlibFetch | null;
 }
 
 /** The end of command ``id``. The state it caused was sent before it. */
@@ -336,6 +400,17 @@ export interface Question {
   readonly choices: readonly string[];
 }
 
+/**
+ * Before an operation (and a close) the core asks for the UI's pending text edits; answer with ``Flushed``.
+ *
+ * The operation waits for the answer. Like a question, no answer (end of file, a new ``hello``,
+ * a failed write) cancels the operation (D17): a Save never writes without the text the UI held.
+ */
+export interface FlushRequest {
+  readonly type: 'flush';
+  readonly id: number;
+}
+
 /** The status line's new text (Tk: the line under Connect). */
 export interface Status {
   readonly type: 'status';
@@ -346,6 +421,16 @@ export interface Status {
 export interface Progress {
   readonly type: 'progress';
   readonly text: string;
+}
+
+/**
+ * The app update label (Tk: "This app (<version>): Checking...", then the check's result).
+ *
+ * ``update_available`` marks the label that offers the release page.
+ */
+export interface AppUpdate {
+  readonly text: string;
+  readonly update_available: boolean;
 }
 
 /**
@@ -374,9 +459,11 @@ export interface EditorCheck {
  * ``refused``: another operation runs. ``no_hello``: no accepted ``Hello`` yet.
  * ``bad_message``: the line is not a valid message. ``invalid``: an edit that does not fit the
  * state (nothing editable, a profile or slot that does not exist); it changed nothing.
+ * ``cancelled``: the user said No to going on (a close with unsaved changes), or no UI answered a
+ * question the command could not go on without (``FlushRequest``); it changed nothing.
  * ``internal``: a bug in the core; the core keeps running.
  */
-export type ErrorCode = 'refused' | 'invalid' | 'no_hello' | 'bad_message' | 'internal';
+export type ErrorCode = 'refused' | 'cancelled' | 'invalid' | 'no_hello' | 'bad_message' | 'internal';
 
 export interface ErrorInfo {
   readonly code: ErrorCode;
@@ -455,3 +542,13 @@ export type QuestionKind = 'askyesno' | 'askokcancel' | 'askyesno_warning' | 'sh
 
 /** The script editor's tab: the On Press or the On Release script. */
 export type ScriptTab = 'press' | 'release';
+
+/**
+ * The header editor's "Fetch Latest": ``running`` until it ends, then ``result`` (a ``stdlib_fetch_result`` name).
+ *
+ * Tk then asks "Fetch result: <result>  See fetched file?"; the UI shows that itself.
+ */
+export interface StdlibFetch {
+  readonly running: boolean;
+  readonly result: string | null;
+}

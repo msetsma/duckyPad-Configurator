@@ -324,7 +324,8 @@ Done in code as B174 ([device-protocol.md](../device-protocol.md) §6), not test
 
 - Every HID open of the shared core goes through `hid_open.open_path`, which sets the non-exclusive mode before each open on macOS and reads it back; a missing symbol is logged and the open falls back to hidapi's default ([device-protocol.md](../device-protocol.md) §2.2). The Tk app gets it too, which is fine: the non-exclusive open also works as root (5.1).
 - `connect_prompts.open_failed_hint` holds the Input Monitoring text for the new UI's Connect error. The Tk dialog keeps its text: the Tk UI gets no changes (owner decision D16, 2026-12-05).
-- Still open on macOS: wiring the hint into the core process's Connect error (after phase 3 PR 3, #145), and the `.app` without the `sudo` run note.
+- The core process shows the hint: when the scan finds a duckyPad it cannot open on macOS, the core's Connect asks `askokcancel` with `connect_prompts.open_failed_text` (the hint, then "Click OK to select a folder manually.") instead of Tk's Yes/No sudo text and its instructions page (`operations.Operations._connect_ports` passes `ConnectDeps.open_failed_hint`; phase 3 PR 5). Not tested on a Mac without the grant.
+- Still open on macOS: the `.app` without the `sudo` run note.
 
 ## 5.5 Platform checks of the new UI
 

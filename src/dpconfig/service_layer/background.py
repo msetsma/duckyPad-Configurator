@@ -54,9 +54,11 @@ class BackgroundCalls:
         self._pending = (*self._pending, _Pending(name, thread, lambda: apply(results[0] if results else None)))
         thread.start()
 
-    def apply_finished(self) -> None:
-        """Apply the result of every call that has ended, in start order; returns at once."""
-        self._apply([pending for pending in self._pending if not pending.thread.is_alive()])
+    def apply_finished(self) -> bool:
+        """Apply the result of every call that has ended, in start order; returns at once, True when it applied any."""
+        finished = [pending for pending in self._pending if not pending.thread.is_alive()]
+        self._apply(finished)
+        return bool(finished)
 
     def is_running(self, name: str) -> bool:
         """The call ``name`` was started and has not ended."""

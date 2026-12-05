@@ -18,6 +18,10 @@ and Save's skipped-items notice, whose OK goes on writing) raise
 ``ui_ports.ChoiceUnansweredError`` instead, so Connect or Open folder loads nothing
 and Save cancels before any device write.
 ``CoreStatus`` is ``ui_ports.StatusLine`` over ``Status`` messages.
+
+``Questions.flush`` asks for the UI's pending text edits the same way (a ``FlushRequest``
+answered by ``Flushed``); with no answer it raises ``ChoiceUnansweredError``, so the
+operation it opens is cancelled before it reads the model (D17).
 """
 
 import itertools
@@ -27,7 +31,16 @@ from dataclasses import dataclass, field
 from typing import cast
 
 from dpconfig.adapters.console_log import console
-from dpconfig.entrypoints.core_process.protocol import NO_ANSWER, AnswerValue, Progress, Question, QuestionKind, Status
+from dpconfig.entrypoints.core_process.protocol import (
+    NO_ANSWER,
+    AnswerValue,
+    FlushEdit,
+    FlushRequest,
+    Progress,
+    Question,
+    QuestionKind,
+    Status,
+)
 from dpconfig.entrypoints.core_process.transport import LineWriter
 from dpconfig.service_layer import load_notice, stale_key_files
 from dpconfig.service_layer.ui_ports import ChoiceUnansweredError
@@ -45,15 +58,21 @@ CHOICE_WARNINGS = frozenset({stale_key_files.STALE_TITLE, load_notice.NOTICE_TIT
 
 @dataclass  # gate: mutable: the main thread sets value, then the event
 class _Open:
-    kind: QuestionKind
+    kind: QuestionKind | None  # None: a flush request
     choices: int
     event: threading.Event = field(default_factory=threading.Event)
-    value: AnswerValue = None
+    value: object = None
     answered: bool = False
+
+
+def _no_answer_value(question: _Open) -> object:
+    return None if question.kind is None else NO_ANSWER[question.kind]
 
 
 def _fits(question: _Open, value: object) -> bool:
     """Whether ``value`` answers ``question``: a bool, null, a path, or a row of its choices (-1 for Cancel)."""
+    if question.kind is None:  # a flush request takes only ``Flushed``
+        return False
     if question.kind in _BOOL:  # value: object, as a malformed answer arrives as one that fits nothing
         return isinstance(value, bool)
     if question.kind in _SHOW:
@@ -77,6 +96,11 @@ class Questions:
         self._attached = False
         writer.when_gone(lambda: self.reset(attached=False, reason='send failed'))
 
+    @property
+    def attached(self) -> bool:
+        """A UI is there to answer: an accepted ``hello`` and no failed write since."""
+        return self._attached and self._writer.alive
+
     def reset(self, *, attached: bool, reason: str, then: Callable[[], object] | None = None) -> None:
         """Answer every open question No; from now on questions go to a UI only when ``attached``.
 
@@ -88,7 +112,7 @@ class Questions:
             if then is not None:
                 then()
         for question in open_now.values():
-            question.value = NO_ANSWER[question.kind]
+            question.value = _no_answer_value(question)
             question.event.set()
         if open_now:
             console.info('%s: %d open question(s) answered No', reason, len(open_now))
@@ -116,7 +140,37 @@ class Questions:
             self._open[qid] = question
             self._writer.send(Question(id=qid, kind=kind, title=title, message=message, choices=tuple(choices)))
         question.event.wait()  # a failed send has reset already, so this returns
-        return question.value if question.answered else self._no_answer(kind, unanswered=unanswered)
+        return cast(AnswerValue, question.value) if question.answered else self._no_answer(kind, unanswered=unanswered)
+
+    def flush(self) -> tuple[FlushEdit, ...]:
+        """Ask the UI for its pending text edits and wait; ``ChoiceUnansweredError`` when no UI answers."""
+        with self._lock:
+            if not (self._attached and self._writer.alive):
+                console.info('flush request got no answer: no UI')
+                raise ChoiceUnansweredError
+            qid = next(self._ids)
+            request = _Open(None, 0)
+            self._open[qid] = request
+            self._writer.send(FlushRequest(id=qid))
+        request.event.wait()
+        if not request.answered:
+            raise ChoiceUnansweredError
+        return cast(tuple[FlushEdit, ...], request.value)
+
+    def flushed(self, qid: int, edits: Sequence[FlushEdit]) -> None:
+        """The UI's ``Flushed`` for request ``qid``; for anything but an open flush request it counts as no answer."""
+        with self._lock:
+            request = self._open.pop(qid, None)
+        if request is None:
+            console.info('flushed %d ignored: no such request is open', qid)
+            return
+        if request.kind is None:
+            request.value = tuple(edits)
+            request.answered = True
+        else:
+            console.info('flushed %d answers question %s: counted as no answer', qid, request.kind)
+            request.value = _no_answer_value(request)
+        request.event.set()
 
     @staticmethod
     def _no_answer(kind: QuestionKind, *, unanswered: bool) -> AnswerValue:
@@ -132,11 +186,11 @@ class Questions:
             console.info('answer to question %d ignored: it is not open', qid)
             return
         if _fits(question, value):
-            question.value = cast(AnswerValue, value)
+            question.value = value
             question.answered = True
         else:
             console.info('answer %r does not fit question %d (%s): counted as no answer', value, qid, question.kind)
-            question.value = NO_ANSWER[question.kind]
+            question.value = _no_answer_value(question)
         question.event.set()
 
 
@@ -156,6 +210,10 @@ class BridgeDialogs:
     def askokcancel(self, title: str | None = None, message: str | None = None) -> bool:
         return self._ask_bool(QuestionKind.ASKOKCANCEL, title, message)
 
+    def askyesno_or_no(self, title: str, message: str) -> bool:
+        """An ``askyesno`` whose missing answer is No: Export's last question, with nothing left to cancel."""
+        return self._ask_bool(QuestionKind.ASKYESNO, title, message)
+
     def askyesno_warning(self, title: str, message: str) -> bool:
         """No answer is No, except for ``CHOICE_WARNINGS``, where it raises ``ChoiceUnansweredError`` (D17)."""
         unanswered = title in CHOICE_WARNINGS
@@ -171,13 +229,21 @@ class BridgeDialogs:
         """For ``CHOICE_WARNINGS`` (the skipped-items notice) no answer raises ``ChoiceUnansweredError`` (D17)."""
         self._questions.ask(QuestionKind.SHOWWARNING, title, message, unanswered=title in CHOICE_WARNINGS)
 
-    def askdirectory(self) -> str:
-        path = self._questions.ask(QuestionKind.ASKDIRECTORY)
+    def askdirectory(self, title: str | None = None) -> str:
+        path = self._questions.ask(QuestionKind.ASKDIRECTORY, title)
         return path if isinstance(path, str) else ''
 
     def askopenfilename(self, title: str) -> str:
         path = self._questions.ask(QuestionKind.ASKOPENFILENAME, title)
         return path if isinstance(path, str) else ''
+
+    def flush(self) -> tuple[FlushEdit, ...]:
+        """The UI's pending text edits (``Questions.flush``); ``ChoiceUnansweredError`` when no UI answers."""
+        return self._questions.flush()
+
+    @property
+    def attached(self) -> bool:
+        return self._questions.attached
 
     def pick_device(self, rows: Sequence[str]) -> int:
         """Connect's ``pick``: the chosen row, -1 for Cancel (Tk: ``ui_dialogs.pick_duckypad``)."""

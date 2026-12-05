@@ -171,8 +171,8 @@ SCENARIOS = {
     'connect_scan_fails_on_macos_and_opens_a_folder': Scenario(
         tree=_tree('pro_typical'),
         steps=(Step('connect'),),
-        answers=(False, TARGET, True, True),
-        order=(('askyesno', 'Info'), FOLDER, MADE_FROM, USE_ON),
+        answers=(True, TARGET, True, True),
+        order=(INFO, FOLDER, MADE_FROM, USE_ON),  # the Input Monitoring hint, not Tk's Yes/No (F6)
         scan=None,
         platform='darwin',
     ),
@@ -247,6 +247,8 @@ class Side:
             fw_status=lambda info: self.scenario.fw_status,
             open_url=lambda url, notice: self.opened_urls.append(url),
             load_stdlib=lambda app: None,
+            export_deps=device_wiring.export_deps,
+            fetch_stdlib=lambda app, show: None,
         )
 
 
@@ -378,7 +380,10 @@ def _run_direct(side: Side, answers: Sequence[object], last_step: int | None = N
         has_unsaved_changes=session.has_unsaved_changes,
     )
     save_ui = device_wiring.SaveUi(msc_drive=lambda info: None, progress=lambda text: None, pump=lambda: None)
-    connect_ports = ConnectPorts(ui, ui, grid, adapters.connect_deps(connect_ui), GRID_ERRORS)
+    connect_deps = adapters.connect_deps(connect_ui)
+    # The core shows the macOS Input Monitoring hint where Tk asks its sudo question (F6).
+    connect_deps = replace(connect_deps, open_failed_hint=connect_prompts.open_failed_hint(connect_deps.platform))
+    connect_ports = ConnectPorts(ui, ui, grid, connect_deps, GRID_ERRORS)
     save_ports = SavePorts(ui, ui, grid, adapters.save_deps(save_ui))
     steps = side.scenario.steps
     for index, step in enumerate(steps[: None if last_step is None else last_step + 1]):
@@ -702,13 +707,13 @@ def test_a_malformed_answer_is_an_error_message_and_counts_as_no(
     side = _side(tmp_path, 'core', scenario)
     peer = make_peer(build=_core_build(side))
     peer.hello()
-    peer.send({'type': 'cmd', 'id': 1, 'command': {'name': 'open_folder', 'path': str(side.target)}})
+    peer.send({'type': 'cmd', 'id': 2, 'command': {'name': 'open_folder', 'path': str(side.target)}})
     question = peer.recv_until_type('question')
-    assert question['id'] == 1
+    assert question['id'] == 2  # the flush request had 1
     peer.send({'type': 'answer', 'id': question['id'], 'value': 1.5})
     error = peer.recv()
     assert (error['type'], error['error']['code']) == ('error', 'bad_message')
-    end = peer.recv_until_reply(1)  # the made-from choice got no answer: Open folder loads nothing
+    end = peer.recv_until_reply(2)  # the made-from choice got no answer: Open folder loads nothing
     assert end[-1]['ok'] is True
     assert [m for m in end if m['type'] == 'question'] == []
     assert peer.core.app.session.root_path == ''
