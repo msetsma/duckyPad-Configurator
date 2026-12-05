@@ -1,0 +1,349 @@
+"""F2 phase 3: the editor commands drive the four Tk editor flows and the header check, through messages only.
+
+A fake peer opens a copy of a profile folder (the real adapters: a local
+folder reaches no device), then sends edits and reads the ``State`` after each.
+The text rule: a script or key name as CodeMirror delivers it (no trailing line
+break) leaves the model and the "unsaved" result exactly as the Tk text box
+does (``script_editor_fakes``: Tk's ``get`` adds one line break).
+"""
+
+import shutil
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from key_config_fakes import FakeKeyConfigView, make_key_config_run
+from profile_support import TREES
+from script_editor_fakes import make_script_editor_run
+
+from core_process.core_support import Peer
+from dpconfig.domain.duck_objs import dp_key
+from dpconfig.entrypoints.core_process.core import build_core
+from dpconfig.entrypoints.core_process.editor import NOTHING_TO_EDIT_TEXT
+from dpconfig.entrypoints.core_process.operations import Adapters
+from dpconfig.entrypoints.core_process.transport import LineWriter
+from dpconfig.service_layer import key_config_flow, script_editor_flow
+from dpconfig.service_layer.app_config import AppConfig
+from dpconfig.service_layer.app_state import AppState
+
+
+CODING_KEYS = (0, 1, 3, 4, 19, 20, 21, 22, 23, 24, 25, 36, 43, 67)  # pro_typical's profile_Coding
+
+
+class Ui:
+    """The peer as a UI: each command waits for its reply; questions are answered from ``answers``, in order."""
+
+    def __init__(self, peer: Peer) -> None:
+        self.peer = peer
+        self.cid = 0
+        self.asked: list[tuple[str, str | None]] = []
+        self.state: dict[str, Any] = {}
+
+    def cmd(self, name: str, answers: tuple[object, ...] = (), **fields: object) -> dict[str, Any]:
+        """Send command ``name``; returns its reply. ``self.state`` is the last state before it."""
+        self.cid += 1
+        self.peer.send({'type': 'cmd', 'id': self.cid, 'command': {'name': name, **fields}})
+        pending = list(answers)
+        while True:
+            message = self.peer.recv()
+            match message['type']:
+                case 'state':
+                    self.state = message
+                case 'question':
+                    self.asked.append((message['kind'], message['title']))
+                    self.peer.answer(message['id'], pending.pop(0))
+                case 'reply' if message['id'] == self.cid:
+                    assert not pending, f'unasked answers left: {pending}'
+                    return message
+
+    def ok(self, name: str, answers: tuple[object, ...] = (), **fields: object) -> dict[str, Any]:
+        reply = self.cmd(name, answers, **fields)
+        assert reply['ok'], reply
+        return self.state
+
+    @property
+    def app(self) -> AppState:
+        return self.peer.core.app
+
+    def key(self, slot: int) -> dp_key:
+        """The model's key in ``slot`` of the first profile."""
+        key = self.app.session.profiles[0].keylist[slot]
+        assert key is not None
+        return key
+
+    def slots(self) -> dict[int, dict[str, Any]]:
+        return {key['slot']: key for key in self.state['profile']['keys']}
+
+
+@pytest.fixture
+def make_ui(tmp_path: Path) -> Iterator[Callable[..., Ui]]:
+    peers: list[Peer] = []
+
+    def make(tree: str = 'pro_typical', *, pro: bool = True) -> Ui:
+        target = tmp_path / f'{tree}_{len(peers)}'
+        shutil.copytree(TREES / tree, target)
+
+        def build(writer: LineWriter, app: AppState) -> Any:
+            return build_core(writer, app, Adapters.real(AppConfig.from_env({})))
+
+        peers.append(Peer(build=build))
+        ui = Ui(peers[-1])
+        ui.peer.hello()
+        ui.ok('open_folder', (True, pro), path=str(target))  # made for a Pro; to use on a Pro or a 2020
+        return ui
+
+    yield make
+    for peer in peers:
+        peer.close()
+
+
+# --- the snapshot ----------------------------------------------------------------------------------
+
+
+def test_after_a_load_the_first_profile_is_selected_and_its_keys_are_sent_without_scripts(
+    make_ui: Callable[..., Ui],
+) -> None:
+    state = make_ui().state
+    assert (state['editable'], state['max_profiles'], state['selected_profile']) == (True, 63, 0)
+    assert state['profile']['name'] == 'Coding'
+    assert tuple(key['slot'] for key in state['profile']['keys']) == CODING_KEYS
+    assert (state['selected_key'], state['key_editor'], state['tab']) == (None, None, 'press')
+    assert state['key_name_limit'] == 'landscape'  # profile_Coding is rotated
+    assert 'script' not in str(state['profile']).replace('has_release_script', '')
+    copy = state['profile']['keys'][0]
+    assert copy == {
+        'slot': 0,
+        'number': 1,
+        'name': 'Copy',
+        'name_line2': 'Text',
+        'label': 'Copy\nText',
+        'background': '#ee82ee',
+        'foreground': 'black',
+        'color': '#ee82ee',
+        'allow_abort': True,
+        'dont_repeat': False,
+        'has_release_script': True,
+    }
+    assert state['profile']['bg_color'] == '#0a141e'
+    assert state['user_header'].startswith('DEFINE HDR_DELAY 25')
+
+
+def test_label_colour_is_the_grid_rule_and_an_encoder_shows_line_one_only(make_ui: Callable[..., Ui]) -> None:
+    keys = make_ui().slots()
+    assert (keys[1]['background'], keys[1]['foreground'], keys[1]['color']) == ('#0a141e', 'white', None)
+    assert (keys[20]['label'], keys[20]['background'], keys[20]['foreground']) == ('VolUp', '#010203', 'white')
+
+
+def test_on_a_2020_the_key_numbers_limits_and_slots_are_the_2020_ones(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui(pro=False)
+    state = ui.state
+    assert (state['device_model'], state['max_profiles'], state['key_name_limit']) == ('dp20', 31, 'dp20')
+    keys = ui.slots()
+    assert (keys[0]['number'], keys[4]['number'], keys[3]['number'], keys[20]['number']) == (1, 4, None, None)
+    assert 3 not in state['visible_slots']
+    assert 20 not in state['visible_slots']
+    reply = ui.cmd('select_key', slot=3)  # Pro column 4: not on a 2020's grid
+    assert reply['error']['code'] == 'invalid'
+
+
+def test_every_edit_is_invalid_until_a_load(make_peer_plain: Peer) -> None:
+    ui = Ui(make_peer_plain)
+    ui.peer.hello()
+    reply = ui.cmd('store_header', text='x')
+    assert reply['error'] == {'code': 'invalid', 'message': NOTHING_TO_EDIT_TEXT}
+    assert ui.state['editable'] is False
+    assert ui.app.session.settings.user_header_line_list == []
+
+
+@pytest.fixture
+def make_peer_plain() -> Iterator[Peer]:
+    def build(writer: LineWriter, app: AppState) -> Any:
+        return build_core(writer, app, Adapters.real(AppConfig.from_env({})))
+
+    peer = Peer(build=build)
+    yield peer
+    peer.close()
+
+
+# --- profiles --------------------------------------------------------------------------------------
+
+
+def test_profile_list_commands(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    assert ui.ok('select_profile', index=1)['profile']['name'] == 'Media'
+    assert ui.ok('new_profile', new_name='New One')['profile_names'] == ['Coding', 'Media', 'New One', 'Gaming']
+    assert ui.state['selected_profile'] == 2
+    assert ui.state['unsaved'] is True
+    assert ui.ok('rename_profile', new_name='media')['profile_names'][2] == 'New One'  # clash: nothing changes
+    assert ui.ok('rename_profile', new_name='Fresh')['profile_names'][2] == 'Fresh'
+    assert ui.ok('duplicate_profile', new_name='Copy')['profile_names'] == [
+        'Coding',
+        'Media',
+        'Fresh',
+        'Copy',
+        'Gaming',
+    ]
+    assert ui.ok('move_profile', direction='up')['profile_names'] == ['Coding', 'Media', 'Copy', 'Fresh', 'Gaming']
+    assert ui.state['selected_profile'] == 2
+    ui.ok('remove_profile', (False,))
+    assert ui.state['profile_names'] == ['Coding', 'Media', 'Copy', 'Fresh', 'Gaming']
+    ui.ok('remove_profile', (True,))
+    assert ui.asked[-2:] == [('askyesno_warning', 'Remove profile')] * 2
+    assert (ui.state['profile_names'], ui.state['selected_profile']) == (['Coding', 'Media', 'Fresh', 'Gaming'], 2)
+    assert ui.cmd('select_profile', index=4)['error']['code'] == 'invalid'
+
+
+def test_removing_the_last_row_selects_nothing(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    ui.ok('select_profile', index=2)
+    state = ui.ok('remove_profile', (True,))
+    assert (state['selected_profile'], state['profile'], state['key_name_limit']) == (None, None, None)
+
+
+def test_profile_settings(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    profile = ui.ok('set_profile_color', color='#102030')['profile']
+    assert profile['bg_color'] == '#102030'
+    assert ui.ok('set_keydown_color_enabled', enabled=False)['profile']['kd_color'] is None
+    assert ui.ok('set_keydown_color', color='#ABCDEF')['profile']['kd_color'] is None  # the box is off
+    assert ui.ok('set_keydown_color_enabled', enabled=True)['profile']['kd_color'] == '#102030'  # the last colour
+    assert ui.ok('set_keydown_color', color='#ABCDEF')['profile']['kd_color'] == '#abcdef'
+    assert ui.ok('set_dim_unused', value=True)['profile']['dim_unused'] is True
+    profile = ui.ok('set_halfstep', (None,), upper=False, lower=True)['profile']
+    assert (profile['upper_halfstep'], profile['lower_halfstep']) == (False, True)
+    ui.ok('set_halfstep', upper=True, lower=True)  # the notice comes once
+    assert ui.asked == [('askyesno', None), ('askyesno', None), ('showinfo', 'howdy!')]
+    state = ui.ok('set_landscape', value=False)
+    assert (state['profile']['landscape'], state['key_name_limit']) == (False, 'portrait')
+    assert ui.cmd('set_profile_color', color='#12345')['error']['code'] == 'bad_message'
+
+
+# --- keys ------------------------------------------------------------------------------------------
+
+
+def test_selecting_a_key_sends_its_name_and_the_shown_script_and_checks_it(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    state = ui.ok('select_key', slot=0)
+    assert state['selected_key'] == 0
+    assert state['key_editor'] == {
+        'slot': 0,
+        'exists': True,
+        'name_text': 'Copy\nText',
+        'script': 'CONTROL c',
+        'check': {'ok': True, 'text': 'Code seems OK...', 'line': None},
+    }
+    state = ui.ok('select_tab', (None,), tab='release')
+    assert ui.asked[-1] == ('showinfo', 'howdy!')
+    assert (state['tab'], state['key_editor']['script']) == ('release', 'STRING released')
+    ui.ok('select_tab', tab='release')  # once
+    assert ui.ok('select_key', slot=1)['tab'] == 'press'
+    state = ui.ok('select_key', slot=2)
+    assert state['key_editor'] == {'slot': 2, 'exists': False, 'name_text': '', 'script': '', 'check': None}
+
+
+def test_a_syntax_error_is_marked_on_its_line(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    ui.ok('select_key', slot=0)
+    ui.ok('store_script', text='STRING ok\nNOT_A_COMMAND')
+    check = ui.ok('check_script')['key_editor']['check']
+    assert (check['ok'], check['line']) == (False, 2)
+    assert ui.ok('check_script')['key_editor']['check'] == check  # the same listing is not checked again
+
+
+def test_key_config_commands(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    ui.ok('select_key', slot=2)
+    state = ui.ok('rename_key', text='New\nKey!\nthird')
+    key = ui.slots()[2]
+    assert (key['name'], key['name_line2'], key['number']) == ('New', 'Key!', 3)
+    assert state['key_editor']['exists'] is True
+    assert ui.ok('rename_key', text='')['profile'] == state['profile']  # an empty line 1 changes nothing
+    ui.ok('set_key_color', color='#010101')
+    assert (ui.slots()[2]['color'], ui.slots()[2]['foreground']) == ('#010101', 'white')
+    ui.ok('set_key_custom_color', enabled=False)
+    assert ui.slots()[2]['color'] is None
+    ui.ok('set_key_custom_color', enabled=True)
+    assert ui.slots()[2]['color'] == '#010101'  # the last picked colour
+    ui.ok('set_allow_abort', value=True)
+    ui.ok('set_dont_repeat', value=True)
+    assert (ui.slots()[2]['allow_abort'], ui.slots()[2]['dont_repeat']) == (True, True)
+    ui.ok('remove_key')
+    assert 2 not in ui.slots()
+    assert ui.state['key_editor']['exists'] is False
+
+
+def test_a_drag_swaps_two_slots_and_selects_the_destination(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    copy, paste = ui.slots()[0]['name'], ui.slots()[1]['name']
+    state = ui.ok('move_key', source=0, destination=1)
+    assert (ui.slots()[0]['name'], ui.slots()[1]['name'], state['selected_key']) == (paste, copy, 1)
+    ui.ok('move_key', source=1, destination=2)  # onto an empty slot
+    assert (0 in ui.slots(), 1 in ui.slots(), ui.slots()[2]['name']) == (True, False, copy)
+    assert ui.cmd('move_key', source=2, destination=44)['error']['code'] == 'invalid'  # module 2 is not shown
+
+
+def test_pages_turn_and_wrap(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    assert set(range(36, 44)) <= set(ui.state['visible_slots'])
+    assert ui.ok('turn_page', direction='previous')['expansion_page'] == 3
+    assert set(range(60, 68)) <= set(ui.state['visible_slots'])
+    assert 36 not in ui.state['visible_slots']
+    assert ui.ok('turn_page', direction='next')['expansion_page'] == 0
+    assert ui.ok('select_key', slot=36)['selected_key'] == 36
+
+
+def test_the_header_is_stored_and_checked(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    state = ui.ok('store_header', text='DEFINE X 1\nBAD_LINE')
+    assert state['user_header'] == 'DEFINE X 1\nBAD_LINE'
+    assert (state['header_check']['ok'], state['header_check']['line']) == (False, 2)
+    assert state['unsaved'] is True
+    assert ui.ok('store_header', text='DEFINE X 1')['header_check']['ok'] is True
+
+
+# --- the text rule ---------------------------------------------------------------------------------
+
+# What a text box shows; CodeMirror delivers it as it is, Tk's ``get`` adds one line break.
+BOX_TEXTS = ('CONTROL v', 'CONTROL v\n', 'CONTROL v\n\n', '  \tCONTROL v', 'STRING a\nSTRING b', '', ' \n ')
+
+
+@pytest.mark.parametrize('release', [False, True], ids=['press', 'release'])
+@pytest.mark.parametrize('box', BOX_TEXTS)
+def test_a_script_from_codemirror_leaves_the_model_and_unsaved_as_tk_does(
+    make_ui: Callable[..., Ui], box: str, *, release: bool
+) -> None:
+    core_ui = make_ui()
+    tk_ui = make_ui()
+    for ui in (core_ui, tk_ui):
+        ui.ok('select_key', slot=1)
+        if release:
+            ui.ok('select_tab', (None,), tab='release')
+    core_ui.ok('store_script', text=box)
+    run = make_script_editor_run(text=box, release_tab=release)
+    script_editor_flow.store_edit(tk_ui.app, run.ports)  # the Tk box: flow thread idle between commands
+    core_key, tk_key = core_ui.key(1), tk_ui.key(1)
+    assert (core_key.script, core_key.script_on_release) == (tk_key.script, tk_key.script_on_release)
+    assert core_ui.app.session.has_unsaved_changes() == tk_ui.app.session.has_unsaved_changes()
+
+
+def test_the_shown_script_sent_back_unchanged_is_not_unsaved(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    shown = ui.ok('select_key', slot=4)['key_editor']['script']
+    assert ui.ok('store_script', text=shown)['unsaved'] is False
+    assert ui.ok('store_script', text=shown + '\n')['unsaved'] is False  # CodeMirror's last empty line
+    assert ui.ok('store_script', text=shown + ' x')['unsaved'] is True
+
+
+@pytest.mark.parametrize('box', ['Ab\ncd', 'Ab\ncd\n', 'Ab', 'Abcdefghij\nklmnopqrs\nthird', ' Ab \n'])
+def test_a_key_name_from_the_ui_leaves_the_model_as_tk_does(make_ui: Callable[..., Ui], box: str) -> None:
+    core_ui = make_ui()
+    tk_ui = make_ui()
+    for ui in (core_ui, tk_ui):
+        ui.ok('select_key', slot=2)
+    core_ui.ok('rename_key', text=box)
+    run = make_key_config_run(FakeKeyConfigView(name=box), selected=(0,))  # Tk's box adds the line break
+    key_config_flow.rename_key(tk_ui.app, run.ports)
+    core_key, tk_key = core_ui.key(2), tk_ui.key(2)
+    assert (core_key.name, core_key.name_line2) == (tk_key.name, tk_key.name_line2)
+    assert core_ui.app.session.has_unsaved_changes() == tk_ui.app.session.has_unsaved_changes()

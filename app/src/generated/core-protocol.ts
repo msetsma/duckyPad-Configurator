@@ -2,13 +2,15 @@
 // dpconfig.entrypoints.core_process.ts_types. Do not edit; regenerate from the repo root with
 // uv --directory src run python -m dpconfig.entrypoints.core_process.ts_types
 
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 
 export type ClientMessage = Hello | CommandMessage | Answer;
 
-export type Command = GetState | OpenFolder | Connect | Save;
+export type Command = GetState | OpenFolder | Connect | Save | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
 
 export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | Status | Progress;
+
+export type HexColor = string;
 
 /** First message of a UI: the protocol it speaks. Commands before an accepted hello are refused. */
 export interface Hello {
@@ -66,6 +68,193 @@ export interface Save {
   readonly name: 'save';
 }
 
+/** Select profile ``index`` (0-based): expansion module 1, no key selected (``key_grid_flow.select_profile``). */
+export interface SelectProfile {
+  readonly name: 'select_profile';
+  readonly index: number;
+}
+
+/**
+ * New: insert an empty profile after the selected one (or at the end) and select it (``add_profile``).
+ *
+ * ``new_name`` is cleaned as Tk cleans it (``profile_store.clean_input``, 15 bytes); a name
+ * that cleans to nothing or clashes with another profile, or a full list, changes nothing.
+ */
+export interface NewProfile {
+  readonly name: 'new_profile';
+  readonly new_name: string;
+}
+
+/** Duplicate: copy the selected profile under ``new_name`` right after it, and select the copy (``duplicate_selected``). */
+export interface DuplicateProfile {
+  readonly name: 'duplicate_profile';
+  readonly new_name: string;
+}
+
+/** Rename the selected profile (``rename_selected``); a clash with another profile changes nothing. */
+export interface RenameProfile {
+  readonly name: 'rename_profile';
+  readonly new_name: string;
+}
+
+/**
+ * Remove the selected profile after an ``askyesno_warning`` question (``remove_selected``).
+ *
+ * The row that took its place is selected; removing the last row selects nothing.
+ */
+export interface RemoveProfile {
+  readonly name: 'remove_profile';
+}
+
+/** Move the selected profile one row up or down, keeping it selected (``shift_up``, ``shift_down``). */
+export interface MoveProfile {
+  readonly name: 'move_profile';
+  readonly direction: 'up' | 'down';
+}
+
+/** The selected profile's background colour (``pick_bg_color``); it becomes the colour "Custom Key Color" uses. */
+export interface SetProfileColor {
+  readonly name: 'set_profile_color';
+  readonly color: HexColor;
+}
+
+/** The selected profile's key-down colour (``pick_kd_color``); nothing while the custom key-down colour is off. */
+export interface SetKeydownColor {
+  readonly name: 'set_keydown_color';
+  readonly color: HexColor;
+}
+
+/** "Custom Key-down Color": on takes the last picked colour, off the firmware default (``set_kd_color_enabled``). */
+export interface SetKeydownColorEnabled {
+  readonly name: 'set_keydown_color_enabled';
+  readonly enabled: boolean;
+}
+
+/** "Dim Unused Keys" of the selected profile (``set_dim_unused``). */
+export interface SetDimUnused {
+  readonly name: 'set_dim_unused';
+  readonly value: boolean;
+}
+
+/** Both half-step boxes of the selected profile (``set_halfstep``); the first one asks a one-time ``showinfo``. */
+export interface SetHalfstep {
+  readonly name: 'set_halfstep';
+  readonly upper: boolean;
+  readonly lower: boolean;
+}
+
+/** Rotate: the selected profile's layout, then the selected key is clicked again (``key_grid_flow.rotate``). */
+export interface SetLandscape {
+  readonly name: 'set_landscape';
+  readonly value: boolean;
+}
+
+/**
+ * Click slot ``slot`` (``key_grid_flow.click_key``): select it, the On Press tab, and check its script.
+ *
+ * ``slot`` is one of ``State.visible_slots``. An empty slot is selected too: a ``rename_key`` then makes a key.
+ */
+export interface SelectKey {
+  readonly name: 'select_key';
+  readonly slot: number;
+}
+
+/**
+ * Drag the key in ``source`` onto ``destination`` (both in ``State.visible_slots``): the two slots swap.
+ *
+ * ``destination`` is then selected (``key_grid_flow.start_drag`` and ``release_drag``).
+ */
+export interface MoveKey {
+  readonly name: 'move_key';
+  readonly source: number;
+  readonly destination: number;
+}
+
+/** The expansion module's + and - buttons; after the last module comes the first (``next_page``, ``previous_page``). */
+export interface TurnPage {
+  readonly name: 'turn_page';
+  readonly direction: 'next' | 'previous';
+}
+
+/**
+ * The key name box's text: name the selected key, or make a key in an empty slot (``key_config_flow.rename_key``).
+ *
+ * Two lines, each cleaned and cut to 7 characters; line 2 is ignored on a 2020; an
+ * empty line 1 changes nothing (use ``remove_key``).
+ */
+export interface RenameKey {
+  readonly name: 'rename_key';
+  readonly text: string;
+}
+
+/** Empty the selected slot, without a question (``key_config_flow.remove_key``). */
+export interface RemoveKey {
+  readonly name: 'remove_key';
+}
+
+/** The selected key's colour (``pick_key_color``); it becomes the colour "Custom Key Color" uses. */
+export interface SetKeyColor {
+  readonly name: 'set_key_color';
+  readonly color: HexColor;
+}
+
+/** "Custom Key Color": on takes the last picked colour, off the profile's background (``set_custom_color``). */
+export interface SetKeyCustomColor {
+  readonly name: 'set_key_custom_color';
+  readonly enabled: boolean;
+}
+
+/** "Press Any Key to Abort" of the selected key (``set_allow_abort``). */
+export interface SetAllowAbort {
+  readonly name: 'set_allow_abort';
+  readonly value: boolean;
+}
+
+/** "Disable Auto-Repeat" of the selected key (``set_dont_repeat``). */
+export interface SetDontRepeat {
+  readonly name: 'set_dont_repeat';
+  readonly value: boolean;
+}
+
+/**
+ * The On Press or On Release tab (``show_press_script``, ``show_release_script``; the first release asks a ``showinfo``).
+ *
+ * It runs no check: send ``check_script`` after it, as Tk's timer checks the shown script.
+ */
+export interface SelectTab {
+  readonly name: 'select_tab';
+  readonly tab: 'press' | 'release';
+}
+
+/**
+ * The script box's text, as CodeMirror gives it, into the shown script of the selected key (``store_edit``).
+ *
+ * The core adds the one line break a Tk text box ends with, so the model is the one Tk keeps.
+ * Send it once per pause in typing, then ``check_script``.
+ */
+export interface StoreScript {
+  readonly name: 'store_script';
+  readonly text: string;
+}
+
+/**
+ * Compile the shown script and put the result in ``KeyEditor.check`` (``script_editor_flow.check_syntax``).
+ *
+ * An edit, not a query: it reads the live model and compiles on the flow thread, after the
+ * ``store_script`` before it. Unless ``force``, a listing that was checked last is not checked
+ * again; send ``force`` after the user header changed (Tk: the header window's Save & Close).
+ */
+export interface CheckScript {
+  readonly name: 'check_script';
+  readonly force?: boolean;
+}
+
+/** The header editor's text: store it as the user header and check it (``header_check.store_and_check``). */
+export interface StoreHeader {
+  readonly name: 'store_header';
+  readonly text: string;
+}
+
 /** The core's answer to ``Hello``. ``accepted`` is False when the protocols differ; the UI then stays detached. */
 export interface HelloReply {
   readonly type: 'hello';
@@ -79,7 +268,13 @@ export interface HelloReply {
  * What the UI shows. ``version`` grows with every state the core sends; a lower one is stale.
  *
  * ``operation`` names the running operation, None when idle. ``unsaved`` is
- * ``Session.has_unsaved_changes``.
+ * ``Session.has_unsaved_changes``. ``editable`` is False until a load and after a failed
+ * Connect (Tk disables its edit controls and Save then); every edit is refused meanwhile.
+ * ``max_profiles`` is the target model's profile limit (63 on a Pro, 31 on a 2020).
+ * ``visible_slots`` are the slots the grid shows: the model's (B13) and the shown expansion
+ * module's (``expansion_page``, 0 to 3). ``key_name_limit`` is None while no profile is selected.
+ * ``user_header`` is the user header as the header editor shows it; ``header_check`` the
+ * result of the last ``store_header``.
  */
 export interface State {
   readonly type: 'state';
@@ -90,6 +285,18 @@ export interface State {
   readonly device_model: DeviceModel;
   readonly connection: ConnectionKind;
   readonly profile_names: readonly string[];
+  readonly editable: boolean;
+  readonly max_profiles: number;
+  readonly selected_profile: number | null;
+  readonly profile: ProfileView | null;
+  readonly expansion_page: number;
+  readonly visible_slots: readonly number[];
+  readonly key_name_limit: KeyNameLimitKind | null;
+  readonly selected_key: number | null;
+  readonly tab: ScriptTab;
+  readonly key_editor: KeyEditor | null;
+  readonly user_header: string;
+  readonly header_check: EditorCheck | null;
 }
 
 /** The end of command ``id``. The state it caused was sent before it. */
@@ -147,15 +354,82 @@ export type ConnectionKind = 'none' | 'local_dir' | 'usb_drive' | 'hid';
 
 export type DeviceModel = 'unknown' | 'pro' | 'dp20';
 
+/** A syntax check's result: ``text`` under the box, ``ok``, and ``line`` (from 1) to mark, None for none. */
+export interface EditorCheck {
+  readonly ok: boolean;
+  readonly text: string;
+  readonly line: number | null;
+}
+
 /**
  * ``refused``: another operation runs. ``no_hello``: no accepted ``Hello`` yet.
- * ``bad_message``: the line is not a valid message. ``internal``: a bug in the core; the core keeps running.
+ * ``bad_message``: the line is not a valid message. ``invalid``: an edit that does not fit the
+ * state (nothing editable, a profile or slot that does not exist); it changed nothing.
+ * ``internal``: a bug in the core; the core keeps running.
  */
-export type ErrorCode = 'refused' | 'no_hello' | 'bad_message' | 'internal';
+export type ErrorCode = 'refused' | 'invalid' | 'no_hello' | 'bad_message' | 'internal';
 
 export interface ErrorInfo {
   readonly code: ErrorCode;
   readonly message: string;
+}
+
+/**
+ * The selected slot: the name box's text and the shown tab's script, as Tk shows them.
+ *
+ * ``exists`` is False for an empty slot (Tk then shows the hint instead of the scripts).
+ * ``check`` is the last syntax check of the shown script: None before one and for an empty slot.
+ */
+export interface KeyEditor {
+  readonly slot: number;
+  readonly exists: boolean;
+  readonly name_text: string;
+  readonly script: string;
+  readonly check: EditorCheck | null;
+}
+
+/** Which key-name hint to show: 5 letters on a Pro upright, 4 rotated, 7 and one line on a 2020 (KY-4). */
+export type KeyNameLimitKind = 'portrait' | 'landscape' | 'dp20';
+
+/**
+ * A slot of the selected profile that holds a key, without its scripts.
+ *
+ * ``number`` is the key's file number on the target (``key<number>.txt``): the slot plus one
+ * on a Pro, the 2020 number on a 2020 (Pro key 5 is 2020 key 4), None when the target has
+ * no such key (KY-24). ``name`` and ``name_line2`` are the label lines as loaded (None when
+ * the file has none); ``label``, ``background`` and ``foreground`` are what the grid shows
+ * (``key_grid_flow.key_face``: cleaned text, the key's or the profile's colour, ``black`` or
+ * ``white`` text). ``color`` is the key's own colour, None for the profile's background.
+ */
+export interface KeyView {
+  readonly slot: number;
+  readonly number: number | null;
+  readonly name: string | null;
+  readonly name_line2: string | null;
+  readonly label: string;
+  readonly background: string;
+  readonly foreground: string;
+  readonly color: string | null;
+  readonly allow_abort: boolean;
+  readonly dont_repeat: boolean;
+  readonly has_release_script: boolean;
+}
+
+/**
+ * The selected profile: its settings and every slot that holds a key.
+ *
+ * ``kd_color`` None means the custom key-down colour is off. An empty slot is drawn in
+ * ``bg_color``, or in the UI's own dim colour when ``dim_unused`` (``key_grid_flow.redraw_keys``).
+ */
+export interface ProfileView {
+  readonly name: string;
+  readonly bg_color: string;
+  readonly kd_color: string | null;
+  readonly dim_unused: boolean;
+  readonly landscape: boolean;
+  readonly upper_halfstep: boolean;
+  readonly lower_halfstep: boolean;
+  readonly keys: readonly KeyView[];
 }
 
 /**
@@ -169,3 +443,6 @@ export interface ErrorInfo {
  * ``pick_device``: the index of the chosen row of ``choices``, -1 for Cancel.
  */
 export type QuestionKind = 'askyesno' | 'askokcancel' | 'askyesno_warning' | 'showinfo' | 'showerror' | 'showwarning' | 'askdirectory' | 'askopenfilename' | 'pick_device';
+
+/** The script editor's tab: the On Press or the On Release script. */
+export type ScriptTab = 'press' | 'release';

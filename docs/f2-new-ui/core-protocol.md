@@ -59,7 +59,51 @@ Each command record has a `kind` (`protocol.CommandKind`):
 | `get_state` | query | | Sends the current `State` again. |
 | `open_folder` | operation | `path`: a folder, or null to ask (`askdirectory`) | Loads a local profile folder as the target (`connect_flow.open_folder`): Connect's "not found" path after its OK, without the scan. Asks about unsaved changes first; a load that fails or is cancelled keeps the previous target. |
 | `connect` | operation | | Scans for a duckyPad and loads its profiles (`connect_flow.connect_button_click`), the device picker and the firmware gate included. |
-| `save` | operation | | Waits for a running stdlib fetch (status `Fetching standard library...`), then Saves (`save_flow.save_click`). It passes no profile name, so Save does not switch the duckyPad's profile after the reboot (F13's switch waits for the selected profile as core state). With nothing loaded yet (Tk keeps its Save button off then) it shows one `showerror` and writes nothing. |
+| `save` | operation | | Waits for a running stdlib fetch (status `Fetching standard library...`), then Saves (`save_flow.save_click`) with the selected profile's name, so after a device Save the duckyPad shows that profile (F13; status `Opening <name> on the duckyPad...`; a failure is only logged). While `State.editable` is False (nothing loaded yet, or a failed Connect: Tk keeps its Save button off then) it shows one `showerror` and writes nothing. |
+
+### Editor commands
+
+Every editor command is an `edit`. It runs the Tk handler of the same widget (`profile_list_flow`, `key_grid_flow`, `key_config_flow`, `script_editor_flow`, `header_check`) on the core's selection, with the value the Tk widget would hold taken from the command: a name for Tk's `askstring`, a colour for its picker, a box's state, a text box's text. The selection is core state (`State.selected_profile`, `selected_key`, `tab`, `expansion_page`), so the commands that act on "the selected" profile or key carry no index. A command that does what the Tk handler would ignore (a clashing or empty name, a full list, nothing selected) changes nothing and replies `ok`; the state shows it. Colours are `#rrggbb` (`HexColor`).
+
+| `name` | Fields | Tk handler | Questions |
+|---|---|---|---|
+| `select_profile` | `index` | a pick in the profile list: expansion module 1, no key selected | |
+| `new_profile`, `duplicate_profile`, `rename_profile` | `new_name` | New, Duplicate, Rename (cleaned to 15 bytes; a clash changes nothing) | |
+| `remove_profile` | | the X button; the row that took its place is selected | `askyesno_warning` |
+| `move_profile` | `direction`: `up`, `down` | the arrow buttons | |
+| `set_profile_color`, `set_keydown_color` | `color` | the two swatches (the key-down one only while it is on) | |
+| `set_keydown_color_enabled` | `enabled` | "Custom Key-down Color": on takes the last picked colour | |
+| `set_dim_unused` | `value` | "Dim Unused Keys" | |
+| `set_halfstep` | `upper`, `lower` | the half-step boxes | `showinfo`, the first time |
+| `set_landscape` | `value` | Rotate | |
+| `select_key` | `slot` | a click on a slot; also an empty one, which `rename_key` then fills; runs the syntax check | |
+| `move_key` | `source`, `destination` | a drag: the two slots swap, `destination` is selected | |
+| `turn_page` | `direction`: `next`, `previous` | the expansion module's + and - (they wrap) | |
+| `rename_key` | `text` | the key name box: two lines of 7 characters; line 2 ignored on a 2020; an empty line 1 changes nothing | |
+| `remove_key` | | Remove Key | |
+| `set_key_color` | `color` | the key swatch | |
+| `set_key_custom_color` | `enabled` | "Custom Key Color": on takes the last picked colour, off the profile's | |
+| `set_allow_abort`, `set_dont_repeat` | `value` | the two key boxes | |
+| `select_tab` | `tab`: `press`, `release` | the On Press and On Release tabs; no check runs | `showinfo`, the first On Release |
+| `store_script` | `text` | the script box's text into the shown tab's script | |
+| `check_script` | `force` (default false) | the live syntax check (Tk: its 500 ms timer) | |
+| `store_header` | `text` | the header window's text, stored and checked | |
+
+`slot` (and `source`, `destination`) must be one of `State.visible_slots`, and `index` a row of `profile_names`; anything else is `invalid`. Every edit is `invalid` while `State.editable` is False.
+
+**Text.** Send the text as the editor holds it, without adding a line break: the core adds the one a Tk text box ends with, so the model holds what Tk keeps and `unsaved` gives Tk's result (`model_snapshot` compares scripts without their trailing line breaks). A script sent back unchanged, with or without a last empty line, is not an unsaved change. Send `store_script` and `rename_key` once per pause in typing, not per key stroke, and flush the pending text before another command acts on another key or profile (phase 3 PR 5 adds the core's flush request before Connect, Save, Export and close).
+
+**`check_script` is an edit, not a query.** It compiles the live model, so it must run on the flow thread after the `store_script` before it; a query reads only the last state sent (rule 5). Like Tk's timer it does not run during an operation (refused). Send it after a pause in typing, after `select_tab`, and with `force` after the header changed (Tk re-checks the script when the header window closes); unforced, a listing that was checked last is not compiled again. The result is `State.key_editor.check`.
+
+### The editor's part of the state
+
+- `editable`: the edit controls are on (after a load; off before one and after a failed Connect).
+- `max_profiles`: the target model's limit, 63 on a Pro, 31 on a 2020 (PR-1). Never hard-code it.
+- `profile`: the selected profile, or null. Its `keys` hold every slot with a key, without scripts: `number` is the key's file number on the target (the 2020 number on a 2020, null for a slot the 2020 has no key for, KY-24); `label`, `background` and `foreground` are what Tk's grid draws (KY-10: one core rule, `key_grid_flow.key_face`); `has_release_script` marks the On Release tab. An empty slot is drawn in `bg_color`, or dimmed when `dim_unused`.
+- `visible_slots`: the slots the grid shows for the model and the shown expansion module (`expansion_page`).
+- `key_name_limit`: `portrait`, `landscape` or `dp20`, the hint by model and layout (KY-4); null with no profile selected.
+- `key_editor`: the selected slot (null when none): the name box's text and the shown tab's script, as Tk shows them, and the last syntax `check` (`ok`, `text`, the `line` to mark); `exists` is False for an empty slot. Only the selected key's script is sent.
+- `user_header` and `header_check`: the header editor's text and its last check.
 
 ## Questions
 
@@ -83,6 +127,7 @@ An answer of the wrong type counts as no answer; an answer to a question that is
 |---|---|
 | `no_hello` | No accepted `hello` yet, or the last `hello` was refused. |
 | `refused` | An operation runs; the message names it. |
+| `invalid` | An edit that does not fit the state: nothing is editable yet, or the profile row or slot does not exist or is not shown. It changed nothing. |
 | `bad_message` | The line is not a valid message. A `cmd` with a readable integer `id` gets it as that command's `reply`; every other line gets an `error` message. A malformed `answer` with a readable integer `id` also counts as no answer to that question (No), so it never stays open. |
 | `internal` | A bug in a command, or a state that could not be built after it (then the last state goes out again with `operation` cleared). The core logs it to stderr and keeps running; the gate never stays shut. |
 

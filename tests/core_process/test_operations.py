@@ -21,7 +21,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, cast
 
 import pytest
 from connect_fakes import FakeGui, make_connect_run
@@ -37,6 +37,7 @@ from dpconfig.domain.sync_plan import SyncPlan
 from dpconfig.entrypoints.common import device_wiring
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus, Questions
 from dpconfig.entrypoints.core_process.core import Core, new_app_state
+from dpconfig.entrypoints.core_process.editor import Editor, EditorView
 from dpconfig.entrypoints.core_process.operations import NOTHING_LOADED_TEXT, Adapters, CoreGrid, FwLabel, Operations
 from dpconfig.entrypoints.core_process.protocol import (
     NO_ANSWER,
@@ -131,6 +132,7 @@ class Scenario:
     scan: list[Mapping[str, object]] | None = None
     fw_status: UpdateStatus = UpdateStatus.NO_UPDATE
     platform: str = 'win32'
+    shown: tuple[str, ...] = ()  # the profile each device Save of the core switches the duckyPad to (F13)
 
 
 SCENARIOS = {
@@ -165,6 +167,7 @@ SCENARIOS = {
         order=(DELETE,),
         scan=[PRO],
         fw_status=UpdateStatus.UPDATE_AVAILABLE,
+        shown=('Coding',),  # the first profile, which Connect selects
     ),
     'connect_scan_fails_on_macos_and_opens_a_folder': Scenario(
         tree=_tree('pro_typical'),
@@ -350,9 +353,12 @@ class ScriptedUi:  # gate: mutable: a recorder; answers run out into the kind's 
 
 def _run_direct(side: Side, answers: Sequence[object], last_step: int | None = None) -> Outcome:
     """The steps up to ``last_step`` straight through the flows; ``answers`` first, then every answer No."""
-    session = new_app_state().session
+    app = new_app_state()
+    session = app.session
     session.settings.stdlib_line_list = list(STDLIB_LINES)
     ui = ScriptedUi(side, list(answers))
+    editor = Editor(app, EditorView(), cast('BridgeDialogs', ui))
+    grid = CoreGrid(editor)  # as Tk's grid view: the profile selection and the edit controls
     adapters = side.adapters(session)
     fw_ports = FwGatePorts(
         dialogs=ui,
@@ -371,8 +377,8 @@ def _run_direct(side: Side, answers: Sequence[object], last_step: int | None = N
         has_unsaved_changes=session.has_unsaved_changes,
     )
     save_ui = device_wiring.SaveUi(msc_drive=lambda info: None, progress=lambda text: None, pump=lambda: None)
-    connect_ports = ConnectPorts(ui, ui, CoreGrid(), adapters.connect_deps(connect_ui), GRID_ERRORS)
-    save_ports = SavePorts(ui, ui, CoreGrid(), adapters.save_deps(save_ui))
+    connect_ports = ConnectPorts(ui, ui, grid, adapters.connect_deps(connect_ui), GRID_ERRORS)
+    save_ports = SavePorts(ui, ui, grid, adapters.save_deps(save_ui))
     steps = side.scenario.steps
     for index, step in enumerate(steps[: None if last_step is None else last_step + 1]):
         ui.step = index
@@ -381,10 +387,11 @@ def _run_direct(side: Side, answers: Sequence[object], last_step: int | None = N
                 connect_flow.open_folder(session, connect_ports, str(side.target))
             case 'connect':
                 connect_flow.connect_button_click(session, connect_ports)
-            case 'save' if not session.root_path:  # Tk's Save button is off until a load; the core says so
+            case 'save' if not editor.view.editable:  # Tk's Save button is off until a load; the core says so
                 ui.showerror('Error', NOTHING_LOADED_TEXT)
-            case 'save':
-                save_flow.save_click(session, save_ports)
+            case 'save':  # with the selected profile, as the core passes it (F13); Tk passes none
+                selected = editor.selected_profile()
+                save_flow.save_click(session, save_ports, profile_name=None if selected is None else str(selected.name))
             case 'touch':
                 _write(side.target, {step.args[0]: KEY})
             case 'key':
@@ -409,9 +416,11 @@ def _core_build(side: Side) -> Callable[[LineWriter, AppState], Core]:
     def build(writer: LineWriter, app: AppState) -> Core:
         app.session.settings.stdlib_line_list = list(STDLIB_LINES)
         questions = Questions(writer)
-        ops = Operations(app, BridgeDialogs(questions), CoreStatus(writer), side.adapters(app.session))
+        dialogs = BridgeDialogs(questions)
+        editor = Editor(app, EditorView(), dialogs)
+        ops = Operations(app, dialogs, CoreStatus(writer), side.adapters(app.session), editor)
         edit = {SetKey: lambda c: set_key(app.session, c.slot, c.key_name, c.script)}
-        return Core(writer, app, handlers={**ops.handlers(), **edit}, questions=questions)
+        return Core(writer, app, handlers={**ops.handlers(), **edit}, questions=questions, view=editor.view)
 
     return build
 
@@ -557,11 +566,12 @@ def _side(tmp_path: Path, name: str, scenario: Scenario) -> Side:
 @pytest.mark.parametrize('name', SCENARIOS)
 def test_the_core_asks_what_tk_asks_in_its_order(tmp_path: Path, make_peer: Callable[..., Peer], name: str) -> None:
     scenario = SCENARIOS[name]
-    direct = _run_direct(_side(tmp_path, 'direct', scenario), scenario.answers)
+    direct_side = _side(tmp_path, 'direct', scenario)
+    direct = _run_direct(direct_side, scenario.answers)
     core_side = _side(tmp_path, 'core', scenario)
     core = _run_core(core_side, scenario.answers, make_peer)
     assert direct.order() == list(scenario.order)
-    assert core_side.shown_profiles == []  # the core passes no profile name to Save yet (phase 3 PR 4 does)
+    assert core_side.shown_profiles == direct_side.shown_profiles == list(scenario.shown)
     assert core.asked == direct.asked
     assert core.statuses == direct.statuses
     assert core.model == direct.model

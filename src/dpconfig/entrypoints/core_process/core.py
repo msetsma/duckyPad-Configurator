@@ -49,6 +49,7 @@ from dpconfig.domain.duck_objs import dp_global_settings
 from dpconfig.entrypoints.common import app_bootstrap
 from dpconfig.entrypoints.core_process import operations, transport
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus, Questions
+from dpconfig.entrypoints.core_process.editor import Editor, EditorView, InvalidCommandError, state_fields
 from dpconfig.entrypoints.core_process.protocol import (
     PROTOCOL,
     Answer,
@@ -113,8 +114,8 @@ def _connection(device: DuckyPadDevice) -> ConnectionKind:
     return kinds.get(device.connection_type, ConnectionKind.NONE)
 
 
-def take_state(app: AppState, version: int) -> State:
-    """``app`` as a ``State`` record. Reads the model, so only the flow thread (or the start) calls it."""
+def take_state(app: AppState, view: EditorView, version: int) -> State:
+    """``app`` and the editor's ``view`` as a ``State`` record. Reads the model, so only the flow thread (or the start) calls it."""
     session = app.session
     return State(
         version=version,
@@ -124,6 +125,7 @@ def take_state(app: AppState, version: int) -> State:
         device_model=_device_model(session.device),
         connection=_connection(session.device),
         profile_names=tuple(str(profile.name) for profile in session.profiles),
+        **state_fields(app, view),
     )
 
 
@@ -143,8 +145,10 @@ class Core:
     """Reads client lines, gates commands, runs edits and operations on the flow thread, sends states and replies.
 
     ``handlers`` maps each edit and operation record type to the function that
-    runs it on the flow thread; queries are answered here. ``questions`` are the
-    handlers' dialogs; the core attaches and detaches them with the UI.
+    runs it on the flow thread; queries are answered here. A handler that raises
+    ``editor.InvalidCommandError`` gets an ``invalid`` reply. ``questions`` are the
+    handlers' dialogs; the core attaches and detaches them with the UI. ``view``
+    is the editor state the ``State`` shows besides the model.
     """
 
     def __init__(
@@ -154,17 +158,19 @@ class Core:
         *,
         handlers: Mapping[type[Record], Handler] | None = None,
         questions: Questions | None = None,
+        view: EditorView | None = None,
         frozen: bool = False,
     ) -> None:
         self._writer = writer
         self.app = app
+        self.view = view or EditorView()
         self.questions = questions or Questions(writer)
         self._handlers: dict[type[Record], Handler] = dict(handlers or {})
         self._frozen = frozen
         self._lock = threading.Lock()  # guards app.operation, _state, _attached, and keeps state versions in order
         self._attached = False
         self._jobs: queue.SimpleQueue[_Job | None] = queue.SimpleQueue()
-        self._state = take_state(app, 0)
+        self._state = take_state(app, self.view, 0)
         self._flow = threading.Thread(target=self._flow_loop, name='core-flow')
 
     # --- the main thread --------------------------------------------------------
@@ -286,7 +292,7 @@ class Core:
             if job.kind is CommandKind.OPERATION:
                 self.app.operation = None
             try:
-                state = take_state(self.app, 0)
+                state = take_state(self.app, self.view, 0)
             except Exception as e:  # gate: catch-all: a broken model must not end the flow thread
                 logger.exception('the state after %s could not be built', _command_name(job.command))
                 state = self._state.model_copy(update={'operation': self.app.operation})
@@ -300,6 +306,8 @@ class Core:
             return ErrorInfo(code=ErrorCode.INTERNAL, message=f'no handler for {_command_name(job.command)}')
         try:
             handler(job.command)
+        except InvalidCommandError as e:
+            return ErrorInfo(code=ErrorCode.INVALID, message=str(e))
         except Exception as e:  # gate: catch-all: a command bug must not end the flow thread
             logger.exception('%s failed', _command_name(job.command))
             return ErrorInfo(code=ErrorCode.INTERNAL, message=f'{type(e).__name__}: {e}')
@@ -309,10 +317,16 @@ class Core:
 def build_core(
     writer: transport.LineWriter, app: AppState, adapters: operations.Adapters, *, frozen: bool = False
 ) -> Core:
-    """A core whose operations (Open folder, Connect, Save) call ``adapters``, with the dialog bridge as their UI."""
+    """A core whose operations (Open folder, Connect, Save) call ``adapters`` and whose editor commands edit ``app``.
+
+    The dialog bridge is their UI.
+    """
     questions = Questions(writer)
-    ops = operations.Operations(app, BridgeDialogs(questions), CoreStatus(writer), adapters)
-    return Core(writer, app, handlers=ops.handlers(), questions=questions, frozen=frozen)
+    dialogs = BridgeDialogs(questions)
+    editor = Editor(app, EditorView(), dialogs)
+    ops = operations.Operations(app, dialogs, CoreStatus(writer), adapters, editor)
+    handlers = {**ops.handlers(), **editor.handlers()}
+    return Core(writer, app, handlers=handlers, questions=questions, view=editor.view, frozen=frozen)
 
 
 def serve_stdio(out: transport.OutStream, adapters: operations.Adapters, *, frozen: bool = False) -> None:
