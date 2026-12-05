@@ -2,7 +2,7 @@
 
 **Goal:** users install the new app from GitHub Releases on Windows, macOS and Linux; then the new UI becomes the default and Tk is removed.
 
-Depends on phases 4 and 5.
+Depends on phases 4 and 5, but not on the deferred Linux checks (D15). Until they run, the release page marks the Linux build untested.
 
 ## 6.1 Release pipeline
 
