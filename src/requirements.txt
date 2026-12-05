@@ -6,5 +6,6 @@ requests
 darkdetect
 certifi
 mcp>=2.3,<3
+pydantic>=2.12,<3
 duckstack-compiler @ https://github.com/msetsma/DuckStack/archive/c97653da77b9f3d6e5eb40e8af5f64e243b980c6.zip
 pywin32; sys_platform == "win32"
