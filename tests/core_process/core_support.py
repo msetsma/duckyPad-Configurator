@@ -3,7 +3,9 @@
 ``Peer`` runs ``Core.serve`` on a thread that reads the lines the test sends;
 ``close`` is end of file on stdin and ``break_stdout`` makes every later write
 fail, as a dead UI's pipe does. Every line the core writes is checked against
-``protocol.CoreMessage`` and kept as a dict.
+``protocol.CoreMessage`` and kept as a dict. A flush request is answered at once
+with ``Peer.pending`` (no edits by default) and kept in ``Peer.flushes``, not in
+the messages ``recv`` gives, unless the peer was made with ``auto_flush=False``.
 """
 
 import json
@@ -58,18 +60,26 @@ class Fail(Record):
 
 
 class _Sink:
-    """The protocol stream: each written line goes to ``lines``, validated as a ``CoreMessage``."""
+    """The protocol stream: each written line goes to ``lines``, validated as a ``CoreMessage``.
+
+    ``on_flush`` takes a flush request instead, when set.
+    """
 
     def __init__(self, lines: 'queue.SimpleQueue[dict[str, Any]]') -> None:
         self._lines = lines
         self.broken = False
+        self.on_flush: Callable[[dict[str, Any]], None] | None = None
 
     def write(self, data: bytes) -> int:
         if self.broken:
             raise BrokenPipeError
         for line in data.splitlines():
             CORE_MESSAGE.validate_json(line)
-            self._lines.put(json.loads(line))
+            message = json.loads(line)
+            if message['type'] == 'flush' and self.on_flush is not None:
+                self.on_flush(message)
+            else:
+                self._lines.put(message)
         return len(data)
 
     def flush(self) -> None:
@@ -84,6 +94,8 @@ class Peer:
         handlers: dict[type[Record], Handler] | None = None,
         app: AppState | None = None,
         build: BuildCore | None = None,
+        *,
+        auto_flush: bool = True,
     ) -> None:
         """``build`` makes the core from the writer and the state; by default a ``Core`` over ``handlers``."""
         self.out: queue.SimpleQueue[dict[str, Any]] = queue.SimpleQueue()
@@ -92,6 +104,10 @@ class Peer:
         self._closed = False
         self.edits: list[tuple[int, str]] = []
         self._sink = _Sink(self.out)
+        self.pending: list[dict[str, Any]] = []  # the text edits the next flush request gets
+        self.flushes: list[int] = []
+        if auto_flush:
+            self._sink.on_flush = self._flush
         default: dict[type[Record], Handler] = {Slow: self._slow, Block: self._slow, Edit: self._edit, Fail: _fail}
         chosen = default if handlers is None else handlers
 
@@ -101,6 +117,11 @@ class Peer:
         self.core = (build or plain)(LineWriter(self._sink), app or new_app_state())
         self._thread = threading.Thread(target=self.core.serve, args=(iter(self._lines.get, None),), daemon=True)
         self._thread.start()
+
+    def _flush(self, request: dict[str, Any]) -> None:
+        self.flushes.append(request['id'])
+        edits, self.pending = self.pending, []
+        self.send({'type': 'flushed', 'id': request['id'], 'edits': edits})
 
     def _slow(self, _command: Slow) -> None:
         assert self.release.wait(TIMEOUT_S), 'the test never let the slow operation go'

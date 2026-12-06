@@ -26,6 +26,7 @@ from core_process.test_operations import (
     _side,
 )
 from dpconfig.entrypoints.core_process.protocol import PROTOCOL
+from dpconfig.service_layer import connect_prompts
 
 
 @pytest.mark.parametrize('how', [*GONE, 'malformed'])
@@ -110,15 +111,16 @@ def test_a_model_question_without_an_answer_keeps_the_previous_target(
     assert session.device.device_type == session.device.dp24
 
 
-def test_a_scan_failed_choice_without_an_answer_loads_nothing(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
-    """macOS and Linux: Yes opens the notes, No asks for a folder. A gone UI does neither."""
+def test_a_scan_failed_question_without_an_answer_loads_nothing(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
+    """macOS: the core shows the Input Monitoring hint (F6), OK asks for a folder. A gone UI does nothing."""
     scenario = replace(SCENARIOS['connect_finds_nothing_and_opens_a_folder'], scan=None, platform='darwin')
     side = _side(tmp_path, 'core', scenario)
     peer = make_peer(build=_core_build(side))
     peer.hello()
     peer.send({'type': 'cmd', 'id': 1, 'command': {'name': 'connect'}})
     question = peer.recv_until_type('question')
-    assert (question['kind'], question['title']) == ('askyesno', 'Info')
+    assert (question['kind'], question['title']) == ('askokcancel', 'Info')
+    assert connect_prompts.INPUT_MONITORING_HINT in question['message']
     peer.send({'type': 'hello', 'protocol': PROTOCOL})
     end = peer.recv_until_reply(1)
     assert end[-1]['ok'] is True

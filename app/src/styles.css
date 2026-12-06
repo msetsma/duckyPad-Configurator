@@ -75,3 +75,9 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
   box-shadow: var(--shadow), inset 3px 0 0 var(--err); padding: 8px 12px; }
 .error-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .error-card pre { margin: 4px 0 0; font: 12px/1.4 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow: auto; }
+
+/* The plain question dialog (slice 4.2 designs the real ones). It sits above the busy overlay. */
+.question { position: fixed; inset: auto 16px 50% 16px; margin: 0 auto; max-width: 440px; z-index: 80;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+.question p { white-space: pre-wrap; }
+.question-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }

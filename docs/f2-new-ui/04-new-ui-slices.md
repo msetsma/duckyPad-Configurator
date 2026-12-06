@@ -17,7 +17,7 @@ Each slice is one or more PRs, is usable on its own, and ticks rows of `feature-
 | Slice | Content | Status |
 |---|---|---|
 | 4.1 | App frame, theme (system, light, dark), start of the core, status line, error display, the "busy" overlay | in progress (`app/`, [app/README.md](../../app/README.md)) |
-| 4.2 | Open a local folder; profile list and key grid, read-only; Pro and 2020 views | todo |
+| 4.2 | Open a local folder; profile list and key grid, read-only; Pro and 2020 views; the designed question dialogs with native file and folder pickers (they replace the plain `QuestionDialog` of `App.tsx`, which answers every question so none stays open) | todo |
 | 4.3 | Profile edits: new, duplicate, rename, delete, reorder, colours and the profile settings | todo |
 | 4.4 | Key grid edits: select, drag to swap, encoders, expansion channels, orientation | todo |
 | 4.5 | Key settings: name, colour, the per-key options | todo |
@@ -25,7 +25,7 @@ Each slice is one or more PRs, is usable on its own, and ticks rows of `feature-
 | 4.7 | Import and export, backups folder, the stdlib fetch, update notice, links | todo |
 | 4.8 | Save to a local folder with every question and warning | todo |
 | 4.9 | Connect and Save with a device: device picker, firmware gate, Pro mass-storage mode, 2020 HID path | todo |
-| 4.10 | Close guard, unsaved-changes prompts, window size memory, remaining checklist rows | todo |
+| 4.10 | Close guard, unsaved-changes prompts, window size memory, remaining checklist rows. The shell's part of the close guard is done (phase 3 PR 5: `close_request`, refused during an operation, the unsaved question through the page, a native "close anyway?" dialog for a page silent for 10 s; Quit from the Dock on macOS is a known limit, `core-protocol.md`) | todo |
 
 Slice 4.9 is the data-loss risk. It ships only after 4.8 has passed its tests, and its first device test uses a spare SD card or a backed-up one.
 

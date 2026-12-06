@@ -59,3 +59,6 @@ jobs:
       # A release build of the shell and the page; the installers come with phase 6.
       - name: Tauri build check
         run: pnpm tauri build --ci --no-bundle
+      - name: Rust unit tests
+        working-directory: app/src-tauri
+        run: cargo test --lib

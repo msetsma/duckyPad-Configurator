@@ -100,10 +100,12 @@ def test_apply_finished_applies_a_call_that_has_ended() -> None:
     applied: list[object] = []
     calls.start('a', gate.call, applied.append)
     assert gate.started.wait(WAIT_S)
+    assert calls.apply_finished() is False  # still running: nothing applied
     gate.open.set()
     gate.threads[0].join(WAIT_S)
-    calls.apply_finished()
+    assert calls.apply_finished() is True
     assert applied == ['result']
+    assert calls.apply_finished() is False  # the core sends a new state only when this is True
 
 
 def test_a_call_that_raises_applies_none(monkeypatch: pytest.MonkeyPatch) -> None:

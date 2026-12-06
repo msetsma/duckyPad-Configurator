@@ -26,20 +26,24 @@ gone answers No: end of file, a failed write to stdout and every ``hello``
 
 End of file on stdin means the UI is gone: the flow thread finishes the
 command it runs and the ones already queued, then the process exits (rule 4:
-a Save in its writes completes).
+a Save in its writes completes). Questions and flush requests asked meanwhile
+get their no-answer result at once, which cancels where No would go on (D17).
 
-Background results. While the flow thread waits for a command it applies the
-finished background calls (the stdlib fetch) every ``IDLE_S``, as Tk's
-``repeat_func`` does; no operation runs then, since operations run on that thread.
-Save waits for a running fetch itself (``operations.Operations.save``).
+Background results. While the flow thread waits for a command it runs the
+``idle`` hook every ``IDLE_S``, as Tk's ``repeat_func`` does: it applies the
+finished background calls (the stdlib fetches, the app update check) and
+re-checks the shown script; no operation runs then, since operations run on that
+thread. When the hook changed something, the flow thread sends a new state.
+Save and Export wait for a running fetch themselves (``startup_checks.finish_stdlib_fetch``).
 """
 
+import argparse
 import json
 import os
 import queue
 import sys
 import threading
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -49,16 +53,24 @@ from dpconfig.domain.duck_objs import dp_global_settings
 from dpconfig.entrypoints.common import app_bootstrap
 from dpconfig.entrypoints.core_process import operations, transport
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus, Questions
-from dpconfig.entrypoints.core_process.editor import Editor, EditorView, InvalidCommandError, state_fields
+from dpconfig.entrypoints.core_process.editor import (
+    CommandCancelledError,
+    Editor,
+    EditorView,
+    InvalidCommandError,
+    state_fields,
+)
 from dpconfig.entrypoints.core_process.protocol import (
     PROTOCOL,
     Answer,
+    CloseRequest,
     CommandKind,
     ConnectionKind,
     DeviceModel,
     ErrorCode,
     ErrorInfo,
     ErrorMessage,
+    Flushed,
     GetState,
     Hello,
     HelloReply,
@@ -71,6 +83,7 @@ from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.session import Session
+from dpconfig.service_layer.ui_ports import ChoiceUnansweredError
 
 
 __all__ = ['IDLE_S', 'Core', 'Handler', 'build_core', 'main', 'new_app_state', 'serve_stdio', 'take_state']
@@ -79,6 +92,7 @@ IDLE_S = 0.5
 _MALFORMED = object()
 
 Handler = Callable[[Any], object]
+Idle = Callable[[], bool]
 logger = console  # the name ruff knows for a logger: a logged catch-all is not a blind one
 
 
@@ -148,7 +162,9 @@ class Core:
     runs it on the flow thread; queries are answered here. A handler that raises
     ``editor.InvalidCommandError`` gets an ``invalid`` reply. ``questions`` are the
     handlers' dialogs; the core attaches and detaches them with the UI. ``view``
-    is the editor state the ``State`` shows besides the model.
+    is the editor state the ``State`` shows besides the model. ``idle`` runs on the
+    flow thread while no command waits; it returns True when the state changed
+    (default: apply the finished background calls).
     """
 
     def __init__(
@@ -159,14 +175,14 @@ class Core:
         handlers: Mapping[type[Record], Handler] | None = None,
         questions: Questions | None = None,
         view: EditorView | None = None,
-        frozen: bool = False,
+        idle: Idle | None = None,
     ) -> None:
         self._writer = writer
         self.app = app
         self.view = view or EditorView()
         self.questions = questions or Questions(writer)
         self._handlers: dict[type[Record], Handler] = dict(handlers or {})
-        self._frozen = frozen
+        self._idle: Idle = idle or app.background.apply_finished
         self._lock = threading.Lock()  # guards app.operation, _state, _attached, and keeps state versions in order
         self._attached = False
         self._jobs: queue.SimpleQueue[_Job | None] = queue.SimpleQueue()
@@ -197,6 +213,8 @@ class Core:
             self._hello(message)
         elif isinstance(message, Answer):
             self.questions.answer(message.id, message.value)
+        elif isinstance(message, Flushed):
+            self.questions.flushed(message.id, message.edits)
         else:
             self.submit(message.id, message.command)
 
@@ -215,6 +233,8 @@ class Core:
         self._writer.send(ErrorMessage(error=info))
         if kind == 'answer' and has_id:
             self.questions.answer(rid, _MALFORMED)  # fits no question: the open one counts as No, never stays open
+        elif kind == 'flushed' and has_id:
+            self.questions.answer(rid, _MALFORMED)  # the flush request counts as unanswered, never stays open
 
     def _hello(self, hello: Hello) -> None:
         accepted = hello.protocol == PROTOCOL
@@ -222,7 +242,11 @@ class Core:
             console.info('hello refused: the UI speaks protocol %s, the core %s', hello.protocol, PROTOCOL)
 
         def reply() -> None:
-            self._writer.send(HelloReply(protocol=PROTOCOL, accepted=accepted, pid=os.getpid(), frozen=self._frozen))
+            self._writer.send(
+                HelloReply(
+                    protocol=PROTOCOL, accepted=accepted, pid=os.getpid(), frozen=bool(getattr(sys, 'frozen', False))
+                )
+            )
             if accepted:
                 self._writer.send(self._state)
 
@@ -236,7 +260,7 @@ class Core:
         kind = _command_kind(command)
         refusal = None
         with self._lock:
-            if not self._attached:
+            if not self._attached and not isinstance(command, CloseRequest):  # the shell's close needs no page
                 refusal = ErrorInfo(code=ErrorCode.NO_HELLO, message='send hello first')
             elif kind is CommandKind.QUERY:
                 self._query(cid, command)
@@ -269,17 +293,28 @@ class Core:
             try:
                 job = self._jobs.get(timeout=IDLE_S)
             except queue.Empty:
-                self._apply_background()
+                self._run_idle()
                 continue
             if job is None:
                 return
             self._finish(job, self._run(job))
 
-    def _apply_background(self) -> None:
+    def _run_idle(self) -> None:
+        """Run the idle hook; send a new state when it changed something."""
         try:
-            self.app.background.apply_finished()
+            changed = self._idle()
         except Exception:  # gate: catch-all: a failed result must not end the flow thread
             logger.exception('a background result could not be applied')
+            changed = True  # it may have applied part of it
+        if not changed:
+            return
+        with self._lock:
+            try:
+                state = take_state(self.app, self.view, 0)
+            except Exception:  # gate: catch-all: a broken model must not end the flow thread
+                logger.exception('the state after a background result could not be built')
+                return
+            self._publish(state.model_copy(update={'operation': self.app.operation}))
 
     def _finish(self, job: _Job, error: ErrorInfo | None) -> None:
         """End ``job``: clear the gate, send the new state and the reply, whatever fails on the way.
@@ -308,6 +343,11 @@ class Core:
             handler(job.command)
         except InvalidCommandError as e:
             return ErrorInfo(code=ErrorCode.INVALID, message=str(e))
+        except CommandCancelledError as e:
+            return ErrorInfo(code=ErrorCode.CANCELLED, message=str(e))
+        except ChoiceUnansweredError:
+            console.info('%s cancelled: no UI answered', _command_name(job.command))
+            return ErrorInfo(code=ErrorCode.CANCELLED, message='no UI answered')
         except Exception as e:  # gate: catch-all: a command bug must not end the flow thread
             logger.exception('%s failed', _command_name(job.command))
             return ErrorInfo(code=ErrorCode.INTERNAL, message=f'{type(e).__name__}: {e}')
@@ -315,32 +355,53 @@ class Core:
 
 
 def build_core(
-    writer: transport.LineWriter, app: AppState, adapters: operations.Adapters, *, frozen: bool = False
+    writer: transport.LineWriter, app: AppState, adapters: operations.Adapters, app_version: str | None = None
 ) -> Core:
-    """A core whose operations (Open folder, Connect, Save) call ``adapters`` and whose editor commands edit ``app``.
+    """A core whose operations (Open folder, Connect, Save, Import, Export, close) call ``adapters`` and whose editor
+    commands edit ``app``.
 
-    The dialog bridge is their UI.
+    The dialog bridge is their UI. On every idle tick it applies the background results, then re-checks
+    the shown script, as Tk's ``repeat_func`` does, and sends a state when either changed something.
+    With ``app_version`` the app update check starts, so the first state shows "Checking...".
     """
     questions = Questions(writer)
     dialogs = BridgeDialogs(questions)
     editor = Editor(app, EditorView(), dialogs)
+    if app_version:
+        operations.start_app_update_check(app, editor.view, app_version)
     ops = operations.Operations(app, dialogs, CoreStatus(writer), adapters, editor)
     handlers = {**ops.handlers(), **editor.handlers()}
-    return Core(writer, app, handlers=handlers, questions=questions, view=editor.view, frozen=frozen)
+
+    def idle() -> bool:
+        applied = app.background.apply_finished()
+        checked = editor.view.script_check
+        editor.recheck()  # Tk's repeat_func: unforced, so it compiles only a listing not checked last
+        return applied or editor.view.script_check is not checked
+
+    return Core(writer, app, handlers=handlers, questions=questions, view=editor.view, idle=idle)
 
 
-def serve_stdio(out: transport.OutStream, adapters: operations.Adapters, *, frozen: bool = False) -> None:
-    """Make the app-data folders, load the cached stdlib (its fetch starts), then serve stdin until end of file."""
+def serve_stdio(out: transport.OutStream, adapters: operations.Adapters, *, app_version: str | None = None) -> None:
+    """Make the app-data folders, load the cached stdlib (its fetch starts), start the app update check for
+    ``app_version`` (none without one), then serve stdin until end of file."""
     operations.prepare_app_data()
     app = new_app_state()
     adapters.load_stdlib(app)
-    core = build_core(transport.LineWriter(out), app, adapters, frozen=frozen)
+    core = build_core(transport.LineWriter(out), app, adapters, app_version)
     core.serve(transport.read_lines(sys.stdin.buffer))
 
 
+def _app_version(argv: Sequence[str]) -> str | None:
+    """``--app-version <v>`` (the shell passes its own version), else None."""
+    parser = argparse.ArgumentParser(prog='duckypad_core', add_help=False)
+    parser.add_argument('--app-version')
+    known, _rest = parser.parse_known_args(argv)
+    return known.app_version
+
+
 def main() -> None:
-    """Run the core over stdio until end of file on stdin."""
+    """Run the core over stdio until end of file on stdin; ``--app-version <v>`` turns on the app update check."""
     out = transport.claim_stdout()
     app_bootstrap.configure_process()
     adapters = operations.Adapters.real(AppConfig.from_env(os.environ))
-    serve_stdio(out, adapters, frozen=bool(getattr(sys, 'frozen', False)))
+    serve_stdio(out, adapters, app_version=_app_version(sys.argv[1:]))

@@ -181,6 +181,7 @@ class ConnectDeps:
     open_mac_linux_instruction: Callable[[], object]
     load_tree: LoadTree
     has_unsaved_changes: Callable[[], bool]
+    open_failed_hint: str | None = None  # a UI that has it shows it when the scan cannot open a duckyPad (F6)
 
 
 # What showing the first profile may raise without failing the load (step 7.6 decision); the Tk GUI adds ``TclError``.
