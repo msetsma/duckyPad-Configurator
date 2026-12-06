@@ -1,3 +1,5 @@
+@import "@ui-sdk/core/layer.css";
+
 /* Layout B (docs/f2-new-ui/mockups/b-device-centric.html). Tokens and contrast rules come from the
    mockup: text >= 4.5:1, control borders and focus rings >= 3:1. --border edges controls,
    --divider only splits layout areas. */
@@ -76,8 +78,12 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .error-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .error-card pre { margin: 4px 0 0; font: 12px/1.4 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow: auto; }
 
-/* The plain question dialog (slice 4.2 designs the real ones). It sits above the busy overlay. */
-.question { position: fixed; inset: auto 16px 50% 16px; margin: 0 auto; max-width: 440px; z-index: 80;
-  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
-.question p { white-space: pre-wrap; }
+/* The plain question dialog (slice 4.2 designs the real ones), an ui-sdk AlertDialog in the top layer. */
+.question { position: fixed; inset: auto 16px 50% 16px; margin: 0 auto; max-width: 440px;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 14px; box-shadow: var(--shadow); }
+.question h2 { margin: 0 0 8px; font-size: 15px; }
+.question p { margin: 0 0 12px; white-space: pre-wrap; }
 .question-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.question-actions input { flex: 1 1 100%; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
+.question-actions input:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.question-backdrop { position: fixed; inset: 0; background: var(--lock); }

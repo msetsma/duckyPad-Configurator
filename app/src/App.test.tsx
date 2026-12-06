@@ -136,11 +136,22 @@ describe('questions, flush and close', () => {
     await waitFor(() => expect(status()).toHaveTextContent('Not connected'));
     let answer: unknown;
     act(() => void fake.ask({ kind: 'askyesno_warning', title: 'Delete', message: 'Delete 2 profiles?' }).then((v) => (answer = v)));
-    const dialog = await screen.findByRole('dialog', { name: 'Delete' });
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete' });
     expect(dialog).toHaveTextContent('Delete 2 profiles?');
     await userEvent.click(within(dialog).getByRole('button', { name: 'No' }));
     await waitFor(() => expect(answer).toBe(false));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('keeps a question open on Escape, since no answer is safe for every question (D17)', async () => {
+    const fake = setup();
+    await waitFor(() => expect(status()).toHaveTextContent('Not connected'));
+    let answer: unknown = 'none';
+    act(() => void fake.ask({ kind: 'askyesno', title: 'Stale files', message: null }).then((v) => (answer = v)));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Stale files' });
+    await userEvent.keyboard('{Escape}');
+    expect(dialog).toBeInTheDocument();
+    expect(answer).toBe('none');
   });
 
   it('answers a picker with the typed path, and a device pick with its row', async () => {
@@ -179,11 +190,11 @@ describe('questions, flush and close', () => {
     await waitFor(() => expect(fake.emitted).toContainEqual({ type: 'reply', id: -1, ok: true, error: null }));
     act(() => fake.publish({ unsaved: true }));
     act(() => fake.requestClose(-2));
-    const dialog = await screen.findByRole('dialog', { name: 'Unsaved changes' });
+    const dialog = await screen.findByRole('alertdialog', { name: 'Unsaved changes' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'No' }));
     await waitFor(() => expect(fake.sent).toContainEqual({ type: 'answer', id: 3, value: false }));
     await waitFor(() => expect(fake.emitted).toContainEqual(expect.objectContaining({ type: 'reply', id: -2, ok: false })));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(screen.queryByRole('alert')).toBeNull(); // a cancelled close is no error
   });
 

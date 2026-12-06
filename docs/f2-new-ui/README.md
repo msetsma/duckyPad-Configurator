@@ -25,6 +25,7 @@ Implementation plan for feature F2 ([roadmap.md](../roadmap.md)). It was agreed 
 | D15 | (2026-12-05.) The Linux checks are deferred and block nothing: the phase 5.2 hardware test, the WebKitGTK rendering check, and the Linux parts of Q4 and Q6 run later, when the owner sets up the Linux desktop. Linux stays a supported platform: CI keeps testing and building it, and the new app keeps a Linux build. Phases 4 and 6 and every later feature go ahead without the Linux results. Until the checks run, a Linux build of the new app is marked untested on its release page. |
 | D16 | (2026-12-05, answers Q7.) The Tk UI gets no changes from now on: no features, fixes or patches. It stays available until the new app reaches feature parity, then phase 6 removes it. Stricter than D12. |
 | D17 | (2026-12-05.) A UI that is gone at a question cancels the operation whenever No would let it go on writing. Rule 4 "a missing UI answers No" applies only where No stops or cancels. The same holds for Save's skipped-items notice, whose OK goes on writing: a gone UI cancels the Save, nothing is written, and the notice stays owed to the next Save. |
+| D18 | (2026-12-06.) The page builds its controls from `ui-sdk` (`@ui-sdk/react` with `@ui-sdk/core`, Apache-2.0, headless): dialogs, lists, menus, selects, tabs, switches, toasts and tooltips. Its default `web.css` is not used; the app keeps its own plain CSS and tokens and styles the components through `data-slot` and state attributes. Tailwind and shadcn/ui are dropped. The key grid and its drag to swap stay custom (ui-sdk's `createReorder` shifts items instead of swapping), and the script editor stays on CodeMirror 6. ui-sdk is a 0.1 beta, so its version is pinned exactly and moved only on purpose, with the app tests. |
 
 ## 2. Target shape
 
@@ -50,7 +51,7 @@ Rules that every phase keeps:
 6. **Compiler output does not change.** The goldens under `tests/fixtures/` stay untouched.
 7. **Tk keeps working** until the switch in phase 6.
 
-UI libraries: React 19, Vite, CodeMirror 6 for the script editor and pointer-event drag (no HTML5 drag and drop, which is broken in WebKitGTK) are confirmed by phase 1. Still proposed: Tailwind with shadcn/ui (phase 1 used plain CSS) and TypeScript types generated from Pydantic models.
+UI libraries: React 19, Vite, CodeMirror 6 for the script editor and pointer-event drag (no HTML5 drag and drop, which is broken in WebKitGTK) are confirmed by phase 1. The controls come from ui-sdk over plain CSS (D18), and the TypeScript protocol types are generated from the Pydantic records.
 
 ## 3. Phases
 

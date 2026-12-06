@@ -1,3 +1,12 @@
+import {
+  AlertDialog,
+  AlertDialogBackdrop,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from '@ui-sdk/react/alert-dialog';
+import { Input } from '@ui-sdk/react/input';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { CoreClient, type UiError } from './core/client';
 import type { Question } from './generated/core-protocol';
@@ -109,9 +118,9 @@ function QuestionDialog({ question, onAnswer }: { question: Question; onAnswer: 
   const [path, setPath] = useState('');
   const buttons = (pairs: [string, AnswerValue][]) =>
     pairs.map(([label, value]) => (
-      <button key={label} className="btn" onClick={() => onAnswer(value)}>
+      <AlertDialogClose key={label} className="btn" onClick={() => onAnswer(value)}>
         {label}
-      </button>
+      </AlertDialogClose>
     ));
   let actions;
   switch (question.kind) {
@@ -126,7 +135,7 @@ function QuestionDialog({ question, onAnswer }: { question: Question; onAnswer: 
     case 'askopenfilename':
       actions = (
         <>
-          <input aria-label="Path" value={path} onChange={(e) => setPath(e.target.value)} />
+          <Input aria-label="Path" value={path} onValueChange={setPath} />
           {buttons([['OK', path], ['Cancel', '']])}
         </>
       );
@@ -137,12 +146,17 @@ function QuestionDialog({ question, onAnswer }: { question: Question; onAnswer: 
     default:
       actions = buttons([['OK', null]]);
   }
+  // Not dismissible: Escape has no safe answer, since No goes on writing for some questions (D17).
+  // Errors stay usable so a failure during the question can still be read and dismissed.
   return (
-    <div className="question" role="dialog" aria-modal="true" aria-label={question.title ?? 'Question'}>
-      {question.title && <b>{question.title}</b>}
-      {question.message && <p>{question.message}</p>}
-      <div className="question-actions">{actions}</div>
-    </div>
+    <AlertDialog open dismissible={false} persistentElements={['.errors']}>
+      <AlertDialogBackdrop className="question-backdrop" />
+      <AlertDialogContent className="question">
+        <AlertDialogTitle>{question.title ?? 'Question'}</AlertDialogTitle>
+        {question.message && <AlertDialogDescription>{question.message}</AlertDialogDescription>}
+        <div className="question-actions">{actions}</div>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
