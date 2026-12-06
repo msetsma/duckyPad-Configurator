@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { App, TITLE } from './App';
+import { CoreClient } from './core/client';
 import { PROTOCOL } from './generated/core-protocol';
 import { FakeCore } from './transport/fake';
 import type { CoreStatus, Transport } from './transport/types';
@@ -130,9 +131,6 @@ describe('app frame', () => {
 });
 
 describe('questions, flush and close', () => {
-  const replies = (fake: FakeCore) =>
-    new Promise<unknown[]>((resolve) => setTimeout(() => resolve(fake.sent.filter((m) => m.type !== 'cmd')), 30));
-
   it('shows a question and sends the answer the user picks', async () => {
     const fake = setup();
     await waitFor(() => expect(status()).toHaveTextContent('Not connected'));
@@ -178,12 +176,26 @@ describe('questions, flush and close', () => {
     await waitFor(() => expect(status()).toHaveTextContent('Not connected'));
     act(() => fake.requestClose(-1));
     await waitFor(() => expect(fake.sent).toContainEqual({ type: 'flushed', id: 1, edits: [] }));
+    await waitFor(() => expect(fake.emitted).toContainEqual({ type: 'reply', id: -1, ok: true, error: null }));
     act(() => fake.publish({ unsaved: true }));
     act(() => fake.requestClose(-2));
     const dialog = await screen.findByRole('dialog', { name: 'Unsaved changes' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'No' }));
-    expect(await replies(fake)).toContainEqual({ type: 'answer', id: 3, value: false });
+    await waitFor(() => expect(fake.sent).toContainEqual({ type: 'answer', id: 3, value: false }));
+    await waitFor(() => expect(fake.emitted).toContainEqual(expect.objectContaining({ type: 'reply', id: -2, ok: false })));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.queryByRole('alert')).toBeNull(); // a cancelled close is no error
+  });
+
+  it('answers a flush with no edits when reading them throws', async () => {
+    const fake = new FakeCore();
+    const client = new CoreClient(fake, () => {
+      throw new Error('editor gone');
+    });
+    await client.start();
+    await waitFor(() => expect(client.getView().phase).toBe('ready'));
+    expect(await fake.requestFlush()).toEqual([]);
+    expect(client.getView().errors.map((e) => e.title)).toEqual(['Pending edits not read']);
   });
 
   it('shows a close refused during an operation', async () => {
@@ -194,6 +206,10 @@ describe('questions, flush and close', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Close refused');
     expect(alert).toHaveTextContent('save is running');
+    act(() => fake.publish({ operation: 'export_profiles' }));
+    act(() => fake.requestClose(-2));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('export_profiles is running'));
+    expect(screen.getAllByRole('alert')).toHaveLength(1); // a repeated close replaces its card
   });
 });
 

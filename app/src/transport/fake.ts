@@ -59,6 +59,8 @@ export class FakeCore implements Transport {
   private readonly shellFns = new Set<(event: ShellEvent) => void>();
   /** Every message the UI sent, for tests. */
   readonly sent: ClientMessage[] = [];
+  /** Every message the fake sent to the UI, for tests. */
+  readonly emitted: CoreMessage[] = [];
   /** Every text edit the UI sent with `flushed`, for tests. */
   readonly flushed: FlushEdit[] = [];
   private readonly waiters = new Map<number, Waiter>();
@@ -234,6 +236,7 @@ export class FakeCore implements Transport {
 
   private emit(msg: CoreMessage): void {
     const copy = structuredClone(msg);
+    this.emitted.push(copy);
     this.later(() => this.messageFns.forEach((fn) => fn(copy)));
   }
 

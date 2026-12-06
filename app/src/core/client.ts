@@ -162,9 +162,10 @@ export class CoreClient {
         // A negative id is the shell's own `close_request` (the window's close button): `ok` closes the app
         // and `cancelled` was the user's own answer, so only the other errors are news.
         if (reply.id < 0) {
-          if (reply.error?.code === 'refused') this.addError('Close refused', reply.error.message);
+          // One card per kind: a user who presses close again sees the newest one, not a stack.
+          if (reply.error?.code === 'refused') this.replaceError('Close refused', reply.error.message);
           else if (reply.error && reply.error.code !== 'cancelled')
-            this.addError(`Close failed (${reply.error.code})`, reply.error.message);
+            this.replaceError('Close failed', `${reply.error.code}: ${reply.error.message}`);
           return;
         }
         if (!reply.ok && reply.error?.code !== 'cancelled')
@@ -177,8 +178,15 @@ export class CoreClient {
         return this.set({ question: msg as Question });
       case 'flush': {
         const { id } = msg as Extract<CoreMessage, { type: 'flush' }>;
+        // The core waits for this answer (no timeout): a throw must still send one, with no edits.
+        let edits: FlushEdit[] = [];
+        try {
+          edits = this.pendingEdits();
+        } catch (e) {
+          this.addError('Pending edits not read', String(e));
+        }
         this.transport
-          .send({ type: 'flushed', id, edits: this.pendingEdits() })
+          .send({ type: 'flushed', id, edits })
           .catch((e) => this.addError('Pending edits not sent', String(e)));
         return;
       }
@@ -212,6 +220,11 @@ export class CoreClient {
   private stop(reason: string): void {
     const where = this.logPath ? ` Log: ${this.logPath}` : '';
     this.set({ phase: 'stopped', stopped: reason + where, question: null });
+  }
+
+  private replaceError(title: string, detail: string): void {
+    const others = this.view.errors.filter((e) => e.title !== title);
+    this.set({ errors: [...others, { id: this.nextErrorId++, title, detail }] });
   }
 
   private addError(title: string, detail: string): void {

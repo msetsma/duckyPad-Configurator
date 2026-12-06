@@ -20,15 +20,9 @@ from dpconfig.adapters import check_update, ds_stdlib
 from dpconfig.adapters.check_update import UpdateStatus
 from dpconfig.entrypoints.common import device_wiring
 from dpconfig.entrypoints.core_process import core as core_module
-from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus, Questions
-from dpconfig.entrypoints.core_process.core import Core
-from dpconfig.entrypoints.core_process.editor import Editor, EditorView
-from dpconfig.entrypoints.core_process.operations import (
-    EXPORT_TITLE,
-    NOTHING_TO_TRANSFER_TEXT,
-    Operations,
-    start_app_update_check,
-)
+from dpconfig.entrypoints.core_process.bridge import Questions
+from dpconfig.entrypoints.core_process.core import Core, build_core
+from dpconfig.entrypoints.core_process.operations import EXPORT_TITLE, NOTHING_TO_TRANSFER_TEXT
 from dpconfig.entrypoints.core_process.protocol import PROTOCOL, QuestionKind
 from dpconfig.entrypoints.core_process.transport import LineWriter
 from dpconfig.service_layer import close_flow, export_flow, startup_checks
@@ -81,15 +75,11 @@ class Rig:  # gate: mutable: one core over one copied folder, and what its fakes
         self.ok({'name': 'store_script', 'profile': 0, 'slot': 0, 'tab': 'press', 'text': text})
 
 
-def _build(
-    rig_side: Side, opened: list[str], extra: Callable[[AppState, EditorView], object] | None = None
-) -> Callable[[LineWriter, AppState], Core]:
+def _build(rig_side: Side, opened: list[str], app_version: str | None = None) -> Callable[[LineWriter, AppState], Core]:
+    """The real ``core.build_core`` (its idle hook, the update check start) over the record fakes."""
+
     def build(writer: LineWriter, app: AppState) -> Core:
         app.session.settings.stdlib_line_list = list(STDLIB_LINES)
-        questions = Questions(writer)
-        dialogs = BridgeDialogs(questions)
-        editor = Editor(app, EditorView(), dialogs)
-        adapters = rig_side.adapters(app.session)
 
         def export_deps(ask_yesno: Callable[[str, str], bool]) -> export_flow.ExportDeps:
             return replace(device_wiring.export_deps(ask_yesno), open_folder=opened.append)
@@ -103,19 +93,8 @@ def _build(
 
             app.background.start(startup_checks.STDLIB_FETCH, fetch, apply)
 
-        adapters = replace(adapters, export_deps=export_deps, fetch_stdlib=fetch_stdlib)
-        ops = Operations(app, dialogs, CoreStatus(writer), adapters, editor)
-        if extra is not None:
-            extra(app, editor.view)
-        handlers = {**ops.handlers(), **editor.handlers()}
-
-        def idle() -> bool:
-            if not app.background.apply_finished():
-                return False
-            editor.recheck()
-            return True
-
-        return Core(writer, app, handlers=handlers, questions=questions, view=editor.view, idle=idle)
+        adapters = replace(rig_side.adapters(app.session), export_deps=export_deps, fetch_stdlib=fetch_stdlib)
+        return build_core(writer, app, adapters, app_version)
 
     return build
 
@@ -365,6 +344,24 @@ def test_fetch_latest_shows_running_then_its_result_from_the_flow_thread(rig: Ri
     assert done['stdlib_fetch'] == {'running': False, 'result': 'TOO_SOON'}
 
 
+def test_the_idle_tick_rechecks_the_shown_script_with_no_check_script(rig: Rig) -> None:
+    rig.open()
+    rig.ok({'name': 'select_key', 'slot': 0})
+    text = 'NOSUCH thing'
+    rig.peer.send(
+        {
+            'type': 'cmd',
+            'id': 9,
+            'command': {'name': 'store_script', 'profile': 0, 'slot': 0, 'tab': 'press', 'text': text},
+        }
+    )
+    got = rig.peer.recv_until_reply(9)
+    assert got[-2]['key_editor']['check']['ok'] is True  # stored, not checked yet
+    later = _state_where(rig.peer, lambda s: not s['key_editor']['check']['ok'])
+    assert later['key_editor']['script'] == text
+    assert later['key_editor']['check']['line'] == 1
+
+
 def test_the_app_update_check_reaches_the_state(
     tmp_path: Path, make_peer: Callable[..., Peer], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -376,7 +373,7 @@ def test_the_app_update_check_reaches_the_state(
 
     monkeypatch.setattr(check_update, 'get_pc_app_update_status', check)
     side = _side(tmp_path, 'core', SCENARIOS['open_with_unsaved_edits'])
-    peer = make_peer(build=_build(side, [], lambda app, view: start_app_update_check(app, view, '4.2.0')))
+    peer = make_peer(build=_build(side, [], '4.2.0'))
     peer.send({'type': 'hello', 'protocol': PROTOCOL})
     peer.recv()
     first = peer.recv()

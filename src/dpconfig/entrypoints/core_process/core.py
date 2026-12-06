@@ -360,8 +360,8 @@ def build_core(
     """A core whose operations (Open folder, Connect, Save, Import, Export, close) call ``adapters`` and whose editor
     commands edit ``app``.
 
-    The dialog bridge is their UI. While idle it applies the background results, then re-checks
-    the shown script, as Tk's ``repeat_func`` does (a new stdlib makes the check run again).
+    The dialog bridge is their UI. On every idle tick it applies the background results, then re-checks
+    the shown script, as Tk's ``repeat_func`` does, and sends a state when either changed something.
     With ``app_version`` the app update check starts, so the first state shows "Checking...".
     """
     questions = Questions(writer)
