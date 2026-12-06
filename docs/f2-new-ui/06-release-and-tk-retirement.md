@@ -26,7 +26,7 @@ The pipeline for the Tk app exists since 2026-12-04 ([build-and-release.md](../b
 
 1. The new app becomes the main download. Tk has had no features, fixes or releases since the first release of the new app (D12, 6.2).
 2. Remove Tk: `dpconfig/entrypoints/tk`, the Tk tests and goldens under `tests/ui`, the Tk build scripts and their tests, and the `darkdetect` dependency if nothing else uses it. The removal is its own PR, after a release without open parity problems.
-3. Update `CLAUDE.md`, `docs/architecture.md`, `docs/build-and-release.md`, `docs/user-flows.md` and `tests/README.md`.
+3. Update `AGENTS.md`, `docs/architecture.md`, `docs/build-and-release.md`, `docs/user-flows.md` and `tests/README.md`.
 4. Decide Q5: what the source zip for pip users becomes.
 
 ## 6.4 Later, not part of F2

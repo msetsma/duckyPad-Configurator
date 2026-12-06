@@ -1,0 +1,39 @@
+# New UI
+
+Feature F2 replaces the Tk window with a Tauri v2 shell and a React + TypeScript page, with the Python core shipped inside as a background process. The plan is in [[docs/f2-new-ui/README.md]].
+
+The page lives in [[app/src]] and the Rust shell in [[app/src-tauri]]. The core is [[src/dpconfig/entrypoints/core_process]], frozen from [[src/duckypad_core.py]].
+
+## Shape
+
+The page talks to the shell, the shell talks to the core over stdio, and the core talks to the device. Python owns all state.
+
+The page holds no profile data. It renders versioned state snapshots and sends commands. The connect, save and firmware-gate flows run unchanged and synchronously on one core thread; a dialog becomes a question sent to the page, and the flow blocks until the answer comes. The page reaches the shell through one transport module ([[app/src/transport]]), so a switch to Electron would change only that module and the shell. In a plain browser the page runs against a fake core, [[app/src/transport/fake.ts]].
+
+## Core protocol
+
+JSON objects, one per line each way, over the core's stdin and stdout. The records are Pydantic models; the client rules are in [[docs/f2-new-ui/core-protocol.md]].
+
+[[src/dpconfig/entrypoints/core_process/transport.py#claim_stdout]] keeps a duplicate of fd 1 for protocol lines and points fd 1 at stderr, so a stray `print` can never corrupt the stream. The core writes ASCII only, escaping everything else, so non-UTF-8 file names survive the round trip.
+
+The page sends `hello` with [[src/dpconfig/entrypoints/core_process/protocol.py#PROTOCOL]] first. After that, `cmd` messages carry commands and get a `reply`. Each change arrives as a full [[src/dpconfig/entrypoints/core_process/protocol.py#State]] with a growing `version`, always before the reply it caused. The core also sends `question`, `flush`, `status` and `progress`.
+
+### Command kinds
+
+Each command is a query, an edit or an operation, and the kind decides when it may run.
+
+- A query, such as `get_state`, is answered at once, also during an operation, from the last state sent.
+- An edit runs on the flow thread in order and is refused while an operation runs.
+- An operation (Open folder, Connect, Save, Import, Export, the close request) runs one at a time. It starts with a flush request for text the page still holds. The core refuses rather than queues a command that arrives while an operation runs.
+
+### Questions and a missing UI
+
+The dialog bridge turns a flow's dialog call into a `question` and blocks for the `answer`. If the page is gone, the core answers in whatever way stops writes.
+
+[[src/dpconfig/entrypoints/core_process/bridge.py#Questions]] holds the open question; end of file on stdin, a new `hello` or a failed write answers it. Where No stops or cancels, a missing answer is No. Where No or OK would go on writing, such as Save's stale key file question and its skipped-items notice, a missing answer cancels the operation (owner decision D17). A Save already writing to the device is never killed halfway, and the shell never kills the core.
+
+### Generated types
+
+[[app/src/generated/core-protocol.ts]] holds TypeScript types generated from the Pydantic records by [[src/dpconfig/entrypoints/core_process/ts_types.py#render]]. Never edit it by hand.
+
+After changing [[src/dpconfig/entrypoints/core_process/protocol.py]], regenerate it with `uv --directory src run python -m dpconfig.entrypoints.core_process.ts_types`. [[tests/core_process/test_ts_types.py]] fails while the file is stale.

@@ -15,7 +15,7 @@ Four stacked PRs on the fork, merged 2026-12-03 in order.
 | #109 | The device wiring, export, header check and close logic are extracted from the Tk modules |
 | #110 | The update label port becomes toolkit-neutral |
 
-Each PR describes what moved and why. After the merge, `docs/architecture.md` and `CLAUDE.md` are the reference for the new module homes, not this file.
+Each PR describes what moved and why. After the merge, `docs/architecture.md` and `AGENTS.md` are the reference for the new module homes, not this file.
 
 ## Rules it followed
 
