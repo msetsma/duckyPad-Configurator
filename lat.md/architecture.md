@@ -1,0 +1,72 @@
+# Architecture
+
+The app is one Python 3 package, `src/dpconfig/`, split into four layers with imports pointing only downwards. Three entrypoints sit on top: the Tk GUI, the core process for the new UI, and the MCP server.
+
+Long-form module tables live in [[docs/architecture.md]]. This file keeps the shape and the rules that hold it together.
+
+## Layers
+
+Four folders under [[src/dpconfig]], each a layer. A module may import its own layer and the layers below it, never above.
+
+- [[src/dpconfig/domain]] holds the pure model and rules: profiles, keys, slot numbering, the `config.txt` codec, sync planning. No file, network or device access.
+- [[src/dpconfig/adapters]] touches the outside world: profile files, HID, mounted drives, HTTP, app-data folders.
+- [[src/dpconfig/service_layer]] holds the use cases (Connect, Save, Import, Export), the GUI state and the toolkit-neutral UI flows. It talks to the UI through the protocols in [[src/dpconfig/service_layer/ui_ports.py]].
+- [[src/dpconfig/entrypoints]] wires the layers into a running program.
+
+Only the entry shims ([[src/duckypad_config.py]], [[src/duckypad_core.py]]) and the build scripts sit flat in `src/`. Code imports app modules as `from dpconfig.<layer> import X`, never by bare name.
+
+### Layer contract test
+
+[[tests/test_layer_contract.py]] checks every import in the package, function-level imports included, against a per-layer allow list and deny list.
+
+The domain may not import `os`, `hid`, `requests` or `tkinter`. The service layer may not import `os`, `subprocess` or [[src/dpconfig/adapters/shared.py]]. Every app module must fall under exactly one contract, so a new folder fails the test until someone gives it one. The rule for changes is to edit the contract on purpose, never to route around it.
+
+The same file pins which adapter names [[src/dpconfig/service_layer/connect_flow.py]] and [[src/dpconfig/service_layer/save_flow.py]] may import. Those flows reach `profile_store`, `device_backup` and `profile_transfer` only through [[src/dpconfig/service_layer/ui_ports.py#ConnectDeps]] and [[src/dpconfig/service_layer/ui_ports.py#SaveDeps]], which keeps them testable with record fakes.
+
+### Where toolkit-neutral code goes
+
+UI logic that is not Tk goes to the service layer if it meets that contract as is. If it needs `os`, `subprocess`, `webbrowser`, `certifi` or `shared`, it goes to [[src/dpconfig/entrypoints/common]] instead.
+
+[[src/dpconfig/entrypoints/common/device_wiring.py]] is the main example. It composes the device, sync and file adapters into the deps records that Connect, Save and Export take, so both UIs share one wiring.
+
+## Entrypoints
+
+Three programs share the layers below. Each has its own extra import check in the layer contract.
+
+### Tk GUI
+
+The original window. [[src/duckypad_config.py]] holds the version and changelog and calls [[src/dpconfig/entrypoints/tk/tk_gui.py#main]], which builds the window and runs the Tk main loop.
+
+Importing `tk_gui` builds nothing; the only import-time side effect is setting `SSL_CERT_FILE`. Port builders in `tk_gui` are rebuilt on every call so tests can swap adapters after import. The Tk UI is frozen, see [[decisions#Tk UI is frozen]].
+
+### Core process
+
+The app without a window, for the new UI. It speaks JSON lines over stdio and owns all state; the protocol is in [[new-ui#Core protocol]].
+
+[[src/dpconfig/entrypoints/core_process/core.py#Core]] reads lines on the main thread and runs edits and operations in order on one flow thread. [[src/dpconfig/entrypoints/core_process/operations.py#Operations]] drives the same Connect and Save flows the Tk GUI uses. [[src/dpconfig/entrypoints/core_process/editor.py#Editor]] maps editor commands onto the four UI flows. The process must not import any UI library or the MCP server.
+
+### MCP server
+
+A stdio MCP server that lets an agent compile duckyScript and read and write profile trees in a local folder. It never reaches a device.
+
+[[src/dpconfig/entrypoints/mcp_server/mcp_app.py#build_server]] registers eight tools. [[src/dpconfig/entrypoints/mcp_server/paths.py#writable]] refuses to write into a folder that looks like a mounted Pro drive or the app-data folder. The layer contract bans every HID, drive and sync module from this package. Details in [[docs/mcp-server.md]].
+
+## State
+
+The GUI keeps all mutable state in one object, [[src/dpconfig/service_layer/app_state.py#AppState]], never in module globals.
+
+`AppState` holds the UI fields, the name of the running operation, and one [[src/dpconfig/service_layer/session.py#Session]] with the device, settings, profiles, root path and what the load skipped. Connect and Save take the `Session`; the four UI flows take the whole `AppState`.
+
+## Threads and exclusive operations
+
+Connect, Save, Import and Export run one at a time. A blocking call goes to a single worker so the window keeps drawing.
+
+[[src/dpconfig/service_layer/operation.py#run_exclusive]] sets `AppState.operation` and locks input for the duration. Blocking file, device and sync calls go to [[src/dpconfig/service_layer/worker.py#JobRunner]], one job at a time, so HID calls never overlap. A job touches no widget, dialog, model or setting.
+
+Startup network calls (stdlib fetch, app update check) run on [[src/dpconfig/service_layer/background.py#BackgroundCalls]]. Their results apply on the UI thread while no operation runs. Save and Export wait for a running stdlib fetch before they compile ([[src/dpconfig/service_layer/startup_checks.py#finish_stdlib_fetch]]), so every key compiles against the same stdlib.
+
+## Compiler package
+
+The duckyScript compiler is not in this repo. It is the package `duckstack-compiler` from the fork `msetsma/DuckStack`, pinned to a full commit.
+
+The six `dsvm_*` modules are imported by bare name. See [[compiler]] for how it works and [[decisions#Compiler fork and pin]] for the rules on changing it.

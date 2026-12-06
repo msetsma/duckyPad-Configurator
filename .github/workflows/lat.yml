@@ -1,0 +1,24 @@
+name: lat
+
+# lat.md/ links to code symbols, so a code change can break it as well as a
+# docs change: run on every push and PR, no path filter.
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26
+      # @lat.md/core is the checker without search or embeddings. Move the pin
+      # together with the lat.md CLI the team uses locally.
+      - run: npx -y -p @lat.md/core@0.1.6 lat-core check
