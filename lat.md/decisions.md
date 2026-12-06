@@ -1,6 +1,6 @@
 # Decisions
 
-Owner decisions and project rules that shape the code. Numbered decisions (D1 to D17) are recorded in [[docs/f2-new-ui/README.md]]; the feature order is in [[docs/roadmap.md]].
+Owner decisions and project rules that shape the code. Numbered decisions (D1 to D18) are recorded in [[docs/f2-new-ui/README.md]]; the feature order is in [[docs/roadmap.md]].
 
 ## Keep every feature and platform
 
@@ -19,6 +19,8 @@ The `gui` tests are left out of every default run and of CI (D14), though `-m gu
 The new window is not Python. It is a Tauri v2 shell with a React + TypeScript page, and the Python core ships inside as a bundled process so users need no Python install (D2, D3).
 
 The new UI has a new layout rather than a port of the Tk window; parity means features and safety behaviour (D1). It ships unsigned (D5). It is numbered `5.0.0-alpha.N`, while the Tk app with the fork's fixes releases as `4.1.x` (D11).
+
+The page's controls come from ui-sdk, a headless React library, styled by the app's own CSS without ui-sdk's `web.css`; Tailwind and shadcn/ui are not used (D18). The key grid and its drag to swap stay custom, and the script editor is CodeMirror 6. ui-sdk is a beta, so it is pinned exactly.
 
 ## Characterization goldens
 

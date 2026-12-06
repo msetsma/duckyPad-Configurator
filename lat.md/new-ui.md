@@ -10,6 +10,12 @@ The page talks to the shell, the shell talks to the core over stdio, and the cor
 
 The page holds no profile data. It renders versioned state snapshots and sends commands. The connect, save and firmware-gate flows run unchanged and synchronously on one core thread; a dialog becomes a question sent to the page, and the flow blocks until the answer comes. The page reaches the shell through one transport module ([[app/src/transport]]), so a switch to Electron would change only that module and the shell. In a plain browser the page runs against a fake core, [[app/src/transport/fake.ts]].
 
+## Page controls
+
+The page builds dialogs, lists, menus and form controls from ui-sdk components rather than hand-written ARIA roles (D18, [[decisions#New UI stack]]).
+
+[[app/src/styles.css]] imports ui-sdk's `layer.css` first and styles each part through its `data-slot` and state attributes with the app's own tokens. The core's questions show in an ui-sdk alert dialog ([[app/src/App.tsx#QuestionDialog]]) that Escape cannot close, because No goes on writing for some questions (D17); the error list stays usable over it. [[app/src/test-setup.ts]] stubs the popover and layout calls jsdom lacks.
+
 ## Core protocol
 
 JSON objects, one per line each way, over the core's stdin and stdout. The records are Pydantic models; the client rules are in [[docs/f2-new-ui/core-protocol.md]].

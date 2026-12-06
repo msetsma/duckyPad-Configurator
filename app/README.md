@@ -42,8 +42,10 @@ A release build looks for the frozen core in its resources (`core/duckypad_core`
 | `src/transport/` | The only way to the shell (README rule 5): `types.ts` (the interface), `tauri.ts` (the one module that imports Tauri; `rule5.test.ts` checks that), `fake.ts` (the fake backend), `index.ts` (picks one) |
 | `src/core/client.ts` | The client side of the protocol: hello, `get_state` on every page load, versioned states, replies by id, errors |
 | `src/generated/core-protocol.ts` | The protocol types, generated from the Python records ([core-protocol.md](../docs/f2-new-ui/core-protocol.md)); never edit it. `pnpm typecheck` checks the app against it |
-| `src/App.tsx`, `status.ts`, `theme.ts`, `styles.css` | The frame in layout B: top bar, canvas, bottom bar with the status line, busy overlay, error list, theme (system, light, dark) |
+| `src/App.tsx`, `status.ts`, `theme.ts`, `styles.css` | The frame in layout B: top bar, canvas, bottom bar with the status line, busy overlay, error list, question dialog, theme (system, light, dark) |
 | `src-tauri/src/lib.rs` | Starts the core in its own process group, passes messages, logs stderr; never kills the core (stdin end of file on exit) |
 | `e2e/` | Playwright tests |
+
+Controls come from [ui-sdk](https://ui-sdk.dev/docs) (D18): import each from its entry (`@ui-sdk/react/alert-dialog`), style it in `styles.css` through `data-slot` and state attributes (no `web.css`), and don't hand-write a `role=` that ui-sdk ships. Its docs for the installed version are in `node_modules/@ui-sdk/react/docs/` (start at `llms.txt`). `src/test-setup.ts` holds the jsdom stubs its popups need.
 
 Versions are pinned exactly (`package.json`, `.npmrc` `save-exact`, `pnpm-lock.yaml`; `=` pins in `Cargo.toml`, `Cargo.lock`). The app version lives in `package.json`; `tauri.conf.json` reads it, and `Cargo.toml` repeats it.
