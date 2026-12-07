@@ -21,6 +21,7 @@ import { runGridCommand } from './fake-key-grid';
 import { FakeKeySettings } from './fake-key-settings';
 import type { KeySettingCommand } from '../KeySettings';
 import { fakeExport, fakeImport } from './fake-transfer';
+import { FakeScripts } from './fake-script-editor';
 
 export interface FakeOptions {
   /** The protocol the fake core speaks; another value than the app's makes it refuse the hello. */
@@ -67,7 +68,7 @@ const IDLE: Omit<State, 'version'> = {
 
 type Waiter = (value: unknown) => void;
 
-type KeyCommand = Extract<Command, { name: KeySettingCommand['name'] | 'select_key' | 'rename_key' }>;
+type KeyCommand = Extract<Command, { name: KeySettingCommand['name'] | 'rename_key' }>;
 
 /** `State.key_name_limit`: the 2020 hint on a 2020, else the Pro hint for the profile's layout. */
 function nameLimit(model: State['device_model'], profile: ProfileView | null): KeyNameLimitKind | null {
@@ -102,6 +103,15 @@ export class FakeCore implements Transport {
   private nextQuestion = 1;
   private readonly settings = new FakeProfileSettings();
   private readonly keySettings = new FakeKeySettings(this.settings);
+  private readonly scripts = new FakeScripts({
+    state: () => this.state,
+    profiles: () => this.profiles,
+    setProfile: (index, profile) => void (this.profiles[index] = profile),
+    publish: (change) => this.publish(change),
+    ask: (question) => this.ask(question),
+    // The key settings fake builds the name box text, so the panel and the script box share one editor.
+    keyEditor: (profile, slot) => this.keySettings.editor(profile, slot, this.state.device_model),
+  });
 
   constructor(options: FakeOptions = {}) {
     this.protocol = options.protocol ?? PROTOCOL;
@@ -124,6 +134,10 @@ export class FakeCore implements Transport {
     if (msg.type === 'answer') return this.settle(msg.id, msg.value);
     if (msg.type === 'flushed') {
       this.flushed.push(...msg.edits);
+      for (const edit of msg.edits) {
+        if (edit.name === 'rename_key') this.keyEdit(edit);
+        else await this.scripts.applyFlushed(edit);
+      }
       return this.settle(msg.id, msg.edits);
     }
     if (!this.attached) return this.reply(msg.id, 'no_hello', 'send hello first');
@@ -146,10 +160,12 @@ export class FakeCore implements Transport {
           const pro = await this.ask({ kind: 'askyesno', title: null, message: 'Will you use this folder with a duckyPad Pro?' });
           if (typeof pro !== 'boolean') return 'cancelled';
           this.profiles = [...SAMPLE_PROFILES];
+          this.scripts.reset();
           this.publish({
             root_path: path, device_model: pro ? 'pro' : 'dp20', connection: 'local_dir',
             profile_names: this.profiles.map((profile) => profile.name), editable: true, max_profiles: pro ? 63 : 31, unsaved: false,
-            selected_profile: 0, profile: SAMPLE_PROFILES[0], expansion_page: 0, selected_key: null, key_editor: null,
+            selected_profile: 0, profile: SAMPLE_PROFILES[0], expansion_page: 0,
+            selected_key: null, key_editor: null, tab: 'press', user_header: '', header_check: null,
             key_name_limit: nameLimit(pro ? 'pro' : 'dp20', SAMPLE_PROFILES[0]),
             visible_slots: pro ? IDLE.visible_slots : IDLE.visible_slots.filter((slot) => slot < 20 && slot % 4 !== 3),
           });
@@ -237,22 +253,28 @@ export class FakeCore implements Transport {
         this.publish({ profile, unsaved: this.profilesChanged(), ...(refresh ? { selected_key: null, key_editor: null } : {}) });
         return this.reply(msg.id);
       }
-      case 'select_key':
       case 'move_key':
       case 'set_landscape': {
         const index = this.state.selected_profile;
         if (!this.state.editable || index === null) return this.reply(msg.id, 'invalid', 'Select a profile first.');
-        const change = runGridCommand(command, this.profiles[index], this.state.visible_slots, this.state.device_model, this.state.selected_key);
+        const before = this.profiles[index];
+        const change = runGridCommand(command, before, this.state.visible_slots, this.state.device_model, this.state.selected_key);
         if (!change) return this.reply(msg.id, 'invalid', 'That slot is not shown.');
+        if (command.name === 'move_key' && change.profile !== before) this.scripts.swap(before.name, command.source, command.destination);
         this.profiles[index] = change.profile;
-        // The key settings fake builds the panel, so a name typed for the old selection stays stale.
         if (change.selected_key !== null) this.keySettings.select(change.profile, change.selected_key);
-        const key_editor = change.selected_key === null ? null
-          : this.keySettings.editor(change.profile, change.selected_key, this.state.device_model);
-        this.publish({ ...change, key_editor, tab: 'press', unsaved: this.profilesChanged() });
+        // A swap shows the dragged key's new slot on the On Press tab, as `click_key` does.
+        const { key_editor: _editor, ...rest } = change;
+        this.publish({ ...rest, tab: command.name === 'move_key' ? 'press' : this.state.tab, unsaved: this.unsaved() });
+        this.scripts.refresh(command.name === 'move_key' ? 'unforced' : 'none');
         return this.reply(msg.id);
       }
-      case 'select_key':
+      case 'select_key': {
+        const index = this.state.selected_profile;
+        if (index !== null && this.state.visible_slots.includes(command.slot)) this.keySettings.select(this.profiles[index], command.slot);
+        const error = await this.scripts.handle(command);
+        return error ? this.reply(msg.id, ...error) : this.reply(msg.id);
+      }
       case 'rename_key':
       case 'remove_key':
       case 'set_key_color':
@@ -260,6 +282,13 @@ export class FakeCore implements Transport {
       case 'set_allow_abort':
       case 'set_dont_repeat':
         return this.keyCommand(msg.id, command);
+      case 'select_tab':
+      case 'store_script':
+      case 'check_script':
+      case 'store_header': {
+        const error = await this.scripts.handle(command);
+        return error ? this.reply(msg.id, ...error) : this.reply(msg.id);
+      }
       case 'close_request':
         return void this.close(msg.id);
       case 'fetch_stdlib':
@@ -389,39 +418,44 @@ export class FakeCore implements Transport {
     return JSON.stringify(this.profiles) !== JSON.stringify(SAMPLE_PROFILES);
   }
 
-  /** The key commands of slice 4.5 on the selected profile and key, as the core's editor runs them. */
+  /** Whether the profiles, a script or the header differ from the load. */
+  private unsaved(): boolean {
+    return this.profilesChanged() || this.scripts.changed;
+  }
+
   private keyCommand(id: number, command: KeyCommand): void {
+    const error = this.keyEdit(command);
+    return error ? this.reply(id, ...error) : this.reply(id);
+  }
+
+  /** The key commands of slice 4.5 on the selected profile and key, as the core's editor runs them; null for ok. */
+  private keyEdit(command: KeyCommand): [ErrorCode, string] | null {
     const index = this.state.selected_profile;
-    if (index === null) return this.reply(id, 'invalid', 'Select a profile first.');
+    if (index === null) return ['invalid', 'Select a profile first.'];
+    const slot = this.state.selected_key;
+    if (slot === null) return null;
     const model = this.state.device_model;
-    let slot = this.state.selected_key;
     let profile = this.profiles[index];
-    if (command.name === 'select_key') {
-      if (!this.state.visible_slots.includes(command.slot)) return this.reply(id, 'invalid', 'Unknown slot');
-      slot = command.slot;
-      this.keySettings.select(profile, slot);
-    } else if (slot === null) {
-      return this.reply(id);
-    } else if (command.name === 'rename_key') {
+    if (command.name === 'rename_key') {
       if (command.profile !== index || command.slot !== slot)
-        return this.reply(id, 'invalid', 'the text was typed for another profile, key or tab; send it before changing the selection');
+        return ['invalid', 'the text was typed for another profile, key or tab; send it before changing the selection'];
       profile = this.keySettings.rename(profile, command, model);
     } else {
+      if (command.name === 'remove_key') this.scripts.drop(profile.name, slot);
       profile = this.keySettings.edit(profile, slot, command);
     }
     this.profiles[index] = profile;
-    this.publish({
-      profile, selected_key: slot, key_editor: this.keySettings.editor(profile, slot, model),
-      unsaved: this.profilesChanged(), ...(command.name === 'select_key' ? { tab: 'press' as const } : {}),
-    });
-    this.reply(id);
+    this.publish({ unsaved: this.unsaved() });
+    this.scripts.refresh('none');
+    return null;
   }
 
-  private select(index: number | null, unsaved = this.profilesChanged()): void {
+  private select(index: number | null, unsaved = this.unsaved()): void {
+    this.scripts.forget();
     const profile = index === null ? null : this.profiles[index];
     this.publish({
       profile_names: this.profiles.map((p) => p.name), selected_profile: index,
-      profile, selected_key: null, key_editor: null, expansion_page: 0,
+      profile, selected_key: null, key_editor: null, tab: 'press', expansion_page: 0,
       key_name_limit: nameLimit(this.state.device_model, profile),
       visible_slots: this.state.device_model === 'dp20' ? this.state.visible_slots : IDLE.visible_slots, unsaved,
     });

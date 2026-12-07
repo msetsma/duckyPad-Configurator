@@ -124,37 +124,37 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 
 | # | Feature | Where the rule lives | Slice | Applies to |
 |---|---|---|---|---|
-| S1 | Script box for the selected key; every edit is stored in the model at once | `script_editor_flow.store_edit` | 4.6 | both |
-| S2 | Showing a key normalises its script: leading spaces and tabs of line 1 removed, one line break at the end | `ui_text.script_text_for`, `script_editor_flow.store_edit` | 4.6 | both |
-| S3 | "On Press" and "On Release" tabs; they do nothing without a selected key | `script_editor_flow.show_press_script`, `script_editor_flow.show_release_script` | 4.6 | both |
-| S4 | One-time notice on the first On Release: "For advanced users only! Leave blank if unsure" | `script_editor_flow` (`_ONRELEASE_NOTICE`) | 4.6 | both |
-| S5 | The On Release tab is coloured when the key has a release script | `ui_script_editor.TkScriptEditorView.mark_release_tab` | 4.6 | both |
-| S6 | A blank release script counts as none: Save writes no release files (B48) | `script_text.is_blank_script`, `compile_service.compile_key` | 4.6 | both |
-| S7 | Live syntax check: on a key click, 0.75 s after the last edit, and after the header editor closes; an unchanged text is not checked again | `script_editor_flow.check_syntax`, `tk_gui.repeat_func` | 4.6 | both |
-| S8 | Check result: "Code seems OK..." in the success colour, or the error line marked yellow and the message in red (D9: no other tooling) | `syntax_check.check_listing`, `syntax_check.syntax_report`, `syntax_check.OK_TEXT` | 4.6 | both |
-| S9 | An error in an import names it: "Errors in USE_UH / Click "Edit Headers" Button." or "Errors in <import>" (B32) | `syntax_check.syntax_report` | 4.6 | both |
-| S10 | Text undo and redo | `ui_script_editor._build_textbox` (Tk `undo=True`) | 4.6 | both |
-| S11 | Right-click menu: Cut, Copy, Paste, Delete, Undo, Redo, Select All; Cut, Copy and Delete off without a selection, Paste off with an empty clipboard. Opened by the right button, the middle button (right click on macOS) or Ctrl+click | `ui_widgets.add_right_click_menu`, `ui_widgets.update_menu_states`, `ui_widgets.RIGHT_CLICK_SEQUENCES` | 4.6 | both |
-| S12 | Monospace font (Consolas, Menlo, Monospace or Courier), tab width 2 characters, word wrap, no line numbers | `ui_theme.monospace_font`, `ui_script_editor._build_textbox` | 4.6 | both |
-| S13 | "duckyScript Instructions" link opens the language guide | `web_links.script_instruction_click` | 4.6 | both |
-| S14 | (new) The editor allows language tooling to be added later without a rewrite (D9, F1) | none yet | 4.6 | both |
+| S1 | Script box for the selected key; every edit is stored in the model at once | `script_editor_flow.store_edit` | 4.6 done: the page sends the text after a 0.5 s pause in typing and before every other command; the core's flush request takes the rest | both |
+| S2 | Showing a key normalises its script: leading spaces and tabs of line 1 removed, one line break at the end | `ui_text.script_text_for`, `script_editor_flow.store_edit` | 4.6 done (core rule) | both |
+| S3 | "On Press" and "On Release" tabs; they do nothing without a selected key | `script_editor_flow.show_press_script`, `script_editor_flow.show_release_script` | 4.6 done | both |
+| S4 | One-time notice on the first On Release: "For advanced users only! Leave blank if unsure" | `script_editor_flow` (`_ONRELEASE_NOTICE`) | 4.6 done | both |
+| S5 | The On Release tab is coloured when the key has a release script | `ui_script_editor.TkScriptEditorView.mark_release_tab` | 4.6 done: a dot and the success colour on the tab | both |
+| S6 | A blank release script counts as none: Save writes no release files (B48) | `script_text.is_blank_script`, `compile_service.compile_key` | 4.6 done (core rule) | both |
+| S7 | Live syntax check: on a key click, 0.75 s after the last edit, and after the header editor closes; an unchanged text is not checked again | `script_editor_flow.check_syntax`, `tk_gui.repeat_func` | 4.6 done: after a 0.5 s pause in place of 0.75 s | both |
+| S8 | Check result: "Code seems OK..." in the success colour, or the error line marked yellow and the message in red (D9: no other tooling) | `syntax_check.check_listing`, `syntax_check.syntax_report`, `syntax_check.OK_TEXT` | 4.6 done | both |
+| S9 | An error in an import names it: "Errors in USE_UH / Click "Edit Headers" Button." or "Errors in <import>" (B32) | `syntax_check.syntax_report` | 4.6 done (core text) | both |
+| S10 | Text undo and redo | `ui_script_editor._build_textbox` (Tk `undo=True`) | 4.6 done: one undo history per key and tab | both |
+| S11 | Right-click menu: Cut, Copy, Paste, Delete, Undo, Redo, Select All; Cut, Copy and Delete off without a selection, Paste off with an empty clipboard. Opened by the right button, the middle button (right click on macOS) or Ctrl+click | `ui_widgets.add_right_click_menu`, `ui_widgets.update_menu_states`, `ui_widgets.RIGHT_CLICK_SEQUENCES` | 4.6 done: opened by a right click, a long press, Shift+F10 or the menu key, not by the middle button or Ctrl+click; Paste stays on when the webview cannot read the clipboard | both |
+| S12 | Monospace font (Consolas, Menlo, Monospace or Courier), tab width 2 characters, word wrap, no line numbers | `ui_theme.monospace_font`, `ui_script_editor._build_textbox` | 4.6 done: line numbers and no wrapping (owner decision 6.13) | both |
+| S13 | "duckyScript Instructions" link opens the language guide | `web_links.script_instruction_click` | 4.7 (with the other links: it needs the shell's open-URL call) | both |
+| S14 | (new) The editor allows language tooling to be added later without a rewrite (D9, F1) | none yet | 4.6 done (CodeMirror 6 extensions) | both |
 
 ## 6. User header and standard library
 
 | # | Feature | Where the rule lives | Slice | Applies to |
 |---|---|---|---|---|
-| H1 | "Edit Headers" button, off until a tree loads, opens the header editor (modal) | `tk_gui.edit_header_button_click`, `ui_header_editor.open_header_editor` | 4.6 | both |
-| H2 | The "Edit Headers" button is green when the user header has a non-blank line | `ui_header_editor.color_header_button` | 4.6 | both |
-| H3 | User header text box: stored and checked on open, 500 ms after each edit, and on close; error line marked, message in red, or the OK text | `ui_header_editor.HeaderEditor.check`, `header_check.store_and_check` | 4.6 | both |
-| H4 | Hint: "To include this header, add "USE_UH" to your script." | `ui_header_editor` | 4.6 | both |
-| H5 | "Save & Close" button and the Escape key store, close and re-check the shown script; the window's X keeps the last stored text | `ui_header_editor.HeaderEditor.save_and_close` | 4.6 | both |
-| H6 | Right-click menu and undo in the header box (as S10, S11) | `ui_widgets.add_right_click_menu`, `ui_header_editor` | 4.6 | both |
-| H7 | Standard library panel: text "To include, add "USE_STDLIB"... Updates checked daily." | `ui_header_editor` (`_STDLIB_INFO`) | 4.6 | both |
+| H1 | "Edit Headers" button, off until a tree loads, opens the header editor (modal) | `tk_gui.edit_header_button_click`, `ui_header_editor.open_header_editor` | 4.6 done: in the top bar, also off during an operation | both |
+| H2 | The "Edit Headers" button is green when the user header has a non-blank line | `ui_header_editor.color_header_button` | 4.6 done: a green border and dot | both |
+| H3 | User header text box: stored and checked on open, 500 ms after each edit, and on close; error line marked, message in red, or the OK text | `ui_header_editor.HeaderEditor.check`, `header_check.store_and_check` | 4.6 done: after a 0.5 s pause | both |
+| H4 | Hint: "To include this header, add "USE_UH" to your script." | `ui_header_editor` | 4.6 done | both |
+| H5 | "Save & Close" button and the Escape key store, close and re-check the shown script; the window's X keeps the last stored text | `ui_header_editor.HeaderEditor.save_and_close` | 4.6 done: Save & Close, Escape and a click beside the window all store the text; no separate close button | both |
+| H6 | Right-click menu and undo in the header box (as S10, S11) | `ui_widgets.add_right_click_menu`, `ui_header_editor` | 4.6 done | both |
+| H7 | Standard library panel: text "To include, add "USE_STDLIB"... Updates checked daily." | `ui_header_editor` (`_STDLIB_INFO`) | 4.6 done: the sentence about the Docs button comes with that button in 4.7 | both |
 | H8 | "StdLib Docs" button opens the standard library README | `web_links.open_stdlib_doc_url` | 4.7 done | both |
 | H9 | "Fetch Latest" button: forced download in the background; the button is off until the result; "Fetch result: <result> See fetched file?" opens the folder. Nothing is shown if the window is closed first | `ui_header_editor.stdlib_fetch_click`, `startup_checks.fetch_latest_stdlib` | 4.7 done | both |
 | H10 | Stdlib at start: built-in fallback written if none is cached (B111); newest cached file used; background download at most every 12 h (B20) | `startup_checks.load_stdlib`, `ds_stdlib.ensure_dpds_stdlib`, `ds_stdlib.fetch_update` | 4.7 done | both |
 | H11 | A missing or unreadable `user_header.txt` loads empty; an unreadable one is protected from the sync (B16) | `profile_store._load_user_header` | 4.2 done | both |
-| H12 | Header editor window: titled "Edit Headers", resizable (the standard library panel stays visible when it shrinks), the text box has the focus on open | `ui_header_editor._make_window`, `ui_header_editor.open_header_editor` | 4.6 | both |
+| H12 | Header editor window: titled "Edit Headers", resizable (the standard library panel stays visible when it shrinks), the text box has the focus on open | `ui_header_editor._make_window`, `ui_header_editor.open_header_editor` | 4.6 done: a modal sized to the window in place of a resizable window | both |
 
 ## 7. Save and backups
 
@@ -244,7 +244,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | D13 | "Delete old key files?" (warning, No default) for kept key files of a reassigned key or an abandoned profile. Yes deletes them; No keeps them and is remembered until the next load (B4) | `save_flow.ask_stale_key_files`, `stale_key_files.find_stale`, `load_notice.SkippedOnLoad.keep` | 4.8 | both |
 | D14 | "Could not back up the duckyPad (folder) before saving": Save stops before any write | `save_flow.back_up_device`, `device_backup.backup_failed_text` | 4.8 | both |
 | D15 | Remove profile confirm (see P8) | `profile_list_flow.remove_selected` | 4.3 | both |
-| D16 | One-time notices: encoder half-step (P14), On Release (S4) | `profile_list_flow.set_halfstep`, `script_editor_flow.show_release_script` | 4.3, 4.6 | both |
+| D16 | One-time notices: encoder half-step (P14), On Release (S4) | `profile_list_flow.set_halfstep`, `script_editor_flow.show_release_script` | 4.3, 4.6 done | both |
 | D17 | (new) A question open when the window closes or crashes is answered No (rule 4) | `close_flow` (core side in phase 3) | 4.10 | both |
 
 ## Known Tk quirks the new UI does not need to copy
@@ -253,5 +253,5 @@ These are not features. Each needs a decision when its slice starts.
 
 - The expansion "-" and "+" buttons work before anything is loaded (`ui_key_grid.build_expansion`).
 - The name hint says 5 or 4 letters on a Pro, but the limit is 7 (`ui_key_config.KEY_NAME_LIMIT_*`).
-- Text undo is not reset when the key changes, so Ctrl+Z can bring back another key's text (`ui_script_editor._build_textbox`, UNCERTAIN).
+- Text undo is not reset when the key changes, so Ctrl+Z can bring back another key's text (`ui_script_editor._build_textbox`, UNCERTAIN). The new UI keeps one undo history per key and tab (slice 4.6).
 - The key slots are mouse-only (research.md §3). D10 replaces this.

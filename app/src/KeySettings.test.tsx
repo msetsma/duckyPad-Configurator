@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { KeyEditor, ProfileView } from './generated/core-protocol';
-import { KeySettings, NAME_PAUSE_MS, nameFit } from './KeySettings';
-import { PendingEdits } from './pendingEdits';
+import { KeySettings, nameFit } from './KeySettings';
+import { TEXT_PAUSE_MS as NAME_PAUSE_MS, TextSender } from './editor/textSender';
 import { FakeCore } from './transport/fake';
 import { cleanKeyLine } from './keyName';
 import { FakeKeySettings } from './transport/fake-key-settings';
@@ -23,10 +23,10 @@ const empty: KeyEditor = { slot: 7, exists: false, name_text: '', script: '', ch
 
 function panel(props: Partial<Parameters<typeof KeySettings>[0]> = {}) {
   const send = vi.fn();
-  const sendText = vi.fn().mockResolvedValue({ type: 'reply', id: 1, ok: true, error: null });
-  const pendingEdits = new PendingEdits();
+  const onText = vi.fn();
+  const sendNow = vi.fn();
   const all = {
-    profileIndex: 2, profile, editor, limit: 'portrait' as const, disabled: false, send, sendText, pendingEdits, ...props,
+    profileIndex: 2, profile, editor, limit: 'portrait' as const, disabled: false, send, onText, sendNow, ...props,
   };
   const view = render(<KeySettings {...all} />);
   return { ...all, view, rerender: (next: Partial<typeof all>) => view.rerender(<KeySettings {...all} {...next} />) };
@@ -81,19 +81,20 @@ describe('key settings panel', () => {
     expect(screen.getByRole('textbox', { name: 'Key name' })).toHaveAccessibleDescription(expect.stringContaining(hint));
   });
 
-  it('takes one line on a 2020', async () => {
+  it('takes one line on a 2020 and sends the name on Enter', async () => {
     const user = userEvent.setup();
-    const { sendText } = panel({ limit: 'dp20', editor: { ...editor, name_text: 'Play' } });
+    const { onText, sendNow } = panel({ limit: 'dp20', editor: { ...editor, name_text: 'Play' } });
     const box = screen.getByRole('textbox', { name: 'Key name' });
     expect(box.tagName).toBe('INPUT');
     await user.clear(box);
     await user.type(box, 'Stop{Enter}');
-    expect(sendText).toHaveBeenCalledWith({ name: 'rename_key', profile: 2, slot: 4, text: 'Stop' });
+    expect(onText).toHaveBeenLastCalledWith({ name: 'rename_key', profile: 2, slot: 4, text: 'Stop' });
+    expect(sendNow).toHaveBeenCalledTimes(1);
   });
 
   it('turns the options off on an empty slot and lets a name make a key', async () => {
     const user = userEvent.setup();
-    const { send, sendText } = panel({ editor: empty });
+    const { send, onText, sendNow } = panel({ editor: empty });
     expect(screen.getByText('Type a name to make a key here.')).toBeInTheDocument();
     for (const name of ['Custom key color', 'Press any key to abort', 'Disable auto-repeat'])
       expect(screen.getByRole('checkbox', { name })).toHaveAttribute('aria-disabled', 'true');
@@ -101,72 +102,71 @@ describe('key settings panel', () => {
     expect(screen.getByRole('button', { name: 'Key color' })).toBeDisabled();
     await user.type(screen.getByRole('textbox', { name: 'Key name' }), 'New');
     await user.tab();
-    expect(sendText).toHaveBeenCalledWith({ name: 'rename_key', profile: 2, slot: 7, text: 'New' });
+    expect(onText).toHaveBeenLastCalledWith({ name: 'rename_key', profile: 2, slot: 7, text: 'New' });
+    expect(sendNow).toHaveBeenCalledTimes(1);
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('sends the name once after a pause in typing', async () => {
+  it('hands every change of the name to the text sender and keeps what was typed', async () => {
     const user = userEvent.setup();
-    const { sendText } = panel();
+    const { onText, sendNow } = panel();
     const box = screen.getByRole('textbox', { name: 'Key name' });
     await user.clear(box);
     await user.type(box, 'Hi{Enter}there');
-    expect(sendText).not.toHaveBeenCalled();
-    await vi.waitFor(() => expect(sendText).toHaveBeenCalledTimes(1), { timeout: NAME_PAUSE_MS * 4 });
-    expect(sendText).toHaveBeenCalledWith({ name: 'rename_key', profile: 2, slot: 4, text: 'Hi\nthere' });
+    expect(onText).toHaveBeenLastCalledWith({ name: 'rename_key', profile: 2, slot: 4, text: 'Hi\nthere' });
+    expect(sendNow).not.toHaveBeenCalled(); // Enter is a line break on a Pro
     expect(box).toHaveValue('Hi\nthere');
   });
 
-  it('hands a held name to the page once and never sends it again', async () => {
+  it("keeps the typed text while it is on its way, then follows the core's", () => {
+    const { rerender } = panel({ stale: true });
+    const box = screen.getByRole('textbox', { name: 'Key name' });
+    fireEvent.change(box, { target: { value: 'Typed' } });
+    rerender({ stale: true, editor: { ...editor, name_text: 'Other' } });
+    expect(box).toHaveValue('Typed');
+    rerender({ stale: false, editor: { ...editor, name_text: 'Typed' } });
+    expect(box).toHaveValue('Typed');
+  });
+});
+
+describe('key names through the text sender', () => {
+  const ok = { type: 'reply', id: 1, ok: true, error: null } as const;
+  const refused = { type: 'reply', id: 1, ok: false, error: { code: 'refused', message: 'close_request is running' } } as const;
+
+  it('sends the name once after a pause, quiet about a refusal, and again after a refusal', async () => {
     vi.useFakeTimers();
     try {
-      const { sendText, pendingEdits } = panel();
-      const box = screen.getByRole('textbox', { name: 'Key name' });
-      fireEvent.change(box, { target: { value: 'Pause' } });
-      expect(pendingEdits.take()).toEqual([{ name: 'rename_key', profile: 2, slot: 4, text: 'Pause' }]);
-      expect(pendingEdits.take()).toEqual([]);
-      act(() => vi.advanceTimersByTime(NAME_PAUSE_MS * 2));
-      expect(sendText).not.toHaveBeenCalled();
+      const command = vi.fn().mockResolvedValueOnce(refused).mockResolvedValue(ok);
+      const text = new TextSender({ command });
+      text.put({ name: 'rename_key', profile: 2, slot: 4, text: 'Ra' });
+      text.put({ name: 'rename_key', profile: 2, slot: 4, text: 'Race' });
+      await act(async () => vi.advanceTimersByTime(NAME_PAUSE_MS));
+      expect(command).toHaveBeenCalledTimes(1);
+      expect(command).toHaveBeenLastCalledWith({ name: 'rename_key', profile: 2, slot: 4, text: 'Race' }, ['refused']);
+      await act(async () => vi.advanceTimersByTime(NAME_PAUSE_MS));
+      expect(command).toHaveBeenCalledTimes(2);
+      expect(command).toHaveBeenLastCalledWith({ name: 'rename_key', profile: 2, slot: 4, text: 'Race' }, ['refused']);
+      expect(text.pending.idle()).toBe(true);
+      text.dispose();
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it('keeps a name typed during an operation for the flush', () => {
+  it('gives a name typed during an operation to the flush, and never sends it after', async () => {
     vi.useFakeTimers();
     try {
-      const { sendText, pendingEdits, rerender } = panel();
-      fireEvent.change(screen.getByRole('textbox', { name: 'Key name' }), { target: { value: 'Late' } });
-      rerender({ disabled: true });
-      act(() => vi.advanceTimersByTime(NAME_PAUSE_MS * 2));
-      expect(sendText).not.toHaveBeenCalled();
-      expect(pendingEdits.take()).toEqual([{ name: 'rename_key', profile: 2, slot: 4, text: 'Late' }]);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('holds a name again when the core refused it for an operation, and sends it after', async () => {
-    vi.useFakeTimers();
-    try {
-      const { sendText, pendingEdits, rerender } = panel();
-      vi.mocked(sendText).mockResolvedValueOnce({ type: 'reply', id: 1, ok: false, error: { code: 'refused', message: 'close_request is running' } });
-      fireEvent.change(screen.getByRole('textbox', { name: 'Key name' }), { target: { value: 'Race' } });
-      await act(async () => vi.advanceTimersByTime(NAME_PAUSE_MS));
-      expect(sendText).toHaveBeenCalledTimes(1);
-      rerender({ disabled: true });
-      expect(pendingEdits.take()).toEqual([{ name: 'rename_key', profile: 2, slot: 4, text: 'Race' }]);
-      // Not taken by a flush: it goes out again once editing is back.
-      vi.mocked(sendText).mockResolvedValueOnce({ type: 'reply', id: 1, ok: false, error: { code: 'refused', message: '' } });
-      fireEvent.change(screen.getByRole('textbox', { name: 'Key name' }), { target: { value: 'Race2' } });
-      rerender({ disabled: false });
-      await act(async () => vi.advanceTimersByTime(NAME_PAUSE_MS));
-      expect(sendText).toHaveBeenCalledTimes(2);
-      rerender({ disabled: true });
-      rerender({ disabled: false });
-      await act(async () => vi.advanceTimersByTime(NAME_PAUSE_MS));
-      expect(sendText).toHaveBeenCalledTimes(3);
-      expect(sendText).toHaveBeenLastCalledWith({ name: 'rename_key', profile: 2, slot: 4, text: 'Race2' });
+      const command = vi.fn().mockResolvedValue(ok);
+      const text = new TextSender({ command });
+      text.busy = true;
+      text.put({ name: 'rename_key', profile: 2, slot: 4, text: 'Late' });
+      await act(async () => vi.advanceTimersByTime(NAME_PAUSE_MS * 2));
+      expect(command).not.toHaveBeenCalled();
+      expect(text.pending.forFlush()).toEqual([{ name: 'rename_key', profile: 2, slot: 4, text: 'Late' }]);
+      text.busy = false;
+      await text.run([]);
+      expect(command).not.toHaveBeenCalled();
+      text.dispose();
     } finally {
       vi.useRealTimers();
     }
@@ -252,10 +252,12 @@ describe('key settings in the app', () => {
     await user.clear(box);
     await user.type(box, 'Paste');
     await user.click(screen.getByRole('checkbox', { name: 'Press any key to abort' }));
-    const names = core.sent.flatMap((m) => (m.type === 'cmd' ? [m.command] : []));
-    const rename = names.findIndex((c) => c.name === 'rename_key');
-    expect(names[rename]).toEqual({ name: 'rename_key', profile: 0, slot: 0, text: 'Paste' });
-    expect(names.findIndex((c) => c.name === 'set_allow_abort')).toBeGreaterThan(rename);
+    await vi.waitFor(() => {
+      const names = core.sent.flatMap((m) => (m.type === 'cmd' ? [m.command] : []));
+      const rename = names.findIndex((c) => c.name === 'rename_key');
+      expect(names[rename]).toEqual({ name: 'rename_key', profile: 0, slot: 0, text: 'Paste' });
+      expect(names.findIndex((c) => c.name === 'set_allow_abort')).toBeGreaterThan(rename);
+    });
     await vi.waitFor(() => expect(within(screen.getByRole('list', { name: 'Keys' })).getByText('Paste')).toBeInTheDocument());
     expect(screen.getByRole('checkbox', { name: 'Press any key to abort' })).toBeChecked();
     expect(screen.getByText('Unsaved')).toBeInTheDocument();
@@ -268,8 +270,10 @@ describe('key settings in the app', () => {
     fireEvent.change(box, { target: { value: 'Mute' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Disable auto-repeat' }));
     expect(box).toHaveFocus();
-    const commands = core.sent.flatMap((m) => (m.type === 'cmd' ? [m.command.name] : []));
-    expect(commands.slice(-2)).toEqual(['rename_key', 'set_dont_repeat']);
+    await vi.waitFor(() => {
+      const commands = core.sent.flatMap((m) => (m.type === 'cmd' ? [m.command.name] : []));
+      expect(commands.slice(-2)).toEqual(['rename_key', 'set_dont_repeat']);
+    });
     await vi.waitFor(() => expect(within(screen.getByRole('list', { name: 'Keys' })).getByText('Mute')).toBeInTheDocument());
     await new Promise((r) => setTimeout(r, NAME_PAUSE_MS * 2));
     expect(core.sent.filter((m) => m.type === 'cmd' && m.command.name === 'rename_key')).toHaveLength(1);

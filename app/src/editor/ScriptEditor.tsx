@@ -1,0 +1,68 @@
+// The selected key's scripts (slice 4.6): the On Press and On Release tabs, the script box and
+// the live check line. The core holds the scripts and runs the check; this panel shows them and
+// hands each text to `onText`, which sends it after a pause in typing (core-protocol.md, "Text").
+import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
+import { useRef } from 'react';
+import type { Command, KeyEditor, ScriptTab, State, StoreScript } from '../generated/core-protocol';
+import { CodeEditor } from './CodeEditor';
+
+const TAB_LABELS: Record<ScriptTab, string> = { press: 'On Press', release: 'On Release' };
+
+export interface ScriptEditorProps {
+  state: State;
+  /** The selected key; the panel is shown only for a slot that holds a key (G5). */
+  keyEditor: KeyEditor;
+  /** An operation runs, or nothing is editable: the box is read-only. */
+  readOnly: boolean;
+  /** A command waits for its reply: the tabs wait too (client rule 3). */
+  pending: boolean;
+  /** The text shown is newer than the check shown. */
+  stale: boolean;
+  /** Grows after each command the page sent; another command may have replaced the key (a swap onto it). */
+  generation: number;
+  onText: (edit: StoreScript) => void;
+  send: (commands: readonly Command[]) => void;
+}
+
+export function ScriptEditor({ state, keyEditor, readOnly, pending, stale, generation, onText, send }: ScriptEditorProps) {
+  const panel = useRef<HTMLElement>(null);
+  const profile = state.selected_profile;
+  if (profile === null) return null;
+  const { slot, check } = keyEditor;
+  const tab = state.tab;
+  const hasRelease = state.profile?.keys.find((key) => key.slot === slot)?.has_release_script ?? false;
+  const failed = check !== null && !check.ok;
+  return (
+    <section className="script-editor" aria-label="Script" ref={panel} tabIndex={-1}>
+      <Tabs value={tab} loop={false}
+        onValueChange={(next) => { if (next !== null && next !== tab) send([{ name: 'select_tab', tab: next as ScriptTab }, { name: 'check_script' }]); }}>
+        <div className="script-head">
+          <TabsList className="script-tabs" aria-label="Script">
+            {(['press', 'release'] as const).map((value) => {
+              // S5, KY-8: the On Release tab is marked when the key has a release script.
+              const marked = value === 'release' && hasRelease;
+              return (
+                <TabsTab key={value} value={value} className="script-tab" disabled={pending || readOnly}
+                  data-has-script={marked ? '' : undefined} aria-label={marked ? `${TAB_LABELS[value]}, has a script` : undefined}>
+                  {TAB_LABELS[value]}
+                  {marked && <span className="tab-mark" aria-hidden="true" />}
+                </TabsTab>
+              );
+            })}
+          </TabsList>
+        </div>
+        <TabsPanel value={tab} className="script-panel">
+          {/* A new editor per profile, key and tab, and after each command: its own undo history (KY-27), the text the core shows. */}
+          <CodeEditor key={`${state.root_path}\u0000${profile}:${slot}:${tab}:${generation}`} label={`${TAB_LABELS[tab]} script`}
+            initialText={keyEditor.script} readOnly={readOnly} check={check}
+            onChange={(text) => onText({ name: 'store_script', profile, slot, tab, text })}
+            onEscape={() => panel.current?.focus()} />
+        </TabsPanel>
+      </Tabs>
+      <p className="editor-check" role="status" aria-live="polite" data-ok={check?.ok ? '' : undefined}
+        data-error={failed ? '' : undefined} data-stale={stale ? '' : undefined}>
+        {check?.text ?? ' '}
+      </p>
+    </section>
+  );
+}

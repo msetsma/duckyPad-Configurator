@@ -17,7 +17,9 @@ import { ProfileSettings } from './ProfileSettings';
 import { ProfileActions } from './ProfileActions';
 import { useProfileReorder } from './profileReorder';
 import { KeySettings } from './KeySettings';
-import { PendingEdits } from './pendingEdits';
+import { HeaderEditor } from './editor/HeaderEditor';
+import { ScriptEditor } from './editor/ScriptEditor';
+import { TextSender } from './editor/textSender';
 import { statusLine } from './status';
 import { useTheme, type ThemeChoice } from './theme';
 import type { Transport } from './transport';
@@ -26,49 +28,59 @@ import type { Transport } from './transport';
 export const TITLE = `duckyPad Configurator v${__APP_VERSION__}`;
 
 export function App({ transport }: { transport: Transport }) {
-  const [client, setClient] = useState<CoreClient | null>(null);
+  const [core, setCore] = useState<{ client: CoreClient; text: TextSender } | null>(null);
   const [theme, setTheme] = useTheme(transport);
-  const [pendingEdits] = useState(() => new PendingEdits());
 
   useEffect(() => {
-    const next = new CoreClient(transport, pendingEdits.take);
-    setClient(next);
+    // The core's flush request takes the text the editors still hold (core-protocol.md, rule 6).
+    const next = new CoreClient(transport, () => text.pending.forFlush());
+    const text = new TextSender(next);
+    setCore({ client: next, text });
     void next.start();
-    return () => next.dispose();
-  }, [transport, pendingEdits]);
+    return () => {
+      text.dispose();
+      next.dispose();
+    };
+  }, [transport]);
 
   useEffect(() => {
     transport.setWindowTitle(TITLE).catch(() => {});
   }, [transport]);
 
-  return client ? <Frame client={client} pendingEdits={pendingEdits} theme={theme} onTheme={setTheme} /> : null;
+  return core ? <Frame client={core.client} text={core.text} theme={theme} onTheme={setTheme} /> : null;
 }
 
 interface FrameProps {
   client: CoreClient;
-  pendingEdits: PendingEdits;
+  text: TextSender;
   theme: ThemeChoice;
   onTheme: (choice: ThemeChoice) => void;
 }
 
 /** Layout B: top bar, the pad on a canvas, and a bottom bar with the status and Connect and Save. */
-function Frame({ client, pendingEdits, theme, onTheme }: FrameProps) {
+function Frame({ client, text, theme, onTheme }: FrameProps) {
   const view = useSyncExternalStore(client.subscribe, client.getView);
   const state = view.phase === 'ready' ? view.state : null;
   const busy = !!state?.operation;
   const [awaitingReply, setAwaitingReply] = useState(false);
+  const [commandCount, setCommandCount] = useState(0);
   const locked = busy || awaitingReply;
+  text.busy = busy;
+  const textIdle = useSyncExternalStore(text.pending.subscribe, text.pending.idle);
 
-  /** The text edits the page still holds go first, so each lands on the selection it was typed for. */
-  function sendHeldText(): void {
-    for (const edit of pendingEdits.take()) void client.command(edit);
+  // The editors' pending text goes first, so a command never acts on a selection the text was not typed for.
+  // The reply is the last command's, or null when the page was locked (MoreMenu reads it).
+  function send(command: Command | readonly Command[]): Promise<Reply | null> {
+    if (locked) return Promise.resolve(null);
+    return run(Array.isArray(command) ? command : [command]);
   }
 
-  function send(command: Command): Promise<Reply | null> {
-    if (locked) return Promise.resolve(null);
-    sendHeldText();
+  function run(commands: readonly Command[]): Promise<Reply | null> {
     setAwaitingReply(true);
-    return client.command(command).finally(() => setAwaitingReply(false));
+    return text.run(commands).finally(() => {
+      setAwaitingReply(false);
+      setCommandCount((n) => n + 1);
+    });
   }
 
   const status = statusLine(view);
@@ -107,6 +119,7 @@ function Frame({ client, pendingEdits, theme, onTheme }: FrameProps) {
             <MoreMenu state={state} disabled={locked} blocked={busy || !!view.question} send={send}
               chooseFolder={(title) => client.choosePath('askdirectory', title)} latest={() => client.getView().state} />
           )}
+          {state && <HeaderEditor state={state} busy={busy} pending={awaitingReply} stale={!textIdle} onText={text.put} run={run} />}
           <label className="theme-pick">
             Theme
             <select value={theme} onChange={(e) => onTheme(e.target.value as ThemeChoice)}>
@@ -127,7 +140,11 @@ function Frame({ client, pendingEdits, theme, onTheme }: FrameProps) {
                   {state.key_editor && (
                     <KeySettings profileIndex={state.selected_profile} profile={state.profile} editor={state.key_editor}
                       limit={state.key_name_limit} disabled={busy || !state.editable} pending={awaitingReply}
-                      send={send} sendText={(edit) => client.command(edit, ['refused'])} pendingEdits={pendingEdits} />
+                      stale={!textIdle} send={send} onText={text.put} sendNow={() => { if (!busy) void text.run([]); }} />
+                  )}
+                  {state.key_editor?.exists && (
+                    <ScriptEditor state={state} keyEditor={state.key_editor} readOnly={busy || !state.editable}
+                      pending={awaitingReply} stale={!textIdle} generation={commandCount} onText={text.put} send={send} />
                   )}
                 </TabsPanel>
               ) : <p className="loaded">{state.profile_names.length ? 'Select a profile to view its keys.' : 'No profiles in this folder.'}</p>

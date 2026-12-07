@@ -1,11 +1,10 @@
 import { Button } from '@ui-sdk/react/button';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type {
-  KeyEditor, Reply, KeyNameLimitKind, ProfileView, RemoveKey, RenameKey, SetAllowAbort, SetDontRepeat, SetKeyColor,
+  KeyEditor, KeyNameLimitKind, ProfileView, RemoveKey, RenameKey, SetAllowAbort, SetDontRepeat, SetKeyColor,
   SetKeyCustomColor,
 } from './generated/core-protocol';
 import { cleanKeyName, KEY_NAME_HINT_LETTERS, KEY_NAME_MAX_CHARS } from './keyName';
-import type { PendingEdits } from './pendingEdits';
 import { ColorSetting, Toggle } from './ProfileSettings';
 
 export type KeySettingCommand = RemoveKey | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat;
@@ -17,9 +16,6 @@ export const KEY_NAME_HINTS: Record<KeyNameLimitKind, string> = {
   dp20: '7 Letters/1 Line',
 };
 
-/** A pause in typing this long sends the name (core-protocol.md: once per pause, not per key stroke). */
-export const NAME_PAUSE_MS = 500;
-
 interface KeySettingsProps {
   /** The profile row the key belongs to (`State.selected_profile`). */
   profileIndex: number;
@@ -30,15 +26,18 @@ interface KeySettingsProps {
   disabled: boolean;
   /** A command waits for its reply: the buttons and boxes wait too; the name box keeps taking text. */
   pending?: boolean;
+  /** Text the page has not handed to the core yet, or text on its way: the box keeps what the user typed. */
+  stale?: boolean;
   send: (command: KeySettingCommand) => void;
-  /** Sends a name; a `refused` reply (an operation started meanwhile) puts the text back on hold. */
-  sendText: (edit: RenameKey) => Promise<Reply>;
-  pendingEdits: PendingEdits;
+  /** The name changed: the page's text sender sends it after a pause in typing, or before the next command. */
+  onText: (edit: RenameKey) => void;
+  /** Send the pending text now (Enter on a 2020, the box losing focus). */
+  sendNow: () => void;
 }
 
 /** The key settings of the selected slot (feature checklist K1 to K9): name, colour and the two options. */
 export function KeySettings({
-  profileIndex, profile, editor, limit, disabled, pending = false, send, sendText, pendingEdits,
+  profileIndex, profile, editor, limit, disabled, pending = false, stale = false, send, onText, sendNow,
 }: KeySettingsProps) {
   const key = profile.keys.find((k) => k.slot === editor.slot) ?? null;
   const exists = editor.exists && key !== null;
@@ -48,7 +47,7 @@ export function KeySettings({
       <legend>{key?.number != null ? `Key ${key.number}` : 'Key'} settings</legend>
       <KeyNameBox key={`${profileIndex}:${editor.slot}`} profileIndex={profileIndex} slot={editor.slot}
         text={editor.name_text} limit={limit} exists={exists}
-        disabled={disabled} sendText={sendText} pendingEdits={pendingEdits} />
+        disabled={disabled} stale={stale} onText={onText} sendNow={sendNow} />
       {!exists && <p className="key-hint">Type a name to make a key here.</p>}
       <Button className="btn" focusableWhenDisabled disabled={off || pending} onClick={() => send({ name: 'remove_key' })}>
         Remove key
@@ -75,66 +74,32 @@ interface NameBoxProps {
   limit: KeyNameLimitKind | null;
   exists: boolean;
   disabled: boolean;
-  sendText: (edit: RenameKey) => Promise<Reply>;
-  pendingEdits: PendingEdits;
+  stale: boolean;
+  onText: (edit: RenameKey) => void;
+  sendNow: () => void;
 }
 
 /**
- * The key name box. It sends `rename_key` after a pause in typing, on Enter (one line) and when it
- * loses focus. Until then the text is a held edit: the page sends it before its next command and
- * with a flush. The box shows what the user typed; the core cleans it (printable ASCII, 7 per line).
+ * The key name box. Each change goes to the page's text sender (`editor/textSender.ts`), which
+ * sends `rename_key` after a pause in typing and before the next command, and hands it to the
+ * core's flush. Enter (one line) and losing focus send it at once. The box shows what the user
+ * typed; the core cleans it (printable ASCII, 7 per line).
  */
-function KeyNameBox({ profileIndex, slot, text, limit, exists, disabled, sendText, pendingEdits }: NameBoxProps) {
+function KeyNameBox({ profileIndex, slot, text, limit, exists, disabled, stale, onText, sendNow }: NameBoxProps) {
   const oneLine = limit === 'dp20';
   const [draft, setDraft] = useState(text);
   const id = useId();
-  const held = useRef<RenameKey | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const focused = useRef(false);
-  const disabledNow = useRef(disabled);
-  disabledNow.current = disabled;
 
-  const take = useCallback((): RenameKey | null => {
-    clearTimeout(timer.current);
-    timer.current = undefined;
-    const edit = held.current;
-    held.current = null;
-    return edit;
-  }, []);
-
-  useEffect(() => pendingEdits.register(take), [pendingEdits, take]);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  // Follow the core's text (another key command, a reload) unless the user is typing or holds an edit.
+  // Follow the core's text (another key command, a reload) unless the user is typing or text is on its way.
   useEffect(() => {
-    if (!held.current && !focused.current) setDraft(text);
-  }, [text]);
-
-  const sendHeld = useCallback(() => {
-    // While an operation runs the edit stays held: the core asks for it with its flush.
-    if (disabledNow.current) return;
-    const edit = take();
-    if (!edit) return;
-    void sendText(edit).then((reply) => {
-      // The core took an operation just before this text (the shell's close, say): hold it again
-      // for that operation's flush, or for the next pause once the operation ends. Newer text wins.
-      if (reply.error?.code === 'refused' && !held.current) held.current = edit;
-    });
-  }, [take, sendText]);
-
-  // An operation ended or editing came back: send what is still held.
-  // Only a change of `disabled` re-arms the pause; a parent render (a new `sendHeld`) must not.
-  useEffect(() => {
-    if (disabled || !held.current) return;
-    clearTimeout(timer.current);
-    timer.current = setTimeout(sendHeld, NAME_PAUSE_MS);
-  }, [disabled]);
+    if (!stale && !focused.current) setDraft(text);
+  }, [text, stale]);
 
   function change(value: string): void {
     const next = oneLine ? value.replace(/[\r\n]/g, '') : value;
     setDraft(next);
-    held.current = { name: 'rename_key', profile: profileIndex, slot, text: next };
-    clearTimeout(timer.current);
-    timer.current = setTimeout(sendHeld, NAME_PAUSE_MS);
+    onText({ name: 'rename_key', profile: profileIndex, slot, text: next });
   }
 
   const common = {
@@ -146,14 +111,14 @@ function KeyNameBox({ profileIndex, slot, text, limit, exists, disabled, sendTex
     autoComplete: 'off',
     'aria-describedby': `${id}-hint ${id}-fit`,
     onFocus: () => { focused.current = true; },
-    onBlur: () => { focused.current = false; sendHeld(); },
+    onBlur: () => { focused.current = false; sendNow(); },
   };
   return (
     <div className="key-name">
       <label htmlFor={`${id}-box`}>Key name</label>
       {oneLine ? (
         <input {...common} onChange={(e) => change(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') sendHeld(); }} />
+          onKeyDown={(e) => { if (e.key === 'Enter') sendNow(); }} />
       ) : (
         <textarea {...common} rows={2} onChange={(e) => change(e.target.value)} />
       )}

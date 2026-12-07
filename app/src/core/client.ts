@@ -55,7 +55,7 @@ const INITIAL: CoreView = {
   progress: null,
 };
 
-/** The text edits the page still holds when the core asks (`flush`): the page passes `PendingEdits.take`. */
+/** The text edits the page still holds when the core asks (`flush`): the editors' (`editor/pendingText.ts`). */
 export type PendingEdits = () => FlushEdit[];
 
 export class CoreClient {
