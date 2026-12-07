@@ -56,6 +56,11 @@ export function ScriptEditor({ state, keyEditor, readOnly, pending, stale, gener
               );
             })}
           </TabsList>
+          {/* S13: the language guide, opened by the core (`open_link`), as the More menu's links are. */}
+          <button type="button" className="btn link-btn" disabled={pending}
+            onClick={() => send([{ name: 'open_link', link: 'duckyscript_docs' }])}>
+            duckyScript Instructions
+          </button>
         </div>
         <TabsPanel value={tab} className="script-panel">
           {/* A new editor per profile, key and tab, and after each command: its own undo history (KY-27), the text the core shows. */}

@@ -23,7 +23,7 @@ async function openFolder() {
   return { fake, user };
 }
 
-/** The key grid's click comes with slice 4.4; until then the test sends the command itself. */
+/** Selects a key by sending the command the 4.4 grid's click sends. */
 async function selectKey(fake: FakeCore, slot: number) {
   await act(() => fake.send({ type: 'cmd', id: 1, command: { name: 'select_key', slot } }));
   return screen.findByRole('textbox', { name: 'On Press script' });
@@ -145,6 +145,16 @@ describe('script editor', () => {
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'OK' }));
     await waitFor(() => expect(textOf(screen.getByRole('textbox', { name: 'On Press script' }))).toBe('STRING swapped'));
     expect(box).not.toBeInTheDocument();
+  });
+
+  it('opens the duckyScript guide (S13) and the stdlib docs from the header editor (H8)', async () => {
+    const { fake, user } = await openFolder();
+    await selectKey(fake, 0);
+    await user.click(screen.getByRole('button', { name: 'duckyScript Instructions' }));
+    await waitFor(() => expect(commands(fake)).toContainEqual({ name: 'open_link', link: 'duckyscript_docs' }));
+    await user.click(screen.getByRole('button', { name: 'Edit headers' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'StdLib Docs' }));
+    await waitFor(() => expect(commands(fake)).toContainEqual({ name: 'open_link', link: 'stdlib_docs' }));
   });
 
   it('stays Unsaved after a profile setting is toggled back (fake core)', async () => {
