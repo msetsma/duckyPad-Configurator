@@ -9,6 +9,9 @@ import type {
 
 export type ScriptCommand = SelectKey | SelectTab | StoreScript | CheckScript | StoreHeader;
 
+/** A removed key's two scripts as the fake held them (undefined: the sample script), for its undo. */
+export type SavedScripts = Record<ScriptTab, string | undefined>;
+
 export interface ScriptHost {
   state(): State;
   profiles(): ProfileView[];
@@ -111,10 +114,25 @@ export class FakeScripts {
     }
   }
 
-  /** `remove_key` emptied `slot`: a key named there later starts without scripts. */
-  drop(profile: string, slot: number): void {
-    // An empty string, not a delete, so the sample script of the old label does not come back.
-    for (const tab of ['press', 'release'] as const) this.scripts.set(`${profile}:${slot}:${tab}`, '');
+  /** `remove_key` emptied `slot`: a key named there later starts without scripts. Returns them for the undo. */
+  take(profile: string, slot: number): SavedScripts {
+    const saved: SavedScripts = { press: undefined, release: undefined };
+    for (const tab of ['press', 'release'] as const) {
+      saved[tab] = this.scripts.get(`${profile}:${slot}:${tab}`);
+      // An empty string, not a delete, so the sample script of the old label does not come back.
+      this.scripts.set(`${profile}:${slot}:${tab}`, '');
+    }
+    return saved;
+  }
+
+  /** The undo of `remove_key`: the key's scripts come back as `take` returned them. */
+  put(profile: string, slot: number, saved: SavedScripts): void {
+    for (const tab of ['press', 'release'] as const) {
+      const key = `${profile}:${slot}:${tab}`;
+      const script = saved[tab];
+      if (script === undefined) this.scripts.delete(key);
+      else this.scripts.set(key, script);
+    }
   }
 
   /** `rename_profile`: the profile's scripts follow its new name, as the core's profile keeps them. */

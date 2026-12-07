@@ -33,3 +33,32 @@ test('select, drag to swap, carry with the keyboard and rotate on a Pro', async 
   await expect(page.getByRole('button', { name: /Rotate/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('list', { name: 'Keys', exact: true }).getByRole('button').first()).toHaveAccessibleName('Key 4, empty');
 });
+
+test('remove a key and bring it back with Ctrl+Z or Undo remove (K10)', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open folder' }).click();
+  const question = page.getByRole('alertdialog');
+  for (const text of ['made from', 'use this folder']) {
+    await expect(question).toContainText(text);
+    await question.getByRole('button', { name: 'Yes' }).click();
+  }
+
+  await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+  const remove = page.getByRole('button', { name: 'Remove key' });
+  await remove.click();
+  await expect(page.getByRole('button', { name: 'Key 1, empty' })).toBeVisible();
+  const undo = page.getByRole('button', { name: 'Undo remove' });
+  await expect(undo).toBeEnabled();
+
+  // The Remove key button keeps the focus; Ctrl+Z there undoes the removal.
+  await page.keyboard.press('Control+z');
+  await expect(page.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('textbox', { name: 'On Press script' })).toContainText('CONTROL c');
+  await expect(page.getByText('Unsaved')).toBeHidden();
+
+  await remove.click();
+  await expect(undo).toBeEnabled();
+  await undo.click();
+  await expect(page.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /^Undo/ })).toBeHidden();
+});

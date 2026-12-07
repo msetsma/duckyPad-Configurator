@@ -64,6 +64,12 @@ export class FakeKeySettings {
     return { ...profile, keys };
   }
 
+  /** The undo of `remove_key`: `key` back in its slot, drawn with the profile's current colour. */
+  restore(profile: ProfileView, key: KeyView): ProfileView {
+    const keys = [...profile.keys.filter((k) => k.slot !== key.slot), withFace(key, profile)].sort((a, b) => a.slot - b.slot);
+    return { ...profile, keys };
+  }
+
   /** The other key commands on the key in `slot`; an empty slot changes nothing. */
   edit(profile: ProfileView, slot: number, command: KeySettingCommand): ProfileView {
     const key = profile.keys.find((k) => k.slot === slot);

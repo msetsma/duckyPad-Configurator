@@ -1,8 +1,21 @@
 # Archive: decisions of the second parallel wave of 2026-12-07
 
+The owner was away and asked the agents to decide for themselves and record each decision with its reason. History, not current guidance; the live docs describe the result.
+
+Work items, each built in its own thread and branch, then merged into `feat/parallel-roadmap-work-items-1`: F2 slice 4.8 and the parts of 4.10 that do not need Save.
+
+## Orchestration
+
+| Decision | Why |
+|---|---|
+| Run slice 4.8 and part of 4.10 (window size memory, undo of Remove key) side by side | `docs/roadmap.md` lists slices 4.8 to 4.10 as next. The 4.10 parts chosen touch neither Save nor the 4.8 files, so the two threads could not collide. |
+| Leave out 4.9 (device Save) | The slice plan ships 4.9 only after 4.8 has passed its tests, and its first run needs a device test with a backed-up SD card. |
+| Leave out F12's pending model run, F14 and F6's macOS `sudo` run note | F12's run is a headless `claude -p` run the owner starts. F14 needs a firmware fork and owner answers. The macOS change cannot be tested on the Windows machine this wave ran on. |
+| One integration branch and one PR | As in the first wave of 2026-12-07; it avoids stacked PRs (owner rule). |
+| On merge, the 4.10 row no longer says D5 and B24 wait for Save | 4.8 shipped Save and Ctrl+S in the same branch. |
+
 ## Slice 4.8, local Save
 
-The owner was away; the agent decided and recorded each choice. History, not current guidance.
 
 | Decision | Why |
 |---|---|
@@ -23,3 +36,27 @@ The owner was away; the agent decided and recorded each choice. History, not cur
 | The fake asks "Delete profiles?" from the names the target held at the load or the last Save | It behaves like the real plan. Removing a profile in the page leads to the question with no test hook. |
 | The fake does not raise the 2020 dropped-keys question or the link refusal | Its sample profiles have no hidden keys and no links. The page shows these like any other warning or error, and Python tests cover their order. |
 | The UI control for the kept backup count (B23) is left open | It is a new setting with its own design, not part of showing Save's questions. The prune already runs in the core after every finished Save. |
+
+## Slice 4.10, window size and K10
+
+The owner was away; the implementation thread made these choices. Branch `feat/window-state-and-undo-remove-key`.
+
+| Decision | Why |
+|---|---|
+| Window size memory is our own Rust module (`app/src-tauri/src/window_state.rs`), not `tauri-plugin-window-state` 2.5.1 | Read from the plugin's 2.5.1 source: it stores physical px, so a window moved to a monitor at another scale comes back at the wrong size; it clamps neither size nor position and restores the position only when the saved rect still meets a monitor, which leaves a window partly off screen. WN-4 asks for logical px and a clamp. The module is about 390 lines plus 200 of tests, and needs no new crate and no capability entry |
+| Store the rect in logical px relative to the monitor's origin, with the monitor's name and physical origin, plus the maximised flag | Logical px keep the size on screen across a scale change. Relative to the monitor, the position survives a change of that monitor's scale or of the layout of the others. Name plus origin tells two monitors of the same model apart; the name alone is the fallback when the origin moved |
+| Clamp the outer frame, not the inner size, to the monitor's work area; on a lost monitor, centre on the primary monitor (else the first) | The inner size alone left the bottom of the frame about 37 px under the taskbar in the live test. Centring is the first-start behaviour, so a lost monitor looks like a fresh start |
+| The main window starts hidden (`"visible": false`) and centred (`"center": true`); `restore` places it, maximises it if saved so, then shows it | No visible jump from the default place to the saved one. A first start or an unreadable file keeps Tauri's own centring |
+| Write the file once, at `RunEvent::Exit`; keep the state in memory meanwhile | One write per run, no writes during a drag, nothing written on a crash (the last good file stays). The close guard already decides when the app exits |
+| A small state machine (`Tracker`) follows `Moved` and `Resized` and keeps the last normal rect | On Windows the move that maximises arrives while `is_maximized` is still false, so the maximised position would have replaced the normal one. The resize that follows takes that move back, the same idea as the plugin's previous-position field. A minimised window keeps the normal rect too |
+| The tracker is seeded from the placed window after a restore, not from the file | A clamped restore would otherwise write the unclamped rect back at exit |
+| A file with another format number, a non-finite value or a size out of range is ignored (first-start behaviour) | A broken or hand-edited file must never start the window off screen or fail the start |
+| Undo of a key swap moves from the page to the core, with Remove key in the same record (`undo_key_edit`, `State.key_undo`) | The page holds no profile data, so it cannot put a removed key and its scripts back. One record for both keeps one rule for Ctrl+Z and the Undo button. This replaces 4.4's page-side swap undo |
+| One step, no redo; a newer swap or Remove key replaces the record | Decision 8 and KY-17 ask for undo of the last key edit only. Tk had none, so one step already adds a safety net without a history model |
+| The record is dropped for good, after any editor command, once its profile object is no longer selected, a slot of it is no longer shown, or the slot no longer holds what the edit left (a key after a swap, nothing after a remove) | The core accepts only shown slots (B82). A page turn, another profile, naming the emptied slot or a load make the undo surprising or wrong. Other edits, a profile rename included, keep it, since they do not touch the slots |
+| Ctrl+Z (Cmd+Z) works on the whole profile panel except text boxes (inputs, CodeMirror); the Undo button sits in the grid hint, labelled "Undo swap" or "Undo remove" | After Remove key the focus is on the key panel's button, not the grid, so a grid-only handler would miss the common case. Text boxes keep their own undo (the name box, one CodeMirror history per key) |
+| While a command waits for its reply or an operation runs, Ctrl+Z is swallowed but sends nothing | The page locks input then; letting the key through would reach the browser's own undo |
+| `PROTOCOL` stays 3 | Only a new command and a new State field were added; an older page ignores the field and never sends the command |
+| The fake core knows the undo's profile by name | The fake builds a new profile object on every edit, so identity cannot work there; it follows a profile rename |
+| No other 4.10 row was done (A4 UI scale, A18 shortcuts, the page side of the close guard and the unsaved prompts D2 to D5, D17) | The brief made them optional. D5 and B24 need Save from slice 4.8, which runs in another thread, and the prompts touch `App.tsx` beside it |
+| Not tested by hand: a monitor unplugged between runs, a scale change between runs, macOS and Linux | A monitor unplug or DPI change cannot be done here; unit tests of `place` cover a lost monitor, another scale and a smaller work area. macOS and Linux wait for phase 5 |

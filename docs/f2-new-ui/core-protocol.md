@@ -90,6 +90,7 @@ Every editor command is an `edit`. It runs the Tk handler of the same widget (`p
 | `turn_page` | `direction`: `next`, `previous` | the expansion module's + and - (they wrap) | |
 | `rename_key` | `profile`, `slot`, `text` | the key name box: two lines of 7 characters; line 2 ignored on a 2020; an empty line 1 changes nothing | |
 | `remove_key` | | Remove Key | |
+| `undo_key_edit` | | (new) Ctrl+Z or the Undo button: undoes `State.key_undo`, the last `move_key` that moved a key or the last `remove_key` (K10). A swap goes back as the reverse drag; a removed key returns to its slot with its name, colour, options and scripts, and the slot is selected. One step, no redo; `invalid` when `key_undo` is null | |
 | `set_key_color` | `color` | the key swatch | |
 | `set_key_custom_color` | `enabled` | "Custom Key Color": on takes the last picked colour, off the profile's | |
 | `set_allow_abort`, `set_dont_repeat` | `value` | the two key boxes | |
@@ -112,6 +113,7 @@ Every editor command is an `edit`. It runs the Tk handler of the same widget (`p
 - `visible_slots`: the slots the grid shows for the model and the shown expansion module (`expansion_page`).
 - `key_name_limit`: `portrait`, `landscape` or `dp20`, the hint by model and layout (KY-4); null with no profile selected.
 - `key_editor`: the selected slot (null when none): the name box's text and the shown tab's script, as Tk shows them, and the last syntax `check` (`ok`, `text`, the `line` to mark); `exists` is False for an empty slot. Only the selected key's script is sent.
+- `key_undo`: what `undo_key_edit` would undo, or null: `kind` `swap` (the key moved to `slot`) or `remove` (the key removed from `slot`). The core holds the edit, and a removed key's scripts, which the UI never gets. It stays while its profile is selected, its slots are shown and `slot` still holds a key (swap) or is still empty (remove); after an edit that ends one of these it is gone for good, so another profile, a page turn, naming the emptied slot or a load ends it. A newer swap or remove replaces it; other edits keep it.
 - `user_header` and `header_check`: the header editor's text and its last check.
 - `app_update`: the app update label's text (`This app (<version>): Checking...`, then the result) and `update_available`; null when the core got no `--app-version`.
 - `stdlib_fetch`: "Fetch Latest" `running`, then its `result` (`SUCCESS`, `TOO_SOON`, `NETWORK_ERROR`, `OTHER_ERROR`); null before the first one. Tk then asks "Fetch result: <result>  See fetched file?"; the UI shows that itself (slice 4.7).

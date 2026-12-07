@@ -22,7 +22,7 @@ const PROFILE: ProfileView = {
 const STATE = {
   type: 'state', version: 1, operation: null, unsaved: false, target_unknown: false, root_path: '/p', device_model: 'pro', connection: 'local_dir',
   profile_names: ['Work'], editable: true, max_profiles: 63, selected_profile: 0, profile: PROFILE, expansion_page: 0,
-  visible_slots: PRO_SLOTS, key_name_limit: 'portrait', selected_key: null, tab: 'press', key_editor: null,
+  visible_slots: PRO_SLOTS, key_name_limit: 'portrait', selected_key: null, tab: 'press', key_editor: null, key_undo: null,
   user_header: '', header_check: null, app_update: null, stdlib_fetch: null,
 } satisfies State;
 
@@ -92,19 +92,15 @@ describe('keyboard (G16, G17, G18)', () => {
     expect(slot(/^Encoder 1 turn left/)).toHaveFocus();
   });
 
-  it('M carries a key, Enter drops it on another slot, Ctrl+Z swaps back', async () => {
+  it('M carries a key and Enter drops it on another slot', async () => {
     const user = userEvent.setup();
-    const { send, rerender } = setup();
+    const { send } = setup();
     slot('Key 1, Copy').focus();
     await user.keyboard('m');
     expect(screen.getByText(/^Moving Key 1/)).toBeInTheDocument();
     await user.keyboard('{ArrowDown}{Enter}');
     expect(send).toHaveBeenLastCalledWith({ name: 'move_key', source: 0, destination: 4 });
     expect(screen.queryByText(/^Moving/)).toBeNull();
-    const after = swapped(0, 4);
-    rerender(<ProfileGrid state={{ ...STATE, profile: after, selected_key: 4 }} profile={after} disabled={false} send={send} />);
-    await user.keyboard('{Control>}z{/Control}');
-    expect(send).toHaveBeenLastCalledWith({ name: 'move_key', source: 4, destination: 0 });
   });
 
   it('Esc puts the carried key down; M on an empty slot carries nothing', async () => {
@@ -144,7 +140,7 @@ describe('keyboard (G16, G17, G18)', () => {
     expect(send).toHaveBeenLastCalledWith({ name: 'select_key', slot: 1 });
   });
 
-  it('another profile in the same row ends the carry and the undo', async () => {
+  it('another profile in the same row ends the carry', async () => {
     const user = userEvent.setup();
     const { send, rerender } = setup();
     slot('Key 1, Copy').focus();
@@ -175,10 +171,10 @@ describe('drag to swap (G8, G19)', () => {
     expect(send).toHaveBeenCalledWith({ name: 'move_key', source: 0, destination: 5 });
     expect(source.closest('li')).not.toHaveClass('dragged');
     const after = swapped(0, 5);
-    rerender(<ProfileGrid state={{ ...STATE, profile: after, selected_key: 5 }} profile={after} disabled={false} send={send} />);
+    const undone = { ...STATE, profile: after, selected_key: 5, key_undo: { kind: 'swap', slot: 5 } } satisfies State;
+    rerender(<ProfileGrid state={undone} profile={after} disabled={false} send={send} />);
     fireEvent.click(screen.getByRole('button', { name: 'Undo swap' }));
-    expect(send).toHaveBeenLastCalledWith({ name: 'move_key', source: 5, destination: 0 });
-    expect(screen.queryByRole('button', { name: 'Undo swap' })).toBeNull();
+    expect(send).toHaveBeenLastCalledWith({ name: 'undo_key_edit' });
   });
 
   it('an encoder or channel target shows "move"', () => {
@@ -242,6 +238,30 @@ describe('drag to swap (G8, G19)', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     fireEvent.click(source);
     expect(send).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('undo (K10, KY-17)', () => {
+  it('offers the last key edit the core holds and sends undo_key_edit', async () => {
+    const user = userEvent.setup();
+    const { send } = setup({ key_undo: { kind: 'remove', slot: 2 } });
+    await user.click(screen.getByRole('button', { name: 'Undo remove' }));
+    expect(send).toHaveBeenLastCalledWith({ name: 'undo_key_edit' });
+  });
+
+  it('shows no Undo without an undoable edit, nor while a key is carried', async () => {
+    const user = userEvent.setup();
+    setup({ key_undo: { kind: 'swap', slot: 1 } });
+    slot('Key 1, Copy').focus();
+    await user.keyboard('m');
+    expect(screen.queryByRole('button', { name: 'Undo swap' })).toBeNull();
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Undo swap' })).toBeInTheDocument();
+  });
+
+  it('the Undo button is off while a command waits', () => {
+    setup({ key_undo: { kind: 'swap', slot: 1 } }, true);
+    expect(screen.getByRole('button', { name: 'Undo swap' })).toBeDisabled();
   });
 });
 

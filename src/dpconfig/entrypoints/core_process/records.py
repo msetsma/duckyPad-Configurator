@@ -43,6 +43,7 @@ __all__ = [
     'StoreHeader',
     'StoreScript',
     'TurnPage',
+    'UndoKeyEdit',
 ]
 
 
@@ -247,6 +248,18 @@ class RemoveKey(Record):
 
     kind: ClassVar[CommandKind] = CommandKind.EDIT
     name: Literal['remove_key'] = 'remove_key'
+
+
+class UndoKeyEdit(Record):
+    """Undo the last key swap or Remove key, shown as ``State.key_undo`` (Ctrl+Z, checklist K10, KY-17).
+
+    One step, no redo: a swap goes back as the reverse ``move_key``, a removed key returns to its
+    slot with its name, colour, options and scripts, and that slot is selected. ``invalid`` when
+    ``State.key_undo`` is None.
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['undo_key_edit'] = 'undo_key_edit'
 
 
 class SetKeyColor(Record):

@@ -18,6 +18,7 @@ import type { CoreStatus, ShellEvent, Transport, WindowTheme } from './types';
 import { profileNamePreview } from '../profileName';
 import { FakeProfileSettings } from './fake-profile-settings';
 import { runGridCommand } from './fake-key-grid';
+import { undoable, undoView, type FakeKeyEdit } from './fake-key-undo';
 import { FakeKeySettings } from './fake-key-settings';
 import type { KeySettingCommand } from '../KeySettings';
 import { fakeExport, fakeImport } from './fake-transfer';
@@ -62,6 +63,7 @@ const IDLE: Omit<State, 'version'> = {
   selected_key: null,
   tab: 'press',
   key_editor: null,
+  key_undo: null,
   user_header: '',
   header_check: null,
   app_update: null,
@@ -109,6 +111,8 @@ export class FakeCore implements Transport {
   readonly exported: string[] = [];
   private readonly waiters = new Map<number, Waiter>();
   private nextQuestion = 1;
+  /** The last key swap or Remove key, while it can be undone (`State.key_undo`). */
+  private keyUndo: FakeKeyEdit | null = null;
   private readonly settings = new FakeProfileSettings();
   private readonly keySettings = new FakeKeySettings(this.settings);
   private readonly scripts = new FakeScripts({
@@ -171,6 +175,7 @@ export class FakeCore implements Transport {
           this.savedProfiles = [...SAMPLE_PROFILES];
           this.noticeTaken = false;
           this.scripts.reset();
+          this.keyUndo = null;
           this.publish({
             target_unknown: false,
             root_path: path, device_model: pro ? 'pro' : 'dp20', connection: 'local_dir',
@@ -191,6 +196,7 @@ export class FakeCore implements Transport {
         if (!name || clash >= 0 || (!rename && this.profiles.length >= this.state.max_profiles)) return this.reply(msg.id);
         if (rename && index !== null && source) {
           this.scripts.renameProfile(source.name, name);
+          if (this.keyUndo?.profile === source.name) this.keyUndo = { ...this.keyUndo, profile: name };
           this.profiles[index] = { ...source, name };
           this.select(index);
         } else if (command.name === 'new_profile' || (command.name === 'duplicate_profile' && source)) {
@@ -274,7 +280,10 @@ export class FakeCore implements Transport {
         const before = this.profiles[index];
         const change = runGridCommand(command, before, this.state.visible_slots, this.state.device_model, this.state.selected_key);
         if (!change) return this.reply(msg.id, 'invalid', 'That slot is not shown.');
-        if (command.name === 'move_key' && change.profile !== before) this.scripts.swap(before.name, command.source, command.destination);
+        if (command.name === 'move_key' && change.profile !== before) {
+          this.scripts.swap(before.name, command.source, command.destination);
+          this.keyUndo = { kind: 'swap', profile: before.name, source: command.source, destination: command.destination };
+        }
         this.profiles[index] = change.profile;
         if (change.selected_key !== null) this.keySettings.select(change.profile, change.selected_key);
         // A swap shows the dragged key's new slot on the On Press tab, as `click_key` does.
@@ -289,6 +298,8 @@ export class FakeCore implements Transport {
         const error = await this.scripts.handle(command);
         return error ? this.reply(msg.id, ...error) : this.reply(msg.id);
       }
+      case 'undo_key_edit':
+        return this.undoKeyEdit(msg.id);
       case 'rename_key':
       case 'remove_key':
       case 'set_key_color':
@@ -383,7 +394,11 @@ export class FakeCore implements Transport {
   }
 
   publish(change: Partial<Omit<State, 'type' | 'version'>>): void {
-    this.state = { ...this.state, ...change, version: this.state.version + 1 };
+    const next = { ...this.state, ...change };
+    // A key edit that can no longer be undone is dropped for good, as the core's editor does.
+    const row = next.selected_profile;
+    this.keyUndo = undoable(this.keyUndo, row === null ? null : this.profiles[row] ?? null, next.visible_slots);
+    this.state = { ...next, key_undo: undoView(this.keyUndo), version: this.state.version + 1 };
     if (this.attached) this.emit(this.state);
   }
 
@@ -483,13 +498,43 @@ export class FakeCore implements Transport {
         return ['invalid', 'the text was typed for another profile, key or tab; send it before changing the selection'];
       profile = this.keySettings.rename(profile, command, model);
     } else {
-      if (command.name === 'remove_key') this.scripts.drop(profile.name, slot);
+      if (command.name === 'remove_key') {
+        const key = profile.keys.find((k) => k.slot === slot);
+        const scripts = this.scripts.take(profile.name, slot);
+        if (key) this.keyUndo = { kind: 'remove', profile: profile.name, slot, key, scripts };
+      }
       profile = this.keySettings.edit(profile, slot, command);
     }
     this.profiles[index] = profile;
     this.publish({ unsaved: this.unsaved() });
     this.scripts.refresh('none');
     return null;
+  }
+
+  /** `undo_key_edit`: the last swap back, or the removed key back in its slot, then that slot selected (K10). */
+  private undoKeyEdit(id: number): void {
+    const index = this.state.selected_profile;
+    const edit = undoable(this.keyUndo, index === null ? null : this.profiles[index], this.state.visible_slots);
+    if (!this.state.editable || index === null || !edit) return this.reply(id, 'invalid', 'nothing to undo');
+    this.keyUndo = null;
+    const before = this.profiles[index];
+    let profile: ProfileView;
+    let slot: number;
+    if (edit.kind === 'swap') {
+      const back = { name: 'move_key', source: edit.destination, destination: edit.source } as const;
+      profile = runGridCommand(back, before, this.state.visible_slots, this.state.device_model, this.state.selected_key)?.profile ?? before;
+      this.scripts.swap(before.name, edit.destination, edit.source);
+      slot = edit.source;
+    } else {
+      profile = this.keySettings.restore(before, edit.key);
+      this.scripts.put(before.name, edit.slot, edit.scripts);
+      slot = edit.slot;
+    }
+    this.profiles[index] = profile;
+    this.keySettings.select(profile, slot);
+    this.publish({ profile, selected_key: slot, tab: 'press', unsaved: this.unsaved() });
+    this.scripts.refresh('unforced');
+    this.reply(id);
   }
 
   private select(index: number | null, unsaved = this.unsaved()): void {

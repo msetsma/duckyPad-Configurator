@@ -18,6 +18,7 @@ import { ProfileActions } from './ProfileActions';
 import { SaveButton } from './SaveButton';
 import { useProfileReorder } from './profileReorder';
 import { KeySettings } from './KeySettings';
+import { onUndoKey } from './keyUndo';
 import { HeaderEditor } from './editor/HeaderEditor';
 import { ScriptEditor } from './editor/ScriptEditor';
 import { TextSender } from './editor/textSender';
@@ -134,7 +135,8 @@ function Frame({ client, text, theme, onTheme }: FrameProps) {
           <section className="canvas">
             {state && state.connection !== 'none' ? (
               state.profile && state.selected_profile !== null ? (
-                <TabsPanel key={state.selected_profile} value={String(state.selected_profile)} className="profile-panel">
+                <TabsPanel key={state.selected_profile} value={String(state.selected_profile)} className="profile-panel"
+                  onKeyDown={(event) => onUndoKey(event, state.key_undo, !locked && state.editable, send)}>
                   <ProfileGrid state={state} profile={state.profile} disabled={locked} send={send} />
                   <ProfileSettings profile={state.profile} model={state.device_model}
                     disabled={busy || !state.editable} pending={awaitingReply} send={send} />

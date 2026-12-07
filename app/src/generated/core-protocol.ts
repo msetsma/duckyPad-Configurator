@@ -6,7 +6,7 @@ export const PROTOCOL = 3;
 
 export type ClientMessage = Hello | CommandMessage | Answer | Flushed;
 
-export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FetchStdlib | OpenLink | OpenAppFolder | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
+export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FetchStdlib | OpenLink | OpenAppFolder | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | UndoKeyEdit | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
 
 export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress;
 
@@ -291,6 +291,17 @@ export interface RemoveKey {
   readonly name: 'remove_key';
 }
 
+/**
+ * Undo the last key swap or Remove key, shown as ``State.key_undo`` (Ctrl+Z, checklist K10, KY-17).
+ *
+ * One step, no redo: a swap goes back as the reverse ``move_key``, a removed key returns to its
+ * slot with its name, colour, options and scripts, and that slot is selected. ``invalid`` when
+ * ``State.key_undo`` is None.
+ */
+export interface UndoKeyEdit {
+  readonly name: 'undo_key_edit';
+}
+
 /** The selected key's colour (``pick_key_color``); it becomes the colour "Custom Key Color" uses. */
 export interface SetKeyColor {
   readonly name: 'set_key_color';
@@ -382,6 +393,7 @@ export interface HelloReply {
  * ``user_header`` is the user header as the header editor shows it; ``header_check`` the
  * result of the last ``store_header``. ``app_update`` is None when the core runs no update
  * check (no ``--app-version`` at start); ``stdlib_fetch`` is None before the first "Fetch Latest".
+ * ``key_undo`` is the key edit ``undo_key_edit`` undoes, None when there is none.
  */
 export interface State {
   readonly type: 'state';
@@ -403,6 +415,7 @@ export interface State {
   readonly selected_key: number | null;
   readonly tab: ScriptTab;
   readonly key_editor: KeyEditor | null;
+  readonly key_undo: KeyUndo | null;
   readonly user_header: string;
   readonly header_check: EditorCheck | null;
   readonly app_update: AppUpdate | null;
@@ -523,6 +536,18 @@ export interface KeyEditor {
 
 /** Which key-name hint to show: 5 letters on a Pro upright, 4 rotated, 7 and one line on a 2020 (KY-4). */
 export type KeyNameLimitKind = 'portrait' | 'landscape' | 'dp20';
+
+/**
+ * The key edit ``undo_key_edit`` would undo: the last key swap or Remove key of the shown profile.
+ *
+ * ``kind`` ``swap``: the key moved to ``slot`` goes back; ``remove``: the key removed from ``slot``
+ * comes back. Kept while its profile is selected, its slots are shown and ``slot`` still holds a
+ * key (swap) or is still empty (remove); once not, it is gone for good.
+ */
+export interface KeyUndo {
+  readonly kind: 'swap' | 'remove';
+  readonly slot: number;
+}
 
 /**
  * A slot of the selected profile that holds a key, without its scripts.

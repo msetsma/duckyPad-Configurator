@@ -1,0 +1,27 @@
+// Undo of the last key swap or Remove key (checklist K10, G18, edge cases KY-7 and KY-17). The core
+// holds the edit and its key (`State.key_undo`); the page only offers it and sends `undo_key_edit`.
+import type { KeyboardEvent } from 'react';
+import type { KeyUndo, UndoKeyEdit } from './generated/core-protocol';
+
+const UNDO: UndoKeyEdit = { name: 'undo_key_edit' };
+
+/** The Undo button's text. */
+export function undoLabel(undo: KeyUndo): string {
+  return undo.kind === 'swap' ? 'Undo swap' : 'Undo remove';
+}
+
+/** A text box keeps Ctrl+Z for its own text: the key name box and the CodeMirror script box. */
+function inTextBox(target: EventTarget): boolean {
+  return target instanceof Element && target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') !== null;
+}
+
+/**
+ * Ctrl+Z (Cmd+Z on macOS) anywhere in the profile panel but a text box undoes the core's last key
+ * edit. `enabled` is false while a command waits for its reply or an operation runs.
+ */
+export function onUndoKey(event: KeyboardEvent, undo: KeyUndo | null, enabled: boolean, send: (command: UndoKeyEdit) => void): void {
+  const ctrlZ = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'z';
+  if (!ctrlZ || !undo || event.defaultPrevented || inTextBox(event.target)) return;
+  event.preventDefault();
+  if (enabled) send(UNDO);
+}
