@@ -83,3 +83,16 @@ Work items, each built in its own thread and branch, then merged into `feat/para
 | `--to-folder` for local targets | It is the existing local-folder mode, and tests run the real file adapters end to end. |
 | Not in the frozen builds yet | It runs from source for now. |
 | F13 recorded as shipped | Its app work is complete; the device run is owed in `tech-debt.md` §2. |
+
+## Review fixes (PR #156)
+
+| Decision | Why |
+|---|---|
+| A push stops before any device step (exit 2) when the folder load left out a key file, a profile folder or a line; `--allow-skipped` goes on and keeps the left-out key's four files and folders on the pad | Before the fix, Save deleted such a key from the pad with no question and reported Done. Refusing by default shows the user that the pad would differ from the folder. |
+| Files the app never reads (`keymaps/`, `state_dpp.sps`, notes) do not stop a push | B4 already keeps the pad's copies; refusing them would block every normal folder. |
+| An empty `user_header.txt` clears the header; only a missing or unreadable one keeps the pad's | The docs promised this; emptying the file is how a user clears the header. |
+| A package's `__main__` is named with its package in the import allowlists | A bare `__main__` also allowed the MCP server and core process entries to reach app data. |
+| A remounted script box starts from the held text | Text typed while a reply was due was sent to the core but not shown. |
+| The fake core keeps scripts by profile name and carries them over rename, duplicate and remove | Every edit replaces the profile object, so object identity cannot be the key. |
+| Undo of Remove key becomes open checklist row K10 in slice 4.10 | It is in F2 scope (edge-cases decision 8, KY-7, KY-17) and had no row. |
+| "Fetch Latest" stays in the More menu only; the header panel gets "StdLib Docs" | The More menu shows the fetch result question. |
