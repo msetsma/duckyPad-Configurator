@@ -16,8 +16,8 @@ Each slice is one or more PRs, is usable on its own, and ticks rows of `feature-
 
 | Slice | Content | Status |
 |---|---|---|
-| 4.1 | App frame, theme (system, light, dark), start of the core, status line, error display, the "busy" overlay | in progress (`app/`, [app/README.md](../../app/README.md)) |
-| 4.2 | Open a local folder; profile list and key grid, read-only; Pro and 2020 views; the designed question dialogs with native file and folder pickers (they replace the plain `QuestionDialog` of `App.tsx`, which answers every question so none stays open) | todo |
+| 4.1 | App frame, theme (system, light, dark), start of the core, status line, error display, the busy overlay | implemented |
+| 4.2 | Open a local folder with the native picker, choose source and target models, and browse profiles and keys read-only in Pro or 2020 layout | implemented; [Windows test build](../../app/README.md#try-a-windows-test-build) |
 | 4.3 | Profile edits: new, duplicate, rename, delete, reorder, colours and the profile settings | todo |
 | 4.4 | Key grid edits: select, drag to swap, encoders, expansion channels, orientation | todo |
 | 4.5 | Key settings: name, colour, the per-key options | todo |

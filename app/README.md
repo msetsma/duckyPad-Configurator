@@ -33,7 +33,13 @@ pnpm e2e          # Playwright against the fake backend; first run: pnpm exec pl
 pnpm tauri build --no-bundle   # release build of the page and the shell, no installer
 ```
 
-A release build looks for the frozen core in its resources (`core/duckypad_core`, `.exe` on Windows). Nothing bundles it yet, so a release build starts and shows "The core could not start". The frozen core and the installers come with phase 6.
+A release build looks for the frozen core in its resources (`core/duckypad_core`, `.exe` on Windows). The Windows test installer includes that directory. Use `pnpm tauri dev` for a source run.
+
+### Try a Windows test build
+
+1. Sign in to GitHub and open the fork's [app workflow](https://github.com/msetsma/duckyPad-Configurator/actions/workflows/app.yml). Choose **Run workflow** and select the branch you want to test.
+2. Open the completed run and download **windows-test-installer** under **Artifacts**. Extract the zip and run the setup `.exe`. The installer is unsigned.
+3. Launch **duckyPad Configurator Test**. Choose **Open folder** and select the folder containing your `profile_…` directories. Choose the model that created the backup and the model you want to view. Select a profile to inspect its keys. A local folder is enough for this test.
 
 ## Layout
 

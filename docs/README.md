@@ -20,7 +20,7 @@ This folder documents how the duckyPad Configurator works (app version string `4
 | [tech-debt.md](tech-debt.md) | Open bugs, bugs fixed in code that still owe a device test, open structural remainders, next free bug ID |
 | [archive/](archive/) | History of finished work, not current guidance: [tech-debt-fixed.md](archive/tech-debt-fixed.md) (every fixed, closed or accepted bug, the finished refactor order, the old test-gap map) and the done plans of step 7 ([UI split](archive/step7-ui-split-plan.md)), step L ([layered layout](archive/step-l-layered-layout-plan.md)) and step 8 ([concurrency](archive/step8-concurrency-plan.md)). Read only when a task needs that history |
 | [../tests/README.md](../tests/README.md) | Test suites, golden files, regeneration rules, hardware and local-only tests |
-| [f2-new-ui/](f2-new-ui/README.md) | Feature F2 (new UI): Tauri v2 shell, React UI, the Python core as a bundled process. Owner decisions of 2026-12-03, phases 0 to 6, research summary. Phases 0 and 2 done; phases 1 and 5 can start (see [roadmap.md](roadmap.md) §1). |
+| [f2-new-ui/](f2-new-ui/README.md) | F2 new UI, the Tauri shell, React page and bundled Python core. See the [slice table](f2-new-ui/04-new-ui-slices.md) for progress and the [Windows test build](../app/README.md#try-a-windows-test-build) to try local folders. |
 
 ## System overview
 

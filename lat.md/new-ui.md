@@ -16,6 +16,16 @@ The page builds dialogs, lists, menus and form controls from ui-sdk components r
 
 [[app/src/styles.css]] imports ui-sdk's `layer.css` first and styles each part through its `data-slot` and state attributes with the app's own tokens. The core's questions show in an ui-sdk alert dialog ([[app/src/App.tsx#QuestionDialog]]) that Escape cannot close, because No goes on writing for some questions (D17); the error list stays usable over it. [[app/src/test-setup.ts]] stubs the popover and layout calls jsdom lacks.
 
+## Local folder browser
+
+Open folder reads a local profile tree through [[src/dpconfig/service_layer/connect_flow.py#open_folder]]. The source model determines file numbering. The target model determines the visible slots.
+
+The shell opens the native picker through [[app/src-tauri/src/lib.rs#pick_path]]. The page renders the selected profile from [[src/dpconfig/entrypoints/core_process/protocol.py#ProfileView]] and the core's visible slots in [[app/src/ProfileGrid.tsx#ProfileGrid]]. Selecting another profile requests a new snapshot.
+
+## Windows test installer
+
+A manual run of [[.github/workflows/app.yml]] builds an unsigned NSIS installer for Windows. [[app/build-windows-test.ps1]] freezes the Python core, and [[app/src-tauri/windows-test.conf.json]] includes it under the installed resources.
+
 ## Core protocol
 
 JSON objects, one per line each way, over the core's stdin and stdout. The records are Pydantic models; the client rules are in [[docs/f2-new-ui/core-protocol.md]].

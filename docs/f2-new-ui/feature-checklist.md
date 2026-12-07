@@ -47,21 +47,21 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | C11 | 2020: dump the SD card over HID into `hid_dump/`, with progress in the status line; recent backups serve as an MD5 cache | `connect_flow._load_dp20`, `dp20_dumpsd.dump_sd`, `scan_md5.get_md5_dict` | 4.9 | 2020 device |
 | C12 | 2020: "Empty HID response!" when the dump fails | `connect_flow._load_dp20` (`_EMPTY_HID_TEXT`) | 4.9 | 2020 device |
 | C13 | "Connect failed" error dialog for a device that does not answer, a gone drive or folder, an unreadable file (B11, B170) | `connect_flow.connect_button_click` (`_OS_ERROR_TEXT`) | 4.9 | both |
-| C14 | "Cannot load profiles" error dialog when the tree cannot load (B65, B171, B172). On a 2020 it adds that the path is a copy of the card (B173) | `connect_flow.select_root_folder` (`_MIRROR_HINT`) | 4.2 | both |
+| C14 | "Cannot load profiles" error dialog when the tree cannot load (B65, B171, B172). On a 2020 it adds that the path is a copy of the card (B173) | `connect_flow.select_root_folder` (`_MIRROR_HINT`) | 4.2 done | both |
 | C15 | A failed or cancelled Connect keeps the previous target, profiles and status (B6) | `connect_state.capture_connection`, `connect_flow._restore_connection`, `connect_flow._restore_model` | 4.9 | both |
-| C16 | Open a local folder: folder dialog; Cancel changes nothing | `connect_flow.select_root_folder` | 4.2 | local folder |
-| C17 | "Which duckyPad model was this backup made from?" Yes = Pro, No = 2020. It sets the layout used to read the folder | `connect_flow.select_root_folder` (`_MADE_FROM_TEXT`) | 4.2 | local folder |
-| C18 | "Which duckyPad are you planning to use this backup on?" when no device is known. It sets the target model and the view | `connect_flow._ask_target_model` | 4.2 | local folder |
-| C19 | The loaded path shows as "Selected: <path>" | `connect_flow.select_root_folder` | 4.2 | both |
-| C20 | After a load: the editing controls turn on and profile 1 is selected and shown | `tk_gui.enable_buttons`, `ui_key_grid.TkSession.enable_controls`, `connect_flow._show_first_profile` | 4.2 | both |
+| C16 | Open a local folder: folder dialog; Cancel changes nothing | `connect_flow.select_root_folder` | 4.2 done | local folder |
+| C17 | "Which duckyPad model was this backup made from?" Yes = Pro, No = 2020. It sets the layout used to read the folder | `connect_flow.select_root_folder` (`_MADE_FROM_TEXT`) | 4.2 done | local folder |
+| C18 | "Which duckyPad are you planning to use this backup on?" when no device is known. It sets the target model and the view | `connect_flow._ask_target_model` | 4.2 done | local folder |
+| C19 | The loaded path shows as "Selected: <path>" | `connect_flow.select_root_folder` | 4.2 done | both |
+| C20 | After a load: the editing controls turn on and profile 1 is selected and shown. Profile 1 is selected. Editing controls come with slices 4.3 to 4.6. | `tk_gui.enable_buttons`, `ui_key_grid.TkSession.enable_controls`, `connect_flow._show_first_profile` | 4.2 part | both |
 | C21 | Only one device is edited at a time; each Connect replaces the last one | `connect_flow.connect_button_click`, `session.Session` | 4.9 | both |
 
 ## 2. Profiles
 
 | # | Feature | Where the rule lives | Slice | Applies to |
 |---|---|---|---|---|
-| P1 | Profile list with all profile names; one profile is selected at a time | `ui_profiles.TkProfileListView`, `key_grid_flow.select_profile` | 4.2 | both |
-| P2 | Select a profile: the key grid shows it, the expansion page goes back to module 1, the key selection clears | `key_grid_flow.select_profile` | 4.2 | both |
+| P1 | Profile list with all profile names; one profile is selected at a time | `ui_profiles.TkProfileListView`, `key_grid_flow.select_profile` | 4.2 done | both |
+| P2 | Select a profile: the key grid shows it, the expansion page goes back to module 1, the key selection clears | `key_grid_flow.select_profile` | 4.2 done | both |
 | P3 | New: asks "New profile name?". The name is cleaned and cut to 15 bytes (B105), with dots and spaces at the end removed (B120) | `profile_list_flow.add_profile`, `profile_store.clean_input` | 4.3 | both |
 | P4 | Duplicate: asks "New name?" with the source name filled in; copies the profile and all its keys | `profile_list_flow.duplicate_selected` | 4.3 | both |
 | P5 | Rename: asks "New name?" with the current name filled in; the profile may change only the case of its own name | `profile_list_flow.rename_selected` | 4.3 | both |
@@ -75,15 +75,15 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | P13 | "Dim Unused Keys" checkbox | `profile_list_flow.set_dim_unused` | 4.3 | both |
 | P14 | "Increase RE Sensitivity": Upper and Lower checkboxes (encoder half-step), with a one-time notice "Only for SMOOTH encoders!" | `profile_list_flow.set_halfstep` (`_HALFSTEP_NOTICE`) | 4.3 | Pro (Tk also shows it for a 2020) |
 | P15 | Profile edits hide the script panel and clear the key selection (B67) | `key_grid_flow.refresh_profile` | 4.3 | both |
-| P16 | Up and Down arrow keys in the focused profile list move the selection and show that profile (Tk listbox default) | `ui_profiles._build_list` (`<<ListboxSelect>>`), `key_grid_flow.select_profile` | 4.2 | both |
+| P16 | Up and Down arrow keys in the focused profile list move the selection and show that profile (Tk listbox default) | `ui_profiles._build_list` (`<<ListboxSelect>>`), `key_grid_flow.select_profile` | 4.2 done | both |
 
 ## 3. Key grid, encoders and expansion channels
 
 | # | Feature | Where the rule lives | Slice | Applies to |
 |---|---|---|---|---|
-| G1 | Switch grid: 20 keys (4 x 5) on a Pro, 15 keys (3 x 5) on a 2020. Pro column 4 is not shown on a 2020 (B13) | `key_grid_flow.show_model`, `key_grid_flow._place_keys`, `key_slots.visible_slots`, `key_slots.SLOT_ORDER` | 4.2 | both |
-| G2 | Key face: name line 1 and line 2; key colour, or the profile colour; text black or white by brightness | `key_grid_flow.redraw_keys`, `ui_text.key_button_text`, `ui_text.adapt_color` | 4.2 | both |
-| G3 | Empty slot look: the profile colour when "Dim Unused Keys" is off, the plain button colour when on | `key_grid_flow.redraw_keys` | 4.2 | both |
+| G1 | Switch grid: 20 keys (4 x 5) on a Pro, 15 keys (3 x 5) on a 2020. Pro column 4 is not shown on a 2020 (B13) | `key_grid_flow.show_model`, `key_grid_flow._place_keys`, `key_slots.visible_slots`, `key_slots.SLOT_ORDER` | 4.2 done | both |
+| G2 | Key face: name line 1 and line 2; key colour, or the profile colour; text black or white by brightness | `key_grid_flow.redraw_keys`, `ui_text.key_button_text`, `ui_text.adapt_color` | 4.2 done | both |
+| G3 | Empty slot look: the profile colour when "Dim Unused Keys" is off, the plain button colour when on | `key_grid_flow.redraw_keys` | 4.2 done | both |
 | G4 | Select a key: the slot shows pressed; the name, the script (On Press tab) and the options load; the live check runs | `key_grid_flow.click_key`, `key_grid_flow._show_key` | 4.4 | both |
 | G5 | Select an empty slot: the script panel hides; the name box stays open, so typing a name creates a key (K1) | `key_grid_flow._show_empty_slot` | 4.4 | both |
 | G6 | Hint "<-- Select a key" while no key is selected | `ui_key_grid.build_key_hint` | 4.4 | both |
@@ -93,9 +93,9 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | G10 | Rotary encoders: 6 action slots, RE1 and RE2, each turn right, turn left, push. The label shows name line 1 only | `ui_layout.ROTARY_CAPTIONS`, `key_slots.SLOT_ORDER`, `key_grid_flow.redraw_keys` | 4.4 | Pro |
 | G11 | Expansion modules: 4 modules of 8 channels (CH1 to CH8), one module page at a time; "-" and "+" change the page; "Module N" shows the page | `key_grid_flow.show_page`, `key_grid_flow.next_page`, `key_grid_flow.previous_page`, `ui_layout.expansion_captions` | 4.4 | Pro |
 | G12 | Hidden expansion pages are not drop targets (B82) | `key_grid_flow._visible` | 4.4 | Pro |
-| G13 | 2020 stand-ins: "None on this duckyPad :(" and a "Check out duckyPad Pro" link in place of the encoders and the expansion modules. The new layout drops the empty parts; the link may move | `ui_key_grid.hide_encoders`, `ui_key_grid.hide_expansion`, `web_links.open_dpp_page` | 4.2 | 2020 |
-| G14 | An unknown model (nothing loaded yet) shows the Pro parts | `key_grid_flow.show_model` | 4.2 | both |
-| G15 | Reset of the grid and the selection before each load | `key_grid_flow.reset_ui` | 4.2 | both |
+| G13 | 2020 stand-ins: "None on this duckyPad :(" and a "Check out duckyPad Pro" link in place of the encoders and the expansion modules. The new layout drops the empty parts; the link may move. The 2020 view omits the Pro-only sections. The product link belongs with the other links in 4.7. | `ui_key_grid.hide_encoders`, `ui_key_grid.hide_expansion`, `web_links.open_dpp_page` | 4.2 part | 2020 |
+| G14 | An unknown model (nothing loaded yet) shows the Pro parts. The app shows its empty state until a folder is loaded. An unknown connected device is covered in 4.9. | `key_grid_flow.show_model` | 4.2 part | both |
+| G15 | Reset of the grid and the selection before each load | `key_grid_flow.reset_ui` | 4.2 done | both |
 | G16 | (new) Arrow keys move the selection through the key grid, with a visible focus (D10) | none yet | 4.4 | both |
 | G17 | (new) Enter opens the selected key (D10) | none yet | 4.4 | both |
 | G18 | (new) Move or swap keys without a mouse (D10) | none yet; same rule as G8 | 4.4 | both |
@@ -149,7 +149,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | H8 | "StdLib Docs" button opens the standard library README | `web_links.open_stdlib_doc_url` | 4.7 | both |
 | H9 | "Fetch Latest" button: forced download in the background; the button is off until the result; "Fetch result: <result> See fetched file?" opens the folder. Nothing is shown if the window is closed first | `ui_header_editor.stdlib_fetch_click`, `startup_checks.fetch_latest_stdlib` | 4.7 | both |
 | H10 | Stdlib at start: built-in fallback written if none is cached (B111); newest cached file used; background download at most every 12 h (B20) | `startup_checks.load_stdlib`, `ds_stdlib.ensure_dpds_stdlib`, `ds_stdlib.fetch_update` | 4.7 | both |
-| H11 | A missing or unreadable `user_header.txt` loads empty; an unreadable one is protected from the sync (B16) | `profile_store._load_user_header` | 4.2 | both |
+| H11 | A missing or unreadable `user_header.txt` loads empty; an unreadable one is protected from the sync (B16) | `profile_store._load_user_header` | 4.2 done | both |
 | H12 | Header editor window: titled "Edit Headers", resizable (the standard library panel stays visible when it shrinks), the text box has the focus on open | `ui_header_editor._make_window`, `ui_header_editor.open_header_editor` | 4.6 | both |
 
 ## 7. Save and backups
@@ -208,7 +208,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | A5 | Fixed window size today; (new) window size memory | `ui_app.build_app` | 4.10 | both |
 | A6 | Status line: "<---- Press to connect" at start, then load, progress and result texts | `ui_app.NOT_CONNECTED_STATUS`, `ui_ports.StatusLine`, `tk_gui.show_device_progress` | 4.1 part (start, connection and operation texts; load and progress texts need phase 3 PR 3) | both |
 | A7 | One operation at a time: during Connect, Save, Import or Export all input is locked and the window repaints (B11) | `operation.run_exclusive`, `ui_input_lock.input_locked`, `offload` | 4.1 done (overlay and inert frame from `state.operation`; the gate is the core's) | both |
-| A8 | Editing controls are off until a tree loads; Connect, Backups and the links are always on | `ui_key_grid.TkSession.enable_controls`, `ui_key_grid.TkSession.disable_controls`, `ui_key_grid.TkSession.disable_transfer`, `key_grid_flow.reset_ui`, `tk_gui.enable_buttons` | 4.2 | both |
+| A8 | Editing controls are off until a tree loads; Connect, Backups and the links are always on. Open folder is enabled once the core is ready. Backups and links come with 4.7, Connect with 4.9. | `ui_key_grid.TkSession.enable_controls`, `ui_key_grid.TkSession.disable_controls`, `ui_key_grid.TkSession.disable_transfer`, `key_grid_flow.reset_ui`, `tk_gui.enable_buttons` | 4.2 part | both |
 | A9 | Resource link "User Manual" | `web_links.open_duckypad_user_manual_url` | 4.7 | both |
 | A10 | Resource link "Profile Autoswitcher" | `web_links.open_profile_autoswitcher_url` | 4.7 | both |
 | A11 | Resource link "Discord Chatroom" | `web_links.open_discord_link` | 4.7 | both |
