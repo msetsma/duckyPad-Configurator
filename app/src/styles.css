@@ -131,3 +131,10 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .question p { margin: 0 0 12px; white-space: pre-wrap; }
 .question-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .question-backdrop { position: fixed; inset: 0; background: var(--lock); }
+
+/* Slice 4.7: the More menu, its app update dot and the export picker. */
+.more-trigger { position: relative; }
+.more-trigger .update-dot { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+.more-menu .menu-separator { height: 1px; margin: 4px 0; background: var(--border); }
+.more-menu .app-update.available { color: var(--warn); font-weight: 600; }
+.export-picker .export-rows { display: grid; gap: 6px; max-height: 50vh; overflow-y: auto; margin: 8px 0 12px; }

@@ -22,6 +22,12 @@ Open folder reads a local profile tree through [[src/dpconfig/service_layer/conn
 
 The shell opens the native picker through [[app/src-tauri/src/lib.rs#pick_path]]. The page renders the selected profile from [[src/dpconfig/entrypoints/core_process/protocol.py#ProfileView]] and the core's visible slots in [[app/src/ProfileGrid.tsx#ProfileGrid]]. Selecting another profile requests a new snapshot. [[app/src/ProfileActions.tsx#ProfileActions]] sends list edits to [[src/dpconfig/entrypoints/core_process/editor.py#Editor]]. [[app/src/ProfileSettings.tsx#ProfileSettings]] edits colours, dimming and encoder sensitivity. The page waits for each command's reply before enabling another profile edit. The core publishes the updated selection and settings before that reply.
 
+## More menu
+
+The top bar's More menu holds Import, Export, Backups, the stdlib fetch and docs, the resource links and the app update notice.
+
+[[app/src/MoreMenu.tsx#MoreMenu]] sends `open_link` and `open_app_folder`; [[src/dpconfig/entrypoints/core_process/operations.py#Operations#open_link]] and [[src/dpconfig/entrypoints/core_process/operations.py#Operations#open_app_folder]] open the page or folder from the core, so the Linux root notice stays one core rule and the shell needs no opener. Export picks its profiles and folder in the page; a cancelled folder keeps the picker open. After an Import the page selects the new last profile. The "See fetched file?" question follows only a fetch this page started.
+
 ## Windows test installer
 
 A manual run of [[.github/workflows/app.yml]] builds an unsigned NSIS installer for Windows. [[app/build-windows-test.ps1]] freezes the Python core, and [[app/src-tauri/windows-test.conf.json]] includes it under the installed resources.

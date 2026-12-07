@@ -19,6 +19,8 @@ __all__ = [
     'MoveKey',
     'MoveProfile',
     'NewProfile',
+    'OpenAppFolder',
+    'OpenLink',
     'Record',
     'RemoveKey',
     'RemoveProfile',
@@ -322,3 +324,36 @@ class FetchStdlib(Record):
 
     kind: ClassVar[CommandKind] = CommandKind.EDIT
     name: Literal['fetch_stdlib'] = 'fetch_stdlib'
+
+
+class OpenLink(Record):
+    """Open one of the app's web pages in the browser (``web_links``): a resource link, a doc, the release list.
+
+    On Linux as root no browser starts: the URL goes to the console and a ``showinfo`` says so (B70).
+    It needs nothing loaded.
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['open_link'] = 'open_link'
+    link: Literal[
+        'user_manual',
+        'autoswitcher',
+        'discord',
+        'troubleshooting',
+        'store',
+        'duckypad_pro',
+        'duckyscript_docs',
+        'stdlib_docs',
+        'releases',
+    ]
+
+
+class OpenAppFolder(Record):
+    """Show an app-data folder in the OS file browser: ``backups`` (Tk's Backups button) or the ``stdlib`` cache.
+
+    ``backups`` first shows Tk's ``showinfo`` ("All your backups are here!"). It needs nothing loaded.
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['open_app_folder'] = 'open_app_folder'
+    folder: Literal['backups', 'stdlib']

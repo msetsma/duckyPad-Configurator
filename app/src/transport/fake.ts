@@ -15,6 +15,7 @@ import {
 import type { CoreStatus, ShellEvent, Transport, WindowTheme } from './types';
 import { profileNamePreview } from '../profileName';
 import { FakeProfileSettings } from './fake-profile-settings';
+import { fakeExport, fakeImport } from './fake-transfer';
 
 export interface FakeOptions {
   /** The protocol the fake core speaks; another value than the app's makes it refuse the hello. */
@@ -79,6 +80,10 @@ export class FakeCore implements Transport {
   readonly emitted: CoreMessage[] = [];
   /** Every text edit the UI sent with `flushed`, for tests. */
   readonly flushed: FlushEdit[] = [];
+  /** Every link (`open_link`) and app-data folder (`open_app_folder`) the core was asked to open, for tests. */
+  readonly opened: string[] = [];
+  /** Every zip a fake Export wrote, for tests. */
+  readonly exported: string[] = [];
   private readonly waiters = new Map<number, Waiter>();
   private nextQuestion = 1;
   private readonly settings = new FakeProfileSettings();
@@ -210,12 +215,33 @@ export class FakeCore implements Transport {
         this.reply(msg.id);
         this.later(() => this.publish({ stdlib_fetch: { running: false, result: 'SUCCESS' } }));
         return;
+      case 'open_link':
+        this.opened.push(`link:${command.link}`);
+        return this.reply(msg.id);
+      case 'open_app_folder':
+        return void this.operation(msg.id, command.name, async () => {
+          if (command.folder === 'backups')
+            await this.ask({ kind: 'showinfo', title: 'Backups', message: 'All your backups are here!\n\nCopy back to SD card to restore' });
+          this.opened.push(`folder:${command.folder}`);
+        }, false);
       case 'import_profile':
       case 'export_profiles':
         // As every operation, the pending edits come first; with nothing loaded the core shows its error.
         return void this.operation(msg.id, command.name, async () => {
           if ((await this.requestFlush()) === undefined) return 'cancelled';
-          await this.ask({ kind: 'showerror', title: 'Error', message: 'Nothing to import into or export yet.' });
+          if (!this.state.editable)
+            return void await this.ask({ kind: 'showerror', title: 'Error', message: 'Nothing to import into or export yet.' });
+          const names = this.state.profile_names;
+          if (command.name === 'export_profiles') {
+            if (command.profiles.some((row) => !names[row])) return 'invalid';
+            this.exported.push(...(await fakeExport((q) => this.ask(q), names, command.profiles, command.folder ?? null) ?? []));
+            return;
+          }
+          const profile = await fakeImport((q) => this.ask(q), names, this.state.max_profiles);
+          if (profile) {
+            this.profiles.push(profile);
+            this.select(this.state.selected_profile);
+          }
         });
     }
     this.reply(msg.id, 'bad_message', `unknown command ${JSON.stringify(command)}`);
@@ -334,10 +360,10 @@ export class FakeCore implements Transport {
   }
 
   /** Run `body` as an operation: the state shows it, then the state without it and the reply. */
-  private async operation(id: number, name: string, body: () => Promise<ErrorCode | null | void>): Promise<void> {
-    this.publish({ operation: name });
+  private async operation(id: number, name: string, body: () => Promise<ErrorCode | null | void>, exclusive = true): Promise<void> {
+    if (exclusive) this.publish({ operation: name });
     const code = await body();
-    this.publish({ operation: null });
+    if (exclusive) this.publish({ operation: null });
     this.reply(id, code ?? undefined, code ? 'the window stays open' : '');
   }
 

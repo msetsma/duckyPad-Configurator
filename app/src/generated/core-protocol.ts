@@ -6,7 +6,7 @@ export const PROTOCOL = 3;
 
 export type ClientMessage = Hello | CommandMessage | Answer | Flushed;
 
-export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FetchStdlib | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
+export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FetchStdlib | OpenLink | OpenAppFolder | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
 
 export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress;
 
@@ -127,6 +127,27 @@ export interface CloseRequest {
  */
 export interface FetchStdlib {
   readonly name: 'fetch_stdlib';
+}
+
+/**
+ * Open one of the app's web pages in the browser (``web_links``): a resource link, a doc, the release list.
+ *
+ * On Linux as root no browser starts: the URL goes to the console and a ``showinfo`` says so (B70).
+ * It needs nothing loaded.
+ */
+export interface OpenLink {
+  readonly name: 'open_link';
+  readonly link: 'user_manual' | 'autoswitcher' | 'discord' | 'troubleshooting' | 'store' | 'duckypad_pro' | 'duckyscript_docs' | 'stdlib_docs' | 'releases';
+}
+
+/**
+ * Show an app-data folder in the OS file browser: ``backups`` (Tk's Backups button) or the ``stdlib`` cache.
+ *
+ * ``backups`` first shows Tk's ``showinfo`` ("All your backups are here!"). It needs nothing loaded.
+ */
+export interface OpenAppFolder {
+  readonly name: 'open_app_folder';
+  readonly folder: 'backups' | 'stdlib';
 }
 
 /** Select profile ``index`` (0-based): expansion module 1, no key selected (``key_grid_flow.select_profile``). */

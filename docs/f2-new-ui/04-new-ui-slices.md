@@ -22,7 +22,7 @@ Each slice is one or more PRs, is usable on its own, and ticks rows of `feature-
 | 4.4 | Key grid edits: select, drag to swap, encoders, expansion channels, orientation | todo |
 | 4.5 | Key settings: name, colour, the per-key options | todo |
 | 4.6 | Script editor: on press and on release, the live compiler error line (no highlighting, D9); the user header editor | todo |
-| 4.7 | Import and export, backups folder, the stdlib fetch, update notice, links | todo |
+| 4.7 | Import and export, backups folder, the stdlib fetch, update notice, links | implemented: the top bar's More menu (`app/src/MoreMenu.tsx`). The core opens every link and folder (`open_link`, `open_app_folder`), so the shell has no opener. Import selects the imported profile (PR-19). Not tested yet on macOS and Linux, nor the Linux root notice on a real root session. |
 | 4.8 | Save to a local folder with every question and warning | todo |
 | 4.9 | Connect and Save with a device: device picker, firmware gate, Pro mass-storage mode, 2020 HID path | todo |
 | 4.10 | Close guard, unsaved-changes prompts, window size memory, remaining checklist rows. The shell's part of the close guard is done (phase 3 PR 5: `close_request`, refused during an operation, the unsaved question through the page, a native "close anyway?" dialog for a page silent for 10 s; Quit from the Dock on macOS is a known limit, `core-protocol.md`) | todo |
