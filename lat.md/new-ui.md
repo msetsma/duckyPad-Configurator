@@ -20,7 +20,7 @@ The page builds dialogs, lists, menus and form controls from ui-sdk components r
 
 Open folder reads a local profile tree through [[src/dpconfig/service_layer/connect_flow.py#open_folder]]. The source model determines file numbering. The target model determines the visible slots.
 
-The shell opens the native picker through [[app/src-tauri/src/lib.rs#pick_path]]. The page renders the selected profile from [[src/dpconfig/entrypoints/core_process/protocol.py#ProfileView]] and the core's visible slots in [[app/src/ProfileGrid.tsx#ProfileGrid]]. Selecting another profile requests a new snapshot.
+The shell opens the native picker through [[app/src-tauri/src/lib.rs#pick_path]]. The page renders the selected profile from [[src/dpconfig/entrypoints/core_process/protocol.py#ProfileView]] and the core's visible slots in [[app/src/ProfileGrid.tsx#ProfileGrid]]. Selecting another profile requests a new snapshot. [[app/src/ProfileActions.tsx#ProfileActions]] sends list edits to [[src/dpconfig/entrypoints/core_process/editor.py#Editor]]. [[app/src/ProfileSettings.tsx#ProfileSettings]] edits colours, dimming and encoder sensitivity. The next snapshot supplies the selected profile and the session's unsaved flag.
 
 ## Windows test installer
 

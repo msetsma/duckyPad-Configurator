@@ -11,6 +11,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { CoreClient, type UiError } from './core/client';
 import type { Question } from './generated/core-protocol';
 import { ProfileGrid } from './ProfileGrid';
+import { ProfileSettings } from './ProfileSettings';
+import { ProfileActions } from './ProfileActions';
 import { statusLine } from './status';
 import { useTheme, type ThemeChoice } from './theme';
 import type { Transport } from './transport';
@@ -72,6 +74,10 @@ function Frame({ client, theme, onTheme }: FrameProps) {
               <TabsTab key={index} className="profile-tab" value={String(index)}>{name}</TabsTab>
             ))}
           </TabsList>
+          {state?.editable && !busy && !view.question && (
+            <ProfileActions key={JSON.stringify([state.root_path, state.selected_profile, state.profile?.name])}
+              state={state} send={(command) => { void client.command(command); }} />
+          )}
           <label className="theme-pick">
             Theme
             <select value={theme} onChange={(e) => onTheme(e.target.value as ThemeChoice)}>
@@ -87,6 +93,8 @@ function Frame({ client, theme, onTheme }: FrameProps) {
               state.profile && state.selected_profile !== null ? (
                 <TabsPanel key={state.selected_profile} value={String(state.selected_profile)} className="profile-panel">
                   <ProfileGrid state={state} profile={state.profile} onPage={(direction) => void client.command({ name: 'turn_page', direction })} />
+                  <ProfileSettings profile={state.profile} model={state.device_model}
+                    disabled={busy || !state.editable} send={(command) => void client.command(command)} />
                 </TabsPanel>
               ) : <p className="loaded">{state.profile_names.length ? 'Select a profile to view its keys.' : 'No profiles in this folder.'}</p>
             ) : (

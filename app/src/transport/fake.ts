@@ -13,6 +13,8 @@ import {
   type State,
 } from '../generated/core-protocol';
 import type { CoreStatus, ShellEvent, Transport, WindowTheme } from './types';
+import { profileNamePreview } from '../profileName';
+import { FakeProfileSettings } from './fake-profile-settings';
 
 export interface FakeOptions {
   /** The protocol the fake core speaks; another value than the app's makes it refuse the hello. */
@@ -65,6 +67,7 @@ export class FakeCore implements Transport {
   private readonly delay: number;
   private readonly pickerPath: string | null;
   private state: State = { ...IDLE, version: 0 };
+  private profiles: ProfileView[] = [];
   private attached = false;
   private exitCode: number | null = null;
   private exited = false;
@@ -78,6 +81,7 @@ export class FakeCore implements Transport {
   readonly flushed: FlushEdit[] = [];
   private readonly waiters = new Map<number, Waiter>();
   private nextQuestion = 1;
+  private readonly settings = new FakeProfileSettings();
 
   constructor(options: FakeOptions = {}) {
     this.protocol = options.protocol ?? PROTOCOL;
@@ -113,30 +117,90 @@ export class FakeCore implements Transport {
       case 'open_folder':
         return void this.operation(msg.id, command.name, async () => {
           if ((await this.requestFlush()) === undefined) return 'cancelled';
+          if (this.state.unsaved && await this.ask({ kind: 'askyesno_warning', title: 'Unsaved changes',
+            message: 'Some changes are not saved. Connecting replaces them.\n\nConnect without saving?' }) !== true) return;
           const path = command.path ?? await this.ask({ kind: 'askdirectory', title: null, message: null });
           if (typeof path !== 'string' || !path) return;
           const source = await this.ask({ kind: 'askyesno', title: null, message: 'Was this folder made from a duckyPad Pro?' });
           if (typeof source !== 'boolean') return 'cancelled';
           const pro = await this.ask({ kind: 'askyesno', title: null, message: 'Will you use this folder with a duckyPad Pro?' });
           if (typeof pro !== 'boolean') return 'cancelled';
+          this.profiles = [...SAMPLE_PROFILES];
           this.publish({
             root_path: path, device_model: pro ? 'pro' : 'dp20', connection: 'local_dir',
-            profile_names: SAMPLE_PROFILES.map((profile) => profile.name), editable: true,
+            profile_names: this.profiles.map((profile) => profile.name), editable: true, max_profiles: pro ? 63 : 31, unsaved: false,
             selected_profile: 0, profile: SAMPLE_PROFILES[0], expansion_page: 0,
             visible_slots: pro ? IDLE.visible_slots : IDLE.visible_slots.filter((slot) => slot < 20 && slot % 4 !== 3),
           });
         });
+      case 'new_profile':
+      case 'duplicate_profile':
+      case 'rename_profile': {
+        const index = this.state.selected_profile;
+        const source = index === null ? null : this.profiles[index];
+        const rename = command.name === 'rename_profile';
+        const { name, clash } = profileNamePreview(command.new_name, this.state.profile_names, rename ? index : null);
+        if (!name || clash >= 0 || (!rename && this.profiles.length >= this.state.max_profiles)) return this.reply(msg.id);
+        if (rename && index !== null && source) {
+          this.profiles[index] = { ...source, name };
+          this.select(index);
+        } else if (command.name === 'new_profile' || (command.name === 'duplicate_profile' && source)) {
+          const row = index === null ? this.profiles.length : index + 1;
+          const profile = command.name === 'duplicate_profile' && source ? { ...source, name } : {
+            name, bg_color: '#5416b4', kd_color: null, dim_unused: true, landscape: false,
+            upper_halfstep: false, lower_halfstep: false, keys: [],
+          };
+          this.profiles.splice(row, 0, profile);
+          this.select(row);
+        }
+        return this.reply(msg.id);
+      }
+      case 'move_profile': {
+        const index = this.state.selected_profile;
+        if (index === null) return this.reply(msg.id);
+        const next = index + (command.direction === 'up' ? -1 : 1);
+        if (this.profiles[next]) {
+          [this.profiles[index], this.profiles[next]] = [this.profiles[next], this.profiles[index]];
+          this.select(next);
+        }
+        return this.reply(msg.id);
+      }
+      case 'remove_profile': {
+        const index = this.state.selected_profile;
+        if (index === null) return this.reply(msg.id);
+        const name = this.profiles[index].name;
+        return void this.operation(msg.id, command.name, async () => {
+          const yes = await this.ask({ kind: 'askyesno_warning', title: 'Remove profile', message: 'Remove profile "' + name + '" and all its keys?\n\nThis cannot be undone.' });
+          if (yes === true) {
+            this.profiles.splice(index, 1);
+            this.select(this.profiles[index] ? index : null);
+          }
+        });
+      }
       case 'select_profile': {
-        const profile = SAMPLE_PROFILES[command.index];
-        if (!profile) return this.reply(msg.id, 'invalid', 'Unknown profile');
-        this.publish({ selected_profile: command.index, profile, selected_key: null, expansion_page: 0,
-          visible_slots: this.state.device_model === 'dp20' ? this.state.visible_slots : IDLE.visible_slots });
+        if (!this.profiles[command.index]) return this.reply(msg.id, 'invalid', 'Unknown profile');
+        this.select(command.index, this.state.unsaved);
         return this.reply(msg.id);
       }
       case 'turn_page': {
         const page = (this.state.expansion_page + (command.direction === 'next' ? 1 : 3)) % 4;
         const channels = Array.from({ length: 8 }, (_, i) => 36 + page * 8 + i);
         this.publish({ expansion_page: page, visible_slots: [...this.state.visible_slots.filter((n) => n < 36), ...channels] });
+        return this.reply(msg.id);
+      }
+      case 'set_profile_color':
+      case 'set_keydown_color':
+      case 'set_keydown_color_enabled':
+      case 'set_dim_unused':
+      case 'set_halfstep': {
+        const index = this.state.selected_profile;
+        if (index === null) return this.reply(msg.id, 'invalid', 'Select a profile first.');
+        const profile = await this.settings.edit(this.profiles[index], command, () => this.ask({
+          kind: 'showinfo', title: 'howdy!',
+          message: "This doubles the rotary encoder's sensitivity.\n\nOnly for SMOOTH encoders!\n\nLeave unchecked if unsure.",
+        }));
+        this.profiles[index] = profile;
+        this.publish({ profile, unsaved: this.profilesChanged() });
         return this.reply(msg.id);
       }
       case 'close_request':
@@ -242,6 +306,18 @@ export class FakeCore implements Transport {
   }
 
   // --- internals ---------------------------------------------------------------
+
+  private profilesChanged(): boolean {
+    return JSON.stringify(this.profiles) !== JSON.stringify(SAMPLE_PROFILES);
+  }
+
+  private select(index: number | null, unsaved = this.profilesChanged()): void {
+    this.publish({
+      profile_names: this.profiles.map((p) => p.name), selected_profile: index,
+      profile: index === null ? null : this.profiles[index], selected_key: null, expansion_page: 0,
+      visible_slots: this.state.device_model === 'dp20' ? this.state.visible_slots : IDLE.visible_slots, unsaved,
+    });
+  }
 
   /** As the core's `close_request`: flush, then with unsaved changes the close question; ok closes. */
   private close(id: number): Promise<void> {
