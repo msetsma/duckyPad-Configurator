@@ -42,6 +42,8 @@ export class FakeScripts {
   private readonly scripts = new Map<string, string>();
   private releaseShown = false;
   private check: EditorCheck | null = null;
+  /** The listing checked last: an unforced check of the same listing is skipped (`script_editor_flow.check_syntax`). */
+  private lastListing: string | null = null;
   /** Whether a script or the header changed since the load. */
   changed = false;
 
@@ -54,8 +56,7 @@ export class FakeScripts {
     switch (command.name) {
       case 'select_key':
         if (!state.visible_slots.includes(command.slot)) return ['invalid', 'slot not shown'];
-        this.check = null;
-        this.show({ selected_key: command.slot, tab: 'press' }, true);
+        this.show({ selected_key: command.slot, tab: 'press' }, 'unforced');
         return null;
       case 'select_tab':
         if (state.selected_key === null) return null; // S3: the tabs do nothing without a key
@@ -63,7 +64,7 @@ export class FakeScripts {
           this.releaseShown = true;
           await this.host.ask({ kind: 'showinfo', title: 'howdy!', message: RELEASE_NOTICE });
         }
-        this.show({ tab: command.tab }, false);
+        this.show({ tab: command.tab }, 'none');
         return null;
       case 'store_script':
         if (command.profile !== state.selected_profile || command.slot !== state.selected_key || command.tab !== state.tab)
@@ -71,7 +72,7 @@ export class FakeScripts {
         this.store(command);
         return null;
       case 'check_script':
-        this.show({}, true);
+        this.show({}, command.force ? 'forced' : 'unforced');
         return null;
       case 'store_header':
         this.changed ||= command.text !== state.user_header;
@@ -85,7 +86,7 @@ export class FakeScripts {
     if (edit.name === 'store_script' || edit.name === 'store_header') await this.handle(edit);
   }
 
-  /** Another profile is selected: no key, so no check. */
+  /** Another profile is selected: the check line clears, but the last listing checked stays (as the core's `refresh_profile`). */
   forget(): void {
     this.check = null;
   }
@@ -95,6 +96,7 @@ export class FakeScripts {
     this.scripts.clear();
     this.changed = false;
     this.check = null;
+    this.lastListing = null;
   }
 
   private store(command: StoreScript): void {
@@ -106,15 +108,15 @@ export class FakeScripts {
     const keys = profile.keys.map((k) => k.slot === command.slot && command.tab === 'release'
       ? { ...k, has_release_script: command.text.trim() !== '' } : k);
     this.host.setProfile(command.profile, { ...profile, keys });
-    this.show({ unsaved: true }, false);
+    this.show({ unsaved: true }, 'none');
   }
 
   private script(profile: string, key: KeyView, tab: ScriptTab): string {
     return this.scripts.get(`${profile}:${key.slot}:${tab}`) ?? (tab === 'press' ? SAMPLE_SCRIPTS[key.label] ?? '' : '');
   }
 
-  /** Publish the change with the selected key's editor; `recheck` runs the toy check of the shown script. */
-  private show(change: Partial<State>, recheck: boolean): void {
+  /** Publish the change with the selected key's editor, after the toy check of the shown script when asked. */
+  private show(change: Partial<State>, recheck: 'none' | 'unforced' | 'forced'): void {
     const state = { ...this.host.state(), ...change };
     const index = state.selected_profile;
     const profile = index === null ? null : this.host.profiles()[index];
@@ -122,7 +124,10 @@ export class FakeScripts {
     if (profile && state.selected_key !== null) {
       const key = profile.keys.find((k) => k.slot === state.selected_key);
       const script = key ? this.script(profile.name, key, state.tab) : '';
-      if (key && recheck) this.check = toyCheck(script);
+      if (key && (recheck === 'forced' || (recheck === 'unforced' && script !== this.lastListing))) {
+        this.lastListing = script;
+        this.check = toyCheck(script);
+      }
       editor = key
         ? { slot: key.slot, exists: true, name_text: key.label, script, check: this.check }
         : { slot: state.selected_key, exists: false, name_text: '', script: '', check: null };

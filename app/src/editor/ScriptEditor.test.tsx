@@ -133,6 +133,18 @@ describe('script editor', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull(); // shown once
   });
 
+  it('shows the core text again after a command, which may have replaced the selected key', async () => {
+    const { fake, user } = await openFolder();
+    const box = await selectKey(fake, 0);
+    await waitFor(() => expect(fake.emitted.at(-1)?.type).toBe('reply'));
+    const state = fake.emitted.filter((m) => m.type === 'state').at(-1)!;
+    // As a drag of another key onto the selected slot (4.4) would: same slot, new script.
+    act(() => fake.publish({ key_editor: { ...state.key_editor!, script: 'STRING swapped' } }));
+    await user.click(screen.getByRole('checkbox', { name: 'Dim unused keys' }));
+    await waitFor(() => expect(textOf(screen.getByRole('textbox', { name: 'On Press script' }))).toBe('STRING swapped'));
+    expect(box).not.toBeInTheDocument();
+  });
+
   it('is read-only while an operation runs', async () => {
     const { fake } = await openFolder();
     const box = await selectKey(fake, 0);

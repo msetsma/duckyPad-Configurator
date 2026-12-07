@@ -10,6 +10,7 @@ import {
 } from '@codemirror/view';
 import { Menu, MenuContent, MenuContextTrigger, MenuItem, MenuSeparator } from '@ui-sdk/react/menu';
 import { useEffect, useRef, useState } from 'react';
+import type { EditorCheck } from '../generated/core-protocol';
 
 const setErrorLine = StateEffect.define<number | null>();
 
@@ -49,8 +50,11 @@ export interface CodeEditorProps {
   label: string;
   /** The text when the editor mounts; later changes come from the user only. */
   initialText: string;
-  /** The line (from 1) the last check marks, or null. */
-  errorLine: number | null;
+  /**
+   * The core's last check. Each check (a new object with each state) marks its line again, so a
+   * mark that moved with edits above it goes back to the line the check names.
+   */
+  check: EditorCheck | null;
   readOnly: boolean;
   autoFocus?: boolean;
   onChange: (text: string) => void;
@@ -58,10 +62,11 @@ export interface CodeEditorProps {
   onEscape?: () => void;
 }
 
-export function CodeEditor({ label, initialText, errorLine: line, readOnly, autoFocus, onChange, onEscape }: CodeEditorProps) {
+export function CodeEditor({ label, initialText, check, readOnly, autoFocus, onChange, onEscape }: CodeEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<EditorView | null>(null);
   const editable = useRef(new Compartment());
+  const scrolledTo = useRef<number | null>(null);
   const handlers = useRef({ onChange, onEscape });
   handlers.current = { onChange, onEscape };
 
@@ -95,12 +100,14 @@ export function CodeEditor({ label, initialText, errorLine: line, readOnly, auto
 
   useEffect(() => {
     if (!view) return;
+    const line = check && !check.ok ? check.line : null;
     const effects: StateEffect<unknown>[] = [setErrorLine.of(line)];
-    // Scroll the marked line into view (WN-18, WN-22).
-    if (line !== null && line >= 1 && line <= view.state.doc.lines)
+    // Scroll a newly marked line into view (WN-18, WN-22); not again with every state.
+    if (line !== null && line !== scrolledTo.current && line >= 1 && line <= view.state.doc.lines)
       effects.push(EditorView.scrollIntoView(view.state.doc.line(line).from, { y: 'nearest' }));
+    scrolledTo.current = line;
     view.dispatch({ effects });
-  }, [view, line]);
+  }, [view, check]);
 
   return (
     <EditMenu view={view} disabled={readOnly}>

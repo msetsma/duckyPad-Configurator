@@ -85,6 +85,9 @@ it('closes during an operation and hands the text to the flush request', async (
   });
   expect(fake.flushed).toEqual([{ name: 'store_header', text: 'REM typed' }]);
   expect(commands(fake).filter((c) => c.name === 'check_script')).toEqual([]);
+  // The forced re-check of the script (H5) waits for the operation's end.
+  act(() => fake.endOperation());
+  await waitFor(() => expect(commands(fake).at(-1)).toEqual({ name: 'check_script', force: true }));
 });
 
 it('counts a header with only blank lines as not in use', () => {

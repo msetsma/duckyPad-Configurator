@@ -18,11 +18,13 @@ export interface ScriptEditorProps {
   pending: boolean;
   /** The text shown is newer than the check shown. */
   stale: boolean;
+  /** Grows after each command the page sent; another command may have replaced the key (a swap onto it). */
+  generation: number;
   onText: (edit: StoreScript) => void;
   send: (commands: readonly Command[]) => void;
 }
 
-export function ScriptEditor({ state, keyEditor, readOnly, pending, stale, onText, send }: ScriptEditorProps) {
+export function ScriptEditor({ state, keyEditor, readOnly, pending, stale, generation, onText, send }: ScriptEditorProps) {
   const panel = useRef<HTMLElement>(null);
   const profile = state.selected_profile;
   if (profile === null) return null;
@@ -50,9 +52,9 @@ export function ScriptEditor({ state, keyEditor, readOnly, pending, stale, onTex
           </TabsList>
         </div>
         <TabsPanel value={tab} className="script-panel">
-          {/* A new editor per profile, key and tab: its own undo history (KY-27), the text the core shows. */}
-          <CodeEditor key={`${state.root_path}\u0000${profile}:${slot}:${tab}`} label={`${TAB_LABELS[tab]} script`}
-            initialText={keyEditor.script} readOnly={readOnly} errorLine={failed ? check.line : null}
+          {/* A new editor per profile, key and tab, and after each command: its own undo history (KY-27), the text the core shows. */}
+          <CodeEditor key={`${state.root_path}\u0000${profile}:${slot}:${tab}:${generation}`} label={`${TAB_LABELS[tab]} script`}
+            initialText={keyEditor.script} readOnly={readOnly} check={check}
             onChange={(text) => onText({ name: 'store_script', profile, slot, tab, text })}
             onEscape={() => panel.current?.focus()} />
         </TabsPanel>

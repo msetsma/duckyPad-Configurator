@@ -2,7 +2,7 @@
 // checked on open, after each pause in typing and on close; closing re-checks the shown script.
 // The standard library panel's buttons (StdLib Docs, Fetch Latest) come with slice 4.7 as `children`.
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@ui-sdk/react/dialog';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Command, State, StoreHeader } from '../generated/core-protocol';
 import { CodeEditor } from './CodeEditor';
 
@@ -34,8 +34,18 @@ export function HeaderEditor({ state, busy, pending, stale, onText, run, childre
   const check = state.header_check;
   const failed = check !== null && !check.ok;
 
+  // An operation closes the editor; its flush request takes the text. The forced re-check of the
+  // script (H5) follows once the operation has ended, since an edit is refused while one runs.
+  const closedByBusy = useRef(false);
   useEffect(() => {
-    if (busy) setOpen(false);
+    if (busy) {
+      if (open) closedByBusy.current = true;
+      setOpen(false);
+    } else if (closedByBusy.current) {
+      closedByBusy.current = false;
+      run([{ name: 'check_script', force: true }]);
+    }
+    // Only a change of `busy` matters here.
   }, [busy]);
 
   function change(next: boolean): void {
@@ -61,7 +71,7 @@ export function HeaderEditor({ state, busy, pending, stale, onText, run, childre
         <DialogTitle>Edit Headers</DialogTitle>
         <p className="hint">{HEADER_HINT}</p>
         <CodeEditor key={opened} label="User header" initialText={state.user_header} readOnly={busy}
-          errorLine={failed ? check.line : null} onChange={(text) => onText({ name: 'store_header', text })} />
+          check={check} onChange={(text) => onText({ name: 'store_header', text })} />
         <p className="editor-check" role="status" aria-live="polite" data-ok={check?.ok ? '' : undefined}
           data-error={failed ? '' : undefined} data-stale={stale ? '' : undefined}>
           {check?.text ?? ' '}

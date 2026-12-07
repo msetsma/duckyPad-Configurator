@@ -60,6 +60,7 @@ function Frame({ client, text, theme, onTheme }: FrameProps) {
   const state = view.phase === 'ready' ? view.state : null;
   const busy = !!state?.operation;
   const [awaitingReply, setAwaitingReply] = useState(false);
+  const [commandCount, setCommandCount] = useState(0);
   const locked = busy || awaitingReply;
   text.busy = busy;
   const textIdle = useSyncExternalStore(text.pending.subscribe, text.pending.idle);
@@ -72,7 +73,10 @@ function Frame({ client, text, theme, onTheme }: FrameProps) {
 
   function run(commands: readonly Command[]): void {
     setAwaitingReply(true);
-    void text.run(commands).finally(() => setAwaitingReply(false));
+    void text.run(commands).finally(() => {
+      setAwaitingReply(false);
+      setCommandCount((n) => n + 1);
+    });
   }
 
   const status = statusLine(view);
@@ -124,7 +128,7 @@ function Frame({ client, text, theme, onTheme }: FrameProps) {
                     disabled={busy || !state.editable} pending={awaitingReply} send={send} />
                   {state.key_editor?.exists && (
                     <ScriptEditor state={state} keyEditor={state.key_editor} readOnly={busy || !state.editable}
-                      pending={awaitingReply} stale={!textIdle} onText={text.put} send={send} />
+                      pending={awaitingReply} stale={!textIdle} generation={commandCount} onText={text.put} send={send} />
                   )}
                 </TabsPanel>
               ) : <p className="loaded">{state.profile_names.length ? 'Select a profile to view its keys.' : 'No profiles in this folder.'}</p>
