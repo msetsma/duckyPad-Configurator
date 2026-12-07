@@ -13,11 +13,10 @@ Rules:
 ```mermaid
 flowchart LR
     subgraph NOW["Can start now, side by side"]
-        P4["F2 phase 4<br/>editing slices 4.3 to 4.7"]
+        SAVE["F2 slices 4.8 to 4.10<br/>local Save, device Save, parity"]
         P5["F2 phase 5 = F6<br/>no root on macOS and Linux,<br/>device checks (Linux deferred, D15)"]
         F12["F12 MCP server changes<br/>from the agent evals"]
     end
-    P4 --> SAVE["F2 slices 4.8 to 4.10<br/>local Save, device Save, parity"]
     SAVE --> P6["F2 phase 6<br/>new app release; Tk support ends (D12)"]
     P5 --> P6
     P6 --> F8["F8 offline save and Deploy<br/>(per-key unsaved marks)"]
@@ -32,8 +31,8 @@ flowchart LR
     F14["F14 profiles over HID, no reboot<br/>(firmware fork; owner decisions open)"] -.one firmware fork.- F3
 ```
 
-- **Now, in parallel:** the phase 4 UI and F12 can proceed independently. Phase 5 macOS hardware checks are done. The deferred Linux checks do not block the UI (D15).
-- **F2:** the new app can open local folders, browse keys and edit profiles in memory. Use the [Windows test installer](../app/README.md#try-a-windows-test-build) to try the browser. Slices 4.3 through 4.7 can now proceed in parallel. Local Save (4.8) comes before device Save (4.9), and 4.10 finishes the parity checklist. See the [slice table](f2-new-ui/04-new-ui-slices.md).
+- **Now, in parallel:** the remaining phase 4 slices and F12 can proceed independently. Phase 5 macOS hardware checks are done. The deferred Linux checks do not block the UI (D15).
+- **F2:** the new app can open local folders and edit them in memory: profiles, the key grid, key settings, scripts and the user header, plus import, export, the stdlib fetch and the links (slices 4.1 to 4.7). Use the [Windows test installer](../app/README.md#try-a-windows-test-build) to try it. Next is local Save (4.8), then device Save (4.9), and 4.10 finishes the parity checklist. See the [slice table](f2-new-ui/04-new-ui-slices.md).
 - **F14 waits on the owner:** F13 shipped (the `dp_ctl` tool, Save's profile switch and the headless `push` command, [hid-dev-loop.md](hid-dev-loop.md)). F14 needs a firmware fork, the owner's answers in its row, and a measured `push` round trip on a real Pro ([hid-dev-loop.md](hid-dev-loop.md) §4).
 - **F12 can go on now:** the harness, the runs and the first server changes are in ([mcp-evals.md](mcp-evals.md)); the open changes touch only the MCP server (F4, [mcp-server.md](mcp-server.md)), not F2 code. They feed the tool changes F11 ships.
 - **After F2:** F8, F7, F1, F9 and F11 each build on the new UI and can run side by side. F5 needs F8's local copy. F9 also needs F6 (no root; its Linux checks are deferred, D15). F3 needs firmware changes outside this repo and shares F9's open question of who holds the HID device.
