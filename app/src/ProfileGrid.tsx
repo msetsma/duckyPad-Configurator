@@ -1,12 +1,14 @@
+import { Button } from '@ui-sdk/react/button';
 import type { ProfileView, State, TurnPage } from './generated/core-protocol';
 
 interface GridProps {
   state: State;
   profile: ProfileView;
+  disabled: boolean;
   onPage: (direction: TurnPage['direction']) => void;
 }
 
-export function ProfileGrid({ state, profile, onPage }: GridProps) {
+export function ProfileGrid({ state, profile, disabled, onPage }: GridProps) {
   const mechanical = state.visible_slots.filter((slot) => slot < 20);
   const encoders = state.visible_slots.filter((slot) => slot >= 20 && slot < 26);
   const channels = state.visible_slots.filter((slot) => slot >= 36);
@@ -53,8 +55,8 @@ export function ProfileGrid({ state, profile, onPage }: GridProps) {
           <section>
             <div className="module-heading">
               <h3>Expansion module {state.expansion_page + 1}</h3>
-              <button className="btn" aria-label="Previous module" onClick={() => onPage('previous')}>‹</button>
-              <button className="btn" aria-label="Next module" onClick={() => onPage('next')}>›</button>
+              <Button className="btn" focusableWhenDisabled disabled={disabled} aria-label="Previous module" onClick={() => onPage('previous')}>‹</Button>
+              <Button className="btn" focusableWhenDisabled disabled={disabled} aria-label="Next module" onClick={() => onPage('next')}>›</Button>
             </div>
             <ol className="module-keys" aria-label="Expansion channels">
               {channels.map((slot, index) => face(slot, `CH ${index + 1}`))}

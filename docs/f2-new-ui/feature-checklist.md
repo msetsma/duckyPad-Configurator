@@ -62,18 +62,18 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 |---|---|---|---|---|
 | P1 | Profile list with all profile names; one profile is selected at a time | `ui_profiles.TkProfileListView`, `key_grid_flow.select_profile` | 4.2 done | both |
 | P2 | Select a profile: the key grid shows it, the expansion page goes back to module 1, the key selection clears | `key_grid_flow.select_profile` | 4.2 done | both |
-| P3 | New: asks "New profile name?". The name is cleaned and cut to 15 bytes (B105), with dots and spaces at the end removed (B120) | `profile_list_flow.add_profile`, `profile_store.clean_input` | 4.3 | both |
-| P4 | Duplicate: asks "New name?" with the source name filled in; copies the profile and all its keys | `profile_list_flow.duplicate_selected` | 4.3 | both |
-| P5 | Rename: asks "New name?" with the current name filled in; the profile may change only the case of its own name | `profile_list_flow.rename_selected` | 4.3 | both |
-| P6 | New, Duplicate, Rename silently refuse a name that clashes (case and trailing dots or spaces ignored, B12) | `profile_names.is_name_taken` | 4.3 | both |
-| P7 | New and Duplicate silently refuse at the profile limit: 63 on a Pro (B106), 31 on a 2020 (B103) | `profile_list_flow._is_full`, `profile_limit.max_profile_count` | 4.3 | both |
-| P8 | Remove (X): asks "Remove profile "<name>" and all its keys? This cannot be undone." No is the default (B40) | `profile_list_flow.remove_selected` | 4.3 | both |
-| P9 | Move up and move down (arrow buttons) | `profile_list_flow.shift_up`, `profile_list_flow.shift_down` | 4.3 | both |
-| P10 | Background colour swatch: click opens a colour picker titled "Background color for <name> profile" | `profile_list_flow.pick_bg_color` | 4.3 | both |
-| P11 | "Custom Key-down Color" checkbox. On sets the last picked colour, not the profile colour; off removes the key-down colour | `profile_list_flow.set_kd_color_enabled`, `app_state.INITIAL_LAST_RGB` | 4.3 | both |
-| P12 | Key-down colour swatch: click opens a picker titled "Activation color for <name> profile" | `profile_list_flow.pick_kd_color` | 4.3 | both |
-| P13 | "Dim Unused Keys" checkbox | `profile_list_flow.set_dim_unused` | 4.3 | both |
-| P14 | "Increase RE Sensitivity": Upper and Lower checkboxes (encoder half-step), with a one-time notice "Only for SMOOTH encoders!" | `profile_list_flow.set_halfstep` (`_HALFSTEP_NOTICE`) | 4.3 | Pro (Tk also shows it for a 2020) |
+| P3 | New: asks "New profile name?". The name is cleaned and cut to 15 bytes (B105), with dots and spaces at the end removed (B120) | `profile_list_flow.add_profile`, `profile_store.clean_input` | 4.3 implemented | both |
+| P4 | Duplicate: asks "New name?" with the source name filled in; copies the profile and all its keys | `profile_list_flow.duplicate_selected` | 4.3 implemented | both |
+| P5 | Rename: asks "New name?" with the current name filled in; the profile may change only the case of its own name | `profile_list_flow.rename_selected` | 4.3 implemented | both |
+| P6 | New, Duplicate, Rename refuse a name that clashes (case and trailing dots or spaces ignored, B12) | `profile_names.is_name_taken` | 4.3 implemented | both |
+| P7 | New and Duplicate are disabled at the profile limit: 63 on a Pro (B106), 31 on a 2020 (B103) | `profile_list_flow._is_full`, `profile_limit.max_profile_count` | 4.3 implemented | both |
+| P8 | Remove (X): asks "Remove profile "<name>" and all its keys? This cannot be undone." No is the default (B40) | `profile_list_flow.remove_selected` | 4.3 implemented | both |
+| P9 | Move up and move down (arrow buttons) | `profile_list_flow.shift_up`, `profile_list_flow.shift_down` | 4.3 implemented | both |
+| P10 | Background colour swatch: click opens a colour picker titled "Background color for <name> profile" | `profile_list_flow.pick_bg_color` | 4.3 implemented | both |
+| P11 | "Custom Key-down Color" checkbox. On sets the last picked colour, not the profile colour; off removes the key-down colour | `profile_list_flow.set_kd_color_enabled`, `app_state.INITIAL_LAST_RGB` | 4.3 implemented | both |
+| P12 | Key-down colour swatch: click opens a picker titled "Activation color for <name> profile" | `profile_list_flow.pick_kd_color` | 4.3 implemented | both |
+| P13 | "Dim Unused Keys" checkbox | `profile_list_flow.set_dim_unused` | 4.3 implemented | both |
+| P14 | "Increase RE Sensitivity": Upper and Lower checkboxes (encoder half-step), with a one-time notice "Only for SMOOTH encoders!" | `profile_list_flow.set_halfstep` (`_HALFSTEP_NOTICE`) | 4.3 implemented | Pro (Tk also shows it for a 2020) |
 | P15 | Profile edits hide the script panel and clear the key selection (B67) | `key_grid_flow.refresh_profile` | 4.3 | both |
 | P16 | Up and Down arrow keys in the focused profile list move the selection and show that profile (Tk listbox default) | `ui_profiles._build_list` (`<<ListboxSelect>>`), `key_grid_flow.select_profile` | 4.2 done | both |
 

@@ -36,7 +36,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .btn.primary { background: var(--accent); color: var(--accent-fg); border-color: transparent; font-weight: 600; }
 .btn.ghost { border-color: transparent; background: transparent; }
 /* Disabled: own colours, no opacity, so the label stays readable on every surface. */
-.btn:disabled, .btn.primary:disabled { color: var(--disabled-fg); background: var(--disabled-bg); border-color: var(--divider); cursor: not-allowed; font-weight: 400; }
+.btn:disabled, .btn.primary:disabled, .btn[aria-disabled="true"] { color: var(--disabled-fg); background: var(--disabled-bg); border-color: var(--divider); cursor: not-allowed; font-weight: 400; }
 
 /* Frame: the work area (top bar and stage, locked during an operation) over the bottom bar. */
 .app { display: grid; grid-template-rows: 1fr auto; height: 100%; }
@@ -48,6 +48,12 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .profiles { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; }
 .profile-tab { padding: 6px 10px; border-radius: 6px; border: 1px solid transparent; background: transparent; white-space: nowrap; }
 .profile-tab:hover { background: var(--surface-2); }
+.profile-menu { padding: 4px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 7px; box-shadow: var(--shadow); }
+.profile-menu [role="menuitem"] { padding: 6px 12px; border-radius: 4px; cursor: pointer; }
+.profile-menu [data-highlighted], .profile-menu [role="menuitem"]:focus-visible { background: var(--accent); color: var(--accent-fg); }
+.profile-menu [aria-disabled="true"] { color: var(--disabled-fg); cursor: default; }
+.profile-name { display: grid; gap: 6px; margin: 12px 0 16px; }
+.profile-name input { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
 .profile-tab[data-selected] { color: var(--accent); border-color: var(--accent); background: var(--surface); }
 .theme-pick { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
 .theme-pick select { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; color: var(--text); }
@@ -58,6 +64,22 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
   box-shadow: var(--shadow); text-align: center; display: grid; gap: 10px; width: 340px; }
 .empty-card p, .loaded { margin: 0; color: var(--muted); font-size: 13px; }
 .profile-panel { margin: auto; min-width: 0; }
+.profile-settings { margin: 18px 0 0; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center;
+  gap: 10px 16px; border: 1px solid var(--card-edge); border-radius: 8px; background: var(--surface); }
+.profile-settings legend { padding: 0 5px; font-weight: 600; }
+.setting-toggle { display: inline-flex; align-items: center; gap: 6px; }
+.setting-toggle [data-slot="checkbox"] { display: inline-grid; place-items: center; width: 18px; height: 18px;
+  padding: 0; border-radius: 4px; border: 1px solid var(--border); background: var(--surface); }
+.setting-toggle [data-slot="checkbox"][data-checked] { background: var(--accent); color: var(--accent-fg); }
+.profile-color-swatch { display: inline-block; width: 1em; height: 1em; vertical-align: -0.12em;
+  margin-right: 6px; border: 1px solid var(--border); border-radius: 3px; }
+.profile-color-picker { display: grid; gap: 12px; }
+.profile-color-picker [data-slot="color-picker-area"] { position: relative; height: 140px; border-radius: 5px;
+  background: var(--color-area-background); }
+.profile-color-picker [data-slot="color-picker-slider"] { position: relative; height: 16px; border-radius: 8px;
+  background: var(--color-slider-background); }
+.profile-color-picker [data-slot$="-thumb"] { width: 16px; height: 16px; border: 2px solid white;
+  box-shadow: 0 0 0 1px black; background: var(--color-picker-color); border-radius: 50%; translate: -50% -50%; }
 .profile-grid { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 24px; }
 .profile-grid h2 { margin: 0 0 10px; font-size: 18px; overflow-wrap: anywhere; }
 .profile-grid h3 { margin: 0; font-size: 14px; }
