@@ -152,3 +152,10 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .question p { margin: 0 0 12px; white-space: pre-wrap; }
 .question-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .question-backdrop { position: fixed; inset: 0; background: var(--lock); }
+.key-settings { margin: 12px 0 0; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center;
+  gap: 10px 16px; border: 1px solid var(--card-edge); border-radius: 8px; background: var(--surface); }
+.key-settings legend { padding: 0 5px; font-weight: 600; }
+.key-name { display: grid; grid-template-columns: auto auto; align-items: center; gap: 2px 8px; }
+.key-name-box { grid-row: span 2; width: 9ch; font: 14px/1.3 ui-monospace, monospace; resize: none; }
+.key-name-hint { grid-column: 1; color: var(--muted); font-size: 11px; }
+.key-hint { margin: 0; color: var(--muted); font-size: 13px; }

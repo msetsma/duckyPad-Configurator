@@ -15,6 +15,8 @@ import { ProfileGrid } from './ProfileGrid';
 import { ProfileSettings } from './ProfileSettings';
 import { ProfileActions } from './ProfileActions';
 import { useProfileReorder } from './profileReorder';
+import { KeySettings } from './KeySettings';
+import { PendingEdits } from './pendingEdits';
 import { statusLine } from './status';
 import { useTheme, type ThemeChoice } from './theme';
 import type { Transport } from './transport';
@@ -25,37 +27,45 @@ export const TITLE = `duckyPad Configurator v${__APP_VERSION__}`;
 export function App({ transport }: { transport: Transport }) {
   const [client, setClient] = useState<CoreClient | null>(null);
   const [theme, setTheme] = useTheme(transport);
+  const [pendingEdits] = useState(() => new PendingEdits());
 
   useEffect(() => {
-    const next = new CoreClient(transport);
+    const next = new CoreClient(transport, pendingEdits.take);
     setClient(next);
     void next.start();
     return () => next.dispose();
-  }, [transport]);
+  }, [transport, pendingEdits]);
 
   useEffect(() => {
     transport.setWindowTitle(TITLE).catch(() => {});
   }, [transport]);
 
-  return client ? <Frame client={client} theme={theme} onTheme={setTheme} /> : null;
+  return client ? <Frame client={client} pendingEdits={pendingEdits} theme={theme} onTheme={setTheme} /> : null;
 }
 
 interface FrameProps {
   client: CoreClient;
+  pendingEdits: PendingEdits;
   theme: ThemeChoice;
   onTheme: (choice: ThemeChoice) => void;
 }
 
 /** Layout B: top bar, the pad on a canvas, and a bottom bar with the status and Connect and Save. */
-function Frame({ client, theme, onTheme }: FrameProps) {
+function Frame({ client, pendingEdits, theme, onTheme }: FrameProps) {
   const view = useSyncExternalStore(client.subscribe, client.getView);
   const state = view.phase === 'ready' ? view.state : null;
   const busy = !!state?.operation;
   const [awaitingReply, setAwaitingReply] = useState(false);
   const locked = busy || awaitingReply;
 
+  /** The text edits the page still holds go first, so each lands on the selection it was typed for. */
+  function sendHeldText(): void {
+    for (const edit of pendingEdits.take()) void client.command(edit);
+  }
+
   function send(command: Command): void {
     if (locked) return;
+    sendHeldText();
     setAwaitingReply(true);
     void client.command(command).finally(() => setAwaitingReply(false));
   }
@@ -109,6 +119,11 @@ function Frame({ client, theme, onTheme }: FrameProps) {
                   <ProfileGrid state={state} profile={state.profile} disabled={locked} send={send} />
                   <ProfileSettings profile={state.profile} model={state.device_model}
                     disabled={busy || !state.editable} pending={awaitingReply} send={send} />
+                  {state.key_editor && (
+                    <KeySettings profileIndex={state.selected_profile} profile={state.profile} editor={state.key_editor}
+                      limit={state.key_name_limit} disabled={busy || !state.editable} pending={awaitingReply}
+                      send={send} sendText={(edit) => client.command(edit, ['refused'])} pendingEdits={pendingEdits} />
+                  )}
                 </TabsPanel>
               ) : <p className="loaded">{state.profile_names.length ? 'Select a profile to view its keys.' : 'No profiles in this folder.'}</p>
             ) : (

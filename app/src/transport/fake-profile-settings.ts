@@ -3,7 +3,8 @@ import type { ProfileSettingCommand } from '../ProfileSettings';
 
 /** Values shared across profiles by the Python editor. */
 export class FakeProfileSettings {
-  private lastColor = '#ee82ee';
+  /** The last picked colour, shared with the key settings (checklist K9). */
+  lastColor = '#ee82ee';
   private halfstepShown = false;
 
   async edit(profile: ProfileView, command: ProfileSettingCommand, askNotice: () => Promise<unknown>): Promise<ProfileView> {
