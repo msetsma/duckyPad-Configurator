@@ -106,15 +106,15 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 
 | # | Feature | Where the rule lives | Slice | Applies to |
 |---|---|---|---|---|
-| K1 | Key name box: 2 lines of 7 characters, printable ASCII; line 1 must not be empty. Typing a name into an empty slot creates the key | `key_config_flow.rename_key`, `ui_text.clean_key_name_2lines`, `dp_constants.KEY_NAME_MAX_CHAR_PER_LINE` | 4.5 | both |
-| K2 | Name limit hint: "5 Letters/2 Lines" (Pro portrait), "4 Letters/2 Lines" (Pro landscape), "7 Letters/1 Line" (2020). The enforced limit is 7 per line for both | `ui_key_config.KEY_NAME_LIMIT_PORTRAIT`, `KEY_NAME_LIMIT_LANDSCAPE`, `KEY_NAME_LIMIT_DP20` | 4.5 | both |
-| K3 | 2020: the name box takes line 1 only; the key keeps its own line 2 (B50) | `key_config_flow.rename_key` | 4.5 | 2020 |
-| K4 | "Remove Key": empties the slot, no question | `key_config_flow.remove_key` | 4.5 | both |
-| K5 | "Custom Key Color" checkbox. On sets the last picked colour; off goes back to the profile colour | `key_config_flow.set_custom_color`, `app_state.AppState.last_rgb` | 4.5 | both |
-| K6 | Key colour swatch: click opens a picker titled "Key color for <name>", starting at the key colour or the profile colour | `key_config_flow.pick_key_color` | 4.5 | both |
-| K7 | "Press Any Key to Abort" checkbox (`ab` line, `$_ALLOW_ABORT` at compile) | `key_config_flow.set_allow_abort`, `compile_service.make_final_script` | 4.5 | both |
-| K8 | "Disable Auto-Repeat" checkbox (`dr` line, `$_DONT_REPEAT` at compile) | `key_config_flow.set_dont_repeat`, `compile_service.make_final_script` | 4.5 | both |
-| K9 | The last picked colour is shared by every colour picker and checkbox | `app_state.AppState.last_rgb` | 4.5 | both |
+| K1 | Key name box: 2 lines of 7 characters, printable ASCII; line 1 must not be empty. Typing a name into an empty slot creates the key | `key_config_flow.rename_key`, `ui_text.clean_key_name_2lines`, `dp_constants.KEY_NAME_MAX_CHAR_PER_LINE` | 4.5 implemented | both |
+| K2 | Name limit hint: "5 Letters/2 Lines" (Pro portrait), "4 Letters/2 Lines" (Pro landscape), "7 Letters/1 Line" (2020). The enforced limit is 7 per line for both | `ui_key_config.KEY_NAME_LIMIT_PORTRAIT`, `KEY_NAME_LIMIT_LANDSCAPE`, `KEY_NAME_LIMIT_DP20` | 4.5 implemented | both |
+| K3 | 2020: the name box takes line 1 only; the key keeps its own line 2 (B50) | `key_config_flow.rename_key` | 4.5 implemented | 2020 |
+| K4 | "Remove Key": empties the slot, no question | `key_config_flow.remove_key` | 4.5 implemented | both |
+| K5 | "Custom Key Color" checkbox. On sets the last picked colour; off goes back to the profile colour | `key_config_flow.set_custom_color`, `app_state.AppState.last_rgb` | 4.5 implemented | both |
+| K6 | Key colour swatch: click opens a picker titled "Key color for <name>", starting at the key colour or the profile colour | `key_config_flow.pick_key_color` | 4.5 implemented | both |
+| K7 | "Press Any Key to Abort" checkbox (`ab` line, `$_ALLOW_ABORT` at compile) | `key_config_flow.set_allow_abort`, `compile_service.make_final_script` | 4.5 implemented | both |
+| K8 | "Disable Auto-Repeat" checkbox (`dr` line, `$_DONT_REPEAT` at compile) | `key_config_flow.set_dont_repeat`, `compile_service.make_final_script` | 4.5 implemented | both |
+| K9 | The last picked colour is shared by every colour picker and checkbox | `app_state.AppState.last_rgb` | 4.5 implemented | both |
 
 ## 5. Script editor
 

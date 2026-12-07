@@ -22,6 +22,12 @@ Open folder reads a local profile tree through [[src/dpconfig/service_layer/conn
 
 The shell opens the native picker through [[app/src-tauri/src/lib.rs#pick_path]]. The page renders the selected profile from [[src/dpconfig/entrypoints/core_process/protocol.py#ProfileView]] and the core's visible slots in [[app/src/ProfileGrid.tsx#ProfileGrid]]. Selecting another profile requests a new snapshot. [[app/src/ProfileActions.tsx#ProfileActions]] sends list edits to [[src/dpconfig/entrypoints/core_process/editor.py#Editor]]. [[app/src/ProfileSettings.tsx#ProfileSettings]] edits colours, dimming and encoder sensitivity. The page waits for each command's reply before enabling another profile edit. The core publishes the updated selection and settings before that reply.
 
+## Key settings
+
+[[app/src/KeySettings.tsx#KeySettings]] edits the selected slot from `State.key_editor`: the name box, Remove key, Custom key color, the key colour picker and the two key options.
+
+The name box sends `rename_key` after a pause in typing, on Enter on a 2020, and on blur. Until then the text is held in [[app/src/pendingEdits.ts#PendingEdits]]: the page sends held text before its next command and answers the core's flush with it, so a name never lands on another key. The hint follows `State.key_name_limit`; [[app/src/KeySettings.tsx#nameFit]] shows what the core will store. An empty slot shows only the name box, and typing a name makes the key.
+
 ## Windows test installer
 
 A manual run of [[.github/workflows/app.yml]] builds an unsigned NSIS installer for Windows. [[app/build-windows-test.ps1]] freezes the Python core, and [[app/src-tauri/windows-test.conf.json]] includes it under the installed resources.

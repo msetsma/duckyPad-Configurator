@@ -18,12 +18,12 @@ interface SettingsProps {
   send: (command: ProfileSettingCommand) => void;
 }
 
-function Toggle({ label, checked, readOnly, onChange }: {
-  label: string; checked: boolean; readOnly: boolean; onChange: (checked: boolean) => void;
+export function Toggle({ label, checked, readOnly, disabled, onChange }: {
+  label: string; checked: boolean; readOnly: boolean; disabled?: boolean; onChange: (checked: boolean) => void;
 }) {
   return (
     <label className="setting-toggle">
-      <Checkbox checked={checked} readOnly={readOnly} onCheckedChange={(next) => onChange(next === true)}>
+      <Checkbox checked={checked} readOnly={readOnly} disabled={disabled} onCheckedChange={(next) => onChange(next === true)}>
         <CheckboxIndicator aria-hidden="true">✓</CheckboxIndicator>
       </Checkbox>
       {label}
@@ -31,7 +31,7 @@ function Toggle({ label, checked, readOnly, onChange }: {
   );
 }
 
-function ColorSetting({ label, title, color, disabled, pending, onApply }: {
+export function ColorSetting({ label, title, color, disabled, pending, onApply }: {
   label: string; title: string; color: string; disabled: boolean; pending: boolean; onApply: (color: string) => void;
 }) {
   const [draft, setDraft] = useState(color);
