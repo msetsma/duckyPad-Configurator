@@ -179,6 +179,7 @@ export class FakeCore implements Transport {
         const { name, clash } = profileNamePreview(command.new_name, this.state.profile_names, rename ? index : null);
         if (!name || clash >= 0 || (!rename && this.profiles.length >= this.state.max_profiles)) return this.reply(msg.id);
         if (rename && index !== null && source) {
+          this.scripts.renameProfile(source.name, name);
           this.profiles[index] = { ...source, name };
           this.select(index);
         } else if (command.name === 'new_profile' || (command.name === 'duplicate_profile' && source)) {
@@ -187,6 +188,7 @@ export class FakeCore implements Transport {
             name, bg_color: '#5416b4', kd_color: null, dim_unused: true, landscape: false,
             upper_halfstep: false, lower_halfstep: false, keys: [],
           };
+          if (command.name === 'duplicate_profile' && source) this.scripts.copyProfile(source.name, name);
           this.profiles.splice(row, 0, profile);
           this.select(row);
         }
@@ -217,6 +219,7 @@ export class FakeCore implements Transport {
           const yes = await this.ask({ kind: 'askyesno_warning', title: 'Remove profile', message: 'Remove profile "' + name + '" and all its keys?\n\nThis cannot be undone.' });
           if (yes === true) {
             this.profiles.splice(index, 1);
+            this.scripts.forgetProfile(name);
             // The core selects the new last row after removing the last one (PR-7).
             this.select(this.profiles.length ? Math.min(index, this.profiles.length - 1) : null);
           }
@@ -250,7 +253,7 @@ export class FakeCore implements Transport {
         // selection (`key_grid_flow.refresh_profile`); a key-down colour while that box is off does nothing.
         const refresh = command.name !== 'set_halfstep' && (command.name !== 'set_keydown_color' || this.profiles[index].kd_color !== null);
         this.profiles[index] = profile;
-        this.publish({ profile, unsaved: this.profilesChanged(), ...(refresh ? { selected_key: null, key_editor: null } : {}) });
+        this.publish({ profile, unsaved: this.unsaved(), ...(refresh ? { selected_key: null, key_editor: null } : {}) });
         return this.reply(msg.id);
       }
       case 'move_key':
