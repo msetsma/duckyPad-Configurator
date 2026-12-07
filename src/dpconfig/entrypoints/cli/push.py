@@ -9,8 +9,14 @@ of the device's tree, the eject and the reboot, then the switch to ``--profile``
 
 The device then equals the folder, as after a Save in the app: profiles the duckyPad has
 and the folder lacks are deleted, after the question ``--yes`` answers. Two exceptions:
-the paths the load of the duckyPad skipped stay (B4), and a folder without a user header
-keeps the duckyPad's.
+the paths the load of the duckyPad skipped stay (B4), and a folder without a
+``user_header.txt`` keeps the duckyPad's (an empty one clears it).
+
+A folder whose own load left something out (a key file with no ``z`` line, an unreadable
+key, an unlisted profile folder, a line it could not read) is refused before Save, since
+Save would delete or drop the duckyPad's copy of it without a question. ``allow_skipped``
+pushes anyway; the left-out key files and folders then stay on the duckyPad untouched.
+Files the app never reads (``UNRECOGNIZED``) are only logged as not pushed.
 
 With ``to_folder`` the target is a local folder (an SD card in a card reader, a copy of
 one) instead of a duckyPad; Save then syncs to it as in the app's local-folder mode.
@@ -19,6 +25,7 @@ one) instead of a duckyPad; Save then syncs to it as in the app's local-folder m
 and tests run it over the record fakes. It never prints; the console logger does.
 """
 
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
@@ -26,11 +33,12 @@ from pathlib import Path
 
 from dpconfig.adapters import check_update, ds_stdlib
 from dpconfig.adapters.console_log import console
-from dpconfig.adapters.load_report import LoadReport
+from dpconfig.adapters.load_report import LoadReport, SkippedPath, SkipReason
 from dpconfig.adapters.profile_store import LoadedTree
 from dpconfig.adapters.shared import ext_lib_path
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
 from dpconfig.domain.domain_errors import DuckypadError, ProfileLoadError
+from dpconfig.domain.dp_constants import user_header_dot_txt
 from dpconfig.domain.duck_objs import dp_global_settings
 from dpconfig.entrypoints.cli.headless import ConsoleLabel, ConsoleStatus, HeadlessDialogs, HeadlessGrid
 from dpconfig.entrypoints.common import device_wiring
@@ -55,6 +63,9 @@ __all__ = ['DONE_STATUS', 'MODELS', 'PushAdapters', 'PushError', 'PushOutcome', 
 MODELS = {'pro': DP_MODEL_DUCKYPAD_PRO, '2020': DP_MODEL_OG_DUCKYPAD}
 DONE_STATUS = 'Done!'  # the status ``save_flow`` shows when a Save ended well
 _NO_COLORS = LabelColors(fg='', bg='')
+_MAX_LISTED = 12
+_KEY_FILE = re.compile(r'(?P<dir>.+/)key(?P<number>\d+)(?:-release)?\.(?:txt|dsb)')
+_KEY_SIBLINGS = ('key{n}.txt', 'key{n}.dsb', 'key{n}-release.txt', 'key{n}-release.dsb')
 
 
 class PushError(DuckypadError):
@@ -68,7 +79,8 @@ class PushRequest:
     ``model`` picks the duckyPad ('pro' or '2020'; with ``to_folder`` it is the target's model and
     required), ``serial`` picks it by serial number. ``folder_model`` is the layout the folder was
     saved in; None means the target's model. ``profile`` is the profile the duckyPad shows after the
-    reboot. ``yes`` answers Yes to every question that guards data.
+    reboot. ``yes`` answers Yes to every question that guards data. ``allow_skipped`` pushes a folder
+    whose load left something out (see the module docstring).
     """
 
     folder: str
@@ -78,6 +90,7 @@ class PushRequest:
     model: str | None = None
     folder_model: str | None = None
     to_folder: str | None = None
+    allow_skipped: bool = False
 
 
 @dataclass(frozen=True)
@@ -239,11 +252,61 @@ def _check_request(request: PushRequest, loaded: LoadedTree) -> None:
     _model_of(request.folder_model)
     if request.to_folder is not None:
         _target_folder_model(request)
+        if not Path(request.to_folder).is_dir():
+            raise PushError(f'not a folder: {request.to_folder}')
     if not loaded.profiles:
         raise PushError(f'{request.folder} has no profile to push')
     names = [str(profile.name) for profile in loaded.profiles]
     if request.profile is not None and request.profile not in names:
         raise PushError(f'no profile named {request.profile!r} in {request.folder}')
+
+
+def _blocking(report: LoadReport) -> list[str]:
+    """What the folder's load left out that the duckyPad may hold: Save would delete or drop it."""
+    paths = [
+        f'{item.path} ({item.reason.value})' for item in report.skipped if item.reason is not SkipReason.UNRECOGNIZED
+    ]
+    lines = [f'{line.file} line {line.line_number}: {line.text}' for line in report.lost_lines]
+    return paths + lines
+
+
+def _guard_left_out(request: PushRequest, report: LoadReport) -> None:
+    """Refuse a folder whose load left out keys, profiles or lines, unless ``allow_skipped``."""
+    blocking = _blocking(report)
+    if not blocking or request.allow_skipped:
+        return
+    listed = '; '.join(blocking[:_MAX_LISTED])
+    more = f' and {len(blocking) - _MAX_LISTED} more' if len(blocking) > _MAX_LISTED else ''
+    raise PushError(
+        f'{request.folder} has files or lines the app could not load: {listed}{more}. '
+        'Save would delete or drop the duckyPad copy of them. Fix the folder, or run again with --allow-skipped '
+        'to push without them (their files then stay on the duckyPad).'
+    )
+
+
+def _kept_paths(report: LoadReport) -> tuple[SkippedPath, ...]:
+    """The duckyPad paths to keep for what the folder's load skipped: a key file keeps all four files of its key."""
+    kept: list[SkippedPath] = []
+    for item in report.skipped:
+        if item.reason is SkipReason.UNRECOGNIZED:
+            continue
+        match = _KEY_FILE.fullmatch(item.path)
+        if match is None:
+            kept.append(item)
+            continue
+        kept += [SkippedPath(match['dir'] + name.format(n=match['number']), item.reason) for name in _KEY_SIBLINGS]
+    return tuple(kept)
+
+
+def _protect_left_out(session: Session, report: LoadReport) -> None:
+    """Add the folder's skipped keys and folders to the paths Save never deletes (``allow_skipped``)."""
+    extra = _kept_paths(report)
+    if not extra:
+        return
+    card = session.skipped_on_load.report
+    known = card.protected_paths
+    added = tuple(item for item in extra if item.path not in known)
+    session.skipped_on_load.loaded(replace(card, skipped=(*card.skipped, *added)))
 
 
 def _warn_left_out(folder: str, report: LoadReport) -> None:
@@ -268,10 +331,17 @@ def _connect(session: Session, ports: ConnectPorts, request: PushRequest) -> Non
     )
 
 
-def _use_folder(session: Session, loaded: LoadedTree) -> None:
-    """The folder becomes the model; the target's load report stays, so Save keeps what that load skipped (B4)."""
+def _use_folder(session: Session, folder: str, loaded: LoadedTree) -> None:
+    """The folder becomes the model; the target's load report stays, so Save keeps what that load skipped (B4).
+
+    The folder's header replaces the target's when ``user_header.txt`` is there and was read, also when it is
+    empty (that clears the header); a missing or unreadable one keeps the target's.
+    """
     session.profiles = loaded.profiles
-    if loaded.user_header:
+    header_read = (Path(folder) / user_header_dot_txt).is_file() and (
+        user_header_dot_txt not in loaded.report.protected_paths
+    )
+    if loaded.user_header or header_read:
         session.settings.user_header_line_list = loaded.user_header
 
 
@@ -284,7 +354,9 @@ def push(request: PushRequest, adapters: PushAdapters) -> PushOutcome:
     ui = _Ui(dialogs=HeadlessDialogs(yes=request.yes), status=ConsoleStatus(), grid=HeadlessGrid())
     ports = _connect_ports(session, ui, adapters, request)
     folder_is_pro = request.folder_model != '2020'
-    _check_request(request, _load_folder(ports, request.folder, is_dir_for_dp24=folder_is_pro))
+    first = _load_folder(ports, request.folder, is_dir_for_dp24=folder_is_pro)
+    _check_request(request, first)
+    _guard_left_out(request, first.report)
 
     _connect(session, ports, request)
     if not ui.grid.editable:
@@ -295,8 +367,11 @@ def push(request: PushRequest, adapters: PushAdapters) -> PushOutcome:
     if folder_model is None:
         folder_model = '2020' if session.device.device_type == DP_MODEL_OG_DUCKYPAD else 'pro'
     loaded = _load_folder(ports, request.folder, is_dir_for_dp24=folder_model == 'pro')
+    _guard_left_out(request, loaded.report)  # the layout may differ from the first guess (a 2020 target)
     _warn_left_out(request.folder, loaded.report)
-    _use_folder(session, loaded)
+    _use_folder(session, request.folder, loaded)
+    if request.allow_skipped:
+        _protect_left_out(session, loaded.report)
     adapters.load_stdlib(session)
     console.info('pushing %d profiles from %s to %s', len(session.profiles), request.folder, session.root_path)
     save_flow.save_click(session, _save_ports(ui, adapters, ports), profile_name=request.profile)

@@ -37,6 +37,11 @@ def _parser() -> argparse.ArgumentParser:
     )
     push_cmd.add_argument('--folder-model', choices=MODELS, help="the folder's layout (default: the target's model)")
     push_cmd.add_argument('--to-folder', help='push to this local folder (such as an SD card) instead of a duckyPad')
+    push_cmd.add_argument(
+        '--allow-skipped',
+        action='store_true',
+        help='push a folder whose load left keys, profiles or lines out; their files stay on the duckyPad',
+    )
     return parser
 
 
@@ -51,6 +56,7 @@ def parse_request(argv: Sequence[str]) -> PushRequest:
         model=args.model,
         folder_model=args.folder_model,
         to_folder=args.to_folder,
+        allow_skipped=args.allow_skipped,
     )
 
 

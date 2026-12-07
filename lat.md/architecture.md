@@ -49,7 +49,7 @@ The app without a window, for the new UI. It speaks JSON lines over stdio and ow
 
 `push` runs Connect and Save without a window, with a local profile folder as the model (F13). It must not import a UI library, the MCP server or the core process.
 
-[[src/dpconfig/entrypoints/cli/push.py#push]] calls the same Connect and Save flows with the headless ports of [[src/dpconfig/entrypoints/cli/headless.py#HeadlessDialogs]], which refuse every data-guarding question unless `--yes`, and the `device_wiring` adapters through [[src/dpconfig/entrypoints/cli/push.py#PushAdapters]]. The device then equals the folder, except what the target's load skipped (B4). F8's Deploy can call the same function. Details in [[docs/hid-dev-loop.md]] section 3.2.
+[[src/dpconfig/entrypoints/cli/push.py#push]] calls the same Connect and Save flows with the headless ports of [[src/dpconfig/entrypoints/cli/headless.py#HeadlessDialogs]], which refuse every data-guarding question unless `--yes`, and the `device_wiring` adapters through [[src/dpconfig/entrypoints/cli/push.py#PushAdapters]]. The device then equals the folder, except what the target's load skipped (B4). A folder whose own load left out keys, profile folders or lines is refused before any device step, since Save would delete the device's copy without a question; `--allow-skipped` pushes it and keeps those files on the device. F8's Deploy can call the same function. Details in [[docs/hid-dev-loop.md]] section 3.2.
 
 ### MCP server
 
