@@ -2,7 +2,7 @@
 
 Owner request 2026-12-05: control the duckyPad over HID from the app and from the command line, so that a profile change reaches the pad, and can be tried on it, with less waiting and clicking. This page holds the findings of the spike (branch `feat/hid-profile-switch-spike`) and the plan. The roadmap rows are F13 and F14 in [roadmap.md](roadmap.md).
 
-- **F13** (app only, today's firmware): the `dp_ctl` tool (done), Save's profile switch (in the service layer; the core process's Save passes the selected profile, so it reaches users through the new app's Save), and a headless `push` command (open).
+- **F13** (app only, today's firmware): the `dp_ctl` tool (done), Save's profile switch (in the service layer; the core process's Save passes the selected profile, so it reaches users through the new app's Save), and a headless `push` command (done; owes a run on a real pad).
 - **F14** (needs a firmware fork): write profile files over HID and reload them without a reboot.
 
 ## 1. What the firmware can and cannot do
@@ -38,6 +38,7 @@ uv run python tools/hw/dp_ctl.py [--model pro|2020] reboot [--msc]
 
 - Free to run: `info`, `goto`, `next`, `prev`, `sleep`, `wake`, `led`. They change only what the pad shows. `goto`, `next` and `prev` also store the profile as `last_profile` on the card (§1), which is harmless. Put the pad back on the profile it was on when you finish.
 - Run only when the task needs it: `reboot`. `reboot --msc` mounts the SD card as a drive, and the pad stays in MSC mode until you press its +/- buttons or send another reboot. Never write to that drive unless the task is a Save.
+- `push` (§3.2) writes the pad: run it only when the task is to deploy, never on the owner's pad without being asked, and never with `--yes` unless the task says the device may lose profiles. Try it with `--to-folder` on a copy first.
 - Use `--model` when both pads are plugged in. The owner's desk usually has a Pro (fw 3.3.5) and a 2020 (fw 0.19.8, outside the app's firmware window).
 
 Results on the owner's Pro, fw 3.3.5, macOS, normal user (2026-12-05): `info`, `next`, `prev` and `goto 1` worked, and the profile number in the info reply followed each change. `goto` with an unknown name gives status 5. `led` answered OK; nobody looked at the LED. Not tried: `goto` with a real name, `sleep`, `wake`, `reboot`.
@@ -55,18 +56,25 @@ After the reboot, Save can send opcode 23 with a profile name, so the pad shows 
 - On a device: the adapter answered status 5 for an unknown name on the owner's Pro through the non-exclusive open. Still owed, through the new app's Save: a full Save on a real Pro and a real 2020 that ends on the selected profile, a renamed profile and a non-ASCII name that work, and a pad that never comes back still ending in "Done!".
 - The adapter opens the pad through `hid_open.open_path` like every other HID open, so on macOS it works as a normal user with the Input Monitoring permission.
 
-### 3.2 A headless `push` command (open)
+### 3.2 A headless `push` command (done; owes a run on a real pad)
 
-`push <folder> [--profile <name>]` runs today's Save path without the window: load the tree, compile, write the backup, reboot into MSC (Pro), sync, eject, reboot, switch to the profile. It speeds up nothing on the device, but it removes the clicking, and it closes the agent loop: an agent writes a local profile folder with the MCP server (which never writes a device, by owner decision), and `push` deploys it.
+`push` runs today's Connect and Save without the window, with a local profile folder as the model: load the folder, scan, pick the pad, check its firmware, reboot a Pro into MSC (or dump a 2020's card), compile, write the backup, sync, eject, reboot, switch to the profile. It speeds up nothing on the device, but it removes the clicking, and it closes the agent loop: an agent writes a local profile folder with the MCP server (which never writes a device, by owner decision), and `push` deploys it.
 
-Work it needs:
+```
+cd src
+uv run python -m dpconfig.entrypoints.cli push <folder> [--profile <name>] [--serial <serial>] [--model pro|2020]
+                                              [--folder-model pro|2020] [--to-folder <dir>] [--yes]
+```
 
-1. A new entrypoint package, for example `dpconfig.entrypoints.cli`, under the `ENTRYPOINTS` contract in `tests/test_layer_contract.py`, with a row in [architecture.md](architecture.md) §1.1.
-2. Ports without Tk for `connect_flow` and `save_flow`: a status line that prints, and dialogs that answer from flags. Every question that guards data (B4 delete confirm, stale key files, dropped keys, firmware gate) refuses by default, and `--yes` accepts them. Reuse `device_wiring.connect_deps` and `save_deps`.
-3. Connect first (scan, pick by `--serial` or `--model`), then load the folder as the model instead of the device's tree, then Save. Decide whether `push` replaces the whole device tree (today's Save meaning) or only the profiles in the folder.
-4. Docs: [user-flows.md](user-flows.md), [build-and-release.md](build-and-release.md) (the frozen builds may leave it out at first), and the agent rules of §2.
-
-Overlap: F8 (Deploy) is the same operation behind a button. Build `push` so that F8's Deploy can call the same function.
+- **The code:** `dpconfig.entrypoints.cli` (`push`, `headless`, `__main__`; [architecture.md](architecture.md) §1.4.4), under the `ENTRYPOINTS` contract plus its own check `CLI` (no UI library, no MCP server, no core process). `push.push(PushRequest, PushAdapters)` is the operation; F8's Deploy can call it. It calls `connect_flow.connect_button_click` and `save_flow.save_click` with headless ports and `device_wiring`'s adapters, so every Save rule is the app's own: the refusals, B4's protected paths, the delete and stale key file questions, the dropped keys (B69), the firmware gate, the copy of the device's tree, the eject and the reboot. Step by step: [user-flows.md](user-flows.md) §11.
+- **What it writes:** the device becomes equal to the folder, as after a Save in the app. Profiles the pad has and the folder lacks are deleted, after the delete question. Two exceptions: the paths the load of the pad skipped stay (B4), and a folder without `user_header.txt` keeps the pad's header. What the folder holds that the app does not read is logged as "not pushed".
+- **Questions:** every question that guards data is refused unless `--yes`: the delete question and the dropped keys question answer No (Save stops before any write), and the stale key file question stops Save (its No would keep writing, D17). Connect's model questions are never answered and its "not found" and failed-scan fallbacks answer Cancel, so a push never falls back to a folder. A firmware outside the window is refused, also with `--yes`.
+- **Picking the pad:** `--model` and `--serial` narrow the scan; when more than one pad is left, `push` refuses rather than picks. `--folder-model` is the layout the folder was saved in (default: the pad's model; a Pro folder pushed to a 2020 asks the dropped keys question).
+- **`--to-folder <dir> --model pro|2020`:** pushes to a local folder (an SD card in a card reader, a copy of one) instead of a pad, as the app's local-folder Save. Nothing reaches the HID layer.
+- **Offline:** it uses the cached stdlib (the embedded one on a first run) and checks no newer firmware, so it makes no network call.
+- **Exit codes:** 0 after "Done!"; 1 when the push stopped (a refused question, an error, no pad loaded, the eject warning), with the refused questions listed; 2 for a bad command line or a request that cannot start (the folder does not load or has no profile, `--profile` names no profile in it, `--to-folder` without `--model`). A stop after a Pro's Connect leaves the pad a USB drive, as a Connect in the app does: press its +/- buttons or run `dp_ctl reboot`.
+- **Builds:** not in the frozen apps yet; it runs from source ([build-and-release.md](build-and-release.md)).
+- **Tests:** `tests/cli/` with the record fakes (a folder plays the Pro's drive; no device, no network). Owed on a device ([tech-debt.md](tech-debt.md) §2): a push to a real Pro and a real 2020, and the round-trip time F14 asks for.
 
 ## 4. F14: write and reload profiles over HID (firmware fork)
 
@@ -94,6 +102,6 @@ Throughput: a report carries about 60 bytes per round trip. Profiles are a few K
 Open (owner):
 
 - Who maintains the firmware fork, and whether to offer the opcodes upstream to dekuNukem first. Upstream support would make F14 work for every Pro user.
-- Whether F14 is worth it once F13's `push` exists. Measure the `push` round trip on the Pro first.
+- Whether F14 is worth it now that F13's `push` exists. Measure the `push` round trip on the Pro first.
 
 F3 (host-to-pad control: lights, flashing, running a macro) needs firmware changes too. Do both in one fork if F14 goes ahead.
