@@ -128,6 +128,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .bottombar { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-top: 1px solid var(--divider); background: var(--surface); }
 .status-row { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; flex: 1; min-width: 0; }
 .status-row .sub { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.status-row .note { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
 .dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; flex: none; background: var(--muted); }
 .dot.ok { background: var(--ok); }
 .dot.warn { background: var(--warn); }
@@ -150,6 +151,8 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .question[data-kind="showerror"] { border-top: 4px solid var(--err); }
 .question h2 { margin: 0 0 8px; font-size: 15px; }
 .question p { margin: 0 0 12px; white-space: pre-wrap; }
+/* A long core text (Save's lists, WN-18) scrolls inside; the title and the buttons stay in view. */
+.question[data-kind] p { max-height: 60vh; overflow: auto; }
 .question-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .question-backdrop { position: fixed; inset: 0; background: var(--lock); }
 .key-settings { margin: 12px 0 0; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center;

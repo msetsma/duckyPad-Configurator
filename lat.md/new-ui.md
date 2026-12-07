@@ -56,6 +56,14 @@ The selected key's scripts and the user header are edited in plain CodeMirror 6 
 
 The page holds typed text in [[app/src/editor/pendingText.ts#PendingText]], one text per box. [[app/src/editor/textSender.ts#TextSender]] sends it after a pause in typing (then `check_script`) and before every other command, one command at a time. The core's `flush` request gets the texts still pending or on their way, so an operation never misses text the page holds; a refused text no flush took is sent again.
 
+## Local Save
+
+Save and Ctrl+S or Cmd+S send one `save`; the core runs every refusal and question of Tk's Save, and the page only shows them and reports how the Save ended.
+
+[[app/src/SaveButton.tsx#SaveButton]] is on while `State.editable` and the page is idle. The shortcut does nothing while a dialog of the page is open, since that dialog holds an edit not yet in the model. Each question shows in [[app/src/App.tsx#QuestionDialog]]; a warning's first button is No, so Enter keeps the data.
+
+[[app/src/status.ts#statusLine]] keeps Save's last status line ("Done!", "Save cancelled") under the target until `unsaved` changes, drops a line that ends in "..." (a step, not an outcome), and says "Save did not finish" while `State.target_unknown`. [[src/dpconfig/entrypoints/core_process/core.py#take_state]] sets that flag from `session.TargetUnknown`, from the start of a sync until a Save ends well (B144). The fake core's Save is [[app/src/transport/fake-save.ts#fakeSave]].
+
 ## Windows test installer
 
 A manual run of [[.github/workflows/app.yml]] builds an unsigned NSIS installer for Windows. [[app/build-windows-test.ps1]] freezes the Python core, and [[app/src-tauri/windows-test.conf.json]] includes it under the installed resources.

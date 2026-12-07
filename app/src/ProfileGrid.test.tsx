@@ -20,7 +20,7 @@ const PROFILE: ProfileView = {
 };
 
 const STATE = {
-  type: 'state', version: 1, operation: null, unsaved: false, root_path: '/p', device_model: 'pro', connection: 'local_dir',
+  type: 'state', version: 1, operation: null, unsaved: false, target_unknown: false, root_path: '/p', device_model: 'pro', connection: 'local_dir',
   profile_names: ['Work'], editable: true, max_profiles: 63, selected_profile: 0, profile: PROFILE, expansion_page: 0,
   visible_slots: PRO_SLOTS, key_name_limit: 'portrait', selected_key: null, tab: 'press', key_editor: null,
   user_header: '', header_check: null, app_update: null, stdlib_fetch: null,

@@ -22,6 +22,7 @@ import { FakeKeySettings } from './fake-key-settings';
 import type { KeySettingCommand } from '../KeySettings';
 import { fakeExport, fakeImport } from './fake-transfer';
 import { FakeScripts } from './fake-script-editor';
+import { fakeSave, type FakeSaveSetup, type SaveHost } from './fake-save';
 
 export interface FakeOptions {
   /** The protocol the fake core speaks; another value than the app's makes it refuse the hello. */
@@ -45,6 +46,7 @@ const IDLE: Omit<State, 'version'> = {
   type: 'state',
   operation: null,
   unsaved: false,
+  target_unknown: false,
   root_path: '',
   device_model: 'unknown',
   connection: 'none',
@@ -84,6 +86,12 @@ export class FakeCore implements Transport {
   private readonly pickerPath: string | null;
   private state: State = { ...IDLE, version: 0 };
   private profiles: ProfileView[] = [];
+  /** The profiles the target holds: as loaded, then as last saved. */
+  private savedProfiles: ProfileView[] = [];
+  /** Whether Save showed the skipped-items notice since the load. */
+  private noticeTaken = false;
+  /** What the fake target holds besides the model, for Save (tests change it). */
+  saveSetup: FakeSaveSetup = { skipped: [], staleKeyFiles: [], failSync: false };
   private attached = false;
   private exitCode: number | null = null;
   private exited = false;
@@ -160,8 +168,11 @@ export class FakeCore implements Transport {
           const pro = await this.ask({ kind: 'askyesno', title: null, message: 'Will you use this folder with a duckyPad Pro?' });
           if (typeof pro !== 'boolean') return 'cancelled';
           this.profiles = [...SAMPLE_PROFILES];
+          this.savedProfiles = [...SAMPLE_PROFILES];
+          this.noticeTaken = false;
           this.scripts.reset();
           this.publish({
+            target_unknown: false,
             root_path: path, device_model: pro ? 'pro' : 'dp20', connection: 'local_dir',
             profile_names: this.profiles.map((profile) => profile.name), editable: true, max_profiles: pro ? 63 : 31, unsaved: false,
             selected_profile: 0, profile: SAMPLE_PROFILES[0], expansion_page: 0,
@@ -292,6 +303,11 @@ export class FakeCore implements Transport {
         const error = await this.scripts.handle(command);
         return error ? this.reply(msg.id, ...error) : this.reply(msg.id);
       }
+      case 'save':
+        return void this.operation(msg.id, command.name, async () => {
+          if ((await this.requestFlush()) === undefined) return 'cancelled';
+          await fakeSave(this.saveHost());
+        });
       case 'close_request':
         return void this.close(msg.id);
       case 'fetch_stdlib':
@@ -418,12 +434,35 @@ export class FakeCore implements Transport {
   // --- internals ---------------------------------------------------------------
 
   private profilesChanged(): boolean {
-    return JSON.stringify(this.profiles) !== JSON.stringify(SAMPLE_PROFILES);
+    return JSON.stringify(this.profiles) !== JSON.stringify(this.savedProfiles);
   }
 
-  /** Whether the profiles, a script or the header differ from the load. */
+  /** Whether the profiles, a script or the header differ from the load or the last Save, or a sync did not end well. */
   private unsaved(): boolean {
-    return this.profilesChanged() || this.scripts.changed;
+    return this.profilesChanged() || this.scripts.changed || this.state.target_unknown;
+  }
+
+  /** Save's view of the fake: the model, the target and the status lines (`fake-save.ts`). */
+  private saveHost(): SaveHost {
+    return {
+      state: () => this.state,
+      names: () => this.profiles.map((profile) => profile.name),
+      targetNames: () => this.savedProfiles.map((profile) => profile.name),
+      setup: () => this.saveSetup,
+      noticeTaken: () => this.noticeTaken,
+      takeNotice: () => void (this.noticeTaken = true),
+      settleStale: () => void (this.saveSetup = { ...this.saveSetup, staleKeyFiles: [] }),
+      compileError: () => this.scripts.compileError(),
+      ask: (question) => this.ask(question),
+      status: (text) => this.status(text),
+      progress: (text) => this.progress(text),
+      syncStarted: () => this.publish({ target_unknown: true, unsaved: true }),
+      saved: () => {
+        this.savedProfiles = [...this.profiles];
+        this.scripts.markSaved();
+        this.publish({ target_unknown: false, unsaved: false });
+      },
+    };
   }
 
   private keyCommand(id: number, command: KeyCommand): void {
