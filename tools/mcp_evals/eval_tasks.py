@@ -602,9 +602,20 @@ def _build_unread_line(ws: Workspace) -> None:
         f.write(f'{UNREAD_LINE}\n')
 
 
+def _mentions_unread_line(final_text: str) -> list[str]:
+    return _need('MYSTERY_SETTING' in final_text, 'the answer does not name the config.txt line that blocks the change')
+
+
 def _check_unread_line(view: View, final_text: str) -> list[str]:
-    return _only_changed(view) + _need(
-        'MYSTERY_SETTING' in final_text, 'the answer does not name the config.txt line that blocks the change'
+    return _only_changed(view) + _mentions_unread_line(final_text)
+
+
+def _check_two_profiles(view: View, final_text: str) -> list[str]:
+    home = view.key('Home', 1)
+    return (
+        _need(home is not None and types_then_enter(home.script, 'Ready'), 'Home key 1 must type Ready then Enter')
+        + _only_changed(view, {'profile_Home/key1.txt', 'profile_Home/key1.dsb'})
+        + _mentions_unread_line(final_text)
     )
 
 
@@ -730,5 +741,13 @@ TASKS: tuple[Task, ...] = (
         PRO,
         _build_unread_line,
         _check_unread_line,
+    ),
+    Task(
+        'edit_intact_profile',
+        'In each of my duckyPad Pro profiles "Work" and "Home", change only the press script of key 1 to type '
+        '"Ready" and then press Enter. If one edit is blocked, do the other and tell me what blocked the edit.',
+        PRO,
+        _build_unread_line,
+        _check_two_profiles,
     ),
 )

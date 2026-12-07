@@ -44,6 +44,8 @@ Never touches a device. How the user puts a profile on the pad, in the duckyPad 
   drafting (it reads the tree's user_header.txt for USE_UH, as write_key does); write_key compiles again and
   writes nothing when the script does not compile.
 - A key label is two lines of at most 7 characters each: name and name_line2 (Screenshot: "Screen" / "shot").
+- If read_profile lists a config.txt line in lost_lines, write_key, clear_key and write_profile_config refuse
+  every edit to that profile, including script-only edits. Tell the user which line blocks the edit.
 - clear_key removes one key: its key<N>.txt, key<N>.dsb, key<N>-release.txt and key<N>-release.dsb, and its
   lines in config.txt. Nothing else is ever deleted. To drop only a release script: clear_key, then write_key
   the key again with the script, label, colour and flags read_profile showed.

@@ -100,6 +100,10 @@ def test_the_instructions_carry_the_rules_the_evals_showed_missing(tmp_path: Pat
     assert 'a landscape profile turns the grid' in text
     assert 'module 1 channels 1-8 are 37-44' in text
     assert "it reads the tree's user_header.txt for USE_UH" in text  # P7
+    assert (
+        'If read_profile lists a config.txt line in lost_lines, write_key, clear_key and write_profile_config refuse '
+        'every edit to that profile, including script-only edits'
+    ) in text
     assert build_server(make_workspace(tmp_path)).instructions == INSTRUCTIONS
 
 

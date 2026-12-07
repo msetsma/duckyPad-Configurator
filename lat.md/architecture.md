@@ -49,7 +49,7 @@ The app without a window, for the new UI. It speaks JSON lines over stdio and ow
 
 A stdio MCP server that lets an agent compile duckyScript and read and write profile trees in a local folder. It never reaches a device.
 
-[[src/dpconfig/entrypoints/mcp_server/mcp_app.py#build_server]] registers eight tools. [[src/dpconfig/entrypoints/mcp_server/paths.py#writable]] refuses to write into a folder that looks like a mounted Pro drive or the app-data folder. The layer contract bans every HID, drive and sync module from this package. Details in [[docs/mcp-server.md]].
+[[src/dpconfig/entrypoints/mcp_server/mcp_app.py#build_server]] registers eight tools. [[src/dpconfig/entrypoints/mcp_server/paths.py#writable]] refuses to write into a folder that looks like a mounted Pro drive or the app-data folder. The layer contract bans every HID, drive and sync module from this package. The server instructions explain that unread configuration lines reported by `read_profile` block edits to that profile. [[src/dpconfig/entrypoints/mcp_server/tree_tools.py#_require_lossless_config]] enforces the refusal. Details in [[docs/mcp-server.md]].
 
 ## State
 
