@@ -16,7 +16,7 @@
 use std::sync::Mutex;
 
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager, Monitor, PhysicalPosition, PhysicalSize, Window};
+use tauri::{AppHandle, Manager, Monitor, Window};
 
 const FILE_NAME: &str = "window-state.json";
 const FORMAT: u64 = 1;
@@ -221,6 +221,58 @@ pub fn place(
     })
 }
 
+/// The scale of the monitor whose work area holds the top-left of `rect`, a rect `place` returned;
+/// None when no monitor holds it.
+pub fn scale_at(rect: Rect, screens: &[Screen]) -> Option<f64> {
+    screens
+        .iter()
+        .find(|s| {
+            let w = s.work;
+            let (x, y) = (i64::from(rect.x), i64::from(rect.y));
+            (i64::from(w.x)..i64::from(w.x) + i64::from(w.width)).contains(&x)
+                && (i64::from(w.y)..i64::from(w.y) + i64::from(w.height)).contains(&y)
+        })
+        .map(|s| s.scale)
+}
+
+/// Move and size the window to `rect` (physical px at the scale of the monitor it lands on).
+///
+/// macOS converts a physical position and size with the window's current scale, not the scale
+/// of the monitor it goes to, so a hidden window on a 2x display sent to a 1x one would land at
+/// half the place and half the size. There the rect goes in points (logical px) of its own
+/// monitor. Elsewhere it goes in physical px, which the system takes as is.
+fn put(window: &Window, rect: Rect, screens: &[Screen]) {
+    if cfg!(target_os = "macos") {
+        use tauri::{LogicalPosition, LogicalSize};
+        let scale = scale_at(rect, screens).unwrap_or_else(|| window.scale_factor().unwrap_or(1.0));
+        let _ = window.set_position(LogicalPosition::new(
+            f64::from(rect.x) / scale,
+            f64::from(rect.y) / scale,
+        ));
+        let _ = window.set_size(LogicalSize::new(
+            f64::from(rect.width) / scale,
+            f64::from(rect.height) / scale,
+        ));
+    } else {
+        use tauri::{PhysicalPosition, PhysicalSize};
+        // Position first: a move to a monitor of another scale resizes the window.
+        let _ = window.set_position(PhysicalPosition::new(rect.x, rect.y));
+        let _ = window.set_size(PhysicalSize::new(rect.width, rect.height));
+    }
+}
+
+/// Write `text` to `path` through a sibling temporary file, so a failed or cut write never
+/// leaves a broken file where the last good one was.
+pub fn write_replacing(path: &std::path::Path, text: &str) -> std::io::Result<()> {
+    let mut temporary = path.as_os_str().to_owned();
+    temporary.push(".tmp");
+    let temporary = std::path::PathBuf::from(temporary);
+    std::fs::write(&temporary, text)?;
+    std::fs::rename(&temporary, path).inspect_err(|_| {
+        let _ = std::fs::remove_file(&temporary);
+    })
+}
+
 /// The window at `rect` (physical px) on `screen`, in the saved form.
 pub fn saved_from(rect: Rect, screen: &Screen, maximized: bool) -> Saved {
     Saved {
@@ -308,9 +360,7 @@ pub fn restore(window: &Window) {
             _ => (0, 0),
         };
         if let Some(rect) = place(&saved, &screens, primary.as_ref(), frame) {
-            // Position first: a move to a monitor of another scale resizes the window.
-            let _ = window.set_position(PhysicalPosition::new(rect.x, rect.y));
-            let _ = window.set_size(PhysicalSize::new(rect.width, rect.height));
+            put(window, rect, &screens);
             // The tracker starts from where the window is now, clamped, not from the file.
             if let Some((placed, _)) = snapshot(window) {
                 start = Some(Saved {
@@ -374,7 +424,7 @@ pub fn save(app: &AppHandle) {
     let written = path
         .parent()
         .map_or(Ok(()), std::fs::create_dir_all)
-        .and_then(|()| std::fs::write(&path, to_json(&saved).to_string()));
+        .and_then(|()| write_replacing(&path, &to_json(&saved).to_string()));
     if let Err(e) = written {
         use std::io::Write;
         let _ = writeln!(
@@ -588,5 +638,28 @@ mod tests {
         other["format"] = json!(2);
         assert_eq!(from_json(&other), None);
         assert_eq!(from_json(&json!({"x": 1})), None);
+    }
+
+    #[test]
+    fn the_scale_is_the_one_of_the_monitor_the_rect_lands_on() {
+        let screens = [
+            screen("Retina", (0, 0), (2880, 1800), 2.0),
+            screen("External", (2880, 0), (1920, 1080), 1.0),
+        ];
+        assert_eq!(scale_at(rect(3000, 100, 800, 600), &screens), Some(1.0));
+        assert_eq!(scale_at(rect(100, 100, 800, 600), &screens), Some(2.0));
+        assert_eq!(scale_at(rect(-500, 100, 800, 600), &screens), None);
+    }
+
+    #[test]
+    fn a_write_replaces_the_file_whole_and_leaves_no_temporary_file() {
+        let dir = std::env::temp_dir().join(format!("dp-window-state-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(FILE_NAME);
+        std::fs::write(&path, "old").unwrap();
+        write_replacing(&path, "{\"new\": true}").unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{\"new\": true}");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -16,7 +16,7 @@ Connect finds the device, loads its tree into the model, and records what the lo
 
 1. Refuse a model that cannot round-trip: symlinked profile folders, too many profiles, names too long or untrimmed. Ask before dropping keys a 2020 has no slot for.
 2. Compile every key ([[src/dpconfig/service_layer/compile_service.py#compile_all_scripts]]). A compile error or an oversized `.dsb` stops Save.
-3. Write the whole model into a fresh backup folder ([[src/dpconfig/adapters/profile_store.py#make_backup_dir_name]]).
+3. Write the whole model into a fresh backup folder ([[src/dpconfig/adapters/profile_store.py#make_backup_dir_name]]); a name a Save in the same second took moves on to the next free second ([[src/dpconfig/service_layer/save_flow.py#make_backup_dir_name]]), so no Save writes into an older backup.
 4. Make sure the target is still there ([[src/dpconfig/service_layer/save_flow.py#_ready_target]]). For a Pro this always goes through the drive wait, so the app writes to the drive with the Pro's label and not to whatever drive took its old letter.
 5. Plan the sync ([[src/dpconfig/service_layer/file_sync.py#plan_sync]]). Nothing is written yet.
 6. Ask before deleting profiles, and about old key files of a moved key.

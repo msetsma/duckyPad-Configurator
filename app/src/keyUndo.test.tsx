@@ -54,3 +54,15 @@ it('while a command waits Ctrl+Z is taken but sends nothing', () => {
   expect(fireEvent.keyDown(screen.getByRole('button', { name: 'Remove key' }), { key: 'z', ctrlKey: true })).toBe(false);
   expect(send).not.toHaveBeenCalled();
 });
+
+it('while a dialog of the page is open Ctrl+Z does nothing, so a colour draft stays on its key', () => {
+  // React bubbles a key press in a portalled dialog (the key colour picker) through the panel.
+  const send = vi.fn<(command: UndoKeyEdit) => void>();
+  render(
+    <div onKeyDown={(event) => onUndoKey(event, REMOVE, true, send)}>
+      <div role="dialog" aria-label="Key color"><button type="button">Apply</button></div>
+    </div>,
+  );
+  expect(fireEvent.keyDown(screen.getByRole('button', { name: 'Apply' }), { key: 'z', ctrlKey: true })).toBe(true);
+  expect(send).not.toHaveBeenCalled();
+});

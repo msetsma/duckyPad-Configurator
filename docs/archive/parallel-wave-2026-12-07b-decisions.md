@@ -60,3 +60,16 @@ The owner was away; the implementation thread made these choices. Branch `feat/w
 | The fake core knows the undo's profile by name | The fake builds a new profile object on every edit, so identity cannot work there; it follows a profile rename |
 | No other 4.10 row was done (A4 UI scale, A18 shortcuts, the page side of the close guard and the unsaved prompts D2 to D5, D17) | The brief made them optional. D5 and B24 need Save from slice 4.8, which runs in another thread, and the prompts touch `App.tsx` beside it |
 | Not tested by hand: a monitor unplugged between runs, a scale change between runs, macOS and Linux | A monitor unplug or DPI change cannot be done here; unit tests of `place` cover a lost monitor, another scale and a smaller work area. macOS and Linux wait for phase 5 |
+
+## Review fixes (PR #157)
+
+A review thread on another vendor's model (Codex) read the merged branch. Each finding was checked against the code and fixed in this PR.
+
+| Finding | Decision | Why |
+|---|---|---|
+| Ctrl+Z with the key colour picker open undid a swap behind it, and Apply then coloured the newly selected key | `onUndoKey` ignores Ctrl+Z while any dialog of the page is open; `dialogOpen` moves to `app/src/pageDialog.ts`, shared with Save's Ctrl+S | The page's dialogs hold a draft for the current selection, as Save's shortcut already assumed. Blocking the key covers every dialog at once; binding each draft to its slot would fix only the colour picker. |
+| A swap into an empty slot stayed undoable after a new key was made in the emptied source, and the undo then moved that new key | `KeySwap` records the key objects the move left in both slots; `undoable` checks both by identity. The fake core checks whether the source still holds a key | Identity is what "the slots hold what the edit left" means; a renamed or recoloured key is the same object, so those edits keep the undo as before. |
+| On macOS with mixed scales, a restored window could land on the wrong monitor at the wrong size | On macOS `put` passes the rect in logical px of the monitor it lands on (`scale_at`); Windows and Linux keep physical px | The reviewer traced tao 0.38's macOS backend, which converts physical px with the window's current scale. Not tested on a Mac (none available); `scale_at` has a unit test. |
+| The exit write truncated `window-state.json` before the new text was complete | `write_replacing` writes a sibling `.tmp` file and renames it over the old one | A cut write leaves the last good file. |
+| Two Saves within one second wrote into one backup folder, so a removed profile was never deleted (pre-existing, B179) | `save_flow.make_backup_dir_name` moves a taken name to the next free second | Data-loss class bug (AGENTS.md: fix first). Ctrl+S makes two quick Saves easy. A later second keeps the name format `backup_retention` and `scan_md5` read, unlike a suffix. |
+

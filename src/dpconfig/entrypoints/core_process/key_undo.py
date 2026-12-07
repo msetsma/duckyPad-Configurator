@@ -5,8 +5,9 @@ reverses it, and ``State.key_undo`` tells the UI what Ctrl+Z would undo. A remov
 its scripts here, which the UI never holds.
 
 An edit stays undoable while its profile (the same object: a load or a duplicate makes new
-ones) is selected, its slots are shown (B82: the core edits only shown slots) and its slot is
-as the edit left it: the moved key still in the destination, the emptied slot still empty.
+ones) is selected, its slots are shown (B82: the core edits only shown slots) and its slots
+hold what the edit left: after a swap the same key objects in both slots (a key made in an
+emptied source ends it), after a removal the emptied slot still empty.
 The editor drops one that is no longer undoable after each command, so a page turn or
 another profile ends it for good.
 """
@@ -23,11 +24,17 @@ __all__ = ['KeyEdit', 'KeyRemoval', 'KeySwap', 'undo_view', 'undoable']
 
 @dataclass(frozen=True)
 class KeySwap:
-    """``move_key`` moved the key in ``source`` of ``profile`` to ``destination``."""
+    """``move_key`` moved the key in ``source`` of ``profile`` to ``destination``.
+
+    ``at_source`` and ``at_destination`` are the keys the move left in the two slots (``at_source`` None for an
+    empty slot); the swap stays undoable only while both slots hold exactly these.
+    """
 
     profile: dp_profile
     source: int
     destination: int
+    at_source: dp_key | None
+    at_destination: dp_key
 
 
 @dataclass(frozen=True)
@@ -47,8 +54,13 @@ def undoable(edit: KeyEdit | None, profile: dp_profile | None, shown: Collection
     if edit is None or profile is not edit.profile:
         return None
     match edit:
-        case KeySwap(source=source, destination=destination):
-            still = source in shown and destination in shown and profile.keylist[destination] is not None
+        case KeySwap(source=source, destination=destination, at_source=at_source, at_destination=at_destination):
+            still = (
+                source in shown
+                and destination in shown
+                and profile.keylist[source] is at_source
+                and profile.keylist[destination] is at_destination
+            )
         case KeyRemoval(slot=slot):
             still = slot in shown and profile.keylist[slot] is None
     return edit if still else None

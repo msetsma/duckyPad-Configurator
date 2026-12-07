@@ -1,6 +1,7 @@
 import { Button } from '@ui-sdk/react/button';
 import { useEffect, useRef } from 'react';
 import type { Command, Reply, State } from './generated/core-protocol';
+import { dialogOpen } from './pageDialog';
 
 interface SaveButtonProps {
   state: State | null;
@@ -9,11 +10,6 @@ interface SaveButtonProps {
   /** The page waits for a command's reply. */
   pending: boolean;
   send: (command: Command) => Promise<Reply | null>;
-}
-
-/** A dialog of the page is open: it holds an edit (a name, a choice) that is not in the model yet. */
-function dialogOpen(): boolean {
-  return document.querySelector('[role="dialog"], [role="alertdialog"]') !== null;
 }
 
 /**

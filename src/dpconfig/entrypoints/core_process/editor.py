@@ -576,7 +576,13 @@ class Editor:
             and source != destination
             and profile.keylist[destination] is moved
         ):
-            self.view.key_undo = KeySwap(profile=profile, source=source, destination=destination)
+            self.view.key_undo = KeySwap(
+                profile=profile,
+                source=source,
+                destination=destination,
+                at_source=cast('dp_key | None', profile.keylist[source]),
+                at_destination=moved,
+            )
 
     def _drag(self, source: int, destination: int) -> None:
         ports = self.grid_ports(_Input(destination=destination))

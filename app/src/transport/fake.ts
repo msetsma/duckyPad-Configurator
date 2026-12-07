@@ -282,7 +282,8 @@ export class FakeCore implements Transport {
         if (!change) return this.reply(msg.id, 'invalid', 'That slot is not shown.');
         if (command.name === 'move_key' && change.profile !== before) {
           this.scripts.swap(before.name, command.source, command.destination);
-          this.keyUndo = { kind: 'swap', profile: before.name, source: command.source, destination: command.destination };
+          const sourceHeld = change.profile.keys.some((key) => key.slot === command.source);
+          this.keyUndo = { kind: 'swap', profile: before.name, source: command.source, destination: command.destination, sourceHeld };
         }
         this.profiles[index] = change.profile;
         if (change.selected_key !== null) this.keySettings.select(change.profile, change.selected_key);

@@ -458,6 +458,16 @@ def test_other_edits_keep_the_undo(make_ui: Callable[..., Ui]) -> None:
     assert ui.slots()[0]['name'] == 'Copy'
 
 
+def test_a_key_made_in_the_emptied_source_ends_the_swap_undo(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    copy = ui.slots()[0]['name']
+    assert ui.ok('move_key', source=0, destination=2)['key_undo'] == {'kind': 'swap', 'slot': 2}
+    ui.ok('select_key', slot=0)
+    assert ui.ok('rename_key', text='Other', profile=0, slot=0)['key_undo'] is None
+    assert ui.cmd('undo_key_edit')['error']['code'] == 'invalid'
+    assert (ui.slots()[0]['name'], ui.slots()[2]['name']) == ('Other', copy)
+
+
 @pytest.mark.parametrize(
     ('step', 'fields'),
     [
