@@ -19,7 +19,7 @@ Each slice is one or more PRs, is usable on its own, and ticks rows of `feature-
 | 4.1 | App frame, theme (system, light, dark), start of the core, status line, error display, the busy overlay | implemented |
 | 4.2 | Open a local folder with the native picker, choose source and target models, and browse profiles and keys read-only in Pro or 2020 layout | implemented; [Windows test build](../../app/README.md#try-a-windows-test-build) |
 | 4.3 | Profile edits: new, duplicate, rename, delete, reorder, colours and the profile settings | Basic list actions and profile settings edit the loaded session. Controls wait for the command reply so each edit uses the current selection and settings. Remaining work includes drag reorder, move to position, the keyboard move shortcut and selection of the previous row after removing the last row. Local Save follows in 4.8. |
-| 4.4 | Key grid edits: select, drag to swap, encoders, expansion channels, orientation | todo |
+| 4.4 | Key grid edits: select, drag to swap, encoders, expansion channels, orientation | implemented: select, pointer drag to swap (no HTML5 drag and drop, for WebKitGTK), keyboard focus and carry (M, Enter, Esc), undo of the last swap, the Rotate button, encoder captions and module pages. The selected key's panel comes with 4.5 and 4.6; undo of Remove key comes with 4.5 |
 | 4.5 | Key settings: name, colour, the per-key options | todo |
 | 4.6 | Script editor: on press and on release, the live compiler error line (no highlighting, D9); the user header editor | todo |
 | 4.7 | Import and export, backups folder, the stdlib fetch, update notice, links | todo |

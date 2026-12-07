@@ -1,0 +1,112 @@
+// Drag to swap with pointer events (G8, G19). WebKitGTK has no HTML5 drag and drop, so the grid
+// follows the pointer itself: a press on a key that moves past DRAG_START_PX starts a drag, the slot
+// under the pointer is the target, and the release drops there (or nowhere, off every slot).
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+
+/** Movement that turns a press into a drag; less stays a click. */
+export const DRAG_START_PX = 4;
+
+export interface Drag {
+  source: number;
+  /** The slot under the pointer, or null off every slot and over the source itself. */
+  destination: number | null;
+}
+
+interface Pending {
+  source: number;
+  x: number;
+  y: number;
+  active: boolean;
+}
+
+interface DragHandlers {
+  /** The running drag, for the feedback; null while none runs. */
+  drag: Drag | null;
+  /** A key slot's `onPointerDown`. */
+  start: (slot: number, event: ReactPointerEvent) => void;
+  /** True once for the click a browser sends after a drag ended on its own slot; that click is the drop. */
+  takeClick: () => boolean;
+}
+
+/** The slot of the `[data-slot]` cell under the pointer inside `grid`, or null. */
+function slotAt(grid: HTMLElement | null, event: PointerEvent): number | null {
+  // Touch input captures the pointer to the pressed element, so its target is not the cell under it.
+  const hit = document.elementFromPoint(event.clientX, event.clientY) ?? (event.target instanceof Element ? event.target : null);
+  const cell = hit?.closest<HTMLElement>('[data-slot]');
+  return cell && grid?.contains(cell) ? Number(cell.dataset.slot) : null;
+}
+
+/**
+ * Drag state for the grid in `grid`. `canDrag(slot)` says whether a press may start a drag (Tk: only
+ * a slot with a key). `onDrop(source, destination)` gets null as destination for a drop off every slot.
+ */
+export function useKeyDrag(
+  grid: RefObject<HTMLElement | null>,
+  canDrag: (slot: number) => boolean,
+  onDrop: (source: number, destination: number | null) => void,
+): DragHandlers {
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const pending = useRef<Pending | null>(null);
+  const swallowClick = useRef(false);
+  const latest = useRef({ canDrag, onDrop });
+  latest.current = { canDrag, onDrop };
+  const [listening, setListening] = useState(false);
+
+  useEffect(() => {
+    if (!listening) return;
+    const move = (event: PointerEvent) => {
+      const press = pending.current;
+      if (!press) return;
+      if (!press.active && Math.hypot(event.clientX - press.x, event.clientY - press.y) < DRAG_START_PX) return;
+      press.active = true;
+      const under = slotAt(grid.current, event);
+      setDrag({ source: press.source, destination: under === press.source ? null : under });
+    };
+    const end = (event: PointerEvent, drop: boolean) => {
+      const press = pending.current;
+      pending.current = null;
+      setListening(false);
+      setDrag(null);
+      if (!press?.active) return;
+      swallowClick.current = true;
+      // The click, if the browser sends one, comes in this task; a drop elsewhere sends none.
+      setTimeout(() => { swallowClick.current = false; }, 0);
+      if (!drop) return;
+      const under = slotAt(grid.current, event);
+      latest.current.onDrop(press.source, under === press.source ? null : under);
+    };
+    const up = (event: PointerEvent) => end(event, true);
+    const cancel = (event: PointerEvent) => end(event, false);
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !pending.current?.active) return;
+      event.preventDefault();
+      pending.current = null;
+      setListening(false);
+      setDrag(null);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+    window.addEventListener('keydown', escape, true);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('keydown', escape, true);
+    };
+  }, [listening, grid]);
+
+  return {
+    drag,
+    start(slot, event) {
+      if (event.button !== 0 || !latest.current.canDrag(slot)) return;
+      pending.current = { source: slot, x: event.clientX, y: event.clientY, active: false };
+      setListening(true);
+    },
+    takeClick() {
+      const swallow = swallowClick.current;
+      swallowClick.current = false;
+      return swallow;
+    },
+  };
+}

@@ -15,6 +15,7 @@ import {
 import type { CoreStatus, ShellEvent, Transport, WindowTheme } from './types';
 import { profileNamePreview } from '../profileName';
 import { FakeProfileSettings } from './fake-profile-settings';
+import { runGridCommand } from './fake-key-grid';
 
 export interface FakeOptions {
   /** The protocol the fake core speaks; another value than the app's makes it refuse the hello. */
@@ -185,7 +186,9 @@ export class FakeCore implements Transport {
       case 'turn_page': {
         const page = (this.state.expansion_page + (command.direction === 'next' ? 1 : 3)) % 4;
         const channels = Array.from({ length: 8 }, (_, i) => 36 + page * 8 + i);
-        this.publish({ expansion_page: page, visible_slots: [...this.state.visible_slots.filter((n) => n < 36), ...channels] });
+        // A page change hides the script panel and clears the key selection (G20).
+        this.publish({ expansion_page: page, visible_slots: [...this.state.visible_slots.filter((n) => n < 36), ...channels],
+          selected_key: null, key_editor: null });
         return this.reply(msg.id);
       }
       case 'set_profile_color':
@@ -201,6 +204,17 @@ export class FakeCore implements Transport {
         }));
         this.profiles[index] = profile;
         this.publish({ profile, unsaved: this.profilesChanged() });
+        return this.reply(msg.id);
+      }
+      case 'select_key':
+      case 'move_key':
+      case 'set_landscape': {
+        const index = this.state.selected_profile;
+        if (!this.state.editable || index === null) return this.reply(msg.id, 'invalid', 'Select a profile first.');
+        const change = runGridCommand(command, this.profiles[index], this.state.visible_slots, this.state.device_model, this.state.selected_key);
+        if (!change) return this.reply(msg.id, 'invalid', 'That slot is not shown.');
+        this.profiles[index] = change.profile;
+        this.publish({ ...change, tab: 'press', unsaved: this.profilesChanged() });
         return this.reply(msg.id);
       }
       case 'close_request':
