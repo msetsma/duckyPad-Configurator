@@ -30,7 +30,10 @@ from dpconfig.entrypoints.core_process.records import (
     HexColor,
     MoveKey,
     MoveProfile,
+    MoveProfileTo,
     NewProfile,
+    OpenAppFolder,
+    OpenLink,
     Record,
     RemoveKey,
     RemoveProfile,
@@ -91,8 +94,11 @@ __all__ = [
     'KeyView',
     'MoveKey',
     'MoveProfile',
+    'MoveProfileTo',
     'NewProfile',
+    'OpenAppFolder',
     'OpenFolder',
+    'OpenLink',
     'ProfileView',
     'Progress',
     'Question',
@@ -217,12 +223,15 @@ Command = Annotated[
     | ExportProfiles
     | CloseRequest
     | FetchStdlib
+    | OpenLink
+    | OpenAppFolder
     | SelectProfile
     | NewProfile
     | DuplicateProfile
     | RenameProfile
     | RemoveProfile
     | MoveProfile
+    | MoveProfileTo
     | SetProfileColor
     | SetKeydownColor
     | SetKeydownColorEnabled

@@ -4,6 +4,7 @@ import { Input } from '@ui-sdk/react/input';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu';
 import { useState } from 'react';
 import type { Command, State } from './generated/core-protocol';
+import { ProfileMoveDialog } from './ProfileMoveDialog';
 import { profileNamePreview } from './profileName';
 
 type NameCommand = Extract<Command, { new_name: string }>['name'];
@@ -16,6 +17,7 @@ const nameActions = {
 export function ProfileActions({ state, disabled, send }: { state: State; disabled: boolean; send: (command: Command) => void }) {
   const [naming, setNaming] = useState<NameCommand | null>(null);
   const [draft, setDraft] = useState('');
+  const [placing, setPlacing] = useState(false);
   const selected = state.selected_profile;
   const full = state.profile_names.length >= state.max_profiles;
   const begin = (next: NameCommand) => {
@@ -32,11 +34,17 @@ export function ProfileActions({ state, disabled, send }: { state: State; disabl
         <MenuContent className="profile-menu">
           <MenuItem disabled={full} onSelect={() => begin('duplicate_profile')}>Duplicate</MenuItem>
           <MenuItem onSelect={() => begin('rename_profile')}>Rename</MenuItem>
-          <MenuItem disabled={selected === 0} onSelect={() => send({ name: 'move_profile', direction: 'up' })}>Move up</MenuItem>
-          <MenuItem disabled={selected === state.profile_names.length - 1} onSelect={() => send({ name: 'move_profile', direction: 'down' })}>Move down</MenuItem>
+          <MenuItem disabled={selected === 0} onSelect={() => send({ name: 'move_profile', direction: 'up' })}>
+            Move up<kbd aria-hidden="true">Alt+←</kbd></MenuItem>
+          <MenuItem disabled={selected === state.profile_names.length - 1} onSelect={() => send({ name: 'move_profile', direction: 'down' })}>
+            Move down<kbd aria-hidden="true">Alt+→</kbd></MenuItem>
+          <MenuItem disabled={state.profile_names.length < 2} onSelect={() => setPlacing(true)}>Move to position...</MenuItem>
           <MenuItem onSelect={() => send({ name: 'remove_profile' })}>Remove</MenuItem>
         </MenuContent>
       </Menu>
+      {placing && selected !== null && (
+        <ProfileMoveDialog names={state.profile_names} selected={selected} send={send} onClose={() => setPlacing(false)} />
+      )}
       {naming && (
         <Dialog open onOpenChange={(open) => { if (!open) setNaming(null); }}>
           <DialogBackdrop className="question-backdrop" />

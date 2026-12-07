@@ -5,6 +5,8 @@ the UI for its pending text edits (``bridge.Questions.flush``) and runs them, so
 the operation sees the text the UI holds (Tk: ``ui_pending_edits``); no answer
 cancels the operation. "Fetch Latest" and the app update check run as background
 calls whose results the flow thread applies between commands (``core.Core``).
+The links and the app-data folders (``OpenLink``, ``OpenAppFolder``) are edits that
+need nothing loaded; the core opens them, so the Linux root notice stays one rule.
 
 Each handler runs on the core's flow thread, builds its ports per call as
 ``tk_gui`` does, puts the blocking calls on ``AppState.jobs`` with ``offload``,
@@ -19,6 +21,8 @@ redraw. What the core has no window for: the firmware update label
 (``FwLabel``: logged) and the repaint (``pump``: nothing).
 """
 
+import sys
+import webbrowser
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
@@ -27,7 +31,7 @@ from typing import Any
 from dpconfig.adapters import check_update, ds_stdlib
 from dpconfig.adapters.console_log import console
 from dpconfig.adapters.shared import app_save_path, backup_path, ensure_dir, ext_lib_path
-from dpconfig.entrypoints.common import device_wiring, web_links
+from dpconfig.entrypoints.common import backup_folder, device_wiring, web_links
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus
 from dpconfig.entrypoints.core_process.editor import CommandCancelledError, Editor, EditorView, InvalidCommandError
 from dpconfig.entrypoints.core_process.protocol import (
@@ -37,7 +41,9 @@ from dpconfig.entrypoints.core_process.protocol import (
     ExportProfiles,
     FetchStdlib,
     ImportProfile,
+    OpenAppFolder,
     OpenFolder,
+    OpenLink,
     Record,
     Save,
     StdlibFetch,
@@ -71,7 +77,10 @@ from dpconfig.service_layer.update_label import LabelColors, UpdateLabel
 
 
 __all__ = [
+    'BACKUPS_TEXT',
+    'BACKUPS_TITLE',
     'EXPORT_TITLE',
+    'LINKS',
     'NOTHING_LOADED_TEXT',
     'NOTHING_TO_TRANSFER_TEXT',
     'Adapters',
@@ -85,6 +94,21 @@ __all__ = [
 NOTHING_LOADED_TEXT = 'Nothing to save yet: open a profile folder or connect a duckyPad first.'
 NOTHING_TO_TRANSFER_TEXT = 'Nothing to import into or export yet: open a profile folder or connect a duckyPad first.'
 EXPORT_TITLE = 'Export Location'  # Tk: ``tk_gui.ask_export_dir``
+BACKUPS_TITLE = 'Backups'  # Tk: ``tk_gui.backup_button_click``
+BACKUPS_TEXT = 'All your backups are here!\n\nCopy back to SD card to restore'
+
+# What each ``OpenLink.link`` opens.
+LINKS: Mapping[str, Callable[[web_links.OpenUrl], None]] = {
+    'user_manual': web_links.open_duckypad_user_manual_url,
+    'autoswitcher': web_links.open_profile_autoswitcher_url,
+    'discord': web_links.open_discord_link,
+    'troubleshooting': web_links.open_duckypad_troubleshooting_url,
+    'store': web_links.open_tindie_store,
+    'duckypad_pro': web_links.open_dpp_page,
+    'duckyscript_docs': web_links.script_instruction_click,
+    'stdlib_docs': web_links.open_stdlib_doc_url,
+    'releases': web_links.app_update_click,
+}
 
 logger = console  # the name ruff knows for a logger: a logged catch-all is not a blind one
 
@@ -106,7 +130,8 @@ class Adapters:
     opens a page, ``notice`` tells the user when it cannot (Linux as root);
     ``load_stdlib`` puts the cached stdlib into the settings and starts its fetch;
     ``export_deps(ask_yesno)`` builds what Export calls after its temp save;
-    ``fetch_stdlib(app, show)`` starts "Fetch Latest".
+    ``fetch_stdlib(app, show)`` starts "Fetch Latest"; ``open_folder(path)`` shows a folder in the
+    OS file browser.
     """
 
     connect_deps: Callable[[device_wiring.ConnectUi], ConnectDeps]
@@ -117,6 +142,7 @@ class Adapters:
     load_stdlib: Callable[[AppState], object]
     export_deps: Callable[[Callable[[str, str], bool]], export_flow.ExportDeps]
     fetch_stdlib: Callable[[AppState, Callable[[ds_stdlib.stdlib_fetch_result], object]], object]
+    open_folder: Callable[[str], object]
 
     @classmethod
     def real(cls, config: AppConfig) -> 'Adapters':
@@ -137,7 +163,13 @@ class Adapters:
             load_stdlib=partial(startup_checks.load_stdlib, lib_path=ext_lib_path),
             export_deps=device_wiring.export_deps,
             fetch_stdlib=fetch_stdlib,
+            open_folder=_show_folder,
         )
+
+
+def _show_folder(path: str) -> None:
+    """Show ``path`` as Tk's Backups button does: ``open`` on macOS, ``xdg-open`` on Linux, else the browser call."""
+    backup_folder.open_backup_folder(path, sys.platform, webbrowser.open)
 
 
 def start_app_update_check(app: AppState, view: EditorView, version: str) -> None:
@@ -222,6 +254,8 @@ class Operations:
         return {
             **{command: self._flushed_first(handler) for command, handler in operations.items()},
             FetchStdlib: self.fetch_stdlib,
+            OpenLink: self.open_link,
+            OpenAppFolder: self.open_app_folder,
         }
 
     def _flushed_first(self, handler: Callable[[Any], object]) -> Callable[[Any], object]:
@@ -297,6 +331,18 @@ class Operations:
             view.stdlib_fetch = StdlibFetch(running=False, result=result.name)
 
         self._adapters.fetch_stdlib(self._app, show)
+
+    def open_link(self, command: OpenLink) -> None:
+        """A link of the window (Tk: the resource buttons, the doc labels, the update label); also before a load."""
+        LINKS[command.link](self._open_url)
+
+    def open_app_folder(self, command: OpenAppFolder) -> None:
+        """Tk's Backups button (an info box, then the folder), or the stdlib cache (Tk: after "Fetch Latest")."""
+        if command.folder == 'backups':
+            self._dialogs.showinfo(BACKUPS_TITLE, BACKUPS_TEXT)
+            self._adapters.open_folder(backup_path)
+        else:
+            self._adapters.open_folder(ext_lib_path)
 
     def save(self, command: Save) -> None:
         """Tk's ``save_click``: wait for a running stdlib fetch, then Save; the duckyPad then shows the selected profile.

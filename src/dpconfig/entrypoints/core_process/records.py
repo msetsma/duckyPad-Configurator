@@ -18,7 +18,10 @@ __all__ = [
     'HexColor',
     'MoveKey',
     'MoveProfile',
+    'MoveProfileTo',
     'NewProfile',
+    'OpenAppFolder',
+    'OpenLink',
     'Record',
     'RemoveKey',
     'RemoveProfile',
@@ -114,7 +117,8 @@ class RenameProfile(Record):
 class RemoveProfile(Record):
     """Remove the selected profile after an ``askyesno_warning`` question (``remove_selected``).
 
-    The row that took its place is selected; removing the last row selects nothing.
+    The row that took its place is selected; after removing the last row the new last row is
+    selected (owner decision, edge case PR-7; Tk selects nothing). Removing the only profile selects nothing.
     """
 
     kind: ClassVar[CommandKind] = CommandKind.EDIT
@@ -127,6 +131,19 @@ class MoveProfile(Record):
     kind: ClassVar[CommandKind] = CommandKind.EDIT
     name: Literal['move_profile'] = 'move_profile'
     direction: Literal['up', 'down']
+
+
+class MoveProfileTo(Record):
+    """Select profile ``source``, then move it to row ``target`` one row at a time (``shift_up``, ``shift_down``).
+
+    The drag reorder, "Move to position" and the keyboard move of the new UI (edge case PR-17).
+    Both rows are 0-based and must exist; the moved profile stays selected.
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['move_profile_to'] = 'move_profile_to'
+    source: int
+    target: int
 
 
 class SetProfileColor(Record):
@@ -322,3 +339,36 @@ class FetchStdlib(Record):
 
     kind: ClassVar[CommandKind] = CommandKind.EDIT
     name: Literal['fetch_stdlib'] = 'fetch_stdlib'
+
+
+class OpenLink(Record):
+    """Open one of the app's web pages in the browser (``web_links``): a resource link, a doc, the release list.
+
+    On Linux as root no browser starts: the URL goes to the console and a ``showinfo`` says so (B70).
+    It needs nothing loaded.
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['open_link'] = 'open_link'
+    link: Literal[
+        'user_manual',
+        'autoswitcher',
+        'discord',
+        'troubleshooting',
+        'store',
+        'duckypad_pro',
+        'duckyscript_docs',
+        'stdlib_docs',
+        'releases',
+    ]
+
+
+class OpenAppFolder(Record):
+    """Show an app-data folder in the OS file browser: ``backups`` (Tk's Backups button) or the ``stdlib`` cache.
+
+    ``backups`` first shows Tk's ``showinfo`` ("All your backups are here!"). It needs nothing loaded.
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['open_app_folder'] = 'open_app_folder'
+    folder: Literal['backups', 'stdlib']

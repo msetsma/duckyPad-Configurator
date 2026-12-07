@@ -17,8 +17,12 @@ from src_paths import SRC, app_modules, module_name, module_path
 
 
 # F4: ``mcp_app`` reads the app-data paths to keep the MCP server out of the app's data folder.
-SHARED_IMPORTERS = frozenset({'tk_gui', 'device_wiring', 'profile_store', 'profile_transfer', 'mcp_app', 'operations'})
-APP_BOOTSTRAP_IMPORTERS = frozenset({'tk_gui', 'core'})
+# F13: the ``push`` command reads the stdlib cache path (``push``) and makes the app-data folders (``cli.__main__``).
+# A package's ``__main__`` is named with its package (``cli.__main__``), so allowing one never allows another.
+SHARED_IMPORTERS = frozenset(
+    {'tk_gui', 'device_wiring', 'profile_store', 'profile_transfer', 'mcp_app', 'operations', 'push', 'cli.__main__'}
+)
+APP_BOOTSTRAP_IMPORTERS = frozenset({'tk_gui', 'core', 'cli.__main__'})
 WEB_LINKS_IMPORTERS = frozenset({'tk_gui', 'ui_dialogs', 'operations'})
 # Step L5b: the layer contract allows imports within a layer, so this pins that no GUI module imports the wiring back.
 TK_GUI_IMPORTERS = frozenset({'duckypad_config'})
@@ -34,10 +38,16 @@ SIDE_EFFECT_FREE = (
 SUBPROCESS_TIMEOUT_S = 60
 
 
+def _short_name(module: str) -> str:
+    """The last name part of ``module``; a ``__main__`` keeps its package's name (``cli.__main__``)."""
+    parts = module.split('.')
+    return '.'.join(parts[-2:]) if parts[-1] == '__main__' else parts[-1]
+
+
 def _importers(target: str) -> set[str]:
-    """The last name part of every app module that imports ``target``."""
+    """The short name (``_short_name``) of every app module that imports ``target``."""
     return {
-        module_name(path).rpartition('.')[2]
+        _short_name(module_name(path))
         for path in app_modules()
         if target in imported_modules(path.read_text(encoding='utf-8'))
     }

@@ -202,6 +202,7 @@ class Side:
     root: Path
     scenario: Scenario
     opened_urls: list[str] = field(default_factory=list)
+    opened_folders: list[str] = field(default_factory=list)
     shown_profiles: list[str] = field(default_factory=list)
 
     @property
@@ -249,6 +250,7 @@ class Side:
             load_stdlib=lambda app: None,
             export_deps=device_wiring.export_deps,
             fetch_stdlib=lambda app, show: None,
+            open_folder=self.opened_folders.append,
         )
 
 

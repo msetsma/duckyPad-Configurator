@@ -53,7 +53,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | C17 | "Which duckyPad model was this backup made from?" Yes = Pro, No = 2020. It sets the layout used to read the folder | `connect_flow.select_root_folder` (`_MADE_FROM_TEXT`) | 4.2 done | local folder |
 | C18 | "Which duckyPad are you planning to use this backup on?" when no device is known. It sets the target model and the view | `connect_flow._ask_target_model` | 4.2 done | local folder |
 | C19 | The loaded path shows as "Selected: <path>" | `connect_flow.select_root_folder` | 4.2 done | both |
-| C20 | After a load: the editing controls turn on and profile 1 is selected and shown. Profile 1 is selected. Editing controls come with slices 4.3 to 4.6. | `tk_gui.enable_buttons`, `ui_key_grid.TkSession.enable_controls`, `connect_flow._show_first_profile` | 4.2 part | both |
+| C20 | After a load: the editing controls turn on and profile 1 is selected and shown. Profile 1 is selected. The editing controls of slices 4.3 to 4.6 turn on with `editable`. | `tk_gui.enable_buttons`, `ui_key_grid.TkSession.enable_controls`, `connect_flow._show_first_profile` | 4.2 part | both |
 | C21 | Only one device is edited at a time; each Connect replaces the last one | `connect_flow.connect_button_click`, `session.Session` | 4.9 | both |
 
 ## 2. Profiles
@@ -76,6 +76,10 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | P14 | "Increase RE Sensitivity": Upper and Lower checkboxes (encoder half-step), with a one-time notice "Only for SMOOTH encoders!" | `profile_list_flow.set_halfstep` (`_HALFSTEP_NOTICE`) | 4.3 implemented | Pro (Tk also shows it for a 2020) |
 | P15 | Profile edits hide the script panel and clear the key selection (B67) | `key_grid_flow.refresh_profile` | 4.3 | both |
 | P16 | Up and Down arrow keys in the focused profile list move the selection and show that profile (Tk listbox default) | `ui_profiles._build_list` (`<<ListboxSelect>>`), `key_grid_flow.select_profile` | 4.2 done | both |
+| P17 | (new) Drag a profile tab onto another tab: the profile moves to that row and stays selected; Escape or a drop off the tabs cancels (edge case PR-17) | `editor.Editor._move_profile_to` (series of `profile_list_flow.shift_up` or `shift_down`), `profileReorder.useProfileReorder` | 4.3 done | both |
+| P18 | (new) "Move to position..." in the profile menu: asks for a row from 1 to the profile count and moves the selected profile there in one command (PR-17) | `editor.Editor._move_profile_to`, `ProfileMoveDialog` | 4.3 done | both |
+| P19 | (new) Alt+Left or Alt+Up and Alt+Right or Alt+Down move the focused profile tab one row; Alt+Home and Alt+End move it to the first or last row. The focus stays on the moved tab (D10, PR-17) | `profileReorder.keyTarget`, `editor.Editor._move_profile_to` | 4.3 done | both |
+| P20 | (new) Removing the last row selects the row before it; Tk selects nothing (owner decision on edge case PR-7). Removing the only profile selects nothing | `editor.Editor._remove_profile` | 4.3 done | both |
 
 ## 3. Key grid, encoders and expansion channels
 
@@ -84,73 +88,74 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | G1 | Switch grid: 20 keys (4 x 5) on a Pro, 15 keys (3 x 5) on a 2020. Pro column 4 is not shown on a 2020 (B13) | `key_grid_flow.show_model`, `key_grid_flow._place_keys`, `key_slots.visible_slots`, `key_slots.SLOT_ORDER` | 4.2 done | both |
 | G2 | Key face: name line 1 and line 2; key colour, or the profile colour; text black or white by brightness | `key_grid_flow.redraw_keys`, `ui_text.key_button_text`, `ui_text.adapt_color` | 4.2 done | both |
 | G3 | Empty slot look: the profile colour when "Dim Unused Keys" is off, the plain button colour when on | `key_grid_flow.redraw_keys` | 4.2 done | both |
-| G4 | Select a key: the slot shows pressed; the name, the script (On Press tab) and the options load; the live check runs | `key_grid_flow.click_key`, `key_grid_flow._show_key` | 4.4 | both |
-| G5 | Select an empty slot: the script panel hides; the name box stays open, so typing a name creates a key (K1) | `key_grid_flow._show_empty_slot` | 4.4 | both |
-| G6 | Hint "<-- Select a key" while no key is selected | `ui_key_grid.build_key_hint` | 4.4 | both |
-| G7 | Hint text "Click to edit, drag to rearrange" | `ui_key_grid._build_switches_frame` | 4.4 | both |
-| G8 | Drag to swap: drop a key on another slot to swap them; keys are renumbered by slot. Works across switches, encoders and the visible expansion page. Only visible slots are targets; dragging an empty slot does nothing | `key_grid_flow.start_drag`, `key_grid_flow.release_drag`, `key_grid_flow.find_slot`, `key_grid_flow.renumber_keys` | 4.4 | both |
-| G9 | "Rotate" checkbox: portrait or landscape grid. Changes only the screen placement and `IS_LANDSCAPE`, not slot numbers or files | `key_grid_flow.rotate`, `ui_layout.landscape_placements` | 4.4 | both (2020 firmware 3.0.0 to 3.0.4 ignores it) |
-| G10 | Rotary encoders: 6 action slots, RE1 and RE2, each turn right, turn left, push. The label shows name line 1 only | `ui_layout.ROTARY_CAPTIONS`, `key_slots.SLOT_ORDER`, `key_grid_flow.redraw_keys` | 4.4 | Pro |
-| G11 | Expansion modules: 4 modules of 8 channels (CH1 to CH8), one module page at a time; "-" and "+" change the page; "Module N" shows the page | `key_grid_flow.show_page`, `key_grid_flow.next_page`, `key_grid_flow.previous_page`, `ui_layout.expansion_captions` | 4.4 | Pro |
-| G12 | Hidden expansion pages are not drop targets (B82) | `key_grid_flow._visible` | 4.4 | Pro |
-| G13 | 2020 stand-ins: "None on this duckyPad :(" and a "Check out duckyPad Pro" link in place of the encoders and the expansion modules. The new layout drops the empty parts; the link may move. The 2020 view omits the Pro-only sections. The product link belongs with the other links in 4.7. | `ui_key_grid.hide_encoders`, `ui_key_grid.hide_expansion`, `web_links.open_dpp_page` | 4.2 part | 2020 |
+| G4 | Select a key: the slot shows pressed; the name, the script (On Press tab) and the options load; the live check runs | `key_grid_flow.click_key`, `key_grid_flow._show_key` | 4.4 done; the name and options panel 4.5 done, the script 4.6 done | both |
+| G5 | Select an empty slot: the script panel hides; the name box stays open, so typing a name creates a key (K1) | `key_grid_flow._show_empty_slot` | 4.4 done; the name box 4.5 done | both |
+| G6 | Hint "<-- Select a key" while no key is selected | `ui_key_grid.build_key_hint` | 4.4 done | both |
+| G7 | Hint text "Click to edit, drag to rearrange" | `ui_key_grid._build_switches_frame` | 4.4 done | both |
+| G8 | Drag to swap: drop a key on another slot to swap them; keys are renumbered by slot. Works across switches, encoders and the visible expansion page. Only visible slots are targets; dragging an empty slot does nothing | `key_grid_flow.start_drag`, `key_grid_flow.release_drag`, `key_grid_flow.find_slot`, `key_grid_flow.renumber_keys` | 4.4 done | both |
+| G9 | "Rotate" checkbox: portrait or landscape grid. Changes only the screen placement and `IS_LANDSCAPE`, not slot numbers or files | `key_grid_flow.rotate`, `ui_layout.landscape_placements` | 4.4 done | both (2020 firmware 3.0.0 to 3.0.4 ignores it) |
+| G10 | Rotary encoders: 6 action slots, RE1 and RE2, each turn right, turn left, push. The label shows name line 1 only | `ui_layout.ROTARY_CAPTIONS`, `key_slots.SLOT_ORDER`, `key_grid_flow.redraw_keys` | 4.4 done | Pro |
+| G11 | Expansion modules: 4 modules of 8 channels (CH1 to CH8), one module page at a time; "-" and "+" change the page; "Module N" shows the page | `key_grid_flow.show_page`, `key_grid_flow.next_page`, `key_grid_flow.previous_page`, `ui_layout.expansion_captions` | 4.4 done | Pro |
+| G12 | Hidden expansion pages are not drop targets (B82) | `key_grid_flow._visible` | 4.4 done | Pro |
+| G13 | 2020 stand-ins: "None on this duckyPad :(" and a "Check out duckyPad Pro" link in place of the encoders and the expansion modules. The new layout drops the empty parts; the link may move. The 2020 view omits the Pro-only sections. The product link belongs with the other links in 4.7. | `ui_key_grid.hide_encoders`, `ui_key_grid.hide_expansion`, `web_links.open_dpp_page` | 4.2 part; the link 4.7 done (More menu) | 2020 |
 | G14 | An unknown model (nothing loaded yet) shows the Pro parts. The app shows its empty state until a folder is loaded. An unknown connected device is covered in 4.9. | `key_grid_flow.show_model` | 4.2 part | both |
 | G15 | Reset of the grid and the selection before each load | `key_grid_flow.reset_ui` | 4.2 done | both |
-| G16 | (new) Arrow keys move the selection through the key grid, with a visible focus (D10) | none yet | 4.4 | both |
-| G17 | (new) Enter opens the selected key (D10) | none yet | 4.4 | both |
-| G18 | (new) Move or swap keys without a mouse (D10) | none yet; same rule as G8 | 4.4 | both |
-| G19 | Drag feedback: the dragged key gets a thick border; the slot under the pointer shows "move here" ("move" on an encoder or expansion slot); off any slot the grid is redrawn. After the drop the key's new slot is selected; a drop off any slot selects the source again | `key_grid_flow.start_drag` (`DRAGGED_BORDER`), `key_grid_flow.release_drag`, `ui_key_grid.TkKeyGridView.mark_target` | 4.4 | both |
-| G20 | Expansion pages wrap: "+" after Module 4 shows Module 1, "-" before Module 1 shows Module 4. A page change hides the script panel and clears the key name, options and selection | `key_grid_flow.next_page`, `key_grid_flow.previous_page`, `key_grid_flow.show_page` | 4.4 | Pro |
+| G16 | (new) Arrow keys move the focus through the key grid by screen position, with a visible focus; Enter or Space selects (D10). Each block (switches, encoders, the shown module) is one Tab stop | `keyGrid.arrowTarget`, `ProfileGrid` | 4.4 done | both |
+| G17 | (new) Enter opens the selected key (D10) | `ProfileGrid` (`select_key`) | 4.4 done; opens the key settings (4.5) and the scripts (4.6) | both |
+| G18 | (new) Move or swap keys without a mouse (D10): M carries the focused key, Enter, Space or a click drops it on another shown slot (`move_key`), Esc cancels; the carry works between the pad, the encoders and the shown module and ends when its slot leaves the screen (B82). Ctrl+Z or "Undo swap" swaps the last swap back (KY-17) | `ProfileGrid`; same rule as G8 | 4.4 done | both |
+| G19 | Drag feedback: the dragged key gets a thick border; the slot under the pointer shows "move here" ("move" on an encoder or expansion slot); off any slot the grid is redrawn. After the drop the key's new slot is selected; a drop off any slot selects the source again | `key_grid_flow.start_drag` (`DRAGGED_BORDER`), `key_grid_flow.release_drag`, `ui_key_grid.TkKeyGridView.mark_target` | 4.4 done | both |
+| G20 | Expansion pages wrap: "+" after Module 4 shows Module 1, "-" before Module 1 shows Module 4. A page change hides the script panel and clears the key name, options and selection | `key_grid_flow.next_page`, `key_grid_flow.previous_page`, `key_grid_flow.show_page` | 4.4 done | Pro |
 
 ## 4. Key settings
 
 | # | Feature | Where the rule lives | Slice | Applies to |
 |---|---|---|---|---|
-| K1 | Key name box: 2 lines of 7 characters, printable ASCII; line 1 must not be empty. Typing a name into an empty slot creates the key | `key_config_flow.rename_key`, `ui_text.clean_key_name_2lines`, `dp_constants.KEY_NAME_MAX_CHAR_PER_LINE` | 4.5 | both |
-| K2 | Name limit hint: "5 Letters/2 Lines" (Pro portrait), "4 Letters/2 Lines" (Pro landscape), "7 Letters/1 Line" (2020). The enforced limit is 7 per line for both | `ui_key_config.KEY_NAME_LIMIT_PORTRAIT`, `KEY_NAME_LIMIT_LANDSCAPE`, `KEY_NAME_LIMIT_DP20` | 4.5 | both |
-| K3 | 2020: the name box takes line 1 only; the key keeps its own line 2 (B50) | `key_config_flow.rename_key` | 4.5 | 2020 |
-| K4 | "Remove Key": empties the slot, no question | `key_config_flow.remove_key` | 4.5 | both |
-| K5 | "Custom Key Color" checkbox. On sets the last picked colour; off goes back to the profile colour | `key_config_flow.set_custom_color`, `app_state.AppState.last_rgb` | 4.5 | both |
-| K6 | Key colour swatch: click opens a picker titled "Key color for <name>", starting at the key colour or the profile colour | `key_config_flow.pick_key_color` | 4.5 | both |
-| K7 | "Press Any Key to Abort" checkbox (`ab` line, `$_ALLOW_ABORT` at compile) | `key_config_flow.set_allow_abort`, `compile_service.make_final_script` | 4.5 | both |
-| K8 | "Disable Auto-Repeat" checkbox (`dr` line, `$_DONT_REPEAT` at compile) | `key_config_flow.set_dont_repeat`, `compile_service.make_final_script` | 4.5 | both |
-| K9 | The last picked colour is shared by every colour picker and checkbox | `app_state.AppState.last_rgb` | 4.5 | both |
+| K1 | Key name box: 2 lines of 7 characters, printable ASCII; line 1 must not be empty. Typing a name into an empty slot creates the key | `key_config_flow.rename_key`, `ui_text.clean_key_name_2lines`, `dp_constants.KEY_NAME_MAX_CHAR_PER_LINE` | 4.5 implemented | both |
+| K2 | Name limit hint: "5 Letters/2 Lines" (Pro portrait), "4 Letters/2 Lines" (Pro landscape), "7 Letters/1 Line" (2020). The enforced limit is 7 per line for both | `ui_key_config.KEY_NAME_LIMIT_PORTRAIT`, `KEY_NAME_LIMIT_LANDSCAPE`, `KEY_NAME_LIMIT_DP20` | 4.5 implemented | both |
+| K3 | 2020: the name box takes line 1 only; the key keeps its own line 2 (B50) | `key_config_flow.rename_key` | 4.5 implemented | 2020 |
+| K4 | "Remove Key": empties the slot, no question | `key_config_flow.remove_key` | 4.5 implemented | both |
+| K5 | "Custom Key Color" checkbox. On sets the last picked colour; off goes back to the profile colour | `key_config_flow.set_custom_color`, `app_state.AppState.last_rgb` | 4.5 implemented | both |
+| K6 | Key colour swatch: click opens a picker titled "Key color for <name>", starting at the key colour or the profile colour | `key_config_flow.pick_key_color` | 4.5 implemented | both |
+| K7 | "Press Any Key to Abort" checkbox (`ab` line, `$_ALLOW_ABORT` at compile) | `key_config_flow.set_allow_abort`, `compile_service.make_final_script` | 4.5 implemented | both |
+| K8 | "Disable Auto-Repeat" checkbox (`dr` line, `$_DONT_REPEAT` at compile) | `key_config_flow.set_dont_repeat`, `compile_service.make_final_script` | 4.5 implemented | both |
+| K9 | The last picked colour is shared by every colour picker and checkbox | `app_state.AppState.last_rgb` | 4.5 implemented | both |
+| K10 | (new) Undo (Ctrl+Z) of Remove key, as for the last key swap (edge cases decision 8, KY-7, KY-17). Tk has no undo | none yet | 4.10, todo | both |
 
 ## 5. Script editor
 
 | # | Feature | Where the rule lives | Slice | Applies to |
 |---|---|---|---|---|
-| S1 | Script box for the selected key; every edit is stored in the model at once | `script_editor_flow.store_edit` | 4.6 | both |
-| S2 | Showing a key normalises its script: leading spaces and tabs of line 1 removed, one line break at the end | `ui_text.script_text_for`, `script_editor_flow.store_edit` | 4.6 | both |
-| S3 | "On Press" and "On Release" tabs; they do nothing without a selected key | `script_editor_flow.show_press_script`, `script_editor_flow.show_release_script` | 4.6 | both |
-| S4 | One-time notice on the first On Release: "For advanced users only! Leave blank if unsure" | `script_editor_flow` (`_ONRELEASE_NOTICE`) | 4.6 | both |
-| S5 | The On Release tab is coloured when the key has a release script | `ui_script_editor.TkScriptEditorView.mark_release_tab` | 4.6 | both |
-| S6 | A blank release script counts as none: Save writes no release files (B48) | `script_text.is_blank_script`, `compile_service.compile_key` | 4.6 | both |
-| S7 | Live syntax check: on a key click, 0.75 s after the last edit, and after the header editor closes; an unchanged text is not checked again | `script_editor_flow.check_syntax`, `tk_gui.repeat_func` | 4.6 | both |
-| S8 | Check result: "Code seems OK..." in the success colour, or the error line marked yellow and the message in red (D9: no other tooling) | `syntax_check.check_listing`, `syntax_check.syntax_report`, `syntax_check.OK_TEXT` | 4.6 | both |
-| S9 | An error in an import names it: "Errors in USE_UH / Click "Edit Headers" Button." or "Errors in <import>" (B32) | `syntax_check.syntax_report` | 4.6 | both |
-| S10 | Text undo and redo | `ui_script_editor._build_textbox` (Tk `undo=True`) | 4.6 | both |
-| S11 | Right-click menu: Cut, Copy, Paste, Delete, Undo, Redo, Select All; Cut, Copy and Delete off without a selection, Paste off with an empty clipboard. Opened by the right button, the middle button (right click on macOS) or Ctrl+click | `ui_widgets.add_right_click_menu`, `ui_widgets.update_menu_states`, `ui_widgets.RIGHT_CLICK_SEQUENCES` | 4.6 | both |
-| S12 | Monospace font (Consolas, Menlo, Monospace or Courier), tab width 2 characters, word wrap, no line numbers | `ui_theme.monospace_font`, `ui_script_editor._build_textbox` | 4.6 | both |
-| S13 | "duckyScript Instructions" link opens the language guide | `web_links.script_instruction_click` | 4.6 | both |
-| S14 | (new) The editor allows language tooling to be added later without a rewrite (D9, F1) | none yet | 4.6 | both |
+| S1 | Script box for the selected key; every edit is stored in the model at once | `script_editor_flow.store_edit` | 4.6 done: the page sends the text after a 0.5 s pause in typing and before every other command; the core's flush request takes the rest | both |
+| S2 | Showing a key normalises its script: leading spaces and tabs of line 1 removed, one line break at the end | `ui_text.script_text_for`, `script_editor_flow.store_edit` | 4.6 done (core rule) | both |
+| S3 | "On Press" and "On Release" tabs; they do nothing without a selected key | `script_editor_flow.show_press_script`, `script_editor_flow.show_release_script` | 4.6 done | both |
+| S4 | One-time notice on the first On Release: "For advanced users only! Leave blank if unsure" | `script_editor_flow` (`_ONRELEASE_NOTICE`) | 4.6 done | both |
+| S5 | The On Release tab is coloured when the key has a release script | `ui_script_editor.TkScriptEditorView.mark_release_tab` | 4.6 done: a dot and the success colour on the tab | both |
+| S6 | A blank release script counts as none: Save writes no release files (B48) | `script_text.is_blank_script`, `compile_service.compile_key` | 4.6 done (core rule) | both |
+| S7 | Live syntax check: on a key click, 0.75 s after the last edit, and after the header editor closes; an unchanged text is not checked again | `script_editor_flow.check_syntax`, `tk_gui.repeat_func` | 4.6 done: after a 0.5 s pause in place of 0.75 s | both |
+| S8 | Check result: "Code seems OK..." in the success colour, or the error line marked yellow and the message in red (D9: no other tooling) | `syntax_check.check_listing`, `syntax_check.syntax_report`, `syntax_check.OK_TEXT` | 4.6 done | both |
+| S9 | An error in an import names it: "Errors in USE_UH / Click "Edit Headers" Button." or "Errors in <import>" (B32) | `syntax_check.syntax_report` | 4.6 done (core text) | both |
+| S10 | Text undo and redo | `ui_script_editor._build_textbox` (Tk `undo=True`) | 4.6 done: one undo history per key and tab | both |
+| S11 | Right-click menu: Cut, Copy, Paste, Delete, Undo, Redo, Select All; Cut, Copy and Delete off without a selection, Paste off with an empty clipboard. Opened by the right button, the middle button (right click on macOS) or Ctrl+click | `ui_widgets.add_right_click_menu`, `ui_widgets.update_menu_states`, `ui_widgets.RIGHT_CLICK_SEQUENCES` | 4.6 done: opened by a right click, a long press, Shift+F10 or the menu key, not by the middle button or Ctrl+click; Paste stays on when the webview cannot read the clipboard | both |
+| S12 | Monospace font (Consolas, Menlo, Monospace or Courier), tab width 2 characters, word wrap, no line numbers | `ui_theme.monospace_font`, `ui_script_editor._build_textbox` | 4.6 done: line numbers and no wrapping (owner decision 6.13) | both |
+| S13 | "duckyScript Instructions" link opens the language guide | `web_links.script_instruction_click` | 4.6 done: a "duckyScript Instructions" button above the script, sending `open_link` (`duckyscript_docs`) | both |
+| S14 | (new) The editor allows language tooling to be added later without a rewrite (D9, F1) | none yet | 4.6 done (CodeMirror 6 extensions) | both |
 
 ## 6. User header and standard library
 
 | # | Feature | Where the rule lives | Slice | Applies to |
 |---|---|---|---|---|
-| H1 | "Edit Headers" button, off until a tree loads, opens the header editor (modal) | `tk_gui.edit_header_button_click`, `ui_header_editor.open_header_editor` | 4.6 | both |
-| H2 | The "Edit Headers" button is green when the user header has a non-blank line | `ui_header_editor.color_header_button` | 4.6 | both |
-| H3 | User header text box: stored and checked on open, 500 ms after each edit, and on close; error line marked, message in red, or the OK text | `ui_header_editor.HeaderEditor.check`, `header_check.store_and_check` | 4.6 | both |
-| H4 | Hint: "To include this header, add "USE_UH" to your script." | `ui_header_editor` | 4.6 | both |
-| H5 | "Save & Close" button and the Escape key store, close and re-check the shown script; the window's X keeps the last stored text | `ui_header_editor.HeaderEditor.save_and_close` | 4.6 | both |
-| H6 | Right-click menu and undo in the header box (as S10, S11) | `ui_widgets.add_right_click_menu`, `ui_header_editor` | 4.6 | both |
-| H7 | Standard library panel: text "To include, add "USE_STDLIB"... Updates checked daily." | `ui_header_editor` (`_STDLIB_INFO`) | 4.6 | both |
-| H8 | "StdLib Docs" button opens the standard library README | `web_links.open_stdlib_doc_url` | 4.7 | both |
-| H9 | "Fetch Latest" button: forced download in the background; the button is off until the result; "Fetch result: <result> See fetched file?" opens the folder. Nothing is shown if the window is closed first | `ui_header_editor.stdlib_fetch_click`, `startup_checks.fetch_latest_stdlib` | 4.7 | both |
-| H10 | Stdlib at start: built-in fallback written if none is cached (B111); newest cached file used; background download at most every 12 h (B20) | `startup_checks.load_stdlib`, `ds_stdlib.ensure_dpds_stdlib`, `ds_stdlib.fetch_update` | 4.7 | both |
+| H1 | "Edit Headers" button, off until a tree loads, opens the header editor (modal) | `tk_gui.edit_header_button_click`, `ui_header_editor.open_header_editor` | 4.6 done: in the top bar, also off during an operation | both |
+| H2 | The "Edit Headers" button is green when the user header has a non-blank line | `ui_header_editor.color_header_button` | 4.6 done: a green border and dot | both |
+| H3 | User header text box: stored and checked on open, 500 ms after each edit, and on close; error line marked, message in red, or the OK text | `ui_header_editor.HeaderEditor.check`, `header_check.store_and_check` | 4.6 done: after a 0.5 s pause | both |
+| H4 | Hint: "To include this header, add "USE_UH" to your script." | `ui_header_editor` | 4.6 done | both |
+| H5 | "Save & Close" button and the Escape key store, close and re-check the shown script; the window's X keeps the last stored text | `ui_header_editor.HeaderEditor.save_and_close` | 4.6 done: Save & Close, Escape and a click beside the window all store the text; no separate close button | both |
+| H6 | Right-click menu and undo in the header box (as S10, S11) | `ui_widgets.add_right_click_menu`, `ui_header_editor` | 4.6 done | both |
+| H7 | Standard library panel: text "To include, add "USE_STDLIB"... Updates checked daily." | `ui_header_editor` (`_STDLIB_INFO`) | 4.6 done, with the "StdLib Docs" button the sentence names | both |
+| H8 | "StdLib Docs" button opens the standard library README | `web_links.open_stdlib_doc_url` | 4.7 done: in the More menu and the header editor's standard library panel | both |
+| H9 | "Fetch Latest" button: forced download in the background; the button is off until the result; "Fetch result: <result> See fetched file?" opens the folder. Nothing is shown if the window is closed first | `ui_header_editor.stdlib_fetch_click`, `startup_checks.fetch_latest_stdlib` | 4.7 done | both |
+| H10 | Stdlib at start: built-in fallback written if none is cached (B111); newest cached file used; background download at most every 12 h (B20) | `startup_checks.load_stdlib`, `ds_stdlib.ensure_dpds_stdlib`, `ds_stdlib.fetch_update` | 4.7 done | both |
 | H11 | A missing or unreadable `user_header.txt` loads empty; an unreadable one is protected from the sync (B16) | `profile_store._load_user_header` | 4.2 done | both |
-| H12 | Header editor window: titled "Edit Headers", resizable (the standard library panel stays visible when it shrinks), the text box has the focus on open | `ui_header_editor._make_window`, `ui_header_editor.open_header_editor` | 4.6 | both |
+| H12 | Header editor window: titled "Edit Headers", resizable (the standard library panel stays visible when it shrinks), the text box has the focus on open | `ui_header_editor._make_window`, `ui_header_editor.open_header_editor` | 4.6 done: a modal sized to the window in place of a resizable window | both |
 
 ## 7. Save and backups
 
@@ -176,7 +181,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | B18 | Save failure dialogs name the cause, say the edits are kept, and say what to do (B152) | `save_errors.save_failed_text`, `save_flow.save_click` | 4.8 | both |
 | B19 | Eject timeout or unconfirmed eject: status "Saved, but not ejected", warning "Do not unplug yet", no reboot (B76, B174) | `save_flow.save_click` (`EJECT_TIMEOUT_STATUS`, `EJECT_TIMEOUT_TITLE`), `hid_op.eject_drive` | 4.9 | Pro device |
 | B20 | Protected files a stopped Save wrote over are not protected on the next Save of the same load (B148) | `load_notice.SkippedOnLoad.sync_started`, `load_notice.SkippedOnLoad.written_over` | 4.8 | both |
-| B21 | "Backups" button: info "All your backups are here! Copy back to SD card to restore", then opens the backup folder | `tk_gui.backup_button_click`, `backup_folder.open_backup_folder` | 4.7 | both |
+| B21 | "Backups" button: info "All your backups are here! Copy back to SD card to restore", then opens the backup folder | `tk_gui.backup_button_click`, `backup_folder.open_backup_folder` | 4.7 done | both |
 | B22 | Restore: open a backup folder as a local folder (Save then writes into that folder) | `connect_flow.select_root_folder` | 4.8 | local folder |
 | B23 | After a finished Save, delete old backups: keep the newest `DUCKYPAD_BACKUP_KEEP` (default 20) by name and by folder time, the newest 5 of each pad type and the backups in use (the new one, an opened backup), each with its device copies; a failure is only logged (F10). (new) A UI control for the kept count | `save_flow.prune_backups`, `backup_retention.plan_prune`, `backup_retention.prune_backups`, `app_config.parse_backup_keep` | 4.8 | both |
 | B24 | (new) Ctrl+S or Cmd+S runs Save (D10) | none yet | 4.10 | both |
@@ -186,16 +191,16 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 
 | # | Feature | Where the rule lives | Slice | Applies to |
 |---|---|---|---|---|
-| I1 | Import button: with a full profile list, an error and stop (B12) | `save_flow.import_profile`, `save_flow.import_full_text` | 4.7 | both |
-| I2 | Import: info "Select a duckyPad_Profile.zip file", then a file dialog | `save_flow.import_profile` | 4.7 | both |
-| I3 | Import checks the zip: at most 256 entries, 1 MB per file, 10 MB total, no path outside the folder (B39); "Import Failed: ...", "Profile not found", "Invalid Profile" | `shared.unzip_to_own_directory`, `shared.is_safe_path`, `profile_transfer.import_profile_zip` | 4.7 | both |
-| I4 | Import refuses a clashing name and a name of only dots and spaces; a long name is accepted (B12, B105, B120) | `save_flow.import_profile` (`IMPORT_CLASH_TEXT`, `IMPORT_NO_NAME_TEXT`) | 4.7 | both |
-| I5 | Export button: "Select-a-Profile" window, multi-select, "Select" button | `ui_dialogs.pick_profiles_to_export` | 4.7 | both |
-| I6 | Export folder dialog "Export Location"; Cancel keeps the picker open | `tk_gui.ask_export_dir` | 4.7 | both |
-| I7 | Export saves all profiles as Pro to a temp folder first; waits for the stdlib download; refuses untrimmed names; "Profile Export Failed" on a compile error | `export_flow.save_and_zip`, `save_flow.save_profile_to_temp_dir` | 4.7 | both |
-| I8 | One `duckyPad_Profile_<name>.zip` per selected profile; "Export Complete! Feel Free to Share Them! See the Files?" opens the folder | `profile_transfer.zip_profiles`, `export_flow.EXPORTED_TEXT` | 4.7 | both |
-| I9 | An imported profile is added at the end of the list (dots and spaces at the end of its name removed) and the list is redrawn | `save_flow.import_profile` | 4.7 | both |
-| I10 | Export picker: Select with no profile picked does nothing; closing the picker window cancels Export | `ui_dialogs.pick_profiles_to_export` | 4.7 | both |
+| I1 | Import button: with a full profile list, an error and stop (B12) | `save_flow.import_profile`, `save_flow.import_full_text` | 4.7 done | both |
+| I2 | Import: info "Select a duckyPad_Profile.zip file", then a file dialog | `save_flow.import_profile` | 4.7 done | both |
+| I3 | Import checks the zip: at most 256 entries, 1 MB per file, 10 MB total, no path outside the folder (B39); "Import Failed: ...", "Profile not found", "Invalid Profile" | `shared.unzip_to_own_directory`, `shared.is_safe_path`, `profile_transfer.import_profile_zip` | 4.7 done | both |
+| I4 | Import refuses a clashing name and a name of only dots and spaces; a long name is accepted (B12, B105, B120) | `save_flow.import_profile` (`IMPORT_CLASH_TEXT`, `IMPORT_NO_NAME_TEXT`) | 4.7 done | both |
+| I5 | Export button: "Select-a-Profile" window, multi-select, "Select" button | `ui_dialogs.pick_profiles_to_export` | 4.7 done | both |
+| I6 | Export folder dialog "Export Location"; Cancel keeps the picker open | `tk_gui.ask_export_dir` | 4.7 done | both |
+| I7 | Export saves all profiles as Pro to a temp folder first; waits for the stdlib download; refuses untrimmed names; "Profile Export Failed" on a compile error | `export_flow.save_and_zip`, `save_flow.save_profile_to_temp_dir` | 4.7 done | both |
+| I8 | One `duckyPad_Profile_<name>.zip` per selected profile; "Export Complete! Feel Free to Share Them! See the Files?" opens the folder | `profile_transfer.zip_profiles`, `export_flow.EXPORTED_TEXT` | 4.7 done | both |
+| I9 | An imported profile is added at the end of the list (dots and spaces at the end of its name removed) and the list is redrawn | `save_flow.import_profile` | 4.7 done | both |
+| I10 | Export picker: Select with no profile picked does nothing; closing the picker window cancels Export | `ui_dialogs.pick_profiles_to_export` | 4.7 done | both |
 
 ## 9. Settings and app chrome
 
@@ -208,18 +213,18 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | A5 | Fixed window size today; (new) window size memory | `ui_app.build_app` | 4.10 | both |
 | A6 | Status line: "<---- Press to connect" at start, then load, progress and result texts | `ui_app.NOT_CONNECTED_STATUS`, `ui_ports.StatusLine`, `tk_gui.show_device_progress` | 4.1 part (start, connection and operation texts; load and progress texts need phase 3 PR 3) | both |
 | A7 | One operation at a time: during Connect, Save, Import or Export all input is locked and the window repaints (B11) | `operation.run_exclusive`, `ui_input_lock.input_locked`, `offload` | 4.1 done (overlay and inert frame from `state.operation`; the gate is the core's) | both |
-| A8 | Editing controls are off until a tree loads; Connect, Backups and the links are always on. Open folder is enabled once the core is ready. Backups and links come with 4.7, Connect with 4.9. | `ui_key_grid.TkSession.enable_controls`, `ui_key_grid.TkSession.disable_controls`, `ui_key_grid.TkSession.disable_transfer`, `key_grid_flow.reset_ui`, `tk_gui.enable_buttons` | 4.2 part | both |
-| A9 | Resource link "User Manual" | `web_links.open_duckypad_user_manual_url` | 4.7 | both |
-| A10 | Resource link "Profile Autoswitcher" | `web_links.open_profile_autoswitcher_url` | 4.7 | both |
-| A11 | Resource link "Discord Chatroom" | `web_links.open_discord_link` | 4.7 | both |
-| A12 | Resource link "Troubleshooting" | `web_links.open_duckypad_troubleshooting_url` | 4.7 | both |
-| A13 | Resource link "Accessories & Upgrades" | `web_links.open_tindie_store` | 4.7 | both |
-| A14 | Linux as root: no browser opens; an info box and the URL on the console instead | `web_links.open_url_safe`, `ui_dialogs.show_root_notice` | 4.7 | both (Linux) |
+| A8 | Editing controls are off until a tree loads; Connect, Backups and the links are always on. Open folder, Backups and the links (the More menu) are enabled once the core is ready; Import and Export follow `editable`. Connect comes with 4.9. | `ui_key_grid.TkSession.enable_controls`, `ui_key_grid.TkSession.disable_controls`, `ui_key_grid.TkSession.disable_transfer`, `key_grid_flow.reset_ui`, `tk_gui.enable_buttons` | 4.2 part | both |
+| A9 | Resource link "User Manual" | `web_links.open_duckypad_user_manual_url` | 4.7 done | both |
+| A10 | Resource link "Profile Autoswitcher" | `web_links.open_profile_autoswitcher_url` | 4.7 done | both |
+| A11 | Resource link "Discord Chatroom" | `web_links.open_discord_link` | 4.7 done | both |
+| A12 | Resource link "Troubleshooting" | `web_links.open_duckypad_troubleshooting_url` | 4.7 done | both |
+| A13 | Resource link "Accessories & Upgrades" | `web_links.open_tindie_store` | 4.7 done | both |
+| A14 | Linux as root: no browser opens; an info box and the URL on the console instead | `web_links.open_url_safe`, `ui_dialogs.show_root_notice` | 4.7 done | both (Linux) |
 | A15 | App data folders made at start (`profile_backups`, `hid_dump`, `dpds_libs`); welcome lines on the console | `tk_gui.prepare_app_data`, `startup_checks.load_stdlib` | 4.1 | both |
 | A16 | Console log: tracebacks and warnings | `console_log.console` | 4.1 done (the shell appends the core's stderr to `core.log`) | both |
 | A17 | (new) Error display for core errors | `app/src/core/client.ts` (`CoreClient`), `app/src/App.tsx` (`ErrorList`) | 4.1 done | both |
 | A18 | (new) Keyboard shortcuts for the main actions (D10) | none yet | 4.10 | both |
-| A19 | Open a folder in the OS file browser (Explorer, `open` on macOS, `xdg-open` on Linux): the backups folder, the fetched stdlib, the exported zips | `shared.open_directory_in_file_browser`, `backup_folder.open_backup_folder` | 4.7 | both |
+| A19 | Open a folder in the OS file browser (Explorer, `open` on macOS, `xdg-open` on Linux): the backups folder, the fetched stdlib, the exported zips | `shared.open_directory_in_file_browser`, `backup_folder.open_backup_folder` | 4.7 done | both |
 
 ## 10. Dialogs, safety prompts and notices
 
@@ -233,14 +238,14 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | D6 | Firmware too old: "duckyPad firmware too old! ... See how to update it?" OK opens the firmware guide; Connect stops | `fw_gate.is_dp_fw_valid` | 4.9 | Pro device, 2020 device |
 | D7 | Firmware too new: "... See how to update this app?" OK opens the release page; Connect stops. An unknown model stops silently | `fw_gate.is_dp_fw_valid` | 4.9 | Pro device, 2020 device |
 | D8 | Firmware update label: "Firmware: Unknown" before Connect, then "Up to date" or "Update available! Click me!" (opens the model's update page) | `fw_gate.print_fw_update_label`, `fw_gate.fw_update_click`, `update_label.fw_update_label` | 4.9 | Pro device, 2020 device |
-| D9 | App update label: "Checking...", then "Up to date", "Update available! Click me!" (orange, opens the latest release) or "Unknown" | `startup_checks.start_app_update_check`, `update_label.app_update_label`, `web_links.app_update_click` | 4.7 | both |
+| D9 | App update label: "Checking...", then "Up to date", "Update available! Click me!" (orange, opens the latest release) or "Unknown" | `startup_checks.start_app_update_check`, `update_label.app_update_label`, `web_links.app_update_click` | 4.7 done | both |
 | D10 | "Keys a duckyPad 2020 does not have" (Yes/No, No default): keys in slots a 2020 lacks. No stops Save before the backup (B69) | `save_flow.confirm_dropped_keys`, `dropped_keys` | 4.8 | 2020 |
 | D11 | "Some files were not loaded": once per load, after the backup and before the target is touched; lists cut at 12 (B4) | `save_flow.show_skipped_notice_once`, `load_notice.skipped_notice_text` | 4.8 | both |
 | D12 | "Delete profiles?" (warning, No default) when the sync would remove profile folders; names the target; No cancels Save (B4) | `save_flow.confirm_profile_deletes`, `profile_delete_confirm.profile_changes` | 4.8 | both |
 | D13 | "Delete old key files?" (warning, No default) for kept key files of a reassigned key or an abandoned profile. Yes deletes them; No keeps them and is remembered until the next load (B4) | `save_flow.ask_stale_key_files`, `stale_key_files.find_stale`, `load_notice.SkippedOnLoad.keep` | 4.8 | both |
 | D14 | "Could not back up the duckyPad (folder) before saving": Save stops before any write | `save_flow.back_up_device`, `device_backup.backup_failed_text` | 4.8 | both |
 | D15 | Remove profile confirm (see P8) | `profile_list_flow.remove_selected` | 4.3 | both |
-| D16 | One-time notices: encoder half-step (P14), On Release (S4) | `profile_list_flow.set_halfstep`, `script_editor_flow.show_release_script` | 4.3, 4.6 | both |
+| D16 | One-time notices: encoder half-step (P14), On Release (S4) | `profile_list_flow.set_halfstep`, `script_editor_flow.show_release_script` | 4.3, 4.6 done | both |
 | D17 | (new) A question open when the window closes or crashes is answered No (rule 4) | `close_flow` (core side in phase 3) | 4.10 | both |
 
 ## Known Tk quirks the new UI does not need to copy
@@ -249,5 +254,5 @@ These are not features. Each needs a decision when its slice starts.
 
 - The expansion "-" and "+" buttons work before anything is loaded (`ui_key_grid.build_expansion`).
 - The name hint says 5 or 4 letters on a Pro, but the limit is 7 (`ui_key_config.KEY_NAME_LIMIT_*`).
-- Text undo is not reset when the key changes, so Ctrl+Z can bring back another key's text (`ui_script_editor._build_textbox`, UNCERTAIN).
+- Text undo is not reset when the key changes, so Ctrl+Z can bring back another key's text (`ui_script_editor._build_textbox`, UNCERTAIN). The new UI keeps one undo history per key and tab (slice 4.6).
 - The key slots are mouse-only (research.md §3). D10 replaces this.

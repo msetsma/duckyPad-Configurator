@@ -66,6 +66,8 @@ Each command record has a `kind` (`protocol.CommandKind`):
 | `export_profiles` | operation | `profiles`: rows of `profile_names`; `folder`: a folder, or null to ask (`askdirectory` titled `Export Location`) | Tk's Export after its picker (`export_flow.save_and_zip`): waits for a running stdlib fetch, saves every profile to the temp folder, zips the picked ones, then asks `askyesno` "See the Files?" (no answer is No). An empty `profiles` or a cancelled folder does nothing; a row that does not exist is `invalid`. While `editable` is False: one `showerror`. |
 | `close_request` | operation | | May the window close? Refused (`refused`) while an operation runs. Else, after the flush, with unsaved changes it asks Tk's close question (`askyesno_warning` "Unsaved changes", No by default). `ok`: close; No or no answer: `cancelled`. The shell sends it with a negative id when the user closes the window or quits; the core keeps running until end of file. The one command taken without an accepted `hello`: with no page attached the core asks for no flush, and unsaved changes give `cancelled` (the question has no one to answer it). |
 | `fetch_stdlib` | edit | | The header editor's "Fetch Latest": starts the download and returns; `State.stdlib_fetch` shows it running, then its result. Nothing while one runs. Allowed before a load. |
+| `open_link` | edit | `link`: `user_manual`, `autoswitcher`, `discord`, `troubleshooting`, `store`, `duckypad_pro`, `duckyscript_docs`, `stdlib_docs`, `releases` | Opens the `web_links` page in the browser (`operations.LINKS`). On Linux as root no browser starts: the URL goes to the console and a `showinfo` (`web_links.ROOT_BROWSER_NOTICE`) says so. Allowed before a load. |
+| `open_app_folder` | edit | `folder`: `backups`, `stdlib` | Shows the app-data folder in the OS file browser (`backup_folder.open_backup_folder`). `backups` first shows Tk's `showinfo` "All your backups are here!". The UI sends `stdlib` after its own "See fetched file?" question. Allowed before a load. |
 
 ### Editor commands
 
@@ -75,8 +77,9 @@ Every editor command is an `edit`. It runs the Tk handler of the same widget (`p
 |---|---|---|---|
 | `select_profile` | `index` | a pick in the profile list: expansion module 1, no key selected | |
 | `new_profile`, `duplicate_profile`, `rename_profile` | `new_name` | New, Duplicate, Rename (cleaned to 15 bytes; a clash changes nothing) | |
-| `remove_profile` | | the X button; the row that took its place is selected | `askyesno_warning` |
+| `remove_profile` | | the X button; the row that took its place is selected, or the row before it when the last row was removed (Tk selects nothing there) | `askyesno_warning` |
 | `move_profile` | `direction`: `up`, `down` | the arrow buttons | |
+| `move_profile_to` | `source`, `target` | (new) selects row `source`, then moves it one row at a time to row `target` (the arrow buttons' swaps); drag reorder, "Move to position" and Alt+arrow keys. A row out of range is `invalid` | |
 | `set_profile_color`, `set_keydown_color` | `color` | the two swatches (the key-down one only while it is on) | |
 | `set_keydown_color_enabled` | `enabled` | "Custom Key-down Color": on takes the last picked colour | |
 | `set_dim_unused` | `value` | "Dim Unused Keys" | |

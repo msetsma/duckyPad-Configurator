@@ -205,13 +205,40 @@ def test_profile_list_commands(make_ui: Callable[..., Ui]) -> None:
     assert ui.cmd('select_profile', index=4)['error']['code'] == 'invalid'
 
 
-def test_removing_the_last_row_selects_nothing(make_ui: Callable[..., Ui]) -> None:
+def test_removing_the_last_row_selects_the_previous_row(make_ui: Callable[..., Ui]) -> None:
     ui = make_ui()
     ui.ok('select_profile', index=2)
     ui.ok('select_key', slot=6)
     state = ui.ok('remove_profile', (True,))
-    assert (state['selected_profile'], state['profile'], state['key_name_limit']) == (None, None, None)
+    assert (state['profile_names'], state['selected_profile'], state['profile']['name']) == (
+        ['Coding', 'Media'],
+        1,
+        'Media',
+    )
     assert (state['selected_key'], state['key_editor']) == (None, None)
+
+
+def test_removing_the_only_profile_selects_nothing(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    ui.ok('remove_profile', (True,))
+    ui.ok('remove_profile', (True,))
+    state = ui.ok('remove_profile', (True,))
+    assert (state['profile_names'], state['selected_profile'], state['profile']) == ([], None, None)
+    assert (state['selected_key'], state['key_editor'], state['key_name_limit']) == (None, None, None)
+
+
+def test_move_profile_to_selects_the_source_and_shifts_it(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    ui.ok('select_key', slot=6)
+    state = ui.ok('move_profile_to', source=2, target=0)
+    assert (state['profile_names'], state['selected_profile']) == (['Gaming', 'Coding', 'Media'], 0)
+    assert (state['selected_key'], state['unsaved']) == (None, True)
+    state = ui.ok('move_profile_to', source=0, target=2)
+    assert (state['profile_names'], state['selected_profile']) == (['Coding', 'Media', 'Gaming'], 2)
+    assert ui.ok('move_profile_to', source=1, target=1)['selected_profile'] == 1
+    assert ui.cmd('move_profile_to', source=0, target=3)['error']['code'] == 'invalid'
+    assert ui.cmd('move_profile_to', source=-1, target=0)['error']['code'] == 'invalid'
+    assert (ui.state['profile_names'], ui.state['selected_profile']) == (['Coding', 'Media', 'Gaming'], 1)
 
 
 def test_profile_settings(make_ui: Callable[..., Ui]) -> None:

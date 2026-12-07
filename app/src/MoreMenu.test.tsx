@@ -1,0 +1,135 @@
+import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { App } from './App';
+import { FakeCore, type FakeOptions } from './transport/fake';
+
+async function start(options: FakeOptions = {}) {
+  const core = new FakeCore(options);
+  const user = userEvent.setup();
+  render(<App transport={core} />);
+  const more = await screen.findByRole('button', { name: /^More/ });
+  await vi.waitFor(() => expect(more).toBeEnabled());
+  return { core, user, more };
+}
+
+async function openFolder(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Open folder' }));
+  for (const text of [/made from/, /use this folder/]) {
+    await screen.findByText(text);
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Yes' }));
+  }
+  await screen.findByRole('heading', { name: 'Shortcuts' });
+}
+
+async function pick(user: ReturnType<typeof userEvent.setup>, more: HTMLElement, item: string | RegExp) {
+  await vi.waitFor(() => expect(more).toBeEnabled());
+  await user.click(more);
+  await user.click(await screen.findByRole('menuitem', { name: item }));
+}
+
+async function answer(user: ReturnType<typeof userEvent.setup>, text: RegExp, button: string) {
+  await screen.findByText(text);
+  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: button }));
+}
+
+describe('links and folders', () => {
+  it('opens each resource link through the core, also before a load', async () => {
+    const { core, user, more } = await start();
+    for (const label of ['User Manual', 'Profile Autoswitcher', 'Discord Chatroom', 'Troubleshooting', 'Accessories & Upgrades', 'Check out duckyPad Pro', 'Standard library docs'])
+      await pick(user, more, label);
+    await vi.waitFor(() => expect(core.opened).toEqual([
+      'link:user_manual', 'link:autoswitcher', 'link:discord', 'link:troubleshooting', 'link:store', 'link:duckypad_pro', 'link:stdlib_docs',
+    ]));
+  });
+
+  it('shows the backups notice, then the core opens the folder', async () => {
+    const { core, user, more } = await start();
+    await pick(user, more, 'Backups');
+    await answer(user, /All your backups are here!/, 'OK');
+    await vi.waitFor(() => expect(core.opened).toEqual(['folder:backups']));
+  });
+});
+
+describe('the standard library fetch', () => {
+  it('offers to show the fetched file once the fetch this page started ends', async () => {
+    const { core, user, more } = await start();
+    await pick(user, more, 'Fetch latest standard library');
+    await answer(user, /Fetch result: SUCCESS/, 'Yes');
+    await vi.waitFor(() => expect(core.opened).toEqual(['folder:stdlib']));
+    expect(core.sent.filter((m) => m.type === 'cmd' && m.command.name === 'fetch_stdlib')).toHaveLength(1);
+  });
+
+  it('shows nothing for a fetch the page did not start', async () => {
+    const { core } = await start();
+    act(() => core.publish({ stdlib_fetch: { running: false, result: 'NETWORK_ERROR' } }));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByText(/Fetch result/)).toBeNull();
+  });
+});
+
+describe('the app update notice', () => {
+  it('marks More and opens the release list when an update is available', async () => {
+    const { core, user, more } = await start();
+    act(() => core.publish({ app_update: { text: 'This app (5.0.0): Update available! Click me!', update_available: true } }));
+    await screen.findByRole('button', { name: 'More (app update available)' });
+    await pick(user, more, /Update available/);
+    await vi.waitFor(() => expect(core.opened).toEqual(['link:releases']));
+  });
+
+  it('shows the check result as a disabled item otherwise', async () => {
+    const { core, user, more } = await start();
+    act(() => core.publish({ app_update: { text: 'This app (5.0.0): Up to date', update_available: false } }));
+    await user.click(more);
+    expect(await screen.findByRole('menuitem', { name: /Up to date/ })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'More' })).toBeInTheDocument();
+  });
+});
+
+describe('import and export', () => {
+  it('keeps Import and Export off until a load', async () => {
+    const { user, more } = await start();
+    await user.click(more);
+    expect(await screen.findByRole('menuitem', { name: 'Import profile...' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('menuitem', { name: 'Export profiles...' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('imports a profile at the end of the list and selects it', async () => {
+    const { user, more } = await start();
+    await openFolder(user);
+    await pick(user, more, 'Import profile...');
+    await answer(user, /Select a duckyPad_Profile.zip file/, 'OK');
+    await screen.findByRole('heading', { name: 'Imported' });
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Shortcuts', 'Media', 'Imported']);
+    expect(screen.getByRole('tab', { name: 'Imported' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('exports the picked profiles into the chosen folder', async () => {
+    const { core, user, more } = await start();
+    await openFolder(user);
+    await pick(user, more, 'Export profiles...');
+    const picker = await screen.findByRole('dialog', { name: 'Select-a-Profile' });
+    await user.click(within(picker).getByRole('button', { name: 'Select' }));
+    expect(screen.getByRole('dialog', { name: 'Select-a-Profile' })).toBeInTheDocument(); // nothing picked: nothing happens
+    await user.click(within(picker).getByRole('checkbox', { name: 'Media' }));
+    await user.click(within(picker).getByRole('button', { name: 'Select' }));
+    await answer(user, /Export Complete!/, 'No');
+    await vi.waitFor(() => expect(core.exported).toEqual(['/example/profiles/duckyPad_Profile_Media.zip']));
+    expect(screen.queryByRole('dialog', { name: 'Select-a-Profile' })).toBeNull();
+    expect(core.sent).toContainEqual(expect.objectContaining({
+      command: { name: 'export_profiles', profiles: [1], folder: '/example/profiles' },
+    }));
+  });
+
+  it('keeps the picker open when the folder dialog is cancelled', async () => {
+    const { core, user, more } = await start({ pickerPath: null });
+    act(() => core.publish({ editable: true, connection: 'local_dir', device_model: 'pro', profile_names: ['a', 'b'] }));
+    await pick(user, more, 'Export profiles...');
+    const picker = await screen.findByRole('dialog', { name: 'Select-a-Profile' });
+    await user.click(within(picker).getByRole('button', { name: 'Select all' }));
+    await user.click(within(picker).getByRole('button', { name: 'Select' }));
+    await vi.waitFor(() => expect(within(picker).getByRole('button', { name: 'Select' })).toBeEnabled());
+    expect(screen.getByRole('dialog', { name: 'Select-a-Profile' })).toBeInTheDocument();
+    expect(core.sent.some((m) => m.type === 'cmd' && m.command.name === 'export_profiles')).toBe(false);
+  });
+});

@@ -28,6 +28,7 @@ These bugs are fixed in code and covered by tests with fakes, but no one has run
 | B154 | A 2020 Save no longer reuses the USB path Connect found | Save on a real 2020 on Windows, macOS and Linux |
 | B158 | A 2020 Save or Connect waits while the duckyPad still starts | Real 2020; steps in its archived row |
 | B170 to B173 | Connect errors: unplug during Connect, undecodable `profile_info.txt`, unreadable `config.txt`, the 2020 "replace the file" text | Real device; fakes only so far |
+| F13 | `push` runs Connect and Save without a window (`dpconfig.entrypoints.cli`) | `push` of a local folder to a real Pro (with `--profile`) and a real 2020: ends in "Done!" on the named profile; a refused delete question writes nothing; time the round trip for F14 |
 
 ## 3. Open structural remainders
 

@@ -10,10 +10,16 @@ import { Button } from '@ui-sdk/react/button';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { CoreClient, type UiError } from './core/client';
-import type { Command, Question } from './generated/core-protocol';
+import type { Command, Question, Reply } from './generated/core-protocol';
+import { MoreMenu } from './MoreMenu';
 import { ProfileGrid } from './ProfileGrid';
 import { ProfileSettings } from './ProfileSettings';
 import { ProfileActions } from './ProfileActions';
+import { useProfileReorder } from './profileReorder';
+import { KeySettings } from './KeySettings';
+import { HeaderEditor } from './editor/HeaderEditor';
+import { ScriptEditor } from './editor/ScriptEditor';
+import { TextSender } from './editor/textSender';
 import { statusLine } from './status';
 import { useTheme, type ThemeChoice } from './theme';
 import type { Transport } from './transport';
@@ -22,44 +28,64 @@ import type { Transport } from './transport';
 export const TITLE = `duckyPad Configurator v${__APP_VERSION__}`;
 
 export function App({ transport }: { transport: Transport }) {
-  const [client, setClient] = useState<CoreClient | null>(null);
+  const [core, setCore] = useState<{ client: CoreClient; text: TextSender } | null>(null);
   const [theme, setTheme] = useTheme(transport);
 
   useEffect(() => {
-    const next = new CoreClient(transport);
-    setClient(next);
+    // The core's flush request takes the text the editors still hold (core-protocol.md, rule 6).
+    const next = new CoreClient(transport, () => text.pending.forFlush());
+    const text = new TextSender(next);
+    setCore({ client: next, text });
     void next.start();
-    return () => next.dispose();
+    return () => {
+      text.dispose();
+      next.dispose();
+    };
   }, [transport]);
 
   useEffect(() => {
     transport.setWindowTitle(TITLE).catch(() => {});
   }, [transport]);
 
-  return client ? <Frame client={client} theme={theme} onTheme={setTheme} /> : null;
+  return core ? <Frame client={core.client} text={core.text} theme={theme} onTheme={setTheme} /> : null;
 }
 
 interface FrameProps {
   client: CoreClient;
+  text: TextSender;
   theme: ThemeChoice;
   onTheme: (choice: ThemeChoice) => void;
 }
 
 /** Layout B: top bar, the pad on a canvas, and a bottom bar with the status and Connect and Save. */
-function Frame({ client, theme, onTheme }: FrameProps) {
+function Frame({ client, text, theme, onTheme }: FrameProps) {
   const view = useSyncExternalStore(client.subscribe, client.getView);
   const state = view.phase === 'ready' ? view.state : null;
   const busy = !!state?.operation;
   const [awaitingReply, setAwaitingReply] = useState(false);
+  const [commandCount, setCommandCount] = useState(0);
   const locked = busy || awaitingReply;
+  text.busy = busy;
+  const textIdle = useSyncExternalStore(text.pending.subscribe, text.pending.idle);
 
-  function send(command: Command): void {
-    if (locked) return;
+  // The editors' pending text goes first, so a command never acts on a selection the text was not typed for.
+  // The reply is the last command's, or null when the page was locked (MoreMenu reads it).
+  function send(command: Command | readonly Command[]): Promise<Reply | null> {
+    if (locked) return Promise.resolve(null);
+    return run(Array.isArray(command) ? command : [command]);
+  }
+
+  function run(commands: readonly Command[]): Promise<Reply | null> {
     setAwaitingReply(true);
-    void client.command(command).finally(() => setAwaitingReply(false));
+    return text.run(commands).finally(() => {
+      setAwaitingReply(false);
+      setCommandCount((n) => n + 1);
+    });
   }
 
   const status = statusLine(view);
+  const reorder = useProfileReorder({ count: state?.profile_names.length ?? 0, selected: state?.selected_profile ?? null,
+    disabled: locked || !state?.editable, send });
 
   return (
     <div className="app">
@@ -70,6 +96,7 @@ function Frame({ client, theme, onTheme }: FrameProps) {
             duckyPad Configurator<small>v{__APP_VERSION__}</small>
           </div>
           <TabsList className="profiles" aria-label="Profiles" onKeyDown={(event) => {
+            if (reorder.onListKeyDown(event)) return;
             if (!['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'].includes(event.key)) return;
             const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')];
             const current = tabs.findIndex((tab) => tab === event.target);
@@ -81,13 +108,18 @@ function Frame({ client, theme, onTheme }: FrameProps) {
             next?.click();
           }}>
             {state?.profile_names.map((name, index) => (
-              <TabsTab key={index} disabled={awaitingReply} className="profile-tab" value={String(index)}>{name}</TabsTab>
+              <TabsTab key={index} disabled={awaitingReply} className="profile-tab" value={String(index)} {...reorder.tabProps(index)}>{name}</TabsTab>
             ))}
           </TabsList>
           {state?.editable && !busy && !view.question && (
             <ProfileActions key={JSON.stringify([state.root_path, state.selected_profile, state.profile?.name])}
               state={state} disabled={awaitingReply} send={send} />
           )}
+          {state && (
+            <MoreMenu state={state} disabled={locked} blocked={busy || !!view.question} send={send}
+              chooseFolder={(title) => client.choosePath('askdirectory', title)} latest={() => client.getView().state} />
+          )}
+          {state && <HeaderEditor state={state} busy={busy} pending={awaitingReply} stale={!textIdle} onText={text.put} run={run} />}
           <label className="theme-pick">
             Theme
             <select value={theme} onChange={(e) => onTheme(e.target.value as ThemeChoice)}>
@@ -102,9 +134,19 @@ function Frame({ client, theme, onTheme }: FrameProps) {
             {state && state.connection !== 'none' ? (
               state.profile && state.selected_profile !== null ? (
                 <TabsPanel key={state.selected_profile} value={String(state.selected_profile)} className="profile-panel">
-                  <ProfileGrid state={state} profile={state.profile} disabled={locked} onPage={(direction) => send({ name: 'turn_page', direction })} />
+                  <ProfileGrid state={state} profile={state.profile} disabled={locked} send={send} />
                   <ProfileSettings profile={state.profile} model={state.device_model}
                     disabled={busy || !state.editable} pending={awaitingReply} send={send} />
+                  {state.key_editor && (
+                    <KeySettings profileIndex={state.selected_profile} profile={state.profile} editor={state.key_editor}
+                      limit={state.key_name_limit} disabled={busy || !state.editable} pending={awaitingReply}
+                      stale={!textIdle} send={send} onText={text.put} sendNow={() => { if (!busy) void text.run([]); }} />
+                  )}
+                  {state.key_editor?.exists && (
+                    <ScriptEditor state={state} keyEditor={state.key_editor} readOnly={busy || !state.editable}
+                      pending={awaitingReply} stale={!textIdle} generation={commandCount} onText={text.put} send={send}
+                      heldText={(target) => { const held = text.pending.peek(target); return held && 'text' in held ? held.text : undefined; }} />
+                  )}
                 </TabsPanel>
               ) : <p className="loaded">{state.profile_names.length ? 'Select a profile to view its keys.' : 'No profiles in this folder.'}</p>
             ) : (

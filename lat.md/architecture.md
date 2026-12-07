@@ -31,7 +31,7 @@ UI logic that is not Tk goes to the service layer if it meets that contract as i
 
 ## Entrypoints
 
-Three programs share the layers below. Each has its own extra import check in the layer contract.
+Four programs share the layers below. Each has its own extra import check in the layer contract.
 
 ### Tk GUI
 
@@ -44,6 +44,12 @@ Importing `tk_gui` builds nothing; the only import-time side effect is setting `
 The app without a window, for the new UI. It speaks JSON lines over stdio and owns all state; the protocol is in [[new-ui#Core protocol]].
 
 [[src/dpconfig/entrypoints/core_process/core.py#Core]] reads lines on the main thread and runs edits and operations in order on one flow thread. [[src/dpconfig/entrypoints/core_process/operations.py#Operations]] drives the same Connect and Save flows the Tk GUI uses. [[src/dpconfig/entrypoints/core_process/editor.py#Editor]] maps editor commands onto the four UI flows. The process must not import any UI library or the MCP server.
+
+### Push command
+
+`push` runs Connect and Save without a window, with a local profile folder as the model (F13). It must not import a UI library, the MCP server or the core process.
+
+[[src/dpconfig/entrypoints/cli/push.py#push]] calls the same Connect and Save flows with the headless ports of [[src/dpconfig/entrypoints/cli/headless.py#HeadlessDialogs]], which refuse every data-guarding question unless `--yes`, and the `device_wiring` adapters through [[src/dpconfig/entrypoints/cli/push.py#PushAdapters]]. The device then equals the folder, except what the target's load skipped (B4). A folder whose own load left out keys, profile folders or lines is refused before any device step, since Save would delete the device's copy without a question; `--allow-skipped` pushes it and keeps those files on the device. F8's Deploy can call the same function. Details in [[docs/hid-dev-loop.md]] section 3.2.
 
 ### MCP server
 

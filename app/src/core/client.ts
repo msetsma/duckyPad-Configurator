@@ -6,6 +6,7 @@ import {
   PROTOCOL,
   type Command,
   type CoreMessage,
+  type ErrorCode,
   type FlushEdit,
   type HelloReply,
   type Question,
@@ -54,13 +55,15 @@ const INITIAL: CoreView = {
   progress: null,
 };
 
-/** The text edits the page still holds when the core asks (`flush`). Slice 4.6 gives the editor's; none until then. */
+/** The text edits the page still holds when the core asks (`flush`): the editors' (`editor/pendingText.ts`). */
 export type PendingEdits = () => FlushEdit[];
 
 export class CoreClient {
   private view: CoreView = INITIAL;
   private readonly listeners = new Set<() => void>();
   private readonly waiting = new Map<number, (reply: Reply) => void>();
+  /** The error codes a caller handles itself, by command id. */
+  private readonly quiet = new Map<number, readonly ErrorCode[]>();
   // Ids start from the clock, so a reply meant for the page before a reload never matches this page's commands.
   private nextId = Date.now() * 1000;
   private nextErrorId = 1;
@@ -117,9 +120,10 @@ export class CoreClient {
     else this.unsubscribe.push(off);
   }
 
-  /** Send one command; resolves with its reply. A failed reply is also shown as an error. */
-  command(command: Command): Promise<Reply> {
+  /** Send one command; resolves with its reply. A failed reply is also shown as an error, unless its code is in `quiet`. */
+  command(command: Command, quiet: readonly ErrorCode[] = []): Promise<Reply> {
     const id = this.nextId++;
+    if (quiet.length) this.quiet.set(id, quiet);
     return new Promise((resolve) => {
       this.waiting.set(id, resolve);
       this.transport.send({ type: 'cmd', id, command }).catch((e) => {
@@ -135,6 +139,16 @@ export class CoreClient {
   answer(id: number, value: boolean | number | string | null): void {
     if (this.view.question?.id === id) this.set({ question: null });
     this.transport.send({ type: 'answer', id, value }).catch((e) => this.addError('Answer not sent', String(e)));
+  }
+
+  /** A native picker the page opens itself (Export's folder, I6); null for Cancel or a failed picker. */
+  async choosePath(kind: 'askdirectory' | 'askopenfilename', title: string | null): Promise<string | null> {
+    try {
+      return (await this.transport.pickPath(kind, title)) || null;
+    } catch (error) {
+      this.addError('Could not open the picker', String(error));
+      return null;
+    }
   }
 
   dismissError(id: number): void {
@@ -168,7 +182,9 @@ export class CoreClient {
             this.replaceError('Close failed', `${reply.error.code}: ${reply.error.message}`);
           return;
         }
-        if (!reply.ok && reply.error?.code !== 'cancelled')
+        const quiet = this.quiet.get(reply.id) ?? [];
+        this.quiet.delete(reply.id);
+        if (!reply.ok && reply.error?.code !== 'cancelled' && !quiet.includes(reply.error?.code as ErrorCode))
           this.addError(`Command failed (${reply.error?.code ?? 'unknown'})`, reply.error?.message ?? '');
         const done = this.waiting.get(reply.id);
         this.waiting.delete(reply.id);

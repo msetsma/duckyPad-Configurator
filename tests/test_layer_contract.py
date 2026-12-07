@@ -194,6 +194,12 @@ MCP_SERVER = LayerContract(MCP_SERVER_LAYER, ('tkinter', 'darkdetect', TK_LAYER,
 # imports no UI library (no Tk, not even in a function, no ``darkdetect``), no Tk UI module and not the MCP server.
 CORE_PROCESS = LayerContract(CORE_PROCESS_LAYER, ('tkinter', 'darkdetect', TK_LAYER, MCP_SERVER_LAYER))
 
+# F13: the command line (``push``) runs Connect and Save without a window. It is under ``ENTRYPOINTS``; on top of
+# that it imports no UI library (no Tk, not even in a function, no ``darkdetect``), no Tk UI module, neither the
+# MCP server nor the core process, and not the MCP SDK.
+CLI_LAYER = 'dpconfig.entrypoints.cli'
+CLI = LayerContract(CLI_LAYER, ('tkinter', 'darkdetect', TK_LAYER, MCP_SERVER_LAYER, CORE_PROCESS_LAYER, *SDK))
+
 
 def _is_under(name: str, prefix: str) -> bool:
     return name == prefix or name.startswith(f'{prefix}.')
@@ -388,6 +394,26 @@ def test_core_process_contract_flags_lazy_tkinter_and_the_mcp_server(tmp_path: P
         (2, 'darkdetect'),
         (3, 'dpconfig.entrypoints.mcp_server'),
         (3, 'dpconfig.entrypoints.mcp_server.tree_tools'),
+        (5, 'tkinter'),
+    ]
+
+
+def test_cli_imports_no_ui_library_and_no_other_entrypoint() -> None:
+    files = _app_files(SRC, app_modules())
+    assert f'{CLI_LAYER}.push' in {module for module, _ in files}
+    assert violations(CLI, files) == []
+
+
+def test_cli_contract_flags_lazy_tkinter_the_core_and_pydantic(tmp_path: Path) -> None:
+    source = (
+        'from dpconfig.service_layer import save_flow\nimport pydantic\n'
+        'from dpconfig.entrypoints.core_process import core\ndef f() -> None:\n    import tkinter\n'
+    )
+    path = _write(tmp_path, 'dpconfig/entrypoints/cli/some_module.py', source)
+    assert [(v.line, v.imported) for v in violations(CLI, _app_files(tmp_path, [path]))] == [
+        (2, 'pydantic'),
+        (3, 'dpconfig.entrypoints.core_process'),
+        (3, 'dpconfig.entrypoints.core_process.core'),
         (5, 'tkinter'),
     ]
 
