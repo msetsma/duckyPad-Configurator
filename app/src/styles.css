@@ -36,7 +36,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .btn.primary { background: var(--accent); color: var(--accent-fg); border-color: transparent; font-weight: 600; }
 .btn.ghost { border-color: transparent; background: transparent; }
 /* Disabled: own colours, no opacity, so the label stays readable on every surface. */
-.btn:disabled, .btn.primary:disabled { color: var(--disabled-fg); background: var(--disabled-bg); border-color: var(--divider); cursor: not-allowed; font-weight: 400; }
+.btn:disabled, .btn.primary:disabled, .btn[aria-disabled="true"] { color: var(--disabled-fg); background: var(--disabled-bg); border-color: var(--divider); cursor: not-allowed; font-weight: 400; }
 
 /* Frame: the work area (top bar and stage, locked during an operation) over the bottom bar. */
 .app { display: grid; grid-template-rows: 1fr auto; height: 100%; }

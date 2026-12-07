@@ -9,13 +9,23 @@ test('edit profile colors, dimming and encoder sensitivity on a Pro', async ({ p
   await expect(question).toContainText('use this folder');
   await question.getByRole('button', { name: 'Yes' }).click();
 
-  await page.getByRole('button', { name: 'Background color' }).click();
+  const dim = page.getByRole('checkbox', { name: 'Dim unused keys' });
+  await dim.focus();
+  await page.keyboard.press('Space');
+  await expect(dim).not.toBeChecked();
+  await expect(dim).not.toHaveAttribute('aria-readonly', 'true');
+  await expect(dim).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(dim).toBeChecked();
+  const background = page.getByRole('button', { name: 'Background color' });
+  await background.click();
   const picker = page.getByRole('dialog', { name: 'Background color for Shortcuts profile' });
   await picker.getByRole('textbox', { name: 'Hex color' }).fill('#fafafa');
   await picker.getByRole('button', { name: 'Apply' }).click();
   const keys = page.getByRole('list', { name: 'Keys', exact: true }).getByRole('listitem');
   await expect(keys.first()).toHaveCSS('background-color', 'rgb(250, 250, 250)');
   await expect(keys.first()).toHaveCSS('color', 'rgb(0, 0, 0)');
+  await expect(background).toBeFocused();
   await page.getByRole('checkbox', { name: 'Dim unused keys' }).click();
   await expect(keys.nth(1)).toHaveCSS('background-color', 'rgb(250, 250, 250)');
 

@@ -6,10 +6,11 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from '@ui-sdk/react/alert-dialog';
+import { Button } from '@ui-sdk/react/button';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { CoreClient, type UiError } from './core/client';
-import type { Question } from './generated/core-protocol';
+import type { Command, Question } from './generated/core-protocol';
 import { ProfileGrid } from './ProfileGrid';
 import { ProfileSettings } from './ProfileSettings';
 import { ProfileActions } from './ProfileActions';
@@ -49,12 +50,21 @@ function Frame({ client, theme, onTheme }: FrameProps) {
   const view = useSyncExternalStore(client.subscribe, client.getView);
   const state = view.phase === 'ready' ? view.state : null;
   const busy = !!state?.operation;
+  const [awaitingReply, setAwaitingReply] = useState(false);
+  const locked = busy || awaitingReply;
+
+  function send(command: Command): void {
+    if (locked) return;
+    setAwaitingReply(true);
+    void client.command(command).finally(() => setAwaitingReply(false));
+  }
+
   const status = statusLine(view);
 
   return (
     <div className="app">
       <Tabs className="work" inert={busy} loop={false} value={state?.selected_profile?.toString() ?? null}
-        onValueChange={(index) => { if (index !== null) void client.command({ name: 'select_profile', index: Number(index) }); }}>
+        onValueChange={(index) => { if (index !== null) send({ name: 'select_profile', index: Number(index) }); }}>
         <header className="topbar">
           <div className="brand">
             duckyPad Configurator<small>v{__APP_VERSION__}</small>
@@ -71,12 +81,12 @@ function Frame({ client, theme, onTheme }: FrameProps) {
             next?.click();
           }}>
             {state?.profile_names.map((name, index) => (
-              <TabsTab key={index} className="profile-tab" value={String(index)}>{name}</TabsTab>
+              <TabsTab key={index} disabled={awaitingReply} className="profile-tab" value={String(index)}>{name}</TabsTab>
             ))}
           </TabsList>
           {state?.editable && !busy && !view.question && (
             <ProfileActions key={JSON.stringify([state.root_path, state.selected_profile, state.profile?.name])}
-              state={state} send={(command) => { void client.command(command); }} />
+              state={state} disabled={awaitingReply} send={send} />
           )}
           <label className="theme-pick">
             Theme
@@ -92,9 +102,9 @@ function Frame({ client, theme, onTheme }: FrameProps) {
             {state && state.connection !== 'none' ? (
               state.profile && state.selected_profile !== null ? (
                 <TabsPanel key={state.selected_profile} value={String(state.selected_profile)} className="profile-panel">
-                  <ProfileGrid state={state} profile={state.profile} onPage={(direction) => void client.command({ name: 'turn_page', direction })} />
+                  <ProfileGrid state={state} profile={state.profile} disabled={locked} onPage={(direction) => send({ name: 'turn_page', direction })} />
                   <ProfileSettings profile={state.profile} model={state.device_model}
-                    disabled={busy || !state.editable} send={(command) => void client.command(command)} />
+                    disabled={busy || !state.editable} pending={awaitingReply} send={send} />
                 </TabsPanel>
               ) : <p className="loaded">{state.profile_names.length ? 'Select a profile to view its keys.' : 'No profiles in this folder.'}</p>
             ) : (
@@ -117,7 +127,7 @@ function Frame({ client, theme, onTheme }: FrameProps) {
           </div>
         </div>
         <div className="actions">
-          <button className="btn" disabled={!state || busy} onClick={() => void client.command({ name: 'open_folder' })}>Open folder</button>
+          <Button className="btn" focusableWhenDisabled={awaitingReply} disabled={!state || locked} onClick={() => send({ name: 'open_folder' })}>Open folder</Button>
           {/* Connect and Save come with slices 4.8 and 4.9; until then they stay off. */}
           <button className="btn" disabled>
             Connect

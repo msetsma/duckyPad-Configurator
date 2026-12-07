@@ -1,3 +1,4 @@
+import { Button } from '@ui-sdk/react/button';
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from '@ui-sdk/react/dialog';
 import { Input } from '@ui-sdk/react/input';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu';
@@ -12,7 +13,7 @@ const nameActions = {
   rename_profile: 'Rename profile',
 } satisfies Record<NameCommand, string>;
 
-export function ProfileActions({ state, send }: { state: State; send: (command: Command) => void }) {
+export function ProfileActions({ state, disabled, send }: { state: State; disabled: boolean; send: (command: Command) => void }) {
   const [naming, setNaming] = useState<NameCommand | null>(null);
   const [draft, setDraft] = useState('');
   const selected = state.selected_profile;
@@ -25,9 +26,9 @@ export function ProfileActions({ state, send }: { state: State; send: (command: 
   const valid = !!name && clash < 0;
   return (
     <>
-      <button className="btn ghost" disabled={full} onClick={() => begin('new_profile')}>New profile</button>
+      <Button className="btn ghost" focusableWhenDisabled={disabled} disabled={disabled || full} onClick={() => begin('new_profile')}>New profile</Button>
       <Menu>
-        <MenuTrigger className="btn" disabled={selected === null}>Profile actions</MenuTrigger>
+        <MenuTrigger className="btn" focusableWhenDisabled={disabled} disabled={disabled || selected === null}>Profile actions</MenuTrigger>
         <MenuContent className="profile-menu">
           <MenuItem disabled={full} onSelect={() => begin('duplicate_profile')}>Duplicate</MenuItem>
           <MenuItem onSelect={() => begin('rename_profile')}>Rename</MenuItem>
