@@ -27,6 +27,10 @@ Set `DUCKYPAD_TEST_WINDOW_POS` to a Tk position such as `+-1400+-300` to open ev
 
 `pyproject.toml` holds the pytest config: `testpaths = tests`, `pythonpath = src, tests` (so tests import app modules by their plain names), and `--strict-markers`. `tests/conftest.py` points `HOME`, `APPDATA`, `XDG_DATA_HOME` and the other home variables at a throwaway folder before any app module is imported, so no test reads or writes your real backups, `hid_dump` or stdlib cache. No test needs a device by default: the `hardware` test is skipped unless `DUCKYPAD_HW_TESTS=1`. The `gui` tests do not run by default (D14); run by hand with `-m gui`, they need a display, since they open real Tk windows, and `tests/conftest.py` skips them only on Linux when `DISPLAY` is unset (Windows and macOS always count as having a display). CI (`.github/workflows/tests.yml`) runs the suite without them on Windows, macOS and Linux with Python 3.13 only.
 
+### Hosted macOS runner availability
+
+When a macOS PR job is waiting for a hosted runner, or GitHub cancels it because no runner picked it up, report macOS as unverified. Once the other checks pass, the PR is ready for handoff without waiting for or retrying that job. Investigate build and test failures from jobs that ran. For an unexplained cancellation, check the job annotations before applying this rule.
+
 ## Suites
 
 | Folder | What it locks | How |
