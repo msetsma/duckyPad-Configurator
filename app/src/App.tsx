@@ -118,7 +118,7 @@ function Frame({ client, pendingEdits, theme, onTheme }: FrameProps) {
                   {state.key_editor && (
                     <KeySettings profileIndex={state.selected_profile} profile={state.profile} editor={state.key_editor}
                       limit={state.key_name_limit} disabled={busy || !state.editable} pending={awaitingReply}
-                      send={send} sendText={(edit) => { if (!busy) void client.command(edit); }} pendingEdits={pendingEdits} />
+                      send={send} sendText={(edit) => client.command(edit, ['refused'])} pendingEdits={pendingEdits} />
                   )}
                 </TabsPanel>
               ) : <p className="loaded">{state.profile_names.length ? 'Select a profile to view its keys.' : 'No profiles in this folder.'}</p>

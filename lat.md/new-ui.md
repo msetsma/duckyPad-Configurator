@@ -26,7 +26,7 @@ The shell opens the native picker through [[app/src-tauri/src/lib.rs#pick_path]]
 
 [[app/src/KeySettings.tsx#KeySettings]] edits the selected slot from `State.key_editor`: the name box, Remove key, Custom key color, the key colour picker and the two key options.
 
-The name box sends `rename_key` after a pause in typing, on Enter on a 2020, and on blur. Until then the text is held in [[app/src/pendingEdits.ts#PendingEdits]]: the page sends held text before its next command and answers the core's flush with it, so a name never lands on another key. The hint follows `State.key_name_limit`; [[app/src/KeySettings.tsx#nameFit]] shows what the core will store. An empty slot shows only the name box, and typing a name makes the key.
+The name box sends `rename_key` after a pause in typing, on Enter on a 2020, and on blur. Until then the text is held in [[app/src/pendingEdits.ts#PendingEdits]]: the page sends held text before its next command and answers the core's flush with it, so a name never lands on another key. A name the core refuses because an operation just started is held again, for that operation's flush or the next pause. The hint follows `State.key_name_limit`; [[app/src/KeySettings.tsx#nameFit]] shows what the core will store. An empty slot shows only the name box, and typing a name makes the key.
 
 ## Windows test installer
 

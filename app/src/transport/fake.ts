@@ -200,7 +200,8 @@ export class FakeCore implements Transport {
       case 'turn_page': {
         const page = (this.state.expansion_page + (command.direction === 'next' ? 1 : 3)) % 4;
         const channels = Array.from({ length: 8 }, (_, i) => 36 + page * 8 + i);
-        this.publish({ expansion_page: page, visible_slots: [...this.state.visible_slots.filter((n) => n < 36), ...channels] });
+        this.publish({ expansion_page: page, visible_slots: [...this.state.visible_slots.filter((n) => n < 36), ...channels],
+          selected_key: null, key_editor: null });
         return this.reply(msg.id);
       }
       case 'set_profile_color':
@@ -214,8 +215,11 @@ export class FakeCore implements Transport {
           kind: 'showinfo', title: 'howdy!',
           message: "This doubles the rotary encoder's sensitivity.\n\nOnly for SMOOTH encoders!\n\nLeave unchecked if unsure.",
         }));
+        // Every profile setting but the half-step boxes redraws the profile, which clears the key
+        // selection (`key_grid_flow.refresh_profile`); a key-down colour while that box is off does nothing.
+        const refresh = command.name !== 'set_halfstep' && (command.name !== 'set_keydown_color' || this.profiles[index].kd_color !== null);
         this.profiles[index] = profile;
-        this.publish({ profile, unsaved: this.profilesChanged() });
+        this.publish({ profile, unsaved: this.profilesChanged(), ...(refresh ? { selected_key: null, key_editor: null } : {}) });
         return this.reply(msg.id);
       }
       case 'select_key':

@@ -23,7 +23,7 @@ const empty: KeyEditor = { slot: 7, exists: false, name_text: '', script: '', ch
 
 function panel(props: Partial<Parameters<typeof KeySettings>[0]> = {}) {
   const send = vi.fn();
-  const sendText = vi.fn();
+  const sendText = vi.fn().mockResolvedValue({ type: 'reply', id: 1, ok: true, error: null });
   const pendingEdits = new PendingEdits();
   const all = {
     profileIndex: 2, profile, editor, limit: 'portrait' as const, disabled: false, send, sendText, pendingEdits, ...props,
@@ -146,6 +146,32 @@ describe('key settings panel', () => {
     }
   });
 
+  it('holds a name again when the core refused it for an operation, and sends it after', async () => {
+    vi.useFakeTimers();
+    try {
+      const { sendText, pendingEdits, rerender } = panel();
+      vi.mocked(sendText).mockResolvedValueOnce({ type: 'reply', id: 1, ok: false, error: { code: 'refused', message: 'close_request is running' } });
+      fireEvent.change(screen.getByRole('textbox', { name: 'Key name' }), { target: { value: 'Race' } });
+      await act(async () => vi.advanceTimersByTime(NAME_PAUSE_MS));
+      expect(sendText).toHaveBeenCalledTimes(1);
+      rerender({ disabled: true });
+      expect(pendingEdits.take()).toEqual([{ name: 'rename_key', profile: 2, slot: 4, text: 'Race' }]);
+      // Not taken by a flush: it goes out again once editing is back.
+      vi.mocked(sendText).mockResolvedValueOnce({ type: 'reply', id: 1, ok: false, error: { code: 'refused', message: '' } });
+      fireEvent.change(screen.getByRole('textbox', { name: 'Key name' }), { target: { value: 'Race2' } });
+      rerender({ disabled: false });
+      await act(async () => vi.advanceTimersByTime(NAME_PAUSE_MS));
+      expect(sendText).toHaveBeenCalledTimes(2);
+      rerender({ disabled: true });
+      rerender({ disabled: false });
+      await act(async () => vi.advanceTimersByTime(NAME_PAUSE_MS));
+      expect(sendText).toHaveBeenCalledTimes(3);
+      expect(sendText).toHaveBeenLastCalledWith({ name: 'rename_key', profile: 2, slot: 4, text: 'Race2' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("follows the core's name while the box holds no edit", () => {
     const { rerender } = panel();
     rerender({ editor: { ...editor, name_text: '' } });
@@ -161,6 +187,7 @@ describe('name fit', () => {
     expect(nameFit('Long name', 'dp20', true)).toBe('7/7 · saved as "Long na"');
     expect(nameFit(' \nx', 'portrait', true)).toBe('Line 1 is empty, so the name stays. Use Remove key to empty the slot.');
     expect(nameFit('', 'portrait', false)).toBe('');
+    expect(nameFit('a\nb\nc', 'portrait', true)).toBe('1/7 · 1/7 · only 2 lines are kept');
   });
 
   it('describes the name box with the hint and the fit', () => {
@@ -232,6 +259,26 @@ describe('key settings in the app', () => {
     await vi.waitFor(() => expect(within(screen.getByRole('list', { name: 'Keys' })).getByText('Paste')).toBeInTheDocument());
     expect(screen.getByRole('checkbox', { name: 'Press any key to abort' })).toBeChecked();
     expect(screen.getByText('Unsaved')).toBeInTheDocument();
+  });
+
+  it('sends a held name before a command even when the box keeps the focus', async () => {
+    const { core } = await openKey(0);
+    const box = screen.getByRole('textbox', { name: 'Key name' });
+    box.focus();
+    fireEvent.change(box, { target: { value: 'Mute' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Disable auto-repeat' }));
+    expect(box).toHaveFocus();
+    const commands = core.sent.flatMap((m) => (m.type === 'cmd' ? [m.command.name] : []));
+    expect(commands.slice(-2)).toEqual(['rename_key', 'set_dont_repeat']);
+    await vi.waitFor(() => expect(within(screen.getByRole('list', { name: 'Keys' })).getByText('Mute')).toBeInTheDocument());
+    await new Promise((r) => setTimeout(r, NAME_PAUSE_MS * 2));
+    expect(core.sent.filter((m) => m.type === 'cmd' && m.command.name === 'rename_key')).toHaveLength(1);
+  });
+
+  it('closes the panel when a profile setting clears the key selection, as the core does', async () => {
+    const { user } = await openKey(0);
+    await user.click(screen.getByRole('checkbox', { name: 'Dim unused keys' }));
+    await vi.waitFor(() => expect(screen.queryByRole('group', { name: 'Key settings' })).toBeNull());
   });
 
   it('makes a key in an empty slot and removes it again', async () => {

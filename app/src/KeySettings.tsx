@@ -1,7 +1,7 @@
 import { Button } from '@ui-sdk/react/button';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type {
-  KeyEditor, KeyNameLimitKind, ProfileView, RemoveKey, RenameKey, SetAllowAbort, SetDontRepeat, SetKeyColor,
+  KeyEditor, Reply, KeyNameLimitKind, ProfileView, RemoveKey, RenameKey, SetAllowAbort, SetDontRepeat, SetKeyColor,
   SetKeyCustomColor,
 } from './generated/core-protocol';
 import { cleanKeyName, KEY_NAME_HINT_LETTERS, KEY_NAME_MAX_CHARS } from './keyName';
@@ -31,7 +31,8 @@ interface KeySettingsProps {
   /** A command waits for its reply: the buttons and boxes wait too; the name box keeps taking text. */
   pending?: boolean;
   send: (command: KeySettingCommand) => void;
-  sendText: (edit: RenameKey) => void;
+  /** Sends a name; a `refused` reply (an operation started meanwhile) puts the text back on hold. */
+  sendText: (edit: RenameKey) => Promise<Reply>;
   pendingEdits: PendingEdits;
 }
 
@@ -74,7 +75,7 @@ interface NameBoxProps {
   limit: KeyNameLimitKind | null;
   exists: boolean;
   disabled: boolean;
-  sendText: (edit: RenameKey) => void;
+  sendText: (edit: RenameKey) => Promise<Reply>;
   pendingEdits: PendingEdits;
 }
 
@@ -112,8 +113,21 @@ function KeyNameBox({ profileIndex, slot, text, limit, exists, disabled, sendTex
     // While an operation runs the edit stays held: the core asks for it with its flush.
     if (disabledNow.current) return;
     const edit = take();
-    if (edit) sendText(edit);
+    if (!edit) return;
+    void sendText(edit).then((reply) => {
+      // The core took an operation just before this text (the shell's close, say): hold it again
+      // for that operation's flush, or for the next pause once the operation ends. Newer text wins.
+      if (reply.error?.code === 'refused' && !held.current) held.current = edit;
+    });
   }, [take, sendText]);
+
+  // An operation ended or editing came back: send what is still held.
+  // Only a change of `disabled` re-arms the pause; a parent render (a new `sendHeld`) must not.
+  useEffect(() => {
+    if (disabled || !held.current) return;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(sendHeld, NAME_PAUSE_MS);
+  }, [disabled]);
 
   function change(value: string): void {
     const next = oneLine ? value.replace(/[\r\n]/g, '') : value;
@@ -162,6 +176,7 @@ export function nameFit(draft: string, limit: KeyNameLimitKind | null, exists: b
   const lines = oneLine ? cleaned.slice(0, 1) : cleaned;
   if (!lines[0]) return exists ? 'Line 1 is empty, so the name stays. Use Remove key to empty the slot.' : '';
   const parts = [lines.map((line) => `${line.length}/${KEY_NAME_MAX_CHARS}`).join(' · ')];
+  if (draft.replaceAll('\r', '').split('\n').length > lines.length) parts.push('only 2 lines are kept');
   if (limit && lines.some((line) => line.length > KEY_NAME_HINT_LETTERS[limit])) parts.push('may not fit on the OLED');
   const typed = draft.replaceAll('\r', '').split('\n').slice(0, lines.length);
   if (typed.some((line, i) => line !== lines[i])) parts.push(`saved as "${lines.filter(Boolean).join(' / ')}"`);
