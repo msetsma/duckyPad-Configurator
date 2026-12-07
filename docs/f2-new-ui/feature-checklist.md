@@ -76,6 +76,10 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | P14 | "Increase RE Sensitivity": Upper and Lower checkboxes (encoder half-step), with a one-time notice "Only for SMOOTH encoders!" | `profile_list_flow.set_halfstep` (`_HALFSTEP_NOTICE`) | 4.3 implemented | Pro (Tk also shows it for a 2020) |
 | P15 | Profile edits hide the script panel and clear the key selection (B67) | `key_grid_flow.refresh_profile` | 4.3 | both |
 | P16 | Up and Down arrow keys in the focused profile list move the selection and show that profile (Tk listbox default) | `ui_profiles._build_list` (`<<ListboxSelect>>`), `key_grid_flow.select_profile` | 4.2 done | both |
+| P17 | (new) Drag a profile tab onto another tab: the profile moves to that row and stays selected; Escape or a drop off the tabs cancels (edge case PR-17) | `editor.Editor._move_profile_to` (series of `profile_list_flow.shift_up` or `shift_down`), `profileReorder.useProfileReorder` | 4.3 done | both |
+| P18 | (new) "Move to position..." in the profile menu: asks for a row from 1 to the profile count and moves the selected profile there in one command (PR-17) | `editor.Editor._move_profile_to`, `ProfileMoveDialog` | 4.3 done | both |
+| P19 | (new) Alt+Left or Alt+Up and Alt+Right or Alt+Down move the focused profile tab one row; Alt+Home and Alt+End move it to the first or last row. The focus stays on the moved tab (D10, PR-17) | `profileReorder.keyTarget`, `editor.Editor._move_profile_to` | 4.3 done | both |
+| P20 | (new) Removing the last row selects the row before it; Tk selects nothing (owner decision on edge case PR-7). Removing the only profile selects nothing | `editor.Editor._remove_profile` | 4.3 done | both |
 
 ## 3. Key grid, encoders and expansion channels
 

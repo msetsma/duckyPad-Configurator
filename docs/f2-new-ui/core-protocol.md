@@ -75,8 +75,9 @@ Every editor command is an `edit`. It runs the Tk handler of the same widget (`p
 |---|---|---|---|
 | `select_profile` | `index` | a pick in the profile list: expansion module 1, no key selected | |
 | `new_profile`, `duplicate_profile`, `rename_profile` | `new_name` | New, Duplicate, Rename (cleaned to 15 bytes; a clash changes nothing) | |
-| `remove_profile` | | the X button; the row that took its place is selected | `askyesno_warning` |
+| `remove_profile` | | the X button; the row that took its place is selected, or the row before it when the last row was removed (Tk selects nothing there) | `askyesno_warning` |
 | `move_profile` | `direction`: `up`, `down` | the arrow buttons | |
+| `move_profile_to` | `source`, `target` | (new) selects row `source`, then moves it one row at a time to row `target` (the arrow buttons' swaps); drag reorder, "Move to position" and Alt+arrow keys. A row out of range is `invalid` | |
 | `set_profile_color`, `set_keydown_color` | `color` | the two swatches (the key-down one only while it is on) | |
 | `set_keydown_color_enabled` | `enabled` | "Custom Key-down Color": on takes the last picked colour | |
 | `set_dim_unused` | `value` | "Dim Unused Keys" | |

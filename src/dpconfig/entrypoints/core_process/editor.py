@@ -42,6 +42,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     KeyView,
     MoveKey,
     MoveProfile,
+    MoveProfileTo,
     NewProfile,
     ProfileView,
     Record,
@@ -370,6 +371,7 @@ class Editor:
             RenameProfile: self._named(profile_list_flow.rename_selected),
             RemoveProfile: self._remove_profile,
             MoveProfile: self._move_profile,
+            MoveProfileTo: self._move_profile_to,
             SetProfileColor: self._set_profile_color,
             SetKeydownColor: self._set_keydown_color,
             SetKeydownColorEnabled: self._set_keydown_color_enabled,
@@ -493,12 +495,29 @@ class Editor:
         return run
 
     def _remove_profile(self, command: RemoveProfile) -> None:
+        """Tk's Remove; after removing the last row the new last row is selected (owner decision, PR-7)."""
         del command
+        profiles = self.app.session.profiles
+        count = len(profiles)
         profile_list_flow.remove_selected(self.app, self.profile_ports())
+        if len(profiles) < count and self.view.profile is None and profiles:
+            self._select_profile(SelectProfile(index=len(profiles) - 1))
 
     def _move_profile(self, command: MoveProfile) -> None:
         move = profile_list_flow.shift_up if command.direction == 'up' else profile_list_flow.shift_down
         move(self.app, self.profile_ports())
+
+    def _move_profile_to(self, command: MoveProfileTo) -> None:
+        """Select ``source``, then shift it one row at a time until it reaches ``target``."""
+        count = len(self.app.session.profiles)
+        for row in (command.source, command.target):
+            if not 0 <= row < count:
+                raise InvalidCommandError(f'there is no profile {row}')
+        if self.view.profile != command.source:
+            self._select_profile(SelectProfile(index=command.source))
+        move = profile_list_flow.shift_up if command.target < command.source else profile_list_flow.shift_down
+        for _ in range(abs(command.target - command.source)):
+            move(self.app, self.profile_ports())
 
     def _set_profile_color(self, command: SetProfileColor) -> None:
         profile_list_flow.pick_bg_color(self.app, self.profile_ports(_Input(color=_rgb(command.color))))

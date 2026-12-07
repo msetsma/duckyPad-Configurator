@@ -6,7 +6,7 @@ export const PROTOCOL = 3;
 
 export type ClientMessage = Hello | CommandMessage | Answer | Flushed;
 
-export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FetchStdlib | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
+export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FetchStdlib | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
 
 export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress;
 
@@ -161,7 +161,8 @@ export interface RenameProfile {
 /**
  * Remove the selected profile after an ``askyesno_warning`` question (``remove_selected``).
  *
- * The row that took its place is selected; removing the last row selects nothing.
+ * The row that took its place is selected; after removing the last row the new last row is
+ * selected (owner decision, edge case PR-7; Tk selects nothing). Removing the only profile selects nothing.
  */
 export interface RemoveProfile {
   readonly name: 'remove_profile';
@@ -171,6 +172,18 @@ export interface RemoveProfile {
 export interface MoveProfile {
   readonly name: 'move_profile';
   readonly direction: 'up' | 'down';
+}
+
+/**
+ * Select profile ``source``, then move it to row ``target`` one row at a time (``shift_up``, ``shift_down``).
+ *
+ * The drag reorder, "Move to position" and the keyboard move of the new UI (edge case PR-17).
+ * Both rows are 0-based and must exist; the moved profile stays selected.
+ */
+export interface MoveProfileTo {
+  readonly name: 'move_profile_to';
+  readonly source: number;
+  readonly target: number;
 }
 
 /** The selected profile's background colour (``pick_bg_color``); it becomes the colour "Custom Key Color" uses. */

@@ -165,6 +165,13 @@ export class FakeCore implements Transport {
         }
         return this.reply(msg.id);
       }
+      case 'move_profile_to': {
+        const { source, target } = command;
+        if (!this.profiles[source] || !this.profiles[target]) return this.reply(msg.id, 'invalid', 'Unknown profile');
+        this.profiles.splice(target, 0, ...this.profiles.splice(source, 1));
+        this.select(target);
+        return this.reply(msg.id);
+      }
       case 'remove_profile': {
         const index = this.state.selected_profile;
         if (index === null) return this.reply(msg.id);
@@ -173,7 +180,8 @@ export class FakeCore implements Transport {
           const yes = await this.ask({ kind: 'askyesno_warning', title: 'Remove profile', message: 'Remove profile "' + name + '" and all its keys?\n\nThis cannot be undone.' });
           if (yes === true) {
             this.profiles.splice(index, 1);
-            this.select(this.profiles[index] ? index : null);
+            // The core selects the new last row after removing the last one (PR-7).
+            this.select(this.profiles.length ? Math.min(index, this.profiles.length - 1) : null);
           }
         });
       }
