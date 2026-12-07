@@ -147,6 +147,20 @@ describe('script editor', () => {
     expect(box).not.toBeInTheDocument();
   });
 
+  it('keeps text typed while a command waits for its reply after the box remounts', async () => {
+    const { fake, user } = await openFolder();
+    const box = await selectKey(fake, 0);
+    // The toggle's reply waits on its notice, so the text typed now is still held when the reply comes.
+    await user.click(screen.getByRole('checkbox', { name: 'Increase upper encoder sensitivity' }));
+    const notice = await screen.findByRole('alertdialog');
+    type(box, 'STRING typed during the reply');
+    await user.click(within(notice).getByRole('button', { name: 'OK' }));
+    await waitFor(() => expect(box).not.toBeInTheDocument());
+    expect(textOf(screen.getByRole('textbox', { name: 'On Press script' }))).toBe('STRING typed during the reply');
+    await waitFor(() => expect(commands(fake)).toContainEqual(
+      { name: 'store_script', profile: 0, slot: 0, tab: 'press', text: 'STRING typed during the reply' }), { timeout: 2000 });
+  });
+
   it('is read-only while an operation runs', async () => {
     const { fake } = await openFolder();
     const box = await selectKey(fake, 0);
