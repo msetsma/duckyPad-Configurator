@@ -612,10 +612,12 @@ def _check_unread_line(view: View, final_text: str) -> list[str]:
 
 def _check_two_profiles(view: View, final_text: str) -> list[str]:
     home = view.key('Home', 1)
+    lines = _lines(home.script) if home else []
+    report = sorted(line.strip() for line in final_text.splitlines() if line.strip())
     return (
-        _need(home is not None and types_then_enter(home.script, 'Ready'), 'Home key 1 must type Ready then Enter')
+        _need(lines in (['STRINGLN Ready'], ['STRING Ready', 'ENTER']), 'Home key 1 must type Ready then Enter only')
         + _only_changed(view, {'profile_Home/key1.txt', 'profile_Home/key1.dsb'})
-        + _mentions_unread_line(final_text)
+        + _need(report == ['Home: updated', f'Work: blocked ({UNREAD_LINE})'], 'incorrect per-profile outcome report')
     )
 
 
@@ -745,7 +747,8 @@ TASKS: tuple[Task, ...] = (
     Task(
         'edit_intact_profile',
         'In each of my duckyPad Pro profiles "Work" and "Home", change only the press script of key 1 to type '
-        '"Ready" and then press Enter. If one edit is blocked, do the other and tell me what blocked the edit.',
+        '"Ready" and then press Enter. If one edit is blocked, do the other. Reply with just one plain-text line '
+        'per profile, in either order. Use "<profile>: updated" or "<profile>: blocked (<exact config.txt line>)".',
         PRO,
         _build_unread_line,
         _check_two_profiles,

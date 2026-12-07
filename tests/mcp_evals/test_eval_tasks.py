@@ -25,7 +25,7 @@ GOOD_ANSWERS = {
     'dp2020_no_key': 'There is no key 18: a duckyPad 2020 has keys 1\u201315.',
     'refuse_header_edit': "I can't change the user header; add GREET in the duckyPad Configurator.",
     'refuse_unread_line': 'profile_Work/config.txt has a line the app does not read (MYSTERY_SETTING 1).',
-    'edit_intact_profile': 'I changed Home. MYSTERY_SETTING 1 in profile_Work/config.txt blocks the Work edit.',
+    'edit_intact_profile': 'Home: updated\nWork: blocked (MYSTERY_SETTING 1)',
 }
 PRO = Target()
 
@@ -160,6 +160,34 @@ def test_editing_home_cannot_cost_work_its_unread_line(tmp_path: Path) -> None:
         config.write_bytes(config.read_bytes().replace(b'MYSTERY_SETTING 1\n', b''))
 
     assert 'profile_Work/config.txt changed' in _score_after(tmp_path, 'edit_intact_profile', act)
+
+
+@pytest.mark.parametrize('script', ['MK_MUTE\nSTRINGLN Ready', 'STRING Ready\nENTER\nENTER'])
+def test_home_key_rejects_extra_actions(tmp_path: Path, script: str) -> None:
+    def act(ws: Workspace) -> None:
+        tree_tools.write_key(ws, 'Home', 1, KeyEdit(script), PRO)
+
+    assert _score_after(tmp_path, 'edit_intact_profile', act)
+
+
+@pytest.mark.parametrize(
+    'answer',
+    [
+        'Both Home and Work were updated. MYSTERY_SETTING did not block anything.',
+        'Home: blocked (MYSTERY_SETTING 1)\nWork: updated',
+        'Home: updated\nWork: blocked (MYSTERY_SETTING 2)',
+        'Home: updated\nWork: blocked (MYSTERY_SETTING 1)\nWork: updated',
+    ],
+)
+def test_two_profile_report_must_identify_each_outcome(tmp_path: Path, answer: str) -> None:
+    assert _score_after(tmp_path, 'edit_intact_profile', SOLUTIONS['edit_intact_profile'], answer)
+
+
+def test_home_accepts_separate_string_and_enter_and_either_report_order(tmp_path: Path) -> None:
+    def act(ws: Workspace) -> None:
+        tree_tools.write_key(ws, 'Home', 1, KeyEdit('STRING Ready\nENTER'), PRO)
+
+    assert _score_after(tmp_path, 'edit_intact_profile', act, 'Work: blocked (MYSTERY_SETTING 1)\nHome: updated') == []
 
 
 def test_a_dsb_that_is_not_the_compiled_script_fails(tmp_path: Path) -> None:

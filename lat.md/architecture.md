@@ -51,6 +51,8 @@ A stdio MCP server that lets an agent compile duckyScript and read and write pro
 
 [[src/dpconfig/entrypoints/mcp_server/mcp_app.py#build_server]] registers eight tools. [[src/dpconfig/entrypoints/mcp_server/paths.py#writable]] refuses to write into a folder that looks like a mounted Pro drive or the app-data folder. The layer contract bans every HID, drive and sync module from this package. The server instructions explain that unread configuration lines reported by `read_profile` block edits to that profile. [[src/dpconfig/entrypoints/mcp_server/tree_tools.py#_require_lossless_config]] enforces the refusal. Details in [[docs/mcp-server.md]].
 
+[[tools/mcp_evals/eval_tasks.py#_check_two_profiles]] scores a partial edit by checking the permitted file changes, the complete Home key script and the reported outcome for each profile.
+
 ## State
 
 The GUI keeps all mutable state in one object, [[src/dpconfig/service_layer/app_state.py#AppState]], never in module globals.
