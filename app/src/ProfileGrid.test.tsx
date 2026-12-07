@@ -137,13 +137,30 @@ describe('keyboard (G16, G17, G18)', () => {
     const next = { ...STATE, profile, expansion_page: 1, visible_slots: [...PRO_SLOTS.slice(0, 26), 44, 45, 46, 47, 48, 49, 50, 51] };
     rerender(<ProfileGrid state={next} profile={profile} disabled={false} send={send} />);
     expect(screen.queryByText(/^Moving/)).toBeNull();
+    // Back on module 1 the carry stays ended: a click selects.
+    rerender(<ProfileGrid state={{ ...STATE, profile }} profile={profile} disabled={false} send={send} />);
+    expect(screen.queryByText(/^Moving/)).toBeNull();
+    await user.click(slot('Key 2, Paste'));
+    expect(send).toHaveBeenLastCalledWith({ name: 'select_key', slot: 1 });
+  });
+
+  it('another profile in the same row ends the carry and the undo', async () => {
+    const user = userEvent.setup();
+    const { send, rerender } = setup();
+    slot('Key 1, Copy').focus();
+    await user.keyboard('m');
+    const other = { ...PROFILE, name: 'Next' };
+    rerender(<ProfileGrid state={{ ...STATE, profile: other }} profile={other} disabled={false} send={send} />);
+    expect(screen.queryByText(/^Moving/)).toBeNull();
+    await user.click(slot('Key 2, Paste'));
+    expect(send).toHaveBeenLastCalledWith({ name: 'select_key', slot: 1 });
   });
 });
 
 describe('drag to swap (G8, G19)', () => {
   function drag(from: HTMLElement, to: HTMLElement | null) {
     fireEvent.pointerDown(from, { button: 0, clientX: 10, clientY: 10 });
-    fireEvent.pointerMove(to ?? document.body, { clientX: 60, clientY: 60 });
+    fireEvent.pointerMove(to ?? document.body, { buttons: 1, clientX: 60, clientY: 60 });
   }
 
   it('drops a key on another slot, with feedback while dragging', () => {
@@ -187,17 +204,31 @@ describe('drag to swap (G8, G19)', () => {
     expect(send).not.toHaveBeenCalled();
     const copy = slot('Key 1, Copy');
     fireEvent.pointerDown(copy, { button: 0, clientX: 10, clientY: 10 });
-    fireEvent.pointerMove(copy, { clientX: 12, clientY: 11 });
+    fireEvent.pointerMove(copy, { buttons: 1, clientX: 12, clientY: 11 });
     expect(copy.closest('li')).not.toHaveClass('dragged');
   });
 
-  it('Escape cancels a drag', () => {
+  it('Escape cancels a drag, and the click of its release is not sent', async () => {
     const { send } = setup();
     const source = slot('Key 1, Copy');
     drag(source, slot('Key 2, Paste'));
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(source.closest('li')).not.toHaveClass('dragged');
-    fireEvent.pointerUp(document.body);
+    fireEvent.pointerUp(source);
+    fireEvent.click(source);
+    expect(send).not.toHaveBeenCalled();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    fireEvent.click(source);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('a move with no button held ends the press without a drop', () => {
+    const { send } = setup();
+    const source = slot('Key 1, Copy');
+    fireEvent.pointerDown(source, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(slot('Key 2, Paste'), { buttons: 0, clientX: 60, clientY: 60 });
+    expect(source.closest('li')).not.toHaveClass('dragged');
+    fireEvent.pointerUp(slot('Key 2, Paste'), { clientX: 60, clientY: 60 });
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -236,6 +267,13 @@ describe('layout (G9, G10, G11, G13)', () => {
     await user.click(screen.getByRole('button', { name: 'Next module' }));
     await user.click(screen.getByRole('button', { name: 'Previous module' }));
     expect(send.mock.calls).toEqual([[{ name: 'turn_page', direction: 'next' }], [{ name: 'turn_page', direction: 'previous' }]]);
+  });
+
+  it('a nameless encoder key shows no second line (G10); module pages need an editable tree', () => {
+    const profile = { ...PROFILE, keys: [{ ...key(20, ''), name: null, label: '', name_line2: 'Two' }] };
+    setup({ profile, editable: false });
+    expect(slot(/^Encoder 1 turn right/)).not.toHaveTextContent('Two');
+    expect(screen.getByRole('button', { name: 'Next module' })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('a 2020 shows 15 keys and no encoders or modules', () => {

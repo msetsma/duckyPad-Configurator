@@ -32,7 +32,7 @@ it('selects, drags to swap, undoes and rotates through the core', async () => {
   const source = screen.getByRole('button', { name: 'Key 1, Copy' });
   const target = screen.getByRole('button', { name: /^Encoder 2 push/ });
   fireEvent.pointerDown(source, { button: 0, clientX: 0, clientY: 0 });
-  fireEvent.pointerMove(target, { clientX: 90, clientY: 90 });
+  fireEvent.pointerMove(target, { buttons: 1, clientX: 90, clientY: 90 });
   fireEvent.pointerUp(target, { clientX: 90, clientY: 90 });
   await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Encoder 2 push, Copy' })).toHaveAttribute('aria-pressed', 'true'));
   expect(screen.getByRole('button', { name: 'Key 1, empty' })).toBeInTheDocument();

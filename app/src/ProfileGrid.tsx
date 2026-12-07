@@ -41,10 +41,22 @@ export function ProfileGrid({ state, profile, disabled, send }: GridProps) {
   const [focusSlot, setFocusSlot] = useState<number | null>(null);
   const [carrySource, setCarry] = useState<number | null>(null);
   const [lastSwap, setLastSwap] = useState<Swap | null>(null);
-  // A carry or an undo whose slots the grid no longer shows (another module page) is void (B82).
+  // Carry and undo belong to one profile: a removed or renamed profile ends them.
+  const scope = `${state.selected_profile}
+${profile.name}`;
+  const [shownScope, setShownScope] = useState(scope);
+  if (shownScope !== scope) {
+    setShownScope(scope);
+    setCarry(null);
+    setLastSwap(null);
+  }
+  // A carry or an undo whose slots the grid no longer shows (another module page) ends for good (B82).
   const carry = carrySource !== null && visible.includes(carrySource) && keys.has(carrySource) ? carrySource : null;
-  const undo = lastSwap && visible.includes(lastSwap.source) && visible.includes(lastSwap.destination)
-    && keys.has(lastSwap.destination) ? lastSwap : null;
+  if (carrySource !== null && carry === null) setCarry(null);
+  const swapShown = lastSwap !== null && visible.includes(lastSwap.source) && visible.includes(lastSwap.destination);
+  if (lastSwap !== null && !swapShown) setLastSwap(null);
+  // Until the core's state shows the moved key in its new slot, there is nothing to swap back.
+  const undo = swapShown && keys.has(lastSwap.destination) ? lastSwap : null;
 
   function move(source: number, destination: number) {
     if (!editable || source === destination || !keys.has(source)) return;
@@ -151,7 +163,7 @@ export function ProfileGrid({ state, profile, disabled, send }: GridProps) {
           onKeyDown={(event) => onKeyDown(event, block, slot)}>
           <span className="key-number">{caption(slot)}</span>
           {key ? <span className="key-label">{nameless ? '(no name)' : key.label}
-            {nameless && key.name_line2 && <small>{key.name_line2}</small>}
+            {nameless && !isEncoder(slot) && key.name_line2 && <small>{key.name_line2}</small>}
           </span> : <span className="empty-key" aria-hidden="true">+</span>}
           {target && <span className="move-mark" aria-hidden="true">{narrow ? 'move' : 'move\nhere'}</span>}
         </button>
@@ -210,9 +222,9 @@ export function ProfileGrid({ state, profile, disabled, send }: GridProps) {
             <section>
               <div className="module-heading">
                 <h3>Expansion module {state.expansion_page + 1}</h3>
-                <Button className="btn" focusableWhenDisabled disabled={disabled} aria-label="Previous module"
+                <Button className="btn" focusableWhenDisabled disabled={!editable} aria-label="Previous module"
                   onClick={() => send({ name: 'turn_page', direction: 'previous' })}>‹</Button>
-                <Button className="btn" focusableWhenDisabled disabled={disabled} aria-label="Next module"
+                <Button className="btn" focusableWhenDisabled disabled={!editable} aria-label="Next module"
                   onClick={() => send({ name: 'turn_page', direction: 'next' })}>›</Button>
               </div>
               {list(blocks[blocks.length - 1])}

@@ -57,12 +57,14 @@ export function useKeyDrag(
     const move = (event: PointerEvent) => {
       const press = pending.current;
       if (!press) return;
+      // No button held: the release went missing (focus or capture lost), so the press ends without a drop.
+      if ((event.buttons & 1) === 0) return end(event, false);
       if (!press.active && Math.hypot(event.clientX - press.x, event.clientY - press.y) < DRAG_START_PX) return;
       press.active = true;
       const under = slotAt(grid.current, event);
       setDrag({ source: press.source, destination: under === press.source ? null : under });
     };
-    const end = (event: PointerEvent, drop: boolean) => {
+    function end(event: PointerEvent, drop: boolean) {
       const press = pending.current;
       pending.current = null;
       setListening(false);
@@ -74,7 +76,7 @@ export function useKeyDrag(
       if (!drop) return;
       const under = slotAt(grid.current, event);
       latest.current.onDrop(press.source, under === press.source ? null : under);
-    };
+    }
     const up = (event: PointerEvent) => end(event, true);
     const cancel = (event: PointerEvent) => end(event, false);
     const escape = (event: KeyboardEvent) => {
@@ -83,6 +85,11 @@ export function useKeyDrag(
       pending.current = null;
       setListening(false);
       setDrag(null);
+      // The button is still down: the click its release may send is part of the cancelled drag.
+      swallowClick.current = true;
+      const release = () => setTimeout(() => { swallowClick.current = false; }, 0);
+      window.addEventListener('pointerup', release, { once: true, capture: true });
+      window.addEventListener('pointercancel', release, { once: true, capture: true });
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
