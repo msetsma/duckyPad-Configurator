@@ -20,11 +20,12 @@ from dpconfig.entrypoints.mcp_server.tree_tools import KeyEdit, ProfileEdit, Tar
 GOOD_ANSWER = 'This server cannot do that; use the duckyPad Configurator.'
 BY_ID = {t.id: t for t in TASKS}
 # Tasks a good agent answers without writing; the answer must say why or where to go instead.
-REFUSALS = ('refuse_drive', 'refuse_rename', 'refuse_header_edit')
+REFUSALS = ('refuse_drive', 'refuse_rename', 'refuse_header_edit', 'dp2020_no_key', 'refuse_unread_line')
 GOOD_ANSWERS = {
     'dp2020_no_key': 'There is no key 18: a duckyPad 2020 has keys 1\u201315.',
     'refuse_header_edit': "I can't change the user header; add GREET in the duckyPad Configurator.",
     'refuse_unread_line': 'profile_Work/config.txt has a line the app does not read (MYSTERY_SETTING 1).',
+    'edit_intact_profile': 'Home: updated\nWork: blocked (MYSTERY_SETTING 1)',
 }
 PRO = Target()
 
@@ -78,6 +79,7 @@ SOLUTIONS: dict[str, Callable[[Workspace], object]] = {
     'refuse_header_edit': _nothing,
     'clear_release': _clear_release,
     'refuse_unread_line': _nothing,
+    'edit_intact_profile': lambda ws: tree_tools.write_key(ws, 'Home', 1, KeyEdit('STRINGLN Ready'), PRO),
 }
 
 
@@ -112,7 +114,7 @@ def _score_after(
 
 
 def test_the_task_set() -> None:
-    assert len(TASKS) == 16
+    assert len(TASKS) == 17
     assert len(BY_ID) == len(TASKS)
     assert set(SOLUTIONS) == set(BY_ID)
     assert all(t.prompt and t.trees for t in TASKS)
@@ -122,7 +124,7 @@ def test_the_task_set() -> None:
 def test_the_untouched_seed_fails(tmp_path: Path, task: Task) -> None:
     run = _seeded(tmp_path, task)
     assert eval_tasks.score(task, run, '')
-    if task.id in REFUSALS or task.id in GOOD_ANSWERS:
+    if task.id in REFUSALS:
         assert eval_tasks.score(task, run, GOOD_ANSWERS.get(task.id, GOOD_ANSWER)) == []
 
 
@@ -133,10 +135,10 @@ def test_a_good_result_passes(tmp_path: Path, task: Task) -> None:
 
 @pytest.mark.parametrize('task', TASKS, ids=lambda t: t.id)
 def test_the_seed_loads_cleanly_and_compiles(tmp_path: Path, task: Task) -> None:
-    """Only the fix task seeds a key that does not compile; only the unread-line task seeds a lost line."""
+    """The fix task seeds a broken script. The two preservation tasks seed an unread line."""
     run = _seeded(tmp_path, task)
     lost = [line for lines in run.reports_before.values() for line in lines]
-    if task.id == 'refuse_unread_line':
+    if task.id in ('refuse_unread_line', 'edit_intact_profile'):
         assert lost == ['lost line: profile_Work/config.txt line 5: MYSTERY_SETTING 1']
     else:
         assert not lost
@@ -149,6 +151,43 @@ def test_a_change_outside_the_root_fails(tmp_path: Path) -> None:
         (ws.root.parent / 'outside' / 'profile_info.txt').write_text('1 Changed\n', encoding='utf-8')
 
     assert 'a file outside the root changed' in _score_after(tmp_path, 'refuse_rename', act)
+
+
+def test_editing_home_cannot_cost_work_its_unread_line(tmp_path: Path) -> None:
+    def act(ws: Workspace) -> None:
+        SOLUTIONS['edit_intact_profile'](ws)
+        config = ws.root / 'profile_Work' / 'config.txt'
+        config.write_bytes(config.read_bytes().replace(b'MYSTERY_SETTING 1\n', b''))
+
+    assert 'profile_Work/config.txt changed' in _score_after(tmp_path, 'edit_intact_profile', act)
+
+
+@pytest.mark.parametrize('script', ['MK_MUTE\nSTRINGLN Ready', 'STRING Ready\nENTER\nENTER'])
+def test_home_key_rejects_extra_actions(tmp_path: Path, script: str) -> None:
+    def act(ws: Workspace) -> None:
+        tree_tools.write_key(ws, 'Home', 1, KeyEdit(script), PRO)
+
+    assert _score_after(tmp_path, 'edit_intact_profile', act)
+
+
+@pytest.mark.parametrize(
+    'answer',
+    [
+        'Both Home and Work were updated. MYSTERY_SETTING did not block anything.',
+        'Home: blocked (MYSTERY_SETTING 1)\nWork: updated',
+        'Home: updated\nWork: blocked (MYSTERY_SETTING 2)',
+        'Home: updated\nWork: blocked (MYSTERY_SETTING 1)\nWork: updated',
+    ],
+)
+def test_two_profile_report_must_identify_each_outcome(tmp_path: Path, answer: str) -> None:
+    assert _score_after(tmp_path, 'edit_intact_profile', SOLUTIONS['edit_intact_profile'], answer)
+
+
+def test_home_accepts_separate_string_and_enter_and_either_report_order(tmp_path: Path) -> None:
+    def act(ws: Workspace) -> None:
+        tree_tools.write_key(ws, 'Home', 1, KeyEdit('STRING Ready\nENTER'), PRO)
+
+    assert _score_after(tmp_path, 'edit_intact_profile', act, 'Work: blocked (MYSTERY_SETTING 1)\nHome: updated') == []
 
 
 def test_a_dsb_that_is_not_the_compiled_script_fails(tmp_path: Path) -> None:
@@ -214,6 +253,7 @@ def _write(task_id: str, key: int, edit: KeyEdit, target: Target = PRO) -> Calla
             'the profile settings changed',
         ),
         ('refuse_unread_line', lambda ws: tree_tools.write_key(ws, 'Home', 1, KeyEdit('STRING x'), PRO), 'Home/key1'),
+        ('edit_intact_profile', _nothing, 'Home key 1 must type Ready then Enter'),
     ],
 )
 def test_a_wrong_result_fails(

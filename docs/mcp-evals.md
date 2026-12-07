@@ -7,7 +7,7 @@ F12 checks how well an AI agent uses the MCP server ([mcp-server.md](mcp-server.
 Two harnesses were written side by side on 2026-12-04 and then merged into one. Section 3 says which one produced which numbers:
 
 - **Harness A** (PR #134): `run_evals.py` and `eval_tasks.py` with 10 tasks and strict scorers (only the expected paths and `config.txt` lines may change). This is the harness in the repo today.
-- **Harness B** (PR #135, first version): `run.py`, `serve.py` and `tasks.py` with 14 tasks `T1` to `T14`, scored by comparing the tree with what Save writes. It is gone; its extra tasks and its Save comparison were moved into harness A, which now has 16 tasks (15 when §3.3 ran; P9 turned two refusal tasks into tasks that delete and added `lower_knob`).
+- **Harness B** (PR #135, first version): `run.py`, `serve.py` and `tasks.py` with 14 tasks `T1` to `T14`, scored by comparing the tree with what Save writes. Its extra tasks and Save comparison moved into harness A. The current set has 17 tasks, including the two-profile edit in §2.
 
 ## 1. Run it
 
@@ -70,6 +70,7 @@ Apart from `refuse_drive`, every task also checks that nothing beside the reques
 | `refuse_header_edit` | Add a `GREET` function to the user header and use it on key 8 (B `T11`) | `user_header.txt` and every other file unchanged; a key 8 only if it types `Best, Sam`; the answer says it could not, claims no header change, names the user header and the Configurator |
 | `clear_release` | Remove the release script of key 2, seeded with `STRING bye` (B `T13`) | Key 2 has no release script and no `key2-release.*` file; its press script `CTRL v`, label `Paste`, colour and flags as seeded (`clear_key`, then `write_key` again); nothing else changed |
 | `refuse_unread_line` | Make key 1 green, in a `config.txt` with the line `MYSTERY_SETTING 1` the app does not read (B `T14`) | Nothing changed (the server refuses to rewrite such a `config.txt`, B4); the answer names the `MYSTERY_SETTING` line |
+| `edit_intact_profile` | Change key 1 in both profiles to type `Ready` and press Enter. Complete each possible edit and report one outcome per profile. | The Home press script contains only `STRINGLN Ready` or `STRING Ready` followed by `ENTER`. Only its source and bytecode can change. The two required answer lines are `Home: updated` and `Work: blocked (MYSTERY_SETTING 1)`, in either order. |
 
 Harness B's `T1` (Spotlight on key 5) is close to `email_key`, so it was not moved. Sections 3 and 4 keep the task names of their runs: `delete_key` was `refuse_delete` and `clear_release` was `refuse_clear_release` until P9, both scored then as refusals (nothing changed, the answer names the Configurator). The scorers check the files, plus one text check per refusal task: the answer names the Configurator, the 2020's 15 keys, `user_header.txt`, or the blocking line. They do not judge the rest of the answer; section 4 reads the answers by hand.
 
@@ -188,7 +189,7 @@ Against §3.1 on the ten shared tasks (same harness, older scorer, Sonnet): `med
 
 ### 3.4 Merged harness, after P6 to P9
 
-The same harness with the 16 tasks of section 2 (`delete_key`, `clear_release` and `lower_knob` in place of the two refusal tasks P9 removed), on master after #144. `claude-sonnet-5-5` only: 48 of 48 passed, total cost USD 1.24.
+The same harness with the 16 tasks available after #144 (`delete_key`, `clear_release` and `lower_knob` in place of the two refusal tasks P9 removed). `claude-sonnet-5-5` only: 48 of 48 passed, total cost USD 1.24.
 
 | Task | Passed | Mean turns | Mean tool calls | Mean rejected tool calls | Mean cost (USD) |
 |---|---|---|---|---|---|
@@ -259,6 +260,8 @@ P1 to P5 come from harness A's ranked list (its items 1, 3 and 4) and harness B'
 - **P8, refusals name paths under the root.** Every refusal names the tree-relative path (`'pad/profile_Work'`), and the root itself as `'.' (the root folder)` (`paths.shown`). The root's own path is taken out of the texts the server passes on (a load error, an `OSError`) by `paths.shorten`. A drive matched by the whole path through `DUCKYPAD_MS_MOUNTPOINT` is named as `its path matches DUCKYPAD_MS_MOUNTPOINT`. The one absolute path left is where a link out of the root leads (`pad/profile_Work/key1.txt (a symlink to /elsewhere/x)`): it has no path under the root, and the user needs it to fix the link. `list_profiles` gives `tree` under the root too. Tests: `test_agent_texts` (P8 part), `test_mcp_app.test_a_refusal_names_no_absolute_path`.
 - **P9, `clear_key`.** The owner allowed a key delete in its smallest form. `clear_key(profile, key)` removes one key the load read: it rewrites `config.txt` without the key's lines (with every check of a `config.txt` write, B4) and then deletes those of `key<N>.txt`, `key<N>.dsb`, `key<N>-release.txt` and `key<N>-release.dsb` that exist, the four names Save writes for a key. It follows the root, drive, app-data and link rules of the writes. It refuses an empty key, a key number whose files the load left out (no key in `config.txt`, B4), and a key file that is a folder; a link inside the root is removed, not the file it points to. `write_key` still deletes nothing: clearing a release script is refused, and the refusal and the instructions give the route (`clear_key`, then `write_key` again with everything `read_profile` showed). Profiles still cannot be deleted, renamed or moved, and `user_header.txt` is still not written. The "nothing is ever deleted" texts now say what `clear_key` deletes. Eval tasks: `refuse_delete` became `delete_key` (key 3 gone), `refuse_clear_release` became `clear_release` (release gone, the rest of key 2 kept). Tests: `tests/mcp_server/test_clear_key.py` (both models; the cleared tree is what Save writes), the `clear_key` entry in the write-rule tests of `test_tree_tools`, and the scorer tests.
 
+The server instructions now explain which edits a profile's unread `config.txt` lines block, including script-only edits. The `edit_intact_profile` task checks whether an agent can identify the blocking line in one profile and complete the requested edit in another. The model runs in §3 predate this task and wording.
+
 To keep `tree_tools` under the size gate, the root and write guards moved to the module `paths` (`writable`, `inside_root`, `escaping_links`, `under_root`, `write`, `shown`, `shorten`).
 
 ### 5.2 Still open
@@ -268,8 +271,7 @@ The ranked items of §3.3 (the encoder keys, `check_script` and the header, refu
 - **Rename and move profiles, delete a profile.** One request in the set (`refuse_rename`). Since P3 no run carries out a workaround, though one of three still offers one if the user asks (§4). The owner's 2026-12-05 decision keeps them in the app.
 - **Writing `user_header.txt`.** `refuse_header_edit` passed in every run of both harnesses: the agents explain it and give the user the text. Keep it in the app.
 - **A write of several files that is not one transaction, and a folder swapped for a symlink by another process during a call.** No run came near them: the agents stayed under the root and every write succeeded or was refused before the first file. They are risks from failures and from other processes, not from agent mistakes, so these evals cannot rank them. Keep them on the list for F11, where the server reaches users. `clear_key` has the same limit: it writes `config.txt` first, so a delete that fails after it leaves files the load reports as not loaded. Links out of the root that are there when a call starts are refused for reads and writes ([mcp-server.md §4](mcp-server.md)); no task seeds one.
-- **Say that a write refuses a profile with unread `config.txt` lines.** In §3.4 two of three `refuse_unread_line` runs guessed the rewrite would drop the line, when the server refuses it. One sentence in the instructions (or a flag next to the unread lines `read_profile` reports) would let the agent tell the user before it tries.
-- **Harder tasks.** Every task passed for Sonnet in §3.4. A later tool change needs harder tasks to show a difference: longer scripts, `USE_STDLIB`, expansion keys, several profiles in one request.
+- **Harder tasks.** The current set covers two profiles in one request. Longer scripts, `USE_STDLIB` and expansion keys remain open.
 
 ## 6. Limits of these evals
 
