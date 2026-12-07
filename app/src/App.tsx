@@ -10,7 +10,8 @@ import { Button } from '@ui-sdk/react/button';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { CoreClient, type UiError } from './core/client';
-import type { Command, Question } from './generated/core-protocol';
+import type { Command, Question, Reply } from './generated/core-protocol';
+import { MoreMenu } from './MoreMenu';
 import { ProfileGrid } from './ProfileGrid';
 import { ProfileSettings } from './ProfileSettings';
 import { ProfileActions } from './ProfileActions';
@@ -63,11 +64,11 @@ function Frame({ client, pendingEdits, theme, onTheme }: FrameProps) {
     for (const edit of pendingEdits.take()) void client.command(edit);
   }
 
-  function send(command: Command): void {
-    if (locked) return;
+  function send(command: Command): Promise<Reply | null> {
+    if (locked) return Promise.resolve(null);
     sendHeldText();
     setAwaitingReply(true);
-    void client.command(command).finally(() => setAwaitingReply(false));
+    return client.command(command).finally(() => setAwaitingReply(false));
   }
 
   const status = statusLine(view);
@@ -101,6 +102,10 @@ function Frame({ client, pendingEdits, theme, onTheme }: FrameProps) {
           {state?.editable && !busy && !view.question && (
             <ProfileActions key={JSON.stringify([state.root_path, state.selected_profile, state.profile?.name])}
               state={state} disabled={awaitingReply} send={send} />
+          )}
+          {state && (
+            <MoreMenu state={state} disabled={locked} blocked={busy || !!view.question} send={send}
+              chooseFolder={(title) => client.choosePath('askdirectory', title)} latest={() => client.getView().state} />
           )}
           <label className="theme-pick">
             Theme

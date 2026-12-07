@@ -32,6 +32,8 @@ from dpconfig.entrypoints.core_process.records import (
     MoveProfile,
     MoveProfileTo,
     NewProfile,
+    OpenAppFolder,
+    OpenLink,
     Record,
     RemoveKey,
     RemoveProfile,
@@ -94,7 +96,9 @@ __all__ = [
     'MoveProfile',
     'MoveProfileTo',
     'NewProfile',
+    'OpenAppFolder',
     'OpenFolder',
+    'OpenLink',
     'ProfileView',
     'Progress',
     'Question',
@@ -219,6 +223,8 @@ Command = Annotated[
     | ExportProfiles
     | CloseRequest
     | FetchStdlib
+    | OpenLink
+    | OpenAppFolder
     | SelectProfile
     | NewProfile
     | DuplicateProfile

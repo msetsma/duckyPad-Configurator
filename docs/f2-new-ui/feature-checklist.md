@@ -97,7 +97,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | G10 | Rotary encoders: 6 action slots, RE1 and RE2, each turn right, turn left, push. The label shows name line 1 only | `ui_layout.ROTARY_CAPTIONS`, `key_slots.SLOT_ORDER`, `key_grid_flow.redraw_keys` | 4.4 done | Pro |
 | G11 | Expansion modules: 4 modules of 8 channels (CH1 to CH8), one module page at a time; "-" and "+" change the page; "Module N" shows the page | `key_grid_flow.show_page`, `key_grid_flow.next_page`, `key_grid_flow.previous_page`, `ui_layout.expansion_captions` | 4.4 done | Pro |
 | G12 | Hidden expansion pages are not drop targets (B82) | `key_grid_flow._visible` | 4.4 done | Pro |
-| G13 | 2020 stand-ins: "None on this duckyPad :(" and a "Check out duckyPad Pro" link in place of the encoders and the expansion modules. The new layout drops the empty parts; the link may move. The 2020 view omits the Pro-only sections. The product link belongs with the other links in 4.7. | `ui_key_grid.hide_encoders`, `ui_key_grid.hide_expansion`, `web_links.open_dpp_page` | 4.2 part | 2020 |
+| G13 | 2020 stand-ins: "None on this duckyPad :(" and a "Check out duckyPad Pro" link in place of the encoders and the expansion modules. The new layout drops the empty parts; the link may move. The 2020 view omits the Pro-only sections. The product link belongs with the other links in 4.7. | `ui_key_grid.hide_encoders`, `ui_key_grid.hide_expansion`, `web_links.open_dpp_page` | 4.2 part; the link 4.7 done (More menu) | 2020 |
 | G14 | An unknown model (nothing loaded yet) shows the Pro parts. The app shows its empty state until a folder is loaded. An unknown connected device is covered in 4.9. | `key_grid_flow.show_model` | 4.2 part | both |
 | G15 | Reset of the grid and the selection before each load | `key_grid_flow.reset_ui` | 4.2 done | both |
 | G16 | (new) Arrow keys move the focus through the key grid by screen position, with a visible focus; Enter or Space selects (D10). Each block (switches, encoders, the shown module) is one Tab stop | `keyGrid.arrowTarget`, `ProfileGrid` | 4.4 done | both |
@@ -150,9 +150,9 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | H5 | "Save & Close" button and the Escape key store, close and re-check the shown script; the window's X keeps the last stored text | `ui_header_editor.HeaderEditor.save_and_close` | 4.6 | both |
 | H6 | Right-click menu and undo in the header box (as S10, S11) | `ui_widgets.add_right_click_menu`, `ui_header_editor` | 4.6 | both |
 | H7 | Standard library panel: text "To include, add "USE_STDLIB"... Updates checked daily." | `ui_header_editor` (`_STDLIB_INFO`) | 4.6 | both |
-| H8 | "StdLib Docs" button opens the standard library README | `web_links.open_stdlib_doc_url` | 4.7 | both |
-| H9 | "Fetch Latest" button: forced download in the background; the button is off until the result; "Fetch result: <result> See fetched file?" opens the folder. Nothing is shown if the window is closed first | `ui_header_editor.stdlib_fetch_click`, `startup_checks.fetch_latest_stdlib` | 4.7 | both |
-| H10 | Stdlib at start: built-in fallback written if none is cached (B111); newest cached file used; background download at most every 12 h (B20) | `startup_checks.load_stdlib`, `ds_stdlib.ensure_dpds_stdlib`, `ds_stdlib.fetch_update` | 4.7 | both |
+| H8 | "StdLib Docs" button opens the standard library README | `web_links.open_stdlib_doc_url` | 4.7 done | both |
+| H9 | "Fetch Latest" button: forced download in the background; the button is off until the result; "Fetch result: <result> See fetched file?" opens the folder. Nothing is shown if the window is closed first | `ui_header_editor.stdlib_fetch_click`, `startup_checks.fetch_latest_stdlib` | 4.7 done | both |
+| H10 | Stdlib at start: built-in fallback written if none is cached (B111); newest cached file used; background download at most every 12 h (B20) | `startup_checks.load_stdlib`, `ds_stdlib.ensure_dpds_stdlib`, `ds_stdlib.fetch_update` | 4.7 done | both |
 | H11 | A missing or unreadable `user_header.txt` loads empty; an unreadable one is protected from the sync (B16) | `profile_store._load_user_header` | 4.2 done | both |
 | H12 | Header editor window: titled "Edit Headers", resizable (the standard library panel stays visible when it shrinks), the text box has the focus on open | `ui_header_editor._make_window`, `ui_header_editor.open_header_editor` | 4.6 | both |
 
@@ -180,7 +180,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | B18 | Save failure dialogs name the cause, say the edits are kept, and say what to do (B152) | `save_errors.save_failed_text`, `save_flow.save_click` | 4.8 | both |
 | B19 | Eject timeout or unconfirmed eject: status "Saved, but not ejected", warning "Do not unplug yet", no reboot (B76, B174) | `save_flow.save_click` (`EJECT_TIMEOUT_STATUS`, `EJECT_TIMEOUT_TITLE`), `hid_op.eject_drive` | 4.9 | Pro device |
 | B20 | Protected files a stopped Save wrote over are not protected on the next Save of the same load (B148) | `load_notice.SkippedOnLoad.sync_started`, `load_notice.SkippedOnLoad.written_over` | 4.8 | both |
-| B21 | "Backups" button: info "All your backups are here! Copy back to SD card to restore", then opens the backup folder | `tk_gui.backup_button_click`, `backup_folder.open_backup_folder` | 4.7 | both |
+| B21 | "Backups" button: info "All your backups are here! Copy back to SD card to restore", then opens the backup folder | `tk_gui.backup_button_click`, `backup_folder.open_backup_folder` | 4.7 done | both |
 | B22 | Restore: open a backup folder as a local folder (Save then writes into that folder) | `connect_flow.select_root_folder` | 4.8 | local folder |
 | B23 | After a finished Save, delete old backups: keep the newest `DUCKYPAD_BACKUP_KEEP` (default 20) by name and by folder time, the newest 5 of each pad type and the backups in use (the new one, an opened backup), each with its device copies; a failure is only logged (F10). (new) A UI control for the kept count | `save_flow.prune_backups`, `backup_retention.plan_prune`, `backup_retention.prune_backups`, `app_config.parse_backup_keep` | 4.8 | both |
 | B24 | (new) Ctrl+S or Cmd+S runs Save (D10) | none yet | 4.10 | both |
@@ -190,16 +190,16 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 
 | # | Feature | Where the rule lives | Slice | Applies to |
 |---|---|---|---|---|
-| I1 | Import button: with a full profile list, an error and stop (B12) | `save_flow.import_profile`, `save_flow.import_full_text` | 4.7 | both |
-| I2 | Import: info "Select a duckyPad_Profile.zip file", then a file dialog | `save_flow.import_profile` | 4.7 | both |
-| I3 | Import checks the zip: at most 256 entries, 1 MB per file, 10 MB total, no path outside the folder (B39); "Import Failed: ...", "Profile not found", "Invalid Profile" | `shared.unzip_to_own_directory`, `shared.is_safe_path`, `profile_transfer.import_profile_zip` | 4.7 | both |
-| I4 | Import refuses a clashing name and a name of only dots and spaces; a long name is accepted (B12, B105, B120) | `save_flow.import_profile` (`IMPORT_CLASH_TEXT`, `IMPORT_NO_NAME_TEXT`) | 4.7 | both |
-| I5 | Export button: "Select-a-Profile" window, multi-select, "Select" button | `ui_dialogs.pick_profiles_to_export` | 4.7 | both |
-| I6 | Export folder dialog "Export Location"; Cancel keeps the picker open | `tk_gui.ask_export_dir` | 4.7 | both |
-| I7 | Export saves all profiles as Pro to a temp folder first; waits for the stdlib download; refuses untrimmed names; "Profile Export Failed" on a compile error | `export_flow.save_and_zip`, `save_flow.save_profile_to_temp_dir` | 4.7 | both |
-| I8 | One `duckyPad_Profile_<name>.zip` per selected profile; "Export Complete! Feel Free to Share Them! See the Files?" opens the folder | `profile_transfer.zip_profiles`, `export_flow.EXPORTED_TEXT` | 4.7 | both |
-| I9 | An imported profile is added at the end of the list (dots and spaces at the end of its name removed) and the list is redrawn | `save_flow.import_profile` | 4.7 | both |
-| I10 | Export picker: Select with no profile picked does nothing; closing the picker window cancels Export | `ui_dialogs.pick_profiles_to_export` | 4.7 | both |
+| I1 | Import button: with a full profile list, an error and stop (B12) | `save_flow.import_profile`, `save_flow.import_full_text` | 4.7 done | both |
+| I2 | Import: info "Select a duckyPad_Profile.zip file", then a file dialog | `save_flow.import_profile` | 4.7 done | both |
+| I3 | Import checks the zip: at most 256 entries, 1 MB per file, 10 MB total, no path outside the folder (B39); "Import Failed: ...", "Profile not found", "Invalid Profile" | `shared.unzip_to_own_directory`, `shared.is_safe_path`, `profile_transfer.import_profile_zip` | 4.7 done | both |
+| I4 | Import refuses a clashing name and a name of only dots and spaces; a long name is accepted (B12, B105, B120) | `save_flow.import_profile` (`IMPORT_CLASH_TEXT`, `IMPORT_NO_NAME_TEXT`) | 4.7 done | both |
+| I5 | Export button: "Select-a-Profile" window, multi-select, "Select" button | `ui_dialogs.pick_profiles_to_export` | 4.7 done | both |
+| I6 | Export folder dialog "Export Location"; Cancel keeps the picker open | `tk_gui.ask_export_dir` | 4.7 done | both |
+| I7 | Export saves all profiles as Pro to a temp folder first; waits for the stdlib download; refuses untrimmed names; "Profile Export Failed" on a compile error | `export_flow.save_and_zip`, `save_flow.save_profile_to_temp_dir` | 4.7 done | both |
+| I8 | One `duckyPad_Profile_<name>.zip` per selected profile; "Export Complete! Feel Free to Share Them! See the Files?" opens the folder | `profile_transfer.zip_profiles`, `export_flow.EXPORTED_TEXT` | 4.7 done | both |
+| I9 | An imported profile is added at the end of the list (dots and spaces at the end of its name removed) and the list is redrawn | `save_flow.import_profile` | 4.7 done | both |
+| I10 | Export picker: Select with no profile picked does nothing; closing the picker window cancels Export | `ui_dialogs.pick_profiles_to_export` | 4.7 done | both |
 
 ## 9. Settings and app chrome
 
@@ -212,18 +212,18 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | A5 | Fixed window size today; (new) window size memory | `ui_app.build_app` | 4.10 | both |
 | A6 | Status line: "<---- Press to connect" at start, then load, progress and result texts | `ui_app.NOT_CONNECTED_STATUS`, `ui_ports.StatusLine`, `tk_gui.show_device_progress` | 4.1 part (start, connection and operation texts; load and progress texts need phase 3 PR 3) | both |
 | A7 | One operation at a time: during Connect, Save, Import or Export all input is locked and the window repaints (B11) | `operation.run_exclusive`, `ui_input_lock.input_locked`, `offload` | 4.1 done (overlay and inert frame from `state.operation`; the gate is the core's) | both |
-| A8 | Editing controls are off until a tree loads; Connect, Backups and the links are always on. Open folder is enabled once the core is ready. Backups and links come with 4.7, Connect with 4.9. | `ui_key_grid.TkSession.enable_controls`, `ui_key_grid.TkSession.disable_controls`, `ui_key_grid.TkSession.disable_transfer`, `key_grid_flow.reset_ui`, `tk_gui.enable_buttons` | 4.2 part | both |
-| A9 | Resource link "User Manual" | `web_links.open_duckypad_user_manual_url` | 4.7 | both |
-| A10 | Resource link "Profile Autoswitcher" | `web_links.open_profile_autoswitcher_url` | 4.7 | both |
-| A11 | Resource link "Discord Chatroom" | `web_links.open_discord_link` | 4.7 | both |
-| A12 | Resource link "Troubleshooting" | `web_links.open_duckypad_troubleshooting_url` | 4.7 | both |
-| A13 | Resource link "Accessories & Upgrades" | `web_links.open_tindie_store` | 4.7 | both |
-| A14 | Linux as root: no browser opens; an info box and the URL on the console instead | `web_links.open_url_safe`, `ui_dialogs.show_root_notice` | 4.7 | both (Linux) |
+| A8 | Editing controls are off until a tree loads; Connect, Backups and the links are always on. Open folder, Backups and the links (the More menu) are enabled once the core is ready; Import and Export follow `editable`. Connect comes with 4.9. | `ui_key_grid.TkSession.enable_controls`, `ui_key_grid.TkSession.disable_controls`, `ui_key_grid.TkSession.disable_transfer`, `key_grid_flow.reset_ui`, `tk_gui.enable_buttons` | 4.2 part | both |
+| A9 | Resource link "User Manual" | `web_links.open_duckypad_user_manual_url` | 4.7 done | both |
+| A10 | Resource link "Profile Autoswitcher" | `web_links.open_profile_autoswitcher_url` | 4.7 done | both |
+| A11 | Resource link "Discord Chatroom" | `web_links.open_discord_link` | 4.7 done | both |
+| A12 | Resource link "Troubleshooting" | `web_links.open_duckypad_troubleshooting_url` | 4.7 done | both |
+| A13 | Resource link "Accessories & Upgrades" | `web_links.open_tindie_store` | 4.7 done | both |
+| A14 | Linux as root: no browser opens; an info box and the URL on the console instead | `web_links.open_url_safe`, `ui_dialogs.show_root_notice` | 4.7 done | both (Linux) |
 | A15 | App data folders made at start (`profile_backups`, `hid_dump`, `dpds_libs`); welcome lines on the console | `tk_gui.prepare_app_data`, `startup_checks.load_stdlib` | 4.1 | both |
 | A16 | Console log: tracebacks and warnings | `console_log.console` | 4.1 done (the shell appends the core's stderr to `core.log`) | both |
 | A17 | (new) Error display for core errors | `app/src/core/client.ts` (`CoreClient`), `app/src/App.tsx` (`ErrorList`) | 4.1 done | both |
 | A18 | (new) Keyboard shortcuts for the main actions (D10) | none yet | 4.10 | both |
-| A19 | Open a folder in the OS file browser (Explorer, `open` on macOS, `xdg-open` on Linux): the backups folder, the fetched stdlib, the exported zips | `shared.open_directory_in_file_browser`, `backup_folder.open_backup_folder` | 4.7 | both |
+| A19 | Open a folder in the OS file browser (Explorer, `open` on macOS, `xdg-open` on Linux): the backups folder, the fetched stdlib, the exported zips | `shared.open_directory_in_file_browser`, `backup_folder.open_backup_folder` | 4.7 done | both |
 
 ## 10. Dialogs, safety prompts and notices
 
@@ -237,7 +237,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | D6 | Firmware too old: "duckyPad firmware too old! ... See how to update it?" OK opens the firmware guide; Connect stops | `fw_gate.is_dp_fw_valid` | 4.9 | Pro device, 2020 device |
 | D7 | Firmware too new: "... See how to update this app?" OK opens the release page; Connect stops. An unknown model stops silently | `fw_gate.is_dp_fw_valid` | 4.9 | Pro device, 2020 device |
 | D8 | Firmware update label: "Firmware: Unknown" before Connect, then "Up to date" or "Update available! Click me!" (opens the model's update page) | `fw_gate.print_fw_update_label`, `fw_gate.fw_update_click`, `update_label.fw_update_label` | 4.9 | Pro device, 2020 device |
-| D9 | App update label: "Checking...", then "Up to date", "Update available! Click me!" (orange, opens the latest release) or "Unknown" | `startup_checks.start_app_update_check`, `update_label.app_update_label`, `web_links.app_update_click` | 4.7 | both |
+| D9 | App update label: "Checking...", then "Up to date", "Update available! Click me!" (orange, opens the latest release) or "Unknown" | `startup_checks.start_app_update_check`, `update_label.app_update_label`, `web_links.app_update_click` | 4.7 done | both |
 | D10 | "Keys a duckyPad 2020 does not have" (Yes/No, No default): keys in slots a 2020 lacks. No stops Save before the backup (B69) | `save_flow.confirm_dropped_keys`, `dropped_keys` | 4.8 | 2020 |
 | D11 | "Some files were not loaded": once per load, after the backup and before the target is touched; lists cut at 12 (B4) | `save_flow.show_skipped_notice_once`, `load_notice.skipped_notice_text` | 4.8 | both |
 | D12 | "Delete profiles?" (warning, No default) when the sync would remove profile folders; names the target; No cancels Save (B4) | `save_flow.confirm_profile_deletes`, `profile_delete_confirm.profile_changes` | 4.8 | both |

@@ -42,6 +42,12 @@ The grid sends `select_key`, `move_key`, `turn_page` and `set_landscape`; the co
 
 The name box sends `rename_key` after a pause in typing, on Enter on a 2020, and on blur. Until then the text is held in [[app/src/pendingEdits.ts#PendingEdits]]: the page sends held text before its next command and answers the core's flush with it, so a name never lands on another key. A name the core refuses because an operation just started is held again, for that operation's flush or the next pause. The hint follows `State.key_name_limit`; [[app/src/KeySettings.tsx#nameFit]] shows what the core will store. An empty slot shows only the name box, and typing a name makes the key.
 
+## More menu
+
+The top bar's More menu holds Import, Export, Backups, the stdlib fetch and docs, the resource links and the app update notice.
+
+[[app/src/MoreMenu.tsx#MoreMenu]] sends `open_link` and `open_app_folder`; [[src/dpconfig/entrypoints/core_process/operations.py#Operations#open_link]] and [[src/dpconfig/entrypoints/core_process/operations.py#Operations#open_app_folder]] open the page or folder from the core, so the Linux root notice stays one core rule and the shell needs no opener. Export picks its profiles and folder in the page; a cancelled folder keeps the picker open. After an Import the page selects the new last profile. The "See fetched file?" question follows only a fetch this page started.
+
 ## Windows test installer
 
 A manual run of [[.github/workflows/app.yml]] builds an unsigned NSIS installer for Windows. [[app/build-windows-test.ps1]] freezes the Python core, and [[app/src-tauri/windows-test.conf.json]] includes it under the installed resources.
