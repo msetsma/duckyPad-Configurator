@@ -21,7 +21,7 @@ Each slice is one or more PRs, is usable on its own, and ticks rows of `feature-
 | 4.3 | Profile edits: new, duplicate, rename, delete, reorder, colours and the profile settings | Basic list actions and profile settings edit the loaded session. Controls wait for the command reply so each edit uses the current selection and settings. Remaining work includes drag reorder, move to position, the keyboard move shortcut and selection of the previous row after removing the last row. Local Save follows in 4.8. |
 | 4.4 | Key grid edits: select, drag to swap, encoders, expansion channels, orientation | todo |
 | 4.5 | Key settings: name, colour, the per-key options | todo |
-| 4.6 | Script editor: on press and on release, the live compiler error line (no highlighting, D9); the user header editor | todo |
+| 4.6 | Script editor: on press and on release, the live compiler error line (no highlighting, D9); the user header editor | implemented: CodeMirror 6 with line numbers and no wrapping (owner 6.13), one undo history per key and tab, the error line marked, a right-click menu, Escape to leave the box; the header editor in a modal. Text goes to the core after a 0.5 s pause and before every other command, and the core's flush request takes the rest. The language guide link, StdLib Docs and Fetch Latest come with 4.7; the key grid's click that opens the editor comes with 4.4 |
 | 4.7 | Import and export, backups folder, the stdlib fetch, update notice, links | todo |
 | 4.8 | Save to a local folder with every question and warning | todo |
 | 4.9 | Connect and Save with a device: device picker, firmware gate, Pro mass-storage mode, 2020 HID path | todo |

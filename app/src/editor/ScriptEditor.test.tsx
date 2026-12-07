@@ -1,0 +1,172 @@
+import { undo } from '@codemirror/commands';
+import { EditorView } from '@codemirror/view';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { App } from '../App';
+import type { Command } from '../generated/core-protocol';
+import { FakeCore } from '../transport/fake';
+
+async function openFolder() {
+  const fake = new FakeCore();
+  const user = userEvent.setup();
+  render(<App transport={fake} />);
+  const open = await screen.findByRole('button', { name: 'Open folder' });
+  await waitFor(() => expect(open).toBeEnabled());
+  await user.click(open);
+  for (const text of [/made from/, /use this folder/]) {
+    await screen.findByText(text);
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Yes' }));
+  }
+  await screen.findByRole('heading', { name: 'Shortcuts' });
+  await waitFor(() => expect(open).toBeEnabled());
+  return { fake, user };
+}
+
+/** The key grid's click comes with slice 4.4; until then the test sends the command itself. */
+async function selectKey(fake: FakeCore, slot: number) {
+  await act(() => fake.send({ type: 'cmd', id: 1, command: { name: 'select_key', slot } }));
+  return screen.findByRole('textbox', { name: 'On Press script' });
+}
+
+const viewOf = (box: HTMLElement) => EditorView.findFromDOM(box)!;
+const textOf = (box: HTMLElement) => viewOf(box).state.doc.toString();
+
+function type(box: HTMLElement, text: string) {
+  const view = viewOf(box);
+  act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, userEvent: 'input.type' }));
+}
+
+const commands = (fake: FakeCore): Command[] => fake.sent.flatMap((m) => (m.type === 'cmd' ? [m.command] : []));
+const check = () => within(screen.getByRole('region', { name: 'Script' })).getByRole('status');
+
+describe('script editor', () => {
+  it('shows the selected key On Press script and its check', async () => {
+    const { fake } = await openFolder();
+    expect(screen.queryByRole('region', { name: 'Script' })).toBeNull();
+    const box = await selectKey(fake, 0);
+    expect(textOf(box)).toBe('CONTROL c');
+    await waitFor(() => expect(check()).toHaveTextContent('Code seems OK...'));
+    expect(screen.getByRole('tab', { name: 'On Press' })).toHaveAttribute('aria-selected', 'true');
+    expect(box.closest('.cm-editor')!.querySelector('.cm-lineNumbers')).not.toBeNull(); // owner 6.13
+    expect(box.closest('.cm-editor')!.querySelector('.cm-lineWrapping')).toBeNull();
+  });
+
+  it('hides the script panel for an empty slot (G5)', async () => {
+    const { fake } = await openFolder();
+    await selectKey(fake, 0);
+    await act(() => fake.send({ type: 'cmd', id: 2, command: { name: 'select_key', slot: 1 } }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Script' })).toBeNull());
+  });
+
+  it('sends the text after a pause, then the check, and marks the error line', async () => {
+    const { fake } = await openFolder();
+    const box = await selectKey(fake, 0);
+    type(box, 'STRING hello\nBOGUS 1');
+    await waitFor(() => expect(check()).toHaveTextContent('Unknown command: BOGUS'), { timeout: 2000 });
+    const sent = commands(fake);
+    expect(sent.slice(-2)).toEqual([
+      { name: 'store_script', profile: 0, slot: 0, tab: 'press', text: 'STRING hello\nBOGUS 1' },
+      { name: 'check_script' },
+    ]);
+    const lines = box.querySelectorAll('.cm-line');
+    expect(lines[1]).toHaveClass('cm-error-line');
+    expect(lines[0]).not.toHaveClass('cm-error-line');
+    expect(check()).toHaveAttribute('data-error');
+    await waitFor(() => expect(screen.getByText('Unsaved')).toBeInTheDocument());
+  });
+
+  it('sends the pending text before another command (PR-22)', async () => {
+    const { fake, user } = await openFolder();
+    const box = await selectKey(fake, 0);
+    type(box, 'STRING typed');
+    await user.click(screen.getByRole('tab', { name: 'Media' }));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Media' })).toHaveAttribute('aria-selected', 'true'));
+    const sent = commands(fake);
+    const store = sent.findIndex((c) => c.name === 'store_script');
+    expect(sent[store]).toMatchObject({ text: 'STRING typed', profile: 0 });
+    expect(sent[store + 1]).toEqual({ name: 'select_profile', index: 1 });
+    // The pause timer finds nothing left to send.
+    await new Promise((r) => setTimeout(r, 700));
+    expect(commands(fake).filter((c) => c.name === 'store_script')).toHaveLength(1);
+  });
+
+  it("answers the core's flush request with the text not sent yet", async () => {
+    const { fake } = await openFolder();
+    const box = await selectKey(fake, 0);
+    type(box, 'STRING before save');
+    await act(async () => {
+      await fake.requestFlush();
+    });
+    expect(fake.flushed).toEqual([{ name: 'store_script', profile: 0, slot: 0, tab: 'press', text: 'STRING before save' }]);
+    await new Promise((r) => setTimeout(r, 700));
+    expect(commands(fake).some((c) => c.name === 'store_script')).toBe(false);
+  });
+
+  it('switches tabs with the one-time On Release notice, marks a release script and keeps undo per tab', async () => {
+    const { fake, user } = await openFolder();
+    const press = await selectKey(fake, 0);
+    type(press, 'STRING pressed');
+    await user.click(screen.getByRole('tab', { name: 'On Release' }));
+    const notice = await screen.findByRole('alertdialog', { name: 'howdy!' });
+    expect(notice).toHaveTextContent('For advanced users only!');
+    await user.click(within(notice).getByRole('button', { name: 'OK' }));
+    const release = await screen.findByRole('textbox', { name: 'On Release script' });
+    expect(textOf(release)).toBe('');
+    // The press text went first, then the tab, then the check.
+    const sent = commands(fake);
+    const tab = sent.findIndex((c) => c.name === 'select_tab');
+    expect(sent[tab - 1]).toMatchObject({ name: 'store_script', tab: 'press', text: 'STRING pressed' });
+    expect(sent[tab + 1]).toEqual({ name: 'check_script' });
+
+    type(release, 'STRING up');
+    await screen.findByRole('tab', { name: 'On Release, has a script' }, { timeout: 2000 });
+
+    await user.click(screen.getByRole('tab', { name: 'On Press' }));
+    const again = await screen.findByRole('textbox', { name: 'On Press script' });
+    expect(textOf(again)).toBe('STRING pressed');
+    act(() => void undo(viewOf(again))); // a fresh history: nothing from the release tab to undo (KY-27)
+    expect(textOf(again)).toBe('STRING pressed');
+
+    await user.click(screen.getByRole('tab', { name: 'On Release, has a script' }));
+    await screen.findByRole('textbox', { name: 'On Release script' });
+    expect(screen.queryByRole('alertdialog')).toBeNull(); // shown once
+  });
+
+  it('is read-only while an operation runs', async () => {
+    const { fake } = await openFolder();
+    const box = await selectKey(fake, 0);
+    expect(box).toHaveAttribute('contenteditable', 'true');
+    act(() => fake.startOperation('save'));
+    await waitFor(() => expect(box).toHaveAttribute('contenteditable', 'false'));
+    expect(screen.getByRole('tab', { name: 'On Release' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('has a right-click menu: Cut, Copy and Delete need a selection; Select All, Undo (S10, S11)', async () => {
+    const { fake, user } = await openFolder();
+    const box = await selectKey(fake, 0);
+    const item = (name: string) => screen.getByRole('menuitem', { name });
+    fireEvent.contextMenu(box);
+    await screen.findByRole('menu');
+    for (const name of ['Cut', 'Copy', 'Delete', 'Undo', 'Redo']) expect(item(name)).toHaveAttribute('aria-disabled', 'true');
+    await user.click(item('Select All'));
+    expect(viewOf(box).state.selection.main.to).toBe('CONTROL c'.length);
+    fireEvent.contextMenu(box);
+    await screen.findByRole('menu');
+    expect(item('Cut')).not.toHaveAttribute('aria-disabled', 'true');
+    await user.click(item('Delete'));
+    expect(textOf(box)).toBe('');
+    fireEvent.contextMenu(box);
+    await screen.findByRole('menu');
+    await user.click(item('Undo'));
+    expect(textOf(box)).toBe('CONTROL c');
+  });
+
+  it('Escape leaves the text box for the panel (D10)', async () => {
+    const { fake, user } = await openFolder();
+    const box = await selectKey(fake, 0);
+    act(() => viewOf(box).focus());
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('region', { name: 'Script' })).toHaveFocus();
+  });
+});

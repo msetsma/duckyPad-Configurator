@@ -131,3 +131,40 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .question p { margin: 0 0 12px; white-space: pre-wrap; }
 .question-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .question-backdrop { position: fixed; inset: 0; background: var(--lock); }
+
+/* Script editor and header editor (slice 4.6). Plain text: no syntax colours (D9). */
+/* With the script panel the profile is often taller than the canvas: never centre its top out of reach. */
+.canvas { align-items: safe center; }
+.script-editor { margin: 18px 0 0; padding: 10px 14px; display: grid; gap: 8px; border: 1px solid var(--card-edge);
+  border-radius: 8px; background: var(--surface); }
+.script-editor:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.script-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--divider); }
+.script-tab { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid transparent;
+  border-bottom: none; border-radius: 6px 6px 0 0; background: transparent; color: var(--muted); }
+.script-tab[data-selected] { color: var(--text); background: var(--surface-2); border-color: var(--divider); font-weight: 600; }
+.script-tab[data-has-script] { color: var(--ok); }
+.tab-mark { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.script-panel { padding-top: 6px; }
+.code-editor-frame { display: block; }
+.code-editor .cm-editor { height: clamp(140px, 32vh, 360px); border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
+.code-editor .cm-editor.cm-focused { outline: 2px solid var(--ring); outline-offset: 1px; }
+.code-editor .cm-scroller { font: 13px/1.45 var(--mono); }
+.code-editor .cm-content { caret-color: var(--text); }
+.code-editor .cm-gutters { background: var(--surface-2); color: var(--muted); border-right: 1px solid var(--divider); }
+.code-editor .cm-editor[aria-readonly="true"], .code-editor .cm-content[contenteditable="false"] { color: var(--disabled-fg); }
+.code-editor .cm-error-line { background: var(--err-bg); box-shadow: inset 3px 0 0 var(--err); }
+.code-editor .cm-error-gutter { color: var(--err); font-weight: 700; }
+.code-editor .cm-error-gutter::before { content: "!"; margin-right: 2px; }
+@media (forced-colors: active) {
+  .code-editor .cm-error-line { outline: 1px dashed CanvasText; outline-offset: -1px; }
+}
+.editor-check { margin: 0; min-height: 1.4em; font: 12px/1.4 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.editor-check[data-ok] { color: var(--ok); }
+.editor-check[data-error] { color: var(--err); }
+.editor-check[data-stale] { opacity: 0.55; }
+.header-btn[data-in-use] { border-color: var(--ok); color: var(--ok); }
+.header-btn[data-in-use]::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--ok); }
+.question.header-editor { width: min(640px, calc(100vw - 32px)); display: grid; gap: 8px; }
+.question.header-editor p { margin: 0; }
+.header-editor .hint { color: var(--muted); }
+.stdlib-info { padding: 8px 10px; border: 1px solid var(--divider); border-radius: 6px; text-align: center; color: var(--muted); }

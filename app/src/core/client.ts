@@ -54,7 +54,7 @@ const INITIAL: CoreView = {
   progress: null,
 };
 
-/** The text edits the page still holds when the core asks (`flush`). Slice 4.6 gives the editor's; none until then. */
+/** The text edits the page still holds when the core asks (`flush`): the editors' (`editor/pendingText.ts`). */
 export type PendingEdits = () => FlushEdit[];
 
 export class CoreClient {

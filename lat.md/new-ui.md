@@ -22,6 +22,14 @@ Open folder reads a local profile tree through [[src/dpconfig/service_layer/conn
 
 The shell opens the native picker through [[app/src-tauri/src/lib.rs#pick_path]]. The page renders the selected profile from [[src/dpconfig/entrypoints/core_process/protocol.py#ProfileView]] and the core's visible slots in [[app/src/ProfileGrid.tsx#ProfileGrid]]. Selecting another profile requests a new snapshot. [[app/src/ProfileActions.tsx#ProfileActions]] sends list edits to [[src/dpconfig/entrypoints/core_process/editor.py#Editor]]. [[app/src/ProfileSettings.tsx#ProfileSettings]] edits colours, dimming and encoder sensitivity. The page waits for each command's reply before enabling another profile edit. The core publishes the updated selection and settings before that reply.
 
+## Script and header editors
+
+The selected key's scripts and the user header are edited in plain CodeMirror 6 text boxes: line numbers, no wrapping, the checked error line marked, no syntax highlighting (D9).
+
+[[app/src/editor/ScriptEditor.tsx#ScriptEditor]] shows the On Press and On Release tabs, the box and the core's check line. [[app/src/editor/HeaderEditor.tsx#HeaderEditor]] opens "Edit Headers" as a modal; every way of closing it stores the text and re-checks the script with `force`. Both use [[app/src/editor/CodeEditor.tsx#CodeEditor]], mounted anew for each profile, key and tab, so undo never reaches another key's text.
+
+The page holds typed text in [[app/src/editor/pendingText.ts#PendingText]], one text per box. [[app/src/editor/textSender.ts#TextSender]] sends it after a pause in typing (then `check_script`) and before every other command, one command at a time. The core's `flush` request gets the texts still pending or on their way, so an operation never misses text the page holds; a refused text no flush took is sent again.
+
 ## Windows test installer
 
 A manual run of [[.github/workflows/app.yml]] builds an unsigned NSIS installer for Windows. [[app/build-windows-test.ps1]] freezes the Python core, and [[app/src-tauri/windows-test.conf.json]] includes it under the installed resources.

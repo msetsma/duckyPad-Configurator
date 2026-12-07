@@ -1,0 +1,132 @@
+// The fake core's script editor and header (slice 4.6): select_key, select_tab, store_script,
+// check_script and store_header, with a toy check in place of the compiler. It keeps the rules the
+// page depends on: a text typed for another profile, key or tab is `invalid`, the first On Release
+// shows the one-time notice, and a release script marks the key (`has_release_script`).
+import type {
+  CheckScript, EditorCheck, ErrorCode, FlushEdit, KeyEditor, KeyView, ProfileView, Question, ScriptTab, SelectKey, SelectTab,
+  State, StoreHeader, StoreScript,
+} from '../generated/core-protocol';
+
+export type ScriptCommand = SelectKey | SelectTab | StoreScript | CheckScript | StoreHeader;
+
+export interface ScriptHost {
+  state(): State;
+  profiles(): ProfileView[];
+  setProfile(index: number, profile: ProfileView): void;
+  publish(change: Partial<Omit<State, 'type' | 'version'>>): void;
+  ask(question: Omit<Question, 'type' | 'id' | 'choices'>): Promise<unknown>;
+}
+
+/** The toy check's words; anything else on a line is an error, as the compiler's "unknown command". */
+const KNOWN = new Set([
+  'REM', 'STRING', 'STRINGLN', 'DELAY', 'DEFAULTDELAY', 'ENTER', 'TAB', 'SPACE', 'ESC', 'CONTROL', 'CTRL', 'SHIFT', 'ALT',
+  'GUI', 'WINDOWS', 'COMMAND', 'MK_PLAY', 'MK_NEXT', 'MK_PREV', 'USE_UH', 'USE_STDLIB', 'VAR', 'IF', 'END_IF', 'FUN', 'END_FUN',
+]);
+
+export const OK_TEXT = 'Code seems OK...';
+const RELEASE_NOTICE = 'For advanced users only!\n\nLeave blank if unsure\n\nRead guide for more info';
+
+export function toyCheck(text: string): EditorCheck {
+  const lines = text.split('\n');
+  for (const [index, line] of lines.entries()) {
+    const word = line.trim().split(/\s+/)[0];
+    if (word && !KNOWN.has(word)) return { ok: false, text: `Unknown command: ${word}`, line: index + 1 };
+  }
+  return { ok: true, text: OK_TEXT, line: null };
+}
+
+const SAMPLE_SCRIPTS: Record<string, string> = { Copy: 'CONTROL c', Play: 'MK_PLAY' };
+
+export class FakeScripts {
+  /** `profile name:slot:tab` to script, as the model holds it (without Tk's last line break). */
+  private readonly scripts = new Map<string, string>();
+  private releaseShown = false;
+  private check: EditorCheck | null = null;
+  /** Whether a script or the header changed since the load. */
+  changed = false;
+
+  constructor(private readonly host: ScriptHost) {}
+
+  /** A command's result: null for ok, or an error code with its message. */
+  async handle(command: ScriptCommand): Promise<[ErrorCode, string] | null> {
+    const state = this.host.state();
+    if (!state.editable) return ['invalid', 'Nothing to edit yet: open a profile folder or connect a duckyPad first.'];
+    switch (command.name) {
+      case 'select_key':
+        if (!state.visible_slots.includes(command.slot)) return ['invalid', 'slot not shown'];
+        this.check = null;
+        this.show({ selected_key: command.slot, tab: 'press' }, true);
+        return null;
+      case 'select_tab':
+        if (state.selected_key === null) return null; // S3: the tabs do nothing without a key
+        if (command.tab === 'release' && !this.releaseShown) {
+          this.releaseShown = true;
+          await this.host.ask({ kind: 'showinfo', title: 'howdy!', message: RELEASE_NOTICE });
+        }
+        this.show({ tab: command.tab }, false);
+        return null;
+      case 'store_script':
+        if (command.profile !== state.selected_profile || command.slot !== state.selected_key || command.tab !== state.tab)
+          return ['invalid', 'the text was typed for another profile, key or tab; send it before changing the selection'];
+        this.store(command);
+        return null;
+      case 'check_script':
+        this.show({}, true);
+        return null;
+      case 'store_header':
+        this.changed ||= command.text !== state.user_header;
+        this.host.publish({ user_header: command.text, header_check: toyCheck(command.text), unsaved: this.changed || state.unsaved });
+        return null;
+    }
+  }
+
+  /** A text the page handed over with `flushed`: stored, or dropped when its selection changed. */
+  async applyFlushed(edit: FlushEdit): Promise<void> {
+    if (edit.name === 'store_script' || edit.name === 'store_header') await this.handle(edit);
+  }
+
+  /** Another profile is selected: no key, so no check. */
+  forget(): void {
+    this.check = null;
+  }
+
+  /** A new load: the scripts and the header as loaded. */
+  reset(): void {
+    this.scripts.clear();
+    this.changed = false;
+    this.check = null;
+  }
+
+  private store(command: StoreScript): void {
+    const profile = this.host.profiles()[command.profile];
+    const shown = profile.keys.find((k) => k.slot === command.slot);
+    if (!shown || this.script(profile.name, shown, command.tab) === command.text) return;
+    this.scripts.set(`${profile.name}:${command.slot}:${command.tab}`, command.text);
+    this.changed = true;
+    const keys = profile.keys.map((k) => k.slot === command.slot && command.tab === 'release'
+      ? { ...k, has_release_script: command.text.trim() !== '' } : k);
+    this.host.setProfile(command.profile, { ...profile, keys });
+    this.show({ unsaved: true }, false);
+  }
+
+  private script(profile: string, key: KeyView, tab: ScriptTab): string {
+    return this.scripts.get(`${profile}:${key.slot}:${tab}`) ?? (tab === 'press' ? SAMPLE_SCRIPTS[key.label] ?? '' : '');
+  }
+
+  /** Publish the change with the selected key's editor; `recheck` runs the toy check of the shown script. */
+  private show(change: Partial<State>, recheck: boolean): void {
+    const state = { ...this.host.state(), ...change };
+    const index = state.selected_profile;
+    const profile = index === null ? null : this.host.profiles()[index];
+    let editor: KeyEditor | null = null;
+    if (profile && state.selected_key !== null) {
+      const key = profile.keys.find((k) => k.slot === state.selected_key);
+      const script = key ? this.script(profile.name, key, state.tab) : '';
+      if (key && recheck) this.check = toyCheck(script);
+      editor = key
+        ? { slot: key.slot, exists: true, name_text: key.label, script, check: this.check }
+        : { slot: state.selected_key, exists: false, name_text: '', script: '', check: null };
+    }
+    this.host.publish({ ...change, profile, key_editor: editor });
+  }
+}

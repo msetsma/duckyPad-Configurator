@@ -1,0 +1,48 @@
+import { expect, test } from '@playwright/test';
+
+test('edit a key script and the user header from the keyboard', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open folder' }).click();
+  const question = page.getByRole('alertdialog');
+  for (const text of ['made from', 'use this folder']) {
+    await expect(question).toContainText(text);
+    await question.getByRole('button', { name: 'Yes' }).click();
+  }
+  await expect(page.getByRole('heading', { name: 'Shortcuts' })).toBeVisible();
+  // The key grid's click comes with slice 4.4.
+  await page.evaluate(() => window.__fakeCore!.send({ type: 'cmd', id: 1, command: { name: 'select_key', slot: 0 } }));
+
+  const script = page.getByRole('region', { name: 'Script' });
+  const press = script.getByRole('textbox', { name: 'On Press script' });
+  const check = script.getByRole('status');
+  await expect(press).toHaveText('CONTROL c');
+  await expect(check).toHaveText('Code seems OK...');
+  await press.click();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type('\nNOPE');
+  await expect(check).toHaveText('Unknown command: NOPE');
+  await expect(press.locator('.cm-line').nth(1)).toHaveClass(/cm-error-line/);
+  await expect(page.getByText('Unsaved')).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await expect(check).toHaveText('Code seems OK...');
+  await page.keyboard.press('Escape');
+  await expect(script).toBeFocused();
+
+  await script.getByRole('tab', { name: 'On Release' }).click();
+  await expect(question).toContainText('For advanced users only!');
+  await question.getByRole('button', { name: 'OK' }).click();
+  const release = script.getByRole('textbox', { name: 'On Release script' });
+  await release.click();
+  await page.keyboard.type('STRING up');
+  await expect(script.getByRole('tab', { name: 'On Release, has a script' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit headers' }).click();
+  const header = page.getByRole('dialog', { name: 'Edit Headers' });
+  const box = header.getByRole('textbox', { name: 'User header' });
+  await expect(box).toBeFocused();
+  await page.keyboard.type('REM shared');
+  await expect(header.getByRole('status')).toHaveText('Code seems OK...');
+  await page.keyboard.press('Escape');
+  await expect(header).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Edit headers' })).toHaveAttribute('data-in-use', '');
+});

@@ -15,6 +15,7 @@ import {
 import type { CoreStatus, ShellEvent, Transport, WindowTheme } from './types';
 import { profileNamePreview } from '../profileName';
 import { FakeProfileSettings } from './fake-profile-settings';
+import { FakeScripts } from './fake-script-editor';
 
 export interface FakeOptions {
   /** The protocol the fake core speaks; another value than the app's makes it refuse the hello. */
@@ -82,6 +83,13 @@ export class FakeCore implements Transport {
   private readonly waiters = new Map<number, Waiter>();
   private nextQuestion = 1;
   private readonly settings = new FakeProfileSettings();
+  private readonly scripts = new FakeScripts({
+    state: () => this.state,
+    profiles: () => this.profiles,
+    setProfile: (index, profile) => void (this.profiles[index] = profile),
+    publish: (change) => this.publish(change),
+    ask: (question) => this.ask(question),
+  });
 
   constructor(options: FakeOptions = {}) {
     this.protocol = options.protocol ?? PROTOCOL;
@@ -104,6 +112,7 @@ export class FakeCore implements Transport {
     if (msg.type === 'answer') return this.settle(msg.id, msg.value);
     if (msg.type === 'flushed') {
       this.flushed.push(...msg.edits);
+      for (const edit of msg.edits) await this.scripts.applyFlushed(edit);
       return this.settle(msg.id, msg.edits);
     }
     if (!this.attached) return this.reply(msg.id, 'no_hello', 'send hello first');
@@ -126,10 +135,12 @@ export class FakeCore implements Transport {
           const pro = await this.ask({ kind: 'askyesno', title: null, message: 'Will you use this folder with a duckyPad Pro?' });
           if (typeof pro !== 'boolean') return 'cancelled';
           this.profiles = [...SAMPLE_PROFILES];
+          this.scripts.reset();
           this.publish({
             root_path: path, device_model: pro ? 'pro' : 'dp20', connection: 'local_dir',
             profile_names: this.profiles.map((profile) => profile.name), editable: true, max_profiles: pro ? 63 : 31, unsaved: false,
             selected_profile: 0, profile: SAMPLE_PROFILES[0], expansion_page: 0,
+            selected_key: null, key_editor: null, tab: 'press', user_header: '', header_check: null,
             visible_slots: pro ? IDLE.visible_slots : IDLE.visible_slots.filter((slot) => slot < 20 && slot % 4 !== 3),
           });
         });
@@ -202,6 +213,14 @@ export class FakeCore implements Transport {
         this.profiles[index] = profile;
         this.publish({ profile, unsaved: this.profilesChanged() });
         return this.reply(msg.id);
+      }
+      case 'select_key':
+      case 'select_tab':
+      case 'store_script':
+      case 'check_script':
+      case 'store_header': {
+        const error = await this.scripts.handle(command);
+        return error ? this.reply(msg.id, ...error) : this.reply(msg.id);
       }
       case 'close_request':
         return void this.close(msg.id);
@@ -311,10 +330,11 @@ export class FakeCore implements Transport {
     return JSON.stringify(this.profiles) !== JSON.stringify(SAMPLE_PROFILES);
   }
 
-  private select(index: number | null, unsaved = this.profilesChanged()): void {
+  private select(index: number | null, unsaved = this.profilesChanged() || this.scripts.changed): void {
+    this.scripts.forget();
     this.publish({
       profile_names: this.profiles.map((p) => p.name), selected_profile: index,
-      profile: index === null ? null : this.profiles[index], selected_key: null, expansion_page: 0,
+      profile: index === null ? null : this.profiles[index], selected_key: null, key_editor: null, tab: 'press', expansion_page: 0,
       visible_slots: this.state.device_model === 'dp20' ? this.state.visible_slots : IDLE.visible_slots, unsaved,
     });
   }
