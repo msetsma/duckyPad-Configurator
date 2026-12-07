@@ -102,7 +102,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | G15 | Reset of the grid and the selection before each load | `key_grid_flow.reset_ui` | 4.2 done | both |
 | G16 | (new) Arrow keys move the focus through the key grid by screen position, with a visible focus; Enter or Space selects (D10). Each block (switches, encoders, the shown module) is one Tab stop | `keyGrid.arrowTarget`, `ProfileGrid` | 4.4 done | both |
 | G17 | (new) Enter opens the selected key (D10) | `ProfileGrid` (`select_key`) | 4.4 done; opens the key settings (4.5) and the scripts (4.6) | both |
-| G18 | (new) Move or swap keys without a mouse (D10): M carries the focused key, Enter, Space or a click drops it on another shown slot (`move_key`), Esc cancels; the carry works between the pad, the encoders and the shown module and ends when its slot leaves the screen (B82). Ctrl+Z or "Undo swap" swaps the last swap back (KY-17) | `ProfileGrid`; same rule as G8 | 4.4 done | both |
+| G18 | (new) Move or swap keys without a mouse (D10): M carries the focused key, Enter, Space or a click drops it on another shown slot (`move_key`), Esc cancels; the carry works between the pad, the encoders and the shown module and ends when its slot leaves the screen (B82). Ctrl+Z or "Undo swap" swaps the last swap back (KY-17) | `ProfileGrid`; same rule as G8; the undo is the core's (`core_process.key_undo`, K10) | 4.4 done | both |
 | G19 | Drag feedback: the dragged key gets a thick border; the slot under the pointer shows "move here" ("move" on an encoder or expansion slot); off any slot the grid is redrawn. After the drop the key's new slot is selected; a drop off any slot selects the source again | `key_grid_flow.start_drag` (`DRAGGED_BORDER`), `key_grid_flow.release_drag`, `ui_key_grid.TkKeyGridView.mark_target` | 4.4 done | both |
 | G20 | Expansion pages wrap: "+" after Module 4 shows Module 1, "-" before Module 1 shows Module 4. A page change hides the script panel and clears the key name, options and selection | `key_grid_flow.next_page`, `key_grid_flow.previous_page`, `key_grid_flow.show_page` | 4.4 done | Pro |
 
@@ -119,7 +119,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | K7 | "Press Any Key to Abort" checkbox (`ab` line, `$_ALLOW_ABORT` at compile) | `key_config_flow.set_allow_abort`, `compile_service.make_final_script` | 4.5 implemented | both |
 | K8 | "Disable Auto-Repeat" checkbox (`dr` line, `$_DONT_REPEAT` at compile) | `key_config_flow.set_dont_repeat`, `compile_service.make_final_script` | 4.5 implemented | both |
 | K9 | The last picked colour is shared by every colour picker and checkbox | `app_state.AppState.last_rgb` | 4.5 implemented | both |
-| K10 | (new) Undo (Ctrl+Z) of Remove key, as for the last key swap (edge cases decision 8, KY-7, KY-17). Tk has no undo | none yet | 4.10, todo | both |
+| K10 | (new) Undo (Ctrl+Z, or "Undo remove" in the grid hint) of Remove key, as for the last key swap (edge cases decision 8, KY-7, KY-17): one step for the last swap or remove; the key comes back with its scripts and is selected. Ctrl+Z works anywhere in the profile panel but a text box. Tk has no undo | `core_process.key_undo`, `editor.Editor._undo_key_edit` (`undo_key_edit`, `State.key_undo`), `app/src/keyUndo.ts` | 4.10 done | both |
 
 ## 5. Script editor
 
@@ -210,7 +210,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | A2 | Light or dark theme, detected once at start (B41) | `ui_theme.Theme.detect`, `tk_gui.is_window_dark` | 4.1 done (follows the OS theme while running, with A3) | both |
 | A3 | (new) Theme choice: system, light, dark | `app/src/theme.ts` (`useTheme`) | 4.1 done | both |
 | A4 | UI scale from `DUCKYPAD_UI_SCALE`; fonts follow it (B52) | `app_config.AppConfig.from_env`, `ui_theme.scale_font_size` | 4.10 | both |
-| A5 | Fixed window size today; (new) window size memory | `ui_app.build_app` | 4.10 | both |
+| A5 | Fixed window size today; (new) window size memory: size, position and maximised state, back on the same monitor and clamped to it, else centred (WN-4) | `ui_app.build_app`; new UI `app/src-tauri/src/window_state.rs` | 4.10 done on Windows (macOS and Linux: phase 5; a monitor unplug not tested) | both |
 | A6 | Status line: "<---- Press to connect" at start, then load, progress and result texts | `ui_app.NOT_CONNECTED_STATUS`, `ui_ports.StatusLine`, `tk_gui.show_device_progress` | 4.1 part (start, connection and operation texts; load and progress texts need phase 3 PR 3) | both |
 | A7 | One operation at a time: during Connect, Save, Import or Export all input is locked and the window repaints (B11) | `operation.run_exclusive`, `ui_input_lock.input_locked`, `offload` | 4.1 done (overlay and inert frame from `state.operation`; the gate is the core's) | both |
 | A8 | Editing controls are off until a tree loads; Connect, Backups and the links are always on. Open folder, Backups and the links (the More menu) are enabled once the core is ready; Import and Export follow `editable`. Connect comes with 4.9. | `ui_key_grid.TkSession.enable_controls`, `ui_key_grid.TkSession.disable_controls`, `ui_key_grid.TkSession.disable_transfer`, `key_grid_flow.reset_ui`, `tk_gui.enable_buttons` | 4.2 part | both |

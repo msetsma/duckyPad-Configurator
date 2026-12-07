@@ -49,8 +49,10 @@ A release build looks for the frozen core in its resources (`core/duckypad_core`
 | `src/core/client.ts` | The client side of the protocol: hello, `get_state` on every page load, versioned states, replies by id, errors |
 | `src/generated/core-protocol.ts` | The protocol types, generated from the Python records ([core-protocol.md](../docs/f2-new-ui/core-protocol.md)); never edit it. `pnpm typecheck` checks the app against it |
 | `src/editor/` | The script editor and the header editor (slice 4.6): `CodeEditor.tsx` (CodeMirror 6, plain text), `ScriptEditor.tsx`, `HeaderEditor.tsx`, and `pendingText.ts` and `textSender.ts`, which hold the typed text until it goes to the core (after a pause, before every other command, or in answer to the core's `flush`) |
+| `src/keyUndo.ts` | Ctrl+Z and the Undo button's text for the core's undo of the last key swap or Remove key (K10) |
 | `src/App.tsx`, `status.ts`, `theme.ts`, `styles.css` | The frame in layout B: top bar, canvas, bottom bar with the status line, busy overlay, error list, question dialog, theme (system, light, dark) |
 | `src-tauri/src/lib.rs` | Starts the core in its own process group, passes messages, logs stderr; never kills the core (stdin end of file on exit) |
+| `src-tauri/src/window_state.rs` | Window size memory (A5): restores the last size, position and maximised state in logical px, clamped to its monitor or centred, and writes `window-state.json` in the app config folder at exit |
 | `e2e/` | Playwright tests |
 
 Controls come from [ui-sdk](https://ui-sdk.dev/docs) (D18): import each from its entry (`@ui-sdk/react/alert-dialog`), style it in `styles.css` through `data-slot` and state attributes (no `web.css`), and don't hand-write a `role=` that ui-sdk ships. Its docs for the installed version are in `node_modules/@ui-sdk/react/docs/` (start at `llms.txt`). `src/test-setup.ts` holds the jsdom stubs its popups need.

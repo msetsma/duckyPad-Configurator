@@ -401,3 +401,80 @@ def test_a_late_text_never_lands_on_another_tab_or_key(make_ui: Callable[..., Ui
     reply = ui.cmd('rename_key', text='Late', profile=0, slot=1)
     assert reply['error']['code'] == 'invalid'
     assert ui.key(1).name == 'Paste'
+
+
+# --- undo of the last key swap or Remove key (K10, KY-7, KY-17) -----------------------------------
+
+
+def test_undo_puts_a_removed_key_back_with_its_scripts_and_selects_it(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    loaded = ui.slots()[0]
+    ui.ok('select_key', slot=0)
+    removed = ui.key(0)
+    state = ui.ok('remove_key')
+    assert (0 in ui.slots(), state['unsaved'], state['key_undo']) == (False, True, {'kind': 'remove', 'slot': 0})
+    state = ui.ok('undo_key_edit')
+    assert ui.slots()[0] == loaded
+    assert ui.key(0) is removed
+    assert (ui.key(0).script, ui.key(0).script_on_release) == ('CONTROL c\n', 'STRING released\n')
+    assert (state['selected_key'], state['key_editor']['exists'], state['key_undo'], state['unsaved']) == (
+        0,
+        True,
+        None,
+        False,
+    )
+    assert ui.cmd('undo_key_edit')['error']['code'] == 'invalid'  # one step, no redo
+
+
+def test_undo_swaps_the_last_swap_back(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    copy, paste = ui.slots()[0]['name'], ui.slots()[1]['name']
+    assert ui.state['key_undo'] is None
+    assert ui.ok('move_key', source=0, destination=1)['key_undo'] == {'kind': 'swap', 'slot': 1}
+    state = ui.ok('undo_key_edit')
+    assert (ui.slots()[0]['name'], ui.slots()[1]['name'], state['selected_key']) == (copy, paste, 0)
+    assert (state['key_undo'], state['unsaved']) == (None, False)
+    assert ui.ok('move_key', source=2, destination=0)['key_undo'] is None  # an empty slot moves nothing
+
+
+def test_only_the_last_key_edit_is_undone(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    ui.ok('move_key', source=0, destination=2)
+    ui.ok('select_key', slot=1)
+    assert ui.ok('remove_key')['key_undo'] == {'kind': 'remove', 'slot': 1}
+    state = ui.ok('undo_key_edit')
+    assert (1 in ui.slots(), 2 in ui.slots(), 0 in ui.slots(), state['key_undo']) == (True, True, False, None)
+
+
+def test_other_edits_keep_the_undo(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    ui.ok('select_key', slot=0)
+    ui.ok('remove_key')
+    ui.ok('select_key', slot=1)
+    ui.ok('set_key_color', color='#010101')
+    ui.ok('rename_profile', new_name='Renamed')  # the same profile, renamed
+    assert ui.state['key_undo'] == {'kind': 'remove', 'slot': 0}
+    ui.ok('undo_key_edit')
+    assert ui.slots()[0]['name'] == 'Copy'
+
+
+@pytest.mark.parametrize(
+    ('step', 'fields'),
+    [
+        ('turn_page', {'direction': 'next'}),  # the slot leaves the screen (B82)
+        ('select_profile', {'index': 1}),
+        ('rename_key', {'text': 'New', 'profile': 0, 'slot': 36}),  # the emptied slot holds a key again
+    ],
+)
+def test_an_undo_ends_for_good_when_its_slot_or_profile_leaves(
+    make_ui: Callable[..., Ui], step: str, fields: dict[str, object]
+) -> None:
+    ui = make_ui()
+    ui.ok('select_key', slot=36)
+    assert ui.ok('remove_key')['key_undo'] == {'kind': 'remove', 'slot': 36}
+    assert ui.ok(step, **fields)['key_undo'] is None
+    back = {'turn_page': ('turn_page', {'direction': 'previous'}), 'select_profile': ('select_profile', {'index': 0})}
+    if step in back:
+        name, again = back[step]
+        assert ui.ok(name, **again)['key_undo'] is None
+    assert ui.cmd('undo_key_edit')['error']['code'] == 'invalid'

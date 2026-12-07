@@ -34,7 +34,15 @@ Removing the last row selects the row before it, an owner decision where Tk sele
 
 The grid sends `select_key`, `move_key`, `turn_page` and `set_landscape`; the core's `key_grid_flow` decides, and the page only draws the state it gets back.
 
-[[app/src/ProfileGrid.tsx#ProfileGrid]] makes every shown slot a button. Drag to swap uses pointer events in [[app/src/useKeyDrag.ts#useKeyDrag]], since WebKitGTK has no HTML5 drag and drop: the drop target is the slot under the pointer, a drop off every slot selects the dragged key again, and Escape cancels. Without a mouse, arrows move the focus by screen position ([[app/src/keyGrid.ts#arrowTarget]]), M carries a key and Enter drops it. A carry or an undo ends when its slot leaves the screen, as the core accepts only shown slots (B82), and when another profile is shown. Undo sends the last swap back as a second `move_key`. Rotate toggles between the two layouts `config.txt` stores; [[app/src/keyGrid.ts#switchOrder]] turns the screen order a quarter left without changing slot numbers. The fake core runs `move_key` and `set_landscape` in [[app/src/transport/fake-key-grid.ts#runGridCommand]] and builds the key panel of the result with the key settings fake; `select_key` and the page turn run in [[app/src/transport/fake.ts]].
+[[app/src/ProfileGrid.tsx#ProfileGrid]] makes every shown slot a button. Drag to swap uses pointer events in [[app/src/useKeyDrag.ts#useKeyDrag]], since WebKitGTK has no HTML5 drag and drop: the drop target is the slot under the pointer, a drop off every slot selects the dragged key again, and Escape cancels. Without a mouse, arrows move the focus by screen position ([[app/src/keyGrid.ts#arrowTarget]]), M carries a key and Enter drops it. A carry ends when its slot leaves the screen, as the core accepts only shown slots (B82), and when another profile is shown. The Undo button and Ctrl+Z are the core's (see Key edit undo). Rotate toggles between the two layouts `config.txt` stores; [[app/src/keyGrid.ts#switchOrder]] turns the screen order a quarter left without changing slot numbers. The fake core runs `move_key` and `set_landscape` in [[app/src/transport/fake-key-grid.ts#runGridCommand]] and builds the key panel of the result with the key settings fake; `select_key` and the page turn run in [[app/src/transport/fake.ts]].
+
+## Key edit undo
+
+Ctrl+Z or the Undo button in the grid hint undoes the last key swap or Remove key, one step (K10, KY-17). The core holds the edit and the removed key, scripts included, since the page holds no profile data.
+
+[[src/dpconfig/entrypoints/core_process/editor.py#Editor#_move_key]] and [[src/dpconfig/entrypoints/core_process/editor.py#Editor#_remove_key]] record a [[src/dpconfig/entrypoints/core_process/key_undo.py#KeySwap]] or [[src/dpconfig/entrypoints/core_process/key_undo.py#KeyRemoval]]; [[src/dpconfig/entrypoints/core_process/editor.py#Editor#_undo_key_edit]] reverses it and selects the slot. The edit stays undoable while its profile object is selected, its slots are shown and its slot is as the edit left it ([[src/dpconfig/entrypoints/core_process/key_undo.py#undoable]]); every edit drops one that is not, so a page turn, another profile, naming the emptied slot or a load ends it for good. `State.key_undo` shows it to the page.
+
+[[app/src/keyUndo.ts#onUndoKey]] handles Ctrl+Z (Cmd+Z) on the profile panel, so it works from the grid and from the focused Remove key button, but never in a text box, where the name box and CodeMirror keep their own undo. The fake core keeps the same rules in [[app/src/transport/fake-key-undo.ts#undoable]].
 
 ## Key settings
 
@@ -55,6 +63,12 @@ The selected key's scripts and the user header are edited in plain CodeMirror 6 
 [[app/src/editor/ScriptEditor.tsx#ScriptEditor]] shows the On Press and On Release tabs, the box and the core's check line. [[app/src/editor/HeaderEditor.tsx#HeaderEditor]] opens "Edit Headers" as a modal. Closing it stores the text and re-checks the script with `force`; when an operation closes it, the flush takes the text and the re-check follows the operation. Both use [[app/src/editor/CodeEditor.tsx#CodeEditor]]. The script box is mounted anew for each profile, key and tab and after each command, so undo never reaches another key's text; the header box for each open. A remounted script box starts from the text still held for it ([[app/src/editor/pendingText.ts#PendingText#peek]]), so text typed while a reply was due stays visible. The script panel links the duckyScript guide and the header modal the stdlib docs, both through the core's `open_link`.
 
 The page holds typed text in [[app/src/editor/pendingText.ts#PendingText]], one text per box. [[app/src/editor/textSender.ts#TextSender]] sends it after a pause in typing (then `check_script`) and before every other command, one command at a time. The core's `flush` request gets the texts still pending or on their way, so an operation never misses text the page holds; a refused text no flush took is sent again.
+
+## Window size memory
+
+The shell brings the main window back with its last size, position and maximised state (A5, WN-4), in logical px relative to the monitor it was on, so another scale keeps its size on screen.
+
+[[app/src-tauri/src/window_state.rs#restore]] places the hidden window before showing it: on the same monitor (by name, then origin) clamped with its frame to the work area, else centred on the primary monitor ([[app/src-tauri/src/window_state.rs#place]]). [[app/src-tauri/src/window_state.rs#Tracker]] follows moves and resizes and keeps the last normal rect while maximised or minimised; on Windows the move that maximises reports a normal window, so the resize after it takes that move back. The file `window-state.json` in the app config folder is written once, at exit. The Tauri window-state plugin was not used: it stores physical px and clamps neither size nor position.
 
 ## Windows test installer
 

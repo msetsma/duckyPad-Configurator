@@ -31,6 +31,7 @@ from dpconfig.domain.profile_codec import Rgb
 from dpconfig.domain.profile_limit import max_profile_count
 from dpconfig.domain.script_text import is_blank_script
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs
+from dpconfig.entrypoints.core_process.key_undo import KeyEdit, KeyRemoval, KeySwap, undo_view, undoable
 from dpconfig.entrypoints.core_process.protocol import (
     AppUpdate,
     CheckScript,
@@ -39,6 +40,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     FlushEdit,
     KeyEditor,
     KeyNameLimitKind,
+    KeyUndo,
     KeyView,
     MoveKey,
     MoveProfile,
@@ -68,6 +70,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     StoreHeader,
     StoreScript,
     TurnPage,
+    UndoKeyEdit,
 )
 from dpconfig.service_layer import header_check, key_config_flow, key_grid_flow, profile_list_flow, script_editor_flow
 from dpconfig.service_layer.app_state import AppState, has_one_line_labels
@@ -85,6 +88,7 @@ from dpconfig.service_layer.ui_text import key_button_text, rgb_to_hex, script_t
 
 __all__ = [
     'NOTHING_TO_EDIT_TEXT',
+    'NOTHING_TO_UNDO_TEXT',
     'STALE_TEXT',
     'CommandCancelledError',
     'Editor',
@@ -95,6 +99,7 @@ __all__ = [
 ]
 
 NOTHING_TO_EDIT_TEXT = 'Nothing to edit yet: open a profile folder or connect a duckyPad first.'
+NOTHING_TO_UNDO_TEXT = 'nothing to undo: no key swap or Remove key of the shown profile and slots'
 STALE_TEXT = 'the text was typed for another profile, key or tab; send it before changing the selection'
 _TK_LINE_BREAK = '\n'  # a Tk text box's text always ends with one
 _NO_COLOR = ''  # the default button colour: the core draws nothing
@@ -114,6 +119,7 @@ class EditorView:  # gate: mutable: the editor state Tk keeps in widgets; flow t
     """The selected profile row, the script tab, the edit controls' state, the last two checks and the two labels.
 
     ``app_update`` is Tk's app update label, ``stdlib_fetch`` the header editor's "Fetch Latest" button.
+    ``key_undo`` is the last key swap or Remove key (``key_undo``), which Tk does not have.
     """
 
     __slots__ = (
@@ -121,6 +127,7 @@ class EditorView:  # gate: mutable: the editor state Tk keeps in widgets; flow t
         'editable',
         'error_line',
         'header_check',
+        'key_undo',
         'profile',
         'script_check',
         'stdlib_fetch',
@@ -136,6 +143,7 @@ class EditorView:  # gate: mutable: the editor state Tk keeps in widgets; flow t
         self.header_check: EditorCheck | None = None
         self.app_update: AppUpdate | None = None
         self.stdlib_fetch: StdlibFetch | None = None
+        self.key_undo: KeyEdit | None = None
 
 
 @dataclass(frozen=True)
@@ -383,6 +391,7 @@ class Editor:
             TurnPage: self._turn_page,
             RenameKey: self._rename_key,
             RemoveKey: self._remove_key,
+            UndoKeyEdit: self._undo_key_edit,
             SetKeyColor: self._set_key_color,
             SetKeyCustomColor: self._set_key_custom_color,
             SetAllowAbort: self._set_allow_abort,
@@ -405,14 +414,22 @@ class Editor:
         self._check_syntax()
 
     def _editable(self, handler: Callable[[Any], object]) -> Callable[[Any], object]:
-        """``handler``, refused while the edit controls are off (Tk disables them until a load)."""
+        """``handler``, refused while the edit controls are off (Tk disables them until a load).
+
+        After it, a key edit that can no longer be undone is dropped for good (``key_undo``).
+        """
 
         def run(command: Record) -> object:
             if not self.view.editable:
                 raise InvalidCommandError(NOTHING_TO_EDIT_TEXT)
-            return handler(command)
+            result = handler(command)
+            self.view.key_undo = self._undoable()
+            return result
 
         return run
+
+    def _undoable(self) -> KeyEdit | None:
+        return undoable(self.view.key_undo, self.selected_profile(), key_grid_flow.shown_slots(self.app))
 
     # --- the ports, built per call ----------------------------------------------
 
@@ -548,7 +565,20 @@ class Editor:
         key_grid_flow.click_key(self.app, self.grid_ports(), self._slot(command.slot))
 
     def _move_key(self, command: MoveKey) -> None:
+        """A drag; a key that moved becomes the edit ``undo_key_edit`` undoes."""
         source, destination = self._slot(command.source), self._slot(command.destination)
+        profile = self.selected_profile()
+        moved = None if profile is None else profile.keylist[source]
+        self._drag(source, destination)
+        if (
+            profile is not None
+            and moved is not None
+            and source != destination
+            and profile.keylist[destination] is moved
+        ):
+            self.view.key_undo = KeySwap(profile=profile, source=source, destination=destination)
+
+    def _drag(self, source: int, destination: int) -> None:
         ports = self.grid_ports(_Input(destination=destination))
         key_grid_flow.start_drag(self.app, ports, source, 0, 0)
         key_grid_flow.release_drag(self.app, ports)
@@ -573,8 +603,27 @@ class Editor:
         key_config_flow.rename_key(self.app, self._key_ports(_Input(text=command.text)))
 
     def _remove_key(self, command: RemoveKey) -> None:
+        """Tk's Remove Key; the removed key, scripts included, becomes the edit ``undo_key_edit`` undoes."""
         del command
+        profile, slot = self.selected_profile(), self.app.selected_key
+        key = None if profile is None or slot is None else cast('dp_key | None', profile.keylist[slot])
         key_config_flow.remove_key(self.app, self._key_ports())
+        if profile is not None and slot is not None and key is not None and profile.keylist[slot] is None:
+            self.view.key_undo = KeyRemoval(profile=profile, slot=slot, key=key)
+
+    def _undo_key_edit(self, command: UndoKeyEdit) -> None:
+        """Swap the last swap back, or put the removed key back in its slot and select it; one step only."""
+        del command
+        edit = self._undoable()
+        if edit is None:
+            raise InvalidCommandError(NOTHING_TO_UNDO_TEXT)
+        match edit:
+            case KeySwap(source=source, destination=destination):
+                self._drag(destination, source)
+            case KeyRemoval(profile=profile, slot=slot, key=key):
+                profile.keylist[slot] = key
+                key_grid_flow.click_key(self.app, self.grid_ports(), slot)
+        self.view.key_undo = None
 
     def _set_key_color(self, command: SetKeyColor) -> None:
         key_config_flow.pick_key_color(self.app, self._key_ports(_Input(color=_rgb(command.color))))
@@ -693,6 +742,7 @@ class EditorFields(TypedDict):
     selected_key: int | None
     tab: ScriptTab
     key_editor: KeyEditor | None
+    key_undo: KeyUndo | None
     user_header: str
     header_check: EditorCheck | None
     app_update: AppUpdate | None
@@ -717,6 +767,7 @@ def state_fields(app: AppState, view: EditorView) -> EditorFields:
         selected_key=None if profile is None else app.selected_key,  # Tk keeps a stale slot with no profile shown
         tab=view.tab,
         key_editor=None if profile is None else _key_editor(app, view, profile),
+        key_undo=undo_view(undoable(view.key_undo, profile, key_grid_flow.shown_slots(app))),
         user_header='\n'.join(app.session.settings.user_header_line_list),
         header_check=view.header_check,
         app_update=view.app_update,
