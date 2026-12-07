@@ -173,5 +173,5 @@ The new UI adds two toolchains beside uv. The Tk app and its builds do not use t
 
 - Versions are exact: `app/package.json` (with `save-exact` in `app/.npmrc`) and `=` pins in `app/src-tauri/Cargo.toml`, both locked.
 - The app version is `version` in `app/package.json` (`5.0.0-alpha.0` until the first new-app release, §5); `tauri.conf.json` reads it and `Cargo.toml` repeats it.
-- `pnpm tauri dev` starts the core from source with `uv run python duckypad_core.py` in `src/`, so it needs `uv sync` first. A release build looks for a frozen core in its resources; none is bundled yet.
-- CI: `.github/workflows/app.yml` runs on changes under `app/`: type check, Vitest, `cargo fmt --check`, `pnpm tauri build --ci --no-bundle` and the shell's Rust unit tests (`cargo test --lib`) on Windows, macOS and Linux, Playwright against the fake backend on Linux. It builds no installer. `tests.yml` also runs on such changes, but its suite (`tests/`) does not cover `app/`.
+- `pnpm tauri dev` starts the core from source with `uv run python duckypad_core.py` in `src/`, so it needs `uv sync` first. The Windows test installer bundles the PyInstaller one-folder build under `core/`.
+- On changes under `app/`, `.github/workflows/app.yml` runs type checks, Vitest, `cargo fmt --check`, a shell build and Rust unit tests on Windows, macOS and Linux. Playwright exercises the fake backend on Linux. A manual run also builds and checks the [Windows test installer](../app/README.md#try-a-windows-test-build) and uploads it to the run's artifacts.

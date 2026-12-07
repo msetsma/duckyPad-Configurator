@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { App, TITLE } from './App';
 import { CoreClient } from './core/client';
 import { PROTOCOL } from './generated/core-protocol';
@@ -67,7 +67,7 @@ describe('app frame', () => {
     await waitFor(() => expect(status()).toHaveTextContent('Local folder (duckyPad Pro)'));
     expect(status()).toHaveTextContent('/tmp/dp');
     expect(screen.getByText('Unsaved')).toBeInTheDocument();
-    expect(screen.getByText('2 profiles loaded.')).toBeInTheDocument();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['a', 'b']);
   });
 
   it('shows core errors above the overlay until dismissed', async () => {
@@ -81,6 +81,38 @@ describe('app frame', () => {
     expect(alert.closest('.work')).toBeNull(); // not under the inert work area
     await userEvent.click(within(alert).getByRole('button', { name: /Dismiss/ }));
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps an open folder when the next picker is cancelled', async () => {
+    const fake = setup(new FakeCore({ pickerPath: null }));
+    await waitFor(() => expect(status()).toHaveTextContent('Not connected'));
+    act(() => fake.publish({ connection: 'local_dir', device_model: 'dp20', root_path: '/original' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Open folder' }));
+    await waitFor(() => expect(fake.sent).toContainEqual({ type: 'answer', id: 2, value: '' }));
+    await waitFor(() => expect(status()).toHaveTextContent('/original'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('rotates target key numbers and distinguishes a nameless key from an empty slot', async () => {
+    const fake = setup();
+    await waitFor(() => expect(status()).toHaveTextContent('Not connected'));
+    act(() => fake.publish({
+      connection: 'local_dir', device_model: 'dp20', profile_names: ['Keys'], selected_profile: 0,
+      visible_slots: [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18],
+      profile: {
+        name: 'Keys', bg_color: '#235689', kd_color: null, dim_unused: false, landscape: true,
+        upper_halfstep: false, lower_halfstep: false, keys: [{
+          slot: 2, number: 3, name: null, name_line2: 'Second', label: '', foreground: 'black',
+          background: '#aaffee', color: '#aaffee', allow_abort: false, dont_repeat: false, has_release_script: false,
+        }],
+      },
+    }));
+    const keys = within(await screen.findByRole('list', { name: 'Keys' })).getAllByRole('listitem');
+    expect(keys[0]).toHaveTextContent('Key 3(no name)Second');
+    expect(keys[0].style.backgroundColor).toBe('rgb(170, 255, 238)');
+    expect(keys[0].style.color).toBe('black');
+    expect(keys[1]).toHaveTextContent('Key 6+');
+    expect(keys[1].style.backgroundColor).toBe('rgb(35, 86, 137)');
   });
 
   it('shows an unreadable stdout line as an error', async () => {
@@ -154,18 +186,28 @@ describe('questions, flush and close', () => {
     expect(answer).toBe('none');
   });
 
-  it('answers a picker with the typed path, and a device pick with its row', async () => {
-    const fake = setup();
+  it('answers a native picker with the chosen path, and a device pick with its row', async () => {
+    const fake = setup(new FakeCore({ pickerPath: '/tmp/out' }));
+    const picker = vi.spyOn(fake, 'pickPath');
     await waitFor(() => expect(status()).toHaveTextContent('Not connected'));
     let path: unknown;
     act(() => void fake.ask({ kind: 'askdirectory', title: 'Export Location', message: null }).then((v) => (path = v)));
-    await userEvent.type(await screen.findByRole('textbox', { name: 'Path' }), '/tmp/out');
-    await userEvent.click(screen.getByRole('button', { name: 'OK' }));
     await waitFor(() => expect(path).toBe('/tmp/out'));
+    expect(picker).toHaveBeenCalledWith('askdirectory', 'Export Location');
     let row: unknown;
     act(() => void fake.ask({ kind: 'pick_device', title: 'Select a duckyPad', message: null, choices: ['Pro P1', 'Pro P2'] }).then((v) => (row = v)));
     await userEvent.click(await screen.findByRole('button', { name: 'Pro P2' }));
     await waitFor(() => expect(row).toBe(1));
+  });
+
+  it('cancels a file question on picker failure and shows the error', async () => {
+    const fake = setup();
+    vi.spyOn(fake, 'pickPath').mockRejectedValue(new Error('Dialog unavailable'));
+    await waitFor(() => expect(status()).toHaveTextContent('Not connected'));
+    let answer: unknown;
+    act(() => void fake.ask({ kind: 'askopenfilename', title: 'Import', message: null }).then((v) => (answer = v)));
+    await waitFor(() => expect(answer).toBe(''));
+    expect(screen.getByRole('alert')).toHaveTextContent('Dialog unavailable');
   });
 
   it('answers a flush request with the pending edits (none yet) and shows status and progress', async () => {

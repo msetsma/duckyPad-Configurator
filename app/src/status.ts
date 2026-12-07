@@ -46,6 +46,6 @@ export function statusLine(view: CoreView): StatusLine {
     case 'hid':
       return { tone: 'ok', title: `${model} over USB`, sub: state.root_path };
     default:
-      return { tone: 'idle', title: 'Not connected', sub: 'Press Connect, or open a profile folder.' };
+      return { tone: 'idle', title: 'Not connected', sub: '' };
   }
 }

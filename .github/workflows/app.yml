@@ -1,8 +1,8 @@
 name: app
 
 # The new UI (F2): app/ (React + TypeScript + Vite) and its Tauri shell app/src-tauri.
-# Type check, Vitest and a release build of the shell (no installer) on every OS;
-# the Playwright test against the fake backend on Linux.
+# Type check, Vitest and a release build of the shell on every OS. A manual run
+# also packages, installs and launches the Windows test build.
 on:
   push:
     branches: [master]
@@ -56,9 +56,49 @@ jobs:
       - uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: app/src-tauri
-      # A release build of the shell and the page; the installers come with phase 6.
       - name: Tauri build check
+        if: github.event_name != 'workflow_dispatch' || runner.os != 'Windows'
         run: pnpm tauri build --ci --no-bundle
+      - uses: astral-sh/setup-uv@v10.3.3
+        if: github.event_name == 'workflow_dispatch' && runner.os == 'Windows'
+      - name: Build Windows test installer with the Python core
+        if: github.event_name == 'workflow_dispatch' && runner.os == 'Windows'
+        run: ./build-windows-test.ps1
+      - name: Install and launch the Windows test build
+        if: github.event_name == 'workflow_dispatch' && runner.os == 'Windows'
+        run: |
+          $installers = @(Get-ChildItem 'src-tauri/target/release/bundle/nsis/*-setup.exe')
+          if ($installers.Count -ne 1) { throw "Expected one installer, found $($installers.Count)" }
+          $install = Start-Process -FilePath $installers[0].FullName -ArgumentList '/S' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Installer exited with $($install.ExitCode)" }
+          $dir = Join-Path $env:LOCALAPPDATA 'duckyPad Configurator Test'
+          $app = Start-Process -FilePath "$dir/duckypad-configurator.exe" -PassThru
+          try {
+            $deadline = [DateTime]::UtcNow.AddSeconds(60)
+            do {
+              Start-Sleep -Milliseconds 500
+              if ($app.HasExited) { throw "Shell exited with $($app.ExitCode)" }
+              $core = Get-CimInstance Win32_Process -Filter "ParentProcessId = $($app.Id) AND Name = 'duckypad_core.exe'"
+            } until ($core -or [DateTime]::UtcNow -gt $deadline)
+            if ($core.ExecutablePath -ne "$dir\core\duckypad_core.exe") { throw 'Installed shell did not launch its bundled core' }
+            $protocol = uv run --locked --directory ../src python -c "from dpconfig.entrypoints.core_process.protocol import PROTOCOL; print(PROTOCOL)"
+            if ($LASTEXITCODE -ne 0) { throw 'Could not read the expected protocol version' }
+            $hello = @{ type = 'hello'; protocol = [int]$protocol } | ConvertTo-Json -Compress
+            $output = $hello | & "$dir/core/duckypad_core.exe"
+            if ($LASTEXITCODE -ne 0) { throw 'Installed core failed' }
+            $messages = $output | ForEach-Object { $_ | ConvertFrom-Json }
+            if (-not ($messages | Where-Object { $_.type -eq 'hello' -and $_.accepted })) { throw 'Handshake failed' }
+            if (-not ($messages | Where-Object type -eq 'state')) { throw 'Installed core did not send the initial state' }
+          } finally {
+            if (-not $app.HasExited) { Stop-Process -Id $app.Id }
+          }
       - name: Rust unit tests
         working-directory: app/src-tauri
         run: cargo test --lib
+      - name: Upload Windows test installer
+        if: github.event_name == 'workflow_dispatch' && runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-test-installer
+          path: app/src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error

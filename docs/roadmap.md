@@ -13,13 +13,13 @@ Rules:
 ```mermaid
 flowchart LR
     subgraph NOW["Can start now, side by side"]
-        P3["F2 phase 3<br/>core process and message contract"]
+        P4["F2 phase 4<br/>editing slices 4.3 to 4.7"]
         P5["F2 phase 5 = F6<br/>no root on macOS and Linux,<br/>device checks (Linux deferred, D15)"]
         F12["F12 MCP server changes<br/>from the agent evals"]
         F13["F13 HID dev loop<br/>(push command; Save switch<br/>through the new app)"]
     end
-    P3 --> P4["F2 phase 4<br/>UI slices 4.1 to 4.10"]
-    P4 --> P6["F2 phase 6<br/>new app release; Tk support ends (D12)"]
+    P4 --> SAVE["F2 slices 4.8 to 4.10<br/>local Save, device Save, parity"]
+    SAVE --> P6["F2 phase 6<br/>new app release; Tk support ends (D12)"]
     P5 --> P6
     P6 --> F8["F8 offline save and Deploy<br/>(per-key unsaved marks)"]
     P6 --> F7["F7 OLED preview"]
@@ -35,8 +35,8 @@ flowchart LR
     F13 -.same operation as Deploy.- F8
 ```
 
-- **Now, in parallel:** phase 3 (the phase 1 spike confirmed Tauri, D13 in [f2-new-ui/README.md](f2-new-ui/README.md); its todo tests T1 to T6 do not block) and phase 5 (owner's Mac, the duckyPad Pro and 2020) touch no shared code. The macOS checks of phase 5 are done; the Linux checks are deferred and block nothing (D15 in [f2-new-ui/README.md](f2-new-ui/README.md)), and Linux stays supported.
-- **F2 is a chain:** phase 4 needs phase 3, except slice 4.1 (the app frame), which runs beside phase 3 (owner, 2026-12-05); each slice after 4.1 needs the phase 3 commands it uses. Inside phase 4, slice 4.1 comes first; after 4.2, the slices 4.3 to 4.7 can run side by side; 4.8 comes before 4.9 (device Save), and 4.10 is last ([f2-new-ui/04-new-ui-slices.md](f2-new-ui/04-new-ui-slices.md)).
+- **Now, in parallel:** the phase 4 UI, F12 and F13 can proceed independently. Phase 5 macOS hardware checks are done. The deferred Linux checks do not block the UI (D15).
+- **F2:** the phase 3 core and phase 4 local-folder browser are implemented. Use the [Windows test installer](../app/README.md#try-a-windows-test-build) to try the browser. Slices 4.3 through 4.7 can now proceed in parallel. Local Save (4.8) comes before device Save (4.9), and 4.10 finishes the parity checklist. See the [slice table](f2-new-ui/04-new-ui-slices.md).
 - **F13 can go on now:** the `dp_ctl` tool is in, and Save's profile switch is in the service layer ([hid-dev-loop.md](hid-dev-loop.md)); the core process's Save passes the selected profile (F2 phase 3 PR 4), so it reaches users through the new app's Save; the `push` command adds an entrypoint and touches no F2 code. F14 needs F13's findings and a firmware fork.
 - **F12 can go on now:** the harness, the runs and the first server changes are in ([mcp-evals.md](mcp-evals.md)); the open changes touch only the MCP server (F4, [mcp-server.md](mcp-server.md)), not F2 code. They feed the tool changes F11 ships.
 - **After F2:** F8, F7, F1, F9 and F11 each build on the new UI and can run side by side. F5 needs F8's local copy. F9 also needs F6 (no root; its Linux checks are deferred, D15). F3 needs firmware changes outside this repo and shares F9's open question of who holds the HID device.

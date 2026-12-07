@@ -1,5 +1,33 @@
 import { expect, test } from '@playwright/test';
 
+for (const pro of [true, false]) {
+  test(`open a folder and browse ${pro ? 'Pro' : '2020'} profiles`, async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Open folder' }).click();
+    const question = page.getByRole('alertdialog');
+    await expect(question).toContainText('made from');
+    await question.getByRole('button', { name: 'Yes' }).click();
+    await expect(question).toContainText('use this folder');
+    await question.getByRole('button', { name: pro ? 'Yes' : 'No' }).click();
+
+    const keys = page.getByRole('list', { name: 'Keys', exact: true });
+    await expect(keys.getByRole('listitem')).toHaveCount(pro ? 20 : 15);
+    await expect(keys.getByRole('listitem').first()).toContainText('Copy');
+    await expect(page.getByRole('list', { name: 'Encoders' })).toHaveCount(pro ? 1 : 0);
+    if (pro) {
+      await page.getByRole('button', { name: 'Next module' }).click();
+      await expect(page.getByRole('heading', { name: 'Expansion module 2' })).toBeVisible();
+    }
+    await page.getByRole('tab', { name: 'Shortcuts' }).press('ArrowDown');
+    await expect(page.getByRole('tab', { name: 'Media' })).toHaveAttribute('aria-selected', 'true');
+    await expect(keys.getByRole('listitem').first()).toContainText('Play');
+    if (pro) await expect(page.getByRole('heading', { name: 'Expansion module 1' })).toBeVisible();
+    await page.getByRole('tab', { name: 'Media' }).press('ArrowUp');
+    await expect(keys.getByRole('listitem').first()).toContainText('Copy');
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  });
+}
+
 test('frame: handshake, theme, busy overlay and an error, against the fake backend', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');

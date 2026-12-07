@@ -2,7 +2,7 @@
 
 Implementation plan for feature F2 ([roadmap.md](../roadmap.md)). It was agreed with the owner on 2026-12-03. The research behind it is summarised in [research.md](research.md).
 
-**Status:** phase 2 is done (PRs #107 to #110, merged). Phase 0 is done: layout B is picked, and the owner decided the edge cases on 2026-12-04 ([edge-cases.md](edge-cases.md) §6). Phase 1 is done (D13): Tauri is confirmed, six checks stay as todo tests T1 to T6 ([01-spike-windows.md](01-spike-windows.md), "Todo tests"). Phase 3 is in progress in five PRs ([03-core-process.md](03-core-process.md)). Phase 4 slice 4.1 (the app frame in `app/`) is in progress beside phase 3 (owner approved the early start on 2026-12-05); it uses the generated protocol types in `app/src/generated/core-protocol.ts`. B175 is fixed in the core (2026-12-04).
+**Status:** phases 0 through 3 are complete. The [Windows spike](01-spike-windows.md) lists the outstanding hardware and clean-machine checks. The phase 4 app can open a local folder and display profiles and keys. Try it with the [Windows test installer](../../app/README.md#try-a-windows-test-build). The [slice table](04-new-ui-slices.md) lists the remaining editing, Save and device work.
 
 ## 1. Decisions (owner, 2026-12-03)
 
