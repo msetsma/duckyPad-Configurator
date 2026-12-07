@@ -139,6 +139,23 @@ export class FakeScripts {
     return [...this.scripts].filter(([key]) => key.startsWith(`${profile}:`) && /^\d+:(press|release)$/.test(key.slice(profile.length + 1)));
   }
 
+  /** The first edited script the toy check refuses, as Save's compile error names it (B8); null when all pass. */
+  compileError(): string | null {
+    for (const [key, script] of this.scripts) {
+      const check = toyCheck(script);
+      if (check.ok) continue;
+      const [profile, slot, tab] = key.match(/^(.*):(\d+):(press|release)$/)!.slice(1);
+      const line = script.split('\n')[(check.line ?? 1) - 1].trim();
+      return `Profile "${profile}", key ${Number(slot) + 1}${tab === 'release' ? ' (on release)' : ''}:\nLine ${check.line}: ${line}\n${check.text}`;
+    }
+    return null;
+  }
+
+  /** A Save ended well: the scripts and the header as they are now count as saved. */
+  markSaved(): void {
+    this.changed = false;
+  }
+
   /** A new load: the scripts and the header as loaded. */
   reset(): void {
     this.scripts.clear();

@@ -430,7 +430,9 @@ class State(Record):
     """What the UI shows. ``version`` grows with every state the core sends; a lower one is stale.
 
     ``operation`` names the running operation, None when idle. ``unsaved`` is
-    ``Session.has_unsaved_changes``. ``editable`` is False until a load and after a failed
+    ``Session.has_unsaved_changes``. ``target_unknown`` is True from the start of a Save's sync
+    until a Save ends well (``session.TargetUnknown``, B144): the target may hold old and new
+    files, so the UI says to Save again. ``editable`` is False until a load and after a failed
     Connect (Tk disables its edit controls and Save then); every edit is refused meanwhile.
     ``max_profiles`` is the target model's profile limit (63 on a Pro, 31 on a 2020).
     ``visible_slots`` are the slots the grid shows: the model's (B13) and the shown expansion
@@ -444,6 +446,7 @@ class State(Record):
     version: int
     operation: str | None
     unsaved: bool
+    target_unknown: bool
     root_path: str
     device_model: DeviceModel
     connection: ConnectionKind

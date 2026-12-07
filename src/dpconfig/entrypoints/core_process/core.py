@@ -82,7 +82,7 @@ from dpconfig.entrypoints.core_process.protocol import (
 from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.load_notice import SkippedOnLoad
-from dpconfig.service_layer.session import Session
+from dpconfig.service_layer.session import Session, TargetUnknown
 from dpconfig.service_layer.ui_ports import ChoiceUnansweredError
 
 
@@ -135,6 +135,7 @@ def take_state(app: AppState, view: EditorView, version: int) -> State:
         version=version,
         operation=app.operation,
         unsaved=session.has_unsaved_changes(),
+        target_unknown=isinstance(session.saved, TargetUnknown),
         root_path=session.root_path,
         device_model=_device_model(session.device),
         connection=_connection(session.device),

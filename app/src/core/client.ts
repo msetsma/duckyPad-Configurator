@@ -42,6 +42,14 @@ export interface CoreView {
   /** The core's last status line text (`status`), and the last progress line of a long step (`progress`). */
   status: string | null;
   progress: string | null;
+  /** The operation that ended last: its name, its last status line and `unsaved` when it ended. Null while one runs. */
+  finished: FinishedOperation | null;
+}
+
+export interface FinishedOperation {
+  operation: string;
+  status: string | null;
+  unsaved: boolean;
 }
 
 const INITIAL: CoreView = {
@@ -53,6 +61,7 @@ const INITIAL: CoreView = {
   question: null,
   status: null,
   progress: null,
+  finished: null,
 };
 
 /** The text edits the page still holds when the core asks (`flush`): the editors' (`editor/pendingText.ts`). */
@@ -166,9 +175,13 @@ export class CoreClient {
         const state = msg as State;
         // Drop a state older than the one shown (core-protocol.md, Messages).
         if (this.view.state && state.version < this.view.state.version) return;
+        const running = this.view.state?.operation;
         // A new operation starts with no status or progress line of its own yet.
-        if (state.operation && state.operation !== this.view.state?.operation)
-          return this.set({ state, status: null, progress: null });
+        if (state.operation && state.operation !== running)
+          return this.set({ state, status: null, progress: null, finished: null });
+        // The status line keeps the last text of an operation that ended, as Tk's does (Save's "Done!").
+        if (!state.operation && running)
+          return this.set({ state, finished: { operation: running, status: this.view.status, unsaved: state.unsaved } });
         return this.set({ state });
       }
       case 'reply': {

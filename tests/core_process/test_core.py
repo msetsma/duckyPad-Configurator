@@ -301,3 +301,15 @@ def test_edits_still_run_after_stdout_died() -> None:
 
 def test_get_state_is_a_query() -> None:
     assert GetState.kind == 'query'
+
+
+def test_target_unknown_is_set_from_a_started_sync_until_a_save_ends_well() -> None:
+    """B144: after a Save's sync started and failed, the state says the target is unknown; a good Save clears it."""
+    app = new_app_state()
+    assert core_module.take_state(app, EditorView(), 1).target_unknown is False
+    app.session.mark_sync_started()
+    state = core_module.take_state(app, EditorView(), 2)
+    assert (state.target_unknown, state.unsaved) == (True, True)
+    app.session.mark_saved()
+    state = core_module.take_state(app, EditorView(), 3)
+    assert (state.target_unknown, state.unsaved) == (False, False)
