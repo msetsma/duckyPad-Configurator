@@ -22,6 +22,14 @@ Open folder reads a local profile tree through [[src/dpconfig/service_layer/conn
 
 The shell opens the native picker through [[app/src-tauri/src/lib.rs#pick_path]]. The page renders the selected profile from [[src/dpconfig/entrypoints/core_process/protocol.py#ProfileView]] and the core's visible slots in [[app/src/ProfileGrid.tsx#ProfileGrid]]. Selecting another profile requests a new snapshot. [[app/src/ProfileActions.tsx#ProfileActions]] sends list edits to [[src/dpconfig/entrypoints/core_process/editor.py#Editor]]. [[app/src/ProfileSettings.tsx#ProfileSettings]] edits colours, dimming and encoder sensitivity. The page waits for each command's reply before enabling another profile edit. The core publishes the updated selection and settings before that reply.
 
+### Profile reorder
+
+Drag, "Move to position" and Alt+arrow keys all send one [[src/dpconfig/entrypoints/core_process/records.py#MoveProfileTo]]; the core selects the source row and swaps it one row at a time.
+
+[[src/dpconfig/entrypoints/core_process/editor.py#Editor#_move_profile_to]] reuses Tk's `shift_up` and `shift_down`, so a move keeps Tk's order rules and the moved profile stays selected. [[app/src/profileReorder.ts#useProfileReorder]] runs the tab drag on pointer events, since the Tauri webview takes HTML drag and drop for file drops, and keeps the focus on a tab moved by keyboard. [[app/src/ProfileMoveDialog.tsx#ProfileMoveDialog]] asks for the new position.
+
+Removing the last row selects the row before it, an owner decision where Tk selects nothing ([[src/dpconfig/entrypoints/core_process/editor.py#Editor#_remove_profile]]).
+
 ## Windows test installer
 
 A manual run of [[.github/workflows/app.yml]] builds an unsigned NSIS installer for Windows. [[app/build-windows-test.ps1]] freezes the Python core, and [[app/src-tauri/windows-test.conf.json]] includes it under the installed resources.

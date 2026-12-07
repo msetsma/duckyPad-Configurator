@@ -52,6 +52,11 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .profile-menu [role="menuitem"] { padding: 6px 12px; border-radius: 4px; cursor: pointer; }
 .profile-menu [data-highlighted], .profile-menu [role="menuitem"]:focus-visible { background: var(--accent); color: var(--accent-fg); }
 .profile-menu [aria-disabled="true"] { color: var(--disabled-fg); cursor: default; }
+.profile-menu kbd { margin-left: 16px; float: right; font: inherit; font-size: 12px; opacity: 0.7; }
+.profile-tab { user-select: none; }
+.profile-tab[data-dragging] { opacity: 0.5; }
+.profile-tab[data-drop="before"] { box-shadow: inset 3px 0 0 var(--accent); }
+.profile-tab[data-drop="after"] { box-shadow: inset -3px 0 0 var(--accent); }
 .profile-name { display: grid; gap: 6px; margin: 12px 0 16px; }
 .profile-name input { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
 .profile-tab[data-selected] { color: var(--accent); border-color: var(--accent); background: var(--surface); }

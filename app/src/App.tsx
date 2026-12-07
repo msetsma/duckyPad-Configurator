@@ -14,6 +14,7 @@ import type { Command, Question } from './generated/core-protocol';
 import { ProfileGrid } from './ProfileGrid';
 import { ProfileSettings } from './ProfileSettings';
 import { ProfileActions } from './ProfileActions';
+import { useProfileReorder } from './profileReorder';
 import { statusLine } from './status';
 import { useTheme, type ThemeChoice } from './theme';
 import type { Transport } from './transport';
@@ -60,6 +61,8 @@ function Frame({ client, theme, onTheme }: FrameProps) {
   }
 
   const status = statusLine(view);
+  const reorder = useProfileReorder({ count: state?.profile_names.length ?? 0, selected: state?.selected_profile ?? null,
+    disabled: locked || !state?.editable, send });
 
   return (
     <div className="app">
@@ -70,6 +73,7 @@ function Frame({ client, theme, onTheme }: FrameProps) {
             duckyPad Configurator<small>v{__APP_VERSION__}</small>
           </div>
           <TabsList className="profiles" aria-label="Profiles" onKeyDown={(event) => {
+            if (reorder.onListKeyDown(event)) return;
             if (!['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'].includes(event.key)) return;
             const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')];
             const current = tabs.findIndex((tab) => tab === event.target);
@@ -81,7 +85,7 @@ function Frame({ client, theme, onTheme }: FrameProps) {
             next?.click();
           }}>
             {state?.profile_names.map((name, index) => (
-              <TabsTab key={index} disabled={awaitingReply} className="profile-tab" value={String(index)}>{name}</TabsTab>
+              <TabsTab key={index} disabled={awaitingReply} className="profile-tab" value={String(index)} {...reorder.tabProps(index)}>{name}</TabsTab>
             ))}
           </TabsList>
           {state?.editable && !busy && !view.question && (
