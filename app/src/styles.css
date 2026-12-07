@@ -104,6 +104,22 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .key-label { align-self: center; margin: auto; font: 600 13px/1.1 var(--mono); text-align: center; white-space: pre-line; overflow-wrap: anywhere; }
 .key-label small { display: block; font-weight: 400; }
 .empty-key { align-self: center; margin: auto; padding: 0 4px; border-radius: 50%; background: var(--surface); color: var(--muted); }
+/* Key grid edits (slice 4.4): each slot is a button; selection, drag and the keyboard carry. */
+.grid-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.grid-heading h2 { flex: 1; margin: 0; }
+.rotate[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.grid-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 10px; color: var(--muted); font-size: 12px; }
+.grid-hint .undo { padding: 1px 8px; color: var(--accent); }
+.key-face { position: relative; padding: 0; }
+.key-hit { flex: 1; align-self: stretch; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between;
+  gap: 4px; min-width: 0; padding: 5px; border: 0; border-radius: inherit; background: transparent; color: inherit; text-align: inherit;
+  touch-action: none; user-select: none; }
+.key-hit[aria-disabled="true"] { cursor: default; }
+.key-face.selected { box-shadow: 0 0 0 3px var(--accent); }
+.key-face.dragged { outline: 3px dashed var(--accent); outline-offset: 1px; }
+.key-face.drop-target { box-shadow: 0 0 0 3px var(--ring); }
+.move-mark { position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit; background: var(--accent);
+  color: var(--accent-fg); font-weight: 600; text-align: center; white-space: pre-line; pointer-events: none; }
 
 /* Busy overlay: shown while state.operation is set (rule 3 is the core's; this only shows it). */
 .lock { position: absolute; inset: 0; background: var(--lock); cursor: progress; z-index: 4; }

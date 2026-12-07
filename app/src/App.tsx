@@ -106,7 +106,7 @@ function Frame({ client, theme, onTheme }: FrameProps) {
             {state && state.connection !== 'none' ? (
               state.profile && state.selected_profile !== null ? (
                 <TabsPanel key={state.selected_profile} value={String(state.selected_profile)} className="profile-panel">
-                  <ProfileGrid state={state} profile={state.profile} disabled={locked} onPage={(direction) => send({ name: 'turn_page', direction })} />
+                  <ProfileGrid state={state} profile={state.profile} disabled={locked} send={send} />
                   <ProfileSettings profile={state.profile} model={state.device_model}
                     disabled={busy || !state.editable} pending={awaitingReply} send={send} />
                 </TabsPanel>

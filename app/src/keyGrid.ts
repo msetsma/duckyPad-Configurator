@@ -1,0 +1,78 @@
+// The key grid's rules that need no React: screen order, captions and arrow-key moves (slice 4.4).
+import type { DeviceModel, KeyView } from './generated/core-protocol';
+
+/** Mechanical switches are slots 0 to 19, 4 columns by 5 rows, row-major. */
+export const GRID_COLUMNS = 4;
+export const GRID_ROWS = 5;
+export const ENCODER_SLOTS = { first: 20, end: 26 } as const;
+export const EXPANSION_FIRST = 36;
+
+export function isSwitch(slot: number): boolean {
+  return slot < ENCODER_SLOTS.first;
+}
+
+export function isEncoder(slot: number): boolean {
+  return slot >= ENCODER_SLOTS.first && slot < ENCODER_SLOTS.end;
+}
+
+export function isChannel(slot: number): boolean {
+  return slot >= EXPANSION_FIRST;
+}
+
+/**
+ * The switch slots in screen order (row by row). Landscape turns the pad a quarter to the left
+ * (`ui_layout.landscape_placements`): portrait column c becomes row 3 - c, portrait row r becomes column r.
+ */
+export function switchOrder(visible: readonly number[], landscape: boolean): number[] {
+  const switches = visible.filter(isSwitch);
+  if (!landscape) return switches;
+  return [...switches].sort((a, b) => (b % GRID_COLUMNS - a % GRID_COLUMNS) || (a - b));
+}
+
+/** Columns of the switch grid on screen: 5 rotated, else 3 on a 2020 and 4 on a Pro. */
+export function switchColumns(model: DeviceModel, landscape: boolean): number {
+  if (landscape) return GRID_ROWS;
+  return model === 'dp20' ? 3 : GRID_COLUMNS;
+}
+
+/** A switch's caption: its file number on the target (KY-24), or the Pro number for a key-less slot. */
+export function switchCaption(slot: number, model: DeviceModel, key: KeyView | undefined): string {
+  if (key?.number != null) return `Key ${key.number}`;
+  const columns = model === 'dp20' ? 3 : GRID_COLUMNS;
+  return `Key ${Math.floor(slot / GRID_COLUMNS) * columns + slot % GRID_COLUMNS + 1}`;
+}
+
+/** Tk's rotary captions (`ui_layout.ROTARY_CAPTIONS`): RE1 is the upper knob; turn right, turn left, push. */
+export function encoderCaption(slot: number): string {
+  const offset = slot - ENCODER_SLOTS.first;
+  return `RE${offset < 3 ? 1 : 2} ${['→', '←', '↓'][offset % 3]}`;
+}
+
+/** The spoken form of `encoderCaption`. */
+export function encoderName(slot: number): string {
+  const offset = slot - ENCODER_SLOTS.first;
+  return `Encoder ${offset < 3 ? 1 : 2} ${['turn right', 'turn left', 'push'][offset % 3]}`;
+}
+
+/** `CH1` to `CH8` on every module page. */
+export function channelCaption(slot: number): string {
+  return `CH${(slot - EXPANSION_FIRST) % 8 + 1}`;
+}
+
+const STEPS: Readonly<Record<string, readonly [number, number]>> = {
+  ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0],
+};
+
+/**
+ * The index an arrow key moves to in a block of `count` cells laid out `columns` wide, or null
+ * for another key or a move off the block's edge (the focus then stays, as at a grid's edge).
+ */
+export function arrowTarget(key: string, index: number, count: number, columns: number): number | null {
+  const step = STEPS[key];
+  if (!step) return null;
+  const row = Math.floor(index / columns) + step[0];
+  const column = index % columns + step[1];
+  if (column < 0 || column >= columns || row < 0) return null;
+  const next = row * columns + column;
+  return next < count ? next : null;
+}

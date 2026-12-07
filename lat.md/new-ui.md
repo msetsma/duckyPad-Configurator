@@ -30,6 +30,12 @@ Drag, "Move to position" and Alt+arrow keys all send one [[src/dpconfig/entrypoi
 
 Removing the last row selects the row before it, an owner decision where Tk selects nothing ([[src/dpconfig/entrypoints/core_process/editor.py#Editor#_remove_profile]]).
 
+## Key grid edits
+
+The grid sends `select_key`, `move_key`, `turn_page` and `set_landscape`; the core's `key_grid_flow` decides, and the page only draws the state it gets back.
+
+[[app/src/ProfileGrid.tsx#ProfileGrid]] makes every shown slot a button. Drag to swap uses pointer events in [[app/src/useKeyDrag.ts#useKeyDrag]], since WebKitGTK has no HTML5 drag and drop: the drop target is the slot under the pointer, a drop off every slot selects the dragged key again, and Escape cancels. Without a mouse, arrows move the focus by screen position ([[app/src/keyGrid.ts#arrowTarget]]), M carries a key and Enter drops it. A carry or an undo ends when its slot leaves the screen, as the core accepts only shown slots (B82), and when another profile is shown. Undo sends the last swap back as a second `move_key`. Rotate toggles between the two layouts `config.txt` stores; [[app/src/keyGrid.ts#switchOrder]] turns the screen order a quarter left without changing slot numbers. The fake core runs `select_key`, `move_key` and `set_landscape` in [[app/src/transport/fake-key-grid.ts#runGridCommand]]; it turns pages in [[app/src/transport/fake.ts]].
+
 ## Windows test installer
 
 A manual run of [[.github/workflows/app.yml]] builds an unsigned NSIS installer for Windows. [[app/build-windows-test.ps1]] freezes the Python core, and [[app/src-tauri/windows-test.conf.json]] includes it under the installed resources.
