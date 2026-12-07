@@ -23,7 +23,7 @@ async function openFolder() {
   return { fake, user };
 }
 
-/** The key grid's click comes with slice 4.4; until then the test sends the command itself. */
+/** Selects a key by sending the command the 4.4 grid's click sends. */
 async function selectKey(fake: FakeCore, slot: number) {
   await act(() => fake.send({ type: 'cmd', id: 1, command: { name: 'select_key', slot } }));
   return screen.findByRole('textbox', { name: 'On Press script' });
@@ -145,6 +145,54 @@ describe('script editor', () => {
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'OK' }));
     await waitFor(() => expect(textOf(screen.getByRole('textbox', { name: 'On Press script' }))).toBe('STRING swapped'));
     expect(box).not.toBeInTheDocument();
+  });
+
+  it('opens the duckyScript guide (S13) and the stdlib docs from the header editor (H8)', async () => {
+    const { fake, user } = await openFolder();
+    await selectKey(fake, 0);
+    await user.click(screen.getByRole('button', { name: 'duckyScript Instructions' }));
+    await waitFor(() => expect(commands(fake)).toContainEqual({ name: 'open_link', link: 'duckyscript_docs' }));
+    await user.click(screen.getByRole('button', { name: 'Edit headers' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'StdLib Docs' }));
+    await waitFor(() => expect(commands(fake)).toContainEqual({ name: 'open_link', link: 'stdlib_docs' }));
+  });
+
+  it('stays Unsaved after a profile setting is toggled back (fake core)', async () => {
+    const { fake, user } = await openFolder();
+    const box = await selectKey(fake, 0);
+    type(box, 'STRING edited');
+    await waitFor(() => expect(screen.getByText('Unsaved')).toBeInTheDocument(), { timeout: 2000 });
+    for (let i = 0; i < 2; i++) {
+      await user.click(screen.getByRole('checkbox', { name: 'Dim unused keys' }));
+      await waitFor(() => expect(fake.emitted.at(-1)?.type).toBe('reply'));
+    }
+    expect(screen.getByText('Unsaved')).toBeInTheDocument();
+  });
+
+  it('keeps edited scripts across a profile rename and copies them on duplicate (fake core)', async () => {
+    const { fake } = await openFolder();
+    const box = await selectKey(fake, 0);
+    type(box, 'STRING mine');
+    await waitFor(() => expect(commands(fake)).toContainEqual(expect.objectContaining({ name: 'store_script', text: 'STRING mine' })), { timeout: 2000 });
+    const send = (id: number, command: Command) => act(() => fake.send({ type: 'cmd', id, command }));
+    await send(10, { name: 'rename_profile', new_name: 'Renamed' });
+    expect(textOf(await selectKey(fake, 0))).toBe('STRING mine');
+    await send(11, { name: 'duplicate_profile', new_name: 'Copy of it' });
+    expect(textOf(await selectKey(fake, 0))).toBe('STRING mine');
+  });
+
+  it('keeps text typed while a command waits for its reply after the box remounts', async () => {
+    const { fake, user } = await openFolder();
+    const box = await selectKey(fake, 0);
+    // The toggle's reply waits on its notice, so the text typed now is still held when the reply comes.
+    await user.click(screen.getByRole('checkbox', { name: 'Increase upper encoder sensitivity' }));
+    const notice = await screen.findByRole('alertdialog');
+    type(box, 'STRING typed during the reply');
+    await user.click(within(notice).getByRole('button', { name: 'OK' }));
+    await waitFor(() => expect(box).not.toBeInTheDocument());
+    expect(textOf(screen.getByRole('textbox', { name: 'On Press script' }))).toBe('STRING typed during the reply');
+    await waitFor(() => expect(commands(fake)).toContainEqual(
+      { name: 'store_script', profile: 0, slot: 0, tab: 'press', text: 'STRING typed during the reply' }), { timeout: 2000 });
   });
 
   it('is read-only while an operation runs', async () => {

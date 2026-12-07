@@ -1,13 +1,14 @@
 // "Edit Headers" (slice 4.6, H1 to H7, H12): the user header in a modal text box, stored and
 // checked on open, after each pause in typing and on close; closing re-checks the shown script.
-// The standard library panel's buttons (StdLib Docs, Fetch Latest) come with slice 4.7 as `children`.
+// The standard library panel has the StdLib Docs link (H8); Fetch Latest (H9) is in the More menu,
+// which shows its result question.
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@ui-sdk/react/dialog';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Command, State, StoreHeader } from '../generated/core-protocol';
 import { CodeEditor } from './CodeEditor';
 
 export const HEADER_HINT = 'To include this header, add "USE_UH" to your script.';
-export const STDLIB_INFO = 'duckyPad STDLIB contains many handy helper functions.\nTo include, add "USE_STDLIB" to your script.\nUpdates checked daily.';
+export const STDLIB_INFO = 'duckyPad STDLIB contains many handy helper functions.\nTo include, add "USE_STDLIB" to your script.\nClick "StdLib Docs" to learn more. Updates checked daily.';
 
 /** H2: the header is in use when one of its lines is not blank. */
 export function headerInUse(header: string): boolean {
@@ -25,10 +26,9 @@ export interface HeaderEditorProps {
   onText: (edit: StoreHeader) => void;
   /** Sends after the pending text; never dropped, unlike a click while a reply is due. */
   run: (commands: readonly Command[]) => void;
-  children?: ReactNode;
 }
 
-export function HeaderEditor({ state, busy, pending, stale, onText, run, children }: HeaderEditorProps) {
+export function HeaderEditor({ state, busy, pending, stale, onText, run }: HeaderEditorProps) {
   const [opened, setOpened] = useState(0); // a new text box, with the core's text, each time it opens
   const [open, setOpen] = useState(false);
   const check = state.header_check;
@@ -78,7 +78,9 @@ export function HeaderEditor({ state, busy, pending, stale, onText, run, childre
         </p>
         <section className="stdlib-info" aria-label="Standard library">
           <p>{STDLIB_INFO}</p>
-          {children}
+          <button type="button" className="btn link-btn" onClick={() => run([{ name: 'open_link', link: 'stdlib_docs' }])}>
+            StdLib Docs
+          </button>
         </section>
         <div className="question-actions">
           <DialogClose className="btn primary">Save &amp; Close</DialogClose>

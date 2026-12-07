@@ -53,7 +53,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | C17 | "Which duckyPad model was this backup made from?" Yes = Pro, No = 2020. It sets the layout used to read the folder | `connect_flow.select_root_folder` (`_MADE_FROM_TEXT`) | 4.2 done | local folder |
 | C18 | "Which duckyPad are you planning to use this backup on?" when no device is known. It sets the target model and the view | `connect_flow._ask_target_model` | 4.2 done | local folder |
 | C19 | The loaded path shows as "Selected: <path>" | `connect_flow.select_root_folder` | 4.2 done | both |
-| C20 | After a load: the editing controls turn on and profile 1 is selected and shown. Profile 1 is selected. Editing controls come with slices 4.3 to 4.6. | `tk_gui.enable_buttons`, `ui_key_grid.TkSession.enable_controls`, `connect_flow._show_first_profile` | 4.2 part | both |
+| C20 | After a load: the editing controls turn on and profile 1 is selected and shown. Profile 1 is selected. The editing controls of slices 4.3 to 4.6 turn on with `editable`. | `tk_gui.enable_buttons`, `ui_key_grid.TkSession.enable_controls`, `connect_flow._show_first_profile` | 4.2 part | both |
 | C21 | Only one device is edited at a time; each Connect replaces the last one | `connect_flow.connect_button_click`, `session.Session` | 4.9 | both |
 
 ## 2. Profiles
@@ -88,8 +88,8 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | G1 | Switch grid: 20 keys (4 x 5) on a Pro, 15 keys (3 x 5) on a 2020. Pro column 4 is not shown on a 2020 (B13) | `key_grid_flow.show_model`, `key_grid_flow._place_keys`, `key_slots.visible_slots`, `key_slots.SLOT_ORDER` | 4.2 done | both |
 | G2 | Key face: name line 1 and line 2; key colour, or the profile colour; text black or white by brightness | `key_grid_flow.redraw_keys`, `ui_text.key_button_text`, `ui_text.adapt_color` | 4.2 done | both |
 | G3 | Empty slot look: the profile colour when "Dim Unused Keys" is off, the plain button colour when on | `key_grid_flow.redraw_keys` | 4.2 done | both |
-| G4 | Select a key: the slot shows pressed; the name, the script (On Press tab) and the options load; the live check runs | `key_grid_flow.click_key`, `key_grid_flow._show_key` | 4.4 done (the name, script and options panel: 4.5, 4.6) | both |
-| G5 | Select an empty slot: the script panel hides; the name box stays open, so typing a name creates a key (K1) | `key_grid_flow._show_empty_slot` | 4.4 done (the name box: 4.5) | both |
+| G4 | Select a key: the slot shows pressed; the name, the script (On Press tab) and the options load; the live check runs | `key_grid_flow.click_key`, `key_grid_flow._show_key` | 4.4 done; the name and options panel 4.5 done, the script 4.6 done | both |
+| G5 | Select an empty slot: the script panel hides; the name box stays open, so typing a name creates a key (K1) | `key_grid_flow._show_empty_slot` | 4.4 done; the name box 4.5 done | both |
 | G6 | Hint "<-- Select a key" while no key is selected | `ui_key_grid.build_key_hint` | 4.4 done | both |
 | G7 | Hint text "Click to edit, drag to rearrange" | `ui_key_grid._build_switches_frame` | 4.4 done | both |
 | G8 | Drag to swap: drop a key on another slot to swap them; keys are renumbered by slot. Works across switches, encoders and the visible expansion page. Only visible slots are targets; dragging an empty slot does nothing | `key_grid_flow.start_drag`, `key_grid_flow.release_drag`, `key_grid_flow.find_slot`, `key_grid_flow.renumber_keys` | 4.4 done | both |
@@ -101,7 +101,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | G14 | An unknown model (nothing loaded yet) shows the Pro parts. The app shows its empty state until a folder is loaded. An unknown connected device is covered in 4.9. | `key_grid_flow.show_model` | 4.2 part | both |
 | G15 | Reset of the grid and the selection before each load | `key_grid_flow.reset_ui` | 4.2 done | both |
 | G16 | (new) Arrow keys move the focus through the key grid by screen position, with a visible focus; Enter or Space selects (D10). Each block (switches, encoders, the shown module) is one Tab stop | `keyGrid.arrowTarget`, `ProfileGrid` | 4.4 done | both |
-| G17 | (new) Enter opens the selected key (D10) | `ProfileGrid` (`select_key`) | 4.4 done (opens the panel once 4.5 lands) | both |
+| G17 | (new) Enter opens the selected key (D10) | `ProfileGrid` (`select_key`) | 4.4 done; opens the key settings (4.5) and the scripts (4.6) | both |
 | G18 | (new) Move or swap keys without a mouse (D10): M carries the focused key, Enter, Space or a click drops it on another shown slot (`move_key`), Esc cancels; the carry works between the pad, the encoders and the shown module and ends when its slot leaves the screen (B82). Ctrl+Z or "Undo swap" swaps the last swap back (KY-17) | `ProfileGrid`; same rule as G8 | 4.4 done | both |
 | G19 | Drag feedback: the dragged key gets a thick border; the slot under the pointer shows "move here" ("move" on an encoder or expansion slot); off any slot the grid is redrawn. After the drop the key's new slot is selected; a drop off any slot selects the source again | `key_grid_flow.start_drag` (`DRAGGED_BORDER`), `key_grid_flow.release_drag`, `ui_key_grid.TkKeyGridView.mark_target` | 4.4 done | both |
 | G20 | Expansion pages wrap: "+" after Module 4 shows Module 1, "-" before Module 1 shows Module 4. A page change hides the script panel and clears the key name, options and selection | `key_grid_flow.next_page`, `key_grid_flow.previous_page`, `key_grid_flow.show_page` | 4.4 done | Pro |
@@ -119,6 +119,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | K7 | "Press Any Key to Abort" checkbox (`ab` line, `$_ALLOW_ABORT` at compile) | `key_config_flow.set_allow_abort`, `compile_service.make_final_script` | 4.5 implemented | both |
 | K8 | "Disable Auto-Repeat" checkbox (`dr` line, `$_DONT_REPEAT` at compile) | `key_config_flow.set_dont_repeat`, `compile_service.make_final_script` | 4.5 implemented | both |
 | K9 | The last picked colour is shared by every colour picker and checkbox | `app_state.AppState.last_rgb` | 4.5 implemented | both |
+| K10 | (new) Undo (Ctrl+Z) of Remove key, as for the last key swap (edge cases decision 8, KY-7, KY-17). Tk has no undo | none yet | 4.10, todo | both |
 
 ## 5. Script editor
 
@@ -136,7 +137,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | S10 | Text undo and redo | `ui_script_editor._build_textbox` (Tk `undo=True`) | 4.6 done: one undo history per key and tab | both |
 | S11 | Right-click menu: Cut, Copy, Paste, Delete, Undo, Redo, Select All; Cut, Copy and Delete off without a selection, Paste off with an empty clipboard. Opened by the right button, the middle button (right click on macOS) or Ctrl+click | `ui_widgets.add_right_click_menu`, `ui_widgets.update_menu_states`, `ui_widgets.RIGHT_CLICK_SEQUENCES` | 4.6 done: opened by a right click, a long press, Shift+F10 or the menu key, not by the middle button or Ctrl+click; Paste stays on when the webview cannot read the clipboard | both |
 | S12 | Monospace font (Consolas, Menlo, Monospace or Courier), tab width 2 characters, word wrap, no line numbers | `ui_theme.monospace_font`, `ui_script_editor._build_textbox` | 4.6 done: line numbers and no wrapping (owner decision 6.13) | both |
-| S13 | "duckyScript Instructions" link opens the language guide | `web_links.script_instruction_click` | 4.7 (with the other links: it needs the shell's open-URL call) | both |
+| S13 | "duckyScript Instructions" link opens the language guide | `web_links.script_instruction_click` | 4.6 done: a "duckyScript Instructions" button above the script, sending `open_link` (`duckyscript_docs`) | both |
 | S14 | (new) The editor allows language tooling to be added later without a rewrite (D9, F1) | none yet | 4.6 done (CodeMirror 6 extensions) | both |
 
 ## 6. User header and standard library
@@ -149,8 +150,8 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | H4 | Hint: "To include this header, add "USE_UH" to your script." | `ui_header_editor` | 4.6 done | both |
 | H5 | "Save & Close" button and the Escape key store, close and re-check the shown script; the window's X keeps the last stored text | `ui_header_editor.HeaderEditor.save_and_close` | 4.6 done: Save & Close, Escape and a click beside the window all store the text; no separate close button | both |
 | H6 | Right-click menu and undo in the header box (as S10, S11) | `ui_widgets.add_right_click_menu`, `ui_header_editor` | 4.6 done | both |
-| H7 | Standard library panel: text "To include, add "USE_STDLIB"... Updates checked daily." | `ui_header_editor` (`_STDLIB_INFO`) | 4.6 done: the sentence about the Docs button comes with that button in 4.7 | both |
-| H8 | "StdLib Docs" button opens the standard library README | `web_links.open_stdlib_doc_url` | 4.7 done | both |
+| H7 | Standard library panel: text "To include, add "USE_STDLIB"... Updates checked daily." | `ui_header_editor` (`_STDLIB_INFO`) | 4.6 done, with the "StdLib Docs" button the sentence names | both |
+| H8 | "StdLib Docs" button opens the standard library README | `web_links.open_stdlib_doc_url` | 4.7 done: in the More menu and the header editor's standard library panel | both |
 | H9 | "Fetch Latest" button: forced download in the background; the button is off until the result; "Fetch result: <result> See fetched file?" opens the folder. Nothing is shown if the window is closed first | `ui_header_editor.stdlib_fetch_click`, `startup_checks.fetch_latest_stdlib` | 4.7 done | both |
 | H10 | Stdlib at start: built-in fallback written if none is cached (B111); newest cached file used; background download at most every 12 h (B20) | `startup_checks.load_stdlib`, `ds_stdlib.ensure_dpds_stdlib`, `ds_stdlib.fetch_update` | 4.7 done | both |
 | H11 | A missing or unreadable `user_header.txt` loads empty; an unreadable one is protected from the sync (B16) | `profile_store._load_user_header` | 4.2 done | both |

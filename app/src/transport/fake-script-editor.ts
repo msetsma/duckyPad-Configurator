@@ -117,6 +117,28 @@ export class FakeScripts {
     for (const tab of ['press', 'release'] as const) this.scripts.set(`${profile}:${slot}:${tab}`, '');
   }
 
+  /** `rename_profile`: the profile's scripts follow its new name, as the core's profile keeps them. */
+  renameProfile(from: string, to: string): void {
+    for (const [key, script] of this.entriesOf(from)) {
+      this.scripts.delete(key);
+      this.scripts.set(to + key.slice(from.length), script);
+    }
+  }
+
+  /** `duplicate_profile`: the copy starts with the source's edited scripts. */
+  copyProfile(from: string, to: string): void {
+    for (const [key, script] of this.entriesOf(from)) this.scripts.set(to + key.slice(from.length), script);
+  }
+
+  /** `remove_profile`: a later profile of the same name starts without these scripts. */
+  forgetProfile(name: string): void {
+    for (const [key] of this.entriesOf(name)) this.scripts.delete(key);
+  }
+
+  private entriesOf(profile: string): [string, string][] {
+    return [...this.scripts].filter(([key]) => key.startsWith(`${profile}:`) && /^\d+:(press|release)$/.test(key.slice(profile.length + 1)));
+  }
+
   /** A new load: the scripts and the header as loaded. */
   reset(): void {
     this.scripts.clear();

@@ -5,6 +5,7 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
 import { useRef } from 'react';
 import type { Command, KeyEditor, ScriptTab, State, StoreScript } from '../generated/core-protocol';
 import { CodeEditor } from './CodeEditor';
+import { textTarget } from './pendingText';
 
 const TAB_LABELS: Record<ScriptTab, string> = { press: 'On Press', release: 'On Release' };
 
@@ -22,9 +23,14 @@ export interface ScriptEditorProps {
   generation: number;
   onText: (edit: StoreScript) => void;
   send: (commands: readonly Command[]) => void;
+  /**
+   * The text typed for this box that the page has not sent yet. A remount after a command's reply
+   * shows it instead of the core's older text, so text typed while the reply was due stays visible.
+   */
+  heldText?: (target: string) => string | undefined;
 }
 
-export function ScriptEditor({ state, keyEditor, readOnly, pending, stale, generation, onText, send }: ScriptEditorProps) {
+export function ScriptEditor({ state, keyEditor, readOnly, pending, stale, generation, onText, send, heldText }: ScriptEditorProps) {
   const panel = useRef<HTMLElement>(null);
   const profile = state.selected_profile;
   if (profile === null) return null;
@@ -50,11 +56,16 @@ export function ScriptEditor({ state, keyEditor, readOnly, pending, stale, gener
               );
             })}
           </TabsList>
+          {/* S13: the language guide, opened by the core (`open_link`), as the More menu's links are. */}
+          <button type="button" className="btn link-btn" disabled={pending}
+            onClick={() => send([{ name: 'open_link', link: 'duckyscript_docs' }])}>
+            duckyScript Instructions
+          </button>
         </div>
         <TabsPanel value={tab} className="script-panel">
           {/* A new editor per profile, key and tab, and after each command: its own undo history (KY-27), the text the core shows. */}
           <CodeEditor key={`${state.root_path}\u0000${profile}:${slot}:${tab}:${generation}`} label={`${TAB_LABELS[tab]} script`}
-            initialText={keyEditor.script} readOnly={readOnly} check={check}
+            initialText={heldText?.(textTarget({ name: 'store_script', profile, slot, tab, text: '' })) ?? keyEditor.script} readOnly={readOnly} check={check}
             onChange={(text) => onText({ name: 'store_script', profile, slot, tab, text })}
             onEscape={() => panel.current?.focus()} />
         </TabsPanel>

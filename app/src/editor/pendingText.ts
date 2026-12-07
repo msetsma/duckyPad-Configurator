@@ -47,6 +47,11 @@ export class PendingText {
     return this.pending.size > 0;
   }
 
+  /** The text waiting for `target` (see `textTarget`), without taking it; a box that remounts shows it. */
+  peek(target: string): FlushEdit | undefined {
+    return this.pending.get(target);
+  }
+
   // --- the boxes ---------------------------------------------------------------
 
   /** The box's text changed. */

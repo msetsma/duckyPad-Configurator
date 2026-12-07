@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -84,6 +84,22 @@ describe('profile reorder', () => {
       { name: 'move_profile_to', source: 1, target: 0 },
     ]);
     expect(screen.getByRole('heading', { name: 'Games' })).toBeVisible();
+  });
+
+  it('keeps the focus on a tab moved onto the selected row, and none left for a later change', async () => {
+    const { core, user } = await openThree(); // Games, the last row, is selected
+    screen.getByRole('tab', { name: 'Shortcuts' }).focus();
+    await user.keyboard('{Alt>}{End}{/Alt}'); // the selected row and the count stay the same
+    await vi.waitFor(() => expect(order()).toEqual(['Media', 'Games', 'Shortcuts']));
+    await vi.waitFor(() => expect(screen.getByRole('tab', { name: 'Shortcuts' })).toHaveFocus());
+    expect(moves(core)).toEqual([{ name: 'move_profile_to', source: 0, target: 2 }]);
+    // A later selection change from elsewhere leaves the focus alone: nothing is held back from the move.
+    const theme = screen.getByRole('combobox', { name: 'Theme' });
+    theme.focus();
+    await act(() => core.send({ type: 'cmd', id: 50, command: { name: 'select_profile', index: 0 } }));
+    await screen.findByRole('heading', { name: 'Media' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(theme).toHaveFocus();
   });
 
   it('moves the selected profile to a typed position', async () => {

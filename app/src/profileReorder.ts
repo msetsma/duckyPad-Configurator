@@ -48,16 +48,20 @@ export function keyTarget(event: { key: string; altKey: boolean; ctrlKey: boolea
 export function useProfileReorder({ count, selected, disabled, send }: ReorderOptions) {
   const drag = useRef<Drag | null>(null);
   const list = useRef<HTMLElement | null>(null);
-  const focusAfterMove = useRef(false);
+  /** The row a keyboard move goes to; its tab takes the focus once the reply is in. */
+  const focusAfterMove = useRef<number | null>(null);
   // `target` stays null until the pointer has moved past the threshold onto a tab.
   const [dragging, setDragging] = useState<{ source: number; target: number | null } | null>(null);
 
-  // A keyboard move keeps the focus on the moved tab, which now sits at the selected row.
+  // A keyboard move keeps the focus on the moved tab, at its target row. The tabs wait while the
+  // reply is due, so the focus moves when they are enabled again; this also covers a move that
+  // leaves `selected` and `count` as they were (a tab that was not selected moved onto the selected row).
   useEffect(() => {
-    if (!focusAfterMove.current || selected === null) return;
-    focusAfterMove.current = false;
-    list.current?.querySelectorAll<HTMLElement>('[role=tab]')[selected]?.focus();
-  }, [selected, count]);
+    const row = focusAfterMove.current;
+    if (row === null || disabled) return;
+    focusAfterMove.current = null;
+    list.current?.querySelectorAll<HTMLElement>('[role=tab]')[row]?.focus();
+  }, [selected, count, disabled]);
 
   useEffect(() => {
     if (!dragging) return;
@@ -108,7 +112,7 @@ export function useProfileReorder({ count, selected, disabled, send }: ReorderOp
     event.preventDefault(); // also keeps Alt+Left from going back in the webview
     if (to === from || disabled) return true;
     list.current = event.currentTarget;
-    focusAfterMove.current = true;
+    focusAfterMove.current = to;
     send({ name: 'move_profile_to', source: from, target: to });
     return true;
   }
