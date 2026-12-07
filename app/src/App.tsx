@@ -6,10 +6,11 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from '@ui-sdk/react/alert-dialog';
-import { Input } from '@ui-sdk/react/input';
+import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { CoreClient, type UiError } from './core/client';
 import type { Question } from './generated/core-protocol';
+import { ProfileGrid } from './ProfileGrid';
 import { statusLine } from './status';
 import { useTheme, type ThemeChoice } from './theme';
 import type { Transport } from './transport';
@@ -50,12 +51,27 @@ function Frame({ client, theme, onTheme }: FrameProps) {
 
   return (
     <div className="app">
-      <div className="work" inert={busy}>
+      <Tabs className="work" inert={busy} loop={false} value={state?.selected_profile?.toString() ?? null}
+        onValueChange={(index) => { if (index !== null) void client.command({ name: 'select_profile', index: Number(index) }); }}>
         <header className="topbar">
           <div className="brand">
             duckyPad Configurator<small>v{__APP_VERSION__}</small>
           </div>
-          <nav className="profiles" aria-label="Profiles" />
+          <TabsList className="profiles" aria-label="Profiles" onKeyDown={(event) => {
+            if (!['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'].includes(event.key)) return;
+            const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+            const current = tabs.findIndex((tab) => tab === event.target);
+            if (current < 0) return;
+            event.preventDefault();
+            const step = event.key.endsWith('Up') ? -1 : 1;
+            const next = tabs[current + step];
+            next?.focus();
+            next?.click();
+          }}>
+            {state?.profile_names.map((name, index) => (
+              <TabsTab key={index} className="profile-tab" value={String(index)}>{name}</TabsTab>
+            ))}
+          </TabsList>
           <label className="theme-pick">
             Theme
             <select value={theme} onChange={(e) => onTheme(e.target.value as ThemeChoice)}>
@@ -68,17 +84,21 @@ function Frame({ client, theme, onTheme }: FrameProps) {
         <main className="stage">
           <section className="canvas">
             {state && state.connection !== 'none' ? (
-              <p className="loaded">{state.profile_names.length} profiles loaded.</p>
+              state.profile && state.selected_profile !== null ? (
+                <TabsPanel key={state.selected_profile} value={String(state.selected_profile)} className="profile-panel">
+                  <ProfileGrid state={state} profile={state.profile} onPage={(direction) => void client.command({ name: 'turn_page', direction })} />
+                </TabsPanel>
+              ) : <p className="loaded">{state.profile_names.length ? 'Select a profile to view its keys.' : 'No profiles in this folder.'}</p>
             ) : (
               <div className="empty-card">
                 <b>No duckyPad loaded</b>
-                <p>Plug in your duckyPad and press Connect, or open a backup or profile folder to edit it offline.</p>
+                <p>Open a backup or profile folder to view its keys.</p>
               </div>
             )}
           </section>
         </main>
         {busy && <div className="lock" data-testid="busy-overlay" />}
-      </div>
+      </Tabs>
 
       <footer className="bottombar">
         <div className="status-row" role="status" aria-live="polite" data-testid="status">
@@ -89,6 +109,7 @@ function Frame({ client, theme, onTheme }: FrameProps) {
           </div>
         </div>
         <div className="actions">
+          <button className="btn" disabled={!state || busy} onClick={() => void client.command({ name: 'open_folder' })}>Open folder</button>
           {/* Connect and Save come with slices 4.8 and 4.9; until then they stay off. */}
           <button className="btn" disabled>
             Connect
@@ -102,7 +123,8 @@ function Frame({ client, theme, onTheme }: FrameProps) {
         </div>
       </footer>
 
-      {view.question && <QuestionDialog key={view.question.id} question={view.question} onAnswer={(value) => client.answer(view.question!.id, value)} />}
+      {view.question && view.question.kind !== 'askdirectory' && view.question.kind !== 'askopenfilename' &&
+        <QuestionDialog key={view.question.id} question={view.question} onAnswer={(value) => client.answer(view.question!.id, value)} />}
       <ErrorList errors={view.errors} onDismiss={(id) => client.dismissError(id)} />
     </div>
   );
@@ -110,12 +132,7 @@ function Frame({ client, theme, onTheme }: FrameProps) {
 
 type AnswerValue = boolean | number | string | null;
 
-/**
- * A plain dialog for the core's questions, so every question gets its answer (client rule 6).
- * Slice 4.2 replaces it with the designed dialogs and native file pickers.
- */
 function QuestionDialog({ question, onAnswer }: { question: Question; onAnswer: (value: AnswerValue) => void }) {
-  const [path, setPath] = useState('');
   const buttons = (pairs: [string, AnswerValue][]) =>
     pairs.map(([label, value]) => (
       <AlertDialogClose key={label} className="btn" onClick={() => onAnswer(value)}>
@@ -125,20 +142,13 @@ function QuestionDialog({ question, onAnswer }: { question: Question; onAnswer: 
   let actions;
   switch (question.kind) {
     case 'askyesno':
-    case 'askyesno_warning':
       actions = buttons([['Yes', true], ['No', false]]);
       break;
-    case 'askokcancel':
-      actions = buttons([['OK', true], ['Cancel', false]]);
+    case 'askyesno_warning':
+      actions = buttons([['No', false], ['Yes', true]]);
       break;
-    case 'askdirectory':
-    case 'askopenfilename':
-      actions = (
-        <>
-          <Input aria-label="Path" value={path} onValueChange={setPath} />
-          {buttons([['OK', path], ['Cancel', '']])}
-        </>
-      );
+    case 'askokcancel':
+      actions = buttons([['Cancel', false], ['OK', true]]);
       break;
     case 'pick_device':
       actions = buttons([...question.choices.map((row, i): [string, AnswerValue] => [row, i]), ['Cancel', -1]]);
@@ -151,7 +161,7 @@ function QuestionDialog({ question, onAnswer }: { question: Question; onAnswer: 
   return (
     <AlertDialog open dismissible={false} persistentElements={['.errors']}>
       <AlertDialogBackdrop className="question-backdrop" />
-      <AlertDialogContent className="question">
+      <AlertDialogContent className="question" data-kind={question.kind}>
         <AlertDialogTitle>{question.title ?? 'Question'}</AlertDialogTitle>
         {question.message && <AlertDialogDescription>{question.message}</AlertDialogDescription>}
         <div className="question-actions">{actions}</div>

@@ -174,8 +174,13 @@ export class CoreClient {
         this.waiting.delete(reply.id);
         return done?.(reply);
       }
-      case 'question':
-        return this.set({ question: msg as Question });
+      case 'question': {
+        const question = msg as Question;
+        this.set({ question });
+        if (question.kind === 'askdirectory' || question.kind === 'askopenfilename')
+          void this.pickPath(question.id, question.kind, question.title);
+        return;
+      }
       case 'flush': {
         const { id } = msg as Extract<CoreMessage, { type: 'flush' }>;
         // The core waits for this answer (no timeout): a throw must still send one, with no edits.
@@ -213,6 +218,16 @@ export class CoreClient {
     this.set({ phase: 'ready', hello, question: null });
     // Client rule 2: ask for the state on every page load. The core also sends it after hello.
     void this.command({ name: 'get_state' });
+  }
+
+  private async pickPath(id: number, kind: 'askdirectory' | 'askopenfilename', title: string | null): Promise<void> {
+    let path: string | null = null;
+    try {
+      path = await this.transport.pickPath(kind, title);
+    } catch (error) {
+      this.addError('Could not open the picker', String(error));
+    }
+    if (!this.disposed && this.view.question?.id === id) this.answer(id, path ?? '');
   }
 
   // --- view changes ------------------------------------------------------------------

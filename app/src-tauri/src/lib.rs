@@ -376,6 +376,32 @@ fn core_status() -> Value {
     })
 }
 
+#[tauri::command]
+async fn pick_path(
+    window: tauri::WebviewWindow,
+    folder: bool,
+    title: Option<String>,
+) -> Result<Option<String>, String> {
+    let mut dialog = window.dialog().file().set_parent(&window);
+    if let Some(title) = title {
+        dialog = dialog.set_title(title);
+    }
+    let selection = if folder {
+        dialog.blocking_pick_folder()
+    } else {
+        dialog.blocking_pick_file()
+    };
+    selection
+        .map(|file| {
+            file.into_path()
+                .map_err(|error| error.to_string())?
+                .into_os_string()
+                .into_string()
+                .map_err(|_| "The selected path cannot be represented as Unicode.".to_owned())
+        })
+        .transpose()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
@@ -403,7 +429,7 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![core_send, core_status])
+        .invoke_handler(tauri::generate_handler![core_send, core_status, pick_path])
         .build(tauri::generate_context!())
         .expect("error while building the app")
         .run(|app, event| match event {

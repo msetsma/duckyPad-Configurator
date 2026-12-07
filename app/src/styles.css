@@ -45,7 +45,10 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .topbar { display: flex; align-items: center; gap: 14px; padding: 0 16px; border-bottom: 1px solid var(--divider); background: var(--surface); }
 .brand { font-weight: 650; white-space: nowrap; }
 .brand small { color: var(--muted); font-weight: 400; margin-left: 6px; }
-.profiles { flex: 1; min-width: 0; }
+.profiles { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; }
+.profile-tab { padding: 6px 10px; border-radius: 6px; border: 1px solid transparent; background: transparent; white-space: nowrap; }
+.profile-tab:hover { background: var(--surface-2); }
+.profile-tab[data-selected] { color: var(--accent); border-color: var(--accent); background: var(--surface); }
 .theme-pick { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
 .theme-pick select { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; color: var(--text); }
 
@@ -54,6 +57,26 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .empty-card { background: var(--surface); border: 1px solid var(--card-edge); border-radius: 14px; padding: 20px 24px;
   box-shadow: var(--shadow); text-align: center; display: grid; gap: 10px; width: 340px; }
 .empty-card p, .loaded { margin: 0; color: var(--muted); font-size: 13px; }
+.profile-panel { margin: auto; min-width: 0; }
+.profile-grid { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 24px; }
+.profile-grid h2 { margin: 0 0 10px; font-size: 18px; overflow-wrap: anywhere; }
+.profile-grid h3 { margin: 0; font-size: 14px; }
+.profile-grid ol { display: grid; list-style: none; margin: 0; padding: 0; gap: 5px; }
+.profile-grid section { min-width: 0; }
+.aux-keys { display: grid; gap: 16px; }
+.profile-grid .encoder-keys { grid-template-columns: repeat(3, 1fr); margin-top: 8px; }
+.profile-grid .module-keys { grid-template-columns: repeat(4, 1fr); }
+.module-heading { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.module-heading h3 { flex: 1; }
+.module-heading .btn { padding: 2px 9px; }
+.key-face { display: flex; align-items: flex-start; flex-direction: column; justify-content: space-between; gap: 4px;
+  padding: 5px; min-width: 64px; min-height: 48px; border: 1px solid var(--border); border-radius: 7px;
+  background: var(--surface-2); color: var(--muted); }
+.pad-keys .key-face { min-height: clamp(52px, 9vh, 88px); min-width: clamp(64px, 7vw, 94px); }
+.key-number { padding: 1px 3px; border-radius: 3px; background: var(--surface); color: var(--muted); font-size: 10px; }
+.key-label { align-self: center; margin: auto; font: 600 13px/1.1 var(--mono); text-align: center; white-space: pre-line; overflow-wrap: anywhere; }
+.key-label small { display: block; font-weight: 400; }
+.empty-key { align-self: center; margin: auto; padding: 0 4px; border-radius: 50%; background: var(--surface); color: var(--muted); }
 
 /* Busy overlay: shown while state.operation is set (rule 3 is the core's; this only shows it). */
 .lock { position: absolute; inset: 0; background: var(--lock); cursor: progress; z-index: 4; }
@@ -78,12 +101,11 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .error-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .error-card pre { margin: 4px 0 0; font: 12px/1.4 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow: auto; }
 
-/* The plain question dialog (slice 4.2 designs the real ones), an ui-sdk AlertDialog in the top layer. */
-.question { position: fixed; inset: auto 16px 50% 16px; margin: 0 auto; max-width: 440px;
-  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 14px; box-shadow: var(--shadow); }
+.question { position: fixed; inset: 0; margin: auto; width: min(440px, calc(100vw - 32px)); height: fit-content; max-height: calc(100vh - 32px); overflow: auto; overflow-wrap: anywhere;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 20px; box-shadow: var(--shadow); }
+.question[data-kind="showwarning"], .question[data-kind="askyesno_warning"] { border-top: 4px solid var(--warn); }
+.question[data-kind="showerror"] { border-top: 4px solid var(--err); }
 .question h2 { margin: 0 0 8px; font-size: 15px; }
 .question p { margin: 0 0 12px; white-space: pre-wrap; }
 .question-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-.question-actions input { flex: 1 1 100%; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
-.question-actions input:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .question-backdrop { position: fixed; inset: 0; background: var(--lock); }

@@ -29,6 +29,7 @@ export interface Transport {
   onMessage(fn: (msg: unknown) => void): Promise<() => void>;
   onShell(fn: (event: ShellEvent) => void): Promise<() => void>;
   coreStatus(): Promise<CoreStatus>;
+  pickPath(kind: 'askdirectory' | 'askopenfilename', title: string | null): Promise<string | null>;
   /** null follows the OS theme. */
   setWindowTheme(theme: WindowTheme): Promise<void>;
   setWindowTitle(title: string): Promise<void>;

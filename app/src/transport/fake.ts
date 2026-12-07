@@ -9,6 +9,7 @@ import {
   type ErrorCode,
   type FlushEdit,
   type Question,
+  type ProfileView,
   type State,
 } from '../generated/core-protocol';
 import type { CoreStatus, ShellEvent, Transport, WindowTheme } from './types';
@@ -18,7 +19,18 @@ export interface FakeOptions {
   protocol?: number;
   /** Delay of each core message in ms (0: next macrotask). */
   delay?: number;
+  pickerPath?: string | null;
 }
+
+const SAMPLE_PROFILES: readonly ProfileView[] = ['Shortcuts', 'Media'].map((name, index) => ({
+  name, bg_color: '#355486', kd_color: null, dim_unused: true, landscape: false,
+  upper_halfstep: false, lower_halfstep: false,
+  keys: [{
+    slot: 0, number: 1, name: index === 0 ? 'Copy' : 'Play', name_line2: null,
+    label: index === 0 ? 'Copy' : 'Play', foreground: 'white', background: '#355486',
+    color: null, allow_abort: false, dont_repeat: false, has_release_script: false,
+  }],
+}));
 
 const IDLE: Omit<State, 'version'> = {
   type: 'state',
@@ -51,6 +63,7 @@ export class FakeCore implements Transport {
   readonly name = 'fake';
   readonly protocol: number;
   private readonly delay: number;
+  private readonly pickerPath: string | null;
   private state: State = { ...IDLE, version: 0 };
   private attached = false;
   private exitCode: number | null = null;
@@ -69,6 +82,7 @@ export class FakeCore implements Transport {
   constructor(options: FakeOptions = {}) {
     this.protocol = options.protocol ?? PROTOCOL;
     this.delay = options.delay ?? 0;
+    this.pickerPath = options.pickerPath === undefined ? '/example/profiles' : options.pickerPath;
   }
 
   // --- Transport -------------------------------------------------------------
@@ -96,6 +110,35 @@ export class FakeCore implements Transport {
     }
     if (this.state.operation) return this.reply(msg.id, 'refused', `${this.state.operation} is running`);
     switch (command.name) {
+      case 'open_folder':
+        return void this.operation(msg.id, command.name, async () => {
+          if ((await this.requestFlush()) === undefined) return 'cancelled';
+          const path = command.path ?? await this.ask({ kind: 'askdirectory', title: null, message: null });
+          if (typeof path !== 'string' || !path) return;
+          const source = await this.ask({ kind: 'askyesno', title: null, message: 'Was this folder made from a duckyPad Pro?' });
+          if (typeof source !== 'boolean') return 'cancelled';
+          const pro = await this.ask({ kind: 'askyesno', title: null, message: 'Will you use this folder with a duckyPad Pro?' });
+          if (typeof pro !== 'boolean') return 'cancelled';
+          this.publish({
+            root_path: path, device_model: pro ? 'pro' : 'dp20', connection: 'local_dir',
+            profile_names: SAMPLE_PROFILES.map((profile) => profile.name), editable: true,
+            selected_profile: 0, profile: SAMPLE_PROFILES[0], expansion_page: 0,
+            visible_slots: pro ? IDLE.visible_slots : IDLE.visible_slots.filter((slot) => slot < 20 && slot % 4 !== 3),
+          });
+        });
+      case 'select_profile': {
+        const profile = SAMPLE_PROFILES[command.index];
+        if (!profile) return this.reply(msg.id, 'invalid', 'Unknown profile');
+        this.publish({ selected_profile: command.index, profile, selected_key: null, expansion_page: 0,
+          visible_slots: this.state.device_model === 'dp20' ? this.state.visible_slots : IDLE.visible_slots });
+        return this.reply(msg.id);
+      }
+      case 'turn_page': {
+        const page = (this.state.expansion_page + (command.direction === 'next' ? 1 : 3)) % 4;
+        const channels = Array.from({ length: 8 }, (_, i) => 36 + page * 8 + i);
+        this.publish({ expansion_page: page, visible_slots: [...this.state.visible_slots.filter((n) => n < 36), ...channels] });
+        return this.reply(msg.id);
+      }
       case 'close_request':
         return void this.close(msg.id);
       case 'fetch_stdlib':
@@ -126,6 +169,10 @@ export class FakeCore implements Transport {
 
   async coreStatus(): Promise<CoreStatus> {
     return { startError: null, exited: this.exited, exitCode: this.exitCode, logPath: null };
+  }
+
+  async pickPath(_kind: 'askdirectory' | 'askopenfilename', _title: string | null): Promise<string | null> {
+    return this.pickerPath;
   }
 
   async setWindowTheme(_theme: WindowTheme): Promise<void> {}
