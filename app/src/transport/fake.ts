@@ -68,6 +68,7 @@ const IDLE: Omit<State, 'version'> = {
   header_check: null,
   app_update: null,
   stdlib_fetch: null,
+  settings: { backup_keep: 20, ui_scale: 1 },
 };
 
 type Waiter = (value: unknown) => void;
@@ -330,6 +331,10 @@ export class FakeCore implements Transport {
       case 'open_link':
         this.opened.push(`link:${command.link}`);
         return this.reply(msg.id);
+      case 'set_backup_keep':
+        if (!Number.isInteger(command.keep) || command.keep < 1) return this.reply(msg.id, 'bad_message', 'keep: a whole number >= 1');
+        this.publish({ settings: { ...this.state.settings, backup_keep: command.keep } });
+        return this.reply(msg.id);
       case 'open_app_folder':
         return void this.operation(msg.id, command.name, async () => {
           if (command.folder === 'backups')
@@ -381,6 +386,14 @@ export class FakeCore implements Transport {
 
   async setWindowTitle(title: string): Promise<void> {
     document.title = title;
+  }
+
+  /** The last webview zoom the page set; in a plain browser the page is zoomed with CSS instead. */
+  zoom = 1;
+
+  async setZoom(factor: number): Promise<void> {
+    this.zoom = factor;
+    document.documentElement.style.setProperty('zoom', String(factor));
   }
 
   // --- test controls -----------------------------------------------------------

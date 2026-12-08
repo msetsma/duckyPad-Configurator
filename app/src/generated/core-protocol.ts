@@ -6,7 +6,7 @@ export const PROTOCOL = 3;
 
 export type ClientMessage = Hello | CommandMessage | Answer | Flushed;
 
-export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FetchStdlib | OpenLink | OpenAppFolder | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | UndoKeyEdit | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
+export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | UndoKeyEdit | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
 
 export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress;
 
@@ -148,6 +148,17 @@ export interface OpenLink {
 export interface OpenAppFolder {
   readonly name: 'open_app_folder';
   readonly folder: 'backups' | 'stdlib';
+}
+
+/**
+ * How many model backups a finished Save keeps (F10, the new app's setting; Tk reads ``DUCKYPAD_BACKUP_KEEP``).
+ *
+ * The core starts with ``DUCKYPAD_BACKUP_KEEP`` or its default; this replaces it for every later
+ * Save until the core ends (``State.settings``). It needs nothing loaded.
+ */
+export interface SetBackupKeep {
+  readonly name: 'set_backup_keep';
+  readonly keep: number;
 }
 
 /** Select profile ``index`` (0-based): expansion module 1, no key selected (``key_grid_flow.select_profile``). */
@@ -394,6 +405,7 @@ export interface HelloReply {
  * result of the last ``store_header``. ``app_update`` is None when the core runs no update
  * check (no ``--app-version`` at start); ``stdlib_fetch`` is None before the first "Fetch Latest".
  * ``key_undo`` is the key edit ``undo_key_edit`` undoes, None when there is none.
+ * ``settings`` are the app settings (``AppSettings``).
  */
 export interface State {
   readonly type: 'state';
@@ -420,6 +432,7 @@ export interface State {
   readonly header_check: EditorCheck | null;
   readonly app_update: AppUpdate | null;
   readonly stdlib_fetch: StdlibFetch | null;
+  readonly settings: AppSettings;
 }
 
 /** The end of command ``id``. The state it caused was sent before it. */
@@ -471,6 +484,16 @@ export interface Status {
 export interface Progress {
   readonly type: 'progress';
   readonly text: string;
+}
+
+/**
+ * The app settings the core holds: ``backup_keep``, how many model backups a finished Save keeps
+ * (``SetBackupKeep``; at start ``DUCKYPAD_BACKUP_KEEP`` or 20), and ``ui_scale``, ``DUCKYPAD_UI_SCALE``
+ * or 1 (Tk's UI scale, A4), which the new UI takes as its default zoom.
+ */
+export interface AppSettings {
+  readonly backup_keep: number;
+  readonly ui_scale: number;
 }
 
 /**

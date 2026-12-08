@@ -1,0 +1,155 @@
+// Slice 4.10 (A4: UI scale as the webview zoom) and the open part of 4.8 (B23: the kept backup count).
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { App } from './App';
+import { parseBackupKeep } from './backupKeep';
+import type { Command } from './generated/core-protocol';
+import { FakeCore } from './transport/fake';
+import { clampZoom, stepZoom, zoomKey } from './zoom';
+
+const keeps = (core: FakeCore) =>
+  core.sent.flatMap((m) => (m.type === 'cmd' && m.command.name === 'set_backup_keep' ? [m.command.keep] : []));
+const commands = (core: FakeCore): Command[] => core.sent.flatMap((m) => (m.type === 'cmd' ? [m.command] : []));
+
+/** A fake core started with these settings, as the real one with DUCKYPAD_UI_SCALE or DUCKYPAD_BACKUP_KEEP set. */
+function coreWith(ui_scale = 1, backup_keep = 20) {
+  const core = new FakeCore();
+  core.publish({ settings: { backup_keep, ui_scale } });
+  return core;
+}
+
+async function start(core = new FakeCore()) {
+  const user = userEvent.setup();
+  render(<App transport={core} />);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Open folder' })).toBeEnabled());
+  return { core, user };
+}
+
+async function openSettings(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Settings' }));
+  return screen.findByRole('dialog', { name: 'Settings' });
+}
+
+describe('zoom steps and keys', () => {
+  it('steps through the browser zoom steps, from between steps to the nearest one that way', () => {
+    expect(stepZoom(1, 1)).toBe(1.1);
+    expect(stepZoom(1, -1)).toBe(0.9);
+    expect(stepZoom(1.3, 1)).toBe(1.5);
+    expect(stepZoom(1.3, -1)).toBe(1.25);
+    expect(stepZoom(2, 1)).toBe(2);
+    expect(stepZoom(0.5, -1)).toBe(0.5);
+  });
+
+  it('keeps a scale inside 50 to 200 % and refuses one that is no zoom', () => {
+    expect(clampZoom(1.3)).toBe(1.3);
+    expect(clampZoom(5)).toBe(2);
+    expect(clampZoom(0.1)).toBe(0.5);
+    expect([clampZoom(0), clampZoom(-1), clampZoom(Number.NaN), clampZoom(Infinity)]).toEqual([null, null, null, null]);
+  });
+
+  it('reads Ctrl or Cmd with =, +, -, _ and 0', () => {
+    const mod = { ctrlKey: true, metaKey: false, altKey: false };
+    expect(['=', '+', '-', '_', '0', '1'].map((key) => zoomKey({ ...mod, key }))).toEqual([1, 1, -1, -1, 0, null]);
+    expect(zoomKey({ key: '=', ctrlKey: false, metaKey: true, altKey: false })).toBe(1);
+    expect(zoomKey({ key: '=', ctrlKey: false, metaKey: false, altKey: false })).toBeNull();
+    expect(zoomKey({ key: '=', ctrlKey: true, metaKey: false, altKey: true })).toBeNull();
+  });
+});
+
+describe('zoom in the page (A4)', () => {
+  it('starts at the core UI scale (DUCKYPAD_UI_SCALE), steps from it and goes back to it with Ctrl+0', async () => {
+    const { core } = await start(coreWith(1.5));
+    await waitFor(() => expect(core.zoom).toBe(1.5));
+    expect(fireEvent.keyDown(window, { key: '=', ctrlKey: true })).toBe(false); // the webview gets no key
+    await waitFor(() => expect(core.zoom).toBe(1.75));
+    expect(localStorage.getItem('duckypad.zoom')).toBe('1.75');
+    fireEvent.keyDown(window, { key: '0', ctrlKey: true });
+    await waitFor(() => expect(core.zoom).toBe(1.5));
+    expect(localStorage.getItem('duckypad.zoom')).toBeNull();
+    fireEvent.keyDown(window, { key: '-', metaKey: true });
+    await waitFor(() => expect(core.zoom).toBe(1.25));
+  });
+
+  it('restores a stored zoom over the core default', async () => {
+    localStorage.setItem('duckypad.zoom', '0.8');
+    const { core } = await start(coreWith(1.5));
+    await waitFor(() => expect(core.zoom).toBe(0.8));
+  });
+
+  it('takes 100 % for a core scale that is no zoom', async () => {
+    const { core } = await start(coreWith(0));
+    await waitFor(() => expect(core.zoom).toBe(1));
+  });
+
+  it('zooms from the Settings dialog and with the keys while it is open', async () => {
+    const { core, user } = await start();
+    const dialog = await openSettings(user);
+    const shown = () => within(dialog).getByRole('status', { name: 'Zoom' });
+    expect(shown()).toHaveTextContent('100 %');
+    expect(within(dialog).getByRole('button', { name: 'Default' })).toBeDisabled();
+    await user.click(within(dialog).getByRole('button', { name: 'Zoom in' }));
+    expect(shown()).toHaveTextContent('110 %');
+    fireEvent.keyDown(window, { key: '+', ctrlKey: true, shiftKey: true });
+    await waitFor(() => expect(shown()).toHaveTextContent('125 %'));
+    await user.click(within(dialog).getByRole('button', { name: 'Zoom out' }));
+    expect(shown()).toHaveTextContent('110 %');
+    await user.click(within(dialog).getByRole('button', { name: 'Default' }));
+    expect(shown()).toHaveTextContent('100 %');
+    await waitFor(() => expect(core.zoom).toBe(1));
+  });
+});
+
+describe('backups to keep (B23)', () => {
+  it('accepts only a whole number from 1 to 9999', () => {
+    expect(['20', ' 7 ', '9999'].map(parseBackupKeep)).toEqual([20, 7, 9999]);
+    expect(['0', '-3', '2.5', '1e3', 'abc', '', '10000'].map(parseBackupKeep)).toEqual([null, null, null, null, null, null, null]);
+  });
+
+  it('shows the core count and sends nothing while the user has chosen none', async () => {
+    const { core, user } = await start(coreWith(1, 35));
+    const dialog = await openSettings(user);
+    expect(within(dialog).getByRole('textbox', { name: 'Backups to keep' })).toHaveValue('35');
+    expect(keeps(core)).toEqual([]);
+  });
+
+  it('sends a new count on Enter and stores it; a count that is no whole number from 1 changes nothing', async () => {
+    const { core, user } = await start();
+    const dialog = await openSettings(user);
+    const box = within(dialog).getByRole('textbox', { name: 'Backups to keep' });
+    await user.clear(box);
+    await user.type(box, '0');
+    expect(dialog).toHaveTextContent('Enter a whole number from 1 to 9999.');
+    await user.keyboard('{Enter}');
+    await user.clear(box);
+    await user.type(box, '50{Enter}');
+    await waitFor(() => expect(keeps(core)).toEqual([50]));
+    expect(localStorage.getItem('duckypad.backupKeep')).toBe('50');
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(keeps(core)).toEqual([50]); // the count the core already holds is not sent again
+  });
+
+  it('sends the count typed when the dialog closes', async () => {
+    const { core, user } = await start();
+    const dialog = await openSettings(user);
+    const box = within(dialog).getByRole('textbox', { name: 'Backups to keep' });
+    await user.clear(box);
+    await user.type(box, '8');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(keeps(core)).toEqual([8]));
+  });
+
+  it('gives a core that starts again the stored count, once no operation runs', async () => {
+    localStorage.setItem('duckypad.backupKeep', '50');
+    const core = coreWith();
+    core.startOperation('save'); // a page reloaded during a Save: the core refuses edits until it ends
+    render(<App transport={core} />);
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('Saving...'));
+    expect(keeps(core)).toEqual([]);
+    act(() => core.endOperation());
+    await waitFor(() => expect(keeps(core)).toEqual([50]));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Open folder' })).toBeEnabled());
+    expect(commands(core).filter((c) => c.name === 'set_backup_keep')).toHaveLength(1);
+  });
+});

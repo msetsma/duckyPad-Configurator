@@ -12,7 +12,7 @@ export function undoLabel(undo: KeyUndo): string {
 }
 
 /** A text box keeps Ctrl+Z for its own text: the key name box and the CodeMirror script box. */
-function inTextBox(target: EventTarget): boolean {
+export function inTextBox(target: EventTarget): boolean {
   return target instanceof Element && target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') !== null;
 }
 

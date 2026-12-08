@@ -61,6 +61,13 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .profile-name input { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
 .profile-tab[data-selected] { color: var(--accent); border-color: var(--accent); background: var(--surface); }
 .theme-pick { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
+.settings h3 { margin: 14px 0 6px; font-size: 13px; color: var(--muted); }
+.zoom-row { display: flex; gap: 8px; align-items: center; }
+.zoom-row output { min-width: 4.5ch; text-align: center; font-variant-numeric: tabular-nums; }
+.shortcut-list { display: grid; gap: 4px; margin: 0; font-size: 13px; }
+.shortcut-list div { display: grid; grid-template-columns: minmax(9rem, 40%) 1fr; gap: 8px; }
+.shortcut-list dt { font-family: var(--mono, monospace); }
+.shortcut-list dd { margin: 0; }
 .theme-pick select { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; color: var(--text); }
 
 .stage { position: relative; overflow: hidden; }

@@ -33,6 +33,7 @@ from dpconfig.domain.script_text import is_blank_script
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs
 from dpconfig.entrypoints.core_process.key_undo import KeyEdit, KeyRemoval, KeySwap, undo_view, undoable
 from dpconfig.entrypoints.core_process.protocol import (
+    AppSettings,
     AppUpdate,
     CheckScript,
     DuplicateProfile,
@@ -73,6 +74,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     UndoKeyEdit,
 )
 from dpconfig.service_layer import header_check, key_config_flow, key_grid_flow, profile_list_flow, script_editor_flow
+from dpconfig.service_layer.app_config import DEFAULT_BACKUP_KEEP, DEFAULT_UI_SCALE
 from dpconfig.service_layer.app_state import AppState, has_one_line_labels
 from dpconfig.service_layer.ui_ports import (
     KeyConfigPorts,
@@ -119,7 +121,7 @@ class EditorView:  # gate: mutable: the editor state Tk keeps in widgets; flow t
     """The selected profile row, the script tab, the edit controls' state, the last two checks and the two labels.
 
     ``app_update`` is Tk's app update label, ``stdlib_fetch`` the header editor's "Fetch Latest" button.
-    ``key_undo`` is the last key swap or Remove key (``key_undo``), which Tk does not have.
+    ``key_undo`` is the last key swap or Remove key (``key_undo``), which Tk does not have; ``settings`` the app settings.
     """
 
     __slots__ = (
@@ -130,6 +132,7 @@ class EditorView:  # gate: mutable: the editor state Tk keeps in widgets; flow t
         'key_undo',
         'profile',
         'script_check',
+        'settings',
         'stdlib_fetch',
         'tab',
     )
@@ -144,6 +147,7 @@ class EditorView:  # gate: mutable: the editor state Tk keeps in widgets; flow t
         self.app_update: AppUpdate | None = None
         self.stdlib_fetch: StdlibFetch | None = None
         self.key_undo: KeyEdit | None = None
+        self.settings = AppSettings(backup_keep=DEFAULT_BACKUP_KEEP, ui_scale=DEFAULT_UI_SCALE)
 
 
 @dataclass(frozen=True)

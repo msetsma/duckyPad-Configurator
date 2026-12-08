@@ -31,6 +31,7 @@ __all__ = [
     'SelectProfile',
     'SelectTab',
     'SetAllowAbort',
+    'SetBackupKeep',
     'SetDimUnused',
     'SetDontRepeat',
     'SetHalfstep',
@@ -385,3 +386,15 @@ class OpenAppFolder(Record):
     kind: ClassVar[CommandKind] = CommandKind.EDIT
     name: Literal['open_app_folder'] = 'open_app_folder'
     folder: Literal['backups', 'stdlib']
+
+
+class SetBackupKeep(Record):
+    """How many model backups a finished Save keeps (F10, the new app's setting; Tk reads ``DUCKYPAD_BACKUP_KEEP``).
+
+    The core starts with ``DUCKYPAD_BACKUP_KEEP`` or its default; this replaces it for every later
+    Save until the core ends (``State.settings``). It needs nothing loaded.
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['set_backup_keep'] = 'set_backup_keep'
+    keep: Annotated[int, Field(ge=1)]

@@ -43,6 +43,7 @@ from dpconfig.entrypoints.core_process.records import (
     SelectProfile,
     SelectTab,
     SetAllowAbort,
+    SetBackupKeep,
     SetDimUnused,
     SetDontRepeat,
     SetHalfstep,
@@ -64,6 +65,7 @@ __all__ = [
     'PROTOCOL',
     'Answer',
     'AnswerValue',
+    'AppSettings',
     'AppUpdate',
     'CheckScript',
     'ClientMessage',
@@ -117,6 +119,7 @@ __all__ = [
     'SelectProfile',
     'SelectTab',
     'SetAllowAbort',
+    'SetBackupKeep',
     'SetDimUnused',
     'SetDontRepeat',
     'SetHalfstep',
@@ -228,6 +231,7 @@ Command = Annotated[
     | FetchStdlib
     | OpenLink
     | OpenAppFolder
+    | SetBackupKeep
     | SelectProfile
     | NewProfile
     | DuplicateProfile
@@ -442,6 +446,16 @@ class StdlibFetch(Record):
     result: str | None
 
 
+class AppSettings(Record):
+    """The app settings the core holds: ``backup_keep``, how many model backups a finished Save keeps
+    (``SetBackupKeep``; at start ``DUCKYPAD_BACKUP_KEEP`` or 20), and ``ui_scale``, ``DUCKYPAD_UI_SCALE``
+    or 1 (Tk's UI scale, A4), which the new UI takes as its default zoom.
+    """
+
+    backup_keep: int
+    ui_scale: float
+
+
 class State(Record):
     """What the UI shows. ``version`` grows with every state the core sends; a lower one is stale.
 
@@ -457,6 +471,7 @@ class State(Record):
     result of the last ``store_header``. ``app_update`` is None when the core runs no update
     check (no ``--app-version`` at start); ``stdlib_fetch`` is None before the first "Fetch Latest".
     ``key_undo`` is the key edit ``undo_key_edit`` undoes, None when there is none.
+    ``settings`` are the app settings (``AppSettings``).
     """
 
     type: Literal['state'] = 'state'
@@ -483,6 +498,7 @@ class State(Record):
     header_check: EditorCheck | None
     app_update: AppUpdate | None
     stdlib_fetch: StdlibFetch | None
+    settings: AppSettings
 
 
 class QuestionKind(StrEnum):

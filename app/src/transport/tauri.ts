@@ -2,6 +2,7 @@
 // and the shell, nothing else. src/transport/rule5.test.ts checks that.
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { ClientMessage } from '../generated/core-protocol';
 import type { CoreStatus, ShellEvent, Transport, WindowTheme } from './types';
@@ -22,4 +23,5 @@ export const tauriTransport: Transport = {
   pickPath: (kind, title) => invoke<string | null>('pick_path', { folder: kind === 'askdirectory', title }),
   setWindowTheme: (theme: WindowTheme) => getCurrentWindow().setTheme(theme),
   setWindowTitle: (title: string) => getCurrentWindow().setTitle(title),
+  setZoom: (factor: number) => getCurrentWebview().setZoom(factor),
 };

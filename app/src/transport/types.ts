@@ -33,4 +33,6 @@ export interface Transport {
   /** null follows the OS theme. */
   setWindowTheme(theme: WindowTheme): Promise<void>;
   setWindowTitle(title: string): Promise<void>;
+  /** The webview zoom, 1 for 100 % (UI scale, A4). */
+  setZoom(factor: number): Promise<void>;
 }

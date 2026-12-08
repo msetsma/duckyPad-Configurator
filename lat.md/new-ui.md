@@ -72,6 +72,26 @@ Save and Ctrl+S or Cmd+S send one `save`; the core runs every refusal and questi
 
 [[app/src/status.ts#statusLine]] keeps Save's last status line ("Done!", "Save cancelled") under the target until `unsaved` changes, drops a line that ends in "..." (a step, not an outcome), and says "Save did not finish" while `State.target_unknown`. [[src/dpconfig/entrypoints/core_process/core.py#take_state]] sets that flag from `session.TargetUnknown`, from the start of a sync until a Save ends well (B144). The fake core's Save is [[app/src/transport/fake-save.ts#fakeSave]].
 
+## Close guard
+
+The shell sends the window's close as a `close_request`; the core refuses it during an operation and asks "Close without saving?" (No first) when changes are unsaved. The page shows the outcome.
+
+The close request is an operation, so its flush stores the script, key name and header text the page still holds before the core checks `unsaved` (D4). A refused close shows one error card from [[app/src/closeGuard.ts#closeRefusedText]] naming the operation to wait for; [[app/src/core/client.ts#CoreClient]] drops it when the operation ends. The core's worker jobs run only inside an operation, so Tk's "Still working... Close anyway?" (D3) is the same refusal; the shell's own "Close anyway?" covers only a page that stays silent. A reloaded page's `hello` answers an open question No (D17).
+
+## Keyboard shortcuts
+
+Main actions have keys (A18): Ctrl or Cmd with S, O, 1 to 9 and Z, Page Up or Down for the profile, `[` and `]` for the expansion module, and the zoom keys.
+
+[[app/src/shortcuts.ts#useShortcuts]] maps a key press through [[app/src/shortcuts.ts#shortcutCommand]] and sends nothing while the page waits for the core or one of its dialogs is open. Page Up, Page Down, `[` and `]` do nothing in a text box or menu, where they edit or move. Ctrl+1 to 9 also reads the key position, for layouts without plain digits. Save's key is in [[app/src/SaveButton.tsx#SaveButton]], undo's in [[app/src/keyUndo.ts#onUndoKey]]. Settings lists them all from [[app/src/shortcuts.ts#SHORTCUT_LIST]].
+
+## Settings dialog
+
+The top bar's Settings button opens the zoom, the count of backups Save keeps, and the shortcut list. The page stores the zoom and the count in local storage, as it stores the theme.
+
+[[app/src/zoom.ts#useZoom]] sets the webview zoom through the shell (A4), in browser steps from 50 to 200 %. Ctrl or Cmd with `=`, `-` and `0` work everywhere, also in a text box. The default is the core's `State.settings.ui_scale`, read from `DUCKYPAD_UI_SCALE` by [[src/dpconfig/entrypoints/core_process/core.py#start_settings]].
+
+[[app/src/backupKeep.ts#useBackupKeep]] sends the stored count with `set_backup_keep` (B23) whenever `State.settings.backup_keep` differs and no operation runs, so a core that starts again gets it too. [[src/dpconfig/entrypoints/core_process/operations.py#Operations#set_backup_keep]] keeps it in the editor view, and each Save builds its prune with it ([[src/dpconfig/entrypoints/core_process/operations.py#Adapters]]). The dialog is [[app/src/SettingsDialog.tsx#SettingsDialog]].
+
 ## Window size memory
 
 The shell brings the main window back with its last size, position and maximised state (A5, WN-4), in logical px relative to the monitor it was on, so another scale keeps its size on screen.

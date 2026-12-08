@@ -19,6 +19,10 @@ import { SaveButton } from './SaveButton';
 import { useProfileReorder } from './profileReorder';
 import { KeySettings } from './KeySettings';
 import { onUndoKey } from './keyUndo';
+import { useShortcuts } from './shortcuts';
+import { useBackupKeep } from './backupKeep';
+import { SettingsDialog } from './SettingsDialog';
+import { useZoom } from './zoom';
 import { HeaderEditor } from './editor/HeaderEditor';
 import { ScriptEditor } from './editor/ScriptEditor';
 import { TextSender } from './editor/textSender';
@@ -49,7 +53,7 @@ export function App({ transport }: { transport: Transport }) {
     transport.setWindowTitle(TITLE).catch(() => {});
   }, [transport]);
 
-  return core ? <Frame client={core.client} text={core.text} theme={theme} onTheme={setTheme} /> : null;
+  return core ? <Frame client={core.client} text={core.text} theme={theme} onTheme={setTheme} transport={transport} /> : null;
 }
 
 interface FrameProps {
@@ -57,10 +61,11 @@ interface FrameProps {
   text: TextSender;
   theme: ThemeChoice;
   onTheme: (choice: ThemeChoice) => void;
+  transport: Transport;
 }
 
 /** Layout B: top bar, the pad on a canvas, and a bottom bar with the status and Connect and Save. */
-function Frame({ client, text, theme, onTheme }: FrameProps) {
+function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
   const view = useSyncExternalStore(client.subscribe, client.getView);
   const state = view.phase === 'ready' ? view.state : null;
   const busy = !!state?.operation;
@@ -85,6 +90,9 @@ function Frame({ client, text, theme, onTheme }: FrameProps) {
     });
   }
 
+  useShortcuts(state, !locked, send);
+  const zoom = useZoom(transport, state?.settings.ui_scale ?? null);
+  const backupKeep = useBackupKeep(client, state);
   const status = statusLine(view);
   const reorder = useProfileReorder({ count: state?.profile_names.length ?? 0, selected: state?.selected_profile ?? null,
     disabled: locked || !state?.editable, send });
@@ -130,6 +138,7 @@ function Frame({ client, text, theme, onTheme }: FrameProps) {
               <option value="dark">Dark</option>
             </select>
           </label>
+          <SettingsDialog zoom={zoom} backupKeep={backupKeep} />
         </header>
         <main className="stage">
           <section className="canvas">
@@ -173,7 +182,8 @@ function Frame({ client, text, theme, onTheme }: FrameProps) {
           </div>
         </div>
         <div className="actions">
-          <Button className="btn" focusableWhenDisabled={awaitingReply} disabled={!state || locked} onClick={() => send({ name: 'open_folder' })}>Open folder</Button>
+          <Button className="btn" focusableWhenDisabled={awaitingReply} disabled={!state || locked} onClick={() => send({ name: 'open_folder' })}
+            aria-keyshortcuts="Control+O Meta+O" title="Open folder (Ctrl+O)">Open folder</Button>
           {/* Connect comes with slice 4.9; until then it stays off. */}
           <button className="btn" disabled>
             Connect

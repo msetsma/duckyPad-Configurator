@@ -38,7 +38,12 @@ def test_a_default_is_optional_only_in_a_ui_message_and_never_on_a_tag() -> None
     assert '  readonly note: string | null;' in ts_types._record_text(writer, _Sent, sent_by_ui=False)
 
 
-@pytest.mark.parametrize('annotation', [float, dict[str, int], list, tuple[int, str], Literal[b'x']])
+def test_both_python_numbers_are_a_typescript_number() -> None:
+    writer = ts_types._Writer({})
+    assert (writer.ts(int), writer.ts(float)) == ('number', 'number')
+
+
+@pytest.mark.parametrize('annotation', [bytes, dict[str, int], list, tuple[int, str], Literal[b'x']])
 def test_an_unknown_annotation_raises(annotation: object) -> None:
     with pytest.raises(TypeError, match='no TypeScript'):
         ts_types._Writer({}).ts(annotation)
