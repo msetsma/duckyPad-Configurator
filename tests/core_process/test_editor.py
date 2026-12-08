@@ -19,9 +19,10 @@ from script_editor_fakes import make_script_editor_run
 
 from core_process.core_support import Peer
 from dpconfig.domain.duck_objs import dp_key
-from dpconfig.entrypoints.core_process.core import build_core
+from dpconfig.entrypoints.core_process.core import build_core, start_settings
 from dpconfig.entrypoints.core_process.editor import NOTHING_TO_EDIT_TEXT
 from dpconfig.entrypoints.core_process.operations import Adapters
+from dpconfig.entrypoints.core_process.protocol import AppSettings
 from dpconfig.entrypoints.core_process.transport import LineWriter
 from dpconfig.service_layer import key_config_flow, script_editor_flow
 from dpconfig.service_layer.app_config import AppConfig
@@ -175,6 +176,24 @@ def make_peer_plain() -> Iterator[Peer]:
     peer = Peer(build=build)
     yield peer
     peer.close()
+
+
+def test_the_first_state_shows_the_start_settings_from_the_environment() -> None:
+    """``DUCKYPAD_BACKUP_KEEP`` and ``DUCKYPAD_UI_SCALE`` reach ``State.settings``; unset, the defaults (F10, A4)."""
+    config = AppConfig.from_env({'DUCKYPAD_BACKUP_KEEP': '3', 'DUCKYPAD_UI_SCALE': '1.5'})
+    assert start_settings(config) == AppSettings(backup_keep=3, ui_scale=1.5)
+    assert start_settings(AppConfig.from_env({})) == AppSettings(backup_keep=20, ui_scale=1.0)
+
+    def build(writer: LineWriter, app: AppState) -> Any:
+        return build_core(writer, app, Adapters.real(config), settings=start_settings(config))
+
+    peer = Peer(build=build)
+    try:
+        peer.hello()
+        peer.send({'type': 'cmd', 'id': 1, 'command': {'name': 'get_state'}})
+        assert peer.recv_until_type('state')['settings'] == {'backup_keep': 3, 'ui_scale': 1.5}
+    finally:
+        peer.close()
 
 
 # --- profiles --------------------------------------------------------------------------------------

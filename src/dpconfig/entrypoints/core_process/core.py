@@ -51,7 +51,7 @@ from dpconfig.adapters.console_log import console
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings
 from dpconfig.entrypoints.common import app_bootstrap
-from dpconfig.entrypoints.core_process import operations, transport
+from dpconfig.entrypoints.core_process import fw_label, operations, transport
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus, Questions
 from dpconfig.entrypoints.core_process.editor import (
     CommandCancelledError,
@@ -63,6 +63,7 @@ from dpconfig.entrypoints.core_process.editor import (
 from dpconfig.entrypoints.core_process.protocol import (
     PROTOCOL,
     Answer,
+    AppSettings,
     CloseRequest,
     CommandKind,
     ConnectionKind,
@@ -86,7 +87,17 @@ from dpconfig.service_layer.session import Session, TargetUnknown
 from dpconfig.service_layer.ui_ports import ChoiceUnansweredError
 
 
-__all__ = ['IDLE_S', 'Core', 'Handler', 'build_core', 'main', 'new_app_state', 'serve_stdio', 'take_state']
+__all__ = [
+    'IDLE_S',
+    'Core',
+    'Handler',
+    'build_core',
+    'main',
+    'new_app_state',
+    'serve_stdio',
+    'start_settings',
+    'take_state',
+]
 
 IDLE_S = 0.5
 _MALFORMED = object()
@@ -141,6 +152,8 @@ def take_state(app: AppState, view: EditorView, version: int) -> State:
         connection=_connection(session.device),
         profile_names=tuple(str(profile.name) for profile in session.profiles),
         **state_fields(app, view),
+        fw_update=fw_label.fw_update_view(view.fw_label, session.device),
+        settings=view.settings,
     )
 
 
@@ -356,7 +369,11 @@ class Core:
 
 
 def build_core(
-    writer: transport.LineWriter, app: AppState, adapters: operations.Adapters, app_version: str | None = None
+    writer: transport.LineWriter,
+    app: AppState,
+    adapters: operations.Adapters,
+    app_version: str | None = None,
+    settings: AppSettings | None = None,
 ) -> Core:
     """A core whose operations (Open folder, Connect, Save, Import, Export, close) call ``adapters`` and whose editor
     commands edit ``app``.
@@ -364,10 +381,13 @@ def build_core(
     The dialog bridge is their UI. On every idle tick it applies the background results, then re-checks
     the shown script, as Tk's ``repeat_func`` does, and sends a state when either changed something.
     With ``app_version`` the app update check starts, so the first state shows "Checking...".
+    ``settings`` are the app settings at start (``DUCKYPAD_BACKUP_KEEP``, ``DUCKYPAD_UI_SCALE``), else the defaults.
     """
     questions = Questions(writer)
     dialogs = BridgeDialogs(questions)
     editor = Editor(app, EditorView(), dialogs)
+    if settings is not None:
+        editor.view.settings = settings
     if app_version:
         operations.start_app_update_check(app, editor.view, app_version)
     ops = operations.Operations(app, dialogs, CoreStatus(writer), adapters, editor)
@@ -382,14 +402,25 @@ def build_core(
     return Core(writer, app, handlers=handlers, questions=questions, view=editor.view, idle=idle)
 
 
-def serve_stdio(out: transport.OutStream, adapters: operations.Adapters, *, app_version: str | None = None) -> None:
+def serve_stdio(
+    out: transport.OutStream,
+    adapters: operations.Adapters,
+    *,
+    app_version: str | None = None,
+    settings: AppSettings | None = None,
+) -> None:
     """Make the app-data folders, load the cached stdlib (its fetch starts), start the app update check for
-    ``app_version`` (none without one), then serve stdin until end of file."""
+    ``app_version`` (none without one), then serve stdin until end of file with ``settings`` (else the defaults)."""
     operations.prepare_app_data()
     app = new_app_state()
     adapters.load_stdlib(app)
-    core = build_core(transport.LineWriter(out), app, adapters, app_version)
+    core = build_core(transport.LineWriter(out), app, adapters, app_version, settings)
     core.serve(transport.read_lines(sys.stdin.buffer))
+
+
+def start_settings(config: AppConfig) -> AppSettings:
+    """The app settings at start, from the ``DUCKYPAD_*`` variables (``AppConfig.from_env``)."""
+    return AppSettings(backup_keep=config.backup_keep, ui_scale=config.ui_scale)
 
 
 def _app_version(argv: Sequence[str]) -> str | None:
@@ -404,5 +435,6 @@ def main() -> None:
     """Run the core over stdio until end of file on stdin; ``--app-version <v>`` turns on the app update check."""
     out = transport.claim_stdout()
     app_bootstrap.configure_process()
-    adapters = operations.Adapters.real(AppConfig.from_env(os.environ))
-    serve_stdio(out, adapters, app_version=_app_version(sys.argv[1:]))
+    config = AppConfig.from_env(os.environ)
+    adapters = operations.Adapters.real(config)
+    serve_stdio(out, adapters, app_version=_app_version(sys.argv[1:]), settings=start_settings(config))

@@ -6,7 +6,7 @@ export const PROTOCOL = 3;
 
 export type ClientMessage = Hello | CommandMessage | Answer | Flushed;
 
-export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FetchStdlib | OpenLink | OpenAppFolder | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | UndoKeyEdit | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
+export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | UndoKeyEdit | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
 
 export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress;
 
@@ -133,11 +133,12 @@ export interface FetchStdlib {
  * Open one of the app's web pages in the browser (``web_links``): a resource link, a doc, the release list.
  *
  * On Linux as root no browser starts: the URL goes to the console and a ``showinfo`` says so (B70).
- * It needs nothing loaded.
+ * It needs nothing loaded. ``firmware_update`` is the firmware label's click (D8): the connected
+ * duckyPad's update page while ``State.fw_update`` offers one, else nothing.
  */
 export interface OpenLink {
   readonly name: 'open_link';
-  readonly link: 'user_manual' | 'autoswitcher' | 'discord' | 'troubleshooting' | 'store' | 'duckypad_pro' | 'duckyscript_docs' | 'stdlib_docs' | 'releases';
+  readonly link: 'user_manual' | 'autoswitcher' | 'discord' | 'troubleshooting' | 'store' | 'duckypad_pro' | 'duckyscript_docs' | 'stdlib_docs' | 'releases' | 'firmware_update';
 }
 
 /**
@@ -148,6 +149,17 @@ export interface OpenLink {
 export interface OpenAppFolder {
   readonly name: 'open_app_folder';
   readonly folder: 'backups' | 'stdlib';
+}
+
+/**
+ * How many model backups a finished Save keeps (F10, the new app's setting; Tk reads ``DUCKYPAD_BACKUP_KEEP``).
+ *
+ * The core starts with ``DUCKYPAD_BACKUP_KEEP`` or its default; this replaces it for every later
+ * Save until the core ends (``State.settings``). It needs nothing loaded.
+ */
+export interface SetBackupKeep {
+  readonly name: 'set_backup_keep';
+  readonly keep: number;
 }
 
 /** Select profile ``index`` (0-based): expansion module 1, no key selected (``key_grid_flow.select_profile``). */
@@ -394,6 +406,8 @@ export interface HelloReply {
  * result of the last ``store_header``. ``app_update`` is None when the core runs no update
  * check (no ``--app-version`` at start); ``stdlib_fetch`` is None before the first "Fetch Latest".
  * ``key_undo`` is the key edit ``undo_key_edit`` undoes, None when there is none.
+ * ``fw_update`` is the firmware update label of the connected duckyPad (D8).
+ * ``settings`` are the app settings (``AppSettings``).
  */
 export interface State {
   readonly type: 'state';
@@ -420,6 +434,8 @@ export interface State {
   readonly header_check: EditorCheck | null;
   readonly app_update: AppUpdate | null;
   readonly stdlib_fetch: StdlibFetch | null;
+  readonly fw_update: FirmwareUpdate;
+  readonly settings: AppSettings;
 }
 
 /** The end of command ``id``. The state it caused was sent before it. */
@@ -439,7 +455,8 @@ export interface ErrorMessage {
 /**
  * A dialog of the running command. The command waits until the UI sends its ``Answer`` with this ``id``.
  *
- * Questions come one at a time. ``choices`` holds the rows of ``pick_device``, else it is empty.
+ * Questions come one at a time. ``choices`` holds the rows of ``pick_device`` as Tk's text, and
+ * ``devices`` the same rows as columns; both are empty for every other kind.
  */
 export interface Question {
   readonly type: 'question';
@@ -448,6 +465,7 @@ export interface Question {
   readonly title: string | null;
   readonly message: string | null;
   readonly choices: readonly string[];
+  readonly devices: readonly DeviceChoice[];
 }
 
 /**
@@ -474,6 +492,16 @@ export interface Progress {
 }
 
 /**
+ * The app settings the core holds: ``backup_keep``, how many model backups a finished Save keeps
+ * (``SetBackupKeep``; at start ``DUCKYPAD_BACKUP_KEEP`` or 20), and ``ui_scale``, ``DUCKYPAD_UI_SCALE``
+ * or 1 (Tk's UI scale, A4), which the new UI takes as its default zoom.
+ */
+export interface AppSettings {
+  readonly backup_keep: number;
+  readonly ui_scale: number;
+}
+
+/**
  * The app update label (Tk: "This app (<version>): Checking...", then the check's result).
  *
  * ``update_available`` marks the label that offers the release page.
@@ -495,6 +523,13 @@ export type CommandKind = 'query' | 'edit' | 'operation';
 
 /** How the loaded profiles reach their target: none yet, a local folder, the Pro's drive, or 2020 HID files. */
 export type ConnectionKind = 'none' | 'local_dir' | 'usb_drive' | 'hid';
+
+/** A row of the device picker as its columns: the model's name, the serial and the firmware version. */
+export interface DeviceChoice {
+  readonly model: string;
+  readonly serial: string;
+  readonly firmware: string;
+}
 
 export type DeviceModel = 'unknown' | 'pro' | 'dp20';
 
@@ -518,6 +553,18 @@ export type ErrorCode = 'refused' | 'cancelled' | 'invalid' | 'no_hello' | 'bad_
 export interface ErrorInfo {
   readonly code: ErrorCode;
   readonly message: string;
+}
+
+/**
+ * The firmware update label (Tk: "Firmware: Unknown" until Connect, then the firmware check's result, D8).
+ *
+ * It names the connected duckyPad's firmware; with no duckyPad connected (nothing loaded, a local
+ * folder, a duckyPad the firmware gate refused) it is "Firmware: Unknown". ``update_available``
+ * marks the label that offers the model's update page (``open_link`` ``firmware_update``).
+ */
+export interface FirmwareUpdate {
+  readonly text: string;
+  readonly update_available: boolean;
 }
 
 /**

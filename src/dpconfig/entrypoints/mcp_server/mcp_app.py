@@ -16,6 +16,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
+from dpconfig.adapters import ds_stdlib
 from dpconfig.adapters.shared import app_save_path, ext_lib_path
 from dpconfig.entrypoints.mcp_server import keywords, tree_tools
 from dpconfig.entrypoints.mcp_server.paths import shorten
@@ -38,11 +39,12 @@ Never touches a device. How the user puts a profile on the pad, in the duckyPad 
   Pro: keys 1-20 (in portrait 4 per row, key 1 top left, 20 bottom right; a landscape profile turns the grid).
   Encoder 1 is the upper knob: 21 turns clockwise, 22 counter-clockwise, 23 pushes it. Encoder 2, the lower knob:
   24, 25, 26 the same. Expansion keys 37-68: module 1 channels 1-8 are 37-44, module 2 45-52, module 3 53-60,
-  module 4 61-68. 2020: keys 1-15 (3 per row, key 1 top left, 15 bottom right). read_profile gives each key's role
-  (where it is, landscape included).
-- duckyScript names (media keys such as MK_PP, modifiers, commands): list_keywords. Use check_script while
-  drafting (it reads the tree's user_header.txt for USE_UH, as write_key does); write_key compiles again and
-  writes nothing when the script does not compile.
+  module 4 61-68. 2020: keys 1-15 (3 per row, key 1 top left, 15 bottom right), no encoders or expansion modules.
+  read_profile gives each key's role (where it is, landscape included).
+- duckyScript names (media keys such as MK_PP, modifiers, commands, and the standard library's functions such as
+  WAITKEY, which a script calls after a USE_STDLIB line): list_keywords. Use check_script while drafting (it reads
+  the tree's user_header.txt for USE_UH, as write_key does); write_key compiles again and writes nothing when the
+  script does not compile.
 - A key label is two lines of at most 7 characters each: name and name_line2 (Screenshot: "Screen" / "shot").
 - If read_profile lists a config.txt line in lost_lines, write_key, clear_key and write_profile_config refuse
   every edit to that profile, including script-only edits. Tell the user which line blocks the edit.
@@ -103,7 +105,8 @@ def build_server(ws: Workspace) -> MCPServer:
         """Compile a duckyScript key script with the real compiler, as Save does. Writes nothing.
 
         Returns ok, and errors with the script line (1-based), the compiler message and a hint: for an unknown name
-        the names the compiler knows that look like it, for a function the tree's user_header.txt defines a USE_UH.
+        the names the compiler knows that look like it, for a function the tree's user_header.txt or the standard
+        library defines the missing USE_UH or USE_STDLIB line.
         """
         edit = KeyEdit(script, release_script, allow_abort=allow_abort, dont_repeat=dont_repeat)
         return _run(ws, lambda: tree_tools.check_script(ws, edit, tree, model))
@@ -111,8 +114,10 @@ def build_server(ws: Workspace) -> MCPServer:
     @server.tool(annotations=_READ)
     def list_keywords() -> dict[str, Any]:
         """Every name the duckyScript compiler knows, grouped: commands, functions, modifiers, keys, media_keys
-        (MK_PP play/pause, MK_NEXT, MK_PREV, MK_MUTE, ...), mouse_buttons, variables, directives (USE_UH, USE_STDLIB)."""
-        return _run(ws, keywords.list_keywords)
+        (MK_PP play/pause, MK_NEXT, MK_PREV, MK_MUTE, ...), mouse_buttons, variables, directives (USE_UH, USE_STDLIB),
+        and stdlib_functions: the standard library's functions (WAITKEY(key_id), MAX(a, b), ...), called after a
+        USE_STDLIB line."""
+        return _run(ws, lambda: keywords.list_keywords(ds_stdlib.get_latest_stdlib_lines(ws.stdlib_dir)))
 
     @server.tool(annotations=_READ)
     def list_profiles(tree: TREE = '.', model: MODEL = 'pro') -> dict[str, Any]:

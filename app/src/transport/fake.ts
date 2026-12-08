@@ -24,6 +24,7 @@ import type { KeySettingCommand } from '../KeySettings';
 import { fakeExport, fakeImport } from './fake-transfer';
 import { FakeScripts } from './fake-script-editor';
 import { fakeSave, type FakeSaveSetup, type SaveHost } from './fake-save';
+import { DEFAULT_CONNECT, FW_UNKNOWN, fakeConnect, type ConnectHost, type FakeConnectSetup } from './fake-connect';
 
 export interface FakeOptions {
   /** The protocol the fake core speaks; another value than the app's makes it refuse the hello. */
@@ -68,6 +69,8 @@ const IDLE: Omit<State, 'version'> = {
   header_check: null,
   app_update: null,
   stdlib_fetch: null,
+  fw_update: FW_UNKNOWN,
+  settings: { backup_keep: 20, ui_scale: 1 },
 };
 
 type Waiter = (value: unknown) => void;
@@ -94,6 +97,8 @@ export class FakeCore implements Transport {
   private noticeTaken = false;
   /** What the fake target holds besides the model, for Save (tests change it). */
   saveSetup: FakeSaveSetup = { skipped: [], staleKeyFiles: [], failSync: false };
+  /** What the fake scan finds for Connect (tests change it). */
+  connectSetup: FakeConnectSetup = DEFAULT_CONNECT;
   private attached = false;
   private exitCode: number | null = null;
   private exited = false;
@@ -161,30 +166,13 @@ export class FakeCore implements Transport {
     if (this.state.operation) return this.reply(msg.id, 'refused', `${this.state.operation} is running`);
     switch (command.name) {
       case 'open_folder':
+      case 'connect':
         return void this.operation(msg.id, command.name, async () => {
           if ((await this.requestFlush()) === undefined) return 'cancelled';
           if (this.state.unsaved && await this.ask({ kind: 'askyesno_warning', title: 'Unsaved changes',
             message: 'Some changes are not saved. Connecting replaces them.\n\nConnect without saving?' }) !== true) return;
-          const path = command.path ?? await this.ask({ kind: 'askdirectory', title: null, message: null });
-          if (typeof path !== 'string' || !path) return;
-          const source = await this.ask({ kind: 'askyesno', title: null, message: 'Was this folder made from a duckyPad Pro?' });
-          if (typeof source !== 'boolean') return 'cancelled';
-          const pro = await this.ask({ kind: 'askyesno', title: null, message: 'Will you use this folder with a duckyPad Pro?' });
-          if (typeof pro !== 'boolean') return 'cancelled';
-          this.profiles = [...SAMPLE_PROFILES];
-          this.savedProfiles = [...SAMPLE_PROFILES];
-          this.noticeTaken = false;
-          this.scripts.reset();
-          this.keyUndo = null;
-          this.publish({
-            target_unknown: false,
-            root_path: path, device_model: pro ? 'pro' : 'dp20', connection: 'local_dir',
-            profile_names: this.profiles.map((profile) => profile.name), editable: true, max_profiles: pro ? 63 : 31, unsaved: false,
-            selected_profile: 0, profile: SAMPLE_PROFILES[0], expansion_page: 0,
-            selected_key: null, key_editor: null, tab: 'press', user_header: '', header_check: null,
-            key_name_limit: nameLimit(pro ? 'pro' : 'dp20', SAMPLE_PROFILES[0]),
-            visible_slots: pro ? IDLE.visible_slots : IDLE.visible_slots.filter((slot) => slot < 20 && slot % 4 !== 3),
-          });
+          if (command.name === 'connect') return fakeConnect(this.connectHost());
+          return this.openFolder(command.path ?? null);
         });
       case 'new_profile':
       case 'duplicate_profile':
@@ -328,7 +316,12 @@ export class FakeCore implements Transport {
         this.later(() => this.publish({ stdlib_fetch: { running: false, result: 'SUCCESS' } }));
         return;
       case 'open_link':
-        this.opened.push(`link:${command.link}`);
+        // The firmware label's click opens a page only while the label offers an update (D8).
+        if (command.link !== 'firmware_update' || this.state.fw_update.update_available) this.opened.push(`link:${command.link}`);
+        return this.reply(msg.id);
+      case 'set_backup_keep':
+        if (!Number.isInteger(command.keep) || command.keep < 1) return this.reply(msg.id, 'bad_message', 'keep: a whole number >= 1');
+        this.publish({ settings: { ...this.state.settings, backup_keep: command.keep } });
         return this.reply(msg.id);
       case 'open_app_folder':
         return void this.operation(msg.id, command.name, async () => {
@@ -383,6 +376,14 @@ export class FakeCore implements Transport {
     document.title = title;
   }
 
+  /** The last webview zoom the page set; in a plain browser the page is zoomed with CSS instead. */
+  zoom = 1;
+
+  async setZoom(factor: number): Promise<void> {
+    this.zoom = factor;
+    document.documentElement.style.setProperty('zoom', String(factor));
+  }
+
   // --- test controls -----------------------------------------------------------
 
   /** An operation starts, as when the core accepts Connect or Save. */
@@ -404,9 +405,9 @@ export class FakeCore implements Transport {
   }
 
   /** A question of the running command; resolves with the UI's answer, or undefined when a hello settled it. */
-  ask(question: Omit<Question, 'type' | 'id' | 'choices'> & { choices?: string[] }): Promise<unknown> {
+  ask(question: Omit<Question, 'type' | 'id' | 'choices' | 'devices'> & Partial<Pick<Question, 'choices' | 'devices'>>): Promise<unknown> {
     const id = this.nextQuestion++;
-    this.emit({ type: 'question', id, choices: [], ...question });
+    this.emit({ type: 'question', id, choices: [], devices: [], ...question });
     return new Promise((resolve) => this.waiters.set(id, resolve));
   }
 
@@ -456,6 +457,50 @@ export class FakeCore implements Transport {
   /** Whether the profiles, a script or the header differ from the load or the last Save, or a sync did not end well. */
   private unsaved(): boolean {
     return this.profilesChanged() || this.scripts.changed || this.state.target_unknown;
+  }
+
+  /** Open folder after its unsaved question: the folder, the source and target models, then the load. */
+  private async openFolder(given: string | null): Promise<ErrorCode | void> {
+    const path = given ?? await this.ask({ kind: 'askdirectory', title: null, message: null });
+    if (typeof path !== 'string' || !path) return;
+    const source = await this.ask({ kind: 'askyesno', title: null, message: 'Was this folder made from a duckyPad Pro?' });
+    if (typeof source !== 'boolean') return 'cancelled';
+    const pro = await this.ask({ kind: 'askyesno', title: null, message: 'Will you use this folder with a duckyPad Pro?' });
+    if (typeof pro !== 'boolean') return 'cancelled';
+    this.loadTree(path, pro ? 'pro' : 'dp20', 'local_dir', FW_UNKNOWN);
+  }
+
+  /** The sample profiles as the loaded tree of `root`, the first one selected (`select_root_folder`). */
+  private loadTree(root: string, model: 'pro' | 'dp20', connection: State['connection'], fw: State['fw_update']): void {
+    const pro = model === 'pro';
+    this.profiles = [...SAMPLE_PROFILES];
+    this.savedProfiles = [...SAMPLE_PROFILES];
+    this.noticeTaken = false;
+    this.scripts.reset();
+    this.keyUndo = null;
+    this.publish({
+      target_unknown: false, fw_update: fw,
+      root_path: root, device_model: model, connection,
+      profile_names: this.profiles.map((profile) => profile.name), editable: true, max_profiles: pro ? 63 : 31, unsaved: false,
+      selected_profile: 0, profile: SAMPLE_PROFILES[0], expansion_page: 0,
+      selected_key: null, key_editor: null, tab: 'press', user_header: '', header_check: null,
+      key_name_limit: nameLimit(model, SAMPLE_PROFILES[0]),
+      visible_slots: pro ? IDLE.visible_slots : IDLE.visible_slots.filter((slot) => slot < 20 && slot % 4 !== 3),
+    });
+  }
+
+  /** Connect's view of the fake: the scan setup, the folder fallback and the device load (`fake-connect.ts`). */
+  private connectHost(): ConnectHost {
+    return {
+      setup: () => this.connectSetup,
+      ask: (question) => this.ask(question),
+      status: (text) => this.status(text),
+      progress: (text) => this.progress(text),
+      openFolder: async () => void await this.openFolder(null),
+      reset: () => this.publish({ editable: false, selected_key: null, key_editor: null }),
+      load: (device, root, label) => this.loadTree(root, device.model === 'pro' ? 'pro' : 'dp20', device.model === 'pro' ? 'usb_drive' : 'hid', label),
+      opened: (link) => void this.opened.push(`link:${link}`),
+    };
   }
 
   /** Save's view of the fake: the model, the target and the status lines (`fake-save.ts`). */

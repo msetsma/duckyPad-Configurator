@@ -1,12 +1,19 @@
-"""F12: the duckyScript names for agents: ``keywords.list_keywords`` and the ``hint`` a compile error gets."""
+"""F12: the duckyScript names for agents: ``keywords.list_keywords`` and the ``hint`` a compile error gets.
+
+P10: the standard library's functions are listed, and a call of one without ``USE_STDLIB`` gets a hint.
+"""
 
 from pathlib import Path
 
 import pytest
 
+from dpconfig.adapters import ds_stdlib
 from dpconfig.entrypoints.mcp_server import keywords, tree_tools
-from dpconfig.entrypoints.mcp_server.tree_tools import KeyEdit, Workspace
-from mcp_server.mcp_support import make_workspace
+from dpconfig.entrypoints.mcp_server.tree_tools import KeyEdit, Target, Workspace
+from mcp_server.mcp_support import make_workspace, write_files
+
+
+BUILT_IN_STDLIB = ds_stdlib.default_stdlib_code.splitlines()
 
 
 @pytest.fixture
@@ -45,7 +52,7 @@ def test_a_wrong_case_name_gets_the_right_case(ws: Workspace, script: str, name:
 
 
 def test_list_keywords_groups_the_compiler_names() -> None:
-    groups = keywords.list_keywords()
+    groups = keywords.list_keywords(BUILT_IN_STDLIB)
     assert {'MK_PP', 'MK_NEXT', 'MK_PREV', 'MK_MUTE'} <= set(groups['media_keys'])
     assert {'CTRL', 'SHIFT', 'GUI', 'COMMAND'} <= set(groups['modifiers'])
     assert {'ENTER', 'F12', 'SPACE'} <= set(groups['keys'])
@@ -54,5 +61,55 @@ def test_list_keywords_groups_the_compiler_names() -> None:
     assert 'LMOUSE' in groups['mouse_buttons']
     assert '_TIME_MS' in groups['variables']
     assert groups['directives'] == ['USE_STDLIB', 'USE_UH']
-    names = [n for key, group in groups.items() if key != 'usage' for n in group]
+    names = [n for key, group in groups.items() if key not in ('usage', 'stdlib_functions') for n in group]
     assert len(names) == len(set(names))
+
+
+def test_list_keywords_lists_the_stdlib_functions_with_their_arguments() -> None:
+    """P10: no tool named the standard library's functions, so an agent could only guess WAITKEY."""
+    listed = keywords.list_keywords(BUILT_IN_STDLIB)
+    assert listed['stdlib_functions'] == [
+        'ABS(n)',
+        'MAX(a, b)',
+        'MEMSET(addr, value, length)',
+        'MIN(a, b)',
+        'WAITKEY(key_id)',
+    ]
+    assert 'USE_STDLIB' in listed['usage']
+
+
+def test_defined_functions_reads_fun_and_function_lines() -> None:
+    lines = ['FUN A()', '    STRING x', 'END_FUN', 'FUNCTION B( x ,y )', 'END_FUNCTION', 'REM FUN C()']
+    assert keywords.defined_functions(lines) == {'A': 'A()', 'B': 'B(x, y)'}
+
+
+def test_a_stdlib_function_called_without_use_stdlib_gets_a_hint(ws: Workspace) -> None:
+    """P10: the compiler says only that the function is not found."""
+    (error,) = tree_tools.check_script(ws, KeyEdit('WAITKEY(20)\nGUI l'))['errors']
+    assert error['message'] == 'Function WAITKEY() not found'
+    assert error['hint'] == (
+        'WAITKEY() is defined in the duckyScript standard library: add a USE_STDLIB line before the call.'
+    )
+    assert tree_tools.check_script(ws, KeyEdit('USE_STDLIB\nWAITKEY(20)\nGUI l'))['ok'] is True
+
+
+def test_write_key_gives_the_stdlib_hint_too(ws: Workspace) -> None:
+    tree_tools.create_profile(ws, 'Work', Target())
+    result = tree_tools.write_key(ws, 'Work', 10, KeyEdit('MAX(1, 2)', name='Max'), Target())
+    assert result['ok'] is False
+    assert result['errors'][0]['hint'].startswith('MAX() is defined in the duckyScript standard library')
+
+
+def test_the_stdlib_hint_follows_the_cached_stdlib(ws: Workspace) -> None:
+    """The server compiles USE_STDLIB with the app's cached copy; the hint and the list read the same copy."""
+    write_files(Path(ws.stdlib_dir), {'dpds_stdlib_5.txt': 'FUN WAIT_NOKEY()\n    DELAY 0\nEND_FUN\n'})
+    (error,) = tree_tools.check_script(ws, KeyEdit('WAIT_NOKEY()'))['errors']
+    assert error['hint'].startswith('WAIT_NOKEY() is defined in the duckyScript standard library')
+    (error,) = tree_tools.check_script(ws, KeyEdit('WAITKEY(20)'))['errors']
+    assert 'hint' not in error
+
+
+def test_a_header_function_keeps_the_use_uh_hint_when_the_stdlib_has_the_same_name(ws: Workspace) -> None:
+    write_files(ws.root, {'user_header.txt': 'FUN MAX(a, b)\n    RETURN a\nEND_FUN\n'})
+    (error,) = tree_tools.check_script(ws, KeyEdit('VAR x = MAX(1, 2)'))['errors']
+    assert error['hint'] == "MAX() is defined in the tree's user_header.txt: add a USE_UH line before the call."

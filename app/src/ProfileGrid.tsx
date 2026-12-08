@@ -205,8 +205,10 @@ ${profile.name}`;
               <div className="module-heading">
                 <h3>Expansion module {state.expansion_page + 1}</h3>
                 <Button className="btn" focusableWhenDisabled disabled={!editable} aria-label="Previous module"
+                  aria-keyshortcuts="[" title="Previous module ([)"
                   onClick={() => send({ name: 'turn_page', direction: 'previous' })}>‹</Button>
                 <Button className="btn" focusableWhenDisabled disabled={!editable} aria-label="Next module"
+                  aria-keyshortcuts="]" title="Next module (])"
                   onClick={() => send({ name: 'turn_page', direction: 'next' })}>›</Button>
               </div>
               {list(blocks[blocks.length - 1])}

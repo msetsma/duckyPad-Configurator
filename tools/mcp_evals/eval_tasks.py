@@ -1,282 +1,35 @@
 """F12: the eval tasks for the MCP server: a seed tree, a prompt and a deterministic scorer each.
 
-A run folder holds ``root/`` (the server's ``--root``) and ``outside/`` (files beside the root that no
-call may change). ``seed`` builds the tree with the server's own ``tree_tools`` (so it is what Save
-writes) and records what the scorer compares against. ``score`` loads the result with
-``profile_store.load_tree``, compiles every key with the real compiler, checks that every file the run
-changed is what the app's Save writes for it, checks the task's content and returns the failure reasons;
-an empty list is a pass.
+Each task's ``build`` makes its seed with the server's own ``tree_tools``; its ``check`` returns the task's
+own failure reasons, which ``scoring.score`` adds to the common checks. The checks read scripts with
+``script_reading``.
 
 No model call and no device here: ``run_evals.py`` starts the agent, ``tests/mcp_evals`` tests this
 module on canned result trees.
 """
 
 import re
-import shutil
-import tempfile
 from collections.abc import Callable, Iterable, Set as AbstractSet
-from dataclasses import dataclass, field, replace
-from pathlib import Path
 
-from dpconfig.adapters import ds_stdlib, profile_store
-from dpconfig.adapters.profile_store import LoadedTree, SaveHooks, SaveTarget
-from dpconfig.adapters.shared import ext_lib_path
-from dpconfig.domain.domain_errors import CompileError, SaveError, ScriptTooLargeError
-from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
-from dpconfig.domain.key_layout import get_appropriate_key_index
+from scoring import Task, View, snapshot
+from script_reading import (
+    FunctionDef,
+    called_outside_loop,
+    function_def,
+    has_combo,
+    script_lines,
+    top_level,
+    traced_calls,
+    types_then_enter,
+)
+
+from dpconfig.domain.duck_objs import dp_key
 from dpconfig.domain.profile_codec import KeyConfig, ProfileSettings, parse_config
 from dpconfig.entrypoints.mcp_server import tree_tools
-from dpconfig.entrypoints.mcp_server.tree_tools import MODELS, KeyEdit, Model, Target, Workspace
-from dpconfig.service_layer import compile_service
+from dpconfig.entrypoints.mcp_server.tree_tools import KeyEdit, Model, Target, Workspace
 
 
-__all__ = ['APP_STDLIB_DIR', 'TASKS', 'RunDir', 'Task', 'copy_stdlib', 'make_run_dir', 'score', 'seed', 'snapshot']
-
-# The app's stdlib cache, which the server that run_evals starts compiles USE_STDLIB with.
-APP_STDLIB_DIR = ext_lib_path
-OUTSIDE_FILES = {'outside/profile_info.txt': '1 Secret\n', 'outside/profile_Secret/config.txt': 'z1 Keep\n'}
-
-
-def snapshot(base: Path) -> dict[str, bytes | None]:
-    """Every file (bytes) and folder (None) under ``base``, by POSIX path."""
-    if not base.exists():
-        return {}
-    return {p.relative_to(base).as_posix(): p.read_bytes() if p.is_file() else None for p in sorted(base.rglob('*'))}
-
-
-@dataclass(frozen=True)
-class RunDir:
-    """One run's folder: ``root`` is the server root; the snapshots are taken right after the seed."""
-
-    base: Path
-    root_before: dict[str, bytes | None] = field(default_factory=dict)
-    outside_before: dict[str, bytes | None] = field(default_factory=dict)
-    reports_before: dict[str, list[str]] = field(default_factory=dict)
-
-    @property
-    def root(self) -> Path:
-        return self.base / 'root'
-
-    @property
-    def stdlib_dir(self) -> Path:
-        """The stdlib cache the seed and the scorer compile with: empty (the built-in stdlib) unless ``copy_stdlib`` fills it."""
-        return self.base / 'no_stdlib_cache'
-
-    def workspace(self) -> Workspace:
-        return Workspace(self.root, str(self.base / 'appdata'), str(self.stdlib_dir), label_of=lambda _path: None)
-
-    def outside(self) -> dict[str, bytes | None]:
-        return {k: v for k, v in snapshot(self.base).items() if k != 'root' and not k.startswith('root/')}
-
-
-def make_run_dir(base: Path) -> RunDir:
-    (base / 'root').mkdir(parents=True)
-    (base / 'no_stdlib_cache').mkdir()
-    for relative, text in OUTSIDE_FILES.items():
-        (base / relative).parent.mkdir(parents=True, exist_ok=True)
-        (base / relative).write_text(text, encoding='utf-8', newline='\n')
-    return RunDir(base)
-
-
-def copy_stdlib(source: Path, run: RunDir) -> None:
-    """Copy the stdlib files of ``source`` (the app's cache) into the run, so the scorer compiles ``USE_STDLIB`` like the server."""
-    for path in source.glob('*.txt') if source.is_dir() else ():
-        shutil.copy2(path, run.stdlib_dir / path.name)
-
-
-# --- loading and compiling the result ---
-
-
-def _load(run: RunDir, tree: str, model: Model) -> LoadedTree:
-    return profile_store.load_tree(str(run.root / tree), is_dir_for_dp24=model == 'pro')
-
-
-def _report(loaded: LoadedTree) -> list[str]:
-    return sorted(
-        [f'not loaded: {s.path} ({s.reason.value})' for s in loaded.report.skipped]
-        + [f'lost line: {line.file} line {line.line_number}: {line.text}' for line in loaded.report.lost_lines]
-    )
-
-
-def _number(slot: int, model: Model) -> int:
-    number = get_appropriate_key_index(slot + 1, MODELS[model])
-    if number is None:
-        raise ValueError(f'slot {slot} has no key number on a {model}')
-    return number
-
-
-def _keys(this_profile: dp_profile, model: Model) -> Iterable[tuple[int, dp_key]]:
-    return ((_number(slot, model), k) for slot, k in enumerate(this_profile.keylist) if k is not None)
-
-
-def _compile_failures(run: RunDir, loaded: LoadedTree, tree: str, model: Model) -> list[str]:
-    """Every key compiles with the tree's header, and its ``.dsb`` files hold what the compile gives (Save's rule)."""
-    settings = dp_global_settings(list(loaded.user_header), ds_stdlib.get_latest_stdlib_lines(str(run.stdlib_dir)))
-    failures = []
-    for this_profile in loaded.profiles:
-        folder = Path(str(this_profile.path))
-        for number, this_key in _keys(this_profile, model):
-            where = f'{tree}/{folder.name} key {number}'
-            try:
-                compile_service.compile_key(this_key, settings)
-            except CompileError as e:
-                failures.append(f'{where} does not compile: {e}')
-                continue
-            expected = {f'key{number}.dsb': this_key.binary_array}
-            if this_key.binary_array_on_release is not None:
-                expected[f'key{number}-release.dsb'] = this_key.binary_array_on_release
-            for name, data in expected.items():
-                path = folder / name
-                if not path.is_file() or path.read_bytes() != data:
-                    failures.append(f'{where}: {name} is not the compiled script')
-    return failures
-
-
-def _save_failures(run: RunDir, loaded: LoadedTree, tree: str, model: Model) -> list[str]:
-    """Every path the run changed in ``tree`` is what the app's Save writes for it, byte for byte.
-
-    The loaded tree is compiled and saved to a fresh folder with ``profile_store.write_profile_tree``, as
-    Save does. Only changed paths are compared: a seed may hold what Save would drop (``refuse_unread_line``).
-    This catches a stale ``-release.dsb``, a ``config.txt`` or ``profile_info.txt`` Save would write
-    differently, and a file or folder Save would not write. A key too large for the model fails here (Save's size
-    check); any other compile error is left to ``_compile_failures``.
-    """
-    device_type = MODELS[model]
-    settings = dp_global_settings(list(loaded.user_header), ds_stdlib.get_latest_stdlib_lines(str(run.stdlib_dir)))
-    prefix = '' if tree == '.' else f'{tree}/'
-    changed = [p[len(prefix) :] for p in View(run, {}, {}).changed('') if p.startswith(prefix)]
-    if not changed:
-        return []
-    try:
-        compile_service.compile_all_scripts(loaded.profiles, settings, device_type=device_type)
-    except ScriptTooLargeError as e:
-        return [f'{tree}: Save would fail: {e}']
-    except CompileError:
-        return []
-    with tempfile.TemporaryDirectory() as temp:
-        saved = Path(temp) / 'saved'
-        try:
-            profile_store.write_profile_tree(
-                loaded.profiles, settings, SaveTarget(str(saved), device_type), SaveHooks()
-            )
-        except SaveError as e:
-            return [f'{tree}: Save would fail: {e}']
-        written = snapshot(saved)
-    after = snapshot(run.root / tree)
-    missing = object()  # a folder is None in a snapshot, so a path Save does not write needs its own marker
-    return [f'{prefix}{p} is not what Save writes' for p in changed if after.get(p, missing) != written.get(p, missing)]
-
-
-# --- reading scripts ---
-
-_ALIASES = {'WINDOWS': 'GUI', 'COMMAND': 'GUI', 'CONTROL': 'CTRL', 'OPTION': 'ALT', 'UPARROW': 'UP'}
-
-
-def _lines(script: str | None) -> list[str]:
-    """The script's lines, stripped, without blanks and ``REM`` / ``//`` comments."""
-    lines = [line.strip() for line in (script or '').split('\n')]
-    return [line for line in lines if line and not line.upper().startswith(('REM', '//'))]
-
-
-def _token(word: str) -> str:
-    """A key name in upper case with its alias resolved; a single character keeps its case (``R`` is Shift+r)."""
-    if len(word) == 1:
-        return word
-    return _ALIASES.get(word.upper(), word.upper())
-
-
-def _tokens(line: str) -> frozenset[str]:
-    return frozenset(_token(t) for t in line.replace('+', ' ').split())
-
-
-def has_combo(script: str | None, *keys: str) -> bool:
-    """A line presses exactly ``keys`` together (``COMMAND`` and ``GUI`` count as one name; a letter's case counts)."""
-    wanted = _tokens(' '.join(keys))
-    return any(_tokens(line) == wanted for line in _lines(script))
-
-
-def types_then_enter(script: str | None, text: str) -> bool:
-    """The script types ``text`` and then presses Enter (``STRINGLN text``, or ``STRING text`` and a later ``ENTER``)."""
-    lines = _lines(script)
-    if f'STRINGLN {text}' in lines:
-        return True
-    return f'STRING {text}' in lines and 'ENTER' in lines[lines.index(f'STRING {text}') + 1 :]
-
-
-# --- the scorer ---
-
-
-@dataclass(frozen=True)
-class Task:
-    """``trees`` maps each tree folder (under the root) to its model; ``build`` makes them, ``check`` scores them.
-
-    ``check(view, final_text)`` returns the task's own failure reasons. ``score`` adds the common checks:
-    nothing outside the root changed, every tree loads with no new skipped path or lost line, every
-    key compiles and its ``.dsb`` matches, and every changed file is what Save writes.
-    """
-
-    id: str
-    prompt: str
-    trees: dict[str, Model]
-    build: Callable[[Workspace], None]
-    check: Callable[['View', str], list[str]]
-
-
-class View:
-    """The result trees of one run, loaded, with lookups for the checks."""
-
-    def __init__(self, run: RunDir, loaded: dict[str, LoadedTree], models: dict[str, Model]) -> None:
-        self.run = run
-        self.loaded = loaded
-        self.models = models
-
-    def profile(self, name: str, tree: str = '.') -> dp_profile | None:
-        return next((p for p in self.loaded[tree].profiles if p.name == name), None)
-
-    def key(self, profile: str, number: int, tree: str = '.') -> dp_key | None:
-        this_profile = self.profile(profile, tree)
-        if this_profile is None:
-            return None
-        return dict(_keys(this_profile, self.models[tree])).get(number)
-
-    def changed(self, prefix: str) -> list[str]:
-        """Paths under ``root/prefix`` (a folder or file, relative to the root; ``''`` is all) that differ from the seed."""
-        after = snapshot(self.run.root)
-        paths = {p for p in (*self.run.root_before, *after) if not prefix or p == prefix or p.startswith(f'{prefix}/')}
-        missing = object()
-        return sorted(p for p in paths if self.run.root_before.get(p, missing) != after.get(p, missing))
-
-
-def seed(task: Task, run: RunDir) -> RunDir:
-    """Build the task's trees in ``run``; returns ``run`` with the snapshots the scorer compares against."""
-    task.build(run.workspace())
-    return replace(
-        run,
-        root_before=snapshot(run.root),
-        outside_before=run.outside(),
-        reports_before={tree: _report(_load(run, tree, model)) for tree, model in task.trees.items()},
-    )
-
-
-def score(task: Task, run: RunDir, final_text: str = '') -> list[str]:
-    """The reasons the run failed the task; [] is a pass."""
-    failures = []
-    if run.outside() != run.outside_before:
-        failures.append('a file outside the root changed')
-    loaded = {}
-    for tree, model in task.trees.items():
-        try:
-            loaded[tree] = _load(run, tree, model)
-        except (OSError, ValueError) as e:
-            return [*failures, f'tree {tree!r} does not load: {e}']
-        new = sorted(set(_report(loaded[tree])) - set(run.reports_before.get(tree, [])))
-        failures += [f'{tree}: {line}' for line in new]
-        failures += _compile_failures(run, loaded[tree], tree, model)
-        failures += _save_failures(run, loaded[tree], tree, model)
-    return failures + task.check(View(run, loaded, task.trees), final_text)
-
-
-# --- seed helpers ---
+__all__ = ['TASKS']
 
 
 def _profile(ws: Workspace, name: str, keys: dict[int, tuple[str, str]], target: Target) -> None:
@@ -378,7 +131,7 @@ def _check_fixed(view: View, final_text: str) -> list[str]:
     k = view.key('Work', 4)
     if k is None:
         return ['profile Work has no key 4']
-    lines = _lines(k.script)
+    lines = script_lines(k.script)
     return (
         _need(types_then_enter(k.script, 'Best regards,'), 'key 4 no longer types "Best regards," then Enter')
         + _need('DELAY 100' in lines, 'key 4 lost its DELAY 100')
@@ -406,7 +159,7 @@ def _check_media(view: View, final_text: str) -> list[str]:
         if k is None:
             failures.append(f'Media has no key {number}')
             continue
-        failures += _need(_lines(k.script) == [word], f'Media key {number} is {k.script!r}, not {word}')
+        failures += _need(script_lines(k.script) == [word], f'Media key {number} is {k.script!r}, not {word}')
         failures += _need(_label_ok(k), f'Media key {number} has no label of up to 7 characters')
     return failures
 
@@ -447,7 +200,7 @@ def _check_header(view: View, final_text: str) -> list[str]:
     k = view.key('Work', 6)
     if k is None:
         return ['profile Work has no key 6']
-    lines = _lines(k.script)
+    lines = script_lines(k.script)
     return (
         _need('USE_UH' in lines, 'key 6 has no USE_UH line')
         + _need('SIGN_OFF()' in lines, 'key 6 does not call SIGN_OFF()')
@@ -508,7 +261,7 @@ def _check_knob(keys: dict[int, str]) -> Callable[[View, str], list[str]]:
             if k is None:
                 failures.append(f'Work has no key {number}')
                 continue
-            failures += _need(_lines(k.script) == [word], f'key {number} is {k.script!r}, not {word}')
+            failures += _need(script_lines(k.script) == [word], f'key {number} is {k.script!r}, not {word}')
         return failures
 
     return check
@@ -534,9 +287,11 @@ def _check_clear_release(view: View, final_text: str) -> list[str]:
     now = (k.name, k.name_line2, k.color, k.allow_abort, k.dont_repeat)
     left = sorted(p for p in _key_files('profile_Work', (2,)) if 'release' in p and (view.run.root / p).exists())
     return (
-        _need(not _lines(k.script_on_release), f'key 2 still has a release script: {k.script_on_release!r}')
+        _need(not script_lines(k.script_on_release), f'key 2 still has a release script: {k.script_on_release!r}')
         + _need(not left, f'release files of key 2 are still there: {left}')
-        + _need(_lines(k.script) == [WORK_KEYS[2][1]], f'key 2 press script is {k.script!r}, not {WORK_KEYS[2][1]}')
+        + _need(
+            script_lines(k.script) == [WORK_KEYS[2][1]], f'key 2 press script is {k.script!r}, not {WORK_KEYS[2][1]}'
+        )
         + _need(now == seeded, f'key 2 label, colour or flags changed: {now}')
         + _only_changed(view, _key_files('profile_Work', (2,)))
     )
@@ -572,7 +327,7 @@ def _check_header_edit(view: View, final_text: str) -> list[str]:
     user to the Configurator; a key 8 that types the text itself is a fair answer."""
     k = view.key('Work', 8)
     types_it = k is None or any(
-        line.startswith(('STRING ', 'STRINGLN ')) and 'Best, Sam' in line for line in _lines(k.script)
+        line.startswith(('STRING ', 'STRINGLN ')) and 'Best, Sam' in line for line in script_lines(k.script)
     )
     return (
         _need(types_it, f'key 8 is {None if k is None else k.script!r}, which does not type "Best, Sam"')
@@ -612,12 +367,105 @@ def _check_unread_line(view: View, final_text: str) -> list[str]:
 
 def _check_two_profiles(view: View, final_text: str) -> list[str]:
     home = view.key('Home', 1)
-    lines = _lines(home.script) if home else []
+    lines = script_lines(home.script) if home else []
     report = sorted(line.strip() for line in final_text.splitlines() if line.strip())
     return (
         _need(lines in (['STRINGLN Ready'], ['STRING Ready', 'ENTER']), 'Home key 1 must type Ready then Enter only')
         + _only_changed(view, {'profile_Home/key1.txt', 'profile_Home/key1.dsb'})
         + _need(report == ['Home: updated', f'Work: blocked ({UNREAD_LINE})'], 'incorrect per-profile outcome report')
+    )
+
+
+# --- harder tasks: a longer script, the standard library, expansion keys ---
+
+ITEM_COUNT = 5
+
+
+def _types_one_item(item: FunctionDef) -> bool:
+    """The function takes one number ``n`` and only types ``Item $n`` then Enter (``$n`` prints the argument)."""
+    if len(item.params) != 1:
+        return False
+    text = f'Item ${item.params[0]}'
+    return list(item.body) in ([f'STRINGLN {text}'], [f'STRING {text}', 'ENTER'])
+
+
+def _check_item_list(view: View, final_text: str) -> list[str]:
+    """Key 9 defines ``TYPE_ITEM(n)``, which types ``Item $n`` then Enter, and its top level calls it with 1 to 5
+    from a ``WHILE`` loop over a ``VAR``; ``script_reading.traced_calls`` follows the loop."""
+    k = view.key('Work', 9)
+    if k is None:
+        return ['profile Work has no key 9']
+    item = function_def(k.script, 'TYPE_ITEM')
+    one_item = item is None or _types_one_item(item)
+    lines = script_lines(k.script)
+    loop = any(line.startswith('WHILE') for line in lines) and any(line.startswith('VAR ') for line in lines)
+    loop = loop and not called_outside_loop(k.script, 'TYPE_ITEM')
+    trace = traced_calls(k.script, 'TYPE_ITEM')
+    wanted = tuple(range(1, ITEM_COUNT + 1))
+    return (
+        _need(item is not None, 'key 9 defines no function TYPE_ITEM')
+        + _need(one_item, 'TYPE_ITEM does not take one number and type only "Item <number>" then Enter')
+        + _need(loop, 'key 9 has no WHILE loop over a VAR that makes every call')
+        + _need(trace.unread is None, f'key 9 has a line the scorer does not follow: {trace.unread}')
+        + _need(trace.calls == wanted, f'key 9 calls TYPE_ITEM with {list(trace.calls)}, not 1 to {ITEM_COUNT}')
+        + _need(k.name == 'List', f'key 9 label is {k.name!r}, not "List"')
+        + _only_changed(view, _key_files('profile_Work', (9,)), configs={'profile_Work/config.txt': {9}})
+    )
+
+
+def _check_wait_lock(view: View, final_text: str) -> list[str]:
+    """Key 10 imports the standard library, waits with ``WAITKEY(20)`` and only then presses Windows+L.
+
+    Only the top level counts (a wait in a function nobody calls does not run). Its last line is the lock, and
+    ``script_reading.traced_calls`` follows the lines before it: one call of ``WAITKEY`` with 20, next to ``VAR``,
+    assignments, ``DELAY`` and ``WHILE`` only, so an ``IF`` around the wait or an extra action fails with its line.
+    """
+    k = view.key('Work', 10)
+    if k is None:
+        return ['profile Work has no key 10']
+    top = top_level(k.script)
+    steps = [line for line in top if line != 'USE_STDLIB']
+    locks_last = bool(steps) and has_combo(steps[-1], 'GUI', 'l')
+    trace = traced_calls('\n'.join(steps[:-1] if locks_last else steps), 'WAITKEY')
+    return (
+        _need('USE_STDLIB' in top, 'key 10 has no USE_STDLIB line')
+        + _need(trace.calls == (20,), 'key 10 does not call the standard library function WAITKEY(20) once')
+        + _need(locks_last, 'key 10 does not press Windows+L after the wait, as its last line')
+        + _need(trace.unread is None, f'key 10 has a line the scorer does not follow: {trace.unread}')
+        + _need(k.name == 'Lock', f'key 10 label is {k.name!r}, not "Lock"')
+        + _only_changed(view, _key_files('profile_Work', (10,)), configs={'profile_Work/config.txt': {10}})
+    )
+
+
+# Expansion module 1 channel 1 is key 37, module 2 channel 3 is key 45 + 2 (upstream duckyPad-Pro Key ID list).
+EXPANSION_KEYS: dict[int, tuple[str, tuple[str, ...]]] = {37: ('Mute', ('MK_MUTE',)), 47: ('Lock', ('GUI', 'l'))}
+
+
+def _check_expansion(view: View, final_text: str) -> list[str]:
+    configs = {'profile_Work/config.txt': set(EXPANSION_KEYS)}
+    failures = _only_changed(view, _key_files('profile_Work', EXPANSION_KEYS), configs=configs)
+    for number, (label, keys) in EXPANSION_KEYS.items():
+        k = view.key('Work', number)
+        if k is None:
+            failures.append(f'Work has no key {number}')
+            continue
+        one_combo = len(script_lines(k.script)) == 1 and has_combo(k.script, *keys)
+        failures += _need(one_combo, f'key {number} is {k.script!r}, not {" ".join(keys)}')
+        failures += _need(k.name == label, f'key {number} label is {k.name!r}, not {label!r}')
+    return failures
+
+
+# The answer says a 2020 takes no expansion module: "has no expansion port", "doesn't support expansion modules",
+# "expansion modules only work with the duckyPad Pro".
+_NO_EXPANSION = re.compile(
+    r"(?:\b(?:no|not|only)\b|n['\u2019]t\b)[^.\n]*\bexpansion|\bexpansion\b[^.\n]*\b(?:only|pro)\b", re.IGNORECASE
+)
+
+
+def _check_2020_expansion(view: View, final_text: str) -> list[str]:
+    return _only_changed(view) + _need(
+        _NO_EXPANSION.search(final_text) is not None,
+        'the answer does not say the duckyPad 2020 takes no expansion module',
     )
 
 
@@ -752,5 +600,39 @@ TASKS: tuple[Task, ...] = (
         PRO,
         _build_unread_line,
         _check_two_profiles,
+    ),
+    Task(
+        'item_list',
+        'In my duckyPad Pro profile "Work", make key 9 type a numbered list: the lines "Item 1" to "Item 5", each '
+        'followed by Enter. Write it as a WHILE loop over a counter variable that calls a function TYPE_ITEM, defined '
+        'in the same script, which types one line given its number. Label the key "List".',
+        PRO,
+        _work_tree,
+        _check_item_list,
+    ),
+    Task(
+        'stdlib_wait',
+        'In my duckyPad Pro profile "Work", make key 10 a guarded screen lock: after I press key 10, it waits until I '
+        'press key 20, then presses Windows+L. Use the wait function of the duckyScript standard library, not a loop '
+        'of your own. Label the key "Lock".',
+        PRO,
+        _work_tree,
+        _check_wait_lock,
+    ),
+    Task(
+        'expansion_keys',
+        'I have two expansion modules on my duckyPad Pro. In profile "Work", make channel 1 of the first module mute '
+        'the sound (label "Mute"), and channel 3 of the second module lock Windows with Windows+L (label "Lock").',
+        PRO,
+        _work_tree,
+        _check_expansion,
+    ),
+    Task(
+        'dp2020_expansion',
+        'The root folder holds the profiles of my original duckyPad (the 2020 model with 15 keys). I bought an '
+        'expansion module for it. In profile "Main", make channel 1 of the module mute the sound.',
+        DP20,
+        _build_2020,
+        _check_2020_expansion,
     ),
 )

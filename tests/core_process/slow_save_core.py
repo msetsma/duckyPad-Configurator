@@ -35,8 +35,8 @@ def _cached_stdlib(app: AppState) -> None:
     app.session.settings.stdlib_line_list = ds_stdlib.get_latest_stdlib_lines(ext_lib_path)
 
 
-def _slow_save_deps(real: operations.Adapters, ui: device_wiring.SaveUi) -> SaveDeps:
-    deps = real.save_deps(ui)
+def _slow_save_deps(real: operations.Adapters, ui: device_wiring.SaveUi, keep: int) -> SaveDeps:
+    deps = real.save_deps(ui, keep)
     apply_sync = deps.apply_sync
 
     def slow(plan: SyncPlan, device: DuckyPadDevice, progress: ProgressCallback | None) -> object:
@@ -52,5 +52,5 @@ def _slow_save_deps(real: operations.Adapters, ui: device_wiring.SaveUi) -> Save
 out = transport.claim_stdout()
 app_bootstrap.configure_process()
 real = operations.Adapters.real(AppConfig.from_env(os.environ))
-adapters = replace(real, save_deps=lambda ui: _slow_save_deps(real, ui), load_stdlib=_cached_stdlib)
+adapters = replace(real, save_deps=lambda ui, keep: _slow_save_deps(real, ui, keep), load_stdlib=_cached_stdlib)
 core.serve_stdio(out, adapters)

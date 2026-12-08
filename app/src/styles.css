@@ -61,6 +61,13 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .profile-name input { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
 .profile-tab[data-selected] { color: var(--accent); border-color: var(--accent); background: var(--surface); }
 .theme-pick { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
+.settings h3 { margin: 14px 0 6px; font-size: 13px; color: var(--muted); }
+.zoom-row { display: flex; gap: 8px; align-items: center; }
+.zoom-row output { min-width: 4.5ch; text-align: center; font-variant-numeric: tabular-nums; }
+.shortcut-list { display: grid; gap: 4px; margin: 0; font-size: 13px; }
+.shortcut-list div { display: grid; grid-template-columns: minmax(9rem, 40%) 1fr; gap: 8px; }
+.shortcut-list dt { font-family: var(--mono, monospace); }
+.shortcut-list dd { margin: 0; }
 .theme-pick select { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; color: var(--text); }
 
 .stage { position: relative; overflow: hidden; }
@@ -208,3 +215,13 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .question.header-editor p { margin: 0; }
 .header-editor .hint { color: var(--muted); }
 .stdlib-info { padding: 8px 10px; border: 1px solid var(--divider); border-radius: 6px; text-align: center; color: var(--muted); }
+
+/* Slice 4.9: the device picker and the firmware label. */
+.device-picker .device-columns, .device-picker .device-row { display: grid; grid-template-columns: 1.4fr 1fr 0.8fr; gap: 8px; }
+.device-picker .device-columns { padding: 0 8px 4px; color: var(--muted); font-size: 12px; }
+.device-picker .device-rows { display: grid; max-height: 40vh; overflow-y: auto; margin: 0 0 12px; border: 1px solid var(--border); border-radius: 6px; }
+.device-picker .device-row { padding: 6px 8px; font: 13px/1.4 var(--mono); cursor: default; }
+.device-picker .device-row[data-highlighted], .device-picker .device-row:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.device-picker .device-row[data-selected] { background: var(--accent); color: var(--accent-fg); }
+.fw-label { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+button.fw-label.update { padding: 0; border: none; background: none; color: var(--warn); font-weight: 600; text-decoration: underline; cursor: pointer; }

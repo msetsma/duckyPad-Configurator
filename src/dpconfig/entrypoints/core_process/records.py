@@ -31,6 +31,7 @@ __all__ = [
     'SelectProfile',
     'SelectTab',
     'SetAllowAbort',
+    'SetBackupKeep',
     'SetDimUnused',
     'SetDontRepeat',
     'SetHalfstep',
@@ -358,7 +359,8 @@ class OpenLink(Record):
     """Open one of the app's web pages in the browser (``web_links``): a resource link, a doc, the release list.
 
     On Linux as root no browser starts: the URL goes to the console and a ``showinfo`` says so (B70).
-    It needs nothing loaded.
+    It needs nothing loaded. ``firmware_update`` is the firmware label's click (D8): the connected
+    duckyPad's update page while ``State.fw_update`` offers one, else nothing.
     """
 
     kind: ClassVar[CommandKind] = CommandKind.EDIT
@@ -373,6 +375,7 @@ class OpenLink(Record):
         'duckyscript_docs',
         'stdlib_docs',
         'releases',
+        'firmware_update',
     ]
 
 
@@ -385,3 +388,15 @@ class OpenAppFolder(Record):
     kind: ClassVar[CommandKind] = CommandKind.EDIT
     name: Literal['open_app_folder'] = 'open_app_folder'
     folder: Literal['backups', 'stdlib']
+
+
+class SetBackupKeep(Record):
+    """How many model backups a finished Save keeps (F10, the new app's setting; Tk reads ``DUCKYPAD_BACKUP_KEEP``).
+
+    The core starts with ``DUCKYPAD_BACKUP_KEEP`` or its default; this replaces it for every later
+    Save until the core ends (``State.settings``). It needs nothing loaded.
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['set_backup_keep'] = 'set_backup_keep'
+    keep: Annotated[int, Field(ge=1)]

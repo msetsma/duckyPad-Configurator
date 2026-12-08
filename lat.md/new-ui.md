@@ -72,6 +72,37 @@ Save and Ctrl+S or Cmd+S send one `save`; the core runs every refusal and questi
 
 [[app/src/status.ts#statusLine]] keeps Save's last status line ("Done!", "Save cancelled") under the target until `unsaved` changes, drops a line that ends in "..." (a step, not an outcome), and says "Save did not finish" while `State.target_unknown`. [[src/dpconfig/entrypoints/core_process/core.py#take_state]] sets that flag from `session.TargetUnknown`, from the start of a sync until a Save ends well (B144). The fake core's Save is [[app/src/transport/fake-save.ts#fakeSave]].
 
+## Device Connect and Save
+
+Connect sends one `connect`; the core runs Tk's scan, picker, firmware gate, drive wait or 2020 dump and load unchanged, and the page shows each question, status line and the firmware label. Not yet run on a real duckyPad.
+
+[[app/src/DeviceControls.tsx#ConnectButton]] is on once the core is ready and off while an operation runs or a reply is due. More than one duckyPad gives the `pick_device` question, which [[app/src/DevicePicker.tsx#DevicePicker]] shows as rows of Model, Serial and Firmware (`Question.devices`): arrows move, Enter or a double-click picks, Escape or Cancel answers -1 and Connect stops. Every other question uses the shared question dialog.
+
+The firmware label ([[app/src/DeviceControls.tsx#FirmwareLabel]], `State.fw_update`) belongs to the loaded duckyPad. [[src/dpconfig/entrypoints/core_process/fw_label.py#fw_update_view]] shows the label the gate made only while the connected device holds that same info reply, so a refused or failed Connect keeps the label of the device still loaded ([[src/dpconfig/entrypoints/core_process/fw_label.py#kept_label]]) and a local folder shows "Firmware: Unknown" (DV-10). An offered update is a link the core opens (`open_link` `firmware_update`). A model this app does not know stops Connect with one error, [[src/dpconfig/entrypoints/core_process/fw_label.py#UNKNOWN_MODEL_TEXT]], where Tk stops silently (owner decision on DV-9, in [[src/dpconfig/entrypoints/core_process/operations.py#Operations#_fw_compatible]]).
+
+Device Save is Local Save plus the core's phase texts ("Ejecting...", "Opening <profile> on the duckyPad...", "Done!"); [[app/src/status.ts#statusLine]] gives any other Save outcome an amber dot, such as "Saved, but not ejected" (B19). After a Connect that fails past its reset, `State.editable` is off: the tabs and keys are disabled with a note to Connect or open a folder (DV-15). The fake core's Connect is [[app/src/transport/fake-connect.ts#fakeConnect]]; the device run is [[docs/f2-new-ui/device-checklist-4.9.md]].
+
+
+## Close guard
+
+The shell sends the window's close as a `close_request`; the core refuses it during an operation and asks "Close without saving?" (No first) when changes are unsaved. The page shows the outcome.
+
+The close request is an operation, so its flush stores the script, key name and header text the page still holds before the core checks `unsaved` (D4). A refused close shows one error card from [[app/src/closeGuard.ts#closeRefusedText]] naming the operation to wait for; [[app/src/core/client.ts#CoreClient]] drops it when the operation ends. The core's worker jobs run only inside an operation, so Tk's "Still working... Close anyway?" (D3) is the same refusal; the shell's own "Close anyway?" covers only a page that stays silent. A reloaded page's `hello` answers an open question No (D17).
+
+## Keyboard shortcuts
+
+Main actions have keys (A18): Ctrl or Cmd with S, O, K, 1 to 9 and Z, Page Up or Down for the profile, `[` and `]` for the expansion module, and the zoom keys.
+
+[[app/src/shortcuts.ts#useShortcuts]] maps a key press through [[app/src/shortcuts.ts#shortcutCommand]] and sends nothing while the page waits for the core or one of its dialogs is open. Page Up, Page Down, `[` and `]` do nothing in a text box or menu, where they edit or move. Ctrl+1 to 9 also reads the key position, for layouts without plain digits. Save's key is in [[app/src/SaveButton.tsx#SaveButton]], undo's in [[app/src/keyUndo.ts#onUndoKey]]. Settings lists them all from [[app/src/shortcuts.ts#SHORTCUT_LIST]].
+
+## Settings dialog
+
+The top bar's Settings button opens the zoom, the count of backups Save keeps, and the shortcut list. The page stores the zoom and the count in local storage, as it stores the theme.
+
+[[app/src/zoom.ts#useZoom]] sets the webview zoom through the shell (A4), in browser steps from 50 to 200 %. Ctrl or Cmd with `=`, `-` and `0` work everywhere, also in a text box. The default is the core's `State.settings.ui_scale`, read from `DUCKYPAD_UI_SCALE` by [[src/dpconfig/entrypoints/core_process/core.py#start_settings]].
+
+[[app/src/backupKeep.ts#useBackupKeep]] sends the stored count with `set_backup_keep` (B23) whenever `State.settings.backup_keep` differs and no operation runs, so a core that starts again gets it too. [[src/dpconfig/entrypoints/core_process/operations.py#Operations#set_backup_keep]] keeps it in the editor view, and each Save builds its prune with it ([[src/dpconfig/entrypoints/core_process/operations.py#Adapters]]). The dialog is [[app/src/SettingsDialog.tsx#SettingsDialog]]: Enter or leaving the box sets the count, Escape drops the draft, and the box is off while an operation runs, because a running Save prunes with the count it started with.
+
 ## Window size memory
 
 The shell brings the main window back with its last size, position and maximised state (A5, WN-4), in logical px relative to the monitor it was on, so another scale keeps its size on screen.

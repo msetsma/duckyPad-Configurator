@@ -34,6 +34,7 @@ from dpconfig.adapters.console_log import console
 from dpconfig.entrypoints.core_process.protocol import (
     NO_ANSWER,
     AnswerValue,
+    DeviceChoice,
     FlushEdit,
     FlushRequest,
     Progress,
@@ -125,11 +126,12 @@ class Questions:
         choices: Sequence[str] = (),
         *,
         unanswered: bool = False,
+        devices: Sequence[DeviceChoice] = (),
     ) -> AnswerValue:
         """Send the question and wait for its answer; ``NO_ANSWER[kind]`` when no UI answers it.
 
         ``unanswered``: no answer raises ``ChoiceUnansweredError`` instead, for a question whose No or OK
-        goes on (D17).
+        goes on (D17). ``devices``: the picker's rows as columns (``Question.devices``).
         """
         with self._lock:
             if not (self._attached and self._writer.alive):
@@ -138,7 +140,10 @@ class Questions:
             qid = next(self._ids)
             question = _Open(kind, len(choices))
             self._open[qid] = question
-            self._writer.send(Question(id=qid, kind=kind, title=title, message=message, choices=tuple(choices)))
+            question_line = Question(
+                id=qid, kind=kind, title=title, message=message, choices=tuple(choices), devices=tuple(devices)
+            )
+            self._writer.send(question_line)
         question.event.wait()  # a failed send has reset already, so this returns
         return cast(AnswerValue, question.value) if question.answered else self._no_answer(kind, unanswered=unanswered)
 
@@ -245,9 +250,12 @@ class BridgeDialogs:
     def attached(self) -> bool:
         return self._questions.attached
 
-    def pick_device(self, rows: Sequence[str]) -> int:
-        """Connect's ``pick``: the chosen row, -1 for Cancel (Tk: ``ui_dialogs.pick_duckypad``)."""
-        picked = self._questions.ask(QuestionKind.PICK_DEVICE, 'Select a duckyPad', None, rows)
+    def pick_device(self, rows: Sequence[str], devices: Sequence[DeviceChoice] = ()) -> int:
+        """Connect's ``pick``: the chosen row, -1 for Cancel (Tk: ``ui_dialogs.pick_duckypad``).
+
+        ``devices`` are the same rows as columns, for a picker that shows Model, Serial and Firmware.
+        """
+        picked = self._questions.ask(QuestionKind.PICK_DEVICE, 'Select a duckyPad', None, rows, devices=devices)
         return picked if isinstance(picked, int) and not isinstance(picked, bool) else -1
 
 
