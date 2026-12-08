@@ -57,7 +57,9 @@ A stdio MCP server that lets an agent compile duckyScript and read and write pro
 
 [[src/dpconfig/entrypoints/mcp_server/mcp_app.py#build_server]] registers eight tools. [[src/dpconfig/entrypoints/mcp_server/paths.py#writable]] refuses to write into a folder that looks like a mounted Pro drive or the app-data folder. The layer contract bans every HID, drive and sync module from this package. The server instructions explain that unread configuration lines reported by `read_profile` block edits to that profile. [[src/dpconfig/entrypoints/mcp_server/tree_tools.py#_require_lossless_config]] enforces the refusal. Details in [[docs/mcp-server.md]].
 
-[[tools/mcp_evals/eval_tasks.py#_check_two_profiles]] scores a partial edit by checking the permitted file changes, the complete Home key script and the reported outcome for each profile.
+A call of a function the tree's user header or the standard library defines, without its `USE_UH` or `USE_STDLIB` line, gets a hint naming that line ([[src/dpconfig/entrypoints/mcp_server/tree_tools.py#_import_hint]]); `list_keywords` lists the standard library's functions from the copy the server compiles with ([[src/dpconfig/entrypoints/mcp_server/keywords.py#defined_functions]]).
+
+The F12 eval harness scores an agent's result tree with [[tools/mcp_evals/scoring.py#score]]: the common checks (load, compile, what Save writes, nothing outside the root) plus the task's own check from [[tools/mcp_evals/eval_tasks.py#TASKS]]. [[tools/mcp_evals/eval_tasks.py#_check_two_profiles]] scores a partial edit by checking the permitted file changes, the complete Home key script and the reported outcome for each profile. [[tools/mcp_evals/script_reading.py#traced_calls]] follows a longer script's variables and `WHILE` loops without running it, so [[tools/mcp_evals/eval_tasks.py#_check_item_list]] can tell a list of items 1 to 5 from an off-by-one loop.
 
 ## State
 
