@@ -21,6 +21,8 @@ Writes follow Save's rules. Only ``clear_key`` deletes, and only the files of th
 - ``clear_key`` removes one key the load read: its lines in ``config.txt`` (rewritten as above), then its
   ``key<N>.txt``, ``key<N>.dsb``, ``key<N>-release.txt`` and ``key<N>-release.dsb``. Files the load left out
   (no key ``N`` in ``config.txt``) are never deleted.
+- A call's files change as one (``tree_change.apply``): every path is checked first, and a failure part way
+  takes back what the call changed, so the tree is as the call found it, or the error names what is left.
 - A folder that looks like a mounted duckyPad drive (a ``DP<model>_<serial>``
   label, as ``drive_wait.msc_disk_label`` makes it, or ``DUCKYPAD_MS_MOUNTPOINT``),
   or one inside the app's data folder (backups, the 2020 mirror), is never written.
@@ -40,6 +42,7 @@ It names paths under the root, never the root's own path (``'.' (the root folder
 
 import re
 from dataclasses import dataclass
+from itertools import takewhile
 from pathlib import Path
 from typing import Any, Literal
 
@@ -63,8 +66,9 @@ from dpconfig.domain.profile_codec import Rgb, format_config, parse_config, pars
 from dpconfig.domain.profile_limit import max_profile_count
 from dpconfig.domain.profile_names import is_name_taken, name_key
 from dpconfig.domain.script_text import is_blank_script
-from dpconfig.entrypoints.mcp_server import keywords, paths
+from dpconfig.entrypoints.mcp_server import keywords, paths, tree_change
 from dpconfig.entrypoints.mcp_server.paths import RefusedError, Workspace, device_drive_name, shorten
+from dpconfig.entrypoints.mcp_server.tree_change import MakeFolder, Put, Remove
 from dpconfig.service_layer import compile_service
 from dpconfig.service_layer.ui_text import rgb_to_hex
 
@@ -471,11 +475,10 @@ def read_profile(ws: Workspace, profile: str, target: Target) -> dict[str, Any]:
     }
 
 
-def _write_config_if_changed(ws: Workspace, this_profile: dp_profile, device_type: int, before: str) -> list[str]:
+def _config_change(this_profile: dp_profile, device_type: int, before: str) -> list[Put]:
+    """``config.txt`` as Save writes it, when the edit changed it from ``before``; [] when it did not."""
     after = config_text(this_profile, device_type)
-    if after == before:
-        return []
-    return [paths.write(ws, _folder(this_profile) / CONFIG_FILE, after)]
+    return [] if after == before else [Put(_folder(this_profile) / CONFIG_FILE, after)]
 
 
 def _refuse_release_delete(folder: Path, number: int, old_release: str) -> None:
@@ -508,17 +511,19 @@ def _apply_key_edit(this_key: dp_key, edit: KeyEdit) -> None:
         this_key.script_on_release = _lf(edit.release_script)
 
 
-def _write_key_files(ws: Workspace, folder: Path, number: int, this_key: dp_key) -> list[str]:
-    files: list[tuple[Path, str | bytes]] = [
-        (folder / f'key{number}.txt', this_key.script),
-        (folder / f'key{number}.dsb', this_key.binary_array or b''),
+def _key_file_changes(folder: Path, number: int, this_key: dp_key) -> list[Put]:
+    """The key's script and bytecode files, the release pair too when its release script is not blank."""
+    files = [
+        Put(folder / f'key{number}.txt', this_key.script),
+        Put(folder / f'key{number}.dsb', this_key.binary_array or b''),
     ]
-    if not is_blank_script(this_key.script_on_release):
-        files += [
-            (folder / f'key{number}-release.txt', this_key.script_on_release),
-            (folder / f'key{number}-release.dsb', this_key.binary_array_on_release or b''),
-        ]
-    return [paths.write(ws, path, content) for path, content in files]
+    if is_blank_script(this_key.script_on_release):
+        return files
+    return [
+        *files,
+        Put(folder / f'key{number}-release.txt', this_key.script_on_release),
+        Put(folder / f'key{number}-release.dsb', this_key.binary_array_on_release or b''),
+    ]
 
 
 def _key_files(number: int) -> tuple[str, ...]:
@@ -552,7 +557,8 @@ def _key_to_edit(this_profile: dp_profile, slot: int, key: int, edit: KeyEdit) -
 def write_key(ws: Workspace, profile: str, key: int, edit: KeyEdit, target: Target) -> dict[str, Any]:
     """Create or change one key: compile it as Save does, then write its files and, if it changed, ``config.txt``.
 
-    ``key`` is the key number as the tree's files use it. A script that does not compile writes nothing.
+    ``key`` is the key number as the tree's files use it. A script that does not compile writes nothing. The key
+    files go before ``config.txt``, as one change (``tree_change.apply``).
     """
     path = paths.writable_tree(ws, target.tree)
     if not path.is_dir():
@@ -574,9 +580,12 @@ def write_key(ws: Workspace, profile: str, key: int, edit: KeyEdit, target: Targ
     errors = _compile(this_key, slot, _settings(loaded.user_header, ws), device_type, paths.shown(ws, path))
     if errors:
         return {'ok': False, 'errors': errors, 'written': []}
-    written = _write_key_files(ws, _folder(this_profile), key, this_key)
-    written += _write_config_if_changed(ws, this_profile, device_type, before)
-    return {'ok': True, 'errors': [], 'written': written, **_sizes(this_key)}
+    changes = [
+        *_key_file_changes(_folder(this_profile), key, this_key),
+        *_config_change(this_profile, device_type, before),
+    ]
+    written = tree_change.apply(ws, changes).written
+    return {'ok': True, 'errors': [], 'written': list(written), **_sizes(this_key)}
 
 
 def clear_key(ws: Workspace, profile: str, key: int, target: Target) -> dict[str, Any]:
@@ -584,8 +593,9 @@ def clear_key(ws: Workspace, profile: str, key: int, target: Target) -> dict[str
 
     The files are ``key<N>.txt``, ``key<N>.dsb``, ``key<N>-release.txt`` and ``key<N>-release.dsb``, those that
     exist, the four names Save writes for the key. Only a key the load read is cleared; files of a number with no
-    key in ``config.txt`` are left (B4). ``config.txt`` goes first: when a delete then fails, the files left are
-    not loaded and the load reports them, so nothing is lost without a word.
+    key in ``config.txt`` are left (B4). It is one change (``tree_change.apply``): ``config.txt`` first, then each
+    file moved aside, so a failure takes it all back. If taking back fails too, ``config.txt`` going first means
+    any key file left is one the load reports as not loaded, never a key loaded without its script.
     """
     path = paths.writable_tree(ws, target.tree)
     if not path.is_dir():
@@ -610,14 +620,11 @@ def clear_key(ws: Workspace, profile: str, key: int, target: Target) -> dict[str
         raise RefusedError(
             f'{", ".join(folders)} in {paths.shown(ws, folder)} is a folder, not a key file; nothing was changed.'
         )
-    for entry in found:
-        paths.writable(ws, entry, paths.relative(ws, entry))  # the drive and app-data rules, before anything changes
     before = config_text(this_profile, device_type)
     this_profile.keylist[slot] = None
-    written = _write_config_if_changed(ws, this_profile, device_type, before)
-    for entry in found:
-        entry.unlink()  # the entry in the profile folder: a link inside the root goes, not the file it points to
-    return {'deleted': [paths.relative(ws, entry) for entry in found], 'written': written}
+    # Remove takes the entry in the profile folder: a link inside the root goes, not the file it points to.
+    applied = tree_change.apply(ws, [*_config_change(this_profile, device_type, before), *map(Remove, found)])
+    return {'deleted': list(applied.deleted), 'written': list(applied.written)}
 
 
 def write_profile_config(ws: Workspace, profile: str, edit: ProfileEdit, target: Target) -> dict[str, Any]:
@@ -641,7 +648,7 @@ def write_profile_config(ws: Workspace, profile: str, edit: ProfileEdit, target:
     ):
         if value is not None:
             setattr(this_profile, attr, value)
-    return {'written': _write_config_if_changed(ws, this_profile, device_type, before)}
+    return {'written': list(tree_change.apply(ws, _config_change(this_profile, device_type, before)).written)}
 
 
 def _profile_order(ws: Workspace, path: Path) -> list[tuple[int, str]]:
@@ -663,7 +670,11 @@ def _profile_order(ws: Workspace, path: Path) -> list[tuple[int, str]]:
 
 
 def create_profile(ws: Workspace, name: str, target: Target) -> dict[str, Any]:
-    """Add an empty profile at the end of a tree; the tree folder is made when it does not exist yet."""
+    """Add an empty profile at the end of a tree; the tree folder is made when it does not exist yet.
+
+    The folders, ``config.txt`` and the ``profile_info.txt`` line are one change (``tree_change.apply``); the line
+    goes last, so the profile is listed only once its folder is complete.
+    """
     path = paths.writable_tree(ws, target.tree)
     model = target.model
     cleaned = clean_input(name, MAX_PROFILE_NAME_LEN)
@@ -673,10 +684,7 @@ def create_profile(ws: Workspace, name: str, target: Target) -> dict[str, Any]:
             f'{MAX_PROFILE_NAME_LEN} printable ASCII characters, without < > : " / \\ | ? *, single spaces, '
             'and no dot or space at the end.'
         )
-    path.mkdir(parents=True, exist_ok=True)
-    paths.refuse_escaping_links(ws, path)
-    order = _profile_order(ws, path)
-    folders = [d.name[len(PROFILE_PREFIX) :] for d in path.iterdir() if d.name.lower().startswith(PROFILE_PREFIX)]
+    order, folders = _existing_profiles(ws, path)
     if is_name_taken(name, [n for _, n in order] + folders):
         raise RefusedError(
             f'A profile named {name!r} (upper and lower case count as the same) is already in {paths.shown(ws, path)}.'
@@ -688,11 +696,34 @@ def create_profile(ws: Workspace, name: str, target: Target) -> dict[str, Any]:
             f'A duckyPad {model} loads profiles numbered up to {limit}; this tree has no free number left.'
         )
     folder = path / f'{PROFILE_PREFIX}{name}'
-    paths.writable(ws, folder, paths.relative(ws, folder)).mkdir()
-    written = [paths.write(ws, folder / CONFIG_FILE, config_text(dp_profile(), MODELS[model]))]
     info = path / profile_info_dot_txt
     text = read_text(info) if info.is_file() else ''
     if text and not text.endswith('\n'):
         text += '\n'
-    written.append(paths.write(ws, info, f'{text}{number} {name}\n'))
-    return {'number': number, 'written': written}
+    applied = tree_change.apply(
+        ws,
+        [
+            *map(MakeFolder, _missing_folders(path)),
+            MakeFolder(folder),
+            Put(folder / CONFIG_FILE, config_text(dp_profile(), MODELS[model])),
+            Put(info, f'{text}{number} {name}\n'),
+        ],
+    )
+    return {'number': number, 'written': list(applied.written)}
+
+
+def _existing_profiles(ws: Workspace, path: Path) -> tuple[list[tuple[int, str]], list[str]]:
+    """(number, name) of each ``profile_info.txt`` line and the names of the ``profile_*`` folders of the tree.
+
+    Both empty for a tree folder that does not exist yet; ``create_profile`` makes it.
+    """
+    if not path.exists():
+        return [], []
+    paths.refuse_escaping_links(ws, path)
+    order = _profile_order(ws, path)
+    return order, [d.name[len(PROFILE_PREFIX) :] for d in path.iterdir() if d.name.lower().startswith(PROFILE_PREFIX)]
+
+
+def _missing_folders(path: Path) -> list[Path]:
+    """``path`` and its parents that do not exist, outermost first; they end below the root, which exists."""
+    return list(takewhile(lambda p: not p.exists(), (path, *path.parents)))[::-1]
