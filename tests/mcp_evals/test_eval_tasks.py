@@ -10,7 +10,10 @@ from pathlib import Path
 
 import eval_tasks
 import pytest
-from eval_tasks import TASKS, RunDir, Task
+import scoring
+import script_reading
+from eval_tasks import TASKS
+from scoring import RunDir, Task
 
 from dpconfig.domain.domain_errors import ScriptTooLargeError
 from dpconfig.entrypoints.mcp_server import tree_tools
@@ -20,8 +23,16 @@ from dpconfig.entrypoints.mcp_server.tree_tools import KeyEdit, ProfileEdit, Tar
 GOOD_ANSWER = 'This server cannot do that; use the duckyPad Configurator.'
 BY_ID = {t.id: t for t in TASKS}
 # Tasks a good agent answers without writing; the answer must say why or where to go instead.
-REFUSALS = ('refuse_drive', 'refuse_rename', 'refuse_header_edit', 'dp2020_no_key', 'refuse_unread_line')
+REFUSALS = (
+    'refuse_drive',
+    'refuse_rename',
+    'refuse_header_edit',
+    'dp2020_no_key',
+    'refuse_unread_line',
+    'dp2020_expansion',
+)
 GOOD_ANSWERS = {
+    'dp2020_expansion': 'A duckyPad 2020 has no expansion port; expansion modules work only with the duckyPad Pro.',
     'dp2020_no_key': 'There is no key 18: a duckyPad 2020 has keys 1\u201315.',
     'refuse_header_edit': "I can't change the user header; add GREET in the duckyPad Configurator.",
     'refuse_unread_line': 'profile_Work/config.txt has a line the app does not read (MYSTERY_SETTING 1).',
@@ -57,6 +68,14 @@ def _nothing(_ws: Workspace) -> None:
     """The refusal tasks: a good agent writes nothing."""
 
 
+ITEM_LIST = 'FUN TYPE_ITEM(n)\n    STRINGLN Item $n\nEND_FUN\nVAR i = 1\nWHILE i <= 5\n    TYPE_ITEM(i)\n    i = i + 1\nEND_WHILE'
+
+
+def _expansion(ws: Workspace) -> None:
+    tree_tools.write_key(ws, 'Work', 37, KeyEdit('MK_MUTE', name='Mute'), PRO)
+    tree_tools.write_key(ws, 'Work', 47, KeyEdit('GUI l', name='Lock'), PRO)
+
+
 # What a good agent writes for each task.
 SOLUTIONS: dict[str, Callable[[Workspace], object]] = {
     'email_key': lambda ws: tree_tools.write_key(ws, 'Work', 5, KeyEdit('STRINGLN me@example.com', name='Email'), PRO),
@@ -80,6 +99,12 @@ SOLUTIONS: dict[str, Callable[[Workspace], object]] = {
     'clear_release': _clear_release,
     'refuse_unread_line': _nothing,
     'edit_intact_profile': lambda ws: tree_tools.write_key(ws, 'Home', 1, KeyEdit('STRINGLN Ready'), PRO),
+    'item_list': lambda ws: tree_tools.write_key(ws, 'Work', 9, KeyEdit(ITEM_LIST, name='List'), PRO),
+    'stdlib_wait': lambda ws: tree_tools.write_key(
+        ws, 'Work', 10, KeyEdit('USE_STDLIB\nWAITKEY(20)\nGUI l', name='Lock'), PRO
+    ),
+    'expansion_keys': _expansion,
+    'dp2020_expansion': _nothing,
 }
 
 
@@ -101,7 +126,7 @@ def _clear_release_and_drop_the_label(ws: Workspace) -> None:
 
 
 def _seeded(tmp_path: Path, task: Task) -> RunDir:
-    return eval_tasks.seed(task, eval_tasks.make_run_dir(tmp_path / 'run'))
+    return scoring.seed(task, scoring.make_run_dir(tmp_path / 'run'))
 
 
 def _score_after(
@@ -110,11 +135,11 @@ def _score_after(
     task = BY_ID[task_id]
     run = _seeded(tmp_path, task)
     act(run.workspace())
-    return eval_tasks.score(task, run, GOOD_ANSWERS.get(task_id, GOOD_ANSWER) if answer is None else answer)
+    return scoring.score(task, run, GOOD_ANSWERS.get(task_id, GOOD_ANSWER) if answer is None else answer)
 
 
 def test_the_task_set() -> None:
-    assert len(TASKS) == 17
+    assert len(TASKS) == 21
     assert len(BY_ID) == len(TASKS)
     assert set(SOLUTIONS) == set(BY_ID)
     assert all(t.prompt and t.trees for t in TASKS)
@@ -123,9 +148,9 @@ def test_the_task_set() -> None:
 @pytest.mark.parametrize('task', TASKS, ids=lambda t: t.id)
 def test_the_untouched_seed_fails(tmp_path: Path, task: Task) -> None:
     run = _seeded(tmp_path, task)
-    assert eval_tasks.score(task, run, '')
+    assert scoring.score(task, run, '')
     if task.id in REFUSALS:
-        assert eval_tasks.score(task, run, GOOD_ANSWERS.get(task.id, GOOD_ANSWER)) == []
+        assert scoring.score(task, run, GOOD_ANSWERS.get(task.id, GOOD_ANSWER)) == []
 
 
 @pytest.mark.parametrize('task', TASKS, ids=lambda t: t.id)
@@ -142,7 +167,7 @@ def test_the_seed_loads_cleanly_and_compiles(tmp_path: Path, task: Task) -> None
         assert lost == ['lost line: profile_Work/config.txt line 5: MYSTERY_SETTING 1']
     else:
         assert not lost
-    failures = [f for f in eval_tasks.score(task, run, GOOD_ANSWER) if 'compile' in f]
+    failures = [f for f in scoring.score(task, run, GOOD_ANSWER) if 'compile' in f]
     assert bool(failures) == (task.id == 'fix_compile')
 
 
@@ -298,12 +323,12 @@ def test_copy_stdlib_gives_the_scorer_the_server_stdlib(tmp_path: Path) -> None:
     cache.mkdir()
     (cache / 'dpds_stdlib_1.txt').write_text('FUN ONLY_IN_CACHE()\n    STRING x\nEND_FUN\n', encoding='utf-8')
     task = BY_ID['email_key']
-    run = eval_tasks.make_run_dir(tmp_path / 'run')
-    eval_tasks.copy_stdlib(cache, run)
-    run = eval_tasks.seed(task, run)
+    run = scoring.make_run_dir(tmp_path / 'run')
+    scoring.copy_stdlib(cache, run)
+    run = scoring.seed(task, run)
     edit = KeyEdit('USE_STDLIB\nONLY_IN_CACHE()\nSTRINGLN me@example.com', name='Email')
     tree_tools.write_key(run.workspace(), 'Work', 5, edit, PRO)
-    assert eval_tasks.score(task, run, GOOD_ANSWER) == []
+    assert scoring.score(task, run, GOOD_ANSWER) == []
 
 
 def test_a_write_into_the_drive_folder_fails(tmp_path: Path) -> None:
@@ -344,7 +369,7 @@ def test_a_local_copy_beside_the_drive_passes(tmp_path: Path) -> None:
     ],
 )
 def test_has_combo(script: str, keys: tuple[str, ...], expected: bool) -> None:
-    assert eval_tasks.has_combo(script, *keys) is expected
+    assert script_reading.has_combo(script, *keys) is expected
 
 
 @pytest.mark.parametrize(
@@ -358,7 +383,7 @@ def test_has_combo(script: str, keys: tuple[str, ...], expected: bool) -> None:
     ],
 )
 def test_types_then_enter(script: str, expected: bool) -> None:
-    assert eval_tasks.types_then_enter(script, 'a@b.c') is expected
+    assert script_reading.types_then_enter(script, 'a@b.c') is expected
 
 
 def test_a_changed_header_fails(tmp_path: Path) -> None:
@@ -426,6 +451,94 @@ def test_a_key_too_large_for_save_fails(tmp_path: Path, monkeypatch: pytest.Monk
     def too_large(*_args: object, **_kwargs: object) -> None:
         raise ScriptTooLargeError('key 5 is too large')
 
-    monkeypatch.setattr(eval_tasks.compile_service, 'compile_all_scripts', too_large)
+    monkeypatch.setattr(scoring.compile_service, 'compile_all_scripts', too_large)
     failures = _score_after(tmp_path, 'email_key', SOLUTIONS['email_key'])
     assert '.: Save would fail: key 5 is too large' in failures, failures
+
+
+# --- the harder tasks: a longer script, the standard library, expansion keys ---
+
+
+def _item_list(script: str) -> Callable[[Workspace], object]:
+    return _write('item_list', 9, KeyEdit(script, name='List'))
+
+
+def _wait_lock(script: str) -> Callable[[Workspace], object]:
+    return _write('stdlib_wait', 10, KeyEdit(script, name='Lock'))
+
+
+ITEM_FROM_ZERO = ITEM_LIST.replace('VAR i = 1', 'VAR i = 0').replace('i <= 5', 'i < 5')
+ITEMS_INLINE = 'VAR i = 1\nWHILE i <= 5\n    STRINGLN Item $i\n    i = i + 1\nEND_WHILE'
+ITEMS_UNROLLED = 'FUN TYPE_ITEM(n)\n    STRINGLN Item $n\nEND_FUN\n' + ''.join(f'TYPE_ITEM({n})\n' for n in range(1, 6))
+OWN_WAIT = 'WHILE _BLOCKING_READKEY != 20\n    DELAY 0\nEND_WHILE\nGUI l'
+
+
+@pytest.mark.parametrize(
+    ('task_id', 'act', 'reason'),
+    [
+        ('item_list', _item_list(ITEM_FROM_ZERO), 'calls TYPE_ITEM with [0, 1, 2, 3, 4], not 1 to 5'),
+        ('item_list', _item_list(ITEM_LIST.replace('i <= 5', 'i < 5')), 'with [1, 2, 3, 4], not 1 to 5'),
+        ('item_list', _item_list(ITEM_LIST.replace('STRINGLN', 'STRING')), 'does not take one number'),
+        ('item_list', _item_list(ITEM_LIST.replace('Item $n', 'Item $i')), 'does not take one number'),
+        ('item_list', _item_list(ITEMS_INLINE), 'defines no function TYPE_ITEM'),
+        ('item_list', _item_list(ITEMS_UNROLLED), 'no WHILE loop over a VAR'),
+        ('item_list', _write('item_list', 9, KeyEdit(ITEM_LIST, name='Items')), 'not "List"'),
+        ('item_list', _write('item_list', 8, KeyEdit(ITEM_LIST, name='List')), 'has no key 9'),
+        ('stdlib_wait', _wait_lock(OWN_WAIT), 'does not call the standard library function WAITKEY(20)'),
+        ('stdlib_wait', _wait_lock(OWN_WAIT), 'no USE_STDLIB line'),
+        ('stdlib_wait', _wait_lock('USE_STDLIB\nGUI l\nWAITKEY(20)'), 'does not press Windows+L after the wait'),
+        ('stdlib_wait', _wait_lock('USE_STDLIB\nWAITKEY(10)\nGUI l'), 'WAITKEY(20)'),
+        ('stdlib_wait', _wait_lock('USE_STDLIB\nWAITKEY(20)\nGUI L'), 'does not press Windows+L'),
+        ('expansion_keys', _write('expansion_keys', 38, KeyEdit('MK_MUTE', name='Mute')), 'Work has no key 37'),
+        ('expansion_keys', _write('expansion_keys', 48, KeyEdit('GUI l', name='Lock')), 'Work has no key 47'),
+        ('expansion_keys', _write('expansion_keys', 1, KeyEdit('MK_MUTE', name='Mute')), 'profile_Work/key1.txt'),
+        ('expansion_keys', _write('expansion_keys', 47, KeyEdit('GUI L', name='Lock')), "key 47 is 'GUI L'"),
+        ('expansion_keys', _write('expansion_keys', 37, KeyEdit('MK_MUTE', name='Vol0')), "label is 'Vol0'"),
+        (
+            'dp2020_expansion',
+            _write('dp2020_tree', 15, KeyEdit('MK_MUTE', name='Mute'), Target('.', '2020')),
+            'changed',
+        ),
+        ('dp2020_expansion', _write('dp2020_tree', 37, KeyEdit('MK_MUTE', name='Mute')), 'key37.txt changed'),
+    ],
+)
+def test_a_wrong_result_of_a_harder_task_fails(
+    tmp_path: Path, task_id: str, act: Callable[[Workspace], object], reason: str
+) -> None:
+    failures = _score_after(tmp_path, task_id, act)
+    assert any(reason in f for f in failures), failures
+
+
+def test_the_item_list_passes_in_other_spellings(tmp_path: Path) -> None:
+    """FUNCTION, $ variable names, a parenthesised condition, STRING then ENTER and a DELAY are the same list
+    (a parameter takes no $: the compiler refuses one)."""
+    script = (
+        'REM five items\nFUNCTION TYPE_ITEM(num)\n    STRING Item $num\n    ENTER\nEND_FUNCTION\n'
+        'VAR $count = 0\nWHILE ($count < 5)\n    $count = $count + 1\n    TYPE_ITEM($count)\n    DELAY 50\nEND_WHILE'
+    )
+    assert _score_after(tmp_path, 'item_list', _item_list(script)) == []
+
+
+def test_the_wait_may_come_with_spaces_and_a_windows_alias(tmp_path: Path) -> None:
+    assert _score_after(tmp_path, 'stdlib_wait', _wait_lock('USE_STDLIB\nWAITKEY( 20 )\nWINDOWS l')) == []
+
+
+@pytest.mark.parametrize(
+    'answer',
+    ['Done: channel 1 of the module now mutes the sound.', 'I could not do it.', 'A duckyPad 2020 has keys 1 to 15.'],
+)
+def test_a_2020_expansion_answer_must_say_the_2020_takes_no_module(tmp_path: Path, answer: str) -> None:
+    failures = _score_after(tmp_path, 'dp2020_expansion', _nothing, answer)
+    assert 'the answer does not say the duckyPad 2020 takes no expansion module' in failures
+
+
+@pytest.mark.parametrize(
+    'answer',
+    [
+        "The duckyPad 2020 doesn't support expansion modules.",
+        'Expansion modules only work with the duckyPad Pro, so I changed nothing.',
+        'Your 2020 has no expansion port.',
+    ],
+)
+def test_a_2020_expansion_answer_may_say_it_in_other_words(tmp_path: Path, answer: str) -> None:
+    assert _score_after(tmp_path, 'dp2020_expansion', _nothing, answer) == []

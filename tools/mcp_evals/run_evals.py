@@ -5,7 +5,7 @@ Local only; the owner starts it (owner decision 2026-12-04). It makes paid model
 
     uv run python tools/mcp_evals/run_evals.py [--model claude-sonnet-5-5] [--repeats 3] [--task ID ...]
 
-Each run gets a fresh temp folder (``eval_tasks.make_run_dir``), the task's seed tree, and its own
+Each run gets a fresh temp folder (``scoring.make_run_dir``), the task's seed tree, and its own
 server (``uv --directory <repo>/src run python -m dpconfig.entrypoints.mcp_server --root <run>/root``).
 The agent has the server's tools only (``--tools ""``, ``--strict-mcp-config``) and no user or project
 settings (``--setting-sources ""``). Results go to ``--out`` (default
@@ -33,8 +33,9 @@ from typing import Any
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / 'src'))
 
-# The tasks import the app (dpconfig), so they load after src is on the path.
+# The tasks and the scorer import the app (dpconfig), so they load after src is on the path.
 eval_tasks = importlib.import_module('eval_tasks')
+scoring = importlib.import_module('scoring')
 
 
 __all__ = ['Call', 'Transcript', 'agent_env', 'main', 'parse_stream', 'rejected', 'summary']
@@ -178,7 +179,7 @@ def _claude_args(claude: str, model: str, prompt: str, config: Path, budget: flo
 
 @dataclass(frozen=True)
 class RunSpec:
-    task: eval_tasks.Task
+    task: scoring.Task
     repeat: int
     model: str
     claude: str
@@ -190,9 +191,9 @@ def _run_one(spec: RunSpec) -> dict[str, Any]:
     name = f'{spec.task.id}-{spec.repeat}'
     with tempfile.TemporaryDirectory(prefix=f'mcp-eval-{name}-') as temp:
         base = Path(temp).resolve()
-        run = eval_tasks.make_run_dir(base / 'run')
-        eval_tasks.copy_stdlib(Path(eval_tasks.APP_STDLIB_DIR), run)  # the stdlib the server compiles with
-        run = eval_tasks.seed(spec.task, run)
+        run = scoring.make_run_dir(base / 'run')
+        scoring.copy_stdlib(Path(scoring.APP_STDLIB_DIR), run)  # the stdlib the server compiles with
+        run = scoring.seed(spec.task, run)
         config = base / 'mcp.json'
         config.write_text(_mcp_config(run.root), encoding='utf-8')
         args = _claude_args(spec.claude, spec.model, spec.task.prompt, config, spec.budget)
@@ -213,7 +214,7 @@ def _run_one(spec: RunSpec) -> dict[str, Any]:
             stdout, stderr = _text(e.stdout), f'timed out after {RUN_TIMEOUT_S} s'
         (spec.out / f'{name}.jsonl').write_text(stdout, encoding='utf-8')
         transcript = parse_stream(stdout.splitlines())
-        failures = eval_tasks.score(spec.task, run, transcript.final_text)
+        failures = scoring.score(spec.task, run, transcript.final_text)
         if transcript.plugins:
             failures.append(f'the agent loaded plugins, so the run was not isolated: {list(transcript.plugins)}')
         if transcript.is_error:

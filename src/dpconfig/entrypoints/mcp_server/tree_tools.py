@@ -95,7 +95,6 @@ PROFILE_PREFIX = 'profile_'
 _HEX_COLOR = re.compile(r'#?([0-9A-Fa-f]{6})')
 _DP20_KEY_COUNT = len(DP20_TO_DP24_LOOKUP_0IDX)
 _PRO_COLUMNS, _DP20_COLUMNS = 4, 3  # keys per row in portrait; key 1 is top left (upstream duckyscript_info.md)
-_HEADER_FUN = re.compile(r'\s*FUN(?:CTION)?\s+(\w+)\s*\(')  # the compiler reads FUNCTION as FUN
 _PRO_SLOTS = frozenset((*SLOT_ORDER.grid, *SLOT_ORDER.rotary, *SLOT_ORDER.expansion))
 
 
@@ -208,7 +207,10 @@ def _slot_of(number: int, model: Model) -> int:
     """The key-list slot (Pro layout) of key ``number`` as the tree numbers it on disk."""
     if model == '2020':
         if not 1 <= number <= _DP20_KEY_COUNT:
-            raise RefusedError(f'A duckyPad 2020 has keys 1 to {_DP20_KEY_COUNT}; there is no key {number}.')
+            raise RefusedError(
+                f'A duckyPad 2020 has keys 1 to {_DP20_KEY_COUNT} and no rotary encoders or expansion modules; '
+                f'there is no key {number}.'
+            )
         return DP20_TO_DP24_LOOKUP_0IDX[number - 1]
     if number - 1 not in _PRO_SLOTS:
         raise RefusedError(
@@ -295,12 +297,19 @@ def _no_header_message(message: str, header: list[str], tree: str) -> str | None
     return None
 
 
-def _header_function_hint(message: str, script: str, header: list[str]) -> str | None:
-    """For ``Function X() not found`` when the tree's user header defines ``X`` and the script has no ``USE_UH``."""
+def _import_hint(message: str, script: str, settings: dp_global_settings) -> str | None:
+    """For ``Function X() not found`` when the tree's user header or the stdlib defines ``X`` and the script lacks
+    the line that imports it (``USE_UH``, ``USE_STDLIB``)."""
     found = re.fullmatch(r'Function (\w+)\(\) not found', message)
-    defined = {m[1] for line in header if (m := _HEADER_FUN.match(line))}
-    if found is not None and found[1] in defined and 'USE_UH' not in script.split():
-        return f"{found[1]}() is defined in the tree's {user_header_dot_txt}: add a USE_UH line before the call."
+    if found is None:
+        return None
+    sources = (
+        ('USE_UH', settings.user_header_line_list, f"the tree's {user_header_dot_txt}"),
+        ('USE_STDLIB', settings.stdlib_line_list, 'the duckyScript standard library'),
+    )
+    for directive, lines, where in sources:
+        if found[1] in keywords.defined_functions(lines) and directive not in script.split():
+            return f'{found[1]}() is defined in {where}: add a {directive} line before the call.'
     return None
 
 
@@ -323,7 +332,7 @@ def _error_record(
     no_header = _no_header_message(record['message'], header, tree)
     if no_header is not None:
         record['message'] = no_header
-    hint = _header_function_hint(record['message'], script, header)
+    hint = _import_hint(record['message'], script, settings)
     if hint is None and no_header is None:
         hint = keywords.hint(record['message'], script, line)
     if hint is not None:
