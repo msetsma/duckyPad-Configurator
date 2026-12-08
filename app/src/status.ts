@@ -46,8 +46,17 @@ export function statusLine(view: CoreView): StatusLine {
     const where = state.connection === 'local_dir' ? 'The folder' : 'The duckyPad';
     return { tone: 'err', title: 'Save did not finish', sub: state.root_path, note: `${where} may hold old and new files. Save again.` };
   }
-  return { ...connectionLine(state), note: saveNote(view) };
+  const line = connectionLine(state);
+  const note = saveNote(view);
+  // A Save that ended in another line than "Done!" ("Saved, but not ejected", B19; "Save cancelled") keeps an amber dot.
+  if (note) return { ...line, tone: note === DONE ? line.tone : 'warn', note };
+  // A Connect that failed after its reset keeps the old profiles but not their target (DV-15): editing stays off.
+  if (!state.editable && state.connection !== 'none' && state.profile_names.length)
+    return { ...line, tone: 'warn', note: 'Editing is off until a load: press Connect or Open folder.' };
+  return { ...line, note: '' };
 }
+
+const DONE = 'Done!';
 
 function connectionLine(state: State): Omit<StatusLine, 'note'> {
   const model = MODEL_TEXT[state.device_model];

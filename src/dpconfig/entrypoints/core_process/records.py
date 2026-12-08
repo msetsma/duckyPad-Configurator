@@ -358,7 +358,8 @@ class OpenLink(Record):
     """Open one of the app's web pages in the browser (``web_links``): a resource link, a doc, the release list.
 
     On Linux as root no browser starts: the URL goes to the console and a ``showinfo`` says so (B70).
-    It needs nothing loaded.
+    It needs nothing loaded. ``firmware_update`` is the firmware label's click (D8): the connected
+    duckyPad's update page while ``State.fw_update`` offers one, else nothing.
     """
 
     kind: ClassVar[CommandKind] = CommandKind.EDIT
@@ -373,6 +374,7 @@ class OpenLink(Record):
         'duckyscript_docs',
         'stdlib_docs',
         'releases',
+        'firmware_update',
     ]
 
 

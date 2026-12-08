@@ -24,6 +24,7 @@ const STATE = {
   profile_names: ['Work'], editable: true, max_profiles: 63, selected_profile: 0, profile: PROFILE, expansion_page: 0,
   visible_slots: PRO_SLOTS, key_name_limit: 'portrait', selected_key: null, tab: 'press', key_editor: null, key_undo: null,
   user_header: '', header_check: null, app_update: null, stdlib_fetch: null,
+  fw_update: { text: 'Firmware: Unknown', update_available: false },
 } satisfies State;
 
 function setup(change: Partial<State> = {}, disabled = false) {

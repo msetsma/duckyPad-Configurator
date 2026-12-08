@@ -196,7 +196,8 @@ describe('questions, flush and close', () => {
     expect(picker).toHaveBeenCalledWith('askdirectory', 'Export Location');
     let row: unknown;
     act(() => void fake.ask({ kind: 'pick_device', title: 'Select a duckyPad', message: null, choices: ['Pro P1', 'Pro P2'] }).then((v) => (row = v)));
-    await userEvent.click(await screen.findByRole('button', { name: 'Pro P2' }));
+    // Rows from an older core come as Tk's text only; the picker shows each as one column.
+    await userEvent.dblClick(await screen.findByRole('option', { name: 'Pro P2' }));
     await waitFor(() => expect(row).toBe(1));
   });
 

@@ -72,6 +72,16 @@ Save and Ctrl+S or Cmd+S send one `save`; the core runs every refusal and questi
 
 [[app/src/status.ts#statusLine]] keeps Save's last status line ("Done!", "Save cancelled") under the target until `unsaved` changes, drops a line that ends in "..." (a step, not an outcome), and says "Save did not finish" while `State.target_unknown`. [[src/dpconfig/entrypoints/core_process/core.py#take_state]] sets that flag from `session.TargetUnknown`, from the start of a sync until a Save ends well (B144). The fake core's Save is [[app/src/transport/fake-save.ts#fakeSave]].
 
+## Device Connect and Save
+
+Connect sends one `connect`; the core runs Tk's scan, picker, firmware gate, drive wait or 2020 dump and load unchanged, and the page shows each question, status line and the firmware label. Not yet run on a real duckyPad.
+
+[[app/src/DeviceControls.tsx#ConnectButton]] is on once the core is ready and off while an operation runs or a reply is due. More than one duckyPad gives the `pick_device` question, which [[app/src/DevicePicker.tsx#DevicePicker]] shows as rows of Model, Serial and Firmware (`Question.devices`): arrows move, Enter or a double-click picks, Escape or Cancel answers -1 and Connect stops. Every other question uses the shared question dialog.
+
+The firmware label ([[app/src/DeviceControls.tsx#FirmwareLabel]], `State.fw_update`) belongs to the loaded duckyPad. [[src/dpconfig/entrypoints/core_process/fw_label.py#fw_update_view]] shows the label the gate made only while the connected device holds that same info reply, so a refused or failed Connect keeps the label of the device still loaded ([[src/dpconfig/entrypoints/core_process/fw_label.py#kept_label]]) and a local folder shows "Firmware: Unknown" (DV-10). An offered update is a link the core opens (`open_link` `firmware_update`). A model this app does not know stops Connect with one error, [[src/dpconfig/entrypoints/core_process/fw_label.py#UNKNOWN_MODEL_TEXT]], where Tk stops silently (owner decision on DV-9, in [[src/dpconfig/entrypoints/core_process/operations.py#Operations#_fw_compatible]]).
+
+Device Save is Local Save plus the core's phase texts ("Ejecting...", "Opening <profile> on the duckyPad...", "Done!"); [[app/src/status.ts#statusLine]] gives any other Save outcome an amber dot, such as "Saved, but not ejected" (B19). After a Connect that fails past its reset, `State.editable` is off: the tabs and keys are disabled with a note to Connect or open a folder (DV-15). The fake core's Connect is [[app/src/transport/fake-connect.ts#fakeConnect]]; the device run is [[docs/f2-new-ui/device-checklist-4.9.md]].
+
 ## Window size memory
 
 The shell brings the main window back with its last size, position and maximised state (A5, WN-4), in logical px relative to the monitor it was on, so another scale keeps its size on screen.

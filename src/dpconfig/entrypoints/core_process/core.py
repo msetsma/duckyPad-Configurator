@@ -51,7 +51,7 @@ from dpconfig.adapters.console_log import console
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings
 from dpconfig.entrypoints.common import app_bootstrap
-from dpconfig.entrypoints.core_process import operations, transport
+from dpconfig.entrypoints.core_process import fw_label, operations, transport
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus, Questions
 from dpconfig.entrypoints.core_process.editor import (
     CommandCancelledError,
@@ -141,6 +141,7 @@ def take_state(app: AppState, view: EditorView, version: int) -> State:
         connection=_connection(session.device),
         profile_names=tuple(str(profile.name) for profile in session.profiles),
         **state_fields(app, view),
+        fw_update=fw_label.fw_update_view(view.fw_label, session.device),
     )
 
 
