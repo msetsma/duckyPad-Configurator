@@ -1,0 +1,149 @@
+# Device test session
+
+One sitting that runs every check still owed a real duckyPad or the owner's own machine, in an order that keeps reboots, replugs and mode switches few. The owner runs it; agents only read the results. Each step names the command or click, what should happen, an estimated time, a box to tick and a place for the result. The last section says what to report and which doc rows each result closes.
+
+Sources gathered here: [tech-debt.md](tech-debt.md) §2, [f2-new-ui/device-checklist-4.9.md](f2-new-ui/device-checklist-4.9.md), [f2-new-ui/04-new-ui-slices.md](f2-new-ui/04-new-ui-slices.md) (4.7, 4.10), [f2-new-ui/01-spike-windows.md](f2-new-ui/01-spike-windows.md) (todo tests T1 to T6), [f2-new-ui/06-release-and-tk-retirement.md](f2-new-ui/06-release-and-tk-retirement.md) §6.1, [hid-dev-loop.md](hid-dev-loop.md) §3.1, §3.2 and §4, and [mcp-evals.md](mcp-evals.md) §5.2. The checklist of 4.9 stays the reference for its rows; this page runs its steps in session order and adds the rest.
+
+All times are estimates, not measured. Total on Windows: about 3 h 15 min for all 52 steps with a Pro and a 2020 in the firmware window, about 2 h 30 min for the 37 steps that need only the Pro. Steps marked **2020** need a duckyPad 2020; steps marked **spare card** may lose data and run only on a spare SD card or after the backup in S4.
+
+## Before the session: answer these
+
+- [ ] Do you have a duckyPad 2020 at hand? ____ If not, skip every step marked **2020** and block E; their rows stay open.
+- [ ] Do you have a spare SD card for the Pro? ____ If not, the backup in S4 is mandatory, and the **spare card** steps are optional.
+- [ ] Do you have a spare USB stick (any size, nothing on it you need)? ____ Needed for P13 (B175).
+- [ ] A second monitor, or a monitor at another display scale? ____ Needed for W4 (WN-6) and W5 (WN-4).
+
+## Setup (about 35 min, most of it waiting for builds)
+
+| # | Step | Expected | Time | Done | Result |
+|---|---|---|---|---|---|
+| S1 | Start the builds first, they take the longest. On GitHub, [app workflow](https://github.com/msetsma/duckyPad-Configurator/actions/workflows/app.yml), **Run workflow** on `master`. | One run that makes `windows-test-installer` and, through `app-package.yml`, `app-windows-latest`, `app-macos-latest`, `app-ubuntu-latest`. | 2 min, then about 20 min of waiting | [ ] | |
+| S2 | In a terminal at the repo root: `git switch master`, `git pull`, `uv sync`. Then `cd app`, `pnpm install`. | No error. | 3 min | [ ] | |
+| S3 | Plug in the Pro alone. From the repo root: `uv run python tools/hw/dp_ctl.py --model pro info`. Write down the profile number it shows. Same with the 2020 alone (`--model 2020`). **2020** | One line per pad: model, firmware, serial, profile. The Pro's firmware is in 3.0.0 to 3.10.0 (last seen 3.3.5). | 2 min | [ ] | Pro fw ____ profile ____ / 2020 fw ____ profile ____ |
+| S4 | Back up the Pro's card. Either take the card out and copy it whole with a card reader, or `uv run python tools/hw/dp_ctl.py --model pro reboot --msc`, copy the whole `DP24_xxxx` drive to `C:\dp-test\pro-backup\`, then press the Pro's +/- buttons (or `dp_ctl.py --model pro reboot`) to leave USB storage. | A full copy of every `profile_*` folder, `profile_info.txt`, `user_header.txt`, `dpp_config.txt`. Keep it until the whole page passes. | 5 min | [ ] | |
+| S5 | **2020**: back up the 2020's card with a card reader (the 2020 has no USB storage mode) to `C:\dp-test\2020-backup\`. | Full copy. | 5 min | [ ] | |
+| S6 | Make the push folders: copy `C:\dp-test\pro-backup\` to `C:\dp-test\pro-push\` (**2020**: `2020-backup` to `2020-push`). | Two working copies; the backups stay untouched. | 1 min | [ ] | |
+| S7 | Close the Tk app and every copy of the new app (two can both write, DV-46). | Nothing else holds the pad. | 1 min | [ ] | |
+| S8 | When S1 ends: download `windows-test-installer` and `app-windows-latest` from the run's **Artifacts**. Install `windows-test-installer` on this PC. Keep `app-windows-latest` for W2. | "duckyPad Configurator Test" in the Start menu. | 3 min | [ ] | Run number ____ |
+
+## Block A: local, no device (start A1 first; it runs in the background)
+
+| # | Step | Expected | Time | Done | Result |
+|---|---|---|---|---|---|
+| A1 | F12 model run of the eight tasks no model has run yet ([mcp-evals.md](mcp-evals.md) §2, §5.2). From the repo root, in a second terminal: `uv run python tools/mcp_evals/run_evals.py --task edit_intact_profile --task item_list --task stdlib_wait --task expansion_keys --task dp2020_expansion --task fizz_break --task oled_mute --task landscape_key`. Costs money (3 runs each on `claude-sonnet-5-5`, at most USD 1 a run; the earlier runs cost about USD 0.03 a run). | A results folder under `tools/mcp_evals/results/`; `summary.md` lists 24 runs. Failures are findings, not a broken session. | 2 min to start, about 20 min in the background | [ ] | Passed ____ / 24, cost USD ____ |
+
+## Block W: Windows app checks, no device (about 35 min)
+
+These are the phase 1 todo tests and the 4.10 window checks. The spike app is gone, so run T1, T4, T5 and T6 on the test build from S8 and say so in the result.
+
+| # | Step | Expected | Time | Done | Result |
+|---|---|---|---|---|---|
+| W1 | T1 cold start: restart the PC, then start "duckyPad Configurator Test" from the Start menu. (Do it now if A1 has finished, else after block B; A1 dies with the restart.) | The window opens with no console window. Note how long until it is usable. | 5 min | [ ] | ____ s |
+| W2 | T2 clean PC, and the 6.1 install check for Windows: open Windows Sandbox (Windows features, "Windows Sandbox"), copy in the installer from `app-windows-latest`, install, start. | Installs and starts with no console window. Note any SmartScreen or Smart App Control block. Release build, so it installs as "duckyPad Configurator". | 10 min | [ ] | |
+| W3 | T5 text size: Settings, Accessibility, Text size 200 %. Look at the app, then set it back. | Record whether the page follows the Windows text size, and whether key names stay inside the keys. | 3 min | [ ] | |
+| W4 | T4 HiDPI: set the display scale to 100, 125, 150 and 200 % in turn; move the window between two monitors with different scales. Set it back. | The page fits again after each change; nothing blurred or cut off. | 7 min | [ ] | |
+| W5 | 4.10 window memory (WN-4): move and resize the window on the second monitor, close the app, unplug that monitor (or change its scale), start the app. | The window opens on a monitor that exists, inside its work area, not off screen. | 5 min | [ ] | |
+| W6 | T6 high contrast: Settings, Accessibility, Contrast themes, pick one. Look at the app, then turn it off. | Record what vanishes: key colours, swatches, the error line marker. | 3 min | [ ] | |
+
+## Block B: duckyPad Pro in the new app (about 55 min)
+
+The 4.9 checklist in session order, with the other Pro checks put where the pad already is in the right state. Run the test build from S8 (or `pnpm tauri dev` in `app/`). Unplug the 2020 for this block.
+
+| # | Step | Expected | Time | Done | Result |
+|---|---|---|---|---|---|
+| P1 | 4.9 N1: unplug every duckyPad. Press Connect. | "duckyPad not found!" with the tips. Cancel leaves the page as it was, focus on Connect. | 1 min | [ ] | |
+| P2 | 4.9 N2: Connect again, then OK. | The folder picker opens; Cancel there loads nothing. | 1 min | [ ] | |
+| P3 | 4.9 P1, P2: plug in the Pro, press Connect, wait. | "Connecting...", the page locked, "duckyPad detected! Waiting for storage... N"; the pad reboots into USB storage. Then the Pro drawing, every profile and key as on the card, profile 1 selected, "Selected: <drive>", the firmware label. | 2 min | [ ] | |
+| P4 | 4.9 P3: if the label offers an update, click it. | The Pro's firmware update page opens. Nothing else changes. | 1 min | [ ] | |
+| P5 | 4.9 P4, P5 (B19, B76, F2 4.9; Save's profile switch, hid-dev-loop §3.1): add a profile `DPTEST`, give key 1 the script `STRING hello` and the name `Hi`, select `DPTEST`, press Save. | Status in order: "Compiling...", "Saving...", "Backing up current profiles...", the sync lines, "Ejecting...", "Opening DPTEST on the duckyPad...", "Done!" with a green dot. The pad reboots and shows `DPTEST`; key 1 types `hello`. If it ends "Saved, but not ejected" (amber dot, "Do not unplug yet"), copy the exact text: B19 and B76 failed. | 4 min | [ ] | |
+| P6 | 4.9 P6: press Connect again. | `DPTEST` and its key 1 are loaded. | 2 min | [ ] | |
+| P7 | hid-dev-loop §3.1, renamed and non-ASCII name: rename `DPTEST` to `DPTEST ü`, select it, Save. | "Opening DPTEST ü on the duckyPad...", "Done!"; the pad shows `DPTEST ü`. | 3 min | [ ] | |
+| P8 | 4.9 P7: change a key, do not save, press Connect. | "Connect without saving?" with the focus on No. No keeps the edit and the target. | 1 min | [ ] | |
+| P9 | 4.9 P8: remove `DPTEST ü`, press Save, answer No; press Save again, answer Yes. | "Delete profiles?" with the focus on No. No gives "Save cancelled" and the edit stays unsaved; Yes deletes it and ends "Done!". | 3 min | [ ] | |
+| P10 | 4.10 undo on a device: Connect, swap two keys by drag in a test profile, press Ctrl+Z, Save. | The swap is undone before the Save; the pad's keys are as before. | 3 min | [ ] | |
+| P11 | 4.9 P9: quit the app. In PowerShell: `$env:DUCKYPAD_MS_TIMEOUT = '1'`, then start the app from that shell (`cd app; pnpm tauri dev`), press Connect. Then `Remove-Item Env:DUCKYPAD_MS_TIMEOUT` and quit. | "duckyPad didn't show up in time!" (Oops). Nothing loads. Press the Pro's +/- buttons if it stays a USB drive. | 4 min | [ ] | |
+| P12 | **spare card**, 4.9 P10 and B170: start the app normally, press Connect, unplug the Pro during the "Waiting for storage" count. Plug it back in. | "Connect failed" or the timeout message, then the previous state. Never a half-loaded pad. | 3 min | [ ] | |
+| P13 | B175, needs the USB stick: Connect the Pro and note its drive letter. Press the Pro's +/- buttons so it leaves USB storage. Plug in the USB stick; check in Explorer that it took the Pro's old letter. Change a key in a test profile, Save. | The Save reboots the Pro into USB storage under another letter, syncs there and ends "Done!". The USB stick is unchanged (no `profile_*` folder on it). Unplug the stick. | 6 min | [ ] | |
+| P14 | **spare card**, hid-dev-loop §3.1, a pad that never comes back: change a key, Save, and unplug the Pro as soon as "Opening <profile> on the duckyPad..." shows. Wait 20 s. Plug it back in. | Save still ends "Done!". Connect again: the edit is on the card. | 3 min | [ ] | |
+| P15 | **spare card**, 6.1 one core per device: Connect, change a key, Save; during "Saving..." end the app's window process in Task Manager (the "duckyPad Configurator Test" app, not `duckypad_core`). Start the app again at once. | The page shows "Waiting for the last session to finish its Save...", then opens when the old core is done. Connect: the edit is on the card, the pad works. | 5 min | [ ] | |
+| P16 | **spare card**, B171, B172: with the Pro in USB storage (`dp_ctl.py --model pro reboot --msc`), (a) save `profile_info.txt` with bytes that are not text (for example paste a few bytes of a `.dsb` file into it with a hex editor), press Connect; put the backup copy of the file back. (b) Make one profile's `config.txt` unreadable (Properties, Security, deny Read for your user), press Connect; then allow it again. | (a) "Cannot load profiles" naming `profile_info.txt`; nothing loads. (b) "Cannot load profiles" naming that folder; nothing loads. No Save is offered over the damaged profile. | 8 min | [ ] | |
+| P17 | Restore the Pro: Connect, check the profiles match the S4 backup, `uv run python tools/hw/dp_ctl.py --model pro goto <profile from S3>`. Quit the app. | The pad shows the profile it had at the start. | 3 min | [ ] | |
+
+## Block C: `push` to the Pro (about 25 min)
+
+F13's headless push ([hid-dev-loop.md](hid-dev-loop.md) §3.2) and the round-trip time F14 asks for (§4). Run from `src`. Leave the app closed: `push` takes no core lock, and the app would hold the pad. A push that stops with exit code 2 and a list of skipped keys, profiles or lines means the folder has files the app cannot load: note the list, then add `--allow-skipped` (the pad keeps those files untouched).
+
+| # | Step | Expected | Time | Done | Result |
+|---|---|---|---|---|---|
+| C1 | Prepare `C:\dp-test\pro-push\`: in the new app, **Open folder** on it (Pro), change key 1 of one test profile to `STRING pushed`, Save (local Save), quit. | The folder loads and saves with "Done!". | 4 min | [ ] | |
+| C2 | Dry run to a folder: `uv run python -m dpconfig.entrypoints.cli push C:\dp-test\pro-push --to-folder C:\dp-test\pro-dry --model pro` (make `pro-dry` an empty folder first). | Exit code 0, "Done!"; `pro-dry` holds the tree. No pad is touched. | 2 min | [ ] | |
+| C3 | Real push, timed: `Measure-Command { uv run python -m dpconfig.entrypoints.cli push C:\dp-test\pro-push --model pro --profile <that profile> \| Out-Default }`. | "Done!", exit code 0; the pad ends on the named profile and key 1 types `pushed`. Note the total seconds. | 3 min | [ ] | ____ s |
+| C4 | F14 timing: change key 1 again in `pro-push` (a text editor on `keyN.txt` is enough), then repeat C3 twice. | Two more times. These three numbers decide whether F14 is worth a firmware fork. | 5 min | [ ] | ____ s, ____ s |
+| C5 | Refused delete question: in the new app, Open folder `pro-push`, remove one test profile, local Save, quit. Run the C3 push again, without `--yes`. | The delete question is refused, exit code 1, the refused question is listed. Connect in the app: the pad still has that profile, nothing changed. | 5 min | [ ] | |
+| C6 | Restore: `uv run python -m dpconfig.entrypoints.cli push C:\dp-test\pro-backup --model pro --yes` (`--yes` lets it delete what the session added), then `uv run python tools/hw/dp_ctl.py --model pro goto <profile from S3>`. | "Done!"; the card equals the backup; the pad shows its start profile. | 5 min | [ ] | |
+
+## Block D: duckyPad 2020 (about 35 min) **2020**
+
+Unplug the Pro. Check S3 first: the app accepts 2020 firmware from 3.0.0 to 3.10.0 only. The owner's 2020 last read 0.19.8. With a firmware outside that window only D1 can run; the rest needs a firmware update first, which is your call and not part of this session.
+
+| # | Step | Expected | Time | Done | Result |
+|---|---|---|---|---|---|
+| D1 | Firmware gate (D6; 4.9 lists it as not testable, but an old 2020 tests it): only if S3 showed a 2020 firmware below 3.0.0. Press Connect in the app. | "duckyPad firmware too old! ... See how to update it?"; OK opens the firmware guide; Connect stops and loads nothing. Then skip D2 to D9. | 2 min | [ ] | |
+| D2 | 4.9 T1, T2 and B158 (2): unplug the 2020, plug it in, press Connect at once. | "Looking for the duckyPad..." or a short wait, then "Connecting...", the dump's progress lines. Then the 2020 drawing (15 keys, no encoders or modules), its profiles and its firmware label. | 3 min | [ ] | |
+| D3 | 4.9 T3 (B16, B154 on Windows): change key 1 of a test profile, Save. | The HID file progress lines, "Opening <profile> on the duckyPad...", "Done!"; the pad reboots on that profile; the key does what was saved. | 4 min | [ ] | |
+| D4 | 4.9 T4: Connect again. | The edit from D3 is loaded (the mirror was rebuilt). | 3 min | [ ] | |
+| D5 | B158 (1): change a key, replug the 2020 into the same port, press Save at once. | "Looking for the duckyPad...", then "Done!". | 3 min | [ ] | |
+| D6 | B158 (3): wait a minute, change a key, Save. Then Connect and check every edit of D3 to D6. | No "Looking for the duckyPad..." this time; "Done!"; all edits loaded. | 4 min | [ ] | |
+| D7 | **spare card**, 4.9 T5 (B144): change a key, Save, unplug the 2020 during the file lines. Plug in, Connect, Save again. | "Save FAILED!", then "Save did not finish". After the replug: "Done!". | 4 min | [ ] | |
+| D8 | **spare card**, B173: take the card out, damage `profile_info.txt` on it as in P16 (a), put it back, Connect. Put the backup file back afterwards. | "Cannot load profiles"; the text says the path is a copy and the file must be fixed on the SD card with a card reader. | 6 min | [ ] | |
+| D9 | F13 push to a 2020, timed: quit the app. In `C:\dp-test\2020-push\` change key 1 of a test profile, then from `src`: `Measure-Command { uv run python -m dpconfig.entrypoints.cli push C:\dp-test\2020-push --model 2020 --profile <that profile> \| Out-Default }`. Then restore with `push C:\dp-test\2020-backup --model 2020 --yes` and `dp_ctl.py --model 2020 goto <profile from S3>`. | "Done!", the pad on that profile. Note the seconds. | 6 min | [ ] | ____ s |
+
+## Block E: both pads at once (about 10 min) **2020**
+
+Needs the 2020 inside the firmware window for M3. Plug in both.
+
+| # | Step | Expected | Time | Done | Result |
+|---|---|---|---|---|---|
+| E1 | T3 (S9 devices): `uv run python tools/hw/info_probe.py`. | One row per HID path, `PASS` at 20 of 20, with each pad's firmware. Paste the whole output. | 2 min | [ ] | |
+| E2 | 4.9 M1, M2: press Connect, look, press Escape. | "Select a duckyPad", "Multiple duckyPads detected!", one row per pad (Model, Serial, Firmware), none selected; Select does nothing until one is. Escape stops Connect; nothing loads. | 2 min | [ ] | |
+| E3 | 4.9 M3: Connect, pick the 2020 with the arrow keys and Enter. | The 2020 loads; the Pro is not touched. | 3 min | [ ] | |
+| E4 | 4.9 M4: Connect, double-click the Pro. | The Pro loads and replaces the 2020; the firmware label is the Pro's. | 2 min | [ ] | |
+| E5 | Put both pads back: `dp_ctl.py --model pro goto <S3>`, `dp_ctl.py --model 2020 goto <S3>`. Optional: compare each card with its backup; only the test profiles differ. | Both pads as at the start. | 3 min | [ ] | |
+
+## Not doable on this Windows PC
+
+These stay open after the session. They need a Mac or a Linux desktop (the Linux ones wait for D15).
+
+| Check | Needs | Source |
+|---|---|---|
+| B174: Pro Save ends "Done!" after the flush and unmount | macOS, and Linux | tech-debt §2 |
+| B175: a plain Pro Save ends "Done!" | macOS, and Linux | tech-debt §2 |
+| B154: 2020 Save after a replug | macOS, and Linux; a 2020 in the firmware window | tech-debt §2 |
+| 4.7: More menu (import, export, backups folder, Fetch Latest, links) | macOS, and Linux; the root notice in a real Linux root session | 04-new-ui-slices 4.7 |
+| 4.10: window state and zoom | macOS, and Linux | 04-new-ui-slices 4.10 |
+| 4.9 checklist on macOS and Linux, and the scan-failed texts (C4, DV-2) | Linux without the udev rule shows C4 | device-checklist-4.9, phase 5 |
+| 5.2: udev rule, info query as a normal user on Wayland and X11, unmount of a USB stick | Linux (D15) | 05-non-root-and-platforms 5.2 |
+| 6.1: install the `.dmg` and the `.deb` or `.rpm` from S1 on a clean machine; the one-core lock with a killed shell during a device Save | macOS, and Linux | 06-release 6.1 |
+| D7 (firmware too new), C22 (unknown model) | A pad with firmware above 3.10.0 or a new model byte | device-checklist-4.9 |
+
+## Report back
+
+Paste into the thread: the Result column of every ticked step, the exact text of anything that differed from Expected, the A1 `summary.md`, the E1 output, and the C3, C4 and D9 times. An agent then updates the docs. Each result closes these rows:
+
+| Steps | When they pass, close or update |
+|---|---|
+| P1 to P12, P14, D2 to D4, D7, E2 to E4 | [device-checklist-4.9.md](f2-new-ui/device-checklist-4.9.md) Windows rows; mark slice 4.9 "device-tested" in [04-new-ui-slices.md](f2-new-ui/04-new-ui-slices.md); remove the "F2 4.9" line in [tech-debt.md](tech-debt.md) §2 once the 2020 part has run too; the "device test owed" notes of rows C1 to C21, B15, B16, B19, D1, D6, D8, A6 in [feature-checklist.md](f2-new-ui/feature-checklist.md) |
+| P5 (Windows) | tech-debt §2 "B19, B76" line |
+| P13 | tech-debt §2 "B175" line: its Windows half (the macOS and Linux half stays) |
+| D2 to D6 | tech-debt §2 "B158" line; the Windows part of the "B154" line |
+| P12, P16, D8 | tech-debt §2 "B170 to B173" line (B170 also by D7 for the 2020) |
+| C2 to C5, D9 | tech-debt §2 "F13" line; [hid-dev-loop.md](hid-dev-loop.md) §3.2 heading ("owes a run on a real pad") |
+| C3, C4 times | [hid-dev-loop.md](hid-dev-loop.md) §4 "Measure the `push` round trip on the Pro first"; the F14 row of [roadmap.md](roadmap.md) |
+| P5, P7, P14, D3 | [hid-dev-loop.md](hid-dev-loop.md) §3.1 "Still owed" bullet |
+| P15 | [06-release-and-tk-retirement.md](f2-new-ui/06-release-and-tk-retirement.md) 6.1 "Owed" bullet: the device half on Windows |
+| W2 | 6.1 "Done when": the Windows clean-machine install (of the dry-run package; the release itself is still owed) |
+| W1 to W6 | [01-spike-windows.md](f2-new-ui/01-spike-windows.md) todo tests T1, T2, T4, T5, T6; [04-new-ui-slices.md](f2-new-ui/04-new-ui-slices.md) 4.10 "Owed" (monitor unplugged or at another scale) |
+| E1 | 01-spike-windows todo test T3 |
+| P10 | 04-new-ui-slices 4.10 undo, on a device |
+| A1 | [mcp-evals.md](mcp-evals.md) §3 (a new results section) and §5.2 "The model run of all seven is pending"; P11 to P13 in §5.3 get their before numbers |
+| D1 | device-checklist-4.9 "Not testable on these pads": D6 is testable with an old 2020 |

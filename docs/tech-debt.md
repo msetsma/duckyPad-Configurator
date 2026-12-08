@@ -18,7 +18,7 @@ This file lists only live work: open bugs, a checklist of device tests owed, and
 
 ## 2. Device tests owed
 
-These bugs are fixed in code and covered by tests with fakes, but no one has run the fix on a real device. Their full rows are in [archive/tech-debt-fixed.md](archive/tech-debt-fixed.md#fixed-in-code-device-test-owed-moved-2026-12-03). Remove a line once the test passes.
+These bugs are fixed in code and covered by tests with fakes, but no one has run the fix on a real device. Their full rows are in [archive/tech-debt-fixed.md](archive/tech-debt-fixed.md#fixed-in-code-device-test-owed-moved-2026-12-03). Remove a line once the test passes. [device-test-session.md](device-test-session.md) runs all of them, and the other owed device and local checks, in one sitting.
 
 | ID | Fix | Device test owed |
 |---|---|---|

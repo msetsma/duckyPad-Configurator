@@ -15,6 +15,7 @@ This folder documents how the duckyPad Configurator works (app version string `4
 | [user-flows.md](user-flows.md) | Launch, Connect, load, edit (incl. script-editor gotchas, §4.1), live syntax check, Save (compile + backup + diff sync), backups, import/export, with sequence diagrams |
 | [build-and-release.md](build-and-release.md) | Running from source with uv and Python 3.13, dependencies, PyInstaller builds, versioning, update checks, repo scripts, git history |
 | [mcp-server.md](mcp-server.md) | Feature F4: the MCP server (`dpconfig.entrypoints.mcp_server`) an agent uses to compile duckyScript and read and write profile trees in local folders, never a device; how to run and register it, its tools and write rules |
+| [device-test-session.md](device-test-session.md) | One ordered session of every check still owed a real duckyPad or the owner's machine: setup, steps, expected results, what each result closes |
 | [hid-dev-loop.md](hid-dev-loop.md) | Features F13 and F14: what the firmware can do over HID, the `dp_ctl` tool and its rules for agents, Save's profile switch, the planned `push` command and the firmware-fork plan for loading profiles without a reboot |
 | [roadmap.md](roadmap.md) | Features (F1...) in priority order, the dependency graph of work that can run side by side, next free feature ID |
 | [tech-debt.md](tech-debt.md) | Open bugs, bugs fixed in code that still owe a device test, open structural remainders, next free bug ID |
