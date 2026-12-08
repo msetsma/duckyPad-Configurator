@@ -1,4 +1,4 @@
-The new duckyPad Configurator (5.0.0). It replaces the Tk app (4.1.x), which gets no more releases. This is a test release: Save copies the duckyPad's files to a backup folder before every write, but keep your own copy of the SD card's profiles too.
+The new duckyPad Configurator, release @TAG@. It replaces the Tk app (4.1.x), which gets no more releases. This is a test release: Save copies the duckyPad's files to a backup folder before every write, but keep your own copy of the SD card's profiles too.
 
 Download the file for your system below. To check a download, compare its SHA-256 with `SHA256SUMS.txt`.
 

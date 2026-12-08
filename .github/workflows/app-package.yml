@@ -24,9 +24,12 @@ jobs:
             bundles: nsis
           - os: macos-latest
             bundles: app,dmg
+          # The oldest Ubuntu runner, not ubuntu-latest: the shell and the frozen core need the glibc they
+          # were built with or a newer one, and the release notes promise Ubuntu 22.04 and Debian 12.
           - os: ubuntu-latest
+            runner: ubuntu-22.04
             bundles: deb,rpm
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.runner || matrix.os }}
     env:
       FROZEN: app/src-tauri/target/frozen
       PACKAGES: packages
@@ -95,7 +98,20 @@ jobs:
             Windows) take "duckypad-configurator_${version}_windows_x64-setup.exe" "$bundle"/nsis/*-setup.exe ;;
             macOS) take "duckypad-configurator_${version}_macos_arm64.dmg" "$bundle"/dmg/*.dmg ;;
             Linux)
-              take "duckypad-configurator_${version}_linux_amd64.deb" "$bundle"/deb/*.deb
+              # dpkg reads "-alpha.1" as a Debian revision, so 5.0.0 would sort below its own pre-releases
+              # and apt would refuse the final release as a downgrade. "~" sorts before the release.
+              deb_version=${version/-/\~}
+              take built.deb "$bundle"/deb/*.deb
+              unpacked=$(mktemp -d)
+              dpkg-deb -R "$PACKAGES/built.deb" "$unpacked"
+              rm "$PACKAGES/built.deb"
+              sed -i "s/^Version: .*/Version: $deb_version/" "$unpacked/DEBIAN/control"
+              deb="$PACKAGES/duckypad-configurator_${version}_linux_amd64.deb"
+              dpkg-deb --root-owner-group -b "$unpacked" "$deb"
+              [ "$(dpkg-deb -f "$deb" Version)" = "$deb_version" ] || { echo "the .deb version is not $deb_version"; exit 1; }
+              if [ "$deb_version" != "$version" ]; then
+                dpkg --compare-versions "$deb_version" lt "${version%%-*}" || { echo "$deb_version does not sort below ${version%%-*}"; exit 1; }
+              fi
               take "duckypad-configurator_${version}_linux_x86_64.rpm" "$bundle"/rpm/*.rpm
               ;;
           esac

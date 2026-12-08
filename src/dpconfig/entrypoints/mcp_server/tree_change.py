@@ -20,6 +20,8 @@ Every change to the disk goes through ``_new_file``, ``_rename``, ``_delete``, `
 
 import logging
 import os
+import shutil
+import stat
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -148,6 +150,7 @@ def _put(step: _Step) -> _Done:
     try:
         if target.is_file():
             kept = _new_file(target, target.read_bytes())
+            shutil.copymode(target, kept)  # an undo gives the file back with the mode it had
         _rename(new, target)
     except BaseException:
         _discard(new, *([] if kept is None else [kept]))
@@ -227,9 +230,18 @@ def _discard(*hidden: Path) -> None:
 
 def _discard_one(path: Path) -> None:
     try:
-        _delete(path)
+        _delete_hidden(path)
     except OSError as e:
         logger.warning('could not delete the hidden file %s: %s', path, e)
+
+
+def _delete_hidden(path: Path) -> None:
+    """Delete a hidden file, a read-only one too (Windows refuses to delete one until it is writable)."""
+    try:
+        _delete(path)
+    except PermissionError:
+        path.chmod(stat.S_IREAD | stat.S_IWRITE)
+        _delete(path)
 
 
 # --- the disk changes; the tests fail each call in turn ---

@@ -82,7 +82,7 @@ def main(argv: Sequence[str]) -> int:
     parser.add_argument('core', nargs='+', help='the core executable and its arguments')
     args = parser.parse_args(argv)
     program = Path(args.core[0])
-    command = [str(program.resolve()) if program.is_file() else args.core[0], *args.core[1:]]
+    command = [str(program.absolute()) if program.is_file() else args.core[0], *args.core[1:]]
     try:
         check(command, frozen=args.frozen)
     except (HandshakeError, OSError, subprocess.TimeoutExpired) as error:

@@ -10,6 +10,8 @@ the call found is still in the tree, so the load reads it without loss.
 import errno
 import os
 import re
+import stat
+import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -268,6 +270,30 @@ def test_clear_key_whose_undo_fails_names_what_it_left(tmp_path: Path, monkeypat
     assert {s.path for s in report.skipped if s.reason is SkipReason.KEY_NOT_LOADED} == {
         f'profile_Work/key1{part}' for part in ('.txt', '.dsb', '-release.txt', '-release.dsb')
     }
+
+
+def test_clear_key_of_a_read_only_key_file_leaves_no_hidden_file(tmp_path: Path) -> None:
+    """Windows refuses to delete a read-only file: the moved-aside key file must still go."""
+    ws = _workspace(tmp_path / 'w')
+    _work(ws)
+    folder = _profile_folder(ws)
+    (folder / 'key1.txt').chmod(stat.S_IREAD)
+    tree_tools.clear_key(ws, 'Work', 1, PRO)
+    assert _hidden(snapshot(folder)) == {}
+    assert 'key1.txt' not in snapshot(folder)
+
+
+@pytest.mark.skipif(sys.platform == 'win32', reason='Windows has no owner-only file mode')
+def test_an_undone_write_gives_the_file_back_with_its_mode(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    ws = _workspace(tmp_path / 'w')
+    _work(ws)
+    key_file = _profile_folder(ws) / 'key1.txt'
+    key_file.chmod(0o600)
+    with monkeypatch.context() as m:
+        _inject(m, _nth('_rename', 'config.txt', 1))
+        with pytest.raises(OSError, match=INJECTED):
+            SCENARIOS['write_key_change'].call(ws)
+    assert stat.S_IMODE(key_file.stat().st_mode) == 0o600
 
 
 def test_write_key_whose_undo_fails_names_what_it_left(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

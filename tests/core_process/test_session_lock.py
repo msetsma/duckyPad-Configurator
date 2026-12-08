@@ -214,6 +214,17 @@ def test_a_lock_file_that_cannot_be_opened_runs_unlocked_and_warns(
     assert 'without the one-core lock' in caplog.text
 
 
+def test_a_lock_file_refused_with_permission_denied_is_not_another_core(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A folder in the lock file's place: Windows refuses the open with EACCES, which the lock call uses for busy."""
+    path = tmp_path / session_lock.LOCK_NAME
+    path.mkdir()
+    with caplog.at_level(logging.WARNING, logger=session_lock.__name__):
+        assert SessionLock(path).try_acquire()
+    assert 'without the one-core lock' in caplog.text
+
+
 def test_a_failed_unlock_still_closes_the_file(lock_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     def unlock(fd: int) -> None:
         del fd

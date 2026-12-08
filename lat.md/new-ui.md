@@ -115,7 +115,7 @@ A manual run of [[.github/workflows/app.yml]] builds an unsigned NSIS installer 
 
 ## Release packages
 
-A `v5.*` tag builds the new app's packages on each OS and drafts a GitHub release; the owner publishes it. Tk and the new app share the `v<version>` tags, told apart by version (D11).
+The `v5.*` tag that equals the version in `app/package.json` builds the new app's packages on each OS and drafts a GitHub release; the owner publishes it. Tk and the new app share the `v<version>` tags, told apart by version (D11).
 
 [[tools/release/release_tag.py#classify]] picks the app whose version equals the tag: `THIS_VERSION_NUMBER` for Tk, `version` in `app/package.json` for the new app, the one version source its copies must match. [[tools/release/release_tag.py#UNRELEASED_APP_VERSION]] is never released, and once the app version leaves it, Tk tags are refused (D12).
 

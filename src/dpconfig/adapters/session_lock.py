@@ -99,10 +99,11 @@ class SessionLock:
         """Take the lock without waiting. True when this process holds it (or runs without it); False while another holds it."""
         if self._held or self._unlocked:
             return True
+        fd = self._open()
+        if fd is None:
+            return True
         try:
-            if self._fd is None:
-                self._fd = os.open(self._path, os.O_RDWR | os.O_CREAT, 0o644)
-            self._calls.lock(self._fd)
+            self._calls.lock(fd)
         except OSError as e:
             if e.errno in _BUSY:
                 return False
@@ -110,6 +111,19 @@ class SessionLock:
             return True
         self._held = True
         return True
+
+    def _open(self) -> int | None:
+        """The open lock file, or None when it cannot be opened: then the core runs without the lock.
+
+        An open that fails is never "another core holds the lock", whatever its errno (``EACCES`` for a read-only
+        file is also in ``_BUSY``): only the lock call says that.
+        """
+        if self._fd is None:
+            try:
+                self._fd = os.open(self._path, os.O_RDWR | os.O_CREAT, 0o644)
+            except OSError as e:
+                self._run_unlocked(e)
+        return self._fd
 
     def _run_unlocked(self, error: OSError) -> None:
         _logger.warning('running without the one-core lock (%s): %s', self._path, error)
