@@ -102,7 +102,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | G15 | Reset of the grid and the selection before each load | `key_grid_flow.reset_ui` | 4.2 done | both |
 | G16 | (new) Arrow keys move the focus through the key grid by screen position, with a visible focus; Enter or Space selects (D10). Each block (switches, encoders, the shown module) is one Tab stop | `keyGrid.arrowTarget`, `ProfileGrid` | 4.4 done | both |
 | G17 | (new) Enter opens the selected key (D10) | `ProfileGrid` (`select_key`) | 4.4 done; opens the key settings (4.5) and the scripts (4.6) | both |
-| G18 | (new) Move or swap keys without a mouse (D10): M carries the focused key, Enter, Space or a click drops it on another shown slot (`move_key`), Esc cancels; the carry works between the pad, the encoders and the shown module and ends when its slot leaves the screen (B82). Ctrl+Z or "Undo swap" swaps the last swap back (KY-17) | `ProfileGrid`; same rule as G8 | 4.4 done | both |
+| G18 | (new) Move or swap keys without a mouse (D10): M carries the focused key, Enter, Space or a click drops it on another shown slot (`move_key`), Esc cancels; the carry works between the pad, the encoders and the shown module and ends when its slot leaves the screen (B82). Ctrl+Z or "Undo swap" swaps the last swap back (KY-17) | `ProfileGrid`; same rule as G8; the undo is the core's (`core_process.key_undo`, K10) | 4.4 done | both |
 | G19 | Drag feedback: the dragged key gets a thick border; the slot under the pointer shows "move here" ("move" on an encoder or expansion slot); off any slot the grid is redrawn. After the drop the key's new slot is selected; a drop off any slot selects the source again | `key_grid_flow.start_drag` (`DRAGGED_BORDER`), `key_grid_flow.release_drag`, `ui_key_grid.TkKeyGridView.mark_target` | 4.4 done | both |
 | G20 | Expansion pages wrap: "+" after Module 4 shows Module 1, "-" before Module 1 shows Module 4. A page change hides the script panel and clears the key name, options and selection | `key_grid_flow.next_page`, `key_grid_flow.previous_page`, `key_grid_flow.show_page` | 4.4 done | Pro |
 
@@ -119,7 +119,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | K7 | "Press Any Key to Abort" checkbox (`ab` line, `$_ALLOW_ABORT` at compile) | `key_config_flow.set_allow_abort`, `compile_service.make_final_script` | 4.5 implemented | both |
 | K8 | "Disable Auto-Repeat" checkbox (`dr` line, `$_DONT_REPEAT` at compile) | `key_config_flow.set_dont_repeat`, `compile_service.make_final_script` | 4.5 implemented | both |
 | K9 | The last picked colour is shared by every colour picker and checkbox | `app_state.AppState.last_rgb` | 4.5 implemented | both |
-| K10 | (new) Undo (Ctrl+Z) of Remove key, as for the last key swap (edge cases decision 8, KY-7, KY-17). Tk has no undo | none yet | 4.10, todo | both |
+| K10 | (new) Undo (Ctrl+Z, or "Undo remove" in the grid hint) of Remove key, as for the last key swap (edge cases decision 8, KY-7, KY-17): one step for the last swap or remove; the key comes back with its scripts and is selected. Ctrl+Z works anywhere in the profile panel but a text box. Tk has no undo | `core_process.key_undo`, `editor.Editor._undo_key_edit` (`undo_key_edit`, `State.key_undo`), `app/src/keyUndo.ts` | 4.10 done | both |
 
 ## 5. Script editor
 
@@ -161,31 +161,31 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 
 | # | Feature | Where the rule lives | Slice | Applies to |
 |---|---|---|---|---|
-| B1 | Save button, off until a tree loads | `save_flow.save_click` | 4.8 | both |
-| B2 | Save waits for a running stdlib download; status "Fetching standard library..." | `startup_checks.finish_stdlib_fetch` | 4.8 | both |
-| B3 | Refuse linked profile folders and linked files (B108, B110), or a link check that fails; status "Save cancelled", nothing written | `save_flow.has_linked_profiles`, `save_flow.linked_profiles_text`, `save_flow.LINK_CHECK_FAILED_TEXT` | 4.8 | both |
-| B4 | Refuse more profiles than the target loads (63 or 31) | `save_flow.has_too_many_profiles`, `save_flow.too_many_profiles_text` | 4.8 | both |
-| B5 | Refuse a profile name over 15 bytes (B105) | `save_flow.has_long_names`, `save_flow.long_names_text` | 4.8 | both |
-| B6 | Refuse a profile name that ends in a dot or a space (B120) | `save_flow.has_untrimmed_names`, `save_flow.untrimmed_names_text` | 4.8 | both |
-| B7 | Ask before dropping keys a 2020 has no slot for (see D10) | `save_flow.confirm_dropped_keys` | 4.8 | 2020 |
-| B8 | Compile every key, press and release; status "Compiling...". An error dialog names profile, key, line, text and message; "Save FAILED!" | `compile_service.compile_all_scripts`, `compile_service.compile_save_listing` | 4.8 | both |
-| B9 | Size check: "Script size too large!" at `MAX_BIN_SIZE` or more, or over 57343 bytes on a 2020 (B38, B121) | `compile_service._is_too_large`, `compile_service.MAX_DSB_SIZE_DP20` | 4.8 | both |
-| B10 | Write a timestamped backup tree `duckyPad[_Pro]_backup_<time>` to app data; status "Saving..." and one line per file. "Save Failed: ..." then "Backup save failed" on an error or a name clash (B12) | `save_flow.save_everything`, `save_flow.make_backup_dir_name`, `profile_store.write_profile_tree` | 4.8 | both |
-| B11 | Target gone: a Pro drive is mounted again; a gone folder or mirror cancels Save with its own text (B18) | `save_flow._ready_target` (`DRIVE_TIMEOUT_TEXT`, `TARGET_GONE_TEXT`, `MIRROR_GONE_TEXT`) | 4.8 | both |
-| B12 | Plan the sync: the target becomes equal to the backup, except paths the load skipped, which are never deleted (B4) | `file_sync.plan_sync`, `sync_scan.get_file_sync_ops`, `sync_plan.plan_sync_ops` | 4.8 | both |
-| B13 | Copy the target's current tree to `<backup>_device_before_save` before any write; status "Backing up current profiles..." | `save_flow.back_up_device`, `device_backup.back_up_device_tree`, `device_backup.free_device_backup_path` | 4.8 | both |
-| B14 | Apply the sync in a local folder (copy and delete in place); status "Saving: <path>" per step | `file_sync.apply_sync`, `sync_exec` | 4.8 | local folder |
+| B1 | Save button, off until a tree loads | `save_flow.save_click` | 4.8 done | both |
+| B2 | Save waits for a running stdlib download; status "Fetching standard library..." | `startup_checks.finish_stdlib_fetch` | 4.8 done | both |
+| B3 | Refuse linked profile folders and linked files (B108, B110), or a link check that fails; status "Save cancelled", nothing written | `save_flow.has_linked_profiles`, `save_flow.linked_profiles_text`, `save_flow.LINK_CHECK_FAILED_TEXT` | 4.8 done | both |
+| B4 | Refuse more profiles than the target loads (63 or 31) | `save_flow.has_too_many_profiles`, `save_flow.too_many_profiles_text` | 4.8 done | both |
+| B5 | Refuse a profile name over 15 bytes (B105) | `save_flow.has_long_names`, `save_flow.long_names_text` | 4.8 done | both |
+| B6 | Refuse a profile name that ends in a dot or a space (B120) | `save_flow.has_untrimmed_names`, `save_flow.untrimmed_names_text` | 4.8 done | both |
+| B7 | Ask before dropping keys a 2020 has no slot for (see D10) | `save_flow.confirm_dropped_keys` | 4.8 done | 2020 |
+| B8 | Compile every key, press and release; status "Compiling...". An error dialog names profile, key, line, text and message; "Save FAILED!" | `compile_service.compile_all_scripts`, `compile_service.compile_save_listing` | 4.8 done | both |
+| B9 | Size check: "Script size too large!" at `MAX_BIN_SIZE` or more, or over 57343 bytes on a 2020 (B38, B121) | `compile_service._is_too_large`, `compile_service.MAX_DSB_SIZE_DP20` | 4.8 done | both |
+| B10 | Write a timestamped backup tree `duckyPad[_Pro]_backup_<time>` to app data; status "Saving..." and one line per file. "Save Failed: ..." then "Backup save failed" on an error or a name clash (B12) | `save_flow.save_everything`, `save_flow.make_backup_dir_name`, `profile_store.write_profile_tree` | 4.8 done | both |
+| B11 | Target gone: a Pro drive is mounted again; a gone folder or mirror cancels Save with its own text (B18) | `save_flow._ready_target` (`DRIVE_TIMEOUT_TEXT`, `TARGET_GONE_TEXT`, `MIRROR_GONE_TEXT`) | 4.8 done | both |
+| B12 | Plan the sync: the target becomes equal to the backup, except paths the load skipped, which are never deleted (B4) | `file_sync.plan_sync`, `sync_scan.get_file_sync_ops`, `sync_plan.plan_sync_ops` | 4.8 done | both |
+| B13 | Copy the target's current tree to `<backup>_device_before_save` before any write; status "Backing up current profiles..." | `save_flow.back_up_device`, `device_backup.back_up_device_tree`, `device_backup.free_device_backup_path` | 4.8 done | both |
+| B14 | Apply the sync in a local folder (copy and delete in place); status "Saving: <path>" per step | `file_sync.apply_sync`, `sync_exec` | 4.8 done | local folder |
 | B15 | Pro: copy to the drive, then "Ejecting...", flush and eject, then reboot the device | `file_sync.apply_sync`, `save_flow._reboot_device`, `hid_op.eject_drive` | 4.9 | Pro device |
 | B16 | 2020: HID file commands, reboot, then rebuild the mirror from the backup | `sync_exec.apply_ops_hid`, `save_flow._reboot_device`, `file_sync.refresh_hid_mirror` | 4.9 | 2020 device |
-| B17 | "Done!" in the status line after a full Save | `save_flow._sync_to_target` | 4.8 | both |
-| B18 | Save failure dialogs name the cause, say the edits are kept, and say what to do (B152) | `save_errors.save_failed_text`, `save_flow.save_click` | 4.8 | both |
+| B17 | "Done!" in the status line after a full Save | `save_flow._sync_to_target` | 4.8 done: under the target until the next edit (`app/src/status.ts`) | both |
+| B18 | Save failure dialogs name the cause, say the edits are kept, and say what to do (B152) | `save_errors.save_failed_text`, `save_flow.save_click` | 4.8 done | both |
 | B19 | Eject timeout or unconfirmed eject: status "Saved, but not ejected", warning "Do not unplug yet", no reboot (B76, B174) | `save_flow.save_click` (`EJECT_TIMEOUT_STATUS`, `EJECT_TIMEOUT_TITLE`), `hid_op.eject_drive` | 4.9 | Pro device |
-| B20 | Protected files a stopped Save wrote over are not protected on the next Save of the same load (B148) | `load_notice.SkippedOnLoad.sync_started`, `load_notice.SkippedOnLoad.written_over` | 4.8 | both |
+| B20 | Protected files a stopped Save wrote over are not protected on the next Save of the same load (B148) | `load_notice.SkippedOnLoad.sync_started`, `load_notice.SkippedOnLoad.written_over` | 4.8 done | both |
 | B21 | "Backups" button: info "All your backups are here! Copy back to SD card to restore", then opens the backup folder | `tk_gui.backup_button_click`, `backup_folder.open_backup_folder` | 4.7 done | both |
-| B22 | Restore: open a backup folder as a local folder (Save then writes into that folder) | `connect_flow.select_root_folder` | 4.8 | local folder |
-| B23 | After a finished Save, delete old backups: keep the newest `DUCKYPAD_BACKUP_KEEP` (default 20) by name and by folder time, the newest 5 of each pad type and the backups in use (the new one, an opened backup), each with its device copies; a failure is only logged (F10). (new) A UI control for the kept count | `save_flow.prune_backups`, `backup_retention.plan_prune`, `backup_retention.prune_backups`, `app_config.parse_backup_keep` | 4.8 | both |
-| B24 | (new) Ctrl+S or Cmd+S runs Save (D10) | none yet | 4.10 | both |
-| B25 | Any other error during the sync (not a device, mirror or delete error) shows an info box titled "save_click" with the save-failed text; the status line is not changed | `save_flow.save_click`, `save_errors.save_failed_text` | 4.8 | both |
+| B22 | Restore: open a backup folder as a local folder (Save then writes into that folder) | `connect_flow.select_root_folder` | 4.8 done | local folder |
+| B23 | After a finished Save, delete old backups: keep the newest `DUCKYPAD_BACKUP_KEEP` (default 20) by name and by folder time, the newest 5 of each pad type and the backups in use (the new one, an opened backup), each with its device copies; a failure is only logged (F10). (new) A UI control for the kept count | `save_flow.prune_backups`, `backup_retention.plan_prune`, `backup_retention.prune_backups`, `app_config.parse_backup_keep` | 4.8 part: the prune runs after a finished Save; the UI control for the kept count is open | both |
+| B24 | (new) Ctrl+S or Cmd+S runs Save (D10) | `app/src/SaveButton.tsx` | 4.8 done: not while a dialog of the page is open | both |
+| B25 | Any other error during the sync (not a device, mirror or delete error) shows an info box titled "save_click" with the save-failed text; the status line is not changed | `save_flow.save_click`, `save_errors.save_failed_text` | 4.8 done: after the sync started the status line says "Save did not finish" (`State.target_unknown`) in place of the old line | both |
 
 ## 8. Import and export
 
@@ -210,7 +210,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | A2 | Light or dark theme, detected once at start (B41) | `ui_theme.Theme.detect`, `tk_gui.is_window_dark` | 4.1 done (follows the OS theme while running, with A3) | both |
 | A3 | (new) Theme choice: system, light, dark | `app/src/theme.ts` (`useTheme`) | 4.1 done | both |
 | A4 | UI scale from `DUCKYPAD_UI_SCALE`; fonts follow it (B52) | `app_config.AppConfig.from_env`, `ui_theme.scale_font_size` | 4.10 | both |
-| A5 | Fixed window size today; (new) window size memory | `ui_app.build_app` | 4.10 | both |
+| A5 | Fixed window size today; (new) window size memory: size, position and maximised state, back on the same monitor and clamped to it, else centred (WN-4) | `ui_app.build_app`; new UI `app/src-tauri/src/window_state.rs` | 4.10 done on Windows (macOS and Linux: phase 5; a monitor unplug not tested) | both |
 | A6 | Status line: "<---- Press to connect" at start, then load, progress and result texts | `ui_app.NOT_CONNECTED_STATUS`, `ui_ports.StatusLine`, `tk_gui.show_device_progress` | 4.1 part (start, connection and operation texts; load and progress texts need phase 3 PR 3) | both |
 | A7 | One operation at a time: during Connect, Save, Import or Export all input is locked and the window repaints (B11) | `operation.run_exclusive`, `ui_input_lock.input_locked`, `offload` | 4.1 done (overlay and inert frame from `state.operation`; the gate is the core's) | both |
 | A8 | Editing controls are off until a tree loads; Connect, Backups and the links are always on. Open folder, Backups and the links (the More menu) are enabled once the core is ready; Import and Export follow `editable`. Connect comes with 4.9. | `ui_key_grid.TkSession.enable_controls`, `ui_key_grid.TkSession.disable_controls`, `ui_key_grid.TkSession.disable_transfer`, `key_grid_flow.reset_ui`, `tk_gui.enable_buttons` | 4.2 part | both |
@@ -239,11 +239,11 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | D7 | Firmware too new: "... See how to update this app?" OK opens the release page; Connect stops. An unknown model stops silently | `fw_gate.is_dp_fw_valid` | 4.9 | Pro device, 2020 device |
 | D8 | Firmware update label: "Firmware: Unknown" before Connect, then "Up to date" or "Update available! Click me!" (opens the model's update page) | `fw_gate.print_fw_update_label`, `fw_gate.fw_update_click`, `update_label.fw_update_label` | 4.9 | Pro device, 2020 device |
 | D9 | App update label: "Checking...", then "Up to date", "Update available! Click me!" (orange, opens the latest release) or "Unknown" | `startup_checks.start_app_update_check`, `update_label.app_update_label`, `web_links.app_update_click` | 4.7 done | both |
-| D10 | "Keys a duckyPad 2020 does not have" (Yes/No, No default): keys in slots a 2020 lacks. No stops Save before the backup (B69) | `save_flow.confirm_dropped_keys`, `dropped_keys` | 4.8 | 2020 |
-| D11 | "Some files were not loaded": once per load, after the backup and before the target is touched; lists cut at 12 (B4) | `save_flow.show_skipped_notice_once`, `load_notice.skipped_notice_text` | 4.8 | both |
-| D12 | "Delete profiles?" (warning, No default) when the sync would remove profile folders; names the target; No cancels Save (B4) | `save_flow.confirm_profile_deletes`, `profile_delete_confirm.profile_changes` | 4.8 | both |
-| D13 | "Delete old key files?" (warning, No default) for kept key files of a reassigned key or an abandoned profile. Yes deletes them; No keeps them and is remembered until the next load (B4) | `save_flow.ask_stale_key_files`, `stale_key_files.find_stale`, `load_notice.SkippedOnLoad.keep` | 4.8 | both |
-| D14 | "Could not back up the duckyPad (folder) before saving": Save stops before any write | `save_flow.back_up_device`, `device_backup.backup_failed_text` | 4.8 | both |
+| D10 | "Keys a duckyPad 2020 does not have" (Yes/No, No default): keys in slots a 2020 lacks. No stops Save before the backup (B69) | `save_flow.confirm_dropped_keys`, `dropped_keys` | 4.8 done | 2020 |
+| D11 | "Some files were not loaded": once per load, after the backup and before the target is touched; lists cut at 12 (B4) | `save_flow.show_skipped_notice_once`, `load_notice.skipped_notice_text` | 4.8 done | both |
+| D12 | "Delete profiles?" (warning, No default) when the sync would remove profile folders; names the target; No cancels Save (B4) | `save_flow.confirm_profile_deletes`, `profile_delete_confirm.profile_changes` | 4.8 done | both |
+| D13 | "Delete old key files?" (warning, No default) for kept key files of a reassigned key or an abandoned profile. Yes deletes them; No keeps them and is remembered until the next load (B4) | `save_flow.ask_stale_key_files`, `stale_key_files.find_stale`, `load_notice.SkippedOnLoad.keep` | 4.8 done | both |
+| D14 | "Could not back up the duckyPad (folder) before saving": Save stops before any write | `save_flow.back_up_device`, `device_backup.backup_failed_text` | 4.8 done | both |
 | D15 | Remove profile confirm (see P8) | `profile_list_flow.remove_selected` | 4.3 | both |
 | D16 | One-time notices: encoder half-step (P14), On Release (S4) | `profile_list_flow.set_halfstep`, `script_editor_flow.show_release_script` | 4.3, 4.6 done | both |
 | D17 | (new) A question open when the window closes or crashes is answered No (rule 4) | `close_flow` (core side in phase 3) | 4.10 | both |

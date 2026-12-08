@@ -1,0 +1,137 @@
+// The fake core's Save (slice 4.8): the refusals, questions and status lines of `save_flow.save_click`
+// in their order, over the fake's profile list. No file is written. `FakeSaveSetup` holds what a real
+// load and target would add: skipped paths, old key files, a sync that fails part way.
+import type { Question, State } from '../generated/core-protocol';
+
+type Ask = (question: Omit<Question, 'type' | 'id' | 'choices'>) => Promise<unknown>;
+
+/** What the fake target holds besides the model; tests set it, and so can a browser (`window.__fakeCore.saveSetup`). */
+export interface FakeSaveSetup {
+  /** Paths the load skipped: the "Some files were not loaded" notice, once per load (D11). */
+  skipped: readonly string[];
+  /** Old key files of a reassigned key: "Delete old key files?" (D13); any answer settles them for this load. */
+  staleKeyFiles: readonly string[];
+  /** The sync fails part way, as a full disk would (B25 after the sync started): the target state is unknown. */
+  failSync: boolean;
+}
+
+export interface SaveHost {
+  state(): State;
+  /** The profile names the model holds, and those the target holds (as loaded or last saved). */
+  names(): readonly string[];
+  targetNames(): readonly string[];
+  setup(): FakeSaveSetup;
+  /** Whether the skipped-items notice was shown since the load. */
+  noticeTaken(): boolean;
+  takeNotice(): void;
+  settleStale(): void;
+  /** The first script the toy check refuses, as Save's compile error text; null when every script passes. */
+  compileError(): string | null;
+  ask: Ask;
+  status(text: string): void;
+  progress(text: string): void;
+  /** The sync started: the model counts as unsaved until a Save ends well (B144). */
+  syncStarted(): void;
+  /** The target now equals the model. */
+  saved(): void;
+}
+
+export const NOTHING_LOADED_TEXT = 'Nothing to save yet: open a profile folder or connect a duckyPad first.';
+const KEPT_TEXT = 'Nothing was written. Your edits are kept.';
+const listed = (names: readonly string[], quote = false) => names.map((name) => `- ${quote ? `"${name}"` : name}`).join('\n');
+
+/** The refusal text before anything is written (B3 to B6), or null. Links are not faked. */
+function refusal(state: State, names: readonly string[]): string | null {
+  const max = state.max_profiles;
+  if (names.length > max) {
+    const over = names.length - max;
+    return `A duckyPad holds at most ${max} profiles. There are ${names.length} now, and it would not load the rest.\n\n${KEPT_TEXT}\n\n` +
+      `Remove ${over} profile${over > 1 ? 's' : ''}, then Save again. To keep a profile, Export it first.`;
+  }
+  const long = names.filter((name) => new TextEncoder().encode(name).length > 15);
+  if (long.length) return 'A duckyPad does not load a profile whose name is longer than 15 characters (an accented letter counts as 2 or more):\n' +
+    `${listed(long)}\n\n${KEPT_TEXT}\n\nRename it, then Save again.`;
+  const untrimmed = names.filter((name) => /[. ]$/.test(name));
+  if (untrimmed.length) return 'A profile name must not end in a dot or a space, because the SD card drops them from the folder name:\n' +
+    `${listed(untrimmed, true)}\n\n${KEPT_TEXT}\n\nRename it, then Save again.`;
+  return null;
+}
+
+function deleteText(removed: readonly string[], added: readonly string[], target: string): string {
+  const head = removed.length > 1 ? `these ${removed.length} profiles` : 'this profile';
+  const sections = [`Save will delete ${head} from the ${target}:\n${listed(removed)}`];
+  if (added.length) sections.push(`and add:\n${listed(added)}`);
+  sections.push(`Yes: save and delete them.\nNo: cancel the save. Nothing on the ${target} changes; your edits stay in the app and in the new backup.`);
+  return sections.join('\n\n');
+}
+
+/** `save_click` after the flush. */
+export async function fakeSave(host: SaveHost): Promise<void> {
+  const state = host.state();
+  if (!state.editable) {
+    await host.ask({ kind: 'showerror', title: 'Error', message: NOTHING_LOADED_TEXT });
+    return;
+  }
+  const names = host.names();
+  const refused = refusal(state, names);
+  if (refused) {
+    await host.ask({ kind: 'showerror', title: 'Error', message: refused });
+    host.status('Save cancelled');
+    return;
+  }
+  if (!(await writeBackup(host, names))) return;
+  const target = state.connection === 'local_dir' ? 'folder' : 'duckyPad';
+  if (!(await confirmPlan(host, names, target))) {
+    host.status('Save cancelled');
+    return;
+  }
+  host.status('Backing up current profiles...');
+  host.syncStarted();
+  for (const name of names) host.progress(`Saving: profile_${name}/config.txt`);
+  if (host.setup().failSync) {
+    await host.ask({ kind: 'showinfo', title: 'save_click', message: '[Errno 28] No space left on device\n\nYour edits are still in this window, ' +
+      'and the new backup holds everything this Save would write. Connect replaces your edits.\n\nPress Save again when the cause is fixed.' });
+    return;
+  }
+  host.saved();
+  host.status('Done!');
+}
+
+/** The compile and the backup tree (B8, B10); false after the error dialogs. */
+async function writeBackup(host: SaveHost, names: readonly string[]): Promise<boolean> {
+  host.status('Compiling...');
+  const error = host.compileError();
+  if (error) {
+    await host.ask({ kind: 'showerror', title: 'Error', message: error });
+    host.status('Save FAILED!');
+    await host.ask({ kind: 'showerror', title: 'Error', message: 'Backup save failed' });
+    return false;
+  }
+  host.status('Saving...');
+  for (const name of names) host.status(`Writing profile_${name}/config.txt...`);
+  return true;
+}
+
+/** The notice and the two questions between the backup and the sync (D11 to D13); false cancels the Save. */
+async function confirmPlan(host: SaveHost, names: readonly string[], target: string): Promise<boolean> {
+  const { skipped, staleKeyFiles } = host.setup();
+  if (skipped.length && !host.noticeTaken()) {
+    const message = `These items were not loaded, and Save keeps them on the ${target}:\n${listed(skipped)}\n\nThe backup holds only what was loaded.`;
+    // D17: no answer (the page is gone) cancels the Save, and the notice stays owed.
+    if ((await host.ask({ kind: 'showwarning', title: 'Some files were not loaded', message })) === undefined) return false;
+    host.takeNotice();
+  }
+  const kept = host.targetNames();
+  const removed = kept.filter((name) => !names.includes(name));
+  if (removed.length) {
+    const added = names.filter((name) => !kept.includes(name));
+    if ((await host.ask({ kind: 'askyesno_warning', title: 'Delete profiles?', message: deleteText(removed, added, target) })) !== true) return false;
+  }
+  if (staleKeyFiles.length) {
+    const message = `These old key files are still in the ${target}, and the firmware may run them:\n${listed(staleKeyFiles)}\n\n` +
+      'Yes: delete them (the device backup keeps a copy).\nNo: keep them; Save does not ask again until the next load.';
+    if ((await host.ask({ kind: 'askyesno_warning', title: 'Delete old key files?', message })) === undefined) return false;
+    host.settleStale();
+  }
+  return true;
+}

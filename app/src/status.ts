@@ -1,5 +1,5 @@
 import type { CoreView } from './core/client';
-import { PROTOCOL } from './generated/core-protocol';
+import { PROTOCOL, type State } from './generated/core-protocol';
 
 export type Tone = 'idle' | 'ok' | 'warn' | 'err';
 
@@ -7,6 +7,8 @@ export interface StatusLine {
   tone: Tone;
   title: string;
   sub: string;
+  /** How the last Save ended, in the core's words ("Done!", "Save cancelled"); empty when there is nothing to say. */
+  note: string;
 }
 
 const OPERATION_TEXT: Record<string, string> = {
@@ -22,21 +24,32 @@ const MODEL_TEXT = { pro: 'duckyPad Pro', dp20: 'duckyPad 2020', unknown: 'unkno
 
 /** The status line under the pad (feature A6) for what the core last said. */
 export function statusLine(view: CoreView): StatusLine {
-  if (view.phase === 'stopped') return { tone: 'err', title: 'The core stopped', sub: view.stopped ?? '' };
+  if (view.phase === 'stopped') return { tone: 'err', title: 'The core stopped', sub: view.stopped ?? '', note: '' };
   if (view.phase === 'refused')
     return {
       tone: 'err',
       title: 'Core version mismatch',
       sub: `The core speaks protocol ${view.hello?.protocol}, this app ${PROTOCOL}. Reinstall the app.`,
+      note: '',
     };
   const state = view.state;
-  if (view.phase === 'starting' || !state) return { tone: 'idle', title: 'Starting the core...', sub: '' };
+  if (view.phase === 'starting' || !state) return { tone: 'idle', title: 'Starting the core...', sub: '', note: '' };
   if (state.operation)
     return {
       tone: 'warn',
       title: OPERATION_TEXT[state.operation] ?? `${state.operation}...`,
       sub: view.progress || view.status || 'Input is locked until it ends.',
+      note: '',
     };
+  // A sync that started and failed (B144, DV-29, DV-31): the core's dialog said why, this line says what to do.
+  if (state.target_unknown) {
+    const where = state.connection === 'local_dir' ? 'The folder' : 'The duckyPad';
+    return { tone: 'err', title: 'Save did not finish', sub: state.root_path, note: `${where} may hold old and new files. Save again.` };
+  }
+  return { ...connectionLine(state), note: saveNote(view) };
+}
+
+function connectionLine(state: State): Omit<StatusLine, 'note'> {
   const model = MODEL_TEXT[state.device_model];
   switch (state.connection) {
     case 'local_dir':
@@ -48,4 +61,11 @@ export function statusLine(view: CoreView): StatusLine {
     default:
       return { tone: 'idle', title: 'Not connected', sub: '' };
   }
+}
+
+/** The last Save's final status line (B17 "Done!", "Save cancelled", "Save FAILED!"), until `unsaved` changes after it. */
+function saveNote({ finished, state }: CoreView): string {
+  if (finished?.operation !== 'save' || !finished.status || state?.unsaved !== finished.unsaved) return '';
+  // A line ending in "..." names a step, not an outcome: a Save stopped by B25's info box leaves one (DV-31).
+  return finished.status.endsWith('...') ? '' : finished.status;
 }

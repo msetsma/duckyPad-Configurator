@@ -24,6 +24,8 @@
 //!   With no core running, the window closes at once. macOS: the app menu's Quit (Cmd+Q) is
 //!   our own item, since the stock one terminates without asking; Quit from the Dock still does.
 //! - The core gets `--app-version <version of this app>` for its app update check.
+//! - The main window comes back with its last size, position and maximised state
+//!   (`window_state`); it starts hidden and is shown once placed.
 
 use std::fs::OpenOptions;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -45,6 +47,7 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 mod close_clock;
+mod window_state;
 use close_clock::CloseClock;
 
 const QUIT_ID: &str = "quit";
@@ -415,6 +418,9 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            if let Some(window) = app.get_webview_window("main") {
+                window_state::restore(&window.as_ref().window());
+            }
             core().log_path = app.path().app_log_dir().ok().map(|d| d.join("core.log"));
             if let Err(e) = start_core(app.handle()) {
                 eprintln!("{e}");
@@ -422,12 +428,15 @@ pub fn run() {
             }
             Ok(())
         })
-        .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
+        .on_window_event(|window, event| match event {
+            WindowEvent::CloseRequested { api, .. } => {
                 if request_close(window.app_handle()) {
                     api.prevent_close();
                 }
             }
+            WindowEvent::Moved(_) if window.label() == "main" => window_state::moved(window),
+            WindowEvent::Resized(_) if window.label() == "main" => window_state::resized(window),
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![core_send, core_status, pick_path])
         .build(tauri::generate_context!())
@@ -442,6 +451,7 @@ pub fn run() {
             RunEvent::Exit => {
                 // End of file on the core's stdin: it finishes its commands and exits (never killed).
                 core().stdin = None;
+                window_state::save(app);
             }
             _ => {}
         });

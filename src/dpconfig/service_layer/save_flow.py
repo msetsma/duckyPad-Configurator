@@ -26,6 +26,7 @@ B152: every other error that stops the sync says how to keep the edits and finis
 import shutil
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import timedelta
 from functools import partial
 from pathlib import Path
 
@@ -167,8 +168,17 @@ def save_everything(state: Session, ports: SavePorts, save_path: str, dp_obj: Du
 
 
 def make_backup_dir_name(state: Session, ports: SavePorts) -> str:
-    """The new backup's folder name: model prefix and the local time now."""
-    return ports.deps.backup_dir_name(state.device.device_type, ports.deps.now().astimezone())
+    """The new backup's folder name: model prefix and the local time now, or the next second no folder has.
+
+    B179 (fixed): a second Save within one second wrote over the first backup, so a removed profile stayed in it
+    and the sync neither asked nor deleted it.
+    """
+    now = ports.deps.now().astimezone()
+    name = ports.deps.backup_dir_name(state.device.device_type, now)
+    while (Path(ports.deps.backup_path) / name).exists():
+        now += timedelta(seconds=1)
+        name = ports.deps.backup_dir_name(state.device.device_type, now)
+    return name
 
 
 @dataclass(frozen=True)

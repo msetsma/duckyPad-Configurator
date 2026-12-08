@@ -1,12 +1,13 @@
 import { Button } from '@ui-sdk/react/button';
 import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import type { KeyView, MoveKey, ProfileView, SelectKey, SetLandscape, State, TurnPage } from './generated/core-protocol';
+import type { KeyView, MoveKey, ProfileView, SelectKey, SetLandscape, State, TurnPage, UndoKeyEdit } from './generated/core-protocol';
 import {
   arrowTarget, channelCaption, encoderCaption, encoderName, isChannel, isEncoder, switchCaption, switchColumns, switchOrder,
 } from './keyGrid';
+import { undoLabel } from './keyUndo';
 import { useKeyDrag } from './useKeyDrag';
 
-export type KeyGridCommand = SelectKey | MoveKey | TurnPage | SetLandscape;
+export type KeyGridCommand = SelectKey | MoveKey | TurnPage | SetLandscape | UndoKeyEdit;
 
 interface GridProps {
   state: State;
@@ -25,12 +26,6 @@ interface Block {
   style?: CSSProperties;
 }
 
-/** The last swap, which Undo swaps back (KY-17). */
-interface Swap {
-  source: number;
-  destination: number;
-}
-
 export function ProfileGrid({ state, profile, disabled, send }: GridProps) {
   const model = state.device_model;
   const visible = state.visible_slots;
@@ -40,28 +35,23 @@ export function ProfileGrid({ state, profile, disabled, send }: GridProps) {
   const buttons = useRef(new Map<number, HTMLButtonElement>());
   const [focusSlot, setFocusSlot] = useState<number | null>(null);
   const [carrySource, setCarry] = useState<number | null>(null);
-  const [lastSwap, setLastSwap] = useState<Swap | null>(null);
-  // Carry and undo belong to one profile: a removed or renamed profile ends them.
+  // A carry belongs to one profile: a removed or renamed profile ends it.
   const scope = `${state.selected_profile}
 ${profile.name}`;
   const [shownScope, setShownScope] = useState(scope);
   if (shownScope !== scope) {
     setShownScope(scope);
     setCarry(null);
-    setLastSwap(null);
   }
-  // A carry or an undo whose slots the grid no longer shows (another module page) ends for good (B82).
+  // A carry whose slot the grid no longer shows (another module page) ends for good (B82).
   const carry = carrySource !== null && visible.includes(carrySource) && keys.has(carrySource) ? carrySource : null;
   if (carrySource !== null && carry === null) setCarry(null);
-  const swapShown = lastSwap !== null && visible.includes(lastSwap.source) && visible.includes(lastSwap.destination);
-  if (lastSwap !== null && !swapShown) setLastSwap(null);
-  // Until the core's state shows the moved key in its new slot, there is nothing to swap back.
-  const undo = swapShown && keys.has(lastSwap.destination) ? lastSwap : null;
+  // The core keeps the last swap or Remove key while it can be undone (K10); Ctrl+Z is the profile panel's (`keyUndo.ts`).
+  const undo = state.key_undo;
 
   function move(source: number, destination: number) {
     if (!editable || source === destination || !keys.has(source)) return;
     send({ name: 'move_key', source, destination });
-    setLastSwap({ source, destination });
     setCarry(null);
   }
 
@@ -113,16 +103,7 @@ ${profile.name}`;
       event.preventDefault();
       event.stopPropagation();
       setCarry(null);
-    } else if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'z' && undo) {
-      event.preventDefault();
-      undoSwap();
     }
-  }
-
-  function undoSwap() {
-    if (!undo || !editable) return;
-    send({ name: 'move_key', source: undo.destination, destination: undo.source });
-    setLastSwap(null);
   }
 
   function onClick(slot: number) {
@@ -205,7 +186,8 @@ ${profile.name}`;
             : state.selected_key === null ? 'Select a key. Click to edit, drag to rearrange (keyboard: arrows, Enter, M to move).'
             : 'Click to edit, drag to rearrange (keyboard: arrows, Enter, M to move).'}
           {undo && !carried && !drag && (
-            <button type="button" className="btn ghost undo" disabled={!editable} onClick={undoSwap}>Undo swap</button>
+            <button type="button" className="btn ghost undo" disabled={!editable}
+              onClick={() => send({ name: 'undo_key_edit' })}>{undoLabel(undo)}</button>
           )}
         </p>
         {list(blocks[0])}

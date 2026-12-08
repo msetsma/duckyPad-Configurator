@@ -24,7 +24,7 @@ for (const pro of [true, false]) {
     if (pro) await expect(page.getByRole('heading', { name: 'Expansion module 1' })).toBeVisible();
     await page.getByRole('tab', { name: 'Media' }).press('ArrowUp');
     await expect(keys.getByRole('listitem').first()).toContainText('Copy');
-    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
   });
 }
 

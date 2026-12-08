@@ -362,7 +362,7 @@ Both questions come before any device write: a No to §6.5 cancels the Save befo
 
 ## 7. Backups
 
-- Every Save writes a full tree to `profile_backups/duckyPad[_Pro]_backup_<YYYY-MM-DDTHH-MM-SS>/` first (`save_flow.make_backup_dir_name`, which calls `profile_store.make_backup_dir_name`; `_Pro` only when `device_type` is `dp24`); that tree is also what gets synced. Export also runs a full save into `temp_dir/`.
+- Every Save writes a full tree to `profile_backups/duckyPad[_Pro]_backup_<YYYY-MM-DDTHH-MM-SS>/` first (`save_flow.make_backup_dir_name`, which calls `profile_store.make_backup_dir_name`; `_Pro` only when `device_type` is `dp24`; a name already taken moves on to the next free second, so each Save writes a fresh folder); that tree is also what gets synced. Export also runs a full save into `temp_dir/`.
 - A backup is the model tree only: the paths the load skipped (B4, §6.4) stay on the device but are **not** in the backup, and lost `config.txt` / `profile_info.txt` lines are in neither. The notice says so.
 - Every Save that reaches the sync also writes `<backup name>_device_before_save/`, the device's tree before that Save (§6.6).
 - Retention (F10): after a Save that ends in "Done!", `save_flow.prune_backups` calls `SaveDeps.prune_backups` (`backup_retention.prune_backups`, run as a worker job, B11) for the same three targets (Pro drive, 2020, local folder). A Save that is cancelled, fails, or ends in the eject warning prunes nothing. The policy (`backup_retention.plan_prune`):

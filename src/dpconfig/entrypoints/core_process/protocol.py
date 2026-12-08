@@ -55,6 +55,7 @@ from dpconfig.entrypoints.core_process.records import (
     StoreHeader,
     StoreScript,
     TurnPage,
+    UndoKeyEdit,
 )
 
 
@@ -91,6 +92,7 @@ __all__ = [
     'ImportProfile',
     'KeyEditor',
     'KeyNameLimitKind',
+    'KeyUndo',
     'KeyView',
     'MoveKey',
     'MoveProfile',
@@ -130,6 +132,7 @@ __all__ = [
     'StoreHeader',
     'StoreScript',
     'TurnPage',
+    'UndoKeyEdit',
     'parse_client_message',
 ]
 
@@ -243,6 +246,7 @@ Command = Annotated[
     | TurnPage
     | RenameKey
     | RemoveKey
+    | UndoKeyEdit
     | SetKeyColor
     | SetKeyCustomColor
     | SetAllowAbort
@@ -406,6 +410,18 @@ class KeyEditor(Record):
     check: EditorCheck | None
 
 
+class KeyUndo(Record):
+    """The key edit ``undo_key_edit`` would undo: the last key swap or Remove key of the shown profile.
+
+    ``kind`` ``swap``: the key moved to ``slot`` goes back; ``remove``: the key removed from ``slot``
+    comes back. Kept while its profile is selected, its slots are shown and ``slot`` still holds a
+    key (swap) or is still empty (remove); once not, it is gone for good.
+    """
+
+    kind: Literal['swap', 'remove']
+    slot: int
+
+
 class AppUpdate(Record):
     """The app update label (Tk: "This app (<version>): Checking...", then the check's result).
 
@@ -430,7 +446,9 @@ class State(Record):
     """What the UI shows. ``version`` grows with every state the core sends; a lower one is stale.
 
     ``operation`` names the running operation, None when idle. ``unsaved`` is
-    ``Session.has_unsaved_changes``. ``editable`` is False until a load and after a failed
+    ``Session.has_unsaved_changes``. ``target_unknown`` is True from the start of a Save's sync
+    until a Save ends well (``session.TargetUnknown``, B144): the target may hold old and new
+    files, so the UI says to Save again. ``editable`` is False until a load and after a failed
     Connect (Tk disables its edit controls and Save then); every edit is refused meanwhile.
     ``max_profiles`` is the target model's profile limit (63 on a Pro, 31 on a 2020).
     ``visible_slots`` are the slots the grid shows: the model's (B13) and the shown expansion
@@ -438,12 +456,14 @@ class State(Record):
     ``user_header`` is the user header as the header editor shows it; ``header_check`` the
     result of the last ``store_header``. ``app_update`` is None when the core runs no update
     check (no ``--app-version`` at start); ``stdlib_fetch`` is None before the first "Fetch Latest".
+    ``key_undo`` is the key edit ``undo_key_edit`` undoes, None when there is none.
     """
 
     type: Literal['state'] = 'state'
     version: int
     operation: str | None
     unsaved: bool
+    target_unknown: bool
     root_path: str
     device_model: DeviceModel
     connection: ConnectionKind
@@ -458,6 +478,7 @@ class State(Record):
     selected_key: int | None
     tab: ScriptTab
     key_editor: KeyEditor | None
+    key_undo: KeyUndo | None
     user_header: str
     header_check: EditorCheck | None
     app_update: AppUpdate | None
