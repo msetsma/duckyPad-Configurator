@@ -7,14 +7,12 @@ raises ``RefusedError`` and names paths under the root only (``shown``, ``shorte
 
 import os
 import re
-import tempfile
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from dpconfig.adapters import volume_label
-from dpconfig.adapters.text_io import write_text
 from dpconfig.service_layer.app_config import ENV_MSC_MOUNTPOINT
 
 
@@ -32,14 +30,10 @@ __all__ = [
     'under_root',
     'writable',
     'writable_tree',
-    'write',
 ]
 
 # The label drive_wait.msc_disk_label gives the Pro's drive: DP<model>_<serial, 4 hex digits>.
 _DRIVE_LABEL = re.compile(r'DP\d+_[0-9A-F]{4}', re.IGNORECASE)
-# The process umask, read once at import (single-threaded then): a written file gets the mode open() would give it.
-_UMASK = os.umask(0)
-os.umask(_UMASK)
 
 
 class RefusedError(Exception):
@@ -180,8 +174,9 @@ def _path_text(text: str) -> str:
 def writable(ws: Workspace, path: Path, given: str) -> Path:
     """``path`` with every symlink followed, after the folder-only rule (owner decision 2026-12-04).
 
-    Every write goes through here, for the tree folder and for each file and folder it writes, so a
-    symlink inside the tree cannot lead a write out of the root, onto a drive or into the app's data.
+    Every write goes through here (``tree_change.apply`` checks each path before the first change), for the tree
+    folder and for each file and folder it writes, so a symlink inside the tree cannot lead a write out of the
+    root, onto a drive or into the app's data.
     """
     path = inside_root(ws, path, given)
     mountpoint = os.environ.get(ENV_MSC_MOUNTPOINT)
@@ -210,28 +205,6 @@ def writable(ws: Workspace, path: Path, given: str) -> Path:
 
 def writable_tree(ws: Workspace, tree: str) -> Path:
     return writable(ws, ws.root / tree, tree)
-
-
-def write(ws: Workspace, path: Path, content: str | bytes) -> str:
-    """Write one file after ``writable``; text as UTF-8 with LF (``text_io``). Returns its path under the root.
-
-    The content goes to a new file in the same folder, renamed onto the target: a hard link from the tree
-    to a file outside it is replaced, not written through, and so is a symlink put in place after the check.
-    """
-    real = writable(ws, path, relative(ws, path))
-    fd, tmp = tempfile.mkstemp(prefix=f'.{real.name}.', suffix='.tmp', dir=real.parent)
-    os.close(fd)
-    try:
-        Path(tmp).chmod(0o666 & ~_UMASK)
-        if isinstance(content, str):
-            write_text(tmp, content)
-        else:
-            Path(tmp).write_bytes(content)
-        Path(tmp).replace(real)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)  # only the server's own temp file
-        raise
-    return relative(ws, path)
 
 
 def relative(ws: Workspace, path: Path) -> str:
