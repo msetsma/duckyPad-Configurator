@@ -15,7 +15,7 @@ interface DeviceControlsProps {
 /** Connect: on once the core is ready (A8), off while an operation runs or a reply is due. */
 export function ConnectButton({ state, busy, pending, send }: DeviceControlsProps) {
   return (
-    <Button className="btn" focusableWhenDisabled={pending} disabled={!state || busy || pending}
+    <Button className="btn" focusableWhenDisabled={pending} disabled={!state || busy || pending} aria-keyshortcuts="Control+K Meta+K"
       onClick={() => void send({ name: 'connect' })}>
       {busy && state?.operation === 'connect' ? 'Connecting...' : 'Connect'}
     </Button>

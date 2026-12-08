@@ -29,7 +29,7 @@ from profile_support import STDLIB_LINES, TREES
 from save_fakes import RecordingGui, make_save_run
 
 from core_process.core_support import TIMEOUT_S, Peer
-from dpconfig.adapters import hid_op, sync_exec
+from dpconfig.adapters import backup_retention, hid_op, sync_exec
 from dpconfig.adapters.check_update import UpdateStatus
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO
 from dpconfig.domain.duck_objs import dp_key
@@ -61,7 +61,7 @@ from dpconfig.service_layer import (
     stale_key_files,
     startup_checks,
 )
-from dpconfig.service_layer.app_config import AppConfig
+from dpconfig.service_layer.app_config import DEFAULT_BACKUP_KEEP, AppConfig
 from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import GRID_ERRORS, ChoiceUnansweredError, ConnectPorts, FwGatePorts, SavePorts
@@ -204,6 +204,7 @@ class Side:
     opened_urls: list[str] = field(default_factory=list)
     opened_folders: list[str] = field(default_factory=list)
     shown_profiles: list[str] = field(default_factory=list)
+    backup_keeps: list[int] = field(default_factory=list)
 
     @property
     def target(self) -> Path:
@@ -224,7 +225,8 @@ class Side:
             open_mac_linux_instruction=ui.open_mac_linux_instruction,
         )
 
-    def save_deps(self, session: Session, ui: device_wiring.SaveUi) -> Any:
+    def save_deps(self, session: Session, ui: device_wiring.SaveUi, keep: int) -> Any:
+        self.backup_keeps.append(keep)
         ticks = itertools.count()
         start = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
         deps = make_save_run(
@@ -386,7 +388,7 @@ def _run_direct(side: Side, answers: Sequence[object], last_step: int | None = N
     # The core shows the macOS Input Monitoring hint where Tk asks its sudo question (F6).
     connect_deps = replace(connect_deps, open_failed_hint=connect_prompts.open_failed_hint(connect_deps.platform))
     connect_ports = ConnectPorts(ui, ui, grid, connect_deps, GRID_ERRORS)
-    save_ports = SavePorts(ui, ui, grid, adapters.save_deps(save_ui))
+    save_ports = SavePorts(ui, ui, grid, adapters.save_deps(save_ui, DEFAULT_BACKUP_KEEP))
     steps = side.scenario.steps
     for index, step in enumerate(steps[: None if last_step is None else last_step + 1]):
         ui.step = index
@@ -644,6 +646,39 @@ def test_commands_during_a_save_at_its_question_are_refused(tmp_path: Path, make
     assert _snapshot(side.target) == MIXED_TREE
 
 
+# --- the app settings -----------------------------------------------------------------------------
+
+
+def test_the_kept_backup_count_the_ui_sets_reaches_save(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
+    """F10, slice 4.8: ``set_backup_keep`` works before a load, shows in ``State.settings`` and sets Save's prune."""
+    scenario = SCENARIOS['open_with_unsaved_edits']
+    side = _side(tmp_path, 'core', scenario)
+    peer = make_peer(build=_core_build(side))
+    peer.hello()
+    peer.send({'type': 'cmd', 'id': 1, 'command': {'name': 'set_backup_keep', 'keep': 7}})
+    got = peer.recv_until_reply(1)
+    assert got[-1]['ok'] is True
+    assert got[-2]['settings'] == {'backup_keep': 7, 'ui_scale': 1.0}
+    run = CoreRun(side, peer, list(scenario.answers))
+    run.command(2, Step('open'))
+    run.command(3, Step('save'))
+    assert all(reply['ok'] for reply in run.replies), run.replies
+    assert side.backup_keeps == [7]
+
+
+@pytest.mark.parametrize('keep', [0, -1, True, '5', 2.0])
+def test_a_kept_backup_count_below_one_or_not_a_whole_number_is_a_bad_message(
+    keep: object, make_peer: Callable[..., Peer]
+) -> None:
+    """The protocol takes a whole number of at least 1, as ``app_config.parse_backup_keep`` does; the setting stays."""
+    peer = make_peer()
+    peer.hello()
+    peer.send({'type': 'cmd', 'id': 1, 'command': {'name': 'set_backup_keep', 'keep': keep}})
+    reply = peer.recv_until_reply(1)[-1]
+    assert reply['error']['code'] == 'bad_message'
+    assert peer.core.view.settings.backup_keep == DEFAULT_BACKUP_KEEP
+
+
 # --- the stdlib fetch ------------------------------------------------------------------------------
 
 
@@ -724,6 +759,8 @@ def test_a_malformed_answer_is_an_error_message_and_counts_as_no(
 def test_the_real_adapters_build_save_deps_through_device_wiring() -> None:
     """``Adapters.real`` builds Save's deps with ``device_wiring.save_deps``: the F13 profile switch included."""
     ui = device_wiring.SaveUi(msc_drive=lambda info: None, progress=lambda text: None, pump=lambda: None)
-    deps = Adapters.real(AppConfig.from_env({})).save_deps(ui)
+    deps = Adapters.real(AppConfig.from_env({})).save_deps(ui, 7)
     assert deps.show_profile is hid_op.show_profile
+    assert isinstance(deps.prune_backups, partial)
+    assert (deps.prune_backups.func, deps.prune_backups.keywords) == (backup_retention.prune_backups, {'keep': 7})
     assert (deps.msc_drive, deps.progress, deps.pump) == (ui.msc_drive, ui.progress, ui.pump)

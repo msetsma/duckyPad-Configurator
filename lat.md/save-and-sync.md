@@ -23,7 +23,7 @@ Connect finds the device, loads its tree into the model, and records what the lo
 7. Copy the device tree to `<backup>_device_before_save/` ([[src/dpconfig/service_layer/save_flow.py#back_up_device]]). A failed copy stops Save.
 8. Apply the plan ([[src/dpconfig/service_layer/file_sync.py#apply_sync]]), then eject and reboot ([[src/dpconfig/service_layer/save_flow.py#_reboot_device]]).
 
-After a finished Save, [[src/dpconfig/adapters/backup_retention.py#prune_backups]] deletes old backups beyond the configured count.
+After a finished Save, [[src/dpconfig/adapters/backup_retention.py#prune_backups]] deletes old backups beyond the configured count: `DUCKYPAD_BACKUP_KEEP` (else 20), or in the new app the count set in Settings ([[new-ui#New UI#Settings dialog]]).
 
 ## Sync plan
 

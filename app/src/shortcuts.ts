@@ -1,0 +1,86 @@
+// Keyboard shortcuts for the main actions (checklist A18, decision D10), from mockup B's key list.
+// Others live with their control: Ctrl+S with Save (`SaveButton.tsx`), Ctrl+Z in the profile panel
+// (`keyUndo.ts`), the zoom keys with the zoom (`zoom.ts`), the grid's arrows, M, Enter and Esc in
+// `ProfileGrid.tsx`, Alt+arrows on the profile tabs (`profileReorder.ts`).
+import { useEffect, useRef } from 'react';
+import type { Connect, OpenFolder, Reply, SelectProfile, State, TurnPage } from './generated/core-protocol';
+import { inTextBox } from './keyUndo';
+import { dialogOpen } from './pageDialog';
+
+export type ShortcutCommand = Connect | OpenFolder | SelectProfile | TurnPage;
+
+/** The keys a shortcut reads from a key event. */
+export type ShortcutKey = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey' | 'target'>;
+
+/** The first expansion channel slot: the grid shows module channels only on a Pro (`State.visible_slots`). */
+const FIRST_CHANNEL = 36;
+
+/** The shortcut list the Settings dialog shows; Ctrl is Cmd on macOS. */
+export const SHORTCUT_LIST: readonly (readonly [string, string])[] = [
+  ['Ctrl+S', 'Save'],
+  ['Ctrl+O', 'Open folder'],
+  ['Ctrl+K', 'Connect to a duckyPad'],
+  ['Ctrl+1 to Ctrl+9', 'Show profile 1 to 9'],
+  ['Page Up, Page Down', 'Show the previous or next profile'],
+  ['[ and ]', 'Previous or next expansion module'],
+  ['Ctrl+Z', 'Undo the last key swap or Remove key'],
+  ['Ctrl+= , Ctrl+- , Ctrl+0', 'Zoom in, zoom out, default zoom'],
+  ['Arrows, Enter, M, Esc', 'In the key grid: move, open, carry a key, cancel'],
+  ['Alt+arrows', 'On a profile tab: move the profile'],
+];
+
+/** The digit 1 to 9 of Ctrl+digit: by key, or by key position for layouts that need Shift for digits (AZERTY). */
+function profileDigit(key: ShortcutKey): number | null {
+  const digit = /^[1-9]$/.test(key.key) ? key.key : /^Digit([1-9])$/.exec(key.code)?.[1];
+  return digit ? Number(digit) : null;
+}
+
+/** A menu holds the focus: its own keys come first. */
+function inMenu(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[role="menu"], [role="listbox"]') !== null;
+}
+
+/** The command a key press stands for in `state`, or null. The page's locks are the hook's. */
+export function shortcutCommand(key: ShortcutKey, state: State): ShortcutCommand | null {
+  const mod = (key.ctrlKey || key.metaKey) && !key.altKey;
+  if (mod && !key.shiftKey && key.key.toLowerCase() === 'o') return { name: 'open_folder' };
+  if (mod && !key.shiftKey && key.key.toLowerCase() === 'k') return { name: 'connect' };
+  const digit = mod ? profileDigit(key) : null;
+  if (digit !== null)
+    return state.editable && digit <= state.profile_names.length ? { name: 'select_profile', index: digit - 1 } : null;
+  if (key.ctrlKey || key.metaKey || key.altKey || inTextBox(key.target as EventTarget) || inMenu(key.target as EventTarget))
+    return null;
+  const selected = state.selected_profile;
+  if ((key.key === 'PageUp' || key.key === 'PageDown') && state.editable && selected !== null) {
+    const index = selected + (key.key === 'PageDown' ? 1 : -1);
+    return index >= 0 && index < state.profile_names.length ? { name: 'select_profile', index } : null;
+  }
+  if ((key.key === '[' || key.key === ']') && state.editable && state.profile && state.visible_slots.some((slot) => slot >= FIRST_CHANNEL))
+    return { name: 'turn_page', direction: key.key === ']' ? 'next' : 'previous' };
+  return null;
+}
+
+/**
+ * Listen for the shortcuts on the window. A shortcut does nothing while `enabled` is false (an
+ * operation runs or a reply is due) and while a dialog of the page is open, since that dialog holds an
+ * edit not yet in the model; its key still never reaches the webview (Ctrl+O). A key another control
+ * took first (the profile tabs' Page Up) is left alone.
+ */
+export function useShortcuts(state: State | null, enabled: boolean, send: (command: ShortcutCommand) => Promise<Reply | null>): void {
+  const latest = useRef({ state, enabled, send });
+  latest.current = { state, enabled, send };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const { state, enabled, send } = latest.current;
+      if (!state || event.defaultPrevented || event.isComposing) return;
+      const command = shortcutCommand(event, state);
+      if (!command) return;
+      event.preventDefault();
+      if (!enabled || dialogOpen() || (event.repeat && (command.name === 'open_folder' || command.name === 'connect'))) return;
+      if (command.name === 'select_profile' && command.index === state.selected_profile) return;
+      void send(command);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+}

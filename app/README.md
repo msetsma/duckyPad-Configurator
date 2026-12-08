@@ -52,6 +52,9 @@ A release build looks for the frozen core in its resources (`core/duckypad_core`
 | `src/keyUndo.ts` | Ctrl+Z and the Undo button's text for the core's undo of the last key swap or Remove key (K10) |
 | `src/App.tsx`, `status.ts`, `theme.ts`, `styles.css` | The frame in layout B: top bar, canvas, bottom bar with the status line, busy overlay, error list, question dialog, theme (system, light, dark) |
 | `src/SaveButton.tsx` | Save (slice 4.8): the button, Ctrl+S or Cmd+S, the Unsaved badge; the core asks every Save question |
+| `src/closeGuard.ts` | The page's side of the close guard (slice 4.10): the text of a close refused during an operation |
+| `src/shortcuts.ts` | Keyboard shortcuts for the main actions (A18): Ctrl+O, Ctrl+K, Ctrl+1 to 9, Page Up and Down, `[` and `]` |
+| `src/zoom.ts`, `backupKeep.ts`, `SettingsDialog.tsx` | The Settings dialog: zoom (A4, Ctrl+=, Ctrl+-, Ctrl+0; `DUCKYPAD_UI_SCALE` is the default), the backups Save keeps (B23), the shortcut list |
 | `src-tauri/src/lib.rs` | Starts the core in its own process group, passes messages, logs stderr; never kills the core (stdin end of file on exit) |
 | `src-tauri/src/window_state.rs` | Window size memory (A5): restores the last size, position and maximised state in logical px, clamped to its monitor or centred, and writes `window-state.json` in the app config folder at exit |
 | `e2e/` | Playwright tests |

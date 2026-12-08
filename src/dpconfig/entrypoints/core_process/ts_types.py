@@ -88,7 +88,7 @@ class _Writer:
             return 'string'
         if annotation is bool:
             return 'boolean'
-        if annotation is int:
+        if annotation is int or annotation is float:
             return 'number'
         if _is_record(annotation) or _is_enum(annotation):
             if annotation not in self.named:

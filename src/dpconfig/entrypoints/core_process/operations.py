@@ -50,6 +50,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     OpenLink,
     Record,
     Save,
+    SetBackupKeep,
     StdlibFetch,
 )
 from dpconfig.service_layer import (
@@ -134,7 +135,7 @@ class Adapters:
     """What the operations call besides the UI.
 
     ``connect_deps`` and ``save_deps`` build the ``ui_ports`` records from the
-    core's own calls; ``msc_wait(status, pump)`` builds the wait for the Pro's
+    core's own calls (``save_deps(ui, keep)``: Save keeps ``keep`` model backups, F10); ``msc_wait(status, pump)`` builds the wait for the Pro's
     drive; ``fw_status`` is the firmware update check; ``open_url(url, notice)``
     opens a page, ``notice`` tells the user when it cannot (Linux as root);
     ``load_stdlib`` puts the cached stdlib into the settings and starts its fetch;
@@ -144,7 +145,7 @@ class Adapters:
     """
 
     connect_deps: Callable[[device_wiring.ConnectUi], ConnectDeps]
-    save_deps: Callable[[device_wiring.SaveUi], SaveDeps]
+    save_deps: Callable[[device_wiring.SaveUi, int], SaveDeps]
     msc_wait: Callable[[Callable[[str], object], Callable[[], object]], drive_wait.MscWait]
     fw_status: Callable[[DeviceInfo], int]
     open_url: Callable[[str, Callable[[], object]], object]
@@ -163,9 +164,12 @@ class Adapters:
         def fetch_stdlib(app: AppState, show: Callable[[ds_stdlib.stdlib_fetch_result], object]) -> None:
             startup_checks.fetch_latest_stdlib(app, ext_lib_path, show)
 
+        def save_deps(ui: device_wiring.SaveUi, keep: int) -> SaveDeps:
+            return device_wiring.save_deps(ui, replace(config, backup_keep=keep))
+
         return cls(
             connect_deps=device_wiring.connect_deps,
-            save_deps=partial(device_wiring.save_deps, config=config),
+            save_deps=save_deps,
             msc_wait=partial(device_wiring.msc_wait, config),
             fw_status=check_update.get_firmware_update_status,
             open_url=open_url,
@@ -272,6 +276,7 @@ class Operations:
             FetchStdlib: self.fetch_stdlib,
             OpenLink: self.open_link,
             OpenAppFolder: self.open_app_folder,
+            SetBackupKeep: self.set_backup_keep,
         }
 
     def _flushed_first(self, handler: Callable[[Any], object]) -> Callable[[Any], object]:
@@ -373,6 +378,12 @@ class Operations:
         else:
             self._adapters.open_folder(ext_lib_path)
 
+    def set_backup_keep(self, command: SetBackupKeep) -> None:
+        """The new app's setting for the backups Save keeps (F10); also before a load."""
+        view = self._editor.view
+        view.settings = view.settings.model_copy(update={'backup_keep': command.keep})
+        console.info('backups to keep: %d', command.keep)
+
     def save(self, command: Save) -> None:
         """Tk's ``save_click``: wait for a running stdlib fetch, then Save; the duckyPad then shows the selected profile.
 
@@ -410,7 +421,8 @@ class Operations:
     def _save_ports(self) -> SavePorts:
         ui = device_wiring.SaveUi(msc_drive=self._msc_drive, progress=self._status.progress, pump=_nothing)
         grid = CoreGrid(self._editor)
-        return SavePorts(dialogs=self._dialogs, status=self._status, grid=grid, deps=self._adapters.save_deps(ui))
+        deps = self._adapters.save_deps(ui, self._editor.view.settings.backup_keep)
+        return SavePorts(dialogs=self._dialogs, status=self._status, grid=grid, deps=deps)
 
     def _pick(self, infos: Sequence[DeviceInfo]) -> int:
         rows = [dp_info_str(info) for info in infos]

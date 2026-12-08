@@ -1,6 +1,7 @@
 // The page's side of docs/f2-new-ui/core-protocol.md: hello first, get_state on every page
 // load, versioned states, replies matched by id. It holds no profile data of its own
 // (README rule 1): `view.state` is the core's last snapshot.
+import { CLOSE_REFUSED, closeRefusedText } from '../closeGuard';
 import type { Transport } from '../transport';
 import {
   PROTOCOL,
@@ -180,8 +181,13 @@ export class CoreClient {
         if (state.operation && state.operation !== running)
           return this.set({ state, status: null, progress: null, finished: null });
         // The status line keeps the last text of an operation that ended, as Tk's does (Save's "Done!").
+        // A close refused during it may be tried again now, so its card goes.
         if (!state.operation && running)
-          return this.set({ state, finished: { operation: running, status: this.view.status, unsaved: state.unsaved } });
+          return this.set({
+            state,
+            finished: { operation: running, status: this.view.status, unsaved: state.unsaved },
+            errors: this.view.errors.filter((e) => e.title !== CLOSE_REFUSED),
+          });
         return this.set({ state });
       }
       case 'reply': {
@@ -190,7 +196,8 @@ export class CoreClient {
         // and `cancelled` was the user's own answer, so only the other errors are news.
         if (reply.id < 0) {
           // One card per kind: a user who presses close again sees the newest one, not a stack.
-          if (reply.error?.code === 'refused') this.replaceError('Close refused', reply.error.message);
+          if (reply.error?.code === 'refused')
+            this.replaceError(CLOSE_REFUSED, closeRefusedText(this.view.state?.operation ?? null, reply.error.message));
           else if (reply.error && reply.error.code !== 'cancelled')
             this.replaceError('Close failed', `${reply.error.code}: ${reply.error.message}`);
           return;
