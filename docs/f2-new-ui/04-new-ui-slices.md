@@ -33,7 +33,7 @@ Slice 4.9 is the data-loss risk. It ships only after 4.8 has passed its tests, a
 
 - Component tests for the UI (Vitest), and end-to-end tests in a browser against the fake backend (Playwright).
 - The dialog-order checks stay in the Python tests of phase 3; the UI tests check that each question is shown and answered.
-- A smoke test of the packaged app on each OS in CI: the window opens and shows the main screen (a screenshot check, not only "the process is alive").
+- A smoke test of the packaged app on each OS in CI: the window opens and shows the main screen (a screenshot check, not only "the process is alive"). Implemented: `app-package.yml` (the release dry run and every new-app tag) launches the installed or unpacked package and `tools/release/app_smoke.py` checks screenshots of it: layout B in the theme colours, the "No duckyPad loaded" card, no error colour, and Open folder and Connect enabled, so the core has answered. The screenshots are uploaded as `app-smoke-<os>` ([build-and-release.md](../build-and-release.md) §8.2).
 - A manual device checklist for 4.9 on the owner's Pro and 2020.
 
 ## Done when
