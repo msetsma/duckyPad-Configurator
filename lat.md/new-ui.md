@@ -135,6 +135,16 @@ The dialog bridge turns a flow's dialog call into a `question` and blocks for th
 
 [[src/dpconfig/entrypoints/core_process/bridge.py#Questions]] holds the open question; end of file on stdin, a new `hello` or a failed write answers it. Where No stops or cancels, a missing answer is No. Where No or OK would go on writing, such as Save's stale key file question and its skipped-items notice, a missing answer cancels the operation (owner decision D17). A Save already writing to the device is never killed halfway, and the shell never kills the core.
 
+### One core per app-data folder
+
+Each core holds an exclusive lock on a file in the app-data folder for its whole life, so a relaunch never writes a duckyPad that a core left by a crashed shell still saves.
+
+[[src/dpconfig/adapters/session_lock.py#SessionLock]] takes the lock without waiting: `fcntl.flock` on macOS and Linux, `msvcrt.locking` on Windows ([[src/dpconfig/adapters/session_lock.py#platform_calls]]). The OS drops it when the process ends, also after a crash or a kill. Where locking cannot work, the core logs a warning and runs without it.
+
+[[src/dpconfig/entrypoints/core_process/core.py#serve_stdio]] holds it while the core serves. A core that finds it taken starts with `State.operation` set to [[src/dpconfig/entrypoints/core_process/protocol.py#OTHER_SESSION]]: the gate refuses every edit and operation, and `close_request` is `ok` at once because nothing was loaded. The flow thread tries again before each idle tick ([[src/dpconfig/entrypoints/core_process/core.py#Core#_open_gate]], via [[src/dpconfig/entrypoints/core_process/core.py#FlowHooks]]) and opens the gate when it gets the lock.
+
+The lock covers the whole folder, not one device, so a second window also waits until the first closes. [[app/src/status.ts#statusLine]] shows "Waiting for the last session to finish its Save..." meanwhile. The Tk app and the `push` command take no lock. Tests: [[tests/core_process/test_session_lock.py]] (two real processes on this OS, fakes for the other OS's calls), [[tests/core_process/test_other_session.py]] (the gate, and two real cores) and [[app/src/OtherSession.test.tsx]].
+
 ### Generated types
 
 [[app/src/generated/core-protocol.ts]] holds TypeScript types generated from the Pydantic records by [[src/dpconfig/entrypoints/core_process/ts_types.py#render]]. Never edit it by hand.

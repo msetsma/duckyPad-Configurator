@@ -62,6 +62,7 @@ from dpconfig.entrypoints.core_process.records import (
 
 __all__ = [
     'NO_ANSWER',
+    'OTHER_SESSION',
     'PROTOCOL',
     'Answer',
     'AnswerValue',
@@ -142,6 +143,10 @@ __all__ = [
 ]
 
 PROTOCOL = 3
+
+# ``State.operation`` while another core holds the one-core lock (phase 6.1): the gate refuses every edit and
+# operation, ``close_request`` is ``ok`` at once, and the gate opens when this core gets the lock.
+OTHER_SESSION = 'other_session'
 
 
 class GetState(Record):
@@ -473,7 +478,8 @@ class AppSettings(Record):
 class State(Record):
     """What the UI shows. ``version`` grows with every state the core sends; a lower one is stale.
 
-    ``operation`` names the running operation, None when idle. ``unsaved`` is
+    ``operation`` names the running operation, None when idle; ``other_session`` (``OTHER_SESSION``)
+    while another core holds the one-core lock, until this core gets it. ``unsaved`` is
     ``Session.has_unsaved_changes``. ``target_unknown`` is True from the start of a Save's sync
     until a Save ends well (``session.TargetUnknown``, B144): the target may hold old and new
     files, so the UI says to Save again. ``editable`` is False until a load and after a failed

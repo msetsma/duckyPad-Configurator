@@ -13,7 +13,7 @@ pnpm dev          # the page in a plain browser at http://localhost:5173, agains
 pnpm tauri dev    # the desktop app; it starts the core from source (uv run python duckypad_core.py in src/)
 ```
 
-In a plain browser the page talks to `src/transport/fake.ts`. Its test controls are on `window.__fakeCore`, for example `__fakeCore.startOperation('save')`, `__fakeCore.endOperation()`, `__fakeCore.error('internal', 'boom')`, `__fakeCore.exit(1)`. `__fakeCore.saveSetup` sets what Save meets besides the model (`src/transport/fake-save.ts`): skipped paths, old key files, a sync that fails part way.
+In a plain browser the page talks to `src/transport/fake.ts`. Its test controls are on `window.__fakeCore`, for example `__fakeCore.startOperation('save')`, `__fakeCore.startOperation('other_session')` (another core holds the one-core lock), `__fakeCore.endOperation()`, `__fakeCore.error('internal', 'boom')`, `__fakeCore.exit(1)`. `__fakeCore.saveSetup` sets what Save meets besides the model (`src/transport/fake-save.ts`): skipped paths, old key files, a sync that fails part way.
 
 The dev app echoes every protocol line to the terminal (`[core <]` to the core, `[core >]` from it) and the core's stderr (`[core]`). Every build also appends the core's stderr to `core.log` in the app log folder (macOS `~/Library/Logs/io.github.msetsma.duckypad-configurator/`, Windows `%LOCALAPPDATA%\io.github.msetsma.duckypad-configurator\logs\`, Linux `~/.local/share/io.github.msetsma.duckypad-configurator/logs/`).
 

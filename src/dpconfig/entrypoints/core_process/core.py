@@ -35,6 +35,13 @@ finished background calls (the stdlib fetches, the app update check) and
 re-checks the shown script; no operation runs then, since operations run on that
 thread. When the hook changed something, the flow thread sends a new state.
 Save and Export wait for a running fetch themselves (``startup_checks.finish_stdlib_fetch``).
+
+One core per app-data folder (phase 6.1). ``serve_stdio`` holds ``session_lock.SessionLock``
+on ``operations.CORE_LOCK_PATH`` while it serves. A core that finds it taken (a core whose shell
+crashed, still finishing its Save) starts with ``AppState.operation`` set to
+``OTHER_SESSION``: the gate refuses every edit and operation, queries answer, and
+``close_request`` is ``ok`` at once, since nothing was loaded or edited. The flow thread
+tries the lock again on every idle tick and opens the gate when it gets it.
 """
 
 import argparse
@@ -47,6 +54,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from dpconfig.adapters import session_lock
 from dpconfig.adapters.console_log import console
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings
@@ -61,6 +69,7 @@ from dpconfig.entrypoints.core_process.editor import (
     state_fields,
 )
 from dpconfig.entrypoints.core_process.protocol import (
+    OTHER_SESSION,
     PROTOCOL,
     Answer,
     AppSettings,
@@ -90,7 +99,9 @@ from dpconfig.service_layer.ui_ports import ChoiceUnansweredError
 __all__ = [
     'IDLE_S',
     'Core',
+    'FlowHooks',
     'Handler',
+    'TakeLock',
     'build_core',
     'main',
     'new_app_state',
@@ -104,7 +115,22 @@ _MALFORMED = object()
 
 Handler = Callable[[Any], object]
 Idle = Callable[[], bool]
+TakeLock = Callable[[], bool]
 logger = console  # the name ruff knows for a logger: a logged catch-all is not a blind one
+
+
+@dataclass(frozen=True)
+class FlowHooks:
+    """What the flow thread calls besides the commands.
+
+    ``idle`` runs while no command waits, every ``IDLE_S``; it returns True when the state changed
+    (None: apply the finished background calls). ``take_lock`` tries the one-core lock without
+    waiting and returns True once this core may run: at start, and while it returned False, before
+    every ``idle`` (None: no lock).
+    """
+
+    idle: Idle | None = None
+    take_lock: TakeLock | None = None
 
 
 @dataclass(frozen=True)
@@ -176,9 +202,9 @@ class Core:
     runs it on the flow thread; queries are answered here. A handler that raises
     ``editor.InvalidCommandError`` gets an ``invalid`` reply. ``questions`` are the
     handlers' dialogs; the core attaches and detaches them with the UI. ``view``
-    is the editor state the ``State`` shows besides the model. ``idle`` runs on the
-    flow thread while no command waits; it returns True when the state changed
-    (default: apply the finished background calls).
+    is the editor state the ``State`` shows besides the model. ``hooks`` are what the
+    flow thread calls besides the commands (``FlowHooks``); while ``hooks.take_lock``
+    returns False the core stays behind the ``OTHER_SESSION`` gate.
     """
 
     def __init__(
@@ -189,17 +215,22 @@ class Core:
         handlers: Mapping[type[Record], Handler] | None = None,
         questions: Questions | None = None,
         view: EditorView | None = None,
-        idle: Idle | None = None,
+        hooks: FlowHooks | None = None,
     ) -> None:
         self._writer = writer
         self.app = app
         self.view = view or EditorView()
         self.questions = questions or Questions(writer)
         self._handlers: dict[type[Record], Handler] = dict(handlers or {})
-        self._idle: Idle = idle or app.background.apply_finished
+        hooks = hooks or FlowHooks()
+        self._idle: Idle = hooks.idle or app.background.apply_finished
         self._lock = threading.Lock()  # guards app.operation, _state, _attached, and keeps state versions in order
         self._attached = False
         self._jobs: queue.SimpleQueue[_Job | None] = queue.SimpleQueue()
+        self._take_lock = hooks.take_lock
+        if self._take_lock is not None and not self._take_lock():
+            console.info('another core holds the one-core lock: waiting until it ends')
+            app.operation = OTHER_SESSION
         self._state = take_state(app, self.view, 0)
         self._flow = threading.Thread(target=self._flow_loop, name='core-flow')
 
@@ -279,6 +310,9 @@ class Core:
             elif kind is CommandKind.QUERY:
                 self._query(cid, command)
                 return
+            elif self.app.operation == OTHER_SESSION and isinstance(command, CloseRequest):
+                self._writer.send(Reply(id=cid, ok=True))  # nothing was loaded or edited: close at once
+                return
             elif self.app.operation is not None:
                 refusal = ErrorInfo(code=ErrorCode.REFUSED, message=f'{self.app.operation} is running')
             elif kind is CommandKind.OPERATION:
@@ -307,11 +341,23 @@ class Core:
             try:
                 job = self._jobs.get(timeout=IDLE_S)
             except queue.Empty:
+                self._open_gate()
                 self._run_idle()
                 continue
             if job is None:
                 return
             self._finish(job, self._run(job))
+
+    def _open_gate(self) -> None:
+        """Behind the ``OTHER_SESSION`` gate, try the lock again; once this core has it, open the gate and send the state."""
+        with self._lock:
+            gated = self.app.operation == OTHER_SESSION
+        if not gated or self._take_lock is None or not self._take_lock():
+            return
+        console.info('the one-core lock is free: the gate opens')
+        with self._lock:
+            self.app.operation = None
+            self._publish(self._state.model_copy(update={'operation': None}))
 
     def _run_idle(self) -> None:
         """Run the idle hook; send a new state when it changed something."""
@@ -374,6 +420,8 @@ def build_core(
     adapters: operations.Adapters,
     app_version: str | None = None,
     settings: AppSettings | None = None,
+    *,
+    take_lock: TakeLock | None = None,
 ) -> Core:
     """A core whose operations (Open folder, Connect, Save, Import, Export, close) call ``adapters`` and whose editor
     commands edit ``app``.
@@ -382,6 +430,7 @@ def build_core(
     the shown script, as Tk's ``repeat_func`` does, and sends a state when either changed something.
     With ``app_version`` the app update check starts, so the first state shows "Checking...".
     ``settings`` are the app settings at start (``DUCKYPAD_BACKUP_KEEP``, ``DUCKYPAD_UI_SCALE``), else the defaults.
+    ``take_lock`` is the one-core lock (``Core``); None runs without one.
     """
     questions = Questions(writer)
     dialogs = BridgeDialogs(questions)
@@ -399,7 +448,8 @@ def build_core(
         editor.recheck()  # Tk's repeat_func: unforced, so it compiles only a listing not checked last
         return applied or editor.view.script_check is not checked
 
-    return Core(writer, app, handlers=handlers, questions=questions, view=editor.view, idle=idle)
+    hooks = FlowHooks(idle=idle, take_lock=take_lock)
+    return Core(writer, app, handlers=handlers, questions=questions, view=editor.view, hooks=hooks)
 
 
 def serve_stdio(
@@ -410,12 +460,17 @@ def serve_stdio(
     settings: AppSettings | None = None,
 ) -> None:
     """Make the app-data folders, load the cached stdlib (its fetch starts), start the app update check for
-    ``app_version`` (none without one), then serve stdin until end of file with ``settings`` (else the defaults)."""
+    ``app_version`` (none without one), then serve stdin until end of file with ``settings`` (else the defaults).
+
+    The core holds the one-core lock (``operations.CORE_LOCK_PATH``) until it ends; when another core holds it, this one
+    serves behind the ``OTHER_SESSION`` gate until it gets the lock.
+    """
     operations.prepare_app_data()
-    app = new_app_state()
-    adapters.load_stdlib(app)
-    core = build_core(transport.LineWriter(out), app, adapters, app_version, settings)
-    core.serve(transport.read_lines(sys.stdin.buffer))
+    with session_lock.SessionLock(operations.CORE_LOCK_PATH) as lock:
+        app = new_app_state()
+        adapters.load_stdlib(app)
+        core = build_core(transport.LineWriter(out), app, adapters, app_version, settings, take_lock=lock.try_acquire)
+        core.serve(transport.read_lines(sys.stdin.buffer))
 
 
 def start_settings(config: AppConfig) -> AppSettings:
