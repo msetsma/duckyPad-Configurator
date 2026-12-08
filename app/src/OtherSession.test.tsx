@@ -8,7 +8,7 @@ import { OTHER_SESSION } from './generated/core-protocol';
 import { statusLine } from './status';
 import { FakeCore } from './transport/fake';
 
-const WAITING = 'Waiting for the last session to finish its Save...';
+const WAITING = 'Another window of this app is running';
 const status = () => screen.getByTestId('status');
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const closeReply = (core: FakeCore, id: number) => core.emitted.find((m) => m.type === 'reply' && m.id === id);
@@ -24,12 +24,12 @@ describe('another session holds the core lock', () => {
   it('names the gate and says why input waits', () => {
     const line = statusLine({ phase: 'ready', state: { operation: OTHER_SESSION } } as Parameters<typeof statusLine>[0]);
     expect(line.title).toBe(WAITING);
-    expect(line.sub).toBe('An earlier window of this app is still running. Editing starts when it ends.');
+    expect(line.sub).toBe('Editing starts here when it closes or finishes its Save.');
   });
 
   it('shows the wait from the first state, with Open folder, Connect and Save off', async () => {
     await startGated();
-    expect(status()).toHaveTextContent('An earlier window of this app is still running.');
+    expect(status()).toHaveTextContent('Editing starts here when it closes or finishes its Save.');
     expect(button('Open folder')).toBeDisabled();
     expect(button(/^Connect/)).toBeDisabled();
     expect(button(/^Sav/)).toBeDisabled();
