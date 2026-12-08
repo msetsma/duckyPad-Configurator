@@ -41,6 +41,12 @@ A release build looks for the frozen core in its resources (`core/duckypad_core`
 2. Open the completed run and download **windows-test-installer** under **Artifacts**. Extract the zip and run the setup `.exe`. The installer is unsigned.
 3. Launch **duckyPad Configurator Test**. Choose **Open folder** and select the folder containing your `profile_…` directories. Choose the model that created the backup and the model you want to view. Select a profile to inspect its keys. A local folder is enough for this test.
 
+### Release packages
+
+A tag `v<version in package.json>` builds the release (docs/build-and-release.md §8.2): `.github/workflows/app-package.yml` freezes the core on each OS and runs `pnpm tauri build --config src-tauri/release.conf.json`, which bundles the core under `core/` and signs the macOS app ad hoc. It makes a Windows NSIS installer, a macOS `.dmg` (Apple Silicon) and a Linux `.deb` and `.rpm`, and the release workflow attaches them to a draft release that starts with [release-notes.md](release-notes.md). Edit that file to change the install steps on the release page; `@TAG@` becomes the release's tag.
+
+To try the packages without a release, run the [app workflow](https://github.com/msetsma/duckyPad-Configurator/actions/workflows/app.yml) by hand (the dry run) and download `app-windows-latest`, `app-macos-latest` or `app-ubuntu-latest` from the run's artifacts. Unlike the test build, these install as **duckyPad Configurator**, the release app.
+
 ## Layout
 
 | Path | What |
@@ -61,4 +67,4 @@ A release build looks for the frozen core in its resources (`core/duckypad_core`
 
 Controls come from [ui-sdk](https://ui-sdk.dev/docs) (D18): import each from its entry (`@ui-sdk/react/alert-dialog`), style it in `styles.css` through `data-slot` and state attributes (no `web.css`), and don't hand-write a `role=` that ui-sdk ships. Its docs for the installed version are in `node_modules/@ui-sdk/react/docs/` (start at `llms.txt`). `src/test-setup.ts` holds the jsdom stubs its popups need.
 
-Versions are pinned exactly (`package.json`, `.npmrc` `save-exact`, `pnpm-lock.yaml`; `=` pins in `Cargo.toml`, `Cargo.lock`). The app version lives in `package.json`; `tauri.conf.json` reads it, and `Cargo.toml` repeats it.
+Versions are pinned exactly (`package.json`, `.npmrc` `save-exact`, `pnpm-lock.yaml`; `=` pins in `Cargo.toml`, `Cargo.lock`). The app version lives in `package.json`; `tauri.conf.json` reads it, `Cargo.toml` and `Cargo.lock` repeat it, and the release tag is `v` plus it. `tests/release/test_app_version.py` (run from the repo root with `uv run python -m pytest tests/release`) checks that they agree.

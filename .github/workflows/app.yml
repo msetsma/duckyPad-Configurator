@@ -2,7 +2,9 @@ name: app
 
 # The new UI (F2): app/ (React + TypeScript + Vite) and its Tauri shell app/src-tauri.
 # Type check, Vitest and a release build of the shell on every OS. A manual run
-# also packages, installs and launches the Windows test build.
+# also packages, installs and launches the Windows test build, and is the release
+# dry run: app-package.yml builds the release packages of all three OSes and
+# uploads them to the run's artifacts. Nothing is released.
 on:
   push:
     branches: [master]
@@ -102,3 +104,7 @@ jobs:
           name: windows-test-installer
           path: app/src-tauri/target/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
+
+  package:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/app-package.yml

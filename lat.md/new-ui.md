@@ -113,6 +113,14 @@ The shell brings the main window back with its last size, position and maximised
 
 A manual run of [[.github/workflows/app.yml]] builds an unsigned NSIS installer for Windows. [[app/build-windows-test.ps1]] freezes the Python core, and [[app/src-tauri/windows-test.conf.json]] includes it under the installed resources.
 
+## Release packages
+
+A `v5.*` tag builds the new app's packages on each OS and drafts a GitHub release; the owner publishes it. Tk and the new app share the `v<version>` tags, told apart by version (D11).
+
+[[tools/release/release_tag.py#classify]] picks the app whose version equals the tag: `THIS_VERSION_NUMBER` for Tk, `version` in `app/package.json` for the new app, the one version source its copies must match. [[tools/release/release_tag.py#UNRELEASED_APP_VERSION]] is never released, and once the app version leaves it, Tk tags are refused (D12).
+
+[[.github/workflows/app-package.yml]] freezes the core with PyInstaller one-folder from the locked environment and builds an NSIS installer, an ad-hoc signed `.dmg` and a `.deb` and `.rpm` with [[app/src-tauri/release.conf.json]]. [[tools/release/core_hello.py#check]] sends `hello` to the frozen core and to the copy in each package. [[.github/workflows/release.yml]] puts [[app/release-notes.md]] (unsigned-app steps, Linux untested) before the generated notes. A manual run of the app workflow is the dry run.
+
 ## Core protocol
 
 JSON objects, one per line each way, over the core's stdin and stdout. The records are Pydantic models; the client rules are in [[docs/f2-new-ui/core-protocol.md]].
