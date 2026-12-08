@@ -52,6 +52,18 @@ describe('script editor', () => {
     expect(box.closest('.cm-editor')!.querySelector('.cm-lineWrapping')).toBeNull();
   });
 
+  it('hides the script panel when a profile edit clears the key selection (P15, B67)', async () => {
+    const { fake, user } = await openFolder();
+    await selectKey(fake, 0);
+    await user.click(screen.getByRole('checkbox', { name: 'Dim unused keys' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Script' })).toBeNull());
+    expect(screen.queryByRole('group', { name: 'Key settings' })).toBeNull();
+    await selectKey(fake, 0);
+    await act(() => fake.send({ type: 'cmd', id: 2, command: { name: 'rename_profile', new_name: 'Renamed' } }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Script' })).toBeNull());
+    expect(screen.getByRole('heading', { name: 'Renamed' })).toBeInTheDocument();
+  });
+
   it('hides the script panel for an empty slot (G5)', async () => {
     const { fake } = await openFolder();
     await selectKey(fake, 0);

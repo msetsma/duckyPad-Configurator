@@ -39,6 +39,7 @@ class Ui:
         self.peer = peer
         self.cid = 0
         self.asked: list[tuple[str, str | None]] = []
+        self.messages: list[str | None] = []  # each question's text, in the order of ``asked``
         self.state: dict[str, Any] = {}
 
     def cmd(self, name: str, answers: tuple[object, ...] = (), /, **fields: object) -> dict[str, Any]:
@@ -53,6 +54,7 @@ class Ui:
                     self.state = message
                 case 'question':
                     self.asked.append((message['kind'], message['title']))
+                    self.messages.append(message['message'])
                     self.peer.answer(message['id'], pending.pop(0))
                 case 'reply' if message['id'] == self.cid:
                     assert not pending, f'unasked answers left: {pending}'
@@ -278,6 +280,63 @@ def test_profile_settings(make_ui: Callable[..., Ui]) -> None:
     assert ui.cmd('set_profile_color', color='#12345')['error']['code'] == 'bad_message'
 
 
+# Each profile edit that redraws the profile (``key_grid_flow.refresh_profile``), with its fields and answers.
+PROFILE_EDITS: dict[str, tuple[dict[str, object], tuple[object, ...]]] = {
+    'new_profile': ({'new_name': 'Fresh'}, ()),
+    'duplicate_profile': ({'new_name': 'Twin'}, ()),
+    'rename_profile': ({'new_name': 'Fresh'}, ()),
+    'move_profile': ({'direction': 'down'}, ()),
+    'move_profile_to': ({'source': 0, 'target': 2}, ()),
+    'remove_profile': ({}, (True,)),
+    'set_profile_color': ({'color': '#102030'}, ()),
+    'set_keydown_color_enabled': ({'enabled': False}, ()),
+    'set_keydown_color': ({'color': '#102030'}, ()),
+    'set_dim_unused': ({'value': False}, ()),
+}
+
+
+@pytest.mark.parametrize('name', PROFILE_EDITS)
+def test_a_profile_edit_clears_the_key_selection_so_the_script_panel_hides(
+    make_ui: Callable[..., Ui], name: str
+) -> None:
+    """P15 (B67): no key stays selected, so ``key_editor`` is None and the UI shows no key settings or script."""
+    ui = make_ui()
+    ui.ok('set_keydown_color_enabled', enabled=True)  # the key-down colour is live for ``set_keydown_color``
+    assert ui.ok('select_key', slot=0)['key_editor']['exists'] is True
+    fields, answers = PROFILE_EDITS[name]
+    state = ui.ok(name, answers, **fields)
+    assert (state['selected_key'], state['key_editor']) == (None, None)
+    assert state['profile'] is not None  # a profile is shown, with no key of it selected
+
+
+def test_the_encoder_boxes_and_a_refused_edit_keep_the_key_selection(make_ui: Callable[..., Ui]) -> None:
+    """Tk redraws nothing for these (``profile_list_flow.set_halfstep``, a clashing name, No to Remove)."""
+    ui = make_ui()
+    ui.ok('select_key', slot=0)
+    for name, answers, fields in (
+        ('set_halfstep', (None,), {'upper': True, 'lower': False}),
+        ('rename_profile', (), {'new_name': 'media'}),
+        ('remove_profile', (False,), {}),
+    ):
+        state = ui.ok(name, answers, **fields)
+        assert (state['selected_key'], state['key_editor']['exists']) == (0, True), name
+
+
+def test_remove_profile_asks_a_warning_and_no_keeps_the_profile(make_ui: Callable[..., Ui]) -> None:
+    """D15, P8 (B40): the question names the profile; a warning has No as its default (the UI focuses No)."""
+    ui = make_ui()
+    state = ui.ok('remove_profile', (False,))
+    assert ui.asked[-1] == ('askyesno_warning', 'Remove profile')
+    assert ui.messages[-1] == 'Remove profile "Coding" and all its keys?\n\nThis cannot be undone.'
+    assert (state['profile_names'], state['selected_profile'], state['unsaved']) == (
+        ['Coding', 'Media', 'Gaming'],
+        0,
+        False,
+    )
+    state = ui.ok('remove_profile', (True,))
+    assert (state['profile_names'], state['selected_profile'], state['unsaved']) == (['Media', 'Gaming'], 0, True)
+
+
 # --- keys ------------------------------------------------------------------------------------------
 
 
@@ -330,6 +389,18 @@ def test_key_config_commands(make_ui: Callable[..., Ui]) -> None:
     ui.ok('remove_key')
     assert 2 not in ui.slots()
     assert ui.state['key_editor']['exists'] is False
+
+
+def test_on_a_2020_the_name_box_takes_line_one_and_the_key_keeps_its_line_two(make_ui: Callable[..., Ui]) -> None:
+    """K3 (B50): the box shows line 1 only; a second typed line is dropped, the key's own line 2 stays."""
+    ui = make_ui(pro=False)
+    state = ui.ok('select_key', slot=0)
+    assert (state['key_name_limit'], state['key_editor']['name_text']) == ('dp20', 'Copy')
+    ui.name('Mute\nLoud')
+    assert (ui.key(0).name, ui.key(0).name_line2) == ('Mute', 'Text')
+    ui.ok('select_key', slot=2)
+    ui.name('New\nTwo')
+    assert (ui.key(2).name, ui.key(2).name_line2) == ('New', '')  # a new key has no line 2
 
 
 def test_a_drag_swaps_two_slots_and_selects_the_destination(make_ui: Callable[..., Ui]) -> None:

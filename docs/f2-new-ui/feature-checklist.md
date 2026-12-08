@@ -63,19 +63,19 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 |---|---|---|---|---|
 | P1 | Profile list with all profile names; one profile is selected at a time | `ui_profiles.TkProfileListView`, `key_grid_flow.select_profile` | 4.2 done | both |
 | P2 | Select a profile: the key grid shows it, the expansion page goes back to module 1, the key selection clears | `key_grid_flow.select_profile` | 4.2 done | both |
-| P3 | New: asks "New profile name?". The name is cleaned and cut to 15 bytes (B105), with dots and spaces at the end removed (B120) | `profile_list_flow.add_profile`, `profile_store.clean_input` | 4.3 implemented | both |
-| P4 | Duplicate: asks "New name?" with the source name filled in; copies the profile and all its keys | `profile_list_flow.duplicate_selected` | 4.3 implemented | both |
-| P5 | Rename: asks "New name?" with the current name filled in; the profile may change only the case of its own name | `profile_list_flow.rename_selected` | 4.3 implemented | both |
-| P6 | New, Duplicate, Rename refuse a name that clashes (case and trailing dots or spaces ignored, B12) | `profile_names.is_name_taken` | 4.3 implemented | both |
-| P7 | New and Duplicate are disabled at the profile limit: 63 on a Pro (B106), 31 on a 2020 (B103) | `profile_list_flow._is_full`, `profile_limit.max_profile_count` | 4.3 implemented | both |
-| P8 | Remove (X): asks "Remove profile "<name>" and all its keys? This cannot be undone." No is the default (B40) | `profile_list_flow.remove_selected` | 4.3 implemented | both |
-| P9 | Move up and move down (arrow buttons) | `profile_list_flow.shift_up`, `profile_list_flow.shift_down` | 4.3 implemented | both |
-| P10 | Background colour swatch: click opens a colour picker titled "Background color for <name> profile" | `profile_list_flow.pick_bg_color` | 4.3 implemented | both |
-| P11 | "Custom Key-down Color" checkbox. On sets the last picked colour, not the profile colour; off removes the key-down colour | `profile_list_flow.set_kd_color_enabled`, `app_state.INITIAL_LAST_RGB` | 4.3 implemented | both |
-| P12 | Key-down colour swatch: click opens a picker titled "Activation color for <name> profile" | `profile_list_flow.pick_kd_color` | 4.3 implemented | both |
-| P13 | "Dim Unused Keys" checkbox | `profile_list_flow.set_dim_unused` | 4.3 implemented | both |
-| P14 | "Increase RE Sensitivity": Upper and Lower checkboxes (encoder half-step), with a one-time notice "Only for SMOOTH encoders!" | `profile_list_flow.set_halfstep` (`_HALFSTEP_NOTICE`) | 4.3 implemented | Pro (Tk also shows it for a 2020) |
-| P15 | Profile edits hide the script panel and clear the key selection (B67) | `key_grid_flow.refresh_profile` | 4.3 | both |
+| P3 | New: asks "New profile name?". The name is cleaned and cut to 15 bytes (B105), with dots and spaces at the end removed (B120) | `profile_list_flow.add_profile`, `profile_store.clean_input` | 4.3 done | both |
+| P4 | Duplicate: asks "New name?" with the source name filled in; copies the profile and all its keys | `profile_list_flow.duplicate_selected` | 4.3 done | both |
+| P5 | Rename: asks "New name?" with the current name filled in; the profile may change only the case of its own name | `profile_list_flow.rename_selected` | 4.3 done | both |
+| P6 | New, Duplicate, Rename refuse a name that clashes (case and trailing dots or spaces ignored, B12) | `profile_names.is_name_taken` | 4.3 done | both |
+| P7 | New and Duplicate are disabled at the profile limit: 63 on a Pro (B106), 31 on a 2020 (B103) | `profile_list_flow._is_full`, `profile_limit.max_profile_count` | 4.3 done (`ProfileActions.test.tsx`) | both |
+| P8 | Remove (X): asks "Remove profile "<name>" and all its keys? This cannot be undone." No is the default (B40) | `profile_list_flow.remove_selected` | 4.3 done | both |
+| P9 | Move up and move down (arrow buttons) | `profile_list_flow.shift_up`, `profile_list_flow.shift_down` | 4.3 done | both |
+| P10 | Background colour swatch: click opens a colour picker titled "Background color for <name> profile" | `profile_list_flow.pick_bg_color` | 4.3 done | both |
+| P11 | "Custom Key-down Color" checkbox. On sets the last picked colour, not the profile colour; off removes the key-down colour | `profile_list_flow.set_kd_color_enabled`, `app_state.INITIAL_LAST_RGB` | 4.3 done | both |
+| P12 | Key-down colour swatch: click opens a picker titled "Activation color for <name> profile" | `profile_list_flow.pick_kd_color` | 4.3 done | both |
+| P13 | "Dim Unused Keys" checkbox | `profile_list_flow.set_dim_unused` | 4.3 done | both |
+| P14 | "Increase RE Sensitivity": Upper and Lower checkboxes (encoder half-step), with a one-time notice "Only for SMOOTH encoders!" | `profile_list_flow.set_halfstep` (`_HALFSTEP_NOTICE`) | 4.3 done: the two boxes show on a Pro only, since a 2020 has no encoders (D1) | Pro (Tk also shows it for a 2020) |
+| P15 | Profile edits hide the script panel and clear the key selection (B67) | `key_grid_flow.refresh_profile`; new UI `App.tsx` (no `State.key_editor`, no key settings or script) | 4.3 done: every edit that redraws the profile (New, Duplicate, Rename, Remove, the moves, the colours, Dim Unused Keys) clears the selection in the core; the encoder boxes and a refused edit keep it, as in Tk (`test_editor.py`, `ScriptEditor.test.tsx`) | both |
 | P16 | Up and Down arrow keys in the focused profile list move the selection and show that profile (Tk listbox default) | `ui_profiles._build_list` (`<<ListboxSelect>>`), `key_grid_flow.select_profile` | 4.2 done | both |
 | P17 | (new) Drag a profile tab onto another tab: the profile moves to that row and stays selected; Escape or a drop off the tabs cancels (edge case PR-17) | `editor.Editor._move_profile_to` (series of `profile_list_flow.shift_up` or `shift_down`), `profileReorder.useProfileReorder` | 4.3 done | both |
 | P18 | (new) "Move to position..." in the profile menu: asks for a row from 1 to the profile count and moves the selected profile there in one command (PR-17) | `editor.Editor._move_profile_to`, `ProfileMoveDialog` | 4.3 done | both |
@@ -98,7 +98,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | G10 | Rotary encoders: 6 action slots, RE1 and RE2, each turn right, turn left, push. The label shows name line 1 only | `ui_layout.ROTARY_CAPTIONS`, `key_slots.SLOT_ORDER`, `key_grid_flow.redraw_keys` | 4.4 done | Pro |
 | G11 | Expansion modules: 4 modules of 8 channels (CH1 to CH8), one module page at a time; "-" and "+" change the page; "Module N" shows the page | `key_grid_flow.show_page`, `key_grid_flow.next_page`, `key_grid_flow.previous_page`, `ui_layout.expansion_captions` | 4.4 done | Pro |
 | G12 | Hidden expansion pages are not drop targets (B82) | `key_grid_flow._visible` | 4.4 done | Pro |
-| G13 | 2020 stand-ins: "None on this duckyPad :(" and a "Check out duckyPad Pro" link in place of the encoders and the expansion modules. The new layout drops the empty parts; the link may move. The 2020 view omits the Pro-only sections. The product link belongs with the other links in 4.7. | `ui_key_grid.hide_encoders`, `ui_key_grid.hide_expansion`, `web_links.open_dpp_page` | 4.2 part; the link 4.7 done (More menu) | 2020 |
+| G13 | 2020 stand-ins: "None on this duckyPad :(" and a "Check out duckyPad Pro" link in place of the encoders and the expansion modules. The new layout drops the empty parts; the link may move. The 2020 view omits the Pro-only sections. The product link belongs with the other links in 4.7. | `ui_key_grid.hide_encoders`, `ui_key_grid.hide_expansion`, `web_links.open_dpp_page` | 4.2 done: the 2020 view has no encoders, module pages, encoder boxes or stand-in text, on purpose (D1); the link 4.7 done (More menu, for every model) (`key-grid.spec.ts`, `ProfileGrid.test.tsx`) | 2020 |
 | G14 | An unknown model (nothing loaded yet) shows the Pro parts. The app shows its empty state until a folder is loaded. An unknown connected device stops Connect with a message and loads nothing (C22). | `key_grid_flow.show_model` | 4.2, 4.9 done | both |
 | G15 | Reset of the grid and the selection before each load | `key_grid_flow.reset_ui` | 4.2 done | both |
 | G16 | (new) Arrow keys move the focus through the key grid by screen position, with a visible focus; Enter or Space selects (D10). Each block (switches, encoders, the shown module) is one Tab stop | `keyGrid.arrowTarget`, `ProfileGrid` | 4.4 done | both |
@@ -111,15 +111,15 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 
 | # | Feature | Where the rule lives | Slice | Applies to |
 |---|---|---|---|---|
-| K1 | Key name box: 2 lines of 7 characters, printable ASCII; line 1 must not be empty. Typing a name into an empty slot creates the key | `key_config_flow.rename_key`, `ui_text.clean_key_name_2lines`, `dp_constants.KEY_NAME_MAX_CHAR_PER_LINE` | 4.5 implemented | both |
-| K2 | Name limit hint: "5 Letters/2 Lines" (Pro portrait), "4 Letters/2 Lines" (Pro landscape), "7 Letters/1 Line" (2020). The enforced limit is 7 per line for both | `ui_key_config.KEY_NAME_LIMIT_PORTRAIT`, `KEY_NAME_LIMIT_LANDSCAPE`, `KEY_NAME_LIMIT_DP20` | 4.5 implemented | both |
-| K3 | 2020: the name box takes line 1 only; the key keeps its own line 2 (B50) | `key_config_flow.rename_key` | 4.5 implemented | 2020 |
-| K4 | "Remove Key": empties the slot, no question | `key_config_flow.remove_key` | 4.5 implemented | both |
-| K5 | "Custom Key Color" checkbox. On sets the last picked colour; off goes back to the profile colour | `key_config_flow.set_custom_color`, `app_state.AppState.last_rgb` | 4.5 implemented | both |
-| K6 | Key colour swatch: click opens a picker titled "Key color for <name>", starting at the key colour or the profile colour | `key_config_flow.pick_key_color` | 4.5 implemented | both |
-| K7 | "Press Any Key to Abort" checkbox (`ab` line, `$_ALLOW_ABORT` at compile) | `key_config_flow.set_allow_abort`, `compile_service.make_final_script` | 4.5 implemented | both |
-| K8 | "Disable Auto-Repeat" checkbox (`dr` line, `$_DONT_REPEAT` at compile) | `key_config_flow.set_dont_repeat`, `compile_service.make_final_script` | 4.5 implemented | both |
-| K9 | The last picked colour is shared by every colour picker and checkbox | `app_state.AppState.last_rgb` | 4.5 implemented | both |
+| K1 | Key name box: 2 lines of 7 characters, printable ASCII; line 1 must not be empty. Typing a name into an empty slot creates the key | `key_config_flow.rename_key`, `ui_text.clean_key_name_2lines`, `dp_constants.KEY_NAME_MAX_CHAR_PER_LINE` | 4.5 done | both |
+| K2 | Name limit hint: "5 Letters/2 Lines" (Pro portrait), "4 Letters/2 Lines" (Pro landscape), "7 Letters/1 Line" (2020). The enforced limit is 7 per line for both | `ui_key_config.KEY_NAME_LIMIT_PORTRAIT`, `KEY_NAME_LIMIT_LANDSCAPE`, `KEY_NAME_LIMIT_DP20` | 4.5 done | both |
+| K3 | 2020: the name box takes line 1 only; the key keeps its own line 2 (B50) | `key_config_flow.rename_key` | 4.5 done | 2020 |
+| K4 | "Remove Key": empties the slot, no question | `key_config_flow.remove_key` | 4.5 done | both |
+| K5 | "Custom Key Color" checkbox. On sets the last picked colour; off goes back to the profile colour | `key_config_flow.set_custom_color`, `app_state.AppState.last_rgb` | 4.5 done | both |
+| K6 | Key colour swatch: click opens a picker titled "Key color for <name>", starting at the key colour or the profile colour | `key_config_flow.pick_key_color` | 4.5 done | both |
+| K7 | "Press Any Key to Abort" checkbox (`ab` line, `$_ALLOW_ABORT` at compile) | `key_config_flow.set_allow_abort`, `compile_service.make_final_script` | 4.5 done | both |
+| K8 | "Disable Auto-Repeat" checkbox (`dr` line, `$_DONT_REPEAT` at compile) | `key_config_flow.set_dont_repeat`, `compile_service.make_final_script` | 4.5 done | both |
+| K9 | The last picked colour is shared by every colour picker and checkbox | `app_state.AppState.last_rgb` | 4.5 done | both |
 | K10 | (new) Undo (Ctrl+Z, or "Undo remove" in the grid hint) of Remove key, as for the last key swap (edge cases decision 8, KY-7, KY-17): one step for the last swap or remove; the key comes back with its scripts and is selected. Ctrl+Z works anywhere in the profile panel but a text box. Tk has no undo | `core_process.key_undo`, `editor.Editor._undo_key_edit` (`undo_key_edit`, `State.key_undo`), `app/src/keyUndo.ts` | 4.10 done | both |
 
 ## 5. Script editor
@@ -221,7 +221,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | A12 | Resource link "Troubleshooting" | `web_links.open_duckypad_troubleshooting_url` | 4.7 done | both |
 | A13 | Resource link "Accessories & Upgrades" | `web_links.open_tindie_store` | 4.7 done | both |
 | A14 | Linux as root: no browser opens; an info box and the URL on the console instead | `web_links.open_url_safe`, `ui_dialogs.show_root_notice` | 4.7 done | both (Linux) |
-| A15 | App data folders made at start (`profile_backups`, `hid_dump`, `dpds_libs`); welcome lines on the console | `tk_gui.prepare_app_data`, `startup_checks.load_stdlib` | 4.1 | both |
+| A15 | App data folders made at start (`profile_backups`, `hid_dump`, `dpds_libs`); welcome lines on the console | `tk_gui.prepare_app_data`, `startup_checks.load_stdlib`; new UI `operations.prepare_app_data` (`core.serve_stdio`) | 4.1 done: the core makes the app-data folder, `profile_backups` and `hid_dump` at start and `dpds_libs` with the stdlib load; its welcome lines go to its stderr, which the shell appends to `core.log`, so they mark each run. The last line reads "This log holds debug information." (`test_app_data.py`) | both |
 | A16 | Console log: tracebacks and warnings | `console_log.console` | 4.1 done (the shell appends the core's stderr to `core.log`) | both |
 | A17 | (new) Error display for core errors | `app/src/core/client.ts` (`CoreClient`), `app/src/App.tsx` (`ErrorList`) | 4.1 done | both |
 | A18 | (new) Keyboard shortcuts for the main actions (D10) | `app/src/shortcuts.ts` (`useShortcuts`), `SaveButton.tsx`, `keyUndo.ts`, `zoom.ts`; the list in Settings | 4.10 done: Ctrl+S Save, Ctrl+O Open folder, Ctrl+K Connect, Ctrl+1 to 9 and Page Up or Down a profile, `[` and `]` the expansion module, Ctrl+Z undo, the zoom keys (Cmd on macOS); none while a dialog of the page is open or the page waits. Ctrl+K for Connect comes with 4.9 | both |
@@ -245,15 +245,15 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | D12 | "Delete profiles?" (warning, No default) when the sync would remove profile folders; names the target; No cancels Save (B4) | `save_flow.confirm_profile_deletes`, `profile_delete_confirm.profile_changes` | 4.8 done | both |
 | D13 | "Delete old key files?" (warning, No default) for kept key files of a reassigned key or an abandoned profile. Yes deletes them; No keeps them and is remembered until the next load (B4) | `save_flow.ask_stale_key_files`, `stale_key_files.find_stale`, `load_notice.SkippedOnLoad.keep` | 4.8 done | both |
 | D14 | "Could not back up the duckyPad (folder) before saving": Save stops before any write | `save_flow.back_up_device`, `device_backup.backup_failed_text` | 4.8 done | both |
-| D15 | Remove profile confirm (see P8) | `profile_list_flow.remove_selected` | 4.3 | both |
+| D15 | Remove profile confirm (see P8) | `profile_list_flow.remove_selected` | 4.3 done: the core asks its warning with the profile name; the page focuses No, and No keeps the profile (`test_editor.py`, `profile-actions.spec.ts`) | both |
 | D16 | One-time notices: encoder half-step (P14), On Release (S4) | `profile_list_flow.set_halfstep`, `script_editor_flow.show_release_script` | 4.3, 4.6 done | both |
 | D17 | (new) A question open when the window closes or crashes is answered No (rule 4) | `close_flow` (core side in phase 3) | 4.10 done: a reloaded page's `hello` answers it, and the page shows no stale question | both |
 
 ## Known Tk quirks the new UI does not need to copy
 
-These are not features. Each needs a decision when its slice starts.
+These are not features. Each item says what the new UI does instead.
 
-- The expansion "-" and "+" buttons work before anything is loaded (`ui_key_grid.build_expansion`).
-- The name hint says 5 or 4 letters on a Pro, but the limit is 7 (`ui_key_config.KEY_NAME_LIMIT_*`).
+- The expansion "-" and "+" buttons work before anything is loaded (`ui_key_grid.build_expansion`). The new UI shows no module buttons before a load, and they are off while the tree is not editable (4.4).
+- The name hint says 5 or 4 letters on a Pro, but the limit is 7 (`ui_key_config.KEY_NAME_LIMIT_*`). The new UI keeps the hint (K2) and counts each line under the box, warning past the hint and showing what is stored (4.5).
 - Text undo is not reset when the key changes, so Ctrl+Z can bring back another key's text (`ui_script_editor._build_textbox`, UNCERTAIN). The new UI keeps one undo history per key and tab (slice 4.6).
-- The key slots are mouse-only (research.md §3). D10 replaces this.
+- The key slots are mouse-only (research.md §3). D10 replaces this (G16 to G18).
