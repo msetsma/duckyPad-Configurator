@@ -157,13 +157,17 @@ jobs:
           grep -q 'Signature=adhoc' codesign.txt || { echo 'the app is not ad-hoc signed'; exit 1; }
           uv run --locked --no-dev python tools/release/core_hello.py --frozen "$app/Contents/Resources/core/duckypad_core"
           hdiutil detach "$mnt"
-      - name: Smoke test the app in the .dmg (macOS)
+      # Installed the way a user does, by a copy to /Applications. Not run in place: the shell refuses an exe
+      # path with a symlink in it (Tauri's current_exe on macOS), and mktemp's /var is one, so it would find
+      # no core ("unknown path").
+      - name: Install the app from the .dmg and smoke test it (macOS)
         if: runner.os == 'macOS'
         run: |
           mnt=$(mktemp -d)
           hdiutil attach "$PACKAGES"/*.dmg -nobrowse -readonly -mountpoint "$mnt"
-          trap 'hdiutil detach "$mnt"' EXIT
-          uv run --locked --no-dev python tools/release/app_smoke.py --shots smoke             "$mnt/duckyPad Configurator.app/Contents/MacOS/duckypad-configurator"
+          ditto "$mnt/duckyPad Configurator.app" "/Applications/duckyPad Configurator.app"
+          hdiutil detach "$mnt"
+          uv run --locked --no-dev python tools/release/app_smoke.py --shots smoke             "/Applications/duckyPad Configurator.app/Contents/MacOS/duckypad-configurator"
       - name: Unpack the .deb and the .rpm and check their cores (Linux)
         if: runner.os == 'Linux'
         env:
