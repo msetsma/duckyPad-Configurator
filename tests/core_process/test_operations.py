@@ -176,6 +176,14 @@ SCENARIOS = {
         scan=None,
         platform='darwin',
     ),
+    'connect_scan_fails_on_linux_and_opens_a_folder': Scenario(
+        tree=_tree('pro_typical'),
+        steps=(Step('connect'),),
+        answers=(True, TARGET, True, True),
+        order=(INFO, FOLDER, MADE_FROM, USE_ON),  # the udev rule hint, OK/Cancel as Tk's sudo text (F2 5.4)
+        scan=None,
+        platform='linux',
+    ),
     'connect_finds_nothing_and_opens_a_folder': Scenario(
         tree=_tree('pro_typical'),
         steps=(Step('connect'), Step('save')),
@@ -385,7 +393,7 @@ def _run_direct(side: Side, answers: Sequence[object], last_step: int | None = N
     )
     save_ui = device_wiring.SaveUi(msc_drive=lambda info: None, progress=lambda text: None, pump=lambda: None)
     connect_deps = adapters.connect_deps(connect_ui)
-    # The core shows the macOS Input Monitoring hint where Tk asks its sudo question (F6).
+    # The core shows the macOS Input Monitoring or the Linux udev rule hint where Tk asks its own question (F6).
     connect_deps = replace(connect_deps, open_failed_hint=connect_prompts.open_failed_hint(connect_deps.platform))
     connect_ports = ConnectPorts(ui, ui, grid, connect_deps, GRID_ERRORS)
     save_ports = SavePorts(ui, ui, grid, adapters.save_deps(save_ui, DEFAULT_BACKUP_KEEP))

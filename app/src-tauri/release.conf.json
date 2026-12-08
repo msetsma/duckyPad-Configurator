@@ -2,6 +2,18 @@
   "$schema": "https://schema.tauri.app/config/2",
   "bundle": {
     "resources": { "target/frozen/dist/duckypad_core/": "core/" },
-    "macOS": { "signingIdentity": "-" }
+    "macOS": { "signingIdentity": "-" },
+    "linux": {
+      "deb": {
+        "files": { "/usr/lib/udev/rules.d/41-duckypad.rules": "../../tools/hw/41-duckypad.rules" },
+        "postInstallScript": "linux/udev-reload.sh",
+        "postRemoveScript": "linux/udev-reload.sh"
+      },
+      "rpm": {
+        "files": { "/usr/lib/udev/rules.d/41-duckypad.rules": "../../tools/hw/41-duckypad.rules" },
+        "postInstallScript": "linux/udev-reload.sh",
+        "postRemoveScript": "linux/udev-reload.sh"
+      }
+    }
   }
 }

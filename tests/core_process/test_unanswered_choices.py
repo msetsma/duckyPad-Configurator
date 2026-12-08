@@ -111,16 +111,24 @@ def test_a_model_question_without_an_answer_keeps_the_previous_target(
     assert session.device.device_type == session.device.dp24
 
 
-def test_a_scan_failed_question_without_an_answer_loads_nothing(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
-    """macOS: the core shows the Input Monitoring hint (F6), OK asks for a folder. A gone UI does nothing."""
-    scenario = replace(SCENARIOS['connect_finds_nothing_and_opens_a_folder'], scan=None, platform='darwin')
+@pytest.mark.parametrize(
+    ('platform', 'hint'),
+    [('darwin', connect_prompts.INPUT_MONITORING_HINT), ('linux', connect_prompts.UDEV_RULE_HINT)],
+    ids=['macos_input_monitoring', 'linux_udev_rule'],
+)
+def test_a_scan_failed_question_without_an_answer_loads_nothing(
+    tmp_path: Path, make_peer: Callable[..., Peer], platform: str, hint: str
+) -> None:
+    """The core shows the platform's hint (F6, F2 5.4), OK asks for a folder. A gone UI does nothing."""
+    scenario = replace(SCENARIOS['connect_finds_nothing_and_opens_a_folder'], scan=None, platform=platform)
     side = _side(tmp_path, 'core', scenario)
     peer = make_peer(build=_core_build(side))
     peer.hello()
     peer.send({'type': 'cmd', 'id': 1, 'command': {'name': 'connect'}})
     question = peer.recv_until_type('question')
     assert (question['kind'], question['title']) == ('askokcancel', 'Info')
-    assert connect_prompts.INPUT_MONITORING_HINT in question['message']
+    assert question['message'] == connect_prompts.open_failed_text(hint)
+    assert 'sudo!' not in question['message']  # not Tk's "please run me in sudo!"
     peer.send({'type': 'hello', 'protocol': PROTOCOL})
     end = peer.recv_until_reply(1)
     assert end[-1]['ok'] is True

@@ -4,6 +4,8 @@ import re
 
 from src_paths import REPO
 
+from dpconfig.service_layer import connect_prompts
+
 
 NOTES = REPO / 'app' / 'release-notes.md'
 WORKFLOW = REPO / '.github' / 'workflows' / 'release.yml'
@@ -36,3 +38,10 @@ def test_the_udev_rule_link_names_a_file_in_the_repo() -> None:
     links = RULE_LINK.findall(_notes())
     assert links == ['tools/hw/41-duckypad.rules']
     assert (REPO / links[0]).is_file()
+
+
+def test_the_linux_section_says_the_package_installs_the_rule() -> None:
+    """F2 5.4: the .deb and .rpm install the rule where the core's Connect hint says it is."""
+    linux = _notes().split('### Linux (untested)', 1)[1]
+    assert f'as `{connect_prompts.UDEV_RULE_PATH}`' in linux
+    assert 'Removing the package removes the rule.' in linux
