@@ -182,6 +182,16 @@ jobs:
           done
           rpmroot=$(mktemp -d)
           rpm -qip "$PACKAGES"/*.rpm
+          # Tauri writes the pre-release with "~" ("5.0.0~alpha.1"), which rpm sorts before the release.
+          # Checked here, so no pre-release ships that the final release could not upgrade.
+          version=$(node -p "require('./app/package.json').version")
+          rpm_want=${version/-/\~}
+          rpm_version=$(rpm -qp --queryformat '%{VERSION}' "$PACKAGES"/*.rpm)
+          [ "$rpm_version" = "$rpm_want" ] || { echo "the .rpm version is $rpm_version, not $rpm_want"; exit 1; }
+          if [ "$rpm_version" != "$version" ]; then
+            order=$(rpm --eval "%{lua:print(rpm.vercmp('$rpm_version', '${version%%-*}'))}")
+            [ "$order" = "-1" ] || { echo "$rpm_version does not sort below ${version%%-*} (vercmp: $order)"; exit 1; }
+          fi
           check_rule .rpm "$(rpm -qp --queryformat '[%{FILEMODES:perms} %{FILENAMES}\n]' "$PACKAGES"/*.rpm)"
           rpm -qp --scripts "$PACKAGES"/*.rpm
           check_hook '.rpm %post' "$(rpm -qp --queryformat '%{POSTIN}' "$PACKAGES"/*.rpm)"
