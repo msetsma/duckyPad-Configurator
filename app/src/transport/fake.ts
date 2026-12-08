@@ -3,6 +3,7 @@
 // hello first, the state after an accepted hello, queries answered at once, versioned states,
 // questions and flush requests that wait for their answer, and the close request.
 import {
+  OTHER_SESSION,
   PROTOCOL,
   type ClientMessage,
   type Command,
@@ -32,6 +33,8 @@ export interface FakeOptions {
   /** Delay of each core message in ms (0: next macrotask). */
   delay?: number;
   pickerPath?: string | null;
+  /** Start behind the `other_session` gate, as a core whose lock another core holds; `endOperation` opens it. */
+  otherSession?: boolean;
 }
 
 const SAMPLE_PROFILES: readonly ProfileView[] = ['Shortcuts', 'Media'].map((name, index) => ({
@@ -134,6 +137,7 @@ export class FakeCore implements Transport {
     this.protocol = options.protocol ?? PROTOCOL;
     this.delay = options.delay ?? 0;
     this.pickerPath = options.pickerPath === undefined ? '/example/profiles' : options.pickerPath;
+    if (options.otherSession) this.state = { ...this.state, operation: OTHER_SESSION };
   }
 
   // --- Transport -------------------------------------------------------------
@@ -163,6 +167,8 @@ export class FakeCore implements Transport {
       this.emit(this.state);
       return this.reply(msg.id);
     }
+    // Behind the other_session gate nothing was loaded or edited: the window may close at once.
+    if (this.state.operation === OTHER_SESSION && command.name === 'close_request') return this.reply(msg.id);
     if (this.state.operation) return this.reply(msg.id, 'refused', `${this.state.operation} is running`);
     switch (command.name) {
       case 'open_folder':

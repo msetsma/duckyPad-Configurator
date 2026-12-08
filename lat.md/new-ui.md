@@ -113,6 +113,14 @@ The shell brings the main window back with its last size, position and maximised
 
 A manual run of [[.github/workflows/app.yml]] builds an unsigned NSIS installer for Windows. [[app/build-windows-test.ps1]] freezes the Python core, and [[app/src-tauri/windows-test.conf.json]] includes it under the installed resources.
 
+## Release packages
+
+The `v5.*` tag that equals the version in `app/package.json` builds the new app's packages on each OS and drafts a GitHub release; the owner publishes it. Tk and the new app share the `v<version>` tags, told apart by version (D11).
+
+[[tools/release/release_tag.py#classify]] picks the app whose version equals the tag: `THIS_VERSION_NUMBER` for Tk, `version` in `app/package.json` for the new app, the one version source its copies must match. [[tools/release/release_tag.py#UNRELEASED_APP_VERSION]] is never released, and once the app version leaves it, Tk tags are refused (D12).
+
+[[.github/workflows/app-package.yml]] freezes the core with PyInstaller one-folder from the locked environment and builds an NSIS installer, an ad-hoc signed `.dmg` and a `.deb` and `.rpm` with [[app/src-tauri/release.conf.json]]. [[tools/release/core_hello.py#check]] sends `hello` to the frozen core and to the copy in each package. [[.github/workflows/release.yml]] puts [[app/release-notes.md]] (unsigned-app steps, Linux untested) before the generated notes. A manual run of the app workflow is the dry run.
+
 ## Core protocol
 
 JSON objects, one per line each way, over the core's stdin and stdout. The records are Pydantic models; the client rules are in [[docs/f2-new-ui/core-protocol.md]].
@@ -134,6 +142,16 @@ Each command is a query, an edit or an operation, and the kind decides when it m
 The dialog bridge turns a flow's dialog call into a `question` and blocks for the `answer`. If the page is gone, the core answers in whatever way stops writes.
 
 [[src/dpconfig/entrypoints/core_process/bridge.py#Questions]] holds the open question; end of file on stdin, a new `hello` or a failed write answers it. Where No stops or cancels, a missing answer is No. Where No or OK would go on writing, such as Save's stale key file question and its skipped-items notice, a missing answer cancels the operation (owner decision D17). A Save already writing to the device is never killed halfway, and the shell never kills the core.
+
+### One core per app-data folder
+
+Each core holds an exclusive lock on a file in the app-data folder for its whole life, so a relaunch never writes a duckyPad that a core left by a crashed shell still saves.
+
+[[src/dpconfig/adapters/session_lock.py#SessionLock]] takes the lock without waiting: `fcntl.flock` on macOS and Linux, `msvcrt.locking` on Windows ([[src/dpconfig/adapters/session_lock.py#platform_calls]]). The OS drops it when the process ends, also after a crash or a kill. Where locking cannot work, the core logs a warning and runs without it.
+
+[[src/dpconfig/entrypoints/core_process/core.py#serve_stdio]] holds it while the core serves. A core that finds it taken starts with `State.operation` set to [[src/dpconfig/entrypoints/core_process/protocol.py#OTHER_SESSION]]: the gate refuses every edit and operation, and `close_request` is `ok` at once because nothing was loaded. The flow thread tries again before each idle tick ([[src/dpconfig/entrypoints/core_process/core.py#Core#_open_gate]], via [[src/dpconfig/entrypoints/core_process/core.py#FlowHooks]]) and opens the gate when it gets the lock.
+
+The lock covers the whole folder, not one device, so a second window also waits until the first closes. [[app/src/status.ts#statusLine]] shows "Waiting for the last session to finish its Save..." meanwhile. The Tk app and the `push` command take no lock. Tests: [[tests/core_process/test_session_lock.py]] (two real processes on this OS, fakes for the other OS's calls), [[tests/core_process/test_other_session.py]] (the gate, and two real cores) and [[app/src/OtherSession.test.tsx]].
 
 ### Generated types
 

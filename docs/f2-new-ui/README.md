@@ -2,7 +2,7 @@
 
 Implementation plan for feature F2 ([roadmap.md](../roadmap.md)). It was agreed with the owner on 2026-12-03. The research behind it is summarised in [research.md](research.md).
 
-**Status:** phases 0 through 3 are complete. The [Windows spike](01-spike-windows.md) lists the outstanding hardware and clean-machine checks. The phase 4 app can open a local folder and display profiles and keys. Try it with the [Windows test installer](../../app/README.md#try-a-windows-test-build). The [slice table](04-new-ui-slices.md) lists the remaining editing, Save and device work.
+**Status:** phases 0 through 3 are complete. The [Windows spike](01-spike-windows.md) lists the outstanding hardware and clean-machine checks. The phase 4 app can open a local folder and display profiles and keys. Try it with the [Windows test installer](../../app/README.md#try-a-windows-test-build). The [slice table](04-new-ui-slices.md) lists the remaining editing, Save and device work. The release pipeline of [phase 6.1](06-release-and-tk-retirement.md#61-release-pipeline) is built; the new app has had no release yet.
 
 ## 1. Decisions (owner, 2026-12-03)
 
@@ -80,7 +80,7 @@ The install text in the README and on the release page must explain these steps.
 
 | # | Question | Decide by |
 |---|---|---|
-| Q4 | Linux package forms: `.deb`, `.rpm`, AppImage, or a subset? An AppImage cannot install the udev rule. | When the Linux checks run (D15) |
+| Q4 | Linux package forms: `.deb`, `.rpm`, AppImage, or a subset? An AppImage cannot install the udev rule. Provisional answer (2026-12-08, phase 6.1, reversible): `.deb` and `.rpm`, no AppImage ([06](06-release-and-tk-retirement.md#61-release-pipeline)). | Confirm when the Linux checks run (D15) |
 | Q5 | Does the source zip for pip users (`_zip_source.py`) stay after Tk is removed? Without Tk it has no UI unless it carries the built web files and a way to show them. | Phase 6 |
 | Q6 | Minimum OS versions. The system webview sets them (WebView2 on Windows, WKWebView on macOS, WebKitGTK 4.1 on Linux, for example Ubuntu 22.04 and later). | Phase 5; the Linux minimum when the Linux checks run (D15) |
 

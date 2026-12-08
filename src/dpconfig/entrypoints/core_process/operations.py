@@ -28,9 +28,10 @@ import webbrowser
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
+from pathlib import Path
 from typing import Any
 
-from dpconfig.adapters import check_update, ds_stdlib
+from dpconfig.adapters import check_update, ds_stdlib, session_lock
 from dpconfig.adapters.console_log import console
 from dpconfig.adapters.shared import app_save_path, backup_path, ensure_dir, ext_lib_path
 from dpconfig.entrypoints.common import backup_folder, device_wiring, web_links
@@ -84,6 +85,7 @@ from dpconfig.service_layer.update_label import LabelColors, UpdateLabel
 __all__ = [
     'BACKUPS_TEXT',
     'BACKUPS_TITLE',
+    'CORE_LOCK_PATH',
     'EXPORT_TITLE',
     'LINKS',
     'NOTHING_LOADED_TEXT',
@@ -116,6 +118,9 @@ LINKS: Mapping[str, Callable[[web_links.OpenUrl], None]] = {
 }
 
 logger = console  # the name ruff knows for a logger: a logged catch-all is not a blind one
+
+# The one-core lock (phase 6.1): each core holds it for its whole life (``core.serve_stdio``).
+CORE_LOCK_PATH = Path(app_save_path) / session_lock.LOCK_NAME
 
 # The core sends no colours for the firmware label yet; the UI styles it.
 _NO_COLORS = LabelColors(fg='', bg='')
@@ -198,7 +203,7 @@ def start_app_update_check(app: AppState, view: EditorView, version: str) -> Non
 
 
 def prepare_app_data() -> None:
-    """The app-data folders Save needs (Tk: ``tk_gui.prepare_app_data``, without the welcome lines)."""
+    """The app-data folders Save needs (Tk: ``tk_gui.prepare_app_data``, without the welcome lines); the lock file goes in the first."""
     ensure_dir(app_save_path)
     ensure_dir(backup_path)
 

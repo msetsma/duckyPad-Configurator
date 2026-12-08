@@ -1,6 +1,6 @@
 """TypeScript types of the core's message records (F2 phase 3), generated from ``protocol``.
 
-``render()`` is the whole ``app/src/generated/core-protocol.ts``: ``PROTOCOL``, one
+``render()`` is the whole ``app/src/generated/core-protocol.ts``: ``PROTOCOL``, ``OTHER_SESSION``, one
 ``type`` per enum and named union, and one ``interface`` per record, with the
 docstrings as comments. It walks every name in ``protocol.__all__`` and every
 record a field names, so a new record or enum needs no change here.
@@ -35,6 +35,9 @@ _HEADER = (
     '// Generated from src/dpconfig/entrypoints/core_process/protocol.py by\n'
     '// dpconfig.entrypoints.core_process.ts_types. Do not edit; regenerate from the repo root with\n'
     f'// {REGENERATE}\n'
+)
+_OTHER_SESSION_COMMENT = (
+    '/** `State.operation` while another core holds the one-core lock: every edit and operation is refused. */'
 )
 
 
@@ -154,7 +157,8 @@ def render() -> str:
     aliases = {name: value for name, value in public.items() if _is_union_alias(value)}
     writer = _Writer(aliases)
     client = _client_records()
-    blocks = [f'export const PROTOCOL = {protocol.PROTOCOL};']
+    other_session = f'export const OTHER_SESSION = {_literal(protocol.OTHER_SESSION)};'
+    blocks = [f'export const PROTOCOL = {protocol.PROTOCOL};', f'{_OTHER_SESSION_COMMENT}\n{other_session}']
     blocks += [f'export type {name} = {writer.expand(alias)};' for name, alias in aliases.items()]
     for value in public.values():
         if _is_record(value) or _is_enum(value):

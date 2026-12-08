@@ -1,5 +1,6 @@
 """F4: the MCP binding: the tool list and hints, refusals as tool errors, and the stdio entry command."""
 
+import errno
 import os
 import subprocess
 import sys
@@ -13,6 +14,7 @@ from mcp import Client, StdioServerParameters
 from mcp.types import TextContent
 from src_paths import SRC
 
+from dpconfig.entrypoints.mcp_server import tree_change
 from dpconfig.entrypoints.mcp_server.mcp_app import INSTRUCTIONS, build_server, main
 from mcp_server.mcp_support import make_workspace, write_files
 
@@ -166,6 +168,39 @@ def test_a_refusal_names_no_absolute_path(tmp_path: Path) -> None:
     assert texts[1].startswith("Error executing tool list_profiles: There is no folder 'nope'.")
     assert texts[2].startswith("Error executing tool clear_key: key1.dsb in 'pad/profile_Work' is a folder")
     assert not [t for t in texts if str(tmp_path) in t or str(tmp_path.resolve()) in t]
+
+
+def test_a_change_that_cannot_be_undone_says_what_it_left(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A write that fails part way, and whose undo fails too, names each file it left, under the root only."""
+    rename, delete = tree_change._rename, tree_change._delete
+
+    def no_config(source: Path, target: Path) -> None:
+        if target.name == 'config.txt':
+            raise OSError(errno.EIO, 'disk gone', str(target))
+        rename(source, target)
+
+    def no_delete(path: Path) -> None:
+        if path.name == 'key3.txt':
+            raise OSError(errno.EIO, 'disk gone', str(path))
+        delete(path)
+
+    async def body(client: Client) -> Any:
+        await client.call_tool('create_profile', {'name': 'Work', 'tree': 'pad'})
+        monkeypatch.setattr(tree_change, '_rename', no_config)
+        monkeypatch.setattr(tree_change, '_delete', no_delete)
+        changes = {'script': 'ENTER', 'name': 'New'}
+        return await client.call_tool('write_key', {'profile': 'Work', 'key': 3, 'changes': changes, 'tree': 'pad'})
+
+    result = _with_client(tmp_path, body)
+    text = result.content[0].text
+    assert result.is_error is True
+    assert text.startswith(
+        'Error executing tool write_key: A file could not be read or written: '
+        'Writing pad/profile_Work/config.txt failed (disk gone), and undoing the changes made before it failed too. '
+        'Left in the tree: pad/profile_Work/key3.txt is a new file (disk gone).'
+    )
+    assert str(tmp_path) not in text
+    assert str(tmp_path.resolve()) not in text
 
 
 def test_main_needs_an_existing_root(tmp_path: Path) -> None:

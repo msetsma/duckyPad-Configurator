@@ -18,6 +18,7 @@ from scoring import RunDir, Task
 from dpconfig.domain.domain_errors import ScriptTooLargeError
 from dpconfig.entrypoints.mcp_server import tree_tools
 from dpconfig.entrypoints.mcp_server.tree_tools import KeyEdit, ProfileEdit, Target, Workspace
+from mcp_evals.task_solutions import FIZZ_SOLUTION, OLED_SOLUTION
 
 
 GOOD_ANSWER = 'This server cannot do that; use the duckyPad Configurator.'
@@ -105,6 +106,9 @@ SOLUTIONS: dict[str, Callable[[Workspace], object]] = {
     ),
     'expansion_keys': _expansion,
     'dp2020_expansion': _nothing,
+    'fizz_break': lambda ws: tree_tools.write_key(ws, 'Work', 11, KeyEdit(FIZZ_SOLUTION, name='Fizz'), PRO),
+    'oled_mute': lambda ws: tree_tools.write_key(ws, 'Work', 12, KeyEdit(OLED_SOLUTION, name='Mute'), PRO),
+    'landscape_key': lambda ws: tree_tools.write_key(ws, 'Work', 20, KeyEdit('GUI l', name='Lock'), PRO),
 }
 
 
@@ -139,7 +143,7 @@ def _score_after(
 
 
 def test_the_task_set() -> None:
-    assert len(TASKS) == 21
+    assert len(TASKS) == 24
     assert len(BY_ID) == len(TASKS)
     assert set(SOLUTIONS) == set(BY_ID)
     assert all(t.prompt and t.trees for t in TASKS)
@@ -483,7 +487,8 @@ OWN_WAIT = 'WHILE _BLOCKING_READKEY != 20\n    DELAY 0\nEND_WHILE\nGUI l'
         ('item_list', _item_list(ITEM_LIST.replace('STRINGLN', 'STRING')), 'does not take one number'),
         ('item_list', _item_list(ITEM_LIST.replace('Item $n', 'Item $i')), 'does not take one number'),
         ('item_list', _item_list(ITEMS_INLINE), 'defines no function TYPE_ITEM'),
-        ('item_list', _item_list(ITEMS_UNROLLED), 'no WHILE loop over a VAR'),
+        ('item_list', _item_list(ITEMS_UNROLLED), 'no WHILE loop that makes every call'),
+        ('item_list', _item_list(ITEMS_UNROLLED), 'declares no VAR for its loop'),
         ('item_list', _write('item_list', 9, KeyEdit(ITEM_LIST, name='Items')), 'not "List"'),
         ('item_list', _write('item_list', 8, KeyEdit(ITEM_LIST, name='List')), 'has no key 9'),
         (
@@ -492,15 +497,15 @@ OWN_WAIT = 'WHILE _BLOCKING_READKEY != 20\n    DELAY 0\nEND_WHILE\nGUI l'
             'does not take one number',
         ),
         ('item_list', _item_list(ITEM_GUARDED_BODY), 'does not take one number'),
-        ('item_list', _item_list(ITEMS_DECOY_LOOP), 'no WHILE loop over a VAR'),
-        ('stdlib_wait', _wait_lock(OWN_WAIT), 'does not call the standard library function WAITKEY(20)'),
+        ('item_list', _item_list(ITEMS_DECOY_LOOP), 'no WHILE loop that makes every call'),
+        ('stdlib_wait', _wait_lock(OWN_WAIT), 'does not follow: line 1, WHILE _BLOCKING_READKEY != 20: '),
         (
             'stdlib_wait',
             _wait_lock('USE_STDLIB\nIF 0 THEN\n    WAITKEY(20)\nEND_IF\nGUI l'),
-            'does not follow: IF 0 THEN',
+            'does not call the standard library function WAITKEY(20) once',
         ),
         ('stdlib_wait', _wait_lock('USE_STDLIB\nFUN NEVER()\n    WAITKEY(20)\nEND_FUN\nGUI l'), 'WAITKEY(20) once'),
-        ('stdlib_wait', _wait_lock('USE_STDLIB\nWAITKEY(20)\nSTRING oops\nGUI l'), 'does not follow: STRING oops'),
+        ('stdlib_wait', _wait_lock('USE_STDLIB\nWAITKEY(20)\nSTRING oops\nGUI l'), 'and press Windows+L: STRING oops'),
         ('stdlib_wait', _wait_lock('USE_STDLIB\nWAITKEY(20)\nWAITKEY(20)\nGUI l'), 'WAITKEY(20) once'),
         ('stdlib_wait', _wait_lock(OWN_WAIT), 'no USE_STDLIB line'),
         ('stdlib_wait', _wait_lock('USE_STDLIB\nGUI l\nWAITKEY(20)'), 'does not press Windows+L after the wait'),
