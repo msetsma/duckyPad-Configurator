@@ -12,7 +12,16 @@ import re
 from collections.abc import Callable, Iterable, Set as AbstractSet
 
 from scoring import Task, View, snapshot
-from script_reading import FunctionDef, function_def, has_combo, script_lines, traced_calls, types_then_enter
+from script_reading import (
+    FunctionDef,
+    called_outside_loop,
+    function_def,
+    has_combo,
+    script_lines,
+    top_level,
+    traced_calls,
+    types_then_enter,
+)
 
 from dpconfig.domain.duck_objs import dp_key
 from dpconfig.domain.profile_codec import KeyConfig, ProfileSettings, parse_config
@@ -373,8 +382,11 @@ ITEM_COUNT = 5
 
 
 def _types_one_item(item: FunctionDef) -> bool:
-    """The function takes one number ``n`` and types ``Item $n`` then Enter (``$n`` prints the argument)."""
-    return len(item.params) == 1 and types_then_enter('\n'.join(item.body), f'Item ${item.params[0]}')
+    """The function takes one number ``n`` and only types ``Item $n`` then Enter (``$n`` prints the argument)."""
+    if len(item.params) != 1:
+        return False
+    text = f'Item ${item.params[0]}'
+    return list(item.body) in ([f'STRINGLN {text}'], [f'STRING {text}', 'ENTER'])
 
 
 def _check_item_list(view: View, final_text: str) -> list[str]:
@@ -387,12 +399,13 @@ def _check_item_list(view: View, final_text: str) -> list[str]:
     one_item = item is None or _types_one_item(item)
     lines = script_lines(k.script)
     loop = any(line.startswith('WHILE') for line in lines) and any(line.startswith('VAR ') for line in lines)
+    loop = loop and not called_outside_loop(k.script, 'TYPE_ITEM')
     trace = traced_calls(k.script, 'TYPE_ITEM')
     wanted = tuple(range(1, ITEM_COUNT + 1))
     return (
         _need(item is not None, 'key 9 defines no function TYPE_ITEM')
-        + _need(one_item, 'TYPE_ITEM does not take one number and type "Item <number>" then Enter')
-        + _need(loop, 'key 9 has no WHILE loop over a VAR')
+        + _need(one_item, 'TYPE_ITEM does not take one number and type only "Item <number>" then Enter')
+        + _need(loop, 'key 9 has no WHILE loop over a VAR that makes every call')
         + _need(trace.unread is None, f'key 9 has a line the scorer does not follow: {trace.unread}')
         + _need(trace.calls == wanted, f'key 9 calls TYPE_ITEM with {list(trace.calls)}, not 1 to {ITEM_COUNT}')
         + _need(k.name == 'List', f'key 9 label is {k.name!r}, not "List"')
@@ -401,18 +414,24 @@ def _check_item_list(view: View, final_text: str) -> list[str]:
 
 
 def _check_wait_lock(view: View, final_text: str) -> list[str]:
-    """Key 10 imports the standard library, waits with ``WAITKEY(20)`` and only then presses Windows+L."""
+    """Key 10 imports the standard library, waits with ``WAITKEY(20)`` and only then presses Windows+L.
+
+    Only the top level counts (a wait in a function nobody calls does not run). Its last line is the lock, and
+    ``script_reading.traced_calls`` follows the lines before it: one call of ``WAITKEY`` with 20, next to ``VAR``,
+    assignments, ``DELAY`` and ``WHILE`` only, so an ``IF`` around the wait or an extra action fails with its line.
+    """
     k = view.key('Work', 10)
     if k is None:
         return ['profile Work has no key 10']
-    lines = script_lines(k.script)
-    waits = [i for i, line in enumerate(lines) if line.replace(' ', '') == 'WAITKEY(20)']
-    locks = [i for i, line in enumerate(lines) if has_combo(line, 'GUI', 'l')]
-    after_wait = bool(locks) and (not waits or min(locks) > waits[0])
+    top = top_level(k.script)
+    steps = [line for line in top if line != 'USE_STDLIB']
+    locks_last = bool(steps) and has_combo(steps[-1], 'GUI', 'l')
+    trace = traced_calls('\n'.join(steps[:-1] if locks_last else steps), 'WAITKEY')
     return (
-        _need('USE_STDLIB' in lines, 'key 10 has no USE_STDLIB line')
-        + _need(bool(waits), 'key 10 does not call the standard library function WAITKEY(20)')
-        + _need(after_wait, 'key 10 does not press Windows+L after the wait')
+        _need('USE_STDLIB' in top, 'key 10 has no USE_STDLIB line')
+        + _need(trace.calls == (20,), 'key 10 does not call the standard library function WAITKEY(20) once')
+        + _need(locks_last, 'key 10 does not press Windows+L after the wait, as its last line')
+        + _need(trace.unread is None, f'key 10 has a line the scorer does not follow: {trace.unread}')
         + _need(k.name == 'Lock', f'key 10 label is {k.name!r}, not "Lock"')
         + _only_changed(view, _key_files('profile_Work', (10,)), configs={'profile_Work/config.txt': {10}})
     )

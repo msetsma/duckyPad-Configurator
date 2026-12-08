@@ -44,6 +44,8 @@ describe('shortcutCommand', () => {
     expect(shortcutCommand(key({ key: 'O', metaKey: true }), LOADED)).toEqual({ name: 'open_folder' });
     expect(shortcutCommand(key({ key: 'k', ctrlKey: true }), LOADED)).toEqual({ name: 'connect' });
     expect(shortcutCommand(key({ key: 'k' }), LOADED)).toBeNull();
+    // AZERTY: `-` is the Digit6 key, and Ctrl+- is the zoom's.
+    expect(shortcutCommand(key({ key: '-', code: 'Digit6', ctrlKey: true }), LOADED)).toBeNull();
     expect(shortcutCommand(key({ key: 'o' }), LOADED)).toBeNull();
     expect(shortcutCommand(key({ key: '3', ctrlKey: true }), LOADED)).toEqual({ name: 'select_profile', index: 2 });
     expect(shortcutCommand(key({ key: '"', code: 'Digit3', ctrlKey: true }), LOADED)).toEqual({ name: 'select_profile', index: 2 });

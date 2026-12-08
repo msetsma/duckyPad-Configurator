@@ -17,7 +17,17 @@ from dataclasses import dataclass, field, replace
 from dsvm_common import replace_operators
 
 
-__all__ = ['FunctionDef', 'Trace', 'function_def', 'has_combo', 'script_lines', 'traced_calls', 'types_then_enter']
+__all__ = [
+    'FunctionDef',
+    'Trace',
+    'called_outside_loop',
+    'function_def',
+    'has_combo',
+    'script_lines',
+    'top_level',
+    'traced_calls',
+    'types_then_enter',
+]
 
 _ALIASES = {'WINDOWS': 'GUI', 'COMMAND': 'GUI', 'CONTROL': 'CTRL', 'OPTION': 'ALT', 'UPARROW': 'UP'}
 
@@ -92,6 +102,25 @@ def _blocks(lines: list[str]) -> tuple[dict[str, FunctionDef], list[str]]:
 def function_def(script: str | None, name: str) -> FunctionDef | None:
     """The function ``name`` the script defines (``FUN`` or ``FUNCTION``), or None."""
     return _blocks(script_lines(script))[0].get(name)
+
+
+def top_level(script: str | None) -> list[str]:
+    """The script's lines outside every ``FUN`` block: what runs when the key is pressed."""
+    return _blocks(script_lines(script))[1]
+
+
+def called_outside_loop(script: str | None, name: str) -> bool:
+    """A top-level line calls ``name`` outside every ``WHILE`` block."""
+    call = re.compile(rf'{re.escape(name)}\s*\(')
+    depth = 0
+    for line in top_level(script):
+        if _WHILE.fullmatch(line):
+            depth += 1
+        elif line == 'END_WHILE':
+            depth -= 1
+        elif depth <= 0 and call.match(line):
+            return True
+    return False
 
 
 _BINARY: Mapping[type[ast.operator], Callable[[int, int], int]] = {
@@ -210,7 +239,7 @@ def traced_calls(script: str | None, name: str) -> Trace:
     ``<name>(<expr>)`` and ``DELAY``. Any other top-level line (``IF``, ``LBREAK``, a call of another function), a
     name with no value yet, or more than 10,000 steps ends the trace.
     """
-    top = _blocks(script_lines(script))[1]
+    top = top_level(script)
     call = re.compile(rf'{re.escape(name)}\s*\((.*)\)')
     walk = _Walk()
     try:

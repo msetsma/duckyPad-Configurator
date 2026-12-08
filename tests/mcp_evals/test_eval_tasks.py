@@ -470,6 +470,8 @@ def _wait_lock(script: str) -> Callable[[Workspace], object]:
 ITEM_FROM_ZERO = ITEM_LIST.replace('VAR i = 1', 'VAR i = 0').replace('i <= 5', 'i < 5')
 ITEMS_INLINE = 'VAR i = 1\nWHILE i <= 5\n    STRINGLN Item $i\n    i = i + 1\nEND_WHILE'
 ITEMS_UNROLLED = 'FUN TYPE_ITEM(n)\n    STRINGLN Item $n\nEND_FUN\n' + ''.join(f'TYPE_ITEM({n})\n' for n in range(1, 6))
+ITEM_GUARDED_BODY = ITEM_LIST.replace('    STRINGLN Item $n', '    IF n > 3 THEN\n        STRINGLN Item $n\n    END_IF')
+ITEMS_DECOY_LOOP = ITEMS_UNROLLED.replace('END_FUN\n', 'END_FUN\nVAR i = 0\nWHILE i < 0\nEND_WHILE\n')
 OWN_WAIT = 'WHILE _BLOCKING_READKEY != 20\n    DELAY 0\nEND_WHILE\nGUI l'
 
 
@@ -484,7 +486,22 @@ OWN_WAIT = 'WHILE _BLOCKING_READKEY != 20\n    DELAY 0\nEND_WHILE\nGUI l'
         ('item_list', _item_list(ITEMS_UNROLLED), 'no WHILE loop over a VAR'),
         ('item_list', _write('item_list', 9, KeyEdit(ITEM_LIST, name='Items')), 'not "List"'),
         ('item_list', _write('item_list', 8, KeyEdit(ITEM_LIST, name='List')), 'has no key 9'),
+        (
+            'item_list',
+            _item_list(ITEM_LIST.replace('Item $n', 'Item $n\n    STRINGLN Extra')),
+            'does not take one number',
+        ),
+        ('item_list', _item_list(ITEM_GUARDED_BODY), 'does not take one number'),
+        ('item_list', _item_list(ITEMS_DECOY_LOOP), 'no WHILE loop over a VAR'),
         ('stdlib_wait', _wait_lock(OWN_WAIT), 'does not call the standard library function WAITKEY(20)'),
+        (
+            'stdlib_wait',
+            _wait_lock('USE_STDLIB\nIF 0 THEN\n    WAITKEY(20)\nEND_IF\nGUI l'),
+            'does not follow: IF 0 THEN',
+        ),
+        ('stdlib_wait', _wait_lock('USE_STDLIB\nFUN NEVER()\n    WAITKEY(20)\nEND_FUN\nGUI l'), 'WAITKEY(20) once'),
+        ('stdlib_wait', _wait_lock('USE_STDLIB\nWAITKEY(20)\nSTRING oops\nGUI l'), 'does not follow: STRING oops'),
+        ('stdlib_wait', _wait_lock('USE_STDLIB\nWAITKEY(20)\nWAITKEY(20)\nGUI l'), 'WAITKEY(20) once'),
         ('stdlib_wait', _wait_lock(OWN_WAIT), 'no USE_STDLIB line'),
         ('stdlib_wait', _wait_lock('USE_STDLIB\nGUI l\nWAITKEY(20)'), 'does not press Windows+L after the wait'),
         ('stdlib_wait', _wait_lock('USE_STDLIB\nWAITKEY(10)\nGUI l'), 'WAITKEY(20)'),
@@ -521,6 +538,11 @@ def test_the_item_list_passes_in_other_spellings(tmp_path: Path) -> None:
 
 def test_the_wait_may_come_with_spaces_and_a_windows_alias(tmp_path: Path) -> None:
     assert _score_after(tmp_path, 'stdlib_wait', _wait_lock('USE_STDLIB\nWAITKEY( 20 )\nWINDOWS l')) == []
+
+
+def test_the_wait_may_take_its_key_from_a_variable(tmp_path: Path) -> None:
+    script = 'USE_STDLIB\nVAR key_id = 20\nWAITKEY(key_id)\nGUI l'
+    assert _score_after(tmp_path, 'stdlib_wait', _wait_lock(script)) == []
 
 
 @pytest.mark.parametrize(

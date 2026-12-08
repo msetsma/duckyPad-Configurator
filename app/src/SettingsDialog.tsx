@@ -29,13 +29,15 @@ export function SettingsDialog({ zoom, backupKeep }: SettingsProps) {
 function SettingsContent({ zoom, backupKeep, onClose }: SettingsProps & { onClose: () => void }) {
   const [draft, setDraft] = useState(backupKeep.value === null ? '' : String(backupKeep.value));
   const keep = parseBackupKeep(draft);
-  // The count goes to the core on Enter, when the box loses the focus and when the dialog closes; a draft that
-  // is no whole number from 1 changes nothing.
+  // The count goes to the core on Enter and when the box loses the focus (the Close button takes it). Escape
+  // drops the draft, as it cancels elsewhere: a lower count makes the next Save delete backups. A draft that is
+  // no whole number from 1 changes nothing. The box is off during an operation, since a running Save prunes
+  // with the count it started with.
   const commit = () => {
     if (keep !== null && keep !== backupKeep.value) backupKeep.choose(keep);
   };
   return (
-    <Dialog open onOpenChange={(next) => { if (!next) { commit(); onClose(); } }}>
+    <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
       <DialogBackdrop className="question-backdrop" />
       <DialogContent className="question settings">
         <DialogTitle>Settings</DialogTitle>
@@ -55,10 +57,12 @@ function SettingsContent({ zoom, backupKeep, onClose }: SettingsProps & { onClos
           <label className="profile-name">
             Backups to keep
             <Input name="backup-keep" inputMode="numeric" value={draft} onValueChange={setDraft} onBlur={commit}
-              disabled={backupKeep.value === null} aria-describedby="backup-keep-hint" />
+              disabled={backupKeep.value === null || backupKeep.busy} aria-describedby="backup-keep-hint" />
           </label>
           <p id="backup-keep-hint" aria-live="polite">
-            {keep === null
+            {backupKeep.busy
+              ? 'Wait for the running operation to end, then change the count.'
+              : keep === null
               ? `Enter a whole number from 1 to ${BACKUP_KEEP_MAX}.`
               : 'After each Save, older backups are deleted. The newest 5 of each duckyPad model and the backups in use always stay.'}
           </p>

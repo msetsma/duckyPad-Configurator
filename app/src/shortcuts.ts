@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import type { Connect, OpenFolder, Reply, SelectProfile, State, TurnPage } from './generated/core-protocol';
 import { inTextBox } from './keyUndo';
 import { dialogOpen } from './pageDialog';
+import { zoomKey } from './zoom';
 
 export type ShortcutCommand = Connect | OpenFolder | SelectProfile | TurnPage;
 
@@ -42,6 +43,8 @@ function inMenu(target: EventTarget | null): boolean {
 
 /** The command a key press stands for in `state`, or null. The page's locks are the hook's. */
 export function shortcutCommand(key: ShortcutKey, state: State): ShortcutCommand | null {
+  // A zoom key is the zoom's alone: on AZERTY `-` is the Digit6 key, so Ctrl+- would also show profile 6.
+  if (zoomKey(key) !== null) return null;
   const mod = (key.ctrlKey || key.metaKey) && !key.altKey;
   if (mod && !key.shiftKey && key.key.toLowerCase() === 'o') return { name: 'open_folder' };
   if (mod && !key.shiftKey && key.key.toLowerCase() === 'k') return { name: 'connect' };

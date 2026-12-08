@@ -101,7 +101,7 @@ The top bar's Settings button opens the zoom, the count of backups Save keeps, a
 
 [[app/src/zoom.ts#useZoom]] sets the webview zoom through the shell (A4), in browser steps from 50 to 200 %. Ctrl or Cmd with `=`, `-` and `0` work everywhere, also in a text box. The default is the core's `State.settings.ui_scale`, read from `DUCKYPAD_UI_SCALE` by [[src/dpconfig/entrypoints/core_process/core.py#start_settings]].
 
-[[app/src/backupKeep.ts#useBackupKeep]] sends the stored count with `set_backup_keep` (B23) whenever `State.settings.backup_keep` differs and no operation runs, so a core that starts again gets it too. [[src/dpconfig/entrypoints/core_process/operations.py#Operations#set_backup_keep]] keeps it in the editor view, and each Save builds its prune with it ([[src/dpconfig/entrypoints/core_process/operations.py#Adapters]]). The dialog is [[app/src/SettingsDialog.tsx#SettingsDialog]].
+[[app/src/backupKeep.ts#useBackupKeep]] sends the stored count with `set_backup_keep` (B23) whenever `State.settings.backup_keep` differs and no operation runs, so a core that starts again gets it too. [[src/dpconfig/entrypoints/core_process/operations.py#Operations#set_backup_keep]] keeps it in the editor view, and each Save builds its prune with it ([[src/dpconfig/entrypoints/core_process/operations.py#Adapters]]). The dialog is [[app/src/SettingsDialog.tsx#SettingsDialog]]: Enter or leaving the box sets the count, Escape drops the draft, and the box is off while an operation runs, because a running Save prunes with the count it started with.
 
 ## Window size memory
 

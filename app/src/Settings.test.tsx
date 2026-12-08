@@ -130,14 +130,31 @@ describe('backups to keep (B23)', () => {
     expect(keeps(core)).toEqual([50]); // the count the core already holds is not sent again
   });
 
-  it('sends the count typed when the dialog closes', async () => {
+  it('drops the count typed when Escape closes the dialog, and sends it when Close does', async () => {
     const { core, user } = await start();
     const dialog = await openSettings(user);
     const box = within(dialog).getByRole('textbox', { name: 'Backups to keep' });
     await user.clear(box);
     await user.type(box, '8');
     await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(keeps(core)).toEqual([]);
+    expect(localStorage.getItem('duckypad.backupKeep')).toBeNull();
+    const again = await openSettings(user);
+    const boxAgain = within(again).getByRole('textbox', { name: 'Backups to keep' });
+    await user.clear(boxAgain);
+    await user.type(boxAgain, '8');
+    await user.click(within(again).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(keeps(core)).toEqual([8]));
+  });
+
+  it('turns the count box off while an operation runs', async () => {
+    const core = coreWith();
+    const { user } = await start(core);
+    act(() => core.startOperation('save'));
+    const dialog = await openSettings(user);
+    expect(within(dialog).getByRole('textbox', { name: 'Backups to keep' })).toBeDisabled();
+    expect(dialog).toHaveTextContent('Wait for the running operation to end');
   });
 
   it('gives a core that starts again the stored count, once no operation runs', async () => {

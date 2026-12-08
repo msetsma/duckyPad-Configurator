@@ -39,6 +39,8 @@ function saveBackupKeep(keep: number): void {
 export interface BackupKeep {
   /** The core's count, null before the first state. */
   value: number | null;
+  /** An operation runs: the core refuses a new count until it ends, and a running Save prunes with the old one. */
+  busy: boolean;
   choose: (keep: number) => void;
 }
 
@@ -59,6 +61,7 @@ export function useBackupKeep(client: CoreClient, state: State | null): BackupKe
 
   return {
     value,
+    busy: !!state?.operation,
     choose: (keep) => {
       saveBackupKeep(keep);
       setStored(keep);
