@@ -53,10 +53,10 @@ After the reboot, Save can send opcode 23 with a profile name, so the pad shows 
 - The adapter is `hid_op.show_profile(dp_dict, name)`, `SaveDeps.show_profile`, run as a worker job (`offload_save`). It matches the pad by serial, like `duckypad_hid_sw_reset`, since the HID path can change after a reboot. While the pad is gone, BUSY, or still loading (`NO_PROFILE`) it asks again every 0.5 s for up to `SHOW_PROFILE_TIMEOUT_S` (20 s), then raises `DeviceTimeoutError`. Any other status but OK raises `DeviceReplyError`.
 - The edits are saved by then, so a failure only logs a warning (`console.warning`) and Save still ends in "Done!". There's no dialog.
 - Tests: `tests/device/test_show_profile.py` (the adapter against `FakeFirmware`, which now answers opcode 23 and can play a pad that is still loading) and `tests/profile/test_save_show_profile.py` (the order in Save, the cases that send nothing, failures that keep "Done!").
-- On a device: the adapter answered status 5 for an unknown name on the owner's Pro through the non-exclusive open. Still owed, through the new app's Save: a full Save on a real Pro and a real 2020 that ends on the selected profile, a renamed profile and a non-ASCII name that work, and a pad that never comes back still ending in "Done!".
+- On a device: the adapter answered status 5 for an unknown name on the owner's Pro through the non-exclusive open. On 2026-12-08 four `push` Saves on the owner's Pro (fw 3.3.5, Windows) ended on the named profile, a renamed one included. A non-ASCII name (`DPTEST ü`) answered status 5 because the Pro had not loaded that profile at all (B180); Save still ended "Done!". Still owed, through the new app's Save: a real 2020, and a pad that never comes back.
 - The adapter opens the pad through `hid_open.open_path` like every other HID open, so on macOS it works as a normal user with the Input Monitoring permission.
 
-### 3.2 A headless `push` command (done; owes a run on a real pad)
+### 3.2 A headless `push` command (done; owes a run on a real 2020)
 
 `push` runs today's Connect and Save without the window, with a local profile folder as the model: load the folder, scan, pick the pad, check its firmware, reboot a Pro into MSC (or dump a 2020's card), compile, write the backup, sync, eject, reboot, switch to the profile. It speeds up nothing on the device, but it removes the clicking, and it closes the agent loop: an agent writes a local profile folder with the MCP server (which never writes a device, by owner decision), and `push` deploys it.
 
@@ -76,7 +76,7 @@ uv run python -m dpconfig.entrypoints.cli push <folder> [--profile <name>] [--se
 - **Offline:** it uses the cached stdlib (the embedded one on a first run) and checks no newer firmware, so it makes no network call.
 - **Exit codes:** 0 after "Done!"; 1 when the push stopped (a refused question, an error, no pad loaded, the eject warning), with the refused questions listed; 2 for a bad command line or a request that cannot start (the folder does not load or has no profile, `--profile` names no profile in it, `--to-folder` without `--model` or not a folder, a folder load that left keys, profiles or lines out without `--allow-skipped`). A stop after a Pro's Connect leaves the pad a USB drive, as a Connect in the app does: press its +/- buttons or run `dp_ctl reboot`.
 - **Builds:** not in the frozen apps yet; it runs from source ([build-and-release.md](build-and-release.md)).
-- **Tests:** `tests/cli/` with the record fakes (a folder plays the Pro's drive; no device, no network). Owed on a device ([tech-debt.md](tech-debt.md) §2): a push to a real Pro and a real 2020, and the round-trip time F14 asks for.
+- **Tests:** `tests/cli/` with the record fakes (a folder plays the Pro's drive; no device, no network). On the owner's Pro (fw 3.3.5, Windows, 2026-12-08): a push with `--profile` ended "Done!" on that profile, a push that needed the delete question without `--yes` stopped with exit code 1 and changed nothing on the card, and a restore push with `--yes` left the card equal to its backup except for CRLF line ends turned to LF. Owed on a device ([tech-debt.md](tech-debt.md) §2): a push to a real 2020.
 
 ## 4. F14: write and reload profiles over HID (firmware fork)
 
@@ -104,6 +104,6 @@ Throughput: a report carries about 60 bytes per round trip. Profiles are a few K
 Open (owner):
 
 - Who maintains the firmware fork, and whether to offer the opcodes upstream to dekuNukem first. Upstream support would make F14 work for every Pro user.
-- Whether F14 is worth it now that F13's `push` exists. Measure the `push` round trip on the Pro first.
+- Whether F14 is worth it now that F13's `push` exists. Measured 2026-12-08 on the owner's Pro (fw 3.3.5, Windows, one-key change, wall clock of the whole command): 23.6 s and 21.4 s from normal mode (scan, reboot into MSC, sync, eject, reboot, profile switch), 9.1 s when the drive was already mounted. So most of a push is the two reboots, not the transfer that F14 would replace.
 
 F3 (host-to-pad control: lights, flashing, running a macro) needs firmware changes too. Do both in one fork if F14 goes ahead.

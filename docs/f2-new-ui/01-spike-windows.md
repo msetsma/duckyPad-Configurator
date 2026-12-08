@@ -152,7 +152,7 @@ Run each from the latest `spike-windows` installer and record the result in the 
 |---|---|---|---|---|
 | T1 | S1 cold start | Reboot, then start the app from the Start menu. | Owner | Header "usable after N ms" recorded; no console window. |
 | T2 | S1 on a clean PC | A PC without Python, Node and Rust. Windows Sandbox (Windows 11 Pro) is enough: copy the installer in, install, start. | Owner | Installs and starts; no console window; record whether SmartScreen or Smart App Control blocked it. |
-| T3 | S9 devices | The Pro alone, then the 2020 alone, then both: **Device query ×20**. | Owner plugs the pads in; an agent can read the result | ok 20, bad 0 per pad; a valid firmware version. |
+| T3 | S9 devices | The Pro alone, then the 2020 alone, then both: **Device query ×20**. | Owner plugs the pads in; an agent can read the result | ok 20, bad 0 per pad; a valid firmware version. Pro done 2026-12-08 with `tools/hw/info_probe.py`: 20 of 20, fw 3.3.5, plugged into the PC; behind a monitor's USB hub (VIA Labs `2109:2813`, two levels) it enumerated and typed but answered 0 of 20. The 2020 and both are still owed. |
 | T4 | Edge case WN-6 (HiDPI) | Windows display scale 100, 125, 150 and 200 %, and move the window between two monitors with different scales. | Owner (needs the monitors) | The page re-fits on each change; nothing is blurred or cut off. |
 | T5 | Edge case WN-9 (text size) | Settings, Accessibility, Text size at 200 %. | Owner or agent | Record whether WebView2 follows the Windows text size; key names stay inside the keys. |
 | T6 | Edge case WN-12 (high contrast) | Turn on a contrast theme (forced colours). | Owner or agent | Record what vanishes (key colours, swatches, the error line marker) for phase 4. |

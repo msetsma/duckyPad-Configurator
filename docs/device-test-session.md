@@ -6,6 +6,22 @@ Sources gathered here: [tech-debt.md](tech-debt.md) §2, [f2-new-ui/device-check
 
 All times are estimates, not measured. Total on Windows: about 3 h 15 min for all 52 steps with a Pro and a 2020 in the firmware window, about 2 h 30 min for the 37 steps that need only the Pro. Steps marked **2020** need a duckyPad 2020; steps marked **spare card** may lose data and run only on a spare SD card or after the backup in S4.
 
+## Results so far
+
+Run 2026-12-08 by an agent on the owner's Windows 11 PC with the Pro (fw 3.3.5, serial `BD761A2C`), no 2020. The rows these close are already updated.
+
+| Steps | Result |
+|---|---|
+| S3, S4 | Pro on profile 1. The card (6 profiles, 228 files) is backed up in `C:\dp-test\pro-backup\`. |
+| E1, Pro only | `info_probe.py`: 20 of 20, fw 3.3.5, with the Pro plugged into the PC. Behind the monitor's USB hub it enumerated and typed but answered 0 of 20, so plug the pad straight into the PC. |
+| C2 | Push to a folder: exit 0, "Done!". |
+| C3, C4, P5 (Windows eject, B19 and B76) | Three pushes with `--profile`: each ended "Ejecting...", "Opening <profile> on the duckyPad...", "Done!", and the pad showed the profile. 23.6 s and 21.4 s from normal mode, 9.1 s with the drive already mounted. |
+| C5 | The delete question refused without `--yes`: exit code 1, the card unchanged. |
+| P7, non-ASCII name | **Failed:** the Pro does not load a profile named `DPTEST ü` (new bug B180, [tech-debt.md](tech-debt.md)). The rename itself worked. |
+| C6 | Restore push with `--yes`: the card equals the backup, apart from CRLF line ends written as LF (by design); the pad is back on profile 1. |
+
+Still to run: everything else on this page, the new app's steps included (`push` uses the same Connect and Save flows, but not the page or the core process).
+
 ## Before the session: answer these
 
 - [ ] Do you have a duckyPad 2020 at hand? ____ If not, skip every step marked **2020** and block E; their rows stay open.
@@ -19,7 +35,7 @@ All times are estimates, not measured. Total on Windows: about 3 h 15 min for al
 |---|---|---|---|---|---|
 | S1 | Start the builds first, they take the longest. On GitHub, [app workflow](https://github.com/msetsma/duckyPad-Configurator/actions/workflows/app.yml), **Run workflow** on `master`. | One run that makes `windows-test-installer` and, through `app-package.yml`, `app-windows-latest`, `app-macos-latest`, `app-ubuntu-latest`. | 2 min, then about 20 min of waiting | [ ] | |
 | S2 | In a terminal at the repo root: `git switch master`, `git pull`, `uv sync`. Then `cd app`, `pnpm install`. | No error. | 3 min | [ ] | |
-| S3 | Plug in the Pro alone. From the repo root: `uv run python tools/hw/dp_ctl.py --model pro info`. Write down the profile number it shows. Same with the 2020 alone (`--model 2020`). **2020** | One line per pad: model, firmware, serial, profile. The Pro's firmware is in 3.0.0 to 3.10.0 (last seen 3.3.5). | 2 min | [ ] | Pro fw ____ profile ____ / 2020 fw ____ profile ____ |
+| S3 | Plug in the Pro alone. From the repo root: `uv run python tools/hw/dp_ctl.py --model pro info`. Write down the profile number it shows. Same with the 2020 alone (`--model 2020`). **2020** | One line per pad: model, firmware, serial, profile. The Pro's firmware is in 3.0.0 to 3.10.0 (last seen 3.3.5). No answer ("no duckyPad found" while the pad types): plug it straight into the PC, not through a monitor or dock hub. | 2 min | [ ] | Pro fw ____ profile ____ / 2020 fw ____ profile ____ |
 | S4 | Back up the Pro's card. Either take the card out and copy it whole with a card reader, or `uv run python tools/hw/dp_ctl.py --model pro reboot --msc`, copy the whole `DP24_xxxx` drive to `C:\dp-test\pro-backup\`, then press the Pro's +/- buttons (or `dp_ctl.py --model pro reboot`) to leave USB storage. | A full copy of every `profile_*` folder, `profile_info.txt`, `user_header.txt`, `dpp_config.txt`. Keep it until the whole page passes. | 5 min | [ ] | |
 | S5 | **2020**: back up the 2020's card with a card reader (the 2020 has no USB storage mode) to `C:\dp-test\2020-backup\`. | Full copy. | 5 min | [ ] | |
 | S6 | Make the push folders: copy `C:\dp-test\pro-backup\` to `C:\dp-test\pro-push\` (**2020**: `2020-backup` to `2020-push`). | Two working copies; the backups stay untouched. | 1 min | [ ] | |
@@ -57,7 +73,7 @@ The 4.9 checklist in session order, with the other Pro checks put where the pad 
 | P4 | 4.9 P3: if the label offers an update, click it. | The Pro's firmware update page opens. Nothing else changes. | 1 min | [ ] | |
 | P5 | 4.9 P4, P5 (B19, B76, F2 4.9; Save's profile switch, hid-dev-loop §3.1): add a profile `DPTEST`, give key 1 the script `STRING hello` and the name `Hi`, select `DPTEST`, press Save. | Status in order: "Compiling...", "Saving...", "Backing up current profiles...", the sync lines, "Ejecting...", "Opening DPTEST on the duckyPad...", "Done!" with a green dot. The pad reboots and shows `DPTEST`; key 1 types `hello`. If it ends "Saved, but not ejected" (amber dot, "Do not unplug yet"), copy the exact text: B19 and B76 failed. | 4 min | [ ] | |
 | P6 | 4.9 P6: press Connect again. | `DPTEST` and its key 1 are loaded. | 2 min | [ ] | |
-| P7 | hid-dev-loop §3.1, renamed and non-ASCII name: rename `DPTEST` to `DPTEST ü`, select it, Save. | "Opening DPTEST ü on the duckyPad...", "Done!"; the pad shows `DPTEST ü`. | 3 min | [ ] | |
+| P7 | hid-dev-loop §3.1, renamed and non-ASCII name: rename `DPTEST` to `DPTEST ü`, select it, Save. | "Opening DPTEST ü on the duckyPad...", "Done!"; the pad shows `DPTEST ü`. Known to fail on fw 3.3.5 (B180): the pad skips the profile. | 3 min | [ ] | |
 | P8 | 4.9 P7: change a key, do not save, press Connect. | "Connect without saving?" with the focus on No. No keeps the edit and the target. | 1 min | [ ] | |
 | P9 | 4.9 P8: remove `DPTEST ü`, press Save, answer No; press Save again, answer Yes. | "Delete profiles?" with the focus on No. No gives "Save cancelled" and the edit stays unsaved; Yes deletes it and ends "Done!". | 3 min | [ ] | |
 | P10 | 4.10 undo on a device: Connect, swap two keys by drag in a test profile, press Ctrl+Z, Save. | The swap is undone before the Save; the pad's keys are as before. | 3 min | [ ] | |
