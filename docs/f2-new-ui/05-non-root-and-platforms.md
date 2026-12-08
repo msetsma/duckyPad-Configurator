@@ -83,6 +83,8 @@ sudo udevadm trigger
 
 Unplug and replug the pad, then run `uv run python tools/hw/info_probe.py` as a normal user (no `sudo`), once in a Wayland session and once in an X11 session. Record the distribution, the session type (`echo $XDG_SESSION_TYPE`) and which rule line matched (`udevadm test $(udevadm info -q path -n /dev/hidraw0) 2>&1 | grep -i duckypad`, optional). An `OSError: open failed` row means the rule did not apply: check that the file is in place, the pad was replugged, and `ls -l /dev/bus/usb/*/*` shows the node with your user's ACL.
 
+The new app's `.deb` and `.rpm` install the same file as `/usr/lib/udev/rules.d/41-duckypad.rules` and reload udev (5.4), so with the app installed the copy above is not needed. A copy in `/etc/udev/rules.d/` with the same name takes precedence over the package's; delete it after the test if the app is installed.
+
 `41-duckypad.rules` is the rule that upstream publishes in [duckyPad-Pro `doc/linux_macos_notes.md`](https://github.com/duckyPad/duckyPad-Pro/blob/master/doc/linux_macos_notes.md) ("Use Without `sudo`"), copied line for line with a comment header: two `SUBSYSTEM=="usb"` lines (the libusb backend of the locked wheel opens the USB node) and two `KERNEL=="hidraw*"` lines, for PIDs `d11d` (Pro) and `d11c` (2020). The hidraw lines name `GROUP="plugdev"`, which some distributions lack; `TAG+="uaccess"` grants the logged-in user access without it.
 
 The unmount check of 5.2 (spare USB stick) is not part of the probe.
@@ -326,6 +328,16 @@ Done in code as B174 ([device-protocol.md](../device-protocol.md) §6), not test
 - `connect_prompts.open_failed_hint` holds the Input Monitoring text for the new UI's Connect error. The Tk dialog keeps its text: the Tk UI gets no changes (owner decision D16, 2026-12-05).
 - The core process shows the hint: when the scan finds a duckyPad it cannot open on macOS, the core's Connect asks `askokcancel` with `connect_prompts.open_failed_text` (the hint, then "Click OK to select a folder manually.") instead of Tk's Yes/No sudo text and its instructions page (`operations.Operations._connect_ports` passes `ConnectDeps.open_failed_hint`; phase 3 PR 5). Not tested on a Mac without the grant.
 - Still open on macOS: the `.app` without the `sudo` run note.
+
+### 5.4 Linux (F6, done 2026-12-08, not tested on a Linux desktop)
+
+The device check stays owed with 5.2 (deferred, D15): install the `.deb` or `.rpm` on the Linux desktop, plug in each pad, and Connect as a normal user, once with the pad plugged in before the install and once after.
+
+- **The rule in the packages.** `app/src-tauri/release.conf.json` (`bundle.linux.deb` and `bundle.linux.rpm`, `files`) installs `tools/hw/41-duckypad.rules` itself, so there is one rule file and no copy to drift, as `/usr/lib/udev/rules.d/41-duckypad.rules`. `/usr/lib/udev/rules.d` is the directory for rules a package ships, on Debian, Ubuntu and Fedora alike (on the merged `/usr` of Debian 12 and Ubuntu 22.04, `/lib/udev/rules.d` is the same folder). `/etc/udev/rules.d` belongs to the administrator: a packaged file there would overwrite a copy the user made by hand (5.2) and delete it on removal, and a same-named file there still overrides the package's. The number 41 sorts before `73-seat-late.rules`, which turns `TAG+="uaccess"` into the user's access.
+- **The reload hook.** Both packages run `app/src-tauri/linux/udev-reload.sh` after install and after removal (`postinst` and `postrm`, `%post` and `%postun`). When `udevadm control --ping` answers, it runs `udevadm control --reload-rules` and `udevadm trigger --subsystem-match=usb --subsystem-match=hidraw` (the two subsystems the rule matches), so a pad plugged in during the install gets the rule without a replug. It always exits 0: without udevadm or a running udev (a container, a chroot) it does nothing, and a failed reload or trigger prints a note to replug the pad. It ignores its arguments, so an upgrade, which runs the new package's hook and then the old one's, only reloads twice. `tests/release/test_linux_packages.py` runs it with a fake `udevadm` (on Linux and macOS) and checks the config against the rule, the hook and the path the hint names.
+- **The check of the built packages.** `app-package.yml` checks that the `.deb` (`dpkg-deb -c`) and the `.rpm` (`rpm -qp` with `FILEMODES` and `FILENAMES`) list the rule as a `0644` file, that the unpacked rule equals `tools/hw/41-duckypad.rules` byte for byte, and that the `.deb`'s executable `postinst` and `postrm` and the `.rpm`'s `%{POSTIN}` and `%{POSTUN}` are the hook.
+- **The Connect hint.** `connect_prompts.open_failed_hint` returns `UDEV_RULE_HINT` on Linux: the rule, where the package installs it (`UDEV_RULE_PATH`), to replug the pad and Connect again, and the manual steps for a run from source. The core's Connect asks it with `open_failed_text` (OK/Cancel, OK opens the folder picker) in place of Tk's "please run me in sudo!". The Tk dialog keeps its text (D16).
+- The AppImage, which could not install the rule, is not built (Q4, [06-release-and-tk-retirement.md](06-release-and-tk-retirement.md) §6.1).
 
 ## 5.5 Platform checks of the new UI
 

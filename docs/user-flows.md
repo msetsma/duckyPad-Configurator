@@ -56,7 +56,7 @@ sequenceDiagram
     HC->>DP: info query (64-byte report, byte0 = 5, byte2 = 0)
     DP-->>HC: status byte2, fw bytes 3-5, model byte6, serial bytes 7-10
     alt None (exception)
-        C->>U: macOS: permissions dialog / Linux: "run me in sudo" / Windows: "couldn't talk to it" (B17)
+        C->>U: macOS: permissions dialog / Linux: "run me in sudo" (new UI: udev rule hint) / Windows: "couldn't talk to it" (B17)
     else [] (no device)
         C->>U: "duckyPad not found!" tips, OK -> select_root_folder()
     else 2 or more
@@ -99,7 +99,7 @@ Error and edge handling:
 
 - **Unsaved changes** (B142): `connect_flow._may_replace_model` asks "Connect without saving?" before the scan and before anything is reset, also when Connect will end in a local folder. Text still in the name box, the script box or an open header window is stored first (`tk_gui.has_unsaved_changes`, the close's check). No, the default, changes nothing. Without unsaved changes there is no question. After Yes, a Connect that loads nothing keeps the edits, still unsaved.
 - **Input during Connect**: locked from the click to the end. The device picker takes the grab, so `tk_gui.ask_user_to_select_a_duckypad` takes it back with `ui_input_lock.hold`.
-- **Windows scan exception** (`None`, B17): `connect_prompts.scan_failed_text` gives Windows (and any non-mac, non-Linux platform) an OK/Cancel dialog with hints; OK selects a local folder (`connect_flow._scan_failed_fallback`). macOS: Tk asks Yes/No (Yes opens the permissions page, No selects a folder). The new UI's core sets `ConnectDeps.open_failed_hint` (`connect_prompts.open_failed_hint`, the Input Monitoring guidance on macOS, None elsewhere), so on macOS it asks OK/Cancel with `connect_prompts.open_failed_text` instead, and OK selects a folder.
+- **Windows scan exception** (`None`, B17): `connect_prompts.scan_failed_text` gives Windows (and any non-mac, non-Linux platform) an OK/Cancel dialog with hints; OK selects a local folder (`connect_flow._scan_failed_fallback`). macOS: Tk asks Yes/No (Yes opens the permissions page, No selects a folder). The new UI's core sets `ConnectDeps.open_failed_hint` (`connect_prompts.open_failed_hint`: the Input Monitoring guidance on macOS, the udev rule guidance on Linux, None elsewhere), so on macOS and Linux it asks OK/Cancel with `connect_prompts.open_failed_text` instead of Tk's question, and OK selects a folder.
 - **BUSY/ERROR info reply**: any reply whose status byte 2 is not `HID_RESPONSE_OK` is dropped from the list silently (`hid_common.get_all_dp_info`), so the user sees "not found".
 - **Firmware too low / too high**: dialog offering the firmware guide or an app update; Connect then aborts. A pre-release firmware string (`3.10.0-beta`) sorts below its release (`version_order.version_key`, B44). An unknown model returns `FW_UNKNOWN` with no message and Connect aborts silently (`fw_gate.is_dp_fw_valid`, `fw_gate.dpp_is_fw_compatible`; reached as `ports.deps.fw_compatible` = the GUI wrapper `tk_gui.dpp_is_fw_compatible`, which builds `tk_gui.fw_gate_ports` per call).
 - **Firmware update label**: `fw_gate.print_fw_update_label` calls `check_update.get_firmware_update_status` (2 s timeout for both models, `check_update.UPDATE_CHECK_TIMEOUT_S`, B20; a timeout shows "Firmware: Unknown"). The check runs on the worker, and the window repaints meanwhile. It runs before the version-window check.
