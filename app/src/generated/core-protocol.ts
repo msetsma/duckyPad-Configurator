@@ -4,6 +4,9 @@
 
 export const PROTOCOL = 3;
 
+/** `State.operation` while another core holds the one-core lock: every edit and operation is refused. */
+export const OTHER_SESSION = 'other_session';
+
 export type ClientMessage = Hello | CommandMessage | Answer | Flushed;
 
 export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | UndoKeyEdit | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
@@ -394,7 +397,8 @@ export interface HelloReply {
 /**
  * What the UI shows. ``version`` grows with every state the core sends; a lower one is stale.
  *
- * ``operation`` names the running operation, None when idle. ``unsaved`` is
+ * ``operation`` names the running operation, None when idle; ``other_session`` (``OTHER_SESSION``)
+ * while another core holds the one-core lock, until this core gets it. ``unsaved`` is
  * ``Session.has_unsaved_changes``. ``target_unknown`` is True from the start of a Save's sync
  * until a Save ends well (``session.TargetUnknown``, B144): the target may hold old and new
  * files, so the UI says to Save again. ``editable`` is False until a load and after a failed

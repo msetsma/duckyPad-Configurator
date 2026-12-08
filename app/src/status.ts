@@ -1,5 +1,5 @@
 import type { CoreView } from './core/client';
-import { PROTOCOL, type State } from './generated/core-protocol';
+import { OTHER_SESSION, PROTOCOL, type State } from './generated/core-protocol';
 
 export type Tone = 'idle' | 'ok' | 'warn' | 'err';
 
@@ -18,6 +18,13 @@ const OPERATION_TEXT: Record<string, string> = {
   import_profile: 'Importing...',
   export_profiles: 'Exporting...',
   close_request: 'Closing...',
+  // Another core holds the one-core lock (phase 6.1): a shell that crashed during a Save left it running.
+  [OTHER_SESSION]: 'Waiting for the last session to finish its Save...',
+};
+
+/** The line under an operation's title until the core sends a status or progress line of its own. */
+const OPERATION_SUB: Record<string, string> = {
+  [OTHER_SESSION]: 'An earlier window of this app is still running. Editing starts when it ends.',
 };
 
 const MODEL_TEXT = { pro: 'duckyPad Pro', dp20: 'duckyPad 2020', unknown: 'unknown model' } as const;
@@ -38,7 +45,7 @@ export function statusLine(view: CoreView): StatusLine {
     return {
       tone: 'warn',
       title: OPERATION_TEXT[state.operation] ?? `${state.operation}...`,
-      sub: view.progress || view.status || 'Input is locked until it ends.',
+      sub: view.progress || view.status || OPERATION_SUB[state.operation] || 'Input is locked until it ends.',
       note: '',
     };
   // A sync that started and failed (B144, DV-29, DV-31): the core's dialog said why, this line says what to do.
