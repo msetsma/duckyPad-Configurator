@@ -1,7 +1,9 @@
 #!/bin/sh
 # duckyPad Configurator, Linux packages (F2 5.4): the .deb runs this as postinst and postrm, the .rpm as
-# %post and %postun (app/src-tauri/release.conf.json), so the udev rule the package installs or removes,
+# %post and %postun (app/src-tauri/release.conf.json), so the udev rule the package installs,
 # /usr/lib/udev/rules.d/41-duckypad.rules, applies to a duckyPad that is plugged in now, without a replug.
+# After a removal the reload stops the rule for the next plug-in, but access already granted to a plugged-in
+# duckyPad stays until it is unplugged: the change events of the trigger do not revoke it.
 # It ignores its arguments: reloading after an install, an upgrade or a removal is the same step.
 #
 # It never fails the package operation. Where udev does not answer (a container, a chroot, no udevadm) it
