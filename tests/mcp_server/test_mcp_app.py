@@ -100,11 +100,23 @@ def test_the_instructions_carry_the_rules_the_evals_showed_missing(tmp_path: Pat
     assert 'a landscape profile turns the grid' in text
     assert 'module 1 channels 1-8 are 37-44' in text
     assert "it reads the tree's user_header.txt for USE_UH" in text  # P7
+    assert 'no encoders or expansion modules' in text  # P10
+    assert "the standard library's functions such as WAITKEY, which a script calls after a USE_STDLIB line" in text
     assert (
         'If read_profile lists a config.txt line in lost_lines, write_key, clear_key and write_profile_config refuse '
         'every edit to that profile, including script-only edits'
     ) in text
     assert build_server(make_workspace(tmp_path)).instructions == INSTRUCTIONS
+
+
+def test_list_keywords_lists_the_functions_of_the_cached_stdlib(tmp_path: Path) -> None:
+    """P10: the tool reads the stdlib the server compiles USE_STDLIB with (the app's cache, else the built-in copy)."""
+    write_files(tmp_path / 'no_stdlib_cache', {'dpds_stdlib_7.txt': 'FUN ONLY_CACHED(x)\n    RETURN x\nEND_FUN\n'})
+
+    async def body(client: Client) -> Any:
+        return (await client.call_tool('list_keywords', {})).structured_content
+
+    assert _with_client(tmp_path, body)['stdlib_functions'] == ['ONLY_CACHED(x)']
 
 
 def test_the_key_argument_says_what_the_encoder_keys_are(tmp_path: Path) -> None:
