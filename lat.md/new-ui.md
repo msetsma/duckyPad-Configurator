@@ -153,7 +153,7 @@ Each core holds an exclusive lock on a file in the app-data folder for its whole
 
 [[src/dpconfig/entrypoints/core_process/core.py#serve_stdio]] holds it while the core serves. A core that finds it taken starts with `State.operation` set to [[src/dpconfig/entrypoints/core_process/protocol.py#OTHER_SESSION]]: the gate refuses every edit and operation, and `close_request` is `ok` at once because nothing was loaded. The flow thread tries again before each idle tick ([[src/dpconfig/entrypoints/core_process/core.py#Core#_open_gate]], via [[src/dpconfig/entrypoints/core_process/core.py#FlowHooks]]) and opens the gate when it gets the lock.
 
-The lock covers the whole folder, not one device, so a second window also waits until the first closes. [[app/src/status.ts#statusLine]] shows "Waiting for the last session to finish its Save..." meanwhile. The Tk app and the `push` command take no lock. Tests: [[tests/core_process/test_session_lock.py]] (two real processes on this OS, fakes for the other OS's calls), [[tests/core_process/test_other_session.py]] (the gate, and two real cores) and [[app/src/OtherSession.test.tsx]].
+The lock covers the whole folder, not one device, so a second window also waits until the first closes. [[app/src/status.ts#statusLine]] shows "Another window of this app is running" meanwhile. The Tk app and the `push` command take no lock. Tests: [[tests/core_process/test_session_lock.py]] (two real processes on this OS, fakes for the other OS's calls), [[tests/core_process/test_other_session.py]] (the gate, and two real cores) and [[app/src/OtherSession.test.tsx]].
 
 ### Generated types
 

@@ -18,13 +18,13 @@ const OPERATION_TEXT: Record<string, string> = {
   import_profile: 'Importing...',
   export_profiles: 'Exporting...',
   close_request: 'Closing...',
-  // Another core holds the one-core lock (phase 6.1): a shell that crashed during a Save left it running.
-  [OTHER_SESSION]: 'Waiting for the last session to finish its Save...',
+  // Another core holds the one-core lock (phase 6.1): a second window, or a core left by a shell that crashed during a Save.
+  [OTHER_SESSION]: 'Another window of this app is running',
 };
 
 /** The line under an operation's title until the core sends a status or progress line of its own. */
 const OPERATION_SUB: Record<string, string> = {
-  [OTHER_SESSION]: 'An earlier window of this app is still running. Editing starts when it ends.',
+  [OTHER_SESSION]: 'Editing starts here when it closes or finishes its Save.',
 };
 
 const MODEL_TEXT = { pro: 'duckyPad Pro', dp20: 'duckyPad 2020', unknown: 'unknown model' } as const;
