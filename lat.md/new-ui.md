@@ -10,6 +10,8 @@ The page talks to the shell, the shell talks to the core over stdio, and the cor
 
 The page holds no profile data. It renders versioned state snapshots and sends commands. The connect, save and firmware-gate flows run unchanged and synchronously on one core thread; a dialog becomes a question sent to the page, and the flow blocks until the answer comes. The page reaches the shell through one transport module ([[app/src/transport]]), so a switch to Electron would change only that module and the shell. In a plain browser the page runs against a fake core, [[app/src/transport/fake.ts]].
 
+At start the core makes its app-data folders and writes its welcome lines to stderr, which the shell appends to `core.log`, before it takes the one-core lock ([[src/dpconfig/entrypoints/core_process/operations.py#prepare_app_data]]).
+
 ## Page controls
 
 The page builds dialogs, lists, menus and form controls from ui-sdk components rather than hand-written ARIA roles (D18, [[decisions#New UI stack]]).
@@ -119,7 +121,7 @@ The `v5.*` tag that equals the version in `app/package.json` builds the new app'
 
 [[tools/release/release_tag.py#classify]] picks the app whose version equals the tag: `THIS_VERSION_NUMBER` for Tk, `version` in `app/package.json` for the new app, the one version source its copies must match. [[tools/release/release_tag.py#UNRELEASED_APP_VERSION]] is never released, and once the app version leaves it, Tk tags are refused (D12).
 
-[[.github/workflows/app-package.yml]] freezes the core with PyInstaller one-folder from the locked environment and builds an NSIS installer, an ad-hoc signed `.dmg` and a `.deb` and `.rpm` with [[app/src-tauri/release.conf.json]]. [[tools/release/core_hello.py#check]] sends `hello` to the frozen core and to the copy in each package. [[.github/workflows/release.yml]] puts [[app/release-notes.md]] (unsigned-app steps, Linux untested) before the generated notes. A manual run of the app workflow is the dry run.
+[[.github/workflows/app-package.yml]] freezes the core with PyInstaller one-folder from the locked environment and builds an NSIS installer, an ad-hoc signed `.dmg` and a `.deb` and `.rpm` with [[app/src-tauri/release.conf.json]]. [[tools/release/core_hello.py#check]] sends `hello` to the frozen core and to the copy in each package. The `.deb` and `.rpm` install the udev rule [[tools/hw/41-duckypad.rules]] with [[app/src-tauri/linux/udev-reload.sh]] as their install and remove scripts, which never fail the install, and the workflow checks both packages for them. On Linux the core's Connect then shows the rule's path ([[src/dpconfig/service_layer/connect_prompts.py#open_failed_hint]]) in place of the sudo text Tk keeps. [[.github/workflows/release.yml]] puts [[app/release-notes.md]] (unsigned-app steps, Linux untested) before the generated notes. A manual run of the app workflow is the dry run.
 
 ## Core protocol
 
