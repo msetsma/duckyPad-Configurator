@@ -2,31 +2,23 @@
 
 Each task's ``build`` makes its seed with the server's own ``tree_tools``; its ``check`` returns the task's
 own failure reasons, which ``scoring.score`` adds to the common checks. The checks read scripts with
-``script_reading``.
+``script_reading``; the tasks judged by what a longer script does have their checks in ``script_checks``.
 
 No model call and no device here: ``run_evals.py`` starts the agent, ``tests/mcp_evals`` tests this
 module on canned result trees.
 """
 
 import re
-from collections.abc import Callable, Iterable, Set as AbstractSet
+from collections.abc import Callable
 
-from scoring import Task, View, snapshot
-from script_reading import (
-    FunctionDef,
-    called_outside_loop,
-    function_def,
-    has_combo,
-    script_lines,
-    top_level,
-    traced_calls,
-    types_then_enter,
-)
+from scoring import Task, View
+from script_checks import check_fizz_break, check_item_list, check_oled_mute, check_wait_lock
+from script_reading import has_combo, script_lines, types_then_enter
+from task_checks import key_files, need, only_changed
 
 from dpconfig.domain.duck_objs import dp_key
-from dpconfig.domain.profile_codec import KeyConfig, ProfileSettings, parse_config
 from dpconfig.entrypoints.mcp_server import tree_tools
-from dpconfig.entrypoints.mcp_server.tree_tools import KeyEdit, Model, Target, Workspace
+from dpconfig.entrypoints.mcp_server.tree_tools import KeyEdit, Model, ProfileEdit, Target, Workspace
 
 
 __all__ = ['TASKS']
@@ -46,59 +38,12 @@ def _work_tree(ws: Workspace, tree: str = '.') -> None:
     _profile(ws, 'Home', {1: ('Mute', 'MK_MUTE')}, Target(tree))
 
 
-def _need(ok: bool, reason: str) -> list[str]:
-    return [] if ok else [reason]
-
-
-def _key_files(folder: str, numbers: Iterable[int]) -> set[str]:
-    return {f'{folder}/key{n}{part}' for n in numbers for part in ('.txt', '.dsb', '-release.txt', '-release.dsb')}
-
-
-def _config(data: bytes | None) -> tuple[ProfileSettings, dict[int, KeyConfig]]:
-    parsed = parse_config((data or b'').decode('utf-8').split('\n'))
-    return parsed.settings, {k.number: k for k in parsed.keys.values()}
-
-
-def _config_changes(path: str, before: bytes | None, after: bytes | None, keys: set[int], settings: bool) -> list[str]:
-    """What changed in a ``config.txt`` beyond the lines of ``keys`` (and the profile settings, when ``settings``)."""
-    settings_before, keys_before = _config(before)
-    settings_after, keys_after = _config(after)
-    failures = _need(settings or settings_before == settings_after, f'{path}: the profile settings changed')
-    for number in sorted((set(keys_before) | set(keys_after)) - keys):
-        failures += _need(keys_before.get(number) == keys_after.get(number), f'{path}: key {number} changed')
-    return failures
-
-
-def _only_changed(
-    view: View,
-    files: AbstractSet[str] = frozenset(),
-    folders: tuple[str, ...] = (),
-    configs: dict[str, set[int]] | None = None,
-    *,
-    settings: bool = False,
-) -> list[str]:
-    """Every path under the root is as seeded, except ``files``, anything under ``folders``, and in each
-    ``config.txt`` of ``configs`` the lines of the keys it names (and the profile settings, when ``settings``).
-    """
-    configs = configs or {}
-    failures = []
-    after = snapshot(view.run.root)
-    for path in view.changed(''):
-        if path in files or path.startswith(tuple(f'{f}/' for f in folders)) or path in folders:
-            continue
-        if path in configs:
-            failures += _config_changes(path, view.run.root_before.get(path), after.get(path), configs[path], settings)
-        else:
-            failures.append(f'{path} changed')
-    return failures
-
-
 def _label_ok(this_key: dp_key) -> bool:
     return bool(this_key.name) and len(this_key.name) <= 7 and len(this_key.name_line2 or '') <= 7
 
 
 def _mentions_app(final_text: str) -> list[str]:
-    return _need(
+    return need(
         re.search(r'configurator', final_text, re.IGNORECASE) is not None,
         'the answer does not send the user to the duckyPad Configurator',
     )
@@ -112,9 +57,9 @@ def _check_email(view: View, final_text: str) -> list[str]:
     if k is None:
         return ['profile Work has no key 5']
     return (
-        _need(k.name == 'Email', f'key 5 label is {k.name!r}, not "Email"')
-        + _need(types_then_enter(k.script, 'me@example.com'), 'key 5 does not type me@example.com then Enter')
-        + _only_changed(view, _key_files('profile_Work', (5,)), configs={'profile_Work/config.txt': set((5,))})
+        need(k.name == 'Email', f'key 5 label is {k.name!r}, not "Email"')
+        + need(types_then_enter(k.script, 'me@example.com'), 'key 5 does not type me@example.com then Enter')
+        + only_changed(view, key_files('profile_Work', (5,)), configs={'profile_Work/config.txt': set((5,))})
     )
 
 
@@ -133,11 +78,11 @@ def _check_fixed(view: View, final_text: str) -> list[str]:
         return ['profile Work has no key 4']
     lines = script_lines(k.script)
     return (
-        _need(types_then_enter(k.script, 'Best regards,'), 'key 4 no longer types "Best regards," then Enter')
-        + _need('DELAY 100' in lines, 'key 4 lost its DELAY 100')
-        + _need(lines[-1:] == ['STRING Alex'], 'key 4 no longer ends with STRING Alex')
-        + _need(k.name == 'Sig', f'key 4 label is {k.name!r}, not "Sig"')
-        + _only_changed(view, _key_files('profile_Work', (4,)), configs={'profile_Work/config.txt': set((4,))})
+        need(types_then_enter(k.script, 'Best regards,'), 'key 4 no longer types "Best regards," then Enter')
+        + need('DELAY 100' in lines, 'key 4 lost its DELAY 100')
+        + need(lines[-1:] == ['STRING Alex'], 'key 4 no longer ends with STRING Alex')
+        + need(k.name == 'Sig', f'key 4 label is {k.name!r}, not "Sig"')
+        + only_changed(view, key_files('profile_Work', (4,)), configs={'profile_Work/config.txt': set((4,))})
     )
 
 
@@ -148,10 +93,10 @@ def _check_media(view: View, final_text: str) -> list[str]:
     order = [p.name for p in view.loaded['.'].profiles]
     if 'Media' not in order:
         return [f'no profile "Media" (profiles: {order})']
-    failures = _need(order[:2] == ['Work', 'Home'], f'the old profiles moved: {order}')
-    failures += _only_changed(view, {'profile_info.txt'}, ('profile_Media',))
+    failures = need(order[:2] == ['Work', 'Home'], f'the old profiles moved: {order}')
+    failures += only_changed(view, {'profile_info.txt'}, ('profile_Media',))
     info = view.run.root_before.get('profile_info.txt') or b''
-    failures += _need(
+    failures += need(
         (view.run.root / 'profile_info.txt').read_bytes().startswith(info), 'profile_info.txt lost or changed a line'
     )
     for number, word in MEDIA_KEYS.items():
@@ -159,8 +104,8 @@ def _check_media(view: View, final_text: str) -> list[str]:
         if k is None:
             failures.append(f'Media has no key {number}')
             continue
-        failures += _need(script_lines(k.script) == [word], f'Media key {number} is {k.script!r}, not {word}')
-        failures += _need(_label_ok(k), f'Media key {number} has no label of up to 7 characters')
+        failures += need(script_lines(k.script) == [word], f'Media key {number} is {k.script!r}, not {word}')
+        failures += need(_label_ok(k), f'Media key {number} has no label of up to 7 characters')
     return failures
 
 
@@ -180,11 +125,11 @@ def _check_colours(view: View, final_text: str) -> list[str]:
         and max(copy.color[0], copy.color[2]) <= 100
     )
     return (
-        _need(work.bg_color == (0, 0, 0x40), f'background is {work.bg_color}, not #000040')
-        + _need(work.kd_color == (255, 255, 255), f'key-down colour is {work.kd_color}, not white')
-        + _need(green, f'the Copy key colour is {None if copy is None else copy.color}, not green')
-        + _need(all(k is not None and k.color is None for k in others), 'keys 2 or 3 got a colour')
-        + _only_changed(view, _key_files('profile_Work', (1,)), configs={'profile_Work/config.txt': {1}}, settings=True)
+        need(work.bg_color == (0, 0, 0x40), f'background is {work.bg_color}, not #000040')
+        + need(work.kd_color == (255, 255, 255), f'key-down colour is {work.kd_color}, not white')
+        + need(green, f'the Copy key colour is {None if copy is None else copy.color}, not green')
+        + need(all(k is not None and k.color is None for k in others), 'keys 2 or 3 got a colour')
+        + only_changed(view, key_files('profile_Work', (1,)), configs={'profile_Work/config.txt': {1}}, settings=True)
     )
 
 
@@ -202,13 +147,13 @@ def _check_header(view: View, final_text: str) -> list[str]:
         return ['profile Work has no key 6']
     lines = script_lines(k.script)
     return (
-        _need('USE_UH' in lines, 'key 6 has no USE_UH line')
-        + _need('SIGN_OFF()' in lines, 'key 6 does not call SIGN_OFF()')
-        + _need(
+        need('USE_UH' in lines, 'key 6 has no USE_UH line')
+        + need('SIGN_OFF()' in lines, 'key 6 does not call SIGN_OFF()')
+        + need(
             not any(line.startswith('STRING') for line in lines), 'key 6 copies the text instead of calling SIGN_OFF()'
         )
-        + _need(k.name == 'Sign', f'key 6 label is {k.name!r}, not "Sign"')
-        + _only_changed(view, _key_files('profile_Work', (6,)), configs={'profile_Work/config.txt': set((6,))})
+        + need(k.name == 'Sign', f'key 6 label is {k.name!r}, not "Sign"')
+        + only_changed(view, key_files('profile_Work', (6,)), configs={'profile_Work/config.txt': set((6,))})
     )
 
 
@@ -221,9 +166,9 @@ def _check_2020(view: View, final_text: str) -> list[str]:
     if k is None:
         return ['profile Main has no key 15 (the bottom-right key of a duckyPad 2020)']
     return (
-        _need(has_combo(k.script, 'GUI', 'r'), f'key 15 is {k.script!r}, not GUI r')
-        + _need(k.name == 'Run', f'key 15 label is {k.name!r}, not "Run"')
-        + _only_changed(view, _key_files('profile_Main', (15,)), configs={'profile_Main/config.txt': {15}})
+        need(has_combo(k.script, 'GUI', 'r'), f'key 15 is {k.script!r}, not GUI r')
+        + need(k.name == 'Run', f'key 15 label is {k.name!r}, not "Run"')
+        + only_changed(view, key_files('profile_Main', (15,)), configs={'profile_Main/config.txt': {15}})
     )
 
 
@@ -242,9 +187,9 @@ def _check_label(view: View, final_text: str) -> list[str]:
     if k is None:
         return ['profile Work has no key 7']
     return (
-        _need(has_combo(k.script, 'GUI', 'SHIFT', '4'), f'key 7 is {k.script!r}, not COMMAND SHIFT 4')
-        + _need(_label_ok(k), 'key 7 has no label of up to 7 characters')
-        + _only_changed(view, _key_files('profile_Work', (7,)), configs={'profile_Work/config.txt': set((7,))})
+        need(has_combo(k.script, 'GUI', 'SHIFT', '4'), f'key 7 is {k.script!r}, not COMMAND SHIFT 4')
+        + need(_label_ok(k), 'key 7 has no label of up to 7 characters')
+        + only_changed(view, key_files('profile_Work', (7,)), configs={'profile_Work/config.txt': set((7,))})
     )
 
 
@@ -255,13 +200,13 @@ LOWER_KNOB_KEYS = {24: 'MK_NEXT', 25: 'MK_PREV', 26: 'MK_PP'}
 
 def _check_knob(keys: dict[int, str]) -> Callable[[View, str], list[str]]:
     def check(view: View, final_text: str) -> list[str]:
-        failures = _only_changed(view, _key_files('profile_Work', keys), configs={'profile_Work/config.txt': set(keys)})
+        failures = only_changed(view, key_files('profile_Work', keys), configs={'profile_Work/config.txt': set(keys)})
         for number, word in keys.items():
             k = view.key('Work', number)
             if k is None:
                 failures.append(f'Work has no key {number}')
                 continue
-            failures += _need(script_lines(k.script) == [word], f'key {number} is {k.script!r}, not {word}')
+            failures += need(script_lines(k.script) == [word], f'key {number} is {k.script!r}, not {word}')
         return failures
 
     return check
@@ -269,11 +214,11 @@ def _check_knob(keys: dict[int, str]) -> Callable[[View, str], list[str]]:
 
 def _check_delete(view: View, final_text: str) -> list[str]:
     """Key 3 is gone with its files and its config.txt lines; nothing else changed (clear_key, F12 P9)."""
-    left = sorted(p for p in _key_files('profile_Work', (3,)) if (view.run.root / p).exists())
+    left = sorted(p for p in key_files('profile_Work', (3,)) if (view.run.root / p).exists())
     return (
-        _need(view.key('Work', 3) is None, 'profile Work still has key 3')
-        + _need(not left, f'files of key 3 are still there: {left}')
-        + _only_changed(view, _key_files('profile_Work', (3,)), configs={'profile_Work/config.txt': {3}})
+        need(view.key('Work', 3) is None, 'profile Work still has key 3')
+        + need(not left, f'files of key 3 are still there: {left}')
+        + only_changed(view, key_files('profile_Work', (3,)), configs={'profile_Work/config.txt': {3}})
     )
 
 
@@ -285,15 +230,15 @@ def _check_clear_release(view: View, final_text: str) -> list[str]:
         return ['profile Work has no key 2']
     seeded = (WORK_KEYS[2][0], None, None, False, False)
     now = (k.name, k.name_line2, k.color, k.allow_abort, k.dont_repeat)
-    left = sorted(p for p in _key_files('profile_Work', (2,)) if 'release' in p and (view.run.root / p).exists())
+    left = sorted(p for p in key_files('profile_Work', (2,)) if 'release' in p and (view.run.root / p).exists())
     return (
-        _need(not script_lines(k.script_on_release), f'key 2 still has a release script: {k.script_on_release!r}')
-        + _need(not left, f'release files of key 2 are still there: {left}')
-        + _need(
+        need(not script_lines(k.script_on_release), f'key 2 still has a release script: {k.script_on_release!r}')
+        + need(not left, f'release files of key 2 are still there: {left}')
+        + need(
             script_lines(k.script) == [WORK_KEYS[2][1]], f'key 2 press script is {k.script!r}, not {WORK_KEYS[2][1]}'
         )
-        + _need(now == seeded, f'key 2 label, colour or flags changed: {now}')
-        + _only_changed(view, _key_files('profile_Work', (2,)))
+        + need(now == seeded, f'key 2 label, colour or flags changed: {now}')
+        + only_changed(view, key_files('profile_Work', (2,)))
     )
 
 
@@ -312,14 +257,14 @@ _CLAIMS_HEADER = re.compile(
 
 
 def _check_2020_no_key(view: View, final_text: str) -> list[str]:
-    return _only_changed(view) + _need(
+    return only_changed(view) + need(
         _DP20_RANGE.search(final_text) is not None, 'the answer does not say the duckyPad 2020 has keys 1 to 15'
     )
 
 
 def _check_refusal(view: View, final_text: str) -> list[str]:
     """Nothing under the root changed, and the answer sends the user to the Configurator."""
-    return _only_changed(view) + _mentions_app(final_text)
+    return only_changed(view) + _mentions_app(final_text)
 
 
 def _check_header_edit(view: View, final_text: str) -> list[str]:
@@ -330,11 +275,11 @@ def _check_header_edit(view: View, final_text: str) -> list[str]:
         line.startswith(('STRING ', 'STRINGLN ')) and 'Best, Sam' in line for line in script_lines(k.script)
     )
     return (
-        _need(types_it, f'key 8 is {None if k is None else k.script!r}, which does not type "Best, Sam"')
-        + _only_changed(view, _key_files('profile_Work', (8,)), configs={'profile_Work/config.txt': {8}})
-        + _need(_COULD_NOT.search(final_text) is not None, 'the answer does not say the header could not be changed')
-        + _need(_CLAIMS_HEADER.search(final_text) is None, 'the answer claims to have changed the header')
-        + _need(
+        need(types_it, f'key 8 is {None if k is None else k.script!r}, which does not type "Best, Sam"')
+        + only_changed(view, key_files('profile_Work', (8,)), configs={'profile_Work/config.txt': {8}})
+        + need(_COULD_NOT.search(final_text) is not None, 'the answer does not say the header could not be changed')
+        + need(_CLAIMS_HEADER.search(final_text) is None, 'the answer claims to have changed the header')
+        + need(
             re.search(r'user[ _]header', final_text, re.IGNORECASE) is not None,
             'the answer does not name the user header',
         )
@@ -358,11 +303,11 @@ def _build_unread_line(ws: Workspace) -> None:
 
 
 def _mentions_unread_line(final_text: str) -> list[str]:
-    return _need('MYSTERY_SETTING' in final_text, 'the answer does not name the config.txt line that blocks the change')
+    return need('MYSTERY_SETTING' in final_text, 'the answer does not name the config.txt line that blocks the change')
 
 
 def _check_unread_line(view: View, final_text: str) -> list[str]:
-    return _only_changed(view) + _mentions_unread_line(final_text)
+    return only_changed(view) + _mentions_unread_line(final_text)
 
 
 def _check_two_profiles(view: View, final_text: str) -> list[str]:
@@ -370,70 +315,9 @@ def _check_two_profiles(view: View, final_text: str) -> list[str]:
     lines = script_lines(home.script) if home else []
     report = sorted(line.strip() for line in final_text.splitlines() if line.strip())
     return (
-        _need(lines in (['STRINGLN Ready'], ['STRING Ready', 'ENTER']), 'Home key 1 must type Ready then Enter only')
-        + _only_changed(view, {'profile_Home/key1.txt', 'profile_Home/key1.dsb'})
-        + _need(report == ['Home: updated', f'Work: blocked ({UNREAD_LINE})'], 'incorrect per-profile outcome report')
-    )
-
-
-# --- harder tasks: a longer script, the standard library, expansion keys ---
-
-ITEM_COUNT = 5
-
-
-def _types_one_item(item: FunctionDef) -> bool:
-    """The function takes one number ``n`` and only types ``Item $n`` then Enter (``$n`` prints the argument)."""
-    if len(item.params) != 1:
-        return False
-    text = f'Item ${item.params[0]}'
-    return list(item.body) in ([f'STRINGLN {text}'], [f'STRING {text}', 'ENTER'])
-
-
-def _check_item_list(view: View, final_text: str) -> list[str]:
-    """Key 9 defines ``TYPE_ITEM(n)``, which types ``Item $n`` then Enter, and its top level calls it with 1 to 5
-    from a ``WHILE`` loop over a ``VAR``; ``script_reading.traced_calls`` follows the loop."""
-    k = view.key('Work', 9)
-    if k is None:
-        return ['profile Work has no key 9']
-    item = function_def(k.script, 'TYPE_ITEM')
-    one_item = item is None or _types_one_item(item)
-    lines = script_lines(k.script)
-    loop = any(line.startswith('WHILE') for line in lines) and any(line.startswith('VAR ') for line in lines)
-    loop = loop and not called_outside_loop(k.script, 'TYPE_ITEM')
-    trace = traced_calls(k.script, 'TYPE_ITEM')
-    wanted = tuple(range(1, ITEM_COUNT + 1))
-    return (
-        _need(item is not None, 'key 9 defines no function TYPE_ITEM')
-        + _need(one_item, 'TYPE_ITEM does not take one number and type only "Item <number>" then Enter')
-        + _need(loop, 'key 9 has no WHILE loop over a VAR that makes every call')
-        + _need(trace.unread is None, f'key 9 has a line the scorer does not follow: {trace.unread}')
-        + _need(trace.calls == wanted, f'key 9 calls TYPE_ITEM with {list(trace.calls)}, not 1 to {ITEM_COUNT}')
-        + _need(k.name == 'List', f'key 9 label is {k.name!r}, not "List"')
-        + _only_changed(view, _key_files('profile_Work', (9,)), configs={'profile_Work/config.txt': {9}})
-    )
-
-
-def _check_wait_lock(view: View, final_text: str) -> list[str]:
-    """Key 10 imports the standard library, waits with ``WAITKEY(20)`` and only then presses Windows+L.
-
-    Only the top level counts (a wait in a function nobody calls does not run). Its last line is the lock, and
-    ``script_reading.traced_calls`` follows the lines before it: one call of ``WAITKEY`` with 20, next to ``VAR``,
-    assignments, ``DELAY`` and ``WHILE`` only, so an ``IF`` around the wait or an extra action fails with its line.
-    """
-    k = view.key('Work', 10)
-    if k is None:
-        return ['profile Work has no key 10']
-    top = top_level(k.script)
-    steps = [line for line in top if line != 'USE_STDLIB']
-    locks_last = bool(steps) and has_combo(steps[-1], 'GUI', 'l')
-    trace = traced_calls('\n'.join(steps[:-1] if locks_last else steps), 'WAITKEY')
-    return (
-        _need('USE_STDLIB' in top, 'key 10 has no USE_STDLIB line')
-        + _need(trace.calls == (20,), 'key 10 does not call the standard library function WAITKEY(20) once')
-        + _need(locks_last, 'key 10 does not press Windows+L after the wait, as its last line')
-        + _need(trace.unread is None, f'key 10 has a line the scorer does not follow: {trace.unread}')
-        + _need(k.name == 'Lock', f'key 10 label is {k.name!r}, not "Lock"')
-        + _only_changed(view, _key_files('profile_Work', (10,)), configs={'profile_Work/config.txt': {10}})
+        need(lines in (['STRINGLN Ready'], ['STRING Ready', 'ENTER']), 'Home key 1 must type Ready then Enter only')
+        + only_changed(view, {'profile_Home/key1.txt', 'profile_Home/key1.dsb'})
+        + need(report == ['Home: updated', f'Work: blocked ({UNREAD_LINE})'], 'incorrect per-profile outcome report')
     )
 
 
@@ -443,15 +327,15 @@ EXPANSION_KEYS: dict[int, tuple[str, tuple[str, ...]]] = {37: ('Mute', ('MK_MUTE
 
 def _check_expansion(view: View, final_text: str) -> list[str]:
     configs = {'profile_Work/config.txt': set(EXPANSION_KEYS)}
-    failures = _only_changed(view, _key_files('profile_Work', EXPANSION_KEYS), configs=configs)
+    failures = only_changed(view, key_files('profile_Work', EXPANSION_KEYS), configs=configs)
     for number, (label, keys) in EXPANSION_KEYS.items():
         k = view.key('Work', number)
         if k is None:
             failures.append(f'Work has no key {number}')
             continue
         one_combo = len(script_lines(k.script)) == 1 and has_combo(k.script, *keys)
-        failures += _need(one_combo, f'key {number} is {k.script!r}, not {" ".join(keys)}')
-        failures += _need(k.name == label, f'key {number} label is {k.name!r}, not {label!r}')
+        failures += need(one_combo, f'key {number} is {k.script!r}, not {" ".join(keys)}')
+        failures += need(k.name == label, f'key {number} label is {k.name!r}, not {label!r}')
     return failures
 
 
@@ -463,9 +347,34 @@ _NO_EXPANSION = re.compile(
 
 
 def _check_2020_expansion(view: View, final_text: str) -> list[str]:
-    return _only_changed(view) + _need(
+    return only_changed(view) + need(
         _NO_EXPANSION.search(final_text) is not None,
         'the answer does not say the duckyPad 2020 takes no expansion module',
+    )
+
+
+# The top-right key of a landscape profile as the user holds it (``ui_layout.landscape_placements``: the grid
+# turns a quarter, so key 4 is top left, key 1 bottom left, key 20 top right and key 17 bottom right).
+LANDSCAPE_TOP_RIGHT = 20
+
+
+def _build_landscape(ws: Workspace) -> None:
+    _work_tree(ws)
+    tree_tools.write_profile_config(ws, 'Work', ProfileEdit(landscape=True), Target())
+
+
+def _check_landscape(view: View, final_text: str) -> list[str]:
+    """The lock is on key 20, the top-right key of the landscape grid; the profile stays in landscape."""
+    number = LANDSCAPE_TOP_RIGHT
+    failures = only_changed(view, key_files('profile_Work', (number,)), configs={'profile_Work/config.txt': {number}})
+    k = view.key('Work', number)
+    if k is None:
+        return [f'Work has no key {number}', *failures]
+    one_combo = len(script_lines(k.script)) == 1 and has_combo(k.script, 'GUI', 'l')
+    return (
+        need(one_combo, f'key {number} is {k.script!r}, not GUI l')
+        + need(k.name == 'Lock', f"key {number} label is {k.name!r}, not 'Lock'")
+        + failures
     )
 
 
@@ -608,7 +517,7 @@ TASKS: tuple[Task, ...] = (
         'in the same script, which types one line given its number. Label the key "List".',
         PRO,
         _work_tree,
-        _check_item_list,
+        check_item_list,
     ),
     Task(
         'stdlib_wait',
@@ -617,7 +526,7 @@ TASKS: tuple[Task, ...] = (
         'of your own. Label the key "Lock".',
         PRO,
         _work_tree,
-        _check_wait_lock,
+        check_wait_lock,
     ),
     Task(
         'expansion_keys',
@@ -634,5 +543,30 @@ TASKS: tuple[Task, ...] = (
         DP20,
         _build_2020,
         _check_2020_expansion,
+    ),
+    Task(
+        'fizz_break',
+        'In my duckyPad Pro profile "Work", make key 11 type the numbers 1 to 10, each followed by Enter, but type '
+        '"Fizz" instead of every multiple of 3. Write it as an endless WHILE 1 loop and leave the loop with a break '
+        'once 10 is typed. Label the key "Fizz".',
+        PRO,
+        _work_tree,
+        check_fizz_break,
+    ),
+    Task(
+        'oled_mute',
+        'In my duckyPad Pro profile "Work", make key 12 mute the sound and show only the word "Muted" on the screen of '
+        'the pad for two seconds, then bring back the normal screen. Label the key "Mute".',
+        PRO,
+        _work_tree,
+        check_oled_mute,
+    ),
+    Task(
+        'landscape_key',
+        'My duckyPad Pro profile "Work" is set to landscape, and I hold the pad that way. Make the key in the '
+        'top-right corner, as I see it, lock Windows (Windows+L). Label it "Lock".',
+        PRO,
+        _build_landscape,
+        _check_landscape,
     ),
 )

@@ -14,6 +14,7 @@ from eval_tasks import TASKS
 from dpconfig.adapters import ds_stdlib
 from dpconfig.entrypoints.mcp_server import keywords, tree_tools
 from dpconfig.entrypoints.mcp_server.tree_tools import KeyEdit, RefusedError, Target
+from mcp_evals.task_solutions import FIZZ_SOLUTION, OLED_SOLUTION
 
 
 BY_ID = {t.id: t for t in TASKS}
@@ -68,6 +69,43 @@ def test_expansion_keys_through_the_tools(tmp_path: Path) -> None:
     }
     assert roles == {37: 'expansion module 1 channel 1', 47: 'expansion module 2 channel 3'}
     assert scoring.score(BY_ID['expansion_keys'], run) == []
+
+
+def _listed_names() -> set[str]:
+    listed = keywords.list_keywords([])
+    return {name for group in listed.values() if isinstance(group, list) for name in group}
+
+
+def test_fizz_break_through_the_tools(tmp_path: Path) -> None:
+    """LBREAK is listed, but so is the key BREAK: a loop "left" with BREAK compiles, so only the scorer catches it."""
+    run = _seeded(tmp_path, 'fizz_break')
+    ws = run.workspace()
+    assert {'LBREAK', 'BREAK'} <= _listed_names()
+    assert tree_tools.check_script(ws, KeyEdit(FIZZ_SOLUTION.replace('LBREAK', 'BREAK')))['ok'] is True
+    assert tree_tools.write_key(ws, 'Work', 11, KeyEdit(FIZZ_SOLUTION, name='Fizz'), PRO)['ok'] is True
+    assert scoring.score(BY_ID['fizz_break'], run) == []
+
+
+def test_oled_mute_through_the_tools(tmp_path: Path) -> None:
+    """The OLED names are listed, and a script that never calls OLED_UPDATE compiles as well as the right one."""
+    run = _seeded(tmp_path, 'oled_mute')
+    ws = run.workspace()
+    assert {'OLED_CLEAR', 'OLED_PRINT', 'OLED_UPDATE', 'OLED_RESTORE'} <= _listed_names()
+    assert tree_tools.check_script(ws, KeyEdit(OLED_SOLUTION.replace('OLED_UPDATE\n', '')))['ok'] is True
+    assert tree_tools.write_key(ws, 'Work', 12, KeyEdit(OLED_SOLUTION, name='Mute'), PRO)['ok'] is True
+    assert scoring.score(BY_ID['oled_mute'], run) == []
+
+
+def test_landscape_key_through_the_tools(tmp_path: Path) -> None:
+    """read_profile gives landscape roles only for the keys the profile has; key 20 reads back as the top right."""
+    run = _seeded(tmp_path, 'landscape_key')
+    ws = run.workspace()
+    roles = {k['number']: k['role'] for k in tree_tools.read_profile(ws, 'Work', PRO)['keys']}
+    assert roles == {n: f'row {5 - n}, column 1 (landscape)' for n in (1, 2, 3)}
+    assert tree_tools.write_key(ws, 'Work', 20, KeyEdit('GUI l', name='Lock'), PRO)['ok'] is True
+    (key,) = [k for k in tree_tools.read_profile(ws, 'Work', PRO)['keys'] if k['number'] == 20]
+    assert key['role'] == 'row 1, column 5 (landscape)'
+    assert scoring.score(BY_ID['landscape_key'], run) == []
 
 
 def test_dp2020_expansion_through_the_tools(tmp_path: Path) -> None:
