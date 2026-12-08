@@ -3,7 +3,7 @@
 // load and target would add: skipped paths, old key files, a sync that fails part way.
 import type { Question, State } from '../generated/core-protocol';
 
-type Ask = (question: Omit<Question, 'type' | 'id' | 'choices'>) => Promise<unknown>;
+type Ask = (question: Omit<Question, 'type' | 'id' | 'choices' | 'devices'>) => Promise<unknown>;
 
 /** What the fake target holds besides the model; tests set it, and so can a browser (`window.__fakeCore.saveSetup`). */
 export interface FakeSaveSetup {
@@ -13,6 +13,8 @@ export interface FakeSaveSetup {
   staleKeyFiles: readonly string[];
   /** The sync fails part way, as a full disk would (B25 after the sync started): the target state is unknown. */
   failSync: boolean;
+  /** A Pro drive's eject after the sync (B19): it ends, it times out (saved), or the OS cannot confirm it (unsaved). */
+  eject?: 'ok' | 'timeout' | 'unconfirmed';
 }
 
 export interface SaveHost {
@@ -93,8 +95,28 @@ export async function fakeSave(host: SaveHost): Promise<void> {
       'and the new backup holds everything this Save would write. Connect replaces your edits.\n\nPress Save again when the cause is fixed.' });
     return;
   }
+  if (state.connection === 'usb_drive' && !(await eject(host))) return;
   host.saved();
+  const shown = host.state().profile?.name;
+  if (state.connection !== 'local_dir' && shown) host.status(`Opening ${shown} on the duckyPad...`); // F13
   host.status('Done!');
+}
+
+const EJECT_TIMEOUT_TEXT = 'Your profiles were copied, but the drive is still ejecting after 30 seconds:\nE:\\\n\n' +
+  'Do not unplug the duckyPad, and do not press Save or Connect yet: it may still be writing. It was not restarted.';
+const EJECT_UNCONFIRMED_TEXT = 'Your profiles were copied, but Windows could not confirm that they are all on the SD card:\nE:\\\n\n' +
+  'Do not unplug the duckyPad yet. Then unplug it, plug it in again and press Save again: it writes what is missing.';
+
+/** `_reboot_device` on a Pro and `save_click`'s eject warning (B19, B76): false when the eject did not end. */
+async function eject(host: SaveHost): Promise<boolean> {
+  host.status('Ejecting...');
+  const outcome = host.setup().eject ?? 'ok';
+  if (outcome === 'ok') return true;
+  if (outcome === 'timeout') host.saved(); // every file was written; only the unconfirmed eject keeps the edits unsaved
+  host.status('Saved, but not ejected');
+  const message = outcome === 'timeout' ? EJECT_TIMEOUT_TEXT : EJECT_UNCONFIRMED_TEXT;
+  await host.ask({ kind: 'showwarning', title: 'Do not unplug yet', message });
+  return false;
 }
 
 /** The compile and the backup tree (B8, B10); false after the error dialogs. */

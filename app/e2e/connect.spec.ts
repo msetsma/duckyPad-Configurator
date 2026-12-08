@@ -1,0 +1,50 @@
+import { expect, test } from '@playwright/test';
+
+test('connect: pick one of two duckyPads by keyboard, then save to it with an update offered', async ({ page }) => {
+  await page.goto('/');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const status = page.getByTestId('status');
+
+  await expect(status).toContainText('Firmware: Unknown');
+  await expect(button('Connect')).toBeEnabled();
+  await page.evaluate(() => {
+    window.__fakeCore!.connectSetup = {
+      devices: [{ model: 'pro', serial: 'DP24-4F21', firmware: '3.2.0' }, { model: 'pro', serial: 'DP24-77A0', firmware: '3.10.0' }],
+      fwUpdate: 'update_available', driveTimeout: false, dumpFails: false,
+    };
+  });
+
+  await button('Connect').click();
+  const picker = page.getByRole('dialog', { name: 'Select a duckyPad' });
+  await expect(picker).toContainText('Multiple duckyPads detected!');
+  await expect(picker.getByRole('option')).toHaveCount(2);
+  await picker.getByRole('option').first().focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(picker).toHaveCount(0);
+  await expect(status).toContainText('duckyPad Pro drive');
+  await expect(page.getByRole('heading', { name: 'Shortcuts' })).toBeVisible();
+
+  const update = button('Firmware (3.10.0): Update available! Click me!');
+  await update.click();
+  await expect.poll(() => page.evaluate(() => window.__fakeCore?.opened ?? [])).toEqual(['link:firmware_update']);
+
+  await expect(button('Save')).toBeEnabled(); // the link's reply came: Ctrl+S is not dropped as a second command
+  await page.keyboard.press('Control+s');
+  await expect(status).toContainText('Done!');
+  await expect(button('Connect')).toBeEnabled();
+});
+
+test('connect with nothing plugged in: the tips, then Cancel leaves the page as it was', async ({ page }) => {
+  await page.goto('/');
+  const question = page.getByRole('alertdialog');
+  await page.evaluate(() => {
+    window.__fakeCore!.connectSetup = { devices: [], fwUpdate: 'unknown', driveTimeout: false, dumpFails: false };
+  });
+  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  await expect(question).toContainText('duckyPad not found!');
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(question).toHaveCount(0);
+  await expect(page.getByText('No duckyPad loaded')).toBeVisible();
+  await expect(page.getByTestId('status')).toContainText('Not connected');
+});

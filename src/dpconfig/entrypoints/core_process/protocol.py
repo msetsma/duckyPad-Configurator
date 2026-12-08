@@ -74,6 +74,7 @@ __all__ = [
     'Connect',
     'ConnectionKind',
     'CoreMessage',
+    'DeviceChoice',
     'DeviceModel',
     'DuplicateProfile',
     'EditorCheck',
@@ -82,6 +83,7 @@ __all__ = [
     'ErrorMessage',
     'ExportProfiles',
     'FetchStdlib',
+    'FirmwareUpdate',
     'FlushEdit',
     'FlushRequest',
     'Flushed',
@@ -432,6 +434,18 @@ class AppUpdate(Record):
     update_available: bool
 
 
+class FirmwareUpdate(Record):
+    """The firmware update label (Tk: "Firmware: Unknown" until Connect, then the firmware check's result, D8).
+
+    It names the connected duckyPad's firmware; with no duckyPad connected (nothing loaded, a local
+    folder, a duckyPad the firmware gate refused) it is "Firmware: Unknown". ``update_available``
+    marks the label that offers the model's update page (``open_link`` ``firmware_update``).
+    """
+
+    text: str
+    update_available: bool
+
+
 class StdlibFetch(Record):
     """The header editor's "Fetch Latest": ``running`` until it ends, then ``result`` (a ``stdlib_fetch_result`` name).
 
@@ -457,6 +471,7 @@ class State(Record):
     result of the last ``store_header``. ``app_update`` is None when the core runs no update
     check (no ``--app-version`` at start); ``stdlib_fetch`` is None before the first "Fetch Latest".
     ``key_undo`` is the key edit ``undo_key_edit`` undoes, None when there is none.
+    ``fw_update`` is the firmware update label of the connected duckyPad (D8).
     """
 
     type: Literal['state'] = 'state'
@@ -483,6 +498,7 @@ class State(Record):
     header_check: EditorCheck | None
     app_update: AppUpdate | None
     stdlib_fetch: StdlibFetch | None
+    fw_update: FirmwareUpdate
 
 
 class QuestionKind(StrEnum):
@@ -520,10 +536,19 @@ NO_ANSWER: dict[QuestionKind, AnswerValue] = {
 }
 
 
+class DeviceChoice(Record):
+    """A row of the device picker as its columns: the model's name, the serial and the firmware version."""
+
+    model: str
+    serial: str
+    firmware: str
+
+
 class Question(Record):
     """A dialog of the running command. The command waits until the UI sends its ``Answer`` with this ``id``.
 
-    Questions come one at a time. ``choices`` holds the rows of ``pick_device``, else it is empty.
+    Questions come one at a time. ``choices`` holds the rows of ``pick_device`` as Tk's text, and
+    ``devices`` the same rows as columns; both are empty for every other kind.
     """
 
     type: Literal['question'] = 'question'
@@ -532,6 +557,7 @@ class Question(Record):
     title: str | None
     message: str | None
     choices: tuple[str, ...] = ()
+    devices: tuple[DeviceChoice, ...] = ()
 
 
 class FlushRequest(Record):

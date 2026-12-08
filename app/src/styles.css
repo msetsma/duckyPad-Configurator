@@ -208,3 +208,13 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .question.header-editor p { margin: 0; }
 .header-editor .hint { color: var(--muted); }
 .stdlib-info { padding: 8px 10px; border: 1px solid var(--divider); border-radius: 6px; text-align: center; color: var(--muted); }
+
+/* Slice 4.9: the device picker and the firmware label. */
+.device-picker .device-columns, .device-picker .device-row { display: grid; grid-template-columns: 1.4fr 1fr 0.8fr; gap: 8px; }
+.device-picker .device-columns { padding: 0 8px 4px; color: var(--muted); font-size: 12px; }
+.device-picker .device-rows { display: grid; max-height: 40vh; overflow-y: auto; margin: 0 0 12px; border: 1px solid var(--border); border-radius: 6px; }
+.device-picker .device-row { padding: 6px 8px; font: 13px/1.4 var(--mono); cursor: default; }
+.device-picker .device-row[data-highlighted], .device-picker .device-row:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.device-picker .device-row[data-selected] { background: var(--accent); color: var(--accent-fg); }
+.fw-label { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+button.fw-label.update { padding: 0; border: none; background: none; color: var(--warn); font-weight: 600; text-decoration: underline; cursor: pointer; }

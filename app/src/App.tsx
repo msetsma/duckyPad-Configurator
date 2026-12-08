@@ -16,6 +16,8 @@ import { ProfileGrid } from './ProfileGrid';
 import { ProfileSettings } from './ProfileSettings';
 import { ProfileActions } from './ProfileActions';
 import { SaveButton } from './SaveButton';
+import { ConnectButton, FirmwareLabel } from './DeviceControls';
+import { DevicePicker } from './DevicePicker';
 import { useProfileReorder } from './profileReorder';
 import { KeySettings } from './KeySettings';
 import { onUndoKey } from './keyUndo';
@@ -110,7 +112,7 @@ function Frame({ client, text, theme, onTheme }: FrameProps) {
             next?.click();
           }}>
             {state?.profile_names.map((name, index) => (
-              <TabsTab key={index} disabled={awaitingReply} className="profile-tab" value={String(index)} {...reorder.tabProps(index)}>{name}</TabsTab>
+              <TabsTab key={index} disabled={awaitingReply || !state.editable} className="profile-tab" value={String(index)} {...reorder.tabProps(index)}>{name}</TabsTab>
             ))}
           </TabsList>
           {state?.editable && !busy && !view.question && (
@@ -137,7 +139,7 @@ function Frame({ client, text, theme, onTheme }: FrameProps) {
               state.profile && state.selected_profile !== null ? (
                 <TabsPanel key={state.selected_profile} value={String(state.selected_profile)} className="profile-panel"
                   onKeyDown={(event) => onUndoKey(event, state.key_undo, !locked && state.editable, send)}>
-                  <ProfileGrid state={state} profile={state.profile} disabled={locked} send={send} />
+                  <ProfileGrid state={state} profile={state.profile} disabled={locked || !state.editable} send={send} />
                   <ProfileSettings profile={state.profile} model={state.device_model}
                     disabled={busy || !state.editable} pending={awaitingReply} send={send} />
                   {state.key_editor && (
@@ -155,7 +157,7 @@ function Frame({ client, text, theme, onTheme }: FrameProps) {
             ) : (
               <div className="empty-card">
                 <b>No duckyPad loaded</b>
-                <p>Open a backup or profile folder to view its keys.</p>
+                <p>Connect a duckyPad, or open a backup or profile folder, to view its keys.</p>
               </div>
             )}
           </section>
@@ -170,19 +172,19 @@ function Frame({ client, text, theme, onTheme }: FrameProps) {
             <div className="status-title">{status.title}</div>
             {status.sub && <div className="sub">{status.sub}</div>}
             {status.note && <div className="note">{status.note}</div>}
+            <FirmwareLabel state={state} busy={busy} pending={awaitingReply} send={send} />
           </div>
         </div>
         <div className="actions">
           <Button className="btn" focusableWhenDisabled={awaitingReply} disabled={!state || locked} onClick={() => send({ name: 'open_folder' })}>Open folder</Button>
-          {/* Connect comes with slice 4.9; until then it stays off. */}
-          <button className="btn" disabled>
-            Connect
-          </button>
+          <ConnectButton state={state} busy={busy} pending={awaitingReply} send={send} />
           <SaveButton state={state} busy={busy} pending={awaitingReply} send={send} />
         </div>
       </footer>
 
-      {view.question && view.question.kind !== 'askdirectory' && view.question.kind !== 'askopenfilename' &&
+      {view.question?.kind === 'pick_device' &&
+        <DevicePicker key={view.question.id} question={view.question} onAnswer={(row) => client.answer(view.question!.id, row)} />}
+      {view.question && !['askdirectory', 'askopenfilename', 'pick_device'].includes(view.question.kind) &&
         <QuestionDialog key={view.question.id} question={view.question} onAnswer={(value) => client.answer(view.question!.id, value)} />}
       <ErrorList errors={view.errors} onDismiss={(id) => client.dismissError(id)} />
     </div>
@@ -208,9 +210,6 @@ function QuestionDialog({ question, onAnswer }: { question: Question; onAnswer: 
       break;
     case 'askokcancel':
       actions = buttons([['Cancel', false], ['OK', true]]);
-      break;
-    case 'pick_device':
-      actions = buttons([...question.choices.map((row, i): [string, AnswerValue] => [row, i]), ['Cancel', -1]]);
       break;
     default:
       actions = buttons([['OK', null]]);

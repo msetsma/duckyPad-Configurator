@@ -31,6 +31,7 @@ from dpconfig.domain.profile_codec import Rgb
 from dpconfig.domain.profile_limit import max_profile_count
 from dpconfig.domain.script_text import is_blank_script
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs
+from dpconfig.entrypoints.core_process.fw_label import DeviceLabel
 from dpconfig.entrypoints.core_process.key_undo import KeyEdit, KeyRemoval, KeySwap, undo_view, undoable
 from dpconfig.entrypoints.core_process.protocol import (
     AppUpdate,
@@ -118,7 +119,8 @@ class CommandCancelledError(Exception):
 class EditorView:  # gate: mutable: the editor state Tk keeps in widgets; flow thread only
     """The selected profile row, the script tab, the edit controls' state, the last two checks and the two labels.
 
-    ``app_update`` is Tk's app update label, ``stdlib_fetch`` the header editor's "Fetch Latest" button.
+    ``app_update`` is Tk's app update label, ``stdlib_fetch`` the header editor's "Fetch Latest" button,
+    ``fw_label`` the firmware label with the duckyPad it was made for (``fw_label``).
     ``key_undo`` is the last key swap or Remove key (``key_undo``), which Tk does not have.
     """
 
@@ -126,6 +128,7 @@ class EditorView:  # gate: mutable: the editor state Tk keeps in widgets; flow t
         'app_update',
         'editable',
         'error_line',
+        'fw_label',
         'header_check',
         'key_undo',
         'profile',
@@ -144,6 +147,7 @@ class EditorView:  # gate: mutable: the editor state Tk keeps in widgets; flow t
         self.app_update: AppUpdate | None = None
         self.stdlib_fetch: StdlibFetch | None = None
         self.key_undo: KeyEdit | None = None
+        self.fw_label: DeviceLabel | None = None
 
 
 @dataclass(frozen=True)

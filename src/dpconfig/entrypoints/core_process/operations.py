@@ -17,8 +17,10 @@ record fakes of ``tests/profile`` instead, so no test reaches a device.
 Connect and Save drive the editor's state through ``CoreGrid``: the reset
 before a load, the refresh, the first profile's selection and the edit controls
 (``editor.Editor``); the ``State`` the core sends after the command is the
-redraw. What the core has no window for: the firmware update label
-(``FwLabel``: logged) and the repaint (``pump``: nothing).
+redraw. The firmware update label (``FwLabel``) goes to ``EditorView.fw_label``
+with the duckyPad it was made for (``fw_label``); a Connect that loads nothing
+keeps the label before it. What the core has no window for: the repaint
+(``pump``: nothing).
 """
 
 import sys
@@ -32,6 +34,7 @@ from dpconfig.adapters import check_update, ds_stdlib
 from dpconfig.adapters.console_log import console
 from dpconfig.adapters.shared import app_save_path, backup_path, ensure_dir, ext_lib_path
 from dpconfig.entrypoints.common import backup_folder, device_wiring, web_links
+from dpconfig.entrypoints.core_process import fw_label
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus
 from dpconfig.entrypoints.core_process.editor import CommandCancelledError, Editor, EditorView, InvalidCommandError
 from dpconfig.entrypoints.core_process.protocol import (
@@ -40,6 +43,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     Connect,
     ExportProfiles,
     FetchStdlib,
+    FirmwareUpdate,
     ImportProfile,
     OpenAppFolder,
     OpenFolder,
@@ -118,6 +122,11 @@ _NO_COLORS = LabelColors(fg='', bg='')
 
 def _nothing() -> None:
     """``pump``: the core has no window to repaint while a job runs."""
+
+
+def _no_label(style: UpdateLabel) -> None:
+    """``FwLabel``'s default: the label goes nowhere but the log."""
+    del style
 
 
 @dataclass(frozen=True)
@@ -223,11 +232,18 @@ class CoreGrid:
 
 
 class FwLabel:
-    """``ui_ports.UpdateLabelView`` for the firmware label: logs the text; a click is not offered yet."""
+    """``ui_ports.UpdateLabelView`` for the firmware label: logs the text and hands the label to ``shown`` (D8).
+
+    The click is the page's ``open_link`` ``firmware_update`` (``Operations.open_link``), so ``on_click`` is dropped.
+    """
+
+    def __init__(self, shown: Callable[[UpdateLabel], object] = _no_label) -> None:
+        self._shown = shown
 
     def show(self, style: UpdateLabel, on_click: Callable[[], object] | None) -> None:
         del on_click
         console.info('firmware label: %s', style.text)
+        self._shown(style)
 
 
 class Operations:
@@ -276,8 +292,12 @@ class Operations:
         connect_flow.open_folder(self._app.session, self._connect_ports(), command.path)
 
     def connect(self, command: Connect) -> None:
+        """Tk's Connect; the firmware label then names the connected duckyPad, or stays as before when none loaded."""
         del command
+        view = self._editor.view
+        before = view.fw_label
         connect_flow.connect_button_click(self._app.session, self._connect_ports())
+        view.fw_label = fw_label.kept_label(before, view.fw_label, self._app.session.device)
 
     def import_profile(self, command: ImportProfile) -> None:
         """Tk's Import button (off until a load): ``save_flow.import_profile``."""
@@ -333,8 +353,17 @@ class Operations:
         self._adapters.fetch_stdlib(self._app, show)
 
     def open_link(self, command: OpenLink) -> None:
-        """A link of the window (Tk: the resource buttons, the doc labels, the update label); also before a load."""
-        LINKS[command.link](self._open_url)
+        """A link of the window (Tk: the resource buttons, the doc labels, the update labels); also before a load.
+
+        ``firmware_update`` is Tk's ``fw_gate.fw_update_click``: the connected duckyPad's update page while
+        ``State.fw_update`` offers one, else nothing.
+        """
+        if command.link != 'firmware_update':
+            LINKS[command.link](self._open_url)
+            return
+        url = fw_label.update_url(self._editor.view.fw_label, self._app.session.device)
+        if url is not None:
+            self._open_url(url)
 
     def open_app_folder(self, command: OpenAppFolder) -> None:
         """Tk's Backups button (an info box, then the folder), or the stdlib cache (Tk: after "Fetch Latest")."""
@@ -384,18 +413,31 @@ class Operations:
         return SavePorts(dialogs=self._dialogs, status=self._status, grid=grid, deps=self._adapters.save_deps(ui))
 
     def _pick(self, infos: Sequence[DeviceInfo]) -> int:
-        return self._dialogs.pick_device([dp_info_str(info) for info in infos])
+        rows = [dp_info_str(info) for info in infos]
+        return self._dialogs.pick_device(rows, [fw_label.device_choice(info) for info in infos])
 
     def _fw_compatible(self, info: DeviceInfo) -> bool:
+        """Tk's gate, with the label held for ``info``; a model this app does not know gets a message (DV-9)."""
+        view = self._editor.view
+
+        def shown(style: UpdateLabel) -> None:
+            view.fw_label = fw_label.DeviceLabel(
+                info, FirmwareUpdate(text=style.text, update_available=style.clickable)
+            )
+
         ports = FwGatePorts(
             dialogs=self._dialogs,
-            label=FwLabel(),
+            label=FwLabel(shown),
             open_url=self._open_url,
             app_update_click=partial(web_links.app_update_click, self._open_url),
             fw_status=self._adapters.fw_status,
             label_colors=_NO_COLORS,
         )
-        return fw_gate.dpp_is_fw_compatible(offload.offload_fw_gate(ports, self._app.jobs, _nothing), info)
+        compatible = fw_gate.dpp_is_fw_compatible(offload.offload_fw_gate(ports, self._app.jobs, _nothing), info)
+        if not compatible and fw_label.is_unknown_model(info):
+            text = fw_label.UNKNOWN_MODEL_TEXT.format(firmware=info['fw_version'])
+            self._dialogs.showerror(fw_label.UNKNOWN_MODEL_TITLE, text)
+        return compatible
 
     def _msc_drive(self, info: DeviceInfo) -> str | None:
         wait = self._adapters.msc_wait(self._status.set, _nothing)  # Tk shows the wait in the status line too
