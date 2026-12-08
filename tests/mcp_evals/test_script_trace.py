@@ -169,36 +169,15 @@ def test_the_trace_names_calls_presses_commands_and_delays() -> None:
     )
     found = trace_script(script, external=('WAITKEY',))
     assert found.unread is None
-    assert [(s.kind, s.name, s.args, s.text, s.inside) for s in found.steps] == [
-        ('external', 'WAITKEY', (20,), '', ()),
-        ('delay', 'DELAY', (100,), '', ()),
-        ('command', 'OLED_CURSOR', (0, 10), '', ()),
-        ('text', 'OLED_LPRINT', (), 'hi', ()),
-        ('call', 'LOCK', (), '', ()),
+    assert [(s.kind, s.line, s.args, s.text, s.inside) for s in found.steps] == [
+        ('external', 'WAITKEY(20)', (20,), '', ()),
+        ('delay', 'DELAY 50 * 2', (100,), '', ()),
+        ('command', 'OLED_CURSOR 0 10', (0, 10), '', ()),
+        ('text', 'OLED_PRINT hi', (), 'hi', ()),
+        ('call', 'LOCK()', (), '', ()),
         ('press', 'WINDOWS l', (), '', ('LOCK',)),
     ]
     assert typed_text(found.steps) is None
-
-
-def test_a_step_knows_whether_it_ran_in_a_loop() -> None:
-    script = _script(
-        'FUN F(n)',
-        '    STRING $n',
-        'END_FUN',
-        'F(0)',
-        'VAR i = 1',
-        'WHILE i <= 1',
-        '    F(i)',
-        '    i += 1',
-        'END_WHILE',
-    )
-    found = trace_script(script)
-    assert [(s.kind, s.args, s.text, s.looped) for s in found.steps if s.kind != 'delay'] == [
-        ('call', (0,), '', False),
-        ('text', (), '0', False),
-        ('call', (1,), '', True),
-        ('text', (), '1', True),
-    ]
 
 
 @pytest.mark.parametrize(

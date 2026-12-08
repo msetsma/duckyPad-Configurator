@@ -176,7 +176,7 @@ def read_program(script: str, external: Iterable[str] = ()) -> Program:
     top: list[Line] = []
     index = 0
     while index < len(lines):
-        found = _FUN.fullmatch(lines[index].code) if lines[index].word == 'FUN' else None
+        found = _FUN.fullmatch(lines[index].code.rstrip()) if lines[index].word == 'FUN' else None
         if found is None:
             top.append(lines[index])
             index += 1

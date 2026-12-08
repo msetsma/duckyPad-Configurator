@@ -487,7 +487,8 @@ OWN_WAIT = 'WHILE _BLOCKING_READKEY != 20\n    DELAY 0\nEND_WHILE\nGUI l'
         ('item_list', _item_list(ITEM_LIST.replace('STRINGLN', 'STRING')), 'does not take one number'),
         ('item_list', _item_list(ITEM_LIST.replace('Item $n', 'Item $i')), 'does not take one number'),
         ('item_list', _item_list(ITEMS_INLINE), 'defines no function TYPE_ITEM'),
-        ('item_list', _item_list(ITEMS_UNROLLED), 'no WHILE loop over a VAR'),
+        ('item_list', _item_list(ITEMS_UNROLLED), 'no WHILE loop that makes every call'),
+        ('item_list', _item_list(ITEMS_UNROLLED), 'declares no VAR for its loop'),
         ('item_list', _write('item_list', 9, KeyEdit(ITEM_LIST, name='Items')), 'not "List"'),
         ('item_list', _write('item_list', 8, KeyEdit(ITEM_LIST, name='List')), 'has no key 9'),
         (
@@ -496,7 +497,7 @@ OWN_WAIT = 'WHILE _BLOCKING_READKEY != 20\n    DELAY 0\nEND_WHILE\nGUI l'
             'does not take one number',
         ),
         ('item_list', _item_list(ITEM_GUARDED_BODY), 'does not take one number'),
-        ('item_list', _item_list(ITEMS_DECOY_LOOP), 'no WHILE loop over a VAR'),
+        ('item_list', _item_list(ITEMS_DECOY_LOOP), 'no WHILE loop that makes every call'),
         ('stdlib_wait', _wait_lock(OWN_WAIT), 'does not follow: line 1, WHILE _BLOCKING_READKEY != 20: '),
         (
             'stdlib_wait',

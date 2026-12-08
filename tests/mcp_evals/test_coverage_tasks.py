@@ -51,19 +51,25 @@ def test_fizz_break_passes_in_other_forms(tmp_path: Path, script: str) -> None:
 
 
 UNROLLED_FIZZ = ''.join(f'STRINGLN {"Fizz" if n % 3 == 0 else n}\n' for n in range(1, 11))
+BOUNDED_FIZZ = (
+    'VAR i = 1\nWHILE i <= 10\n    IF i % 3 == 0 THEN\n        STRINGLN Fizz\n    ELSE\n        STRINGLN $i\n'
+    '    END_IF\n    i += 1\nEND_WHILE'
+)
+NO_LBREAK = 'key 11 leaves no WHILE loop with LBREAK'
 WRONG_FIZZ = {
     'BREAK, the Pause/Break key, for LBREAK': (FIZZ.replace('LBREAK', 'BREAK'), 'more than 10000 lines run'),
-    'BREAK has no LBREAK': (FIZZ.replace('LBREAK', 'BREAK'), 'key 11 has no LBREAK'),
     'Fizz on the wrong numbers': (FIZZ.replace('i % 3 == 0', 'i % 3 == 1'), "key 11 types 'Fizz\\n2\\n3\\nFizz"),
     'stops at 9': (FIZZ.replace('i == 10', 'i == 9'), "types '1\\n2\\nFizz\\n4\\n5\\nFizz\\n7\\n8\\nFizz\\n', not"),
-    'a loop that ends without LBREAK': (
-        (
-            'VAR i = 1\nWHILE i <= 10\n    IF i % 3 == 0 THEN\n        STRINGLN Fizz\n    ELSE\n        STRINGLN $i\n'
-            '    END_IF\n    i += 1\nEND_WHILE'
-        ),
-        'key 11 has no LBREAK',
+    'a loop that ends without LBREAK': (BOUNDED_FIZZ, NO_LBREAK),
+    'an LBREAK in a REM_BLOCK': (
+        BOUNDED_FIZZ.replace('    i += 1', '    REM_BLOCK\n    LBREAK\n    END_REM\n    i += 1'),
+        NO_LBREAK,
     ),
-    'unrolled': (UNROLLED_FIZZ, 'key 11 has no WHILE loop'),
+    'an LBREAK in an IF that never runs': (
+        BOUNDED_FIZZ.replace('    i += 1', '    IF i > 100 THEN\n        LBREAK\n    END_IF\n    i += 1'),
+        NO_LBREAK,
+    ),
+    'unrolled': (UNROLLED_FIZZ, NO_LBREAK),
     'no Enter': (FIZZ.replace('STRINGLN', 'STRING'), "key 11 types '12Fizz45Fizz78Fizz10', not"),
     'a key read in the loop': (
         FIZZ.replace('IF i == 10 THEN', 'IF i == 10 || _READKEY == 1 THEN'),
@@ -92,6 +98,7 @@ OLED_FORMS = {
     'DELAY 1000\nDELAY 1000\nOLED_RESTORE\nOLED_UPDATE',
     'the screen in a function': 'FUN SHOW(ms)\n    OLED_CLEAR\n    OLED_PRINT Muted\n    OLED_UPDATE\n    DELAY ms\n'
     '    OLED_RESTORE\nEND_FUN\nMK_MUTE\nSHOW(2000)',
+    'the update repeated': OLED.replace('OLED_UPDATE', 'OLED_UPDATE\nOLED_UPDATE'),
 }
 
 

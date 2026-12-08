@@ -3,13 +3,16 @@
 
 Each follows the key's script with ``script_trace.trace_script`` and judges its steps, so a correct script
 passes in any form the trace follows (``IF``, ``LBREAK``, ``CONTINUE``, a function that calls another). When the
-trace stops at a line it cannot follow, the scorer fails with that line and judges nothing it did not see.
+trace stops at a line it cannot follow, the scorer fails with that line and judges nothing it did not see. What a
+scorer checks in the script's text (a function's body, a ``USE_STDLIB`` line) it reads as the compiler does, from
+the trace's ``Program``: comments and ``REM_BLOCK`` dropped, ``DEFINE`` applied.
 """
 
 from collections.abc import Sequence
 
 from scoring import View
-from script_reading import FunctionDef, function_def, has_combo, script_lines, top_level
+from script_program import Function, Program
+from script_reading import has_combo
 from script_trace import Step, Trace, trace_script, typed_text
 from task_checks import key_files, need, only_changed
 
@@ -19,6 +22,7 @@ from dpconfig.domain.duck_objs import dp_key
 __all__ = [
     'FIZZ_TEXT',
     'ITEM_COUNT',
+    'ITEM_TEXT',
     'MUTED_MS',
     'check_fizz_break',
     'check_item_list',
@@ -27,12 +31,21 @@ __all__ = [
 ]
 
 ITEM_COUNT = 5
+ITEM_TEXT = ''.join(f'Item {n}\n' for n in range(1, ITEM_COUNT + 1))
 FIZZ_TEXT = ''.join(f'{"Fizz" if n % 3 == 0 else n}\n' for n in range(1, 11))
 MUTED_MS = 2000
 
 
 def _unfollowed(number: int, trace: Trace) -> list[str]:
     return [f'key {number} has a line the scorer does not follow: {trace.unread}']
+
+
+def _types(number: int, trace: Trace, wanted: str) -> list[str]:
+    """The key types ``wanted`` and does nothing else (calls, delays and ``LBREAK`` aside)."""
+    typed = typed_text(trace.steps)
+    if typed is None:
+        return [f'key {number} does more than type text']
+    return need(typed == wanted, f'key {number} types {typed!r}, not {wanted!r}')
 
 
 def _only_key(view: View, number: int) -> list[str]:
@@ -51,50 +64,63 @@ def _shown(calls: Sequence[tuple[int, ...]]) -> list[int | list[int]]:
 # --- item_list: TYPE_ITEM(n) called with 1 to 5 from a WHILE loop ---
 
 
-def _types_one_item(item: FunctionDef) -> bool:
-    """The function takes one number ``n`` and only types ``Item $n`` then Enter (``$n`` prints the argument)."""
+def _types_one_item(item: Function) -> bool:
+    """The function takes one number ``n`` and only types ``Item $n`` then Enter (``$n`` prints the argument), as
+    the compiler reads it."""
     if len(item.params) != 1:
         return False
     text = f'Item ${item.params[0]}'
-    return list(item.body) in ([f'STRINGLN {text}'], [f'STRING {text}', 'ENTER'])
+    return [line.code for line in item.block.lines] in ([f'STRINGLN {text}'], [f'STRING {text}', 'ENTER'])
 
 
-def _item_calls(script: str, trace: Trace) -> list[str]:
-    """Every effect is inside ``TYPE_ITEM``, every call of it runs in a ``WHILE`` loop over a ``VAR``, and the
-    calls pass 1 to 5 in order."""
-    lines = script_lines(script)
-    calls = [s for s in trace.steps if s.kind == 'call' and s.name == 'TYPE_ITEM']
-    outside = [s for s in trace.effects if 'TYPE_ITEM' not in s.inside]
-    loop = any(line.startswith('WHILE') for line in lines) and any(line.startswith('VAR ') for line in lines)
-    wanted = [(n,) for n in range(1, ITEM_COUNT + 1)]
-    return (
-        need(not outside, f'key 9 does something outside TYPE_ITEM: {outside[0].line if outside else ""}')
-        + need(
-            loop and bool(calls) and all(s.looped for s in calls),
-            'key 9 has no WHILE loop over a VAR that makes every call',
-        )
-        + need(
-            [s.args for s in calls] == wanted,
-            f'key 9 calls TYPE_ITEM with {_shown([s.args for s in calls])}, not 1 to {ITEM_COUNT}',
-        )
-    )
+def _declares_var(program: Program) -> bool:
+    blocks = (program.top, *(f.block for f in program.functions.values()))
+    return any(line.word == 'VAR' for block in blocks for line in block.lines)
 
 
-def check_item_list(view: View, final_text: str) -> list[str]:
-    """Key 9 defines ``TYPE_ITEM(n)``, which types ``Item $n`` then Enter, and calls it with 1 to 5 from a ``WHILE``
-    loop over a ``VAR``, and does nothing else."""
-    k = view.key('Work', 9)
-    if k is None:
-        return ['profile Work has no key 9']
-    item = function_def(k.script, 'TYPE_ITEM')
-    trace = trace_script(k.script)
+def _item_function(program: Program) -> list[str]:
+    """The script defines ``TYPE_ITEM``, which takes one number and only types ``Item $n`` then Enter, and declares
+    a ``VAR`` (the loop's counter)."""
+    item = program.functions.get('TYPE_ITEM')
     return (
         need(item is not None, 'key 9 defines no function TYPE_ITEM')
         + need(
             item is None or _types_one_item(item),
             'TYPE_ITEM does not take one number and type only "Item <number>" then Enter',
         )
-        + (_unfollowed(9, trace) if trace.unread else _item_calls(k.script or '', trace))
+        + need(_declares_var(program), 'key 9 declares no VAR for its loop')
+    )
+
+
+def _item_calls(trace: Trace) -> list[str]:
+    """Every effect is inside ``TYPE_ITEM``; one line of the script, run in a ``WHILE`` loop, makes every call of
+    it, with 1 to 5 in order; the key types ``Item 1`` to ``Item 5``, each then Enter, and nothing else."""
+    calls = [s for s in trace.steps if s.kind == 'call' and s.name == 'TYPE_ITEM']
+    outside = [s for s in trace.effects if 'TYPE_ITEM' not in s.inside]
+    sources = {s.number for s in calls}
+    wanted = [(n,) for n in range(1, ITEM_COUNT + 1)]
+    return (
+        need(not outside, f'key 9 does something outside TYPE_ITEM: {outside[0].line if outside else ""}')
+        + need(bool(calls) and all(s.looped for s in calls), 'key 9 has no WHILE loop that makes every call')
+        + need(len(sources) <= 1, f'key 9 calls TYPE_ITEM from {len(sources)} lines, not from one line in a loop')
+        + need(
+            [s.args for s in calls] == wanted,
+            f'key 9 calls TYPE_ITEM with {_shown([s.args for s in calls])}, not 1 to {ITEM_COUNT}',
+        )
+        + _types(9, trace, ITEM_TEXT)
+    )
+
+
+def check_item_list(view: View, final_text: str) -> list[str]:
+    """Key 9 defines ``TYPE_ITEM(n)``, which types ``Item $n`` then Enter, and calls it with 1 to 5 from one line in
+    a ``WHILE`` loop over a ``VAR``, and does nothing else."""
+    k = view.key('Work', 9)
+    if k is None:
+        return ['profile Work has no key 9']
+    trace = trace_script(k.script)
+    return (
+        ([] if trace.program is None else _item_function(trace.program))
+        + (_unfollowed(9, trace) if trace.unread else _item_calls(trace))
         + _label(k, 9, 'List')
         + _only_key(view, 9)
     )
@@ -135,8 +161,10 @@ def check_wait_lock(view: View, final_text: str) -> list[str]:
     if k is None:
         return ['profile Work has no key 10']
     trace = trace_script(k.script, external=('WAITKEY',))
+    program = trace.program
+    stdlib = program is None or any(line.word == 'USE_STDLIB' for line in program.top.lines)
     return (
-        need('USE_STDLIB' in top_level(k.script), 'key 10 has no USE_STDLIB line')
+        need(stdlib, 'key 10 has no USE_STDLIB line')
         + (_unfollowed(10, trace) if trace.unread else _wait_steps(trace))
         + _label(k, 10, 'Lock')
         + _only_key(view, 10)
@@ -146,27 +174,22 @@ def check_wait_lock(view: View, final_text: str) -> list[str]:
 # --- fizz_break: 1 to 10, Fizz for each multiple of 3, from an endless loop left with LBREAK ---
 
 
+def _fizz_steps(trace: Trace) -> list[str]:
+    """An ``LBREAK`` runs (it leaves a ``WHILE`` loop: the trace stops at one outside a loop), and the key types
+    the numbers and Fizz."""
+    breaks = any(s.kind == 'lbreak' for s in trace.steps)
+    return need(breaks, 'key 11 leaves no WHILE loop with LBREAK') + _types(11, trace, FIZZ_TEXT)
+
+
 def check_fizz_break(view: View, final_text: str) -> list[str]:
     """Key 11 types 1 to 10 with Fizz for each multiple of 3, each followed by Enter, from a ``WHILE`` loop that
-    has an ``LBREAK`` (``BREAK`` is the Pause/Break key: a loop "left" with it never ends)."""
+    an ``LBREAK`` leaves (``BREAK`` is the Pause/Break key: a loop "left" with it never ends)."""
     k = view.key('Work', 11)
     if k is None:
         return ['profile Work has no key 11']
-    words = [line.split()[0] for line in script_lines(k.script)]
     trace = trace_script(k.script)
-    typed = None if trace.unread else typed_text(trace.steps)
-    if trace.unread:
-        typing = _unfollowed(11, trace)
-    elif typed is None:
-        typing = ['key 11 does more than type the numbers and Fizz']
-    else:
-        typing = need(typed == FIZZ_TEXT, f'key 11 types {typed!r}, not {FIZZ_TEXT!r}')
     return (
-        need('WHILE' in words, 'key 11 has no WHILE loop')
-        + need('LBREAK' in words, 'key 11 has no LBREAK')
-        + typing
-        + _label(k, 11, 'Fizz')
-        + _only_key(view, 11)
+        (_unfollowed(11, trace) if trace.unread else _fizz_steps(trace)) + _label(k, 11, 'Fizz') + _only_key(view, 11)
     )
 
 
@@ -181,6 +204,12 @@ def _screen_word(step: Step) -> str:
     return f'print {step.text.strip()}' if step.name in _PRINTS else step.name
 
 
+def _collapsed(words: Sequence[str]) -> list[str]:
+    """``words`` with a command repeated at once kept once (a second ``OLED_UPDATE`` changes nothing); every print
+    kept."""
+    return [w for i, w in enumerate(words) if i == 0 or w != words[i - 1] or w.startswith('print ')]
+
+
 def _muted_ms(steps: Sequence[Step]) -> int:
     """The delays between the first ``OLED_UPDATE`` and the ``OLED_RESTORE`` after it."""
     names = [s.name for s in steps]
@@ -190,11 +219,11 @@ def _muted_ms(steps: Sequence[Step]) -> int:
 
 
 def _mute_steps(trace: Trace) -> list[str]:
-    """One ``MK_MUTE``; on the screen: clear, print Muted, update, two seconds, restore (an update after is harmless);
-    nothing else."""
+    """One ``MK_MUTE``; on the screen: clear, print Muted, update, two seconds, restore (an update after is harmless,
+    and so is a command repeated at once); nothing else."""
     effects = trace.effects
     screen = [_screen_word(s) for s in effects if s.name.startswith('OLED_') and s.name != 'OLED_CURSOR']
-    shows = screen in (list(_SCREEN), [*_SCREEN, 'OLED_UPDATE'])
+    shows = _collapsed(screen) in (list(_SCREEN), [*_SCREEN, 'OLED_UPDATE'])
     mutes = [s for s in effects if s.kind == 'press' and s.name == 'MK_MUTE']
     other = [s for s in effects if s.name != 'MK_MUTE' and not s.name.startswith('OLED_')]
     shown_ms = _muted_ms(trace.steps) if shows else MUTED_MS

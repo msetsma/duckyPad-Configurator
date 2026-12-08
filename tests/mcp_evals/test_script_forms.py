@@ -44,12 +44,44 @@ ITEM_LISTS = {
     '        TYPE_ITEM(i)\n        i = i + 1\n    END_WHILE\nEND_FUN\nTYPE_LIST(5)',
     'comments and a DEFINE': 'REM a list\nDEFINE LAST 5\nVAR $i = 1 // first\nWHILE $i <= LAST\n'
     '    TYPE_ITEM($i) // one line\n    $i += 1\nEND_WHILE',
+    'the call in a function the loop calls': 'FUN ONE(k)\n    TYPE_ITEM(k)\nEND_FUN\nVAR i = 1\nWHILE i <= 5\n'
+    '    ONE(i)\n    i += 1\nEND_WHILE',
 }
 
 
 @pytest.mark.parametrize('body', ITEM_LISTS.values(), ids=list(ITEM_LISTS))
 def test_a_correct_item_list_passes_in_every_form(tmp_path: Path, body: str) -> None:
     assert _score(tmp_path, 'item_list', _key(9, 'List', ITEM + body)) == []
+
+
+LOOP = 'VAR i = 1\nWHILE i <= 5\n    TYPE_ITEM(i)\n    i = i + 1\nEND_WHILE'
+ITEM_FUNCTIONS = {
+    'ENTER with a comment': 'FUN TYPE_ITEM(n)\n    STRING Item $n\n    ENTER // new line\nEND_FUN\n',
+    'a REM_BLOCK in the body': 'FUN TYPE_ITEM(n)\n    REM_BLOCK\n    one item\n    END_REM\n    STRINGLN Item $n\nEND_FUN\n',
+    'a tab after STRINGLN': 'FUN TYPE_ITEM(n)\n    STRINGLN\tItem $n\nEND_FUN\n',
+    'a space after the FUN line': 'FUN TYPE_ITEM(n) \n    STRINGLN Item $n\nEND_FUN\n',
+}
+
+
+@pytest.mark.parametrize('function', ITEM_FUNCTIONS.values(), ids=list(ITEM_FUNCTIONS))
+def test_a_correct_item_function_passes_as_the_compiler_reads_it(tmp_path: Path, function: str) -> None:
+    assert _score(tmp_path, 'item_list', _key(9, 'List', function + LOOP)) == []
+
+
+WRONG_ITEM_FUNCTIONS = {
+    'a DEFINE that renames Item': ('DEFINE Item Thing\n' + ITEM, 'TYPE_ITEM does not take one number'),
+    'a space after the item': (ITEM.replace('$n', '$n '), "key 9 types 'Item 1 \\nItem 2 \\n"),
+    'a helper whose name starts with REM': (
+        'FUN REMARK()\n    STRING x\nEND_FUN\n' + ITEM.replace('$n\n', '$n\n    REMARK()\n'),
+        'TYPE_ITEM does not take one number',
+    ),
+}
+
+
+@pytest.mark.parametrize(('function', 'reason'), WRONG_ITEM_FUNCTIONS.values(), ids=list(WRONG_ITEM_FUNCTIONS))
+def test_a_wrong_item_function_fails_as_the_compiler_reads_it(tmp_path: Path, function: str, reason: str) -> None:
+    failures = _score(tmp_path, 'item_list', _key(9, 'List', function + LOOP))
+    assert any(reason in f for f in failures), failures
 
 
 WRONG_ITEM_LISTS = {
@@ -72,7 +104,28 @@ WRONG_ITEM_LISTS = {
     'unrolled calls in a function, next to an empty loop': (
         'FUN ALL()\n' + ''.join(f'    TYPE_ITEM({n})\n' for n in range(1, 6)) + 'END_FUN\nALL()\n'
         'VAR i = 0\nWHILE i < 0\nEND_WHILE',
-        'no WHILE loop over a VAR that makes every call',
+        'no WHILE loop that makes every call',
+    ),
+    'one call line in a function called five times, next to an empty loop': (
+        'FUN ONE(k)\n    TYPE_ITEM(k)\nEND_FUN\n'
+        + ''.join(f'ONE({n})\n' for n in range(1, 6))
+        + 'VAR i = 0\nWHILE i < 0\nEND_WHILE',
+        'no WHILE loop that makes every call',
+    ),
+    'unrolled calls in a loop that runs once': (
+        'VAR i = 0\nWHILE i < 1\n' + ''.join(f'    TYPE_ITEM({n})\n' for n in range(1, 6)) + '    i += 1\nEND_WHILE',
+        'calls TYPE_ITEM from 5 lines, not from one line in a loop',
+    ),
+    'a VAR only in a REM_BLOCK': (
+        (
+            'FUN LIST(k)\n    WHILE k <= 5\n        TYPE_ITEM(k)\n        k += 1\n    END_WHILE\nEND_FUN\n'
+            'REM_BLOCK\nVAR i = 1\nEND_REM\nLIST(1)'
+        ),
+        'declares no VAR for its loop',
+    ),
+    'the same call written five times in a loop that runs once': (
+        'VAR i = 1\nWHILE i < 2\n' + '    TYPE_ITEM(i)\n    i += 1\n' * 5 + 'END_WHILE',
+        'calls TYPE_ITEM from 5 lines, not from one line in a loop',
     ),
     'a condition on a key light': (
         ITEM_LISTS['continue'].replace('IF i > 5 THEN', 'IF _IS_NUMLOCK_ON THEN'),
@@ -97,6 +150,7 @@ WAIT_LOCKS = {
     'inside an IF that runs': 'USE_STDLIB\nVAR armed = 1\nIF armed == 1 THEN\n    WAITKEY(20)\n    GUI l\nEND_IF',
     'a DEFINE, comments and a delay': 'USE_STDLIB\nDEFINE GUARD_KEY 20\n// wait first\nWAITKEY(GUARD_KEY)\n'
     'DELAY 50\nGUI l // lock',
+    'a comment after USE_STDLIB': 'USE_STDLIB // standard library\nWAITKEY(20)\nGUI l',
 }
 
 

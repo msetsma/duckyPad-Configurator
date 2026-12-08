@@ -8,7 +8,8 @@ recursion). Values are the VM's signed 32-bit integers, with the compiler's C-st
 (``dsvm_optimizer``).
 
 It reports the steps a scorer judges: the text the key types or prints (``$name`` filled in as the compiler
-does), the keys it presses, the other commands with their arguments, the delays, and the calls. A line it
+does), the keys it presses, the other commands with their arguments, the delays, the calls, and each ``LBREAK``
+that leaves a loop; and the script as it read it (``script_program.Program``). A line it
 cannot follow ends the trace and is named in ``Trace.unread``: a value the script cannot know (a reserved
 variable such as ``_READKEY``), a call inside an expression, a function the script does not define (unless
 the caller lets the trace pass over it), a format specifier, a command that leaves the script or the profile
@@ -36,8 +37,13 @@ MAX_LINES_RUN = 10_000
 MAX_CALL_DEPTH = 32
 
 # A call of a function of the script (followed), of a function it does not define that the caller lets the
-# trace pass over (``external``), a ``DELAY``, a key press, typed or printed text, or another command.
-StepKind = Literal['call', 'external', 'delay', 'press', 'text', 'command']
+# trace pass over (``external``), a ``DELAY``, a key press, typed or printed text, another command, or an
+# ``LBREAK`` that left a loop.
+StepKind = Literal['call', 'external', 'delay', 'press', 'text', 'command', 'lbreak']
+
+# The steps that act on neither the computer nor the pad: a call of the script's own function (its body's steps
+# follow it), a delay, an LBREAK.
+_NO_EFFECT: frozenset[StepKind] = frozenset({'call', 'delay', 'lbreak'})
 
 
 @dataclass(frozen=True)
@@ -46,8 +52,8 @@ class Step:
 
     ``name``: the function, the keys pressed together (``GUI l``) or the command (``STRINGLN``, ``OLED_CLEAR``).
     ``args``: the arguments of a call or command; a delay's milliseconds. ``text``: what a text command types or
-    prints. ``line``: the script line as written. ``inside``: the script's functions it ran in, outermost first.
-    ``looped``: it ran inside a ``WHILE`` loop, in its own function or in a caller.
+    prints. ``line``: the script line as written; ``number``: its line number. ``inside``: the script's functions
+    it ran in, outermost first. ``looped``: it ran inside a ``WHILE`` loop, in its own function or in a caller.
     """
 
     kind: StepKind
@@ -55,16 +61,19 @@ class Step:
     args: tuple[int, ...] = ()
     text: str = ''
     line: str = ''
+    number: int = 0
     inside: tuple[str, ...] = ()
     looped: bool = False
 
 
 @dataclass(frozen=True)
 class Trace:
-    """The steps of one run of the script; ``unread`` names the line the trace stopped at, None when it ended."""
+    """The steps of one run of the script; ``unread`` names the line the trace stopped at, None when it ended;
+    ``program`` the script as the trace read it, None when it could not be read (``unread`` says why)."""
 
     steps: tuple[Step, ...]
     unread: str | None = None
+    program: Program | None = None
 
     def calls(self, name: str) -> tuple[tuple[int, ...], ...]:
         """The arguments of each call of ``name``, in order."""
@@ -72,19 +81,21 @@ class Trace:
 
     @property
     def effects(self) -> tuple[Step, ...]:
-        """What acts on the computer or the pad: every step but a call of the script's own function and a delay."""
-        return tuple(s for s in self.steps if s.kind not in ('call', 'delay'))
+        """What acts on the computer or the pad: every step but a call of the script's own function, a delay and
+        an ``LBREAK``."""
+        return tuple(s for s in self.steps if s.kind not in _NO_EFFECT)
 
 
 def typed_text(steps: Iterable[Step]) -> str | None:
-    """What the steps type, Enter as a newline; None when anything but typing happens (calls and delays aside)."""
+    """What the steps type, Enter as a newline; None when anything but typing happens (calls, delays and
+    ``LBREAK`` aside)."""
     typed = []
     for s in steps:
         if s.kind == 'text' and s.name in ('STRING', 'STRINGLN'):
             typed.append(s.text + ('\n' if s.name == 'STRINGLN' else ''))
         elif s.kind == 'press' and s.name == 'ENTER':
             typed.append('\n')
-        elif s.kind not in ('call', 'delay'):
+        elif s.kind not in _NO_EFFECT:
             return None
     return ''.join(typed)
 
@@ -264,7 +275,8 @@ def _printed(program: Program, at: _At, text: str) -> str:
 def _record(program: Program, block: Block, at: _At, step: Step) -> _At:
     """``at`` after ``step``: the step kept, with where it ran, and the next line."""
     looped = at.frame.looped or at.index in block.enclosing
-    step = replace(step, line=program.written(block.lines[at.index]), inside=at.frame.inside, looped=looped)
+    line = block.lines[at.index]
+    step = replace(step, line=program.written(line), number=line.number, inside=at.frame.inside, looped=looped)
     return _go(replace(at, state=replace(at.state, steps=(*at.state.steps, step))), at.index + 1)
 
 
@@ -324,8 +336,9 @@ def _loop(block: Block, at: _At, line: Line) -> int:
     return block.enclosing[at.index]
 
 
-def _lbreak(_program: Program, block: Block, at: _At, line: Line) -> _At:
-    return _go(at, block.loop_pair[_loop(block, at, line)] + 1)
+def _lbreak(program: Program, block: Block, at: _At, line: Line) -> _At:
+    after_loop = block.loop_pair[_loop(block, at, line)] + 1
+    return _go(_record(program, block, at, Step('lbreak', line.word)), after_loop)
 
 
 def _continue(_program: Program, block: Block, at: _At, line: Line) -> _At:
@@ -444,8 +457,9 @@ def trace_script(script: str | None, external: Iterable[str] = ()) -> Trace:
     function) whose calls are recorded and passed over. Any other line the trace cannot follow ends it."""
     try:
         program = read_program(script or '', external)
-        return Trace(_run(program, program.top, _At(0, _Frame(), _State())).steps)
     except UnreadError as e:
         return Trace((), str(e))
+    try:
+        return Trace(_run(program, program.top, _At(0, _Frame(), _State())).steps, program=program)
     except _StoppedError as e:
-        return Trace(e.steps, e.reason)
+        return Trace(e.steps, e.reason, program)
