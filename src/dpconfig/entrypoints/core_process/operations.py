@@ -33,7 +33,7 @@ from typing import Any
 
 from dpconfig.adapters import check_update, ds_stdlib, session_lock
 from dpconfig.adapters.console_log import console
-from dpconfig.adapters.shared import app_save_path, backup_path, ensure_dir, ext_lib_path
+from dpconfig.adapters.shared import app_save_path, backup_path, ensure_dir, ext_lib_path, hid_dump_path
 from dpconfig.entrypoints.common import backup_folder, device_wiring, web_links
 from dpconfig.entrypoints.core_process import fw_label
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus
@@ -90,6 +90,7 @@ __all__ = [
     'LINKS',
     'NOTHING_LOADED_TEXT',
     'NOTHING_TO_TRANSFER_TEXT',
+    'WELCOME_LINES',
     'Adapters',
     'CoreGrid',
     'FwLabel',
@@ -103,6 +104,13 @@ NOTHING_TO_TRANSFER_TEXT = 'Nothing to import into or export yet: open a profile
 EXPORT_TITLE = 'Export Location'  # Tk: ``tk_gui.ask_export_dir``
 BACKUPS_TITLE = 'Backups'  # Tk: ``tk_gui.backup_button_click``
 BACKUPS_TEXT = 'All your backups are here!\n\nCopy back to SD card to restore'
+# Tk's welcome lines (``tk_gui.WELCOME_LINES``), the last one for a log: the core's console is its stderr,
+# which the shell appends to core.log, so they mark where each run starts.
+WELCOME_LINES = (
+    '\n\n--------------------------',
+    '\n\nWelcome to duckyPad Configurator!\n',
+    'This log holds debug information.',
+)
 
 # What each ``OpenLink.link`` opens.
 LINKS: Mapping[str, Callable[[web_links.OpenUrl], None]] = {
@@ -203,9 +211,15 @@ def start_app_update_check(app: AppState, view: EditorView, version: str) -> Non
 
 
 def prepare_app_data() -> None:
-    """The app-data folders Save needs (Tk: ``tk_gui.prepare_app_data``, without the welcome lines); the lock file goes in the first."""
+    """The app-data folders, then the welcome lines, as ``tk_gui.prepare_app_data``; the lock file goes in the first.
+
+    ``dpds_libs`` comes with the stdlib load (``startup_checks.load_stdlib``), as in Tk.
+    """
     ensure_dir(app_save_path)
     ensure_dir(backup_path)
+    ensure_dir(hid_dump_path)
+    for line in WELCOME_LINES:
+        console.info('%s', line)
 
 
 class CoreGrid:
