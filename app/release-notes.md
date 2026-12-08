@@ -1,0 +1,32 @@
+The new duckyPad Configurator (5.0.0). It replaces the Tk app (4.1.x), which gets no more releases. This is a test release: Save copies the duckyPad's files to a backup folder before every write, but keep your own copy of the SD card's profiles too.
+
+Download the file for your system below. To check a download, compare its SHA-256 with `SHA256SUMS.txt`.
+
+### Windows
+
+Run `duckypad-configurator_…_windows_x64-setup.exe`. It installs for your user only; no administrator rights are needed. It sets up Microsoft Edge WebView2 if Windows lacks it.
+
+The installer is not code-signed, so SmartScreen warns on the first run: click **More info**, then **Run anyway**. Where Smart App Control is on, Windows blocks unsigned apps and has no way to allow one app.
+
+### macOS (Apple Silicon)
+
+Open `duckypad-configurator_…_macos_arm64.dmg` and drag the app to Applications. There is no build for Intel Macs.
+
+The app is signed ad hoc, not by a registered Apple developer, so macOS blocks its first start. Open **System Settings**, **Privacy & Security**, and click **Open Anyway** next to the message about the app.
+
+To Connect to a duckyPad, the app needs **Input Monitoring**: macOS asks on the first Connect, or switch the app on under **Privacy & Security**, **Input Monitoring**. After every update the old entry stays switched on but no longer applies: select it, remove it with **-**, and allow the app again.
+
+### Linux (untested)
+
+The Linux packages are built automatically but have not yet been tested on a Linux desktop. Please report what works and what does not.
+
+- Debian and Ubuntu (22.04 and later): `sudo apt install ./duckypad-configurator_…_linux_amd64.deb`
+- Fedora and other RPM systems: `sudo dnf install ./duckypad-configurator_…_linux_x86_64.rpm`
+
+The app needs WebKitGTK 4.1, which the package manager installs. To use a duckyPad without `sudo`, install the udev rule [41-duckypad.rules](https://github.com/msetsma/duckyPad-Configurator/blob/@TAG@/tools/hw/41-duckypad.rules) once, then unplug and replug the duckyPad:
+
+```sh
+sudo cp 41-duckypad.rules /etc/udev/rules.d/41-duckypad.rules
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+```
