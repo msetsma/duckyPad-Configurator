@@ -62,3 +62,24 @@ test('remove a key and bring it back with Ctrl+Z or Undo remove (K10)', async ({
   await expect(page.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: /^Undo/ })).toBeHidden();
 });
+
+test('a 2020 shows 15 keys and none of the Pro parts; the Pro link is in the More menu (G1, G13)', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open folder' }).click();
+  const question = page.getByRole('alertdialog');
+  await expect(question).toContainText('made from');
+  await question.getByRole('button', { name: 'Yes' }).click();
+  await expect(question).toContainText('use this folder');
+  await question.getByRole('button', { name: 'No' }).click(); // to use on a 2020
+
+  await expect(page.getByRole('list', { name: 'Keys', exact: true }).getByRole('listitem')).toHaveCount(15);
+  await expect(page.getByRole('list', { name: 'Encoders' })).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Expansion channels' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /^(Encoders|Expansion module)/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /module$/ })).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: /encoder sensitivity/ })).toHaveCount(0);
+  await expect(page.getByText(/None on this duckyPad/)).toHaveCount(0); // Tk's stand-ins are dropped (D1)
+
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await expect(page.getByRole('menuitem', { name: 'Check out duckyPad Pro' })).toBeVisible();
+});

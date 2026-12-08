@@ -180,8 +180,27 @@ def test_mac_open_failure_gets_the_input_monitoring_hint(
     assert 'off and on is not enough' in hint
 
 
-@pytest.mark.parametrize('name', ['linux', 'win32', 'freebsd14'])
-def test_other_platforms_get_no_input_monitoring_hint(name: str) -> None:
+def test_linux_open_failure_gets_the_udev_rule_hint(
+    hid_bus: FakeHidBus, monkeypatch: pytest.MonkeyPatch, platform: Callable[[str], None]
+) -> None:
+    """F2 5.4: the hint names the rule the .deb and .rpm install, and replaces Tk's "run me in sudo"."""
+    platform('linux')
+    log: list[str] = []
+    _fake_setter(monkeypatch, log)
+    hid_bus.add_interface(b'unopenable')
+    assert hid_common.scan_duckypads() is None
+    assert log == []  # no macOS open mode on Linux
+    hint = connect_prompts.open_failed_hint(sys.platform)
+    assert hint is connect_prompts.UDEV_RULE_HINT
+    assert 'install it as /usr/lib/udev/rules.d/41-duckypad.rules' in hint
+    assert 'Unplug the duckyPad, plug it back in, then Connect again.' in hint
+    assert 'Copy tools/hw/41-duckypad.rules to /etc/udev/rules.d/' in hint
+    assert 'sudo udevadm control --reload-rules' in hint
+    assert 'run me in sudo' not in connect_prompts.open_failed_text(hint)
+
+
+@pytest.mark.parametrize('name', ['win32', 'freebsd14', 'cygwin'])
+def test_other_platforms_get_no_open_failed_hint(name: str) -> None:
     assert connect_prompts.open_failed_hint(name) is None
 
 

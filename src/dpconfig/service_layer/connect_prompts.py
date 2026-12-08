@@ -8,13 +8,18 @@ any other non-mac, non-Linux platform showed nothing and Connect did nothing.
 F6: on macOS the open is non-exclusive (``hid_open``), which a normal user may do
 once the app has the Input Monitoring permission. Without it the open fails with
 the same ``OSError: open failed`` as any other failed open, so a failed open on
-macOS gets ``open_failed_hint``. The core process passes it in ``ConnectDeps`` and
-asks ``open_failed_text`` instead of the platform's question; the Tk dialog keeps
-its text (owner decision D16: no Tk changes).
+macOS gets ``open_failed_hint``. On Linux a normal user may open the pads once the
+udev rule ``tools/hw/41-duckypad.rules`` applies, which the new app's .deb and .rpm
+install as ``UDEV_RULE_PATH``, so a failed open there gets the udev rule hint. The
+core process passes the hint in ``ConnectDeps`` and asks ``open_failed_text``
+instead of the platform's question; the Tk dialog keeps its text, "run me in sudo"
+on Linux included (owner decision D16: no Tk changes).
 """
 
 __all__ = [
     'INPUT_MONITORING_HINT',
+    'UDEV_RULE_HINT',
+    'UDEV_RULE_PATH',
     'UNSAVED_TEXT',
     'UNSAVED_TITLE',
     'open_failed_hint',
@@ -47,10 +52,25 @@ INPUT_MONITORING_HINT = (
     'Switching the entry off and on is not enough.'
 )
 
+# Where the new app's .deb and .rpm install the rule (app/src-tauri/release.conf.json).
+UDEV_RULE_PATH = '/usr/lib/udev/rules.d/41-duckypad.rules'
+
+UDEV_RULE_HINT = (
+    'Linux lets a normal user open duckyPad only through its udev rule. '
+    f'The .deb and .rpm packages of this app install it as {UDEV_RULE_PATH}. '
+    'Unplug the duckyPad, plug it back in, then Connect again.\n\n'
+    'Running the app from source? Copy tools/hw/41-duckypad.rules to /etc/udev/rules.d/, '
+    'run "sudo udevadm control --reload-rules" and "sudo udevadm trigger", then replug the duckyPad.'
+)
+
 
 def open_failed_hint(platform: str) -> str | None:
     """What to do when a duckyPad was found but could not be opened on ``platform``; None where no hint applies."""
-    return INPUT_MONITORING_HINT if 'darwin' in platform else None
+    if 'darwin' in platform:
+        return INPUT_MONITORING_HINT
+    if 'linux' in platform:
+        return UDEV_RULE_HINT
+    return None
 
 
 def open_failed_text(hint: str) -> str:

@@ -143,10 +143,15 @@ jobs:
           grep -q 'Signature=adhoc' codesign.txt || { echo 'the app is not ad-hoc signed'; exit 1; }
           uv run --locked --no-dev python tools/release/core_hello.py --frozen "$app/Contents/Resources/core/duckypad_core"
           hdiutil detach "$mnt"
-      - name: Unpack the .deb and the .rpm and check their cores (Linux)
+      # Each package must install the udev rule of tools/hw byte for byte, as a 0644 file, and run the
+      # reload hook after install and after removal (F2 5.4, app/src-tauri/release.conf.json).
+      - name: Unpack the .deb and the .rpm and check their cores and udev rule (Linux)
         if: runner.os == 'Linux'
         env:
           PYTHONPATH: src
+          RULE: usr/lib/udev/rules.d/41-duckypad.rules
+          RULE_SOURCE: tools/hw/41-duckypad.rules
+          HOOK: app/src-tauri/linux/udev-reload.sh
         run: |
           check_core() {  # check_core <unpacked package root>
             local core
@@ -154,14 +159,37 @@ jobs:
             [ -n "$core" ] || { echo "no core/duckypad_core in $1"; exit 1; }
             uv run --locked --no-dev python tools/release/core_hello.py --frozen "$core"
           }
+          check_rule() {  # check_rule <package> <listing with the mode first and the path last on each line>
+            echo "$2" | awk -v want="$RULE" '{ sub("^[.]?/", "", $NF) } $NF == want && $1 == "-rw-r--r--" { found = 1; print }
+              END { exit !found }' || { echo "the $1 lists no 0644 /$RULE"; exit 1; }
+          }
+          check_rule_content() {  # check_rule_content <unpacked package root>
+            cmp "$1/$RULE" "$RULE_SOURCE" || { echo "/$RULE in $1 is not $RULE_SOURCE"; exit 1; }
+          }
+          check_hook() {  # check_hook <what> <script text>: the hook, up to trailing newlines
+            [ "$2" = "$(cat "$HOOK")" ] || { echo "the $1 script is not $HOOK"; exit 1; }
+          }
           deb=$(mktemp -d)
+          check_rule .deb "$(dpkg-deb -c "$PACKAGES"/*.deb)"
           dpkg-deb -x "$PACKAGES"/*.deb "$deb"
           check_core "$deb"
+          check_rule_content "$deb"
+          control=$(mktemp -d)
+          dpkg-deb -e "$PACKAGES"/*.deb "$control"
+          for script in postinst postrm; do
+            [ -x "$control/$script" ] || { echo "the .deb has no executable $script"; exit 1; }
+            check_hook ".deb $script" "$(cat "$control/$script")"
+          done
           rpmroot=$(mktemp -d)
           rpm -qip "$PACKAGES"/*.rpm
+          check_rule .rpm "$(rpm -qp --queryformat '[%{FILEMODES:perms} %{FILENAMES}\n]' "$PACKAGES"/*.rpm)"
+          rpm -qp --scripts "$PACKAGES"/*.rpm
+          check_hook '.rpm %post' "$(rpm -qp --queryformat '%{POSTIN}' "$PACKAGES"/*.rpm)"
+          check_hook '.rpm %postun' "$(rpm -qp --queryformat '%{POSTUN}' "$PACKAGES"/*.rpm)"
           # bsdtar, not rpm2cpio: the rpm2cpio of Ubuntu 22.04 fails on this payload.
           bsdtar -xf "$PACKAGES"/*.rpm -C "$rpmroot"
           check_core "$rpmroot"
+          check_rule_content "$rpmroot"
 
       - uses: actions/upload-artifact@v7
         with:

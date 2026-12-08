@@ -23,10 +23,10 @@ The Linux packages are built automatically but have not yet been tested on a Lin
 - Debian and Ubuntu (22.04 and later): `sudo apt install ./duckypad-configurator_…_linux_amd64.deb`
 - Fedora and other RPM systems: `sudo dnf install ./duckypad-configurator_…_linux_x86_64.rpm`
 
-The app needs WebKitGTK 4.1, which the package manager installs. To use a duckyPad without `sudo`, install the udev rule [41-duckypad.rules](https://github.com/msetsma/duckyPad-Configurator/blob/@TAG@/tools/hw/41-duckypad.rules) once, then unplug and replug the duckyPad:
+The app needs WebKitGTK 4.1, which the package manager installs. The package also installs the udev rule [41-duckypad.rules](https://github.com/msetsma/duckyPad-Configurator/blob/@TAG@/tools/hw/41-duckypad.rules) as `/usr/lib/udev/rules.d/41-duckypad.rules`, so the app talks to a duckyPad without `sudo`. If Connect cannot open a duckyPad that was plugged in during the install, unplug it and plug it back in. Removing the package removes the rule.
+
+If you copied the rule to `/etc/udev/rules.d/` by hand before, delete that copy: it takes precedence over the package's rule, so later changes to the rule would not apply.
 
 ```sh
-sudo cp 41-duckypad.rules /etc/udev/rules.d/41-duckypad.rules
-sudo udevadm control --reload-rules
-sudo udevadm trigger
+sudo rm /etc/udev/rules.d/41-duckypad.rules
 ```
