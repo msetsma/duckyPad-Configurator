@@ -62,7 +62,7 @@ def _wait_for_drive(disk_label: str, wait: MscWait) -> str | None:
     while True:
         # Read before the lookup, which pumps Tk: time lost in that pump then always gets one more lookup.
         time_elapsed = wait.clock() - entry_time
-        duckypad_drive_path = wait.get_drive(disk_label)
+        duckypad_drive_path = wait.get_drive(disk_label)  # B184
         if duckypad_drive_path is not None:
             break
         if time_elapsed > wait.timeout_s:

@@ -37,9 +37,19 @@ Second Mac run 2026-12-09, on master with B180 and B181 fixed; card backed up fi
 | B171, macOS | Junk bytes in `profile_info.txt`: "Cannot load profiles: profile_info.txt is damaged or in an unknown text encoding", exit 1, 1.1 s, nothing written; the original file put back byte for byte. |
 | MSC mount | An earlier try the same day left the pad on profile #0 (no profile loaded) and no volume after `reboot --msc`; the pad's screensaver was on. With `dp_ctl wake` first, every mount worked. `dp_ctl wake` itself answers status 4 while the pad is a USB drive or has no profile loaded. |
 
-New app on the Mac, 2026-12-09: a dev build of master (`0109512`, `pnpm tauri dev`) with the same Pro, run by the owner. The owner reports every step passed: Connect (the storage wait, 6 profiles, "Selected: /Volumes/DP24_1A2C"), add `DPTEST` and Save ("Ejecting...", "Opening DPTEST on the duckyPad...", "Done!"), Connect again, "Connect without saving?", a key swap undone with Cmd+Z, the delete question on Save, and a window force-quit during a Save followed by a restart. Only the last session's log was kept (the restart overwrote `app-dev.log`); it confirms a key edit saved with "Done!", the unsaved-changes question on Connect, and a profile removed through "Delete profiles?" and Save ending "Done!" (the owner removed a profile they no longer needed). No traceback in either log. The waiting text after the force-quit ("Waiting for the last session to finish its Save...") is not in the kept log, so P15 counts on the owner's report alone. This covers P3, P5, P6, P8 to P10 and P15 on macOS; the Windows run of Block B is still owed.
+New app on the Mac, 2026-12-09: a dev build of master (`0109512`, `pnpm tauri dev`) with the same Pro, run by the owner. The owner reports every step passed: Connect (the storage wait, 6 profiles, "Selected: /Volumes/DP24_1A2C"), add `DPTEST` and Save ("Ejecting...", "Opening DPTEST on the duckyPad...", "Done!"), Connect again, "Connect without saving?", a key swap undone with Cmd+Z, the delete question on Save, and a window force-quit during a Save followed by a restart. Only the last session's log was kept (the restart overwrote `app-dev.log`); it confirms a key edit saved with "Done!", the unsaved-changes question on Connect, and a profile removed through "Delete profiles?" and Save ending "Done!" (the owner removed a profile they no longer needed). No traceback in either log. The waiting text after the force-quit ("Waiting for the last session to finish its Save...") is not in the kept log, so P15 counts on the owner's report alone. This covers P3, P5, P6, P8 to P10 and P15 on macOS; the Windows run of those steps is below.
 
 Still to run: everything else on this page (`push` uses the same Connect and Save flows, but not the page or the core process).
+
+Run 2026-12-09 by an agent on the owner's Windows 11 PC with the same Pro, in the new app from source; full results in [f2-new-ui/device-checklist-4.9.md](f2-new-ui/device-checklist-4.9.md).
+
+| Steps | Result |
+|---|---|
+| P3, P6, P8, P9, P11 | Pass (4.9 P1, P2, P6, P7, P8, P9). The profile was named `T49`, not `DPTEST`. |
+| P5 | Pass but for the key press: "Done!" with a green dot, no eject warning, the pad on the saved profile. No one pressed key 1. |
+| P4 | Not run: no update is offered for firmware 3.3.5. |
+
+The 4.9 steps still open are listed in [f2-new-ui/deferred-tests-4.9.md](f2-new-ui/deferred-tests-4.9.md).
 
 ## Before the session: answer these
 
@@ -88,15 +98,15 @@ The 4.9 checklist in session order, with the other Pro checks put where the pad 
 |---|---|---|---|---|---|
 | P1 | 4.9 N1: unplug every duckyPad. Press Connect. | "duckyPad not found!" with the tips. Cancel leaves the page as it was, focus on Connect. | 1 min | [ ] | |
 | P2 | 4.9 N2: Connect again, then OK. | The folder picker opens; Cancel there loads nothing. | 1 min | [ ] | |
-| P3 | 4.9 P1, P2: plug in the Pro, press Connect, wait. | "Connecting...", the page locked, "duckyPad detected! Waiting for storage... N"; the pad reboots into USB storage. Then the Pro drawing, every profile and key as on the card, profile 1 selected, "Selected: <drive>", the firmware label. | 2 min | [ ] | |
+| P3 | 4.9 P1, P2: plug in the Pro, press Connect, wait. | "Connecting...", the page locked, "duckyPad detected! Waiting for storage... N"; the pad reboots into USB storage. Then the Pro drawing, every profile and key as on the card, profile 1 selected, "Selected: <drive>", the firmware label. | 2 min | [x] | Pass 2026-12-09 |
 | P4 | 4.9 P3: if the label offers an update, click it. | The Pro's firmware update page opens. Nothing else changes. | 1 min | [ ] | |
-| P5 | 4.9 P4, P5 (B19, B76, F2 4.9; Save's profile switch, hid-dev-loop §3.1): add a profile `DPTEST`, give key 1 the script `STRING hello` and the name `Hi`, select `DPTEST`, press Save. | Status in order: "Compiling...", "Saving...", "Backing up current profiles...", the sync lines, "Ejecting...", "Opening DPTEST on the duckyPad...", "Done!" with a green dot. The pad reboots and shows `DPTEST`; key 1 types `hello`. If it ends "Saved, but not ejected" (amber dot, "Do not unplug yet"), copy the exact text: B19 and B76 failed. | 4 min | [ ] | |
-| P6 | 4.9 P6: press Connect again. | `DPTEST` and its key 1 are loaded. | 2 min | [ ] | |
+| P5 | 4.9 P4, P5 (B19, B76, F2 4.9; Save's profile switch, hid-dev-loop §3.1): add a profile `DPTEST`, give key 1 the script `STRING hello` and the name `Hi`, select `DPTEST`, press Save. | Status in order: "Compiling...", "Saving...", "Backing up current profiles...", the sync lines, "Ejecting...", "Opening DPTEST on the duckyPad...", "Done!" with a green dot. The pad reboots and shows `DPTEST`; key 1 types `hello`. If it ends "Saved, but not ejected" (amber dot, "Do not unplug yet"), copy the exact text: B19 and B76 failed. | 4 min | [ ] | All but the key press passed 2026-12-09 |
+| P6 | 4.9 P6: press Connect again. | `DPTEST` and its key 1 are loaded. | 2 min | [x] | Pass 2026-12-09 |
 | P7 | hid-dev-loop §3.1, renamed and non-ASCII name: rename `DPTEST` to `DPTEST ü`, select it, Save. | Save refuses: "A duckyPad does not load a profile whose name has letters or signs outside plain English", "Save cancelled", nothing written (B180). The app's own Rename drops the `ü`, so make the name in the folder by hand or skip this step. | 3 min | [ ] | |
-| P8 | 4.9 P7: change a key, do not save, press Connect. | "Connect without saving?" with the focus on No. No keeps the edit and the target. | 1 min | [ ] | |
-| P9 | 4.9 P8: remove `DPTEST ü`, press Save, answer No; press Save again, answer Yes. | "Delete profiles?" with the focus on No. No gives "Save cancelled" and the edit stays unsaved; Yes deletes it and ends "Done!". | 3 min | [ ] | |
+| P8 | 4.9 P7: change a key, do not save, press Connect. | "Connect without saving?" with the focus on No. No keeps the edit and the target. | 1 min | [x] | Pass 2026-12-09 |
+| P9 | 4.9 P8: remove `DPTEST ü`, press Save, answer No; press Save again, answer Yes. | "Delete profiles?" with the focus on No. No gives "Save cancelled" and the edit stays unsaved; Yes deletes it and ends "Done!". | 3 min | [x] | Pass 2026-12-09 |
 | P10 | 4.10 undo on a device: Connect, swap two keys by drag in a test profile, press Ctrl+Z, Save. | The swap is undone before the Save; the pad's keys are as before. | 3 min | [ ] | |
-| P11 | 4.9 P9: quit the app. In PowerShell: `$env:DUCKYPAD_MS_TIMEOUT = '1'`, then start the app from that shell (`cd app; pnpm tauri dev`), press Connect. Then `Remove-Item Env:DUCKYPAD_MS_TIMEOUT` and quit. | "duckyPad didn't show up in time!" (Oops). Nothing loads. Press the Pro's +/- buttons if it stays a USB drive. | 4 min | [ ] | |
+| P11 | 4.9 P9: quit the app. In PowerShell: `$env:DUCKYPAD_MS_TIMEOUT = '1'`, then start the app from that shell (`cd app; pnpm tauri dev`), press Connect. Then `Remove-Item Env:DUCKYPAD_MS_TIMEOUT` and quit. | "duckyPad didn't show up in time!" (Oops). Nothing loads. Press the Pro's +/- buttons if it stays a USB drive. | 4 min | [x] | Pass 2026-12-09 |
 | P12 | **spare card**, 4.9 P10 and B170: start the app normally, press Connect, unplug the Pro during the "Waiting for storage" count. Plug it back in. | "Connect failed" or the timeout message, then the previous state. Never a half-loaded pad. | 3 min | [ ] | |
 | P13 | B175, needs the USB stick: Connect the Pro and note its drive letter. Press the Pro's +/- buttons so it leaves USB storage. Plug in the USB stick; check in Explorer that it took the Pro's old letter. Change a key in a test profile, Save. | The Save reboots the Pro into USB storage under another letter, syncs there and ends "Done!". The USB stick is unchanged (no `profile_*` folder on it). Unplug the stick. | 6 min | [ ] | |
 | P14 | **spare card**, hid-dev-loop §3.1, a pad that never comes back: change a key, Save, and unplug the Pro as soon as "Opening <profile> on the duckyPad..." shows. Wait 20 s. Plug it back in. | Save still ends "Done!". Connect again: the edit is on the card. | 3 min | [ ] | |
@@ -178,7 +188,7 @@ Paste into the thread: the Result column of every ticked step, the exact text of
 
 | Steps | When they pass, close or update |
 |---|---|
-| P1 to P12, P14, D2 to D4, D7, E2 to E4 | [device-checklist-4.9.md](f2-new-ui/device-checklist-4.9.md) Windows rows; mark slice 4.9 "device-tested" in [04-new-ui-slices.md](f2-new-ui/04-new-ui-slices.md); remove the "F2 4.9" line in [tech-debt.md](tech-debt.md) §2 once the 2020 part has run too; the "device test owed" notes of rows C1 to C21, B15, B16, B19, D1, D6, D8, A6 in [feature-checklist.md](f2-new-ui/feature-checklist.md) |
+| P1 to P12, P14, D2 to D4, D7, E2 to E4 | [device-checklist-4.9.md](f2-new-ui/device-checklist-4.9.md) Windows rows; remove each passed step from [deferred-tests-4.9.md](f2-new-ui/deferred-tests-4.9.md); remove the "F2 4.9" line in [tech-debt.md](tech-debt.md) §2 once that file is empty; the "device test owed" notes of rows C1 to C21, B15, B16, B19, D1, D6, D8, A6 in [feature-checklist.md](f2-new-ui/feature-checklist.md) |
 | P5 (Windows) | tech-debt §2 "B19, B76" line |
 | P13 | tech-debt §2 "B175" line: its Windows half (the macOS and Linux half stays) |
 | D2 to D6 | tech-debt §2 "B158" line; the Windows part of the "B154" line |

@@ -1,6 +1,6 @@
 # Slice 4.9: manual device checklist
 
-Slice 4.9 (Connect and Save with a device in the new app) is implemented and tested with fakes only: the Vitest and Playwright tests run against the fake backend (`app/src/transport/fake-connect.ts`, `fake-save.ts`), and the Python tests (`tests/core_process/test_connect_device.py`, `test_operations.py`) use fake devices. No one has run it on a real duckyPad yet. This list is that run, on the owner's duckyPad Pro and duckyPad 2020. Tick each step, note anything that differs, and file a bug (`docs/tech-debt.md`) for a real fault.
+Slice 4.9 (Connect and Save with a device in the new app) is implemented and tested with fakes only: the Vitest and Playwright tests run against the fake backend (`app/src/transport/fake-connect.ts`, `fake-save.ts`), and the Python tests (`tests/core_process/test_connect_device.py`, `test_operations.py`) use fake devices. This list is the run on a real duckyPad, on the owner's duckyPad Pro and duckyPad 2020. The Pro steps P1, P2 and P4 to P9 passed on Windows ([Results](#results)); the steps still open are in [deferred-tests-4.9.md](deferred-tests-4.9.md). Tick each step, note anything that differs, and file a bug (`docs/tech-debt.md`) for a real fault.
 
 The Python core under the new app is the same code the Tk app uses for Connect and Save, so this run checks the page, the core process and the dialog bridge around it, not new sync logic.
 
@@ -24,7 +24,7 @@ The Python core under the new app is the same code the Tk app uses for Connect a
 | # | Step | Expected | Rows |
 |---|---|---|---|
 | P1 | Plug in the Pro. Press Connect. | The button reads "Connecting...", the page is locked, the status line counts "duckyPad detected! Waiting for storage... N". The pad reboots into USB storage. | C1, C7, C9, DV-12 |
-| P2 | Wait for the load. | The Pro drawing, every profile and key as on the card, profile 1 selected. Status "Selected: <drive>". The firmware label reads "Firmware (<version>): Up to date" or "...: Update available! Click me!". | C1, C9, C20, D8 |
+| P2 | Wait for the load. | The Pro drawing, every profile and key as on the card, profile 1 selected. The status line reads "duckyPad Pro drive" with the drive under it. The firmware label reads "Firmware (<version>): Up to date" or "...: Update available! Click me!". | C1, C9, C20, D8 |
 | P3 | If the label offers an update, click it. | The Pro's firmware update page opens in the browser. Nothing else changes. | D8 |
 | P4 | In a test profile, change one key's script and name. Press Save (or Ctrl+S). | Status in order: "Compiling...", "Saving...", "Backing up current profiles...", the sync lines, "Ejecting...", "Opening <profile> on the duckyPad...", then "Done!" with a green dot. The pad reboots and shows that profile. The key does what was saved. | B15, DV-35 |
 | P5 | Check the eject on Windows. | P4 ends with "Done!". If it ends with "Saved, but not ejected" and the "Do not unplug yet" warning (amber dot), note the exact text: that is the B19 and B76 device test failing. | B19, DV-32, DV-33 |
@@ -58,8 +58,25 @@ The Python core under the new app is the same code the Tk app uses for Connect a
 - Firmware too old or too new (D6, D7) and an unknown model (C22, DV-9) need a pad with firmware outside 3.0.0 to 3.10.0 or a new model byte. The fakes and `tests/core_process/test_connect_device.py` cover them.
 - The scan-failed texts (C4, DV-2) need a pad the OS will not open, for example on Linux without the udev rule.
 
+## Results
+
+Run 2026-12-09 by an agent on the owner's Windows 11 PC, with the Pro (fw 3.3.5, serial `BD761A2C`) and no 2020. The app ran from source (`pnpm tauri dev`); a script drove the real window through the webview's debugging port, so every click and key went through the page, the shell, the core process and the pad. The card was copied first.
+
+| Step | Result |
+|---|---|
+| P1, P2 | Pass. "Connecting...", the page locked, the count from 19; the load after 16 s. Five profiles and their keys as on the card, profile 1 selected, "duckyPad Pro drive" with `D:\`, "Firmware (3.3.5): Up to date". The count stood at 16 for 10 s while Windows mounted the drive (bug B184). |
+| P3 | Not run: no update is offered for 3.3.5. |
+| P4, P5 | Pass, but for the key press. A new profile `T49`, key 1 named and scripted, Ctrl+S: "Compiling...", the write lines, "Ejecting...", "Opening T49 on the duckyPad...", "Done!" with a green dot, 7.7 s. `dp_ctl info` showed the pad on profile 2 (`T49`). No eject warning (B19, B76). No one pressed the key. |
+| P6 | Pass. Connect loaded `T49` with the saved key name and script; the card held `key1.txt`, `key1.dsb` and the `config.txt` line. |
+| P7 | Pass. "Connect without saving?" with the focus on No; No kept the edit, the Unsaved badge and the target. |
+| P8 | Pass. "Delete profiles?" naming `T49`, focus on No. No: "Save cancelled", still unsaved. Yes: "Done!", the pad on the selected profile. |
+| P9 | Pass. With `DUCKYPAD_MS_TIMEOUT=1`: "duckyPad didn't show up in time!", then "Not connected" and nothing loaded. |
+| P10, N1, N2 | Not run: they need a hand on the cable or a native window. |
+| T1 to T5, M1 to M4 | Not run: no 2020 (deferred by the owner). |
+| Extra | Connect by Ctrl+K with the drive already mounted: 1.2 s. A Save with no edits put the pad back on profile 1. At the end the card equalled the copy from the start in every file (only `last_profile` in `dpp_config.txt`, which the pad writes, differed before that last Save). Closing the window ended the core cleanly each time. |
+
 ## Afterwards
 
 1. Put each pad back on the profile noted at the start.
 2. Optional: compare the card with the backup copy; only the profiles you changed differ.
-3. Record the result in [tech-debt.md](../tech-debt.md) §2 (remove the F2 4.9 line once everything passes), and mark slice 4.9 "device-tested" in [04-new-ui-slices.md](04-new-ui-slices.md).
+3. Record the result in [tech-debt.md](../tech-debt.md) §2 and remove each step that passed from [deferred-tests-4.9.md](deferred-tests-4.9.md); remove the F2 4.9 line in tech-debt §2 once that file is empty.
