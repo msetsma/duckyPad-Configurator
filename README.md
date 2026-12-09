@@ -4,6 +4,10 @@
 
 The desktop app that configures [duckyPad](https://duckypad.com) macropads: the original **duckyPad (2020)** and the **duckyPad Pro**. It edits macro profiles, compiles each key's duckyScript to bytecode, and writes the result to the device.
 
+![The new app in use: open a profile folder, select a key, add a line to its script and save](docs/images/new-app-demo.gif)
+
+*The new app (Tauri + React, in development, not released yet). The screenshots below show the current Tk app.*
+
 > [!NOTE]
 > This is a fork of [duckyPad/duckyPad-Configurator](https://github.com/duckyPad/duckyPad-Configurator) by dekuNukem. The fork is a **code-quality refactor**: it keeps every feature and platform, adds a large test suite and fixes listed bugs. To download the official app, use the [upstream releases](https://github.com/duckyPad/duckyPad-Configurator/releases/latest).
 

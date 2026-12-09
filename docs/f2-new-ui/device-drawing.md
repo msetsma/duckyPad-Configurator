@@ -6,6 +6,18 @@ Nothing here changes the data model or the files on the card. The drawing only s
 
 ## 1. What we know
 
+### 1.0 Layout confirmed from upstream photos (2026-12-08)
+
+The upstream key maps settle where the parts are. Both images are in the duckyPad-Pro repo (MIT): [keyid.png](https://github.com/duckyPad/duckyPad-Pro/blob/master/resources/photos/keyid.png) (Pro) and [keyid_dp20.png](https://github.com/duckyPad/duckyPad-Pro/blob/master/resources/photos/keyid_dp20.png) (2020); [og.jpeg](https://github.com/duckyPad/duckyPad-Pro/blob/master/resources/photos/og.jpeg) is a lit 2020 with its screen on.
+
+| Part | duckyPad Pro | duckyPad 2020 |
+|---|---|---|
+| Keys | 4 columns x 5 rows on the left, keys 1 to 20 row-major | 3 columns x 5 rows on the left, keys 1 to 15 row-major |
+| Right column, top to bottom | USB-C on the top edge; upper knob (21 clockwise, 22 counter-clockwise, 23 press); lower knob (24, 25, 26) right under it; the square OLED; two tactile buttons, minus (27) and plus (28), side by side under the OLED | USB-C on the top edge; empty plate; a wide OLED in the lower half; minus (16) and plus (17) under it |
+| Expansion | Port on the right side; module 1 channels are 37 to 44, module 2 is 45 to 52, and so on | None |
+
+So RE1 is the upper knob and RE2 the lower one (§2 asked). The key numbers are the upstream image's 1-based IDs; the slots in the code are one less ([data-model.md](../data-model.md) §2). The minus and plus buttons have IDs but the app has no slot for them (slots 26 to 35 are unused padding), so a drawing shows them as plain hardware.
+
 ### 1.1 Sources in this repo
 
 - `docs/images/dp20_loaded.png`, `docs/images/pro_loaded.png`, `docs/images/pro_rotated.png` are screenshots of the Tk app (the README shows them). They are not photos of the devices. No device photo, drawing or dimension is in the repo.
@@ -60,13 +72,13 @@ Mockup B draws the encoder slots in a fixed dark style and ignores their colour.
 
 - Outer size and corner radius of each case, and the margins around the key grid.
 - Real key pitch and gap; keycap size, shape and top colour (the Pro's stock caps are not described).
-- Position and size of the OLED and of the two encoders on the Pro, and of the OLED on the 2020.
-- USB port type (Pro) and side (both).
+- Exact sizes of the OLED and the encoders (their positions are in §1.0).
 - Case colours and material (plate, frame); knob shape and colour.
 - What the OLED shows (profile name, key labels), its font and layout, and how it turns in landscape. The firmware screen code is the reference.
 - Look of an expansion module: case, connectors, how channels are wired (a box or only the pedals and switches on it).
 - Whether the Pro firmware uses `SWCOLOR_` for encoder or expansion slots at all.
-- Which encoder is RE1, and which way the device turns for landscape (to check the quarter-left turn of the Tk grid against the case).
+- Which way the device turns for landscape (to check the quarter-left turn of the Tk grid against the case).
+- Whether firmware lets a profile assign the minus and plus buttons (IDs 27 and 28 on a Pro, 16 and 17 on a 2020).
 
 ## 3. Sources to get them
 
@@ -83,7 +95,7 @@ Mockup B draws the encoder slots in a fixed dark style and ignores their colour.
 - 2020 photos: <https://github.com/dekuNukem/duckyPad/blob/master/resources/pics/title_jpg.jpg>, `caps.jpg`, `oled_closeup.jpg`, `usbc.jpg` in the same folder.
 - The owner's own Pro and 2020: measure and photograph them. Keep the photos out of the repo unless the owner says otherwise.
 
-Link to upstream images; do not copy them into the repo (licence not checked).
+Link to upstream images; do not copy them into the repo. The duckyPad-Pro repo is MIT, so copying is allowed with its notice, but links keep the repo small.
 
 ## 4. Todo
 

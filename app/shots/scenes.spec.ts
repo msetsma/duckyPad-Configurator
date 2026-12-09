@@ -1,0 +1,155 @@
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { mkdirSync, renameSync } from 'node:fs';
+import { join } from 'node:path';
+
+// Each scene drives the page into one state and saves shots-out/<theme>/<scene>.png.
+// `SHOTS_ONLY=<name>` runs one scene. Videos (SHOTS_VIDEO=1) land next to the PNGs as .webm.
+const OUT = join(import.meta.dirname, '..', 'shots-out');
+
+async function snap(page: Page, info: TestInfo, name: string) {
+  const dir = join(OUT, info.project.name);
+  mkdirSync(dir, { recursive: true });
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: join(dir, `${name}.png`) });
+}
+
+async function openFolder(page: Page, pro = true) {
+  await page.getByRole('button', { name: 'Open folder' }).click();
+  const question = page.getByRole('alertdialog');
+  await expect(question).toContainText('made from');
+  await question.getByRole('button', { name: 'Yes' }).click();
+  await expect(question).toContainText('use this folder');
+  await question.getByRole('button', { name: pro ? 'Yes' : 'No' }).click();
+  await expect(page.getByRole('list', { name: 'Keys', exact: true })).toBeVisible();
+}
+
+async function contactSheet(page: Page, info: TestInfo, frames: readonly Buffer[]) {
+  const cells = frames
+    .map((png, i) => `<figure><img src="data:image/png;base64,${png.toString('base64')}"><figcaption>${i + 1}</figcaption></figure>`)
+    .join('');
+  await page.setViewportSize({ width: 1920, height: 400 });
+  await page.setContent(`<style>body{margin:0;background:#222;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px}
+    figure{margin:0;position:relative}img{width:100%;display:block}
+    figcaption{position:absolute;top:4px;left:4px;background:#000c;color:#fff;font:bold 14px sans-serif;padding:2px 6px}</style>${cells}`);
+  const dir = join(OUT, info.project.name);
+  mkdirSync(dir, { recursive: true });
+  await page.screenshot({ path: join(dir, '99-tour-sheet.png'), fullPage: true, scale: 'css' });
+}
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+const SCENES: Record<string, (page: Page, info: TestInfo) => Promise<void>> = {
+  async '01-empty'(page, info) {
+    await snap(page, info, '01-empty');
+  },
+  async '02-pro-loaded'(page, info) {
+    await openFolder(page);
+    await snap(page, info, '02-pro-loaded');
+  },
+  async '03-2020-loaded'(page, info) {
+    await openFolder(page, false);
+    await snap(page, info, '03-2020-loaded');
+  },
+  async '04-key-selected'(page, info) {
+    await openFolder(page);
+    await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+    await snap(page, info, '04-key-selected');
+  },
+  async '05-script-error'(page, info) {
+    await openFolder(page);
+    await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+    const press = page.getByRole('region', { name: 'Script' }).getByRole('textbox', { name: 'On Press script' });
+    await press.click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type('\nNOT_A_COMMAND');
+    await page.waitForTimeout(400);
+    await snap(page, info, '05-script-error');
+  },
+  async '06-headers'(page, info) {
+    await openFolder(page);
+    await page.getByRole('button', { name: 'Edit headers' }).click();
+    await expect(page.getByRole('dialog', { name: 'Edit Headers' })).toBeVisible();
+    await snap(page, info, '06-headers');
+  },
+  async '07-more-menu'(page, info) {
+    await openFolder(page);
+    await button(page, 'More').click();
+    await expect(page.getByRole('menuitem').first()).toBeVisible();
+    await snap(page, info, '07-more-menu');
+  },
+  async '08-question'(page, info) {
+    await page.getByRole('button', { name: 'Open folder' }).click();
+    await expect(page.getByRole('alertdialog')).toBeVisible();
+    await snap(page, info, '08-question');
+  },
+  async '09-connect-picker'(page, info) {
+    await page.evaluate(() => {
+      window.__fakeCore!.connectSetup = {
+        devices: [{ model: 'pro', serial: 'DP24-4F21', firmware: '3.2.0' }, { model: 'pro', serial: 'DP24-77A0', firmware: '3.10.0' }],
+        fwUpdate: 'update_available', driveTimeout: false, dumpFails: false,
+      };
+    });
+    await button(page, 'Connect').click();
+    await expect(page.getByRole('dialog', { name: 'Select a duckyPad' })).toBeVisible();
+    await snap(page, info, '09-connect-picker');
+  },
+  async '10-settings'(page, info) {
+    await button(page, 'Settings').click();
+    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+    await snap(page, info, '10-settings');
+  },
+  // The main flow at a human pace, for video review (`pnpm shots --video --only=tour`).
+  // Each beat also saves a frame; the frames end up in one contact sheet, 99-tour-sheet.png.
+  async '99-tour'(page, info) {
+    const frames: Buffer[] = [];
+    const beat = async () => {
+      await page.waitForTimeout(700);
+      frames.push(await page.screenshot({ scale: 'css' }));
+    };
+    await beat();
+    await openFolder(page);
+    await beat();
+    await page.getByRole('tab', { name: 'Media' }).click();
+    await beat();
+    await page.getByRole('tab', { name: 'Shortcuts' }).click();
+    const copy = page.getByRole('button', { name: 'Key 1, Copy' });
+    await copy.click();
+    await beat();
+    const press = page.getByRole('region', { name: 'Script' }).getByRole('textbox', { name: 'On Press script' });
+    await press.click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type('\nDELAY 50\nSTRING hello', { delay: 60 });
+    await beat();
+    await page.getByRole('button', { name: 'Key 1, Copy' }).dragTo(page.getByRole('button', { name: 'Key 6, empty' }));
+    await beat();
+    await button(page, 'More').click();
+    await beat();
+    await page.keyboard.press('Escape');
+    await button(page, 'Save').click();
+    await page.waitForTimeout(1500);
+    await beat();
+    await contactSheet(page, info, frames);
+  },
+  async '11-narrow'(page, info) {
+    await page.setViewportSize({ width: 900, height: 640 });
+    await openFolder(page);
+    await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+    await snap(page, info, '11-narrow');
+  },
+};
+
+const only = process.env.SHOTS_ONLY;
+for (const [name, run] of Object.entries(SCENES)) {
+  if (only && !name.includes(only)) continue;
+  test(name, async ({ page }, info) => {
+    await page.goto('/');
+    await expect(page.getByTestId('status')).toBeVisible();
+    await run(page, info);
+    const video = page.video();
+    if (!video) return;
+    await page.close();
+    const dir = join(OUT, info.project.name);
+    mkdirSync(dir, { recursive: true });
+    renameSync(await video.path(), join(dir, `${name}.webm`));
+  });
+}
