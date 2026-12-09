@@ -127,7 +127,7 @@ The compiler is the package `duckstack-compiler`, built from the root `pyproject
 To change the compiler:
 
 1. Make the fix in the fork, never here. A fix goes to `master`; cherry-pick it to `release/2.0` while the Configurator stays on that branch. To take upstream changes, merge `upstream/master` into the fork. A new `ds_compiler` module must be added to `py-modules` in the fork's `pyproject.toml`.
-2. Bump `version` in the fork's `pyproject.toml` and tag the commit `compiler-v<version>`. The tag keeps the pinned commit reachable; never move or delete it.
+2. Bump `version` in the fork's `pyproject.toml` and tag the commit `compiler-v<version>`. The tag keeps the pinned commit reachable; never move or delete it. Ask the owner before you push a new tag (owner, 2026-12-03).
 3. Put the new commit in `pyproject.toml` and `src/requirements.txt`, then run `uv lock` and `uv sync`.
 4. Run the suite. Moving the pin is a behaviour change: review every changed compiler golden and ABI table, and check firmware compatibility.
 

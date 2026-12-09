@@ -20,6 +20,14 @@ Pull-request CI is the quick tier, Linux only; the full tests run at release (D1
 
 A pull request or a push to `master` runs one Linux job per area: [[.github/workflows/tests.yml]] runs pytest without the `slow` sweeps, and [[.github/workflows/app.yml]] runs the type check, the import rules, Vitest and `cargo fmt --check` when `app/` changed. A manual run, or [[.github/workflows/release.yml]] on a `v*` tag, runs every test on Windows, macOS and Linux, and for the new app Playwright, the shell build, clippy and the Rust unit tests. The table is in [[docs/build-and-release.md]] §9.
 
+No UI tests, such as screenshot checks or a smoke test of the packaged app, go into CI or the release workflows before the first new-UI release (owner, 2026-12-09). A flaky UI test there could block that release. The parked smoke test is described in [[docs/f2-new-ui/04-new-ui-slices.md]].
+
+## Agents use the MCP server
+
+The app has no agent chat inside its window (owner, 2026-12-01). An agent edits profiles through the MCP server, which writes local folders and never a device.
+
+The server and its write rules are in [[docs/mcp-server.md]]; F15 in [[docs/roadmap.md]] attaches it to the running app.
+
 ## New UI stack
 
 The new window is not Python. It is a Tauri v2 shell with a React + TypeScript page, and the Python core ships inside as a bundled process so users need no Python install (D2, D3).
