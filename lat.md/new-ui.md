@@ -14,9 +14,9 @@ At start the core makes its app-data folders and writes its welcome lines to std
 
 ## Import rules
 
-`pnpm depcruise` checks the page's imports against [[app/.dependency-cruiser.cjs]] on every pull request, which keeps the one-transport-module shape from eroding.
+`pnpm depcruise` checks the page's imports against [[app/.dependency-cruiser.cjs]] in both CI tiers when `app/` changed. It keeps the page on one transport module.
 
-The rules: no import cycles; only [[app/src/transport/tauri.ts]] imports `@tauri-apps/api`; app code picks a transport only through [[app/src/transport/index.ts]]; app code imports no test file and no devDependency; every import resolves, so an unlisted package, a typo or a missing file fails; no module is an orphan. It parses with swc because TypeScript 7.0 has no JS API it can use, so its `missing-tsc-transpiler` notice is expected, and it resolves through each package's `exports` field as Node and Vite do.
+The rules: no import cycles; only [[app/src/transport/tauri.ts]] imports `@tauri-apps/api`; app code picks a transport only through [[app/src/transport/index.ts]]; app code imports no test file and no devDependency; every import resolves, so an unlisted package, a typo or a missing file fails; no module is an orphan. It parses with swc because TypeScript 7.0 has no JS API it can use, so its `missing-tsc-transpiler` notice is expected. It resolves each package through its `exports` field, as Node and Vite do.
 
 ## Page controls
 

@@ -1,7 +1,7 @@
 """Step L layer guard: a layer of the ``dpconfig`` package imports only what its contract allows.
 
 Hand-written AST scan of direct imports; ``test_import_contracts`` runs import-linter
-for the transitive contracts (owner, 2026-12-08). Each
+for the transitive contracts (owner, 2026-12-09). Each
 ``LayerContract`` names a package prefix, the module prefixes no module in it may
 import (``forbidden``) and, optionally, the only prefixes it may import besides the
 stdlib, ``__future__`` and its own layer (``allowed``). An allow list is what
