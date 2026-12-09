@@ -16,6 +16,7 @@ from dpconfig.entrypoints.core_process.protocol import PROTOCOL
 
 TIMEOUT_S = 60
 NOISY_CORE = Path(__file__).with_name('noisy_core.py')
+LOGGED_CORE = Path(__file__).with_name('logged_core.py')
 HELLO = json.dumps({'type': 'hello', 'protocol': PROTOCOL})
 
 
@@ -71,3 +72,23 @@ def test_log_output_never_reaches_the_protocol_stream() -> None:
     last = count - 1
     for kind in ('sys.stdout', 'raw fd1', 'console_log', 'stderr'):
         assert f'{kind} line {last}' in stderr
+
+
+def test_f16_log_lines_reach_stderr_and_the_file_never_the_protocol_stream(tmp_path: Path) -> None:
+    count = 200
+    logs = tmp_path / 'logs'
+    argv = [sys.executable, str(LOGGED_CORE), str(count), str(logs)]
+    done = _run(argv, [HELLO, *(_get_state(cid) for cid in range(count))])
+    assert done.returncode == 0, done.stderr.decode(errors='replace')
+    got = _messages(done.stdout)
+    assert [m['id'] for m in got if m['type'] == 'reply'] == list(range(count))
+    last = count - 1
+    stderr = done.stderr.decode().splitlines()
+    in_file = (logs / 'core_process.log').read_text(encoding='utf-8').splitlines()
+    for lines in (stderr, in_file):
+        for text in (
+            f'INFO duckypad.console [-] console_log line {last}',
+            f'DEBUG dpconfig.noise [-] debug line {last}',
+            f'WARNING dpconfig.noise [-] warning line {last}',
+        ):
+            assert any(line.endswith(text) for line in lines), text

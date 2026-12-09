@@ -16,6 +16,7 @@ each record from its widgets, Tk dialogs and device modules on every click;
 tests pass fakes. Nothing here imports Tk.
 """
 
+import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -219,6 +220,7 @@ class SaveDeps:
     ``file_job`` runs the flow's own file checks, so ``offload`` can put them on the worker (B11).
     ``prune_backups(backup_path, in_use_paths)`` deletes old backups after a successful Save (F10).
     ``show_profile(device_info, name)`` waits for the rebooted duckyPad and switches it to profile ``name`` (F13).
+    ``clock`` gives the seconds Save logs per step (F16, ``step_timer``).
     """
 
     backup_path: str
@@ -243,6 +245,7 @@ class SaveDeps:
     prune_backups: Callable[[str, Sequence[str]], object]
     file_job: FileJob
     show_profile: Callable[[dict, str], object]
+    clock: Callable[[], float] = time.monotonic
 
 
 @dataclass(frozen=True)
