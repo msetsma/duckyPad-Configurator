@@ -4,7 +4,7 @@ This file lists only live work: open bugs, a checklist of device tests owed, and
 
 ## Rules
 
-- IDs (B1...) are stable labels. **Next free ID: B180.** Numbers reserved and never used: 116, 117, 122 to 129, 131 to 135, 138 to 141, 145 to 147, 150, 153, 155 to 157, 159 and 160.
+- IDs (B1...) are stable labels. **Next free ID: B182.** Numbers reserved and never used: 116, 117, 122 to 129, 131 to 135, 138 to 141, 145 to 147, 150, 153, 155 to 157, 159 and 160.
 - Current-code references name the module and symbol; line numbers appear only in history notes and are at `e8d5d58` unless the row names another commit or step. "Confirmed" means reproduced by running the code or unambiguous from it; "Plausible" means traced in code but not run. Firmware-dependent effects are UNCERTAIN.
 - Tag rule. A bug that is still open (fully or in part, or unconfirmed) is tagged with a bare `# B<N>` comment at its location (`grep -rn "# B<N>" src`) when it has one location in app code. A fixed bug's tag is removed with the fix. Exception: the `dsvm_*` compiler files (package `duckstack-compiler`, in the fork `msetsma/DuckStack`) keep their `# B<N> fix` comments. Two open bugs have no `# B<N>` tag in `src/`: B71, whose pin is the `_b71` test in `tests/`, and B154, which has more than one location.
 - Fixing a bug: make it a deliberate, documented change with a test (see [tests/README.md](../tests/README.md)), then move its row from this file to the archive with its status.
@@ -18,17 +18,17 @@ This file lists only live work: open bugs, a checklist of device tests owed, and
 
 ## 2. Device tests owed
 
-These bugs are fixed in code and covered by tests with fakes, but no one has run the fix on a real device. Their full rows are in [archive/tech-debt-fixed.md](archive/tech-debt-fixed.md#fixed-in-code-device-test-owed-moved-2026-12-03). Remove a line once the test passes.
+These bugs are fixed in code and covered by tests with fakes, but no one has run the fix on a real device. Their full rows are in [archive/tech-debt-fixed.md](archive/tech-debt-fixed.md#fixed-in-code-device-test-owed-moved-2026-12-03). Remove a line once the test passes. [device-test-session.md](device-test-session.md) runs all of them, and the other owed device and local checks, in one sitting.
 
 | ID | Fix | Device test owed |
 |---|---|---|
-| B19, B76 | Windows eject: `win_volume.eject` flushes, locks and dismounts the Pro's drive | Save on a real duckyPad Pro on Windows |
-| B174 | macOS and Linux eject: `posix_volume.flush` before the unmount | Save on a real Pro on macOS and on Linux |
-| B175 | A Pro Save looks its drive up again by label (`save_flow._ready_target`) | Save on a real Pro on Windows after another USB drive took the Pro's old letter: the Save goes to the Pro, the other drive is unchanged. A plain Pro Save on macOS and Linux still ends with "Done!" |
+| B174 | macOS and Linux eject: `posix_volume.flush` before the unmount | Save on a real Pro on Linux. macOS passed 2026-12-09 ([device-test-session.md](device-test-session.md) results) |
+| B181 | A delete on a Pro's drive takes a file the OS already removed as done (`sync_exec._unlink_listed`) | Save on a real Pro on macOS that removes a profile the Mac wrote: ends "Done!", the folder is gone |
+| B175 | A Pro Save looks its drive up again by label (`save_flow._ready_target`) | Save on a real Pro on Windows after another USB drive took the Pro's old letter: the Save goes to the Pro, the other drive is unchanged. A plain Pro Save on Linux still ends with "Done!". macOS passed 2026-12-09 |
 | B154 | A 2020 Save no longer reuses the USB path Connect found | Save on a real 2020 on Windows, macOS and Linux |
 | B158 | A 2020 Save or Connect waits while the duckyPad still starts | Real 2020; steps in its archived row |
 | B170 to B173 | Connect errors: unplug during Connect, undecodable `profile_info.txt`, unreadable `config.txt`, the 2020 "replace the file" text | Real device; fakes only so far |
-| F13 | `push` runs Connect and Save without a window (`dpconfig.entrypoints.cli`) | `push` of a local folder to a real Pro (with `--profile`) and a real 2020: ends in "Done!" on the named profile; a refused delete question writes nothing; time the round trip for F14 |
+| F13 | `push` runs Connect and Save without a window (`dpconfig.entrypoints.cli`) | `push` to a real 2020: ends in "Done!" on the named profile. The Pro part passed 2026-12-08 on Windows ([device-test-session.md](device-test-session.md) results) |
 | F2 4.9 | The new app's Connect and Save with a device (the page, the core process and its dialog bridge over the same flows) | The steps in [f2-new-ui/device-checklist-4.9.md](f2-new-ui/device-checklist-4.9.md) on the owner's Pro and 2020, the first run on a spare or backed-up SD card |
 
 ## 3. Open structural remainders

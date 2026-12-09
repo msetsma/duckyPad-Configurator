@@ -185,7 +185,7 @@ Other editor details not covered above:
 
 `tk_gui.save_click` first waits for a running startup stdlib fetch (`startup_checks.finish_stdlib_fetch`; owner decision 2026-12-02). The input is locked, the window repaints and the status line shows "Fetching standard library...", then its old text again. The compile then uses the newest cached stdlib, which is the new one after a successful fetch. A fetch that has ended costs no wait. The 5 s timeout does not limit the whole download ([step8-concurrency-plan.md](archive/step8-concurrency-plan.md) §6).
 
-The guardrail order in `save_flow.save_click` / `save_flow._sync_to_target`: linked profile folders (B108) and files (B110, same dialog) -> too many profiles for the model (B103) -> a profile name too long to load (B105) -> a profile name that ends in a dot or a space (B120) -> dropped keys (B69) -> compile and write the new backup -> once-per-load notice -> `_ready_target` (B18, B175) -> plan the sync -> profile-delete question -> stale key files question -> device backup -> apply the sync -> eject/reboot or reboot/mirror refresh -> switch the pad to a profile when the caller passed `profile_name` (F13, `save_flow.show_profile`; the Tk app passes none, so its Save never switches; the new app's Save will send the selected profile; not for a local folder; status "Opening <name> on the duckyPad..."; a failure is only logged) -> "Done!" -> prune old backups (F10, §7).
+The guardrail order in `save_flow.save_click` / `save_flow._sync_to_target`: linked profile folders (B108) and files (B110, same dialog) -> too many profiles for the model (B103) -> a profile name too long to load (B105) -> a profile name with a character outside printable ASCII (B180) -> a profile name that ends in a dot or a space (B120) -> dropped keys (B69) -> compile and write the new backup -> once-per-load notice -> `_ready_target` (B18, B175) -> plan the sync -> profile-delete question -> stale key files question -> device backup -> apply the sync -> eject/reboot or reboot/mirror refresh -> switch the pad to a profile when the caller passed `profile_name` (F13, `save_flow.show_profile`; the Tk app passes none, so its Save never switches; the new app's Save will send the selected profile; not for a local folder; status "Opening <name> on the duckyPad..."; a failure is only logged) -> "Done!" -> prune old backups (F10, §7).
 
 ```mermaid
 sequenceDiagram
@@ -207,6 +207,10 @@ sequenceDiagram
     end
     opt a profile name longer than 15 bytes (B105)
         C->>U: showerror (long_names_text), status "Save cancelled"
+        Note over C: return, nothing written (no backup either)
+    end
+    opt a profile name with a character outside printable ASCII (B180)
+        C->>U: showerror (non_ascii_names_text), status "Save cancelled"
         Note over C: return, nothing written (no backup either)
     end
     opt a profile name that ends in a dot or a space (B120)

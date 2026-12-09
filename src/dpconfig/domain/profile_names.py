@@ -1,4 +1,4 @@
-"""Profile name rules, without Tk: clashes (B12), length (B105) and dots or spaces at the end (B120).
+"""Profile name rules, without Tk: clashes (B12), length (B105), letters (B180) and dots or spaces at the end (B120).
 
 Each profile is saved to the folder ``profile_<name>``. The duckyPad's SD card
 (FAT) and the default Windows and macOS file systems ignore letter case, so two
@@ -12,6 +12,7 @@ fits on the card.
 and Duplicate in ``profile_list_flow``, Import in ``save_flow`` (step 7.12)). ``find_name_clashes``
 and ``clash_text`` let Save refuse a model with clashing names before it
 writes anything. ``find_long_names`` does the same for names too long to load,
+``find_non_ascii_names`` for names with a character a duckyPad does not load,
 ``find_untrimmed_names`` for names the card stores without their end.
 
 ``folder_key`` is stricter than ``name_key``: equal keys are one folder on every
@@ -28,6 +29,7 @@ __all__ = [
     'clash_text',
     'find_long_names',
     'find_name_clashes',
+    'find_non_ascii_names',
     'find_untrimmed_names',
     'folder_key',
     'is_name_taken',
@@ -91,6 +93,15 @@ def find_name_clashes(names: Sequence[str]) -> tuple[tuple[str, ...], ...]:
 def find_long_names(names: Sequence[str]) -> tuple[str, ...]:
     """The ``names`` no duckyPad loads: more than ``MAX_PROFILE_NAME_LEN`` UTF-8 bytes (B105)."""
     return tuple(name for name in names if len(name.encode('utf-8', 'surrogatepass')) > MAX_PROFILE_NAME_LEN)
+
+
+def find_non_ascii_names(names: Sequence[str]) -> tuple[str, ...]:
+    """The ``names`` with a character outside printable ASCII, which the Pro does not load (B180).
+
+    New, Duplicate and Rename keep only these characters (``profile_store.clean_input``); a name read
+    from disk keeps whatever it had.
+    """
+    return tuple(name for name in names if not all(' ' <= char <= '~' for char in name))
 
 
 def find_untrimmed_names(names: Sequence[str]) -> tuple[str, ...]:

@@ -47,7 +47,13 @@ from dpconfig.domain.domain_errors import (
 )
 from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT_DP20, MAX_PROFILE_NAME_LEN
 from dpconfig.domain.profile_limit import max_profile_count
-from dpconfig.domain.profile_names import find_long_names, find_untrimmed_names, is_name_taken, trim_name
+from dpconfig.domain.profile_names import (
+    find_long_names,
+    find_non_ascii_names,
+    find_untrimmed_names,
+    is_name_taken,
+    trim_name,
+)
 from dpconfig.domain.save_scope import make_save_scope
 from dpconfig.domain.sync_plan import SyncPlan, renamed_dirs
 from dpconfig.service_layer import (
@@ -82,6 +88,7 @@ __all__ = [
     'confirm_profile_deletes',
     'has_linked_profiles',
     'has_long_names',
+    'has_non_ascii_names',
     'has_too_many_profiles',
     'has_untrimmed_names',
     'import_full_text',
@@ -90,6 +97,7 @@ __all__ = [
     'long_names_text',
     'make_backup_dir_name',
     'make_save_hooks',
+    'non_ascii_names_text',
     'prune_backups',
     'save_click',
     'save_everything',
@@ -296,6 +304,27 @@ def has_long_names(state: Session, ports: SavePorts) -> bool:
     return True
 
 
+def non_ascii_names_text(names: Sequence[str]) -> str:
+    """B180: why Save refuses the profile ``names`` with a character outside printable ASCII."""
+    listed = '\n'.join(profile_delete_confirm.listed_names(names))
+    return (
+        'A duckyPad does not load a profile whose name has letters or signs outside plain English '
+        f'(A to Z, digits, spaces and common punctuation):\n{listed}\n\n'
+        'Nothing was written. Your edits are kept.\n\n'
+        f'Rename {"it" if len(names) == 1 else "them"}, then Save again.'
+    )
+
+
+def has_non_ascii_names(state: Session, ports: SavePorts) -> bool:
+    """B180: True (after a dialog) when Save must stop: the Pro skips a profile whose name is not printable ASCII."""
+    names = find_non_ascii_names([str(profile.name) for profile in state.profiles])
+    if not names:
+        return False
+    ports.dialogs.showerror('Error', non_ascii_names_text(names))
+    ports.status.set('Save cancelled')
+    return True
+
+
 def untrimmed_names_text(names: Sequence[str], action: str = 'Save') -> str:
     """B120: why ``action`` (Save or Export) refuses the profile ``names`` that end in a dot or a space."""
     listed = '\n'.join(profile_delete_confirm.listed_names([f'"{name}"' for name in names]))
@@ -475,7 +504,7 @@ def save_click(
     """
     if has_linked_profiles(state, ports) or has_too_many_profiles(state, ports):
         return
-    if has_long_names(state, ports) or has_untrimmed_names(state, ports):
+    if has_long_names(state, ports) or has_non_ascii_names(state, ports) or has_untrimmed_names(state, ports):
         return
     if not confirm_dropped_keys(state, ports):
         return
