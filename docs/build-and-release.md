@@ -22,7 +22,7 @@ Paths are relative to the repo root. Current-code references name the module and
 | `app/` | The new UI (F2): React + TypeScript + Vite page, Tauri v2 shell in `app/src-tauri/`, own `package.json` and `pnpm-lock.yaml`. See §12 and `app/README.md`. |
 | `resources/dpp convert.odt` | LibreOffice doc, probably about profile conversion (UNCERTAIN, not opened). |
 
-CI: `.github/workflows/tests.yml` sets up uv (`astral-sh/setup-uv`, which installs the Python of `.python-version`), runs `uv sync --locked` and pytest with Python 3.13 only, in two tiers (§9). It skips pushes and pull requests that change only Markdown files or `docs/` (Markdown under `tests/fixtures/` is test data and still triggers it). On Linux it installs the hidapi system libraries. `.github/workflows/frozen-build.yml` runs by hand (`workflow_dispatch`) and from `release.yml`: on `macos-latest` and `windows-latest` (and Linux, §4) it runs `uv sync --locked --no-dev` (the runtime deps, PyInstaller included), runs the repo's own build script through `uv run` (`_build_mac_pyinstaller.py` / `_build_windows.py`), launches the result for 15 s (macOS through the generated `run.sh`, in the background; Windows from the unzipped build), fails if the app exited or printed a `Traceback`, then kills it and uploads the launch logs (artifact `frozen-launch-*`). Only stderr reaches those logs: the frozen app's stdout, redirected to a file, is block-buffered (the PyInstaller bootloader ignores `PYTHONUNBUFFERED`) and the forced kill drops the buffer, so the welcome lines and the stdlib fetch never show. Tracebacks go to stderr, which Python line-buffers, so the `Traceback` check still sees a startup or Tk-callback crash. The tests are in `tests/` (see `tests/README.md`). `pyproject.toml` holds the dependencies and the pytest config. There is still no `setup.py` and no lint config. Releases of both apps come from `release.yml` (§8).
+CI: `.github/workflows/tests.yml` sets up uv (`astral-sh/setup-uv`, which installs the Python of `.python-version`), runs `uv sync --locked` and pytest with Python 3.13 only, in two tiers (§9). It skips pushes and pull requests that change only Markdown files or `docs/` (Markdown under `tests/fixtures/` is test data and still triggers it). On Linux it installs the hidapi system libraries. `.github/workflows/frozen-build.yml` runs by hand (`workflow_dispatch`) and from `release.yml`: on `macos-latest` and `windows-latest` (and Linux, §4) it runs `uv sync --locked --no-dev` (the runtime deps, PyInstaller included), runs the repo's own build script through `uv run` (`_build_mac_pyinstaller.py` / `_build_windows.py`), launches the result for 15 s (macOS through the generated `run.sh`, in the background; Windows from the unzipped build), fails if the app exited or printed a `Traceback`, then kills it and uploads the launch logs (artifact `frozen-launch-*`). Only stderr reaches those logs: the frozen app's stdout, redirected to a file, is block-buffered (the PyInstaller bootloader ignores `PYTHONUNBUFFERED`) and the forced kill drops the buffer, so the welcome lines and the stdlib fetch never show. Tracebacks go to stderr, which Python line-buffers, so the `Traceback` check still sees a startup or Tk-callback crash. The tests are in `tests/` (see `tests/README.md`). `pyproject.toml` holds the dependencies, the pytest config and the import-linter contracts (`[tool.importlinter]`, checked by `tests/test_import_contracts.py` in both tiers). There is still no `setup.py` and no Python lint config. `.github/workflows/app.yml` runs dependency-cruiser (`app/.dependency-cruiser.cjs`) on the React app in both tiers and `cargo clippy -- -D warnings` on the Tauri shell in the full tier. Releases of both apps come from `release.yml` (§8).
 
 ## 2. Run from source on Windows
 
@@ -169,8 +169,8 @@ Pull requests get cheap checks, most tests run locally, and the full tests run a
 
 | Tier | When | Where | What |
 |---|---|---|---|
-| quick | A pull request, or a push to `master` | Linux | `tests.yml` job `quick`: `pytest -n auto -m "not slow"`. `app.yml` job `quick`, only when `app/` changed: `pnpm typecheck`, Vitest, `cargo fmt --check` |
-| full | A manual run, or `release.yml` on a `v*` tag | Windows, macOS, Linux | `tests.yml` job `full`: every test, `pytest -n auto` on macOS and Linux and serial on Windows (on its 2-vCPU runner two workers took 1501 s, serial 548 s). `app.yml` job `app` (called by `release.yml` as `app-checks` for a new-app tag): the quick checks, Playwright against the fake backend (Linux), the shell's release build and `cargo test --lib`. A manual run of `app.yml` also builds the Windows test installer and calls `app-package.yml` |
+| quick | A pull request, or a push to `master` | Linux | `tests.yml` job `quick`: `pytest -n auto -m "not slow"`. `app.yml` job `quick`, only when `app/` changed: `pnpm typecheck`, `pnpm depcruise`, Vitest, `cargo fmt --check` |
+| full | A manual run, or `release.yml` on a `v*` tag | Windows, macOS, Linux | `tests.yml` job `full`: every test, `pytest -n auto` on macOS and Linux and serial on Windows (on its 2-vCPU runner two workers took 1501 s, serial 548 s). `app.yml` job `app` (called by `release.yml` as `app-checks` for a new-app tag): the quick checks, Playwright against the fake backend (Linux), the shell's release build, `cargo clippy --all-targets -- -D warnings` and `cargo test --lib`. A manual run of `app.yml` also builds the Windows test installer and calls `app-package.yml` |
 
 The `slow` marker is on the exhaustive stop-at-every-file-op sweeps (`tests/sync/test_msc_abort.py`, `tests/device/test_save_abort.py`, `tests/device/test_mirror_follows.py`), about half the suite's CPU time.
 
@@ -178,10 +178,10 @@ Before you push, run locally:
 
 ```sh
 uv run python -m pytest -n auto          # every test, about 2.5 min
-cd app && pnpm typecheck && pnpm test    # when app/ changed
+cd app && pnpm typecheck && pnpm depcruise && pnpm test    # when app/ changed
 ```
 
-Playwright (`pnpm e2e`) and `cargo test --lib` (in `app/src-tauri`) are optional locally.
+Playwright (`pnpm e2e`), `cargo clippy --all-targets -- -D warnings` and `cargo test --lib` (in `app/src-tauri`) are optional locally; run clippy when you change the shell.
 
 ## 10. Git history
 

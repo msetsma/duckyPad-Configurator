@@ -40,6 +40,12 @@ Compiler fixes go to the fork `msetsma/DuckStack`, never upstream, and the app p
 
 The pin is on fork branch `release/2.0` (tag `compiler-v2.0.6`): fork `master` minus upstream's `_DT_*` reserved variables, which add new memory-map slots. Moving the pin to a commit with them, or any change to bytecode output, needs a firmware-compat check and the compiler goldens. See [[compiler]].
 
+## Import rules and lint in CI
+
+Import rules run in CI's quick tier on every pull request, and clippy in the full tier; none runs only in a local hook (owner, 2026-12-09). This reverses the earlier "no import-linter" choice.
+
+Python's import contracts run inside pytest, so both tiers of `tests.yml` check them ([[architecture#Architecture#Layers#Import contract test]]). `app.yml` runs dependency-cruiser on the React app in both tiers ([[new-ui#New UI#Import rules]]) and clippy with warnings as errors on the Tauri shell in the full tier, which needs the WebKit system libraries and a full Rust build. There is no repo pre-commit hook.
+
 ## Hardware safety
 
 Tests and agents must not write to a real pad unless that is the task.

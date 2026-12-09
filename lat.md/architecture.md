@@ -23,6 +23,12 @@ The domain may not import `os`, `hid`, `requests` or `tkinter`. The service laye
 
 The same file pins which adapter names [[src/dpconfig/service_layer/connect_flow.py]] and [[src/dpconfig/service_layer/save_flow.py]] may import. Those flows reach `profile_store`, `device_backup` and `profile_transfer` only through [[src/dpconfig/service_layer/ui_ports.py#ConnectDeps]] and [[src/dpconfig/service_layer/ui_ports.py#SaveDeps]], which keeps them testable with record fakes.
 
+### Import contract test
+
+[[tests/test_import_contracts.py#test_import_contracts_hold]] runs import-linter on the contracts in `[tool.importlinter]` of [[pyproject.toml]]. Unlike the layer contract test, it follows imports transitively.
+
+The contracts: the four layers import only downwards; the four programs (Tk, MCP server, core process, CLI) never import each other; the domain never reaches `hid`, `requests`, `tkinter` or `win32api`; the service layer never reaches Tk, `mcp` or `pydantic`; shared entrypoint code never reaches Tk; the MCP server never reaches `hid`, Tk or any device module of the layer contract test (a second test keeps the two lists equal); the core process and the CLI never reach Tk or `mcp`. A broken contract prints the whole import chain with line numbers. The layer contract test keeps the direct imports and the third-party allow lists, which import-linter cannot express.
+
 ### Where toolkit-neutral code goes
 
 UI logic that is not Tk goes to the service layer if it meets that contract as is. If it needs `os`, `subprocess`, `webbrowser`, `certifi` or `shared`, it goes to [[src/dpconfig/entrypoints/common]] instead.

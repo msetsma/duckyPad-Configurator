@@ -12,6 +12,12 @@ The page holds no profile data. It renders versioned state snapshots and sends c
 
 At start the core makes its app-data folders and writes its welcome lines to stderr, which the shell appends to `core.log`, before it takes the one-core lock ([[src/dpconfig/entrypoints/core_process/operations.py#prepare_app_data]]).
 
+## Import rules
+
+`pnpm depcruise` checks the page's imports against [[app/.dependency-cruiser.cjs]] on every pull request, which keeps the one-transport-module shape from eroding.
+
+The rules: no import cycles; only [[app/src/transport/tauri.ts]] imports `@tauri-apps/api`; app code picks a transport only through [[app/src/transport/index.ts]]; app code imports no test file and no devDependency; every import resolves, so an unlisted package, a typo or a missing file fails; no module is an orphan. It parses with swc because TypeScript 7.0 has no JS API it can use, so its `missing-tsc-transpiler` notice is expected, and it resolves through each package's `exports` field as Node and Vite do.
+
 ## Page controls
 
 The page builds dialogs, lists, menus and form controls from ui-sdk components rather than hand-written ARIA roles (D18, [[decisions#New UI stack]]).
