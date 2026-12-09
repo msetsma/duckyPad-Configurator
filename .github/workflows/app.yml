@@ -2,11 +2,12 @@ name: app
 
 # The new UI (F2): app/ (React + TypeScript + Vite) and its Tauri shell app/src-tauri.
 # Two tiers (docs/build-and-release.md §9):
-# - quick: a pull request or a push to master that touches app/. Linux only: type check, Vitest and
-#   the Rust format check. Run the rest locally when you change the shell or the page's flows.
+# - quick: a pull request or a push to master that touches app/. Linux only: type check, import rules
+#   (app/.dependency-cruiser.cjs), Vitest and the Rust format check. Run the rest locally when
+#   you change the shell or the page's flows.
 # - full: a manual run (the release dry run) or release.yml on a new-app tag. On every OS: the quick
-#   checks, Playwright against the fake backend (Linux), a release build of the shell and the Rust
-#   unit tests. A manual run also packages, installs and launches the Windows test build, and
+#   checks, Playwright against the fake backend (Linux), a release build of the shell, clippy and the
+#   Rust unit tests. A manual run also packages, installs and launches the Windows test build, and
 #   app-package.yml builds the release packages of all three OSes into the run's artifacts.
 #   Nothing is released.
 on:
@@ -42,6 +43,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Type check
         run: pnpm typecheck
+      - name: Import rules (dependency-cruiser)
+        run: pnpm depcruise
       - name: Vitest
         run: pnpm test
       - name: Rust format check
@@ -76,6 +79,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Type check
         run: pnpm typecheck
+      - name: Import rules (dependency-cruiser)
+        run: pnpm depcruise
       - name: Vitest
         run: pnpm test
       - name: Rust format check
@@ -125,6 +130,9 @@ jobs:
           } finally {
             if (-not $app.HasExited) { Stop-Process -Id $app.Id }
           }
+      - name: Rust lint (clippy)
+        working-directory: app/src-tauri
+        run: cargo clippy --all-targets -- -D warnings
       - name: Rust unit tests
         working-directory: app/src-tauri
         run: cargo test --lib

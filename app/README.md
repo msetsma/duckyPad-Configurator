@@ -25,9 +25,9 @@ pnpm test         # Vitest component tests (jsdom)
 pnpm e2e          # Playwright against the fake backend; first run: pnpm exec playwright install chromium
 ```
 
-Before you push a change under `app/`, run `pnpm typecheck && pnpm test`. `pnpm e2e` and `cargo test --lib` (in `src-tauri/`) are optional locally.
+Before you push a change under `app/`, run `pnpm typecheck && pnpm depcruise && pnpm test`. `pnpm e2e`, clippy and `cargo test --lib` (in `src-tauri/`) are optional locally.
 
-`.github/workflows/app.yml` has two tiers (docs/build-and-release.md §9). A pull request or a push to `master` runs the quick tier on Linux: the type check, Vitest and `cargo fmt --check`. A manual run or a new-app release tag runs the full tier on Windows, macOS and Linux: the quick checks, the build check and `cargo test --lib`, and Playwright on Linux.
+`.github/workflows/app.yml` has two tiers (docs/build-and-release.md §9). A pull request or a push to `master` runs the quick tier on Linux: the type check, the import rules (`pnpm depcruise`), Vitest and `cargo fmt --check`. A manual run or a new-app release tag runs the full tier on Windows, macOS and Linux: the quick checks, the build check, clippy and `cargo test --lib`, and Playwright on Linux.
 
 ## Build
 

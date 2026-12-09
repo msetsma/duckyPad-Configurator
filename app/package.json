@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "depcruise": "depcruise src"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.1",
@@ -24,6 +25,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
+    "@swc/core": "1.16.30",
     "@tauri-apps/cli": "2.13.0",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
@@ -32,6 +34,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
+    "dependency-cruiser": "18.9.0",
     "jsdom": "31.0.1",
     "typescript": "7.0.2",
     "vite": "8.4.1",

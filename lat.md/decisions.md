@@ -1,6 +1,6 @@
 # Decisions
 
-Owner decisions and project rules that shape the code. Numbered decisions (D1 to D19) are recorded in [[docs/f2-new-ui/README.md]]; the feature order is in [[docs/roadmap.md]].
+Owner decisions and project rules that shape the code. Numbered decisions (D1 to D20) are recorded in [[docs/f2-new-ui/README.md]]; the feature order is in [[docs/roadmap.md]].
 
 ## Keep every feature and platform
 
@@ -18,7 +18,7 @@ The Tk UI has no tests (D19, 2026-12-09). New work goes to the core process and 
 
 Pull-request CI is the quick tier, Linux only; the full tests run at release (D19, owner, 2026-12-09). Run every test locally before you push.
 
-A pull request or a push to `master` runs one Linux job per area: [[.github/workflows/tests.yml]] runs pytest without the `slow` sweeps, and [[.github/workflows/app.yml]] runs the type check, Vitest and `cargo fmt --check` when `app/` changed. A manual run, or [[.github/workflows/release.yml]] on a `v*` tag, runs every test on Windows, macOS and Linux, and for the new app Playwright, the shell build and the Rust unit tests. The table is in [[docs/build-and-release.md]] §9.
+A pull request or a push to `master` runs one Linux job per area: [[.github/workflows/tests.yml]] runs pytest without the `slow` sweeps, and [[.github/workflows/app.yml]] runs the type check, the import rules, Vitest and `cargo fmt --check` when `app/` changed. A manual run, or [[.github/workflows/release.yml]] on a `v*` tag, runs every test on Windows, macOS and Linux, and for the new app Playwright, the shell build, clippy and the Rust unit tests. The table is in [[docs/build-and-release.md]] §9.
 
 ## New UI stack
 
@@ -39,6 +39,12 @@ A refactor must keep them green without touching [[tests/fixtures]]. Regeneratin
 Compiler fixes go to the fork `msetsma/DuckStack`, never upstream, and the app pins a full commit in [[pyproject.toml]] and [[src/requirements.txt]].
 
 The pin is on fork branch `release/2.0` (tag `compiler-v2.0.6`): fork `master` minus upstream's `_DT_*` reserved variables, which add new memory-map slots. Moving the pin to a commit with them, or any change to bytecode output, needs a firmware-compat check and the compiler goldens. See [[compiler]].
+
+## Import rules and lint in CI
+
+Import rules run in both CI tiers and clippy runs in the full tier (D20, owner, 2026-12-09). There is no repo pre-commit hook.
+
+Python's import contracts run inside pytest, so both tiers of `tests.yml` check them ([[architecture#Architecture#Layers#Import contract test]]). `app.yml` runs dependency-cruiser on the React app in both tiers ([[new-ui#New UI#Import rules]]). Clippy treats warnings as errors on the Tauri shell. It runs only in the full tier because it needs the WebKit system libraries and a full Rust build.
 
 ## Hardware safety
 

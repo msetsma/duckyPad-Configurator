@@ -1,0 +1,3 @@
+allowBuilds:
+  # Its native binary comes as an optional dependency; the postinstall only checks it.
+  '@swc/core': false
