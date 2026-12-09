@@ -33,7 +33,7 @@ Slice 4.9 is the data-loss risk. It ships only after 4.8 has passed its tests, a
 
 - Component tests for the UI (Vitest), and end-to-end tests in a browser against the fake backend (Playwright).
 - The dialog-order checks stay in the Python tests of phase 3; the UI tests check that each question is shown and answered.
-- A smoke test of the packaged app on each OS in CI: the window opens and shows the main screen (a screenshot check, not only "the process is alive").
+- A smoke test of the packaged app on each OS in CI: the window opens and shows the main screen (a screenshot check, not only "the process is alive"). Deferred until after the first new-UI release (owner, 2026-12-09: no UI tests before it). A working version, which passed on Windows, macOS and Linux runners and on the owner's Mac, is parked on branch `feat/wave-1208b-package-smoke`.
 - A manual device checklist for 4.9 on the owner's Pro and 2020.
 
 ## Done when
