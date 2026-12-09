@@ -1,5 +1,7 @@
 """``python -m dpconfig.entrypoints.cli push <folder>``: Save a local profile folder to a duckyPad without a window (F13).
 
+``flash`` puts a firmware file on a duckyPad (F17, docs/firmware-update.md); same exit codes.
+
 Exit codes: 0 after "Done!", 1 when the push stopped (a refused question, an error, nothing
 found to push to), 2 for a bad command line (argparse) or a request that cannot start.
 Rules and examples: docs/hid-dev-loop.md section 3.2.
@@ -9,9 +11,12 @@ import argparse
 import os
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
 from dpconfig.adapters.console_log import console
 from dpconfig.adapters.shared import app_save_path, backup_path, ensure_dir
+from dpconfig.entrypoints.cli import flash_command, flash_device
+from dpconfig.entrypoints.cli.flash import FlashAdapters, FlashError, flash
 from dpconfig.entrypoints.cli.push import MODELS, PushAdapters, PushError, PushOutcome, PushRequest, push
 from dpconfig.entrypoints.common import app_bootstrap
 from dpconfig.service_layer.app_config import AppConfig
@@ -42,6 +47,7 @@ def _parser() -> argparse.ArgumentParser:
         action='store_true',
         help='push a folder whose load left keys, profiles or lines out; their files stay on the duckyPad',
     )
+    flash_command.add_parser(commands)
     return parser
 
 
@@ -71,8 +77,23 @@ def _report(outcome: PushOutcome) -> int:
     return EXIT_STOPPED
 
 
-def run(argv: Sequence[str], adapters: PushAdapters) -> int:
-    """Parse ``argv``, push with ``adapters``, log the result; the exit code."""
+def _run_flash(args: argparse.Namespace, adapters: FlashAdapters | None) -> int:
+    if adapters is None:
+        console.error('flash: no adapters were given to this run')
+        return EXIT_BAD_REQUEST
+    try:
+        outcome = flash(flash_command.request_of(args), adapters)
+    except FlashError as e:
+        console.error('flash: %s', e)
+        return EXIT_BAD_REQUEST
+    return EXIT_DONE if outcome.ok else EXIT_STOPPED
+
+
+def run(argv: Sequence[str], adapters: PushAdapters, flash_adapters: FlashAdapters | None = None) -> int:
+    """Parse ``argv``, push or flash with the adapters, log the result; the exit code."""
+    args = _parser().parse_args(argv)
+    if args.command == 'flash':
+        return _run_flash(args, flash_adapters)
     request = parse_request(argv)
     try:
         outcome = push(request, adapters)
@@ -87,7 +108,8 @@ def main() -> None:
     app_bootstrap.configure_process()
     ensure_dir(app_save_path)
     ensure_dir(backup_path)
-    sys.exit(run(sys.argv[1:], PushAdapters.real(AppConfig.from_env(os.environ))))
+    config = AppConfig.from_env(os.environ)
+    sys.exit(run(sys.argv[1:], PushAdapters.real(config), flash_device.real_adapters(config, Path(app_save_path))))
 
 
 if __name__ == '__main__':

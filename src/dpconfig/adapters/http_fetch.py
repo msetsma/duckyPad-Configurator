@@ -20,7 +20,7 @@ import requests
 from dpconfig.domain.domain_errors import NetworkError
 
 
-__all__ = ['HTTPS_PREFIX', 'HttpGet', 'requests_get', 'urllib_get']
+__all__ = ['HTTPS_PREFIX', 'HttpGet', 'requests_get', 'urllib_get', 'urllib_get_bytes']
 
 HTTPS_PREFIX = 'https://'
 
@@ -54,6 +54,17 @@ def urllib_get(url: str, timeout_s: float, /) -> str:
     except _URLLIB_TRANSPORT_ERRORS as e:
         raise NetworkError(f'GET {url} failed: {e}') from e
     return body.decode(json.detect_encoding(body), 'surrogatepass')
+
+
+def urllib_get_bytes(url: str, timeout_s: float, /) -> bytes:
+    """GET with ``urllib.request.urlopen``, the body as bytes (F17's firmware download); https only, as ``urllib_get``."""
+    address = url.removeprefix(HTTPS_PREFIX)
+    if address == url:
+        raise ValueError(f'only {HTTPS_PREFIX} URLs are fetched: {url!r}')
+    try:
+        return urllib.request.urlopen(f'https://{address}', timeout=timeout_s).read()
+    except _URLLIB_TRANSPORT_ERRORS as e:
+        raise NetworkError(f'GET {url} failed: {e}') from e
 
 
 def requests_get(url: str, timeout_s: float, /) -> str:
