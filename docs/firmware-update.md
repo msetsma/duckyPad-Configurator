@@ -117,7 +117,7 @@ Made by the orchestrator while the owner was away (2026-12-09), or by the worker
 - Sources: `--latest` (official, through the update check's listing) or `--file` (with a question). Nothing is downloaded unless asked; nothing is stored or redistributed.
 - Checks before any write, each with a clear refusal; data-guarding questions are refused unless `--yes`, as `push` does (`headless.HeadlessDialogs`).
 - `--dry-run` with the write behind a port, one code path.
-- The Pro's write is built (a file copy over the existing USB storage and file ports). The 2020's DFU write and the Pro's ROM download are not built: they need a new dependency, the owner's call (section 5).
+- The Pro's write is built (a file copy over the existing USB storage and file ports). The 2020's DFU write and the Pro's ROM download are not built: they need a new dependency, which the owner declined on 2026-12-09 (section 5).
 - After a flash the command checks the version against the window, behind a port.
 - Worker: `--to-card` for a card in a card reader, so the first real test can run on a spare card with no HID step (section 6).
 - Worker: a file with the wrong CRC in its name is refused and the right name printed, not renamed: the version in the name is the only place it is written, so a rename would have to guess it.
@@ -141,7 +141,7 @@ Made by the orchestrator while the owner was away (2026-12-09), or by the worker
 
 - **2020 USB DFU from `flash`:** either `pyusb` plus the `libusb` library in every build (and a DfuSe parser and the DfuSe download protocol: erase pages, set address, download blocks, manifest), or the `dfu-util` program found on the PATH or bundled. On Windows a WinUSB driver for 0483:df11 (Zadig), which needs admin once; on Linux a udev rule for non-root use. The pad must be put into DFU by hand (button at plug-in). The file checks and the dry run already exist; the write would replace the manual steps in `flash._manual_2020`.
 - **Pro ROM download (recovery only):** `esptool` (GPL-2.0, so bundling it in the app needs a licence decision) and `pyserial`; the pad put into download mode by hand; on Linux serial-port access. Not needed for a normal update, which the card path covers.
-- Both are new dependencies: the owner's call (`AGENTS.md` dependency rules, `tests/test_requirements.py`).
+- Both are new dependencies. Owner decision 2026-12-09: add none; both writes stay manual.
 
 ## 6. Device checklist (owner)
 
