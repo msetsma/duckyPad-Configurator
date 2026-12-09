@@ -694,7 +694,9 @@ flowchart TD
     A2 -->|"yes"| Z5
     A2 -->|"no"| A3{"has_long_names (B105): a name too long to load?"}
     A3 -->|"yes"| Z5
-    A3 -->|"no"| A4{"has_untrimmed_names (B120): a name that ends in a dot or a space?"}
+    A3 -->|"no"| A3b{"has_non_ascii_names (B180): a name not in printable ASCII?"}
+    A3b -->|"yes"| Z5
+    A3b -->|"no"| A4{"has_untrimmed_names (B120): a name that ends in a dot or a space?"}
     A4 -->|"yes"| Z5
     A4 -->|"no"| B{"confirm_dropped_keys (B69): keys the target has no slot for?"}
     B -->|"No"| Z0["cancel; nothing written"]

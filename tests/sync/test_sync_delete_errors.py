@@ -81,3 +81,52 @@ def test_delete_on_a_gone_drive_raises(tmp_path: Path) -> None:
         sync_exec.apply_ops_msc(ops)
     assert str(caught.value).startswith(f'Could not delete {gone_root / "key1.dsb"}')
     assert str(gone_root) in str(caught.value)
+
+
+def _apple_double(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make ``os.unlink`` act like macOS on a FAT card: a file and its ``._`` file go together (B181)."""
+    real_unlink = os.unlink
+
+    def _unlink(path: str | os.PathLike[str], *, dir_fd: int | None = None) -> None:
+        file = Path(path)
+        real_unlink(file, dir_fd=dir_fd)
+        partner = file.with_name(file.name[2:] if file.name.startswith('._') else f'._{file.name}')
+        if partner.exists():
+            real_unlink(partner)
+
+    monkeypatch.setattr(os, 'unlink', _unlink)
+
+
+def test_b181_a_file_the_os_already_removed_with_its_partner_is_deleted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B181 (fixed): macOS removes ``._key1.dsb`` with ``key1.dsb``; the delete of the profile still succeeds."""
+    device = tmp_path / 'device'
+    folder = device / 'profile_DPTEST'
+    folder.mkdir(parents=True)
+    for name in ('key1.dsb', '._key1.dsb', 'config.txt', '._config.txt'):
+        (folder / name).write_bytes(b'x')
+    _apple_double(monkeypatch)
+    sync_exec.apply_ops_msc([_op('rmdir', device, 'profile_DPTEST')])
+    assert list(device.iterdir()) == []
+
+
+def test_b181_a_folder_that_vanishes_mid_delete_still_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """B56 stays: when the whole folder is gone during the delete (a drive unplugged), the delete fails."""
+    device = tmp_path / 'device'
+    folder = device / 'profile_Old'
+    folder.mkdir(parents=True)
+    for name in ('a', 'b', 'c'):
+        (folder / name).write_bytes(b'x')
+    real_unlink = os.unlink
+
+    def _unplug(path: str | os.PathLike[str], *, dir_fd: int | None = None) -> None:
+        for file in folder.iterdir():
+            real_unlink(file)
+        folder.rmdir()
+        raise FileNotFoundError(2, 'No such file or directory', str(path))
+
+    monkeypatch.setattr(os, 'unlink', _unplug)
+    with pytest.raises(SyncDeleteError) as caught:
+        sync_exec.apply_ops_msc([_op('rmdir', device, 'profile_Old')])
+    assert str(caught.value).startswith(f'Could not delete {folder}')

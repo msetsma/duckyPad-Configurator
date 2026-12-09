@@ -27,6 +27,7 @@ A single-process Python 3 / Tkinter app that edits macro profiles for duckyPad 2
 | Run from source, deps, builds, versioning | `docs/build-and-release.md` |
 | Features in priority order, what can run in parallel, next free feature ID | `docs/roadmap.md` |
 | Open bugs, bugs owed a device test; next free bug ID | `docs/tech-debt.md` |
+| Every check owed a real pad or the owner's machine, as one ordered session | `docs/device-test-session.md` |
 | Test suites, port fakes, UI runners, goldens, regeneration rules | `tests/README.md` |
 | History of finished work: fixed bugs, the done step 7, L and 8 plans. Read only when a task needs that history | `docs/archive/` |
 | F4: the MCP server (tools, write rules, registering it with Claude Code) | `docs/mcp-server.md` |
