@@ -23,11 +23,10 @@ These bugs are fixed in code and covered by tests with fakes, but no one has run
 | ID | Fix | Device test owed |
 |---|---|---|
 | B174 | macOS and Linux eject: `posix_volume.flush` before the unmount | Save on a real Pro on Linux. macOS passed 2026-12-09 ([device-test-session.md](device-test-session.md) results) |
-| B181 | A delete on a Pro's drive takes a file the OS already removed as done (`sync_exec._unlink_listed`) | Save on a real Pro on macOS that removes a profile the Mac wrote: ends "Done!", the folder is gone |
 | B175 | A Pro Save looks its drive up again by label (`save_flow._ready_target`) | Save on a real Pro on Windows after another USB drive took the Pro's old letter: the Save goes to the Pro, the other drive is unchanged. A plain Pro Save on Linux still ends with "Done!". macOS passed 2026-12-09 |
 | B154 | A 2020 Save no longer reuses the USB path Connect found | Save on a real 2020 on Windows, macOS and Linux |
 | B158 | A 2020 Save or Connect waits while the duckyPad still starts | Real 2020; steps in its archived row |
-| B170 to B173 | Connect errors: unplug during Connect, undecodable `profile_info.txt`, unreadable `config.txt`, the 2020 "replace the file" text | Real device; fakes only so far |
+| B170, B172, B173 | Connect errors: unplug during Connect, unreadable `config.txt`, the 2020 "replace the file" text | Real device; fakes only so far. B171 (undecodable `profile_info.txt`) passed 2026-12-09 on the Pro on macOS |
 | F13 | `push` runs Connect and Save without a window (`dpconfig.entrypoints.cli`) | `push` to a real 2020: ends in "Done!" on the named profile. The Pro part passed 2026-12-08 on Windows ([device-test-session.md](device-test-session.md) results) |
 | F2 4.9 | The new app's Connect and Save with a device (the page, the core process and its dialog bridge over the same flows) | The steps in [f2-new-ui/device-checklist-4.9.md](f2-new-ui/device-checklist-4.9.md) on the owner's Pro and 2020, the first run on a spare or backed-up SD card |
 

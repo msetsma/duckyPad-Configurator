@@ -26,7 +26,16 @@ Run 2026-12-09 by an agent on the owner's Mac (macOS 26.7.2, Apple silicon) with
 |---|---|
 | B174, macOS | Push with `--profile DPTEST`: "Ejecting...", "Opening DPTEST on the duckyPad...", "Done!", exit 0, 15.3 s; the pad showed profile 7. `posix_volume.flush` returned True in 0.03 s; no eject warning. |
 | B175, macOS half | Plain push: the drive was found again by its label, "Done!", exit 0, 11.2 s. |
-| Restore push with `--yes` | **Failed:** "Could not delete .../profile_DPTEST" for the AppleDouble file `._key1.dsb` (bug B181, since fixed in code; its macOS device test is in [tech-debt.md](tech-debt.md) §2). The folder was gone and the card already equal to the backup; the pad was rebooted and put back on profile 1 by `dp_ctl`. |
+| Restore push with `--yes` | **Failed:** "Could not delete .../profile_DPTEST" for the AppleDouble file `._key1.dsb` (bug B181, since fixed). The folder was gone and the card already equal to the backup; the pad was rebooted and put back on profile 1 by `dp_ctl`. |
+
+Second Mac run 2026-12-09, on master with B180 and B181 fixed; card backed up first (326 files) and equal to the backup at the end.
+
+| Check | Result |
+|---|---|
+| B181, macOS | Push with `--profile DPTEST`, "Done!" (14.5 s); restore push with `--yes` deleted `profile_DPTEST` and ended "Done!", exit 0, 11.5 s. |
+| B180 on a device | Push of a folder with `DPTEST ü`: the refusal text, "Save cancelled", exit 1; nothing written to the card. |
+| B171, macOS | Junk bytes in `profile_info.txt`: "Cannot load profiles: profile_info.txt is damaged or in an unknown text encoding", exit 1, 1.1 s, nothing written; the original file put back byte for byte. |
+| MSC mount | An earlier try the same day left the pad on profile #0 (no profile loaded) and no volume after `reboot --msc`; the pad's screensaver was on. With `dp_ctl wake` first, every mount worked. `dp_ctl wake` itself answers status 4 while the pad is a USB drive or has no profile loaded. |
 
 Still to run: everything else on this page, the new app's steps included (`push` uses the same Connect and Save flows, but not the page or the core process).
 
@@ -160,7 +169,7 @@ Paste into the thread: the Result column of every ticked step, the exact text of
 | P5 (Windows) | tech-debt §2 "B19, B76" line |
 | P13 | tech-debt §2 "B175" line: its Windows half (the macOS and Linux half stays) |
 | D2 to D6 | tech-debt §2 "B158" line; the Windows part of the "B154" line |
-| P12, P16, D8 | tech-debt §2 "B170 to B173" line (B170 also by D7 for the 2020) |
+| P12, P16, D8 | tech-debt §2 "B170, B172, B173" line (B170 also by D7 for the 2020; B171 passed on macOS) |
 | C2 to C5, D9 | tech-debt §2 "F13" line; [hid-dev-loop.md](hid-dev-loop.md) §3.2 heading ("owes a run on a real pad") |
 | C3, C4 times | [hid-dev-loop.md](hid-dev-loop.md) §4 "Measure the `push` round trip on the Pro first"; the F14 row of [roadmap.md](roadmap.md) |
 | P5, P7, P14, D3 | [hid-dev-loop.md](hid-dev-loop.md) §3.1 "Still owed" bullet |
