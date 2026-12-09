@@ -66,6 +66,6 @@ A logging failure never stops an operation. B177: a write the OS refuses (a dead
 
 ## 8. Not done
 
-- No "Open log folder" action: `OpenAppFolder.folder` is `Literal['backups', 'stdlib']`, so a `logs` value changes the protocol. It needs a `PROTOCOL` bump and a regenerated `core-protocol.ts`.
+- No "Open log folder" action yet (the owner wants it as its own change, decision 2026-12-09): `OpenAppFolder.folder` is `Literal['backups', 'stdlib']`, so a `logs` value changes the protocol. It needs a `PROTOCOL` bump and a regenerated `core-protocol.ts`.
 - The Rust shell and the React page keep no log of their own.
 - The MCP server's operation field is always `-` (no tool name).
