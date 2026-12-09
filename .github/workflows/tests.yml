@@ -43,7 +43,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [macos-latest, ubuntu-latest]
+        workers: [auto]
+        include:
+          # Serial on Windows: on its 2-vCPU runner, 2 xdist workers took 1501 s for the suite, serial 548 s
+          # (the file-heavy Save sweeps contend for the disk).
+          - os: windows-latest
+            workers: '0'
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -54,4 +60,4 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
       - name: Run every test
-        run: uv run --locked python -m pytest -n auto
+        run: uv run --locked python -m pytest -n ${{ matrix.workers }}
