@@ -20,6 +20,14 @@ Run 2026-12-08 by an agent on the owner's Windows 11 PC with the Pro (fw 3.3.5, 
 | P7, non-ASCII name | **Failed:** the Pro does not load a profile named `DPTEST ü` (new bug B180, [tech-debt.md](tech-debt.md)). The rename itself worked. |
 | C6 | Restore push with `--yes`: the card equals the backup, apart from CRLF line ends written as LF (by design); the pad is back on profile 1. |
 
+Run 2026-12-09 by an agent on the owner's Mac (macOS 26.7.2, Apple silicon) with the same Pro, through `push`; the card was backed up first and matched the backup (231 files, md5) at the end.
+
+| Check | Result |
+|---|---|
+| B174, macOS | Push with `--profile DPTEST`: "Ejecting...", "Opening DPTEST on the duckyPad...", "Done!", exit 0, 15.3 s; the pad showed profile 7. `posix_volume.flush` returned True in 0.03 s; no eject warning. |
+| B175, macOS half | Plain push: the drive was found again by its label, "Done!", exit 0, 11.2 s. |
+| Restore push with `--yes` | **Failed:** "Could not delete .../profile_DPTEST" for the AppleDouble file `._key1.dsb` (new bug B181, [tech-debt.md](tech-debt.md)). The folder was gone and the card already equal to the backup; the pad was rebooted and put back on profile 1 by `dp_ctl`. |
+
 Still to run: everything else on this page, the new app's steps included (`push` uses the same Connect and Save flows, but not the page or the core process).
 
 ## Before the session: answer these
@@ -132,8 +140,8 @@ These stay open after the session. They need a Mac or a Linux desktop (the Linux
 
 | Check | Needs | Source |
 |---|---|---|
-| B174: Pro Save ends "Done!" after the flush and unmount | macOS, and Linux | tech-debt §2 |
-| B175: a plain Pro Save ends "Done!" | macOS, and Linux | tech-debt §2 |
+| B174: Pro Save ends "Done!" after the flush and unmount | Linux (macOS passed 2026-12-09) | tech-debt §2 |
+| B175: a plain Pro Save ends "Done!" | Linux (macOS passed 2026-12-09) | tech-debt §2 |
 | B154: 2020 Save after a replug | macOS, and Linux; a 2020 in the firmware window | tech-debt §2 |
 | 4.7: More menu (import, export, backups folder, Fetch Latest, links) | macOS, and Linux; the root notice in a real Linux root session | 04-new-ui-slices 4.7 |
 | 4.10: window state and zoom | macOS, and Linux | 04-new-ui-slices 4.10 |

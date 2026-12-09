@@ -93,7 +93,7 @@ def _delete_content(path: Path, errors: list[OSError]) -> None:
     for folder, dirs, files in islice(os.walk(path, onerror=errors.append), 1):
         for name in dirs:
             _delete_content(Path(folder) / name, errors)
-        for name in files:
+        for name in files:  # B181
             _try_delete(Path(folder) / name, Path.unlink, errors)
         for name in dirs:
             _try_delete(Path(folder) / name, _remove_dir_or_link, errors)
