@@ -25,7 +25,7 @@ The `slow` marker is on the exhaustive stop-at-every-file-op sweeps (`sync/test_
 
 `pyproject.toml` holds the pytest config: `testpaths = tests`, `pythonpath = src, tests` (so tests import app modules by their plain names), and `--strict-markers`. `tests/conftest.py` points `HOME`, `APPDATA`, `XDG_DATA_HOME` and the other home variables at a throwaway folder before any app module is imported, so no test reads or writes your real backups, `hid_dump` or stdlib cache. No test needs a device by default: the `hardware` test is skipped unless `DUCKYPAD_HW_TESTS=1`.
 
-CI has two tiers ([build-and-release.md](../docs/build-and-release.md) §9). A pull request or a push to `master` runs `.github/workflows/tests.yml`'s `quick` job: Linux only, `-n auto -m "not slow"`; `windows.yml` runs the same on Windows when a pull request changes OS-dependent code (the adapters, the shared wiring, the dependencies). A manual run, or `release.yml` on a `v*` tag, runs its `full` job: every test on Windows, macOS and Linux with Python 3.13 only.
+CI has two tiers ([build-and-release.md](../docs/build-and-release.md) §9). A pull request or a push to `master` runs `.github/workflows/tests.yml`'s `quick` job: Linux only, `-n auto -m "not slow"`. A manual run, or `release.yml` on a `v*` tag, runs its `full` job: every test on Windows, macOS and Linux with Python 3.13 only.
 
 ### Hosted macOS runner availability
 

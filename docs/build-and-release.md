@@ -8,7 +8,7 @@ Paths are relative to the repo root. Current-code references name the module and
 |---|---|
 | `README.md` | The fork's README (about 120 lines): what the app does, screenshots, the refactor's goals and roadmap, run from source, tests, a docs index, upstream links and the licence. |
 | `LICENSE` | Licence file. |
-| `.gitignore` | `src/sample_*`, `src/test.txt`, `src/out.dsb`, `.venv/`, `__pycache__/`, `.pytest_cache/`, `src/pgmlst*`, `build/`, `dist/`, `tests/ui/_actual/`, and the build scripts' outputs `src/*.zip`, `src/*.spec` and `src/duckypad_config_*/` (the macOS build leaves its folder there). Does **not** ignore zips outside `src/`, or `pgmlst*` files outside `src/`. |
+| `.gitignore` | `src/sample_*`, `src/test.txt`, `src/out.dsb`, `.venv/`, `__pycache__/`, `.pytest_cache/`, `src/pgmlst*`, `build/`, `dist/`, and the build scripts' outputs `src/*.zip`, `src/*.spec` and `src/duckypad_config_*/` (the macOS build leaves its folder there). Does **not** ignore zips outside `src/`, or `pgmlst*` files outside `src/`. |
 | `push.sh` | Deletes generated files (`*.dsb`, `*.b#*`, `*.s#*`, `*.l#*`, `*.csv#*`, `.DS_Store`, `*.eggs*`, `__pycache__`, ESP-IDF `.component_hash`), then `git add --all`, commits with the given message, pushes the current branch to `origin`, and stops there. It does not run `git reset --hard HEAD; git clean -f -d`; that is `reset.sh`. |
 | `reset.sh` | `git reset --hard HEAD; git clean -f -d`. **Destroys uncommitted work and untracked files.** |
 | `src/` | All app code; also the working directory for every script. Untracked debug outputs `src/pgmlst0_preprocessed.txt`, `src/pgmlst1_unoptimized.py`, `src/pgmlst2_optimized.py` (from the compiler CLI) are gitignored (`src/pgmlst*`). |
@@ -170,7 +170,6 @@ Pull requests get cheap checks, most tests run locally, and the full tests run a
 | Tier | When | Where | What |
 |---|---|---|---|
 | quick | A pull request, or a push to `master` | Linux | `tests.yml` job `quick`: `pytest -n auto -m "not slow"`. `app.yml` job `quick`, only when `app/` changed: `pnpm typecheck`, Vitest, `cargo fmt --check` |
-| quick, Windows | A pull request that changes OS-dependent code: `src/dpconfig/adapters/`, `src/dpconfig/entrypoints/common/`, `core_process/operations.py`, `connect_prompts.py`, the Windows build scripts, `pyproject.toml`, `uv.lock`, `tests/device/`, `tests/sync/` (list in the workflow) | Windows | `windows.yml` job `quick`: `pytest -n auto -m "not slow"`. For other OS-dependent changes, start `tests.yml` by hand before merging |
 | full | A manual run, or `release.yml` on a `v*` tag | Windows, macOS, Linux | `tests.yml` job `full`: every test, `pytest -n auto` on macOS and Linux and serial on Windows (on its 2-vCPU runner two workers took 1501 s, serial 548 s). `app.yml` job `app` (called by `release.yml` as `app-checks` for a new-app tag): the quick checks, Playwright against the fake backend (Linux), the shell's release build and `cargo test --lib`. A manual run of `app.yml` also builds the Windows test installer and calls `app-package.yml` |
 
 The `slow` marker is on the exhaustive stop-at-every-file-op sweeps (`tests/sync/test_msc_abort.py`, `tests/device/test_save_abort.py`, `tests/device/test_mirror_follows.py`), about half the suite's CPU time.
