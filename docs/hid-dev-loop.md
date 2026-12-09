@@ -16,7 +16,7 @@ Read from the Pro firmware source (dekuNukem/duckyPad-Pro `firmware/dpp_fw/main/
 - **Opcode 23 matches names with `strcmp`** against the loaded profiles (`parse_hid_goto_profile`), so the name is exact and case-sensitive, and a name with no loaded profile gets `INVALID_ARG` (5).
 - **Opcode 1 on the Pro takes the index into `all_profile_info`**, checked against `MAX_PROFILES`. On the owner's Pro, `goto 1` showed profile 1 in the info reply. Not checked: how this index relates to the numbers in `profile_info.txt` when the numbers have gaps.
 - **Switching profile writes the SD card.** `goto_profile` calls `save_settings`, which stores the profile as `last_profile`, so the pad comes back on it after a reboot.
-- **The Pro installs firmware from its SD card at boot** (`fw_update_check()` in `main.c`). A forked firmware file copied to the card (in MSC mode) installs on the next reboot, and the stock file puts it back.
+- **The Pro installs firmware from its SD card at boot** (`fw_update_check()`, called from `main.c`). A forked firmware file copied to the card (in MSC mode) installs on the next reboot after a key press on the pad, and the stock file puts it back. The file must be named `DPP_FW_<version>_<crc32>.bin` with its own CRC32. F17's `flash` command does this: [firmware-update.md](firmware-update.md).
 
 The [Profile Autoswitcher](https://github.com/duckyPad/duckyPad-Profile-Autoswitcher) repo documents the same runtime opcodes in its `HID_details.md` and uses only 23 and 26. It has no reload command either.
 
@@ -38,6 +38,7 @@ uv run python tools/hw/dp_ctl.py [--model pro|2020] reboot [--msc]
 
 - Free to run: `info`, `goto`, `next`, `prev`, `sleep`, `wake`, `led`. They change only what the pad shows. `goto`, `next` and `prev` also store the profile as `last_profile` on the card (§1), which is harmless. Put the pad back on the profile it was on when you finish.
 - Run only when the task needs it: `reboot`. `reboot --msc` mounts the SD card as a drive, and the pad stays in MSC mode until you press its +/- buttons or send another reboot. Never write to that drive unless the task is a Save.
+- `flash` ([firmware-update.md](firmware-update.md)) writes the pad's firmware: never run it against the owner's pad unless the task is to flash it. `flash --dry-run` (no reboot, no write) and `flash --to-card` on a spare card are free to run.
 - `push` (§3.2) writes the pad: run it only when the task is to deploy, never on the owner's pad without being asked, and never with `--yes` unless the task says the device may lose profiles. Try it with `--to-folder` on a copy first.
 - Use `--model` when both pads are plugged in. The owner's desk usually has a Pro (fw 3.3.5) and a 2020 (fw 0.19.8, outside the app's firmware window).
 
