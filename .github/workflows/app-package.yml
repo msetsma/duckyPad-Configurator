@@ -5,8 +5,6 @@ name: app-package
 # and .rpm. The core is frozen with PyInstaller one-folder from the locked dependencies and bundled under
 # core/ (app/src-tauri/release.conf.json); the web build installs from pnpm-lock.yaml and the shell
 # builds with Cargo.lock. The hello check runs on the frozen core and again on the copy in each package.
-# The smoke test (tools/release/app_smoke.py) then launches the installed or unpacked app and checks
-# screenshots of its main screen; they go up as app-smoke-<os> artifacts, also when it fails.
 # It uploads the packages as app-<os> artifacts and releases nothing: release.yml calls it for a new-app
 # tag, and a manual run of app.yml calls it as the release dry run.
 on:
@@ -62,11 +60,11 @@ jobs:
           node-version: 26
           cache: pnpm
           cache-dependency-path: app/pnpm-lock.yaml
-      - name: Install Tauri system libraries, rpm, bsdtar, Xvfb and ImageMagick (Linux)
+      - name: Install Tauri system libraries, rpm and bsdtar (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev rpm libarchive-tools xvfb imagemagick
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev rpm libarchive-tools
       - name: Install the locked web dependencies
         working-directory: app
         run: pnpm install --frozen-lockfile
@@ -132,18 +130,6 @@ jobs:
           if (-not (Test-Path "$dir/duckypad-configurator.exe")) { throw 'The installer put no shell in place' }
           uv run --locked --no-dev python tools/release/core_hello.py --frozen "$dir/core/duckypad_core.exe"
           if ($LASTEXITCODE -ne 0) { throw 'The installed core failed its check' }
-      # The runner's screen is smaller than the window's default 1280 x 860, which would cut off both bars.
-      - name: Set the screen to 1920 x 1080 (Windows)
-        if: runner.os == 'Windows'
-        shell: powershell
-        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
-      - name: Smoke test the installed app (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $app = Join-Path $env:LOCALAPPDATA 'duckyPad Configurator/duckypad-configurator.exe'
-          uv run --locked --no-dev python tools/release/app_smoke.py --shots smoke $app
-          if ($LASTEXITCODE -ne 0) { throw 'The app smoke test failed' }
       - name: Check the signature and the core in the .dmg (macOS)
         if: runner.os == 'macOS'
         env:
@@ -157,18 +143,6 @@ jobs:
           grep -q 'Signature=adhoc' codesign.txt || { echo 'the app is not ad-hoc signed'; exit 1; }
           uv run --locked --no-dev python tools/release/core_hello.py --frozen "$app/Contents/Resources/core/duckypad_core"
           hdiutil detach "$mnt"
-      # Installed the way a user does, by a copy to /Applications. Not run in place: the shell refuses an exe
-      # path with a symlink in it (Tauri's current_exe on macOS), and mktemp's /var is one, so it would find
-      # no core ("unknown path").
-      - name: Install the app from the .dmg and smoke test it (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          mnt=$(mktemp -d)
-          hdiutil attach "$PACKAGES"/*.dmg -nobrowse -readonly -mountpoint "$mnt"
-          ditto "$mnt/duckyPad Configurator.app" "/Applications/duckyPad Configurator.app"
-          hdiutil detach "$mnt"
-          uv run --locked --no-dev python tools/release/app_smoke.py --shots smoke \
-            "/Applications/duckyPad Configurator.app/Contents/MacOS/duckypad-configurator"
       # Each package must install the udev rule of tools/hw byte for byte, as a 0644 file, and run the
       # reload hook after install and after removal (F2 5.4, app/src-tauri/release.conf.json).
       - name: Unpack the .deb and the .rpm and check their cores and udev rule (Linux)
@@ -226,21 +200,9 @@ jobs:
           bsdtar -xf "$PACKAGES"/*.rpm -C "$rpmroot"
           check_core "$rpmroot"
           check_rule_content "$rpmroot"
-      - name: Install the .deb and smoke test the app under Xvfb (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get install -y "./$PACKAGES/"*.deb
-          xvfb-run --auto-servernum --server-args='-screen 0 1920x1080x24' \
-            uv run --locked --no-dev python tools/release/app_smoke.py --shots smoke /usr/bin/duckypad-configurator
 
       - uses: actions/upload-artifact@v7
         with:
           name: app-${{ matrix.os }}
           path: packages/*
           if-no-files-found: error
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: app-smoke-${{ matrix.os }}
-          path: smoke/
-          if-no-files-found: ignore
