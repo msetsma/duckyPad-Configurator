@@ -9,15 +9,9 @@ the real user's backups.
 import os
 import sys
 import tempfile
-from collections.abc import Iterator
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import pytest
-
-
-if TYPE_CHECKING:
-    import tkinter
 
 
 _SANDBOX = Path(tempfile.mkdtemp(prefix='duckypad_test_home_'))
@@ -45,32 +39,3 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 def sandbox_home() -> Path:
     """The fake home/app-data folder all app modules see."""
     return _SANDBOX
-
-
-@pytest.fixture(scope='session')
-def _tk_session_root() -> Iterator['tkinter.Tk']:
-    """One withdrawn Tk root per test session.
-
-    Tk is imported here, not at the top, so tests without ``tk_root`` never load
-    it. One root, not one per test: CPython 3.13 on Windows can fail to create a
-    second Tk interpreter in the same process (``couldn't read file .../tk.tcl``).
-    """
-    import tkinter
-
-    root = tkinter.Tk()
-    root.withdraw()
-    yield root
-    root.destroy()
-
-
-@pytest.fixture
-def tk_root(_tk_session_root: 'tkinter.Tk') -> Iterator['tkinter.Tk']:
-    """The session's withdrawn Tk root for ``gui`` tests that build widgets in the test process (step 7.8).
-
-    Every widget and pending ``after`` callback a test leaves behind is removed afterwards.
-    """
-    yield _tk_session_root
-    for child in _tk_session_root.winfo_children():
-        child.destroy()
-    for after_id in _tk_session_root.tk.splitlist(_tk_session_root.tk.call('after', 'info')):
-        _tk_session_root.after_cancel(after_id)
