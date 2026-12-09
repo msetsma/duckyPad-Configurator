@@ -15,7 +15,7 @@ from cli.push_fakes import pad_info
 from dpconfig.adapters.firmware_fetch import FirmwareRelease
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.domain_errors import NetworkError
-from dpconfig.entrypoints.cli.flash import FlashAdapters
+from dpconfig.entrypoints.cli.flash import PART_SUFFIX, FlashAdapters, PadBack, PadSilent, PadStayed, PadWait
 from dpconfig.service_layer.ui_ports import DeviceInfo
 
 
@@ -53,7 +53,9 @@ class FakeFlashPad:
     """The pads a scan finds, the card folder, what the listing offers and what comes back after the reboot.
 
     ``mounted`` says whether the Pro's drive is mounted before any reboot (what a dry run can read);
-    ``comes_back`` whether the pad answers after the update, with ``back_version`` (default: the release's).
+    ``comes_back`` whether the pad answers after the update, with ``back_version`` (default: the release's);
+    ``never_restarts`` a pad that never drops off USB after the restart command. A ``copy_error`` is
+    raised after half the file is in ``<name>.part``, as a card that fills up or goes away would leave it.
     """
 
     tmp_path: Path
@@ -62,8 +64,11 @@ class FakeFlashPad:
     mounted: bool = False
     lock_held_elsewhere: bool = False
     comes_back: bool = True
+    never_restarts: bool = False
     back_version: str | None = None
+    copy_error: BaseException | None = None
     eject_error: BaseException | None = None
+    reboot_error: BaseException | None = None
     download_error: BaseException | None = None
     calls: list[str] = field(default_factory=list)
 
@@ -111,6 +116,9 @@ class FakeFlashPad:
 
     def copy(self, data: bytes, card: str, name: str) -> None:
         self.calls.append(f'copy:{name}')
+        if self.copy_error is not None:
+            (Path(card) / (name + PART_SUFFIX)).write_bytes(data[: len(data) // 2])
+            raise self.copy_error
         (Path(card) / name).write_bytes(data)
 
     def eject(self, card: str) -> None:
@@ -121,13 +129,17 @@ class FakeFlashPad:
 
     def reboot(self, info: DeviceInfo) -> None:
         self.calls.append(f'reboot:{info["serial"]}')
+        if self.reboot_error is not None:
+            raise self.reboot_error
 
-    def wait_for_pad(self, serial: str, timeout_s: float) -> DeviceInfo | None:
+    def wait_for_pad(self, serial: str, timeout_s: float) -> PadWait:
         del timeout_s
         self.calls.append(f'wait:{serial}')
+        if self.never_restarts:
+            return PadStayed()
         if not self.comes_back:
-            return None
-        return {**pad_info(serial=serial), 'fw_version': self.back_version or self.release[0].version}
+            return PadSilent()
+        return PadBack({**pad_info(serial=serial), 'fw_version': self.back_version or self.release[0].version})
 
     def adapters(self) -> FlashAdapters:
         return FlashAdapters(

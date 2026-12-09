@@ -5,7 +5,7 @@ import zlib
 
 import pytest
 
-from cli.firmware_files import dfuse_file, pro_image, pro_name
+from cli.firmware_files import dfuse_element, dfuse_file, dfuse_target, dfuse_wrap, pro_image, pro_name
 from dpconfig.domain import fw_image
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.fw_image import FirmwareImageError, check_image
@@ -89,6 +89,32 @@ def test_a_2020_dfuse_file_passes() -> None:
 def test_a_2020_file_that_is_not_a_matching_dfuse_file_is_refused(data: bytes, reason: str) -> None:
     with pytest.raises(FirmwareImageError, match=reason):
         check_image(DP_MODEL_OG_DUCKYPAD, 'duckypad_v3.0.4.dfu', data)
+
+
+@pytest.mark.parametrize(
+    ('data', 'reason'),
+    [
+        # the element claims 10 bytes more than it holds: its end runs into the suffix
+        (dfuse_wrap(dfuse_target([dfuse_element(64, claimed_size=74)]), 1), 'runs past the end of the image'),
+        # the prefix counts one target, the image holds a second one after it
+        (dfuse_wrap(dfuse_target([dfuse_element()]) * 2, 1), 'targets end at byte'),
+        # bytes after the last target that no target holds
+        (dfuse_wrap(dfuse_target([dfuse_element()]) + bytes(300), 1), 'targets end at byte'),
+        (dfuse_wrap(dfuse_target([dfuse_element()]), 0), 'no DfuSe target'),
+        (dfuse_wrap(dfuse_target([]), 1), 'no DfuSe element'),
+    ],
+)
+def test_a_2020_file_whose_targets_do_not_fill_the_image_exactly_is_refused(data: bytes, reason: str) -> None:
+    with pytest.raises(FirmwareImageError, match=reason):
+        check_image(DP_MODEL_OG_DUCKYPAD, 'duckypad_v3.0.4.dfu', data)
+
+
+def test_a_2020_file_with_two_targets_of_elements_passes() -> None:
+    targets = dfuse_target([dfuse_element(64), dfuse_element(32, address=0x0800_1000)]) + dfuse_target(
+        [dfuse_element(16, address=0x0800_2000)], alt=1
+    )
+    image = check_image(DP_MODEL_OG_DUCKYPAD, 'duckypad_v3.0.4.dfu', dfuse_wrap(targets, 2))
+    assert image.detail.count('bytes at') == 3
 
 
 def test_a_2020_dfuse_file_whose_image_size_is_wrong_is_refused() -> None:

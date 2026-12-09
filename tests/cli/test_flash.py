@@ -13,7 +13,7 @@ from cli.firmware_files import dfuse_file, pro_image, pro_name
 from cli.flash_fakes import FakeFlashPad, network_down, official
 from cli.push_fakes import pad_info
 from dpconfig.domain.device_model import DP_MODEL_OG_DUCKYPAD
-from dpconfig.domain.domain_errors import EjectUnconfirmedError
+from dpconfig.domain.domain_errors import EjectUnconfirmedError, HidRequestError
 from dpconfig.entrypoints.cli.flash import FLASH_WAIT_S, FlashError, FlashRequest, flash
 from dpconfig.service_layer.ui_ports import DeviceInfo
 
@@ -38,7 +38,7 @@ def test_latest_copies_the_official_file_as_is_ejects_reboots_and_checks_the_new
     assert pad.writes() == ['open_card:AB12', f'copy:{release.name}', 'eject', 'reboot:AB12', 'wait:AB12']
     assert pad.calls[:2] == ['lock', 'scan']
     assert pad.calls[-1] == 'unlock'
-    assert '3.3.6' in outcome.status
+    assert outcome.status == 'done: the duckyPad runs 3.3.6'
 
 
 def test_latest_downloads_only_when_asked(tmp_path: Path) -> None:
@@ -218,6 +218,52 @@ def test_an_eject_that_is_not_confirmed_stops_without_a_reboot(tmp_path: Path) -
     assert pad.writes()[-1] == 'eject'
 
 
+# --- an error during the write ----------------------------------------------------------------
+
+
+def test_a_copy_that_fails_stops_and_names_the_part_file_it_may_leave(tmp_path: Path) -> None:
+    pad = FakeFlashPad(tmp_path, copy_error=OSError(28, 'No space left on device'))
+    release, _data = pad.release
+
+    outcome = flash(FlashRequest(latest=True), pad.adapters())
+
+    assert not outcome.ok
+    assert 'No space left on device' in outcome.status
+    assert f'{release.name}.part' in outcome.status
+    assert 'docs/firmware-update.md section 4' in outcome.status
+    assert pad.writes() == ['open_card:AB12', f'copy:{release.name}']
+    assert pad.calls[-1] == 'unlock'
+
+
+def test_a_card_that_cannot_be_read_stops_before_the_copy(tmp_path: Path) -> None:
+    pad = FakeFlashPad(tmp_path)
+
+    def unreadable(card: str) -> list[str]:
+        raise OSError(5, 'Input/output error', card)
+
+    outcome = flash(FlashRequest(latest=True), replace(pad.adapters(), card_names=unreadable))
+
+    assert not outcome.ok
+    assert 'Input/output error' in outcome.status
+    assert 'nothing was written' in outcome.status
+    assert pad.writes() == ['open_card:AB12']
+    assert pad.calls[-1] == 'unlock'
+
+
+def test_a_restart_that_fails_leaves_the_file_on_the_card_and_says_so(tmp_path: Path) -> None:
+    pad = FakeFlashPad(tmp_path, reboot_error=HidRequestError('the duckyPad did not answer'))
+    release, data = pad.release
+
+    outcome = flash(FlashRequest(latest=True), pad.adapters())
+
+    assert not outcome.ok
+    assert 'did not answer' in outcome.status
+    assert f'{release.name} is on its card' in outcome.status
+    assert pad.card_tree() == {release.name: data}
+    assert pad.writes()[-1] == 'reboot:AB12'
+    assert pad.calls[-1] == 'unlock'
+
+
 # --- after the reboot -------------------------------------------------------------------------
 
 
@@ -229,6 +275,30 @@ def test_a_pad_that_does_not_come_back_stops_with_the_recovery_steps(tmp_path: P
     assert not outcome.ok
     assert f'{int(FLASH_WAIT_S)} s' in outcome.status
     assert 'docs/firmware-update.md' in outcome.status
+
+
+@pytest.mark.parametrize('version', ['3.3.5', '3.3.6'], ids=['same_version', 'newer_version'])
+def test_a_pad_that_never_drops_off_usb_did_not_restart_and_keeps_the_file(tmp_path: Path, version: str) -> None:
+    # the old firmware still answering must not count as the pad coming back (the pad runs 3.3.5)
+    pad = FakeFlashPad(tmp_path, release=official(version=version), never_restarts=True)
+    release, data = pad.release
+
+    outcome = flash(FlashRequest(latest=True, yes=True), pad.adapters())
+
+    assert not outcome.ok
+    assert 'did not restart' in outcome.status
+    assert f'{release.name} is still on its card' in outcome.status
+    assert 'docs/firmware-update.md section 4' in outcome.status
+    assert pad.card_tree() == {release.name: data}
+
+
+def test_a_same_version_flash_that_restarted_says_the_version_cannot_prove_the_install(tmp_path: Path) -> None:
+    pad = FakeFlashPad(tmp_path, release=official(version='3.3.5'))  # the pad runs 3.3.5
+
+    outcome = flash(FlashRequest(latest=True, yes=True), pad.adapters())
+
+    assert outcome.ok, outcome
+    assert 'a same version cannot prove the install' in outcome.status
 
 
 def test_a_pad_back_on_the_old_version_did_not_install_it(tmp_path: Path) -> None:

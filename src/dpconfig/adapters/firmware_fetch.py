@@ -13,7 +13,7 @@ from pathlib import Path
 from types import MappingProxyType
 
 from dpconfig.adapters import check_update
-from dpconfig.adapters.http_fetch import HttpGet, urllib_get, urllib_get_bytes
+from dpconfig.adapters.http_fetch import FetchedBytes, HttpGet, urllib_get, urllib_get_bytes
 from dpconfig.domain import fw_image
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.domain_errors import DuckypadError
@@ -37,7 +37,7 @@ LISTING_TIMEOUT_S = 10
 DOWNLOAD_TIMEOUT_S = 60
 DOWNLOAD_HOST = 'https://raw.githubusercontent.com/'
 
-HttpGetBytes = Callable[[str, float], bytes]
+HttpGetBytes = Callable[[str, float, int], FetchedBytes]  # url, timeout in s, the most bytes to accept
 
 _LISTINGS: Mapping[int, str] = MappingProxyType(
     {DP_MODEL_DUCKYPAD_PRO: check_update.firmware_url_dpp, DP_MODEL_OG_DUCKYPAD: check_update.firmware_url_dp20}
@@ -95,8 +95,15 @@ def newest_release(model: int, fetch: HttpGet = urllib_get) -> FirmwareRelease:
 
 
 def download(release: FirmwareRelease, fetch_bytes: HttpGetBytes = urllib_get_bytes) -> bytes:
-    """The bytes of ``release``; a size other than the listed one is an error (a cut-off download)."""
-    data = fetch_bytes(release.url, DOWNLOAD_TIMEOUT_S)
+    """The bytes of ``release``, read up to its listed size plus one byte.
+
+    A size other than the listed one is an error (a cut-off or a longer download), and so is a
+    download that a redirect took off ``DOWNLOAD_HOST``.
+    """
+    fetched = fetch_bytes(release.url, DOWNLOAD_TIMEOUT_S, release.size)
+    if not fetched.url.startswith(DOWNLOAD_HOST):
+        raise FirmwareFetchError(f'{release.name}: the download was redirected off {DOWNLOAD_HOST} to {fetched.url}')
+    data = fetched.body
     if len(data) != release.size:
         raise FirmwareFetchError(f'{release.name}: got {len(data)} bytes, the listing says {release.size}')
     return data

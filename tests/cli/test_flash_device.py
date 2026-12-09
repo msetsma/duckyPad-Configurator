@@ -7,6 +7,7 @@ import pytest
 
 from cli.push_fakes import pad_info
 from dpconfig.entrypoints.cli import flash_device
+from dpconfig.entrypoints.cli.flash import PadBack, PadSilent, PadStayed
 from dpconfig.entrypoints.cli.flash_device import PadWriter
 from dpconfig.service_layer import drive_wait
 from dpconfig.service_layer.app_config import AppConfig
@@ -25,7 +26,10 @@ class _Clock:
 
 
 def _writer(
-    calls: list[str], scans: Iterator[Sequence[DeviceInfo] | None] | None = None, drive: str | None = None
+    calls: list[str],
+    scans: Iterator[Sequence[DeviceInfo] | None] | None = None,
+    drive: str | None = None,
+    fsync: Callable[[int], object] = lambda fd: None,
 ) -> tuple[PadWriter, _Clock]:
     clock = _Clock()
 
@@ -54,18 +58,26 @@ def _writer(
         scan=scan,
         sleep=clock.sleep,
         clock=clock.time,
+        fsync=fsync,
     )
     return writer, clock
 
 
 def test_copy_writes_a_part_file_then_renames_it_over_an_old_one(tmp_path: Path) -> None:
-    (tmp_path / 'DPP_FW_3.3.6_1.bin').write_bytes(b'half')
-    writer, _clock = _writer([])
+    name = 'DPP_FW_3.3.6_1.bin'
+    (tmp_path / name).write_bytes(b'half')
+    during: list[dict[str, bytes]] = []
 
-    writer.copy(b'whole file', str(tmp_path), 'DPP_FW_3.3.6_1.bin')
+    def fsync(fd: int) -> None:
+        # the moment the bytes are on the card: the firmware name must still hold the old file
+        del fd
+        during.append({path.name: path.read_bytes() for path in sorted(tmp_path.iterdir())})
 
-    assert sorted(path.name for path in tmp_path.iterdir()) == ['DPP_FW_3.3.6_1.bin']
-    assert (tmp_path / 'DPP_FW_3.3.6_1.bin').read_bytes() == b'whole file'
+    writer, _clock = _writer([], fsync=fsync)
+    writer.copy(b'whole file', str(tmp_path), name)
+
+    assert during == [{name: b'half', f'{name}.part': b'whole file'}]
+    assert {path.name: path.read_bytes() for path in tmp_path.iterdir()} == {name: b'whole file'}
 
 
 def test_open_card_is_saves_drive_wait(tmp_path: Path) -> None:
@@ -82,12 +94,12 @@ def test_open_card_reboots_into_usb_storage_when_not_mounted() -> None:
     assert 'reset:AB12:1' in calls
 
 
-def test_eject_and_reboot_are_saves_calls() -> None:
+def test_reboot_restarts_the_pad_out_of_usb_storage() -> None:
+    # a restart back into USB storage would never boot the firmware that installs the file
     calls: list[str] = []
     writer, _clock = _writer(calls)
-    writer.eject('E:\\')
     writer.reboot(pad_info())
-    assert calls == ['eject:E:\\', 'reset:AB12:0']
+    assert calls == ['reset:AB12:0']
 
 
 def test_wait_skips_the_old_firmware_still_answering_before_the_restart() -> None:
@@ -95,21 +107,22 @@ def test_wait_skips_the_old_firmware_still_answering_before_the_restart() -> Non
     scans = iter([[old], [old], None, [], [new]])
     writer, clock = _writer([], scans)
 
-    assert writer.wait_for_pad('AB12', 300) == new
+    assert writer.wait_for_pad('AB12', 300) == PadBack(new)
     assert clock.now == 3 * flash_device.POLL_S
 
 
 def test_wait_gives_up_after_the_timeout() -> None:
     scans = iter([[]] * 1000)
     writer, clock = _writer([], scans)
-    assert writer.wait_for_pad('AB12', 10) is None
+    assert writer.wait_for_pad('AB12', 10) == PadSilent()
     assert clock.now == pytest.approx(10)
 
 
-def test_wait_goes_on_when_the_pad_never_drops_off() -> None:
+def test_wait_reports_a_pad_that_never_drops_off_as_not_restarted() -> None:
+    # the pad still answering is the old firmware: it must never count as back
     scans = iter([[pad_info(fw='3.3.5')]] * 1000)
     writer, clock = _writer([], scans)
-    assert writer.wait_for_pad('AB12', 300) == pad_info(fw='3.3.5')
+    assert writer.wait_for_pad('AB12', 300) == PadStayed()
     assert clock.now == pytest.approx(flash_device.GONE_TIMEOUT_S)
 
 

@@ -6,7 +6,8 @@ logger two handlers with one format, ``<ISO local time with ms and offset> <leve
 
 - a file in ``LOG_DIR`` (``<app data>/logs/<entry>.log``), rotated at ``LOG_MAX_BYTES``
   with ``LOG_BACKUPS`` old files kept, written as UTF-8 (a character UTF-8 cannot take,
-  such as a lone surrogate of a path, as a backslash escape);
+  such as a lone surrogate of a path, as a backslash escape). A rollover the OS refuses
+  (Windows, while another process has the file open) keeps appending to the file;
 - stderr, when the process has one. The core's stderr is the shell's ``core.log``; the
   MCP server and the core keep stdout for their protocol, so no record goes there.
 
@@ -126,6 +127,23 @@ class _EscapingStream:
         self._stream.flush()
 
 
+class _SharedRotatingFileHandler(RotatingFileHandler):
+    """A ``RotatingFileHandler`` whose rollover, when a rename fails, keeps appending to the current file.
+
+    Windows refuses to rename a file another process has open (``PermissionError``, WinError 32), as
+    when two MCP servers or two pushes log at once. The stdlib handler then drops the record; this one
+    writes it to the file it has, which grows past ``LOG_MAX_BYTES`` until the next rollover succeeds.
+    """
+
+    @override
+    def doRollover(self) -> None:
+        try:
+            super().doRollover()
+        except OSError:
+            # The stream is closed by now; ``emit`` reopens the same file for append (``delay``).
+            return
+
+
 def log_level(env: Mapping[str, str]) -> int:
     """The app loggers' level: the one ``DUCKYPAD_LOG_LEVEL`` names (any case), else INFO."""
     name = env.get(ENV_LOG_LEVEL, '').strip().upper()
@@ -139,7 +157,7 @@ def _file_handler(path: Path) -> logging.Handler | None:
     except OSError as e:
         logger.warning('no log file: cannot make %s: %s', path.parent, e)
         return None
-    return RotatingFileHandler(
+    return _SharedRotatingFileHandler(
         path, maxBytes=LOG_MAX_BYTES, backupCount=LOG_BACKUPS, encoding='utf-8', errors='backslashreplace', delay=True
     )
 

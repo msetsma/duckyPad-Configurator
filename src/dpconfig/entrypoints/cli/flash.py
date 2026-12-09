@@ -39,6 +39,7 @@ __all__ = [
     'DOC',
     'FLASH_WAIT_S',
     'MODELS',
+    'PART_SUFFIX',
     'CardWriter',
     'DryRunWriter',
     'FlashAdapters',
@@ -46,12 +47,19 @@ __all__ = [
     'FlashOutcome',
     'FlashRequest',
     'HeldLock',
+    'PadBack',
+    'PadSilent',
+    'PadStayed',
+    'PadWait',
     'flash',
 ]
 
 MODELS = {'pro': DP_MODEL_DUCKYPAD_PRO, '2020': DP_MODEL_OG_DUCKYPAD}
 FLASH_WAIT_S = 300.0  # the pad waits for a key press before it installs
 DOC = 'docs/firmware-update.md'
+RECOVERY = f'{DOC} section 4'
+PART_SUFFIX = '.part'  # ``CardWriter.copy`` writes ``<name>.part`` first, so the pad never sees half a file
+_WRITE_ERRORS = (DuckypadError, OSError)
 _PRO_FW_PREFIX, _PRO_FW_SUFFIX = 'DPP_FW_', '.bin'
 _PAD_DRIVE = "the duckyPad's drive"
 
@@ -83,6 +91,26 @@ class FlashOutcome:
     steps: tuple[str, ...]
 
 
+@dataclass(frozen=True)
+class PadBack:
+    """The pad dropped off USB after the restart and answers again: ``info`` is its info reply."""
+
+    info: DeviceInfo
+
+
+@dataclass(frozen=True)
+class PadSilent:
+    """The pad dropped off USB after the restart and did not answer again within the wait."""
+
+
+@dataclass(frozen=True)
+class PadStayed:
+    """The pad never dropped off USB after the restart command: it did not restart, so it installed nothing."""
+
+
+type PadWait = PadBack | PadSilent | PadStayed
+
+
 class CardWriter(Protocol):
     """The write port: every call that changes the pad or its card goes through here."""
 
@@ -91,7 +119,7 @@ class CardWriter(Protocol):
         ...
 
     def copy(self, data: bytes, card: str, name: str) -> None:
-        """Write ``data`` as ``name`` at the root of ``card``."""
+        """Write ``data`` as ``name`` at the root of ``card``, through ``name + PART_SUFFIX`` renamed at the end."""
         ...
 
     def eject(self, card: str) -> None:
@@ -102,8 +130,8 @@ class CardWriter(Protocol):
         """Restart the pad out of USB storage, so it finds the file."""
         ...
 
-    def wait_for_pad(self, serial: str, timeout_s: float) -> DeviceInfo | None:
-        """The pad's info once it answers again, or None after ``timeout_s``."""
+    def wait_for_pad(self, serial: str, timeout_s: float) -> PadWait:
+        """Whether the pad dropped off USB after the restart and answered again within ``timeout_s``."""
         ...
 
 
@@ -153,10 +181,10 @@ class DryRunWriter:
     def reboot(self, info: DeviceInfo) -> None:
         """Nothing."""
 
-    def wait_for_pad(self, serial: str, timeout_s: float) -> DeviceInfo | None:
-        """Nothing comes back from a pad that was not restarted."""
+    def wait_for_pad(self, serial: str, timeout_s: float) -> PadWait:
+        """Nothing: a dry run ends before it reads the wait."""
         del serial, timeout_s
-        return None
+        return PadSilent()
 
 
 @dataclass(frozen=True)
@@ -347,55 +375,106 @@ def _card_problem(run: _Run, card: str, image: FirmwareImage, on_pad: bool) -> s
     return None
 
 
-def _verify(run: _Run, image: FirmwareImage, back: DeviceInfo | None) -> FlashOutcome:
-    if back is None:
-        return run.end(
-            ok=False,
-            status=(
-                f'the duckyPad did not answer within {int(FLASH_WAIT_S)} s. If it shows "Firmware Found", press a key '
-                f'on it and run "dp_ctl info"; for "FW File CRC ERROR", "Failed" or a blank screen see {DOC} section 4'
-            ),
-        )
+_REPLUG = 'Unplug the duckyPad and plug it in, press any key at "Firmware Found", then run "dp_ctl info"'
+_STAYS_A_DRIVE = 'the duckyPad stays a USB drive until you long-press +/- or run dp_ctl reboot'
+
+
+def _check_back(run: _Run, image: FirmwareImage, back: DeviceInfo, before: str) -> FlashOutcome:
+    """The version the pad answers with after it restarted, against the file's and the window; ``before`` it ran."""
     version = str(back['fw_version'])
     if version != image.version:
         return run.end(
             ok=False,
-            status=f'the duckyPad runs {version}, not {image.version}: the update did not install ({DOC} section 4)',
+            status=f'the duckyPad runs {version}, not {image.version}: the update did not install ({RECOVERY})',
         )
     if fw_window.check(back['dp_model'], version) != FwStatus.OK:
         window = _window_text(back['dp_model'])
         return run.end(ok=False, status=f'the duckyPad runs {version}, outside the window {window} of this app')
+    if version == before:
+        return run.done(
+            f'done: the duckyPad runs {version}; it ran {before} before, a same version cannot prove the install'
+        )
     return run.done(f'done: the duckyPad runs {version}')
 
 
-def _flash_pro(run: _Run, target: _Target, source: _Source) -> FlashOutcome:
-    image, writer, info = source.image, run.writer, target.info
-    card = target.card if info is None else writer.open_card(info)
+def _verify(run: _Run, image: FirmwareImage, wait: PadWait, before: str) -> FlashOutcome:
+    if isinstance(wait, PadStayed):
+        return run.end(
+            ok=False,
+            status=(
+                'the duckyPad did not restart: it never dropped off USB after the restart command, so it installed '
+                f'nothing and {image.name} is still on its card. {_REPLUG} ({RECOVERY})'
+            ),
+        )
+    if isinstance(wait, PadSilent):
+        return run.end(
+            ok=False,
+            status=(
+                f'the duckyPad did not answer within {int(FLASH_WAIT_S)} s. If it shows "Firmware Found", press a key '
+                f'on it and run "dp_ctl info"; for "FW File CRC ERROR", "Failed" or a blank screen see {RECOVERY}'
+            ),
+        )
+    return _check_back(run, image, wait.info, before)
+
+
+def _open_card(run: _Run, target: _Target, image: FirmwareImage) -> tuple[str | None, str | None]:
+    """The card to write (None in a dry run that finds none mounted), and why the flash stops before the copy."""
+    info = target.info
+    card = target.card if info is None else run.writer.open_card(info)
     if card is None and not run.request.dry_run:
-        return run.end(ok=False, status=f'{_PAD_DRIVE} did not show up, so nothing was written')
+        return None, f'{_PAD_DRIVE} did not show up, so nothing was written'
     if card is None:
         run.step('card not checked: the duckyPad is not mounted as a drive, and a dry run does not reboot it')
-    else:
-        problem = _card_problem(run, card, image, on_pad=info is not None)
-        if problem is not None:
-            return run.end(ok=False, status=problem)
-    run.write_step(f'copy {image.name} ({image.size} bytes) to the root of {card or _PAD_DRIVE}')
-    writer.copy(source.data, card or _PAD_DRIVE, image.name)
-    if info is None:
-        run.step('eject the card, put it in the duckyPad Pro, power it, and press any key at "Firmware Found"')
-        return run.done(f'{image.name} is on the card')
-    run.write_step(f'eject {card or _PAD_DRIVE}')
+        return None, None
+    return card, _card_problem(run, card, image, on_pad=info is not None)
+
+
+def _restart(run: _Run, info: DeviceInfo, drive: str, image: FirmwareImage) -> FlashOutcome:
+    """Eject, restart the pad and wait for it with the new version; the file is on its card."""
+    writer = run.writer
+    run.write_step(f'eject {drive}')
     try:
-        writer.eject(card or _PAD_DRIVE)
+        writer.eject(drive)
     except EjectTimeoutError as e:
         return run.end(ok=False, status=f'the eject was not confirmed ({e}); the duckyPad was not restarted')
     run.write_step(f'restart duckyPad {info["serial"]} so it finds the file')
     writer.reboot(info)
     run.write_step(f'wait up to {int(FLASH_WAIT_S)} s: press any key on the duckyPad when it shows "Firmware Found"')
-    back = writer.wait_for_pad(info['serial'], FLASH_WAIT_S)
+    wait = writer.wait_for_pad(info['serial'], FLASH_WAIT_S)
     if run.request.dry_run:
         return run.done('')
-    return _verify(run, image, back)
+    return _verify(run, image, wait, before=str(info['fw_version']))
+
+
+def _flash_pro(run: _Run, target: _Target, source: _Source) -> FlashOutcome:
+    """The card checks, the copy and (on a pad) the restart; an OS or device error ends it with the way back."""
+    image, info = source.image, target.info
+    stays = f'; {_STAYS_A_DRIVE}' if info is not None else ''
+    try:
+        card, problem = _open_card(run, target, image)
+    except _WRITE_ERRORS as e:
+        return run.end(ok=False, status=f'{e}: nothing was written to the card{stays} ({RECOVERY})')
+    if problem is not None:
+        return run.end(ok=False, status=problem)
+    drive = card or _PAD_DRIVE
+    run.write_step(f'copy {image.name} ({image.size} bytes) to the root of {drive}')
+    try:
+        run.writer.copy(source.data, drive, image.name)
+    except _WRITE_ERRORS as e:
+        part = f'{image.name}{PART_SUFFIX}'
+        return run.end(
+            ok=False,
+            status=f'the copy to {drive} failed ({e}): delete {part} from the card if it is there{stays} ({RECOVERY})',
+        )
+    if info is None:
+        run.step('eject the card, put it in the duckyPad Pro, power it, and press any key at "Firmware Found"')
+        return run.done(f'{image.name} is on the card')
+    try:
+        return _restart(run, info, drive, image)
+    except _WRITE_ERRORS as e:
+        return run.end(
+            ok=False, status=f'{e}: {image.name} is on its card, but no update was seen. {_REPLUG} ({RECOVERY})'
+        )
 
 
 def _flash(run: _Run, target: _Target) -> FlashOutcome:

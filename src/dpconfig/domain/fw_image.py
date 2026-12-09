@@ -7,7 +7,8 @@ offset 32, at most one OTA partition (0x1F0000, ``partitions.csv``) long.
 
 A duckyPad 2020 (STM32F072C8) takes ``duckypad_v<version>.dfu`` through its ROM USB DFU bootloader:
 a DfuSe file (prefix ``DfuSe`` v1, the image size, then targets of elements) whose suffix names
-0483:df11 and carries the DFU CRC, with every element inside the 64 KB of flash at 0x08000000.
+0483:df11 and carries the DFU CRC, with every element inside the 64 KB of flash at 0x08000000. The
+targets, at least one, each with at least one element, fill the image up to the suffix exactly.
 
 The version is the one in the file name: neither image carries the firmware version in a fixed
 place. Sources and the commits read: docs/firmware-update.md.
@@ -117,32 +118,47 @@ def _check_pro(name: str, version: str, data: bytes) -> str:
     return f'ESP32-S3 app image, project {project}, build {build}'
 
 
-def _dfuse_element(name: str, data: bytes, offset: int) -> tuple[int, int, int]:
-    """The address, size and end offset of the element at ``offset``, checked against the 2020's flash."""
-    if offset + _DFUSE_ELEMENT.size > len(data):
+def _dfuse_element(name: str, data: bytes, offset: int, image_end: int) -> tuple[int, int, int]:
+    """The address, size and end offset of the element at ``offset``, inside the image and the 2020's flash."""
+    if offset + _DFUSE_ELEMENT.size > image_end:
         raise FirmwareImageError(f'{name} is too short for its DfuSe elements')
     address, size = _DFUSE_ELEMENT.unpack_from(data, offset)
+    end = offset + _DFUSE_ELEMENT.size + size
+    if end > image_end:
+        raise FirmwareImageError(
+            f'the DfuSe element at byte {offset} of {name} holds {size} bytes and runs past the end of the image '
+            f'(byte {image_end}): the file is damaged'
+        )
     if address < DP20_FLASH_BASE or address + size > DP20_FLASH_BASE + DP20_FLASH_SIZE:
         raise FirmwareImageError(
             f"{name} writes {size} bytes at {address:#010x}, outside the 2020's {DP20_FLASH_SIZE // 1024} KB "
             f'of flash at {DP20_FLASH_BASE:#010x}'
         )
-    return address, size, offset + _DFUSE_ELEMENT.size + size
+    return address, size, end
 
 
-def _dfuse_targets(name: str, data: bytes, count: int) -> list[str]:
+def _dfuse_targets(name: str, data: bytes, count: int, image_end: int) -> list[str]:
+    """One line per element of the ``count`` targets, which must fill the image up to ``image_end`` exactly."""
+    if count == 0:
+        raise FirmwareImageError(f'{name} has no DfuSe target: it writes nothing')
     offset = _DFUSE_PREFIX.size
     parts: list[str] = []
     for _ in range(count):
-        if offset + _DFUSE_TARGET.size > len(data):
+        if offset + _DFUSE_TARGET.size > image_end:
             raise FirmwareImageError(f'{name} is too short for its DfuSe targets')
         signature, alt, _named, _target_name, _size, elements = _DFUSE_TARGET.unpack_from(data, offset)
         if signature != b'Target':
             raise FirmwareImageError(f'{name} has no DfuSe target at byte {offset}')
+        if elements == 0:
+            raise FirmwareImageError(f'the DfuSe target at byte {offset} of {name} has no DfuSe element')
         offset += _DFUSE_TARGET.size
         for _ in range(elements):
-            address, size, offset = _dfuse_element(name, data, offset)
+            address, size, offset = _dfuse_element(name, data, offset, image_end)
             parts.append(f'alt {alt}: {size} bytes at {address:#010x}')
+    if offset != image_end:
+        raise FirmwareImageError(
+            f'the DfuSe targets end at byte {offset} of {name}, the image at byte {image_end}: the file is damaged'
+        )
     return parts
 
 
@@ -162,7 +178,7 @@ def _check_dp20(name: str, version: str, data: bytes) -> str:
         raise FirmwareImageError(f'{name} is for USB device {vid:04x}:{pid:04x}, not the STM32 bootloader 0483:df11')
     if image_size != len(data) - _DFUSE_SUFFIX.size:
         raise FirmwareImageError(f'the image size in {name} ({image_size}) does not match the file')
-    parts = _dfuse_targets(name, data, targets)
+    parts = _dfuse_targets(name, data, targets, image_size)
     return f'DfuSe file for 0483:df11, {"; ".join(parts)}'
 
 

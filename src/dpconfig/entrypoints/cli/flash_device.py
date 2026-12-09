@@ -4,7 +4,7 @@
 into USB storage unless mounted). ``copy`` writes ``<name>.part``, syncs it and renames it, so the Pro
 never sees a half-written ``DPP_FW_*.bin``. ``eject`` and ``reboot`` are Save's. ``wait_for_pad`` first
 waits for the pad to drop off the bus (a Pro in USB storage still answers the info request with its old
-version), then for it to answer again.
+version), then for it to answer again; a pad that never drops off is ``PadStayed``, never ``PadBack``.
 """
 
 import os
@@ -17,7 +17,7 @@ from pathlib import Path
 
 from dpconfig.adapters import firmware_fetch, hid_op, session_lock
 from dpconfig.adapters.console_log import console
-from dpconfig.entrypoints.cli.flash import FlashAdapters
+from dpconfig.entrypoints.cli.flash import PART_SUFFIX, FlashAdapters, PadBack, PadSilent, PadStayed, PadWait
 from dpconfig.entrypoints.common import device_wiring
 from dpconfig.service_layer import drive_wait
 from dpconfig.service_layer.app_config import AppConfig
@@ -28,16 +28,15 @@ __all__ = ['GONE_TIMEOUT_S', 'POLL_S', 'PadWriter', 'card_names', 'real_adapters
 
 POLL_S = 1.0
 GONE_TIMEOUT_S = 15.0  # a reboot drops the pad off USB within a few seconds
-_PART = '.part'
 
 
-def write_file(folder: Path, name: str, data: bytes) -> None:
-    """``data`` as ``folder / name``, written to ``<name>.part``, synced, then renamed over any old file."""
-    part = folder / (name + _PART)
+def write_file(folder: Path, name: str, data: bytes, fsync: Callable[[int], object] = os.fsync) -> None:
+    """``data`` as ``folder / name``, written to ``<name>.part``, synced with ``fsync``, then renamed over any old file."""
+    part = folder / (name + PART_SUFFIX)
     with part.open('wb') as file:
         file.write(data)
         file.flush()
-        os.fsync(file.fileno())
+        fsync(file.fileno())
     part.replace(folder / name)
 
 
@@ -56,12 +55,13 @@ class PadWriter:
     scan: Callable[[], Sequence[DeviceInfo] | None]
     sleep: Callable[[float], object]
     clock: Callable[[], float]
+    fsync: Callable[[int], object]
 
     def open_card(self, info: DeviceInfo) -> str | None:
         return drive_wait.msc_drive_path(info, self.msc_wait)
 
     def copy(self, data: bytes, card: str, name: str) -> None:
-        write_file(Path(card), name, data)
+        write_file(Path(card), name, data, self.fsync)
 
     def eject(self, card: str) -> None:
         self.eject_drive(card)
@@ -80,10 +80,12 @@ class PadWriter:
             self.sleep(POLL_S)
         return True
 
-    def wait_for_pad(self, serial: str, timeout_s: float) -> DeviceInfo | None:
+    def wait_for_pad(self, serial: str, timeout_s: float) -> PadWait:
         start = self.clock()
         if not self._poll(start + GONE_TIMEOUT_S, lambda: self._find(serial) is None):
+            # what still answers is the old firmware: it never counts as the pad coming back
             console.warning('flash: duckyPad %s still answers %d s after the restart', serial, int(GONE_TIMEOUT_S))
+            return PadStayed()
         back: list[DeviceInfo] = []
 
         def answers() -> bool:
@@ -92,7 +94,7 @@ class PadWriter:
                 back.append(info)
             return info is not None
 
-        return back[-1] if self._poll(start + timeout_s, answers) else None
+        return PadBack(back[-1]) if self._poll(start + timeout_s, answers) else PadSilent()
 
 
 def _find_drive(config: AppConfig, info: DeviceInfo) -> str | None:
@@ -117,6 +119,7 @@ def real_adapters(config: AppConfig, app_data: Path) -> FlashAdapters:
         scan=hid_op.scan_duckypads,
         sleep=time.sleep,
         clock=time.monotonic,
+        fsync=os.fsync,
     )
     return FlashAdapters(
         scan=hid_op.scan_duckypads,

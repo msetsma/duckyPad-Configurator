@@ -61,10 +61,26 @@ def test_each_entrypoint_has_its_own_file(
     assert [p.name for p in (tmp_path / 'logs').iterdir()] == [file_name]
 
 
-def test_the_file_rotates_at_about_one_megabyte_and_keeps_three(tmp_path: Path, configured_logging: Configure) -> None:
+def _refuse_rename(source: str, dest: str) -> None:
+    raise PermissionError(13, 'The process cannot access the file because it is being used by another process', source)
+
+
+def test_a_rollover_whose_rename_fails_keeps_every_record_in_the_file(
+    tmp_path: Path, configured_logging: Configure, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Windows refuses the rename while a second process (another MCP server, a push) has the file open.
+    monkeypatch.setattr(log_setup, 'LOG_MAX_BYTES', 2_000)
     configured_logging(log_setup.CORE)
-    files = [h for h in logging.getLogger().handlers if isinstance(h, RotatingFileHandler)]
-    assert [(h.maxBytes, h.backupCount) for h in files] == [(1_000_000, 3)]
+    for handler in logging.getLogger().handlers:
+        if isinstance(handler, RotatingFileHandler):
+            handler.rotator = _refuse_rename
+    sample = logging.getLogger('dpconfig.sample')
+    for i in range(200):
+        sample.info('line %d %s', i, 'x' * 80)
+    assert [p.name for p in (tmp_path / 'logs').iterdir()] == ['core_process.log']
+    assert [_parsed(line)[3] for line in _lines(tmp_path, 'core_process')] == [
+        f'line {i} {"x" * 80}' for i in range(200)
+    ]
 
 
 def test_a_full_file_rolls_over_and_the_oldest_goes(

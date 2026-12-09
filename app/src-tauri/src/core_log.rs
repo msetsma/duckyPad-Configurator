@@ -1,9 +1,10 @@
 //! The size cap of `core.log`, the file the shell appends the core's stderr to (F16).
 //!
 //! At each start of the core, a `core.log` larger than `CAP_BYTES` becomes `core.log.1`
-//! (replacing the one before), and the core's lines go to a new `core.log`. So the two
-//! files hold at most about twice the cap. The core also keeps its own rotated log
-//! (`<app data>/logs/core_process.log`, `log_setup` in the Python core).
+//! (replacing the one before), and the core's lines go to a new `core.log`. The cap is
+//! checked only at that start: one long run of the core grows `core.log` without limit,
+//! and `core.log.1` keeps the size `core.log` had when it was moved. The core also keeps
+//! its own rotated log (`<app data>/logs/core_process.log`, `log_setup` in the Python core).
 
 use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};

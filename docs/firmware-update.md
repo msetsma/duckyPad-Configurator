@@ -66,11 +66,11 @@ uv run python -m dpconfig.entrypoints.cli flash (--latest | --file <path>) [--mo
                                                 [--to-card <dir>] [--yes] [--dry-run]
 ```
 
-- `--latest`: upstream's newest official file for the pad's model, found in the same GitHub listing the update check reads (`check_update.firmware_url_dpp`, `firmware_url_dp20`; `firmware_fetch.newest_release`) and downloaded (`firmware_fetch.download`, size checked against the listing).
+- `--latest`: upstream's newest official file for the pad's model, found in the same GitHub listing the update check reads (`check_update.firmware_url_dpp`, `firmware_url_dp20`; `firmware_fetch.newest_release`) and downloaded (`firmware_fetch.download`): at most the listed size plus one byte is read, a size other than the listed one is refused, and so is a download that a redirect took off `https://raw.githubusercontent.com/`.
 - `--file <path>`: a local file, such as a fork build named by upstream's `make_fw.py`. It always asks first (refused unless `--yes`).
 - `--to-card <dir>`: copy the file to a Pro SD card in a card reader instead of a plugged-in pad; no scan, no HID, no lock. Then put the card in the pad and power it.
 - `--dry-run`: every check, the plan printed, nothing written (below).
-- Exit codes, as `push`: 0 done (or a dry run that passed), 1 stopped (a refused question, the card, the eject, a pad that did not come back or came back on another version, the 2020's manual write), 2 a command line or a check that refused before anything was written.
+- Exit codes, as `push`: 0 done (or a dry run that passed), 1 stopped (a refused question, a drive that did not show up, a card refusal, an OS or device error during the write, the eject, a pad that did not restart, did not come back or came back on another version, the 2020's manual write), 2 a command line or a check that refused before the pad's drive was opened.
 
 ### 3.1 What it checks, before any write
 
@@ -79,20 +79,22 @@ In order; each refuses with a message and exit code 2 unless noted.
 1. One source (`--file` or `--latest`), known `--model`, `--to-card` a folder and not with `--model 2020` (a 2020 does not install from its card).
 2. The one-core lock (`session_lock`, the file in app data that the new app's core holds): another Configurator session refuses the flash. Not for `--to-card`.
 3. The pad: the scan, narrowed by `--model` and `--serial` as in `push`; none, several, or a model this app does not know refuse. A `--model 2020` that finds no 2020 goes on with the file checks only (a 2020 in its bootloader does not answer over HID).
-4. The file (`fw_image.check_image`): the name of the model's form (`DPP_FW_<version>_<crc32>.bin` or `duckypad_v<version>.dfu`); for a Pro the size (at most one app partition), the ESP32-S3 image header, the app description, and the CRC32 in the name (a mismatch names the right file name); for a 2020 the DfuSe prefix, image size, suffix, DFU CRC, 0483:df11, and every element inside the flash.
+4. The file (`fw_image.check_image`): the name of the model's form (`DPP_FW_<version>_<crc32>.bin` or `duckypad_v<version>.dfu`); for a Pro the size (at most one app partition), the ESP32-S3 image header, the app description, and the CRC32 in the name (a mismatch names the right file name); for a 2020 the DfuSe prefix, image size, suffix, DFU CRC, 0483:df11, at least one target and one element in each, every element inside the image and the flash, and the targets ending exactly where the image ends.
 5. The firmware window (`fw_window.FW_WINDOWS`): an official release outside it is refused, also with `--yes`.
 6. The questions, refused unless `--yes` (exit code 1): "Local firmware file" for `--file`; "Firmware outside the window" for a local file outside it; "Older firmware" or "Same firmware" when the pad already runs a newer or the same version.
 7. A 2020 stops here: the manual DFU steps are printed (exit code 1; a dry run exits 0).
-8. The card (Pro), after the reboot into USB storage: no other `DPP_FW_*.bin` at its root (the pad would install the first it finds), and enough free space. A refusal here leaves the pad a USB drive, as a stopped `push` does: long-press +/- or run `dp_ctl reboot`.
+8. The card (Pro), after the reboot into USB storage: the drive must show up, with no other `DPP_FW_*.bin` at its root (the pad would install the first it finds), and enough free space. Each refusal here, and an error reading the card, exits with code 1 and writes nothing. It leaves the pad a USB drive, as a stopped `push` does: long-press +/- or run `dp_ctl reboot`.
 
 ### 3.2 What it writes (Pro)
 
 1. Reboot into USB storage unless the drive is mounted already (`drive_wait.msc_drive_path`, Save's own wait).
-2. Copy the file as is to the root of the card, through `<name>.part` that is synced and renamed, so the pad never sees half a file under the firmware name.
+2. Copy the file as is to the root of the card, through `<name>.part` (`flash.PART_SUFFIX`) that is synced and renamed, so the pad never sees half a file under the firmware name. A copy that fails stops with exit code 1 and names the `.part` file to delete (section 4).
 3. Eject (`hid_op.eject_drive`, Save's). An eject that is not confirmed stops here; the pad is not restarted.
 4. Restart the pad (`hid_op.duckypad_hid_sw_reset`).
-5. Wait up to 300 s (`flash.FLASH_WAIT_S`): the pad shows "Firmware Found" and waits for **a key press on the pad**. The wait first lets the pad drop off USB (a Pro in USB storage still answers with its old version), then waits for it to answer again.
-6. Check the version in its info reply: it must equal the file's version and lie inside the window. Otherwise the command stops with exit code 1 and names section 4.
+5. Wait up to 300 s (`flash.FLASH_WAIT_S`): the pad shows "Firmware Found" and waits for **a key press on the pad**. The wait first lets the pad drop off USB (a Pro in USB storage still answers with its old version), then waits for it to answer again (`flash.PadBack`). A pad still answering 15 s after the restart command (`flash_device.GONE_TIMEOUT_S`) did not restart (`flash.PadStayed`): the command stops with exit code 1, says the file is still on the card and names the recovery (section 4). It never takes the old firmware still answering as the pad coming back.
+6. Check the version in its info reply: it must equal the file's version and lie inside the window. Otherwise the command stops with exit code 1 and names section 4. When the pad ran that version before, the final line says so: a same version cannot prove the install.
+
+An OS or device error after the copy (the restart, the wait) stops with exit code 1: the file is on the card, and the message names the recovery. The one-core lock is released however the command ends.
 
 The profiles on the card are not touched; the firmware deletes the file after a successful update. No backup of the card is made, since nothing but the firmware file is written (decision below).
 
@@ -130,6 +132,8 @@ Made by the orchestrator while the owner was away (2026-12-09), or by the worker
 - **"FW File CRC ERROR":** the file is damaged or misnamed. Press a key: the pad boots the old firmware. The file stays on the card and the prompt repeats on every boot until it is deleted: long-press +/-, Mount USB, delete the `DPP_FW_*.bin` file. **[source]**
 - **"Failed: N":** the OTA write failed; the pad restarts on the old firmware (the boot partition is switched only after a successful write), and the file stays and is tried again at the next boot. Delete it as above if it keeps failing. **[source]**
 - **The pad stays a USB drive** (a refusal after the reboot into USB storage): long-press +/-, or `dp_ctl reboot`. **[source: this repo]**
+- **The copy failed** (the card filled up or went away): a `DPP_FW_<version>_<crc32>.bin.part` file may be left at the card's root. The pad ignores it (its name does not end in `.bin`), but delete it before the next try: it takes the card's space. **[source: this repo]**
+- **"the duckyPad did not restart"**, or an error after the copy: the file is on the card and nothing was installed yet. Unplug the pad and plug it in; it shows "Firmware Found": press any key, then run `dp_ctl info` to see the version. To give up instead, delete the file as below. **[source: this repo; the boot check from upstream's source]**
 - **A Pro whose new firmware does not start** (blank screen, boot loop): app rollback is off, so it does not fall back by itself **[source]**. Enter the ROM download mode (hold RESET, hold the upper encoder knob, release RESET, release the knob) **[docs]**, then write the last good app image: `esptool.py --chip esp32s3 -p <port> write_flash 0x10000 DPP_FW_<good>.bin` and `esptool.py --chip esp32s3 -p <port> erase_region 0xd000 0x2000` so the bootloader starts `ota_0` **[guess: not tried; upstream's own script writes all four images from a build folder]**. The ROM loader is in the chip's mask ROM and cannot be overwritten by an app flash **[guess]**.
 - **A 2020 left in its bootloader** (dark after a DFU write): unplug, hold DFU, plug in, flash a good `.dfu` with `dfu-util` or DfuSe, press RESET. **[docs]**
 
@@ -153,7 +157,7 @@ Run in this order; stop at the first step that does not behave as written. Have 
 **Pro, its own card, through USB:**
 
 5. Put the pad's own card back. `cli flash --latest --dry-run`: exit 0, "card not checked" (not mounted), "would copy", "would eject", "would restart", "would wait". The pad does not reboot.
-6. `cli flash --latest --yes` (the same version answers "Same firmware"; `--yes` accepts): the pad reboots into USB storage, the file is copied, ejected, the pad restarts and shows "Firmware Found". Press a key. Exit 0 with "done: the duckyPad runs 3.3.5". Time it.
+6. `cli flash --latest --yes` (the same version answers "Same firmware"; `--yes` accepts): the pad reboots into USB storage, the file is copied, ejected, the pad restarts and shows "Firmware Found". Press a key. Exit 0 with "done: the duckyPad runs 3.3.5; it ran 3.3.5 before, a same version cannot prove the install". Time it.
 7. Open the app (or `push --to-folder` a copy) and check the profiles are unchanged against the backup.
 8. Refusal on the card: put any `DPP_FW_0.0.1_0.bin` on the card by hand (Mount USB), long-press +/-, then `cli flash --latest --yes`: exit 1 naming that file; the pad stays a USB drive. Delete the file, long-press +/-.
 9. No key press: `cli flash --latest --yes` and do not press a key for 300 s: exit 1 with the "did not answer" message. Press a key; `dp_ctl info` shows the version.

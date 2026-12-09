@@ -31,7 +31,9 @@ INFO by default. `DUCKYPAD_LOG_LEVEL=DEBUG` (any level name, any case) sets the 
 
 Each file rotates at 1 MB and keeps 3 old files (`<name>.log.1` to `.3`; `logging.handlers.RotatingFileHandler`). Files are UTF-8; a character UTF-8 cannot take (a lone surrogate of a path) is written as a backslash escape. A log folder that cannot be made leaves the file out with one warning on stderr; the program runs on.
 
-The shell's `core.log` is moved to `core.log.1` when the core starts and the file is over 1 MB (`app/src-tauri/src/core_log.rs`), so the two hold at most about 2 MB.
+Limit: two processes of one program share one file (two MCP servers, a `push` and a `flash` at once). On Windows a rollover then fails, since the OS refuses to rename a file another process has open. The handler (`log_setup._SharedRotatingFileHandler`) keeps appending to the current file and drops no record, so the file grows past 1 MB until a rollover succeeds, at the first record written after only one process still has it open. On macOS and Linux the rename succeeds; the other process writes on into the renamed file until it ends.
+
+The shell's `core.log` is moved to `core.log.1` when the core starts and the file is over 1 MB (`app/src-tauri/src/core_log.rs`). The cap applies only at that start: one long run of the core grows `core.log` without limit, and `core.log.1` keeps the size `core.log` had when it was moved.
 
 ## 5. Save step times
 
