@@ -4,7 +4,7 @@ The bodies were moved 1:1 from ``duckypad_config.py``; these tests pin each
 handler's guards, the order of selection reads, dialogs and redraws, what a
 rename stores (also a new key in an empty slot), the colour picker's initial
 colour and title, the ``last_rgb`` coupling, the stored option values and the
-console output. ``handler_runner`` runs the same functions in the real GUI.
+console output.
 """
 
 import subprocess

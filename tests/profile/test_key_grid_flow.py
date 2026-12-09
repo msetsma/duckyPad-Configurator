@@ -7,7 +7,7 @@ text, dimmed, the ``dim_unused is False`` quirk), a key click (the border, the
 On Press tab before the script is read, ``last_rgb``), Rotate, the drag's hit
 test and drop, the expansion pages (one pump, at the end), the
 profile refresh, a profile pick and the reset (the name box disabled before
-it is cleared). ``handler_runner`` runs the same functions in the real GUI.
+it is cleared).
 """
 
 import subprocess
