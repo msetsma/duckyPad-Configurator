@@ -17,6 +17,8 @@ the device's tree to app data, apply the sync, release the skipped files it
 wrote over, eject and reboot (MSC) or reboot and refresh the HID mirror
 (2020), switch the rebooted duckyPad to the profile the caller names (F13; the Tk app names none; a failure is only logged),
 show "Done!", then delete old backups (F10, a failure is only logged).
+F16: each step logs its duration (``step_timer.timed`` by ``SaveDeps.clock``): compile, write_tree, find_target, plan,
+device_backup, sync, eject, reboot, mirror, show_profile, prune, and the whole Save as ``save``.
 B9: a ``DeviceError`` stops Save with no reboot; B56: so does
 a ``SyncDeleteError``. Step 8.4: an ``EjectTimeoutError`` ends it with a warning, no reboot and no "Done!"
 (B76: after an ``EjectUnconfirmedError`` the edits also count as unsaved).
@@ -66,6 +68,7 @@ from dpconfig.service_layer import (
 )
 from dpconfig.service_layer.connect_state import connected_info
 from dpconfig.service_layer.session import Session
+from dpconfig.service_layer.step_timer import timed
 from dpconfig.service_layer.ui_ports import ChoiceUnansweredError, SavePorts, StatusLine
 
 
@@ -155,9 +158,10 @@ def save_everything(state: Session, ports: SavePorts, save_path: str, dp_obj: Du
     ports.status.set(COMPILE_STATUS)
     ports.status.update()
     try:
-        compile_service.compile_all_scripts(
-            state.profiles, state.settings, ports.deps.pump, device_type=dp_obj.device_type
-        )
+        with timed(ports.deps.clock, 'compile'):
+            compile_service.compile_all_scripts(
+                state.profiles, state.settings, ports.deps.pump, device_type=dp_obj.device_type
+            )
     except CompileError as e:
         ports.dialogs.showerror('Error', str(e))
         ports.status.set('Save FAILED!')
@@ -167,7 +171,8 @@ def save_everything(state: Session, ports: SavePorts, save_path: str, dp_obj: Du
     target = SaveTarget(save_path=save_path, device_type=dp_obj.device_type)
     hooks = make_save_hooks(ports.status)
     try:
-        ports.deps.write_tree(state.profiles, state.settings, target, hooks)
+        with timed(ports.deps.clock, 'write_tree'):
+            ports.deps.write_tree(state.profiles, state.settings, target, hooks)
     except SaveError as e:
         ports.dialogs.showerror('Error', str(e))
         ports.status.set('Save FAILED!')
@@ -387,8 +392,9 @@ def back_up_device(state: Session, ports: SavePorts, plan: SyncPlan) -> bool:
     ports.status.update()
     target = profile_delete_confirm.target_name(state.device)
     try:
-        destination = ports.deps.free_backup_path(plan.model_root)
-        ports.deps.back_up_tree(plan.device_root, destination, target)
+        with timed(ports.deps.clock, 'device_backup'):
+            destination = ports.deps.free_backup_path(plan.model_root)
+            ports.deps.back_up_tree(plan.device_root, destination, target)
     except DeviceBackupError as e:
         ports.dialogs.showerror('Error', str(e))
         ports.status.set('Save cancelled')
@@ -402,11 +408,15 @@ def _reboot_device(state: Session, ports: SavePorts, this_backup_path: str, prot
     if state.device.connection_type == state.device.usbmsc:
         ports.status.set('Ejecting...')
         ports.status.update()
-        deps.eject(state.root_path)
-        deps.sw_reset(dict(connected_info(state.device)))
+        with timed(deps.clock, 'eject'):
+            deps.eject(state.root_path)
+        with timed(deps.clock, 'reboot'):
+            deps.sw_reset(dict(connected_info(state.device)))
     elif state.device.connection_type == state.device.hidmsg:
-        deps.sw_reset(dict(connected_info(state.device)))
-        deps.refresh_hid_mirror(deps.hid_dump_path, this_backup_path, protected)
+        with timed(deps.clock, 'reboot'):
+            deps.sw_reset(dict(connected_info(state.device)))
+        with timed(deps.clock, 'mirror'):
+            deps.refresh_hid_mirror(deps.hid_dump_path, this_backup_path, protected)
 
 
 def _ready_target(state: Session, ports: SavePorts) -> bool:
@@ -422,7 +432,8 @@ def _ready_target(state: Session, ports: SavePorts) -> bool:
     anything reaches the device.
     """
     if state.device.connection_type == state.device.usbmsc:
-        drive_path = ports.deps.msc_drive(connected_info(state.device))
+        with timed(ports.deps.clock, 'find_target'):
+            drive_path = ports.deps.msc_drive(connected_info(state.device))
         if drive_path is not None:
             if drive_path != state.root_path:
                 console.info('duckyPad drive moved from %s to %s', state.root_path, drive_path)
@@ -450,7 +461,8 @@ def show_profile(state: Session, ports: SavePorts, name: str | None) -> None:
     ports.status.set(SHOW_PROFILE_STATUS.format(name=name))
     ports.status.update()
     try:
-        ports.deps.show_profile(dict(connected_info(state.device)), name)
+        with timed(ports.deps.clock, 'show_profile'):
+            ports.deps.show_profile(dict(connected_info(state.device)), name)
     except (DuckypadError, OSError) as e:
         console.warning('show_profile %r: %s', name, e)
 
@@ -461,19 +473,22 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
         return
     written = state.skipped_on_load.written_over(state.root_path, deps.file_job)
     protected = state.skipped_on_load.report.protected_paths - written
-    plan = deps.plan_sync(state.root_path, this_backup_path, protected)
+    with timed(deps.clock, 'plan'):
+        plan = deps.plan_sync(state.root_path, this_backup_path, protected)
     if not confirm_profile_deletes(state, ports, plan):
         ports.status.set('Save cancelled')
         return
     deleting = ask_stale_key_files(state, ports, plan, protected)
     if deleting:
         protected = deps.file_job(partial(stale_key_files.release, protected, deleting, plan.device_root))
-        plan = deps.plan_sync(state.root_path, this_backup_path, protected)
+        with timed(deps.clock, 'plan'):
+            plan = deps.plan_sync(state.root_path, this_backup_path, protected)
     if not back_up_device(state, ports, plan):
         return
     state.mark_sync_started()
     state.skipped_on_load.sync_started(plan, written, deps.file_job)
-    deps.apply_sync(plan, state.device, deps.progress)
+    with timed(deps.clock, 'sync'):
+        deps.apply_sync(plan, state.device, deps.progress)
     state.skipped_on_load.synced(this_backup_path, deleting, renamed_dirs(plan.ops), deps.file_job)
     _reboot_device(state, ports, this_backup_path, protected)
     state.mark_saved()
@@ -490,7 +505,8 @@ def prune_backups(state: Session, ports: SavePorts, this_backup_path: str) -> No
     The errors a prune can meet on real folders are ``OSError`` and ``DuckypadError``; any other is a bug and propagates.
     """
     try:
-        ports.deps.prune_backups(ports.deps.backup_path, (this_backup_path, state.root_path))
+        with timed(ports.deps.clock, 'prune'):
+            ports.deps.prune_backups(ports.deps.backup_path, (this_backup_path, state.root_path))
     except (DuckypadError, OSError) as e:
         console.exception('prune_backups: %s', e)
 
@@ -502,6 +518,11 @@ def save_click(
 
     ``profile_name``, when given, is the profile the rebooted duckyPad then shows (F13). The Tk app passes none.
     """
+    with timed(ports.deps.clock, 'save'):
+        _save(state, ports, steps, profile_name)
+
+
+def _save(state: Session, ports: SavePorts, steps: SaveSteps, profile_name: str | None) -> None:
     if has_linked_profiles(state, ports) or has_too_many_profiles(state, ports):
         return
     if has_long_names(state, ports) or has_non_ascii_names(state, ports) or has_untrimmed_names(state, ports):

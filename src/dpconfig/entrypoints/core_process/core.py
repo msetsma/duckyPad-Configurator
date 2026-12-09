@@ -58,7 +58,7 @@ from dpconfig.adapters import session_lock
 from dpconfig.adapters.console_log import console
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings
-from dpconfig.entrypoints.common import app_bootstrap
+from dpconfig.entrypoints.common import app_bootstrap, log_setup
 from dpconfig.entrypoints.core_process import fw_label, operations, transport
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus, Questions
 from dpconfig.entrypoints.core_process.editor import (
@@ -458,9 +458,11 @@ def serve_stdio(
     *,
     app_version: str | None = None,
     settings: AppSettings | None = None,
+    log_tag: log_setup.OperationTag | None = None,
 ) -> None:
     """Make the app-data folders, load the cached stdlib (its fetch starts), start the app update check for
     ``app_version`` (none without one), then serve stdin until end of file with ``settings`` (else the defaults).
+    ``log_tag`` (F16), when given, names ``AppState.operation`` in each log line.
 
     The core holds the one-core lock (``operations.CORE_LOCK_PATH``) until it ends; when another core holds it, this one
     serves behind the ``OTHER_SESSION`` gate until it gets the lock.
@@ -468,6 +470,8 @@ def serve_stdio(
     operations.prepare_app_data()
     with session_lock.SessionLock(operations.CORE_LOCK_PATH) as lock:
         app = new_app_state()
+        if log_tag is not None:
+            log_tag.follow(lambda: app.operation)
         adapters.load_stdlib(app)
         core = build_core(transport.LineWriter(out), app, adapters, app_version, settings, take_lock=lock.try_acquire)
         core.serve(transport.read_lines(sys.stdin.buffer))
@@ -487,9 +491,13 @@ def _app_version(argv: Sequence[str]) -> str | None:
 
 
 def main() -> None:
-    """Run the core over stdio until end of file on stdin; ``--app-version <v>`` turns on the app update check."""
+    """Run the core over stdio until end of file on stdin; ``--app-version <v>`` turns on the app update check.
+
+    The log (F16, ``log_setup``) starts after stdout is claimed, so no line reaches the protocol stream.
+    """
     out = transport.claim_stdout()
+    log_tag = log_setup.configure(log_setup.CORE, os.environ)
     app_bootstrap.configure_process()
     config = AppConfig.from_env(os.environ)
     adapters = operations.Adapters.real(config)
-    serve_stdio(out, adapters, app_version=_app_version(sys.argv[1:]), settings=start_settings(config))
+    serve_stdio(out, adapters, app_version=_app_version(sys.argv[1:]), settings=start_settings(config), log_tag=log_tag)

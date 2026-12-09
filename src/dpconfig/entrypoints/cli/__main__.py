@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from dpconfig.adapters.console_log import console
 from dpconfig.adapters.shared import app_save_path, backup_path, ensure_dir
 from dpconfig.entrypoints.cli.push import MODELS, PushAdapters, PushError, PushOutcome, PushRequest, push
-from dpconfig.entrypoints.common import app_bootstrap
+from dpconfig.entrypoints.common import app_bootstrap, log_setup
 from dpconfig.service_layer.app_config import AppConfig
 
 
@@ -22,6 +22,7 @@ __all__ = ['EXIT_BAD_REQUEST', 'EXIT_DONE', 'EXIT_STOPPED', 'main', 'parse_reque
 EXIT_DONE = 0
 EXIT_STOPPED = 1
 EXIT_BAD_REQUEST = 2
+PUSH_OPERATION = 'push'
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -83,7 +84,12 @@ def run(argv: Sequence[str], adapters: PushAdapters) -> int:
 
 
 def main() -> None:
-    """The command line over the app's own adapters and app-data folders."""
+    """The command line over the app's own adapters and app-data folders.
+
+    F16: the log lines (Save's step times among them) go to stderr and ``<app data>/logs/cli.log``;
+    the console stays the command's own output on stdout.
+    """
+    log_setup.configure(log_setup.CLI, os.environ).follow(lambda: PUSH_OPERATION)
     app_bootstrap.configure_process()
     ensure_dir(app_save_path)
     ensure_dir(backup_path)
