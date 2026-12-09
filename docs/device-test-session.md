@@ -37,7 +37,9 @@ Second Mac run 2026-12-09, on master with B180 and B181 fixed; card backed up fi
 | B171, macOS | Junk bytes in `profile_info.txt`: "Cannot load profiles: profile_info.txt is damaged or in an unknown text encoding", exit 1, 1.1 s, nothing written; the original file put back byte for byte. |
 | MSC mount | An earlier try the same day left the pad on profile #0 (no profile loaded) and no volume after `reboot --msc`; the pad's screensaver was on. With `dp_ctl wake` first, every mount worked. `dp_ctl wake` itself answers status 4 while the pad is a USB drive or has no profile loaded. |
 
-Still to run: everything else on this page, the new app's steps included (`push` uses the same Connect and Save flows, but not the page or the core process).
+New app on the Mac, 2026-12-09: a dev build of master (`0109512`, `pnpm tauri dev`) with the same Pro, run by the owner. The owner reports every step passed: Connect (the storage wait, 6 profiles, "Selected: /Volumes/DP24_1A2C"), add `DPTEST` and Save ("Ejecting...", "Opening DPTEST on the duckyPad...", "Done!"), Connect again, "Connect without saving?", a key swap undone with Cmd+Z, the delete question on Save, and a window force-quit during a Save followed by a restart. Only the last session's log was kept (the restart overwrote `app-dev.log`); it confirms a key edit saved with "Done!", the unsaved-changes question on Connect, and a profile removed through "Delete profiles?" and Save ending "Done!" (the owner removed a profile they no longer needed). No traceback in either log. The waiting text after the force-quit ("Waiting for the last session to finish its Save...") is not in the kept log, so P15 counts on the owner's report alone. This covers P3, P5, P6, P8 to P10 and P15 on macOS; the Windows run of Block B is still owed.
+
+Still to run: everything else on this page (`push` uses the same Connect and Save flows, but not the page or the core process).
 
 ## Before the session: answer these
 
