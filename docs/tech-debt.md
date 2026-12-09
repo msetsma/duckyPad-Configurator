@@ -31,6 +31,8 @@ These bugs are fixed in code and covered by tests with fakes, but no one has run
 | B158 | A 2020 Save or Connect waits while the duckyPad still starts | Real 2020; steps in its archived row |
 | B170, B172, B173 | Connect errors: unplug during Connect, unreadable `config.txt`, the 2020 "replace the file" text | Real device; fakes only so far. B171 (undecodable `profile_info.txt`) passed 2026-12-09 on the Pro on macOS |
 | F13 | `push` runs Connect and Save without a window (`dpconfig.entrypoints.cli`) | `push` to a real 2020: ends in "Done!" on the named profile. The Pro part passed 2026-12-08 on Windows ([device-test-session.md](device-test-session.md) results) |
+| F16 | Save logs each step's duration (`step_timer.timed` in `save_flow`; [logging.md](logging.md) §5) | One `push` to a real Pro, then read `<app data>/logs/cli.log` and split the round trip into its steps |
+| F17 | The `flash` command (`dpconfig.entrypoints.cli.flash`; [firmware-update.md](firmware-update.md)) | The checklist in [firmware-update.md](firmware-update.md) §6: a real Pro, a spare card first, then through USB; the 2020 by manual DFU |
 | F2 4.9 | The new app's Connect and Save with a device (the page, the core process and its dialog bridge over the same flows) | The steps in [f2-new-ui/device-checklist-4.9.md](f2-new-ui/device-checklist-4.9.md) on the owner's Pro and 2020, the first run on a spare or backed-up SD card |
 
 ## 3. Open structural remainders

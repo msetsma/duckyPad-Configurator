@@ -20,7 +20,7 @@ import sys
 from typing import TextIO
 
 
-__all__ = ['console']
+__all__ = ['console', 'write_line']
 
 
 class _PrintHandler(logging.Handler):
@@ -31,14 +31,14 @@ class _PrintHandler(logging.Handler):
         if stream is None:  # None under pythonw or --noconsole
             return
         try:
-            _write_line(stream, self.format(record) + '\n')
+            write_line(stream, self.format(record) + '\n')
         # B177: a dead pipe (its reader is gone) must not raise into the caller, as in StreamHandler.
         # B178: nor may the escaped second write of a line the codec refused.
         except (OSError, UnicodeEncodeError):
             self.handleError(record)
 
 
-def _write_line(stream: TextIO, line: str) -> None:
+def write_line(stream: TextIO, line: str) -> None:
     """Write ``line``; if the stream's codec refuses it, write it again with backslash escapes (B178)."""
     try:
         stream.write(line)

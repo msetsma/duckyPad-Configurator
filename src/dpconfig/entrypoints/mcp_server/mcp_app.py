@@ -6,6 +6,7 @@ to a device (owner decision 2026-12-04). Docs: docs/mcp-server.md.
 """
 
 import argparse
+import os
 import threading
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -18,6 +19,7 @@ from pydantic import Field
 
 from dpconfig.adapters import ds_stdlib
 from dpconfig.adapters.shared import app_save_path, ext_lib_path
+from dpconfig.entrypoints.common import log_setup
 from dpconfig.entrypoints.mcp_server import keywords, tree_tools
 from dpconfig.entrypoints.mcp_server.paths import shorten
 from dpconfig.entrypoints.mcp_server.tree_tools import KeyEdit, Model, ProfileEdit, RefusedError, Target, Workspace
@@ -194,4 +196,5 @@ def main(argv: Sequence[str] | None = None) -> None:
     root = Path(args.root).expanduser().resolve()
     if not root.is_dir():
         parser.error(f'--root {root} is not a folder')
+    log_setup.configure(log_setup.MCP, os.environ)  # F16: stderr and a file only, never stdout (the protocol's)
     build_server(Workspace(root, app_save_path, ext_lib_path)).run()

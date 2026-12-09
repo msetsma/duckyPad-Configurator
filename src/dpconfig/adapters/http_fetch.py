@@ -13,6 +13,7 @@ call, not at import, so a test that patches the library function reaches them.
 import http.client
 import json
 import urllib.request
+from dataclasses import dataclass
 from typing import Protocol
 
 import requests
@@ -20,7 +21,7 @@ import requests
 from dpconfig.domain.domain_errors import NetworkError
 
 
-__all__ = ['HTTPS_PREFIX', 'HttpGet', 'requests_get', 'urllib_get']
+__all__ = ['HTTPS_PREFIX', 'FetchedBytes', 'HttpGet', 'requests_get', 'urllib_get', 'urllib_get_bytes']
 
 HTTPS_PREFIX = 'https://'
 
@@ -54,6 +55,34 @@ def urllib_get(url: str, timeout_s: float, /) -> str:
     except _URLLIB_TRANSPORT_ERRORS as e:
         raise NetworkError(f'GET {url} failed: {e}') from e
     return body.decode(json.detect_encoding(body), 'surrogatepass')
+
+
+@dataclass(frozen=True)
+class FetchedBytes:
+    """A body fetched as bytes, and the URL it came from after any redirect (``response.geturl()``)."""
+
+    url: str
+    body: bytes
+
+
+def urllib_get_bytes(url: str, timeout_s: float, max_bytes: int, /) -> FetchedBytes:
+    """GET with ``urllib.request.urlopen``, the body as bytes (F17's firmware download); https only, as ``urllib_get``.
+
+    Reads at most ``max_bytes`` plus one byte: a longer body raises ``NetworkError``. The caller
+    checks the final URL, since urllib follows redirects to any host.
+    """
+    address = url.removeprefix(HTTPS_PREFIX)
+    if address == url:
+        raise ValueError(f'only {HTTPS_PREFIX} URLs are fetched: {url!r}')
+    try:
+        response = urllib.request.urlopen(f'https://{address}', timeout=timeout_s)
+        body = response.read(max_bytes + 1)
+        final_url = response.geturl()
+    except _URLLIB_TRANSPORT_ERRORS as e:
+        raise NetworkError(f'GET {url} failed: {e}') from e
+    if len(body) > max_bytes:
+        raise NetworkError(f'GET {url}: the body is longer than {max_bytes} bytes')
+    return FetchedBytes(url=final_url, body=body)
 
 
 def requests_get(url: str, timeout_s: float, /) -> str:

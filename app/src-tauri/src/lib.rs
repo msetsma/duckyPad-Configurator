@@ -7,7 +7,8 @@
 //!   the core finishes what it runs and exits by itself (README rule 4).
 //! - stdout of the core: one JSON message per line, emitted to the page as event `core`.
 //!   A line that is not JSON goes out as `core-garbage`.
-//! - stderr of the core: appended to `<app log dir>/core.log`. A dev build also echoes it and
+//! - stderr of the core: appended to `<app log dir>/core.log`, moved to `core.log.1` at start
+//!   when it is over 1 MB (`core_log`). A dev build also echoes it and
 //!   every protocol line (`[core <]` to the core, `[core >]` from it) to the terminal.
 //! - The end of the core process goes out as `core-exit` with its exit code. `core_status`
 //!   tells a page that loads later what happened before it listened.
@@ -27,7 +28,6 @@
 //! - The main window comes back with its last size, position and maximised state
 //!   (`window_state`); it starts hidden and is shown once placed.
 
-use std::fs::OpenOptions;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::{ChildStdin, Command, Stdio};
@@ -47,6 +47,7 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 mod close_clock;
+mod core_log;
 mod window_state;
 use close_clock::CloseClock;
 
@@ -184,10 +185,7 @@ fn start_core(app: &AppHandle) -> Result<(), String> {
 
     let log_path = core().log_path.clone();
     thread::spawn(move || {
-        let mut file = log_path.and_then(|p| {
-            std::fs::create_dir_all(p.parent()?).ok()?;
-            OpenOptions::new().create(true).append(true).open(p).ok()
-        });
+        let mut file = log_path.and_then(|p| core_log::open(&p));
         for_each_line(stderr, |line| {
             if let Some(f) = file.as_mut() {
                 let _ = writeln!(f, "{line}");
