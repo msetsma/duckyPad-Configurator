@@ -1,6 +1,6 @@
 # Decisions
 
-Owner decisions and project rules that shape the code. Numbered decisions (D1 to D19) are recorded in [[docs/f2-new-ui/README.md]]; the feature order is in [[docs/roadmap.md]].
+Owner decisions and project rules that shape the code. Numbered decisions (D1 to D20) are recorded in [[docs/f2-new-ui/README.md]]; the feature order is in [[docs/roadmap.md]].
 
 ## Keep every feature and platform
 
@@ -42,7 +42,7 @@ The pin is on fork branch `release/2.0` (tag `compiler-v2.0.6`): fork `master` m
 
 ## Import rules and lint in CI
 
-Import rules run in both CI tiers and clippy runs in the full tier (owner, 2026-12-09). There is no repo pre-commit hook.
+Import rules run in both CI tiers and clippy runs in the full tier (D20, owner, 2026-12-09). There is no repo pre-commit hook.
 
 Python's import contracts run inside pytest, so both tiers of `tests.yml` check them ([[architecture#Architecture#Layers#Import contract test]]). `app.yml` runs dependency-cruiser on the React app in both tiers ([[new-ui#New UI#Import rules]]). Clippy treats warnings as errors on the Tauri shell. It runs only in the full tier because it needs the WebKit system libraries and a full Rust build.
 
