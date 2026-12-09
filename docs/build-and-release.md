@@ -170,6 +170,7 @@ Pull requests get cheap checks, most tests run locally, and the full tests run a
 | Tier | When | Where | What |
 |---|---|---|---|
 | quick | A pull request, or a push to `master` | Linux | `tests.yml` job `quick`: `pytest -n auto -m "not slow"`. `app.yml` job `quick`, only when `app/` changed: `pnpm typecheck`, Vitest, `cargo fmt --check` |
+| quick, Windows | A pull request that changes OS-dependent code: `src/dpconfig/adapters/`, `src/dpconfig/entrypoints/common/`, `core_process/operations.py`, `connect_prompts.py`, the Windows build scripts, `pyproject.toml`, `uv.lock`, `tests/device/`, `tests/sync/` (list in the workflow) | Windows | `windows.yml` job `quick`: `pytest -n auto -m "not slow"`. For other OS-dependent changes, start `tests.yml` by hand before merging |
 | full | A manual run, or `release.yml` on a `v*` tag | Windows, macOS, Linux | `tests.yml` job `full`: every test, `pytest -n auto` on macOS and Linux and serial on Windows (on its 2-vCPU runner two workers took 1501 s, serial 548 s). `app.yml` job `app` (called by `release.yml` as `app-checks` for a new-app tag): the quick checks, Playwright against the fake backend (Linux), the shell's release build and `cargo test --lib`. A manual run of `app.yml` also builds the Windows test installer and calls `app-package.yml` |
 
 The `slow` marker is on the exhaustive stop-at-every-file-op sweeps (`tests/sync/test_msc_abort.py`, `tests/device/test_save_abort.py`, `tests/device/test_mirror_follows.py`), about half the suite's CPU time.

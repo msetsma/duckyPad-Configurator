@@ -16,7 +16,7 @@ The Tk UI has no tests (D19, 2026-12-09). New work goes to the core process and 
 
 ## Lean CI
 
-Pull-request CI is the quick tier; the full tests run at release (D19, owner, 2026-12-09). Run every test locally before you push.
+Pull-request CI is the quick tier on Linux, plus Windows when a pull request changes OS-dependent code ([[.github/workflows/windows.yml]]); the full tests run at release (D19, owner, 2026-12-09). Run every test locally before you push.
 
 A pull request or a push to `master` runs one Linux job per area: [[.github/workflows/tests.yml]] runs pytest without the `slow` sweeps, and [[.github/workflows/app.yml]] runs the type check, Vitest and `cargo fmt --check` when `app/` changed. A manual run, or [[.github/workflows/release.yml]] on a `v*` tag, runs every test on Windows, macOS and Linux, and for the new app Playwright, the shell build and the Rust unit tests. The table is in [[docs/build-and-release.md]] §9.
 
