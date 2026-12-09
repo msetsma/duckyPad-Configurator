@@ -51,7 +51,7 @@ Matching is by prefix, case-sensitive, first match wins. The first bad line ends
 
 Firmware limits decide most of the caps. The app checks them before it writes, never after.
 
-- A profile name is at most 15 UTF-8 bytes ([[src/dpconfig/domain/dp_constants.py#MAX_PROFILE_NAME_LEN]]) of printable ASCII minus the characters Windows forbids; [[src/dpconfig/adapters/profile_store.py#clean_input]] cleans input.
+- A profile name is at most 15 UTF-8 bytes ([[src/dpconfig/domain/dp_constants.py#MAX_PROFILE_NAME_LEN]]) of printable ASCII minus the characters Windows forbids; [[src/dpconfig/adapters/profile_store.py#clean_input]] cleans input, and [[src/dpconfig/service_layer/save_flow.py#has_non_ascii_names]] stops a Save of a loaded name with other characters, which the Pro skips.
 - A Pro holds up to 63 profiles and a 2020 up to 31 ([[src/dpconfig/domain/profile_limit.py#max_profile_count]]). The loader still reads 64 so older saves reload.
 - Names that differ only by case or by trailing dots and spaces name one folder on FAT. [[src/dpconfig/domain/profile_names.py#folder_key]] treats them as the same profile, and Rename, New, Duplicate, Import and Save refuse such a clash.
 - A key label is two lines of 7 characters; line 1 must not be empty.

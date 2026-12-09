@@ -72,6 +72,19 @@ def _remove_dir_or_link(path: Path) -> None:
         path.rmdir()
 
 
+def _unlink_listed(path: Path) -> None:
+    """Remove the file ``path`` that a listing of its folder found; one already gone is fine while the folder is there.
+
+    B181 (fixed): macOS removes a file's AppleDouble ``._<name>`` file on a FAT card together with
+    the file, after the listing named both. A folder that is gone too (a drive unplugged) still fails (B56).
+    """
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        if not path.parent.is_dir():
+            raise
+
+
 def _try_delete(path: Path, remove: Callable[[Path], None], errors: list[OSError]) -> None:
     try:
         remove(path)
@@ -93,8 +106,8 @@ def _delete_content(path: Path, errors: list[OSError]) -> None:
     for folder, dirs, files in islice(os.walk(path, onerror=errors.append), 1):
         for name in dirs:
             _delete_content(Path(folder) / name, errors)
-        for name in files:  # B181
-            _try_delete(Path(folder) / name, Path.unlink, errors)
+        for name in files:
+            _try_delete(Path(folder) / name, _unlink_listed, errors)
         for name in dirs:
             _try_delete(Path(folder) / name, _remove_dir_or_link, errors)
 

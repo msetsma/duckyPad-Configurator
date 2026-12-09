@@ -166,7 +166,7 @@ The new layout must show a 2020 without empty Pro parts ([00-mockups.md](00-mock
 | B2 | Save waits for a running stdlib download; status "Fetching standard library..." | `startup_checks.finish_stdlib_fetch` | 4.8 done | both |
 | B3 | Refuse linked profile folders and linked files (B108, B110), or a link check that fails; status "Save cancelled", nothing written | `save_flow.has_linked_profiles`, `save_flow.linked_profiles_text`, `save_flow.LINK_CHECK_FAILED_TEXT` | 4.8 done | both |
 | B4 | Refuse more profiles than the target loads (63 or 31) | `save_flow.has_too_many_profiles`, `save_flow.too_many_profiles_text` | 4.8 done | both |
-| B5 | Refuse a profile name over 15 bytes (B105) | `save_flow.has_long_names`, `save_flow.long_names_text` | 4.8 done | both |
+| B5 | Refuse a profile name over 15 bytes (B105), or one with a character outside printable ASCII (B180) | `save_flow.has_long_names`, `save_flow.long_names_text`, `save_flow.has_non_ascii_names` | 4.8 done | both |
 | B6 | Refuse a profile name that ends in a dot or a space (B120) | `save_flow.has_untrimmed_names`, `save_flow.untrimmed_names_text` | 4.8 done | both |
 | B7 | Ask before dropping keys a 2020 has no slot for (see D10) | `save_flow.confirm_dropped_keys` | 4.8 done | 2020 |
 | B8 | Compile every key, press and release; status "Compiling...". An error dialog names profile, key, line, text and message; "Save FAILED!" | `compile_service.compile_all_scripts`, `compile_service.compile_save_listing` | 4.8 done | both |

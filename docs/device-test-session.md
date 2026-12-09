@@ -17,7 +17,7 @@ Run 2026-12-08 by an agent on the owner's Windows 11 PC with the Pro (fw 3.3.5, 
 | C2 | Push to a folder: exit 0, "Done!". |
 | C3, C4, P5 (Windows eject, B19 and B76) | Three pushes with `--profile`: each ended "Ejecting...", "Opening <profile> on the duckyPad...", "Done!", and the pad showed the profile. 23.6 s and 21.4 s from normal mode, 9.1 s with the drive already mounted. |
 | C5 | The delete question refused without `--yes`: exit code 1, the card unchanged. |
-| P7, non-ASCII name | **Failed:** the Pro does not load a profile named `DPTEST ü` (new bug B180, [tech-debt.md](tech-debt.md)). The rename itself worked. |
+| P7, non-ASCII name | **Failed:** the Pro does not load a profile named `DPTEST ü` (bug B180, since fixed: Save now refuses such a name). The rename itself worked. |
 | C6 | Restore push with `--yes`: the card equals the backup, apart from CRLF line ends written as LF (by design); the pad is back on profile 1. |
 
 Run 2026-12-09 by an agent on the owner's Mac (macOS 26.7.2, Apple silicon) with the same Pro, through `push`; the card was backed up first and matched the backup (231 files, md5) at the end.
@@ -26,7 +26,7 @@ Run 2026-12-09 by an agent on the owner's Mac (macOS 26.7.2, Apple silicon) with
 |---|---|
 | B174, macOS | Push with `--profile DPTEST`: "Ejecting...", "Opening DPTEST on the duckyPad...", "Done!", exit 0, 15.3 s; the pad showed profile 7. `posix_volume.flush` returned True in 0.03 s; no eject warning. |
 | B175, macOS half | Plain push: the drive was found again by its label, "Done!", exit 0, 11.2 s. |
-| Restore push with `--yes` | **Failed:** "Could not delete .../profile_DPTEST" for the AppleDouble file `._key1.dsb` (new bug B181, [tech-debt.md](tech-debt.md)). The folder was gone and the card already equal to the backup; the pad was rebooted and put back on profile 1 by `dp_ctl`. |
+| Restore push with `--yes` | **Failed:** "Could not delete .../profile_DPTEST" for the AppleDouble file `._key1.dsb` (bug B181, since fixed in code; its macOS device test is in [tech-debt.md](tech-debt.md) §2). The folder was gone and the card already equal to the backup; the pad was rebooted and put back on profile 1 by `dp_ctl`. |
 
 Still to run: everything else on this page, the new app's steps included (`push` uses the same Connect and Save flows, but not the page or the core process).
 
@@ -81,7 +81,7 @@ The 4.9 checklist in session order, with the other Pro checks put where the pad 
 | P4 | 4.9 P3: if the label offers an update, click it. | The Pro's firmware update page opens. Nothing else changes. | 1 min | [ ] | |
 | P5 | 4.9 P4, P5 (B19, B76, F2 4.9; Save's profile switch, hid-dev-loop §3.1): add a profile `DPTEST`, give key 1 the script `STRING hello` and the name `Hi`, select `DPTEST`, press Save. | Status in order: "Compiling...", "Saving...", "Backing up current profiles...", the sync lines, "Ejecting...", "Opening DPTEST on the duckyPad...", "Done!" with a green dot. The pad reboots and shows `DPTEST`; key 1 types `hello`. If it ends "Saved, but not ejected" (amber dot, "Do not unplug yet"), copy the exact text: B19 and B76 failed. | 4 min | [ ] | |
 | P6 | 4.9 P6: press Connect again. | `DPTEST` and its key 1 are loaded. | 2 min | [ ] | |
-| P7 | hid-dev-loop §3.1, renamed and non-ASCII name: rename `DPTEST` to `DPTEST ü`, select it, Save. | "Opening DPTEST ü on the duckyPad...", "Done!"; the pad shows `DPTEST ü`. Known to fail on fw 3.3.5 (B180): the pad skips the profile. | 3 min | [ ] | |
+| P7 | hid-dev-loop §3.1, renamed and non-ASCII name: rename `DPTEST` to `DPTEST ü`, select it, Save. | Save refuses: "A duckyPad does not load a profile whose name has letters or signs outside plain English", "Save cancelled", nothing written (B180). The app's own Rename drops the `ü`, so make the name in the folder by hand or skip this step. | 3 min | [ ] | |
 | P8 | 4.9 P7: change a key, do not save, press Connect. | "Connect without saving?" with the focus on No. No keeps the edit and the target. | 1 min | [ ] | |
 | P9 | 4.9 P8: remove `DPTEST ü`, press Save, answer No; press Save again, answer Yes. | "Delete profiles?" with the focus on No. No gives "Save cancelled" and the edit stays unsaved; Yes deletes it and ends "Done!". | 3 min | [ ] | |
 | P10 | 4.10 undo on a device: Connect, swap two keys by drag in a test profile, press Ctrl+Z, Save. | The swap is undone before the Save; the pad's keys are as before. | 3 min | [ ] | |
