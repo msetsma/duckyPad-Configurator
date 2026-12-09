@@ -117,6 +117,12 @@ The shell brings the main window back with its last size, position and maximised
 
 [[app/src-tauri/src/window_state.rs#restore]] places the hidden window before showing it: on the same monitor (by name, then origin) clamped with its frame to the work area, else centred on the primary monitor ([[app/src-tauri/src/window_state.rs#place]]). [[app/src-tauri/src/window_state.rs#Tracker]] follows moves and resizes and keeps the last normal rect while maximised or minimised; on Windows the move that maximises reports a normal window, so the resize after it takes that move back. On macOS [[app/src-tauri/src/window_state.rs#put]] passes the rect in points of the monitor it lands on, since macOS converts physical px with the window's current scale. The file `window-state.json` in the app config folder is written once, at exit, through a temporary file ([[app/src-tauri/src/window_state.rs#write_replacing]]). The Tauri window-state plugin was not used: it stores physical px and clamps neither size nor position.
 
+## Design renders
+
+`pnpm shots` renders the page against the fake core in Chromium, light and dark, to `app/shots-out/` for design review; the redesign epic F18 uses it ([[docs/ui-redesign/README.md]]).
+
+[[app/shots/scenes.spec.ts]] drives the page into each scene and saves a PNG, a video with `--video`, and for the tour a contact sheet of one frame per step, so an agent can review a flow from one image. [[app/shots/mockups.spec.ts]] renders the static mockups in `docs/ui-redesign/mockups/` and [[app/shots/board.spec.ts]] puts them side by side. [[app/shots/gifs.spec.ts]] records each demo of [[app/shots/demos]] as a GIF through [[app/shots/gif.ts#recordGif]]. [[app/shots/run.mjs]] maps the flags to Playwright. Nothing compares pixels; the renders are for people and agents to look at.
+
 ## Windows test installer
 
 A manual run of [[.github/workflows/app.yml]] builds an unsigned NSIS installer for Windows. [[app/build-windows-test.ps1]] freezes the Python core, and [[app/src-tauri/windows-test.conf.json]] includes it under the installed resources.

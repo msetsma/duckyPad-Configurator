@@ -1,0 +1,1490 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>duckyPad Configurator</title>
+<meta name="description" content="Mockup C, editor first: the duckyScript editor is the main surface, with a profile tree, a docked pad map drawn like the real device and a properties panel.">
+<style>
+/* Direction C, "editor first". Static mockup: no network, no build. Light and dark follow the OS. */
+:root {
+  color-scheme: light dark;
+  --rail: #d3dfdb;
+  --side: #e6eeeb;
+  --paper: #fafcfb;
+  --panel: #eef3f1;
+  --bar: #d3dfdb;
+  --ink: #132426;
+  --ink-2: #3a4d50;
+  --ink-3: #536669;
+  --line: #c3d1cc;
+  --line-2: #dbe5e1;
+  --hover: #dde7e3;
+  --accent: #0a6b62;
+  --accent-ink: #ffffff;
+  --accent-soft: #cde6e0;
+  --duck: #e9b308;
+  --duck-ink: #6f5200;
+  --err: #b3261e;
+  --err-soft: #fbe4e1;
+  --err-line: #fdf0ee;
+  --ok: #1b7344;
+  --cur-line: #f0f5f3;
+  --gutter: #586a6d;
+  --body: #1f2c2e;
+  --body-edge: #3a4b4e;
+  --key-off: #34444a;
+  --tog-knob: #fafcfb;
+  --sx-c: #5a716c;
+  --sx-k: #7b2f98;
+  --sx-y: #0b5e86;
+  --sx-f: #8a4b00;
+  --sx-n: #a1371f;
+  --sx-s: #2e6b1f;
+  --sx-v: #1d5bbf;
+  --shadow: 0 1px 0 rgba(19, 36, 38, .06), 0 8px 24px -12px rgba(19, 36, 38, .35);
+  --ui: Bahnschrift, "DIN Alternate", "DIN 2014", Barlow, "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", "Cascadia Code", "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --rail: #16292e;
+    --side: #1a2f35;
+    --paper: #14252b;
+    --panel: #1a2f35;
+    --bar: #16292e;
+    --ink: #e3eeeb;
+    --ink-2: #bfd0cc;
+    --ink-3: #9ab0ac;
+    --line: #2d474e;
+    --line-2: #233b41;
+    --hover: #22393f;
+    --accent: #5cc7b6;
+    --accent-ink: #0a2421;
+    --accent-soft: #1f4a47;
+    --duck: #f2c230;
+    --duck-ink: #f2c230;
+    --err: #ff9d8f;
+    --err-soft: #46282b;
+    --err-line: #2a2629;
+    --ok: #79d39c;
+    --cur-line: #182c32;
+    --gutter: #8aa19d;
+    --body: #0f1d21;
+    --body-edge: #35525a;
+    --key-off: #253a40;
+    --tog-knob: #9ab0ac;
+    --sx-c: #8fa8a2;
+    --sx-k: #d9a4f0;
+    --sx-y: #7cc8ee;
+    --sx-f: #f0b46a;
+    --sx-n: #f59a86;
+    --sx-s: #a5dc95;
+    --sx-v: #9dbcff;
+    --shadow: 0 1px 0 rgba(0, 0, 0, .2), 0 10px 28px -12px rgba(0, 0, 0, .7);
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 13px/1.35 var(--ui);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 30px;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+kbd {
+  font: 500 11px/1 var(--ui);
+  padding: 2px 4px 3px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  color: var(--ink-2);
+  background: var(--paper);
+  white-space: nowrap;
+}
+mark { background: color-mix(in srgb, var(--duck) 45%, transparent); color: inherit; border-radius: 2px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* ---------- shell ---------- */
+.app {
+  display: grid;
+  grid-template-columns: 58px 252px minmax(0, 1fr) 292px;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+
+/* ---------- activity rail ---------- */
+.rail {
+  background: var(--rail);
+  display: flex; flex-direction: column; align-items: stretch;
+  padding: 6px 0;
+  border-right: 1px solid var(--line);
+}
+.rail button {
+  position: relative;
+  border: 0; background: none;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 8px 2px 7px;
+  color: var(--ink-2);
+  font-size: 11px; letter-spacing: .01em;
+}
+.rail button svg.i { width: 20px; height: 20px; }
+.rail button:hover { color: var(--ink); background: var(--hover); }
+.rail button[aria-current="page"] { color: var(--ink); font-weight: 600; }
+.rail button[aria-current="page"]::before {
+  content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent);
+}
+.rail .grow { flex: 1; }
+.rail .badge { position: absolute; top: 7px; right: 15px; width: 7px; height: 7px; border-radius: 50%; background: var(--duck); box-shadow: 0 0 0 2px var(--rail); }
+
+/* ---------- explorer ---------- */
+.explorer {
+  background: var(--side);
+  border-right: 1px solid var(--line);
+  display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr);
+  min-width: 0; min-height: 0;
+}
+.ex-head { display: flex; align-items: center; gap: 6px; padding: 10px 8px 6px 14px; }
+.ex-head h1 { font-size: 14px; font-weight: 600; margin: 0; }
+.ex-head .count { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.ex-head .acts { margin-left: auto; display: flex; gap: 1px; }
+.ibtn {
+  border: 0; background: none; color: var(--ink-2);
+  width: 26px; height: 26px; border-radius: 5px;
+  display: inline-grid; place-items: center; padding: 0;
+}
+.ibtn:hover { background: var(--hover); color: var(--ink); }
+.goto {
+  margin: 0 8px 8px 10px;
+  display: flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 5px 0 8px;
+  border: 1px solid var(--line); border-radius: 6px;
+  background: var(--paper); color: var(--ink-3);
+}
+.goto input { border: 0; background: none; outline: 0; min-width: 0; flex: 1; padding: 0; color: var(--ink); }
+.goto input::placeholder { color: var(--ink-3); opacity: 1; }
+.goto:focus-within { border-color: var(--accent); }
+
+.tree { overflow-y: auto; overflow-x: hidden; padding: 0 0 8px; scrollbar-width: thin; }
+.tree .none { margin: 8px 14px; color: var(--ink-3); }
+.row {
+  display: flex; align-items: center; gap: 6px;
+  height: 23px; padding: 0 10px 0 calc(8px + var(--d, 0) * 14px);
+  white-space: nowrap; cursor: default; position: relative;
+  border: 0; background: none; width: 100%; text-align: left;
+}
+.row:hover { background: var(--hover); }
+.row .chev { width: 12px; height: 12px; transition: transform .12s; color: var(--ink-3); }
+.row[aria-expanded="false"] .chev { transform: rotate(-90deg); }
+.row .fold { border: 0; background: none; padding: 0; display: flex; align-items: center; gap: 6px; color: inherit; }
+.sw { width: 10px; height: 10px; border-radius: 3px; background: var(--c); flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); }
+.row .nm { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.row .ix { margin-left: auto; color: var(--ink-3); font-size: 12px; }
+.row.prof { font-weight: 600; height: 26px; }
+.row.prof .ix { font-weight: 400; }
+.row.grp { color: var(--ink-2); }
+.row.grp .ix { font-size: 11.5px; }
+.slot { color: var(--ink-3); min-width: 66px; font-size: 12px; }
+.row.key .nm { color: var(--ink); flex: none; }
+.row.vacant .nm { color: var(--ink-3); font-style: italic; }
+.row.empty, .row.empty .slot { color: var(--ink-3); }
+.marks { margin-left: auto; display: flex; gap: 4px; align-items: center; }
+.marks i { width: 7px; height: 7px; display: block; }
+.marks .p { border-radius: 50%; background: var(--ink-2); }
+.marks .r { border-radius: 1.5px; background: var(--accent); }
+.marks .no { visibility: hidden; }
+.marks .bad { width: auto; height: auto; font: 700 11px/1 var(--ui); color: var(--err); font-style: normal; padding-right: 2px; }
+.row.open { background: var(--accent-soft); }
+.row.open .slot { color: var(--ink-2); }
+.row.open::before { content: ""; position: absolute; left: 0; top: 3px; bottom: 3px; width: 3px; border-radius: 0 3px 3px 0; background: var(--duck); }
+.row.sel { box-shadow: inset 0 0 0 1px var(--accent); background: var(--hover); }
+.pager { margin-left: auto; display: flex; align-items: center; gap: 0; }
+.pager .ibtn { width: 20px; height: 20px; }
+.pager .ibtn svg.i { width: 12px; height: 12px; }
+.pager span { font-size: 11.5px; color: var(--ink-3); padding: 0 2px; }
+.row .gap { color: var(--ink-3); }
+.row .tag { font-size: 11px; color: var(--duck-ink); border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 6px; }
+
+.ex-foot { border-top: 1px solid var(--line); padding: 7px 12px 8px 14px; display: grid; gap: 7px; color: var(--ink-3); font-size: 11.5px; }
+.legend { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.legend span { display: inline-flex; gap: 5px; align-items: center; }
+.legend i { width: 7px; height: 7px; display: inline-block; }
+.legend .p { border-radius: 50%; background: var(--ink-2); }
+.legend .r { border-radius: 1.5px; background: var(--accent); }
+.mock-toggle {
+  justify-self: start;
+  border: 1px dashed var(--ink-3); border-radius: 5px; background: none;
+  padding: 3px 8px; color: var(--ink-2); font-size: 11.5px;
+}
+.mock-toggle:hover { color: var(--ink); border-color: var(--ink); }
+
+/* ---------- editor ---------- */
+.editor { display: grid; grid-template-rows: 36px 32px minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); min-width: 0; min-height: 0; background: var(--paper); }
+.tabs { display: flex; align-items: stretch; background: var(--side); border-bottom: 1px solid var(--line); min-width: 0; }
+.tablist { display: flex; min-width: 0; flex: 1; overflow: hidden; }
+.tab {
+  position: relative; display: flex; align-items: center; gap: 7px;
+  padding: 0 8px 0 12px; min-width: 0; max-width: 250px;
+  border: 0; border-right: 1px solid var(--line); background: none; color: var(--ink-2);
+  white-space: nowrap;
+}
+.tab:hover { color: var(--ink); }
+.tab .where { color: var(--ink-3); }
+.tab .what { overflow: hidden; text-overflow: ellipsis; }
+.tab .x { width: 18px; height: 18px; border-radius: 4px; display: grid; place-items: center; color: var(--ink-3); flex: none; }
+.tab .x:hover { background: var(--hover); color: var(--ink); }
+.tab .x svg.i { width: 12px; height: 12px; }
+.tab .dirty { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-2); }
+.tab[aria-selected="true"] { background: var(--paper); color: var(--ink); margin-bottom: -1px; }
+.tab[aria-selected="true"]::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--duck); }
+.tabtools { display: flex; align-items: center; gap: 2px; padding: 0 6px; border-left: 1px solid var(--line); }
+.ibtn[aria-pressed="true"] { color: var(--accent); }
+
+.crumbs { display: flex; align-items: center; gap: 6px; padding: 0 10px 0 14px; border-bottom: 1px solid var(--line-2); color: var(--ink-2); min-width: 0; white-space: nowrap; }
+.crumbs .trail { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
+.crumbs .sep { color: var(--ink-3); }
+.crumbs b { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.crumbs .sp { flex: 1; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; flex: none; }
+.seg[hidden] { display: none; }
+.seg button { border: 0; background: none; padding: 2px 9px; color: var(--ink-2); font-size: 12px; display: inline-flex; align-items: center; gap: 5px; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.seg .has { width: 6px; height: 6px; border-radius: 1.5px; background: var(--accent); }
+.link-btn { border: 0; background: none; color: var(--accent); display: inline-flex; gap: 5px; align-items: center; padding: 3px 4px; border-radius: 5px; font-size: 12.5px; flex: none; }
+.link-btn:hover { background: var(--hover); }
+
+/* work area: the script panes, then the docked pad map. The map never covers code. */
+.work { display: grid; grid-template-columns: minmax(0, 1fr) auto; min-height: 0; min-width: 0; }
+.panes { display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; min-width: 0; }
+.panes[data-view="both"] { grid-template-rows: minmax(0, 1.45fr) minmax(0, 1fr); }
+.panes[data-view="both"] .pane-r { border-top: 1px solid var(--line); }
+.panes[data-view="press"] .pane-r, .panes[data-view="uh"] .pane-r, .panes[data-view="release"] .pane-p { display: none; }
+.pane { display: grid; grid-template-rows: 28px minmax(0, 1fr); min-height: 0; min-width: 0; }
+.pane-h { display: flex; align-items: center; gap: 10px; padding: 0 12px 0 14px; color: var(--ink-2); font-size: 12px; white-space: nowrap; overflow: hidden; }
+.pane-h .t { color: var(--ink); font-weight: 600; font-size: 12.5px; }
+.pane-h .bad { color: var(--err); display: inline-flex; align-items: center; gap: 4px; }
+.pane-h .good { color: var(--ok); display: inline-flex; align-items: center; gap: 4px; }
+.pane-h svg.i { width: 13px; height: 13px; }
+
+.code { font: 400 13.5px/22px var(--mono); overflow: auto; padding: 2px 0 12px; font-variant-ligatures: none; cursor: text; outline: 0; }
+.ln { display: grid; grid-template-columns: 52px minmax(0, 1fr); min-height: 22px; }
+.ln .n { text-align: right; padding-right: 14px; color: var(--gutter); user-select: none; position: relative; }
+.ln .t { white-space: pre; padding-left: 2px; }
+.code:focus .ln.cur { background: var(--cur-line); }
+.code:focus .ln.cur .n { color: var(--ink); }
+.ln.err { background: var(--err-line); }
+.ln.err .n { color: var(--err); font-weight: 700; }
+.ln.err .n::before { content: ""; position: absolute; left: 10px; top: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--err); }
+.c { color: var(--sx-c); font-style: italic; }
+.k { color: var(--sx-k); }
+.y { color: var(--sx-y); }
+.f { color: var(--sx-f); }
+.nu { color: var(--sx-n); }
+.v { color: var(--sx-v); }
+.s { color: var(--sx-s); }
+.bad-tok { text-decoration: wavy underline var(--err); text-decoration-thickness: 1.4px; text-underline-offset: 4px; }
+.caret { display: none; width: 2px; height: 17px; margin: 0 -1px; background: var(--ink); vertical-align: -3px; position: relative; }
+.code:focus .caret { display: inline-block; }
+.ph { color: var(--ink-3); font-style: italic; white-space: normal; }
+.diag {
+  margin: 2px 16px 6px 54px;
+  display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 1px;
+  padding: 7px 12px 8px 10px;
+  border-left: 3px solid var(--err);
+  background: var(--err-soft);
+  border-radius: 0 6px 6px 0;
+  font: 13px/1.4 var(--ui);
+  max-width: 520px;
+  cursor: default;
+}
+.diag svg.i { color: var(--err); margin-top: 1px; }
+.diag b { font-weight: 600; color: var(--ink); }
+.diag b code { font: 600 12.5px var(--mono); color: var(--err); }
+.diag span { grid-column: 2; color: var(--ink-2); }
+.diag span code { font: 600 12.5px var(--mono); color: var(--ink); }
+.measure { position: absolute; visibility: hidden; white-space: pre; }
+
+/* ---------- pad map: docked beside the scripts, folds to a strip ---------- */
+.mapcol {
+  width: 214px; min-height: 0;
+  border-left: 1px solid var(--line-2); background: var(--paper);
+  display: flex; flex-direction: column;
+  overflow: hidden auto; scrollbar-width: thin;
+}
+.map-h { height: 28px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 4px 0 12px; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.map-h .t { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.map-h .sw { width: 9px; height: 9px; }
+.map-h .pg { margin-left: auto; display: flex; align-items: center; }
+.map-h .ibtn, .mod-h .ibtn { width: 22px; height: 22px; }
+.map-h .ibtn svg.i, .mod-h .ibtn svg.i { width: 12px; height: 12px; }
+.map-body { display: grid; justify-items: center; gap: 14px; padding: 6px 14px 14px; }
+.map-strip { display: none; }
+.mapcol.shut { width: 36px; }
+.mapcol.shut .map-h, .mapcol.shut .map-body { display: none; }
+.mapcol.shut .map-strip { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 4px; }
+.map-strip .vt { writing-mode: vertical-rl; transform: rotate(180deg); color: var(--ink-2); font-size: 12px; }
+
+/* The device, drawn in mm from the upstream key maps (scale set in the script). */
+.dev-wrap { position: relative; transition: width .45s, height .45s; }
+.dev {
+  position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  transition: transform .5s cubic-bezier(.3, .7, .2, 1);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--body) 86%, #fff) 0%, var(--body) 55%);
+  border: 1px solid var(--body-edge);
+  border-radius: 5px;
+  box-shadow: var(--shadow);
+}
+.dev.land { transform: translate(-50%, -50%) rotate(-90deg); }
+.dev > * { position: absolute; }
+.up { transition: transform .5s cubic-bezier(.3, .7, .2, 1); }
+.dev.land .up { transform: rotate(90deg); }
+.k-btn {
+  border: 0; padding: 0; border-radius: 3px;
+  background: var(--c, var(--key-off));
+  box-shadow: inset 0 -2px 0 rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.2);
+  color: var(--fg, #fff);
+}
+.k-btn.off { background: var(--key-off); box-shadow: inset 0 -2px 0 rgba(0,0,0,.25); }
+.k-btn:hover { filter: brightness(1.15); }
+.k-btn .lb { position: absolute; inset: 0; display: grid; place-items: center; font: 600 8.5px/1 var(--ui); letter-spacing: .01em; overflow: hidden; pointer-events: none; }
+@media (prefers-color-scheme: dark) {
+  .k-btn:not(.off) { box-shadow: inset 0 -2px 0 rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.18), 0 0 9px -2px var(--c); }
+}
+.k-btn.open { box-shadow: 0 0 0 2px var(--body), 0 0 0 4px var(--duck), 0 0 14px 2px rgba(242, 194, 48, .5); z-index: 1; }
+.k-btn.erred::after { content: ""; position: absolute; right: 2px; top: 2px; width: 5px; height: 5px; border-radius: 50%; background: #ff6b5b; box-shadow: 0 0 0 1px var(--body); }
+.knob {
+  border: 0; padding: 0; border-radius: 50%;
+  background:
+    radial-gradient(circle at 36% 30%, rgba(255,255,255,.55), rgba(255,255,255,0) 40%),
+    radial-gradient(circle, #b4bec2 0 60%, #7d888d 66%, #9aa5aa 100%);
+  box-shadow: 0 0 0 1px #0b1517, 0 2px 4px rgba(0,0,0,.5);
+}
+.knob::before {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: repeating-conic-gradient(rgba(0,0,0,.38) 0 6deg, rgba(255,255,255,.1) 6deg 12deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 64%, #000 67%);
+  mask: radial-gradient(circle, transparent 0 64%, #000 67%);
+}
+.knob.none { filter: brightness(.62) saturate(.4); }
+.knob.open { box-shadow: 0 0 0 2px var(--body), 0 0 0 4px var(--duck), 0 0 14px 2px rgba(242, 194, 48, .5); z-index: 1; }
+.knob:hover { filter: brightness(1.08); }
+.oled { background: #05090b; border-radius: 2px; box-shadow: inset 0 0 0 1px #2c3d42; }
+.oled .scr {
+  position: absolute; left: 50%; top: 50%;
+  width: var(--sw); height: var(--sh);
+  transform: translate(-50%, -50%);
+  display: grid; place-content: center; text-align: center; gap: 2px;
+  font: 600 8px/1.15 var(--ui); color: #bfeee6; letter-spacing: .02em; overflow: hidden;
+}
+.oled .scr > * { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
+.oled .scr { grid-template-columns: minmax(0, 1fr); }
+.oled .scr b { font-weight: 700; color: #fff; }
+.dev.land .oled .scr { width: var(--sh); height: var(--sw); transform: translate(-50%, -50%) rotate(90deg); }
+.fpc { background: linear-gradient(#b98a2a, #7d5e1b); opacity: .55; border-radius: 1px; }
+.usb { background: #8f9a9e; border-radius: 1px 1px 3px 3px; box-shadow: inset 0 0 0 1px #5b676b; }
+.usb::after { content: ""; position: absolute; left: 20%; right: 20%; top: 38%; height: 34%; border-radius: 2px; background: #182124; }
+.xport { background: #0a1214; border-radius: 0 2px 2px 0; box-shadow: inset 0 0 0 1px #2f4247; }
+.tact { background: #aab4b8; border-radius: 1.5px; box-shadow: inset 0 0 0 1px #6c777b; cursor: help; }
+.tact::after { content: ""; position: absolute; inset: 24%; border-radius: 50%; background: #2a3336; box-shadow: inset 0 1px 0 rgba(255,255,255,.18); }
+.sign { display: grid; place-items: center; font: 600 9px/1 var(--ui); color: #c9d8d4; pointer-events: none; }
+
+/* Expansion module: a separate strip under the device, one module at a time */
+.mod { width: 100%; display: grid; gap: 6px; }
+.mod-h { display: flex; align-items: center; font-size: 12px; color: var(--ink-2); }
+.mod-h b { color: var(--ink); font-weight: 600; }
+.mod-h .pg { margin-left: auto; display: flex; align-items: center; }
+.mod-h .pg span { font-size: 11.5px; color: var(--ink-3); padding: 0 2px; }
+.mod-box { background: var(--body); border: 1px solid var(--body-edge); border-radius: 5px; padding: 6px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; box-shadow: var(--shadow); }
+.mod-box .k-btn { position: relative; height: 22px; }
+.mod-box .k-btn .lb { font-size: 9.5px; gap: 3px; grid-auto-flow: column; }
+.mod-box .k-btn .lb small { font-size: 8px; opacity: .7; }
+.mod-box .k-btn.off .lb { color: #9fb2ae; font-weight: 400; }
+
+/* ---------- properties ---------- */
+.props { background: var(--panel); border-left: 1px solid var(--line); display: grid; grid-template-rows: 36px minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); min-width: 0; min-height: 0; }
+.props-h { display: flex; align-items: center; gap: 6px; padding: 0 6px 0 14px; border-bottom: 1px solid var(--line); background: var(--side); }
+.props-h h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.props-h .ibtn { margin-left: auto; }
+.props-body { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+.props-strip { display: none; }
+.sec { padding: 10px 14px 14px; border-bottom: 1px solid var(--line); }
+.sec-h { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 13px; font-weight: 600; border: 0; background: none; padding: 0; width: 100%; text-align: left; }
+.sec-h .chev { width: 12px; height: 12px; color: var(--ink-3); }
+.sec-h .sub { font-weight: 400; color: var(--ink-3); margin-left: auto; font-size: 12px; }
+.namebox { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; align-items: start; }
+.cap {
+  height: 56px; border-radius: 7px; background: var(--c);
+  box-shadow: inset 0 -3px 0 rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.25), 0 0 0 1px rgba(0,0,0,.12);
+  display: grid; place-content: center; text-align: center;
+  font: 600 13px/1.15 var(--ui); color: var(--fg, #0b1a17);
+}
+.cap.off { background: var(--key-off); color: #9fb2ae; font-weight: 400; font-size: 11.5px; }
+.lines { display: grid; gap: 5px; grid-template-columns: minmax(0, 1fr); }
+.fld { display: flex; align-items: center; height: 26px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); padding: 0 7px 0 4px; }
+.fld:focus-within { border-color: var(--accent); }
+.fld .lbl { color: var(--ink-3); font-size: 11.5px; width: 14px; text-align: center; }
+.fld input { border: 0; background: none; outline: 0; min-width: 0; width: 0; flex: 1; padding: 0 4px; font: 400 13.5px var(--mono); }
+.fld input::placeholder { color: var(--ink-3); opacity: 1; font-family: var(--ui); font-size: 12.5px; }
+.fld .cnt { font-size: 11.5px; color: var(--ink-3); }
+.fld input:disabled { color: var(--ink-3); }
+.hint { margin: 6px 0 0; color: var(--ink-3); font-size: 12px; line-height: 1.35; }
+.opts { display: grid; gap: 1px; margin-top: 10px; }
+.opt { display: flex; align-items: center; gap: 9px; min-height: 30px; }
+.opt .lab { flex: 1; min-width: 0; }
+.opt .lab small { display: block; color: var(--ink-3); font-size: 11.5px; }
+.tog { width: 30px; height: 17px; border-radius: 9px; border: 0; padding: 0; background: var(--line); position: relative; flex: none; }
+.tog::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: var(--tog-knob); box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: left .12s; }
+.tog[aria-checked="true"] { background: var(--accent); }
+.tog[aria-checked="true"]::after { left: 15px; background: var(--accent-ink); }
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); padding: 2px 7px 2px 3px; font-size: 12px; color: var(--ink-2); }
+.chip i { width: 16px; height: 16px; border-radius: 3px; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+.chip[disabled] { cursor: default; border-style: dashed; color: var(--ink-3); }
+.chip[disabled] i { background: none; box-shadow: inset 0 0 0 1px var(--ink-3); }
+.danger { margin-top: 10px; display: flex; align-items: center; gap: 8px; }
+.danger button { border: 1px solid var(--line); background: var(--paper); color: var(--err); border-radius: 5px; padding: 4px 10px; font-size: 12.5px; }
+.danger button:hover { border-color: var(--err); }
+.danger span { font-size: 12px; color: var(--ink-3); }
+.subhead { margin: 10px 0 2px; color: var(--ink-2); font-size: 12px; }
+
+/* ---------- status bar ---------- */
+.status {
+  background: var(--bar); border-top: 1px solid var(--line);
+  display: flex; align-items: stretch; gap: 0;
+  font-size: 12.5px; color: var(--ink-2); white-space: nowrap; min-width: 0;
+}
+.st { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 0; background: none; color: inherit; min-width: 0; }
+button.st:hover { background: var(--hover); color: var(--ink); }
+.st svg.i { width: 14px; height: 14px; }
+.st b { color: var(--ink); font-weight: 600; }
+.st .live { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.st + .st { border-left: 1px solid var(--line); }
+.status .sp { flex: 1; min-width: 0; }
+.st.err { color: var(--err); }
+.st.err b { color: var(--err); }
+.st.good { color: var(--ok); }
+.st.uns i { width: 8px; height: 8px; border-radius: 50%; background: var(--duck); box-shadow: 0 0 0 1px var(--duck-ink); }
+.st.uns b { color: var(--ink); }
+.save {
+  border: 0; background: var(--accent); color: var(--accent-ink);
+  display: inline-flex; align-items: center; gap: 8px; padding: 0 12px 0 14px; font-weight: 600;
+}
+.save:hover { filter: brightness(1.08); }
+.save kbd { background: transparent; color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent-ink) 45%, transparent); font-weight: 400; }
+.st .short { display: none; }
+
+/* ---------- duckyPad 2020 view (mockup toggle) ---------- */
+.m2020 .pro-only { display: none !important; }
+.only-2020 { display: none; }
+.m2020 .only-2020 { display: revert; }
+
+/* ---------- narrow window ---------- */
+@media (max-width: 1100px) {
+  .app { grid-template-columns: 52px 228px minmax(0, 1fr) 40px; }
+  .ex-head { padding-left: 12px; gap: 4px; }
+  .ex-head .ibtn { width: 24px; }
+  .pager .long { display: none; }
+  .rail button { font-size: 10.5px; padding: 8px 0 7px; }
+  .props { grid-template-rows: 36px minmax(0, 1fr); }
+  .props-h, .props-body { display: none; }
+  .props-strip { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 5px; grid-row: 1 / -1; }
+  .props-strip .vt { writing-mode: vertical-rl; transform: rotate(180deg); color: var(--ink-2); font-size: 12px; margin-top: 8px; }
+  body.props-open .props { position: fixed; right: 0; top: 0; bottom: 30px; width: 292px; z-index: 5; box-shadow: var(--shadow); grid-template-rows: 36px minmax(0, 1fr); }
+  body.props-open .props-h { display: flex; }
+  body.props-open .props-body { display: block; }
+  body.props-open .props-strip { display: none; }
+  .tab .where { display: none; }
+  .tab { max-width: 170px; }
+  .crumbs .crumb-grp { display: none; }
+  .link-btn .long { display: none; }
+  .st .long { display: none; }
+  .st .short { display: inline; }
+  .st { padding: 0 8px; }
+  .mapcol { width: 204px; }
+  .map-body { padding-left: 10px; padding-right: 10px; }
+}
+@media (max-height: 700px) {
+  .row { height: 22px; }
+  .row.prof { height: 24px; }
+  .ex-foot { gap: 5px; padding-top: 6px; padding-bottom: 6px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-profiles" viewBox="0 0 20 20"><path d="M10 3 3 6.8l7 3.8 7-3.8L10 3Z"/><path d="m3 10.2 7 3.8 7-3.8"/><path d="m3 13.6 7 3.8 7-3.8"/></symbol>
+    <symbol id="i-keys" viewBox="0 0 20 20"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/></symbol>
+    <symbol id="i-header" viewBox="0 0 20 20"><path d="M5 2.5h7l3.5 3.5v11.5H5Z"/><path d="M12 2.5V6h3.5"/><path d="M8.5 9.5 7 11.5l1.5 2M11.5 9.5l1.5 2-1.5 2"/></symbol>
+    <symbol id="i-backups" viewBox="0 0 20 20"><path d="M3.5 10a6.5 6.5 0 1 0 2-4.7"/><path d="M3.2 3.5v3.3h3.3"/><path d="M10 6.5V10l2.5 1.8"/></symbol>
+    <symbol id="i-device" viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M5 6.5h1.6M8 6.5h1.6M5 9.5h1.6M8 9.5h1.6M5 12.5h1.6M8 12.5h1.6" stroke-width="2"/><circle cx="14" cy="6.6" r="1.4"/><rect x="12.2" y="10" width="3.6" height="3.6" rx=".6"/></symbol>
+    <symbol id="i-help" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M8 8.2a2 2 0 1 1 2.8 1.8c-.5.2-.8.6-.8 1.1v.4"/><path d="M10 14h.01" stroke-width="2.2"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 20 20"><path d="M3.5 6h7.5M15.5 6h1M3.5 14h2M10 14h6.5"/><circle cx="13.2" cy="6" r="2"/><circle cx="7.7" cy="14" r="2"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4.5v11M4.5 10h11"/></symbol>
+    <symbol id="i-import" viewBox="0 0 20 20"><path d="M10 3v9M6.5 8.5 10 12l3.5-3.5"/><path d="M3.5 13v2.5a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V13"/></symbol>
+    <symbol id="i-export" viewBox="0 0 20 20"><path d="M10 12.5V3.5M6.5 7 10 3.5 13.5 7"/><path d="M3.5 13v2.5a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V13"/></symbol>
+    <symbol id="i-more" viewBox="0 0 20 20"><path d="M5 10h.01M10 10h.01M15 10h.01" stroke-width="2.6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5"/><path d="m13 13 3.5 3.5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 12 12"><path d="m3 4.5 3 3 3-3"/></symbol>
+    <symbol id="i-left" viewBox="0 0 12 12"><path d="M7.5 3 4.5 6l3 3"/></symbol>
+    <symbol id="i-right" viewBox="0 0 12 12"><path d="M4.5 3l3 3-3 3"/></symbol>
+    <symbol id="i-x" viewBox="0 0 12 12"><path d="m3.5 3.5 5 5M8.5 3.5l-5 5"/></symbol>
+    <symbol id="i-book" viewBox="0 0 20 20"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16v12H5.5A1.5 1.5 0 0 0 4 16.5Z"/><path d="M4 16.5A1.5 1.5 0 0 0 5.5 18H16v-3"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M12.5 4v12"/></symbol>
+    <symbol id="i-errc" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 6.5v4.2M10 13.5h.01" stroke-width="2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="m6.8 10.2 2.2 2.2 4.2-4.6"/></symbol>
+    <symbol id="i-usb" viewBox="0 0 20 20"><rect x="6" y="9" width="8" height="8.5" rx="1.5"/><path d="M7.5 9V3h5v6"/><path d="M9.2 5.2v1.2M10.8 5.2v1.2"/></symbol>
+    <symbol id="i-drive" viewBox="0 0 20 20"><rect x="3" y="6" width="14" height="8" rx="2"/><path d="M13.5 10h.01" stroke-width="2.2"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 20 20"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h3.2l1.6 1.8h6.2A1.5 1.5 0 0 1 17 8.3v6.2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5Z"/></symbol>
+    <symbol id="i-key" viewBox="0 0 20 20"><rect x="3.5" y="3.5" width="13" height="13" rx="3"/><path d="M7 13h6"/></symbol>
+  </defs>
+</svg>
+
+<div class="app">
+
+  <!-- Activity rail: one view per job -->
+  <nav class="rail" aria-label="Views">
+    <button aria-current="page" title="Profiles and their keys (Ctrl+Shift+E)"><svg class="i"><use href="#i-profiles"/></svg>Profiles</button>
+    <button title="Find a key in any profile, by name or script text (Ctrl+Shift+F)"><svg class="i"><use href="#i-keys"/></svg>Keys</button>
+    <button title="User header and standard library"><svg class="i"><use href="#i-header"/></svg>Header</button>
+    <button title="Backups: open the folder, restore one, how many to keep"><svg class="i"><use href="#i-backups"/></svg>Backups</button>
+    <button title="Connect, firmware, clock, open a folder"><svg class="i"><use href="#i-device"/></svg>Device</button>
+    <span class="grow"></span>
+    <button title="User manual, Profile Autoswitcher, Discord, troubleshooting, accessories, duckyPad Pro"><svg class="i"><use href="#i-help"/></svg>Links</button>
+    <button title="Theme, zoom, shortcuts. App update available"><svg class="i"><use href="#i-settings"/></svg>Settings<span class="badge" aria-label="App update available"></span></button>
+  </nav>
+
+  <!-- Explorer: profiles as a tree, each opening to its keys, encoders and expansion channels -->
+  <aside class="explorer" aria-label="Profiles">
+    <div class="ex-head">
+      <h1>Profiles</h1>
+      <span class="count"><span class="pro-only">6 of 63</span><span class="only-2020">6 of 31</span></span>
+      <span class="acts">
+        <button class="ibtn" title="New profile"><svg class="i"><use href="#i-plus"/></svg></button>
+        <button class="ibtn" title="Import a profile .zip"><svg class="i"><use href="#i-import"/></svg></button>
+        <button class="ibtn" title="Export profiles as .zip"><svg class="i"><use href="#i-export"/></svg></button>
+        <button class="ibtn" title="Duplicate, rename, move, remove"><svg class="i"><use href="#i-more"/></svg></button>
+      </span>
+    </div>
+    <label class="goto"><svg class="i"><use href="#i-search"/></svg><span class="vh">Go to</span><input id="goto" placeholder="Go to key or profile" autocomplete="off" spellcheck="false"><kbd>Ctrl+P</kbd></label>
+
+    <div class="tree" id="tree" role="tree" aria-label="Profiles and keys"></div>
+
+    <div class="ex-foot">
+      <div class="legend"><span><i class="p"></i>Press script</span><span><i class="r"></i>Release script</span></div>
+      <button class="mock-toggle" data-act="model" title="Mockup only. The real app takes the model from the device or folder.">Mockup: show as duckyPad 2020</button>
+    </div>
+  </aside>
+
+  <!-- Editor: the hero -->
+  <main class="editor">
+    <div class="tabs">
+      <div class="tablist" id="tablist" role="tablist"></div>
+      <div class="tabtools">
+        <button class="ibtn" title="duckyScript instructions"><svg class="i"><use href="#i-book"/></svg></button>
+        <button class="ibtn" data-act="map" id="map-toggle" aria-pressed="true" title="Show or hide the pad map"><svg class="i"><use href="#i-device"/></svg></button>
+        <button class="ibtn" id="props-toggle" title="Show or hide properties (Ctrl+.)"><svg class="i"><use href="#i-panel"/></svg></button>
+      </div>
+    </div>
+
+    <div class="crumbs">
+      <span class="trail" id="crumbs"></span>
+      <span class="sp"></span>
+      <span class="seg" id="seg" role="group" aria-label="Scripts shown"></span>
+      <button class="link-btn" title="Opens the duckyScript guide in the browser"><svg class="i"><use href="#i-book"/></svg><span class="long">duckyScript guide</span></button>
+    </div>
+
+    <div class="work">
+      <div class="panes" id="panes" data-view="press">
+        <section class="pane pane-p" aria-label="On press">
+          <div class="pane-h" id="ph-p"></div>
+          <div class="code" id="code-p" data-pane="p" tabindex="0" role="textbox" aria-multiline="true" aria-label="On press script"></div>
+        </section>
+        <section class="pane pane-r" aria-label="On release">
+          <div class="pane-h" id="ph-r"></div>
+          <div class="code" id="code-r" data-pane="r" tabindex="0" role="textbox" aria-multiline="true" aria-label="On release script"></div>
+        </section>
+      </div>
+
+      <!-- Pad map: drawn like the device. Keys, knobs and channels open their script; the open one glows. -->
+      <section class="mapcol" id="mapcol" aria-label="Pad map">
+        <div class="map-h" id="map-h"></div>
+        <div class="map-body">
+          <div class="dev-wrap" id="dev-wrap"><div class="dev" id="dev"></div></div>
+          <div class="mod pro-only" id="mod"></div>
+        </div>
+        <div class="map-strip">
+          <button class="ibtn" data-act="map" title="Show the pad map"><svg class="i"><use href="#i-device"/></svg></button>
+          <span class="vt">Pad map</span>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Properties: key and profile settings, collapsible -->
+  <aside class="props" aria-label="Properties">
+    <div class="props-h"><h2>Properties</h2><button class="ibtn" id="props-close" title="Hide properties (Ctrl+.)"><svg class="i"><use href="#i-panel"/></svg></button></div>
+    <div class="props-strip">
+      <button class="ibtn" id="props-open" title="Show properties (Ctrl+.)"><svg class="i"><use href="#i-panel"/></svg></button>
+      <button class="ibtn" title="Key settings"><svg class="i"><use href="#i-key"/></svg></button>
+      <button class="ibtn" title="Profile settings"><svg class="i"><use href="#i-profiles"/></svg></button>
+      <span class="vt" id="strip-vt">Key 1 and Shortcuts settings</span>
+    </div>
+    <div class="props-body">
+      <section class="sec">
+        <button class="sec-h" aria-expanded="true"><svg class="i chev"><use href="#i-chev"/></svg><span id="sec-key">Key 1</span><span class="sub" id="sec-prof">Shortcuts</span></button>
+        <div class="namebox">
+          <div class="cap" id="p-cap" aria-hidden="true"></div>
+          <div class="lines">
+            <label class="fld"><span class="lbl">1</span><input id="p-n1" maxlength="7" placeholder="name" aria-label="Name, line 1" spellcheck="false"><span class="cnt" id="p-c1"></span></label>
+            <label class="fld"><span class="lbl">2</span><input id="p-n2" maxlength="7" placeholder="optional" aria-label="Name, line 2" spellcheck="false"><span class="cnt" id="p-c2"></span></label>
+          </div>
+        </div>
+        <p class="hint" id="p-hint"></p>
+        <div class="opts">
+          <div class="opt"><button class="tog" role="switch" data-act="custom" id="p-custom" aria-checked="true" aria-label="Custom key colour"></button><span class="lab">Custom key colour</span><button class="chip" id="p-chip" title="Key colour"><i></i><span></span></button></div>
+          <div class="opt"><button class="tog" role="switch" aria-checked="false" aria-label="Press any key to abort"></button><span class="lab">Press any key to abort</span></div>
+          <div class="opt"><button class="tog" role="switch" aria-checked="false" aria-label="Disable auto-repeat"></button><span class="lab">Disable auto-repeat</span></div>
+        </div>
+        <div class="danger"><button>Remove key</button><span>Ctrl+Z brings it back</span></div>
+      </section>
+      <section class="sec">
+        <button class="sec-h" aria-expanded="true"><svg class="i chev"><use href="#i-chev"/></svg>Profile<span class="sub" id="p-pname">Shortcuts</span></button>
+        <div class="opts" style="margin-top:0">
+          <div class="opt"><span class="lab">Background colour</span><button class="chip" id="p-bg" title="Background colour of the profile"><i></i><span></span></button></div>
+          <div class="opt"><button class="tog" role="switch" aria-checked="false" aria-label="Custom key-down colour"></button><span class="lab">Custom key-down colour</span><button class="chip" style="--c:#f2f2f2" disabled title="Turn on to pick"><i></i>Off</button></div>
+          <div class="opt"><button class="tog" role="switch" data-act="dim" id="p-dim" aria-checked="true" aria-label="Dim unused keys"></button><span class="lab">Dim unused keys</span></div>
+          <div class="opt"><button class="tog" role="switch" data-act="land" id="p-land" aria-checked="false" aria-label="Landscape"></button><span class="lab">Landscape<small>Turns the pad a quarter to the left</small></span></div>
+        </div>
+        <div class="pro-only">
+          <p class="subhead">Finer encoder steps, for smooth encoders only</p>
+          <div class="opts" style="margin-top:0">
+            <div class="opt"><button class="tog" role="switch" aria-checked="false" aria-label="Upper encoder"></button><span class="lab">Upper encoder, RE1</span></div>
+            <div class="opt"><button class="tog" role="switch" aria-checked="false" aria-label="Lower encoder"></button><span class="lab">Lower encoder, RE2</span></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </aside>
+</div>
+
+<!-- Status bar: where the profiles live, whether they compile, what is unsaved, Save -->
+<footer class="status">
+  <button class="st" title="Device view (Ctrl+K connects)"><span class="live"></span><b class="model">duckyPad Pro</b><span class="long fw">firmware 3.10.0, up to date</span><span class="short fw-s">3.10.0</span></button>
+  <span class="st" title="Mounted SD card of the Pro"><svg class="i"><use href="#i-drive"/></svg><span class="path">E:\</span><span class="long path-l">DP24_1A2B</span></span>
+  <button class="st" title="Connect (Ctrl+K)"><svg class="i"><use href="#i-usb"/></svg>Connect</button>
+  <button class="st" title="Open a profile folder or backup (Ctrl+O)"><svg class="i"><use href="#i-folder"/></svg><span class="long">Open folder</span></button>
+  <span class="sp"></span>
+  <button class="st" id="st-err" data-act="err"></button>
+  <span class="st uns" id="st-uns"></span>
+  <button class="save" data-act="save" title="Compile every key and write to the duckyPad">Save<kbd>Ctrl+S</kbd></button>
+</footer>
+
+<script>
+// Mockup behaviour only. One model (profiles, keys, scripts) drives the tree, the tabs, the
+// editor, the pad map, the properties and the status bar.
+
+// ---------- the devices, in mm, from the upstream key maps (keyid.png, keyid_dp20.png, dimensions.png) ----------
+// Keys sit on a 19 mm pitch on the left. The right column holds, top to bottom: USB-C on the top edge,
+// the knobs (Pro only), the OLED, then the minus and plus buttons. IDs are the upstream 1-based numbers.
+const DEVICES = {
+  pro: {
+    w: 109, h: 96, cols: 4, x0: 10, y0: 10, pitch: 19, cap: 17.2,
+    usb: { x: 88.5, w: 9 },
+    knobs: [{ re: 1, x: 101.5, y: 8.8, d: 16.5, where: 'upper' }, { re: 2, x: 101.5, y: 32.5, d: 16.5, where: 'lower' }],
+    oled: { x: 77.5, y: 41.5, w: 31, h: 33, scr: [2, 2, 4, 2], kind: '128 x 128 OLED' },
+    fpc: { x: 86, y: 74.5, w: 14, h: 5.5 },
+    btns: [{ id: 27, s: '\u2212', x: 84, y: 86.5 }, { id: 28, s: '+', x: 100, y: 86.5 }],
+    port: { y: 47, h: 11 },
+  },
+  d20: {
+    w: 88, h: 96, cols: 3, x0: 10, y0: 10, pitch: 19, cap: 17.2,
+    usb: { x: 66, w: 9 },
+    knobs: [],
+    oled: { x: 57.5, y: 53, w: 29.5, h: 18, scr: [1.5, 1.5, 3, 1.5], kind: '128 x 64 OLED' },
+    fpc: { x: 64, y: 71, w: 13, h: 5.5 },
+    btns: [{ id: 16, s: '\u2212', x: 63.5, y: 86 }, { id: 17, s: '+', x: 78, y: 86 }],
+  },
+};
+const MM = 1.66; // px per mm in the map
+const ACTIONS = { 21: 'RE1 right', 22: 'RE1 left', 23: 'RE1 press', 24: 'RE2 right', 25: 'RE2 left', 26: 'RE2 press' };
+const MODULES = 4;
+
+// ---------- the profiles ----------
+const COPY = [
+  'REM Copy, then say so on the screen',
+  'USE_UH',
+  'CONTROL c',
+  'OLED_CLEAR',
+  'OLED_CURSOR 0 10',
+  'OLED_CPRNT Copied',
+  'IF $_KEYPRESS_COUNT % 10 == 0 THEN',
+  '    OLED_CURSOR 0 30',
+  '    OLED_PRINT 10 more copies',
+  'END_IF',
+  'OLED_UPDATE',
+  'DELAY 700',
+  'OLED_RESTORE',
+];
+const one = (n, line, extra = {}) => ({ n, p: [line], ...extra });
+const PROFILES = [
+  { id: 'p1', name: 'Shortcuts', color: '#4f7be0', dim: true, land: false, mod: 0, keys: {
+    1: { n: 'Copy', c: '#36c48a', p: COPY },
+    2: one('Paste', 'CTRL v'), 3: one('Cut', 'CTRL x'), 4: one('Undo', 'CTRL z'), 5: one('Redo', 'CTRL y'),
+    6: one('Find', 'CTRL f'), 9: one('Snip', 'GUI SHIFT s'),
+    10: { n: 'Talk', c: '#e0524f',
+      p: ['REM Push to talk while the key is held', 'KEYDOWN CTRL', 'KEYDOWN SHIFT', 'KEYDOWN m', 'OLED_CLEAR', 'OLED_CPRINT Live', 'OLED_UPDATE'],
+      r: ['KEYUP m', 'KEYUP SHIFT', 'KEYUP CTRL'] },
+    13: one('Lock', 'GUI l', { c: '#9b7be0' }),
+    21: one('Zoom+', 'CTRL ='), 22: one('Zoom-', 'CTRL -'), 23: one('Fit', 'CTRL 0'), 24: one('Next', 'CTRL TAB'),
+    37: { n: 'Mic', p: ['KEYDOWN F13'], r: ['KEYUP F13'] }, 38: one('Cam', 'CTRL SHIFT o'),
+  } },
+  { id: 'p2', name: 'Media', color: '#a75bd8', dim: true, land: false, mod: 0, keys: {
+    1: one('Prev', 'MK_PREV'), 2: one('Play', 'MK_PP'), 3: one('Vol+', 'MK_VOLUP'), 4: one('Mute', 'MK_MUTE'),
+    5: one('Next', 'MK_NEXT'), 6: one('Stop', 'MK_STOP'), 7: one('Vol-', 'MK_VOLDOWN'),
+    21: one('Vol+', 'MK_VOLUP'), 22: one('Vol-', 'MK_VOLDOWN'), 23: one('Mute', 'MK_MUTE'),
+  } },
+  { id: 'p3', name: 'Zoom', color: '#2fa8a0', dim: true, land: false, mod: 0, keys: {
+    1: one('Mute', 'ALT a'), 2: one('Video', 'ALT v'), 3: one('Share', 'ALT s'),
+    5: one('Chat', 'ALT h'), 6: one('Hands', 'ALT y'), 9: one('Leave', 'ALT q', { c: '#e0524f' }),
+  } },
+  { id: 'p4', name: 'Photoshop', color: '#e0a82e', dim: true, land: false, mod: 0, keys: {
+    1: one('Move', 'STRING v'), 2: one('Lasso', 'STRING l'), 3: one('Brush', 'STRING b'), 4: one('Erase', 'STRING e'),
+    5: one('Crop', 'STRING c'), 6: one('Pen', 'STRING p'), 7: one('Zoom', 'STRING z'), 8: one('Hand', 'STRING h'),
+    9: one('Undo', 'CTRL z'), 10: one('Redo', 'CTRL SHIFT z'), 11: one('Layer', 'CTRL SHIFT n'), 12: one('Save', 'CTRL s'),
+    21: one('Size+', 'STRING ]'), 22: one('Size-', 'STRING ['),
+  } },
+  { id: 'p5', name: 'Gaming', color: '#e0524f', dim: true, land: false, mod: 0, keys: {
+    1: one('Map', 'STRING m'), 2: one('Heal', 'STRING h'), 3: one('Ping', 'MMOUSE'), 5: one('Duck', 'CTRL'), 6: one('Mute', 'F9'),
+  } },
+  { id: 'p6', name: 'Browser', color: '#5db85a', dim: true, land: false, mod: 0, keys: {
+    1: one('New', 'CTRL t'), 2: one('Close', 'CTRL w'), 3: one('Back', 'ALT LEFT'), 4: one('Fwd', 'ALT RIGHT'),
+    5: one('Relod', 'F5'), 6: one('Find', 'CTRL f'),
+  } },
+];
+const HEADER = [
+  'REM Used by every script that starts with USE_UH',
+  'VAR $copies = 0',
+  'FUNCTION flash()',
+  '    SWCC 0 255 255 255',
+  '    DELAY 80',
+  '    SWCR 0',
+  'END_FUNCTION',
+];
+
+// ---------- duckyScript words (enough for the mockup's highlighter and its one check) ----------
+const KW = new Set('IF THEN ELSE ELSE_IF END_IF WHILE END_WHILE VAR FUNCTION END_FUNCTION RETURN USE_UH DEFINE DELAY BREAK CONTINUE HALT LOOP STRING_BLOCK END_STRING STRINGLN_BLOCK END_STRINGLN DEFAULTDELAY DEFAULTCHARDELAY'.split(' '));
+const FN = new Set('STRING STRINGLN OLED_CURSOR OLED_PRINT OLED_CPRINT OLED_UPDATE OLED_CLEAR OLED_RESTORE OLED_LINE OLED_RECT OLED_CIRCLE KEYDOWN KEYUP GOTO_PROFILE PREV_PROFILE NEXT_PROFILE SWCC SWCF SWCR MOUSE_MOVE MOUSE_WHEEL DP_SLEEP'.split(' '));
+const KEYN = new Set('CTRL CONTROL SHIFT ALT GUI WINDOWS COMMAND OPTION ENTER ESC ESCAPE TAB SPACE BACKSPACE DELETE HOME END PAGEUP PAGEDOWN INSERT UP DOWN LEFT RIGHT UPARROW DOWNARROW LEFTARROW RIGHTARROW CAPSLOCK NUMLOCK PRINTSCREEN MENU MK_NEXT MK_PREV MK_STOP MK_EJECT MK_PP MK_MUTE MK_VOLUP MK_VOLDOWN LMOUSE RMOUSE MMOUSE'.split(' '));
+const TEXT_ARG = new Set(['STRING', 'STRINGLN', 'OLED_PRINT', 'OLED_CPRINT', 'GOTO_PROFILE']);
+const isKeyName = (w) => KEYN.has(w) || /^F([1-9]|1\d|2[0-4])$/.test(w);
+const known = (w) => KW.has(w) || FN.has(w) || isKeyName(w);
+const ALL_WORDS = [...KW, ...FN, ...KEYN];
+
+// ---------- state ----------
+const S = {
+  model: 'pro',
+  cur: { pid: 'p1', slot: 1 },
+  tabs: ['p1:1', 'p2:3', 'uh'],
+  active: 'p1:1',
+  view: 'press',
+  expanded: new Set(['p1', 'p1/keys', 'p1/enc', 'p1/exp']),
+  showEmpty: new Set(),
+  query: '', qSel: 0, matches: [],
+  dirty: new Set(['p1:1', 'p1:10', 'p4:9']),
+  mapOpen: true,
+  caret: null,
+};
+const ERR = new Map(); // tab id -> { p: Map(line -> error), r: Map }
+let lintTimer = 0;
+let charW = 0;
+
+// ---------- slots ----------
+const $ = (id) => document.getElementById(id);
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const isKey = (s) => s >= 1 && s <= 20;
+const isEnc = (s) => s >= 21 && s <= 26;
+const isChan = (s) => s >= 37 && s <= 68;
+const isCol4 = (s) => isKey(s) && s % 4 === 0;
+const chanOf = (s) => ({ mod: Math.floor((s - 37) / 8), ch: (s - 37) % 8 + 1 });
+const onDevice = (s) => S.model === 'pro' || (isKey(s) && !isCol4(s));
+const prof = (pid) => PROFILES.find((p) => p.id === pid);
+const tabId = (pid, s) => `${pid}:${s}`;
+const parseTab = (id) => { const [pid, s] = id.split(':'); return { pid, slot: Number(s) }; };
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+function slotLabel(s) {
+  if (isEnc(s)) return ACTIONS[s];
+  if (isChan(s)) return `CH${chanOf(s).ch}`;
+  // A 2020 has 3 columns: its keys map onto Pro columns 1 to 3 and are numbered 1 to 15 on the device.
+  if (S.model === 'd20') return isCol4(s) ? `Pro key ${s}` : `Key ${s - Math.floor((s - 1) / 4)}`;
+  return `Key ${s}`;
+}
+const groupOf = (s) => (isEnc(s) ? 'enc' : isChan(s) ? 'exp' : 'keys');
+const keyName = (pid, s) => (prof(pid).keys[s] || {}).n || '';
+const fullLabel = (pid, s) => `${slotLabel(s)} ${keyName(pid, s)}`.trim();
+function keyColor(p, k) {
+  if (k && k.c && k.cOn !== false) return k.c;
+  return p.color;
+}
+function inkOn(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.6 ? '#0b1a17' : '#ffffff';
+}
+
+// ---------- scripts and the one check ----------
+function script(id) {
+  if (id === 'uh') return { p: HEADER, r: [] };
+  const { pid, slot } = parseTab(id);
+  const k = prof(pid).keys[slot];
+  return { p: (k && k.p) || [], r: (k && k.r) || [] };
+}
+function editable(id, pane) {
+  if (id === 'uh') return HEADER;
+  const { pid, slot } = parseTab(id);
+  const keys = prof(pid).keys;
+  if (!keys[slot]) keys[slot] = { n: '' };
+  const k = keys[slot];
+  if (!k[pane]) k[pane] = [];
+  if (!k[pane].length) k[pane].push('');
+  return k[pane];
+}
+function distance(a, b) {
+  const d = range(0, b.length);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0];
+    d[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const keep = d[j];
+      d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = keep;
+    }
+  }
+  return d[b.length];
+}
+function lintLine(text) {
+  const w = text.trim().split(/\s+/)[0];
+  if (!w || w === 'REM' || known(w) || !/^[A-Z][A-Z0-9_]+$/.test(w)) return null;
+  const near = ALL_WORDS.map((x) => [x, distance(w, x)]).sort((a, b) => a[1] - b[1])[0];
+  return { word: w, near: near && near[1] <= 2 ? near[0] : null };
+}
+function lint(id) {
+  const sc = script(id);
+  const check = (lines) => new Map(lines.map((t, i) => [i, lintLine(t)]).filter(([, e]) => e));
+  ERR.set(id, { p: check(sc.p), r: check(sc.r) });
+}
+const errsOf = (id) => ERR.get(id) || { p: new Map(), r: new Map() };
+const errCount = (id) => { const e = errsOf(id); return e.p.size + e.r.size; };
+function allErrors() {
+  const out = [];
+  for (const [id, e] of ERR) for (const pane of ['p', 'r']) for (const line of e[pane].keys()) out.push({ id, pane, line });
+  return out;
+}
+function shiftErrs(map, from, delta) {
+  const moved = [...map].map(([l, e]) => [l > from ? l + delta : l, e]);
+  map.clear();
+  moved.forEach(([l, e]) => map.set(l, e));
+}
+
+// ---------- highlighting ----------
+function wordClass(w) {
+  if (KW.has(w)) return 'k';
+  if (FN.has(w)) return 'f';
+  if (isKeyName(w)) return 'y';
+  if (/^\d+$/.test(w)) return 'nu';
+  if (w.startsWith('$')) return 'v';
+  return '';
+}
+function tokens(text, err) {
+  const [, ind, w, rest] = /^(\s*)(\S*)(.*)$/.exec(text);
+  if (!w) return [{ t: text }];
+  if (w === 'REM') return [{ t: ind }, { t: w + rest, c: 'c' }];
+  const segs = [{ t: ind }, { t: w, c: err && err.word === w ? 'bad-tok' : wordClass(w) }];
+  if (TEXT_ARG.has(w)) {
+    const sp = /^\s*/.exec(rest)[0];
+    return segs.concat({ t: sp }, { t: rest.slice(sp.length), c: 's' });
+  }
+  const combo = isKeyName(w);
+  for (const part of rest.split(/(\s+)/)) {
+    if (part) segs.push({ t: part, c: /^\s+$/.test(part) ? '' : combo ? 'y' : wordClass(part) });
+  }
+  return segs;
+}
+const CARET = '<span class="caret"></span>';
+const span = (t, c) => (!t ? '' : c ? `<span class="${c}">${esc(t)}</span>` : esc(t));
+function highlight(text, err, at) {
+  let out = '';
+  let pos = 0;
+  for (const { t, c } of tokens(text, err)) {
+    if (at >= pos && at < pos + t.length) {
+      out += span(t.slice(0, at - pos), c) + CARET + span(t.slice(at - pos), c);
+      at = -1;
+    } else out += span(t, c);
+    pos += t.length;
+  }
+  return at >= 0 ? out + CARET : out;
+}
+
+// ---------- rendering ----------
+function renderTree() {
+  const q = S.query.trim().toLowerCase();
+  S.matches = [];
+  let html = '';
+  PROFILES.forEach((p, pi) => {
+    const open = q || S.expanded.has(p.id);
+    let inner = '';
+    for (const g of groupsFor(p)) {
+      const gid = `${p.id}/${g.id}`;
+      const used = g.slots.filter((s) => p.keys[s]);
+      const hits = q ? used.filter((s) => `${p.name} ${slotLabel(s)} ${p.keys[s].n}`.toLowerCase().includes(q)) : used;
+      if (q && !hits.length) continue;
+      const gOpen = q || S.expanded.has(gid);
+      const count = used.filter(onDevice).length;
+      const right = g.id === 'exp'
+        ? `<span class="pager"><button class="ibtn" data-act="mod" data-pid="${p.id}" data-d="-1" title="Previous module ([)"><svg class="i"><use href="#i-left"/></svg></button><span><span class="long">Module </span>${p.mod + 1} of ${MODULES}</span><button class="ibtn" data-act="mod" data-pid="${p.id}" data-d="1" title="Next module (])"><svg class="i"><use href="#i-right"/></svg></button></span>`
+        : `<span class="ix">${count} of ${g.total}</span>`;
+      inner += `<div class="row grp" style="--d:1" aria-expanded="${!!gOpen}"><button class="fold" data-act="fold" data-fold="${gid}"><svg class="i chev"><use href="#i-chev"/></svg><span class="nm">${g.name}</span></button>${right}</div>`;
+      if (!gOpen) continue;
+      const showAll = !q && S.showEmpty.has(gid);
+      const list = showAll ? g.slots.filter((s) => p.keys[s] || onDevice(s)) : hits;
+      for (const s of list) inner += keyRow(p, s, q);
+      const empty = g.slots.filter((s) => onDevice(s) && !p.keys[s]).length;
+      if (!q && empty) {
+        inner += `<button class="row empty" style="--d:2" data-act="empty" data-grp="${gid}"><span class="gap">${showAll ? 'Hide the empty slots' : `+ ${empty} empty ${g.unit}`}</span></button>`;
+      }
+    }
+    if (q && !inner) return;
+    html += `<button class="row prof" aria-expanded="${!!open}" data-act="fold" data-fold="${p.id}"><svg class="i chev"><use href="#i-chev"/></svg><i class="sw" style="--c:${p.color}"></i><span class="nm">${esc(p.name)}</span><span class="ix">${pi + 1}</span></button>`;
+    if (open) html += inner;
+  });
+  if (q && !S.matches.length) html = `<p class="none">No key matches \u201c${esc(S.query.trim())}\u201d.</p>`;
+  $('tree').innerHTML = html;
+}
+function groupsFor(p) {
+  const keys = range(1, 20).filter((s) => S.model === 'pro' || !isCol4(s) || p.keys[s]);
+  const groups = [{ id: 'keys', name: 'Keys', slots: keys, total: S.model === 'pro' ? 20 : 15, unit: 'slots' }];
+  if (S.model === 'pro') {
+    groups.push({ id: 'enc', name: 'Encoders', slots: range(21, 26), total: 6, unit: 'actions' });
+    groups.push({ id: 'exp', name: 'Expansion', slots: range(37 + p.mod * 8, 44 + p.mod * 8), total: 8, unit: 'channels' });
+  }
+  return groups;
+}
+function keyRow(p, s, q) {
+  const k = p.keys[s];
+  const id = tabId(p.id, s);
+  const isOpen = S.active === id;
+  const sel = q && S.matches.length === S.qSel;
+  if (q) S.matches.push({ pid: p.id, slot: s });
+  const name = k ? esc(k.n) : 'empty';
+  const lit = q && k ? name.replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), (m) => `<mark>${m}</mark>`) : name;
+  const sc = script(id);
+  const bad = errCount(id);
+  const marks = k ? `<span class="marks">${bad ? `<i class="bad" title="${bad} error">${bad}</i>` : ''}<i class="p${sc.p.some(Boolean) ? '' : ' no'}"></i><i class="r${sc.r.some(Boolean) ? '' : ' no'}"></i></span>` : '';
+  const tag = S.model === 'd20' && isCol4(s) ? '<span class="tag" title="Save asks before it drops this key">not on a 2020</span>' : '';
+  const cls = ['row', 'key', isOpen ? 'open' : '', sel ? 'sel' : '', k ? '' : 'vacant'].filter(Boolean).join(' ');
+  return `<button class="${cls}" style="--d:2" data-act="open" data-pid="${p.id}" data-slot="${s}"><span class="slot">${slotLabel(s)}</span> <span class="nm">${lit}</span>${tag}${marks}</button>`;
+}
+
+function renderTabs() {
+  $('tablist').innerHTML = S.tabs.map((id) => {
+    const sel = id === S.active;
+    const x = S.dirty.has(id)
+      ? `<span class="x" data-act="close" data-tab="${id}" title="Unsaved. Close (Ctrl+W)"><span class="dirty"></span></span>`
+      : `<span class="x" data-act="close" data-tab="${id}" title="Close (Ctrl+W)"><svg class="i"><use href="#i-x"/></svg></span>`;
+    if (id === 'uh') {
+      return `<button class="tab" role="tab" aria-selected="${sel}" data-act="tab" data-tab="uh" title="Used by scripts that start with USE_UH"><svg class="i"><use href="#i-header"/></svg><span class="what">User header</span>${x}</button>`;
+    }
+    const { pid, slot } = parseTab(id);
+    const p = prof(pid);
+    return `<button class="tab" role="tab" aria-selected="${sel}" data-act="tab" data-tab="${id}"><i class="sw" style="--c:${p.color}"></i><span class="what"><span class="where">${esc(p.name)} / </span>${esc(fullLabel(pid, slot))}</span>${x}</button>`;
+  }).join('');
+}
+
+function renderCrumbs() {
+  if (S.active === 'uh') {
+    $('crumbs').innerHTML = '<span>Header</span><span class="sep">\u203a</span><b>User header</b>';
+    $('seg').hidden = true;
+    return;
+  }
+  const { pid, slot } = S.cur;
+  const p = prof(pid);
+  const grp = isEnc(slot) ? 'Encoders' : isChan(slot) ? `Module ${chanOf(slot).mod + 1}` : 'Keys';
+  $('crumbs').innerHTML = `<span>${esc(p.name)}</span><span class="sep">\u203a</span><span class="crumb-grp">${grp}</span><span class="sep crumb-grp">\u203a</span><b>${esc(fullLabel(pid, slot))}</b>`;
+  const hasR = script(S.active).r.some(Boolean);
+  const b = (v, label, extra = '') => `<button data-act="view" data-v="${v}" aria-pressed="${S.view === v}">${label}${extra}</button>`;
+  $('seg').hidden = false;
+  $('seg').innerHTML = b('press', 'On press') + b('release', 'On release', hasR ? '<i class="has" title="Has a release script"></i>' : '') + b('both', 'Both');
+}
+
+function renderPane(pane) {
+  const id = S.active;
+  const sc = script(id)[pane];
+  const lines = sc.length ? sc : [''];
+  const blank = !sc.some(Boolean);
+  const errs = errsOf(id)[pane];
+  const car = S.caret && S.caret.pane === pane ? S.caret : null;
+  const ph = pane === 'p'
+    ? 'Empty slot. Type a script to give this key a job.'
+    : 'Runs when the key comes back up. For advanced use, leave blank if unsure.';
+  $(`code-${pane}`).innerHTML = lines.map((text, i) => {
+    const e = errs.get(i);
+    const here = car && car.line === i;
+    const body = blank && lines.length === 1
+      ? (here ? CARET : '') + `<span class="ph">${ph}</span>`
+      : highlight(text, e, here ? car.col : -1);
+    const cls = ['ln', e ? 'err' : '', here ? 'cur' : ''].filter(Boolean).join(' ');
+    const diag = e
+      ? `<div class="diag" role="note"><svg class="i"><use href="#i-errc"/></svg><b>Unknown command: <code>${esc(e.word)}</code></b><span>${e.near ? `Did you mean <code>${e.near}</code>? ` : ''}Save stops at this line until it compiles.</span></div>`
+      : '';
+    return `<div class="${cls}" data-line="${i}"><span class="n">${i + 1}</span><span class="t">${body}</span></div>${diag}`;
+  }).join('');
+  const title = id === 'uh' ? 'User header' : pane === 'p' ? 'On press' : 'On release';
+  let info;
+  if (blank) info = pane === 'r' ? '<span>Blank, so Save writes no release file</span>' : '<span>Blank, so this key does nothing</span>';
+  else {
+    const n = errs.size;
+    info = `<span>${lines.length} line${lines.length === 1 ? '' : 's'}</span>` + (n
+      ? `<span class="bad"><svg class="i"><use href="#i-errc"/></svg>${n} error${n === 1 ? '' : 's'}</span>`
+      : '<span class="good"><svg class="i"><use href="#i-check"/></svg>Compiles</span>');
+  }
+  $(`ph-${pane}`).innerHTML = `<span class="t">${title}</span>${info}`;
+}
+function renderEditor() {
+  $('panes').dataset.view = S.active === 'uh' ? 'uh' : S.view;
+  renderPane('p');
+  renderPane('r');
+}
+
+function renderMap() {
+  const { pid, slot } = S.cur;
+  const p = prof(pid);
+  const d = DEVICES[S.model];
+  const keyOpen = S.active !== 'uh';
+  const px = (mm) => `${(mm * MM).toFixed(1)}px`;
+  const box = (x, y, w, h) => `left:${px(x)};top:${px(y)};width:${px(w)};height:${px(h)}`;
+  $('map-h').innerHTML = `<i class="sw" style="--c:${p.color}"></i><span class="t">${esc(p.name)}</span><span class="pg"><button class="ibtn" data-act="prof" data-d="-1" title="Previous profile (Page Up)"><svg class="i"><use href="#i-left"/></svg></button><button class="ibtn" data-act="prof" data-d="1" title="Next profile (Page Down)"><svg class="i"><use href="#i-right"/></svg></button><button class="ibtn" data-act="map" title="Hide the pad map"><svg class="i"><use href="#i-panel"/></svg></button></span>`;
+  let html = '';
+  for (let r = 0; r < 5; r++) {
+    for (let c = 0; c < d.cols; c++) {
+      const s = r * 4 + c + 1; // Pro slot; a 2020 uses Pro columns 1 to 3
+      const k = p.keys[s];
+      const color = k ? keyColor(p, k) : p.dim ? null : p.color;
+      const cls = ['k-btn', color ? '' : 'off', keyOpen && slot === s ? 'open' : '', errCount(tabId(pid, s)) ? 'erred' : ''].filter(Boolean).join(' ');
+      const style = `${box(d.x0 + c * d.pitch - d.cap / 2, d.y0 + r * d.pitch - d.cap / 2, d.cap, d.cap)}${color ? `;--c:${color};--fg:${inkOn(color)}` : ''}`;
+      const label = k ? `${slotLabel(s)} ${k.n}` : `${slotLabel(s)}, empty`;
+      html += `<button class="${cls}" style="${style}" data-act="open" data-pid="${pid}" data-slot="${s}" aria-label="${esc(label)}" title="${esc(label)}"><span class="lb up">${k ? esc(k.n) : ''}</span></button>`;
+    }
+  }
+  for (const kn of d.knobs) {
+    const slots = kn.re === 1 ? [21, 22, 23] : [24, 25, 26];
+    const set = slots.filter((s) => p.keys[s]);
+    const list = slots.map((s) => `${ACTIONS[s].split(' ')[1]} ${p.keys[s] ? p.keys[s].n : '(empty)'}`).join(', ');
+    const cls = ['knob', set.length ? '' : 'none', keyOpen && slots.includes(slot) ? 'open' : ''].filter(Boolean).join(' ');
+    html += `<button class="${cls}" style="${box(kn.x - kn.d / 2, kn.y - kn.d / 2, kn.d, kn.d)}" data-act="knob" data-re="${kn.re}" aria-label="RE${kn.re}, ${kn.where} knob" title="RE${kn.re}, ${kn.where} knob: ${esc(list)}. Click again for its next action."></button>`;
+  }
+  const o = d.oled;
+  const [st, sr, sb, sl] = o.scr;
+  const sw = px(o.w - sl - sr);
+  const sh = px(o.h - st - sb);
+  const shown = keyOpen ? esc(keyName(pid, slot) || slotLabel(slot)) : '';
+  html += `<div class="oled" style="${box(o.x, o.y, o.w, o.h)}" title="${o.kind}: shows the profile and key names"><div class="scr" style="--sw:${sw};--sh:${sh};margin-top:${px((st - sb) / 2)}"><span>${esc(p.name)}</span><b>${shown}</b></div></div>`;
+  html += `<span class="fpc" style="${box(d.fpc.x, d.fpc.y, d.fpc.w, d.fpc.h)}"></span>`;
+  html += `<span class="usb" style="${box(d.usb.x - d.usb.w / 2, -1.4, d.usb.w, 3.6)}" title="USB-C port"></span>`;
+  if (d.port) html += `<span class="xport" style="${box(d.w - 0.6, d.port.y, 1.8, d.port.h)}" title="Expansion port: modules chain from here"></span>`;
+  for (const b of d.btns) {
+    const what = b.s === '+' ? 'Plus' : 'Minus';
+    const tip = `${what} button (${b.id}): switches profile on the pad. Hardware only, the app does not assign it.`;
+    html += `<span class="tact" role="img" aria-label="${what} button, not assignable" title="${tip}" style="${box(b.x - 2.9, b.y - 2.9, 5.8, 5.8)}"></span>`;
+    html += `<span class="sign up" style="${box(b.x - 2.8, b.y + 3.3, 5.6, 5.6)}">${b.s}</span>`;
+  }
+  $('dev').innerHTML = html;
+  $('dev').style.width = px(d.w);
+  $('dev').style.height = px(d.h);
+  turnDevice();
+  renderModule(p, slot, keyOpen);
+  $('mapcol').classList.toggle('shut', !S.mapOpen);
+  $('map-toggle').setAttribute('aria-pressed', S.mapOpen);
+}
+function turnDevice() {
+  const p = prof(S.cur.pid);
+  const d = DEVICES[S.model];
+  $('dev').classList.toggle('land', p.land);
+  $('dev-wrap').style.width = `${((p.land ? d.h : d.w) * MM).toFixed(1)}px`;
+  $('dev-wrap').style.height = `${((p.land ? d.w : d.h) * MM).toFixed(1)}px`;
+}
+function renderModule(p, slot, keyOpen) {
+  let chans = '';
+  for (let ch = 1; ch <= 8; ch++) {
+    const s = 37 + p.mod * 8 + ch - 1;
+    const k = p.keys[s];
+    const color = k ? keyColor(p, k) : null;
+    const cls = ['k-btn', color ? '' : 'off', keyOpen && slot === s ? 'open' : ''].filter(Boolean).join(' ');
+    const label = k ? `CH${ch} ${k.n}` : `CH${ch}, empty`;
+    chans += `<button class="${cls}" style="${color ? `--c:${color};--fg:${inkOn(color)}` : ''}" data-act="open" data-pid="${p.id}" data-slot="${s}" aria-label="${esc(label)}" title="${esc(label)}"><span class="lb"><small>${ch}</small>${k ? esc(k.n) : ''}</span></button>`;
+  }
+  $('mod').innerHTML = `<div class="mod-h"><b>Expansion</b><span class="pg"><button class="ibtn" data-act="mod" data-pid="${p.id}" data-d="-1" title="Previous module"><svg class="i"><use href="#i-left"/></svg></button><span>Module ${p.mod + 1} of ${MODULES}</span><button class="ibtn" data-act="mod" data-pid="${p.id}" data-d="1" title="Next module"><svg class="i"><use href="#i-right"/></svg></button></span></div><div class="mod-box">${chans}</div>`;
+}
+
+function renderProps() {
+  const { pid, slot } = S.cur;
+  const p = prof(pid);
+  const k = p.keys[slot];
+  $('sec-key').textContent = slotLabel(slot);
+  $('sec-prof').textContent = p.name;
+  $('p-pname').textContent = p.name;
+  $('strip-vt').textContent = `${slotLabel(slot)} and ${p.name} settings`;
+  const color = k ? keyColor(p, k) : null;
+  const cap = $('p-cap');
+  cap.className = color ? 'cap' : 'cap off';
+  cap.style.setProperty('--c', color || 'transparent');
+  cap.style.setProperty('--fg', color ? inkOn(color) : '');
+  cap.textContent = k ? k.n : 'empty';
+  const limit = S.model === 'd20' ? 7 : p.land ? 4 : 5;
+  const n1 = $('p-n1');
+  const n2 = $('p-n2');
+  if (document.activeElement !== n1) n1.value = k ? k.n : '';
+  if (document.activeElement !== n2) n2.value = k && k.n2 ? k.n2 : '';
+  n2.disabled = S.model === 'd20' || !isKey(slot);
+  n2.placeholder = S.model === 'd20' ? 'not shown on a 2020' : isKey(slot) ? 'optional' : 'keys only';
+  $('p-c1').textContent = `${n1.value.length}/${limit}`;
+  $('p-c2').textContent = `${n2.value.length}/${limit}`;
+  $('p-hint').textContent = S.model === 'd20'
+    ? 'A duckyPad 2020 shows one line of 7 letters.'
+    : p.land ? '4 letters per line fit the screen in landscape.' : '5 letters per line fit the screen of a portrait Pro, 4 in landscape.';
+  const custom = !!(k && k.c && k.cOn !== false);
+  $('p-custom').setAttribute('aria-checked', custom);
+  const chip = $('p-chip');
+  chip.disabled = !custom;
+  chip.style.setProperty('--c', custom ? k.c : '#f2f2f2');
+  chip.querySelector('span').textContent = custom ? k.c.slice(1).toUpperCase() : 'Off';
+  $('p-bg').style.setProperty('--c', p.color);
+  $('p-bg').querySelector('span').textContent = p.color.slice(1).toUpperCase();
+  $('p-dim').setAttribute('aria-checked', p.dim);
+  $('p-land').setAttribute('aria-checked', p.land);
+}
+
+function renderStatus() {
+  const errs = allErrors();
+  const st = $('st-err');
+  if (errs.length) {
+    const first = errs[0];
+    const { pid, slot } = first.id === 'uh' ? { pid: null } : parseTab(first.id);
+    const where = pid ? `${prof(pid).name} / ${slotLabel(slot)}` : 'User header';
+    st.className = 'st err';
+    st.title = 'Go to the error (F8)';
+    st.innerHTML = `<svg class="i"><use href="#i-errc"/></svg><b>${errs.length} error${errs.length === 1 ? '' : 's'}</b><span class="long">${esc(where)}, line ${first.line + 1}</span><span class="short">line ${first.line + 1}</span>`;
+  } else {
+    st.className = 'st good';
+    st.title = 'Every key compiles';
+    st.innerHTML = '<svg class="i"><use href="#i-check"/></svg><span class="long">Every key compiles</span><span class="short">Compiles</span>';
+  }
+  $('st-uns').innerHTML = S.dirty.size ? `<i></i><b>${S.dirty.size}</b> unsaved` : 'All saved';
+}
+
+function renderAll() {
+  renderTree();
+  renderTabs();
+  renderCrumbs();
+  renderEditor();
+  renderMap();
+  renderProps();
+  renderStatus();
+}
+
+// ---------- actions ----------
+function openKey(pid, slot) {
+  const id = tabId(pid, slot);
+  if (!S.tabs.includes(id)) {
+    S.tabs.splice(S.tabs.indexOf(S.active) + 1, 0, id);
+    while (S.tabs.length > 5) {
+      const drop = S.tabs.find((t) => t !== id && t !== 'uh' && !S.dirty.has(t));
+      if (!drop) break;
+      S.tabs.splice(S.tabs.indexOf(drop), 1);
+    }
+  }
+  S.active = id;
+  S.cur = { pid, slot };
+  S.caret = null;
+  S.expanded.add(pid);
+  S.expanded.add(`${pid}/${groupOf(slot)}`);
+  if (isChan(slot)) prof(pid).mod = chanOf(slot).mod;
+  renderAll();
+  const row = document.querySelector('.tree .row.open');
+  if (row) row.scrollIntoView({ block: 'nearest' });
+}
+function openTab(id) {
+  if (id === 'uh') {
+    S.active = 'uh';
+    S.caret = null;
+    renderAll();
+  } else {
+    const { pid, slot } = parseTab(id);
+    openKey(pid, slot);
+  }
+}
+function closeTab(id) {
+  const at = S.tabs.indexOf(id);
+  S.tabs.splice(at, 1);
+  if (!S.tabs.length) S.tabs.push(tabId(S.cur.pid, S.cur.slot));
+  if (S.active === id) openTab(S.tabs[Math.min(at, S.tabs.length - 1)]);
+  else renderTabs();
+}
+function stepProfile(delta) {
+  const i = PROFILES.findIndex((p) => p.id === S.cur.pid);
+  const p = PROFILES[(i + delta + PROFILES.length) % PROFILES.length];
+  const first = range(1, 20).find((s) => p.keys[s] && onDevice(s)) || 1;
+  openKey(p.id, first);
+}
+function turnKnob(re) {
+  const slots = re === 1 ? [21, 22, 23] : [24, 25, 26];
+  const p = prof(S.cur.pid);
+  const at = slots.indexOf(S.cur.slot);
+  const next = at >= 0 ? slots[(at + 1) % 3] : slots.find((s) => p.keys[s]) || slots[0];
+  openKey(p.id, next);
+}
+function goToError() {
+  const e = allErrors()[0];
+  if (!e) return;
+  openTab(e.id);
+  if (e.pane === 'r' && S.view === 'press') S.view = 'both';
+  S.caret = { pane: e.pane, line: e.line, col: 0 };
+  renderEditor();
+  $(`code-${e.pane}`).focus();
+}
+function setModel(model) {
+  S.model = model;
+  const on = model === 'd20';
+  document.body.classList.toggle('m2020', on);
+  document.querySelector('.mock-toggle').textContent = on ? 'Mockup: show as duckyPad Pro' : 'Mockup: show as duckyPad 2020';
+  document.querySelector('.model').textContent = on ? 'duckyPad 2020' : 'duckyPad Pro';
+  document.querySelector('.fw').textContent = on ? 'firmware 3.0.4, up to date' : 'firmware 3.10.0, up to date';
+  document.querySelector('.fw-s').textContent = on ? '3.0.4' : '3.10.0';
+  document.querySelector('.path').textContent = on ? 'SD card copy' : 'E:\\';
+  document.querySelector('.path-l').textContent = on ? 'read over USB' : 'DP24_1A2B';
+  if (on && !isKey(S.cur.slot)) openKey(S.cur.pid, 1);
+  else renderAll();
+}
+function setQuery(value) {
+  S.query = value;
+  S.qSel = 0;
+  renderTree();
+}
+function pickMatch() {
+  const m = S.matches[S.qSel];
+  const box = $('goto');
+  box.value = '';
+  S.query = '';
+  box.blur();
+  if (m) openKey(m.pid, m.slot);
+  else renderTree();
+}
+function markDirty(id) {
+  if (id !== 'uh') S.dirty.add(id);
+}
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el) {
+    const t = e.target.closest('.tog');
+    if (t) t.setAttribute('aria-checked', t.getAttribute('aria-checked') !== 'true');
+    return;
+  }
+  const d = el.dataset;
+  const p = prof(S.cur.pid);
+  switch (d.act) {
+    case 'open': {
+      const box = $('goto');
+      if (S.query) { box.value = ''; S.query = ''; }
+      openKey(d.pid, Number(d.slot));
+      break;
+    }
+    case 'fold': {
+      if (S.query) break;
+      if (S.expanded.has(d.fold)) S.expanded.delete(d.fold); else S.expanded.add(d.fold);
+      renderTree();
+      break;
+    }
+    case 'empty': if (S.showEmpty.has(d.grp)) S.showEmpty.delete(d.grp); else S.showEmpty.add(d.grp); renderTree(); break;
+    case 'mod': { const m = prof(d.pid); m.mod = (m.mod + Number(d.d) + MODULES) % MODULES; renderTree(); renderMap(); break; }
+    case 'prof': stepProfile(Number(d.d)); break;
+    case 'knob': turnKnob(Number(d.re)); break;
+    case 'tab': openTab(d.tab); break;
+    case 'close': e.stopPropagation(); closeTab(d.tab); break;
+    case 'view': S.view = d.v; renderCrumbs(); renderEditor(); break;
+    case 'map': S.mapOpen = !S.mapOpen; renderMap(); break;
+    case 'model': setModel(S.model === 'pro' ? 'd20' : 'pro'); break;
+    case 'err': goToError(); break;
+    case 'save':
+      if (allErrors().length) goToError();
+      else { S.dirty.clear(); renderTabs(); renderStatus(); }
+      break;
+    case 'custom': {
+      const k = p.keys[S.cur.slot];
+      if (!k) break;
+      if (!k.c) { k.c = '#36c48a'; k.cOn = true; } else k.cOn = k.cOn === false;
+      markDirty(tabId(p.id, S.cur.slot));
+      renderAll();
+      break;
+    }
+    case 'dim': p.dim = !p.dim; renderMap(); renderProps(); break;
+    case 'land': p.land = !p.land; turnDevice(); renderProps(); break;
+    default: break;
+  }
+});
+
+// The script editor: a small line editor, enough to type, fix and add lines in the mockup.
+function measureChar() {
+  if (charW) return charW;
+  const probe = document.createElement('span');
+  probe.className = 'measure';
+  probe.textContent = 'M'.repeat(40);
+  $('code-p').append(probe);
+  charW = probe.getBoundingClientRect().width / 40 || 8;
+  probe.remove();
+  return charW;
+}
+function onCodeDown(e) {
+  if (e.button !== 0 || e.target.closest('.diag')) return;
+  const el = e.currentTarget;
+  const pane = el.dataset.pane;
+  const lines = script(S.active)[pane];
+  const rows = [...el.querySelectorAll('.ln')];
+  let ln = e.target.closest('.ln') || rows[rows.length - 1];
+  const line = Number(ln.dataset.line);
+  const text = lines[line] || '';
+  const left = ln.querySelector('.t').getBoundingClientRect().left + 2;
+  const col = Math.max(0, Math.min(text.length, Math.round((e.clientX - left) / measureChar())));
+  e.preventDefault();
+  S.caret = { pane, line, col: e.target.closest('.ln') ? col : text.length };
+  el.focus();
+  renderPane(pane);
+}
+function onCodeKey(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const pane = e.currentTarget.dataset.pane;
+  const id = S.active;
+  if (!S.caret || S.caret.pane !== pane) S.caret = { pane, line: 0, col: 0 };
+  const view = script(id)[pane];
+  const nav = { ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, Home: 1, End: 1 };
+  const c = S.caret;
+  if (nav[e.key]) {
+    e.preventDefault();
+    const len = (i) => (view[i] || '').length;
+    if (e.key === 'ArrowLeft') { if (c.col > 0) c.col--; else if (c.line > 0) { c.line--; c.col = len(c.line); } }
+    if (e.key === 'ArrowRight') { if (c.col < len(c.line)) c.col++; else if (c.line < view.length - 1) { c.line++; c.col = 0; } }
+    if (e.key === 'ArrowUp' && c.line > 0) { c.line--; c.col = Math.min(c.col, len(c.line)); }
+    if (e.key === 'ArrowDown' && c.line < view.length - 1) { c.line++; c.col = Math.min(c.col, len(c.line)); }
+    if (e.key === 'Home') c.col = (/^\s*/.exec(view[c.line] || '')[0].length === c.col) ? 0 : /^\s*/.exec(view[c.line] || '')[0].length;
+    if (e.key === 'End') c.col = len(c.line);
+    renderPane(pane);
+    return;
+  }
+  const printable = e.key.length === 1;
+  if (!printable && !['Backspace', 'Delete', 'Enter'].includes(e.key)) return;
+  e.preventDefault();
+  const lines = editable(id, pane);
+  const errs = errsOf(id)[pane];
+  const text = lines[c.line] || '';
+  const before = text.slice(0, c.col);
+  const after = text.slice(c.col);
+  if (printable) {
+    lines[c.line] = before + e.key + after;
+    c.col++;
+    errs.delete(c.line);
+  } else if (e.key === 'Enter') {
+    const indent = /^\s*/.exec(text)[0];
+    lines[c.line] = before;
+    lines.splice(c.line + 1, 0, indent + after);
+    errs.delete(c.line);
+    shiftErrs(errs, c.line, 1);
+    c.line++;
+    c.col = indent.length;
+  } else if (e.key === 'Backspace') {
+    if (c.col > 0) { lines[c.line] = before.slice(0, -1) + after; c.col--; errs.delete(c.line); }
+    else if (c.line > 0) {
+      c.col = lines[c.line - 1].length;
+      lines[c.line - 1] += text;
+      lines.splice(c.line, 1);
+      errs.delete(c.line - 1); errs.delete(c.line);
+      shiftErrs(errs, c.line, -1);
+      c.line--;
+    }
+  } else if (e.key === 'Delete') {
+    if (c.col < text.length) { lines[c.line] = before + after.slice(1); errs.delete(c.line); }
+    else if (c.line < lines.length - 1) {
+      lines[c.line] = text + lines[c.line + 1];
+      lines.splice(c.line + 1, 1);
+      errs.delete(c.line); errs.delete(c.line + 1);
+      shiftErrs(errs, c.line + 1, -1);
+    }
+  }
+  if (lines.length === 1 && !lines[0]) lines.length = 0;
+  markDirty(id);
+  renderPane(pane);
+  renderTabs();
+  renderStatus();
+  clearTimeout(lintTimer);
+  lintTimer = setTimeout(() => { lint(id); renderAll(); }, 450);
+}
+for (const el of [$('code-p'), $('code-r')]) {
+  el.addEventListener('mousedown', onCodeDown);
+  el.addEventListener('keydown', onCodeKey);
+  el.addEventListener('blur', () => renderPane(el.dataset.pane));
+}
+
+// Key names in the properties panel edit the model live.
+for (const [input, field] of [[$('p-n1'), 'n'], [$('p-n2'), 'n2']]) {
+  input.addEventListener('input', () => {
+    const { pid, slot } = S.cur;
+    const keys = prof(pid).keys;
+    if (!keys[slot]) keys[slot] = { n: '' };
+    keys[slot][field] = input.value;
+    markDirty(tabId(pid, slot));
+    renderAll();
+  });
+}
+
+// Go to: Ctrl+P, type, arrows, Enter opens, Escape leaves.
+$('goto').addEventListener('input', (e) => setQuery(e.target.value));
+$('goto').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const n = S.matches.length;
+    if (n) { S.qSel = (S.qSel + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; renderTree(); }
+  } else if (e.key === 'Enter') { e.preventDefault(); pickMatch(); }
+  else if (e.key === 'Escape') { e.target.value = ''; setQuery(''); e.target.blur(); }
+});
+document.addEventListener('keydown', (e) => {
+  const typing = e.target.closest && e.target.closest('input, .code');
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') { e.preventDefault(); $('goto').focus(); $('goto').select(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key === '.') { e.preventDefault(); setProps(!document.body.classList.contains('props-open')); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); document.querySelector('.save').click(); }
+  else if (e.key === 'F8') { e.preventDefault(); goToError(); }
+  else if (!typing && (e.key === 'PageDown' || e.key === 'PageUp')) { e.preventDefault(); stepProfile(e.key === 'PageDown' ? 1 : -1); }
+});
+
+const setProps = (on) => document.body.classList.toggle('props-open', on);
+$('props-open').addEventListener('click', () => setProps(true));
+$('props-close').addEventListener('click', () => {
+  if (matchMedia('(max-width: 1100px)').matches) setProps(false);
+});
+$('props-toggle').addEventListener('click', () => setProps(!document.body.classList.contains('props-open')));
+
+for (const p of PROFILES) for (const s of Object.keys(p.keys)) lint(tabId(p.id, Number(s)));
+lint('uh');
+renderAll();
+</script>
+</body>
+</html>

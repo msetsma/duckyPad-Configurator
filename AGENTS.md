@@ -35,6 +35,7 @@ A single-process Python 3 / Tkinter app that edits macro profiles for duckyPad 2
 | F13, F14: HID dev loop; `tools/hw/dp_ctl.py` to drive a real pad (info, go to profile, next and previous, sleep, wake, LED, reboot) and its rules for agents; Save's profile switch; the headless `push` command; firmware-fork plan | `docs/hid-dev-loop.md` |
 | F2: new UI plan (Tauri v2 + React, Python core as a bundled process; agreed 2026-12-03) | `docs/f2-new-ui/README.md` |
 | F2: the core process's message protocol and client rules | `docs/f2-new-ui/core-protocol.md` |
+| F18: UI redesign epic: audit, user flows, mockup directions, work packages; `pnpm shots` (app screenshots, mockup renders, tour contact sheet, video) | `docs/ui-redesign/` |
 
 ## Critical facts and gotchas
 

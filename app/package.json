@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
+    "shots": "node shots/run.mjs",
     "tauri": "tauri",
     "depcruise": "depcruise src"
   },
@@ -31,11 +32,14 @@
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.14",
     "@types/node": "26.6.11",
+    "@types/pngjs": "6.0.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
     "dependency-cruiser": "18.9.0",
+    "gifenc": "1.0.3",
     "jsdom": "31.0.1",
+    "pngjs": "7.0.0",
     "typescript": "7.0.2",
     "vite": "8.4.1",
     "vitest": "5.1.2"
