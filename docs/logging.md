@@ -21,7 +21,7 @@ The core process, the `push` command and the MCP server write one log format to 
 2026-12-09T16:34:04.429-05:00 INFO dpconfig.save [save] step sync done in 3.812 s
 ```
 
-Local time in ISO 8601 with milliseconds and UTC offset, level, logger name, the running operation in brackets (`-` when none), message (`log_setup.LOG_FORMAT`). The core takes the operation from `AppState.operation` (`save`, `connect`, `open_folder`, `other_session`, ...); `push` writes `push`; the MCP server writes `-`.
+Local time in ISO 8601 with milliseconds and UTC offset, level, logger name, the running operation in brackets (`-` when none), message (`log_setup.LOG_FORMAT`). The core takes the operation from `AppState.operation` (`save`, `connect`, `open_folder`, `other_session`, ...); `push` and `flash` write their command name (`cli.__main__.operation_of`); the MCP server writes `-`.
 
 ## 3. Levels
 

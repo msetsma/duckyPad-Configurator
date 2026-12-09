@@ -53,3 +53,10 @@ def test_a_bad_command_line_exits_2(tmp_path: Path, argv: list[str]) -> None:
 def test_flash_without_adapters_exits_bad_request(tmp_path: Path) -> None:
     pad = FakeFlashPad(tmp_path)
     assert cli.run(['flash', '--latest'], FakePad(tmp_path=tmp_path, card=pad.card).adapters()) == cli.EXIT_BAD_REQUEST
+
+
+def test_log_lines_name_the_command_that_runs() -> None:
+    assert cli.operation_of(['flash', '--latest']) == 'flash'
+    assert cli.operation_of(['push', 'folder']) == 'push'
+    assert cli.operation_of(['--help']) is None
+    assert cli.operation_of([]) is None

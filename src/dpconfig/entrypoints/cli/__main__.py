@@ -22,12 +22,12 @@ from dpconfig.entrypoints.common import app_bootstrap, log_setup
 from dpconfig.service_layer.app_config import AppConfig
 
 
-__all__ = ['EXIT_BAD_REQUEST', 'EXIT_DONE', 'EXIT_STOPPED', 'main', 'parse_request', 'run']
+__all__ = ['EXIT_BAD_REQUEST', 'EXIT_DONE', 'EXIT_STOPPED', 'main', 'operation_of', 'parse_request', 'run']
 
 EXIT_DONE = 0
 EXIT_STOPPED = 1
 EXIT_BAD_REQUEST = 2
-PUSH_OPERATION = 'push'
+COMMANDS = ('push', 'flash')
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -104,13 +104,19 @@ def run(argv: Sequence[str], adapters: PushAdapters, flash_adapters: FlashAdapte
     return _report(outcome)
 
 
+def operation_of(argv: Sequence[str]) -> str | None:
+    """The command a log line names as its operation; None for a command line argparse will refuse."""
+    return argv[0] if argv and argv[0] in COMMANDS else None
+
+
 def main() -> None:
     """The command line over the app's own adapters and app-data folders.
 
     F16: the log lines (Save's step times among them) go to stderr and ``<app data>/logs/cli.log``;
     the console stays the command's own output on stdout.
     """
-    log_setup.configure(log_setup.CLI, os.environ).follow(lambda: PUSH_OPERATION)
+    operation = operation_of(sys.argv[1:])
+    log_setup.configure(log_setup.CLI, os.environ).follow(lambda: operation)
     app_bootstrap.configure_process()
     ensure_dir(app_save_path)
     ensure_dir(backup_path)
