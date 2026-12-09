@@ -10,7 +10,7 @@ The page talks to the shell, the shell talks to the core over stdio, and the cor
 
 The page holds no profile data. It renders versioned state snapshots and sends commands. The connect, save and firmware-gate flows run unchanged and synchronously on one core thread; a dialog becomes a question sent to the page, and the flow blocks until the answer comes. The page reaches the shell through one transport module ([[app/src/transport]]), so a switch to Electron would change only that module and the shell. In a plain browser the page runs against a fake core, [[app/src/transport/fake.ts]].
 
-At start the core makes its app-data folders and writes its welcome lines to stderr, which the shell appends to `core.log`, before it takes the one-core lock ([[src/dpconfig/entrypoints/core_process/operations.py#prepare_app_data]]).
+At start the core claims stdout for the protocol and starts its log through [[src/dpconfig/entrypoints/common/log_setup.py#configure]]. Then it makes its app-data folders and writes its welcome lines to the log, before it takes the one-core lock ([[src/dpconfig/entrypoints/core_process/operations.py#prepare_app_data]]). Log lines go to stderr and to `<app data>/logs/core_process.log`, never to stdout. The shell appends stderr to `core.log` and moves a `core.log` over 1 MB to `core.log.1` when the core starts ([[app/src-tauri/src/core_log.rs#rotate_if_full]]).
 
 ## Import rules
 

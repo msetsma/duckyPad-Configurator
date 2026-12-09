@@ -1,6 +1,6 @@
 # Architecture
 
-The app is one Python 3 package, `src/dpconfig/`, split into four layers with imports pointing only downwards. Three entrypoints sit on top: the Tk GUI, the core process for the new UI, and the MCP server.
+The app is one Python 3 package, `src/dpconfig/`, split into four layers with imports pointing only downwards. Four entrypoints sit on top: the Tk GUI, the core process for the new UI, the command line (`push` and `flash`), and the MCP server.
 
 Long-form module tables live in [[docs/architecture.md]]. This file keeps the shape and the rules that hold it together.
 
@@ -55,7 +55,23 @@ The app without a window, for the new UI. It speaks JSON lines over stdio and ow
 
 `push` runs Connect and Save without a window, with a local profile folder as the model (F13). It must not import a UI library, the MCP server or the core process.
 
+The command line [[src/dpconfig/entrypoints/cli/__main__.py#run]] dispatches `push` and `flash` (see [[architecture#Entrypoints#Firmware flash]]); both use the exit codes 0 done, 1 stopped, 2 a request that cannot start.
+
 [[src/dpconfig/entrypoints/cli/push.py#push]] calls the same Connect and Save flows with the headless ports of [[src/dpconfig/entrypoints/cli/headless.py#HeadlessDialogs]], which refuse every data-guarding question unless `--yes`, and the `device_wiring` adapters through [[src/dpconfig/entrypoints/cli/push.py#PushAdapters]]. The device then equals the folder, except what the target's load skipped (B4). A folder whose own load left out keys, profile folders or lines is refused before any device step, since Save would delete the device's copy without a question; `--allow-skipped` pushes it and keeps those files on the device. F8's Deploy can call the same function. Details in [[docs/hid-dev-loop.md]] section 3.2.
+
+### Firmware flash
+
+`flash` puts a firmware file on a duckyPad from the command line (F17). Every check runs before the first write; a Pro gets a file copy to its SD card, a 2020 only the manual DFU steps.
+
+[[src/dpconfig/entrypoints/cli/flash.py#flash]] takes the file from `--file` or the newest official release ([[src/dpconfig/adapters/firmware_fetch.py#newest_release]]) and checks it against the pad's model with [[src/dpconfig/domain/fw_image.py#check_image]]: the name, the size, the image header and the CRC32 or DFU CRC. It then checks the firmware window and asks the questions that guard the pad, refused unless `--yes`. Every write goes through the port [[src/dpconfig/entrypoints/cli/flash.py#CardWriter]]: reboot into USB storage, copy, eject, reboot, wait for the pad and check its new version. `--dry-run` swaps in [[src/dpconfig/entrypoints/cli/flash.py#DryRunWriter]], so a dry run follows the same code path and writes nothing. The real port is [[src/dpconfig/entrypoints/cli/flash_device.py#PadWriter]]. Details in [[docs/firmware-update.md]].
+
+### Logging
+
+The core process, `push` and the MCP server log in one format to stderr and a rotated file each (F16). The Tk app configures no logging and prints what it always printed.
+
+[[src/dpconfig/entrypoints/common/log_setup.py#configure]] sets the root logger's handlers once at start: stderr, and `<app data>/logs/<entry>.log` rotated at 1 MB with three old files. `DUCKYPAD_LOG_LEVEL` sets the app loggers' level ([[src/dpconfig/entrypoints/common/log_setup.py#log_level]]); library loggers stay at INFO or above, so the MCP SDK's DEBUG lines with tool arguments never reach a log. [[src/dpconfig/entrypoints/common/log_setup.py#OperationTag]] puts the running operation in each line. In the core and the MCP server the console's lines join the log and never reach stdout, the protocol's stream; `push` keeps them as its own output on stdout.
+
+Save times each step with [[src/dpconfig/service_layer/step_timer.py#timed]] by the clock in [[src/dpconfig/service_layer/ui_ports.py#SaveDeps]], so a slow Save can be split into compile, backup, sync, eject, reboot and the other steps. A line holds names, paths, counts and durations, never script, `STRING` or header text. Details in [[docs/logging.md]].
 
 ### MCP server
 

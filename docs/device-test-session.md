@@ -2,9 +2,9 @@
 
 One sitting that runs every check still owed a real duckyPad or the owner's own machine, in an order that keeps reboots, replugs and mode switches few. The owner runs it; agents only read the results. Each step names the command or click, what should happen, an estimated time, a box to tick and a place for the result. The last section says what to report and which doc rows each result closes.
 
-Sources gathered here: [tech-debt.md](tech-debt.md) §2, [f2-new-ui/device-checklist-4.9.md](f2-new-ui/device-checklist-4.9.md), [f2-new-ui/04-new-ui-slices.md](f2-new-ui/04-new-ui-slices.md) (4.7, 4.10), [f2-new-ui/01-spike-windows.md](f2-new-ui/01-spike-windows.md) (todo tests T1 to T6), [f2-new-ui/06-release-and-tk-retirement.md](f2-new-ui/06-release-and-tk-retirement.md) §6.1, [hid-dev-loop.md](hid-dev-loop.md) §3.1, §3.2 and §4, and [mcp-evals.md](mcp-evals.md) §5.2. The checklist of 4.9 stays the reference for its rows; this page runs its steps in session order and adds the rest.
+Sources gathered here: [tech-debt.md](tech-debt.md) §2, [f2-new-ui/device-checklist-4.9.md](f2-new-ui/device-checklist-4.9.md), [f2-new-ui/04-new-ui-slices.md](f2-new-ui/04-new-ui-slices.md) (4.7, 4.10), [f2-new-ui/01-spike-windows.md](f2-new-ui/01-spike-windows.md) (todo tests T1 to T6), [f2-new-ui/06-release-and-tk-retirement.md](f2-new-ui/06-release-and-tk-retirement.md) §6.1, [hid-dev-loop.md](hid-dev-loop.md) §3.1, §3.2 and §4, [firmware-update.md](firmware-update.md) §6, [logging.md](logging.md) §5, and [mcp-evals.md](mcp-evals.md) §5.2. The checklist of 4.9 stays the reference for its rows; this page runs its steps in session order and adds the rest.
 
-All times are estimates, not measured. Total on Windows: about 3 h 15 min for all 52 steps with a Pro and a 2020 in the firmware window, about 2 h 30 min for the 37 steps that need only the Pro. Steps marked **2020** need a duckyPad 2020; steps marked **spare card** may lose data and run only on a spare SD card or after the backup in S4.
+All times are estimates, not measured. Total on Windows: about 4 h 35 min for all 56 steps with a Pro and a 2020, about 3 h 25 min for the 40 steps that need only the Pro. Steps marked **2020** need a duckyPad 2020; steps marked **spare card** may lose data and run only on a spare SD card or after the backup in S4.
 
 ## Results so far
 
@@ -116,14 +116,25 @@ F13's headless push ([hid-dev-loop.md](hid-dev-loop.md) §3.2) and the round-tri
 | C4 | F14 timing: change key 1 again in `pro-push` (a text editor on `keyN.txt` is enough), then repeat C3 twice. | Two more times. These three numbers decide whether F14 is worth a firmware fork. | 5 min | [ ] | ____ s, ____ s |
 | C5 | Refused delete question: in the new app, Open folder `pro-push`, remove one test profile, local Save, quit. Run the C3 push again, without `--yes`. | The delete question is refused, exit code 1, the refused question is listed. Connect in the app: the pad still has that profile, nothing changed. | 5 min | [ ] | |
 | C6 | Restore: `uv run python -m dpconfig.entrypoints.cli push C:\dp-test\pro-backup --model pro --yes` (`--yes` lets it delete what the session added), then `uv run python tools/hw/dp_ctl.py --model pro goto <profile from S3>`. | "Done!"; the card equals the backup; the pad shows its start profile. | 5 min | [ ] | |
+| C7 | F16 step times: open `%APPDATA%\dekuNukem\duckypad_config\logs\cli.log` and find the lines of the C3 push. | One line per Save step (`step compile done in ... s`, then `write_tree`, `find_target`, `plan`, `device_backup`, `sync`, `eject`, `reboot`, `show_profile`, `prune`, and `save` for the whole), each with `[push]`. No script text in the file. Note each step's seconds. | 3 min | [ ] | |
 
-## Block D: duckyPad 2020 (about 35 min) **2020**
+## Block F: firmware flash (about 75 min)
 
-Unplug the Pro. Check S3 first: the app accepts 2020 firmware from 3.0.0 to 3.10.0 only. The owner's 2020 last read 0.19.8. With a firmware outside that window only D1 can run; the rest needs a firmware update first, which is your call and not part of this session.
+F17's `flash` command, run from `src` as `uv run python -m dpconfig.entrypoints.cli flash ...`. Each step runs a part of the checklist in [firmware-update.md](firmware-update.md) §6, in its order; stop at the first one that does not behave as written there. Leave the app closed: `flash` takes the one-core lock.
 
 | # | Step | Expected | Time | Done | Result |
 |---|---|---|---|---|---|
-| D1 | Firmware gate (D6; 4.9 lists it as not testable, but an old 2020 tests it): only if S3 showed a 2020 firmware below 3.0.0. Press Connect in the app. | "duckyPad firmware too old! ... See how to update it?"; OK opens the firmware guide; Connect stops and loads nothing. Then skip D2 to D9. | 2 min | [ ] | |
+| F1 | **spare card**, Pro: §6 steps 1 to 4, on a spare FAT32 card in a card reader (`--to-card`), then in the Pro. | As §6 says: the file on the card, "Firmware Found", "Success!", the file gone; a misnamed file gives "FW File CRC ERROR". | 20 min | [ ] | |
+| F2 | Pro on its own card through USB: §6 steps 5 to 10 (after the S4 backup). | As §6 says; note the seconds of step 6. The profiles equal the S4 backup at the end. | 30 min | [ ] | ____ s |
+| F3 | **2020**, after its card is backed up (S5): §6 steps 12 to 15, the manual DFU update. Your call: it updates the 2020's firmware, which D2 to D9 and E3 need. Run D1 first (Connect in the app with the old firmware) if you want the firmware gate tested. | As §6 says: `dp_ctl.py --model 2020 info` shows 3.0.4; `flash --latest --model 2020` exits 1 with the DFU steps. | 25 min | [ ] | |
+
+## Block D: duckyPad 2020 (about 35 min) **2020**
+
+Unplug the Pro. Check S3 first: the app accepts 2020 firmware from 3.0.0 to 3.10.0 only. The owner's 2020 last read 0.19.8. With a firmware outside that window only D1 can run; the rest needs the firmware update of F3 first.
+
+| # | Step | Expected | Time | Done | Result |
+|---|---|---|---|---|---|
+| D1 | Firmware gate (D6; 4.9 lists it as not testable, but an old 2020 tests it): only if S3 showed a 2020 firmware below 3.0.0. Press Connect in the app. | "duckyPad firmware too old! ... See how to update it?"; OK opens the firmware guide; Connect stops and loads nothing. Then skip D2 to D9 unless F3 has updated the firmware. | 2 min | [ ] | |
 | D2 | 4.9 T1, T2 and B158 (2): unplug the 2020, plug it in, press Connect at once. | "Looking for the duckyPad..." or a short wait, then "Connecting...", the dump's progress lines. Then the 2020 drawing (15 keys, no encoders or modules), its profiles and its firmware label. | 3 min | [ ] | |
 | D3 | 4.9 T3 (B16, B154 on Windows): change key 1 of a test profile, Save. | The HID file progress lines, "Opening <profile> on the duckyPad...", "Done!"; the pad reboots on that profile; the key does what was saved. | 4 min | [ ] | |
 | D4 | 4.9 T4: Connect again. | The edit from D3 is loaded (the mirror was rebuilt). | 3 min | [ ] | |
@@ -163,7 +174,7 @@ These stay open after the session. They need a Mac or a Linux desktop (the Linux
 
 ## Report back
 
-Paste into the thread: the Result column of every ticked step, the exact text of anything that differed from Expected, the A1 `summary.md`, the E1 output, and the C3, C4 and D9 times. An agent then updates the docs. Each result closes these rows:
+Paste into the thread: the Result column of every ticked step, the exact text of anything that differed from Expected, the A1 `summary.md`, the E1 output, the C3, C4, F2 and D9 times, and the C7 step times. An agent then updates the docs. Each result closes these rows:
 
 | Steps | When they pass, close or update |
 |---|---|
@@ -173,6 +184,8 @@ Paste into the thread: the Result column of every ticked step, the exact text of
 | D2 to D6 | tech-debt §2 "B158" line; the Windows part of the "B154" line |
 | P12, P16, D8 | tech-debt §2 "B170, B172, B173" line (B170 also by D7 for the 2020; B171 passed on macOS) |
 | C2 to C5, D9 | tech-debt §2 "F13" line; [hid-dev-loop.md](hid-dev-loop.md) §3.2 heading ("owes a run on a real pad") |
+| C7 | tech-debt §2 "F16" line; the step times go to [hid-dev-loop.md](hid-dev-loop.md) §4 (F14's measured round trip) |
+| F1, F2 (and F3 for the 2020) | tech-debt §2 "F17" line; the status line of [firmware-update.md](firmware-update.md) and the F17 row of [roadmap.md](roadmap.md) ("tested with fakes only") |
 | C3, C4 times | [hid-dev-loop.md](hid-dev-loop.md) §4 "Measure the `push` round trip on the Pro first"; the F14 row of [roadmap.md](roadmap.md) |
 | P5, P7, P14, D3 | [hid-dev-loop.md](hid-dev-loop.md) §3.1 "Still owed" bullet |
 | P15 | [06-release-and-tk-retirement.md](f2-new-ui/06-release-and-tk-retirement.md) 6.1 "Owed" bullet: the device half on Windows |
