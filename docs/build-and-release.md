@@ -19,10 +19,10 @@ Paths are relative to the repo root. Current-code references name the module and
 | `resources/dumpsd_standalone.py` | Old standalone 2020 SD dumper. |
 | `tools/release/` | Release tooling run by the workflows (§8), outside the app: `release_tag.py` (which app a tag builds) and `core_hello.py` (the hello check of a built core). Tests in `tests/release/`. |
 | `resources/notes.md` | Release notes, todo, migration notes. |
-| `app/` | The new UI (F2): React + TypeScript + Vite page, Tauri v2 shell in `app/src-tauri/`, own `package.json` and `pnpm-lock.yaml`. See §11 and `app/README.md`. |
+| `app/` | The new UI (F2): React + TypeScript + Vite page, Tauri v2 shell in `app/src-tauri/`, own `package.json` and `pnpm-lock.yaml`. See §12 and `app/README.md`. |
 | `resources/dpp convert.odt` | LibreOffice doc, probably about profile conversion (UNCERTAIN, not opened). |
 
-CI: `.github/workflows/tests.yml` sets up uv (`astral-sh/setup-uv`, which installs the Python of `.python-version`), runs `uv sync --locked` and `uv run --locked python -m pytest` on Windows, macOS and Linux with Python 3.13 only. It skips pushes and pull requests that change only Markdown files or `docs/` (Markdown under `tests/fixtures/` is test data and still triggers it). It runs no `gui` tests (owner decision D14: `addopts` in `pyproject.toml` leaves them out). On Linux it installs the hidapi system libraries. `.github/workflows/frozen-build.yml` runs by hand (`workflow_dispatch`) and from `release.yml`: on `macos-latest` and `windows-latest` (and Linux, §4) it runs `uv sync --locked --no-dev` (the runtime deps, PyInstaller included), runs the repo's own build script through `uv run` (`_build_mac_pyinstaller.py` / `_build_windows.py`), launches the result for 15 s (macOS through the generated `run.sh`, in the background; Windows from the unzipped build), fails if the app exited or printed a `Traceback`, then kills it and uploads the launch logs (artifact `frozen-launch-*`). Only stderr reaches those logs: the frozen app's stdout, redirected to a file, is block-buffered (the PyInstaller bootloader ignores `PYTHONUNBUFFERED`) and the forced kill drops the buffer, so the welcome lines and the stdlib fetch never show. Tracebacks go to stderr, which Python line-buffers, so the `Traceback` check still sees a startup or Tk-callback crash. The tests are in `tests/` (see `tests/README.md`). `pyproject.toml` holds the dependencies and the pytest config. There is still no `setup.py` and no lint config. Releases of both apps come from `release.yml` (§8).
+CI: `.github/workflows/tests.yml` sets up uv (`astral-sh/setup-uv`, which installs the Python of `.python-version`), runs `uv sync --locked` and pytest with Python 3.13 only, in two tiers (§9). It skips pushes and pull requests that change only Markdown files or `docs/` (Markdown under `tests/fixtures/` is test data and still triggers it). On Linux it installs the hidapi system libraries. `.github/workflows/frozen-build.yml` runs by hand (`workflow_dispatch`) and from `release.yml`: on `macos-latest` and `windows-latest` (and Linux, §4) it runs `uv sync --locked --no-dev` (the runtime deps, PyInstaller included), runs the repo's own build script through `uv run` (`_build_mac_pyinstaller.py` / `_build_windows.py`), launches the result for 15 s (macOS through the generated `run.sh`, in the background; Windows from the unzipped build), fails if the app exited or printed a `Traceback`, then kills it and uploads the launch logs (artifact `frozen-launch-*`). Only stderr reaches those logs: the frozen app's stdout, redirected to a file, is block-buffered (the PyInstaller bootloader ignores `PYTHONUNBUFFERED`) and the forced kill drops the buffer, so the welcome lines and the stdlib fetch never show. Tracebacks go to stderr, which Python line-buffers, so the `Traceback` check still sees a startup or Tk-callback crash. The tests are in `tests/` (see `tests/README.md`). `pyproject.toml` holds the dependencies and the pytest config. There is still no `setup.py` and no lint config. Releases of both apps come from `release.yml` (§8).
 
 ## 2. Run from source on Windows
 
@@ -85,21 +85,21 @@ flowchart TD
 
 Notes:
 
-- **Version** is scraped from the main file by one helper, `_zip_source.main_version` (the `THIS_VERSION_NUMBER =` line split on `'`, in `read_version`); `_build_windows.py` and `_build_mac_pyinstaller.py` import it. It requires single quotes around the value. Without a version line every build script prints `could not find version number!` and exits with status 1, before it deletes anything. `tests/test_build_scripts.py` runs both PyInstaller scripts with a fake PyInstaller and pins their arguments and archive names.
+- **Version** is scraped from the main file by one helper, `_zip_source.main_version` (the `THIS_VERSION_NUMBER =` line split on `'`, in `read_version`); `_build_windows.py` and `_build_mac_pyinstaller.py` import it. It requires single quotes around the value. Without a version line every build script prints `could not find version number!` and exits with status 1, before it deletes anything.
 - **Windows** (`src/_build_windows.py`): exits unless `win32`; passes no `--noconsole`, so the console with debug prints stays; `clean()` uses a bare `except`. The script passes no `--paths`; PyInstaller finds the package `src/dpconfig/` and all its subpackages because the entry script's folder is on its search path.
 - **macOS** (`src/_build_mac_pyinstaller.py`): no `--collect-all=certifi` (whether the mac build hits the SSL error is UNCERTAIN).
-- **Source zip** (`src/_zip_source.py`): needs `7z.exe` on PATH on Windows and `zip` on macOS/Linux, run without a shell (`subprocess.run(..., check=True)`, so a failed archiver stops the script). It leaves out the named top-level build files in `EXCLUDED_TOP_LEVEL` (the three `_*.py` scripts, both `_icon.*` files and a nonexistent `setup.py`) and every `__pycache__` folder at any depth; package folders and their `__init__.py` files are kept. `tests/test_zip_source.py` pins both argvs and fails when a new top-level `_*` file is not in the list. It first deletes every `*.zip` in the working directory, which removes any build zip already in `src/`, so run it before the platform builds or after uploading their zips. A missing version line or an unsupported OS exits with status 1. Anything else in `src/` (e.g. `pgmlst*` debug files, a `.venv`) is zipped too.
+- **Source zip** (`src/_zip_source.py`): needs `7z.exe` on PATH on Windows and `zip` on macOS/Linux, run without a shell (`subprocess.run(..., check=True)`, so a failed archiver stops the script). It leaves out the named top-level build files in `EXCLUDED_TOP_LEVEL` (the three `_*.py` scripts, both `_icon.*` files and a nonexistent `setup.py`) and every `__pycache__` folder at any depth; package folders and their `__init__.py` files are kept. It first deletes every `*.zip` in the working directory, which removes any build zip already in `src/`, so run it before the platform builds or after uploading their zips. A missing version line or an unsupported OS exits with status 1. Anything else in `src/` (e.g. `pgmlst*` debug files, a `.venv`) is zipped too.
 - Both PyInstaller scripts start with `clean(additional='duckypad*.zip')`, so they also delete earlier zips in `src/`; the final `clean()` keeps the new zip.
 - **MCP server not frozen**: the builds bundle only what `duckypad_config.py` imports, and nothing it imports reaches `dpconfig.entrypoints.mcp_server` or `mcp`, so the frozen apps hold neither ([mcp-server.md](mcp-server.md)). `uv sync --locked --no-dev` still installs `mcp` in the build environment.
 - **`push` command not frozen**: `dpconfig.entrypoints.cli` (F13, [hid-dev-loop.md](hid-dev-loop.md) §3.2) runs from source only. Nothing `duckypad_config.py` or `duckypad_core.py` imports reaches it.
-- **Core process**: `src/duckypad_core.py` is the entry file of the core's frozen build, which only the new app's builds make and bundle (§11). Nothing `duckypad_config.py` imports reaches it, so the Tk builds do not hold it.
+- **Core process**: `src/duckypad_core.py` is the entry file of the core's frozen build, which only the new app's builds make and bundle (§12). Nothing `duckypad_config.py` imports reaches it, so the Tk builds do not hold it.
 - **Entry point**: both scripts give PyInstaller `duckypad_config.py`, which the frozen app runs as `__main__`, so `if __name__ == '__main__': main()` starts it.
 - **Linux**: no build script. CI builds a PyInstaller one-folder app inline in `.github/workflows/frozen-build.yml` (`duckypad_config_<version>_linux_x64.tar.gz`, `--collect-all=certifi`); it needs the system `libhidapi` and root like the source run.
 - No code signing, no Windows version resource.
 
 ## 5. Versioning
 
-- App version: single constant `duckypad_config.THIS_VERSION_NUMBER = '4.1.0-alpha.1'`. Numbering on the fork (owner, 2026-12-04): the Tk app with the fork's fixes is `4.1.x` (`4.1.0-alpha.N`, then `4.1.0-beta.N`, then `4.1.0`). `5.0.0` is kept for the new app (F2): its first build is `5.0.0-alpha.1`, then beta once others try it, then `5.0.0`. Tk gets no release after the first new-app release (F2 decision D12). `version_key` sorts a pre-release below its release. The UI snapshot runner passes a fixed `SNAPSHOT_VERSION` (`tests/ui/snapshot_runner.py`), so a version bump does not change the UI goldens. The changelog is the bare string after the import in `duckypad_config.py`, running 0.13.5 to 4.1.0-alpha.1. `tests/test_release_version.py` checks that the constant equals the last changelog entry (a pre-release suffix such as `-alpha.1` is part of the entry), that it sorts above 4.0.3, that the file has no conflict markers, and that the build scripts' scrape rule returns the constant (B25).
+- App version: single constant `duckypad_config.THIS_VERSION_NUMBER = '4.1.0-alpha.1'`. Numbering on the fork (owner, 2026-12-04): the Tk app with the fork's fixes is `4.1.x` (`4.1.0-alpha.N`, then `4.1.0-beta.N`, then `4.1.0`). `5.0.0` is kept for the new app (F2): its first build is `5.0.0-alpha.1`, then beta once others try it, then `5.0.0`. Tk gets no release after the first new-app release (F2 decision D12). `version_key` sorts a pre-release below its release. The changelog is the bare string after the import in `duckypad_config.py`, running 0.13.5 to 4.1.0-alpha.1.
 - New app version (F2): one source, `version` in `app/package.json` (`5.0.0-alpha.0` until the first new-app release). `tauri.conf.json` reads it, `app/src-tauri/Cargo.toml` and `Cargo.lock` repeat it, the shell passes it to the core as `--app-version`, and the release tag is `v` plus it. `tests/release/test_app_version.py` checks every copy and that it sorts above the Tk version. `5.0.0-alpha.0` is a placeholder that is never released (`release_tag.UNRELEASED_APP_VERSION`).
 - Milestones from the changelog: 1.0.0 (2023-02-06, duckyScript 3 public beta), 2.0.0 (2024-11-21, duckyPad Pro), 3.0.0 (undated, unified configurator public beta), 4.0.0 (2025-12-25, DSVM v2), 4.0.1 (2026-01-17, "New HID command format"; the matching commit `083d386` is "new HID RTC set format"), 4.0.2 (2026-01-28, `SSL_CERT_FILE` fix), 4.0.3 (2026-01-30, dark mode).
 - Firmware window: `3.0.0`-`3.10.0` for both models (`fw_window.FW_WINDOWS`).
@@ -146,14 +146,14 @@ The first new-app release ends Tk builds (D12): once `app/package.json` holds an
 1. Bump `THIS_VERSION_NUMBER` and add a changelog entry in the docstring (§5). Merge to `master`.
 2. Optionally move the compiler pin, but only as a deliberate change with a firmware-compat check (§7).
 3. Tag the merge commit `v<THIS_VERSION_NUMBER>` (for example `git tag v4.1.0-alpha.1 && git push origin v4.1.0-alpha.1`).
-4. The workflow checks the tag, runs `tests.yml` on all three OSes, then `frozen-build.yml` (build and a 15 s launch check on Windows, macOS and Linux). It attaches the Windows zip, the macOS zip, the Linux `.tar.gz` and `SHA256SUMS.txt` to a **draft** release with generated notes. A tag with a `-` (alpha, beta, rc) makes a pre-release.
+4. The workflow checks the tag, runs the full tier of `tests.yml` (§9), then `frozen-build.yml` (build and a 15 s launch check on Windows, macOS and Linux). It attaches the Windows zip, the macOS zip, the Linux `.tar.gz` and `SHA256SUMS.txt` to a **draft** release with generated notes. A tag with a `-` (alpha, beta, rc) makes a pre-release.
 5. Review the draft on GitHub and publish it. Only a published release reaches the update check.
 
 ### 8.2 New app (F2)
 
 1. Set the version in `app/package.json` and `app/src-tauri/Cargo.toml`, then refresh `Cargo.lock` (`cargo update --workspace --offline` in `app/src-tauri` changes only the app's own entry). `uv run python -m pytest tests/release` checks that the copies agree. Merge to `master`.
 2. Tag the merge commit `v<version>` (for example `git tag v5.0.0-alpha.1 && git push origin v5.0.0-alpha.1`).
-3. The workflow checks the tag, runs `tests.yml`, then `app-package.yml` on Windows, macOS and Linux (the Linux packages on the `ubuntu-22.04` runner, so they start on glibc 2.35 and later; the `.deb` is repacked with `~` in its version, `5.0.0~alpha.1`, so the final release sorts above its pre-releases; Tauri writes the same `~` into the `.rpm` version, and the workflow checks that it sorts below the release): the core frozen with PyInstaller one-folder from `uv sync --locked --no-dev` and checked with `tools/release/core_hello.py`, `pnpm install --frozen-lockfile`, the type check and Vitest, then `pnpm tauri build` with `app/src-tauri/release.conf.json` (the core under `core/`, ad-hoc signing on macOS) and `cargo --locked`. The packages are `duckypad-configurator_<version>_windows_x64-setup.exe` (NSIS, per-user), `_macos_arm64.dmg` (ad-hoc signed, Apple Silicon only), `_linux_amd64.deb` and `_linux_x86_64.rpm` (no AppImage, F2 Q4). The `.deb` and `.rpm` install `tools/hw/41-duckypad.rules` as `/usr/lib/udev/rules.d/41-duckypad.rules` and run `app/src-tauri/linux/udev-reload.sh` after install and removal, which reloads udev and never fails the package operation (`bundle.linux` in `release.conf.json`; [f2-new-ui/05-non-root-and-platforms.md](f2-new-ui/05-non-root-and-platforms.md) §5.4). Each package's core gets the hello check again: on Windows after a silent install, on macOS inside the mounted `.dmg` after `codesign --verify` and a check that the signature is ad hoc, on Linux unpacked from both packages, where the workflow also checks the rule (byte for byte, mode `0644`) and the hook as `postinst`/`postrm` and `%post`/`%postun`.
+3. The workflow checks the tag, runs the full tiers of `tests.yml` and `app.yml` (§9), then `app-package.yml` on Windows, macOS and Linux (the Linux packages on the `ubuntu-22.04` runner, so they start on glibc 2.35 and later; the `.deb` is repacked with `~` in its version, `5.0.0~alpha.1`, so the final release sorts above its pre-releases; Tauri writes the same `~` into the `.rpm` version, and the workflow checks that it sorts below the release): the core frozen with PyInstaller one-folder from `uv sync --locked --no-dev` and checked with `tools/release/core_hello.py`, `pnpm install --frozen-lockfile`, the type check and Vitest, then `pnpm tauri build` with `app/src-tauri/release.conf.json` (the core under `core/`, ad-hoc signing on macOS) and `cargo --locked`. The packages are `duckypad-configurator_<version>_windows_x64-setup.exe` (NSIS, per-user), `_macos_arm64.dmg` (ad-hoc signed, Apple Silicon only), `_linux_amd64.deb` and `_linux_x86_64.rpm` (no AppImage, F2 Q4). The `.deb` and `.rpm` install `tools/hw/41-duckypad.rules` as `/usr/lib/udev/rules.d/41-duckypad.rules` and run `app/src-tauri/linux/udev-reload.sh` after install and removal, which reloads udev and never fails the package operation (`bundle.linux` in `release.conf.json`; [f2-new-ui/05-non-root-and-platforms.md](f2-new-ui/05-non-root-and-platforms.md) §5.4). Each package's core gets the hello check again: on Windows after a silent install, on macOS inside the mounted `.dmg` after `codesign --verify` and a check that the signature is ad hoc, on Linux unpacked from both packages, where the workflow also checks the rule (byte for byte, mode `0644`) and the hook as `postinst`/`postrm` and `%post`/`%postun`.
 4. It attaches the packages and `SHA256SUMS.txt` to a **draft** release. The text starts with `app/release-notes.md` (the unsigned-app steps per OS, the macOS Input Monitoring grant, "Linux (untested)" with the udev rule the packages install, linked at the tag), then GitHub's generated notes.
 5. Review the draft on GitHub and publish it.
 
@@ -163,11 +163,31 @@ The first new-app release ends Tk builds (D12): once `app/package.json` holds an
 
 The source zip (`_zip_source.py`) is not built by the workflow; run it by hand if a release needs it (it deletes every `*.zip` in `src/` first). Do not commit build zips. Git history still holds old release zips (the 3.0.0, 3.1.0 and 4.0.2 Windows builds, about 13 MB each), the profile autoswitcher zip (27.5 MB) and a whole PyInstaller output folder (`50d1969`); removing them needs a history rewrite, which was decided against on 2026-12-03 because it changes every commit hash.
 
-## 9. Git history
+## 9. CI tiers
+
+Pull requests get cheap checks, most tests run locally, and the full tests run at release (owner decision 2026-12-09, [F2 D19](f2-new-ui/README.md)). There are no Tk UI tests.
+
+| Tier | When | Where | What |
+|---|---|---|---|
+| quick | A pull request, or a push to `master` | Linux | `tests.yml` job `quick`: `pytest -n auto -m "not slow"`. `app.yml` job `quick`, only when `app/` changed: `pnpm typecheck`, Vitest, `cargo fmt --check` |
+| full | A manual run, or `release.yml` on a `v*` tag | Windows, macOS, Linux | `tests.yml` job `full`: `pytest -n auto`, every test. `app.yml` job `app` (called by `release.yml` as `app-checks` for a new-app tag): the quick checks, Playwright against the fake backend (Linux), the shell's release build and `cargo test --lib`. A manual run of `app.yml` also builds the Windows test installer and calls `app-package.yml` |
+
+The `slow` marker is on the exhaustive stop-at-every-file-op sweeps (`tests/sync/test_msc_abort.py`, `tests/device/test_save_abort.py`, `tests/device/test_mirror_follows.py`), about half the suite's CPU time.
+
+Before you push, run locally:
+
+```sh
+uv run python -m pytest -n auto          # every test, about 2.5 min
+cd app && pnpm typecheck && pnpm test    # when app/ changed
+```
+
+Playwright (`pnpm e2e`) and `cargo test --lib` (in `app/src-tauri`) are optional locally.
+
+## 10. Git history
 
 History moved to [archive](archive/build-and-release-history.md#9-git-history).
 
-## 10. External URLs
+## 11. External URLs
 
 | URL | Where |
 |---|---|
@@ -179,7 +199,7 @@ History moved to [archive](archive/build-and-release-history.md#9-git-history).
 | GitHub API (releases, firmware listings) | `check_update.pc_app_release_url`, `firmware_url_dpp`, `firmware_url_dp20` |
 | DPDS-Standard-Library raw file and README | `ds_stdlib.stdlib_url`, `web_links.stdlib_readme_url` |
 
-## 11. The new UI's toolchains (F2, `app/`)
+## 12. The new UI's toolchains (F2, `app/`)
 
 The new UI adds two toolchains beside uv. The Tk app and its builds do not use them.
 
@@ -194,4 +214,4 @@ The new UI adds two toolchains beside uv. The Tk app and its builds do not use t
 - The app version is `version` in `app/package.json` (`5.0.0-alpha.0` until the first new-app release, §5); `tauri.conf.json` reads it and `Cargo.toml` repeats it.
 - The `v5.*` tag that equals `app/package.json`'s version builds the release packages (§8.2); any other tag is refused: `.github/workflows/app-package.yml` freezes the core and bundles it with `app/src-tauri/release.conf.json`. A manual run of `app.yml` is its dry run.
 - `pnpm tauri dev` starts the core from source with `uv run python duckypad_core.py` in `src/`, so it needs `uv sync` first. The Windows test installer bundles the PyInstaller one-folder build under `core/`.
-- On changes under `app/`, `.github/workflows/app.yml` runs type checks, Vitest, `cargo fmt --check`, a shell build and Rust unit tests on Windows, macOS and Linux. Playwright exercises the fake backend on Linux. A manual run also builds and checks the [Windows test installer](../app/README.md#try-a-windows-test-build) and uploads it to the run's artifacts.
+- `.github/workflows/app.yml` checks `app/` in two tiers (§9). A manual run also builds and checks the [Windows test installer](../app/README.md#try-a-windows-test-build) and uploads it to the run's artifacts.

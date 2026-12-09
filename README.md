@@ -71,10 +71,10 @@ On Linux, HID access needs root (or a udev rule). The macOS build runs with `sud
 
 ```sh
 uv sync
-uv run python -m pytest
+uv run python -m pytest -n auto
 ```
 
-Goldens, UI snapshots, hardware tests and the regeneration rules: [`tests/README.md`](tests/README.md).
+Run every test before you push: pull-request CI runs only a quick tier on Linux, and the full tests run at release. Goldens, hardware tests, CI tiers and the regeneration rules: [`tests/README.md`](tests/README.md).
 
 ## Documentation
 
