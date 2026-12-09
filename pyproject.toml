@@ -39,9 +39,8 @@ package = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "tests"]
-# D14: the gui tests (the Tk UI) no longer run by default; `-m gui` still runs them by hand.
-addopts = "-ra --strict-markers -m 'not gui'"
+addopts = "-ra --strict-markers"
 markers = [
     "hardware: needs a real duckyPad plugged in (skipped unless DUCKYPAD_HW_TESTS=1)",
-    "gui: needs a display and Tk",
+    "slow: an exhaustive sweep; left out of pull-request CI, run locally and at release",
 ]

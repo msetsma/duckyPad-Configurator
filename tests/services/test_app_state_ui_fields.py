@@ -1,16 +1,7 @@
 """Step 7.5b: the GUI's UI state lives in ``AppState`` too, and no handler keeps a ``global``.
 
-The AST guard reads ``duckypad_config.py`` and ``tk_gui.py`` (and, since step 7.6,
-``connect_flow.py``; since step 7.7 ``save_flow.py`` and ``fw_gate.py``; since step 7.8
-``ui_widgets.py``, ``ui_dialogs.py`` and ``ui_header_editor.py``; since step 7.9a
-``ui_dashboard.py``; since step 7.9b ``ui_profiles.py`` and
-``profile_list_flow.py``; since step 7.9c ``ui_script_editor.py`` and
-``script_editor_flow.py``; since step 7.9d ``ui_key_config.py`` and
-``key_config_flow.py``; since step 7.9e ``ui_key_grid.py`` and
-``key_grid_flow.py``; since step 7.10 ``ui_app.py``; since step 8.1
-``operation.py`` and ``ui_input_lock.py``; since F2 preparation slice 3
-``close_flow.py``, ``device_wiring.py``, ``export_flow.py`` and ``header_check.py``) as text, without
-importing it: no ``global`` statement is left, no code names a retired UI
+The AST guard reads the Tk-free flows in ``GUI_SOURCES`` as text, without
+importing them: no ``global`` statement is left, no code names a retired UI
 global, and no module-level ``for`` loop leaks its loop variable into the
 module. The unit tests pin the UI fields' start values (the old globals'
 values) and the frozen records that hold the grouped fields.
@@ -31,26 +22,14 @@ from dpconfig.service_layer.session import Session
 
 GUI_SOURCES = module_paths(
     (
-        'duckypad_config',
-        'tk_gui',
         'connect_flow',
         'save_flow',
         'fw_gate',
-        'ui_widgets',
-        'ui_dialogs',
-        'ui_header_editor',
-        'ui_dashboard',
-        'ui_profiles',
         'profile_list_flow',
-        'ui_script_editor',
         'script_editor_flow',
-        'ui_key_config',
         'key_config_flow',
-        'ui_key_grid',
         'key_grid_flow',
-        'ui_app',
         'operation',
-        'ui_input_lock',
         'close_flow',
         'device_wiring',
         'export_flow',

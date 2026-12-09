@@ -1,4 +1,4 @@
-"""Every non-GUI module imports cleanly in the sandboxed environment (since step 7.10 also `ui_app`, which builds nothing at import)."""
+"""Every non-GUI module imports cleanly in the sandboxed environment."""
 
 import importlib
 
@@ -43,9 +43,7 @@ MODULES = [
     'dpconfig.service_layer.stale_key_files',
     'dpconfig.adapters.load_report',
     'dpconfig.service_layer.app_config',
-    'dpconfig.entrypoints.tk.ui_theme',
     'dpconfig.domain.fw_window',
-    'dpconfig.entrypoints.tk.ui_layout',
     'dpconfig.service_layer.ui_text',
     'dpconfig.service_layer.ui_ports',
     'dpconfig.service_layer.connect_flow',
@@ -63,7 +61,6 @@ MODULES = [
     'dpconfig.service_layer.script_editor_flow',
     'dpconfig.service_layer.key_config_flow',
     'dpconfig.service_layer.key_grid_flow',
-    'dpconfig.entrypoints.tk.status_print',
     'dpconfig.service_layer.operation',
     'dpconfig.service_layer.offload',
     'dpconfig.entrypoints.common.backup_folder',
@@ -71,7 +68,6 @@ MODULES = [
     'dpconfig.service_layer.close_flow',
     'dpconfig.service_layer.export_flow',
     'dpconfig.service_layer.header_check',
-    'dpconfig.entrypoints.tk.ui_app',
     'dsvm_make_bytecode',
 ]
 

@@ -1,17 +1,7 @@
 """Step 7.5a: the GUI keeps its state in one ``AppState``, and prints through ``console``.
 
-The AST guard reads ``duckypad_config.py`` and ``tk_gui.py`` (and, since step 7.6,
-``connect_flow.py``; since step 7.7 ``save_flow.py`` and ``fw_gate.py``; since step 7.8
-``ui_widgets.py``, ``ui_dialogs.py`` and ``ui_header_editor.py``; since step 7.9a
-``ui_dashboard.py``; since step 7.9b ``ui_profiles.py`` and
-``profile_list_flow.py``; since step 7.9c ``ui_script_editor.py`` and
-``script_editor_flow.py``; since step 7.9d ``ui_key_config.py`` and
-``key_config_flow.py``; since step 7.9e ``ui_key_grid.py`` and
-``key_grid_flow.py``; since step 7.10 ``ui_app.py``; since step 8.1
-``operation.py`` and ``ui_input_lock.py``; since F2 preparation slice 3
-``close_flow.py``, ``device_wiring.py``, ``export_flow.py`` and ``header_check.py``) as text, without
-importing it: no code names a retired model global, and ``APP_STATE`` is
-built once at module level and never rebound. The unit tests pin
+The AST guard reads the Tk-free flows in ``GUI_SOURCES`` as text, without
+importing them: no code names a retired model global. The unit tests pin
 ``AppState`` and, since step L4b, the ``session.Session`` that holds its model
 (slots, keyword-only required fields) and ``console_log.console``
 (writes like ``print``, leaves the root logger alone).
@@ -36,26 +26,14 @@ from dpconfig.service_layer.session import Session
 
 GUI_SOURCES = module_paths(
     (
-        'duckypad_config',
-        'tk_gui',
         'connect_flow',
         'save_flow',
         'fw_gate',
-        'ui_widgets',
-        'ui_dialogs',
-        'ui_header_editor',
-        'ui_dashboard',
-        'ui_profiles',
         'profile_list_flow',
-        'ui_script_editor',
         'script_editor_flow',
-        'ui_key_config',
         'key_config_flow',
-        'ui_key_grid',
         'key_grid_flow',
-        'ui_app',
         'operation',
-        'ui_input_lock',
         'close_flow',
         'device_wiring',
         'export_flow',
@@ -150,23 +128,6 @@ def test_no_module_level_assignment_binds_a_retired_global(gui_tree: ast.Module)
     assert hits == []
 
 
-def test_app_state_is_built_once_at_module_level_with_every_field(gui_tree: ast.Module) -> None:
-    bindings = [stmt for name, stmt in _module_targets(gui_tree) if name == 'APP_STATE']
-    assert len(bindings) == 1
-    stmt = bindings[0]
-    assert isinstance(stmt, ast.Assign)
-    assert [ast.unparse(target) for target in stmt.targets] == ['APP_STATE']
-    assert _is_call_of(stmt.value, 'AppState')
-    assert isinstance(stmt.value, ast.Call)
-    assert stmt.value.args == []
-    assert [keyword.arg for keyword in stmt.value.keywords] == ['session']
-    session = stmt.value.keywords[0].value
-    assert _is_call_of(session, 'Session')
-    assert isinstance(session, ast.Call)
-    assert session.args == []
-    assert sorted(keyword.arg or '**' for keyword in session.keywords) == sorted(SESSION_FIELDS)
-
-
 def test_the_session_of_app_state_is_never_rebound(gui_tree: ast.Module) -> None:
     """Step L4b: Connect and Save get ``APP_STATE.session``, so a second ``Session`` would split the model."""
     hits = [
@@ -175,21 +136,6 @@ def test_the_session_of_app_state_is_never_rebound(gui_tree: ast.Module) -> None
         if isinstance(node, ast.Attribute) and node.attr == 'session' and isinstance(node.ctx, ast.Store | ast.Del)
     ]
     assert hits == []
-
-
-def test_app_state_is_never_rebound(gui_tree: ast.Module) -> None:
-    global_hits = [
-        node.lineno
-        for node in ast.walk(gui_tree)
-        if isinstance(node, ast.Global | ast.Nonlocal) and 'APP_STATE' in node.names
-    ]
-    store_hits = [
-        node.lineno
-        for node in ast.walk(gui_tree)
-        if isinstance(node, ast.Name) and node.id == 'APP_STATE' and isinstance(node.ctx, ast.Store | ast.Del)
-    ]
-    assert global_hits == []
-    assert len(store_hits) == 1
 
 
 def _fields() -> dict[str, object]:

@@ -24,6 +24,9 @@ from dpconfig.domain.sync_plan import DirDiff, TreeScan, pair_renamed_dirs, plan
 from dpconfig.service_layer import file_sync
 
 
+pytestmark = pytest.mark.slow
+
+
 READ_FILE = 11
 OPEN_WRITE = 14
 DELETE_FILE = 17

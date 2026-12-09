@@ -13,6 +13,9 @@ from dpconfig.domain.sync_plan import op_rel_path
 from sync.abort_cases import CASES, INFO, assert_whole_profiles, read_tree, write_tree
 
 
+pytestmark = pytest.mark.slow
+
+
 def _stop_at(ops: Sequence[DpFileOp], index: int, *, half_file: bool) -> Path | None:
     """Run the ops before ``index``; with ``half_file`` the copy at ``index`` writes half of its file."""
     sync_exec.apply_ops_msc(ops[:index])
