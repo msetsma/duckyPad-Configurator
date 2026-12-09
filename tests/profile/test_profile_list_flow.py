@@ -2,8 +2,7 @@
 
 The bodies were moved 1:1 from ``duckypad_config.py``; these tests pin each
 edit's guard, its dialog text, the order of redraws and reselection, and what
-it leaves in ``AppState``. ``handler_runner`` runs the same functions in the
-real GUI. The ``# B12`` tests pin the step 7.12 fix: New and Duplicate refuse
+it leaves in ``AppState``. The ``# B12`` tests pin the step 7.12 fix: New and Duplicate refuse
 a clashing name like Rename, and Duplicate respects ``max_profile_count``.
 """
 

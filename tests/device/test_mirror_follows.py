@@ -14,6 +14,9 @@ from dpconfig.domain.domain_errors import DeviceError, DeviceReplyError, MirrorU
 from dpconfig.service_layer import file_sync
 
 
+pytestmark = pytest.mark.slow
+
+
 OLD = {INFO: b'1 One\n', 'profile_One/config.txt': b'z1 one\n'}
 KEY_2 = {'profile_New/key2.txt': b'STRING b', 'profile_New/key2.dsb': b'b' * 70}
 KEY_1 = {'profile_New/key1.txt': b'STRING a', 'profile_New/key1.dsb': b'a' * 70}

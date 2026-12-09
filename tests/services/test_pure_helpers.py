@@ -20,7 +20,6 @@ from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCK
 from dpconfig.domain.dp_constants import KEY_NAME_MAX_CHAR_PER_LINE
 from dpconfig.domain.duck_objs import dp_key
 from dpconfig.domain.version_order import versiontuple
-from dpconfig.entrypoints.tk import ui_theme
 from dpconfig.service_layer import app_config, ui_text, update_label
 
 
@@ -120,72 +119,6 @@ def test_scale_px_truncates_toward_zero() -> None:
     assert app_config.scale_px(25, 1.15) == 28
     assert app_config.scale_px(7, 1.5) == 10
     assert app_config.scale_px(-7, 1.5) == -10
-
-
-@pytest.mark.parametrize(
-    ('size', 'scale', 'expected'),
-    [(13, 1, 13), (13, 0.75, 9), (13, 1.25, 16), (13, 1.5, 19), (13, 2, 26), (-12, 1.5, -18), (9, 0.1, 1), (-9, 0, -1)],
-)
-def test_font_sizes_follow_the_scale_and_are_never_0(size: int, scale: float, expected: int) -> None:
-    """B52: negative sizes are pixels; Tk reads 0 as "default size", so the smallest is 1."""
-    assert ui_theme.scale_font_size(size, scale) == expected
-
-
-@pytest.mark.parametrize(('scale', 'size'), [(0.75, 7), (1, 10), (1.5, 15), (2, 20)])
-def test_the_monospace_font_follows_the_scale(scale: float, size: int) -> None:
-    """B52 (fixed): both script editors stayed at size 10."""
-    theme = ui_theme.Theme.detect(is_dark=False, platform='win32', scale=scale)
-    assert theme.monospace_font == ('Consolas', size)
-
-
-@pytest.mark.parametrize('platform', ['win32', 'darwin', 'linux', 'linux2', 'freebsd14', 'cygwin'])
-@pytest.mark.parametrize('is_dark', [False, True])
-def test_theme_matches_the_legacy_literals(platform: str, is_dark: bool) -> None:
-    theme = ui_theme.Theme.detect(is_dark=is_dark, platform=platform)
-    assert theme.link == ('skyblue1' if is_dark else 'blue')
-    assert theme.ok == ('palegreen' if is_dark else 'green')
-    assert theme.text == ('white' if is_dark else 'black')
-    assert theme.default_button_color == ('grey' if 'linux' in platform else 'SystemButtonFace')
-    assert theme.monospace_font == _legacy_monospace_font(platform)
-
-
-@pytest.mark.parametrize(
-    ('platform', 'is_dark', 'expected'),
-    [
-        ('win32', False, ('black', 'SystemButtonFace')),
-        ('darwin', False, ('black', 'SystemButtonFace')),
-        ('linux', False, ('black', 'grey')),
-        ('win32', True, ('white', 'SystemButtonFace')),
-        ('darwin', True, ('systemTextColor', 'systemWindowBackgroundColor')),
-        ('linux', True, ('black', 'grey')),
-    ],
-)
-def test_update_label_colours_are_readable_in_a_dark_window(
-    platform: str, is_dark: bool, expected: tuple[str, str]
-) -> None:
-    """B41: light windows keep the old black; a dark one gets a pair that contrasts."""
-    theme = ui_theme.Theme.detect(is_dark=is_dark, platform=platform)
-    assert (theme.label_colors.fg, theme.label_colors.bg) == expected
-
-
-@pytest.mark.parametrize(
-    ('rgb', 'expected'),
-    [
-        ((0xF0F0, 0xF0F0, 0xF0F0), False),
-        ((0xD9D9, 0xD9D9, 0xD9D9), False),
-        ((0x3232, 0x3232, 0x3232), True),
-        ((0, 0, 0), True),
-    ],
-)
-def test_is_dark_color(rgb: tuple[int, int, int], expected: bool) -> None:
-    assert ui_theme.is_dark_color(rgb) is expected
-
-
-def test_monospace_families() -> None:
-    assert ui_theme.monospace_font('win32') == ('Consolas', 10)
-    assert ui_theme.monospace_font('darwin') == ('Menlo', 10)
-    assert ui_theme.monospace_font('linux') == ('Monospace', 10)
-    assert ui_theme.monospace_font('sunos5') == ('Courier', 10)
 
 
 def test_window_is_exactly_3_0_0_to_3_10_0() -> None:

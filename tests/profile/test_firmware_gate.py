@@ -103,7 +103,7 @@ def test_cancel_opens_nothing(version: str) -> None:
 
 
 def test_supported_firmware_passes_without_a_dialog() -> None:
-    """The window edges live in ``fw_window`` (tests/ui); the glue only branches on OK.
+    """The window edges live in ``fw_window``; the glue only branches on OK.
 
     ``dpp_is_fw_compatible`` also refreshes the firmware update label.
     """

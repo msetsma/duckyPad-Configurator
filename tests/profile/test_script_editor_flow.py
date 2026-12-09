@@ -3,8 +3,7 @@
 The bodies were moved 1:1 from ``duckypad_config.py``; these tests pin each
 handler's guards, the one-time notice and its text, what an edit stores (B48),
 the On Release colour rule, the order of reads and draws, and the live check's
-memo, highlight and label. The syntax check compiles for real. ``handler_runner``
-runs the same functions in the real GUI. The tab handlers do nothing without a
+memo, highlight and label. The syntax check compiles for real. The tab handlers do nothing without a
 selected profile or key (B67, fixed).
 """
 

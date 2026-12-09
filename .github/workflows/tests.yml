@@ -1,6 +1,10 @@
 name: tests
 
-# Later patterns override earlier ones.
+# Two tiers (docs/build-and-release.md §9):
+# - quick: a pull request or a push to master. Linux only, the suite without the `slow` sweeps.
+#   Run the whole suite locally before you push: `uv run python -m pytest -n auto`.
+# - full: a manual run, or release.yml on a v* tag. Every test on Windows, macOS and Linux.
+# Later path patterns override earlier ones.
 on:
   push:
     branches: [master]
@@ -16,25 +20,44 @@ on:
       - '!docs/**'
       - 'tests/fixtures/**'
   workflow_dispatch:
-  # release.yml runs the suite before it builds.
   workflow_call:
 
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
+  quick:
+    # A call from release.yml carries the tag's push event, so the ref tells the tiers apart.
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       # uv installs the Python of .python-version (3.13) and the locked deps.
+      - uses: astral-sh/setup-uv@v10.3.3
+      - name: Install hidapi system library
+        run: sudo apt-get update && sudo apt-get install -y libhidapi-hidraw0 libhidapi-libusb0
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Run tests without the slow sweeps
+        run: uv run --locked python -m pytest -n auto -m "not slow"
+
+  full:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+        workers: [auto]
+        include:
+          # Serial on Windows: on its 2-vCPU runner, 2 xdist workers took 1501 s for the suite, serial 548 s
+          # (the file-heavy Save sweeps contend for the disk).
+          - os: windows-latest
+            workers: '0'
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.3.3
       - name: Install hidapi system library (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libhidapi-hidraw0 libhidapi-libusb0
       - name: Install dependencies
         run: uv sync --locked
-      # D14: the gui tests (the Tk UI) are left out by pyproject's addopts.
-      - name: Run tests
-        run: uv run --locked python -m pytest
+      - name: Run every test
+        run: uv run --locked python -m pytest -n ${{ matrix.workers }}

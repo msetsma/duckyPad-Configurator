@@ -1,10 +1,14 @@
 name: app
 
 # The new UI (F2): app/ (React + TypeScript + Vite) and its Tauri shell app/src-tauri.
-# Type check, Vitest and a release build of the shell on every OS. A manual run
-# also packages, installs and launches the Windows test build, and is the release
-# dry run: app-package.yml builds the release packages of all three OSes and
-# uploads them to the run's artifacts. Nothing is released.
+# Two tiers (docs/build-and-release.md §9):
+# - quick: a pull request or a push to master that touches app/. Linux only: type check, Vitest and
+#   the Rust format check. Run the rest locally when you change the shell or the page's flows.
+# - full: a manual run (the release dry run) or release.yml on a new-app tag. On every OS: the quick
+#   checks, Playwright against the fake backend (Linux), a release build of the shell and the Rust
+#   unit tests. A manual run also packages, installs and launches the Windows test build, and
+#   app-package.yml builds the release packages of all three OSes into the run's artifacts.
+#   Nothing is released.
 on:
   push:
     branches: [master]
@@ -12,13 +16,40 @@ on:
   pull_request:
     paths: ['app/**', '.github/workflows/app.yml']
   workflow_dispatch:
+  workflow_call:
 
 defaults:
   run:
     working-directory: app
 
 jobs:
+  quick:
+    # A call from release.yml carries the tag's push event, so the ref tells the tiers apart.
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # pnpm's version comes from packageManager in app/package.json.
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          package_json_file: app/package.json
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Type check
+        run: pnpm typecheck
+      - name: Vitest
+        run: pnpm test
+      - name: Rust format check
+        working-directory: app/src-tauri
+        run: cargo fmt --check
+
   app:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     strategy:
       fail-fast: false
       matrix:

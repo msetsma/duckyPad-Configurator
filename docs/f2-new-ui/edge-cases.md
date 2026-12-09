@@ -354,7 +354,7 @@ Notes for other work:
 6. **PgUp/PgDn at the ends:** clamp. (PR-25.)
 7. **Carry across views and pages:** keep B's cross-view move (G18), with the "Carrying" chip; a dialog or menu cancels the carry. (KY-18.)
 8. **Undo** (Ctrl+Z) for the last key swap and Remove key: in F2. (KY-17.)
-9. **Key label contrast:** WCAG contrast, as one core rule. A documented change; it alters the UI snapshots. (KY-10.)
+9. **Key label contrast:** WCAG contrast, as one core rule. A documented change. (KY-10.)
 10. **Unknown model byte:** show a message. Behaviour change: needs a row and tests. (DV-9.)
 11. **Late "Fetch Latest" result:** show a toast. (DV-38.)
 12. **Connect and Save placement:** a bottom bar under the pad. It never covers a key. (WN-2.)

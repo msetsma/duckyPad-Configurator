@@ -8,7 +8,8 @@ name: release
 # - v<version in app/package.json> (5.0.0-alpha.N and later): the new app. app-package.yml builds the
 #   Windows installer, the macOS .dmg and the Linux .deb and .rpm; the release text starts with
 #   app/release-notes.md (unsigned-app steps, Linux untested).
-# The workflow runs the tests, builds, and attaches the files and SHA256SUMS.txt to a draft release.
+# The workflow runs the full tests (every test on every OS; for the new app also app.yml's full
+# checks), builds, and attaches the files and SHA256SUMS.txt to a draft release.
 # A tag with a "-" (alpha, beta, rc) makes a pre-release. The owner reviews the draft and publishes it.
 on:
   push:
@@ -42,13 +43,19 @@ jobs:
     if: needs.version.outputs.product == 'tk'
     uses: ./.github/workflows/frozen-build.yml
 
+  # The new app's full checks: Playwright, the shell's release build and Rust unit tests on every OS.
+  app-checks:
+    needs: version
+    if: needs.version.outputs.product == 'app'
+    uses: ./.github/workflows/app.yml
+
   app-build:
-    needs: [version, tests]
+    needs: [version, tests, app-checks]
     if: needs.version.outputs.product == 'app'
     uses: ./.github/workflows/app-package.yml
 
   release:
-    needs: [version, build, app-build]
+    needs: [version, build, app-checks, app-build]
     # One of the two builds ran and the other was skipped; nothing failed.
     if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest

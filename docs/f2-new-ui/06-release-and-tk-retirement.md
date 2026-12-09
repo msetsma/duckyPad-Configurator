@@ -45,7 +45,7 @@ Still open in 6.1: the in-app updater with its signing key and one core per devi
 ## 6.3 Switch and removal
 
 1. The new app becomes the main download. Tk has had no features, fixes or releases since the first release of the new app (D12, 6.2).
-2. Remove Tk: `dpconfig/entrypoints/tk`, the Tk tests and goldens under `tests/ui`, the Tk build scripts and their tests, and the `darkdetect` dependency if nothing else uses it. The removal is its own PR, after a release without open parity problems.
+2. Remove Tk: `dpconfig/entrypoints/tk`, the Tk build scripts, and the `darkdetect` dependency if nothing else uses it. The Tk tests are already gone (D19). The removal is its own PR, after a release without open parity problems.
 3. Update `AGENTS.md`, `docs/architecture.md`, `docs/build-and-release.md`, `docs/user-flows.md` and `tests/README.md`.
 4. Decide Q5: what the source zip for pip users becomes.
 

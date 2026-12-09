@@ -1,6 +1,6 @@
 # Decisions
 
-Owner decisions and project rules that shape the code. Numbered decisions (D1 to D18) are recorded in [[docs/f2-new-ui/README.md]]; the feature order is in [[docs/roadmap.md]].
+Owner decisions and project rules that shape the code. Numbered decisions (D1 to D19) are recorded in [[docs/f2-new-ui/README.md]]; the feature order is in [[docs/roadmap.md]].
 
 ## Keep every feature and platform
 
@@ -12,7 +12,13 @@ That covers the 2020 (HID) and Pro (mass storage) paths, local-folder mode, back
 
 The Tk UI gets no changes at all: no features, fixes or patches (D16, 2026-12-05). It stays available until the new app reaches feature parity, then it is removed.
 
-The `gui` tests are left out of every default run and of CI (D14), though `-m gui` still runs them by hand. New work goes to the core process and [[new-ui]]. The Tk-free flows in the service layer are shared and keep their tests.
+The Tk UI has no tests (D19, 2026-12-09). New work goes to the core process and [[new-ui]]. The Tk-free flows in the service layer are shared and keep their tests.
+
+## Lean CI
+
+Pull-request CI is the quick tier, Linux only; the full tests run at release (D19, owner, 2026-12-09). Run every test locally before you push.
+
+A pull request or a push to `master` runs one Linux job per area: [[.github/workflows/tests.yml]] runs pytest without the `slow` sweeps, and [[.github/workflows/app.yml]] runs the type check, Vitest and `cargo fmt --check` when `app/` changed. A manual run, or [[.github/workflows/release.yml]] on a `v*` tag, runs every test on Windows, macOS and Linux, and for the new app Playwright, the shell build and the Rust unit tests. The table is in [[docs/build-and-release.md]] §9.
 
 ## New UI stack
 
