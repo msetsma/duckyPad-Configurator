@@ -1,6 +1,6 @@
 """Port fakes for ``profile_list_flow`` (step 7.9b): the Profiles frame's view and dialogs, as records.
 
-``FakeProfileView`` keeps the listbox selection like Tk does (``reselect`` past
+``FakeProfileView`` keeps the listbox selection (``reselect`` past
 the end selects nothing) and the four option boxes. ``FakeProfileDialogs``
 answers from per-method queues and records every call. ``make_profile_list_ports``
 wires both into ``ui_ports.ProfileListPorts`` and returns one ordered log of the

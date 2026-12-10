@@ -3,7 +3,6 @@ hidapi
 psutil
 pyinstaller
 requests
-darkdetect
 certifi
 mcp>=2.3,<3
 pydantic>=2.12,<3

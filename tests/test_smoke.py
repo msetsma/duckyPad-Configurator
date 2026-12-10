@@ -61,7 +61,6 @@ MODULES = [
     'dpconfig.service_layer.script_editor_flow',
     'dpconfig.service_layer.key_config_flow',
     'dpconfig.service_layer.key_grid_flow',
-    'dpconfig.service_layer.operation',
     'dpconfig.service_layer.offload',
     'dpconfig.entrypoints.common.backup_folder',
     'dpconfig.entrypoints.common.device_wiring',

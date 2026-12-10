@@ -1,4 +1,4 @@
-"""Ports the Tk-free GUI flows talk through: dialogs, the status line, the key grid and the device layer.
+"""Ports the GUI flows talk through: dialogs, the status line, the key grid and the device layer.
 
 Step 7.6 moved Connect into ``connect_flow``. Its functions take the session
 state (``session.Session``) and one ``ConnectPorts`` record. Step 7.7 did the
@@ -8,12 +8,10 @@ Step 7.9b added the profile-list edits (``profile_list_flow`` over
 ``ProfileListPorts``), step 7.9c the script editor (``script_editor_flow`` over
 ``ScriptEditorPorts``), step 7.9d the key config (``key_config_flow`` over
 ``KeyConfigPorts``), step 7.9e the key grid and the refreshes that span the
-frames (``key_grid_flow`` over ``KeyGridPorts``). The GUI
-(``tk_gui.connect_ports``, ``save_ports``, ``fw_gate_ports``,
-``profile_list_ports``, ``script_editor_ports``, ``key_config_ports``,
-``key_grid_ports``) builds
-each record from its widgets, Tk dialogs and device modules on every click;
-tests pass fakes. Nothing here imports Tk.
+frames (``key_grid_flow`` over ``KeyGridPorts``). The core process (and, for
+Connect, Save and the firmware gate, the CLI ``push``) builds each record from
+its editor state, dialog bridge and device modules on every call; tests pass
+fakes. Nothing here imports a UI toolkit.
 """
 
 import time
@@ -30,7 +28,7 @@ from dpconfig.domain.duck_objs import dp_global_settings, dp_profile
 from dpconfig.domain.profile_codec import Rgb
 from dpconfig.domain.save_scope import SaveScope
 from dpconfig.domain.sync_plan import SyncPlan
-from dpconfig.service_layer.update_label import LabelColors, UpdateLabel
+from dpconfig.service_layer.update_label import UpdateLabel
 from dpconfig.service_layer.worker import FileJob
 
 
@@ -79,12 +77,12 @@ class ChoiceUnansweredError(Exception):
     A dialog port raises it instead of answering, since neither answer is safe: in Connect's model
     questions (``askyesno``, where No picks the duckyPad 2020) and Save's stale key file question
     (where No keeps the old files and goes on writing). Connect and Open folder then load nothing and
-    keep the previous target (B6); Save cancels before any device write (D17). Tk's dialogs never raise it.
+    keep the previous target (B6); Save cancels before any device write (D17).
     """
 
 
 class Dialogs(Protocol):
-    """The modal questions and messages a flow asks (Tk: ``messagebox`` and ``filedialog``)."""
+    """The modal questions and messages a flow asks, and its file and folder pickers."""
 
     def askyesno(self, title: str | None = None, message: str | None = None) -> bool:
         """Yes/No question; True for Yes."""
@@ -112,7 +110,7 @@ class Dialogs(Protocol):
 
 
 class StatusLine(Protocol):
-    """The root-folder status text under the Connect button (Tk: a ``StringVar``)."""
+    """The root-folder status text under the Connect button."""
 
     def set(self, text: str, /) -> None:
         """Show ``text``."""
@@ -120,10 +118,6 @@ class StatusLine(Protocol):
 
     def get(self) -> str:
         """The text shown now."""
-        ...
-
-    def update(self) -> None:
-        """Process pending UI events so the new text shows during a long step (Tk: ``root.update``)."""
         ...
 
 
@@ -185,7 +179,7 @@ class ConnectDeps:
     open_failed_hint: str | None = None  # a UI that has it shows it when the scan cannot open a duckyPad (F6)
 
 
-# What showing the first profile may raise without failing the load (step 7.6 decision); the Tk GUI adds ``TclError``.
+# What showing the first profile may raise without failing the load (step 7.6 decision).
 GRID_ERRORS: tuple[type[Exception], ...] = (LookupError, TypeError, ValueError)
 
 
@@ -197,7 +191,6 @@ class ConnectPorts:
     status: StatusLine
     grid: GridView
     deps: ConnectDeps
-    grid_errors: tuple[type[Exception], ...]
 
 
 class SaveDialogs(Dialogs, Protocol):
@@ -216,7 +209,6 @@ class SaveDialogs(Dialogs, Protocol):
 class SaveDeps:
     """The folders, device layer, sync and tree and zip storage Save and import call.
 
-    ``pump`` processes pending UI events after each compiled key (Tk: ``root.update``).
     ``file_job`` runs the flow's own file checks, so ``offload`` can put them on the worker (B11).
     ``prune_backups(backup_path, in_use_paths)`` deletes old backups after a successful Save (F10).
     ``show_profile(device_info, name)`` waits for the rebooted duckyPad and switches it to profile ``name`` (F13).
@@ -235,7 +227,6 @@ class SaveDeps:
     apply_sync: Callable[[SyncPlan, DuckyPadDevice, ProgressCallback | None], object]
     refresh_hid_mirror: Callable[[str, str, frozenset[str]], object]
     progress: ProgressCallback | None
-    pump: Callable[[], object]
     now: Callable[[], datetime]
     write_tree: Callable[[Sequence[dp_profile], dp_global_settings, SaveTarget, SaveHooks], object]
     backup_dir_name: Callable[[int, datetime], str]
@@ -269,8 +260,8 @@ class OkCancelDialogs(Protocol):
 class UpdateLabelView(Protocol):
     """An update label the flows show text on; the UI decides how a clickable one looks."""
 
-    def show(self, style: UpdateLabel, on_click: Callable[[], object] | None) -> object:
-        """Show ``style``; a click calls ``on_click``, and does nothing when it is None."""
+    def show(self, style: UpdateLabel) -> object:
+        """Show ``style``."""
         ...
 
 
@@ -283,14 +274,13 @@ class FwGatePorts:
     open_url: Callable[[str], object]
     app_update_click: Callable[[], object]
     fw_status: Callable[[DeviceInfo], int]
-    label_colors: LabelColors
 
 
 class ProfileListView(Protocol):
     """The Profiles frame as the profile-list flow sees it: the listbox selection and the option boxes."""
 
     def selection(self) -> tuple[int, ...]:
-        """The selected rows (Tk: ``curselection``); empty when none is selected."""
+        """The selected rows; empty when none is selected."""
         ...
 
     def reselect(self, index: int, row_count: int) -> None:
@@ -344,7 +334,7 @@ class ProfileSelection(Protocol):
     """The profile list's selected rows, all the script editor reads of it (``ProfileListView`` has it too)."""
 
     def selection(self) -> tuple[int, ...]:
-        """The selected rows (Tk: ``curselection``); empty when none is selected."""
+        """The selected rows; empty when none is selected."""
         ...
 
 
@@ -356,7 +346,7 @@ class ScriptEditorView(Protocol):
         ...
 
     def text(self) -> str:
-        """The script box's whole text; Tk always ends it with one extra line break."""
+        """The script box's whole text, always ending with one extra line break."""
         ...
 
     def show_text(self, text: str) -> None:
@@ -394,7 +384,7 @@ class KeyConfigView(Protocol):
     """The Key Config frame as the key-config flow sees it: the name box and the three option boxes."""
 
     def name_text(self) -> str:
-        """The key name box's whole text; Tk always ends it with one extra line break."""
+        """The key name box's whole text, always ending with one extra line break."""
         ...
 
     def custom_color_checked(self) -> bool:
@@ -411,7 +401,7 @@ class KeyConfigView(Protocol):
 
 
 class ColorPicker(Protocol):
-    """A colour dialog (Tk: ``askcolor``)."""
+    """A colour dialog."""
 
     def pick_color(self, initial: Rgb | None, title: str) -> Rgb | None:
         """Colour picker opened on ``initial``; None when cancelled."""
@@ -445,7 +435,7 @@ class KeyNameLimit(Enum):
 
 @dataclass(frozen=True)
 class SlotBox:
-    """A key slot's area on the screen, in root coordinates (Tk: ``winfo_rootx``, ``winfo_width`` and the like)."""
+    """A key slot's area on the screen, in root coordinates."""
 
     left: int
     right: int
@@ -519,7 +509,7 @@ class ProfilePanelView(Protocol):
     """The Profiles frame as a profile refresh sees it."""
 
     def selection(self) -> tuple[int, ...]:
-        """The selected rows (Tk: ``curselection``); empty when none is selected."""
+        """The selected rows; empty when none is selected."""
         ...
 
     def show_names(self, names: Sequence[str]) -> None:
@@ -620,7 +610,7 @@ class ScriptPanelView(Protocol):
 
 
 class SessionView(Protocol):
-    """The edit controls a reset disables and a load enables; the two sets differ, as before."""
+    """The edit controls a reset disables."""
 
     def disable_controls(self) -> None:
         """Disable the profile buttons, Save, the four profile boxes, Rotate, Remove Key and the key name box."""
@@ -630,20 +620,12 @@ class SessionView(Protocol):
         """Disable Import and Export."""
         ...
 
-    def enable_controls(self) -> None:
-        """Enable the profile buttons, Save, Backups, the boxes, Rotate, Remove Key, Import, Export, Edit Headers.
-
-        Not the key name box: a key click enables it.
-        """
-        ...
-
 
 @dataclass(frozen=True)
 class KeyGridPorts:
     """Everything the key grid and the refreshes that span the frames talk to besides the session state.
 
-    ``check_syntax`` re-checks the shown script, ``pump`` processes pending UI
-    events (Tk: ``root.update``), ``scale`` is the UI scale and
+    ``check_syntax`` re-checks the shown script, ``scale`` is the UI scale and
     ``default_color`` the default button colour (an unset swatch, a dimmed key).
     """
 
@@ -653,6 +635,5 @@ class KeyGridPorts:
     scripts: ScriptPanelView
     session: SessionView
     check_syntax: Callable[[], object]
-    pump: Callable[[], object]
     scale: float
     default_color: str

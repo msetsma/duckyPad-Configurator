@@ -1,4 +1,4 @@
-"""Characterize the URL each web_links link wrapper opens (no tkinter needed)."""
+"""Characterize the URL each web_links link wrapper opens."""
 
 from collections.abc import Callable
 

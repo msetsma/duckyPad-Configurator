@@ -71,7 +71,7 @@ def test_the_rebooted_pad_shows_the_selected_profile_before_done(tmp_path: Path,
 
 @pytest.mark.parametrize('connection', ['usbmsc', 'hidmsg'])
 def test_a_save_without_a_profile_name_sends_nothing(tmp_path: Path, connection: str) -> None:
-    # The Tk app calls save_click without profile_name, so its Save never switches (owner decision 2026-12-05).
+    # A save_click without profile_name never switches the profile (owner decision 2026-12-05).
     gui, seen = RecordingGui(), []
     run = _run(tmp_path, gui, _connected(connection), show_profile=_shower(gui, seen))
     run.save_click()

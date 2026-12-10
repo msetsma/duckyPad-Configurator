@@ -1,8 +1,8 @@
-"""The stdlib fetches and the startup app update check, off the Tk thread (step 8.5, B20). Tk-free.
+"""The stdlib fetches and the startup app update check, off the flow thread (step 8.5, B20).
 
 The window opens with the cached stdlib. ``AppState.background`` runs the startup
 fetch, the header window's "Fetch Latest" and the update check, and applies their
-results on the Tk thread: in ``tk_gui.repeat_func`` while no
+results on the flow thread: in the core's idle tick while no
 operation runs, and in ``finish_stdlib_fetch`` for Save and Export, which wait
 for a running fetch before they compile (owner decision 5).
 """
@@ -57,7 +57,7 @@ def fetch_latest_stdlib(
     """Start the download of the latest stdlib ("Fetch Latest") and return at once.
 
     When it has ended, the cache goes into the settings and ``show`` gets the result, on the
-    Tk thread (``OTHER_ERROR`` if the fetch raised). ``show`` may run inside Save's or Export's
+    flow thread (``OTHER_ERROR`` if the fetch raised). ``show`` may run inside Save's or Export's
     wait, so it must not open a dialog itself. It has the startup fetch's name, so
     ``finish_stdlib_fetch`` waits for both.
     """
@@ -75,22 +75,22 @@ def fetch_latest_stdlib(
 def finish_stdlib_fetch(state: AppState, status: StatusLine) -> None:
     """Wait for the running stdlib fetches (startup, "Fetch Latest") and use their results.
 
-    ``status`` says so and repaints the window meanwhile, then gets its old text back:
+    ``status`` says so meanwhile, then gets its old text back:
     Save may end right after this without a text of its own (the B69 question).
     """
     if not state.background.is_running(STDLIB_FETCH):
-        state.background.finish(STDLIB_FETCH, state.jobs, status.update)
+        state.background.finish(STDLIB_FETCH, state.jobs)
         return
     shown = status.get()
     status.set(STDLIB_WAIT_STATUS)
     try:
-        state.background.finish(STDLIB_FETCH, state.jobs, status.update)
+        state.background.finish(STDLIB_FETCH, state.jobs)
     finally:
         status.set(shown)
 
 
 def start_app_update_check(state: AppState, version: str, show: Callable[[check_update.UpdateStatus], object]) -> None:
-    """Check for a newer app release; ``show`` gets the status later, on the Tk thread (``UNKNOWN`` if it raised)."""
+    """Check for a newer app release; ``show`` gets the status later, on the flow thread (``UNKNOWN`` if it raised)."""
 
     def check() -> check_update.UpdateStatus:
         return check_update.get_pc_app_update_status(version)

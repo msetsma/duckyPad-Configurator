@@ -25,7 +25,6 @@ HID_FREE = (
     'profile_store',
     'save_flow',
     'session',
-    'ui_layout',
     'ui_ports',
 )
 HID_MODULES = frozenset({'hid', 'hid_common'})

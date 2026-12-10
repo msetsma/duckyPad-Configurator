@@ -1,5 +1,5 @@
-// The number of backups Save keeps (checklist B23, feature F10). Tk reads it from
-// DUCKYPAD_BACKUP_KEEP at start; the new app also lets the user set it. The page stores the
+// The number of backups Save keeps (checklist B23, feature F10). The core reads its default from
+// DUCKYPAD_BACKUP_KEEP at start; the user can also set it here. The page stores the
 // choice like the theme (`theme.ts`) and the core holds it for Save (`set_backup_keep`,
 // `State.settings.backup_keep`).
 import { useEffect, useState } from 'react';

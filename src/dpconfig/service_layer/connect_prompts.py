@@ -1,4 +1,4 @@
-"""Connect's question about unsaved changes (B142) and its dialog text when the HID scan fails, without Tk.
+"""Connect's question about unsaved changes (B142) and its dialog text when the HID scan fails.
 
 ``hid_common.scan_duckypads()`` returns ``None`` when a duckyPad interface was
 found but could not be opened or queried. The GUI asks the platform's question
@@ -12,8 +12,8 @@ macOS gets ``open_failed_hint``. On Linux a normal user may open the pads once t
 udev rule ``tools/hw/41-duckypad.rules`` applies, which the new app's .deb and .rpm
 install as ``UDEV_RULE_PATH``, so a failed open there gets the udev rule hint. The
 core process passes the hint in ``ConnectDeps`` and asks ``open_failed_text``
-instead of the platform's question; the Tk dialog keeps its text, "run me in sudo"
-on Linux included (owner decision D16: no Tk changes).
+instead of the platform's question; a caller that passes no hint (the CLI ``push``)
+gets the platform's question, "run me in sudo" on Linux included.
 """
 
 __all__ = [

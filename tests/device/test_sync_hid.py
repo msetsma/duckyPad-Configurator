@@ -79,7 +79,6 @@ def test_sync_scenario(hid_bus: FakeHidBus, tmp_path: Path, ui: UiRecorder) -> N
     )
     assert fw.sd.files['notes.md'] == b'not a duckyPad file'
     assert 'profile_1/state_dpp.sps' not in fw.sd.files
-    assert ui.updates == len(ui.messages)
 
 
 @pytest.mark.parametrize('opcode', [14, 15, 16, 17, 18, 19])

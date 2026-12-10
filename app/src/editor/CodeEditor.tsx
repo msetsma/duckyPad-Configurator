@@ -20,7 +20,7 @@ class ErrorGutterMarker extends GutterMarker {
 const ERROR_GUTTER = new ErrorGutterMarker();
 const ERROR_LINE = Decoration.line({ class: 'cm-error-line' });
 
-/** The marked line (from 1) as a line decoration; it moves with edits above it, as Tk's tag does. */
+/** The marked line (from 1) as a line decoration; it moves with edits above it. */
 const errorLine = StateField.define<DecorationSet>({
   create: () => Decoration.none,
   update(marks, tr) {

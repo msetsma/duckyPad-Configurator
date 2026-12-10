@@ -78,7 +78,7 @@ test('a 2020 shows 15 keys and none of the Pro parts; the Pro link is in the Mor
   await expect(page.getByRole('heading', { name: /^(Encoders|Expansion module)/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /module$/ })).toHaveCount(0);
   await expect(page.getByRole('checkbox', { name: /encoder sensitivity/ })).toHaveCount(0);
-  await expect(page.getByText(/None on this duckyPad/)).toHaveCount(0); // Tk's stand-ins are dropped (D1)
+  await expect(page.getByText(/None on this duckyPad/)).toHaveCount(0); // no stand-in text for missing encoders or modules (D1)
 
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await expect(page.getByRole('menuitem', { name: 'Check out duckyPad Pro' })).toBeVisible();

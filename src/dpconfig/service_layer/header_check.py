@@ -1,4 +1,4 @@
-"""Store and check the user header's text, without Tk (from ``ui_header_editor.HeaderEditor.check``, F2 preparation slice 3)."""
+"""Store and check the user header's text (F2 preparation slice 3)."""
 
 import dsvm_make_bytecode
 from dsvm_common import make_list_of_ds_line_obj_from_str_listing

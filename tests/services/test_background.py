@@ -1,8 +1,6 @@
-"""Step 8.5 (B20): calls on daemon threads whose results are applied on the caller's thread, without Tk."""
+"""Step 8.5 (B20): calls on daemon threads whose results are applied on the caller's thread."""
 
-import gc
 import threading
-from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
 import pytest
@@ -33,22 +31,8 @@ class Gate:
         return 'result'
 
 
-@pytest.fixture(autouse=True)
-def _collector_on_again() -> Iterator[None]:
-    yield
-    gc.enable()
-
-
-def _no_pump() -> None:
-    return
-
-
-def _refused() -> None:
-    raise AssertionError('nothing to wait for, so nothing may pump')
-
-
-def _finish(calls: BackgroundCalls, name: str, pump: Callable[[], object] = _no_pump) -> None:
-    calls.finish(name, JobRunner(), pump)
+def _finish(calls: BackgroundCalls, name: str) -> None:
+    calls.finish(name, JobRunner())
 
 
 def test_start_returns_at_once_and_the_call_runs_on_a_daemon_thread() -> None:
@@ -64,11 +48,15 @@ def test_start_returns_at_once_and_the_call_runs_on_a_daemon_thread() -> None:
     assert gate.threads[0] is not threading.current_thread()
 
 
-def test_finish_pumps_while_the_call_runs_and_applies_on_this_thread() -> None:
+def test_finish_waits_for_the_running_call_and_applies_on_this_thread() -> None:
     gate, calls = Gate(), BackgroundCalls()
     applied: list[tuple[str | None, threading.Thread]] = []
     calls.start('a', gate.call, lambda result: applied.append((result, threading.current_thread())))
-    _finish(calls, 'a', gate.open.set)
+    assert gate.started.wait(WAIT_S)
+    opener = threading.Timer(0.05, gate.open.set)
+    opener.start()
+    _finish(calls, 'a')
+    opener.join(WAIT_S)
     assert applied == [('result', threading.current_thread())]
 
 
@@ -90,7 +78,7 @@ def test_a_result_is_applied_once() -> None:
     applied: list[object] = []
     calls.start('a', lambda: 1, applied.append)
     _finish(calls, 'a')
-    _finish(calls, 'a', _refused)
+    _finish(calls, 'a')
     calls.apply_finished()
     assert applied == [1]
 
@@ -121,23 +109,3 @@ def test_a_call_that_raises_applies_none(monkeypatch: pytest.MonkeyPatch) -> Non
     _finish(calls, 'a')
     assert applied == [None]
     assert raised == [CallFailedError]
-
-
-def test_collector_is_off_until_the_last_result_is_applied() -> None:
-    calls = BackgroundCalls()
-    seen = [gc.isenabled()]
-    for name in ('a', 'b'):
-        calls.start(name, lambda: 1, lambda _result: None)
-        seen.append(gc.isenabled())
-    for name in ('a', 'b'):
-        _finish(calls, name)
-        seen.append(gc.isenabled())
-    assert seen == [True, False, False, False, True]
-
-
-def test_collector_the_app_had_off_stays_off() -> None:
-    gc.disable()
-    calls = BackgroundCalls()
-    calls.start('a', lambda: 1, lambda _result: None)
-    _finish(calls, 'a')
-    assert not gc.isenabled()

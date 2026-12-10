@@ -77,9 +77,6 @@ class RecordingGui:
         shown = [call for call in self.calls if call.startswith('status:')]
         return shown[-1].removeprefix('status:') if shown else ''
 
-    def update(self) -> None:
-        return
-
     def ui_reset(self) -> None:
         self.calls.append('ui_reset')
 
@@ -110,7 +107,7 @@ class RecordingGui:
 
 @dataclass(frozen=True)
 class GuiStub(RecordingGui):
-    """The save/import/export glue's view: error and info texts, and status texts with ``<update>`` in ``events``.
+    """The save/import/export glue's view: error and info texts, and status texts in ``events``.
 
     ``open_path`` is what ``askopenfilename`` returns ('' means Cancel).
     """
@@ -135,9 +132,6 @@ class GuiStub(RecordingGui):
 
     def set(self, text: str, /) -> None:
         self.events.append(text)
-
-    def update(self) -> None:
-        self.events.append('<update>')
 
     def update_profile_display(self) -> None:
         return
@@ -184,7 +178,6 @@ def make_save_run(
         apply_sync=record('sync'),
         refresh_hid_mirror=record('mirror'),
         progress=None,
-        pump=lambda: None,
         now=datetime.now,
         write_tree=profile_store.write_profile_tree,
         backup_dir_name=profile_store.make_backup_dir_name,

@@ -1,4 +1,4 @@
-"""Domain errors of the Tk-free services (compile, save, import, network).
+"""Domain errors of the services (compile, save, import, network).
 
 ``str(error)`` is exactly the text the GUI shows in its error dialog, so the GUI
 only catches the error and displays it. Only Save adds to it, and replaces a

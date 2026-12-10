@@ -1,10 +1,8 @@
-"""Save, profile import and the export's temp save, without Tk (step 7.7).
+"""Save, profile import and the export's temp save (step 7.7).
 
-Moved from ``duckypad_config.py`` with its behaviour unchanged: the same
-dialogs in the same order, the same status text. Every function takes the
-session state (``session.Session``) and the ports (``ui_ports.SavePorts``);
-the GUI's ``save_click``, ``import_profile_click`` and ``export_profile_click``
-build the ports per click.
+The same dialogs in the same order, the same status text. Every function takes
+the session state (``session.Session``) and the ports (``ui_ports.SavePorts``);
+the core process and the CLI ``push`` build the ports per call.
 
 Save's order (B4 and the data-loss guardrails): refuse a target with a linked
 profile folder (B108) or file it could change (B110), more profiles than the model loads (B103) or a profile
@@ -15,7 +13,7 @@ a gone target cancels Save; B175: a Pro's drive is found again by its label), re
 ask before it keeps old key files of a reassigned key (re-plan on Yes), copy
 the device's tree to app data, apply the sync, release the skipped files it
 wrote over, eject and reboot (MSC) or reboot and refresh the HID mirror
-(2020), switch the rebooted duckyPad to the profile the caller names (F13; the Tk app names none; a failure is only logged),
+(2020), switch the rebooted duckyPad to the profile the caller names (F13; a failure is only logged),
 show "Done!", then delete old backups (F10, a failure is only logged).
 F16: each step logs its duration (``step_timer.timed`` by ``SaveDeps.clock``): compile, write_tree, find_target, plan,
 device_backup, sync, eject, reboot, mirror, show_profile, prune, and the whole Save as ``save``.
@@ -144,30 +142,21 @@ IMPORT_NO_NAME_TEXT = 'The profile in this file has no name. Rename its folder i
 
 
 def make_save_hooks(status: StatusLine) -> SaveHooks:
-    """The tree write's UI hooks: each file's status text, then a UI update."""
-
-    def show(message: str) -> None:
-        status.set(message)
-        status.update()
-
-    return SaveHooks(status=show)
+    """The tree write's UI hooks: each file's status text."""
+    return SaveHooks(status=status.set)
 
 
 def save_everything(state: Session, ports: SavePorts, save_path: str, dp_obj: DuckyPadDevice) -> bool:
-    """Compile every key, pump after each, write the model tree to ``save_path``; False (after a dialog) on failure."""
+    """Compile every key, write the model tree to ``save_path``; False (after a dialog) on failure."""
     ports.status.set(COMPILE_STATUS)
-    ports.status.update()
     try:
         with timed(ports.deps.clock, 'compile'):
-            compile_service.compile_all_scripts(
-                state.profiles, state.settings, ports.deps.pump, device_type=dp_obj.device_type
-            )
+            compile_service.compile_all_scripts(state.profiles, state.settings, device_type=dp_obj.device_type)
     except CompileError as e:
         ports.dialogs.showerror('Error', str(e))
         ports.status.set('Save FAILED!')
         return False
     ports.status.set('Saving...')
-    ports.status.update()
     target = SaveTarget(save_path=save_path, device_type=dp_obj.device_type)
     hooks = make_save_hooks(ports.status)
     try:
@@ -389,7 +378,6 @@ def ask_stale_key_files(state: Session, ports: SavePorts, plan: SyncPlan, protec
 def back_up_device(state: Session, ports: SavePorts, plan: SyncPlan) -> bool:
     """Guardrail: copy the device's current tree next to the new backup; False (after a dialog) when that fails."""
     ports.status.set(BACKUP_STATUS)
-    ports.status.update()
     target = profile_delete_confirm.target_name(state.device)
     try:
         with timed(ports.deps.clock, 'device_backup'):
@@ -407,7 +395,6 @@ def _reboot_device(state: Session, ports: SavePorts, this_backup_path: str, prot
     deps = ports.deps
     if state.device.connection_type == state.device.usbmsc:
         ports.status.set('Ejecting...')
-        ports.status.update()
         with timed(deps.clock, 'eject'):
             deps.eject(state.root_path)
         with timed(deps.clock, 'reboot'):
@@ -453,13 +440,12 @@ def _ready_target(state: Session, ports: SavePorts) -> bool:
 def show_profile(state: Session, ports: SavePorts, name: str | None) -> None:
     """F13: switch the duckyPad Save just rebooted to profile ``name``; a failure is only logged.
 
-    Not for a local folder, or when the caller names no profile (the Tk app never does). The edits are saved by now, so a pad that does
+    Not for a local folder, or when the caller names no profile. The edits are saved by now, so a pad that does
     not come back, or answers with an error, must not turn the Save into a failure.
     """
     if name is None or state.device.connection_type not in (state.device.usbmsc, state.device.hidmsg):
         return
     ports.status.set(SHOW_PROFILE_STATUS.format(name=name))
-    ports.status.update()
     try:
         with timed(ports.deps.clock, 'show_profile'):
             ports.deps.show_profile(dict(connected_info(state.device)), name)
@@ -516,7 +502,7 @@ def save_click(
 ) -> None:
     """Save: write a new backup of the model, then make the target equal to it (see the module docstring).
 
-    ``profile_name``, when given, is the profile the rebooted duckyPad then shows (F13). The Tk app passes none.
+    ``profile_name``, when given, is the profile the rebooted duckyPad then shows (F13).
     """
     with timed(ports.deps.clock, 'save'):
         _save(state, ports, steps, profile_name)

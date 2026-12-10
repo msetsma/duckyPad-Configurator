@@ -1,49 +1,8 @@
-"""Characterize status_print.ui_print and shared.open_directory_in_file_browser."""
-
-from dataclasses import dataclass, field
+"""Characterize shared.open_directory_in_file_browser."""
 
 import pytest
 
 from dpconfig.adapters import shared
-from dpconfig.entrypoints.tk.status_print import ui_print
-
-
-@dataclass(frozen=True)
-class _Calls:
-    """Records the calls made on the fake Tk objects."""
-
-    log: list[tuple[str, object]] = field(default_factory=list)
-
-
-@dataclass(frozen=True)
-class _FakeVar:
-    calls: _Calls
-
-    def set(self, value: object) -> None:
-        self.calls.log.append(('set', value))
-
-
-@dataclass(frozen=True)
-class _FakeRoot:
-    calls: _Calls
-
-    def update(self) -> None:
-        self.calls.log.append(('update', None))
-
-
-def test_ui_print_sets_str_then_updates() -> None:
-    calls = _Calls()
-    ui_print(42, _FakeRoot(calls), _FakeVar(calls))
-    assert calls.log == [('set', '42'), ('update', None)]
-
-
-@pytest.mark.parametrize('which', ['root', 'var', 'both'])
-def test_ui_print_noop_when_either_is_none(which: str) -> None:
-    calls = _Calls()
-    root = None if which in {'root', 'both'} else _FakeRoot(calls)
-    var = None if which in {'var', 'both'} else _FakeVar(calls)
-    ui_print('x', root, var)
-    assert calls.log == []
 
 
 @pytest.mark.parametrize(

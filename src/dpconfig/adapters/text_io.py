@@ -1,4 +1,4 @@
-"""Read and write the text files of a profile tree, without Tk (B54).
+"""Read and write the text files of a profile tree (B54).
 
 Every text file the app writes (``profile_info.txt``, ``user_header.txt``,
 ``config.txt``, ``key<N>.txt``, the stdlib cache) is UTF-8 with LF line

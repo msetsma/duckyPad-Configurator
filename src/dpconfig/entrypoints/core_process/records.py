@@ -69,10 +69,10 @@ class CommandKind(StrEnum):
 
 
 # --- editor commands (kind EDIT) -------------------------------------------------------
-# Each runs one Tk editor handler (``profile_list_flow``, ``key_grid_flow``,
+# Each runs one editor handler (``profile_list_flow``, ``key_grid_flow``,
 # ``key_config_flow``, ``script_editor_flow``, the header editor) on the selected
 # profile and key of the core (``State.selected_profile``, ``State.selected_key``),
-# with the value the Tk widget would hold taken from the command. A command that
+# with the value the UI holds taken from the command. A command that
 # names a profile or slot that does not exist, or any edit while nothing is
 # editable (``State.editable``), gets ``ErrorCode.INVALID`` and changes nothing.
 
@@ -91,7 +91,7 @@ class SelectProfile(Record):
 class NewProfile(Record):
     """New: insert an empty profile after the selected one (or at the end) and select it (``add_profile``).
 
-    ``new_name`` is cleaned as Tk cleans it (``profile_store.clean_input``, 15 bytes); a name
+    ``new_name`` is cleaned by ``profile_store.clean_input`` (15 bytes); a name
     that cleans to nothing or clashes with another profile, or a full list, changes nothing.
     """
 
@@ -120,7 +120,7 @@ class RemoveProfile(Record):
     """Remove the selected profile after an ``askyesno_warning`` question (``remove_selected``).
 
     The row that took its place is selected; after removing the last row the new last row is
-    selected (owner decision, edge case PR-7; Tk selects nothing). Removing the only profile selects nothing.
+    selected (owner decision, edge case PR-7). Removing the only profile selects nothing.
     """
 
     kind: ClassVar[CommandKind] = CommandKind.EDIT
@@ -298,7 +298,7 @@ class SetDontRepeat(Record):
 class SelectTab(Record):
     """The On Press or On Release tab (``show_press_script``, ``show_release_script``; the first release asks a ``showinfo``).
 
-    It runs no check: send ``check_script`` after it, as Tk's timer checks the shown script.
+    It runs no check: send ``check_script`` after it to check the shown script.
     """
 
     kind: ClassVar[CommandKind] = CommandKind.EDIT
@@ -309,7 +309,7 @@ class SelectTab(Record):
 class StoreScript(Record):
     """The script box's text, as CodeMirror gives it, into the shown script of the selected key (``store_edit``).
 
-    The core adds the one line break a Tk text box ends with, so the model is the one Tk keeps.
+    The core adds one line break at the end, the form the model keeps a script in.
     ``profile``, ``slot`` and ``tab`` are the selection the text was typed for: when any changed
     since (a key command clicks the key again, which shows On Press), the command is ``invalid``
     and changes nothing. Send it once per pause in typing, then ``check_script``.
@@ -328,7 +328,7 @@ class CheckScript(Record):
 
     An edit, not a query: it reads the live model and compiles on the flow thread, after the
     ``store_script`` before it. Unless ``force``, a listing that was checked last is not checked
-    again; send ``force`` after the user header changed (Tk: the header window's Save & Close).
+    again; send ``force`` after the user header changed.
     """
 
     kind: ClassVar[CommandKind] = CommandKind.EDIT
@@ -380,10 +380,10 @@ class OpenLink(Record):
 
 
 class OpenAppFolder(Record):
-    """Show an app-data folder in the OS file browser: ``backups`` (Tk's Backups button), the ``stdlib`` cache or ``logs``.
+    """Show an app-data folder in the OS file browser: ``backups``, the ``stdlib`` cache or ``logs``.
 
-    ``backups`` first shows Tk's ``showinfo`` ("All your backups are here!"). ``logs`` is ``log_setup.LOG_DIR``,
-    where the core writes its log (F16; Tk has no such button). It needs nothing loaded.
+    ``backups`` first shows a ``showinfo`` ("All your backups are here!"). ``logs`` is ``log_setup.LOG_DIR``,
+    where the core writes its log (F16). It needs nothing loaded.
     """
 
     kind: ClassVar[CommandKind] = CommandKind.EDIT
@@ -392,7 +392,7 @@ class OpenAppFolder(Record):
 
 
 class SetBackupKeep(Record):
-    """How many model backups a finished Save keeps (F10, the new app's setting; Tk reads ``DUCKYPAD_BACKUP_KEEP``).
+    """How many model backups a finished Save keeps (F10, an app setting).
 
     The core starts with ``DUCKYPAD_BACKUP_KEEP`` or its default; this replaces it for every later
     Save until the core ends (``State.settings``). It needs nothing loaded.

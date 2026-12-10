@@ -21,22 +21,10 @@ from src_paths import SRC, app_modules, module_name, module_path
 # F16: ``log_setup`` puts the log files in the app-data folder (``<app data>/logs``).
 # A package's ``__main__`` is named with its package (``cli.__main__``), so allowing one never allows another.
 SHARED_IMPORTERS = frozenset(
-    {
-        'tk_gui',
-        'device_wiring',
-        'profile_store',
-        'profile_transfer',
-        'mcp_app',
-        'operations',
-        'push',
-        'cli.__main__',
-        'log_setup',
-    }
+    {'device_wiring', 'profile_store', 'profile_transfer', 'mcp_app', 'operations', 'push', 'cli.__main__', 'log_setup'}
 )
-APP_BOOTSTRAP_IMPORTERS = frozenset({'tk_gui', 'core', 'cli.__main__'})
-WEB_LINKS_IMPORTERS = frozenset({'tk_gui', 'ui_dialogs', 'operations'})
-# Step L5b: the layer contract allows imports within a layer, so this pins that no GUI module imports the wiring back.
-TK_GUI_IMPORTERS = frozenset({'duckypad_config'})
+APP_BOOTSTRAP_IMPORTERS = frozenset({'core', 'cli.__main__'})
+WEB_LINKS_IMPORTERS = frozenset({'operations'})
 SIDE_EFFECT_FREE = (
     'dpconfig.adapters.shared',
     'dpconfig.domain.duck_objs',
@@ -65,7 +53,7 @@ def _importers(target: str) -> set[str]:
 
 
 def test_scan_names_modules_of_a_nested_layer() -> None:
-    assert imported_modules('from dpconfig.entrypoints.tk import ui_layout, ui_theme') == {'ui_layout', 'ui_theme'}
+    assert imported_modules('from dpconfig.entrypoints.core_process import core, editor') == {'core', 'editor'}
     assert imported_modules('from dpconfig.entrypoints.common import web_links') == {'web_links'}
     assert imported_modules('from dpconfig.service_layer.ui_text import rgb_to_hex') == {'ui_text'}
 
@@ -77,12 +65,7 @@ def test_domain_module_imports_nothing_of_the_app(name: str, allowed: set[str]) 
 
 @pytest.mark.parametrize(
     ('target', 'allowed'),
-    [
-        ('shared', SHARED_IMPORTERS),
-        ('app_bootstrap', APP_BOOTSTRAP_IMPORTERS),
-        ('web_links', WEB_LINKS_IMPORTERS),
-        ('tk_gui', TK_GUI_IMPORTERS),
-    ],
+    [('shared', SHARED_IMPORTERS), ('app_bootstrap', APP_BOOTSTRAP_IMPORTERS), ('web_links', WEB_LINKS_IMPORTERS)],
 )
 def test_only_the_listed_modules_import(target: str, allowed: frozenset[str]) -> None:
     assert _importers(target) == allowed

@@ -6,7 +6,7 @@ every edit and operation in the order they came, so every read and write of the
 model (the ``Session`` and the ``AppState`` UI fields) happens on that thread.
 The one exception is ``AppState.operation``: the main thread sets it when it
 accepts an operation, the flow thread clears it at the end, both under ``_lock``.
-Blocking device and file calls keep using the ``AppState.jobs`` worker, as in Tk.
+Blocking device and file calls run on the ``AppState.jobs`` worker.
 
 The gate (F2 rule 3). An operation sets
 ``AppState.operation`` when the main thread accepts it, before it reaches the
@@ -30,7 +30,7 @@ a Save in its writes completes). Questions and flush requests asked meanwhile
 get their no-answer result at once, which cancels where No would go on (D17).
 
 Background results. While the flow thread waits for a command it runs the
-``idle`` hook every ``IDLE_S``, as Tk's ``repeat_func`` does: it applies the
+``idle`` hook every ``IDLE_S``: it applies the
 finished background calls (the stdlib fetches, the app update check) and
 re-checks the shown script; no operation runs then, since operations run on that
 thread. When the hook changed something, the flow thread sends a new state.
@@ -141,7 +141,7 @@ class _Job:
 
 
 def new_app_state() -> AppState:
-    """The state at start: no device, no profiles, nothing loaded, as ``tk_gui.APP_STATE`` starts."""
+    """The state at start: no device, no profiles, nothing loaded."""
     session = Session(
         device=DuckyPadDevice(),
         settings=dp_global_settings(),
@@ -427,7 +427,7 @@ def build_core(
     commands edit ``app``.
 
     The dialog bridge is their UI. On every idle tick it applies the background results, then re-checks
-    the shown script, as Tk's ``repeat_func`` does, and sends a state when either changed something.
+    the shown script, and sends a state when either changed something.
     With ``app_version`` the app update check starts, so the first state shows "Checking...".
     ``settings`` are the app settings at start (``DUCKYPAD_BACKUP_KEEP``, ``DUCKYPAD_UI_SCALE``), else the defaults.
     ``take_lock`` is the one-core lock (``Core``); None runs without one.
@@ -445,7 +445,7 @@ def build_core(
     def idle() -> bool:
         applied = app.background.apply_finished()
         checked = editor.view.script_check
-        editor.recheck()  # Tk's repeat_func: unforced, so it compiles only a listing not checked last
+        editor.recheck()  # unforced, so it compiles only a listing not checked last
         return applied or editor.view.script_check is not checked
 
     hooks = FlowHooks(idle=idle, take_lock=take_lock)

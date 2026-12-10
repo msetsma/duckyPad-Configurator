@@ -1,15 +1,12 @@
-"""Step 7.9b: ``profile_list_flow``, the Profiles frame's edits over fake ports (no Tk).
+"""Step 7.9b: ``profile_list_flow``, the Profiles frame's edits over fake ports.
 
-The bodies were moved 1:1 from ``duckypad_config.py``; these tests pin each
+The bodies were moved 1:1 from the original GUI script; these tests pin each
 edit's guard, its dialog text, the order of redraws and reselection, and what
 it leaves in ``AppState``. The ``# B12`` tests pin the step 7.12 fix: New and Duplicate refuse
 a clashing name like Rename, and Duplicate respects ``max_profile_count``.
 """
 
-import subprocess
-import sys
 from collections.abc import Callable, Set
-from pathlib import Path
 
 import pytest
 from app_state_support import make_app_state
@@ -23,7 +20,6 @@ from dpconfig.service_layer.app_state import AppState, Notices
 from dpconfig.service_layer.ui_ports import ProfileListPorts
 
 
-SRC_DIR = Path(__file__).resolve().parents[2] / 'src'
 Flow = Callable[[AppState, ProfileListPorts], None]
 HALFSTEP_TEXT = (
     "This doubles the rotary encoder's sensitivity.\n\nOnly for SMOOTH encoders!\n\nLeave unchecked if unsure."
@@ -391,19 +387,3 @@ def test_b12_duplicate_below_the_limit_still_copies() -> None:
     ports, _, _, _ = _ports(state, [0], FakeProfileDialogs(strings=['Extra']))
     profile_list_flow.duplicate_selected(state, ports)
     assert len(state.session.profiles) == MAX_PROFILE_COUNT_PRO
-
-
-def test_profile_list_flow_does_not_load_tk() -> None:
-    result = subprocess.run(
-        [
-            sys.executable,
-            '-c',
-            "import sys; from dpconfig.service_layer import profile_list_flow; sys.exit('tkinter' in sys.modules)",
-        ],
-        cwd=SRC_DIR,
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
-    assert result.returncode == 0, result.stderr

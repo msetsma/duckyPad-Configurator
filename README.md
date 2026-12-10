@@ -6,25 +6,10 @@ The desktop app that configures [duckyPad](https://duckypad.com) macropads: the 
 
 ![The new app in use: open a profile folder, select a key, add a line to its script and save](docs/images/new-app-demo.gif)
 
-*The new app (Tauri + React, in development, not released yet). The screenshots below show the current Tk app.*
+*The new app (Tauri + React, with the Python core in its own process). It is in development: no GUI release ships until its first `v5` tag. The Tk app (4.1.x) was removed on 2026-12-10 and exists only as past releases.*
 
 > [!NOTE]
 > This is a fork of [duckyPad/duckyPad-Configurator](https://github.com/duckyPad/duckyPad-Configurator) by dekuNukem. The fork keeps every feature and platform, adds a large test suite and fixes listed bugs; the code-quality refactor is done and work now goes to new features. To download the official app, use the [upstream releases](https://github.com/duckyPad/duckyPad-Configurator/releases/latest).
-
-![duckyPad Pro profile loaded in the Configurator, landscape layout](docs/images/pro_loaded.png)
-
-<details>
-<summary>More screenshots</summary>
-
-**duckyPad Pro, portrait layout (Rotate off)**
-
-![duckyPad Pro profile in portrait layout](docs/images/pro_rotated.png)
-
-**duckyPad (2020)**: 15 keys, no rotary encoders
-
-![duckyPad 2020 profile loaded in the Configurator](docs/images/dp20_loaded.png)
-
-</details>
 
 ## What the app does
 
@@ -33,7 +18,7 @@ The desktop app that configures [duckyPad](https://duckypad.com) macropads: the 
 - **Pro extras**: two rotary encoders, up to four expansion modules, landscape or portrait layout.
 - **duckyScript**: live syntax check, a shared user header and the duckyScript stdlib.
 - **Save**: compiles every key to DSVM bytecode (`.dsb`), writes a timestamped backup, then copies only the changed files to the device. A Pro is reached over USB mass storage, a 2020 over USB HID. A local folder works too.
-- **Platforms**: Windows, macOS and Linux from source; PyInstaller builds for Windows, macOS and Linux. The new app builds a Windows installer, a macOS `.dmg` and Linux `.deb` and `.rpm` packages.
+- **Platforms**: Windows, macOS and Linux. The new app builds a Windows installer, a macOS `.dmg` and Linux `.deb` and `.rpm` packages, each with the core frozen by PyInstaller.
 
 ## The refactor
 
@@ -42,13 +27,13 @@ The upstream app works, but most of it lives in one large Tkinter file that buil
 The goals of this fork, in order:
 
 1. **Keep every feature working.** duckyPad 2020 and Pro, local-folder mode, backups, import/export, user header, stdlib, encoders, expansion modules and update checks.
-2. **Keep every platform.** Windows, macOS and Linux, including the PyInstaller builds.
+2. **Keep every platform.** Windows, macOS and Linux, including the packaged builds.
 3. **Features now.** The refactor and audit bug fixes are done; work goes to the features in [`docs/roadmap.md`](docs/roadmap.md). Bugs that risk data loss are still fixed first.
 
 ### How
 
 - **Audit first.** [`docs/`](docs/README.md) documents how the app works today: architecture, SD card data model, device protocol, the duckyScript compiler and the user flows. [`docs/tech-debt.md`](docs/tech-debt.md) lists the open bugs; fixed ones are in [the archive](docs/archive/tech-debt-fixed.md).
-- **Lock behaviour with tests.** A characterization suite of about 4,300 tests locks the current behaviour byte for byte, known bugs included: compiler output, load/save round trips, sync plans and dialogs. The Tk UI has no tests. Pull-request CI runs a quick tier on Linux; the full suite runs on Windows, macOS and Linux with Python 3.13 at release.
+- **Lock behaviour with tests.** A characterization suite of about 4,300 tests locks the current behaviour byte for byte, known bugs included: compiler output, load/save round trips, sync plans and dialogs. Pull-request CI runs a quick tier on Linux; the full suite runs on Windows, macOS and Linux with Python 3.13 at release.
 - **Small steps.** Each step (or, for the larger steps, each slice of one) lands as a reviewed PR that keeps the suite green without changing a golden file. A bug is fixed only on purpose, with a test and a `docs/tech-debt.md` entry.
 
 Refactor steps 1 to 8 and L are done; their plans and history are in [`docs/archive/`](docs/archive/).
@@ -59,17 +44,27 @@ Features (the new UI first) are listed in priority order in [`docs/roadmap.md`](
 
 ## Run from source
 
-Python 3.13. With [uv](https://docs.astral.sh/uv/), from the repo root:
+No GUI release ships until the new app's first `v5` tag. Until then, run the app from source. It needs Python 3.13 and [uv](https://docs.astral.sh/uv/), plus Node, pnpm and Rust ([`app/README.md`](app/README.md) has the versions and the Linux libraries):
 
 ```sh
 uv sync
-cd src
-uv run python duckypad_config.py
+cd app
+pnpm install
+pnpm tauri dev
 ```
 
-Without uv: `pip install -r src/requirements.txt` into a Python 3.13 environment, then `python duckypad_config.py` from `src/`.
+The desktop app starts the core from source (`uv run python duckypad_core.py` in `src/`).
 
-On Linux, HID access needs root (or a udev rule). The macOS build runs with `sudo` and needs extra permissions.
+The CLI and the MCP server run from source without the app, from `src/`:
+
+```sh
+uv run python -m dpconfig.entrypoints.cli push <folder>
+uv run python -m dpconfig.entrypoints.mcp_server --root <folder>
+```
+
+`push` and `flash`: [`docs/architecture.md`](docs/architecture.md). The MCP server: [`docs/mcp-server.md`](docs/mcp-server.md).
+
+On Linux, HID access needs root or the udev rule `tools/hw/41-duckypad.rules` (the app's `.deb` and `.rpm` install it). On macOS, a normal user needs the Input Monitoring permission.
 
 ## Tests
 

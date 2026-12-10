@@ -80,7 +80,7 @@ Run 2026-12-10 by an agent on the owner's Windows 11 PC with the same Pro (fw 3.
 | S4 | Back up the Pro's card. Either take the card out and copy it whole with a card reader, or `uv run python tools/hw/dp_ctl.py --model pro reboot --msc`, copy the whole `DP24_xxxx` drive to `C:\dp-test\pro-backup\`, then press the Pro's +/- buttons (or `dp_ctl.py --model pro reboot`) to leave USB storage. | A full copy of every `profile_*` folder, `profile_info.txt`, `user_header.txt`, `dpp_config.txt`. Keep it until the whole page passes. | 5 min | [ ] | |
 | S5 | **2020**: back up the 2020's card with a card reader (the 2020 has no USB storage mode) to `C:\dp-test\2020-backup\`. | Full copy. | 5 min | [ ] | |
 | S6 | Make the push folders: copy `C:\dp-test\pro-backup\` to `C:\dp-test\pro-push\` (**2020**: `2020-backup` to `2020-push`). | Two working copies; the backups stay untouched. | 1 min | [ ] | |
-| S7 | Close the Tk app and every copy of the new app (two can both write, DV-46). | Nothing else holds the pad. | 1 min | [ ] | |
+| S7 | Close every copy of the new app (two can both write, DV-46). | Nothing else holds the pad. | 1 min | [ ] | |
 | S8 | When S1 ends: download `windows-test-installer` and `app-windows-latest` from the run's **Artifacts**. Install `windows-test-installer` on this PC. Keep `app-windows-latest` for W2. | "duckyPad Configurator Test" in the Start menu. | 3 min | [ ] | Run number ____ |
 
 ## Block A: local, no device (start A1 first; it runs in the background)

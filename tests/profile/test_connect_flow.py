@@ -1,7 +1,5 @@
 """Step 7.6: connect_flow's console lines and the narrowed first-profile guard."""
 
-import subprocess
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -18,7 +16,6 @@ from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import GRID_ERRORS
 
 
-REPO = Path(__file__).resolve().parents[2]
 USBMSC = 3
 OLD_INFO = {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': 'OLD', 'hid_path': b'old'}
 PRO_INFO = {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': 'NEWPRO', 'hid_path': b'pro', 'fw_version': '3.0.0'}
@@ -37,7 +34,7 @@ def _state() -> Session:
 
 
 def test_grid_errors_are_the_step_7_6_decision() -> None:
-    """The Tk GUI adds only ``TclError``."""
+    """Exactly these three; no UI adds one."""
     assert (LookupError, TypeError, ValueError) == GRID_ERRORS
 
 
@@ -58,7 +55,7 @@ def test_other_error_on_first_profile_propagates(tmp_path: Path) -> None:
 
 
 def test_other_error_on_first_profile_during_connect_restores_the_whole_previous_target(tmp_path: Path) -> None:
-    """Step 7.6 decision (B6): an error outside ``grid_errors`` propagates after the load.
+    """Step 7.6 decision (B6): an error outside ``ui_ports.GRID_ERRORS`` propagates after the load.
 
     Connect then puts back the previous device record, status text, root path,
     profiles, user header and load report, and resets the grid, so the new tree
@@ -165,16 +162,3 @@ def test_connect_lets_only_a_dp20_start_first(tmp_path: Path) -> None:
     make_connect_run(tmp_path, pro, _state()).connect_button_click()
     assert 'rtc' in pro.calls
     assert 'wait_for_start' not in pro.calls
-
-
-def test_connect_modules_do_not_load_tk() -> None:
-    r = subprocess.run(
-        [
-            sys.executable,
-            '-c',
-            "import sys; from dpconfig.service_layer import connect_flow, ui_ports; sys.exit('tkinter' in sys.modules)",
-        ],
-        cwd=REPO / 'src',
-        check=False,
-    )
-    assert r.returncode == 0

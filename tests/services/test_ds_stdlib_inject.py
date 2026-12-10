@@ -20,7 +20,7 @@ from services.fakes import FakeFetch, FakeRequestsResponse, Recorder
 NOW = 1_800_000_000
 HOUR = 3600
 R = ds_stdlib.stdlib_fetch_result
-GUI_SOURCES: tuple[Path, ...] = module_paths(('startup_checks', 'tk_gui', 'ui_header_editor'))
+GUI_SOURCES: tuple[Path, ...] = module_paths(('startup_checks',))
 
 
 def _clock() -> float:

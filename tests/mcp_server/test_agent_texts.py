@@ -77,7 +77,7 @@ def test_a_2020_tree_says_it_has_no_encoders_or_expansion_modules(ws: Workspace,
 
 
 def test_a_landscape_pro_profile_turns_the_grid_roles(ws: Workspace) -> None:
-    """As ``ui_layout.landscape_placements`` draws it: key 1 bottom left, key 4 top left, key 17 bottom right."""
+    """Landscape turns the grid a quarter to the left: key 1 bottom left, key 4 top left, key 17 bottom right."""
     tree_tools.create_profile(ws, 'Work', Target())
     tree_tools.write_profile_config(ws, 'Work', ProfileEdit(landscape=True), Target())
     for number in (1, 4, 17, 20, 21):

@@ -1,7 +1,5 @@
 """B142: Connect asks before it replaces a model with unsaved changes, before the scan."""
 
-import tkinter
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -104,11 +102,9 @@ def test_a_check_that_fails_asks_and_yes_still_connects(tmp_path: Path, *, answe
     gui = _pro_found(replace_answers=[answer])
 
     def failing_check() -> bool:
-        raise tkinter.TclError('invalid color name')
+        raise ValueError('invalid color name')
 
-    run = make_connect_run(tmp_path, gui, state, has_unsaved_changes=failing_check)
-    ports = replace(run.ports, grid_errors=(tkinter.TclError,))
-    replace(run, ports=ports).connect_button_click()
+    make_connect_run(tmp_path, gui, state, has_unsaved_changes=failing_check).connect_button_click()
     assert gui.calls[0] == QUESTION
     assert (state.root_path != '') is answer
 

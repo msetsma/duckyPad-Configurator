@@ -1,10 +1,10 @@
-"""F2 phase 3: the editor commands drive the four Tk editor flows and the header check, through messages only.
+"""F2 phase 3: the editor commands drive the four editor flows and the header check, through messages only.
 
 A fake peer opens a copy of a profile folder (the real adapters: a local
 folder reaches no device), then sends edits and reads the ``State`` after each.
 The text rule: a script or key name as CodeMirror delivers it (no trailing line
-break) leaves the model and the "unsaved" result exactly as the Tk text box
-does (``script_editor_fakes``: Tk's ``get`` adds one line break).
+break) leaves the model and the "unsaved" result exactly as a text box that adds
+one trailing line break (``script_editor_fakes``) does through the flow run directly.
 """
 
 import shutil
@@ -310,7 +310,7 @@ def test_a_profile_edit_clears_the_key_selection_so_the_script_panel_hides(
 
 
 def test_the_encoder_boxes_and_a_refused_edit_keep_the_key_selection(make_ui: Callable[..., Ui]) -> None:
-    """Tk redraws nothing for these (``profile_list_flow.set_halfstep``, a clashing name, No to Remove)."""
+    """The flows redraw nothing for these (``profile_list_flow.set_halfstep``, a clashing name, No to Remove)."""
     ui = make_ui()
     ui.ok('select_key', slot=0)
     for name, answers, fields in (
@@ -434,27 +434,27 @@ def test_the_header_is_stored_and_checked(make_ui: Callable[..., Ui]) -> None:
 
 # --- the text rule ---------------------------------------------------------------------------------
 
-# What a text box shows; CodeMirror delivers it as it is, Tk's ``get`` adds one line break.
+# What a text box shows; CodeMirror delivers it as it is, the fakes' box adds one line break.
 BOX_TEXTS = ('CONTROL v', 'CONTROL v\n', 'CONTROL v\n\n', '  \tCONTROL v', 'STRING a\nSTRING b', '', ' \n ')
 
 
 @pytest.mark.parametrize('release', [False, True], ids=['press', 'release'])
 @pytest.mark.parametrize('box', BOX_TEXTS)
-def test_a_script_from_codemirror_leaves_the_model_and_unsaved_as_tk_does(
+def test_a_script_from_codemirror_leaves_the_model_and_unsaved_as_the_flow_does(
     make_ui: Callable[..., Ui], box: str, *, release: bool
 ) -> None:
     core_ui = make_ui()
-    tk_ui = make_ui()
-    for ui in (core_ui, tk_ui):
+    flow_ui = make_ui()
+    for ui in (core_ui, flow_ui):
         ui.ok('select_key', slot=1)
         if release:
             ui.ok('select_tab', (None,), tab='release')
     core_ui.script(box)
     run = make_script_editor_run(text=box, release_tab=release)
-    script_editor_flow.store_edit(tk_ui.app, run.ports)  # the Tk box: flow thread idle between commands
-    core_key, tk_key = core_ui.key(1), tk_ui.key(1)
-    assert (core_key.script, core_key.script_on_release) == (tk_key.script, tk_key.script_on_release)
-    assert core_ui.app.session.has_unsaved_changes() == tk_ui.app.session.has_unsaved_changes()
+    script_editor_flow.store_edit(flow_ui.app, run.ports)  # the direct run: flow thread idle between commands
+    core_key, flow_key = core_ui.key(1), flow_ui.key(1)
+    assert (core_key.script, core_key.script_on_release) == (flow_key.script, flow_key.script_on_release)
+    assert core_ui.app.session.has_unsaved_changes() == flow_ui.app.session.has_unsaved_changes()
 
 
 def test_the_shown_script_sent_back_unchanged_is_not_unsaved(make_ui: Callable[..., Ui]) -> None:
@@ -466,17 +466,17 @@ def test_the_shown_script_sent_back_unchanged_is_not_unsaved(make_ui: Callable[.
 
 
 @pytest.mark.parametrize('box', ['Ab\ncd', 'Ab\ncd\n', 'Ab', 'Abcdefghij\nklmnopqrs\nthird', ' Ab \n'])
-def test_a_key_name_from_the_ui_leaves_the_model_as_tk_does(make_ui: Callable[..., Ui], box: str) -> None:
+def test_a_key_name_from_the_ui_leaves_the_model_as_the_flow_does(make_ui: Callable[..., Ui], box: str) -> None:
     core_ui = make_ui()
-    tk_ui = make_ui()
-    for ui in (core_ui, tk_ui):
+    flow_ui = make_ui()
+    for ui in (core_ui, flow_ui):
         ui.ok('select_key', slot=2)
     core_ui.name(box)
-    run = make_key_config_run(FakeKeyConfigView(name=box), selected=(0,))  # Tk's box adds the line break
-    key_config_flow.rename_key(tk_ui.app, run.ports)
-    core_key, tk_key = core_ui.key(2), tk_ui.key(2)
-    assert (core_key.name, core_key.name_line2) == (tk_key.name, tk_key.name_line2)
-    assert core_ui.app.session.has_unsaved_changes() == tk_ui.app.session.has_unsaved_changes()
+    run = make_key_config_run(FakeKeyConfigView(name=box), selected=(0,))  # the fake box adds the line break
+    key_config_flow.rename_key(flow_ui.app, run.ports)
+    core_key, flow_key = core_ui.key(2), flow_ui.key(2)
+    assert (core_key.name, core_key.name_line2) == (flow_key.name, flow_key.name_line2)
+    assert core_ui.app.session.has_unsaved_changes() == flow_ui.app.session.has_unsaved_changes()
 
 
 def test_a_late_text_never_lands_on_another_tab_or_key(make_ui: Callable[..., Ui]) -> None:

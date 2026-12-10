@@ -1,6 +1,6 @@
 """Step 7.5a: the GUI keeps its state in one ``AppState``, and prints through ``console``.
 
-The AST guard reads the Tk-free flows in ``GUI_SOURCES`` as text, without
+The AST guard reads the flows in ``GUI_SOURCES`` as text, without
 importing them: no code names a retired model global. The unit tests pin
 ``AppState`` and, since step L4b, the ``session.Session`` that holds its model
 (slots, keyword-only required fields) and ``console_log.console``
@@ -33,7 +33,6 @@ GUI_SOURCES = module_paths(
         'script_editor_flow',
         'key_config_flow',
         'key_grid_flow',
-        'operation',
         'close_flow',
         'device_wiring',
         'export_flow',

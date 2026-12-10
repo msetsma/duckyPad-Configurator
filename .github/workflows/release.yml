@@ -1,15 +1,10 @@
 name: release
 
-# Push a tag v<version>. Both apps share the scheme and the version tells them apart (D11);
-# tools/release/release_tag.py decides and refuses any other tag:
-# - v<THIS_VERSION_NUMBER> (4.1.x, for example v4.1.0-alpha.1): the Tk app. frozen-build.yml builds the
-#   Windows, macOS and Linux archives. Refused once app/package.json leaves 5.0.0-alpha.0, because the
-#   first new-app release ends Tk builds (D12).
-# - v<version in app/package.json> (5.0.0-alpha.N and later): the new app. app-package.yml builds the
-#   Windows installer, the macOS .dmg and the Linux .deb and .rpm; the release text starts with
-#   app/release-notes.md (unsigned-app steps, Linux untested).
-# The workflow runs the full tests (every test on every OS; for the new app also app.yml's full
-# checks), builds, and attaches the files and SHA256SUMS.txt to a draft release.
+# Push a tag v<version in app/package.json> (5.0.0-alpha.N and later; D11). tools/release/release_tag.py
+# refuses any other tag. app-package.yml builds the Windows installer, the macOS .dmg and the Linux .deb
+# and .rpm; the release text starts with app/release-notes.md (unsigned-app steps, Linux untested).
+# The workflow runs the full tests (every test on every OS, plus app.yml's full checks), builds, and
+# attaches the files and SHA256SUMS.txt to a draft release.
 # A tag with a "-" (alpha, beta, rc) makes a pre-release. The owner reviews the draft and publishes it.
 on:
   push:
@@ -21,43 +16,26 @@ permissions:
 jobs:
   version:
     runs-on: ubuntu-latest
-    outputs:
-      product: ${{ steps.tag.outputs.product }}
     steps:
       - uses: actions/checkout@v7
-      - name: The tag names the Tk app or the new app
-        id: tag
-        env:
-          PYTHONPATH: src
-        run: |
-          python3 tools/release/release_tag.py "$GITHUB_REF_NAME" > tag.txt
-          cat tag.txt
-          cat tag.txt >> "$GITHUB_OUTPUT"
+      - name: The tag names the app version
+        run: python3 tools/release/release_tag.py "$GITHUB_REF_NAME"
 
   tests:
     needs: version
     uses: ./.github/workflows/tests.yml
 
-  build:
-    needs: [version, tests]
-    if: needs.version.outputs.product == 'tk'
-    uses: ./.github/workflows/frozen-build.yml
-
   # The new app's full checks: Playwright, the shell's release build and Rust unit tests on every OS.
   app-checks:
     needs: version
-    if: needs.version.outputs.product == 'app'
     uses: ./.github/workflows/app.yml
 
   app-build:
     needs: [version, tests, app-checks]
-    if: needs.version.outputs.product == 'app'
     uses: ./.github/workflows/app-package.yml
 
   release:
-    needs: [version, build, app-checks, app-build]
-    # One of the two builds ran and the other was skipped; nothing failed.
-    if: ${{ !cancelled() && !failure() }}
+    needs: [version, app-checks, app-build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -65,7 +43,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          pattern: ${{ needs.version.outputs.product == 'app' && 'app-*' || 'build-*' }}
+          pattern: app-*
           merge-multiple: true
           path: dist
       - name: Checksums
@@ -74,14 +52,9 @@ jobs:
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
-          PRODUCT: ${{ needs.version.outputs.product }}
         run: |
           pre=""
           case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
-          notes=()
-          if [ "$PRODUCT" = app ]; then
-            sed "s/@TAG@/$GITHUB_REF_NAME/g" app/release-notes.md > release-notes.md
-            notes=(--notes-file release-notes.md)
-          fi
+          sed "s/@TAG@/$GITHUB_REF_NAME/g" app/release-notes.md > release-notes.md
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --draft $pre --title "$GITHUB_REF_NAME" "${notes[@]}" --generate-notes
+            --verify-tag --draft $pre --title "$GITHUB_REF_NAME" --notes-file release-notes.md --generate-notes

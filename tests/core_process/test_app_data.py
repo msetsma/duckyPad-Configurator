@@ -1,4 +1,4 @@
-"""Checklist A15: at start the core makes the app-data folders and writes the welcome lines, as Tk does.
+"""Checklist A15: at start the core makes the app-data folders and writes the welcome lines.
 
 ``core.serve_stdio`` calls ``operations.prepare_app_data`` first, after ``transport.claim_stdout``, so the
 lines go to stderr (the shell appends it to core.log), never to the protocol stream. Here the folders

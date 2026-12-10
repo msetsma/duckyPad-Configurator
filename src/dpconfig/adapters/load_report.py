@@ -1,4 +1,4 @@
-"""What a profile-tree load skipped, without Tk (B4).
+"""What a profile-tree load skipped (B4).
 
 Save makes the device equal to the in-memory model, and the loader does not
 read everything on the card: profile folders missing from

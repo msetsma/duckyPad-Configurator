@@ -17,7 +17,7 @@ const OPERATION_NAMES: Readonly<Record<string, string>> = {
 
 /**
  * Why the window stays open (D2; D3, since the core's worker jobs run only inside an operation).
- * Tk beeps; the page says what to wait for. `message` is the core's ("save is running") for an
+ * The page says what to wait for. `message` is the core's ("save is running") for an
  * operation the page has no name for.
  */
 export function closeRefusedText(operation: string | null, message: string): string {

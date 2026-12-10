@@ -14,7 +14,7 @@ from dpconfig.adapters import profile_store
 from dpconfig.service_layer import connect_flow
 from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.session import Session
-from dpconfig.service_layer.ui_ports import GRID_ERRORS, ConnectDeps, ConnectPorts
+from dpconfig.service_layer.ui_ports import ConnectDeps, ConnectPorts
 
 
 __all__ = ['OLD_DISPLAY', 'ConnectRun', 'FakeGui', 'make_connect_run', 'session_of', 'skipped_global']
@@ -151,7 +151,7 @@ def make_connect_run(tmp_path: Path, gui: FakeGui, state: Session, **deps: objec
         load_tree=profile_store.load_tree,
         has_unsaved_changes=state.has_unsaved_changes,
     )
-    ports = ConnectPorts(dialogs=gui, status=gui, grid=gui, deps=replace(defaults, **deps), grid_errors=GRID_ERRORS)
+    ports = ConnectPorts(dialogs=gui, status=gui, grid=gui, deps=replace(defaults, **deps))
     return ConnectRun(state=state, ports=ports)
 
 

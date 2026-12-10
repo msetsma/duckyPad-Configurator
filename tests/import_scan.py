@@ -5,7 +5,7 @@ A ``dpconfig`` module counts by its last name part, so the guards keep naming
 modules the same way while step L moves them into the package:
 ``from dpconfig.domain.duck_objs import dp_key`` and
 ``from dpconfig.domain import duck_objs`` both count as ``duck_objs``, and so do
-the modules of the nested layer ``dpconfig.entrypoints.tk``.
+the modules of the nested packages of ``dpconfig.entrypoints``.
 """
 
 import ast

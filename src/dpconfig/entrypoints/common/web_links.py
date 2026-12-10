@@ -2,8 +2,7 @@
 
 Each link takes the UI's ``open_url``, which is ``open_url_safe`` with the UI's
 root notice bound. On Linux as root the browser is not started: the URL is
-printed to the console and the UI shows ``ROOT_BROWSER_NOTICE`` (the Tk dialog
-is ``ui_dialogs.show_root_notice``, B70).
+printed to the console and the UI shows ``ROOT_BROWSER_NOTICE`` (B70).
 """
 
 import os
@@ -103,7 +102,7 @@ def open_stdlib_doc_url(open_url: OpenUrl) -> None:
     open_url(stdlib_readme_url)
 
 
-# What each of the footer's resource buttons opens (``ui_layout`` names them).
+# What each of the footer's resource buttons opens.
 RESOURCE_LINKS = {
     'user_manual': open_duckypad_user_manual_url,
     'autoswitcher': open_profile_autoswitcher_url,

@@ -1,4 +1,4 @@
-"""Dialog text for what a load left out on the card, without Tk (B4).
+"""Dialog text for what a load left out on the card (B4).
 
 Save shows it once per load, before the first sync: the listed paths stay on
 the device untouched, and the listed lines are not written back because Save

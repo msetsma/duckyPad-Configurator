@@ -1,4 +1,4 @@
-// UI scale (checklist A4, edge case WN-8): the webview zoom. Tk scales its widgets and fonts by
+// UI scale (checklist A4, edge case WN-8): the webview zoom. The default scale comes from
 // DUCKYPAD_UI_SCALE (B52); the core reads it (`State.settings.ui_scale`) and the page takes it as
 // the default zoom. Ctrl or Cmd with =, - and 0 zoom in, out and back to that default, as in a
 // browser; the choice is stored like the theme (`theme.ts`).

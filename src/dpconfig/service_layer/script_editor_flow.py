@@ -1,10 +1,8 @@
-"""The Scripts frame's logic, Tk-free (step 7.9c): store an edit, the On Press / On Release tabs, the live check.
+"""The Scripts frame's logic (step 7.9c): store an edit, the On Press / On Release tabs, the live check.
 
-Moved from the script-box and radio handlers and ``check_syntax`` in
-``duckypad_config.py`` with their behaviour unchanged. Each function takes the
-GUI state (``app_state.AppState``) and one ``ui_ports.ScriptEditorPorts``
-record; the GUI builds that record on every call
-(``tk_gui.script_editor_ports``) and tests pass fakes.
+Each function takes the GUI state (``app_state.AppState``) and one
+``ui_ports.ScriptEditorPorts`` record; the core process builds that record on
+every call (``editor.Editor``) and tests pass fakes.
 
 The flow changes the selected ``dp_key`` in place (``Session`` is the mutable
 session model, as in ``profile_list_flow``). The ``EditorState`` and

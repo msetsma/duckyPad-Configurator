@@ -1,4 +1,4 @@
-"""What Connect must put back when it does not finish, without Tk.
+"""What Connect must put back when it does not finish.
 
 ``connect_flow.connect_button_click`` resets the device record to "unknown device, local
 folder" before it scans, because the local-folder fallback asks which model
@@ -11,7 +11,7 @@ it again on every exit that did not load a new tree.
 
 The root folder path is not part of the state: ``connect_flow.select_root_folder``
 changes it only after a tree has loaded, so a Connect that loads nothing keeps it.
-One exception since step 7.6: an unexpected error (outside ``grid_errors``) in its
+One exception since step 7.6: an unexpected error (outside ``ui_ports.GRID_ERRORS``) in its
 first-profile step propagates after the load; ``connect_flow`` then also puts the
 previous root path, profiles, user header and load report back and resets the
 grid, so the new tree never stays under the previous device record.
@@ -70,7 +70,7 @@ def apply_connection(device: DeviceRecord, state: ConnectionState) -> None:
     """Put ``state``'s device fields back on the GUI's device record.
 
     The record is the GUI's one shared ``DuckyPadDevice`` object, so it is updated in
-    place; the status text is a Tk variable the caller restores.
+    place; the caller restores the status text.
     """
     device.device_type = state.device_type
     device.connection_type = state.connection_type

@@ -1,14 +1,14 @@
 """The firmware update label of the connected duckyPad, and the device picker's rows (F2 slice 4.9).
 
-Tk shows "Firmware: Unknown" until Connect, then the firmware check's result on the label
-(``fw_gate.print_fw_update_label``, D8), and keeps it whatever happens next. The core ties the
+The label shows "Firmware: Unknown" until Connect, then the firmware check's result
+(``fw_gate.print_fw_update_label``, D8). The core ties the
 label to the duckyPad it was made for: ``DeviceLabel`` holds the info reply the gate checked
 (by identity, as ``connect_state`` puts the same object back), and ``fw_update_view`` shows it
 only while that duckyPad is the connected target. So a duckyPad the gate refused never shows its
 label, and a local folder shows "Firmware: Unknown" (DV-10, DV-19).
 
 ``UNKNOWN_MODEL_TEXT`` is the message the core adds when the gate stops Connect for a model this
-app does not know, where Tk stops silently (DV-9, owner decision 6.10).
+app does not know, so Connect never stops silently (DV-9, owner decision 6.10).
 """
 
 from dataclasses import dataclass
@@ -32,7 +32,7 @@ __all__ = [
     'update_url',
 ]
 
-FW_UNKNOWN = FirmwareUpdate(text='Firmware: Unknown', update_available=False)  # Tk: ui_dashboard.FW_UNKNOWN_TEXT
+FW_UNKNOWN = FirmwareUpdate(text='Firmware: Unknown', update_available=False)
 UNKNOWN_MODEL_TITLE = 'Unknown duckyPad'
 UNKNOWN_MODEL_TEXT = (
     'This duckyPad reports a model this app does not know (firmware {firmware}).\n\n'
@@ -67,7 +67,7 @@ def kept_label(before: DeviceLabel | None, after: DeviceLabel | None, device: Du
 
 
 def update_url(held: DeviceLabel | None, device: DuckyPadDevice) -> str | None:
-    """The page the label's click opens (Tk: ``fw_gate.fw_update_click``), only while the label offers an update."""
+    """The page the label's click opens, only while the label offers an update."""
     if held is None or not fw_update_view(held, device).update_available:
         return None
     return fw_window.fw_update_url(held.info['dp_model'])

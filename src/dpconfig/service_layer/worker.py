@@ -1,16 +1,14 @@
-"""Run one blocking file or device call on a worker thread while the caller pumps the UI (step 8.3, B11).
+"""Run one blocking file or device call on a worker thread while the caller waits (step 8.3, B11).
 
 ``JobRunner.run`` looks like a plain call: it returns the job's result or raises
 the very exception the job raised, so the flows and their ``except`` clauses
-stay linear and on the caller's (Tk) thread. Meanwhile it pumps and shows the
-progress texts the job queued. A job must not touch widgets, dialogs or the
+stay linear and on the caller's (flow) thread. Meanwhile it calls the caller's
+``tick`` and shows the progress texts the job queued. A job must not touch widgets, dialogs or the
 live profiles and settings.
 """
 
-import gc
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor, wait
-from contextlib import contextmanager
 from queue import SimpleQueue
 from typing import Protocol
 
@@ -43,20 +41,8 @@ class JobRunningError(RuntimeError):
     """A second job was started while one runs; HID calls must never overlap."""
 
 
-@contextmanager
-def _collector_paused() -> Iterator[None]:
-    """No automatic cyclic garbage collection in the block.
-
-    The collector runs on whichever thread allocates. On the worker it could
-    finalize a closed dialog's Tk variables, and Tk calls belong to the Tk thread.
-    """
-    was_enabled = gc.isenabled()
-    gc.disable()
-    try:
-        yield
-    finally:
-        if was_enabled:
-            gc.enable()
+def _no_tick() -> None:
+    """The default ``tick``: nothing to do while a job runs."""
 
 
 def _show_queued(texts: SimpleQueue[str], show: ProgressCallback | None) -> None:
@@ -78,15 +64,15 @@ def _wait_until_done(future: Future) -> None:
 
 
 def _run_on_worker[T](
-    job: Callable[[ProgressCallback], T], pump: Callable[[], object], show: ProgressCallback | None
+    job: Callable[[ProgressCallback], T], tick: Callable[[], object], show: ProgressCallback | None
 ) -> T:
     texts: SimpleQueue[str] = SimpleQueue()
-    with _collector_paused(), ThreadPoolExecutor(max_workers=1, thread_name_prefix='duckypad-job') as executor:
+    with ThreadPoolExecutor(max_workers=1, thread_name_prefix='duckypad-job') as executor:
         future = executor.submit(job, texts.put)
         try:
             while wait([future], POLL_S).not_done:
                 _show_queued(texts, show)
-                pump()
+                tick()
         finally:
             _wait_until_done(future)
         _show_queued(texts, show)
@@ -107,18 +93,22 @@ class JobRunner:
         return self._is_running
 
     def run[T](
-        self, job: Callable[[ProgressCallback], T], pump: Callable[[], object], show: ProgressCallback | None = None
+        self,
+        job: Callable[[ProgressCallback], T],
+        tick: Callable[[], object] = _no_tick,
+        show: ProgressCallback | None = None,
     ) -> T:
-        """The result of ``job(report)``, which runs on a worker thread; ``pump`` and ``show`` run on this one.
+        """The result of ``job(report)``, which runs on a worker thread; ``tick`` and ``show`` run on this one.
 
+        ``tick`` runs at every poll while the job runs (the drive wait's countdown, B184).
         Every text the job reports is shown, in order, before this returns. It never
-        returns while the job still runs: when ``pump`` or ``show`` raises, it waits
+        returns while the job still runs: when ``tick`` or ``show`` raises, it waits
         for the job, then lets that exception through.
         """
         if self._is_running:
             raise JobRunningError
         self._is_running = True
         try:
-            return _run_on_worker(job, pump, show)
+            return _run_on_worker(job, tick, show)
         finally:
             self._is_running = False

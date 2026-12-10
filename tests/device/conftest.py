@@ -6,7 +6,6 @@ import hid
 import pytest
 
 from device.fake_hid import FakeHidBus
-from dpconfig.entrypoints.tk.status_print import ui_print
 
 
 @pytest.fixture
@@ -19,25 +18,13 @@ def hid_bus(monkeypatch: pytest.MonkeyPatch) -> FakeHidBus:
 
 
 class UiRecorder:
-    """Stands in for the Tk root and StringVar that ``status_print.ui_print`` drives.
-
-    ``progress`` is the callback the device code gets; like the GUI's
-    ``show_device_progress`` it goes through ``status_print.ui_print`` with this
-    recorder as both root and StringVar.
-    """
+    """Records the progress lines the device code reports through its ``progress`` callback."""
 
     def __init__(self) -> None:
         self.messages: list[str] = []
-        self.updates = 0
 
-    def set(self, text: str) -> None:
-        self.messages.append(text)
-
-    def update(self) -> None:
-        self.updates += 1
-
-    def progress(self, text: str) -> None:
-        ui_print(text, self, self)
+    def progress(self, text: object) -> None:
+        self.messages.append(str(text))
 
 
 @pytest.fixture

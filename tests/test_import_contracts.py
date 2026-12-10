@@ -39,4 +39,4 @@ def test_import_contracts_hold() -> None:
 def test_mcp_contract_forbids_every_device_module() -> None:
     contracts = tomllib.loads(PYPROJECT.read_text(encoding='utf-8'))['tool']['importlinter']['contracts']
     mcp = next(contract for contract in contracts if contract['id'] == 'mcp-local-only')
-    assert set(mcp['forbidden_modules']) == {'hid', 'tkinter', *DEVICE_MODULES}
+    assert set(mcp['forbidden_modules']) == {'hid', *DEVICE_MODULES}

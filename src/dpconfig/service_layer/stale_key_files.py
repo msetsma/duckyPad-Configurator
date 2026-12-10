@@ -1,4 +1,4 @@
-"""Old key files a Save would revive, and the dialog text that asks about them, without Tk (B4).
+"""Old key files a Save would revive, and the dialog text that asks about them (B4).
 
 Save keeps on the device every path the load skipped (``load_report``), for
 example ``profile_X/key3-release.dsb`` left by an old key 3 that has no ``z3``

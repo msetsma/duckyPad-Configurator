@@ -1,4 +1,4 @@
-"""Keys a Save to a duckyPad 2020 leaves out, and the Yes/No text that asks first, without Tk (B69).
+"""Keys a Save to a duckyPad 2020 leaves out, and the Yes/No text that asks first (B69).
 
 The model always uses the Pro layout. A Save to any model other than Pro maps
 each key to a 2020 key number (``key_layout.get_appropriate_key_index``); Pro

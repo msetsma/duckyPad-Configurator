@@ -128,7 +128,7 @@ def test_a_scan_failed_question_without_an_answer_loads_nothing(
     question = peer.recv_until_type('question')
     assert (question['kind'], question['title']) == ('askokcancel', 'Info')
     assert question['message'] == connect_prompts.open_failed_text(hint)
-    assert 'sudo!' not in question['message']  # not Tk's "please run me in sudo!"
+    assert 'sudo!' not in question['message']  # not the old "please run me in sudo!"
     peer.send({'type': 'hello', 'protocol': PROTOCOL})
     end = peer.recv_until_reply(1)
     assert end[-1]['ok'] is True

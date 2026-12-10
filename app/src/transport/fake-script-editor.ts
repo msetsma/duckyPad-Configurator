@@ -43,7 +43,7 @@ export function toyCheck(text: string): EditorCheck {
 const SAMPLE_SCRIPTS: Record<string, string> = { Copy: 'CONTROL c', Play: 'MK_PLAY' };
 
 export class FakeScripts {
-  /** `profile name:slot:tab` to script, as the model holds it (without Tk's last line break). */
+  /** `profile name:slot:tab` to script, as the model holds it (without a last line break). */
   private readonly scripts = new Map<string, string>();
   private releaseShown = false;
   private check: EditorCheck | null = null;

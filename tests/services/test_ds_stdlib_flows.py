@@ -1,7 +1,7 @@
 """Characterize the stdlib call sequences the GUI runs.
 
 Startup (``startup_checks.load_stdlib``): ensure_dpds_stdlib, fetch_update,
-get_latest_stdlib_lines. The "Update StdLib" button (duckypad_config.py:1191-1193):
+get_latest_stdlib_lines. The "Fetch Latest" stdlib command:
 fetch_update(force_fetch=True), then get_latest_stdlib_lines.
 """
 

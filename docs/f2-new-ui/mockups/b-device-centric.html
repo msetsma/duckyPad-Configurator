@@ -3,7 +3,7 @@
   Data model notes for this mockup:
   - The six encoder actions (RE1 CW, CCW, push; RE2 CW, CCW, push) are key slots 21-26.
     Each is a full key: name, script, and an optional colour from a SWCOLOR_<N> line in config.txt.
-    The Tk app draws each action in its colour, or the profile background when it has none,
+    The core draws each action in its colour, or the profile background when it has none,
     with black or white text (key_grid_flow.redraw_keys, ui_text.adapt_color), and the colour
     picker works on them like on any key (key_config_flow.pick_key_color).
   - The knob itself has no colour in the data model. It is drawn as a plain metal knob;
@@ -395,7 +395,7 @@ const busy = () => S.state === 'saving';
 const loaded = () => S.state !== 'disc';
 const errKey = () => (S.model === 'pro' ? 'k19' : 'k14');
 /* Label colour on a key colour: black or white, whichever has the higher WCAG contrast.
-   (The Tk app uses ui_text.adapt_color, a luma > 145 test, which keeps white on some mid tones
+   (The core uses ui_text.adapt_color, a luma > 145 test, which keeps white on some mid tones
    where black reads better; this rule is the proposal for F2.) */
 const luminance = (hex) => {
   const n = parseInt(hex.slice(1), 16);

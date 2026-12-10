@@ -1,4 +1,4 @@
-"""Compile every key script to DSVM bytecode the way Save does, without Tk.
+"""Compile every key script to DSVM bytecode the way Save does.
 
 Errors are raised as ``domain_errors.CompileError`` whose text is the dialog
 message the GUI shows: the key, the script line (counted in the user's script,
@@ -209,18 +209,13 @@ def _check_size(this_profile: dp_profile, slot: int, this_key: dp_key, device_ty
 
 
 def compile_all_scripts(
-    profiles: Sequence[dp_profile],
-    setting: dp_global_settings,
-    after_key: Callable[[], object] | None = None,
-    *,
-    device_type: int | None = None,
+    profiles: Sequence[dp_profile], setting: dp_global_settings, *, device_type: int | None = None
 ) -> None:
     """Compile every key of every profile, stopping at the first failure.
 
     Raises ``CompileError`` (or ``ScriptTooLargeError``) carrying the dialog text.
     The user header and stdlib are preprocessed once, when the first key compiles;
-    every compile still gets its own deep copy (B2). ``after_key`` runs after each
-    compiled key (step 8.2: Save pumps Tk there); its exceptions propagate unchanged.
+    every compile still gets its own deep copy (B2).
     ``device_type`` is the target model: a duckyPad 2020 reads less of a file than a Pro (B121).
     """
     imports = cache(partial(build_import_dict, setting))
@@ -230,5 +225,3 @@ def compile_all_scripts(
                 continue
             _compile_or_raise(this_profile, this_key, setting, imports)
             _check_size(this_profile, slot, this_key, device_type)
-            if after_key is not None:
-                after_key()

@@ -1,4 +1,4 @@
-"""Text and colours the GUI derives from model data, without Tk.
+"""Text and colours the GUI derives from model data.
 
 Each helper keeps today's output byte for byte, quirks included. The update
 labels are in ``dpconfig.service_layer.update_label`` since step L5a.

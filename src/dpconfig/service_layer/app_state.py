@@ -101,7 +101,7 @@ def has_one_line_labels(state: AppState) -> bool:
 def has_selected_key(state: AppState, profile_selection: Sequence[int]) -> bool:
     """A profile row is selected and a key slot is chosen: the guard of the key and script handlers.
 
-    ``profile_selection`` is the profile list's selection (Tk: ``curselection()``).
+    ``profile_selection`` is the profile list's selection.
     The one rule behind ``script_editor_flow`` (step 7.9c), ``key_config_flow``
     (step 7.9d) and ``key_grid_flow.rotate`` (step 7.9e, which replaced the GUI's
     ``is_key_selected``).

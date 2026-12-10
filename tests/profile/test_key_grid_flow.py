@@ -1,18 +1,15 @@
-"""Step 7.9e: ``key_grid_flow``, the key grid's logic and the cross-frame refreshes, over fake ports (no Tk).
+"""Step 7.9e: ``key_grid_flow``, the key grid's logic and the cross-frame refreshes, over fake ports.
 
-The bodies were moved 1:1 from ``duckypad_config.py``; these tests pin what
+The bodies were moved 1:1 from the original GUI script; these tests pin what
 each function reads and draws and in which order across the frames (one shared
 log): the key-name limit before the slots are placed, the slot looks (colour,
 text, dimmed, the ``dim_unused is False`` quirk), a key click (the border, the
 On Press tab before the script is read, ``last_rgb``), Rotate, the drag's hit
-test and drop, the expansion pages (one pump, at the end), the
+test and drop, the expansion pages, the
 profile refresh, a profile pick and the reset (the name box disabled before
 it is cleared).
 """
 
-import subprocess
-import sys
-from pathlib import Path
 from typing import cast
 
 import pytest
@@ -26,7 +23,6 @@ from dpconfig.service_layer.app_state import AppState, DragState
 from dpconfig.service_layer.ui_ports import ProfileLook, SlotBox
 
 
-SRC_DIR = Path(__file__).resolve().parents[2] / 'src'
 BG = (10, 20, 30)
 BG_HEX = '#0a141e'
 RED = (255, 0, 0)
@@ -367,7 +363,7 @@ def test_find_slot_takes_the_first_match_and_stops_measuring() -> None:
 
 
 def test_find_slot_skips_a_slot_that_is_not_visible() -> None:
-    """B13 (fixed in step 7.11): a hidden slot keeps its last area in Tk, so it must not be hit."""
+    """B13 (fixed in step 7.11): a hidden slot keeps its last area, so it must not be hit."""
     boxes = [_box(0), _box(0), _box(0)]
     assert key_grid_flow.find_slot(boxes, 5, 5, {2}) == 2
     assert key_grid_flow.find_slot(boxes, 5, 5, set()) is None
@@ -510,8 +506,6 @@ def test_show_page_hides_every_expansion_slot_then_places_the_page() -> None:
         'keys.clear_options()',
         "profiles.show_names([' Main'])",
     ]
-    assert rest[-1] == 'pump()'
-    assert run.log.count('pump()') == 1
 
 
 @pytest.mark.parametrize(
@@ -582,8 +576,11 @@ def test_select_profile_goes_to_module_1_hides_the_scripts_and_refreshes() -> No
     key_grid_flow.select_profile(state, run.ports)
     assert state.expansion_page == 0
     assert run.log[0] == "grid.show_module('Module 1')"
-    pumped = len(run.log) - run.log[::-1].index('pump()')
-    assert run.log[pumped : pumped + 4] == [
+    page = make_key_grid_run()
+    key_grid_flow.show_page(_state(), page.ports)
+    shown = len(page.log)
+    assert run.log[:shown] == page.log
+    assert run.log[shown : shown + 4] == [
         'scripts.hide_scripts()',
         'keys.clear_name()',
         'keys.disable_name()',
@@ -592,7 +589,7 @@ def test_select_profile_goes_to_module_1_hides_the_scripts_and_refreshes() -> No
     assert run.log.count("profiles.show_names([' Main'])") == 2
 
 
-def test_reset_disables_before_it_clears_and_pumps_last() -> None:
+def test_reset_disables_before_it_clears() -> None:
     state = _state()
     state.selected_key = 4
     run = make_key_grid_run()
@@ -614,21 +611,4 @@ def test_reset_disables_before_it_clears_and_pumps_last() -> None:
         'profiles.hide_list()',
         'scripts.clear_status()',
         'session.disable_transfer()',
-        'pump()',
     ]
-
-
-def test_key_grid_flow_does_not_load_tk() -> None:
-    result = subprocess.run(
-        [
-            sys.executable,
-            '-c',
-            "import sys; from dpconfig.service_layer import key_grid_flow; sys.exit('tkinter' in sys.modules)",
-        ],
-        cwd=SRC_DIR,
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
-    assert result.returncode == 0, result.stderr

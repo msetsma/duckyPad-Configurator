@@ -1,4 +1,4 @@
-"""Copy the device's current profile tree into app data before Save changes it, without Tk.
+"""Copy the device's current profile tree into app data before Save changes it.
 
 Guardrail added in the data-loss pass. Save already writes the new model tree
 to ``profile_backups/<name>/``; before the sync touches the device it now also

@@ -1,4 +1,4 @@
-"""Open the backup folder in the OS's file browser (step 8.3: moved out of ``tk_gui``, behaviour unchanged). Tk-free."""
+"""Open the backup folder in the OS's file browser (step 8.3)."""
 
 import shutil
 import subprocess

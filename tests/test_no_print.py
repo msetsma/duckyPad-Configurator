@@ -26,4 +26,4 @@ def test_guard_scans_the_package_and_flags_a_print(tmp_path: Path) -> None:
     sample = tmp_path / 'sample.py'
     sample.write_text("print('a')\nui_print('b')\nif x:\n    print()\n", encoding='utf-8')
     assert list(_print_calls(sample)) == [1, 4]
-    assert SRC / 'dpconfig' / 'entrypoints' / 'tk' / 'tk_gui.py' in PACKAGE_MODULES
+    assert SRC / 'dpconfig' / 'entrypoints' / 'core_process' / 'core.py' in PACKAGE_MODULES

@@ -31,7 +31,7 @@ from dpconfig.service_layer import file_sync, load_notice, save_flow, stale_key_
 from dpconfig.service_layer.drive_wait import MscWait, msc_drive_path
 from dpconfig.service_layer.offload import offload_connect, offload_drive_wait, offload_fw_gate, offload_save
 from dpconfig.service_layer.ui_ports import FwGatePorts
-from dpconfig.service_layer.update_label import LabelColors, UpdateLabel
+from dpconfig.service_layer.update_label import UpdateLabel
 from dpconfig.service_layer.worker import JobRunner
 
 
@@ -55,14 +55,6 @@ SAVE_JOBS = {
 
 class CallError(OSError):
     """What an offloaded call raises."""
-
-
-@dataclass(frozen=True)
-class PumpGui(FakeGui):
-    """Connect's fake with the status line's ``update``, which the offload pumps."""
-
-    def update(self) -> None:
-        return
 
 
 @dataclass(frozen=True)
@@ -94,7 +86,7 @@ def _changed_fields(before: object, after: object) -> set[str]:
 
 
 def test_connect_offloads_the_device_and_load_calls_only(tmp_path: Path) -> None:
-    ports = make_connect_run(tmp_path, PumpGui(), make_session()).ports
+    ports = make_connect_run(tmp_path, FakeGui(), make_session()).ports
     offloaded = offload_connect(ports, JobRunner())
     assert _changed_fields(ports, offloaded) == {'deps'}
     assert _changed_fields(ports.deps, offloaded.deps) == CONNECT_JOBS
@@ -143,13 +135,13 @@ def test_save_call_passes_its_arguments_and_result_and_error(tmp_path: Path, nam
 
 
 def _dump_call(tmp_path: Path, work: Callable[..., bool]) -> Callable[[ProgressCallback | None], object]:
-    ports = make_connect_run(tmp_path, PumpGui(), make_session(), dump_sd=work).ports
+    ports = make_connect_run(tmp_path, FakeGui(), make_session(), dump_sd=work).ports
     deps = offload_connect(ports, JobRunner()).deps
     return lambda progress: deps.dump_sd(b'path', 'dump', 'backup', progress)
 
 
 def _start_call(tmp_path: Path, work: Callable[..., bool]) -> Callable[[ProgressCallback | None], object]:
-    ports = make_connect_run(tmp_path, PumpGui(), make_session(), wait_for_start=work).ports
+    ports = make_connect_run(tmp_path, FakeGui(), make_session(), wait_for_start=work).ports
     deps = offload_connect(ports, JobRunner()).deps
     return lambda progress: deps.wait_for_start({}, progress)
 
@@ -185,7 +177,7 @@ def test_progress_of_the_worker_is_shown_on_the_main_thread(
 
 def test_connect_loads_a_dp20_through_the_worker(tmp_path: Path) -> None:
     info = {'dp_model': DP_MODEL_OG_DUCKYPAD, 'hid_path': b'x', 'serial': 'S'}
-    gui = PumpGui(scan=[info])
+    gui = FakeGui(scan=[info])
     run = make_connect_run(tmp_path, gui, make_session())
     dataclasses.replace(run, ports=offload_connect(run.ports, JobRunner())).connect_button_click()
     assert gui.calls.count('dump_sd') == 1
@@ -202,7 +194,7 @@ def test_connect_shows_the_workers_error_and_restores(tmp_path: Path, name: str,
         del args, kwargs
         raise error
 
-    gui = PumpGui(scan=[{'dp_model': DP_MODEL_OG_DUCKYPAD, 'hid_path': b'x', 'serial': 'S'}])
+    gui = FakeGui(scan=[{'dp_model': DP_MODEL_OG_DUCKYPAD, 'hid_path': b'x', 'serial': 'S'}])
     run = make_connect_run(tmp_path, gui, make_session(root_path='before'), **{name: fail})
     dataclasses.replace(run, ports=offload_connect(run.ports, JobRunner())).connect_button_click()
     assert any(call.startswith(title) for call in gui.calls)
@@ -285,28 +277,16 @@ JOB_CALLS: dict[str, tuple[object, ...]] = {
 
 
 @pytest.mark.parametrize('name', sorted((CONNECT_JOBS | SAVE_JOBS) - {'file_job'}))
-def test_every_job_pumps_the_status_line_while_it_runs(tmp_path: Path, name: str) -> None:
-    pumped = threading.Event()
-
-    @dataclass(frozen=True)
-    class ConnectPump(FakeGui):
-        def update(self) -> None:
-            pumped.set()
-
-    @dataclass(frozen=True)
-    class SavePump(RecordingGui):
-        def update(self) -> None:
-            pumped.set()
-
+def test_every_job_runs_on_the_worker(tmp_path: Path, name: str) -> None:
     def job(*args: object) -> bool:
         del args
-        return pumped.wait(JOB_WAIT_S)
+        return _is_worker()
 
     if name in CONNECT_JOBS:
-        connect = make_connect_run(tmp_path, ConnectPump(), make_session(), **{name: job})
+        connect = make_connect_run(tmp_path, FakeGui(), make_session(), **{name: job})
         deps: object = offload_connect(connect.ports, JobRunner()).deps
     else:
-        save = make_save_run(tmp_path, SavePump(), make_session()).with_deps(**{name: job})
+        save = make_save_run(tmp_path, RecordingGui(), make_session()).with_deps(**{name: job})
         deps = offload_save(save.ports, JobRunner()).deps
     assert getattr(deps, name)(*JOB_CALLS[name]) is True
 
@@ -345,14 +325,12 @@ class WaitLog:
 
 def test_drive_wait_looks_resets_and_sleeps_on_the_worker() -> None:
     log = WaitLog()
-    pumped_on_worker: set[bool] = set()
     wait = MscWait(
         mountpoint='MYPAD',
         timeout_s=5,
         get_drive=log.get_drive,
         sw_reset=log.sw_reset,
         status=log.status,
-        pump=lambda: pumped_on_worker.add(_is_worker()),
         sleep=log.sleep,
         clock=log.clock,
     )
@@ -361,11 +339,10 @@ def test_drive_wait_looks_resets_and_sleeps_on_the_worker() -> None:
     assert msc_drive_path({'hid_msg': []}, offloaded) == 'E:'
     looked, shown = ('get_drive', True), ('status', False)
     assert log.calls == [looked, ('sw_reset', True), looked, shown, ('sleep', True), looked, shown]
-    assert pumped_on_worker == {False}
 
 
 def test_drive_wait_count_moves_while_the_lookup_blocks_the_worker() -> None:
-    """B184: the pump writes the count while one lookup runs, on the caller's thread, here and in the core process."""
+    """B184: the tick writes the count while one lookup runs, on the caller's thread, here and in the core process."""
     now = [0.0]
     statuses: list[str] = []
     counted = threading.Event()
@@ -396,7 +373,6 @@ def test_drive_wait_count_moves_while_the_lookup_blocks_the_worker() -> None:
         get_drive=get_drive,
         sw_reset=lambda info, **kwargs: None,
         status=status,
-        pump=lambda: None,
         sleep=lambda seconds: None,
         clock=clock,
     )
@@ -413,17 +389,14 @@ def test_drive_wait_count_moves_while_the_lookup_blocks_the_worker() -> None:
 class StubLabel:
     """An update label nobody draws."""
 
-    def show(self, style: UpdateLabel, on_click: Callable[[], object] | None) -> None:
-        del style, on_click
+    def show(self, style: UpdateLabel) -> None:
+        del style
 
 
-def test_fw_gate_checks_for_updates_on_the_worker_and_pumps() -> None:
-    pumped = threading.Event()
-
+def test_fw_gate_checks_for_updates_on_the_worker() -> None:
     def fw_status(info: object) -> int:
         del info
-        assert _is_worker()
-        return int(pumped.wait(JOB_WAIT_S))
+        return int(_is_worker())
 
     gui = RecordingGui()
     ports = FwGatePorts(
@@ -432,9 +405,8 @@ def test_fw_gate_checks_for_updates_on_the_worker_and_pumps() -> None:
         open_url=gui.record('url'),
         app_update_click=gui.record('update'),
         fw_status=fw_status,
-        label_colors=LabelColors(fg='black', bg='grey'),
     )
-    offloaded = offload_fw_gate(ports, JobRunner(), pumped.set)
+    offloaded = offload_fw_gate(ports, JobRunner())
     assert _changed_fields(ports, offloaded) == {'fw_status'}
     assert offloaded.fw_status({}) == 1
 
@@ -455,21 +427,14 @@ def test_save_warns_about_the_workers_eject_timeout(tmp_path: Path) -> None:
     assert (tmp_path / 'card' / 'profile_New').is_dir()
 
 
-def test_file_job_runs_on_the_worker_pumps_and_raises_the_same_error(tmp_path: Path) -> None:
-    pumped = threading.Event()
+def test_file_job_runs_on_the_worker_and_raises_the_same_error(tmp_path: Path) -> None:
     error = CallError('drive gone')
-
-    @dataclass(frozen=True)
-    class PumpedGui(RecordingGui):
-        def update(self) -> None:
-            assert not _is_worker()
-            pumped.set()
 
     def fail() -> None:
         raise error
 
-    file_job = offload_save(make_save_run(tmp_path, PumpedGui(), make_session()).ports, JobRunner()).deps.file_job
-    assert file_job(lambda: (_is_worker(), pumped.wait(JOB_WAIT_S))) == (True, True)
+    file_job = offload_save(make_save_run(tmp_path, RecordingGui(), make_session()).ports, JobRunner()).deps.file_job
+    assert file_job(_is_worker) is True
     with pytest.raises(CallError) as caught:
         file_job(fail)
     assert caught.value is error

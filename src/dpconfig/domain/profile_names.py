@@ -1,4 +1,4 @@
-"""Profile name rules, without Tk: clashes (B12), length (B105), letters (B180) and dots or spaces at the end (B120).
+"""Profile name rules: clashes (B12), length (B105), letters (B180) and dots or spaces at the end (B120).
 
 Each profile is saved to the folder ``profile_<name>``. The duckyPad's SD card
 (FAT) and the default Windows and macOS file systems ignore letter case, so two

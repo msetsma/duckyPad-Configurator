@@ -320,7 +320,7 @@ def test_export_asks_for_the_folder_and_cancel_does_nothing(rig: Rig) -> None:
 
 def test_export_checks_its_rows(rig: Rig) -> None:
     rig.open()
-    rig.ok({'name': 'export_profiles', 'profiles': []})  # Tk: Select with nothing picked does nothing
+    rig.ok({'name': 'export_profiles', 'profiles': []})  # Select with nothing picked does nothing
     assert rig.asked == []
     reply = rig.run({'name': 'export_profiles', 'profiles': [0, 3]})
     assert reply['error']['code'] == 'invalid'

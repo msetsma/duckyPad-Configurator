@@ -1,4 +1,4 @@
-"""Step 7.3: the Tk-free helpers lifted out of ``duckypad_config.py`` keep today's output.
+"""Step 7.3: the helpers lifted out of the original GUI script keep today's output.
 
 Each ``_legacy_*`` function copies the GUI code at ``3ed70df`` line for line,
 with type hints added and the bare excepts narrowed to the only errors they
@@ -292,39 +292,32 @@ def test_script_text_for(script: str, expected: str) -> None:
     assert ui_text.script_text_for(_key('other', script), on_release=True) == expected
 
 
-COLORS = update_label.LabelColors(fg='FG', bg='DEFAULT')
-
-
 @pytest.mark.parametrize(
-    ('status', 'text', 'bg', 'clickable'),
+    ('status', 'text', 'clickable'),
     [
-        (0, 'This app (4.0.3): Up to date', 'DEFAULT', False),
-        (1, 'This app (4.0.3): Update available! Click me!', 'orange', True),
-        (2, 'This app (4.0.3): Unknown', 'DEFAULT', False),
-        (7, 'This app (4.0.3): Unknown', 'DEFAULT', False),
+        (0, 'This app (4.0.3): Up to date', False),
+        (1, 'This app (4.0.3): Update available! Click me!', True),
+        (2, 'This app (4.0.3): Unknown', False),
+        (7, 'This app (4.0.3): Unknown', False),
     ],
 )
-def test_app_update_label(status: int, text: str, bg: str, clickable: bool) -> None:
-    assert update_label.app_update_label(status, '4.0.3', COLORS) == update_label.UpdateLabel(
-        text, 'black' if clickable else 'FG', bg, clickable
-    )
+def test_app_update_label(status: int, text: str, clickable: bool) -> None:
+    assert update_label.app_update_label(status, '4.0.3') == update_label.UpdateLabel(text, clickable)
 
 
 def test_app_checking_label() -> None:
-    assert update_label.app_checking_label('4.0.3', COLORS) == update_label.UpdateLabel(
-        'This app (4.0.3): Checking...', 'FG', 'DEFAULT', clickable=False
+    assert update_label.app_checking_label('4.0.3') == update_label.UpdateLabel(
+        'This app (4.0.3): Checking...', clickable=False
     )
 
 
 @pytest.mark.parametrize(
-    ('status', 'text', 'bg', 'clickable'),
+    ('status', 'text', 'clickable'),
     [
-        (0, 'Firmware (3.2.0): Up to date', 'DEFAULT', False),
-        (1, 'Firmware (3.2.0): Update available! Click me!', 'orange', True),
-        (2, 'Firmware: Unknown', 'DEFAULT', False),
+        (0, 'Firmware (3.2.0): Up to date', False),
+        (1, 'Firmware (3.2.0): Update available! Click me!', True),
+        (2, 'Firmware: Unknown', False),
     ],
 )
-def test_fw_update_label(status: int, text: str, bg: str, clickable: bool) -> None:
-    assert update_label.fw_update_label(status, '3.2.0', COLORS) == update_label.UpdateLabel(
-        text, 'black' if clickable else 'FG', bg, clickable
-    )
+def test_fw_update_label(status: int, text: str, clickable: bool) -> None:
+    assert update_label.fw_update_label(status, '3.2.0') == update_label.UpdateLabel(text, clickable)

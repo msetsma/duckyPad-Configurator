@@ -15,7 +15,6 @@ from eval_tasks import TASKS
 
 from dpconfig.entrypoints.mcp_server import tree_tools
 from dpconfig.entrypoints.mcp_server.tree_tools import KeyEdit, ProfileEdit, Target, Workspace
-from dpconfig.entrypoints.tk import ui_layout
 from mcp_evals.task_solutions import FIZZ_SOLUTION, OLED_SOLUTION
 
 
@@ -137,9 +136,15 @@ def test_a_wrong_oled_mute_fails(tmp_path: Path, script: str, reason: str) -> No
 
 
 def test_the_landscape_top_right_key_is_the_one_the_app_draws_there() -> None:
-    """The app's drawing of a landscape profile (``ui_layout.landscape_placements``) is the reference."""
-    top_right = min(ui_layout.landscape_placements(1.0), key=lambda p: (p[1].y, -p[1].x))
-    assert top_right[0] + 1 == eval_tasks.LANDSCAPE_TOP_RIGHT == 20
+    """Landscape turns the 4-column, 5-row grid a quarter to the left.
+
+    Portrait column ``c`` becomes landscape row ``3 - c`` and portrait row ``r`` landscape column ``r``, so the
+    top-right corner (landscape row 0, column 4) is portrait row 4, column 3.
+    """
+    columns, rows = 4, 5
+    landscape_row, landscape_column = 0, rows - 1
+    slot = columns * landscape_column + (columns - 1 - landscape_row)
+    assert slot + 1 == eval_tasks.LANDSCAPE_TOP_RIGHT == 20
 
 
 def test_the_landscape_seed_is_set_to_landscape(tmp_path: Path) -> None:

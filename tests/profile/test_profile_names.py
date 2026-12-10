@@ -1,15 +1,8 @@
 """B12: profile names that clash ignoring case (``profile_names``)."""
 
-import subprocess
-import sys
-from pathlib import Path
-
 import pytest
 
 from dpconfig.domain.profile_names import clash_text, find_name_clashes, is_name_taken, name_key
-
-
-REPO = Path(__file__).resolve().parents[2]
 
 
 def test_name_key_ignores_case() -> None:
@@ -63,12 +56,3 @@ def test_clash_text_one_line_per_group() -> None:
         'Same, same\nX, x, X\n\n'
         'Rename them and save again.'
     )
-
-
-def test_no_tk_on_import() -> None:
-    r = subprocess.run(
-        [sys.executable, '-c', "import sys, dpconfig.domain.profile_names; sys.exit('tkinter' in sys.modules)"],
-        cwd=REPO / 'src',
-        check=False,
-    )
-    assert r.returncode == 0

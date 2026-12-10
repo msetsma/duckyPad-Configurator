@@ -1,7 +1,7 @@
 """Port fakes for ``script_editor_flow`` (step 7.9c): the Scripts frame and the profile selection, as records.
 
-``FakeScriptView`` keeps the script box text like Tk does (``text()`` adds the
-trailing line break Tk's ``get('1.0', 'end')`` returns) and the chosen tab.
+``FakeScriptView`` keeps the script box text (``text()`` adds a
+trailing line break, as a multi-line text box returns) and the chosen tab.
 ``make_script_editor_run`` wires it, a fixed profile selection, a fixed clock
 and a recording ``show_info`` into ``ui_ports.ScriptEditorPorts``; every call
 goes to one ordered log, so a test sees the order of reads, dialogs and draws.
@@ -18,7 +18,7 @@ __all__ = ['FakeProfiles', 'FakeScriptView', 'ScriptEditorRun', 'make_script_edi
 
 @dataclass(frozen=True)
 class FakeScriptView:
-    """The tab and the box (``box[0]`` is the text without Tk's trailing break); ``calls`` is the run's log."""
+    """The tab and the box (``box[0]`` is the text without the trailing break); ``calls`` is the run's log."""
 
     release_tab: bool = False
     box: list[str] = field(default_factory=lambda: [''])

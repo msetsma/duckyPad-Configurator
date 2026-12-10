@@ -1,10 +1,9 @@
-"""Connect, and the folder load it ends in, without Tk (step 7.6).
+"""Connect, and the folder load it ends in (step 7.6).
 
-Moved from ``duckypad_config.py`` with its behaviour unchanged: the same
-dialogs in the same order, the same status text and console lines. Every
-function takes the session state (``session.Session``) and the ports
-(``ui_ports.ConnectPorts``); the GUI's ``connect_button_click`` builds the
-ports per click.
+The same dialogs in the same order, the same status text and console lines.
+Every function takes the session state (``session.Session``) and the ports
+(``ui_ports.ConnectPorts``); the core process and the CLI ``push`` build the
+ports per call.
 
 B6 (fixed in the data-loss pass): a Connect that loads no new tree puts the
 previous target back (``connect_state``). B9/B11 (step 5): a ``DeviceError``
@@ -26,7 +25,7 @@ from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.service_layer import connect_prompts, connect_state
 from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.session import SavedModel, Session
-from dpconfig.service_layer.ui_ports import ChoiceUnansweredError, ConnectPorts, DeviceInfo
+from dpconfig.service_layer.ui_ports import GRID_ERRORS, ChoiceUnansweredError, ConnectPorts, DeviceInfo
 
 
 __all__ = ['ChoiceUnansweredError', 'connect_button_click', 'open_folder', 'select_root_folder']
@@ -69,11 +68,11 @@ def _ask_target_model(state: Session, ports: ConnectPorts) -> None:
 
 
 def _show_first_profile(ports: ConnectPorts) -> None:
-    """Select and show the first profile; a ``grid_errors`` failure only goes to the console."""
+    """Select and show the first profile; a ``ui_ports.GRID_ERRORS`` failure only goes to the console."""
     try:
         ports.grid.select_first_profile()
         ports.grid.update_profile_display()
-    except ports.grid_errors as e:
+    except GRID_ERRORS as e:
         console.info('select_root_folder: %s', e)
 
 
@@ -136,7 +135,7 @@ def _capture_model(state: Session) -> _ModelBefore:
 def _restore_model(state: Session, ports: ConnectPorts, before: _ModelBefore) -> None:
     """Put the model back when a tree loaded but Connect still failed (B6, step 7.6).
 
-    Only an error outside ``grid_errors`` in the first-profile step gets here.
+    Only an error outside ``ui_ports.GRID_ERRORS`` in the first-profile step gets here.
     Without this the new tree would stay under the previous device record, and
     a later Save could sync it with the wrong layout. The grid is reset like on
     the other failed device paths, so Save stays off until the next load.
@@ -164,7 +163,7 @@ def _may_replace_model(ports: ConnectPorts) -> bool:
     """B142: ask when there are unsaved changes; also when the check fails, so Yes can always connect."""
     try:
         is_unsaved = ports.deps.has_unsaved_changes()
-    except ports.grid_errors as e:
+    except GRID_ERRORS as e:
         console.exception('has_unsaved_changes: %s', e)
         is_unsaved = True
     return not is_unsaved or ports.dialogs.askyesno_warning(connect_prompts.UNSAVED_TITLE, connect_prompts.UNSAVED_TEXT)

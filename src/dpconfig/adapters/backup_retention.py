@@ -1,4 +1,4 @@
-"""F10: delete old Save backups from ``profile_backups/`` after a successful Save, without Tk.
+"""F10: delete old Save backups from ``profile_backups/`` after a successful Save.
 
 Every Save writes a model backup ``duckyPad_backup_<time>/`` or
 ``duckyPad_Pro_backup_<time>/`` (``profile_store.make_backup_dir_name``) and a

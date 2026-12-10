@@ -1,10 +1,8 @@
-"""The Profiles frame's edits, Tk-free (step 7.9b): New, Duplicate, Rename, Remove, Up, Down, colours, options.
+"""The Profiles frame's edits (step 7.9b): New, Duplicate, Rename, Remove, Up, Down, colours, options.
 
-Moved from the button and checkbox handlers in ``duckypad_config.py`` with
-their behaviour unchanged. Each function takes the GUI state
-(``app_state.AppState``) and one ``ui_ports.ProfileListPorts`` record; the GUI
-builds that record on every click (``tk_gui.profile_list_ports``) and
-tests pass fakes.
+Each function takes the GUI state (``app_state.AppState``) and one
+``ui_ports.ProfileListPorts`` record; the core process builds that record on
+every call (``editor.Editor.profile_ports``) and tests pass fakes.
 
 The flow changes ``state.session.profiles`` and its ``dp_profile`` objects in place:
 ``Session`` is the mutable session model, as in ``connect_flow`` and

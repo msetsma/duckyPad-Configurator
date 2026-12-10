@@ -1,4 +1,4 @@
-"""Export after the user picked profiles and a folder, without Tk (from ``tk_gui.save_and_zip``, F2 preparation slice 3)."""
+"""Export after the user picked profiles and a folder (F2 preparation slice 3)."""
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
