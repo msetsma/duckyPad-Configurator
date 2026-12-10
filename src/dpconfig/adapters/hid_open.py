@@ -1,7 +1,7 @@
 """Open a HID path; on macOS without seizing the device, so a normal user can open it (F6).
 
 hidapi's macOS backend opens a device exclusively by default, and the exclusive open
-fails without root (F2 phase 5.1, ``docs/f2-new-ui/05-non-root-and-platforms.md``). The
+fails without root (F2 phase 5.1). The
 non-exclusive open works as a normal user once the app has the Input Monitoring
 permission, and as root too. The ``hid`` package has no call for it, so this module
 calls ``hid_darwin_set_open_exclusive(0)`` of hidapi (``hidapi_darwin.h``) through

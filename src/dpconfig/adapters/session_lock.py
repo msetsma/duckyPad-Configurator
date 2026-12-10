@@ -1,7 +1,7 @@
 """One core per app-data folder (F2 phase 6.1): an exclusive lock on a file, held for the core's whole life.
 
-A core whose shell crashed or was killed finishes its Save (rule 4 of
-docs/f2-new-ui/README.md). A relaunch must not start a second core that writes the
+A core whose shell crashed or was killed finishes its Save (F2 rule 4).
+A relaunch must not start a second core that writes the
 same duckyPad meanwhile, so each core holds an exclusive lock on ``LOCK_NAME`` in the
 app-data folder until it ends. The OS drops the lock when the process ends, also
 when it crashes or is killed, so no stale lock is ever left behind.

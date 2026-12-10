@@ -1,10 +1,9 @@
 """``python -m dpconfig.entrypoints.cli push <folder>``: Save a local profile folder to a duckyPad without a window (F13).
 
-``flash`` puts a firmware file on a duckyPad (F17, docs/firmware-update.md); same exit codes.
+``flash`` puts a firmware file on a duckyPad (F17); same exit codes.
 
 Exit codes: 0 after "Done!", 1 when the push stopped (a refused question, an error, nothing
 found to push to), 2 for a bad command line (argparse) or a request that cannot start.
-Rules and examples: docs/hid-dev-loop.md section 3.2.
 """
 
 import argparse

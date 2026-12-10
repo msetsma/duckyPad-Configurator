@@ -1,6 +1,6 @@
 name: tests
 
-# Two tiers (docs/build-and-release.md §9):
+# Two tiers:
 # - quick: a pull request or a push to master. Linux only, the suite without the `slow` sweeps.
 #   Run the whole suite locally before you push: `uv run python -m pytest -n auto`.
 # - full: a manual run, or release.yml on a v* tag. Every test on Windows, macOS and Linux.
