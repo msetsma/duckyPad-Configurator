@@ -22,7 +22,7 @@ from core_process.test_operations import SCENARIOS, Side, _side, set_key
 from dpconfig.domain.device_model import DP_MODEL_OG_DUCKYPAD, DuckyPadDevice
 from dpconfig.domain.domain_errors import HidRequestError
 from dpconfig.entrypoints.core_process import firmware, fw_label
-from dpconfig.entrypoints.core_process.operations import NOT_SAVABLE_TEXT, Adapters
+from dpconfig.entrypoints.core_process.operations import NOT_SAVABLE_TEXT, NOT_TRANSFERABLE_TEXT, Adapters
 from dpconfig.entrypoints.core_process.protocol import CommandKind, FirmwareUpdate, FlashFirmware
 from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.flash import CONFIRM_TITLE, FlashAdapters, HeldByCaller
@@ -408,6 +408,21 @@ def _save_is_refused(rig: FlashRig) -> None:
     assert run.reply['ok'] is True
     assert run.asked == [('showerror', 'Error', NOT_SAVABLE_TEXT)]
     assert not (rig.side.root / 'backups').exists()
+    assert rig.pad.calls == calls
+
+
+def test_import_and_export_after_a_flash_of_the_connected_pro_ask_for_connect(
+    tmp_path: Path, make_peer: Callable[..., Peer]
+) -> None:
+    rig = _rig(tmp_path, make_peer)
+    _connect(rig, pad_info(serial='AB12'))
+    rig.run(LATEST)
+    calls = list(rig.pad.calls)
+
+    for cid, command in enumerate(({'name': 'import_profile'}, {'name': 'export_profiles', 'profiles': [0]}), start=7):
+        run = rig.run(command, cid=cid)
+        assert run.asked == [('showerror', 'Error', NOT_TRANSFERABLE_TEXT)]
+
     assert rig.pad.calls == calls
 
 

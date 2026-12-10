@@ -95,6 +95,7 @@ __all__ = [
     'NOTHING_LOADED_TEXT',
     'NOTHING_TO_TRANSFER_TEXT',
     'NOT_SAVABLE_TEXT',
+    'NOT_TRANSFERABLE_TEXT',
     'WELCOME_LINES',
     'Adapters',
     'CoreGrid',
@@ -103,6 +104,7 @@ __all__ = [
     'prepare_app_data',
     'save_refusal_text',
     'start_app_update_check',
+    'transfer_refusal_text',
 ]
 
 NOTHING_LOADED_TEXT = 'Nothing to save yet: open a profile folder or connect a duckyPad first.'
@@ -112,6 +114,11 @@ NOT_SAVABLE_TEXT = (
     '(a firmware update, or a Connect that did not finish). Press Connect, or open a profile folder.'
 )
 NOTHING_TO_TRANSFER_TEXT = 'Nothing to import into or export yet: open a profile folder or connect a duckyPad first.'
+# Import or Export while ``editable`` is False with profiles loaded: the same two cases as ``NOT_SAVABLE_TEXT``.
+NOT_TRANSFERABLE_TEXT = (
+    'Import and Export are off until the next Connect: the duckyPad changed since its profiles were loaded '
+    '(a firmware update, or a Connect that did not finish). Press Connect, or open a profile folder.'
+)
 EXPORT_TITLE = 'Export Location'  # Tk: ``tk_gui.ask_export_dir``
 BACKUPS_TITLE = 'Backups'  # Tk: ``tk_gui.backup_button_click``
 BACKUPS_TEXT = 'All your backups are here!\n\nCopy back to SD card to restore'
@@ -213,6 +220,11 @@ class Adapters:
 def save_refusal_text(session: Session) -> str:
     """Why a Save is refused while ``editable`` is False: nothing loaded yet, or Save is off until a Connect."""
     return NOT_SAVABLE_TEXT if session.profiles else NOTHING_LOADED_TEXT
+
+
+def transfer_refusal_text(session: Session) -> str:
+    """Why Import and Export are refused while ``editable`` is False: nothing loaded yet, or off until a Connect."""
+    return NOT_TRANSFERABLE_TEXT if session.profiles else NOTHING_TO_TRANSFER_TEXT
 
 
 def _show_folder(path: str) -> None:
@@ -350,14 +362,14 @@ class Operations:
         """Tk's Import button (off until a load): ``save_flow.import_profile``."""
         del command
         if not self._editor.view.editable:
-            self._dialogs.showerror('Error', NOTHING_TO_TRANSFER_TEXT)
+            self._dialogs.showerror('Error', transfer_refusal_text(self._app.session))
             return
         save_flow.import_profile(self._app.session, offload.offload_save(self._save_ports(), self._app.jobs))
 
     def export_profiles(self, command: ExportProfiles) -> None:
         """Tk's Export window, once the profiles are picked: the folder, then ``export_flow.save_and_zip``."""
         if not self._editor.view.editable:
-            self._dialogs.showerror('Error', NOTHING_TO_TRANSFER_TEXT)
+            self._dialogs.showerror('Error', transfer_refusal_text(self._app.session))
             return
         count = len(self._app.session.profiles)
         if any(not 0 <= row < count for row in command.profiles):
