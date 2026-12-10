@@ -12,7 +12,12 @@ repo root, as the user and the way the test names (``sudo`` or not):
 
 ``--log FILE`` appends the output to FILE as well, for a frozen ``.app`` that has no console.
 
-Exit code 0 when every row passes, 1 when a row fails, 2 when no duckyPad is found.
+The probe holds the one-core lock (``core.lock`` in the app-data folder, the lock ``push``,
+``flash`` and the new app's core take) for its whole run, so it never opens a pad during a
+Save, push or flash. While another session holds it, the probe refuses before the scan.
+
+Exit code 0 when every row passes, 1 when a row fails, 2 when no duckyPad is found,
+3 when another Configurator session holds the one-core lock.
 """
 
 import argparse
@@ -21,7 +26,7 @@ import os
 import re
 import sys
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
@@ -32,7 +37,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'src'))
 import hid
 
 from dpconfig.adapters import hid_common, hid_transport
-from dpconfig.domain.domain_errors import DeviceError
+from dpconfig.adapters.shared import app_save_path
+from dpconfig.domain.domain_errors import DeviceError, DuckypadError
+from dpconfig.entrypoints.common.flash_device import core_lock
+from dpconfig.service_layer.flash import HeldLock, one_core_lock
 
 
 __all__ = ['build_query', 'check_reply', 'probe_path']
@@ -42,6 +50,7 @@ PAD_NAMES = {hid_common.dp20_pid: '2020', hid_common.dpp_pid: 'Pro'}
 STATUS_NAMES = {1: 'error', 2: 'busy', 3: 'eof'}
 KNOWN_MODELS = {20, 24}  # dp_model byte of the reply: 2020, Pro (same set as tests/device/test_hardware_readonly)
 READ_TIMEOUT_MS = 3000
+EXIT_LOCKED = 3
 IS_MAC = sys.platform == 'darwin'
 _log_files: list[TextIO] = []  # the --log file while main() runs
 
@@ -139,23 +148,38 @@ def _case_name(mode: str) -> str:
     return f'{who}, {mode} open' if IS_MAC else f'{who}, default open'
 
 
-def main(argv: list[str] | None = None) -> int:
+class LockRefusedError(DuckypadError):
+    """Another Configurator session holds the one-core lock."""
+
+
+def main(argv: Sequence[str] | None = None, lock_of: Callable[[], HeldLock] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--tries', type=int, default=20)
     parser.add_argument('--mode', choices=['both', 'exclusive', 'non-exclusive'], default='both', help='macOS only')
     parser.add_argument('--log', type=Path, help='append the output to this file as well')
     args = parser.parse_args(argv)
+    lock = lock_of or core_lock(Path(app_save_path))
     if args.log is None:
-        return _run(args)
+        return _locked_run(args, lock)
     with args.log.open('a', encoding='utf-8', newline='\n') as log:
         _log_files.append(log)
         try:
-            return _run(args)
+            return _locked_run(args, lock)
         except Exception:  # a frozen .app has no console: put the traceback where the user looks
             log.write(traceback.format_exc())
             raise
         finally:
             _log_files.remove(log)
+
+
+def _locked_run(args: argparse.Namespace, lock_of: Callable[[], HeldLock]) -> int:
+    """``_run`` while this process holds the one-core lock; ``EXIT_LOCKED`` when another session holds it."""
+    try:
+        with one_core_lock(lock_of, LockRefusedError):
+            return _run(args)
+    except LockRefusedError as e:
+        out(f'refused: {e}')
+        return EXIT_LOCKED
 
 
 def _run(args: argparse.Namespace) -> int:

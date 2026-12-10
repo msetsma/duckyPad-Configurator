@@ -10,11 +10,16 @@ frame builder and busy-retry (``hid_transport``). No file, dump or SD command is
     uv run python tools/hw/dp_ctl.py reboot [--msc]          # --msc: come back as a USB drive
 
 ``--model pro|2020`` picks one when both are plugged in (default: the first found).
+
+Every command holds the one-core lock (``core.lock`` in the app-data folder, the lock ``push``,
+``flash`` and the new app's core take) from the scan to its last device call, so ``reboot --msc``
+never cuts into a running Save, push or flash. While another session holds it, the command
+refuses before it opens the pad.
 """
 
 import argparse
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 
@@ -23,6 +28,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'src'))
 import hid
 
 from dpconfig.adapters import hid_common, hid_open, hid_transport
+from dpconfig.adapters.shared import app_save_path
+from dpconfig.domain.domain_errors import DuckypadError
+from dpconfig.entrypoints.common.flash_device import core_lock
+from dpconfig.service_layer.flash import HeldLock, one_core_lock
 
 
 GOTO_NUMBER, PREV, NEXT, SET_LED = 1, 2, 3, 4
@@ -65,7 +74,7 @@ def out(text: str) -> None:
     sys.stdout.write(text + '\n')
 
 
-def parse() -> argparse.Namespace:
+def parse(argv: Sequence[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser()
     ap.add_argument('--model', choices=MODEL_BYTE)
     sub = ap.add_subparsers(dest='cmd', required=True)
@@ -77,11 +86,23 @@ def parse() -> argparse.Namespace:
     for name in ('index', 'r', 'g', 'b'):
         led.add_argument(name, type=int)
     sub.add_parser('reboot').add_argument('--msc', action='store_true')
-    return ap.parse_args()
+    return ap.parse_args(argv)
 
 
-def main() -> None:
-    args = parse()
+class LockRefusedError(DuckypadError):
+    """Another Configurator session holds the one-core lock."""
+
+
+def main(argv: Sequence[str] | None = None, lock_of: Callable[[], HeldLock] | None = None) -> None:
+    args = parse(argv)
+    try:
+        with one_core_lock(lock_of or core_lock(Path(app_save_path)), LockRefusedError):
+            run(args)
+    except LockRefusedError as e:
+        raise SystemExit(f'dp_ctl: refused: {e}') from e
+
+
+def run(args: argparse.Namespace) -> None:
     dp = pick(args.model)
     if args.cmd == 'reboot':
         send(dp, hid_transport.HID_COMMAND_SW_RESET, [1] if args.msc else [], expect_reply=False)
