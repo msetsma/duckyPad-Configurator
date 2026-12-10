@@ -35,7 +35,7 @@ from typing import Any
 from dpconfig.adapters import check_update, ds_stdlib, session_lock
 from dpconfig.adapters.console_log import console
 from dpconfig.adapters.shared import app_save_path, backup_path, ensure_dir, ext_lib_path, hid_dump_path
-from dpconfig.entrypoints.common import backup_folder, device_wiring, flash_device, web_links
+from dpconfig.entrypoints.common import backup_folder, device_wiring, flash_device, log_setup, web_links
 from dpconfig.entrypoints.core_process import firmware, fw_label
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus
 from dpconfig.entrypoints.core_process.editor import CommandCancelledError, Editor, EditorView, InvalidCommandError
@@ -425,12 +425,14 @@ class Operations:
             self._open_url(url)
 
     def open_app_folder(self, command: OpenAppFolder) -> None:
-        """Tk's Backups button (an info box, then the folder), or the stdlib cache (Tk: after "Fetch Latest")."""
+        """Tk's Backups button (an info box, then the folder), the stdlib cache (Tk: after "Fetch Latest") or the log folder."""
         if command.folder == 'backups':
             self._dialogs.showinfo(BACKUPS_TITLE, BACKUPS_TEXT)
             self._adapters.open_folder(backup_path)
-        else:
+        elif command.folder == 'stdlib':
             self._adapters.open_folder(ext_lib_path)
+        else:
+            self._adapters.open_folder(str(log_setup.LOG_DIR))
 
     def flash_firmware(self, command: FlashFirmware) -> None:
         """F17's button (``firmware.flash_firmware``), after the flush: its unsaved question must see every edit.

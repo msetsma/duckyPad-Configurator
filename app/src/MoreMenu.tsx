@@ -63,6 +63,7 @@ export function MoreMenu({ state, disabled, blocked, send, chooseFolder, latest 
           <MenuItem disabled={!canTransfer} onSelect={() => void importProfile()}>Import profile...</MenuItem>
           <MenuItem disabled={!canTransfer || state.profile_names.length === 0} onSelect={() => setExporting(true)}>Export profiles...</MenuItem>
           <MenuItem onSelect={() => void send({ name: 'open_app_folder', folder: 'backups' })}>Backups</MenuItem>
+          <MenuItem onSelect={() => void send({ name: 'open_app_folder', folder: 'logs' })}>Logs</MenuItem>
           <MenuSeparator className="menu-separator" />
           <MenuItem disabled={fetching} onSelect={() => { fetchResult.expect(); void send({ name: 'fetch_stdlib' }); }}>
             {fetching ? 'Fetching standard library...' : 'Fetch latest standard library'}

@@ -49,6 +49,13 @@ describe('links and folders', () => {
     await answer(user, /All your backups are here!/, 'OK');
     await vi.waitFor(() => expect(core.opened).toEqual(['folder:backups']));
   });
+
+  it('opens the log folder through the core without a question, also before a load', async () => {
+    const { core, user, more } = await start();
+    await pick(user, more, 'Logs');
+    await vi.waitFor(() => expect(core.opened).toEqual(['folder:logs']));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
 });
 
 describe('the standard library fetch', () => {

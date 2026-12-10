@@ -105,14 +105,42 @@ def test_gives_up_after_the_timeout_and_clears_the_status() -> None:
 
 @dataclass(frozen=True)
 class SlowLookupMsc(FakeMsc):
-    """The lookup's pump blocks for 10 s (a dialog, a title-bar drag) while the drive shows up."""
+    """Each lookup takes 10 s, as one did on Windows while the drive mounted (B184), and logs the clock at each status line."""
+
+    status_at: list[tuple[str, float]] = field(default_factory=list)
 
     def get_drive(self, label: str) -> str | None:
         found = super().get_drive(label)
         self.now[0] += 10
         return found
 
+    def status(self, text: str) -> None:
+        super().status(text)
+        self.status_at.append((text, self.now[0]))
+
+
+LOOKUP_S = 10
+# The first lookup and the reboot come before the wait starts its clock.
+WAIT_START = 100.0 + LOOKUP_S
+
+
+def test_slow_lookups_end_the_wait_two_lookups_and_a_poll_past_the_timeout_at_most() -> None:
+    """A lookup cannot be stopped: one may run over the timeout, and the last one starts after it."""
+    fake = SlowLookupMsc(appears_at=None)
+    assert msc_drive_path(INFO, fake.wait(timeout_s=10.5)) is None
+    assert fake.now[0] - WAIT_START <= 10.5 + 2 * LOOKUP_S + MSC_POLL_S
+
+
+def test_the_count_follows_the_elapsed_time() -> None:
+    """B184: each count is the time left when it is written, not when the lookup before it started, and never below 0."""
+    fake = SlowLookupMsc(appears_at=None)
+    msc_drive_path(INFO, fake.wait(timeout_s=25))
+    counts = [(text, at) for text, at in fake.status_at if text]
+    assert counts
+    for text, at in counts:
+        assert text == f'duckyPad detected! Waiting for storage... {max(0, int(25 - (at - WAIT_START)))}'
+
 
 def test_time_lost_inside_a_lookup_gets_one_more_lookup() -> None:
-    """Step 8.4: the offloaded lookup pumps Tk, so the clock can pass the timeout there."""
+    """Step 8.4: the clock can pass the timeout inside a lookup (the Tk pump, a slow mount) while the drive shows up."""
     assert msc_drive_path(INFO, SlowLookupMsc(appears_at=115.0).wait(timeout_s=2)) == 'E:\\'

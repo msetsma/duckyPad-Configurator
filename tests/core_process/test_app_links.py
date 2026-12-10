@@ -14,7 +14,7 @@ from core_process.core_support import Peer
 from core_process.test_flush_close_transfer import Rig, _build
 from core_process.test_operations import SCENARIOS, Side, _side
 from dpconfig.adapters.shared import backup_path, ext_lib_path
-from dpconfig.entrypoints.common import web_links
+from dpconfig.entrypoints.common import log_setup, web_links
 from dpconfig.entrypoints.core_process import operations
 from dpconfig.entrypoints.core_process.operations import BACKUPS_TEXT, BACKUPS_TITLE, LINKS, Adapters
 from dpconfig.service_layer.app_config import AppConfig
@@ -61,6 +61,18 @@ def test_the_stdlib_folder_opens_without_a_question(rig: Rig) -> None:
     rig.ok({'name': 'open_app_folder', 'folder': 'stdlib'})
     assert rig.asked == []
     assert rig.side.opened_folders == [ext_lib_path]
+
+
+def test_the_log_folder_opens_without_a_question(rig: Rig) -> None:
+    rig.ok({'name': 'open_app_folder', 'folder': 'logs'})
+    assert rig.asked == []
+    assert rig.side.opened_folders == [str(log_setup.LOG_DIR)]
+
+
+def test_an_unknown_app_folder_is_a_bad_message(rig: Rig) -> None:
+    reply = rig.run({'name': 'open_app_folder', 'folder': 'dumps'})
+    assert reply['error']['code'] == 'bad_message'
+    assert rig.side.opened_folders == []
 
 
 @dataclass(frozen=True)

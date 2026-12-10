@@ -170,13 +170,14 @@ export interface OpenLink {
 }
 
 /**
- * Show an app-data folder in the OS file browser: ``backups`` (Tk's Backups button) or the ``stdlib`` cache.
+ * Show an app-data folder in the OS file browser: ``backups`` (Tk's Backups button), the ``stdlib`` cache or ``logs``.
  *
- * ``backups`` first shows Tk's ``showinfo`` ("All your backups are here!"). It needs nothing loaded.
+ * ``backups`` first shows Tk's ``showinfo`` ("All your backups are here!"). ``logs`` is ``log_setup.LOG_DIR``,
+ * where the core writes its log (F16; Tk has no such button). It needs nothing loaded.
  */
 export interface OpenAppFolder {
   readonly name: 'open_app_folder';
-  readonly folder: 'backups' | 'stdlib';
+  readonly folder: 'backups' | 'stdlib' | 'logs';
 }
 
 /**

@@ -60,9 +60,9 @@ The name box hands each change to the page's one text sender, [[app/src/editor/t
 
 ## More menu
 
-The top bar's More menu holds Import, Export, Backups, the stdlib fetch and docs, the resource links and the app update notice.
+The top bar's More menu holds Import, Export, Backups, Logs, the stdlib fetch and docs, the resource links and the app update notice.
 
-[[app/src/MoreMenu.tsx#MoreMenu]] sends `open_link` and `open_app_folder`; [[src/dpconfig/entrypoints/core_process/operations.py#Operations#open_link]] and [[src/dpconfig/entrypoints/core_process/operations.py#Operations#open_app_folder]] open the page or folder from the core, so the Linux root notice stays one core rule and the shell needs no opener. Export picks its profiles and folder in the page; a cancelled folder keeps the picker open. After an Import the page selects the new last profile. The "See fetched file?" question follows only a fetch this page started.
+[[app/src/MoreMenu.tsx#MoreMenu]] sends `open_link` and `open_app_folder`; [[src/dpconfig/entrypoints/core_process/operations.py#Operations#open_link]] and [[src/dpconfig/entrypoints/core_process/operations.py#Operations#open_app_folder]] open the page or folder from the core, so the Linux root notice stays one core rule and the shell needs no opener. Logs opens the core's log folder, [[src/dpconfig/entrypoints/common/log_setup.py#LOG_DIR]]. Export picks its profiles and folder in the page; a cancelled folder keeps the picker open. After an Import the page selects the new last profile. The "See fetched file?" question follows only a fetch this page started.
 
 ## Script and header editors
 
