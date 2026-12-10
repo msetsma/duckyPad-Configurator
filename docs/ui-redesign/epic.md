@@ -29,7 +29,7 @@ Rules for every package:
 
 ## 2. Features the new layout makes room for
 
-New feature IDs (next free after this epic: F21). Each starts with research and an owner decision, as the roadmap's rules say.
+New feature IDs (the next free ID is in [roadmap.md](../roadmap.md)). Each starts with research and an owner decision, as the roadmap's rules say.
 
 | ID | Feature | Why | Depends on |
 |---|---|---|---|
