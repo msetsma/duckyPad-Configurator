@@ -123,7 +123,7 @@ def real_adapters(
 ) -> FlashAdapters:
     """``flash``'s adapters over the app's HID, drive, network calls and ``lock``; ``status`` shows the drive wait."""
     writer = PadWriter(
-        msc_wait=device_wiring.msc_wait(config, status, lambda: None),
+        msc_wait=device_wiring.msc_wait(config, status),
         eject_drive=hid_op.eject_drive,
         sw_reset=hid_op.duckypad_hid_sw_reset,
         scan=hid_op.scan_duckypads,

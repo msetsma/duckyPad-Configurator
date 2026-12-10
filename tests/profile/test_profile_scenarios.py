@@ -234,17 +234,15 @@ def test_import_matches_golden(name: str, tmp_path: Path) -> None:
 
 def _check_status_events(events: list[str], errors: list[str]) -> None:
     """Status text of one GUI save: Compiling..., then Save FAILED!, or Saving..., Writing ..., [Save FAILED!]."""
-    assert events[:2] == ['Compiling...', '<update>']
-    if errors and events[2:] == ['Save FAILED!']:
+    assert events[:1] == ['Compiling...']
+    if errors and events[1:] == ['Save FAILED!']:
         return
-    assert events[2:4] == ['Saving...', '<update>']
-    writes = events[4:]
+    assert events[1:2] == ['Saving...']
+    writes = events[2:]
     if errors:
         assert writes[-1] == 'Save FAILED!'
         writes = writes[:-1]
-    statuses = writes[0::2]
-    assert all(s.startswith('Writing ') and s.endswith('...') for s in statuses)
-    assert writes[1::2] == ['<update>'] * len(statuses)
+    assert all(s.startswith('Writing ') and s.endswith('...') for s in writes)
 
 
 def _gui_saver(work: Path) -> SaveFn:

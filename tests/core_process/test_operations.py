@@ -71,9 +71,8 @@ from dpconfig.service_layer import (
 from dpconfig.service_layer.app_config import DEFAULT_BACKUP_KEEP, AppConfig
 from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.session import Session
-from dpconfig.service_layer.ui_ports import GRID_ERRORS, ChoiceUnansweredError, ConnectPorts, FwGatePorts, SavePorts
+from dpconfig.service_layer.ui_ports import ChoiceUnansweredError, ConnectPorts, FwGatePorts, SavePorts
 from dpconfig.service_layer.ui_text import dp_info_str
-from dpconfig.service_layer.update_label import LabelColors
 
 
 KEY = b'STRING hi\n'
@@ -247,15 +246,15 @@ class Side:
         deps = make_save_run(
             self.root, RecordingGui(), session, apply_sync=_copy_ops, now=lambda: start + timedelta(seconds=next(ticks))
         ).ports.deps
-        return replace(deps, progress=ui.progress, pump=ui.pump, show_profile=self._show_profile)
+        return replace(deps, progress=ui.progress, show_profile=self._show_profile)
 
     def _show_profile(self, info: object, name: str) -> None:
         del info
         self.shown_profiles.append(name)
 
     def adapters(self, session: Session) -> Adapters:
-        def msc_wait(status: object, pump: object) -> Any:
-            del status, pump
+        def msc_wait(status: object) -> Any:
+            del status
             raise AssertionError('the drive is a fake of ConnectDeps and SaveDeps here')
 
         def flash(status: object) -> Any:
@@ -374,9 +373,6 @@ class ScriptedUi:  # gate: mutable: a recorder; answers run out into the kind's 
     def get(self) -> str:
         return self.shown[-1] if self.shown else ''
 
-    def update(self) -> None:
-        return
-
 
 def _run_direct(side: Side, answers: Sequence[object], last_step: int | None = None) -> Outcome:
     """The steps up to ``last_step`` straight through the flows; ``answers`` first, then every answer No."""
@@ -393,7 +389,6 @@ def _run_direct(side: Side, answers: Sequence[object], last_step: int | None = N
         open_url=side.opened_urls.append,
         app_update_click=lambda: side.opened_urls.append('app update'),
         fw_status=adapters.fw_status,
-        label_colors=LabelColors(fg='', bg=''),
     )
     connect_ui = device_wiring.ConnectUi(
         pick=lambda infos: ui.pick_device([dp_info_str(info) for info in infos]),
@@ -403,11 +398,11 @@ def _run_direct(side: Side, answers: Sequence[object], last_step: int | None = N
         open_mac_linux_instruction=lambda: None,
         has_unsaved_changes=session.has_unsaved_changes,
     )
-    save_ui = device_wiring.SaveUi(msc_drive=lambda info: None, progress=lambda text: None, pump=lambda: None)
+    save_ui = device_wiring.SaveUi(msc_drive=lambda info: None, progress=lambda text: None)
     connect_deps = adapters.connect_deps(connect_ui)
     # The core shows the macOS Input Monitoring or the Linux udev rule hint where the flow alone asks its own question (F6).
     connect_deps = replace(connect_deps, open_failed_hint=connect_prompts.open_failed_hint(connect_deps.platform))
-    connect_ports = ConnectPorts(ui, ui, grid, connect_deps, GRID_ERRORS)
+    connect_ports = ConnectPorts(ui, ui, grid, connect_deps)
     save_ports = SavePorts(ui, ui, grid, adapters.save_deps(save_ui, DEFAULT_BACKUP_KEEP))
     steps = side.scenario.steps
     for index, step in enumerate(steps[: None if last_step is None else last_step + 1]):
@@ -780,9 +775,9 @@ def test_a_malformed_answer_is_an_error_message_and_counts_as_no(
 
 def test_the_real_adapters_build_save_deps_through_device_wiring() -> None:
     """``Adapters.real`` builds Save's deps with ``device_wiring.save_deps``: the F13 profile switch included."""
-    ui = device_wiring.SaveUi(msc_drive=lambda info: None, progress=lambda text: None, pump=lambda: None)
+    ui = device_wiring.SaveUi(msc_drive=lambda info: None, progress=lambda text: None)
     deps = Adapters.real(AppConfig.from_env({})).save_deps(ui, 7)
     assert deps.show_profile is hid_op.show_profile
     assert isinstance(deps.prune_backups, partial)
     assert (deps.prune_backups.func, deps.prune_backups.keywords) == (backup_retention.prune_backups, {'keep': 7})
-    assert (deps.msc_drive, deps.progress, deps.pump) == (ui.msc_drive, ui.progress, ui.pump)
+    assert (deps.msc_drive, deps.progress) == (ui.msc_drive, ui.progress)

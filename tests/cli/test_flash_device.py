@@ -10,8 +10,8 @@ from dpconfig.adapters import session_lock
 from dpconfig.entrypoints.common import flash_device
 from dpconfig.entrypoints.common.flash_device import PadWriter
 from dpconfig.service_layer import drive_wait
-from dpconfig.service_layer.flash import PadBack, PadSilent, PadStayed
 from dpconfig.service_layer.app_config import AppConfig
+from dpconfig.service_layer.flash import PadBack, PadSilent, PadStayed
 from dpconfig.service_layer.ui_ports import DeviceInfo
 
 
@@ -47,7 +47,6 @@ def _writer(
         get_drive=get_drive,
         sw_reset=sw_reset,
         status=lambda text: None,
-        pump=lambda: None,
         sleep=clock.sleep,
         clock=clock.time,
     )

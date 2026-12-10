@@ -6,7 +6,7 @@ order of reads and draws across the frames. The few reads return what the run
 was made with: the profile selection, Rotate, the On Release tab and the slot
 areas (``grid.slot_boxes`` measures lazily and logs ``grid.measure(<slot>)``).
 ``make_key_grid_run`` wires them into ``ui_ports.KeyGridPorts`` with
-``check_syntax`` and ``pump`` logging too and ``'DEFAULT'`` as the default colour.
+``check_syntax`` logging too and ``'DEFAULT'`` as the default colour.
 """
 
 from collections.abc import Iterator, Sequence
@@ -219,9 +219,6 @@ def make_key_grid_run(
     def check_syntax() -> None:
         log.append('check_syntax()')
 
-    def pump() -> None:
-        log.append('pump()')
-
     ports = KeyGridPorts(
         grid=FakeGridView(log, tuple(boxes), landscape),
         profiles=FakeProfilePanel(log, tuple(selected)),
@@ -229,7 +226,6 @@ def make_key_grid_run(
         scripts=FakeScriptPanel(log, release_tab),
         session=FakeSession(log),
         check_syntax=check_syntax,
-        pump=pump,
         scale=scale,
         default_color=DEFAULT,
     )

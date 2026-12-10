@@ -51,23 +51,13 @@ from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.flash import HeldLock, one_core_lock
 from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.session import Session
-from dpconfig.service_layer.ui_ports import (
-    GRID_ERRORS,
-    ConnectDeps,
-    ConnectPorts,
-    DeviceInfo,
-    FwGatePorts,
-    SaveDeps,
-    SavePorts,
-)
-from dpconfig.service_layer.update_label import LabelColors
+from dpconfig.service_layer.ui_ports import ConnectDeps, ConnectPorts, DeviceInfo, FwGatePorts, SaveDeps, SavePorts
 
 
 __all__ = ['DONE_STATUS', 'MODELS', 'PushAdapters', 'PushError', 'PushOutcome', 'PushRequest', 'cached_stdlib', 'push']
 
 MODELS = {'pro': DP_MODEL_DUCKYPAD_PRO, '2020': DP_MODEL_OG_DUCKYPAD}
 DONE_STATUS = 'Done!'  # the status ``save_flow`` shows when a Save ended well
-_NO_COLORS = LabelColors(fg='', bg='')
 _MAX_LISTED = 12
 _KEY_FILE = re.compile(r'(?P<dir>.+/)key(?P<number>\d+)(?:-release)?\.(?:txt|dsb)')
 _KEY_SIBLINGS = ('key{n}.txt', 'key{n}.dsb', 'key{n}-release.txt', 'key{n}-release.dsb')
@@ -112,14 +102,14 @@ class PushOutcome:
 class PushAdapters:
     """What ``push`` calls besides its headless ports (``operations.Adapters`` of the core, cut down).
 
-    ``connect_deps`` and ``save_deps`` build the ``ui_ports`` records; ``msc_wait(status, pump)`` builds the
+    ``connect_deps`` and ``save_deps`` build the ``ui_ports`` records; ``msc_wait(status)`` builds the
     wait for the Pro's drive; ``fw_status`` is the firmware update check; ``load_stdlib`` puts the stdlib
     into the session's settings before the compile; ``lock`` opens the one-core lock for one push (B185).
     """
 
     connect_deps: Callable[[device_wiring.ConnectUi], ConnectDeps]
     save_deps: Callable[[device_wiring.SaveUi], SaveDeps]
-    msc_wait: Callable[[Callable[[str], object], Callable[[], object]], drive_wait.MscWait]
+    msc_wait: Callable[[Callable[[str], object]], drive_wait.MscWait]
     fw_status: Callable[[DeviceInfo], int]
     load_stdlib: Callable[[Session], object]
     lock: Callable[[], HeldLock]
@@ -211,11 +201,10 @@ def _connect_ports(session: Session, ui: _Ui, adapters: PushAdapters, request: P
         open_url=lambda url: console.info('see %s', url),
         app_update_click=lambda: console.info('see the app releases page for a newer app'),
         fw_status=adapters.fw_status,
-        label_colors=_NO_COLORS,
     )
 
     def msc_drive(info: DeviceInfo) -> str | None:
-        return drive_wait.msc_drive_path(info, adapters.msc_wait(ui.status.set, lambda: None))
+        return drive_wait.msc_drive_path(info, adapters.msc_wait(ui.status.set))
 
     connect_ui = device_wiring.ConnectUi(
         pick=partial(_pick, ui),
@@ -228,11 +217,11 @@ def _connect_ports(session: Session, ui: _Ui, adapters: PushAdapters, request: P
     deps = adapters.connect_deps(connect_ui)
     scan = deps.scan
     deps = replace(deps, scan=lambda: _matching(scan(), request))
-    return ConnectPorts(dialogs=ui.dialogs, status=ui.status, grid=ui.grid, deps=deps, grid_errors=GRID_ERRORS)
+    return ConnectPorts(dialogs=ui.dialogs, status=ui.status, grid=ui.grid, deps=deps)
 
 
 def _save_ports(ui: _Ui, adapters: PushAdapters, connect: ConnectPorts) -> SavePorts:
-    save_ui = device_wiring.SaveUi(msc_drive=connect.deps.msc_drive, progress=ui.status.progress, pump=lambda: None)
+    save_ui = device_wiring.SaveUi(msc_drive=connect.deps.msc_drive, progress=ui.status.progress)
     return SavePorts(dialogs=ui.dialogs, status=ui.status, grid=ui.grid, deps=adapters.save_deps(save_ui))
 
 

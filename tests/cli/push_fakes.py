@@ -125,7 +125,6 @@ class FakePad:
             apply_sync=self._apply_sync,
             refresh_hid_mirror=lambda dump, backup, protected: self._record('mirror'),
             progress=ui.progress,
-            pump=ui.pump,
             now=datetime.now,
             write_tree=profile_store.write_profile_tree,
             backup_dir_name=profile_store.make_backup_dir_name,
@@ -137,14 +136,13 @@ class FakePad:
             show_profile=lambda info, name: self._record(f'show_profile:{name}'),
         )
 
-    def msc_wait(self, status: Callable[[str], object], pump: Callable[[], object]) -> drive_wait.MscWait:
+    def msc_wait(self, status: Callable[[str], object]) -> drive_wait.MscWait:
         return drive_wait.MscWait(
             mountpoint=None,
             timeout_s=1,
             get_drive=self._get_drive,
             sw_reset=self._sw_reset,
             status=status,
-            pump=pump,
             sleep=lambda seconds: None,
             clock=time.time,
         )

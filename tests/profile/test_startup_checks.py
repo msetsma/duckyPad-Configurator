@@ -26,18 +26,17 @@ class CheckFailedError(RuntimeError):
     """What the update check raises in the test."""
 
 
-def _pump() -> None:
+def _no_wait() -> None:
     return
 
 
 @dataclass(frozen=True)
 class _RecordedStatus:
-    """A status line showing ``first``; ``texts`` is every text it got, ``painted`` the one shown at each update."""
+    """A status line showing ``first``; ``texts`` is every text it got; ``on_wait`` runs when it shows the wait text."""
 
     first: str
-    on_update: Callable[[], object] = _pump
+    on_wait: Callable[[], object] = _no_wait
     later: list[str] = field(default_factory=list)
-    painted: list[str] = field(default_factory=list)
 
     @property
     def texts(self) -> list[str]:
@@ -45,13 +44,11 @@ class _RecordedStatus:
 
     def set(self, text: str, /) -> None:
         self.later.append(text)
+        if text == startup_checks.STDLIB_WAIT_STATUS:
+            self.on_wait()
 
     def get(self) -> str:
         return self.texts[-1]
-
-    def update(self) -> None:
-        self.painted.append(self.get())
-        self.on_update()
 
 
 def _cache(lib_dir: Path, text: str, stamp: int) -> None:
@@ -81,10 +78,9 @@ def test_cached_stdlib_is_loaded_before_the_fetch_ends(tmp_path: Path, monkeypat
     assert state.session.settings.stdlib_line_list == CACHED.splitlines()
     assert state.editor.last_listing == LISTING
 
-    status = _RecordedStatus('/old', on_update=release.set)
+    status = _RecordedStatus('/old', on_wait=release.set)
     startup_checks.finish_stdlib_fetch(state, status)
     assert status.texts == ['/old', startup_checks.STDLIB_WAIT_STATUS, '/old']
-    assert set(status.painted) == {startup_checks.STDLIB_WAIT_STATUS}
     assert state.session.settings.stdlib_line_list == FETCHED.splitlines()
     assert (state.editor.last_edit, state.editor.last_listing) == (5.0, ())
     assert seen == [(str(tmp_path), ds_stdlib.STARTUP_FETCH_TIMEOUT_S)]
@@ -169,7 +165,7 @@ def test_fetch_latest_returns_at_once_and_save_waits_for_it(
     state.background.apply_finished()
     assert shown == []
 
-    status = _RecordedStatus('/old', on_update=release.set)
+    status = _RecordedStatus('/old', on_wait=release.set)
     startup_checks.finish_stdlib_fetch(state, status)
     expected = R.OTHER_ERROR if is_failing else R.SUCCESS
     assert shown == [(expected, FETCHED.splitlines(), threading.current_thread())]
@@ -192,7 +188,7 @@ def test_save_waits_for_the_startup_fetch_and_fetch_latest(tmp_path: Path, monke
     monkeypatch.setattr(ds_stdlib, 'fetch_update', fetch)
     startup_checks.load_stdlib(state, str(tmp_path))
     startup_checks.fetch_latest_stdlib(state, str(tmp_path), lambda result: None)
-    startup_checks.finish_stdlib_fetch(state, _RecordedStatus('/old', on_update=release.set))
+    startup_checks.finish_stdlib_fetch(state, _RecordedStatus('/old', on_wait=release.set))
     assert sorted(ended) == [False, True]
 
 
@@ -213,7 +209,7 @@ def test_app_update_status_reaches_show_on_this_thread(monkeypatch: pytest.Monke
     startup_checks.start_app_update_check(
         state, '1.2.3', lambda status: shown.append((status, threading.current_thread()))
     )
-    state.background.finish(startup_checks.APP_UPDATE_CHECK, state.jobs, _pump)
+    state.background.finish(startup_checks.APP_UPDATE_CHECK, state.jobs)
     expected = UpdateStatus.UNKNOWN if is_failing else UpdateStatus.UPDATE_AVAILABLE
     assert shown == [(expected, threading.current_thread())]
     assert versions == ['1.2.3']

@@ -43,22 +43,19 @@ NOT_CONNECTED = save_errors.save_failed_text(NotConnectedError(NOT_CONNECTED_TEX
 
 @dataclass(frozen=True)
 class HookGui(RecordingGui):
-    """Records the status line's ``set`` and ``update`` in one list."""
+    """Records the status line's ``set`` in one list."""
 
     events: list[str] = field(default_factory=list)
 
     def set(self, text: str, /) -> None:
         self.events.append(f'set:{text}')
 
-    def update(self) -> None:
-        self.events.append('update')
 
-
-def test_save_hooks_show_the_status_then_update() -> None:
+def test_save_hooks_show_the_status() -> None:
     gui = HookGui()
     hooks = save_flow.make_save_hooks(gui)
     hooks.status('Writing x...')
-    assert gui.events == ['set:Writing x...', 'update']
+    assert gui.events == ['set:Writing x...']
 
 
 def test_b99_the_tree_write_does_not_pause(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -89,7 +86,7 @@ def test_save_everything_reports_a_failed_write(tmp_path: Path) -> None:
     run = make_save_run(tmp_path, gui, make_session(), write_tree=failing_write)
     assert save_flow.save_everything(run.state, run.ports, str(tmp_path / 'out'), DuckyPadDevice()) is False
     assert gui.errors == ['disk full']
-    assert gui.events == ['Compiling...', '<update>', 'Saving...', '<update>', 'Save FAILED!']
+    assert gui.events == ['Compiling...', 'Saving...', 'Save FAILED!']
 
 
 def _zip(path: Path, members: dict[str, str]) -> Path:

@@ -55,7 +55,7 @@ def test_other_error_on_first_profile_propagates(tmp_path: Path) -> None:
 
 
 def test_other_error_on_first_profile_during_connect_restores_the_whole_previous_target(tmp_path: Path) -> None:
-    """Step 7.6 decision (B6): an error outside ``grid_errors`` propagates after the load.
+    """Step 7.6 decision (B6): an error outside ``ui_ports.GRID_ERRORS`` propagates after the load.
 
     Connect then puts back the previous device record, status text, root path,
     profiles, user header and load report, and resets the grid, so the new tree

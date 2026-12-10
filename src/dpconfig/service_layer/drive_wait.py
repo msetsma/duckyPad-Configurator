@@ -1,6 +1,6 @@
 """The wait for the duckyPad Pro's USB drive (step 7.8; its own module since step 8.4).
 
-The order is as before: status text, ``pump``, sleep. Every outside call is
+The order is as before: status text, then sleep. Every outside call is
 injected through ``MscWait``, which the core process and the CLI ``push``
 build per call and ``offload`` wraps so the blocking ones run on the
 worker. While a lookup runs, its ``tick`` writes the count each time it changed (B184).
@@ -20,6 +20,10 @@ MSC_POLL_S = 0.5
 _COUNT_TEXT = 'duckyPad detected! Waiting for storage... {}'
 
 
+def _no_tick() -> None:
+    """The first lookup's tick: there is no count to show yet."""
+
+
 def run_lookup_here(lookup: Callable[[], str | None], tick: Callable[[], object]) -> str | None:
     """The plain ``MscWait.run_lookup``: ``lookup()`` on the caller's thread, so ``tick`` never runs."""
     del tick
@@ -31,7 +35,7 @@ class MscWait:
     """What the wait for the duckyPad's USB drive calls; ``device_wiring.msc_wait`` builds it per call.
 
     ``mountpoint``: the drive label to look for instead of the device's own (``DUCKYPAD_MS_MOUNTPOINT``);
-    ``status``: shows a line in the status bar; ``pump``: lets the UI redraw;
+    ``status``: shows a line in the status bar;
     ``run_lookup(lookup, tick)``: runs one drive lookup and calls ``tick`` on this thread while it waits
     (``offload`` runs the lookup on the worker; the default runs it here, without a tick).
     """
@@ -41,7 +45,6 @@ class MscWait:
     get_drive: Callable[[str], str | None]
     sw_reset: Callable[..., object]
     status: Callable[[str], object]
-    pump: Callable[[], object]
     sleep: Callable[[float], object]
     clock: Callable[[], float]
     run_lookup: Callable[[Callable[[], str | None], Callable[[], object]], str | None] = run_lookup_here
@@ -62,7 +65,7 @@ def msc_drive_path(dp_info_dict: DeviceInfo, wait: MscWait) -> str | None:
     """
     disk_label = msc_disk_label(dp_info_dict, wait.mountpoint)
     console.info('disk label should be %s', disk_label)
-    duckypad_drive_path = wait.run_lookup(partial(wait.get_drive, disk_label), wait.pump)
+    duckypad_drive_path = wait.run_lookup(partial(wait.get_drive, disk_label), _no_tick)
     if duckypad_drive_path is not None:
         return duckypad_drive_path
     wait.sw_reset(dp_info_dict, reboot_into_usb_msc_mode=1)
@@ -90,24 +93,22 @@ class _Countdown:
         self._wait.status(_COUNT_TEXT.format(self._shown))
 
     def tick(self) -> None:
-        """The pump while a lookup runs: the count when it changed, then ``wait.pump``."""
+        """Called while a lookup runs: the count when it changed."""
         if self.time_left() != self._shown:
             self.show()
-        self._wait.pump()
 
 
 def _wait_for_drive(disk_label: str, wait: MscWait) -> str | None:
     countdown = _Countdown(wait)
     lookup = partial(wait.get_drive, disk_label)
     while True:
-        # Read before the lookup, which pumps the UI and can take seconds while Windows mounts the drive:
+        # Read before the lookup, which ticks the count and can take seconds while Windows mounts the drive:
         # time lost in it always gets one more lookup, which finds a drive that showed up meanwhile.
         started_past_timeout = countdown.elapsed() > wait.timeout_s
         duckypad_drive_path = wait.run_lookup(lookup, countdown.tick)  # B184
         if duckypad_drive_path is not None or started_past_timeout:
             break
         countdown.show()
-        wait.pump()
         wait.sleep(MSC_POLL_S)
     wait.status('')
     return duckypad_drive_path

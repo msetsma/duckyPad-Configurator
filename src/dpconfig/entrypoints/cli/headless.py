@@ -13,7 +13,6 @@ Every message a flow shows goes to the console with its title. The questions:
 - The pickers answer '' (cancelled).
 """
 
-from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from dpconfig.adapters.console_log import console
@@ -93,9 +92,6 @@ class ConsoleStatus:
     def get(self) -> str:
         return self.history[-1] if self.history else ''
 
-    def update(self) -> None:
-        """Nothing: no window to repaint."""
-
     def progress(self, text: str) -> None:
         """A ``ProgressCallback`` (the SD dump, the sync, the drive wait)."""
         console.info('  %s', text)
@@ -129,6 +125,5 @@ class HeadlessGrid:
 class ConsoleLabel:
     """``ui_ports.UpdateLabelView`` for the firmware label: the text goes to the console; no click."""
 
-    def show(self, style: UpdateLabel, on_click: Callable[[], object] | None) -> None:
-        del on_click
+    def show(self, style: UpdateLabel) -> None:
         console.info('firmware: %s', style.text)

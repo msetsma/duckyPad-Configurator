@@ -20,8 +20,7 @@ before a load, the refresh, the first profile's selection and the edit controls
 (``editor.Editor``); the ``State`` the core sends after the command is the
 redraw. The firmware update label (``FwLabel``) goes to ``EditorView.fw_label``
 with the duckyPad it was made for (``fw_label``); a Connect that loads nothing
-keeps the label before it. What the core has no window for: the repaint
-(``pump``: nothing).
+keeps the label before it.
 """
 
 import sys
@@ -73,17 +72,9 @@ from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.flash import FlashAdapters, HeldByCaller
 from dpconfig.service_layer.session import Session
-from dpconfig.service_layer.ui_ports import (
-    GRID_ERRORS,
-    ConnectDeps,
-    ConnectPorts,
-    DeviceInfo,
-    FwGatePorts,
-    SaveDeps,
-    SavePorts,
-)
+from dpconfig.service_layer.ui_ports import ConnectDeps, ConnectPorts, DeviceInfo, FwGatePorts, SaveDeps, SavePorts
 from dpconfig.service_layer.ui_text import dp_info_str
-from dpconfig.service_layer.update_label import LabelColors, UpdateLabel
+from dpconfig.service_layer.update_label import UpdateLabel
 
 
 __all__ = [
@@ -148,13 +139,6 @@ logger = console  # the name ruff knows for a logger: a logged catch-all is not 
 # The one-core lock (phase 6.1): each core holds it for its whole life (``core.serve_stdio``).
 CORE_LOCK_PATH = Path(app_save_path) / session_lock.LOCK_NAME
 
-# The core sends no colours for the firmware label yet; the UI styles it.
-_NO_COLORS = LabelColors(fg='', bg='')
-
-
-def _nothing() -> None:
-    """``pump``: the core has no window to repaint while a job runs."""
-
 
 def _no_label(style: UpdateLabel) -> None:
     """``FwLabel``'s default: the label goes nowhere but the log."""
@@ -166,7 +150,7 @@ class Adapters:
     """What the operations call besides the UI.
 
     ``connect_deps`` and ``save_deps`` build the ``ui_ports`` records from the
-    core's own calls (``save_deps(ui, keep)``: Save keeps ``keep`` model backups, F10); ``msc_wait(status, pump)`` builds the wait for the Pro's
+    core's own calls (``save_deps(ui, keep)``: Save keeps ``keep`` model backups, F10); ``msc_wait(status)`` builds the wait for the Pro's
     drive; ``fw_status`` is the firmware update check; ``open_url(url, notice)``
     opens a page, ``notice`` tells the user when it cannot (Linux as root);
     ``load_stdlib`` puts the cached stdlib into the settings and starts its fetch;
@@ -177,7 +161,7 @@ class Adapters:
 
     connect_deps: Callable[[device_wiring.ConnectUi], ConnectDeps]
     save_deps: Callable[[device_wiring.SaveUi, int], SaveDeps]
-    msc_wait: Callable[[Callable[[str], object], Callable[[], object]], drive_wait.MscWait]
+    msc_wait: Callable[[Callable[[str], object]], drive_wait.MscWait]
     fw_status: Callable[[DeviceInfo], int]
     open_url: Callable[[str, Callable[[], object]], object]
     load_stdlib: Callable[[AppState], object]
@@ -238,9 +222,9 @@ def start_app_update_check(app: AppState, view: EditorView, version: str) -> Non
     def show(style: update_label.UpdateLabel) -> None:
         view.app_update = AppUpdate(text=style.text, update_available=style.clickable)
 
-    show(update_label.app_checking_label(version, _NO_COLORS))
+    show(update_label.app_checking_label(version))
     startup_checks.start_app_update_check(
-        app, version, lambda status: show(update_label.app_update_label(status, version, _NO_COLORS))
+        app, version, lambda status: show(update_label.app_update_label(status, version))
     )
 
 
@@ -291,14 +275,13 @@ class CoreGrid:
 class FwLabel:
     """``ui_ports.UpdateLabelView`` for the firmware label: logs the text and hands the label to ``shown`` (D8).
 
-    The click is the page's ``open_link`` ``firmware_update`` (``Operations.open_link``), so ``on_click`` is dropped.
+    The click is the page's ``open_link`` ``firmware_update`` (``Operations.open_link``).
     """
 
     def __init__(self, shown: Callable[[UpdateLabel], object] = _no_label) -> None:
         self._shown = shown
 
-    def show(self, style: UpdateLabel, on_click: Callable[[], object] | None) -> None:
-        del on_click
+    def show(self, style: UpdateLabel) -> None:
         console.info('firmware label: %s', style.text)
         self._shown(style)
 
@@ -491,13 +474,11 @@ class Operations:
         deps = self._adapters.connect_deps(ui)
         # F6: a failed open on macOS shows the Input Monitoring hint, not a sudo question.
         deps = replace(deps, open_failed_hint=connect_prompts.open_failed_hint(deps.platform))
-        ports = ConnectPorts(
-            dialogs=self._dialogs, status=self._status, grid=CoreGrid(self._editor), deps=deps, grid_errors=GRID_ERRORS
-        )
+        ports = ConnectPorts(dialogs=self._dialogs, status=self._status, grid=CoreGrid(self._editor), deps=deps)
         return offload.offload_connect(ports, self._app.jobs)
 
     def _save_ports(self) -> SavePorts:
-        ui = device_wiring.SaveUi(msc_drive=self._msc_drive, progress=self._status.progress, pump=_nothing)
+        ui = device_wiring.SaveUi(msc_drive=self._msc_drive, progress=self._status.progress)
         grid = CoreGrid(self._editor)
         deps = self._adapters.save_deps(ui, self._editor.view.settings.backup_keep)
         return SavePorts(dialogs=self._dialogs, status=self._status, grid=grid, deps=deps)
@@ -521,16 +502,15 @@ class Operations:
             open_url=self._open_url,
             app_update_click=partial(web_links.app_update_click, self._open_url),
             fw_status=self._adapters.fw_status,
-            label_colors=_NO_COLORS,
         )
-        compatible = fw_gate.dpp_is_fw_compatible(offload.offload_fw_gate(ports, self._app.jobs, _nothing), info)
+        compatible = fw_gate.dpp_is_fw_compatible(offload.offload_fw_gate(ports, self._app.jobs), info)
         if not compatible and fw_label.is_unknown_model(info):
             text = fw_label.UNKNOWN_MODEL_TEXT.format(firmware=info['fw_version'])
             self._dialogs.showerror(fw_label.UNKNOWN_MODEL_TITLE, text)
         return compatible
 
     def _msc_drive(self, info: DeviceInfo) -> str | None:
-        wait = self._adapters.msc_wait(self._status.set, _nothing)  # the wait shows in the status line too
+        wait = self._adapters.msc_wait(self._status.set)  # the wait shows in the status line too
         return drive_wait.msc_drive_path(info, offload.offload_drive_wait(wait, self._app.jobs))
 
     def _open_url(self, url: str) -> None:

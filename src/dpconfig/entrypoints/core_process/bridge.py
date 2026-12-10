@@ -273,9 +273,6 @@ class CoreStatus:
     def get(self) -> str:
         return self._text
 
-    def update(self) -> None:
-        """Nothing: the core has no window to repaint."""
-
     def progress(self, text: str) -> None:
         """A ``ProgressCallback`` (the SD dump, the sync, the drive wait)."""
         self._writer.send(Progress(text=text))

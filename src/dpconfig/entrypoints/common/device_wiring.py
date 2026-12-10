@@ -61,7 +61,6 @@ class SaveUi:
 
     msc_drive: Callable[[DeviceInfo], str | None]
     progress: ProgressCallback
-    pump: Callable[[], object]
 
 
 def connect_deps(ui: ConnectUi) -> ConnectDeps:
@@ -103,7 +102,6 @@ def save_deps(ui: SaveUi, config: AppConfig) -> SaveDeps:
         apply_sync=file_sync.apply_sync,
         refresh_hid_mirror=partial(file_sync.refresh_hid_mirror, delete_path=delete_path),
         progress=ui.progress,
-        pump=ui.pump,
         now=datetime.now,
         write_tree=profile_store.write_profile_tree,
         backup_dir_name=profile_store.make_backup_dir_name,
@@ -126,15 +124,14 @@ def export_deps(ask_yesno: Callable[[str, str], bool]) -> export_flow.ExportDeps
     )
 
 
-def msc_wait(config: AppConfig, status: Callable[[str], object], pump: Callable[[], object]) -> drive_wait.MscWait:
-    """What the wait for the Pro's USB drive calls; ``status`` shows a line, ``pump`` lets the UI redraw."""
+def msc_wait(config: AppConfig, status: Callable[[str], object]) -> drive_wait.MscWait:
+    """What the wait for the Pro's USB drive calls; ``status`` shows a line."""
     return drive_wait.MscWait(
         mountpoint=config.msc_mountpoint,
         timeout_s=config.msc_timeout_s,
         get_drive=hid_op.get_duckypad_drive,
         sw_reset=hid_op.duckypad_hid_sw_reset,
         status=status,
-        pump=pump,
         sleep=time.sleep,
         clock=time.monotonic,
     )

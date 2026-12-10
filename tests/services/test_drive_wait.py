@@ -1,6 +1,6 @@
 """The wait for the Pro's USB drive (step 7.8; ``drive_wait`` since step 8.4).
 
-It runs over a fake clock, drive lookup, status line, pump and sleep.
+It runs over a fake clock, drive lookup, status line and sleep.
 """
 
 from collections.abc import Callable
@@ -35,9 +35,6 @@ class FakeMsc:
     def status(self, text: str) -> None:
         self.calls.append(('status', text))
 
-    def pump(self) -> None:
-        self.calls.append(('pump',))
-
     def sleep(self, seconds: float) -> None:
         self.calls.append(('sleep', seconds))
         self.now[0] += seconds
@@ -49,7 +46,6 @@ class FakeMsc:
             get_drive=self.get_drive,
             sw_reset=self.sw_reset,
             status=self.status,
-            pump=self.pump,
             sleep=self.sleep,
             clock=self.clock,
         )
@@ -75,7 +71,7 @@ def test_already_mounted_drive_needs_no_reboot(capsys: pytest.CaptureFixture[str
 def test_reboots_then_polls_until_the_drive_appears() -> None:
     fake = FakeMsc(appears_at=101.0)
     assert msc_drive_path(INFO, fake.wait(timeout_s=2)) == 'E:\\'
-    waiting = [('status', 'duckyPad detected! Waiting for storage... 2'), ('pump',), ('sleep', MSC_POLL_S)]
+    waiting = [('status', 'duckyPad detected! Waiting for storage... 2'), ('sleep', MSC_POLL_S)]
     assert fake.calls == [
         ('get_drive', LABEL),
         ('sw_reset', {'reboot_into_usb_msc_mode': 1}),
@@ -83,7 +79,6 @@ def test_reboots_then_polls_until_the_drive_appears() -> None:
         *waiting,
         ('get_drive', LABEL),
         ('status', 'duckyPad detected! Waiting for storage... 1'),
-        ('pump',),
         ('sleep', MSC_POLL_S),
         ('get_drive', LABEL),
         ('status', ''),
@@ -143,13 +138,13 @@ def test_the_count_follows_the_elapsed_time() -> None:
 
 
 def test_time_lost_inside_a_lookup_gets_one_more_lookup() -> None:
-    """Step 8.4: the clock can pass the timeout inside a lookup (the pump, a slow mount) while the drive shows up."""
+    """Step 8.4: the clock can pass the timeout inside a lookup (a slow mount) while the drive shows up."""
     assert msc_drive_path(INFO, SlowLookupMsc(appears_at=115.0).wait(timeout_s=2)) == 'E:\\'
 
 
 @dataclass(frozen=True)
 class TickingLookupMsc(SlowLookupMsc):
-    """Each lookup takes 10 s in 1 s steps and calls the wait's tick after each, as the worker's pump does."""
+    """Each lookup takes 10 s in 1 s steps and calls the wait's tick after each, as the worker does."""
 
     def get_drive(self, label: str) -> str | None:
         return FakeMsc.get_drive(self, label)
@@ -180,8 +175,8 @@ def test_the_count_moves_while_a_lookup_runs() -> None:
     assert fake.status_at[-1][0] == ''
 
 
-def test_the_tick_pumps_and_writes_nothing_while_the_count_holds() -> None:
-    """A tick within the same second only pumps; the lookup before the reboot gets the plain pump."""
+def test_the_tick_writes_nothing_while_the_count_holds() -> None:
+    """A tick within the same second writes nothing; neither does the tick of the lookup before the reboot."""
     fake = FakeMsc(appears_at=None)
     ticks: list[Callable[[], object]] = []
 
@@ -192,11 +187,5 @@ def test_the_tick_pumps_and_writes_nothing_while_the_count_holds() -> None:
         return found
 
     assert msc_drive_path(INFO, replace(fake.wait(timeout_s=5), run_lookup=run_lookup)) == 'E:\\'
-    assert ticks[0] == fake.pump
-    assert fake.calls == [
-        ('get_drive', LABEL),
-        ('pump',),
-        ('sw_reset', {'reboot_into_usb_msc_mode': 1}),
-        ('pump',),
-        ('status', ''),
-    ]
+    assert len(ticks) == 2
+    assert fake.calls == [('get_drive', LABEL), ('sw_reset', {'reboot_into_usb_msc_mode': 1}), ('status', '')]

@@ -450,7 +450,6 @@ class Editor:
             scripts=ui,
             session=ui,
             check_syntax=self._check_syntax,
-            pump=_nothing,
             scale=1.0,
             default_color=_NO_COLOR,
         )
@@ -675,10 +674,6 @@ def _run_flushed_edit(handler: Callable[[Any], object], edit: FlushEdit) -> None
         handler(edit)
     except InvalidCommandError as e:
         console.info('flushed %s dropped: %s', edit.name, e)
-
-
-def _nothing() -> None:
-    """``pump``: no window to repaint."""
 
 
 # --- the snapshot ---------------------------------------------------------------

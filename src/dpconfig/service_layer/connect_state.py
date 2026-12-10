@@ -11,7 +11,7 @@ it again on every exit that did not load a new tree.
 
 The root folder path is not part of the state: ``connect_flow.select_root_folder``
 changes it only after a tree has loaded, so a Connect that loads nothing keeps it.
-One exception since step 7.6: an unexpected error (outside ``grid_errors``) in its
+One exception since step 7.6: an unexpected error (outside ``ui_ports.GRID_ERRORS``) in its
 first-profile step propagates after the load; ``connect_flow`` then also puts the
 previous root path, profiles, user header and load report back and resets the
 grid, so the new tree never stays under the previous device record.

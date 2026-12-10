@@ -75,16 +75,16 @@ def fetch_latest_stdlib(
 def finish_stdlib_fetch(state: AppState, status: StatusLine) -> None:
     """Wait for the running stdlib fetches (startup, "Fetch Latest") and use their results.
 
-    ``status`` says so and repaints the window meanwhile, then gets its old text back:
+    ``status`` says so meanwhile, then gets its old text back:
     Save may end right after this without a text of its own (the B69 question).
     """
     if not state.background.is_running(STDLIB_FETCH):
-        state.background.finish(STDLIB_FETCH, state.jobs, status.update)
+        state.background.finish(STDLIB_FETCH, state.jobs)
         return
     shown = status.get()
     status.set(STDLIB_WAIT_STATUS)
     try:
-        state.background.finish(STDLIB_FETCH, state.jobs, status.update)
+        state.background.finish(STDLIB_FETCH, state.jobs)
     finally:
         status.set(shown)
 

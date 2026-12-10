@@ -28,7 +28,7 @@ from dpconfig.domain.duck_objs import dp_global_settings, dp_profile
 from dpconfig.domain.profile_codec import Rgb
 from dpconfig.domain.save_scope import SaveScope
 from dpconfig.domain.sync_plan import SyncPlan
-from dpconfig.service_layer.update_label import LabelColors, UpdateLabel
+from dpconfig.service_layer.update_label import UpdateLabel
 from dpconfig.service_layer.worker import FileJob
 
 
@@ -120,10 +120,6 @@ class StatusLine(Protocol):
         """The text shown now."""
         ...
 
-    def update(self) -> None:
-        """Process pending UI events so the new text shows during a long step."""
-        ...
-
 
 class GridView(Protocol):
     """The profile list, key grid and edit controls a load refreshes."""
@@ -195,7 +191,6 @@ class ConnectPorts:
     status: StatusLine
     grid: GridView
     deps: ConnectDeps
-    grid_errors: tuple[type[Exception], ...]
 
 
 class SaveDialogs(Dialogs, Protocol):
@@ -214,7 +209,6 @@ class SaveDialogs(Dialogs, Protocol):
 class SaveDeps:
     """The folders, device layer, sync and tree and zip storage Save and import call.
 
-    ``pump`` processes pending UI events after each compiled key.
     ``file_job`` runs the flow's own file checks, so ``offload`` can put them on the worker (B11).
     ``prune_backups(backup_path, in_use_paths)`` deletes old backups after a successful Save (F10).
     ``show_profile(device_info, name)`` waits for the rebooted duckyPad and switches it to profile ``name`` (F13).
@@ -233,7 +227,6 @@ class SaveDeps:
     apply_sync: Callable[[SyncPlan, DuckyPadDevice, ProgressCallback | None], object]
     refresh_hid_mirror: Callable[[str, str, frozenset[str]], object]
     progress: ProgressCallback | None
-    pump: Callable[[], object]
     now: Callable[[], datetime]
     write_tree: Callable[[Sequence[dp_profile], dp_global_settings, SaveTarget, SaveHooks], object]
     backup_dir_name: Callable[[int, datetime], str]
@@ -267,8 +260,8 @@ class OkCancelDialogs(Protocol):
 class UpdateLabelView(Protocol):
     """An update label the flows show text on; the UI decides how a clickable one looks."""
 
-    def show(self, style: UpdateLabel, on_click: Callable[[], object] | None) -> object:
-        """Show ``style``; a click calls ``on_click``, and does nothing when it is None."""
+    def show(self, style: UpdateLabel) -> object:
+        """Show ``style``."""
         ...
 
 
@@ -281,7 +274,6 @@ class FwGatePorts:
     open_url: Callable[[str], object]
     app_update_click: Callable[[], object]
     fw_status: Callable[[DeviceInfo], int]
-    label_colors: LabelColors
 
 
 class ProfileListView(Protocol):
@@ -633,8 +625,7 @@ class SessionView(Protocol):
 class KeyGridPorts:
     """Everything the key grid and the refreshes that span the frames talk to besides the session state.
 
-    ``check_syntax`` re-checks the shown script, ``pump`` processes pending UI
-    events, ``scale`` is the UI scale and
+    ``check_syntax`` re-checks the shown script, ``scale`` is the UI scale and
     ``default_color`` the default button colour (an unset swatch, a dimmed key).
     """
 
@@ -644,6 +635,5 @@ class KeyGridPorts:
     scripts: ScriptPanelView
     session: SessionView
     check_syntax: Callable[[], object]
-    pump: Callable[[], object]
     scale: float
     default_color: str

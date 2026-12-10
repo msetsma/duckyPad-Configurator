@@ -297,10 +297,7 @@ def release_drag(state: AppState, ports: KeyGridPorts) -> None:
 
 
 def show_page(state: AppState, ports: KeyGridPorts) -> None:
-    """Show expansion module ``state.expansion_page``: hide every expansion slot, place this page's 8, then refresh.
-
-    The UI is pumped once, at the end.
-    """
+    """Show expansion module ``state.expansion_page``: hide every expansion slot, place this page's 8, then refresh."""
     ports.grid.show_module(f'Module {state.expansion_page + 1}')
     ports.grid.hide_channels()
     ports.grid.place_channels(page_slots(state.expansion_page).start)
@@ -309,7 +306,6 @@ def show_page(state: AppState, ports: KeyGridPorts) -> None:
     ports.keys.disable_name()
     ports.keys.clear_options()
     refresh_profile(state, ports)
-    ports.pump()
 
 
 def next_page(state: AppState, ports: KeyGridPorts) -> None:
@@ -383,4 +379,3 @@ def reset_ui(state: AppState, ports: KeyGridPorts) -> None:
     ports.profiles.hide_list()
     ports.scripts.clear_status()
     ports.session.disable_transfer()
-    ports.pump()
