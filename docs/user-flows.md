@@ -71,7 +71,7 @@ sequenceDiagram
         C->>HO: get_duckypad_drive(label)
         opt not mounted
             C->>HO: duckypad_hid_sw_reset(reboot_into_usb_msc_mode=1)
-            loop every 0.5 s up to DUCKYPAD_MS_TIMEOUT, clock read after each lookup
+            loop every 0.5 s up to DUCKYPAD_MS_TIMEOUT, then one last lookup
                 C->>HO: get_duckypad_drive(label)
             end
         end
