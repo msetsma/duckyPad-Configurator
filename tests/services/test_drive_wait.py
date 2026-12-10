@@ -105,14 +105,42 @@ def test_gives_up_after_the_timeout_and_clears_the_status() -> None:
 
 @dataclass(frozen=True)
 class SlowLookupMsc(FakeMsc):
-    """The lookup's pump blocks for 10 s (a dialog, a title-bar drag) while the drive shows up."""
+    """Each lookup takes 10 s, as one did on Windows while the drive mounted (B184), and logs the clock at each status line."""
+
+    status_at: list[tuple[str, float]] = field(default_factory=list)
 
     def get_drive(self, label: str) -> str | None:
         found = super().get_drive(label)
         self.now[0] += 10
         return found
 
+    def status(self, text: str) -> None:
+        super().status(text)
+        self.status_at.append((text, self.now[0]))
 
-def test_time_lost_inside_a_lookup_gets_one_more_lookup() -> None:
-    """Step 8.4: the offloaded lookup pumps Tk, so the clock can pass the timeout there."""
-    assert msc_drive_path(INFO, SlowLookupMsc(appears_at=115.0).wait(timeout_s=2)) == 'E:\\'
+
+LOOKUP_S = 10
+# The first lookup and the reboot come before the wait starts its clock.
+WAIT_START = 100.0 + LOOKUP_S
+
+
+def test_a_slow_lookup_ends_the_wait_by_the_elapsed_time() -> None:
+    """B184: the wait gives up once a lookup returns past the timeout, with no further lookup."""
+    fake = SlowLookupMsc(appears_at=None)
+    assert msc_drive_path(INFO, fake.wait(timeout_s=15)) is None
+    assert fake.now[0] - WAIT_START <= 15 + LOOKUP_S
+
+
+def test_the_count_follows_the_elapsed_time() -> None:
+    """B184: each count is the time left when it is written, not when the lookup before it started."""
+    fake = SlowLookupMsc(appears_at=None)
+    msc_drive_path(INFO, fake.wait(timeout_s=25))
+    counts = [(text, at) for text, at in fake.status_at if text]
+    assert counts
+    for text, at in counts:
+        assert text == f'duckyPad detected! Waiting for storage... {int(25 - (at - WAIT_START))}'
+
+
+def test_a_drive_found_by_a_slow_lookup_is_used() -> None:
+    """A lookup that finds the drive wins, even when it returns past the timeout."""
+    assert msc_drive_path(INFO, SlowLookupMsc(appears_at=WAIT_START).wait(timeout_s=2)) == 'E:\\'

@@ -60,11 +60,12 @@ def msc_drive_path(dp_info_dict: DeviceInfo, wait: MscWait) -> str | None:
 def _wait_for_drive(disk_label: str, wait: MscWait) -> str | None:
     entry_time = wait.clock()
     while True:
-        # Read before the lookup, which pumps Tk: time lost in that pump then always gets one more lookup.
-        time_elapsed = wait.clock() - entry_time
         duckypad_drive_path = wait.get_drive(disk_label)  # B184
         if duckypad_drive_path is not None:
             break
+        # Read after the lookup, which can take seconds while Windows mounts the drive: the timeout
+        # holds against wall time, and the count shows the time left when it is written (B184).
+        time_elapsed = wait.clock() - entry_time
         if time_elapsed > wait.timeout_s:
             break
         wait.status(f'duckyPad detected! Waiting for storage... {int(wait.timeout_s - time_elapsed)}')
