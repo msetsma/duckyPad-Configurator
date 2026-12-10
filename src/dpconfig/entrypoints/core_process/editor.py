@@ -104,7 +104,7 @@ __all__ = [
 NOTHING_TO_EDIT_TEXT = 'Nothing to edit yet: open a profile folder or connect a duckyPad first.'
 NOTHING_TO_UNDO_TEXT = 'nothing to undo: no key swap or Remove key of the shown profile and slots'
 STALE_TEXT = 'the text was typed for another profile, key or tab; send it before changing the selection'
-_TRAILING_LINE_BREAK = '\n'  # the flows take a text box's text as ending with one
+_TRAILING_LINE_BREAK = '\n'  # a loaded script ends with one; the page sends text without it
 _NO_COLOR = ''  # the default button colour: the core draws nothing
 _HIT = SlotBox(left=-1, right=1, top=-1, bottom=1)  # holds the point (0, 0)
 _MISS = SlotBox(left=0, right=0, top=0, bottom=0)  # holds no point
