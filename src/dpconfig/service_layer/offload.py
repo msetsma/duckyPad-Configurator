@@ -55,10 +55,17 @@ def offload_connect(ports: ConnectPorts, jobs: JobRunner) -> ConnectPorts:
 
 
 def offload_drive_wait(wait: MscWait, jobs: JobRunner) -> MscWait:
-    """``wait`` whose drive lookup, reboot and sleep run through ``jobs``; its status and clock stay on the Tk thread."""
+    """``wait`` whose drive lookup, reboot and sleep run through ``jobs``; its status and clock stay on the Tk thread.
+
+    A lookup pumps the wait's tick, so the count moves while one lookup blocks the worker (B184).
+    """
+
+    def run_lookup(lookup: Callable[[], str | None], tick: Callable[[], object]) -> str | None:
+        return jobs.run(lambda _report: lookup(), tick)
+
     return replace(
         wait,
-        get_drive=_offloaded(wait.get_drive, jobs, wait.pump),
+        run_lookup=run_lookup,
         sw_reset=_offloaded(wait.sw_reset, jobs, wait.pump),
         sleep=_offloaded(wait.sleep, jobs, wait.pump),
     )

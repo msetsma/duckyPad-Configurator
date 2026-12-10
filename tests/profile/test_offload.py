@@ -357,11 +357,57 @@ def test_drive_wait_looks_resets_and_sleeps_on_the_worker() -> None:
         clock=log.clock,
     )
     offloaded = offload_drive_wait(wait, JobRunner())
-    assert _changed_fields(wait, offloaded) == {'get_drive', 'sw_reset', 'sleep'}
+    assert _changed_fields(wait, offloaded) == {'run_lookup', 'sw_reset', 'sleep'}
     assert msc_drive_path({'hid_msg': []}, offloaded) == 'E:'
     looked, shown = ('get_drive', True), ('status', False)
     assert log.calls == [looked, ('sw_reset', True), looked, shown, ('sleep', True), looked, shown]
     assert pumped_on_worker == {False}
+
+
+def test_drive_wait_count_moves_while_the_lookup_blocks_the_worker() -> None:
+    """B184: the pump writes the count while one lookup runs, on the caller's thread, here and in the core process."""
+    now = [0.0]
+    statuses: list[str] = []
+    counted = threading.Event()
+    lookups: list[bool] = []
+
+    def clock() -> float:
+        assert not _is_worker()
+        now[0] += 0.4
+        return now[0]
+
+    def status(text: str) -> None:
+        assert not _is_worker()
+        statuses.append(text)
+        if text:
+            counted.set()
+
+    def get_drive(label: str) -> str | None:
+        del label
+        lookups.append(_is_worker())
+        if len(lookups) == 1:
+            return None
+        assert counted.wait(JOB_WAIT_S)
+        return 'E:'
+
+    wait = MscWait(
+        mountpoint='MYPAD',
+        timeout_s=5,
+        get_drive=get_drive,
+        sw_reset=lambda info, **kwargs: None,
+        status=status,
+        pump=lambda: None,
+        sleep=lambda seconds: None,
+        clock=clock,
+    )
+    assert msc_drive_path({'hid_msg': []}, offload_drive_wait(wait, JobRunner())) == 'E:'
+    assert lookups == [True, True]
+    assert statuses[-1] == ''
+    counts = [int(text.rsplit(' ', 1)[1]) for text in statuses[:-1]]
+    assert counts
+    assert counts == sorted(counts, reverse=True)
+    assert len(set(counts)) == len(counts)
+    assert all(text.startswith('duckyPad detected! Waiting for storage... ') for text in statuses[:-1])
 
 
 class StubLabel:
