@@ -9,6 +9,7 @@ import argparse
 import os
 import threading
 from collections.abc import Callable, Sequence
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -76,15 +77,22 @@ _ADD = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_
 # ponytail: one lock for every tool call; calls are short, and two writes to one tree must not interleave.
 _LOCK = threading.Lock()
 
+# F16: the name of the tool whose call runs in this context, the log's operation field; None outside a call.
+# A context variable, so a line logged by another thread or task, or after the call, never carries it.
+_TOOL: ContextVar[str | None] = ContextVar('mcp_tool', default=None)
 
-def _run[T](ws: Workspace, call: Callable[[], T]) -> T:
+
+def _run[T](ws: Workspace, tool: str, call: Callable[[], T]) -> T:
     with _LOCK:
+        token = _TOOL.set(tool)
         try:
             return call()
         except RefusedError as e:
             raise ToolError(str(e)) from e
         except OSError as e:
             raise ToolError(f'A file could not be read or written: {shorten(ws, str(e))}') from e
+        finally:
+            _TOOL.reset(token)
 
 
 def build_server(ws: Workspace) -> MCPServer:
@@ -111,7 +119,7 @@ def build_server(ws: Workspace) -> MCPServer:
         library defines the missing USE_UH or USE_STDLIB line.
         """
         edit = KeyEdit(script, release_script, allow_abort=allow_abort, dont_repeat=dont_repeat)
-        return _run(ws, lambda: tree_tools.check_script(ws, edit, tree, model))
+        return _run(ws, 'check_script', lambda: tree_tools.check_script(ws, edit, tree, model))
 
     @server.tool(annotations=_READ)
     def list_keywords() -> dict[str, Any]:
@@ -119,18 +127,20 @@ def build_server(ws: Workspace) -> MCPServer:
         (MK_PP play/pause, MK_NEXT, MK_PREV, MK_MUTE, ...), mouse_buttons, variables, directives (USE_UH, USE_STDLIB),
         and stdlib_functions: the standard library's functions (WAITKEY(key_id), MAX(a, b), ...), called after a
         USE_STDLIB line."""
-        return _run(ws, lambda: keywords.list_keywords(ds_stdlib.get_latest_stdlib_lines(ws.stdlib_dir)))
+        return _run(
+            ws, 'list_keywords', lambda: keywords.list_keywords(ds_stdlib.get_latest_stdlib_lines(ws.stdlib_dir))
+        )
 
     @server.tool(annotations=_READ)
     def list_profiles(tree: TREE = '.', model: MODEL = 'pro') -> dict[str, Any]:
         """List the profiles of a tree in order, with their key numbers, the user header, and anything the load skipped."""
-        return _run(ws, lambda: tree_tools.list_profiles(ws, Target(tree, model)))
+        return _run(ws, 'list_profiles', lambda: tree_tools.list_profiles(ws, Target(tree, model)))
 
     @server.tool(annotations=_READ)
     def read_profile(profile: PROFILE, tree: TREE = '.', model: MODEL = 'pro') -> dict[str, Any]:
         """Read one profile: its settings and every key with its name, colour, flags, scripts and role (where it is on
         the pad: "row 1, column 1 (portrait)", "encoder 1 (upper knob) clockwise", "expansion module 1 channel 1")."""
-        return _run(ws, lambda: tree_tools.read_profile(ws, profile, Target(tree, model)))
+        return _run(ws, 'read_profile', lambda: tree_tools.read_profile(ws, profile, Target(tree, model)))
 
     @server.tool(annotations=_OVERWRITE)
     def write_key(
@@ -148,7 +158,7 @@ def build_server(ws: Workspace) -> MCPServer:
         An omitted field keeps its value. config.txt is rewritten only when the label, colour or flags change.
         A script that does not compile writes nothing and comes back as errors. Never deletes a file.
         """
-        return _run(ws, lambda: tree_tools.write_key(ws, profile, key, changes, Target(tree, model)))
+        return _run(ws, 'write_key', lambda: tree_tools.write_key(ws, profile, key, changes, Target(tree, model)))
 
     @server.tool(annotations=_DELETE)
     def clear_key(
@@ -160,7 +170,7 @@ def build_server(ws: Workspace) -> MCPServer:
     ) -> dict[str, Any]:
         """Remove one key from a profile: deletes its key<N>.txt, key<N>.dsb, key<N>-release.txt and key<N>-release.dsb
         and removes its lines from config.txt. Nothing else is deleted; profiles cannot be deleted."""
-        return _run(ws, lambda: tree_tools.clear_key(ws, profile, key, Target(tree, model)))
+        return _run(ws, 'clear_key', lambda: tree_tools.clear_key(ws, profile, key, Target(tree, model)))
 
     @server.tool(annotations=_OVERWRITE)
     def write_profile_config(
@@ -171,7 +181,11 @@ def build_server(ws: Workspace) -> MCPServer:
         changes: bg_color and keydown_color ("#rrggbb"; keydown_color "" removes it), dim_unused_keys, landscape,
         upper_encoder_halfstep, lower_encoder_halfstep (the last three are for the Pro). An omitted field keeps its value.
         """
-        return _run(ws, lambda: tree_tools.write_profile_config(ws, profile, changes, Target(tree, model)))
+        return _run(
+            ws,
+            'write_profile_config',
+            lambda: tree_tools.write_profile_config(ws, profile, changes, Target(tree, model)),
+        )
 
     @server.tool(annotations=_ADD)
     def create_profile(
@@ -180,7 +194,7 @@ def build_server(ws: Workspace) -> MCPServer:
         model: MODEL = 'pro',
     ) -> dict[str, Any]:
         """Add an empty profile at the end of a tree; makes the tree folder when it does not exist yet."""
-        return _run(ws, lambda: tree_tools.create_profile(ws, name, Target(tree, model)))
+        return _run(ws, 'create_profile', lambda: tree_tools.create_profile(ws, name, Target(tree, model)))
 
     return server
 
@@ -196,5 +210,6 @@ def main(argv: Sequence[str] | None = None) -> None:
     root = Path(args.root).expanduser().resolve()
     if not root.is_dir():
         parser.error(f'--root {root} is not a folder')
-    log_setup.configure(log_setup.MCP, os.environ)  # F16: stderr and a file only, never stdout (the protocol's)
+    # F16: stderr and a file only, never stdout (the protocol's); the operation field names the running tool
+    log_setup.configure(log_setup.MCP, os.environ).follow(_TOOL.get)
     build_server(Workspace(root, app_save_path, ext_lib_path)).run()

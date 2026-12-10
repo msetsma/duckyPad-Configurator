@@ -23,7 +23,7 @@ The new app's More menu has a **Logs** item: it sends `open_app_folder` with `fo
 2026-12-09T16:34:04.429-05:00 INFO dpconfig.save [save] step sync done in 3.812 s
 ```
 
-Local time in ISO 8601 with milliseconds and UTC offset, level, logger name, the running operation in brackets (`-` when none), message (`log_setup.LOG_FORMAT`). The core takes the operation from `AppState.operation` (`save`, `connect`, `open_folder`, `other_session`, ...); `push` and `flash` write their command name (`cli.__main__.operation_of`); the MCP server writes `-`.
+Local time in ISO 8601 with milliseconds and UTC offset, level, logger name, the running operation in brackets (`-` when none), message (`log_setup.LOG_FORMAT`). The core takes the operation from `AppState.operation` (`save`, `connect`, `open_folder`, `other_session`, ...); `push` and `flash` write their command name (`cli.__main__.operation_of`); the MCP server writes the name of the tool whose call logged the line (`check_script`, `write_key`, ...; `mcp_app._TOOL`, a context variable `mcp_app._run` sets for the call), and `-` for a line logged outside a call (the SDK's own lines, another thread). Only the tool's name goes in, never its arguments.
 
 ## 3. Levels
 
@@ -60,7 +60,7 @@ A step that ends by an exception logs `stopped` instead of `done`. In a `push` o
 
 ## 6. What never goes into a log
 
-Script text, typed `STRING` text and header text. Lines hold names, paths, counts and durations. `tests/cli/test_push_log.py` pushes a folder with a secret in a `STRING`, a `STRINGLN` and the user header at DEBUG and checks that neither the file nor stderr holds it; `tests/mcp_server/test_mcp_stdio_log.py` does the same for a `check_script` call to the MCP server.
+Script text, typed `STRING` text and header text. Lines hold names, paths, counts and durations. `tests/cli/test_push_log.py` pushes a folder with a secret in a `STRING`, a `STRINGLN` and the user header at DEBUG and checks that neither the file nor stderr holds it; `tests/mcp_server/test_mcp_stdio_log.py` does the same for a `check_script` call to the MCP server, and checks that a line logged during a call names that tool while the lines another thread logs meanwhile keep `-`.
 
 ## 7. Failures
 
@@ -69,4 +69,3 @@ A logging failure never stops an operation. B177: a write the OS refuses (a dead
 ## 8. Not done
 
 - The Rust shell and the React page keep no log of their own.
-- The MCP server's operation field is always `-` (no tool name).
