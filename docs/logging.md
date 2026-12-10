@@ -13,6 +13,8 @@ The core process, the `push` command and the MCP server write one log format to 
 
 `<app data>` is `shared.app_save_path` (the folder of the backups). `<app log dir>` is Tauri's `app_log_dir`.
 
+The new app's More menu has a **Logs** item: it sends `open_app_folder` with `folder` `logs`, and the core shows `<app data>/logs` (`log_setup.LOG_DIR`) in the OS file browser, as it shows the backups folder, without the backups notice. The Tk app has no such item (D16).
+
 `push` keeps the console out of its file because the console echoes every dialog, and a compile error quotes the script line that failed.
 
 ## 2. Format
@@ -66,6 +68,5 @@ A logging failure never stops an operation. B177: a write the OS refuses (a dead
 
 ## 8. Not done
 
-- No "Open log folder" action yet (the owner wants it as its own change, decision 2026-12-09): `OpenAppFolder.folder` is `Literal['backups', 'stdlib']`, so a `logs` value changes the protocol. It needs a `PROTOCOL` bump and a regenerated `core-protocol.ts`.
 - The Rust shell and the React page keep no log of their own.
 - The MCP server's operation field is always `-` (no tool name).
