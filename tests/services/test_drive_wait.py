@@ -124,11 +124,11 @@ LOOKUP_S = 10
 WAIT_START = 100.0 + LOOKUP_S
 
 
-def test_slow_lookups_end_the_wait_two_lookups_past_the_timeout_at_most() -> None:
+def test_slow_lookups_end_the_wait_two_lookups_and_a_poll_past_the_timeout_at_most() -> None:
     """A lookup cannot be stopped: one may run over the timeout, and the last one starts after it."""
     fake = SlowLookupMsc(appears_at=None)
-    assert msc_drive_path(INFO, fake.wait(timeout_s=15)) is None
-    assert fake.now[0] - WAIT_START <= 15 + 2 * LOOKUP_S
+    assert msc_drive_path(INFO, fake.wait(timeout_s=10.5)) is None
+    assert fake.now[0] - WAIT_START <= 10.5 + 2 * LOOKUP_S + MSC_POLL_S
 
 
 def test_the_count_follows_the_elapsed_time() -> None:
