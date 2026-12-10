@@ -1,5 +1,8 @@
 """F17 ``flash``'s real adapters: the app's HID, drive and file calls behind ``flash.FlashAdapters``.
 
+Shared by the command line (which takes the one-core lock for the run) and the core process (which holds it
+for its whole life, so it passes ``flash.HeldByCaller``).
+
 ``PadWriter`` is the write port. ``open_card`` is Save's drive wait (``drive_wait.msc_drive_path``: reboot
 into USB storage unless mounted). ``copy`` writes ``<name>.part``, syncs it and renames it, so the Pro
 never sees a half-written ``DPP_FW_*.bin``. ``eject`` and ``reboot`` are Save's. ``wait_for_pad`` first
@@ -17,14 +20,14 @@ from pathlib import Path
 
 from dpconfig.adapters import firmware_fetch, hid_op, session_lock
 from dpconfig.adapters.console_log import console
-from dpconfig.entrypoints.cli.flash import PART_SUFFIX, FlashAdapters, PadBack, PadSilent, PadStayed, PadWait
 from dpconfig.entrypoints.common import device_wiring
 from dpconfig.service_layer import drive_wait
 from dpconfig.service_layer.app_config import AppConfig
+from dpconfig.service_layer.flash import PART_SUFFIX, FlashAdapters, HeldLock, PadBack, PadSilent, PadStayed, PadWait
 from dpconfig.service_layer.ui_ports import DeviceInfo
 
 
-__all__ = ['GONE_TIMEOUT_S', 'POLL_S', 'PadWriter', 'card_names', 'real_adapters', 'write_file']
+__all__ = ['GONE_TIMEOUT_S', 'POLL_S', 'PadWriter', 'card_names', 'core_lock', 'real_adapters', 'write_file']
 
 POLL_S = 1.0
 GONE_TIMEOUT_S = 15.0  # a reboot drops the pad off USB within a few seconds
@@ -110,10 +113,17 @@ def _free_bytes(card: str) -> int:
     return shutil.disk_usage(card).free
 
 
-def real_adapters(config: AppConfig, app_data: Path) -> FlashAdapters:
-    """``flash``'s adapters over the app's HID, drive, network and lock calls; the core lock is in ``app_data``."""
+def core_lock(app_data: Path) -> Callable[[], HeldLock]:
+    """The one-core lock in ``app_data``, opened for one flash (the command line's)."""
+    return lambda: session_lock.SessionLock(app_data / session_lock.LOCK_NAME)
+
+
+def real_adapters(
+    config: AppConfig, lock: Callable[[], HeldLock], status: Callable[[str], object] = _status
+) -> FlashAdapters:
+    """``flash``'s adapters over the app's HID, drive, network calls and ``lock``; ``status`` shows the drive wait."""
     writer = PadWriter(
-        msc_wait=device_wiring.msc_wait(config, _status, lambda: None),
+        msc_wait=device_wiring.msc_wait(config, status, lambda: None),
         eject_drive=hid_op.eject_drive,
         sw_reset=hid_op.duckypad_hid_sw_reset,
         scan=hid_op.scan_duckypads,
@@ -130,5 +140,5 @@ def real_adapters(config: AppConfig, app_data: Path) -> FlashAdapters:
         read_local=firmware_fetch.read_local,
         newest=firmware_fetch.newest_release,
         download=firmware_fetch.download,
-        lock=lambda: session_lock.SessionLock(app_data / session_lock.LOCK_NAME),
+        lock=lock,
     )

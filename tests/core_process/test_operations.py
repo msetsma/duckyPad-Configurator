@@ -38,7 +38,14 @@ from dpconfig.entrypoints.common import device_wiring
 from dpconfig.entrypoints.core_process.bridge import CHOICE_WARNINGS, BridgeDialogs, CoreStatus, Questions
 from dpconfig.entrypoints.core_process.core import Core, new_app_state
 from dpconfig.entrypoints.core_process.editor import Editor, EditorView
-from dpconfig.entrypoints.core_process.operations import NOTHING_LOADED_TEXT, Adapters, CoreGrid, FwLabel, Operations
+from dpconfig.entrypoints.core_process.operations import (
+    NOTHING_LOADED_TEXT,
+    Adapters,
+    CoreGrid,
+    FwLabel,
+    Operations,
+    save_refusal_text,
+)
 from dpconfig.entrypoints.core_process.protocol import (
     NO_ANSWER,
     PROTOCOL,
@@ -251,6 +258,10 @@ class Side:
             del status, pump
             raise AssertionError('the drive is a fake of ConnectDeps and SaveDeps here')
 
+        def flash(status: object) -> Any:
+            del status
+            raise AssertionError('a flash gets its fakes in test_flash_firmware')
+
         return Adapters(
             connect_deps=partial(self.connect_deps, session),
             save_deps=partial(self.save_deps, session),
@@ -261,6 +272,7 @@ class Side:
             export_deps=device_wiring.export_deps,
             fetch_stdlib=lambda app, show: None,
             open_folder=self.opened_folders.append,
+            flash=flash,
         )
 
 
@@ -406,7 +418,7 @@ def _run_direct(side: Side, answers: Sequence[object], last_step: int | None = N
             case 'connect':
                 connect_flow.connect_button_click(session, connect_ports)
             case 'save' if not editor.view.editable:  # Tk's Save button is off until a load; the core says so
-                ui.showerror('Error', NOTHING_LOADED_TEXT)
+                ui.showerror('Error', save_refusal_text(session))
             case 'save':  # with the selected profile, as the core passes it (F13); Tk passes none
                 selected = editor.selected_profile()
                 save_flow.save_click(session, save_ports, profile_name=None if selected is None else str(selected.name))

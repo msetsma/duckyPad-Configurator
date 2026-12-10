@@ -18,6 +18,7 @@ const OPERATION_TEXT: Record<string, string> = {
   import_profile: 'Importing...',
   export_profiles: 'Exporting...',
   close_request: 'Closing...',
+  flash_firmware: 'Updating the firmware...',
   // Another core holds the one-core lock (phase 6.1): a second window, or a core left by a shell that crashed during a Save.
   [OTHER_SESSION]: 'Another window of this app is running',
 };

@@ -6,10 +6,11 @@ from pathlib import Path
 import pytest
 
 from cli.push_fakes import pad_info
-from dpconfig.entrypoints.cli import flash_device
-from dpconfig.entrypoints.cli.flash import PadBack, PadSilent, PadStayed
-from dpconfig.entrypoints.cli.flash_device import PadWriter
+from dpconfig.adapters import session_lock
+from dpconfig.entrypoints.common import flash_device
+from dpconfig.entrypoints.common.flash_device import PadWriter
 from dpconfig.service_layer import drive_wait
+from dpconfig.service_layer.flash import PadBack, PadSilent, PadStayed
 from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.ui_ports import DeviceInfo
 
@@ -127,9 +128,21 @@ def test_wait_reports_a_pad_that_never_drops_off_as_not_restarted() -> None:
 
 
 def test_the_real_adapters_build_without_a_device(tmp_path: Path) -> None:
-    adapters = flash_device.real_adapters(AppConfig.from_env({}), tmp_path)
-    (tmp_path / 'a.txt').write_text('x', encoding='utf-8')
-    (tmp_path / 'sub').mkdir()
-    assert adapters.card_names(str(tmp_path)) == ['a.txt']
-    assert adapters.free_bytes(str(tmp_path)) > 0
+    card = tmp_path / 'card'
+    card.mkdir()
+    adapters = flash_device.real_adapters(AppConfig.from_env({}), flash_device.core_lock(tmp_path))
+    (card / 'a.txt').write_text('x', encoding='utf-8')
+    (card / 'sub').mkdir()
+    assert adapters.card_names(str(card)) == ['a.txt']
+    assert adapters.free_bytes(str(card)) > 0
     assert isinstance(adapters.writer, PadWriter)
+
+
+def test_the_command_lines_lock_is_the_one_core_lock_in_app_data(tmp_path: Path) -> None:
+    lock = flash_device.core_lock(tmp_path)()
+    assert isinstance(lock, session_lock.SessionLock)
+    assert lock.try_acquire()
+    try:
+        assert (tmp_path / session_lock.LOCK_NAME).is_file()
+    finally:
+        lock.release()

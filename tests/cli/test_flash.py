@@ -14,7 +14,7 @@ from cli.flash_fakes import FakeFlashPad, network_down, official
 from cli.push_fakes import pad_info
 from dpconfig.domain.device_model import DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.domain_errors import EjectUnconfirmedError, HidRequestError
-from dpconfig.entrypoints.cli.flash import FLASH_WAIT_S, FlashError, FlashRequest, flash
+from dpconfig.service_layer.flash import FLASH_WAIT_S, FlashError, FlashRequest, flash
 from dpconfig.service_layer.ui_ports import DeviceInfo
 
 

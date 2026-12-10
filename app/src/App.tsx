@@ -16,7 +16,7 @@ import { ProfileGrid } from './ProfileGrid';
 import { ProfileSettings } from './ProfileSettings';
 import { ProfileActions } from './ProfileActions';
 import { SaveButton } from './SaveButton';
-import { ConnectButton, FirmwareLabel } from './DeviceControls';
+import { ConnectButton, FirmwareLabel, FirmwareUpdateButtons } from './DeviceControls';
 import { DevicePicker } from './DevicePicker';
 import { useProfileReorder } from './profileReorder';
 import { KeySettings } from './KeySettings';
@@ -182,6 +182,7 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
             {status.sub && <div className="sub">{status.sub}</div>}
             {status.note && <div className="note">{status.note}</div>}
             <FirmwareLabel state={state} busy={busy} pending={awaitingReply} send={send} />
+            <FirmwareUpdateButtons state={state} busy={busy} pending={awaitingReply} send={send} />
           </div>
         </div>
         <div className="actions">

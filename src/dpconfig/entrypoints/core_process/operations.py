@@ -1,6 +1,7 @@
 """The core's operations over the flows, with the dialog bridge as their UI (F2 phase 3).
 
-Open folder, Connect, Save, Import, Export and the close request. Each first asks
+Open folder, Connect, Save, Import, Export, the close request and F17's firmware
+update (``FlashFirmware``, in ``firmware``). Each first asks
 the UI for its pending text edits (``bridge.Questions.flush``) and runs them, so
 the operation sees the text the UI holds (Tk: ``ui_pending_edits``); no answer
 cancels the operation. "Fetch Latest" and the app update check run as background
@@ -34,8 +35,8 @@ from typing import Any
 from dpconfig.adapters import check_update, ds_stdlib, session_lock
 from dpconfig.adapters.console_log import console
 from dpconfig.adapters.shared import app_save_path, backup_path, ensure_dir, ext_lib_path, hid_dump_path
-from dpconfig.entrypoints.common import backup_folder, device_wiring, log_setup, web_links
-from dpconfig.entrypoints.core_process import fw_label
+from dpconfig.entrypoints.common import backup_folder, device_wiring, flash_device, log_setup, web_links
+from dpconfig.entrypoints.core_process import firmware, fw_label
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus
 from dpconfig.entrypoints.core_process.editor import CommandCancelledError, Editor, EditorView, InvalidCommandError
 from dpconfig.entrypoints.core_process.protocol import (
@@ -45,6 +46,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     ExportProfiles,
     FetchStdlib,
     FirmwareUpdate,
+    FlashFirmware,
     ImportProfile,
     OpenAppFolder,
     OpenFolder,
@@ -69,6 +71,8 @@ from dpconfig.service_layer import (
 )
 from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.app_state import AppState
+from dpconfig.service_layer.flash import FlashAdapters, HeldByCaller
+from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import (
     GRID_ERRORS,
     ConnectDeps,
@@ -90,17 +94,31 @@ __all__ = [
     'LINKS',
     'NOTHING_LOADED_TEXT',
     'NOTHING_TO_TRANSFER_TEXT',
+    'NOT_SAVABLE_TEXT',
+    'NOT_TRANSFERABLE_TEXT',
     'WELCOME_LINES',
     'Adapters',
     'CoreGrid',
     'FwLabel',
     'Operations',
     'prepare_app_data',
+    'save_refusal_text',
     'start_app_update_check',
+    'transfer_refusal_text',
 ]
 
 NOTHING_LOADED_TEXT = 'Nothing to save yet: open a profile folder or connect a duckyPad first.'
+# Save while ``editable`` is False with profiles loaded: after a failed Connect or a firmware update.
+NOT_SAVABLE_TEXT = (
+    'Save is off until the next Connect: the duckyPad changed since its profiles were loaded '
+    '(a firmware update, or a Connect that did not finish). Press Connect, or open a profile folder.'
+)
 NOTHING_TO_TRANSFER_TEXT = 'Nothing to import into or export yet: open a profile folder or connect a duckyPad first.'
+# Import or Export while ``editable`` is False with profiles loaded: the same two cases as ``NOT_SAVABLE_TEXT``.
+NOT_TRANSFERABLE_TEXT = (
+    'Import and Export are off until the next Connect: the duckyPad changed since its profiles were loaded '
+    '(a firmware update, or a Connect that did not finish). Press Connect, or open a profile folder.'
+)
 EXPORT_TITLE = 'Export Location'  # Tk: ``tk_gui.ask_export_dir``
 BACKUPS_TITLE = 'Backups'  # Tk: ``tk_gui.backup_button_click``
 BACKUPS_TEXT = 'All your backups are here!\n\nCopy back to SD card to restore'
@@ -154,7 +172,7 @@ class Adapters:
     ``load_stdlib`` puts the cached stdlib into the settings and starts its fetch;
     ``export_deps(ask_yesno)`` builds what Export calls after its temp save;
     ``fetch_stdlib(app, show)`` starts "Fetch Latest"; ``open_folder(path)`` shows a folder in the
-    OS file browser.
+    OS file browser; ``flash(status)`` builds F17's flash adapters, ``status`` showing the drive wait.
     """
 
     connect_deps: Callable[[device_wiring.ConnectUi], ConnectDeps]
@@ -166,6 +184,7 @@ class Adapters:
     export_deps: Callable[[Callable[[str, str], bool]], export_flow.ExportDeps]
     fetch_stdlib: Callable[[AppState, Callable[[ds_stdlib.stdlib_fetch_result], object]], object]
     open_folder: Callable[[str], object]
+    flash: Callable[[Callable[[str], object]], FlashAdapters]
 
     @classmethod
     def real(cls, config: AppConfig) -> 'Adapters':
@@ -180,6 +199,10 @@ class Adapters:
         def save_deps(ui: device_wiring.SaveUi, keep: int) -> SaveDeps:
             return device_wiring.save_deps(ui, replace(config, backup_keep=keep))
 
+        def flash(status: Callable[[str], object]) -> FlashAdapters:
+            # The core holds the one-core lock already (``core.serve_stdio``): a second open of it would fail.
+            return flash_device.real_adapters(config, HeldByCaller, status)
+
         return cls(
             connect_deps=device_wiring.connect_deps,
             save_deps=save_deps,
@@ -190,7 +213,18 @@ class Adapters:
             export_deps=device_wiring.export_deps,
             fetch_stdlib=fetch_stdlib,
             open_folder=_show_folder,
+            flash=flash,
         )
+
+
+def save_refusal_text(session: Session) -> str:
+    """Why a Save is refused while ``editable`` is False: nothing loaded yet, or Save is off until a Connect."""
+    return NOT_SAVABLE_TEXT if session.profiles else NOTHING_LOADED_TEXT
+
+
+def transfer_refusal_text(session: Session) -> str:
+    """Why Import and Export are refused while ``editable`` is False: nothing loaded yet, or off until a Connect."""
+    return NOT_TRANSFERABLE_TEXT if session.profiles else NOTHING_TO_TRANSFER_TEXT
 
 
 def _show_folder(path: str) -> None:
@@ -289,6 +323,7 @@ class Operations:
             ImportProfile: self.import_profile,
             ExportProfiles: self.export_profiles,
             CloseRequest: self.close_request,
+            FlashFirmware: self.flash_firmware,
         }
         return {
             **{command: self._flushed_first(handler) for command, handler in operations.items()},
@@ -327,14 +362,14 @@ class Operations:
         """Tk's Import button (off until a load): ``save_flow.import_profile``."""
         del command
         if not self._editor.view.editable:
-            self._dialogs.showerror('Error', NOTHING_TO_TRANSFER_TEXT)
+            self._dialogs.showerror('Error', transfer_refusal_text(self._app.session))
             return
         save_flow.import_profile(self._app.session, offload.offload_save(self._save_ports(), self._app.jobs))
 
     def export_profiles(self, command: ExportProfiles) -> None:
         """Tk's Export window, once the profiles are picked: the folder, then ``export_flow.save_and_zip``."""
         if not self._editor.view.editable:
-            self._dialogs.showerror('Error', NOTHING_TO_TRANSFER_TEXT)
+            self._dialogs.showerror('Error', transfer_refusal_text(self._app.session))
             return
         count = len(self._app.session.profiles)
         if any(not 0 <= row < count for row in command.profiles):
@@ -399,6 +434,28 @@ class Operations:
         else:
             self._adapters.open_folder(str(log_setup.LOG_DIR))
 
+    def flash_firmware(self, command: FlashFirmware) -> None:
+        """F17's button (``firmware.flash_firmware``), after the flush: its unsaved question must see every edit.
+
+        Once the copy to a duckyPad's card started (``FlashOutcome.pad_changed``), whether the flash then ended
+        well or not, the label made for its old firmware goes ("Firmware: Unknown"). When that duckyPad is the
+        connected one, the grid resets as after a failed Connect (``CoreGrid.ui_reset``): ``editable`` goes
+        False, so Save, Import, Export and every edit are refused until the next Connect or folder load, and
+        a Save never writes bytecode for the old firmware to it. The model stays loaded; the flash asked
+        ``firmware.UNSAVED_TITLE`` before its first write when it had unsaved changes. A flash that wrote
+        nothing, or no pad while none is connected, leaves the session as it was.
+        """
+        session = self._app.session
+        connected = firmware.connected_info(session.device) is not None
+        adapters = self._adapters.flash(self._status.set)
+        outcome = firmware.flash_firmware(command, session, self._dialogs, self._status.progress, adapters)
+        if outcome is None or not outcome.pad_changed:
+            return
+        self._editor.view.fw_label = None
+        if connected:
+            CoreGrid(self._editor).ui_reset()
+            console.info('firmware update: Save is off until the next Connect')
+
     def set_backup_keep(self, command: SetBackupKeep) -> None:
         """The new app's setting for the backups Save keeps (F10); also before a load."""
         view = self._editor.view
@@ -413,7 +470,7 @@ class Operations:
         """
         del command
         if not self._editor.view.editable:
-            self._dialogs.showerror('Error', NOTHING_LOADED_TEXT)
+            self._dialogs.showerror('Error', save_refusal_text(self._app.session))
             return
         ports = offload.offload_save(self._save_ports(), self._app.jobs)
         startup_checks.finish_stdlib_fetch(self._app, ports.status)

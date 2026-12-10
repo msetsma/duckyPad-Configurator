@@ -9,7 +9,7 @@ export const OTHER_SESSION = 'other_session';
 
 export type ClientMessage = Hello | CommandMessage | Answer | Flushed;
 
-export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | UndoKeyEdit | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
+export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FlashFirmware | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | UndoKeyEdit | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
 
 export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress;
 
@@ -120,6 +120,31 @@ export interface ExportProfiles {
  */
 export interface CloseRequest {
   readonly name: 'close_request';
+}
+
+/**
+ * F17: put a firmware file on a duckyPad, with every check of the CLI's ``flash`` first (``flash.flash``).
+ *
+ * ``source`` ``latest`` downloads upstream's newest official file for the pad's model; ``file`` takes the
+ * local file ``path``, and ``path`` None asks the UI for one (an ``askopenfilename`` titled
+ * ``Select a firmware file``; Cancel does nothing). The pad is the connected duckyPad while one is
+ * connected, else the one duckyPad the scan finds, so a pad whose firmware the gate refused can be
+ * updated too. It flushes first, as every operation. ``flash``'s questions are ``askyesno_warning`` (no
+ * answer is No, which writes nothing); a Pro gets ``Update firmware`` last, before its first write, and
+ * before it ``Unsaved changes`` when the connected Pro is the target and the model has unsaved changes.
+ * A Pro then gets the file on its card and restarts; the core waits up to 300 s for a key press on the
+ * pad, and each step comes as a ``progress`` line. A duckyPad 2020 gets its file checked and the
+ * manual DFU steps in a ``showinfo``; nothing is written to it. The end is one ``showinfo`` (the new
+ * version answered) or ``showerror`` (it stopped, and how to recover); a question answered No ends with
+ * no message. Once the copy to a Pro's card started, ended well or not, the firmware label is
+ * "Firmware: Unknown"; when that Pro is the connected one, ``State.editable`` goes False (the model stays
+ * loaded) and Save is refused until the next Connect or folder load. A flash that wrote nothing leaves
+ * the state as it was.
+ */
+export interface FlashFirmware {
+  readonly name: 'flash_firmware';
+  readonly source: 'latest' | 'file';
+  readonly path?: string | null;
 }
 
 /**

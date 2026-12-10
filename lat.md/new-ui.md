@@ -91,6 +91,14 @@ The firmware label ([[app/src/DeviceControls.tsx#FirmwareLabel]], `State.fw_upda
 Device Save is Local Save plus the core's phase texts ("Ejecting...", "Opening <profile> on the duckyPad...", "Done!"); [[app/src/status.ts#statusLine]] gives any other Save outcome an amber dot, such as "Saved, but not ejected" (B19). After a Connect that fails past its reset, `State.editable` is off: the tabs and keys are disabled with a note to Connect or open a folder (DV-15). The fake core's Connect is [[app/src/transport/fake-connect.ts#fakeConnect]]; the device run is [[docs/f2-new-ui/device-checklist-4.9.md]].
 
 
+### Firmware update button
+
+Under the firmware label, **Update firmware** and **Flash a file...** send `flash_firmware` (F17), on whenever the page is idle, also before a Connect, so a pad the firmware gate refuses can be updated.
+
+[[app/src/DeviceControls.tsx#FirmwareUpdateButtons]] sends the command; the core runs [[src/dpconfig/entrypoints/core_process/firmware.py#flash_firmware]], the CLI's [[src/dpconfig/service_layer/flash.py#flash]] with the dialog bridge as its questions and `progress` lines as its steps, as one operation. The target is the connected duckyPad, else the one the scan finds; a connected pad that is gone is refused by name ([[src/dpconfig/entrypoints/core_process/firmware.py#not_found_text]]). It flushes first, as every operation. A Pro gets "Unsaved changes" when the connected Pro is the target and the model has unsaved changes, then a last "Update firmware" question before its first write; the end is one message, none after a No. The core holds the one-core lock, so the flash gets [[src/dpconfig/service_layer/flash.py#HeldByCaller]] and opens no second lock.
+
+Once the copy to a pad's card started ([[src/dpconfig/service_layer/flash.py#FlashOutcome]] `pad_changed`), ended well or not, [[src/dpconfig/entrypoints/core_process/operations.py#Operations#flash_firmware]] drops the firmware label; when the pad is the connected one it resets the grid as a failed Connect does, so `State.editable` is off with the profiles still loaded and Save answers [[src/dpconfig/entrypoints/core_process/operations.py#NOT_SAVABLE_TEXT]] until the next Connect. Save never checks a Pro's firmware, so this keeps bytecode for the old firmware off a reflashed pad. A flash that wrote nothing leaves the session as it was. The fake core's flash is [[app/src/transport/fake-flash.ts#fakeFlash]]. Not yet run on a real duckyPad.
+
 ## Close guard
 
 The shell sends the window's close as a `close_request`; the core refuses it during an operation and asks "Close without saving?" (No first) when changes are unsaved. The page shows the outcome.

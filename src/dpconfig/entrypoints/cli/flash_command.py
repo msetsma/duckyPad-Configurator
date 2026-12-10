@@ -2,7 +2,7 @@
 
 import argparse
 
-from dpconfig.entrypoints.cli.flash import MODELS, FlashRequest
+from dpconfig.service_layer.flash import MODELS, FlashRequest
 
 
 __all__ = ['add_parser', 'request_of']

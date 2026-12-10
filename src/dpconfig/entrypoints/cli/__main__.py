@@ -15,11 +15,11 @@ from pathlib import Path
 
 from dpconfig.adapters.console_log import console
 from dpconfig.adapters.shared import app_save_path, backup_path, ensure_dir
-from dpconfig.entrypoints.cli import flash_command, flash_device
-from dpconfig.entrypoints.cli.flash import FlashAdapters, FlashError, flash
+from dpconfig.entrypoints.cli import flash_command
 from dpconfig.entrypoints.cli.push import MODELS, PushAdapters, PushError, PushOutcome, PushRequest, push
-from dpconfig.entrypoints.common import app_bootstrap, log_setup
+from dpconfig.entrypoints.common import app_bootstrap, flash_device, log_setup
 from dpconfig.service_layer.app_config import AppConfig
+from dpconfig.service_layer.flash import FlashAdapters, FlashError, flash
 
 
 __all__ = ['EXIT_BAD_REQUEST', 'EXIT_DONE', 'EXIT_STOPPED', 'main', 'operation_of', 'parse_request', 'run']
@@ -121,7 +121,8 @@ def main() -> None:
     ensure_dir(app_save_path)
     ensure_dir(backup_path)
     config = AppConfig.from_env(os.environ)
-    sys.exit(run(sys.argv[1:], PushAdapters.real(config), flash_device.real_adapters(config, Path(app_save_path))))
+    flash_adapters = flash_device.real_adapters(config, flash_device.core_lock(Path(app_save_path)))
+    sys.exit(run(sys.argv[1:], PushAdapters.real(config), flash_adapters))
 
 
 if __name__ == '__main__':
