@@ -1,18 +1,18 @@
-"""The core's editor commands (F2 phase 3): the four Tk editor flows and the header check, driven by ``protocol`` edits.
+"""The core's editor commands (F2 phase 3): the four editor flows and the header check, driven by ``protocol`` edits.
 
-Each handler runs on the core's flow thread and calls the same flow function as
-the Tk widget does (``profile_list_flow``, ``key_grid_flow``, ``key_config_flow``,
-``script_editor_flow``, ``header_check``), with ports built per call as
-``tk_gui`` builds them. Where Tk's flow reads a widget, ``_View`` answers with
+Each handler runs on the core's flow thread and calls a flow function
+(``profile_list_flow``, ``key_grid_flow``, ``key_config_flow``,
+``script_editor_flow``, ``header_check``), with ports built per call.
+Where a flow reads a view port, ``_View`` answers with
 the value the command carries (``_Input``): a name for ``askstring``, a colour
-for the picker, a box's state, the text of a text box. A Tk text box ends its
-text with one line break, so ``_View`` adds one to the text it hands over: the
-model then holds what Tk would keep (``model_snapshot``).
+for the picker, a box's state, the text of a text box. The flows take a text
+box's text as ending with one line break, so ``_View`` adds one to the text it
+hands over: the model then holds the form it keeps (``model_snapshot``).
 
-``EditorView`` is the editor's state that Tk keeps in widgets: the selected
+``EditorView`` is the editor's state the core keeps for the UI: the selected
 profile row, the script tab, whether the edit controls are on, and the last two
-syntax checks. The key selection and the expansion page stay in ``AppState``,
-as in Tk. ``state_fields`` turns both into the editor part of ``protocol.State``.
+syntax checks. The key selection and the expansion page stay in ``AppState``.
+``state_fields`` turns both into the editor part of ``protocol.State``.
 
 What the core has no window for (a draw, a relief, a swatch) does nothing: the
 ``State`` after each command is the redraw.
@@ -104,7 +104,7 @@ __all__ = [
 NOTHING_TO_EDIT_TEXT = 'Nothing to edit yet: open a profile folder or connect a duckyPad first.'
 NOTHING_TO_UNDO_TEXT = 'nothing to undo: no key swap or Remove key of the shown profile and slots'
 STALE_TEXT = 'the text was typed for another profile, key or tab; send it before changing the selection'
-_TK_LINE_BREAK = '\n'  # a Tk text box's text always ends with one
+_TRAILING_LINE_BREAK = '\n'  # the flows take a text box's text as ending with one
 _NO_COLOR = ''  # the default button colour: the core draws nothing
 _HIT = SlotBox(left=-1, right=1, top=-1, bottom=1)  # holds the point (0, 0)
 _MISS = SlotBox(left=0, right=0, top=0, bottom=0)  # holds no point
@@ -118,12 +118,12 @@ class CommandCancelledError(Exception):
     """The user chose not to go on (No to the close question); the command changed nothing."""
 
 
-class EditorView:  # gate: mutable: the editor state Tk keeps in widgets; flow thread only
+class EditorView:  # gate: mutable: the editor state the core keeps for the UI; flow thread only
     """The selected profile row, the script tab, the edit controls' state, the last two checks and the two labels.
 
-    ``app_update`` is Tk's app update label, ``stdlib_fetch`` the header editor's "Fetch Latest" button,
+    ``app_update`` is the app update label, ``stdlib_fetch`` the header editor's "Fetch Latest" button,
     ``fw_label`` the firmware label with the duckyPad it was made for (``fw_label``).
-    ``key_undo`` is the last key swap or Remove key (``key_undo``), which Tk does not have; ``settings`` the app settings.
+    ``key_undo`` is the last key swap or Remove key (``key_undo``); ``settings`` the app settings.
     """
 
     __slots__ = (
@@ -156,7 +156,7 @@ class EditorView:  # gate: mutable: the editor state Tk keeps in widgets; flow t
 
 @dataclass(frozen=True)
 class _Input:
-    """What the widgets a flow reads hold for this command (Tk: the boxes, the text boxes, the dialogs)."""
+    """What the UI holds for this command where a flow reads it: the boxes, the text boxes, the dialogs."""
 
     text: str = ''
     color: Rgb | None = None
@@ -174,7 +174,7 @@ def _rgb(color: str) -> Rgb:
 
 
 def _selection(app: AppState, view: EditorView) -> tuple[int, ...]:
-    """The selected row; a row past the end is not selected (Tk drops it when the rows change)."""
+    """The selected row; a row past the end is not selected."""
     profile = view.profile
     return () if profile is None or profile >= len(app.session.profiles) else (profile,)
 
@@ -245,7 +245,7 @@ class _View:
         return self._view.tab is ScriptTab.RELEASE
 
     def text(self) -> str:
-        return self._given.text + _TK_LINE_BREAK
+        return self._given.text + _TRAILING_LINE_BREAK
 
     def show_text(self, text: str) -> None:
         del text  # ``state_fields`` reads the shown script from the model
@@ -281,7 +281,7 @@ class _View:
     # --- the key config (KeyConfigView, KeyPanelView) ---
 
     def name_text(self) -> str:
-        return self._given.text + _TK_LINE_BREAK
+        return self._given.text + _TRAILING_LINE_BREAK
 
     def custom_color_checked(self) -> bool:
         return self._given.checked
@@ -415,11 +415,11 @@ class Editor:
             _run_flushed_edit(handlers[type(edit)], edit)
 
     def recheck(self) -> None:
-        """Check the shown script unless its listing was checked last (Tk: ``repeat_func``'s idle check)."""
+        """Check the shown script unless its listing was checked last (the idle check)."""
         self._check_syntax()
 
     def _editable(self, handler: Callable[[Any], object]) -> Callable[[Any], object]:
-        """``handler``, refused while the edit controls are off (Tk disables them until a load).
+        """``handler``, refused while the edit controls are off (they are off until a load).
 
         After it, a key edit that can no longer be undone is dropped for good (``key_undo``).
         """
@@ -480,7 +480,7 @@ class Editor:
         return ScriptEditorPorts(view=ui, profiles=ui, show_info=self._dialogs.showinfo, clock=time.time)
 
     def _reselect_key(self) -> None:
-        """Click the selected key again (Tk: ``click_selected_key``); the flows call it only with a key selected."""
+        """Click the selected key again; the flows call it only with a key selected."""
         slot = self.app.selected_key
         if slot is None:
             raise TypeError('no key is selected')
@@ -495,7 +495,7 @@ class Editor:
         return self.app.session.profiles[selection[0]] if selection else None
 
     def _slot(self, slot: int) -> int:
-        """``slot`` when the grid shows it (Tk can click only those), else the command is invalid."""
+        """``slot`` when the grid shows it (only those can be clicked), else the command is invalid."""
         if slot not in key_grid_flow.shown_slots(self.app):
             raise InvalidCommandError(f'slot {slot} is not shown')
         return slot
@@ -509,7 +509,7 @@ class Editor:
         key_grid_flow.select_profile(self.app, self.grid_ports())
 
     def _named(self, flow: Callable[[AppState, ProfileListPorts], object]) -> Callable[[Any], object]:
-        """New, Duplicate and Rename: the command's ``new_name`` is the answer to Tk's ``askstring``."""
+        """New, Duplicate and Rename: the command's ``new_name`` is the answer to the flow's ``askstring``."""
 
         def run(command: NewProfile | DuplicateProfile | RenameProfile) -> None:
             flow(self.app, self.profile_ports(_Input(text=command.new_name)))
@@ -517,7 +517,7 @@ class Editor:
         return run
 
     def _remove_profile(self, command: RemoveProfile) -> None:
-        """Tk's Remove; after removing the last row the new last row is selected (owner decision, PR-7)."""
+        """Remove; after removing the last row the new last row is selected (owner decision, PR-7)."""
         del command
         profiles = self.app.session.profiles
         count = len(profiles)
@@ -546,7 +546,7 @@ class Editor:
 
     def _set_keydown_color(self, command: SetKeydownColor) -> None:
         profile = self.selected_profile()
-        checked = profile is not None and profile.kd_color is not None  # Tk's box shows the model
+        checked = profile is not None and profile.kd_color is not None  # the box shows the model
         profile_list_flow.pick_kd_color(
             self.app, self.profile_ports(_Input(color=_rgb(command.color), checked=checked))
         )
@@ -614,7 +614,7 @@ class Editor:
         key_config_flow.rename_key(self.app, self._key_ports(_Input(text=command.text)))
 
     def _remove_key(self, command: RemoveKey) -> None:
-        """Tk's Remove Key; the removed key, scripts included, becomes the edit ``undo_key_edit`` undoes."""
+        """Remove Key; the removed key, scripts included, becomes the edit ``undo_key_edit`` undoes."""
         del command
         profile, slot = self.selected_profile(), self.app.selected_key
         key = None if profile is None or slot is None else cast('dp_key | None', profile.keylist[slot])
@@ -651,7 +651,7 @@ class Editor:
     # --- the script editor and the header ---------------------------------------
 
     def _select_tab(self, command: SelectTab) -> None:
-        """Tk sets the radios' variable, then runs the tab's handler."""
+        """Set the shown tab, then run the tab's handler."""
         self.view.tab = ScriptTab(command.tab)
         show = (
             script_editor_flow.show_release_script if command.tab == 'release' else script_editor_flow.show_press_script
@@ -726,13 +726,15 @@ def _profile_view(app: AppState, profile: dp_profile) -> ProfileView:
 
 
 def _key_editor(app: AppState, view: EditorView, profile: dp_profile) -> KeyEditor | None:
-    """The selected slot as Tk's Key Config and Scripts frames show it (``key_grid_flow._show_key``)."""
+    """The selected slot as the Key Config and Scripts panes show it (``key_grid_flow._show_key``)."""
     slot = app.selected_key
     if slot is None:
         return None
     key = cast('dp_key | None', profile.keylist[slot])
     if key is None:
-        return KeyEditor(slot=slot, exists=False, name_text='', script='', check=None)  # Tk hides the scripts
+        return KeyEditor(
+            slot=slot, exists=False, name_text='', script='', check=None
+        )  # an empty slot has no scripts to show
     line2 = None if has_one_line_labels(app) else key.name_line2
     script = script_text_for(key, on_release=view.tab is ScriptTab.RELEASE)
     return KeyEditor(
@@ -775,7 +777,9 @@ def state_fields(app: AppState, view: EditorView) -> EditorFields:
         expansion_page=app.expansion_page,
         visible_slots=tuple(sorted(key_grid_flow.shown_slots(app))),
         key_name_limit=limit,
-        selected_key=None if profile is None else app.selected_key,  # Tk keeps a stale slot with no profile shown
+        selected_key=None
+        if profile is None
+        else app.selected_key,  # ``AppState`` keeps a stale slot with no profile shown
         tab=view.tab,
         key_editor=None if profile is None else _key_editor(app, view, profile),
         key_undo=undo_view(undoable(view.key_undo, profile, key_grid_flow.shown_slots(app))),

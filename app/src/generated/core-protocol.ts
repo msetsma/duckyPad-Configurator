@@ -79,7 +79,7 @@ export interface Connect {
 /**
  * Write a backup of the model, then make the target equal to it (``save_flow.save_click``).
  *
- * Waits for a running stdlib fetch first, as Tk's Save does.
+ * Waits for a running stdlib fetch first, so the compile uses the fetched stdlib.
  */
 export interface Save {
   readonly name: 'save';
@@ -88,8 +88,8 @@ export interface Save {
 /**
  * Import: ask for a ``duckyPad_Profile.zip`` and add its profile at the end (``save_flow.import_profile``).
  *
- * The questions are Tk's: a ``showinfo``, then an ``askopenfilename``. While ``State.editable`` is
- * False it shows one ``showerror`` and changes nothing (Tk keeps its Import button off then).
+ * The questions are a ``showinfo``, then an ``askopenfilename``. While ``State.editable`` is
+ * False it shows one ``showerror`` and changes nothing.
  */
 export interface ImportProfile {
   readonly name: 'import_profile';
@@ -98,7 +98,7 @@ export interface ImportProfile {
 /**
  * Export: save every profile to the temp folder, zip the ``profiles`` rows into ``folder`` (``export_flow.save_and_zip``).
  *
- * ``profiles`` are rows of ``State.profile_names`` (Tk: the rows picked in its export window); an
+ * ``profiles`` are rows of ``State.profile_names`` (the rows the user picked to export); an
  * empty list does nothing. ``folder`` None asks the UI for one (an ``askdirectory`` question titled
  * ``Export Location``); Cancel does nothing. Waits for a running stdlib fetch first, as Save does.
  */
@@ -113,7 +113,7 @@ export interface ExportProfiles {
  *
  * An operation like the others, so while one runs it is refused (``refused``). Otherwise the
  * core asks the UI to flush its pending text (``FlushRequest``), then, with unsaved changes,
- * asks Tk's close question (``askyesno_warning``, No by default). ``ok`` means close now; No,
+ * asks the close question (``askyesno_warning``, No by default). ``ok`` means close now; No,
  * or no answer, replies ``cancelled``. The only command taken without an accepted ``hello``:
  * with no page attached there is no flush, and unsaved changes reply ``cancelled`` (reload the
  * page to answer). The core does not exit: it ends at end of file on stdin.
@@ -170,10 +170,10 @@ export interface OpenLink {
 }
 
 /**
- * Show an app-data folder in the OS file browser: ``backups`` (Tk's Backups button), the ``stdlib`` cache or ``logs``.
+ * Show an app-data folder in the OS file browser: ``backups``, the ``stdlib`` cache or ``logs``.
  *
- * ``backups`` first shows Tk's ``showinfo`` ("All your backups are here!"). ``logs`` is ``log_setup.LOG_DIR``,
- * where the core writes its log (F16; Tk has no such button). It needs nothing loaded.
+ * ``backups`` first shows a ``showinfo`` ("All your backups are here!"). ``logs`` is ``log_setup.LOG_DIR``,
+ * where the core writes its log (F16). It needs nothing loaded.
  */
 export interface OpenAppFolder {
   readonly name: 'open_app_folder';
@@ -181,7 +181,7 @@ export interface OpenAppFolder {
 }
 
 /**
- * How many model backups a finished Save keeps (F10, the new app's setting; Tk reads ``DUCKYPAD_BACKUP_KEEP``).
+ * How many model backups a finished Save keeps (F10, an app setting).
  *
  * The core starts with ``DUCKYPAD_BACKUP_KEEP`` or its default; this replaces it for every later
  * Save until the core ends (``State.settings``). It needs nothing loaded.
@@ -200,7 +200,7 @@ export interface SelectProfile {
 /**
  * New: insert an empty profile after the selected one (or at the end) and select it (``add_profile``).
  *
- * ``new_name`` is cleaned as Tk cleans it (``profile_store.clean_input``, 15 bytes); a name
+ * ``new_name`` is cleaned by ``profile_store.clean_input`` (15 bytes); a name
  * that cleans to nothing or clashes with another profile, or a full list, changes nothing.
  */
 export interface NewProfile {
@@ -224,7 +224,7 @@ export interface RenameProfile {
  * Remove the selected profile after an ``askyesno_warning`` question (``remove_selected``).
  *
  * The row that took its place is selected; after removing the last row the new last row is
- * selected (owner decision, edge case PR-7; Tk selects nothing). Removing the only profile selects nothing.
+ * selected (owner decision, edge case PR-7). Removing the only profile selects nothing.
  */
 export interface RemoveProfile {
   readonly name: 'remove_profile';
@@ -370,7 +370,7 @@ export interface SetDontRepeat {
 /**
  * The On Press or On Release tab (``show_press_script``, ``show_release_script``; the first release asks a ``showinfo``).
  *
- * It runs no check: send ``check_script`` after it, as Tk's timer checks the shown script.
+ * It runs no check: send ``check_script`` after it to check the shown script.
  */
 export interface SelectTab {
   readonly name: 'select_tab';
@@ -380,7 +380,7 @@ export interface SelectTab {
 /**
  * The script box's text, as CodeMirror gives it, into the shown script of the selected key (``store_edit``).
  *
- * The core adds the one line break a Tk text box ends with, so the model is the one Tk keeps.
+ * The core adds one line break at the end, the form the model keeps a script in.
  * ``profile``, ``slot`` and ``tab`` are the selection the text was typed for: when any changed
  * since (a key command clicks the key again, which shows On Press), the command is ``invalid``
  * and changes nothing. Send it once per pause in typing, then ``check_script``.
@@ -398,7 +398,7 @@ export interface StoreScript {
  *
  * An edit, not a query: it reads the live model and compiles on the flow thread, after the
  * ``store_script`` before it. Unless ``force``, a listing that was checked last is not checked
- * again; send ``force`` after the user header changed (Tk: the header window's Save & Close).
+ * again; send ``force`` after the user header changed.
  */
 export interface CheckScript {
   readonly name: 'check_script';
@@ -428,7 +428,7 @@ export interface HelloReply {
  * ``Session.has_unsaved_changes``. ``target_unknown`` is True from the start of a Save's sync
  * until a Save ends well (``session.TargetUnknown``, B144): the target may hold old and new
  * files, so the UI says to Save again. ``editable`` is False until a load and after a failed
- * Connect (Tk disables its edit controls and Save then); every edit is refused meanwhile.
+ * Connect (the UI disables its edit controls and Save then); every edit is refused meanwhile.
  * ``max_profiles`` is the target model's profile limit (63 on a Pro, 31 on a 2020).
  * ``visible_slots`` are the slots the grid shows: the model's (B13) and the shown expansion
  * module's (``expansion_page``, 0 to 3). ``key_name_limit`` is None while no profile is selected.
@@ -485,7 +485,7 @@ export interface ErrorMessage {
 /**
  * A dialog of the running command. The command waits until the UI sends its ``Answer`` with this ``id``.
  *
- * Questions come one at a time. ``choices`` holds the rows of ``pick_device`` as Tk's text, and
+ * Questions come one at a time. ``choices`` holds the rows of ``pick_device`` as text, and
  * ``devices`` the same rows as columns; both are empty for every other kind.
  */
 export interface Question {
@@ -509,7 +509,7 @@ export interface FlushRequest {
   readonly id: number;
 }
 
-/** The status line's new text (Tk: the line under Connect). */
+/** The status line's new text. */
 export interface Status {
   readonly type: 'status';
   readonly text: string;
@@ -524,7 +524,7 @@ export interface Progress {
 /**
  * The app settings the core holds: ``backup_keep``, how many model backups a finished Save keeps
  * (``SetBackupKeep``; at start ``DUCKYPAD_BACKUP_KEEP`` or 20), and ``ui_scale``, ``DUCKYPAD_UI_SCALE``
- * or 1 (Tk's UI scale, A4), which the new UI takes as its default zoom.
+ * or 1 (A4), which the UI takes as its default zoom.
  */
 export interface AppSettings {
   readonly backup_keep: number;
@@ -532,7 +532,7 @@ export interface AppSettings {
 }
 
 /**
- * The app update label (Tk: "This app (<version>): Checking...", then the check's result).
+ * The app update label: "This app (<version>): Checking...", then the check's result.
  *
  * ``update_available`` marks the label that offers the release page.
  */
@@ -586,7 +586,7 @@ export interface ErrorInfo {
 }
 
 /**
- * The firmware update label (Tk: "Firmware: Unknown" until Connect, then the firmware check's result, D8).
+ * The firmware update label: "Firmware: Unknown" until Connect, then the firmware check's result (D8).
  *
  * It names the connected duckyPad's firmware; with no duckyPad connected (nothing loaded, a local
  * folder, a duckyPad the firmware gate refused) it is "Firmware: Unknown". ``update_available``
@@ -598,9 +598,9 @@ export interface FirmwareUpdate {
 }
 
 /**
- * The selected slot: the name box's text and the shown tab's script, as Tk shows them.
+ * The selected slot: the name box's text and the shown tab's script.
  *
- * ``exists`` is False for an empty slot (Tk then shows the hint instead of the scripts).
+ * ``exists`` is False for an empty slot (the UI then shows a hint instead of the scripts).
  * ``check`` is the last syntax check of the shown script: None before one and for an empty slot.
  */
 export interface KeyEditor {
@@ -685,7 +685,7 @@ export type ScriptTab = 'press' | 'release';
 /**
  * The header editor's "Fetch Latest": ``running`` until it ends, then ``result`` (a ``stdlib_fetch_result`` name).
  *
- * Tk then asks "Fetch result: <result>  See fetched file?"; the UI shows that itself.
+ * The UI shows the result itself.
  */
 export interface StdlibFetch {
   readonly running: boolean;

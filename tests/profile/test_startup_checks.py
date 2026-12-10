@@ -1,4 +1,4 @@
-"""Step 8.5 (B20): the startup stdlib fetch and app update check run in the background, without Tk."""
+"""Step 8.5 (B20): the startup stdlib fetch and app update check run in the background."""
 
 import threading
 import time

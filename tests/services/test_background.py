@@ -1,4 +1,4 @@
-"""Step 8.5 (B20): calls on daemon threads whose results are applied on the caller's thread, without Tk."""
+"""Step 8.5 (B20): calls on daemon threads whose results are applied on the caller's thread."""
 
 import gc
 import threading

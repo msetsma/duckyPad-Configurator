@@ -37,8 +37,8 @@ function slotAt(grid: HTMLElement | null, event: PointerEvent): number | null {
 }
 
 /**
- * Drag state for the grid in `grid`. `canDrag(slot)` says whether a press may start a drag (Tk: only
- * a slot with a key). `onDrop(source, destination)` gets null as destination for a drop off every slot.
+ * Drag state for the grid in `grid`. `canDrag(slot)` says whether a press may start a drag (the caller
+ * allows only a slot with a key). `onDrop(source, destination)` gets null as destination for a drop off every slot.
  */
 export function useKeyDrag(
   grid: RefObject<HTMLElement | null>,

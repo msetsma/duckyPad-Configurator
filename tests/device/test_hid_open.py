@@ -198,7 +198,7 @@ def test_mac_open_failure_gets_the_input_monitoring_hint(
 def test_linux_open_failure_gets_the_udev_rule_hint(
     hid_bus: FakeHidBus, monkeypatch: pytest.MonkeyPatch, platform: Callable[[str], None]
 ) -> None:
-    """F2 5.4: the hint names the rule the .deb and .rpm install, and replaces Tk's "run me in sudo"."""
+    """F2 5.4: the hint names the rule the .deb and .rpm install, and replaces the old "run me in sudo"."""
     platform('linux')
     log: list[str] = []
     _fake_setter(monkeypatch, log)

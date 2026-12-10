@@ -38,7 +38,7 @@ Or add it to a project's `.mcp.json`:
 }
 ```
 
-The server is not part of the PyInstaller builds: the entry shim `duckypad_config` never imports it, so PyInstaller leaves the `mcp` package out. It runs from source only, on Windows, macOS and Linux.
+The server is not part of the app's release packages: the frozen core (`duckypad_core`) never imports it, so PyInstaller leaves the `mcp` package out. It runs from source only, on Windows, macOS and Linux.
 
 ## 2. Tools
 
@@ -126,6 +126,6 @@ The app holds the opened folder in memory, and its Save makes the folder equal t
 | `mcp_app` | `build_server(Workspace)`: an `mcp.server.MCPServer` named `duckypad` with the eight tools, the `INSTRUCTIONS` every client reads, the argument descriptions and hints (`read_only_hint` on the four readers), `RefusedError` turned into `ToolError`; `main(argv)` parses `--root` and runs stdio. |
 | `__main__` | `python -m dpconfig.entrypoints.mcp_server` calls `mcp_app.main`. |
 
-The layer contract `MCP_SERVER` in `tests/test_layer_contract.py` keeps the package away from Tk and from every module that reaches a device (the HID and drive adapters, `file_sync`, `drive_wait`, the Connect, Save and Export flows, `device_wiring`), and only `mcp_app` imports the SDK (`mcp`, `pydantic`). The SDK diverts the process's stdout to stderr while it serves, and `main` starts the log first (`log_setup.configure`, [logging.md](logging.md)), which sends the app's `console` lines to stderr and the log file, so they cannot break the protocol at any time. A line logged during a tool call names that tool in its operation field (`mcp_app._run` sets the context variable `mcp_app._TOOL` for the call); other lines hold `-`.
+The layer contract `MCP_SERVER` in `tests/test_layer_contract.py` keeps the package away from every module that reaches a device (the HID and drive adapters, `file_sync`, `drive_wait`, the Connect, Save and Export flows, `device_wiring`), and only `mcp_app` imports the SDK (`mcp`, `pydantic`). The SDK diverts the process's stdout to stderr while it serves, and `main` starts the log first (`log_setup.configure`, [logging.md](logging.md)), which sends the app's `console` lines to stderr and the log file, so they cannot break the protocol at any time. A line logged during a tool call names that tool in its operation field (`mcp_app._run` sets the context variable `mcp_app._TOOL` for the call); other lines hold `-`.
 
-Tests: `tests/mcp_server/` (Tk-free; `test_mcp_app.py` also starts the module as a subprocess and calls it over stdio).
+Tests: `tests/mcp_server/` (`test_mcp_app.py` also starts the module as a subprocess and calls it over stdio).

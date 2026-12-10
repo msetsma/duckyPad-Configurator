@@ -1,10 +1,10 @@
-"""Connect's firmware gate and the firmware update label, without Tk (step 7.7).
+"""Connect's firmware gate and the firmware update label (step 7.7).
 
-Moved from ``duckypad_config.py`` with its behaviour unchanged. Step 7.3 put the
-supported window and the verdict in ``fw_window``; the dialogs, the routing to
-the update pages and the label live here, over ``ui_ports.FwGatePorts``, which
-the GUI (``tk_gui.fw_gate_ports``) builds per call. The GUI keeps
-``dpp_is_fw_compatible`` as the callable Connect gets as ``fw_compatible``.
+Step 7.3 put the supported window and the verdict in ``fw_window``; the
+dialogs, the routing to the update pages and the label live here, over
+``ui_ports.FwGatePorts``, which the core process and the CLI ``push`` build per
+call. They pass ``dpp_is_fw_compatible`` as the callable Connect gets as
+``fw_compatible``.
 """
 
 from collections.abc import Callable

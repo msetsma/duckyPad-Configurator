@@ -1,4 +1,4 @@
-"""The script editor's live syntax check, without Tk.
+"""The script editor's live syntax check.
 
 ``check_syntax`` in the GUI compiles the shown script with
 ``check_listing`` and shows the label text and error line of

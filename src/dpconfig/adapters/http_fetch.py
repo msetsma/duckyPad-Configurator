@@ -1,4 +1,4 @@
-"""HTTP GET for the update checks and the stdlib download, without Tk.
+"""HTTP GET for the update checks and the stdlib download.
 
 ``HttpGet`` is the one call the services make: ``fetch(url, timeout_s)`` returns
 the response body as text, or raises ``domain_errors.NetworkError`` when the

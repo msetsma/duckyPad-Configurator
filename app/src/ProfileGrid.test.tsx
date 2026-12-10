@@ -307,7 +307,7 @@ describe('layout (G9, G10, G11, G13)', () => {
 });
 
 describe('keyGrid helpers', () => {
-  it('landscape order matches ui_layout.landscape_placements', () => {
+  it('landscape order turns the pad a quarter to the left', () => {
     const expected: number[] = [];
     for (let row = 0; row < 4; row++) for (let column = 0; column < 5; column++) expected.push(4 * column + (3 - row));
     expect(switchOrder([...Array(20).keys()], true)).toEqual(expected);

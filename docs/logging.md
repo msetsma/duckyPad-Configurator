@@ -1,6 +1,6 @@
 # Logging (F16)
 
-The core process, the `push` command, the MCP server and the new app's shell write one log format to stderr and to a rotated file each; the shell's file also holds the React page's errors and warnings. The Tk app does not change (D16): it prints what it always printed and writes no file.
+The core process, the `push` command, the MCP server and the new app's shell write one log format to stderr and to a rotated file each; the shell's file also holds the React page's errors and warnings.
 
 ## 1. Where the lines go
 
@@ -10,11 +10,10 @@ The core process, the `push` command, the MCP server and the new app's shell wri
 | `push` (`cli.__main__.main`) | yes | `<app data>/logs/cli.log` | stays the command's own output on stdout, out of the file |
 | MCP server (`mcp_app.main`) | yes | `<app data>/logs/mcp_server.log` | in the log (stderr and file), never stdout |
 | New app's shell and page (`app/src-tauri/src/shell_log.rs`) | yes | `<app data>/logs/shell.log` | none |
-| Tk app | unchanged | none | stdout, bare message, as before |
 
 `<app data>` is `shared.app_save_path` (the folder of the backups). `<app log dir>` is Tauri's `app_log_dir`.
 
-The new app's More menu has a **Logs** item: it sends `open_app_folder` with `folder` `logs`, and the core shows `<app data>/logs` (`log_setup.LOG_DIR`) in the OS file browser, as it shows the backups folder, without the backups notice. The Tk app has no such item (D16).
+The new app's More menu has a **Logs** item: it sends `open_app_folder` with `folder` `logs`, and the core shows `<app data>/logs` (`log_setup.LOG_DIR`) in the OS file browser, as it shows the backups folder, without the backups notice.
 
 The shell finds `<app data>` from Tauri's `data_dir`, the folder platformdirs starts from (`shell_log::log_dir`: `dekuNukem/duckypad_config/logs` on Windows, `duckypad_config/logs` elsewhere), or from the variable platformdirs reads first when it names an absolute folder (`shell_log::data_root`: `WIN_PD_OVERRIDE_APPDATA` on Windows, `XDG_DATA_HOME` on macOS; on Linux Tauri reads `XDG_DATA_HOME` itself). It logs its start with the app's version, the core's start error, the core's exit code when the core ends while the window stays open (INFO for 0, ERROR otherwise; a normal close ends the shell first and logs none), the forced close's question and a window state it cannot write. The page sends its lines with the `page_log` command (logger `page`, `error` or `warning` only, cut to 4000 characters):
 

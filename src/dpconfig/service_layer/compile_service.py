@@ -1,4 +1,4 @@
-"""Compile every key script to DSVM bytecode the way Save does, without Tk.
+"""Compile every key script to DSVM bytecode the way Save does.
 
 Errors are raised as ``domain_errors.CompileError`` whose text is the dialog
 message the GUI shows: the key, the script line (counted in the user's script,
@@ -220,7 +220,7 @@ def compile_all_scripts(
     Raises ``CompileError`` (or ``ScriptTooLargeError``) carrying the dialog text.
     The user header and stdlib are preprocessed once, when the first key compiles;
     every compile still gets its own deep copy (B2). ``after_key`` runs after each
-    compiled key (step 8.2: Save pumps Tk there); its exceptions propagate unchanged.
+    compiled key (step 8.2: Save pumps the UI there); its exceptions propagate unchanged.
     ``device_type`` is the target model: a duckyPad 2020 reads less of a file than a Pro (B121).
     """
     imports = cache(partial(build_import_dict, setting))

@@ -1,4 +1,4 @@
-"""App and firmware update checks against the GitHub API, without Tk.
+"""App and firmware update checks against the GitHub API.
 
 Each check returns an ``UpdateStatus``, which ``update_label`` turns into the
 label. Any network or payload error reports ``UNKNOWN`` instead of raising. The

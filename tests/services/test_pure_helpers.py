@@ -1,4 +1,4 @@
-"""Step 7.3: the Tk-free helpers lifted out of ``duckypad_config.py`` keep today's output.
+"""Step 7.3: the helpers lifted out of the original GUI script keep today's output.
 
 Each ``_legacy_*`` function copies the GUI code at ``3ed70df`` line for line,
 with type hints added and the bare excepts narrowed to the only errors they

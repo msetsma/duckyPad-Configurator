@@ -1,7 +1,7 @@
-"""F2 phase 3: Open folder, Connect and Save through the core ask the questions the Tk GUI asks, in its order.
+"""F2 phase 3: Open folder, Connect and Save through the core ask the questions the flows ask, in their order.
 
 Each scenario runs twice on its own copy of a folder: once straight through the
-flows as ``tk_gui`` calls them, with a scripted dialog fake; once through the
+flows as a UI calls them, with a scripted dialog fake; once through the
 core as messages from a fake peer, with the dialog bridge. Behind both are the
 same record fakes of ``tests/profile`` (no device: the scan, the firmware check
 and the drive are fakes, the sync is a file copy). Both must ask the same
@@ -179,7 +179,7 @@ SCENARIOS = {
         tree=_tree('pro_typical'),
         steps=(Step('connect'),),
         answers=(True, TARGET, True, True),
-        order=(INFO, FOLDER, MADE_FROM, USE_ON),  # the Input Monitoring hint, not Tk's Yes/No (F6)
+        order=(INFO, FOLDER, MADE_FROM, USE_ON),  # the Input Monitoring hint, not a Yes/No question (F6)
         scan=None,
         platform='darwin',
     ),
@@ -187,7 +187,7 @@ SCENARIOS = {
         tree=_tree('pro_typical'),
         steps=(Step('connect'),),
         answers=(True, TARGET, True, True),
-        order=(INFO, FOLDER, MADE_FROM, USE_ON),  # the udev rule hint, OK/Cancel as Tk's sudo text (F2 5.4)
+        order=(INFO, FOLDER, MADE_FROM, USE_ON),  # the udev rule hint, OK/Cancel as the old sudo text (F2 5.4)
         scan=None,
         platform='linux',
     ),
@@ -314,12 +314,12 @@ def _text(side: Side, message: str | None) -> str | None:
     return None if message is None else message.replace(str(side.root), '<side>')
 
 
-# --- the direct run, as tk_gui calls the flows ---------------------------------------------------
+# --- the direct run, the flows called directly --------------------------------------------------
 
 
 @dataclass
 class ScriptedUi:  # gate: mutable: a recorder; answers run out into the kind's No
-    """Tk's dialogs and status line as the flows see them: answers from a list, then No."""
+    """The dialogs and status line as the flows see them: answers from a list, then No."""
 
     side: Side
     answers: list[object]
@@ -385,7 +385,7 @@ def _run_direct(side: Side, answers: Sequence[object], last_step: int | None = N
     session.settings.stdlib_line_list = list(STDLIB_LINES)
     ui = ScriptedUi(side, list(answers))
     editor = Editor(app, EditorView(), cast('BridgeDialogs', ui))
-    grid = CoreGrid(editor)  # as Tk's grid view: the profile selection and the edit controls
+    grid = CoreGrid(editor)  # the grid view: the profile selection and the edit controls
     adapters = side.adapters(session)
     fw_ports = FwGatePorts(
         dialogs=ui,
@@ -405,7 +405,7 @@ def _run_direct(side: Side, answers: Sequence[object], last_step: int | None = N
     )
     save_ui = device_wiring.SaveUi(msc_drive=lambda info: None, progress=lambda text: None, pump=lambda: None)
     connect_deps = adapters.connect_deps(connect_ui)
-    # The core shows the macOS Input Monitoring or the Linux udev rule hint where Tk asks its own question (F6).
+    # The core shows the macOS Input Monitoring or the Linux udev rule hint where the flow alone asks its own question (F6).
     connect_deps = replace(connect_deps, open_failed_hint=connect_prompts.open_failed_hint(connect_deps.platform))
     connect_ports = ConnectPorts(ui, ui, grid, connect_deps, GRID_ERRORS)
     save_ports = SavePorts(ui, ui, grid, adapters.save_deps(save_ui, DEFAULT_BACKUP_KEEP))
@@ -417,9 +417,9 @@ def _run_direct(side: Side, answers: Sequence[object], last_step: int | None = N
                 connect_flow.open_folder(session, connect_ports, str(side.target))
             case 'connect':
                 connect_flow.connect_button_click(session, connect_ports)
-            case 'save' if not editor.view.editable:  # Tk's Save button is off until a load; the core says so
+            case 'save' if not editor.view.editable:  # Save needs a load; the core says so
                 ui.showerror('Error', save_refusal_text(session))
-            case 'save':  # with the selected profile, as the core passes it (F13); Tk passes none
+            case 'save':  # with the selected profile, as the core passes it (F13)
                 selected = editor.selected_profile()
                 save_flow.save_click(session, save_ports, profile_name=None if selected is None else str(selected.name))
             case 'touch':
@@ -584,7 +584,9 @@ def _side(tmp_path: Path, name: str, scenario: Scenario) -> Side:
 
 
 @pytest.mark.parametrize('name', SCENARIOS)
-def test_the_core_asks_what_tk_asks_in_its_order(tmp_path: Path, make_peer: Callable[..., Peer], name: str) -> None:
+def test_the_core_asks_what_the_flows_ask_in_their_order(
+    tmp_path: Path, make_peer: Callable[..., Peer], name: str
+) -> None:
     scenario = SCENARIOS[name]
     direct_side = _side(tmp_path, 'direct', scenario)
     direct = _run_direct(direct_side, scenario.answers)
@@ -705,7 +707,7 @@ def test_a_kept_backup_count_below_one_or_not_a_whole_number_is_a_bad_message(
 def test_save_waits_for_a_running_stdlib_fetch_before_the_compile(
     tmp_path: Path, make_peer: Callable[..., Peer]
 ) -> None:
-    """Tk's order (owner decision 5): the fetch ends and its result is applied, then the compile starts."""
+    """The order of owner decision 5: the fetch ends and its result is applied, then the compile starts."""
     scenario = SCENARIOS['open_with_unsaved_edits']
     side = _side(tmp_path, 'core', scenario)
     peer = make_peer(build=_core_build(side))
@@ -728,7 +730,7 @@ def test_save_waits_for_a_running_stdlib_fetch_before_the_compile(
 
 
 def test_a_finished_background_call_is_applied_on_the_flow_thread_while_idle(make_peer: Callable[..., Peer]) -> None:
-    """As Tk's ``repeat_func``: no command needed, and never on the thread that reads stdin."""
+    """No command needed, and never on the thread that reads stdin."""
     peer = make_peer()
     peer.hello()
     threads: list[str] = []
@@ -744,7 +746,7 @@ def test_a_finished_background_call_is_applied_on_the_flow_thread_while_idle(mak
 
 
 def test_save_with_nothing_loaded_says_so_and_writes_nothing(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
-    """Tk's Save button is off until a load; the core answers such a Save with one error and no backup."""
+    """Save needs a load; the core answers such a Save with one error and no backup."""
     side = _side(tmp_path, 'core', SCENARIOS['open_with_unsaved_edits'])
     peer = make_peer(build=_core_build(side))
     peer.hello()

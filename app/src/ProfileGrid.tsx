@@ -60,7 +60,7 @@ ${profile.name}`;
   }
 
   const { drag, start, takeClick } = useKeyDrag(grid, (slot) => editable && keys.has(slot), (source, destination) => {
-    // Tk: a drop on a slot swaps and selects it; a drop off every slot selects the dragged key again.
+    // A drop on a slot swaps and selects it; a drop off every slot selects the dragged key again.
     if (destination === null) select(source);
     else move(source, destination);
   });

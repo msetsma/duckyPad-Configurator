@@ -1,4 +1,4 @@
-"""What Save's error dialogs say after the cause, without Tk (B152).
+"""What Save's error dialogs say after the cause (B152).
 
 A Save that stopped is finished by pressing Save again: on a duckyPad 2020 the
 mirror follows every HID op (B119), a drive or local folder is read again, and

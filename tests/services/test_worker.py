@@ -1,4 +1,4 @@
-"""Step 8.3 (B11): one job at a time on a worker thread while the caller pumps, without Tk."""
+"""Step 8.3 (B11): one job at a time on a worker thread while the caller pumps."""
 
 import gc
 import threading
@@ -208,7 +208,7 @@ def test_a_second_job_is_refused_while_one_runs() -> None:
 
 
 def test_the_worker_never_runs_the_cyclic_collector() -> None:
-    """It would finalize closed dialogs' Tk variables, with Tk calls, off the Tk thread."""
+    """It would run the finalizers of objects the caller's thread owns off that thread."""
     freed: list[threading.Thread] = []
     assert gc.isenabled()
 

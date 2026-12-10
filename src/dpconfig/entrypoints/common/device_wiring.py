@@ -1,6 +1,6 @@
 """The device, sync and file adapters behind Connect, Save, Export and the drive wait, for any UI.
 
-Taken from ``tk_gui`` (F2 preparation slice 3). It is the composition of the
+F2 preparation slice 3. It is the composition of the
 adapters with the service layer's ports, and needs ``dpconfig.adapters.shared``,
 so it cannot be in the service layer. What only a UI can do comes in as
 arguments or in ``ConnectUi`` / ``SaveUi``. The records carry the raw calls; the

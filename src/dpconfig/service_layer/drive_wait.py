@@ -1,8 +1,8 @@
-"""The wait for the duckyPad Pro's USB drive, without Tk (step 7.8; its own module since step 8.4).
+"""The wait for the duckyPad Pro's USB drive (step 7.8; its own module since step 8.4).
 
-The order is as before: status text, ``pump`` (``root.update``), sleep. Every
-outside call is injected through ``MscWait``, which ``tk_gui`` and the core
-process build per call and ``offload`` wraps so the blocking ones run on the
+The order is as before: status text, ``pump``, sleep. Every outside call is
+injected through ``MscWait``, which the core process and the CLI ``push``
+build per call and ``offload`` wraps so the blocking ones run on the
 worker. While a lookup runs, its ``tick`` writes the count each time it changed (B184).
 """
 
@@ -28,10 +28,10 @@ def run_lookup_here(lookup: Callable[[], str | None], tick: Callable[[], object]
 
 @dataclass(frozen=True)
 class MscWait:
-    """What the wait for the duckyPad's USB drive calls; ``tk_gui.msc_wait`` builds it per call.
+    """What the wait for the duckyPad's USB drive calls; ``device_wiring.msc_wait`` builds it per call.
 
     ``mountpoint``: the drive label to look for instead of the device's own (``DUCKYPAD_MS_MOUNTPOINT``);
-    ``status``: shows a line in the status bar; ``pump``: lets Tk redraw (``root.update``);
+    ``status``: shows a line in the status bar; ``pump``: lets the UI redraw;
     ``run_lookup(lookup, tick)``: runs one drive lookup and calls ``tick`` on this thread while it waits
     (``offload`` runs the lookup on the worker; the default runs it here, without a tick).
     """
@@ -100,7 +100,7 @@ def _wait_for_drive(disk_label: str, wait: MscWait) -> str | None:
     countdown = _Countdown(wait)
     lookup = partial(wait.get_drive, disk_label)
     while True:
-        # Read before the lookup, which pumps Tk and can take seconds while Windows mounts the drive:
+        # Read before the lookup, which pumps the UI and can take seconds while Windows mounts the drive:
         # time lost in it always gets one more lookup, which finds a drive that showed up meanwhile.
         started_past_timeout = countdown.elapsed() > wait.timeout_s
         duckypad_drive_path = wait.run_lookup(lookup, countdown.tick)  # B184

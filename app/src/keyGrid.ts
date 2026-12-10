@@ -20,8 +20,8 @@ export function isChannel(slot: number): boolean {
 }
 
 /**
- * The switch slots in screen order (row by row). Landscape turns the pad a quarter to the left
- * (`ui_layout.landscape_placements`): portrait column c becomes row 3 - c, portrait row r becomes column r.
+ * The switch slots in screen order (row by row). Landscape turns the pad a quarter to the left:
+ * portrait column c becomes row 3 - c, portrait row r becomes column r.
  */
 export function switchOrder(visible: readonly number[], landscape: boolean): number[] {
   const switches = visible.filter(isSwitch);
@@ -42,7 +42,7 @@ export function switchCaption(slot: number, model: DeviceModel, key: KeyView | u
   return `Key ${Math.floor(slot / GRID_COLUMNS) * columns + slot % GRID_COLUMNS + 1}`;
 }
 
-/** Tk's rotary captions (`ui_layout.ROTARY_CAPTIONS`): RE1 is the upper knob; turn right, turn left, push. */
+/** The rotary encoder captions: RE1 is the upper knob; turn right, turn left, push. */
 export function encoderCaption(slot: number): string {
   const offset = slot - ENCODER_SLOTS.first;
   return `RE${offset < 3 ? 1 : 2} ${['→', '←', '↓'][offset % 3]}`;

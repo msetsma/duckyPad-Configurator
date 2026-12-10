@@ -180,7 +180,7 @@ export class CoreClient {
         // A new operation starts with no status or progress line of its own yet.
         if (state.operation && state.operation !== running)
           return this.set({ state, status: null, progress: null, finished: null });
-        // The status line keeps the last text of an operation that ended, as Tk's does (Save's "Done!").
+        // The status line keeps the last text of an operation that ended (Save's "Done!").
         // A close refused during it may be tried again now, so its card goes.
         if (!state.operation && running)
           return this.set({

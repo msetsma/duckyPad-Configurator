@@ -181,7 +181,7 @@ class Connect(Record):
 class Save(Record):
     """Write a backup of the model, then make the target equal to it (``save_flow.save_click``).
 
-    Waits for a running stdlib fetch first, as Tk's Save does.
+    Waits for a running stdlib fetch first, so the compile uses the fetched stdlib.
     """
 
     kind: ClassVar[CommandKind] = CommandKind.OPERATION
@@ -191,8 +191,8 @@ class Save(Record):
 class ImportProfile(Record):
     """Import: ask for a ``duckyPad_Profile.zip`` and add its profile at the end (``save_flow.import_profile``).
 
-    The questions are Tk's: a ``showinfo``, then an ``askopenfilename``. While ``State.editable`` is
-    False it shows one ``showerror`` and changes nothing (Tk keeps its Import button off then).
+    The questions are a ``showinfo``, then an ``askopenfilename``. While ``State.editable`` is
+    False it shows one ``showerror`` and changes nothing.
     """
 
     kind: ClassVar[CommandKind] = CommandKind.OPERATION
@@ -202,7 +202,7 @@ class ImportProfile(Record):
 class ExportProfiles(Record):
     """Export: save every profile to the temp folder, zip the ``profiles`` rows into ``folder`` (``export_flow.save_and_zip``).
 
-    ``profiles`` are rows of ``State.profile_names`` (Tk: the rows picked in its export window); an
+    ``profiles`` are rows of ``State.profile_names`` (the rows the user picked to export); an
     empty list does nothing. ``folder`` None asks the UI for one (an ``askdirectory`` question titled
     ``Export Location``); Cancel does nothing. Waits for a running stdlib fetch first, as Save does.
     """
@@ -218,7 +218,7 @@ class CloseRequest(Record):
 
     An operation like the others, so while one runs it is refused (``refused``). Otherwise the
     core asks the UI to flush its pending text (``FlushRequest``), then, with unsaved changes,
-    asks Tk's close question (``askyesno_warning``, No by default). ``ok`` means close now; No,
+    asks the close question (``askyesno_warning``, No by default). ``ok`` means close now; No,
     or no answer, replies ``cancelled``. The only command taken without an accepted ``hello``:
     with no page attached there is no flush, and unsaved changes reply ``cancelled`` (reload the
     page to answer). The core does not exit: it ends at end of file on stdin.
@@ -436,9 +436,9 @@ class EditorCheck(Record):
 
 
 class KeyEditor(Record):
-    """The selected slot: the name box's text and the shown tab's script, as Tk shows them.
+    """The selected slot: the name box's text and the shown tab's script.
 
-    ``exists`` is False for an empty slot (Tk then shows the hint instead of the scripts).
+    ``exists`` is False for an empty slot (the UI then shows a hint instead of the scripts).
     ``check`` is the last syntax check of the shown script: None before one and for an empty slot.
     """
 
@@ -462,7 +462,7 @@ class KeyUndo(Record):
 
 
 class AppUpdate(Record):
-    """The app update label (Tk: "This app (<version>): Checking...", then the check's result).
+    """The app update label: "This app (<version>): Checking...", then the check's result.
 
     ``update_available`` marks the label that offers the release page.
     """
@@ -472,7 +472,7 @@ class AppUpdate(Record):
 
 
 class FirmwareUpdate(Record):
-    """The firmware update label (Tk: "Firmware: Unknown" until Connect, then the firmware check's result, D8).
+    """The firmware update label: "Firmware: Unknown" until Connect, then the firmware check's result (D8).
 
     It names the connected duckyPad's firmware; with no duckyPad connected (nothing loaded, a local
     folder, a duckyPad the firmware gate refused) it is "Firmware: Unknown". ``update_available``
@@ -486,7 +486,7 @@ class FirmwareUpdate(Record):
 class StdlibFetch(Record):
     """The header editor's "Fetch Latest": ``running`` until it ends, then ``result`` (a ``stdlib_fetch_result`` name).
 
-    Tk then asks "Fetch result: <result>  See fetched file?"; the UI shows that itself.
+    The UI shows the result itself.
     """
 
     running: bool
@@ -496,7 +496,7 @@ class StdlibFetch(Record):
 class AppSettings(Record):
     """The app settings the core holds: ``backup_keep``, how many model backups a finished Save keeps
     (``SetBackupKeep``; at start ``DUCKYPAD_BACKUP_KEEP`` or 20), and ``ui_scale``, ``DUCKYPAD_UI_SCALE``
-    or 1 (Tk's UI scale, A4), which the new UI takes as its default zoom.
+    or 1 (A4), which the UI takes as its default zoom.
     """
 
     backup_keep: int
@@ -511,7 +511,7 @@ class State(Record):
     ``Session.has_unsaved_changes``. ``target_unknown`` is True from the start of a Save's sync
     until a Save ends well (``session.TargetUnknown``, B144): the target may hold old and new
     files, so the UI says to Save again. ``editable`` is False until a load and after a failed
-    Connect (Tk disables its edit controls and Save then); every edit is refused meanwhile.
+    Connect (the UI disables its edit controls and Save then); every edit is refused meanwhile.
     ``max_profiles`` is the target model's profile limit (63 on a Pro, 31 on a 2020).
     ``visible_slots`` are the slots the grid shows: the model's (B13) and the shown expansion
     module's (``expansion_page``, 0 to 3). ``key_name_limit`` is None while no profile is selected.
@@ -597,7 +597,7 @@ class DeviceChoice(Record):
 class Question(Record):
     """A dialog of the running command. The command waits until the UI sends its ``Answer`` with this ``id``.
 
-    Questions come one at a time. ``choices`` holds the rows of ``pick_device`` as Tk's text, and
+    Questions come one at a time. ``choices`` holds the rows of ``pick_device`` as text, and
     ``devices`` the same rows as columns; both are empty for every other kind.
     """
 
@@ -622,7 +622,7 @@ class FlushRequest(Record):
 
 
 class Status(Record):
-    """The status line's new text (Tk: the line under Connect)."""
+    """The status line's new text."""
 
     type: Literal['status'] = 'status'
     text: str

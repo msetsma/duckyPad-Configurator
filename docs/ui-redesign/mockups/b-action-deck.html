@@ -1007,7 +1007,7 @@ svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-widt
   const num = (slot) => (S.model === 'pro' ? slot + 1 : visible().indexOf(slot) + 1);
   const isKey = (k) => Boolean(k && !k.drop);
   // Portrait: row-major. Landscape turns the pad a quarter to the left: portrait column c becomes
-  // row (cols - 1 - c), portrait row r becomes column r (ui_layout.landscape_placements).
+  // row (cols - 1 - c), portrait row r becomes column r (the old app's landscape placement).
   function place(slot) {
     const c = slot % 4, r = Math.floor(slot / 4);
     return S.land ? { row: cols() - c, col: r + 1 } : { row: r + 1, col: c + 1 };

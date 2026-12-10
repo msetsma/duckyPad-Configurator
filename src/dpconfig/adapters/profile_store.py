@@ -1,4 +1,4 @@
-"""Read and write a duckyPad profile tree (the SD card layout), without Tk.
+"""Read and write a duckyPad profile tree (the SD card layout).
 
 Writing mirrors the in-memory model to a folder: ``profile_info.txt``,
 ``user_header.txt``, and per profile ``config.txt``, ``key<N>.txt``,

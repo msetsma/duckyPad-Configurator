@@ -7,7 +7,7 @@ This is fork `msetsma/duckyPad-Configurator`. Push to `origin`, never to `upstre
 - Keep every feature: 2020 (HID), Pro (MSC), local folder, backups, import/export, user header, stdlib, encoders, expansion modules, update checks. Keep every platform: Windows, macOS, Linux and their packaged builds. Never narrow one to simplify a change.
 - Work on features in `docs/roadmap.md` order. Fix a bug that risks data loss first.
 - Change behaviour only to fix a bug in `docs/tech-debt.md` or for an owner-decided roadmap feature, and cover it with tests.
-- D16: make no change to the Tk UI (`src/dpconfig/entrypoints/tk/`). New work goes to the core process and the new app (`app/`).
+- The new app (`app/`) and its core process (`src/dpconfig/entrypoints/core_process/`) are the only GUI. The Tk app was removed on 2026-12-10.
 
 ## Data safety
 
@@ -27,7 +27,6 @@ This is fork `msetsma/duckyPad-Configurator`. Push to `origin`, never to `upstre
 - Never work around a layer contract; change the contract deliberately. Toolkit-neutral UI code goes to `service_layer` when it fits that contract unchanged, else to `entrypoints/common`.
 - Keep GUI state in `AppState` and its `Session`. Add no module globals for state.
 - A worker job or background call touches no widget, model or setting. A new operation that compiles for a save first waits on `startup_checks.finish_stdlib_fetch`.
-- Do not add Tk UI tests (D19).
 
 ## Before you push
 

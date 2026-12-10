@@ -1,4 +1,4 @@
-"""F2 preparation slice 3: storing and checking the user header, without Tk (the window is ``ui/test_ui_header_editor.py``)."""
+"""F2 preparation slice 3: storing and checking the user header."""
 
 import pytest
 

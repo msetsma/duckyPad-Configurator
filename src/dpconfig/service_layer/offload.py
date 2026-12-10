@@ -1,10 +1,10 @@
 """Connect's, Save's, Import's and Export's ports with the blocking calls on a worker (steps 8.3 and 8.4, B11).
 
-Tk-free. ``tk_gui`` wraps the ports at click time, so ``connect_ports`` and ``save_ports``
-still carry the real callables. Each wrapped call blocks its flow as before and
-pumps ``ports.status.update`` (``root.update``) while it waits. The drive wait
-and the firmware gate are built inside the flow, so ``tk_gui`` wraps their
-records there. Dialogs, the compile and the tree write stay on the Tk thread.
+The core process wraps the ports per operation, so the ports it builds still
+carry the real callables. Each wrapped call blocks its flow as before and
+pumps ``ports.status.update`` while it waits. The drive wait and the firmware
+gate are built inside the flow, so the core wraps their records there.
+Dialogs, the compile and the tree write stay on the flow thread.
 """
 
 from collections.abc import Callable
@@ -31,7 +31,7 @@ def _offloaded[**P, T](function: Callable[P, T], jobs: JobRunner, pump: Callable
 
 
 def offload_connect(ports: ConnectPorts, jobs: JobRunner) -> ConnectPorts:
-    """``ports`` whose scan, waits, RTC, SD dump and tree load run through ``jobs``; progress shows on the Tk thread."""
+    """``ports`` whose scan, waits, RTC, SD dump and tree load run through ``jobs``; progress shows on the flow thread."""
     deps, pump = ports.deps, ports.status.update
 
     def dump_sd(hid_path: bytes, dump_path: str, backup_path: str, progress: ProgressCallback | None) -> bool:
@@ -55,7 +55,7 @@ def offload_connect(ports: ConnectPorts, jobs: JobRunner) -> ConnectPorts:
 
 
 def offload_drive_wait(wait: MscWait, jobs: JobRunner) -> MscWait:
-    """``wait`` whose drive lookup, reboot and sleep run through ``jobs``; its status and clock stay on the Tk thread.
+    """``wait`` whose drive lookup, reboot and sleep run through ``jobs``; its status and clock stay on the flow thread.
 
     A lookup pumps the wait's tick, so the count moves while one lookup blocks the worker (B184).
     """

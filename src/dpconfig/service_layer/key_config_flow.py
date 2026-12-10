@@ -1,10 +1,8 @@
-"""The Key Config frame's logic, Tk-free (step 7.9d): rename, remove, the key colour and the two key options.
+"""The Key Config frame's logic (step 7.9d): rename, remove, the key colour and the two key options.
 
-Moved from the Key Config handlers in ``duckypad_config.py`` with their
-behaviour unchanged. Each function takes the GUI state
-(``app_state.AppState``) and one ``ui_ports.KeyConfigPorts`` record; the GUI
-builds that record on every call (``tk_gui.key_config_ports``) and
-tests pass fakes.
+Each function takes the GUI state (``app_state.AppState``) and one
+``ui_ports.KeyConfigPorts`` record; the core process builds that record on
+every call (``editor.Editor``) and tests pass fakes.
 
 Every handler starts with the GUI's "is a key selected" guard
 (``app_state.has_selected_key``), then reads the profile selection again for

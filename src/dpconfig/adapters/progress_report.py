@@ -1,7 +1,7 @@
-"""Progress reporting for long device and sync operations, without Tk.
+"""Progress reporting for long device and sync operations.
 
 Device code takes an optional ``ProgressCallback``. The GUI passes one that
-shows the text in its status line and runs ``root.update()``; tests and scripts
+shows the text in its status line and lets the UI redraw; tests and scripts
 pass a recorder or nothing.
 """
 

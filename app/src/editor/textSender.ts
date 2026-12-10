@@ -4,7 +4,7 @@
 import type { Command, ErrorCode, FlushEdit, Reply } from '../generated/core-protocol';
 import { isTextEdit, PendingText } from './pendingText';
 
-/** The pause in typing after which the text goes to the core and is checked (Tk: 0.75 s for the script, 0.5 s for the header). */
+/** The pause in typing after which the text goes to the core and is checked, for the script and the header alike. */
 export const TEXT_PAUSE_MS = 500;
 
 const QUIET_TEXT: readonly ErrorCode[] = ['refused'];

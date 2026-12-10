@@ -1,8 +1,8 @@
 """Port fakes for ``key_config_flow`` (step 7.9d): the Key Config frame, the profile selection and the colour picker.
 
-``FakeKeyConfigView`` holds the name box (``name_text()`` adds the trailing
-line break Tk's ``get('1.0', 'end')`` returns) and the three option boxes, as
-Tk's ``IntVar`` values. ``make_key_config_run`` wires it, a fixed profile
+``FakeKeyConfigView`` holds the name box (``name_text()`` adds a trailing
+line break, as a multi-line text box returns) and the three option boxes, as
+integer values. ``make_key_config_run`` wires it, a fixed profile
 selection, a colour picker that answers from a queue and the three refresh
 callbacks into ``ui_ports.KeyConfigPorts``; every call goes to one ordered log,
 so a test sees the order of reads, dialogs and redraws.
@@ -20,7 +20,7 @@ __all__ = ['FakeColorPicker', 'FakeKeyConfigView', 'FakeSelection', 'KeyConfigRu
 
 @dataclass(frozen=True)
 class FakeKeyConfigView:
-    """The name box (without Tk's trailing break) and the boxes' variables; ``calls`` is the run's log."""
+    """The name box (without the trailing break) and the boxes' variables; ``calls`` is the run's log."""
 
     name: str = ''
     custom_color: int = 0

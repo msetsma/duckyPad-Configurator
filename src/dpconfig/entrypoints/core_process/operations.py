@@ -3,15 +3,15 @@
 Open folder, Connect, Save, Import, Export, the close request and F17's firmware
 update (``FlashFirmware``, in ``firmware``). Each first asks
 the UI for its pending text edits (``bridge.Questions.flush``) and runs them, so
-the operation sees the text the UI holds (Tk: ``ui_pending_edits``); no answer
+the operation sees the text the UI holds; no answer
 cancels the operation. "Fetch Latest" and the app update check run as background
 calls whose results the flow thread applies between commands (``core.Core``).
 The links and the app-data folders (``OpenLink``, ``OpenAppFolder``) are edits that
 need nothing loaded; the core opens them, so the Linux root notice stays one rule.
 
-Each handler runs on the core's flow thread, builds its ports per call as
-``tk_gui`` does, puts the blocking calls on ``AppState.jobs`` with ``offload``,
-and calls the same flow function as the Tk button. The adapters come from
+Each handler runs on the core's flow thread, builds its ports per call,
+puts the blocking calls on ``AppState.jobs`` with ``offload``,
+and calls the operation's flow function. The adapters come from
 ``device_wiring`` through ``Adapters``; tests build an ``Adapters`` from the
 record fakes of ``tests/profile`` instead, so no test reaches a device.
 
@@ -119,10 +119,10 @@ NOT_TRANSFERABLE_TEXT = (
     'Import and Export are off until the next Connect: the duckyPad changed since its profiles were loaded '
     '(a firmware update, or a Connect that did not finish). Press Connect, or open a profile folder.'
 )
-EXPORT_TITLE = 'Export Location'  # Tk: ``tk_gui.ask_export_dir``
-BACKUPS_TITLE = 'Backups'  # Tk: ``tk_gui.backup_button_click``
+EXPORT_TITLE = 'Export Location'  # the title of Export's folder question
+BACKUPS_TITLE = 'Backups'  # the title of the info box before the backup folder opens
 BACKUPS_TEXT = 'All your backups are here!\n\nCopy back to SD card to restore'
-# Tk's welcome lines (``tk_gui.WELCOME_LINES``), the last one for a log: the core's console is its stderr,
+# The welcome lines, the last one for a log: the core's console is its stderr,
 # which the shell appends to core.log, so they mark where each run starts.
 WELCOME_LINES = (
     '\n\n--------------------------',
@@ -188,7 +188,7 @@ class Adapters:
 
     @classmethod
     def real(cls, config: AppConfig) -> 'Adapters':
-        """The app's adapters (``device_wiring``), as the Tk app uses them."""
+        """The app's real adapters (``device_wiring``)."""
 
         def open_url(url: str, notice: Callable[[], object]) -> None:
             web_links.open_url_safe(url, show_root_notice=notice)
@@ -228,12 +228,12 @@ def transfer_refusal_text(session: Session) -> str:
 
 
 def _show_folder(path: str) -> None:
-    """Show ``path`` as Tk's Backups button does: ``open`` on macOS, ``xdg-open`` on Linux, else the browser call."""
+    """Show ``path`` in the OS file browser: ``open`` on macOS, ``xdg-open`` on Linux, else the browser call."""
     backup_folder.open_backup_folder(path, sys.platform, webbrowser.open)
 
 
 def start_app_update_check(app: AppState, view: EditorView, version: str) -> None:
-    """Show "Checking..." and start the app update check; the flow thread shows its result later (Tk: ``show_app_update``)."""
+    """Show "Checking..." and start the app update check; the flow thread shows its result later."""
 
     def show(style: update_label.UpdateLabel) -> None:
         view.app_update = AppUpdate(text=style.text, update_available=style.clickable)
@@ -245,9 +245,9 @@ def start_app_update_check(app: AppState, view: EditorView, version: str) -> Non
 
 
 def prepare_app_data() -> None:
-    """The app-data folders, then the welcome lines, as ``tk_gui.prepare_app_data``; the lock file goes in the first.
+    """The app-data folders, then the welcome lines; the lock file goes in the first.
 
-    ``dpds_libs`` comes with the stdlib load (``startup_checks.load_stdlib``), as in Tk.
+    ``dpds_libs`` comes with the stdlib load (``startup_checks.load_stdlib``).
     """
     ensure_dir(app_save_path)
     ensure_dir(backup_path)
@@ -257,7 +257,7 @@ def prepare_app_data() -> None:
 
 
 class CoreGrid:
-    """``ui_ports.GridView`` for Connect and Save over the core's editor, as ``tk_gui``'s grid view is over Tk's."""
+    """``ui_ports.GridView`` for Connect and Save over the core's editor."""
 
     def __init__(self, editor: Editor) -> None:
         self._editor = editor
@@ -272,7 +272,7 @@ class CoreGrid:
         key_grid_flow.refresh_profile(self._editor.app, self._editor.grid_ports())
 
     def enable_buttons(self) -> None:
-        """The edit controls on (Tk: ``TkSession.enable_controls``)."""
+        """The edit controls on."""
         self._editor.view.editable = True
 
     def show_relf(self) -> None:
@@ -284,7 +284,7 @@ class CoreGrid:
         key_grid_flow.show_model(self._editor.app, self._editor.grid_ports())
 
     def select_first_profile(self) -> None:
-        """Select row 0 (Tk: ``select_set(0)``, which selects nothing in an empty list)."""
+        """Select row 0; an empty list selects nothing."""
         self._editor.view.profile = 0 if self._editor.app.session.profiles else None
 
 
@@ -334,7 +334,7 @@ class Operations:
         }
 
     def _flushed_first(self, handler: Callable[[Any], object]) -> Callable[[Any], object]:
-        """``handler`` after the UI's pending text edits ran (Tk: ``ui_pending_edits``); no answer cancels it."""
+        """``handler`` after the UI's pending text edits ran; no answer cancels it."""
 
         def run(command: Record) -> object:
             # The shell's close may come with no page attached: then no page holds text, and the
@@ -351,7 +351,7 @@ class Operations:
         connect_flow.open_folder(self._app.session, self._connect_ports(), command.path)
 
     def connect(self, command: Connect) -> None:
-        """Tk's Connect; the firmware label then names the connected duckyPad, or stays as before when none loaded."""
+        """Connect; the firmware label then names the connected duckyPad, or stays as before when none loaded."""
         del command
         view = self._editor.view
         before = view.fw_label
@@ -359,7 +359,7 @@ class Operations:
         view.fw_label = fw_label.kept_label(before, view.fw_label, self._app.session.device)
 
     def import_profile(self, command: ImportProfile) -> None:
-        """Tk's Import button (off until a load): ``save_flow.import_profile``."""
+        """Import (refused until a load): ``save_flow.import_profile``."""
         del command
         if not self._editor.view.editable:
             self._dialogs.showerror('Error', transfer_refusal_text(self._app.session))
@@ -367,14 +367,14 @@ class Operations:
         save_flow.import_profile(self._app.session, offload.offload_save(self._save_ports(), self._app.jobs))
 
     def export_profiles(self, command: ExportProfiles) -> None:
-        """Tk's Export window, once the profiles are picked: the folder, then ``export_flow.save_and_zip``."""
+        """Export, once the profiles are picked: the folder, then ``export_flow.save_and_zip``."""
         if not self._editor.view.editable:
             self._dialogs.showerror('Error', transfer_refusal_text(self._app.session))
             return
         count = len(self._app.session.profiles)
         if any(not 0 <= row < count for row in command.profiles):
             raise InvalidCommandError(f'the profile rows {command.profiles} are not all in 0..{count - 1}')
-        if not command.profiles:  # Tk: Select with no profile picked does nothing
+        if not command.profiles:  # no profile picked: nothing to export
             return
         folder = command.folder if command.folder is not None else self._dialogs.askdirectory(EXPORT_TITLE)
         if not folder:
@@ -384,9 +384,9 @@ class Operations:
         export_flow.save_and_zip(self._app, ports, deps, command.profiles, folder)
 
     def close_request(self, command: CloseRequest) -> None:
-        """The window's close (Tk: ``close_flow.close_handler`` when idle): with unsaved changes, ask first.
+        """The window's close: with unsaved changes, ask first.
 
-        Returns to close; raises ``CommandCancelledError`` to keep the window. As in Tk, a check that
+        Returns to close; raises ``CommandCancelledError`` to keep the window. A check that
         raises counts as unsaved, so Yes always closes.
         """
         del command
@@ -399,7 +399,7 @@ class Operations:
             raise CommandCancelledError('the window stays open')
 
     def fetch_stdlib(self, command: FetchStdlib) -> None:
-        """The header editor's "Fetch Latest": nothing while one runs (Tk turns the button off)."""
+        """The header editor's "Fetch Latest": nothing while one runs."""
         del command
         view = self._editor.view
         if view.stdlib_fetch is not None and view.stdlib_fetch.running:
@@ -412,9 +412,9 @@ class Operations:
         self._adapters.fetch_stdlib(self._app, show)
 
     def open_link(self, command: OpenLink) -> None:
-        """A link of the window (Tk: the resource buttons, the doc labels, the update labels); also before a load.
+        """A link of the window (the resource buttons, the doc labels, the update labels); also before a load.
 
-        ``firmware_update`` is Tk's ``fw_gate.fw_update_click``: the connected duckyPad's update page while
+        ``firmware_update`` is the firmware label's click: the connected duckyPad's update page while
         ``State.fw_update`` offers one, else nothing.
         """
         if command.link != 'firmware_update':
@@ -425,7 +425,7 @@ class Operations:
             self._open_url(url)
 
     def open_app_folder(self, command: OpenAppFolder) -> None:
-        """Tk's Backups button (an info box, then the folder), the stdlib cache (Tk: after "Fetch Latest") or the log folder."""
+        """The backup folder (an info box, then the folder), the stdlib cache or the log folder."""
         if command.folder == 'backups':
             self._dialogs.showinfo(BACKUPS_TITLE, BACKUPS_TEXT)
             self._adapters.open_folder(backup_path)
@@ -463,9 +463,9 @@ class Operations:
         console.info('backups to keep: %d', command.keep)
 
     def save(self, command: Save) -> None:
-        """Tk's ``save_click``: wait for a running stdlib fetch, then Save; the duckyPad then shows the selected profile.
+        """``save_flow.save_click``: wait for a running stdlib fetch, then Save; the duckyPad then shows the selected profile.
 
-        Tk's Save button is off until a load and after a failed Connect; here such a Save gets an
+        Until a load and after a failed Connect, a Save gets an
         error and writes nothing. The selected profile's name goes to Save (F13).
         """
         del command
@@ -489,7 +489,7 @@ class Operations:
             has_unsaved_changes=self._app.session.has_unsaved_changes,
         )
         deps = self._adapters.connect_deps(ui)
-        # F6: a failed open on macOS shows the Input Monitoring hint, not Tk's sudo question.
+        # F6: a failed open on macOS shows the Input Monitoring hint, not a sudo question.
         deps = replace(deps, open_failed_hint=connect_prompts.open_failed_hint(deps.platform))
         ports = ConnectPorts(
             dialogs=self._dialogs, status=self._status, grid=CoreGrid(self._editor), deps=deps, grid_errors=GRID_ERRORS
@@ -507,7 +507,7 @@ class Operations:
         return self._dialogs.pick_device(rows, [fw_label.device_choice(info) for info in infos])
 
     def _fw_compatible(self, info: DeviceInfo) -> bool:
-        """Tk's gate, with the label held for ``info``; a model this app does not know gets a message (DV-9)."""
+        """The firmware gate (``fw_gate``), with the label held for ``info``; a model this app does not know gets a message (DV-9)."""
         view = self._editor.view
 
         def shown(style: UpdateLabel) -> None:
@@ -530,7 +530,7 @@ class Operations:
         return compatible
 
     def _msc_drive(self, info: DeviceInfo) -> str | None:
-        wait = self._adapters.msc_wait(self._status.set, _nothing)  # Tk shows the wait in the status line too
+        wait = self._adapters.msc_wait(self._status.set, _nothing)  # the wait shows in the status line too
         return drive_wait.msc_drive_path(info, offload.offload_drive_wait(wait, self._app.jobs))
 
     def _open_url(self, url: str) -> None:

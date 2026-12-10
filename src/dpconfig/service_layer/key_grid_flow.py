@@ -1,11 +1,10 @@
-"""The key grid's logic and the refreshes that span the frames, Tk-free (step 7.9e).
+"""The key grid's logic and the refreshes that span the frames (step 7.9e).
 
-Moved from ``duckypad_config.py`` with its behaviour unchanged: drawing the key
-slots, a key click, Rotate, dragging a key, the expansion pages, the profile
-refresh, a profile pick and the reset after Connect. Each function takes the
-GUI state (``app_state.AppState``) and one ``ui_ports.KeyGridPorts``
-record; the GUI builds that record on every call
-(``tk_gui.key_grid_ports``) and tests pass fakes.
+Drawing the key slots, a key click, Rotate, dragging a key, the expansion
+pages, the profile refresh, a profile pick and the reset after Connect. Each
+function takes the GUI state (``app_state.AppState``) and one
+``ui_ports.KeyGridPorts`` record; the core process builds that record on every
+call (``editor.Editor.grid_ports``) and tests pass fakes.
 
 Slots are numbered in ``key_slots.SLOT_ORDER`` (0-19 onboard, 20-25 rotary
 encoder, 26-35 spare, 36-67 expansion), the order of the GUI's
@@ -242,8 +241,8 @@ def rotate(state: AppState, ports: KeyGridPorts) -> None:
 def find_slot(boxes: Iterable[SlotBox], x_root: int, y_root: int, visible: Container[int]) -> int | None:
     """The first ``visible`` slot whose area holds the point strictly inside it; None when no slot does.
 
-    B13 (fixed in step 7.11): a slot the grid does not show keeps its last area
-    in Tk, so only the ``visible`` slots count.
+    B13 (fixed in step 7.11): a slot the grid does not show may keep its last
+    area, so only the ``visible`` slots count.
     """
     for slot, box in enumerate(boxes):
         if slot in visible and box.left < x_root < box.right and box.top < y_root < box.bottom:

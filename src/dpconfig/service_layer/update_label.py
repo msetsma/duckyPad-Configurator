@@ -1,7 +1,7 @@
-"""Text and colours of the "This app" and "Firmware" update labels, without Tk.
+"""Text and colours of the "This app" and "Firmware" update labels.
 
 Moved from ``ui_text`` in step L5a, so ``fw_gate`` does not import the GUI layer.
-``LabelColors`` (``ui_theme.Theme.label_colors``) are a label's normal colours. An
+``LabelColors`` are a label's normal colours. An
 available update is black on orange in every theme (B41).
 """
 

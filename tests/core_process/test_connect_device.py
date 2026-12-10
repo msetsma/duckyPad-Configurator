@@ -3,7 +3,7 @@
 The core runs in this process behind a fake peer, over the rig of ``test_flush_close_transfer``: the
 scan, the drive, the SD dump and the firmware check are the record fakes of ``tests/profile``, and the
 browser is a recorder, so no test reaches a device or the network. The dialog order of Connect stays
-pinned by ``test_operations`` against the Tk flows.
+pinned by ``test_operations`` against the flows run directly.
 """
 
 from collections.abc import Callable, Mapping

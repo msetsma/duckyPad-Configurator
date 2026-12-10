@@ -4,7 +4,7 @@ import { Listbox, ListboxItem } from '@ui-sdk/react/listbox';
 import { useState, type KeyboardEvent } from 'react';
 import type { DeviceChoice, Question } from './generated/core-protocol';
 
-/** Tk's heading of the picker (`ui_dialogs.pick_duckypad`). */
+/** The heading of the picker. */
 export const PICKER_HEADING = 'Multiple duckyPads detected!';
 
 interface DevicePickerProps {
@@ -15,11 +15,11 @@ interface DevicePickerProps {
 
 /**
  * Model, Serial and Firmware per duckyPad the scan found. Arrows move, Enter or a double-click picks, Select picks
- * the selected row (nothing when none is), Escape or Cancel stops Connect (-1), as closing Tk's picker does.
+ * the selected row (nothing when none is), Escape or Cancel stops Connect (-1).
  */
 export function DevicePicker({ question, onAnswer }: DevicePickerProps) {
   const [selected, setSelected] = useState<string | null>(null);
-  // An older core sends only Tk's text rows: show each as one column.
+  // An older core sends only text rows: show each as one column.
   const rows: readonly DeviceChoice[] = question.devices.length
     ? question.devices : question.choices.map((row) => ({ model: row.trim(), serial: '', firmware: '' }));
 

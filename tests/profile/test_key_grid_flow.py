@@ -1,6 +1,6 @@
-"""Step 7.9e: ``key_grid_flow``, the key grid's logic and the cross-frame refreshes, over fake ports (no Tk).
+"""Step 7.9e: ``key_grid_flow``, the key grid's logic and the cross-frame refreshes, over fake ports.
 
-The bodies were moved 1:1 from ``duckypad_config.py``; these tests pin what
+The bodies were moved 1:1 from the original GUI script; these tests pin what
 each function reads and draws and in which order across the frames (one shared
 log): the key-name limit before the slots are placed, the slot looks (colour,
 text, dimmed, the ``dim_unused is False`` quirk), a key click (the border, the
@@ -363,7 +363,7 @@ def test_find_slot_takes_the_first_match_and_stops_measuring() -> None:
 
 
 def test_find_slot_skips_a_slot_that_is_not_visible() -> None:
-    """B13 (fixed in step 7.11): a hidden slot keeps its last area in Tk, so it must not be hit."""
+    """B13 (fixed in step 7.11): a hidden slot keeps its last area, so it must not be hit."""
     boxes = [_box(0), _box(0), _box(0)]
     assert key_grid_flow.find_slot(boxes, 5, 5, {2}) == 2
     assert key_grid_flow.find_slot(boxes, 5, 5, set()) is None

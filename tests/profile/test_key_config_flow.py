@@ -1,6 +1,6 @@
-"""Step 7.9d: ``key_config_flow``, the Key Config frame's logic over fake ports (no Tk).
+"""Step 7.9d: ``key_config_flow``, the Key Config frame's logic over fake ports.
 
-The bodies were moved 1:1 from ``duckypad_config.py``; these tests pin each
+The bodies were moved 1:1 from the original GUI script; these tests pin each
 handler's guards, the order of selection reads, dialogs and redraws, what a
 rename stores (also a new key in an empty slot), the colour picker's initial
 colour and title, the ``last_rgb`` coupling, the stored option values and the

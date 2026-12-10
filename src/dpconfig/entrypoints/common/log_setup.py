@@ -16,11 +16,10 @@ The level applies to the app's own loggers (``APP_LOGGERS``); every other logger
 at INFO or above, so a library's DEBUG lines (the MCP SDK's carry the tool arguments,
 script text included) never reach a log.
 
-The console (``console_log.console``, the lines the Tk app prints) joins the log in the
+The console (``console_log.console``, the lines the app prints for the user) joins the log in the
 core and the MCP server: its stdout handler goes and its records reach the two handlers
 above. ``push`` keeps it as its own output on stdout and out of the file, since it echoes
-every dialog's text and a compile error quotes the script line. The Tk app never calls
-``configure``, so what it prints does not change (D16).
+every dialog's text and a compile error quotes the script line.
 
 B177 and B178 hold for both handlers: a write the OS refuses goes to
 ``logging.Handler.handleError`` and never reaches the caller, and a line stderr's codec

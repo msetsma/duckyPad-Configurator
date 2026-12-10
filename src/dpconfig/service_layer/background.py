@@ -1,10 +1,10 @@
-"""Calls that run on daemon threads while the app goes on; the Tk thread applies their results (step 8.5, B20).
+"""Calls that run on daemon threads while the app goes on; the flow thread applies their results (step 8.5, B20).
 
 ``start`` is for the startup network calls and "Fetch Latest": the window does
 not wait for them, closing the app ends them, and they may run next to a ``worker.JobRunner`` job.
 A call must not touch widgets, the model, a setting or a HID device. Its result
-reaches the app only when the Tk thread calls ``apply_finished`` (the idle
-timer) or ``finish`` (Save and Export). Every method belongs to the Tk thread.
+reaches the app only when the flow thread calls ``apply_finished`` (the core's
+idle tick) or ``finish`` (Save and Export). Every method belongs to the flow thread.
 """
 
 import gc
@@ -20,7 +20,7 @@ __all__ = ['BackgroundCalls']
 
 @dataclass(frozen=True)
 class _Pending:
-    """A started call: its thread, and what applies its result on the Tk thread."""
+    """A started call: its thread, and what applies its result on the flow thread."""
 
     name: str
     thread: Thread
@@ -31,7 +31,7 @@ class BackgroundCalls:
     """The calls whose results are not applied yet.
 
     The cyclic garbage collector is off while there are any, for the reason in
-    ``worker._collector_paused``: on their threads it could finalize Tk variables.
+    ``worker._collector_paused``: on their threads it could run finalizers of the flow thread's objects.
     ``JobRunner`` leaves it off then, and results are never applied inside a job.
     """
 

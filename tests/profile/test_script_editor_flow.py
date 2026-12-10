@@ -1,6 +1,6 @@
-"""Step 7.9c: ``script_editor_flow``, the Scripts frame's logic over fake ports (no Tk).
+"""Step 7.9c: ``script_editor_flow``, the Scripts frame's logic over fake ports.
 
-The bodies were moved 1:1 from ``duckypad_config.py``; these tests pin each
+The bodies were moved 1:1 from the original GUI script; these tests pin each
 handler's guards, the one-time notice and its text, what an edit stores (B48),
 the On Release colour rule, the order of reads and draws, and the live check's
 memo, highlight and label. The syntax check compiles for real. The tab handlers do nothing without a

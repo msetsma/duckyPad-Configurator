@@ -3,7 +3,7 @@
 Planning is in ``sync_scan`` (reads the two trees) and ``sync_plan`` (pure: scan -> ops), execution in
 ``sync_exec``. Imports run one way only:
 ``file_sync -> sync_exec -> hid_op`` and ``file_sync -> sync_scan -> sync_plan``.
-Progress goes to an optional callback, so nothing here needs Tk.
+Progress goes to an optional callback, so nothing here needs a UI.
 
 ``plan_sync`` and ``apply_sync`` split the same work in two so Save can show
 the plan's profile deletes before running it (``profile_delete_confirm``).

@@ -25,10 +25,10 @@ Paths are under `src/`. Firmware is not in this repo. Device-side semantics are 
 | `dpconfig/adapters/scan_md5.py` | MD5 cache from recent backups |
 | `dpconfig/service_layer/connect_flow.py` | Connect: scan, device pick, firmware gate call, RTC sync, then load (`_load_pro` over MSC, `_load_dp20` over the HID dump) |
 | `dpconfig/service_layer/fw_gate.py` | The firmware gate `is_dp_fw_valid` and its dialogs, over `ui_ports.FwGatePorts`; the window itself is `fw_window.FW_WINDOWS` |
-| `dpconfig/entrypoints/tk/ui_dialogs.py` | Device picker `pick_duckypad` |
-| `dpconfig/service_layer/drive_wait.py` | The MSC wait `msc_drive_path` over a frozen `MscWait`; Tk-free |
+| `dpconfig/entrypoints/core_process/fw_label.py` | The device picker's rows (`device_choice`); the picker is a question to the new app's page |
+| `dpconfig/service_layer/drive_wait.py` | The MSC wait `msc_drive_path` over a frozen `MscWait` |
 | `dpconfig/service_layer/save_flow.py` | Save: backup tree, `_ready_target` (B18, B175), plan, confirmations, device backup, sync, eject and reboot |
-| `tk_gui` | The GUI wrappers that build the ports (`connect_ports`, `save_ports`, `msc_wait`), with the device calls from `device_wiring` |
+| `dpconfig/entrypoints/core_process/operations.py` | The core's Connect and Save: they build the ports per command, with the device calls from `device_wiring` (the CLI's `push` does the same) |
 
 Which transport is used for what:
 
@@ -70,12 +70,12 @@ Info reply, decoded by `make_dp_info_dict`:
 
 ### 2.1 After the scan (`connect_flow.connect_button_click`, `connect_flow._connect_and_load`)
 
-- 0 devices: "duckyPad not found!" dialog, then optional local-folder picker. Several devices: a picker list (`ui_dialogs.pick_duckypad`, behind the GUI wrapper `tk_gui.ask_user_to_select_a_duckypad`). A scan that returns `None` shows the per-platform dialog of `connect_prompts` (B17).
-- Firmware gate `fw_gate.is_dp_fw_valid` (Tk-free, over `ui_ports.FwGatePorts`; Connect reaches it through `tk_gui.dpp_is_fw_compatible`): Pro and 2020 both need `3.0.0 <= fw <= 3.10.0`. The window and the pure check live in `fw_window` (`FW_WINDOWS`, `check`, `FwStatus`); `is_dp_fw_valid` keeps the too-old / too-new dialogs. An unknown model returns `FwStatus.UNKNOWN` without a dialog, which also aborts the connect.
+- 0 devices: "duckyPad not found!" dialog, then optional local-folder picker. Several devices: a picker list (a question to the page, with `fw_label.device_choice` rows; `push` never picks). A scan that returns `None` shows the per-platform dialog of `connect_prompts` (B17).
+- Firmware gate `fw_gate.is_dp_fw_valid` (over `ui_ports.FwGatePorts`; Connect reaches it through `ConnectDeps.fw_compatible`): Pro and 2020 both need `3.0.0 <= fw <= 3.10.0`. The window and the pure check live in `fw_window` (`FW_WINDOWS`, `check`, `FwStatus`); `is_dp_fw_valid` keeps the too-old / too-new dialogs. An unknown model returns `FwStatus.UNKNOWN`, which also aborts the connect; the core then shows `fw_label.UNKNOWN_MODEL_TEXT` (DV-9).
 - 2020 only: `hid_find.wait_for_start(info)`, 5 s when the info reply says that it may be starting (B158, §7).
 - `hid_common.duckypad_sync_rtc(hid_path)`, a 0.1 s sleep, then branch on `dp_model`: 24 -> MSC (§6, `connect_flow._load_pro`), 20 -> HID dump (§5, `connect_flow._load_dp20`).
 
-`device_model.DuckyPadDevice` state, held in `APP_STATE.session.device`:
+`device_model.DuckyPadDevice` state, held in `AppState.session.device`:
 
 | Field | Values |
 |---|---|
@@ -89,7 +89,7 @@ Info reply, decoded by `make_dp_info_dict`:
 
 Every HID open of the app (`hid_common.query_info` and `duckypad_sync_rtc`, `hid_find`, `hid_op.duckypad_hid_sw_reset` and `show_profile`, `dp20_dumpsd.dump_sd`, `sync_exec.apply_ops_hid`) goes through `hid_open.open_path(handle, path)`. On macOS hidapi opens a device exclusively by default (it seizes it), and the exclusive open fails without root. So on macOS the helper first calls `hid_darwin_set_open_exclusive(0)` of hidapi (`hidapi_darwin.h`) through `ctypes`, on the shared object of the `hid` module, which links hidapi statically, and reads the mode back with `hid_darwin_get_open_exclusive`. hidapi keeps one global mode and sets it to exclusive on its first `hid_init()`, which runs when the `hid` module is imported; the helper still sets the non-exclusive mode before every open, to be safe. When the library has no such symbol the helper logs that once and opens with hidapi's default; when the mode does not read back as 0 it logs that and opens anyway. Linux and Windows open as before.
 
-The non-exclusive open works as root and as a normal user, but a normal user also needs the Input Monitoring permission for the app (F2 phase 5.1). Without it the open fails with `OSError: open failed`, the same error as any other failed open, so `scan_duckypads` returns `None` (§2). `connect_prompts.open_failed_hint` gives the Input Monitoring guidance on macOS for the new UI's Connect error, and on Linux the udev rule guidance (`UDEV_RULE_HINT`: the new app's `.deb` and `.rpm` install `tools/hw/41-duckypad.rules` as `/usr/lib/udev/rules.d/41-duckypad.rules`, F2 5.4); the Tk dialog keeps its text (`scan_failed_text`), because the Tk UI gets no changes (owner decision D16, 2026-12-05).
+The non-exclusive open works as root and as a normal user, but a normal user also needs the Input Monitoring permission for the app (F2 phase 5.1). Without it the open fails with `OSError: open failed`, the same error as any other failed open, so `scan_duckypads` returns `None` (§2). `connect_prompts.open_failed_hint` gives the Input Monitoring guidance on macOS for the new UI's Connect error, and on Linux the udev rule guidance (`UDEV_RULE_HINT`: the new app's `.deb` and `.rpm` install `tools/hw/41-duckypad.rules` as `/usr/lib/udev/rules.d/41-duckypad.rules`, F2 5.4); without a hint (the CLI's `push`) the per-platform text `scan_failed_text` stays.
 
 ## 3. Report format
 
@@ -218,11 +218,11 @@ sequenceDiagram
 
 ## 6. Pro mass-storage mode (`drive_wait.msc_drive_path`, `hid_op`; at `e8d5d58` `duckypad_config.py:440-467`, `hid_op.py:14-72`)
 
-Connect (`connect_flow._load_pro`) and Save (`save_flow._ready_target`) reach the wait through the GUI wrapper `tk_gui.put_duckypad_in_msc_mode_and_get_drive_path`, which passes the frozen `drive_wait.MscWait` that `tk_gui.msc_wait` builds per call with `device_wiring.msc_wait` (mount point, timeout, drive lookup, reset, status line, Tk pump, sleep and clock). `offload.offload_drive_wait` puts the drive lookup (through `MscWait.run_lookup`), the reset and the sleep on the worker. The core process's Connect and Save use the same wait, with the core's status line and no pump.
+Connect (`connect_flow._load_pro`) and Save (`save_flow._ready_target`) reach the wait through `ConnectDeps.msc_drive` / `SaveDeps.msc_drive`, which the core builds per call over the frozen `drive_wait.MscWait` of `device_wiring.msc_wait` (mount point, timeout, drive lookup, reset, status line, pump, sleep and clock; the core's pump does nothing). `offload.offload_drive_wait` puts the drive lookup (through `MscWait.run_lookup`), the reset and the sleep on the worker. The CLI's `push` and `flash` use the same wait inline.
 
 1. Volume label (`drive_wait.msc_disk_label`): `DUCKYPAD_MS_MOUNTPOINT` (`app_config.ENV_MSC_MOUNTPOINT`) if set, else `f"DP{hid_msg[6]}_{hid_msg[9]:02X}{hid_msg[10]:02X}"`, i.e. model plus the low 16 bits of the serial, e.g. `DP24_1A2B`. This mirrors the label the firmware gives the card at boot (`app_main` in `main.c`: `f_setlabel` with `"DP24_%02x%02x"` of the last two MAC bytes; B45, closed as not a bug).
 2. `hid_op.get_duckypad_drive(label)`. If already mounted, use it.
-3. Else `duckypad_hid_sw_reset(info, reboot_into_usb_msc_mode=1)`, then poll every `drive_wait.MSC_POLL_S` (0.5 s), pumping Tk (`root.update`) and showing a countdown in the status line, until `MscWait.timeout_s`. The count is the time left when it is written, never below 0. While one lookup runs on the worker, the job's pump (`_Countdown.tick`) writes the count each time it changed, so it keeps moving during a slow lookup in the new app and in Tk (B184); a wait that is not offloaded (the CLI's `push`, `flash`) runs the lookup inline and writes the count between lookups only. A lookup that started before the timeout and found nothing gets one more lookup, so a drive that showed up during a slow lookup or a blocked Tk pump is still found; the wait can so end up to two lookups and one poll after the timeout. The timeout comes from `DUCKYPAD_MS_TIMEOUT` (`app_config.AppConfig.msc_timeout_s`, default `app_config.DEFAULT_MSC_TIMEOUT_S` = 20 s). Timeout -> None -> "duckyPad didn't show up in time!".
+3. Else `duckypad_hid_sw_reset(info, reboot_into_usb_msc_mode=1)`, then poll every `drive_wait.MSC_POLL_S` (0.5 s), calling `MscWait.pump` and showing a countdown in the status line, until `MscWait.timeout_s`. The count is the time left when it is written, never below 0. While one lookup runs on the worker, the job's pump (`_Countdown.tick`) writes the count each time it changed, so it keeps moving during a slow lookup in the new app (B184); a wait that is not offloaded (the CLI's `push`, `flash`) runs the lookup inline and writes the count between lookups only. A lookup that started before the timeout and found nothing gets one more lookup, so a drive that showed up during a slow lookup is still found; the wait can so end up to two lookups and one poll after the timeout. The timeout comes from `DUCKYPAD_MS_TIMEOUT` (`app_config.AppConfig.msc_timeout_s`, default `app_config.DEFAULT_MSC_TIMEOUT_S` = 20 s). Timeout -> None -> "duckyPad didn't show up in time!".
 
 Drive lookup and eject by OS:
 
@@ -271,11 +271,11 @@ The Windows eject (`win_volume`, through pywin32's `win32file`), as a normal use
 Planning happens once, in `file_sync.plan_sync`, for every connection type; `file_sync.apply_sync` only runs a finished plan. `save_flow._sync_to_target` (called from `save_flow.save_click`) does this:
 
 1. `save_flow._ready_target` makes sure the target folder is there and, for a Pro, is the drive with its label (B18, B175, §8).
-2. `file_sync.plan_sync(APP_STATE.session.root_path, backup, protected)` (through `ports.deps.plan_sync`) runs `sync_scan.get_file_sync_ops` and returns a frozen `sync_plan.SyncPlan`. Nothing is written yet.
+2. `file_sync.plan_sync(AppState.session.root_path, backup, protected)` (through `ports.deps.plan_sync`) runs `sync_scan.get_file_sync_ops` and returns a frozen `sync_plan.SyncPlan`. Nothing is written yet.
 3. It asks about profile deletes (`save_flow.confirm_profile_deletes`, `profile_delete_confirm`).
 4. It asks about stale key files (`save_flow.ask_stale_key_files`, `stale_key_files`); on Yes it plans again with those paths released.
 5. It copies the device tree to `<backup>_device_before_save/` (`save_flow.back_up_device`, `device_backup`; `<backup>_<n>_device_before_save/`, n = 2, 3..., when that name is taken; a failure stops Save).
-6. It runs `file_sync.apply_sync(plan, APP_STATE.session.device, progress)`, then `save_flow._reboot_device`.
+6. It runs `file_sync.apply_sync(plan, AppState.session.device, progress)`, then `save_flow._reboot_device`.
 
 `apply_sync` dispatches on `connection_type`:
 
@@ -332,7 +332,7 @@ sequenceDiagram
     participant P as duckyPad 2020
     S->>M: plan_sync(hid_dump, backup, protected): sync_scan.get_file_sync_ops()
     S->>S: confirm deletes, stale key files, device backup
-    S->>M: apply_sync(plan, APP_STATE.session.device)
+    S->>M: apply_sync(plan, AppState.session.device)
     M->>H: sync_exec.apply_ops_hid -> hid_op.do_hid_fileop per op
     loop each op
         alt rmf
@@ -357,10 +357,10 @@ sequenceDiagram
 - Every HID read has a 5 s timeout (B11, device part; `hid_transport.READ_TIMEOUT_MS`).
 - File-op replies are checked and BUSY is resent (B9); the RTC reply is still not checked.
 - Every device handle is closed in `finally`.
-- The 2020 SD dump and the sync run on a worker, one job at a time, so HID calls never overlap; their progress is shown on the Tk thread, followed by `root.update()` (B11). The scan, the RTC, the reset, the eject and the drive wait's calls run there too, on every platform. On macOS this is not tested: hidapi's `hid_init` uses the importing thread's run loop and `hid_enumerate` runs the caller's. hidapi holds the GIL in open and close, so a slow one can still freeze the window. Those updates run with the window's input locked, so no second operation or edit can start in the middle.
+- The 2020 SD dump and the sync run on a worker, one job at a time, so HID calls never overlap; their progress is shown on the core's flow thread (B11). The scan, the RTC, the reset, the eject and the drive wait's calls run on the worker too, on every platform. On macOS this is not tested: hidapi's `hid_init` uses the importing thread's run loop and `hid_enumerate` runs the caller's. hidapi holds the GIL in open and close, so a slow one can still delay the core's main thread. The core refuses every edit and operation meanwhile, so no second operation or edit can start in the middle.
 - A scan exception (`None`): `connect_prompts` gives every platform a dialog, Windows included (B17).
 - Sync is not atomic, but every write runs before the removals and a changed file is copied over in place (B10), and a new profile is listed only when its folder is complete (B114). A Save that stops inside `profile_info.txt` still leaves a short or empty list.
-- `save_flow._ready_target` (B18, B175): for a Pro over MSC it always calls the MSC wait (`ports.deps.msc_drive`, i.e. `put_duckypad_in_msc_mode_and_get_drive_path`), which first looks the drive up by its label (§6) and sends no reboot when it is mounted. The returned path becomes the new `APP_STATE.session.root_path`, so the plan, the device backup, the sync and the eject all use the drive with the Pro's label: another USB drive that took the Pro's old Windows letter, or a folder left at an old mount point, is never the target (B175). When no drive has the label, the wait reboots the Pro into MSC mode and waits (B18); if the drive does not come back (`None`), Save shows `save_flow.DRIVE_TIMEOUT_TEXT` and stops before the plan. A local folder or 2020 HID mirror has no drive label: Save uses it when it is a directory. One that is gone is never rebooted into MSC: Save shows `save_flow.TARGET_GONE_TEXT` (the mirror: `MIRROR_GONE_TEXT`, B142) and stops.
+- `save_flow._ready_target` (B18, B175): for a Pro over MSC it always calls the MSC wait (`ports.deps.msc_drive`, i.e. `put_duckypad_in_msc_mode_and_get_drive_path`), which first looks the drive up by its label (§6) and sends no reboot when it is mounted. The returned path becomes the new `AppState.session.root_path`, so the plan, the device backup, the sync and the eject all use the drive with the Pro's label: another USB drive that took the Pro's old Windows letter, or a folder left at an old mount point, is never the target (B175). When no drive has the label, the wait reboots the Pro into MSC mode and waits (B18); if the drive does not come back (`None`), Save shows `save_flow.DRIVE_TIMEOUT_TEXT` and stops before the plan. A local folder or 2020 HID mirror has no drive label: Save uses it when it is a directory. One that is gone is never rebooted into MSC: Save shows `save_flow.TARGET_GONE_TEXT` (the mirror: `MIRROR_GONE_TEXT`, B142) and stops.
 - Pro save order (`save_flow._reboot_device`): MSC sync, `eject_drive`, then `duckypad_hid_sw_reset(info)` with `[3]=0` (normal reboot). An eject timeout (macOS, Linux) or an unconfirmed eject (B76, B174) stops before the reset. 2020 save: HID sync, then the same reset, then `file_sync.refresh_hid_mirror`.
 - MSC `rmdir` and `rmf` go through `sync_exec._delete_planned` (B56): a delete the OS refuses, or any delete after the drive or local folder is gone, raises `SyncDeleteError` and stops the sync; a folder delete (`sync_exec.delete_tree`) removes what it can first, then raises for the first failure. `delete_tree` walks the tree bottom-up by hand on purpose: `shutil.rmtree` drops `FileNotFoundError` before it calls `onexc`, so a drive that vanishes mid-delete on Windows would end in "Done!" (B92, closed). A symlink or junction, the planned folder itself or an entry inside it, is removed as a link and its target is left alone (B101). On HID, `rmdir` is a single opcode 19.
 - `file_sync._apply_hid` (behind `apply_sync`, which Save uses, and `duckypad_file_sync_hid`, which nothing in `src/` calls now) returns 0 before opening the device when there are no ops, else `None`; `apply_sync` ignores the value.

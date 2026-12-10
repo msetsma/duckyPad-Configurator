@@ -9,7 +9,7 @@ later one at once. The core resets at end of file on stdin, at every ``hello``
 
 ``BridgeDialogs`` is the ``ui_ports`` dialog protocols (``Dialogs``,
 ``SaveDialogs``, ``OkCancelDialogs``) and Connect's device picker over
-``Questions``, as ``tk_gui.TkDialogs`` is over ``messagebox`` and ``filedialog``.
+``Questions``.
 A refusal (``askyesno_warning``, ``askokcancel``) without an answer is No. A
 question whose No or OK goes on cannot take a missing answer for it (D17): a plain
 ``askyesno`` (No picks the duckyPad 2020) and the warnings in ``CHOICE_WARNINGS``
@@ -251,7 +251,7 @@ class BridgeDialogs:
         return self._questions.attached
 
     def pick_device(self, rows: Sequence[str], devices: Sequence[DeviceChoice] = ()) -> int:
-        """Connect's ``pick``: the chosen row, -1 for Cancel (Tk: ``ui_dialogs.pick_duckypad``).
+        """Connect's ``pick``: the chosen row, -1 for Cancel.
 
         ``devices`` are the same rows as columns, for a picker that shows Model, Serial and Firmware.
         """

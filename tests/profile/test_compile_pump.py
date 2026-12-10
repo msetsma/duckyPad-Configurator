@@ -1,4 +1,4 @@
-"""Step 8.2: the compile calls back between keys, and Save and the export's temp save pump Tk there (B11)."""
+"""Step 8.2: the compile calls back between keys, and Save and the export's temp save pump there (B11)."""
 
 from functools import partial
 from pathlib import Path

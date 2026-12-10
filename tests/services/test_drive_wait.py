@@ -1,6 +1,6 @@
 """The wait for the Pro's USB drive (step 7.8; ``drive_wait`` since step 8.4).
 
-It runs over a fake clock, drive lookup, status line, pump and sleep, without Tk.
+It runs over a fake clock, drive lookup, status line, pump and sleep.
 """
 
 from collections.abc import Callable
@@ -143,7 +143,7 @@ def test_the_count_follows_the_elapsed_time() -> None:
 
 
 def test_time_lost_inside_a_lookup_gets_one_more_lookup() -> None:
-    """Step 8.4: the clock can pass the timeout inside a lookup (the Tk pump, a slow mount) while the drive shows up."""
+    """Step 8.4: the clock can pass the timeout inside a lookup (the pump, a slow mount) while the drive shows up."""
     assert msc_drive_path(INFO, SlowLookupMsc(appears_at=115.0).wait(timeout_s=2)) == 'E:\\'
 
 

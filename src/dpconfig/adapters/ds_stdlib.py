@@ -1,4 +1,4 @@
-"""The duckyPad Standard Library (stdlib) cache: ensure, load and fetch, without Tk.
+"""The duckyPad Standard Library (stdlib) cache: ensure, load and fetch.
 
 The cache is ``<lib dir>/dpds_stdlib_<unix time>.txt``. ``fetch_update`` takes the
 HTTP GET (``http_fetch.HttpGet``) and the clock as parameters; the defaults are
@@ -283,7 +283,7 @@ def fetch_update(
     Skipped (TOO_SOON) while the newest cached copy is under
     ``STDLIB_CHECK_INTERVAL_HOURS`` old, unless ``force_fetch``. Never raises for a
     network or file error: those return NETWORK_ERROR / OTHER_ERROR and keep the cache.
-    Waits for a fetch that another thread runs, so call it off the Tk thread.
+    Waits for a fetch that another thread runs, so call it off the flow thread.
     """
     try:
         with _fetch_lock:

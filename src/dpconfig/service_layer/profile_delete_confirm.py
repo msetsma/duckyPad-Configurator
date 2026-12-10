@@ -1,4 +1,4 @@
-"""Find the profile folders a planned sync deletes, and the dialog text that asks first, without Tk.
+"""Find the profile folders a planned sync deletes, and the dialog text that asks first.
 
 Guardrail added in the data-loss pass: Save plans the sync
 (``file_sync.plan_sync``), and when the plan deletes a ``profile_*`` folder

@@ -1,4 +1,4 @@
-"""Step 7.7: the seams ``save_flow`` added, its narrowed Save boundary and its Tk-free import.
+"""Step 7.7: the seams ``save_flow`` added, its narrowed Save boundary and its import.
 
 The Save order, the guardrails and the goldens are pinned by
 ``test_save_click_*.py`` and ``test_profile_scenarios.py``; these tests cover

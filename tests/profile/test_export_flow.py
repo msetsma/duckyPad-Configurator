@@ -1,4 +1,4 @@
-"""F2 preparation slice 3: the export's order, without Tk (the GUI step is ``step_export`` of the handler runner)."""
+"""F2 preparation slice 3: the export's order."""
 
 from collections.abc import Callable, Sequence
 from pathlib import Path

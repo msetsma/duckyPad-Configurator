@@ -1,7 +1,6 @@
-"""Drive the duckyScript compiler exactly the way the GUI does, without Tk.
+"""Drive the duckyScript compiler exactly the way the GUI does.
 
-The compile calls live outside `tk_gui.py` (whose functions need the
-built window since step 7.10, and the whole UI at import before it). Its Save path now lives in `compile_service`, which these
+The Save path lives in `compile_service`, which these
 helpers call directly; the others copy the GUI's compiler call sequences line
 for line (as of commit e8d5d58):
 
@@ -16,8 +15,8 @@ for line (as of commit e8d5d58):
   `save_compile_key` builds ONE import dict for the
   on-press and on-release compiles, like `compile_service.compile_key`; each compile
   deep-copies it (B2, fixed).
-- `header_editor_compile` mirrors `ui_header_editor.HeaderEditor.check` (step 7.8; was
-  `check_user_header_syntax` in `duckypad_config.py`).
+- `header_editor_compile` mirrors `header_check.store_and_check` (step 7.8; was
+  `check_user_header_syntax` in the original GUI script).
 
 The import dict comes from `compile_service.build_import_dict`
 (`{'USE_UH': header lines, 'USE_STDLIB': stdlib lines}`, preprocessed). Tests use the

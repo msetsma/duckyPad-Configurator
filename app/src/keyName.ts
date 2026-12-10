@@ -3,7 +3,7 @@ import type { KeyNameLimitKind } from './generated/core-protocol';
 /** The core cuts every name line here (`dp_constants.KEY_NAME_MAX_CHAR_PER_LINE`). */
 export const KEY_NAME_MAX_CHARS = 7;
 
-/** The letters the hint promises to fit on the OLED, by layout (`ui_key_config.KEY_NAME_LIMIT_*`). */
+/** The letters the hint promises to fit on the OLED, by layout. */
 export const KEY_NAME_HINT_LETTERS: Record<KeyNameLimitKind, number> = { portrait: 5, landscape: 4, dp20: 7 };
 
 /** As `ui_text._clean_key_line`: printable ASCII, single spaces, 7 characters, stripped. */

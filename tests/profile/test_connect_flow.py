@@ -34,7 +34,7 @@ def _state() -> Session:
 
 
 def test_grid_errors_are_the_step_7_6_decision() -> None:
-    """The Tk GUI adds only ``TclError``."""
+    """Exactly these three; no UI adds one."""
     assert (LookupError, TypeError, ValueError) == GRID_ERRORS
 
 

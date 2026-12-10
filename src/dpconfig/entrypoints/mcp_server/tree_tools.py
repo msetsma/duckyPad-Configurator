@@ -242,7 +242,7 @@ def _role(slot: int, number: int, model: Model, landscape: bool) -> str:
     """Where key ``number`` (in slot ``slot``) is on the pad, as upstream's key ID list names it.
 
     Grid keys count from the top left, row by row, in portrait. A Pro profile set to landscape turns the grid as the
-    app draws it (``ui_layout.landscape_placements``): portrait column ``c`` becomes row ``4 - c``, portrait row ``r``
+    app draws it: portrait column ``c`` becomes row ``4 - c``, portrait row ``r``
     becomes column ``r`` (1-based), so key 1 is bottom left and key 4 top left. The 2020 grid is given in portrait. Encoder 1 is the upper knob: the firmware wires
     ``RE1_CW``, ``RE1_CCW``, ``RE1_SW`` (switch ids 20 to 22, keys 21 to 23) to the upper encoder and ``UPPER_HS`` to
     it (duckyPad-Pro ``input_task.h``, ``input_task.c``, ``profiles.c``; ``doc/duckyscript_info.md``, Key ID).

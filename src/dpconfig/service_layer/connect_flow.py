@@ -1,10 +1,9 @@
-"""Connect, and the folder load it ends in, without Tk (step 7.6).
+"""Connect, and the folder load it ends in (step 7.6).
 
-Moved from ``duckypad_config.py`` with its behaviour unchanged: the same
-dialogs in the same order, the same status text and console lines. Every
-function takes the session state (``session.Session``) and the ports
-(``ui_ports.ConnectPorts``); the GUI's ``connect_button_click`` builds the
-ports per click.
+The same dialogs in the same order, the same status text and console lines.
+Every function takes the session state (``session.Session``) and the ports
+(``ui_ports.ConnectPorts``); the core process and the CLI ``push`` build the
+ports per call.
 
 B6 (fixed in the data-loss pass): a Connect that loads no new tree puts the
 previous target back (``connect_state``). B9/B11 (step 5): a ``DeviceError``

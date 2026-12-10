@@ -2,7 +2,7 @@
 
 Step 7.3 moved the window and the verdict to ``fw_window``. Step 7.7 moved the
 dialogs, the routing to the update pages and the label from
-``duckypad_config.py`` to the Tk-free ``fw_gate`` over ``ui_ports.FwGatePorts``;
+the original GUI script to ``fw_gate`` over ``ui_ports.FwGatePorts``;
 these tests pin them to the text and behaviour at ``3ed70df``.
 """
 
@@ -147,7 +147,7 @@ def test_label_update_available_is_clickable() -> None:
 
 
 def test_label_unknown_drops_the_click() -> None:
-    """B98: the cursor that goes with it is the Tk adapter's, ``test_ui_dashboard.test_update_label_adapter``."""
+    """B98: a label for an unknown firmware takes no click."""
     gui = FakeFirmwareGui(fw_status=1)
     ports = _ports(gui)
     fw_gate.print_fw_update_label(ports, _info(DP_MODEL_DUCKYPAD_PRO, '3.2.0'))

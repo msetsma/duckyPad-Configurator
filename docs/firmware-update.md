@@ -2,7 +2,7 @@
 
 Owner request 2026-12-09: flash a firmware build (an official release or a fork build) and test it in one loop, before the firmware work of F14 and F3. The roadmap row is F17 in [roadmap.md](roadmap.md). This page holds the research (section 2), the `flash` command and the new app's button (section 3), recovery (section 4), what the writes this command does not make would need (section 5), and the device checklist the owner runs before the command is trusted (section 6).
 
-Status: the `flash` command and the new app's button (section 3.6) are built and tested with fakes only. Both run the same code (`dpconfig.service_layer.flash`). They write a duckyPad Pro (a file copy to its SD card, over Save's own USB storage path). For a duckyPad 2020 they check the file and show the manual DFU steps, and write nothing. No real pad has been flashed by either yet: the 2026-12-10 agent run (section 6.1) ran every dry run on the owner's Pro but stopped before a real copy, since the install needs a key press on the pad. The Tk app gets no button (D16).
+Status: the `flash` command and the new app's button (section 3.6) are built and tested with fakes only. Both run the same code (`dpconfig.service_layer.flash`). They write a duckyPad Pro (a file copy to its SD card, over Save's own USB storage path). For a duckyPad 2020 they check the file and show the manual DFU steps, and write nothing. No real pad has been flashed by either yet: the 2026-12-10 agent run (section 6.1) ran every dry run on the owner's Pro but stopped before a real copy, since the install needs a key press on the pad.
 
 ## 1. In short
 
@@ -126,7 +126,7 @@ Made by the orchestrator while the owner was away (2026-12-09), or by the worker
 - Worker: an official release outside the window is refused outright; a local file outside it asks (the fork loop may need a version the app does not support yet).
 - Worker: the flash takes the one-core lock for its whole run, so the new app's core cannot reach the pad meanwhile. `push` does not take it today.
 
-The app's button (owner decisions 2026-12-09: build it now, before the device checklist; new UI only, D16; no new dependency). Choices made by the worker:
+The app's button (owner decisions 2026-12-09: build it now, before the device checklist; new UI only; no new dependency). Choices made by the worker:
 
 - One code path: `flash` moved to the service layer so the core can run it (the CLI and the core process may not import each other); its questions and steps go through a `FlashUi` port.
 - A last "Update firmware" question before the first write to a pad, asked only in the app: a button press is not a decision the way a typed command line is.
@@ -137,7 +137,7 @@ The app's button (owner decisions 2026-12-09: build it now, before the device ch
 
 ### 3.6 The new app's button
 
-The new app shows two buttons under the firmware label in its status bar: **Update firmware** (upstream's newest official file) and **Flash a file...** (a local file, picked in the shell's file dialog). The page sends `flash_firmware` ([core-protocol.md](f2-new-ui/core-protocol.md)); the core runs `flash.flash` (`core_process.firmware.flash_firmware`) as one operation, so every other command is refused until it ends. The Tk app gets no button (D16).
+The new app shows two buttons under the firmware label in its status bar: **Update firmware** (upstream's newest official file) and **Flash a file...** (a local file, picked in the shell's file dialog). The page sends `flash_firmware` ([core-protocol.md](f2-new-ui/core-protocol.md)); the core runs `flash.flash` (`core_process.firmware.flash_firmware`) as one operation, so every other command is refused until it ends.
 
 - **Target:** the connected duckyPad (its model and serial) while one is connected, else the one duckyPad the scan finds. The buttons are on before any Connect, so a pad whose firmware the app refuses (too old or too new) can be updated.
 - **Checks:** every check of section 3.1 in its order. A check that refuses shows one error ending "Nothing was written." The scan, the listing and the download refuse the same way. With a pad connected, the scan looks only for it: when it is gone (also with another pad plugged in) the error names its model and serial ("The connected duckyPad Pro AB12 was not found. Plug it in, or press Connect to pick another duckyPad."); with none connected, no pad or several say to plug in only the one to update or Connect it first (`firmware.NO_PAD_TEXT`, `firmware.MANY_HINT`). A 2020 connected never lets the flash write to a Pro plugged in beside it.

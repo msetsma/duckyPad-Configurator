@@ -102,7 +102,7 @@ class ConsoleStatus:
 
 
 class HeadlessGrid:
-    """``ui_ports.GridView`` with no widgets; ``editable`` is whether the last load ended well (Tk: Save on)."""
+    """``ui_ports.GridView`` with no widgets; ``editable`` is whether the last load ended well (Save allowed)."""
 
     def __init__(self) -> None:
         self.editable = False

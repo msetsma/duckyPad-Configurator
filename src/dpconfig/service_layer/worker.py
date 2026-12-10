@@ -2,7 +2,7 @@
 
 ``JobRunner.run`` looks like a plain call: it returns the job's result or raises
 the very exception the job raised, so the flows and their ``except`` clauses
-stay linear and on the caller's (Tk) thread. Meanwhile it pumps and shows the
+stay linear and on the caller's (flow) thread. Meanwhile it pumps and shows the
 progress texts the job queued. A job must not touch widgets, dialogs or the
 live profiles and settings.
 """
@@ -48,7 +48,7 @@ def _collector_paused() -> Iterator[None]:
     """No automatic cyclic garbage collection in the block.
 
     The collector runs on whichever thread allocates. On the worker it could
-    finalize a closed dialog's Tk variables, and Tk calls belong to the Tk thread.
+    run finalizers of objects that belong to the flow thread.
     """
     was_enabled = gc.isenabled()
     gc.disable()

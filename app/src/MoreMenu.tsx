@@ -14,7 +14,7 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk
 import { useEffect, useRef, useState } from 'react';
 import type { Command, OpenLink, Reply, State } from './generated/core-protocol';
 
-/** The resource links of Tk's footer (A9 to A13) and the 2020's duckyPad Pro link (G13), in Tk's order. */
+/** The resource links (A9 to A13) and the 2020's duckyPad Pro link (G13), in menu order. */
 export const RESOURCE_LINKS: readonly [OpenLink['link'], string][] = [
   ['user_manual', 'User Manual'],
   ['autoswitcher', 'Profile Autoswitcher'],
@@ -96,7 +96,7 @@ export function MoreMenu({ state, disabled, blocked, send, chooseFolder, latest 
   );
 }
 
-/** Tk's export picker (I5, I10) and its folder dialog (I6): Cancel in the folder dialog keeps the picker open. */
+/** The export picker (I5, I10) and its folder dialog (I6): Cancel in the folder dialog keeps the picker open. */
 function ExportDialog({ names, chooseFolder, onClose, onExport }: {
   names: readonly string[];
   chooseFolder: (title: string) => Promise<string | null>;
@@ -113,7 +113,7 @@ function ExportDialog({ names, chooseFolder, onClose, onExport }: {
   });
 
   async function select(): Promise<void> {
-    if (picked.size === 0) return; // Tk: Select with nothing picked does nothing
+    if (picked.size === 0) return; // Select with nothing picked does nothing
     setChoosing(true);
     const folder = await chooseFolder(EXPORT_LOCATION);
     setChoosing(false);
@@ -150,7 +150,7 @@ function ExportDialog({ names, chooseFolder, onClose, onExport }: {
   );
 }
 
-/** Tk's "Fetch result: <result>  See fetched file?" (H9), once per "Fetch Latest" this page started. */
+/** "Fetch result: <result>  See fetched file?" (H9), once per "Fetch Latest" this page started. */
 function FetchResultDialog({ result, onAnswer }: { result: string; onAnswer: (see: boolean) => void }) {
   return (
     <AlertDialog open dismissible={false}>

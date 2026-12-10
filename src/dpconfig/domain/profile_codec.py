@@ -1,4 +1,4 @@
-"""Text grammar of ``config.txt`` and ``profile_info.txt``, without file I/O or Tk.
+"""Text grammar of ``config.txt`` and ``profile_info.txt``, without file I/O.
 
 The reader turns the lines of a file into frozen records; the writer turns
 records back into lines. File access stays in ``profile_reader`` (load) and

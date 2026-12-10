@@ -1,4 +1,4 @@
-"""Import one profile from a ``.zip`` and export profiles as ``.zip`` files, without Tk.
+"""Import one profile from a ``.zip`` and export profiles as ``.zip`` files.
 
 Export writes every profile to a temporary tree first (the GUI does that with
 its normal save path, Pro layout) and then zips the selected profile folders.

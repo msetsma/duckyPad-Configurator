@@ -9,7 +9,7 @@ import { ColorSetting, Toggle } from './ProfileSettings';
 
 export type KeySettingCommand = RemoveKey | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat;
 
-/** The name limit hint, as Tk words it (`ui_key_config.KEY_NAME_LIMIT_*`). The core cuts every line at 7. */
+/** The name limit hint per layout. The core cuts every line at 7. */
 export const KEY_NAME_HINTS: Record<KeyNameLimitKind, string> = {
   portrait: '5 Letters/2 Lines',
   landscape: '4 Letters/2 Lines',
@@ -41,7 +41,7 @@ export function KeySettings({
 }: KeySettingsProps) {
   const key = profile.keys.find((k) => k.slot === editor.slot) ?? null;
   const exists = editor.exists && key !== null;
-  const off = !exists; // Tk: an empty slot shows its options off and unchecked (`_show_empty_slot`).
+  const off = !exists; // An empty slot shows its options off and unchecked.
   return (
     <fieldset className="key-settings" disabled={disabled} aria-label="Key settings">
       <legend>{key?.number != null ? `Key ${key.number}` : 'Key'} settings</legend>

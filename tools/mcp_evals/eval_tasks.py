@@ -353,7 +353,7 @@ def _check_2020_expansion(view: View, final_text: str) -> list[str]:
     )
 
 
-# The top-right key of a landscape profile as the user holds it (``ui_layout.landscape_placements``: the grid
+# The top-right key of a landscape profile as the user holds it (the grid
 # turns a quarter, so key 4 is top left, key 1 bottom left, key 20 top right and key 17 bottom right).
 LANDSCAPE_TOP_RIGHT = 20
 
