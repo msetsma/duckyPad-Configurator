@@ -1,12 +1,11 @@
 # Dependencies (managed with uv) and tooling config. This is not an installable
-# package (tool.uv.package = false): the app runs from src/ and the build
-# scripts freeze it there. The app version lives in src/duckypad_config.py
-# (THIS_VERSION_NUMBER); the build scripts read it from there, so the version
-# below is a placeholder.
+# package (tool.uv.package = false): the core runs from src/ and
+# app-package.yml freezes it there. The app version lives in app/package.json,
+# so the version below is a placeholder.
 # Python: >= 3.13 (requires-python); .python-version pins 3.13, the only
 # version CI tests.
-# src/requirements.txt mirrors [project].dependencies for pip users of the
-# source zip; tests/test_requirements.py keeps the two equal.
+# src/requirements.txt mirrors [project].dependencies for pip users;
+# tests/test_requirements.py keeps the two equal.
 
 [project]
 name = "duckypad-configurator"
@@ -18,7 +17,6 @@ dependencies = [
     "psutil",
     "pyinstaller",
     "requests",
-    "darkdetect",
     "certifi",
     "mcp>=2.3,<3",
     "pydantic>=2.12,<3",
@@ -66,10 +64,9 @@ layers = [
 
 [[tool.importlinter.contracts]]
 id = "entrypoints-independent"
-name = "The four programs never import each other"
+name = "The three programs never import each other"
 type = "independence"
 modules = [
-    "dpconfig.entrypoints.tk",
     "dpconfig.entrypoints.mcp_server",
     "dpconfig.entrypoints.core_process",
     "dpconfig.entrypoints.cli",
@@ -80,31 +77,23 @@ id = "domain-pure"
 name = "The domain never reaches a device, the network or a UI"
 type = "forbidden"
 source_modules = ["dpconfig.domain"]
-forbidden_modules = ["hid", "requests", "tkinter", "win32api"]
+forbidden_modules = ["hid", "requests", "win32api"]
 
 [[tool.importlinter.contracts]]
 id = "service-layer-no-ui"
-name = "The service layer never reaches Tk, the MCP SDK or pydantic"
+name = "The service layer never reaches the MCP SDK or pydantic"
 type = "forbidden"
 source_modules = ["dpconfig.service_layer"]
-forbidden_modules = ["tkinter", "mcp", "pydantic"]
-
-[[tool.importlinter.contracts]]
-id = "common-no-tk"
-name = "Shared entrypoint code never reaches Tk"
-type = "forbidden"
-source_modules = ["dpconfig.entrypoints.common"]
-forbidden_modules = ["tkinter", "dpconfig.entrypoints.tk"]
+forbidden_modules = ["mcp", "pydantic"]
 
 [[tool.importlinter.contracts]]
 id = "mcp-local-only"
-name = "The MCP server never reaches a device or Tk"
+name = "The MCP server never reaches a device"
 type = "forbidden"
 source_modules = ["dpconfig.entrypoints.mcp_server"]
-# hid, tkinter and DEVICE_MODULES of tests/test_layer_contract.py (a test keeps them equal).
+# hid and DEVICE_MODULES of tests/test_layer_contract.py (a test keeps them equal).
 forbidden_modules = [
     "hid",
-    "tkinter",
     "dpconfig.adapters.dp20_dumpsd",
     "dpconfig.adapters.hid_common",
     "dpconfig.adapters.hid_find",
@@ -126,14 +115,14 @@ forbidden_modules = [
 
 [[tool.importlinter.contracts]]
 id = "core-process-no-ui"
-name = "The core process never reaches Tk or the MCP server"
+name = "The core process never reaches the MCP server"
 type = "forbidden"
 source_modules = ["dpconfig.entrypoints.core_process"]
-forbidden_modules = ["tkinter", "mcp", "dpconfig.entrypoints.mcp_server"]
+forbidden_modules = ["mcp", "dpconfig.entrypoints.mcp_server"]
 
 [[tool.importlinter.contracts]]
 id = "cli-no-ui"
-name = "The push command never reaches Tk or the MCP SDK"
+name = "The push command never reaches the MCP SDK"
 type = "forbidden"
 source_modules = ["dpconfig.entrypoints.cli"]
-forbidden_modules = ["tkinter", "mcp"]
+forbidden_modules = ["mcp"]

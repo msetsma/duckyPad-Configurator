@@ -196,9 +196,6 @@ class FakeSession:
     def disable_transfer(self) -> None:
         self.log.append('session.disable_transfer()')
 
-    def enable_controls(self) -> None:
-        self.log.append('session.enable_controls()')
-
 
 @dataclass(frozen=True)
 class KeyGridRun:

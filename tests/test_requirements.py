@@ -1,7 +1,7 @@
 """Check the runtime dependency lists: pyproject.toml and src/requirements.txt.
 
 ``pyproject.toml`` (``[project].dependencies``, locked in ``uv.lock``) is the
-list uv installs. ``src/requirements.txt`` ships in the source zip for pip
+list uv installs. ``src/requirements.txt`` is the list for pip
 users and must list the same requirements.
 
 B23: ``hid_op.py`` imports ``win32api`` on Windows, which comes from
@@ -30,7 +30,6 @@ UNMARKED = {
     'psutil',
     'pyinstaller',
     'requests',
-    'darkdetect',
     'certifi',
     'mcp',
     'pydantic',

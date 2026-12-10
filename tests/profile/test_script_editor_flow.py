@@ -7,10 +7,7 @@ memo, highlight and label. The syntax check compiles for real. The tab handlers 
 selected profile or key (B67, fixed).
 """
 
-import subprocess
-import sys
 from collections.abc import Callable
-from pathlib import Path
 
 import pytest
 from app_state_support import make_app_state
@@ -23,7 +20,6 @@ from dpconfig.service_layer.syntax_check import OK_TEXT
 from dpconfig.service_layer.ui_ports import ScriptEditorPorts
 
 
-SRC_DIR = Path(__file__).resolve().parents[2] / 'src'
 Flow = Callable[[AppState, ScriptEditorPorts], None]
 ONRELEASE_NOTICE = ('howdy!', 'For advanced users only!\n\nLeave blank if unsure\n\nRead guide for more info')
 SLOT = 3
@@ -262,19 +258,3 @@ def test_check_runs_again_after_the_script_changed() -> None:
     script_editor_flow.check_syntax(state, run.ports)
     assert state.editor.last_listing == ('BLAH_BLAH 1',)
     assert 'highlight_error(1)' in run.log
-
-
-def test_script_editor_flow_does_not_load_tk() -> None:
-    result = subprocess.run(
-        [
-            sys.executable,
-            '-c',
-            "import sys; from dpconfig.service_layer import script_editor_flow; sys.exit('tkinter' in sys.modules)",
-        ],
-        cwd=SRC_DIR,
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
-    assert result.returncode == 0, result.stderr

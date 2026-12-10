@@ -1,6 +1,6 @@
 """Every module in ``src/dpconfig`` defines ``__all__``, and every name in it exists.
 
-The package ``__init__.py`` files are empty and have none. Read from the source, so no Tk module is imported.
+The package ``__init__.py`` files are empty and have none. Read from the source, so no module is imported.
 """
 
 import ast
@@ -39,4 +39,4 @@ def test_all_lists_existing_names(path: Path) -> None:
 
 
 def test_guard_scans_the_package() -> None:
-    assert {'hid_op', 'duck_objs', 'tk_gui'} <= {path.stem for path in MODULES}
+    assert {'hid_op', 'duck_objs', 'core'} <= {path.stem for path in MODULES}

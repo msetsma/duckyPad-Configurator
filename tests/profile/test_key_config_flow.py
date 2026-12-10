@@ -7,10 +7,7 @@ colour and title, the ``last_rgb`` coupling, the stored option values and the
 console output.
 """
 
-import subprocess
-import sys
 from collections.abc import Callable
-from pathlib import Path
 
 import pytest
 from app_state_support import make_app_state
@@ -23,7 +20,6 @@ from dpconfig.service_layer.ui_ports import KeyConfigPorts
 from dpconfig.service_layer.ui_text import clean_key_name_2lines
 
 
-SRC_DIR = Path(__file__).resolve().parents[2] / 'src'
 Flow = Callable[[AppState, KeyConfigPorts], None]
 SLOT = 3
 BG = (10, 20, 30)
@@ -282,19 +278,3 @@ def test_dont_repeat_stores_the_box_value_and_prints_it(value: int, capsys: pyte
     assert key.allow_abort is False
     assert capsys.readouterr().out == f'{bool(value)}\n'
     assert run.log == ['selection', 'selection', 'dont_repeat_value']
-
-
-def test_key_config_flow_does_not_load_tk() -> None:
-    result = subprocess.run(
-        [
-            sys.executable,
-            '-c',
-            "import sys; from dpconfig.service_layer import key_config_flow; sys.exit('tkinter' in sys.modules)",
-        ],
-        cwd=SRC_DIR,
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
-    assert result.returncode == 0, result.stderr

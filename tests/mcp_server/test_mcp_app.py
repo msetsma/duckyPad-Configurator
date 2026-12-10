@@ -2,7 +2,6 @@
 
 import errno
 import os
-import subprocess
 import sys
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -207,18 +206,6 @@ def test_main_needs_an_existing_root(tmp_path: Path) -> None:
     with pytest.raises(SystemExit) as exit_info:
         main(['--root', str(tmp_path / 'missing')])
     assert exit_info.value.code == 2
-
-
-def test_the_app_does_not_load_the_server_or_the_sdk() -> None:
-    """The PyInstaller builds bundle what ``duckypad_config`` imports, so the MCP server stays out of them."""
-    code = (
-        'import sys, duckypad_config; '
-        "print([m for m in ('mcp', 'pydantic', 'dpconfig.entrypoints.mcp_server') if m in sys.modules])"
-    )
-    done = subprocess.run(
-        [sys.executable, '-c', code], cwd=SRC, capture_output=True, text=True, timeout=STDIO_TIMEOUT_S, check=True
-    )
-    assert done.stdout.strip() == '[]'
 
 
 def test_the_module_serves_over_stdio(tmp_path: Path) -> None:

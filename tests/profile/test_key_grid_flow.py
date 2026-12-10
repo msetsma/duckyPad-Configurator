@@ -10,9 +10,6 @@ profile refresh, a profile pick and the reset (the name box disabled before
 it is cleared).
 """
 
-import subprocess
-import sys
-from pathlib import Path
 from typing import cast
 
 import pytest
@@ -26,7 +23,6 @@ from dpconfig.service_layer.app_state import AppState, DragState
 from dpconfig.service_layer.ui_ports import ProfileLook, SlotBox
 
 
-SRC_DIR = Path(__file__).resolve().parents[2] / 'src'
 BG = (10, 20, 30)
 BG_HEX = '#0a141e'
 RED = (255, 0, 0)
@@ -616,19 +612,3 @@ def test_reset_disables_before_it_clears_and_pumps_last() -> None:
         'session.disable_transfer()',
         'pump()',
     ]
-
-
-def test_key_grid_flow_does_not_load_tk() -> None:
-    result = subprocess.run(
-        [
-            sys.executable,
-            '-c',
-            "import sys; from dpconfig.service_layer import key_grid_flow; sys.exit('tkinter' in sys.modules)",
-        ],
-        cwd=SRC_DIR,
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
-    assert result.returncode == 0, result.stderr

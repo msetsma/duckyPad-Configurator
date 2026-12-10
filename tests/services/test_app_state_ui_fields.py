@@ -1,6 +1,6 @@
 """Step 7.5b: the GUI's UI state lives in ``AppState`` too, and no handler keeps a ``global``.
 
-The AST guard reads the Tk-free flows in ``GUI_SOURCES`` as text, without
+The AST guard reads the flows in ``GUI_SOURCES`` as text, without
 importing them: no ``global`` statement is left, no code names a retired UI
 global, and no module-level ``for`` loop leaks its loop variable into the
 module. The unit tests pin the UI fields' start values (the old globals'
@@ -29,7 +29,6 @@ GUI_SOURCES = module_paths(
         'script_editor_flow',
         'key_config_flow',
         'key_grid_flow',
-        'operation',
         'close_flow',
         'device_wiring',
         'export_flow',

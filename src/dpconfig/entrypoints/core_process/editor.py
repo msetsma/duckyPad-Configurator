@@ -365,10 +365,7 @@ class _View:
         self._view.editable = False
 
     def disable_transfer(self) -> None:
-        """Import and Export follow ``editable`` (Tk turns them on with the edit controls)."""
-
-    def enable_controls(self) -> None:
-        self._view.editable = True
+        """Import and Export follow ``editable``."""
 
 
 class Editor:

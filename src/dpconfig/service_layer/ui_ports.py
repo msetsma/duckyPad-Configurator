@@ -620,7 +620,7 @@ class ScriptPanelView(Protocol):
 
 
 class SessionView(Protocol):
-    """The edit controls a reset disables and a load enables; the two sets differ, as before."""
+    """The edit controls a reset disables."""
 
     def disable_controls(self) -> None:
         """Disable the profile buttons, Save, the four profile boxes, Rotate, Remove Key and the key name box."""
@@ -628,13 +628,6 @@ class SessionView(Protocol):
 
     def disable_transfer(self) -> None:
         """Disable Import and Export."""
-        ...
-
-    def enable_controls(self) -> None:
-        """Enable the profile buttons, Save, Backups, the boxes, Rotate, Remove Key, Import, Export, Edit Headers.
-
-        Not the key name box: a key click enables it.
-        """
         ...
 
 
