@@ -286,7 +286,7 @@ Sizes are from the mockup CSS in logical px: a Pro pad is about 520 x 560, the e
 
 | # | Case and source | B today | Handling | Mark |
 |---|---|---|---|---|
-| WN-1 | Smallest window. Tk is fixed at 1070 x 605 (`ui_app.build_app`). The new window is resizable (A5). | No minimum. Panel, FAB and hint collide. | Tauri `minWidth`/`minHeight` about 900 x 600. Below about 1150 wide the panel overlays the canvas. Below about 700 high the pad shrinks (WN-7). Test both models at the minimum. | must handle in F2 |
+| WN-1 | Smallest window. Tk is fixed at 1070 x 605 (`ui_app.build_app`). The new window is resizable (A5). | No minimum. Panel, FAB and hint collide. | Tauri `minWidth`/`minHeight` 600 x 600 (B183). Below about 1150 wide the panel overlays the canvas. Below about 700 high the pad shrinks (WN-7). Test both models at the minimum. | must handle in F2 |
 | WN-2 | The FAB covers keys. Below about 930 px it leaves the window. At 1366 px it covers key 20, the key the error state opens. | Floats over the canvas. | The FAB never covers a key slot: a bottom bar under the canvas, docked to the top bar, or a one-line collapsed card when space is short. | must handle in F2: bottom bar under the pad (owner, 6.12) |
 | WN-3 | The hint box overlaps the FAB and the pad (`.hint`, 290 px). | Overlaps in small windows. | Collapsible behind `?`. Hide it below a set height. Remember the choice (localStorage). | must handle in F2 |
 | WN-4 | Restored window size on a monitor that is gone, or at another DPI (A5, slice 4.10). | — | Store size, position and maximised state in logical px. Clamp to an existing monitor, else centre. Check the Tauri window-state plugin. Test with a monitor unplugged. | must handle in F2 |

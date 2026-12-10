@@ -31,7 +31,7 @@ Evidence is the scene name under `app/shots-out/<theme>/`.
 
 | ID | Finding | Evidence | Weight |
 |---|---|---|---|
-| UA-1 | At 900x640 the top bar overflows: Settings and Save are cut off, the profile tab reads "Short", and the page scrolls sideways. The window allows that size. | `11-narrow` | Broken |
+| UA-1 | At 900x640 the top bar overflows: the profile tabs shrink to 120 px and Theme and Settings sit off screen, reached only by scrolling the bar sideways, which shows no scrollbar. The window allows that size, and widths down to 600. | `11-narrow` | Broken |
 | UA-2 | Opening a key's script pushes the pad off screen. The user edits a key they can no longer see, and must scroll back up to pick the next one. | `05-script-error`, tour frame 5 | Broken flow |
 | UA-3 | The pad jumps sideways and down when a key is selected or the More menu opens; content is centred on what is visible, so it reflows. | tour frames 2 to 4, `07-more-menu` | High |
 | UA-4 | Every action is the same outlined button: New profile, Profile actions, More, Edit headers, Settings, Open folder, Connect. Nothing tells the eye what matters; Save is the only accent. | `02-pro-loaded` | High |

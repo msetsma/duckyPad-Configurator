@@ -44,7 +44,10 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .app { display: grid; grid-template-rows: 1fr auto; grid-template-columns: minmax(0, 1fr); height: 100%; }
 .work { position: relative; display: grid; grid-template-rows: 52px 1fr; grid-template-columns: minmax(0, 1fr); min-height: 0; }
 
-.topbar { display: flex; align-items: center; gap: 14px; padding: 0 16px; border-bottom: 1px solid var(--divider); background: var(--surface); overflow-x: auto; }
+.topbar { display: flex; align-items: center; gap: 14px; padding: 0 16px; border-bottom: 1px solid var(--divider); background: var(--surface); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+/* Only the profile tabs give way; the buttons keep one line, and the bar scrolls when they no longer fit.
+   The bar shows no scrollbar of its own: one would take 15 px of its 52 and sit under the profile tabs' scrollbar. */
+.topbar > :not(.profiles) { flex: none; }
 .brand { font-weight: 650; white-space: nowrap; }
 .brand small { color: var(--muted); font-weight: 400; margin-left: 6px; }
 .profiles { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 120px; overflow-x: auto; }
