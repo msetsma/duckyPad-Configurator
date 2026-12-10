@@ -143,6 +143,8 @@ The `v5.*` tag that equals the version in `app/package.json` builds the new app'
 
 [[.github/workflows/app-package.yml]] freezes the core with PyInstaller one-folder from the locked environment and builds an NSIS installer, an ad-hoc signed `.dmg` and a `.deb` and `.rpm` with [[app/src-tauri/release.conf.json]]. [[tools/release/core_hello.py#check]] sends `hello` to the frozen core and to the copy in each package. The `.deb` and `.rpm` install the udev rule [[tools/hw/41-duckypad.rules]] with [[app/src-tauri/linux/udev-reload.sh]] as their install and remove scripts, which never fail the install, and the workflow checks both packages for them. On Linux the core's Connect then shows the rule's path ([[src/dpconfig/service_layer/connect_prompts.py#open_failed_hint]]) in place of the sudo text Tk keeps. [[.github/workflows/release.yml]] runs the full tier of [[.github/workflows/app.yml]] before the packages ([[decisions#Lean CI]]) and puts [[app/release-notes.md]] (unsigned-app steps, Linux untested) before the generated notes. A manual run of the app workflow is the dry run.
 
+A release shell finds the frozen core in its resource folder ([[app/src-tauri/src/core_path.rs#bundled_core]]). On macOS Tauri refuses an exe path with a symlink in it (a `.dmg` mounted under `/var`), so the shell then uses `Contents/Resources` of its canonical exe path.
+
 ## Core protocol
 
 JSON objects, one per line each way, over the core's stdin and stdout. The records are Pydantic models; the client rules are in [[docs/f2-new-ui/core-protocol.md]].

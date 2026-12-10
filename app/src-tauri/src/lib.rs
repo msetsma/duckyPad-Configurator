@@ -48,6 +48,7 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 mod close_clock;
 mod core_log;
+mod core_path;
 mod window_state;
 use close_clock::CloseClock;
 
@@ -89,7 +90,7 @@ fn core() -> std::sync::MutexGuard<'static, CoreState> {
 }
 
 /// The command that runs the core: from source with uv in a dev build, else the frozen
-/// core bundled as a resource.
+/// core bundled as a resource (`core_path::bundled_core`).
 fn core_command(app: &AppHandle) -> Result<Command, String> {
     if cfg!(debug_assertions) {
         let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../src");
@@ -104,10 +105,17 @@ fn core_command(app: &AppHandle) -> Result<Command, String> {
     } else {
         "core/duckypad_core"
     };
-    let path = app
+    let lookup = app
         .path()
         .resolve(exe, tauri::path::BaseDirectory::Resource)
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| e.to_string());
+    // B182: Tauri refuses a macOS exe path with a symlink in it; see `core_path`.
+    let canonical_exe = if cfg!(target_os = "macos") && lookup.is_err() {
+        std::env::current_exe().and_then(|p| p.canonicalize()).ok()
+    } else {
+        None
+    };
+    let path = core_path::bundled_core(lookup, canonical_exe.as_deref(), exe)?;
     if !path.exists() {
         return Err(format!(
             "the core is not bundled in this build ({} is missing)",
