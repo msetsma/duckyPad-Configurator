@@ -1,0 +1,75 @@
+{
+  "defines": [
+    "#define HID_COMMAND_GET_INFO               0x00",
+    "#define HID_COMMAND_GOTO_PROFILE_BY_NUMBER 0x01",
+    "#define HID_COMMAND_PREV_PROFILE           0x02",
+    "#define HID_COMMAND_NEXT_PROFILE           0x03",
+    "#define HID_COMMAND_SET_LED_SINGLE         0x04",
+    "#define HID_COMMAND_SW_RESET               0x14",
+    "#define HID_COMMAND_SLEEP                  0x15",
+    "#define HID_COMMAND_WAKEUP                 0x16",
+    "#define HID_COMMAND_GOTO_PROFILE_BY_NAME   0x17",
+    "#define HID_COMMAND_DUMP_GV                0x18",
+    "#define HID_COMMAND_WRITE_GV               0x19",
+    "#define HID_COMMAND_SET_RTC                0x1A",
+    "#define HID_RESPONSE_OK 0",
+    "#define HID_RESPONSE_GENERIC_ERROR 1",
+    "#define HID_RESPONSE_BUSY 2",
+    "#define HID_RESPONSE_NO_PROFILE 4",
+    "#define HID_RESPONSE_INVALID_ARG 5",
+    "#define HID_RESPONSE_UNKNOWN_CMD 6"
+  ],
+  "firmware": {
+    "commit": "a669c534e2c9d82fee6c01d8ffee9fe055d97d53",
+    "defines_from": "https://github.com/msetsma/duckyPad-Pro/blob/a669c534e2c9d82fee6c01d8ffee9fe055d97d53/firmware/dpp_fw/main/hid_task.h",
+    "info_reply_from": "https://github.com/msetsma/duckyPad-Pro/blob/a669c534e2c9d82fee6c01d8ffee9fe055d97d53/firmware/dpp_fw/main/hid_task.c",
+    "repo": "msetsma/duckyPad-Pro",
+    "version": "3.3.5"
+  },
+  "info_reply": {
+    "host_bytes": {
+      "model": [6],
+      "serial": [7, 8, 9, 10],
+      "status": [2],
+      "version": [3, 4, 5]
+    },
+    "lines": [
+      "hid_tx_buf[0] = 0;",
+      "hid_tx_buf[1] = HID_RESPONSE_OK;",
+      "hid_tx_buf[2] = fw_version_major;",
+      "hid_tx_buf[3] = fw_version_minor;",
+      "hid_tx_buf[4] = fw_version_patch;",
+      "hid_tx_buf[5] = 24;",
+      "hid_tx_buf[6] = esp_mac_addr[2];",
+      "hid_tx_buf[7] = esp_mac_addr[3];",
+      "hid_tx_buf[8] = esp_mac_addr[4];",
+      "hid_tx_buf[9] = esp_mac_addr[5];"
+    ],
+    "model_value": 24,
+    "tx_buf_to_host_offset": 1,
+    "tx_buf_to_host_why": "send_hid_cmd_response calls tud_hid_report(HID_USAGE_ID_NAMED_PIPE, hid_cmdbuf, HID_TX_BUF_SIZE-1); TinyUSB's tud_hid_n_report puts the report ID 4 in front (epin_buf[0] = report_id), so hid_tx_buf[n] is host byte n + 1. The request side matches: tud_hid_set_report_cb gets the buffer after the report ID, so the opcode the host puts at byte 2 is hid_rx_buf[1]."
+  },
+  "known_gaps": {
+    "HID_COMMAND_CLOSE_FILE": "F14",
+    "HID_COMMAND_CREATE_DIR": "F14",
+    "HID_COMMAND_DELETE_DIR": "F14",
+    "HID_COMMAND_DELETE_FILE": "F14",
+    "HID_COMMAND_DUMP_SD": "F14",
+    "HID_COMMAND_OPEN_FILE_FOR_READING": "F14",
+    "HID_COMMAND_OPEN_FILE_FOR_WRITING": "F14",
+    "HID_COMMAND_READ_FILE": "F14",
+    "HID_COMMAND_WRITE_FILE": "F14"
+  },
+  "model": 24,
+  "planned": {
+    "from": "https://github.com/msetsma/duckyPad-Pro/blob/master/doc/fork_plan.md",
+    "host_bytes": {
+      "capability_bits": 20,
+      "fork_api_version": 21
+    },
+    "opcodes": {
+      "RELOAD_PROFILES": 27
+    },
+    "row": "F14"
+  }
+}

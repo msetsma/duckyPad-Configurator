@@ -1,0 +1,74 @@
+{
+  "defines": [
+    "#define HID_COMMAND_GET_INFO 0",
+    "#define HID_COMMAND_GOTO_PROFILE_BY_NUMBER 1",
+    "#define HID_COMMAND_PREV_PROFILE 2",
+    "#define HID_COMMAND_NEXT_PROFILE 3",
+    "#define HID_COMMAND_SET_LED_SINGLE 4",
+    "#define HID_COMMAND_READ_FILE 11",
+    "#define HID_COMMAND_OPEN_FILE_FOR_WRITING 14",
+    "#define HID_COMMAND_WRITE_FILE 15",
+    "#define HID_COMMAND_CLOSE_FILE 16",
+    "#define HID_COMMAND_DELETE_FILE 17",
+    "#define HID_COMMAND_CREATE_DIR 18",
+    "#define HID_COMMAND_DELETE_DIR 19",
+    "#define HID_COMMAND_SW_RESET 20",
+    "#define HID_COMMAND_SLEEP 21",
+    "#define HID_COMMAND_WAKEUP 22",
+    "#define HID_COMMAND_GOTO_PROFILE_BY_NAME 23",
+    "#define HID_COMMAND_DUMP_GV 24",
+    "#define HID_COMMAND_WRITE_GV 25",
+    "#define HID_COMMAND_SET_RTC 0x1A",
+    "#define HID_COMMAND_DUMP_SD 32",
+    "#define HID_COMMAND_OPEN_FILE_FOR_READING 33",
+    "#define HID_RESPONSE_OK 0",
+    "#define HID_RESPONSE_GENERIC_ERROR 1",
+    "#define HID_RESPONSE_BUSY 2",
+    "#define HID_RESPONSE_NO_PROFILE 4",
+    "#define HID_RESPONSE_INVALID_ARG 5",
+    "#define HID_RESPONSE_UNKNOWN_CMD 6"
+  ],
+  "firmware": {
+    "commit": "89a2c729cf9b04ec5ee70f39f0456f21cb2497b8",
+    "defines_from": "https://github.com/msetsma/duckyPad/blob/89a2c729cf9b04ec5ee70f39f0456f21cb2497b8/firmware/evo/Inc/hid_task.h",
+    "info_reply_from": "https://github.com/msetsma/duckyPad/blob/89a2c729cf9b04ec5ee70f39f0456f21cb2497b8/firmware/evo/Src/hid_task.c",
+    "repo": "msetsma/duckyPad",
+    "version": "3.0.4"
+  },
+  "info_reply": {
+    "host_bytes": {
+      "model": [6],
+      "serial": [7, 8, 9, 10],
+      "status": [2],
+      "version": [3, 4, 5]
+    },
+    "lines": [
+      "hid_tx_buf[0] = HID_DP_TO_PC_USAGE_ID; // HID usage ID",
+      "hid_tx_buf[2] = HID_RESPONSE_OK;",
+      "hid_tx_buf[3] = fw_version_major;",
+      "hid_tx_buf[4] = fw_version_minor;",
+      "hid_tx_buf[5] = fw_version_patch;",
+      "hid_tx_buf[6] = 20;",
+      "hid_tx_buf[7] = (uint8_t)get_uuid();",
+      "hid_tx_buf[8] = (uint8_t)(get_uuid() >> 8);",
+      "hid_tx_buf[9] = (uint8_t)(get_uuid() >> 16);",
+      "hid_tx_buf[10] = (uint8_t)(get_uuid() >> 24);"
+    ],
+    "model_value": 20,
+    "tx_buf_to_host_offset": 0,
+    "tx_buf_to_host_why": "USBD_CUSTOM_HID_SendReport sends hid_tx_buf as is; hid_tx_buf[0] is the report ID 4, so hid_tx_buf[n] is host byte n."
+  },
+  "known_gaps": {},
+  "model": 20,
+  "planned": {
+    "from": "https://github.com/msetsma/duckyPad/blob/master/firmware/fork_plan.md",
+    "host_bytes": {
+      "capability_bits": 20,
+      "fork_api_version": 21
+    },
+    "opcodes": {
+      "RELOAD_PROFILES": 27
+    },
+    "row": "F14"
+  }
+}
