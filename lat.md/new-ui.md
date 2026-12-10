@@ -12,6 +12,8 @@ The page holds no profile data. It renders versioned state snapshots and sends c
 
 At start the core claims stdout for the protocol and starts its log through [[src/dpconfig/entrypoints/common/log_setup.py#configure]]. Then it makes its app-data folders and writes its welcome lines to the log, before it takes the one-core lock ([[src/dpconfig/entrypoints/core_process/operations.py#prepare_app_data]]). Log lines go to stderr and to `<app data>/logs/core_process.log`, never to stdout. The shell appends stderr to `core.log` and moves a `core.log` over 1 MB to `core.log.1` when the core starts ([[app/src-tauri/src/core_log.rs#rotate_if_full]]).
 
+The shell keeps its own log, `<app data>/logs/shell.log` next to the core's, rotated like it ([[app/src-tauri/src/shell_log.rs#LogFile]]). The page sends its uncaught errors, unhandled rejections, error cards and core stops there through the `page_log` command ([[app/src/pageLog.ts#installPageLog]]): an error's type and frames and a card's title, never a message or detail that could quote a script.
+
 ## Import rules
 
 `pnpm depcruise` checks the page's imports against [[app/.dependency-cruiser.cjs]] in both CI tiers when `app/` changed. It keeps the page on one transport module.

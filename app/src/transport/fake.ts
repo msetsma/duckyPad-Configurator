@@ -15,7 +15,7 @@ import {
   type ProfileView,
   type State,
 } from '../generated/core-protocol';
-import type { CoreStatus, ShellEvent, Transport, WindowTheme } from './types';
+import type { CoreStatus, LogLevel, ShellEvent, Transport, WindowTheme } from './types';
 import { profileNamePreview } from '../profileName';
 import { FakeProfileSettings } from './fake-profile-settings';
 import { runGridCommand } from './fake-key-grid';
@@ -118,6 +118,8 @@ export class FakeCore implements Transport {
   readonly flushed: FlushEdit[] = [];
   /** Every link (`open_link`) and app-data folder (`open_app_folder`) the core was asked to open, for tests. */
   readonly opened: string[] = [];
+  /** Every line the page logged (`log`), for tests. */
+  readonly logged: { level: LogLevel; message: string }[] = [];
   /** Every zip a fake Export wrote, for tests. */
   readonly exported: string[] = [];
   private readonly waiters = new Map<number, Waiter>();
@@ -397,6 +399,10 @@ export class FakeCore implements Transport {
   async setZoom(factor: number): Promise<void> {
     this.zoom = factor;
     document.documentElement.style.setProperty('zoom', String(factor));
+  }
+
+  async log(level: LogLevel, message: string): Promise<void> {
+    this.logged.push({ level, message });
   }
 
   // --- test controls -----------------------------------------------------------

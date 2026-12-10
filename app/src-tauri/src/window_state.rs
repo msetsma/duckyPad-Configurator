@@ -426,11 +426,10 @@ pub fn save(app: &AppHandle) {
         .map_or(Ok(()), std::fs::create_dir_all)
         .and_then(|()| write_replacing(&path, &to_json(&saved).to_string()));
     if let Err(e) = written {
-        use std::io::Write;
-        let _ = writeln!(
-            std::io::stderr(),
-            "window state: cannot write {}: {e}",
-            path.display()
+        crate::shell_log::write(
+            crate::shell_log::Level::Warning,
+            "shell",
+            &format!("window state: cannot write {}: {e}", path.display()),
         );
     }
 }

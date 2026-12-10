@@ -67,7 +67,7 @@ The command line [[src/dpconfig/entrypoints/cli/__main__.py#run]] dispatches `pu
 
 ### Logging
 
-The core process, `push` and the MCP server log in one format to stderr and a rotated file each (F16). The Tk app configures no logging and prints what it always printed.
+The core process, `push`, the MCP server and the new app's shell log in one format to stderr and a rotated file each (F16). The Tk app configures no logging and prints what it always printed.
 
 [[src/dpconfig/entrypoints/common/log_setup.py#configure]] sets the root logger's handlers once at start: stderr, and `<app data>/logs/<entry>.log` rotated at 1 MB with three old files. A rollover the OS refuses (Windows, while a second process of the same program has the file open) keeps appending to the file and drops no record ([[src/dpconfig/entrypoints/common/log_setup.py#_SharedRotatingFileHandler]]). `DUCKYPAD_LOG_LEVEL` sets the app loggers' level ([[src/dpconfig/entrypoints/common/log_setup.py#log_level]]); library loggers stay at INFO or above, so the MCP SDK's DEBUG lines with tool arguments never reach a log. [[src/dpconfig/entrypoints/common/log_setup.py#OperationTag]] puts the running operation in each line: the core's `AppState.operation`, `push`'s command name, the MCP server's tool name for a line logged during that tool's call ([[src/dpconfig/entrypoints/mcp_server/mcp_app.py#_TOOL]], set by [[src/dpconfig/entrypoints/mcp_server/mcp_app.py#_run]]), else `-`. In the core and the MCP server the console's lines join the log and never reach stdout, the protocol's stream; `push` keeps them as its own output on stdout.
 

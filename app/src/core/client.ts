@@ -2,7 +2,7 @@
 // load, versioned states, replies matched by id. It holds no profile data of its own
 // (README rule 1): `view.state` is the core's last snapshot.
 import { CLOSE_REFUSED, closeRefusedText } from '../closeGuard';
-import type { Transport } from '../transport';
+import type { LogLevel, Transport } from '../transport';
 import {
   PROTOCOL,
   type Command,
@@ -269,17 +269,28 @@ export class CoreClient {
   // --- view changes ------------------------------------------------------------------
 
   private stop(reason: string): void {
+    this.log('error', reason);
     const where = this.logPath ? ` Log: ${this.logPath}` : '';
     this.set({ phase: 'stopped', stopped: reason + where, question: null });
   }
 
   private replaceError(title: string, detail: string): void {
+    this.log('warning', title);
     const others = this.view.errors.filter((e) => e.title !== title);
     this.set({ errors: [...others, { id: this.nextErrorId++, title, detail }] });
   }
 
   private addError(title: string, detail: string): void {
+    this.log('warning', title);
     this.set({ errors: [...this.view.errors, { id: this.nextErrorId++, title, detail }] });
+  }
+
+  /**
+   * A card's title or a stop reason into the shell's log (F16). Never the card's detail: a core message
+   * may quote a script line, and docs/logging.md §6 keeps script and typed text out of every log.
+   */
+  private log(level: LogLevel, text: string): void {
+    this.transport.log(level, text).catch(() => {});
   }
 
   private set(change: Partial<CoreView>): void {
