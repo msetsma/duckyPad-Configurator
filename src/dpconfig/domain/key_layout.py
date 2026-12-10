@@ -2,7 +2,7 @@
 
 The in-memory model always uses the Pro layout. A 2020 tree is converted on
 load; on save, each Pro slot is mapped back to the slot number of the target
-model (docs/data-model.md).
+model.
 """
 
 import copy

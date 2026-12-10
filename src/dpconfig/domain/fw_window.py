@@ -1,8 +1,7 @@
 """Firmware versions this app supports per duckyPad model, plus model names and update pages.
 
 ``check`` is pure: the GUI shows the too-old / too-new dialogs itself.
-The window must match what the bytecode format supports (see the firmware
-compatibility notes in ``docs/duckyscript-compiler.md``).
+The window must match what the bytecode format supports.
 """
 
 from collections.abc import Mapping

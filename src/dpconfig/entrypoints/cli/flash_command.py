@@ -1,4 +1,4 @@
-"""The ``flash`` command line (F17): its options and the ``FlashRequest`` they make; docs/firmware-update.md."""
+"""The ``flash`` command line (F17): its options and the ``FlashRequest`` they make."""
 
 import argparse
 

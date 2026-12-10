@@ -2,7 +2,7 @@
 
 Writing mirrors the in-memory model to a folder: ``profile_info.txt``,
 ``user_header.txt``, and per profile ``config.txt``, ``key<N>.txt``,
-``key<N>-release.txt`` and the compiled ``.dsb`` files (docs/data-model.md).
+``key<N>-release.txt`` and the compiled ``.dsb`` files.
 Text files are UTF-8 with LF line endings on every OS (``text_io``, B54).
 Scripts must be compiled first (``compile_service.compile_all_scripts``).
 UI feedback goes through ``SaveHooks``; failures raise ``SaveError`` with the

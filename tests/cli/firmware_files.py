@@ -4,7 +4,7 @@
 header, app description); ``pro_name`` names it as upstream's ``make_fw.py`` does, with the file's
 CRC32. ``dfuse_file`` builds a DfuSe file as ``duckypad_v*.dfu`` holds one (prefix, one target with
 one element, suffix with the DFU CRC). ``dfuse_element``, ``dfuse_target`` and ``dfuse_wrap`` build
-broken ones part by part. See docs/firmware-update.md section 2.
+broken ones part by part.
 """
 
 import struct

@@ -24,7 +24,6 @@ LINT = (
 )
 
 
-# @lat: [[architecture#Architecture#Layers#Import contract test]]
 def test_import_contracts_hold() -> None:
     result = subprocess.run(
         [sys.executable, '-c', f'import sys; {LINT}', str(PYPROJECT)],

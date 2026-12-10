@@ -1,4 +1,4 @@
-"""F17 ``flash``: put a firmware file on a duckyPad, with every check first; docs/firmware-update.md.
+"""F17 ``flash``: put a firmware file on a duckyPad, with every check first.
 
 The command line (``dpconfig.entrypoints.cli``) and the new app's core (``core_process.firmware``) both run it;
 ``FlashUi`` is what differs: the CLI answers the questions from ``--yes``, the core asks the user.

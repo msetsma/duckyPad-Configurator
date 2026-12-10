@@ -8,7 +8,7 @@ The one exception is ``AppState.operation``: the main thread sets it when it
 accepts an operation, the flow thread clears it at the end, both under ``_lock``.
 Blocking device and file calls keep using the ``AppState.jobs`` worker, as in Tk.
 
-The gate (rule 3 of docs/f2-new-ui/README.md). An operation sets
+The gate (F2 rule 3). An operation sets
 ``AppState.operation`` when the main thread accepts it, before it reaches the
 flow thread; until the flow thread ends it, every edit and operation is refused
 with ``ErrorCode.REFUSED``, never queued. So a client waits for each
