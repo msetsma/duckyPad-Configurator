@@ -16,7 +16,7 @@
         "title": "duckyPad Configurator",
         "width": 1280,
         "height": 860,
-        "minWidth": 900,
+        "minWidth": 600,
         "minHeight": 600,
         "center": true,
         "visible": false
