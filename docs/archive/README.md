@@ -9,6 +9,7 @@ History of finished work, moved out of the live docs on 2026-12-03 so that agent
 | [features-shipped.md](features-shipped.md) | Features removed from the roadmap when they shipped (F4, and F10 onwards) |
 | [parallel-wave-2026-12-07-decisions.md](parallel-wave-2026-12-07-decisions.md) | Decisions the agents made, with reasons, while the owner was away during the 2026-12-07 wave (F2 slices 4.3 to 4.7, F13 `push`) |
 | [parallel-wave-2026-12-07b-decisions.md](parallel-wave-2026-12-07b-decisions.md) | Decisions of the second 2026-12-07 wave, one section per slice (F2 slice 4.8, local Save, and others) |
+| [agent-text-ablation-2026-12-10.md](agent-text-ablation-2026-12-10.md) | Audit of the agent-facing text, the checks that replaced it, and the blinded ablation eval that pruned the rest |
 | [step7-ui-split-plan.md](step7-ui-split-plan.md) | Step 7 (UI split) plan, slices 7.1 to 7.12, done |
 | [step-l-layered-layout-plan.md](step-l-layered-layout-plan.md) | Step L (layered `src/dpconfig/` package) plan, slices L0 to L6, done |
 | [step8-concurrency-plan.md](step8-concurrency-plan.md) | Step 8 (concurrency, B11 and B20) plan, slices 8.1 to 8.6, done; its §6 known limits are summarised in the B11 row of [../tech-debt.md](../tech-debt.md) |

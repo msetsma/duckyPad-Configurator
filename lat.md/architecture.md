@@ -43,11 +43,11 @@ Four programs share the layers below. Each has its own extra import check in the
 
 The original window. [[src/duckypad_config.py]] holds the version and changelog and calls [[src/dpconfig/entrypoints/tk/tk_gui.py#main]], which builds the window and runs the Tk main loop.
 
-Importing `tk_gui` builds nothing; the only import-time side effect is setting `SSL_CERT_FILE`. Port builders in `tk_gui` are rebuilt on every call so tests can swap adapters after import. The Tk UI is frozen, see [[decisions#Tk UI is frozen]].
+Importing `tk_gui` builds nothing; the only import-time side effect is setting `SSL_CERT_FILE`. Port builders in `tk_gui` are rebuilt on every call so tests can swap adapters after import. The Tk UI is frozen (D16, [[tests/test_tk_frozen.py#test_tk_ui_is_frozen]]).
 
 ### Core process
 
-The app without a window, for the new UI. It speaks JSON lines over stdio and owns all state; the protocol is in [[new-ui#Core protocol]].
+The app without a window, for the new UI. It speaks JSON lines over stdio and owns all state; the protocol is in [[docs/f2-new-ui/core-protocol.md]].
 
 [[src/dpconfig/entrypoints/core_process/core.py#Core]] reads lines on the main thread and runs edits and operations in order on one flow thread. [[src/dpconfig/entrypoints/core_process/operations.py#Operations]] drives the same Connect and Save flows the Tk GUI uses. [[src/dpconfig/entrypoints/core_process/editor.py#Editor]] maps editor commands onto the four UI flows. The process must not import any UI library or the MCP server.
 
@@ -103,4 +103,4 @@ Startup network calls (stdlib fetch, app update check) run on [[src/dpconfig/ser
 
 The duckyScript compiler is not in this repo. It is the package `duckstack-compiler` from the fork `msetsma/DuckStack`, pinned to a full commit.
 
-The six `dsvm_*` modules are imported by bare name. See [[compiler]] for how it works and [[decisions#Compiler fork and pin]] for the rules on changing it.
+The six `dsvm_*` modules are imported by bare name.

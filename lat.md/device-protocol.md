@@ -26,7 +26,7 @@ A 2020 has no mass storage, so Connect copies its card over HID into the local `
 
 A Pro reboots into USB mass storage on request, and the app then reads and writes the drive as plain files.
 
-[[src/dpconfig/service_layer/drive_wait.py#msc_drive_path]] looks for a mounted drive whose label matches [[src/dpconfig/service_layer/drive_wait.py#msc_disk_label]], `DP24_` plus the low 16 bits of the serial. If none is mounted it sends the reset with the mass-storage flag and polls every 0.5 s, 20 s by default. A lookup can take seconds while Windows mounts the drive, so the countdown shows the time left when it is written and [[src/dpconfig/service_layer/offload.py#offload_drive_wait]] pumps it while a lookup runs on the worker, and a lookup that started before the timeout is followed by one more. `DUCKYPAD_MS_MOUNTPOINT` and `DUCKYPAD_MS_TIMEOUT` override the label and timeout. Eject and the normal reboot are in [[save-and-sync#Eject and reboot]].
+[[src/dpconfig/service_layer/drive_wait.py#msc_drive_path]] looks for a mounted drive whose label matches [[src/dpconfig/service_layer/drive_wait.py#msc_disk_label]], `DP24_` plus the low 16 bits of the serial. If none is mounted it sends the reset with the mass-storage flag and polls every 0.5 s, 20 s by default. A lookup can take seconds while Windows mounts the drive, so the countdown shows the time left when it is written and [[src/dpconfig/service_layer/offload.py#offload_drive_wait]] pumps it while a lookup runs on the worker, and a lookup that started before the timeout is followed by one more. `DUCKYPAD_MS_MOUNTPOINT` and `DUCKYPAD_MS_TIMEOUT` override the label and timeout.
 
 ## Profile switch
 
