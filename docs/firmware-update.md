@@ -2,7 +2,7 @@
 
 Owner request 2026-12-09: flash a firmware build (an official release or a fork build) and test it in one loop, before the firmware work of F14 and F3. The roadmap row is F17 in [roadmap.md](roadmap.md). This page holds the research (section 2), the `flash` command and the new app's button (section 3), recovery (section 4), what the writes this command does not make would need (section 5), and the device checklist the owner runs before the command is trusted (section 6).
 
-Status: the `flash` command and the new app's button (section 3.6) are built and tested with fakes only. Both run the same code (`dpconfig.service_layer.flash`). They write a duckyPad Pro (a file copy to its SD card, over Save's own USB storage path). For a duckyPad 2020 they check the file and show the manual DFU steps, and write nothing. No real pad has been flashed by either yet. The Tk app gets no button (D16).
+Status: the `flash` command and the new app's button (section 3.6) are built and tested with fakes only. Both run the same code (`dpconfig.service_layer.flash`). They write a duckyPad Pro (a file copy to its SD card, over Save's own USB storage path). For a duckyPad 2020 they check the file and show the manual DFU steps, and write nothing. No real pad has been flashed by either yet: the 2026-12-10 agent run (section 6.1) ran every dry run on the owner's Pro but stopped before a real copy, since the install needs a key press on the pad. The Tk app gets no button (D16).
 
 ## 1. In short
 
@@ -178,7 +178,7 @@ Run in this order; stop at the first step that does not behave as written. Have 
 
 **Pro, its own card, through USB:**
 
-5. Put the pad's own card back. `cli flash --latest --dry-run`: exit 0, "card not checked" (not mounted), "would copy", "would eject", "would restart", "would wait". The pad does not reboot.
+5. Put the pad's own card back. `cli flash --latest --dry-run` (add `--yes` when the pad already runs that version: "Same firmware" is a question, refused without it): exit 0, "card not checked" (not mounted), "would copy", "would eject", "would restart", "would wait". The pad does not reboot.
 6. `cli flash --latest --yes` (the same version answers "Same firmware"; `--yes` accepts): the pad reboots into USB storage, the file is copied, ejected, the pad restarts and shows "Firmware Found". Press a key. Exit 0 with "done: the duckyPad runs 3.3.5; it ran 3.3.5 before, a same version cannot prove the install". Time it.
 7. Open the app (or `push --to-folder` a copy) and check the profiles are unchanged against the backup.
 8. Refusal on the card: put any `DPP_FW_0.0.1_0.bin` on the card by hand (Mount USB), long-press +/-, then `cli flash --latest --yes`: exit 1 naming that file; the pad stays a USB drive. Delete the file, long-press +/-.
@@ -201,3 +201,11 @@ Run in this order; stop at the first step that does not behave as written. Have 
 19. On the 2020 (after step 14), **Update firmware**: the manual DFU steps, nothing written; Save still works.
 
 Record the results in [device-test-session.md](device-test-session.md).
+
+### 6.1 Unattended run, 2026-12-10
+
+An agent ran the checklist on the owner's Pro with no one at the pad; results in [device-test-session.md](device-test-session.md). Every dry run passed (steps 5 and 12, and the card checks on the mounted drive). The real flash (steps 6, 9, 10) and the spare-card steps (1 to 4) were not run:
+
+- **The key press cannot be sent.** **[source]** `app_main` calls `fw_update_check()` before `mount_hid_only()`, so USB is down while the pad shows "Firmware Found" (or "FW File CRC ERROR"); `block_until_anykey` reads only the switch event queue that the key scan fills. No HID command, and no USB traffic at all, reaches the pad at that prompt. A file on the card therefore always needs a person at the pad, and a pad left at the prompt has no keyboard and no HID until then.
+- **So the first install of a fork build needs one key press**, whatever the fork changes. A fork can make later installs unattended (change 1 of the [fork plan](https://github.com/msetsma/duckyPad-Pro/blob/master/doc/fork_plan.md)), but only once a person has installed it.
+- The agent's shell may not delete files on the pad's drive, so a stray firmware file (step 8) was not put on the pad's card; the same check ran on a folder with `--to-card`.

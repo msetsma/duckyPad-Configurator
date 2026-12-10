@@ -40,6 +40,12 @@ Startup and connect in brief: `main()` runs `start_gui()`, which loads the cache
 > [!NOTE]
 > The pinned commit is on fork branch `release/2.0` (tag `compiler-v2.0.6`): fork `master` with every compiler fix, minus upstream `e3054d2` (the `_DT_*` reserved variables). Those names are new reserved memory-map slots, so move to a commit that has them only as a deliberate change with a firmware-compat check and the compiler goldens.
 
+> [!NOTE]
+> Firmware forks: the firmware changes this app needs (F14, F3, and the unattended install for F17) are made in the owner's forks, not in this repo. The owner maintains them and writes their changes; the app-side work stays in [roadmap.md](roadmap.md).
+>
+> - duckyPad Pro: [msetsma/duckyPad-Pro](https://github.com/msetsma/duckyPad-Pro) (of `dekuNukem/duckyPad-Pro`), plan [`doc/fork_plan.md`](https://github.com/msetsma/duckyPad-Pro/blob/master/doc/fork_plan.md).
+> - duckyPad 2020: [msetsma/duckyPad](https://github.com/msetsma/duckyPad) (of `dekuNukem/duckyPad`), plan [`firmware/fork_plan.md`](https://github.com/msetsma/duckyPad/blob/master/firmware/fork_plan.md).
+
 ## Top-level architecture
 
 ```mermaid
