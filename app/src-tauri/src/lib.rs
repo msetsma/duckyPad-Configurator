@@ -388,7 +388,8 @@ fn core_send(msg: Value) -> Result<(), String> {
 }
 
 /// One error or warning of the page into the shell's log; another level is refused.
-#[tauri::command]
+/// Runs off the main thread (`async`): a page that logs in a loop must not stall the window.
+#[tauri::command(async)]
 fn page_log(level: String, message: String) -> Result<(), String> {
     let level = Level::from_page(&level).ok_or("level must be error or warning")?;
     shell_log::write(level, "page", &shell_log::page_message(&message));
@@ -449,7 +450,10 @@ pub fn run() {
                 window_state::restore(&window.as_ref().window());
             }
             if let Ok(data) = app.path().data_dir() {
-                shell_log::init(&shell_log::log_dir(&data, cfg!(windows)));
+                let overridden =
+                    shell_log::override_var().and_then(|name| std::env::var(name).ok());
+                let root = shell_log::data_root(&data, overridden.as_deref());
+                shell_log::init(&shell_log::log_dir(&root, cfg!(windows)));
             }
             let version = app.package_info().version.to_string();
             shell_log::write(Level::Info, "shell", &format!("started, version {version}"));

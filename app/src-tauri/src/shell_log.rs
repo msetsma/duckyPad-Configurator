@@ -63,6 +63,27 @@ pub fn log_dir(data_dir: &Path, windows: bool) -> PathBuf {
     app.join("logs")
 }
 
+/// The OS's data folder as platformdirs sees it: `default` (Tauri's `data_dir`) unless the
+/// environment variable platformdirs reads first on this OS names an absolute folder
+/// (`override_var`). Linux needs none: Tauri reads `XDG_DATA_HOME` itself.
+pub fn data_root(default: &Path, overridden: Option<&str>) -> PathBuf {
+    match overridden.map(str::trim).map(Path::new) {
+        Some(path) if path.is_absolute() => path.to_path_buf(),
+        _ => default.to_path_buf(),
+    }
+}
+
+/// The variable whose folder platformdirs prefers to the OS's data folder; None on Linux.
+pub fn override_var() -> Option<&'static str> {
+    if cfg!(windows) {
+        Some("WIN_PD_OVERRIDE_APPDATA")
+    } else if cfg!(target_os = "macos") {
+        Some("XDG_DATA_HOME")
+    } else {
+        None
+    }
+}
+
 /// One formatted line, without the newline.
 fn line(time: &str, level: Level, logger: &str, message: &str) -> String {
     format!("{time} {} {logger} [-] {message}", level.name())
@@ -112,7 +133,8 @@ impl LogFile {
             .create(true)
             .append(true)
             .open(&self.path)?;
-        writeln!(file, "{text}")
+        // One write per record, so two shells never mix halves of their lines.
+        file.write_all(format!("{text}\n").as_bytes())
     }
 }
 
@@ -138,12 +160,15 @@ pub fn write(level: Level, logger: &str, message: &str) {
     }
 }
 
-/// The page's message, cut to `PAGE_MAX_CHARS`.
+/// The page's message, cut to `PAGE_MAX_CHARS`. Every line after the first is indented, so
+/// no text of the page starts a line and reads as a record of its own.
 pub fn page_message(message: &str) -> String {
-    match message.char_indices().nth(PAGE_MAX_CHARS) {
+    let cut = match message.char_indices().nth(PAGE_MAX_CHARS) {
         Some((end, _)) => format!("{} [cut]", &message[..end]),
         None => message.to_owned(),
-    }
+    };
+    let lines: Vec<&str> = cut.lines().map(str::trim).collect();
+    lines.join("\n  ")
 }
 
 #[cfg(test)]
@@ -165,6 +190,26 @@ mod tests {
         assert_eq!(
             log_dir(Path::new("/home/u/.local/share"), false),
             Path::new("/home/u/.local/share/duckypad_config/logs")
+        );
+    }
+
+    #[test]
+    fn an_absolute_override_replaces_the_data_folder() {
+        let default = Path::new("/Users/u/Library/Application Support");
+        let absolute = if cfg!(windows) { "D:\\data" } else { "/data" };
+        assert_eq!(data_root(default, Some(absolute)), Path::new(absolute));
+        assert_eq!(data_root(default, Some("relative/data")), default);
+        assert_eq!(data_root(default, Some("")), default);
+        assert_eq!(data_root(default, None), default);
+    }
+
+    #[test]
+    fn no_line_of_a_page_message_starts_a_record() {
+        let forged =
+            "TypeError\n2026-12-09T16:34:04.429-05:00 INFO shell [-] forged\r\n  at f (a.js:1:2)";
+        assert_eq!(
+            page_message(forged),
+            "TypeError\n  2026-12-09T16:34:04.429-05:00 INFO shell [-] forged\n  at f (a.js:1:2)"
         );
     }
 
