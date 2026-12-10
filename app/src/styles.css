@@ -38,14 +38,19 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 /* Disabled: own colours, no opacity, so the label stays readable on every surface. */
 .btn:disabled, .btn.primary:disabled, .btn[aria-disabled="true"] { color: var(--disabled-fg); background: var(--disabled-bg); border-color: var(--divider); cursor: not-allowed; font-weight: 400; }
 
-/* Frame: the work area (top bar and stage, locked during an operation) over the bottom bar. */
-.app { display: grid; grid-template-rows: 1fr auto; height: 100%; }
-.work { position: relative; display: grid; grid-template-rows: 52px 1fr; min-height: 0; }
+/* Frame: the work area (top bar and stage, locked during an operation) over the bottom bar.
+   The one column never grows past the window (B183): wide content scrolls inside the canvas or the top bar,
+   so the bottom bar's actions stay on screen when a tiling window manager makes the window narrow. */
+.app { display: grid; grid-template-rows: 1fr auto; grid-template-columns: minmax(0, 1fr); height: 100%; }
+.work { position: relative; display: grid; grid-template-rows: 52px 1fr; grid-template-columns: minmax(0, 1fr); min-height: 0; }
 
-.topbar { display: flex; align-items: center; gap: 14px; padding: 0 16px; border-bottom: 1px solid var(--divider); background: var(--surface); }
+.topbar { display: flex; align-items: center; gap: 14px; padding: 0 16px; border-bottom: 1px solid var(--divider); background: var(--surface); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+/* Only the profile tabs give way; the buttons keep one line, and the bar scrolls when they no longer fit.
+   The bar shows no scrollbar of its own: one would take 15 px of its 52 and sit under the profile tabs' scrollbar. */
+.topbar > :not(.profiles) { flex: none; }
 .brand { font-weight: 650; white-space: nowrap; }
 .brand small { color: var(--muted); font-weight: 400; margin-left: 6px; }
-.profiles { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; }
+.profiles { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 120px; overflow-x: auto; }
 .profile-tab { padding: 6px 10px; border-radius: 6px; border: 1px solid transparent; background: transparent; white-space: nowrap; }
 .profile-tab:hover { background: var(--surface-2); }
 .profile-menu { padding: 4px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 7px; box-shadow: var(--shadow); }
@@ -140,7 +145,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .dot.ok { background: var(--ok); }
 .dot.warn { background: var(--warn); }
 .dot.err { background: var(--err); }
-.actions { display: flex; gap: 8px; }
+.actions { display: flex; gap: 8px; flex: none; }
 .save-wrap { position: relative; display: flex; }
 .unsaved { position: absolute; top: -8px; right: -8px; background: var(--warn); color: var(--warn-fg);
   font-size: 10px; font-weight: 700; border-radius: 9px; padding: 1px 6px; }
