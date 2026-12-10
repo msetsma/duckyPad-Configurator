@@ -164,6 +164,21 @@ def test_every_hid_open_goes_through_the_helper(
     SITES[site](tmp_path)
     assert opened
     assert opened.count(b'pad') == sum(1 for e in hid_bus.transcript if e.startswith('open '))
+    # Every open is closed before the next one and by the end, on the raising path too (_show).
+    assert _unclosed_opens(hid_bus.transcript) == 0
+
+
+def _unclosed_opens(transcript: list[str]) -> int:
+    """Opens left without a close; an open while one is still open, or a stray close, fails at once."""
+    held = 0
+    for entry in transcript:
+        if entry.startswith('open '):
+            assert held == 0, f'open with a handle still open: {transcript}'
+            held += 1
+        elif entry.startswith('close '):
+            assert held == 1, f'close with no open handle: {transcript}'
+            held -= 1
+    return held
 
 
 def test_mac_open_failure_gets_the_input_monitoring_hint(

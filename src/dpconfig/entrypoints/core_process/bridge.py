@@ -2,7 +2,7 @@
 
 ``Questions.ask`` runs on the flow thread. It sends a ``protocol.Question`` and
 blocks until the main thread hands in the UI's ``Answer`` (``Questions.answer``).
-No UI answers No (rule 4 of docs/f2-new-ui/README.md): ``reset`` answers every
+No UI answers No (F2 rule 4): ``reset`` answers every
 open question with ``protocol.NO_ANSWER`` and, while no UI is attached, every
 later one at once. The core resets at end of file on stdin, at every ``hello``
 (a new page detaches the old one), and at the first failed write to stdout.

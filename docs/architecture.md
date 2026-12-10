@@ -46,7 +46,7 @@ What it holds:
 - **Button commands.** A widget whose click only runs a Tk-free flow function gets `partial(run_flow, <flow function>, <port builder>)` in its callback record: `run_flow` drops a Tk event and calls the flow with `APP_STATE` and fresh ports (B75, no one-line wrapper per button). The wrappers that remain do more, or are called from elsewhere too: `connect_button_click` (`connect_flow`), `save_click` and `import_profile_click` (`save_flow`), the script-editor wrappers `script_textbox_modified`, `script_textbox_event` (it also clears the box's modified flag) and `check_syntax(*, force=False)` (`script_editor_flow`), the key-config wrappers `keyname_textbox_modified_event` (it also clears the name box's modified flag) and `key_rename_click` (`key_config_flow`), and the key-grid wrappers `ui_reset`, `enable_buttons`, `update_profile_display`, `update_key_button_appearances`, `key_button_click` (it passes the slot's index in `WINDOW.app.key_grid.slots`), `key_button_click_event`, `show_relf`, `hide_relf`, `button_drag_start`, `update_keylist_index` and `clear_key_grid` (`key_grid_flow`). `click_selected_key` is Key Config's `reselect_key`; it gets the widget from `selected_key_button()`, which raises `TypeError` when no key is selected. Also here: `backup_button_click` (over `backup_folder.open_backup_folder`), `edit_header_button_click` and `update_header_button_color` (over `ui_header_editor`), `show_app_update` (shows "Checking..." and starts the app-update check in the background; `ui_dashboard.build_footer` calls it once, mid-build), and the export (`export_profile_click` over `ui_dialogs.pick_profiles_to_export`, with `ask_export_dir` and `export_profiles`, which runs `save_and_zip` exclusively over `export_flow.save_and_zip`).
 - **Callback records.** `DASHBOARD_CALLBACKS`, `PROFILES_CALLBACKS`, `KEY_GRID_CALLBACKS`, `KEY_CONFIG_CALLBACKS`, `SCRIPT_EDITOR_CALLBACKS` and `TRANSFER_CALLBACKS`, at module level because they hold no widget (`RESOURCE_LINKS` is in `web_links`; `app_callbacks` binds `open_url_safe` to each link); `app_callbacks(theme, version)` joins them into a `ui_app.AppCallbacks` and returns it through `ui_app.guard_callbacks`, so they do nothing while an operation runs; the records themselves stay raw.
 
-Imports: the modules `duck_objs`, `check_update`, `close_flow`, `connect_flow`, `drive_wait`, `export_flow`, `fw_gate`, `save_flow`, `update_label`, `load_notice`, `profile_list_flow`, `script_editor_flow`, `key_config_flow`, `key_grid_flow`, `operation`, `offload`, `startup_checks`, `backup_folder`, `device_wiring`, `ui_app`, `ui_dashboard`, `ui_dialogs`, `ui_header_editor`, `ui_input_lock`, `ui_key_config`, `ui_key_grid`, `ui_profiles`, `ui_script_editor`, `ui_text`, `app_bootstrap`, `web_links` and `darkdetect`; names from `app_state` (`AppState`), `session` (`Session`), `app_config` (`AppConfig`), `console_log` (`console`), `ui_dashboard` (`TkStatusLine`, `TkUpdateLabel`), `ui_key_grid` (`TkGridView`), `ui_ports` (`GRID_ERRORS`, `ConnectPorts`, `DeviceInfo`, `FwGatePorts`, `KeyConfigPorts`, `KeyGridPorts`, `ProfileListPorts`, `SavePorts`, `ScriptEditorPorts`), `ui_theme` (`Theme`), `device_model` (`DuckyPadDevice`), `shared` (the app-data paths, `ensure_dir`, `open_directory_in_file_browser`), `status_print` (`ui_print`) and `tkinter` (`Button`, `Label`, `TclError`, `Tk`, `filedialog`, `simpledialog`, `askcolor`, `messagebox`); stdlib `os`, `sys`, `time`, `functools.partial`, `typing`.
+Imports: the modules `duck_objs`, `check_update`, `close_flow`, `connect_flow`, `drive_wait`, `export_flow`, `fw_gate`, `save_flow`, `update_label`, `load_notice`, `profile_list_flow`, `script_editor_flow`, `key_config_flow`, `key_grid_flow`, `operation`, `offload`, `startup_checks`, `backup_folder`, `device_wiring`, `ui_app`, `ui_dashboard`, `ui_dialogs`, `ui_header_editor`, `ui_input_lock`, `ui_key_config`, `ui_key_grid`, `ui_pending_edits`, `ui_profiles`, `ui_script_editor`, `ui_text`, `app_bootstrap`, `web_links` and `darkdetect`; names from `app_state` (`AppState`), `session` (`Session`), `app_config` (`AppConfig`), `console_log` (`console`), `ui_dashboard` (`TkStatusLine`, `TkUpdateLabel`), `ui_key_grid` (`TkGridView`), `ui_ports` (`GRID_ERRORS`, `ConnectPorts`, `DeviceInfo`, `FwGatePorts`, `KeyConfigPorts`, `KeyGridPorts`, `ProfileListPorts`, `SavePorts`, `ScriptEditorPorts`), `ui_theme` (`Theme`, `is_dark_color`), `device_model` (`DuckyPadDevice`), `shared` (the app-data paths, `ensure_dir`, `open_directory_in_file_browser`), `status_print` (`ui_print`) and `tkinter` (`Button`, `Label`, `TclError`, `Tk`, `filedialog`, `simpledialog`, `askcolor`, `messagebox`); stdlib `os`, `sys`, `time`, `functools.partial`, `typing`.
 
 History moved to [archive](archive/architecture-history.md#history-of-tk_gui-section-12).
 
@@ -123,7 +123,7 @@ The app without a window, for the new UI's shell: JSON lines over stdio, one flo
 
 ### 1.4.4 `dpconfig.entrypoints.cli`: the `push` and `flash` commands (F13, F17)
 
-`push` is today's Connect and Save without a window, with a local profile folder as the model: `python -m dpconfig.entrypoints.cli push <folder>` from `src/`; rules and options: [hid-dev-loop.md](hid-dev-loop.md) §3.2. `flash` puts a firmware file on a pad: `python -m dpconfig.entrypoints.cli flash (--latest | --file <path>) ...`; checks, writes and recovery: [firmware-update.md](firmware-update.md). No frozen build ships either yet.
+`push` is today's Connect and Save without a window, with a local profile folder as the model: `python -m dpconfig.entrypoints.cli push <folder>` from `src/`. `flash` puts a firmware file on a pad: `python -m dpconfig.entrypoints.cli flash (--latest | --file <path>) ...`. No frozen build ships either yet.
 
 | Module | Responsibility | Imports |
 |---|---|---|
@@ -154,7 +154,7 @@ Every module here is Tk-free. The four UI flows (`profile_list_flow`, `script_ed
 | `app_state` | `AppState`, the GUI's one mutable state object: a plain `__slots__` class, keyword-only, not frozen because the handlers change it in place. The model is the one required field `session` (`session.Session`), never rebound. UI fields, set by the constructor: `selected_key` (None), `last_rgb` (`INITIAL_LAST_RGB` = `(238, 130, 238)`), `drag` (frozen `DragState`), `expansion_page` (0), `notices` (frozen `Notices`), `editor` (frozen `EditorState`), `keys_landscape` (None until the first place), `operation` (None, or the name of the running operation), `jobs` (the one `worker.JobRunner`) and `background` (the one `background.BackgroundCalls`). Handlers replace the frozen records with `dataclasses.replace`. `has_selected_key(state, profile_selection)` is the one "is a key selected" rule, used by `script_editor_flow`, `key_config_flow` and `key_grid_flow.rotate`. `has_one_line_labels(state)` is True for a 2020 target (B50). Flow tests build one with `tests/profile/app_state_support.make_app_state(...)`. | `session`, `background` (`BackgroundCalls`), `worker` (`JobRunner`), `profile_codec` (`Rgb`) |
 | `operation` | (B11) The one-operation-at-a-time gate over `AppState.operation`: `is_busy(state)`, `run_exclusive(state, name, action, lock)` (while another one runs: one console line, nothing else; otherwise runs `action` inside `lock()` and opens the gate in `finally`; exceptions propagate) and `unless_busy(callback, busy)` (a wrapper that returns None while busy). Tk-free. | `app_state`, `console_log` |
 | `offload` | (B11) `offload_connect(ports, jobs)`, `offload_save(ports, jobs)`, `offload_drive_wait(wait, jobs)` (the drive lookup through `MscWait.run_lookup`, so the job pumps the wait's tick and the count moves during one lookup, B184) and `offload_fw_gate(ports, jobs, pump)`: the same record, with the blocking file, sync, zip, device and firmware-check calls (`SaveDeps.file_job` included) run through a `JobRunner` that pumps Tk (`root.update`) meanwhile. Tk-free. | `worker`, `drive_wait`, `ui_ports`, `progress_report`, `device_model`, `sync_plan` |
-| `startup_checks` | (B20) The stdlib fetches and the startup update check, over `AppState.background`. `load_stdlib(state, lib_path)`: the cached stdlib into the settings, then the fetch (5 s timeout) on a daemon thread; when it ends the cache is read again, whatever the result; if the lines differ they replace the old ones and `editor.last_listing` is cleared, so the next idle tick checks the shown script again. `fetch_latest_stdlib(state, lib_path, show)` ("Fetch Latest", B20): the forced download (30 s timeout) under the same call name; then the cache is read and `show` gets the result. `finish_stdlib_fetch(state, status)`: the wait of Save and Export for both; while the fetch runs the status line shows `STDLIB_WAIT_STATUS`, then its old text again. `start_app_update_check(state, version, show)`: `show` gets the status on the Tk thread, `UNKNOWN` when the check raised. The call names are `STDLIB_FETCH` and `APP_UPDATE_CHECK`. Tk-free. | `app_state`, `check_update`, `ds_stdlib`, `ui_ports` |
+| `startup_checks` | (B20) The stdlib fetches and the startup update check, over `AppState.background`. `load_stdlib(state, lib_path)`: the cached stdlib into the settings, then the fetch (5 s timeout) on a daemon thread; when it ends the cache is read again, whatever the result; if the lines differ they replace the old ones and `app_state.EditorState.last_listing` is cleared, so the next idle tick checks the shown script again. `fetch_latest_stdlib(state, lib_path, show)` ("Fetch Latest", B20): the forced download (30 s timeout) under the same call name; then the cache is read and `show` gets the result. `finish_stdlib_fetch(state, status)`: the wait of Save and Export for both; while the fetch runs the status line shows `STDLIB_WAIT_STATUS`, then its old text again. `start_app_update_check(state, version, show)`: `show` gets the status on the Tk thread, `UNKNOWN` when the check raised. The call names are `STDLIB_FETCH` and `APP_UPDATE_CHECK`. Tk-free. | `app_state`, `check_update`, `ds_stdlib`, `ui_ports` |
 | `profile_list_flow` | The Profiles frame's edits: `shift_up`, `shift_down`, `add_profile`, `remove_selected` (asks Yes/No first, B40), `duplicate_selected`, `rename_selected`, `pick_bg_color` (sets `last_rgb`), `pick_kd_color`, `set_dim_unused`, `set_halfstep` (the one-time notice; `Notices` replaced), `set_kd_color_enabled`. Changes `state.session.profiles` in place. B12: New, Duplicate and Rename refuse a clashing name silently, and Duplicate respects the limit (`max_profile_count`: 31 on a 2020, B103, else 63, B106). Ports: `ui_ports.ProfileListPorts`. | `app_state`, `dp_constants`, `duck_objs`, `profile_limit`, `profile_names`, `profile_store` (`clean_input`), `ui_ports` |
 | `script_editor_flow` | The Scripts frame's logic: `store_edit` (`last_edit` from `ports.clock`; the box text, `lstrip(' \t')`, into `script` or `script_on_release`, B48; then the On Release tab colour, marked unless the stored release script is blank), `show_press_script`, `show_release_script` (the one-time notice) and `check_syntax(force=)` (the `last_listing` memo, `syntax_check.check_listing` / `syntax_report`, the error highlight). Its key guard is `app_state.has_selected_key`. The tab handlers do nothing without a selected key. Changes the selected `dp_key` in place. Ports: `ui_ports.ScriptEditorPorts`. | `compile_service`, `syntax_check`, `app_state`, `duck_objs`, `script_text`, `ui_ports`, `ui_text` |
 | `key_config_flow` | The Key Config frame's logic: `rename_key` (names the key, or creates one in an empty slot, then `renumber_keys` and `reselect_key`; on a 2020 a typed line 2 is ignored and the key keeps its own, B50), `remove_key`, `pick_key_color` (initial colour the key's or the profile's `bg_color`; title `'Key color for ' + name`, `''` for a key with no name, B68; sets `last_rgb`), `set_custom_color` (applies `last_rgb` or `None`), `set_allow_abort` and `set_dont_repeat` (store a `bool` and print it through `console`). Its key guard is `app_state.has_selected_key`; the selection is then read again for the profile index. Ports: `ui_ports.KeyConfigPorts`. | `app_state`, `console_log`, `duck_objs`, `ui_ports`, `ui_text` |
@@ -233,7 +233,7 @@ Every module here is Tk-free. The four UI flows (`profile_list_flow`, `script_ed
 
 ### 1.8 Compiler (package `duckstack-compiler`)
 
-The `dsvm_*` modules come from our fork `msetsma/DuckStack` (`ds_compiler/`, a fork of `duckyPad/DuckStack`) as the dependency `duckstack-compiler`, pinned to a full commit ([build-and-release.md §7](build-and-release.md)). They have no dependency on the app and can run standalone (`python -m dsvm_make_bytecode script.txt [out.dsb]`). Their constants (opcodes, `DS_VM_VERSION`, `MAX_BIN_SIZE`, the memory map) must match the device firmware.
+The `dsvm_*` modules come from our fork `msetsma/DuckStack` (`ds_compiler/`, a fork of `duckyPad/DuckStack`) as the dependency `duckstack-compiler`, pinned to a full commit. They have no dependency on the app and can run standalone (`python -m dsvm_make_bytecode script.txt [out.dsb]`). Their constants (opcodes, `DS_VM_VERSION`, `MAX_BIN_SIZE`, the memory map) must match the device firmware.
 
 > **Note.** The pinned commit is on fork branch `release/2.0` (tag `compiler-v2.0.6`): fork `master` with every compiler fix, minus upstream `e3054d2` (the `_DT_*` reserved variables). Those names are new reserved memory-map slots, so move to a commit that has them only as a deliberate change with a firmware-compat check and the compiler goldens.
 
@@ -252,445 +252,13 @@ With `should_print=True`, `_make_dsb` writes `pgmlst0_preprocessed.txt`, `pgmlst
 
 | File | Responsibility |
 |---|---|
-| `_build_windows.py`, `_build_mac_pyinstaller.py`, `_zip_source.py` | Release packaging (see [build-and-release.md](build-and-release.md)). All three get the version from `_zip_source.main_version`, which scrapes the `THIS_VERSION_NUMBER` line (B91). |
-| `requirements.txt` | The dependencies (unpinned except `duckstack-compiler`) for pip users of the source zip: `platformdirs`, `hidapi`, `psutil`, `pyinstaller`, `requests`, `darkdetect`, `certifi`, `mcp>=2.3,<3`, `duckstack-compiler` (a commit URL), `pywin32; sys_platform == "win32"` (B23). The same list is `[project].dependencies` in `../pyproject.toml`, which uv locks in `../uv.lock`; the dev group is `pytest`, `pytest-xdist` and `packaging`. `tests/test_requirements.py` keeps the two lists equal. |
+| `_build_windows.py`, `_build_mac_pyinstaller.py`, `_zip_source.py` | Release packaging. All three get the version from `_zip_source.main_version`, which scrapes the `THIS_VERSION_NUMBER` line (B91). |
+| `requirements.txt` | The dependencies (unpinned except `duckstack-compiler`) for pip users of the source zip: `platformdirs`, `hidapi`, `psutil`, `pyinstaller`, `requests`, `darkdetect`, `certifi`, `mcp>=2.3,<3`, `pydantic>=2.12,<3`, `duckstack-compiler` (a commit URL), `pywin32; sys_platform == "win32"` (B23). The same list is `[project].dependencies` in `../pyproject.toml`, which uv locks in `../uv.lock`; the dev group is `import-linter`, `packaging`, `pytest` and `pytest-xdist`. `tests/test_requirements.py` keeps the two lists equal. |
 | `../resources/dumpsd_standalone.py` | Old standalone 2020 SD dumper (no MD5 cache). Not imported. It imports each name from its owning module (the `HID_*` names from `hid_transport`, `profile_info_dot_txt` from `dpconfig.domain.dp_constants`). |
 
 ## 2. Dependency graph
 
-The two graphs below are generated from the `import` statements in `src/*.py`, `src/dpconfig/domain/*.py`, `src/dpconfig/adapters/*.py`, `src/dpconfig/service_layer/*.py`, `src/dpconfig/entrypoints/common/*.py` and `src/dpconfig/entrypoints/tk/*.py` (app modules only; stdlib and third-party imports are left out, except the `dsvm_*` modules, whose edges come from the installed `duckstack-compiler` package). A package module is drawn by its last name part (`sync_plan`, not `dpconfig.domain.sync_plan`; `sync_scan`, not `dpconfig.adapters.sync_scan`). The first shows the GUI side: `duckypad_config`, `tk_gui`, the Tk modules, the flows and the GUI support modules. The second shows the services, the sync and device layer, the network modules and the compiler.
-
-GUI side:
-
-```mermaid
-graph LR
-    duckypad_config --> tk_gui
-    tk_gui --> duck_objs
-    tk_gui --> check_update
-    tk_gui --> connect_flow
-    tk_gui --> drive_wait
-    tk_gui --> fw_gate
-    tk_gui --> save_flow
-    tk_gui --> load_notice
-    tk_gui --> profile_list_flow
-    tk_gui --> script_editor_flow
-    tk_gui --> key_config_flow
-    tk_gui --> key_grid_flow
-    tk_gui --> app_state
-    tk_gui --> session
-    tk_gui --> operation
-    tk_gui --> ui_app
-    tk_gui --> ui_dashboard
-    tk_gui --> ui_dialogs
-    tk_gui --> ui_header_editor
-    tk_gui --> ui_input_lock
-    tk_gui --> offload
-    tk_gui --> startup_checks
-    tk_gui --> backup_folder
-    tk_gui --> ui_key_config
-    tk_gui --> ui_key_grid
-    tk_gui --> ui_pending_edits
-    tk_gui --> ui_profiles
-    tk_gui --> ui_script_editor
-    tk_gui --> ui_text
-    tk_gui --> update_label
-    tk_gui --> app_config
-    tk_gui --> console_log
-    tk_gui --> ui_ports
-    tk_gui --> ui_theme
-    tk_gui --> device_model
-    tk_gui --> shared
-    tk_gui --> web_links
-    tk_gui --> status_print
-    tk_gui --> app_bootstrap
-    tk_gui --> close_flow
-    tk_gui --> device_wiring
-    tk_gui --> export_flow
-    app_bootstrap --> console_log
-    web_links --> console_log
-    ui_app --> app_config
-    ui_app --> operation
-    ui_app --> ui_dashboard
-    ui_app --> ui_key_config
-    ui_app --> ui_key_grid
-    ui_app --> ui_profiles
-    ui_app --> ui_script_editor
-    ui_app --> ui_theme
-    ui_app --> ui_widgets
-    ui_dashboard --> app_config
-    ui_dashboard --> ui_layout
-    ui_dashboard --> ui_text
-    ui_dashboard --> ui_theme
-    ui_dashboard --> ui_widgets
-    ui_dashboard --> update_label
-    ui_profiles --> app_config
-    ui_profiles --> profile_codec
-    ui_key_config --> app_config
-    ui_key_config --> profile_codec
-    ui_key_config --> ui_profiles
-    ui_script_editor --> app_config
-    ui_script_editor --> ui_theme
-    ui_script_editor --> ui_widgets
-    ui_key_grid --> app_config
-    ui_key_grid --> ui_dashboard
-    ui_key_grid --> ui_key_config
-    ui_key_grid --> ui_layout
-    ui_key_grid --> ui_ports
-    ui_key_grid --> ui_profiles
-    ui_key_grid --> ui_script_editor
-    ui_key_grid --> ui_theme
-    ui_key_grid --> ui_widgets
-    ui_key_grid --> key_slots
-    ui_widgets --> ui_layout
-    ui_widgets --> ui_theme
-    ui_dialogs --> app_config
-    ui_dialogs --> console_log
-    ui_dialogs --> web_links
-    ui_header_editor --> ds_stdlib
-    ui_header_editor --> app_config
-    ui_header_editor --> dp_constants
-    ui_header_editor --> duck_objs
-    ui_header_editor --> ui_text
-    ui_pending_edits --> duck_objs
-    ui_pending_edits --> ui_text
-    ui_pending_edits --> header_check
-    ui_header_editor --> ui_theme
-    ui_header_editor --> ui_widgets
-    ui_header_editor --> header_check
-    connect_flow --> connect_prompts
-    connect_flow --> connect_state
-    connect_flow --> session
-    connect_flow --> console_log
-    connect_flow --> device_model
-    connect_flow --> domain_errors
-    connect_flow --> duck_objs
-    connect_flow --> load_notice
-    connect_flow --> ui_ports
-    save_flow --> compile_service
-    save_flow --> dropped_keys
-    save_flow --> load_notice
-    save_flow --> profile_delete_confirm
-    save_flow --> profile_store
-    save_flow --> stale_key_files
-    stale_key_files --> save_scope
-    stale_key_files --> stopped_save
-    stale_key_files --> profile_names
-    save_flow --> connect_state
-    save_flow --> session
-    save_flow --> console_log
-    save_flow --> device_model
-    save_flow --> domain_errors
-    save_flow --> dp_constants
-    save_flow --> sync_plan
-    save_flow --> profile_limit
-    save_flow --> profile_names
-    save_flow --> ui_ports
-    save_flow --> save_errors
-    save_flow --> save_scope
-    save_flow --> step_timer
-    drive_wait --> console_log
-    drive_wait --> ui_ports
-    fw_gate --> fw_window
-    fw_gate --> update_label
-    fw_gate --> ui_ports
-    profile_list_flow --> app_state
-    profile_list_flow --> dp_constants
-    profile_list_flow --> duck_objs
-    profile_list_flow --> profile_limit
-    profile_list_flow --> profile_names
-    profile_list_flow --> profile_store
-    profile_list_flow --> ui_ports
-    script_editor_flow --> compile_service
-    script_editor_flow --> syntax_check
-    script_editor_flow --> app_state
-    script_editor_flow --> duck_objs
-    script_editor_flow --> script_text
-    script_editor_flow --> ui_ports
-    script_editor_flow --> ui_text
-    key_config_flow --> app_state
-    key_config_flow --> console_log
-    key_config_flow --> duck_objs
-    key_config_flow --> ui_ports
-    key_config_flow --> ui_text
-    key_grid_flow --> app_config
-    key_grid_flow --> app_state
-    key_grid_flow --> dp_constants
-    key_grid_flow --> duck_objs
-    key_grid_flow --> ui_ports
-    key_grid_flow --> ui_text
-    key_grid_flow --> key_slots
-    key_grid_flow --> script_text
-    syntax_check --> dsvm_make_bytecode
-    syntax_check --> compile_service
-    syntax_check --> dp_constants
-    syntax_check --> dsvm_common
-    ui_ports --> device_model
-    ui_ports --> duck_objs
-    ui_ports --> profile_store
-    ui_ports --> sync_plan
-    ui_ports --> profile_codec
-    ui_ports --> progress_report
-    ui_ports --> worker
-    ui_ports --> save_scope
-    ui_ports --> update_label
-    ui_text --> dp_constants
-    ui_text --> duck_objs
-    ui_text --> fw_window
-    ui_text --> profile_codec
-    ui_text --> profile_store
-    ui_layout --> app_config
-    ui_layout --> dp_constants
-    ui_layout --> key_slots
-    operation --> app_state
-    operation --> console_log
-    ui_input_lock --> console_log
-    ui_input_lock --> close_flow
-    app_state --> session
-    app_state --> background
-    app_state --> worker
-    background --> worker
-    startup_checks --> app_state
-    startup_checks --> check_update
-    startup_checks --> ds_stdlib
-    startup_checks --> ui_ports
-    offload --> worker
-    offload --> drive_wait
-    offload --> ui_ports
-    offload --> progress_report
-    offload --> device_model
-    offload --> sync_plan
-    worker --> progress_report
-    worker --> console_log
-    app_state --> profile_codec
-    session --> device_model
-    session --> duck_objs
-    session --> load_notice
-    session --> model_snapshot
-    model_snapshot --> dp_constants
-    model_snapshot --> duck_objs
-    model_snapshot --> profile_codec
-    model_snapshot --> profile_store
-    model_snapshot --> script_text
-    close_flow --> console_log
-    device_wiring --> app_config
-    device_wiring --> backup_retention
-    app_config --> console_log
-    backup_retention --> console_log
-    backup_retention --> device_backup
-    backup_retention --> sync_exec
-    backup_retention --> domain_errors
-    device_wiring --> device_backup
-    device_wiring --> dp20_dumpsd
-    device_wiring --> drive_wait
-    device_wiring --> export_flow
-    device_wiring --> file_sync
-    device_wiring --> hid_common
-    device_wiring --> hid_find
-    device_wiring --> hid_op
-    device_wiring --> link_check
-    device_wiring --> profile_store
-    device_wiring --> profile_transfer
-    device_wiring --> progress_report
-    device_wiring --> shared
-    device_wiring --> ui_ports
-    device_wiring --> worker
-    log_setup --> console_log
-    log_setup --> shared
-    export_flow --> app_state
-    export_flow --> device_model
-    export_flow --> duck_objs
-    export_flow --> save_flow
-    export_flow --> startup_checks
-    export_flow --> ui_ports
-    header_check --> dp_constants
-    header_check --> dsvm_common
-    header_check --> dsvm_make_bytecode
-    header_check --> duck_objs
-    header_check --> syntax_check
-    ui_theme --> app_config
-    ui_theme --> update_label
-```
-
-Services, sync, device, network and compiler:
-
-```mermaid
-graph LR
-    file_sync --> sync_exec
-    file_sync --> hid_find
-    file_sync --> hid_transport
-    file_sync --> sync_scan
-    file_sync --> connect_state
-    file_sync --> device_model
-    file_sync --> sync_plan
-    file_sync --> progress_report
-    sync_scan --> profile_reader
-    sync_scan --> dp_constants
-    sync_scan --> file_op
-    sync_scan --> sync_plan
-    sync_plan --> dp_constants
-    sync_plan --> file_op
-    sync_plan --> profile_names
-    hid_find --> dp20_dumpsd
-    hid_find --> hid_common
-    hid_find --> hid_transport
-    hid_find --> stopped_save
-    hid_find --> progress_report
-    hid_find --> domain_errors
-    hid_find --> dp_constants
-    sync_exec --> dp20_dumpsd
-    sync_exec --> hid_op
-    sync_exec --> hid_transport
-    sync_exec --> domain_errors
-    sync_exec --> dp_constants
-    sync_exec --> file_op
-    sync_exec --> profile_names
-    sync_exec --> sync_plan
-    sync_exec --> link_check
-    link_check --> dp_constants
-    link_check --> sync_plan
-    link_check --> save_scope
-    sync_exec --> progress_report
-    sync_exec --> stopped_save
-    hid_op --> hid_transport
-    hid_op --> posix_volume
-    hid_op --> win_volume
-    win_volume --> domain_errors
-    hid_op --> domain_errors
-    hid_op --> file_op
-    hid_op --> hid_common
-    hid_common --> hid_transport
-    hid_common --> hid_open
-    hid_find --> hid_open
-    hid_op --> hid_open
-    dp20_dumpsd --> hid_open
-    sync_exec --> hid_open
-    hid_transport --> domain_errors
-    dp20_dumpsd --> hid_transport
-    dp20_dumpsd --> scan_md5
-    dp20_dumpsd --> dp_constants
-    dp20_dumpsd --> hid_common
-    dp20_dumpsd --> progress_report
-    dp20_dumpsd --> domain_errors
-    dp20_dumpsd --> profile_codec
-    dp20_dumpsd --> profile_names
-    scan_md5 --> device_backup
-    device_backup --> domain_errors
-    device_backup --> sync_plan
-    device_backup --> stopped_save
-    profile_delete_confirm --> sync_plan
-    profile_delete_confirm --> device_model
-    profile_delete_confirm --> file_op
-    dropped_keys --> dp_constants
-    dropped_keys --> duck_objs
-    dropped_keys --> key_layout
-    load_notice --> load_report
-    load_notice --> worker
-    load_notice --> stopped_save
-    load_notice --> sync_plan
-    load_report --> profile_reader
-    load_report --> dp_constants
-    load_report --> duck_objs
-    load_report --> key_layout
-    load_report --> sync_plan
-    profile_store --> load_report
-    profile_store --> profile_reader
-    profile_store --> device_model
-    profile_store --> domain_errors
-    profile_store --> dp_constants
-    profile_store --> duck_objs
-    profile_store --> key_layout
-    profile_store --> profile_codec
-    profile_store --> profile_names
-    profile_limit --> device_model
-    profile_limit --> dp_constants
-    profile_store --> script_text
-    profile_store --> shared
-    profile_store --> text_io
-    profile_transfer --> profile_reader
-    profile_transfer --> domain_errors
-    profile_transfer --> duck_objs
-    profile_transfer --> shared
-    profile_reader --> profile_codec
-    profile_reader --> console_log
-    shared --> console_log
-    hid_common --> console_log
-    hid_op --> console_log
-    profile_reader --> domain_errors
-    profile_reader --> dp_constants
-    profile_reader --> duck_objs
-    profile_reader --> text_io
-    profile_reader --> profile_names
-    duck_objs --> profile_codec
-    duck_objs --> dp_constants
-    profile_codec --> dp_constants
-    key_layout --> device_model
-    key_layout --> dp_constants
-    key_layout --> duck_objs
-    compile_service --> dsvm_make_bytecode
-    compile_service --> dsvm_preprocessor
-    compile_service --> domain_errors
-    compile_service --> dp_constants
-    compile_service --> dsvm_common
-    compile_service --> duck_objs
-    compile_service --> script_text
-    compile_service --> device_model
-    compile_service --> key_layout
-    check_update --> device_model
-    check_update --> domain_errors
-    check_update --> http_fetch
-    check_update --> version_order
-    firmware_fetch --> check_update
-    firmware_fetch --> device_model
-    firmware_fetch --> domain_errors
-    firmware_fetch --> fw_image
-    firmware_fetch --> http_fetch
-    firmware_fetch --> version_order
-    ds_stdlib --> domain_errors
-    ds_stdlib --> http_fetch
-    ds_stdlib --> text_io
-    http_fetch --> domain_errors
-    fw_window --> device_model
-    fw_window --> version_order
-    fw_image --> device_model
-    fw_image --> domain_errors
-    connect_state --> device_model
-    connect_state --> domain_errors
-    dsvm_make_bytecode --> dsvm_common
-    dsvm_make_bytecode --> dsvm_preprocessor
-    dsvm_make_bytecode --> dsvm_ds2py
-    dsvm_make_bytecode --> dsvm_myast
-    dsvm_make_bytecode --> dsvm_optimizer
-    dsvm_ds2py --> dsvm_common
-    dsvm_ds2py --> dsvm_preprocessor
-    dsvm_myast --> dsvm_common
-    dsvm_optimizer --> dsvm_common
-    dsvm_preprocessor --> dsvm_common
-    key_slots --> device_model
-    key_slots --> dp_constants
-    key_slots --> key_layout
-    profile_names --> dp_constants
-    save_errors --> domain_errors
-    save_scope --> dp_constants
-    save_scope --> duck_objs
-    save_scope --> key_layout
-    save_scope --> profile_names
-    save_scope --> sync_plan
-    stopped_save --> file_op
-    stopped_save --> sync_plan
-    update_label --> check_update
-```
-
-Layering in practice:
-
-- **Compiler (`dsvm_*`)** has no dependency on the app (section 1.8).
-- **Domain** (section 1.7): no I/O.
-- **Adapters** (section 1.6): profile files (`text_io`, `profile_reader`, `profile_store`, `profile_transfer`, `load_report`, `device_backup`, `backup_retention`, `shared`), the device (`hid_transport`, `hid_common`, `hid_find`, `hid_open`, `hid_op`, `posix_volume`, `win_volume`, `dp20_dumpsd`, `scan_md5`, `sync_scan`, `sync_exec`, `link_check`), the network (`http_fetch`, `check_update`, `ds_stdlib`), the console and progress output (`console_log`, `progress_report`) and the core process's one-core lock (`session_lock`).
-- **Service layer** (section 1.5): Connect (`connect_flow`, `connect_state`, `connect_prompts`, `drive_wait`, `fw_gate`, `update_label`), Save (`save_flow`, `file_sync`, `load_notice`, `dropped_keys`, `stale_key_files`, `profile_delete_confirm`), the compile (`compile_service`, `syntax_check`), the session model (`session`), the GUI state and its flows (`close_flow`, `export_flow`, `header_check`, `app_state`, `operation`, `offload`, `startup_checks`, `profile_list_flow`, `script_editor_flow`, `key_config_flow`, `key_grid_flow`, `ui_text`, `app_config`), the job runner (`worker`), the background calls (`background`) and the ports (`ui_ports`).
-- **Entrypoint** (sections 1.2 to 1.4): `common` holds the entrypoint code without Tk, the Tk modules hold the widgets, and `tk_gui` wires them and the service layer's flows to the adapters.
-- **A sync crosses three layers.** `file_sync` (service) asks `sync_scan` (adapter) to read the two trees (listings, MD5) into a frozen `TreeScan`, `sync_plan.plan_sync_ops` (domain) turns it into ops without touching a file, and `sync_exec` (adapter) applies them. Progress goes through a callback: the GUI's `show_device_progress` calls `status_print.ui_print(text, root, status)`, which also runs `root.update()` after each message. The per-op records are `logging` DEBUG.
-- **No GUI globals below the entrypoint.** The service and adapter modules take the profiles, the settings, the target device type and the save path as parameters, and raise instead of calling `messagebox`. `save_flow.save_everything` is thin glue: the "Compiling..." status, `compile_all_scripts`, the "Saving..." status, `write_profile_tree` and the error dialogs; it serves both Save (the backup folder) and the export (`temp_dir`).
-
-The sync imports run `file_sync -> sync_exec -> hid_op` and `file_sync -> sync_scan -> sync_plan`, and the entry shim `duckypad_config` imports only `tk_gui`. History moved to [archive](archive/architecture-history.md#history-of-the-import-web-section-2).
+`tests/test_layer_contract.py` (section 1.1) and the import-linter contracts in `[tool.importlinter]` of `pyproject.toml` (`tests/test_import_contracts.py`) enforce the layering; read the imports of a module in its table row in section 1.
 
 ## 3. Runtime model
 
@@ -812,7 +380,7 @@ The first four are read once, at import of `tk_gui`, by `app_config.AppConfig.fr
 
 | Variable | Default | Effect |
 |---|---|---|
-| `DUCKYPAD_UI_SCALE` | `1` | A float multiplier, applied through `app_config.scale_px`. Fonts follow through `app_config.scale_font_size` (B52): the key slots (`ui_key_grid.key_slot_font`, 13), both script editors (`ui_theme.Theme.monospace_font`, 10) and Tk's own named fonts (`ui_widgets.scale_tk_fonts`), which every other widget uses. A drag's border stays 7. |
+| `DUCKYPAD_UI_SCALE` | `1` | A float multiplier, applied through `app_config.scale_px`. Fonts follow through `ui_theme.scale_font_size` (B52): the key slots (`ui_key_grid.key_slot_font`, 13), both script editors (`ui_theme.Theme.monospace_font`, 10) and Tk's own named fonts (`ui_widgets.scale_tk_fonts`), which every other widget uses. A drag's border stays 7. |
 | `DUCKYPAD_MS_MOUNTPOINT` | None | Replaces the computed label `DP{model}_{hid_msg[9]:02X}{hid_msg[10]:02X}` (for example `DP24_XXYY`; `drive_wait.msc_disk_label`). Matched case-insensitively as a substring of the volume label on Windows (`hid_op.get_duckypad_drive_windows`) and of the mount-point path on macOS and Linux (`hid_op.get_duckypad_drive_mac`, `get_duckypad_drive_linux`). |
 | `DUCKYPAD_MS_TIMEOUT` | `20` | Seconds to wait for the Pro's drive to appear (`drive_wait._wait_for_drive`, through `MscWait.timeout_s`). |
 | `DUCKYPAD_BACKUP_KEEP` | `20` | How many model backups Save keeps in `profile_backups/` (F10, `backup_retention`; the newest 5 of each pad type are kept anyway). |

@@ -2,7 +2,7 @@
 
 One sitting that runs every check still owed a real duckyPad or the owner's own machine, in an order that keeps reboots, replugs and mode switches few. The owner runs it; agents only read the results. Each step names the command or click, what should happen, an estimated time, a box to tick and a place for the result. The last section says what to report and which doc rows each result closes.
 
-Sources gathered here: [tech-debt.md](tech-debt.md) §2, [f2-new-ui/device-checklist-4.9.md](f2-new-ui/device-checklist-4.9.md), [f2-new-ui/04-new-ui-slices.md](f2-new-ui/04-new-ui-slices.md) (4.7, 4.10), [f2-new-ui/01-spike-windows.md](f2-new-ui/01-spike-windows.md) (todo tests T1 to T6), [f2-new-ui/06-release-and-tk-retirement.md](f2-new-ui/06-release-and-tk-retirement.md) §6.1, [hid-dev-loop.md](hid-dev-loop.md) §3.1, §3.2 and §4, [firmware-update.md](firmware-update.md) §6, [logging.md](logging.md) §5, and [mcp-evals.md](mcp-evals.md) §5.2. The checklist of 4.9 stays the reference for its rows; this page runs its steps in session order and adds the rest.
+Sources gathered here: [tech-debt.md](tech-debt.md) §2, the F2 4.9 device checklist, the F2 slices 4.7 and 4.10, the F2 phase 1 todo tests T1 to T6, F2 phase 6.1, the F13 and F14 checks, the F17 device checklist, [logging.md](logging.md) §5, and the F12 model run. This page runs their steps in session order.
 
 All times are estimates, not measured. Total on Windows: about 4 h 35 min for all 56 steps with a Pro and a 2020, about 3 h 25 min for the 40 steps that need only the Pro. Steps marked **2020** need a duckyPad 2020; steps marked **spare card** may lose data and run only on a spare SD card or after the backup in S4.
 
@@ -41,15 +41,13 @@ New app on the Mac, 2026-12-09: a dev build of master (`0109512`, `pnpm tauri de
 
 Still to run: everything else on this page (`push` uses the same Connect and Save flows, but not the page or the core process).
 
-Run 2026-12-09 by an agent on the owner's Windows 11 PC with the same Pro, in the new app from source; full results in [f2-new-ui/device-checklist-4.9.md](f2-new-ui/device-checklist-4.9.md).
+Run 2026-12-09 by an agent on the owner's Windows 11 PC with the same Pro, in the new app from source.
 
 | Steps | Result |
 |---|---|
 | P3, P6, P8, P9, P11 | Pass (4.9 P1, P2, P6, P7, P8, P9). The profile was named `T49`, not `DPTEST`. |
 | P5 | Pass but for the key press: "Done!" with a green dot, no eject warning, the pad on the saved profile. No one pressed key 1. |
 | P4 | Not run: no update is offered for firmware 3.3.5. |
-
-The 4.9 steps still open are listed in [f2-new-ui/deferred-tests-4.9.md](f2-new-ui/deferred-tests-4.9.md).
 
 ## Before the session: answer these
 
@@ -75,7 +73,7 @@ The 4.9 steps still open are listed in [f2-new-ui/deferred-tests-4.9.md](f2-new-
 
 | # | Step | Expected | Time | Done | Result |
 |---|---|---|---|---|---|
-| A1 | F12 model run of the eight tasks no model has run yet ([mcp-evals.md](mcp-evals.md) §2, §5.2). From the repo root, in a second terminal: `uv run python tools/mcp_evals/run_evals.py --task edit_intact_profile --task item_list --task stdlib_wait --task expansion_keys --task dp2020_expansion --task fizz_break --task oled_mute --task landscape_key`. Costs money (3 runs each on `claude-sonnet-5-5`, at most USD 1 a run; the earlier runs cost about USD 0.03 a run). | A results folder under `tools/mcp_evals/results/`; `summary.md` lists 24 runs. Failures are findings, not a broken session. | 2 min to start, about 20 min in the background | [ ] | Passed ____ / 24, cost USD ____ |
+| A1 | F12 model run of the eight tasks no model has run yet. From the repo root, in a second terminal: `uv run python tools/mcp_evals/run_evals.py --task edit_intact_profile --task item_list --task stdlib_wait --task expansion_keys --task dp2020_expansion --task fizz_break --task oled_mute --task landscape_key`. Costs money (3 runs each on `claude-sonnet-5-5`, at most USD 1 a run; the earlier runs cost about USD 0.03 a run). | A results folder under `tools/mcp_evals/results/`; `summary.md` lists 24 runs. Failures are findings, not a broken session. | 2 min to start, about 20 min in the background | [ ] | Passed ____ / 24, cost USD ____ |
 
 ## Block W: Windows app checks, no device (about 35 min)
 
@@ -100,23 +98,23 @@ The 4.9 checklist in session order, with the other Pro checks put where the pad 
 | P2 | 4.9 N2: Connect again, then OK. | The folder picker opens; Cancel there loads nothing. | 1 min | [ ] | |
 | P3 | 4.9 P1, P2: plug in the Pro, press Connect, wait. | "Connecting...", the page locked, "duckyPad detected! Waiting for storage... N"; the pad reboots into USB storage. Then the Pro drawing, every profile and key as on the card, profile 1 selected, "Selected: <drive>", the firmware label. | 2 min | [x] | Pass 2026-12-09 |
 | P4 | 4.9 P3: if the label offers an update, click it. | The Pro's firmware update page opens. Nothing else changes. | 1 min | [ ] | |
-| P5 | 4.9 P4, P5 (B19, B76, F2 4.9; Save's profile switch, hid-dev-loop §3.1): add a profile `DPTEST`, give key 1 the script `STRING hello` and the name `Hi`, select `DPTEST`, press Save. | Status in order: "Compiling...", "Saving...", "Backing up current profiles...", the sync lines, "Ejecting...", "Opening DPTEST on the duckyPad...", "Done!" with a green dot. The pad reboots and shows `DPTEST`; key 1 types `hello`. If it ends "Saved, but not ejected" (amber dot, "Do not unplug yet"), copy the exact text: B19 and B76 failed. | 4 min | [ ] | All but the key press passed 2026-12-09 |
+| P5 | 4.9 P4, P5 (B19, B76, F2 4.9; Save's profile switch): add a profile `DPTEST`, give key 1 the script `STRING hello` and the name `Hi`, select `DPTEST`, press Save. | Status in order: "Compiling...", "Saving...", "Backing up current profiles...", the sync lines, "Ejecting...", "Opening DPTEST on the duckyPad...", "Done!" with a green dot. The pad reboots and shows `DPTEST`; key 1 types `hello`. If it ends "Saved, but not ejected" (amber dot, "Do not unplug yet"), copy the exact text: B19 and B76 failed. | 4 min | [ ] | All but the key press passed 2026-12-09 |
 | P6 | 4.9 P6: press Connect again. | `DPTEST` and its key 1 are loaded. | 2 min | [x] | Pass 2026-12-09 |
-| P7 | hid-dev-loop §3.1, renamed and non-ASCII name: rename `DPTEST` to `DPTEST ü`, select it, Save. | Save refuses: "A duckyPad does not load a profile whose name has letters or signs outside plain English", "Save cancelled", nothing written (B180). The app's own Rename drops the `ü`, so make the name in the folder by hand or skip this step. | 3 min | [ ] | |
+| P7 | Renamed and non-ASCII name: rename `DPTEST` to `DPTEST ü`, select it, Save. | Save refuses: "A duckyPad does not load a profile whose name has letters or signs outside plain English", "Save cancelled", nothing written (B180). The app's own Rename drops the `ü`, so make the name in the folder by hand or skip this step. | 3 min | [ ] | |
 | P8 | 4.9 P7: change a key, do not save, press Connect. | "Connect without saving?" with the focus on No. No keeps the edit and the target. | 1 min | [x] | Pass 2026-12-09 |
 | P9 | 4.9 P8: remove `DPTEST ü`, press Save, answer No; press Save again, answer Yes. | "Delete profiles?" with the focus on No. No gives "Save cancelled" and the edit stays unsaved; Yes deletes it and ends "Done!". | 3 min | [x] | Pass 2026-12-09 |
 | P10 | 4.10 undo on a device: Connect, swap two keys by drag in a test profile, press Ctrl+Z, Save. | The swap is undone before the Save; the pad's keys are as before. | 3 min | [ ] | |
 | P11 | 4.9 P9: quit the app. In PowerShell: `$env:DUCKYPAD_MS_TIMEOUT = '1'`, then start the app from that shell (`cd app; pnpm tauri dev`), press Connect. Then `Remove-Item Env:DUCKYPAD_MS_TIMEOUT` and quit. | "duckyPad didn't show up in time!" (Oops). Nothing loads. Press the Pro's +/- buttons if it stays a USB drive. | 4 min | [x] | Pass 2026-12-09 |
 | P12 | **spare card**, 4.9 P10 and B170: start the app normally, press Connect, unplug the Pro during the "Waiting for storage" count. Plug it back in. | "Connect failed" or the timeout message, then the previous state. Never a half-loaded pad. | 3 min | [ ] | |
 | P13 | B175, needs the USB stick: Connect the Pro and note its drive letter. Press the Pro's +/- buttons so it leaves USB storage. Plug in the USB stick; check in Explorer that it took the Pro's old letter. Change a key in a test profile, Save. | The Save reboots the Pro into USB storage under another letter, syncs there and ends "Done!". The USB stick is unchanged (no `profile_*` folder on it). Unplug the stick. | 6 min | [ ] | |
-| P14 | **spare card**, hid-dev-loop §3.1, a pad that never comes back: change a key, Save, and unplug the Pro as soon as "Opening <profile> on the duckyPad..." shows. Wait 20 s. Plug it back in. | Save still ends "Done!". Connect again: the edit is on the card. | 3 min | [ ] | |
-| P15 | **spare card**, 6.1 one core per device: Connect, change a key, Save; during "Saving..." end the app's window process in Task Manager (the "duckyPad Configurator Test" app, not `duckypad_core`). Start the app again at once. | The page shows "Waiting for the last session to finish its Save...", then opens when the old core is done. Connect: the edit is on the card, the pad works. | 5 min | [ ] | |
+| P14 | **spare card**, a pad that never comes back: change a key, Save, and unplug the Pro as soon as "Opening <profile> on the duckyPad..." shows. Wait 20 s. Plug it back in. | Save still ends "Done!". Connect again: the edit is on the card. | 3 min | [ ] | |
+| P15 | **spare card**, 6.1 one core per device: Connect, change a key, Save; during "Saving..." end the app's window process in Task Manager (the "duckyPad Configurator Test" app, not `duckypad_core`). Start the app again at once. | The page shows "Another window of this app is running" and "Editing starts here when it closes or finishes its Save.", then opens when the old core is done. Connect: the edit is on the card, the pad works. | 5 min | [ ] | |
 | P16 | **spare card**, B171, B172: with the Pro in USB storage (`dp_ctl.py --model pro reboot --msc`), (a) save `profile_info.txt` with bytes that are not text (for example paste a few bytes of a `.dsb` file into it with a hex editor), press Connect; put the backup copy of the file back. (b) Make one profile's `config.txt` unreadable (Properties, Security, deny Read for your user), press Connect; then allow it again. | (a) "Cannot load profiles" naming `profile_info.txt`; nothing loads. (b) "Cannot load profiles" naming that folder; nothing loads. No Save is offered over the damaged profile. | 8 min | [ ] | |
 | P17 | Restore the Pro: Connect, check the profiles match the S4 backup, `uv run python tools/hw/dp_ctl.py --model pro goto <profile from S3>`. Quit the app. | The pad shows the profile it had at the start. | 3 min | [ ] | |
 
 ## Block C: `push` to the Pro (about 25 min)
 
-F13's headless push ([hid-dev-loop.md](hid-dev-loop.md) §3.2) and the round-trip time F14 asks for (§4). Run from `src`. Leave the app closed: `push` takes no core lock, and the app would hold the pad. A push that stops with exit code 2 and a list of skipped keys, profiles or lines means the folder has files the app cannot load: note the list, then add `--allow-skipped` (the pad keeps those files untouched).
+F13's headless push and the round-trip time F14 asks for. Run from `src`. Leave the app closed: `push` takes no core lock, and the app would hold the pad. A push that stops with exit code 2 and a list of skipped keys, profiles or lines means the folder has files the app cannot load: note the list, then add `--allow-skipped` (the pad keeps those files untouched).
 
 | # | Step | Expected | Time | Done | Result |
 |---|---|---|---|---|---|
@@ -130,7 +128,7 @@ F13's headless push ([hid-dev-loop.md](hid-dev-loop.md) §3.2) and the round-tri
 
 ## Block F: firmware flash (about 75 min)
 
-F17's `flash` command, run from `src` as `uv run python -m dpconfig.entrypoints.cli flash ...`. Each step runs a part of the checklist in [firmware-update.md](firmware-update.md) §6, in its order; stop at the first one that does not behave as written there. Leave the app closed: `flash` takes the one-core lock.
+F17's `flash` command, run from `src` as `uv run python -m dpconfig.entrypoints.cli flash ...`. Each step runs a part of F17's device checklist, in its order; stop at the first one that does not behave as written. Leave the app closed: `flash` takes the one-core lock.
 
 | # | Step | Expected | Time | Done | Result |
 |---|---|---|---|---|---|
@@ -175,12 +173,12 @@ These stay open after the session. They need a Mac or a Linux desktop (the Linux
 | B174: Pro Save ends "Done!" after the flush and unmount | Linux (macOS passed 2026-12-09) | tech-debt §2 |
 | B175: a plain Pro Save ends "Done!" | Linux (macOS passed 2026-12-09) | tech-debt §2 |
 | B154: 2020 Save after a replug | macOS, and Linux; a 2020 in the firmware window | tech-debt §2 |
-| 4.7: More menu (import, export, backups folder, Fetch Latest, links) | macOS, and Linux; the root notice in a real Linux root session | 04-new-ui-slices 4.7 |
-| 4.10: window state and zoom | macOS, and Linux | 04-new-ui-slices 4.10 |
-| 4.9 checklist on macOS and Linux, and the scan-failed texts (C4, DV-2) | Linux without the udev rule shows C4 | device-checklist-4.9, phase 5 |
-| 5.2: udev rule, info query as a normal user on Wayland and X11, unmount of a USB stick | Linux (D15) | 05-non-root-and-platforms 5.2 |
-| 6.1: install the `.dmg` and the `.deb` or `.rpm` from S1 on a clean machine; the one-core lock with a killed shell during a device Save | macOS, and Linux | 06-release 6.1 |
-| D7 (firmware too new), C22 (unknown model) | A pad with firmware above 3.10.0 or a new model byte | device-checklist-4.9 |
+| 4.7: More menu (import, export, backups folder, Fetch Latest, links) | macOS, and Linux; the root notice in a real Linux root session | F2 slice 4.7 |
+| 4.10: window state and zoom | macOS, and Linux | F2 slice 4.10 |
+| 4.9 checklist on macOS and Linux, and the scan-failed texts (C4, DV-2) | Linux without the udev rule shows C4 | F2 slice 4.9, phase 5 |
+| 5.2: udev rule, info query as a normal user on Wayland and X11, unmount of a USB stick | Linux (D15) | F2 phase 5.2 |
+| 6.1: install the `.dmg` and the `.deb` or `.rpm` from S1 on a clean machine; the one-core lock with a killed shell during a device Save | macOS, and Linux | F2 phase 6.1 |
+| D7 (firmware too new), C22 (unknown model) | A pad with firmware above 3.10.0 or a new model byte | F2 slice 4.9 |
 
 ## Report back
 
@@ -188,20 +186,13 @@ Paste into the thread: the Result column of every ticked step, the exact text of
 
 | Steps | When they pass, close or update |
 |---|---|
-| P1 to P12, P14, D2 to D4, D7, E2 to E4 | [device-checklist-4.9.md](f2-new-ui/device-checklist-4.9.md) Windows rows; remove each passed step from [deferred-tests-4.9.md](f2-new-ui/deferred-tests-4.9.md); remove the "F2 4.9" line in [tech-debt.md](tech-debt.md) §2 once that file is empty; the "device test owed" notes of rows C1 to C21, B15, B16, B19, D1, D6, D8, A6 in [feature-checklist.md](f2-new-ui/feature-checklist.md) |
+| P1 to P12, P14, D2 to D4, D7, E2 to E4 | The "F2 4.9" line in [tech-debt.md](tech-debt.md) §2: remove each passed step from it, and the line once no step is left |
 | P5 (Windows) | tech-debt §2 "B19, B76" line |
 | P13 | tech-debt §2 "B175" line: its Windows half (the macOS and Linux half stays) |
 | D2 to D6 | tech-debt §2 "B158" line; the Windows part of the "B154" line |
 | P12, P16, D8 | tech-debt §2 "B170, B172, B173" line (B170 also by D7 for the 2020; B171 passed on macOS) |
-| C2 to C5, D9 | tech-debt §2 "F13" line; [hid-dev-loop.md](hid-dev-loop.md) §3.2 heading ("owes a run on a real pad") |
-| C7 | tech-debt §2 "F16" line; the step times go to [hid-dev-loop.md](hid-dev-loop.md) §4 (F14's measured round trip) |
-| F1, F2 (and F3 for the 2020) | tech-debt §2 "F17" line; the status line of [firmware-update.md](firmware-update.md) and the F17 row of [roadmap.md](roadmap.md) ("tested with fakes only") |
-| C3, C4 times | [hid-dev-loop.md](hid-dev-loop.md) §4 "Measure the `push` round trip on the Pro first"; the F14 row of [roadmap.md](roadmap.md) |
-| P5, P7, P14, D3 | [hid-dev-loop.md](hid-dev-loop.md) §3.1 "Still owed" bullet |
-| P15 | [06-release-and-tk-retirement.md](f2-new-ui/06-release-and-tk-retirement.md) 6.1 "Owed" bullet: the device half on Windows |
-| W2 | 6.1 "Done when": the Windows clean-machine install (of the dry-run package; the release itself is still owed) |
-| W1 to W6 | [01-spike-windows.md](f2-new-ui/01-spike-windows.md) todo tests T1, T2, T4, T5, T6; [04-new-ui-slices.md](f2-new-ui/04-new-ui-slices.md) 4.10 "Owed" (monitor unplugged or at another scale) |
-| E1 | 01-spike-windows todo test T3 |
-| P10 | 04-new-ui-slices 4.10 undo, on a device |
-| A1 | [mcp-evals.md](mcp-evals.md) §3 (a new results section) and §5.2 "The model run of all seven is pending"; P11 to P13 in §5.3 get their before numbers |
-| D1 | device-checklist-4.9 "Not testable on these pads": D6 is testable with an old 2020 |
+| C2 to C5, D9 | tech-debt §2 "F13" line |
+| C7 | tech-debt §2 "F16" line |
+| F1, F2 (and F3 for the 2020) | tech-debt §2 "F17" line; the F17 row of [roadmap.md](roadmap.md) ("tested with fakes only") |
+| C3, C4 times | The F14 row of [roadmap.md](roadmap.md) |
+| A1 | The F12 row of [roadmap.md](roadmap.md) ("The model run of these eight tasks is pending") |

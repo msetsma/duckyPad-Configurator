@@ -1,6 +1,6 @@
 # The new UI (F2)
 
-React 19 + TypeScript + Vite in `src/`, the Tauri v2 shell in `src-tauri/`. The plan is in [docs/f2-new-ui/](../docs/f2-new-ui/README.md); the protocol between the UI and the Python core is in [core-protocol.md](../docs/f2-new-ui/core-protocol.md).
+React 19 + TypeScript + Vite in `src/`, the Tauri v2 shell in `src-tauri/`. The protocol between the UI and the Python core is in [core-protocol.md](../docs/f2-new-ui/core-protocol.md).
 
 Needs Node 26, pnpm (the version in `package.json` `packageManager`), Rust (stable) and, for the Tauri dev app, uv with the repo's environment (`uv sync` at the repo root). On Linux, the Tauri system libraries: `libwebkit2gtk-4.1-dev build-essential file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`.
 
@@ -27,7 +27,7 @@ pnpm e2e          # Playwright against the fake backend; first run: pnpm exec pl
 
 Before you push a change under `app/`, run `pnpm typecheck && pnpm depcruise && pnpm test`. `pnpm e2e`, clippy and `cargo test --lib` (in `src-tauri/`) are optional locally.
 
-`.github/workflows/app.yml` has two tiers (docs/build-and-release.md §9). A pull request or a push to `master` runs the quick tier on Linux: the type check, the import rules (`pnpm depcruise`), Vitest and `cargo fmt --check`. A manual run or a new-app release tag runs the full tier on Windows, macOS and Linux: the quick checks, the build check, clippy and `cargo test --lib`, and Playwright on Linux.
+`.github/workflows/app.yml` has two tiers. A pull request or a push to `master` runs the quick tier on Linux: the type check, the import rules (`pnpm depcruise`), Vitest and `cargo fmt --check`. A manual run or a new-app release tag runs the full tier on Windows, macOS and Linux: the quick checks, the build check, clippy and `cargo test --lib`, and Playwright on Linux.
 
 ## Build
 
@@ -45,7 +45,7 @@ A release build looks for the frozen core in its resources (`core/duckypad_core`
 
 ### Release packages
 
-A tag `v<version in package.json>` builds the release (docs/build-and-release.md §8.2): `.github/workflows/app-package.yml` freezes the core on each OS and runs `pnpm tauri build --config src-tauri/release.conf.json`, which bundles the core under `core/` and signs the macOS app ad hoc. It makes a Windows NSIS installer, a macOS `.dmg` (Apple Silicon) and a Linux `.deb` and `.rpm`, and the release workflow attaches them to a draft release that starts with [release-notes.md](release-notes.md). Edit that file to change the install steps on the release page; `@TAG@` becomes the release's tag.
+A tag `v<version in package.json>` builds the release: `.github/workflows/app-package.yml` freezes the core on each OS and runs `pnpm tauri build --config src-tauri/release.conf.json`, which bundles the core under `core/` and signs the macOS app ad hoc. It makes a Windows NSIS installer, a macOS `.dmg` (Apple Silicon) and a Linux `.deb` and `.rpm`, and the release workflow attaches them to a draft release that starts with [release-notes.md](release-notes.md). Edit that file to change the install steps on the release page; `@TAG@` becomes the release's tag.
 
 To try the packages without a release, run the [app workflow](https://github.com/msetsma/duckyPad-Configurator/actions/workflows/app.yml) by hand (the dry run) and download `app-windows-latest`, `app-macos-latest` or `app-ubuntu-latest` from the run's artifacts. Unlike the test build, these install as **duckyPad Configurator**, the release app.
 
