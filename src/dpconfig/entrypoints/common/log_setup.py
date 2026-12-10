@@ -28,7 +28,8 @@ refuses is written with backslash escapes. A log folder that cannot be made leav
 file out with one warning; the process runs on.
 
 ``OperationTag`` fills the ``[operation]`` field: the name its ``source`` returns (the
-core follows ``AppState.operation``, ``push`` names itself), else ``-``.
+core follows ``AppState.operation``, ``push`` names itself, the MCP server names the tool whose call
+logs), else ``-``.
 """
 
 import logging

@@ -26,11 +26,13 @@ MESSAGES = (
     ),
     json.dumps({'jsonrpc': '2.0', 'method': 'notifications/initialized'}),
     _request(2, 'tools/call', {'name': 'check_script', 'arguments': {'script': f'STRING {SECRET}\n'}}),
+    _request(3, 'tools/call', {'name': 'list_keywords', 'arguments': {}}),
 )
+LAST_ID = 3
 
 
 def _serve(root: Path, data: Path) -> tuple[list[str], int, str]:
-    """Send ``MESSAGES``, read until the reply to the tool call, then end stdin; stdout's lines, exit code, stderr.
+    """Send ``MESSAGES``, read until the reply to the last tool call, then end stdin; stdout's lines, exit code, stderr.
 
     stderr goes to a file: a pipe nobody reads while stdout is read could fill and stop the server.
     """
@@ -47,7 +49,7 @@ def _serve(root: Path, data: Path) -> tuple[list[str], int, str]:
             server.stdin.write(''.join(f'{line}\n' for line in MESSAGES).encode())
             server.stdin.flush()
             lines: list[str] = []
-            while not lines or json.loads(lines[-1]).get('id') != 2:
+            while not lines or json.loads(lines[-1]).get('id') != LAST_ID:
                 line = server.stdout.readline().decode('utf-8')
                 assert line, 'the server ended before the reply to the tool call'
                 lines.append(line)
@@ -64,7 +66,7 @@ def test_log_lines_never_reach_the_protocol_stream_nor_hold_the_script(tmp_path:
     lines, code, stderr = _serve(root, tmp_path)
     assert code == 0, stderr
     replies = [json.loads(line) for line in lines]
-    assert [reply['id'] for reply in replies] == [1, 2]
+    assert [reply['id'] for reply in replies] == [1, 2, LAST_ID]
     assert all(reply['jsonrpc'] == '2.0' for reply in replies)
     in_file = (tmp_path / 'logs' / 'mcp_server.log').read_text(encoding='utf-8')
     for text in ('INFO duckypad.console [-] console_log line 49', 'WARNING dpconfig.noise [-] warning line 49'):
@@ -72,3 +74,20 @@ def test_log_lines_never_reach_the_protocol_stream_nor_hold_the_script(tmp_path:
         assert text in stderr
     assert SECRET not in in_file
     assert SECRET not in stderr
+
+
+def test_operation_field_names_the_tool_of_the_call_and_nothing_else(tmp_path: Path) -> None:
+    """Both tools read the stdlib cache, which the launcher points at a missing folder: each logs a warning in its call."""
+    root = tmp_path / 'root'
+    root.mkdir()
+    _, code, stderr = _serve(root, tmp_path)
+    assert code == 0, stderr
+    in_file = (tmp_path / 'logs' / 'mcp_server.log').read_text(encoding='utf-8')
+    for tool in ('check_script', 'list_keywords'):
+        text = f'WARNING dpconfig.adapters.ds_stdlib [{tool}] get_latest_stdlib_lines'
+        assert text in in_file
+        assert text in stderr
+    assert in_file.count('WARNING dpconfig.noise [-] during get_latest_stdlib_lines') == 2
+    concurrent = [line for line in in_file.splitlines() if ' dpconfig.noise ' in line or ' duckypad.console ' in line]
+    assert concurrent
+    assert all(' [-] ' in line for line in concurrent), [line for line in concurrent if ' [-] ' not in line]
