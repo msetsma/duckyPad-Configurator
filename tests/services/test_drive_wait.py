@@ -3,7 +3,8 @@
 It runs over a fake clock, drive lookup, status line, pump and sleep, without Tk.
 """
 
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 
 import pytest
 
@@ -144,3 +145,58 @@ def test_the_count_follows_the_elapsed_time() -> None:
 def test_time_lost_inside_a_lookup_gets_one_more_lookup() -> None:
     """Step 8.4: the clock can pass the timeout inside a lookup (the Tk pump, a slow mount) while the drive shows up."""
     assert msc_drive_path(INFO, SlowLookupMsc(appears_at=115.0).wait(timeout_s=2)) == 'E:\\'
+
+
+@dataclass(frozen=True)
+class TickingLookupMsc(SlowLookupMsc):
+    """Each lookup takes 10 s in 1 s steps and calls the wait's tick after each, as the worker's pump does."""
+
+    def get_drive(self, label: str) -> str | None:
+        return FakeMsc.get_drive(self, label)
+
+    def run_lookup(self, lookup: Callable[[], str | None], tick: Callable[[], object]) -> str | None:
+        self.calls.append(('run_lookup',))
+        found = lookup()
+        for _ in range(LOOKUP_S):
+            self.now[0] += 1
+            tick()
+        return found
+
+    def wait(self, timeout_s: float = 2, mountpoint: str | None = None) -> MscWait:
+        return replace(super().wait(timeout_s, mountpoint), run_lookup=self.run_lookup)
+
+
+def test_the_count_moves_while_a_lookup_runs() -> None:
+    """B184: the tick writes the count during a lookup, each time it changed, as the time left then, never below 0."""
+    fake = TickingLookupMsc(appears_at=None)
+    assert msc_drive_path(INFO, fake.wait(timeout_s=12)) is None
+    counts = [(text, at) for text, at in fake.status_at if text]
+    for text, at in counts:
+        assert text == f'duckyPad detected! Waiting for storage... {max(0, int(12 - (at - WAIT_START)))}'
+    shown = [int(text.rsplit(' ', 1)[1]) for text, _at in counts]
+    assert shown == sorted(shown, reverse=True)
+    # Ten during the first lookup, then the loop's line, then the next lookup's from 0.5 s later on.
+    assert sorted(set(shown), reverse=True) == [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 0]
+    assert fake.status_at[-1][0] == ''
+
+
+def test_the_tick_pumps_and_writes_nothing_while_the_count_holds() -> None:
+    """A tick within the same second only pumps; the lookup before the reboot gets the plain pump."""
+    fake = FakeMsc(appears_at=None)
+    ticks: list[Callable[[], object]] = []
+
+    def run_lookup(lookup: Callable[[], str | None], tick: Callable[[], object]) -> str | None:
+        ticks.append(tick)
+        found = 'E:\\' if len(ticks) > 1 else lookup()
+        tick()
+        return found
+
+    assert msc_drive_path(INFO, replace(fake.wait(timeout_s=5), run_lookup=run_lookup)) == 'E:\\'
+    assert ticks[0] == fake.pump
+    assert fake.calls == [
+        ('get_drive', LABEL),
+        ('pump',),
+        ('sw_reset', {'reboot_into_usb_msc_mode': 1}),
+        ('pump',),
+        ('status', ''),
+    ]

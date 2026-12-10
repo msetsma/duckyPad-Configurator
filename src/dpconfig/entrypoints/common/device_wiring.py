@@ -136,5 +136,5 @@ def msc_wait(config: AppConfig, status: Callable[[str], object], pump: Callable[
         status=status,
         pump=pump,
         sleep=time.sleep,
-        clock=time.time,
+        clock=time.monotonic,
     )

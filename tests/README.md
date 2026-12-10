@@ -89,8 +89,8 @@ The worker:
 
 The rest of the device calls on the worker:
 
-- `tests/profile/test_offload.py`: the scan, RTC, eject and reset fields, `offload_drive_wait`, `offload_fw_gate`, and Save's warning after an eject timeout on the worker. Also Connect's pause, `free_backup_path`, `import_zip` and `file_job`: which of Save's, Import's and Export's file checks run on the worker, and their errors (B11).
-- `tests/services/test_drive_wait.py`: the drive wait.
+- `tests/profile/test_offload.py`: the scan, RTC, eject and reset fields, `offload_drive_wait` (and its count moving while one lookup blocks the worker, B184), `offload_fw_gate`, and Save's warning after an eject timeout on the worker. Also Connect's pause, `free_backup_path`, `import_zip` and `file_job`: which of Save's, Import's and Export's file checks run on the worker, and their errors (B11).
+- `tests/services/test_drive_wait.py`: the drive wait, with the count written while a lookup runs (B184).
 - `tests/device/test_drive.py`: the eject timeout. The command is a real Python child process that must go on after the timeout.
 - `tests/profile/test_save_flow.py`: an eject timeout warns, and there is no reboot and no "Done!".
 
