@@ -15,8 +15,10 @@ Every check runs before the first write and refuses with a message: the source (
 official release, the core lock (another Configurator session), the card (another firmware file on it,
 its free space). The questions that guard the pad (a local file, a version outside the window, an
 older or the same version) go to ``FlashUi.ask``; without a ``FlashUi`` they are refused unless
-``yes``, as ``push``'s headless dialogs do. ``FlashUi.confirm_write`` adds one last question before
-the first write to a pad (the app's button; a command line is its own confirmation).
+``yes``, with the console lines of ``push``'s headless dialogs. ``FlashUi.write_question`` and
+``FlashUi.confirm_write`` add the last questions before the first write to a pad (the app's button; a
+command line is its own confirmation). ``FlashOutcome.pad_changed`` tells the caller that the copy to
+a pad's card started, so the pad may now run other firmware.
 
 ``dry_run`` runs the same code with ``DryRunWriter`` as the write port: it reads a drive that is
 already mounted, logs each write it would make, and makes none. ``flash`` never prints; the console
@@ -97,7 +99,8 @@ class FlashOutcome:
     """How a flash ended: ``ok`` after the new version answered (or a dry run passed); what it did, in order.
 
     ``refused`` are the titles of the questions answered No; ``manual`` the steps a duckyPad 2020 needs by hand
-    (empty for a Pro).
+    (empty for a Pro). ``pad_changed``: the copy to a pad's card started (not in a dry run, not ``to_card``), so
+    the pad may run other firmware now, or still be a USB drive, whether the flash ended well or not.
     """
 
     ok: bool
@@ -105,6 +108,7 @@ class FlashOutcome:
     refused: tuple[str, ...]
     steps: tuple[str, ...]
     manual: tuple[str, ...] = ()
+    pad_changed: bool = False
 
 
 @dataclass(frozen=True)
@@ -181,20 +185,29 @@ def _no_progress(text: str) -> None:
     del text
 
 
+def _no_question(info: DeviceInfo) -> tuple[str, str] | None:
+    del info
+    return None
+
+
 @dataclass(frozen=True)
 class FlashUi:
     """Where ``flash``'s questions and steps go.
 
-    ``ask(title, message)`` is a question that guards the pad: False refuses it. ``progress`` gets each step as it
-    happens. ``confirm_write`` asks ``CONFIRM_TITLE`` before the first write to a pad. ``refused_hint`` ends the
-    status of a refused flash; ``pick_hint`` ends a refusal that names no pad or more than one.
+    ``ask(title, message)`` is a question that guards the pad: False refuses it; ``ask`` logs it. ``progress``
+    gets each step as it happens. Before the first write to the pad at ``info``, ``write_question(info)`` is
+    one more question (title, message) or None, then ``confirm_write`` asks ``CONFIRM_TITLE``. ``refused_hint``
+    ends the status of a refused flash; ``not_found`` is the refusal when no pad matches, ``many_hint`` ends the
+    one when more than one does.
     """
 
     ask: Callable[[str, str], bool]
     progress: Callable[[str], object] = _no_progress
+    write_question: Callable[[DeviceInfo], tuple[str, str] | None] = _no_question
     confirm_write: bool = False
     refused_hint: str = ' (run again with --yes to accept)'
-    pick_hint: str = '. Pick one with --model and --serial'
+    not_found: str = 'no duckyPad found (check --model and --serial)'
+    many_hint: str = '. Pick one with --serial'
 
 
 @dataclass(frozen=True)
@@ -260,6 +273,7 @@ class _Run:
     writer: CardWriter
     steps: list[str] = field(default_factory=list)
     refused: list[str] = field(default_factory=list)
+    pad_copies: list[str] = field(default_factory=list)  # the files whose copy to a pad's card started
 
     def step(self, text: str) -> None:
         self.steps.append(text)
@@ -268,7 +282,14 @@ class _Run:
 
     def end(self, *, ok: bool, status: str, manual: tuple[str, ...] = ()) -> FlashOutcome:
         (console.info if ok else console.error)('flash: %s', status)
-        return FlashOutcome(ok=ok, status=status, refused=tuple(self.refused), steps=tuple(self.steps), manual=manual)
+        return FlashOutcome(
+            ok=ok,
+            status=status,
+            refused=tuple(self.refused),
+            steps=tuple(self.steps),
+            manual=manual,
+            pad_changed=bool(self.pad_copies),
+        )
 
     def write_step(self, text: str) -> None:
         """A step through the write port: done, or in a dry run only named."""
@@ -314,10 +335,10 @@ def _find_target(run: _Run) -> _Target:
         run.step('no duckyPad 2020 answers over HID (one in its DFU bootloader does not): checking the file only')
         return _Target(DP_MODEL_OG_DUCKYPAD, None, None)
     if not matching:
-        raise FlashError(f'no duckyPad found{run.ui.pick_hint}')
+        raise FlashError(run.ui.not_found)
     if len(matching) > 1:
         listed = ', '.join(f'{info["serial"]} (model {info["dp_model"]})' for info in matching)
-        raise FlashError(f'more than one duckyPad matches: {listed}{run.ui.pick_hint}')
+        raise FlashError(f'more than one duckyPad matches: {listed}{run.ui.many_hint}')
     info = matching[0]
     if fw_window.window_for(info['dp_model']) is None:
         raise FlashError(f'unknown duckyPad model {info["dp_model"]}: this app knows no firmware for it')
@@ -349,12 +370,9 @@ def _window_text(model: int) -> str:
 
 
 def _ask(run: _Run, title: str, message: str) -> bool:
-    console.warning('flash: %s: %s', title, ' '.join(message.split()))
     if run.ui.ask(title, message):
-        console.info('flash: %s: answered Yes', title)
         return True
     run.refused.append(title)
-    console.warning('flash: %s: refused', title)
     return False
 
 
@@ -509,8 +527,13 @@ def _restart(run: _Run, info: DeviceInfo, drive: str, image: FirmwareImage) -> F
 
 
 def _confirmed(run: _Run, info: DeviceInfo, image: FirmwareImage) -> bool:
-    """``FlashUi.confirm_write``'s question before the first write to the pad at ``info``; True without one."""
-    if not run.ui.confirm_write or run.request.dry_run:
+    """``FlashUi``'s last questions before the first write to the pad at ``info``; True without any."""
+    if run.request.dry_run:
+        return True
+    question = run.ui.write_question(info)
+    if question is not None and not _ask(run, *question):
+        return False
+    if not run.ui.confirm_write:
         return True
     return _ask(
         run,
@@ -526,7 +549,7 @@ def _flash_pro(run: _Run, target: _Target, source: _Source) -> FlashOutcome:
     """The card checks, the copy and (on a pad) the restart; an OS or device error ends it with the way back."""
     image, info = source.image, target.info
     if info is not None and not _confirmed(run, info, image):
-        return run.end(ok=False, status=f'refused: {CONFIRM_TITLE}')
+        return run.end(ok=False, status=f'refused: {"; ".join(run.refused)}')
     stays = f'; {_STAYS_A_DRIVE}' if info is not None else ''
     try:
         card, problem = _open_card(run, target, image)
@@ -536,6 +559,8 @@ def _flash_pro(run: _Run, target: _Target, source: _Source) -> FlashOutcome:
         return run.end(ok=False, status=problem)
     drive = card or _PAD_DRIVE
     run.write_step(f'copy {image.name} ({image.size} bytes) to the root of {drive}')
+    if info is not None and not run.request.dry_run:
+        run.pad_copies.append(image.name)
     try:
         run.writer.copy(source.data, drive, image.name)
     except _WRITE_ERRORS as e:
@@ -566,11 +591,15 @@ def _flash(run: _Run, target: _Target) -> FlashOutcome:
 
 
 def _answer_from_flag(request: FlashRequest) -> FlashUi:
-    """The CLI's questions: Yes with ``--yes``, else refused."""
+    """The CLI's questions: Yes with ``--yes``, else refused; the console lines of ``push``'s headless dialogs."""
 
     def ask(title: str, message: str) -> bool:
-        del title, message
-        return request.yes
+        console.warning('%s: %s', title, ' '.join(message.split()))
+        if request.yes:
+            console.info('  --yes: answered Yes')
+            return True
+        console.warning('  refused: run again with --yes to accept')
+        return False
 
     return FlashUi(ask=ask)
 

@@ -107,7 +107,7 @@ One code path: `flash.flash` runs the same steps with `flash.DryRunWriter` in pl
 - `dpconfig.domain.fw_image`: the file checks (pure).
 - `dpconfig.adapters.firmware_fetch`: the listing, the download, a local file; `http_fetch.urllib_get_bytes` is the byte download.
 - `dpconfig.service_layer.flash`: the operation, its ports (`FlashAdapters`, `CardWriter`, `HeldLock`, `FlashUi`) and `DryRunWriter`; shared by the CLI and the core process, which may not import each other. `dpconfig.entrypoints.common.flash_device`: the real adapters and the write port `PadWriter`. `dpconfig.entrypoints.cli.flash_command`: the options; the CLI's `__main__` dispatches `flash`.
-- Tests, all over fakes (no device, no network): `tests/cli/test_fw_image.py`, `test_firmware_fetch.py`, `test_flash.py` (over `flash_fakes.FakeFlashPad`), `test_flash_ui.py` (the `FlashUi` the app uses), `test_flash_device.py`, `test_flash_cli.py`. Synthetic firmware files come from `tests/cli/firmware_files.py`; no upstream bytes are in the repo.
+- Tests, all over fakes (no device, no network): `tests/cli/test_fw_image.py`, `test_firmware_fetch.py`, `test_flash.py` (over `flash_fakes.FakeFlashPad`), `test_flash_ui.py` (the `FlashUi` the app uses, `pad_changed`, the CLI's console lines for a question), `test_flash_device.py`, `test_flash_cli.py`. Synthetic firmware files come from `tests/cli/firmware_files.py`; no upstream bytes are in the repo.
 - Checked by hand on 2026-12-09 (Windows, no pad written): both upstream files pass `fw_image.check_image`; `flash --latest --to-card <scratch folder>` with and without `--dry-run` downloaded 3.3.5 and wrote it with the CRC its name says; `flash --latest --model 2020 --dry-run` printed the DFU steps.
 
 ### 3.5 Decisions
@@ -132,21 +132,21 @@ The app's button (owner decisions 2026-12-09: build it now, before the device ch
 - A last "Update firmware" question before the first write to a pad, asked only in the app: a button press is not a decision the way a typed command line is.
 - The buttons work without a Connect, so a pad outside the window can be updated; the connected pad, when there is one, is the target.
 - Both sources (newest official, local file) are offered; a local file still asks "Local firmware file" first.
-- No flush and no unsaved-changes question: the flash does not touch the loaded profiles.
-- After a good flash the firmware label reads "Firmware: Unknown" until the next Connect, since the label was made for the old version.
+- After a write to the connected Pro, Save is off until the next Connect (the grid reset of a failed Connect), since Save checks no firmware and would write bytecode for the old one. The flush runs first, and with unsaved changes "Unsaved changes" comes before the first write; the profiles stay loaded.
+- Once the copy to a pad started, ended well or not, the firmware label reads "Firmware: Unknown" until the next Connect, since the label was made for the old version.
 
 ### 3.6 The new app's button
 
 The new app shows two buttons under the firmware label in its status bar: **Update firmware** (upstream's newest official file) and **Flash a file...** (a local file, picked in the shell's file dialog). The page sends `flash_firmware` ([core-protocol.md](f2-new-ui/core-protocol.md)); the core runs `flash.flash` (`core_process.firmware.flash_firmware`) as one operation, so every other command is refused until it ends. The Tk app gets no button (D16).
 
 - **Target:** the connected duckyPad (its model and serial) while one is connected, else the one duckyPad the scan finds. The buttons are on before any Connect, so a pad whose firmware the app refuses (too old or too new) can be updated.
-- **Checks:** every check of section 3.1 in its order. A check that refuses shows one error ending "Nothing was written." The scan, the listing and the download refuse the same way.
-- **Questions:** section 3.1's questions go to the user (`askyesno_warning`; No is the default, and no answer, such as a page reload, is No, which writes nothing). Then, for a Pro, one last question, "Update firmware", names the file's version, the pad's serial and version, and says to press a key on the pad at "Firmware Found". There is no `--yes` and no dry run in the app.
+- **Checks:** every check of section 3.1 in its order. A check that refuses shows one error ending "Nothing was written." The scan, the listing and the download refuse the same way. With a pad connected, the scan looks only for it: when it is gone (also with another pad plugged in) the error names its model and serial ("The connected duckyPad Pro AB12 was not found. Plug it in, or press Connect to pick another duckyPad."); with none connected, no pad or several say to plug in only the one to update or Connect it first (`firmware.NO_PAD_TEXT`, `firmware.MANY_HINT`). A 2020 connected never lets the flash write to a Pro plugged in beside it.
+- **Questions:** section 3.1's questions go to the user (`askyesno_warning`; No is the default, and no answer, such as a page reload, is No, which writes nothing). Then, for a Pro, before its first write: "Unsaved changes" when the target is the connected Pro and the model has unsaved changes (`firmware.UNSAVED_TEXT`: Save stays off after the update until Connect, which replaces them), and last "Update firmware", which names the file's version, the pad's serial and version, and says to press a key on the pad at "Firmware Found". There is no `--yes` and no dry run in the app.
 - **Progress:** each step of section 3.2 shows in the status line ("Updating the firmware..." and the step), the drive wait included. The wait for the key press is the same 300 s.
-- **Result:** one message "Firmware update": done (the new version answered; the firmware label then reads "Firmware: Unknown" until the next Connect), or the error with the way back of section 4. A question answered No ends with no message.
+- **Result:** one message "Firmware update": done (the new version answered), or the error with the way back of section 4. A question answered No ends with no message. Once the copy to a pad's card started (`FlashOutcome.pad_changed`), whether the flash then ended well or not, the firmware label reads "Firmware: Unknown" until the next Connect.
 - **2020:** the file is checked and the manual DFU steps of section 3.1 step 7 are shown; nothing is written.
 - **Lock:** the core holds the one-core lock for its whole life, so the flash takes none of its own (`flash.HeldByCaller`; a second open of the lock file would fail, also in the same process). While the app runs, the CLI's `flash` is refused (it takes the lock).
-- **Loaded profiles:** the flash reads and changes nothing loaded and asks for no flush. Unsaved edits stay in the app.
+- **Loaded profiles:** the flash flushes the page's pending text first, as every operation. When the copy to the connected Pro's card started, the app turns Save off until the next Connect: the grid resets as after a failed Connect (`State.editable` False), the profiles stay loaded but every edit, Save, Import and Export is refused, and a Save says "Save is off until the next Connect ..." (`operations.NOT_SAVABLE_TEXT`) and writes nothing. So the app never writes bytecode compiled for the old firmware to the pad (Save looks a Pro's drive up by its label only and checks no firmware). Unsaved edits are not lost silently: the "Unsaved changes" question comes before the first write. A flash that wrote nothing (a refusal, a No, a 2020, a failure before the copy) or one with no pad connected leaves the loaded profiles, the connection and Save as they were.
 
 ## 4. Recovery
 
@@ -195,8 +195,9 @@ Run in this order; stop at the first step that does not behave as written. Have 
 
 **The new app's button** (after step 7 passed; the app open on the Pro, CLI closed):
 
-16. Connect the Pro, press **Update firmware**: "Same firmware" (No ends it, nothing written); again with Yes, then "Update firmware" names the pad's serial and versions. Yes: the status line shows each step, the pad shows "Firmware Found"; press a key. The app shows "Done: the duckyPad runs ..." and the label "Firmware: Unknown". Connect again: the label names the version; Save works.
-17. **Flash a file...** with the same file, then press No at "Update firmware": nothing on the card. With nothing connected and no pad plugged in, **Update firmware** says "No duckyPad found ... Nothing was written."
-18. On the 2020 (after step 14), **Update firmware**: the manual DFU steps, nothing written.
+16. Connect the Pro, press **Update firmware**: "Same firmware" (No ends it, nothing written, Save still on); again with Yes, then "Update firmware" names the pad's serial and versions. Yes: the status line shows each step, the drive wait included, the pad shows "Firmware Found"; press a key. The app shows "Done: the duckyPad runs ..." with "Save is off until you press Connect again." and the label "Firmware: Unknown"; the Save button and the edits are off. Connect again: the label names the version; Save works.
+17. **Flash a file...** with the same file, then press No at "Update firmware": nothing on the card, Save still on. With nothing connected and no pad plugged in, **Update firmware** says "No duckyPad found ... Nothing was written."
+18. Connect the Pro, change a key name without saving, press **Update firmware**: "Unsaved changes" comes before "Update firmware"; No writes nothing and keeps Save on with the edit. Then Connect, unplug the Pro, press **Update firmware**: "The connected duckyPad Pro ... was not found", nothing written.
+19. On the 2020 (after step 14), **Update firmware**: the manual DFU steps, nothing written; Save still works.
 
 Record the results in [device-test-session.md](device-test-session.md).

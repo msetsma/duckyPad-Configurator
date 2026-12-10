@@ -26,7 +26,7 @@ import { fakeExport, fakeImport } from './fake-transfer';
 import { FakeScripts } from './fake-script-editor';
 import { fakeSave, type FakeSaveSetup, type SaveHost } from './fake-save';
 import { DEFAULT_CONNECT, FW_UNKNOWN, fakeConnect, type ConnectHost, type FakeConnectSetup } from './fake-connect';
-import { DEFAULT_FLASH, fakeFlash, type FakeFlashSetup } from './fake-flash';
+import { DEFAULT_FLASH, fakeFlash, type FakeFlashSetup, type FlashHost } from './fake-flash';
 
 export interface FakeOptions {
   /** The protocol the fake core speaks; another value than the app's makes it refuse the hello. */
@@ -320,13 +320,11 @@ export class FakeCore implements Transport {
       case 'close_request':
         return void this.close(msg.id);
       case 'flash_firmware':
-        // F17: no flush first, since the flash reads and changes nothing loaded.
-        return void this.operation(msg.id, command.name, () => fakeFlash({
-          setup: () => this.flashSetup,
-          ask: (question) => this.ask(question),
-          progress: (text) => this.progress(text),
-          forgetLabel: () => this.publish({ fw_update: FW_UNKNOWN }),
-        }, command));
+        // F17: the flush first, so the unsaved question sees every edit.
+        return void this.operation(msg.id, command.name, async () => {
+          if ((await this.requestFlush()) === undefined) return 'cancelled';
+          await fakeFlash(this.flashHost(), command);
+        });
       case 'fetch_stdlib':
         this.publish({ stdlib_fetch: { running: true, result: null } });
         this.reply(msg.id);
@@ -521,6 +519,20 @@ export class FakeCore implements Transport {
   }
 
   /** Save's view of the fake: the model, the target and the status lines (`fake-save.ts`). */
+  private flashHost(): FlashHost {
+    const connected = () => this.state.connection === 'usb_drive' || this.state.connection === 'hid';
+    return {
+      setup: () => this.flashSetup,
+      ask: (question) => this.ask(question),
+      progress: (text) => this.progress(text),
+      connected,
+      unsaved: () => this.state.unsaved,
+      // As a failed Connect leaves it: the model stays loaded, every edit, Save, Import and Export are off.
+      changed: () => this.publish(connected() ? { fw_update: FW_UNKNOWN, editable: false, selected_key: null, key_editor: null }
+        : { fw_update: FW_UNKNOWN }),
+    };
+  }
+
   private saveHost(): SaveHost {
     return {
       state: () => this.state,

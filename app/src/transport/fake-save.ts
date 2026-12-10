@@ -39,6 +39,9 @@ export interface SaveHost {
 }
 
 export const NOTHING_LOADED_TEXT = 'Nothing to save yet: open a profile folder or connect a duckyPad first.';
+/** Save while nothing is editable but profiles are loaded: after a firmware update or a Connect that did not finish. */
+export const NOT_SAVABLE_TEXT = 'Save is off until the next Connect: the duckyPad changed since its profiles were loaded ' +
+  '(a firmware update, or a Connect that did not finish). Press Connect, or open a profile folder.';
 const KEPT_TEXT = 'Nothing was written. Your edits are kept.';
 const listed = (names: readonly string[], quote = false) => names.map((name) => `- ${quote ? `"${name}"` : name}`).join('\n');
 
@@ -71,7 +74,7 @@ function deleteText(removed: readonly string[], added: readonly string[], target
 export async function fakeSave(host: SaveHost): Promise<void> {
   const state = host.state();
   if (!state.editable) {
-    await host.ask({ kind: 'showerror', title: 'Error', message: NOTHING_LOADED_TEXT });
+    await host.ask({ kind: 'showerror', title: 'Error', message: host.names().length ? NOT_SAVABLE_TEXT : NOTHING_LOADED_TEXT });
     return;
   }
   const names = host.names();

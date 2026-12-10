@@ -7,8 +7,10 @@ type Ask = (question: Omit<Question, 'type' | 'id' | 'choices' | 'devices'>) => 
 
 export interface FakeFlashSetup {
   /** `done`: a Pro answers with the new firmware; `dp20`: the manual DFU steps; `stopped`: an error after the copy;
-   * `refused`: a check refuses before any write. */
+   * `refused`: the scan finds no duckyPad, a check that refuses before any question or write. */
   outcome: 'done' | 'dp20' | 'stopped' | 'refused';
+  /** The file is older than the pad's firmware: the core asks "Older firmware" (for a 2020 too). */
+  older?: boolean;
 }
 
 export const DEFAULT_FLASH: FakeFlashSetup = { outcome: 'done' };
@@ -16,6 +18,10 @@ export const DEFAULT_FLASH: FakeFlashSetup = { outcome: 'done' };
 export const FLASH_TITLE = 'Firmware update';
 const FILE_TITLE = 'Select a firmware file';
 const CONFIRM_TITLE = 'Update firmware';
+export const UNSAVED_TITLE = 'Unsaved changes';
+const UNSAVED_TEXT = 'Some changes are not saved. After a firmware update, Save is off until you press Connect, ' +
+  'which loads the duckyPad again and replaces them.\n\nUpdate the firmware without saving?';
+export const RECONNECT_TEXT = 'Save is off until you press Connect again.';
 const STEPS = [
   'duckyPad DP24-4F21: duckyPad Pro, firmware 3.2.0',
   'copy DPP_FW_3.3.6_1a2b3c4d.bin (1000000 bytes) to the root of E:\\',
@@ -26,28 +32,55 @@ export interface FlashHost {
   setup(): FakeFlashSetup;
   ask: Ask;
   progress(text: string): void;
-  /** The firmware label goes after a duckyPad answered with the new firmware. */
-  forgetLabel(): void;
+  /** A duckyPad is connected (a Pro's drive or a 2020's HID mirror): the flash targets it. */
+  connected(): boolean;
+  unsaved(): boolean;
+  /** The copy to the pad's card started: its firmware label goes, and Save is off when it is the connected one. */
+  changed(): void;
 }
 
-/** `flash_firmware`: the file question, the checks, the confirm, the steps and the closing message. */
+const yes = async (host: FlashHost, title: string, message: string) =>
+  (await host.ask({ kind: 'askyesno_warning', title, message })) === true;
+
+/** The checks and the questions that guard the pad, in the core's order; false when one refused. */
+async function guarded(host: FlashHost, setup: FakeFlashSetup, local: boolean): Promise<boolean> {
+  if (setup.outcome === 'refused') {
+    const where = host.connected() ? 'The connected duckyPad Pro DP24-4F21 was not found. Plug it in, or press Connect to ' +
+      'pick another duckyPad.' : 'No duckyPad found. Plug in the duckyPad to update, or Connect it first.';
+    await host.ask({ kind: 'showerror', title: FLASH_TITLE, message: `${where}\n\nNothing was written.` });
+    return false;
+  }
+  // Every question is asked, so the log lists them all; any No refuses.
+  const answers = [];
+  if (local) answers.push(await yes(host, 'Local firmware file', 'DPP_FW_3.3.6_1a2b3c4d.bin is a local file, not an ' +
+    'official release. A firmware that does not start needs the manual recovery in docs/firmware-update.md. Flash it?'));
+  if (setup.older) answers.push(await yes(host, 'Older firmware', 'The duckyPad runs 3.3.6; the file is 3.2.0. Flash it anyway?'));
+  return answers.every(Boolean);
+}
+
+/** `flash_firmware` after the flush: the file question, the checks, the questions, the steps and the closing message. */
 export async function fakeFlash(host: FlashHost, command: FlashFirmware): Promise<void> {
   if (command.source === 'file' && !command.path) {
     const path = await host.ask({ kind: 'askopenfilename', title: FILE_TITLE, message: null });
     if (typeof path !== 'string' || !path) return;
-    if ((await host.ask({ kind: 'askyesno_warning', title: 'Local firmware file', message: 'Flash it?' })) !== true) return;
   }
-  const { outcome } = host.setup();
-  if (outcome === 'refused')
-    return void await host.ask({ kind: 'showerror', title: FLASH_TITLE, message: 'No duckyPad found.\n\nNothing was written.' });
-  if (outcome === 'dp20')
+  const setup = host.setup();
+  if (!(await guarded(host, setup, command.source === 'file'))) return;
+  if (setup.outcome === 'dp20')
     return void await host.ask({ kind: 'showinfo', title: FLASH_TITLE, message: 'The firmware file checked out. A duckyPad 2020 ' +
       'updates over USB DFU, which this app does not write: update it by hand.\n\n1. unplug the duckyPad 2020, hold its DFU button' });
+  const connected = host.connected();
+  if (connected && host.unsaved() && !(await yes(host, UNSAVED_TITLE, UNSAVED_TEXT))) return;
   const confirm = 'Put firmware 3.3.6 on the duckyPad DP24-4F21, which runs 3.2.0?\n\nPress any key on the duckyPad at "Firmware Found".';
-  if ((await host.ask({ kind: 'askyesno_warning', title: CONFIRM_TITLE, message: confirm })) !== true) return;
-  for (const step of STEPS) host.progress(step);
-  if (outcome === 'stopped')
-    return void await host.ask({ kind: 'showerror', title: FLASH_TITLE, message: 'The duckyPad did not answer within 300 s.' });
-  host.forgetLabel();
-  await host.ask({ kind: 'showinfo', title: FLASH_TITLE, message: 'Done: the duckyPad runs 3.3.6.\n\nPress Connect to see its firmware here.' });
+  if (!(await yes(host, CONFIRM_TITLE, confirm))) return;
+  host.progress(STEPS[0]);
+  host.progress(STEPS[1]);
+  host.changed();
+  host.progress(STEPS[2]);
+  if (setup.outcome === 'stopped') {
+    const after = connected ? `\n\n${RECONNECT_TEXT}` : '';
+    return void await host.ask({ kind: 'showerror', title: FLASH_TITLE, message: `The duckyPad did not answer within 300 s.${after}` });
+  }
+  const after = connected ? ` ${RECONNECT_TEXT}` : '';
+  await host.ask({ kind: 'showinfo', title: FLASH_TITLE, message: `Done: the duckyPad runs 3.3.6.\n\nPress Connect to see its firmware here.${after}` });
 }
