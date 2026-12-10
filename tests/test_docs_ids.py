@@ -20,7 +20,6 @@ FEATURE_RE = re.compile(r'\bF(\d+)\b')
 
 BUG_ID_GLOBS = (
     ('docs', '**/*.md'),
-    ('lat.md', '**/*.md'),
     ('src', '**/*.py'),
     ('tests', '**/*.py'),
     ('tools', '**/*.py'),

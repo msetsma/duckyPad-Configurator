@@ -16,10 +16,5 @@ src/duckypad_config_*/
 # MCP eval results (tools/mcp_evals/run_evals.py)
 tools/mcp_evals/results/
 
-# lat (lat.md/): build output and parse/search caches. `.cache/` matches at any
-# depth, so a stray cache from a lat run pointed at the wrong folder stays out too.
-.lat-build
-.cache/
-
-# Claude Code: the lat hooks, skill and .mcp.json are shared; personal settings are not.
+# Claude Code: personal settings stay out.
 .claude/settings.local.json
