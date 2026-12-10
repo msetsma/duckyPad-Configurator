@@ -251,6 +251,10 @@ class Side:
             del status, pump
             raise AssertionError('the drive is a fake of ConnectDeps and SaveDeps here')
 
+        def flash(status: object) -> Any:
+            del status
+            raise AssertionError('a flash gets its fakes in test_flash_firmware')
+
         return Adapters(
             connect_deps=partial(self.connect_deps, session),
             save_deps=partial(self.save_deps, session),
@@ -261,6 +265,7 @@ class Side:
             export_deps=device_wiring.export_deps,
             fetch_stdlib=lambda app, show: None,
             open_folder=self.opened_folders.append,
+            flash=flash,
         )
 
 

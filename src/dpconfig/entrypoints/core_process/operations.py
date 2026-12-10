@@ -1,6 +1,7 @@
 """The core's operations over the flows, with the dialog bridge as their UI (F2 phase 3).
 
-Open folder, Connect, Save, Import, Export and the close request. Each first asks
+Open folder, Connect, Save, Import, Export, the close request and F17's firmware
+update (``FlashFirmware``, in ``firmware``). Each but the firmware update first asks
 the UI for its pending text edits (``bridge.Questions.flush``) and runs them, so
 the operation sees the text the UI holds (Tk: ``ui_pending_edits``); no answer
 cancels the operation. "Fetch Latest" and the app update check run as background
@@ -34,8 +35,8 @@ from typing import Any
 from dpconfig.adapters import check_update, ds_stdlib, session_lock
 from dpconfig.adapters.console_log import console
 from dpconfig.adapters.shared import app_save_path, backup_path, ensure_dir, ext_lib_path, hid_dump_path
-from dpconfig.entrypoints.common import backup_folder, device_wiring, web_links
-from dpconfig.entrypoints.core_process import fw_label
+from dpconfig.entrypoints.common import backup_folder, device_wiring, flash_device, web_links
+from dpconfig.entrypoints.core_process import firmware, fw_label
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus
 from dpconfig.entrypoints.core_process.editor import CommandCancelledError, Editor, EditorView, InvalidCommandError
 from dpconfig.entrypoints.core_process.protocol import (
@@ -45,6 +46,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     ExportProfiles,
     FetchStdlib,
     FirmwareUpdate,
+    FlashFirmware,
     ImportProfile,
     OpenAppFolder,
     OpenFolder,
@@ -69,6 +71,7 @@ from dpconfig.service_layer import (
 )
 from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.app_state import AppState
+from dpconfig.service_layer.flash import FlashAdapters, HeldByCaller
 from dpconfig.service_layer.ui_ports import (
     GRID_ERRORS,
     ConnectDeps,
@@ -154,7 +157,7 @@ class Adapters:
     ``load_stdlib`` puts the cached stdlib into the settings and starts its fetch;
     ``export_deps(ask_yesno)`` builds what Export calls after its temp save;
     ``fetch_stdlib(app, show)`` starts "Fetch Latest"; ``open_folder(path)`` shows a folder in the
-    OS file browser.
+    OS file browser; ``flash(status)`` builds F17's flash adapters, ``status`` showing the drive wait.
     """
 
     connect_deps: Callable[[device_wiring.ConnectUi], ConnectDeps]
@@ -166,6 +169,7 @@ class Adapters:
     export_deps: Callable[[Callable[[str, str], bool]], export_flow.ExportDeps]
     fetch_stdlib: Callable[[AppState, Callable[[ds_stdlib.stdlib_fetch_result], object]], object]
     open_folder: Callable[[str], object]
+    flash: Callable[[Callable[[str], object]], FlashAdapters]
 
     @classmethod
     def real(cls, config: AppConfig) -> 'Adapters':
@@ -180,6 +184,10 @@ class Adapters:
         def save_deps(ui: device_wiring.SaveUi, keep: int) -> SaveDeps:
             return device_wiring.save_deps(ui, replace(config, backup_keep=keep))
 
+        def flash(status: Callable[[str], object]) -> FlashAdapters:
+            # The core holds the one-core lock already (``core.serve_stdio``): a second open of it would fail.
+            return flash_device.real_adapters(config, HeldByCaller, status)
+
         return cls(
             connect_deps=device_wiring.connect_deps,
             save_deps=save_deps,
@@ -190,6 +198,7 @@ class Adapters:
             export_deps=device_wiring.export_deps,
             fetch_stdlib=fetch_stdlib,
             open_folder=_show_folder,
+            flash=flash,
         )
 
 
@@ -296,6 +305,7 @@ class Operations:
             OpenLink: self.open_link,
             OpenAppFolder: self.open_app_folder,
             SetBackupKeep: self.set_backup_keep,
+            FlashFirmware: self.flash_firmware,
         }
 
     def _flushed_first(self, handler: Callable[[Any], object]) -> Callable[[Any], object]:
@@ -396,6 +406,16 @@ class Operations:
             self._adapters.open_folder(backup_path)
         else:
             self._adapters.open_folder(ext_lib_path)
+
+    def flash_firmware(self, command: FlashFirmware) -> None:
+        """F17's button (``firmware.flash_firmware``); it reads and changes nothing loaded, so it asks for no flush.
+
+        After a duckyPad answered with the new firmware, the label made for its old one goes ("Firmware: Unknown").
+        """
+        adapters = self._adapters.flash(self._status.set)
+        device = self._app.session.device
+        if firmware.flash_firmware(command, device, self._dialogs, self._status.progress, adapters):
+            self._editor.view.fw_label = None
 
     def set_backup_keep(self, command: SetBackupKeep) -> None:
         """The new app's setting for the backups Save keeps (F10); also before a load."""

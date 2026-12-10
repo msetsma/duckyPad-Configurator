@@ -15,7 +15,7 @@ from cli.push_fakes import pad_info
 from dpconfig.adapters.firmware_fetch import FirmwareRelease
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.domain_errors import NetworkError
-from dpconfig.entrypoints.cli.flash import PART_SUFFIX, FlashAdapters, PadBack, PadSilent, PadStayed, PadWait
+from dpconfig.service_layer.flash import PART_SUFFIX, FlashAdapters, PadBack, PadSilent, PadStayed, PadWait
 from dpconfig.service_layer.ui_ports import DeviceInfo
 
 

@@ -26,6 +26,7 @@ import { fakeExport, fakeImport } from './fake-transfer';
 import { FakeScripts } from './fake-script-editor';
 import { fakeSave, type FakeSaveSetup, type SaveHost } from './fake-save';
 import { DEFAULT_CONNECT, FW_UNKNOWN, fakeConnect, type ConnectHost, type FakeConnectSetup } from './fake-connect';
+import { DEFAULT_FLASH, fakeFlash, type FakeFlashSetup } from './fake-flash';
 
 export interface FakeOptions {
   /** The protocol the fake core speaks; another value than the app's makes it refuse the hello. */
@@ -102,6 +103,8 @@ export class FakeCore implements Transport {
   saveSetup: FakeSaveSetup = { skipped: [], staleKeyFiles: [], failSync: false };
   /** What the fake scan finds for Connect (tests change it). */
   connectSetup: FakeConnectSetup = DEFAULT_CONNECT;
+  /** How a fake firmware update ends (tests change it). */
+  flashSetup: FakeFlashSetup = DEFAULT_FLASH;
   private attached = false;
   private exitCode: number | null = null;
   private exited = false;
@@ -316,6 +319,14 @@ export class FakeCore implements Transport {
         });
       case 'close_request':
         return void this.close(msg.id);
+      case 'flash_firmware':
+        // F17: no flush first, since the flash reads and changes nothing loaded.
+        return void this.operation(msg.id, command.name, () => fakeFlash({
+          setup: () => this.flashSetup,
+          ask: (question) => this.ask(question),
+          progress: (text) => this.progress(text),
+          forgetLabel: () => this.publish({ fw_update: FW_UNKNOWN }),
+        }, command));
       case 'fetch_stdlib':
         this.publish({ stdlib_fetch: { running: true, result: null } });
         this.reply(msg.id);

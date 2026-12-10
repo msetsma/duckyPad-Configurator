@@ -35,3 +35,25 @@ export function FirmwareLabel({ state, busy, pending, send }: DeviceControlsProp
       onClick={() => void send({ name: 'open_link', link: 'firmware_update' })}>{label.text}</button>
   );
 }
+
+/**
+ * F17: put firmware on the duckyPad (`flash_firmware`): the newest official release, or a file the core asks for. The
+ * core runs every check and asks every question, the last one "Update firmware" before it writes; its steps show
+ * in the status line, and one message says how it ended. On whenever the page is idle, also before a Connect, so
+ * a duckyPad whose firmware the app refuses can be updated.
+ */
+export function FirmwareUpdateButtons({ state, busy, pending, send }: DeviceControlsProps) {
+  const off = !state || busy || pending;
+  const running = busy && state?.operation === 'flash_firmware';
+  return (
+    <span className="fw-actions">
+      <button type="button" className="btn link-btn" disabled={off}
+        title="Download the newest official firmware and put it on the duckyPad"
+        onClick={() => void send({ name: 'flash_firmware', source: 'latest' })}>
+        {running ? 'Updating firmware...' : 'Update firmware'}
+      </button>
+      <button type="button" className="btn link-btn" disabled={off} title="Put a firmware file on the duckyPad"
+        onClick={() => void send({ name: 'flash_firmware', source: 'file' })}>Flash a file...</button>
+    </span>
+  );
+}
