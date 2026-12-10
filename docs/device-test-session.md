@@ -49,6 +49,20 @@ Run 2026-12-09 by an agent on the owner's Windows 11 PC with the same Pro, in th
 | P5 | Pass but for the key press: "Done!" with a green dot, no eject warning, the pad on the saved profile. No one pressed key 1. |
 | P4 | Not run: no update is offered for firmware 3.3.5. |
 
+Run 2026-12-10 by an agent on the owner's Windows 11 PC with the same Pro (fw 3.3.5, serial `BD761A2C`), owner away (F17 run authorized, no one at the pad). The card (5 profiles, 191 files) was backed up first to `C:\dp-test\pro-backup-2026-12-10\` with an MD5 list; at the end it equalled the backup file for file and the pad was back on profile 1.
+
+| Steps | Result |
+|---|---|
+| F2, §6 step 5 | `flash --latest --dry-run` from normal mode: the pad runs 3.3.5, so "Same firmware" is refused without `--yes` (exit 1). With `--yes`: exit 0, "card not checked", "would copy", "would eject", "would restart", "would wait"; the pad did not reboot. The checklist's step 5 now says `--yes`. |
+| F2, dry run with the card mounted | After `dp_ctl reboot --msc`: `flash --latest --dry-run --yes` found `D:\`, "no other firmware file, 15912337408 bytes free", exit 0, nothing written. The pad answered its HID info request while it was a USB drive. |
+| F2, §6 step 8 (stray file) | Not run on the pad's card: the agent's shell may not delete files on the pad's drive, and a stray `DPP_FW_*.bin` left there stops every boot at a prompt. Run instead with `--to-card` on a scratch folder holding `DPP_FW_0.0.1_0.bin`: "the card already holds DPP_FW_0.0.1_0.bin ...", exit 1, nothing written. Same card check as the pad path. |
+| F2, §6 steps 6, 9, 10 (a real flash) | **Not run: the install needs a key press on the pad, and the stock firmware cannot get one over USB.** In upstream's `main.c`, `fw_update_check()` runs before `mount_hid_only()`, so while the pad shows "Firmware Found" its USB is not up at all, and `block_until_anykey` reads only the key matrix's event queue. A copied file would leave the pad at that prompt (no HID, no keyboard) until someone presses a key, so the agent stopped before the copy. |
+| F1 (spare card), §6 steps 1 to 4 | Not run: no one to swap the card. |
+| F3, §6 step 12 | `flash --latest --model 2020 --dry-run` with no 2020 plugged in: the DFU steps printed, exit 0. Steps 13 to 15: not run (the owner's 2020 needs manual DFU; not touched). |
+| C3, C4 (F14 timing) | Five `push` runs of a copy of the backup with `--model pro --profile Main`, each "Done!", exit 0, the pad on Main: 21.0 s and 20.7 s total (`Measure-Command`, a key changed each time); three more read from the log, from the restart command to "Done!" (process start not counted): 19.2 s (no change), 19.5 s, 20.8 s. With the drive already mounted: 8.2 s. |
+| C7 (F16 step times) | Per run from `cli.log`: about 13 s from the restart into USB storage until the drive is found, then compile 0.12 s, write_tree 0.04 s, plan 0.41 to 0.43 s, device_backup 0.14 s, sync 0.00 to 0.03 s, eject 1.3 to 2.2 s, reboot 0.5 s, show_profile 3.1 to 4.2 s, prune 0.04 s; `save` 6.0 to 7.7 s. |
+| C6 | Restore push of the backup with `--yes`: "Done!", exit 0, the card equal to the backup (MD5, 191 files). It logged `prune_backups: cannot check what is in use, nothing pruned: [WinError 87]` (bug B186). |
+
 ## Before the session: answer these
 
 - [ ] Do you have a duckyPad 2020 at hand? ____ If not, skip every step marked **2020** and block E; their rows stay open.
