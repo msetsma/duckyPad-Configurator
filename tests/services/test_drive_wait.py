@@ -151,10 +151,12 @@ def test_time_lost_inside_a_lookup_gets_one_more_lookup() -> None:
 class TickingLookupMsc(SlowLookupMsc):
     """Each lookup takes 10 s in 1 s steps and calls the wait's tick after each, as the worker's pump does."""
 
+    def get_drive(self, label: str) -> str | None:
+        return FakeMsc.get_drive(self, label)
+
     def run_lookup(self, lookup: Callable[[], str | None], tick: Callable[[], object]) -> str | None:
         self.calls.append(('run_lookup',))
         found = lookup()
-        self.now[0] -= LOOKUP_S
         for _ in range(LOOKUP_S):
             self.now[0] += 1
             tick()
