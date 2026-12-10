@@ -72,3 +72,50 @@ def test_the_new_app_is_numbered_above_the_tk_app() -> None:
     versions: Versions = read_versions(REPO)
     assert versions.app.startswith('5.')
     assert version_key(versions.app) > version_key(versions.tk)
+
+
+EXACT_SEMVER = re.compile(r'\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?')
+CARGO_DEP_TABLES = ('dependencies', 'build-dependencies', 'dev-dependencies')
+PAGE_DIALOG_PACKAGE = '@tauri-apps/plugin-dialog'
+
+
+def _cargo_dep_version(spec: str | dict[str, Any]) -> str | None:
+    """The version requirement of one Cargo dependency, or None for a path or git dependency."""
+    if isinstance(spec, str):
+        return spec
+    if 'path' in spec or 'git' in spec:
+        return None
+    return spec.get('version', '')
+
+
+def test_app_dependency_versions_are_exact() -> None:
+    """Every npm and Cargo dependency of the app is pinned to one version, so a build never picks up a new release."""
+    package = _json(APP / 'package.json')
+    npm = {**package.get('dependencies', {}), **package.get('devDependencies', {})}
+    assert npm
+    assert {name: value for name, value in npm.items() if not EXACT_SEMVER.fullmatch(value)} == {}
+    cargo = tomllib.loads((TAURI / 'Cargo.toml').read_text(encoding='utf-8'))
+    # Platform tables ([target.'cfg(...)'.dependencies]) hold dependencies too.
+    sections = [cargo, *cargo.get('target', {}).values()]
+    crates = {
+        name: _cargo_dep_version(spec)
+        for section in sections
+        for table in CARGO_DEP_TABLES
+        for name, spec in section.get(table, {}).items()
+    }
+    assert crates
+    assert {name: value for name, value in crates.items() if value is not None and not value.startswith('=')} == {}
+
+
+def test_page_has_no_dialog_permission() -> None:
+    """The shell calls tauri-plugin-dialog from Rust only; the page gets no dialog permission (core-protocol.md, close)."""
+    capabilities = sorted((TAURI / 'capabilities').glob('*.json'))
+    assert capabilities
+    granted = [
+        perm if isinstance(perm, str) else perm.get('identifier', '')
+        for path in capabilities
+        for perm in _json(path).get('permissions', [])
+    ]
+    assert [perm for perm in granted if perm.startswith('dialog:')] == []
+    package = _json(APP / 'package.json')
+    assert PAGE_DIALOG_PACKAGE not in {**package.get('dependencies', {}), **package.get('devDependencies', {})}

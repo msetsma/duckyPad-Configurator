@@ -733,3 +733,43 @@ def test_entrypoints_contract_flags_device_network_and_entry_script_imports(tmp_
         (10, 'duckypad_config'),
         (11, 'ui_layout'),
     ]
+
+
+TESTS = Path(__file__).resolve().parent
+# Test files that may import Tk anyway, with the names they may import. None of them builds a widget.
+TEST_TK_ALLOWED: dict[str, tuple[str, ...]] = {
+    # status_print is Tk-free (Protocols only); the fake HID bus reports through ui_print.
+    'device/conftest.py': (f'{TK_LAYER}.status_print',),
+    'services/test_shared_os_helpers.py': (f'{TK_LAYER}.status_print',),
+    # ui_layout is Tk-free geometry; the eval checks key positions against the app's drawing.
+    'mcp_evals/test_coverage_tasks.py': (f'{TK_LAYER}.ui_layout',),
+    # tkinter.TclError only, as the grid error Connect catches; no Tk root or widget is built.
+    'profile/test_connect_unsaved.py': ('tkinter',),
+}
+
+
+def _test_tk_imports(path: Path, allowed: Sequence[str]) -> set[str]:
+    """The tkinter and Tk-package names a test file imports, minus the ``allowed`` ones.
+
+    ``from a.b import c`` also yields ``a.b``, so the direct parent of an allowed name passes too.
+    """
+    names = {name for _, name in imported_names(path.read_text(encoding='utf-8'), module_name(path, TESTS))}
+    return {
+        name
+        for name in names
+        if any(_is_under(name, root) for root in ('tkinter', TK_LAYER))
+        and not any(_is_under(name, a) or a.rpartition('.')[0] == name for a in allowed)
+    }
+
+
+def test_no_test_imports_tk() -> None:
+    """Owner decision: no Tk UI tests. A test imports neither tkinter nor the Tk package, lazy imports included."""
+    relatives = sorted(path.relative_to(TESTS).as_posix() for path in TESTS.rglob('*.py'))
+    found = {
+        relative: names
+        for relative in relatives
+        if (names := _test_tk_imports(TESTS / relative, TEST_TK_ALLOWED.get(relative, ())))
+    }
+    assert found == {}
+    stale = [relative for relative in TEST_TK_ALLOWED if not _test_tk_imports(TESTS / relative, ())]
+    assert stale == [], 'these files no longer import Tk: drop them from TEST_TK_ALLOWED'

@@ -1,6 +1,6 @@
 """F17's button in the new app: ``flash_firmware`` runs ``flash.flash`` with the dialog bridge as its UI.
 
-The same checks and writes as the CLI's ``flash`` (docs/firmware-update.md section 3), with these
+The same checks and writes as the CLI's ``flash``, with these
 differences: the questions go to the user (``askyesno_warning``; no answer is No, which writes nothing),
 a Pro gets ``flash.CONFIRM_TITLE`` before its first write (after ``UNSAVED_TITLE`` when the flash would
 change the connected duckyPad while the model has unsaved changes), and the result is one message. The

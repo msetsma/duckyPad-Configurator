@@ -1,7 +1,7 @@
 name: app
 
 # The new UI (F2): app/ (React + TypeScript + Vite) and its Tauri shell app/src-tauri.
-# Two tiers (docs/build-and-release.md §9):
+# Two tiers:
 # - quick: a pull request or a push to master that touches app/. Linux only: type check, import rules
 #   (app/.dependency-cruiser.cjs), Vitest and the Rust format check. Run the rest locally when
 #   you change the shell or the page's flows.

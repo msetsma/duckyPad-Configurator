@@ -1,6 +1,6 @@
 """Choices whose No goes on (loads a 2020, keeps files and writes) and a UI gone before it answers.
 
-Rule 4 of ``docs/f2-new-ui/README.md`` with D17: a missing answer cancels such an operation
+F2 rule 4 with D17: a missing answer cancels such an operation
 instead of counting as No. The scenarios, fakes and runs are those of ``test_operations``.
 """
 
