@@ -26,7 +26,6 @@ These bugs are fixed in code and covered by tests with fakes, but no one has run
 | ID | Fix | Device test owed |
 |---|---|---|
 | B184 (part) | The drive wait's count is the time left when it is written (`drive_wait._wait_for_drive`) | Connect to a real Pro on Windows that needs the reboot into USB storage: after a slow lookup the count drops by the time that lookup took, and the drive is found |
-| B182 | On macOS the shell finds the bundled core from its canonical exe path when Tauri's resource lookup refuses a path with a symlink (`core_path::bundled_core`) | Run on a Mac: the release `.dmg` mounted under `mktemp -d` (`/var`) and the app run in place starts its core (the parked smoke test on `feat/wave-1208b-package-smoke`), and a copy in `/Applications` still does |
 | B174 | macOS and Linux eject: `posix_volume.flush` before the unmount | Save on a real Pro on Linux. macOS passed 2026-12-09 ([device-test-session.md](device-test-session.md) results) |
 | B175 | A Pro Save looks its drive up again by label (`save_flow._ready_target`) | Save on a real Pro on Windows after another USB drive took the Pro's old letter: the Save goes to the Pro, the other drive is unchanged. A plain Pro Save on Linux still ends with "Done!". macOS passed 2026-12-09 |
 | B154 | A 2020 Save no longer reuses the USB path Connect found | Save on a real 2020 on Windows, macOS and Linux |
@@ -36,6 +35,7 @@ These bugs are fixed in code and covered by tests with fakes, but no one has run
 | F16 | Save logs each step's duration (`step_timer.timed` in `save_flow`; [logging.md](logging.md) §5) | One `push` to a real Pro, then read `<app data>/logs/cli.log` and split the round trip into its steps |
 | F17 | The `flash` command and the new app's Update firmware button (`dpconfig.service_layer.flash`, `core_process.firmware`; [firmware-update.md](firmware-update.md)) | The checklist in [firmware-update.md](firmware-update.md) §6: a real Pro, a spare card first, then through USB; the 2020 by manual DFU; the app's button in steps 16 to 19 |
 | F2 4.9 | The new app's Connect and Save with a device (the page, the core process and its dialog bridge over the same flows) | The steps in [f2-new-ui/deferred-tests-4.9.md](f2-new-ui/deferred-tests-4.9.md): the 2020, both pads at once, and the Pro steps that need a person at the pad (a key press, unplugging). Deferred and not blocking (owner, 2026-12-09). The other Pro steps passed 2026-12-09 on Windows ([device-checklist-4.9.md](f2-new-ui/device-checklist-4.9.md) Results) |
+| B182 | On macOS the shell finds the bundled core from its canonical exe path when Tauri's resource lookup refuses a path with a symlink (`core_path::bundled_core`) | Run on a Mac: the release `.dmg` mounted under `mktemp -d` (`/var`) and the app run in place starts its core (the parked smoke test on `feat/wave-1208b-package-smoke`), and a copy in `/Applications` still does |
 
 ## 3. Open structural remainders
 
