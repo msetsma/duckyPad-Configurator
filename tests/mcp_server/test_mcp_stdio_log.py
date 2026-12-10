@@ -87,6 +87,7 @@ def test_operation_field_names_the_tool_of_the_call_and_nothing_else(tmp_path: P
         text = f'WARNING dpconfig.adapters.ds_stdlib [{tool}] get_latest_stdlib_lines'
         assert text in in_file
         assert text in stderr
+    assert in_file.count('WARNING dpconfig.noise [-] during get_latest_stdlib_lines') == 2
     concurrent = [line for line in in_file.splitlines() if ' dpconfig.noise ' in line or ' duckypad.console ' in line]
     assert concurrent
     assert all(' [-] ' in line for line in concurrent), [line for line in concurrent if ' [-] ' not in line]

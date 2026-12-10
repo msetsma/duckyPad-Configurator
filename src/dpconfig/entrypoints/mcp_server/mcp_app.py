@@ -6,6 +6,7 @@ to a device (owner decision 2026-12-04). Docs: docs/mcp-server.md.
 """
 
 import argparse
+import functools
 import os
 import threading
 from collections.abc import Callable, Sequence
@@ -95,11 +96,25 @@ def _run[T](ws: Workspace, tool: str, call: Callable[[], T]) -> T:
             _TOOL.reset(token)
 
 
+def _as_tool[**P, T](ws: Workspace, fn: Callable[P, T]) -> Callable[P, T]:
+    """``fn`` as a tool call: under the lock, its own name in the log, its refusals as tool errors."""
+
+    def call(*args: P.args, **kwargs: P.kwargs) -> T:
+        return _run(ws, call.__name__, lambda: fn(*args, **kwargs))
+
+    # ``wraps`` gives ``call`` the name of ``fn``, the name the server registers the tool under.
+    return functools.wraps(fn)(call)
+
+
 def build_server(ws: Workspace) -> MCPServer:
     """The server with its eight tools, reading and writing under ``ws.root``."""
     server = MCPServer('duckypad', instructions=INSTRUCTIONS)
 
+    def as_tool[**P, T](fn: Callable[P, T]) -> Callable[P, T]:
+        return _as_tool(ws, fn)
+
     @server.tool(annotations=_READ)
+    @as_tool
     def check_script(
         script: Annotated[str, Field(description='The duckyScript run when the key is pressed.')],
         release_script: Annotated[str, Field(description='The script run when the key is released.')] = '',
@@ -119,30 +134,32 @@ def build_server(ws: Workspace) -> MCPServer:
         library defines the missing USE_UH or USE_STDLIB line.
         """
         edit = KeyEdit(script, release_script, allow_abort=allow_abort, dont_repeat=dont_repeat)
-        return _run(ws, 'check_script', lambda: tree_tools.check_script(ws, edit, tree, model))
+        return tree_tools.check_script(ws, edit, tree, model)
 
     @server.tool(annotations=_READ)
+    @as_tool
     def list_keywords() -> dict[str, Any]:
         """Every name the duckyScript compiler knows, grouped: commands, functions, modifiers, keys, media_keys
         (MK_PP play/pause, MK_NEXT, MK_PREV, MK_MUTE, ...), mouse_buttons, variables, directives (USE_UH, USE_STDLIB),
         and stdlib_functions: the standard library's functions (WAITKEY(key_id), MAX(a, b), ...), called after a
         USE_STDLIB line."""
-        return _run(
-            ws, 'list_keywords', lambda: keywords.list_keywords(ds_stdlib.get_latest_stdlib_lines(ws.stdlib_dir))
-        )
+        return keywords.list_keywords(ds_stdlib.get_latest_stdlib_lines(ws.stdlib_dir))
 
     @server.tool(annotations=_READ)
+    @as_tool
     def list_profiles(tree: TREE = '.', model: MODEL = 'pro') -> dict[str, Any]:
         """List the profiles of a tree in order, with their key numbers, the user header, and anything the load skipped."""
-        return _run(ws, 'list_profiles', lambda: tree_tools.list_profiles(ws, Target(tree, model)))
+        return tree_tools.list_profiles(ws, Target(tree, model))
 
     @server.tool(annotations=_READ)
+    @as_tool
     def read_profile(profile: PROFILE, tree: TREE = '.', model: MODEL = 'pro') -> dict[str, Any]:
         """Read one profile: its settings and every key with its name, colour, flags, scripts and role (where it is on
         the pad: "row 1, column 1 (portrait)", "encoder 1 (upper knob) clockwise", "expansion module 1 channel 1")."""
-        return _run(ws, 'read_profile', lambda: tree_tools.read_profile(ws, profile, Target(tree, model)))
+        return tree_tools.read_profile(ws, profile, Target(tree, model))
 
     @server.tool(annotations=_OVERWRITE)
+    @as_tool
     def write_key(
         profile: PROFILE,
         key: Annotated[int, Field(description=KEY_DESCRIPTION)],
@@ -158,9 +175,10 @@ def build_server(ws: Workspace) -> MCPServer:
         An omitted field keeps its value. config.txt is rewritten only when the label, colour or flags change.
         A script that does not compile writes nothing and comes back as errors. Never deletes a file.
         """
-        return _run(ws, 'write_key', lambda: tree_tools.write_key(ws, profile, key, changes, Target(tree, model)))
+        return tree_tools.write_key(ws, profile, key, changes, Target(tree, model))
 
     @server.tool(annotations=_DELETE)
+    @as_tool
     def clear_key(
         profile: PROFILE,
         key: Annotated[int, Field(description=KEY_DESCRIPTION)],
@@ -170,9 +188,10 @@ def build_server(ws: Workspace) -> MCPServer:
     ) -> dict[str, Any]:
         """Remove one key from a profile: deletes its key<N>.txt, key<N>.dsb, key<N>-release.txt and key<N>-release.dsb
         and removes its lines from config.txt. Nothing else is deleted; profiles cannot be deleted."""
-        return _run(ws, 'clear_key', lambda: tree_tools.clear_key(ws, profile, key, Target(tree, model)))
+        return tree_tools.clear_key(ws, profile, key, Target(tree, model))
 
     @server.tool(annotations=_OVERWRITE)
+    @as_tool
     def write_profile_config(
         profile: PROFILE, changes: ProfileEdit, *, tree: TREE = '.', model: MODEL = 'pro'
     ) -> dict[str, Any]:
@@ -181,20 +200,17 @@ def build_server(ws: Workspace) -> MCPServer:
         changes: bg_color and keydown_color ("#rrggbb"; keydown_color "" removes it), dim_unused_keys, landscape,
         upper_encoder_halfstep, lower_encoder_halfstep (the last three are for the Pro). An omitted field keeps its value.
         """
-        return _run(
-            ws,
-            'write_profile_config',
-            lambda: tree_tools.write_profile_config(ws, profile, changes, Target(tree, model)),
-        )
+        return tree_tools.write_profile_config(ws, profile, changes, Target(tree, model))
 
     @server.tool(annotations=_ADD)
+    @as_tool
     def create_profile(
         name: Annotated[str, Field(description='New profile name: up to 15 printable ASCII characters.')],
         tree: TREE = '.',
         model: MODEL = 'pro',
     ) -> dict[str, Any]:
         """Add an empty profile at the end of a tree; makes the tree folder when it does not exist yet."""
-        return _run(ws, 'create_profile', lambda: tree_tools.create_profile(ws, name, Target(tree, model)))
+        return tree_tools.create_profile(ws, name, Target(tree, model))
 
     return server
 

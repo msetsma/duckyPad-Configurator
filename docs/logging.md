@@ -23,7 +23,7 @@ The new app's More menu has a **Logs** item: it sends `open_app_folder` with `fo
 2026-12-09T16:34:04.429-05:00 INFO dpconfig.save [save] step sync done in 3.812 s
 ```
 
-Local time in ISO 8601 with milliseconds and UTC offset, level, logger name, the running operation in brackets (`-` when none), message (`log_setup.LOG_FORMAT`). The core takes the operation from `AppState.operation` (`save`, `connect`, `open_folder`, `other_session`, ...); `push` and `flash` write their command name (`cli.__main__.operation_of`); the MCP server writes the name of the tool whose call logged the line (`check_script`, `write_key`, ...; `mcp_app._TOOL`, a context variable `mcp_app._run` sets for the call), and `-` for a line logged outside a call (the SDK's own lines, another thread). Only the tool's name goes in, never its arguments.
+Local time in ISO 8601 with milliseconds and UTC offset, level, logger name, the running operation in brackets (`-` when none), message (`log_setup.LOG_FORMAT`). The core takes the operation from `AppState.operation` (`save`, `connect`, `open_folder`, `other_session`, ...); `push` and `flash` write their command name (`cli.__main__.operation_of`); the MCP server writes the name of the tool whose call logged the line (`check_script`, `write_key`, ...; `mcp_app._TOOL`, a context variable `mcp_app._run` sets for the call from the tool function's own name, `mcp_app._as_tool`), and `-` for a line logged outside a call (the SDK's own lines, another thread). Only the tool's name goes in, never its arguments.
 
 ## 3. Levels
 
