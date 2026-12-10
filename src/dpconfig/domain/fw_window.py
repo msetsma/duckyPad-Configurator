@@ -44,6 +44,7 @@ class FwWindow:
     max_version: str
 
 
+# B187
 FW_WINDOWS: Mapping[int, FwWindow] = MappingProxyType(
     {
         DP_MODEL_DUCKYPAD_PRO: FwWindow(min_version='3.0.0', max_version='3.10.0'),
