@@ -8,12 +8,12 @@ src/pgmlst*
 build/
 dist/
 
-# Outputs of the build scripts in src/ (docs/build-and-release.md, section 4)
+# Outputs of the build scripts in src/
 src/*.zip
 src/*.spec
 src/duckypad_config_*/
 
-# MCP eval results (tools/mcp_evals/run_evals.py, docs/mcp-evals.md)
+# MCP eval results (tools/mcp_evals/run_evals.py)
 tools/mcp_evals/results/
 
 # lat (lat.md/): build output and parse/search caches. `.cache/` matches at any

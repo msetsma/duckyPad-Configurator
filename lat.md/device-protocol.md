@@ -32,4 +32,4 @@ A Pro reboots into USB mass storage on request, and the app then reads and write
 
 Opcode 23 makes the pad show a profile by name. Save in the core process and the `push` command use it to return the pad to a profile after the reboot (F13).
 
-The firmware answers `NO_PROFILE` while still booting, so the call retries every 0.5 s for up to 20 s. [[tools/hw/dp_ctl.py]] exposes this and the other safe commands for manual testing on a real pad; see [[docs/hid-dev-loop.md]].
+The firmware answers `NO_PROFILE` while still booting, so the call retries every 0.5 s for up to 20 s. [[tools/hw/dp_ctl.py]] exposes this and the other safe commands for manual testing on a real pad.

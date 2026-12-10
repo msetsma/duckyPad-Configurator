@@ -29,6 +29,7 @@ A workflow classified every claim in the live agent-facing text: `AGENTS.md`, th
 - `tests/test_docs_index.py`: every doc is linked from `docs/README.md`; paths in `AGENTS.md` exist.
 - `tests/test_docs_ids.py`: bug and feature IDs stay below the next free ID.
 - `tests/test_line_endings.py`: tracked text files use LF (from the eval, §3.4).
+- `tests/test_code_doc_paths.py`: every `docs/...` path that code or a test names exists (from the prune, §4).
 
 ## 3. Ablation eval
 
@@ -75,4 +76,6 @@ Leak audit: no run reached the solution (one-commit repos; the only `git log` an
 - Deleted (A-only text failed the rule): both `lat-md` skill copies, the lat hooks in `.claude/settings.json`, `.mcp.json`, the lat block of `AGENTS.md`.
 - Replaced (B-only text failed the rule): `AGENTS.md` is now the 2.7 KB minimal root.
 - Deleted (not opened by any A or B run): `lat.md/` decisions, domain, compiler, new-ui and save-and-sync.
-- Left for an owner decision: the unopened files under `docs/`, which also serve people (runbooks, the decision register, parity checklists).
+- Deleted (owner decision 2026-12-10, apply the rule fully; not opened by any A or B run): `docs/data-model.md`, `duckyscript-compiler.md`, `build-and-release.md`, `mcp-evals.md`, `hid-dev-loop.md`, the `docs/ui-redesign/` and `docs/f2-new-ui/` markdown files except `core-protocol.md` (the D1-D21 decision register and the parity checklists with them). The mockup HTML under both folders stays: `pnpm shots` renders it. Every reference to them was removed; code changed only in comments and docstrings.
+- Kept although unopened: `docs/firmware-update.md`. `service_layer.flash` shows its recovery (section 4) and 2020 DFU (section 5) steps to users, so deleting it would narrow the flash feature. `tests/test_code_doc_paths.py` now fails when code names a missing doc.
+- Caveat: both tasks touched logging and the drive wait, so "never opened" says little about docs on the compiler, firmware or releases. Re-run the eval with tasks in those areas before relying on the code alone there.

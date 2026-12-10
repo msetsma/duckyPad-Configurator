@@ -13,7 +13,7 @@ uv sync                                   # dev group included; pulls pywin32 on
 uv run python -m pytest -q -p no:cacheprovider
 ```
 
-pytest collects about 5,000 tests, about 160 of them `slow` and one `hardware`. There are no Tk UI tests (owner decision 2026-12-09, [f2-new-ui/README.md](../docs/f2-new-ui/README.md) D19): Tk goes away in phase 6.
+pytest collects about 5,000 tests, about 160 of them `slow` and one `hardware`. There are no Tk UI tests (owner decision 2026-12-09, F2 D19): Tk goes away in phase 6.
 
 Before you push, run every test in parallel (about 2.5 min):
 
@@ -25,7 +25,7 @@ The `slow` marker is on the exhaustive stop-at-every-file-op sweeps (`sync/test_
 
 `pyproject.toml` holds the pytest config: `testpaths = tests`, `pythonpath = src, tests` (so tests import app modules by their plain names), and `--strict-markers`. `tests/conftest.py` points `HOME`, `APPDATA`, `XDG_DATA_HOME` and the other home variables at a throwaway folder before any app module is imported, so no test reads or writes your real backups, `hid_dump` or stdlib cache. No test needs a device by default: the `hardware` test is skipped unless `DUCKYPAD_HW_TESTS=1`.
 
-CI has two tiers ([build-and-release.md](../docs/build-and-release.md) §9). A pull request or a push to `master` runs `.github/workflows/tests.yml`'s `quick` job: Linux only, `-n auto -m "not slow"`. A manual run, or `release.yml` on a `v*` tag, runs its `full` job: every test on Windows, macOS and Linux with Python 3.13 only.
+CI has two tiers. A pull request or a push to `master` runs `.github/workflows/tests.yml`'s `quick` job: Linux only, `-n auto -m "not slow"`. A manual run, or `release.yml` on a `v*` tag, runs its `full` job: every test on Windows, macOS and Linux with Python 3.13 only.
 
 ### Hosted macOS runner availability
 
@@ -153,8 +153,8 @@ Corpus goldens that keep an old name: `E067` and `E072` compile (B59, B60; names
 
 ## Hardware and local-only tests
 
-- **Hardware** (`@pytest.mark.hardware`, `device/test_hardware_readonly.py`): needs a real duckyPad plugged in and runs only with `DUCKYPAD_HW_TESTS=1`. It sends only enumeration and the info query (opcode 0) and reads with a 3 s timeout, so a silent device fails instead of hanging (B11). `test_hw_tests_readonly.py` keeps it read-only. The F2 phase 5 probe `tools/hw/info_probe.py` (macOS exclusive and non-exclusive open, Linux udev rule) follows the same rule; `device/test_hw_probe.py` checks without hardware that it sends the app's info frame ([how to run](../docs/f2-new-ui/05-non-root-and-platforms.md)). The F13 tool `tools/hw/dp_ctl.py` is not read-only (it switches profiles and can reboot the pad), so no test runs it; `test_dp_ctl_safe.py` checks it sends no file, dump or SD command; its rules are in [hid-dev-loop.md](../docs/hid-dev-loop.md) §2.
-- **Agent evals** (`tools/mcp_evals/run_evals.py`, F12): runs Claude Code headless against the MCP server on seeded temp trees and scores the results. It makes paid model calls, so it is not a test: only the owner starts it, and CI never does. How to run it and the results: [docs/mcp-evals.md](../docs/mcp-evals.md).
+- **Hardware** (`@pytest.mark.hardware`, `device/test_hardware_readonly.py`): needs a real duckyPad plugged in and runs only with `DUCKYPAD_HW_TESTS=1`. It sends only enumeration and the info query (opcode 0) and reads with a 3 s timeout, so a silent device fails instead of hanging (B11). `test_hw_tests_readonly.py` keeps it read-only. The F2 phase 5 probe `tools/hw/info_probe.py` (macOS exclusive and non-exclusive open, Linux udev rule) follows the same rule; `device/test_hw_probe.py` checks without hardware that it sends the app's info frame. The F13 tool `tools/hw/dp_ctl.py` is not read-only (it switches profiles and can reboot the pad), so no test runs it; `test_dp_ctl_safe.py` checks it sends no file, dump or SD command.
+- **Agent evals** (`tools/mcp_evals/run_evals.py`, F12): runs Claude Code headless against the MCP server on seeded temp trees and scores the results. It makes paid model calls, so it is not a test: only the owner starts it, and CI never does.
 - **Real corpus** (`compiler/test_compiler_real_corpus.py`): set `DUCKYPAD_REAL_CORPUS` to a profile tree written by the app (a device drive, a local folder or one backup folder) to check that recompiling every `key<N>.txt` reproduces its `.dsb`. Set `DUCKYPAD_REAL_STDLIB` to a cached `dpds_stdlib_<time>.txt` if the scripts use `USE_STDLIB`. The corpus is private user data: it is read in place, never copied, and never committed. CI never sets it.
 
 ## GUI

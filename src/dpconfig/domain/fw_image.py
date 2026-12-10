@@ -11,7 +11,7 @@ a DfuSe file (prefix ``DfuSe`` v1, the image size, then targets of elements) who
 targets, at least one, each with at least one element, fill the image up to the suffix exactly.
 
 The version is the one in the file name: neither image carries the firmware version in a fixed
-place. Sources and the commits read: docs/firmware-update.md.
+place.
 """
 
 import re

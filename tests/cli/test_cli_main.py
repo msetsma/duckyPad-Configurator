@@ -65,7 +65,7 @@ def test_push_to_a_folder_makes_it_equal_to_the_source(tmp_path: Path) -> None:
 
 
 def test_push_to_a_folder_makes_no_network_call(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """docs/hid-dev-loop.md §3.2 "Offline": the cached stdlib, no firmware check, no network call."""
+    """Offline push: the cached stdlib, no firmware check, no network call."""
     attempts: list[str] = []
 
     def no_network(*args: object, **kwargs: object) -> None:

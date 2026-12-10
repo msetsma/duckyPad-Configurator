@@ -1,4 +1,4 @@
-"""Which app a release tag builds (F2 phase 6.1, docs/build-and-release.md §8).
+"""Which app a release tag builds (F2 phase 6.1).
 
 Both apps release from one tag scheme, ``v<version>``, and the version tells them apart: the Tk app is
 ``4.1.x`` (``THIS_VERSION_NUMBER`` in ``src/duckypad_config.py``) and the new app ``5.0.0-alpha.N`` and later

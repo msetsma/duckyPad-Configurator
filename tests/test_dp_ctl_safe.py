@@ -1,4 +1,4 @@
-"""tools/hw/dp_ctl.py sends no file, dump or SD command (docs/hid-dev-loop.md §2).
+"""tools/hw/dp_ctl.py sends no file, dump or SD command.
 
 Static checks over its AST: it imports no module that writes, dumps or syncs files, and
 every HID opcode it names or defines is one of the runtime opcodes it uses today

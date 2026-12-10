@@ -9,23 +9,17 @@ This folder documents how the duckyPad Configurator works (app version string `4
 | Doc | What it covers |
 |---|---|
 | [architecture.md](architecture.md) | Module map, dependency graph, star-import web, runtime model (Tk thread, one worker job at a time, startup network calls on daemon threads), global state |
-| [data-model.md](data-model.md) | `dp_key` / `dp_profile` / `dp_type` (`device_model.DuckyPadDevice`) / `dp_file_op` (`file_op.DpFileOp`), key-slot index space, SD card layout, `config.txt` grammar, 2020 vs Pro key mapping |
 | [device-protocol.md](device-protocol.md) | USB HID enumeration, 64-byte report format, opcode table, SD dump, file write, MSC (mass storage) mode, OS quirks |
-| [duckyscript-compiler.md](duckyscript-compiler.md) | duckyScript language as implemented (incl. key-code table and reserved names), preprocess -> Python -> `ast` pipeline, codegen, instruction set, memory map, `.dsb` format, optimizer |
 | [user-flows.md](user-flows.md) | Launch, Connect, load, edit (incl. script-editor gotchas, §4.1), live syntax check, Save (compile + backup + diff sync), backups, import/export, with sequence diagrams |
-| [build-and-release.md](build-and-release.md) | Running from source with uv and Python 3.13, dependencies, PyInstaller builds, versioning, update checks, repo scripts, git history |
 | [mcp-server.md](mcp-server.md) | Feature F4: the MCP server (`dpconfig.entrypoints.mcp_server`) an agent uses to compile duckyScript and read and write profile trees in local folders, never a device; how to run and register it, its tools and write rules |
 | [device-test-session.md](device-test-session.md) | One ordered session of every check still owed a real duckyPad or the owner's machine: setup, steps, expected results, what each result closes |
-| [hid-dev-loop.md](hid-dev-loop.md) | Features F13 and F14: what the firmware can do over HID, the `dp_ctl` tool and its rules for agents, Save's profile switch, the headless `push` command and the firmware-fork plan for loading profiles without a reboot |
 | [logging.md](logging.md) | Feature F16: the log format, files and levels of the core process, `push` and the MCP server, Save step times, what never goes into a log |
-| [firmware-update.md](firmware-update.md) | Feature F17: the `flash` command and the new app's firmware button, research, recovery, device checklist |
-| [mcp-evals.md](mcp-evals.md) | Feature F12: agent evals of the MCP server (harness in `tools/mcp_evals/`), results, gap ranking |
+| [firmware-update.md](firmware-update.md) | Feature F17: the `flash` command and the new app's firmware button, research, recovery, device checklist. Kept: `service_layer.flash` shows its recovery and DFU sections to users |
 | [roadmap.md](roadmap.md) | Features (F1...) in priority order, the dependency graph of work that can run side by side, next free feature ID |
 | [tech-debt.md](tech-debt.md) | Open bugs, bugs fixed in code that still owe a device test, open structural remainders, next free bug ID |
 | [archive/](archive/) | History of finished work, not current guidance: [tech-debt-fixed.md](archive/tech-debt-fixed.md) (every fixed, closed or accepted bug, the finished refactor order, the old test-gap map) and the done plans of step 7 ([UI split](archive/step7-ui-split-plan.md)), step L ([layered layout](archive/step-l-layered-layout-plan.md)) and step 8 ([concurrency](archive/step8-concurrency-plan.md)). Read only when a task needs that history |
 | [../tests/README.md](../tests/README.md) | Test suites, golden files, regeneration rules, hardware and local-only tests |
-| [f2-new-ui/](f2-new-ui/README.md) | F2 new UI, the Tauri shell, React page and bundled Python core. See the [slice table](f2-new-ui/04-new-ui-slices.md) for progress and the [Windows test build](../app/README.md#try-a-windows-test-build) to try local folders. |
-| [ui-redesign/](ui-redesign/README.md) | Feature F18: the new app's UI redesign epic: audit, user flows, mockup directions, work packages, `pnpm shots` |
+| [f2-new-ui/core-protocol.md](f2-new-ui/core-protocol.md) | F2 new UI: the message protocol between the Tauri shell and the bundled Python core, and its client rules. See the [Windows test build](../app/README.md#try-a-windows-test-build) to try local folders. |
 
 ## Stacked pull requests
 
@@ -88,10 +82,10 @@ flowchart LR
 | **duckyPad** | Family of open-source macropads by dekuNukem. Keys run duckyScript macros. |
 | **DP20 / duckyPad 2020 / "OG"** | Original model, 15 keys (3x5). Model byte `20` (`device_model.DP_MODEL_OG_DUCKYPAD`; read from `hid_msg[6]` in `hid_common.make_dp_info_dict`), USB PID `0xd11c` (`hid_common.dp20_pid`). Accessed over HID only (`connection_type = hidmsg`). |
 | **DPP / DP24 / duckyPad Pro** | 2024 model, 20 keys (4x5), 2 rotary encoders, expansion modules. Model byte `24` (`device_model.DP_MODEL_DUCKYPAD_PRO`), PID `0xd11d` (`hid_common.dpp_pid`). Both share VID `0x0483`; on Windows only the interface with `usage == 58` is used (`hid_common.get_duckypad_path`). Accessed as a USB mass-storage drive (`connection_type = usbmsc`). Internally the code calls it `dp24`. |
-| **duckyScript (DS)** | Macro language derived from the USB Rubber Ducky language, extended (variables, IF/WHILE, functions, OLED, LEDs). Version 3 here (changelog at the top of `dsvm_make_bytecode.py` in the compiler fork `msetsma/DuckStack`). See [duckyscript-compiler.md](duckyscript-compiler.md). |
+| **duckyScript (DS)** | Macro language derived from the USB Rubber Ducky language, extended (variables, IF/WHILE, functions, OLED, LEDs). Version 3 here (changelog at the top of `dsvm_make_bytecode.py` in the compiler fork `msetsma/DuckStack`). |
 | **DSVM** | duckyScript Virtual Machine: the stack VM in the firmware that executes compiled bytecode. Bytecode version `dsvm_make_bytecode.DS_VM_VERSION = 2`. |
 | **`.dsb`** | duckyScript binary: compiled bytecode file, one per key and per press/release (`key<N>.dsb`, `key<N>-release.dsb`; written by `profile_store._write_key_files`). `key<N>.dsb` is always written; the release `.txt`/`.dsb` only when the release script is non-empty. Compiled size must be below `dsvm_common.MAX_BIN_SIZE`. |
-| **DuckStack** | Upstream GitHub repo (`duckyPad/DuckStack`, folder `ds_compiler`) of the compiler. The `dsvm_*` modules are installed from our fork `msetsma/DuckStack`, which adds our compiler fixes, as the package `duckstack-compiler` at a pinned commit ([build-and-release.md §7](build-and-release.md)). |
+| **DuckStack** | Upstream GitHub repo (`duckyPad/DuckStack`, folder `ds_compiler`) of the compiler. The `dsvm_*` modules are installed from our fork `msetsma/DuckStack`, which adds our compiler fixes, as the package `duckstack-compiler` at a pinned commit. |
 | **Profile** | A named set of key assignments and colours; one folder `profile_<name>/` on the SD card. Up to 63, or 31 on a 2020 (`profile_limit.max_profile_count`, B103, B106). `profile_info.txt` lists them as `<1-based index> <name>` lines (`profile_codec.format_profile_info`, written by `profile_store.write_profile_tree`). |
 | **Key / slot / switch** | One input that can carry a macro. In memory a profile has 68 slots (`dp_constants.MAX_KEY_COUNT`): 20 switches (0-19), 6 encoder actions (20-25), 10 unused spare-GPIO slots (26-35), 32 expansion channels (36-67) (computed from the counts in `dp_constants`; `key_slots.SLOT_ORDER` holds the same ranges). On disk keys are 1-based (`key1.txt`...); a 2020 uses `key1`..`key15` via `key_layout.DP24_TO_DP20_LOOKUP_1IDX`. |
 | **RE** | Rotary encoder (Pro only). Each has CW, CCW and push actions (slots 20-25). "Half-step" (`UPPER_HS 1`/`LOWER_HS 1` lines in `config.txt`, read and written by `profile_codec`) is an encoder resolution setting. |

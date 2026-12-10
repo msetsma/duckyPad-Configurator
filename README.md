@@ -69,7 +69,7 @@ uv run python duckypad_config.py
 
 Without uv: `pip install -r src/requirements.txt` into a Python 3.13 environment, then `python duckypad_config.py` from `src/`.
 
-On Linux, HID access needs root (or a udev rule). The macOS build runs with `sudo` and needs extra permissions. Builds and release details: [`docs/build-and-release.md`](docs/build-and-release.md).
+On Linux, HID access needs root (or a udev rule). The macOS build runs with `sudo` and needs extra permissions.
 
 ## Tests
 
@@ -85,11 +85,8 @@ Run every test before you push: pull-request CI runs only a quick tier on Linux,
 | Doc | What it covers |
 |---|---|
 | [architecture.md](docs/architecture.md) | Module map, dependencies, runtime model, state |
-| [data-model.md](docs/data-model.md) | SD card layout, `config.txt` grammar, key slots, 2020 vs Pro mapping |
 | [device-protocol.md](docs/device-protocol.md) | USB HID packets and opcodes, mass-storage mode, SD dump |
-| [duckyscript-compiler.md](docs/duckyscript-compiler.md) | duckyScript language, compiler pipeline, instruction set, `.dsb` format |
 | [user-flows.md](docs/user-flows.md) | Launch, Connect, Save, backups, import/export |
-| [build-and-release.md](docs/build-and-release.md) | Running from source, dependencies, builds, versioning |
 | [roadmap.md](docs/roadmap.md) | Features in priority order |
 | [tech-debt.md](docs/tech-debt.md) | Open bugs, bugs owed a device test |
 | [archive/](docs/archive/) | Finished work: fixed bugs, the step 7, L and 8 plans |

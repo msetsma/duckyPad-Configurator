@@ -123,7 +123,7 @@ The app without a window, for the new UI's shell: JSON lines over stdio, one flo
 
 ### 1.4.4 `dpconfig.entrypoints.cli`: the `push` and `flash` commands (F13, F17)
 
-`push` is today's Connect and Save without a window, with a local profile folder as the model: `python -m dpconfig.entrypoints.cli push <folder>` from `src/`; rules and options: [hid-dev-loop.md](hid-dev-loop.md) §3.2. `flash` puts a firmware file on a pad: `python -m dpconfig.entrypoints.cli flash (--latest | --file <path>) ...`; checks, writes and recovery: [firmware-update.md](firmware-update.md). No frozen build ships either yet.
+`push` is today's Connect and Save without a window, with a local profile folder as the model: `python -m dpconfig.entrypoints.cli push <folder>` from `src/`. `flash` puts a firmware file on a pad: `python -m dpconfig.entrypoints.cli flash (--latest | --file <path>) ...`. No frozen build ships either yet.
 
 | Module | Responsibility | Imports |
 |---|---|---|
@@ -233,7 +233,7 @@ Every module here is Tk-free. The four UI flows (`profile_list_flow`, `script_ed
 
 ### 1.8 Compiler (package `duckstack-compiler`)
 
-The `dsvm_*` modules come from our fork `msetsma/DuckStack` (`ds_compiler/`, a fork of `duckyPad/DuckStack`) as the dependency `duckstack-compiler`, pinned to a full commit ([build-and-release.md §7](build-and-release.md)). They have no dependency on the app and can run standalone (`python -m dsvm_make_bytecode script.txt [out.dsb]`). Their constants (opcodes, `DS_VM_VERSION`, `MAX_BIN_SIZE`, the memory map) must match the device firmware.
+The `dsvm_*` modules come from our fork `msetsma/DuckStack` (`ds_compiler/`, a fork of `duckyPad/DuckStack`) as the dependency `duckstack-compiler`, pinned to a full commit. They have no dependency on the app and can run standalone (`python -m dsvm_make_bytecode script.txt [out.dsb]`). Their constants (opcodes, `DS_VM_VERSION`, `MAX_BIN_SIZE`, the memory map) must match the device firmware.
 
 > **Note.** The pinned commit is on fork branch `release/2.0` (tag `compiler-v2.0.6`): fork `master` with every compiler fix, minus upstream `e3054d2` (the `_DT_*` reserved variables). Those names are new reserved memory-map slots, so move to a commit that has them only as a deliberate change with a firmware-compat check and the compiler goldens.
 
@@ -252,7 +252,7 @@ With `should_print=True`, `_make_dsb` writes `pgmlst0_preprocessed.txt`, `pgmlst
 
 | File | Responsibility |
 |---|---|
-| `_build_windows.py`, `_build_mac_pyinstaller.py`, `_zip_source.py` | Release packaging (see [build-and-release.md](build-and-release.md)). All three get the version from `_zip_source.main_version`, which scrapes the `THIS_VERSION_NUMBER` line (B91). |
+| `_build_windows.py`, `_build_mac_pyinstaller.py`, `_zip_source.py` | Release packaging. All three get the version from `_zip_source.main_version`, which scrapes the `THIS_VERSION_NUMBER` line (B91). |
 | `requirements.txt` | The dependencies (unpinned except `duckstack-compiler`) for pip users of the source zip: `platformdirs`, `hidapi`, `psutil`, `pyinstaller`, `requests`, `darkdetect`, `certifi`, `mcp>=2.3,<3`, `pydantic>=2.12,<3`, `duckstack-compiler` (a commit URL), `pywin32; sys_platform == "win32"` (B23). The same list is `[project].dependencies` in `../pyproject.toml`, which uv locks in `../uv.lock`; the dev group is `import-linter`, `packaging`, `pytest` and `pytest-xdist`. `tests/test_requirements.py` keeps the two lists equal. |
 | `../resources/dumpsd_standalone.py` | Old standalone 2020 SD dumper (no MD5 cache). Not imported. It imports each name from its owning module (the `HID_*` names from `hid_transport`, `profile_info_dot_txt` from `dpconfig.domain.dp_constants`). |
 
