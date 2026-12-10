@@ -166,7 +166,7 @@ A shell that crashed or was killed leaves its core running until that core's Sav
 - The page shows "Another window of this app is running" while `operation` is `other_session`, with its controls off as during any operation.
 - The lock covers the whole app-data folder, not one device: a core behind the gate does not know which duckyPad it would open. A second window started while the first is open therefore also waits until the first closes.
 - When locking cannot work (a file system without locks, a folder that cannot be written), the core logs a warning and runs without the lock, as before it existed.
-- The Tk app and the `push` command take no lock (Tk gets no changes, D16): they can still run beside a core.
+- The Tk app takes no lock (Tk gets no changes, D16): it can still run beside a core. The `push` and `flash` commands take it for their device steps and refuse while a core holds it (B185).
 
 ## The shell's side of closing
 

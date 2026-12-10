@@ -33,7 +33,7 @@ Still open in 6.1: the in-app updater with its signing key and one core per devi
   - Every other edit and operation is refused, the links and the app-data folders included, as the plan said. The startup stdlib fetch and the update check still run, since they touch no device.
   - The gate is an operation name (`State.operation` = `other_session`) and it needs no `PROTOCOL` change: no record changed, and an older page would show it as a running operation with its controls off.
   - When locking cannot work (a file system without locks, a folder that cannot be written), the core runs without the lock and logs a warning, as before the lock existed: a broken lock must not keep the app from starting.
-  - The Tk app (D16) and the `push` command take no lock: either can still run beside a core. Adding the lock to `push` is a small later change if wanted.
+  - The Tk app (D16) takes no lock: it can still run beside a core. The `push` command takes the lock for its device steps, as `flash` does, and refuses while a core holds it (B185, 2026-12-10).
   - Owed: the lock is tested for real on Windows only (two processes, a killed holder); the POSIX branch ran over a fake `fcntl` here, and the same real tests run on the macOS and Linux CI runners. A crashed shell during a real device Save, followed by a relaunch, has not been tried on a duckyPad.
 
 ## 6.2 Beta

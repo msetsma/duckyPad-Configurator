@@ -59,6 +59,8 @@ The command line [[src/dpconfig/entrypoints/cli/__main__.py#run]] dispatches `pu
 
 [[src/dpconfig/entrypoints/cli/push.py#push]] calls the same Connect and Save flows with the headless ports of [[src/dpconfig/entrypoints/cli/headless.py#HeadlessDialogs]], which refuse every data-guarding question unless `--yes`, and the `device_wiring` adapters through [[src/dpconfig/entrypoints/cli/push.py#PushAdapters]]. The device then equals the folder, except what the target's load skipped (B4). A folder whose own load left out keys, profile folders or lines is refused before any device step, since Save would delete the device's copy without a question; `--allow-skipped` pushes it and keeps those files on the device. F8's Deploy can call the same function. Details in [[docs/hid-dev-loop.md]] section 3.2.
 
+Every device step runs inside [[src/dpconfig/service_layer/flash.py#one_core_lock]], the one-core lock `flash` also takes (B185): while a core of the new app holds it, `push` refuses before the scan and writes nothing.
+
 ### Firmware flash
 
 `flash` puts a firmware file on a duckyPad, from the command line or the new app's button (F17). Every check runs before the first write; a Pro gets a file copy to its SD card, a 2020 only the manual DFU steps.

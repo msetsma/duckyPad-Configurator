@@ -25,7 +25,8 @@ already mounted, logs each write it would make, and makes none. ``flash`` never 
 logger does.
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
@@ -46,6 +47,7 @@ __all__ = [
     'DOC',
     'FLASH_WAIT_S',
     'MODELS',
+    'OTHER_SESSION_TEXT',
     'PART_SUFFIX',
     'CardWriter',
     'DryRunWriter',
@@ -61,6 +63,7 @@ __all__ = [
     'PadStayed',
     'PadWait',
     'flash',
+    'one_core_lock',
 ]
 
 MODELS = {'pro': DP_MODEL_DUCKYPAD_PRO, '2020': DP_MODEL_OG_DUCKYPAD}
@@ -179,6 +182,25 @@ class HeldByCaller:
 
     def release(self) -> None:
         """Nothing: the caller keeps it."""
+
+
+OTHER_SESSION_TEXT = 'another Configurator session (the new app) is running and may use the duckyPad; close it'
+
+
+@contextmanager
+def one_core_lock(lock_of: Callable[[], HeldLock], refused: Callable[[str], Exception]) -> Iterator[None]:
+    """Hold the one-core lock for the ``with`` block and release it at its end, also after an error.
+
+    While another session holds the lock, raises ``refused(OTHER_SESSION_TEXT)`` before the block runs.
+    ``flash`` and the ``push`` command both run their device steps inside it.
+    """
+    lock = lock_of()
+    try:
+        if not lock.try_acquire():
+            raise refused(OTHER_SESSION_TEXT)
+        yield
+    finally:
+        lock.release()
 
 
 def _no_progress(text: str) -> None:
@@ -614,10 +636,5 @@ def flash(request: FlashRequest, adapters: FlashAdapters, ui: FlashUi | None = N
     run = _Run(request=request, adapters=adapters, ui=ui or _answer_from_flag(request), writer=writer)
     if request.to_card is not None:
         return _flash(run, _Target(DP_MODEL_DUCKYPAD_PRO, None, request.to_card))
-    lock = adapters.lock()
-    try:
-        if not lock.try_acquire():
-            raise FlashError('another Configurator session (the new app) is running and may use the duckyPad; close it')
+    with one_core_lock(adapters.lock, FlashError):
         return _flash(run, _find_target(run))
-    finally:
-        lock.release()
