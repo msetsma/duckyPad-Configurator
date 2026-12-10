@@ -672,6 +672,7 @@ dependencies = [
 name = "duckypad-configurator"
 version = "5.0.0-alpha.0"
 dependencies = [
+ "chrono",
  "serde_json",
  "tauri",
  "tauri-build",

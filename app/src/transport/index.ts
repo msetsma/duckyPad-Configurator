@@ -17,4 +17,4 @@ export function pickTransport(): Transport {
   return fake;
 }
 
-export type { Transport } from './types';
+export type { LogLevel, Transport } from './types';

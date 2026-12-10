@@ -15,6 +15,9 @@ export interface CoreStatus {
   logPath: string | null;
 }
 
+/** The levels the page logs (F16): errors and warnings only. */
+export type LogLevel = 'error' | 'warning';
+
 export type WindowTheme = 'light' | 'dark' | null;
 
 /**
@@ -35,4 +38,6 @@ export interface Transport {
   setWindowTitle(title: string): Promise<void>;
   /** The webview zoom, 1 for 100 % (UI scale, A4). */
   setZoom(factor: number): Promise<void>;
+  /** One line into the shell's log (`<app data>/logs/shell.log`, logger `page`). Never script or typed text. */
+  log(level: LogLevel, message: string): Promise<void>;
 }

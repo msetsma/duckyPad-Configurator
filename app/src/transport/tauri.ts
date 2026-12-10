@@ -5,7 +5,7 @@ import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { ClientMessage } from '../generated/core-protocol';
-import type { CoreStatus, ShellEvent, Transport, WindowTheme } from './types';
+import type { CoreStatus, LogLevel, ShellEvent, Transport, WindowTheme } from './types';
 
 export const tauriTransport: Transport = {
   name: 'tauri',
@@ -24,4 +24,5 @@ export const tauriTransport: Transport = {
   setWindowTheme: (theme: WindowTheme) => getCurrentWindow().setTheme(theme),
   setWindowTitle: (title: string) => getCurrentWindow().setTitle(title),
   setZoom: (factor: number) => getCurrentWebview().setZoom(factor),
+  log: (level: LogLevel, message: string) => invoke('page_log', { level, message }),
 };

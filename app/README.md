@@ -64,6 +64,7 @@ To try the packages without a release, run the [app workflow](https://github.com
 | `src/shortcuts.ts` | Keyboard shortcuts for the main actions (A18): Ctrl+O, Ctrl+K, Ctrl+1 to 9, Page Up and Down, `[` and `]` |
 | `src/zoom.ts`, `backupKeep.ts`, `SettingsDialog.tsx` | The Settings dialog: zoom (A4, Ctrl+=, Ctrl+-, Ctrl+0; `DUCKYPAD_UI_SCALE` is the default), the backups Save keeps (B23), the shortcut list |
 | `src-tauri/src/lib.rs` | Starts the core in its own process group, passes messages, logs stderr; never kills the core (stdin end of file on exit) |
+| `src-tauri/src/shell_log.rs`, `src/pageLog.ts` | The shell's log `<app data>/logs/shell.log` (F16): the shell's own lines and the page's errors and warnings (`page_log`), never script or typed text |
 | `src-tauri/src/window_state.rs` | Window size memory (A5): restores the last size, position and maximised state in logical px, clamped to its monitor or centred, and writes `window-state.json` in the app config folder at exit |
 | `e2e/` | Playwright tests |
 

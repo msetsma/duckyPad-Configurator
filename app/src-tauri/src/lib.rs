@@ -25,6 +25,9 @@
 //!   With no core running, the window closes at once. macOS: the app menu's Quit (Cmd+Q) is
 //!   our own item, since the stock one terminates without asking; Quit from the Dock still does.
 //! - The core gets `--app-version <version of this app>` for its app update check.
+//! - The shell keeps its own log, `<app data>/logs/shell.log` (`shell_log`), next to the
+//!   core's: its start, the core's start error and exit, the forced close; and the errors and
+//!   warnings the page sends with `page_log`.
 //! - The main window comes back with its last size, position and maximised state
 //!   (`window_state`); it starts hidden and is shown once placed.
 
@@ -49,8 +52,10 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 mod close_clock;
 mod core_log;
 mod core_path;
+mod shell_log;
 mod window_state;
 use close_clock::CloseClock;
+use shell_log::Level;
 
 const QUIT_ID: &str = "quit";
 
@@ -207,6 +212,13 @@ fn start_core(app: &AppHandle) -> Result<(), String> {
     let exit_app = app.clone();
     thread::spawn(move || {
         let code = child.wait().ok().and_then(|s| s.code());
+        let level = if code == Some(0) {
+            Level::Info
+        } else {
+            Level::Error
+        };
+        let shown = code.map_or("none".to_owned(), |c| c.to_string());
+        shell_log::write(level, "shell", &format!("core exited, code {shown}"));
         // Every stdout line goes out before `core-exit`, so a page never sees a reply after the exit.
         let _ = reader.join();
         {
@@ -259,9 +271,10 @@ fn request_close(app: &AppHandle) -> bool {
 /// the window and starts that close's wait again, unless a question came meanwhile.
 fn ask_force_close(app: &AppHandle) {
     let asked = CLOSE_PENDING.load(Ordering::SeqCst);
-    let _ = writeln!(
-        std::io::stderr(),
-        "close: no answer from the page, asking the user"
+    shell_log::write(
+        Level::Warning,
+        "shell",
+        "close: no answer from the page, asking the user",
     );
     let name = app.package_info().name.clone();
     let exit_app = app.clone();
@@ -374,6 +387,15 @@ fn core_send(msg: Value) -> Result<(), String> {
     stdin.flush().map_err(|e| e.to_string())
 }
 
+/// One error or warning of the page into the shell's log; another level is refused.
+/// Runs off the main thread (`async`): a page that logs in a loop must not stall the window.
+#[tauri::command(async)]
+fn page_log(level: String, message: String) -> Result<(), String> {
+    let level = Level::from_page(&level).ok_or("level must be error or warning")?;
+    shell_log::write(level, "page", &shell_log::page_message(&message));
+    Ok(())
+}
+
 #[tauri::command]
 fn core_status() -> Value {
     let state = core();
@@ -427,9 +449,17 @@ pub fn run() {
             if let Some(window) = app.get_webview_window("main") {
                 window_state::restore(&window.as_ref().window());
             }
+            if let Ok(data) = app.path().data_dir() {
+                let overridden =
+                    shell_log::override_var().and_then(|name| std::env::var(name).ok());
+                let root = shell_log::data_root(&data, overridden.as_deref());
+                shell_log::init(&shell_log::log_dir(&root, cfg!(windows)));
+            }
+            let version = app.package_info().version.to_string();
+            shell_log::write(Level::Info, "shell", &format!("started, version {version}"));
             core().log_path = app.path().app_log_dir().ok().map(|d| d.join("core.log"));
             if let Err(e) = start_core(app.handle()) {
-                eprintln!("{e}");
+                shell_log::write(Level::Error, "shell", &e);
                 core().start_error = Some(e);
             }
             Ok(())
@@ -444,7 +474,12 @@ pub fn run() {
             WindowEvent::Resized(_) if window.label() == "main" => window_state::resized(window),
             _ => {}
         })
-        .invoke_handler(tauri::generate_handler![core_send, core_status, pick_path])
+        .invoke_handler(tauri::generate_handler![
+            core_send,
+            core_status,
+            page_log,
+            pick_path
+        ])
         .build(tauri::generate_context!())
         .expect("error while building the app")
         .run(|app, event| match event {
