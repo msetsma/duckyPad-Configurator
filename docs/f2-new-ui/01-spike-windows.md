@@ -146,7 +146,7 @@ Phase 1 is done (owner decision D13, 2026-12-04). S2 to S8 and S10 pass; S8 pass
 
 ### Todo tests (owed from phase 1)
 
-Run each from the latest `spike-windows` installer and record the result in the table above. A failure reopens the matching check: S1 against the shell or the frozen core, S9 against the core's device path.
+The spike installer is gone: run T1, T2 and T4 to T6 on the Windows test build ([device-test-session.md](../device-test-session.md) Block W) and T3 with `tools/hw/info_probe.py` (Block E), and record the result in the table above. A failure reopens the matching check: S1 against the shell or the frozen core, S9 against the core's device path.
 
 | # | Check | What to do | Who | Pass |
 |---|---|---|---|---|

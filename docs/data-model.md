@@ -163,7 +163,7 @@ The UI's slot list (`ui_key_grid.KeyGrid.slots`, built by `ui_key_grid.join_key_
 
 ### 3.2 App-local storage
 
-See [architecture.md §4.3](architecture.md). Backup folder names: `duckyPad_backup_YYYY-MM-DDTHH-MM-SS` (2020 or unknown) and `duckyPad_Pro_backup_YYYY-MM-DDTHH-MM-SS` (Pro) (`profile_store.make_backup_dir_name`, called through `save_flow.make_backup_dir_name`). Export zip name: `duckyPad_Profile_<name>.zip` (`profile_transfer.zip_profiles`), containing `profile_<name>/` at top level (`shared.zip_directory`). Export first re-saves **all** profiles into `temp_dir/` (`save_flow.save_profile_to_temp_dir`, called by `tk_gui.save_and_zip`).
+See [architecture.md §4.3](architecture.md). Backup folder names: `duckyPad_backup_YYYY-MM-DDTHH-MM-SS` (2020 or unknown) and `duckyPad_Pro_backup_YYYY-MM-DDTHH-MM-SS` (Pro) (`profile_store.make_backup_dir_name`, called through `save_flow.make_backup_dir_name`). Export zip name: `duckyPad_Profile_<name>.zip` (`profile_transfer.zip_profiles`), containing `profile_<name>/` at top level (`shared.zip_directory`). Export first re-saves **all** profiles into `temp_dir/` (`save_flow.save_profile_to_temp_dir`, called by `export_flow.save_and_zip`).
 
 ## 4. `config.txt` grammar
 
@@ -173,7 +173,7 @@ The first exception (bad int, index out of range, missing name) ends the read: t
 
 The parser returns frozen records (`ProfileSettings`, `KeyConfig` per slot, `ParsedConfig`); the lines not loaded (unknown words and the bad line plus everything after it) are `ParsedConfig.unparsed_lines`, kept in `dp_profile.unparsed_config_lines` for the load report (B4). A line that writes a profile flag's default value (`DIM_UNUSED_KEYS 1`, `IS_LANDSCAPE 0`, `UPPER_HS 0`, `LOWER_HS 0`, or any other line whose first word is one of those four directives) is not used, but it is not reported as lost either (`profile_codec._DEFAULT_VALUE_DIRECTIVES`), because Save gives the same result by writing nothing.
 
-Writer: `profile_store.write_profile_tree` with the line formatters of `profile_codec` (`format_key_lines`, `format_profile_lines`, `format_color_line`). Order written: per-key `z`/`x`/`ab`/`dr` lines, then profile lines, then `SWCOLOR_N` lines (interleaved with key-file writes).
+Writer: `profile_store.write_profile_tree` with the line formatters of `profile_codec` (`format_key_lines`, `format_profile_lines`, `format_color_line`). Order written (`profile_codec.format_config`): per-key `z`/`x`/`ab`/`dr` lines, then profile lines, then `SWCOLOR_N` lines. `profile_store._write_profile` writes the whole `config.txt` before the profile's key files.
 
 | Line | Read effect | Written when |
 |---|---|---|
@@ -228,7 +228,7 @@ In memory everything uses the Pro layout. A 2020's 3 columns map onto Pro column
 | Pro file N | 1 | 2 | 3 | 5 | 6 | 7 | 9 | 10 | 11 | 13 | 14 | 15 | 17 | 18 | 19 |
 
 - **Load** (`key_layout.dp20_keylist_to_dp24`): `DP20_TO_DP24_LOOKUP_0IDX = {0:0, 1:1, 2:2, 3:4, 4:5, 5:6, 6:8, ..., 14:18}`, keyed on the 2020 key-list slot. It runs when `is_dir_for_dp24 is False`, i.e. a 2020 HID dump or a local folder the user said came from a 2020 (`profile_store.load_tree`). It sets each moved key's `index` to its new Pro slot + 1 (B26).
-- **Save** (`key_layout.get_appropriate_key_index`): if `device_type == dp24`, identity; otherwise `key_layout.DP24_TO_DP20_LOOKUP_1IDX = {1:1, 2:2, 3:3, 5:4, ..., 19:15}`. Pro column 4 (N = 4, 8, 12, 16, 20), encoders (21-26) and expansion (37-68) get None and are **silently skipped** (`profile_store._config_key_lines`, `profile_store._write_key_files_and_colors`). The grid neither shows these slots on a 2020 nor lets a drag drop a key on them (B13), so the UI matches what Save writes; keys that are already there (a Pro tree opened as a 2020 folder) are still dropped, but Save first asks Yes/No listing them (B69; `dropped_keys`, `save_flow.confirm_dropped_keys`); No cancels Save before anything is written.
+- **Save** (`key_layout.get_appropriate_key_index`): if `device_type == dp24`, identity; otherwise `key_layout.DP24_TO_DP20_LOOKUP_1IDX = {1:1, 2:2, 3:3, 5:4, ..., 19:15}`. Pro column 4 (N = 4, 8, 12, 16, 20), encoders (21-26) and expansion (37-68) get None and are **silently skipped** (`profile_store._key_configs`, `profile_store._write_profile`). The grid neither shows these slots on a 2020 nor lets a drag drop a key on them (B13), so the UI matches what Save writes; keys that are already there (a Pro tree opened as a 2020 folder) are still dropped, but Save first asks Yes/No listing them (B69; `dropped_keys`, `save_flow.confirm_dropped_keys`); No cancels Save before anything is written.
 - Any `device_type` other than `dp24`, including `unknown` (255), saves in **2020 layout**. In practice `connect_flow.select_root_folder` forces the user to pick dp24 or dp20 when the type is still unknown (`connect_flow._ask_target_model`).
 - Export always uses Pro layout: `export_flow.save_and_zip` builds a temporary `DuckyPadDevice` with `device_type = dp24`. Import (`profile_transfer.import_profile_zip`, which calls `profile_reader.import_profile_single`) assumes Pro layout; a profile exported from 2020 data is already in Pro layout, but a hand-made zip of a raw 2020 SD folder would be misread (UNCERTAIN whether anyone does this).
 
@@ -249,7 +249,7 @@ Duplicate profile names: names differing only by case, or by trailing dots or sp
 
 Save never edits the device directly. It writes a complete new tree into a fresh backup folder, then makes the device tree match it. The steps in `save_flow.save_click` and `save_flow._sync_to_target`:
 
-1. `save_flow.has_linked_profiles` stops Save when a profile folder is a symlink or junction (B108) or a file Save could write or delete is a symlink (B110), `save_flow.has_too_many_profiles` when the model does not load that many (B103), `save_flow.has_long_names` when a profile name is too long to load (B105), `save_flow.has_non_ascii_names` when one has a character outside printable ASCII (B180); then `save_flow.confirm_dropped_keys` (B69: Yes/No before keys a 2020 has no slot for are left out).
+1. `save_flow.has_linked_profiles` stops Save when a profile folder is a symlink or junction (B108) or a file Save could write or delete is a symlink (B110), `save_flow.has_too_many_profiles` when the model does not load that many (B103), `save_flow.has_long_names` when a profile name is too long to load (B105), `save_flow.has_non_ascii_names` when one has a character outside printable ASCII (B180), `save_flow.has_untrimmed_names` when one ends in a dot or a space (B120); then `save_flow.confirm_dropped_keys` (B69: Yes/No before keys a 2020 has no slot for are left out).
 2. `save_flow.save_everything` writes the backup tree; `save_flow.show_skipped_notice_once` then shows the once-per-load notice of what the load skipped (B4).
 3. `save_flow._ready_target` checks that the target folder is still there (B18).
 4. `file_sync.plan_sync` plans the ops (`sync_scan.get_file_sync_ops`) and returns a frozen `sync_plan.SyncPlan`; nothing is written.

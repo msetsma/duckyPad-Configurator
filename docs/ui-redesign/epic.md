@@ -14,7 +14,7 @@ Rules for every package:
 | ID | Package | Fixes | Needs | Done when |
 |---|---|---|---|---|
 | R0 | Feedback loop: `pnpm shots` scenes, mockup renders, tour contact sheet, video | (tooling) | | Done 2026-12-08 ([README.md §1](README.md)) |
-| R1 | Pick the direction from the three mockups, or a mix; record it here as a decision | | R0 | Owner choice recorded; the chosen mockup covers every feature-checklist row |
+| R1 | Pick the direction from the four mockups (A, B, C, D), or a mix; record it here as a decision | | R0 | Owner choice recorded; the chosen mockup covers every feature-checklist row |
 | R2 | Visual identity and tokens: colour palettes for light and dark, type scale, spacing, radii, elevation, one icon set (inline SVG or one pinned package), button tiers (primary, secondary, quiet, danger) | UA-4, UA-12 | R1 | `styles.css` tokens replaced; one shared button component in use; contrast rules (4.5:1 text, 3:1 controls) checked in both themes |
 | R3 | App shell: fixed regions (profile list, pad stage, inspector, bottom bar), the pad never scrolls away, panes collapse below about 1100 px, no reflow when a key is selected or a menu opens | UA-1, UA-2, UA-3, UA-7 | R2 | `11-narrow` shows every control at 900x640; tour frames show the pad in the same place in every frame |
 | R4 | Pad render: hardware-true Pro and 2020 (body, OLED with the profile name, caps in the profile's colours, knobs with their three actions, expansion module strip), empty keys recede, rotate for landscape | UA-6 | R3, [device-drawing.md](../f2-new-ui/device-drawing.md) | Pro and 2020 scenes match the device drawing list; drag, carry and undo e2e tests pass unchanged |

@@ -2,7 +2,7 @@
 
 **Goal:** the new app runs as a normal user on Linux and macOS, and the platform risks the Windows-only spike left open are settled.
 
-Today Linux users are told to run with `sudo`, and the macOS build starts as `sudo ./app`. A packaged app with a web view must not run as root. This phase is the UI-related part of feature F6; code signing is out (owner decision D5).
+The Tk app still tells Linux users to run with `sudo`, and its macOS build starts as `sudo ./app`; the new app's Connect shows `connect_prompts.open_failed_hint` instead (the udev rule on Linux, the Input Monitoring grant on macOS, 5.4). A packaged app with a web view must not run as root. This phase is the UI-related part of feature F6; code signing is out (owner decision D5).
 
 The hardware tests (5.1, 5.2) need no new UI and can start at any time.
 
@@ -308,12 +308,12 @@ normal user, non-exclusive open  2020 (iface 0, usage 1/58)          20/20  PASS
 
 ## 5.3 Unmount fix (data safety)
 
-Done in code as B174 ([device-protocol.md](../device-protocol.md) §6), not tested on a device: the drive is flushed first, and Save warns and does not reboot when neither the flush nor the unmount is confirmed. A failed unmount of a flushed drive does not stop the reboot, so a normal Linux user is not warned at every Save. The text below is the plan from before the fix.
+Done in code as B174 ([device-protocol.md](../device-protocol.md) §6), not tested on a device: the drive is flushed first, and Save warns and does not reboot when neither the flush nor the unmount is confirmed. A failed unmount of a flushed drive does not stop the reboot, so a normal Linux user is not warned at every Save. `umount -l` was kept for a flushed drive; without a flush `hid_op.eject_drive` runs a plain `umount` (`hid_op._UNFLUSHED_EJECT_COMMANDS`). The text below is the plan from before the fix.
 
 `hid_op.eject_drive` only logged a non-zero exit of the unmount command or a missing unmount tool, and `save_flow._reboot_device` then rebooted the Pro. Without root, `umount -l` is likely to fail, so this would become a common case.
 
 - A failed or missing unmount on macOS and Linux must stop the reboot and tell the user, as `EjectTimeoutError` does today.
-- Replace `umount -l` on Linux with an unmount a normal user may do.
+- Replace `umount -l` on Linux with an unmount a normal user may do. (Not done: the flush took its place.)
 - This is a behaviour change: add it to `docs/tech-debt.md` as a numbered bug with tests, as the project rules require.
 - It must be merged before any non-root build can save to a Pro.
 

@@ -1,6 +1,6 @@
 # Decisions
 
-Owner decisions and project rules that shape the code. Numbered decisions (D1 to D20) are recorded in [[docs/f2-new-ui/README.md]]; the feature order is in [[docs/roadmap.md]].
+Owner decisions and project rules that shape the code. Numbered decisions (D1 onwards) are recorded in [[docs/f2-new-ui/README.md]]; the feature order is in [[docs/roadmap.md]].
 
 ## Keep every feature and platform
 
@@ -10,9 +10,9 @@ That covers the 2020 (HID) and Pro (mass storage) paths, local-folder mode, back
 
 ## Tk UI is frozen
 
-The Tk UI gets no changes at all: no features, fixes or patches (D16, 2026-12-05). It stays available until the new app reaches feature parity, then it is removed.
+The Tk UI gets no changes at all: no features, fixes or patches (D16, 2026-12-05). It stays available until the new app reaches feature parity, then it is removed. [[tests/test_tk_frozen.py#test_tk_ui_is_frozen]] fails on any change to its files.
 
-The Tk UI has no tests (D19, 2026-12-09). New work goes to the core process and [[new-ui]]. The Tk-free flows in the service layer are shared and keep their tests.
+The Tk UI has no tests (D19, 2026-12-09); [[tests/test_layer_contract.py#test_no_test_imports_tk]] keeps it so. New work goes to the core process and [[new-ui]]. The Tk-free flows in the service layer are shared and keep their tests.
 
 ## Lean CI
 
@@ -34,7 +34,7 @@ The new window is not Python. It is a Tauri v2 shell with a React + TypeScript p
 
 The new UI has a new layout rather than a port of the Tk window; parity means features and safety behaviour (D1). It ships unsigned (D5). It is numbered `5.0.0-alpha.N`, while the Tk app with the fork's fixes releases as `4.1.x` (D11).
 
-The page's controls come from ui-sdk, a headless React library, styled by the app's own CSS without ui-sdk's `web.css`; Tailwind and shadcn/ui are not used (D18). The key grid and its drag to swap stay custom, and the script editor is CodeMirror 6. ui-sdk is a beta, so it is pinned exactly.
+The page's controls come from ui-sdk, a headless React library, styled by the app's own CSS without ui-sdk's `web.css`; Tailwind and shadcn/ui are not used (D18). The key grid and its drag to swap stay custom, and the script editor is CodeMirror 6. ui-sdk is a beta, so it is pinned exactly ([[tests/release/test_app_version.py]] checks it).
 
 ## Characterization goldens
 
@@ -58,4 +58,4 @@ Python's import contracts run inside pytest, so both tiers of `tests.yml` check 
 
 Tests and agents must not write to a real pad unless that is the task.
 
-`@pytest.mark.hardware` tests are read-only (enumeration and the info query) and run only with `DUCKYPAD_HW_TESTS=1`. [[tools/hw/dp_ctl.py]] sends no file, dump or SD command. Never press Connect or Save with a real device plugged in unless the task needs it. A real profile corpus (`DUCKYPAD_REAL_CORPUS`) is private user data: read it in place, never copy or commit it.
+`@pytest.mark.hardware` tests run only with `DUCKYPAD_HW_TESTS=1`; [[tests/test_hw_tests_readonly.py]] keeps them read-only, and [[tests/test_dp_ctl_safe.py]] guards [[tools/hw/dp_ctl.py]]. Never press Connect or Save with a real device plugged in unless the task needs it. A real profile corpus (`DUCKYPAD_REAL_CORPUS`) is private user data: read it in place, never copy or commit it.

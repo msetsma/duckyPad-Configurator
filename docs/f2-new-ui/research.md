@@ -44,7 +44,7 @@ A record of the research behind [README.md](README.md). Agents read the code and
 - Linux needs root for the USB device and for `umount -l`. A udev rule removes the first need; upstream documents one.
 - macOS: both pads expose keyboard, mouse and the command channel in one HID interface with the keyboard first. `hidapi` opens it exclusively by default, and seizing a keyboard needs root. A non-exclusive open needs Input Monitoring instead.
 - Unconfirmed upstream report: duckyPad-Pro issue #35 (2026-08-02, no replies) says command writes fail on macOS 26.0 with firmware 3.3.5, also as root. Its proposed fix is a firmware change (PR #36, open).
-- Confirmed in the code: `hid_op.eject_drive` logs a failed unmount and returns; `save_flow._reboot_device` then sends the reset.
+- `hid_op.eject_drive` raises `EjectTimeoutError` or `EjectUnconfirmedError` when the eject is not confirmed, and Save then sends no reboot (B19, B174; [05](05-non-root-and-platforms.md) §5.3).
 
 ## 5. Not covered by the research
 

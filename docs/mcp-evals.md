@@ -274,7 +274,7 @@ P1 to P5 come from harness A's ranked list (its items 1, 3 and 4) and harness B'
 
 The server instructions now explain which edits a profile's unread `config.txt` lines block, including script-only edits. The `edit_intact_profile` task checks whether an agent can identify the blocking line in one profile and complete the requested edit in another. The model runs in §3 predate this task and wording.
 
-To keep `tree_tools` under the size gate, the root and write guards moved to the module `paths` (`writable`, `inside_root`, `escaping_links`, `under_root`, `write`, `shown`, `shorten`).
+To keep `tree_tools` under the size gate, the root and write guards moved to the module `paths` (`existing_tree`, `writable`, `writable_tree`, `inside_root`, `escaping_links`, `refuse_escaping_links`, `under_root`, `device_drive_name`, `relative`, `shown`, `shorten`).
 
 ### 5.2 Still open
 

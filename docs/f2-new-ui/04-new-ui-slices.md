@@ -8,7 +8,7 @@ Depends on phase 0 (the layout) and phase 3 (the core process).
 
 - The web UI lives in its own top-level folder with its own `package.json`; the Tauri shell lives beside it. Neither is inside `src/dpconfig`.
 - The UI reaches the shell only through one transport module ([README.md](README.md) rule 5). A second implementation of that module is a fake backend for tests and for work in a plain browser.
-- The Rust part only opens the window, shows native file and folder dialogs, starts and stops the core, and passes messages.
+- The Rust part only opens the window, shows native file and folder dialogs, starts and stops the core, and passes messages; it also remembers the window state (`window_state.rs`), caps the size of `core.log`, where it appends the core's stderr (`core_log.rs`), and times the close guard (`close_clock.rs`).
 
 ## Slices
 

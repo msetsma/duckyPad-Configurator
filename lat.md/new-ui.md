@@ -159,7 +159,7 @@ Each command is a query, an edit or an operation, and the kind decides when it m
 
 - A query, such as `get_state`, is answered at once, also during an operation, from the last state sent.
 - An edit runs on the flow thread in order and is refused while an operation runs.
-- An operation (Open folder, Connect, Save, Import, Export, the close request) runs one at a time. It starts with a flush request for text the page still holds. The core refuses rather than queues a command that arrives while an operation runs.
+- An operation (Open folder, Connect, Save, Import, Export, the close request, `flash_firmware`) runs one at a time. It starts with a flush request for text the page still holds. The core refuses rather than queues a command that arrives while an operation runs.
 
 ### Questions and a missing UI
 

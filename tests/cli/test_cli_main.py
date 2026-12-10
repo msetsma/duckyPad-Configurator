@@ -6,6 +6,8 @@ device call with one that fails, so it can never reach a plugged-in duckyPad.
 
 import os
 import shutil
+import socket
+import urllib.request
 from dataclasses import replace
 from pathlib import Path
 
@@ -60,6 +62,25 @@ def test_push_to_a_folder_makes_it_equal_to_the_source(tmp_path: Path) -> None:
 
     assert (target / 'profile_Media' / 'key2.txt').read_text(encoding='utf-8') == 'STRING from push\n'
     assert (target / 'profile_Media' / 'key2.dsb').is_file()
+
+
+def test_push_to_a_folder_makes_no_network_call(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """docs/hid-dev-loop.md §3.2 "Offline": the cached stdlib, no firmware check, no network call."""
+    attempts: list[str] = []
+
+    def no_network(*args: object, **kwargs: object) -> None:
+        attempts.append(f'{args} {kwargs}')
+        raise AssertionError(f'a push to a folder made a network call: {args} {kwargs}')
+
+    monkeypatch.setattr(socket.socket, 'connect', no_network)
+    monkeypatch.setattr(socket, 'create_connection', no_network)
+    monkeypatch.setattr(urllib.request, 'urlopen', no_network)
+    source = shutil.copytree(TREES / 'pro_typical', tmp_path / 'source')
+    target = shutil.copytree(TREES / 'pro_typical', tmp_path / 'target')
+
+    argv = ['push', str(source), '--to-folder', str(target), '--model', 'pro']
+    assert cli.run(argv, _folder_only_adapters(tmp_path)) == cli.EXIT_DONE
+    assert attempts == []
 
 
 def test_a_refused_question_exits_1_and_names_it(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

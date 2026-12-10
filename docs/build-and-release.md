@@ -12,7 +12,7 @@ Paths are relative to the repo root. Current-code references name the module and
 | `push.sh` | Deletes generated files (`*.dsb`, `*.b#*`, `*.s#*`, `*.l#*`, `*.csv#*`, `.DS_Store`, `*.eggs*`, `__pycache__`, ESP-IDF `.component_hash`), then `git add --all`, commits with the given message, pushes the current branch to `origin`, and stops there. It does not run `git reset --hard HEAD; git clean -f -d`; that is `reset.sh`. |
 | `reset.sh` | `git reset --hard HEAD; git clean -f -d`. **Destroys uncommitted work and untracked files.** |
 | `src/` | All app code; also the working directory for every script. Untracked debug outputs `src/pgmlst0_preprocessed.txt`, `src/pgmlst1_unoptimized.py`, `src/pgmlst2_optimized.py` (from the compiler CLI) are gitignored (`src/pgmlst*`). |
-| `pyproject.toml`, `uv.lock`, `.python-version` | uv project (not a package, `tool.uv.package = false`): `[project].dependencies` (10 packages, unpinned except `duckstack-compiler`, which names a commit; `pywin32` with a `sys_platform == 'win32'` marker), dev group `pytest`, `pytest-xdist` and `packaging`, `requires-python = ">=3.13"`, pytest config. `uv.lock` pins the resolved versions; `.python-version` is `3.13`. |
+| `pyproject.toml`, `uv.lock`, `.python-version` | uv project (not a package, `tool.uv.package = false`): `[project].dependencies` (11 packages, unpinned except `duckstack-compiler`, which names a commit; `pywin32` with a `sys_platform == 'win32'` marker), dev group `import-linter`, `pytest`, `pytest-xdist` and `packaging`, `requires-python = ">=3.13"`, pytest config. `uv.lock` pins the resolved versions; `.python-version` is `3.13`. |
 | `src/requirements.txt` | The same 10 packages for pip users of the source zip (the zip holds `src/` only), ends with a newline. `tests/test_requirements.py` keeps it equal to `pyproject.toml`. |
 | `src/_build_windows.py`, `src/_build_mac_pyinstaller.py`, `src/_zip_source.py` | Packaging. |
 | `src/_icon.ico`, `src/_icon.icns` | Icons. |
@@ -47,7 +47,7 @@ uv run python duckypad_config.py
 - Startup makes two network calls, each on a daemon thread (B20), so the window opens without waiting, offline too: the stdlib fetch (`startup_checks.load_stdlib`; 5 s timeout; skipped if a downloaded copy younger than 12 h exists) and the app update check (`tk_gui.show_app_update`, called while `ui_app.build_app` builds the footer; 2 s timeout). Save and Export wait for a running fetch. The firmware check on connect (`tk_gui.dpp_is_fw_compatible`, through `fw_gate.print_fw_update_label`) uses a 2 s timeout for both models and runs on the worker.
 - To compile a script without the GUI: `uv run python -m dsvm_make_bytecode myscript.txt out.dsb` (writes `pgmlst*.txt/.py` debug files into the cwd).
 
-## 3. Dependencies (`pyproject.toml`, unpinned there except `duckstack-compiler`, versions locked in `uv.lock`; `src/requirements.txt` mirrors them for pip; the dev group adds `pytest`, `pytest-xdist` and `packaging`)
+## 3. Dependencies (`pyproject.toml`, unpinned there except `duckstack-compiler`, versions locked in `uv.lock`; `src/requirements.txt` mirrors them for pip; the dev group adds `import-linter`, `pytest`, `pytest-xdist` and `packaging`)
 
 | Package | Used for | Where |
 |---|---|---|
@@ -191,7 +191,8 @@ History moved to [archive](archive/build-and-release-history.md#9-git-history).
 
 | URL | Where |
 |---|---|
-| `github.com/duckyPad/duckyPad-Configurator/releases/latest` | `README.md`, `web_links.app_update_click` |
+| `github.com/duckyPad/duckyPad-Configurator/releases/latest` | `README.md` |
+| `github.com/msetsma/duckyPad-Configurator/releases` | `web_links.app_update_click` (B176) |
 | `dekunukem.github.io/duckyPad-Pro/doc/getting_started.html`, `duckyscript_info.html`, `linux_macos_notes.html`, `troubleshooting.html`, `store_links.html`, `README.html` | the `web_links` link wrappers |
 | `dekunukem.github.io/duckyPad-Pro/doc/fw_update.html`, `dekunukem.github.io/duckyPad/firmware_updates_and_version_history.html` | `fw_window.FW_UPDATE_URLS` |
 | `github.com/duckyPad/duckyPad-profile-autoswitcher` | `web_links.open_profile_autoswitcher_url` |
@@ -210,7 +211,7 @@ The new UI adds two toolchains beside uv. The Tk app and its builds do not use t
 | Rust | stable (rustup) | The Tauri shell `app/src-tauri/` (`Cargo.lock` checked in) |
 | WebKitGTK 4.1 and friends | system packages (Linux only) | Building the shell on Linux; the package list is in `app/README.md` |
 
-- Versions are exact: `app/package.json` (with `save-exact` in `app/.npmrc`) and `=` pins in `app/src-tauri/Cargo.toml`, both locked.
+- Versions are exact and locked; `tests/release/test_app_version.py` checks it.
 - The app version is `version` in `app/package.json` (`5.0.0-alpha.0` until the first new-app release, §5); `tauri.conf.json` reads it and `Cargo.toml` repeats it.
 - The `v5.*` tag that equals `app/package.json`'s version builds the release packages (§8.2); any other tag is refused: `.github/workflows/app-package.yml` freezes the core and bundles it with `app/src-tauri/release.conf.json`. A manual run of `app.yml` is its dry run.
 - `pnpm tauri dev` starts the core from source with `uv run python duckypad_core.py` in `src/`, so it needs `uv sync` first. The Windows test installer bundles the PyInstaller one-folder build under `core/`.

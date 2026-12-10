@@ -2,7 +2,7 @@
 
 Owner request 2026-12-05: control the duckyPad over HID from the app and from the command line, so that a profile change reaches the pad, and can be tried on it, with less waiting and clicking. This page holds the findings of the spike (branch `feat/hid-profile-switch-spike`) and the plan. The roadmap rows are F13 and F14 in [roadmap.md](roadmap.md).
 
-- **F13** (app only, today's firmware): the `dp_ctl` tool (done), Save's profile switch (in the service layer; the core process's Save passes the selected profile, so it reaches users through the new app's Save), and a headless `push` command (done; owes a run on a real pad).
+- **F13** (app only, today's firmware): the `dp_ctl` tool (done), Save's profile switch (in the service layer; the core process's Save passes the selected profile, so it reaches users through the new app's Save), and a headless `push` command (done; ran on the owner's Pro on 2026-12-08; owes a run on a real 2020).
 - **F14** (needs a firmware fork): write profile files over HID and reload them without a reboot.
 
 ## 1. What the firmware can and cannot do
@@ -22,7 +22,7 @@ The [Profile Autoswitcher](https://github.com/duckyPad/duckyPad-Profile-Autoswit
 
 ## 2. The `dp_ctl` tool (for people and for agents)
 
-`tools/hw/dp_ctl.py` drives a plugged-in pad from the command line through the app's own frame builder and BUSY retry (`hid_transport.make_frame`, `hid_transport.request`). It sends no file, dump or SD command. It opens the device through `hid_open.open_path`, the app's one HID open, which is non-exclusive on macOS ([device-protocol.md](device-protocol.md) §2.2), so it runs as a normal user there (with Input Monitoring granted to the terminal).
+`tools/hw/dp_ctl.py` drives a plugged-in pad from the command line through the app's own frame builder and BUSY retry (`hid_transport.make_frame`, `hid_transport.request`). `tests/test_dp_ctl_safe.py` checks the commands it may send. It opens the device through `hid_open.open_path`, the app's one HID open, which is non-exclusive on macOS ([device-protocol.md](device-protocol.md) §2.2), so it runs as a normal user there (with Input Monitoring granted to the terminal).
 
 ```
 uv run python tools/hw/dp_ctl.py [--model pro|2020] info
@@ -74,7 +74,7 @@ uv run python -m dpconfig.entrypoints.cli push <folder> [--profile <name>] [--se
 - **Questions:** every question that guards data is refused unless `--yes`: the delete question and the dropped keys question answer No (Save stops before any write), and the stale key file question stops Save (its No would keep writing, D17). Connect's model questions are never answered and its "not found" and failed-scan fallbacks answer Cancel, so a push never falls back to a folder. A firmware outside the window is refused, also with `--yes`.
 - **Picking the pad:** `--model` and `--serial` narrow the scan; when more than one pad is left, `push` refuses rather than picks. `--folder-model` is the layout the folder was saved in (default: the pad's model; a Pro folder pushed to a 2020 asks the dropped keys question).
 - **`--to-folder <dir> --model pro|2020`:** pushes to a local folder (an SD card in a card reader, a copy of one) instead of a pad, as the app's local-folder Save. Nothing reaches the HID layer.
-- **Offline:** it uses the cached stdlib (the embedded one on a first run) and checks no newer firmware, so it makes no network call.
+- **Offline:** a push to a folder makes no network call (`tests/cli/test_cli_main.py`).
 - **Exit codes:** 0 after "Done!"; 1 when the push stopped (a refused question, an error, no pad loaded, the eject warning), with the refused questions listed; 2 for a bad command line or a request that cannot start (the folder does not load or has no profile, `--profile` names no profile in it, `--to-folder` without `--model` or not a folder, a folder load that left keys, profiles or lines out without `--allow-skipped`). A stop after a Pro's Connect leaves the pad a USB drive, as a Connect in the app does: press its +/- buttons or run `dp_ctl reboot`.
 - **Speed:** a push to the Pro took about 22 s in the device session of 2026-12-08, mostly the two reboots (into USB storage and back). Making it faster is left for later (owner, 2026-12-08). A push logs each Save step's duration to `<app data>/logs/cli.log` ([logging.md](logging.md) §5); no push to a real pad has been split into steps that way yet.
 - **Builds:** not in the frozen apps yet; it runs from source ([build-and-release.md](build-and-release.md)).

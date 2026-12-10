@@ -38,12 +38,12 @@ So RE1 is the upper knob and RE2 the lower one (§2 asked). The key numbers are 
 | Switches | Cherry MX compatible, Kailh hot-swap sockets | upstream README |
 | Key pitch and gaps | Even pitch in both directions in the Tk grid; real pitch unknown (MX boards usually use 19.05 mm, not confirmed) | screenshots |
 | LEDs | One RGB LED per key, 20 in all; the HID "set one LED" command takes index 0 to 19 | upstream README; [device-protocol.md](../device-protocol.md) §4.1 |
-| OLED | 1.5 inch, 128 x 128, orientation can be set; position on the case not confirmed | upstream README |
-| Encoders | 2 (Bourns PEC12R with push switch), knob up to 24 mm across; RE1 and RE2, 3 slots each (slots 20 to 25); position on the case not confirmed | upstream README; `dp_constants.BUTTON_RE1_CW` .. `BUTTON_RE2_PUSH` |
-| Encoder half-step | `UPPER_HS` and `LOWER_HS` per profile, so RE1 is the "upper" encoder and RE2 the "lower" one (assumed from the names, not confirmed) | `profile_codec`, [data-model.md](../data-model.md) §4 |
+| OLED | 1.5 inch, 128 x 128, orientation can be set; square, in the right column under the knobs | upstream README; §1.0 |
+| Encoders | 2 (Bourns PEC12R with push switch), knob up to 24 mm across; RE1 and RE2, 3 slots each (slots 20 to 25); in the right column, RE1 upper and RE2 under it | upstream README; §1.0; `dp_constants.BUTTON_RE1_CW` .. `BUTTON_RE2_PUSH` |
+| Encoder half-step | `UPPER_HS` and `LOWER_HS` per profile, so RE1 is the "upper" encoder and RE2 the "lower" one (confirmed, §1.0) | `profile_codec`, [data-model.md](../data-model.md) §4 |
 | Rotation | `IS_LANDSCAPE 1` per profile; slot numbers do not change, only the drawn grid turns a quarter to the left | `ui_layout.landscape_placements` |
 | Expansion | Up to 4 modules daisy-chained, 8 channels each (slots 36 to 67), for wired switches, buttons or foot pedals | upstream README; `key_slots.page_slots` |
-| USB port | Not confirmed (type or side) | none yet |
+| USB port | USB-C on the top edge, above the right column | §1.0 |
 
 ### 1.4 duckyPad 2020 (model 20)
 
@@ -99,10 +99,10 @@ Link to upstream images; do not copy them into the repo. The duckyPad-Pro repo i
 
 ## 4. Todo
 
-Each item names the phase 4 slice it belongs to ([04-new-ui-slices.md](04-new-ui-slices.md)). "Later" means after phase 4, as a feature.
+Each item names the phase 4 slice it was planned for ([04-new-ui-slices.md](04-new-ui-slices.md)); those slices shipped with simple shapes, and the hardware-true drawing is now R4 of the [UI redesign epic](../ui-redesign/epic.md). "Later" means after phase 4, as a feature.
 
-1. **Collect the facts (before 4.2).** Read the sources in §3, measure the owner's devices, and fill a table of sizes in mm per model: case, key pitch, keycap, OLED, encoders, USB port. Record the source of each number.
-2. **Check the firmware for slot colours (before 4.2).** Read Pro `profiles.c` for `SWCOLOR_` on slots 21 to 68, and record the answer in §1.5 of this page and in [data-model.md](../data-model.md) §4.
+1. **Collect the facts.** Read the sources in §3, measure the owner's devices, and fill a table of sizes in mm per model: case, key pitch, keycap, OLED, encoders, USB port. Record the source of each number.
+2. **Check the firmware for slot colours.** Read Pro `profiles.c` for `SWCOLOR_` on slots 21 to 68, and record the answer in §1.5 of this page and in [data-model.md](../data-model.md) §4.
 3. **One drawing model (4.2).** Describe each device as data, not as fixed markup: the case outline, slot positions in mm, the OLED box, the encoder centres. The UI scales mm to pixels. One description per model; the 2020 one has 15 slots.
 4. **SVG components (4.2).** `DeviceCase`, `KeyCap`, `Oled`, `EncoderKnob`, `ExpansionModule`. Each takes props only and holds no state. A key stays a real button for focus and the keyboard (D10); the SVG is its look.
 5. **Key face (4.2).** Fill with the key colour or the profile colour (`key_grid_flow.redraw_keys` rules), text black or white by brightness (`ui_text.adapt_color`), two label lines, the empty and dimmed looks (G2, G3).

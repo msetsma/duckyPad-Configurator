@@ -9,7 +9,7 @@ The desktop app that configures [duckyPad](https://duckypad.com) macropads: the 
 *The new app (Tauri + React, in development, not released yet). The screenshots below show the current Tk app.*
 
 > [!NOTE]
-> This is a fork of [duckyPad/duckyPad-Configurator](https://github.com/duckyPad/duckyPad-Configurator) by dekuNukem. The fork is a **code-quality refactor**: it keeps every feature and platform, adds a large test suite and fixes listed bugs. To download the official app, use the [upstream releases](https://github.com/duckyPad/duckyPad-Configurator/releases/latest).
+> This is a fork of [duckyPad/duckyPad-Configurator](https://github.com/duckyPad/duckyPad-Configurator) by dekuNukem. The fork keeps every feature and platform, adds a large test suite and fixes listed bugs; the code-quality refactor is done and work now goes to new features. To download the official app, use the [upstream releases](https://github.com/duckyPad/duckyPad-Configurator/releases/latest).
 
 ![duckyPad Pro profile loaded in the Configurator, landscape layout](docs/images/pro_loaded.png)
 
@@ -33,7 +33,7 @@ The desktop app that configures [duckyPad](https://duckypad.com) macropads: the 
 - **Pro extras**: two rotary encoders, up to four expansion modules, landscape or portrait layout.
 - **duckyScript**: live syntax check, a shared user header and the duckyScript stdlib.
 - **Save**: compiles every key to DSVM bytecode (`.dsb`), writes a timestamped backup, then copies only the changed files to the device. A Pro is reached over USB mass storage, a 2020 over USB HID. A local folder works too.
-- **Platforms**: Windows, macOS and Linux from source; PyInstaller builds for Windows and macOS.
+- **Platforms**: Windows, macOS and Linux from source; PyInstaller builds for Windows, macOS and Linux. The new app builds a Windows installer, a macOS `.dmg` and Linux `.deb` and `.rpm` packages.
 
 ## The refactor
 
@@ -42,20 +42,20 @@ The upstream app works, but most of it lives in one large Tkinter file that buil
 The goals of this fork, in order:
 
 1. **Keep every feature working.** duckyPad 2020 and Pro, local-folder mode, backups, import/export, user header, stdlib, encoders, expansion modules and update checks.
-2. **Keep every platform.** Windows, macOS and Linux, including the Windows and macOS PyInstaller builds.
-3. **Improve code quality and fix bugs first.** New features come only after that.
+2. **Keep every platform.** Windows, macOS and Linux, including the PyInstaller builds.
+3. **Features now.** The refactor and audit bug fixes are done; work goes to the features in [`docs/roadmap.md`](docs/roadmap.md). Bugs that risk data loss are still fixed first.
 
 ### How
 
-- **Audit first.** [`docs/`](docs/README.md) documents how the app works today: architecture, SD card data model, device protocol, the duckyScript compiler and the user flows. [`docs/tech-debt.md`](docs/tech-debt.md) lists the open bugs; fixed ones (B1..B174) are in [`docs/archive/`](docs/archive/tech-debt-fixed.md).
-- **Lock behaviour with tests.** A characterization suite of about 4,300 tests locks the current behaviour byte for byte, known bugs included: compiler output, load/save round trips, sync plans, dialogs and the UI's widget tree on each OS. CI runs it on Windows, macOS and Linux with Python 3.13.
+- **Audit first.** [`docs/`](docs/README.md) documents how the app works today: architecture, SD card data model, device protocol, the duckyScript compiler and the user flows. [`docs/tech-debt.md`](docs/tech-debt.md) lists the open bugs; fixed ones are in [the archive](docs/archive/tech-debt-fixed.md).
+- **Lock behaviour with tests.** A characterization suite of about 4,300 tests locks the current behaviour byte for byte, known bugs included: compiler output, load/save round trips, sync plans and dialogs. The Tk UI has no tests. Pull-request CI runs a quick tier on Linux; the full suite runs on Windows, macOS and Linux with Python 3.13 at release.
 - **Small steps.** Each step (or, for the larger steps, each slice of one) lands as a reviewed PR that keeps the suite green without changing a golden file. A bug is fixed only on purpose, with a test and a `docs/tech-debt.md` entry.
 
 Refactor steps 1 to 8 and L are done; their plans and history are in [`docs/archive/`](docs/archive/).
 
 Data-safety work done along the way: Save never deletes what the load skipped, asks before it deletes profiles on the device, and copies the device's current files to a backup before each sync.
 
-Feature ideas (F1..F6: duckyScript editor tooling, a modern UI with full dark mode, host-to-pad HID control, an MCP server, git-backed profiles, running without root) wait until the refactor is done. See [`docs/tech-debt.md` §4](docs/tech-debt.md#4-deferred-features-after-the-codebase-is-in-good-shape).
+Features (the new UI first) are listed in priority order in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Run from source
 
@@ -90,7 +90,8 @@ Run every test before you push: pull-request CI runs only a quick tier on Linux,
 | [duckyscript-compiler.md](docs/duckyscript-compiler.md) | duckyScript language, compiler pipeline, instruction set, `.dsb` format |
 | [user-flows.md](docs/user-flows.md) | Launch, Connect, Save, backups, import/export |
 | [build-and-release.md](docs/build-and-release.md) | Running from source, dependencies, builds, versioning |
-| [tech-debt.md](docs/tech-debt.md) | Open bugs, bugs owed a device test, deferred features |
+| [roadmap.md](docs/roadmap.md) | Features in priority order |
+| [tech-debt.md](docs/tech-debt.md) | Open bugs, bugs owed a device test |
 | [archive/](docs/archive/) | Finished work: fixed bugs, the step 7, L and 8 plans |
 
 ## Upstream links
