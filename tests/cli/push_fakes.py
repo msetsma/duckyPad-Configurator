@@ -23,7 +23,7 @@ from dpconfig.service_layer.ui_ports import ConnectDeps, DeviceInfo, SaveDeps
 from dpconfig.service_layer.worker import run_here
 
 
-__all__ = ['FakePad', 'pad_info']
+__all__ = ['FakeLock', 'FakePad', 'pad_info']
 
 
 def pad_info(model: int = DP_MODEL_DUCKYPAD_PRO, serial: str = 'AB12', fw: str = '3.3.5') -> dict[str, object]:
@@ -35,13 +35,33 @@ def pad_info(model: int = DP_MODEL_DUCKYPAD_PRO, serial: str = 'AB12', fw: str =
 
 
 @dataclass(frozen=True)
+class FakeLock:
+    """The one-core lock: ``held_elsewhere`` plays another session holding it; records ``lock`` and ``unlock``."""
+
+    held_elsewhere: bool
+    calls: list[str]
+
+    def try_acquire(self) -> bool:
+        self.calls.append('lock')
+        return not self.held_elsewhere
+
+    def release(self) -> None:
+        self.calls.append('unlock')
+
+
+@dataclass(frozen=True)
 class FakePad:
-    """The duckyPads a scan finds and the folder that plays the card; ``calls`` records each device call."""
+    """The duckyPads a scan finds and the folder that plays the card; ``calls`` records each device call.
+
+    ``lock_calls`` records the one-core lock's calls; ``lock_held_elsewhere`` plays another session holding it.
+    """
 
     tmp_path: Path
     card: Path
     scan: Sequence[DeviceInfo] | None = field(default_factory=lambda: [pad_info()])
     calls: list[str] = field(default_factory=list)
+    lock_held_elsewhere: bool = False
+    lock_calls: list[str] = field(default_factory=list)
 
     def _record(self, name: str) -> None:
         self.calls.append(name)
@@ -136,4 +156,5 @@ class FakePad:
             msc_wait=self.msc_wait,
             fw_status=lambda info: check_update.UpdateStatus.UNKNOWN,
             load_stdlib=cached_stdlib,
+            lock=lambda: FakeLock(self.lock_held_elsewhere, self.lock_calls),
         )

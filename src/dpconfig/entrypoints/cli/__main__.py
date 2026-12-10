@@ -120,8 +120,8 @@ def main() -> None:
     ensure_dir(app_save_path)
     ensure_dir(backup_path)
     config = AppConfig.from_env(os.environ)
-    flash_adapters = flash_device.real_adapters(config, flash_device.core_lock(Path(app_save_path)))
-    sys.exit(run(sys.argv[1:], PushAdapters.real(config), flash_adapters))
+    lock = flash_device.core_lock(Path(app_save_path))
+    sys.exit(run(sys.argv[1:], PushAdapters.real(config, lock), flash_device.real_adapters(config, lock)))
 
 
 if __name__ == '__main__':

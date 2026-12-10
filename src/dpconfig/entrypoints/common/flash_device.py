@@ -114,7 +114,7 @@ def _free_bytes(card: str) -> int:
 
 
 def core_lock(app_data: Path) -> Callable[[], HeldLock]:
-    """The one-core lock in ``app_data``, opened for one flash (the command line's)."""
+    """The one-core lock in ``app_data``, opened for one push or one flash (the command line's)."""
     return lambda: session_lock.SessionLock(app_data / session_lock.LOCK_NAME)
 
 

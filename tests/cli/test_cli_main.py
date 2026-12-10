@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from profile_support import TREES
 
-from cli.push_fakes import FakePad
+from cli.push_fakes import FakeLock, FakePad
 from dpconfig.entrypoints.cli import __main__ as cli
 from dpconfig.entrypoints.cli.push import PushAdapters
 from dpconfig.entrypoints.common import device_wiring
@@ -28,7 +28,7 @@ def _no_device(*args: object, **kwargs: object) -> None:
 
 def _folder_only_adapters(tmp_path: Path) -> PushAdapters:
     """The app's adapters, the device calls failing, the backups under ``tmp_path`` (one per test)."""
-    real = PushAdapters.real(AppConfig.from_env(os.environ))
+    real = PushAdapters.real(AppConfig.from_env(os.environ), lambda: FakeLock(held_elsewhere=False, calls=[]))
 
     def connect_deps(ui: device_wiring.ConnectUi) -> ConnectDeps:
         return replace(

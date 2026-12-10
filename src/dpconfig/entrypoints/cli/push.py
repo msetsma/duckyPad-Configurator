@@ -21,6 +21,10 @@ Files the app never reads (``UNRECOGNIZED``) are only logged as not pushed.
 With ``to_folder`` the target is a local folder (an SD card in a card reader, a copy of
 one) instead of a duckyPad; Save then syncs to it as in the app's local-folder mode.
 
+B185: ``push`` holds the one-core lock (``flash.one_core_lock``, the lock a core of the new app
+holds for its whole life) from before its first device step until it ends, as ``flash`` does. While
+another session holds it, ``push`` refuses with ``PushError`` and touches no device and no file.
+
 ``push`` takes its adapters in ``PushAdapters``, so F8's Deploy can call the same function
 and tests run it over the record fakes. It never prints; the console logger does.
 """
@@ -44,6 +48,7 @@ from dpconfig.entrypoints.cli.headless import ConsoleLabel, ConsoleStatus, Headl
 from dpconfig.entrypoints.common import device_wiring
 from dpconfig.service_layer import connect_flow, drive_wait, fw_gate, save_flow
 from dpconfig.service_layer.app_config import AppConfig
+from dpconfig.service_layer.flash import HeldLock, one_core_lock
 from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import (
@@ -109,7 +114,7 @@ class PushAdapters:
 
     ``connect_deps`` and ``save_deps`` build the ``ui_ports`` records; ``msc_wait(status, pump)`` builds the
     wait for the Pro's drive; ``fw_status`` is the firmware update check; ``load_stdlib`` puts the stdlib
-    into the session's settings before the compile.
+    into the session's settings before the compile; ``lock`` opens the one-core lock for one push (B185).
     """
 
     connect_deps: Callable[[device_wiring.ConnectUi], ConnectDeps]
@@ -117,16 +122,18 @@ class PushAdapters:
     msc_wait: Callable[[Callable[[str], object], Callable[[], object]], drive_wait.MscWait]
     fw_status: Callable[[DeviceInfo], int]
     load_stdlib: Callable[[Session], object]
+    lock: Callable[[], HeldLock]
 
     @classmethod
-    def real(cls, config: AppConfig) -> 'PushAdapters':
-        """The app's adapters (``device_wiring``), with the cached stdlib and no network call."""
+    def real(cls, config: AppConfig, lock: Callable[[], HeldLock]) -> 'PushAdapters':
+        """The app's adapters (``device_wiring``) and ``lock``, with the cached stdlib and no network call."""
         return cls(
             connect_deps=device_wiring.connect_deps,
             save_deps=partial(device_wiring.save_deps, config=config),
             msc_wait=partial(device_wiring.msc_wait, config),
             fw_status=_no_update_check,
             load_stdlib=cached_stdlib,
+            lock=lock,
         )
 
 
@@ -348,7 +355,8 @@ def _use_folder(session: Session, folder: str, loaded: LoadedTree) -> None:
 def push(request: PushRequest, adapters: PushAdapters) -> PushOutcome:
     """Connect, put the folder's profiles in the model, Save; see the module docstring.
 
-    Raises ``PushError`` before any device step when the request cannot run.
+    Raises ``PushError`` before any device step when the request cannot run or another session holds the
+    one-core lock (B185).
     """
     session = _new_session()
     ui = _Ui(dialogs=HeadlessDialogs(yes=request.yes), status=ConsoleStatus(), grid=HeadlessGrid())
@@ -357,7 +365,14 @@ def push(request: PushRequest, adapters: PushAdapters) -> PushOutcome:
     first = _load_folder(ports, request.folder, is_dir_for_dp24=folder_is_pro)
     _check_request(request, first)
     _guard_left_out(request, first.report)
+    with one_core_lock(adapters.lock, PushError):
+        return _connect_and_save(session, ui, ports, request, adapters)
 
+
+def _connect_and_save(
+    session: Session, ui: _Ui, ports: ConnectPorts, request: PushRequest, adapters: PushAdapters
+) -> PushOutcome:
+    """Every device step of ``push``, run while it holds the one-core lock."""
     _connect(session, ports, request)
     if not ui.grid.editable:
         console.error('push: nothing was loaded from the target, so nothing was written')

@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from cli.firmware_files import dfuse_file, pro_image, pro_name
-from cli.push_fakes import pad_info
+from cli.push_fakes import FakeLock, pad_info
 from dpconfig.adapters.firmware_fetch import FirmwareRelease
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.domain_errors import NetworkError
@@ -33,19 +33,6 @@ def official(model: int = DP_MODEL_DUCKYPAD_PRO, version: str = '3.3.6') -> tupl
         name = pro_name(version, data)
     url = f'https://raw.githubusercontent.com/dekuNukem/fw/master/firmware/{name}'
     return FirmwareRelease(model=model, name=name, version=version, url=url, size=len(data)), data
-
-
-@dataclass(frozen=True)
-class _Lock:
-    held_elsewhere: bool
-    calls: list[str]
-
-    def try_acquire(self) -> bool:
-        self.calls.append('lock')
-        return not self.held_elsewhere
-
-    def release(self) -> None:
-        self.calls.append('unlock')
 
 
 @dataclass(frozen=True)
@@ -151,7 +138,7 @@ class FakeFlashPad:
             read_local=self._read_local,
             newest=self._newest,
             download=self._download,
-            lock=lambda: _Lock(self.lock_held_elsewhere, self.calls),
+            lock=lambda: FakeLock(self.lock_held_elsewhere, self.calls),
         )
 
     def writes(self) -> list[str]:
