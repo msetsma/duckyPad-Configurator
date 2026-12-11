@@ -489,7 +489,7 @@ def _check_back(run: _Run, image: FirmwareImage, back: DeviceInfo, before: str) 
             ok=False,
             status=f'the duckyPad runs {version}, not {image.version}: the update did not install ({RECOVERY})',
         )
-    if fw_window.check(back['dp_model'], version) != FwStatus.OK:
+    if fw_window.check_device(back) != FwStatus.OK:
         window = _window_text(back['dp_model'])
         return run.end(ok=False, status=f'the duckyPad runs {version}, outside the window {window} of this app')
     if version == before:

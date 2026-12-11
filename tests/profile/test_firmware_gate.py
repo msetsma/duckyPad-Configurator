@@ -145,3 +145,36 @@ def test_label_unknown_is_not_clickable() -> None:
     gui.fw_status = 2
     fw_gate.print_fw_update_label(ports, _info(DP_MODEL_DUCKYPAD_PRO, '3.2.0'))
     assert gui.shown[-1] == UpdateLabel('Firmware: Unknown', clickable=False)
+
+
+def _fork_info(model: int, version: str, fork_api: int) -> dict[str, object]:
+    return {**_info(model, version), 'fork_api': fork_api}
+
+
+@pytest.mark.parametrize('model', [DP_MODEL_OG_DUCKYPAD, DP_MODEL_DUCKYPAD_PRO])
+@pytest.mark.parametrize('version', ['1.0.0', '0.0.1', '3.10.101', '255.255.255'])
+def test_a_fork_build_passes_whatever_its_own_version_b187(model: int, version: str) -> None:
+    gui = FakeFirmwareGui()
+    assert fw_gate.is_dp_fw_valid(_ports(gui), _fork_info(model, version, 1)) == 0
+    assert gui.asked == []
+
+
+def test_a_fork_build_with_a_newer_fork_api_asks_for_an_app_update() -> None:
+    gui = FakeFirmwareGui()
+    assert fw_gate.is_dp_fw_valid(_ports(gui), _fork_info(DP_MODEL_DUCKYPAD_PRO, '1.4.0', 2)) == 2
+    assert gui.asked == [
+        (
+            'Info',
+            (
+                'duckyPad firmware too new!\n\nCurrent: 1.4.0 (fork API 2)\nSupported: fork API up to 1.\n\n'
+                'See how to update this app?'
+            ),
+        )
+    ]
+    assert gui.app_update_clicks == 1
+
+
+def test_stock_firmware_with_fork_api_zero_keeps_the_window() -> None:
+    gui = FakeFirmwareGui(answer=False)
+    assert fw_gate.is_dp_fw_valid(_ports(gui), _fork_info(DP_MODEL_DUCKYPAD_PRO, '3.10.101', 0)) == 2
+    assert gui.asked[0][1].startswith('duckyPad firmware too new!\n\nCurrent: 3.10.101\nSupported: Between')

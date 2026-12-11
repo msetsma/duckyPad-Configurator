@@ -65,6 +65,10 @@ Info reply, decoded by `make_dp_info_dict`:
 | 7-10 | Serial, uint32 big-endian -> `serial` `%08X`. The 2020 sends it little-endian, so its displayed serial is byte-reversed; it still identifies the device |
 | 11 | Current profile number. Read on a 2020 only (B158, §7): 0 until it has loaded its first profile |
 | 12-19 | Not read: sleeping flag, RTC valid (meaningless on a 2020, which stores the function instead of its result), UTC offset i16 LE (14-15), unix time u32 LE (16-19) |
+| 20 | Capability bits of a firmware fork build -> `capabilities` (`hid_common.INFO_CAPABILITIES_BYTE`); 0 on stock firmware. Not acted on yet (F14) |
+| 21 | Fork API version -> `fork_api` (`hid_common.INFO_FORK_API_BYTE`); 0 on stock firmware. A reply shorter than 22 bytes gives 0 for both |
+
+The firmware gate (`fw_window.check_device`, used by Connect's `fw_gate.is_dp_fw_valid`, the device picker and `flash`'s check after the restart) places stock firmware (`fork_api` 0) by the version window `fw_window.FW_WINDOWS`. A fork build numbers its versions on its own (owner decision 2026-12-10), so it is placed by `fork_api` only: OK up to `fw_window.FORK_API_MAX` (1), too new above it, whatever its version. The firmware update check (`check_update.get_firmware_update_status`) answers unknown for a fork build without a request, since upstream's releases say nothing about it (B187).
 
 `scan_duckypads()` returns `[]` if no paths, **`None` if any exception occurs** (one bad interface aborts the whole scan; this includes a `DeviceTimeoutError` from a device that does not answer the info query in 5 s), else the list sorted by serial. The model is taken from byte 6, not from the PID.
 
@@ -171,7 +175,7 @@ The Pro fills the version at `hid_tx_buf[2..4]` and the 2020 at `[3..5]`, yet bo
 
 To refresh it when a fork moves: fetch the fork, take the new SHA (`git rev-parse origin/master`), copy the changed `#define` and `hid_tx_buf` lines (`git show <sha>:firmware/evo/Inc/hid_task.h`, `firmware/dpp_fw/main/hid_task.h` and the `GET_INFO` handler in `hid_task.c`), update `commit` and the URLs, move a closed gap out of `known_gaps` and a landed addition into the defines and `host_bytes`, then rerun `uv run python -m pytest tests/device/test_hid_contract.py`. A failure is a protocol change: fix the app or the fork, never only the fixture.
 
-The fork version scheme (patch from 101) against `fw_window.FW_WINDOWS` is pinned in `tests/services/test_fw_window_versions.py`: a fork build `3.<minor>.101` of minors 0 to 9 passes; 3.10.101 is `TOO_HIGH` (B187).
+Fork builds number their versions on their own and are told apart by the fork API byte (§2), so the window applies to stock firmware only; `tests/services/test_fw_window_versions.py` pins both (B187, fixed).
 
 ## 5. 2020 SD dump (`dp20_dumpsd.dump_sd`)
 

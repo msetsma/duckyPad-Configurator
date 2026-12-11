@@ -31,15 +31,22 @@ def print_fw_update_label(ports: FwGatePorts, dp_info_dict: DeviceInfo) -> str:
     return this_version
 
 
+def _supported_text(dp_info_dict: DeviceInfo, window: fw_window.FwWindow) -> str:
+    """What the pad runs and what this app supports: the version window, or the fork API for a fork build."""
+    current = dp_info_dict['fw_version']
+    fork_api = fw_window.fork_api_of(dp_info_dict)
+    if fork_api != fw_window.STOCK_FORK_API:
+        return f'Current: {current} (fork API {fork_api})\nSupported: fork API up to {fw_window.FORK_API_MAX}.'
+    return f'Current: {current}\nSupported: Between {window.min_version} and {window.max_version}.'
+
+
 def is_dp_fw_valid(ports: FwGatePorts, dp_info_dict: DeviceInfo) -> FwStatus:
-    """Check the firmware against the supported window; offer the update page when it is outside."""
-    current_fw_str = dp_info_dict['fw_version']
-    model = dp_info_dict['dp_model']
-    status = fw_window.check(model, current_fw_str)
-    window = fw_window.window_for(model)
+    """Check the firmware against the supported window (a fork build: its fork API); offer the update page when outside."""
+    status = fw_window.check_device(dp_info_dict)
+    window = fw_window.window_for(dp_info_dict['dp_model'])
     if window is None:
         return status
-    supported = f'Current: {current_fw_str}\nSupported: Between {window.min_version} and {window.max_version}.'
+    supported = _supported_text(dp_info_dict, window)
     if status == FwStatus.TOO_LOW and ports.dialogs.askokcancel(
         'Info', f'duckyPad firmware too old!\n\n{supported}\n\nSee how to update it?'
     ):

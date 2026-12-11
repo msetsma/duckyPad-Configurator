@@ -320,6 +320,27 @@ def test_a_local_build_outside_the_window_installs_but_is_reported(tmp_path: Pat
     assert 'outside the window' in outcome.status
 
 
+def test_a_fork_build_that_comes_back_is_placed_by_its_fork_api_b187(tmp_path: Path) -> None:
+    """A fork numbers its versions on its own: 1.0.0 with fork API 1 is a success, not outside the window."""
+    pad = FakeFlashPad(tmp_path, back_version='1.0.0', back_fork_api=1)
+    path, _name, _data = _local_pro(pad, version='1.0.0')
+
+    outcome = flash(FlashRequest(file=path, yes=True), pad.adapters())
+
+    assert outcome.ok
+    assert outcome.status == 'done: the duckyPad runs 1.0.0'
+
+
+def test_a_fork_build_with_a_newer_fork_api_is_reported(tmp_path: Path) -> None:
+    pad = FakeFlashPad(tmp_path, back_version='1.0.0', back_fork_api=2)
+    path, _name, _data = _local_pro(pad, version='1.0.0')
+
+    outcome = flash(FlashRequest(file=path, yes=True), pad.adapters())
+
+    assert not outcome.ok
+    assert 'outside the window' in outcome.status
+
+
 # --- the dry run ------------------------------------------------------------------------------
 
 
