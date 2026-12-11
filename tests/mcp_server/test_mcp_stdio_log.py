@@ -28,12 +28,13 @@ MESSAGES = (
     _request(2, 'tools/call', {'name': 'check_script', 'arguments': {'script': f'STRING {SECRET}\n'}}),
     _request(3, 'tools/call', {'name': 'list_keywords', 'arguments': {}}),
 )
-LAST_ID = 3
+REQUEST_IDS = frozenset({1, 2, 3})
 
 
 def _serve(root: Path, data: Path) -> tuple[list[str], int, str]:
-    """Send ``MESSAGES``, read until the reply to the last tool call, then end stdin; stdout's lines, exit code, stderr.
+    """Send ``MESSAGES``, read until every request has its reply, then end stdin; stdout's lines, exit code, stderr.
 
+    The server runs each request in its own task, so replies may come in any order: a client matches them by id.
     stderr goes to a file: a pipe nobody reads while stdout is read could fill and stop the server.
     """
     env = {**os.environ, 'PYTHONPATH': str(SRC), 'DUCKYPAD_LOG_LEVEL': 'DEBUG'}
@@ -49,10 +50,12 @@ def _serve(root: Path, data: Path) -> tuple[list[str], int, str]:
             server.stdin.write(''.join(f'{line}\n' for line in MESSAGES).encode())
             server.stdin.flush()
             lines: list[str] = []
-            while not lines or json.loads(lines[-1]).get('id') != LAST_ID:
+            answered: set[object] = set()
+            while answered != REQUEST_IDS:
                 line = server.stdout.readline().decode('utf-8')
-                assert line, 'the server ended before the reply to the tool call'
+                assert line, f'the server ended before replying to {sorted(REQUEST_IDS - answered)}'
                 lines.append(line)
+                answered.add(json.loads(line).get('id'))
             server.stdin.close()
             code = server.wait(timeout=TIMEOUT_S)
         finally:
@@ -66,7 +69,7 @@ def test_log_lines_never_reach_the_protocol_stream_nor_hold_the_script(tmp_path:
     lines, code, stderr = _serve(root, tmp_path)
     assert code == 0, stderr
     replies = [json.loads(line) for line in lines]
-    assert [reply['id'] for reply in replies] == [1, 2, LAST_ID]
+    assert sorted(reply['id'] for reply in replies) == sorted(REQUEST_IDS)
     assert all(reply['jsonrpc'] == '2.0' for reply in replies)
     in_file = (tmp_path / 'logs' / 'mcp_server.log').read_text(encoding='utf-8')
     for text in ('INFO duckypad.console [-] console_log line 49', 'WARNING dpconfig.noise [-] warning line 49'):
