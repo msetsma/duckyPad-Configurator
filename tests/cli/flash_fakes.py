@@ -40,7 +40,8 @@ class FakeFlashPad:
     """The pads a scan finds, the card folder, what the listing offers and what comes back after the reboot.
 
     ``mounted`` says whether the Pro's drive is mounted before any reboot (what a dry run can read);
-    ``comes_back`` whether the pad answers after the update, with ``back_version`` (default: the release's);
+    ``comes_back`` whether the pad answers after the update, with ``back_version`` (default: the release's)
+    and ``back_fork_api`` (0: stock firmware);
     ``never_restarts`` a pad that never drops off USB after the restart command. A ``copy_error`` is
     raised after half the file is in ``<name>.part``, as a card that fills up or goes away would leave it.
     """
@@ -53,6 +54,7 @@ class FakeFlashPad:
     comes_back: bool = True
     never_restarts: bool = False
     back_version: str | None = None
+    back_fork_api: int = 0
     copy_error: BaseException | None = None
     eject_error: BaseException | None = None
     reboot_error: BaseException | None = None
@@ -126,7 +128,8 @@ class FakeFlashPad:
             return PadStayed()
         if not self.comes_back:
             return PadSilent()
-        return PadBack({**pad_info(serial=serial), 'fw_version': self.back_version or self.release[0].version})
+        version = self.back_version or self.release[0].version
+        return PadBack({**pad_info(serial=serial), 'fw_version': version, 'fork_api': self.back_fork_api})
 
     def adapters(self) -> FlashAdapters:
         return FlashAdapters(

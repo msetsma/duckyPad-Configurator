@@ -28,6 +28,8 @@ def test_make_dp_info_dict() -> None:
         'fw_version': '3.10.0',
         'dp_model': 24,
         'serial': '1A2B3C4D',
+        'capabilities': 0,
+        'fork_api': 0,
         'hid_path': b'path-a',
         'hid_msg': INFO_REPLY,
     }

@@ -138,3 +138,12 @@ def test_missing_model_key_raises_keyerror() -> None:
 
 def test_model_constants() -> None:
     assert (DP20, DPP) == (20, 24)
+
+
+@pytest.mark.parametrize('model', [DP20, DPP])
+def test_a_fork_build_is_unknown_without_network_b187(monkeypatch: pytest.MonkeyPatch, model: int) -> None:
+    """A fork numbers its versions on its own: upstream's releases say nothing about it."""
+    fake = _install(monkeypatch, Recorder.json_body(DPP_LISTING))
+    info = {'dp_model': model, 'fw_version': '1.0.0', 'fork_api': 1}
+    assert check_update.get_firmware_update_status(info) == check_update.UpdateStatus.UNKNOWN
+    assert fake.calls == []
