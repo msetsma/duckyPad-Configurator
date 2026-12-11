@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import type { Keywords } from '../generated/core-protocol';
 import { Toggle } from '../ProfileSettings';
-import { MODIFIERS, MOUSE_RANGE, type Action, type MouseAction } from './actions';
+import { DELAY_MAX, MODIFIERS, MOUSE_RANGE,type Action, type MouseAction } from './actions';
 import { isModifier, recordKey } from './keyRecorder';
 
 const MEDIA_LABELS: Record<string, string> = {
@@ -77,6 +77,13 @@ export function ShortcutForm({ action, keywords, disabled, onChange }: FormProps
           onClick={() => { setListening(!listening); setMissed(false); }} onBlur={() => setListening(false)}
           onKeyDown={(event) => {
             if (!listening) return;
+            // Escape cancels and Tab or Shift Tab leaves, keeping the key (B198); the named key list offers ESC and TAB.
+            // With Ctrl, Alt or Win held (or Shift Escape) the key is recorded.
+            const bare = !event.ctrlKey && !event.altKey && !event.metaKey;
+            if (bare && (event.key === 'Tab' || (event.key === 'Escape' && !event.shiftKey))) {
+              setListening(false);
+              return;
+            }
             event.preventDefault();
             const recorded = recordKey(event.nativeEvent, keywords);
             if (isModifier(event.key)) return; // wait for the key held with it
@@ -166,7 +173,7 @@ export function MouseForm({ action, keywords, disabled, onChange }: FormProps<Ex
 export function DelayForm({ action, disabled, onChange }: FormProps<Extract<Action, { kind: 'delay' }>>) {
   return (
     <Row label="Wait">
-      <NumberBox label="Milliseconds" value={action.ms} min={0} disabled={disabled} onChange={(ms) => onChange({ ...action, ms })} />
+      <NumberBox label="Milliseconds" value={action.ms} min={0} max={DELAY_MAX} disabled={disabled} onChange={(ms) => onChange({ ...action, ms })} />
       <span className="builder-note">milliseconds</span>
     </Row>
   );

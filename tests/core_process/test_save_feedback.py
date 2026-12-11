@@ -143,12 +143,18 @@ def test_a_refused_save_sends_nothing(tmp_path: Path) -> None:
     assert heard.messages == []
 
 
-def test_a_plan_whose_changes_cannot_be_read_still_syncs(tmp_path: Path) -> None:
+@pytest.mark.parametrize('error', [PermissionError('denied'), FileNotFoundError('gone')])
+def test_a_plan_whose_changes_cannot_be_read_still_syncs(
+    tmp_path: Path, error: OSError, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The backup cannot be listed: the result line is logged and dropped, and the Save syncs as without feedback.
+
+    ``OSError`` is the only error reading the changes can raise (B201, ``test_save_changes``)."""
     synced: list[SyncPlan] = []
 
     def unreadable(job: Callable[[], object]) -> object:
         del job
-        raise PermissionError('denied')
+        raise error
 
     run = make_save_run(
         tmp_path, RecordingGui(), make_session(), file_job=unreadable, apply_sync=lambda plan, d, p: synced.append(plan)
@@ -158,3 +164,4 @@ def test_a_plan_whose_changes_cannot_be_read_still_syncs(tmp_path: Path) -> None
     plan = SyncPlan(device_root='d', model_root='m', ops=())
     ports.deps.apply_sync(plan, DuckyPadDevice(), None)
     assert (synced, heard.messages) == ([plan], [])
+    assert [r.levelname for r in caplog.records if r.name.endswith('save_feedback')] == ['WARNING']
