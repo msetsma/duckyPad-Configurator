@@ -24,7 +24,14 @@ def test_the_workflow_uses_the_notes_and_fills_in_the_tag() -> None:
 
 def test_every_os_has_its_install_section() -> None:
     headings = re.findall(r'^### (.+)$', _notes(), flags=re.MULTILINE)
-    assert headings == ['Windows', 'macOS (Apple Silicon)', 'Linux (untested)']
+    assert headings == ['What changed from the original app', 'Windows', 'macOS (Apple Silicon)', 'Linux (untested)']
+
+
+def test_the_overview_link_names_a_file_in_the_repo() -> None:
+    """F23: the short list of changes links to the plain-language overview."""
+    links = re.findall(r'blob/@TAG@/(docs/[^)]+)\)', _notes())
+    assert links == ['docs/fork-overview.md']
+    assert (REPO / links[0]).is_file()
 
 
 def test_the_unsigned_app_steps_are_there() -> None:
