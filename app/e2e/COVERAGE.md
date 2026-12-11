@@ -29,7 +29,7 @@ A package that adds or changes a flow adds its row here with its spec.
 | Flow | Spec | What it proves |
 |---|---|---|
 | 1. Arrange keys: drag, M to carry, undo, remove | `key-grid.spec.ts`, `shell.spec.ts` | Swap by drag and keyboard, Ctrl+Z and Undo, the pad stays put |
-| 2. Manage profiles: new, duplicate, rename, move, remove | `profile-actions.spec.ts`, `profile-reorder.spec.ts` | Name rules, drag and Alt+arrow reorder, remove confirm |
+| 2. Manage profiles: new, duplicate, rename, move, remove | `profile-actions.spec.ts`, `profile-reorder.spec.ts`, `command-palette.spec.ts` | Name rules, drag and Alt+arrow reorder, remove confirm; Rename and Move to position from the palette |
 | 2. Manage profiles: import, export | `more-menu.spec.ts` | The imported profile is selected; the zip the core wrote |
 | 3. Profile look: background, dim, sensitivity, rotate | `profile-settings.spec.ts`, `key-grid.spec.ts`, `pad-render.spec.ts` | Kept per profile; the landscape pad turns |
 | 3. Profile look: key-down colour | `profile-settings.spec.ts` | Turned on, picked, kept per profile; the core receives both commands |

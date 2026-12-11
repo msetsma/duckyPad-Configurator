@@ -40,6 +40,13 @@ async function openPalette(user: User) {
 
 const option = (dialog: HTMLElement, name: string | RegExp) => within(dialog).getByRole('option', { name });
 
+/** Each profile action as the palette and the profile menu name it. */
+const PROFILE_ACTIONS: readonly [string, string][] = [
+  ['New profile', 'New profile'], ['Duplicate profile', 'Duplicate'], ['Rename profile', 'Rename'],
+  ['Move profile up', 'Move up'], ['Move profile down', 'Move down'], ['Move profile to position', 'Move to position...'],
+  ['Remove profile', 'Remove'],
+];
+
 describe('the command palette', () => {
   it('opens on Ctrl+K as a combobox over a listbox, and Esc closes it, also with text typed', async () => {
     const { user } = await start();
@@ -97,6 +104,47 @@ describe('the command palette', () => {
     await waitFor(() => expect(selected()).toHaveTextContent('Media'));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Key 1, Play' })).toHaveAttribute('aria-pressed', 'true'));
     expect(commands(core).slice(sentBefore)).toEqual([{ name: 'select_profile', index: 1 }, { name: 'select_key', slot: 0 }]);
+  });
+
+  it('runs a profile action through the dialog of its menu item', async () => {
+    const { core, user } = await start();
+    await openFolder(user);
+    const { dialog } = await openPalette(user);
+    for (const name of PROFILE_ACTIONS.map(([command]) => command)) expect(option(dialog, new RegExp(`^${name}`))).toBeInTheDocument();
+
+    await user.keyboard('rename{Enter}');
+    const rename = await screen.findByRole('dialog', { name: 'Rename profile' });
+    expect(within(rename).getByRole('textbox')).toHaveValue('Shortcuts');
+    await user.clear(within(rename).getByRole('textbox'));
+    await user.keyboard('Work{Enter}');
+    await waitFor(() => expect(selected()).toHaveTextContent('Work'));
+    expect(commands(core)).toContainEqual({ name: 'rename_profile', new_name: 'Work' });
+  });
+
+  it('keeps each profile action off exactly when its control in the profile menu is off', async () => {
+    const { user } = await start();
+    const before = (await openPalette(user)).dialog;
+    for (const [command] of PROFILE_ACTIONS) expect(option(before, new RegExp(`^${command}`))).toHaveAttribute('aria-disabled', 'true');
+    await user.keyboard('{Escape}');
+    await openFolder(user);
+
+    // The first profile cannot move up, the last cannot move down.
+    for (const [profile, off] of [['Shortcuts', 'Move up'], ['Media', 'Move down']]) {
+      await user.click(screen.getByRole('tab', { name: profile }));
+      await waitFor(() => expect(selected()).toHaveTextContent(profile));
+      const expected = PROFILE_ACTIONS.map(([, item]) => item === off);
+      await user.click(screen.getByRole('button', { name: 'Profile actions' }));
+      const menu = await screen.findByRole('menu');
+      expect(PROFILE_ACTIONS.map(([, item]) => within(menu).getByRole('menuitem', { name: item }).getAttribute('aria-disabled') === 'true'))
+        .toEqual(expected);
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+      const { dialog } = await openPalette(user);
+      expect(PROFILE_ACTIONS.map(([command]) => option(dialog, new RegExp(`^${command}`)).getAttribute('aria-disabled') === 'true'))
+        .toEqual(expected);
+      await user.keyboard('{Escape}');
+    }
+    expect(screen.getByRole('button', { name: 'New profile' })).toBeEnabled();
   });
 
   it('does not open while a question of the core is open', async () => {
