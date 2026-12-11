@@ -486,13 +486,17 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
 def prune_backups(state: Session, ports: SavePorts, this_backup_path: str) -> None:
     """F10: after a successful Save, delete the old backups past the kept count; a failure is only logged.
 
-    The new backup and the Save's target are in use: a backup opened as the local folder is kept.
+    The new backup and the Save's target are in use: a backup opened as the local folder is kept. A Pro's drive,
+    found by its label, is never a backup folder, and it is ejected by now: it is not passed (B186, fixed; Windows
+    may still list it and fail a stat on it, and then nothing would be pruned).
 
     The errors a prune can meet on real folders are ``OSError`` and ``DuckypadError``; any other is a bug and propagates.
     """
+    is_pro_drive = state.device.connection_type == state.device.usbmsc
+    in_use = (this_backup_path,) if is_pro_drive else (this_backup_path, state.root_path)
     try:
         with timed(ports.deps.clock, 'prune'):
-            ports.deps.prune_backups(ports.deps.backup_path, (this_backup_path, state.root_path))
+            ports.deps.prune_backups(ports.deps.backup_path, in_use)
     except (DuckypadError, OSError) as e:
         console.exception('prune_backups: %s', e)
 
