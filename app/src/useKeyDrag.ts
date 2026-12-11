@@ -1,7 +1,7 @@
 // Drag to swap with pointer events (G8, G19). WebKitGTK has no HTML5 drag and drop, so the grid
 // follows the pointer itself: a press on a key that moves past DRAG_START_PX starts a drag, the slot
 // under the pointer is the target, and the release drops there (or nowhere, off every slot).
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 
 /** Movement that turns a press into a drag; less stays a click. */
 export const DRAG_START_PX = 4;
@@ -39,9 +39,11 @@ function slotAt(grid: HTMLElement | null, event: PointerEvent): number | null {
 /**
  * Drag state for the grid in `grid`. `canDrag(slot)` says whether a press may start a drag (the caller
  * allows only a slot with a key). `onDrop(source, destination)` gets null as destination for a drop off every slot.
+ * A drag belongs to one `scope` (the shown profile and module page): a new scope ends it without a drop (B192).
  */
 export function useKeyDrag(
   grid: RefObject<HTMLElement | null>,
+  scope: string,
   canDrag: (slot: number) => boolean,
   onDrop: (source: number, destination: number | null) => void,
 ): DragHandlers {
@@ -51,6 +53,28 @@ export function useKeyDrag(
   const latest = useRef({ canDrag, onDrop });
   latest.current = { canDrag, onDrop };
   const [listening, setListening] = useState(false);
+
+  /** End the press without a drop while its button is still down. */
+  function abandon() {
+    const press = pending.current;
+    pending.current = null;
+    setListening(false);
+    setDrag(null);
+    if (!press?.active) return;
+    // The button is still down: the click its release may send is part of the cancelled drag.
+    swallowClick.current = true;
+    const release = () => setTimeout(() => { swallowClick.current = false; }, 0);
+    window.addEventListener('pointerup', release, { once: true, capture: true });
+    window.addEventListener('pointercancel', release, { once: true, capture: true });
+  }
+
+  // A layout effect, so no release can drop on the new scope before the drag ends.
+  const shownScope = useRef(scope);
+  useLayoutEffect(() => {
+    if (shownScope.current === scope) return;
+    shownScope.current = scope;
+    abandon();
+  }, [scope]);
 
   useEffect(() => {
     if (!listening) return;
@@ -82,14 +106,7 @@ export function useKeyDrag(
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !pending.current?.active) return;
       event.preventDefault();
-      pending.current = null;
-      setListening(false);
-      setDrag(null);
-      // The button is still down: the click its release may send is part of the cancelled drag.
-      swallowClick.current = true;
-      const release = () => setTimeout(() => { swallowClick.current = false; }, 0);
-      window.addEventListener('pointerup', release, { once: true, capture: true });
-      window.addEventListener('pointercancel', release, { once: true, capture: true });
+      abandon();
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
