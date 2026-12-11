@@ -4,7 +4,8 @@ import type { CoreView } from './core/client';
 import { ConnectButton, FirmwareLabel, FirmwareUpdateButtons } from './DeviceControls';
 import type { Command, Reply, State } from './generated/core-protocol';
 import { SaveButton } from './SaveButton';
-import { statusLine } from './status';
+import { SaveSteps } from './SaveSteps';
+import { saveResultText, statusLine } from './status';
 
 interface StatusBarProps {
   view: CoreView;
@@ -18,11 +19,14 @@ interface StatusBarProps {
 
 /**
  * The bar under the workspace, one row of fixed height (edge-case decision 12): the status with the model, the drive and
- * the firmware, then the firmware update, Open folder, Connect and Save, the only Save. Never locked, so the status stays
- * readable during an operation.
+ * the firmware, then the firmware update, Open folder, Connect, what is unsaved and Save, the only Save. Never locked,
+ * so the status stays readable during an operation. A Save shows its steps while it runs and what it changed after
+ * (F18 R9).
  */
 export function StatusBar({ view, state, busy, pending, send }: StatusBarProps) {
   const status = statusLine(view);
+  const result = saveResultText(view);
+  const saving = state?.operation === 'save' ? view.saveStep : null;
   return (
     <footer className="statusbar">
       <div className="status-row" role="status" aria-live="polite" data-testid="status">
@@ -30,11 +34,12 @@ export function StatusBar({ view, state, busy, pending, send }: StatusBarProps) 
         <div className="status-text">
           <div className="status-line">
             <span className="status-title">{status.title}</span>
-            <FirmwareLabel state={state} busy={busy} pending={pending} send={send} />
+            {saving ? <SaveSteps step={saving} /> : <FirmwareLabel state={state} busy={busy} pending={pending} send={send} />}
           </div>
-          {(status.note || status.sub) && (
+          {(status.note || result || status.sub) && (
             <div className="status-line">
               {status.note && <span className="note">{status.note}</span>}
+              {result && <span className="result">{result}</span>}
               {status.sub && <span className="sub">{status.sub}</span>}
             </div>
           )}
@@ -47,6 +52,12 @@ export function StatusBar({ view, state, busy, pending, send }: StatusBarProps) 
           Open folder
         </UiButton>
         <ConnectButton state={state} busy={busy} pending={pending} send={send} />
+        {state?.unsaved && !busy && (
+          <span className="unsaved" title="Changes not on the target yet. Save writes them.">
+            <span className="dot" aria-hidden="true" />
+            Unsaved
+          </span>
+        )}
         <SaveButton state={state} busy={busy} pending={pending} send={send} />
       </div>
     </footer>

@@ -11,7 +11,7 @@ export type ClientMessage = Hello | CommandMessage | Answer | Flushed;
 
 export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FlashFirmware | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | UndoKeyEdit | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
 
-export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress;
+export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress | SaveStep | SaveResult;
 
 export type FlushEdit = StoreScript | RenameKey | StoreHeader;
 
@@ -532,6 +532,25 @@ export interface Progress {
   readonly text: string;
 }
 
+/** Save started ``step``. ``steps`` are the steps a Save to this target runs when it ends well, in order. */
+export interface SaveStep {
+  readonly type: 'save_step';
+  readonly step: SaveStepName;
+  readonly steps: readonly SaveStepName[];
+}
+
+/**
+ * What Save's sync changed on the target, sent once it ended: the profile names it added, changed and removed,
+ * each sorted; ``other``: it also changed files outside the profile folders (the profile list, the user header).
+ */
+export interface SaveResult {
+  readonly type: 'save_result';
+  readonly added: readonly string[];
+  readonly changed: readonly string[];
+  readonly removed: readonly string[];
+  readonly other: boolean;
+}
+
 /**
  * The app settings the core holds: ``backup_keep``, how many model backups a finished Save keeps
  * (``SetBackupKeep``; at start ``DUCKYPAD_BACKUP_KEEP`` or 20), and ``ui_scale``, ``DUCKYPAD_UI_SCALE``
@@ -731,6 +750,12 @@ export interface QuestionButtons {
  * ``pick_device``: the index of the chosen row of ``choices``, -1 for Cancel.
  */
 export type QuestionKind = 'askyesno' | 'askokcancel' | 'askyesno_warning' | 'showinfo' | 'showerror' | 'showwarning' | 'askdirectory' | 'askopenfilename' | 'pick_device';
+
+/**
+ * A step of Save the UI shows (F18 R9). ``backup`` writes the new backup and copies the target's files next to
+ * it, ``write`` makes the target equal to the backup, ``eject`` and ``reboot`` follow on a duckyPad.
+ */
+export type SaveStepName = 'compile' | 'backup' | 'write' | 'eject' | 'reboot';
 
 /** The script editor's tab: the On Press or the On Release script. */
 export type ScriptTab = 'press' | 'release';

@@ -12,6 +12,8 @@ import {
   type HelloReply,
   type Question,
   type Reply,
+  type SaveResult,
+  type SaveStep,
   type State,
 } from '../generated/core-protocol';
 
@@ -43,6 +45,9 @@ export interface CoreView {
   /** The core's last status line text (`status`), and the last progress line of a long step (`progress`). */
   status: string | null;
   progress: string | null;
+  /** Save's running step and the steps it plans (F18 R9), and what its sync changed; null until the core says. */
+  saveStep: SaveStep | null;
+  saveResult: SaveResult | null;
   /** The operation that ended last: its name, its last status line and `unsaved` when it ended. Null while one runs. */
   finished: FinishedOperation | null;
 }
@@ -51,6 +56,8 @@ export interface FinishedOperation {
   operation: string;
   status: string | null;
   unsaved: boolean;
+  /** What a Save's sync changed; null when it did not finish the sync. */
+  result: SaveResult | null;
 }
 
 const INITIAL: CoreView = {
@@ -62,6 +69,8 @@ const INITIAL: CoreView = {
   question: null,
   status: null,
   progress: null,
+  saveStep: null,
+  saveResult: null,
   finished: null,
 };
 
@@ -179,13 +188,13 @@ export class CoreClient {
         const running = this.view.state?.operation;
         // A new operation starts with no status or progress line of its own yet.
         if (state.operation && state.operation !== running)
-          return this.set({ state, status: null, progress: null, finished: null });
+          return this.set({ state, status: null, progress: null, saveStep: null, saveResult: null, finished: null });
         // The status line keeps the last text of an operation that ended (Save's "Done!").
         // A close refused during it may be tried again now, so its card goes.
         if (!state.operation && running)
           return this.set({
             state,
-            finished: { operation: running, status: this.view.status, unsaved: state.unsaved },
+            finished: { operation: running, status: this.view.status, unsaved: state.unsaved, result: this.view.saveResult },
             errors: this.view.errors.filter((e) => e.title !== CLOSE_REFUSED),
           });
         return this.set({ state });
@@ -235,6 +244,10 @@ export class CoreClient {
         return this.set({ status: (msg as Extract<CoreMessage, { type: 'status' }>).text, progress: null });
       case 'progress':
         return this.set({ progress: (msg as Extract<CoreMessage, { type: 'progress' }>).text });
+      case 'save_step':
+        return this.set({ saveStep: msg as SaveStep });
+      case 'save_result':
+        return this.set({ saveResult: msg as SaveResult });
       case 'error': {
         const { error } = msg as Extract<CoreMessage, { type: 'error' }>;
         return this.addError(`Core error (${error.code})`, error.message);

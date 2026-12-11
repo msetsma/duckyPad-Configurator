@@ -14,7 +14,7 @@ interface SaveButtonProps {
 }
 
 /**
- * Save (features B1, B24) and the Unsaved badge. On while a tree is loaded (`State.editable`) and the page is idle;
+ * Save (features B1, B24). On while a tree is loaded (`State.editable`) and the page is idle;
  * Ctrl+S or Cmd+S presses it. The core runs every check and asks every question (core-protocol.md, `save`).
  */
 export function SaveButton({ state, busy, pending, send }: SaveButtonProps) {
@@ -35,12 +35,9 @@ export function SaveButton({ state, busy, pending, send }: SaveButtonProps) {
   }, []);
 
   return (
-    <div className="save-wrap">
-      <UiButton render={<Button tier="primary" />} focusableWhenDisabled={pending} disabled={!enabled}
-        aria-keyshortcuts="Control+S Meta+S" onClick={() => save.current()}>
-        {busy && state?.operation === 'save' ? 'Saving...' : 'Save'}
-      </UiButton>
-      {state?.unsaved && !busy && <span className="unsaved">Unsaved</span>}
-    </div>
+    <UiButton render={<Button tier="primary" />} focusableWhenDisabled={pending} disabled={!enabled}
+      aria-keyshortcuts="Control+S Meta+S" onClick={() => save.current()}>
+      {busy && state?.operation === 'save' ? 'Saving...' : 'Save'}
+    </UiButton>
   );
 }

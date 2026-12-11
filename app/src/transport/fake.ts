@@ -13,6 +13,7 @@ import {
   type FlushEdit,
   type Question,
   type ProfileView,
+  type SaveResult,
   type State,
 } from '../generated/core-protocol';
 import type { CoreStatus, LogLevel, ShellEvent, Transport, WindowTheme } from './types';
@@ -570,11 +571,34 @@ export class FakeCore implements Transport {
       status: (text) => this.status(text),
       progress: (text) => this.progress(text),
       syncStarted: () => this.publish({ target_unknown: true, unsaved: true }),
+      feedback: (message) => this.emit(message),
+      changes: () => this.saveChanges(),
       saved: () => {
         this.savedProfiles = [...this.profiles];
         this.scripts.markSaved();
         this.publish({ target_unknown: false, unsaved: false });
       },
+    };
+  }
+
+  /**
+   * The profiles a Save would add, change and remove, as `save_changes` reads the plan. A toy: an edited script or
+   * header counts as a change of the selected profile, and a new profile order as a change outside the profiles.
+   */
+  private saveChanges(): SaveResult {
+    const before = new Map(this.savedProfiles.map((profile) => [profile.name, JSON.stringify(profile)]));
+    const names = this.profiles.map((profile) => profile.name);
+    const selected = this.state.profile?.name;
+    const changed = this.profiles.filter((profile) => before.has(profile.name)
+      && (before.get(profile.name) !== JSON.stringify(profile) || (this.scripts.changed && profile.name === selected)));
+    const kept = names.filter((name) => before.has(name));
+    const order = [...before.keys()].filter((name) => names.includes(name));
+    return {
+      type: 'save_result',
+      added: names.filter((name) => !before.has(name)).sort(),
+      changed: changed.map((profile) => profile.name).sort(),
+      removed: [...before.keys()].filter((name) => !names.includes(name)).sort(),
+      other: kept.join('\n') !== order.join('\n'),
     };
   }
 
