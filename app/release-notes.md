@@ -1,5 +1,16 @@
 The new duckyPad Configurator, release @TAG@. It replaces the Tk app (4.1.x), which gets no more releases. This is a test release: Save copies the duckyPad's files to a backup folder before every write, but keep your own copy of the SD card's profiles too.
 
+### What changed from the original app
+
+Apart from the new window, this fork focused on keeping your profiles safe. In short:
+
+- **Save is safer.** It backs up the pad first, writes before it deletes, keeps anything it does not understand, and asks before it removes a profile. Six rare cases where the original could lose data or break a macro are fixed.
+- **Same pad, same files.** No custom firmware is needed, and the SD card layout and duckyScript are unchanged. Compiled macros are byte for byte the same, except where a compiler bug is fixed.
+- **No root** on macOS and Linux, **firmware update from the app**, and backups that clean themselves up.
+- **About 5,500 automated tests**, recorded against the original app before anything changed.
+
+The full story, in plain language: [What this fork changed](https://github.com/msetsma/duckyPad-Configurator/blob/@TAG@/docs/fork-overview.md).
+
 Download the file for your system below. To check a download, compare its SHA-256 with `SHA256SUMS.txt`.
 
 The app installs later releases itself: when one is out, **More** shows **Update available**, and the app asks before it installs and restarts. `latest.json`, the `.sig` files and the macOS `.app.tar.gz` are for that updater; you do not need to download them. On Linux the update asks for your password, as a package install does.
