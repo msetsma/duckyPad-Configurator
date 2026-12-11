@@ -290,8 +290,9 @@ Planning happens once, in `file_sync.plan_sync`, for every connection type; `fil
 2. `file_sync.plan_sync(AppState.session.root_path, backup, protected)` (through `ports.deps.plan_sync`) runs `sync_scan.get_file_sync_ops` and returns a frozen `sync_plan.SyncPlan`. Nothing is written yet.
 3. It asks about profile deletes (`save_flow.confirm_profile_deletes`, `profile_delete_confirm`).
 4. It asks about stale key files (`save_flow.ask_stale_key_files`, `stale_key_files`); on Yes it plans again with those paths released.
-5. It copies the device tree to `<backup>_device_before_save/` (`save_flow.back_up_device`, `device_backup`; `<backup>_<n>_device_before_save/`, n = 2, 3..., when that name is taken; a failure stops Save).
-6. It runs `file_sync.apply_sync(plan, AppState.session.device, progress)`, then `save_flow._reboot_device`.
+5. For a Pro, `save_flow._same_target` looks the drive up by its label again; at another path or none, Save stops with `DRIVE_CHANGED_TEXT` before step 6 (B189: the questions wait with no time limit, and another drive can take the Pro's path meanwhile).
+6. It copies the device tree to `<backup>_device_before_save/` (`save_flow.back_up_device`, `device_backup`; `<backup>_<n>_device_before_save/`, n = 2, 3..., when that name is taken; a failure stops Save).
+7. It runs `file_sync.apply_sync(plan, AppState.session.device, progress)`, then `save_flow._reboot_device`.
 
 `apply_sync` dispatches on `connection_type`:
 

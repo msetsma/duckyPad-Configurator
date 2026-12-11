@@ -53,6 +53,7 @@ Save logs one INFO line per step on the logger `dpconfig.save` (`step_timer.time
 | `write_tree` | the model tree written to the new backup (or the export's temp folder) |
 | `find_target` | a Pro's drive found by its label (may reboot the pad into MSC) |
 | `plan` | the MD5 scan and the sync plan (twice when stale key files are released) |
+| `check_target` | a Pro's drive looked up by its label again after the questions, before the device backup (B189) |
 | `device_backup` | the copy of the device's tree to app data |
 | `sync` | the file operations on the device |
 | `eject` | a Pro's eject |
@@ -62,7 +63,7 @@ Save logs one INFO line per step on the logger `dpconfig.save` (`step_timer.time
 | `prune` | old backups deleted (F10) |
 | `save` | the whole Save, from the first check to the end |
 
-A step that ends by an exception logs `stopped` instead of `done`. In a `push` on a Pro the lines read, in order: compile, write_tree, find_target, plan, device_backup, sync, eject, reboot, show_profile, prune, save.
+A step that ends by an exception logs `stopped` instead of `done`. In a `push` on a Pro the lines read, in order: compile, write_tree, find_target, plan, check_target, device_backup, sync, eject, reboot, show_profile, prune, save.
 
 ## 6. What never goes into a log
 
