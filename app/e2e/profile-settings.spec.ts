@@ -50,3 +50,44 @@ test('edit profile colors, dimming and encoder sensitivity on a Pro', async ({ p
   await expect(upper).not.toBeChecked();
   await expect(lower).toBeChecked();
 });
+
+test('a custom key-down color is turned on, picked and kept per profile', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open folder' }).click();
+  const question = page.getByRole('alertdialog');
+  for (const text of ['made from', 'use this folder']) {
+    await expect(question).toContainText(text);
+    await question.getByRole('button', { name: 'Yes' }).click();
+  }
+
+  const toggle = page.getByRole('checkbox', { name: 'Custom key-down color' });
+  const color = page.getByRole('button', { name: 'Activation color' });
+  await expect(toggle).not.toBeChecked();
+  await expect(color).toBeDisabled();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await color.click();
+  const picker = page.getByRole('dialog', { name: 'Activation color for Shortcuts profile' });
+  await picker.getByRole('textbox', { name: 'Hex color' }).fill('#00ff00');
+  await picker.getByRole('button', { name: 'Apply' }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(page.getByText('Unsaved', { exact: true })).toBeVisible();
+
+  // Ctrl+digit, not the profile list, so the test outlives the list's markup. A shortcut does nothing while a reply
+  // is due, and Open folder is off while one is.
+  const openFolder = page.getByRole('button', { name: 'Open folder', exact: true });
+  await expect(openFolder).toBeEnabled();
+  await page.keyboard.press('Control+2');
+  await expect(page.getByRole('heading', { name: 'Media', exact: true })).toBeVisible();
+  await expect(toggle).not.toBeChecked();
+  await expect(openFolder).toBeEnabled();
+  await page.keyboard.press('Control+1');
+  await expect(page.getByRole('heading', { name: 'Shortcuts', exact: true })).toBeVisible();
+  await expect(toggle).toBeChecked();
+  await color.click();
+  await expect(picker.getByRole('textbox', { name: 'Hex color' })).toHaveValue('#00ff00');
+  await picker.getByRole('button', { name: 'Cancel' }).click();
+  expect(await page.evaluate(() => window.__fakeCore!.sent.flatMap((msg) => (msg.type === 'cmd'
+    && (msg.command.name === 'set_keydown_color_enabled' || msg.command.name === 'set_keydown_color') ? [msg.command] : []))))
+    .toEqual([{ name: 'set_keydown_color_enabled', enabled: true }, { name: 'set_keydown_color', color: '#00ff00' }]);
+});
