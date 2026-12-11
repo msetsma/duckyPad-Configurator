@@ -23,6 +23,9 @@ const HELD = [['ctrlKey', 'CTRL'], ['shiftKey', 'SHIFT'], ['altKey', 'ALT'], ['m
 
 const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta', 'OS', 'AltGraph']);
 
+/** A modifier pressed by itself (`KeyboardEvent.key`): the recorder waits for the key held with it. */
+export const isModifier = (key: string) => MODIFIER_KEYS.has(key);
+
 export interface RecordedKey {
   mods: string[];
   key: string;
@@ -42,7 +45,7 @@ function nameOf(code: string): string | undefined {
 
 /** The pressed key and the modifiers held with it, or null: a modifier alone, or a key with no duckyScript name. */
 export function recordKey(press: KeyPress, keywords: Keywords): RecordedKey | null {
-  if (MODIFIER_KEYS.has(press.key)) return null;
+  if (isModifier(press.key)) return null;
   const letter = /^[a-z]$/i.test(press.key) && !press.altKey ? press.key.toLowerCase() : undefined;
   const fromCode = /^Key[A-Z]$/.test(press.code) ? press.code.slice(3).toLowerCase() : nameOf(press.code);
   const key = letter ?? fromCode;

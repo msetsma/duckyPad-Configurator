@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import type { Keywords } from '../generated/core-protocol';
 import { Toggle } from '../ProfileSettings';
 import { MODIFIERS, MOUSE_RANGE, type Action, type MouseAction } from './actions';
-import { recordKey } from './keyRecorder';
+import { isModifier, recordKey } from './keyRecorder';
 
 const MEDIA_LABELS: Record<string, string> = {
   MK_VOLUP: 'Volume up', MK_VOLDOWN: 'Volume down', MK_MUTE: 'Mute', MK_PP: 'Play or pause', MK_NEXT: 'Next track',
@@ -32,7 +32,7 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
   <><span className="builder-field">{label}</span><div className="builder-value">{children}</div></>
 );
 
-/** Toggle buttons; `single` keeps one pressed, as radio buttons do. */
+/** A row of toggle buttons; `pressed` says which are on. */
 function Picks({ label, options, pressed, disabled, onPick }: {
   label: string; options: readonly { value: string; label: string }[]; pressed: (value: string) => boolean;
   disabled: boolean; onPick: (value: string) => void;
@@ -79,7 +79,7 @@ export function ShortcutForm({ action, keywords, disabled, onChange }: FormProps
             if (!listening) return;
             event.preventDefault();
             const recorded = recordKey(event.nativeEvent, keywords);
-            if (!recorded && ['Control', 'Shift', 'Alt', 'Meta', 'OS', 'AltGraph'].includes(event.key)) return;
+            if (isModifier(event.key)) return; // wait for the key held with it
             setListening(false);
             setMissed(!recorded);
             if (recorded) onChange({ ...action, key: recorded.key, mods: recorded.mods.length ? recorded.mods : action.mods });
