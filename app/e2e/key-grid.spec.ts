@@ -53,8 +53,10 @@ test('remove a key and bring it back with Ctrl+Z or Undo remove (K10)', async ({
   // The Remove key button keeps the focus; Ctrl+Z there undoes the removal.
   await page.keyboard.press('Control+z');
   await expect(page.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('tab', { name: 'Script' }).click();
   await expect(page.getByRole('textbox', { name: 'On Press script' })).toContainText('CONTROL c');
   await expect(page.getByText('Unsaved')).toBeHidden();
+  await page.getByRole('tab', { name: 'Key', exact: true }).click();
 
   await remove.click();
   await expect(undo).toBeEnabled();

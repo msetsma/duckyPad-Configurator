@@ -49,6 +49,16 @@ A tag `v<version in package.json>` builds the release: `.github/workflows/app-pa
 
 To try the packages without a release, run the [app workflow](https://github.com/msetsma/duckyPad-Configurator/actions/workflows/app.yml) by hand (the dry run) and download `app-windows-latest`, `app-macos-latest` or `app-ubuntu-latest` from the run's artifacts. Unlike the test build, these install as **duckyPad Configurator**, the release app.
 
+### Updater
+
+Installed apps update themselves with the Tauri updater (`tauri-plugin-updater`, F2 6.1):
+
+1. The core's update check names the newest release's tag, pre-releases included (`State.app_update.tag`). GitHub's `releases/latest` never names a pre-release, so the manifest is that release's own asset, `releases/download/<tag>/latest.json`.
+2. **More**, **Update available** opens a dialog. **Install and restart** calls the shell's `install_app_update`, which downloads the package and checks its signature against `plugins.updater.pubkey` in `tauri.conf.json` (`requireSignedVersion`: the signature must name the announced version).
+3. The shell then closes the app like the close button: a running Save refuses the close and unsaved edits get their question. Only a close the core allows installs the update, after the core has exited. Then the app restarts.
+
+The release signs the installer, the macOS `.app.tar.gz` (`createUpdaterArtifacts` in `release.conf.json`), the `.deb` and the `.rpm` with `tauri signer sign --app-version`, and `tools/release/updater_manifest.py` writes `latest.json`, refusing a signature from any other key. The private key and its password are the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; the release and the dry run fail without them. A lost key means installed apps can no longer update: keep the key file backed up outside the repository.
+
 ## Layout
 
 | Path | What |
@@ -58,7 +68,8 @@ To try the packages without a release, run the [app workflow](https://github.com
 | `src/generated/core-protocol.ts` | The protocol types, generated from the Python records ([core-protocol.md](../docs/f2-new-ui/core-protocol.md)); never edit it. `pnpm typecheck` checks the app against it |
 | `src/editor/` | The script editor and the header editor (slice 4.6): `CodeEditor.tsx` (CodeMirror 6, plain text), `ScriptEditor.tsx`, `HeaderEditor.tsx`, and `pendingText.ts` and `textSender.ts`, which hold the typed text until it goes to the core (after a pause, before every other command, or in answer to the core's `flush`) |
 | `src/keyUndo.ts` | Ctrl+Z and the Undo button's text for the core's undo of the last key swap or Remove key (K10) |
-| `src/App.tsx`, `status.ts`, `theme.ts`, `styles.css` | The frame in layout B: top bar, canvas, bottom bar with the status line, busy overlay, error list, question dialog, theme (system, light, dark) |
+| `src/App.tsx`, `status.ts`, `theme.ts`, `styles.css` | The frame: it puts the regions below in place, and holds the busy overlay, the error list, the question dialog and the theme (system, light, dark) |
+| `src/TitleBar.tsx`, `ProfileList.tsx`, `PadStage.tsx`, `EmptyState.tsx`, `Inspector.tsx`, `StatusBar.tsx` | The shell of direction D (F18 R3), one file per region, each with its own root class: `.titlebar` (Edit headers, More), `.profile-list` (profile commands and tabs), `.pad-stage` (the pad, or `.empty-state` before a load), `.inspector` (Key, Script and Profile tabs), `.statusbar` (status, firmware, Open folder, Connect, the only Save). The regions have fixed sizes per window width (the side panes narrow below 1100 px), so the pad never moves while the user edits |
 | `src/Button.tsx`, `src/icons.tsx`, `src/tokens.test.ts` | The look of direction D (F18 R2): the one button (tiers primary, secondary, quiet, danger; a ui-sdk part renders it through `render`), the icon set, and the contrast check of the `styles.css` tokens in both themes |
 | `src/SaveButton.tsx` | Save (slice 4.8): the button, Ctrl+S or Cmd+S, the Unsaved badge; the core asks every Save question |
 | `src/closeGuard.ts` | The page's side of the close guard (slice 4.10): the text of a close refused during an operation |
@@ -67,6 +78,7 @@ To try the packages without a release, run the [app workflow](https://github.com
 | `src/ShortcutSheet.tsx` | The keyboard shortcut sheet, opened from the More menu or with `?` |
 | `src-tauri/src/lib.rs` | Starts the core in its own process group, passes messages, logs stderr; never kills the core (stdin end of file on exit) |
 | `src-tauri/src/shell_log.rs`, `src/pageLog.ts` | The shell's log `<app data>/logs/shell.log` (F16): the shell's own lines and the page's errors and warnings (`page_log`), never script or typed text |
+| `src-tauri/src/app_update.rs`, `src/AppUpdateDialog.tsx` | The updater (F2 6.1, see Updater above): the manifest URL of a release tag, the download held until the core allows the close; the page's install dialog |
 | `src-tauri/src/window_state.rs` | Window size memory (A5): restores the last size, position and maximised state in logical px, clamped to its monitor or centred, and writes `window-state.json` in the app config folder at exit |
 | `e2e/` | Playwright tests |
 

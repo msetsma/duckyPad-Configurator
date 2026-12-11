@@ -58,6 +58,7 @@ const SCENES: Record<string, (page: Page, info: TestInfo) => Promise<void>> = {
   async '05-script-error'(page, info) {
     await openFolder(page);
     await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+    await page.getByRole('tab', { name: 'Script', exact: true }).click();
     const press = page.getByRole('region', { name: 'Script' }).getByRole('textbox', { name: 'On Press script' });
     await press.click();
     await page.keyboard.press('Control+End');
@@ -121,6 +122,7 @@ const SCENES: Record<string, (page: Page, info: TestInfo) => Promise<void>> = {
     const copy = page.getByRole('button', { name: 'Key 1, Copy' });
     await copy.click();
     await beat();
+    await page.getByRole('tab', { name: 'Script', exact: true }).click();
     const press = page.getByRole('region', { name: 'Script' }).getByRole('textbox', { name: 'On Press script' });
     await press.click();
     await page.keyboard.press('Control+End');

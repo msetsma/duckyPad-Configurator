@@ -143,7 +143,7 @@ __all__ = [
     'parse_client_message',
 ]
 
-PROTOCOL = 4
+PROTOCOL = 5
 
 # ``State.operation`` while another core holds the one-core lock (phase 6.1): the gate refuses every edit and
 # operation, ``close_request`` is ``ok`` at once, and the gate opens when this core gets the lock.
@@ -464,11 +464,13 @@ class KeyUndo(Record):
 class AppUpdate(Record):
     """The app update label: "This app (<version>): Checking...", then the check's result.
 
-    ``update_available`` marks the label that offers the release page.
+    ``update_available`` marks the label that offers the update. ``tag`` is the newest release's tag while
+    ``update_available``, else None: the shell installs that release (F2 6.1).
     """
 
     text: str
     update_available: bool
+    tag: str | None
 
 
 class FirmwareUpdate(Record):

@@ -17,6 +17,7 @@ export const appDemo: Demo = {
     await pause(page);
     await page.getByRole('button', { name: 'Key 1, Copy' }).click();
     await pause(page);
+    await page.getByRole('tab', { name: 'Script', exact: true }).click();
     const press = page.getByRole('region', { name: 'Script' }).getByRole('textbox', { name: 'On Press script' });
     await press.click();
     await page.keyboard.press('Control+End');

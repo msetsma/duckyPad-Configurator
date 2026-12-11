@@ -19,3 +19,4 @@ serde_json = "=1.0.154"
 # Local time with its UTC offset for the shell's log lines (shell_log); already in the lock through tauri.
 chrono = { version = "=0.4.45", default-features = false, features = ["clock"] }
 tauri-plugin-dialog = "=2.9.0"
+tauri-plugin-updater = "=2.14.1"

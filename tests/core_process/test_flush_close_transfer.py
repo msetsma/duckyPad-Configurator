@@ -367,20 +367,24 @@ def test_the_app_update_check_reaches_the_state(
 ) -> None:
     release = threading.Event()
 
-    def check(version: str) -> UpdateStatus:
+    def check(version: str) -> check_update.AppUpdateCheck:
         assert release.wait(TIMEOUT_S)
-        return UpdateStatus.UPDATE_AVAILABLE
+        return check_update.AppUpdateCheck(UpdateStatus.UPDATE_AVAILABLE, 'v4.3.0')
 
-    monkeypatch.setattr(check_update, 'get_pc_app_update_status', check)
+    monkeypatch.setattr(check_update, 'get_pc_app_update', check)
     side = _side(tmp_path, 'core', SCENARIOS['open_with_unsaved_edits'])
     peer = make_peer(build=_build(side, [], '4.2.0'))
     peer.send({'type': 'hello', 'protocol': PROTOCOL})
     peer.recv()
     first = peer.recv()
-    assert first['app_update'] == {'text': 'This app (4.2.0): Checking...', 'update_available': False}
+    assert first['app_update'] == {'text': 'This app (4.2.0): Checking...', 'update_available': False, 'tag': None}
     release.set()
     done = _state_where(peer, lambda s: s['app_update']['update_available'])
-    assert done['app_update']['text'] == 'This app (4.2.0): Update available! Click me!'
+    assert done['app_update'] == {
+        'text': 'This app (4.2.0): Update available! Click me!',
+        'update_available': True,
+        'tag': 'v4.3.0',
+    }
     assert done['version'] > first['version']
 
 

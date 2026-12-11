@@ -33,20 +33,20 @@ def test_update_status_values_compare_as_ints() -> None:
 )
 def test_app_check_uses_injected_fetch(tag: str, expected: UpdateStatus) -> None:
     fetch = _text([{'tag_name': tag}])
-    result = check_update.get_pc_app_update_status('4.0.2', fetch=fetch)
-    assert result is expected
+    result = check_update.get_pc_app_update('4.0.2', fetch=fetch)
+    assert result == check_update.AppUpdateCheck(expected, tag)
     assert fetch.calls == [(check_update.pc_app_release_url, check_update.UPDATE_CHECK_TIMEOUT_S)]
 
 
 def test_app_check_default_path_accepts_bom_body(monkeypatch: pytest.MonkeyPatch) -> None:
     body = b'\xef\xbb\xbf[{"tag_name": "9.0.0"}]'
     monkeypatch.setattr('urllib.request.urlopen', Recorder(result=FakeHttpResponse(body)))
-    assert check_update.get_pc_app_update_status('4.0.2') is UpdateStatus.UPDATE_AVAILABLE
+    assert check_update.get_pc_app_update('4.0.2').status is UpdateStatus.UPDATE_AVAILABLE
 
 
 def test_app_check_network_error_is_unknown() -> None:
     fetch = FakeFetch(error=NetworkError('offline'))
-    assert check_update.get_pc_app_update_status('4.0.2', fetch=fetch) is UpdateStatus.UNKNOWN
+    assert check_update.get_pc_app_update('4.0.2', fetch=fetch).status is UpdateStatus.UNKNOWN
 
 
 @pytest.mark.parametrize(

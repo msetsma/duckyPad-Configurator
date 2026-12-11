@@ -1,7 +1,7 @@
 """App and firmware update checks against the GitHub API.
 
-Each check returns an ``UpdateStatus``, which ``update_label`` turns into the
-label. Any network or payload error reports ``UNKNOWN`` instead of raising. The
+Each check returns an ``UpdateStatus`` (the app check inside an ``AppUpdateCheck``),
+which ``update_label`` turns into the label. Any network or payload error reports ``UNKNOWN`` instead of raising. The
 HTTP GET is a parameter (``http_fetch.HttpGet``); the default is
 ``http_fetch.urllib_get``, which every check calls with ``UPDATE_CHECK_TIMEOUT_S``.
 """
@@ -9,6 +9,7 @@ HTTP GET is a parameter (``http_fetch.HttpGet``); the default is
 import json
 import logging
 from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
 from enum import IntEnum
 
 from dpconfig.adapters.http_fetch import HttpGet, urllib_get
@@ -22,13 +23,14 @@ __all__ = [
     'DP_MODEL_DUCKYPAD_PRO',
     'DP_MODEL_OG_DUCKYPAD',
     'UPDATE_CHECK_TIMEOUT_S',
+    'AppUpdateCheck',
     'UpdateStatus',
     'firmware_url_dp20',
     'firmware_url_dpp',
     'get_firmware_update_status',
     'get_firmware_update_status_dp20',
     'get_firmware_update_status_dpp',
-    'get_pc_app_update_status',
+    'get_pc_app_update',
     'pc_app_release_url',
 ]
 
@@ -52,6 +54,17 @@ class UpdateStatus(IntEnum):
     UNKNOWN = 2
 
 
+@dataclass(frozen=True)
+class AppUpdateCheck:
+    """The app update check: its status and the tag of the newest release, None when the check failed.
+
+    The shell installs the release of ``newest_tag`` (F2 6.1): its updater manifest is that release's asset.
+    """
+
+    status: UpdateStatus
+    newest_tag: str | None = None
+
+
 def _status(this_version: VersionKey, remote_version: VersionKey) -> UpdateStatus:
     return UpdateStatus(int(remote_version > this_version))
 
@@ -64,7 +77,7 @@ def _version_text(value: object) -> str:
     return value
 
 
-def get_pc_app_update_status(this_version: str, fetch: HttpGet = urllib_get) -> UpdateStatus:
+def get_pc_app_update(this_version: str, fetch: HttpGet = urllib_get) -> AppUpdateCheck:
     """Compare ``this_version`` with the highest release tag, pre-releases included (B176).
 
     The API lists the newest releases first (30 per page); an empty list is UNKNOWN.
@@ -72,11 +85,11 @@ def get_pc_app_update_status(this_version: str, fetch: HttpGet = urllib_get) -> 
     try:
         releases = json.loads(fetch(pc_app_release_url, UPDATE_CHECK_TIMEOUT_S))
         this_key = version_key(this_version)
-        remote_key = max(version_key(_version_text(release['tag_name'])) for release in releases)
+        newest = max((_version_text(release['tag_name']) for release in releases), key=version_key)
     except _CHECK_ERRORS as e:
-        logger.warning('get_pc_app_update_status: %s', e)
-        return UpdateStatus.UNKNOWN
-    return _status(this_key, remote_key)
+        logger.warning('get_pc_app_update: %s', e)
+        return AppUpdateCheck(UpdateStatus.UNKNOWN)
+    return AppUpdateCheck(_status(this_key, version_key(newest)), newest)
 
 
 def _dpp_versions(names: Iterable[str]) -> list[str]:

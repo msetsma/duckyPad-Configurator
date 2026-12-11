@@ -40,4 +40,9 @@ export interface Transport {
   setZoom(factor: number): Promise<void>;
   /** One line into the shell's log (`<app data>/logs/shell.log`, logger `page`). Never script or typed text. */
   log(level: LogLevel, message: string): Promise<void>;
+  /**
+   * Download and verify release `tag` (`State.app_update.tag`), then close the app like the close button
+   * and install it once the core allows the close. Rejects with the reason when the download fails.
+   */
+  installAppUpdate(tag: string): Promise<void>;
 }
