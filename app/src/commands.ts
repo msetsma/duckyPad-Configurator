@@ -1,5 +1,6 @@
-// F20: the page's commands as one registry. The More menu draws its items from it and the command palette lists all
-// of it, so a palette entry runs the handler its control runs and is off exactly when that control is.
+// F20: the page's commands as one registry. The More menu and the profile menu draw their items from it and the
+// command palette lists all of it, so a palette entry runs the handler its control runs and is off exactly when that
+// control is.
 import type { Command, OpenLink, Reply, State } from './generated/core-protocol';
 import { undoLabel } from './keyUndo';
 import { importProfile } from './profileTransfer';
@@ -19,6 +20,9 @@ const RESOURCE_LINKS: readonly [OpenLink['link'], string][] = [
 /** The dialog the More menu has open; one at a time. */
 export type MenuDialog = 'export' | 'shortcuts' | 'settings' | { update: string } | null;
 
+/** The profile dialog that is open (`ProfileActions.tsx`); one at a time. */
+export type ProfileDialog = 'new_profile' | 'duplicate_profile' | 'rename_profile' | 'move_profile_to';
+
 /** Where a command's control lives. The More menu shows the first five, a separator between each. */
 export type CommandSection = 'transfer' | 'stdlib' | 'links' | 'update' | 'app' | 'device' | 'profile' | 'view';
 
@@ -27,6 +31,8 @@ export const MENU_SECTIONS: readonly CommandSection[] = ['transfer', 'stdlib', '
 export interface PageCommand {
   readonly id: string;
   readonly label: string;
+  /** The label in a menu that names the profile already (the profile menu). */
+  readonly menuLabel?: string;
   readonly section: CommandSection;
   /** The shortcut, as the shortcut sheet writes it (`SHORTCUT_LIST`). */
   readonly keys?: string;
@@ -44,6 +50,7 @@ export interface CommandContext {
   /** The core's newest state; after a reply it holds the state that reply caused (client rule 4). */
   readonly latest: () => State | null;
   readonly openDialog: (dialog: MenuDialog) => void;
+  readonly openProfileDialog: (dialog: ProfileDialog) => void;
   /** Show the result of the stdlib fetch about to start. */
   readonly expectFetch: () => void;
   readonly zoom: Zoom;
@@ -51,7 +58,7 @@ export interface CommandContext {
 
 /** Every command of the page, in the More menu's order first. */
 export function pageCommands(ctx: CommandContext): readonly PageCommand[] {
-  return [...menuCommands(ctx), ...deviceCommands(ctx), ...profileCommands(ctx), ...viewCommands(ctx)];
+  return [...menuCommands(ctx), ...deviceCommands(ctx), ...Object.values(profileCommands(ctx)), ...viewCommands(ctx)];
 }
 
 function menuCommands({ state, locked, send, latest, openDialog, expectFetch }: CommandContext): PageCommand[] {
@@ -95,17 +102,34 @@ function deviceCommands({ state, locked, send }: CommandContext): PageCommand[] 
   ];
 }
 
-/** The profile actions menu's commands that need no dialog of its own (`ProfileActions.tsx`). */
-function profileCommands({ state, locked, asking, send }: CommandContext): PageCommand[] {
+type ProfileCommandId =
+  'new_profile' | 'duplicate_profile' | 'rename_profile' | 'move_up' | 'move_down' | 'move_profile_to' | 'remove_profile';
+
+/** The profile commands. The New profile button and the profile menu (`ProfileActions.tsx`) draw from them. */
+export type ProfileCommands = Readonly<Record<ProfileCommandId, PageCommand>>;
+
+type ProfileContext = Pick<CommandContext, 'state' | 'locked' | 'asking' | 'send' | 'openProfileDialog'>;
+
+export function profileCommands({ state, locked, asking, send, openProfileDialog }: ProfileContext): ProfileCommands {
   const selected = state.selected_profile;
-  const off = locked || asking || !state.editable || selected === null;
-  return [
-    { id: 'move_up', section: 'profile', label: 'Move profile up', disabled: off || selected === 0,
-      run: () => void send({ name: 'move_profile', direction: 'up' }) },
-    { id: 'move_down', section: 'profile', label: 'Move profile down', disabled: off || selected === state.profile_names.length - 1,
-      run: () => void send({ name: 'move_profile', direction: 'down' }) },
-    { id: 'remove_profile', section: 'profile', label: 'Remove profile', disabled: off, run: () => void send({ name: 'remove_profile' }) },
-  ];
+  const last = state.profile_names.length - 1;
+  const off = locked || asking || !state.editable;
+  const none = off || selected === null;
+  const full = state.profile_names.length >= state.max_profiles;
+  const item = (id: ProfileCommandId, label: string, menuLabel: string, disabled: boolean, run: () => void, keys?: string) =>
+    ({ id, section: 'profile', label, menuLabel, disabled, run, keys }) satisfies PageCommand;
+  const dialog = (id: ProfileDialog) => () => openProfileDialog(id);
+  const move = (direction: 'up' | 'down') => () => void send({ name: 'move_profile', direction });
+  return {
+    new_profile: item('new_profile', 'New profile', 'New profile', off || full, dialog('new_profile')),
+    duplicate_profile: item('duplicate_profile', 'Duplicate profile', 'Duplicate', none || full, dialog('duplicate_profile')),
+    rename_profile: item('rename_profile', 'Rename profile', 'Rename', none, dialog('rename_profile')),
+    move_up: item('move_up', 'Move profile up', 'Move up', none || selected === 0, move('up'), 'Alt+↑'),
+    move_down: item('move_down', 'Move profile down', 'Move down', none || selected === last, move('down'), 'Alt+↓'),
+    move_profile_to: item('move_profile_to', 'Move profile to position...', 'Move to position...', none || last < 1,
+      dialog('move_profile_to')),
+    remove_profile: item('remove_profile', 'Remove profile', 'Remove', none, () => void send({ name: 'remove_profile' })),
+  };
 }
 
 /** The pad's own keys and the zoom. */

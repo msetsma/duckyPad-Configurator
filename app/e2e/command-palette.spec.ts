@@ -46,3 +46,32 @@ test('the command palette runs a command, shows a profile and selects a key of a
   await page.getByRole('option', { name: /^Shortcuts.*Profile 1/ }).click();
   await expect(page.getByRole('tab', { name: 'Shortcuts' })).toHaveAttribute('aria-selected', 'true');
 });
+
+test('the command palette runs a profile action through the dialog of its menu item', async ({ page }) => {
+  await page.goto('/');
+  await openFolder(page);
+  const palette = page.getByRole('dialog', { name: 'Command palette' });
+
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('profile up');
+  await expect(palette.getByRole('option', { name: /^Move profile up/ })).toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('Escape');
+
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('rename');
+  await page.keyboard.press('Enter');
+  const rename = page.getByRole('dialog', { name: 'Rename profile' });
+  await expect(rename.getByRole('textbox')).toHaveValue('Shortcuts');
+  await rename.getByRole('textbox').fill('Work');
+  await rename.getByRole('textbox').press('Enter');
+  await expect(rename).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Work', exact: true })).toHaveAttribute('aria-selected', 'true');
+
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('position');
+  await page.keyboard.press('Enter');
+  const move = page.getByRole('dialog', { name: 'Move to position' });
+  await move.getByRole('textbox').fill('2');
+  await move.getByRole('textbox').press('Enter');
+  await expect(page.getByRole('tab').nth(1)).toHaveText('Work');
+});

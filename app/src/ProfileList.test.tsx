@@ -5,8 +5,7 @@ import { App } from './App';
 import { FakeCore } from './transport/fake';
 
 /** Opens the fake folder with `count` profiles (F18 R6: the list holds 30 and more). */
-async function open(count: number) {
-  const core = new FakeCore();
+async function open(count: number, core = new FakeCore()) {
   core.profileCount = count;
   const user = userEvent.setup();
   render(<App transport={core} />);
@@ -55,14 +54,60 @@ describe('profile list', () => {
   it('filters the rows by name and clears the filter with Escape', async () => {
     const { user } = await open(30);
     await user.type(search(), 'zoo');
-    expect(names()).toEqual(['Zoom']);
+    expect(names()).toEqual(['Shortcuts', 'Zoom']); // the selected profile stays in view (B203)
     await user.clear(search());
     await user.type(search(), 'nothing like it');
-    expect(within(list()).queryAllByRole('tab')).toEqual([]);
+    expect(names()).toEqual(['Shortcuts']);
     expect(screen.getByText('No profile matches "nothing like it".')).toBeVisible();
     await user.keyboard('{Escape}');
     expect(search()).toHaveValue('');
     expect(names()).toHaveLength(30);
+  });
+
+  it('shows the profile that New or Ctrl+digit selects under a filter (B203)', async () => {
+    const { user } = await open(30);
+    await user.type(search(), 'zoo');
+    await user.click(screen.getByRole('button', { name: 'New profile' }));
+    await user.type(screen.getByRole('textbox', { name: 'New profile name?' }), 'Work');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'New profile' }));
+    await screen.findByRole('heading', { name: 'Work' });
+    expect(within(list()).getByRole('tab', { name: 'Work' })).toHaveAttribute('aria-selected', 'true');
+    expect(names()).toEqual(['Work', 'Zoom']);
+
+    within(list()).getByRole('tab', { name: 'Work' }).focus();
+    await user.keyboard('{Control>}6{/Control}'); // Shortcuts, Work, Media, Photoshop, Zoom, Discord
+    await screen.findByRole('heading', { name: 'Discord' });
+    expect(within(list()).getByRole('tab', { name: 'Discord' })).toHaveAttribute('aria-selected', 'true');
+    expect(search()).toHaveValue('zoo');
+  });
+
+  it('clears the filter when Connect loads another tree (B203)', async () => {
+    const { user } = await open(30);
+    await user.type(search(), 'zoo');
+    await user.click(screen.getByRole('button', { name: 'Connect' }));
+    await vi.waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('E:\\'));
+    expect(search()).toHaveValue('');
+    expect(names()).toHaveLength(30);
+  });
+
+  it('keeps focus on the selected profile when Down is pressed again before the reply (B204)', async () => {
+    const { user } = await open(4, new FakeCore({ delay: 40 }));
+    within(list()).getByRole('tab', { name: 'Shortcuts' }).focus();
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    await screen.findByRole('heading', { name: 'Media' });
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Profile actions' })).toBeEnabled());
+    expect(within(list()).getByRole('tab', { name: 'Media' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(list()).getByRole('tab', { name: 'Media' })).toHaveFocus();
+  });
+
+  it('keeps the tablist to tabs, and opens the profile menu from a key row (B205)', async () => {
+    const { user } = await open(3);
+    const keys = screen.getByRole('list', { name: 'Keys of Shortcuts' });
+    expect(list()).not.toContainElement(keys);
+    expect(within(list()).queryAllByRole('button')).toEqual([]);
+    fireEvent.contextMenu(within(keys).getAllByRole('button')[0]);
+    await user.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+    expect(screen.getByRole('textbox', { name: 'New name?' })).toHaveValue('Shortcuts');
   });
 
   it('moves between profiles with Up and Down', async () => {

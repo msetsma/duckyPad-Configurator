@@ -26,6 +26,8 @@ describe('writeAction', () => {
     ['a second line of text', { kind: 'text', text: 'a\nb', enter: false }],
     ['a delay that is not a whole number', { kind: 'delay', ms: 1.5 }],
     ['an empty delay box', { kind: 'delay', ms: Number.NaN }],
+    ['a delay past the 32 bits the compiler stores (B199)', { kind: 'delay', ms: 4294967296 }],
+    ['a delay JavaScript writes in exponent form (B199)', { kind: 'delay', ms: 1e21 }],
     ['a mouse move past one report', { kind: 'mouse', mouse: { do: 'move', x: 128, y: 0 } }],
     ['a profile with no name', { kind: 'profile', to: { go: 'to', name: '' } }],
     ['no words on the screen', { kind: 'oled', text: '' }],
@@ -45,6 +47,7 @@ describe('readAction', () => {
     'CTRL LMOUSE',
     'STRING a\nSTRING b',
     'DELAY 05',
+    'DELAY 4294967297', // the compiler would wrap it to DELAY 1 (B199)
     'MOUSE_MOVE 200 0',
     'OLED_PRINT hi',
     'GOTO_PROFILE ',

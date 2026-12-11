@@ -33,6 +33,9 @@ export const MODIFIERS = [
 /** A mouse move or scroll is one HID report: -127 to 127. */
 export const MOUSE_RANGE = 127;
 
+/** The compiler keeps a constant in 32 bits (`make_instruction_pushc`): a longer delay wraps (B199). */
+export const DELAY_MAX = 0xffffffff;
+
 /** What each kind is called, the five-letter name a new key gets from it, and the words its lines start with. */
 export const ACTIONS: Record<ActionKind, { label: string; short: string; sub: string; words: readonly string[] }> = {
   shortcut: { label: 'Keyboard shortcut', short: 'Keys', sub: 'Hold keys, then press one', words: [] },
@@ -94,7 +97,7 @@ export function writeAction(action: Action, keywords: Keywords): string | null {
       return inRange(mouse.lines) ? `MOUSE_WHEEL ${mouse.lines}` : null;
     }
     case 'delay':
-      return Number.isInteger(action.ms) && action.ms >= 0 ? `DELAY ${action.ms}` : null;
+      return Number.isInteger(action.ms) && action.ms >= 0 && action.ms <= DELAY_MAX ? `DELAY ${action.ms}` : null;
     case 'profile': {
       const { to } = action;
       if (to.go === 'next') return 'NEXT_PROFILE';
