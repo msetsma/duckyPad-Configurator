@@ -30,10 +30,29 @@ test('save a local folder: every question answered in the page, then "Done!"', a
   await expect(question.getByRole('button', { name: 'No' })).toBeFocused();
   await question.getByRole('button', { name: 'Yes' }).click();
   await expect(question).toContainText('profile_Shortcuts/key3.dsb');
+  // F18 R9: the bar shows the steps, the backup running.
+  const steps = page.getByRole('list', { name: 'Save steps' });
+  await expect(steps.getByRole('listitem')).toHaveText(['Compile', 'Backup', 'Write']);
+  await expect(steps.locator('[aria-current="step"]')).toHaveText('Backup');
   await page.keyboard.press('Enter'); // the focus is on No: keep the old key files
   await expect(status).toContainText('Done!');
+  await expect(status).toContainText('Removed Media.');
+  await expect(steps).toHaveCount(0);
   await expect(badge).toHaveCount(0);
   await expect(question).toHaveCount(0);
+});
+
+test('the unsaved mark sits inside the status bar, beside Save', async ({ page }) => {
+  await page.goto('/');
+  const question = page.getByRole('alertdialog');
+  await page.getByRole('button', { name: 'Open folder' }).click();
+  for (let i = 0; i < 2; i++) await question.getByRole('button', { name: 'Yes' }).click();
+  await page.evaluate(() => window.__fakeCore!.publish({ unsaved: true }));
+  const mark = await page.getByText('Unsaved', { exact: true }).boundingBox();
+  const bar = await page.locator('.statusbar').boundingBox();
+  expect(mark && bar).toBeTruthy();
+  expect(mark!.y).toBeGreaterThanOrEqual(bar!.y);
+  expect(mark!.y + mark!.height).toBeLessThanOrEqual(bar!.y + bar!.height);
 });
 
 test('a sync that fails part way says to Save again, until a Save ends well', async ({ page }) => {

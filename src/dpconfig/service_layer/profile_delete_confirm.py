@@ -27,6 +27,7 @@ __all__ = [
     'confirm_delete_text',
     'listed_names',
     'profile_changes',
+    'profile_folder',
     'target_name',
 ]
 
@@ -55,7 +56,7 @@ class ProfileChanges:
         return bool(self.removed)
 
 
-def _profile_folder(op: DpFileOp) -> str | None:
+def profile_folder(op: DpFileOp) -> str | None:
     """The top-level ``profile_*`` folder ``op`` acts in (or is), else None.
 
     A root file op (``rmf PROFILE_INFO.TXT``, ``rmf profile_notes.txt``) is not
@@ -85,7 +86,7 @@ def profile_changes(ops: Sequence[DpFileOp], model_root: str) -> ProfileChanges:
     deleted_in: set[str] = set()
     added: list[str] = []
     for op in ops:
-        folder = _profile_folder(op)
+        folder = profile_folder(op)
         if folder is None:
             continue
         if op.action in _DELETES:
