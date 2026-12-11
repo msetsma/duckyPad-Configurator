@@ -227,6 +227,10 @@ class SaveDialogs(Dialogs, Protocol):
         ...
 
 
+def _no_step(step: str, /) -> None:
+    del step
+
+
 @dataclass(frozen=True)
 class SaveDeps:
     """The folders, device layer, sync and tree and zip storage Save and import call.
@@ -234,7 +238,8 @@ class SaveDeps:
     ``file_job`` runs the flow's own file checks, so ``offload`` can put them on the worker (B11).
     ``prune_backups(backup_path, in_use_paths)`` deletes old backups after a successful Save (F10).
     ``show_profile(device_info, name)`` waits for the rebooted duckyPad and switches it to profile ``name`` (F13).
-    ``clock`` gives the seconds Save logs per step (F16, ``step_timer``).
+    ``clock`` gives the seconds Save logs per step (F16, ``step_timer``); ``step_started(step)`` hears each such
+    step's name as it starts, so a UI can show Save's progress (F18 R9).
     """
 
     backup_path: str
@@ -259,6 +264,7 @@ class SaveDeps:
     file_job: FileJob
     show_profile: Callable[[dict, str], object]
     clock: Callable[[], float] = time.monotonic
+    step_started: Callable[[str], object] = _no_step
 
 
 @dataclass(frozen=True)

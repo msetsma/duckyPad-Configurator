@@ -18,6 +18,7 @@ wrote over, eject and reboot (MSC) or reboot and refresh the HID mirror
 show "Done!", then delete old backups (F10, a failure is only logged).
 F16: each step logs its duration (``step_timer.timed`` by ``SaveDeps.clock``): compile, write_tree, find_target, plan,
 check_target, device_backup, sync, eject, reboot, mirror, show_profile, prune, and the whole Save as ``save``.
+F18 R9: ``SaveDeps.step_started`` hears each of these steps' names as it starts; it only observes.
 B9: a ``DeviceError`` stops Save with no reboot; B56: so does
 a ``SyncDeleteError``. Step 8.4: an ``EjectTimeoutError`` ends it with a warning, no reboot and no "Done!"
 (B76: after an ``EjectUnconfirmedError`` the edits also count as unsaved).
@@ -25,7 +26,8 @@ B152: every other error that stops the sync says how to keep the edits and finis
 """
 
 import shutil
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
 from functools import partial
@@ -70,7 +72,7 @@ from dpconfig.service_layer import (
 from dpconfig.service_layer.connect_state import connected_info
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.step_timer import timed
-from dpconfig.service_layer.ui_ports import ChoiceUnansweredError, SavePorts, StatusLine
+from dpconfig.service_layer.ui_ports import ChoiceUnansweredError, SaveDeps, SavePorts, StatusLine
 
 
 __all__ = [
@@ -157,6 +159,14 @@ IMPORT_BAD_CHARACTER_TEXT = (
 )
 
 
+@contextmanager
+def _step(deps: SaveDeps, step: str) -> Iterator[None]:
+    """Save's ``step``: ``deps.step_started`` hears its name, then ``timed`` logs its duration (F16)."""
+    deps.step_started(step)
+    with timed(deps.clock, step):
+        yield
+
+
 def make_save_hooks(status: StatusLine) -> SaveHooks:
     """The tree write's UI hooks: each file's status text."""
     return SaveHooks(status=status.set)
@@ -166,7 +176,7 @@ def save_everything(state: Session, ports: SavePorts, save_path: str, dp_obj: Du
     """Compile every key, write the model tree to ``save_path``; False (after a dialog) on failure."""
     ports.status.set(COMPILE_STATUS)
     try:
-        with timed(ports.deps.clock, 'compile'):
+        with _step(ports.deps, 'compile'):
             compile_service.compile_all_scripts(state.profiles, state.settings, device_type=dp_obj.device_type)
     except CompileError as e:
         ports.dialogs.showerror('Error', str(e))
@@ -176,7 +186,7 @@ def save_everything(state: Session, ports: SavePorts, save_path: str, dp_obj: Du
     target = SaveTarget(save_path=save_path, device_type=dp_obj.device_type)
     hooks = make_save_hooks(ports.status)
     try:
-        with timed(ports.deps.clock, 'write_tree'):
+        with _step(ports.deps, 'write_tree'):
             ports.deps.write_tree(state.profiles, state.settings, target, hooks)
     except SaveError as e:
         ports.dialogs.showerror('Error', str(e))
@@ -397,7 +407,7 @@ def back_up_device(state: Session, ports: SavePorts, plan: SyncPlan) -> bool:
     ports.status.set(BACKUP_STATUS)
     target = profile_delete_confirm.target_name(state.device)
     try:
-        with timed(ports.deps.clock, 'device_backup'):
+        with _step(ports.deps, 'device_backup'):
             destination = ports.deps.free_backup_path(plan.model_root)
             ports.deps.back_up_tree(plan.device_root, destination, target)
     except DeviceBackupError as e:
@@ -412,14 +422,14 @@ def _reboot_device(state: Session, ports: SavePorts, this_backup_path: str, prot
     deps = ports.deps
     if state.device.connection_type == state.device.usbmsc:
         ports.status.set('Ejecting...')
-        with timed(deps.clock, 'eject'):
+        with _step(deps, 'eject'):
             deps.eject(state.root_path)
-        with timed(deps.clock, 'reboot'):
+        with _step(deps, 'reboot'):
             deps.sw_reset(dict(connected_info(state.device)))
     elif state.device.connection_type == state.device.hidmsg:
-        with timed(deps.clock, 'reboot'):
+        with _step(deps, 'reboot'):
             deps.sw_reset(dict(connected_info(state.device)))
-        with timed(deps.clock, 'mirror'):
+        with _step(deps, 'mirror'):
             deps.refresh_hid_mirror(deps.hid_dump_path, this_backup_path, protected)
 
 
@@ -436,7 +446,7 @@ def _ready_target(state: Session, ports: SavePorts) -> bool:
     anything reaches the device.
     """
     if state.device.connection_type == state.device.usbmsc:
-        with timed(ports.deps.clock, 'find_target'):
+        with _step(ports.deps, 'find_target'):
             drive_path = ports.deps.msc_drive(connected_info(state.device))
         if drive_path is not None:
             if drive_path != state.root_path:
@@ -464,7 +474,7 @@ def _same_target(state: Session, ports: SavePorts) -> bool:
     """
     if state.device.connection_type != state.device.usbmsc:
         return True
-    with timed(ports.deps.clock, 'check_target'):
+    with _step(ports.deps, 'check_target'):
         drive_path = ports.deps.msc_drive(connected_info(state.device))
     if drive_path == state.root_path:
         return True
@@ -484,7 +494,7 @@ def show_profile(state: Session, ports: SavePorts, name: str | None) -> None:
         return
     ports.status.set(SHOW_PROFILE_STATUS.format(name=name))
     try:
-        with timed(ports.deps.clock, 'show_profile'):
+        with _step(ports.deps, 'show_profile'):
             ports.deps.show_profile(dict(connected_info(state.device)), name)
     except (DuckypadError, OSError) as e:
         console.warning('show_profile %r: %s', name, e)
@@ -496,7 +506,7 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
         return
     written = state.skipped_on_load.written_over(state.root_path, deps.file_job)
     protected = state.skipped_on_load.report.protected_paths - written
-    with timed(deps.clock, 'plan'):
+    with _step(deps, 'plan'):
         plan = deps.plan_sync(state.root_path, this_backup_path, protected)
     if not confirm_profile_deletes(state, ports, plan):
         ports.status.set('Save cancelled')
@@ -504,13 +514,13 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
     deleting = ask_stale_key_files(state, ports, plan, protected)
     if deleting:
         protected = deps.file_job(partial(stale_key_files.release, protected, deleting, plan.device_root))
-        with timed(deps.clock, 'plan'):
+        with _step(deps, 'plan'):
             plan = deps.plan_sync(state.root_path, this_backup_path, protected)
     if not _same_target(state, ports) or not back_up_device(state, ports, plan):
         return
     state.mark_sync_started()
     state.skipped_on_load.sync_started(plan, written, deps.file_job)
-    with timed(deps.clock, 'sync'):
+    with _step(deps, 'sync'):
         deps.apply_sync(plan, state.device, deps.progress)
     state.skipped_on_load.synced(this_backup_path, deleting, renamed_dirs(plan.ops), deps.file_job)
     _reboot_device(state, ports, this_backup_path, protected)
@@ -532,7 +542,7 @@ def prune_backups(state: Session, ports: SavePorts, this_backup_path: str) -> No
     is_pro_drive = state.device.connection_type == state.device.usbmsc
     in_use = (this_backup_path,) if is_pro_drive else (this_backup_path, state.root_path)
     try:
-        with timed(ports.deps.clock, 'prune'):
+        with _step(ports.deps, 'prune'):
             ports.deps.prune_backups(ports.deps.backup_path, in_use)
     except (DuckypadError, OSError) as e:
         console.exception('prune_backups: %s', e)
