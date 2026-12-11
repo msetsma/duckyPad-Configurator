@@ -115,7 +115,7 @@ def _used_names(root: Path, names: Iterable[str], in_use: Iterable[str]) -> set[
                 if name is not None:
                     used.add(name)
                     break
-    except OSError as e:  # B186
+    except OSError as e:
         console.info('prune_backups: cannot check what is in use, nothing pruned: %s', e)
         return None
     return used
