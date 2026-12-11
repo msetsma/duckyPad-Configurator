@@ -48,6 +48,8 @@ from dpconfig.domain.domain_errors import (
 from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT_DP20, MAX_PROFILE_NAME_LEN
 from dpconfig.domain.profile_limit import max_profile_count
 from dpconfig.domain.profile_names import (
+    INVALID_FILENAME_CHARACTERS,
+    drop_invalid_characters,
     find_long_names,
     find_non_ascii_names,
     find_untrimmed_names,
@@ -139,6 +141,11 @@ IMPORT_CLASH_TEXT = (
     '\n\nRename or remove it, then import again.'
 )
 IMPORT_NO_NAME_TEXT = 'The profile in this file has no name. Rename its folder inside the zip, then import again.'
+IMPORT_BAD_CHARACTER_TEXT = (
+    'The profile name "{name}" has a character that a profile name cannot have: '
+    f'{" ".join(sorted(INVALID_FILENAME_CHARACTERS))}'
+    '\n\nRename its folder inside the zip, then import again.'
+)
 
 
 def make_save_hooks(status: StatusLine) -> SaveHooks:
@@ -546,6 +553,8 @@ def import_profile(state: Session, ports: SavePorts) -> None:
     before the file dialog, and a profile whose name clashes with one in the
     list (``profile_names.is_name_taken``) is not appended; each with a dialog.
     B120: dots and spaces at the end of its name are dropped; a name of nothing else is refused.
+    B191: a name with a character New and Rename drop is refused: on macOS and Linux the zip's folder
+    name reaches here as it is, and the card has no folder for it.
     """
     limit = max_profile_count(state.device.device_type)
     if len(state.profiles) >= limit:
@@ -563,6 +572,9 @@ def import_profile(state: Session, ports: SavePorts) -> None:
     name = trim_name(str(this_profile.name))
     if not name:
         ports.dialogs.showerror('Error', IMPORT_NO_NAME_TEXT)
+        return
+    if drop_invalid_characters(name) != name:
+        ports.dialogs.showerror('Error', IMPORT_BAD_CHARACTER_TEXT.format(name=name))
         return
     if is_name_taken(name, [str(profile.name) for profile in state.profiles]):
         ports.dialogs.showerror('Error', IMPORT_CLASH_TEXT.format(name=name))
