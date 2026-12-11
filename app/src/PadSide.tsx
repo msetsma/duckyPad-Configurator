@@ -1,4 +1,4 @@
-// The fixed hardware of the drawn pad (F18 R4), after the upstream key maps (docs/f2-new-ui/device-drawing.md §1.0):
+// The fixed hardware of the drawn pad (F18 R4), after the upstream key maps (mockup D, docs/ui-redesign/mockups/d-mixed.html):
 // the case's right column with the USB-C port, the two knobs, the OLED and the minus and plus buttons, and the
 // expansion port on the Pro's right side. Only a picture: every slot the user edits is a button in ProfileGrid.
 

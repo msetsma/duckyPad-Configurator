@@ -182,7 +182,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .profile-grid h3 { margin: 0; font: 600 var(--text-md)/1.2 var(--font-display); }
 .profile-grid ol { list-style: none; margin: 0; }
 
-/* The pad as hardware (F18 R4; layout from docs/f2-new-ui/device-drawing.md §1.0 and mockup D). The area is a size
+/* The pad as hardware (F18 R4; layout from mockup D, docs/ui-redesign/mockups/d-mixed.html). The area is a size
    container, and every size is in key pitches (--p, one key plus one gap) fitted to it: the case beside the knob
    actions over the module strip. A landscape profile turns the whole case a quarter to the left; each cap's face
    and the Pro's OLED turn back, so the text stays upright. */
