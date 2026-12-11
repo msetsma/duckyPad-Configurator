@@ -4,6 +4,7 @@ import { Input } from '@ui-sdk/react/input';
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, type MenuController } from '@ui-sdk/react/menu';
 import { useState } from 'react';
 import { Button } from './Button';
+import type { PageCommand, ProfileCommands, ProfileDialog } from './commands';
 import type { Command, Reply, State } from './generated/core-protocol';
 import { ProfileMoveDialog } from './ProfileMoveDialog';
 import { profileNamePreview } from './profileName';
@@ -16,13 +17,28 @@ const nameActions = {
   rename_profile: 'Rename profile',
 } satisfies Record<NameCommand, string>;
 
-type ActionDialog = NameCommand | 'place';
+/** The open profile dialog. The frame holds it, so the command palette opens it too. */
+export function useProfileDialog(state: State | null) {
+  // A dialog belongs to the profile it opened for: another selection, a rename or a load closes it.
+  const scope = JSON.stringify([state?.root_path, state?.selected_profile, state?.profile?.name]);
+  const [open, setOpen] = useState<{ dialog: ProfileDialog; scope: string } | null>(null);
+  return {
+    dialog: open?.scope === scope ? open.dialog : null,
+    open: (dialog: ProfileDialog) => setOpen({ dialog, scope }),
+    close: () => setOpen(null),
+  };
+}
+
+export type ProfileDialogs = ReturnType<typeof useProfileDialog>;
 
 export interface ProfileActionsProps {
   state: State;
   /** The page waits for a command's reply. */
   disabled: boolean;
   send: (command: Command) => Promise<Reply | null>;
+  /** The New profile button and the menu's profile commands (`commands.ts`). */
+  commands: ProfileCommands;
+  dialogs: ProfileDialogs;
   /** The profile menu: the Profile actions button opens it, and so does the profile list's context menu. */
   menu: MenuController;
   chooseFolder: (title: string) => Promise<string | null>;
@@ -30,21 +46,18 @@ export interface ProfileActionsProps {
   latest: () => State | null;
 }
 
+function ProfileMenuItem({ command }: { command: PageCommand }) {
+  return (
+    <MenuItem disabled={command.disabled} onSelect={command.run}>
+      {command.menuLabel ?? command.label}{command.keys && <kbd aria-hidden="true">{command.keys}</kbd>}
+    </MenuItem>
+  );
+}
+
 /** New profile and the profile menu. Every entry but New, Import and Export acts on the selected profile. */
-export function ProfileActions({ state, disabled, send, menu, chooseFolder, latest }: ProfileActionsProps) {
+export function ProfileActions({ state, disabled, send, commands, dialogs, menu, chooseFolder, latest }: ProfileActionsProps) {
   const selected = state.selected_profile;
-  // A dialog belongs to the profile it opened for: another selection, a rename or a load closes it.
-  const scope = JSON.stringify([state.root_path, selected, state.profile?.name]);
-  const [open, setOpen] = useState<{ dialog: ActionDialog; scope: string } | null>(null);
-  const dialog = open?.scope === scope ? open.dialog : null;
-  const [draft, setDraft] = useState('');
-  const close = () => setOpen(null);
-  const full = state.profile_names.length >= state.max_profiles;
-  const last = state.profile_names.length - 1;
-  const begin = (next: ActionDialog) => {
-    setDraft(next === 'rename_profile' || next === 'duplicate_profile' ? state.profile?.name ?? '' : '');
-    setOpen({ dialog: next, scope });
-  };
+  const { dialog, close } = dialogs;
 
   async function exportSelected(row: number): Promise<void> {
     const folder = await chooseFolder(EXPORT_LOCATION);
@@ -53,34 +66,32 @@ export function ProfileActions({ state, disabled, send, menu, chooseFolder, late
 
   return (
     <>
-      <UiButton render={<Button tier="quiet" icon="plus" />} focusableWhenDisabled={disabled} disabled={disabled || full}
-        onClick={() => begin('new_profile')}>New profile</UiButton>
+      <UiButton render={<Button tier="quiet" icon="plus" />} focusableWhenDisabled={disabled}
+        disabled={commands.new_profile.disabled} onClick={commands.new_profile.run}>New profile</UiButton>
       <Menu controller={menu}>
         <MenuTrigger render={<Button />} focusableWhenDisabled={disabled} disabled={disabled || selected === null}>Profile actions</MenuTrigger>
         <MenuContent className="profile-menu">
-          <MenuItem disabled={full} onSelect={() => begin('new_profile')}>New profile</MenuItem>
-          <MenuItem disabled={full || selected === null} onSelect={() => begin('duplicate_profile')}>Duplicate</MenuItem>
-          <MenuItem disabled={selected === null} onSelect={() => begin('rename_profile')}>Rename</MenuItem>
+          <ProfileMenuItem command={commands.new_profile} />
+          <ProfileMenuItem command={commands.duplicate_profile} />
+          <ProfileMenuItem command={commands.rename_profile} />
           <MenuSeparator className="menu-separator" />
-          <MenuItem disabled={selected === null || selected === 0} onSelect={() => void send({ name: 'move_profile', direction: 'up' })}>
-            Move up<kbd aria-hidden="true">Alt+↑</kbd></MenuItem>
-          <MenuItem disabled={selected === null || selected === last} onSelect={() => void send({ name: 'move_profile', direction: 'down' })}>
-            Move down<kbd aria-hidden="true">Alt+↓</kbd></MenuItem>
-          <MenuItem disabled={selected === null || last < 1} onSelect={() => begin('place')}>Move to position...</MenuItem>
+          <ProfileMenuItem command={commands.move_up} />
+          <ProfileMenuItem command={commands.move_down} />
+          <ProfileMenuItem command={commands.move_profile_to} />
           <MenuSeparator className="menu-separator" />
           <MenuItem onSelect={() => void importProfile(state, send, latest)}>Import profile...</MenuItem>
           <MenuItem disabled={selected === null} onSelect={() => { if (selected !== null) void exportSelected(selected); }}>
             Export profile...</MenuItem>
           <MenuSeparator className="menu-separator" />
-          <MenuItem disabled={selected === null} onSelect={() => void send({ name: 'remove_profile' })}>Remove</MenuItem>
+          <ProfileMenuItem command={commands.remove_profile} />
         </MenuContent>
       </Menu>
-      {dialog === 'place' && selected !== null && (
+      {dialog === 'move_profile_to' && selected !== null && (
         <ProfileMoveDialog names={state.profile_names} selected={selected} send={send} onClose={close} />
       )}
-      {dialog && dialog !== 'place' && (
-        <NameDialog command={dialog} state={state} draft={draft} onDraft={setDraft} onClose={close}
-          onDone={() => { void send({ name: dialog, new_name: draft }); close(); }} />
+      {dialog && dialog !== 'move_profile_to' && (
+        <NameDialog key={dialog} command={dialog} state={state} onClose={close}
+          onDone={(name) => { void send({ name: dialog, new_name: name }); close(); }} />
       )}
     </>
   );
@@ -89,13 +100,12 @@ export function ProfileActions({ state, disabled, send, menu, chooseFolder, late
 interface NameDialogProps {
   command: NameCommand;
   state: State;
-  draft: string;
-  onDraft: (text: string) => void;
   onClose: () => void;
-  onDone: () => void;
+  onDone: (name: string) => void;
 }
 
-function NameDialog({ command, state, draft, onDraft, onClose, onDone }: NameDialogProps) {
+function NameDialog({ command, state, onClose, onDone }: NameDialogProps) {
+  const [draft, setDraft] = useState(command === 'new_profile' ? '' : state.profile?.name ?? '');
   const { name, clash } = profileNamePreview(draft, state.profile_names, command === 'rename_profile' ? state.selected_profile : null);
   const valid = !!name && clash < 0;
   return (
@@ -105,11 +115,11 @@ function NameDialog({ command, state, draft, onDraft, onClose, onDone }: NameDia
         <DialogTitle>{nameActions[command]}</DialogTitle>
         <form onSubmit={(event) => {
           event.preventDefault();
-          if (valid) onDone();
+          if (valid) onDone(draft);
         }}>
           <label className="profile-name">
             {command === 'new_profile' ? 'New profile name?' : 'New name?'}
-            <Input name="name" value={draft} onValueChange={onDraft} aria-describedby="profile-name-preview"
+            <Input name="name" value={draft} onValueChange={setDraft} aria-describedby="profile-name-preview"
               onFocus={(event) => event.target.select()} />
           </label>
           <p id="profile-name-preview" aria-live="polite">
