@@ -206,18 +206,18 @@ const SCENES: Record<string, (page: Page, info: TestInfo) => Promise<void>> = {
     await snap(page, info, '11-narrow');
   },
   // F18 R6: 30 profiles, a few with problems; the open one lists its keys with their script marks.
-  async '13-profile-list'(page, info) {
+  async '17-profile-list'(page, info) {
     await openFolder(page, true, 30);
     await page.getByRole('tab', { name: 'Discord', exact: true }).click();
     await page.getByRole('button', { name: 'Key 2, Paste', exact: true }).click();
-    await snap(page, info, '13-profile-list');
+    await snap(page, info, '17-profile-list');
     await page.getByRole('searchbox', { name: 'Filter profiles' }).fill('o');
     await page.getByRole('tab', { name: 'Zoom', exact: true }).click({ button: 'right' });
     await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
-    await snap(page, info, '14-profile-menu');
+    await snap(page, info, '18-profile-menu');
     await page.keyboard.press('Escape');
     await page.setViewportSize({ width: 900, height: 640 });
-    await snap(page, info, '15-profile-list-narrow');
+    await snap(page, info, '19-profile-list-narrow');
   },
 };
 
