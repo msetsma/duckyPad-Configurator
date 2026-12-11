@@ -14,6 +14,7 @@ import { useBackupKeep } from './backupKeep';
 import { useKeyIndex } from './keyIndex';
 import { useZoom } from './zoom';
 import { HeaderEditor } from './editor/HeaderEditor';
+import { mayReplaceScript } from './editor/ScriptEditor';
 import { TextSender } from './editor/textSender';
 import { Inspector } from './Inspector';
 import { PadStage } from './PadStage';
@@ -66,7 +67,7 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
   const state = view.phase === 'ready' ? view.state : null;
   const busy = !!state?.operation;
   const [awaitingReply, setAwaitingReply] = useState(false);
-  const [commandCount, setCommandCount] = useState(0);
+  const [scriptGeneration, setScriptGeneration] = useState(0);
   const locked = busy || awaitingReply;
   text.busy = busy;
   const textIdle = useSyncExternalStore(text.pending.subscribe, text.pending.idle);
@@ -82,7 +83,7 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
     setAwaitingReply(true);
     return text.run(commands).finally(() => {
       setAwaitingReply(false);
-      setCommandCount((n) => n + 1);
+      if (mayReplaceScript(commands)) setScriptGeneration((n) => n + 1);
     });
   }
 
@@ -114,7 +115,7 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
             <EmptyState state={state} locked={locked} send={send}
               chooseFolder={(title, directory) => client.choosePath('askdirectory', title, directory)} />
           } />
-          <Inspector state={state} keywords={view.hello?.keywords ?? null} busy={busy} pending={awaitingReply} stale={!textIdle} generation={commandCount}
+          <Inspector state={state} keywords={view.hello?.keywords ?? null} busy={busy} pending={awaitingReply} stale={!textIdle} generation={scriptGeneration}
             text={text} send={send} />
         </div>
         {busy && <div className="lock" data-testid="busy-overlay" />}

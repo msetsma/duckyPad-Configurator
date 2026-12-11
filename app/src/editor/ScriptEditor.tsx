@@ -11,6 +11,22 @@ import { Button } from '../Button';
 
 const TAB_LABELS: Record<ScriptTab, string> = { press: 'On Press', release: 'On Release' };
 
+/**
+ * Commands that never put another key or another text under the script box, so the box keeps its undo history across
+ * them (B195). Any other command remounts the box, so a new command does until it is listed here.
+ */
+const KEEPS_SCRIPT: ReadonlySet<Command['name']> = new Set<Command['name']>([
+  'get_state', 'save', 'export_profiles', 'close_request', 'fetch_stdlib', 'open_link', 'open_app_folder',
+  'set_backup_keep', 'rename_profile', 'set_profile_color', 'set_keydown_color', 'set_keydown_color_enabled',
+  'set_dim_unused', 'rename_key', 'set_key_color', 'set_key_custom_color', 'set_allow_abort', 'set_dont_repeat',
+  'check_script', 'store_header',
+]);
+
+/** The commands may replace the selected key or its text, so the script box must show the core's text again. */
+export function mayReplaceScript(commands: readonly Command[]): boolean {
+  return commands.some((command) => !KEEPS_SCRIPT.has(command.name));
+}
+
 export interface ScriptEditorProps {
   state: State;
   /** The selected key; the panel is shown only for a slot that holds a key (G5). */
@@ -21,7 +37,7 @@ export interface ScriptEditorProps {
   pending: boolean;
   /** The text shown is newer than the check shown. */
   stale: boolean;
-  /** Grows after each command the page sent; another command may have replaced the key (a swap onto it). */
+  /** Grows after each command the page sent that may have replaced the key or its text (`mayReplaceScript`). */
   generation: number;
   onText: (edit: StoreScript) => void;
   send: (commands: readonly Command[]) => void;
@@ -65,7 +81,7 @@ export function ScriptEditor({ state, keyEditor, readOnly, pending, stale, gener
             title="duckyScript Instructions" onClick={() => send([{ name: 'open_link', link: 'duckyscript_docs' }])} />
         </div>
         <TabsPanel value={tab}>
-          {/* A new editor per profile, key and tab, and after each command: its own undo history (KY-27), the text the core shows. */}
+          {/* A new editor per profile, key and tab, and after each command that may replace its text: its own undo history (KY-27), the text the core shows. */}
           <CodeEditor key={`${state.root_path}\u0000${profile}:${slot}:${tab}:${generation}`} label={`${TAB_LABELS[tab]} script`}
             initialText={heldText?.(textTarget({ name: 'store_script', profile, slot, tab, text: '' })) ?? keyEditor.script} readOnly={readOnly} check={check}
             onChange={(text) => onText({ name: 'store_script', profile, slot, tab, text })}

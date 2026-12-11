@@ -22,7 +22,7 @@ interface InspectorProps {
   pending: boolean;
   /** The editors hold text the core has not stored yet. */
   stale: boolean;
-  /** Grows after each command the page sent (`ScriptEditor`). */
+  /** Grows after each command the page sent that may replace the script box's text (`ScriptEditor`). */
   generation: number;
   text: TextSender;
   send: (command: Command | readonly Command[]) => Promise<Reply | null>;
