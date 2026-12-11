@@ -3,6 +3,7 @@
 The real flow runs over the ``connect_fakes`` port fakes; nothing talks to a device.
 """
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -85,13 +86,51 @@ def test_a_folder_that_fails_to_load_keeps_the_target(tmp_path: Path) -> None:
     assert state.device.connection_type == state.device.usbmsc
 
 
+USE_ON = 'Which duckyPad are you planning to use this backup on?'
+
+
+@pytest.mark.parametrize(
+    ('name', 'tree', 'slot'),
+    [
+        ('duckyPad_Pro_backup_2026-12-10T08-00-00', 'pro_typical', 3),
+        ('duckyPad_backup_2026-12-10T08-00-00', 'dp20_typical', 4),
+    ],
+    ids=['pro', 'dp20'],
+)
+def test_a_save_backup_tells_its_model_so_only_the_target_is_asked(
+    tmp_path: Path, name: str, tree: str, slot: int
+) -> None:
+    """F18 R7: a backup Save named says its key layout; the 2020 tree's key 4 lands in the Pro's slot 5."""
+    folder = tmp_path / 'backups' / name
+    shutil.copytree(TREES / tree, folder)
+    state = _connected(edited=False)
+    gui = FakeGui(yes_no=[True])
+    connect_flow.open_folder(state, make_connect_run(tmp_path, gui, state, scan=_no_scan).ports, str(folder))
+    assert gui.asked == [USE_ON]
+    assert state.root_path == str(folder)
+    key = state.profiles[0].keylist[slot]
+    assert key is not None
+    assert key.index == slot + 1
+
+
+@pytest.mark.parametrize('name', ['duckyPad_Pro_backup_2026-12-10T08-00-00_device_before_save', 'target'])
+def test_any_other_folder_asks_which_model_made_it(tmp_path: Path, name: str) -> None:
+    """The copy of the target next to a backup keeps the target's own layout, so it is asked too."""
+    folder = tmp_path / name
+    shutil.copytree(TREES / 'pro_typical', folder)
+    state = _connected(edited=False)
+    gui = FakeGui(yes_no=[True, True])
+    connect_flow.open_folder(state, make_connect_run(tmp_path, gui, state, scan=_no_scan).ports, str(folder))
+    assert gui.asked == ['Which duckyPad model was this backup made from?', USE_ON]
+
+
 class _GoneGui(FakeGui):
     """A UI that answers the first ``answered`` Yes/No choices, then is gone (the core's bridge raises)."""
 
     def __init__(self, answered: int) -> None:
         super().__init__(yes_no=[True] * answered)
 
-    def askyesno(self, title: str | None = None, message: str | None = None) -> bool:
+    def askyesno(self, title: str | None = None, message: str | None = None, *, buttons: object = None) -> bool:
         if not self.yes_no:
             raise connect_flow.ChoiceUnansweredError
         return super().askyesno(title, message)

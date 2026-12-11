@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 
 from dpconfig.adapters.console_log import console
 from dpconfig.service_layer import stale_key_files
-from dpconfig.service_layer.ui_ports import ChoiceUnansweredError
+from dpconfig.service_layer.ui_ports import Buttons, ChoiceUnansweredError
 from dpconfig.service_layer.update_label import UpdateLabel
 
 
@@ -39,7 +39,8 @@ class HeadlessDialogs:
     refused: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
 
-    def askyesno_warning(self, title: str, message: str) -> bool:
+    def askyesno_warning(self, title: str, message: str, *, buttons: Buttons | None = None) -> bool:
+        del buttons  # --yes answers, not a button
         console.warning('%s: %s', title, _one_line(message))
         if self.yes:
             console.info('  --yes: answered Yes')
@@ -50,12 +51,16 @@ class HeadlessDialogs:
             raise ChoiceUnansweredError(title)
         return False
 
-    def askyesno(self, title: str | None = None, message: str | None = None) -> bool:
+    def askyesno(self, title: str | None = None, message: str | None = None, *, buttons: Buttons | None = None) -> bool:
+        del buttons
         console.warning('%s: %s', title or 'Question', _one_line(message))
         self.refused.append(title or _one_line(message))
         raise ChoiceUnansweredError(_one_line(message))
 
-    def askokcancel(self, title: str | None = None, message: str | None = None) -> bool:
+    def askokcancel(
+        self, title: str | None = None, message: str | None = None, *, buttons: Buttons | None = None
+    ) -> bool:
+        del buttons
         console.warning('%s: %s', title or 'Question', _one_line(message))
         console.info('  answered Cancel')
         return False
@@ -63,7 +68,10 @@ class HeadlessDialogs:
     def showinfo(self, title: str | None = None, message: str | None = None) -> None:
         console.info('%s: %s', title or 'Info', _one_line(message))
 
-    def showwarning(self, title: str | None = None, message: str | None = None) -> None:
+    def showwarning(
+        self, title: str | None = None, message: str | None = None, *, buttons: Buttons | None = None
+    ) -> None:
+        del buttons
         console.warning('%s: %s', title or 'Warning', _one_line(message))
 
     def showerror(self, title: str | None = None, message: str | None = None) -> None:

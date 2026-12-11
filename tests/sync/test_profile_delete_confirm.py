@@ -116,8 +116,8 @@ def test_text_for_a_delete() -> None:
         '- Work\n'
         '- Games\n'
         '\n'
-        'Yes: save and delete them.\n'
-        'No: cancel the save. Nothing on the duckyPad changes; your edits stay in the app and in the new backup.'
+        'Delete 2 profiles: save and delete them.\n'
+        'Cancel save: nothing on the duckyPad changes; your edits stay in the app and in the new backup.'
     )
 
 
@@ -133,8 +133,8 @@ def test_text_for_a_rename_mentions_renames() -> None:
         'A renamed profile is saved this way: the old name is removed and the new name added. '
         'If that is all you did, nothing is lost.\n'
         '\n'
-        'Yes: save and delete them.\n'
-        'No: cancel the save. Nothing on the folder changes; your edits stay in the app and in the new backup.'
+        'Delete 1 profile: save and delete them.\n'
+        'Cancel save: nothing on the folder changes; your edits stay in the app and in the new backup.'
     )
 
 

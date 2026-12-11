@@ -108,6 +108,7 @@ class FakePad:
             backup_path=str(self.tmp_path / 'backups'),
             open_mac_linux_instruction=lambda: self._record('instructions'),
             load_tree=profile_store.load_tree,
+            backup_is_pro=profile_store.backup_is_pro,
             has_unsaved_changes=ui.has_unsaved_changes,
         )
 

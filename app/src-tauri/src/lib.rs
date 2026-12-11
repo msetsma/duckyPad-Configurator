@@ -30,6 +30,11 @@
 //!   warnings the page sends with `page_log`.
 //! - The main window comes back with its last size, position and maximised state
 //!   (`window_state`); it starts hidden and is shown once placed.
+//! - `install_app_update` downloads the release the core's update check found (`app_update`)
+//!   and then asks the core to close, like the close button: a running Save refuses it and
+//!   unsaved edits get their question. A close the core allows hides the window, ends the
+//!   core's input, waits for the core to exit (so no installer replaces a running core),
+//!   installs and restarts. A refused close drops the download.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
@@ -37,7 +42,7 @@ use std::process::{ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::Mutex;
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 #[cfg(target_os = "macos")]
@@ -49,6 +54,7 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
+mod app_update;
 mod close_clock;
 mod core_log;
 mod core_path;
@@ -58,6 +64,8 @@ use close_clock::CloseClock;
 use shell_log::Level;
 
 const QUIT_ID: &str = "quit";
+/// How long an update install waits for the core to exit after its input ends.
+const CORE_EXIT_WAIT: Duration = Duration::from_secs(30);
 
 /// Set once the app may exit: the core allowed the close, or it is gone.
 static CLOSING: AtomicBool = AtomicBool::new(false);
@@ -238,7 +246,59 @@ fn start_core(app: &AppHandle) -> Result<(), String> {
 
 fn exit_now(app: &AppHandle) {
     CLOSING.store(true, Ordering::SeqCst);
+    if let Some(update) = app_update::take() {
+        let app = app.clone();
+        // Off the main thread: the macOS install may run a script on it and wait.
+        thread::spawn(move || install_update(&app, &update));
+        return;
+    }
     app.exit(0);
+}
+
+/// Install a downloaded update once the core has exited, then restart the app.
+fn install_update(app: &AppHandle, update: &app_update::Downloaded) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.hide();
+    }
+    core().stdin = None;
+    if !core_gone_within(CORE_EXIT_WAIT) {
+        shell_log::write(
+            Level::Error,
+            "updater",
+            "the core did not exit, so the update is not installed",
+        );
+        app.exit(0);
+        return;
+    }
+    // A Windows install exits this process without the `RunEvent::Exit` that saves the window.
+    window_state::save(app);
+    let version = update.version();
+    match update.install() {
+        Ok(()) => shell_log::write(Level::Info, "updater", &format!("installed {version}")),
+        Err(e) => shell_log::write(
+            Level::Error,
+            "updater",
+            &format!("cannot install {version}: {e}"),
+        ),
+    }
+    app.request_restart();
+}
+
+/// Wait until the core process has ended (or never started), at most `limit`.
+fn core_gone_within(limit: Duration) -> bool {
+    let deadline = Instant::now() + limit;
+    loop {
+        {
+            let state = core();
+            if state.exited || state.start_error.is_some() {
+                return true;
+            }
+        }
+        if Instant::now() >= deadline {
+            return false;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
 }
 
 /// Ask the core whether the app may close. True when the close is held back (asked now or
@@ -312,6 +372,15 @@ fn close_reply(app: &AppHandle, msg: &Value) {
     CLOSE_PENDING.store(0, Ordering::SeqCst);
     if msg["ok"] == true {
         exit_now(app);
+    } else if let Some(update) = app_update::take() {
+        shell_log::write(
+            Level::Info,
+            "updater",
+            &format!(
+                "the close was refused, {} is not installed",
+                update.version()
+            ),
+        );
     }
 }
 
@@ -396,6 +465,24 @@ fn page_log(level: String, message: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Download release `tag` (the core's `app_update.tag`), then close the app to install it.
+#[tauri::command]
+async fn install_app_update(app: AppHandle, tag: String) -> Result<(), String> {
+    let downloaded = app_update::download(&app, &tag).await.inspect_err(|e| {
+        shell_log::write(Level::Warning, "updater", &format!("{tag}: {e}"));
+    })?;
+    shell_log::write(
+        Level::Info,
+        "updater",
+        &format!("downloaded {}, closing to install it", downloaded.version()),
+    );
+    app_update::hold(downloaded);
+    if !request_close(&app) {
+        exit_now(&app);
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn core_status() -> Value {
     let state = core();
@@ -440,6 +527,7 @@ pub fn run() {
     let builder = builder.menu(app_menu);
     builder
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .on_menu_event(|app, event| {
             if event.id() == QUIT_ID && !request_close(app) {
                 exit_now(app);
@@ -477,6 +565,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             core_send,
             core_status,
+            install_app_update,
             page_log,
             pick_path
         ])

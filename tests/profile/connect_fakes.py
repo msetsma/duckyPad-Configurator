@@ -40,17 +40,17 @@ class FakeGui:
     calls: list[str] = field(default_factory=list)
     asked: list[str | None] = field(default_factory=list)
 
-    def askyesno(self, title: str | None = None, message: str | None = None) -> bool:
+    def askyesno(self, title: str | None = None, message: str | None = None, *, buttons: object = None) -> bool:
         del title
         self.asked.append(message)
         return self.yes_no.pop(0)
 
-    def askokcancel(self, title: str | None = None, message: str | None = None) -> bool:
+    def askokcancel(self, title: str | None = None, message: str | None = None, *, buttons: object = None) -> bool:
         del title
         self.asked.append(message)
         return self.ok_cancel.pop(0)
 
-    def askyesno_warning(self, title: str, message: str) -> bool:
+    def askyesno_warning(self, title: str, message: str, *, buttons: object = None) -> bool:
         self.calls.append(f'warning:{title}:{message}')
         return self.replace_answers.pop(0)
 
@@ -149,6 +149,7 @@ def make_connect_run(tmp_path: Path, gui: FakeGui, state: Session, **deps: objec
         backup_path=str(tmp_path / 'backups'),
         open_mac_linux_instruction=gui.record('instructions'),
         load_tree=profile_store.load_tree,
+        backup_is_pro=profile_store.backup_is_pro,
         has_unsaved_changes=state.has_unsaved_changes,
     )
     ports = ConnectPorts(dialogs=gui, status=gui, grid=gui, deps=replace(defaults, **deps))

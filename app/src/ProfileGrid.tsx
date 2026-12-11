@@ -60,7 +60,9 @@ ${profile.name}`;
     if (editable) send({ name: 'select_key', slot });
   }
 
-  const { drag, start, takeClick } = useKeyDrag(grid, (slot) => editable && keys.has(slot), (source, destination) => {
+  // A drag belongs to one profile and one module page, like a carry (B192).
+  const dragScope = `${scope}\n${state.expansion_page}`;
+  const { drag, start, takeClick } = useKeyDrag(grid, dragScope, (slot) => editable && keys.has(slot), (source, destination) => {
     // A drop on a slot swaps and selects it; a drop off every slot selects the dragged key again.
     if (destination === null) select(source);
     else move(source, destination);

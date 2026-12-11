@@ -10,10 +10,13 @@ call. They pass ``dpp_is_fw_compatible`` as the callable Connect gets as
 from dpconfig.domain import fw_window
 from dpconfig.domain.fw_window import FwStatus
 from dpconfig.service_layer import update_label
-from dpconfig.service_layer.ui_ports import DeviceInfo, FwGatePorts
+from dpconfig.service_layer.ui_ports import Buttons, DeviceInfo, FwGatePorts
 
 
 __all__ = ['dpp_is_fw_compatible', 'fw_update_click', 'is_dp_fw_valid', 'print_fw_update_label']
+
+_TOO_LOW_BUTTONS = Buttons(yes='Open update guide', no='Close')
+_TOO_HIGH_BUTTONS = Buttons(yes='Open app updates', no='Close')
 
 
 def fw_update_click(ports: FwGatePorts, dp_info_dict: DeviceInfo) -> None:
@@ -48,11 +51,11 @@ def is_dp_fw_valid(ports: FwGatePorts, dp_info_dict: DeviceInfo) -> FwStatus:
         return status
     supported = _supported_text(dp_info_dict, window)
     if status == FwStatus.TOO_LOW and ports.dialogs.askokcancel(
-        'Info', f'duckyPad firmware too old!\n\n{supported}\n\nSee how to update it?'
+        'Info', f'duckyPad firmware too old!\n\n{supported}\n\nSee how to update it?', buttons=_TOO_LOW_BUTTONS
     ):
         fw_update_click(ports, dp_info_dict)
     elif status == FwStatus.TOO_HIGH and ports.dialogs.askokcancel(
-        'Info', f'duckyPad firmware too new!\n\n{supported}\n\nSee how to update this app?'
+        'Info', f'duckyPad firmware too new!\n\n{supported}\n\nSee how to update this app?', buttons=_TOO_HIGH_BUTTONS
     ):
         ports.app_update_click()
     return status

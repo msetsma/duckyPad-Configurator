@@ -27,7 +27,7 @@ from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.profile_limit import max_profile_count
 from dpconfig.domain.profile_names import is_name_taken
 from dpconfig.service_layer.app_state import AppState
-from dpconfig.service_layer.ui_ports import ProfileListPorts
+from dpconfig.service_layer.ui_ports import Buttons, ProfileListPorts
 
 
 __all__ = [
@@ -46,6 +46,7 @@ __all__ = [
 
 _REMOVE_TITLE = 'Remove profile'
 _REMOVE_TEXT = 'Remove profile "{name}" and all its keys?\n\nThis cannot be undone.'
+_REMOVE_BUTTONS = Buttons(yes='Remove profile', no='Cancel', danger=True)
 _HALFSTEP_NOTICE = (
     'howdy!',
     "This doubles the rotary encoder's sensitivity.\n\nOnly for SMOOTH encoders!\n\nLeave unchecked if unsure.",
@@ -116,7 +117,7 @@ def remove_selected(state: AppState, ports: ProfileListPorts) -> None:
     if not selection:
         return
     name = state.session.profiles[selection[0]].name
-    if not ports.dialogs.askyesno_warning(_REMOVE_TITLE, _REMOVE_TEXT.format(name=name)):
+    if not ports.dialogs.askyesno_warning(_REMOVE_TITLE, _REMOVE_TEXT.format(name=name), buttons=_REMOVE_BUTTONS):
         return
     state.session.profiles.pop(selection[0])
     _reselect(state, ports, selection[0])

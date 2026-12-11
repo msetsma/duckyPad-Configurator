@@ -219,12 +219,14 @@ def _show_folder(path: str) -> None:
 def start_app_update_check(app: AppState, view: EditorView, version: str) -> None:
     """Show "Checking..." and start the app update check; the flow thread shows its result later."""
 
-    def show(style: update_label.UpdateLabel) -> None:
-        view.app_update = AppUpdate(text=style.text, update_available=style.clickable)
+    def show(style: update_label.UpdateLabel, tag: str | None = None) -> None:
+        view.app_update = AppUpdate(
+            text=style.text, update_available=style.clickable, tag=tag if style.clickable else None
+        )
 
     show(update_label.app_checking_label(version))
     startup_checks.start_app_update_check(
-        app, version, lambda status: show(update_label.app_update_label(status, version))
+        app, version, lambda result: show(update_label.app_update_label(result.status, version), result.newest_tag)
     )
 
 
@@ -378,7 +380,9 @@ class Operations:
             unsaved = self._app.session.has_unsaved_changes()
         except Exception:  # gate: catch-all: Yes must always close the window (close_flow._close_idle)
             logger.exception('close_request: the unsaved check failed')
-        if unsaved and not self._dialogs.askyesno_warning(close_flow.UNSAVED_TITLE, close_flow.UNSAVED_TEXT):
+        if unsaved and not self._dialogs.askyesno_warning(
+            close_flow.UNSAVED_TITLE, close_flow.UNSAVED_TEXT, buttons=close_flow.UNSAVED_BUTTONS
+        ):
             raise CommandCancelledError('the window stays open')
 
     def fetch_stdlib(self, command: FetchStdlib) -> None:

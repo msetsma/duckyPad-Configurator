@@ -62,7 +62,7 @@ class YesGui(RecordingGui):
 
     questions: list[str] = field(default_factory=list)
 
-    def askyesno_warning(self, title: str, message: str) -> bool:
+    def askyesno_warning(self, title: str, message: str, *, buttons: object = None) -> bool:
         del title
         self.questions.append(message)
         return True

@@ -2,7 +2,7 @@
 // dpconfig.entrypoints.core_process.ts_types. Do not edit; regenerate from the repo root with
 // uv --directory src run python -m dpconfig.entrypoints.core_process.ts_types
 
-export const PROTOCOL = 4;
+export const PROTOCOL = 6;
 
 /** `State.operation` while another core holds the one-core lock: every edit and operation is refused. */
 export const OTHER_SESSION = 'other_session';
@@ -486,7 +486,8 @@ export interface ErrorMessage {
  * A dialog of the running command. The command waits until the UI sends its ``Answer`` with this ``id``.
  *
  * Questions come one at a time. ``choices`` holds the rows of ``pick_device`` as text, and
- * ``devices`` the same rows as columns; both are empty for every other kind.
+ * ``devices`` the same rows as columns; both are empty for every other kind. ``buttons``: what the
+ * buttons say; null leaves the UI's Yes and No, OK and Cancel, or OK.
  */
 export interface Question {
   readonly type: 'question';
@@ -496,6 +497,7 @@ export interface Question {
   readonly message: string | null;
   readonly choices: readonly string[];
   readonly devices: readonly DeviceChoice[];
+  readonly buttons: QuestionButtons | null;
 }
 
 /**
@@ -534,11 +536,13 @@ export interface AppSettings {
 /**
  * The app update label: "This app (<version>): Checking...", then the check's result.
  *
- * ``update_available`` marks the label that offers the release page.
+ * ``update_available`` marks the label that offers the update. ``tag`` is the newest release's tag while
+ * ``update_available``, else None: the shell installs that release (F2 6.1).
  */
 export interface AppUpdate {
   readonly text: string;
   readonly update_available: boolean;
+  readonly tag: string | null;
 }
 
 /**
@@ -665,6 +669,18 @@ export interface ProfileView {
   readonly upper_halfstep: boolean;
   readonly lower_halfstep: boolean;
   readonly keys: readonly KeyView[];
+}
+
+/**
+ * What a question's buttons say (F18 R7).
+ *
+ * ``yes`` is the button that answers ``true`` (OK; the one button of a message), ``no`` the one that
+ * answers ``false`` (Cancel), null for a message. ``danger``: ``yes`` deletes or discards data.
+ */
+export interface QuestionButtons {
+  readonly yes: string;
+  readonly no: string | null;
+  readonly danger: boolean;
 }
 
 /**

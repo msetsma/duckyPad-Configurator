@@ -240,6 +240,29 @@ describe('drag to swap (G8, G19)', () => {
     fireEvent.click(source);
     expect(send).toHaveBeenCalledTimes(2);
   });
+
+  it('a drag is dropped when the profile changes under it (B192)', () => {
+    const { send, rerender } = setup();
+    drag(slot('Key 1, Copy'), slot('Key 6, empty'));
+    // PageDown or Ctrl+2 while the button is down: the grid now shows another profile.
+    const other = { ...PROFILE, name: 'Games', keys: [key(0, 'Jump'), key(1, 'Run')] };
+    rerender(<ProfileGrid state={{ ...STATE, selected_profile: 1, profile: other }} profile={other} disabled={false} send={send} />);
+    const source = slot('Key 1, Jump');
+    expect(source.closest('li')).not.toHaveClass('dragged');
+    const target = slot('Key 4, empty');
+    fireEvent.pointerUp(target, { clientX: 60, clientY: 60 });
+    fireEvent.click(target);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('a drag is dropped when the module page changes under it (B192)', () => {
+    const { send, rerender } = setup();
+    drag(slot('Key 1, Copy'), slot('Key 6, empty'));
+    rerender(<ProfileGrid state={{ ...STATE, expansion_page: 1 }} profile={PROFILE} disabled={false} send={send} />);
+    expect(slot('Key 1, Copy').closest('li')).not.toHaveClass('dragged');
+    fireEvent.pointerUp(slot('Key 4, empty'), { clientX: 60, clientY: 60 });
+    expect(send).not.toHaveBeenCalled();
+  });
 });
 
 describe('undo (K10, KY-17)', () => {

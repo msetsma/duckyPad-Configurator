@@ -339,13 +339,13 @@ class ScriptedUi:  # gate: mutable: a recorder; answers run out into the kind's 
             raise ChoiceUnansweredError
         return NO_ANSWER[kind]
 
-    def askyesno(self, title: str | None = None, message: str | None = None) -> bool:
+    def askyesno(self, title: str | None = None, message: str | None = None, *, buttons: object = None) -> bool:
         return self._ask(QuestionKind.ASKYESNO, title, message)
 
-    def askokcancel(self, title: str | None = None, message: str | None = None) -> bool:
+    def askokcancel(self, title: str | None = None, message: str | None = None, *, buttons: object = None) -> bool:
         return self._ask(QuestionKind.ASKOKCANCEL, title, message)
 
-    def askyesno_warning(self, title: str, message: str) -> bool:
+    def askyesno_warning(self, title: str, message: str, *, buttons: object = None) -> bool:
         return self._ask(QuestionKind.ASKYESNO_WARNING, title, message)
 
     def showinfo(self, title: str | None = None, message: str | None = None) -> None:
@@ -354,7 +354,7 @@ class ScriptedUi:  # gate: mutable: a recorder; answers run out into the kind's 
     def showerror(self, title: str | None = None, message: str | None = None) -> None:
         self._ask(QuestionKind.SHOWERROR, title, message)
 
-    def showwarning(self, title: str | None = None, message: str | None = None) -> None:
+    def showwarning(self, title: str | None = None, message: str | None = None, *, buttons: object = None) -> None:
         self._ask(QuestionKind.SHOWWARNING, title, message)
 
     def askdirectory(self) -> str:

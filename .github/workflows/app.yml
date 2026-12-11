@@ -147,3 +147,6 @@ jobs:
   package:
     if: github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/app-package.yml
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
