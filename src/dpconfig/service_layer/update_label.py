@@ -26,7 +26,7 @@ def app_checking_label(version: str) -> UpdateLabel:
 
 
 def app_update_label(status: int, version: str) -> UpdateLabel:
-    """The "This app" label for a ``check_update.get_pc_app_update_status`` result."""
+    """The "This app" label for a ``check_update.get_pc_app_update`` status."""
     prefix = 'This app (' + version + '): '
     if status == UpdateStatus.NO_UPDATE:
         return UpdateLabel(prefix + 'Up to date', clickable=False)

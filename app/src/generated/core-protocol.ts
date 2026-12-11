@@ -2,7 +2,7 @@
 // dpconfig.entrypoints.core_process.ts_types. Do not edit; regenerate from the repo root with
 // uv --directory src run python -m dpconfig.entrypoints.core_process.ts_types
 
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 
 /** `State.operation` while another core holds the one-core lock: every edit and operation is refused. */
 export const OTHER_SESSION = 'other_session';
@@ -534,11 +534,13 @@ export interface AppSettings {
 /**
  * The app update label: "This app (<version>): Checking...", then the check's result.
  *
- * ``update_available`` marks the label that offers the release page.
+ * ``update_available`` marks the label that offers the update. ``tag`` is the newest release's tag while
+ * ``update_available``, else None: the shell installs that release (F2 6.1).
  */
 export interface AppUpdate {
   readonly text: string;
   readonly update_available: boolean;
+  readonly tag: string | null;
 }
 
 /**

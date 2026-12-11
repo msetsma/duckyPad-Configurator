@@ -197,19 +197,21 @@ def test_app_update_status_reaches_show_on_this_thread(monkeypatch: pytest.Monke
     monkeypatch.setattr(threading, 'excepthook', lambda args: None)
     versions: list[str] = []
 
-    def check(version: str) -> UpdateStatus:
+    found = check_update.AppUpdateCheck(UpdateStatus.UPDATE_AVAILABLE, 'v1.3.0')
+
+    def check(version: str) -> check_update.AppUpdateCheck:
         versions.append(version)
         if is_failing:
             raise CheckFailedError
-        return UpdateStatus.UPDATE_AVAILABLE
+        return found
 
-    monkeypatch.setattr(check_update, 'get_pc_app_update_status', check)
-    shown: list[tuple[UpdateStatus, threading.Thread]] = []
+    monkeypatch.setattr(check_update, 'get_pc_app_update', check)
+    shown: list[tuple[check_update.AppUpdateCheck, threading.Thread]] = []
     state = make_app_state()
     startup_checks.start_app_update_check(
-        state, '1.2.3', lambda status: shown.append((status, threading.current_thread()))
+        state, '1.2.3', lambda result: shown.append((result, threading.current_thread()))
     )
     state.background.finish(startup_checks.APP_UPDATE_CHECK, state.jobs)
-    expected = UpdateStatus.UNKNOWN if is_failing else UpdateStatus.UPDATE_AVAILABLE
+    expected = check_update.AppUpdateCheck(UpdateStatus.UNKNOWN) if is_failing else found
     assert shown == [(expected, threading.current_thread())]
     assert versions == ['1.2.3']

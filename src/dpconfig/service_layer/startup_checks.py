@@ -89,13 +89,15 @@ def finish_stdlib_fetch(state: AppState, status: StatusLine) -> None:
         status.set(shown)
 
 
-def start_app_update_check(state: AppState, version: str, show: Callable[[check_update.UpdateStatus], object]) -> None:
-    """Check for a newer app release; ``show`` gets the status later, on the flow thread (``UNKNOWN`` if it raised)."""
+def start_app_update_check(
+    state: AppState, version: str, show: Callable[[check_update.AppUpdateCheck], object]
+) -> None:
+    """Check for a newer app release; ``show`` gets the result later, on the flow thread (``UNKNOWN`` if it raised)."""
 
-    def check() -> check_update.UpdateStatus:
-        return check_update.get_pc_app_update_status(version)
+    def check() -> check_update.AppUpdateCheck:
+        return check_update.get_pc_app_update(version)
 
-    def show_status(status: check_update.UpdateStatus | None) -> None:
-        show(check_update.UpdateStatus.UNKNOWN if status is None else status)
+    def show_status(result: check_update.AppUpdateCheck | None) -> None:
+        show(check_update.AppUpdateCheck(check_update.UpdateStatus.UNKNOWN) if result is None else result)
 
     state.background.start(APP_UPDATE_CHECK, check, show_status)
