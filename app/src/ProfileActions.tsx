@@ -96,16 +96,18 @@ interface OpenProfileDialogProps {
   state: State;
   dialogs: ProfileDialogs;
   send: (command: Command) => Promise<Reply | null>;
+  /** A command or question is running: the dialog stays, with its text, but cannot submit until it ends. */
+  locked: boolean;
 }
 
 /** The profile dialog that is open, if any. */
-export function OpenProfileDialog({ state, dialogs: { dialog, close }, send }: OpenProfileDialogProps) {
+export function OpenProfileDialog({ state, dialogs: { dialog, close }, send, locked }: OpenProfileDialogProps) {
   const selected = state.selected_profile;
   if (dialog === 'move_profile_to') {
-    return selected !== null && <ProfileMoveDialog names={state.profile_names} selected={selected} send={send} onClose={close} />;
+    return selected !== null && <ProfileMoveDialog names={state.profile_names} selected={selected} send={send} onClose={close} locked={locked} />;
   }
   return dialog && (
-    <NameDialog key={dialog} command={dialog} state={state} onClose={close}
+    <NameDialog key={dialog} command={dialog} state={state} onClose={close} locked={locked}
       onDone={(name) => { void send({ name: dialog, new_name: name }); close(); }} />
   );
 }
@@ -115,9 +117,10 @@ interface NameDialogProps {
   state: State;
   onClose: () => void;
   onDone: (name: string) => void;
+  locked: boolean;
 }
 
-function NameDialog({ command, state, onClose, onDone }: NameDialogProps) {
+function NameDialog({ command, state, onClose, onDone, locked }: NameDialogProps) {
   const [draft, setDraft] = useState(command === 'new_profile' ? '' : state.profile?.name ?? '');
   const { name, clash } = profileNamePreview(draft, state.profile_names, command === 'rename_profile' ? state.selected_profile : null);
   const valid = !!name && clash < 0;
@@ -128,7 +131,7 @@ function NameDialog({ command, state, onClose, onDone }: NameDialogProps) {
         <DialogTitle>{nameActions[command]}</DialogTitle>
         <form onSubmit={(event) => {
           event.preventDefault();
-          if (valid) onDone(draft);
+          if (valid && !locked) onDone(draft);
         }}>
           <label className="profile-name">
             {command === 'new_profile' ? 'New profile name?' : 'New name?'}
@@ -141,7 +144,7 @@ function NameDialog({ command, state, onClose, onDone }: NameDialogProps) {
           </p>
           <div className="question-actions">
             <DialogClose render={<Button />}>Cancel</DialogClose>
-            <Button type="submit" tier="primary" disabled={!valid}>{nameActions[command]}</Button>
+            <Button type="submit" tier="primary" disabled={!valid || locked}>{nameActions[command]}</Button>
           </div>
         </form>
       </DialogContent>

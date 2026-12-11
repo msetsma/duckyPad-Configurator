@@ -114,7 +114,7 @@ export function ProfileList({ state, busy, pending, asking, send, commands, dial
           <ProfileActions state={state} disabled={pending} send={send} commands={commands} menu={menu}
             chooseFolder={chooseFolder} latest={latest} />
         )}
-        {state && <OpenProfileDialog state={state} dialogs={dialogs} send={send} />}
+        {state && <OpenProfileDialog state={state} dialogs={dialogs} send={send} locked={busy || asking || locked} />}
       </div>
       {names.length > 0 && (
         <label className="profile-search">
