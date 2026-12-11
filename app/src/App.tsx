@@ -24,7 +24,6 @@ import { KeySettings } from './KeySettings';
 import { onUndoKey } from './keyUndo';
 import { useShortcuts } from './shortcuts';
 import { useBackupKeep } from './backupKeep';
-import { SettingsDialog } from './SettingsDialog';
 import { useZoom } from './zoom';
 import { HeaderEditor } from './editor/HeaderEditor';
 import { ScriptEditor } from './editor/ScriptEditor';
@@ -130,18 +129,10 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
           )}
           {state && (
             <MoreMenu state={state} disabled={locked} blocked={busy || !!view.question} send={send}
-              chooseFolder={(title) => client.choosePath('askdirectory', title)} latest={() => client.getView().state} />
+              chooseFolder={(title) => client.choosePath('askdirectory', title)} latest={() => client.getView().state}
+              settings={{ theme, onTheme, zoom, backupKeep }} />
           )}
           {state && <HeaderEditor state={state} busy={busy} pending={awaitingReply} stale={!textIdle} onText={text.put} run={run} />}
-          <label className="theme-pick">
-            Theme
-            <select value={theme} onChange={(e) => onTheme(e.target.value as ThemeChoice)}>
-              <option value="system">System</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select>
-          </label>
-          <SettingsDialog zoom={zoom} backupKeep={backupKeep} />
         </header>
         <main className="stage">
           <section className="canvas">

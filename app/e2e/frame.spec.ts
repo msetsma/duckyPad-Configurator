@@ -40,7 +40,10 @@ test('frame: handshake, theme, busy overlay and an error, against the fake backe
   await expect(html).toHaveAttribute('data-theme', 'light');
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(html).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Settings...' }).click();
   await page.getByLabel('Theme').selectOption('light');
+  await page.keyboard.press('Escape');
   await expect(html).toHaveAttribute('data-theme', 'light');
 
   // The busy overlay follows state.operation and the frame turns inert.
@@ -63,5 +66,8 @@ test('frame: handshake, theme, busy overlay and an error, against the fake backe
   // A reload asks for the state again and keeps the theme choice.
   await page.reload();
   await expect(status).toContainText('Not connected');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Settings...' }).click();
   await expect(page.getByLabel('Theme')).toHaveValue('light');
 });

@@ -3,6 +3,13 @@ import type { Transport } from './transport';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
 
+/** The choices in the order Settings lists them, with their labels. */
+export const THEME_CHOICES: readonly (readonly [ThemeChoice, string])[] = [
+  ['system', 'System'],
+  ['light', 'Light'],
+  ['dark', 'Dark'],
+];
+
 const KEY = 'duckypad.theme';
 const DARK = '(prefers-color-scheme: dark)';
 

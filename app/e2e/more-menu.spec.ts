@@ -35,3 +35,26 @@ test('import, export, backups, the stdlib fetch and a link from the More menu', 
   await expect.poll(() => page.evaluate(() => window.__fakeCore?.exported ?? []))
     .toEqual(['/example/profiles/duckyPad_Profile_Imported.zip']);
 });
+
+test('Settings and the shortcut sheet from the app menu; Ctrl+K stays free (F18 R10)', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('status')).toContainText('Not connected');
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Settings...' }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await expect(settings.getByLabel('Theme')).toBeVisible();
+  await expect(settings).not.toContainText('DUCKYPAD_');
+  await settings.getByRole('button', { name: 'Close' }).click();
+  await expect(settings).toHaveCount(0);
+
+  await page.keyboard.press('Shift+Slash');
+  const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await expect(sheet).toContainText('Ctrl+Shift+K');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+
+  await page.keyboard.press('Control+k');
+  await page.keyboard.press('Control+Shift+K');
+  await expect.poll(() => page.evaluate(() => (window.__fakeCore?.sent ?? [])
+    .filter((m) => m.type === 'cmd' && m.command.name === 'connect').length)).toBe(1);
+});

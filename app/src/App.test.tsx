@@ -268,11 +268,18 @@ describe('questions, flush and close', () => {
 });
 
 describe('theme', () => {
+  /** The theme lives in Settings, behind the More menu (F18 R10). */
+  async function themeSelect() {
+    await userEvent.click(await screen.findByRole('button', { name: /^More/ }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Settings...' }));
+    return screen.findByRole('combobox', { name: 'Theme' });
+  }
+
   it('starts on system and stores the choice', async () => {
     setup();
-    const select = screen.getByRole('combobox', { name: 'Theme' });
-    expect(select).toHaveValue('system');
     expect(document.documentElement.dataset.theme).toBe('light');
+    const select = await themeSelect();
+    expect(select).toHaveValue('system');
     await userEvent.selectOptions(select, 'dark');
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(localStorage.getItem('duckypad.theme')).toBe('dark');
@@ -283,14 +290,14 @@ describe('theme', () => {
     const fake = new FakeCore();
     fake.setWindowTheme = async (theme) => void calls.push(theme);
     render(<App transport={fake} />);
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Theme' }), 'light');
+    await userEvent.selectOptions(await themeSelect(), 'light');
     expect(calls).toEqual([null, 'light']);
   });
 
-  it('restores a stored choice', () => {
+  it('restores a stored choice', async () => {
     localStorage.setItem('duckypad.theme', 'dark');
     setup();
-    expect(screen.getByRole('combobox', { name: 'Theme' })).toHaveValue('dark');
     expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(await themeSelect()).toHaveValue('dark');
   });
 });
