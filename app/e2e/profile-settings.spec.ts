@@ -23,11 +23,11 @@ test('edit profile colors, dimming and encoder sensitivity on a Pro', async ({ p
   await picker.getByRole('textbox', { name: 'Hex color' }).fill('#fafafa');
   await picker.getByRole('button', { name: 'Apply' }).click();
   const keys = page.getByRole('list', { name: 'Keys', exact: true }).getByRole('listitem');
-  await expect(keys.first()).toHaveCSS('background-color', 'rgb(250, 250, 250)');
+  await expect(keys.first()).toHaveCSS('--c', '#fafafa');
   await expect(keys.first()).toHaveCSS('color', 'rgb(0, 0, 0)');
   await expect(background).toBeFocused();
   await page.getByRole('checkbox', { name: 'Dim unused keys' }).click();
-  await expect(keys.nth(1)).toHaveCSS('background-color', 'rgb(250, 250, 250)');
+  await expect(keys.nth(1)).toHaveCSS('--c', '#fafafa');
 
   const upper = page.getByRole('checkbox', { name: 'Increase upper encoder sensitivity' });
   const lower = page.getByRole('checkbox', { name: 'Increase lower encoder sensitivity' });
@@ -45,7 +45,7 @@ test('edit profile colors, dimming and encoder sensitivity on a Pro', async ({ p
   await expect(upper).toBeChecked();
   await expect(lower).not.toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Dim unused keys' })).not.toBeChecked();
-  await expect(keys.first()).toHaveCSS('background-color', 'rgb(250, 250, 250)');
+  await expect(keys.first()).toHaveCSS('--c', '#fafafa');
   await page.getByRole('tab', { name: 'Media' }).click();
   await expect(upper).not.toBeChecked();
   await expect(lower).toBeChecked();

@@ -16,6 +16,12 @@
   --danger: #b3261e; --danger-bg: #fceae8; --danger-line: #d9443b;
   --scrim: rgba(244, 245, 247, 0.65);
   --shadow-pop: 0 1px 2px rgba(20, 24, 31, 0.08), 0 8px 24px -10px rgba(20, 24, 31, 0.28);
+  /* The drawn pad (F18 R4) keeps the hardware's colours in both themes: a black case, metal knobs, a black OLED.
+     The key colours are the profile's and never change with the theme. */
+  --device-top: #26282d; --device-mid: #1a1b1f; --device-bot: #141518; --device-edge: #0d0e10;
+  --on-device: #c9ced6; --on-device-2: #a2a9b3; --silk: #8d939c; --cap-empty: #2a2c31;
+  --metal: #dadde1; --metal-2: #8f949b; --oled: #030304; --oled-ink: #f3f5f7; --shine: #ffffff; --shade: #000000;
+  --shadow-device: 0 1px 1px rgba(16, 18, 22, 0.25), 0 10px 22px -8px rgba(16, 18, 22, 0.45), 0 34px 64px -24px rgba(16, 18, 22, 0.55);
 
   --font: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, Ubuntu, Cantarell, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, Ubuntu, Cantarell, sans-serif;
@@ -35,6 +41,8 @@
   --danger: #ff8e86; --danger-bg: #3a1f1d; --danger-line: #e5534b;
   --scrim: rgba(15, 16, 18, 0.65);
   --shadow-pop: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 28px -10px rgba(0, 0, 0, 0.7);
+  --device-top: #30333a; --device-mid: #212328; --device-bot: #191a1e;
+  --shadow-device: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 14px 30px -8px rgba(0, 0, 0, 0.85), 0 40px 70px -24px rgba(0, 0, 0, 0.95);
 }
 
 * { box-sizing: border-box; }
@@ -121,7 +129,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .empty-state { background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--radius-xl); padding: 20px var(--space-5);
   box-shadow: var(--shadow-pop); text-align: center; display: grid; gap: 10px; width: min(340px, 100%); }
 .empty-state p, .loaded { margin: 0; color: var(--ink-2); }
-.profile-panel { margin: auto; min-width: 0; }
+.profile-panel { flex: 1; align-self: stretch; display: flex; min-width: 0; min-height: 0; }
 
 /* Inspector (right): Key, Script and Profile tabs; the open panel scrolls on its own. */
 .inspector { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--line); background: var(--chrome); }
@@ -169,27 +177,141 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
   background: var(--color-slider-background); }
 .profile-color-picker [data-slot$="-thumb"] { width: 16px; height: 16px; border: 2px solid white;
   box-shadow: 0 0 0 1px black; background: var(--color-picker-color); border-radius: 50%; translate: -50% -50%; }
-.profile-grid { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: var(--space-5); }
+.profile-grid { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .profile-grid h2 { margin: 0 0 10px; font: 600 var(--text-xl)/1.1 var(--font-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .profile-grid h3 { margin: 0; font: 600 var(--text-md)/1.2 var(--font-display); }
-.profile-grid ol { display: grid; list-style: none; margin: 0; padding: 0; gap: 5px; }
-.profile-grid section { min-width: 0; }
-.aux-keys { display: grid; gap: var(--space-4); }
-.profile-grid .encoder-keys { grid-template-columns: repeat(3, 1fr); margin-top: var(--space-2); }
-.profile-grid .module-keys { grid-template-columns: repeat(4, 1fr); }
-.module-heading { display: flex; align-items: center; gap: 6px; margin-bottom: var(--space-2); }
+.profile-grid ol { list-style: none; margin: 0; }
+
+/* The pad as hardware (F18 R4; layout from mockup D, docs/ui-redesign/mockups/d-mixed.html). The area is a size
+   container, and every size is in key pitches (--p, one key plus one gap) fitted to it: the case beside the knob
+   actions over the module strip. A landscape profile turns the whole case a quarter to the left; each cap's face
+   and the Pro's OLED turn back, so the text stays upright. */
+.pad-area { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center;
+  --cols: 4; --side: 1.7; --case: calc(var(--cols) + var(--side) + 0.53); --tall: 5.41;
+  --aside: clamp(112px, 22cqi, 156px); --aside-gap: var(--space-4); --below: 0.3; --below-px: 106px;
+  --span-x: var(--case); --span-y: var(--tall); }
+.pad-area[data-model="dp20"] { --cols: 3; --side: 1.62; --aside: 0px; --aside-gap: 0px; --below: 0; --below-px: 0px; }
+.pad-area[data-landscape] { --span-x: var(--tall); --span-y: var(--case); }
+.pad-scene { display: grid; gap: var(--space-4);
+  --p: min(80px, calc((100cqi - var(--aside) - var(--aside-gap)) / var(--span-x)),
+    calc((100cqb - var(--below-px)) / (var(--span-y) + var(--below))));
+  --g: calc(var(--p) * 0.12); --u: calc(var(--p) - var(--g)); --pad: calc(var(--p) * 0.265); }
+.rig { display: flex; align-items: flex-start; justify-content: center; gap: var(--aside-gap); }
+.pad-area[data-landscape] .rig { flex-direction: row-reverse; }
+/* The wrapper holds the case's footprint, so a turned case takes its turned place. */
+.pad-wrap { --dw: calc(var(--case) * var(--p)); --dh: calc(var(--tall) * var(--p));
+  position: relative; flex: none; width: var(--dw); height: var(--dh); }
+.pad-area[data-landscape] .pad-wrap { width: var(--dh); height: var(--dw); }
+.device { --ring: var(--accent); position: absolute; left: 50%; top: 50%; width: var(--dw); height: var(--dh);
+  display: flex; gap: var(--g); padding: var(--pad); border-radius: calc(var(--p) * 0.235);
+  background: linear-gradient(180deg, var(--device-top) 0%, var(--device-mid) 38%, var(--device-bot) 100%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--shine) 11%, transparent), inset 0 -2px 0 color-mix(in srgb, var(--shade) 55%, transparent),
+    var(--shadow-device);
+  transform: translate(-50%, -50%); }
+.pad-area[data-landscape] .device { transform: translate(-50%, -50%) rotate(-90deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .pad-wrap { transition: width 0.35s ease, height 0.35s ease; }
+  .device, .cap-face, .oled-screen { transition: transform 0.35s ease; }
+}
+
+/* Keycaps in the key's colour (else the profile's); an unnamed key recedes to a dark, unlit cap when the profile dims
+   unused keys (UA-6). The key number shows only on a hovered, focused or selected cap. */
+.pad-keys { display: grid; grid-template-columns: repeat(var(--cols), var(--u)); grid-template-rows: repeat(5, var(--u));
+  gap: var(--g); flex: none; padding: 0; }
+.cap { --c: var(--cap-empty); position: relative; display: flex; border-radius: calc(var(--u) * 0.16); color: var(--t, var(--on-device));
+  background: radial-gradient(130% 105% at 50% 8%, color-mix(in oklab, var(--c) 75%, var(--shine)) 0%, var(--c) 52%,
+    color-mix(in oklab, var(--c) 78%, var(--shade)) 100%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c) 55%, var(--shade)), inset 0 -4px 0 color-mix(in oklab, var(--c) 70%, var(--shade)),
+    inset 0 2px 0 color-mix(in oklab, var(--c) 55%, var(--shine)), 0 2px 3px color-mix(in srgb, var(--shade) 60%, transparent),
+    0 0 18px -3px color-mix(in oklab, var(--c) 60%, transparent); }
+.cap-face { position: absolute; inset: 0; display: grid; place-content: center; padding: 4px; text-align: center; border-radius: inherit; }
+.pad-area[data-landscape] .cap-face { transform: rotate(90deg); }
+.cap .key-label { font: 600 clamp(10px, calc(var(--u) * 0.2), 14px)/1.12 var(--font); white-space: pre; overflow: hidden; }
+.cap .key-label small { display: block; font-weight: 400; }
+.cap .key-number { position: absolute; top: 3px; left: 5px; font-size: 10px; line-height: 1; opacity: 0; }
+.cap:is(:hover, .selected) .key-number, .cap .key-hit:focus-visible .key-number { opacity: 0.8; }
+.cap .empty-key { font: 400 calc(var(--u) * 0.3)/1 var(--font); color: var(--on-device-2); opacity: 0; }
+.cap:hover .empty-key { opacity: 1; }
+/* A pressed cap shows the profile's custom key-down colour (--kd on the keys), as the pad lights a held key. */
+.cap:not(.dragged) .key-hit:active { background: var(--kd, transparent); }
+.cap.selected, .cap.drop-target { outline: 3px solid var(--accent); outline-offset: 2px; }
+.cap.dragged { outline: 3px dashed var(--accent); outline-offset: 2px; }
+/* Focus sits inside the cap, dark then yellow, so it reads on every key colour and differs from the selection. */
+.cap .key-hit:focus-visible { outline: 2px solid var(--accent); outline-offset: -5px; box-shadow: inset 0 0 0 3px var(--shade); }
+
+/* The case's right column, placed in pitches from its top left: USB-C on the top edge, the knobs (RE1 upper, RE2
+   lower), the OLED, the minus and plus buttons, and the expansion port on the Pro's right side. */
+.side { position: relative; flex: none; width: calc(var(--side) * var(--p));
+  --usb-x: 0.22; --kx: 0.9; --kd: 0.78; --k1y: 0.06; --k2y: 1.36;
+  --oy: 2.2; --oh: 1.66; --aw: 1.4; --ah: 1.4; --ay: 0.1; --by: 4.48; --bm: 0.22; --bp: 1.12; --bs: 0.26; }
+.pad-area[data-model="dp20"] .side { --usb-x: 0.3; --oy: 2.72; --oh: 0.98; --aw: 1.38; --ah: 0.69; --by: 4.42; --bm: 0.23; --bp: 0.97; }
+.usb { position: absolute; top: calc(-1 * var(--pad) - 3px); left: calc(var(--usb-x) * var(--p)); width: calc(0.5 * var(--p));
+  height: calc(0.17 * var(--p) + 3px); border-radius: 2px 2px 5px 5px; background: linear-gradient(180deg, var(--metal), var(--metal-2)); }
+.usb::after { content: ""; position: absolute; left: 16%; right: 16%; top: 3px; height: 38%; border-radius: 3px; background: var(--device-edge); }
+.pad-knob { position: absolute; left: calc(var(--kx) * var(--p)); width: calc(var(--kd) * var(--p)); aspect-ratio: 1; border-radius: 50%;
+  background: repeating-conic-gradient(var(--metal-2) 0deg 3deg, var(--metal) 3deg 6deg);
+  box-shadow: 0 4px 8px color-mix(in srgb, var(--shade) 60%, transparent), 0 0 0 1.5px var(--device-edge); }
+.pad-knob::before { content: ""; position: absolute; inset: 10%; border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, var(--oled-ink) 0%, var(--metal) 48%, var(--metal-2) 100%); }
+.pad-knob.k1 { top: calc(var(--k1y) * var(--p)); }
+.pad-knob.k2 { top: calc(var(--k2y) * var(--p)); }
+.pad-knob[data-on] { box-shadow: 0 4px 8px color-mix(in srgb, var(--shade) 60%, transparent), 0 0 0 1.5px var(--device-edge), 0 0 0 4px var(--accent); }
+.oled { position: absolute; left: 0; right: 0; top: calc(var(--oy) * var(--p)); height: calc(var(--oh) * var(--p)); border-radius: 4px;
+  background: var(--device-edge); box-shadow: 0 0 0 1px var(--shade), 0 0 0 2px color-mix(in srgb, var(--shine) 7%, transparent); }
+.oled-screen { position: absolute; left: calc((var(--side) - var(--aw)) / 2 * var(--p)); top: calc(var(--ay) * var(--p));
+  width: calc(var(--aw) * var(--p)); height: calc(var(--ah) * var(--p)); padding: 3px 2px; overflow: hidden; background: var(--oled); }
+/* The Pro turns its screen with the profile; the 2020's firmware ignores landscape, so its screen turns with the case. */
+.pad-area[data-model="pro"][data-landscape] .oled-screen { transform: rotate(90deg); }
+.oled-title { display: block; padding: 2px 3px; border-radius: 1px; background: var(--oled-ink); color: var(--oled);
+  font: 700 clamp(7px, calc(var(--p) * 0.13), 11px)/1.1 var(--mono); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hw { position: absolute; top: calc(var(--by) * var(--p)); width: calc(var(--bs) * var(--p)); aspect-ratio: 1; border-radius: 2px;
+  background: linear-gradient(180deg, var(--metal), var(--metal-2)); }
+.hw::before { content: ""; position: absolute; inset: 24%; border-radius: 50%; background: var(--device-mid); }
+.hw::after { content: attr(data-sign); position: absolute; left: -50%; right: -50%; top: calc(100% + 1px); text-align: center;
+  font: 600 calc(0.17 * var(--p))/1 var(--font); color: var(--silk); }
+.pad-area[data-landscape] .hw::after { rotate: 90deg; }
+.hw.minus { left: calc(var(--bm) * var(--p)); }
+.hw.plus { left: calc(var(--bp) * var(--p)); }
+.exp-port { position: absolute; right: calc(-1 * var(--pad) - 3px); top: calc(2.3 * var(--p)); width: 5px; height: calc(0.55 * var(--p));
+  border-radius: 2px; background: var(--device-edge); box-shadow: 0 0 0 1px color-mix(in srgb, var(--shine) 10%, transparent); }
+
+/* Knob actions beside the case: turn right, turn left and push of RE1, then of RE2, each with its colour chip. */
+.encoder-keys { flex: none; display: grid; gap: 1px; width: var(--aside); margin-top: var(--pad); padding: var(--space-1);
+  background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); }
+.knob-action:nth-child(4) { margin-top: var(--space-1); padding-top: var(--space-1); border-top: 1px solid var(--line); }
+.knob-action .key-hit { display: grid; grid-template-columns: 8px auto minmax(0, 1fr); align-items: center; gap: 6px; min-height: 26px;
+  padding: 3px 6px; border-radius: var(--radius-md); }
+.knob-action .key-hit:hover { background: var(--surface-2); }
+.knob-action.selected .key-hit { background: color-mix(in oklab, var(--accent) 22%, var(--surface)); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.knob-action .swatch { width: 8px; height: 8px; border-radius: 2px; background: var(--c, transparent); box-shadow: inset 0 0 0 1px var(--edge); }
+.knob-action .key-number { font: var(--text-xs)/1.2 var(--mono); color: var(--ink-2); }
+.knob-action .key-label { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.knob-action.dim .swatch { visibility: hidden; }
+/* An empty action or channel shows only its caption; a + on hover, as on an empty cap. */
+:is(.knob-action, .channel) .empty-key { opacity: 0; }
+:is(.knob-action, .channel):hover .empty-key { opacity: 1; }
+.knob-action .empty-key { color: var(--ink-3); }
+
+/* The expansion module: its own strip under the pad, one page of 8 channels, each a jack ringed in its colour. */
+.expansion { contain: inline-size; min-width: 0; }
+.module-heading { display: flex; align-items: center; gap: 6px; height: var(--control-h-sm); margin-bottom: var(--space-2); }
 .module-heading h3 { flex: 1; }
 .module-heading .btn { --control-h: var(--control-h-sm); }
-.key-face { display: flex; align-items: flex-start; flex-direction: column; justify-content: space-between; gap: var(--space-1);
-  padding: 5px; min-width: 64px; min-height: 48px; border: 1px solid var(--edge); border-radius: var(--radius-md);
-  background: var(--surface-2); color: var(--ink-2); }
-/* Key sizes follow the pad stage (a size container), so the keys and the knob and module column fit beside each other. */
-.pad-keys .key-face { min-height: clamp(44px, 11cqb, 88px); min-width: clamp(48px, calc((100cqi - 300px) / 5), 94px); }
-.aux-keys .key-face { min-height: clamp(40px, 7cqb, 48px); min-width: clamp(40px, calc((100cqi - 300px) / 8), 64px); }
-.key-number { padding: 1px 3px; border-radius: 3px; background: var(--surface); color: var(--ink-2); font-size: 10px; }
-.key-label { align-self: center; margin: auto; font: 600 var(--text-base)/1.1 var(--mono); text-align: center; white-space: pre-line; overflow-wrap: anywhere; }
-.key-label small { display: block; font-weight: 400; }
-.empty-key { align-self: center; margin: auto; padding: 0 var(--space-1); border-radius: 50%; background: var(--surface); color: var(--ink-2); }
+.module-keys { --ring: var(--accent); display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; padding: var(--space-2);
+  border-radius: var(--radius-xl); background: linear-gradient(180deg, var(--device-top), var(--device-bot));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--shine) 10%, transparent), var(--shadow-device); }
+.channel .key-hit { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  height: calc(var(--p) * 0.3 + 40px); width: 100%; padding: 2px; border-radius: var(--radius-md); color: var(--on-device); }
+.channel .key-hit:hover { background: color-mix(in srgb, var(--shine) 6%, transparent); }
+.channel.selected .key-hit { background: color-mix(in srgb, var(--shine) 10%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
+.channel .swatch { flex: none; width: calc(var(--p) * 0.3); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, var(--oled) 0 34%, var(--metal-2) 36% 48%, var(--device-mid) 50%); box-shadow: 0 0 0 2px var(--c, var(--cap-empty)); }
+.channel .key-number { font-size: var(--text-xs); line-height: 1.1; color: var(--on-device-2); }
+.channel :is(.key-label, .empty-key) { max-width: 100%; font-size: var(--text-sm); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.channel .key-label { font-weight: 600; }
+.channel .empty-key { color: var(--on-device-2); }
+:is(.knob-action, .channel).dragged .key-hit { outline: 2px dashed var(--ring); outline-offset: -2px; }
+:is(.knob-action, .channel).drop-target .key-hit { outline: 2px solid var(--ring); outline-offset: -2px; }
 /* Key grid edits (slice 4.4): each slot is a button; selection, drag and the keyboard carry. */
 .grid-heading { display: flex; align-items: center; gap: 10px; margin-bottom: var(--space-1); }
 .grid-heading h2 { flex: 1; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -201,14 +323,9 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .grid-hint { --hint-lines: 3; min-height: calc(var(--hint-lines) * 1.4 * var(--text-sm) + var(--space-1) + 22px); align-content: start; }
 @container (max-width: 560px) { .grid-hint { --hint-lines: 4; } }
 .grid-hint .undo { --control-h: 22px; padding: 0 var(--space-2); color: var(--accent-ink); }
-.key-face { position: relative; padding: 0; }
-.key-hit { flex: 1; align-self: stretch; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between;
-  gap: var(--space-1); min-width: 0; padding: 5px; border: 0; border-radius: inherit; background: transparent; color: inherit; text-align: inherit;
-  touch-action: none; user-select: none; }
+.key-hit { position: relative; flex: 1; width: 100%; min-width: 0; padding: 0; border: 0; border-radius: inherit; background: transparent; color: inherit;
+  text-align: inherit; touch-action: none; user-select: none; }
 .key-hit[aria-disabled="true"] { cursor: default; }
-.key-face.selected { box-shadow: 0 0 0 3px var(--ring); }
-.key-face.dragged { outline: 3px dashed var(--ring); outline-offset: 1px; }
-.key-face.drop-target { box-shadow: 0 0 0 3px var(--ring); }
 .move-mark { position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit; background: var(--accent);
   color: var(--on-accent); font-weight: 600; text-align: center; white-space: pre-line; pointer-events: none; }
 

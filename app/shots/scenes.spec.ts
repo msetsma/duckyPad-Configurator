@@ -118,6 +118,22 @@ const SCENES: Record<string, (page: Page, info: TestInfo) => Promise<void>> = {
     await expect(page.getByRole('button', { name: 'Activation color' })).toBeEnabled();
     await snap(page, info, '14-profile-settings');
   },
+  // F18 R4: the case turns a quarter left for a landscape profile; a selected knob action rings its knob.
+  async '15-pro-landscape'(page, info) {
+    await openFolder(page);
+    await button(page, 'Rotate').click();
+    await expect(button(page, 'Rotate')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: /^Encoder 1 turn left/ }).click();
+    await page.waitForTimeout(400);
+    await snap(page, info, '15-pro-landscape');
+  },
+  async '16-2020-landscape'(page, info) {
+    await openFolder(page, false);
+    await button(page, 'Rotate').click();
+    await expect(button(page, 'Rotate')).toHaveAttribute('aria-pressed', 'true');
+    await page.waitForTimeout(400);
+    await snap(page, info, '16-2020-landscape');
+  },
   // The main flow at a human pace, for video review (`pnpm shots --video --only=tour`).
   // Each beat also saves a frame; the frames end up in one contact sheet, 99-tour-sheet.png.
   async '99-tour'(page, info) {
