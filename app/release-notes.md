@@ -2,6 +2,8 @@ The new duckyPad Configurator, release @TAG@. It replaces the Tk app (4.1.x), wh
 
 Download the file for your system below. To check a download, compare its SHA-256 with `SHA256SUMS.txt`.
 
+The app installs later releases itself: when one is out, **More** shows **Update available**, and the app asks before it installs and restarts. `latest.json`, the `.sig` files and the macOS `.app.tar.gz` are for that updater; you do not need to download them. On Linux the update asks for your password, as a package install does.
+
 ### Windows
 
 Run `duckypad-configurator_…_windows_x64-setup.exe`. It installs for your user only; no administrator rights are needed. It sets up Microsoft Edge WebView2 if Windows lacks it.
