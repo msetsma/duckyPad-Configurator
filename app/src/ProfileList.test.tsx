@@ -46,7 +46,7 @@ describe('profile list', () => {
     expect(names()).toEqual(['Shortcuts', 'Zoom']); // the selected profile stays in view (B203)
     await user.clear(search());
     await user.type(search(), 'nothing like it');
-    expect(within(list()).queryAllByRole('tab')).toEqual([]);
+    expect(names()).toEqual(['Shortcuts']);
     expect(screen.getByText('No profile matches "nothing like it".')).toBeVisible();
     await user.keyboard('{Escape}');
     expect(search()).toHaveValue('');
@@ -64,7 +64,7 @@ describe('profile list', () => {
     expect(names()).toEqual(['Work', 'Zoom']);
 
     within(list()).getByRole('tab', { name: 'Work' }).focus();
-    await user.keyboard('{Control>}5{/Control}'); // Shortcuts, Work, Media, Zoom, Discord
+    await user.keyboard('{Control>}6{/Control}'); // Shortcuts, Work, Media, Photoshop, Zoom, Discord
     await screen.findByRole('heading', { name: 'Discord' });
     expect(within(list()).getByRole('tab', { name: 'Discord' })).toHaveAttribute('aria-selected', 'true');
     expect(search()).toHaveValue('zoo');
