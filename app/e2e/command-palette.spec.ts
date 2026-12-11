@@ -1,0 +1,48 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// F20: Ctrl+K finds a command, a profile and a key by name, all from the keyboard.
+async function openFolder(page: Page) {
+  await page.getByRole('button', { name: 'Open folder' }).click();
+  const question = page.getByRole('alertdialog');
+  for (let i = 0; i < 2; i++) await question.getByRole('button', { name: 'Yes' }).click();
+  await expect(page.getByRole('list', { name: 'Keys', exact: true })).toBeVisible();
+}
+
+test('the command palette runs a command, shows a profile and selects a key of another profile', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('status')).toContainText('Not connected');
+  const palette = page.getByRole('dialog', { name: 'Command palette' });
+  const search = palette.getByRole('combobox', { name: 'Find a command, profile or key' });
+
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(search).toBeFocused();
+  await expect(palette.getByRole('option', { name: /^Save/ })).toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.type('shortcuts');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toContainText('Find a command, profile or key');
+  await page.keyboard.press('Escape');
+
+  await openFolder(page);
+  await page.getByRole('tab', { name: 'Media' }).click();
+  await page.getByRole('tab', { name: 'Shortcuts' }).click();
+  await expect(page.getByRole('tab', { name: 'Shortcuts' })).toHaveAttribute('aria-selected', 'true');
+
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('media');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Escape');
+  await expect(palette).toHaveCount(0);
+
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('play');
+  await expect(palette.getByRole('option', { name: /^Play/ })).toContainText('Media · Key 1');
+  await page.keyboard.press('Enter');
+  await expect(palette).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Media' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('button', { name: 'Key 1, Play' })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('shortcuts');
+  await page.getByRole('option', { name: /^Shortcuts.*Profile 1/ }).click();
+  await expect(page.getByRole('tab', { name: 'Shortcuts' })).toHaveAttribute('aria-selected', 'true');
+});

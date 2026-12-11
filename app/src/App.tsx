@@ -3,11 +3,14 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Button } from './Button';
 import { CoreClient, type UiError } from './core/client';
 import type { Command, Reply } from './generated/core-protocol';
-import { MoreMenu } from './MoreMenu';
+import { CommandPalette, usePalette } from './CommandPalette';
+import { pageCommands } from './commands';
+import { MoreMenu, useMenuDialogs } from './MoreMenu';
 import { DevicePicker } from './DevicePicker';
 import { QuestionDialog } from './QuestionDialog';
 import { useShortcuts } from './shortcuts';
 import { useBackupKeep } from './backupKeep';
+import { useKeyIndex } from './keyIndex';
 import { useZoom } from './zoom';
 import { HeaderEditor } from './editor/HeaderEditor';
 import { TextSender } from './editor/textSender';
@@ -85,6 +88,11 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
   useShortcuts(state, !locked, send);
   const zoom = useZoom(transport, state?.settings.ui_scale ?? null);
   const backupKeep = useBackupKeep(client, state);
+  const menu = useMenuDialogs(state);
+  const commands = state ? pageCommands({ state, locked, asking: !!view.question, send, latest: () => client.getView().state,
+    openDialog: menu.setDialog, expectFetch: menu.fetchResult.expect, zoom }) : [];
+  const keys = useKeyIndex(state);
+  const [palette, setPalette] = usePalette(!!state && !locked && !view.question);
 
   return (
     <div className="app">
@@ -93,8 +101,8 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
         <TitleBar>
           {state && <HeaderEditor state={state} busy={busy} pending={awaitingReply} stale={!textIdle} onText={text.put} run={run} />}
           {state && (
-            <MoreMenu state={state} disabled={locked} blocked={busy || !!view.question} send={send}
-              chooseFolder={(title) => client.choosePath('askdirectory', title)} latest={() => client.getView().state}
+            <MoreMenu state={state} disabled={locked} blocked={busy || !!view.question} commands={commands} menu={menu} send={send}
+              chooseFolder={(title) => client.choosePath('askdirectory', title)}
               settings={{ theme, onTheme, zoom, backupKeep }} installUpdate={(tag) => transport.installAppUpdate(tag)} />
           )}
         </TitleBar>
@@ -108,6 +116,9 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
       </Tabs>
 
       <StatusBar view={view} state={state} busy={busy} pending={awaitingReply} send={send} />
+
+      {palette && state &&
+        <CommandPalette state={state} locked={locked} commands={commands} keys={keys} send={send} onClose={() => setPalette(false)} />}
 
       {view.question?.kind === 'pick_device' &&
         <DevicePicker key={view.question.id} question={view.question} onAnswer={(row) => client.answer(view.question!.id, row)} />}

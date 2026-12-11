@@ -438,3 +438,25 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 button.fw-label.update { padding: 0; border: none; background: none; color: var(--warn); font-weight: 600; text-decoration: underline; cursor: pointer; }
 /* F17: the firmware update buttons under the label. */
 .fw-actions { display: flex; gap: var(--space-1); flex: none; }
+
+/* F20: the command palette, high in the window so the pad stays in view under it. */
+.question.palette { top: 12vh; bottom: auto; width: min(560px, calc(100vw - 32px)); max-height: 70vh; padding: 0; overflow: hidden;
+  display: flex; flex-direction: column; }
+.palette-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.palette [data-slot="command"] { display: flex; flex-direction: column; min-height: 0; }
+.palette-input { height: 44px; padding: 0 var(--space-4); border: 0; border-bottom: 1px solid var(--line); outline: 0; background: none;
+  color: var(--ink); font: var(--text-md) var(--font); }
+.palette-input::placeholder { color: var(--ink-3); }
+.palette-list { overflow-y: auto; padding: var(--space-1); }
+.palette-empty { padding: var(--space-4); color: var(--ink-2); }
+.palette-empty:not([data-empty]) { display: none; }
+.palette-group-label { padding: var(--space-2) var(--space-3) var(--space-1); color: var(--ink-3); font-size: var(--text-xs); font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.04em; }
+.palette-item { display: flex; align-items: baseline; gap: var(--space-2); padding: 6px var(--space-3); border-radius: var(--radius-sm); cursor: pointer; }
+.palette-label { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-detail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); font-size: var(--text-sm); }
+.palette-item kbd { margin-left: auto; flex: none; font: inherit; font-size: var(--text-sm); color: var(--ink-2); }
+.palette-item[data-highlighted] { background: var(--accent); color: var(--on-accent); }
+.palette-item[data-highlighted] .palette-detail, .palette-item[data-highlighted] kbd { color: inherit; }
+.palette-item[data-disabled] { color: var(--ink-3); cursor: default; }
+.palette-item[data-disabled] .palette-detail, .palette-item[data-disabled] kbd { color: var(--ink-3); }
