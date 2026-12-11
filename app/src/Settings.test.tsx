@@ -27,9 +27,24 @@ async function start(core = new FakeCore()) {
 }
 
 async function openSettings(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: 'Settings' }));
+  await user.click(screen.getByRole('button', { name: /^More/ }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Settings...' }));
   return screen.findByRole('dialog', { name: 'Settings' });
 }
+
+describe('the Settings dialog (F18 R10)', () => {
+  it('opens from the app menu and holds the theme, with no environment variable names and no shortcut list', async () => {
+    const { user } = await start();
+    expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
+    expect(screen.queryByLabelText('Theme')).toBeNull();
+    const dialog = await openSettings(user);
+    expect(dialog.textContent).not.toMatch(/DUCKYPAD_/);
+    expect(within(dialog).queryByText('Save')).toBeNull();
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Theme' }), 'dark');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(localStorage.getItem('duckypad.theme')).toBe('dark');
+  });
+});
 
 describe('zoom steps and keys', () => {
   it('steps through the browser zoom steps, from between steps to the nearest one that way', () => {
@@ -151,9 +166,9 @@ describe('backups to keep (B23)', () => {
   it('turns the count box off while an operation runs', async () => {
     const core = coreWith();
     const { user } = await start(core);
-    act(() => core.startOperation('save'));
     const dialog = await openSettings(user);
-    expect(within(dialog).getByRole('textbox', { name: 'Backups to keep' })).toBeDisabled();
+    act(() => core.startOperation('save'));
+    await waitFor(() => expect(within(dialog).getByRole('textbox', { name: 'Backups to keep' })).toBeDisabled());
     expect(dialog).toHaveTextContent('Wait for the running operation to end');
   });
 

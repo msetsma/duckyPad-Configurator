@@ -62,8 +62,9 @@ To try the packages without a release, run the [app workflow](https://github.com
 | `src/Button.tsx`, `src/icons.tsx`, `src/tokens.test.ts` | The look of direction D (F18 R2): the one button (tiers primary, secondary, quiet, danger; a ui-sdk part renders it through `render`), the icon set, and the contrast check of the `styles.css` tokens in both themes |
 | `src/SaveButton.tsx` | Save (slice 4.8): the button, Ctrl+S or Cmd+S, the Unsaved badge; the core asks every Save question |
 | `src/closeGuard.ts` | The page's side of the close guard (slice 4.10): the text of a close refused during an operation |
-| `src/shortcuts.ts` | Keyboard shortcuts for the main actions (A18): Ctrl+O, Ctrl+K, Ctrl+1 to 9, Page Up and Down, `[` and `]` |
-| `src/zoom.ts`, `backupKeep.ts`, `SettingsDialog.tsx` | The Settings dialog: zoom (A4, Ctrl+=, Ctrl+-, Ctrl+0; `DUCKYPAD_UI_SCALE` is the default), the backups Save keeps (B23), the shortcut list |
+| `src/shortcuts.ts` | Keyboard shortcuts for the main actions (A18): Ctrl+O, Ctrl+Shift+K, Ctrl+1 to 9, Page Up and Down, `[` and `]`; Ctrl+K is kept free for the command palette (F20) |
+| `src/zoom.ts`, `backupKeep.ts`, `SettingsDialog.tsx` | The Settings dialog, opened from the More menu: theme (A3), zoom (A4, Ctrl+=, Ctrl+-, Ctrl+0; `DUCKYPAD_UI_SCALE` is the default), the backups Save keeps (B23) |
+| `src/ShortcutSheet.tsx` | The keyboard shortcut sheet, opened from the More menu or with `?` |
 | `src-tauri/src/lib.rs` | Starts the core in its own process group, passes messages, logs stderr; never kills the core (stdin end of file on exit) |
 | `src-tauri/src/shell_log.rs`, `src/pageLog.ts` | The shell's log `<app data>/logs/shell.log` (F16): the shell's own lines and the page's errors and warnings (`page_log`), never script or typed text |
 | `src-tauri/src/window_state.rs` | Window size memory (A5): restores the last size, position and maximised state in logical px, clamped to its monitor or centred, and writes `window-state.json` in the app config folder at exit |

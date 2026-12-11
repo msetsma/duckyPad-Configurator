@@ -94,9 +94,15 @@ const SCENES: Record<string, (page: Page, info: TestInfo) => Promise<void>> = {
     await snap(page, info, '09-connect-picker');
   },
   async '10-settings'(page, info) {
-    await button(page, 'Settings').click();
+    await button(page, 'More').click();
+    await page.getByRole('menuitem', { name: 'Settings...' }).click();
     await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
     await snap(page, info, '10-settings');
+  },
+  async '12-shortcuts'(page, info) {
+    await page.keyboard.press('Shift+Slash');
+    await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+    await snap(page, info, '12-shortcuts');
   },
   // The main flow at a human pace, for video review (`pnpm shots --video --only=tour`).
   // Each beat also saves a frame; the frames end up in one contact sheet, 99-tour-sheet.png.
