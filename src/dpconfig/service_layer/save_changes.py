@@ -33,10 +33,15 @@ def save_changes(plan: SyncPlan) -> SaveChanges:
     touched: set[str] = set()
     other = False
     for op in plan.ops:
-        folder = op.device_path if op.action == FileAction.RENAME_DIR else profile_folder(op)
+        folder = _renamed_profile(op.device_path) if op.action == FileAction.RENAME_DIR else profile_folder(op)
         if folder is None:
             other = True
         else:
             touched.add(renamed.get(folder, folder)[len(PROFILE_FOLDER_PREFIX) :])
     changed = touched - set(profiles.added) - set(profiles.removed)
     return SaveChanges(added=profiles.added, changed=tuple(sorted(changed)), removed=profiles.removed, other=other)
+
+
+def _renamed_profile(new_name: str) -> str | None:
+    """The new name of a renamed top-level folder when it is a profile folder (as ``profile_folder``), else None."""
+    return new_name if new_name.lower().startswith(PROFILE_FOLDER_PREFIX) else None
