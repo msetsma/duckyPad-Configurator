@@ -108,6 +108,22 @@ describe('close guard', () => {
     expect(badge()).toBeInTheDocument();
   });
 
+  it('keeps an open profile dialog and its typed name through the question (B210)', async () => {
+    const { core, user } = await start();
+    await openFolder(user);
+    await user.click(screen.getByRole('button', { name: 'Profile actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+    const name = within(await screen.findByRole('dialog', { name: 'Rename profile' })).getByRole('textbox');
+    await user.clear(name);
+    await user.type(name, 'Foo');
+    act(() => core.publish({ unsaved: true }));
+    act(() => core.requestClose(-1));
+    await user.click(within(await screen.findByRole('alertdialog', { name: 'Unsaved changes' })).getByRole('button', { name: 'No' }));
+    await waitFor(() => expect(closeReply(core, -1)).toMatchObject({ error: { code: 'cancelled' } }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(within(screen.getByRole('dialog', { name: 'Rename profile' })).getByRole('textbox')).toHaveValue('Foo');
+  });
+
   it('answers nothing for a page that reloads: the core settles the question, the new page shows none (D17)', async () => {
     const { core, user, view } = await start();
     await openFolder(user);
