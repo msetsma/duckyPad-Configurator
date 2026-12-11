@@ -413,3 +413,46 @@ def test_b142_an_empty_2020_mirror_would_hide_the_cards_files_from_the_sync(tmp_
     (tmp_path / 'device').mkdir()
     glue.with_steps(backup_dir_name=lambda state, ports: 'b2').save_click()
     assert [bool(found) for found in deletes] == [True, False]
+
+
+# A USB stick with a copy of the Pro's profiles, so every planned path is there to write or delete.
+STICK_TREE = {
+    'photos/cat.jpg': b'not a duckyPad',
+    'profile_A/key1.txt': b'STRING old copy\n',
+    'profile_B/key1.txt': KEY,
+}
+
+
+@dataclass(frozen=True)
+class SwapGui(ConfirmGui):
+    """Before it answers, the Pro is unplugged and a USB stick takes its drive path (B189).
+
+    ``drive`` is the path the Save found the Pro at; the Pro's files move to ``pro``. ``found`` is what the
+    drive lookup by label returns: ``drive`` until the swap, then ``found_after`` (None: the Pro is gone).
+    """
+
+    drive: Path = Path()
+    pro: Path = Path()
+    found_after: str | None = None
+    found: list[str | None] = field(default_factory=list)
+
+    def askyesno_warning(self, title: str, message: str) -> bool:
+        self.drive.rename(self.pro)
+        _write(self.drive, STICK_TREE)
+        self.found[0] = self.found_after
+        return super().askyesno_warning(title, message)
+
+
+@pytest.mark.parametrize('replugged', [False, True])
+def test_b189_drive_swapped_during_a_question_stops_before_any_write(tmp_path: Path, replugged: bool) -> None:
+    """B189 (fixed): another drive has the Pro's path when the user answers; Save writes to neither drive."""
+    drive, pro = tmp_path / 'device', tmp_path / 'pro'
+    found_after = str(pro) if replugged else None
+    gui = SwapGui(answer=True, drive=drive, pro=pro, found_after=found_after, found=[str(drive)])
+    glue = _prepare(tmp_path, gui, 'usbmsc', {'profile_A/key1.txt': b'STRING new\n'})
+    glue = glue.with_deps(msc_drive=lambda info: gui.found[0], apply_sync=file_sync.apply_sync)
+    glue.save_click()
+    assert _snapshot(drive) == STICK_TREE
+    assert _snapshot(pro) == DEVICE_TREE
+    assert not (tmp_path / 'backups' / 'b1_device_before_save').exists()
+    assert gui.calls[-1] == 'status:Save cancelled'

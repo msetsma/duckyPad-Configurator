@@ -151,6 +151,48 @@ def test_posix_first_mountpoint_containing_label(
     assert hid_op.get_duckypad_drive('/') == '/'
 
 
+@pytest.mark.parametrize('name', ['darwin', 'linux'])
+def test_b190_posix_matches_the_whole_mount_name_not_a_part_of_the_path(
+    parts: Callable[[list[Part]], None], platform: Callable[[str], None], name: str
+) -> None:
+    """B190 (fixed): a mount listed first whose path only contains the label is not the Pro's drive."""
+    parts(
+        [
+            Part('/dev/sdb1', '/mnt/DP24_1A2B_old', 'vfat', 'rw'),
+            Part('/dev/sdc1', '/mnt/DP24_1A2B/stick', 'vfat', 'rw'),
+            Part('/dev/sdd1', '/media/me/DP24_1A2B', 'vfat', 'rw'),
+        ]
+    )
+    platform(name)
+    assert hid_op.get_duckypad_drive('DP24_1A2B') == '/media/me/DP24_1A2B'
+    parts([Part('/dev/sdb1', '/mnt/DP24_1A2B_old', 'vfat', 'rw')])
+    assert hid_op.get_duckypad_drive('DP24_1A2B') is None
+
+
+@pytest.mark.parametrize('mount', ['/Volumes/DP24_1A2B 1', '/media/me/DP24_1A2B2'])
+def test_b190_posix_finds_a_second_mount_of_the_name_by_its_number(
+    parts: Callable[[list[Part]], None], platform: Callable[[str], None], mount: str
+) -> None:
+    """macOS adds `` 1`` and Linux ``1`` to a mount name already in use; the drive with the exact name comes first."""
+    platform('darwin')
+    parts([Part('/dev/sdb1', mount, 'vfat', 'rw')])
+    assert hid_op.get_duckypad_drive('DP24_1A2B') == mount
+    parts([Part('/dev/sdb1', mount, 'vfat', 'rw'), Part('/dev/sdc1', '/Volumes/DP24_1A2B', 'vfat', 'rw')])
+    assert hid_op.get_duckypad_drive('DP24_1A2B') == '/Volumes/DP24_1A2B'
+
+
+def test_b190_windows_matches_the_whole_label(
+    parts: Callable[[list[Part]], None], monkeypatch: pytest.MonkeyPatch, platform: Callable[[str], None]
+) -> None:
+    """B190 (fixed): a removable FAT drive listed first whose label only contains the Pro's label is not the Pro."""
+    labels = {'D:\\': 'DP24_1A2BX', 'E:\\': 'dp24_1a2b'}
+    module = SimpleNamespace(GetVolumeInformation=lambda path: (labels[path],))
+    monkeypatch.setattr(hid_op, 'win32api', module, raising=False)
+    parts(WIN_PARTS)
+    platform('win32')
+    assert hid_op.get_duckypad_drive('DP24_1A2B') == 'E:\\'
+
+
 def test_unknown_platform_has_no_drive(parts: Callable[[list[Part]], None], platform: Callable[[str], None]) -> None:
     parts(POSIX_PARTS)
     platform('freebsd13')
