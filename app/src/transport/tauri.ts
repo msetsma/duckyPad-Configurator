@@ -25,4 +25,5 @@ export const tauriTransport: Transport = {
   setWindowTitle: (title: string) => getCurrentWindow().setTitle(title),
   setZoom: (factor: number) => getCurrentWebview().setZoom(factor),
   log: (level: LogLevel, message: string) => invoke('page_log', { level, message }),
+  installAppUpdate: (tag: string) => invoke('install_app_update', { tag }),
 };

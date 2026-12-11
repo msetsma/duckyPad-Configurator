@@ -130,7 +130,7 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
           {state && (
             <MoreMenu state={state} disabled={locked} blocked={busy || !!view.question} send={send}
               chooseFolder={(title) => client.choosePath('askdirectory', title)} latest={() => client.getView().state}
-              settings={{ theme, onTheme, zoom, backupKeep }} />
+              settings={{ theme, onTheme, zoom, backupKeep }} installUpdate={(tag) => transport.installAppUpdate(tag)} />
           )}
           {state && <HeaderEditor state={state} busy={busy} pending={awaitingReply} stale={!textIdle} onText={text.put} run={run} />}
         </header>

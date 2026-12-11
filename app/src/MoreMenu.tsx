@@ -1,5 +1,6 @@
 // Slice 4.7 and F18 R10, the app menu: Import, Export, the backups and log folders, the stdlib fetch, the links,
 // the app update notice, the shortcut sheet and Settings. Each group is one block below; a new entry joins its group.
+// F2 6.1: the update notice offers to install the release the core found (AppUpdateDialog).
 // The core opens every page and folder (`open_link`, `open_app_folder`), so the shell needs no opener.
 import {
   AlertDialog,
@@ -13,6 +14,7 @@ import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox';
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from '@ui-sdk/react/dialog';
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/react/menu';
 import { useEffect, useRef, useState } from 'react';
+import { AppUpdateDialog } from './AppUpdateDialog';
 import type { Command, OpenLink, Reply, State } from './generated/core-protocol';
 import { Button } from './Button';
 import { SettingsDialog, type SettingsProps } from './SettingsDialog';
@@ -31,7 +33,7 @@ export const RESOURCE_LINKS: readonly [OpenLink['link'], string][] = [
 export const EXPORT_LOCATION = 'Export Location';
 
 /** The dialog the menu has open; one at a time. */
-type MenuDialog = 'export' | 'shortcuts' | 'settings' | null;
+type MenuDialog = 'export' | 'shortcuts' | 'settings' | { update: string } | null;
 
 interface MoreMenuProps {
   state: State;
@@ -43,9 +45,11 @@ interface MoreMenuProps {
   /** The core's newest state; after a reply it holds the state that reply caused (client rule 4). */
   latest: () => State | null;
   settings: SettingsProps;
+  /** Download release `tag`, then close the app to install it (the shell's updater). */
+  installUpdate: (tag: string) => Promise<void>;
 }
 
-export function MoreMenu({ state, disabled, blocked, send, chooseFolder, latest, settings }: MoreMenuProps) {
+export function MoreMenu({ state, disabled, blocked, send, chooseFolder, latest, settings, installUpdate }: MoreMenuProps) {
   const [dialog, setDialog] = useState<MenuDialog>(null);
   const close = () => setDialog(null);
   useSheetKey(!disabled, () => setDialog('shortcuts'));
@@ -87,7 +91,7 @@ export function MoreMenu({ state, disabled, blocked, send, chooseFolder, latest,
             <>
               <MenuSeparator className="menu-separator" />
               <MenuItem className={update.update_available ? 'app-update available' : 'app-update'} disabled={!update.update_available}
-                onSelect={() => void send({ name: 'open_link', link: 'releases' })}>{update.text}</MenuItem>
+                onSelect={() => update.tag ? setDialog({ update: update.tag }) : void send({ name: 'open_link', link: 'releases' })}>{update.text}</MenuItem>
             </>
           )}
           <MenuSeparator className="menu-separator" />
@@ -101,6 +105,10 @@ export function MoreMenu({ state, disabled, blocked, send, chooseFolder, latest,
       )}
       {dialog === 'shortcuts' && <ShortcutSheet onClose={close} />}
       {dialog === 'settings' && <SettingsDialog {...settings} onClose={close} />}
+      {typeof dialog === 'object' && dialog !== null && (
+        <AppUpdateDialog tag={dialog.update} busy={!!state.operation} install={installUpdate}
+          openReleases={() => void send({ name: 'open_link', link: 'releases' })} onClose={close} />
+      )}
       {fetchResult.result && !blocked && (
         <FetchResultDialog result={fetchResult.result} onAnswer={(see) => {
           fetchResult.clear();

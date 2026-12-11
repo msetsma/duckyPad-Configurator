@@ -122,6 +122,10 @@ export class FakeCore implements Transport {
   readonly logged: { level: LogLevel; message: string }[] = [];
   /** Every zip a fake Export wrote, for tests. */
   readonly exported: string[] = [];
+  /** Every release the page asked to install, for tests. */
+  readonly installed: string[] = [];
+  /** Why a fake update install fails, or null when it succeeds (tests change it). */
+  updateError: string | null = null;
   private readonly waiters = new Map<number, Waiter>();
   private nextQuestion = 1;
   /** The last key swap or Remove key, while it can be undone (`State.key_undo`). */
@@ -403,6 +407,12 @@ export class FakeCore implements Transport {
 
   async log(level: LogLevel, message: string): Promise<void> {
     this.logged.push({ level, message });
+  }
+
+  async installAppUpdate(tag: string): Promise<void> {
+    await new Promise<void>((resolve) => this.later(resolve));
+    if (this.updateError !== null) throw this.updateError;
+    this.installed.push(tag);
   }
 
   // --- test controls -----------------------------------------------------------
