@@ -45,7 +45,7 @@ A release build looks for the frozen core in its resources (`core/duckypad_core`
 
 ### Release packages
 
-A tag `v<version in package.json>` builds the release: `.github/workflows/app-package.yml` freezes the core on each OS and runs `pnpm tauri build --config src-tauri/release.conf.json`, which bundles the core under `core/` and signs the macOS app ad hoc. It makes a Windows NSIS installer, a macOS `.dmg` (Apple Silicon) and a Linux `.deb` and `.rpm`, and the release workflow attaches them to a draft release that starts with [release-notes.md](release-notes.md). Edit that file to change the install steps on the release page; `@TAG@` becomes the release's tag.
+A tag `v<version in package.json>` builds the release: `.github/workflows/app-package.yml` freezes the core on each OS and runs `pnpm tauri build --config src-tauri/release.conf.json`, which bundles the core under `core/` and signs the macOS app ad hoc. With the signing secrets of an OS set, it signs that OS's packages instead; see [code-signing.md](code-signing.md) for the secrets, the checks and the owner's checklist. It makes a Windows NSIS installer, a macOS `.dmg` (Apple Silicon) and a Linux `.deb` and `.rpm`, and the release workflow attaches them to a draft release that starts with [release-notes.md](release-notes.md). Edit that file to change the install steps on the release page; `@TAG@` becomes the release's tag.
 
 To try the packages without a release, run the [app workflow](https://github.com/msetsma/duckyPad-Configurator/actions/workflows/app.yml) by hand (the dry run) and download `app-windows-latest`, `app-macos-latest` or `app-ubuntu-latest` from the run's artifacts. Unlike the test build, these install as **duckyPad Configurator**, the release app.
 

@@ -11,12 +11,46 @@ name: app-package
 # updater key for the version they install; release.yml lists them in latest.json (F2 6.1). The caller
 # passes the key's two secrets. They are not marked required: app.yml declares this call also when
 # release.yml runs it, without them; a build without the key fails at the build step.
+# Code signing (F6) switches on per OS only when all of that OS's secrets are set
+# (tools/release/signing.py): with none the packages are built unsigned as before, and with some the
+# job fails. Signed, Windows signs the shell, the installer, its uninstaller and the core's .exe with
+# Azure Artifact Signing; macOS signs the core with the Developer ID before the build, and Tauri signs,
+# notarizes and staples the .app; Linux signs the .rpm with GPG. A check proves each signature.
 on:
   workflow_call:
     secrets:
       TAURI_SIGNING_PRIVATE_KEY:
         required: false
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
+        required: false
+      # Code signing (F6): see tools/release/signing.py for the secrets of each OS.
+      AZURE_CLIENT_ID:
+        required: false
+      AZURE_CLIENT_SECRET:
+        required: false
+      AZURE_TENANT_ID:
+        required: false
+      AZURE_SIGNING_ENDPOINT:
+        required: false
+      AZURE_SIGNING_ACCOUNT:
+        required: false
+      AZURE_SIGNING_PROFILE:
+        required: false
+      APPLE_CERTIFICATE:
+        required: false
+      APPLE_CERTIFICATE_PASSWORD:
+        required: false
+      APPLE_SIGNING_IDENTITY:
+        required: false
+      APPLE_API_ISSUER:
+        required: false
+      APPLE_API_KEY:
+        required: false
+      APPLE_API_KEY_P8:
+        required: false
+      TAURI_SIGNING_RPM_KEY:
+        required: false
+      TAURI_SIGNING_RPM_KEY_PASSPHRASE:
         required: false
 
 defaults:
@@ -48,10 +82,61 @@ jobs:
       - uses: astral-sh/setup-uv@v10.3.3
       - name: Install the locked core dependencies
         run: uv sync --locked --no-dev
-      - name: Freeze the core (PyInstaller one-folder)
+      # Writes SIGNING=on or off for this OS, or fails when only some of its secrets are set.
+      - name: Choose code signing
+        env:
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          TAURI_SIGNING_RPM_KEY: ${{ secrets.TAURI_SIGNING_RPM_KEY }}
+          TAURI_SIGNING_RPM_KEY_PASSPHRASE: ${{ secrets.TAURI_SIGNING_RPM_KEY_PASSPHRASE }}
         run: |
+          signing=$(uv run --locked --no-dev python tools/release/signing.py mode "$RUNNER_OS")
+          echo "code signing: $signing"
+          echo "SIGNING=$signing" >> "$GITHUB_ENV"
+      # A keychain of its own with a throwaway password, which codesign searches for PyInstaller and Tauri.
+      - name: Import the Developer ID certificate (macOS, signed)
+        if: runner.os == 'macOS' && env.SIGNING == 'on'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(openssl rand -hex 24)
+          certificate="$RUNNER_TEMP/certificate.p12"
+          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$certificate"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$certificate" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$certificate"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain"
+          security list-keychains -d user | tr -d '" ' | xargs security list-keychains -d user -s "$keychain"
+          security find-identity -v -p codesigning "$keychain" | grep -F "\"$APPLE_SIGNING_IDENTITY\"" ||
+            { echo 'the certificate holds no identity named by APPLE_SIGNING_IDENTITY'; exit 1; }
+      # Signed on macOS, PyInstaller signs every binary of the core with the Developer ID, a timestamp and
+      # the hardened runtime. Tauri copies the core into Resources as it is and signs only the shell, and
+      # notarization refuses an unsigned binary anywhere in the .app.
+      - name: Freeze the core (PyInstaller one-folder)
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          sign=()
+          if [ "$RUNNER_OS" = macOS ] && [ "$SIGNING" = on ]; then
+            sign=(--codesign-identity "$APPLE_SIGNING_IDENTITY" --osx-entitlements-file app/src-tauri/macos/core.entitlements)
+          fi
           uv run --locked --no-dev pyinstaller src/duckypad_core.py --onedir --collect-all certifi --noconfirm \
-            --distpath "$FROZEN/dist" --workpath "$FROZEN/build" --specpath "$FROZEN"
+            --distpath "$FROZEN/dist" --workpath "$FROZEN/build" --specpath "$FROZEN" "${sign[@]}"
       - name: Check the frozen core
         env:
           PYTHONPATH: src
@@ -85,13 +170,49 @@ jobs:
       - uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: app/src-tauri
+      # Tauri's signCommand signs every .exe it bundles, the core's included, but not its .dll and .pyd.
+      - name: Set up code signing (Windows, signed)
+        if: runner.os == 'Windows' && env.SIGNING == 'on'
+        env:
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE }}
+        run: |
+          cargo install artifact-signing-cli --version 0.12.0 --locked
+          uv run --locked --no-dev python tools/release/signing.py windows-config > "$RUNNER_TEMP/sign-windows.conf.json"
       # createUpdaterArtifacts (release.conf.json) makes the macOS .app.tar.gz and needs the updater key.
+      # Signed, the updater packages are made from the signed .app and installer. Unsigned, the signing
+      # variables are unset, not empty, so the ad-hoc signingIdentity of release.conf.json stays.
       - name: Build the packages
         working-directory: app
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: pnpm tauri build --ci --config src-tauri/release.conf.json --bundles ${{ matrix.bundles }} -- --locked
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          TAURI_SIGNING_RPM_KEY: ${{ secrets.TAURI_SIGNING_RPM_KEY }}
+          TAURI_SIGNING_RPM_KEY_PASSPHRASE: ${{ secrets.TAURI_SIGNING_RPM_KEY_PASSPHRASE }}
+        run: |
+          overlay=()
+          if [ "$SIGNING" != on ]; then
+            unset AZURE_CLIENT_ID AZURE_CLIENT_SECRET AZURE_TENANT_ID APPLE_SIGNING_IDENTITY APPLE_API_ISSUER \
+              APPLE_API_KEY TAURI_SIGNING_RPM_KEY TAURI_SIGNING_RPM_KEY_PASSPHRASE
+          elif [ "$RUNNER_OS" = Windows ]; then
+            overlay=(--config "$RUNNER_TEMP/sign-windows.conf.json")
+          elif [ "$RUNNER_OS" = macOS ]; then
+            export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY.p8"
+            printf '%s\n' "$APPLE_API_KEY_P8" > "$APPLE_API_KEY_PATH"
+          fi
+          unset APPLE_API_KEY_P8
+          pnpm tauri build --ci --config src-tauri/release.conf.json "${overlay[@]}" --bundles ${{ matrix.bundles }} -- --locked
 
       - name: Collect the packages under release names
         run: |
@@ -162,6 +283,18 @@ jobs:
           if (-not (Test-Path "$dir/duckypad-configurator.exe")) { throw 'The installer put no shell in place' }
           uv run --locked --no-dev python tools/release/core_hello.py --frozen "$dir/core/duckypad_core.exe"
           if ($LASTEXITCODE -ne 0) { throw 'The installed core failed its check' }
+      - name: Check the signatures of the installer and the installed files (Windows, signed)
+        if: runner.os == 'Windows' && env.SIGNING == 'on'
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA 'duckyPad Configurator'
+          $files = @(Get-ChildItem "$env:PACKAGES/*-setup.exe").FullName +
+            @("$dir/duckypad-configurator.exe", "$dir/uninstall.exe", "$dir/core/duckypad_core.exe")
+          foreach ($file in $files) {
+            $signature = Get-AuthenticodeSignature $file
+            "$($signature.Status) $file $($signature.SignerCertificate.Subject)"
+            if ($signature.Status -ne 'Valid') { throw "$file has no valid signature: $($signature.StatusMessage)" }
+          }
       - name: Check the signature and the core in the .dmg (macOS)
         if: runner.os == 'macOS'
         env:
@@ -172,7 +305,28 @@ jobs:
           app="$mnt/duckyPad Configurator.app"
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign -dv "$app" 2>&1 | tee codesign.txt
-          grep -q 'Signature=adhoc' codesign.txt || { echo 'the app is not ad-hoc signed'; exit 1; }
+          if [ "$SIGNING" = on ]; then
+            check_developer_id() {  # check_developer_id <app>: the shell, every core binary, notarization
+              local file
+              codesign -dv --verbose=2 "$1" 2>&1 | grep -q 'Authority=Developer ID Application' ||
+                { echo "$1 is not signed with the Developer ID"; exit 1; }
+              while IFS= read -r file; do
+                codesign --verify --strict "$file" || { echo "$file has no valid signature"; exit 1; }
+                codesign -dv --verbose=2 "$file" 2>&1 | grep -q 'Authority=Developer ID Application' ||
+                  { echo "$file is not signed with the Developer ID"; exit 1; }
+              done < <(find "$1/Contents/Resources/core" -type f -exec file {} + | grep 'Mach-O' | cut -d: -f1)
+              spctl --assess --type execute --verbose=4 "$1" 2>&1 | tee spctl.txt
+              grep -q 'source=Notarized Developer ID' spctl.txt || { echo "$1 is not notarized"; exit 1; }
+              xcrun stapler validate "$1"
+            }
+            check_developer_id "$app"
+            updater=$(mktemp -d)
+            tar -xzf "$PACKAGES"/*.app.tar.gz -C "$updater"
+            codesign --verify --deep --strict --verbose=2 "$updater/duckyPad Configurator.app"
+            check_developer_id "$updater/duckyPad Configurator.app"
+          else
+            grep -q 'Signature=adhoc' codesign.txt || { echo 'the app is not ad-hoc signed'; exit 1; }
+          fi
           uv run --locked --no-dev python tools/release/core_hello.py --frozen "$app/Contents/Resources/core/duckypad_core"
           hdiutil detach "$mnt"
       # Each package must install the udev rule of tools/hw byte for byte, as a 0644 file, and run the
@@ -232,6 +386,24 @@ jobs:
           bsdtar -xf "$PACKAGES"/*.rpm -C "$rpmroot"
           check_core "$rpmroot"
           check_rule_content "$rpmroot"
+      # Against the public half of the signing key, in a throwaway GnuPG home and rpm database.
+      - name: Check the .rpm signature (Linux, signed)
+        if: runner.os == 'Linux' && env.SIGNING == 'on'
+        env:
+          TAURI_SIGNING_RPM_KEY: ${{ secrets.TAURI_SIGNING_RPM_KEY }}
+          TAURI_SIGNING_RPM_KEY_PASSPHRASE: ${{ secrets.TAURI_SIGNING_RPM_KEY_PASSPHRASE }}
+        run: |
+          GNUPGHOME=$(mktemp -d)
+          export GNUPGHOME
+          printf '%s\n' "$TAURI_SIGNING_RPM_KEY" |
+            gpg --batch --pinentry-mode loopback --passphrase "$TAURI_SIGNING_RPM_KEY_PASSPHRASE" --import
+          gpg --armor --export > "$GNUPGHOME/public.asc"
+          db=$(mktemp -d)
+          rpm --dbpath "$db" --initdb
+          rpm --dbpath "$db" --import "$GNUPGHOME/public.asc"
+          rpm --dbpath "$db" -Kv "$PACKAGES"/*.rpm
+          rpm --dbpath "$db" -K "$PACKAGES"/*.rpm | grep -q 'signatures OK' ||
+            { echo 'the .rpm has no valid signature'; exit 1; }
 
       - uses: actions/upload-artifact@v7
         with:
