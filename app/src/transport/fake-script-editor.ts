@@ -6,6 +6,7 @@ import type {
   CheckScript, EditorCheck, ErrorCode, FlushEdit, KeyEditor, KeyView, ProfileView, Question, ScriptTab, SelectKey, SelectTab,
   State, StoreHeader, StoreScript,
 } from '../generated/core-protocol';
+import FAKE_KEYWORDS from './fake-keywords.json';
 
 export type ScriptCommand = SelectKey | SelectTab | StoreScript | CheckScript | StoreHeader;
 
@@ -22,10 +23,11 @@ export interface ScriptHost {
   keyEditor(profile: ProfileView, slot: number): KeyEditor;
 }
 
-/** The toy check's words; anything else on a line is an error, as the compiler's "unknown command". */
+/** The toy check's words, the compiler's own (`fake-keywords.json`); anything else first on a line is an error. */
 const KNOWN = new Set([
-  'REM', 'STRING', 'STRINGLN', 'DELAY', 'DEFAULTDELAY', 'ENTER', 'TAB', 'SPACE', 'ESC', 'CONTROL', 'CTRL', 'SHIFT', 'ALT',
-  'GUI', 'WINDOWS', 'COMMAND', 'MK_PLAY', 'MK_NEXT', 'MK_PREV', 'USE_UH', 'USE_STDLIB', 'VAR', 'IF', 'END_IF', 'FUN', 'END_FUN',
+  'MK_PLAY', 'USE_UH', 'USE_STDLIB',
+  ...[FAKE_KEYWORDS.modifiers, FAKE_KEYWORDS.keys, FAKE_KEYWORDS.media_keys, FAKE_KEYWORDS.mouse_buttons,
+    FAKE_KEYWORDS.commands, FAKE_KEYWORDS.functions].flat(),
 ]);
 
 export const OK_TEXT = 'Code seems OK...';

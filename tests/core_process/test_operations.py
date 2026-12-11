@@ -464,6 +464,7 @@ class CoreRun:  # gate: mutable: the peer's record of one run
     steps: list[int] = field(default_factory=list)
     statuses: list[str] = field(default_factory=list)
     replies: list[dict[str, Any]] = field(default_factory=list)
+    feedback: list[str] = field(default_factory=list)  # Save's steps and result (F18 R9)
     ended: bool = False
 
     def send(self, cid: int, step: Step) -> None:
@@ -487,6 +488,8 @@ class CoreRun:  # gate: mutable: the peer's record of one run
                     self.statuses.append(str(_text(self.side, message['text'])))
                 case 'question':
                     self._question(message, step)
+                case 'save_step' | 'save_result':
+                    self.feedback.append(message.get('step', message['type']))
                 case 'reply' if message['id'] == cid:
                     self.replies.append(message)
                     return
@@ -681,6 +684,19 @@ def test_the_kept_backup_count_the_ui_sets_reaches_save(tmp_path: Path, make_pee
     run.command(3, Step('save'))
     assert all(reply['ok'] for reply in run.replies), run.replies
     assert side.backup_keeps == [7]
+
+
+def test_a_core_save_sends_its_steps_and_what_it_changed(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
+    """F18 R9: a Pro's Save, step by step; the result follows the sync."""
+    scenario = SCENARIOS['connect_pro_then_save']
+    side = _side(tmp_path, 'core', scenario)
+    peer = make_peer(build=_core_build(side))
+    peer.hello()
+    run = CoreRun(side, peer, list(scenario.answers))
+    run.command(1, Step('connect'))
+    _write(side.target, {'profile_Gone/key1.txt': KEY})
+    run.command(2, Step('save'))
+    assert run.feedback == ['compile', 'backup', 'write', 'save_result', 'eject', 'reboot']
 
 
 @pytest.mark.parametrize('keep', [0, -1, True, '5', 2.0])

@@ -6,6 +6,7 @@ import queue
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -19,6 +20,8 @@ from dpconfig.entrypoints.core_process.transport import LineWriter
 
 
 GET_STATE = {'name': 'get_state'}
+# The fake core's copy of the compiler's names (app e2e and unit tests); the hello test keeps it equal.
+FAKE_KEYWORDS = Path(__file__).resolve().parents[2] / 'app' / 'src' / 'transport' / 'fake-keywords.json'
 
 
 @pytest.fixture
@@ -62,6 +65,20 @@ def test_hello_answers_the_protocol_and_the_state(peer: Peer) -> None:
     assert state['type'] == 'state'
     assert state['operation'] is None
     assert (state['unsaved'], state['profile_names'], state['connection']) == (False, [], 'none')
+
+
+def test_hello_sends_the_compilers_names(peer: Peer) -> None:
+    """F19: the action builder's names, from the compiler's tables, once per hello."""
+    peer.send({'type': 'hello', 'protocol': PROTOCOL})
+    keywords = peer.recv()['keywords']
+    assert {'MK_VOLUP', 'MK_PP'} <= set(keywords['media_keys'])
+    assert {'CTRL', 'SHIFT', 'ALT', 'GUI'} <= set(keywords['modifiers'])
+    assert {'ENTER', 'F13', 'KP_1'} <= set(keywords['keys'])
+    assert {'a', '1', ';'} <= set(keywords['combo_chars'])
+    assert {'STRING', 'DELAY', 'GOTO_PROFILE', 'OLED_PRINT', 'MOUSE_MOVE'} <= set(keywords['functions'])
+    assert {'NEXT_PROFILE', 'MOUSE_WHEEL'} <= set(keywords['commands'])
+    fake = json.loads(FAKE_KEYWORDS.read_text(encoding='utf-8'))
+    assert fake == keywords, f'rewrite {FAKE_KEYWORDS.name} with the keywords of a HelloReply'
 
 
 def test_hello_of_another_protocol_is_refused_and_keeps_commands_out(peer: Peer) -> None:

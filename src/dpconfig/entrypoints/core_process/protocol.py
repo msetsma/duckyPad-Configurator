@@ -101,6 +101,7 @@ __all__ = [
     'KeyNameLimitKind',
     'KeyUndo',
     'KeyView',
+    'Keywords',
     'MoveKey',
     'MoveProfile',
     'MoveProfileTo',
@@ -121,6 +122,9 @@ __all__ = [
     'RenameProfile',
     'Reply',
     'Save',
+    'SaveResult',
+    'SaveStep',
+    'SaveStepName',
     'ScriptTab',
     'SelectKey',
     'SelectProfile',
@@ -146,7 +150,7 @@ __all__ = [
     'parse_client_message',
 ]
 
-PROTOCOL = 8
+PROTOCOL = 10
 
 # ``State.operation`` while another core holds the one-core lock (phase 6.1): the gate refuses every edit and
 # operation, ``close_request`` is ``ok`` at once, and the gate opens when this core gets the lock.
@@ -364,14 +368,35 @@ class ConnectionKind(StrEnum):
     HID = 'hid'
 
 
+class Keywords(Record):
+    """The names the pinned compiler knows (``compiler_names``), for the action builder (F19).
+
+    ``modifiers``, ``keys``, ``media_keys`` and ``mouse_buttons`` are the key names a line of keys takes;
+    ``combo_chars`` the characters it takes after its first name (``CTRL c``). ``commands`` and ``functions``
+    are the other words that start a line (``NEXT_PROFILE``, ``OLED_PRINT``).
+    """
+
+    modifiers: tuple[str, ...]
+    keys: tuple[str, ...]
+    media_keys: tuple[str, ...]
+    mouse_buttons: tuple[str, ...]
+    combo_chars: tuple[str, ...]
+    commands: tuple[str, ...]
+    functions: tuple[str, ...]
+
+
 class HelloReply(Record):
-    """The core's answer to ``Hello``. ``accepted`` is False when the protocols differ; the UI then stays detached."""
+    """The core's answer to ``Hello``. ``accepted`` is False when the protocols differ; the UI then stays detached.
+
+    ``keywords``: the compiler's names, sent once per hello, since they change only with the compiler pin.
+    """
 
     type: Literal['hello'] = 'hello'
     protocol: int
     accepted: bool
     pid: int
     frozen: bool
+    keywords: Keywords
 
 
 class ScriptTab(StrEnum):
@@ -686,6 +711,36 @@ class Progress(Record):
     text: str
 
 
+class SaveStepName(StrEnum):
+    """A step of Save the UI shows (F18 R9). ``backup`` writes the new backup and copies the target's files next to
+    it, ``write`` makes the target equal to the backup, ``eject`` and ``reboot`` follow on a duckyPad."""
+
+    COMPILE = 'compile'
+    BACKUP = 'backup'
+    WRITE = 'write'
+    EJECT = 'eject'
+    REBOOT = 'reboot'
+
+
+class SaveStep(Record):
+    """Save started ``step``. ``steps`` are the steps a Save to this target runs when it ends well, in order."""
+
+    type: Literal['save_step'] = 'save_step'
+    step: SaveStepName
+    steps: tuple[SaveStepName, ...]
+
+
+class SaveResult(Record):
+    """What Save's sync changed on the target, sent once it ended: the profile names it added, changed and removed,
+    each sorted; ``other``: it also changed files outside the profile folders (the profile list, the user header)."""
+
+    type: Literal['save_result'] = 'save_result'
+    added: tuple[str, ...]
+    changed: tuple[str, ...]
+    removed: tuple[str, ...]
+    other: bool
+
+
 class ErrorCode(StrEnum):
     """``refused``: another operation runs. ``no_hello``: no accepted ``Hello`` yet.
     ``bad_message``: the line is not a valid message. ``invalid``: an edit that does not fit the
@@ -725,7 +780,8 @@ class ErrorMessage(Record):
 
 
 CoreMessage = Annotated[
-    HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress, Field(discriminator='type')
+    HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress | SaveStep | SaveResult,
+    Field(discriminator='type'),
 ]
 
 _CLIENT = TypeAdapter[Hello | CommandMessage | Answer | Flushed](ClientMessage)

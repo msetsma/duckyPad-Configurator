@@ -397,10 +397,18 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .dot.ok { background: var(--ok); }
 .dot.warn { background: var(--warn); }
 .dot.err { background: var(--danger); }
-.actions { display: flex; gap: var(--space-2); flex: none; }
-.save-wrap { position: relative; display: flex; }
-.unsaved { position: absolute; top: -8px; right: -8px; background: var(--accent); color: var(--on-accent);
-  box-shadow: 0 0 0 1px var(--accent-line); font-size: 10px; font-weight: 700; border-radius: 9px; padding: 1px 6px; }
+.status-row .result { color: var(--ink-2); font-size: var(--text-sm); }
+.actions { display: flex; align-items: center; gap: var(--space-2); flex: none; }
+/* What is unsaved, in the row beside Save (F18 R9): a model-wide flag until F8 marks each key. */
+.unsaved { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-1); font-size: var(--text-sm);
+  font-weight: 600; color: var(--ink); }
+.unsaved .dot { width: 8px; height: 8px; background: var(--accent); box-shadow: 0 0 0 1px var(--accent-line); }
+/* Save's steps while it runs: done steps are ticked, the running one carries the accent. */
+.save-steps { display: flex; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
+.save-steps li { display: inline-flex; align-items: center; gap: 3px; padding: 0 var(--space-2); border-radius: var(--radius-sm);
+  color: var(--ink-2); }
+.save-steps li.done .icon { width: 12px; height: 12px; color: var(--ok); }
+.save-steps li.current { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 
 /* Errors sit above the lock and take input during an operation. */
 .errors { position: fixed; top: 54px; right: var(--space-4); z-index: 70; display: grid; gap: var(--space-2); width: min(440px, calc(100vw - 32px)); }
@@ -433,6 +441,53 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .key-name-fit { color: var(--warn); font-size: var(--text-sm); }
 .key-hint { margin: 0; color: var(--ink-2); font-size: var(--text-sm); }
 .key-options { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+
+/* F19: the action builder. Tiles first; a picked action opens its card and the tiles fold into a strip above it. */
+.builder { display: flex; flex-direction: column; gap: var(--space-2); }
+.builder[hidden] { display: none; }
+.builder-label { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); font-size: var(--text-sm); font-weight: 600; }
+.builder-label small { color: var(--ink-2); font-weight: 400; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.tile { display: flex; align-items: center; gap: var(--space-2); min-width: 0; height: 36px; padding: 0 var(--space-2) 0 5px;
+  border: 1px solid var(--line-2); border-radius: var(--radius-md); background: var(--surface); text-align: left; font-weight: 500; }
+.tile:hover { border-color: var(--edge); }
+.tile:disabled { color: var(--ink-3); cursor: not-allowed; }
+.tile-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tile-icon { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink-2); }
+.tile[aria-pressed="true"] { border-color: var(--accent-line); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.tile[aria-pressed="true"] .tile-icon { background: var(--accent); color: var(--on-accent); }
+.tiles.strip { grid-template-columns: repeat(auto-fit, minmax(30px, 1fr)); gap: var(--space-1); }
+.tiles.strip .tile { height: 32px; padding: 0; justify-content: center; }
+.tiles.strip .tile-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tiles.strip .tile-icon { width: 24px; height: 24px; }
+.builder-card { display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 1px solid var(--line-2); border-radius: var(--radius-lg); background: var(--surface); }
+.builder-head { display: flex; align-items: center; gap: 9px; }
+.builder-head .tile-icon { background: var(--accent); color: var(--on-accent); }
+.builder-head div { flex: 1; min-width: 0; }
+.builder-head h4 { margin: 0; font: 600 var(--text-md)/1.2 var(--font-display); }
+.builder-head p { margin: 1px 0 0; color: var(--ink-2); font-size: var(--text-sm); }
+.builder-form { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: var(--space-2); align-items: center; }
+.builder-field { align-self: start; padding-top: 6px; color: var(--ink-2); font-size: var(--text-sm); font-weight: 600; }
+.builder-value { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.builder-note { color: var(--ink-2); font-size: var(--text-sm); }
+.builder-input { min-width: 0; flex: 1; height: var(--control-h); padding: 0 var(--space-2); border: 1px solid var(--edge);
+  border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font: inherit; }
+.builder-input.number { flex: none; width: 76px; }
+.builder-input:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.picks { display: flex; flex-wrap: wrap; gap: 5px; }
+.pick { height: var(--control-h-sm); padding: 0 9px; border: 1px solid var(--edge); border-radius: var(--radius-md);
+  background: var(--surface); color: var(--ink); font-weight: 500; white-space: nowrap; }
+.pick:hover { background: var(--surface-2); }
+.pick[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--chrome); }
+.pick:disabled { color: var(--ink-3); background: var(--surface-2); border-color: var(--line); cursor: not-allowed; }
+.key-well { min-width: 44px; height: 32px; padding: 0 10px; border: 1px solid var(--edge); border-bottom-width: 3px;
+  border-radius: var(--radius-md); background: var(--surface); font: 600 var(--text-md)/1 var(--font); white-space: nowrap; }
+.key-well[data-listening] { border-color: var(--accent-line); color: var(--ink-2); font-size: var(--text-sm); box-shadow: 0 0 0 3px var(--accent); }
+.builder-out { padding: 6px 9px 7px; border-radius: var(--radius-md); background: var(--surface-2); }
+.builder-out small { display: block; color: var(--ink-2); font-size: var(--text-xs); }
+.builder-out code { display: block; overflow: hidden; color: var(--ink); font: 600 var(--text-base)/1.45 var(--mono); white-space: pre; text-overflow: ellipsis; }
+.builder-out code[data-partial] { color: var(--ink-2); font: 400 var(--text-sm)/1.45 var(--font); }
+.builder-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 /* Slice 4.7: the More menu, its app update dot and the export picker. */
 .more-trigger { position: relative; }

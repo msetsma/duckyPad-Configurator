@@ -13,6 +13,7 @@ import {
   type FlushEdit,
   type Question,
   type ProfileView,
+  type SaveResult,
   type State,
 } from '../generated/core-protocol';
 import type { CoreStatus, LogLevel, ShellEvent, Transport, WindowTheme } from './types';
@@ -24,6 +25,7 @@ import { FakeKeySettings } from './fake-key-settings';
 import type { KeySettingCommand } from '../KeySettings';
 import { fakeExport, fakeImport } from './fake-transfer';
 import { FakeScripts } from './fake-script-editor';
+import FAKE_KEYWORDS from './fake-keywords.json';
 import { fakeTree } from './fake-tree';
 import { fakeSave, type FakeSaveSetup, type SaveHost } from './fake-save';
 import { DEFAULT_CONNECT, FW_UNKNOWN, fakeConnect, type ConnectHost, type FakeConnectSetup } from './fake-connect';
@@ -155,7 +157,7 @@ export class FakeCore implements Transport {
     if (msg.type === 'hello') {
       this.settleAll(); // a new page: the open question gets no answer (client rule 6)
       this.attached = msg.protocol === this.protocol;
-      this.emit({ type: 'hello', protocol: this.protocol, accepted: this.attached, pid: 4242, frozen: false });
+      this.emit({ type: 'hello', protocol: this.protocol, accepted: this.attached, pid: 4242, frozen: false, keywords: FAKE_KEYWORDS });
       if (this.attached) this.emit(this.state);
       return;
     }
@@ -575,11 +577,34 @@ export class FakeCore implements Transport {
       status: (text) => this.status(text),
       progress: (text) => this.progress(text),
       syncStarted: () => this.publish({ target_unknown: true, unsaved: true }),
+      feedback: (message) => this.emit(message),
+      changes: () => this.saveChanges(),
       saved: () => {
         this.savedProfiles = [...this.profiles];
         this.scripts.markSaved();
         this.publish({ target_unknown: false, unsaved: false });
       },
+    };
+  }
+
+  /**
+   * The profiles a Save would add, change and remove, as `save_changes` reads the plan. A toy: an edited script or
+   * header counts as a change of the selected profile, and a new profile order as a change outside the profiles.
+   */
+  private saveChanges(): SaveResult {
+    const before = new Map(this.savedProfiles.map((profile) => [profile.name, JSON.stringify(profile)]));
+    const names = this.profiles.map((profile) => profile.name);
+    const selected = this.state.profile?.name;
+    const changed = this.profiles.filter((profile) => before.has(profile.name)
+      && (before.get(profile.name) !== JSON.stringify(profile) || (this.scripts.changed && profile.name === selected)));
+    const kept = names.filter((name) => before.has(name));
+    const order = [...before.keys()].filter((name) => names.includes(name));
+    return {
+      type: 'save_result',
+      added: names.filter((name) => !before.has(name)).sort(),
+      changed: changed.map((profile) => profile.name).sort(),
+      removed: [...before.keys()].filter((name) => !names.includes(name)).sort(),
+      other: kept.join('\n') !== order.join('\n'),
     };
   }
 

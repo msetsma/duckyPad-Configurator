@@ -2,7 +2,7 @@
 // dpconfig.entrypoints.core_process.ts_types. Do not edit; regenerate from the repo root with
 // uv --directory src run python -m dpconfig.entrypoints.core_process.ts_types
 
-export const PROTOCOL = 8;
+export const PROTOCOL = 10;
 
 /** `State.operation` while another core holds the one-core lock: every edit and operation is refused. */
 export const OTHER_SESSION = 'other_session';
@@ -11,7 +11,7 @@ export type ClientMessage = Hello | CommandMessage | Answer | Flushed;
 
 export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FlashFirmware | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | UndoKeyEdit | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
 
-export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress;
+export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress | SaveStep | SaveResult;
 
 export type FlushEdit = StoreScript | RenameKey | StoreHeader;
 
@@ -411,13 +411,18 @@ export interface StoreHeader {
   readonly text: string;
 }
 
-/** The core's answer to ``Hello``. ``accepted`` is False when the protocols differ; the UI then stays detached. */
+/**
+ * The core's answer to ``Hello``. ``accepted`` is False when the protocols differ; the UI then stays detached.
+ *
+ * ``keywords``: the compiler's names, sent once per hello, since they change only with the compiler pin.
+ */
 export interface HelloReply {
   readonly type: 'hello';
   readonly protocol: number;
   readonly accepted: boolean;
   readonly pid: number;
   readonly frozen: boolean;
+  readonly keywords: Keywords;
 }
 
 /**
@@ -527,6 +532,25 @@ export interface Status {
 export interface Progress {
   readonly type: 'progress';
   readonly text: string;
+}
+
+/** Save started ``step``. ``steps`` are the steps a Save to this target runs when it ends well, in order. */
+export interface SaveStep {
+  readonly type: 'save_step';
+  readonly step: SaveStepName;
+  readonly steps: readonly SaveStepName[];
+}
+
+/**
+ * What Save's sync changed on the target, sent once it ended: the profile names it added, changed and removed,
+ * each sorted; ``other``: it also changed files outside the profile folders (the profile list, the user header).
+ */
+export interface SaveResult {
+  readonly type: 'save_result';
+  readonly added: readonly string[];
+  readonly changed: readonly string[];
+  readonly removed: readonly string[];
+  readonly other: boolean;
 }
 
 /**
@@ -676,6 +700,23 @@ export interface KeyView {
 }
 
 /**
+ * The names the pinned compiler knows (``compiler_names``), for the action builder (F19).
+ *
+ * ``modifiers``, ``keys``, ``media_keys`` and ``mouse_buttons`` are the key names a line of keys takes;
+ * ``combo_chars`` the characters it takes after its first name (``CTRL c``). ``commands`` and ``functions``
+ * are the other words that start a line (``NEXT_PROFILE``, ``OLED_PRINT``).
+ */
+export interface Keywords {
+  readonly modifiers: readonly string[];
+  readonly keys: readonly string[];
+  readonly media_keys: readonly string[];
+  readonly mouse_buttons: readonly string[];
+  readonly combo_chars: readonly string[];
+  readonly commands: readonly string[];
+  readonly functions: readonly string[];
+}
+
+/**
  * A row of the profile list beside its name: the background colour, the keys and their problems.
  *
  * ``keys`` counts the slots that hold a key; ``problems`` is the sum of their ``KeyView.problems``.
@@ -726,6 +767,12 @@ export interface QuestionButtons {
  * ``pick_device``: the index of the chosen row of ``choices``, -1 for Cancel.
  */
 export type QuestionKind = 'askyesno' | 'askokcancel' | 'askyesno_warning' | 'showinfo' | 'showerror' | 'showwarning' | 'askdirectory' | 'askopenfilename' | 'pick_device';
+
+/**
+ * A step of Save the UI shows (F18 R9). ``backup`` writes the new backup and copies the target's files next to
+ * it, ``write`` makes the target equal to the backup, ``eject`` and ``reboot`` follow on a duckyPad.
+ */
+export type SaveStepName = 'compile' | 'backup' | 'write' | 'eject' | 'reboot';
 
 /** The script editor's tab: the On Press or the On Release script. */
 export type ScriptTab = 'press' | 'release';

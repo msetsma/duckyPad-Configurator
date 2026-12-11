@@ -114,7 +114,7 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
             <EmptyState state={state} locked={locked} send={send}
               chooseFolder={(title, directory) => client.choosePath('askdirectory', title, directory)} />
           } />
-          <Inspector state={state} busy={busy} pending={awaitingReply} stale={!textIdle} generation={commandCount}
+          <Inspector state={state} keywords={view.hello?.keywords ?? null} busy={busy} pending={awaitingReply} stale={!textIdle} generation={commandCount}
             text={text} send={send} />
         </div>
         {busy && <div className="lock" data-testid="busy-overlay" />}

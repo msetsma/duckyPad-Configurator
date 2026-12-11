@@ -35,7 +35,7 @@ from dpconfig.adapters import check_update, ds_stdlib, session_lock
 from dpconfig.adapters.console_log import console
 from dpconfig.adapters.shared import app_save_path, backup_path, ensure_dir, ext_lib_path, hid_dump_path
 from dpconfig.entrypoints.common import backup_folder, device_wiring, flash_device, log_setup, web_links
-from dpconfig.entrypoints.core_process import firmware, fw_label
+from dpconfig.entrypoints.core_process import firmware, fw_label, save_feedback
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus
 from dpconfig.entrypoints.core_process.editor import CommandCancelledError, Editor, EditorView, InvalidCommandError
 from dpconfig.entrypoints.core_process.protocol import (
@@ -454,13 +454,16 @@ class Operations:
         """``save_flow.save_click``: wait for a running stdlib fetch, then Save; the duckyPad then shows the selected profile.
 
         Until a load and after a failed Connect, a Save gets an
-        error and writes nothing. The selected profile's name goes to Save (F13).
+        error and writes nothing. The selected profile's name goes to Save (F13). Its steps and
+        result go to the UI (``save_feedback``, F18 R9).
         """
         del command
         if not self._editor.view.editable:
             self._dialogs.showerror('Error', save_refusal_text(self._app.session))
             return
         ports = offload.offload_save(self._save_ports(), self._app.jobs)
+        feedback = save_feedback.SaveFeedback(self._status.save_feedback, self._app.session.device)
+        ports = feedback.observe(ports)
         startup_checks.finish_stdlib_fetch(self._app, ports.status)
         profile = self._editor.selected_profile()
         save_flow.save_click(self._app.session, ports, profile_name=None if profile is None else str(profile.name))

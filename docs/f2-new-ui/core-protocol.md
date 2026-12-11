@@ -28,7 +28,7 @@ Run from source: `cd src`, then `uv run python duckypad_core.py` (the entry file
 | UI to core | `cmd` | `CommandMessage` | A command (`command.name` tells which) with an `id` the reply carries. |
 | UI to core | `answer` | `Answer` | The answer to question `id`. |
 | UI to core | `flushed` | `Flushed` | The answer to flush request `id`: the text edits the UI still holds (`store_script`, `rename_key`, `store_header`), often none. |
-| core to UI | `hello` | `HelloReply` | `accepted` is False when the protocols differ. Then the core refuses every command with `no_hello`. The last `hello` decides: a refused one also detaches a UI that an earlier one attached. |
+| core to UI | `hello` | `HelloReply` | `accepted` is False when the protocols differ. Then the core refuses every command with `no_hello`. The last `hello` decides: a refused one also detaches a UI that an earlier one attached. `keywords` holds the names the pinned compiler knows (`Keywords`, from `compiler_names`): key names, modifiers, media keys, mouse buttons, the characters a key combo takes, commands and functions. The action builder (F19) offers only these names; they change only with the compiler pin, so the core sends them once per `hello`. |
 | core to UI | `state` | `State` | Everything the UI shows. `version` grows by one with each state; drop a state whose version is lower than one already shown. |
 | core to UI | `reply` | `Reply` | The end of command `id`: `ok`, or an `error` with a `code`. |
 | core to UI | `error` | `ErrorMessage` | A line the core could not tie to a command id. |
@@ -36,6 +36,8 @@ Run from source: `cd src`, then `uv run python duckypad_core.py` (the entry file
 | core to UI | `flush` | `FlushRequest` | Before each operation: send the pending text edits now (`flushed`). The operation waits for it. |
 | core to UI | `status` | `Status` | The status line's new text, such as `Compiling...` or `Done!`. |
 | core to UI | `progress` | `Progress` | A progress line of a long step: the 2020's SD dump or the sync. |
+| core to UI | `save_step` | `SaveStep` | Save started `step` (`compile`, `backup`, `write`, `eject`, `reboot`); `steps` are the steps a Save to this target runs when it ends well. See [Save feedback](#save-feedback). |
+| core to UI | `save_result` | `SaveResult` | What Save's sync changed: the profiles it `added`, `changed` and `removed`, and `other` files. Sent once the sync returned. |
 
 ## Rules for a client
 
@@ -126,6 +128,10 @@ Every editor command is an `edit`. It runs the flow function of the same control
 - `app_update`: the app update label's text (`This app (<version>): Checking...`, then the result), `update_available`, and `tag`, the newest release's tag while `update_available` (pre-releases included, B176), which the shell's updater installs; null when the core got no `--app-version`.
 - `settings`: the app settings. `backup_keep` is the count Save keeps (`set_backup_keep`); `ui_scale` is `DUCKYPAD_UI_SCALE` (else 1), which the UI takes as its default zoom (A4).
 - `stdlib_fetch`: "Fetch Latest" `running`, then its `result` (`SUCCESS`, `TOO_SOON`, `NETWORK_ERROR`, `OTHER_ERROR`); null before the first one. The UI then shows "Fetch result: <result>" and offers to show the fetched file (slice 4.7).
+
+### Save feedback
+
+F18 R9: during a `save` the core sends a `save_step` as each shown step starts, and a `save_result` after the sync (`save_feedback`). `save_flow` names every timed step as it starts (`SaveDeps.step_started`); `write_tree` and `device_backup` are both `backup`, `sync` is `write`, and the other timed steps (the drive lookups, the plan, the HID mirror, the profile switch, the prune) keep the step before them. `steps` follow the target: a local folder `compile`, `backup`, `write`; a Pro's drive adds `eject` and `reboot`; a 2020 adds `reboot`. A Save that stops sends no later step: a refusal before the compile sends none, a cancelled question ends at `backup`, a failed eject at `eject`. `save_result` reads the plan `apply_sync` gets (`save_changes`: added and removed as the delete question counts them, every other profile folder the plan touches as changed); a sync that raises sends none. Both only observe Save: they change no argument, order, question or write. Like `status`, neither is in the `State`, so a page reloaded during a Save shows the next step only.
 
 ## Questions
 
