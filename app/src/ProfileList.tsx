@@ -32,30 +32,48 @@ function facts(summary: ProfileSummary): string {
   return summary.problems ? `${keys}, ${plural(summary.problems, 'problem')}: Save stops on them` : keys;
 }
 
-/** The tab of a key event or a pointer event in the list, and its row in `State.profile_names`. */
-function tabOf(target: EventTarget): { tab: HTMLElement; row: number } | null {
-  const tab = target instanceof Element ? target.closest<HTMLElement>('[role=tab][data-row]') : null;
+/** The keys that move between the tabs: the tabs' own and the list's PageUp and PageDown. */
+const MOVE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
+
+/**
+ * The tab of a key event or a pointer event in the list, and its row in `State.profile_names`. An event in the open
+ * profile's keys is the selected tab's.
+ */
+function tabOf(target: EventTarget, list: HTMLElement): { tab: HTMLElement; row: number } | null {
+  if (!(target instanceof Element)) return null;
+  const tab = target.closest<HTMLElement>('[role=tab][data-row]')
+    ?? (target.closest('.profile-keys') ? list.querySelector<HTMLElement>('[role=tab][data-row][aria-selected=true]') : null);
   return tab ? { tab, row: Number(tab.dataset.row) } : null;
 }
 
 /**
  * The left pane (F18 R6): the profile commands, a search box and one tab per profile, with its colour, key count and
  * problem count. The open profile lists its keys under its tab. The tabs belong to the frame's `Tabs`.
+ *
+ * The filter never hides the selected profile (B203), so whatever selects a profile (New, Import, a rename, Ctrl+digit,
+ * the palette) shows it, and the tabs keep their tab stop. A tree from another root (Open folder, Connect) clears it.
+ *
+ * The tablist holds only tabs (B205): the open profile's keys sit beside it in the same grid, in a row of their own
+ * under the open tab, which the tablist leaves empty (`grid-template-rows: subgrid`).
  */
 export function ProfileList({ state, busy, pending, asking, send, commands, dialogs, chooseFolder, latest }: ProfileListProps) {
   const [menu] = useState(() => createMenuController());
-  const [filter, setFilter] = useState('');
+  const root = state?.root_path ?? '';
+  const [filter, setFilter] = useState({ root, text: '' });
+  if (filter.root !== root) setFilter({ root, text: '' });
   const names = state?.profile_names ?? [];
   const selected = state?.selected_profile ?? null;
   const locked = pending || !state?.editable;
   const reorder = useProfileReorder({ count: names.length, selected, disabled: busy || locked, send });
   const actions = !!state?.editable && !busy && !asking;
-  const query = filter.trim().toLowerCase();
-  const rows = names.flatMap((name, row) => (!query || name.toLowerCase().includes(query) ? [{ name, row }] : []));
+  const query = filter.text.trim().toLowerCase();
+  const matches = (name: string) => name.toLowerCase().includes(query);
+  const rows = names.flatMap((name, row) => (!query || row === selected || matches(name) ? [{ name, row }] : []));
+  const openAt = state?.profile ? rows.findIndex(({ row }) => row === selected) : -1;
 
-  // A right-click, Shift+F10 or the menu key on a tab opens the profile menu for that profile, which it selects first.
+  // A right-click, Shift+F10 or the menu key on a tab or a key opens the profile menu for that profile, which it selects first.
   async function openMenu(event: MouseEvent<HTMLElement>) {
-    const hit = tabOf(event.target);
+    const hit = tabOf(event.target, event.currentTarget);
     if (!hit || !actions || pending) return;
     event.preventDefault();
     if (hit.row !== selected && !(await send({ name: 'select_profile', index: hit.row }))?.ok) return;
@@ -63,6 +81,11 @@ export function ProfileList({ state, busy, pending, asking, send, commands, dial
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
+    // The tabs are off until the reply: a disabled tab still takes the focus, which would leave the selection (B204).
+    if (locked && MOVE_KEYS.has(event.key)) {
+      event.preventDefault();
+      return;
+    }
     if (reorder.onListKeyDown(event) || (event.key !== 'PageUp' && event.key !== 'PageDown')) return;
     const tabs = [...event.currentTarget.querySelectorAll<HTMLElement>('[role=tab]')];
     const current = tabs.indexOf(event.target as HTMLElement);
@@ -86,36 +109,42 @@ export function ProfileList({ state, busy, pending, asking, send, commands, dial
       {names.length > 0 && (
         <label className="profile-search">
           <Icon name="search" />
-          <input type="search" value={filter} placeholder="Filter profiles" aria-label="Filter profiles"
-            onChange={(event) => setFilter(event.target.value)}
-            onKeyDown={(event) => { if (event.key === 'Escape' && filter) { event.preventDefault(); setFilter(''); } }} />
+          <input type="search" value={filter.text} placeholder="Filter profiles" aria-label="Filter profiles"
+            onChange={(event) => setFilter({ root, text: event.target.value })}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && filter.text) { event.preventDefault(); setFilter({ root, text: '' }); }
+            }} />
         </label>
       )}
-      <TabsList className="profiles" aria-label="Profiles" onKeyDown={onKeyDown} onContextMenu={(event) => void openMenu(event)}>
-        {state && rows.map(({ name, row }) => {
-          const summary: ProfileSummary | undefined = state.profile_summaries[row];
-          const open = row === selected ? state.profile : null;
-          return (
-            <div key={row} role="none" className="profile-row" data-open={open ? '' : undefined}
-              data-problems={summary?.problems ? '' : undefined}>
-              <TabsTab value={String(row)} className="profile-tab" disabled={locked}
-                aria-describedby={summary && `profile-facts-${row}`}
-                style={summary && ({ '--swatch': summary.bg_color } as CSSProperties)} {...reorder.tabProps(row)}>{name}</TabsTab>
-              {summary && (
-                <>
-                  <span className="profile-marks" aria-hidden="true">
-                    {summary.problems > 0 && <span className="profile-problems"><Icon name="alert" />{summary.problems}</span>}
-                    <span className="profile-keycount">{plural(summary.keys, 'key')}</span>
-                  </span>
-                  <span id={`profile-facts-${row}`} hidden>{facts(summary)}</span>
-                </>
-              )}
-              {open && <ProfileKeys state={state} profile={open} disabled={locked} send={send} />}
-            </div>
-          );
-        })}
-      </TabsList>
-      {query && rows.length === 0 && <p className="profile-none">No profile matches "{filter.trim()}".</p>}
+      <div className="profiles" onContextMenu={(event) => void openMenu(event)}
+        style={{ '--open-row': openAt + 1 } as CSSProperties}>
+        {openAt >= 0 && <div className="profile-open" aria-hidden="true" />}
+        <TabsList className="profile-tabs" aria-label="Profiles" onKeyDown={onKeyDown}
+          style={{ gridRow: `1 / span ${Math.max(1, rows.length + (openAt >= 0 ? 1 : 0))}` }}>
+          {state && rows.map(({ name, row }, at) => {
+            const summary: ProfileSummary | undefined = state.profile_summaries[row];
+            return (
+              <div key={row} role="none" className="profile-row" data-open={at === openAt ? '' : undefined}
+                data-problems={summary?.problems ? '' : undefined} style={{ gridRow: at + 1 + (openAt >= 0 && at > openAt ? 1 : 0) }}>
+                <TabsTab value={String(row)} className="profile-tab" disabled={locked}
+                  aria-describedby={summary && `profile-facts-${row}`}
+                  style={summary && ({ '--swatch': summary.bg_color } as CSSProperties)} {...reorder.tabProps(row)}>{name}</TabsTab>
+                {summary && (
+                  <>
+                    <span className="profile-marks" aria-hidden="true">
+                      {summary.problems > 0 && <span className="profile-problems"><Icon name="alert" />{summary.problems}</span>}
+                      <span className="profile-keycount">{plural(summary.keys, 'key')}</span>
+                    </span>
+                    <span id={`profile-facts-${row}`} hidden>{facts(summary)}</span>
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </TabsList>
+        {state?.profile && openAt >= 0 && <ProfileKeys state={state} profile={state.profile} disabled={locked} send={send} />}
+      </div>
+      {query && !names.some(matches) && <p className="profile-none">No profile matches "{filter.text.trim()}".</p>}
       {state?.profile && (
         <div className="profile-legend" aria-hidden="true">
           <span><i className="press-mark" />Press script</span>
