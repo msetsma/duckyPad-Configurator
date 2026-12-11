@@ -48,10 +48,12 @@ tries the lock again on every idle tick and opens the gate when it gets it.
 
 import argparse
 import json
+import math
 import os
 import queue
 import sys
 import threading
+import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cache
@@ -99,7 +101,7 @@ from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.compiler_names import combo_chars, keyword_groups
 from dpconfig.service_layer.load_notice import SkippedOnLoad
-from dpconfig.service_layer.script_problems import Imports, check_some, known_key_problems
+from dpconfig.service_layer.script_problems import Checked, Imports, check_some, known_key_problems
 from dpconfig.service_layer.session import Session, TargetUnknown
 from dpconfig.service_layer.ui_ports import ChoiceUnansweredError
 from dpconfig.service_layer.ui_text import rgb_to_hex
@@ -216,10 +218,35 @@ def _summary(profile: dp_profile, imports: Imports) -> ProfileSummary:
     return ProfileSummary(bg_color=rgb_to_hex(profile.bg_color), keys=len(keys), problems=problems)
 
 
-def _check_problems(session: Session, budget_s: float) -> int:
-    """Compile the tree's scripts not checked yet for ``budget_s``; return how many it compiled."""
-    keys = (key for profile in session.profiles for key in _profile_keys(profile))
-    return check_some(keys, Imports.of(session.settings), budget_s)
+def _check_problems(session: Session, budget_s: float, start: int) -> Checked:
+    """Compile the tree's scripts not checked yet for ``budget_s``, a row per profile, from the profile ``start``."""
+    rows = [_profile_keys(profile) for profile in session.profiles]
+    return check_some(rows, Imports.of(session.settings), budget_s, start=start)
+
+
+class _CountFill:
+    """The idle slices that fill the profile list's problem counts in (B202), and when a state shows them (B206).
+
+    A slice starts at the profile the last one stopped in. A state goes out only when a row's count became
+    known, at most once every ``IDLE_S`` while the slices go on, and at once when they end: a large tree
+    fills in about a row per slice, and a state per slice was about 20 a second.
+    """
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self._clock = clock
+        self._resume = 0
+        self._unsent = False  # a row became known since the last state this sent
+        self._sent_at = -math.inf
+
+    def slice(self, session: Session) -> IdleRun:
+        checked = _check_problems(session, CHECK_SLICE_S, self._resume)
+        self._resume = checked.resume
+        self._unsent = self._unsent or checked.filled > 0
+        now = self._clock()
+        due = self._unsent and (checked.compiled == 0 or now - self._sent_at >= IDLE_S)
+        if due:
+            self._unsent, self._sent_at = False, now
+        return IdleRun(changed=due, more=checked.compiled > 0)
 
 
 def take_state(app: AppState, view: EditorView, version: int) -> State:
@@ -496,7 +523,7 @@ def build_core(
 
     The dialog bridge is their UI. On every idle tick it applies the background results, re-checks
     the shown script and compiles a ``CHECK_SLICE_S`` slice of the problem counts (B202), and sends a
-    state when any of them changed something.
+    state when any of them changed something; the counts only as ``_CountFill`` says (B206).
     With ``app_version`` the app update check starts, so the first state shows "Checking...".
     ``settings`` are the app settings at start (``DUCKYPAD_BACKUP_KEEP``, ``DUCKYPAD_UI_SCALE``), else the defaults.
     ``take_lock`` is the one-core lock (``Core``); None runs without one.
@@ -511,12 +538,15 @@ def build_core(
     ops = operations.Operations(app, dialogs, CoreStatus(writer), adapters, editor)
     handlers = {**ops.handlers(), **editor.handlers()}
 
+    fill = _CountFill()
+
     def idle() -> IdleRun:
         applied = app.background.apply_finished()
-        checked = editor.view.script_check
+        script_check = editor.view.script_check
         editor.recheck()  # unforced, so it compiles only a listing not checked last
-        compiled = _check_problems(app.session, CHECK_SLICE_S)
-        return IdleRun(changed=applied or editor.view.script_check is not checked or compiled > 0, more=compiled > 0)
+        counted = fill.slice(app.session)
+        changed = applied or editor.view.script_check is not script_check or counted.changed
+        return IdleRun(changed=changed, more=counted.more)
 
     hooks = FlowHooks(idle=idle, take_lock=take_lock)
     return Core(writer, app, handlers=handlers, questions=questions, view=editor.view, hooks=hooks)

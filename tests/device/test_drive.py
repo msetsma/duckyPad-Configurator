@@ -186,6 +186,21 @@ def test_b196_a_mount_point_value_matches_as_a_path_not_as_text(
     assert hid_op.get_duckypad_drive('/media/me/DP24_1A2B_/') is None
 
 
+@pytest.mark.parametrize('name', ['darwin', 'linux'])
+@pytest.mark.parametrize('value', ['//media/me/DP24_1A2B', ' //MEDIA//me/DP24_1A2B/ '])
+def test_b207_a_mount_point_value_that_starts_with_a_doubled_slash_finds_the_drive(
+    parts: Callable[[list[Part]], None], platform: Callable[[str], None], name: str, value: str
+) -> None:
+    """A leading ``//`` stays in a ``PurePosixPath`` (POSIX keeps it), so the value matched no mount point."""
+    parts(
+        [Part('/dev/sdb1', '/mnt/DP24_1A2B_old', 'vfat', 'rw'), Part('/dev/sdd1', '/media/me/DP24_1A2B', 'vfat', 'rw')]
+    )
+    platform(name)
+    assert hid_op.get_duckypad_drive(value) == '/media/me/DP24_1A2B'
+    assert hid_op.get_duckypad_drive('//media/me') is None
+    assert hid_op.get_duckypad_drive('//mnt/DP24_1A2B') is None
+
+
 @pytest.mark.parametrize('name', ['win32', 'darwin', 'linux'])
 def test_b190_a_blank_label_names_no_drive(
     parts: Callable[[list[Part]], None], win32: FakeWin32Api, platform: Callable[[str], None], name: str

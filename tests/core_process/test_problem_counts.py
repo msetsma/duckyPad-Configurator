@@ -3,8 +3,11 @@
 import uuid
 from typing import Any
 
+import pytest
+
 from core_process.core_support import Peer
 from dpconfig.domain.duck_objs import dp_key, dp_profile
+from dpconfig.entrypoints.core_process import core as core_module
 from dpconfig.entrypoints.core_process.core import build_core, new_app_state, take_state
 from dpconfig.entrypoints.core_process.editor import EditorView
 from dpconfig.entrypoints.core_process.operations import Adapters
@@ -61,3 +64,47 @@ def test_b202_idle_states_fill_in_the_counts() -> None:
         assert _counts(state) == list(BAD_KEYS)
     finally:
         peer.close()
+
+
+def _states_until_counted(peer: Peer) -> list[dict[str, Any]]:
+    """Each state from the first until every count is known, once each: the hello sends the last state again."""
+    states: list[dict[str, Any]] = []
+    while not states or None in _counts(states[-1]):
+        state = peer.recv_until_type('state')
+        if not states or state['version'] != states[-1]['version']:
+            states.append(state)
+    return states
+
+
+def test_b206_an_idle_state_goes_out_only_when_a_row_count_fills_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A slice that compiled a script but filled in no row sent a state too: about 20 a second on a large tree."""
+    monkeypatch.setattr(core_module, 'CHECK_SLICE_S', 0)  # each slice compiles one script
+    peer = _peer(_app())
+    try:
+        peer.send({'type': 'hello', 'protocol': PROTOCOL})
+        unknown = [_counts(state).count(None) for state in _states_until_counted(peer)]
+    finally:
+        peer.close()
+    assert unknown == sorted(set(unknown), reverse=True)  # every state after the first knows one more row
+    assert unknown[-1] == 0
+
+
+def test_b208_a_background_result_that_raises_stops_no_problem_count() -> None:
+    """The idle hook raised before it counted; the call is dropped before it is applied, so it raises once."""
+    app = _app()
+    applied: list[object] = []
+
+    def apply(result: object) -> None:
+        applied.append(result)
+        message = 'a broken background result'
+        raise RuntimeError(message)
+
+    app.background.start('test-call', lambda: None, apply)
+    peer = _peer(app)
+    try:
+        peer.send({'type': 'hello', 'protocol': PROTOCOL})
+        states = _states_until_counted(peer)
+    finally:
+        peer.close()
+    assert _counts(states[-1]) == list(BAD_KEYS)
+    assert applied == [None]
