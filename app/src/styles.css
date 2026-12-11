@@ -62,20 +62,34 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .btn:is(:disabled, [aria-disabled="true"]), .btn:is(:disabled, [aria-disabled="true"]):hover {
   color: var(--ink-3); background: var(--surface-2); border-color: var(--line); cursor: not-allowed; font-weight: 400; }
 
-/* Frame: the work area (top bar and stage, locked during an operation) over the bottom bar.
-   The one column never grows past the window (B183): wide content scrolls inside the canvas or the top bar,
-   so the bottom bar's actions stay on screen when a tiling window manager makes the window narrow. */
-.app { display: grid; grid-template-rows: 1fr auto; grid-template-columns: minmax(0, 1fr); height: 100%; }
-.work { position: relative; display: grid; grid-template-rows: 52px 1fr; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+/* Shell (F18 R3, direction D): the work area (title bar over the workspace, locked during an operation) over the status
+   bar. The workspace has three fixed regions: profile list, pad stage, inspector. Their sizes depend only on the
+   window, so the pad never moves while the user edits. Below 1100 px the side panes narrow. No region grows past the
+   window (B183): wide content scrolls inside its region, so the status bar's actions stay on screen. */
+.app { display: grid; grid-template-rows: minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); height: 100%; }
+.work { position: relative; display: grid; grid-template-rows: 46px minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.workspace { display: grid; grid-template-columns: 220px minmax(0, 1fr) 360px; min-height: 0; }
+@media (max-width: 1100px) { .workspace { grid-template-columns: 148px minmax(0, 1fr) 300px; } }
+@media (max-width: 760px) { .workspace { grid-template-columns: 120px minmax(0, 1fr) 260px; } }
 
-.topbar { display: flex; align-items: center; gap: 14px; padding: 0 var(--space-4); border-bottom: 1px solid var(--line); background: var(--chrome); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-/* Only the profile tabs give way; the buttons keep one line, and the bar scrolls when they no longer fit.
-   The bar shows no scrollbar of its own: one would take 15 px of its 52 and sit under the profile tabs' scrollbar. */
-.topbar > :not(.profiles) { flex: none; }
+/* Title bar. It scrolls when its buttons no longer fit, without a scrollbar of its own. */
+.titlebar { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-3) 0 var(--space-4); border-bottom: 1px solid var(--line);
+  background: var(--chrome); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.titlebar > * { flex: none; }
+.titlebar-actions { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
+.titlebar-actions > * { flex: none; }
 .brand { font: 600 var(--text-md)/1.2 var(--font-display); white-space: nowrap; }
 .brand small { color: var(--ink-2); font: 400 var(--text-sm) var(--font); margin-left: 6px; }
-.profiles { display: flex; align-items: center; gap: var(--space-1); flex: 1; min-width: 120px; overflow-x: auto; }
-.profile-tab { padding: 6px 10px; border-radius: var(--radius-md); border: 1px solid transparent; background: transparent; white-space: nowrap; }
+@media (max-width: 1100px) { .brand small { display: none; } }
+
+/* Profile list (left): the profile commands over a column of tabs that scrolls on its own. */
+.profile-list { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); background: var(--chrome); }
+.profile-list-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); padding: var(--space-3) var(--space-2) var(--space-2) var(--space-3); }
+.profile-list-head h2 { flex: 1; margin: 0; font: 600 var(--text-md)/1.2 var(--font-display); }
+.profile-list-head .btn { --control-h: var(--control-h-sm); padding: 0 var(--space-2); }
+.profiles { display: flex; flex-direction: column; gap: 2px; flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--space-2) var(--space-2); }
+.profile-tab { padding: 6px 10px; border-radius: var(--radius-md); border: 1px solid transparent; background: transparent; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; text-align: left; flex: none; }
 .profile-tab:hover { background: var(--surface-2); }
 .profile-menu { padding: var(--space-1); background: var(--surface); color: var(--ink); border: 1px solid var(--line-2); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); }
 .profile-menu [role="menuitem"] { padding: 6px var(--space-3); border-radius: var(--radius-sm); cursor: pointer; }
@@ -85,8 +99,8 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .profile-menu [data-highlighted] kbd { color: inherit; }
 .profile-tab { user-select: none; }
 .profile-tab[data-dragging] { opacity: 0.5; }
-.profile-tab[data-drop="before"] { box-shadow: inset 3px 0 0 var(--ring); }
-.profile-tab[data-drop="after"] { box-shadow: inset -3px 0 0 var(--ring); }
+.profile-tab[data-drop="before"] { box-shadow: inset 0 3px 0 var(--ring); }
+.profile-tab[data-drop="after"] { box-shadow: inset 0 -3px 0 var(--ring); }
 .profile-name { display: grid; gap: 6px; margin: var(--space-3) 0 var(--space-4); }
 .profile-name input { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius-md); padding: 6px var(--space-2); }
 .profile-tab[data-selected] { color: var(--accent-ink); border-color: var(--ring); background: var(--surface); font-weight: 600; }
@@ -100,13 +114,28 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .shortcut-list dd { margin: 0; }
 .theme-pick select { min-height: var(--control-h); background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius-md); padding: 0 6px; color: var(--ink); }
 
-.stage { position: relative; overflow: hidden; background: var(--canvas); }
-.canvas { height: 100%; display: flex; align-items: center; justify-content: center; overflow: auto; padding: 18px var(--space-5); }
-.empty-card { background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--radius-xl); padding: 20px var(--space-5);
-  box-shadow: var(--shadow-pop); text-align: center; display: grid; gap: 10px; width: 340px; }
-.empty-card p, .loaded { margin: 0; color: var(--ink-2); }
+/* Pad stage (centre). A size container: the pad's keys size themselves to it, not to the window. */
+.pad-stage { container-type: size; min-width: 0; min-height: 0; display: flex; align-items: safe center; justify-content: safe center;
+  overflow: auto; padding: var(--space-4) var(--space-5); background: var(--canvas); }
+@media (max-width: 1100px) { .pad-stage { padding: var(--space-3); } }
+.empty-state { background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--radius-xl); padding: 20px var(--space-5);
+  box-shadow: var(--shadow-pop); text-align: center; display: grid; gap: 10px; width: min(340px, 100%); }
+.empty-state p, .loaded { margin: 0; color: var(--ink-2); }
 .profile-panel { margin: auto; min-width: 0; }
-.profile-settings { margin: 18px 0 0; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center;
+
+/* Inspector (right): Key, Script and Profile tabs; the open panel scrolls on its own. */
+.inspector { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--line); background: var(--chrome); }
+.inspector-tabs { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.inspector-tablist { display: flex; gap: 2px; padding: var(--space-2) var(--space-2) 0; border-bottom: 1px solid var(--line); }
+.inspector-tab { position: relative; height: 34px; padding: 0 var(--space-3); border: 0; background: none; color: var(--ink-2); font-weight: 500; }
+.inspector-tab:hover { color: var(--ink); }
+.inspector-tab[data-selected] { color: var(--ink); font-weight: 600; }
+.inspector-tab[data-selected]::after { content: ""; position: absolute; left: var(--space-2); right: var(--space-2); bottom: -1px; height: 2px;
+  border-radius: 2px; background: var(--ink); }
+.inspector-panel { flex: 1; min-height: 0; overflow: auto; padding: var(--space-3); }
+.inspector-panel[hidden] { display: none; }
+.inspector-hint { margin: 0; color: var(--ink-2); }
+.profile-settings { margin: 0; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center;
   gap: 10px var(--space-4); border: 1px solid var(--line-2); border-radius: var(--radius-lg); background: var(--surface); }
 .profile-settings legend { padding: 0 5px; font-weight: 600; }
 .setting-toggle { display: inline-flex; align-items: center; gap: 6px; }
@@ -136,16 +165,23 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .key-face { display: flex; align-items: flex-start; flex-direction: column; justify-content: space-between; gap: var(--space-1);
   padding: 5px; min-width: 64px; min-height: 48px; border: 1px solid var(--edge); border-radius: var(--radius-md);
   background: var(--surface-2); color: var(--ink-2); }
-.pad-keys .key-face { min-height: clamp(52px, 9vh, 88px); min-width: clamp(64px, 7vw, 94px); }
+/* Key sizes follow the pad stage (a size container), so the keys and the knob and module column fit beside each other. */
+.pad-keys .key-face { min-height: clamp(44px, 11cqb, 88px); min-width: clamp(48px, calc((100cqi - 300px) / 5), 94px); }
+.aux-keys .key-face { min-height: clamp(40px, 7cqb, 48px); min-width: clamp(40px, calc((100cqi - 300px) / 8), 64px); }
 .key-number { padding: 1px 3px; border-radius: 3px; background: var(--surface); color: var(--ink-2); font-size: 10px; }
 .key-label { align-self: center; margin: auto; font: 600 var(--text-base)/1.1 var(--mono); text-align: center; white-space: pre-line; overflow-wrap: anywhere; }
 .key-label small { display: block; font-weight: 400; }
 .empty-key { align-self: center; margin: auto; padding: 0 var(--space-1); border-radius: 50%; background: var(--surface); color: var(--ink-2); }
 /* Key grid edits (slice 4.4): each slot is a button; selection, drag and the keyboard carry. */
 .grid-heading { display: flex; align-items: center; gap: 10px; margin-bottom: var(--space-1); }
-.grid-heading h2 { flex: 1; margin: 0; }
+.grid-heading h2 { flex: 1; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rotate[aria-pressed="true"] { border-color: var(--ring); color: var(--accent-ink); }
 .grid-hint { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0 0 10px; color: var(--ink-2); font-size: var(--text-sm); }
+/* The heading and the hint take the keys' width instead of setting it, and the hint keeps room for its longest
+   text and the Undo button under it, so a new hint (a selection, a carry, Undo) never moves the keys. */
+.grid-heading h2, .grid-hint { contain: inline-size; }
+.grid-hint { --hint-lines: 3; min-height: calc(var(--hint-lines) * 1.4 * var(--text-sm) + var(--space-1) + 22px); align-content: start; }
+@container (max-width: 560px) { .grid-hint { --hint-lines: 4; } }
 .grid-hint .undo { --control-h: 22px; padding: 0 var(--space-2); color: var(--accent-ink); }
 .key-face { position: relative; padding: 0; }
 .key-hit { flex: 1; align-self: stretch; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between;
@@ -161,12 +197,19 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 /* Busy overlay: shown while state.operation is set (rule 3 is the core's; this only shows it). */
 .lock { position: absolute; inset: 0; background: var(--scrim); cursor: progress; z-index: 4; }
 
-/* Bottom bar under the pad (edge-case decision 12): status, Connect, Save. Never locked, so the status stays readable. */
-.bottombar { display: flex; align-items: center; gap: var(--space-4); padding: 10px var(--space-4); border-top: 1px solid var(--line); background: var(--chrome); }
-.status-row { display: flex; gap: var(--space-2); align-items: flex-start; flex: 1; min-width: 0; }
-.status-row .sub { color: var(--ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
-.status-row .note { font-size: var(--text-sm); font-weight: 600; overflow-wrap: anywhere; }
-.dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; flex: none; background: var(--ink-3); }
+/* Status bar (StatusBar.tsx): one row of fixed height. The status text gives way first; each of its two lines ends
+   in an ellipsis, and the buttons keep their size. */
+.statusbar { display: flex; align-items: center; gap: var(--space-3); height: 48px; padding: 0 var(--space-3) 0 var(--space-4);
+  border-top: 1px solid var(--line); background: var(--chrome); white-space: nowrap; }
+.status-row { display: flex; gap: var(--space-2); align-items: center; flex: 1; min-width: 0; }
+.status-text { display: grid; min-width: 0; }
+.status-line { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; overflow: hidden; }
+.status-line > * { overflow: hidden; text-overflow: ellipsis; }
+.status-line > :first-child { flex: none; max-width: 100%; }
+.status-title { font-weight: 600; }
+.status-row .sub { color: var(--ink-2); font-size: var(--text-sm); }
+.status-row .note { font-size: var(--text-sm); font-weight: 600; }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--ink-3); }
 .dot.ok { background: var(--ok); }
 .dot.warn { background: var(--warn); }
 .dot.err { background: var(--danger); }
@@ -176,7 +219,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
   box-shadow: 0 0 0 1px var(--accent-line); font-size: 10px; font-weight: 700; border-radius: 9px; padding: 1px 6px; }
 
 /* Errors sit above the lock and take input during an operation. */
-.errors { position: fixed; top: 60px; right: var(--space-4); z-index: 70; display: grid; gap: var(--space-2); width: min(440px, calc(100vw - 32px)); }
+.errors { position: fixed; top: 54px; right: var(--space-4); z-index: 70; display: grid; gap: var(--space-2); width: min(440px, calc(100vw - 32px)); }
 .error-card { background: var(--danger-bg); color: var(--ink); border: 1px solid var(--danger-line); border-radius: var(--radius-lg);
   box-shadow: var(--shadow-pop), inset 3px 0 0 var(--danger); padding: var(--space-2) var(--space-3); }
 .error-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
@@ -192,7 +235,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .question[data-kind] p { max-height: 60vh; overflow: auto; }
 .question-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
 .question-backdrop { position: fixed; inset: 0; background: var(--scrim); }
-.key-settings { margin: var(--space-3) 0 0; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center;
+.key-settings { margin: 0; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center;
   gap: 10px var(--space-4); border: 1px solid var(--line-2); border-radius: var(--radius-lg); background: var(--surface); }
 .key-settings legend { padding: 0 5px; font-weight: 600; }
 .key-name { display: grid; grid-template-columns: auto auto; align-items: center; gap: 2px var(--space-2); }
@@ -208,9 +251,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .export-picker .export-rows { display: grid; gap: 6px; max-height: 50vh; overflow-y: auto; margin: var(--space-2) 0 var(--space-3); }
 
 /* Script editor and header editor (slice 4.6). Plain text: no syntax colours (D9). */
-/* With the script panel the profile is often taller than the canvas: never centre its top out of reach. */
-.canvas { align-items: safe center; }
-.script-editor { margin: 18px 0 0; padding: 10px 14px; display: grid; gap: var(--space-2); border: 1px solid var(--line-2);
+.script-editor { margin: 0; padding: 10px 14px; display: grid; gap: var(--space-2); border: 1px solid var(--line-2);
   border-radius: var(--radius-lg); background: var(--surface); }
 .script-editor:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .script-tabs { display: flex; align-items: center; gap: var(--space-1); border-bottom: 1px solid var(--line); }
@@ -252,7 +293,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .device-picker .device-row { padding: 6px var(--space-2); font: var(--text-base)/1.4 var(--mono); cursor: default; }
 .device-picker .device-row[data-highlighted], .device-picker .device-row:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .device-picker .device-row[data-selected] { background: var(--accent); color: var(--on-accent); }
-.fw-label { display: block; margin-top: 2px; color: var(--ink-2); font-size: var(--text-sm); }
+.fw-label { color: var(--ink-2); font-size: var(--text-sm); }
 button.fw-label.update { padding: 0; border: none; background: none; color: var(--warn); font-weight: 600; text-decoration: underline; cursor: pointer; }
 /* F17: the firmware update buttons under the label. */
-.fw-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--space-1); }
+.fw-actions { display: flex; gap: var(--space-1); flex: none; }

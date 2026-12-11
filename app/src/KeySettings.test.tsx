@@ -281,8 +281,9 @@ describe('key settings in the app', () => {
 
   it('closes the panel when a profile setting clears the key selection, as the core does', async () => {
     const { user } = await openKey(0);
+    await user.click(screen.getByRole('tab', { name: 'Profile' }));
     await user.click(screen.getByRole('checkbox', { name: 'Dim unused keys' }));
-    await vi.waitFor(() => expect(screen.queryByRole('group', { name: 'Key settings' })).toBeNull());
+    await vi.waitFor(() => expect(screen.queryByRole('group', { name: 'Key settings', hidden: true })).toBeNull());
   });
 
   it('makes a key in an empty slot and removes it again', async () => {

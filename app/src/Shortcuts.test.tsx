@@ -157,6 +157,7 @@ describe('shortcuts in the page', () => {
     const { core, user } = await start();
     await openByKey(user);
     await act(() => core.send({ type: 'cmd', id: 1, command: { name: 'select_key', slot: 0 } }));
+    await user.click(screen.getByRole('tab', { name: 'Script' }));
     const box = await screen.findByRole('textbox', { name: 'On Press script' });
     fireEvent.keyDown(box, { key: 'PageDown' });
     fireEvent.keyDown(box, { key: ']' });

@@ -11,6 +11,7 @@ test('edit a key script and the user header from the keyboard', async ({ page })
   await expect(page.getByRole('heading', { name: 'Shortcuts' })).toBeVisible();
   // The key grid's click comes with slice 4.4.
   await page.evaluate(() => window.__fakeCore!.send({ type: 'cmd', id: 1, command: { name: 'select_key', slot: 0 } }));
+  await page.getByRole('tab', { name: 'Script' }).click();
 
   const script = page.getByRole('region', { name: 'Script' });
   const press = script.getByRole('textbox', { name: 'On Press script' });

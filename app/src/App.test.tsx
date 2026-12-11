@@ -67,7 +67,7 @@ describe('app frame', () => {
     await waitFor(() => expect(status()).toHaveTextContent('Local folder (duckyPad Pro)'));
     expect(status()).toHaveTextContent('/tmp/dp');
     expect(screen.getByText('Unsaved')).toBeInTheDocument();
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['a', 'b']);
+    expect(within(screen.getByRole('tablist', { name: 'Profiles' })).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['a', 'b']);
   });
 
   it('shows core errors above the overlay until dismissed', async () => {

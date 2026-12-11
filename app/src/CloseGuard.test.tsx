@@ -75,6 +75,7 @@ describe('close guard', () => {
     const { core, user } = await start();
     await openFolder(user);
     await act(() => core.send({ type: 'cmd', id: 1, command: { name: 'select_key', slot: 0 } }));
+    await user.click(screen.getByRole('tab', { name: 'Script' }));
     const box = await screen.findByRole('textbox', { name: 'On Press script' });
     typeInto(box, 'STRING not sent yet');
     act(() => core.requestClose(-1)); // before the pause in typing sends the text

@@ -107,7 +107,7 @@ describe('import and export', () => {
     await pick(user, more, 'Import profile...');
     await answer(user, /Select a duckyPad_Profile.zip file/, 'OK');
     await screen.findByRole('heading', { name: 'Imported' });
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Shortcuts', 'Media', 'Imported']);
+    expect(within(screen.getByRole('tablist', { name: 'Profiles' })).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Shortcuts', 'Media', 'Imported']);
     expect(screen.getByRole('tab', { name: 'Imported' })).toHaveAttribute('aria-selected', 'true');
   });
 
