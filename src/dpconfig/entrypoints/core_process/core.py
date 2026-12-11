@@ -52,13 +52,13 @@ import sys
 import threading
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 from dpconfig.adapters import session_lock
 from dpconfig.adapters.console_log import console
 from dpconfig.adapters.shared import backup_path
 from dpconfig.domain.device_model import DuckyPadDevice
-from dpconfig.domain.duck_objs import dp_global_settings
+from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
 from dpconfig.entrypoints.common import app_bootstrap, log_setup
 from dpconfig.entrypoints.core_process import fw_label, operations, transport
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus, Questions
@@ -85,6 +85,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     GetState,
     Hello,
     HelloReply,
+    ProfileSummary,
     Record,
     Reply,
     State,
@@ -93,8 +94,10 @@ from dpconfig.entrypoints.core_process.protocol import (
 from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.load_notice import SkippedOnLoad
+from dpconfig.service_layer.script_problems import Imports, key_problems
 from dpconfig.service_layer.session import Session, TargetUnknown
 from dpconfig.service_layer.ui_ports import ChoiceUnansweredError
+from dpconfig.service_layer.ui_text import rgb_to_hex
 
 
 __all__ = [
@@ -166,9 +169,17 @@ def _connection(device: DuckyPadDevice) -> ConnectionKind:
     return kinds.get(device.connection_type, ConnectionKind.NONE)
 
 
+def _summary(profile: dp_profile, imports: Imports) -> ProfileSummary:
+    keys = [cast('dp_key', key) for key in profile.keylist if key is not None]
+    return ProfileSummary(
+        bg_color=rgb_to_hex(profile.bg_color), keys=len(keys), problems=sum(key_problems(key, imports) for key in keys)
+    )
+
+
 def take_state(app: AppState, view: EditorView, version: int) -> State:
     """``app`` and the editor's ``view`` as a ``State`` record. Reads the model, so only the flow thread (or the start) calls it."""
     session = app.session
+    imports = Imports.of(session.settings)
     return State(
         version=version,
         operation=app.operation,
@@ -178,6 +189,7 @@ def take_state(app: AppState, view: EditorView, version: int) -> State:
         device_model=_device_model(session.device),
         connection=_connection(session.device),
         profile_names=tuple(str(profile.name) for profile in session.profiles),
+        profile_summaries=tuple(_summary(profile, imports) for profile in session.profiles),
         **state_fields(app, view),
         fw_update=fw_label.fw_update_view(view.fw_label, session.device),
         connect_hint=view.connect_hint,
