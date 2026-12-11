@@ -80,6 +80,34 @@ function connectionLine(state: State): Omit<StatusLine, 'note'> {
   }
 }
 
+const LISTED = 3;
+
+/** "A", "A and B", "A, B and C", "A, B, C and 2 more". */
+function listed(names: readonly string[]): string {
+  const shown = names.slice(0, LISTED);
+  const rest = names.length - shown.length;
+  if (rest) return `${shown.join(', ')} and ${rest} more`;
+  return shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}` : (shown[0] ?? '');
+}
+
+/**
+ * What the last Save's sync changed on its target (F18 R9, `SaveResult`), shown beside its status note and as long
+ * as it: empty when that Save did not finish its sync.
+ */
+export function saveResultText(view: CoreView): string {
+  const result = view.finished?.result;
+  // A target that may hold old and new files (B144) gets "Save again", not a list of what it holds.
+  if (!result || view.state?.target_unknown || !saveNote(view)) return '';
+  const parts = [
+    result.added.length ? `Added ${listed(result.added)}.` : '',
+    result.changed.length ? `Changed ${listed(result.changed)}.` : '',
+    result.removed.length ? `Removed ${listed(result.removed)}.` : '',
+  ].filter(Boolean);
+  if (parts.length) return parts.join(' ');
+  if (result.other) return 'Updated the files outside the profiles.';
+  return `Nothing to change: the ${view.state?.connection === 'local_dir' ? 'folder' : 'duckyPad'} already matched.`;
+}
+
 /** The last Save's final status line (B17 "Done!", "Save cancelled", "Save FAILED!"), until `unsaved` changes after it. */
 function saveNote({ finished, state }: CoreView): string {
   if (finished?.operation !== 'save' || !finished.status || state?.unsaved !== finished.unsaved) return '';

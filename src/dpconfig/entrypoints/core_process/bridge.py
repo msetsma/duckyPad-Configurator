@@ -41,6 +41,8 @@ from dpconfig.entrypoints.core_process.protocol import (
     Question,
     QuestionButtons,
     QuestionKind,
+    SaveResult,
+    SaveStep,
     Status,
 )
 from dpconfig.entrypoints.core_process.transport import LineWriter
@@ -293,7 +295,8 @@ class BridgeDialogs:
 
 
 class CoreStatus:
-    """``ui_ports.StatusLine`` as ``Status`` messages; keeps the text for ``get``. ``progress`` sends ``Progress``."""
+    """``ui_ports.StatusLine`` as ``Status`` messages; keeps the text for ``get``. ``progress`` sends ``Progress``,
+    ``save_feedback`` Save's ``SaveStep`` and ``SaveResult`` (F18 R9)."""
 
     def __init__(self, writer: LineWriter) -> None:
         self._writer = writer
@@ -309,3 +312,6 @@ class CoreStatus:
     def progress(self, text: str) -> None:
         """A ``ProgressCallback`` (the SD dump, the sync, the drive wait)."""
         self._writer.send(Progress(text=text))
+
+    def save_feedback(self, message: SaveStep | SaveResult) -> None:
+        self._writer.send(message)

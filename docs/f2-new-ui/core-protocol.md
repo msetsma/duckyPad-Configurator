@@ -36,6 +36,8 @@ Run from source: `cd src`, then `uv run python duckypad_core.py` (the entry file
 | core to UI | `flush` | `FlushRequest` | Before each operation: send the pending text edits now (`flushed`). The operation waits for it. |
 | core to UI | `status` | `Status` | The status line's new text, such as `Compiling...` or `Done!`. |
 | core to UI | `progress` | `Progress` | A progress line of a long step: the 2020's SD dump or the sync. |
+| core to UI | `save_step` | `SaveStep` | Save started `step` (`compile`, `backup`, `write`, `eject`, `reboot`); `steps` are the steps a Save to this target runs when it ends well. See [Save feedback](#save-feedback). |
+| core to UI | `save_result` | `SaveResult` | What Save's sync changed: the profiles it `added`, `changed` and `removed`, and `other` files. Sent once the sync returned. |
 
 ## Rules for a client
 
@@ -125,6 +127,10 @@ Every editor command is an `edit`. It runs the flow function of the same control
 - `app_update`: the app update label's text (`This app (<version>): Checking...`, then the result), `update_available`, and `tag`, the newest release's tag while `update_available` (pre-releases included, B176), which the shell's updater installs; null when the core got no `--app-version`.
 - `settings`: the app settings. `backup_keep` is the count Save keeps (`set_backup_keep`); `ui_scale` is `DUCKYPAD_UI_SCALE` (else 1), which the UI takes as its default zoom (A4).
 - `stdlib_fetch`: "Fetch Latest" `running`, then its `result` (`SUCCESS`, `TOO_SOON`, `NETWORK_ERROR`, `OTHER_ERROR`); null before the first one. The UI then shows "Fetch result: <result>" and offers to show the fetched file (slice 4.7).
+
+### Save feedback
+
+F18 R9: during a `save` the core sends a `save_step` as each shown step starts, and a `save_result` after the sync (`save_feedback`). `save_flow` names every timed step as it starts (`SaveDeps.step_started`); `write_tree` and `device_backup` are both `backup`, `sync` is `write`, and the other timed steps (the drive lookups, the plan, the HID mirror, the profile switch, the prune) keep the step before them. `steps` follow the target: a local folder `compile`, `backup`, `write`; a Pro's drive adds `eject` and `reboot`; a 2020 adds `reboot`. A Save that stops sends no later step: a refusal before the compile sends none, a cancelled question ends at `backup`, a failed eject at `eject`. `save_result` reads the plan `apply_sync` gets (`save_changes`: added and removed as the delete question counts them, every other profile folder the plan touches as changed); a sync that raises sends none. Both only observe Save: they change no argument, order, question or write. Like `status`, neither is in the `State`, so a page reloaded during a Save shows the next step only.
 
 ## Questions
 

@@ -120,6 +120,9 @@ __all__ = [
     'RenameProfile',
     'Reply',
     'Save',
+    'SaveResult',
+    'SaveStep',
+    'SaveStepName',
     'ScriptTab',
     'SelectKey',
     'SelectProfile',
@@ -145,7 +148,7 @@ __all__ = [
     'parse_client_message',
 ]
 
-PROTOCOL = 7
+PROTOCOL = 8
 
 # ``State.operation`` while another core holds the one-core lock (phase 6.1): the gate refuses every edit and
 # operation, ``close_request`` is ``ok`` at once, and the gate opens when this core gets the lock.
@@ -668,6 +671,36 @@ class Progress(Record):
     text: str
 
 
+class SaveStepName(StrEnum):
+    """A step of Save the UI shows (F18 R9). ``backup`` writes the new backup and copies the target's files next to
+    it, ``write`` makes the target equal to the backup, ``eject`` and ``reboot`` follow on a duckyPad."""
+
+    COMPILE = 'compile'
+    BACKUP = 'backup'
+    WRITE = 'write'
+    EJECT = 'eject'
+    REBOOT = 'reboot'
+
+
+class SaveStep(Record):
+    """Save started ``step``. ``steps`` are the steps a Save to this target runs when it ends well, in order."""
+
+    type: Literal['save_step'] = 'save_step'
+    step: SaveStepName
+    steps: tuple[SaveStepName, ...]
+
+
+class SaveResult(Record):
+    """What Save's sync changed on the target, sent once it ended: the profile names it added, changed and removed,
+    each sorted; ``other``: it also changed files outside the profile folders (the profile list, the user header)."""
+
+    type: Literal['save_result'] = 'save_result'
+    added: tuple[str, ...]
+    changed: tuple[str, ...]
+    removed: tuple[str, ...]
+    other: bool
+
+
 class ErrorCode(StrEnum):
     """``refused``: another operation runs. ``no_hello``: no accepted ``Hello`` yet.
     ``bad_message``: the line is not a valid message. ``invalid``: an edit that does not fit the
@@ -707,7 +740,8 @@ class ErrorMessage(Record):
 
 
 CoreMessage = Annotated[
-    HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress, Field(discriminator='type')
+    HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress | SaveStep | SaveResult,
+    Field(discriminator='type'),
 ]
 
 _CLIENT = TypeAdapter[Hello | CommandMessage | Answer | Flushed](ClientMessage)
