@@ -150,7 +150,7 @@ __all__ = [
     'parse_client_message',
 ]
 
-PROTOCOL = 10
+PROTOCOL = 11
 
 # ``State.operation`` while another core holds the one-core lock (phase 6.1): the gate refuses every edit and
 # operation, ``close_request`` is ``ok`` at once, and the gate opens when this core gets the lock.
@@ -462,12 +462,13 @@ class ProfileView(Record):
 class ProfileSummary(Record):
     """A row of the profile list beside its name: the background colour, the keys and their problems.
 
-    ``keys`` counts the slots that hold a key; ``problems`` is the sum of their ``KeyView.problems``.
+    ``keys`` counts the slots that hold a key; ``problems`` is the sum of their ``KeyView.problems``, or None
+    until the core has checked the profile's scripts between commands (B202; the shown profile is always counted).
     """
 
     bg_color: str
     keys: int
-    problems: int
+    problems: int | None
 
 
 class EditorCheck(Record):

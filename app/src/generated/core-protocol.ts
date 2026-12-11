@@ -2,7 +2,7 @@
 // dpconfig.entrypoints.core_process.ts_types. Do not edit; regenerate from the repo root with
 // uv --directory src run python -m dpconfig.entrypoints.core_process.ts_types
 
-export const PROTOCOL = 10;
+export const PROTOCOL = 11;
 
 /** `State.operation` while another core holds the one-core lock: every edit and operation is refused. */
 export const OTHER_SESSION = 'other_session';
@@ -719,12 +719,13 @@ export interface Keywords {
 /**
  * A row of the profile list beside its name: the background colour, the keys and their problems.
  *
- * ``keys`` counts the slots that hold a key; ``problems`` is the sum of their ``KeyView.problems``.
+ * ``keys`` counts the slots that hold a key; ``problems`` is the sum of their ``KeyView.problems``, or None
+ * until the core has checked the profile's scripts between commands (B202; the shown profile is always counted).
  */
 export interface ProfileSummary {
   readonly bg_color: string;
   readonly keys: number;
-  readonly problems: number;
+  readonly problems: number | null;
 }
 
 /**

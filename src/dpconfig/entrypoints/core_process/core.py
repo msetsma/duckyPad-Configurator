@@ -31,9 +31,11 @@ get their no-answer result at once, which cancels where No would go on (D17).
 
 Background results. While the flow thread waits for a command it runs the
 ``idle`` hook every ``IDLE_S``: it applies the
-finished background calls (the stdlib fetches, the app update check) and
-re-checks the shown script; no operation runs then, since operations run on that
-thread. When the hook changed something, the flow thread sends a new state.
+finished background calls (the stdlib fetches, the app update check),
+re-checks the shown script and compiles a slice of the scripts whose problem
+counts the profile list still lacks (B202); no operation runs then, since
+operations run on that thread. When the hook changed something, the flow thread
+sends a new state; while it has work left, it runs again as soon as no command waits.
 Save and Export wait for a running fetch themselves (``startup_checks.finish_stdlib_fetch``).
 
 One core per app-data folder (phase 6.1). ``serve_stdio`` holds ``session_lock.SessionLock``
@@ -97,17 +99,19 @@ from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.compiler_names import combo_chars, keyword_groups
 from dpconfig.service_layer.load_notice import SkippedOnLoad
-from dpconfig.service_layer.script_problems import Imports, key_problems
+from dpconfig.service_layer.script_problems import Imports, check_some, known_key_problems
 from dpconfig.service_layer.session import Session, TargetUnknown
 from dpconfig.service_layer.ui_ports import ChoiceUnansweredError
 from dpconfig.service_layer.ui_text import rgb_to_hex
 
 
 __all__ = [
+    'CHECK_SLICE_S',
     'IDLE_S',
     'Core',
     'FlowHooks',
     'Handler',
+    'IdleRun',
     'TakeLock',
     'build_core',
     'main',
@@ -118,10 +122,11 @@ __all__ = [
 ]
 
 IDLE_S = 0.5
+# How long one idle tick compiles problem counts: the most a command waits behind them.
+CHECK_SLICE_S = 0.05
 _MALFORMED = object()
 
 Handler = Callable[[Any], object]
-Idle = Callable[[], bool]
 TakeLock = Callable[[], bool]
 logger = console  # the name ruff knows for a logger: a logged catch-all is not a blind one
 
@@ -142,11 +147,22 @@ def _compiler_keywords() -> Keywords:
 
 
 @dataclass(frozen=True)
+class IdleRun:
+    """What an ``idle`` run did: ``changed`` the state, and whether it has ``more`` work left."""
+
+    changed: bool
+    more: bool = False
+
+
+Idle = Callable[[], IdleRun]
+
+
+@dataclass(frozen=True)
 class FlowHooks:
     """What the flow thread calls besides the commands.
 
-    ``idle`` runs while no command waits, every ``IDLE_S``; it returns True when the state changed
-    (None: apply the finished background calls). ``take_lock`` tries the one-core lock without
+    ``idle`` runs while no command waits, every ``IDLE_S``, and again at once while it has ``more``
+    work left (None: apply the finished background calls). ``take_lock`` tries the one-core lock without
     waiting and returns True once this core may run: at start, and while it returned False, before
     every ``idle`` (None: no lock).
     """
@@ -187,17 +203,30 @@ def _connection(device: DuckyPadDevice) -> ConnectionKind:
     return kinds.get(device.connection_type, ConnectionKind.NONE)
 
 
+def _profile_keys(profile: dp_profile) -> list[dp_key]:
+    return [cast('dp_key', key) for key in profile.keylist if key is not None]
+
+
 def _summary(profile: dp_profile, imports: Imports) -> ProfileSummary:
-    keys = [cast('dp_key', key) for key in profile.keylist if key is not None]
-    return ProfileSummary(
-        bg_color=rgb_to_hex(profile.bg_color), keys=len(keys), problems=sum(key_problems(key, imports) for key in keys)
-    )
+    """The profile's row; ``problems`` is None while a script of it is not checked yet (B202)."""
+    keys = _profile_keys(profile)
+    counts = [known_key_problems(key, imports) for key in keys]
+    known = [count for count in counts if count is not None]
+    problems = sum(known) if len(known) == len(counts) else None
+    return ProfileSummary(bg_color=rgb_to_hex(profile.bg_color), keys=len(keys), problems=problems)
+
+
+def _check_problems(session: Session, budget_s: float) -> int:
+    """Compile the tree's scripts not checked yet for ``budget_s``; return how many it compiled."""
+    keys = (key for profile in session.profiles for key in _profile_keys(profile))
+    return check_some(keys, Imports.of(session.settings), budget_s)
 
 
 def take_state(app: AppState, view: EditorView, version: int) -> State:
     """``app`` and the editor's ``view`` as a ``State`` record. Reads the model, so only the flow thread (or the start) calls it."""
     session = app.session
     imports = Imports.of(session.settings)
+    fields = state_fields(app, view)  # first: it compiles the shown profile, whose row then counts its problems
     return State(
         version=version,
         operation=app.operation,
@@ -208,7 +237,7 @@ def take_state(app: AppState, view: EditorView, version: int) -> State:
         connection=_connection(session.device),
         profile_names=tuple(str(profile.name) for profile in session.profiles),
         profile_summaries=tuple(_summary(profile, imports) for profile in session.profiles),
-        **state_fields(app, view),
+        **fields,
         fw_update=fw_label.fw_update_view(view.fw_label, session.device),
         connect_hint=view.connect_hint,
         backups_dir=backup_path,
@@ -256,7 +285,7 @@ class Core:
         self.questions = questions or Questions(writer)
         self._handlers: dict[type[Record], Handler] = dict(handlers or {})
         hooks = hooks or FlowHooks()
-        self._idle: Idle = hooks.idle or app.background.apply_finished
+        self._idle: Idle = hooks.idle or (lambda: IdleRun(changed=app.background.apply_finished()))
         self._lock = threading.Lock()  # guards app.operation, _state, _attached, and keeps state versions in order
         self._attached = False
         self._jobs: queue.SimpleQueue[_Job | None] = queue.SimpleQueue()
@@ -374,12 +403,13 @@ class Core:
     # --- the flow thread --------------------------------------------------------
 
     def _flow_loop(self) -> None:
+        more = False
         while True:
             try:
-                job = self._jobs.get(timeout=IDLE_S)
+                job = self._jobs.get(timeout=0 if more else IDLE_S)
             except queue.Empty:
                 self._open_gate()
-                self._run_idle()
+                more = self._run_idle()
                 continue
             if job is None:
                 return
@@ -396,22 +426,23 @@ class Core:
             self.app.operation = None
             self._publish(self._state.model_copy(update={'operation': None}))
 
-    def _run_idle(self) -> None:
-        """Run the idle hook; send a new state when it changed something."""
+    def _run_idle(self) -> bool:
+        """Run the idle hook; send a new state when it changed something. True: it has more work left."""
         try:
-            changed = self._idle()
+            run = self._idle()
         except Exception:  # gate: catch-all: a failed result must not end the flow thread
             logger.exception('a background result could not be applied')
-            changed = True  # it may have applied part of it
-        if not changed:
-            return
+            run = IdleRun(changed=True)  # it may have applied part of it
+        if not run.changed:
+            return run.more
         with self._lock:
             try:
                 state = take_state(self.app, self.view, 0)
             except Exception:  # gate: catch-all: a broken model must not end the flow thread
                 logger.exception('the state after a background result could not be built')
-                return
+                return False
             self._publish(state.model_copy(update={'operation': self.app.operation}))
+        return run.more
 
     def _finish(self, job: _Job, error: ErrorInfo | None) -> None:
         """End ``job``: clear the gate, send the new state and the reply, whatever fails on the way.
@@ -463,8 +494,9 @@ def build_core(
     """A core whose operations (Open folder, Connect, Save, Import, Export, close) call ``adapters`` and whose editor
     commands edit ``app``.
 
-    The dialog bridge is their UI. On every idle tick it applies the background results, then re-checks
-    the shown script, and sends a state when either changed something.
+    The dialog bridge is their UI. On every idle tick it applies the background results, re-checks
+    the shown script and compiles a ``CHECK_SLICE_S`` slice of the problem counts (B202), and sends a
+    state when any of them changed something.
     With ``app_version`` the app update check starts, so the first state shows "Checking...".
     ``settings`` are the app settings at start (``DUCKYPAD_BACKUP_KEEP``, ``DUCKYPAD_UI_SCALE``), else the defaults.
     ``take_lock`` is the one-core lock (``Core``); None runs without one.
@@ -479,11 +511,12 @@ def build_core(
     ops = operations.Operations(app, dialogs, CoreStatus(writer), adapters, editor)
     handlers = {**ops.handlers(), **editor.handlers()}
 
-    def idle() -> bool:
+    def idle() -> IdleRun:
         applied = app.background.apply_finished()
         checked = editor.view.script_check
         editor.recheck()  # unforced, so it compiles only a listing not checked last
-        return applied or editor.view.script_check is not checked
+        compiled = _check_problems(app.session, CHECK_SLICE_S)
+        return IdleRun(changed=applied or editor.view.script_check is not checked or compiled > 0, more=compiled > 0)
 
     hooks = FlowHooks(idle=idle, take_lock=take_lock)
     return Core(writer, app, handlers=handlers, questions=questions, view=editor.view, hooks=hooks)
