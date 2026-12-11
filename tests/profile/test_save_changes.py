@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pytest
 
+from dpconfig.domain.file_op import DpFileOp, FileAction
+from dpconfig.domain.sync_plan import SyncPlan
 from dpconfig.service_layer import file_sync
 from dpconfig.service_layer.save_changes import SaveChanges, save_changes
 
@@ -52,3 +54,27 @@ def test_a_profile_spelled_another_way_is_changed_not_removed(tmp_path: Path) ->
 @pytest.mark.parametrize('tree', [{}, {'profile_A/key1.txt': KEY}])
 def test_a_target_that_already_matches_changes_nothing(tmp_path: Path, tree: dict[str, bytes]) -> None:
     assert _changes(tmp_path, tree, tree) == SaveChanges(added=(), changed=(), removed=(), other=False)
+
+
+ODD_PATHS = ('', '/', 'profile_', 'PROFILE_X', 'profile_A/sub/key1.txt', 'Key_backup', 'dpkm_x.txt', '..', 'ü')
+
+
+@pytest.mark.parametrize('action', list(FileAction))
+@pytest.mark.parametrize('local_dir', ['', 'profile_A', 'Key_backup', '/'])
+def test_any_op_reads_without_an_error(tmp_path: Path, action: FileAction, local_dir: str) -> None:
+    """B201: the result line is computed before the sync, so it must read every plan (only listing the backup may
+    raise ``OSError``, which the feedback catches)."""
+    ops = tuple(
+        DpFileOp(
+            action=action, local_dir=local_dir, source_parent='d', source_path=path, destination_path=path[::-1] or None
+        )
+        for path in ODD_PATHS
+    )
+    assert isinstance(save_changes(SyncPlan(device_root='d', model_root=str(tmp_path), ops=ops)), SaveChanges)
+
+
+def test_a_renamed_folder_outside_the_profiles_counts_as_other(tmp_path: Path) -> None:
+    """B200: a case-only rename of a synced folder that is not a profile named a profile ("Changed up.")."""
+    device = {'profile_A/key1.txt': KEY, 'Key_backup/key1.txt': KEY}
+    model = {'profile_A/key1.txt': KEY, 'key_backup/key1.txt': KEY}
+    assert _changes(tmp_path, device, model) == SaveChanges(added=(), changed=(), removed=(), other=True)
