@@ -9,6 +9,7 @@ import {
   AlertDialogTitle,
 } from '@ui-sdk/react/alert-dialog';
 import { useState } from 'react';
+import { Button } from './Button';
 
 type Phase = { kind: 'offer' } | { kind: 'downloading' } | { kind: 'failed'; error: string };
 
@@ -35,8 +36,7 @@ export function AppUpdateDialog({ tag, busy, install, openReleases, onClose }: A
   }
 
   const releasePage = (
-    <button type="button" className="btn" disabled={phase.kind === 'downloading'}
-      onClick={() => { openReleases(); onClose(); }}>Release page</button>
+    <Button disabled={phase.kind === 'downloading'} onClick={() => { openReleases(); onClose(); }}>Release page</Button>
   );
   return (
     <AlertDialog open dismissible={false}>
@@ -47,12 +47,13 @@ export function AppUpdateDialog({ tag, busy, install, openReleases, onClose }: A
         <div className="question-actions">
           {releasePage}
           {phase.kind === 'failed' ? (
-            <button type="button" className="btn" onClick={onClose}>Close</button>
+            <Button onClick={onClose}>Close</Button>
           ) : (
             <>
-              <button type="button" className="btn" disabled={phase.kind === 'downloading'} onClick={onClose}>Not now</button>
-              <button type="button" className="btn primary" disabled={busy || phase.kind === 'downloading'}
-                onClick={() => void start()}>Install and restart</button>
+              <Button disabled={phase.kind === 'downloading'} onClick={onClose}>Not now</Button>
+              <Button tier="primary" disabled={busy || phase.kind === 'downloading'} onClick={() => void start()}>
+                Install and restart
+              </Button>
             </>
           )}
         </div>
