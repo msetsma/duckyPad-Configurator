@@ -160,18 +160,28 @@ def _is_numbered_mount(name: str, wanted: str) -> bool:
     return name.startswith(wanted) and _MOUNT_NUMBER.fullmatch(name[len(wanted) :]) is not None
 
 
+def _mount_path(text: str) -> PurePosixPath:
+    """``text`` as a path after case folding and outer spaces: a leading ``//`` is one ``/`` (B207).
+
+    ``PurePosixPath`` keeps exactly two leading slashes, as POSIX allows, so ``//media`` is not ``/media``.
+    """
+    path = text.strip().lower()
+    return PurePosixPath('/' + path.lstrip('/') if path.startswith('/') else path)
+
+
 def get_duckypad_drive_mac(vol_str: str) -> str | None:
     """The mount point named ``vol_str``, ignoring case and outer spaces; None when there is none.
 
     B190 (fixed): the last part of the mount point must be the label, not just contain it, so a mount such as
     ``/mnt/DP24_XXYY_old`` is never the Pro's drive. An exact name comes first, then the name with a number
     (``/Volumes/DP24_XXYY 1``). A ``vol_str`` with a ``/`` (a ``DUCKYPAD_MS_MOUNTPOINT`` path) must be the whole
-    mount point, compared as a path, so a trailing or doubled ``/`` does not matter (B196).
+    mount point, compared as a path, so a trailing or doubled ``/`` does not matter (B196), a leading one included
+    (B207).
     """
     wanted = vol_str.strip().lower()
     mountpoints = [part.mountpoint for part in psutil.disk_partitions()]
     if '/' in wanted:
-        return next((m for m in mountpoints if PurePosixPath(m.strip().lower()) == PurePosixPath(wanted)), None)
+        return next((m for m in mountpoints if _mount_path(m) == _mount_path(wanted)), None)
     names = [(PurePosixPath(m.strip()).name.lower(), m) for m in mountpoints]
     exact = [m for name, m in names if name == wanted]
     numbered = [m for name, m in names if _is_numbered_mount(name, wanted)]
