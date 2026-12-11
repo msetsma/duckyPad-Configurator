@@ -4,7 +4,7 @@ This file lists only live work: open bugs, a checklist of device tests owed, and
 
 ## Rules
 
-- IDs (B1...) are stable labels. **Next free ID: B189.** Numbers reserved and never used: 116, 117, 122 to 129, 131 to 135, 138 to 141, 145 to 147, 150, 153, 155 to 157, 159 and 160.
+- IDs (B1...) are stable labels. **Next free ID: B192.** Numbers reserved and never used: 116, 117, 122 to 129, 131 to 135, 138 to 141, 145 to 147, 150, 153, 155 to 157, 159 and 160.
 - Current-code references name the module and symbol; line numbers appear only in history notes and are at `e8d5d58` unless the row names another commit or step. "Confirmed" means reproduced by running the code or unambiguous from it; "Plausible" means traced in code but not run. Firmware-dependent effects are UNCERTAIN.
 - Tag rule. A bug that is still open (fully or in part, or unconfirmed) is tagged with a bare `# B<N>` comment at its location (`grep -rn "# B<N>" src`) when it has one location in app code. A fixed bug's tag is removed with the fix. Exception: the `dsvm_*` compiler files (package `duckstack-compiler`, in the fork `msetsma/DuckStack`) keep their `# B<N> fix` comments. Two open bugs have no `# B<N>` tag in `src/`: B71, whose pin is the `_b71` test in `tests/`, and B154, which has more than one location.
 - A behaviour change that the clean-python gate forces (B71) is listed here as an open bug, even when the owner accepts it. It moves to the archive only when it is fixed or the owner closes it (owner, 2026-12-02).

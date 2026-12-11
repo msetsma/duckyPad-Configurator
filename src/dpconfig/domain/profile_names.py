@@ -14,6 +14,8 @@ and ``clash_text`` let Save refuse a model with clashing names before it
 writes anything. ``find_long_names`` does the same for names too long to load,
 ``find_non_ascii_names`` for names with a character a duckyPad does not load,
 ``find_untrimmed_names`` for names the card stores without their end.
+``drop_invalid_characters`` is the one rule for the characters a folder name
+cannot hold: New, Duplicate and Rename drop them, Import refuses a name with one (B191).
 
 ``folder_key`` is stricter than ``name_key``: equal keys are one folder on every
 FAT card, whatever its code page. The load and the sync use it to find the folder
@@ -26,7 +28,9 @@ from dpconfig.domain.dp_constants import MAX_PROFILE_NAME_LEN
 
 
 __all__ = [
+    'INVALID_FILENAME_CHARACTERS',
     'clash_text',
+    'drop_invalid_characters',
     'find_long_names',
     'find_name_clashes',
     'find_non_ascii_names',
@@ -37,6 +41,13 @@ __all__ = [
     'same_folder',
     'trim_name',
 ]
+
+INVALID_FILENAME_CHARACTERS = frozenset({'<', '>', ':', '"', '/', '\\', '|', '?', '*'})
+
+
+def drop_invalid_characters(name: str) -> str:
+    """``name`` without the characters a folder name cannot hold on Windows or the card's FAT."""
+    return ''.join(char for char in name if char not in INVALID_FILENAME_CHARACTERS)
 
 
 def trim_name(name: str) -> str:
