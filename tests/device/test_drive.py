@@ -171,6 +171,21 @@ def test_b190_posix_matches_the_whole_mount_name_not_a_part_of_the_path(
     assert hid_op.get_duckypad_drive('DP24_1A2B') is None
 
 
+@pytest.mark.parametrize('name', ['darwin', 'linux'])
+@pytest.mark.parametrize('value', ['/media/me/DP24_1A2B/', '/media/me//DP24_1A2B', ' /MEDIA/me/DP24_1A2B/ '])
+def test_b196_a_mount_point_value_matches_as_a_path_not_as_text(
+    parts: Callable[[list[Part]], None], platform: Callable[[str], None], name: str, value: str
+) -> None:
+    """B196 (fixed): a ``DUCKYPAD_MS_MOUNTPOINT`` path with a trailing or doubled ``/`` found no drive."""
+    parts(
+        [Part('/dev/sdb1', '/mnt/DP24_1A2B_old', 'vfat', 'rw'), Part('/dev/sdd1', '/media/me/DP24_1A2B', 'vfat', 'rw')]
+    )
+    platform(name)
+    assert hid_op.get_duckypad_drive(value) == '/media/me/DP24_1A2B'
+    assert hid_op.get_duckypad_drive('/media/me/') is None
+    assert hid_op.get_duckypad_drive('/media/me/DP24_1A2B_/') is None
+
+
 @pytest.mark.parametrize('name', ['win32', 'darwin', 'linux'])
 def test_b190_a_blank_label_names_no_drive(
     parts: Callable[[list[Part]], None], win32: FakeWin32Api, platform: Callable[[str], None], name: str
