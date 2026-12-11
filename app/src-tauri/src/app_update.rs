@@ -10,6 +10,7 @@
 //!   close button (lib.rs): only a close that the core allows installs it.
 
 use std::sync::Mutex;
+use std::time::Duration;
 
 use tauri::{AppHandle, Url};
 use tauri_plugin_updater::{Update, UpdaterExt};
@@ -17,6 +18,9 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 /// Where each release's files are; `<tag>/latest.json` is its updater manifest.
 const RELEASE_DOWNLOADS: &str =
     "https://github.com/msetsma/duckyPad-Configurator/releases/download";
+/// The most the manifest or the package download may take: the page waits for it with no way to
+/// cancel, so a stalled connection must end in an error.
+const DOWNLOAD_LIMIT: Duration = Duration::from_secs(15 * 60);
 
 /// A package that is downloaded and verified, and waits for the app to close.
 pub struct Downloaded {
@@ -70,6 +74,7 @@ pub fn manifest_url(tag: &str) -> Result<Url, String> {
 pub async fn download(app: &AppHandle, tag: &str) -> Result<Downloaded, String> {
     let update = app
         .updater_builder()
+        .timeout(DOWNLOAD_LIMIT)
         .endpoints(vec![manifest_url(tag)?])
         .and_then(|builder| builder.build())
         .map_err(|e| e.to_string())?
