@@ -26,7 +26,8 @@ function panel(props: Partial<Parameters<typeof KeySettings>[0]> = {}) {
   const onText = vi.fn();
   const sendNow = vi.fn();
   const all = {
-    profileIndex: 2, profile, editor, limit: 'portrait' as const, disabled: false, send, onText, sendNow, ...props,
+    profileIndex: 2, profile, editor, model: 'pro' as const, page: 0, limit: 'portrait' as const, disabled: false, send,
+    onText, sendNow, ...props,
   };
   const view = render(<KeySettings {...all} />);
   return { ...all, view, rerender: (next: Partial<typeof all>) => view.rerender(<KeySettings {...all} {...next} />) };
@@ -36,8 +37,10 @@ describe('key settings panel', () => {
   it('shows the selected key and sends its option and colour edits', async () => {
     const user = userEvent.setup();
     const { send } = panel();
-    expect(screen.getByRole('group', { name: 'Key settings' })).toHaveTextContent('Key 5 settings');
-    expect(screen.getByRole('textbox', { name: 'Key name' })).toHaveValue('Play\nNow');
+    expect(screen.getByRole('heading', { name: 'Key 5' })).toBeInTheDocument();
+    expect(screen.getByText('Play / Now')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Key name' })).toHaveValue('Play');
+    expect(screen.getByRole('textbox', { name: 'Key name line 2' })).toHaveValue('Now');
     expect(screen.getByRole('checkbox', { name: 'Custom key color' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Press any key to abort' })).toBeChecked();
     await user.click(screen.getByRole('checkbox', { name: 'Disable auto-repeat' }));
@@ -73,9 +76,9 @@ describe('key settings panel', () => {
   });
 
   it.each([
-    ['portrait', '5 Letters/2 Lines'],
-    ['landscape', '4 Letters/2 Lines'],
-    ['dp20', '7 Letters/1 Line'],
+    ['portrait', '5 letters, 2 lines'],
+    ['landscape', '4 letters, 2 lines'],
+    ['dp20', '7 letters, 1 line'],
   ] as const)('shows the %s name limit hint', (limit, hint) => {
     panel({ limit });
     expect(screen.getByRole('textbox', { name: 'Key name' })).toHaveAccessibleDescription(expect.stringContaining(hint));
@@ -109,17 +112,52 @@ describe('key settings panel', () => {
 
   it('hands every change of the name to the text sender and keeps what was typed', async () => {
     const user = userEvent.setup();
-    const { onText, sendNow } = panel();
+    const { onText } = panel();
     const box = screen.getByRole('textbox', { name: 'Key name' });
+    const line2 = screen.getByRole('textbox', { name: 'Key name line 2' });
     await user.clear(box);
-    await user.type(box, 'Hi{Enter}there');
+    await user.type(box, 'Hi{Enter}');
+    expect(line2).toHaveFocus(); // Enter moves to line 2 on a Pro
+    await user.clear(line2);
+    await user.type(line2, 'there');
     expect(onText).toHaveBeenLastCalledWith({ name: 'rename_key', profile: 2, slot: 4, text: 'Hi\nthere' });
-    expect(sendNow).not.toHaveBeenCalled(); // Enter is a line break on a Pro
-    expect(box).toHaveValue('Hi\nthere');
+    expect(box).toHaveValue('Hi');
+    expect(line2).toHaveValue('there');
+    await user.clear(line2);
+    expect(onText).toHaveBeenLastCalledWith({ name: 'rename_key', profile: 2, slot: 4, text: 'Hi' });
+  });
+
+  it('counts the letters of each line against the hint', async () => {
+    const user = userEvent.setup();
+    panel();
+    const box = screen.getByRole('textbox', { name: 'Key name' });
+    expect(box).toHaveAccessibleDescription(expect.stringContaining('4/5'));
+    await user.type(box, 'ing');
+    expect(box).toHaveAccessibleDescription('5 letters, 2 lines 7/5 May not fit on the OLED');
+  });
+
+  it('gives a knob action one line, its knob sensitivity and no color, and keeps its line 2', async () => {
+    const user = userEvent.setup();
+    const knob: ProfileView = { ...profile, keys: [{ ...profile.keys[0], slot: 23, number: 24 }] };
+    const { send, onText } = panel({ profile: knob, editor: { ...editor, slot: 23 } });
+    expect(screen.getByRole('heading', { name: 'Lower knob, turn right' })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Key name line 2' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Key color' })).toBeNull();
+    await user.type(screen.getByRole('textbox', { name: 'Key name' }), 's');
+    expect(onText).toHaveBeenLastCalledWith({ name: 'rename_key', profile: 2, slot: 23, text: 'Plays\nNow' });
+    await user.click(screen.getByRole('checkbox', { name: 'Increase lower encoder sensitivity' }));
+    expect(send).toHaveBeenLastCalledWith({ name: 'set_halfstep', upper: false, lower: true });
+  });
+
+  it('names an expansion channel by its module', () => {
+    const channel: ProfileView = { ...profile, keys: [{ ...profile.keys[0], slot: 46, number: 47 }] };
+    panel({ profile: channel, editor: { ...editor, slot: 46 }, page: 1 });
+    expect(screen.getByRole('heading', { name: 'Module 2, CH3' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Key color' })).toBeEnabled();
   });
 
   it("keeps the typed text while it is on its way, then follows the core's", () => {
-    const { rerender } = panel({ stale: true });
+    const { rerender } = panel({ stale: true, editor: { ...editor, name_text: 'Play' } });
     const box = screen.getByRole('textbox', { name: 'Key name' });
     fireEvent.change(box, { target: { value: 'Typed' } });
     rerender({ stale: true, editor: { ...editor, name_text: 'Other' } });
@@ -180,19 +218,18 @@ describe('key names through the text sender', () => {
 });
 
 describe('name fit', () => {
-  it('counts each line, warns past the hint and shows what the core stores', () => {
-    expect(nameFit('Play\nNow', 'portrait', true)).toBe('4/7 · 3/7');
-    expect(nameFit('Pause', 'landscape', true)).toBe('5/7 · 0/7 · may not fit on the OLED');
-    expect(nameFit('Volume Up\nx', 'portrait', true)).toBe('6/7 · 1/7 · may not fit on the OLED · saved as "Volume / x"');
-    expect(nameFit('Long name', 'dp20', true)).toBe('7/7 · saved as "Long na"');
+  it('warns past the hint and shows what the core stores', () => {
+    expect(nameFit('Play\nNow', 'portrait', true)).toBe('');
+    expect(nameFit('Pause', 'landscape', true)).toBe('May not fit on the OLED');
+    expect(nameFit('Volume Up\nx', 'portrait', true)).toBe('May not fit on the OLED. Saved as "Volume / x"');
+    expect(nameFit('Long name', 'dp20', true)).toBe('Saved as "Long na"');
     expect(nameFit(' \nx', 'portrait', true)).toBe('Line 1 is empty, so the name stays. Use Remove key to empty the slot.');
     expect(nameFit('', 'portrait', false)).toBe('');
-    expect(nameFit('a\nb\nc', 'portrait', true)).toBe('1/7 · 1/7 · only 2 lines are kept');
   });
 
-  it('describes the name box with the hint and the fit', () => {
+  it('describes the name box with the hint, its counter and the fit', () => {
     panel({ editor: { ...editor, name_text: 'Volume' } });
-    expect(screen.getByRole('textbox', { name: 'Key name' })).toHaveAccessibleDescription('5 Letters/2 Lines 6/7 · 0/7 · may not fit on the OLED');
+    expect(screen.getByRole('textbox', { name: 'Key name' })).toHaveAccessibleDescription('5 letters, 2 lines 6/5 May not fit on the OLED');
   });
 });
 

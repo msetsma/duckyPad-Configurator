@@ -28,10 +28,17 @@ it('follows the selection: Profile with no key, Key for a picked key, and the Sc
 
   await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
   await waitFor(() => expect(shown()).toHaveTextContent('Key'));
-  expect(screen.getByRole('group', { name: 'Key settings' })).toHaveTextContent('Key 1 settings');
+  expect(screen.getByRole('heading', { name: 'Key 1' })).toBeVisible();
+  // One panel holds the key's name, colour, options and its scripts (UA-5).
+  expect(screen.getByRole('textbox', { name: 'Key name' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Key color' })).toBeVisible();
+  const press = screen.getByRole('textbox', { name: 'On Press script' });
 
+  // The Script tab is the same panel with the name and colour folded away: the script box stays the same.
   await user.click(tab('Script'));
-  expect(await screen.findByRole('textbox', { name: 'On Press script' })).toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'On Press script' })).toBe(press);
+  expect(screen.queryByRole('textbox', { name: 'Key name' })).toBeNull();
+  expect(screen.getByRole('checkbox', { name: 'Press any key to abort' })).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Key 2, empty' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Key 2, empty' })).toHaveAttribute('aria-pressed', 'true'));
   expect(shown()).toHaveTextContent('Script');
@@ -47,4 +54,13 @@ it('follows the selection: Profile with no key, Key for a picked key, and the Sc
   expect(shown()).toHaveTextContent('Profile');
   await user.click(tab('Key'));
   expect(screen.getByText('Select a key on the pad to edit it.')).toBeInTheDocument();
+});
+
+it('shows a knob action with its own fields', async () => {
+  const user = await openFolder();
+  await user.click(screen.getByRole('button', { name: /^Encoder 1 turn left/ }));
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Upper knob, turn left' })).toBeVisible());
+  expect(screen.getByRole('checkbox', { name: 'Increase upper encoder sensitivity' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Key color' })).toBeNull();
+  expect(screen.queryByRole('textbox', { name: 'Key name line 2' })).toBeNull();
 });
