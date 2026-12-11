@@ -47,3 +47,32 @@ test('edit a key script and the user header from the keyboard', async ({ page })
   await expect(header).toBeHidden();
   await expect(page.getByRole('button', { name: 'Edit headers' })).toHaveAttribute('data-in-use', '');
 });
+
+test('Ctrl+Z still undoes the typed script after a Save that a script error stopped (B195)', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open folder' }).click();
+  const question = page.getByRole('alertdialog');
+  for (let i = 0; i < 2; i++) await question.getByRole('button', { name: 'Yes' }).click();
+  await page.evaluate(() => window.__fakeCore!.send({ type: 'cmd', id: 1, command: { name: 'select_key', slot: 0 } }));
+  await page.getByRole('tab', { name: 'Script' }).click();
+
+  const script = page.getByRole('region', { name: 'Script' });
+  const press = script.getByRole('textbox', { name: 'On Press script' });
+  const check = script.getByRole('status');
+  await press.click();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type('\nNOPE');
+  await expect(check).toHaveText('Unknown command: NOPE');
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  for (const text of ['NOPE', 'Backup save failed']) {
+    await expect(question).toContainText(text);
+    await question.getByRole('button', { name: 'OK' }).click();
+  }
+  await expect(page.getByTestId('status')).toContainText('Save FAILED!');
+
+  await press.click();
+  await page.keyboard.press('Control+z');
+  await expect(press).toHaveText('CONTROL c');
+  await expect(check).toHaveText('Code seems OK...');
+});
