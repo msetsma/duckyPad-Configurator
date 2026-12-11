@@ -19,7 +19,7 @@ from dpconfig.entrypoints.core_process.core import Core, new_app_state
 from dpconfig.entrypoints.core_process.protocol import NO_ANSWER, OpenFolder, QuestionKind
 from dpconfig.entrypoints.core_process.transport import LineWriter
 from dpconfig.service_layer import load_notice, stale_key_files
-from dpconfig.service_layer.ui_ports import ChoiceUnansweredError
+from dpconfig.service_layer.ui_ports import Buttons, ChoiceUnansweredError
 
 
 @pytest.fixture
@@ -92,6 +92,24 @@ def test_each_dialog_is_a_question_and_returns_its_answer(
     assert question['kind'] == kind
     peer.answer(question['id'], value)
     assert asker.get() == value
+
+
+def test_a_question_carries_the_labels_of_its_buttons(make_peer: Callable[..., Peer]) -> None:
+    """F18 R7: the flow's button labels go to the page; a question without them sends null."""
+    peer = make_peer()
+    dialogs = _attached(peer)
+    labelled = _Asker(
+        lambda: dialogs.askyesno_warning('T', 'M', buttons=Buttons('Delete 2 profiles', 'Cancel save', danger=True))
+    )
+    question = _question(peer)
+    assert question['buttons'] == {'yes': 'Delete 2 profiles', 'no': 'Cancel save', 'danger': True}
+    peer.answer(question['id'], True)
+    assert labelled.get() is True
+    plain = _Asker(lambda: dialogs.showinfo('T', 'M'))
+    question = _question(peer)
+    assert question['buttons'] is None
+    peer.answer(question['id'], None)
+    assert plain.get() is None
 
 
 WRONG = {

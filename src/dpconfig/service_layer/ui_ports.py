@@ -34,6 +34,7 @@ from dpconfig.service_layer.worker import FileJob
 
 __all__ = [
     'GRID_ERRORS',
+    'Buttons',
     'ChoiceUnansweredError',
     'ColorPicker',
     'ConnectDeps',
@@ -81,14 +82,32 @@ class ChoiceUnansweredError(Exception):
     """
 
 
-class Dialogs(Protocol):
-    """The modal questions and messages a flow asks, and its file and folder pickers."""
+@dataclass(frozen=True)
+class Buttons:
+    """What a question's buttons say (F18 R7): ``yes`` does the action, ``no`` declines it.
 
-    def askyesno(self, title: str | None = None, message: str | None = None) -> bool:
+    ``yes`` is the Yes or OK button (the one button of a message), ``no`` the No or Cancel button.
+    ``danger``: ``yes`` deletes or discards data. A UI without buttons (the CLI) ignores them.
+    """
+
+    yes: str
+    no: str | None = None
+    danger: bool = False
+
+
+class Dialogs(Protocol):
+    """The modal questions and messages a flow asks, and its file and folder pickers.
+
+    ``buttons`` names what each answer does; None leaves the UI's Yes and No (OK and Cancel).
+    """
+
+    def askyesno(self, title: str | None = None, message: str | None = None, *, buttons: Buttons | None = None) -> bool:
         """Yes/No question; True for Yes."""
         ...
 
-    def askokcancel(self, title: str | None = None, message: str | None = None) -> bool:
+    def askokcancel(
+        self, title: str | None = None, message: str | None = None, *, buttons: Buttons | None = None
+    ) -> bool:
         """OK/Cancel question; True for OK."""
         ...
 
@@ -104,7 +123,7 @@ class Dialogs(Protocol):
         """Folder picker; '' when cancelled."""
         ...
 
-    def askyesno_warning(self, title: str, message: str) -> bool:
+    def askyesno_warning(self, title: str, message: str, *, buttons: Buttons | None = None) -> bool:
         """Yes/No question with the warning icon; No is the default button, so Enter answers No."""
         ...
 
@@ -175,6 +194,7 @@ class ConnectDeps:
     backup_path: str
     open_mac_linux_instruction: Callable[[], object]
     load_tree: LoadTree
+    backup_is_pro: Callable[[str], bool | None]  # the model a folder's name tells (F18 R7), or None
     has_unsaved_changes: Callable[[], bool]
     open_failed_hint: str | None = None  # a UI that has it shows it when the scan cannot open a duckyPad (F6)
 
@@ -196,7 +216,9 @@ class ConnectPorts:
 class SaveDialogs(Dialogs, Protocol):
     """The dialogs Save and import ask besides ``Dialogs``."""
 
-    def showwarning(self, title: str | None = None, message: str | None = None) -> object:
+    def showwarning(
+        self, title: str | None = None, message: str | None = None, *, buttons: Buttons | None = None
+    ) -> object:
         """Warning message."""
         ...
 
@@ -252,7 +274,9 @@ class SavePorts:
 class OkCancelDialogs(Protocol):
     """The one question the firmware gate asks."""
 
-    def askokcancel(self, title: str | None = None, message: str | None = None) -> bool:
+    def askokcancel(
+        self, title: str | None = None, message: str | None = None, *, buttons: Buttons | None = None
+    ) -> bool:
         """OK/Cancel question; True for OK."""
         ...
 
@@ -311,7 +335,7 @@ class ProfileDialogs(Protocol):
         """Colour picker; None when cancelled."""
         ...
 
-    def askyesno_warning(self, title: str, message: str) -> bool:
+    def askyesno_warning(self, title: str, message: str, *, buttons: Buttons | None = None) -> bool:
         """Yes/No question with the warning icon; No is the default button, so Enter answers No."""
         ...
 

@@ -38,11 +38,11 @@ class RecordingGui:
     calls: list[str] = field(default_factory=list)
     titles: list[tuple[str, str | None]] = field(default_factory=list)
 
-    def askyesno(self, title: str | None = None, message: str | None = None) -> bool:
+    def askyesno(self, title: str | None = None, message: str | None = None, *, buttons: object = None) -> bool:
         del title, message
         raise _unscripted('askyesno')
 
-    def askokcancel(self, title: str | None = None, message: str | None = None) -> bool:
+    def askokcancel(self, title: str | None = None, message: str | None = None, *, buttons: object = None) -> bool:
         del title, message
         raise _unscripted('askokcancel')
 
@@ -53,7 +53,7 @@ class RecordingGui:
         self.titles.append(('askopenfilename', title))
         raise _unscripted('askopenfilename')
 
-    def askyesno_warning(self, title: str, message: str) -> bool:
+    def askyesno_warning(self, title: str, message: str, *, buttons: object = None) -> bool:
         del title, message
         raise _unscripted('askyesno_warning')
 
@@ -65,7 +65,7 @@ class RecordingGui:
         self.titles.append(('error', title))
         self.calls.append(f'error:{message}')
 
-    def showwarning(self, title: str | None = None, message: str | None = None) -> None:
+    def showwarning(self, title: str | None = None, message: str | None = None, *, buttons: object = None) -> None:
         del message
         self.titles.append(('warning', title))
         self.calls.append('warning')

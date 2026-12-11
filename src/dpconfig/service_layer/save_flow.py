@@ -215,7 +215,7 @@ def show_skipped_notice_once(state: Session, ports: SavePorts) -> None:
     notice = state.skipped_on_load.pending_notice()
     if notice:
         # D17: a UI gone here raises ChoiceUnansweredError, so the notice stays owed for the next Save.
-        ports.dialogs.showwarning(load_notice.NOTICE_TITLE, notice)
+        ports.dialogs.showwarning(load_notice.NOTICE_TITLE, notice, buttons=load_notice.NOTICE_BUTTONS)
         state.skipped_on_load.take_notice()
 
 
@@ -362,7 +362,7 @@ def confirm_dropped_keys(state: Session, ports: SavePorts) -> bool:
     if not dropped:
         return True
     text = dropped_keys.dropped_question_text(dropped, profile_delete_confirm.target_name(state.device))
-    return ports.dialogs.askyesno_warning(dropped_keys.DROPPED_TITLE, text)
+    return ports.dialogs.askyesno_warning(dropped_keys.DROPPED_TITLE, text, buttons=dropped_keys.DROPPED_BUTTONS)
 
 
 def confirm_profile_deletes(state: Session, ports: SavePorts, plan: SyncPlan) -> bool:
@@ -372,7 +372,8 @@ def confirm_profile_deletes(state: Session, ports: SavePorts, plan: SyncPlan) ->
         return True
     target = profile_delete_confirm.target_name(state.device)
     text = profile_delete_confirm.confirm_delete_text(changes, target)
-    answer = ports.dialogs.askyesno_warning(profile_delete_confirm.CONFIRM_TITLE, text)
+    buttons = profile_delete_confirm.confirm_delete_buttons(changes)
+    answer = ports.dialogs.askyesno_warning(profile_delete_confirm.CONFIRM_TITLE, text, buttons=buttons)
     return bool(answer)
 
 
@@ -385,7 +386,7 @@ def ask_stale_key_files(state: Session, ports: SavePorts, plan: SyncPlan, protec
         return frozenset()
     paths = frozenset(item.path for item in stale)
     text = stale_key_files.stale_question_text(stale, profile_delete_confirm.target_name(state.device))
-    if ports.dialogs.askyesno_warning(stale_key_files.STALE_TITLE, text):
+    if ports.dialogs.askyesno_warning(stale_key_files.STALE_TITLE, text, buttons=stale_key_files.STALE_BUTTONS):
         return paths
     state.skipped_on_load.keep(paths)
     return frozenset()

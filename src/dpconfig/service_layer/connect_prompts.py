@@ -16,10 +16,16 @@ instead of the platform's question; a caller that passes no hint (the CLI ``push
 gets the platform's question, "run me in sudo" on Linux included.
 """
 
+from dpconfig.service_layer.ui_ports import Buttons
+
+
 __all__ = [
     'INPUT_MONITORING_HINT',
+    'MAC_SCAN_FAILED_BUTTONS',
+    'OPEN_FOLDER',
     'UDEV_RULE_HINT',
     'UDEV_RULE_PATH',
+    'UNSAVED_BUTTONS',
     'UNSAVED_TEXT',
     'UNSAVED_TITLE',
     'open_failed_hint',
@@ -30,19 +36,19 @@ __all__ = [
 
 UNSAVED_TITLE = 'Unsaved changes'
 UNSAVED_TEXT = 'Some changes are not saved. Connecting replaces them.\n\nConnect without saving?'
+UNSAVED_BUTTONS = Buttons(yes='Discard changes', no='Cancel', danger=True)
+# The OK/Cancel fallbacks of a scan that found nothing or could not open the duckyPad.
+OPEN_FOLDER = Buttons(yes='Open folder', no='Cancel')
+MAC_SCAN_FAILED_BUTTONS = Buttons(yes='Show instructions', no='Open folder')
+_OR_FOLDER = 'Or open a local folder.'
 
-_MAC_TEXT = (
-    'duckyPad detected, but I need additional permissions!\n\n'
-    'Click Yes for instructions\n\n'
-    'Click No to select a folder manually.'
-)
-_LINUX_TEXT = 'duckyPad detected, but please run me in sudo!\n\nClick OK to select a folder manually.'
+_MAC_TEXT = f'duckyPad detected, but I need additional permissions!\n\n{_OR_FOLDER}'
+_LINUX_TEXT = f'duckyPad detected, but please run me in sudo!\n\n{_OR_FOLDER}'
 _OTHER_TEXT = (
     "duckyPad detected, but I couldn't talk to it!\n\n"
     '* Close other apps using duckyPad\n\n'
     '* Unplug and replug it\n\n'
-    '* Try another USB port\n\n'
-    'Click OK to select a folder manually.'
+    '* Try another USB port\n\n' + _OR_FOLDER
 )
 
 INPUT_MONITORING_HINT = (
@@ -75,7 +81,7 @@ def open_failed_hint(platform: str) -> str | None:
 
 def open_failed_text(hint: str) -> str:
     """The OK/Cancel question with ``hint`` when a duckyPad was found but could not be opened."""
-    return f"duckyPad detected, but I couldn't open it.\n\n{hint}\n\nClick OK to select a folder manually."
+    return f"duckyPad detected, but I couldn't open it.\n\n{hint}\n\n{_OR_FOLDER}"
 
 
 def scan_failed_asks_yes_no(platform: str) -> bool:

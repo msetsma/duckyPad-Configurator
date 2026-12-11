@@ -221,7 +221,7 @@ def _local_save(tmp_path: Path, gui: RecordingGui, **deps: object) -> SaveRun:
 class YesGui(SaveGui):
     """Answers Yes to Save's delete question."""
 
-    def askyesno_warning(self, title: str, message: str) -> bool:
+    def askyesno_warning(self, title: str, message: str, *, buttons: object = None) -> bool:
         del title, message
         self._note()
         return True

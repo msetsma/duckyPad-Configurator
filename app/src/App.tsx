@@ -1,18 +1,11 @@
-import {
-  AlertDialog,
-  AlertDialogBackdrop,
-  AlertDialogClose,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
-} from '@ui-sdk/react/alert-dialog';
 import { Tabs } from '@ui-sdk/react/tabs';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Button } from './Button';
 import { CoreClient, type UiError } from './core/client';
-import type { Command, Question, Reply } from './generated/core-protocol';
+import type { Command, Reply } from './generated/core-protocol';
 import { MoreMenu } from './MoreMenu';
 import { DevicePicker } from './DevicePicker';
+import { QuestionDialog } from './QuestionDialog';
 import { useShortcuts } from './shortcuts';
 import { useBackupKeep } from './backupKeep';
 import { useZoom } from './zoom';
@@ -122,43 +115,6 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
         <QuestionDialog key={view.question.id} question={view.question} onAnswer={(value) => client.answer(view.question!.id, value)} />}
       <ErrorList errors={view.errors} onDismiss={(id) => client.dismissError(id)} />
     </div>
-  );
-}
-
-type AnswerValue = boolean | number | string | null;
-
-function QuestionDialog({ question, onAnswer }: { question: Question; onAnswer: (value: AnswerValue) => void }) {
-  const buttons = (pairs: [string, AnswerValue][]) =>
-    pairs.map(([label, value]) => (
-      <AlertDialogClose key={label} render={<Button />} onClick={() => onAnswer(value)}>
-        {label}
-      </AlertDialogClose>
-    ));
-  let actions;
-  switch (question.kind) {
-    case 'askyesno':
-      actions = buttons([['Yes', true], ['No', false]]);
-      break;
-    case 'askyesno_warning':
-      actions = buttons([['No', false], ['Yes', true]]);
-      break;
-    case 'askokcancel':
-      actions = buttons([['Cancel', false], ['OK', true]]);
-      break;
-    default:
-      actions = buttons([['OK', null]]);
-  }
-  // Not dismissible: Escape has no safe answer, since No goes on writing for some questions (D17).
-  // Errors stay usable so a failure during the question can still be read and dismissed.
-  return (
-    <AlertDialog open dismissible={false} persistentElements={['.errors']}>
-      <AlertDialogBackdrop className="question-backdrop" />
-      <AlertDialogContent className="question" data-kind={question.kind}>
-        <AlertDialogTitle>{question.title ?? 'Question'}</AlertDialogTitle>
-        {question.message && <AlertDialogDescription>{question.message}</AlertDialogDescription>}
-        <div className="question-actions">{actions}</div>
-      </AlertDialogContent>
-    </AlertDialog>
   );
 }
 

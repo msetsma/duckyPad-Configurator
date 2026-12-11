@@ -32,13 +32,16 @@ from pathlib import Path
 from dpconfig.adapters import stopped_save
 from dpconfig.domain.profile_names import same_folder
 from dpconfig.domain.save_scope import KEY_FILE
+from dpconfig.service_layer.ui_ports import Buttons
 
 
-__all__ = ['MAX_LISTED', 'STALE_TITLE', 'StaleKeyFile', 'find_stale', 'release', 'stale_question_text']
+__all__ = ['MAX_LISTED', 'STALE_BUTTONS', 'STALE_TITLE', 'StaleKeyFile', 'find_stale', 'release', 'stale_question_text']
 
 _logger = logging.getLogger(__name__)
 
 STALE_TITLE = 'Delete old key files?'
+# No keeps the files and goes on writing (D17).
+STALE_BUTTONS = Buttons(yes='Delete old files', no='Keep them', danger=True)
 MAX_LISTED = 12
 PROFILE_DIR_PREFIX = 'profile_'
 _MODEL_KEY_FILES = ('key{}.txt', 'key{}.dsb')
@@ -49,8 +52,8 @@ _HEADER = (
 )
 _RISK = 'If they stay, the duckyPad may run the old macro when that key is pressed or released.'
 _ANSWERS = (
-    'Yes: delete them from the {target}.{copies}\n'
-    'No: keep them. Save will not ask about these files again until the next load.'
+    f'{STALE_BUTTONS.yes}: delete them from the {{target}}.{{copies}}\n'
+    f'{STALE_BUTTONS.no}: Save will not ask about these files again until the next load.'
 )
 _IN_COPY = ' They are in the copy of the {target} this Save makes first.'
 _NOT_IN_COPY = (
@@ -195,7 +198,7 @@ def _entries(stale: Sequence[StaleKeyFile]) -> list[str]:
 
 
 def _copies_text(stale: Sequence[StaleKeyFile], target: str, limit: int) -> str:
-    """Which copy of the target holds the files that a Yes deletes."""
+    """Which copy of the target holds the files that ``STALE_BUTTONS.yes`` deletes."""
     unknown = [item.path for item in stale if item.is_unknown]
     if not unknown:
         return _IN_COPY.format(target=target)
@@ -207,7 +210,7 @@ def _copies_text(stale: Sequence[StaleKeyFile], target: str, limit: int) -> str:
 
 
 def stale_question_text(stale: Sequence[StaleKeyFile], target: str = 'duckyPad', limit: int = MAX_LISTED) -> str:
-    """The Yes/No question for ``stale`` (``target``: 'duckyPad' or 'folder'), the list cut at ``limit``."""
+    """The question for ``stale`` (``target``: 'duckyPad' or 'folder'), the list cut at ``limit``."""
     entries = _entries(stale)
     shown = [f'- {entry}' for entry in entries[:limit]]
     hidden = len(entries) - limit

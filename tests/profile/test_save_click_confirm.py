@@ -41,7 +41,7 @@ class ConfirmGui(RecordingGui):
     answer: bool = False
     questions: list[tuple[str, str]] = field(default_factory=list)
 
-    def askyesno_warning(self, title: str, message: str) -> bool:
+    def askyesno_warning(self, title: str, message: str, *, buttons: object = None) -> bool:
         self.calls.append('ask')
         self.questions.append((title, message))
         return self.answer
@@ -442,11 +442,11 @@ class SwapGui(ConfirmGui):
     found_after: str | None = None
     found: list[str | None] = field(default_factory=list)
 
-    def askyesno_warning(self, title: str, message: str) -> bool:
+    def askyesno_warning(self, title: str, message: str, *, buttons: object = None) -> bool:
         self.drive.rename(self.pro)
         _write(self.drive, STICK_TREE)
         self.found[0] = self.found_after
-        return super().askyesno_warning(title, message)
+        return super().askyesno_warning(title, message, buttons=buttons)
 
 
 @pytest.mark.parametrize('replugged', [False, True])

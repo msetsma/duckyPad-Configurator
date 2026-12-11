@@ -68,7 +68,7 @@ class FakeProfileDialogs:
         self.calls.append(('pick_color', (initial, title), {}))
         return self.colors.pop(0)
 
-    def askyesno_warning(self, title: str, message: str) -> bool:
+    def askyesno_warning(self, title: str, message: str, *, buttons: object = None) -> bool:
         self.calls.append(('askyesno_warning', (title, message), {}))
         return self.yes_no.pop(0)
 
@@ -109,7 +109,7 @@ class _SharedLog:
         self.log.append('pick_color')
         return self.dialogs.pick_color(initial, title)
 
-    def askyesno_warning(self, title: str, message: str) -> bool:
+    def askyesno_warning(self, title: str, message: str, *, buttons: object = None) -> bool:
         self.log.append('askyesno_warning')
         return self.dialogs.askyesno_warning(title, message)
 

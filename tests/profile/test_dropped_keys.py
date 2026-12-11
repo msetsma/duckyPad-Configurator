@@ -94,8 +94,8 @@ def test_question_text_names_each_key_and_both_answers() -> None:
         '- Profile A, key 4 (column 4)\n'
         '- Profile A, rotary encoder 1 turn right "Vol+"\n\n'
         'To keep them, export the profile first (Export keeps every slot), or save to a duckyPad Pro.\n\n'
-        'Yes: save without them. They stay in the app until the next load.\n'
-        'No: cancel Save. Nothing is written.'
+        'Save without them: they stay in the app until the next load.\n'
+        'Cancel save: nothing is written.'
     )
 
 
@@ -117,7 +117,7 @@ class AskGui(RecordingGui):
     answer: bool = False
     questions: list[tuple[str, str]] = field(default_factory=list)
 
-    def askyesno_warning(self, title: str, message: str) -> bool:
+    def askyesno_warning(self, title: str, message: str, *, buttons: object = None) -> bool:
         self.calls.append('ask')
         self.questions.append((title, message))
         return self.answer
