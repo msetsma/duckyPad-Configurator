@@ -3,7 +3,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import type { Command, ProfileView, Reply, State } from './generated/core-protocol';
-import { ProfileActions } from './ProfileActions';
+import { profileCommands } from './commands';
+import { ProfileActions, useProfileDialog, type ProfileActionsProps } from './ProfileActions';
 
 const PROFILE: ProfileView = {
   name: 'P1', bg_color: '#355486', kd_color: null, dim_unused: true, landscape: false,
@@ -26,12 +27,21 @@ function stateWith(count: number, max_profiles: number): State {
   };
 }
 
+type Send = (command: Command) => Promise<Reply | null>;
+
+/** The actions as the frame wires them: the registry's profile commands open the dialog the frame holds. */
+function Harness({ state, ...props }: Omit<ProfileActionsProps, 'commands' | 'dialogs'>) {
+  const dialogs = useProfileDialog(state);
+  const commands = profileCommands({ state, locked: false, asking: false, send: props.send, openProfileDialog: dialogs.open });
+  return <ProfileActions state={state} commands={commands} dialogs={dialogs} {...props} />;
+}
+
 function setup(state: State, folder: string | null = '/out') {
-  const send = vi.fn<(command: Command) => Promise<Reply | null>>(async () => ({ type: 'reply', id: 1, ok: true, error: null }));
+  const send = vi.fn<Send>(async () => ({ type: 'reply', id: 1, ok: true, error: null }));
   const chooseFolder = vi.fn(async () => folder);
   const props = { disabled: false, send, menu: createMenuController(), chooseFolder, latest: () => state };
-  const view = render(<ProfileActions state={state} {...props} />);
-  return { send, chooseFolder, rerender: (next: State) => view.rerender(<ProfileActions state={next} {...props} />) };
+  const view = render(<Harness state={state} {...props} />);
+  return { send, chooseFolder, rerender: (next: State) => view.rerender(<Harness state={next} {...props} />) };
 }
 
 // P7: New and Duplicate are off at the target's profile limit (63 on a Pro, B106; 31 on a 2020, B103).

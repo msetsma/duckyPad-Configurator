@@ -2,8 +2,9 @@ import { createMenuController } from '@ui-sdk/react/menu';
 import { TabsList, TabsTab } from '@ui-sdk/react/tabs';
 import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import type { Command, ProfileSummary, Reply, State } from './generated/core-protocol';
+import type { ProfileCommands } from './commands';
 import { Icon } from './icons';
-import { ProfileActions } from './ProfileActions';
+import { ProfileActions, type ProfileDialogs } from './ProfileActions';
 import { ProfileKeys } from './ProfileKeys';
 import { useProfileReorder } from './profileReorder';
 
@@ -16,6 +17,9 @@ interface ProfileListProps {
   /** The core asks a question: the profile commands wait for its answer. */
   asking: boolean;
   send: (command: Command) => Promise<Reply | null>;
+  /** The profile commands (`commands.ts`), there whenever `state` is. */
+  commands: ProfileCommands | null;
+  dialogs: ProfileDialogs;
   chooseFolder: (title: string) => Promise<string | null>;
   /** The core's newest state; after a reply it holds the state that reply caused (client rule 4). */
   latest: () => State | null;
@@ -38,7 +42,7 @@ function tabOf(target: EventTarget): { tab: HTMLElement; row: number } | null {
  * The left pane (F18 R6): the profile commands, a search box and one tab per profile, with its colour, key count and
  * problem count. The open profile lists its keys under its tab. The tabs belong to the frame's `Tabs`.
  */
-export function ProfileList({ state, busy, pending, asking, send, chooseFolder, latest }: ProfileListProps) {
+export function ProfileList({ state, busy, pending, asking, send, commands, dialogs, chooseFolder, latest }: ProfileListProps) {
   const [menu] = useState(() => createMenuController());
   const [filter, setFilter] = useState('');
   const names = state?.profile_names ?? [];
@@ -74,8 +78,9 @@ export function ProfileList({ state, busy, pending, asking, send, chooseFolder, 
       <div className="profile-list-head">
         <h2>Profiles</h2>
         {state && names.length > 0 && <span className="profile-count">{names.length} of {state.max_profiles}</span>}
-        {state && actions && (
-          <ProfileActions state={state} disabled={pending} send={send} menu={menu} chooseFolder={chooseFolder} latest={latest} />
+        {state && commands && actions && (
+          <ProfileActions state={state} disabled={pending} send={send} commands={commands} dialogs={dialogs} menu={menu}
+            chooseFolder={chooseFolder} latest={latest} />
         )}
       </div>
       {names.length > 0 && (

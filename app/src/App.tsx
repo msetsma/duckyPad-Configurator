@@ -4,7 +4,7 @@ import { Button } from './Button';
 import { CoreClient, type UiError } from './core/client';
 import type { Command, Reply } from './generated/core-protocol';
 import { CommandPalette, usePalette } from './CommandPalette';
-import { pageCommands } from './commands';
+import { pageCommands, profileCommands, type CommandContext } from './commands';
 import { MoreMenu, useMenuDialogs } from './MoreMenu';
 import { DevicePicker } from './DevicePicker';
 import { EmptyState } from './EmptyState';
@@ -17,6 +17,7 @@ import { HeaderEditor } from './editor/HeaderEditor';
 import { TextSender } from './editor/textSender';
 import { Inspector } from './Inspector';
 import { PadStage } from './PadStage';
+import { useProfileDialog } from './ProfileActions';
 import { ProfileList } from './ProfileList';
 import { StatusBar } from './StatusBar';
 import { TitleBar } from './TitleBar';
@@ -90,8 +91,11 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
   const zoom = useZoom(transport, state?.settings.ui_scale ?? null);
   const backupKeep = useBackupKeep(client, state);
   const menu = useMenuDialogs(state);
-  const commands = state ? pageCommands({ state, locked, asking: !!view.question, send, latest: () => client.getView().state,
-    openDialog: menu.setDialog, expectFetch: menu.fetchResult.expect, zoom }) : [];
+  const profileDialog = useProfileDialog(state);
+  const context: CommandContext | null = state && { state, locked, asking: !!view.question, send,
+    latest: () => client.getView().state, openDialog: menu.setDialog, openProfileDialog: profileDialog.open,
+    expectFetch: menu.fetchResult.expect, zoom };
+  const commands = context ? pageCommands(context) : [];
   const keys = useKeyIndex(state);
   const [palette, setPalette] = usePalette(!!state && !locked && !view.question);
 
@@ -109,6 +113,7 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
         </TitleBar>
         <div className="workspace">
           <ProfileList state={state} busy={busy} pending={awaitingReply} asking={!!view.question} send={send}
+            commands={context && profileCommands(context)} dialogs={profileDialog}
             chooseFolder={(title) => client.choosePath('askdirectory', title)} latest={() => client.getView().state} />
           <PadStage state={state} locked={locked} send={send} empty={
             <EmptyState state={state} locked={locked} send={send}
