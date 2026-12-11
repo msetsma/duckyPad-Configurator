@@ -1,6 +1,7 @@
 // The selected key's scripts (slice 4.6): the On Press and On Release tabs, the script box and
 // the live check line. The core holds the scripts and runs the check; this panel shows them and
 // hands each text to `onText`, which sends it after a pause in typing (core-protocol.md, "Text").
+import type { EditorView } from '@codemirror/view';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
 import { useRef } from 'react';
 import type { Command, KeyEditor, ScriptTab, State, StoreScript } from '../generated/core-protocol';
@@ -29,9 +30,11 @@ export interface ScriptEditorProps {
    * shows it instead of the core's older text, so text typed while the reply was due stays visible.
    */
   heldText?: (target: string) => string | undefined;
+  /** The script box's editor, for the action builder (`CodeEditor.onView`). */
+  onView?: (view: EditorView | null) => void;
 }
 
-export function ScriptEditor({ state, keyEditor, readOnly, pending, stale, generation, onText, send, heldText }: ScriptEditorProps) {
+export function ScriptEditor({ state, keyEditor, readOnly, pending, stale, generation, onText, send, heldText, onView }: ScriptEditorProps) {
   const panel = useRef<HTMLElement>(null);
   const profile = state.selected_profile;
   if (profile === null) return null;
@@ -66,7 +69,7 @@ export function ScriptEditor({ state, keyEditor, readOnly, pending, stale, gener
           <CodeEditor key={`${state.root_path}\u0000${profile}:${slot}:${tab}:${generation}`} label={`${TAB_LABELS[tab]} script`}
             initialText={heldText?.(textTarget({ name: 'store_script', profile, slot, tab, text: '' })) ?? keyEditor.script} readOnly={readOnly} check={check}
             onChange={(text) => onText({ name: 'store_script', profile, slot, tab, text })}
-            onEscape={() => panel.current?.focus()} />
+            onEscape={() => panel.current?.focus()} onView={onView} />
         </TabsPanel>
       </Tabs>
       <p className="editor-check" role="status" aria-live="polite" data-ok={check?.ok ? '' : undefined}

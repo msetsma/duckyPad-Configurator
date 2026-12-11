@@ -101,6 +101,7 @@ __all__ = [
     'KeyNameLimitKind',
     'KeyUndo',
     'KeyView',
+    'Keywords',
     'MoveKey',
     'MoveProfile',
     'MoveProfileTo',
@@ -145,7 +146,7 @@ __all__ = [
     'parse_client_message',
 ]
 
-PROTOCOL = 7
+PROTOCOL = 8
 
 # ``State.operation`` while another core holds the one-core lock (phase 6.1): the gate refuses every edit and
 # operation, ``close_request`` is ``ok`` at once, and the gate opens when this core gets the lock.
@@ -363,14 +364,35 @@ class ConnectionKind(StrEnum):
     HID = 'hid'
 
 
+class Keywords(Record):
+    """The names the pinned compiler knows (``compiler_names``), for the action builder (F19).
+
+    ``modifiers``, ``keys``, ``media_keys`` and ``mouse_buttons`` are the key names a line of keys takes;
+    ``combo_chars`` the characters it takes after its first name (``CTRL c``). ``commands`` and ``functions``
+    are the other words that start a line (``NEXT_PROFILE``, ``OLED_PRINT``).
+    """
+
+    modifiers: tuple[str, ...]
+    keys: tuple[str, ...]
+    media_keys: tuple[str, ...]
+    mouse_buttons: tuple[str, ...]
+    combo_chars: tuple[str, ...]
+    commands: tuple[str, ...]
+    functions: tuple[str, ...]
+
+
 class HelloReply(Record):
-    """The core's answer to ``Hello``. ``accepted`` is False when the protocols differ; the UI then stays detached."""
+    """The core's answer to ``Hello``. ``accepted`` is False when the protocols differ; the UI then stays detached.
+
+    ``keywords``: the compiler's names, sent once per hello, since they change only with the compiler pin.
+    """
 
     type: Literal['hello'] = 'hello'
     protocol: int
     accepted: bool
     pid: int
     frozen: bool
+    keywords: Keywords
 
 
 class ScriptTab(StrEnum):

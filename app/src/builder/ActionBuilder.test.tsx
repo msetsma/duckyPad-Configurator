@@ -1,0 +1,113 @@
+import { undo } from '@codemirror/commands';
+import { EditorView } from '@codemirror/view';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect, it } from 'vitest';
+import { App } from '../App';
+import type { Command } from '../generated/core-protocol';
+import { FakeCore } from '../transport/fake';
+
+async function openFolder() {
+  const fake = new FakeCore();
+  const user = userEvent.setup();
+  render(<App transport={fake} />);
+  const open = await screen.findByRole('button', { name: 'Open folder' });
+  await waitFor(() => expect(open).toBeEnabled());
+  await user.click(open);
+  for (const text of [/made from/, /use this folder/]) {
+    await screen.findByText(text);
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Yes' }));
+  }
+  await screen.findByRole('heading', { name: 'Shortcuts' });
+  await waitFor(() => expect(open).toBeEnabled());
+  return { fake, user };
+}
+
+const builder = () => screen.getByRole('region', { name: 'Action builder' });
+const tile = (name: string) => within(builder()).getByRole('button', { name });
+const written = () => within(builder()).getByLabelText('duckyScript it writes');
+const pressBox = () => screen.getByRole('textbox', { name: 'On Press script' });
+const textOf = (box: HTMLElement) => EditorView.findFromDOM(box)!.state.doc.toString();
+const commands = (fake: FakeCore): Command[] => fake.sent.flatMap((m) => (m.type === 'cmd' ? [m.command] : []));
+const check = () => within(screen.getByRole('region', { name: 'Script' })).getByRole('status');
+
+it('adds a media key after the script as one edit of the box, which the core then checks', async () => {
+  const { fake, user } = await openFolder();
+  await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
+  // CONTROL c is no form's script (the shortcut form writes CTRL): the builder opens on its tiles.
+  await user.click(await screen.findByRole('button', { name: 'Media key' }));
+  expect(written()).toHaveTextContent('MK_VOLUP');
+  await user.click(within(builder()).getByRole('button', { name: 'Play or pause' }));
+  expect(written()).toHaveTextContent('MK_PP');
+  await user.click(within(builder()).getByRole('button', { name: 'Add to On Press' }));
+  expect(textOf(pressBox())).toBe('CONTROL c\nMK_PP');
+  await waitFor(() => expect(commands(fake)).toContainEqual(expect.objectContaining({ name: 'store_script', text: 'CONTROL c\nMK_PP' })));
+  await waitFor(() => expect(check()).toHaveTextContent('Code seems OK...'));
+  // Ctrl Z in the box takes the lines back.
+  act(() => void undo(EditorView.findFromDOM(pressBox())!));
+  expect(textOf(pressBox())).toBe('CONTROL c');
+});
+
+it('replaces the script, and a script one form writes opens in that form', async () => {
+  const { user } = await openFolder();
+  await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
+  await user.click(await screen.findByRole('button', { name: 'Delay' }));
+  const ms = within(builder()).getByRole('spinbutton', { name: 'Milliseconds' });
+  await user.clear(ms);
+  expect(within(builder()).getByRole('button', { name: 'Replace script' })).toBeDisabled();
+  await user.type(ms, '250');
+  await user.click(within(builder()).getByRole('button', { name: 'Replace script' }));
+  expect(textOf(pressBox())).toBe('DELAY 250');
+
+  await user.click(screen.getByRole('button', { name: /^Key 3/ }));
+  await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
+  await waitFor(() => expect(within(builder()).getByRole('group', { name: 'Delay' })).toBeVisible());
+  expect(within(builder()).getByRole('spinbutton', { name: 'Milliseconds' })).toHaveValue(250);
+});
+
+it('makes a key in an empty slot, named for the action', async () => {
+  const { fake, user } = await openFolder();
+  await user.click(screen.getByRole('button', { name: 'Key 2, empty' }));
+  await user.click(await screen.findByRole('button', { name: 'Type text' }));
+  expect(within(builder()).getByRole('button', { name: 'Add to On Press' })).toBeDisabled();
+  await user.type(within(builder()).getByRole('textbox', { name: 'Words to type' }), 'hello');
+  await user.click(within(builder()).getByRole('checkbox', { name: 'Press Enter after' }));
+  expect(written()).toHaveTextContent('STRINGLN hello');
+  await user.click(within(builder()).getByRole('button', { name: 'Add to On Press' }));
+  await screen.findByRole('button', { name: 'Key 2, Text' });
+  expect(commands(fake)).toContainEqual({ name: 'rename_key', profile: 0, slot: 1, text: 'Text' });
+  await waitFor(() => expect(textOf(pressBox())).toBe('STRINGLN hello'));
+});
+
+it('records a shortcut from the keyboard', async () => {
+  const { user } = await openFolder();
+  await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
+  await user.click(await screen.findByRole('button', { name: 'Keyboard shortcut' }));
+  expect(within(builder()).getByRole('button', { name: 'Add to On Press' })).toBeDisabled();
+  await user.click(within(builder()).getByRole('button', { name: 'Key to press: none' }));
+  await user.keyboard('{Control>}{Shift>}{Escape}{/Shift}{/Control}');
+  expect(written()).toHaveTextContent('CTRL SHIFT ESC');
+  await user.click(within(builder()).getByRole('button', { name: 'Shift' }));
+  expect(written()).toHaveTextContent('CTRL ESC');
+  await user.selectOptions(within(builder()).getByRole('combobox', { name: 'Named key' }), 'F13');
+  expect(written()).toHaveTextContent('CTRL F13');
+});
+
+it('opens the script from the duckyScript tile', async () => {
+  const { user } = await openFolder();
+  await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
+  await user.click(await screen.findByRole('button', { name: 'duckyScript' }));
+  expect(within(screen.getByRole('tablist', { name: 'Inspector' })).getByRole('tab', { selected: true })).toHaveTextContent('Script');
+  expect(screen.queryByRole('region', { name: 'Action builder' })).toBeNull();
+});
+
+it('offers another profile to switch to', async () => {
+  const { user } = await openFolder();
+  await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
+  await user.click(await screen.findByRole('button', { name: 'Switch profile' }));
+  const select = within(builder()).getByRole('combobox', { name: 'Profile to go to' });
+  expect(within(select).queryByRole('option', { name: 'Shortcuts' })).toBeNull();
+  await user.selectOptions(select, 'Next profile');
+  expect(written()).toHaveTextContent('NEXT_PROFILE');
+  expect(tile('Switch profile')).toHaveAttribute('aria-pressed', 'true');
+});

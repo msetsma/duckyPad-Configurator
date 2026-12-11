@@ -28,7 +28,7 @@ Run from source: `cd src`, then `uv run python duckypad_core.py` (the entry file
 | UI to core | `cmd` | `CommandMessage` | A command (`command.name` tells which) with an `id` the reply carries. |
 | UI to core | `answer` | `Answer` | The answer to question `id`. |
 | UI to core | `flushed` | `Flushed` | The answer to flush request `id`: the text edits the UI still holds (`store_script`, `rename_key`, `store_header`), often none. |
-| core to UI | `hello` | `HelloReply` | `accepted` is False when the protocols differ. Then the core refuses every command with `no_hello`. The last `hello` decides: a refused one also detaches a UI that an earlier one attached. |
+| core to UI | `hello` | `HelloReply` | `accepted` is False when the protocols differ. Then the core refuses every command with `no_hello`. The last `hello` decides: a refused one also detaches a UI that an earlier one attached. `keywords` holds the names the pinned compiler knows (`Keywords`, from `compiler_names`): key names, modifiers, media keys, mouse buttons, the characters a key combo takes, commands and functions. The action builder (F19) offers only these names; they change only with the compiler pin, so the core sends them once per `hello`. |
 | core to UI | `state` | `State` | Everything the UI shows. `version` grows by one with each state; drop a state whose version is lower than one already shown. |
 | core to UI | `reply` | `Reply` | The end of command `id`: `ok`, or an `error` with a `code`. |
 | core to UI | `error` | `ErrorMessage` | A line the core could not tie to a command id. |

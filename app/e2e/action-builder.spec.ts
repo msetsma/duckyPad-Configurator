@@ -1,0 +1,49 @@
+import { expect, type Page, test } from '@playwright/test';
+
+// F19: the action builder on the Key tab. A form shows the duckyScript it writes; Add puts it after the script and
+// the core checks it; Ctrl Z in the script box takes it back; an empty slot becomes a key; a recorded shortcut.
+async function openFolder(page: Page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open folder' }).click();
+  const question = page.getByRole('alertdialog');
+  for (const text of ['made from', 'use this folder']) {
+    await expect(question).toContainText(text);
+    await question.getByRole('button', { name: 'Yes' }).click();
+  }
+  await expect(page.getByRole('heading', { name: 'Shortcuts' })).toBeVisible();
+}
+
+const builder = (page: Page) => page.getByRole('region', { name: 'Action builder' });
+
+test('a media key goes after the script, passes the check and Ctrl Z takes it back', async ({ page }) => {
+  await openFolder(page);
+  await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+  await builder(page).getByRole('button', { name: 'Media key' }).click();
+  await builder(page).getByRole('button', { name: 'Mute' }).click();
+  await expect(builder(page).getByLabel('duckyScript it writes')).toHaveText('MK_MUTE');
+  await builder(page).getByRole('button', { name: 'Add to On Press' }).click();
+  const press = page.getByRole('textbox', { name: 'On Press script' });
+  await expect(press).toHaveText(/CONTROL c\s*MK_MUTE/);
+  await expect(page.getByRole('region', { name: 'Script' }).getByRole('status')).toHaveText('Code seems OK...');
+  await press.click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(press).not.toContainText('MK_MUTE');
+});
+
+test('a recorded shortcut makes a key in an empty slot', async ({ page }) => {
+  await openFolder(page);
+  await page.getByRole('button', { name: 'Key 2, empty' }).click();
+  await builder(page).getByRole('button', { name: 'Keyboard shortcut' }).click();
+  await builder(page).getByRole('button', { name: 'Key to press: none' }).click();
+  await page.keyboard.press('Control+Shift+Escape');
+  await expect(builder(page).getByLabel('duckyScript it writes')).toHaveText('CTRL SHIFT ESC');
+  await builder(page).getByRole('button', { name: 'Add to On Press' }).click();
+  await expect(page.getByRole('button', { name: 'Key 2, Keys' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'On Press script' })).toHaveText('CTRL SHIFT ESC');
+  // Picked again, the key's script is the shortcut form's own, so the builder opens in that form.
+  await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+  await expect(builder(page).getByRole('group', { name: 'Keyboard shortcut' })).toBeHidden();
+  await page.getByRole('button', { name: 'Key 2, Keys' }).click();
+  await expect(builder(page).getByRole('group', { name: 'Keyboard shortcut' })).toBeVisible();
+  await expect(builder(page).getByRole('button', { name: 'Ctrl' })).toHaveAttribute('aria-pressed', 'true');
+});

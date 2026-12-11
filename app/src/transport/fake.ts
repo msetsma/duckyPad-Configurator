@@ -24,6 +24,7 @@ import { FakeKeySettings } from './fake-key-settings';
 import type { KeySettingCommand } from '../KeySettings';
 import { fakeExport, fakeImport } from './fake-transfer';
 import { FakeScripts } from './fake-script-editor';
+import FAKE_KEYWORDS from './fake-keywords.json';
 import { fakeSave, type FakeSaveSetup, type SaveHost } from './fake-save';
 import { DEFAULT_CONNECT, FW_UNKNOWN, fakeConnect, type ConnectHost, type FakeConnectSetup } from './fake-connect';
 import { DEFAULT_FLASH, fakeFlash, type FakeFlashSetup, type FlashHost } from './fake-flash';
@@ -161,7 +162,7 @@ export class FakeCore implements Transport {
     if (msg.type === 'hello') {
       this.settleAll(); // a new page: the open question gets no answer (client rule 6)
       this.attached = msg.protocol === this.protocol;
-      this.emit({ type: 'hello', protocol: this.protocol, accepted: this.attached, pid: 4242, frozen: false });
+      this.emit({ type: 'hello', protocol: this.protocol, accepted: this.attached, pid: 4242, frozen: false, keywords: FAKE_KEYWORDS });
       if (this.attached) this.emit(this.state);
       return;
     }
