@@ -153,9 +153,9 @@ def refuse_escaping_links(ws: Workspace, tree: Path) -> None:
 def device_drive_name(path: Path, label_of: Callable[[str], str | None], mountpoint: str | None) -> str | None:
     """The part of ``path`` (a folder name, or its drive's label) that names a duckyPad drive; None if none does.
 
-    The match is the one the app uses to find the drive: a label ``DP<model>_<serial>``, or the
-    ``DUCKYPAD_MS_MOUNTPOINT`` text, anywhere in a name or in the whole path (the app matches it
-    against the whole mount point, ``hid_op.get_duckypad_drive_mac``), ignoring case.
+    The match is wider than the one the app uses to find the drive (``hid_op.get_duckypad_drive``, B190: the
+    whole label, mount name or mount point): a label ``DP<model>_<serial>``, or the ``DUCKYPAD_MS_MOUNTPOINT``
+    text, anywhere in a name or in the whole path, ignoring case. So every drive the app could pick is refused.
     """
     names = [*path.parts, label_of(str(path)) or '', str(path)]
     wanted = _path_text(mountpoint or '')
@@ -181,7 +181,7 @@ def writable(ws: Workspace, path: Path, given: str) -> Path:
     path = inside_root(ws, path, given)
     mountpoint = os.environ.get(ENV_MSC_MOUNTPOINT)
     if mountpoint and not mountpoint.strip():
-        # The app takes a blank value as set, and its stripped text then matches every mount point.
+        # A blank value names no drive: the app then finds none (B190), and this server cannot tell which one was meant.
         raise RefusedError(
             f'{ENV_MSC_MOUNTPOINT} is blank (only whitespace), so this server cannot tell which folder is the '
             "duckyPad drive. Unset it, or set it to the drive's mount point."

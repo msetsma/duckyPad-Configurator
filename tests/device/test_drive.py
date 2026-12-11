@@ -165,8 +165,21 @@ def test_b190_posix_matches_the_whole_mount_name_not_a_part_of_the_path(
     )
     platform(name)
     assert hid_op.get_duckypad_drive('DP24_1A2B') == '/media/me/DP24_1A2B'
+    assert hid_op.get_duckypad_drive('/MEDIA/me/DP24_1A2B') == '/media/me/DP24_1A2B'
+    assert hid_op.get_duckypad_drive('/media/me') is None
     parts([Part('/dev/sdb1', '/mnt/DP24_1A2B_old', 'vfat', 'rw')])
     assert hid_op.get_duckypad_drive('DP24_1A2B') is None
+
+
+@pytest.mark.parametrize('name', ['win32', 'darwin', 'linux'])
+def test_b190_a_blank_label_names_no_drive(
+    parts: Callable[[list[Part]], None], win32: FakeWin32Api, platform: Callable[[str], None], name: str
+) -> None:
+    """A blank ``DUCKYPAD_MS_MOUNTPOINT`` used to match the first drive; it now matches none."""
+    parts([*WIN_PARTS, *POSIX_PARTS])
+    platform(name)
+    assert hid_op.get_duckypad_drive('  ') is None
+    assert win32.queried == []
 
 
 @pytest.mark.parametrize('mount', ['/Volumes/DP24_1A2B 1', '/media/me/DP24_1A2B2'])

@@ -1,12 +1,13 @@
 import logging
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
 from collections.abc import Callable
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import hid
 import psutil
@@ -136,7 +137,8 @@ def _volume_label(mountpoint: str) -> str | None:
         return None
 
 
-def get_duckypad_drive_windows(vol_str):
+def get_duckypad_drive_windows(vol_str: str) -> str | None:
+    """The first removable FAT drive whose volume label is ``vol_str``, ignoring case and outer spaces (B190)."""
     removable_drives = [x for x in psutil.disk_partitions() if ('removable' in x.opts.lower() and 'fat' in x.fstype.lower())]
     if len(removable_drives) == 0:
         return None
@@ -144,25 +146,52 @@ def get_duckypad_drive_windows(vol_str):
         console.info('removable drives: %s', item)
     for item in removable_drives:
         vol_label = _volume_label(item.mountpoint)
-        if vol_label is not None and vol_str.strip().lower() in vol_label.strip().lower():
+        if vol_label is not None and vol_str.strip().lower() == vol_label.strip().lower():
             return item.mountpoint
     return None
 
-def get_duckypad_drive_mac(vol_str):
-    vol_list = [x for x in psutil.disk_partitions() if vol_str.strip().lower() in x.mountpoint.strip().lower()]
-    if len(vol_list) == 0:
-        return None
-    return vol_list[0].mountpoint
 
-def get_duckypad_drive_linux(vol_str):
+# What macOS (`` 1``) and Linux (``1``) add to a mount name that is already in use.
+_MOUNT_NUMBER = re.compile(r' ?\d+')
+
+
+def _is_numbered_mount(name: str, wanted: str) -> bool:
+    """Whether the mount name ``name`` is ``wanted`` with the number the OS adds to a second mount of that name."""
+    return name.startswith(wanted) and _MOUNT_NUMBER.fullmatch(name[len(wanted) :]) is not None
+
+
+def get_duckypad_drive_mac(vol_str: str) -> str | None:
+    """The mount point named ``vol_str``, ignoring case and outer spaces; None when there is none.
+
+    B190 (fixed): the last part of the mount point must be the label, not just contain it, so a mount such as
+    ``/mnt/DP24_XXYY_old`` is never the Pro's drive. An exact name comes first, then the name with a number
+    (``/Volumes/DP24_XXYY 1``). A ``vol_str`` with a ``/`` (a ``DUCKYPAD_MS_MOUNTPOINT`` path) must be the whole
+    mount point.
+    """
+    wanted = vol_str.strip().lower()
+    mountpoints = [part.mountpoint for part in psutil.disk_partitions()]
+    if '/' in wanted:
+        return next((m for m in mountpoints if m.strip().lower() == wanted), None)
+    names = [(PurePosixPath(m.strip()).name.lower(), m) for m in mountpoints]
+    exact = [m for name, m in names if name == wanted]
+    numbered = [m for name, m in names if _is_numbered_mount(name, wanted)]
+    found = exact + numbered
+    return found[0] if found else None
+
+
+def get_duckypad_drive_linux(vol_str: str) -> str | None:
     return get_duckypad_drive_mac(vol_str)
 
-def get_duckypad_drive(vol_str):
+
+def get_duckypad_drive(vol_str: str) -> str | None:
+    """The path of the drive labelled ``vol_str`` on this OS; None when there is none or ``vol_str`` is blank (B190)."""
+    if not vol_str.strip():
+        return None
     if 'win32' in sys.platform:
         return get_duckypad_drive_windows(vol_str)
-    elif 'darwin' in sys.platform:
+    if 'darwin' in sys.platform:
         return get_duckypad_drive_mac(vol_str)
-    elif 'linux' in sys.platform:
+    if 'linux' in sys.platform:
         return get_duckypad_drive_linux(vol_str)
     return None
 
