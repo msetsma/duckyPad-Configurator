@@ -149,7 +149,7 @@ __all__ = [
     'parse_client_message',
 ]
 
-PROTOCOL = 8
+PROTOCOL = 9
 
 # ``State.operation`` while another core holds the one-core lock (phase 6.1): the gate refuses every edit and
 # operation, ``close_request`` is ``ok`` at once, and the gate opens when this core gets the lock.
