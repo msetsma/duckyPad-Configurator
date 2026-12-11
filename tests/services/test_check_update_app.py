@@ -9,6 +9,7 @@ import urllib.request
 import pytest
 
 from dpconfig.adapters import check_update
+from dpconfig.adapters.check_update import UpdateStatus
 from services.fakes import FakeHttpResponse, Recorder
 
 
@@ -38,12 +39,12 @@ def _install(monkeypatch: pytest.MonkeyPatch, fake: Recorder) -> Recorder:
 )
 def test_app_update_status(monkeypatch: pytest.MonkeyPatch, this_version: str, tag_name: str, expected: int) -> None:
     _install(monkeypatch, Recorder.json_body([{'tag_name': tag_name}]))
-    assert check_update.get_pc_app_update_status(this_version) == expected
+    assert check_update.get_pc_app_update(this_version).status == expected
 
 
 def test_app_update_calls_release_url_with_2s_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     fake = _install(monkeypatch, Recorder.json_body([{'tag_name': 'v1.0.0'}]))
-    check_update.get_pc_app_update_status('1.0.0')
+    check_update.get_pc_app_update('1.0.0')
     assert len(fake.calls) == 1
     assert fake.calls[0].args == (check_update.pc_app_release_url,)
     assert fake.calls[0].kwargs == {'timeout': 2}
@@ -53,9 +54,9 @@ def test_app_update_takes_the_highest_tag_pre_releases_included(monkeypatch: pyt
     """B176: the alpha and beta builds are pre-releases; the API lists them newest first."""
     tags = [{'tag_name': 'v5.0.0-alpha.2'}, {'tag_name': 'v5.0.0-alpha.10'}, {'tag_name': 'v4.0.3'}]
     _install(monkeypatch, Recorder.json_body(tags))
-    assert check_update.get_pc_app_update_status('5.0.0-alpha.9') == 1
+    assert check_update.get_pc_app_update('5.0.0-alpha.9') == check_update.AppUpdateCheck(UpdateStatus.UPDATE_AVAILABLE, 'v5.0.0-alpha.10')
     _install(monkeypatch, Recorder.json_body(tags))
-    assert check_update.get_pc_app_update_status('5.0.0-alpha.10') == 0
+    assert check_update.get_pc_app_update('5.0.0-alpha.10') == check_update.AppUpdateCheck(UpdateStatus.NO_UPDATE, 'v5.0.0-alpha.10')
 
 
 @pytest.mark.parametrize(
@@ -64,10 +65,10 @@ def test_app_update_takes_the_highest_tag_pre_releases_included(monkeypatch: pyt
 )
 def test_app_update_network_errors_return_unknown(monkeypatch: pytest.MonkeyPatch, error: BaseException) -> None:
     _install(monkeypatch, Recorder(error=error))
-    assert check_update.get_pc_app_update_status('4.0.2') == 2
+    assert check_update.get_pc_app_update('4.0.2') == check_update.AppUpdateCheck(UpdateStatus.UNKNOWN, None)
 
 
 @pytest.mark.parametrize('body', [b'not json', b'{}', b'[]', b'[{}]', b'[{"tag_name": null}]', b'[{"tag_name": 4}]', b''])
 def test_app_update_bad_payload_returns_unknown(monkeypatch: pytest.MonkeyPatch, body: bytes) -> None:
     _install(monkeypatch, Recorder(result=FakeHttpResponse(body)))
-    assert check_update.get_pc_app_update_status('4.0.2') == 2
+    assert check_update.get_pc_app_update('4.0.2') == check_update.AppUpdateCheck(UpdateStatus.UNKNOWN, None)

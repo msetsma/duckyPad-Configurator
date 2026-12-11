@@ -26,6 +26,13 @@
       "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDdDNTk2MkY5NDk4MDdCMEIKUldRTGU0QkorV0paZkRzeHVBaW1BUEJjcmJBTUpzNTYwdEN5ZmZzVjU5UWwrN3lWYXBCb0plSHMK",
+      "requireSignedVersion": true,
+      "windows": { "installMode": "passive" }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": "all",

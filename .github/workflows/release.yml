@@ -4,7 +4,9 @@ name: release
 # refuses any other tag. app-package.yml builds the Windows installer, the macOS .dmg and the Linux .deb
 # and .rpm; the release text starts with app/release-notes.md (unsigned-app steps, Linux untested).
 # The workflow runs the full tests (every test on every OS, plus app.yml's full checks), builds, and
-# attaches the files and SHA256SUMS.txt to a draft release.
+# attaches the files and SHA256SUMS.txt to a draft release, with the updater's latest.json and the
+# packages' signatures (F2 6.1): installed apps update from a release once the owner publishes it.
+# The secrets TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD hold the updater key.
 # A tag with a "-" (alpha, beta, rc) makes a pre-release. The owner reviews the draft and publishes it.
 on:
   push:
@@ -33,6 +35,9 @@ jobs:
   app-build:
     needs: [version, tests, app-checks]
     uses: ./.github/workflows/app-package.yml
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
   release:
     needs: [version, app-checks, app-build]
@@ -46,6 +51,11 @@ jobs:
           pattern: app-*
           merge-multiple: true
           path: dist
+      # Checks each signature against the public key in tauri.conf.json before it goes in.
+      - name: Updater manifest
+        run: |
+          python3 tools/release/updater_manifest.py "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" dist > latest.json
+          mv latest.json dist/
       - name: Checksums
         working-directory: dist
         run: sha256sum * > SHA256SUMS.txt

@@ -7,8 +7,17 @@ name: app-package
 # builds with Cargo.lock. The hello check runs on the frozen core and again on the copy in each package.
 # It uploads the packages as app-<os> artifacts and releases nothing: release.yml calls it for a new-app
 # tag, and a manual run of app.yml calls it as the release dry run.
+# The updater packages (the installer, the macOS .app.tar.gz, the .deb and the .rpm) are signed with the
+# updater key for the version they install; release.yml lists them in latest.json (F2 6.1). The caller
+# passes the key's two secrets. They are not marked required: app.yml declares this call also when
+# release.yml runs it, without them; a build without the key fails at the build step.
 on:
   workflow_call:
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY:
+        required: false
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
+        required: false
 
 defaults:
   run:
@@ -76,8 +85,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: app/src-tauri
+      # createUpdaterArtifacts (release.conf.json) makes the macOS .app.tar.gz and needs the updater key.
       - name: Build the packages
         working-directory: app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: pnpm tauri build --ci --config src-tauri/release.conf.json --bundles ${{ matrix.bundles }} -- --locked
 
       - name: Collect the packages under release names
@@ -96,7 +109,10 @@ jobs:
           }
           case "$RUNNER_OS" in
             Windows) take "duckypad-configurator_${version}_windows_x64-setup.exe" "$bundle"/nsis/*-setup.exe ;;
-            macOS) take "duckypad-configurator_${version}_macos_arm64.dmg" "$bundle"/dmg/*.dmg ;;
+            macOS)
+              take "duckypad-configurator_${version}_macos_arm64.dmg" "$bundle"/dmg/*.dmg
+              take "duckypad-configurator_${version}_macos_arm64.app.tar.gz" "$bundle"/macos/*.app.tar.gz
+              ;;
             Linux)
               # dpkg reads "-alpha.1" as a Debian revision, so 5.0.0 would sort below its own pre-releases
               # and apt would refuse the final release as a downgrade. "~" sorts before the release.
@@ -116,6 +132,22 @@ jobs:
               ;;
           esac
           ls -l "$PACKAGES"
+      # Signed here, after the renames and the .deb repack, so each .sig covers the file the release
+      # ships. --app-version binds it to the version (the app's requireSignedVersion).
+      - name: Sign the updater packages
+        working-directory: app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          shopt -s nullglob
+          files=("../$PACKAGES"/*-setup.exe "../$PACKAGES"/*.app.tar.gz "../$PACKAGES"/*.deb "../$PACKAGES"/*.rpm)
+          [ ${#files[@]} -gt 0 ] || { echo 'no updater package to sign'; exit 1; }
+          for file in "${files[@]}"; do
+            pnpm tauri signer sign --app-version "$version" "$file"
+            [ -s "$file.sig" ] || { echo "no signature for $file"; exit 1; }
+          done
 
       - name: Install the package and check its core (Windows)
         if: runner.os == 'Windows'

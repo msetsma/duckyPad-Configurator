@@ -76,17 +76,63 @@ describe('the standard library fetch', () => {
 });
 
 describe('the app update notice', () => {
-  it('marks More and opens the release list when an update is available', async () => {
+  const AVAILABLE = { text: 'This app (5.0.0): Update available! Click me!', update_available: true, tag: 'v5.0.1' };
+
+  it('marks More and installs the release the core found once the user confirms', async () => {
     const { core, user, more } = await start();
-    act(() => core.publish({ app_update: { text: 'This app (5.0.0): Update available! Click me!', update_available: true } }));
+    act(() => core.publish({ app_update: AVAILABLE }));
     await screen.findByRole('button', { name: 'More (app update available)' });
     await pick(user, more, /Update available/);
+    await screen.findByText(/duckyPad Configurator v5\.0\.1 is available/);
+    expect(core.installed).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Install and restart' }));
+    await vi.waitFor(() => expect(core.installed).toEqual(['v5.0.1']));
+    await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(core.opened).toEqual([]);
+  });
+
+  it('installs nothing when the user declines', async () => {
+    const { core, user, more } = await start();
+    act(() => core.publish({ app_update: AVAILABLE }));
+    await pick(user, more, /Update available/);
+    await answer(user, /is available/, 'Not now');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(core.installed).toEqual([]);
+  });
+
+  it('keeps Install off while an operation runs, so no install closes the app during a Save', async () => {
+    const { core, user, more } = await start();
+    act(() => core.publish({ app_update: AVAILABLE }));
+    await pick(user, more, /Update available/);
+    const install = await screen.findByRole('button', { name: 'Install and restart' });
+    act(() => core.startOperation('save'));
+    await vi.waitFor(() => expect(install).toBeDisabled());
+    act(() => core.endOperation());
+    await vi.waitFor(() => expect(install).toBeEnabled());
+  });
+
+  it('shows why a download failed and still offers the release page', async () => {
+    const { core, user, more } = await start();
+    core.updateError = 'the release has no latest.json';
+    act(() => core.publish({ app_update: AVAILABLE }));
+    await pick(user, more, /Update available/);
+    await user.click(await screen.findByRole('button', { name: 'Install and restart' }));
+    await answer(user, /could not be installed: the release has no latest\.json/, 'Release page');
     await vi.waitFor(() => expect(core.opened).toEqual(['link:releases']));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('opens the release list when the core names no release', async () => {
+    const { core, user, more } = await start();
+    act(() => core.publish({ app_update: { ...AVAILABLE, tag: null } }));
+    await pick(user, more, /Update available/);
+    await vi.waitFor(() => expect(core.opened).toEqual(['link:releases']));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('shows the check result as a disabled item otherwise', async () => {
     const { core, user, more } = await start();
-    act(() => core.publish({ app_update: { text: 'This app (5.0.0): Up to date', update_available: false } }));
+    act(() => core.publish({ app_update: { text: 'This app (5.0.0): Up to date', update_available: false, tag: null } }));
     await user.click(more);
     expect(await screen.findByRole('menuitem', { name: /Up to date/ })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('button', { name: 'More' })).toBeInTheDocument();

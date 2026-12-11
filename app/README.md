@@ -49,6 +49,16 @@ A tag `v<version in package.json>` builds the release: `.github/workflows/app-pa
 
 To try the packages without a release, run the [app workflow](https://github.com/msetsma/duckyPad-Configurator/actions/workflows/app.yml) by hand (the dry run) and download `app-windows-latest`, `app-macos-latest` or `app-ubuntu-latest` from the run's artifacts. Unlike the test build, these install as **duckyPad Configurator**, the release app.
 
+### Updater
+
+Installed apps update themselves with the Tauri updater (`tauri-plugin-updater`, F2 6.1):
+
+1. The core's update check names the newest release's tag, pre-releases included (`State.app_update.tag`). GitHub's `releases/latest` never names a pre-release, so the manifest is that release's own asset, `releases/download/<tag>/latest.json`.
+2. **More**, **Update available** opens a dialog. **Install and restart** calls the shell's `install_app_update`, which downloads the package and checks its signature against `plugins.updater.pubkey` in `tauri.conf.json` (`requireSignedVersion`: the signature must name the announced version).
+3. The shell then closes the app like the close button: a running Save refuses the close and unsaved edits get their question. Only a close the core allows installs the update, after the core has exited. Then the app restarts.
+
+The release signs the installer, the macOS `.app.tar.gz` (`createUpdaterArtifacts` in `release.conf.json`), the `.deb` and the `.rpm` with `tauri signer sign --app-version`, and `tools/release/updater_manifest.py` writes `latest.json`, refusing a signature from any other key. The private key and its password are the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; the release and the dry run fail without them. A lost key means installed apps can no longer update: keep the key file backed up outside the repository.
+
 ## Layout
 
 | Path | What |
@@ -68,6 +78,7 @@ To try the packages without a release, run the [app workflow](https://github.com
 | `src/ShortcutSheet.tsx` | The keyboard shortcut sheet, opened from the More menu or with `?` |
 | `src-tauri/src/lib.rs` | Starts the core in its own process group, passes messages, logs stderr; never kills the core (stdin end of file on exit) |
 | `src-tauri/src/shell_log.rs`, `src/pageLog.ts` | The shell's log `<app data>/logs/shell.log` (F16): the shell's own lines and the page's errors and warnings (`page_log`), never script or typed text |
+| `src-tauri/src/app_update.rs`, `src/AppUpdateDialog.tsx` | The updater (F2 6.1, see Updater above): the manifest URL of a release tag, the download held until the core allows the close; the page's install dialog |
 | `src-tauri/src/window_state.rs` | Window size memory (A5): restores the last size, position and maximised state in logical px, clamped to its monitor or centred, and writes `window-state.json` in the app config folder at exit |
 | `e2e/` | Playwright tests |
 
