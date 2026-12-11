@@ -56,6 +56,7 @@ from typing import Any
 
 from dpconfig.adapters import session_lock
 from dpconfig.adapters.console_log import console
+from dpconfig.adapters.shared import backup_path
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings
 from dpconfig.entrypoints.common import app_bootstrap, log_setup
@@ -179,6 +180,8 @@ def take_state(app: AppState, view: EditorView, version: int) -> State:
         profile_names=tuple(str(profile.name) for profile in session.profiles),
         **state_fields(app, view),
         fw_update=fw_label.fw_update_view(view.fw_label, session.device),
+        connect_hint=view.connect_hint,
+        backups_dir=backup_path,
         settings=view.settings,
     )
 

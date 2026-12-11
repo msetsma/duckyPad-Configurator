@@ -499,10 +499,14 @@ async fn pick_path(
     window: tauri::WebviewWindow,
     folder: bool,
     title: Option<String>,
+    directory: Option<String>,
 ) -> Result<Option<String>, String> {
     let mut dialog = window.dialog().file().set_parent(&window);
     if let Some(title) = title {
         dialog = dialog.set_title(title);
+    }
+    if let Some(directory) = directory {
+        dialog = dialog.set_directory(directory);
     }
     let selection = if folder {
         dialog.blocking_pick_folder()

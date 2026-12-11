@@ -151,10 +151,10 @@ export class CoreClient {
     this.transport.send({ type: 'answer', id, value }).catch((e) => this.addError('Answer not sent', String(e)));
   }
 
-  /** A native picker the page opens itself (Export's folder, I6); null for Cancel or a failed picker. */
-  async choosePath(kind: 'askdirectory' | 'askopenfilename', title: string | null): Promise<string | null> {
+  /** A native picker the page opens itself (Export's folder, I6), in `directory`; null for Cancel or a failed picker. */
+  async choosePath(kind: 'askdirectory' | 'askopenfilename', title: string | null, directory?: string): Promise<string | null> {
     try {
-      return (await this.transport.pickPath(kind, title)) || null;
+      return (await this.transport.pickPath(kind, title, directory)) || null;
     } catch (error) {
       this.addError('Could not open the picker', String(error));
       return null;

@@ -5,6 +5,7 @@ import { CoreClient, type UiError } from './core/client';
 import type { Command, Reply } from './generated/core-protocol';
 import { MoreMenu } from './MoreMenu';
 import { DevicePicker } from './DevicePicker';
+import { EmptyState } from './EmptyState';
 import { QuestionDialog } from './QuestionDialog';
 import { useShortcuts } from './shortcuts';
 import { useBackupKeep } from './backupKeep';
@@ -100,7 +101,10 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
         </TitleBar>
         <div className="workspace">
           <ProfileList state={state} busy={busy} pending={awaitingReply} asking={!!view.question} send={send} />
-          <PadStage state={state} locked={locked} send={send} />
+          <PadStage state={state} locked={locked} send={send} empty={
+            <EmptyState state={state} locked={locked} send={send}
+              chooseFolder={(title, directory) => client.choosePath('askdirectory', title, directory)} />
+          } />
           <Inspector state={state} busy={busy} pending={awaitingReply} stale={!textIdle} generation={commandCount}
             text={text} send={send} />
         </div>

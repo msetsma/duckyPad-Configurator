@@ -17,9 +17,11 @@ from core_process.core_support import Peer
 from core_process.test_flush_close_transfer import Rig, _build
 from core_process.test_operations import PRO, Scenario, Side, _side, _tree
 from dpconfig.adapters.check_update import UpdateStatus
+from dpconfig.adapters.shared import backup_path
 from dpconfig.domain import fw_window
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from dpconfig.entrypoints.core_process.fw_label import UNKNOWN_MODEL_TEXT, UNKNOWN_MODEL_TITLE
+from dpconfig.service_layer import connect_prompts
 from dpconfig.service_layer.ui_text import dp_info_str
 
 
@@ -32,10 +34,13 @@ DP20_URL = fw_window.FW_UPDATE_URLS[DP_MODEL_OG_DUCKYPAD]
 def _rig(
     tmp_path: Path,
     make_peer: Callable[..., Peer],
-    scan: list[Mapping[str, object]],
+    scan: list[Mapping[str, object]] | None,
     fw_status: UpdateStatus = UpdateStatus.NO_UPDATE,
+    platform: str = 'win32',
 ) -> Rig:
-    scenario = Scenario(tree=_tree('pro_typical'), steps=(), answers=(), order=(), scan=scan, fw_status=fw_status)
+    scenario = Scenario(
+        tree=_tree('pro_typical'), steps=(), answers=(), order=(), scan=scan, fw_status=fw_status, platform=platform
+    )
     side: Side = _side(tmp_path, 'core', scenario)
     peer = make_peer(build=_build(side, []))
     peer.hello()
@@ -130,3 +135,43 @@ def test_an_unknown_model_says_so_and_loads_nothing(
     state = _connect(rig)
     assert rig.asked == [('showerror', UNKNOWN_MODEL_TITLE, UNKNOWN_MODEL_TEXT.format(firmware='3.2.0'))]
     assert (state['connection'], state['editable'], state['fw_update']) == ('none', False, UNKNOWN)
+
+
+def test_a_scan_that_finds_nothing_keeps_its_hint_until_one_finds_a_duckypad(
+    tmp_path: Path, make_peer: Callable[..., Peer]
+) -> None:
+    """F18 R8: the empty state shows why the last Connect loaded nothing, after its question is gone."""
+    scan: list[Mapping[str, object]] = []
+    rig = _rig(tmp_path, make_peer, scan)
+    first = rig.state()
+    assert (first['connect_hint'], first['backups_dir']) == (None, backup_path)
+
+    state = _connect(rig, {'Info': False})
+    assert state['connection'] == 'none'
+    assert state['connect_hint'] == {
+        'title': 'duckyPad not found!',
+        'text': '* Use Upper USB Port\n\n* Ensure not in Bluetooth Mode\n\n* Try Another Cable\n\n* Try an USB Hub',
+    }
+
+    scan[:] = [PRO]
+    state = _connect(rig)
+    assert (state['connection'], state['connect_hint']) == ('usb_drive', None)
+
+
+@pytest.mark.parametrize(
+    ('platform', 'title', 'text'),
+    [
+        ('darwin', "duckyPad detected, but I couldn't open it.", connect_prompts.INPUT_MONITORING_HINT),
+        ('linux', "duckyPad detected, but I couldn't open it.", connect_prompts.UDEV_RULE_HINT),
+        (
+            'win32',
+            "duckyPad detected, but I couldn't talk to it!",
+            '* Close other apps using duckyPad\n\n* Unplug and replug it\n\n* Try another USB port',
+        ),
+    ],
+)
+def test_a_duckypad_that_cannot_be_opened_leaves_the_platforms_hint(
+    tmp_path: Path, make_peer: Callable[..., Peer], platform: str, title: str, text: str
+) -> None:
+    rig = _rig(tmp_path, make_peer, None, platform=platform)
+    assert _connect(rig, {'Info': False})['connect_hint'] == {'title': title, 'text': text}

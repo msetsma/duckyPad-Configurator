@@ -37,6 +37,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     AppSettings,
     AppUpdate,
     CheckScript,
+    ConnectHint,
     DuplicateProfile,
     EditorCheck,
     FlushEdit,
@@ -123,12 +124,14 @@ class EditorView:  # gate: mutable: the editor state the core keeps for the UI; 
     """The selected profile row, the script tab, the edit controls' state, the last two checks and the two labels.
 
     ``app_update`` is the app update label, ``stdlib_fetch`` the header editor's "Fetch Latest" button,
-    ``fw_label`` the firmware label with the duckyPad it was made for (``fw_label``).
+    ``fw_label`` the firmware label with the duckyPad it was made for (``fw_label``), ``connect_hint``
+    what the last Connect's scan found (``State.connect_hint``).
     ``key_undo`` is the last key swap or Remove key (``key_undo``); ``settings`` the app settings.
     """
 
     __slots__ = (
         'app_update',
+        'connect_hint',
         'editable',
         'error_line',
         'fw_label',
@@ -152,6 +155,7 @@ class EditorView:  # gate: mutable: the editor state the core keeps for the UI; 
         self.stdlib_fetch: StdlibFetch | None = None
         self.key_undo: KeyEdit | None = None
         self.fw_label: DeviceLabel | None = None
+        self.connect_hint: ConnectHint | None = None
         self.settings = AppSettings(backup_keep=DEFAULT_BACKUP_KEEP, ui_scale=DEFAULT_UI_SCALE)
 
 
