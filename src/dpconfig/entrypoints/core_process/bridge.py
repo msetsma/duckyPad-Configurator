@@ -39,12 +39,13 @@ from dpconfig.entrypoints.core_process.protocol import (
     FlushRequest,
     Progress,
     Question,
+    QuestionButtons,
     QuestionKind,
     Status,
 )
 from dpconfig.entrypoints.core_process.transport import LineWriter
 from dpconfig.service_layer import load_notice, stale_key_files
-from dpconfig.service_layer.ui_ports import ChoiceUnansweredError
+from dpconfig.service_layer.ui_ports import Buttons, ChoiceUnansweredError
 
 
 __all__ = ['CHOICE_WARNINGS', 'BridgeDialogs', 'CoreStatus', 'Questions']
@@ -68,6 +69,23 @@ class _Open:
 
 def _no_answer_value(question: _Open) -> object:
     return None if question.kind is None else NO_ANSWER[question.kind]
+
+
+@dataclass(frozen=True)
+class _PickerRows:
+    """The rows of ``pick_device``: as text (``Question.choices``) and as columns (``Question.devices``)."""
+
+    choices: tuple[str, ...] = ()
+    devices: tuple[DeviceChoice, ...] = ()
+
+
+_NO_ROWS = _PickerRows()
+
+
+def _question_buttons(buttons: Buttons | None) -> QuestionButtons | None:
+    if buttons is None:
+        return None
+    return QuestionButtons(yes=buttons.yes, no=buttons.no, danger=buttons.danger)
 
 
 def _fits(question: _Open, value: object) -> bool:
@@ -123,25 +141,31 @@ class Questions:
         kind: QuestionKind,
         title: str | None = None,
         message: str | None = None,
-        choices: Sequence[str] = (),
         *,
         unanswered: bool = False,
-        devices: Sequence[DeviceChoice] = (),
+        rows: _PickerRows = _NO_ROWS,
+        buttons: Buttons | None = None,
     ) -> AnswerValue:
         """Send the question and wait for its answer; ``NO_ANSWER[kind]`` when no UI answers it.
 
         ``unanswered``: no answer raises ``ChoiceUnansweredError`` instead, for a question whose No or OK
-        goes on (D17). ``devices``: the picker's rows as columns (``Question.devices``).
+        goes on (D17). ``rows``: the picker's rows. ``buttons``: what the buttons say (``Question.buttons``).
         """
         with self._lock:
             if not (self._attached and self._writer.alive):
                 console.info('question %s %r got no answer: no UI', kind, title)
                 return self._no_answer(kind, unanswered=unanswered)
             qid = next(self._ids)
-            question = _Open(kind, len(choices))
+            question = _Open(kind, len(rows.choices))
             self._open[qid] = question
             question_line = Question(
-                id=qid, kind=kind, title=title, message=message, choices=tuple(choices), devices=tuple(devices)
+                id=qid,
+                kind=kind,
+                title=title,
+                message=message,
+                choices=rows.choices,
+                devices=rows.devices,
+                buttons=_question_buttons(buttons),
             )
             self._writer.send(question_line)
         question.event.wait()  # a failed send has reset already, so this returns
@@ -205,24 +229,29 @@ class BridgeDialogs:
     def __init__(self, questions: Questions) -> None:
         self._questions = questions
 
-    def _ask_bool(self, kind: QuestionKind, title: str | None, message: str | None) -> bool:
-        return self._questions.ask(kind, title, message) is True
+    def _ask_bool(self, kind: QuestionKind, title: str | None, message: str | None, buttons: Buttons | None) -> bool:
+        return self._questions.ask(kind, title, message, buttons=buttons) is True
 
-    def askyesno(self, title: str | None = None, message: str | None = None) -> bool:
+    def askyesno(self, title: str | None = None, message: str | None = None, *, buttons: Buttons | None = None) -> bool:
         """A choice where No is an answer too (the 2020 model): no answer raises ``ChoiceUnansweredError``."""
-        return self._questions.ask(QuestionKind.ASKYESNO, title, message, unanswered=True) is True
+        return self._questions.ask(QuestionKind.ASKYESNO, title, message, unanswered=True, buttons=buttons) is True
 
-    def askokcancel(self, title: str | None = None, message: str | None = None) -> bool:
-        return self._ask_bool(QuestionKind.ASKOKCANCEL, title, message)
+    def askokcancel(
+        self, title: str | None = None, message: str | None = None, *, buttons: Buttons | None = None
+    ) -> bool:
+        return self._ask_bool(QuestionKind.ASKOKCANCEL, title, message, buttons)
 
     def askyesno_or_no(self, title: str, message: str) -> bool:
         """An ``askyesno`` whose missing answer is No: Export's last question, with nothing left to cancel."""
-        return self._ask_bool(QuestionKind.ASKYESNO, title, message)
+        return self._ask_bool(QuestionKind.ASKYESNO, title, message, None)
 
-    def askyesno_warning(self, title: str, message: str) -> bool:
+    def askyesno_warning(self, title: str, message: str, *, buttons: Buttons | None = None) -> bool:
         """No answer is No, except for ``CHOICE_WARNINGS``, where it raises ``ChoiceUnansweredError`` (D17)."""
         unanswered = title in CHOICE_WARNINGS
-        return self._questions.ask(QuestionKind.ASKYESNO_WARNING, title, message, unanswered=unanswered) is True
+        answer = self._questions.ask(
+            QuestionKind.ASKYESNO_WARNING, title, message, unanswered=unanswered, buttons=buttons
+        )
+        return answer is True
 
     def showinfo(self, title: str | None = None, message: str | None = None) -> None:
         self._questions.ask(QuestionKind.SHOWINFO, title, message)
@@ -230,9 +259,12 @@ class BridgeDialogs:
     def showerror(self, title: str | None = None, message: str | None = None) -> None:
         self._questions.ask(QuestionKind.SHOWERROR, title, message)
 
-    def showwarning(self, title: str | None = None, message: str | None = None) -> None:
+    def showwarning(
+        self, title: str | None = None, message: str | None = None, *, buttons: Buttons | None = None
+    ) -> None:
         """For ``CHOICE_WARNINGS`` (the skipped-items notice) no answer raises ``ChoiceUnansweredError`` (D17)."""
-        self._questions.ask(QuestionKind.SHOWWARNING, title, message, unanswered=title in CHOICE_WARNINGS)
+        unanswered = title in CHOICE_WARNINGS
+        self._questions.ask(QuestionKind.SHOWWARNING, title, message, unanswered=unanswered, buttons=buttons)
 
     def askdirectory(self, title: str | None = None) -> str:
         path = self._questions.ask(QuestionKind.ASKDIRECTORY, title)
@@ -255,7 +287,8 @@ class BridgeDialogs:
 
         ``devices`` are the same rows as columns, for a picker that shows Model, Serial and Firmware.
         """
-        picked = self._questions.ask(QuestionKind.PICK_DEVICE, 'Select a duckyPad', None, rows, devices=devices)
+        picker = _PickerRows(tuple(rows), tuple(devices))
+        picked = self._questions.ask(QuestionKind.PICK_DEVICE, 'Select a duckyPad', rows=picker)
         return picked if isinstance(picked, int) and not isinstance(picked, bool) else -1
 
 

@@ -78,6 +78,7 @@ from dpconfig.service_layer import header_check, key_config_flow, key_grid_flow,
 from dpconfig.service_layer.app_config import DEFAULT_BACKUP_KEEP, DEFAULT_UI_SCALE
 from dpconfig.service_layer.app_state import AppState, has_one_line_labels
 from dpconfig.service_layer.ui_ports import (
+    Buttons,
     KeyConfigPorts,
     KeyGridPorts,
     KeyNameLimit,
@@ -233,8 +234,8 @@ class _View:
         del initial, title
         return self._given.color
 
-    def askyesno_warning(self, title: str, message: str) -> bool:
-        return self._dialogs.askyesno_warning(title, message)
+    def askyesno_warning(self, title: str, message: str, *, buttons: Buttons | None = None) -> bool:
+        return self._dialogs.askyesno_warning(title, message, buttons=buttons)
 
     def showinfo(self, title: str, message: str) -> object:
         return self._dialogs.showinfo(title, message)

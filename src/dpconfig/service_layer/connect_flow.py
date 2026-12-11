@@ -25,22 +25,18 @@ from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.service_layer import connect_prompts, connect_state
 from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.session import SavedModel, Session
-from dpconfig.service_layer.ui_ports import GRID_ERRORS, ChoiceUnansweredError, ConnectPorts, DeviceInfo
+from dpconfig.service_layer.ui_ports import GRID_ERRORS, Buttons, ChoiceUnansweredError, ConnectPorts, DeviceInfo
 
 
 __all__ = ['ChoiceUnansweredError', 'connect_button_click', 'open_folder', 'select_root_folder']
 
-_MADE_FROM_TEXT = (
-    'Which duckyPad model was this backup made from?\n\n'
-    'Press YES for duckyPad Pro (2024)\n\nPress NO for OG duckyPad (2020)'
-)
-_USE_ON_TEXT = (
-    'Which duckyPad are you planning to use this backup on?\n\n'
-    'Press YES for duckyPad Pro (2024)\n\nPress NO for OG duckyPad (2020)'
-)
+_MADE_FROM_TEXT = 'Which duckyPad model was this backup made from?'
+_MADE_FROM_BUTTONS = Buttons(yes='Open as Pro', no='Open as 2020')
+_USE_ON_TEXT = 'Which duckyPad are you planning to use this backup on?'
+_USE_ON_BUTTONS = Buttons(yes='Use on Pro', no='Use on 2020')
 _NOT_FOUND_TEXT = (
     'duckyPad not found!\n\n* Use Upper USB Port\n\n* Ensure not in Bluetooth Mode\n\n'
-    '* Try Another Cable\n\n* Try an USB Hub\n\nClick OK to Select a Local Folder'
+    '* Try Another Cable\n\n* Try an USB Hub\n\nOr open a local folder.'
 )
 _STORAGE_TIMEOUT_TEXT = "duckyPad didn't show up in time!\n\nTry pressing the connect button again."
 _EMPTY_HID_TEXT = 'Empty HID response!\n\nTry a different USB Port\nOr a USB Hub'
@@ -59,7 +55,7 @@ _MIRROR_HINT = (
 
 def _ask_target_model(state: Session, ports: ConnectPorts) -> None:
     """Unknown device: ask which model the folder is for, and show or hide the encoder panel to match."""
-    if ports.dialogs.askyesno(message=_USE_ON_TEXT):
+    if ports.dialogs.askyesno(message=_USE_ON_TEXT, buttons=_USE_ON_BUTTONS):
         state.device.device_type = state.device.dp24
         ports.grid.show_relf()
     else:
@@ -86,7 +82,9 @@ def select_root_folder(
         return False
 
     if is_dir_for_dp24 is None:
-        is_dir_for_dp24 = ports.dialogs.askyesno(message=_MADE_FROM_TEXT)
+        is_dir_for_dp24 = ports.deps.backup_is_pro(root_path)
+    if is_dir_for_dp24 is None:  # F18 R7: asked only when the folder's name does not tell
+        is_dir_for_dp24 = ports.dialogs.askyesno(message=_MADE_FROM_TEXT, buttons=_MADE_FROM_BUTTONS)
 
     if state.device.device_type == state.device.unknown:
         _ask_target_model(state, ports)
@@ -166,7 +164,9 @@ def _may_replace_model(ports: ConnectPorts) -> bool:
     except GRID_ERRORS as e:
         console.exception('has_unsaved_changes: %s', e)
         is_unsaved = True
-    return not is_unsaved or ports.dialogs.askyesno_warning(connect_prompts.UNSAVED_TITLE, connect_prompts.UNSAVED_TEXT)
+    return not is_unsaved or ports.dialogs.askyesno_warning(
+        connect_prompts.UNSAVED_TITLE, connect_prompts.UNSAVED_TEXT, buttons=connect_prompts.UNSAVED_BUTTONS
+    )
 
 
 def connect_button_click(state: Session, ports: ConnectPorts) -> None:
@@ -218,23 +218,25 @@ def _replace_model(state: Session, ports: ConnectPorts, load: Callable[[Session,
 def _scan_failed_fallback(state: Session, ports: ConnectPorts) -> bool:
     hint = ports.deps.open_failed_hint
     if hint is not None:
-        if ports.dialogs.askokcancel('Info', connect_prompts.open_failed_text(hint)):
+        if ports.dialogs.askokcancel(
+            'Info', connect_prompts.open_failed_text(hint), buttons=connect_prompts.OPEN_FOLDER
+        ):
             return select_root_folder(state, ports)
         return False
     scan_failed_text = connect_prompts.scan_failed_text(ports.deps.platform)
     if connect_prompts.scan_failed_asks_yes_no(ports.deps.platform):
-        box_result = ports.dialogs.askyesno('Info', scan_failed_text)
+        box_result = ports.dialogs.askyesno('Info', scan_failed_text, buttons=connect_prompts.MAC_SCAN_FAILED_BUTTONS)
         if box_result is True:
             ports.deps.open_mac_linux_instruction()
         elif box_result is False:
             return select_root_folder(state, ports)
-    elif ports.dialogs.askokcancel('Info', scan_failed_text):
+    elif ports.dialogs.askokcancel('Info', scan_failed_text, buttons=connect_prompts.OPEN_FOLDER):
         return select_root_folder(state, ports)
     return False
 
 
 def _not_found_fallback(state: Session, ports: ConnectPorts) -> bool:
-    if ports.dialogs.askokcancel('Info', _NOT_FOUND_TEXT) is False:
+    if ports.dialogs.askokcancel('Info', _NOT_FOUND_TEXT, buttons=connect_prompts.OPEN_FOLDER) is False:
         return False
     return select_root_folder(state, ports)
 

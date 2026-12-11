@@ -80,6 +80,7 @@ def connect_deps(ui: ConnectUi) -> ConnectDeps:
         backup_path=backup_path,
         open_mac_linux_instruction=ui.open_mac_linux_instruction,
         load_tree=profile_store.load_tree,
+        backup_is_pro=profile_store.backup_is_pro,
         has_unsaved_changes=ui.has_unsaved_changes,
     )
 

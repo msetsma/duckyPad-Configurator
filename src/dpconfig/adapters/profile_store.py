@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from dpconfig.adapters import load_report, profile_reader
+from dpconfig.adapters import device_backup, load_report, profile_reader
 from dpconfig.adapters.load_report import LoadReport, SkippedPath, SkipReason
 from dpconfig.adapters.shared import delete_path, ensure_dir, last_two_levels
 from dpconfig.adapters.text_io import open_text_reader, open_text_writer, write_text
@@ -35,6 +35,7 @@ __all__ = [
     'LoadedTree',
     'SaveHooks',
     'SaveTarget',
+    'backup_is_pro',
     'clean_input',
     'config_text',
     'load_tree',
@@ -47,6 +48,8 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 BACKUP_TIME_FORMAT = '%Y-%m-%dT%H-%M-%S'
+_PRO_BACKUP_PREFIX = 'duckyPad_Pro_backup_'
+_DP20_BACKUP_PREFIX = 'duckyPad_backup_'
 
 # What a tree write can raise on real input (B78). OSError: the folder exists or cannot be made, the disk is full or
 # gone, a file is locked. ValueError: a name or script that is not valid UTF-8 text (UnicodeEncodeError), or a NUL in
@@ -105,8 +108,24 @@ def clean_input(str_input: str, len_limit: int | None = None, *, is_filename: bo
 
 def make_backup_dir_name(device_type: int, now: datetime) -> str:
     """Folder name of a timestamped backup for a ``device_type`` duckyPad."""
-    prefix = 'duckyPad_Pro_backup_' if device_type == DP_MODEL_DUCKYPAD_PRO else 'duckyPad_backup_'
+    prefix = _PRO_BACKUP_PREFIX if device_type == DP_MODEL_DUCKYPAD_PRO else _DP20_BACKUP_PREFIX
     return prefix + now.strftime(BACKUP_TIME_FORMAT)
+
+
+def backup_is_pro(root_path: str) -> bool | None:
+    """Whether a Save's backup (``make_backup_dir_name``) holds a Pro tree; None for any other folder.
+
+    Save writes that backup in the key layout of the model it names. The copy of the target next to it
+    (``device_backup``) is left out: a local folder opened for the other model keeps its own layout there.
+    """
+    name = Path(root_path).name
+    if device_backup.is_device_backup_name(name):
+        return None
+    if name.startswith(_PRO_BACKUP_PREFIX):
+        return True
+    if name.startswith(_DP20_BACKUP_PREFIX):
+        return False
+    return None
 
 
 def read_user_header(path: str) -> list[str] | None:

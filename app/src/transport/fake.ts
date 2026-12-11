@@ -436,9 +436,9 @@ export class FakeCore implements Transport {
   }
 
   /** A question of the running command; resolves with the UI's answer, or undefined when a hello settled it. */
-  ask(question: Omit<Question, 'type' | 'id' | 'choices' | 'devices'> & Partial<Pick<Question, 'choices' | 'devices'>>): Promise<unknown> {
+  ask(question: Omit<Question, 'type' | 'id' | 'choices' | 'devices' | 'buttons'> & Partial<Pick<Question, 'choices' | 'devices' | 'buttons'>>): Promise<unknown> {
     const id = this.nextQuestion++;
-    this.emit({ type: 'question', id, choices: [], devices: [], ...question });
+    this.emit({ type: 'question', id, choices: [], devices: [], buttons: null, ...question });
     return new Promise((resolve) => this.waiters.set(id, resolve));
   }
 

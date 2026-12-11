@@ -55,12 +55,12 @@ class StaleGui(RecordingGui):
     questions: list[tuple[str, str]] = field(default_factory=list)
     mirrored: list[frozenset[str]] = field(default_factory=list)
 
-    def askyesno_warning(self, title: str, message: str) -> bool:
+    def askyesno_warning(self, title: str, message: str, *, buttons: object = None) -> bool:
         self.calls.append(f'ask:{title}')
         self.questions.append((title, message))
         return self.answers[title]
 
-    def showwarning(self, title: str | None = None, message: str | None = None) -> None:
+    def showwarning(self, title: str | None = None, message: str | None = None, *, buttons: object = None) -> None:
         del message
         self.calls.append(f'warning:{title}')
 

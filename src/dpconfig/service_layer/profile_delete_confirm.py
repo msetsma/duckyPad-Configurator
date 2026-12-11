@@ -15,6 +15,7 @@ from pathlib import Path
 from dpconfig.domain import sync_plan
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.file_op import DpFileOp, FileAction
+from dpconfig.service_layer.ui_ports import Buttons
 
 
 __all__ = [
@@ -22,6 +23,7 @@ __all__ = [
     'MAX_LISTED',
     'PROFILE_FOLDER_PREFIX',
     'ProfileChanges',
+    'confirm_delete_buttons',
     'confirm_delete_text',
     'listed_names',
     'profile_changes',
@@ -31,6 +33,7 @@ __all__ = [
 CONFIRM_TITLE = 'Delete profiles?'
 MAX_LISTED = 12
 PROFILE_FOLDER_PREFIX = 'profile_'
+_CANCEL_SAVE = 'Cancel save'
 
 _DELETES = frozenset({FileAction.DELETE_FILE, FileAction.RMDIR})
 _RENAME_NOTE = (
@@ -105,7 +108,7 @@ def listed_names(names: Sequence[str], limit: int = MAX_LISTED) -> list[str]:
 
 
 def confirm_delete_text(changes: ProfileChanges, target: str = 'duckyPad', limit: int = MAX_LISTED) -> str:
-    """The Yes/No question for ``changes`` (``target``: 'duckyPad' or 'folder'), each list cut at ``limit``."""
+    """The question for ``changes`` (``target``: 'duckyPad' or 'folder'), each list cut at ``limit``."""
     count = len(changes.removed)
     head = f'these {count} profiles' if count > 1 else 'this profile'
     sections = ['\n'.join([f'Save will delete {head} from the {target}:', *listed_names(changes.removed, limit)])]
@@ -113,10 +116,16 @@ def confirm_delete_text(changes: ProfileChanges, target: str = 'duckyPad', limit
         sections.append('\n'.join(['and add:', *listed_names(changes.added, limit)]))
         sections.append(_RENAME_NOTE)
     sections.append(
-        'Yes: save and delete them.\n'
-        f'No: cancel the save. Nothing on the {target} changes; your edits stay in the app and in the new backup.'
+        f'{confirm_delete_buttons(changes).yes}: save and delete them.\n'
+        f'{_CANCEL_SAVE}: nothing on the {target} changes; your edits stay in the app and in the new backup.'
     )
     return '\n\n'.join(sections)
+
+
+def confirm_delete_buttons(changes: ProfileChanges) -> Buttons:
+    """The question's buttons: "Delete 3 profiles", or "Cancel save"."""
+    count = len(changes.removed)
+    return Buttons(yes=f'Delete {count} profile{"s" if count > 1 else ""}', no=_CANCEL_SAVE, danger=True)
 
 
 def target_name(device: DuckyPadDevice) -> str:

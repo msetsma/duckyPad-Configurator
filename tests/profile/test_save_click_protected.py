@@ -31,7 +31,7 @@ class SaveGui(RecordingGui):
     synced: list[frozenset[str]] = field(default_factory=list)
     mirrored: list[frozenset[str]] = field(default_factory=list)
 
-    def showwarning(self, title: str | None = None, message: str | None = None) -> None:
+    def showwarning(self, title: str | None = None, message: str | None = None, *, buttons: object = None) -> None:
         self.calls.append('warning')
         self.warnings.append((title, message))
 

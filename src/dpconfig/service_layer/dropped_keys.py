@@ -20,11 +20,21 @@ from dpconfig.domain.dp_constants import (
 )
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.key_layout import get_appropriate_key_index
+from dpconfig.service_layer.ui_ports import Buttons
 
 
-__all__ = ['DROPPED_TITLE', 'MAX_LISTED', 'DroppedKey', 'dropped_question_text', 'find_dropped', 'slot_label']
+__all__ = [
+    'DROPPED_BUTTONS',
+    'DROPPED_TITLE',
+    'MAX_LISTED',
+    'DroppedKey',
+    'dropped_question_text',
+    'find_dropped',
+    'slot_label',
+]
 
 DROPPED_TITLE = 'Keys a duckyPad 2020 does not have'
+DROPPED_BUTTONS = Buttons(yes='Save without them', no='Cancel save')
 MAX_LISTED = 12
 _ENCODER_ACTIONS = ('turn right', 'turn left', 'push')
 _ENCODER_START = MECH_OBSW_COUNT + 1
@@ -36,7 +46,9 @@ _HEADER = (
     'so Save leaves them out of the {target} and out of the backup:'
 )
 _KEEP = 'To keep them, export the profile first (Export keeps every slot), or save to a duckyPad Pro.'
-_ANSWERS = 'Yes: save without them. They stay in the app until the next load.\nNo: cancel Save. Nothing is written.'
+_ANSWERS = (
+    f'{DROPPED_BUTTONS.yes}: they stay in the app until the next load.\n{DROPPED_BUTTONS.no}: nothing is written.'
+)
 
 
 @dataclass(frozen=True)
@@ -78,7 +90,7 @@ def _entry(item: DroppedKey) -> str:
 
 
 def dropped_question_text(dropped: Sequence[DroppedKey], target: str = 'duckyPad', limit: int = MAX_LISTED) -> str:
-    """The Yes/No question for ``dropped`` (``target``: 'duckyPad' or 'folder'), the list cut at ``limit``."""
+    """The question for ``dropped`` (``target``: 'duckyPad' or 'folder'), the list cut at ``limit``."""
     shown = [_entry(item) for item in dropped[:limit]]
     hidden = len(dropped) - limit
     if hidden > 0:

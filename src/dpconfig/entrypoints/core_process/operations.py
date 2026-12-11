@@ -380,7 +380,9 @@ class Operations:
             unsaved = self._app.session.has_unsaved_changes()
         except Exception:  # gate: catch-all: Yes must always close the window (close_flow._close_idle)
             logger.exception('close_request: the unsaved check failed')
-        if unsaved and not self._dialogs.askyesno_warning(close_flow.UNSAVED_TITLE, close_flow.UNSAVED_TEXT):
+        if unsaved and not self._dialogs.askyesno_warning(
+            close_flow.UNSAVED_TITLE, close_flow.UNSAVED_TEXT, buttons=close_flow.UNSAVED_BUTTONS
+        ):
             raise CommandCancelledError('the window stays open')
 
     def fetch_stdlib(self, command: FetchStdlib) -> None:

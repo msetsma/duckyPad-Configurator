@@ -110,6 +110,7 @@ __all__ = [
     'ProfileView',
     'Progress',
     'Question',
+    'QuestionButtons',
     'QuestionKind',
     'Record',
     'RemoveKey',
@@ -143,7 +144,7 @@ __all__ = [
     'parse_client_message',
 ]
 
-PROTOCOL = 5
+PROTOCOL = 6
 
 # ``State.operation`` while another core holds the one-core lock (phase 6.1): the gate refuses every edit and
 # operation, ``close_request`` is ``ok`` at once, and the gate opens when this core gets the lock.
@@ -596,11 +597,24 @@ class DeviceChoice(Record):
     firmware: str
 
 
+class QuestionButtons(Record):
+    """What a question's buttons say (F18 R7).
+
+    ``yes`` is the button that answers ``true`` (OK; the one button of a message), ``no`` the one that
+    answers ``false`` (Cancel), null for a message. ``danger``: ``yes`` deletes or discards data.
+    """
+
+    yes: str
+    no: str | None
+    danger: bool
+
+
 class Question(Record):
     """A dialog of the running command. The command waits until the UI sends its ``Answer`` with this ``id``.
 
     Questions come one at a time. ``choices`` holds the rows of ``pick_device`` as text, and
-    ``devices`` the same rows as columns; both are empty for every other kind.
+    ``devices`` the same rows as columns; both are empty for every other kind. ``buttons``: what the
+    buttons say; null leaves the UI's Yes and No, OK and Cancel, or OK.
     """
 
     type: Literal['question'] = 'question'
@@ -610,6 +624,7 @@ class Question(Record):
     message: str | None
     choices: tuple[str, ...] = ()
     devices: tuple[DeviceChoice, ...] = ()
+    buttons: QuestionButtons | None = None
 
 
 class FlushRequest(Record):

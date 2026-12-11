@@ -3,7 +3,7 @@
 // load and target would add: skipped paths, old key files, a sync that fails part way.
 import type { Question, State } from '../generated/core-protocol';
 
-type Ask = (question: Omit<Question, 'type' | 'id' | 'choices' | 'devices'>) => Promise<unknown>;
+type Ask = (question: Omit<Question, 'type' | 'id' | 'choices' | 'devices' | 'buttons'>) => Promise<unknown>;
 
 /** What the fake target holds besides the model; tests set it, and so can a browser (`window.__fakeCore.saveSetup`). */
 export interface FakeSaveSetup {

@@ -2,7 +2,7 @@
 // `export_flow.save_and_zip` in their order, over the fake's profile list. No file is read or written.
 import type { ProfileView, Question } from '../generated/core-protocol';
 
-type Ask = (question: Omit<Question, 'type' | 'id' | 'choices' | 'devices'>) => Promise<unknown>;
+type Ask = (question: Omit<Question, 'type' | 'id' | 'choices' | 'devices' | 'buttons'>) => Promise<unknown>;
 
 /** The profile every fake import adds (the zip's content is not read). */
 export const IMPORTED_PROFILE: ProfileView = {
