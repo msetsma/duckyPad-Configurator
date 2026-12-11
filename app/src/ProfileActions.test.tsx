@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import type { Command, ProfileView, Reply, State } from './generated/core-protocol';
 import { profileCommands } from './commands';
-import { ProfileActions, useProfileDialog, type ProfileActionsProps } from './ProfileActions';
+import { OpenProfileDialog, ProfileActions, useProfileDialog, type ProfileActionsProps } from './ProfileActions';
 
 const PROFILE: ProfileView = {
   name: 'P1', bg_color: '#355486', kd_color: null, dim_unused: true, landscape: false,
@@ -30,10 +30,15 @@ function stateWith(count: number, max_profiles: number): State {
 type Send = (command: Command) => Promise<Reply | null>;
 
 /** The actions as the frame wires them: the registry's profile commands open the dialog the frame holds. */
-function Harness({ state, ...props }: Omit<ProfileActionsProps, 'commands' | 'dialogs'>) {
+function Harness({ state, ...props }: Omit<ProfileActionsProps, 'commands'>) {
   const dialogs = useProfileDialog(state);
   const commands = profileCommands({ state, locked: false, asking: false, send: props.send, openProfileDialog: dialogs.open });
-  return <ProfileActions state={state} commands={commands} dialogs={dialogs} {...props} />;
+  return (
+    <>
+      <ProfileActions state={state} commands={commands} {...props} />
+      <OpenProfileDialog state={state} dialogs={dialogs} send={props.send} />
+    </>
+  );
 }
 
 function setup(state: State, folder: string | null = '/out') {

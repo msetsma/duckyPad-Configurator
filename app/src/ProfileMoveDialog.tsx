@@ -3,6 +3,7 @@ import { Input } from '@ui-sdk/react/input';
 import { useState } from 'react';
 import type { Command } from './generated/core-protocol';
 import { Button } from './Button';
+import { selectedProfileTab } from './pageDialog';
 
 interface MoveProps {
   names: readonly string[];
@@ -19,7 +20,7 @@ export function ProfileMoveDialog({ names, selected, send, onClose }: MoveProps)
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogBackdrop className="question-backdrop" />
-      <DialogContent className="question">
+      <DialogContent className="question" finalFocus={selectedProfileTab}>
         <DialogTitle>Move to position</DialogTitle>
         <form onSubmit={(event) => {
           event.preventDefault();

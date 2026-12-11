@@ -5,6 +5,18 @@ async function openFolder(page: Page) {
   const question = page.getByRole('alertdialog');
   for (let i = 0; i < 2; i++) await question.getByRole('button', { name: 'Yes' }).click();
   await expect(page.getByRole('list', { name: 'Keys', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open folder' })).toBeEnabled();
+}
+
+/** Runs the palette's first entry that matches `text`. */
+async function palette(page: Page, text: string, entry: RegExp) {
+  await expect(page.getByRole('button', { name: 'Profile actions' })).toBeEnabled(); // no command waits for its reply
+  await page.keyboard.press('ControlOrMeta+k');
+  const dialog = page.getByRole('dialog', { name: 'Command palette' });
+  await expect(dialog.getByRole('combobox')).toBeFocused();
+  await page.keyboard.type(text);
+  await expect(dialog.getByRole('option').first()).toHaveAccessibleName(entry);
+  await page.keyboard.press('Enter');
 }
 
 const selectedTab = (page: Page) => page.getByRole('tablist', { name: 'Profiles' }).getByRole('tab', { selected: true });
@@ -15,17 +27,13 @@ test('a profile dialog returns the focus to the selected tab when it closes', as
   await openFolder(page);
   const rename = page.getByRole('dialog', { name: 'Rename profile' });
 
-  await page.keyboard.press('ControlOrMeta+k');
-  await page.keyboard.type('rename');
-  await page.keyboard.press('Enter');
+  await palette(page, 'rename', /^Rename profile/);
   await expect(rename.getByRole('textbox')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(rename).toHaveCount(0);
   await expect(selectedTab(page)).toBeFocused();
 
-  await page.keyboard.press('ControlOrMeta+k');
-  await page.keyboard.type('position');
-  await page.keyboard.press('Enter');
+  await palette(page, 'position', /^Move profile to position/);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Move to position' })).toHaveCount(0);
   await expect(selectedTab(page)).toBeFocused();
@@ -36,9 +44,7 @@ test('a profile dialog returns the focus to the selected tab when it closes', as
   await expect(selectedTab(page)).toBeFocused();
 
   // New selects the new profile after the dialog closes; the focus follows the selection.
-  await page.keyboard.press('ControlOrMeta+k');
-  await page.keyboard.type('new profile');
-  await page.keyboard.press('Enter');
+  await palette(page, 'new profile', /^New profile/);
   await page.keyboard.type('Fresh');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('tab', { name: 'Fresh', exact: true })).toHaveAttribute('aria-selected', 'true');
