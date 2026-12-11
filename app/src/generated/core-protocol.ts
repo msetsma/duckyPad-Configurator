@@ -2,7 +2,7 @@
 // dpconfig.entrypoints.core_process.ts_types. Do not edit; regenerate from the repo root with
 // uv --directory src run python -m dpconfig.entrypoints.core_process.ts_types
 
-export const PROTOCOL = 8;
+export const PROTOCOL = 9;
 
 /** `State.operation` while another core holds the one-core lock: every edit and operation is refused. */
 export const OTHER_SESSION = 'other_session';
@@ -411,13 +411,18 @@ export interface StoreHeader {
   readonly text: string;
 }
 
-/** The core's answer to ``Hello``. ``accepted`` is False when the protocols differ; the UI then stays detached. */
+/**
+ * The core's answer to ``Hello``. ``accepted`` is False when the protocols differ; the UI then stays detached.
+ *
+ * ``keywords``: the compiler's names, sent once per hello, since they change only with the compiler pin.
+ */
 export interface HelloReply {
   readonly type: 'hello';
   readonly protocol: number;
   readonly accepted: boolean;
   readonly pid: number;
   readonly frozen: boolean;
+  readonly keywords: Keywords;
 }
 
 /**
@@ -686,6 +691,23 @@ export interface KeyView {
   readonly allow_abort: boolean;
   readonly dont_repeat: boolean;
   readonly has_release_script: boolean;
+}
+
+/**
+ * The names the pinned compiler knows (``compiler_names``), for the action builder (F19).
+ *
+ * ``modifiers``, ``keys``, ``media_keys`` and ``mouse_buttons`` are the key names a line of keys takes;
+ * ``combo_chars`` the characters it takes after its first name (``CTRL c``). ``commands`` and ``functions``
+ * are the other words that start a line (``NEXT_PROFILE``, ``OLED_PRINT``).
+ */
+export interface Keywords {
+  readonly modifiers: readonly string[];
+  readonly keys: readonly string[];
+  readonly media_keys: readonly string[];
+  readonly mouse_buttons: readonly string[];
+  readonly combo_chars: readonly string[];
+  readonly commands: readonly string[];
+  readonly functions: readonly string[];
 }
 
 /**

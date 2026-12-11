@@ -1,46 +1,22 @@
 """The duckyScript names the pinned compiler knows, for the MCP server's ``list_keywords`` and error hints (F12).
 
 The F12 evals showed agents guessing media key names (``MEDIA_NEXT`` for ``MK_NEXT``) for many calls;
-these read the names from ``dsvm_common``, so they follow the compiler pin. ``defined_functions`` reads the
+these read the names from ``compiler_names``, so they follow the compiler pin. ``defined_functions`` reads the
 functions a user header or the standard library defines, for ``list_keywords`` and the import-line hints.
 """
 
 import difflib
 import re
 from collections.abc import Iterable
-from functools import cache
 from typing import Any
 
-import dsvm_common
+from dpconfig.service_layer.compiler_names import DIRECTIVES, keyword_groups
 
 
-__all__ = ['defined_functions', 'hint', 'keyword_groups', 'list_keywords']
+__all__ = ['defined_functions', 'hint', 'list_keywords']
 
-# The import lines the app reads before it compiles (``compile_service``), not compiler names: USE_UH pulls in
-# the tree's user_header.txt, USE_STDLIB the duckyScript standard library.
-DIRECTIVES = ('USE_STDLIB', 'USE_UH')
 # A function definition line of a user header or the stdlib; the compiler reads FUNCTION as FUN.
 _FUN_LINE = re.compile(r'\s*FUN(?:CTION)?\s+(\w+)\s*\(([^)]*)')
-
-
-@cache
-def keyword_groups() -> dict[str, list[str]]:
-    """The names the pinned compiler knows, grouped (``dsvm_common``), so the list follows the compiler pin."""
-    kinds = {
-        dsvm_common.KEY_TYPE_MODIFIER: 'modifiers',
-        dsvm_common.KEY_TYPE_MEDIA: 'media_keys',
-        dsvm_common.KEY_TYPE_MOUSE_BUTTON: 'mouse_buttons',
-    }
-    groups: dict[str, list[str]] = {'modifiers': [], 'keys': [], 'media_keys': [], 'mouse_buttons': []}
-    for name, (_, kind) in dsvm_common.ds_hid_keyname_dict.items():
-        groups[kinds.get(kind, 'keys')].append(name)
-    functions = set(dsvm_common.ds_reserved_funcs)
-    taken = functions | set(dsvm_common.ds_hid_keyname_dict)
-    groups['commands'] = [n for n in dsvm_common.ds_kw_set - taken if n[:1].isalpha()]
-    groups['functions'] = list(functions)
-    groups['variables'] = list(dsvm_common.reserved_variables_dict)
-    groups['directives'] = list(DIRECTIVES)
-    return {group: sorted(names) for group, names in groups.items()}
 
 
 _UNKNOWN_SYMBOL = re.compile(r'Unknown symbol "([^"]+)"')

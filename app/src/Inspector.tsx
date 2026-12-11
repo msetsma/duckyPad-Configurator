@@ -1,8 +1,11 @@
+import type { EditorView } from '@codemirror/view';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { ActionBuilder, type BuiltLines } from './builder/ActionBuilder';
+import { writeLines } from './builder/writeLines';
 import { ScriptEditor } from './editor/ScriptEditor';
 import type { TextSender } from './editor/textSender';
-import type { Command, Reply, State } from './generated/core-protocol';
+import type { Command, Keywords, Reply, State } from './generated/core-protocol';
 import { KeySettings } from './KeySettings';
 import { onUndoKey } from './keyUndo';
 import { ProfileSettings } from './ProfileSettings';
@@ -11,6 +14,8 @@ type InspectorTab = 'key' | 'script' | 'profile';
 
 interface InspectorProps {
   state: State | null;
+  /** The compiler's names (`HelloReply.keywords`) for the action builder; null before the hello. */
+  keywords: Keywords | null;
   /** An operation runs (`State.operation`). */
   busy: boolean;
   /** The page waits for a command's reply. */
@@ -28,12 +33,13 @@ interface InspectorProps {
  * is the same panel with the name and colour folded away, so the script box gets the room. With nothing selected the
  * Profile tab shows the profile's settings. Selecting a key shows the Key tab unless the Script tab is open; clearing
  * the selection shows the Profile tab. Both panels stay mounted, so a switch keeps the script box's undo history and
- * the name boxes' drafts.
+ * the name boxes' drafts. The Key tab opens with the action builder (F19) between the settings and the script.
  */
-export function Inspector({ state, busy, pending, stale, generation, text, send }: InspectorProps) {
+export function Inspector({ state, keywords, busy, pending, stale, generation, text, send }: InspectorProps) {
   const selectedKey = state?.selected_key ?? null;
   const [tab, setTab] = useState<InspectorTab>(selectedKey === null ? 'profile' : 'key');
   const [shownKey, setShownKey] = useState(selectedKey);
+  const scriptBox = useRef<EditorView | null>(null);
   if (shownKey !== selectedKey) {
     setShownKey(selectedKey);
     if (selectedKey === null) setTab('profile');
@@ -56,12 +62,35 @@ export function Inspector({ state, busy, pending, stale, generation, text, send 
       const script = editor.exists ? (
         <ScriptEditor key={index} state={state} keyEditor={editor} readOnly={readOnly} pending={pending} stale={stale}
           generation={generation} onText={text.put} send={send}
-          heldText={(target) => { const held = text.pending.peek(target); return held && 'text' in held ? held.text : undefined; }} />
+          heldText={(target) => { const held = text.pending.peek(target); return held && 'text' in held ? held.text : undefined; }}
+          onView={(view) => { scriptBox.current = view; }} />
       ) : scriptView && hint('This slot holds no key. Name it on the Key tab first.');
+      const { slot } = editor;
+      // A key's script takes the lines as an edit of its box; an empty slot becomes a key named for the action first.
+      const write = ({ lines, replace, name }: BuiltLines) => {
+        if (editor.exists) {
+          if (scriptBox.current) writeLines(scriptBox.current, lines, replace);
+        } else void send([
+          { name: 'rename_key', profile: index, slot, text: name },
+          { name: 'store_script', profile: index, slot, tab: state.tab, text: lines },
+          { name: 'check_script' },
+        ]);
+      };
+      const openScript = () => {
+        setTab('script');
+        scriptBox.current?.focus();
+      };
+      const builder = keywords && (
+        <ActionBuilder key={`${index}:${slot}:${state.tab}`} keywords={keywords} hidden={scriptView}
+          script={editor.exists ? editor.script : ''} tab={state.tab}
+          profiles={state.profile_names.filter((_, row) => row !== index)}
+          disabled={readOnly || (!editor.exists && pending)} onWrite={write} onRaw={openScript} />
+      );
       slotPanel = <>
         <KeySettings key={index} profileIndex={index} profile={profile} editor={editor} model={state.device_model}
           page={state.expansion_page} limit={state.key_name_limit} disabled={readOnly} pending={pending} stale={stale}
           send={send} onText={text.put} sendNow={() => { if (!busy) void text.run([]); }} scriptView={scriptView} />
+        {builder}
         {script}
       </>;
     }

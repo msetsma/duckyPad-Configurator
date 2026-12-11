@@ -60,15 +60,17 @@ export interface CodeEditorProps {
   onChange: (text: string) => void;
   /** Escape in the text box (keyboard users leave the box with it, D10); unset lets Escape through. */
   onEscape?: () => void;
+  /** The editor once made, and null when it goes: the action builder (F19) writes its lines through it. */
+  onView?: (view: EditorView | null) => void;
 }
 
-export function CodeEditor({ label, initialText, check, readOnly, autoFocus, onChange, onEscape }: CodeEditorProps) {
+export function CodeEditor({ label, initialText, check, readOnly, autoFocus, onChange, onEscape, onView }: CodeEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<EditorView | null>(null);
   const editable = useRef(new Compartment());
   const scrolledTo = useRef<number | null>(null);
-  const handlers = useRef({ onChange, onEscape });
-  handlers.current = { onChange, onEscape };
+  const handlers = useRef({ onChange, onEscape, onView });
+  handlers.current = { onChange, onEscape, onView };
 
   useEffect(() => {
     const extensions: Extension[] = [
@@ -89,8 +91,12 @@ export function CodeEditor({ label, initialText, check, readOnly, autoFocus, onC
     ];
     const next = new EditorView({ parent: host.current!, state: EditorState.create({ doc: initialText, extensions }) });
     setView(next);
+    handlers.current.onView?.(next);
     if (autoFocus) next.focus();
-    return () => next.destroy();
+    return () => {
+      handlers.current.onView?.(null);
+      next.destroy();
+    };
     // Made once: the parent remounts the editor for another key or tab.
   }, []);
 

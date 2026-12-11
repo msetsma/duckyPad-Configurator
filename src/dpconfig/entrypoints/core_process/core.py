@@ -52,6 +52,7 @@ import sys
 import threading
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import cache
 from typing import Any
 
 from dpconfig.adapters import session_lock
@@ -85,6 +86,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     GetState,
     Hello,
     HelloReply,
+    Keywords,
     Record,
     Reply,
     State,
@@ -92,6 +94,7 @@ from dpconfig.entrypoints.core_process.protocol import (
 )
 from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.app_state import AppState
+from dpconfig.service_layer.compiler_names import combo_chars, keyword_groups
 from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.session import Session, TargetUnknown
 from dpconfig.service_layer.ui_ports import ChoiceUnansweredError
@@ -118,6 +121,21 @@ Handler = Callable[[Any], object]
 Idle = Callable[[], bool]
 TakeLock = Callable[[], bool]
 logger = console  # the name ruff knows for a logger: a logged catch-all is not a blind one
+
+
+@cache
+def _compiler_keywords() -> Keywords:
+    """The pinned compiler's names, as ``HelloReply.keywords`` carries them."""
+    groups = keyword_groups()
+    return Keywords(
+        modifiers=tuple(groups['modifiers']),
+        keys=tuple(groups['keys']),
+        media_keys=tuple(groups['media_keys']),
+        mouse_buttons=tuple(groups['mouse_buttons']),
+        combo_chars=tuple(combo_chars()),
+        commands=tuple(groups['commands']),
+        functions=tuple(groups['functions']),
+    )
 
 
 @dataclass(frozen=True)
@@ -292,7 +310,11 @@ class Core:
         def reply() -> None:
             self._writer.send(
                 HelloReply(
-                    protocol=PROTOCOL, accepted=accepted, pid=os.getpid(), frozen=bool(getattr(sys, 'frozen', False))
+                    protocol=PROTOCOL,
+                    accepted=accepted,
+                    pid=os.getpid(),
+                    frozen=bool(getattr(sys, 'frozen', False)),
+                    keywords=_compiler_keywords(),
                 )
             )
             if accepted:
