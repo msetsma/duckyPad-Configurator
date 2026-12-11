@@ -1,10 +1,12 @@
 """F18 R6: a key's problem count is how many of its scripts Save would refuse to compile."""
 
+import uuid
+
 import pytest
 
 from dpconfig.domain.duck_objs import dp_global_settings, dp_key
 from dpconfig.service_layer.compile_service import build_import_dict, compile_save_listing
-from dpconfig.service_layer.script_problems import Imports, key_problems
+from dpconfig.service_layer.script_problems import Imports, check_some, key_problems, known_key_problems
 
 
 NO_IMPORTS = Imports(header=(), stdlib=())
@@ -47,3 +49,42 @@ def test_a_script_without_imports_fails_as_save_compiles_it_with_the_imports(scr
     key = _key(script, allow_abort=True)
     save = compile_save_listing(script, key, build_import_dict(settings))
     assert key_problems(key, Imports.of(settings)) == (save.is_success is False)
+
+
+@pytest.mark.parametrize(
+    ('header', 'stdlib'),
+    [(['BAD_LINE'], ['DEFINE Y 2']), (['DEFINE X 1'], ['ALSO_BAD']), (['USE_STDLIB'], ['DEFINE Y 2'])],
+)
+def test_b202_a_script_with_one_import_fails_as_save_compiles_it_with_both(
+    header: list[str], stdlib: list[str]
+) -> None:
+    settings = dp_global_settings(user_header_line_list=header, stdlib_line_list=stdlib)
+    for script in ('USE_STDLIB\nSTRING hi', 'USE_UH\nSTRING hi'):
+        key = _key(script)
+        save = compile_save_listing(script, key, build_import_dict(settings))
+        assert key_problems(key, Imports.of(settings)) == (save.is_success is False)
+
+
+def _unique(script: str) -> str:
+    """``script`` with a line no other test compiles, so the shared cache has not checked it yet."""
+    return f'{script}\nSTRING {uuid.uuid4().hex}'
+
+
+def test_b202_a_header_edit_keeps_the_checks_of_scripts_that_do_not_use_the_header() -> None:
+    stdlib_only, plain, header = (_key(_unique(script)) for script in ('USE_STDLIB', 'CONTROL c', 'USE_UH'))
+    before = Imports(header=('DEFINE X 1',), stdlib=('DEFINE Y 2',))
+    for key in (stdlib_only, plain, header):
+        key_problems(key, before)
+    after = Imports(header=('DEFINE X 3',), stdlib=before.stdlib)
+    assert known_key_problems(stdlib_only, after) == 0
+    assert known_key_problems(plain, after) == 0
+    assert known_key_problems(header, after) is None
+
+
+def test_b202_check_some_fills_in_the_counts_a_slice_at_a_time() -> None:
+    keys = [_key(_unique('CONTROL c')), _key(_unique('NOT_A_COMMAND'), _unique('ALSO_BAD'))]
+    assert [known_key_problems(key, NO_IMPORTS) for key in keys] == [None, None]
+    assert check_some(keys, NO_IMPORTS, budget_s=0) == 1  # a used-up budget still compiles one script
+    assert check_some(keys, NO_IMPORTS, budget_s=60) == 2
+    assert check_some(keys, NO_IMPORTS, budget_s=60) == 0
+    assert [known_key_problems(key, NO_IMPORTS) for key in keys] == [0, 2]

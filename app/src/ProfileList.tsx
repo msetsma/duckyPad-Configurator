@@ -29,6 +29,7 @@ const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '
 
 function facts(summary: ProfileSummary): string {
   const keys = plural(summary.keys, 'key');
+  if (summary.problems === null) return `${keys}, scripts not checked yet`;
   return summary.problems ? `${keys}, ${plural(summary.problems, 'problem')}: Save stops on them` : keys;
 }
 
@@ -132,7 +133,7 @@ export function ProfileList({ state, busy, pending, asking, send, commands, dial
                 {summary && (
                   <>
                     <span className="profile-marks" aria-hidden="true">
-                      {summary.problems > 0 && <span className="profile-problems"><Icon name="alert" />{summary.problems}</span>}
+                      {!!summary.problems && <span className="profile-problems"><Icon name="alert" />{summary.problems}</span>}
                       <span className="profile-keycount">{plural(summary.keys, 'key')}</span>
                     </span>
                     <span id={`profile-facts-${row}`} hidden>{facts(summary)}</span>

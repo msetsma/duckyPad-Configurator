@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -31,13 +31,24 @@ describe('profile list', () => {
     expect(names()).toHaveLength(30);
     expect(screen.getByText('30 of 63')).toBeVisible();
     const summaries = core.emitted.flatMap((m) => (m.type === 'state' ? [m.profile_summaries] : [])).at(-1)!;
-    expect(summaries.filter((row) => row.problems > 0).length).toBeGreaterThan(0);
+    expect(summaries.filter((row) => (row.problems ?? 0) > 0).length).toBeGreaterThan(0);
     summaries.forEach((row, index) => {
       const tab = within(list()).getAllByRole('tab')[index];
       const keys = `${row.keys} key${row.keys === 1 ? '' : 's'}`;
       expect(tab).toHaveAccessibleDescription(row.problems ? `${keys}, ${row.problems} problem${row.problems === 1 ? '' : 's'}: Save stops on them` : keys);
       expect(tab).toHaveStyle({ '--swatch': row.bg_color });
     });
+  });
+
+  it('shows no problem count for a row whose scripts the core has not checked yet (B202)', async () => {
+    const { core } = await open(3);
+    const state = core.emitted.flatMap((m) => (m.type === 'state' ? [m] : [])).at(-1)!;
+    const unchecked = state.profile_summaries.map((row) => ({ ...row, problems: null }));
+    act(() => (core as unknown as { emit: (m: unknown) => void }).emit({ ...state, version: state.version + 1, profile_summaries: unchecked }));
+    const tab = within(list()).getAllByRole('tab')[1];
+    const keys = `${unchecked[1].keys} key${unchecked[1].keys === 1 ? '' : 's'}`;
+    await vi.waitFor(() => expect(tab).toHaveAccessibleDescription(`${keys}, scripts not checked yet`));
+    expect(list().querySelector('.profile-problems')).toBeNull();
   });
 
   it('filters the rows by name and clears the filter with Escape', async () => {
