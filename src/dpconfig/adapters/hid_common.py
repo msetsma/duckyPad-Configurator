@@ -1,5 +1,6 @@
 import logging
 import sys
+from collections.abc import Sequence
 from datetime import datetime
 
 import hid
@@ -14,6 +15,8 @@ __all__ = [
     'HID_RESPONSE_EOF',
     'HID_RESPONSE_ERROR',
     'HID_RESPONSE_OK',
+    'INFO_CAPABILITIES_BYTE',
+    'INFO_FORK_API_BYTE',
     'PC_TO_DUCKYPAD_HID_BUF_SIZE',
     'all_dp_pids',
     'dp20_pid',
@@ -62,12 +65,23 @@ HID_RESPONSE_ERROR = 1
 HID_RESPONSE_BUSY = 2
 HID_RESPONSE_EOF = 3
 
+# Info reply bytes the firmware forks fill (0 on stock firmware): capability bits and the fork API version.
+INFO_CAPABILITIES_BYTE = 20
+INFO_FORK_API_BYTE = 21
+
+
+def _reply_byte(hid_msg: Sequence[int], index: int) -> int:
+    return hid_msg[index] if len(hid_msg) > index else 0
+
+
 def make_dp_info_dict(hid_msg, hid_path):
     this_dict = {}
     this_dict['fw_version'] = f"{hid_msg[3]}.{hid_msg[4]}.{hid_msg[5]}"
     this_dict['dp_model'] = hid_msg[6]
     serial_number_uint32_t = int.from_bytes(hid_msg[7:11], byteorder='big')
     this_dict['serial'] = f'{serial_number_uint32_t:08X}'.upper()
+    this_dict['capabilities'] = _reply_byte(hid_msg, INFO_CAPABILITIES_BYTE)
+    this_dict['fork_api'] = _reply_byte(hid_msg, INFO_FORK_API_BYTE)
     this_dict['hid_path'] = hid_path
     this_dict['hid_msg'] = hid_msg
     return this_dict

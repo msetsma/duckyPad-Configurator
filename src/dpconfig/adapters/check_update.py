@@ -14,6 +14,7 @@ from enum import IntEnum
 from dpconfig.adapters.http_fetch import HttpGet, urllib_get
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO, DP_MODEL_OG_DUCKYPAD
 from dpconfig.domain.domain_errors import NetworkError
+from dpconfig.domain.fw_window import STOCK_FORK_API, fork_api_of
 from dpconfig.domain.version_order import VersionKey, version_key
 
 
@@ -136,7 +137,14 @@ def get_firmware_update_status_dp20(dp_info_dict: Mapping[str, object], fetch: H
 
 
 def get_firmware_update_status(dp_info_dict: Mapping[str, object], fetch: HttpGet = urllib_get) -> UpdateStatus:
-    """Dispatch on ``dp_info_dict['dp_model']``; an unknown model is UNKNOWN without a request."""
+    """Dispatch on ``dp_info_dict['dp_model']``; an unknown model is UNKNOWN without a request.
+
+    A fork build is UNKNOWN without a request too: it numbers its versions on its own, so
+    upstream's releases say nothing about it (B187).
+    """
+    if fork_api_of(dp_info_dict) != STOCK_FORK_API:
+        logger.info('get_firmware_update_status: a fork build (fork API %s): no upstream check', fork_api_of(dp_info_dict))
+        return UpdateStatus.UNKNOWN
     if dp_info_dict['dp_model'] == DP_MODEL_OG_DUCKYPAD:
         return get_firmware_update_status_dp20(dp_info_dict, fetch)
     if dp_info_dict['dp_model'] == DP_MODEL_DUCKYPAD_PRO:

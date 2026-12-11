@@ -75,7 +75,7 @@ def update_url(held: DeviceLabel | None, device: DuckyPadDevice) -> str | None:
 
 def is_unknown_model(info: DeviceInfo) -> bool:
     """The gate refused ``info`` without a dialog: a model byte this app does not know (``FwStatus.UNKNOWN``)."""
-    return fw_window.check(info['dp_model'], info['fw_version']) == FwStatus.UNKNOWN
+    return fw_window.check_device(info) == FwStatus.UNKNOWN
 
 
 def device_choice(info: DeviceInfo) -> DeviceChoice:

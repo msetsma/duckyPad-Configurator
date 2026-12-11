@@ -214,3 +214,23 @@ def test_planned_fork_additions_fit_the_contract(model: str) -> None:
     for byte in planned['host_bytes'].values():
         assert byte not in stock
         assert byte < FRAME_SIZE
+
+
+@pytest.mark.parametrize('model', MODELS)
+def test_info_parser_reads_the_planned_fork_bytes(model: str) -> None:
+    """The capability bits and the fork API version at the bytes both fork plans name; 0 on stock firmware."""
+    contract = _contract(model)
+    info = contract['info_reply']
+    planned = contract['planned']['host_bytes']
+    assert (planned['capability_bits'], planned['fork_api_version']) == (
+        hid_common.INFO_CAPABILITIES_BYTE,
+        hid_common.INFO_FORK_API_BYTE,
+    )
+    stock = _reply(info['host_bytes'], info['model_value'])
+    parsed_stock = hid_common.make_dp_info_dict(stock, b'pad')
+    assert (parsed_stock['capabilities'], parsed_stock['fork_api']) == (0, 0)
+    fork = list(stock)
+    fork[planned['capability_bits']] = 0b11
+    fork[planned['fork_api_version']] = 1
+    parsed = hid_common.make_dp_info_dict(fork, b'pad')
+    assert (parsed['capabilities'], parsed['fork_api']) == (0b11, 1)
