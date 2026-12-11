@@ -161,6 +161,18 @@ From dekuNukem/duckyPad `46dffb33` (2020 3.0.4) and dekuNukem/duckyPad-Pro `a2d6
 - After a file command a 2020 stays in File Access Mode, where it runs no keys, until it is reset.
 - The Pro's opcodes 24 and 25 use this layout from firmware 3.3.1 (`b17db6dd`); earlier 3.x builds use 16-bit big-endian values. Those builds also read the RTC time and offset of opcode 26 as big-endian, so the app sets a wrong clock on them.
 
+### 4.2 The HID contract fixture (`tests/fixtures/hid_contract/`)
+
+The HID protocol is the contract the firmware forks change (F14, F3, F17), so it is pinned against them. `tests/fixtures/hid_contract/dp20.json` and `pro.json` each hold, for one commit of the firmware fork (`msetsma/duckyPad`, `msetsma/duckyPad-Pro`): the repo, the commit SHA and the source URLs; the `#define HID_COMMAND_*` and `HID_RESPONSE_*` lines of `hid_task.h`, copied verbatim; the info reply's `hid_tx_buf[n] = ...` lines of `hid_task.c` with the offset from a `hid_tx_buf` index to the byte the host reads, and the host bytes of status, version, model and serial; `known_gaps`, the app opcodes the model's firmware lacks, each with the roadmap row that closes it (the Pro's nine file opcodes, F14); and `planned`, the fork plan's additions (opcode 27 `RELOAD_PROFILES`, host bytes 20 capability bits and 21 fork API version). Only these facts are copied, never whole upstream files.
+
+`tests/device/test_hid_contract.py` checks against it: every `hid_transport.HID_COMMAND_*` constant, the info query (0), the RTC opcode (`0x1A`), `dp_ctl`'s opcodes and the status codes have the firmware's number, unless listed as a known gap; a known gap the firmware closed fails, so the list shrinks with the fork; the host bytes follow from the firmware lines; `hid_common.make_dp_info_dict` reads version, model and serial from those bytes; and the planned opcode and bytes are still free on that commit or have the planned value.
+
+The Pro fills the version at `hid_tx_buf[2..4]` and the 2020 at `[3..5]`, yet both arrive at host bytes 3 to 5: the 2020's `hid_tx_buf[0]` is the report ID, while the Pro's TinyUSB (`tud_hid_n_report`) puts the report ID in front of `hid_tx_buf`. Its request side matches (the opcode at host byte 2 is `hid_rx_buf[1]`). Not a bug; the fixture records the offset (`tx_buf_to_host_offset`).
+
+To refresh it when a fork moves: fetch the fork, take the new SHA (`git rev-parse origin/master`), copy the changed `#define` and `hid_tx_buf` lines (`git show <sha>:firmware/evo/Inc/hid_task.h`, `firmware/dpp_fw/main/hid_task.h` and the `GET_INFO` handler in `hid_task.c`), update `commit` and the URLs, move a closed gap out of `known_gaps` and a landed addition into the defines and `host_bytes`, then rerun `uv run python -m pytest tests/device/test_hid_contract.py`. A failure is a protocol change: fix the app or the fork, never only the fixture.
+
+The fork version scheme (patch from 101) against `fw_window.FW_WINDOWS` is pinned in `tests/services/test_fw_window_versions.py`: a fork build `3.<minor>.101` of minors 0 to 9 passes; 3.10.101 is `TOO_HIGH` (B187).
+
 ## 5. 2020 SD dump (`dp20_dumpsd.dump_sd`)
 
 1. `shutil.rmtree(hid_dump_path, ignore_errors=True)`.
