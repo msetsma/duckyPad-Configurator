@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { BACKUP_KEEP_MAX, parseBackupKeep, type BackupKeep } from './backupKeep';
 import { SHORTCUT_LIST } from './shortcuts';
 import { ZOOM_STEPS, type Zoom } from './zoom';
+import { Button } from './Button';
 
 /** macOS names the shortcut key Cmd. */
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -20,7 +21,7 @@ export function SettingsDialog({ zoom, backupKeep }: SettingsProps) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="btn" onClick={() => setOpen(true)}>Settings</button>
+      <Button onClick={() => setOpen(true)}>Settings</Button>
       {open && <SettingsContent zoom={zoom} backupKeep={backupKeep} onClose={() => setOpen(false)} />}
     </>
   );
@@ -44,12 +45,11 @@ function SettingsContent({ zoom, backupKeep, onClose }: SettingsProps & { onClos
         <section aria-labelledby="settings-zoom">
           <h3 id="settings-zoom">Zoom</h3>
           <div className="zoom-row">
-            <button type="button" className="btn" aria-label="Zoom out" disabled={zoom.factor <= ZOOM_STEPS[0]}
-              onClick={zoom.zoomOut}>−</button>
+            <Button icon="minus" aria-label="Zoom out" disabled={zoom.factor <= ZOOM_STEPS[0]} onClick={zoom.zoomOut} />
             <output aria-label="Zoom">{Math.round(zoom.factor * 100)} %</output>
-            <button type="button" className="btn" aria-label="Zoom in" disabled={zoom.factor >= ZOOM_STEPS[ZOOM_STEPS.length - 1]}
-              onClick={zoom.zoomIn}>+</button>
-            <button type="button" className="btn" disabled={!zoom.chosen} onClick={zoom.reset}>Default</button>
+            <Button icon="plus" aria-label="Zoom in" disabled={zoom.factor >= ZOOM_STEPS[ZOOM_STEPS.length - 1]}
+              onClick={zoom.zoomIn} />
+            <Button disabled={!zoom.chosen} onClick={zoom.reset}>Default</Button>
           </div>
           <p>The default is DUCKYPAD_UI_SCALE when it is set, else 100 %.</p>
         </section>
@@ -79,7 +79,7 @@ function SettingsContent({ zoom, backupKeep, onClose }: SettingsProps & { onClos
           </dl>
         </section>
         <div className="question-actions">
-          <DialogClose type="button" className="btn primary">Close</DialogClose>
+          <DialogClose render={<Button tier="primary" />}>Close</DialogClose>
         </div>
       </DialogContent>
     </Dialog>

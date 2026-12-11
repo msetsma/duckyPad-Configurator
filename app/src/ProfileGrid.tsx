@@ -1,5 +1,6 @@
-import { Button } from '@ui-sdk/react/button';
+import { Button as UiButton } from '@ui-sdk/react/button';
 import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { Button } from './Button';
 import type { KeyView, MoveKey, ProfileView, SelectKey, SetLandscape, State, TurnPage, UndoKeyEdit } from './generated/core-protocol';
 import {
   arrowTarget, channelCaption, encoderCaption, encoderName, isChannel, isEncoder, switchCaption, switchColumns, switchOrder,
@@ -175,10 +176,11 @@ ${profile.name}`;
         <div className="grid-heading">
           <h2>{profile.name}</h2>
           {/* Two states only: upright and a quarter turn left, the two config.txt can store (KY-16). */}
-          <Button className="btn rotate" focusableWhenDisabled disabled={!editable} aria-pressed={profile.landscape}
-            title="Turn the pad a quarter to the left" onClick={() => send({ name: 'set_landscape', value: !profile.landscape })}>
-            <span aria-hidden="true">⟲</span> Rotate
-          </Button>
+          <UiButton render={<Button icon="rotate" className="rotate" />} focusableWhenDisabled disabled={!editable}
+            aria-pressed={profile.landscape} title="Turn the pad a quarter to the left"
+            onClick={() => send({ name: 'set_landscape', value: !profile.landscape })}>
+            Rotate
+          </UiButton>
         </div>
         <p className="grid-hint" aria-live="polite">
           {carried ? `Moving ${carried}: pick a slot and press Enter to swap, Esc to cancel.`
@@ -186,8 +188,8 @@ ${profile.name}`;
             : state.selected_key === null ? 'Select a key. Click to edit, drag to rearrange (keyboard: arrows, Enter, M to move).'
             : 'Click to edit, drag to rearrange (keyboard: arrows, Enter, M to move).'}
           {undo && !carried && !drag && (
-            <button type="button" className="btn ghost undo" disabled={!editable}
-              onClick={() => send({ name: 'undo_key_edit' })}>{undoLabel(undo)}</button>
+            <Button tier="quiet" className="undo" disabled={!editable}
+              onClick={() => send({ name: 'undo_key_edit' })}>{undoLabel(undo)}</Button>
           )}
         </p>
         {list(blocks[0])}
@@ -204,12 +206,12 @@ ${profile.name}`;
             <section>
               <div className="module-heading">
                 <h3>Expansion module {state.expansion_page + 1}</h3>
-                <Button className="btn" focusableWhenDisabled disabled={!editable} aria-label="Previous module"
+                <UiButton render={<Button icon="left" />} focusableWhenDisabled disabled={!editable} aria-label="Previous module"
                   aria-keyshortcuts="[" title="Previous module ([)"
-                  onClick={() => send({ name: 'turn_page', direction: 'previous' })}>‹</Button>
-                <Button className="btn" focusableWhenDisabled disabled={!editable} aria-label="Next module"
+                  onClick={() => send({ name: 'turn_page', direction: 'previous' })} />
+                <UiButton render={<Button icon="right" />} focusableWhenDisabled disabled={!editable} aria-label="Next module"
                   aria-keyshortcuts="]" title="Next module (])"
-                  onClick={() => send({ name: 'turn_page', direction: 'next' })}>›</Button>
+                  onClick={() => send({ name: 'turn_page', direction: 'next' })} />
               </div>
               {list(blocks[blocks.length - 1])}
             </section>

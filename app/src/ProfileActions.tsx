@@ -1,8 +1,9 @@
-import { Button } from '@ui-sdk/react/button';
+import { Button as UiButton } from '@ui-sdk/react/button';
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from '@ui-sdk/react/dialog';
 import { Input } from '@ui-sdk/react/input';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu';
 import { useState } from 'react';
+import { Button } from './Button';
 import type { Command, State } from './generated/core-protocol';
 import { ProfileMoveDialog } from './ProfileMoveDialog';
 import { profileNamePreview } from './profileName';
@@ -28,9 +29,10 @@ export function ProfileActions({ state, disabled, send }: { state: State; disabl
   const valid = !!name && clash < 0;
   return (
     <>
-      <Button className="btn ghost" focusableWhenDisabled={disabled} disabled={disabled || full} onClick={() => begin('new_profile')}>New profile</Button>
+      <UiButton render={<Button tier="quiet" icon="plus" />} focusableWhenDisabled={disabled} disabled={disabled || full}
+        onClick={() => begin('new_profile')}>New profile</UiButton>
       <Menu>
-        <MenuTrigger className="btn" focusableWhenDisabled={disabled} disabled={disabled || selected === null}>Profile actions</MenuTrigger>
+        <MenuTrigger render={<Button />} focusableWhenDisabled={disabled} disabled={disabled || selected === null}>Profile actions</MenuTrigger>
         <MenuContent className="profile-menu">
           <MenuItem disabled={full} onSelect={() => begin('duplicate_profile')}>Duplicate</MenuItem>
           <MenuItem onSelect={() => begin('rename_profile')}>Rename</MenuItem>
@@ -66,8 +68,8 @@ export function ProfileActions({ state, disabled, send }: { state: State; disabl
                 {name && clash >= 0 && <> This name is taken by profile {clash + 1} ({state.profile_names[clash]}).</>}
               </p>
               <div className="question-actions">
-                <DialogClose type="button" className="btn">Cancel</DialogClose>
-                <button type="submit" className="btn primary" disabled={!valid}>{nameActions[naming]}</button>
+                <DialogClose render={<Button />}>Cancel</DialogClose>
+                <Button type="submit" tier="primary" disabled={!valid}>{nameActions[naming]}</Button>
               </div>
             </form>
           </DialogContent>
