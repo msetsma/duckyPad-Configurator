@@ -2,6 +2,7 @@
 // nothing leaves the core's hint (`State.connect_hint`) in view after its question is gone.
 import { Button as UiButton } from '@ui-sdk/react/button';
 import { Button } from './Button';
+import { CONNECT_KEYS } from './shortcuts';
 import type { Command, ConnectHint, Reply, State } from './generated/core-protocol';
 
 interface EmptyStateProps {
@@ -27,7 +28,7 @@ export function EmptyState({ state, locked, send, chooseFolder }: EmptyStateProp
       <p>Connect a duckyPad, or open a backup or profile folder, to view its keys.</p>
       <div className="empty-actions">
         <UiButton render={<Button tier="primary" icon="plug" />} focusableWhenDisabled={locked} disabled={off}
-          aria-keyshortcuts="Control+K Meta+K" onClick={() => void send({ name: 'connect' })}>
+          aria-keyshortcuts={CONNECT_KEYS} onClick={() => void send({ name: 'connect' })}>
           Connect a duckyPad
         </UiButton>
         <UiButton render={<Button icon="folder" />} focusableWhenDisabled={locked} disabled={off}

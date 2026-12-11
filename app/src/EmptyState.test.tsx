@@ -24,6 +24,13 @@ async function answer(user: ReturnType<typeof userEvent.setup>, button: string) 
 }
 
 describe('EmptyState', () => {
+  it('names the shortcut Connect really has on both Connect buttons, not the palette key', async () => {
+    await start();
+    const connects = screen.getAllByRole('button', { name: /^Connect( a duckyPad)?$/ });
+    expect(connects).toHaveLength(2);
+    for (const button of connects) expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+Shift+K Meta+Shift+K');
+  });
+
   it('offers the three ways in, and no hint before a Connect', async () => {
     await start();
     expect(within(stage()).getAllByRole('button').map((b) => b.textContent)).toEqual(

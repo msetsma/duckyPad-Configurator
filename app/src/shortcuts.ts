@@ -16,6 +16,9 @@ export type ShortcutCommand = Connect | OpenFolder | SelectProfile | TurnPage;
 export type ShortcutKey = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey' | 'target'>;
 
 /** The list the shortcut sheet shows (`ShortcutSheet.tsx`); Ctrl is Cmd on macOS. */
+/** Connect's shortcut as `aria-keyshortcuts` names it, for every Connect button (R10 moved it off Ctrl+K). */
+export const CONNECT_KEYS = 'Control+Shift+K Meta+Shift+K';
+
 export const SHORTCUT_LIST: readonly (readonly [string, string])[] = [
   ['Ctrl+K', 'Find a command, profile or key'],
   ['Ctrl+S', 'Save'],
