@@ -10,13 +10,14 @@ name too long to load (B105) or with a dot or space at its end (B120), ask befor
 a duckyPad 2020 has no slot for (B69; No cancels), write the new backup, show the
 once-per-load notice, remount a gone Pro drive and use its path (B18 fixed;
 a gone target cancels Save; B175: a Pro's drive is found again by its label), release the skipped files that a stopped Save wrote over (B148), plan the sync, ask before it deletes profiles,
-ask before it keeps old key files of a reassigned key (re-plan on Yes), copy
+ask before it keeps old key files of a reassigned key (re-plan on Yes), look a Pro's drive up by its label
+again and stop when it is no longer at the planned path (B189), copy
 the device's tree to app data, apply the sync, release the skipped files it
 wrote over, eject and reboot (MSC) or reboot and refresh the HID mirror
 (2020), switch the rebooted duckyPad to the profile the caller names (F13; a failure is only logged),
 show "Done!", then delete old backups (F10, a failure is only logged).
 F16: each step logs its duration (``step_timer.timed`` by ``SaveDeps.clock``): compile, write_tree, find_target, plan,
-device_backup, sync, eject, reboot, mirror, show_profile, prune, and the whole Save as ``save``.
+check_target, device_backup, sync, eject, reboot, mirror, show_profile, prune, and the whole Save as ``save``.
 B9: a ``DeviceError`` stops Save with no reboot; B56: so does
 a ``SyncDeleteError``. Step 8.4: an ``EjectTimeoutError`` ends it with a warning, no reboot and no "Done!"
 (B76: after an ``EjectUnconfirmedError`` the edits also count as unsaved).
@@ -74,6 +75,7 @@ __all__ = [
     'BACKUP_STATUS',
     'COMPILE_STATUS',
     'DEFAULT_STEPS',
+    'DRIVE_CHANGED_TEXT',
     'DRIVE_TIMEOUT_TEXT',
     'EJECT_TIMEOUT_STATUS',
     'EJECT_TIMEOUT_TITLE',
@@ -116,6 +118,13 @@ SHOW_PROFILE_STATUS = 'Opening {name} on the duckyPad...'
 EJECT_TIMEOUT_TITLE = 'Do not unplug yet'
 DRIVE_TIMEOUT_TEXT = (
     "duckyPad didn't show up in time!\n\nNothing was written to it. Your edits are kept: press Save to try again."
+)
+DRIVE_CHANGED_TEXT = (
+    "The duckyPad's drive is no longer at:\n{path}\n\n"
+    'It was unplugged, or another drive took its place, during this Save. '
+    'Nothing was written to the duckyPad or to that drive. Your edits are still in this window, '
+    'and the new backup holds what Save would write.\n\n'
+    'Plug in the duckyPad, then press Save again. Do not press Connect: it replaces your edits.'
 )
 TARGET_GONE_TEXT = (
     "Can't find the save target:\n{path}\n\nNothing was written to it. Your edits are still in this window, "
@@ -437,6 +446,26 @@ def _ready_target(state: Session, ports: SavePorts) -> bool:
     return False
 
 
+def _same_target(state: Session, ports: SavePorts) -> bool:
+    """B189: a Pro's drive is still at the path Save planned for; False (after a dialog) when it is not.
+
+    Runs after the last question and before the device copy and the sync: the questions wait for the user with no
+    time limit, and the plan holds absolute paths. The drive is looked up by its label again (``msc_drive``, as
+    in ``_ready_target``); another path, or no drive, stops Save before anything reaches either drive. A local
+    folder and the 2020 HID mirror have no drive label and are not looked up.
+    """
+    if state.device.connection_type != state.device.usbmsc:
+        return True
+    with timed(ports.deps.clock, 'check_target'):
+        drive_path = ports.deps.msc_drive(connected_info(state.device))
+    if drive_path == state.root_path:
+        return True
+    console.warning('duckyPad drive moved from %s to %s during Save', state.root_path, drive_path)
+    ports.dialogs.showerror('Error', DRIVE_CHANGED_TEXT.format(path=state.root_path))
+    ports.status.set('Save cancelled')
+    return False
+
+
 def show_profile(state: Session, ports: SavePorts, name: str | None) -> None:
     """F13: switch the duckyPad Save just rebooted to profile ``name``; a failure is only logged.
 
@@ -469,7 +498,7 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
         protected = deps.file_job(partial(stale_key_files.release, protected, deleting, plan.device_root))
         with timed(deps.clock, 'plan'):
             plan = deps.plan_sync(state.root_path, this_backup_path, protected)
-    if not back_up_device(state, ports, plan):
+    if not _same_target(state, ports) or not back_up_device(state, ports, plan):
         return
     state.mark_sync_started()
     state.skipped_on_load.sync_started(plan, written, deps.file_job)

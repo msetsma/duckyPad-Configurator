@@ -65,6 +65,7 @@ def test_a_pro_push_logs_each_step_with_its_duration(tmp_path: Path, configured_
         'write_tree',
         'find_target',
         'plan',
+        'check_target',
         'device_backup',
         'sync',
         'eject',

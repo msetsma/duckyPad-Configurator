@@ -247,13 +247,16 @@ def _planned_run(glue: SaveRun, msc_drive: Callable[[object], str | None]) -> tu
 
 
 def test_b175_pro_drive_with_its_label_at_the_same_path_is_used(tmp_path: Path) -> None:
-    """B175 (fixed): the drive lookup by label finds the Pro where it was; Save syncs there."""
+    """B175 (fixed): the drive lookup by label finds the Pro where it was; Save syncs there.
+
+    B189 (fixed): the lookup runs again before the device copy and finds the Pro at the same path.
+    """
     gui = ConfirmGui(answer=True)
     glue = _prepare(tmp_path, gui, 'usbmsc', {'profile_A/key1.txt': b'STRING new\n', 'profile_B/key1.txt': KEY})
     device_root = str(tmp_path / 'device')
     glue, lookups, planned = _planned_run(glue, lambda info: device_root)
     glue.save_click()
-    assert lookups == [{'hid_path': b'x'}]
+    assert lookups == [{'hid_path': b'x'}] * 2
     assert planned == [device_root]
     assert glue.state.root_path == device_root
     assert gui.calls == [BACKING_UP, 'sync', 'status:Ejecting...', 'eject', 'reset', 'status:Done!']
@@ -271,7 +274,7 @@ def test_b175_another_drive_at_the_old_path_is_not_the_target(tmp_path: Path) ->
     ejected: list[object] = []
     glue, lookups, planned = _planned_run(glue.with_deps(eject=ejected.append), lambda info: str(new_root))
     glue.save_click()
-    assert lookups == [{'hid_path': b'x'}]
+    assert lookups == [{'hid_path': b'x'}] * 2
     assert planned == [str(new_root)]
     assert glue.state.root_path == str(new_root)
     assert ejected == [str(new_root)]
@@ -294,7 +297,10 @@ def test_b175_old_path_without_the_pro_drive_cancels_before_the_plan(tmp_path: P
 
 
 def test_missing_target_is_rebooted_into_msc_first(tmp_path: Path) -> None:
-    """A Pro whose drive is gone is put back in MSC mode (with its ``info_dict``) before the plan."""
+    """A Pro whose drive is gone is put back in MSC mode (with its ``info_dict``) before the plan.
+
+    The second lookup is B189's check before the device copy; it finds the drive at the same path.
+    """
     gui = ConfirmGui(answer=True)
     glue = _prepare(tmp_path, gui, 'usbmsc', {'profile_A/key1.txt': b'STRING new\n', 'profile_B/key1.txt': KEY})
     device_root = tmp_path / 'device'
@@ -308,7 +314,7 @@ def test_missing_target_is_rebooted_into_msc_first(tmp_path: Path) -> None:
 
     glue = glue.with_deps(msc_drive=remount)
     glue.save_click()
-    assert reboots == [{'hid_path': b'x'}]
+    assert reboots == [{'hid_path': b'x'}] * 2
     assert gui.calls[:2] == [BACKING_UP, 'sync']
 
 
@@ -455,4 +461,5 @@ def test_b189_drive_swapped_during_a_question_stops_before_any_write(tmp_path: P
     assert _snapshot(drive) == STICK_TREE
     assert _snapshot(pro) == DEVICE_TREE
     assert not (tmp_path / 'backups' / 'b1_device_before_save').exists()
-    assert gui.calls[-1] == 'status:Save cancelled'
+    text = save_flow.DRIVE_CHANGED_TEXT.format(path=drive)
+    assert gui.calls == ['ask', f'error:{text}', 'status:Save cancelled']
