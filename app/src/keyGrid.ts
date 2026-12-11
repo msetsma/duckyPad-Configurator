@@ -70,6 +70,18 @@ export function channelCaption(slot: number): string {
   return `CH${(slot - EXPANSION_FIRST) % 8 + 1}`;
 }
 
+/** The module page that shows a channel slot (`State.expansion_page`), 0 for module 1. */
+export function channelPage(slot: number): number {
+  return Math.floor((slot - EXPANSION_FIRST) / 8);
+}
+
+/** A slot's spoken name on any module page: a key by its number, a knob action, a channel with its module. */
+export function slotName(slot: number, model: DeviceModel, key: KeyView | undefined): string {
+  if (isEncoder(slot)) return encoderName(slot);
+  if (isChannel(slot)) return `Module ${channelPage(slot) + 1} ${channelCaption(slot)}`;
+  return switchCaption(slot, model, key);
+}
+
 const STEPS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0],
 };

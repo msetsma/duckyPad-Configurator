@@ -43,7 +43,7 @@ describe('shortcutCommand', () => {
     expect(shortcutCommand(key({ key: 'o', ctrlKey: true }), LOADED)).toEqual({ name: 'open_folder' });
     expect(shortcutCommand(key({ key: 'O', metaKey: true }), LOADED)).toEqual({ name: 'open_folder' });
     expect(shortcutCommand(key({ key: 'K', ctrlKey: true, shiftKey: true }), LOADED)).toEqual({ name: 'connect' });
-    expect(shortcutCommand(key({ key: 'k', ctrlKey: true }), LOADED)).toBeNull(); // free for the command palette (F20)
+    expect(shortcutCommand(key({ key: 'k', ctrlKey: true }), LOADED)).toBeNull(); // the command palette's (F20)
     expect(shortcutCommand(key({ key: 'k' }), LOADED)).toBeNull();
     // AZERTY: `-` is the Digit6 key, and Ctrl+- is the zoom's.
     expect(shortcutCommand(key({ key: '-', code: 'Digit6', ctrlKey: true }), LOADED)).toBeNull();
@@ -92,9 +92,12 @@ describe('shortcuts in the page', () => {
     expect(commands(core)).toHaveLength(before);
   });
 
-  it('starts Connect with Ctrl+Shift+K and leaves Ctrl+K alone', async () => {
+  it('starts Connect with Ctrl+Shift+K, and Ctrl+K opens the command palette instead', async () => {
     const { core, user } = await start();
-    expect(fireEvent.keyDown(window, { key: 'k', ctrlKey: true })).toBe(true); // not prevented
+    expect(fireEvent.keyDown(window, { key: 'k', ctrlKey: true })).toBe(false); // the palette's, never the webview's
+    await screen.findByRole('dialog', { name: 'Command palette' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await user.keyboard('{Control>}{Shift>}K{/Shift}{/Control}');
     await waitFor(() => expect(commands(core)).toContainEqual({ name: 'connect' }));
     expect(commands(core).filter((c) => c.name === 'connect')).toHaveLength(1);
@@ -107,7 +110,7 @@ describe('shortcuts in the page', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
     expect(within(sheet).getByText('Ctrl+Shift+K')).toBeInTheDocument();
     expect(within(sheet).getByText('Connect to a duckyPad')).toBeInTheDocument();
-    expect(within(sheet).queryByText('Ctrl+K')).toBeNull();
+    expect(within(sheet).getByText('Find a command, profile or key')).toBeInTheDocument();
     await user.click(within(sheet).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await user.keyboard('?');

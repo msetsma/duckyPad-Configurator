@@ -1,9 +1,11 @@
 // Keyboard shortcuts for the main actions (checklist A18, decision D10), from mockup B's key list.
 // Others live with their control: Ctrl+S with Save (`SaveButton.tsx`), Ctrl+Z in the profile panel
 // (`keyUndo.ts`), the zoom keys with the zoom (`zoom.ts`), the grid's arrows, M, Enter and Esc in
-// `ProfileGrid.tsx`, Alt+arrows on the profile tabs (`profileReorder.ts`), ? with its sheet (`ShortcutSheet.tsx`).
+// `ProfileGrid.tsx`, Alt+arrows on the profile tabs (`profileReorder.ts`), ? with its sheet (`ShortcutSheet.tsx`),
+// Ctrl+K with the command palette (`CommandPalette.tsx`).
 import { useEffect, useRef } from 'react';
 import type { Connect, OpenFolder, Reply, SelectProfile, State, TurnPage } from './generated/core-protocol';
+import { isChannel } from './keyGrid';
 import { inTextBox } from './keyUndo';
 import { dialogOpen } from './pageDialog';
 import { zoomKey } from './zoom';
@@ -13,11 +15,9 @@ export type ShortcutCommand = Connect | OpenFolder | SelectProfile | TurnPage;
 /** The keys a shortcut reads from a key event. */
 export type ShortcutKey = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey' | 'target'>;
 
-/** The first expansion channel slot: the grid shows module channels only on a Pro (`State.visible_slots`). */
-const FIRST_CHANNEL = 36;
-
 /** The list the shortcut sheet shows (`ShortcutSheet.tsx`); Ctrl is Cmd on macOS. */
 export const SHORTCUT_LIST: readonly (readonly [string, string])[] = [
+  ['Ctrl+K', 'Find a command, profile or key'],
   ['Ctrl+S', 'Save'],
   ['Ctrl+O', 'Open folder'],
   ['Ctrl+Shift+K', 'Connect to a duckyPad'],
@@ -31,6 +31,14 @@ export const SHORTCUT_LIST: readonly (readonly [string, string])[] = [
   ['?', 'Show this list'],
 ];
 
+/** macOS names the shortcut key Cmd. */
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
+/** `keys` as `SHORTCUT_LIST` writes them, in the platform's names. */
+export function platformKeys(keys: string): string {
+  return MAC ? keys.replaceAll('Ctrl', 'Cmd') : keys;
+}
+
 /** The digit 1 to 9 of Ctrl+digit: by key, or by key position for layouts that need Shift for digits (AZERTY). */
 function profileDigit(key: ShortcutKey): number | null {
   const digit = /^[1-9]$/.test(key.key) ? key.key : /^Digit([1-9])$/.exec(key.code)?.[1];
@@ -40,6 +48,16 @@ function profileDigit(key: ShortcutKey): number | null {
 /** A menu holds the focus: its own keys come first. */
 function inMenu(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('[role="menu"], [role="listbox"]') !== null;
+}
+
+/** The shown profile's pad has expansion module channels: the grid shows them only on a Pro (`State.visible_slots`). */
+export function hasModules(state: State): boolean {
+  return state.visible_slots.some(isChannel);
+}
+
+/** Ctrl+K opens the command palette, also from a text box. */
+export function isPaletteKey(key: ShortcutKey): boolean {
+  return (key.ctrlKey || key.metaKey) && !key.altKey && !key.shiftKey && key.key.toLowerCase() === 'k';
 }
 
 /** `?` outside a text box and a menu opens the shortcut sheet. */
@@ -54,7 +72,7 @@ export function shortcutCommand(key: ShortcutKey, state: State): ShortcutCommand
   if (zoomKey(key) !== null) return null;
   const mod = (key.ctrlKey || key.metaKey) && !key.altKey;
   if (mod && !key.shiftKey && key.key.toLowerCase() === 'o') return { name: 'open_folder' };
-  // Plain Ctrl+K stays free for the command palette (F20).
+  // Plain Ctrl+K is the command palette's (F20).
   if (mod && key.shiftKey && key.key.toLowerCase() === 'k') return { name: 'connect' };
   const digit = mod ? profileDigit(key) : null;
   if (digit !== null)
@@ -66,7 +84,7 @@ export function shortcutCommand(key: ShortcutKey, state: State): ShortcutCommand
     const index = selected + (key.key === 'PageDown' ? 1 : -1);
     return index >= 0 && index < state.profile_names.length ? { name: 'select_profile', index } : null;
   }
-  if ((key.key === '[' || key.key === ']') && state.editable && state.profile && state.visible_slots.some((slot) => slot >= FIRST_CHANNEL))
+  if ((key.key === '[' || key.key === ']') && state.editable && state.profile && hasModules(state))
     return { name: 'turn_page', direction: key.key === ']' ? 'next' : 'previous' };
   return null;
 }

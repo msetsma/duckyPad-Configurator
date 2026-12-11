@@ -154,6 +154,17 @@ const SCENES: Record<string, (page: Page, info: TestInfo) => Promise<void>> = {
     await page.waitForTimeout(400);
     await snap(page, info, '16-2020-landscape');
   },
+  // F20: Ctrl+K over a loaded Pro, after Media was shown, so its keys are found too.
+  async '50-command-palette'(page, info) {
+    await openFolder(page);
+    await page.getByRole('tab', { name: 'Media' }).click();
+    await page.getByRole('tab', { name: 'Shortcuts' }).click();
+    await expect(page.getByRole('button', { name: 'Key 1, Copy' })).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.keyboard.type('p');
+    await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
+    await snap(page, info, '50-command-palette');
+  },
   // The main flow at a human pace, for video review (`pnpm shots --video --only=tour`).
   // Each beat also saves a frame; the frames end up in one contact sheet, 99-tour-sheet.png.
   async '99-tour'(page, info) {

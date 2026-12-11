@@ -36,7 +36,7 @@ test('import, export, backups, the stdlib fetch and a link from the More menu', 
     .toEqual(['/example/profiles/duckyPad_Profile_Imported.zip']);
 });
 
-test('Settings and the shortcut sheet from the app menu; Ctrl+K stays free (F18 R10)', async ({ page }) => {
+test('Settings and the shortcut sheet from the app menu; Ctrl+K opens the palette, not Connect (F18 R10, F20)', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('status')).toContainText('Not connected');
   await page.getByRole('button', { name: 'More', exact: true }).click();
@@ -54,6 +54,8 @@ test('Settings and the shortcut sheet from the app menu; Ctrl+K stays free (F18 
   await expect(sheet).toHaveCount(0);
 
   await page.keyboard.press('Control+k');
+  await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Control+Shift+K');
   await expect.poll(() => page.evaluate(() => (window.__fakeCore?.sent ?? [])
     .filter((m) => m.type === 'cmd' && m.command.name === 'connect').length)).toBe(1);

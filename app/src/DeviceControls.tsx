@@ -17,7 +17,7 @@ interface DeviceControlsProps {
 export function ConnectButton({ state, busy, pending, send }: DeviceControlsProps) {
   return (
     <UiButton render={<Button icon="plug" />} focusableWhenDisabled={pending} disabled={!state || busy || pending}
-      aria-keyshortcuts="Control+K Meta+K" onClick={() => void send({ name: 'connect' })}>
+      aria-keyshortcuts="Control+Shift+K Meta+Shift+K" onClick={() => void send({ name: 'connect' })}>
       {busy && state?.operation === 'connect' ? 'Connecting...' : 'Connect'}
     </UiButton>
   );

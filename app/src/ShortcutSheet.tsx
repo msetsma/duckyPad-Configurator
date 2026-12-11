@@ -2,11 +2,8 @@
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from '@ui-sdk/react/dialog';
 import { useEffect, useRef } from 'react';
 import { dialogOpen } from './pageDialog';
-import { isSheetKey, SHORTCUT_LIST } from './shortcuts';
+import { isSheetKey, platformKeys, SHORTCUT_LIST } from './shortcuts';
 import { Button } from './Button';
-
-/** macOS names the shortcut key Cmd. */
-const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 export function ShortcutSheet({ onClose }: { onClose: () => void }) {
   return (
@@ -17,7 +14,7 @@ export function ShortcutSheet({ onClose }: { onClose: () => void }) {
         <dl className="shortcut-list">
           {SHORTCUT_LIST.map(([keys, action]) => (
             <div key={keys}>
-              <dt>{MAC ? keys.replaceAll('Ctrl', 'Cmd') : keys}</dt>
+              <dt>{platformKeys(keys)}</dt>
               <dd>{action}</dd>
             </div>
           ))}
