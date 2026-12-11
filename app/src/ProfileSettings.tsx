@@ -7,6 +7,7 @@ import { useState } from 'react';
 import type {
   DeviceModel, ProfileView, SetDimUnused, SetHalfstep, SetKeydownColor, SetKeydownColorEnabled, SetProfileColor,
 } from './generated/core-protocol';
+import { Button } from './Button';
 
 export type ProfileSettingCommand = SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep;
 
@@ -36,10 +37,10 @@ export function ColorSetting({ label, title, color, disabled, pending, onApply }
 }) {
   const [draft, setDraft] = useState(color);
   const swatch = <><span className="profile-color-swatch" style={{ backgroundColor: color }} />{label}</>;
-  if (disabled) return <button type="button" className="btn" disabled>{swatch}</button>;
+  if (disabled) return <Button disabled>{swatch}</Button>;
   return (
     <Dialog onOpenChange={(open) => { if (open) setDraft(color); }}>
-      <DialogTrigger className="btn" focusableWhenDisabled disabled={pending}>{swatch}</DialogTrigger>
+      <DialogTrigger render={<Button />} focusableWhenDisabled disabled={pending}>{swatch}</DialogTrigger>
       <DialogBackdrop className="question-backdrop" />
       <DialogContent className="question">
         <DialogTitle>{title}</DialogTitle>
@@ -50,8 +51,8 @@ export function ColorSetting({ label, title, color, disabled, pending, onApply }
           <ColorPickerInput aria-label="Hex color" />
         </ColorPicker>
         <div className="question-actions">
-          <DialogClose className="btn">Cancel</DialogClose>
-          <DialogClose className="btn primary" onClick={() => onApply(draft)}>Apply</DialogClose>
+          <DialogClose render={<Button />}>Cancel</DialogClose>
+          <DialogClose render={<Button tier="primary" />} onClick={() => onApply(draft)}>Apply</DialogClose>
         </div>
       </DialogContent>
     </Dialog>

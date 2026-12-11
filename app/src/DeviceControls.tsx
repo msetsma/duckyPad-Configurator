@@ -1,6 +1,7 @@
 // Slice 4.9: Connect (C1) and the firmware update label (D8). The core runs the scan, the picker, the firmware
 // gate and the load (`connect`), and asks every question; the page sends the command and shows the state.
-import { Button } from '@ui-sdk/react/button';
+import { Button as UiButton } from '@ui-sdk/react/button';
+import { Button } from './Button';
 import type { Command, Reply, State } from './generated/core-protocol';
 
 interface DeviceControlsProps {
@@ -15,10 +16,10 @@ interface DeviceControlsProps {
 /** Connect: on once the core is ready (A8), off while an operation runs or a reply is due. */
 export function ConnectButton({ state, busy, pending, send }: DeviceControlsProps) {
   return (
-    <Button className="btn" focusableWhenDisabled={pending} disabled={!state || busy || pending} aria-keyshortcuts="Control+K Meta+K"
-      onClick={() => void send({ name: 'connect' })}>
+    <UiButton render={<Button icon="plug" />} focusableWhenDisabled={pending} disabled={!state || busy || pending}
+      aria-keyshortcuts="Control+K Meta+K" onClick={() => void send({ name: 'connect' })}>
       {busy && state?.operation === 'connect' ? 'Connecting...' : 'Connect'}
-    </Button>
+    </UiButton>
   );
 }
 
@@ -49,13 +50,15 @@ export function FirmwareUpdateButtons({ state, busy, pending, send }: DeviceCont
   const running = busy && state?.operation === 'flash_firmware';
   return (
     <span className="fw-actions">
-      <Button className="btn link-btn" focusableWhenDisabled={pending} disabled={off}
+      <UiButton render={<Button tier="quiet" className="link-btn" />} focusableWhenDisabled={pending} disabled={off}
         title="Download the newest official firmware and put it on the duckyPad"
         onClick={() => void send({ name: 'flash_firmware', source: 'latest' })}>
         {running ? 'Updating firmware...' : 'Update firmware'}
-      </Button>
-      <Button className="btn link-btn" focusableWhenDisabled={pending} disabled={off} title="Put a firmware file on the duckyPad"
-        onClick={() => void send({ name: 'flash_firmware', source: 'file' })}>Flash a file...</Button>
+      </UiButton>
+      <UiButton render={<Button tier="quiet" className="link-btn" />} focusableWhenDisabled={pending} disabled={off}
+        title="Put a firmware file on the duckyPad" onClick={() => void send({ name: 'flash_firmware', source: 'file' })}>
+        Flash a file...
+      </UiButton>
     </span>
   );
 }

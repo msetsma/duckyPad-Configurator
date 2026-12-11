@@ -49,6 +49,8 @@ from dpconfig.domain.domain_errors import (
 from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT_DP20, MAX_PROFILE_NAME_LEN
 from dpconfig.domain.profile_limit import max_profile_count
 from dpconfig.domain.profile_names import (
+    INVALID_FILENAME_CHARACTERS,
+    drop_invalid_characters,
     find_long_names,
     find_non_ascii_names,
     find_untrimmed_names,
@@ -148,6 +150,11 @@ IMPORT_CLASH_TEXT = (
     '\n\nRename or remove it, then import again.'
 )
 IMPORT_NO_NAME_TEXT = 'The profile in this file has no name. Rename its folder inside the zip, then import again.'
+IMPORT_BAD_CHARACTER_TEXT = (
+    'The profile name "{name}" has a character that a profile name cannot have: '
+    f'{" ".join(sorted(INVALID_FILENAME_CHARACTERS))}'
+    '\n\nRename its folder inside the zip, then import again.'
+)
 
 
 def make_save_hooks(status: StatusLine) -> SaveHooks:
@@ -515,13 +522,17 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
 def prune_backups(state: Session, ports: SavePorts, this_backup_path: str) -> None:
     """F10: after a successful Save, delete the old backups past the kept count; a failure is only logged.
 
-    The new backup and the Save's target are in use: a backup opened as the local folder is kept.
+    The new backup and the Save's target are in use: a backup opened as the local folder is kept. A Pro's drive,
+    found by its label, is never a backup folder, and it is ejected by now: it is not passed (B186, fixed; Windows
+    may still list it and fail a stat on it, and then nothing would be pruned).
 
     The errors a prune can meet on real folders are ``OSError`` and ``DuckypadError``; any other is a bug and propagates.
     """
+    is_pro_drive = state.device.connection_type == state.device.usbmsc
+    in_use = (this_backup_path,) if is_pro_drive else (this_backup_path, state.root_path)
     try:
         with timed(ports.deps.clock, 'prune'):
-            ports.deps.prune_backups(ports.deps.backup_path, (this_backup_path, state.root_path))
+            ports.deps.prune_backups(ports.deps.backup_path, in_use)
     except (DuckypadError, OSError) as e:
         console.exception('prune_backups: %s', e)
 
@@ -575,6 +586,8 @@ def import_profile(state: Session, ports: SavePorts) -> None:
     before the file dialog, and a profile whose name clashes with one in the
     list (``profile_names.is_name_taken``) is not appended; each with a dialog.
     B120: dots and spaces at the end of its name are dropped; a name of nothing else is refused.
+    B191: a name with a character New and Rename drop is refused: on macOS and Linux the zip's folder
+    name reaches here as it is, and the card has no folder for it.
     """
     limit = max_profile_count(state.device.device_type)
     if len(state.profiles) >= limit:
@@ -592,6 +605,9 @@ def import_profile(state: Session, ports: SavePorts) -> None:
     name = trim_name(str(this_profile.name))
     if not name:
         ports.dialogs.showerror('Error', IMPORT_NO_NAME_TEXT)
+        return
+    if drop_invalid_characters(name) != name:
+        ports.dialogs.showerror('Error', IMPORT_BAD_CHARACTER_TEXT.format(name=name))
         return
     if is_name_taken(name, [str(profile.name) for profile in state.profiles]):
         ports.dialogs.showerror('Error', IMPORT_CLASH_TEXT.format(name=name))

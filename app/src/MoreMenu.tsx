@@ -1,4 +1,5 @@
-// Slice 4.7: Import, Export, the backups folder, the stdlib fetch, the app update notice and the links.
+// Slice 4.7 and F18 R10, the app menu: Import, Export, the backups and log folders, the stdlib fetch, the links,
+// the app update notice, the shortcut sheet and Settings. Each group is one block below; a new entry joins its group.
 // The core opens every page and folder (`open_link`, `open_app_folder`), so the shell needs no opener.
 import {
   AlertDialog,
@@ -13,6 +14,9 @@ import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from 
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/react/menu';
 import { useEffect, useRef, useState } from 'react';
 import type { Command, OpenLink, Reply, State } from './generated/core-protocol';
+import { Button } from './Button';
+import { SettingsDialog, type SettingsProps } from './SettingsDialog';
+import { ShortcutSheet, useSheetKey } from './ShortcutSheet';
 
 /** The resource links (A9 to A13) and the 2020's duckyPad Pro link (G13), in menu order. */
 export const RESOURCE_LINKS: readonly [OpenLink['link'], string][] = [
@@ -26,6 +30,9 @@ export const RESOURCE_LINKS: readonly [OpenLink['link'], string][] = [
 
 export const EXPORT_LOCATION = 'Export Location';
 
+/** The dialog the menu has open; one at a time. */
+type MenuDialog = 'export' | 'shortcuts' | 'settings' | null;
+
 interface MoreMenuProps {
   state: State;
   disabled: boolean;
@@ -35,10 +42,13 @@ interface MoreMenuProps {
   chooseFolder: (title: string) => Promise<string | null>;
   /** The core's newest state; after a reply it holds the state that reply caused (client rule 4). */
   latest: () => State | null;
+  settings: SettingsProps;
 }
 
-export function MoreMenu({ state, disabled, blocked, send, chooseFolder, latest }: MoreMenuProps) {
-  const [exporting, setExporting] = useState(false);
+export function MoreMenu({ state, disabled, blocked, send, chooseFolder, latest, settings }: MoreMenuProps) {
+  const [dialog, setDialog] = useState<MenuDialog>(null);
+  const close = () => setDialog(null);
+  useSheetKey(!disabled, () => setDialog('shortcuts'));
   const fetchResult = useFetchResult(state);
   const update = state.app_update;
   const fetching = !!state.stdlib_fetch?.running;
@@ -55,13 +65,13 @@ export function MoreMenu({ state, disabled, blocked, send, chooseFolder, latest 
   return (
     <>
       <Menu>
-        <MenuTrigger className="btn more-trigger" focusableWhenDisabled={disabled} disabled={disabled}
+        <MenuTrigger render={<Button />} className="more-trigger" focusableWhenDisabled={disabled} disabled={disabled}
           aria-label={update?.update_available ? 'More (app update available)' : 'More'}>
           More{update?.update_available && <span className="update-dot" aria-hidden="true" />}
         </MenuTrigger>
         <MenuContent className="profile-menu more-menu">
           <MenuItem disabled={!canTransfer} onSelect={() => void importProfile()}>Import profile...</MenuItem>
-          <MenuItem disabled={!canTransfer || state.profile_names.length === 0} onSelect={() => setExporting(true)}>Export profiles...</MenuItem>
+          <MenuItem disabled={!canTransfer || state.profile_names.length === 0} onSelect={() => setDialog('export')}>Export profiles...</MenuItem>
           <MenuItem onSelect={() => void send({ name: 'open_app_folder', folder: 'backups' })}>Backups</MenuItem>
           <MenuItem onSelect={() => void send({ name: 'open_app_folder', folder: 'logs' })}>Logs</MenuItem>
           <MenuSeparator className="menu-separator" />
@@ -80,12 +90,17 @@ export function MoreMenu({ state, disabled, blocked, send, chooseFolder, latest 
                 onSelect={() => void send({ name: 'open_link', link: 'releases' })}>{update.text}</MenuItem>
             </>
           )}
+          <MenuSeparator className="menu-separator" />
+          <MenuItem onSelect={() => setDialog('shortcuts')}>Keyboard shortcuts</MenuItem>
+          <MenuItem onSelect={() => setDialog('settings')}>Settings...</MenuItem>
         </MenuContent>
       </Menu>
-      {exporting && (
-        <ExportDialog names={state.profile_names} chooseFolder={chooseFolder} onClose={() => setExporting(false)}
+      {dialog === 'export' && (
+        <ExportDialog names={state.profile_names} chooseFolder={chooseFolder} onClose={close}
           onExport={(profiles, folder) => void send({ name: 'export_profiles', profiles, folder })} />
       )}
+      {dialog === 'shortcuts' && <ShortcutSheet onClose={close} />}
+      {dialog === 'settings' && <SettingsDialog {...settings} onClose={close} />}
       {fetchResult.result && !blocked && (
         <FetchResultDialog result={fetchResult.result} onAnswer={(see) => {
           fetchResult.clear();
@@ -138,12 +153,12 @@ function ExportDialog({ names, chooseFolder, onClose, onExport }: {
           ))}
         </div>
         <div className="question-actions">
-          <button type="button" className="btn" disabled={choosing}
+          <Button disabled={choosing}
             onClick={() => setPicked(picked.size === names.length ? new Set() : new Set(names.keys()))}>
             {picked.size === names.length ? 'Select none' : 'Select all'}
-          </button>
-          <DialogClose type="button" className="btn" disabled={choosing}>Cancel</DialogClose>
-          <button type="button" className="btn primary" disabled={choosing} onClick={() => void select()}>Select</button>
+          </Button>
+          <DialogClose render={<Button />} disabled={choosing}>Cancel</DialogClose>
+          <Button tier="primary" disabled={choosing} onClick={() => void select()}>Select</Button>
         </div>
       </DialogContent>
     </Dialog>
@@ -159,8 +174,8 @@ function FetchResultDialog({ result, onAnswer }: { result: string; onAnswer: (se
         <AlertDialogTitle>Info</AlertDialogTitle>
         <AlertDialogDescription>{`Fetch result: ${result}\n\nSee fetched file?`}</AlertDialogDescription>
         <div className="question-actions">
-          <AlertDialogClose className="btn" onClick={() => onAnswer(true)}>Yes</AlertDialogClose>
-          <AlertDialogClose className="btn" onClick={() => onAnswer(false)}>No</AlertDialogClose>
+          <AlertDialogClose render={<Button />} onClick={() => onAnswer(true)}>Yes</AlertDialogClose>
+          <AlertDialogClose render={<Button />} onClick={() => onAnswer(false)}>No</AlertDialogClose>
         </div>
       </AlertDialogContent>
     </AlertDialog>

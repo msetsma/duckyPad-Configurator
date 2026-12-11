@@ -27,12 +27,11 @@ from dpconfig.domain.dp_constants import profile_info_dot_txt, user_header_dot_t
 from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
 from dpconfig.domain.key_layout import dp20_keylist_to_dp24, get_appropriate_key_index
 from dpconfig.domain.profile_codec import KeyConfig, ProfileSettings, format_config, format_profile_info
-from dpconfig.domain.profile_names import clash_text, find_name_clashes, trim_name
+from dpconfig.domain.profile_names import clash_text, drop_invalid_characters, find_name_clashes, trim_name
 from dpconfig.domain.script_text import is_blank_script
 
 
 __all__ = [
-    'INVALID_FILENAME_CHARACTERS',
     'LoadedTree',
     'SaveHooks',
     'SaveTarget',
@@ -47,7 +46,6 @@ __all__ = [
 
 logger = logging.getLogger(__name__)
 
-INVALID_FILENAME_CHARACTERS = frozenset({'<', '>', ':', '"', '/', '\\', '|', '?', '*'})
 BACKUP_TIME_FORMAT = '%Y-%m-%dT%H-%M-%S'
 
 # What a tree write can raise on real input (B78). OSError: the folder exists or cannot be made, the disk is full or
@@ -95,9 +93,9 @@ def clean_input(str_input: str, len_limit: int | None = None, *, is_filename: bo
 
     A filename also loses the dots at its end (B120).
     """
-    result = ''.join([x for x in str_input if 32 <= ord(x) <= 126 and x not in INVALID_FILENAME_CHARACTERS])
-    if is_filename is False:
-        result = ''.join([x for x in str_input if 32 <= ord(x) <= 126])
+    result = ''.join([x for x in str_input if 32 <= ord(x) <= 126])
+    if is_filename:
+        result = drop_invalid_characters(result)
     while '  ' in result:
         result = result.replace('  ', ' ')
     if len_limit is not None:

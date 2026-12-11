@@ -94,12 +94,12 @@ describe('profile reorder', () => {
     await vi.waitFor(() => expect(screen.getByRole('tab', { name: 'Shortcuts' })).toHaveFocus());
     expect(moves(core)).toEqual([{ name: 'move_profile_to', source: 0, target: 2 }]);
     // A later selection change from elsewhere leaves the focus alone: nothing is held back from the move.
-    const theme = screen.getByRole('combobox', { name: 'Theme' });
-    theme.focus();
+    const other = screen.getByRole('button', { name: /^More/ });
+    other.focus();
     await act(() => core.send({ type: 'cmd', id: 50, command: { name: 'select_profile', index: 0 } }));
     await screen.findByRole('heading', { name: 'Media' });
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(theme).toHaveFocus();
+    expect(other).toHaveFocus();
   });
 
   it('moves the selected profile to a typed position', async () => {

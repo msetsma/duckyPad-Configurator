@@ -1,7 +1,7 @@
 // Keyboard shortcuts for the main actions (checklist A18, decision D10), from mockup B's key list.
 // Others live with their control: Ctrl+S with Save (`SaveButton.tsx`), Ctrl+Z in the profile panel
 // (`keyUndo.ts`), the zoom keys with the zoom (`zoom.ts`), the grid's arrows, M, Enter and Esc in
-// `ProfileGrid.tsx`, Alt+arrows on the profile tabs (`profileReorder.ts`).
+// `ProfileGrid.tsx`, Alt+arrows on the profile tabs (`profileReorder.ts`), ? with its sheet (`ShortcutSheet.tsx`).
 import { useEffect, useRef } from 'react';
 import type { Connect, OpenFolder, Reply, SelectProfile, State, TurnPage } from './generated/core-protocol';
 import { inTextBox } from './keyUndo';
@@ -16,11 +16,11 @@ export type ShortcutKey = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'meta
 /** The first expansion channel slot: the grid shows module channels only on a Pro (`State.visible_slots`). */
 const FIRST_CHANNEL = 36;
 
-/** The shortcut list the Settings dialog shows; Ctrl is Cmd on macOS. */
+/** The list the shortcut sheet shows (`ShortcutSheet.tsx`); Ctrl is Cmd on macOS. */
 export const SHORTCUT_LIST: readonly (readonly [string, string])[] = [
   ['Ctrl+S', 'Save'],
   ['Ctrl+O', 'Open folder'],
-  ['Ctrl+K', 'Connect to a duckyPad'],
+  ['Ctrl+Shift+K', 'Connect to a duckyPad'],
   ['Ctrl+1 to Ctrl+9', 'Show profile 1 to 9'],
   ['Page Up, Page Down', 'Show the previous or next profile'],
   ['[ and ]', 'Previous or next expansion module'],
@@ -28,6 +28,7 @@ export const SHORTCUT_LIST: readonly (readonly [string, string])[] = [
   ['Ctrl+= , Ctrl+- , Ctrl+0', 'Zoom in, zoom out, default zoom'],
   ['Arrows, Enter, M, Esc', 'In the key grid: move, open, carry a key, cancel'],
   ['Alt+arrows', 'On a profile tab: move the profile'],
+  ['?', 'Show this list'],
 ];
 
 /** The digit 1 to 9 of Ctrl+digit: by key, or by key position for layouts that need Shift for digits (AZERTY). */
@@ -41,13 +42,20 @@ function inMenu(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('[role="menu"], [role="listbox"]') !== null;
 }
 
+/** `?` outside a text box and a menu opens the shortcut sheet. */
+export function isSheetKey(key: ShortcutKey): boolean {
+  return key.key === '?' && !key.ctrlKey && !key.metaKey && !key.altKey
+    && !inTextBox(key.target as EventTarget) && !inMenu(key.target as EventTarget);
+}
+
 /** The command a key press stands for in `state`, or null. The page's locks are the hook's. */
 export function shortcutCommand(key: ShortcutKey, state: State): ShortcutCommand | null {
   // A zoom key is the zoom's alone: on AZERTY `-` is the Digit6 key, so Ctrl+- would also show profile 6.
   if (zoomKey(key) !== null) return null;
   const mod = (key.ctrlKey || key.metaKey) && !key.altKey;
   if (mod && !key.shiftKey && key.key.toLowerCase() === 'o') return { name: 'open_folder' };
-  if (mod && !key.shiftKey && key.key.toLowerCase() === 'k') return { name: 'connect' };
+  // Plain Ctrl+K stays free for the command palette (F20).
+  if (mod && key.shiftKey && key.key.toLowerCase() === 'k') return { name: 'connect' };
   const digit = mod ? profileDigit(key) : null;
   if (digit !== null)
     return state.editable && digit <= state.profile_names.length ? { name: 'select_profile', index: digit - 1 } : null;

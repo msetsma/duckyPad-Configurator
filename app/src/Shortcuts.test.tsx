@@ -42,7 +42,8 @@ describe('shortcutCommand', () => {
   it('maps Ctrl or Cmd with O and the digits, by key or by key position', () => {
     expect(shortcutCommand(key({ key: 'o', ctrlKey: true }), LOADED)).toEqual({ name: 'open_folder' });
     expect(shortcutCommand(key({ key: 'O', metaKey: true }), LOADED)).toEqual({ name: 'open_folder' });
-    expect(shortcutCommand(key({ key: 'k', ctrlKey: true }), LOADED)).toEqual({ name: 'connect' });
+    expect(shortcutCommand(key({ key: 'K', ctrlKey: true, shiftKey: true }), LOADED)).toEqual({ name: 'connect' });
+    expect(shortcutCommand(key({ key: 'k', ctrlKey: true }), LOADED)).toBeNull(); // free for the command palette (F20)
     expect(shortcutCommand(key({ key: 'k' }), LOADED)).toBeNull();
     // AZERTY: `-` is the Digit6 key, and Ctrl+- is the zoom's.
     expect(shortcutCommand(key({ key: '-', code: 'Digit6', ctrlKey: true }), LOADED)).toBeNull();
@@ -91,10 +92,34 @@ describe('shortcuts in the page', () => {
     expect(commands(core)).toHaveLength(before);
   });
 
-  it('starts Connect with Ctrl+K', async () => {
+  it('starts Connect with Ctrl+Shift+K and leaves Ctrl+K alone', async () => {
     const { core, user } = await start();
-    await user.keyboard('{Control>}k{/Control}');
+    expect(fireEvent.keyDown(window, { key: 'k', ctrlKey: true })).toBe(true); // not prevented
+    await user.keyboard('{Control>}{Shift>}K{/Shift}{/Control}');
     await waitFor(() => expect(commands(core)).toContainEqual({ name: 'connect' }));
+    expect(commands(core).filter((c) => c.name === 'connect')).toHaveLength(1);
+  });
+
+  it('shows the shortcut sheet from the app menu and with ?, but not from a text box', async () => {
+    const { user } = await start();
+    await user.click(screen.getByRole('button', { name: /^More/ }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Keyboard shortcuts' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
+    expect(within(sheet).getByText('Ctrl+Shift+K')).toBeInTheDocument();
+    expect(within(sheet).getByText('Connect to a duckyPad')).toBeInTheDocument();
+    expect(within(sheet).queryByText('Ctrl+K')).toBeNull();
+    await user.click(within(sheet).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.keyboard('?');
+    await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const box = document.createElement('input');
+    document.body.append(box);
+    fireEvent.keyDown(box, { key: '?' });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    box.remove();
   });
 
   it('turns the expansion module page with [ and ] on a Pro', async () => {

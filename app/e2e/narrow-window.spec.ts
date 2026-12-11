@@ -23,8 +23,8 @@ for (const width of [600, 700, 900]) {
     await expect(page.getByRole('list', { name: 'Keys', exact: true }).getByRole('listitem')).toHaveCount(20);
     await expectActionsOnScreen(page);
     // The top bar scrolls instead of pushing its last button off screen.
-    const settings = page.getByRole('button', { name: 'Settings', exact: true });
-    await settings.scrollIntoViewIfNeeded();
-    await expect(settings).toBeInViewport({ ratio: 1 });
+    const menu = page.getByRole('button', { name: 'More', exact: true });
+    await menu.scrollIntoViewIfNeeded();
+    await expect(menu).toBeInViewport({ ratio: 1 });
   });
 }
