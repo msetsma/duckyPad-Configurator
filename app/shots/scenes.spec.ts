@@ -23,6 +23,19 @@ async function openFolder(page: Page, pro = true) {
   await expect(page.getByRole('list', { name: 'Keys', exact: true })).toBeVisible();
 }
 
+async function connectPro(page: Page) {
+  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+}
+
+/** A new profile, sent as the profile list would send it. */
+async function addProfile(page: Page, name: string) {
+  await page.evaluate((newName) => {
+    void window.__fakeCore!.send({ type: 'cmd', id: 9000, command: { name: 'new_profile', new_name: newName } });
+  }, name);
+  await expect(page.getByText('Unsaved', { exact: true })).toBeVisible();
+}
+
 async function contactSheet(page: Page, info: TestInfo, frames: readonly Buffer[]) {
   const cells = frames
     .map((png, i) => `<figure><img src="data:image/png;base64,${png.toString('base64')}"><figcaption>${i + 1}</figcaption></figure>`)
@@ -153,6 +166,42 @@ const SCENES: Record<string, (page: Page, info: TestInfo) => Promise<void>> = {
     await expect(button(page, 'Rotate')).toHaveAttribute('aria-pressed', 'true');
     await page.waitForTimeout(400);
     await snap(page, info, '16-2020-landscape');
+  },
+  // F18 R9: Save's steps in the status bar while it waits at a question, and how it ended.
+  async '30-save-steps'(page, info) {
+    await connectPro(page);
+    await page.evaluate(() => {
+      window.__fakeCore!.saveSetup = { skipped: [], staleKeyFiles: ['profile_Shortcuts/key3.txt'], failSync: false };
+    });
+    await button(page, 'Save').click();
+    await expect(page.getByRole('list', { name: 'Save steps' })).toBeVisible();
+    await snap(page, info, '30-save-steps');
+  },
+  async '31-save-done'(page, info) {
+    await connectPro(page);
+    await addProfile(page, 'Photo');
+    await button(page, 'Save').click();
+    await expect(page.getByTestId('status')).toContainText('Added Photo.');
+    await snap(page, info, '31-save-done');
+  },
+  async '32-save-refused'(page, info) {
+    await openFolder(page);
+    await page.evaluate(() => window.__fakeCore!.publish({ max_profiles: 1, unsaved: true }));
+    await button(page, 'Save').click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'OK' }).click();
+    await expect(page.getByTestId('status')).toContainText('Save cancelled');
+    await snap(page, info, '32-save-refused');
+  },
+  async '33-save-eject-failed'(page, info) {
+    await connectPro(page);
+    await page.evaluate(() => {
+      window.__fakeCore!.saveSetup = { skipped: [], staleKeyFiles: [], failSync: false, eject: 'timeout' };
+    });
+    await addProfile(page, 'Photo');
+    await button(page, 'Save').click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'OK' }).click();
+    await expect(page.getByTestId('status')).toContainText('Saved, but not ejected');
+    await snap(page, info, '33-save-eject-failed');
   },
   // The main flow at a human pace, for video review (`pnpm shots --video --only=tour`).
   // Each beat also saves a frame; the frames end up in one contact sheet, 99-tour-sheet.png.

@@ -1,9 +1,19 @@
 // The fake core's Save (slice 4.8): the refusals, questions and status lines of `save_flow.save_click`
 // in their order, over the fake's profile list. No file is written. `FakeSaveSetup` holds what a real
 // load and target would add: skipped paths, old key files, a sync that fails part way.
-import type { Question, State } from '../generated/core-protocol';
+// Its steps and result go out as `save_feedback` sends them (F18 R9).
+import type { ConnectionKind, Question, SaveResult, SaveStep, SaveStepName, State } from '../generated/core-protocol';
 
 type Ask = (question: Omit<Question, 'type' | 'id' | 'choices' | 'devices' | 'buttons'>) => Promise<unknown>;
+type Step = (name: SaveStepName) => void;
+
+/** `save_feedback.planned_steps` by the target. */
+const PLANNED_STEPS: Record<ConnectionKind, readonly SaveStepName[]> = {
+  none: ['compile', 'backup', 'write'],
+  local_dir: ['compile', 'backup', 'write'],
+  usb_drive: ['compile', 'backup', 'write', 'eject', 'reboot'],
+  hid: ['compile', 'backup', 'write', 'reboot'],
+};
 
 /** What the fake target holds besides the model; tests set it, and so can a browser (`window.__fakeCore.saveSetup`). */
 export interface FakeSaveSetup {
@@ -34,6 +44,10 @@ export interface SaveHost {
   progress(text: string): void;
   /** The sync started: the model counts as unsaved until a Save ends well (B144). */
   syncStarted(): void;
+  /** A Save step started, or the sync ended with these changes. */
+  feedback(message: SaveStep | SaveResult): void;
+  /** What a sync now would add, change and remove. */
+  changes(): SaveResult;
   /** The target now equals the model. */
   saved(): void;
 }
@@ -84,21 +98,27 @@ export async function fakeSave(host: SaveHost): Promise<void> {
     host.status('Save cancelled');
     return;
   }
-  if (!(await writeBackup(host, names))) return;
+  const steps = PLANNED_STEPS[state.connection];
+  const step: Step = (name) => host.feedback({ type: 'save_step', step: name, steps });
+  if (!(await writeBackup(host, names, step))) return;
   const target = state.connection === 'local_dir' ? 'folder' : 'duckyPad';
   if (!(await confirmPlan(host, names, target))) {
     host.status('Save cancelled');
     return;
   }
   host.status('Backing up current profiles...');
+  const changes = host.changes();
   host.syncStarted();
+  step('write');
   for (const name of names) host.progress(`Saving: profile_${name}/config.txt`);
   if (host.setup().failSync) {
     await host.ask({ kind: 'showinfo', title: 'save_click', message: '[Errno 28] No space left on device\n\nYour edits are still in this window, ' +
       'and the new backup holds everything this Save would write. Connect replaces your edits.\n\nPress Save again when the cause is fixed.' });
     return;
   }
-  if (state.connection === 'usb_drive' && !(await eject(host))) return;
+  host.feedback(changes);
+  if (state.connection === 'usb_drive' && !(await eject(host, step))) return;
+  if (state.connection !== 'local_dir') step('reboot');
   host.saved();
   const shown = host.state().profile?.name;
   if (state.connection !== 'local_dir' && shown) host.status(`Opening ${shown} on the duckyPad...`); // F13
@@ -111,8 +131,9 @@ const EJECT_UNCONFIRMED_TEXT = 'Your profiles were copied, but Windows could not
   'Do not unplug the duckyPad yet. Then unplug it, plug it in again and press Save again: it writes what is missing.';
 
 /** `_reboot_device` on a Pro and `save_click`'s eject warning (B19, B76): false when the eject did not end. */
-async function eject(host: SaveHost): Promise<boolean> {
+async function eject(host: SaveHost, step: Step): Promise<boolean> {
   host.status('Ejecting...');
+  step('eject');
   const outcome = host.setup().eject ?? 'ok';
   if (outcome === 'ok') return true;
   if (outcome === 'timeout') host.saved(); // every file was written; only the unconfirmed eject keeps the edits unsaved
@@ -123,8 +144,9 @@ async function eject(host: SaveHost): Promise<boolean> {
 }
 
 /** The compile and the backup tree (B8, B10); false after the error dialogs. */
-async function writeBackup(host: SaveHost, names: readonly string[]): Promise<boolean> {
+async function writeBackup(host: SaveHost, names: readonly string[], step: Step): Promise<boolean> {
   host.status('Compiling...');
+  step('compile');
   const error = host.compileError();
   if (error) {
     await host.ask({ kind: 'showerror', title: 'Error', message: error });
@@ -133,6 +155,7 @@ async function writeBackup(host: SaveHost, names: readonly string[]): Promise<bo
     return false;
   }
   host.status('Saving...');
+  step('backup');
   for (const name of names) host.status(`Writing profile_${name}/config.txt...`);
   return true;
 }

@@ -356,10 +356,18 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .dot.ok { background: var(--ok); }
 .dot.warn { background: var(--warn); }
 .dot.err { background: var(--danger); }
-.actions { display: flex; gap: var(--space-2); flex: none; }
-.save-wrap { position: relative; display: flex; }
-.unsaved { position: absolute; top: -8px; right: -8px; background: var(--accent); color: var(--on-accent);
-  box-shadow: 0 0 0 1px var(--accent-line); font-size: 10px; font-weight: 700; border-radius: 9px; padding: 1px 6px; }
+.status-row .result { color: var(--ink-2); font-size: var(--text-sm); }
+.actions { display: flex; align-items: center; gap: var(--space-2); flex: none; }
+/* What is unsaved, in the row beside Save (F18 R9): a model-wide flag until F8 marks each key. */
+.unsaved { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-1); font-size: var(--text-sm);
+  font-weight: 600; color: var(--ink); }
+.unsaved .dot { width: 8px; height: 8px; background: var(--accent); box-shadow: 0 0 0 1px var(--accent-line); }
+/* Save's steps while it runs: done steps are ticked, the running one carries the accent. */
+.save-steps { display: flex; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
+.save-steps li { display: inline-flex; align-items: center; gap: 3px; padding: 0 var(--space-2); border-radius: var(--radius-sm);
+  color: var(--ink-2); }
+.save-steps li.done .icon { width: 12px; height: 12px; color: var(--ok); }
+.save-steps li.current { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 
 /* Errors sit above the lock and take input during an operation. */
 .errors { position: fixed; top: 54px; right: var(--space-4); z-index: 70; display: grid; gap: var(--space-2); width: min(440px, calc(100vw - 32px)); }
