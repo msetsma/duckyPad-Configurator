@@ -39,16 +39,10 @@ PRO_INFO = {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': 'NEWPRO', 'hid_path': b
 DP20_INFO = {'dp_model': DP_MODEL_OG_DUCKYPAD, 'serial': 'NEW20', 'hid_path': b'dp20', 'fw_version': '3.0.0'}
 NOT_FOUND_TEXT = (
     'duckyPad not found!\n\n* Use Upper USB Port\n\n* Ensure not in Bluetooth Mode\n\n'
-    '* Try Another Cable\n\n* Try an USB Hub\n\nClick OK to Select a Local Folder'
+    '* Try Another Cable\n\n* Try an USB Hub\n\nOr open a local folder.'
 )
-MADE_FROM_TEXT = (
-    'Which duckyPad model was this backup made from?\n\n'
-    'Press YES for duckyPad Pro (2024)\n\nPress NO for OG duckyPad (2020)'
-)
-USE_ON_TEXT = (
-    'Which duckyPad are you planning to use this backup on?\n\n'
-    'Press YES for duckyPad Pro (2024)\n\nPress NO for OG duckyPad (2020)'
-)
+MADE_FROM_TEXT = 'Which duckyPad model was this backup made from?'
+USE_ON_TEXT = 'Which duckyPad are you planning to use this backup on?'
 
 
 def _previous_device() -> DuckyPadDevice:

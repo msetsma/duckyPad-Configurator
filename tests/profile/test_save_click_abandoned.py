@@ -76,7 +76,7 @@ class AnsweringGui(RecordingGui):
     delete: bool = True
     questions: list[str] = field(default_factory=list)
 
-    def askyesno_warning(self, title: str, message: str) -> bool:
+    def askyesno_warning(self, title: str, message: str, *, buttons: object = None) -> bool:
         if title != stale_key_files.STALE_TITLE:
             return True
         self.questions.append(message)

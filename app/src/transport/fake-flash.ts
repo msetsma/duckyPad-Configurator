@@ -3,7 +3,7 @@
 // how the flash would end.
 import type { FlashFirmware, Question } from '../generated/core-protocol';
 
-type Ask = (question: Omit<Question, 'type' | 'id' | 'choices' | 'devices'>) => Promise<unknown>;
+type Ask = (question: Omit<Question, 'type' | 'id' | 'choices' | 'devices' | 'buttons'>) => Promise<unknown>;
 
 export interface FakeFlashSetup {
   /** `done`: a Pro answers with the new firmware; `dp20`: the manual DFU steps; `stopped`: an error after the copy;

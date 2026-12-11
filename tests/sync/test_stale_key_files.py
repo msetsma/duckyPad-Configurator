@@ -143,8 +143,8 @@ def test_question_text() -> None:
         'Save keeps them unless you say otherwise:\n'
         '- Profile A, key 3: old on-release macro (key3-release.dsb, key3-release.txt)\n\n'
         'If they stay, the duckyPad may run the old macro when that key is pressed or released.\n\n'
-        'Yes: delete them from the duckyPad. They are in the copy of the duckyPad this Save makes first.\n'
-        'No: keep them. Save will not ask about these files again until the next load.'
+        'Delete old files: delete them from the duckyPad. They are in the copy of the duckyPad this Save makes first.\n'
+        'Keep them: Save will not ask about these files again until the next load.'
     )
 
 
@@ -159,20 +159,20 @@ def test_question_text_when_a_stopped_save_left_no_content_to_copy() -> None:
     """B148: placeholders are in no copy, so the text names the older one."""
     unknown = [dataclasses.replace(item, is_unknown=True) for item in RELEASE_3]
     text = stale_question_text(unknown)
-    assert text.partition('Yes: ')[2] == (
+    assert text.partition('Delete old files: ')[2] == (
         'delete them from the duckyPad.\n'
         'Not in the copy of the duckyPad this Save makes first: '
         'profile_A/key3-release.dsb, profile_A/key3-release.txt. An earlier Save stopped while it changed them, '
         'so only the copy that Save made first can hold their old content: '
         'a backup folder whose name ends in "_device_before_save".\n'
-        'No: keep them. Save will not ask about these files again until the next load.'
+        'Keep them: Save will not ask about these files again until the next load.'
     )
 
 
 def test_question_text_tells_files_in_the_copy_from_the_others() -> None:
     text = stale_question_text([dataclasses.replace(RELEASE_3[0], is_unknown=True), RELEASE_3[1]])
     assert 'this Save makes first: profile_A/key3-release.dsb. An earlier' in text
-    assert 'ends in "_device_before_save". The other files are in the copy this Save makes first.\nNo: ' in text
+    assert 'ends in "_device_before_save". The other files are in the copy this Save makes first.\nKeep them: ' in text
     assert 'They are in the copy' not in text
 
 

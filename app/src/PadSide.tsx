@@ -14,8 +14,8 @@ export function PadSide({ pro, name, knob }: PadSideProps) {
   return (
     <div className="side" aria-hidden="true">
       <span className="usb" />
-      {pro && <span className="knob k1" data-on={knob === 1 || undefined} />}
-      {pro && <span className="knob k2" data-on={knob === 2 || undefined} />}
+      {pro && <span className="pad-knob k1" data-on={knob === 1 || undefined} />}
+      {pro && <span className="pad-knob k2" data-on={knob === 2 || undefined} />}
       <span className="oled"><span className="oled-screen"><span className="oled-title">{name}</span></span></span>
       <span className="hw minus" data-sign="−" />
       <span className="hw plus" data-sign="+" />

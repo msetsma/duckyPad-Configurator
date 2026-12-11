@@ -189,7 +189,12 @@ def _latest_stamp(filenames: list[str]) -> int:
 
 
 def _is_too_soon(current_time: int, latest_timestamp: int) -> bool:
-    if latest_timestamp <= 0:
+    """True while the newest copy is under ``STDLIB_CHECK_INTERVAL_HOURS`` old.
+
+    A stamp after ``current_time`` was written while the clock was ahead; its age is unknown, so it is not
+    too soon (B194).
+    """
+    if latest_timestamp <= 0 or latest_timestamp > current_time:
         return False
     return (current_time - latest_timestamp) / 3600 < STDLIB_CHECK_INTERVAL_HOURS
 

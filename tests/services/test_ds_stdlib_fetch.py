@@ -36,7 +36,8 @@ def _listing(path: Path) -> list[str]:
         (12 * HOUR - 1, R.TOO_SOON),
         (12 * HOUR, R.SUCCESS),
         (12 * HOUR + 1, R.SUCCESS),
-        (-5 * HOUR, R.TOO_SOON),
+        (-1, R.SUCCESS),
+        (-5 * HOUR, R.SUCCESS),
     ],
 )
 def test_interval(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, age_seconds: int, expected: int) -> None:
@@ -52,6 +53,21 @@ def test_interval_uses_newest_file(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     (tmp_path / f'dpds_stdlib_{NOW - HOUR}.txt').write_bytes(b'b')
     assert ds_stdlib.fetch_update(str(tmp_path)) == R.TOO_SOON
     assert fake.calls == []
+
+
+def test_a_cache_stamped_in_the_future_is_fetched_again_b194(tmp_path: Path) -> None:
+    """A clock that was once ahead left a stamp after now: the automatic fetch must still run."""
+    urls: list[str] = []
+
+    def fetch(url: str, timeout_s: float, /) -> str:
+        assert timeout_s > 0
+        urls.append(url)
+        return NEW_TEXT
+
+    (tmp_path / f'dpds_stdlib_{NOW + 10 * 24 * HOUR}.txt').write_bytes(b'old')
+    assert ds_stdlib.fetch_update(str(tmp_path), fetch=fetch, clock=lambda: NOW) == R.SUCCESS
+    assert urls == [ds_stdlib.stdlib_url]
+    assert _listing(tmp_path) == [f'dpds_stdlib_{NOW}.txt']
 
 
 def test_force_fetch_ignores_interval(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -3,7 +3,7 @@
 // holds what the scan, the firmware check, the Pro's drive and the 2020's SD dump would answer.
 import type { DeviceChoice, FirmwareUpdate, Question } from '../generated/core-protocol';
 
-type Ask = (question: Omit<Question, 'type' | 'id' | 'choices' | 'devices'> & Partial<Pick<Question, 'choices' | 'devices'>>) => Promise<unknown>;
+type Ask = (question: Omit<Question, 'type' | 'id' | 'choices' | 'devices' | 'buttons'> & Partial<Pick<Question, 'choices' | 'devices' | 'buttons'>>) => Promise<unknown>;
 
 export interface FakeDevice {
   model: 'pro' | 'dp20' | 'unknown';

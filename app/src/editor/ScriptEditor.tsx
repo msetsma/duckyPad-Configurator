@@ -58,12 +58,10 @@ export function ScriptEditor({ state, keyEditor, readOnly, pending, stale, gener
             })}
           </TabsList>
           {/* S13: the language guide, opened by the core (`open_link`), as the More menu's links are. */}
-          <Button tier="quiet" className="link-btn" disabled={pending}
-            onClick={() => send([{ name: 'open_link', link: 'duckyscript_docs' }])}>
-            duckyScript Instructions
-          </Button>
+          <Button tier="quiet" icon="help" className="link-btn" disabled={pending} aria-label="duckyScript Instructions"
+            title="duckyScript Instructions" onClick={() => send([{ name: 'open_link', link: 'duckyscript_docs' }])} />
         </div>
-        <TabsPanel value={tab} className="script-panel">
+        <TabsPanel value={tab}>
           {/* A new editor per profile, key and tab, and after each command: its own undo history (KY-27), the text the core shows. */}
           <CodeEditor key={`${state.root_path}\u0000${profile}:${slot}:${tab}:${generation}`} label={`${TAB_LABELS[tab]} script`}
             initialText={heldText?.(textTarget({ name: 'store_script', profile, slot, tab, text: '' })) ?? keyEditor.script} readOnly={readOnly} check={check}

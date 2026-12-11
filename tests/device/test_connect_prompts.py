@@ -15,17 +15,15 @@ def test_every_platform_gets_a_scan_failed_message(platform: str) -> None:
     assert text.startswith('duckyPad detected, but ')
 
 
-def test_mac_text_is_unchanged() -> None:
+def test_mac_text_offers_a_local_folder() -> None:
     assert connect_prompts.scan_failed_text('darwin') == (
-        'duckyPad detected, but I need additional permissions!\n\n'
-        'Click Yes for instructions\n\n'
-        'Click No to select a folder manually.'
+        'duckyPad detected, but I need additional permissions!\n\nOr open a local folder.'
     )
 
 
-def test_linux_text_is_unchanged() -> None:
+def test_linux_text_offers_a_local_folder() -> None:
     assert connect_prompts.scan_failed_text('linux') == (
-        'duckyPad detected, but please run me in sudo!\n\nClick OK to select a folder manually.'
+        'duckyPad detected, but please run me in sudo!\n\nOr open a local folder.'
     )
 
 
@@ -35,7 +33,7 @@ def test_windows_text_offers_a_local_folder() -> None:
         '* Close other apps using duckyPad\n\n'
         '* Unplug and replug it\n\n'
         '* Try another USB port\n\n'
-        'Click OK to select a folder manually.'
+        'Or open a local folder.'
     )
 
 

@@ -13,12 +13,15 @@ from types import MappingProxyType
 from dpconfig.adapters.load_report import LoadReport, follow
 from dpconfig.adapters.stopped_save import ProtectedWrite, is_written_over, protected_writes
 from dpconfig.domain.sync_plan import SyncPlan
+from dpconfig.service_layer.ui_ports import Buttons
 from dpconfig.service_layer.worker import FileJob, run_here
 
 
-__all__ = ['MAX_LISTED', 'NOTICE_TITLE', 'SkippedOnLoad', 'skipped_notice_text']
+__all__ = ['MAX_LISTED', 'NOTICE_BUTTONS', 'NOTICE_TITLE', 'SkippedOnLoad', 'skipped_notice_text']
 
 NOTICE_TITLE = 'Some files were not loaded'
+# Save shows the notice before it writes, and its one button goes on (D17).
+NOTICE_BUTTONS = Buttons(yes='Continue saving')
 MAX_LISTED = 12
 _NO_RENAMES: Mapping[str, str] = MappingProxyType({})
 

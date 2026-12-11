@@ -31,7 +31,7 @@ class FakeFirmwareGui:
     app_update_clicks: int = 0
     shown: list[UpdateLabel] = field(default_factory=list)
 
-    def askokcancel(self, title: str | None = None, message: str | None = None) -> bool:
+    def askokcancel(self, title: str | None = None, message: str | None = None, *, buttons: object = None) -> bool:
         self.asked.append((str(title), str(message)))
         return self.answer
 

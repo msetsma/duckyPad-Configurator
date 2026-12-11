@@ -24,7 +24,7 @@ OUTSIDE_TEXT = b'mine\n'
 
 
 class YesGui(GuiStub):
-    def askyesno_warning(self, title: str, message: str) -> bool:
+    def askyesno_warning(self, title: str, message: str, *, buttons: object = None) -> bool:
         del message
         self.titles.append(('question', title))
         return True
