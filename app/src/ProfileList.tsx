@@ -1,10 +1,11 @@
 import { createMenuController } from '@ui-sdk/react/menu';
 import { TabsList, TabsTab } from '@ui-sdk/react/tabs';
-import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import type { Command, ProfileSummary, Reply, State } from './generated/core-protocol';
 import type { ProfileCommands } from './commands';
 import { Icon } from './icons';
-import { ProfileActions, type ProfileDialogs } from './ProfileActions';
+import { selectedProfileTab } from './pageDialog';
+import { OpenProfileDialog, ProfileActions, type ProfileDialogs } from './ProfileActions';
 import { ProfileKeys } from './ProfileKeys';
 import { useProfileReorder } from './profileReorder';
 
@@ -72,6 +73,13 @@ export function ProfileList({ state, busy, pending, asking, send, commands, dial
   const rows = names.flatMap((name, row) => (!query || row === selected || matches(name) ? [{ name, row }] : []));
   const openAt = state?.profile ? rows.findIndex(({ row }) => row === selected) : -1;
 
+  // A profile dialog hands the focus to the selected tab as it closes, before New or Duplicate selects the new profile:
+  // the focus follows the selection off a tab it left (B209).
+  useEffect(() => {
+    const focused = document.activeElement;
+    if (focused?.matches('.profile-tabs [role=tab][aria-selected=false]')) selectedProfileTab()?.focus();
+  }, [selected]);
+
   // A right-click, Shift+F10 or the menu key on a tab or a key opens the profile menu for that profile, which it selects first.
   async function openMenu(event: MouseEvent<HTMLElement>) {
     const hit = tabOf(event.target, event.currentTarget);
@@ -103,9 +111,10 @@ export function ProfileList({ state, busy, pending, asking, send, commands, dial
         <h2>Profiles</h2>
         {state && names.length > 0 && <span className="profile-count">{names.length} of {state.max_profiles}</span>}
         {state && commands && actions && (
-          <ProfileActions state={state} disabled={pending} send={send} commands={commands} dialogs={dialogs} menu={menu}
+          <ProfileActions state={state} disabled={pending} send={send} commands={commands} menu={menu}
             chooseFolder={chooseFolder} latest={latest} />
         )}
+        {state && <OpenProfileDialog state={state} dialogs={dialogs} send={send} locked={busy || asking || locked} />}
       </div>
       {names.length > 0 && (
         <label className="profile-search">
@@ -121,12 +130,12 @@ export function ProfileList({ state, busy, pending, asking, send, commands, dial
         style={{ '--open-row': openAt + 1 } as CSSProperties}>
         {openAt >= 0 && <div className="profile-open" aria-hidden="true" />}
         <TabsList className="profile-tabs" aria-label="Profiles" onKeyDown={onKeyDown}
-          style={{ gridRow: `1 / span ${Math.max(1, rows.length + (openAt >= 0 ? 1 : 0))}` }}>
+          style={{ gridRow: `1 / ${openAt >= 0 ? `calc(${rows.length + 1} + var(--keys-rows))` : Math.max(1, rows.length) + 1}` }}>
           {state && rows.map(({ name, row }, at) => {
             const summary: ProfileSummary | undefined = state.profile_summaries[row];
             return (
               <div key={row} role="none" className="profile-row" data-open={at === openAt ? '' : undefined}
-                data-problems={summary?.problems ? '' : undefined} style={{ gridRow: at + 1 + (openAt >= 0 && at > openAt ? 1 : 0) }}>
+                data-problems={summary?.problems ? '' : undefined} style={{ gridRow: openAt >= 0 && at > openAt ? `calc(${at + 1} + var(--keys-rows))` : at + 1 }}>
                 <TabsTab value={String(row)} className="profile-tab" disabled={locked}
                   aria-describedby={summary && `profile-facts-${row}`}
                   style={summary && ({ '--swatch': summary.bg_color } as CSSProperties)} {...reorder.tabProps(row)}>{name}</TabsTab>

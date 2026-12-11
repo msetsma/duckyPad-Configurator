@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Button } from './Button';
 import type { PageCommand, ProfileCommands, ProfileDialog } from './commands';
 import type { Command, Reply, State } from './generated/core-protocol';
+import { selectedProfileTab } from './pageDialog';
 import { ProfileMoveDialog } from './ProfileMoveDialog';
 import { profileNamePreview } from './profileName';
 import { EXPORT_LOCATION, importProfile } from './profileTransfer';
@@ -17,7 +18,10 @@ const nameActions = {
   rename_profile: 'Rename profile',
 } satisfies Record<NameCommand, string>;
 
-/** The open profile dialog. The frame holds it, so the command palette opens it too. */
+/**
+ * The open profile dialog. The frame holds it, so the command palette opens it too, and `OpenProfileDialog` draws it apart
+ * from the profile commands: a core question or an operation hides those, but the dialog and its typed text stay (B210).
+ */
 export function useProfileDialog(state: State | null) {
   // A dialog belongs to the profile it opened for: another selection, a rename or a load closes it.
   const scope = JSON.stringify([state?.root_path, state?.selected_profile, state?.profile?.name]);
@@ -38,7 +42,6 @@ export interface ProfileActionsProps {
   send: (command: Command) => Promise<Reply | null>;
   /** The New profile button and the menu's profile commands (`commands.ts`). */
   commands: ProfileCommands;
-  dialogs: ProfileDialogs;
   /** The profile menu: the Profile actions button opens it, and so does the profile list's context menu. */
   menu: MenuController;
   chooseFolder: (title: string) => Promise<string | null>;
@@ -55,9 +58,8 @@ function ProfileMenuItem({ command }: { command: PageCommand }) {
 }
 
 /** New profile and the profile menu. Every entry but New, Import and Export acts on the selected profile. */
-export function ProfileActions({ state, disabled, send, commands, dialogs, menu, chooseFolder, latest }: ProfileActionsProps) {
+export function ProfileActions({ state, disabled, send, commands, menu, chooseFolder, latest }: ProfileActionsProps) {
   const selected = state.selected_profile;
-  const { dialog, close } = dialogs;
 
   async function exportSelected(row: number): Promise<void> {
     const folder = await chooseFolder(EXPORT_LOCATION);
@@ -86,14 +88,27 @@ export function ProfileActions({ state, disabled, send, commands, dialogs, menu,
           <ProfileMenuItem command={commands.remove_profile} />
         </MenuContent>
       </Menu>
-      {dialog === 'move_profile_to' && selected !== null && (
-        <ProfileMoveDialog names={state.profile_names} selected={selected} send={send} onClose={close} />
-      )}
-      {dialog && dialog !== 'move_profile_to' && (
-        <NameDialog key={dialog} command={dialog} state={state} onClose={close}
-          onDone={(name) => { void send({ name: dialog, new_name: name }); close(); }} />
-      )}
     </>
+  );
+}
+
+interface OpenProfileDialogProps {
+  state: State;
+  dialogs: ProfileDialogs;
+  send: (command: Command) => Promise<Reply | null>;
+  /** A command or question is running: the dialog stays, with its text, but cannot submit until it ends. */
+  locked: boolean;
+}
+
+/** The profile dialog that is open, if any. */
+export function OpenProfileDialog({ state, dialogs: { dialog, close }, send, locked }: OpenProfileDialogProps) {
+  const selected = state.selected_profile;
+  if (dialog === 'move_profile_to') {
+    return selected !== null && <ProfileMoveDialog names={state.profile_names} selected={selected} send={send} onClose={close} locked={locked} />;
+  }
+  return dialog && (
+    <NameDialog key={dialog} command={dialog} state={state} onClose={close} locked={locked}
+      onDone={(name) => { void send({ name: dialog, new_name: name }); close(); }} />
   );
 }
 
@@ -102,20 +117,21 @@ interface NameDialogProps {
   state: State;
   onClose: () => void;
   onDone: (name: string) => void;
+  locked: boolean;
 }
 
-function NameDialog({ command, state, onClose, onDone }: NameDialogProps) {
+function NameDialog({ command, state, onClose, onDone, locked }: NameDialogProps) {
   const [draft, setDraft] = useState(command === 'new_profile' ? '' : state.profile?.name ?? '');
   const { name, clash } = profileNamePreview(draft, state.profile_names, command === 'rename_profile' ? state.selected_profile : null);
   const valid = !!name && clash < 0;
   return (
     <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
       <DialogBackdrop className="question-backdrop" />
-      <DialogContent className="question">
+      <DialogContent className="question" finalFocus={selectedProfileTab}>
         <DialogTitle>{nameActions[command]}</DialogTitle>
         <form onSubmit={(event) => {
           event.preventDefault();
-          if (valid) onDone(draft);
+          if (valid && !locked) onDone(draft);
         }}>
           <label className="profile-name">
             {command === 'new_profile' ? 'New profile name?' : 'New name?'}
@@ -128,7 +144,7 @@ function NameDialog({ command, state, onClose, onDone }: NameDialogProps) {
           </p>
           <div className="question-actions">
             <DialogClose render={<Button />}>Cancel</DialogClose>
-            <Button type="submit" tier="primary" disabled={!valid}>{nameActions[command]}</Button>
+            <Button type="submit" tier="primary" disabled={!valid || locked}>{nameActions[command]}</Button>
           </div>
         </form>
       </DialogContent>

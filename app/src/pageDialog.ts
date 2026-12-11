@@ -4,3 +4,11 @@
 export function dialogOpen(): boolean {
   return document.querySelector('[role="dialog"], [role="alertdialog"]') !== null;
 }
+
+/**
+ * The selected profile's tab, where a profile dialog hands the focus back (B209): the palette opens one with no trigger,
+ * and the menu's trigger is not the profile it acts on.
+ */
+export function selectedProfileTab(): HTMLElement | null {
+  return document.querySelector('.profile-tabs [role=tab][aria-selected=true]');
+}
