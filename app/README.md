@@ -22,7 +22,7 @@ The dev app echoes every protocol line to the terminal (`[core <]` to the core, 
 ```sh
 pnpm typecheck    # tsc
 pnpm test         # Vitest component tests (jsdom)
-pnpm e2e          # Playwright against the fake backend; first run: pnpm exec playwright install chromium
+pnpm e2e          # Playwright against the fake backend; first run: pnpm exec playwright install chromium; E2E_PORT (default 4173) for a second checkout
 ```
 
 Before you push a change under `app/`, run `pnpm typecheck && pnpm depcruise && pnpm test`. `pnpm e2e`, clippy and `cargo test --lib` (in `src-tauri/`) are optional locally.
