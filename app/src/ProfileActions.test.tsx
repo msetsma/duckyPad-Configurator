@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import type { Command, ProfileView, Reply, State } from './generated/core-protocol';
 import { profileCommands } from './commands';
-import { ProfileActions, useProfileDialog, type ProfileActionsProps } from './ProfileActions';
+import { OpenProfileDialog, ProfileActions, useProfileDialog, type ProfileActionsProps } from './ProfileActions';
 
 const PROFILE: ProfileView = {
   name: 'P1', bg_color: '#355486', kd_color: null, dim_unused: true, landscape: false,
@@ -30,10 +30,15 @@ function stateWith(count: number, max_profiles: number): State {
 type Send = (command: Command) => Promise<Reply | null>;
 
 /** The actions as the frame wires them: the registry's profile commands open the dialog the frame holds. */
-function Harness({ state, ...props }: Omit<ProfileActionsProps, 'commands' | 'dialogs'>) {
+function Harness({ state, locked = false, ...props }: Omit<ProfileActionsProps, 'commands'> & { locked?: boolean }) {
   const dialogs = useProfileDialog(state);
   const commands = profileCommands({ state, locked: false, asking: false, send: props.send, openProfileDialog: dialogs.open });
-  return <ProfileActions state={state} commands={commands} dialogs={dialogs} {...props} />;
+  return (
+    <>
+      <ProfileActions state={state} commands={commands} {...props} />
+      <OpenProfileDialog state={state} dialogs={dialogs} send={props.send} locked={locked} />
+    </>
+  );
 }
 
 function setup(state: State, folder: string | null = '/out') {
@@ -41,8 +46,35 @@ function setup(state: State, folder: string | null = '/out') {
   const chooseFolder = vi.fn(async () => folder);
   const props = { disabled: false, send, menu: createMenuController(), chooseFolder, latest: () => state };
   const view = render(<Harness state={state} {...props} />);
-  return { send, chooseFolder, rerender: (next: State) => view.rerender(<Harness state={next} {...props} />) };
+  return {
+    send, chooseFolder,
+    rerender: (next: State, locked = false) => view.rerender(<Harness state={next} locked={locked} {...props} />),
+  };
 }
+
+// An open profile dialog keeps its text while a command or question runs (B210), but cannot submit then:
+// a submit while the app is locked would be dropped without a word.
+it('keeps an open Rename dialog but turns its submit off while the app is locked', async () => {
+  const user = userEvent.setup();
+  const state = stateWith(2, 63);
+  const { send, rerender } = setup(state);
+  await user.click(screen.getByRole('button', { name: 'Profile actions' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+  const input = await screen.findByRole('textbox');
+  await user.clear(input);
+  await user.type(input, 'Foo');
+
+  rerender(state, true);
+  const submit = screen.getByRole('button', { name: 'Rename profile' });
+  expect(submit).toBeDisabled();
+  await user.type(input, '{Enter}');
+  expect(send).not.toHaveBeenCalled();
+
+  rerender(state, false);
+  expect(screen.getByRole('textbox')).toHaveValue('Foo');
+  await user.click(screen.getByRole('button', { name: 'Rename profile' }));
+  expect(send).toHaveBeenCalledWith({ name: 'rename_profile', new_name: 'Foo' });
+});
 
 // P7: New and Duplicate are off at the target's profile limit (63 on a Pro, B106; 31 on a 2020, B103).
 it.each([[63, 'a Pro'], [31, 'a 2020']])('turns New and Duplicate off at %i profiles on %s', async (max) => {
