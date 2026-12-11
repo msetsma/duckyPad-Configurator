@@ -6,7 +6,7 @@ import pytest
 
 from dpconfig.domain.duck_objs import dp_global_settings, dp_key
 from dpconfig.service_layer.compile_service import build_import_dict, compile_save_listing
-from dpconfig.service_layer.script_problems import Imports, check_some, key_problems, known_key_problems
+from dpconfig.service_layer.script_problems import Checked, Imports, check_some, key_problems, known_key_problems
 
 
 NO_IMPORTS = Imports(header=(), stdlib=())
@@ -83,8 +83,29 @@ def test_b202_a_header_edit_keeps_the_checks_of_scripts_that_do_not_use_the_head
 
 def test_b202_check_some_fills_in_the_counts_a_slice_at_a_time() -> None:
     keys = [_key(_unique('CONTROL c')), _key(_unique('NOT_A_COMMAND'), _unique('ALSO_BAD'))]
+    rows = [keys]
     assert [known_key_problems(key, NO_IMPORTS) for key in keys] == [None, None]
-    assert check_some(keys, NO_IMPORTS, budget_s=0) == 1  # a used-up budget still compiles one script
-    assert check_some(keys, NO_IMPORTS, budget_s=60) == 2
-    assert check_some(keys, NO_IMPORTS, budget_s=60) == 0
+    assert check_some(rows, NO_IMPORTS, budget_s=0).compiled == 1  # a used-up budget still compiles one script
+    assert check_some(rows, NO_IMPORTS, budget_s=60).compiled == 2
+    assert check_some(rows, NO_IMPORTS, budget_s=60).compiled == 0
     assert [known_key_problems(key, NO_IMPORTS) for key in keys] == [0, 2]
+
+
+def test_b206_check_some_names_the_rows_it_filled_in_and_where_to_go_on() -> None:
+    one, two = [_key(_unique('CONTROL c'))], [_key(_unique('CONTROL c')), _key(_unique('NOT_A_COMMAND'))]
+    rows = [one, two]
+    assert check_some(rows, NO_IMPORTS, budget_s=0) == Checked(compiled=1, filled=1, resume=0)
+    assert check_some(rows, NO_IMPORTS, budget_s=0, start=0) == Checked(compiled=1, filled=0, resume=1)
+    assert check_some(rows, NO_IMPORTS, budget_s=0, start=1) == Checked(compiled=1, filled=1, resume=1)
+    assert check_some(rows, NO_IMPORTS, budget_s=60, start=1) == Checked(compiled=0, filled=0, resume=1)
+    assert [known_key_problems(key, NO_IMPORTS) for key in two] == [0, 1]
+
+
+def test_b206_check_some_goes_on_from_start_round_to_the_rows_before_it() -> None:
+    """A row edited before the resume row is still checked: the scan goes round, so no count stays unknown."""
+    before, after = [_key(_unique('CONTROL c'))], [_key(_unique('CONTROL c'))]
+    assert check_some([before, after], NO_IMPORTS, budget_s=0, start=1) == Checked(compiled=1, filled=1, resume=1)
+    assert (known_key_problems(before[0], NO_IMPORTS), known_key_problems(after[0], NO_IMPORTS)) == (None, 0)
+    assert check_some([before, after], NO_IMPORTS, budget_s=0, start=1) == Checked(compiled=1, filled=1, resume=0)
+    assert known_key_problems(before[0], NO_IMPORTS) == 0
+    assert check_some([before], NO_IMPORTS, budget_s=60, start=5).compiled == 0  # a start past the end after a removal

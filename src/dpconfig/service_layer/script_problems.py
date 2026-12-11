@@ -8,12 +8,12 @@ only the scripts that name ``USE_UH`` (B202).
 
 ``key_problems`` compiles what the cache lacks; ``known_key_problems`` never compiles, and
 ``check_some`` fills the cache a time slice at a time, so a large tree is checked between commands
-instead of in one stall (B202).
+instead of in one stall (B202), a row (a profile's keys) after the other, from where the last slice stopped (B206).
 """
 
 import time
 from collections import OrderedDict
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -28,7 +28,7 @@ from dpconfig.domain.script_text import is_blank_script
 from dpconfig.service_layer.compile_service import ImportDict, build_import_dict, compile_save_listing
 
 
-__all__ = ['Imports', 'check_some', 'key_problems', 'known_key_problems']
+__all__ = ['Checked', 'Imports', 'check_some', 'key_problems', 'known_key_problems']
 
 # Two scripts per key in the largest tree, twice over for the edits since: the whole tree stays cached.
 _CACHED_SCRIPTS = 2 * MAX_PROFILE_COUNT * MAX_KEY_COUNT * 2
@@ -116,24 +116,47 @@ def known_key_problems(key: dp_key, imports: Imports) -> int | None:
     return sum(known) if len(known) == len(results) else None
 
 
+@dataclass(frozen=True)
+class Checked:
+    """What one ``check_some`` did: scripts ``compiled``, rows ``filled`` in, the row the next call starts at."""
+
+    compiled: int
+    filled: int
+    resume: int
+
+
+def _unchecked(row: Iterable[dp_key], imports: Imports) -> list[_Check]:
+    """The checks of ``row`` not run yet, each once."""
+    return list(dict.fromkeys(check for key in row for check in _checks(key, imports) if _RESULTS.get(check) is None))
+
+
 def check_some(
-    keys: Iterable[dp_key], imports: Imports, budget_s: float, clock: Callable[[], float] = time.monotonic
-) -> int:
-    """Compile the scripts of ``keys`` not checked yet until ``budget_s`` has passed; return how many it compiled.
+    rows: Sequence[Iterable[dp_key]],
+    imports: Imports,
+    budget_s: float,
+    *,
+    start: int = 0,
+    clock: Callable[[], float] = time.monotonic,
+) -> Checked:
+    """Compile the scripts of ``rows`` not checked yet, from row ``start`` round to the row before it, for ``budget_s``.
 
     It stops after the compile that used up the budget, so it compiles at least one script while any is left.
+    A row is filled in when it compiled the row's last unchecked script: the row's count went from unknown to
+    known. ``resume`` is the row it stopped in, so the next call does not look up the rows before it again (B206);
+    going round, it still reaches a row edited behind it.
     """
-    start = clock()
-    compiled = 0
-    for key in keys:
-        for check in _checks(key, imports):
-            if _RESULTS.get(check) is not None:
-                continue
+    begin = clock()
+    compiled = filled = 0
+    for step in range(len(rows)):
+        row = (start + step) % len(rows)
+        unchecked = _unchecked(rows[row], imports)
+        for done, check in enumerate(unchecked, 1):
             _RESULTS.run(check)
             compiled += 1
-            if clock() - start >= budget_s:
-                return compiled
-    return compiled
+            if clock() - begin >= budget_s:
+                return Checked(compiled, filled + (done == len(unchecked)), row)
+        filled += bool(unchecked)
+    return Checked(compiled, filled, start)
 
 
 @lru_cache(maxsize=_CACHED_IMPORT_DICTS)
