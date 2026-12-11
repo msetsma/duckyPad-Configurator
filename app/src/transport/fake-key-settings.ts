@@ -57,7 +57,7 @@ export class FakeKeySettings {
     const line2 = model === 'dp20' ? key?.name_line2 ?? '' : typed2;
     const named: KeyView = key ? { ...key, name: line1, name_line2: line2 } : {
       slot: command.slot, number: keyNumber(command.slot, model), name: line1, name_line2: line2, label: '',
-      background: '', foreground: '', color: null, allow_abort: false, dont_repeat: false, has_release_script: false,
+      background: '', foreground: '', color: null, allow_abort: false, dont_repeat: false, has_press_script: false, has_release_script: false, problems: 0,
     };
     const others = profile.keys.filter((k) => k.slot !== command.slot);
     const keys = [...others, withFace(named, profile)].sort((a, b) => a.slot - b.slot);

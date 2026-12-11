@@ -124,7 +124,7 @@ def test_after_a_load_the_first_profile_is_selected_and_its_keys_are_sent_withou
     assert tuple(key['slot'] for key in state['profile']['keys']) == CODING_KEYS
     assert (state['selected_key'], state['key_editor'], state['tab']) == (None, None, 'press')
     assert state['key_name_limit'] == 'landscape'  # profile_Coding is rotated
-    assert 'script' not in str(state['profile']).replace('has_release_script', '')
+    assert 'script' not in str(state['profile']).replace('has_press_script', '').replace('has_release_script', '')
     copy = state['profile']['keys'][0]
     assert copy == {
         'slot': 0,
@@ -137,7 +137,9 @@ def test_after_a_load_the_first_profile_is_selected_and_its_keys_are_sent_withou
         'color': '#ee82ee',
         'allow_abort': True,
         'dont_repeat': False,
+        'has_press_script': True,
         'has_release_script': True,
+        'problems': 0,
     }
     assert state['profile']['bg_color'] == '#0a141e'
     assert state['user_header'].startswith('DEFINE HDR_DELAY 25')
@@ -367,6 +369,36 @@ def test_a_syntax_error_is_marked_on_its_line(make_ui: Callable[..., Ui]) -> Non
     check = ui.ok('check_script')['key_editor']['check']
     assert (check['ok'], check['line']) == (False, 2)
     assert ui.ok('check_script')['key_editor']['check'] == check  # the same listing is not checked again
+
+
+def test_the_problem_counts_follow_the_scripts_and_the_header(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+
+    def counts() -> tuple[int, int, int]:
+        """Slot 0's problems, the profile's summed over its keys, and the profile's row."""
+        keys = ui.slots()
+        return (
+            keys[0]['problems'],
+            sum(key['problems'] for key in keys.values()),
+            ui.state['profile_summaries'][0]['problems'],
+        )
+
+    summaries = ui.state['profile_summaries']
+    assert len(summaries) == len(ui.state['profile_names'])
+    assert (summaries[0]['bg_color'], summaries[0]['keys']) == ('#0a141e', len(CODING_KEYS))
+    _, start, row = counts()  # Coding's key 68 uses the stdlib, which this core may not have
+    assert row == start
+    ui.ok('select_key', slot=0)
+    ui.script('STRING ok\nNOT_A_COMMAND')
+    ui.ok('select_tab', (None,), tab='release')
+    ui.script('USE_UH')  # the loaded header compiles
+    assert counts() == (1, start + 1, start + 1)
+    ui.ok('store_header', text='BAD_LINE')  # key 5 uses the header too
+    assert counts() == (2, start + 3, start + 3)
+    ui.ok('store_header', text='FUN GREET()\nEND_FUN\nDEFINE HDR_DELAY 25')
+    ui.script('')
+    assert counts() == (1, start + 1, start + 1)
+    assert ui.slots()[0]['has_release_script'] is False
 
 
 def test_key_config_commands(make_ui: Callable[..., Ui]) -> None:

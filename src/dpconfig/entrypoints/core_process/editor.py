@@ -78,6 +78,7 @@ from dpconfig.entrypoints.core_process.protocol import (
 from dpconfig.service_layer import header_check, key_config_flow, key_grid_flow, profile_list_flow, script_editor_flow
 from dpconfig.service_layer.app_config import DEFAULT_BACKUP_KEEP, DEFAULT_UI_SCALE
 from dpconfig.service_layer.app_state import AppState, has_one_line_labels
+from dpconfig.service_layer.script_problems import Imports, key_problems
 from dpconfig.service_layer.ui_ports import (
     Buttons,
     KeyConfigPorts,
@@ -688,7 +689,7 @@ def _hex(color: Rgb | None) -> str | None:
     return None if color is None else rgb_to_hex(color)
 
 
-def _key_view(app: AppState, profile: dp_profile, slot: int, key: dp_key) -> KeyView:
+def _key_view(app: AppState, profile: dp_profile, slot: int, key: dp_key, imports: Imports) -> KeyView:
     face = key_grid_flow.key_face(profile, slot)
     if face is None:
         raise TypeError(f'slot {slot} holds no key')
@@ -703,13 +704,16 @@ def _key_view(app: AppState, profile: dp_profile, slot: int, key: dp_key) -> Key
         color=_hex(key.color),
         allow_abort=bool(key.allow_abort),
         dont_repeat=bool(key.dont_repeat),
+        has_press_script=not is_blank_script(key.script),
         has_release_script=not is_blank_script(key.script_on_release),
+        problems=key_problems(key, imports),
     )
 
 
 def _profile_view(app: AppState, profile: dp_profile) -> ProfileView:
+    imports = Imports.of(app.session.settings)
     keys = tuple(
-        _key_view(app, profile, slot, cast('dp_key', key))
+        _key_view(app, profile, slot, cast('dp_key', key), imports)
         for slot, key in enumerate(profile.keylist)
         if key is not None
     )

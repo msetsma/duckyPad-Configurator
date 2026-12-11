@@ -15,7 +15,7 @@ const profile: ProfileView = {
   upper_halfstep: false, lower_halfstep: false,
   keys: [{
     slot: 4, number: 5, name: 'Play', name_line2: 'Now', label: 'Play\nNow', background: '#ff0000', foreground: 'black',
-    color: '#ff0000', allow_abort: true, dont_repeat: false, has_release_script: false,
+    color: '#ff0000', allow_abort: true, dont_repeat: false, has_press_script: true, has_release_script: false, problems: 0,
   }],
 };
 const editor: KeyEditor = { slot: 4, exists: true, name_text: 'Play\nNow', script: '', check: null };

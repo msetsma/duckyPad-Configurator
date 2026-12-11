@@ -13,7 +13,8 @@ async function snap(page: Page, info: TestInfo, name: string) {
   await page.screenshot({ path: join(dir, `${name}.png`) });
 }
 
-async function openFolder(page: Page, pro = true) {
+async function openFolder(page: Page, pro = true, profiles = 2) {
+  await page.evaluate((count) => { window.__fakeCore!.profileCount = count; }, profiles);
   await page.getByRole('button', { name: 'Open folder' }).click();
   const question = page.getByRole('alertdialog');
   await expect(question).toContainText('made from');
@@ -214,6 +215,40 @@ const SCENES: Record<string, (page: Page, info: TestInfo) => Promise<void>> = {
     await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
     await snap(page, info, '50-command-palette');
   },
+  // F19: the action builder on the Key tab, its tiles, then a form with the line it writes, then the line added.
+  async '40-builder-tiles'(page, info) {
+    await openFolder(page);
+    await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+    await snap(page, info, '40-builder-tiles');
+  },
+  async '41-builder-shortcut'(page, info) {
+    await openFolder(page);
+    await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+    const builder = page.getByRole('region', { name: 'Action builder' });
+    await builder.getByRole('button', { name: 'Keyboard shortcut' }).click();
+    await builder.getByRole('button', { name: 'Key to press: none' }).click();
+    await page.keyboard.press('Control+Shift+Escape');
+    await snap(page, info, '41-builder-shortcut');
+  },
+  async '42-builder-added'(page, info) {
+    await openFolder(page);
+    await page.getByRole('button', { name: 'Key 2, empty' }).click();
+    const builder = page.getByRole('region', { name: 'Action builder' });
+    await builder.getByRole('button', { name: 'Type text' }).click();
+    await builder.getByRole('textbox', { name: 'Words to type' }).fill('Hello there');
+    await builder.getByRole('button', { name: 'Add to On Press' }).click();
+    await expect(page.getByRole('button', { name: 'Key 2, Text' })).toBeVisible();
+    await page.waitForTimeout(700);
+    await snap(page, info, '42-builder-added');
+  },
+  async '43-builder-narrow'(page, info) {
+    await page.setViewportSize({ width: 900, height: 640 });
+    await openFolder(page);
+    await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+    await page.getByRole('region', { name: 'Action builder' }).getByRole('button', { name: 'Mouse' }).click();
+    await page.getByRole('region', { name: 'Action builder' }).getByRole('button', { name: 'Move' }).click();
+    await snap(page, info, '43-builder-narrow');
+  },
   // The main flow at a human pace, for video review (`pnpm shots --video --only=tour`).
   // Each beat also saves a frame; the frames end up in one contact sheet, 99-tour-sheet.png.
   async '99-tour'(page, info) {
@@ -252,6 +287,20 @@ const SCENES: Record<string, (page: Page, info: TestInfo) => Promise<void>> = {
     await openFolder(page);
     await page.getByRole('button', { name: 'Key 1, Copy' }).click();
     await snap(page, info, '11-narrow');
+  },
+  // F18 R6: 30 profiles, a few with problems; the open one lists its keys with their script marks.
+  async '17-profile-list'(page, info) {
+    await openFolder(page, true, 30);
+    await page.getByRole('tab', { name: 'Discord', exact: true }).click();
+    await page.getByRole('button', { name: 'Key 2, Paste', exact: true }).click();
+    await snap(page, info, '17-profile-list');
+    await page.getByRole('searchbox', { name: 'Filter profiles' }).fill('o');
+    await page.getByRole('tab', { name: 'Zoom', exact: true }).click({ button: 'right' });
+    await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
+    await snap(page, info, '18-profile-menu');
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 900, height: 640 });
+    await snap(page, info, '19-profile-list-narrow');
   },
 };
 

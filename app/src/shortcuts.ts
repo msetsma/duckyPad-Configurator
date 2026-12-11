@@ -1,7 +1,7 @@
 // Keyboard shortcuts for the main actions (checklist A18, decision D10), from mockup B's key list.
 // Others live with their control: Ctrl+S with Save (`SaveButton.tsx`), Ctrl+Z in the profile panel
 // (`keyUndo.ts`), the zoom keys with the zoom (`zoom.ts`), the grid's arrows, M, Enter and Esc in
-// `ProfileGrid.tsx`, Alt+arrows on the profile tabs (`profileReorder.ts`), ? with its sheet (`ShortcutSheet.tsx`),
+// `ProfileGrid.tsx`, the profile list's arrows (`ProfileList.tsx`, `profileReorder.ts`), ? with its sheet (`ShortcutSheet.tsx`),
 // Ctrl+K with the command palette (`CommandPalette.tsx`).
 import { useEffect, useRef } from 'react';
 import type { Connect, OpenFolder, Reply, SelectProfile, State, TurnPage } from './generated/core-protocol';
@@ -27,7 +27,9 @@ export const SHORTCUT_LIST: readonly (readonly [string, string])[] = [
   ['Ctrl+Z', 'Undo the last key swap or Remove key'],
   ['Ctrl+= , Ctrl+- , Ctrl+0', 'Zoom in, zoom out, default zoom'],
   ['Arrows, Enter, M, Esc', 'In the key grid: move, open, carry a key, cancel'],
-  ['Alt+arrows', 'On a profile tab: move the profile'],
+  ['Up, Down', 'In the profile list: show the previous or next profile'],
+  ['Alt+Up, Alt+Down, Alt+Home, Alt+End', 'In the profile list: move the profile'],
+  ['Shift+F10', 'In the profile list: the profile menu'],
   ['?', 'Show this list'],
 ];
 

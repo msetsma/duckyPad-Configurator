@@ -110,7 +110,7 @@ describe('the command palette', () => {
 
 const key = (slot: number, name: string): KeyView => ({
   slot, number: null, name, name_line2: null, label: name, background: '', foreground: '', color: null,
-  allow_abort: false, dont_repeat: false, has_release_script: false,
+  allow_abort: false, dont_repeat: false, has_press_script: false, has_release_script: false, problems: 0,
 });
 
 const STATE = {

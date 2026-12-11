@@ -2,6 +2,7 @@
 // of it, so a palette entry runs the handler its control runs and is off exactly when that control is.
 import type { Command, OpenLink, Reply, State } from './generated/core-protocol';
 import { undoLabel } from './keyUndo';
+import { importProfile } from './profileTransfer';
 import { hasModules } from './shortcuts';
 import { ZOOM_STEPS, type Zoom } from './zoom';
 
@@ -59,16 +60,9 @@ function menuCommands({ state, locked, send, latest, openDialog, expectFetch }: 
   const open = (link: OpenLink['link']) => () => void send({ name: 'open_link', link });
   const folder = (name: 'backups' | 'logs') => () => void send({ name: 'open_app_folder', folder: name });
 
-  async function importProfile(): Promise<void> {
-    const before = state.profile_names.length;
-    const reply = await send({ name: 'import_profile' });
-    const after = reply?.ok ? latest()?.profile_names : null;
-    // PR-19 (owner 6.4): select the imported profile, which the core adds at the end.
-    if (after && after.length === before + 1) await send({ name: 'select_profile', index: after.length - 1 });
-  }
-
   return [
-    { id: 'import', section: 'transfer', label: 'Import profile...', disabled: locked || !state.editable, run: () => void importProfile() },
+    { id: 'import', section: 'transfer', label: 'Import profile...', disabled: locked || !state.editable,
+      run: () => void importProfile(state, send, latest) },
     { id: 'export', section: 'transfer', label: 'Export profiles...', disabled: locked || !state.editable || state.profile_names.length === 0,
       run: () => openDialog('export') },
     { id: 'backups', section: 'transfer', label: 'Backups', disabled: locked, run: folder('backups') },

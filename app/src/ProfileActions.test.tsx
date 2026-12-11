@@ -1,7 +1,8 @@
+import { createMenuController } from '@ui-sdk/react/menu';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
-import type { ProfileView, State } from './generated/core-protocol';
+import type { Command, ProfileView, Reply, State } from './generated/core-protocol';
 import { ProfileActions } from './ProfileActions';
 
 const PROFILE: ProfileView = {
@@ -10,10 +11,12 @@ const PROFILE: ProfileView = {
 };
 
 function stateWith(count: number, max_profiles: number): State {
+  const names = Array.from({ length: count }, (_, i) => `P${i + 1}`);
   return {
     type: 'state', version: 1, operation: null, unsaved: false, target_unknown: false, root_path: '/p',
     device_model: max_profiles === 31 ? 'dp20' : 'pro', connection: 'local_dir',
-    profile_names: Array.from({ length: count }, (_, i) => `P${i + 1}`), editable: true, max_profiles,
+    profile_names: names, profile_summaries: names.map(() => ({ bg_color: '#355486', keys: 0, problems: 0 })),
+    editable: true, max_profiles,
     selected_profile: 0, profile: PROFILE, expansion_page: 0, visible_slots: [], key_name_limit: 'portrait',
     selected_key: null, tab: 'press', key_editor: null, key_undo: null,
     fw_update: { text: 'Firmware: Unknown', update_available: false },
@@ -23,20 +26,53 @@ function stateWith(count: number, max_profiles: number): State {
   };
 }
 
+function setup(state: State, folder: string | null = '/out') {
+  const send = vi.fn<(command: Command) => Promise<Reply | null>>(async () => ({ type: 'reply', id: 1, ok: true, error: null }));
+  const chooseFolder = vi.fn(async () => folder);
+  const props = { disabled: false, send, menu: createMenuController(), chooseFolder, latest: () => state };
+  const view = render(<ProfileActions state={state} {...props} />);
+  return { send, chooseFolder, rerender: (next: State) => view.rerender(<ProfileActions state={next} {...props} />) };
+}
+
 // P7: New and Duplicate are off at the target's profile limit (63 on a Pro, B106; 31 on a 2020, B103).
 it.each([[63, 'a Pro'], [31, 'a 2020']])('turns New and Duplicate off at %i profiles on %s', async (max) => {
   const user = userEvent.setup();
-  const send = vi.fn();
-  const { rerender } = render(<ProfileActions state={stateWith(max - 1, max)} disabled={false} send={send} />);
+  const { send, rerender } = setup(stateWith(max - 1, max));
   expect(screen.getByRole('button', { name: 'New profile' })).toBeEnabled();
   await user.click(screen.getByRole('button', { name: 'Profile actions' }));
   expect(await screen.findByRole('menuitem', { name: 'Duplicate' })).not.toHaveAttribute('aria-disabled');
   await user.keyboard('{Escape}');
 
-  rerender(<ProfileActions state={stateWith(max, max)} disabled={false} send={send} />);
+  rerender(stateWith(max, max));
   expect(screen.getByRole('button', { name: 'New profile' })).toBeDisabled();
   await user.click(screen.getByRole('button', { name: 'Profile actions' }));
   expect(await screen.findByRole('menuitem', { name: 'Duplicate' })).toHaveAttribute('aria-disabled', 'true');
+  expect(screen.getByRole('menuitem', { name: 'New profile' })).toHaveAttribute('aria-disabled', 'true');
   expect(screen.getByRole('menuitem', { name: 'Rename' })).not.toHaveAttribute('aria-disabled');
   expect(send).not.toHaveBeenCalled();
+});
+
+it('exports the selected profile to a chosen folder, and nothing when the folder is cancelled', async () => {
+  const user = userEvent.setup();
+  const { send, chooseFolder, rerender } = setup({ ...stateWith(3, 63), selected_profile: 2 });
+  await user.click(screen.getByRole('button', { name: 'Profile actions' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Export profile...' }));
+  await vi.waitFor(() => expect(send).toHaveBeenCalledWith({ name: 'export_profiles', profiles: [2], folder: '/out' }));
+  expect(chooseFolder).toHaveBeenCalledWith('Export Location');
+
+  chooseFolder.mockResolvedValueOnce(null);
+  rerender({ ...stateWith(3, 63), selected_profile: 1 });
+  await user.click(screen.getByRole('button', { name: 'Profile actions' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Export profile...' }));
+  await vi.waitFor(() => expect(chooseFolder).toHaveBeenCalledTimes(2));
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it('names its moves after the vertical list', async () => {
+  const user = userEvent.setup();
+  setup({ ...stateWith(3, 63), selected_profile: 1 });
+  await user.click(screen.getByRole('button', { name: 'Profile actions' }));
+  expect(await screen.findByRole('menuitem', { name: 'Move up' })).toHaveTextContent('Alt+↑');
+  expect(screen.getByRole('menuitem', { name: 'Move down' })).toHaveTextContent('Alt+↓');
+  expect(screen.getByRole('menuitem', { name: 'Import profile...' })).not.toHaveAttribute('aria-disabled');
 });
