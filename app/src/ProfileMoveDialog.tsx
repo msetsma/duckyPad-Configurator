@@ -2,6 +2,7 @@ import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from 
 import { Input } from '@ui-sdk/react/input';
 import { useState } from 'react';
 import type { Command } from './generated/core-protocol';
+import { Button } from './Button';
 
 interface MoveProps {
   names: readonly string[];
@@ -37,8 +38,8 @@ export function ProfileMoveDialog({ names, selected, send, onClose }: MoveProps)
               : `Enter a number from 1 to ${names.length}.`}
           </p>
           <div className="question-actions">
-            <DialogClose type="button" className="btn">Cancel</DialogClose>
-            <button type="submit" className="btn primary" disabled={!valid}>Move</button>
+            <DialogClose render={<Button />}>Cancel</DialogClose>
+            <Button type="submit" tier="primary" disabled={!valid}>Move</Button>
           </div>
         </form>
       </DialogContent>

@@ -6,9 +6,10 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from '@ui-sdk/react/alert-dialog';
-import { Button } from '@ui-sdk/react/button';
+import { Button as UiButton } from '@ui-sdk/react/button';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { Button } from './Button';
 import { CoreClient, type UiError } from './core/client';
 import type { Command, Question, Reply } from './generated/core-protocol';
 import { MoreMenu } from './MoreMenu';
@@ -186,8 +187,10 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
           </div>
         </div>
         <div className="actions">
-          <Button className="btn" focusableWhenDisabled={awaitingReply} disabled={!state || locked} onClick={() => send({ name: 'open_folder' })}
-            aria-keyshortcuts="Control+O Meta+O" title="Open folder (Ctrl+O)">Open folder</Button>
+          <UiButton render={<Button icon="folder" />} focusableWhenDisabled={awaitingReply} disabled={!state || locked}
+            onClick={() => send({ name: 'open_folder' })} aria-keyshortcuts="Control+O Meta+O" title="Open folder (Ctrl+O)">
+            Open folder
+          </UiButton>
           <ConnectButton state={state} busy={busy} pending={awaitingReply} send={send} />
           <SaveButton state={state} busy={busy} pending={awaitingReply} send={send} />
         </div>
@@ -207,7 +210,7 @@ type AnswerValue = boolean | number | string | null;
 function QuestionDialog({ question, onAnswer }: { question: Question; onAnswer: (value: AnswerValue) => void }) {
   const buttons = (pairs: [string, AnswerValue][]) =>
     pairs.map(([label, value]) => (
-      <AlertDialogClose key={label} className="btn" onClick={() => onAnswer(value)}>
+      <AlertDialogClose key={label} render={<Button />} onClick={() => onAnswer(value)}>
         {label}
       </AlertDialogClose>
     ));
@@ -248,9 +251,9 @@ function ErrorList({ errors, onDismiss }: { errors: UiError[]; onDismiss: (id: n
         <div className="error-card" role="alert" key={e.id}>
           <div className="error-head">
             <b>{e.title}</b>
-            <button className="btn ghost" onClick={() => onDismiss(e.id)} aria-label={`Dismiss: ${e.title}`}>
+            <Button tier="quiet" icon="x" onClick={() => onDismiss(e.id)} aria-label={`Dismiss: ${e.title}`}>
               Dismiss
-            </button>
+            </Button>
           </div>
           {e.detail && <pre>{e.detail}</pre>}
         </div>

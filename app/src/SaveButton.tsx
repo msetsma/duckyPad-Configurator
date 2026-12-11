@@ -1,5 +1,6 @@
-import { Button } from '@ui-sdk/react/button';
+import { Button as UiButton } from '@ui-sdk/react/button';
 import { useEffect, useRef } from 'react';
+import { Button } from './Button';
 import type { Command, Reply, State } from './generated/core-protocol';
 import { dialogOpen } from './pageDialog';
 
@@ -35,10 +36,10 @@ export function SaveButton({ state, busy, pending, send }: SaveButtonProps) {
 
   return (
     <div className="save-wrap">
-      <Button className="btn primary" focusableWhenDisabled={pending} disabled={!enabled}
+      <UiButton render={<Button tier="primary" />} focusableWhenDisabled={pending} disabled={!enabled}
         aria-keyshortcuts="Control+S Meta+S" onClick={() => save.current()}>
         {busy && state?.operation === 'save' ? 'Saving...' : 'Save'}
-      </Button>
+      </UiButton>
       {state?.unsaved && !busy && <span className="unsaved">Unsaved</span>}
     </div>
   );

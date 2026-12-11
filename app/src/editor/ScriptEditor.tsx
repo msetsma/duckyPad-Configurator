@@ -6,6 +6,7 @@ import { useRef } from 'react';
 import type { Command, KeyEditor, ScriptTab, State, StoreScript } from '../generated/core-protocol';
 import { CodeEditor } from './CodeEditor';
 import { textTarget } from './pendingText';
+import { Button } from '../Button';
 
 const TAB_LABELS: Record<ScriptTab, string> = { press: 'On Press', release: 'On Release' };
 
@@ -57,10 +58,10 @@ export function ScriptEditor({ state, keyEditor, readOnly, pending, stale, gener
             })}
           </TabsList>
           {/* S13: the language guide, opened by the core (`open_link`), as the More menu's links are. */}
-          <button type="button" className="btn link-btn" disabled={pending}
+          <Button tier="quiet" className="link-btn" disabled={pending}
             onClick={() => send([{ name: 'open_link', link: 'duckyscript_docs' }])}>
             duckyScript Instructions
-          </button>
+          </Button>
         </div>
         <TabsPanel value={tab} className="script-panel">
           {/* A new editor per profile, key and tab, and after each command: its own undo history (KY-27), the text the core shows. */}

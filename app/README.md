@@ -59,6 +59,7 @@ To try the packages without a release, run the [app workflow](https://github.com
 | `src/editor/` | The script editor and the header editor (slice 4.6): `CodeEditor.tsx` (CodeMirror 6, plain text), `ScriptEditor.tsx`, `HeaderEditor.tsx`, and `pendingText.ts` and `textSender.ts`, which hold the typed text until it goes to the core (after a pause, before every other command, or in answer to the core's `flush`) |
 | `src/keyUndo.ts` | Ctrl+Z and the Undo button's text for the core's undo of the last key swap or Remove key (K10) |
 | `src/App.tsx`, `status.ts`, `theme.ts`, `styles.css` | The frame in layout B: top bar, canvas, bottom bar with the status line, busy overlay, error list, question dialog, theme (system, light, dark) |
+| `src/Button.tsx`, `src/icons.tsx`, `src/tokens.test.ts` | The look of direction D (F18 R2): the one button (tiers primary, secondary, quiet, danger; a ui-sdk part renders it through `render`), the icon set, and the contrast check of the `styles.css` tokens in both themes |
 | `src/SaveButton.tsx` | Save (slice 4.8): the button, Ctrl+S or Cmd+S, the Unsaved badge; the core asks every Save question |
 | `src/closeGuard.ts` | The page's side of the close guard (slice 4.10): the text of a close refused during an operation |
 | `src/shortcuts.ts` | Keyboard shortcuts for the main actions (A18): Ctrl+O, Ctrl+K, Ctrl+1 to 9, Page Up and Down, `[` and `]` |

@@ -3,6 +3,7 @@ import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, 
 import { Listbox, ListboxItem } from '@ui-sdk/react/listbox';
 import { useState, type KeyboardEvent } from 'react';
 import type { DeviceChoice, Question } from './generated/core-protocol';
+import { Button } from './Button';
 
 /** The heading of the picker. */
 export const PICKER_HEADING = 'Multiple duckyPads detected!';
@@ -50,9 +51,9 @@ export function DevicePicker({ question, onAnswer }: DevicePickerProps) {
           ))}
         </Listbox>
         <div className="question-actions">
-          <DialogClose type="button" className="btn">Cancel</DialogClose>
-          <button type="button" className="btn primary" aria-disabled={selected === null}
-            onClick={() => { if (selected !== null) onAnswer(Number(selected)); }}>Select</button>
+          <DialogClose render={<Button />}>Cancel</DialogClose>
+          <Button tier="primary" aria-disabled={selected === null}
+            onClick={() => { if (selected !== null) onAnswer(Number(selected)); }}>Select</Button>
         </div>
       </DialogContent>
     </Dialog>

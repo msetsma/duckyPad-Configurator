@@ -1,5 +1,6 @@
-import { Button } from '@ui-sdk/react/button';
+import { Button as UiButton } from '@ui-sdk/react/button';
 import { useEffect, useId, useRef, useState } from 'react';
+import { Button } from './Button';
 import type {
   KeyEditor, KeyNameLimitKind, ProfileView, RemoveKey, RenameKey, SetAllowAbort, SetDontRepeat, SetKeyColor,
   SetKeyCustomColor,
@@ -49,9 +50,10 @@ export function KeySettings({
         text={editor.name_text} limit={limit} exists={exists}
         disabled={disabled} stale={stale} onText={onText} sendNow={sendNow} />
       {!exists && <p className="key-hint">Type a name to make a key here.</p>}
-      <Button className="btn" focusableWhenDisabled disabled={off || pending} onClick={() => send({ name: 'remove_key' })}>
+      <UiButton render={<Button tier="danger" icon="trash" />} focusableWhenDisabled disabled={off || pending}
+        onClick={() => send({ name: 'remove_key' })}>
         Remove key
-      </Button>
+      </UiButton>
       <Toggle readOnly={pending} disabled={off} label="Custom key color" checked={key?.color != null}
         onChange={(enabled) => send({ name: 'set_key_custom_color', enabled })} />
       <ColorSetting pending={pending} label="Key color" title={`Key color for ${key?.name ?? ''}`}

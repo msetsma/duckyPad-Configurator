@@ -6,6 +6,7 @@ import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle, Dialog
 import { useEffect, useRef, useState } from 'react';
 import type { Command, State, StoreHeader } from '../generated/core-protocol';
 import { CodeEditor } from './CodeEditor';
+import { Button } from '../Button';
 
 export const HEADER_HINT = 'To include this header, add "USE_UH" to your script.';
 export const STDLIB_INFO = 'duckyPad STDLIB contains many handy helper functions.\nTo include, add "USE_STDLIB" to your script.\nClick "StdLib Docs" to learn more. Updates checked daily.';
@@ -62,7 +63,7 @@ export function HeaderEditor({ state, busy, pending, stale, onText, run }: Heade
 
   return (
     <Dialog open={open && !busy} onOpenChange={change}>
-      <DialogTrigger className="btn header-btn" data-in-use={headerInUse(state.user_header) ? '' : undefined}
+      <DialogTrigger render={<Button />} className="header-btn" data-in-use={headerInUse(state.user_header) ? '' : undefined}
         focusableWhenDisabled={pending} disabled={!state.editable || busy || pending}>
         Edit headers
       </DialogTrigger>
@@ -78,12 +79,12 @@ export function HeaderEditor({ state, busy, pending, stale, onText, run }: Heade
         </p>
         <section className="stdlib-info" aria-label="Standard library">
           <p>{STDLIB_INFO}</p>
-          <button type="button" className="btn link-btn" onClick={() => run([{ name: 'open_link', link: 'stdlib_docs' }])}>
+          <Button tier="quiet" className="link-btn" onClick={() => run([{ name: 'open_link', link: 'stdlib_docs' }])}>
             StdLib Docs
-          </button>
+          </Button>
         </section>
         <div className="question-actions">
-          <DialogClose className="btn primary">Save &amp; Close</DialogClose>
+          <DialogClose render={<Button tier="primary" />}>Save &amp; Close</DialogClose>
         </div>
       </DialogContent>
     </Dialog>

@@ -13,6 +13,7 @@ import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from 
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/react/menu';
 import { useEffect, useRef, useState } from 'react';
 import type { Command, OpenLink, Reply, State } from './generated/core-protocol';
+import { Button } from './Button';
 
 /** The resource links (A9 to A13) and the 2020's duckyPad Pro link (G13), in menu order. */
 export const RESOURCE_LINKS: readonly [OpenLink['link'], string][] = [
@@ -55,7 +56,7 @@ export function MoreMenu({ state, disabled, blocked, send, chooseFolder, latest 
   return (
     <>
       <Menu>
-        <MenuTrigger className="btn more-trigger" focusableWhenDisabled={disabled} disabled={disabled}
+        <MenuTrigger render={<Button />} className="more-trigger" focusableWhenDisabled={disabled} disabled={disabled}
           aria-label={update?.update_available ? 'More (app update available)' : 'More'}>
           More{update?.update_available && <span className="update-dot" aria-hidden="true" />}
         </MenuTrigger>
@@ -138,12 +139,12 @@ function ExportDialog({ names, chooseFolder, onClose, onExport }: {
           ))}
         </div>
         <div className="question-actions">
-          <button type="button" className="btn" disabled={choosing}
+          <Button disabled={choosing}
             onClick={() => setPicked(picked.size === names.length ? new Set() : new Set(names.keys()))}>
             {picked.size === names.length ? 'Select none' : 'Select all'}
-          </button>
-          <DialogClose type="button" className="btn" disabled={choosing}>Cancel</DialogClose>
-          <button type="button" className="btn primary" disabled={choosing} onClick={() => void select()}>Select</button>
+          </Button>
+          <DialogClose render={<Button />} disabled={choosing}>Cancel</DialogClose>
+          <Button tier="primary" disabled={choosing} onClick={() => void select()}>Select</Button>
         </div>
       </DialogContent>
     </Dialog>
@@ -159,8 +160,8 @@ function FetchResultDialog({ result, onAnswer }: { result: string; onAnswer: (se
         <AlertDialogTitle>Info</AlertDialogTitle>
         <AlertDialogDescription>{`Fetch result: ${result}\n\nSee fetched file?`}</AlertDialogDescription>
         <div className="question-actions">
-          <AlertDialogClose className="btn" onClick={() => onAnswer(true)}>Yes</AlertDialogClose>
-          <AlertDialogClose className="btn" onClick={() => onAnswer(false)}>No</AlertDialogClose>
+          <AlertDialogClose render={<Button />} onClick={() => onAnswer(true)}>Yes</AlertDialogClose>
+          <AlertDialogClose render={<Button />} onClick={() => onAnswer(false)}>No</AlertDialogClose>
         </div>
       </AlertDialogContent>
     </AlertDialog>
