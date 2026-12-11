@@ -1,13 +1,17 @@
 """F10: Save prunes old backups only after it ends in "Done!", and a failed prune never fails the Save."""
 
+import os
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 
 import pytest
 from app_state_support import make_session
 from save_fakes import RecordingGui, SaveRun, make_save_run
 
+from dpconfig.adapters import backup_retention
+from dpconfig.adapters.device_backup import device_backup_path
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.domain_errors import (
     DeviceBackupError,
@@ -23,6 +27,7 @@ from dpconfig.service_layer.ui_ports import SavePorts
 
 
 BACKUP_NAME = 'duckyPad_Pro_backup_2026-12-04T10-00-00'
+WINERROR_INVALID_PARAMETER = 87
 
 
 @dataclass(frozen=True)
@@ -76,7 +81,7 @@ def _failing(error: Exception) -> Callable[..., None]:
     return fail
 
 
-@pytest.mark.parametrize('connection', ['usbmsc', 'hidmsg', 'local'])
+@pytest.mark.parametrize('connection', ['hidmsg', 'local'])
 def test_a_finished_save_prunes_after_done(tmp_path: Path, connection: str) -> None:
     gui = RecordingGui()
     prune = PruneRecorder(gui)
@@ -85,6 +90,18 @@ def test_a_finished_save_prunes_after_done(tmp_path: Path, connection: str) -> N
     run.save_click()
     backups = str(tmp_path / 'backups')
     assert prune.calls == [(backups, (str(Path(backups) / BACKUP_NAME), state.root_path))]
+    assert gui.calls[-2:] == ['status:Done!', 'prune']
+    assert state.has_unsaved_changes() is False
+
+
+def test_a_finished_pro_save_prunes_after_done_with_only_its_backup_in_use(tmp_path: Path) -> None:
+    """B186: the Pro's drive is ejected before the prune and is never a backup folder, so it is not passed as in use."""
+    gui = RecordingGui()
+    prune = PruneRecorder(gui)
+    state = _connected('usbmsc')
+    _run(tmp_path, gui, state, prune).save_click()
+    backups = str(tmp_path / 'backups')
+    assert prune.calls == [(backups, (str(Path(backups) / BACKUP_NAME),))]
     assert gui.calls[-2:] == ['status:Done!', 'prune']
     assert state.has_unsaved_changes() is False
 
@@ -153,3 +170,31 @@ def test_a_save_whose_backup_write_failed_does_not_prune(tmp_path: Path) -> None
     run = _run(tmp_path, gui, make_session(), prune)
     run.with_steps(save_everything=lambda *args: False).save_click()
     assert prune.calls == []
+
+
+def test_a_pro_save_prunes_while_windows_still_lists_the_ejected_drive_b186(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B186: right after the eject, ``os.stat`` on the Pro's drive raises winerror 87; old backups are still pruned."""
+    backups = tmp_path / 'backups'
+    old = [f'duckyPad_Pro_backup_2026-11-{day:02d}T10-00-00' for day in range(1, 7)]
+    for i, name in enumerate(old):
+        (backups / name).mkdir(parents=True)
+        os.utime(backups / name, (1_000_000 + i, 1_000_000 + i))
+    gui = RecordingGui()
+    state = _connected('usbmsc')
+    run = _run(tmp_path, gui, state, PruneRecorder(gui))
+    ejected: list[Path] = []
+    real_stat = Path.stat
+
+    def stat(self: Path, *, follow_symlinks: bool = True) -> os.stat_result:
+        if self in ejected:
+            raise OSError(22, 'The parameter is incorrect', str(self), WINERROR_INVALID_PARAMETER)
+        return real_stat(self, follow_symlinks=follow_symlinks)
+
+    monkeypatch.setattr(Path, 'stat', stat)
+    prune = partial(backup_retention.prune_backups, keep=1)
+    run.with_deps(eject=lambda drive: ejected.append(Path(drive)), prune_backups=prune).save_click()
+    assert ejected == [Path(state.root_path)]
+    assert 'status:Done!' in gui.calls
+    assert {path.name for path in backups.iterdir()} == {*old[2:], BACKUP_NAME, device_backup_path(BACKUP_NAME)}
