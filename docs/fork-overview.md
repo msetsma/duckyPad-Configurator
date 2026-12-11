@@ -14,7 +14,7 @@ This page is for the duckyPad community and for dekuNukem, who made duckyPad and
 | Automated tests | about 5,500 for the app's logic, plus about 290 for the new window |
 | Logged findings | about 180 items, most of them small edge cases; about 120 came from the original code |
 | Serious findings | 6 cases where data could be lost or a macro could break, each in a specific situation |
-| Pad and firmware | No firmware change is needed. The pad reads the same files as before. |
+| Pad and firmware | The app works with the official firmware, and the pad reads the same files as before. A separate firmware fork is in progress (see below). |
 
 ## How it went
 
@@ -42,7 +42,7 @@ This is why the pad still gets what it expects. The table below lists everything
 
 | Area | Changed? |
 |---|---|
-| Firmware | Not changed. The fork needs no custom firmware. |
+| Firmware | The app needs no custom firmware: everything here works with the official firmware. |
 | USB commands the app sends | No. A test checks them against both firmwares' source. |
 | Folders and files on the SD card | Same files, same layout, same duckyScript grammar |
 | Text encoding | Every file is now UTF-8. Older cards still load. |
@@ -92,6 +92,15 @@ By severity, there are 6 critical, 14 high, 40 medium and about 120 low. Every i
 ## The compiler
 
 The compiler fixes are in a fork of DuckStack: [msetsma/DuckStack](https://github.com/msetsma/DuckStack), release `compiler-v2.0.6`. It is 23 commits ahead of the official DuckStack and none behind. Each fix is a small commit with its own test. They are available to the official project if it wants any of them.
+
+## The firmware forks
+
+The firmware has its own forks, separate from this app: [msetsma/duckyPad-Pro](https://github.com/msetsma/duckyPad-Pro) and [msetsma/duckyPad](https://github.com/msetsma/duckyPad) for the 2020. They are early, and nothing in this app's first release depends on them.
+
+- **Pro, one small change so far:** when an empty file named `DPP_FW_AUTO` is on the card, the pad installs a new firmware file without waiting for a key press. That lets the app update the firmware on its own. Without the file, the pad works exactly as before. It is built, but it has not yet run on a pad.
+- **2020:** a plan only, with no firmware code changed yet.
+- **Later ideas:** saving profiles without a reboot, and letting the computer control the pad's lights. See the [fork plan](https://github.com/msetsma/duckyPad-Pro/blob/master/doc/fork_plan.md).
+- The app recognizes a fork build and tells it apart from the official firmware.
 
 ## Still to do before the first release
 

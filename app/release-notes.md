@@ -5,7 +5,7 @@ The new duckyPad Configurator, release @TAG@. It replaces the Tk app (4.1.x), wh
 Apart from the new window, this fork focused on keeping your profiles safe. In short:
 
 - **Save is safer.** It backs up the pad first, writes before it deletes, keeps anything it does not understand, and asks before it removes a profile. Six rare cases where the original could lose data or break a macro are fixed.
-- **Same pad, same files.** No custom firmware is needed, and the SD card layout and duckyScript are unchanged. Compiled macros are byte for byte the same, except where a compiler bug is fixed.
+- **Same pad, same files.** It works with the official firmware, and the SD card layout and duckyScript are unchanged. Compiled macros are byte for byte the same, except where a compiler bug is fixed.
 - **No root** on macOS and Linux, **firmware update from the app**, and backups that clean themselves up.
 - **About 5,500 automated tests**, recorded against the original app before anything changed.
 
