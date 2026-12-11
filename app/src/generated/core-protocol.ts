@@ -2,7 +2,7 @@
 // dpconfig.entrypoints.core_process.ts_types. Do not edit; regenerate from the repo root with
 // uv --directory src run python -m dpconfig.entrypoints.core_process.ts_types
 
-export const PROTOCOL = 9;
+export const PROTOCOL = 10;
 
 /** `State.operation` while another core holds the one-core lock: every edit and operation is refused. */
 export const OTHER_SESSION = 'other_session';
@@ -435,6 +435,7 @@ export interface HelloReply {
  * files, so the UI says to Save again. ``editable`` is False until a load and after a failed
  * Connect (the UI disables its edit controls and Save then); every edit is refused meanwhile.
  * ``max_profiles`` is the target model's profile limit (63 on a Pro, 31 on a 2020).
+ * ``profile_summaries`` has a row per row of ``profile_names``.
  * ``visible_slots`` are the slots the grid shows: the model's (B13) and the shown expansion
  * module's (``expansion_page``, 0 to 3). ``key_name_limit`` is None while no profile is selected.
  * ``user_header`` is the user header as the header editor shows it; ``header_check`` the
@@ -456,6 +457,7 @@ export interface State {
   readonly device_model: DeviceModel;
   readonly connection: ConnectionKind;
   readonly profile_names: readonly string[];
+  readonly profile_summaries: readonly ProfileSummary[];
   readonly editable: boolean;
   readonly max_profiles: number;
   readonly selected_profile: number | null;
@@ -678,6 +680,8 @@ export interface KeyUndo {
  * the file has none); ``label``, ``background`` and ``foreground`` are what the grid shows
  * (``key_grid_flow.key_face``: cleaned text, the key's or the profile's colour, ``black`` or
  * ``white`` text). ``color`` is the key's own colour, None for the profile's background.
+ * ``has_press_script`` and ``has_release_script`` mark a script that is not blank; ``problems``
+ * counts the key's scripts Save would refuse to compile (``script_problems.key_problems``).
  */
 export interface KeyView {
   readonly slot: number;
@@ -690,7 +694,9 @@ export interface KeyView {
   readonly color: string | null;
   readonly allow_abort: boolean;
   readonly dont_repeat: boolean;
+  readonly has_press_script: boolean;
   readonly has_release_script: boolean;
+  readonly problems: number;
 }
 
 /**
@@ -708,6 +714,17 @@ export interface Keywords {
   readonly combo_chars: readonly string[];
   readonly commands: readonly string[];
   readonly functions: readonly string[];
+}
+
+/**
+ * A row of the profile list beside its name: the background colour, the keys and their problems.
+ *
+ * ``keys`` counts the slots that hold a key; ``problems`` is the sum of their ``KeyView.problems``.
+ */
+export interface ProfileSummary {
+  readonly bg_color: string;
+  readonly keys: number;
+  readonly problems: number;
 }
 
 /**

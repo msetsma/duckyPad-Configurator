@@ -109,6 +109,7 @@ __all__ = [
     'OpenAppFolder',
     'OpenFolder',
     'OpenLink',
+    'ProfileSummary',
     'ProfileView',
     'Progress',
     'Question',
@@ -149,7 +150,7 @@ __all__ = [
     'parse_client_message',
 ]
 
-PROTOCOL = 9
+PROTOCOL = 10
 
 # ``State.operation`` while another core holds the one-core lock (phase 6.1): the gate refuses every edit and
 # operation, ``close_request`` is ``ok`` at once, and the gate opens when this core gets the lock.
@@ -422,6 +423,8 @@ class KeyView(Record):
     the file has none); ``label``, ``background`` and ``foreground`` are what the grid shows
     (``key_grid_flow.key_face``: cleaned text, the key's or the profile's colour, ``black`` or
     ``white`` text). ``color`` is the key's own colour, None for the profile's background.
+    ``has_press_script`` and ``has_release_script`` mark a script that is not blank; ``problems``
+    counts the key's scripts Save would refuse to compile (``script_problems.key_problems``).
     """
 
     slot: int
@@ -434,7 +437,9 @@ class KeyView(Record):
     color: str | None
     allow_abort: bool
     dont_repeat: bool
+    has_press_script: bool
     has_release_script: bool
+    problems: int
 
 
 class ProfileView(Record):
@@ -452,6 +457,17 @@ class ProfileView(Record):
     upper_halfstep: bool
     lower_halfstep: bool
     keys: tuple[KeyView, ...]
+
+
+class ProfileSummary(Record):
+    """A row of the profile list beside its name: the background colour, the keys and their problems.
+
+    ``keys`` counts the slots that hold a key; ``problems`` is the sum of their ``KeyView.problems``.
+    """
+
+    bg_color: str
+    keys: int
+    problems: int
 
 
 class EditorCheck(Record):
@@ -553,6 +569,7 @@ class State(Record):
     files, so the UI says to Save again. ``editable`` is False until a load and after a failed
     Connect (the UI disables its edit controls and Save then); every edit is refused meanwhile.
     ``max_profiles`` is the target model's profile limit (63 on a Pro, 31 on a 2020).
+    ``profile_summaries`` has a row per row of ``profile_names``.
     ``visible_slots`` are the slots the grid shows: the model's (B13) and the shown expansion
     module's (``expansion_page``, 0 to 3). ``key_name_limit`` is None while no profile is selected.
     ``user_header`` is the user header as the header editor shows it; ``header_check`` the
@@ -574,6 +591,7 @@ class State(Record):
     device_model: DeviceModel
     connection: ConnectionKind
     profile_names: tuple[str, ...]
+    profile_summaries: tuple[ProfileSummary, ...]
     editable: bool
     max_profiles: int
     selected_profile: int | None
