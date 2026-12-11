@@ -33,9 +33,10 @@ test('reorder profiles by drag, keyboard and position', async ({ page }) => {
   await expect(tab('Shortcuts')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('heading', { name: 'Shortcuts', exact: true })).toBeVisible();
 
-  // Alt+Left moves the focused tab and keeps the focus on it.
+  // Alt+Up moves the focused tab and keeps the focus on it.
   await tab('Shortcuts').focus();
-  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press('Alt+ArrowLeft'); // the list is vertical: no move, and the webview does not go back
+  await page.keyboard.press('Alt+ArrowUp');
   await expect(names(page)).toHaveText(['Media', 'Shortcuts', 'Games']);
   await expect(tab('Shortcuts')).toBeFocused();
   await expect(page).toHaveURL(/\/$/);

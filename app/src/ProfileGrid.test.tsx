@@ -10,7 +10,7 @@ const PRO_SLOTS = [...Array(26).keys(), 36, 37, 38, 39, 40, 41, 42, 43];
 function key(slot: number, name: string): KeyView {
   return {
     slot, number: slot + 1, name, name_line2: null, label: name, foreground: 'white', background: '#355486',
-    color: null, allow_abort: false, dont_repeat: false, has_release_script: false,
+    color: null, allow_abort: false, dont_repeat: false, has_press_script: false, has_release_script: false, problems: 0,
   };
 }
 
@@ -21,7 +21,7 @@ const PROFILE: ProfileView = {
 
 const STATE = {
   type: 'state', version: 1, operation: null, unsaved: false, target_unknown: false, root_path: '/p', device_model: 'pro', connection: 'local_dir',
-  profile_names: ['Work'], editable: true, max_profiles: 63, selected_profile: 0, profile: PROFILE, expansion_page: 0,
+  profile_names: ['Work'], profile_summaries: [{ bg_color: '#355486', keys: 3, problems: 0 }], editable: true, max_profiles: 63, selected_profile: 0, profile: PROFILE, expansion_page: 0,
   visible_slots: PRO_SLOTS, key_name_limit: 'portrait', selected_key: null, tab: 'press', key_editor: null, key_undo: null,
   fw_update: { text: 'Firmware: Unknown', update_available: false },
   connect_hint: null,

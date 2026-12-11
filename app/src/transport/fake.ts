@@ -24,6 +24,7 @@ import { FakeKeySettings } from './fake-key-settings';
 import type { KeySettingCommand } from '../KeySettings';
 import { fakeExport, fakeImport } from './fake-transfer';
 import { FakeScripts } from './fake-script-editor';
+import { fakeTree } from './fake-tree';
 import { fakeSave, type FakeSaveSetup, type SaveHost } from './fake-save';
 import { DEFAULT_CONNECT, FW_UNKNOWN, fakeConnect, type ConnectHost, type FakeConnectSetup } from './fake-connect';
 import { DEFAULT_FLASH, fakeFlash, type FakeFlashSetup, type FlashHost } from './fake-flash';
@@ -38,16 +39,6 @@ export interface FakeOptions {
   otherSession?: boolean;
 }
 
-const SAMPLE_PROFILES: readonly ProfileView[] = ['Shortcuts', 'Media'].map((name, index) => ({
-  name, bg_color: '#355486', kd_color: null, dim_unused: true, landscape: false,
-  upper_halfstep: false, lower_halfstep: false,
-  keys: [{
-    slot: 0, number: 1, name: index === 0 ? 'Copy' : 'Play', name_line2: null,
-    label: index === 0 ? 'Copy' : 'Play', foreground: 'white', background: '#355486',
-    color: null, allow_abort: false, dont_repeat: false, has_release_script: false,
-  }],
-}));
-
 const IDLE: Omit<State, 'version'> = {
   type: 'state',
   operation: null,
@@ -57,6 +48,7 @@ const IDLE: Omit<State, 'version'> = {
   device_model: 'unknown',
   connection: 'none',
   profile_names: [],
+  profile_summaries: [],
   // The editor fields as the core sends them before a load.
   editable: false,
   max_profiles: 63,
@@ -105,6 +97,8 @@ export class FakeCore implements Transport {
   saveSetup: FakeSaveSetup = { skipped: [], staleKeyFiles: [], failSync: false };
   /** What the fake scan finds for Connect (tests change it). */
   connectSetup: FakeConnectSetup = DEFAULT_CONNECT;
+  /** How many profiles Open folder and Connect load: the two samples, or generated ones up to this (tests change it). */
+  profileCount = 2;
   /** How a fake firmware update ends (tests change it). */
   flashSetup: FakeFlashSetup = DEFAULT_FLASH;
   private attached = false;
@@ -431,8 +425,8 @@ export class FakeCore implements Transport {
     this.publish({ operation: null });
   }
 
-  publish(change: Partial<Omit<State, 'type' | 'version'>>): void {
-    const next = { ...this.state, ...change };
+  publish(change: Partial<Omit<State, 'type' | 'version' | 'profile_summaries'>>): void {
+    const next = { ...this.state, ...change, ...this.marked('profile' in change ? change.profile ?? null : this.state.profile) };
     // A key edit that can no longer be undone is dropped for good, as the core's editor does.
     const row = next.selected_profile;
     this.keyUndo = undoable(this.keyUndo, row === null ? null : this.profiles[row] ?? null, next.visible_slots);
@@ -486,6 +480,17 @@ export class FakeCore implements Transport {
 
   // --- internals ---------------------------------------------------------------
 
+  /** `profile` with each key's script marks, and a summary per profile row, as the core builds them from the model. */
+  private marked(profile: ProfileView | null): Pick<State, 'profile' | 'profile_summaries'> {
+    const keys = (p: ProfileView) => p.keys.map((key) => ({ ...key, ...this.scripts.marks(p.name, key) }));
+    return {
+      profile: profile && { ...profile, keys: keys(profile) },
+      profile_summaries: this.profiles.map((p) => ({
+        bg_color: p.bg_color, keys: p.keys.length, problems: keys(p).reduce((sum, key) => sum + key.problems, 0),
+      })),
+    };
+  }
+
   private profilesChanged(): boolean {
     return JSON.stringify(this.profiles) !== JSON.stringify(this.savedProfiles);
   }
@@ -509,18 +514,19 @@ export class FakeCore implements Transport {
   /** The sample profiles as the loaded tree of `root`, the first one selected (`select_root_folder`). */
   private loadTree(root: string, model: 'pro' | 'dp20', connection: State['connection'], fw: State['fw_update']): void {
     const pro = model === 'pro';
-    this.profiles = [...SAMPLE_PROFILES];
-    this.savedProfiles = [...SAMPLE_PROFILES];
+    const tree = fakeTree(this.profileCount);
+    this.profiles = [...tree.profiles];
+    this.savedProfiles = [...tree.profiles];
     this.noticeTaken = false;
-    this.scripts.reset();
+    this.scripts.reset(tree.scripts);
     this.keyUndo = null;
     this.publish({
       target_unknown: false, fw_update: fw,
       root_path: root, device_model: model, connection,
       profile_names: this.profiles.map((profile) => profile.name), editable: true, max_profiles: pro ? 63 : 31, unsaved: false,
-      selected_profile: 0, profile: SAMPLE_PROFILES[0], expansion_page: 0,
+      selected_profile: 0, profile: tree.profiles[0], expansion_page: 0,
       selected_key: null, key_editor: null, tab: 'press', user_header: '', header_check: null,
-      key_name_limit: nameLimit(model, SAMPLE_PROFILES[0]),
+      key_name_limit: nameLimit(model, tree.profiles[0]),
       visible_slots: pro ? IDLE.visible_slots : IDLE.visible_slots.filter((slot) => slot < 20 && slot % 4 !== 3),
     });
   }

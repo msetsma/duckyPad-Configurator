@@ -103,7 +103,7 @@ describe('app frame', () => {
         name: 'Keys', bg_color: '#235689', kd_color: null, dim_unused: false, landscape: true,
         upper_halfstep: false, lower_halfstep: false, keys: [{
           slot: 2, number: 3, name: null, name_line2: 'Second', label: '', foreground: 'black',
-          background: '#aaffee', color: '#aaffee', allow_abort: false, dont_repeat: false, has_release_script: false,
+          background: '#aaffee', color: '#aaffee', allow_abort: false, dont_repeat: false, has_press_script: false, has_release_script: false, problems: 0,
         }],
       },
     }));

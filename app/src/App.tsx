@@ -97,7 +97,7 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
 
   return (
     <div className="app">
-      <Tabs className="work" inert={busy} loop={false} value={state?.selected_profile?.toString() ?? null}
+      <Tabs className="work" inert={busy} loop={false} orientation="vertical" value={state?.selected_profile?.toString() ?? null}
         onValueChange={(index) => { if (index !== null) send({ name: 'select_profile', index: Number(index) }); }}>
         <TitleBar>
           {state && <HeaderEditor state={state} busy={busy} pending={awaitingReply} stale={!textIdle} onText={text.put} run={run} />}
@@ -108,7 +108,8 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
           )}
         </TitleBar>
         <div className="workspace">
-          <ProfileList state={state} busy={busy} pending={awaitingReply} asking={!!view.question} send={send} />
+          <ProfileList state={state} busy={busy} pending={awaitingReply} asking={!!view.question} send={send}
+            chooseFolder={(title) => client.choosePath('askdirectory', title)} latest={() => client.getView().state} />
           <PadStage state={state} locked={locked} send={send} empty={
             <EmptyState state={state} locked={locked} send={send}
               chooseFolder={(title, directory) => client.choosePath('askdirectory', title, directory)} />

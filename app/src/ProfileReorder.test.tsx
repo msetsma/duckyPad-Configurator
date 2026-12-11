@@ -72,7 +72,8 @@ describe('profile reorder', () => {
     const { core, user } = await openThree();
     const games = screen.getByRole('tab', { name: 'Games' });
     games.focus();
-    await user.keyboard('{Alt>}{ArrowLeft}{/Alt}');
+    await user.keyboard('{Alt>}{ArrowLeft}{/Alt}'); // the list is vertical: left and right move nothing
+    await user.keyboard('{Alt>}{ArrowUp}{/Alt}');
     await vi.waitFor(() => expect(order()).toEqual(['Shortcuts', 'Games', 'Media']));
     await vi.waitFor(() => expect(screen.getByRole('tab', { name: 'Games' })).toHaveFocus());
     await user.keyboard('{Alt>}{Home}{/Alt}');
@@ -100,6 +101,28 @@ describe('profile reorder', () => {
     await screen.findByRole('heading', { name: 'Media' });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(other).toHaveFocus();
+  });
+
+  it('moves a profile by its row while the search hides rows', async () => {
+    const { core, user } = await openThree();
+    await user.type(screen.getByRole('searchbox', { name: 'Filter profiles' }), 'a');
+    await vi.waitFor(() => expect(order()).toEqual(['Media', 'Games']));
+    const games = screen.getByRole('tab', { name: 'Games' });
+    const media = screen.getByRole('tab', { name: 'Media' });
+    fireEvent.pointerDown(games, { button: 0, clientX: 10, clientY: 40 });
+    fireEvent.pointerMove(media, { clientX: 10, clientY: 10 });
+    expect(media).toHaveAttribute('data-drop', 'before');
+    fireEvent.pointerUp(media, { clientX: 10, clientY: 10 });
+    await vi.waitFor(() => expect(order()).toEqual(['Games', 'Media']));
+    screen.getByRole('tab', { name: 'Games' }).focus();
+    await user.keyboard('{Alt>}{Home}{/Alt}');
+    await vi.waitFor(() => expect(moves(core)).toHaveLength(2));
+    expect(moves(core)).toEqual([
+      { name: 'move_profile_to', source: 2, target: 1 },
+      { name: 'move_profile_to', source: 1, target: 0 },
+    ]);
+    await user.clear(screen.getByRole('searchbox', { name: 'Filter profiles' }));
+    await vi.waitFor(() => expect(order()).toEqual(['Games', 'Shortcuts', 'Media']));
   });
 
   it('moves the selected profile to a typed position', async () => {
@@ -133,17 +156,18 @@ describe('profile reorder', () => {
 describe('keyTarget', () => {
   const press = (key: string, altKey = true) => ({ key, altKey, ctrlKey: false, metaKey: false, shiftKey: false });
 
-  it('maps Alt with arrows, Home and End to a clamped row', () => {
-    expect(keyTarget(press('ArrowRight'), 1, 3)).toBe(2);
+  it('maps Alt with Up, Down, Home and End to a clamped row', () => {
+    expect(keyTarget(press('ArrowDown'), 1, 3)).toBe(2);
     expect(keyTarget(press('ArrowDown'), 2, 3)).toBe(2);
-    expect(keyTarget(press('ArrowLeft'), 0, 3)).toBe(0);
+    expect(keyTarget(press('ArrowUp'), 0, 3)).toBe(0);
     expect(keyTarget(press('Home'), 2, 3)).toBe(0);
     expect(keyTarget(press('End'), 0, 3)).toBe(2);
   });
 
   it('ignores keys without Alt, with another modifier, or that do not move', () => {
-    expect(keyTarget(press('ArrowRight', false), 1, 3)).toBeNull();
-    expect(keyTarget({ ...press('ArrowRight'), shiftKey: true }, 1, 3)).toBeNull();
+    expect(keyTarget(press('ArrowDown', false), 1, 3)).toBeNull();
+    expect(keyTarget({ ...press('ArrowDown'), shiftKey: true }, 1, 3)).toBeNull();
+    expect(keyTarget(press('ArrowRight'), 1, 3)).toBeNull();
     expect(keyTarget(press('x'), 1, 3)).toBeNull();
   });
 });

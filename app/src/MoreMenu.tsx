@@ -19,10 +19,9 @@ import { AppUpdateDialog } from './AppUpdateDialog';
 import { MENU_SECTIONS, type MenuDialog, type PageCommand } from './commands';
 import type { Command, Reply, State } from './generated/core-protocol';
 import { Button } from './Button';
+import { EXPORT_LOCATION } from './profileTransfer';
 import { SettingsDialog, type SettingsProps } from './SettingsDialog';
 import { ShortcutSheet, useSheetKey } from './ShortcutSheet';
-
-export const EXPORT_LOCATION = 'Export Location';
 
 /** The menu's open dialog and the stdlib fetch it waits for. The frame holds them, so the palette opens them too. */
 export function useMenuDialogs(state: State | null) {

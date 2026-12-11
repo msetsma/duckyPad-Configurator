@@ -6,13 +6,17 @@ const DRAG_THRESHOLD = 5;
 
 /** Alt with these keys moves the focused profile tab (edge case PR-17); the tabs ignore Alt keys. */
 const KEY_STEPS: Record<string, -1 | 1 | 'first' | 'last'> = {
-  ArrowLeft: -1,
   ArrowUp: -1,
-  ArrowRight: 1,
   ArrowDown: 1,
   Home: 'first',
   End: 'last',
 };
+
+/** A profile tab's row in `State.profile_names`. The search hides rows, so a tab's place in the list is not its row. */
+function rowOf(element: Element | null): number | null {
+  const tab = element?.closest<HTMLElement>('[role=tab][data-row]');
+  return tab ? Number(tab.dataset.row) : null;
+}
 
 interface Drag {
   source: number;
@@ -60,7 +64,7 @@ export function useProfileReorder({ count, selected, disabled, send }: ReorderOp
     const row = focusAfterMove.current;
     if (row === null || disabled) return;
     focusAfterMove.current = null;
-    list.current?.querySelectorAll<HTMLElement>('[role=tab]')[row]?.focus();
+    list.current?.querySelector<HTMLElement>(`[role=tab][data-row="${row}"]`)?.focus();
   }, [selected, count, disabled]);
 
   useEffect(() => {
@@ -70,10 +74,7 @@ export function useProfileReorder({ count, selected, disabled, send }: ReorderOp
       if (!current) return;
       if (!current.moved && Math.hypot(event.clientX - current.x, event.clientY - current.y) < DRAG_THRESHOLD) return;
       current.moved = true;
-      const tabs = [...list.current?.querySelectorAll('[role=tab]') ?? []];
-      const under = event.target instanceof Element ? event.target.closest('[role=tab]') : null;
-      const index = under ? tabs.indexOf(under) : -1;
-      const target = index < 0 ? null : index;
+      const target = event.target instanceof Element ? rowOf(event.target) : null;
       if (target !== dragging.target || dragging.source !== current.source)
         setDragging({ source: current.source, target });
     };
@@ -102,14 +103,18 @@ export function useProfileReorder({ count, selected, disabled, send }: ReorderOp
     };
   }, [dragging, disabled, send]);
 
-  /** Handles Alt+arrow, Alt+Home and Alt+End on a focused tab; returns true when it took the key. */
+  /** Handles Alt+Up, Alt+Down, Alt+Home and Alt+End on a focused tab; returns true when it took the key. */
   function onListKeyDown(event: KeyboardEvent<HTMLElement>): boolean {
-    const tabs = [...event.currentTarget.querySelectorAll<HTMLElement>('[role=tab]')];
-    const from = tabs.findIndex((tab) => tab === event.target);
-    if (from < 0) return false;
+    const target = event.target as Element;
+    const from = target.matches('[role=tab]') ? rowOf(target) : null;
+    if (from === null) return false;
     const to = keyTarget(event, from, count);
+    if (to === null && event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      event.preventDefault(); // keeps Alt+Left from going back in the webview
+      return true;
+    }
     if (to === null) return false;
-    event.preventDefault(); // also keeps Alt+Left from going back in the webview
+    event.preventDefault();
     if (to === from || disabled) return true;
     list.current = event.currentTarget;
     focusAfterMove.current = to;
@@ -120,7 +125,8 @@ export function useProfileReorder({ count, selected, disabled, send }: ReorderOp
   function tabProps(index: number) {
     const target = dragging?.target === index && dragging.source !== index;
     return {
-      'aria-keyshortcuts': 'Alt+ArrowLeft Alt+ArrowRight Alt+Home Alt+End',
+      'aria-keyshortcuts': 'Alt+ArrowUp Alt+ArrowDown Alt+Home Alt+End',
+      'data-row': index,
       'data-dragging': dragging?.source === index && dragging.target !== null ? '' : undefined,
       'data-drop': target ? (index < dragging.source ? 'before' : 'after') : undefined,
       onPointerDown: (event: PointerEvent<HTMLElement>) => {

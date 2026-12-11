@@ -174,9 +174,18 @@ export class FakeScripts {
     this.changed = false;
   }
 
-  /** A new load: the scripts and the header as loaded. */
-  reset(): void {
+  /** A key's script marks as the core sends them: a press script that is not blank, and the scripts the toy check refuses. */
+  marks(profile: string, key: KeyView): Pick<KeyView, 'has_press_script' | 'problems'> {
+    const press = this.script(profile, key, 'press');
+    const release = this.script(profile, key, 'release');
+    const scripts = release.trim() ? [press, release] : [press];
+    return { has_press_script: press.trim() !== '', problems: scripts.filter((script) => !toyCheck(script).ok).length };
+  }
+
+  /** A new load: the scripts as loaded, and the header. */
+  reset(loaded: ReadonlyMap<string, string> = new Map()): void {
     this.scripts.clear();
+    loaded.forEach((script, key) => this.scripts.set(key, script));
     this.changed = false;
     this.check = null;
     this.lastListing = null;
