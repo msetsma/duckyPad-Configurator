@@ -14,7 +14,7 @@ async function openWithThree(page: Page) {
   await expect(page.getByRole('tab', { name: 'Games', exact: true })).toHaveAttribute('aria-selected', 'true');
 }
 
-const names = (page: Page) => page.getByRole('tab');
+const names = (page: Page) => page.getByRole('tablist', { name: 'Profiles' }).getByRole('tab');
 
 test('reorder profiles by drag, keyboard and position', async ({ page }) => {
   await openWithThree(page);

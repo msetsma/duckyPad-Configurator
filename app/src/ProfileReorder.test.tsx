@@ -27,13 +27,13 @@ async function openThree() {
   return { core, user };
 }
 
-const order = () => screen.getAllByRole('tab').map((tab) => tab.textContent);
+const order = () => within(screen.getByRole('tablist', { name: 'Profiles' })).getAllByRole('tab').map((tab) => tab.textContent);
 const moves = (core: FakeCore) => core.sent.flatMap((m) => (m.type === 'cmd' && m.command.name === 'move_profile_to' ? [m.command] : []));
 
 describe('profile reorder', () => {
   it('drags a profile onto another tab and selects it at its new row', async () => {
     const { core } = await openThree();
-    const [shortcuts, , games] = screen.getAllByRole('tab');
+    const [shortcuts, , games] = within(screen.getByRole('tablist', { name: 'Profiles' })).getAllByRole('tab');
     fireEvent.pointerDown(shortcuts, { button: 0, clientX: 10, clientY: 10 });
     fireEvent.pointerMove(games, { clientX: 200, clientY: 10 });
     expect(games).toHaveAttribute('data-drop', 'after');
@@ -48,7 +48,7 @@ describe('profile reorder', () => {
 
   it('treats a press without movement as a click and cancels a drag on Escape or off the tabs', async () => {
     const { core } = await openThree();
-    const [shortcuts, media] = screen.getAllByRole('tab');
+    const [shortcuts, media] = within(screen.getByRole('tablist', { name: 'Profiles' })).getAllByRole('tab');
     fireEvent.pointerDown(media, { button: 0, clientX: 10, clientY: 10 });
     fireEvent.pointerMove(media, { clientX: 12, clientY: 11 });
     fireEvent.pointerUp(media, { clientX: 12, clientY: 11 });

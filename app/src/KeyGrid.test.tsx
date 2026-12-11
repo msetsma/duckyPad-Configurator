@@ -86,7 +86,7 @@ it('Ctrl+Z after Remove key puts the key back with its script (K10)', async () =
   await user.keyboard('{Control>}z{/Control}');
   await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true'));
   expect(core.sent.at(-1)).toMatchObject({ command: { name: 'undo_key_edit' } });
-  const box = await screen.findByRole('textbox', { name: 'On Press script' });
+  const box = await screen.findByRole('textbox', { name: 'On Press script', hidden: true });
   expect(EditorView.findFromDOM(box)!.state.doc.toString()).toBe('CONTROL c');
   await vi.waitFor(() => expect(unsaved()).toBeNull());
   expect(screen.queryByRole('button', { name: /^Undo/ })).toBeNull();
