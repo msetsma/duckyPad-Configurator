@@ -4,8 +4,9 @@ import { useRef, useState } from 'react';
 import { ActionBuilder, type BuiltLines } from './builder/ActionBuilder';
 import { writeLines } from './builder/writeLines';
 import { ScriptEditor } from './editor/ScriptEditor';
+import { textTarget } from './editor/pendingText';
 import type { TextSender } from './editor/textSender';
-import type { Command, Keywords, Reply, State } from './generated/core-protocol';
+import type { Command, Keywords, RenameKey, Reply, State } from './generated/core-protocol';
 import { KeySettings } from './KeySettings';
 import { onUndoKey } from './keyUndo';
 import { ProfileSettings } from './ProfileSettings';
@@ -67,11 +68,18 @@ export function Inspector({ state, keywords, busy, pending, stale, generation, t
       ) : scriptView && hint('This slot holds no key. Name it on the Key tab first.');
       const { slot } = editor;
       // A key's script takes the lines as an edit of its box; an empty slot becomes a key named for the action first.
+      // A name typed for the slot that the core may not hold yet goes again after the builder's, so it wins (B197);
+      // when its first line is empty the core ignores it and the builder's name stays.
       const write = ({ lines, replace, name }: BuiltLines) => {
         if (editor.exists) {
           if (scriptBox.current) writeLines(scriptBox.current, lines, replace);
-        } else void send([
-          { name: 'rename_key', profile: index, slot, text: name },
+          return;
+        }
+        const named: RenameKey = { name: 'rename_key', profile: index, slot, text: name };
+        const typed = text.pending.latest(textTarget(named));
+        void send([
+          named,
+          ...(typed ? [typed] : []),
           { name: 'store_script', profile: index, slot, tab: state.tab, text: lines },
           { name: 'check_script' },
         ]);

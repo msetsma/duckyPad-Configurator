@@ -47,3 +47,31 @@ test('a recorded shortcut makes a key in an empty slot', async ({ page }) => {
   await expect(builder(page).getByRole('group', { name: 'Keyboard shortcut' })).toBeVisible();
   await expect(builder(page).getByRole('button', { name: 'Ctrl' })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('a name typed for an empty slot stays when Add follows at once (B197)', async ({ page }) => {
+  await openFolder(page);
+  await page.getByRole('button', { name: 'Key 2, empty' }).click();
+  await builder(page).getByRole('button', { name: 'Media key' }).click();
+  await page.getByRole('textbox', { name: 'Key name', exact: true }).fill('Mine');
+  await builder(page).getByRole('button', { name: 'Add to On Press' }).click();
+  await expect(page.getByRole('textbox', { name: 'On Press script' })).toHaveText('MK_VOLUP');
+  await expect(page.getByRole('button', { name: 'Key 2, Mine' })).toBeVisible();
+});
+
+test('Escape cancels recording and Tab leaves it, keeping the key (B198)', async ({ page }) => {
+  await openFolder(page);
+  await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+  await builder(page).getByRole('button', { name: 'Keyboard shortcut' }).click();
+  await builder(page).getByRole('button', { name: 'Key to press: none' }).click();
+  await page.keyboard.press('Control+x');
+  const well = builder(page).getByRole('button', { name: /^Key to press/ });
+  await well.click();
+  await page.keyboard.press('Escape');
+  await expect(well).toHaveAccessibleName('Key to press: x');
+  await expect(well).toBeFocused();
+  await well.click();
+  await page.keyboard.press('Tab');
+  await expect(well).toHaveAccessibleName('Key to press: x');
+  await expect(well).not.toBeFocused();
+  await expect(builder(page).getByLabel('duckyScript it writes')).toHaveText('CTRL x');
+});

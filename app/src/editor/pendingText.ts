@@ -52,6 +52,12 @@ export class PendingText {
     return this.pending.get(target);
   }
 
+  /** The newest text for `target` the core may not have stored yet: the waiting one, else the newest on its way. */
+  latest(target: string): FlushEdit | undefined {
+    const sent = [...this.inFlight].filter((entry) => textTarget(entry.edit) === target);
+    return this.pending.get(target) ?? sent.at(-1)?.edit;
+  }
+
   // --- the boxes ---------------------------------------------------------------
 
   /** The box's text changed. */

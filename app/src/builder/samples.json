@@ -19,6 +19,7 @@
   { "action": { "kind": "mouse", "mouse": { "do": "scroll", "lines": -3 } }, "script": "MOUSE_WHEEL -3" },
   { "action": { "kind": "delay", "ms": 0 }, "script": "DELAY 0" },
   { "action": { "kind": "delay", "ms": 250 }, "script": "DELAY 250" },
+  { "action": { "kind": "delay", "ms": 4294967295 }, "script": "DELAY 4294967295" },
   { "action": { "kind": "profile", "to": { "go": "to", "name": "Num Pad" } }, "script": "GOTO_PROFILE Num Pad" },
   { "action": { "kind": "profile", "to": { "go": "next" } }, "script": "NEXT_PROFILE" },
   { "action": { "kind": "profile", "to": { "go": "prev" } }, "script": "PREV_PROFILE" },
