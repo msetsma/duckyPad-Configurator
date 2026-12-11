@@ -1,6 +1,6 @@
 import { undo } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render,screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { App } from '../App';
@@ -77,6 +77,62 @@ it('makes a key in an empty slot, named for the action', async () => {
   await screen.findByRole('button', { name: 'Key 2, Text' });
   expect(commands(fake)).toContainEqual({ name: 'rename_key', profile: 0, slot: 1, text: 'Text' });
   await waitFor(() => expect(textOf(pressBox())).toBe('STRINGLN hello'));
+});
+
+// B197: the name the user typed goes to the core before the builder's lines, whether it still waits for the pause
+// in typing or the name box's blur sent it already; the builder's own name must not replace it.
+it.each([
+  ['still waiting for the pause in typing', (add: HTMLElement) => { fireEvent.click(add); }],
+  ['sent by the name box losing focus', (add: HTMLElement, user: ReturnType<typeof userEvent.setup>) => user.click(add)],
+])('keeps the name typed for an empty slot, %s (B197)', async (_, click) => {
+  const { fake, user } = await openFolder();
+  await user.click(screen.getByRole('button', { name: 'Key 2, empty' }));
+  await user.click(await screen.findByRole('button', { name: 'Media key' }));
+  await user.type(screen.getByRole('textbox', { name: 'Key name' }), 'Mine');
+  await click(within(builder()).getByRole('button', { name: 'Add to On Press' }), user);
+  await waitFor(() => expect(commands(fake)).toContainEqual(expect.objectContaining({ name: 'check_script' })));
+  expect(commands(fake).flatMap((c) => (c.name === 'rename_key' ? [c.text] : [])).at(-1)).toBe('Mine');
+  await screen.findByRole('button', { name: 'Key 2, Mine' });
+  await waitFor(() => expect(textOf(pressBox())).toBe('MK_VOLUP'));
+});
+
+it('cancels recording on Escape and leaves it on Tab, keeping the key (B198)', async () => {
+  const { user } = await openFolder();
+  await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
+  await user.click(await screen.findByRole('button', { name: 'Keyboard shortcut' }));
+  await user.click(within(builder()).getByRole('button', { name: 'Key to press: none' }));
+  await user.keyboard('{Control>}x{/Control}');
+  expect(written()).toHaveTextContent('CTRL x');
+
+  const well = within(builder()).getByRole('button', { name: 'Key to press: x' });
+  await user.click(well);
+  expect(well).toHaveAccessibleName('Key to press: waiting for a key');
+  await user.keyboard('{Escape}');
+  expect(well).toHaveAccessibleName('Key to press: x');
+  expect(well).toHaveFocus();
+  expect(written()).toHaveTextContent('CTRL x');
+
+  await user.click(well);
+  await user.keyboard('{Tab}');
+  expect(well).toHaveAccessibleName('Key to press: x');
+  expect(well).not.toHaveFocus();
+  expect(written()).toHaveTextContent('CTRL x');
+  // TAB and ESC stay reachable as named keys.
+  const named = within(builder()).getByRole('combobox', { name: 'Named key' });
+  for (const key of ['TAB', 'ESC']) expect(within(named).getByRole('option', { name: key })).toBeInTheDocument();
+});
+
+it('refuses a delay the compiler would wrap (B199)', async () => {
+  const { user } = await openFolder();
+  await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
+  await user.click(await screen.findByRole('button', { name: 'Delay' }));
+  const ms = within(builder()).getByRole('spinbutton', { name: 'Milliseconds' });
+  await user.clear(ms);
+  await user.type(ms, '4294967296');
+  expect(within(builder()).getByRole('button', { name: 'Add to On Press' })).toBeDisabled();
+  await user.clear(ms);
+  await user.type(ms, '4294967295');
+  expect(written()).toHaveTextContent('DELAY 4294967295');
 });
 
 it('records a shortcut from the keyboard', async () => {
