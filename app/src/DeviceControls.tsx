@@ -2,6 +2,7 @@
 // gate and the load (`connect`), and asks every question; the page sends the command and shows the state.
 import { Button as UiButton } from '@ui-sdk/react/button';
 import { Button } from './Button';
+import { CONNECT_KEYS } from './shortcuts';
 import type { Command, Reply, State } from './generated/core-protocol';
 
 interface DeviceControlsProps {
@@ -17,7 +18,7 @@ interface DeviceControlsProps {
 export function ConnectButton({ state, busy, pending, send }: DeviceControlsProps) {
   return (
     <UiButton render={<Button icon="plug" />} focusableWhenDisabled={pending} disabled={!state || busy || pending}
-      aria-keyshortcuts="Control+Shift+K Meta+Shift+K" onClick={() => void send({ name: 'connect' })}>
+      aria-keyshortcuts={CONNECT_KEYS} onClick={() => void send({ name: 'connect' })}>
       {busy && state?.operation === 'connect' ? 'Connecting...' : 'Connect'}
     </UiButton>
   );
