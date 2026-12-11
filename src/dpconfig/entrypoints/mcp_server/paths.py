@@ -56,17 +56,22 @@ class Workspace:
 
 
 def under_root(ws: Workspace, real: Path) -> Path | None:
-    """The path of ``real`` below the root, or None when it is not inside.
+    """The path of ``real`` below the root, or None when it is not inside (``_below``)."""
+    return _below(ws.root.resolve(), real)
 
-    The test is on identity (``samefile`` of ``real`` and each of its parents with the root), so a root
-    given in other letter case than the folder has, or through a firmlink (``/System/Volumes/Data``), still
-    holds the paths that lead into it. It does not lower-case the paths, as ``_path_text`` does for the
-    mount-point match: that would let ``/data/Root`` pass for ``/data/root`` on a case-sensitive file system.
+
+def _below(folder: Path, real: Path) -> Path | None:
+    """The path of ``real`` below ``folder``, or None when it is not inside.
+
+    The test is on identity (``samefile`` of ``real`` and each of its parents with ``folder``), so ``real``
+    given in other letter case than the folder has, through a firmlink (``/System/Volumes/Data``) or through a
+    Windows share, is still inside it. A part of ``real`` that does not exist yet matches nothing, so the
+    parents that exist decide. It does not lower-case the paths, as ``_path_text`` does for the mount-point
+    match: that would let ``/data/Root`` pass for ``/data/root`` on a case-sensitive file system.
     """
-    root = ws.root.resolve()
-    if real.is_relative_to(root):
-        return real.relative_to(root)
-    return next((real.relative_to(p) for p in (real, *real.parents) if _same_folder(root, p)), None)
+    if real.is_relative_to(folder):
+        return real.relative_to(folder)
+    return next((real.relative_to(p) for p in (real, *real.parents) if _same_folder(folder, p)), None)
 
 
 def _same_folder(first: Path, second: Path) -> bool:
@@ -195,7 +200,7 @@ def writable(ws: Workspace, path: Path, given: str) -> Path:
             'duckyPad Configurator Connect the pad, Import the zip and Save. Import reads the Pro layout: for a '
             '"2020" tree, follow the 2020 steps in the server instructions instead.'
         )
-    if path.is_relative_to(Path(ws.app_data).resolve()):
+    if _below(Path(ws.app_data).resolve(), path) is not None:
         raise RefusedError(
             f'{shown(ws, path)} is inside the duckyPad Configurator data folder (backups and the duckyPad 2020 mirror). '
             'Write to another folder.'
