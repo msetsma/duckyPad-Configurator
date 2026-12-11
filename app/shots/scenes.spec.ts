@@ -105,6 +105,19 @@ const SCENES: Record<string, (page: Page, info: TestInfo) => Promise<void>> = {
     await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
     await snap(page, info, '12-shortcuts');
   },
+  async '13-knob-action'(page, info) {
+    await openFolder(page);
+    await page.getByRole('button', { name: /^Encoder 1 turn right/ }).click();
+    await page.getByRole('textbox', { name: 'Key name', exact: true }).fill('Vol+');
+    await expect(page.getByRole('textbox', { name: 'On Press script' })).toBeVisible();
+    await snap(page, info, '13-knob-action');
+  },
+  async '14-profile-settings'(page, info) {
+    await openFolder(page);
+    await page.getByRole('checkbox', { name: 'Custom key-down color' }).click();
+    await expect(page.getByRole('button', { name: 'Activation color' })).toBeEnabled();
+    await snap(page, info, '14-profile-settings');
+  },
   // The main flow at a human pace, for video review (`pnpm shots --video --only=tour`).
   // Each beat also saves a frame; the frames end up in one contact sheet, 99-tour-sheet.png.
   async '99-tour'(page, info) {
