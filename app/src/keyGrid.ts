@@ -29,6 +29,14 @@ export function switchOrder(visible: readonly number[], landscape: boolean): num
   return [...switches].sort((a, b) => (b % GRID_COLUMNS - a % GRID_COLUMNS) || (a - b));
 }
 
+/**
+ * A switch's place on the upright pad, 1-based for CSS grid lines. The drawn pad keeps these places and turns
+ * as a whole for landscape, so the screen order of `switchOrder` and the drawing agree.
+ */
+export function portraitCell(slot: number): { row: number; column: number } {
+  return { row: Math.floor(slot / GRID_COLUMNS) + 1, column: slot % GRID_COLUMNS + 1 };
+}
+
 /** Columns of the switch grid on screen: 5 rotated, else 3 on a 2020 and 4 on a Pro. */
 export function switchColumns(model: DeviceModel, landscape: boolean): number {
   if (landscape) return GRID_ROWS;
@@ -42,16 +50,19 @@ export function switchCaption(slot: number, model: DeviceModel, key: KeyView | u
   return `Key ${Math.floor(slot / GRID_COLUMNS) * columns + slot % GRID_COLUMNS + 1}`;
 }
 
+/** The knob of an encoder slot: 1 is the upper knob (RE1), 2 the lower one. */
+export function encoderKnob(slot: number): 1 | 2 {
+  return slot - ENCODER_SLOTS.first < 3 ? 1 : 2;
+}
+
 /** The rotary encoder captions: RE1 is the upper knob; turn right, turn left, push. */
 export function encoderCaption(slot: number): string {
-  const offset = slot - ENCODER_SLOTS.first;
-  return `RE${offset < 3 ? 1 : 2} ${['→', '←', '↓'][offset % 3]}`;
+  return `RE${encoderKnob(slot)} ${['→', '←', '↓'][(slot - ENCODER_SLOTS.first) % 3]}`;
 }
 
 /** The spoken form of `encoderCaption`. */
 export function encoderName(slot: number): string {
-  const offset = slot - ENCODER_SLOTS.first;
-  return `Encoder ${offset < 3 ? 1 : 2} ${['turn right', 'turn left', 'push'][offset % 3]}`;
+  return `Encoder ${encoderKnob(slot)} ${['turn right', 'turn left', 'push'][(slot - ENCODER_SLOTS.first) % 3]}`;
 }
 
 /** `CH1` to `CH8` on every module page. */

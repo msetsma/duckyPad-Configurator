@@ -109,10 +109,11 @@ describe('app frame', () => {
     }));
     const keys = within(await screen.findByRole('list', { name: 'Keys' })).getAllByRole('listitem');
     expect(keys[0]).toHaveTextContent('Key 3(no name)Second');
-    expect(keys[0].style.backgroundColor).toBe('rgb(170, 255, 238)');
-    expect(keys[0].style.color).toBe('black');
+    // The cap's colour and text colour (F18 R4 draws the cap from them).
+    expect(keys[0].style.getPropertyValue('--c')).toBe('#aaffee');
+    expect(keys[0].style.getPropertyValue('--t')).toBe('black');
     expect(keys[1]).toHaveTextContent('Key 6+');
-    expect(keys[1].style.backgroundColor).toBe('rgb(35, 86, 137)');
+    expect(keys[1].style.getPropertyValue('--c')).toBe('#235689');
   });
 
   it('shows an unreadable stdout line as an error', async () => {

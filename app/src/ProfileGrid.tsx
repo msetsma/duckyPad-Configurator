@@ -3,9 +3,11 @@ import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { Button } from './Button';
 import type { KeyView, MoveKey, ProfileView, SelectKey, SetLandscape, State, TurnPage, UndoKeyEdit } from './generated/core-protocol';
 import {
-  arrowTarget, channelCaption, encoderCaption, encoderName, isChannel, isEncoder, switchCaption, switchColumns, switchOrder,
+  arrowTarget, channelCaption, encoderCaption, encoderKnob, encoderName, isChannel, isEncoder, portraitCell, switchCaption,
+  switchColumns, switchOrder,
 } from './keyGrid';
 import { undoLabel } from './keyUndo';
+import { PadSide } from './PadSide';
 import { useKeyDrag } from './useKeyDrag';
 
 export type KeyGridCommand = SelectKey | MoveKey | TurnPage | SetLandscape | UndoKeyEdit;
@@ -24,7 +26,6 @@ interface Block {
   className: string;
   slots: number[];
   columns: number;
-  style?: CSSProperties;
 }
 
 export function ProfileGrid({ state, profile, disabled, send }: GridProps) {
@@ -80,15 +81,16 @@ ${profile.name}`;
     return caption(slot);
   }
 
-  const switches = switchOrder(visible, profile.landscape);
-  const blocks: Block[] = [{
-    label: 'Keys', className: 'pad-keys', slots: switches, columns: switchColumns(model, profile.landscape),
-  }];
+  const switchBlock: Block = {
+    label: 'Keys', className: 'pad-keys', slots: switchOrder(visible, profile.landscape), columns: switchColumns(model, profile.landscape),
+  };
   const encoders = visible.filter(isEncoder);
   const channels = visible.filter(isChannel);
-  if (encoders.length) blocks.push({ label: 'Encoders', className: 'encoder-keys', slots: encoders, columns: 3 });
-  if (channels.length) blocks.push({ label: 'Expansion channels', className: 'module-keys', slots: channels, columns: 4 });
-  blocks[0].style = { gridTemplateColumns: `repeat(${blocks[0].columns}, 1fr)` };
+  // The knob actions list down beside the pad; the channels run in one row along the module.
+  const encoderBlock: Block | null = encoders.length
+    ? { label: 'Encoders', className: 'encoder-keys', slots: encoders, columns: 1 } : null;
+  const channelBlock: Block | null = channels.length
+    ? { label: 'Expansion channels', className: 'module-keys', slots: channels, columns: channels.length } : null;
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, block: Block, slot: number) {
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
@@ -124,20 +126,35 @@ ${profile.name}`;
     select(slot);
   }
 
+  /**
+   * One slot: a keycap on the pad, a knob action beside it or a channel on the module. A cap keeps its upright
+   * place in the grid (`portraitCell`), so the whole pad turns for landscape while the list follows screen order.
+   */
   function face(block: Block, slot: number, tabbable: boolean) {
     const key: KeyView | undefined = keys.get(slot);
     const nameless = !key?.name?.trim();
+    // An unnamed key recedes like an unlit one when the profile dims unused keys (UA-6).
     const dim = profile.dim_unused && nameless;
-    const background = dim ? undefined : key?.background ?? profile.bg_color;
     const selected = state.selected_key === slot;
-    const narrow = block.className !== 'pad-keys';
+    const cap = block === switchBlock;
     const target = drag?.destination === slot || (carry !== null && carry !== slot && focusSlot === slot);
     const description = key ? (nameless ? 'no name' : key.label.replace(/\n/g, ' ')) : 'empty';
-    const classes = ['key-face', selected && 'selected', (drag?.source === slot || carry === slot) && 'dragged', target && 'drop-target']
-      .filter(Boolean).join(' ');
+    const classes = [cap ? 'cap' : isEncoder(slot) ? 'knob-action' : 'channel', dim && 'dim', selected && 'selected',
+      (drag?.source === slot || carry === slot) && 'dragged', target && 'drop-target'].filter(Boolean).join(' ');
+    const cell = cap ? portraitCell(slot) : null;
+    const style = {
+      '--c': dim ? undefined : key?.background ?? profile.bg_color, '--t': dim ? undefined : key?.foreground,
+      gridRow: cell?.row, gridColumn: cell?.column,
+    } as CSSProperties;
+    const content = <>
+      <span className="key-number">{caption(slot)}</span>
+      {key ? <span className="key-label">{nameless ? '(no name)' : key.label}
+        {nameless && !isEncoder(slot) && key.name_line2 && <small>{key.name_line2}</small>}
+      </span> : <span className="empty-key" aria-hidden="true">+</span>}
+      {target && <span className="move-mark" aria-hidden="true">{cap ? 'move\nhere' : 'move'}</span>}
+    </>;
     return (
-      <li key={slot} className={classes} data-slot={slot}
-        style={{ backgroundColor: background, color: dim ? undefined : key?.foreground }}>
+      <li key={slot} className={classes} data-slot={slot} style={style}>
         <button type="button" className="key-hit" aria-label={`${spoken(slot)}, ${description}`} aria-pressed={selected}
           aria-disabled={!editable || undefined} tabIndex={tabbable ? 0 : -1}
           ref={(element) => { if (element) buttons.current.set(slot, element); else buttons.current.delete(slot); }}
@@ -145,11 +162,7 @@ ${profile.name}`;
           onPointerDown={(event) => start(slot, event)}
           onClick={() => onClick(slot)}
           onKeyDown={(event) => onKeyDown(event, block, slot)}>
-          <span className="key-number">{caption(slot)}</span>
-          {key ? <span className="key-label">{nameless ? '(no name)' : key.label}
-            {nameless && !isEncoder(slot) && key.name_line2 && <small>{key.name_line2}</small>}
-          </span> : <span className="empty-key" aria-hidden="true">+</span>}
-          {target && <span className="move-mark" aria-hidden="true">{narrow ? 'move' : 'move\nhere'}</span>}
+          {cap ? <span className="cap-face">{content}</span> : <><span className="swatch" />{content}</>}
         </button>
       </li>
     );
@@ -164,48 +177,52 @@ ${profile.name}`;
 
   function list(block: Block) {
     const stop = tabStop(block);
+    const style = block === switchBlock && profile.kd_color ? { '--kd': profile.kd_color } as CSSProperties : undefined;
     return (
-      <ol className={block.className} aria-label={block.label} style={block.style}>
+      <ol className={block.className} aria-label={block.label} style={style}>
         {block.slots.map((slot) => face(block, slot, slot === stop))}
       </ol>
     );
   }
 
   const carried = carry !== null ? spoken(carry) : null;
+  const pro = model !== 'dp20';
+  const knob = state.selected_key !== null && isEncoder(state.selected_key) ? encoderKnob(state.selected_key) : null;
   return (
     <div className="profile-grid" ref={grid}>
-      <section>
-        <div className="grid-heading">
-          <h2>{profile.name}</h2>
-          {/* Two states only: upright and a quarter turn left, the two config.txt can store (KY-16). */}
-          <UiButton render={<Button icon="rotate" className="rotate" />} focusableWhenDisabled disabled={!editable}
-            aria-pressed={profile.landscape} title="Turn the pad a quarter to the left"
-            onClick={() => send({ name: 'set_landscape', value: !profile.landscape })}>
-            Rotate
-          </UiButton>
-        </div>
-        <p className="grid-hint" aria-live="polite">
-          {carried ? `Moving ${carried}: pick a slot and press Enter to swap, Esc to cancel.`
-            : drag ? 'Drop on a slot to swap the two keys.'
-            : state.selected_key === null ? 'Select a key. Click to edit, drag to rearrange (keyboard: arrows, Enter, M to move).'
-            : 'Click to edit, drag to rearrange (keyboard: arrows, Enter, M to move).'}
-          {undo && !carried && !drag && (
-            <Button tier="quiet" className="undo" disabled={!editable}
-              onClick={() => send({ name: 'undo_key_edit' })}>{undoLabel(undo)}</Button>
-          )}
-        </p>
-        {list(blocks[0])}
-      </section>
-      {blocks.length > 1 && (
-        <div className="aux-keys">
-          {encoders.length > 0 && (
-            <section>
-              <h3>Encoders</h3>
-              {list(blocks[1])}
-            </section>
-          )}
-          {channels.length > 0 && (
-            <section>
+      <div className="grid-heading">
+        <h2>{profile.name}</h2>
+        {/* Two states only: upright and a quarter turn left, the two config.txt can store (KY-16). */}
+        <UiButton render={<Button icon="rotate" className="rotate" />} focusableWhenDisabled disabled={!editable}
+          aria-pressed={profile.landscape} title="Turn the pad a quarter to the left"
+          onClick={() => send({ name: 'set_landscape', value: !profile.landscape })}>
+          Rotate
+        </UiButton>
+      </div>
+      <p className="grid-hint" aria-live="polite">
+        {carried ? `Moving ${carried}: pick a slot and press Enter to swap, Esc to cancel.`
+          : drag ? 'Drop on a slot to swap the two keys.'
+          : state.selected_key === null ? 'Select a key. Click to edit, drag to rearrange (keyboard: arrows, Enter, M to move).'
+          : 'Click to edit, drag to rearrange (keyboard: arrows, Enter, M to move).'}
+        {undo && !carried && !drag && (
+          <Button tier="quiet" className="undo" disabled={!editable}
+            onClick={() => send({ name: 'undo_key_edit' })}>{undoLabel(undo)}</Button>
+        )}
+      </p>
+      {/* The pad as hardware (F18 R4). Its size follows this area, never the selection or the hint. */}
+      <div className="pad-area" data-model={pro ? 'pro' : 'dp20'} data-landscape={profile.landscape || undefined}>
+        <div className="pad-scene">
+          <div className="rig">
+            <div className="pad-wrap">
+              <div className="device" role="group" aria-label={pro ? 'duckyPad Pro' : 'duckyPad 2020'}>
+                {list(switchBlock)}
+                <PadSide pro={pro} name={profile.name} knob={knob} />
+              </div>
+            </div>
+            {encoderBlock && list(encoderBlock)}
+          </div>
+          {channelBlock && (
+            <section className="expansion">
               <div className="module-heading">
                 <h3>Expansion module {state.expansion_page + 1}</h3>
                 <UiButton render={<Button icon="left" />} focusableWhenDisabled disabled={!editable} aria-label="Previous module"
@@ -215,11 +232,11 @@ ${profile.name}`;
                   aria-keyshortcuts="]" title="Next module (])"
                   onClick={() => send({ name: 'turn_page', direction: 'next' })} />
               </div>
-              {list(blocks[blocks.length - 1])}
+              {list(channelBlock)}
             </section>
           )}
         </div>
-      )}
+      </div>
     </div>
   );
 }
