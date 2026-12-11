@@ -2,7 +2,7 @@
 // dpconfig.entrypoints.core_process.ts_types. Do not edit; regenerate from the repo root with
 // uv --directory src run python -m dpconfig.entrypoints.core_process.ts_types
 
-export const PROTOCOL = 6;
+export const PROTOCOL = 7;
 
 /** `State.operation` while another core holds the one-core lock: every edit and operation is refused. */
 export const OTHER_SESSION = 'other_session';
@@ -437,6 +437,8 @@ export interface HelloReply {
  * check (no ``--app-version`` at start); ``stdlib_fetch`` is None before the first "Fetch Latest".
  * ``key_undo`` is the key edit ``undo_key_edit`` undoes, None when there is none.
  * ``fw_update`` is the firmware update label of the connected duckyPad (D8).
+ * ``connect_hint`` is set by a Connect whose scan found no duckyPad it could open, and cleared by
+ * one whose scan found one (F18 R8). ``backups_dir`` is the folder Save writes its backups to.
  * ``settings`` are the app settings (``AppSettings``).
  */
 export interface State {
@@ -465,6 +467,8 @@ export interface State {
   readonly app_update: AppUpdate | null;
   readonly stdlib_fetch: StdlibFetch | null;
   readonly fw_update: FirmwareUpdate;
+  readonly connect_hint: ConnectHint | null;
+  readonly backups_dir: string;
   readonly settings: AppSettings;
 }
 
@@ -554,6 +558,17 @@ export interface AppUpdate {
  * it runs, every edit and operation is refused, never queued.
  */
 export type CommandKind = 'query' | 'edit' | 'operation';
+
+/**
+ * Why the last Connect's scan loaded nothing (``title``) and what to try (``text``) (``connect_prompts.scan_hint``).
+ *
+ * No duckyPad found, or one found that could not be opened: then ``text`` is the Input Monitoring
+ * hint on macOS, the udev rule hint on Linux, and the core's tips on Windows.
+ */
+export interface ConnectHint {
+  readonly title: string;
+  readonly text: string;
+}
 
 /** How the loaded profiles reach their target: none yet, a local folder, the Pro's drive, or 2020 HID files. */
 export type ConnectionKind = 'none' | 'local_dir' | 'usb_drive' | 'hid';

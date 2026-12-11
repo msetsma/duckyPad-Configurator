@@ -32,7 +32,8 @@ export interface Transport {
   onMessage(fn: (msg: unknown) => void): Promise<() => void>;
   onShell(fn: (event: ShellEvent) => void): Promise<() => void>;
   coreStatus(): Promise<CoreStatus>;
-  pickPath(kind: 'askdirectory' | 'askopenfilename', title: string | null): Promise<string | null>;
+  /** A native picker; it starts in `directory`, or where the OS chooses without one. */
+  pickPath(kind: 'askdirectory' | 'askopenfilename', title: string | null, directory?: string): Promise<string | null>;
   /** null follows the OS theme. */
   setWindowTheme(theme: WindowTheme): Promise<void>;
   setWindowTitle(title: string): Promise<void>;

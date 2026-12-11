@@ -1,7 +1,7 @@
 // The fake core's Connect (slice 4.9): the questions and status lines of `connect_flow.connect_button_click`
 // in their order, after the flush and the unsaved question (`fake.ts`). No device is reached. `FakeConnectSetup`
 // holds what the scan, the firmware check, the Pro's drive and the 2020's SD dump would answer.
-import type { DeviceChoice, FirmwareUpdate, Question } from '../generated/core-protocol';
+import type { ConnectHint, DeviceChoice, FirmwareUpdate, Question } from '../generated/core-protocol';
 
 type Ask = (question: Omit<Question, 'type' | 'id' | 'choices' | 'devices' | 'buttons'> & Partial<Pick<Question, 'choices' | 'devices' | 'buttons'>>) => Promise<unknown>;
 
@@ -47,12 +47,19 @@ export interface ConnectHost {
   load(device: FakeDevice, root: string, label: FirmwareUpdate): void;
   /** A page the gate opened: the firmware guide or the app's releases. */
   opened(link: string): void;
+  /** What the scan found, as `State.connect_hint`. */
+  hint(hint: ConnectHint | null): void;
 }
 
-const NOT_FOUND_TEXT = 'duckyPad not found!\n\n* Use Upper USB Port\n\n* Ensure not in Bluetooth Mode\n\n' +
-  '* Try Another Cable\n\n* Try an USB Hub\n\nClick OK to Select a Local Folder';
-const SCAN_FAILED_TEXT = "duckyPad detected, but I couldn't talk to it!\n\n* Close other apps using duckyPad\n\n" +
-  '* Unplug and replug it\n\n* Try another USB port\n\nClick OK to select a folder manually.';
+// `connect_prompts.scan_hint` on Windows; the question adds the folder offer.
+const NOT_FOUND_HINT: ConnectHint = {
+  title: 'duckyPad not found!',
+  text: '* Use Upper USB Port\n\n* Ensure not in Bluetooth Mode\n\n* Try Another Cable\n\n* Try an USB Hub',
+};
+const SCAN_FAILED_HINT: ConnectHint = {
+  title: "duckyPad detected, but I couldn't talk to it!",
+  text: '* Close other apps using duckyPad\n\n* Unplug and replug it\n\n* Try another USB port',
+};
 const STORAGE_TIMEOUT_TEXT = "duckyPad didn't show up in time!\n\nTry pressing the connect button again.";
 const EMPTY_HID_TEXT = 'Empty HID response!\n\nTry a different USB Port\nOr a USB Hub';
 const MODEL_NAMES = { pro: 'duckyPad Pro', dp20: 'duckyPad(2020)', unknown: 'Unknown' } as const;
@@ -96,10 +103,13 @@ export async function fakeConnect(host: ConnectHost): Promise<void> {
   const setup = host.setup();
   const { devices } = setup;
   if (devices === null || devices.length === 0) {
-    const message = devices === null ? SCAN_FAILED_TEXT : NOT_FOUND_TEXT;
+    const hint = devices === null ? SCAN_FAILED_HINT : NOT_FOUND_HINT;
+    host.hint(hint);
+    const message = `${hint.title}\n\n${hint.text}\n\nOr open a local folder.`;
     if ((await host.ask({ kind: 'askokcancel', title: 'Info', message })) === true) await host.openFolder();
     return;
   }
+  host.hint(null);
   let device = devices[0];
   if (devices.length > 1) {
     const choices = devices.map((d) => {

@@ -74,6 +74,8 @@ const IDLE: Omit<State, 'version'> = {
   app_update: null,
   stdlib_fetch: null,
   fw_update: FW_UNKNOWN,
+  connect_hint: null,
+  backups_dir: '/appdata/profile_backups',
   settings: { backup_keep: 20, ui_scale: 1 },
 };
 
@@ -122,6 +124,8 @@ export class FakeCore implements Transport {
   readonly logged: { level: LogLevel; message: string }[] = [];
   /** Every zip a fake Export wrote, for tests. */
   readonly exported: string[] = [];
+  /** The folder each picker the page opened started in (null: the OS's choice), for tests. */
+  readonly pickedIn: (string | null)[] = [];
   /** Every release the page asked to install, for tests. */
   readonly installed: string[] = [];
   /** Why a fake update install fails, or null when it succeeds (tests change it). */
@@ -387,7 +391,8 @@ export class FakeCore implements Transport {
     return { startError: null, exited: this.exited, exitCode: this.exitCode, logPath: null };
   }
 
-  async pickPath(_kind: 'askdirectory' | 'askopenfilename', _title: string | null): Promise<string | null> {
+  async pickPath(_kind: 'askdirectory' | 'askopenfilename', _title: string | null, directory?: string): Promise<string | null> {
+    this.pickedIn.push(directory ?? null);
     return this.pickerPath;
   }
 
@@ -531,6 +536,7 @@ export class FakeCore implements Transport {
       reset: () => this.publish({ editable: false, selected_key: null, key_editor: null }),
       load: (device, root, label) => this.loadTree(root, device.model === 'pro' ? 'pro' : 'dp20', device.model === 'pro' ? 'usb_drive' : 'hid', label),
       opened: (link) => void this.opened.push(`link:${link}`),
+      hint: (hint) => this.publish({ connect_hint: hint }),
     };
   }
 

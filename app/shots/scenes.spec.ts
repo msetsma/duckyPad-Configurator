@@ -38,9 +38,29 @@ async function contactSheet(page: Page, info: TestInfo, frames: readonly Buffer[
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
+/** A Connect with nothing plugged in, its question cancelled: the empty state with the core's hint. */
+async function noDevice(page: Page) {
+  await page.evaluate(() => {
+    window.__fakeCore!.connectSetup = { devices: [], fwUpdate: 'unknown', driveTimeout: false, dumpFails: false };
+  });
+  await button(page, 'Connect a duckyPad').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('note', { name: 'duckyPad not found!' })).toBeVisible();
+}
+
 const SCENES: Record<string, (page: Page, info: TestInfo) => Promise<void>> = {
   async '01-empty'(page, info) {
+    await expect(button(page, 'Connect a duckyPad')).toBeEnabled();
     await snap(page, info, '01-empty');
+  },
+  async '20-no-device'(page, info) {
+    await noDevice(page);
+    await snap(page, info, '20-no-device');
+  },
+  async '21-no-device-narrow'(page, info) {
+    await page.setViewportSize({ width: 900, height: 640 });
+    await noDevice(page);
+    await snap(page, info, '21-no-device-narrow');
   },
   async '02-pro-loaded'(page, info) {
     await openFolder(page);

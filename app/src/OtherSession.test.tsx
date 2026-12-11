@@ -31,7 +31,7 @@ describe('another session holds the core lock', () => {
     await startGated();
     expect(status()).toHaveTextContent('Editing starts here when it closes or finishes its Save.');
     expect(button('Open folder')).toBeDisabled();
-    expect(button(/^Connect/)).toBeDisabled();
+    expect(button(/^Connect(ing\.\.\.)?$/)).toBeDisabled();
     expect(button(/^Sav/)).toBeDisabled();
   });
 

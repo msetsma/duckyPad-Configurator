@@ -20,7 +20,8 @@ export const tauriTransport: Transport = {
     };
   },
   coreStatus: () => invoke<CoreStatus>('core_status'),
-  pickPath: (kind, title) => invoke<string | null>('pick_path', { folder: kind === 'askdirectory', title }),
+  pickPath: (kind, title, directory) =>
+    invoke<string | null>('pick_path', { folder: kind === 'askdirectory', title, directory: directory ?? null }),
   setWindowTheme: (theme: WindowTheme) => getCurrentWindow().setTheme(theme),
   setWindowTitle: (title: string) => getCurrentWindow().setTitle(title),
   setZoom: (factor: number) => getCurrentWebview().setZoom(factor),

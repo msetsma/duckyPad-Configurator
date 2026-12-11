@@ -126,9 +126,17 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .pad-stage { container-type: size; min-width: 0; min-height: 0; display: flex; align-items: safe center; justify-content: safe center;
   overflow: auto; padding: var(--space-4) var(--space-5); background: var(--canvas); }
 @media (max-width: 1100px) { .pad-stage { padding: var(--space-3); } }
-.empty-state { background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--radius-xl); padding: 20px var(--space-5);
-  box-shadow: var(--shadow-pop); text-align: center; display: grid; gap: 10px; width: min(340px, 100%); }
+/* Empty state (F18 R8): the three ways in, then the last Connect's hint. */
+.empty-state { background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--radius-xl); padding: var(--space-5);
+  box-shadow: var(--shadow-pop); text-align: center; display: grid; gap: var(--space-3); width: min(520px, 100%); }
+.empty-state h2 { margin: 0; font: 600 var(--text-xl)/1.2 var(--font-display); }
 .empty-state p, .loaded { margin: 0; color: var(--ink-2); }
+.empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-1); }
+.empty-hint { display: grid; gap: var(--space-1); text-align: left; padding: var(--space-3); border-radius: var(--radius-md);
+  background: var(--surface-2); border: 1px solid var(--line); border-left: 3px solid var(--warn); }
+.empty-hint b { color: var(--ink); }
+.empty-hint p { white-space: pre-line; }
+.empty-hint ul { margin: 0; padding-left: var(--space-4); color: var(--ink-2); }
 .profile-panel { flex: 1; align-self: stretch; display: flex; min-width: 0; min-height: 0; }
 
 /* Inspector (right): Key, Script and Profile tabs; the open panel scrolls on its own. */

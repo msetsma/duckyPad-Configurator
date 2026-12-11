@@ -14,25 +14,44 @@ install as ``UDEV_RULE_PATH``, so a failed open there gets the udev rule hint. T
 core process passes the hint in ``ConnectDeps`` and asks ``open_failed_text``
 instead of the platform's question; a caller that passes no hint (the CLI ``push``)
 gets the platform's question, "run me in sudo" on Linux included.
+
+F18 R8: ``scan_hint`` is what a scan that loaded nothing means, as a title and what to try. The
+new app shows it in its empty state, so the hint stays in view after the question is gone. The
+questions use the same texts.
 """
 
-from dpconfig.service_layer.ui_ports import Buttons
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from dpconfig.service_layer.ui_ports import Buttons, DeviceInfo
 
 
 __all__ = [
     'INPUT_MONITORING_HINT',
     'MAC_SCAN_FAILED_BUTTONS',
+    'NOT_FOUND_TEXT',
     'OPEN_FOLDER',
     'UDEV_RULE_HINT',
     'UDEV_RULE_PATH',
     'UNSAVED_BUTTONS',
     'UNSAVED_TEXT',
     'UNSAVED_TITLE',
+    'ScanHint',
     'open_failed_hint',
     'open_failed_text',
     'scan_failed_asks_yes_no',
     'scan_failed_text',
+    'scan_hint',
 ]
+
+
+@dataclass(frozen=True)
+class ScanHint:
+    """Why a scan loaded nothing (``title``) and what to try (``text``)."""
+
+    title: str
+    text: str
+
 
 UNSAVED_TITLE = 'Unsaved changes'
 UNSAVED_TEXT = 'Some changes are not saved. Connecting replaces them.\n\nConnect without saving?'
@@ -44,12 +63,17 @@ _OR_FOLDER = 'Or open a local folder.'
 
 _MAC_TEXT = f'duckyPad detected, but I need additional permissions!\n\n{_OR_FOLDER}'
 _LINUX_TEXT = f'duckyPad detected, but please run me in sudo!\n\n{_OR_FOLDER}'
-_OTHER_TEXT = (
-    "duckyPad detected, but I couldn't talk to it!\n\n"
-    '* Close other apps using duckyPad\n\n'
-    '* Unplug and replug it\n\n'
-    '* Try another USB port\n\n' + _OR_FOLDER
+_NOT_FOUND_HINT = ScanHint(
+    'duckyPad not found!',
+    '* Use Upper USB Port\n\n* Ensure not in Bluetooth Mode\n\n* Try Another Cable\n\n* Try an USB Hub',
 )
+NOT_FOUND_TEXT = f'{_NOT_FOUND_HINT.title}\n\n{_NOT_FOUND_HINT.text}\n\n{_OR_FOLDER}'
+_OTHER_HINT = ScanHint(
+    "duckyPad detected, but I couldn't talk to it!",
+    '* Close other apps using duckyPad\n\n* Unplug and replug it\n\n* Try another USB port',
+)
+_OTHER_TEXT = f'{_OTHER_HINT.title}\n\n{_OTHER_HINT.text}\n\n{_OR_FOLDER}'
+_OPEN_FAILED_TITLE = "duckyPad detected, but I couldn't open it."
 
 INPUT_MONITORING_HINT = (
     'macOS lets an app talk to duckyPad only with the Input Monitoring permission. '
@@ -81,7 +105,17 @@ def open_failed_hint(platform: str) -> str | None:
 
 def open_failed_text(hint: str) -> str:
     """The OK/Cancel question with ``hint`` when a duckyPad was found but could not be opened."""
-    return f"duckyPad detected, but I couldn't open it.\n\n{hint}\n\n{_OR_FOLDER}"
+    return f'{_OPEN_FAILED_TITLE}\n\n{hint}\n\n{_OR_FOLDER}'
+
+
+def scan_hint(found: Sequence[DeviceInfo] | None, open_failed_hint: str | None) -> ScanHint | None:
+    """What a scan that found ``found`` (None: found but not opened) means; None when it found a duckyPad.
+
+    ``open_failed_hint`` is the hint the scan's caller passes (``ConnectDeps.open_failed_hint``).
+    """
+    if found is None:
+        return _OTHER_HINT if open_failed_hint is None else ScanHint(_OPEN_FAILED_TITLE, open_failed_hint)
+    return None if found else _NOT_FOUND_HINT
 
 
 def scan_failed_asks_yes_no(platform: str) -> bool:

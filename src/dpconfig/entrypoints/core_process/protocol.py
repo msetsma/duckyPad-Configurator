@@ -75,6 +75,7 @@ __all__ = [
     'CommandKind',
     'CommandMessage',
     'Connect',
+    'ConnectHint',
     'ConnectionKind',
     'CoreMessage',
     'DeviceChoice',
@@ -144,7 +145,7 @@ __all__ = [
     'parse_client_message',
 ]
 
-PROTOCOL = 6
+PROTOCOL = 7
 
 # ``State.operation`` while another core holds the one-core lock (phase 6.1): the gate refuses every edit and
 # operation, ``close_request`` is ``ok`` at once, and the gate opens when this core gets the lock.
@@ -486,6 +487,17 @@ class FirmwareUpdate(Record):
     update_available: bool
 
 
+class ConnectHint(Record):
+    """Why the last Connect's scan loaded nothing (``title``) and what to try (``text``) (``connect_prompts.scan_hint``).
+
+    No duckyPad found, or one found that could not be opened: then ``text`` is the Input Monitoring
+    hint on macOS, the udev rule hint on Linux, and the core's tips on Windows.
+    """
+
+    title: str
+    text: str
+
+
 class StdlibFetch(Record):
     """The header editor's "Fetch Latest": ``running`` until it ends, then ``result`` (a ``stdlib_fetch_result`` name).
 
@@ -523,6 +535,8 @@ class State(Record):
     check (no ``--app-version`` at start); ``stdlib_fetch`` is None before the first "Fetch Latest".
     ``key_undo`` is the key edit ``undo_key_edit`` undoes, None when there is none.
     ``fw_update`` is the firmware update label of the connected duckyPad (D8).
+    ``connect_hint`` is set by a Connect whose scan found no duckyPad it could open, and cleared by
+    one whose scan found one (F18 R8). ``backups_dir`` is the folder Save writes its backups to.
     ``settings`` are the app settings (``AppSettings``).
     """
 
@@ -551,6 +565,8 @@ class State(Record):
     app_update: AppUpdate | None
     stdlib_fetch: StdlibFetch | None
     fw_update: FirmwareUpdate
+    connect_hint: ConnectHint | None
+    backups_dir: str
     settings: AppSettings
 
 

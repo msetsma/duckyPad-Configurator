@@ -34,10 +34,6 @@ _MADE_FROM_TEXT = 'Which duckyPad model was this backup made from?'
 _MADE_FROM_BUTTONS = Buttons(yes='Open as Pro', no='Open as 2020')
 _USE_ON_TEXT = 'Which duckyPad are you planning to use this backup on?'
 _USE_ON_BUTTONS = Buttons(yes='Use on Pro', no='Use on 2020')
-_NOT_FOUND_TEXT = (
-    'duckyPad not found!\n\n* Use Upper USB Port\n\n* Ensure not in Bluetooth Mode\n\n'
-    '* Try Another Cable\n\n* Try an USB Hub\n\nOr open a local folder.'
-)
 _STORAGE_TIMEOUT_TEXT = "duckyPad didn't show up in time!\n\nTry pressing the connect button again."
 _EMPTY_HID_TEXT = 'Empty HID response!\n\nTry a different USB Port\nOr a USB Hub'
 _CONNECT_FAILED_TITLE = 'Connect failed'
@@ -236,7 +232,7 @@ def _scan_failed_fallback(state: Session, ports: ConnectPorts) -> bool:
 
 
 def _not_found_fallback(state: Session, ports: ConnectPorts) -> bool:
-    if ports.dialogs.askokcancel('Info', _NOT_FOUND_TEXT, buttons=connect_prompts.OPEN_FOLDER) is False:
+    if ports.dialogs.askokcancel('Info', connect_prompts.NOT_FOUND_TEXT, buttons=connect_prompts.OPEN_FOLDER) is False:
         return False
     return select_root_folder(state, ports)
 

@@ -42,6 +42,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     AppUpdate,
     CloseRequest,
     Connect,
+    ConnectHint,
     ExportProfiles,
     FetchStdlib,
     FirmwareUpdate,
@@ -479,7 +480,19 @@ class Operations:
         # F6: a failed open on macOS shows the Input Monitoring hint, not a sudo question.
         deps = replace(deps, open_failed_hint=connect_prompts.open_failed_hint(deps.platform))
         ports = ConnectPorts(dialogs=self._dialogs, status=self._status, grid=CoreGrid(self._editor), deps=deps)
-        return offload.offload_connect(ports, self._app.jobs)
+        ports = offload.offload_connect(ports, self._app.jobs)
+        return replace(ports, deps=replace(ports.deps, scan=self._noting_hint(ports.deps)))
+
+    def _noting_hint(self, deps: ConnectDeps) -> Callable[[], Sequence[DeviceInfo] | None]:
+        """``deps.scan`` that also keeps what it found as ``State.connect_hint``; on the flow thread, after the job."""
+
+        def scan() -> Sequence[DeviceInfo] | None:
+            found = deps.scan()
+            hint = connect_prompts.scan_hint(found, deps.open_failed_hint)
+            self._editor.view.connect_hint = None if hint is None else ConnectHint(title=hint.title, text=hint.text)
+            return found
+
+        return scan
 
     def _save_ports(self) -> SavePorts:
         ui = device_wiring.SaveUi(msc_drive=self._msc_drive, progress=self._status.progress)
