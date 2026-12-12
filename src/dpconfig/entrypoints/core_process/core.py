@@ -453,7 +453,7 @@ class Core:
         console.info('the one-core lock is free: the gate opens')
         with self._lock:
             self.app.operation = None
-            self._publish(self._state.model_copy(update={'operation': None}))
+            self._publish(take_state(self.app, self.view, 0))  # anew: the lock may have brought more (the snippets)
 
     def _run_idle(self) -> bool:
         """Run the idle hook; send a new state when it changed something. True: it has more work left."""
@@ -533,7 +533,6 @@ def build_core(
     questions = Questions(writer)
     dialogs = BridgeDialogs(questions)
     editor = Editor(app, EditorView(), dialogs)
-    editor.view.snippets = load_library(adapters.snippets)
     if settings is not None:
         editor.view.settings = settings
     if app_version:
@@ -551,7 +550,16 @@ def build_core(
         changed = applied or editor.view.script_check is not script_check or counted.changed
         return IdleRun(changed=changed, more=counted.more)
 
-    hooks = FlowHooks(idle=idle, take_lock=take_lock)
+    def take_lock_then_library() -> bool:
+        """The lock first: a core behind the gate reads the library the core that held the lock left."""
+        if take_lock is not None and not take_lock():
+            return False
+        editor.view.snippets = load_library(adapters.snippets)
+        return True
+
+    if take_lock is None:
+        take_lock_then_library()
+    hooks = FlowHooks(idle=idle, take_lock=None if take_lock is None else take_lock_then_library)
     return Core(writer, app, handlers=handlers, questions=questions, view=editor.view, hooks=hooks)
 
 

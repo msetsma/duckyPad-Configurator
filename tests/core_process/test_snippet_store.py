@@ -7,6 +7,7 @@ with a WARNING and never fails a load; a write replaces the file in one step.
 import json
 import logging
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -198,3 +199,51 @@ def test_a_taken_name_is_refused_case_ignored_but_a_rename_may_keep_its_own() ->
 def test_the_library_is_listed_by_name_case_ignored() -> None:
     names = [snippet.name for snippet in sorted_snippets([_snippet('b'), _snippet('C'), _snippet('a')])]
     assert names == ['a', 'b', 'C']
+
+
+# --- what interrogate found: a save the load would not take back, names the commands refuse -------
+
+
+@pytest.mark.parametrize('name', ['L' * 70, 'Co\tpy'])
+def test_a_key_name_a_profile_can_hold_is_kept(tmp_path: Path, name: str) -> None:
+    """``config.txt`` takes a key name of any length, a tab too; the snippet file must as well."""
+    store = SnippetStore(tmp_path)
+    snippet = _snippet(clip=replace(CLIP, name=name, press_script='x' * 300_000))
+    store.write(snippet)
+    assert store.load() == (snippet,)
+
+
+def test_a_snippet_the_load_would_skip_is_refused_and_not_written(tmp_path: Path) -> None:
+    store = SnippetStore(tmp_path)
+    too_large = _snippet(clip=replace(CLIP, press_script='\u4e00' * 186_300, release_script='\u4e00' * 186_300))
+    with pytest.raises(SnippetError, match='too large'):
+        store.write(too_large)
+    two_lines = _snippet(clip=replace(CLIP, name='a\nb'))
+    with pytest.raises(SnippetError, match='cannot be kept'):
+        store.write(two_lines)
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize('name', ['   ', ' spaced ', 'line\u2028sep', 'zero\u200bwidth', 'Cafe\u0301'])
+def test_a_file_whose_name_the_commands_refuse_is_skipped(
+    tmp_path: Path, name: str, warnings: pytest.LogCaptureFixture
+) -> None:
+    store = SnippetStore(tmp_path)
+    good = _good_file(store)
+    (tmp_path / f'{new_snippet_id()}.json').write_text(json.dumps({**good, 'name': name}))
+    assert [snippet.name for snippet in store.load()] == [good['name']]
+    assert any('skipped' in r.getMessage() for r in warnings.records if r.levelname == 'WARNING')
+
+
+@pytest.mark.parametrize('text', ['bad\ud800', 'x\U000e0001'])
+def test_a_surrogate_or_a_tag_character_is_refused(text: str) -> None:
+    with pytest.raises(SnippetError):
+        snippet_name(text)
+
+
+def test_names_that_look_the_same_are_one_name() -> None:
+    library = (_snippet('Caf\u00e9'),)
+    with pytest.raises(SnippetError, match='exists'):
+        check_new_name(snippet_name('Cafe\u0301'), library)
+    with pytest.raises(SnippetError, match='exists'):
+        check_new_name(snippet_name('CAFE\u0301'), library)

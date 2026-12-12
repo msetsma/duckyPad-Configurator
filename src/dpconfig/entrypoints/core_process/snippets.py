@@ -2,7 +2,8 @@
 
 A snippet is a whole key under a name (owner decision 6), kept as one file per snippet by
 ``snippet_store``. The core loads the library at start (``load_library``) into
-``EditorView.snippets`` and changes it only after its file was written or deleted, so the list
+``EditorView.snippets`` (again when the gate of a core that waited for the one-core lock opens,
+as the core that held it may have changed it) and changes it only after its file was written or deleted, so the list
 the UI sees is what a restart loads.
 
 ``insert_snippet`` goes through ``Editor.paste``, the path of ``paste_key``: the key replaces
@@ -21,7 +22,14 @@ from typing import Any
 
 from dpconfig.adapters.console_log import console
 from dpconfig.domain.key_clip import KeyClip, KeyClipError, copy_key
-from dpconfig.domain.snippet import Snippet, SnippetError, check_new_name, snippet_name, sorted_snippets
+from dpconfig.domain.snippet import (
+    Snippet,
+    SnippetError,
+    check_new_name,
+    snippet_name,
+    sorted_snippets,
+    unique_snippets,
+)
 from dpconfig.entrypoints.core_process.editor import NOTHING_TO_EDIT_TEXT, Editor, InvalidCommandError
 from dpconfig.entrypoints.core_process.key_clipboard import EMPTY_CLIPBOARD_TEXT
 from dpconfig.entrypoints.core_process.protocol import (
@@ -40,8 +48,14 @@ __all__ = ['SnippetCommands', 'load_library', 'snippet_views']
 
 
 def load_library(store: SnippetStore) -> tuple[Snippet, ...]:
-    """The library at core start, in list order; a bad file is skipped (``SnippetStore.load``)."""
-    library = sorted_snippets(store.load())
+    """The library at core start, in list order; a bad file is skipped (``SnippetStore.load``).
+
+    Of two files with one name (``snippet.name_key``: a copied file), the later is skipped with a
+    WARNING and stays on disk, so the list never shows a name twice.
+    """
+    library, dropped = unique_snippets(store.load())
+    for snippet in dropped:
+        console.warning('snippets: skipped %s.json: another snippet is named %r', snippet.id, snippet.name)
     console.info('snippets: %d loaded from %s', len(library), store.folder)
     return library
 

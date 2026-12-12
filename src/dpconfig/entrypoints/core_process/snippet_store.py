@@ -11,7 +11,9 @@ log line, and a folder that cannot be listed gives an empty library (WARNING too
 folder is an empty library. ``write`` is atomic: the JSON goes to a temp file in the folder,
 which then replaces ``<id>.json`` (``os.replace``), so a crash leaves the old file or the new
 one, never half of one. ``write`` and ``delete`` raise ``SnippetError`` for an OS error, and then
-the library on disk is as it was.
+the library on disk is as it was. ``write`` refuses (``SnippetError``) a snippet that ``load``
+would skip: a file over ``MAX_FILE_BYTES`` or one ``SnippetFile`` refuses, so a saved snippet
+always comes back after a restart.
 
 The store keeps no state: the core keeps the loaded library (``EditorView.snippets``).
 """
@@ -24,11 +26,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 
 from dpconfig.adapters.console_log import console
 from dpconfig.domain.key_clip import KeyClip
-from dpconfig.domain.snippet import SNIPPET_NAME_MAX, Snippet, SnippetError
+from dpconfig.domain.snippet import Snippet, SnippetError, snippet_name
 from dpconfig.entrypoints.core_process.snippet_records import SNIPPET_ID_PATTERN
 
 
@@ -38,13 +40,23 @@ FORMAT = 1  # the file format; a file of another format is skipped
 MAX_FILE_BYTES = 1024 * 1024  # a larger file is skipped unread
 _ID = re.compile(SNIPPET_ID_PATTERN)
 _SUFFIX = '.json'
-_MAX_SCRIPT = 256 * 1024  # characters
-_ONE_LINE = r'^[^\x00-\x1f\x7f]*$'  # a key name line goes into config.txt as one line
+_LINE = r'^[^\r\n]*$'  # a key name line goes into config.txt as one line
+
+
+def _is_snippet_name(text: str) -> str:
+    """``text`` when the commands would take it as it is (``snippet.snippet_name``), else ``ValueError``."""
+    try:
+        name = snippet_name(text)
+    except SnippetError as e:
+        raise ValueError(str(e)) from e
+    if name != text:
+        raise ValueError('a snippet name has no outer spaces and is NFC')
+    return text
+
 
 Channel = Annotated[int, Field(ge=0, le=255)]
-NameLine = Annotated[str, Field(max_length=64, pattern=_ONE_LINE)]
-SnippetName = Annotated[str, Field(min_length=1, max_length=SNIPPET_NAME_MAX, pattern=_ONE_LINE)]
-Script = Annotated[str, Field(max_length=_MAX_SCRIPT)]
+NameLine = Annotated[str, Field(pattern=_LINE)]
+SnippetName = Annotated[str, AfterValidator(_is_snippet_name)]
 
 
 class _Strict(BaseModel):
@@ -59,8 +71,8 @@ class SnippetKey(_Strict):
     color: tuple[Channel, Channel, Channel] | None
     allow_abort: bool
     dont_repeat: bool
-    press_script: Script
-    release_script: Script
+    press_script: str
+    release_script: str
 
 
 class SnippetFile(_Strict):
@@ -120,6 +132,18 @@ def _read(path: Path) -> Snippet | None:
         return None
 
 
+def _encoded(snippet: Snippet) -> bytes:
+    """``snippet``'s file; ``SnippetError`` when ``load`` would not take it back (the model or the size refuses it)."""
+    try:
+        data = (_to_file(snippet).model_dump_json(indent=2) + '\n').encode('utf-8')
+    except ValidationError as e:
+        problems = '; '.join(f'{".".join(map(str, error["loc"]))}: {error["msg"]}' for error in e.errors())
+        raise SnippetError(f'this key cannot be kept as a snippet ({problems})') from e
+    if len(data) > MAX_FILE_BYTES:
+        raise SnippetError(f'this key is too large to keep as a snippet: its scripts pass {MAX_FILE_BYTES} bytes')
+    return data
+
+
 @dataclass(frozen=True)
 class SnippetStore:
     """The snippet files in ``folder`` (``<app data>/snippets``)."""
@@ -138,7 +162,7 @@ class SnippetStore:
 
     def write(self, snippet: Snippet) -> None:
         """Write ``snippet`` to ``<id>.json`` at once (temp file, then replace); ``SnippetError`` on an OS error."""
-        text = _to_file(snippet).model_dump_json(indent=2) + '\n'
+        data = _encoded(snippet)
         try:
             self.folder.mkdir(parents=True, exist_ok=True)
             handle, temp = tempfile.mkstemp(dir=self.folder, prefix='.', suffix='.tmp')
@@ -146,7 +170,7 @@ class SnippetStore:
             raise SnippetError(f'could not save the snippet: {e}') from e
         try:
             with os.fdopen(handle, 'wb') as stream:
-                stream.write(text.encode('utf-8'))
+                stream.write(data)
                 stream.flush()
                 os.fsync(stream.fileno())
             Path(temp).replace(self._path(snippet.id))

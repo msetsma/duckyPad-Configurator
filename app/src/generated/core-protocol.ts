@@ -370,8 +370,9 @@ export interface PasteKey {
  * Keep a key in the snippet library as ``snippet_name``: the key in ``slot`` of the selected profile, or with ``slot``
  * None the clipboard's key (``State.clipboard``).
  *
- * ``snippet_name`` loses its outer spaces; it must be 1 to 40 characters on one line, and no other snippet may have
- * it (case ignored). ``invalid`` for a bad or taken name, an empty slot, an empty clipboard, or a disk error;
+ * ``snippet_name`` is taken in NFC without its outer spaces; it must be 1 to 40 characters on one line, and no
+ * other snippet may have it (case ignored). ``invalid`` for a bad or taken name, an empty slot, an empty
+ * clipboard, a key too large for a snippet file (1 MiB), or a disk error;
  * then the library is as it was. A save from the clipboard works with nothing loaded.
  */
 export interface SaveSnippet {

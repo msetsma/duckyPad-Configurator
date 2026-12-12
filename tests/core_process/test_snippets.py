@@ -5,6 +5,8 @@ replaces the slot's key and ``undo_key_edit`` brings that key back. The library 
 """
 
 import shutil
+import threading
+import time
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
@@ -203,3 +205,48 @@ def test_the_snippet_commands_are_edits_so_a_running_operation_refuses_them() ->
     """The core refuses every ``EDIT`` while an operation runs (``test_operations``)."""
     kinds = {SaveSnippet.kind, InsertSnippet.kind, RenameSnippet.kind, RemoveSnippet.kind}
     assert kinds == {CommandKind.EDIT}
+
+
+# --- what interrogate found ------------------------------------------------------------------------
+
+
+def test_two_files_with_one_name_list_once_and_both_stay_on_disk(cores: Cores) -> None:
+    ui = cores.load()
+    snippet = _save(ui, 'Copy text')
+    copied = 'f' * 32  # a copy of the file, as a sync tool or a restored backup makes; the lower id stays listed
+    shutil.copy(cores.store.folder / f'{snippet["id"]}.json', cores.store.folder / f'{copied}.json')
+    later = cores.start()
+    assert _names(later) == ['Copy text']
+    assert len(cores.files()) == 2
+    later.ok('rename_snippet', id=later.state['snippets'][0]['id'], snippet_name='copy TEXT')  # its own name
+
+
+def test_a_key_too_large_for_a_snippet_is_invalid_and_writes_nothing(cores: Cores) -> None:
+    ui = cores.load()
+    ui.ok('select_key', slot=0)
+    ui.script('\u4e00' * 400_000)
+    error = _error(ui, 'save_snippet', snippet_name='Big', slot=0)
+    assert (error['code'], 'too large' in error['message']) == ('invalid', True)
+    assert _error(ui, 'save_snippet', snippet_name='bad\ud800', slot=0)['code'] == 'invalid'
+    assert (cores.files(), _names(ui)) == ([], [])
+
+
+def test_a_core_behind_the_lock_reads_the_library_when_its_gate_opens(cores: Cores) -> None:
+    first = cores.load()
+    free = threading.Event()
+
+    def build(writer: LineWriter, app: AppState) -> Any:
+        adapters = replace(Adapters.real(AppConfig.from_env({})), snippets=cores.store)
+        return build_core(writer, app, adapters, take_lock=free.is_set)
+
+    cores.peers.append(Peer(build=build))
+    waiting = Ui(cores.peers[-1])
+    waiting.peer.hello()
+    assert waiting.ok('get_state')['operation'] == 'other_session'
+    snippet = _save(first, 'Copy text')  # the core with the lock changes the library, then ends
+    free.set()
+    deadline = time.monotonic() + 10
+    while waiting.ok('get_state')['operation'] is not None and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert waiting.state['snippets'] == [snippet]
+    assert 'exists' in _error(waiting, 'save_snippet', snippet_name='copy TEXT', slot=None)['message']
