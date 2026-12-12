@@ -61,6 +61,21 @@ SCENARIOS = {
             Step({'name': 'save'}, (True, True)),
         ),
     ),
+    # F21: after a first Save, the header is a change outside the profiles, and a script edit changes its own profile.
+    'save_folder_edits': Scenario(
+        'pro_typical',
+        (
+            Step({'name': 'open_folder', 'path': FOLDER}, (True, True)),
+            Step({'name': 'save'}, (True,)),
+            Step({'name': 'store_header', 'text': 'DEFINE HDR_DELAY 30\nFUN GREET()\n    STRING hi\nEND_FUN\n'}),
+            Step({'name': 'save'}, (True,)),
+            Step({'name': 'select_profile', 'index': 1}),
+            Step({'name': 'select_key', 'slot': 0}),
+            Step({'name': 'store_script', 'profile': 1, 'slot': 0, 'tab': 'press', 'text': 'STRING edited'}),
+            Step({'name': 'select_profile', 'index': 0}),
+            Step({'name': 'save'}, (True,)),
+        ),
+    ),
 }
 
 

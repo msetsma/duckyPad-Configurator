@@ -80,6 +80,18 @@ describe('the Save preview (F21)', () => {
     expect(onAnswer).toHaveBeenCalledWith(true);
   });
 
+  it('puts the removed profiles first, and a keyboard can reach and scroll the lists', async () => {
+    render(<QuestionDialog onAnswer={() => {}}
+      question={preview({ changed: Array.from({ length: 40 }, (_, i) => `P${i}`), removed: ['Gone'] }, true)} />);
+    expect(screen.getAllByRole('region').map((region) => region.getAttribute('aria-label')))
+      .toEqual(['Removed profiles', 'Changed profiles']);
+    const lists = screen.getByRole('group', { name: 'What Save changes' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus());
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(lists).toHaveFocus();
+  });
+
   it('says so when no profile changes', () => {
     render(<QuestionDialog onAnswer={() => {}} question={preview({})} />);
     expect(screen.getByRole('alertdialog')).toHaveTextContent('No profile changes.');

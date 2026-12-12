@@ -86,3 +86,24 @@ test('Show Save preview off: Save asks nothing more, and the choice survives a r
   settings = await settingsDialog();
   await expect(toggle()).not.toBeChecked();
 });
+
+test('a long preview shows the removed profiles first, and the keyboard scrolls the lists', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 480 });
+  await page.goto('/');
+  await expect(page.getByTestId('status')).toContainText('Not connected');
+  await page.evaluate(() => {
+    void window.__fakeCore!.ask({
+      kind: 'save_preview', title: 'Save these changes?', message: 'Save makes the folder match the app.',
+      buttons: { yes: 'Save', no: 'Cancel', danger: true },
+      preview: { added: [], changed: Array.from({ length: 30 }, (_, i) => `Profile ${i}`), removed: ['Gone'], other: true },
+    });
+  });
+  const preview = page.getByRole('alertdialog', { name: 'Save these changes?' });
+  await expect(preview.getByRole('region', { name: 'Removed profiles' }).getByText('Gone')).toBeInViewport();
+  await expect(preview.getByRole('button', { name: 'Save', exact: true })).toBeInViewport();
+  const lists = preview.getByRole('group', { name: 'What Save changes' });
+  await page.keyboard.press('Shift+Tab');
+  await expect(lists).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(preview.getByText('The profile list or the user header changes too.')).toBeInViewport();
+});

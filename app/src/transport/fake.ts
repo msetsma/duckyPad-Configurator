@@ -97,6 +97,8 @@ export class FakeCore implements Transport {
   private noticeTaken = false;
   /** The target holds no compiled key files yet (`FakeTree.uncompiled`), until a Save ends well. */
   private uncompiled = false;
+  /** The profiles that use the user header (`FakeTree.headerUsers`). */
+  private headerUsers: readonly string[] = [];
   /** What the fake target holds besides the model, for Save (tests change it). */
   saveSetup: FakeSaveSetup = { skipped: [], staleKeyFiles: [], failSync: false };
   /** What the fake scan finds for Connect (tests change it). */
@@ -535,6 +537,7 @@ export class FakeCore implements Transport {
     this.savedProfiles = [...tree.profiles];
     this.noticeTaken = false;
     this.uncompiled = !!tree.uncompiled;
+    this.headerUsers = tree.headerUsers ?? [];
     this.scripts.reset(tree.scripts);
     this.keyUndo = null;
     this.publish({
@@ -604,22 +607,23 @@ export class FakeCore implements Transport {
   }
 
   /**
-   * The profiles a Save would add, change and remove, as `save_changes` reads the plan. A toy: an edited script or
-   * header counts as a change of the selected profile, a new profile list or order as a change outside the profiles
-   * (the profile list file), and every kept profile of an uncompiled target as changed.
+   * The profiles a Save would add, change and remove, as `save_changes` reads the plan. A toy: an edited script counts
+   * as a change of its profile; the header, a new profile list or a new order as a change outside the profiles (the
+   * header and profile list files), and the header also as a change of the profiles that use it; every kept profile
+   * of an uncompiled target as changed.
    */
   private saveChanges(): SaveResult {
     const before = new Map(this.savedProfiles.map((profile) => [profile.name, JSON.stringify(profile)]));
     const names = this.profiles.map((profile) => profile.name);
-    const selected = this.state.profile?.name;
     const changed = this.profiles.filter((profile) => before.has(profile.name) && (this.uncompiled
-      || before.get(profile.name) !== JSON.stringify(profile) || (this.scripts.changed && profile.name === selected)));
+      || before.get(profile.name) !== JSON.stringify(profile) || this.scripts.changedProfiles.has(profile.name)
+      || (this.scripts.headerChanged && this.headerUsers.includes(profile.name))));
     return {
       type: 'save_result',
       added: names.filter((name) => !before.has(name)).sort(),
       changed: changed.map((profile) => profile.name).sort(),
       removed: [...before.keys()].filter((name) => !names.includes(name)).sort(),
-      other: names.join('\n') !== [...before.keys()].join('\n'),
+      other: this.scripts.headerChanged || names.join('\n') !== [...before.keys()].join('\n'),
     };
   }
 

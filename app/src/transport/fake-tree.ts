@@ -10,6 +10,8 @@ export interface FakeTree {
   profiles: ProfileView[];
   scripts: Map<string, string>;
   uncompiled?: boolean;
+  /** The profiles whose scripts use the user header: a header edit compiles them anew, so Save changes them. */
+  headerUsers?: readonly string[];
 }
 
 const BLUE = '#355486';
@@ -45,7 +47,9 @@ const LABELS = ['Copy', 'Paste', 'Undo', 'Redo', 'Save', 'Find', 'Zoom+', 'Zoom-
 export function contractTree(root: string): FakeTree | null {
   if (!root.endsWith('/contract/pro_typical')) return null;
   const names = ['Coding', 'Media', 'Gaming'];
-  return { profiles: names.map((name) => profile(name, BLUE, [key(0, 'Key', BLUE)])), scripts: new Map(), uncompiled: true };
+  return {
+    profiles: names.map((name) => profile(name, BLUE, [key(0, 'Key', BLUE)])), scripts: new Map(), uncompiled: true, headerUsers: ['Coding'],
+  };
 }
 
 /** The sample profiles, then generated ones up to `count`; every fifth generated profile holds a script that fails. */
