@@ -19,7 +19,7 @@ from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_text import rgb_to_hex
 
 
-__all__ = ['EMPTY_CLIPBOARD_TEXT', 'clipboard_view', 'copy_slot', 'paste_slot']
+__all__ = ['EMPTY_CLIPBOARD_TEXT', 'clipboard_view', 'copy_slot', 'paste_clip', 'paste_slot']
 
 EMPTY_CLIPBOARD_TEXT = 'nothing to paste: copy a key first'
 
@@ -38,6 +38,11 @@ def paste_slot(session: Session, profile: dp_profile, slot: int) -> KeyPaste:
     clip = session.clipboard
     if clip is None:
         raise KeyClipError(EMPTY_CLIPBOARD_TEXT)
+    return paste_clip(session, profile, slot, clip)
+
+
+def paste_clip(session: Session, profile: dp_profile, slot: int, clip: KeyClip) -> KeyPaste:
+    """Put a key made from ``clip`` in ``slot`` of ``profile`` as ``paste_slot`` does (a snippet's insert, F22d)."""
     pasted = paste_key(profile, slot, clip, model=session.device.device_type)
     key = cast('dp_key', pasted.profile.keylist[slot])
     profile.keylist[slot] = key

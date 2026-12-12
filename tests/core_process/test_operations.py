@@ -1,8 +1,7 @@
 """F2 phase 3: Open folder, Connect and Save through the core ask the questions the flows ask, in their order.
 
-Each scenario runs twice on its own copy of a folder: once straight through the
-flows as a UI calls them, with a scripted dialog fake; once through the
-core as messages from a fake peer, with the dialog bridge. Behind both are the
+Each scenario runs twice on its own copy of a folder: once straight through the flows as a UI
+calls them, with a scripted dialog fake; once through the core as messages from a fake peer, with the dialog bridge. Behind both are the
 same record fakes of ``tests/profile`` (no device: the scan, the firmware check
 and the drive are fakes, the sync is a file copy). Both must ask the same
 questions with the same texts in the same order, show the same status texts and
@@ -56,6 +55,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     Record,
     Save,
 )
+from dpconfig.entrypoints.core_process.snippet_store import SnippetStore
 from dpconfig.entrypoints.core_process.transport import LineWriter
 from dpconfig.service_layer import (
     connect_flow,
@@ -272,6 +272,7 @@ class Side:
             fetch_stdlib=lambda app, show: None,
             open_folder=self.opened_folders.append,
             flash=flash,
+            snippets=SnippetStore(self.root / 'snippets'),
         )
 
 
