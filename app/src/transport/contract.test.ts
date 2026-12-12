@@ -23,8 +23,8 @@ const FOLDER = '<folder>';
 /** What a recording keeps of a core message (as `_kept` in the Python test), or null. */
 function kept(message: Record<string, unknown>): Record<string, unknown> | null {
   if (message.type === 'question') {
-    const { type, kind, title, message: text, buttons } = message;
-    return { type, kind, title, message: text, buttons };
+    const { type, kind, title, message: text, buttons, preview } = message;
+    return { type, kind, title, message: text, buttons, preview };
   }
   if (message.type === 'reply') {
     const error = message.error as { code?: string } | null | undefined;

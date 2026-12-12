@@ -81,8 +81,8 @@ class EditorView:  # gate: mutable: the editor state the core keeps for the UI; 
         self.key_undo: KeyEdit | None = None
         self.fw_label: DeviceLabel | None = None
         self.connect_hint: ConnectHint | None = None
-        self.settings = AppSettings(backup_keep=DEFAULT_BACKUP_KEEP, ui_scale=DEFAULT_UI_SCALE)
         self.snippets: tuple[Snippet, ...] = ()
+        self.settings = AppSettings(backup_keep=DEFAULT_BACKUP_KEEP, ui_scale=DEFAULT_UI_SCALE, save_preview=True)
 
 
 @dataclass(frozen=True)

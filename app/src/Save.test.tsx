@@ -1,5 +1,5 @@
-// Slice 4.8: Save to a local folder. The core (here the fake, `transport/fake-save.ts`) runs every check
-// and asks every question; these tests check that the page sends Save, shows each question and sends
+// Slice 4.8: Save to a local folder, and F21's preview before it writes. The core (here the fake,
+// `transport/fake-save.ts`) runs every check and asks every question; these tests check that the page sends Save, shows each question and sends
 // the answer picked, and shows how the Save ended.
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -42,6 +42,9 @@ async function answer(user: User, title: string, button: string) {
   await user.click(within(await question(title)).getByRole('button', { name: button }));
 }
 
+/** Save's preview (F21, on by default): press its Save. */
+const confirmPreview = (user: User) => answer(user, 'Save these changes?', 'Save');
+
 /** A command the page did not send itself, as another part of the UI would; its question shows in the page. */
 function command(core: FakeCore, id: number, cmd: Command) {
   act(() => void core.send({ type: 'cmd', id, command: cmd }));
@@ -72,6 +75,7 @@ describe('Save to a local folder', () => {
     const kinds = core.sent.map((m) => (m.type === 'cmd' ? m.command.name : m.type));
     expect(kinds.slice(kinds.indexOf('save'))).toContain('flushed');
     await user.click(within(notice).getByRole('button', { name: 'OK' }));
+    await confirmPreview(user);
 
     await vi.waitFor(() => expect(status()).toHaveTextContent('Done!'));
     expect(status()).toHaveTextContent('Local folder (duckyPad Pro)');
@@ -83,6 +87,7 @@ describe('Save to a local folder', () => {
     // The notice is once per load; the next edit makes "Done!" old news.
     await user.click(saveButton());
     await vi.waitFor(() => expect(saves(core)).toBe(2));
+    await confirmPreview(user);
     await vi.waitFor(() => expect(status()).toHaveTextContent('Done!'));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     act(() => core.publish({ unsaved: true }));
@@ -93,20 +98,21 @@ describe('Save to a local folder', () => {
     const { core, user } = await start();
     await openFolder(user);
     command(core, 900, { name: 'remove_profile' });
-    await answer(user, 'Remove profile', 'Yes');
+    await answer(user, 'Remove profile', 'Remove profile');
     await vi.waitFor(() => expect(badge()).toBeInTheDocument());
 
     await user.click(saveButton());
     const ask = await question('Delete profiles?');
     expect(ask).toHaveTextContent('Save will delete this profile from the folder:');
     expect(ask).toHaveTextContent('- Shortcuts');
-    await user.click(within(ask).getByRole('button', { name: 'No' }));
+    await user.click(within(ask).getByRole('button', { name: 'Cancel save' }));
     await vi.waitFor(() => expect(status()).toHaveTextContent('Save cancelled'));
     expect(badge()).toBeInTheDocument();
     expect(core.sent).toContainEqual(expect.objectContaining({ type: 'answer', value: false }));
 
     await user.click(saveButton());
-    await answer(user, 'Delete profiles?', 'Yes');
+    await answer(user, 'Delete profiles?', 'Delete 1 profile');
+    await confirmPreview(user);
     await vi.waitFor(() => expect(status()).toHaveTextContent('Done!'));
     expect(badge()).toBeNull();
   });
@@ -120,9 +126,11 @@ describe('Save to a local folder', () => {
     expect(ask).toHaveTextContent('profile_Shortcuts/key3.dsb');
     await vi.waitFor(() => expect(within(ask).getByRole('button', { name: 'No' })).toHaveFocus());
     await user.keyboard('{Enter}');
-    await vi.waitFor(() => expect(status()).toHaveTextContent('Done!'));
+    await question('Save these changes?');
     const answers = core.sent.filter((m) => m.type === 'answer');
     expect(answers.at(-1)).toMatchObject({ value: false });
+    await confirmPreview(user);
+    await vi.waitFor(() => expect(status()).toHaveTextContent('Done!'));
   });
 
   it('shows a compile error and "Save FAILED!", and the edits stay unsaved', async () => {
@@ -148,6 +156,7 @@ describe('Save to a local folder', () => {
     await openFolder(user);
     core.saveSetup = { ...core.saveSetup, failSync: true };
     await user.click(saveButton());
+    await confirmPreview(user);
     const info = await question('save_click');
     expect(info).toHaveTextContent('Press Save again when the cause is fixed.');
     await user.click(within(info).getByRole('button', { name: 'OK' }));
@@ -159,10 +168,46 @@ describe('Save to a local folder', () => {
 
     core.saveSetup = { ...core.saveSetup, failSync: false };
     await user.click(saveButton());
+    await confirmPreview(user);
     await vi.waitFor(() => expect(status()).toHaveTextContent('Done!'));
     expect(status()).toHaveTextContent('Local folder (duckyPad Pro)');
     expect(status().querySelector('.dot')).toHaveClass('ok');
     expect(badge()).toBeNull();
+  });
+});
+
+describe('the Save preview (F21)', () => {
+  const questions = (core: FakeCore) => core.emitted.flatMap((m) => (m.type === 'question' ? [m.kind] : []));
+  const wrote = (core: FakeCore) => core.emitted.some((m) => m.type === 'save_result' || (m.type === 'save_step' && m.step === 'write'));
+
+  it('comes after the delete question, lists the removed profile, and Cancel writes nothing and keeps the edits', async () => {
+    const { core, user } = await start();
+    await openFolder(user);
+    command(core, 900, { name: 'remove_profile' });
+    await answer(user, 'Remove profile', 'Remove profile');
+    await vi.waitFor(() => expect(badge()).toBeInTheDocument());
+
+    await user.click(saveButton());
+    await answer(user, 'Delete profiles?', 'Delete 1 profile');
+    const ask = await question('Save these changes?');
+    expect(within(within(ask).getByRole('region', { name: 'Removed profiles' })).getByText('Shortcuts')).toBeVisible();
+    expect(within(ask).getByRole('button', { name: 'Save' })).toHaveClass('danger');
+    await user.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    await vi.waitFor(() => expect(status()).toHaveTextContent('Save cancelled'));
+    expect(badge()).toBeInTheDocument();
+    expect(wrote(core)).toBe(false);
+    expect(questions(core).slice(-2)).toEqual(['askyesno_warning', 'save_preview']);
+  });
+
+  it('is not asked while Show Save preview is off', async () => {
+    const { core, user } = await start();
+    await openFolder(user);
+    command(core, 901, { name: 'set_save_preview', on: false });
+    act(() => core.publish({ unsaved: true }));
+    await user.click(saveButton());
+    await vi.waitFor(() => expect(status()).toHaveTextContent('Done!'));
+    expect(questions(core)).not.toContain('save_preview');
+    expect(wrote(core)).toBe(true);
   });
 });
 
@@ -176,10 +221,12 @@ describe('the Save shortcut', () => {
 
     await openFolder(user);
     await user.keyboard('{Control>}s{/Control}');
+    await confirmPreview(user);
     await vi.waitFor(() => expect(status()).toHaveTextContent('Done!'));
     await vi.waitFor(() => expect(saveButton()).toBeEnabled());
     await user.keyboard('{Meta>}S{/Meta}');
     await vi.waitFor(() => expect(saves(core)).toBe(2));
+    await confirmPreview(user);
     await vi.waitFor(() => expect(saveButton()).toBeEnabled());
 
     // The rename dialog holds a name that is not in the model yet: Save waits until it closes.
