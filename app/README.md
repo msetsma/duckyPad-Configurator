@@ -62,7 +62,7 @@ render(<App transport={core} />);
 expect(core.sent).toContainEqual(expect.objectContaining({ type: 'answer', value: false }));
 ```
 
-**The fake must say what the core says.** `src/transport/contract.test.ts` replays recordings of the real core (`src/transport/contract/*.json`) on the fake. The recordings hold the questions (kind, title, text, buttons) and the replies, in order. When you add or change a question, a status text or a refusal in the fake:
+**The fake must say what the core says.** `src/transport/contract.test.ts` replays recordings of the real core (`src/transport/contract/*.json`) on the fake. The recordings hold the questions (kind, title, text, buttons) and the replies with their error codes, in order; status texts and states are not recorded yet. When you add or change a question or a refusal in the fake:
 
 1. Copy its text and buttons from the core (`src/dpconfig/...`); never write them from memory.
 2. Add a scenario that reaches it to `SCENARIOS` in `tests/core_process/test_fake_contract.py`, and write the recordings with `DUCKYPAD_REGEN_CONTRACT=1 uv run python -m pytest tests/core_process/test_fake_contract.py` (from the repo root).
