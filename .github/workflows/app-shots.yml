@@ -20,7 +20,12 @@ defaults:
     working-directory: app
 
 jobs:
-  shots:
+  # One job per theme, side by side, so the shots take no longer than app.yml's quick tier.
+  render:
+    strategy:
+      fail-fast: false
+      matrix:
+        theme: [light, dark]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -41,16 +46,29 @@ jobs:
       # (CJK, Thai, X11) change no scene but cost about 20 s of apt.
       - name: Install Chromium
         run: pnpm exec playwright install --only-shell chromium
-      # `pnpm shots --app`, with its scenes spread over one worker per runner core (shots.config.ts
-      # runs one worker per theme), so the job takes no longer than app.yml's quick tier.
+      # `pnpm shots --app --<theme>`, with the scenes spread over one worker per runner core
+      # (shots.config.ts runs a single worker per theme).
       - name: Render app scenes
-        run: pnpm exec playwright test -c shots.config.ts --fully-parallel --workers=4 shots/scenes.spec.ts
+        run: pnpm exec playwright test -c shots.config.ts --project=${{ matrix.theme }} --fully-parallel --workers=4 shots/scenes.spec.ts
       - name: Upload shots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: shots
+          name: shots-${{ matrix.theme }}
+          # The parent folder keeps <theme>/ in the paths, so the merged artifact holds light/ and dark/.
           path: |
-            app/shots-out/light/
-            app/shots-out/dark/
+            app/shots-out/
+            !app/shots-out/.runs/
           if-no-files-found: error
+
+  shots:
+    needs: render
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Merge both themes into the shots artifact
+        uses: actions/upload-artifact/merge@v7
+        with:
+          name: shots
+          pattern: shots-*
+          delete-merged: true
