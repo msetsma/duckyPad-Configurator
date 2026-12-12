@@ -38,8 +38,10 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
+      # `pnpm shots --app` with one worker per runner core (shots.config.ts uses 2), so the job
+      # finishes within the quick tier's time.
       - name: Render app scenes
-        run: pnpm shots --app
+        run: pnpm exec playwright test -c shots.config.ts --workers=4 shots/scenes.spec.ts
       - name: Upload shots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
