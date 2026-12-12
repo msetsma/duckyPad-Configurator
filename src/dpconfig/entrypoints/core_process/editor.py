@@ -377,6 +377,12 @@ class Editor:
         """
         profile, slot = self.clip_target(slot)
         session = self.app.session
+        previous = self._undoable()
+        source = session.clipboard if clip is None else clip
+        if isinstance(previous, KeyPaste) and previous.slot == slot and previous.clip == source:
+            # A second identical paste must still undo to the key before the first paste.
+            key_grid_flow.click_key(self.app, self.grid_ports(), slot)
+            return
         try:
             if clip is None:
                 edit = key_clipboard.paste_slot(session, profile, slot)

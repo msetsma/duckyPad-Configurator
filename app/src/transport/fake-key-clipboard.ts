@@ -85,6 +85,9 @@ export class FakeKeyClipboard {
   private paste(index: number, before: ProfileView, slot: number, clip: Clip): void {
     const { scripts, keySettings, state } = this.host;
     const replaced = before.keys.find((k) => k.slot === slot) ?? null;
+    const undo = state().key_undo;
+    const repeated = undo?.kind === 'paste' && undo.slot === slot && replaced
+      && sameClip(clipOf(replaced, scripts.texts(before.name, replaced)), clip);
     const saved = scripts.take(before.name, slot);
     // In the loaded keys' field order: the fake compares profiles as JSON for Unsaved.
     const { name, name_line2, color, allow_abort, dont_repeat } = clip.key;
@@ -102,7 +105,7 @@ export class FakeKeyClipboard {
       const key = now.keys.find((k) => k.slot === slot);
       return !!key && sameClip(clipOf(key, scripts.texts(now.name, key)), clip);
     };
-    this.host.setUndo({ kind: 'paste', profile: before.name, slot, replaced, scripts: saved, still });
+    if (!repeated) this.host.setUndo({ kind: 'paste', profile: before.name, slot, replaced, scripts: saved, still });
     this.host.publish({ profile, selected_key: slot, tab: 'press', unsaved: this.host.unsaved() });
     scripts.refresh('unforced');
   }
