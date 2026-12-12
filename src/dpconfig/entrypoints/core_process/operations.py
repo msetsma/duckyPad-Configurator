@@ -54,6 +54,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     Record,
     Save,
     SetBackupKeep,
+    SetSavePreview,
     StdlibFetch,
 )
 from dpconfig.service_layer import (
@@ -72,6 +73,8 @@ from dpconfig.service_layer import (
 from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.flash import FlashAdapters, HeldByCaller
+from dpconfig.service_layer.profile_delete_confirm import target_name
+from dpconfig.service_layer.save_changes import SaveChanges
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import ConnectDeps, ConnectPorts, DeviceInfo, FwGatePorts, SaveDeps, SavePorts
 from dpconfig.service_layer.ui_text import dp_info_str
@@ -317,6 +320,7 @@ class Operations:
             OpenLink: self.open_link,
             OpenAppFolder: self.open_app_folder,
             SetBackupKeep: self.set_backup_keep,
+            SetSavePreview: self.set_save_preview,
         }
 
     def _flushed_first(self, handler: Callable[[Any], object]) -> Callable[[Any], object]:
@@ -450,6 +454,12 @@ class Operations:
         view.settings = view.settings.model_copy(update={'backup_keep': command.keep})
         console.info('backups to keep: %d', command.keep)
 
+    def set_save_preview(self, command: SetSavePreview) -> None:
+        """The new app's setting for Save's preview question (F21); also before a load."""
+        view = self._editor.view
+        view.settings = view.settings.model_copy(update={'save_preview': command.on})
+        console.info('save preview: %s', 'on' if command.on else 'off')
+
     def save(self, command: Save) -> None:
         """``save_flow.save_click``: wait for a running stdlib fetch, then Save; the duckyPad then shows the selected profile.
 
@@ -500,8 +510,14 @@ class Operations:
     def _save_ports(self) -> SavePorts:
         ui = device_wiring.SaveUi(msc_drive=self._msc_drive, progress=self._status.progress)
         grid = CoreGrid(self._editor)
-        deps = self._adapters.save_deps(ui, self._editor.view.settings.backup_keep)
+        settings = self._editor.view.settings
+        deps = self._adapters.save_deps(ui, settings.backup_keep)
+        if settings.save_preview:  # F21: off, Save asks what it asked before the preview
+            deps = replace(deps, preview=self._save_preview)
         return SavePorts(dialogs=self._dialogs, status=self._status, grid=grid, deps=deps)
+
+    def _save_preview(self, changes: SaveChanges) -> bool:
+        return self._dialogs.ask_save_preview(changes, target_name(self._app.session.device))
 
     def _pick(self, infos: Sequence[DeviceInfo]) -> int:
         rows = [dp_info_str(info) for info in infos]

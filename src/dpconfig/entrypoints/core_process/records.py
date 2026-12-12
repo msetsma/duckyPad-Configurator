@@ -41,6 +41,7 @@ __all__ = [
     'SetKeydownColorEnabled',
     'SetLandscape',
     'SetProfileColor',
+    'SetSavePreview',
     'StoreHeader',
     'StoreScript',
     'TurnPage',
@@ -401,3 +402,15 @@ class SetBackupKeep(Record):
     kind: ClassVar[CommandKind] = CommandKind.EDIT
     name: Literal['set_backup_keep'] = 'set_backup_keep'
     keep: Annotated[int, Field(ge=1)]
+
+
+class SetSavePreview(Record):
+    """Whether Save shows what it will change and waits for an OK before it writes (F21, an app setting).
+
+    The core starts with it on; this replaces it for every later Save until the core ends
+    (``State.settings``). Off, Save asks no preview question. It needs nothing loaded.
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['set_save_preview'] = 'set_save_preview'
+    on: bool

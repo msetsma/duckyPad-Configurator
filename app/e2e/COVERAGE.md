@@ -23,6 +23,7 @@ A package that adds or changes a flow adds its row here with its spec.
 | Put it on the pad: Save a 2020 | `core-loop.spec.ts` (2020 test) | "Done!", "Changed Media.", nothing unsaved |
 | Put it on the pad: Save a Pro drive | `connect.spec.ts`, `core-loop.spec.ts` (Pro test) | The Eject and Reboot steps; an eject that times out |
 | Put it on the pad: a sync that fails | `save.spec.ts` | "Save did not finish", unsaved until a Save ends well |
+| Put it on the pad: the Save preview (F21) | `save-preview.spec.ts`, `save.spec.ts`, `core-loop.spec.ts` | Added, changed and removed profiles after the delete question; Save is a danger button when a profile goes; Cancel writes nothing and keeps the edits; Show Save preview off asks nothing and survives a reload |
 
 ## §3.3 The other flows
 
@@ -35,7 +36,7 @@ A package that adds or changes a flow adds its row here with its spec.
 | 3. Profile look: key-down colour | `profile-settings.spec.ts` | Turned on, picked, kept per profile; the core receives both commands |
 | 4. User header and stdlib | `script-editor.spec.ts`, `more-menu.spec.ts` | Header editor and its check; the stdlib fetch |
 | 5. Backups and restore | `more-menu.spec.ts`, `empty-state.spec.ts`, `save.spec.ts` | The backups folder opens; a backup opens as a folder; Save runs its Backup step |
-| 6. Settings | `frame.spec.ts`, `app-menu.spec.ts` | Theme; backups to keep reach the core and a bad count is refused; zoom |
+| 6. Settings | `frame.spec.ts`, `app-menu.spec.ts`, `save-preview.spec.ts` | Theme; backups to keep reach the core and a bad count is refused; zoom; Show Save preview |
 | 6. Help and links | `more-menu.spec.ts`, `command-palette.spec.ts` | Shortcut sheet, links, the palette |
 | 6. App update | `app-menu.spec.ts` | The menu offers it; a failed install says why; a second installs the release |
 

@@ -51,6 +51,7 @@ async function contactSheet(page: Page, info: TestInfo, frames: readonly Buffer[
 }
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const savePreview = (page: Page) => page.getByRole('alertdialog', { name: 'Save these changes?' });
 
 /** A Connect with nothing plugged in, its question cancelled: the empty state with the core's hint. */
 async function noDevice(page: Page) {
@@ -182,6 +183,7 @@ const SCENES: Record<string, (page: Page, info: TestInfo) => Promise<void>> = {
     await connectPro(page);
     await addProfile(page, 'Photo');
     await button(page, 'Save').click();
+    await savePreview(page).getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByTestId('status')).toContainText('Added Photo.');
     await snap(page, info, '31-save-done');
   },
@@ -200,9 +202,37 @@ const SCENES: Record<string, (page: Page, info: TestInfo) => Promise<void>> = {
     });
     await addProfile(page, 'Photo');
     await button(page, 'Save').click();
+    await savePreview(page).getByRole('button', { name: 'Save', exact: true }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'OK' }).click();
     await expect(page.getByTestId('status')).toContainText('Saved, but not ejected');
     await snap(page, info, '33-save-eject-failed');
+  },
+  // F21: the Save preview, after the last question and before any write. A Save that adds and changes profiles.
+  async '34-save-preview'(page, info) {
+    await connectPro(page);
+    await addProfile(page, 'Photo');
+    await page.getByRole('tab', { name: 'Media', exact: true }).click();
+    await page.evaluate(() => window.__fakeCore!.send({ type: 'cmd', id: 9002, command: { name: 'set_profile_color', color: '#2d7d46' } }));
+    await button(page, 'Save').click();
+    await expect(savePreview(page).getByRole('region', { name: 'Changed profiles' })).toBeVisible();
+    await snap(page, info, '34-save-preview');
+  },
+  // F21: a Save that removes profiles: after the delete question the preview lists them and Save is a danger button.
+  async '35-save-preview-removed'(page, info) {
+    await openFolder(page, true, 8);
+    const question = page.getByRole('alertdialog');
+    for (const index of [3, 3]) {
+      await page.evaluate((row) => {
+        void window.__fakeCore!.send({ type: 'cmd', id: 9100 + row, command: { name: 'select_profile', index: row } });
+      }, index);
+      await page.evaluate(() => void window.__fakeCore!.send({ type: 'cmd', id: 9200, command: { name: 'remove_profile' } }));
+      await question.getByRole('button', { name: 'Remove profile' }).click();
+    }
+    await addProfile(page, 'Streaming');
+    await button(page, 'Save').click();
+    await question.getByRole('button', { name: 'Delete 2 profiles' }).click();
+    await expect(savePreview(page).getByRole('region', { name: 'Removed profiles' })).toBeVisible();
+    await snap(page, info, '35-save-preview-removed');
   },
   // F20: Ctrl+K over a loaded Pro, after Media was shown, so its keys are found too.
   async '50-command-palette'(page, info) {

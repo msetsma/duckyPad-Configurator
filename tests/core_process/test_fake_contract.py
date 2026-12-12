@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from profile_support import TREES
+from profile_support import STDLIB_LINES, TREES
 
 from core_process.core_support import Peer
 from dpconfig.entrypoints.core_process.core import build_core
@@ -49,6 +49,18 @@ class Scenario:
 SCENARIOS = {
     'open_folder_pro': Scenario('pro_typical', (Step({'name': 'open_folder', 'path': FOLDER}, (True, True)),)),
     'open_folder_2020': Scenario('pro_typical', (Step({'name': 'open_folder', 'path': FOLDER}, (False, False)),)),
+    # F21: rename Coding, remove Gaming, then Save twice: Cancel at the preview, then Save.
+    'save_folder_preview': Scenario(
+        'pro_typical',
+        (
+            Step({'name': 'open_folder', 'path': FOLDER}, (True, True)),
+            Step({'name': 'rename_profile', 'new_name': 'Work'}),
+            Step({'name': 'select_profile', 'index': 2}),
+            Step({'name': 'remove_profile'}, (True,)),
+            Step({'name': 'save'}, (True, False)),
+            Step({'name': 'save'}, (True, True)),
+        ),
+    ),
 }
 
 
@@ -56,7 +68,7 @@ def _kept(message: Mapping[str, Any]) -> dict[str, Any] | None:
     """What the recording keeps of a core message: the questions and the replies, without their ids."""
     match message['type']:
         case 'question':
-            return {key: message[key] for key in ('type', 'kind', 'title', 'message', 'buttons')}
+            return {key: message[key] for key in ('type', 'kind', 'title', 'message', 'buttons', 'preview')}
         case 'reply':
             return {'type': 'reply', 'ok': message['ok'], 'error': (message['error'] or {}).get('code')}
         case _:
@@ -86,6 +98,7 @@ def _record(name: str, scenario: Scenario, tmp_path: Path, make_peer: Callable[.
     shutil.copytree(TREES / scenario.tree, folder)
 
     def build(writer: LineWriter, app: AppState) -> Any:
+        app.session.settings.stdlib_line_list = list(STDLIB_LINES)  # Save compiles; no fetch in tests
         return build_core(writer, app, Adapters.real(AppConfig.from_env({})))
 
     peer = make_peer(build=build)

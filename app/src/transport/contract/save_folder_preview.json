@@ -1,0 +1,196 @@
+{
+  "scenario": "save_folder_preview",
+  "tree": "pro_typical",
+  "steps": [
+    {
+      "command": {
+        "name": "open_folder",
+        "path": "<folder>"
+      },
+      "answers": [
+        true,
+        true
+      ]
+    },
+    {
+      "command": {
+        "name": "rename_profile",
+        "new_name": "Work"
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "select_profile",
+        "index": 2
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "remove_profile"
+      },
+      "answers": [
+        true
+      ]
+    },
+    {
+      "command": {
+        "name": "save"
+      },
+      "answers": [
+        true,
+        false
+      ]
+    },
+    {
+      "command": {
+        "name": "save"
+      },
+      "answers": [
+        true,
+        true
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "type": "question",
+      "kind": "askyesno",
+      "title": null,
+      "message": "Which duckyPad model was this backup made from?",
+      "buttons": {
+        "yes": "Open as Pro",
+        "no": "Open as 2020",
+        "danger": false
+      },
+      "preview": null
+    },
+    {
+      "type": "question",
+      "kind": "askyesno",
+      "title": null,
+      "message": "Which duckyPad are you planning to use this backup on?",
+      "buttons": {
+        "yes": "Use on Pro",
+        "no": "Use on 2020",
+        "danger": false
+      },
+      "preview": null
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "question",
+      "kind": "askyesno_warning",
+      "title": "Remove profile",
+      "message": "Remove profile \"Gaming\" and all its keys?\n\nThis cannot be undone.",
+      "buttons": {
+        "yes": "Remove profile",
+        "no": "Cancel",
+        "danger": true
+      },
+      "preview": null
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "question",
+      "kind": "askyesno_warning",
+      "title": "Delete profiles?",
+      "message": "Save will delete these 2 profiles from the folder:\n- Coding\n- Gaming\n\nand add:\n- Work\n\nA renamed profile is saved this way: the old name is removed and the new name added. If that is all you did, nothing is lost.\n\nDelete 2 profiles: save and delete them.\nCancel save: nothing on the folder changes; your edits stay in the app and in the new backup.",
+      "buttons": {
+        "yes": "Delete 2 profiles",
+        "no": "Cancel save",
+        "danger": true
+      },
+      "preview": null
+    },
+    {
+      "type": "question",
+      "kind": "save_preview",
+      "title": "Save these changes?",
+      "message": "Save makes the folder match the app. Nothing is written until you press Save.",
+      "buttons": {
+        "yes": "Save",
+        "no": "Cancel",
+        "danger": true
+      },
+      "preview": {
+        "added": [
+          "Work"
+        ],
+        "changed": [
+          "Media"
+        ],
+        "removed": [
+          "Coding",
+          "Gaming"
+        ],
+        "other": true
+      }
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "question",
+      "kind": "askyesno_warning",
+      "title": "Delete profiles?",
+      "message": "Save will delete these 2 profiles from the folder:\n- Coding\n- Gaming\n\nand add:\n- Work\n\nA renamed profile is saved this way: the old name is removed and the new name added. If that is all you did, nothing is lost.\n\nDelete 2 profiles: save and delete them.\nCancel save: nothing on the folder changes; your edits stay in the app and in the new backup.",
+      "buttons": {
+        "yes": "Delete 2 profiles",
+        "no": "Cancel save",
+        "danger": true
+      },
+      "preview": null
+    },
+    {
+      "type": "question",
+      "kind": "save_preview",
+      "title": "Save these changes?",
+      "message": "Save makes the folder match the app. Nothing is written until you press Save.",
+      "buttons": {
+        "yes": "Save",
+        "no": "Cancel",
+        "danger": true
+      },
+      "preview": {
+        "added": [
+          "Work"
+        ],
+        "changed": [
+          "Media"
+        ],
+        "removed": [
+          "Coding",
+          "Gaming"
+        ],
+        "other": true
+      }
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    }
+  ]
+}

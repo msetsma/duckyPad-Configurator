@@ -433,6 +433,16 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 /* A long core text (Save's lists, WN-18) scrolls inside; the title and the buttons stay in view. */
 .question[data-kind] p { max-height: 60vh; overflow: auto; }
 .question-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
+/* F21: Save's preview. The lists scroll together, so the title and the buttons stay in view; a Save that removes
+   profiles gets the danger edge of its Save button. */
+.question[data-kind="save_preview"] { border-top: 4px solid var(--accent); }
+.question[data-kind="save_preview"][data-danger] { border-top-color: var(--danger); }
+.save-preview { display: grid; gap: var(--space-3); max-height: 50vh; overflow: auto; margin: 0 0 var(--space-3); }
+.save-preview-list h3 { margin: 0 0 var(--space-1); font-size: var(--text-base); color: var(--ink-2); }
+.save-preview-count { font: var(--text-sm)/1 var(--mono); color: var(--ink-3); }
+.save-preview-list ul { margin: 0; padding-left: 1.25em; display: grid; gap: 2px; }
+.save-preview-list[data-change="removed"] h3, .save-preview-list[data-change="removed"] li { color: var(--danger); }
+.question p.save-preview-other { margin: 0; color: var(--ink-2); max-height: none; }
 .question-backdrop { position: fixed; inset: 0; background: var(--scrim); }
 /* The key name: one box per line, each with its letter counter (F18 R5). */
 .key-name { display: grid; gap: 6px; }

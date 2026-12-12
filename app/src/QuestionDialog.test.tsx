@@ -1,5 +1,5 @@
 // F18 R7: a question's buttons say what they do; the core sends the labels.
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Question } from './generated/core-protocol';
@@ -7,7 +7,7 @@ import { QuestionDialog } from './QuestionDialog';
 
 const question = (fields: Partial<Question>): Question => ({
   type: 'question', id: 1, kind: 'askyesno_warning', title: 'Delete profiles?', message: 'Save will delete 3 profiles.',
-  choices: [], devices: [], buttons: null, ...fields,
+  choices: [], devices: [], buttons: null, preview: null, ...fields,
 });
 
 const shown = () => screen.getAllByRole('button').map((b) => [b.textContent, b.className]);
@@ -46,5 +46,42 @@ describe('QuestionDialog', () => {
     unmount();
     render(<QuestionDialog onAnswer={() => {}} question={question({})} />);
     expect(shown()).toEqual([['No', 'btn secondary'], ['Yes', 'btn primary']]);
+  });
+});
+
+describe('the Save preview (F21)', () => {
+  const preview = (fields: Partial<NonNullable<Question['preview']>>, danger = false) => question({
+    kind: 'save_preview', title: 'Save these changes?', message: 'Save makes the folder match the app.',
+    buttons: { yes: 'Save', no: 'Cancel', danger },
+    preview: { added: [], changed: [], removed: [], other: false, ...fields },
+  });
+  const list = (name: string) => screen.queryByRole('region', { name })?.querySelectorAll('li').length ?? null;
+
+  it('lists the added, changed and removed profiles, Cancel first and focused, Save a danger button', async () => {
+    const onAnswer = vi.fn();
+    render(<QuestionDialog onAnswer={onAnswer}
+      question={preview({ added: ['Work'], changed: ['Media', 'Zoom'], removed: ['Coding', 'Gaming'], other: true }, true)} />);
+    expect(within(screen.getByRole('region', { name: 'Added profiles' })).getByText('Work')).toBeVisible();
+    expect([list('Added profiles'), list('Changed profiles'), list('Removed profiles')]).toEqual([1, 2, 2]);
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('The profile list or the user header changes too.');
+    expect(shown()).toEqual([['Cancel', 'btn secondary'], ['Save', 'btn danger']]);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus());
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onAnswer).toHaveBeenCalledWith(false);
+  });
+
+  it('leaves out an empty list, makes Save primary when nothing is removed, and Save answers true', async () => {
+    const onAnswer = vi.fn();
+    render(<QuestionDialog onAnswer={onAnswer} question={preview({ changed: ['Media'] })} />);
+    expect([list('Added profiles'), list('Changed profiles'), list('Removed profiles')]).toEqual([null, 1, null]);
+    expect(screen.getByRole('alertdialog')).not.toHaveTextContent('user header');
+    expect(shown()).toEqual([['Cancel', 'btn secondary'], ['Save', 'btn primary']]);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onAnswer).toHaveBeenCalledWith(true);
+  });
+
+  it('says so when no profile changes', () => {
+    render(<QuestionDialog onAnswer={() => {}} question={preview({})} />);
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('No profile changes.');
   });
 });
