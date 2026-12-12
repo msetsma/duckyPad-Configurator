@@ -12,7 +12,10 @@ test('a profile row shows its colour, its key count and a problem count that fol
   const shortcuts = list.getByRole('tab', { name: 'Shortcuts', exact: true });
   const row = page.locator('.profile-row').filter({ has: page.getByRole('tab', { name: 'Shortcuts', exact: true }) });
   await expect(shortcuts).toHaveAccessibleDescription('1 key');
-  await expect(shortcuts).toHaveCSS('--swatch', '#355486');
+  // The swatch is the tab's ::before, drawn in the profile's colour (#355486).
+  await expect.poll(() => shortcuts.evaluate((tab) => getComputedStyle(tab, '::before').backgroundColor))
+    .toBe('rgb(53, 84, 134)');
+  await expect(row.locator('.profile-keycount')).toBeVisible();
   await expect(row.locator('.profile-keycount')).toHaveText('1 key');
   await expect(row.locator('.profile-problems')).toHaveCount(0);
 
@@ -25,6 +28,7 @@ test('a profile row shows its colour, its key count and a problem count that fol
   await page.keyboard.type('\nNOPE');
   await expect(check).toHaveText('Unknown command: NOPE');
   await expect(shortcuts).toHaveAccessibleDescription('1 key, 1 problem: Save stops on them');
+  await expect(row.locator('.profile-problems')).toBeVisible();
   await expect(row.locator('.profile-problems')).toHaveText('1');
 
   await page.keyboard.press('Control+z');
