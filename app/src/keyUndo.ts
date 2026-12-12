@@ -1,4 +1,4 @@
-// Undo of the last key swap or Remove key (checklist K10, G18, edge cases KY-7 and KY-17). The core
+// Undo of the last key swap, Remove key or paste (checklist K10, G18, edge cases KY-7 and KY-17). The core
 // holds the edit and its key (`State.key_undo`); the page only offers it and sends `undo_key_edit`.
 import type { KeyboardEvent } from 'react';
 import type { KeyUndo, UndoKeyEdit } from './generated/core-protocol';
@@ -6,9 +6,11 @@ import { dialogOpen } from './pageDialog';
 
 const UNDO: UndoKeyEdit = { name: 'undo_key_edit' };
 
+const UNDO_LABELS: Record<KeyUndo['kind'], string> = { swap: 'Undo swap', remove: 'Undo remove', paste: 'Undo paste' };
+
 /** The Undo button's text. */
 export function undoLabel(undo: KeyUndo): string {
-  return undo.kind === 'swap' ? 'Undo swap' : 'Undo remove';
+  return UNDO_LABELS[undo.kind];
 }
 
 /** A text box keeps Ctrl+Z for its own text: the key name box and the CodeMirror script box. */

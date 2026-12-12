@@ -29,6 +29,7 @@ from pydantic import Field, TypeAdapter
 from dpconfig.entrypoints.core_process.records import (
     CheckScript,
     CommandKind,
+    CopyKey,
     DuplicateProfile,
     FetchStdlib,
     HexColor,
@@ -38,6 +39,7 @@ from dpconfig.entrypoints.core_process.records import (
     NewProfile,
     OpenAppFolder,
     OpenLink,
+    PasteKey,
     Record,
     RemoveKey,
     RemoveProfile,
@@ -71,6 +73,7 @@ from dpconfig.entrypoints.core_process.state_records import (
     DeviceModel,
     EditorCheck,
     FirmwareUpdate,
+    KeyClipView,
     KeyEditor,
     KeyNameLimitKind,
     KeyUndo,
@@ -100,6 +103,7 @@ __all__ = [
     'Connect',
     'ConnectHint',
     'ConnectionKind',
+    'CopyKey',
     'CoreMessage',
     'DeviceChoice',
     'DeviceModel',
@@ -120,6 +124,7 @@ __all__ = [
     'HelloReply',
     'HexColor',
     'ImportProfile',
+    'KeyClipView',
     'KeyEditor',
     'KeyNameLimitKind',
     'KeyUndo',
@@ -132,6 +137,7 @@ __all__ = [
     'OpenAppFolder',
     'OpenFolder',
     'OpenLink',
+    'PasteKey',
     'ProfileSummary',
     'ProfileView',
     'Progress',
@@ -173,7 +179,7 @@ __all__ = [
     'parse_client_message',
 ]
 
-PROTOCOL = 11
+PROTOCOL = 12
 
 # ``State.operation`` while another core holds the one-core lock (phase 6.1): the gate refuses every edit and
 # operation, ``close_request`` is ``ok`` at once, and the gate opens when this core gets the lock.
@@ -316,6 +322,8 @@ Command = Annotated[
     | RenameKey
     | RemoveKey
     | UndoKeyEdit
+    | CopyKey
+    | PasteKey
     | SetKeyColor
     | SetKeyCustomColor
     | SetAllowAbort

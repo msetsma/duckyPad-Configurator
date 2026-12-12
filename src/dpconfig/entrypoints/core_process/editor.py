@@ -16,13 +16,16 @@ from typing import Any, cast
 
 from dpconfig.adapters.console_log import console
 from dpconfig.domain.duck_objs import dp_key, dp_profile
+from dpconfig.domain.key_clip import KeyClipError
 from dpconfig.domain.profile_codec import Rgb
+from dpconfig.entrypoints.core_process import key_clipboard
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs
 from dpconfig.entrypoints.core_process.editor_state import EditorFields, state_fields
 from dpconfig.entrypoints.core_process.editor_view import NO_INPUT, CommandInput, CommandView, EditorView, selected_row
-from dpconfig.entrypoints.core_process.key_undo import KeyEdit, KeyRemoval, KeySwap, undoable
+from dpconfig.entrypoints.core_process.key_undo import KeyEdit, KeyPaste, KeyRemoval, KeySwap, undoable
 from dpconfig.entrypoints.core_process.protocol import (
     CheckScript,
+    CopyKey,
     DuplicateProfile,
     EditorCheck,
     FlushEdit,
@@ -30,6 +33,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     MoveProfile,
     MoveProfileTo,
     NewProfile,
+    PasteKey,
     Record,
     RemoveKey,
     RemoveProfile,
@@ -62,6 +66,7 @@ from dpconfig.service_layer.ui_ports import KeyConfigPorts, KeyGridPorts, Profil
 __all__ = [
     'NOTHING_TO_EDIT_TEXT',
     'NOTHING_TO_UNDO_TEXT',
+    'NO_PROFILE_TEXT',
     'STALE_TEXT',
     'CommandCancelledError',
     'Editor',
@@ -71,8 +76,9 @@ __all__ = [
     'state_fields',
 ]
 
+NO_PROFILE_TEXT = 'no profile is selected'
 NOTHING_TO_EDIT_TEXT = 'Nothing to edit yet: open a profile folder or connect a duckyPad first.'
-NOTHING_TO_UNDO_TEXT = 'nothing to undo: no key swap or Remove key of the shown profile and slots'
+NOTHING_TO_UNDO_TEXT = 'nothing to undo: no key swap, Remove key or paste of the shown profile and slots'
 STALE_TEXT = 'the text was typed for another profile, key or tab; send it before changing the selection'
 _NO_COLOR = ''  # the default button colour: the core draws nothing
 
@@ -119,6 +125,8 @@ class Editor:
             RenameKey: self._rename_key,
             RemoveKey: self._remove_key,
             UndoKeyEdit: self._undo_key_edit,
+            CopyKey: self._copy_key,
+            PasteKey: self._paste_key,
             SetKeyColor: self._set_key_color,
             SetKeyCustomColor: self._set_key_custom_color,
             SetAllowAbort: self._set_allow_abort,
@@ -343,8 +351,33 @@ class Editor:
         if profile is not None and slot is not None and key is not None and profile.keylist[slot] is None:
             self.view.key_undo = KeyRemoval(profile=profile, slot=slot, key=key)
 
+    def _clip_target(self, slot: int) -> tuple[dp_profile, int]:
+        """The selected profile and ``slot`` for a copy or paste; ``invalid`` with no profile or an unshown slot."""
+        profile = self.selected_profile()
+        if profile is None:
+            raise InvalidCommandError(NO_PROFILE_TEXT)
+        return profile, self._slot(slot)
+
+    def _copy_key(self, command: CopyKey) -> None:
+        """Copy key: the key in the slot goes on the in-app clipboard; the model does not change."""
+        profile, slot = self._clip_target(command.slot)
+        try:
+            key_clipboard.copy_slot(self.app.session, profile, slot)
+        except KeyClipError as e:
+            raise InvalidCommandError(str(e)) from e
+
+    def _paste_key(self, command: PasteKey) -> None:
+        """Paste key: the clipboard's key replaces the slot's and is selected; ``undo_key_edit`` undoes it."""
+        profile, slot = self._clip_target(command.slot)
+        try:
+            edit = key_clipboard.paste_slot(self.app.session, profile, slot)
+        except KeyClipError as e:
+            raise InvalidCommandError(str(e)) from e
+        key_grid_flow.click_key(self.app, self.grid_ports(), slot)
+        self.view.key_undo = edit
+
     def _undo_key_edit(self, command: UndoKeyEdit) -> None:
-        """Swap the last swap back, or put the removed key back in its slot and select it; one step only."""
+        """Swap the last swap back, or put the removed or replaced key back in its slot and select it; one step only."""
         del command
         edit = self._undoable()
         if edit is None:
@@ -352,7 +385,7 @@ class Editor:
         match edit:
             case KeySwap(source=source, destination=destination):
                 self._drag(destination, source)
-            case KeyRemoval(profile=profile, slot=slot, key=key):
+            case KeyRemoval(profile=profile, slot=slot, key=key) | KeyPaste(profile=profile, slot=slot, replaced=key):
                 profile.keylist[slot] = key
                 key_grid_flow.click_key(self.app, self.grid_ports(), slot)
         self.view.key_undo = None

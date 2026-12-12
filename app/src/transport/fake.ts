@@ -63,6 +63,7 @@ const IDLE: Omit<State, 'version'> = {
   tab: 'press',
   key_editor: null,
   key_undo: null,
+  clipboard: null,
   user_header: '',
   header_check: null,
   app_update: null,

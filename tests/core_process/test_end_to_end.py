@@ -144,3 +144,33 @@ def test_load_edit_and_save_a_local_folder_driven_only_by_messages(tmp_path: Pat
     assert ui.proc.stdin is not None
     ui.proc.stdin.close()
     assert ui.proc.wait(TIMEOUT_S) == 0
+
+
+def test_copy_a_key_paste_it_into_another_profile_and_save_driven_only_by_messages(tmp_path: Path, ui: Ui) -> None:
+    """F22b live: copy a key, paste it into another profile (an empty slot, then over a key), Save, compile."""
+    target = tmp_path / 'target'
+    shutil.copytree(TREES / 'pro_typical', target)
+    ui.hello()
+    ui.ok({'name': 'open_folder', 'path': str(target)})
+
+    ui.ok({'name': 'copy_key', 'slot': 0})  # Coding key 1: On Press and On Release
+    assert ui.state['clipboard'] == {'name': 'Copy', 'name_line2': 'Text', 'color': '#ee82ee'}
+    ui.ok({'name': 'select_profile', 'index': 1})  # Media
+    ui.ok({'name': 'paste_key', 'slot': 9})  # an empty slot: key 10
+    assert (ui.state['selected_key'], ui.state['unsaved']) == (9, True)
+    ui.ok({'name': 'select_profile', 'index': 0})
+    ui.ok({'name': 'copy_key', 'slot': 1})  # Coding key 2: On Press only
+    ui.ok({'name': 'select_profile', 'index': 1})
+    ui.ok({'name': 'paste_key', 'slot': 5})  # over Media key 6, which has an On Release file
+    assert ui.state['key_undo'] == {'kind': 'paste', 'slot': 5}
+
+    ui.ok({'name': 'save'})
+    assert ui.statuses[-1] == 'Done!'
+    assert ui.state['unsaved'] is False
+    coding, media = target / 'profile_Coding', target / 'profile_Media'
+    assert (media / 'key10.txt').read_bytes() == (coding / 'key1.txt').read_bytes()
+    assert (media / 'key10-release.txt').read_bytes() == (coding / 'key1-release.txt').read_bytes()
+    assert (media / 'key10.dsb').read_bytes() == (coding / 'key1.dsb').read_bytes()  # the same bytecode
+    assert (media / 'key6.dsb').read_bytes() == (coding / 'key2.dsb').read_bytes()
+    assert not (media / 'key6-release.txt').exists()  # nothing of the replaced key is left (B4)
+    assert b'z10 Copy\n' in (media / 'config.txt').read_bytes()
