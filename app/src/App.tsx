@@ -16,7 +16,7 @@ import { useZoom } from './zoom';
 import { HeaderEditor } from './editor/HeaderEditor';
 import { mayReplaceScript } from './editor/ScriptEditor';
 import { TextSender } from './editor/textSender';
-import { Inspector } from './Inspector';
+import { Inspector, useInspectorTab } from './Inspector';
 import { PadStage } from './PadStage';
 import { useProfileDialog } from './ProfileActions';
 import { ProfileList } from './ProfileList';
@@ -93,9 +93,10 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
   const backupKeep = useBackupKeep(client, state);
   const menu = useMenuDialogs(state);
   const profileDialog = useProfileDialog(state);
+  const tabs = useInspectorTab(state?.selected_key ?? null);
   const context: CommandContext | null = state && { state, locked, asking: !!view.question, send,
     latest: () => client.getView().state, openDialog: menu.setDialog, openProfileDialog: profileDialog.open,
-    expectFetch: menu.fetchResult.expect, zoom };
+    openSnippets: () => tabs.setTab('snippets'), expectFetch: menu.fetchResult.expect, zoom };
   const commands = context ? pageCommands(context) : [];
   const keys = useKeyIndex(state);
   const [palette, setPalette] = usePalette(!!state && !locked && !view.question);
@@ -120,7 +121,7 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
             <EmptyState state={state} locked={locked} send={send}
               chooseFolder={(title, directory) => client.choosePath('askdirectory', title, directory)} />
           } />
-          <Inspector state={state} keywords={view.hello?.keywords ?? null} busy={busy} pending={awaitingReply} stale={!textIdle} generation={scriptGeneration}
+          <Inspector tabs={tabs} state={state} keywords={view.hello?.keywords ?? null} busy={busy} pending={awaitingReply} stale={!textIdle} generation={scriptGeneration}
             text={text} send={send} />
         </div>
         {busy && <div className="lock" data-testid="busy-overlay" />}

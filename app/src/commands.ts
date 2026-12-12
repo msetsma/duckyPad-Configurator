@@ -50,6 +50,7 @@ export interface CommandContext {
   readonly send: (command: Command) => Promise<Reply | null>;
   /** The core's newest state; after a reply it holds the state that reply caused (client rule 4). */
   readonly latest: () => State | null;
+  readonly openSnippets: () => void;
   readonly openDialog: (dialog: MenuDialog) => void;
   readonly openProfileDialog: (dialog: ProfileDialog) => void;
   /** Show the result of the stdlib fetch about to start. */
@@ -134,7 +135,7 @@ export function profileCommands({ state, locked, asking, send, openProfileDialog
 }
 
 /** The pad's own keys and the zoom. */
-function viewCommands({ state, locked, send, zoom }: CommandContext): PageCommand[] {
+function viewCommands({ state, locked, send, zoom, openSnippets }: CommandContext): PageCommand[] {
   const modules = state.editable && !!state.profile && hasModules(state);
   const undo = state.key_undo;
   const copy = copyCommand(state);
@@ -144,6 +145,7 @@ function viewCommands({ state, locked, send, zoom }: CommandContext): PageComman
       run: () => { if (copy) void send(copy); } },
     { id: 'paste_key', section: 'view', label: 'Paste key', keys: 'Ctrl+V', disabled: locked || !paste,
       run: () => { if (paste) void send(paste); } },
+    { id: 'snippets', section: 'view', label: 'Snippet library', disabled: locked, run: openSnippets },
     ...(undo ? [{ id: 'undo_key', section: 'view', label: undoLabel(undo), keys: 'Ctrl+Z', disabled: locked || !state.editable,
       run: () => void send({ name: 'undo_key_edit' }) } as const] : []),
     { id: 'previous_module', section: 'view', label: 'Previous expansion module', keys: '[', disabled: locked || !modules,

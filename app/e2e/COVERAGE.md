@@ -29,6 +29,7 @@ A package that adds or changes a flow adds its row here with its spec.
 | Flow | Spec | What it proves |
 |---|---|---|
 | 1. Arrange keys: drag, M to carry, undo, remove | `key-grid.spec.ts`, `shell.spec.ts` | Swap by drag and keyboard, Ctrl+Z and Undo, the pad stays put |
+| 1. Arrange keys: snippet library (F22e) | `snippets.spec.ts` | Save a key, rename the snippet, insert it in another profile, verify its script, undo the replacement and remove the snippet |
 | 1. Arrange keys: copy and paste a key (F22c) | `key-clipboard.spec.ts` | Ctrl+C on key 3 of one profile, Ctrl+V into an empty slot of another: its colour and both scripts; Ctrl+Z empties it; a paste over a key and Undo paste bring the key and its script back |
 | 2. Manage profiles: new, duplicate, rename, move, remove | `profile-actions.spec.ts`, `profile-reorder.spec.ts`, `command-palette.spec.ts`, `profile-dialogs.spec.ts` | Name rules, drag and Alt+arrow reorder, remove confirm; Rename and Move to position from the palette; a profile dialog hands the focus to the selected tab; the narrow list has no empty row |
 | 2. Manage profiles: import, export | `more-menu.spec.ts` | The imported profile is selected; the zip the core wrote |

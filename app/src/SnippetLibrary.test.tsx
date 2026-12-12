@@ -1,0 +1,58 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect, it } from 'vitest';
+import { App } from './App';
+import { mayReplaceScript } from './editor/ScriptEditor';
+import { FakeCore } from './transport/fake';
+
+const button = (name: string) => screen.getByRole('button', { name });
+
+it('opens the library from the palette without a folder and keeps library edits out of script undo', async () => {
+  const user = userEvent.setup();
+  render(<App transport={new FakeCore()} />);
+  await screen.findByRole('button', { name: 'Open folder' });
+  await user.keyboard('{Control>}k{/Control}');
+  await user.keyboard('snippet');
+  await user.click(await screen.findByRole('option', { name: /Snippet library/ }));
+  expect(await screen.findByText('Select a key to save it here.')).toBeVisible();
+  expect(mayReplaceScript([{ name: 'save_snippet', snippet_name: 'First', slot: null },
+    { name: 'rename_snippet', id: '1', snippet_name: 'New' }, { name: 'remove_snippet', id: '1' }])).toBe(false);
+  expect(mayReplaceScript([{ name: 'insert_snippet', id: '1', slot: 1 }])).toBe(true);
+});
+
+it('saves the clipboard independently of the selected key and keeps a rejected rename editable', async () => {
+  const user = userEvent.setup();
+  render(<App transport={new FakeCore()} />);
+  await user.click(await screen.findByRole('button', { name: 'Open folder' }));
+  for (const name of ['Open as Pro', 'Use on Pro']) {
+    await user.click(await within(await screen.findByRole('alertdialog')).findByRole('button', { name }));
+  }
+  await waitFor(() => expect(button('Open folder')).toBeEnabled());
+  await user.click(button('Key 1, Copy'));
+  await user.click(await screen.findByRole('button', { name: 'Copy key' }));
+  await waitFor(() => expect(button('Paste key')).not.toHaveAttribute('aria-disabled'));
+  await user.click(screen.getByRole('tab', { name: 'Media' }));
+  await user.click(await screen.findByRole('button', { name: 'Key 1, Play' }));
+  await user.click(screen.getByRole('tab', { name: 'Snippets' }));
+  const input = screen.getByRole('textbox', { name: 'Snippet name' });
+  expect(button('Save snippet')).toBeDisabled();
+  await user.type(input, 'Player');
+  await user.click(button('Save snippet'));
+  await screen.findByRole('listitem', { name: 'Player' });
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Save from' }), 'clipboard');
+  await user.type(input, 'Action');
+  await user.click(button('Save snippet'));
+  const row = within(await screen.findByRole('listitem', { name: 'Action' }));
+  expect(row.getByText('Copy')).toBeVisible();
+  await user.click(row.getByRole('button', { name: 'Rename' }));
+  const draft = row.getByRole('textbox', { name: 'New snippet name' });
+  await user.clear(draft);
+  await user.type(draft, 'PLAYER{Enter}');
+  expect(await screen.findByRole('alert')).toHaveTextContent(/Player.*pick another name/);
+  await waitFor(() => expect(draft).toBeEnabled());
+  expect(draft).toHaveValue('PLAYER');
+  await user.click(row.getByRole('button', { name: 'Cancel' }));
+  await user.click(row.getByRole('button', { name: 'Remove' }));
+  await user.click(row.getByRole('button', { name: 'Cancel' }));
+  expect(row.getByRole('button', { name: 'Insert' })).toBeEnabled();
+});

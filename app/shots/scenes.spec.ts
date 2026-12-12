@@ -237,6 +237,14 @@ const SCENES: Record<string, (page: Page, info: TestInfo) => Promise<void>> = {
     await expect(button(page, 'Undo paste')).toBeVisible();
     await snap(page, info, '52-key-pasted');
   },
+  async '53-snippet-library'(page, info) {
+    await copyToMedia(page);
+    await page.getByRole('tab', { name: 'Snippets' }).click();
+    await page.getByRole('textbox', { name: 'Snippet name' }).fill('Copy selection');
+    await button(page, 'Save snippet').click();
+    await expect(button(page, 'Insert')).toBeEnabled();
+    await snap(page, info, '53-snippet-library');
+  },
   // F19: the action builder on the Key tab, its tiles, then a form with the line it writes, then the line added.
   async '40-builder-tiles'(page, info) {
     await openFolder(page);

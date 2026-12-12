@@ -1,0 +1,343 @@
+{
+  "scenario": "snippets",
+  "tree": "pro_typical",
+  "state": true,
+  "steps": [
+    {
+      "command": {
+        "name": "save_snippet",
+        "snippet_name": "No clipboard",
+        "slot": null
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "open_folder",
+        "path": "<folder>"
+      },
+      "answers": [
+        true,
+        true
+      ]
+    },
+    {
+      "command": {
+        "name": "save_snippet",
+        "snippet_name": "  Shortcut  ",
+        "slot": 0
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "save_snippet",
+        "snippet_name": "SHORTCUT",
+        "slot": 0
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "copy_key",
+        "slot": 0
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "save_snippet",
+        "snippet_name": "Another",
+        "slot": null
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "rename_snippet",
+        "id": "00000000000000000000000000000001",
+        "snippet_name": "another"
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "rename_snippet",
+        "id": "00000000000000000000000000000001",
+        "snippet_name": "Action"
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "select_profile",
+        "index": 1
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "insert_snippet",
+        "id": "00000000000000000000000000000001",
+        "slot": 0
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "undo_key_edit"
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "remove_snippet",
+        "id": "00000000000000000000000000000001"
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "insert_snippet",
+        "id": "00000000000000000000000000000001",
+        "slot": 0
+      },
+      "answers": []
+    }
+  ],
+  "messages": [
+    {
+      "type": "state",
+      "unsaved": false,
+      "selected_profile": null,
+      "selected_key": null,
+      "key_undo": null,
+      "clipboard": false
+    },
+    {
+      "type": "reply",
+      "ok": false,
+      "error": "invalid"
+    },
+    {
+      "type": "question",
+      "kind": "askyesno",
+      "title": null,
+      "message": "Which duckyPad model was this backup made from?",
+      "buttons": {
+        "yes": "Open as Pro",
+        "no": "Open as 2020",
+        "danger": false
+      }
+    },
+    {
+      "type": "question",
+      "kind": "askyesno",
+      "title": null,
+      "message": "Which duckyPad are you planning to use this backup on?",
+      "buttons": {
+        "yes": "Use on Pro",
+        "no": "Use on 2020",
+        "danger": false
+      }
+    },
+    {
+      "type": "state",
+      "unsaved": false,
+      "selected_profile": 0,
+      "selected_key": null,
+      "key_undo": null,
+      "clipboard": false
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "state",
+      "unsaved": false,
+      "selected_profile": 0,
+      "selected_key": null,
+      "key_undo": null,
+      "clipboard": false,
+      "snippets": [
+        "Shortcut"
+      ]
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "state",
+      "unsaved": false,
+      "selected_profile": 0,
+      "selected_key": null,
+      "key_undo": null,
+      "clipboard": false,
+      "snippets": [
+        "Shortcut"
+      ]
+    },
+    {
+      "type": "reply",
+      "ok": false,
+      "error": "invalid"
+    },
+    {
+      "type": "state",
+      "unsaved": false,
+      "selected_profile": 0,
+      "selected_key": null,
+      "key_undo": null,
+      "clipboard": true,
+      "snippets": [
+        "Shortcut"
+      ]
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "state",
+      "unsaved": false,
+      "selected_profile": 0,
+      "selected_key": null,
+      "key_undo": null,
+      "clipboard": true,
+      "snippets": [
+        "Another",
+        "Shortcut"
+      ]
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "state",
+      "unsaved": false,
+      "selected_profile": 0,
+      "selected_key": null,
+      "key_undo": null,
+      "clipboard": true,
+      "snippets": [
+        "Another",
+        "Shortcut"
+      ]
+    },
+    {
+      "type": "reply",
+      "ok": false,
+      "error": "invalid"
+    },
+    {
+      "type": "state",
+      "unsaved": false,
+      "selected_profile": 0,
+      "selected_key": null,
+      "key_undo": null,
+      "clipboard": true,
+      "snippets": [
+        "Action",
+        "Another"
+      ]
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "state",
+      "unsaved": false,
+      "selected_profile": 1,
+      "selected_key": null,
+      "key_undo": null,
+      "clipboard": true,
+      "snippets": [
+        "Action",
+        "Another"
+      ]
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "state",
+      "unsaved": true,
+      "selected_profile": 1,
+      "selected_key": 0,
+      "key_undo": {
+        "kind": "paste",
+        "slot": 0
+      },
+      "clipboard": true,
+      "snippets": [
+        "Action",
+        "Another"
+      ]
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "state",
+      "unsaved": false,
+      "selected_profile": 1,
+      "selected_key": 0,
+      "key_undo": null,
+      "clipboard": true,
+      "snippets": [
+        "Action",
+        "Another"
+      ]
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "state",
+      "unsaved": false,
+      "selected_profile": 1,
+      "selected_key": 0,
+      "key_undo": null,
+      "clipboard": true,
+      "snippets": [
+        "Another"
+      ]
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "state",
+      "unsaved": false,
+      "selected_profile": 1,
+      "selected_key": 0,
+      "key_undo": null,
+      "clipboard": true,
+      "snippets": [
+        "Another"
+      ]
+    },
+    {
+      "type": "reply",
+      "ok": false,
+      "error": "invalid"
+    }
+  ]
+}
