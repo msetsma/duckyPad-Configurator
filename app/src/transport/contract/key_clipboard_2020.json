@@ -1,0 +1,117 @@
+{
+  "scenario": "key_clipboard_2020",
+  "tree": "pro_typical",
+  "state": true,
+  "steps": [
+    {
+      "command": {
+        "name": "open_folder",
+        "path": "<folder>"
+      },
+      "answers": [
+        false,
+        false
+      ]
+    },
+    {
+      "command": {
+        "name": "copy_key",
+        "slot": 0
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "paste_key",
+        "slot": 3
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "paste_key",
+        "slot": 5
+      },
+      "answers": []
+    }
+  ],
+  "messages": [
+    {
+      "type": "question",
+      "kind": "askyesno",
+      "title": null,
+      "message": "Which duckyPad model was this backup made from?",
+      "buttons": {
+        "yes": "Open as Pro",
+        "no": "Open as 2020",
+        "danger": false
+      }
+    },
+    {
+      "type": "question",
+      "kind": "askyesno",
+      "title": null,
+      "message": "Which duckyPad are you planning to use this backup on?",
+      "buttons": {
+        "yes": "Use on Pro",
+        "no": "Use on 2020",
+        "danger": false
+      }
+    },
+    {
+      "type": "state",
+      "unsaved": false,
+      "selected_profile": 0,
+      "selected_key": null,
+      "key_undo": null,
+      "clipboard": false
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "state",
+      "unsaved": false,
+      "selected_profile": 0,
+      "selected_key": null,
+      "key_undo": null,
+      "clipboard": true
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "state",
+      "unsaved": false,
+      "selected_profile": 0,
+      "selected_key": null,
+      "key_undo": null,
+      "clipboard": true
+    },
+    {
+      "type": "reply",
+      "ok": false,
+      "error": "invalid"
+    },
+    {
+      "type": "state",
+      "unsaved": true,
+      "selected_profile": 0,
+      "selected_key": 5,
+      "key_undo": {
+        "kind": "paste",
+        "slot": 5
+      },
+      "clipboard": true
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    }
+  ]
+}

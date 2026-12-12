@@ -1,6 +1,7 @@
 {
   "scenario": "open_folder_pro",
   "tree": "pro_typical",
+  "state": false,
   "steps": [
     {
       "command": {

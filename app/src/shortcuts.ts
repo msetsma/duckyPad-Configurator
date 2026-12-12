@@ -2,15 +2,16 @@
 // Others live with their control: Ctrl+S with Save (`SaveButton.tsx`), Ctrl+Z in the profile panel
 // (`keyUndo.ts`), the zoom keys with the zoom (`zoom.ts`), the grid's arrows, M, Enter and Esc in
 // `ProfileGrid.tsx`, the profile list's arrows (`ProfileList.tsx`, `profileReorder.ts`), ? with its sheet (`ShortcutSheet.tsx`),
-// Ctrl+K with the command palette (`CommandPalette.tsx`).
+// Ctrl+K with the command palette (`CommandPalette.tsx`). Ctrl+C and Ctrl+V copy and paste the selected key (`keyClipboard.ts`).
 import { useEffect, useRef } from 'react';
-import type { Connect, OpenFolder, Reply, SelectProfile, State, TurnPage } from './generated/core-protocol';
+import type { Connect, CopyKey, OpenFolder, PasteKey, Reply, SelectProfile, State, TurnPage } from './generated/core-protocol';
+import { copyCommand, pasteCommand } from './keyClipboard';
 import { isChannel } from './keyGrid';
 import { inTextBox } from './keyUndo';
 import { dialogOpen } from './pageDialog';
 import { zoomKey } from './zoom';
 
-export type ShortcutCommand = Connect | OpenFolder | SelectProfile | TurnPage;
+export type ShortcutCommand = Connect | OpenFolder | SelectProfile | TurnPage | CopyKey | PasteKey;
 
 /** The keys a shortcut reads from a key event. */
 export type ShortcutKey = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey' | 'target'>;
@@ -27,7 +28,8 @@ export const SHORTCUT_LIST: readonly (readonly [string, string])[] = [
   ['Ctrl+1 to Ctrl+9', 'Show profile 1 to 9'],
   ['Page Up, Page Down', 'Show the previous or next profile'],
   ['[ and ]', 'Previous or next expansion module'],
-  ['Ctrl+Z', 'Undo the last key swap or Remove key'],
+  ['Ctrl+C, Ctrl+V', 'Copy the selected key, paste it into the selected slot'],
+  ['Ctrl+Z', 'Undo the last key swap, Remove key or paste'],
   ['Ctrl+= , Ctrl+- , Ctrl+0', 'Zoom in, zoom out, default zoom'],
   ['Arrows, Enter, M, Esc', 'In the key grid: move, open, carry a key, cancel'],
   ['Up, Down', 'In the profile list: show the previous or next profile'],
@@ -55,6 +57,23 @@ function inMenu(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('[role="menu"], [role="listbox"]') !== null;
 }
 
+/** Text the user selected on the page: Ctrl+C copies it, not the key. */
+function textSelected(): boolean {
+  const selection = window.getSelection();
+  return !!selection && !selection.isCollapsed && selection.toString() !== '';
+}
+
+/**
+ * Ctrl+C or Ctrl+V on the selected key, or null. A text box (the name boxes, the CodeMirror script box), a menu and a
+ * dialog keep their own copy and paste, and so does text selected on the page.
+ */
+function clipCommand(key: ShortcutKey, state: State): CopyKey | PasteKey | null {
+  const target = key.target as EventTarget;
+  if (inTextBox(target) || inMenu(target) || dialogOpen()) return null;
+  if (key.key.toLowerCase() === 'v') return pasteCommand(state);
+  return textSelected() ? null : copyCommand(state);
+}
+
 /** The shown profile's pad has expansion module channels: the grid shows them only on a Pro (`State.visible_slots`). */
 export function hasModules(state: State): boolean {
   return state.visible_slots.some(isChannel);
@@ -77,6 +96,7 @@ export function shortcutCommand(key: ShortcutKey, state: State): ShortcutCommand
   if (zoomKey(key) !== null) return null;
   const mod = (key.ctrlKey || key.metaKey) && !key.altKey;
   if (mod && !key.shiftKey && key.key.toLowerCase() === 'o') return { name: 'open_folder' };
+  if (mod && !key.shiftKey && /^[cv]$/i.test(key.key)) return clipCommand(key, state);
   // Plain Ctrl+K is the command palette's (F20).
   if (mod && key.shiftKey && key.key.toLowerCase() === 'k') return { name: 'connect' };
   const digit = mod ? profileDigit(key) : null;
@@ -94,6 +114,9 @@ export function shortcutCommand(key: ShortcutKey, state: State): ShortcutCommand
   return null;
 }
 
+/** Shortcuts a held key does not repeat: each opens a dialog or makes one edit. */
+const ONCE: ReadonlySet<ShortcutCommand['name']> = new Set(['open_folder', 'connect', 'copy_key', 'paste_key']);
+
 /**
  * Listen for the shortcuts on the window. A shortcut does nothing while `enabled` is false (an
  * operation runs or a reply is due) and while a dialog of the page is open, since that dialog holds an
@@ -110,7 +133,7 @@ export function useShortcuts(state: State | null, enabled: boolean, send: (comma
       const command = shortcutCommand(event, state);
       if (!command) return;
       event.preventDefault();
-      if (!enabled || dialogOpen() || (event.repeat && (command.name === 'open_folder' || command.name === 'connect'))) return;
+      if (!enabled || dialogOpen() || (event.repeat && ONCE.has(command.name))) return;
       if (command.name === 'select_profile' && command.index === state.selected_profile) return;
       void send(command);
     };

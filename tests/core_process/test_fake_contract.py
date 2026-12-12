@@ -42,13 +42,44 @@ class Step:
 
 @dataclass(frozen=True)
 class Scenario:
+    """A recording's folder and commands. With ``state``, each reply comes after the editor fields of the last state."""
+
     tree: str
     steps: Sequence[Step]
+    state: bool = False
+
+
+def _cmd(name: str, **fields: object) -> Step:
+    return Step({'name': name, **fields})
+
+
+OPEN_PRO = Step({'name': 'open_folder', 'path': FOLDER}, (True, True))
+OPEN_2020 = Step({'name': 'open_folder', 'path': FOLDER}, (False, False))
+# F22c: copy key 1 of the first profile (Coding; the fake's Shortcuts), paste it into an empty slot and over key 1 of
+# the second (Media in both), and undo each; the refusals of an empty clipboard, an empty or unshown slot, and no undo.
+KEY_CLIPBOARD_PRO = (
+    OPEN_PRO,
+    _cmd('paste_key', slot=10),
+    _cmd('copy_key', slot=2),
+    _cmd('copy_key', slot=30),
+    _cmd('copy_key', slot=0),
+    _cmd('select_profile', index=1),
+    _cmd('paste_key', slot=10),
+    _cmd('undo_key_edit'),
+    _cmd('undo_key_edit'),
+    _cmd('paste_key', slot=0),
+    _cmd('undo_key_edit'),
+    _cmd('paste_key', slot=30),
+)
+# A 2020 shows no column 4: a paste there is refused, a paste into a shown slot is not.
+KEY_CLIPBOARD_2020 = (OPEN_2020, _cmd('copy_key', slot=0), _cmd('paste_key', slot=3), _cmd('paste_key', slot=5))
 
 
 SCENARIOS = {
-    'open_folder_pro': Scenario('pro_typical', (Step({'name': 'open_folder', 'path': FOLDER}, (True, True)),)),
-    'open_folder_2020': Scenario('pro_typical', (Step({'name': 'open_folder', 'path': FOLDER}, (False, False)),)),
+    'open_folder_pro': Scenario('pro_typical', (OPEN_PRO,)),
+    'open_folder_2020': Scenario('pro_typical', (OPEN_2020,)),
+    'key_clipboard_pro': Scenario('pro_typical', KEY_CLIPBOARD_PRO, state=True),
+    'key_clipboard_2020': Scenario('pro_typical', KEY_CLIPBOARD_2020, state=True),
 }
 
 
@@ -63,9 +94,22 @@ def _kept(message: Mapping[str, Any]) -> dict[str, Any] | None:
             return None
 
 
-def _run(peer: Peer, steps: Sequence[Step], folder: Path) -> list[dict[str, Any]]:
+def _editor(state: Mapping[str, Any]) -> dict[str, Any]:
+    """What a recording with ``state`` keeps of the last state before a reply: the fields both cores share."""
+    return {
+        'type': 'state',
+        'unsaved': state['unsaved'],
+        'selected_profile': state['selected_profile'],
+        'selected_key': state['selected_key'],
+        'key_undo': state['key_undo'],
+        'clipboard': state['clipboard'] is not None,
+    }
+
+
+def _run(peer: Peer, scenario: Scenario, folder: Path) -> list[dict[str, Any]]:
     kept: list[dict[str, Any]] = []
-    for cid, step in enumerate(steps, start=1):
+    last: Mapping[str, Any] = {}
+    for cid, step in enumerate(scenario.steps, start=1):
         command = {key: str(folder) if value == FOLDER else value for key, value in step.command.items()}
         peer.send({'type': 'cmd', 'id': cid, 'command': command})
         answers = list(step.answers)
@@ -73,6 +117,10 @@ def _run(peer: Peer, steps: Sequence[Step], folder: Path) -> list[dict[str, Any]
             message = peer.recv()
             if message['type'] == 'question':
                 peer.answer(message['id'], answers.pop(0))
+            if message['type'] == 'state':
+                last = message
+            if message['type'] == 'reply' and scenario.state:
+                kept.append(_editor(last))
             if (entry := _kept(message)) is not None:
                 kept.append(entry)
             if message['type'] == 'reply' and message['id'] == cid:
@@ -91,7 +139,13 @@ def _record(name: str, scenario: Scenario, tmp_path: Path, make_peer: Callable[.
     peer = make_peer(build=build)
     peer.hello()
     steps = [{'command': dict(step.command), 'answers': list(step.answers)} for step in scenario.steps]
-    return {'scenario': name, 'tree': scenario.tree, 'steps': steps, 'messages': _run(peer, scenario.steps, folder)}
+    return {
+        'scenario': name,
+        'tree': scenario.tree,
+        'state': scenario.state,
+        'steps': steps,
+        'messages': _run(peer, scenario, folder),
+    }
 
 
 @pytest.mark.parametrize('name', SCENARIOS)

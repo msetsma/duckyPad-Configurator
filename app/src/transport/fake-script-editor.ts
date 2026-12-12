@@ -116,6 +116,11 @@ export class FakeScripts {
     }
   }
 
+  /** The key's two scripts as the model holds them (a sample script included), for a copy. */
+  texts(profile: string, key: KeyView): Record<ScriptTab, string> {
+    return { press: this.script(profile, key, 'press'), release: this.script(profile, key, 'release') };
+  }
+
   /** `remove_key` emptied `slot`: a key named there later starts without scripts. Returns them for the undo. */
   take(profile: string, slot: number): SavedScripts {
     const saved: SavedScripts = { press: undefined, release: undefined };

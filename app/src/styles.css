@@ -211,6 +211,8 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
   border: 1px solid var(--line-2); border-radius: var(--radius-md); font: 600 9.5px/1.05 var(--font); text-align: center; white-space: pre; }
 .slot-mark.empty { border: 1px dashed var(--edge); background: var(--surface); }
 .slot-mark.knob { border: 2px solid var(--edge); border-radius: 50%; background: radial-gradient(circle, var(--surface) 0 52%, var(--surface-2) 54%); }
+.key-clip { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.key-clip[hidden] { display: none; }
 .btn.small { --control-h: var(--control-h-sm); padding: 0 var(--space-2); font-size: var(--text-sm); }
 .setting-label { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); font-size: var(--text-sm); font-weight: 600; }
 .setting-label small, .setting-text small, .setting-toggle small { color: var(--ink-2); font-size: var(--text-sm); font-weight: 400; }

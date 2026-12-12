@@ -1,4 +1,5 @@
 import type { EditorView } from '@codemirror/view';
+import { Button as UiButton } from '@ui-sdk/react/button';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
 import { useRef, useState } from 'react';
 import { ActionBuilder, type BuiltLines } from './builder/ActionBuilder';
@@ -7,9 +8,12 @@ import { ScriptEditor } from './editor/ScriptEditor';
 import { textTarget } from './editor/pendingText';
 import type { TextSender } from './editor/textSender';
 import type { Command, Keywords, RenameKey, Reply, State } from './generated/core-protocol';
+import { Button } from './Button';
+import { copyCommand, pasteCommand, pasteHint } from './keyClipboard';
 import { KeySettings } from './KeySettings';
 import { onUndoKey } from './keyUndo';
 import { ProfileSettings } from './ProfileSettings';
+import { platformKeys } from './shortcuts';
 
 type InspectorTab = 'key' | 'script' | 'profile';
 
@@ -94,10 +98,28 @@ export function Inspector({ state, keywords, busy, pending, stale, generation, t
           profiles={state.profile_names.filter((_, row) => row !== index)}
           disabled={readOnly || (!editor.exists && pending)} onWrite={write} onRaw={openScript} />
       );
+      const copy = copyCommand(state);
+      const paste = pasteCommand(state);
+      // F22c: the core keeps the copied key (`State.clipboard`); a paste over a key replaces it until Undo paste.
+      const clipboard = (
+        <div className="key-clip" role="group" aria-label="Copy and paste" hidden={scriptView}>
+          <UiButton render={<Button tier="quiet" icon="copy" className="small" />} focusableWhenDisabled
+            disabled={readOnly || pending || !copy} aria-keyshortcuts="Control+C Meta+C" title={`Copy this key (${platformKeys('Ctrl+C')})`}
+            onClick={() => { if (copy) void send(copy); }}>
+            Copy key
+          </UiButton>
+          <UiButton render={<Button tier="quiet" icon="paste" className="small" />} focusableWhenDisabled
+            disabled={readOnly || pending || !paste} aria-keyshortcuts="Control+V Meta+V" title={pasteHint(state)}
+            onClick={() => { if (paste) void send(paste); }}>
+            Paste key
+          </UiButton>
+        </div>
+      );
       slotPanel = <>
         <KeySettings key={index} profileIndex={index} profile={profile} editor={editor} model={state.device_model}
           page={state.expansion_page} limit={state.key_name_limit} disabled={readOnly} pending={pending} stale={stale}
           send={send} onText={text.put} sendNow={() => { if (!busy) void text.run([]); }} scriptView={scriptView} />
+        {clipboard}
         {builder}
         {script}
       </>;

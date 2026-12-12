@@ -2,6 +2,7 @@
 // command palette lists all of it, so a palette entry runs the handler its control runs and is off exactly when that
 // control is.
 import type { Command, OpenLink, Reply, State } from './generated/core-protocol';
+import { copyCommand, pasteCommand } from './keyClipboard';
 import { undoLabel } from './keyUndo';
 import { importProfile } from './profileTransfer';
 import { hasModules } from './shortcuts';
@@ -136,7 +137,13 @@ export function profileCommands({ state, locked, asking, send, openProfileDialog
 function viewCommands({ state, locked, send, zoom }: CommandContext): PageCommand[] {
   const modules = state.editable && !!state.profile && hasModules(state);
   const undo = state.key_undo;
+  const copy = copyCommand(state);
+  const paste = pasteCommand(state);
   return [
+    { id: 'copy_key', section: 'view', label: 'Copy key', keys: 'Ctrl+C', disabled: locked || !copy,
+      run: () => { if (copy) void send(copy); } },
+    { id: 'paste_key', section: 'view', label: 'Paste key', keys: 'Ctrl+V', disabled: locked || !paste,
+      run: () => { if (paste) void send(paste); } },
     ...(undo ? [{ id: 'undo_key', section: 'view', label: undoLabel(undo), keys: 'Ctrl+Z', disabled: locked || !state.editable,
       run: () => void send({ name: 'undo_key_edit' }) } as const] : []),
     { id: 'previous_module', section: 'view', label: 'Previous expansion module', keys: '[', disabled: locked || !modules,
