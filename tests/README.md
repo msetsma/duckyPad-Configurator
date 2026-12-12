@@ -156,4 +156,4 @@ Corpus goldens that keep an old name: `E067` and `E072` compile (B59, B60; names
 
 ## GUI
 
-The GUI is the app in `app/` with its own tests (see [app/README.md](../app/README.md)). It talks to the core process (`core_process/`); its logic lives in the service-layer flows, which the suites above test over port fakes.
+The GUI is the app in `app/` with its own tests, which run against the fake core (see [app/README.md, Test against the fake core](../app/README.md#test-against-the-fake-core)). It talks to the core process (`core_process/`); its logic lives in the service-layer flows, which the suites above test over port fakes.

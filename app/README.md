@@ -13,7 +13,7 @@ pnpm dev          # the page in a plain browser at http://localhost:5173, agains
 pnpm tauri dev    # the desktop app; it starts the core from source (uv run python duckypad_core.py in src/)
 ```
 
-In a plain browser the page talks to `src/transport/fake.ts`. Its test controls are on `window.__fakeCore`, for example `__fakeCore.startOperation('save')`, `__fakeCore.startOperation('other_session')` (another core holds the one-core lock), `__fakeCore.endOperation()`, `__fakeCore.error('internal', 'boom')`, `__fakeCore.exit(1)`. `__fakeCore.saveSetup` sets what Save meets besides the model (`src/transport/fake-save.ts`): skipped paths, old key files, a sync that fails part way.
+In a plain browser the page talks to the fake core (`src/transport/fake.ts`), which is `window.__fakeCore`; see [Test against the fake core](#test-against-the-fake-core).
 
 The dev app echoes every protocol line to the terminal (`[core <]` to the core, `[core >]` from it) and the core's stderr (`[core]`). Every build also appends the core's stderr to `core.log` in the app log folder (macOS `~/Library/Logs/io.github.msetsma.duckypad-configurator/`, Windows `%LOCALAPPDATA%\io.github.msetsma.duckypad-configurator\logs\`, Linux `~/.local/share/io.github.msetsma.duckypad-configurator/logs/`).
 
@@ -26,6 +26,51 @@ pnpm e2e          # Playwright against the fake backend; first run: pnpm exec pl
 ```
 
 Before you push a change under `app/`, run `pnpm typecheck && pnpm depcruise && pnpm test`. `pnpm e2e`, clippy and `cargo test --lib` (in `src-tauri/`) are optional locally.
+
+### Test against the fake core
+
+`FakeCore` (`src/transport/fake.ts`, with one `fake-*.ts` file per flow) stands in for the shell and the Python core. It speaks the core protocol: hello first, versioned states, questions and flush requests that wait for an answer, and the close request. Vitest, Playwright, `pnpm dev` and `pnpm shots` all run the page against it. No test of the page reaches the real core or a duckyPad.
+
+Get one:
+
+- **Vitest:** `const core = new FakeCore();`, then `render(<App transport={core} />)`. Options: `delay` is the time before each core message in ms (default 0: the next macrotask); `protocol` set to another number refuses the hello. `pickerPath` is what a picker returns (default `/example/profiles`, null for Cancel). `otherSession: true` starts behind the `other_session` gate.
+- **Playwright, `pnpm dev`, shots:** `pickTransport` (`src/transport/index.ts`) makes `new FakeCore({ delay: 20 })` and puts it on `window.__fakeCore`. Change it with `page.evaluate(() => { window.__fakeCore!.saveSetup = { ... }; })`.
+
+What it loads: Open folder and Connect load the two sample profiles (Shortcuts, Media), or `profileCount` generated ones (`fake-tree.ts`). Some scripts in the generated profiles fail the check on purpose.
+
+Set up what an operation meets **before** the page starts it:
+
+| Field | File | What it sets |
+|---|---|---|
+| `connectSetup` | `fake-connect.ts` | The pads the scan finds (`devices`; null: found but cannot be opened), the firmware check (`fwUpdate`), a Pro drive that never mounts (`driveTimeout`), an empty 2020 SD dump (`dumpFails`) |
+| `saveSetup` | `fake-save.ts` | Paths the load skipped (`skipped`), old key files (`staleKeyFiles`), a sync that fails part way (`failSync`), a Pro eject that ends, times out or is not confirmed (`eject`) |
+| `flashSetup` | `fake-flash.ts` | How a firmware update ends (`outcome`: `done`, `dp20`, `stopped`, `refused`), an older file (`older`) |
+| `profileCount` | `fake-tree.ts` | How many profiles a load gives |
+| `updateError` | `fake.ts` | Why an app update install fails; null succeeds |
+
+Make the core act on its own: `startOperation(name)` and `endOperation()` (`startOperation('other_session')`: another core holds the one-core lock), `publish({...})` (a new state), `ask({...})` (a question; resolves with the answer), `requestFlush()`, `status(text)`, `progress(text)`, `requestClose()` (the window's close button), `error(code, message)`, `garbage(line)` (a line that is not JSON), `exit(code)`.
+
+Read what the page did: `sent` (every client message), `emitted` (every core message), `flushed` (text edits sent with `flushed`), `opened` (links and app folders), `logged`, `exported` (zips), `pickedIn` (the folder each picker started in), `installed` (app updates).
+
+Assert what a user sees, and click the button the page shows. A question with `buttons` shows their labels (Open folder's model questions: `{ name: 'Open as Pro' }`, not Yes). A question without `buttons` shows Yes and No, OK and Cancel, or OK. The fake's Save questions do not yet send the core's buttons (the core's "Delete profiles?" says **Delete 1 profile** / **Cancel save**), so tests still click Yes and No there until a contract scenario covers Save.
+
+```ts
+const core = new FakeCore();
+core.saveSetup = { ...core.saveSetup, staleKeyFiles: ['profile_Shortcuts/key3.txt'] };
+render(<App transport={core} />);
+// ... Open folder: answer 'Open as Pro', then 'Use on Pro'; edit; Save ...
+expect(core.sent).toContainEqual(expect.objectContaining({ type: 'answer', value: false }));
+```
+
+**The fake must say what the core says.** `src/transport/contract.test.ts` replays recordings of the real core (`src/transport/contract/*.json`) on the fake. The recordings hold the questions (kind, title, text, buttons) and the replies, in order. When you add or change a question, a status text or a refusal in the fake:
+
+1. Copy its text and buttons from the core (`src/dpconfig/...`); never write them from memory.
+2. Add a scenario that reaches it to `SCENARIOS` in `tests/core_process/test_fake_contract.py`, and write the recordings with `DUCKYPAD_REGEN_CONTRACT=1 uv run python -m pytest tests/core_process/test_fake_contract.py` (from the repo root).
+3. Run `pnpm test`. When `contract.test.ts` fails, fix the fake, not the recording.
+
+A core change that alters a recorded question fails `test_fake_contract.py` until the recordings are written again. Then it fails `contract.test.ts` until the fake matches. A new user flow also gets its row and spec in [e2e/COVERAGE.md](e2e/COVERAGE.md).
+
+### CI
 
 `.github/workflows/app.yml` has two tiers. A pull request or a push to `master` runs the quick tier on Linux: the type check, the import rules (`pnpm depcruise`), Vitest and `cargo fmt --check`. A manual run or a new-app release tag runs the full tier on Windows, macOS and Linux: the quick checks, the build check, clippy and `cargo test --lib`, and Playwright on Linux.
 
