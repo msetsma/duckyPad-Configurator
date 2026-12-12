@@ -10,7 +10,8 @@ name too long to load (B105) or with a dot or space at its end (B120), ask befor
 a duckyPad 2020 has no slot for (B69; No cancels), write the new backup, show the
 once-per-load notice, remount a gone Pro drive and use its path (B18 fixed;
 a gone target cancels Save; B175: a Pro's drive is found again by its label), release the skipped files that a stopped Save wrote over (B148), plan the sync, ask before it deletes profiles,
-ask before it keeps old key files of a reassigned key (re-plan on Yes), look a Pro's drive up by its label
+ask before it keeps old key files of a reassigned key (re-plan on Yes), show the final plan's changes to
+``SaveDeps.preview`` when one is given (F21; False cancels Save), look a Pro's drive up by its label
 again and stop when it is no longer at the planned path (B189), copy
 the device's tree to app data, apply the sync, release the skipped files it
 wrote over, eject and reboot (MSC) or reboot and refresh the HID mirror
@@ -70,6 +71,7 @@ from dpconfig.service_layer import (
     stale_key_files,
 )
 from dpconfig.service_layer.connect_state import connected_info
+from dpconfig.service_layer.save_changes import save_changes
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.step_timer import timed
 from dpconfig.service_layer.ui_ports import ChoiceUnansweredError, SaveDeps, SavePorts, StatusLine
@@ -464,6 +466,12 @@ def _ready_target(state: Session, ports: SavePorts) -> bool:
     return False
 
 
+def _previewed(ports: SavePorts, plan: SyncPlan) -> bool:
+    """F21: True when no preview is given, else its answer to what ``plan`` changes on the target."""
+    preview = ports.deps.preview
+    return preview is None or preview(ports.deps.file_job(partial(save_changes, plan)))
+
+
 def _same_target(state: Session, ports: SavePorts) -> bool:
     """B189: a Pro's drive is still at the path Save planned for; False (after a dialog) when it is not.
 
@@ -516,6 +524,9 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
         protected = deps.file_job(partial(stale_key_files.release, protected, deleting, plan.device_root))
         with _step(deps, 'plan'):
             plan = deps.plan_sync(state.root_path, this_backup_path, protected)
+    if not _previewed(ports, plan):
+        ports.status.set('Save cancelled')
+        return
     if not _same_target(state, ports) or not back_up_device(state, ports, plan):
         return
     state.mark_sync_started()

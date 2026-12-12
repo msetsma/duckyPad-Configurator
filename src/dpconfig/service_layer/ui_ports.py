@@ -19,7 +19,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from dpconfig.adapters.profile_store import LoadedTree, SaveHooks, SaveTarget
 from dpconfig.adapters.progress_report import ProgressCallback
@@ -30,6 +30,10 @@ from dpconfig.domain.save_scope import SaveScope
 from dpconfig.domain.sync_plan import SyncPlan
 from dpconfig.service_layer.update_label import UpdateLabel
 from dpconfig.service_layer.worker import FileJob
+
+
+if TYPE_CHECKING:  # save_changes imports this module (through profile_delete_confirm)
+    from dpconfig.service_layer.save_changes import SaveChanges
 
 
 __all__ = [
@@ -240,6 +244,8 @@ class SaveDeps:
     ``show_profile(device_info, name)`` waits for the rebooted duckyPad and switches it to profile ``name`` (F13).
     ``clock`` gives the seconds Save logs per step (F16, ``step_timer``); ``step_started(step)`` hears each such
     step's name as it starts, so a UI can show Save's progress (F18 R9).
+    ``preview(changes)``, when given, sees what the final plan changes on the target, after the last question and
+    before the device backup; False cancels Save (F21). None asks nothing, as the CLI ``push`` does.
     """
 
     backup_path: str
@@ -265,6 +271,7 @@ class SaveDeps:
     show_profile: Callable[[dict, str], object]
     clock: Callable[[], float] = time.monotonic
     step_started: Callable[[str], object] = _no_step
+    preview: 'Callable[[SaveChanges], bool] | None' = None
 
 
 @dataclass(frozen=True)
