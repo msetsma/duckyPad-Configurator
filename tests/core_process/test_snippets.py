@@ -139,6 +139,7 @@ def test_insert_into_another_profile_replaces_the_key_and_undo_brings_it_back(co
     assert (key.name, key.script, key.script_on_release) == ('Copy', 'CONTROL c\n', 'STRING released\n')
     assert (state['selected_key'], state['unsaved'], state['key_undo']) == (0, True, {'kind': 'paste', 'slot': 0})
     assert state['clipboard'] is None  # an insert is not a copy
+    ui.ok('insert_snippet', id=snippet['id'], slot=0)  # repeating the same insert keeps the original undo
     ui.ok('undo_key_edit')
     assert ui.slots()[0] == replaced
 

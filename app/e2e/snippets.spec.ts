@@ -26,6 +26,13 @@ test('save a key, rename it, insert across profiles, undo and remove the snippet
   await expect(page.getByText(/Insert replaces Play/)).toBeVisible();
   await button('Insert').click();
   await expect(button('Key 1, Copy')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button('Insert')).toBeEnabled();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(button('Key 1, Play')).toHaveAttribute('aria-pressed', 'true');
+  await button('Insert').press('Enter');
+  await expect(button('Key 1, Copy')).toHaveAttribute('aria-pressed', 'true');
+  await button('Insert').click();
+  await expect(button('Insert')).toBeEnabled();
   await tab('Script').click();
   const script = page.getByRole('textbox', { name: 'On Press script' });
   await expect(script).toHaveText('CONTROL c');

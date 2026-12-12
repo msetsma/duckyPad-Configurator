@@ -1,3 +1,4 @@
+import { Button as UiButton } from '@ui-sdk/react/button';
 import { useState } from 'react';
 import { Button } from './Button';
 import type { Command, Reply, SnippetView, State } from './generated/core-protocol';
@@ -30,8 +31,8 @@ export function SnippetLibrary({ state, locked, send }: Actions & { state: State
       <form className="snippet-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <select aria-label="Save from" value={fromClip ? 'clipboard' : 'key'} className="builder-input"
           disabled={locked || !key || !clip} onChange={(event) => setSource(event.target.value)}>
-          {key && <option value="key">Selected key · {oneLine(key.name, key.name_line2)}</option>}
-          {clip && <option value="clipboard">Clipboard · {oneLine(clip.name, clip.name_line2)}</option>}
+          {key && <option value="key">Selected key Ãƒâ€šÃ‚Â· {oneLine(key.name, key.name_line2)}</option>}
+          {clip && <option value="clipboard">Clipboard Ãƒâ€šÃ‚Â· {oneLine(clip.name, clip.name_line2)}</option>}
         </select>
         <input className="builder-input" aria-label="Snippet name" placeholder="Snippet name" value={name}
           disabled={locked} onChange={(event) => setName(event.target.value)} />
@@ -81,8 +82,9 @@ function SnippetRow({ item, slot, locked, send }: Actions & { item: SnippetView;
         </div>
       </> : (
         <div className="snippet-actions">
-          <Button className="small" disabled={locked || slot === null}
-            onClick={() => slot !== null && void send({ name: 'insert_snippet', id, slot })}>Insert</Button>
+          <UiButton render={<Button className="small" />} focusableWhenDisabled={slot !== null}
+            disabled={locked || slot === null}
+            onClick={() => slot !== null && void send({ name: 'insert_snippet', id, slot })}>Insert</UiButton>
           <Button className="small" tier="quiet" disabled={locked}
             onClick={() => { setDraft(name); setMode('rename'); }}>Rename</Button>
           <Button className="small" tier="quiet" disabled={locked} onClick={() => setMode('remove')}>Remove</Button>
