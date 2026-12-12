@@ -4,9 +4,9 @@ test('edit a key script and the user header from the keyboard', async ({ page })
   await page.goto('/');
   await page.getByRole('button', { name: 'Open folder' }).click();
   const question = page.getByRole('alertdialog');
-  for (const text of ['made from', 'use this folder']) {
+  for (const [text, name] of [['made from', 'Open as Pro'], ['use this backup on', 'Use on Pro']] as const) {
     await expect(question).toContainText(text);
-    await question.getByRole('button', { name: 'Yes' }).click();
+    await question.getByRole('button', { name }).click();
   }
   await expect(page.getByRole('heading', { name: 'Shortcuts' })).toBeVisible();
   // The key grid's click comes with slice 4.4.
@@ -52,7 +52,7 @@ test('Ctrl+Z still undoes the typed script after a Save that a script error stop
   await page.goto('/');
   await page.getByRole('button', { name: 'Open folder' }).click();
   const question = page.getByRole('alertdialog');
-  for (let i = 0; i < 2; i++) await question.getByRole('button', { name: 'Yes' }).click();
+  for (const name of ['Open as Pro', 'Use on Pro']) await question.getByRole('button', { name }).click();
   await page.evaluate(() => window.__fakeCore!.send({ type: 'cmd', id: 1, command: { name: 'select_key', slot: 0 } }));
   await page.getByRole('tab', { name: 'Script' }).click();
 

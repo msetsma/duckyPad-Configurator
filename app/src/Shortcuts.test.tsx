@@ -25,9 +25,9 @@ async function start() {
 async function openByKey(user: User, pro = true) {
   await user.keyboard('{Control>}o{/Control}');
   await screen.findByText(/made from/);
-  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Yes' }));
-  await screen.findByText(/use this folder/);
-  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: pro ? 'Yes' : 'No' }));
+  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Open as Pro' }));
+  await screen.findByText(/use this backup on/);
+  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: pro ? 'Use on Pro' : 'Use on 2020' }));
   await screen.findByRole('heading', { name: 'Shortcuts' });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Open folder' })).toBeEnabled());
 }

@@ -22,8 +22,8 @@ test('first run: Connect finds nothing and leaves its tips, then a backup opens 
   await expect(hint).toContainText('Try Another Cable');
 
   await button('Open a backup').click();
-  await question.getByRole('button', { name: 'Yes' }).click();
-  await question.getByRole('button', { name: 'Yes' }).click();
+  await question.getByRole('button', { name: 'Open as Pro' }).click();
+  await question.getByRole('button', { name: 'Use on Pro' }).click();
   await expect(page.getByRole('list', { name: 'Keys', exact: true })).toBeVisible();
   await expect(stage).toHaveCount(0);
   expect(await page.evaluate(() => window.__fakeCore!.pickedIn)).toEqual(['/appdata/profile_backups']);

@@ -4,9 +4,9 @@ test('select, drag to swap, carry with the keyboard and rotate on a Pro', async 
   await page.goto('/');
   await page.getByRole('button', { name: 'Open folder' }).click();
   const question = page.getByRole('alertdialog');
-  for (const text of ['made from', 'use this folder']) {
+  for (const [text, name] of [['made from', 'Open as Pro'], ['use this backup on', 'Use on Pro']] as const) {
     await expect(question).toContainText(text);
-    await question.getByRole('button', { name: 'Yes' }).click();
+    await question.getByRole('button', { name }).click();
   }
 
   const copy = page.getByRole('button', { name: 'Key 1, Copy' });
@@ -38,9 +38,9 @@ test('remove a key and bring it back with Ctrl+Z or Undo remove (K10)', async ({
   await page.goto('/');
   await page.getByRole('button', { name: 'Open folder' }).click();
   const question = page.getByRole('alertdialog');
-  for (const text of ['made from', 'use this folder']) {
+  for (const [text, name] of [['made from', 'Open as Pro'], ['use this backup on', 'Use on Pro']] as const) {
     await expect(question).toContainText(text);
-    await question.getByRole('button', { name: 'Yes' }).click();
+    await question.getByRole('button', { name }).click();
   }
 
   await page.getByRole('button', { name: 'Key 1, Copy' }).click();
@@ -70,9 +70,9 @@ test('a 2020 shows 15 keys and none of the Pro parts; the Pro link is in the Mor
   await page.getByRole('button', { name: 'Open folder' }).click();
   const question = page.getByRole('alertdialog');
   await expect(question).toContainText('made from');
-  await question.getByRole('button', { name: 'Yes' }).click();
-  await expect(question).toContainText('use this folder');
-  await question.getByRole('button', { name: 'No' }).click(); // to use on a 2020
+  await question.getByRole('button', { name: 'Open as Pro' }).click();
+  await expect(question).toContainText('use this backup on');
+  await question.getByRole('button', { name: 'Use on 2020' }).click(); // to use on a 2020
 
   await expect(page.getByRole('list', { name: 'Keys', exact: true }).getByRole('listitem')).toHaveCount(15);
   await expect(page.getByRole('list', { name: 'Encoders' })).toHaveCount(0);

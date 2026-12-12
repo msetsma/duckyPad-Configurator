@@ -18,9 +18,9 @@ async function openFolder(page: Page, pro = true, profiles = 2) {
   await page.getByRole('button', { name: 'Open folder' }).click();
   const question = page.getByRole('alertdialog');
   await expect(question).toContainText('made from');
-  await question.getByRole('button', { name: 'Yes' }).click();
-  await expect(question).toContainText('use this folder');
-  await question.getByRole('button', { name: pro ? 'Yes' : 'No' }).click();
+  await question.getByRole('button', { name: 'Open as Pro' }).click();
+  await expect(question).toContainText('use this backup on');
+  await question.getByRole('button', { name: pro ? 'Use on Pro' : 'Use on 2020' }).click();
   await expect(page.getByRole('list', { name: 'Keys', exact: true })).toBeVisible();
 }
 

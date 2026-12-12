@@ -5,9 +5,9 @@ test('edit profile colors, dimming and encoder sensitivity on a Pro', async ({ p
   await page.getByRole('button', { name: 'Open folder' }).click();
   const question = page.getByRole('alertdialog');
   await expect(question).toContainText('made from');
-  await question.getByRole('button', { name: 'Yes' }).click();
-  await expect(question).toContainText('use this folder');
-  await question.getByRole('button', { name: 'Yes' }).click();
+  await question.getByRole('button', { name: 'Open as Pro' }).click();
+  await expect(question).toContainText('use this backup on');
+  await question.getByRole('button', { name: 'Use on Pro' }).click();
 
   const dim = page.getByRole('checkbox', { name: 'Dim unused keys' });
   await dim.focus();
@@ -55,9 +55,9 @@ test('a custom key-down color is turned on, picked and kept per profile', async 
   await page.goto('/');
   await page.getByRole('button', { name: 'Open folder' }).click();
   const question = page.getByRole('alertdialog');
-  for (const text of ['made from', 'use this folder']) {
+  for (const [text, name] of [['made from', 'Open as Pro'], ['use this backup on', 'Use on Pro']] as const) {
     await expect(question).toContainText(text);
-    await question.getByRole('button', { name: 'Yes' }).click();
+    await question.getByRole('button', { name }).click();
   }
 
   const toggle = page.getByRole('checkbox', { name: 'Custom key-down color' });

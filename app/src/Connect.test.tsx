@@ -83,7 +83,7 @@ describe('Connect', () => {
 
     await user.click(connectButton());
     await answer(user, 'Info', 'OK');
-    for (let i = 0; i < 2; i++) await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Yes' }));
+    for (const name of ['Open as Pro', 'Use on Pro']) await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name }));
     await vi.waitFor(() => expect(status()).toHaveTextContent('Local folder (duckyPad Pro)'));
     expect(status()).toHaveTextContent('Firmware: Unknown');
   });

@@ -6,9 +6,9 @@ async function openFolder(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open folder' }).click();
   const question = page.getByRole('alertdialog');
-  for (const text of ['made from', 'use this folder']) {
+  for (const [text, name] of [['made from', 'Open as Pro'], ['use this backup on', 'Use on Pro']] as const) {
     await expect(question).toContainText(text);
-    await question.getByRole('button', { name: 'Yes' }).click();
+    await question.getByRole('button', { name }).click();
   }
   await expect(page.getByRole('heading', { name: 'Shortcuts' })).toBeVisible();
 }

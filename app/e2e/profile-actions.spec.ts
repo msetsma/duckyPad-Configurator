@@ -13,9 +13,9 @@ test('edit profile names, order and membership in a local session', async ({ pag
   };
   await button('Open folder').click();
   await expect(question).toContainText('made from');
-  await question.getByRole('button', { name: 'Yes' }).click();
-  await expect(question).toContainText('use this folder');
-  await question.getByRole('button', { name: 'Yes' }).click();
+  await question.getByRole('button', { name: 'Open as Pro' }).click();
+  await expect(question).toContainText('use this backup on');
+  await question.getByRole('button', { name: 'Use on Pro' }).click();
 
   await action('Duplicate');
   await expect(nameInput).toHaveValue('Shortcuts');

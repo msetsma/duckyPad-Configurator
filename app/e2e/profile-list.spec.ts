@@ -6,9 +6,9 @@ test('find, open and act on profiles in a 30-profile list', async ({ page }) => 
   await page.evaluate(() => { window.__fakeCore!.profileCount = 30; });
   const question = page.getByRole('alertdialog');
   await page.getByRole('button', { name: 'Open folder', exact: true }).click();
-  await question.getByRole('button', { name: 'Yes' }).click();
-  await expect(question).toContainText('use this folder');
-  await question.getByRole('button', { name: 'Yes' }).click();
+  await question.getByRole('button', { name: 'Open as Pro' }).click();
+  await expect(question).toContainText('use this backup on');
+  await question.getByRole('button', { name: 'Use on Pro' }).click();
 
   const list = page.getByRole('tablist', { name: 'Profiles' });
   const tab = (name: string) => list.getByRole('tab', { name, exact: true });

@@ -17,9 +17,9 @@ for (const width of [600, 700, 900]) {
 
     await page.getByRole('button', { name: 'Open folder' }).click();
     const question = page.getByRole('alertdialog');
-    await question.getByRole('button', { name: 'Yes' }).click();
-    await expect(question).toContainText('use this folder');
-    await question.getByRole('button', { name: 'Yes' }).click();
+    await question.getByRole('button', { name: 'Open as Pro' }).click();
+    await expect(question).toContainText('use this backup on');
+    await question.getByRole('button', { name: 'Use on Pro' }).click();
     await expect(page.getByRole('list', { name: 'Keys', exact: true }).getByRole('listitem')).toHaveCount(20);
     await expectActionsOnScreen(page);
     // The top bar scrolls instead of pushing its last button off screen.

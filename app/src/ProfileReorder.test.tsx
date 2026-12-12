@@ -13,9 +13,9 @@ async function openThree() {
   const open = await screen.findByRole('button', { name: 'Open folder' });
   await vi.waitFor(() => expect(open).toBeEnabled());
   await user.click(open);
-  for (const text of [/made from/, /use this folder/]) {
+  for (const [text, name] of [[/made from/, 'Open as Pro'], [/use this backup on/, 'Use on Pro']] as const) {
     await screen.findByText(text);
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Yes' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name }));
   }
   await user.click(await screen.findByRole('tab', { name: 'Media' }));
   await screen.findByRole('heading', { name: 'Media' });

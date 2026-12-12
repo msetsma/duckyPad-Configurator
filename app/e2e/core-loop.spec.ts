@@ -78,9 +78,9 @@ test('Pro from a folder by Ctrl+O: turn the module page by key, then Save to its
   const question = page.getByRole('alertdialog');
   await expect(status).toContainText('Not connected');
   await press(page, 'Control+o');
-  for (const text of ['made from', 'use this folder']) {
+  for (const [text, name] of [['made from', 'Open as Pro'], ['use this backup on', 'Use on Pro']] as const) {
     await expect(question).toContainText(text);
-    await question.getByRole('button', { name: 'Yes' }).click();
+    await question.getByRole('button', { name }).click();
   }
   await expect(status).toContainText('Local folder (duckyPad Pro)');
   await expect(heading(page, 'Expansion module 1')).toBeVisible();
@@ -112,7 +112,7 @@ test('a script error stops Save and names its key; the fixed script saves', asyn
   const status = page.getByTestId('status');
   const question = page.getByRole('alertdialog');
   await page.getByRole('button', { name: 'Open folder', exact: true }).click();
-  for (let i = 0; i < 2; i++) await question.getByRole('button', { name: 'Yes' }).click();
+  for (const name of ['Open as Pro', 'Use on Pro']) await question.getByRole('button', { name }).click();
   await page.getByRole('button', { name: 'Key 1, Copy' }).click();
   await page.getByRole('tab', { name: 'Script', exact: true }).click();
   const script = page.getByRole('textbox', { name: 'On Press script' });

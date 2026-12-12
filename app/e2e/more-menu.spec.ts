@@ -20,7 +20,7 @@ test('import, export, backups, the stdlib fetch and a link from the More menu', 
   await expect.poll(opened).toEqual(['link:discord', 'folder:backups', 'folder:stdlib']);
 
   await button('Open folder').click();
-  for (let i = 0; i < 2; i++) await question.getByRole('button', { name: 'Yes' }).click();
+  for (const name of ['Open as Pro', 'Use on Pro']) await question.getByRole('button', { name }).click();
   await item('Import profile...');
   await expect(question).toContainText('Select a duckyPad_Profile.zip file');
   await question.getByRole('button', { name: 'OK' }).click();

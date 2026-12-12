@@ -10,7 +10,7 @@ test('save a local folder: every question answered in the page, then "Done!"', a
   await expect(status).toContainText('Not connected');
   await expect(button('Save')).toBeDisabled();
   await button('Open folder').click();
-  for (let i = 0; i < 2; i++) await question.getByRole('button', { name: 'Yes' }).click();
+  for (const name of ['Open as Pro', 'Use on Pro']) await question.getByRole('button', { name }).click();
   await expect(button('Save')).toBeEnabled();
 
   // Remove a profile, so Save asks before deleting its folder.
@@ -46,7 +46,7 @@ test('the unsaved mark sits inside the status bar, beside Save', async ({ page }
   await page.goto('/');
   const question = page.getByRole('alertdialog');
   await page.getByRole('button', { name: 'Open folder' }).click();
-  for (let i = 0; i < 2; i++) await question.getByRole('button', { name: 'Yes' }).click();
+  for (const name of ['Open as Pro', 'Use on Pro']) await question.getByRole('button', { name }).click();
   await page.evaluate(() => window.__fakeCore!.publish({ unsaved: true }));
   const mark = await page.getByText('Unsaved', { exact: true }).boundingBox();
   const bar = await page.locator('.statusbar').boundingBox();
@@ -62,7 +62,7 @@ test('a sync that fails part way says to Save again, until a Save ends well', as
   const save = page.getByRole('button', { name: 'Save', exact: true });
 
   await page.getByRole('button', { name: 'Open folder' }).click();
-  for (let i = 0; i < 2; i++) await question.getByRole('button', { name: 'Yes' }).click();
+  for (const name of ['Open as Pro', 'Use on Pro']) await question.getByRole('button', { name }).click();
   await page.evaluate(() => {
     window.__fakeCore!.saveSetup = { skipped: [], staleKeyFiles: [], failSync: true };
   });

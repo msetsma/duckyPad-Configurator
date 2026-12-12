@@ -506,9 +506,15 @@ export class FakeCore implements Transport {
   private async openFolder(given: string | null): Promise<ErrorCode | void> {
     const path = given ?? await this.ask({ kind: 'askdirectory', title: null, message: null });
     if (typeof path !== 'string' || !path) return;
-    const source = await this.ask({ kind: 'askyesno', title: null, message: 'Was this folder made from a duckyPad Pro?' });
+    const source = await this.ask({
+      kind: 'askyesno', title: null, message: 'Which duckyPad model was this backup made from?',
+      buttons: { yes: 'Open as Pro', no: 'Open as 2020', danger: false },
+    });
     if (typeof source !== 'boolean') return 'cancelled';
-    const pro = await this.ask({ kind: 'askyesno', title: null, message: 'Will you use this folder with a duckyPad Pro?' });
+    const pro = await this.ask({
+      kind: 'askyesno', title: null, message: 'Which duckyPad are you planning to use this backup on?',
+      buttons: { yes: 'Use on Pro', no: 'Use on 2020', danger: false },
+    });
     if (typeof pro !== 'boolean') return 'cancelled';
     this.loadTree(path, pro ? 'pro' : 'dp20', 'local_dir', FW_UNKNOWN);
   }
