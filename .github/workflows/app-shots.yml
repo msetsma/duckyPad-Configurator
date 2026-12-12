@@ -36,9 +36,11 @@ jobs:
           cache-dependency-path: app/pnpm-lock.yaml
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      # The scenes run headless, so the headless shell is the only browser they need.
+      # The scenes run headless, so the headless shell is the only browser they need. No --with-deps:
+      # ubuntu-latest already has its libraries (a missing one fails the launch), and the fonts it adds
+      # (CJK, Thai, X11) change no scene but cost about 20 s of apt.
       - name: Install Chromium
-        run: pnpm exec playwright install --with-deps --only-shell chromium
+        run: pnpm exec playwright install --only-shell chromium
       # `pnpm shots --app`, with its scenes spread over one worker per runner core (shots.config.ts
       # runs one worker per theme), so the job takes no longer than app.yml's quick tier.
       - name: Render app scenes
