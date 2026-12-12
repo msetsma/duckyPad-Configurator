@@ -18,7 +18,14 @@ from save_fakes import RecordingGui, SaveRun, make_save_run
 from dpconfig.adapters import device_backup, profile_store, sync_exec
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.sync_plan import SyncPlan
-from dpconfig.service_layer import load_notice, profile_delete_confirm, save_changes, save_flow, stale_key_files
+from dpconfig.service_layer import (
+    file_sync,
+    load_notice,
+    profile_delete_confirm,
+    save_changes,
+    save_flow,
+    stale_key_files,
+)
 from dpconfig.service_layer.save_flow import SaveSteps
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import SavePorts
@@ -238,11 +245,19 @@ def test_the_preview_comes_after_both_questions_and_sees_the_plan_save_applies(t
     answers = {profile_delete_confirm.CONFIRM_TITLE: True, stale_key_files.STALE_TITLE: True, PREVIEW: True}
     gui = StaleGui(answers=answers)
     glue = _prepare(tmp_path, gui, 'usbmsc', MODEL_TREE, preview=True)
+
+    def plan_sync(device_root: str, model_root: str, protected: frozenset[str]) -> SyncPlan:
+        gui.calls.append('plan')
+        return file_sync.plan_sync(device_root, model_root, protected)
+
+    glue = glue.with_deps(plan_sync=plan_sync)
     _write(tmp_path / 'device', {'profile_Gone/key1.txt': KEY})
     glue.save_click()
-    assert _without_notice(gui.calls)[:5] == [
+    assert _without_notice(gui.calls)[:7] == [
+        'plan',
         f'ask:{profile_delete_confirm.CONFIRM_TITLE}',
         f'ask:{stale_key_files.STALE_TITLE}',
+        'plan',
         PREVIEW,
         BACKING_UP,
         'sync',
