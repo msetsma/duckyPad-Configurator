@@ -1,0 +1,112 @@
+"""The fake core's contract: recordings of the real core that the page's fake core must replay.
+
+Each scenario runs through a real core (the real adapters over a copy of a profile folder: a local
+folder reaches no device). The messages the page reacts to are kept in a recording under
+``app/src/transport/contract/``, and ``app/src/transport/contract.test.ts`` sends the same commands
+and answers to the fake core (``fake.ts``) and expects the same messages. So a question, a button or a
+reply the core changes fails here until the recording is written again, and then fails in Vitest until
+the fake asks the same. Write the recordings again with ``DUCKYPAD_REGEN_CONTRACT=1``.
+"""
+
+import json
+import os
+import shutil
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pytest
+from profile_support import TREES
+
+from core_process.core_support import Peer
+from dpconfig.entrypoints.core_process.core import build_core
+from dpconfig.entrypoints.core_process.operations import Adapters
+from dpconfig.entrypoints.core_process.transport import LineWriter
+from dpconfig.service_layer.app_config import AppConfig
+from dpconfig.service_layer.app_state import AppState
+
+
+CONTRACT_DIR = Path(__file__).resolve().parents[2] / 'app' / 'src' / 'transport' / 'contract'
+REGEN_ENV = 'DUCKYPAD_REGEN_CONTRACT'
+FOLDER = '<folder>'  # the scenario's folder in a recorded command; the replay picks its own
+
+
+@dataclass(frozen=True)
+class Step:
+    """One command, as the page sends it, and the answers to its questions in order."""
+
+    command: Mapping[str, object]
+    answers: Sequence[object] = ()
+
+
+@dataclass(frozen=True)
+class Scenario:
+    tree: str
+    steps: Sequence[Step]
+
+
+SCENARIOS = {
+    'open_folder_pro': Scenario('pro_typical', (Step({'name': 'open_folder', 'path': FOLDER}, (True, True)),)),
+    'open_folder_2020': Scenario('pro_typical', (Step({'name': 'open_folder', 'path': FOLDER}, (False, False)),)),
+}
+
+
+def _kept(message: Mapping[str, Any]) -> dict[str, Any] | None:
+    """What the recording keeps of a core message: the questions and the replies, without their ids."""
+    match message['type']:
+        case 'question':
+            return {key: message[key] for key in ('type', 'kind', 'title', 'message', 'buttons')}
+        case 'reply':
+            return {'type': 'reply', 'ok': message['ok'], 'error': (message['error'] or {}).get('code')}
+        case _:
+            return None
+
+
+def _run(peer: Peer, steps: Sequence[Step], folder: Path) -> list[dict[str, Any]]:
+    kept: list[dict[str, Any]] = []
+    for cid, step in enumerate(steps, start=1):
+        command = {key: str(folder) if value == FOLDER else value for key, value in step.command.items()}
+        peer.send({'type': 'cmd', 'id': cid, 'command': command})
+        answers = list(step.answers)
+        while True:
+            message = peer.recv()
+            if message['type'] == 'question':
+                peer.answer(message['id'], answers.pop(0))
+            if (entry := _kept(message)) is not None:
+                kept.append(entry)
+            if message['type'] == 'reply' and message['id'] == cid:
+                break
+        assert not answers, f'unasked answers left: {answers}'
+    return kept
+
+
+def _record(name: str, scenario: Scenario, tmp_path: Path, make_peer: Callable[..., Peer]) -> dict[str, Any]:
+    folder = tmp_path / scenario.tree
+    shutil.copytree(TREES / scenario.tree, folder)
+
+    def build(writer: LineWriter, app: AppState) -> Any:
+        return build_core(writer, app, Adapters.real(AppConfig.from_env({})))
+
+    peer = make_peer(build=build)
+    peer.hello()
+    steps = [{'command': dict(step.command), 'answers': list(step.answers)} for step in scenario.steps]
+    return {'scenario': name, 'tree': scenario.tree, 'steps': steps, 'messages': _run(peer, scenario.steps, folder)}
+
+
+@pytest.mark.parametrize('name', SCENARIOS)
+def test_the_recording_is_what_the_real_core_sends_now(
+    tmp_path: Path, make_peer: Callable[..., Peer], name: str
+) -> None:
+    text = json.dumps(_record(name, SCENARIOS[name], tmp_path, make_peer), indent=2, ensure_ascii=False) + '\n'
+    path = CONTRACT_DIR / f'{name}.json'
+    if os.environ.get(REGEN_ENV) == '1':
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding='utf-8', newline='\n')
+    assert path.is_file(), f'no recording {path.name}; write it with {REGEN_ENV}=1'
+    assert path.read_text(encoding='utf-8') == text, f'{path.name} is stale; write it again with {REGEN_ENV}=1'
+
+
+def test_every_recording_has_a_scenario() -> None:
+    recorded = {path.stem for path in CONTRACT_DIR.glob('*.json')}
+    assert recorded == set(SCENARIOS)

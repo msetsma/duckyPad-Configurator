@@ -1,0 +1,45 @@
+{
+  "scenario": "open_folder_2020",
+  "tree": "pro_typical",
+  "steps": [
+    {
+      "command": {
+        "name": "open_folder",
+        "path": "<folder>"
+      },
+      "answers": [
+        false,
+        false
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "type": "question",
+      "kind": "askyesno",
+      "title": null,
+      "message": "Which duckyPad model was this backup made from?",
+      "buttons": {
+        "yes": "Open as Pro",
+        "no": "Open as 2020",
+        "danger": false
+      }
+    },
+    {
+      "type": "question",
+      "kind": "askyesno",
+      "title": null,
+      "message": "Which duckyPad are you planning to use this backup on?",
+      "buttons": {
+        "yes": "Use on Pro",
+        "no": "Use on 2020",
+        "danger": false
+      }
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    }
+  ]
+}
