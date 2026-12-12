@@ -65,6 +65,13 @@ from dpconfig.entrypoints.core_process.records import (
     UndoKeyEdit,
 )
 from dpconfig.entrypoints.core_process.save_records import SaveResult, SaveStep, SaveStepName
+from dpconfig.entrypoints.core_process.snippet_records import (
+    InsertSnippet,
+    RemoveSnippet,
+    RenameSnippet,
+    SaveSnippet,
+    SnippetView,
+)
 from dpconfig.entrypoints.core_process.state_records import (
     AppSettings,
     AppUpdate,
@@ -124,6 +131,7 @@ __all__ = [
     'HelloReply',
     'HexColor',
     'ImportProfile',
+    'InsertSnippet',
     'KeyClipView',
     'KeyEditor',
     'KeyNameLimitKind',
@@ -147,11 +155,14 @@ __all__ = [
     'Record',
     'RemoveKey',
     'RemoveProfile',
+    'RemoveSnippet',
     'RenameKey',
     'RenameProfile',
+    'RenameSnippet',
     'Reply',
     'Save',
     'SaveResult',
+    'SaveSnippet',
     'SaveStep',
     'SaveStepName',
     'ScriptTab',
@@ -169,6 +180,7 @@ __all__ = [
     'SetKeydownColorEnabled',
     'SetLandscape',
     'SetProfileColor',
+    'SnippetView',
     'State',
     'Status',
     'StdlibFetch',
@@ -179,7 +191,7 @@ __all__ = [
     'parse_client_message',
 ]
 
-PROTOCOL = 12
+PROTOCOL = 13
 
 # ``State.operation`` while another core holds the one-core lock (phase 6.1): the gate refuses every edit and
 # operation, ``close_request`` is ``ok`` at once, and the gate opens when this core gets the lock.
@@ -324,6 +336,10 @@ Command = Annotated[
     | UndoKeyEdit
     | CopyKey
     | PasteKey
+    | SaveSnippet
+    | InsertSnippet
+    | RenameSnippet
+    | RemoveSnippet
     | SetKeyColor
     | SetKeyCustomColor
     | SetAllowAbort

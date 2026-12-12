@@ -97,6 +97,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     State,
     parse_client_message,
 )
+from dpconfig.entrypoints.core_process.snippets import SnippetCommands, load_library, snippet_views
 from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.compiler_names import combo_chars, keyword_groups
@@ -267,6 +268,7 @@ def take_state(app: AppState, view: EditorView, version: int) -> State:
         **fields,
         fw_update=fw_label.fw_update_view(view.fw_label, session.device),
         connect_hint=view.connect_hint,
+        snippets=snippet_views(view.snippets),
         backups_dir=backup_path,
         settings=view.settings,
     )
@@ -531,12 +533,13 @@ def build_core(
     questions = Questions(writer)
     dialogs = BridgeDialogs(questions)
     editor = Editor(app, EditorView(), dialogs)
+    editor.view.snippets = load_library(adapters.snippets)
     if settings is not None:
         editor.view.settings = settings
     if app_version:
         operations.start_app_update_check(app, editor.view, app_version)
     ops = operations.Operations(app, dialogs, CoreStatus(writer), adapters, editor)
-    handlers = {**ops.handlers(), **editor.handlers()}
+    handlers = {**ops.handlers(), **editor.handlers(), **SnippetCommands(editor, adapters.snippets).handlers()}
 
     fill = _CountFill()
 

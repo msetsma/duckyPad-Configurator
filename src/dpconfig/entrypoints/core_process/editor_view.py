@@ -19,6 +19,7 @@ from dataclasses import dataclass
 
 from dpconfig.domain.key_slots import SLOT_ORDER
 from dpconfig.domain.profile_codec import Rgb
+from dpconfig.domain.snippet import Snippet
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs
 from dpconfig.entrypoints.core_process.fw_label import DeviceLabel
 from dpconfig.entrypoints.core_process.key_undo import KeyEdit
@@ -48,7 +49,8 @@ class EditorView:  # gate: mutable: the editor state the core keeps for the UI; 
     ``app_update`` is the app update label, ``stdlib_fetch`` the header editor's "Fetch Latest" button,
     ``fw_label`` the firmware label with the duckyPad it was made for (``fw_label``), ``connect_hint``
     what the last Connect's scan found (``State.connect_hint``).
-    ``key_undo`` is the last key swap or Remove key (``key_undo``); ``settings`` the app settings.
+    ``key_undo`` is the last key swap, Remove key or paste (``key_undo``); ``settings`` the app settings.
+    ``snippets`` is the snippet library as loaded at start and changed since (F22d, ``snippets``).
     """
 
     __slots__ = (
@@ -62,6 +64,7 @@ class EditorView:  # gate: mutable: the editor state the core keeps for the UI; 
         'profile',
         'script_check',
         'settings',
+        'snippets',
         'stdlib_fetch',
         'tab',
     )
@@ -79,6 +82,7 @@ class EditorView:  # gate: mutable: the editor state the core keeps for the UI; 
         self.fw_label: DeviceLabel | None = None
         self.connect_hint: ConnectHint | None = None
         self.settings = AppSettings(backup_keep=DEFAULT_BACKUP_KEEP, ui_scale=DEFAULT_UI_SCALE)
+        self.snippets: tuple[Snippet, ...] = ()
 
 
 @dataclass(frozen=True)

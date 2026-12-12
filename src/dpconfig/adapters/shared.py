@@ -26,6 +26,7 @@ __all__ = [
     'last_two_levels',
     'open_directory_in_file_browser',
     'reset_directory',
+    'snippet_path',
     'temp_dir_path',
     'unzip_to_own_directory',
     'zip_directory',
@@ -42,6 +43,7 @@ backup_path = os.path.join(app_save_path, 'profile_backups')
 hid_dump_path = os.path.join(app_save_path, "hid_dump")
 temp_dir_path = os.path.join(app_save_path, "temp_dir")
 ext_lib_path = os.path.join(app_save_path, "dpds_libs")
+snippet_path = Path(app_save_path) / 'snippets'  # F22d: one JSON file per snippet
 
 
 def last_two_levels(full_path):

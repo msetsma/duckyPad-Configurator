@@ -8,6 +8,7 @@ from enum import StrEnum
 from typing import Literal
 
 from dpconfig.entrypoints.core_process.records import Record
+from dpconfig.entrypoints.core_process.snippet_records import SnippetView
 
 
 __all__ = [
@@ -238,6 +239,7 @@ class State(Record):
     check (no ``--app-version`` at start); ``stdlib_fetch`` is None before the first "Fetch Latest".
     ``key_undo`` is the key edit ``undo_key_edit`` undoes, None when there is none.
     ``clipboard`` is the key ``paste_key`` pastes, None until a ``copy_key`` (in-app only, kept across loads).
+    ``snippets`` is the snippet library (F22d), by name without case; it outlasts loads and restarts.
     ``fw_update`` is the firmware update label of the connected duckyPad (D8).
     ``connect_hint`` is set by a Connect whose scan found no duckyPad it could open, and cleared by
     one whose scan found one (F18 R8). ``backups_dir`` is the folder Save writes its backups to.
@@ -266,6 +268,7 @@ class State(Record):
     key_editor: KeyEditor | None
     key_undo: KeyUndo | None
     clipboard: KeyClipView | None
+    snippets: tuple[SnippetView, ...]
     user_header: str
     header_check: EditorCheck | None
     app_update: AppUpdate | None
