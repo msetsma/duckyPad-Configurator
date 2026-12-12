@@ -2,14 +2,14 @@
 // dpconfig.entrypoints.core_process.ts_types. Do not edit; regenerate from the repo root with
 // uv --directory src run python -m dpconfig.entrypoints.core_process.ts_types
 
-export const PROTOCOL = 12;
+export const PROTOCOL = 13;
 
 /** `State.operation` while another core holds the one-core lock: every edit and operation is refused. */
 export const OTHER_SESSION = 'other_session';
 
 export type ClientMessage = Hello | CommandMessage | Answer | Flushed;
 
-export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FlashFirmware | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | UndoKeyEdit | CopyKey | PasteKey | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
+export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FlashFirmware | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | UndoKeyEdit | CopyKey | PasteKey | SaveSnippet | InsertSnippet | RenameSnippet | RemoveSnippet | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
 
 export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress | SaveStep | SaveResult;
 
@@ -366,6 +366,46 @@ export interface PasteKey {
   readonly slot: number;
 }
 
+/**
+ * Keep a key in the snippet library as ``snippet_name``: the key in ``slot`` of the selected profile, or with ``slot``
+ * None the clipboard's key (``State.clipboard``).
+ *
+ * ``snippet_name`` is taken in NFC without its outer spaces; it must be 1 to 40 characters on one line, and no
+ * other snippet may have it (case ignored). ``invalid`` for a bad or taken name, an empty slot, an empty
+ * clipboard, a key too large for a snippet file (1 MiB), or a disk error;
+ * then the library is as it was. A save from the clipboard works with nothing loaded.
+ */
+export interface SaveSnippet {
+  readonly name: 'save_snippet';
+  readonly snippet_name: string;
+  readonly slot: number | null;
+}
+
+/**
+ * Put snippet ``id``'s key in ``slot`` of the selected profile and select it, as ``paste_key`` does.
+ *
+ * A key in ``slot`` is replaced; ``undo_key_edit`` brings it back (``State.key_undo`` kind ``paste``).
+ * The clipboard does not change. ``invalid`` for an unknown ``id`` or a slot the grid does not show.
+ */
+export interface InsertSnippet {
+  readonly name: 'insert_snippet';
+  readonly id: string;
+  readonly slot: number;
+}
+
+/** Rename snippet ``id`` to ``snippet_name`` (the rules of ``SaveSnippet``). Works with nothing loaded. */
+export interface RenameSnippet {
+  readonly name: 'rename_snippet';
+  readonly id: string;
+  readonly snippet_name: string;
+}
+
+/** Delete snippet ``id`` from the library and its file. No undo. Works with nothing loaded. */
+export interface RemoveSnippet {
+  readonly name: 'remove_snippet';
+  readonly id: string;
+}
+
 /** The selected key's colour (``pick_key_color``); it becomes the colour "Custom Key Color" uses. */
 export interface SetKeyColor {
   readonly name: 'set_key_color';
@@ -466,6 +506,7 @@ export interface HelloReply {
  * check (no ``--app-version`` at start); ``stdlib_fetch`` is None before the first "Fetch Latest".
  * ``key_undo`` is the key edit ``undo_key_edit`` undoes, None when there is none.
  * ``clipboard`` is the key ``paste_key`` pastes, None until a ``copy_key`` (in-app only, kept across loads).
+ * ``snippets`` is the snippet library (F22d), by name without case; it outlasts loads and restarts.
  * ``fw_update`` is the firmware update label of the connected duckyPad (D8).
  * ``connect_hint`` is set by a Connect whose scan found no duckyPad it could open, and cleared by
  * one whose scan found one (F18 R8). ``backups_dir`` is the folder Save writes its backups to.
@@ -494,6 +535,7 @@ export interface State {
   readonly key_editor: KeyEditor | null;
   readonly key_undo: KeyUndo | null;
   readonly clipboard: KeyClipView | null;
+  readonly snippets: readonly SnippetView[];
   readonly user_header: string;
   readonly header_check: EditorCheck | null;
   readonly app_update: AppUpdate | null;
@@ -815,6 +857,20 @@ export type SaveStepName = 'compile' | 'backup' | 'write' | 'eject' | 'reboot';
 
 /** The script editor's tab: the On Press or the On Release script. */
 export type ScriptTab = 'press' | 'release';
+
+/**
+ * A snippet as the library lists it: its ``id``, its ``name``, and its key's look.
+ *
+ * ``key_name`` and ``key_name_line2`` are the key's label lines; ``color`` its own colour
+ * (``#rrggbb``), None for the colour of the profile it goes into.
+ */
+export interface SnippetView {
+  readonly id: string;
+  readonly name: string;
+  readonly key_name: string | null;
+  readonly key_name_line2: string | null;
+  readonly color: string | null;
+}
 
 /**
  * The header editor's "Fetch Latest": ``running`` until it ends, then ``result`` (a ``stdlib_fetch_result`` name).

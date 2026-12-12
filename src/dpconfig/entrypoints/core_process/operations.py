@@ -33,7 +33,7 @@ from typing import Any
 
 from dpconfig.adapters import check_update, ds_stdlib, session_lock
 from dpconfig.adapters.console_log import console
-from dpconfig.adapters.shared import app_save_path, backup_path, ensure_dir, ext_lib_path, hid_dump_path
+from dpconfig.adapters.shared import app_save_path, backup_path, ensure_dir, ext_lib_path, hid_dump_path, snippet_path
 from dpconfig.entrypoints.common import backup_folder, device_wiring, flash_device, log_setup, web_links
 from dpconfig.entrypoints.core_process import firmware, fw_label, save_feedback
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus
@@ -56,6 +56,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     SetBackupKeep,
     StdlibFetch,
 )
+from dpconfig.entrypoints.core_process.snippet_store import SnippetStore
 from dpconfig.service_layer import (
     close_flow,
     connect_flow,
@@ -157,7 +158,8 @@ class Adapters:
     ``load_stdlib`` puts the cached stdlib into the settings and starts its fetch;
     ``export_deps(ask_yesno)`` builds what Export calls after its temp save;
     ``fetch_stdlib(app, show)`` starts "Fetch Latest"; ``open_folder(path)`` shows a folder in the
-    OS file browser; ``flash(status)`` builds F17's flash adapters, ``status`` showing the drive wait.
+    OS file browser; ``flash(status)`` builds F17's flash adapters, ``status`` showing the drive wait;
+    ``snippets`` is the snippet library's folder (F22d, ``<app data>/snippets``).
     """
 
     connect_deps: Callable[[device_wiring.ConnectUi], ConnectDeps]
@@ -170,6 +172,7 @@ class Adapters:
     fetch_stdlib: Callable[[AppState, Callable[[ds_stdlib.stdlib_fetch_result], object]], object]
     open_folder: Callable[[str], object]
     flash: Callable[[Callable[[str], object]], FlashAdapters]
+    snippets: SnippetStore
 
     @classmethod
     def real(cls, config: AppConfig) -> 'Adapters':
@@ -199,6 +202,7 @@ class Adapters:
             fetch_stdlib=fetch_stdlib,
             open_folder=_show_folder,
             flash=flash,
+            snippets=SnippetStore(snippet_path),
         )
 
 
