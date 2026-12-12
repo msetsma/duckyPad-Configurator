@@ -41,11 +41,10 @@ jobs:
       # (CJK, Thai, X11) change no scene but cost about 20 s of apt.
       - name: Install Chromium
         run: pnpm exec playwright install --only-shell chromium
-      # `pnpm shots --app`, with the scenes spread over 6 workers (shots.config.ts runs one worker per
-      # theme), so the job takes no longer than app.yml's quick tier. The scenes wait on the page more
-      # than they compute, so 6 workers beat 4 on the 4-core runner.
+      # `pnpm shots --app`, with its scenes spread over one worker per runner core (shots.config.ts
+      # runs one worker per theme), so the job takes no longer than app.yml's quick tier.
       - name: Render app scenes
-        run: pnpm exec playwright test -c shots.config.ts --fully-parallel --workers=6 shots/scenes.spec.ts
+        run: pnpm exec playwright test -c shots.config.ts --fully-parallel --workers=4 shots/scenes.spec.ts
       - name: Upload shots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
