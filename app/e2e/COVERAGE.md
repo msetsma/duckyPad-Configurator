@@ -14,16 +14,22 @@ A package that adds or changes a flow adds its row here with its spec.
 | Get a device in: from the empty state | `empty-state.spec.ts` | Connect with nothing plugged in keeps its tips; Open a backup |
 | Get a device in: Connect fails | `core-loop.spec.ts` (Connect stops) | Old firmware opens the guide; no drive; empty HID reply; a pad it cannot open; nothing loads |
 | Pick a profile: list, arrows | `frame.spec.ts`, `command-palette.spec.ts` | Click and arrow keys on the list |
+| Pick a profile: a list of 30, search | `profile-list.spec.ts` | 30 rows, End scrolls to the last, the filter keeps the selected row, Escape clears it, a right-click opens the profile menu |
+| Pick a profile: colour and key count in the list | `profile-facts.spec.ts` | The row's colour swatch and key count |
 | Pick a profile: Ctrl+1..9, Page Up/Down | `core-loop.spec.ts` (2020 test), `profile-settings.spec.ts` | The core receives each `select_profile` |
 | Pick a key | `inspector.spec.ts`, `key-grid.spec.ts`, `pad-render.spec.ts` | Keys, knob actions; the pad stays in view (`shell.spec.ts`) |
 | Change it: name, script | `inspector.spec.ts`, `script-editor.spec.ts` | Name lines, the script tabs, On Release |
+| Change it: the action builder | `action-builder.spec.ts` | A media key after the script and its undo, a recorded shortcut in an empty slot, a typed name kept, Escape and Tab while recording |
 | Change it: key colour and options | `core-loop.spec.ts` (2020 and Pro tests) | Custom key colour, picked colour, auto-repeat and abort reach the core |
 | Check it: script error | `script-editor.spec.ts`, `core-loop.spec.ts` (script error) | The live check; Save stops, names the key and line, then saves once fixed |
+| Check it: a problem count per profile in the list | `profile-facts.spec.ts`, `profile-list.spec.ts` | A script error adds a count to its profile's row and undo removes it; a profile of 30 with a failing key |
 | Put it on the pad: Save a folder | `save.spec.ts` | Skipped files, delete confirm, stale key files, the steps, "Removed Media." |
 | Put it on the pad: Save a 2020 | `core-loop.spec.ts` (2020 test) | "Done!", "Changed Media.", nothing unsaved |
 | Put it on the pad: Save a Pro drive | `connect.spec.ts`, `core-loop.spec.ts` (Pro test) | The Eject and Reboot steps; an eject that times out |
 | Put it on the pad: a sync that fails | `save.spec.ts` | "Save did not finish", unsaved until a Save ends well |
 | Put it on the pad: the Save preview (F21) | `save-preview.spec.ts`, `save.spec.ts`, `core-loop.spec.ts` | Added, changed and removed profiles after the delete question; Save is a danger button when a profile goes; Cancel writes nothing and keeps the edits; Show Save preview off asks nothing and survives a reload |
+| Every step: a question's buttons | `question-labels.spec.ts` | The page shows the button names the core sends and answers with the button's value |
+| Every step: a narrow window | `narrow-window.spec.ts` | Open folder, Connect and Save stay on screen at any width |
 
 ## §3.3 The other flows
 
@@ -46,8 +52,6 @@ A package that adds or changes a flow adds its row here with its spec.
 | Flow | Why |
 |---|---|
 | Try it: press the key on the pad | It needs a real pad; the fake core reaches no device. F7's OLED preview, once built, gets its own test. |
-| Pick a profile: search, colour and key count in the list | Not built yet; R6 brings them with its own tests. |
-| Check it: a problem count per profile in the list | Not built yet. |
 | Put it on the pad: an unsaved count | Not built yet: the status bar shows "Unsaved", not a count. |
 | Restore a backup onto the pad | No such flow in the app: the backups message says to copy the folder back to the SD card. |
 | Get a device in: the model from the folder's layout | Not built yet: Open folder always asks both model questions. |
