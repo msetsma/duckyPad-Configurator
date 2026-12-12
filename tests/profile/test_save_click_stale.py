@@ -18,7 +18,7 @@ from save_fakes import RecordingGui, SaveRun, make_save_run
 from dpconfig.adapters import device_backup, profile_store, sync_exec
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.sync_plan import SyncPlan
-from dpconfig.service_layer import load_notice, profile_delete_confirm, save_flow, stale_key_files
+from dpconfig.service_layer import load_notice, profile_delete_confirm, save_changes, save_flow, stale_key_files
 from dpconfig.service_layer.save_flow import SaveSteps
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import SavePorts
@@ -28,6 +28,7 @@ KEY = b'STRING hi\n'
 DSB = b'\xff\x02\x00\x0b'
 CONNECTIONS = ['usbmsc', 'hidmsg', 'local_dir']
 BACKING_UP = f'status:{save_flow.BACKUP_STATUS}'
+PREVIEW = 'preview'
 STALE = frozenset({'profile_A/key3-release.txt', 'profile_A/key3-release.dsb'})
 DEVICE_TREE = {
     'profile_info.txt': b'1 A\n',
@@ -54,6 +55,8 @@ class StaleGui(RecordingGui):
     answers: dict[str, bool] = field(default_factory=dict)
     questions: list[tuple[str, str]] = field(default_factory=list)
     mirrored: list[frozenset[str]] = field(default_factory=list)
+    previews: list[save_changes.SaveChanges] = field(default_factory=list)
+    applied: list[save_changes.SaveChanges] = field(default_factory=list)
 
     def askyesno_warning(self, title: str, message: str, *, buttons: object = None) -> bool:
         self.calls.append(f'ask:{title}')
@@ -68,8 +71,15 @@ class StaleGui(RecordingGui):
         del device, progress
         backup = Path(device_backup.device_backup_path(plan.model_root))
         assert {p.relative_to(backup).as_posix() for p in backup.rglob('*') if p.is_file()} >= STALE
+        self.applied.append(save_changes.save_changes(plan))
         sync_exec.apply_ops_msc(plan.ops)
         self.calls.append('sync')
+
+    def preview(self, changes: save_changes.SaveChanges) -> bool:
+        """F21: the Save preview, answered by ``answers[PREVIEW]``."""
+        self.calls.append(PREVIEW)
+        self.previews.append(changes)
+        return self.answers[PREVIEW]
 
     def refresh_hid_mirror(self, mirror: str, backup: str, protected: frozenset[str]) -> None:
         del mirror, backup
@@ -93,7 +103,9 @@ def _load(device_root: Path) -> load_notice.SkippedOnLoad:
     return skipped
 
 
-def _prepare(tmp_path: Path, gui: StaleGui, connection: str, model: dict[str, bytes]) -> SaveRun:
+def _prepare(
+    tmp_path: Path, gui: StaleGui, connection: str, model: dict[str, bytes], *, preview: bool = False
+) -> SaveRun:
     device_root = tmp_path / 'device'
     _write(device_root, DEVICE_TREE)
     device = DuckyPadDevice()
@@ -115,6 +127,7 @@ def _prepare(tmp_path: Path, gui: StaleGui, connection: str, model: dict[str, by
         refresh_hid_mirror=gui.refresh_hid_mirror,
         eject=lambda path: None,
         sw_reset=lambda info: None,
+        preview=gui.preview if preview else None,
     )
 
 
@@ -214,3 +227,58 @@ def test_both_questions_come_before_any_device_write(tmp_path: Path) -> None:
         'sync',
     ]
     assert _files(tmp_path / 'device') == set(MODEL_TREE)
+
+
+def _tree(root: Path) -> dict[str, bytes]:
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob('*') if p.is_file()}
+
+
+def test_the_preview_comes_after_both_questions_and_sees_the_plan_save_applies(tmp_path: Path) -> None:
+    """F21: the preview gets ``save_changes`` of the plan made again after the stale-key Yes, before any write."""
+    answers = {profile_delete_confirm.CONFIRM_TITLE: True, stale_key_files.STALE_TITLE: True, PREVIEW: True}
+    gui = StaleGui(answers=answers)
+    glue = _prepare(tmp_path, gui, 'usbmsc', MODEL_TREE, preview=True)
+    _write(tmp_path / 'device', {'profile_Gone/key1.txt': KEY})
+    glue.save_click()
+    assert _without_notice(gui.calls)[:5] == [
+        f'ask:{profile_delete_confirm.CONFIRM_TITLE}',
+        f'ask:{stale_key_files.STALE_TITLE}',
+        PREVIEW,
+        BACKING_UP,
+        'sync',
+    ]
+    assert gui.previews == gui.applied
+    assert gui.previews == [save_changes.SaveChanges(added=(), changed=('A',), removed=('Gone',), other=False)]
+    assert _files(tmp_path / 'device') == set(MODEL_TREE)
+
+
+@pytest.mark.parametrize('connection', CONNECTIONS)
+def test_a_preview_no_writes_nothing_and_backs_up_nothing(tmp_path: Path, connection: str) -> None:
+    """F21: Cancel at the preview leaves the target as it was, with no device backup, sync, eject or reboot."""
+    answers = {stale_key_files.STALE_TITLE: True, PREVIEW: False}
+    gui = StaleGui(answers=answers)
+    glue = _prepare(tmp_path, gui, connection, MODEL_TREE, preview=True)
+    device = tmp_path / 'device'
+    before = _tree(device)
+    unsaved = glue.state.has_unsaved_changes()
+    glue.save_click()
+    assert _without_notice(gui.calls) == [f'ask:{stale_key_files.STALE_TITLE}', PREVIEW, 'status:Save cancelled']
+    assert _tree(device) == before
+    assert sorted(p.name for p in (tmp_path / 'backups').iterdir()) == ['b1']
+    assert gui.mirrored == []
+    assert glue.state.has_unsaved_changes() == unsaved
+
+
+@pytest.mark.parametrize('connection', CONNECTIONS)
+def test_an_accepting_preview_changes_no_question_and_no_write(tmp_path: Path, connection: str) -> None:
+    """F21: with a preview that accepts, Save asks and writes as it does with none, the preview aside."""
+    answers = {profile_delete_confirm.CONFIRM_TITLE: True, stale_key_files.STALE_TITLE: True, PREVIEW: True}
+    runs = []
+    for preview in (False, True):
+        root = tmp_path / str(preview)
+        gui = StaleGui(answers=answers)
+        glue = _prepare(root, gui, connection, MODEL_TREE, preview=preview)
+        _write(root / 'device', {'profile_Gone/key1.txt': KEY})
+        glue.save_click()
+        runs.append(([c for c in gui.calls if c != PREVIEW], gui.questions, _tree(root / 'device'), gui.mirrored))
+    assert runs[0] == runs[1]
