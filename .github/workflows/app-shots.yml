@@ -1,0 +1,51 @@
+name: app shots
+
+# Screenshots of every app scene (`pnpm shots --app`) against the fake backend, light and dark, on
+# each pull request that touches app/. The PNGs are uploaded as the run's `shots` artifact for review.
+# There is no pixel comparison: renders differ between operating systems and font versions.
+on:
+  pull_request:
+    paths: ['app/**', '.github/workflows/app-shots.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-shots-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: app
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      # pnpm's version comes from packageManager in app/package.json.
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          package_json_file: app/package.json
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Render app scenes
+        run: pnpm shots --app
+      - name: Upload shots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: shots
+          path: |
+            app/shots-out/light/
+            app/shots-out/dark/
+          if-no-files-found: error
