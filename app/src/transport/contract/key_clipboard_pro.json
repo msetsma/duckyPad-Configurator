@@ -5,6 +5,13 @@
   "steps": [
     {
       "command": {
+        "name": "copy_key",
+        "slot": 0
+      },
+      "answers": []
+    },
+    {
+      "command": {
         "name": "open_folder",
         "path": "<folder>"
       },
@@ -38,6 +45,19 @@
       "command": {
         "name": "copy_key",
         "slot": 0
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "paste_key",
+        "slot": 0
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "undo_key_edit"
       },
       "answers": []
     },
@@ -89,6 +109,19 @@
     }
   ],
   "messages": [
+    {
+      "type": "state",
+      "unsaved": false,
+      "selected_profile": null,
+      "selected_key": null,
+      "key_undo": null,
+      "clipboard": false
+    },
+    {
+      "type": "reply",
+      "ok": false,
+      "error": "invalid"
+    },
     {
       "type": "question",
       "kind": "askyesno",
@@ -168,6 +201,35 @@
       "unsaved": false,
       "selected_profile": 0,
       "selected_key": null,
+      "key_undo": null,
+      "clipboard": true
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "state",
+      "unsaved": false,
+      "selected_profile": 0,
+      "selected_key": 0,
+      "key_undo": {
+        "kind": "paste",
+        "slot": 0
+      },
+      "clipboard": true
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "state",
+      "unsaved": false,
+      "selected_profile": 0,
+      "selected_key": 0,
       "key_undo": null,
       "clipboard": true
     },

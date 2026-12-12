@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from './App';
+import { mayReplaceScript } from './editor/ScriptEditor';
 import type { Command, State } from './generated/core-protocol';
 import { shortcutCommand, type ShortcutKey } from './shortcuts';
 import { FakeCore } from './transport/fake';
@@ -88,6 +89,13 @@ async function openFolder() {
 const inspector = () => within(screen.getByRole('complementary', { name: 'Inspector' }));
 const copyButton = () => inspector().getByRole('button', { name: 'Copy key' });
 const pasteButton = () => inspector().getByRole('button', { name: 'Paste key' });
+
+describe('the script box', () => {
+  it('keeps its text and undo history over a copy, and shows the core\'s text after a paste', () => {
+    expect(mayReplaceScript([{ name: 'copy_key', slot: 0 }])).toBe(false);
+    expect(mayReplaceScript([{ name: 'paste_key', slot: 0 }])).toBe(true);
+  });
+});
 
 describe('Copy key and Paste key in the page', () => {
   it('copy a key, paste it into an empty slot of another profile, and undo the paste', async () => {

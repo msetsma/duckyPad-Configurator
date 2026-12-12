@@ -55,14 +55,17 @@ def _cmd(name: str, **fields: object) -> Step:
 
 OPEN_PRO = Step({'name': 'open_folder', 'path': FOLDER}, (True, True))
 OPEN_2020 = Step({'name': 'open_folder', 'path': FOLDER}, (False, False))
-# F22c: copy key 1 of the first profile (Coding; the fake's Shortcuts), paste it into an empty slot and over key 1 of
+# F22c: copy key 1 of the first profile (Coding; the fake's Shortcuts), paste it onto itself (nothing unsaved), into an empty slot and over key 1 of
 # the second (Media in both), and undo each; the refusals of an empty clipboard, an empty or unshown slot, and no undo.
 KEY_CLIPBOARD_PRO = (
+    _cmd('copy_key', slot=0),
     OPEN_PRO,
     _cmd('paste_key', slot=10),
     _cmd('copy_key', slot=2),
     _cmd('copy_key', slot=30),
     _cmd('copy_key', slot=0),
+    _cmd('paste_key', slot=0),
+    _cmd('undo_key_edit'),
     _cmd('select_profile', index=1),
     _cmd('paste_key', slot=10),
     _cmd('undo_key_edit'),

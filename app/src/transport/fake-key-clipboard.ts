@@ -48,7 +48,8 @@ export class FakeKeyClipboard {
   handle(command: ClipCommand): [ErrorCode, string] | null {
     const state = this.host.state();
     const index = state.selected_profile;
-    if (!state.editable || index === null) return ['invalid', 'Select a profile first.'];
+    if (!state.editable) return ['invalid', 'Nothing to edit yet: open a profile folder or connect a duckyPad first.'];
+    if (index === null) return ['invalid', 'Select a profile first.'];
     if (!state.visible_slots.includes(command.slot)) return ['invalid', `slot ${command.slot} is not shown`];
     const profile = this.host.profiles()[index];
     if (command.name === 'copy_key') return this.copy(profile, command.slot);
@@ -76,9 +77,12 @@ export class FakeKeyClipboard {
     const { scripts, keySettings, state } = this.host;
     const replaced = before.keys.find((k) => k.slot === slot) ?? null;
     const saved = scripts.take(before.name, slot);
+    // In the loaded keys' field order: the fake compares profiles as JSON for Unsaved.
+    const { name, name_line2, color, allow_abort, dont_repeat } = clip.key;
     const pasted: KeyView = {
-      ...clip.key, slot, number: keyNumber(slot, state().device_model), label: '', background: '', foreground: '',
-      has_press_script: false, has_release_script: clip.scripts.release.trim() !== '', problems: 0,
+      slot, number: keyNumber(slot, state().device_model), name, name_line2, label: '', foreground: '', background: '',
+      color, allow_abort, dont_repeat, has_press_script: clip.scripts.press.trim() !== '',
+      has_release_script: clip.scripts.release.trim() !== '', problems: 0,
     };
     const profile = keySettings.restore(before, pasted);
     scripts.put(before.name, slot, clip.scripts);
