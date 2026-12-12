@@ -57,10 +57,14 @@ function inMenu(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('[role="menu"], [role="listbox"]') !== null;
 }
 
-/** Text the user selected on the page: Ctrl+C copies it, not the key. */
-function textSelected(): boolean {
+/**
+ * Text the user selected on the page, with the focus off every control: Ctrl+C copies that text, not the key. A click on
+ * a key focuses it without clearing an older selection (Chromium), so a focused control means the key.
+ */
+function textSelected(target: EventTarget): boolean {
   const selection = window.getSelection();
-  return !!selection && !selection.isCollapsed && selection.toString() !== '';
+  const onControl = target instanceof Element && target.closest('button, [role="button"], [role="checkbox"], [role="tab"]') !== null;
+  return !onControl && !!selection && !selection.isCollapsed && selection.toString() !== '';
 }
 
 /**
@@ -69,9 +73,8 @@ function textSelected(): boolean {
  */
 function clipCommand(key: ShortcutKey, state: State): CopyKey | PasteKey | null {
   const target = key.target as EventTarget;
-  if (inTextBox(target) || inMenu(target) || dialogOpen()) return null;
-  if (key.key.toLowerCase() === 'v') return pasteCommand(state);
-  return textSelected() ? null : copyCommand(state);
+  if (inTextBox(target) || inMenu(target) || dialogOpen() || textSelected(target)) return null;
+  return key.key.toLowerCase() === 'v' ? pasteCommand(state) : copyCommand(state);
 }
 
 /** The shown profile's pad has expansion module channels: the grid shows them only on a Pro (`State.visible_slots`). */

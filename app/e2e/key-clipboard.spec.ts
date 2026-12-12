@@ -95,3 +95,17 @@ test('paste over a key replaces it, and Undo paste brings it back with its scrip
   await expect(page.getByRole('button', { name: 'Undo paste' })).toHaveCount(0);
   await expect(page.getByText('Unsaved', { exact: true })).toHaveCount(0);
 });
+
+test('text selected with the mouse keeps its own Ctrl+C and Ctrl+V; a clicked key takes them back', async ({ page }) => {
+  await openFolder(page);
+  await selectSlot(page, 'Key 1, Copy');
+  await page.getByRole('button', { name: 'Copy key' }).click();
+  await expect(page.getByRole('button', { name: 'Paste key' })).toBeEnabled();
+  await page.getByRole('heading', { name: 'Shortcuts', level: 2 }).click({ clickCount: 3 });
+  await page.keyboard.press('ControlOrMeta+v');
+  // The selection stays when a key is clicked (Chromium), but the focused key wins.
+  await selectSlot(page, 'Key 3, empty');
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(page.getByRole('button', { name: 'Key 3, Copy' })).toBeVisible();
+  expect(await sent(page, 'paste_key')).toEqual([{ name: 'paste_key', slot: 2 }]);
+});

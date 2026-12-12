@@ -62,13 +62,17 @@ describe('Ctrl+C and Ctrl+V', () => {
     expect(shortcutCommand(key({ key: 'v', ctrlKey: true }), SELECTED)).toBeNull();
   });
 
-  it('leave Ctrl+C to text selected on the page', () => {
+  it('leave text selected on the page its own copy, unless a key or another control has the focus', () => {
     const text = document.createElement('p');
     text.textContent = 'Select me';
-    document.body.append(text);
+    const slot = document.createElement('button');
+    document.body.append(text, slot);
     window.getSelection()!.selectAllChildren(text);
-    expect(shortcutCommand(key({ key: 'c', ctrlKey: true }), SELECTED)).toBeNull();
-    expect(shortcutCommand(key({ key: 'v', ctrlKey: true }), SELECTED)).toEqual({ name: 'paste_key', slot: 0 });
+    expect(shortcutCommand(key({ key: 'c', ctrlKey: true, target: document.body }), SELECTED)).toBeNull();
+    expect(shortcutCommand(key({ key: 'v', ctrlKey: true, target: document.body }), SELECTED)).toBeNull();
+    // A click on a key leaves an older selection in Chromium: the focused key wins.
+    expect(shortcutCommand(key({ key: 'c', ctrlKey: true, target: slot }), SELECTED)).toEqual({ name: 'copy_key', slot: 0 });
+    expect(shortcutCommand(key({ key: 'v', ctrlKey: true, target: slot }), SELECTED)).toEqual({ name: 'paste_key', slot: 0 });
   });
 });
 
