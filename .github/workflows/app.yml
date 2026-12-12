@@ -90,7 +90,8 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           pnpm exec playwright install --with-deps chromium
-          pnpm e2e
+          start=$(date +%s); pnpm e2e; echo "R12a: one pnpm e2e run took $(( $(date +%s) - start ))s"
+          start=$(date +%s); pnpm e2e --repeat-each=5; echo "R12a: pnpm e2e --repeat-each=5 took $(( $(date +%s) - start ))s"
       - name: Upload Playwright results of a failed run
         if: failure() && runner.os == 'Linux'
         uses: actions/upload-artifact@v7
