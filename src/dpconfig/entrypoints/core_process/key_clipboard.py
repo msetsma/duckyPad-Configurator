@@ -41,7 +41,7 @@ def paste_slot(session: Session, profile: dp_profile, slot: int) -> KeyPaste:
     pasted = paste_key(profile, slot, clip, model=session.device.device_type)
     key = cast('dp_key', pasted.profile.keylist[slot])
     profile.keylist[slot] = key
-    return KeyPaste(profile=profile, slot=slot, pasted=key, replaced=pasted.replaced)
+    return KeyPaste(profile=profile, slot=slot, clip=clip, pasted=key, replaced=pasted.replaced)
 
 
 def clipboard_view(clip: KeyClip | None) -> KeyClipView | None:

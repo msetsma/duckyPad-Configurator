@@ -702,7 +702,7 @@ export type KeyNameLimitKind = 'portrait' | 'landscape' | 'dp20';
  * ``kind`` ``swap``: the key moved to ``slot`` goes back; ``remove``: the key removed from ``slot``
  * comes back; ``paste``: the key the paste replaced in ``slot`` comes back (an empty slot is empty
  * again). Kept while its profile is selected, its slots are shown and ``slot`` still holds a
- * key (swap), is still empty (remove) or still holds the pasted key (paste); once not, it is gone for good.
+ * key (swap), is still empty (remove) or still holds the pasted key as pasted (paste: an edit of it ends it); once not, it is gone for good.
  */
 export interface KeyUndo {
   readonly kind: 'swap' | 'remove' | 'paste';

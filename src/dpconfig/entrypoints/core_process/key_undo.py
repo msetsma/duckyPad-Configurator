@@ -8,7 +8,8 @@ An edit stays undoable while its profile (the same object: a load or a duplicate
 ones) is selected, its slots are shown (B82: the core edits only shown slots) and its slots
 hold what the edit left: after a swap the same key objects in both slots (a key made in an
 emptied source ends it), after a removal the emptied slot still empty, after a paste the
-pasted key object still in its slot.
+pasted key object still in its slot and still as pasted (an edit of it ends the undo, so an undo
+never throws away a name or script typed since).
 The editor drops one that is no longer undoable after each command, so a page turn or
 another profile ends it for good.
 """
@@ -17,6 +18,7 @@ from collections.abc import Collection
 from dataclasses import dataclass
 
 from dpconfig.domain.duck_objs import dp_key, dp_profile
+from dpconfig.domain.key_clip import KeyClip, copy_key
 from dpconfig.entrypoints.core_process.protocol import KeyUndo
 
 
@@ -49,10 +51,14 @@ class KeyRemoval:
 
 @dataclass(frozen=True)
 class KeyPaste:
-    """``paste_key`` put ``pasted`` in ``slot`` of ``profile``; ``replaced`` is the key it replaced (None: an empty slot)."""
+    """``paste_key`` put ``pasted``, made from ``clip``, in ``slot`` of ``profile``; ``replaced`` is the key it replaced.
+
+    ``replaced`` is None for an empty slot.
+    """
 
     profile: dp_profile
     slot: int
+    clip: KeyClip
     pasted: dp_key
     replaced: dp_key | None
 
@@ -74,8 +80,8 @@ def undoable(edit: KeyEdit | None, profile: dp_profile | None, shown: Collection
             )
         case KeyRemoval(slot=slot):
             still = slot in shown and profile.keylist[slot] is None
-        case KeyPaste(slot=slot, pasted=pasted):
-            still = slot in shown and profile.keylist[slot] is pasted
+        case KeyPaste(slot=slot, clip=clip, pasted=pasted):
+            still = slot in shown and profile.keylist[slot] is pasted and copy_key(profile, slot) == clip
     return edit if still else None
 
 

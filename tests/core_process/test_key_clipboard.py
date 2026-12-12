@@ -86,6 +86,28 @@ def test_undo_of_a_paste_into_an_empty_slot_empties_it(make_ui: Callable[..., Ui
     assert (slot in ui.slots(), state['key_undo'], state['unsaved']) == (False, None, False)
 
 
+def test_an_edit_of_the_pasted_key_ends_the_paste_undo(make_ui: Callable[..., Ui]) -> None:
+    """An undo would throw away what was typed since: it ends instead (the name, the script, an option)."""
+    ui = make_ui()
+    ui.ok('copy_key', slot=0)
+    for edit in (
+        lambda: ui.name('Mine'),
+        lambda: ui.script('STRING my own work'),
+        lambda: ui.ok('set_allow_abort', value=False),
+    ):
+        ui.ok('paste_key', slot=1)
+        assert ui.state['key_undo'] == {'kind': 'paste', 'slot': 1}
+        assert edit()['key_undo'] is None
+        assert ui.cmd('undo_key_edit')['error']['code'] == 'invalid'
+
+
+def test_a_script_check_keeps_the_paste_undo(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    ui.ok('copy_key', slot=0)
+    ui.ok('paste_key', slot=1)
+    assert ui.ok('check_script', force=True)['key_undo'] == {'kind': 'paste', 'slot': 1}
+
+
 def test_an_edit_of_the_pasted_slot_ends_the_paste_undo(make_ui: Callable[..., Ui]) -> None:
     ui = make_ui()
     ui.ok('copy_key', slot=0)

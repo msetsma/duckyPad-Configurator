@@ -163,6 +163,8 @@ def test_copy_a_key_paste_it_into_another_profile_and_save_driven_only_by_messag
     ui.ok({'name': 'select_profile', 'index': 1})
     ui.ok({'name': 'paste_key', 'slot': 5})  # over Media key 6, which has an On Release file
     assert ui.state['key_undo'] == {'kind': 'paste', 'slot': 5}
+    ui.ok({'name': 'select_profile', 'index': 0})
+    ui.ok({'name': 'paste_key', 'slot': 25})  # over Coding key 26, whose On Release script is not blank
 
     ui.ok({'name': 'save'})
     assert ui.statuses[-1] == 'Done!'
@@ -172,5 +174,8 @@ def test_copy_a_key_paste_it_into_another_profile_and_save_driven_only_by_messag
     assert (media / 'key10-release.txt').read_bytes() == (coding / 'key1-release.txt').read_bytes()
     assert (media / 'key10.dsb').read_bytes() == (coding / 'key1.dsb').read_bytes()  # the same bytecode
     assert (media / 'key6.dsb').read_bytes() == (coding / 'key2.dsb').read_bytes()
-    assert not (media / 'key6-release.txt').exists()  # nothing of the replaced key is left (B4)
+    assert not (media / 'key6-release.txt').exists()
+    assert (coding / 'key26.txt').read_bytes() == (coding / 'key2.txt').read_bytes()
+    assert not (coding / 'key26-release.txt').exists()  # nothing of the replaced key is left (B4)
+    assert not (coding / 'key26-release.dsb').exists()
     assert b'z10 Copy\n' in (media / 'config.txt').read_bytes()
