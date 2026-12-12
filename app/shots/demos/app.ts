@@ -11,9 +11,9 @@ export const appDemo: Demo = {
     await page.getByRole('button', { name: 'Open folder' }).click();
     const question = page.getByRole('alertdialog');
     await pause(page);
-    await question.getByRole('button', { name: 'Yes' }).click();
-    await expect(question).toContainText('use this folder');
-    await question.getByRole('button', { name: 'Yes' }).click();
+    await question.getByRole('button', { name: 'Open as Pro' }).click();
+    await expect(question).toContainText('use this backup on');
+    await question.getByRole('button', { name: 'Use on Pro' }).click();
     await pause(page);
     await page.getByRole('button', { name: 'Key 1, Copy' }).click();
     await pause(page);
