@@ -21,6 +21,7 @@ import { profileNamePreview } from '../profileName';
 import { FakeProfileSettings } from './fake-profile-settings';
 import { runGridCommand } from './fake-key-grid';
 import { undoable, undoView, type FakeKeyEdit } from './fake-key-undo';
+import { FakeSnippets } from './fake-snippets';
 import { FakeKeyClipboard } from './fake-key-clipboard';
 import { FakeKeySettings } from './fake-key-settings';
 import type { KeySettingCommand } from '../KeySettings';
@@ -158,6 +159,8 @@ export class FakeCore implements Transport {
     scripts: this.scripts,
     keySettings: this.keySettings,
   });
+
+  private readonly library = new FakeSnippets(this.clipboard, (snippets) => this.publish({ snippets }));
 
   constructor(options: FakeOptions = {}) {
     this.protocol = options.protocol ?? PROTOCOL;
@@ -322,6 +325,11 @@ export class FakeCore implements Transport {
       }
       case 'undo_key_edit':
         return this.undoKeyEdit(msg.id);
+      case 'save_snippet':
+      case 'insert_snippet':
+      case 'rename_snippet':
+      case 'remove_snippet':
+        return this.keyCommandResult(msg.id, this.library.handle(command));
       case 'copy_key':
       case 'paste_key':
         return this.keyCommandResult(msg.id, this.clipboard.handle(command));

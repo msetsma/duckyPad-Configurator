@@ -13,11 +13,25 @@ import { copyCommand, pasteCommand, pasteHint } from './keyClipboard';
 import { KeySettings } from './KeySettings';
 import { onUndoKey } from './keyUndo';
 import { ProfileSettings } from './ProfileSettings';
+import { SnippetLibrary } from './SnippetLibrary';
 import { platformKeys } from './shortcuts';
 
-type InspectorTab = 'key' | 'script' | 'profile';
+type InspectorTab = 'key' | 'script' | 'profile' | 'snippets';
+
+/** Snippets stays open while the user picks a destination in another profile. */
+export function useInspectorTab(selectedKey: number | null) {
+  const [tab, setTab] = useState<InspectorTab>(selectedKey === null ? 'profile' : 'key');
+  const [shownKey, setShownKey] = useState(selectedKey);
+  if (shownKey !== selectedKey) {
+    setShownKey(selectedKey);
+    if (selectedKey === null && tab !== 'snippets') setTab('profile');
+    else if (selectedKey !== null && tab === 'profile') setTab('key');
+  }
+  return { tab, setTab };
+}
 
 interface InspectorProps {
+  tabs: ReturnType<typeof useInspectorTab>;
   state: State | null;
   /** The compiler's names (`HelloReply.keywords`) for the action builder; null before the hello. */
   keywords: Keywords | null;
@@ -40,16 +54,9 @@ interface InspectorProps {
  * the selection shows the Profile tab. Both panels stay mounted, so a switch keeps the script box's undo history and
  * the name boxes' drafts. The Key tab opens with the action builder (F19) between the settings and the script.
  */
-export function Inspector({ state, keywords, busy, pending, stale, generation, text, send }: InspectorProps) {
-  const selectedKey = state?.selected_key ?? null;
-  const [tab, setTab] = useState<InspectorTab>(selectedKey === null ? 'profile' : 'key');
-  const [shownKey, setShownKey] = useState(selectedKey);
+export function Inspector({ tabs, state, keywords, busy, pending, stale, generation, text, send }: InspectorProps) {
+  const { tab, setTab } = tabs;
   const scriptBox = useRef<EditorView | null>(null);
-  if (shownKey !== selectedKey) {
-    setShownKey(selectedKey);
-    if (selectedKey === null) setTab('profile');
-    else if (tab === 'profile') setTab('key');
-  }
 
   const index = state?.selected_profile ?? null;
   const profile = state && state.connection !== 'none' && index !== null ? state.profile : null;
@@ -136,6 +143,7 @@ export function Inspector({ state, keywords, busy, pending, stale, generation, t
           <TabsTab className="inspector-tab" value="key">Key</TabsTab>
           <TabsTab className="inspector-tab" value="script">Script</TabsTab>
           <TabsTab className="inspector-tab" value="profile">Profile</TabsTab>
+          <TabsTab className="inspector-tab" value="snippets">Snippets</TabsTab>
         </TabsList>
         {/* One panel serves the Key and Script tabs: its value follows the tab, so its children stay mounted. */}
         <TabsPanel className={scriptView ? 'inspector-panel slot-panel script-view' : 'inspector-panel slot-panel'}
@@ -143,6 +151,9 @@ export function Inspector({ state, keywords, busy, pending, stale, generation, t
           {slotPanel}
         </TabsPanel>
         <TabsPanel className="inspector-panel" value="profile" keepMounted>{profilePanel}</TabsPanel>
+        <TabsPanel className="inspector-panel" value="snippets" keepMounted>
+          {state && <SnippetLibrary state={state} locked={busy || pending} send={send} />}
+        </TabsPanel>
       </Tabs>
     </aside>
   );
