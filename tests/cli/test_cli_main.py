@@ -64,6 +64,12 @@ def test_push_to_a_folder_makes_it_equal_to_the_source(tmp_path: Path) -> None:
     assert (target / 'profile_Media' / 'key2.dsb').is_file()
 
 
+def test_push_asks_no_save_preview() -> None:
+    """F21: ``push`` wires no Save preview, so its Save asks what it asked before."""
+    real = PushAdapters.real(AppConfig.from_env(os.environ), lambda: FakeLock(held_elsewhere=False, calls=[]))
+    assert real.save_deps(device_wiring.SaveUi(msc_drive=_no_device, progress=_no_device)).preview is None
+
+
 def test_push_to_a_folder_makes_no_network_call(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Offline push: the cached stdlib, no firmware check, no network call."""
     attempts: list[str] = []
