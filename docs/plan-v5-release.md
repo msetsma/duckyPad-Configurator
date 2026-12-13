@@ -189,7 +189,7 @@ Each PR owns its own new files. The shared files below are the only places where
 - [ ] **Change:** list, save, insert, rename, and remove snippets.
 - [ ] **Result:** you save a key as a snippet, then insert it into another profile.
 - [ ] **Unit:** Vitest covers the panel.
-- [ ] **Live:** `snippets.spec.ts` passes against the fake core. The owner checks the flow in `pnpm tauri dev`.
+- [ ] **Live:** `app/e2e/snippets.spec.ts` passes against the fake core. The owner checks the flow in `pnpm tauri dev`.
 - [ ] **Perf:** not applicable.
 
 ## R12b. ci: Playwright in the quick tier

@@ -1,10 +1,12 @@
 // The fake core's Save (slice 4.8): the refusals, questions and status lines of `save_flow.save_click`
 // in their order, over the fake's profile list. No file is written. `FakeSaveSetup` holds what a real
 // load and target would add: skipped paths, old key files, a sync that fails part way.
-// Its steps and result go out as `save_feedback` sends them (F18 R9).
+// Its steps and result go out as `save_feedback` sends them (F18 R9). With `State.settings.save_preview` on, the
+// last question before the writes is the preview of what the sync changes (F21).
 import type { ConnectionKind, Question, SaveResult, SaveStep, SaveStepName, State } from '../generated/core-protocol';
 
-type Ask = (question: Omit<Question, 'type' | 'id' | 'choices' | 'devices' | 'buttons'>) => Promise<unknown>;
+type Ask = (question: Omit<Question, 'type' | 'id' | 'choices' | 'devices' | 'buttons' | 'preview'>
+  & Partial<Pick<Question, 'buttons' | 'preview'>>) => Promise<unknown>;
 type Step = (name: SaveStepName) => void;
 
 /** `save_feedback.planned_steps` by the target. */
@@ -58,6 +60,10 @@ export const NOT_SAVABLE_TEXT = 'Save is off until the next Connect: the duckyPa
   '(a firmware update, or a Connect that did not finish). Press Connect, or open a profile folder.';
 const KEPT_TEXT = 'Nothing was written. Your edits are kept.';
 const listed = (names: readonly string[], quote = false) => names.map((name) => `- ${quote ? `"${name}"` : name}`).join('\n');
+/** `profile_delete_confirm.listed_names`: at most 12 lines, then one that counts the rest. */
+const listedCut = (names: readonly string[]) =>
+  listed(names.slice(0, 12)) + (names.length > 12 ? `\n...and ${names.length - 12} more` : '');
+const RENAME_NOTE = 'A renamed profile is saved this way: the old name is removed and the new name added. If that is all you did, nothing is lost.';
 
 /** The refusal text before anything is written (B3 to B6), or null. Links are not faked. */
 function refusal(state: State, names: readonly string[]): string | null {
@@ -76,12 +82,30 @@ function refusal(state: State, names: readonly string[]): string | null {
   return null;
 }
 
+/** `confirm_delete_buttons`: the count of profiles Save deletes, or Cancel save. */
+function deleteButtons(removed: readonly string[]): NonNullable<Question['buttons']> {
+  return { yes: `Delete ${removed.length} profile${removed.length > 1 ? 's' : ''}`, no: 'Cancel save', danger: true };
+}
+
+/** `confirm_delete_text`. */
 function deleteText(removed: readonly string[], added: readonly string[], target: string): string {
   const head = removed.length > 1 ? `these ${removed.length} profiles` : 'this profile';
-  const sections = [`Save will delete ${head} from the ${target}:\n${listed(removed)}`];
-  if (added.length) sections.push(`and add:\n${listed(added)}`);
-  sections.push(`Yes: save and delete them.\nNo: cancel the save. Nothing on the ${target} changes; your edits stay in the app and in the new backup.`);
+  const sections = [`Save will delete ${head} from the ${target}:\n${listedCut(removed)}`];
+  if (added.length) sections.push(`and add:\n${listedCut(added)}`, RENAME_NOTE);
+  sections.push(`${deleteButtons(removed).yes}: save and delete them.\n` +
+    `Cancel save: nothing on the ${target} changes; your edits stay in the app and in the new backup.`);
   return sections.join('\n\n');
+}
+
+/** `BridgeDialogs.ask_save_preview` (F21): Save is a danger button when the sync removes a profile; no answer is Cancel. */
+async function previewed(host: SaveHost, target: string): Promise<boolean> {
+  if (!host.state().settings.save_preview) return true;
+  const { added, changed, removed, other } = host.changes();
+  return (await host.ask({
+    kind: 'save_preview', title: 'Save these changes?',
+    message: `Save makes the ${target} match the app. Nothing is written until you press Save.`,
+    buttons: { yes: 'Save', no: 'Cancel', danger: removed.length > 0 }, preview: { added, changed, removed, other },
+  })) === true;
 }
 
 /** `save_click` after the flush. */
@@ -102,7 +126,7 @@ export async function fakeSave(host: SaveHost): Promise<void> {
   const step: Step = (name) => host.feedback({ type: 'save_step', step: name, steps });
   if (!(await writeBackup(host, names, step))) return;
   const target = state.connection === 'local_dir' ? 'folder' : 'duckyPad';
-  if (!(await confirmPlan(host, names, target))) {
+  if (!(await confirmPlan(host, names, target)) || !(await previewed(host, target))) {
     host.status('Save cancelled');
     return;
   }
@@ -173,7 +197,8 @@ async function confirmPlan(host: SaveHost, names: readonly string[], target: str
   const removed = kept.filter((name) => !names.includes(name));
   if (removed.length) {
     const added = names.filter((name) => !kept.includes(name));
-    if ((await host.ask({ kind: 'askyesno_warning', title: 'Delete profiles?', message: deleteText(removed, added, target) })) !== true) return false;
+    const message = deleteText(removed, added, target);
+    if ((await host.ask({ kind: 'askyesno_warning', title: 'Delete profiles?', message, buttons: deleteButtons(removed) })) !== true) return false;
   }
   if (staleKeyFiles.length) {
     const message = `These old key files are still in the ${target}, and the firmware may run them:\n${listed(staleKeyFiles)}\n\n` +

@@ -27,6 +27,7 @@ A package that adds or changes a flow adds its row here with its spec.
 | Put it on the pad: Save a 2020 | `core-loop.spec.ts` (2020 test) | "Done!", "Changed Media.", nothing unsaved |
 | Put it on the pad: Save a Pro drive | `connect.spec.ts`, `core-loop.spec.ts` (Pro test) | The Eject and Reboot steps; an eject that times out |
 | Put it on the pad: a sync that fails | `save.spec.ts` | "Save did not finish", unsaved until a Save ends well |
+| Put it on the pad: the Save preview (F21) | `save-preview.spec.ts`, `save.spec.ts`, `core-loop.spec.ts` | Added, changed and removed profiles after the delete question; Save is a danger button when a profile goes; Cancel writes nothing and keeps the edits; Show Save preview off asks nothing and survives a reload |
 | Every step: a question's buttons | `question-labels.spec.ts` | The page shows the button names the core sends and answers with the button's value |
 | Every step: a narrow window | `narrow-window.spec.ts` | Open folder, Connect and Save stay on screen at any width |
 
@@ -35,13 +36,15 @@ A package that adds or changes a flow adds its row here with its spec.
 | Flow | Spec | What it proves |
 |---|---|---|
 | 1. Arrange keys: drag, M to carry, undo, remove | `key-grid.spec.ts`, `shell.spec.ts` | Swap by drag and keyboard, Ctrl+Z and Undo, the pad stays put |
+| 1. Arrange keys: snippet library (F22e) | `snippets.spec.ts` | Save a key, rename the snippet, insert it in another profile, verify its script, undo the replacement and remove the snippet |
+| 1. Arrange keys: copy and paste a key (F22c) | `key-clipboard.spec.ts` | Ctrl+C on key 3 of one profile, Ctrl+V into an empty slot of another: its colour and both scripts; Ctrl+Z empties it; a paste over a key and Undo paste bring the key and its script back |
 | 2. Manage profiles: new, duplicate, rename, move, remove | `profile-actions.spec.ts`, `profile-reorder.spec.ts`, `command-palette.spec.ts`, `profile-dialogs.spec.ts` | Name rules, drag and Alt+arrow reorder, remove confirm; Rename and Move to position from the palette; a profile dialog hands the focus to the selected tab; the narrow list has no empty row |
 | 2. Manage profiles: import, export | `more-menu.spec.ts` | The imported profile is selected; the zip the core wrote |
 | 3. Profile look: background, dim, sensitivity, rotate | `profile-settings.spec.ts`, `key-grid.spec.ts`, `pad-render.spec.ts` | Kept per profile; the landscape pad turns |
 | 3. Profile look: key-down colour | `profile-settings.spec.ts` | Turned on, picked, kept per profile; the core receives both commands |
 | 4. User header and stdlib | `script-editor.spec.ts`, `more-menu.spec.ts` | Header editor and its check; the stdlib fetch |
 | 5. Backups and restore | `more-menu.spec.ts`, `empty-state.spec.ts`, `save.spec.ts` | The backups folder opens; a backup opens as a folder; Save runs its Backup step |
-| 6. Settings | `frame.spec.ts`, `app-menu.spec.ts` | Theme; backups to keep reach the core and a bad count is refused; zoom |
+| 6. Settings | `frame.spec.ts`, `app-menu.spec.ts`, `save-preview.spec.ts` | Theme; backups to keep reach the core and a bad count is refused; zoom; Show Save preview |
 | 6. Help and links | `more-menu.spec.ts`, `command-palette.spec.ts` | Shortcut sheet, links, the palette |
 | 6. App update | `app-menu.spec.ts` | The menu offers it; a failed install says why; a second installs the release |
 

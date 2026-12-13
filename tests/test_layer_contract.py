@@ -296,6 +296,8 @@ def test_only_the_mcp_server_and_the_core_import_pydantic() -> None:
         f'{MCP_SERVER_LAYER}.mcp_app',
         f'{CORE_PROCESS_LAYER}.protocol',
         f'{CORE_PROCESS_LAYER}.records',  # the part of the contract ``protocol`` re-exports
+        f'{CORE_PROCESS_LAYER}.snippet_records',  # F22d: the snippet part of the contract
+        f'{CORE_PROCESS_LAYER}.snippet_store',  # F22d: the snippet file's model, the boundary (owner decision 6)
     }
 
 

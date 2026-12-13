@@ -1,6 +1,7 @@
 {
   "scenario": "open_folder_2020",
   "tree": "pro_typical",
+  "state": false,
   "steps": [
     {
       "command": {
@@ -23,7 +24,8 @@
         "yes": "Open as Pro",
         "no": "Open as 2020",
         "danger": false
-      }
+      },
+      "preview": null
     },
     {
       "type": "question",
@@ -34,7 +36,8 @@
         "yes": "Use on Pro",
         "no": "Use on 2020",
         "danger": false
-      }
+      },
+      "preview": null
     },
     {
       "type": "reply",

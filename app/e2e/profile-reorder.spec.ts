@@ -52,7 +52,7 @@ test('reorder profiles by drag, keyboard and position', async ({ page }) => {
   await tab('Games').click();
   await page.getByRole('button', { name: 'Profile actions', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Remove', exact: true }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Yes' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove profile' }).click();
   await expect(names(page)).toHaveText(['Shortcuts', 'Media']);
   await expect(tab('Media')).toHaveAttribute('aria-selected', 'true');
 });

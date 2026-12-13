@@ -2,14 +2,14 @@
 // dpconfig.entrypoints.core_process.ts_types. Do not edit; regenerate from the repo root with
 // uv --directory src run python -m dpconfig.entrypoints.core_process.ts_types
 
-export const PROTOCOL = 11;
+export const PROTOCOL = 14;
 
 /** `State.operation` while another core holds the one-core lock: every edit and operation is refused. */
 export const OTHER_SESSION = 'other_session';
 
 export type ClientMessage = Hello | CommandMessage | Answer | Flushed;
 
-export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FlashFirmware | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | UndoKeyEdit | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
+export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FlashFirmware | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SetSavePreview | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | UndoKeyEdit | CopyKey | PasteKey | SaveSnippet | InsertSnippet | RenameSnippet | RemoveSnippet | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
 
 export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress | SaveStep | SaveResult;
 
@@ -191,6 +191,17 @@ export interface SetBackupKeep {
   readonly keep: number;
 }
 
+/**
+ * Whether Save shows what it will change and waits for an OK before it writes (F21, an app setting).
+ *
+ * The core starts with it on; this replaces it for every later Save until the core ends
+ * (``State.settings``). Off, Save asks no preview question. It needs nothing loaded.
+ */
+export interface SetSavePreview {
+  readonly name: 'set_save_preview';
+  readonly on: boolean;
+}
+
 /** Select profile ``index`` (0-based): expansion module 1, no key selected (``key_grid_flow.select_profile``). */
 export interface SelectProfile {
   readonly name: 'select_profile';
@@ -333,14 +344,77 @@ export interface RemoveKey {
 }
 
 /**
- * Undo the last key swap or Remove key, shown as ``State.key_undo`` (Ctrl+Z, checklist K10, KY-17).
+ * Undo the last key swap, Remove key or paste, shown as ``State.key_undo`` (Ctrl+Z, checklist K10, KY-17).
  *
- * One step, no redo: a swap goes back as the reverse ``move_key``, a removed key returns to its
- * slot with its name, colour, options and scripts, and that slot is selected. ``invalid`` when
+ * One step, no redo: a swap goes back as the reverse ``move_key``, a removed key (or the key a
+ * paste replaced) returns to its slot with its name, colour, options and scripts, and that slot
+ * is selected; a paste into an empty slot empties it again. ``invalid`` when
  * ``State.key_undo`` is None.
  */
 export interface UndoKeyEdit {
   readonly name: 'undo_key_edit';
+}
+
+/**
+ * Put the key in ``slot`` (one of ``State.visible_slots``) of the selected profile on the in-app clipboard (F22b).
+ *
+ * The key's label lines, colour, options and both scripts; ``State.clipboard`` then shows it.
+ * Nothing goes on the OS clipboard. ``invalid`` for an empty slot; the model does not change.
+ */
+export interface CopyKey {
+  readonly name: 'copy_key';
+  readonly slot: number;
+}
+
+/**
+ * Put the clipboard's key in ``slot`` (one of ``State.visible_slots``) of the selected profile, then select it (F22b).
+ *
+ * A key in ``slot`` is replaced; ``undo_key_edit`` brings it back (``State.key_undo`` kind ``paste``).
+ * The pasted key compiles and saves as its new slot's key. ``invalid`` while ``State.clipboard`` is None.
+ */
+export interface PasteKey {
+  readonly name: 'paste_key';
+  readonly slot: number;
+}
+
+/**
+ * Keep a key in the snippet library as ``snippet_name``: the key in ``slot`` of the selected profile, or with ``slot``
+ * None the clipboard's key (``State.clipboard``).
+ *
+ * ``snippet_name`` is taken in NFC without its outer spaces; it must be 1 to 40 characters on one line, and no
+ * other snippet may have it (case ignored). ``invalid`` for a bad or taken name, an empty slot, an empty
+ * clipboard, a key too large for a snippet file (1 MiB), or a disk error;
+ * then the library is as it was. A save from the clipboard works with nothing loaded.
+ */
+export interface SaveSnippet {
+  readonly name: 'save_snippet';
+  readonly snippet_name: string;
+  readonly slot: number | null;
+}
+
+/**
+ * Put snippet ``id``'s key in ``slot`` of the selected profile and select it, as ``paste_key`` does.
+ *
+ * A key in ``slot`` is replaced; ``undo_key_edit`` brings it back (``State.key_undo`` kind ``paste``).
+ * The clipboard does not change. ``invalid`` for an unknown ``id`` or a slot the grid does not show.
+ */
+export interface InsertSnippet {
+  readonly name: 'insert_snippet';
+  readonly id: string;
+  readonly slot: number;
+}
+
+/** Rename snippet ``id`` to ``snippet_name`` (the rules of ``SaveSnippet``). Works with nothing loaded. */
+export interface RenameSnippet {
+  readonly name: 'rename_snippet';
+  readonly id: string;
+  readonly snippet_name: string;
+}
+
+/** Delete snippet ``id`` from the library and its file. No undo. Works with nothing loaded. */
+export interface RemoveSnippet {
+  readonly name: 'remove_snippet';
+  readonly id: string;
 }
 
 /** The selected key's colour (``pick_key_color``); it becomes the colour "Custom Key Color" uses. */
@@ -442,6 +516,8 @@ export interface HelloReply {
  * result of the last ``store_header``. ``app_update`` is None when the core runs no update
  * check (no ``--app-version`` at start); ``stdlib_fetch`` is None before the first "Fetch Latest".
  * ``key_undo`` is the key edit ``undo_key_edit`` undoes, None when there is none.
+ * ``clipboard`` is the key ``paste_key`` pastes, None until a ``copy_key`` (in-app only, kept across loads).
+ * ``snippets`` is the snippet library (F22d), by name without case; it outlasts loads and restarts.
  * ``fw_update`` is the firmware update label of the connected duckyPad (D8).
  * ``connect_hint`` is set by a Connect whose scan found no duckyPad it could open, and cleared by
  * one whose scan found one (F18 R8). ``backups_dir`` is the folder Save writes its backups to.
@@ -469,6 +545,8 @@ export interface State {
   readonly tab: ScriptTab;
   readonly key_editor: KeyEditor | null;
   readonly key_undo: KeyUndo | null;
+  readonly clipboard: KeyClipView | null;
+  readonly snippets: readonly SnippetView[];
   readonly user_header: string;
   readonly header_check: EditorCheck | null;
   readonly app_update: AppUpdate | null;
@@ -498,7 +576,8 @@ export interface ErrorMessage {
  *
  * Questions come one at a time. ``choices`` holds the rows of ``pick_device`` as text, and
  * ``devices`` the same rows as columns; both are empty for every other kind. ``buttons``: what the
- * buttons say; null leaves the UI's Yes and No, OK and Cancel, or OK.
+ * buttons say; null leaves the UI's Yes and No, OK and Cancel, or OK. ``preview``: what Save will change,
+ * for ``save_preview`` only (F21).
  */
 export interface Question {
   readonly type: 'question';
@@ -509,6 +588,7 @@ export interface Question {
   readonly choices: readonly string[];
   readonly devices: readonly DeviceChoice[];
   readonly buttons: QuestionButtons | null;
+  readonly preview: SavePreview | null;
 }
 
 /**
@@ -555,12 +635,14 @@ export interface SaveResult {
 
 /**
  * The app settings the core holds: ``backup_keep``, how many model backups a finished Save keeps
- * (``SetBackupKeep``; at start ``DUCKYPAD_BACKUP_KEEP`` or 20), and ``ui_scale``, ``DUCKYPAD_UI_SCALE``
- * or 1 (A4), which the UI takes as its default zoom.
+ * (``SetBackupKeep``; at start ``DUCKYPAD_BACKUP_KEEP`` or 20), ``ui_scale``, ``DUCKYPAD_UI_SCALE``
+ * or 1 (A4), which the UI takes as its default zoom, and ``save_preview``, whether Save asks the
+ * ``save_preview`` question before it writes (``SetSavePreview``; on at start, F21).
  */
 export interface AppSettings {
   readonly backup_keep: number;
   readonly ui_scale: number;
+  readonly save_preview: boolean;
 }
 
 /**
@@ -643,6 +725,18 @@ export interface FirmwareUpdate {
 }
 
 /**
+ * The key ``copy_key`` put on the in-app clipboard, as ``paste_key`` would paste it (F22b).
+ *
+ * ``name`` and ``name_line2`` are its label lines; ``color`` its own colour (``#rrggbb``), None
+ * for the profile's.
+ */
+export interface KeyClipView {
+  readonly name: string | null;
+  readonly name_line2: string | null;
+  readonly color: string | null;
+}
+
+/**
  * The selected slot: the name box's text and the shown tab's script.
  *
  * ``exists`` is False for an empty slot (the UI then shows a hint instead of the scripts).
@@ -660,14 +754,15 @@ export interface KeyEditor {
 export type KeyNameLimitKind = 'portrait' | 'landscape' | 'dp20';
 
 /**
- * The key edit ``undo_key_edit`` would undo: the last key swap or Remove key of the shown profile.
+ * The key edit ``undo_key_edit`` would undo: the last key swap, Remove key or paste of the shown profile.
  *
  * ``kind`` ``swap``: the key moved to ``slot`` goes back; ``remove``: the key removed from ``slot``
- * comes back. Kept while its profile is selected, its slots are shown and ``slot`` still holds a
- * key (swap) or is still empty (remove); once not, it is gone for good.
+ * comes back; ``paste``: the key the paste replaced in ``slot`` comes back (an empty slot is empty
+ * again). Kept while its profile is selected, its slots are shown and ``slot`` still holds a
+ * key (swap), is still empty (remove) or still holds the pasted key as pasted (paste: an edit of it ends it); once not, it is gone for good.
  */
 export interface KeyUndo {
-  readonly kind: 'swap' | 'remove';
+  readonly kind: 'swap' | 'remove' | 'paste';
   readonly slot: number;
 }
 
@@ -766,8 +861,21 @@ export interface QuestionButtons {
  * ``showinfo``, ``showerror``, ``showwarning``: null, once the user closed the message.
  * ``askdirectory``, ``askopenfilename``: a path, '' for Cancel.
  * ``pick_device``: the index of the chosen row of ``choices``, -1 for Cancel.
+ * ``save_preview``: a bool, True to Save what ``Question.preview`` lists (F21); no answer is False, so Save stops.
  */
-export type QuestionKind = 'askyesno' | 'askokcancel' | 'askyesno_warning' | 'showinfo' | 'showerror' | 'showwarning' | 'askdirectory' | 'askopenfilename' | 'pick_device';
+export type QuestionKind = 'askyesno' | 'askokcancel' | 'askyesno_warning' | 'showinfo' | 'showerror' | 'showwarning' | 'askdirectory' | 'askopenfilename' | 'pick_device' | 'save_preview';
+
+/**
+ * What Save's sync will change on the target, shown before it writes (F21, ``QuestionKind.SAVE_PREVIEW``): the
+ * profile names it adds, changes and removes, each sorted; ``other``: it also changes files outside the profile
+ * folders (the profile list, the user header).
+ */
+export interface SavePreview {
+  readonly added: readonly string[];
+  readonly changed: readonly string[];
+  readonly removed: readonly string[];
+  readonly other: boolean;
+}
 
 /**
  * A step of Save the UI shows (F18 R9). ``backup`` writes the new backup and copies the target's files next to
@@ -777,6 +885,20 @@ export type SaveStepName = 'compile' | 'backup' | 'write' | 'eject' | 'reboot';
 
 /** The script editor's tab: the On Press or the On Release script. */
 export type ScriptTab = 'press' | 'release';
+
+/**
+ * A snippet as the library lists it: its ``id``, its ``name``, and its key's look.
+ *
+ * ``key_name`` and ``key_name_line2`` are the key's label lines; ``color`` its own colour
+ * (``#rrggbb``), None for the colour of the profile it goes into.
+ */
+export interface SnippetView {
+  readonly id: string;
+  readonly name: string;
+  readonly key_name: string | null;
+  readonly key_name_line2: string | null;
+  readonly color: string | null;
+}
 
 /**
  * The header editor's "Fetch Latest": ``running`` until it ends, then ``result`` (a ``stdlib_fetch_result`` name).

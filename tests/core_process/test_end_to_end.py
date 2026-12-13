@@ -33,11 +33,11 @@ LAUNCHER = Path(__file__).with_name('local_core.py')
 class Ui:
     """The UI's end of the pipes. ``pending`` is the text the next flush request gets."""
 
-    def __init__(self) -> None:
+    def __init__(self, env: dict[str, str] | None = None) -> None:
         self.proc = subprocess.Popen(
             [sys.executable, str(LAUNCHER)],
             cwd=SRC,
-            env={**os.environ, 'PYTHONPATH': str(SRC)},
+            env={**os.environ, **(env or {}), 'PYTHONPATH': str(SRC)},
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
@@ -85,7 +85,7 @@ class Ui:
             match message['type']:
                 case 'question':
                     self.questions.append((message['kind'], message['title']))
-                    default = message['kind'].startswith('ask') or None
+                    default = message['kind'].startswith(('ask', 'save_preview')) or None
                     value = (answers or {}).get(message['title'] or '', default)
                     self.send({'type': 'answer', 'id': message['id'], 'value': value})
                 case 'flush':
@@ -130,6 +130,7 @@ def test_load_edit_and_save_a_local_folder_driven_only_by_messages(tmp_path: Pat
     ui.pending = [{'name': 'store_script', 'profile': 0, 'slot': 0, 'tab': 'press', 'text': 'STRING last'}]
 
     ui.ok({'name': 'save'})
+    assert ('save_preview', 'Save these changes?') in ui.questions  # F21: on by default, answered Save
     assert ui.pending == []
     assert ui.statuses[-1] == 'Done!'
     assert ui.state['unsaved'] is False
@@ -144,3 +145,90 @@ def test_load_edit_and_save_a_local_folder_driven_only_by_messages(tmp_path: Pat
     assert ui.proc.stdin is not None
     ui.proc.stdin.close()
     assert ui.proc.wait(TIMEOUT_S) == 0
+
+
+def test_copy_a_key_paste_it_into_another_profile_and_save_driven_only_by_messages(tmp_path: Path, ui: Ui) -> None:
+    """F22b live: copy a key, paste it into another profile (an empty slot, then over a key), Save, compile."""
+    target = tmp_path / 'target'
+    shutil.copytree(TREES / 'pro_typical', target)
+    ui.hello()
+    ui.ok({'name': 'open_folder', 'path': str(target)})
+
+    ui.ok({'name': 'copy_key', 'slot': 0})  # Coding key 1: On Press and On Release
+    assert ui.state['clipboard'] == {'name': 'Copy', 'name_line2': 'Text', 'color': '#ee82ee'}
+    ui.ok({'name': 'select_profile', 'index': 1})  # Media
+    ui.ok({'name': 'paste_key', 'slot': 9})  # an empty slot: key 10
+    assert (ui.state['selected_key'], ui.state['unsaved']) == (9, True)
+    ui.ok({'name': 'select_profile', 'index': 0})
+    ui.ok({'name': 'copy_key', 'slot': 1})  # Coding key 2: On Press only
+    ui.ok({'name': 'select_profile', 'index': 1})
+    ui.ok({'name': 'paste_key', 'slot': 5})  # over Media key 6, which has an On Release file
+    assert ui.state['key_undo'] == {'kind': 'paste', 'slot': 5}
+    ui.ok({'name': 'select_profile', 'index': 0})
+    ui.ok({'name': 'paste_key', 'slot': 25})  # over Coding key 26, whose On Release script is not blank
+
+    ui.ok({'name': 'save'})
+    assert ui.statuses[-1] == 'Done!'
+    assert ui.state['unsaved'] is False
+    coding, media = target / 'profile_Coding', target / 'profile_Media'
+    assert (media / 'key10.txt').read_bytes() == (coding / 'key1.txt').read_bytes()
+    assert (media / 'key10-release.txt').read_bytes() == (coding / 'key1-release.txt').read_bytes()
+    assert (media / 'key10.dsb').read_bytes() == (coding / 'key1.dsb').read_bytes()  # the same bytecode
+    assert (media / 'key6.dsb').read_bytes() == (coding / 'key2.dsb').read_bytes()
+    assert not (media / 'key6-release.txt').exists()
+    assert (coding / 'key26.txt').read_bytes() == (coding / 'key2.txt').read_bytes()
+    assert not (coding / 'key26-release.txt').exists()  # nothing of the replaced key is left (B4)
+    assert not (coding / 'key26-release.dsb').exists()
+    assert b'z10 Copy\n' in (media / 'config.txt').read_bytes()
+
+
+def _app_data_env(app_data: Path) -> dict[str, str]:
+    """The variables that move the core's app-data folder (platformdirs) to ``app_data``, as ``conftest`` does."""
+    env = {var: str(app_data) for var in ('HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'XDG_DATA_HOME')}
+    if sys.platform == 'darwin':
+        del env['XDG_DATA_HOME']  # platformdirs honours it on macOS too; HOME gives the usual place
+    return env
+
+
+def _ended(ui: Ui) -> None:
+    assert ui.proc.stdin is not None
+    ui.proc.stdin.close()
+    assert ui.proc.wait(TIMEOUT_S) == 0
+
+
+def test_a_snippet_outlasts_the_core_and_inserts_into_another_profile_driven_only_by_messages(tmp_path: Path) -> None:
+    """F22d live: save a snippet, end the core, start one on the same app data, insert it elsewhere, Save, compile."""
+    env = _app_data_env(tmp_path / 'app_data')
+    first_target, target = tmp_path / 'first', tmp_path / 'target'
+    shutil.copytree(TREES / 'pro_typical', first_target)
+    shutil.copytree(TREES / 'pro_typical', target)
+    first = Ui(env)
+    try:
+        first.hello()
+        assert first.state['snippets'] == []
+        first.ok({'name': 'open_folder', 'path': str(first_target)})
+        first.ok({'name': 'save_snippet', 'snippet_name': 'Copy text', 'slot': 0})  # Coding key 1: both scripts
+        (snippet,) = first.state['snippets']
+        _ended(first)
+    finally:
+        first.proc.kill()
+    assert [path.name for path in (tmp_path / 'app_data').rglob('snippets/*.json')] == [f'{snippet["id"]}.json']
+
+    second = Ui(env)
+    try:
+        second.hello()
+        assert second.state['snippets'] == [snippet]
+        second.ok({'name': 'open_folder', 'path': str(target)})
+        second.ok({'name': 'select_profile', 'index': 1})  # Media
+        second.ok({'name': 'insert_snippet', 'id': snippet['id'], 'slot': 9})  # an empty slot: key 10
+        assert second.state['key_undo'] == {'kind': 'paste', 'slot': 9}
+        second.ok({'name': 'save'})
+        assert (second.statuses[-1], second.state['unsaved']) == ('Done!', False)
+        _ended(second)
+    finally:
+        second.proc.kill()
+    coding, media = target / 'profile_Coding', target / 'profile_Media'
+    assert (media / 'key10.txt').read_bytes() == (coding / 'key1.txt').read_bytes()
+    assert (media / 'key10-release.txt').read_bytes() == (coding / 'key1-release.txt').read_bytes()
+    assert (media / 'key10.dsb').read_bytes() == (coding / 'key1.dsb').read_bytes()  # compiled, the same bytecode
+    assert b'z10 Copy\n' in (media / 'config.txt').read_bytes()

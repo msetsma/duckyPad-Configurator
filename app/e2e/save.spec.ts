@@ -17,7 +17,7 @@ test('save a local folder: every question answered in the page, then "Done!"', a
   await page.getByRole('tab', { name: 'Media' }).click();
   await button('Profile actions').click();
   await page.getByRole('menuitem', { name: 'Remove' }).click();
-  await question.getByRole('button', { name: 'Yes' }).click();
+  await question.getByRole('button', { name: 'Remove profile' }).click();
   await expect(badge).toBeVisible();
   await page.evaluate(() => {
     window.__fakeCore!.saveSetup = { skipped: ['profile_Old (not in profile_info.txt)'], staleKeyFiles: ['profile_Shortcuts/key3.dsb'], failSync: false };
@@ -27,14 +27,17 @@ test('save a local folder: every question answered in the page, then "Done!"', a
   await expect(question).toContainText('Some files were not loaded');
   await question.getByRole('button', { name: 'OK' }).click();
   await expect(question).toContainText('Save will delete this profile from the folder:');
-  await expect(question.getByRole('button', { name: 'No' })).toBeFocused();
-  await question.getByRole('button', { name: 'Yes' }).click();
+  await expect(question.getByRole('button', { name: 'Cancel save' })).toBeFocused();
+  await question.getByRole('button', { name: 'Delete 1 profile' }).click();
   await expect(question).toContainText('profile_Shortcuts/key3.dsb');
   // F18 R9: the bar shows the steps, the backup running.
   const steps = page.getByRole('list', { name: 'Save steps' });
   await expect(steps.getByRole('listitem')).toHaveText(['Compile', 'Backup', 'Write']);
   await expect(steps.locator('[aria-current="step"]')).toHaveText('Backup');
   await page.keyboard.press('Enter'); // the focus is on No: keep the old key files
+  // F21: last, the preview of what Save writes; Removed shows the profile again.
+  await expect(question.getByRole('region', { name: 'Removed profiles' })).toHaveText(/Media/);
+  await question.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(status).toContainText('Done!');
   await expect(status).toContainText('Removed Media.');
   await expect(steps).toHaveCount(0);
@@ -67,6 +70,7 @@ test('a sync that fails part way says to Save again, until a Save ends well', as
     window.__fakeCore!.saveSetup = { skipped: [], staleKeyFiles: [], failSync: true };
   });
   await save.click();
+  await question.getByRole('button', { name: 'Save', exact: true }).click(); // the preview (F21)
   await expect(question).toContainText('No space left on device');
   await question.getByRole('button', { name: 'OK' }).click();
   await expect(status).toContainText('Save did not finish');
@@ -77,6 +81,7 @@ test('a sync that fails part way says to Save again, until a Save ends well', as
     window.__fakeCore!.saveSetup = { skipped: [], staleKeyFiles: [], failSync: false };
   });
   await save.click();
+  await question.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(status).toContainText('Done!');
   await expect(page.getByText('Unsaved', { exact: true })).toHaveCount(0);
 });

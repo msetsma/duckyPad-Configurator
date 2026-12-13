@@ -2,7 +2,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import type { KeyUndo, UndoKeyEdit } from './generated/core-protocol';
-import { onUndoKey } from './keyUndo';
+import { onUndoKey, undoLabel } from './keyUndo';
 
 function panel(undo: KeyUndo | null, enabled = true) {
   const send = vi.fn<(command: UndoKeyEdit) => void>();
@@ -65,4 +65,9 @@ it('while a dialog of the page is open Ctrl+Z does nothing, so a colour draft st
   );
   expect(fireEvent.keyDown(screen.getByRole('button', { name: 'Apply' }), { key: 'z', ctrlKey: true })).toBe(true);
   expect(send).not.toHaveBeenCalled();
+});
+
+it('the Undo button names the edit it undoes, a paste included', () => {
+  expect([undoLabel({ kind: 'swap', slot: 1 }), undoLabel(REMOVE), undoLabel({ kind: 'paste', slot: 2 })])
+    .toEqual(['Undo swap', 'Undo remove', 'Undo paste']);
 });

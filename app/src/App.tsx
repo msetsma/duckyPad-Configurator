@@ -11,12 +11,13 @@ import { EmptyState } from './EmptyState';
 import { QuestionDialog } from './QuestionDialog';
 import { useShortcuts } from './shortcuts';
 import { useBackupKeep } from './backupKeep';
+import { useSavePreview } from './savePreview';
 import { useKeyIndex } from './keyIndex';
 import { useZoom } from './zoom';
 import { HeaderEditor } from './editor/HeaderEditor';
 import { mayReplaceScript } from './editor/ScriptEditor';
 import { TextSender } from './editor/textSender';
-import { Inspector } from './Inspector';
+import { Inspector, useInspectorTab } from './Inspector';
 import { PadStage } from './PadStage';
 import { useProfileDialog } from './ProfileActions';
 import { ProfileList } from './ProfileList';
@@ -91,11 +92,13 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
   useShortcuts(state, !locked, send);
   const zoom = useZoom(transport, state?.settings.ui_scale ?? null);
   const backupKeep = useBackupKeep(client, state);
+  const savePreview = useSavePreview(client, state);
   const menu = useMenuDialogs(state);
   const profileDialog = useProfileDialog(state);
+  const tabs = useInspectorTab(state?.selected_key ?? null);
   const context: CommandContext | null = state && { state, locked, asking: !!view.question, send,
     latest: () => client.getView().state, openDialog: menu.setDialog, openProfileDialog: profileDialog.open,
-    expectFetch: menu.fetchResult.expect, zoom };
+    openSnippets: () => tabs.setTab('snippets'), expectFetch: menu.fetchResult.expect, zoom };
   const commands = context ? pageCommands(context) : [];
   const keys = useKeyIndex(state);
   const [palette, setPalette] = usePalette(!!state && !locked && !view.question);
@@ -109,7 +112,7 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
           {state && (
             <MoreMenu state={state} disabled={locked} blocked={busy || !!view.question} commands={commands} menu={menu} send={send}
               chooseFolder={(title) => client.choosePath('askdirectory', title)}
-              settings={{ theme, onTheme, zoom, backupKeep }} installUpdate={(tag) => transport.installAppUpdate(tag)} />
+              settings={{ theme, onTheme, zoom, backupKeep, savePreview }} installUpdate={(tag) => transport.installAppUpdate(tag)} />
           )}
         </TitleBar>
         <div className="workspace">
@@ -120,7 +123,7 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
             <EmptyState state={state} locked={locked} send={send}
               chooseFolder={(title, directory) => client.choosePath('askdirectory', title, directory)} />
           } />
-          <Inspector state={state} keywords={view.hello?.keywords ?? null} busy={busy} pending={awaitingReply} stale={!textIdle} generation={scriptGeneration}
+          <Inspector tabs={tabs} state={state} keywords={view.hello?.keywords ?? null} busy={busy} pending={awaitingReply} stale={!textIdle} generation={scriptGeneration}
             text={text} send={send} />
         </div>
         {busy && <div className="lock" data-testid="busy-overlay" />}
