@@ -1,4 +1,10 @@
-The new duckyPad Configurator, release @TAG@. It replaces the Tk app (4.1.x), which gets no more releases. This is a test release: Save copies the duckyPad's files to a backup folder before every write, but keep your own copy of the SD card's profiles too.
+**duckyPad Configurator @TAG@** is a test release of the new desktop app. It replaces the Tk app (4.1.x), which gets no more releases.
+
+**Keep a separate copy of your SD card before testing.** Save makes the connected duckyPad or open folder match the app. It can delete profiles and files. To try the editor without touching the device, use **Open folder** on a disposable copy of your profiles.
+
+- **Save** previews added, changed and removed profiles by default. Check the list before confirming. **Cancel** keeps your edits in the app. The preview summarizes profiles and does not list every file.
+- **Copy key** and **Paste key** work across profiles within the app. Pasting replaces the selected key. Use **Undo paste** to bring it back.
+- **Snippets** keeps a key and both scripts on this computer for reuse after you restart the app.
 
 Download the file for your system below. To check a download, compare its SHA-256 with `SHA256SUMS.txt`.
 

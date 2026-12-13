@@ -1,6 +1,6 @@
 [package]
 name = "duckypad-configurator"
-version = "5.0.0-alpha.0"
+version = "5.0.0-alpha.1"
 description = "duckyPad Configurator: the Tauri shell of the new UI (F2)"
 edition = "2021"
 license = "MIT"
