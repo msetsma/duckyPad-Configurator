@@ -44,6 +44,7 @@ it('saves the clipboard independently of the selected key and keeps a rejected r
   await user.click(button('Save snippet'));
   const row = within(await screen.findByRole('listitem', { name: 'Action' }));
   expect(row.getByText('Copy')).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Saved snippets (2)' })).toBeVisible();
   await user.click(row.getByRole('button', { name: 'Rename' }));
   const draft = row.getByRole('textbox', { name: 'New snippet name' });
   await user.clear(draft);
@@ -52,6 +53,7 @@ it('saves the clipboard independently of the selected key and keeps a rejected r
   await waitFor(() => expect(draft).toBeEnabled());
   expect(draft).toHaveValue('PLAYER');
   await user.click(row.getByRole('button', { name: 'Cancel' }));
+  expect(row.getByRole('button', { name: 'Rename' })).toHaveFocus();
   await user.click(row.getByRole('button', { name: 'Remove' }));
   await user.click(row.getByRole('button', { name: 'Cancel' }));
   expect(row.getByRole('button', { name: 'Insert' })).toBeEnabled();

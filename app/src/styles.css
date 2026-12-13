@@ -205,12 +205,17 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .snippet-heading h3 { margin: 0 0 var(--space-1); font: 600 var(--text-lg)/1.2 var(--font-display); }
 .snippet-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
 .snippet-form select { grid-column: 1 / -1; }
+.snippet-summary { border-top: 1px solid var(--line); padding-top: var(--space-3); }
+.snippet-summary h4 { margin: 0 0 var(--space-1); }
+.snippet-warning { color: var(--danger); margin: var(--space-2) 0; }
 .snippets { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
 .snippets li { min-width: 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-lg);
   background: var(--surface); overflow-wrap: anywhere; }
 .snippet-look, .snippet-actions { display: flex; align-items: center; gap: var(--space-2); }
 .snippet-look { color: var(--ink-2); margin: var(--space-1) 0 var(--space-2); font-size: var(--text-sm); }
-.snippet-look span { width: 12px; height: 12px; flex: none; border-radius: 3px; border: 1px solid var(--edge); }
+.snippet-swatch { width: 12px; height: 12px; flex: none; border-radius: 3px; border: 1px solid var(--edge); }
+.snippet-swatch[data-inherited] { border-style: dashed; }
+.snippet-color { margin-left: auto; color: var(--ink-3); }
 .snippet-actions { flex-wrap: wrap; gap: var(--space-1); }
 .snippet-actions input { flex-basis: 100%; }
 
@@ -451,14 +456,21 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .question-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
 /* F21: Save's preview. The lists scroll together, so the title and the buttons stay in view; a Save that removes
    profiles gets the danger edge of its Save button. */
-.question[data-kind="save_preview"] { border-top: 4px solid var(--accent); }
+.question[data-kind="save_preview"] { border-top: 4px solid var(--accent); display: flex; flex-direction: column; }
+.question[data-kind="save_preview"] > :not(.save-preview) { flex: none; }
+@media (max-height: 420px) {
+  .question[data-kind="save_preview"] { padding: var(--space-3); max-height: calc(100vh - 12px); }
+}
 .question[data-kind="save_preview"][data-danger] { border-top-color: var(--danger); }
-.save-preview { display: grid; gap: var(--space-3); max-height: 50vh; overflow: auto; margin: 0 0 var(--space-3); border-radius: var(--radius-sm); }
+.save-preview { display: grid; grid-auto-rows: max-content; gap: var(--space-2); min-height: 0; max-height: 50vh; overflow: auto;
+  margin: 0 0 var(--space-3); border-radius: var(--radius-md); }
 .save-preview:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
-.save-preview-list h3 { margin: 0 0 var(--space-1); font-size: var(--text-base); color: var(--ink-2); }
-.save-preview-count { font: var(--text-sm)/1 var(--mono); color: var(--ink-3); }
+.save-preview-list { background: var(--surface-2); border-radius: var(--radius-md); padding: 0 var(--space-3) var(--space-2); }
+.save-preview-list[data-change="removed"] { background: var(--danger-bg); color: var(--danger); }
+.save-preview-list h3 { position: sticky; top: 0; background: inherit; margin: 0; padding: var(--space-2) 0 var(--space-1);
+  display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-base); }
+.save-preview-count { font: var(--text-sm)/1 var(--mono); padding: 3px 6px; border-radius: var(--radius-sm); background: var(--surface); }
 .save-preview-list ul { margin: 0; padding-left: 1.25em; display: grid; gap: 2px; }
-.save-preview-list[data-change="removed"] h3, .save-preview-list[data-change="removed"] li { color: var(--danger); }
 .question p.save-preview-other { margin: 0; color: var(--ink-2); max-height: none; }
 .question-backdrop { position: fixed; inset: 0; background: var(--scrim); }
 /* The key name: one box per line, each with its letter counter (F18 R5). */

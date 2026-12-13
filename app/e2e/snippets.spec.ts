@@ -39,6 +39,10 @@ test('save a key, rename it, insert across profiles, undo and remove the snippet
   await button('Undo paste').click();
   await expect(script).toHaveText('MK_PLAY');
   await tab('Snippets').click();
+  await button('Remove').press('Enter');
+  await expect(row.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(button('Remove')).toBeFocused();
   await button('Remove').click();
   await button('Remove permanently').click();
   await expect(row).toHaveCount(0);
