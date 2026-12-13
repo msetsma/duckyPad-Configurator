@@ -72,7 +72,9 @@ A core change that alters a recorded question fails `test_fake_contract.py` unti
 
 ### CI
 
-`.github/workflows/app.yml` has two tiers. A pull request or a push to `master` runs the quick tier on Linux: the type check, the import rules (`pnpm depcruise`), Vitest and `cargo fmt --check`. A manual run or a new-app release tag runs the full tier on Windows, macOS and Linux: the quick checks, the build check, clippy and `cargo test --lib`, and Playwright on Linux.
+`.github/workflows/app.yml` runs the quick tier on Linux for app pull requests and pushes to `master`. It checks types, import rules (`pnpm depcruise`) and Rust formatting, then runs Vitest and Playwright against the fake backend. The separate `app-shots.yml` workflow uploads light and dark screenshots for visual review on app pull requests.
+
+A manual run or a new-app release tag runs the full tier on Windows, macOS and Linux. It adds the build check, clippy and `cargo test --lib`. Playwright runs on Linux.
 
 ## Build
 

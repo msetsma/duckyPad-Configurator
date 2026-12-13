@@ -1,5 +1,5 @@
 import { Button as UiButton } from '@ui-sdk/react/button';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from './Button';
 import type { Command, Reply, SnippetView, State } from './generated/core-protocol';
 import { oneLine } from './keyClipboard';
@@ -25,7 +25,7 @@ export function SnippetLibrary({ state, locked, send }: Actions & { state: State
   return <>
     <div className="snippet-heading">
       <h3>Snippet library</h3>
-      <p className="inspector-hint">Keep a key and both scripts on this computer.</p>
+      <p className="inspector-hint">Save a key and both scripts on this computer to reuse across profiles.</p>
     </div>
     {key || clip ? (
       <form className="snippet-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
@@ -40,9 +40,12 @@ export function SnippetLibrary({ state, locked, send }: Actions & { state: State
       </form>
     ) : <p className="inspector-hint">Select a key to save it here.</p>}
     {state.snippets.length > 0 && <>
-      <p className="inspector-hint">{slot === null ? 'Select a slot to insert a snippet.' :
-        key ? `Insert replaces ${oneLine(key.name, key.name_line2)}. Undo paste brings it back.` :
-          'Insert into the selected empty slot.'}</p>
+      <div className="snippet-summary">
+        <h4>Saved snippets ({state.snippets.length})</h4>
+        <p className="inspector-hint">{slot === null ? 'Select a slot to insert a snippet.' :
+          key ? `Insert replaces ${oneLine(key.name, key.name_line2)}. Undo paste brings it back.` :
+            'Insert into the selected empty slot.'}</p>
+      </div>
       <ul className="snippets" aria-label="Saved snippets">
         {state.snippets.map((item) => <SnippetRow key={item.id} item={item} slot={slot} locked={locked} send={send} />)}
       </ul>
@@ -54,17 +57,30 @@ function SnippetRow({ item, slot, locked, send }: Actions & { item: SnippetView;
   const [mode, setMode] = useState<'rename' | 'remove' | null>(null);
   const [draft, setDraft] = useState('');
   const { id, name } = item;
+  const renameButton = useRef<HTMLButtonElement>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const previous = useRef(mode);
+  // Leaving an inline form replaces its focused control. Keep the keyboard in this row.
+  useLayoutEffect(() => {
+    if (!mode && previous.current) {
+      (previous.current === 'rename' ? renameButton : removeButton).current?.focus();
+    }
+    previous.current = mode;
+  }, [mode]);
   const rename = async () => {
     if (locked || !draft.trim()) return;
     if ((await send({ name: 'rename_snippet', id, snippet_name: draft }))?.ok) setMode(null);
   };
-  const cancel = <Button tier="quiet" className="small" disabled={locked} onClick={() => setMode(null)}>Cancel</Button>;
+  const cancel = <Button tier="quiet" className="small" autoFocus={mode === 'remove'}
+    disabled={locked} onClick={() => setMode(null)}>Cancel</Button>;
   return (
     <li aria-label={name}>
       <strong>{name}</strong>
       <div className="snippet-look">
-        <span style={{ backgroundColor: item.color ?? undefined }} title={item.color ?? 'Profile color'} />
-        {oneLine(item.key_name, item.key_name_line2)}
+        <span className="snippet-swatch" data-inherited={item.color === null || undefined}
+          style={{ backgroundColor: item.color ?? undefined }} aria-hidden="true" />
+        <span>{oneLine(item.key_name, item.key_name_line2)}</span>
+        <span className="snippet-color">{item.color ?? 'Profile color'}</span>
       </div>
       {mode === 'rename' ? (
         <form className="snippet-actions" onSubmit={(event) => { event.preventDefault(); void rename(); }}>
@@ -74,7 +90,7 @@ function SnippetRow({ item, slot, locked, send }: Actions & { item: SnippetView;
           {cancel}
         </form>
       ) : mode === 'remove' ? <>
-        <p className="inspector-hint">Remove this snippet permanently?</p>
+        <p className="snippet-warning">Remove this snippet permanently?</p>
         <div className="snippet-actions">
           <Button tier="danger" className="small" disabled={locked}
             onClick={() => void send({ name: 'remove_snippet', id })}>Remove permanently</Button>
@@ -85,9 +101,9 @@ function SnippetRow({ item, slot, locked, send }: Actions & { item: SnippetView;
           <UiButton render={<Button className="small" />} focusableWhenDisabled={slot !== null}
             disabled={locked || slot === null}
             onClick={() => slot !== null && void send({ name: 'insert_snippet', id, slot })}>Insert</UiButton>
-          <Button className="small" tier="quiet" disabled={locked}
+          <Button ref={renameButton} className="small" tier="quiet" disabled={locked}
             onClick={() => { setDraft(name); setMode('rename'); }}>Rename</Button>
-          <Button className="small" tier="quiet" disabled={locked} onClick={() => setMode('remove')}>Remove</Button>
+          <Button ref={removeButton} className="small" tier="quiet" disabled={locked} onClick={() => setMode('remove')}>Remove</Button>
         </div>
       )}
     </li>

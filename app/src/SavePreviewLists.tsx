@@ -20,7 +20,7 @@ export function SavePreviewLists({ preview }: { preview: SavePreview }) {
           <ul>{preview[field].map((name) => <li key={name}>{name}</li>)}</ul>
         </section>
       ))}
-      {preview.other && <p className="save-preview-other">The profile list or the user header changes too.</p>}
+      {preview.other && <p className="save-preview-other">Files outside profile folders will change.</p>}
       {!shown.length && !preview.other && <p className="save-preview-other">No profile changes.</p>}
     </div>
   );

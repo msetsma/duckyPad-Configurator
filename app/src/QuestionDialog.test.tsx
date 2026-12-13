@@ -63,7 +63,7 @@ describe('the Save preview (F21)', () => {
       question={preview({ added: ['Work'], changed: ['Media', 'Zoom'], removed: ['Coding', 'Gaming'], other: true }, true)} />);
     expect(within(screen.getByRole('region', { name: 'Added profiles' })).getByText('Work')).toBeVisible();
     expect([list('Added profiles'), list('Changed profiles'), list('Removed profiles')]).toEqual([1, 2, 2]);
-    expect(screen.getByRole('alertdialog')).toHaveTextContent('The profile list or the user header changes too.');
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Files outside profile folders will change.');
     expect(shown()).toEqual([['Cancel', 'btn secondary'], ['Save', 'btn danger']]);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus());
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -74,7 +74,7 @@ describe('the Save preview (F21)', () => {
     const onAnswer = vi.fn();
     render(<QuestionDialog onAnswer={onAnswer} question={preview({ changed: ['Media'] })} />);
     expect([list('Added profiles'), list('Changed profiles'), list('Removed profiles')]).toEqual([null, 1, null]);
-    expect(screen.getByRole('alertdialog')).not.toHaveTextContent('user header');
+    expect(screen.getByRole('alertdialog')).not.toHaveTextContent('Files outside profile folders');
     expect(shown()).toEqual([['Cancel', 'btn secondary'], ['Save', 'btn primary']]);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onAnswer).toHaveBeenCalledWith(true);

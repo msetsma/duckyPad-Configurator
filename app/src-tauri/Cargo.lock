@@ -695,7 +695,7 @@ dependencies = [
 
 [[package]]
 name = "duckypad-configurator"
-version = "5.0.0-alpha.0"
+version = "5.0.0-alpha.1"
 dependencies = [
  "chrono",
  "serde_json",

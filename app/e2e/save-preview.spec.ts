@@ -39,7 +39,7 @@ test('a renamed and a removed profile show before anything is written; Cancel ke
   await expect(preview.getByRole('region', { name: 'Added profiles' })).toHaveText(/Work/);
   await expect(preview.getByRole('region', { name: 'Removed profiles' }).getByRole('listitem')).toHaveText(['Media', 'Shortcuts']);
   await expect(preview.getByRole('region', { name: 'Changed profiles' })).toHaveCount(0);
-  await expect(preview).toContainText('The profile list or the user header changes too.');
+  await expect(preview).toContainText('Files outside profile folders will change.');
   await expect(preview.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await expect(preview.getByRole('button', { name: 'Save', exact: true })).toHaveClass(/danger/);
 
@@ -88,22 +88,28 @@ test('Show Save preview off: Save asks nothing more, and the choice survives a r
 });
 
 test('a long preview shows the removed profiles first, and the keyboard scrolls the lists', async ({ page }) => {
-  await page.setViewportSize({ width: 800, height: 480 });
+  // The shell's 600 x 600 minimum at 200% zoom.
+  await page.setViewportSize({ width: 300, height: 300 });
   await page.goto('/');
   await expect(page.getByTestId('status')).toContainText('Not connected');
   await page.evaluate(() => {
     void window.__fakeCore!.ask({
-      kind: 'save_preview', title: 'Save these changes?', message: 'Save makes the folder match the app.',
+      kind: 'save_preview', title: 'Save these changes?',
+      message: 'Save makes the duckyPad match the app. Nothing is written until you press Save.',
       buttons: { yes: 'Save', no: 'Cancel', danger: true },
       preview: { added: [], changed: Array.from({ length: 30 }, (_, i) => `Profile ${i}`), removed: ['Gone'], other: true },
     });
   });
   const preview = page.getByRole('alertdialog', { name: 'Save these changes?' });
   await expect(preview.getByRole('region', { name: 'Removed profiles' }).getByText('Gone')).toBeInViewport();
-  await expect(preview.getByRole('button', { name: 'Save', exact: true })).toBeInViewport();
+  const save = preview.getByRole('button', { name: 'Save', exact: true });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await expect(preview.getByRole('heading', { level: 2 })).toBeInViewport({ ratio: 1 });
   const lists = preview.getByRole('group', { name: 'What Save changes' });
+  await expect(preview.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(lists).toBeFocused();
   await page.keyboard.press('End');
-  await expect(preview.getByText('The profile list or the user header changes too.')).toBeInViewport();
+  await expect(preview.getByText('Files outside profile folders will change.')).toBeInViewport();
+  await expect(save).toBeInViewport({ ratio: 1 });
 });
