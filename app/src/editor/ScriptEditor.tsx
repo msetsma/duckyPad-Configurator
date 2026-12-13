@@ -19,7 +19,7 @@ const KEEPS_SCRIPT: ReadonlySet<Command['name']> = new Set<Command['name']>([
   'get_state', 'save', 'export_profiles', 'close_request', 'fetch_stdlib', 'open_link', 'open_app_folder',
   'set_backup_keep', 'rename_profile', 'set_profile_color', 'set_keydown_color', 'set_keydown_color_enabled',
   'set_dim_unused', 'rename_key', 'set_key_color', 'set_key_custom_color', 'set_allow_abort', 'set_dont_repeat',
-  'check_script', 'store_header', 'copy_key',
+  'check_script', 'store_header', 'copy_key', 'save_snippet', 'rename_snippet', 'remove_snippet',
 ]);
 
 /** The commands may replace the selected key or its text, so the script box must show the core's text again. */

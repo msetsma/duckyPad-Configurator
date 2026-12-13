@@ -59,12 +59,20 @@ from dpconfig.entrypoints.core_process.records import (
     SetKeydownColorEnabled,
     SetLandscape,
     SetProfileColor,
+    SetSavePreview,
     StoreHeader,
     StoreScript,
     TurnPage,
     UndoKeyEdit,
 )
-from dpconfig.entrypoints.core_process.save_records import SaveResult, SaveStep, SaveStepName
+from dpconfig.entrypoints.core_process.save_records import SavePreview, SaveResult, SaveStep, SaveStepName
+from dpconfig.entrypoints.core_process.snippet_records import (
+    InsertSnippet,
+    RemoveSnippet,
+    RenameSnippet,
+    SaveSnippet,
+    SnippetView,
+)
 from dpconfig.entrypoints.core_process.state_records import (
     AppSettings,
     AppUpdate,
@@ -124,6 +132,7 @@ __all__ = [
     'HelloReply',
     'HexColor',
     'ImportProfile',
+    'InsertSnippet',
     'KeyClipView',
     'KeyEditor',
     'KeyNameLimitKind',
@@ -147,11 +156,15 @@ __all__ = [
     'Record',
     'RemoveKey',
     'RemoveProfile',
+    'RemoveSnippet',
     'RenameKey',
     'RenameProfile',
+    'RenameSnippet',
     'Reply',
     'Save',
+    'SavePreview',
     'SaveResult',
+    'SaveSnippet',
     'SaveStep',
     'SaveStepName',
     'ScriptTab',
@@ -169,6 +182,8 @@ __all__ = [
     'SetKeydownColorEnabled',
     'SetLandscape',
     'SetProfileColor',
+    'SetSavePreview',
+    'SnippetView',
     'State',
     'Status',
     'StdlibFetch',
@@ -179,7 +194,7 @@ __all__ = [
     'parse_client_message',
 ]
 
-PROTOCOL = 12
+PROTOCOL = 14
 
 # ``State.operation`` while another core holds the one-core lock (phase 6.1): the gate refuses every edit and
 # operation, ``close_request`` is ``ok`` at once, and the gate opens when this core gets the lock.
@@ -303,6 +318,7 @@ Command = Annotated[
     | OpenLink
     | OpenAppFolder
     | SetBackupKeep
+    | SetSavePreview
     | SelectProfile
     | NewProfile
     | DuplicateProfile
@@ -324,6 +340,10 @@ Command = Annotated[
     | UndoKeyEdit
     | CopyKey
     | PasteKey
+    | SaveSnippet
+    | InsertSnippet
+    | RenameSnippet
+    | RemoveSnippet
     | SetKeyColor
     | SetKeyCustomColor
     | SetAllowAbort
@@ -424,6 +444,7 @@ class QuestionKind(StrEnum):
     ``showinfo``, ``showerror``, ``showwarning``: null, once the user closed the message.
     ``askdirectory``, ``askopenfilename``: a path, '' for Cancel.
     ``pick_device``: the index of the chosen row of ``choices``, -1 for Cancel.
+    ``save_preview``: a bool, True to Save what ``Question.preview`` lists (F21); no answer is False, so Save stops.
     """
 
     ASKYESNO = 'askyesno'
@@ -435,6 +456,7 @@ class QuestionKind(StrEnum):
     ASKDIRECTORY = 'askdirectory'
     ASKOPENFILENAME = 'askopenfilename'
     PICK_DEVICE = 'pick_device'
+    SAVE_PREVIEW = 'save_preview'
 
 
 NO_ANSWER: dict[QuestionKind, AnswerValue] = {
@@ -447,6 +469,7 @@ NO_ANSWER: dict[QuestionKind, AnswerValue] = {
     QuestionKind.ASKDIRECTORY: '',
     QuestionKind.ASKOPENFILENAME: '',
     QuestionKind.PICK_DEVICE: -1,
+    QuestionKind.SAVE_PREVIEW: False,
 }
 
 
@@ -475,7 +498,8 @@ class Question(Record):
 
     Questions come one at a time. ``choices`` holds the rows of ``pick_device`` as text, and
     ``devices`` the same rows as columns; both are empty for every other kind. ``buttons``: what the
-    buttons say; null leaves the UI's Yes and No, OK and Cancel, or OK.
+    buttons say; null leaves the UI's Yes and No, OK and Cancel, or OK. ``preview``: what Save will change,
+    for ``save_preview`` only (F21).
     """
 
     type: Literal['question'] = 'question'
@@ -486,6 +510,7 @@ class Question(Record):
     choices: tuple[str, ...] = ()
     devices: tuple[DeviceChoice, ...] = ()
     buttons: QuestionButtons | None = None
+    preview: SavePreview | None = None
 
 
 class FlushRequest(Record):

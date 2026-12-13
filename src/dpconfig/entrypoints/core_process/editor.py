@@ -16,7 +16,7 @@ from typing import Any, cast
 
 from dpconfig.adapters.console_log import console
 from dpconfig.domain.duck_objs import dp_key, dp_profile
-from dpconfig.domain.key_clip import KeyClipError
+from dpconfig.domain.key_clip import KeyClip, KeyClipError
 from dpconfig.domain.profile_codec import Rgb
 from dpconfig.entrypoints.core_process import key_clipboard
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs
@@ -136,7 +136,7 @@ class Editor:
             CheckScript: self._check_script,
             StoreHeader: self._store_header,
         }
-        return {command: self._editable(handler) for command, handler in handlers.items()}
+        return {command: self.guarded(handler) for command, handler in handlers.items()}
 
     def run_flushed(self, edits: Sequence[FlushEdit]) -> None:
         """Run the UI's pending text edits (``Flushed``) as their commands would run; drop one that is ``invalid``."""
@@ -148,7 +148,7 @@ class Editor:
         """Check the shown script unless its listing was checked last (the idle check)."""
         self._check_syntax()
 
-    def _editable(self, handler: Callable[[Any], object]) -> Callable[[Any], object]:
+    def guarded(self, handler: Callable[[Any], object]) -> Callable[[Any], object]:
         """``handler``, refused while the edit controls are off (they are off until a load).
 
         After it, a key edit that can no longer be undone is dropped for good (``key_undo``).
@@ -351,7 +351,7 @@ class Editor:
         if profile is not None and slot is not None and key is not None and profile.keylist[slot] is None:
             self.view.key_undo = KeyRemoval(profile=profile, slot=slot, key=key)
 
-    def _clip_target(self, slot: int) -> tuple[dp_profile, int]:
+    def clip_target(self, slot: int) -> tuple[dp_profile, int]:
         """The selected profile and ``slot`` for a copy or paste; ``invalid`` with no profile or an unshown slot."""
         profile = self.selected_profile()
         if profile is None:
@@ -360,7 +360,7 @@ class Editor:
 
     def _copy_key(self, command: CopyKey) -> None:
         """Copy key: the key in the slot goes on the in-app clipboard; the model does not change."""
-        profile, slot = self._clip_target(command.slot)
+        profile, slot = self.clip_target(command.slot)
         try:
             key_clipboard.copy_slot(self.app.session, profile, slot)
         except KeyClipError as e:
@@ -368,9 +368,26 @@ class Editor:
 
     def _paste_key(self, command: PasteKey) -> None:
         """Paste key: the clipboard's key replaces the slot's and is selected; ``undo_key_edit`` undoes it."""
-        profile, slot = self._clip_target(command.slot)
+        self.paste(command.slot, None)
+
+    def paste(self, slot: int, clip: KeyClip | None) -> None:
+        """Put ``clip`` (None: the clipboard's key) in ``slot`` of the selected profile and select it, undoable.
+
+        Paste key and a snippet's insert (F22d) both come here; ``invalid`` when it cannot be done.
+        """
+        profile, slot = self.clip_target(slot)
+        session = self.app.session
+        previous = self._undoable()
+        source = session.clipboard if clip is None else clip
+        if isinstance(previous, KeyPaste) and previous.slot == slot and previous.clip == source:
+            # A second identical paste must still undo to the key before the first paste.
+            key_grid_flow.click_key(self.app, self.grid_ports(), slot)
+            return
         try:
-            edit = key_clipboard.paste_slot(self.app.session, profile, slot)
+            if clip is None:
+                edit = key_clipboard.paste_slot(session, profile, slot)
+            else:
+                edit = key_clipboard.paste_clip(session, profile, slot, clip)
         except KeyClipError as e:
             raise InvalidCommandError(str(e)) from e
         key_grid_flow.click_key(self.app, self.grid_ports(), slot)

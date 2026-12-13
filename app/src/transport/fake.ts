@@ -21,13 +21,14 @@ import { profileNamePreview } from '../profileName';
 import { FakeProfileSettings } from './fake-profile-settings';
 import { runGridCommand } from './fake-key-grid';
 import { undoable, undoView, type FakeKeyEdit } from './fake-key-undo';
+import { FakeSnippets } from './fake-snippets';
 import { FakeKeyClipboard } from './fake-key-clipboard';
 import { FakeKeySettings } from './fake-key-settings';
 import type { KeySettingCommand } from '../KeySettings';
 import { fakeExport, fakeImport } from './fake-transfer';
 import { FakeScripts } from './fake-script-editor';
 import FAKE_KEYWORDS from './fake-keywords.json';
-import { fakeTree } from './fake-tree';
+import { contractTree, fakeTree } from './fake-tree';
 import { fakeSave, type FakeSaveSetup, type SaveHost } from './fake-save';
 import { DEFAULT_CONNECT, FW_UNKNOWN, fakeConnect, type ConnectHost, type FakeConnectSetup } from './fake-connect';
 import { DEFAULT_FLASH, fakeFlash, type FakeFlashSetup, type FlashHost } from './fake-flash';
@@ -65,6 +66,7 @@ const IDLE: Omit<State, 'version'> = {
   key_editor: null,
   key_undo: null,
   clipboard: null,
+  snippets: [],
   user_header: '',
   header_check: null,
   app_update: null,
@@ -72,7 +74,7 @@ const IDLE: Omit<State, 'version'> = {
   fw_update: FW_UNKNOWN,
   connect_hint: null,
   backups_dir: '/appdata/profile_backups',
-  settings: { backup_keep: 20, ui_scale: 1 },
+  settings: { backup_keep: 20, ui_scale: 1, save_preview: true },
 };
 
 type Waiter = (value: unknown) => void;
@@ -97,6 +99,10 @@ export class FakeCore implements Transport {
   private savedProfiles: ProfileView[] = [];
   /** Whether Save showed the skipped-items notice since the load. */
   private noticeTaken = false;
+  /** The target holds no compiled key files yet (`FakeTree.uncompiled`), until a Save ends well. */
+  private uncompiled = false;
+  /** The profiles that use the user header (`FakeTree.headerUsers`). */
+  private headerUsers: readonly string[] = [];
   /** What the fake target holds besides the model, for Save (tests change it). */
   saveSetup: FakeSaveSetup = { skipped: [], staleKeyFiles: [], failSync: false };
   /** What the fake scan finds for Connect (tests change it). */
@@ -153,6 +159,8 @@ export class FakeCore implements Transport {
     scripts: this.scripts,
     keySettings: this.keySettings,
   });
+
+  private readonly library = new FakeSnippets(this.clipboard, (snippets) => this.publish({ snippets }));
 
   constructor(options: FakeOptions = {}) {
     this.protocol = options.protocol ?? PROTOCOL;
@@ -248,7 +256,8 @@ export class FakeCore implements Transport {
         if (index === null) return this.reply(msg.id);
         const name = this.profiles[index].name;
         return void this.operation(msg.id, command.name, async () => {
-          const yes = await this.ask({ kind: 'askyesno_warning', title: 'Remove profile', message: 'Remove profile "' + name + '" and all its keys?\n\nThis cannot be undone.' });
+          const yes = await this.ask({ kind: 'askyesno_warning', title: 'Remove profile', message: 'Remove profile "' + name + '" and all its keys?\n\nThis cannot be undone.',
+            buttons: { yes: 'Remove profile', no: 'Cancel', danger: true } });
           if (yes === true) {
             this.profiles.splice(index, 1);
             this.scripts.forgetProfile(name);
@@ -316,6 +325,11 @@ export class FakeCore implements Transport {
       }
       case 'undo_key_edit':
         return this.undoKeyEdit(msg.id);
+      case 'save_snippet':
+      case 'insert_snippet':
+      case 'rename_snippet':
+      case 'remove_snippet':
+        return this.keyCommandResult(msg.id, this.library.handle(command));
       case 'copy_key':
       case 'paste_key':
         return this.keyCommandResult(msg.id, this.clipboard.handle(command));
@@ -358,6 +372,10 @@ export class FakeCore implements Transport {
       case 'set_backup_keep':
         if (!Number.isInteger(command.keep) || command.keep < 1) return this.reply(msg.id, 'bad_message', 'keep: a whole number >= 1');
         this.publish({ settings: { ...this.state.settings, backup_keep: command.keep } });
+        return this.reply(msg.id);
+      case 'set_save_preview':
+        if (typeof command.on !== 'boolean') return this.reply(msg.id, 'bad_message', 'on: true or false');
+        this.publish({ settings: { ...this.state.settings, save_preview: command.on } });
         return this.reply(msg.id);
       case 'open_app_folder':
         return void this.operation(msg.id, command.name, async () => {
@@ -452,9 +470,10 @@ export class FakeCore implements Transport {
   }
 
   /** A question of the running command; resolves with the UI's answer, or undefined when a hello settled it. */
-  ask(question: Omit<Question, 'type' | 'id' | 'choices' | 'devices' | 'buttons'> & Partial<Pick<Question, 'choices' | 'devices' | 'buttons'>>): Promise<unknown> {
+  ask(question: Omit<Question, 'type' | 'id' | 'choices' | 'devices' | 'buttons' | 'preview'>
+    & Partial<Pick<Question, 'choices' | 'devices' | 'buttons' | 'preview'>>): Promise<unknown> {
     const id = this.nextQuestion++;
-    this.emit({ type: 'question', id, choices: [], devices: [], buttons: null, ...question });
+    this.emit({ type: 'question', id, choices: [], devices: [], buttons: null, preview: null, ...question });
     return new Promise((resolve) => this.waiters.set(id, resolve));
   }
 
@@ -537,10 +556,12 @@ export class FakeCore implements Transport {
   /** The sample profiles as the loaded tree of `root`, the first one selected (`select_root_folder`). */
   private loadTree(root: string, model: 'pro' | 'dp20', connection: State['connection'], fw: State['fw_update']): void {
     const pro = model === 'pro';
-    const tree = fakeTree(this.profileCount);
+    const tree = contractTree(root) ?? fakeTree(this.profileCount);
     this.profiles = [...tree.profiles];
     this.savedProfiles = [...tree.profiles];
     this.noticeTaken = false;
+    this.uncompiled = !!tree.uncompiled;
+    this.headerUsers = tree.headerUsers ?? [];
     this.scripts.reset(tree.scripts);
     this.keyUndo = null;
     this.publish({
@@ -602,6 +623,7 @@ export class FakeCore implements Transport {
       changes: () => this.saveChanges(),
       saved: () => {
         this.savedProfiles = [...this.profiles];
+        this.uncompiled = false;
         this.scripts.markSaved();
         this.publish({ target_unknown: false, unsaved: false });
       },
@@ -609,23 +631,23 @@ export class FakeCore implements Transport {
   }
 
   /**
-   * The profiles a Save would add, change and remove, as `save_changes` reads the plan. A toy: an edited script or
-   * header counts as a change of the selected profile, and a new profile order as a change outside the profiles.
+   * The profiles a Save would add, change and remove, as `save_changes` reads the plan. A toy: an edited script counts
+   * as a change of its profile; the header, a new profile list or a new order as a change outside the profiles (the
+   * header and profile list files), and the header also as a change of the profiles that use it; every kept profile
+   * of an uncompiled target as changed.
    */
   private saveChanges(): SaveResult {
     const before = new Map(this.savedProfiles.map((profile) => [profile.name, JSON.stringify(profile)]));
     const names = this.profiles.map((profile) => profile.name);
-    const selected = this.state.profile?.name;
-    const changed = this.profiles.filter((profile) => before.has(profile.name)
-      && (before.get(profile.name) !== JSON.stringify(profile) || (this.scripts.changed && profile.name === selected)));
-    const kept = names.filter((name) => before.has(name));
-    const order = [...before.keys()].filter((name) => names.includes(name));
+    const changed = this.profiles.filter((profile) => before.has(profile.name) && (this.uncompiled
+      || before.get(profile.name) !== JSON.stringify(profile) || this.scripts.changedProfiles.has(profile.name)
+      || (this.scripts.headerChanged && this.headerUsers.includes(profile.name))));
     return {
       type: 'save_result',
       added: names.filter((name) => !before.has(name)).sort(),
       changed: changed.map((profile) => profile.name).sort(),
       removed: [...before.keys()].filter((name) => !names.includes(name)).sort(),
-      other: kept.join('\n') !== order.join('\n'),
+      other: this.scripts.headerChanged || names.join('\n') !== [...before.keys()].join('\n'),
     };
   }
 

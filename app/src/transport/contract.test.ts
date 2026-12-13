@@ -23,8 +23,8 @@ const FOLDER = '<folder>';
 /** What a recording keeps of a core message (as `_kept` in the Python test), or null. */
 function kept(message: Record<string, unknown>): Record<string, unknown> | null {
   if (message.type === 'question') {
-    const { type, kind, title, message: text, buttons } = message;
-    return { type, kind, title, message: text, buttons };
+    const { type, kind, title, message: text, buttons, preview } = message;
+    return { type, kind, title, message: text, buttons, preview };
   }
   if (message.type === 'reply') {
     const error = message.error as { code?: string } | null | undefined;
@@ -36,7 +36,8 @@ function kept(message: Record<string, unknown>): Record<string, unknown> | null 
 /** The editor fields a recording with `state` keeps of the last state before a reply. */
 function editor(state: State): Record<string, unknown> {
   const { unsaved, selected_profile, selected_key, key_undo, clipboard } = state;
-  return { type: 'state', unsaved, selected_profile, selected_key, key_undo, clipboard: clipboard !== null };
+  return { type: 'state', unsaved, selected_profile, selected_key, key_undo, clipboard: clipboard !== null,
+    ...(state.snippets.length ? { snippets: state.snippets.map((item) => item.name) } : {}) };
 }
 
 async function replay(recording: Recording): Promise<Record<string, unknown>[]> {

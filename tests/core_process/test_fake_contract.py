@@ -12,16 +12,18 @@ import json
 import os
 import shutil
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 import pytest
-from profile_support import TREES
+from profile_support import STDLIB_LINES, TREES
 
 from core_process.core_support import Peer
+from dpconfig.entrypoints.core_process import snippets
 from dpconfig.entrypoints.core_process.core import build_core
 from dpconfig.entrypoints.core_process.operations import Adapters
+from dpconfig.entrypoints.core_process.snippet_store import SnippetStore
 from dpconfig.entrypoints.core_process.transport import LineWriter
 from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.app_state import AppState
@@ -78,11 +80,56 @@ KEY_CLIPBOARD_PRO = (
 KEY_CLIPBOARD_2020 = (OPEN_2020, _cmd('copy_key', slot=0), _cmd('paste_key', slot=3), _cmd('paste_key', slot=5))
 
 
+FIRST = '1'.zfill(32)
+SNIPPETS = (
+    _cmd('save_snippet', snippet_name='No clipboard', slot=None),
+    OPEN_PRO,
+    _cmd('save_snippet', snippet_name='  Shortcut  ', slot=0),
+    _cmd('save_snippet', snippet_name='SHORTCUT', slot=0),
+    _cmd('copy_key', slot=0),
+    _cmd('save_snippet', snippet_name='Another', slot=None),
+    _cmd('rename_snippet', id=FIRST, snippet_name='another'),
+    _cmd('rename_snippet', id=FIRST, snippet_name='Action'),
+    _cmd('select_profile', index=1),
+    _cmd('insert_snippet', id=FIRST, slot=0),
+    _cmd('undo_key_edit'),
+    _cmd('remove_snippet', id=FIRST),
+    _cmd('insert_snippet', id=FIRST, slot=0),
+)
+
 SCENARIOS = {
+    'snippets': Scenario('pro_typical', SNIPPETS, state=True),
     'open_folder_pro': Scenario('pro_typical', (OPEN_PRO,)),
     'open_folder_2020': Scenario('pro_typical', (OPEN_2020,)),
     'key_clipboard_pro': Scenario('pro_typical', KEY_CLIPBOARD_PRO, state=True),
     'key_clipboard_2020': Scenario('pro_typical', KEY_CLIPBOARD_2020, state=True),
+    # F21: rename Coding, remove Gaming, then Save twice: Cancel at the preview, then Save.
+    'save_folder_preview': Scenario(
+        'pro_typical',
+        (
+            Step({'name': 'open_folder', 'path': FOLDER}, (True, True)),
+            Step({'name': 'rename_profile', 'new_name': 'Work'}),
+            Step({'name': 'select_profile', 'index': 2}),
+            Step({'name': 'remove_profile'}, (True,)),
+            Step({'name': 'save'}, (True, False)),
+            Step({'name': 'save'}, (True, True)),
+        ),
+    ),
+    # F21: after a first Save, the header is a change outside the profiles, and a script edit changes its own profile.
+    'save_folder_edits': Scenario(
+        'pro_typical',
+        (
+            Step({'name': 'open_folder', 'path': FOLDER}, (True, True)),
+            Step({'name': 'save'}, (True,)),
+            Step({'name': 'store_header', 'text': 'DEFINE HDR_DELAY 30\nFUN GREET()\n    STRING hi\nEND_FUN\n'}),
+            Step({'name': 'save'}, (True,)),
+            Step({'name': 'select_profile', 'index': 1}),
+            Step({'name': 'select_key', 'slot': 0}),
+            Step({'name': 'store_script', 'profile': 1, 'slot': 0, 'tab': 'press', 'text': 'STRING edited'}),
+            Step({'name': 'select_profile', 'index': 0}),
+            Step({'name': 'save'}, (True,)),
+        ),
+    ),
 }
 
 
@@ -90,7 +137,7 @@ def _kept(message: Mapping[str, Any]) -> dict[str, Any] | None:
     """What the recording keeps of a core message: the questions and the replies, without their ids."""
     match message['type']:
         case 'question':
-            return {key: message[key] for key in ('type', 'kind', 'title', 'message', 'buttons')}
+            return {key: message[key] for key in ('type', 'kind', 'title', 'message', 'buttons', 'preview')}
         case 'reply':
             return {'type': 'reply', 'ok': message['ok'], 'error': (message['error'] or {}).get('code')}
         case _:
@@ -106,6 +153,7 @@ def _editor(state: Mapping[str, Any]) -> dict[str, Any]:
         'selected_key': state['selected_key'],
         'key_undo': state['key_undo'],
         'clipboard': state['clipboard'] is not None,
+        **({'snippets': [item['name'] for item in state['snippets']]} if state['snippets'] else {}),
     }
 
 
@@ -137,7 +185,9 @@ def _record(name: str, scenario: Scenario, tmp_path: Path, make_peer: Callable[.
     shutil.copytree(TREES / scenario.tree, folder)
 
     def build(writer: LineWriter, app: AppState) -> Any:
-        return build_core(writer, app, Adapters.real(AppConfig.from_env({})))
+        app.session.settings.stdlib_line_list = list(STDLIB_LINES)  # Save compiles; no fetch in tests
+        adapters = replace(Adapters.real(AppConfig.from_env({})), snippets=SnippetStore(tmp_path / 'snippets'))
+        return build_core(writer, app, adapters)
 
     peer = make_peer(build=build)
     peer.hello()
@@ -153,8 +203,11 @@ def _record(name: str, scenario: Scenario, tmp_path: Path, make_peer: Callable[.
 
 @pytest.mark.parametrize('name', SCENARIOS)
 def test_the_recording_is_what_the_real_core_sends_now(
-    tmp_path: Path, make_peer: Callable[..., Peer], name: str
+    tmp_path: Path, make_peer: Callable[..., Peer], name: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # Stable ids let later steps address the same files in the recording and the fake.
+    ids = iter((FIRST, '2'.zfill(32)))
+    monkeypatch.setattr(snippets, 'new_snippet_id', lambda: next(ids))
     text = json.dumps(_record(name, SCENARIOS[name], tmp_path, make_peer), indent=2, ensure_ascii=False) + '\n'
     path = CONTRACT_DIR / f'{name}.json'
     if os.environ.get(REGEN_ENV) == '1':

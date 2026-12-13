@@ -9,7 +9,7 @@ import type { FakeScripts } from './fake-script-editor';
 export type ClipCommand = CopyKey | PasteKey;
 
 /** A key without its place, as `KeyClip`: its name lines, colour, options and both scripts. */
-interface Clip {
+export interface Clip {
   readonly key: Pick<KeyView, 'name' | 'name_line2' | 'color' | 'allow_abort' | 'dont_repeat'>;
   readonly scripts: Record<ScriptTab, string>;
 }
@@ -45,16 +45,16 @@ export class FakeKeyClipboard {
   constructor(private readonly host: ClipHost) {}
 
   /** A command's result: null for ok, or an error code with its message (`invalid`, as the core's editor says it). */
-  handle(command: ClipCommand): [ErrorCode, string] | null {
+  handle(command: ClipCommand, source = this.clip): [ErrorCode, string] | null {
     const state = this.host.state();
     const index = state.selected_profile;
     if (!state.editable) return ['invalid', 'Nothing to edit yet: open a profile folder or connect a duckyPad first.'];
     if (index === null) return ['invalid', 'Select a profile first.'];
     if (!state.visible_slots.includes(command.slot)) return ['invalid', `slot ${command.slot} is not shown`];
     const profile = this.host.profiles()[index];
-    if (command.name === 'copy_key') return this.copy(profile, command.slot);
-    if (!this.clip) return ['invalid', EMPTY_CLIPBOARD];
-    this.paste(index, profile, command.slot, this.clip);
+    if (command.name === 'copy_key') return this.copy(command.slot);
+    if (!source) return ['invalid', EMPTY_CLIPBOARD];
+    this.paste(index, profile, command.slot, source);
     return null;
   }
 
@@ -65,10 +65,19 @@ export class FakeKeyClipboard {
     return { ...profile, keys: profile.keys.filter((key) => key.slot !== edit.slot) };
   }
 
-  private copy(profile: ProfileView, slot: number): [ErrorCode, string] | null {
+  snapshot(slot: number | null): Clip | null {
+    if (slot === null) return this.clip;
+    const state = this.host.state();
+    if (!state.editable || state.selected_profile === null || !state.visible_slots.includes(slot)) return null;
+    const profile = this.host.profiles()[state.selected_profile];
     const key = profile.keys.find((k) => k.slot === slot);
-    if (!key) return ['invalid', `slot ${slot} holds no key to copy`];
-    this.clip = clipOf(key, this.host.scripts.texts(profile.name, key));
+    return key ? clipOf(key, this.host.scripts.texts(profile.name, key)) : null;
+  }
+
+  private copy(slot: number): [ErrorCode, string] | null {
+    const clip = this.snapshot(slot);
+    if (!clip) return ['invalid', `slot ${slot} holds no key to copy`];
+    this.clip = clip;
     this.host.publish({ clipboard: this.view() });
     return null;
   }
@@ -76,6 +85,9 @@ export class FakeKeyClipboard {
   private paste(index: number, before: ProfileView, slot: number, clip: Clip): void {
     const { scripts, keySettings, state } = this.host;
     const replaced = before.keys.find((k) => k.slot === slot) ?? null;
+    const undo = state().key_undo;
+    const repeated = undo?.kind === 'paste' && undo.slot === slot && replaced
+      && sameClip(clipOf(replaced, scripts.texts(before.name, replaced)), clip);
     const saved = scripts.take(before.name, slot);
     // In the loaded keys' field order: the fake compares profiles as JSON for Unsaved.
     const { name, name_line2, color, allow_abort, dont_repeat } = clip.key;
@@ -93,7 +105,7 @@ export class FakeKeyClipboard {
       const key = now.keys.find((k) => k.slot === slot);
       return !!key && sameClip(clipOf(key, scripts.texts(now.name, key)), clip);
     };
-    this.host.setUndo({ kind: 'paste', profile: before.name, slot, replaced, scripts: saved, still });
+    if (!repeated) this.host.setUndo({ kind: 'paste', profile: before.name, slot, replaced, scripts: saved, still });
     this.host.publish({ profile, selected_key: slot, tab: 'press', unsaved: this.host.unsaved() });
     scripts.refresh('unforced');
   }

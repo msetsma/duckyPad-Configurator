@@ -2,10 +2,16 @@
 // (F18 R6: a 30-profile list), with varied colours, key counts, release scripts and a few scripts that fail.
 import type { KeyView, ProfileView } from '../generated/core-protocol';
 
-/** A loaded tree: its profiles and the scripts they hold, keyed `profile name:slot:tab`. */
+/**
+ * A loaded tree: its profiles and the scripts they hold, keyed `profile name:slot:tab`. `uncompiled`: the folder
+ * holds no compiled key files, so the first Save writes into every profile it keeps (a hand-made folder).
+ */
 export interface FakeTree {
   profiles: ProfileView[];
   scripts: Map<string, string>;
+  uncompiled?: boolean;
+  /** The profiles whose scripts use the user header: a header edit compiles them anew, so Save changes them. */
+  headerUsers?: readonly string[];
 }
 
 const BLUE = '#355486';
@@ -33,6 +39,24 @@ const NAMES = [
 ];
 const COLOURS = ['#355486', '#2d7d46', '#a83c32', '#7a4fb0', '#c2851b', '#1f7a8c', '#5b6270', '#b0457d'];
 const LABELS = ['Copy', 'Paste', 'Undo', 'Redo', 'Save', 'Find', 'Zoom+', 'Zoom-', 'Mute', 'Cam', 'Next', 'Prev', 'Play', 'Lock'];
+
+/**
+ * The profiles of a fixture tree the contract recordings load (`contract/*.json` opens `/contract/<tree>`), or null.
+ * Keep the press scripts consistent with the key flags so pasting a key onto itself leaves the folder clean.
+ */
+export function contractTree(root: string): FakeTree | null {
+  if (!root.endsWith('/contract/pro_typical')) return null;
+  return {
+    profiles: [
+      profile('Coding', BLUE, [key(0, 'Copy', BLUE)]),
+      profile('Media', BLUE, [key(0, 'Play', BLUE)]),
+      profile('Gaming', BLUE, []),
+    ],
+    scripts: new Map([['Coding:0:press', 'CONTROL c'], ['Media:0:press', 'MK_PP']]),
+    uncompiled: true,
+    headerUsers: ['Coding'],
+  };
+}
 
 /** The sample profiles, then generated ones up to `count`; every fifth generated profile holds a script that fails. */
 export function fakeTree(count = SAMPLE_PROFILES.length): FakeTree {

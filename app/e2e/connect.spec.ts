@@ -31,6 +31,7 @@ test('connect: pick one of two duckyPads by keyboard, then save to it with an up
 
   await expect(button('Save')).toBeEnabled(); // the link's reply came: Ctrl+S is not dropped as a second command
   await page.keyboard.press('Control+s');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Save', exact: true }).click(); // the preview (F21)
   await expect(status).toContainText('Done!');
   await expect(button('Connect')).toBeEnabled();
 });

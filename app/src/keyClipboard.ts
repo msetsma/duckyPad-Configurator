@@ -17,7 +17,7 @@ export function pasteCommand(state: State): PasteKey | null {
   return { name: 'paste_key', slot };
 }
 
-function oneLine(name: string | null, line2: string | null): string {
+export function oneLine(name: string | null, line2: string | null): string {
   return [name, line2].filter((line) => line?.trim()).join(' ') || '(no name)';
 }
 

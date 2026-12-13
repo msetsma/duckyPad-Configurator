@@ -33,7 +33,7 @@ from typing import Any
 
 from dpconfig.adapters import check_update, ds_stdlib, session_lock
 from dpconfig.adapters.console_log import console
-from dpconfig.adapters.shared import app_save_path, backup_path, ensure_dir, ext_lib_path, hid_dump_path
+from dpconfig.adapters.shared import app_save_path, backup_path, ensure_dir, ext_lib_path, hid_dump_path, snippet_path
 from dpconfig.entrypoints.common import backup_folder, device_wiring, flash_device, log_setup, web_links
 from dpconfig.entrypoints.core_process import firmware, fw_label, save_feedback
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus
@@ -54,8 +54,10 @@ from dpconfig.entrypoints.core_process.protocol import (
     Record,
     Save,
     SetBackupKeep,
+    SetSavePreview,
     StdlibFetch,
 )
+from dpconfig.entrypoints.core_process.snippet_store import SnippetStore
 from dpconfig.service_layer import (
     close_flow,
     connect_flow,
@@ -72,6 +74,8 @@ from dpconfig.service_layer import (
 from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.flash import FlashAdapters, HeldByCaller
+from dpconfig.service_layer.profile_delete_confirm import target_name
+from dpconfig.service_layer.save_changes import SaveChanges
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import ConnectDeps, ConnectPorts, DeviceInfo, FwGatePorts, SaveDeps, SavePorts
 from dpconfig.service_layer.ui_text import dp_info_str
@@ -157,7 +161,8 @@ class Adapters:
     ``load_stdlib`` puts the cached stdlib into the settings and starts its fetch;
     ``export_deps(ask_yesno)`` builds what Export calls after its temp save;
     ``fetch_stdlib(app, show)`` starts "Fetch Latest"; ``open_folder(path)`` shows a folder in the
-    OS file browser; ``flash(status)`` builds F17's flash adapters, ``status`` showing the drive wait.
+    OS file browser; ``flash(status)`` builds F17's flash adapters, ``status`` showing the drive wait;
+    ``snippets`` is the snippet library's folder (F22d, ``<app data>/snippets``).
     """
 
     connect_deps: Callable[[device_wiring.ConnectUi], ConnectDeps]
@@ -170,6 +175,7 @@ class Adapters:
     fetch_stdlib: Callable[[AppState, Callable[[ds_stdlib.stdlib_fetch_result], object]], object]
     open_folder: Callable[[str], object]
     flash: Callable[[Callable[[str], object]], FlashAdapters]
+    snippets: SnippetStore
 
     @classmethod
     def real(cls, config: AppConfig) -> 'Adapters':
@@ -199,6 +205,7 @@ class Adapters:
             fetch_stdlib=fetch_stdlib,
             open_folder=_show_folder,
             flash=flash,
+            snippets=SnippetStore(snippet_path),
         )
 
 
@@ -317,6 +324,7 @@ class Operations:
             OpenLink: self.open_link,
             OpenAppFolder: self.open_app_folder,
             SetBackupKeep: self.set_backup_keep,
+            SetSavePreview: self.set_save_preview,
         }
 
     def _flushed_first(self, handler: Callable[[Any], object]) -> Callable[[Any], object]:
@@ -450,6 +458,12 @@ class Operations:
         view.settings = view.settings.model_copy(update={'backup_keep': command.keep})
         console.info('backups to keep: %d', command.keep)
 
+    def set_save_preview(self, command: SetSavePreview) -> None:
+        """The new app's setting for Save's preview question (F21); also before a load."""
+        view = self._editor.view
+        view.settings = view.settings.model_copy(update={'save_preview': command.on})
+        console.info('save preview: %s', 'on' if command.on else 'off')
+
     def save(self, command: Save) -> None:
         """``save_flow.save_click``: wait for a running stdlib fetch, then Save; the duckyPad then shows the selected profile.
 
@@ -500,8 +514,14 @@ class Operations:
     def _save_ports(self) -> SavePorts:
         ui = device_wiring.SaveUi(msc_drive=self._msc_drive, progress=self._status.progress)
         grid = CoreGrid(self._editor)
-        deps = self._adapters.save_deps(ui, self._editor.view.settings.backup_keep)
+        settings = self._editor.view.settings
+        deps = self._adapters.save_deps(ui, settings.backup_keep)
+        if settings.save_preview:  # F21: off, Save asks what it asked before the preview
+            deps = replace(deps, preview=self._save_preview)
         return SavePorts(dialogs=self._dialogs, status=self._status, grid=grid, deps=deps)
+
+    def _save_preview(self, changes: SaveChanges) -> bool:
+        return self._dialogs.ask_save_preview(changes, target_name(self._app.session.device))
 
     def _pick(self, infos: Sequence[DeviceInfo]) -> int:
         rows = [dp_info_str(info) for info in infos]

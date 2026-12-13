@@ -1,12 +1,9 @@
 """F2 phase 3: Open folder, Connect and Save through the core ask the questions the flows ask, in their order.
 
-Each scenario runs twice on its own copy of a folder: once straight through the
-flows as a UI calls them, with a scripted dialog fake; once through the
-core as messages from a fake peer, with the dialog bridge. Behind both are the
-same record fakes of ``tests/profile`` (no device: the scan, the firmware check
-and the drive are fakes, the sync is a file copy). Both must ask the same
-questions with the same texts in the same order, show the same status texts and
-leave the same model and files.
+Each scenario runs twice on separate copies of a folder, through the flows
+with scripted dialogs and through the core with a fake peer. Both use the
+same fake devices and real file copies. We compare the questions, their order,
+status messages, final model and files.
 
 Then the peer disappears at each question in turn (end of file, a failed write
 to stdout, a new ``hello``): the question and every later one must count as No,
@@ -56,6 +53,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     Record,
     Save,
 )
+from dpconfig.entrypoints.core_process.snippet_store import SnippetStore
 from dpconfig.entrypoints.core_process.transport import LineWriter
 from dpconfig.service_layer import (
     connect_flow,
@@ -272,6 +270,7 @@ class Side:
             fetch_stdlib=lambda app, show: None,
             open_folder=self.opened_folders.append,
             flash=flash,
+            snippets=SnippetStore(self.root / 'snippets'),
         )
 
 
@@ -443,6 +442,7 @@ def _core_build(side: Side) -> Callable[[LineWriter, AppState], Core]:
         questions = Questions(writer)
         dialogs = BridgeDialogs(questions)
         editor = Editor(app, EditorView(), dialogs)
+        editor.view.settings = editor.view.settings.model_copy(update={'save_preview': False})  # F21: as the flows ask
         ops = Operations(app, dialogs, CoreStatus(writer), side.adapters(app.session), editor)
         edit = {SetKey: lambda c: set_key(app.session, c.slot, c.key_name, c.script)}
         return Core(writer, app, handlers={**ops.handlers(), **edit}, questions=questions, view=editor.view)
@@ -678,7 +678,7 @@ def test_the_kept_backup_count_the_ui_sets_reaches_save(tmp_path: Path, make_pee
     peer.send({'type': 'cmd', 'id': 1, 'command': {'name': 'set_backup_keep', 'keep': 7}})
     got = peer.recv_until_reply(1)
     assert got[-1]['ok'] is True
-    assert got[-2]['settings'] == {'backup_keep': 7, 'ui_scale': 1.0}
+    assert got[-2]['settings'] == {'backup_keep': 7, 'ui_scale': 1.0, 'save_preview': False}
     run = CoreRun(side, peer, list(scenario.answers))
     run.command(2, Step('open'))
     run.command(3, Step('save'))
