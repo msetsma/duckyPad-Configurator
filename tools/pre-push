@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Run from the repository root, directly or as a Git pre-push hook.
+set -euo pipefail
+
+uv run --locked python -m pytest -n auto
+
+cd app
+if command -v pnpm >/dev/null; then
+    package_manager=(pnpm)
+else
+    package_manager=(corepack pnpm)
+fi
+"${package_manager[@]}" install --frozen-lockfile
+"${package_manager[@]}" typecheck
+"${package_manager[@]}" depcruise
+"${package_manager[@]}" test
+"${package_manager[@]}" exec playwright install --only-shell chromium
+"${package_manager[@]}" e2e
+"${package_manager[@]}" shots --app
+
+cd src-tauri
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked --lib

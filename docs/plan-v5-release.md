@@ -9,9 +9,9 @@ The implementation landed in #236, #237, #238, #239 and #235. The PR sections be
 The proposed first tag is `v5.0.0-alpha.1`. The release checker rejects the original `5.0.0-alpha.0` placeholder. The version change prepares the build. The owner controls tagging and publication.
 
 - Review the light and dark screenshots for Save preview and Snippets. Removed profiles come first. Save and Cancel stay visible while the lists scroll, including at 200% zoom. The snippet removal prompt puts focus on Cancel.
-- Run the [package dry run](../app/README.md#release-packages) on the candidate commit before tagging. Check the installers and match the [install notes](../app/release-notes.md) to the actual signing status.
+- Run the [local checks](../tests/README.md#local-checks-before-pushing) and [build packages](../app/README.md#release-packages) on the candidate commit for each OS before tagging. Actions is disabled, so a tag no longer creates a draft. Check the installers and match the [install notes](../app/release-notes.md) to the actual signing status.
 - On a test pad with a separate backup, edit a profile, open Save preview and cancel. Check that the target is unchanged and the edits remain. Save again, confirm and reopen to verify the result. The [device checklist](device-test-session.md) tracks the wider hardware checks.
-- After tagging, review the draft assets, checksums and updater manifest before publishing. A live update needs a published target and an older installed build.
+- After tagging, create the draft manually and review its assets, checksums and updater manifest before publishing. A live update needs a published target and an older installed build.
 
 ## What changes
 

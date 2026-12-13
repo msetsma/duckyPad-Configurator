@@ -30,7 +30,7 @@ This is fork `msetsma/duckyPad-Configurator`. Push to `origin`, never to `upstre
 
 ## Before you push
 
-Run `uv run python -m pytest -n auto`. If `app/` changed, also run `pnpm typecheck && pnpm depcruise && pnpm test` in `app/`. App PRs run the quick Linux tier, including Playwright against the fake backend. The separate shots workflow uploads light and dark screenshots for review.
+GitHub Actions is disabled on the fork, including release tags. Run `bash tools/pre-push` locally before pushing, or let the installed pre-push hook run it. It checks Python, the app, Playwright with the fake backend, light and dark screenshots and Rust. See `tests/README.md` for setup. Keep release builds and platform checks local. Use the linked Mac through T3 for Mac checks.
 
 ## Records
 
