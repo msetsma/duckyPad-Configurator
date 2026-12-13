@@ -70,11 +70,9 @@ expect(core.sent).toContainEqual(expect.objectContaining({ type: 'answer', value
 
 A core change that alters a recorded question fails `test_fake_contract.py` until the recordings are written again. Then it fails `contract.test.ts` until the fake matches. A new user flow also gets its row and spec in [e2e/COVERAGE.md](e2e/COVERAGE.md).
 
-### CI
+### Local checks
 
-`.github/workflows/app.yml` runs the quick tier on Linux for app pull requests and pushes to `master`. It checks types, import rules (`pnpm depcruise`) and Rust formatting, then runs Vitest and Playwright against the fake backend. The separate `app-shots.yml` workflow uploads light and dark screenshots for visual review on app pull requests.
-
-A manual run or a new-app release tag runs the full tier on Windows, macOS and Linux. It adds the build check, clippy and `cargo test --lib`. Playwright runs on Linux.
+Run [the pre-push checks](../tests/README.md#local-checks-before-pushing) from the repository root. They include type checking, import rules, Vitest, Playwright with the fake backend, light and dark screenshots in `app/shots-out/`, Rust formatting, Clippy and Rust unit tests. GitHub Actions is disabled on this fork, including the tag workflow.
 
 ## Build
 
@@ -86,15 +84,15 @@ A release build looks for the frozen core in its resources (`core/duckypad_core`
 
 ### Try a Windows test build
 
-1. Sign in to GitHub and open the fork's [app workflow](https://github.com/msetsma/duckyPad-Configurator/actions/workflows/app.yml). Choose **Run workflow** and select the branch you want to test.
-2. Open the completed run and download **windows-test-installer** under **Artifacts**. Extract the zip and run the setup `.exe`. The installer is unsigned.
+1. In PowerShell from the repository root run `./app/build-windows-test.ps1`.
+2. Run the unsigned setup executable in `app/src-tauri/target/release/bundle/nsis/`.
 3. Launch **duckyPad Configurator Test**. Choose **Open folder** and select the folder containing your `profile_…` directories. Choose the model that created the backup and the model you want to view. Select a profile to inspect its keys. A local folder is enough for this test.
 
 ### Release packages
 
-A tag `v<version in package.json>` builds the release: `.github/workflows/app-package.yml` freezes the core on each OS and runs `pnpm tauri build --config src-tauri/release.conf.json`, which bundles the core under `core/` and signs the macOS app ad hoc. With the signing secrets of an OS set, it signs that OS's packages instead; see [code-signing.md](code-signing.md) for the secrets, the checks and the owner's checklist. It makes a Windows NSIS installer, a macOS `.dmg` (Apple Silicon) and a Linux `.deb` and `.rpm`, and the release workflow attaches them to a draft release that starts with [release-notes.md](release-notes.md). Edit that file to change the install steps on the release page; `@TAG@` becomes the release's tag.
+While Actions is disabled, tags create no draft. The retained release workflow documents the packaging steps. `.github/workflows/app-package.yml` freezes the core on each OS and runs `pnpm tauri build --config src-tauri/release.conf.json`, which bundles the core under `core/` and signs the macOS app ad hoc. With the signing secrets of an OS set, it signs that OS's packages instead; see [code-signing.md](code-signing.md) for the secrets, the checks and the owner's checklist. It makes a Windows NSIS installer, a macOS `.dmg` (Apple Silicon) and a Linux `.deb` and `.rpm`, and the release workflow attaches them to a draft release that starts with [release-notes.md](release-notes.md). Edit that file to change the install steps on the release page; `@TAG@` becomes the release's tag.
 
-To try the packages without a release, run the [app workflow](https://github.com/msetsma/duckyPad-Configurator/actions/workflows/app.yml) by hand (the dry run) and download `app-windows-latest`, `app-macos-latest` or `app-ubuntu-latest` from the run's artifacts. Unlike the test build, these install as **duckyPad Configurator**, the release app.
+Build and smoke-test each package on its target OS. Unlike the test build, these install as **duckyPad Configurator**, the release app.
 
 ### Updater
 

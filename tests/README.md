@@ -15,21 +15,23 @@ uv run python -m pytest -q -p no:cacheprovider
 
 pytest collects about 5,000 tests, about 160 of them `slow` and one `hardware`.
 
-Before you push, run every test in parallel (about 2.5 min):
+### Local checks before pushing
+
+GitHub Actions is disabled on this fork. Run `bash tools/pre-push` from the root with uv and the [app prerequisites](../app/README.md). On Windows use Git Bash. Corepack works if pnpm is absent. Linux also needs the hidapi and Chromium system libraries.
+
+To install the same checks for all worktrees of a clone, run this once in Bash. This preserves an existing hook. If you use a custom hooks directory, make sure it forwards to the repository hooks.
 
 ```sh
-uv run python -m pytest -q -p no:cacheprovider -n auto
+hook="$(git rev-parse --git-common-dir)/hooks/pre-push"
+mkdir -p "$(dirname "$hook")"
+test ! -e "$hook" && cp tools/pre-push "$hook" && chmod +x "$hook"
 ```
 
-The `slow` marker is on the exhaustive stop-at-every-file-op sweeps (`sync/test_msc_abort.py`, `device/test_save_abort.py`, `device/test_mirror_follows.py`), about half the suite's CPU time. `-m "not slow"` leaves them out; pull-request CI does that.
+The hook runs on the current working tree. Push from the checkout containing the changes you tested. The installed copy needs refreshing when the script changes. The first failing command stops the push. Run the checks on each target OS before release. Packaging and installer smoke tests remain separate.
+
+The `slow` marker is on the exhaustive stop-at-every-file-op sweeps (`sync/test_msc_abort.py`, `device/test_save_abort.py`, `device/test_mirror_follows.py`), about half the suite's CPU time. `-m "not slow"` leaves them out for a shorter development run.
 
 `pyproject.toml` holds the pytest config: `testpaths = tests`, `pythonpath = src, tests` (so tests import app modules by their plain names), and `--strict-markers`. `tests/conftest.py` points `HOME`, `APPDATA`, `XDG_DATA_HOME` and the other home variables at a throwaway folder before any app module is imported, so no test reads or writes your real backups, `hid_dump` or stdlib cache. No test needs a device by default: the `hardware` test is skipped unless `DUCKYPAD_HW_TESTS=1`.
-
-CI has two tiers. A pull request or a push to `master` runs `.github/workflows/tests.yml`'s `quick` job: Linux only, `-n auto -m "not slow"`. A manual run, or `release.yml` on a `v*` tag, runs its `full` job: every test on Windows, macOS and Linux with Python 3.13 only.
-
-### Hosted macOS runner availability
-
-Pull requests run no macOS job. When the macOS job of a full run is waiting for a hosted runner, or GitHub cancels it because no runner picked it up, report macOS as unverified. Once the other checks pass, the run is ready for handoff without waiting for or retrying that job. Investigate build and test failures from jobs that ran. For an unexplained cancellation, check the job annotations before applying this rule.
 
 ## Suites
 

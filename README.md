@@ -1,7 +1,5 @@
 # duckyPad Configurator
 
-[![tests](https://github.com/msetsma/duckyPad-Configurator/actions/workflows/tests.yml/badge.svg)](https://github.com/msetsma/duckyPad-Configurator/actions/workflows/tests.yml)
-
 The desktop app that configures [duckyPad](https://duckypad.com) macropads: the original **duckyPad (2020)** and the **duckyPad Pro**. It edits macro profiles, compiles each key's duckyScript to bytecode, and writes the result to the device.
 
 ![The new app in use: open a profile folder, select a key, add a line to its script and save](docs/images/new-app-demo.gif)
@@ -33,7 +31,7 @@ The goals of this fork, in order:
 ### How
 
 - **Audit first.** [`docs/`](docs/README.md) documents how the app works today: architecture, SD card data model, device protocol, the duckyScript compiler and the user flows. [`docs/tech-debt.md`](docs/tech-debt.md) lists the open bugs; fixed ones are in [the archive](docs/archive/tech-debt-fixed.md).
-- **Lock behaviour with tests.** A characterization suite of about 4,300 tests locks the current behaviour byte for byte, known bugs included: compiler output, load/save round trips, sync plans and dialogs. Pull-request CI runs a quick tier on Linux; the full suite runs on Windows, macOS and Linux with Python 3.13 at release.
+- **Lock behaviour with tests.** A characterization suite of about 4,300 tests locks the current behaviour byte for byte, known bugs included: compiler output, load/save round trips, sync plans and dialogs. Run the local checks before pushing.
 - **Small steps.** Each step (or, for the larger steps, each slice of one) lands as a reviewed PR that keeps the suite green without changing a golden file. A bug is fixed only on purpose, with a test and a `docs/tech-debt.md` entry.
 
 Refactor steps 1 to 8 and L are done; their plans and history are in [`docs/archive/`](docs/archive/).
@@ -69,11 +67,10 @@ On Linux, HID access needs root or the udev rule `tools/hw/41-duckypad.rules` (t
 ## Tests
 
 ```sh
-uv sync
-uv run python -m pytest -n auto
+bash tools/pre-push
 ```
 
-Run every test before you push: pull-request CI runs only a quick tier on Linux, and the full tests run at release. Goldens, hardware tests, CI tiers and the regeneration rules: [`tests/README.md`](tests/README.md).
+GitHub Actions is disabled on this fork. For local prerequisites, hook installation and the test guide, see [`tests/README.md`](tests/README.md).
 
 ## Documentation
 
