@@ -369,7 +369,8 @@ for (const [name, run] of Object.entries(SCENES)) {
   if (only && !name.includes(only)) continue;
   test(name, async ({ page }, info) => {
     await page.goto('/');
-    await expect(page.getByTestId('status')).toBeVisible();
+    // The status bar mounts before the fake core replies and the app installs its keyboard shortcuts.
+    await expect(page.getByTestId('status')).toContainText('Not connected');
     await run(page, info);
     const video = page.video();
     if (!video) return;

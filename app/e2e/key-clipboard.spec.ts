@@ -39,12 +39,29 @@ test('copy key 3 of one profile, paste it into an empty slot of another, and und
   await picker.getByRole('textbox', { name: 'Hex color' }).fill('#ff0000');
   await picker.getByRole('button', { name: 'Apply' }).click();
   await expect(picker).toHaveCount(0);
+  // B214: the tab changes before its script check replies. Finish that check mid-keystroke.
+  await page.evaluate(() => {
+    const core = window.__fakeCore!;
+    const send = core.send.bind(core);
+    core.send = async (message) => {
+      if (message.type === 'cmd' && message.command.name === 'check_script') {
+        core.send = send;
+        await new Promise((resolve) => document.addEventListener('input', resolve, { once: true }));
+      }
+      return send(message);
+    };
+  });
   await script.getByRole('tab', { name: 'On Release' }).click();
   await question.getByRole('button', { name: 'OK' }).click();
-  await script.getByRole('textbox', { name: 'On Release script' }).click();
-  await page.keyboard.type('STRING up');
+  const release = script.getByRole('textbox', { name: 'On Release script' });
+  await release.click();
+  await page.keyboard.type('S');
+  await expect(script.getByRole('tab', { name: 'On Press' })).toBeEnabled();
+  await expect(release).toBeFocused();
+  await page.keyboard.type('TRING up');
   // Ctrl+C in the script box is the box's own copy.
   await page.keyboard.press('ControlOrMeta+c');
+  expect(await sent(page, 'copy_key')).toEqual([]);
 
   // Copy from the grid: the typed release script goes to the core first.
   await selectSlot(page, 'Key 3, Undo');
