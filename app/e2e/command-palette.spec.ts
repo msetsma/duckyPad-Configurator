@@ -6,6 +6,9 @@ async function openFolder(page: Page) {
   const question = page.getByRole('alertdialog');
   for (const name of ['Open as Pro', 'Use on Pro']) await question.getByRole('button', { name }).click();
   await expect(page.getByRole('list', { name: 'Keys', exact: true })).toBeVisible();
+  // The keys show before Open folder ends. Until it ends Ctrl+K opens no palette, and the typed space presses the
+  // focused Open folder button, which opens the folder again.
+  await expect(page.getByRole('button', { name: 'Open folder', exact: true })).toBeEnabled();
 }
 
 test('the command palette runs a command, shows a profile and selects a key of another profile', async ({ page }) => {
