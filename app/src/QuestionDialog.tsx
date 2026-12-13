@@ -8,6 +8,7 @@ import {
 } from '@ui-sdk/react/alert-dialog';
 import { Button, type ButtonTier } from './Button';
 import type { Question } from './generated/core-protocol';
+import { SavePreviewLists } from './SavePreviewLists';
 
 type AnswerValue = boolean | number | string | null;
 
@@ -32,6 +33,8 @@ function choices({ kind, buttons }: Question): Choice[] {
       return [no('No'), yes('Yes')];
     case 'askokcancel':
       return [no('Cancel'), yes('OK')];
+    case 'save_preview':
+      return [no('Cancel'), yes('Save')];
     default:
       return [{ ...yes('OK'), value: null }];
   }
@@ -44,9 +47,10 @@ export function QuestionDialog({ question, onAnswer }: { question: Question; onA
   return (
     <AlertDialog open dismissible={false} persistentElements={['.errors']}>
       <AlertDialogBackdrop className="question-backdrop" />
-      <AlertDialogContent className="question" data-kind={question.kind}>
+      <AlertDialogContent className="question" data-kind={question.kind} data-danger={question.buttons?.danger || undefined}>
         <AlertDialogTitle>{question.title ?? 'Question'}</AlertDialogTitle>
         {question.message && <AlertDialogDescription>{question.message}</AlertDialogDescription>}
+        {question.preview && <SavePreviewLists preview={question.preview} />}
         <div className="question-actions">
           {choices(question).map(({ label, value, tier }) => (
             <AlertDialogClose key={String(value)} render={<Button tier={tier} />} onClick={() => onAnswer(value)}>

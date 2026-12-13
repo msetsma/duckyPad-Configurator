@@ -205,6 +205,7 @@ describe('Save to a device', () => {
   it('ejects a Pro, opens the selected profile on it and says "Done!"', async () => {
     const { core, user } = await connected();
     await user.click(saveButton());
+    await answer(user, 'Save these changes?', 'Save');
     await vi.waitFor(() => expect(status()).toHaveTextContent('Done!'));
     const lines = core.emitted.filter((m) => m.type === 'status').map((m) => m.type === 'status' && m.text);
     expect(lines.slice(lines.indexOf('Ejecting...'))).toEqual(['Ejecting...', 'Opening Shortcuts on the duckyPad...', 'Done!']);
@@ -216,6 +217,7 @@ describe('Save to a device', () => {
     core.saveSetup = { ...core.saveSetup, eject: 'timeout' };
     act(() => core.publish({ unsaved: true }));
     await user.click(saveButton());
+    await answer(user, 'Save these changes?', 'Save');
     const warning = await question('Do not unplug yet');
     expect(warning).toHaveTextContent('still ejecting after 30 seconds');
     await user.click(within(warning).getByRole('button', { name: 'OK' }));
@@ -228,6 +230,7 @@ describe('Save to a device', () => {
     const { core, user } = await connected();
     core.saveSetup = { ...core.saveSetup, eject: 'unconfirmed' };
     await user.click(saveButton());
+    await answer(user, 'Save these changes?', 'Save');
     await answer(user, 'Do not unplug yet', 'OK');
     await vi.waitFor(() => expect(status()).toHaveTextContent('Save did not finish'));
     expect(status()).toHaveTextContent('The duckyPad may hold old and new files. Save again.');
@@ -237,6 +240,7 @@ describe('Save to a device', () => {
   it('saves a 2020 over HID with the sync progress, then "Done!"', async () => {
     const { core, user } = await connected({ devices: [DP20] });
     await user.click(saveButton());
+    await answer(user, 'Save these changes?', 'Save');
     await vi.waitFor(() => expect(status()).toHaveTextContent('Done!'));
     expect(core.emitted).toContainEqual({ type: 'progress', text: 'Saving: profile_Shortcuts/config.txt' });
     expect(core.emitted.some((m) => m.type === 'status' && m.text === 'Ejecting...')).toBe(false);

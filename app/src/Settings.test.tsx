@@ -1,5 +1,6 @@
-// Slice 4.10 (A4: UI scale as the webview zoom) and the open part of 4.8 (B23: the kept backup count).
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+// Slice 4.10 (A4: UI scale as the webview zoom), the open part of 4.8 (B23: the kept backup count) and F21's
+// Show Save preview setting.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { App } from './App';
@@ -15,7 +16,7 @@ const commands = (core: FakeCore): Command[] => core.sent.flatMap((m) => (m.type
 /** A fake core started with these settings, as the real one with DUCKYPAD_UI_SCALE or DUCKYPAD_BACKUP_KEEP set. */
 function coreWith(ui_scale = 1, backup_keep = 20) {
   const core = new FakeCore();
-  core.publish({ settings: { backup_keep, ui_scale } });
+  core.publish({ settings: { backup_keep, ui_scale, save_preview: true } });
   return core;
 }
 
@@ -183,5 +184,44 @@ describe('backups to keep (B23)', () => {
     await waitFor(() => expect(keeps(core)).toEqual([50]));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Open folder' })).toBeEnabled());
     expect(commands(core).filter((c) => c.name === 'set_backup_keep')).toHaveLength(1);
+  });
+});
+
+describe('Show Save preview (F21)', () => {
+  const previews = (core: FakeCore) =>
+    core.sent.flatMap((m) => (m.type === 'cmd' && m.command.name === 'set_save_preview' ? [m.command.on] : []));
+  const toggle = (dialog: HTMLElement) => within(dialog).getByRole('checkbox', { name: 'Show Save preview' });
+
+  it('is on by default and sends nothing while the user has chosen nothing', async () => {
+    const { core, user } = await start();
+    const dialog = await openSettings(user);
+    expect(toggle(dialog)).toBeChecked();
+    expect(previews(core)).toEqual([]);
+  });
+
+  it('turns off in the core and stays off after a reload', async () => {
+    const { core, user } = await start();
+    await user.click(toggle(await openSettings(user)));
+    await waitFor(() => expect(previews(core)).toEqual([false]));
+    const last = core.emitted.filter((m) => m.type === 'state').at(-1);
+    expect(last?.type === 'state' && last.settings.save_preview).toBe(false);
+    expect(localStorage.getItem('duckypad.savePreview')).toBe('off');
+    cleanup();
+
+    const again = new FakeCore(); // a new page and a new core, which starts with the preview on
+    const { user: user2 } = await start(again);
+    await waitFor(() => expect(previews(again)).toEqual([false]));
+    expect(toggle(await openSettings(user2))).not.toBeChecked();
+    await user2.click(toggle(screen.getByRole('dialog', { name: 'Settings' })));
+    await waitFor(() => expect(previews(again)).toEqual([false, true]));
+    expect(localStorage.getItem('duckypad.savePreview')).toBe('on');
+  });
+
+  it('is off while an operation runs', async () => {
+    const core = coreWith();
+    const { user } = await start(core);
+    const dialog = await openSettings(user);
+    act(() => core.startOperation('save'));
+    await waitFor(() => expect(toggle(dialog)).toBeDisabled());
   });
 });

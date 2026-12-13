@@ -11,6 +11,7 @@ import { EmptyState } from './EmptyState';
 import { QuestionDialog } from './QuestionDialog';
 import { useShortcuts } from './shortcuts';
 import { useBackupKeep } from './backupKeep';
+import { useSavePreview } from './savePreview';
 import { useKeyIndex } from './keyIndex';
 import { useZoom } from './zoom';
 import { HeaderEditor } from './editor/HeaderEditor';
@@ -91,6 +92,7 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
   useShortcuts(state, !locked, send);
   const zoom = useZoom(transport, state?.settings.ui_scale ?? null);
   const backupKeep = useBackupKeep(client, state);
+  const savePreview = useSavePreview(client, state);
   const menu = useMenuDialogs(state);
   const profileDialog = useProfileDialog(state);
   const tabs = useInspectorTab(state?.selected_key ?? null);
@@ -110,7 +112,7 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
           {state && (
             <MoreMenu state={state} disabled={locked} blocked={busy || !!view.question} commands={commands} menu={menu} send={send}
               chooseFolder={(title) => client.choosePath('askdirectory', title)}
-              settings={{ theme, onTheme, zoom, backupKeep }} installUpdate={(tag) => transport.installAppUpdate(tag)} />
+              settings={{ theme, onTheme, zoom, backupKeep, savePreview }} installUpdate={(tag) => transport.installAppUpdate(tag)} />
           )}
         </TitleBar>
         <div className="workspace">

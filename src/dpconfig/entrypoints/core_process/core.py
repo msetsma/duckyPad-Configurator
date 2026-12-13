@@ -590,7 +590,7 @@ def serve_stdio(
 
 def start_settings(config: AppConfig) -> AppSettings:
     """The app settings at start, from the ``DUCKYPAD_*`` variables (``AppConfig.from_env``)."""
-    return AppSettings(backup_keep=config.backup_keep, ui_scale=config.ui_scale)
+    return AppSettings(backup_keep=config.backup_keep, ui_scale=config.ui_scale, save_preview=True)
 
 
 def _app_version(argv: Sequence[str]) -> str | None:

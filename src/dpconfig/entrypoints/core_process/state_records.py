@@ -213,12 +213,14 @@ class StdlibFetch(Record):
 
 class AppSettings(Record):
     """The app settings the core holds: ``backup_keep``, how many model backups a finished Save keeps
-    (``SetBackupKeep``; at start ``DUCKYPAD_BACKUP_KEEP`` or 20), and ``ui_scale``, ``DUCKYPAD_UI_SCALE``
-    or 1 (A4), which the UI takes as its default zoom.
+    (``SetBackupKeep``; at start ``DUCKYPAD_BACKUP_KEEP`` or 20), ``ui_scale``, ``DUCKYPAD_UI_SCALE``
+    or 1 (A4), which the UI takes as its default zoom, and ``save_preview``, whether Save asks the
+    ``save_preview`` question before it writes (``SetSavePreview``; on at start, F21).
     """
 
     backup_keep: int
     ui_scale: float
+    save_preview: bool
 
 
 class State(Record):

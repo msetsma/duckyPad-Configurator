@@ -26,7 +26,7 @@ const STATE = {
   fw_update: { text: 'Firmware: Unknown', update_available: false },
   connect_hint: null,
   backups_dir: '',
-  user_header: '', header_check: null, app_update: null, stdlib_fetch: null, settings: { backup_keep: 20, ui_scale: 1 },
+  user_header: '', header_check: null, app_update: null, stdlib_fetch: null, settings: { backup_keep: 20, ui_scale: 1, save_preview: true },
 } satisfies State;
 
 function setup(change: Partial<State> = {}, disabled = false) {

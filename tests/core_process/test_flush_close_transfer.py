@@ -43,14 +43,14 @@ class Rig:  # gate: mutable: one core over one copied folder, and what its fakes
     statuses: list[str] = field(default_factory=list)
 
     def run(self, command: dict[str, Any], answers: Answers | None = None) -> dict[str, Any]:
-        """Send ``command`` and answer its questions by title (Yes, OK, closed by default); its reply."""
+        """Send ``command`` and answer its questions by title (Yes, OK, Save, closed by default); its reply."""
         cid = next(self.ids)
         self.peer.send({'type': 'cmd', 'id': cid, 'command': command})
         while True:
             message = self.peer.recv()
             if message['type'] == 'question':
                 self.asked.append((message['kind'], message['title'], message['message']))
-                default = message['kind'].startswith('ask') or None
+                default = message['kind'].startswith(('ask', 'save_preview')) or None
                 self.peer.answer(message['id'], (answers or {}).get(message['title'] or '', default))
             elif message['type'] == 'status':
                 self.statuses.append(message['text'])
@@ -278,6 +278,9 @@ def test_close_is_refused_while_an_operation_runs(rig: Rig) -> None:
     refused = rig.peer.recv_until_reply(8)[-1]
     assert refused['error'] == {'code': 'refused', 'message': 'save is running'}
     rig.peer.answer(question['id'], True)
+    preview = rig.peer.recv_until_type('question')
+    assert preview['kind'] == 'save_preview'
+    rig.peer.answer(preview['id'], True)
     assert rig.peer.recv_until_reply(7)[-1]['ok'] is True
 
 

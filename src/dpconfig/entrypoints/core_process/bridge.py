@@ -17,6 +17,7 @@ question whose No or OK goes on cannot take a missing answer for it (D17): a pla
 and Save's skipped-items notice, whose OK goes on writing) raise
 ``ui_ports.ChoiceUnansweredError`` instead, so Connect or Open folder loads nothing
 and Save cancels before any device write.
+``ask_save_preview`` sends Save's preview (F21); no answer is False, so Save stops before it writes.
 ``CoreStatus`` is ``ui_ports.StatusLine`` over ``Status`` messages.
 
 ``Questions.flush`` asks for the UI's pending text edits the same way (a ``FlushRequest``
@@ -41,18 +42,21 @@ from dpconfig.entrypoints.core_process.protocol import (
     Question,
     QuestionButtons,
     QuestionKind,
+    SavePreview,
     SaveResult,
     SaveStep,
     Status,
 )
 from dpconfig.entrypoints.core_process.transport import LineWriter
-from dpconfig.service_layer import load_notice, stale_key_files
+from dpconfig.service_layer import load_notice, save_changes, stale_key_files
 from dpconfig.service_layer.ui_ports import Buttons, ChoiceUnansweredError
 
 
 __all__ = ['CHOICE_WARNINGS', 'BridgeDialogs', 'CoreStatus', 'Questions']
 
-_BOOL = frozenset({QuestionKind.ASKYESNO, QuestionKind.ASKOKCANCEL, QuestionKind.ASKYESNO_WARNING})
+_BOOL = frozenset(
+    {QuestionKind.ASKYESNO, QuestionKind.ASKOKCANCEL, QuestionKind.ASKYESNO_WARNING, QuestionKind.SAVE_PREVIEW}
+)
 _SHOW = frozenset({QuestionKind.SHOWINFO, QuestionKind.SHOWERROR, QuestionKind.SHOWWARNING})
 _PATH = frozenset({QuestionKind.ASKDIRECTORY, QuestionKind.ASKOPENFILENAME})
 # The warning titles (``askyesno_warning``, ``showwarning``) whose No or OK goes on writing: no answer must
@@ -74,14 +78,16 @@ def _no_answer_value(question: _Open) -> object:
 
 
 @dataclass(frozen=True)
-class _PickerRows:
-    """The rows of ``pick_device``: as text (``Question.choices``) and as columns (``Question.devices``)."""
+class _Extras:
+    """What one kind of question adds: the rows of ``pick_device`` as text (``Question.choices``) and as columns
+    (``Question.devices``), and Save's changes for ``save_preview`` (``Question.preview``)."""
 
     choices: tuple[str, ...] = ()
     devices: tuple[DeviceChoice, ...] = ()
+    preview: SavePreview | None = None
 
 
-_NO_ROWS = _PickerRows()
+_NO_EXTRAS = _Extras()
 
 
 def _question_buttons(buttons: Buttons | None) -> QuestionButtons | None:
@@ -145,29 +151,31 @@ class Questions:
         message: str | None = None,
         *,
         unanswered: bool = False,
-        rows: _PickerRows = _NO_ROWS,
+        extras: _Extras = _NO_EXTRAS,
         buttons: Buttons | None = None,
     ) -> AnswerValue:
         """Send the question and wait for its answer; ``NO_ANSWER[kind]`` when no UI answers it.
 
         ``unanswered``: no answer raises ``ChoiceUnansweredError`` instead, for a question whose No or OK
-        goes on (D17). ``rows``: the picker's rows. ``buttons``: what the buttons say (``Question.buttons``).
+        goes on (D17). ``extras``: the picker's rows or Save's changes. ``buttons``: what the buttons say
+        (``Question.buttons``).
         """
         with self._lock:
             if not (self._attached and self._writer.alive):
                 console.info('question %s %r got no answer: no UI', kind, title)
                 return self._no_answer(kind, unanswered=unanswered)
             qid = next(self._ids)
-            question = _Open(kind, len(rows.choices))
+            question = _Open(kind, len(extras.choices))
             self._open[qid] = question
             question_line = Question(
                 id=qid,
                 kind=kind,
                 title=title,
                 message=message,
-                choices=rows.choices,
-                devices=rows.devices,
+                choices=extras.choices,
+                devices=extras.devices,
                 buttons=_question_buttons(buttons),
+                preview=extras.preview,
             )
             self._writer.send(question_line)
         question.event.wait()  # a failed send has reset already, so this returns
@@ -268,6 +276,20 @@ class BridgeDialogs:
         unanswered = title in CHOICE_WARNINGS
         self._questions.ask(QuestionKind.SHOWWARNING, title, message, unanswered=unanswered, buttons=buttons)
 
+    def ask_save_preview(self, changes: save_changes.SaveChanges, target: str) -> bool:
+        """Save's preview of what it changes on ``target`` ('duckyPad' or 'folder'); True writes (F21)."""
+        preview = SavePreview(
+            added=changes.added, changed=changes.changed, removed=changes.removed, other=changes.other
+        )
+        answer = self._questions.ask(
+            QuestionKind.SAVE_PREVIEW,
+            save_changes.PREVIEW_TITLE,
+            save_changes.preview_text(target),
+            extras=_Extras(preview=preview),
+            buttons=save_changes.preview_buttons(changes),
+        )
+        return answer is True
+
     def askdirectory(self, title: str | None = None) -> str:
         path = self._questions.ask(QuestionKind.ASKDIRECTORY, title)
         return path if isinstance(path, str) else ''
@@ -289,8 +311,8 @@ class BridgeDialogs:
 
         ``devices`` are the same rows as columns, for a picker that shows Model, Serial and Firmware.
         """
-        picker = _PickerRows(tuple(rows), tuple(devices))
-        picked = self._questions.ask(QuestionKind.PICK_DEVICE, 'Select a duckyPad', rows=picker)
+        picker = _Extras(tuple(rows), tuple(devices))
+        picked = self._questions.ask(QuestionKind.PICK_DEVICE, 'Select a duckyPad', extras=picker)
         return picked if isinstance(picked, int) and not isinstance(picked, bool) else -1
 
 
