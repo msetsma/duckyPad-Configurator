@@ -42,13 +42,19 @@ const LABELS = ['Copy', 'Paste', 'Undo', 'Redo', 'Save', 'Find', 'Zoom+', 'Zoom-
 
 /**
  * The profiles of a fixture tree the contract recordings load (`contract/*.json` opens `/contract/<tree>`), or null.
- * Only their names and order count: the recordings keep the questions, and the questions name profiles.
+ * Keep the press scripts consistent with the key flags so pasting a key onto itself leaves the folder clean.
  */
 export function contractTree(root: string): FakeTree | null {
   if (!root.endsWith('/contract/pro_typical')) return null;
-  const names = ['Coding', 'Media', 'Gaming'];
   return {
-    profiles: names.map((name) => profile(name, BLUE, [key(0, 'Key', BLUE)])), scripts: new Map(), uncompiled: true, headerUsers: ['Coding'],
+    profiles: [
+      profile('Coding', BLUE, [key(0, 'Copy', BLUE)]),
+      profile('Media', BLUE, [key(0, 'Play', BLUE)]),
+      profile('Gaming', BLUE, []),
+    ],
+    scripts: new Map([['Coding:0:press', 'CONTROL c'], ['Media:0:press', 'MK_PP']]),
+    uncompiled: true,
+    headerUsers: ['Coding'],
   };
 }
 

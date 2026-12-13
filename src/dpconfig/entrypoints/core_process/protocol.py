@@ -29,6 +29,7 @@ from pydantic import Field, TypeAdapter
 from dpconfig.entrypoints.core_process.records import (
     CheckScript,
     CommandKind,
+    CopyKey,
     DuplicateProfile,
     FetchStdlib,
     HexColor,
@@ -38,6 +39,7 @@ from dpconfig.entrypoints.core_process.records import (
     NewProfile,
     OpenAppFolder,
     OpenLink,
+    PasteKey,
     Record,
     RemoveKey,
     RemoveProfile,
@@ -64,6 +66,13 @@ from dpconfig.entrypoints.core_process.records import (
     UndoKeyEdit,
 )
 from dpconfig.entrypoints.core_process.save_records import SavePreview, SaveResult, SaveStep, SaveStepName
+from dpconfig.entrypoints.core_process.snippet_records import (
+    InsertSnippet,
+    RemoveSnippet,
+    RenameSnippet,
+    SaveSnippet,
+    SnippetView,
+)
 from dpconfig.entrypoints.core_process.state_records import (
     AppSettings,
     AppUpdate,
@@ -72,6 +81,7 @@ from dpconfig.entrypoints.core_process.state_records import (
     DeviceModel,
     EditorCheck,
     FirmwareUpdate,
+    KeyClipView,
     KeyEditor,
     KeyNameLimitKind,
     KeyUndo,
@@ -101,6 +111,7 @@ __all__ = [
     'Connect',
     'ConnectHint',
     'ConnectionKind',
+    'CopyKey',
     'CoreMessage',
     'DeviceChoice',
     'DeviceModel',
@@ -121,6 +132,8 @@ __all__ = [
     'HelloReply',
     'HexColor',
     'ImportProfile',
+    'InsertSnippet',
+    'KeyClipView',
     'KeyEditor',
     'KeyNameLimitKind',
     'KeyUndo',
@@ -133,6 +146,7 @@ __all__ = [
     'OpenAppFolder',
     'OpenFolder',
     'OpenLink',
+    'PasteKey',
     'ProfileSummary',
     'ProfileView',
     'Progress',
@@ -142,12 +156,15 @@ __all__ = [
     'Record',
     'RemoveKey',
     'RemoveProfile',
+    'RemoveSnippet',
     'RenameKey',
     'RenameProfile',
+    'RenameSnippet',
     'Reply',
     'Save',
     'SavePreview',
     'SaveResult',
+    'SaveSnippet',
     'SaveStep',
     'SaveStepName',
     'ScriptTab',
@@ -166,6 +183,7 @@ __all__ = [
     'SetLandscape',
     'SetProfileColor',
     'SetSavePreview',
+    'SnippetView',
     'State',
     'Status',
     'StdlibFetch',
@@ -176,7 +194,7 @@ __all__ = [
     'parse_client_message',
 ]
 
-PROTOCOL = 12
+PROTOCOL = 14
 
 # ``State.operation`` while another core holds the one-core lock (phase 6.1): the gate refuses every edit and
 # operation, ``close_request`` is ``ok`` at once, and the gate opens when this core gets the lock.
@@ -320,6 +338,12 @@ Command = Annotated[
     | RenameKey
     | RemoveKey
     | UndoKeyEdit
+    | CopyKey
+    | PasteKey
+    | SaveSnippet
+    | InsertSnippet
+    | RenameSnippet
+    | RemoveSnippet
     | SetKeyColor
     | SetKeyCustomColor
     | SetAllowAbort

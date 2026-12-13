@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 __all__ = [
     'CheckScript',
     'CommandKind',
+    'CopyKey',
     'DuplicateProfile',
     'FetchStdlib',
     'HexColor',
@@ -22,6 +23,7 @@ __all__ = [
     'NewProfile',
     'OpenAppFolder',
     'OpenLink',
+    'PasteKey',
     'Record',
     'RemoveKey',
     'RemoveProfile',
@@ -253,15 +255,40 @@ class RemoveKey(Record):
 
 
 class UndoKeyEdit(Record):
-    """Undo the last key swap or Remove key, shown as ``State.key_undo`` (Ctrl+Z, checklist K10, KY-17).
+    """Undo the last key swap, Remove key or paste, shown as ``State.key_undo`` (Ctrl+Z, checklist K10, KY-17).
 
-    One step, no redo: a swap goes back as the reverse ``move_key``, a removed key returns to its
-    slot with its name, colour, options and scripts, and that slot is selected. ``invalid`` when
+    One step, no redo: a swap goes back as the reverse ``move_key``, a removed key (or the key a
+    paste replaced) returns to its slot with its name, colour, options and scripts, and that slot
+    is selected; a paste into an empty slot empties it again. ``invalid`` when
     ``State.key_undo`` is None.
     """
 
     kind: ClassVar[CommandKind] = CommandKind.EDIT
     name: Literal['undo_key_edit'] = 'undo_key_edit'
+
+
+class CopyKey(Record):
+    """Put the key in ``slot`` (one of ``State.visible_slots``) of the selected profile on the in-app clipboard (F22b).
+
+    The key's label lines, colour, options and both scripts; ``State.clipboard`` then shows it.
+    Nothing goes on the OS clipboard. ``invalid`` for an empty slot; the model does not change.
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['copy_key'] = 'copy_key'
+    slot: int
+
+
+class PasteKey(Record):
+    """Put the clipboard's key in ``slot`` (one of ``State.visible_slots``) of the selected profile, then select it (F22b).
+
+    A key in ``slot`` is replaced; ``undo_key_edit`` brings it back (``State.key_undo`` kind ``paste``).
+    The pasted key compiles and saves as its new slot's key. ``invalid`` while ``State.clipboard`` is None.
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['paste_key'] = 'paste_key'
+    slot: int
 
 
 class SetKeyColor(Record):

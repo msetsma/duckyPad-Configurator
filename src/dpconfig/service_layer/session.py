@@ -7,12 +7,16 @@ beside its UI state; another entrypoint can use a ``Session`` on its own.
 
 ``saved`` is the model as last loaded or saved (B40): None until a load, set by ``mark_saved``,
 ``TargetUnknown`` from the start of a Save's sync until a Save ends well (B144).
+
+``clipboard`` is the key the last Copy key copied (F22b, in-app only): None until one, kept across
+loads, never saved.
 """
 
 from dataclasses import dataclass
 
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings, dp_profile
+from dpconfig.domain.key_clip import KeyClip
 from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.model_snapshot import ModelSnapshot, take_snapshot
 
@@ -31,7 +35,7 @@ SavedModel = ModelSnapshot | TargetUnknown | None
 class Session:
     """The device, the settings, the profiles, the folder they came from and what the load skipped."""
 
-    __slots__ = ('device', 'profiles', 'root_path', 'saved', 'settings', 'skipped_on_load')
+    __slots__ = ('clipboard', 'device', 'profiles', 'root_path', 'saved', 'settings', 'skipped_on_load')
 
     def __init__(
         self,
@@ -48,6 +52,7 @@ class Session:
         self.root_path = root_path
         self.skipped_on_load = skipped_on_load
         self.saved: SavedModel = None
+        self.clipboard: KeyClip | None = None
 
     def mark_saved(self) -> None:
         """The model now equals what was loaded or saved."""

@@ -97,6 +97,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     State,
     parse_client_message,
 )
+from dpconfig.entrypoints.core_process.snippets import SnippetCommands, load_library, snippet_views
 from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.compiler_names import combo_chars, keyword_groups
@@ -267,6 +268,7 @@ def take_state(app: AppState, view: EditorView, version: int) -> State:
         **fields,
         fw_update=fw_label.fw_update_view(view.fw_label, session.device),
         connect_hint=view.connect_hint,
+        snippets=snippet_views(view.snippets),
         backups_dir=backup_path,
         settings=view.settings,
     )
@@ -451,7 +453,7 @@ class Core:
         console.info('the one-core lock is free: the gate opens')
         with self._lock:
             self.app.operation = None
-            self._publish(self._state.model_copy(update={'operation': None}))
+            self._publish(take_state(self.app, self.view, 0))  # anew: the lock may have brought more (the snippets)
 
     def _run_idle(self) -> bool:
         """Run the idle hook; send a new state when it changed something. True: it has more work left."""
@@ -536,7 +538,7 @@ def build_core(
     if app_version:
         operations.start_app_update_check(app, editor.view, app_version)
     ops = operations.Operations(app, dialogs, CoreStatus(writer), adapters, editor)
-    handlers = {**ops.handlers(), **editor.handlers()}
+    handlers = {**ops.handlers(), **editor.handlers(), **SnippetCommands(editor, adapters.snippets).handlers()}
 
     fill = _CountFill()
 
@@ -548,7 +550,16 @@ def build_core(
         changed = applied or editor.view.script_check is not script_check or counted.changed
         return IdleRun(changed=changed, more=counted.more)
 
-    hooks = FlowHooks(idle=idle, take_lock=take_lock)
+    def take_lock_then_library() -> bool:
+        """The lock first: a core behind the gate reads the library the core that held the lock left."""
+        if take_lock is not None and not take_lock():
+            return False
+        editor.view.snippets = load_library(adapters.snippets)
+        return True
+
+    if take_lock is None:
+        take_lock_then_library()
+    hooks = FlowHooks(idle=idle, take_lock=None if take_lock is None else take_lock_then_library)
     return Core(writer, app, handlers=handlers, questions=questions, view=editor.view, hooks=hooks)
 
 

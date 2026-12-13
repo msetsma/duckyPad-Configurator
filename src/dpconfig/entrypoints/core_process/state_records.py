@@ -8,6 +8,7 @@ from enum import StrEnum
 from typing import Literal
 
 from dpconfig.entrypoints.core_process.records import Record
+from dpconfig.entrypoints.core_process.snippet_records import SnippetView
 
 
 __all__ = [
@@ -18,6 +19,7 @@ __all__ = [
     'DeviceModel',
     'EditorCheck',
     'FirmwareUpdate',
+    'KeyClipView',
     'KeyEditor',
     'KeyNameLimitKind',
     'KeyUndo',
@@ -140,15 +142,28 @@ class KeyEditor(Record):
 
 
 class KeyUndo(Record):
-    """The key edit ``undo_key_edit`` would undo: the last key swap or Remove key of the shown profile.
+    """The key edit ``undo_key_edit`` would undo: the last key swap, Remove key or paste of the shown profile.
 
     ``kind`` ``swap``: the key moved to ``slot`` goes back; ``remove``: the key removed from ``slot``
-    comes back. Kept while its profile is selected, its slots are shown and ``slot`` still holds a
-    key (swap) or is still empty (remove); once not, it is gone for good.
+    comes back; ``paste``: the key the paste replaced in ``slot`` comes back (an empty slot is empty
+    again). Kept while its profile is selected, its slots are shown and ``slot`` still holds a
+    key (swap), is still empty (remove) or still holds the pasted key as pasted (paste: an edit of it ends it); once not, it is gone for good.
     """
 
-    kind: Literal['swap', 'remove']
+    kind: Literal['swap', 'remove', 'paste']
     slot: int
+
+
+class KeyClipView(Record):
+    """The key ``copy_key`` put on the in-app clipboard, as ``paste_key`` would paste it (F22b).
+
+    ``name`` and ``name_line2`` are its label lines; ``color`` its own colour (``#rrggbb``), None
+    for the profile's.
+    """
+
+    name: str | None
+    name_line2: str | None
+    color: str | None
 
 
 class AppUpdate(Record):
@@ -225,6 +240,8 @@ class State(Record):
     result of the last ``store_header``. ``app_update`` is None when the core runs no update
     check (no ``--app-version`` at start); ``stdlib_fetch`` is None before the first "Fetch Latest".
     ``key_undo`` is the key edit ``undo_key_edit`` undoes, None when there is none.
+    ``clipboard`` is the key ``paste_key`` pastes, None until a ``copy_key`` (in-app only, kept across loads).
+    ``snippets`` is the snippet library (F22d), by name without case; it outlasts loads and restarts.
     ``fw_update`` is the firmware update label of the connected duckyPad (D8).
     ``connect_hint`` is set by a Connect whose scan found no duckyPad it could open, and cleared by
     one whose scan found one (F18 R8). ``backups_dir`` is the folder Save writes its backups to.
@@ -252,6 +269,8 @@ class State(Record):
     tab: ScriptTab
     key_editor: KeyEditor | None
     key_undo: KeyUndo | None
+    clipboard: KeyClipView | None
+    snippets: tuple[SnippetView, ...]
     user_header: str
     header_check: EditorCheck | None
     app_update: AppUpdate | None

@@ -63,6 +63,17 @@ async function noDevice(page: Page) {
   await expect(page.getByRole('note', { name: 'duckyPad not found!' })).toBeVisible();
 }
 
+/** Copy Key 1 of Shortcuts, then select the empty Key 3 of Media. */
+async function copyToMedia(page: Page) {
+  await openFolder(page);
+  await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+  await button(page, 'Copy key').click();
+  await expect(button(page, 'Paste key')).toBeEnabled();
+  await page.getByRole('tab', { name: 'Media' }).click();
+  await page.getByRole('button', { name: 'Key 3, empty' }).click();
+  await expect(page.getByRole('button', { name: 'Key 3, empty' })).toHaveAttribute('aria-pressed', 'true');
+}
+
 const SCENES: Record<string, (page: Page, info: TestInfo) => Promise<void>> = {
   async '01-empty'(page, info) {
     await expect(button(page, 'Connect a duckyPad')).toBeEnabled();
@@ -244,6 +255,25 @@ const SCENES: Record<string, (page: Page, info: TestInfo) => Promise<void>> = {
     await page.keyboard.type('p');
     await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
     await snap(page, info, '50-command-palette');
+  },
+  // F22c: Key 1 of Shortcuts copied, an empty slot of Media selected (Paste key on), then the key pasted there.
+  async '51-key-copied'(page, info) {
+    await copyToMedia(page);
+    await snap(page, info, '51-key-copied');
+  },
+  async '52-key-pasted'(page, info) {
+    await copyToMedia(page);
+    await button(page, 'Paste key').click();
+    await expect(button(page, 'Undo paste')).toBeVisible();
+    await snap(page, info, '52-key-pasted');
+  },
+  async '53-snippet-library'(page, info) {
+    await copyToMedia(page);
+    await page.getByRole('tab', { name: 'Snippets' }).click();
+    await page.getByRole('textbox', { name: 'Snippet name' }).fill('Copy selection');
+    await button(page, 'Save snippet').click();
+    await expect(button(page, 'Insert')).toBeEnabled();
+    await snap(page, info, '53-snippet-library');
   },
   // F19: the action builder on the Key tab, its tiles, then a form with the line it writes, then the line added.
   async '40-builder-tiles'(page, info) {

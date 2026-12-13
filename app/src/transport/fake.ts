@@ -21,6 +21,8 @@ import { profileNamePreview } from '../profileName';
 import { FakeProfileSettings } from './fake-profile-settings';
 import { runGridCommand } from './fake-key-grid';
 import { undoable, undoView, type FakeKeyEdit } from './fake-key-undo';
+import { FakeSnippets } from './fake-snippets';
+import { FakeKeyClipboard } from './fake-key-clipboard';
 import { FakeKeySettings } from './fake-key-settings';
 import type { KeySettingCommand } from '../KeySettings';
 import { fakeExport, fakeImport } from './fake-transfer';
@@ -63,6 +65,8 @@ const IDLE: Omit<State, 'version'> = {
   tab: 'press',
   key_editor: null,
   key_undo: null,
+  clipboard: null,
+  snippets: [],
   user_header: '',
   header_check: null,
   app_update: null,
@@ -132,7 +136,7 @@ export class FakeCore implements Transport {
   updateError: string | null = null;
   private readonly waiters = new Map<number, Waiter>();
   private nextQuestion = 1;
-  /** The last key swap or Remove key, while it can be undone (`State.key_undo`). */
+  /** The last key swap, Remove key or paste, while it can be undone (`State.key_undo`). */
   private keyUndo: FakeKeyEdit | null = null;
   private readonly settings = new FakeProfileSettings();
   private readonly keySettings = new FakeKeySettings(this.settings);
@@ -145,6 +149,18 @@ export class FakeCore implements Transport {
     // The key settings fake builds the name box text, so the panel and the script box share one editor.
     keyEditor: (profile, slot) => this.keySettings.editor(profile, slot, this.state.device_model),
   });
+  private readonly clipboard = new FakeKeyClipboard({
+    state: () => this.state,
+    profiles: () => this.profiles,
+    setProfile: (index, profile) => void (this.profiles[index] = profile),
+    setUndo: (edit) => void (this.keyUndo = edit),
+    publish: (change) => this.publish(change),
+    unsaved: () => this.unsaved(),
+    scripts: this.scripts,
+    keySettings: this.keySettings,
+  });
+
+  private readonly library = new FakeSnippets(this.clipboard, (snippets) => this.publish({ snippets }));
 
   constructor(options: FakeOptions = {}) {
     this.protocol = options.protocol ?? PROTOCOL;
@@ -309,6 +325,14 @@ export class FakeCore implements Transport {
       }
       case 'undo_key_edit':
         return this.undoKeyEdit(msg.id);
+      case 'save_snippet':
+      case 'insert_snippet':
+      case 'rename_snippet':
+      case 'remove_snippet':
+        return this.keyCommandResult(msg.id, this.library.handle(command));
+      case 'copy_key':
+      case 'paste_key':
+        return this.keyCommandResult(msg.id, this.clipboard.handle(command));
       case 'rename_key':
       case 'remove_key':
       case 'set_key_color':
@@ -628,7 +652,10 @@ export class FakeCore implements Transport {
   }
 
   private keyCommand(id: number, command: KeyCommand): void {
-    const error = this.keyEdit(command);
+    return this.keyCommandResult(id, this.keyEdit(command));
+  }
+
+  private keyCommandResult(id: number, error: [ErrorCode, string] | null): void {
     return error ? this.reply(id, ...error) : this.reply(id);
   }
 
@@ -672,6 +699,9 @@ export class FakeCore implements Transport {
       profile = runGridCommand(back, before, this.state.visible_slots, this.state.device_model, this.state.selected_key)?.profile ?? before;
       this.scripts.swap(before.name, edit.destination, edit.source);
       slot = edit.source;
+    } else if (edit.kind === 'paste') {
+      profile = this.clipboard.undo(before, edit);
+      slot = edit.slot;
     } else {
       profile = this.keySettings.restore(before, edit.key);
       this.scripts.put(before.name, edit.slot, edit.scripts);

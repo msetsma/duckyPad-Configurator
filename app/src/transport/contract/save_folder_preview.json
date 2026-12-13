@@ -1,6 +1,7 @@
 {
   "scenario": "save_folder_preview",
   "tree": "pro_typical",
+  "state": false,
   "steps": [
     {
       "command": {

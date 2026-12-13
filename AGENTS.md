@@ -30,7 +30,7 @@ This is fork `msetsma/duckyPad-Configurator`. Push to `origin`, never to `upstre
 
 ## Before you push
 
-Run `uv run python -m pytest -n auto`. If `app/` changed, also run `pnpm typecheck && pnpm depcruise && pnpm test` in `app/`. PR CI runs only the quick Linux tier.
+Run `uv run python -m pytest -n auto`. If `app/` changed, also run `pnpm typecheck && pnpm depcruise && pnpm test` in `app/`. App PRs run the quick Linux tier, including Playwright against the fake backend. The separate shots workflow uploads light and dark screenshots for review.
 
 ## Records
 

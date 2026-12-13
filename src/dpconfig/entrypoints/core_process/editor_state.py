@@ -11,10 +11,12 @@ from dpconfig.domain.profile_codec import Rgb
 from dpconfig.domain.profile_limit import max_profile_count
 from dpconfig.domain.script_text import is_blank_script
 from dpconfig.entrypoints.core_process.editor_view import EditorView, selected_row
+from dpconfig.entrypoints.core_process.key_clipboard import clipboard_view
 from dpconfig.entrypoints.core_process.key_undo import undo_view, undoable
 from dpconfig.entrypoints.core_process.protocol import (
     AppUpdate,
     EditorCheck,
+    KeyClipView,
     KeyEditor,
     KeyNameLimitKind,
     KeyUndo,
@@ -107,6 +109,7 @@ class EditorFields(TypedDict):
     tab: ScriptTab
     key_editor: KeyEditor | None
     key_undo: KeyUndo | None
+    clipboard: KeyClipView | None
     user_header: str
     header_check: EditorCheck | None
     app_update: AppUpdate | None
@@ -134,6 +137,7 @@ def state_fields(app: AppState, view: EditorView) -> EditorFields:
         tab=view.tab,
         key_editor=None if profile is None else _key_editor(app, view, profile),
         key_undo=undo_view(undoable(view.key_undo, profile, key_grid_flow.shown_slots(app))),
+        clipboard=clipboard_view(app.session.clipboard),
         user_header='\n'.join(app.session.settings.user_header_line_list),
         header_check=view.header_check,
         app_update=view.app_update,
