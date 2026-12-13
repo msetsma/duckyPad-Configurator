@@ -64,6 +64,7 @@ const IDLE: Omit<State, 'version'> = {
   key_editor: null,
   key_undo: null,
   clipboard: null,
+  snippets: [],
   user_header: '',
   header_check: null,
   app_update: null,
