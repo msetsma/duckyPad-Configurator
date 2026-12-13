@@ -18,7 +18,7 @@ export interface ScriptHost {
   profiles(): ProfileView[];
   setProfile(index: number, profile: ProfileView): void;
   publish(change: Partial<Omit<State, 'type' | 'version'>>): void;
-  ask(question: Omit<Question, 'type' | 'id' | 'choices' | 'devices' | 'buttons'>): Promise<unknown>;
+  ask(question: Omit<Question, 'type' | 'id' | 'choices' | 'devices' | 'buttons' | 'preview'>): Promise<unknown>;
   /** The selected slot's editor without its script and check: the name box text and whether a key is there. */
   keyEditor(profile: ProfileView, slot: number): KeyEditor;
 }
@@ -53,6 +53,9 @@ export class FakeScripts {
   private lastListing: string | null = null;
   /** Whether a script or the header changed since the load. */
   changed = false;
+  /** The profiles whose scripts changed since the load or the last Save, and whether the header did (Save's preview). */
+  readonly changedProfiles = new Set<string>();
+  headerChanged = false;
 
   constructor(private readonly host: ScriptHost) {}
 
@@ -83,6 +86,7 @@ export class FakeScripts {
         return null;
       case 'store_header':
         this.changed ||= command.text !== state.user_header;
+        this.headerChanged ||= command.text !== state.user_header;
         this.host.publish({ user_header: command.text, header_check: toyCheck(command.text), unsaved: this.changed || state.unsaved });
         return null;
     }
@@ -174,6 +178,8 @@ export class FakeScripts {
   /** A Save ended well: the scripts and the header as they are now count as saved. */
   markSaved(): void {
     this.changed = false;
+    this.changedProfiles.clear();
+    this.headerChanged = false;
   }
 
   /** A key's script marks as the core sends them: a press script that is not blank, and the scripts the toy check refuses. */
@@ -189,6 +195,8 @@ export class FakeScripts {
     this.scripts.clear();
     loaded.forEach((script, key) => this.scripts.set(key, script));
     this.changed = false;
+    this.changedProfiles.clear();
+    this.headerChanged = false;
     this.check = null;
     this.lastListing = null;
   }
@@ -199,6 +207,7 @@ export class FakeScripts {
     if (!shown || this.script(profile.name, shown, command.tab) === command.text) return;
     this.scripts.set(`${profile.name}:${command.slot}:${command.tab}`, command.text);
     this.changed = true;
+    this.changedProfiles.add(profile.name);
     const keys = profile.keys.map((k) => k.slot === command.slot && command.tab === 'release'
       ? { ...k, has_release_script: command.text.trim() !== '' } : k);
     this.host.setProfile(command.profile, { ...profile, keys });

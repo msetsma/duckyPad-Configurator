@@ -1,4 +1,4 @@
-"""The messages a Save sends while it runs: its steps and what its sync changed (F18 R9).
+"""The messages a Save sends while it runs: its steps, what its sync changes before (F21) and after (F18 R9).
 
 Part of the message contract: ``protocol`` re-exports every name here, and the
 TypeScript types are generated from ``protocol``. Kept apart only to keep ``protocol`` short.
@@ -10,7 +10,7 @@ from typing import Literal
 from dpconfig.entrypoints.core_process.records import Record
 
 
-__all__ = ['SaveResult', 'SaveStep', 'SaveStepName']
+__all__ = ['SavePreview', 'SaveResult', 'SaveStep', 'SaveStepName']
 
 
 class SaveStepName(StrEnum):
@@ -37,6 +37,17 @@ class SaveResult(Record):
     each sorted; ``other``: it also changed files outside the profile folders (the profile list, the user header)."""
 
     type: Literal['save_result'] = 'save_result'
+    added: tuple[str, ...]
+    changed: tuple[str, ...]
+    removed: tuple[str, ...]
+    other: bool
+
+
+class SavePreview(Record):
+    """What Save's sync will change on the target, shown before it writes (F21, ``QuestionKind.SAVE_PREVIEW``): the
+    profile names it adds, changes and removes, each sorted; ``other``: it also changes files outside the profile
+    folders (the profile list, the user header)."""
+
     added: tuple[str, ...]
     changed: tuple[str, ...]
     removed: tuple[str, ...]

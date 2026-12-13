@@ -185,8 +185,8 @@ def make_peer_plain() -> Iterator[Peer]:
 def test_the_first_state_shows_the_start_settings_from_the_environment() -> None:
     """``DUCKYPAD_BACKUP_KEEP`` and ``DUCKYPAD_UI_SCALE`` reach ``State.settings``; unset, the defaults (F10, A4)."""
     config = AppConfig.from_env({'DUCKYPAD_BACKUP_KEEP': '3', 'DUCKYPAD_UI_SCALE': '1.5'})
-    assert start_settings(config) == AppSettings(backup_keep=3, ui_scale=1.5)
-    assert start_settings(AppConfig.from_env({})) == AppSettings(backup_keep=20, ui_scale=1.0)
+    assert start_settings(config) == AppSettings(backup_keep=3, ui_scale=1.5, save_preview=True)
+    assert start_settings(AppConfig.from_env({})) == AppSettings(backup_keep=20, ui_scale=1.0, save_preview=True)
 
     def build(writer: LineWriter, app: AppState) -> Any:
         return build_core(writer, app, Adapters.real(config), settings=start_settings(config))
@@ -195,7 +195,7 @@ def test_the_first_state_shows_the_start_settings_from_the_environment() -> None
     try:
         peer.hello()
         peer.send({'type': 'cmd', 'id': 1, 'command': {'name': 'get_state'}})
-        assert peer.recv_until_type('state')['settings'] == {'backup_keep': 3, 'ui_scale': 1.5}
+        assert peer.recv_until_type('state')['settings'] == {'backup_keep': 3, 'ui_scale': 1.5, 'save_preview': True}
     finally:
         peer.close()
 

@@ -2,14 +2,14 @@
 // dpconfig.entrypoints.core_process.ts_types. Do not edit; regenerate from the repo root with
 // uv --directory src run python -m dpconfig.entrypoints.core_process.ts_types
 
-export const PROTOCOL = 11;
+export const PROTOCOL = 12;
 
 /** `State.operation` while another core holds the one-core lock: every edit and operation is refused. */
 export const OTHER_SESSION = 'other_session';
 
 export type ClientMessage = Hello | CommandMessage | Answer | Flushed;
 
-export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FlashFirmware | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | UndoKeyEdit | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
+export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FlashFirmware | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SetSavePreview | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | UndoKeyEdit | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
 
 export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress | SaveStep | SaveResult;
 
@@ -189,6 +189,17 @@ export interface OpenAppFolder {
 export interface SetBackupKeep {
   readonly name: 'set_backup_keep';
   readonly keep: number;
+}
+
+/**
+ * Whether Save shows what it will change and waits for an OK before it writes (F21, an app setting).
+ *
+ * The core starts with it on; this replaces it for every later Save until the core ends
+ * (``State.settings``). Off, Save asks no preview question. It needs nothing loaded.
+ */
+export interface SetSavePreview {
+  readonly name: 'set_save_preview';
+  readonly on: boolean;
 }
 
 /** Select profile ``index`` (0-based): expansion module 1, no key selected (``key_grid_flow.select_profile``). */
@@ -498,7 +509,8 @@ export interface ErrorMessage {
  *
  * Questions come one at a time. ``choices`` holds the rows of ``pick_device`` as text, and
  * ``devices`` the same rows as columns; both are empty for every other kind. ``buttons``: what the
- * buttons say; null leaves the UI's Yes and No, OK and Cancel, or OK.
+ * buttons say; null leaves the UI's Yes and No, OK and Cancel, or OK. ``preview``: what Save will change,
+ * for ``save_preview`` only (F21).
  */
 export interface Question {
   readonly type: 'question';
@@ -509,6 +521,7 @@ export interface Question {
   readonly choices: readonly string[];
   readonly devices: readonly DeviceChoice[];
   readonly buttons: QuestionButtons | null;
+  readonly preview: SavePreview | null;
 }
 
 /**
@@ -555,12 +568,14 @@ export interface SaveResult {
 
 /**
  * The app settings the core holds: ``backup_keep``, how many model backups a finished Save keeps
- * (``SetBackupKeep``; at start ``DUCKYPAD_BACKUP_KEEP`` or 20), and ``ui_scale``, ``DUCKYPAD_UI_SCALE``
- * or 1 (A4), which the UI takes as its default zoom.
+ * (``SetBackupKeep``; at start ``DUCKYPAD_BACKUP_KEEP`` or 20), ``ui_scale``, ``DUCKYPAD_UI_SCALE``
+ * or 1 (A4), which the UI takes as its default zoom, and ``save_preview``, whether Save asks the
+ * ``save_preview`` question before it writes (``SetSavePreview``; on at start, F21).
  */
 export interface AppSettings {
   readonly backup_keep: number;
   readonly ui_scale: number;
+  readonly save_preview: boolean;
 }
 
 /**
@@ -766,8 +781,21 @@ export interface QuestionButtons {
  * ``showinfo``, ``showerror``, ``showwarning``: null, once the user closed the message.
  * ``askdirectory``, ``askopenfilename``: a path, '' for Cancel.
  * ``pick_device``: the index of the chosen row of ``choices``, -1 for Cancel.
+ * ``save_preview``: a bool, True to Save what ``Question.preview`` lists (F21); no answer is False, so Save stops.
  */
-export type QuestionKind = 'askyesno' | 'askokcancel' | 'askyesno_warning' | 'showinfo' | 'showerror' | 'showwarning' | 'askdirectory' | 'askopenfilename' | 'pick_device';
+export type QuestionKind = 'askyesno' | 'askokcancel' | 'askyesno_warning' | 'showinfo' | 'showerror' | 'showwarning' | 'askdirectory' | 'askopenfilename' | 'pick_device' | 'save_preview';
+
+/**
+ * What Save's sync will change on the target, shown before it writes (F21, ``QuestionKind.SAVE_PREVIEW``): the
+ * profile names it adds, changes and removes, each sorted; ``other``: it also changes files outside the profile
+ * folders (the profile list, the user header).
+ */
+export interface SavePreview {
+  readonly added: readonly string[];
+  readonly changed: readonly string[];
+  readonly removed: readonly string[];
+  readonly other: boolean;
+}
 
 /**
  * A step of Save the UI shows (F18 R9). ``backup`` writes the new backup and copies the target's files next to
