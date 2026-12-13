@@ -1,9 +1,11 @@
-// Slice 4.10, the open part of 4.8 and F18 R10: the app settings. The theme (A3), the zoom (A4) and the
-// number of backups Save keeps (B23). The app menu opens it; the shortcut list is its own sheet (`ShortcutSheet.tsx`).
+// Slice 4.10, the open part of 4.8 and F18 R10: the app settings. The theme (A3), the zoom (A4), the
+// number of backups Save keeps (B23) and whether Save shows its preview first (F21). The app menu opens it; the shortcut list is its own sheet (`ShortcutSheet.tsx`).
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from '@ui-sdk/react/dialog';
 import { Input } from '@ui-sdk/react/input';
 import { useState } from 'react';
 import { BACKUP_KEEP_MAX, parseBackupKeep, type BackupKeep } from './backupKeep';
+import { Toggle } from './ProfileSettings';
+import type { SavePreviewSetting } from './savePreview';
 import { THEME_CHOICES, type ThemeChoice } from './theme';
 import { ZOOM_STEPS, type Zoom } from './zoom';
 import { Button } from './Button';
@@ -13,9 +15,10 @@ export interface SettingsProps {
   onTheme: (choice: ThemeChoice) => void;
   zoom: Zoom;
   backupKeep: BackupKeep;
+  savePreview: SavePreviewSetting;
 }
 
-export function SettingsDialog({ theme, onTheme, zoom, backupKeep, onClose }: SettingsProps & { onClose: () => void }) {
+export function SettingsDialog({ theme, onTheme, zoom, backupKeep, savePreview, onClose }: SettingsProps & { onClose: () => void }) {
   const [draft, setDraft] = useState(backupKeep.value === null ? '' : String(backupKeep.value));
   const keep = parseBackupKeep(draft);
   // The count goes to the core on Enter and when the box loses the focus (the Close button takes it). Escape
@@ -62,6 +65,14 @@ export function SettingsDialog({ theme, onTheme, zoom, backupKeep, onClose }: Se
               : 'After each Save, older backups are deleted. The newest 5 of each duckyPad model and the backups in use always stay.'}
           </p>
         </form>
+        <section aria-labelledby="settings-save">
+          <h3 id="settings-save">Saving</h3>
+          <Toggle label="Show Save preview" checked={savePreview.value ?? true} readOnly={false}
+            disabled={savePreview.value === null || savePreview.busy} onChange={savePreview.choose}
+            hint={savePreview.busy
+              ? 'Wait for the running operation to end, then change it.'
+              : 'Before Save writes, list the profiles it adds, changes and removes, and wait for Save or Cancel.'} />
+        </section>
         <div className="question-actions">
           <DialogClose render={<Button tier="primary" />}>Close</DialogClose>
         </div>

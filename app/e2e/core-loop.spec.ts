@@ -66,6 +66,9 @@ test('2020 over USB: Connect, pick a profile by shortcut, change a key, Save and
 
   // Put it on the pad: the result names the changed profile, and nothing is unsaved after.
   await press(page, 'Control+s');
+  const preview = page.getByRole('alertdialog', { name: 'Save these changes?' });
+  await expect(preview.getByRole('region', { name: 'Changed profiles' })).toHaveText(/Media/);
+  await preview.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(status).toContainText('Done!');
   await expect(status).toContainText('Changed Media.');
   await expect(page.getByText('Unsaved', { exact: true })).toHaveCount(0);
@@ -98,6 +101,7 @@ test('Pro from a folder by Ctrl+O: turn the module page by key, then Save to its
     window.__fakeCore!.saveSetup = { skipped: [], staleKeyFiles: [], failSync: false, eject: 'timeout' };
   });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await question.getByRole('button', { name: 'Save', exact: true }).click(); // the preview (F21)
   await expect(question).toContainText('Do not unplug the duckyPad');
   const steps = page.getByRole('list', { name: 'Save steps' });
   await expect(steps.getByRole('listitem')).toHaveText(['Compile', 'Backup', 'Write', 'Eject', 'Reboot']);
@@ -137,6 +141,7 @@ test('a script error stops Save and names its key; the fixed script saves', asyn
   await expect(script).toHaveText('CONTROL c');
   await expect(page.getByRole('region', { name: 'Script' }).getByRole('status')).toHaveText('Code seems OK...');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await question.getByRole('button', { name: 'Save', exact: true }).click(); // the preview (F21)
   await expect(status).toContainText('Done!');
 });
 

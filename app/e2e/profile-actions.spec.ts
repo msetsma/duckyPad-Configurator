@@ -38,11 +38,11 @@ test('edit profile names, order and membership in a local session', async ({ pag
 
   await action('Remove');
   await expect(question).toContainText('Remove profile "CAF MODE" and all its keys?');
-  await expect(question.getByRole('button', { name: 'No' })).toBeFocused();
-  await question.getByRole('button', { name: 'No' }).click();
+  await expect(question.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await question.getByRole('button', { name: 'Cancel' }).click();
   await expect(tab('CAF MODE')).toHaveAttribute('aria-selected', 'true');
   await action('Remove');
-  await question.getByRole('button', { name: 'Yes' }).click();
+  await question.getByRole('button', { name: 'Remove profile' }).click();
   await expect(tab('CAF MODE')).toHaveCount(0);
   await expect(tab('Media')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('Unsaved', { exact: true })).toHaveCount(0);

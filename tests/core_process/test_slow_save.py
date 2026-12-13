@@ -62,7 +62,7 @@ class Child:
         return message
 
     def run(self, cid: int, command: dict[str, Any]) -> list[dict[str, Any]]:
-        """Send a command, answer its questions (Yes, OK, closed), return its messages up to the reply."""
+        """Send a command, answer its questions (Yes, OK, Save, closed), return its messages up to the reply."""
         self.send({'type': 'cmd', 'id': cid, 'command': command})
         return self.until_reply(cid)
 
@@ -73,7 +73,9 @@ class Child:
             got.append(message)
             if message['type'] == 'question':
                 kind = message['kind']
-                self.send({'type': 'answer', 'id': message['id'], 'value': kind.startswith('ask') or None})
+                self.send(
+                    {'type': 'answer', 'id': message['id'], 'value': kind.startswith(('ask', 'save_preview')) or None}
+                )
             if message['type'] == 'flush':
                 self.send({'type': 'flushed', 'id': message['id'], 'edits': []})
             if message['type'] == 'reply' and message['id'] == cid:
@@ -121,6 +123,9 @@ def test_a_save_in_its_writes_refuses_commands_and_outlives_end_of_input(tmp_pat
         deleting = child.recv()
     assert deleting['kind'] == 'askyesno_warning'
     child.send({'type': 'answer', 'id': deleting['id'], 'value': True})
+    preview = child.recv()
+    assert preview['kind'] == 'save_preview'
+    child.send({'type': 'answer', 'id': preview['id'], 'value': True})
     _wait_for(tmp_path / 'gate.reached')
 
     child.send({'type': 'cmd', 'id': 3, 'command': {'name': 'connect'}})

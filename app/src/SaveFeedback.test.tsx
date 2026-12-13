@@ -14,6 +14,9 @@ const status = () => screen.getByTestId('status');
 const saveButton = () => screen.getByRole('button', { name: /^(Save|Saving\.\.\.)$/ });
 const unsaved = () => screen.queryByText('Unsaved', { exact: true });
 const steps = () => screen.queryByRole('list', { name: 'Save steps' });
+/** Save's preview (F21, on by default): press its Save. */
+const confirmPreview = async (user: User) =>
+  user.click(within(await screen.findByRole('alertdialog', { name: 'Save these changes?' })).getByRole('button', { name: 'Save' }));
 
 async function start() {
   const core = new FakeCore();
@@ -64,7 +67,7 @@ describe('Save feedback in the status bar', () => {
     const { core, user } = await start();
     await openFolder(user);
     command(core, 900, { name: 'remove_profile' });
-    await user.click(within(await screen.findByRole('alertdialog', { name: 'Remove profile' })).getByRole('button', { name: 'Yes' }));
+    await user.click(within(await screen.findByRole('alertdialog', { name: 'Remove profile' })).getByRole('button', { name: 'Remove profile' }));
     await user.click(saveButton());
     const ask = await screen.findByRole('alertdialog', { name: 'Delete profiles?' });
     const track = steps()!;
@@ -73,7 +76,8 @@ describe('Save feedback in the status bar', () => {
     expect(within(track).getByText('Compile').closest('li')).toHaveClass('done');
     expect(within(track).getByText('Write').closest('li')).toHaveClass('todo');
 
-    await user.click(within(ask).getByRole('button', { name: 'Yes' }));
+    await user.click(within(ask).getByRole('button', { name: 'Delete 1 profile' }));
+    await confirmPreview(user);
     await vi.waitFor(() => expect(status()).toHaveTextContent('Done!'));
     expect(steps()).toBeNull();
     expect(status()).toHaveTextContent('Removed Shortcuts.');
@@ -84,6 +88,7 @@ describe('Save feedback in the status bar', () => {
     command(core, 900, { name: 'new_profile', new_name: 'Photo' });
     await vi.waitFor(() => expect(unsaved()).toBeInTheDocument());
     await user.click(saveButton());
+    await confirmPreview(user);
     await vi.waitFor(() => expect(status()).toHaveTextContent('Done!'));
     const sent = core.emitted.flatMap((m) => (m.type === 'save_step' ? [m.step] : []));
     expect(sent).toEqual(['compile', 'backup', 'write', 'eject', 'reboot']);
@@ -95,6 +100,7 @@ describe('Save feedback in the status bar', () => {
     const { user } = await start();
     await openFolder(user);
     await user.click(saveButton());
+    await confirmPreview(user);
     await vi.waitFor(() => expect(status()).toHaveTextContent('Done!'));
     expect(status()).toHaveTextContent('Nothing to change: the folder already matched.');
   });
@@ -104,6 +110,7 @@ describe('Save feedback in the status bar', () => {
     core.saveSetup = { ...core.saveSetup, eject: 'timeout' };
     command(core, 900, { name: 'new_profile', new_name: 'Photo' });
     await user.click(saveButton());
+    await confirmPreview(user);
     const warning = await screen.findByRole('alertdialog', { name: 'Do not unplug yet' });
     expect(within(steps()!).getByText('Eject').closest('li')).toHaveAttribute('aria-current', 'step');
     await user.click(within(warning).getByRole('button', { name: 'OK' }));
@@ -127,6 +134,7 @@ describe('Save feedback in the status bar', () => {
     const { core, user } = await start();
     await openFolder(user);
     await user.click(saveButton());
+    await confirmPreview(user);
     await vi.waitFor(() => expect(status()).toHaveTextContent('already matched'));
     act(() => core.publish({ unsaved: true }));
     await vi.waitFor(() => expect(status()).not.toHaveTextContent('already matched'));

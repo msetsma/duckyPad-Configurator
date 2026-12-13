@@ -85,7 +85,7 @@ class Ui:
             match message['type']:
                 case 'question':
                     self.questions.append((message['kind'], message['title']))
-                    default = message['kind'].startswith('ask') or None
+                    default = message['kind'].startswith(('ask', 'save_preview')) or None
                     value = (answers or {}).get(message['title'] or '', default)
                     self.send({'type': 'answer', 'id': message['id'], 'value': value})
                 case 'flush':
@@ -130,6 +130,7 @@ def test_load_edit_and_save_a_local_folder_driven_only_by_messages(tmp_path: Pat
     ui.pending = [{'name': 'store_script', 'profile': 0, 'slot': 0, 'tab': 'press', 'text': 'STRING last'}]
 
     ui.ok({'name': 'save'})
+    assert ('save_preview', 'Save these changes?') in ui.questions  # F21: on by default, answered Save
     assert ui.pending == []
     assert ui.statuses[-1] == 'Done!'
     assert ui.state['unsaved'] is False

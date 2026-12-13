@@ -19,7 +19,8 @@ function foreground(color: string): string {
   return part(1) * 0.299 + part(3) * 0.587 + part(5) * 0.114 > DARK_TEXT_LUMA ? 'black' : 'white';
 }
 
-function keyNumber(slot: number, model: DeviceModel): number {
+/** A key's file number: slot + 1 on a Pro, the 2020 number on a 2020. */
+export function keyNumber(slot: number, model: DeviceModel): number {
   return model === 'dp20' ? Math.floor(slot / 4) * 3 + (slot % 4) + 1 : slot + 1;
 }
 

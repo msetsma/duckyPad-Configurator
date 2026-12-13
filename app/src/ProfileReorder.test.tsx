@@ -146,7 +146,7 @@ describe('profile reorder', () => {
     const { user } = await openThree();
     await user.click(screen.getByRole('button', { name: 'Profile actions' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Remove' }));
-    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Yes' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove profile' }));
     await vi.waitFor(() => expect(order()).toEqual(['Shortcuts', 'Media']));
     expect(await screen.findByRole('heading', { name: 'Media' })).toBeVisible();
     expect(screen.getByRole('tab', { name: 'Media' })).toHaveAttribute('aria-selected', 'true');

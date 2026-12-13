@@ -1,0 +1,209 @@
+{
+  "scenario": "save_folder_edits",
+  "tree": "pro_typical",
+  "state": false,
+  "steps": [
+    {
+      "command": {
+        "name": "open_folder",
+        "path": "<folder>"
+      },
+      "answers": [
+        true,
+        true
+      ]
+    },
+    {
+      "command": {
+        "name": "save"
+      },
+      "answers": [
+        true
+      ]
+    },
+    {
+      "command": {
+        "name": "store_header",
+        "text": "DEFINE HDR_DELAY 30\nFUN GREET()\n    STRING hi\nEND_FUN\n"
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "save"
+      },
+      "answers": [
+        true
+      ]
+    },
+    {
+      "command": {
+        "name": "select_profile",
+        "index": 1
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "select_key",
+        "slot": 0
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "store_script",
+        "profile": 1,
+        "slot": 0,
+        "tab": "press",
+        "text": "STRING edited"
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "select_profile",
+        "index": 0
+      },
+      "answers": []
+    },
+    {
+      "command": {
+        "name": "save"
+      },
+      "answers": [
+        true
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "type": "question",
+      "kind": "askyesno",
+      "title": null,
+      "message": "Which duckyPad model was this backup made from?",
+      "buttons": {
+        "yes": "Open as Pro",
+        "no": "Open as 2020",
+        "danger": false
+      },
+      "preview": null
+    },
+    {
+      "type": "question",
+      "kind": "askyesno",
+      "title": null,
+      "message": "Which duckyPad are you planning to use this backup on?",
+      "buttons": {
+        "yes": "Use on Pro",
+        "no": "Use on 2020",
+        "danger": false
+      },
+      "preview": null
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "question",
+      "kind": "save_preview",
+      "title": "Save these changes?",
+      "message": "Save makes the folder match the app. Nothing is written until you press Save.",
+      "buttons": {
+        "yes": "Save",
+        "no": "Cancel",
+        "danger": false
+      },
+      "preview": {
+        "added": [],
+        "changed": [
+          "Coding",
+          "Gaming",
+          "Media"
+        ],
+        "removed": [],
+        "other": false
+      }
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "question",
+      "kind": "save_preview",
+      "title": "Save these changes?",
+      "message": "Save makes the folder match the app. Nothing is written until you press Save.",
+      "buttons": {
+        "yes": "Save",
+        "no": "Cancel",
+        "danger": false
+      },
+      "preview": {
+        "added": [],
+        "changed": [
+          "Coding"
+        ],
+        "removed": [],
+        "other": true
+      }
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    },
+    {
+      "type": "question",
+      "kind": "save_preview",
+      "title": "Save these changes?",
+      "message": "Save makes the folder match the app. Nothing is written until you press Save.",
+      "buttons": {
+        "yes": "Save",
+        "no": "Cancel",
+        "danger": false
+      },
+      "preview": {
+        "added": [],
+        "changed": [
+          "Media"
+        ],
+        "removed": [],
+        "other": false
+      }
+    },
+    {
+      "type": "reply",
+      "ok": true,
+      "error": null
+    }
+  ]
+}

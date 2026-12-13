@@ -200,6 +200,20 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .inspector-panel[hidden] { display: none; }
 .inspector-hint { margin: 0; color: var(--ink-2); }
 
+/* Snippets shares the inspector with the key being saved or replaced. */
+@media (max-width: 1100px) { .inspector-tab { padding-inline: 7px; } }
+.snippet-heading h3 { margin: 0 0 var(--space-1); font: 600 var(--text-lg)/1.2 var(--font-display); }
+.snippet-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
+.snippet-form select { grid-column: 1 / -1; }
+.snippets { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
+.snippets li { min-width: 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-lg);
+  background: var(--surface); overflow-wrap: anywhere; }
+.snippet-look, .snippet-actions { display: flex; align-items: center; gap: var(--space-2); }
+.snippet-look { color: var(--ink-2); margin: var(--space-1) 0 var(--space-2); font-size: var(--text-sm); }
+.snippet-look span { width: 12px; height: 12px; flex: none; border-radius: 3px; border: 1px solid var(--edge); }
+.snippet-actions { flex-wrap: wrap; gap: var(--space-1); }
+.snippet-actions input { flex-basis: 100%; }
+
 /* Settings (KeySettings, ProfileSettings): a heading, then rows of a label on the left and its control on the right. */
 .key-settings [hidden] { display: none; }
 .key-settings, .profile-settings { margin: 0; padding: 0; min-width: 0; border: 0; display: flex; flex-direction: column; gap: var(--space-3); }
@@ -211,6 +225,8 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
   border: 1px solid var(--line-2); border-radius: var(--radius-md); font: 600 9.5px/1.05 var(--font); text-align: center; white-space: pre; }
 .slot-mark.empty { border: 1px dashed var(--edge); background: var(--surface); }
 .slot-mark.knob { border: 2px solid var(--edge); border-radius: 50%; background: radial-gradient(circle, var(--surface) 0 52%, var(--surface-2) 54%); }
+.key-clip { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.key-clip[hidden] { display: none; }
 .btn.small { --control-h: var(--control-h-sm); padding: 0 var(--space-2); font-size: var(--text-sm); }
 .setting-label { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); font-size: var(--text-sm); font-weight: 600; }
 .setting-label small, .setting-text small, .setting-toggle small { color: var(--ink-2); font-size: var(--text-sm); font-weight: 400; }
@@ -433,6 +449,17 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 /* A long core text (Save's lists, WN-18) scrolls inside; the title and the buttons stay in view. */
 .question[data-kind] p { max-height: 60vh; overflow: auto; }
 .question-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
+/* F21: Save's preview. The lists scroll together, so the title and the buttons stay in view; a Save that removes
+   profiles gets the danger edge of its Save button. */
+.question[data-kind="save_preview"] { border-top: 4px solid var(--accent); }
+.question[data-kind="save_preview"][data-danger] { border-top-color: var(--danger); }
+.save-preview { display: grid; gap: var(--space-3); max-height: 50vh; overflow: auto; margin: 0 0 var(--space-3); border-radius: var(--radius-sm); }
+.save-preview:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+.save-preview-list h3 { margin: 0 0 var(--space-1); font-size: var(--text-base); color: var(--ink-2); }
+.save-preview-count { font: var(--text-sm)/1 var(--mono); color: var(--ink-3); }
+.save-preview-list ul { margin: 0; padding-left: 1.25em; display: grid; gap: 2px; }
+.save-preview-list[data-change="removed"] h3, .save-preview-list[data-change="removed"] li { color: var(--danger); }
+.question p.save-preview-other { margin: 0; color: var(--ink-2); max-height: none; }
 .question-backdrop { position: fixed; inset: 0; background: var(--scrim); }
 /* The key name: one box per line, each with its letter counter (F18 R5). */
 .key-name { display: grid; gap: 6px; }
