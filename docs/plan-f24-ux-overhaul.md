@@ -29,6 +29,12 @@ The core process, the protocol and the save and load code do not change. F24 is 
 
 The owner placed F24 after F8. The design steps (D1 to D4) write no production code, so they cannot conflict with F8. This plan proposes that D1 to D4 start once F8's Save and Deploy design is written down, and that U0 to U8 start after F8 merges. The owner confirms or moves this.
 
+### Status on 2026-12-14
+
+- D1 and D2 are written on branch `feat/f24-d1-d2`, ahead of F8's design by the owner's go of 2026-12-14: [jobs.md](ui-redesign/f24/jobs.md), `app/shots/tasks.spec.ts`, [references.md](ui-redesign/f24/references.md), [polish.md](ui-redesign/f24/polish.md) and [guides.md](ui-redesign/f24/guides.md). Both wait at their owner gates.
+- D3 waits for three things: the owner approves the D1 targets, picks the D2 directions, and F8's Save and Deploy design is written (it decides where Save and Deploy sit in every layout).
+- Nothing in `app/src` changes before U0.
+
 | Step | Title | Depends on | Owner gate |
 |---|---|---|---|
 | D1 | Jobs, success criteria and a measured baseline | F8 design written | yes, approve the criteria |
@@ -80,7 +86,22 @@ These checks are built once, in D1 and U0, and every later PR reruns them.
 - **Contrast check** (in `app/src/tokens.test.ts`, extended in U0). It fails when any text and background token pair in any theme is below WCAG AA (4.5:1 for body text, 3:1 for large text and controls).
 - **Latency probe** (in `tasks.spec.ts`). It measures the time from a click on a key to an editor that accepts input, and from a click on a profile to a drawn pad. Measure `master` first and record the baseline in D1.
 
-- **Polish review** (owner request 2026-12-14). Every U PR from U2 on runs the polish bar in [polish.md](ui-redesign/f24/polish.md) and the Vercel Web Interface Guidelines over the regions it changes, and lists in its description any item it fails, with the reason. [guides.md](ui-redesign/f24/guides.md) names the guides each step reads first.
+- **Polish checks** (built in U0; owner request 2026-12-14). The polish bar in [polish.md](ui-redesign/f24/polish.md) runs as two checks, so no PR relies on a reviewer remembering it:
+  - `app/src/polish.test.ts` reads the style files. It fails on a raw colour outside the theme files, a `font-size` or `border-radius` that is not a token, and a `box-shadow` outside the floating-surface rules. Today's count, measured on 2026-12-14 in `app/src/styles.css`: 1 raw `font-size` (10px) and 10 raw radii (3px, 2px, 5px); raw colours still to be split from the token blocks in U0. U0 records today's offenders as a known list; each later PR may only shrink it, and U7 empties it.
+  - `app/shots/polish.spec.ts` loads the main scenes against the fake backend and reads computed styles: the number of distinct text sizes and weights on the main screen (bar: at most 4 sizes and 2 weights), the elements painted in the accent colour (bar: only Save, Deploy and the selection), and a Tab walk that fails when a focused control shows no visible focus ring. U0 records today's numbers as the baseline.
+- **Polish review** (manual). The items no check can judge: every U PR from U2 on runs the Vercel Web Interface Guidelines over the regions it changes, and lists in its description any item it fails, with the reason. [guides.md](ui-redesign/f24/guides.md) names the guides each step reads first.
+
+### Job targets per PR
+
+Each U PR moves the jobs of its region to their [jobs.md](ui-redesign/f24/jobs.md) target, and every other job stays at or below its baseline. The task script (`pnpm shots --tasks`) is the check. A PR that changes a job's steps edits that job in `tasks.spec.ts` in the same commit.
+
+| PR | Jobs it must bring to target |
+|---|---|
+| U2 shell and navigation | J3 (another profile), J11 (pick among 30), J12 (add a profile) |
+| U3 editor-first workspace | J1 (edit a script), J4 (30 lines in view), J5 (rename), J7 (action builder), J8 (find and fix an error), J9 (copy a key) |
+| U4 pad shows actions | J6 (knob action), J10 (read a profile) |
+| U5 device view | J13 (connect), J14 (backups); J2 (Save, Deploy) once F8 sets its target |
+| U6 to U8 | no job moves; all stay at target |
 
 Every U PR also passes `bash tools/pre-push`, which runs Python, the app tests, Playwright with the fake backend, and the light and dark screenshots.
 
@@ -107,11 +128,12 @@ Every U PR also passes `bash tools/pre-push`, which runs Python, the app tests, 
 - [ ] Depends on: D2.
 - [ ] Files: `docs/ui-redesign/f24/proto/` (throwaway, never imported by `app/src`), `app/shots/export-fixture.mjs`.
 - [ ] Change: write `export-fixture.mjs`, which dumps the fake backend's profiles, keys, scripts and knob actions to JSON. The prototypes load that JSON, so they show real profile data.
+- [ ] Change: unless the owner picks otherwise at the D2 gate, the three layouts are direction A (the script is the screen), direction B (the pad tells the story), and a third that is the better of the two after the owner's first look, each with direction D's separate device view. See [references.md](ui-redesign/f24/references.md).
 - [ ] Change: build three layouts behind one switcher (keys 1, 2 and 3). Each one must support the top D1 jobs. A user can pick a profile, pick a key or a knob, edit the script, and reach Save. Plain HTML, CSS and JavaScript, with neutral grey styling so that the layout is judged and not the colour.
 - [ ] Change: read the D3 guides in [guides.md](ui-redesign/f24/guides.md) first. Each layout notes which of them it follows.
 - [ ] Change: at least one layout must differ from today's three panes in its main idea, for example a full-width editor with the pad as a navigator.
 - [ ] Result: a page the owner opens and uses, at 1280 by 800 and at 900 by 640.
-- [ ] Verification: screenshots of each layout at both sizes. A short recording of the top job in each layout. A table of clicks per D1 job for each layout. The owner picks one layout and names any part of another one that must move into it.
+- [ ] Verification: screenshots of each layout at both sizes. A short recording of the top job in each layout. A table of clicks per D1 job for each layout, made by pointing `tasks.spec.ts` at the prototype page (a `TASKS_URL` setting), so the prototypes are measured by the same script as the app. The owner picks one layout and names any part of another one that must move into it.
 
 ## D4. Visual style and themes on the chosen prototype
 
@@ -126,10 +148,11 @@ Every U PR also passes `bash tools/pre-push`, which runs Python, the app tests, 
 ## U0. refactor: token tiers and a pixel diff check, no visual change
 
 - [ ] Depends on: F8 merged, D4 approved.
-- [ ] Files: `app/src/styles.css` (split into `app/src/styles/`), `app/src/tokens.test.ts`, `app/shots/diff.mjs`.
+- [ ] Files: `app/src/styles.css` (split into `app/src/styles/`), `app/src/tokens.test.ts`, `app/src/polish.test.ts`, `app/shots/polish.spec.ts`, `app/shots/diff.mjs`.
 - [ ] Change: delete unused rules and tokens first. Shape the tiers after Radix Colors' scale and Material Design 3's token roles ([guides.md](ui-redesign/f24/guides.md)). Then move today's tokens into the three tiers from D4, with today's values. Split the styles into one file per tier and one per region.
 - [ ] Result: the app looks exactly as it does today.
-- [ ] Unit: `pnpm test` passes. The contrast check runs on today's palette and records any pair that fails, as a known list.
+- [ ] Change: add the two polish checks (see "Verification that every PR uses"), with today's offenders and numbers as their known list and baseline.
+- [ ] Unit: `pnpm test` passes. The contrast check runs on today's palette and records any pair that fails, as a known list. `polish.test.ts` passes with today's known list.
 - [ ] Live: `pnpm shots` on `master` and on the branch, then `diff.mjs` reports zero changed scenes in light and dark.
 - [ ] Perf: the latency probe is within 5% of the D1 baseline.
 
