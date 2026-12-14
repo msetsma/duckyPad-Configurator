@@ -1,3 +1,5 @@
+<p><img src="docs/images/icon.png" alt="duckyPad Configurator icon" width="96" /></p>
+
 # duckyPad Configurator
 
 The desktop app that configures [duckyPad](https://duckypad.com) macropads: the original **duckyPad (2020)** and the **duckyPad Pro**. It edits macro profiles, compiles each key's duckyScript to bytecode, and writes the result to the device.
