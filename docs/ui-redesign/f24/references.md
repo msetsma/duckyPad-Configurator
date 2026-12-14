@@ -1,6 +1,6 @@
 # F24 D2: references and directions
 
-Step D2 of [plan-f24-ux-overhaul.md](../../plan-f24-ux-overhaul.md). Eleven screenshots of apps that solve a problem close to ours, one idea worth taking from each, and the ideas grouped into four directions. The job numbers (J1 to J14) come from [jobs.md](jobs.md). **The owner picks one or two directions for D3 and a mood for D4.**
+Step D2 of [plan-f24-ux-overhaul.md](../../plan-f24-ux-overhaul.md). Eleven screenshots of apps that solve a problem close to ours, one idea worth taking from each, and the ideas grouped into four directions. [polish.md](polish.md) has notes on the look of the polished apps, closed-source ones included. The job numbers (J1 to J14) come from [jobs.md](jobs.md). **The owner picks one or two directions for D3 and a mood for D4.**
 
 ## Today
 
