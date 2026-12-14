@@ -26,7 +26,7 @@ No app is thrown out. Every one stays a source of layout and interaction ideas: 
 
 ## The polish bar
 
-The owner's goal (2026-12-14): the app must look and feel polished. Whatever direction wins, D4 and U7 meet this bar. Each line can be checked, most by a test or a script that U0 adds.
+The owner's goal (2026-12-14): the app must look and feel polished. Whatever direction wins, D4 and U7 meet this bar, and every U PR from U2 on checks the regions it changes against it. The guides behind it are in [guides.md](guides.md). Each line can be checked, most by a test or a script that U0 adds.
 
 - Every colour is a token. No raw colour value outside the theme files.
 - One accent per theme, used only for the primary action (Save, Deploy) and the current selection.

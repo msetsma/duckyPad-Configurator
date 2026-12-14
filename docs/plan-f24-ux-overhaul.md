@@ -80,6 +80,8 @@ These checks are built once, in D1 and U0, and every later PR reruns them.
 - **Contrast check** (in `app/src/tokens.test.ts`, extended in U0). It fails when any text and background token pair in any theme is below WCAG AA (4.5:1 for body text, 3:1 for large text and controls).
 - **Latency probe** (in `tasks.spec.ts`). It measures the time from a click on a key to an editor that accepts input, and from a click on a profile to a drawn pad. Measure `master` first and record the baseline in D1.
 
+- **Polish review** (owner request 2026-12-14). Every U PR from U2 on runs the polish bar in [polish.md](ui-redesign/f24/polish.md) and the Vercel Web Interface Guidelines over the regions it changes, and lists in its description any item it fails, with the reason. [guides.md](ui-redesign/f24/guides.md) names the guides each step reads first.
+
 Every U PR also passes `bash tools/pre-push`, which runs Python, the app tests, Playwright with the fake backend, and the light and dark screenshots.
 
 ## D1. Jobs, success criteria and a measured baseline
@@ -106,6 +108,7 @@ Every U PR also passes `bash tools/pre-push`, which runs Python, the app tests, 
 - [ ] Files: `docs/ui-redesign/f24/proto/` (throwaway, never imported by `app/src`), `app/shots/export-fixture.mjs`.
 - [ ] Change: write `export-fixture.mjs`, which dumps the fake backend's profiles, keys, scripts and knob actions to JSON. The prototypes load that JSON, so they show real profile data.
 - [ ] Change: build three layouts behind one switcher (keys 1, 2 and 3). Each one must support the top D1 jobs. A user can pick a profile, pick a key or a knob, edit the script, and reach Save. Plain HTML, CSS and JavaScript, with neutral grey styling so that the layout is judged and not the colour.
+- [ ] Change: read the D3 guides in [guides.md](ui-redesign/f24/guides.md) first. Each layout notes which of them it follows.
 - [ ] Change: at least one layout must differ from today's three panes in its main idea, for example a full-width editor with the pad as a navigator.
 - [ ] Result: a page the owner opens and uses, at 1280 by 800 and at 900 by 640.
 - [ ] Verification: screenshots of each layout at both sizes. A short recording of the top job in each layout. A table of clicks per D1 job for each layout. The owner picks one layout and names any part of another one that must move into it.
@@ -114,16 +117,17 @@ Every U PR also passes `bash tools/pre-push`, which runs Python, the app tests, 
 
 - [ ] Depends on: D3.
 - [ ] Files: `docs/ui-redesign/f24/proto/`, `docs/ui-redesign/f24/style.md`.
+- [ ] Change: read the D4 guides in [guides.md](ui-redesign/f24/guides.md) first (Refactoring UI, Practical Typography, Radix Colors, Emil Kowalski). Every style meets the polish bar in [polish.md](ui-redesign/f24/polish.md).
 - [ ] Change: give the chosen prototype two or three visual styles behind the same switcher. Vary the type, the density, the surfaces and the accent use. Each style defines its colours only as tokens in three tiers: base colours, semantic roles (surface, text, border, accent, danger, warning, success), and component roles.
 - [ ] Change: for the chosen style, draft at least three themes, each in light and dark. Run the contrast check on each theme.
-- [ ] Result: `style.md` lists the type scale, the spacing scale, the radius, the motion and every token with its value in each theme.
+- [ ] Result: `style.md` says how its scales and tokens follow the D4 guides, and lists the type scale, the spacing scale, the radius, the motion and every token with its value in each theme.
 - [ ] Verification: screenshots of every style and every theme in light and dark. The contrast check passes. The owner picks one style and the themes that ship.
 
 ## U0. refactor: token tiers and a pixel diff check, no visual change
 
 - [ ] Depends on: F8 merged, D4 approved.
 - [ ] Files: `app/src/styles.css` (split into `app/src/styles/`), `app/src/tokens.test.ts`, `app/shots/diff.mjs`.
-- [ ] Change: delete unused rules and tokens first. Then move today's tokens into the three tiers from D4, with today's values. Split the styles into one file per tier and one per region.
+- [ ] Change: delete unused rules and tokens first. Shape the tiers after Radix Colors' scale and Material Design 3's token roles ([guides.md](ui-redesign/f24/guides.md)). Then move today's tokens into the three tiers from D4, with today's values. Split the styles into one file per tier and one per region.
 - [ ] Result: the app looks exactly as it does today.
 - [ ] Unit: `pnpm test` passes. The contrast check runs on today's palette and records any pair that fails, as a known list.
 - [ ] Live: `pnpm shots` on `master` and on the branch, then `diff.mjs` reports zero changed scenes in light and dark.
@@ -202,6 +206,7 @@ Every U PR also passes `bash tools/pre-push`, which runs Python, the app tests, 
 - [ ] Change: apply the D4 style and add the themes the owner picked. The new style becomes the default theme. Today's palette stays as a theme only if the owner wants it.
 - [ ] Result: the app matches the D4 screenshots.
 - [ ] Unit: the contrast check passes for every theme in light and dark, with an empty known-failures list.
+- [ ] Polish: the full polish bar passes in every theme, light and dark, and the PR lists how it applied Refactoring UI.
 - [ ] Live: `pnpm shots` for every theme in light and dark. Side-by-side images against the D4 screenshots.
 - [ ] Perf: the latency probe is within 5% of U6.
 - [ ] Owner review before merge.
