@@ -1,6 +1,6 @@
 # F24 D2: what the polished apps do
 
-Notes on the look, not the layout, for D4. I compared 44 screenshots: the open-source ones in [refs/](refs/) and closed-source ones kept on the owner's machine only (`refs-closed/`, git-ignored; its README lists each source page). This page holds text only, so it can be committed.
+Notes on the look, not the layout, for the style half of D3. I compared 44 screenshots: the open-source ones in [refs/](refs/) and closed-source ones kept on the owner's machine only (`refs-closed/`, git-ignored; its README lists each source page). This page holds text only, so it can be committed.
 
 ## Which look polished and which do not
 
@@ -16,7 +16,7 @@ No app is thrown out. Every one stays a source of layout and interaction ideas: 
 2. **Surfaces separated by tone, not by lines.** Stream Deck, Zed, Linear and Wootility use two or three steps of one grey, with no border between panes. Vial, iCUE and Touch Portal draw a box around every group. Today our app puts an outline on most buttons and on the action tiles, which reads as busy.
 3. **A clear type scale with few sizes.** One large title (the profile or the item), section headings, then body and a muted caption. Wootility, Figma and Linear stay inside four sizes. iCUE and Keychron use text so small that it reads as noise next to their large keyboard renders.
 4. **One settings row pattern.** Label and a one-line description on the left, the control on the right (Linear, VS Code settings, Wootility's cards). Every option in the app looks the same, so the eye learns it once. Our key flags and profile settings could use it.
-5. **A flat, simple device drawing.** Stream Deck, Keymapp, Oryx and ZMK draw the device as flat rounded tiles in its real layout, and put the content on the keys. The photoreal renders (G HUB, Razer, iCUE) look heavy and leave no room for content. Our dark, glossy pad sits between the two; D4 should decide.
+5. **A flat, simple device drawing.** Stream Deck, Keymapp, Oryx and ZMK draw the device as flat rounded tiles in its real layout, and put the content on the keys. The photoreal renders (G HUB, Razer, iCUE) look heavy and leave no room for content. Our dark, glossy pad sits between the two; D3 should decide.
 6. **Keys show content.** ZMK puts the behaviour on each cap. Keymapp tints modifier keys a pale colour. Stream Deck shows each key's icon. A key with nothing to show looks empty on purpose, not unfinished.
 7. **One icon set.** Linear, Figma and Stream Deck use one line-icon set at one weight. BetterTouchTool and Touch Portal mix colour icons, emoji and glyphs.
 8. **The code editor is a first-class surface.** Home Assistant gives its YAML editor line numbers, muted syntax colours and its own small toolbar (undo, redo, copy, expand). Zed and Insomnia keep syntax colours soft so the code does not shout. Our editor today is a plain box at the foot of a column.
@@ -26,7 +26,7 @@ No app is thrown out. Every one stays a source of layout and interaction ideas: 
 
 ## The polish bar
 
-The owner's goal (2026-12-14): the app must look and feel polished. Whatever direction wins, D4 and U7 meet this bar, and every U PR from U2 on checks the regions it changes against it. The guides behind it are in [guides.md](guides.md). Each line can be checked, most by a test or a script that U0 adds.
+The owner's goal (2026-12-14): the app must look and feel polished. Whatever direction wins, D3 and B3 meet this bar, and B2 and B3 check the regions it changes against it. The guides behind it are in [guides.md](guides.md). Each line can be checked, most by a test or a script that B1 adds.
 
 - Every colour is a token. No raw colour value outside the theme files.
 - One accent per theme, used only for the primary action (Save, Deploy) and the current selection.
@@ -38,9 +38,9 @@ The owner's goal (2026-12-14): the app must look and feel polished. Whatever dir
 - Every text and background pair passes WCAG AA in every theme (the contrast check in the plan).
 - Every control has hover, focus and disabled states, and focus is always visible.
 - Motion: one duration and easing for panels and popovers, and none when the system asks for reduced motion.
-- Empty, loading and error states for every region (U6).
+- Empty, loading and error states for every region (B3).
 
-## What this means for the D4 moods
+## What this means for the moods
 
 - The quiet code-tool mood (direction A) has strong models: Zed, Insomnia and Linear.
 - The calm and airy mood (direction B) has Keymapp, Oryx, Logi Options+ and Stream Deck.
@@ -49,5 +49,5 @@ The owner's goal (2026-12-14): the app must look and feel polished. Whatever dir
 
 ## Questions for the owner
 
-1. Do you agree with the three columns? An app you find polished that sits in the avoid column, or the other way round, changes what D4 aims for.
+1. Do you agree with the three columns? An app you find polished that sits in the avoid column, or the other way round, changes what D3's style aims for.
 2. Should the pad become a flat drawing with content on the keys (point 5), or keep today's glossy look?

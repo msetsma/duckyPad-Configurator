@@ -48,7 +48,7 @@ Targets apply at 1280 by 800 unless the row says otherwise. "No scroll" means 0 
 
 | Probe | Target | Run 1, median / p90 | Run 2, median / p90 |
 |---|---|---|---|
-| Key to editor | At or below the baseline median in U2 to U4; within 5% in U0 and U7 | 45.7 / 54.1 ms | 45.5 / 53.3 ms |
+| Key to editor | At or below the baseline median in B2; within 5% in B1 and B3 | 45.7 / 54.1 ms | 45.5 / 53.3 ms |
 | Profile to pad | Same | 44.6 / 46.7 ms | 46.1 / 47.1 ms |
 
 The median moved by up to 1.5 ms between the two runs, about 3%. That is inside the 5% the plan allows, so a 5% check is usable, but a single run can be off by a frame. A PR compares the median of two runs.
@@ -62,10 +62,10 @@ The median moved by up to 1.5 ms between the two runs, about 3%. That is inside 
 
 ## What the task script does not measure
 
-- Taste and clarity. The owner judges those at the D3 and D4 gates.
+- Taste and clarity. The owner judges those at the D3 gates.
 - Facts of the layout that are not a job: today Open folder and Connect each appear twice on the empty screen, and Update firmware and Flash a file sit next to Save in the status bar. J13 and J14 carry targets for them.
 - The real core process and a real pad. The fake backend has no load time and writes nothing.
-- J10's target needs the script to change when U4 adds the pad hints: a key whose hint shows on the pad then costs no click. U4 makes that change and keeps today's number as the baseline.
+- J10's target needs the script to change when B2 adds the pad hints: a key whose hint shows on the pad then costs no click. B2 makes that change and keeps today's number as the baseline.
 
 ## Questions for the owner (D1 gate)
 

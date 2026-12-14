@@ -1,6 +1,6 @@
 # F24 D2: references and directions
 
-Step D2 of [plan-f24-ux-overhaul.md](../../plan-f24-ux-overhaul.md). Eleven screenshots of apps that solve a problem close to ours, one idea worth taking from each, and the ideas grouped into four directions. [polish.md](polish.md) has notes on the look of the polished apps, closed-source ones included. The job numbers (J1 to J14) come from [jobs.md](jobs.md). **The owner picks one or two directions for D3 and a mood for D4.**
+Step D2 of [plan-f24-ux-overhaul.md](../../plan-f24-ux-overhaul.md). Eleven screenshots of apps that solve a problem close to ours, one idea worth taking from each, and the ideas grouped into four directions. [polish.md](polish.md) has notes on the look of the polished apps, closed-source ones included. The job numbers (J1 to J14) come from [jobs.md](jobs.md). **The owner picks one or two directions for D3 and a mood for its style.**
 
 ## Today
 
@@ -22,13 +22,13 @@ The profile list, the pad and the inspector have equal weight. The script editor
 | 07 | [Input Remapper](refs/07-input-remapper.png) | Devices, Presets and Editor are separate top-level views, so the editor is not crowded by device controls. Input list beside a text editor with autocomplete. | J1, J13, J14 |
 | 08 | [Karabiner-Elements](refs/08-karabiner-elements.png) | A native settings sidebar (modifications, devices, profiles, misc): each concern has one place. The red marks are from its docs. | J12, J14 |
 | 09 | [VS Code](refs/09-vscode.png) | The editor owns the screen; navigation is a narrow tree plus an outline; one coloured status bar carries state. | J1, J4, J8 |
-| 10 | [Zed](refs/10-zed.png) | A quiet, dense dark theme where colour comes from content, with thin chrome and a theme system behind it. | J4, D4 mood |
+| 10 | [Zed](refs/10-zed.png) | A quiet, dense dark theme where colour comes from content, with thin chrome and a theme system behind it. | J4, mood |
 
 Sources and licences: Vial docs (vial-gui GPL-2.0), VIA website (GPL-3.0), ZMK docs blog (MIT), Companion user guide (MIT), StreamController (GPL-3.0), OpenDeck (GPL-3.0), Input Remapper (GPL-3.0), Karabiner-Elements docs site (Unlicense), VS Code README (MIT), Zed README (GPL-3.0 and Apache-2.0 repo; the image's own licence is not stated). Closed-source apps (Elgato Stream Deck, Keymapp, Raycast) were left out because their images have no clear licence. ZMK Studio has no published screenshot; 03 is the community keymap-editor shown on the ZMK blog.
 
 ## Directions
 
-Each direction is a statement of what the main screen is for and a mood for the look. D3 builds up to three layouts from the picked directions, in neutral grey; the mood is for D4.
+Each direction is a statement of what the main screen is for and a mood for the look. D3 builds two layouts from the picked directions in neutral grey, then styles the winner in the picked mood.
 
 ### A. The script is the screen
 
@@ -67,6 +67,6 @@ The app has a few top-level views in a slim sidebar: Profiles (the editing scree
 ## Questions for the owner (D2 gate)
 
 1. Which one or two directions should D3 prototype? A suggestion: A and B, because they put the two weakest numbers (J4 lines in view and J10 clicks) at the centre of the screen, with D's separate device view in both.
-2. Which mood should D4 start from: the quiet code tool (A), calm and airy (B), the dark stage console (C) or the native settings app (D)?
+2. Which mood should D3's style start from: the quiet code tool (A), calm and airy (B), the dark stage console (C) or the native settings app (D)?
 3. Is there an app you use and like that is missing here? An app you dislike is useful too.
 4. Should the pad keep today's realistic render (dark body, lit keys), or may a direction draw it flatter to fit more on screen?
