@@ -4,11 +4,11 @@ Notes on the look, not the layout, for D4. I compared 44 screenshots: the open-s
 
 ## Which look polished and which do not
 
-| Polished: take notes | Middling | Dated or noisy: avoid |
+| Polished: follow the look | Middling: good ideas, plain look | Dated or noisy: take ideas, not the look |
 |---|---|---|
 | Elgato Stream Deck, Wootility, Linear settings, Raycast, Figma, Zed, Insomnia, Home Assistant's automation editor, Apple Shortcuts, Logi Options+, ZSA Keymapp and Oryx, ZMK keymap-editor (03), Companion's button editor (11) | VS Code, Alfred, n8n, OpenDeck (06), Keychron Launcher, Logitech G HUB, Keyboard Maestro, StreamController (05) | Vial (01), Touch Portal, Corsair iCUE, Razer Synapse, Input Remapper (07), Node-RED, BetterTouchTool, Tasker, Companion's grid (04), VIA's pink gradient (02) |
 
-The middling apps have good layouts but plain or cramped looks. The avoid column fails on one or more of the points below: many saturated colours, tiny text beside big blocks, a box around everything, mixed icon styles, or a gamer neon theme.
+No app is thrown out. Every one stays a source of layout and interaction ideas: Keyboard Maestro's macro list, Node-RED's press and release tabs, BetterTouchTool's Basic and Advanced split, iCUE's left-to-right panels. The columns only say whose look to follow. The right-hand column fails on one or more of the points below: many saturated colours, tiny text beside big blocks, a box around everything, mixed icon styles, or a gamer neon theme. An idea taken from it gets the polished look when it lands in our app.
 
 ## What the polished ones have in common
 
@@ -23,6 +23,22 @@ The middling apps have good layouts but plain or cramped looks. The avoid column
 9. **The primary action has a fixed home and a state.** Wootility's Save to Keyboard sits top right beside undo and redo. Node-RED's Deploy stays grey until something changes. Raycast puts its one action at the bottom right of the form with its shortcut beside it.
 10. **Floating things float.** Popovers and sheets get a soft shadow and a larger radius (Oryx's key popover, Figma, Home Assistant's sheet). Panes in the window get no shadow. The radius is the same everywhere else.
 11. **Empty space is spent on purpose.** Stream Deck and Raycast leave room around the main object; they do not fill it with hints and secondary buttons.
+
+## The polish bar
+
+The owner's goal (2026-12-14): the app must look and feel polished. Whatever direction wins, D4 and U7 meet this bar. Each line can be checked, most by a test or a script that U0 adds.
+
+- Every colour is a token. No raw colour value outside the theme files.
+- One accent per theme, used only for the primary action (Save, Deploy) and the current selection.
+- Panes are told apart by surface tone. Borders only on inputs and on floating things.
+- At most four text sizes and two weights in the main screen.
+- One icon set, one stroke weight.
+- One corner radius for controls and one for floating things; shadows only on floating things.
+- Every setting row follows one pattern (label and description left, control right).
+- Every text and background pair passes WCAG AA in every theme (the contrast check in the plan).
+- Every control has hover, focus and disabled states, and focus is always visible.
+- Motion: one duration and easing for panels and popovers, and none when the system asks for reduced motion.
+- Empty, loading and error states for every region (U6).
 
 ## What this means for the D4 moods
 
