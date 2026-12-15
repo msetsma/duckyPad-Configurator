@@ -340,6 +340,9 @@ button { cursor: pointer; }
 .cap .uh-err { color: var(--mark); font-size: var(--fs-s); }
 .seg.look button { display: inline-flex; align-items: center; gap: 6px; }
 .theme-dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--border-input); }
+.look-select { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; height: 26px; border: 1px solid var(--border-input); border-radius: var(--r); background: var(--bg-control); }
+.look-select select { border: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-s); padding: 0; }
+.look-select select option { background: var(--bg-raised); color: var(--text); }
 .switcher #look { display: inline-flex; gap: 8px; }
 .setting .what small { font-size: var(--fs-s); }
 :root { accent-color: var(--accent-line); }

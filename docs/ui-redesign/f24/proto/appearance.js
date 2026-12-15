@@ -5,7 +5,10 @@
 
 const LOOK = {
   style: { key: 'f24style', fallback: 'soft', options: [['soft', 'Soft'], ['studio', 'Studio']] },
-  theme: { key: 'f24theme', fallback: 'graphite', options: [['graphite', 'Graphite'], ['amber', 'Amber'], ['sage', 'Sage'], ['iris', 'Iris']] },
+  // Published themes only (themes.data.mjs). Cobalt2 and Nord have no light version.
+  theme: { key: 'f24theme', fallback: 'duckypad', options: [['duckypad', 'duckyPad'], ['one', 'One'], ['catppuccin', 'Catppuccin'],
+    ['tokyonight', 'Tokyo Night'], ['gruvbox', 'Gruvbox'], ['dracula', 'Dracula'], ['solarized', 'Solarized'], ['rosepine', 'Rosé Pine'],
+    ['github', 'GitHub'], ['everforest', 'Everforest'], ['cobalt2', 'Cobalt2 (dark only)'], ['nord', 'Nord (dark only)']] },
   scheme: { key: 'f24scheme', fallback: 'auto', options: [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']] },
 };
 
@@ -20,14 +23,19 @@ function applyLook() {
     const [kind, value] = b.dataset.look.split(':');
     b.setAttribute('aria-pressed', String(lookOf(kind) === value));
   }
+  for (const sel of document.querySelectorAll('select[data-look-select]')) sel.value = lookOf(sel.dataset.lookSelect);
+  for (const dot of document.querySelectorAll('.theme-dot[data-current]')) dot.style.background = `var(--swatch-${lookOf('theme')})`;
 }
 
-/** A segmented picker; themes show their accent as a dot. */
+/** A segmented picker; the twelve themes get a list instead, with the current theme's accent as a dot. */
 function lookPickerHtml(kind) {
-  const buttons = LOOK[kind].options.map(([value, label]) => {
-    const dot = kind === 'theme' ? `<span class="theme-dot" style="background:var(--swatch-${value})"></span>` : '';
-    return `<button type="button" data-look="${kind}:${value}" aria-pressed="${lookOf(kind) === value}">${dot}${label}</button>`;
-  }).join('');
+  if (kind === 'theme') {
+    const options = LOOK.theme.options.map(([value, label]) => `<option value="${value}"${lookOf('theme') === value ? ' selected' : ''}>${label}</option>`).join('');
+    return `<span class="look-select"><span class="theme-dot" data-current style="background:var(--swatch-${lookOf('theme')})"></span>`
+      + `<select data-look-select="theme" aria-label="Theme">${options}</select></span>`;
+  }
+  const buttons = LOOK[kind].options.map(([value, label]) =>
+    `<button type="button" data-look="${kind}:${value}" aria-pressed="${lookOf(kind) === value}">${label}</button>`).join('');
   return `<span class="seg look" role="group" aria-label="${kind[0].toUpperCase()}${kind.slice(1)}">${buttons}</span>`;
 }
 
@@ -36,6 +44,13 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   const [kind, value] = b.dataset.look.split(':');
   localStorage.setItem(LOOK[kind].key, value);
+  applyLook();
+});
+
+document.addEventListener('change', (e) => {
+  const kind = e.target.dataset?.lookSelect;
+  if (!kind) return;
+  localStorage.setItem(LOOK[kind].key, e.target.value);
   applyLook();
 });
 
