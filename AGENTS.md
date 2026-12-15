@@ -30,7 +30,7 @@ This is fork `msetsma/duckyPad-Configurator`. Push to `origin`, never to `upstre
 
 ## Before you push
 
-GitHub Actions is disabled on the fork, including release tags. Run `bash tools/pre-push` locally before pushing, or let the installed pre-push hook run it. It checks Python, the app, Playwright with the fake backend, light and dark screenshots and Rust. See `tests/README.md` for setup. Keep release builds and platform checks local. Use the linked Mac through T3 for Mac checks.
+GitHub Actions is disabled on the fork, including release tags. Run `bash tools/pre-push` locally before pushing, or let the installed pre-push hook run it. It runs only the checks for what changed since `origin/master`: the docs checks for docs, Python without the `slow` sweeps, the app's typecheck, import rules and Vitest, and Rust. `bash tools/pre-push --full` adds the `slow` sweeps, Playwright with the fake backend and the light and dark screenshots; run it before a release and when a change needs them. See `tests/README.md` for setup. Keep release builds and platform checks local. Use the linked Mac through T3 for Mac checks.
 
 ## Records
 

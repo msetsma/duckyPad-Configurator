@@ -19,15 +19,28 @@ pytest collects about 5,000 tests, about 160 of them `slow` and one `hardware`.
 
 GitHub Actions is disabled on this fork. Run `bash tools/pre-push` from the root with uv and the [app prerequisites](../app/README.md). On Windows use Git Bash. Corepack works if pnpm is absent. Linux also needs the hidapi and Chromium system libraries.
 
+The script runs only the groups whose files changed since `origin/master` (as a hook: since what the remote already has):
+
+| Changed | Checks |
+|---|---|
+| `*.md`, `docs/` only | the docs tests (`test_doc_symbols.py`, `test_docs_ids.py`, `test_docs_index.py`, `test_code_doc_paths.py`, `test_line_endings.py`) |
+| `src/`, `tests/`, `pyproject.toml`, `uv.lock`, `tools/` | pytest with `-n auto -m "not slow"` |
+| `src/dpconfig/entrypoints/core_process/`, `tests/core_process/` | pytest and the app checks (the page's types and the fake follow the core's protocol) |
+| `app/` but `app/src-tauri/` | `pnpm typecheck`, `depcruise` and `test` (Vitest) |
+| `app/src-tauri/` | `cargo fmt --check`, `clippy`, `cargo test --lib` |
+| `tools/pre-push` or any other path | every group |
+
+`bash tools/pre-push --all` runs every group. `bash tools/pre-push --full` runs every group plus the `slow` sweeps, Playwright with the fake backend (`pnpm e2e`) and the light and dark screenshots (`pnpm shots --app`); run it before a release and when a change needs them. As a hook, set `PREPUSH=all` or `PREPUSH=full`.
+
 To install the same checks for all worktrees of a clone, run this once in Bash. This preserves an existing hook. If you use a custom hooks directory, make sure it forwards to the repository hooks.
 
 ```sh
 hook="$(git rev-parse --git-common-dir)/hooks/pre-push"
 mkdir -p "$(dirname "$hook")"
-test ! -e "$hook" && cp tools/pre-push "$hook" && chmod +x "$hook"
+test ! -e "$hook" && printf '#!/usr/bin/env bash\nexec bash tools/pre-push "$@"\n' > "$hook" && chmod +x "$hook"
 ```
 
-The hook runs on the current working tree. Push from the checkout containing the changes you tested. The installed copy needs refreshing when the script changes. The first failing command stops the push. Run the checks on each target OS before release. Packaging and installer smoke tests remain separate.
+The hook runs on the current working tree. Push from the checkout containing the changes you tested. The hook calls `tools/pre-push` of the checkout you push from, so it follows changes to the script. The first failing command stops the push. Run the checks on each target OS before release. Packaging and installer smoke tests remain separate.
 
 The `slow` marker is on the exhaustive stop-at-every-file-op sweeps (`sync/test_msc_abort.py`, `device/test_save_abort.py`, `device/test_mirror_follows.py`), about half the suite's CPU time. `-m "not slow"` leaves them out for a shorter development run.
 

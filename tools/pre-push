@@ -1,24 +1,112 @@
 #!/usr/bin/env bash
 # Run from the repository root, directly or as a Git pre-push hook.
+#
+# Runs only the checks for the parts of the repository that changed since origin/master
+# (as a hook: since what the remote already has). See tests/README.md.
+#
+#   bash tools/pre-push          the checks for what changed
+#   bash tools/pre-push --all    every group: Python, app, Rust
+#   bash tools/pre-push --full   every group, plus the slow sweeps, Playwright and the screenshots
+#
+# As a hook, set PREPUSH=all or PREPUSH=full for the same choices.
 set -euo pipefail
 
-uv run --locked python -m pytest -n auto
+mode="${PREPUSH:-changed}"
+hook=0
+case "${1:-}" in
+    --all) mode=all ;;
+    --full) mode=full ;;
+    '') ;;
+    *) hook=1 ;; # Git passes the remote name and URL
+esac
 
-cd app
-if command -v pnpm >/dev/null; then
-    package_manager=(pnpm)
+base_ref=origin/master
+zero=0000000000000000000000000000000000000000
+
+changed_files() {
+    if [ "$hook" = 1 ]; then
+        local local_ref local_sha remote_ref remote_sha base
+        while read -r local_ref local_sha remote_ref remote_sha; do
+            [ "$local_sha" = "$zero" ] && continue # a branch delete
+            if [ "$remote_sha" = "$zero" ] || ! git cat-file -e "$remote_sha" 2>/dev/null; then
+                base="$(git merge-base "$local_sha" "$base_ref" 2>/dev/null)" || { echo '*'; continue; }
+            else
+                base="$remote_sha"
+            fi
+            git diff --name-only "$base" "$local_sha"
+        done
+    else
+        local base
+        base="$(git merge-base HEAD "$base_ref" 2>/dev/null)" || { echo '*'; return; }
+        git diff --name-only "$base"            # commits and tracked edits
+        git ls-files --others --exclude-standard # new files
+    fi
+}
+
+run_docs=0 run_python=0 run_app=0 run_rust=0
+if [ "$mode" = changed ]; then
+    while IFS= read -r path; do
+        case "$path" in
+            '') ;;
+            *.md | docs/*) run_docs=1 ;;
+            src/dpconfig/entrypoints/core_process/* | tests/core_process/*)
+                run_python=1 run_app=1 ;; # the page's types and the fake follow the core's protocol
+            src/* | tests/* | pyproject.toml | uv.lock) run_python=1 ;;
+            app/src-tauri/*) run_rust=1 ;;
+            app/*) run_app=1 ;;
+            tools/pre-push) run_python=1 run_app=1 run_rust=1 ;;
+            tools/*) run_python=1 ;;
+            *) run_python=1 run_app=1 run_rust=1 ;; # unknown: check everything
+        esac
+    done < <(changed_files | sort -u)
 else
-    package_manager=(corepack pnpm)
+    run_python=1 run_app=1 run_rust=1
 fi
-"${package_manager[@]}" install --frozen-lockfile
-"${package_manager[@]}" typecheck
-"${package_manager[@]}" depcruise
-"${package_manager[@]}" test
-"${package_manager[@]}" exec playwright install --only-shell chromium
-"${package_manager[@]}" e2e
-"${package_manager[@]}" shots --app
 
-cd src-tauri
-cargo fmt --check
-cargo clippy --locked --all-targets -- -D warnings
-cargo test --locked --lib
+if [ "$run_docs$run_python$run_app$run_rust" = 0000 ]; then
+    echo 'pre-push: nothing changed since origin/master; no checks to run'
+    exit 0
+fi
+
+slow_filter=(-m 'not slow')
+[ "$mode" = full ] && slow_filter=()
+
+if [ "$run_python" = 1 ]; then
+    echo 'pre-push: Python'
+    uv run --locked python -m pytest -n auto ${slow_filter[@]+"${slow_filter[@]}"} # bash 3.2 (macOS) safe
+elif [ "$run_docs" = 1 ]; then
+    echo 'pre-push: docs checks only'
+    uv run --locked python -m pytest -q tests/test_doc_symbols.py tests/test_docs_ids.py \
+        tests/test_docs_index.py tests/test_code_doc_paths.py tests/test_line_endings.py
+fi
+
+if [ "$run_app" = 1 ]; then
+    echo 'pre-push: app'
+    (
+        cd app
+        if command -v pnpm >/dev/null; then
+            package_manager=(pnpm)
+        else
+            package_manager=(corepack pnpm)
+        fi
+        "${package_manager[@]}" install --frozen-lockfile
+        "${package_manager[@]}" typecheck
+        "${package_manager[@]}" depcruise
+        "${package_manager[@]}" test
+        if [ "$mode" = full ]; then
+            "${package_manager[@]}" exec playwright install --only-shell chromium
+            "${package_manager[@]}" e2e
+            "${package_manager[@]}" shots --app
+        fi
+    )
+fi
+
+if [ "$run_rust" = 1 ]; then
+    echo 'pre-push: Rust'
+    (
+        cd app/src-tauri
+        cargo fmt --check
+        cargo clippy --locked --all-targets -- -D warnings
+        cargo test --locked --lib
+    )
+fi

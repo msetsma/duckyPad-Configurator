@@ -72,7 +72,7 @@ A core change that alters a recorded question fails `test_fake_contract.py` unti
 
 ### Local checks
 
-Run [the pre-push checks](../tests/README.md#local-checks-before-pushing) from the repository root. They include type checking, import rules, Vitest, Playwright with the fake backend, light and dark screenshots in `app/shots-out/`, Rust formatting, Clippy and Rust unit tests. GitHub Actions is disabled on this fork, including the tag workflow.
+Run [the pre-push checks](../tests/README.md#local-checks-before-pushing) from the repository root. For an app change they run type checking, import rules and Vitest; for `src-tauri/`, Rust formatting, Clippy and Rust unit tests. `bash tools/pre-push --full` adds Playwright with the fake backend and the light and dark screenshots in `app/shots-out/`. GitHub Actions is disabled on this fork, including the tag workflow.
 
 ## Build
 
