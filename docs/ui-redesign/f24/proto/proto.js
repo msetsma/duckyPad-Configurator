@@ -1,7 +1,8 @@
 // F24 D3 layout prototype. Throwaway: plain script, no build, opens from disk. Data: fixture.js (export-fixture.mjs).
 // The owner's pick at gate 1 (2026-12-15): the Pad navigator, a profile list over the drawn pad beside the editor
-// (Input Remapper, ZMK keymap-editor). Direction A (the script is the screen) with direction D (Device and Settings
-// are separate rooms), and F8's Save and Deploy in the status bar. The panes resize by their splitters.
+// (Input Remapper, ZMK keymap-editor), with a code editor's tabs and split editor groups (VS Code). Direction A
+// (the script is the screen) with direction D (Device and Settings are separate rooms), and F8's Save and Deploy in
+// the status bar. Every pane resizes by its splitter.
 'use strict';
 
 const F = window.FIXTURE;
@@ -9,15 +10,20 @@ const KNOWN = new Set(F.keywords);
 const KNOB_FIRST = 20;
 const KNOB_END = 26;
 const SWITCHES = 20;
+const MAX_GROUPS = 3;
+const MAX_TABS = 12;
 const COPY_NAME = 'duckyPad Pro (1A2B3C4D)';
 const SIZES_KEY = 'f24sizes';
-const DEFAULT_SIZES = { nav: 420, list: 260, problems: 180 };
+const DEFAULT_SIZES = { nav: 420, list: 260, problems: 180, groups: [1] };
 
 const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
 // ---------- state ----------
+// An editor tab is { p: profile name, slot, side: 'press' | 'release', preview } or { header: true, preview }.
+// A group is { tabs, active }. The focused group's active tab is "the open key": the pad marks it.
 
 function snapshot(st) {
   return { profiles: clone(st.profiles), scripts: { ...st.scripts }, header: st.header };
@@ -30,9 +36,10 @@ function loadSizes() {
 function fresh() {
   const st = {
     room: 'edit', profiles: clone(F.profiles), scripts: { ...F.scripts }, header: F.header,
-    sel: 0, slot: null, tab: 'press', headerOpen: false, filter: '', padMode: 'real', connected: false,
-    problemsOpen: true, sizes: loadSizes(), overlay: null, menu: null, toast: null, cursorLine: null,
+    sel: 0, groups: [{ tabs: [], active: -1 }], focus: 0, filter: '', padMode: 'real', connected: false,
+    problemsOpen: true, sizes: loadSizes(), overlay: null, menu: null, toast: null, cursor: null,
   };
+  st.sizes = { ...st.sizes, groups: [1] };
   st.saved = snapshot(st);
   st.deployed = snapshot(st);
   return st;
@@ -41,12 +48,22 @@ function fresh() {
 let S = fresh();
 
 const prof = () => S.profiles[S.sel];
+const byName = (name) => S.profiles.find((p) => p.name === name);
 const keyAt = (p, slot) => p.keys.find((k) => k.slot === slot);
 const isKnob = (slot) => slot >= KNOB_FIRST && slot < KNOB_END;
-const scriptOf = (name, slot, tab) => S.scripts[`${name}:${slot}:${tab}`] ?? '';
+const scriptOf = (name, slot, side) => S.scripts[`${name}:${slot}:${side}`] ?? '';
 const knobOf = (slot) => (slot - KNOB_FIRST < 3 ? 1 : 2);
 const knobGlyph = (slot) => ['↻', '↺', '●'][(slot - KNOB_FIRST) % 3];
 const KNOB_ACTIONS = ['turn right', 'turn left', 'push'];
+const tabOf = (g) => S.groups[g]?.tabs[S.groups[g].active] ?? null;
+const current = () => tabOf(S.focus);
+const sameTab = (a, b) => !!a && !!b && (a.header ? !!b.header : !b.header && a.p === b.p && a.slot === b.slot);
+
+/** The slot the pad marks: the focused editor's key, when it belongs to the profile on the pad. */
+function openSlot() {
+  const t = current();
+  return t && !t.header && t.p === prof().name ? t.slot : null;
+}
 
 function slotLabel(slot) {
   if (!isKnob(slot)) return `Key ${slot + 1}`;
@@ -68,9 +85,9 @@ function check(text) {
 function problems() {
   const out = [];
   S.profiles.forEach((p, pi) => {
-    for (const k of p.keys) for (const tab of ['press', 'release']) {
-      const c = check(scriptOf(p.name, k.slot, tab));
-      if (!c.ok) out.push({ pi, slot: k.slot, tab, line: c.line, text: c.text });
+    for (const k of p.keys) for (const side of ['press', 'release']) {
+      const c = check(scriptOf(p.name, k.slot, side));
+      if (!c.ok) out.push({ pi, slot: k.slot, side, line: c.line, text: c.text });
     }
   });
   return out;
@@ -118,6 +135,7 @@ function profileChanged(p) {
   return !old || profileDigest(p, S) !== profileDigest(old, S.saved);
 }
 
+const tabChanged = (t) => (t.header ? S.header !== S.saved.header : keyChanged(byName(t.p), t.slot));
 const unsavedProfiles = () => S.profiles.filter(profileChanged);
 const unsavedCount = () => unsavedProfiles().length + (S.header !== S.saved.header ? 1 : 0);
 
@@ -128,22 +146,91 @@ function notDeployed() {
   });
 }
 
+// ---------- editor groups and tabs ----------
+
+/** Opens `tab` in the focused group: an open tab of the same key is activated; else the group's preview tab is
+ * replaced, as a code editor's single click does. A pinned tab stays until closed. */
+function openTab(tab, { pin = false, line = null } = {}) {
+  const group = S.groups[S.focus];
+  let at = group.tabs.findIndex((t) => sameTab(t, tab));
+  if (at >= 0) {
+    group.tabs[at] = { ...group.tabs[at], side: tab.side ?? group.tabs[at].side, preview: group.tabs[at].preview && !pin };
+  } else {
+    const preview = group.tabs.findIndex((t) => t.preview);
+    const next = { ...tab, preview: !pin };
+    if (preview >= 0) { group.tabs[preview] = next; at = preview; }
+    else { group.tabs = [...group.tabs, next].slice(-MAX_TABS); at = group.tabs.length - 1; }
+  }
+  group.active = at;
+  S.cursor = { group: S.focus, line };
+  if (!tab.header) S.sel = S.profiles.findIndex((p) => p.name === tab.p);
+  S.room = 'edit';
+  render({ focusEditor: true });
+}
+
+function closeTab(g, i) {
+  const group = S.groups[g];
+  group.tabs = group.tabs.filter((_, j) => j !== i);
+  if (!group.tabs.length && S.groups.length > 1) return closeGroup(g);
+  group.active = Math.min(group.active >= i ? group.active - 1 : group.active, group.tabs.length - 1);
+  if (group.active < 0 && group.tabs.length) group.active = 0;
+  render({ focusEditor: g === S.focus });
+}
+
+function closeGroup(g) {
+  const sizes = S.sizes.groups.filter((_, i) => i !== g);
+  S.groups = S.groups.filter((_, i) => i !== g);
+  S.sizes = { ...S.sizes, groups: sizes.length ? sizes : [1] };
+  S.focus = Math.min(S.focus, S.groups.length - 1);
+  render({ focusEditor: true });
+}
+
+/** Opens the focused tab again in a new group to the right (Ctrl+\), as a code editor's Split Editor. */
+function splitEditor() {
+  const t = current();
+  if (S.groups.length >= MAX_GROUPS) return toast(`At most ${MAX_GROUPS} editor groups.`);
+  const tabs = t ? [{ ...t, preview: false }] : [];
+  const at = S.focus + 1;
+  S.groups = [...S.groups.slice(0, at), { tabs, active: tabs.length ? 0 : -1 }, ...S.groups.slice(at)];
+  const share = S.sizes.groups[S.focus] / 2;
+  const sizes = [...S.sizes.groups];
+  sizes.splice(S.focus, 1, share, share);
+  S.sizes = { ...S.sizes, groups: sizes };
+  S.focus = at;
+  render({ focusEditor: true });
+}
+
+function focusGroup(g) {
+  if (g === S.focus) return;
+  S.focus = g;
+  const t = current();
+  if (t && !t.header) S.sel = S.profiles.findIndex((p) => p.name === t.p);
+  render({ focusEditor: true });
+}
+
+function moveTab(fromG, fromI, toG) {
+  if (fromG === toG) return;
+  const tab = S.groups[fromG].tabs[fromI];
+  S.groups[fromG].tabs = S.groups[fromG].tabs.filter((_, j) => j !== fromI);
+  const dest = S.groups[toG];
+  const existing = dest.tabs.findIndex((t) => sameTab(t, tab));
+  if (existing < 0) dest.tabs = [...dest.tabs, { ...tab, preview: false }];
+  dest.active = existing >= 0 ? existing : dest.tabs.length - 1;
+  S.focus = toG;
+  if (!S.groups[fromG].tabs.length && S.groups.length > 1) return closeGroup(fromG);
+  S.groups[fromG].active = Math.min(S.groups[fromG].active, S.groups[fromG].tabs.length - 1);
+  render({ focusEditor: true });
+}
+
 // ---------- actions ----------
 
 function selectProfile(pi) {
-  S.sel = pi; S.slot = null; S.headerOpen = false; S.room = 'edit';
+  S.sel = pi; S.room = 'edit';
   render();
 }
 
-function selectKey(pi, slot, line = null, tab = 'press') {
-  S.sel = pi; S.slot = slot; S.tab = tab; S.headerOpen = false; S.room = 'edit'; S.cursorLine = line;
-  render({ focusEditor: true });
-}
-
-function openHeader() {
-  S.headerOpen = true; S.slot = null; S.room = 'edit';
-  render({ focusEditor: true });
-}
+const selectKey = (pi, slot, line = null, side = 'press') => openTab({ p: S.profiles[pi].name, slot, side }, { line });
+const openHeader = () => openTab({ header: true }, { pin: true });
 
 function ensureKey(p, slot) {
   let k = keyAt(p, slot);
@@ -154,12 +241,15 @@ function ensureKey(p, slot) {
   return k;
 }
 
-function storeScript(text) {
-  if (S.headerOpen) { S.header = text; return; }
-  const p = prof();
-  if (!keyAt(p, S.slot) && !text) return;
-  ensureKey(p, S.slot);
-  S.scripts = { ...S.scripts, [`${p.name}:${S.slot}:${S.tab}`]: text };
+/** Stores a group's editor text and pins its tab: an edited tab is no longer a preview. */
+function storeScript(g, text) {
+  const t = tabOf(g);
+  t.preview = false;
+  if (t.header) { S.header = text; return; }
+  const p = byName(t.p);
+  if (!keyAt(p, t.slot) && !text) return;
+  ensureKey(p, t.slot);
+  S.scripts = { ...S.scripts, [`${p.name}:${t.slot}:${t.side}`]: text };
 }
 
 function save() {
@@ -190,47 +280,49 @@ function addProfile() {
   selectProfile(S.profiles.length - 1);
 }
 
-function copyKeyTo(slot, target) {
-  const p = prof();
+function copyKeyTo(t, target) {
+  const p = byName(t.p);
   const q = S.profiles[target];
-  const k = keyAt(p, slot);
+  const k = keyAt(p, t.slot);
   if (!k) return;
   let dest = 0;
   while (dest < SWITCHES && keyAt(q, dest)) dest++;
   if (dest === SWITCHES) return toast(`${q.name} has no empty key.`);
   q.keys = [...q.keys, { ...clone(k), slot: dest }];
-  for (const tab of ['press', 'release']) {
-    const text = scriptOf(p.name, slot, tab);
-    if (text) S.scripts = { ...S.scripts, [`${q.name}:${dest}:${tab}`]: text };
+  for (const side of ['press', 'release']) {
+    const text = scriptOf(p.name, t.slot, side);
+    if (text) S.scripts = { ...S.scripts, [`${q.name}:${dest}:${side}`]: text };
   }
   toast(`Copied to ${q.name}, ${slotLabel(dest)}`);
   render();
 }
 
-function removeKey(slot) {
-  const p = prof();
-  p.keys = p.keys.filter((k) => k.slot !== slot);
+function removeKey(t) {
+  const p = byName(t.p);
+  p.keys = p.keys.filter((k) => k.slot !== t.slot);
   const scripts = { ...S.scripts };
-  for (const tab of ['press', 'release']) delete scripts[`${p.name}:${slot}:${tab}`];
+  for (const side of ['press', 'release']) delete scripts[`${p.name}:${t.slot}:${side}`];
   S.scripts = scripts;
   render();
 }
 
+/** Moves a key to another slot of the pad's profile, swapping with a key there; open tabs follow their key. */
 function moveKey(from, to) {
   const p = prof();
   if (from === to) return;
   const a = keyAt(p, from);
   const b = keyAt(p, to);
   const scripts = { ...S.scripts };
-  for (const tab of ['press', 'release']) {
-    const [x, y] = [scripts[`${p.name}:${from}:${tab}`], scripts[`${p.name}:${to}:${tab}`]];
-    delete scripts[`${p.name}:${from}:${tab}`]; delete scripts[`${p.name}:${to}:${tab}`];
-    if (x !== undefined) scripts[`${p.name}:${to}:${tab}`] = x;
-    if (y !== undefined) scripts[`${p.name}:${from}:${tab}`] = y;
+  for (const side of ['press', 'release']) {
+    const [x, y] = [scripts[`${p.name}:${from}:${side}`], scripts[`${p.name}:${to}:${side}`]];
+    delete scripts[`${p.name}:${from}:${side}`]; delete scripts[`${p.name}:${to}:${side}`];
+    if (x !== undefined) scripts[`${p.name}:${to}:${side}`] = x;
+    if (y !== undefined) scripts[`${p.name}:${from}:${side}`] = y;
   }
   p.keys = p.keys.map((k) => (k === a ? { ...k, slot: to } : k === b ? { ...k, slot: from } : k));
   S.scripts = scripts;
-  S.slot = to;
+  for (const group of S.groups)
+    group.tabs = group.tabs.map((t) => (t.header || t.p !== p.name ? t : t.slot === from ? { ...t, slot: to } : t.slot === to ? { ...t, slot: from } : t));
   render();
 }
 
@@ -262,6 +354,7 @@ function paletteItems(query) {
   for (const p of S.profiles) items.push({ kind: 'Go to', label: `Switch to ${p.name}`, script: `GOTO_PROFILE ${p.name}` });
   for (const s of F.snippets) items.push({ kind: 'Snippet', label: s.name, script: s.script });
   for (const [pi, p] of S.profiles.entries()) items.push({ kind: 'Open', label: `Open profile ${p.name}`, open: pi });
+  items.push({ kind: 'Editor', label: 'Split the editor', run: splitEditor });
   items.push({ kind: 'Pad', label: 'Deploy to the pad', run: deployDialog });
   const typed = items.filter((it) => it.kind === 'Text' || it.kind === 'Shortcut');
   const found = items.filter((it) => !typed.includes(it) && (!q || `${it.kind} ${it.label} ${it.script ?? ''}`.toLowerCase().includes(q)));
@@ -282,8 +375,10 @@ function runPaletteItem(it) {
   insertAtCursor(it.script);
 }
 
+const focusedCode = () => $(`.code[data-group="${S.focus}"]`);
+
 function insertAtCursor(text) {
-  const ta = $('.code');
+  const ta = focusedCode();
   if (!ta) { renderFloating(); return toast('Pick a key first.'); }
   const end = ta.value.indexOf('\n', ta.selectionEnd);
   const at = end === -1 ? ta.value.length : end;
@@ -293,7 +388,7 @@ function insertAtCursor(text) {
   ta.selectionStart = ta.selectionEnd = at + insert.length;
   renderFloating();
   ta.focus();
-  onEdit();
+  onEdit(S.focus);
 }
 
 // ---------- render: navigator ----------
@@ -305,6 +400,8 @@ const ICONS = {
   plus: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>',
   more: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
   rotate: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v4h4"/></svg>',
+  split: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>',
+  close: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
 };
 
 function railHtml() {
@@ -313,27 +410,33 @@ function railHtml() {
 }
 
 function profileRowHtml(p, pi, errs) {
-  return `<button type="button" class="row" data-profile="${pi}" ${pi === S.sel && !S.headerOpen ? 'aria-current="true"' : ''}>
+  return `<button type="button" class="row" data-profile="${pi}" ${pi === S.sel ? 'aria-current="true"' : ''}>
     <span class="swatch" style="background:${esc(p.bg_color)}"></span><span class="name">${esc(p.name)}</span>
     ${errs ? `<span class="err" title="${errs} script errors">${errs}</span>` : ''}${profileChanged(p) ? '<span class="dot" title="Unsaved"></span>' : ''}</button>`;
 }
 
-function capHtml(p, slot) {
+/** Whether a slot of the pad's profile is open in any editor group (a quieter mark than the focused one). */
+function openAnywhere(slot) {
+  const name = prof().name;
+  return S.groups.some((g) => g.tabs.some((t) => !t.header && t.p === name && t.slot === slot));
+}
+
+function capHtml(p, slot, open) {
   const k = keyAt(p, slot);
   const text = scriptOf(p.name, slot, 'press');
   const bad = k && !check(text).ok;
   const colour = k ? `style="--c:${esc(k.background || p.bg_color)}"` : '';
-  return `<button type="button" class="cap ${k ? '' : 'unset'} ${p.dim_unused ? 'dim' : ''}" draggable="${k ? 'true' : 'false'}" data-cap="${slot}" ${colour}
-    ${slot === S.slot && !S.headerOpen ? 'aria-selected="true"' : ''} aria-label="${esc(slotLabel(slot))}${k ? `, ${esc(k.name)}` : ''}">
+  return `<button type="button" class="cap ${k ? '' : 'unset'} ${p.dim_unused ? 'dim' : ''} ${openAnywhere(slot) ? 'open' : ''}" draggable="${k ? 'true' : 'false'}"
+    data-cap="${slot}" ${colour} ${slot === open ? 'aria-selected="true"' : ''} aria-label="${esc(slotLabel(slot))}${k ? `, ${esc(k.name)}` : ''}">
     <span class="face"><span class="slotn">${slot + 1}</span><span class="cn">${esc(k ? k.name || '' : '')}</span><span class="ch">${esc(k ? hint(text) : '')}</span></span>
     ${bad ? '<span class="err">!</span>' : keyChanged(p, slot) ? '<span class="dot"></span>' : ''}</button>`;
 }
 
 /** The case's right column, placed in key pitches as the app's PadSide draws it: USB-C, RE1 and RE2, the 128x128
  * OLED, the minus and plus buttons. A drawn knob picks its turn-right action. */
-function sideHtml(p) {
-  const on = (knob) => S.slot !== null && isKnob(S.slot) && knobOf(S.slot) === knob;
-  const sub = S.slot !== null ? keyAt(p, S.slot)?.name || slotLabel(S.slot) : '';
+function sideHtml(p, open) {
+  const on = (knob) => open !== null && isKnob(open) && knobOf(open) === knob;
+  const sub = open !== null ? keyAt(p, open)?.name || slotLabel(open) : '';
   return `<div class="side">
     <span class="usb"></span>
     <button type="button" class="pad-knob k1" data-cap="20" aria-label="Knob 1" ${on(1) ? 'data-on' : ''}></button>
@@ -342,13 +445,13 @@ function sideHtml(p) {
     <span class="hw minus" data-sign="−"></span><span class="hw plus" data-sign="+"></span></div>`;
 }
 
-function knobListHtml(p) {
+function knobListHtml(p, open) {
   const group = (knob) => {
     const rows = [0, 1, 2].map((i) => {
       const slot = KNOB_FIRST + (knob - 1) * 3 + i;
       const k = keyAt(p, slot);
       const text = scriptOf(p.name, slot, 'press');
-      return `<button type="button" class="row knob-row ${k ? '' : 'empty'}" data-cap="${slot}" ${slot === S.slot && !S.headerOpen ? 'aria-selected="true"' : ''}>
+      return `<button type="button" class="row knob-row ${k ? '' : 'empty'}" data-cap="${slot}" ${slot === open ? 'aria-selected="true"' : ''}>
         <span class="num">${knobGlyph(slot)}</span><span class="name">${esc(k ? k.name || KNOB_ACTIONS[i] : KNOB_ACTIONS[i])}</span>
         <span class="hint">${esc(k ? hint(text) : '—')}</span>${keyChanged(p, slot) ? '<span class="dot"></span>' : ''}</button>`;
     }).join('');
@@ -358,10 +461,11 @@ function knobListHtml(p) {
 }
 
 function padHtml(p) {
-  const caps = [...Array(SWITCHES).keys()].map((slot) => capHtml(p, slot)).join('');
+  const open = openSlot();
+  const caps = [...Array(SWITCHES).keys()].map((slot) => capHtml(p, slot, open)).join('');
   return `<div class="pad-area ${S.padMode} ${p.landscape ? 'landscape' : ''}">
     <div class="pad-wrap"><div class="device" role="group" aria-label="duckyPad Pro">
-      <div class="keys">${caps}</div>${S.padMode === 'real' ? sideHtml(p) : ''}</div></div></div>${knobListHtml(p)}`;
+      <div class="keys">${caps}</div>${S.padMode === 'real' ? sideHtml(p, open) : ''}</div></div></div>${knobListHtml(p, open)}`;
 }
 
 function filtered() {
@@ -370,7 +474,7 @@ function filtered() {
 }
 
 function headerRowHtml() {
-  return `<button type="button" class="row" data-header ${S.headerOpen ? 'aria-current="true"' : ''}>
+  return `<button type="button" class="row" data-header ${current()?.header ? 'aria-current="true"' : ''}>
     <span class="name">User header</span>${S.header !== S.saved.header ? '<span class="dot"></span>' : ''}</button>`;
 }
 
@@ -391,19 +495,67 @@ function navHtml() {
       ${padHtml(p)}</div></aside>`;
 }
 
-// ---------- render: editor and problems ----------
+// ---------- render: editor groups and problems ----------
 
-function stripHtml(p, k) {
-  const seg = (tab, label) => `<button type="button" data-tab="${tab}" aria-pressed="${S.tab === tab}">${label}${scriptOf(p.name, S.slot, tab) ? '' : ' ∅'}</button>`;
+function tabTitle(t) {
+  if (t.header) return 'User header';
+  const k = keyAt(byName(t.p), t.slot);
+  return `${k?.name || slotLabel(t.slot)}`;
+}
+
+function tabBarHtml(g) {
+  const group = S.groups[g];
+  const tabs = group.tabs.map((t, i) => {
+    const bad = !t.header && ['press', 'release'].some((side) => !check(scriptOf(t.p, t.slot, side)).ok);
+    const where = t.header ? '' : `<span class="where">${esc(t.p)}</span>`;
+    return `<div class="tab ${t.preview ? 'preview' : ''} ${bad ? 'bad' : ''}" role="tab" draggable="true" data-tabat="${g}:${i}"
+      aria-selected="${i === group.active}" title="${esc(t.header ? 'User header' : `${t.p} › ${slotLabel(t.slot)}`)}${t.preview ? ' (preview: double-click to keep)' : ''}">
+      <span class="label">${esc(tabTitle(t))}</span>${where}
+      ${tabChanged(t) ? '<span class="dot tab-dot"></span>' : ''}
+      <button type="button" class="x" data-close="${g}:${i}" aria-label="Close">${ICONS.close}</button></div>`;
+  }).join('');
+  const closeGroupBtn = S.groups.length > 1 ? `<button type="button" class="icon-btn" data-closegroup="${g}" title="Close this group">${ICONS.close}</button>` : '';
+  return `<div class="tabs" role="tablist" data-tabbar="${g}"><div class="tab-strip">${tabs}</div>
+    <div class="tab-tools"><button type="button" class="icon-btn" data-action="split" data-group="${g}" title="Split the editor (Ctrl+\\)">${ICONS.split}</button>${closeGroupBtn}</div></div>`;
+}
+
+function stripHtml(g, t) {
+  const p = byName(t.p);
+  const k = keyAt(p, t.slot);
+  const seg = (side, label) => `<button type="button" data-side="${side}" data-group="${g}" aria-pressed="${t.side === side}">${label}${scriptOf(p.name, t.slot, side) ? '' : ' ∅'}</button>`;
   return `<div class="strip">
-    <input class="key-name" aria-label="Key name" value="${esc(k?.name ?? '')}" placeholder="${esc(slotLabel(S.slot))}">
-    <input class="color" type="color" aria-label="Key colour" value="${esc(k?.background ?? p.bg_color)}">
-    <label class="toggle"><input type="checkbox" data-flag="allow_abort" ${k?.allow_abort ? 'checked' : ''}>Allow abort</label>
-    <label class="toggle"><input type="checkbox" data-flag="dont_repeat" ${k?.dont_repeat ? 'checked' : ''}>Don't repeat</label>
+    <input class="key-name" data-group="${g}" aria-label="Key name" value="${esc(k?.name ?? '')}" placeholder="${esc(slotLabel(t.slot))}">
+    <input class="color" data-group="${g}" type="color" aria-label="Key colour" value="${esc(k?.background ?? p.bg_color)}">
+    <label class="toggle"><input type="checkbox" data-group="${g}" data-flag="allow_abort" ${k?.allow_abort ? 'checked' : ''}>Allow abort</label>
+    <label class="toggle"><input type="checkbox" data-group="${g}" data-flag="dont_repeat" ${k?.dont_repeat ? 'checked' : ''}>Don't repeat</label>
     <span class="seg">${seg('press', 'On press')}${seg('release', 'On release')}</span>
     <span class="grow"></span>
-    <button type="button" class="btn" data-action="palette">Add action<kbd>Ctrl K</kbd></button>
-    <button type="button" class="icon-btn" data-action="key-menu" aria-label="Key actions">${ICONS.more}</button></div>`;
+    <button type="button" class="btn" data-action="palette" data-group="${g}">Add action<kbd>Ctrl K</kbd></button>
+    <button type="button" class="icon-btn" data-action="key-menu" data-group="${g}" aria-label="Key actions">${ICONS.more}</button></div>`;
+}
+
+function groupHtml(g) {
+  const t = tabOf(g);
+  let body;
+  if (!t) body = `<div class="blank"><div><p>Pick a key or a knob on the pad.</p><p>Ctrl K adds an action at the cursor · Ctrl \\ splits the editor · Ctrl S saves</p></div></div>`;
+  else {
+    const p = t.header ? null : byName(t.p);
+    const crumbs = t.header ? '<div class="crumbs">User header · used by every profile that has USE_UH</div>'
+      : `<div class="crumbs"><button type="button" data-action="profile-settings" data-group="${g}" title="Profile settings">
+        <span class="swatch" style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${esc(p.bg_color)}"></span> ${esc(p.name)} ⚙</button>
+        <span>›</span><span>${esc(slotLabel(t.slot))}</span></div>`;
+    const label = t.header ? 'User header' : `${p.name} ${slotLabel(t.slot)} ${t.side === 'press' ? 'On press' : 'On release'} script`;
+    body = `${crumbs}${t.header ? '' : stripHtml(g, t)}<div class="editor"><div class="gutter" data-group="${g}" aria-hidden="true"></div>
+      <textarea class="code" data-group="${g}" spellcheck="false" aria-label="${esc(label)}" wrap="off"></textarea></div>`;
+  }
+  return `<section class="group ${g === S.focus ? 'focused' : ''}" data-groupat="${g}" aria-label="Editor group ${g + 1}">${tabBarHtml(g)}${body}</section>`;
+}
+
+function groupsHtml() {
+  const cols = S.groups.map((_, g) => `${S.sizes.groups[g] ?? 1}fr`).join(' 5px ');
+  const parts = S.groups.map((_, g) => groupHtml(g) + (g < S.groups.length - 1
+    ? `<div class="split v" data-split="group:${g}" role="separator" aria-orientation="vertical" aria-label="Resize the editor groups" title="Drag to resize · double-click to share evenly"></div>` : ''));
+  return `<div class="groups" style="grid-template-columns:${cols}">${parts.join('')}</div>`;
 }
 
 function problemsHtml() {
@@ -413,34 +565,16 @@ function problemsHtml() {
       <button type="button" class="problems-toggle" data-action="problems" aria-expanded="${S.problemsOpen}">
         <span class="chev">${S.problemsOpen ? '▾' : '▸'}</span>Problems<span class="badge ${list.length ? 'bad' : ''}">${list.length}</span></button>
       <span class="check"></span></div>
-    ${S.problemsOpen ? `<div class="scroll problems-list">${list.map((x) => `<button type="button" class="row problem" data-problem="${x.pi}:${x.slot}:${x.tab}:${x.line}">
+    ${S.problemsOpen ? `<div class="scroll problems-list">${list.map((x) => `<button type="button" class="row problem" data-problem="${x.pi}:${x.slot}:${x.side}:${x.line}">
       <span class="err">!</span><span class="name">${esc(x.text)}</span>
-      <span class="where">${esc(S.profiles[x.pi].name)} › ${esc(slotLabel(x.slot))}${x.tab === 'release' ? ' (release)' : ''} · line ${x.line}</span></button>`).join('')
+      <span class="where">${esc(S.profiles[x.pi].name)} › ${esc(slotLabel(x.slot))}${x.side === 'release' ? ' (release)' : ''} · line ${x.line}</span></button>`).join('')
       || '<p class="none">No problems in any profile.</p>'}</div>` : ''}</section>`;
 }
 
-function editorHtml(title) {
-  return `<div class="editor"><div class="gutter" aria-hidden="true"></div>
-    <textarea class="code" spellcheck="false" aria-label="${esc(title)}" wrap="off"></textarea></div>`;
-}
-
-/** The editor over the Problems panel; a splitter between them sets the panel's height while it is open. */
-function withProblems(top) {
+function mainHtml() {
   const split = S.problemsOpen
     ? '<div class="split h" data-split="problems" role="separator" aria-orientation="horizontal" aria-label="Resize the Problems panel" title="Drag to resize · double-click to reset"></div>' : '';
-  return `<main class="main"><div class="main-top">${top}</div>${split}${problemsHtml()}</main>`;
-}
-
-function mainHtml() {
-  const p = prof();
-  if (S.headerOpen) return withProblems(`<div class="crumbs">User header · used by every profile that has USE_UH</div>${editorHtml('User header')}`);
-  const crumbs = `<div class="crumbs"><button type="button" data-action="profile-settings" title="Profile settings">
-    <span class="swatch" style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${esc(p.bg_color)}"></span> ${esc(p.name)} ⚙</button>
-    ${S.slot !== null ? `<span>›</span><span>${esc(slotLabel(S.slot))}</span>` : ''}</div>`;
-  if (S.slot === null)
-    return withProblems(`${crumbs}<div class="blank"><div><p>Pick a key or a knob on the pad.</p>
-      <p>Ctrl K adds an action at the cursor · Ctrl P opens a profile · Ctrl S saves</p></div></div>`);
-  return withProblems(`${crumbs}${stripHtml(p, keyAt(p, S.slot))}${editorHtml(`${slotLabel(S.slot)} ${S.tab === 'press' ? 'On press' : 'On release'} script`)}`);
+  return `<main class="main">${groupsHtml()}${split}${problemsHtml()}</main>`;
 }
 
 function statusHtml() {
@@ -490,58 +624,90 @@ function applySizes() {
   app.style.setProperty('--nav', `${S.sizes.nav}px`);
   app.style.setProperty('--list', `${S.sizes.list}px`);
   app.style.setProperty('--problems', `${S.sizes.problems}px`);
+  const groups = $('.groups');
+  if (groups) groups.style.gridTemplateColumns = S.groups.map((_, g) => `${S.sizes.groups[g] ?? 1}fr`).join(' 5px ');
 }
 
+const SCROLLERS = '.nav .scroll, .problems-list, .tab-strip, .editor';
+
 function render(opts = {}) {
-  const scrolls = [...document.querySelectorAll('.nav .scroll, .problems-list')].map((el) => el.scrollTop);
+  const scrolls = $$(SCROLLERS).map((el) => [el.scrollTop, el.scrollLeft]);
   const room = S.room === 'device' ? deviceRoom() : S.room === 'settings' ? settingsRoom() : null;
   const split = '<div class="split v" data-split="nav" role="separator" aria-orientation="vertical" aria-label="Resize the pad column" title="Drag to resize · double-click to reset"></div>';
   $('#app').innerHTML = `<div class="body ${room ? 'room-full' : ''}">${railHtml()}${room ?? navHtml() + split + mainHtml()}</div>${statusHtml()}<div id="floating"></div>`;
   applySizes();
-  document.querySelectorAll('.nav .scroll, .problems-list').forEach((el, i) => { el.scrollTop = scrolls[i] ?? 0; });
-  fillEditor(opts.focusEditor);
+  $$(SCROLLERS).forEach((el, i) => { [el.scrollTop, el.scrollLeft] = scrolls[i] ?? [0, 0]; });
+  S.groups.forEach((_, g) => fillEditor(g));
+  if (opts.focusEditor) focusEditor();
   if (opts.focusSearch) { const s = $('.search'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+  $('.tab[aria-selected="true"]', $(`[data-groupat="${S.focus}"]`) ?? document)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   renderFloating();
-  if (opts.focusEditor) $('.nav [aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
 }
 
-function fillEditor(focus) {
-  const ta = $('.code');
+function editorText(t) {
+  return t.header ? S.header : scriptOf(t.p, t.slot, t.side);
+}
+
+function fillEditor(g) {
+  const ta = $(`.code[data-group="${g}"]`);
   if (!ta) return;
-  ta.value = S.headerOpen ? S.header : scriptOf(prof().name, S.slot, S.tab);
-  paintEditor();
-  if (!focus) return;
-  ta.focus();
-  if (S.cursorLine) {
-    const lines = ta.value.split('\n');
-    const at = lines.slice(0, S.cursorLine - 1).join('\n').length + (S.cursorLine > 1 ? 1 : 0);
-    ta.setSelectionRange(at, at + lines[S.cursorLine - 1].length);
-    S.cursorLine = null;
-  } else ta.setSelectionRange(ta.value.length, ta.value.length);
+  ta.value = editorText(tabOf(g));
+  paintEditor(g);
 }
 
-function paintEditor() {
-  const ta = $('.code');
-  const out = $('.check');
-  if (!ta) { if (out) out.textContent = ''; return; }
+/** Puts the cursor in the focused editor: at the end of the script, or on the line a problem names. */
+function focusEditor() {
+  const ta = focusedCode();
+  if (!ta) return;
+  ta.focus({ preventScroll: true });
+  const line = S.cursor?.group === S.focus ? S.cursor.line : null;
+  if (line) {
+    const lines = ta.value.split('\n');
+    const at = lines.slice(0, line - 1).join('\n').length + (line > 1 ? 1 : 0);
+    ta.setSelectionRange(at, at + lines[line - 1].length);
+  } else ta.setSelectionRange(ta.value.length, ta.value.length);
+  S.cursor = null;
+}
+
+function paintEditor(g) {
+  const ta = $(`.code[data-group="${g}"]`);
+  if (!ta) return;
   const c = check(ta.value);
   const n = ta.value.split('\n').length;
-  $('.gutter').innerHTML = Array.from({ length: n }, (_, i) => (i + 1 === c.line ? `<span class="bad">${i + 1}</span>` : String(i + 1))).join('\n');
+  $(`.gutter[data-group="${g}"]`).innerHTML = Array.from({ length: n }, (_, i) => (i + 1 === c.line ? `<span class="bad">${i + 1}</span>` : String(i + 1))).join('\n');
   ta.rows = n;
   ta.style.width = `${Math.max(20, ...ta.value.split('\n').map((l) => l.length)) + 4}ch`;
-  out.textContent = c.ok ? `This script: ${c.text}` : `This script, line ${c.line}: ${c.text}`;
+  if (g === S.focus) paintCheck();
+}
+
+function paintCheck() {
+  const out = $('.check');
+  if (!out) return;
+  const t = current();
+  if (!t) { out.textContent = ''; return; }
+  const c = check(editorText(t));
+  out.textContent = c.ok ? `${tabTitle(t)}: ${c.text}` : `${tabTitle(t)}, line ${c.line}: ${c.text}`;
   out.className = `check ${c.ok ? '' : 'bad'}`;
 }
 
-/** After a keystroke: the editor keeps its element (and its undo); the navigator, Problems and status bar redraw. */
-function onEdit() {
-  storeScript($('.code').value);
-  const scrolls = [...document.querySelectorAll('.nav .scroll, .problems-list')].map((el) => el.scrollTop);
+/** After a keystroke: the typed-in editor keeps its element (and its undo); other groups showing the same script
+ * take the new text; the navigator, the tab bars, Problems and the status bar redraw. */
+function onEdit(g) {
+  const ta = $(`.code[data-group="${g}"]`);
+  storeScript(g, ta.value);
+  const t = tabOf(g);
+  S.groups.forEach((_, other) => {
+    const o = tabOf(other);
+    if (other !== g && sameTab(o, t) && (o.header || o.side === t.side)) fillEditor(other);
+  });
+  const scrolls = $$('.nav .scroll, .problems-list, .tab-strip').map((el) => [el.scrollTop, el.scrollLeft]);
   $('.nav').outerHTML = navHtml();
   $('.problems').outerHTML = problemsHtml();
   $('.status').outerHTML = statusHtml();
-  document.querySelectorAll('.nav .scroll, .problems-list').forEach((el, i) => { el.scrollTop = scrolls[i] ?? 0; });
-  paintEditor();
+  S.groups.forEach((_, i) => { $(`[data-tabbar="${i}"]`).outerHTML = tabBarHtml(i); });
+  $$('.nav .scroll, .problems-list, .tab-strip').forEach((el, i) => { [el.scrollTop, el.scrollLeft] = scrolls[i] ?? [0, 0]; });
+  paintEditor(g);
+  paintCheck();
 }
 
 function renderFloating() {
@@ -564,7 +730,7 @@ function renderFloating() {
       <p style="color:var(--muted)">The pad's profiles are backed up first.</p>
       <div class="actions"><button type="button" class="btn" data-action="close">Cancel</button><button type="button" class="btn primary" data-action="do-deploy">Deploy</button></div></div></div>`;
   } else if (o?.kind === 'profile-settings') {
-    const p = prof();
+    const p = byName(o.profile);
     html += `<div class="scrim" data-scrim style="background:transparent"></div><div class="float popover" style="left:${o.x}px;top:${o.y}px" role="dialog" aria-label="Profile settings">
       <strong>${esc(p.name)}</strong>
       <label class="toggle">Background <input type="color" data-pset="bg_color" value="${esc(p.bg_color)}"></label>
@@ -572,7 +738,8 @@ function renderFloating() {
       <div class="actions" style="display:flex;gap:6px"><button type="button" class="btn">Rename…</button><button type="button" class="btn">Duplicate</button></div></div>`;
   }
   if (S.menu) {
-    const others = S.profiles.map((p, i) => [p, i]).filter(([, i]) => i !== S.sel).slice(0, 10);
+    const t = tabOf(S.menu.group);
+    const others = S.profiles.map((p, i) => [p, i]).filter(([p]) => p.name !== t.p).slice(0, 10);
     html += `<div class="scrim" data-scrim style="background:transparent"></div><div class="float menu" style="left:${S.menu.x}px;top:${S.menu.y}px" role="menu">
       <div class="label">Copy to profile</div>${others.map(([p, i]) => `<button type="button" role="menuitem" data-copyto="${i}">${esc(p.name)}</button>`).join('')}
       <div class="sep"></div><button type="button" role="menuitem" data-action="remove-key">Remove key</button></div>`;
@@ -589,15 +756,37 @@ const SPLITS = {
   problems: { key: 'problems', axis: 'y', min: 60, max: () => innerHeight * 0.65, invert: true },
 };
 
+function saveSizes() { localStorage.setItem(SIZES_KEY, JSON.stringify({ ...S.sizes, groups: undefined })); }
+
+/** Drags the splitter between editor groups g and g + 1: the two share their width, each at least 240 px. */
+function groupDrag(g, start) {
+  const els = $$('.group');
+  const [a, b] = [els[g].getBoundingClientRect().width, els[g + 1].getBoundingClientRect().width];
+  const total = S.sizes.groups[g] + S.sizes.groups[g + 1];
+  return (x) => {
+    const left = Math.min(a + b - 240, Math.max(240, a + x - start));
+    const sizes = [...S.sizes.groups];
+    sizes[g] = (total * left) / (a + b);
+    sizes[g + 1] = total - sizes[g];
+    S.sizes = { ...S.sizes, groups: sizes };
+    applySizes();
+  };
+}
+
 function startSplit(e, el) {
-  const split = SPLITS[el.dataset.split];
+  const name = el.dataset.split;
+  const isGroup = name.startsWith('group:');
+  const split = isGroup ? { axis: 'x' } : SPLITS[name];
   const start = split.axis === 'x' ? e.clientX : e.clientY;
-  const from = S.sizes[split.key];
+  const from = isGroup ? 0 : S.sizes[split.key];
+  const dragGroup = isGroup ? groupDrag(Number(name.slice(6)), start) : null;
   el.setPointerCapture(e.pointerId);
   el.classList.add('dragging');
   document.body.classList.add(split.axis === 'x' ? 'resizing-x' : 'resizing-y');
   const move = (ev) => {
-    const delta = (split.axis === 'x' ? ev.clientX : ev.clientY) - start;
+    const pos = split.axis === 'x' ? ev.clientX : ev.clientY;
+    if (dragGroup) return dragGroup(pos);
+    const delta = pos - start;
     S.sizes = { ...S.sizes, [split.key]: Math.round(Math.min(split.max(), Math.max(split.min, from + (split.invert ? -delta : delta)))) };
     applySizes();
   };
@@ -605,7 +794,7 @@ function startSplit(e, el) {
     el.removeEventListener('pointermove', move);
     el.classList.remove('dragging');
     document.body.classList.remove('resizing-x', 'resizing-y');
-    localStorage.setItem(SIZES_KEY, JSON.stringify(S.sizes));
+    saveSizes();
   };
   el.addEventListener('pointermove', move);
   el.addEventListener('pointerup', up, { once: true });
@@ -615,14 +804,24 @@ document.addEventListener('pointerdown', (e) => {
   const el = e.target.closest?.('[data-split]');
   if (el && e.button === 0) { e.preventDefault(); startSplit(e, el); }
 });
-document.addEventListener('dblclick', (e) => {
+
+function onDoubleClick(e) {
   const el = e.target.closest?.('[data-split]');
-  if (!el) return;
-  const key = SPLITS[el.dataset.split].key;
-  S.sizes = { ...S.sizes, [key]: DEFAULT_SIZES[key] };
-  localStorage.setItem(SIZES_KEY, JSON.stringify(S.sizes));
-  applySizes();
-});
+  if (el) {
+    const name = el.dataset.split;
+    if (name.startsWith('group:')) S.sizes = { ...S.sizes, groups: S.groups.map(() => 1) };
+    else S.sizes = { ...S.sizes, [name]: DEFAULT_SIZES[name] };
+    saveSizes();
+    applySizes();
+    return;
+  }
+  const tab = e.target.closest?.('[data-tabat]');
+  if (tab) {
+    const [g, i] = tab.dataset.tabat.split(':').map(Number);
+    S.groups[g].tabs[i].preview = false;
+    render({ focusEditor: true });
+  }
+}
 
 // ---------- events ----------
 
@@ -638,29 +837,47 @@ function onClick(e) {
   const item = at('[data-item]');
   if (item) return runPaletteItem(paletteItems(S.overlay.query)[Number(item.dataset.item)]);
   const copyto = at('[data-copyto]');
-  if (copyto) { S.menu = null; return copyKeyTo(S.slot, Number(copyto.dataset.copyto)); }
+  if (copyto) { const tab = tabOf(S.menu.group); S.menu = null; return copyKeyTo(tab, Number(copyto.dataset.copyto)); }
   const room = at('[data-room]');
   if (room) { S.room = room.dataset.room; return render(); }
+  const close = at('[data-close]');
+  if (close) { const [g, i] = close.dataset.close.split(':').map(Number); return closeTab(g, i); }
+  const closeG = at('[data-closegroup]');
+  if (closeG) return closeGroup(Number(closeG.dataset.closegroup));
+  const tabEl = at('[data-tabat]');
+  if (tabEl) {
+    const [g, i] = tabEl.dataset.tabat.split(':').map(Number);
+    S.focus = g; S.groups[g].active = i;
+    const tab = tabOf(g);
+    if (!tab.header) S.sel = S.profiles.findIndex((p) => p.name === tab.p);
+    return render({ focusEditor: true });
+  }
+  const groupEl = at('[data-group]');
+  if (groupEl && Number(groupEl.dataset.group) !== S.focus) S.focus = Number(groupEl.dataset.group);
   const problem = at('[data-problem]');
   if (problem) {
-    const [pi, slot, tab, line] = problem.dataset.problem.split(':');
-    return selectKey(Number(pi), Number(slot), Number(line), tab);
+    const [pi, slot, side, line] = problem.dataset.problem.split(':');
+    return selectKey(Number(pi), Number(slot), Number(line), side);
   }
   const cap = at('[data-cap]');
   if (cap) return selectKey(S.sel, Number(cap.dataset.cap));
   const row = at('[data-profile]');
   if (row) return selectProfile(Number(row.dataset.profile));
   if (at('[data-header]')) return openHeader();
-  const tab = at('[data-tab]');
-  if (tab) { S.tab = tab.dataset.tab; return render({ focusEditor: true }); }
+  const side = at('[data-side]');
+  if (side) { const tab = tabOf(Number(side.dataset.group)); tab.side = side.dataset.side; return render({ focusEditor: true }); }
   const mode = at('[data-padmode]');
   if (mode) { S.padMode = mode.dataset.padmode; return render(); }
   const action = at('[data-action]')?.dataset.action;
-  if (!action) return;
+  if (!action) {
+    const group = at('[data-groupat]');
+    if (group && Number(group.dataset.groupat) !== S.focus && !at('textarea')) focusGroup(Number(group.dataset.groupat));
+    return;
+  }
   const rect = at('[data-action]').getBoundingClientRect();
   const run = {
     reset: () => { localStorage.removeItem(SIZES_KEY); S = fresh(); render(); },
-    'reset-sizes': () => { localStorage.removeItem(SIZES_KEY); S.sizes = { ...DEFAULT_SIZES }; applySizes(); },
+    'reset-sizes': () => { localStorage.removeItem(SIZES_KEY); S.sizes = { ...DEFAULT_SIZES, groups: S.groups.map(() => 1) }; applySizes(); },
     'add-profile': addProfile,
     save,
     deploy: deployDialog,
@@ -669,43 +886,68 @@ function onClick(e) {
     connect: () => { S.connected = !S.connected; toast(S.connected ? `Connected to ${COPY_NAME}. Opened its copy.` : 'Disconnected'); render(); },
     'room-device': () => { S.room = 'device'; render(); },
     rotate: () => { prof().landscape = !prof().landscape; render(); },
-    problems: () => { S.problemsOpen = !S.problemsOpen; render({ focusEditor: false }); },
+    problems: () => { S.problemsOpen = !S.problemsOpen; render(); },
+    split: splitEditor,
     palette: () => openPalette(),
-    'key-menu': () => { S.menu = { x: Math.min(rect.left, innerWidth - 200), y: rect.bottom + 4 }; renderFloating(); },
-    'remove-key': () => { S.menu = null; removeKey(S.slot); },
-    'profile-settings': () => { S.overlay = { kind: 'profile-settings', x: rect.left, y: rect.bottom + 4 }; renderFloating(); },
+    'key-menu': () => { S.menu = { group: S.focus, x: Math.min(rect.left, innerWidth - 200), y: rect.bottom + 4 }; renderFloating(); },
+    'remove-key': () => { const tab = tabOf(S.menu.group); S.menu = null; removeKey(tab); },
+    'profile-settings': () => { S.overlay = { kind: 'profile-settings', profile: current().p, x: rect.left, y: rect.bottom + 4 }; renderFloating(); },
   }[action];
   run?.();
 }
 
+function onFocusIn(e) {
+  const g = e.target.dataset?.group;
+  if (e.target.classList?.contains('code') && Number(g) !== S.focus) {
+    S.focus = Number(g);
+    const t = current();
+    if (t && !t.header) S.sel = S.profiles.findIndex((p) => p.name === t.p);
+    $$('.group').forEach((el, i) => el.classList.toggle('focused', i === S.focus));
+    const scrolls = $$('.nav .scroll').map((el) => el.scrollTop);
+    $('.nav').outerHTML = navHtml();
+    $$('.nav .scroll').forEach((el, i) => { el.scrollTop = scrolls[i] ?? 0; });
+    paintCheck();
+  }
+}
+
 function onInput(e) {
   const t = e.target;
-  if (t.classList.contains('code')) return onEdit();
+  const g = Number(t.dataset.group ?? S.focus);
+  if (t.classList.contains('code')) return onEdit(g);
   if (t.classList.contains('search')) { S.filter = t.value; return render({ focusSearch: true }); }
   if (t.closest('.palette')) {
     S.overlay.query = t.value; S.overlay.index = 0; renderFloating();
     const i = $('.palette input'); i.focus(); i.setSelectionRange(i.value.length, i.value.length);
     return;
   }
-  const p = prof();
-  if (t.classList.contains('key-name')) { ensureKey(p, S.slot).name = t.value; return onEdit(); }
-  if (t.classList.contains('color') && S.slot !== null) { ensureKey(p, S.slot).background = t.value; return onEdit(); }
-  if (t.dataset.pset) { p[t.dataset.pset] = t.type === 'checkbox' ? t.checked : t.value; render(); }
+  const tab = tabOf(g);
+  if (t.classList.contains('key-name')) { ensureKey(byName(tab.p), tab.slot).name = t.value; tab.preview = false; return onEdit(g); }
+  if (t.classList.contains('color') && tab && !tab.header) { ensureKey(byName(tab.p), tab.slot).background = t.value; tab.preview = false; return onEdit(g); }
+  if (t.dataset.pset) { byName(S.overlay.profile)[t.dataset.pset] = t.type === 'checkbox' ? t.checked : t.value; render(); }
 }
 
 function onChange(e) {
   const t = e.target;
-  if (t.dataset.flag) { ensureKey(prof(), S.slot)[t.dataset.flag] = t.checked; onEdit(); }
+  if (!t.dataset.flag) return;
+  const g = Number(t.dataset.group);
+  const tab = tabOf(g);
+  ensureKey(byName(tab.p), tab.slot)[t.dataset.flag] = t.checked;
+  tab.preview = false;
+  onEdit(g);
 }
 
 function onKeyDown(e) {
   const mod = e.ctrlKey || e.metaKey;
-  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); if (unsavedCount()) save(); return; }
-  if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); return; }
-  if (mod && e.key.toLowerCase() === 'p') { e.preventDefault(); openPalette('open'); return; }
-  if (mod && e.shiftKey && e.key.toLowerCase() === 'm') { e.preventDefault(); S.problemsOpen = !S.problemsOpen; render(); return; }
+  const key = e.key.toLowerCase();
+  if (mod && key === 's') { e.preventDefault(); if (unsavedCount()) save(); return; }
+  if (mod && key === 'k') { e.preventDefault(); openPalette(); return; }
+  if (mod && key === 'p') { e.preventDefault(); openPalette('open'); return; }
+  if (mod && e.key === '\\') { e.preventDefault(); splitEditor(); return; }
+  if (mod && key === 'w') { e.preventDefault(); const gr = S.groups[S.focus]; if (gr.active >= 0) closeTab(S.focus, gr.active); return; }
+  if (mod && /^[1-3]$/.test(e.key) && S.groups[Number(e.key) - 1]) { e.preventDefault(); focusGroup(Number(e.key) - 1); return; }
+  if (mod && e.shiftKey && key === 'm') { e.preventDefault(); S.problemsOpen = !S.problemsOpen; render(); return; }
   const o = S.overlay;
-  if (e.key === 'Escape' && (o || S.menu)) { closeFloating(); $('.code')?.focus(); return; }
+  if (e.key === 'Escape' && (o || S.menu)) { closeFloating(); focusedCode()?.focus(); return; }
   if (o?.kind !== 'palette') return;
   const items = paletteItems(o.query);
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -716,15 +958,38 @@ function onKeyDown(e) {
   } else if (e.key === 'Enter' && items[o.index]) { e.preventDefault(); runPaletteItem(items[o.index]); }
 }
 
-let dragFrom = null;
-document.addEventListener('dragstart', (e) => { const c = e.target.closest?.('.cap'); if (c) dragFrom = Number(c.dataset.cap); });
-document.addEventListener('dragover', (e) => { if (dragFrom !== null && e.target.closest?.('.cap')) e.preventDefault(); });
-document.addEventListener('drop', (e) => {
-  const c = e.target.closest?.('.cap');
-  if (c && dragFrom !== null) { e.preventDefault(); moveKey(dragFrom, Number(c.dataset.cap)); }
-  dragFrom = null;
+// Drags: a cap onto another cap moves the key; a tab onto another group's tab bar or editor moves the tab there;
+// a cap onto an editor group opens that key there.
+let drag = null;
+document.addEventListener('dragstart', (e) => {
+  const cap = e.target.closest?.('.cap');
+  const tab = e.target.closest?.('[data-tabat]');
+  if (cap) drag = { cap: Number(cap.dataset.cap) };
+  else if (tab) { const [g, i] = tab.dataset.tabat.split(':').map(Number); drag = { g, i }; }
+  if (drag) e.dataTransfer.effectAllowed = 'move';
 });
+document.addEventListener('dragover', (e) => {
+  if (!drag) return;
+  const group = e.target.closest?.('[data-groupat]');
+  if ((drag.cap !== undefined && (e.target.closest?.('.cap') || group)) || (drag.g !== undefined && group)) {
+    e.preventDefault();
+    $$('.group').forEach((el) => el.classList.toggle('drop', el === group));
+  }
+});
+document.addEventListener('drop', (e) => {
+  if (!drag) return;
+  const cap = e.target.closest?.('.cap');
+  const group = e.target.closest?.('[data-groupat]');
+  e.preventDefault();
+  if (drag.cap !== undefined && cap) moveKey(drag.cap, Number(cap.dataset.cap));
+  else if (drag.cap !== undefined && group) { S.focus = Number(group.dataset.groupat); openTab({ p: prof().name, slot: drag.cap, side: 'press' }, { pin: true }); }
+  else if (drag.g !== undefined && group) moveTab(drag.g, drag.i, Number(group.dataset.groupat));
+  drag = null;
+});
+document.addEventListener('dragend', () => { drag = null; $$('.group').forEach((el) => el.classList.remove('drop')); });
 document.addEventListener('click', onClick);
+document.addEventListener('dblclick', onDoubleClick);
+document.addEventListener('focusin', onFocusIn);
 document.addEventListener('input', onInput);
 document.addEventListener('change', onChange);
 document.addEventListener('keydown', onKeyDown);

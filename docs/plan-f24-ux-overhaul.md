@@ -54,7 +54,7 @@ D1 and D2 are written on branch `feat/f24-d1-d2` by the owner's go of 2026-12-14
 
 F8's design is merged (#251), so D3 started. The first half is written: `app/shots/export-fixture.mjs` and the two layouts in [proto/](ui-redesign/f24/proto/README.md), Explorer and Pad navigator, both on direction A with direction D's rooms and F8's status bar. J2 and the new J19 (Deploy) have their targets in [jobs.md](ui-redesign/f24/jobs.md). B1 still waits for F8's code (S1 to S4).
 
-Owner gate 1 (2026-12-15): the owner picked the **Pad navigator** and asked for four changes, now in the prototype: the pad drawn as the hardware (portrait by default, the knobs and the square OLED in the case's right column, as the app draws it; Rotate turns it), a collapsible Problems panel under the editor, and splitters to resize the panes. The Explorer layout is removed. Next: the style and themes.
+Owner gate 1 (2026-12-15): the owner picked the **Pad navigator** and asked for these changes, now in the prototype: the pad drawn as the hardware (portrait by default, the knobs and the square OLED in the case's right column, as the app draws it; Rotate turns it), a collapsible Problems panel under the editor, splitters to resize the panes, and the Explorer's editor tabs with split editor groups, as a code editor has. The Explorer's text tree is removed. Next: the style and themes.
 
 Each B step brings its jobs to their [jobs.md](ui-redesign/f24/jobs.md) target. Tests follow [testing.md](testing.md); this plan carries no test plan.
 
