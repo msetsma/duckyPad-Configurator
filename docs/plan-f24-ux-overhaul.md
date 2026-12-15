@@ -50,6 +50,10 @@ The steps run in a line. D3 writes no production code, so it cannot conflict wit
 
 D1 and D2 are written on branch `feat/f24-d1-d2` by the owner's go of 2026-12-14: [jobs.md](ui-redesign/f24/jobs.md), `app/shots/tasks.spec.ts`, [references.md](ui-redesign/f24/references.md), [polish.md](ui-redesign/f24/polish.md) and [guides.md](ui-redesign/f24/guides.md). The owner passed both gates on 2026-12-15 (decisions in jobs.md and references.md). D3 waits for F8's Save and Deploy design, which decides where Save and Deploy sit.
 
+### Status on 2026-12-15
+
+F8's design is merged (#251), so D3 started. The first half is written: `app/shots/export-fixture.mjs` and the two layouts in [proto/](ui-redesign/f24/proto/README.md), Explorer and Pad navigator, both on direction A with direction D's rooms and F8's status bar. J2 and the new J19 (Deploy) have their targets in [jobs.md](ui-redesign/f24/jobs.md). Next: owner gate 1. B1 still waits for F8's code (S1 to S4).
+
 Each B step brings its jobs to their [jobs.md](ui-redesign/f24/jobs.md) target. Tests follow [testing.md](testing.md); this plan carries no test plan.
 
 ## D1. Jobs, targets and a measured baseline (done)
@@ -65,10 +69,10 @@ Each B step brings its jobs to their [jobs.md](ui-redesign/f24/jobs.md) target. 
 
 ## D3. Prototypes, then style and themes
 
-- [ ] Depends on: D2, and F8's Save and Deploy design.
+- [x] Depends on: D2, and F8's Save and Deploy design (merged in #251).
 - [ ] Files: `docs/ui-redesign/f24/proto/` (throwaway, never imported by `app/src`), `app/shots/export-fixture.mjs`, `docs/ui-redesign/f24/style.md`.
-- [ ] Change: `export-fixture.mjs` dumps the fake backend's profiles, keys, scripts and knob actions to JSON, so the prototypes show real data.
-- [ ] Change: read the layout guides in [guides.md](ui-redesign/f24/guides.md). Build two layouts behind one switcher, in neutral grey: the owner's picks from D2: direction A (the script is the screen) with direction D's separate device and settings views. The owner picked one editing direction, so the two layouts are two takes on A. Each one supports picking a profile, a key or a knob, editing the script, and reaching Save.
+- [x] Change: `export-fixture.mjs` dumps the fake backend's profiles, keys, scripts and knob actions to JSON, so the prototypes show real data.
+- [x] Change: read the layout guides in [guides.md](ui-redesign/f24/guides.md). Build two layouts behind one switcher, in neutral grey: the owner's picks from D2: direction A (the script is the screen) with direction D's separate device and settings views. The owner picked one editing direction, so the two layouts are two takes on A. Each one supports picking a profile, a key or a knob, editing the script, and reaching Save.
 - [ ] Owner gate 1: the owner uses both and picks one layout.
 - [ ] Change: read the style guides in [guides.md](ui-redesign/f24/guides.md). Give the chosen layout two or three styles, then draft at least three themes for the chosen style, each in light and dark, as tokens in three tiers (base colours, semantic roles, component roles) shaped after Radix Colors and Material Design 3. Every style meets the polish bar.
 - [ ] Owner gate 2: the owner picks the style and the themes that ship.

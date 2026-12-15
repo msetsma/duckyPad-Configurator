@@ -30,7 +30,7 @@ The owner approved this ranking and the J1 and J4 targets on 2026-12-15, and add
 |---|---|---|---|---|---|
 | 1 | J1. Change what one key does: add a line to its script | Folder open, profile shown, no key selected | 1 click (selecting the key puts the cursor in its script), no scroll | 2 clicks, 9 presses, 0 scrolls | 2 clicks, 9 presses, 0 scrolls |
 | 2 | J4. Read a 30-line script | As J1, key 1 holds 30 lines | All 30 lines in view | 18 of 30 lines in view | 18 of 30 lines in view |
-| 3 | J2. Save the change | J1 done | **Pending F8.** F8 splits Save into Save (local copy) and Deploy (device). The target is set when F8's design is written. | 2 clicks (Save, then Save in the preview) | 2 clicks |
+| 3 | J2. Save the change | J1 done | 1 click (Save or Ctrl+S; a pad copy has no Save preview), from F8's design | 2 clicks (Save, then Save in the preview) | 2 clicks |
 | 4 | J3. Edit a key in another profile | Folder open on the first profile | 2 clicks, no scroll | 3 clicks, 9 presses | 3 clicks, 9 presses |
 | 5 | J7. Add an action with the action builder (a media key) | Folder open, no key selected | 3 clicks, no scroll; the action goes in at the cursor | 4 clicks | 4 clicks |
 | 6 | J6. Set a knob action (name and script) | Folder open, no knob selected | 2 clicks, no scroll; the knob's action shows on the pad | 3 clicks, 13 presses | 3 clicks, 13 presses |
@@ -46,6 +46,7 @@ The owner approved this ranking and the J1 and J4 targets on 2026-12-15, and add
 | 16 | J16. Edit the user header | Folder open | 1 click plus the text (keep) | 1 click, 11 presses | 1 click, 11 presses |
 | 17 | J17. Set a profile's background colour and turn off Dim unused keys | Folder open, no key selected | 4 clicks or fewer, no scroll | 4 clicks, 8 presses | 4 clicks, 8 presses |
 | 18 | J18. Start a firmware update | A Pro connected, an update available | 2 clicks or fewer, from the device view, not next to Save | 1 click (the status bar button next to Save) | 1 click |
+| 19 | J19. Deploy the saved copy to the pad (new with F8) | J2 done, the pad connected | 2 clicks (Deploy, then Deploy in the preview), from F8's design | No Deploy today | No Deploy today |
 
 At 960 by 1080 the counts match the full screen: the window is tall enough that no control needs a scroll today. The editor still shows only 18 of 30 lines at both sizes, because it sits under the key's name, colour, flags and the action tiles.
 
@@ -80,3 +81,7 @@ The median moved by up to 0.5 ms between the two runs, about 1%. A single run ca
 3. Window sizes: the app must work on a 1080p monitor, full screen (1920 by 1080) and in half of the screen (960 by 1080). The owner runs a 4K monitor. These replace 1280 by 800 and 900 by 640.
 4. Added jobs: J15 move a key by drag, J16 edit the user header, J17 profile colour and options, J18 start a firmware update.
 5. J2 (Save) keeps no target until F8's design is written.
+
+## Targets from F8's design (2026-12-15)
+
+F8's design ([plan-f8-offline-save-deploy.md](../../plan-f8-offline-save-deploy.md#what-f24-gets-from-this-design)) set J2 to 1 click and added J19, Deploy, at 2 clicks. `tasks.spec.ts` keeps today's J2 steps and gets J19 in F8's step S4, which adds Deploy to the app: until then the app has no Deploy to drive.

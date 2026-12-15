@@ -213,7 +213,8 @@ This plan carries no test plan (owner rule 2026-12-15): tests follow the project
 - [ ] Depends on: S3.
 - [ ] Files: `app/src/StatusBar.tsx`, `app/src/SaveButton.tsx` (and a Deploy button), `app/src/ProfileList.tsx`, `app/src/ProfileGrid.tsx`, `app/src/PadStage.tsx`, `app/src/MoreMenu.tsx`, `app/src/commands.ts`, `app/src/SettingsDialog.tsx`, `app/src/EmptyState.tsx`.
 - [ ] Change: the Save and Deploy pair, the status bar of §7, the profile and key marks, the pad list, New pad copy, Rename pad copy, "Profile library folder" and "Show Deploy preview" in Settings, the `connect_diff` question, the empty screen with the pad list.
-- [ ] Records: move the F8 row from [roadmap.md](roadmap.md) to the archive; update F24's J2 target.
+- [ ] Change: `app/shots/tasks.spec.ts` drives J2 as one click and adds J19, Deploy ([jobs.md](ui-redesign/f24/jobs.md); F24 D3 set both targets on 2026-12-15).
+- [ ] Records: move the F8 row from [roadmap.md](roadmap.md) to the archive.
 
 ## What stays unproven
 
