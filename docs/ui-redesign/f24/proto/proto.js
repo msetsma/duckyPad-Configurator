@@ -185,17 +185,33 @@ function closeGroup(g) {
   render({ focusEditor: true });
 }
 
+const MIN_GROUP = 240;
+
+/** True when one more editor group still leaves every group MIN_GROUP px wide. */
+function roomToSplit() {
+  const width = document.querySelector('.groups')?.clientWidth ?? Infinity;
+  return width / (S.groups.length + 1) >= MIN_GROUP;
+}
+
+/** Width shares after splitting group g in two: halve it, or share evenly when a half would be under MIN_GROUP. */
+function splitSizes(g) {
+  const sizes = [...S.sizes.groups];
+  const total = sizes.reduce((a, b) => a + b, 0);
+  const width = document.querySelector('.groups')?.clientWidth ?? Infinity;
+  if ((width * sizes[g]) / total / 2 < MIN_GROUP) return Array(sizes.length + 1).fill(1);
+  sizes.splice(g, 1, sizes[g] / 2, sizes[g] / 2);
+  return sizes;
+}
+
 /** Opens the focused tab again in a new group to the right (Ctrl+\), as a code editor's Split Editor. */
 function splitEditor() {
   const t = current();
   if (S.groups.length >= MAX_GROUPS) return toast(`At most ${MAX_GROUPS} editor groups.`);
+  if (!roomToSplit()) return toast('Too narrow to split: widen the window or drag the pad column smaller.');
   const tabs = t ? [{ ...t, preview: false }] : [];
   const at = S.focus + 1;
   S.groups = [...S.groups.slice(0, at), { tabs, active: tabs.length ? 0 : -1 }, ...S.groups.slice(at)];
-  const share = S.sizes.groups[S.focus] / 2;
-  const sizes = [...S.sizes.groups];
-  sizes.splice(S.focus, 1, share, share);
-  S.sizes = { ...S.sizes, groups: sizes };
+  S.sizes = { ...S.sizes, groups: splitSizes(S.focus) };
   S.focus = at;
   render({ focusEditor: true });
 }
@@ -225,12 +241,10 @@ function moveTab(fromG, fromI, toG) {
 /** Opens a tab in a new group right of group g: a tab or a key dropped on a group's right edge. */
 function splitWith(tab, g, from) {
   if (S.groups.length >= MAX_GROUPS) return toast(`At most ${MAX_GROUPS} editor groups.`);
+  if (!roomToSplit()) return toast('Too narrow to split: widen the window or drag the pad column smaller.');
   const at = g + 1;
   S.groups = [...S.groups.slice(0, at), { tabs: [{ ...tab, preview: false }], active: 0 }, ...S.groups.slice(at)];
-  const share = S.sizes.groups[g] / 2;
-  const sizes = [...S.sizes.groups];
-  sizes.splice(g, 1, share, share);
-  S.sizes = { ...S.sizes, groups: sizes };
+  S.sizes = { ...S.sizes, groups: splitSizes(g) };
   S.focus = at;
   if (from) {
     const src = from.g >= at ? from.g + 1 : from.g;
@@ -541,15 +555,17 @@ function tabBarHtml(g) {
 function stripHtml(g, t) {
   const p = byName(t.p);
   const k = keyAt(p, t.slot);
-  const flag = (name, label, hint) => `<button type="button" data-flag="${name}" data-group="${g}" title="${hint}" aria-pressed="${Boolean(k?.[name])}">${label}</button>`;
-  const seg = (side, label) => `<button type="button" data-side="${side}" data-group="${g}" aria-pressed="${t.side === side}">${label}${scriptOf(p.name, t.slot, side) ? '' : ' ∅'}</button>`;
+  // Each label has a full and a short form; a narrow group shows the short one (container queries in proto.css).
+  const two = (full, short, tiny = short) => `<span class="full">${full}</span><span class="short">${short}</span><span class="tiny">${tiny}</span>`;
+  const flag = (name, full, short, hint) => `<button type="button" data-flag="${name}" data-group="${g}" title="${hint}" aria-pressed="${Boolean(k?.[name])}">${two(full, short)}</button>`;
+  const seg = (side, full, short, tiny) => `<button type="button" data-side="${side}" data-group="${g}" title="${full}" aria-pressed="${t.side === side}">${two(full, short, tiny)}${scriptOf(p.name, t.slot, side) ? '' : ' ∅'}</button>`;
   return `<div class="strip">
     <input class="key-name" data-group="${g}" aria-label="Key name" value="${esc(k?.name ?? '')}" placeholder="${esc(slotLabel(t.slot))}">
     <input class="color" data-group="${g}" type="color" aria-label="Key colour" value="${esc(k?.background ?? p.bg_color)}">
-    <span class="seg flags" role="group" aria-label="Key options">${flag('allow_abort', 'Allow abort', 'Pressing the key again stops its script')}${flag('dont_repeat', "Don't repeat", 'Holding the key runs the script once')}</span>
-    <span class="seg">${seg('press', 'On press')}${seg('release', 'On release')}</span>
+    <span class="seg flags" role="group" aria-label="Key options">${flag('allow_abort', 'Allow abort', 'Abort', 'Pressing the key again stops its script')}${flag('dont_repeat', "Don't repeat", 'Once', 'Holding the key runs the script once')}</span>
+    <span class="seg sides">${seg('press', 'On press', 'Press', '↓')}${seg('release', 'On release', 'Release', '↑')}</span>
     <span class="grow"></span>
-    <button type="button" class="btn" data-action="palette" data-group="${g}">Add action<kbd>Ctrl K</kbd></button>
+    <button type="button" class="btn add" data-action="palette" data-group="${g}" title="Add action (Ctrl+K)">${ICONS.plus}<span class="lbl">Add action</span><kbd>Ctrl K</kbd></button>
     <button type="button" class="icon-btn" data-action="key-menu" data-group="${g}" aria-label="Key actions">${ICONS.more}</button></div>`;
 }
 
@@ -759,8 +775,13 @@ function renderFloating() {
   if (S.menu) {
     const t = tabOf(S.menu.group);
     const others = S.profiles.map((p, i) => [p, i]).filter(([p]) => p.name !== t.p).slice(0, 10);
+    const k = keyAt(byName(t.p), t.slot);
+    const check = (name, label) => `<button type="button" role="menuitemcheckbox" aria-checked="${Boolean(k?.[name])}" data-flag="${name}" data-group="${S.menu.group}">${k?.[name] ? '✓ ' : ''}${label}</button>`;
+    // The key options and colour are here too, for a group too narrow to show them in its strip.
     html += `<div class="scrim" data-scrim style="background:transparent"></div><div class="float menu" style="left:${S.menu.x}px;top:${S.menu.y}px" role="menu">
-      <div class="label">Copy to profile</div>${others.map(([p, i]) => `<button type="button" role="menuitem" data-copyto="${i}">${esc(p.name)}</button>`).join('')}
+      ${check('allow_abort', 'Allow abort')}${check('dont_repeat', "Don't repeat")}
+      <label class="menu-color">Key colour <input class="color" data-group="${S.menu.group}" type="color" value="${esc(k?.background ?? byName(t.p).bg_color)}"></label>
+      <div class="sep"></div><div class="label">Copy to profile</div>${others.map(([p, i]) => `<button type="button" role="menuitem" data-copyto="${i}">${esc(p.name)}</button>`).join('')}
       <div class="sep"></div><button type="button" role="menuitem" data-action="remove-key">Remove key</button></div>`;
   }
   if (S.toast) html += `<div class="float toast" role="status">${esc(S.toast)}</div>`;
@@ -783,7 +804,7 @@ function groupDrag(g, start) {
   const [a, b] = [els[g].getBoundingClientRect().width, els[g + 1].getBoundingClientRect().width];
   const total = S.sizes.groups[g] + S.sizes.groups[g + 1];
   return (x) => {
-    const left = Math.min(a + b - 240, Math.max(240, a + x - start));
+    const left = Math.min(a + b - MIN_GROUP, Math.max(MIN_GROUP, a + x - start));
     const sizes = [...S.sizes.groups];
     sizes[g] = (total * left) / (a + b);
     sizes[g + 1] = total - sizes[g];
@@ -884,6 +905,7 @@ function onClick(e) {
   if (row) return selectProfile(Number(row.dataset.profile));
   if (at('[data-header]')) return openHeader();
   const flagEl = at('[data-flag]');
+  if (flagEl) S.menu = null;
   if (flagEl) return toggleFlag(Number(flagEl.dataset.group), flagEl.dataset.flag);
   const side = at('[data-side]');
   if (side) { const tab = tabOf(Number(side.dataset.group)); tab.side = side.dataset.side; return render({ focusEditor: true }); }
