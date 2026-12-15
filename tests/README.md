@@ -19,18 +19,7 @@ pytest collects about 5,000 tests, about 160 of them `slow` and one `hardware`.
 
 GitHub Actions is disabled on this fork. Run `bash tools/pre-push` from the root with uv and the [app prerequisites](../app/README.md). On Windows use Git Bash. Corepack works if pnpm is absent. Linux also needs the hidapi and Chromium system libraries.
 
-The script runs only the groups whose files changed since `origin/master` (as a hook: since what the remote already has):
-
-| Changed | Checks |
-|---|---|
-| `*.md`, `docs/` only | the docs tests (`test_doc_symbols.py`, `test_docs_ids.py`, `test_docs_index.py`, `test_code_doc_paths.py`, `test_line_endings.py`) |
-| `src/`, `tests/`, `pyproject.toml`, `uv.lock`, `tools/` | pytest with `-n auto -m "not slow"` |
-| `src/dpconfig/entrypoints/core_process/`, `tests/core_process/` | pytest and the app checks (the page's types and the fake follow the core's protocol) |
-| `app/` but `app/src-tauri/` | `pnpm typecheck`, `depcruise` and `test` (Vitest) |
-| `app/src-tauri/` | `cargo fmt --check`, `clippy`, `cargo test --lib` |
-| `tools/pre-push` or any other path | every group |
-
-`bash tools/pre-push --all` runs every group. `bash tools/pre-push --full` runs every group plus the `slow` sweeps, Playwright with the fake backend (`pnpm e2e`) and the light and dark screenshots (`pnpm shots --app`); run it before a release and when a change needs them. As a hook, set `PREPUSH=all` or `PREPUSH=full`.
+What the script runs, and when the big suites run, is in [docs/testing.md](../docs/testing.md), the source of truth for testing.
 
 To install the same checks for all worktrees of a clone, run this once in Bash. This preserves an existing hook. If you use a custom hooks directory, make sure it forwards to the repository hooks.
 

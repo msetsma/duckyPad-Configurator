@@ -2,20 +2,20 @@
 # Run from the repository root, directly or as a Git pre-push hook.
 #
 # Runs only the checks for the parts of the repository that changed since origin/master
-# (as a hook: since what the remote already has). See tests/README.md.
+# (as a hook: since what the remote already has). The rules are in docs/testing.md.
 #
 #   bash tools/pre-push          the checks for what changed
 #   bash tools/pre-push --all    every group: Python, app, Rust
-#   bash tools/pre-push --full   every group, plus the slow sweeps, Playwright and the screenshots
+#   bash tools/pre-push --release  every group, plus the slow sweeps, Playwright and the screenshots
 #
-# As a hook, set PREPUSH=all or PREPUSH=full for the same choices.
+# As a hook, set PREPUSH=all or PREPUSH=release for the same choices.
 set -euo pipefail
 
 mode="${PREPUSH:-changed}"
 hook=0
 case "${1:-}" in
     --all) mode=all ;;
-    --full) mode=full ;;
+    --release) mode=release ;;
     '') ;;
     *) hook=1 ;; # Git passes the remote name and URL
 esac
@@ -69,7 +69,7 @@ if [ "$run_docs$run_python$run_app$run_rust" = 0000 ]; then
 fi
 
 slow_filter=(-m 'not slow')
-[ "$mode" = full ] && slow_filter=()
+[ "$mode" = release ] && slow_filter=()
 
 if [ "$run_python" = 1 ]; then
     echo 'pre-push: Python'
@@ -93,7 +93,7 @@ if [ "$run_app" = 1 ]; then
         "${package_manager[@]}" typecheck
         "${package_manager[@]}" depcruise
         "${package_manager[@]}" test
-        if [ "$mode" = full ]; then
+        if [ "$mode" = release ]; then
             "${package_manager[@]}" exec playwright install --only-shell chromium
             "${package_manager[@]}" e2e
             "${package_manager[@]}" shots --app

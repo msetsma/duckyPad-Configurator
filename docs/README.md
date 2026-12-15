@@ -16,7 +16,7 @@ This folder documents how the duckyPad Configurator works (the new app's version
 | [logging.md](logging.md) | Feature F16: the log format, files and levels of the core process, `push` and the MCP server, Save step times, what never goes into a log |
 | [firmware-update.md](firmware-update.md) | Feature F17: the `flash` command and the new app's firmware button, research, recovery, device checklist. Kept: `service_layer.flash` shows its recovery and DFU sections to users |
 | [roadmap.md](roadmap.md) | Features (F1...) in priority order, the dependency graph of work that can run side by side, next free feature ID |
-| [plan-v5-release.md](plan-v5-release.md) | The PR plan for the work before the first `v5` tag (F21, F22, R11, R12): landing order, which PRs run side by side, the files each one edits, owner decisions, verification |
+| [testing.md](testing.md) | Source of truth for testing: the fast checks before each push, the big suites and release checks before a release |
 | [plan-f24-ux-overhaul.md](plan-f24-ux-overhaul.md) | The proposed plan for F24, the UX overhaul: design steps D1 to D4 with owner gates, then PRs U0 to U8 with their order, files and verification |
 | [plan-f8-offline-save-deploy.md](plan-f8-offline-save-deploy.md) | F8 design and step plan: the local pad copy, Connect, Save and Deploy, marks, owner decisions of 2026-12-15 |
 | [tech-debt.md](tech-debt.md) | Open bugs, bugs fixed in code that still owe a device test, open structural remainders, next free bug ID |

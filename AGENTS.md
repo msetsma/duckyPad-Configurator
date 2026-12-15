@@ -6,7 +6,7 @@ This is fork `msetsma/duckyPad-Configurator`. Push to `origin`, never to `upstre
 
 - Keep every feature: 2020 (HID), Pro (MSC), local folder, backups, import/export, user header, stdlib, encoders, expansion modules, update checks. Keep every platform: Windows, macOS, Linux and their packaged builds. Never narrow one to simplify a change.
 - Work on features in `docs/roadmap.md` order. Fix a bug that risks data loss first.
-- Change behaviour only to fix a bug in `docs/tech-debt.md` or for an owner-decided roadmap feature, and cover it with tests.
+- Change behaviour only to fix a bug in `docs/tech-debt.md` or for an owner-decided roadmap feature. Tests follow [docs/testing.md](docs/testing.md).
 - The new app (`app/`) and its core process (`src/dpconfig/entrypoints/core_process/`) are the only GUI. The Tk app was removed on 2026-12-10.
 
 ## Data safety
@@ -30,7 +30,7 @@ This is fork `msetsma/duckyPad-Configurator`. Push to `origin`, never to `upstre
 
 ## Before you push
 
-GitHub Actions is disabled on the fork, including release tags. Run `bash tools/pre-push` locally before pushing, or let the installed pre-push hook run it. It runs only the checks for what changed since `origin/master`: the docs checks for docs, Python without the `slow` sweeps, the app's typecheck, import rules and Vitest, and Rust. `bash tools/pre-push --full` adds the `slow` sweeps, Playwright with the fake backend and the light and dark screenshots; run it before a release and when a change needs them. See `tests/README.md` for setup. Keep release builds and platform checks local. Use the linked Mac through T3 for Mac checks.
+GitHub Actions is disabled on the fork, including release tags. Run `bash tools/pre-push` before pushing, or let the installed hook run it: it runs only the fast checks for what changed. Big suites (the `slow` sweeps, Playwright, screenshots, platform and real-device checks) run only before a release. [docs/testing.md](docs/testing.md) is the source of truth for testing. Never put a test plan in a feature's plan or roadmap row unless the feature is about testing. Use the linked Mac through T3 for Mac checks.
 
 ## Records
 
