@@ -18,6 +18,7 @@ This folder documents how the duckyPad Configurator works (the new app's version
 | [roadmap.md](roadmap.md) | Features (F1...) in priority order, the dependency graph of work that can run side by side, next free feature ID |
 | [plan-v5-release.md](plan-v5-release.md) | The PR plan for the work before the first `v5` tag (F21, F22, R11, R12): landing order, which PRs run side by side, the files each one edits, owner decisions, verification |
 | [plan-f24-ux-overhaul.md](plan-f24-ux-overhaul.md) | The proposed plan for F24, the UX overhaul: design steps D1 to D4 with owner gates, then PRs U0 to U8 with their order, files and verification |
+| [plan-f8-offline-save-deploy.md](plan-f8-offline-save-deploy.md) | F8 design and step plan: the local pad copy, Connect, Save and Deploy, marks, owner decisions of 2026-12-15 |
 | [tech-debt.md](tech-debt.md) | Open bugs, bugs fixed in code that still owe a device test, open structural remainders, next free bug ID |
 | [archive/](archive/) | History of finished work, not current guidance: [tech-debt-fixed.md](archive/tech-debt-fixed.md) (every fixed, closed or accepted bug, the finished refactor order, the old test-gap map) and the done plans of step 7 ([UI split](archive/step7-ui-split-plan.md)), step L ([layered layout](archive/step-l-layered-layout-plan.md)) and step 8 ([concurrency](archive/step8-concurrency-plan.md)). Read only when a task needs that history |
 | [../tests/README.md](../tests/README.md) | Test suites, golden files, regeneration rules, hardware and local-only tests |
