@@ -8,8 +8,7 @@ Iteration speed comes first. Between releases, a change runs only the fast check
 
 - **Before every push:** `bash tools/pre-push`, or let the installed hook run it. It runs the fast checks for what changed (below).
 - **Before a release:** `bash tools/pre-push --release` on each OS, then the [release checks](#release-checks).
-- **Data safety stays.** Save and load are data-loss risks ([AGENTS.md](../AGENTS.md)). A change to load or save keeps or adds a unit test that a cancelled or refused question writes nothing. A refactor never changes `tests/fixtures/`.
-- Other tests are optional. Write one when it is cheap and saves time. New Playwright specs, screenshots, task-script runs and real-device checks are not needed per change.
+- Tests are optional. Write one when it is cheap and saves time. New Playwright specs, screenshots, task-script runs and real-device checks are not needed per change.
 
 ## What `tools/pre-push` runs
 

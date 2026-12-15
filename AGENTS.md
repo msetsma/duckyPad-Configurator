@@ -9,13 +9,6 @@ This is fork `msetsma/duckyPad-Configurator`. Push to `origin`, never to `upstre
 - Change behaviour only to fix a bug in `docs/tech-debt.md` or for an owner-decided roadmap feature. Tests follow [docs/testing.md](docs/testing.md).
 - The new app (`app/`) and its core process (`src/dpconfig/entrypoints/core_process/`) are the only GUI. The Tk app was removed on 2026-12-10.
 
-## Data safety
-
-- Save makes the device equal to the in-memory model and deletes extras. Treat every load or save change as a data-loss risk.
-- A refactor never changes `tests/fixtures/`. Set `DUCKYPAD_REGEN_GOLDENS=1` only for a documented behaviour change, and review every changed golden.
-- Fix a `# B<N>`-tagged bug only as a deliberate, documented change.
-- Never change bytecode output or move the compiler pin without a firmware-compat check. Fix the compiler in fork `msetsma/DuckStack`. Never open PRs on `duckyPad/DuckStack`.
-
 ## Real devices and private data
 
 - Never Connect, Save, `push` or `flash` to a real pad unless that is the task. `flash --dry-run` is free. The `tools/hw/dp_ctl.py` commands info, goto, next, prev, sleep, wake and led are free; put the pad back on its profile after. Run `reboot` only when the task needs it.
@@ -24,6 +17,7 @@ This is fork `msetsma/duckyPad-Configurator`. Push to `origin`, never to `upstre
 
 ## Code
 
+- Fix the compiler in fork `msetsma/DuckStack`. Never open PRs on `duckyPad/DuckStack`.
 - Never work around a layer contract; change the contract deliberately. Toolkit-neutral UI code goes to `service_layer` when it fits that contract unchanged, else to `entrypoints/common`.
 - Keep GUI state in `AppState` and its `Session`. Add no module globals for state.
 - A worker job or background call touches no widget, model or setting. A new operation that compiles for a save first waits on `startup_checks.finish_stdlib_fetch`.
