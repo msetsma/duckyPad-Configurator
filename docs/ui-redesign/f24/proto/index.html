@@ -1,40 +1,27 @@
 <!DOCTYPE html>
-<html lang="en" data-style="soft">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>F24 D3 layout prototype</title>
+<title>F24 D3 prototype</title>
+<link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="proto.css">
 <link rel="stylesheet" href="soft.css">
-<script>document.documentElement.dataset.style = localStorage.getItem('f24style') ?? 'soft';</script>
+<link rel="stylesheet" href="studio.css">
+<script src="appearance.js"></script>
 </head>
 <body>
-<!-- F24 D3: the Pad navigator layout in neutral grey. Throwaway: app/src never imports this folder. -->
+<!-- F24 D3: the Pad navigator in two styles and four themes. Throwaway: app/src never imports this folder. -->
 <div class="switcher" role="toolbar" aria-label="Prototype">
   <span class="switcher-title">F24 prototype · Pad navigator</span>
-  <span class="seg" role="group" aria-label="Style">
-    <button type="button" data-style-pick="grey">Grey</button>
-    <button type="button" data-style-pick="soft">Soft</button>
-  </span>
+  <span id="look"></span>
   <button type="button" data-action="reset" title="Reload the fixture, drop every edit and reset the pane sizes">Reset data</button>
 </div>
 <div id="app"></div>
 <script src="fixture.js"></script>
 <script src="header.js"></script>
 <script src="proto.js"></script>
-<script>
-// Style switcher: Grey is the D3 layout's neutral grey, Soft is the rounder style in soft.css.
-function showStyle() {
-  for (const b of document.querySelectorAll('[data-style-pick]')) b.setAttribute('aria-pressed', String(b.dataset.stylePick === document.documentElement.dataset.style));
-}
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-style-pick]');
-  if (!b) return;
-  document.documentElement.dataset.style = b.dataset.stylePick;
-  localStorage.setItem('f24style', b.dataset.stylePick);
-  showStyle();
-});
-showStyle();
-</script>
+<script>document.getElementById('look').innerHTML = ['style', 'theme', 'scheme'].map(lookPickerHtml).join('');</script>
 </body>
 </html>

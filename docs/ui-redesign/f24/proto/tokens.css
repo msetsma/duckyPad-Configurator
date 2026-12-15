@@ -1,0 +1,39 @@
+/* F24 D3: the component tier, and the scales every style shares. The base and semantic tiers are in themes.css,
+   written by themes.mjs; nothing here names a raw colour except the drawn pad, which keeps the hardware's colours
+   in every theme. style.md lists each token. */
+:root {
+  /* Type: four sizes, two weights (the polish bar). Body and code are 13 px. */
+  --fs-s: 12px; --fs-m: 13px; --fs-l: 15px; --fs-xl: 20px;
+  --fw-regular: 400; --fw-strong: 600;
+  /* Spacing: a 4 px base. */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  /* Motion: one duration and one easing (Emil Kowalski: short, ease-out, nothing when reduced motion is asked). */
+  --dur: 160ms; --ease: cubic-bezier(.2, .8, .2, 1);
+
+  /* Component roles, from the semantic tier. */
+  --tab-active-bg: var(--bg-selected); --tab-active-text: var(--text-accent);
+  --row-selected-bg: var(--bg-selected); --row-hover-bg: var(--bg-hover);
+  --cap-ring: var(--accent-line); --switch-on: var(--accent-line); --switch-off: var(--border-strong); --switch-knob: #ffffff;
+  --header-chrome: color-mix(in srgb, var(--text) 4%, var(--bg-chrome));
+  --float-bg: color-mix(in srgb, var(--bg-raised) 84%, transparent);
+  --scrim: light-dark(rgb(0 0 0 / .16), rgb(0 0 0 / .45));
+  --shadow-control: 0 1px 2px light-dark(rgb(0 0 0 / .14), rgb(0 0 0 / .5));
+  --shadow-float: 0 0 0 1px var(--border-subtle), 0 18px 50px light-dark(rgb(0 0 0 / .16), rgb(0 0 0 / .5)),
+    0 4px 12px light-dark(rgb(0 0 0 / .08), rgb(0 0 0 / .3));
+  --scrollbar: var(--border-strong);
+  --seg-active-bg: light-dark(var(--gray-1), var(--gray-7));
+
+  /* The drawn pad: the hardware's colours, the same in every theme. */
+  --device-top: #2b2d31; --device-mid: #1c1d20; --device-bot: #141517; --device-edge: #0b0b0c;
+  --metal: #dadde1; --metal-2: #8f949b; --oled: #030304; --oled-ink: #f3f5f7; --silk: #c3c7ce; --cap-empty: #2a2c30;
+
+  /* The prototype's older names, kept so proto.css reads the same; each is a semantic role. */
+  --g0: var(--bg-window); --g1: var(--bg-pane); --g2: var(--bg-nav); --g3: var(--bg-control); --g4: var(--bg-control-hover);
+  --g5: var(--border-strong); --line: var(--border-subtle); --muted: var(--text-muted); --faint: var(--text-faint);
+  --accent-text: var(--text-on-accent); --error: var(--danger); --mark: var(--warning-solid); --ok: var(--success-solid);
+  --tint: var(--bg-control); --tint-2: var(--bg-control-hover); --sel: var(--bg-selected);
+  --chrome: var(--bg-chrome); --editor-bg: var(--bg-editor);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur: 0ms; }
+}

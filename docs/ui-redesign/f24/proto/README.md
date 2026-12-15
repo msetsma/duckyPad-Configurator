@@ -1,14 +1,16 @@
 # F24 D3: the layout prototype
 
-Step D3 of [plan-f24-ux-overhaul.md](../../../plan-f24-ux-overhaul.md). It started as two layouts in neutral grey, both takes on direction A (the script is the screen) with direction D's separate Device and Settings rooms. At owner gate 1 (2026-12-15) the owner picked the **Pad navigator** over the Explorer, and asked for five changes, now in: the pad drawn as the hardware, a collapsible Problems panel, resizable panes, and the Explorer's editor tabs with split editor groups, as a code editor has. The style and themes come next.
+Step D3 of [plan-f24-ux-overhaul.md](../../../plan-f24-ux-overhaul.md). It started as two layouts in neutral grey, both takes on direction A (the script is the screen) with direction D's separate Device and Settings rooms. At owner gate 1 (2026-12-15) the owner picked the **Pad navigator** over the Explorer, and asked for five changes, now in: the pad drawn as the hardware, a collapsible Problems panel, resizable panes, and the Explorer's editor tabs with split editor groups, as a code editor has. The style step then gave it two styles (Soft and Studio) and four themes in light and dark, picked in the top bar or in Settings; [style.md](../style.md) describes them for gate 2.
 
 This folder is throwaway. `app/src` never imports it, and nothing here is production code.
 
 ## Open it
 
-Open `index.html` in a browser. It needs no server and no build. **Reset data** at the top drops every edit and resets the pane sizes. The page follows the system's light or dark setting.
+Open `index.html` in a browser. It needs no server and no build. **Reset data** at the top drops every edit and resets the pane sizes. The top bar also picks the style (Soft, Studio), the theme (Graphite, Amber, Sage, Iris) and light, dark or Auto, which follows the system.
 
-The data is the fake backend's 30-profile tree (`fakeTree(30)`, the one the task script loads for J10 and J11), written by `node app/shots/export-fixture.mjs` into `fixture.js`. The export adds what the fake tree lacks: knob actions on Spotify, Premiere, Discord and Shortcuts, J4's 30-line script on Shortcuts key 1, and four snippets. Run the export again when `fake-tree.ts` changes.
+Files: `themes.mjs` writes `themes.css` (base and semantic tiers; run `node themes.mjs` here after a change), `tokens.css` holds the component tier and the shared scales, `proto.css` the layout, `soft.css` and `studio.css` the two styles' shape, `appearance.js` the pickers, `header.js` the user header, `proto.js` the rest.
+
+The data is the fake backend's 30-profile tree (`fakeTree(30)`, the one the task script loads for J10 and J11), written by `node app/shots/export-fixture.mjs` into `fixture.js`. The export adds what the fake tree lacks: knob actions on Spotify, Premiere, Discord and Shortcuts, J4's 30-line script on Shortcuts key 1, and four snippets, and a user header with three functions and four keys that call it. Run the export again when `fake-tree.ts` changes.
 
 ## The layout
 
@@ -30,7 +32,7 @@ The data is the fake backend's 30-profile tree (`fakeTree(30)`, the one the task
   6. an empty header says what it is for, offers an example, and says that an empty header is not written to the pad.
 - **Resizable panes.** Drag the splitter between the pad column and the editors, between the editor groups, between the profile list and the pad, and above the Problems panel. Double-click a splitter to reset it. The sizes are kept between visits; Settings has a Reset.
 - **F8's status bar**: the copy's name, the connection (Connect while offline), "N unsaved", the Deploy line ("Pad not connected", "Not deployed (N profiles)", "On the pad"), Save and Deploy. Save is the accent button while there are unsaved edits; Deploy is the accent while the saved copy is not on the pad. Ctrl+S saves. Deploy saves first, then shows the Deploy preview.
-- **Marks**: a dot on each profile and key that differs from the saved copy, a red count or "!" on each one with an error. The style step picks their look.
+- **Marks**: a dot on each profile and key that differs from the saved copy, a red count or "!" on each one with an error. Their colours are the theme's warning and danger roles.
 - **Profile settings** open from the profile's name above the editor: background colour and Dim unused keys. Landscape is the pad's Rotate button.
 - **The user header** is an entry at the top of the profile list and opens in the same editor (J16).
 - The prototype starts offline, as F8's launch does: editing works, Deploy waits for Connect.
@@ -68,4 +70,4 @@ Counted by hand at both window sizes. The task script measures the real app in B
 - The expansion module's channels, the 2020's 15-key pad, profile reorder, Import and Export, the key clipboard's paste, and undo beyond the browser's own text undo.
 - Real compile errors: the check is the fake core's toy check (an unknown first word on a line).
 - Every dialog that F8 keeps (Connect's "pad changed" question, Delete profiles at Deploy). The Deploy preview here lists the changed profiles only.
-- The style. Grey on purpose until the style step.
+- The final style and themes: gate 2 picks them. One icon set (the prototype draws its own line icons).

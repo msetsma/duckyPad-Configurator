@@ -676,8 +676,11 @@ function deviceRoom() {
 function settingsRoom() {
   const row = (what, sub, control) => `<div class="setting"><div class="what">${what}<small>${sub}</small></div>${control}</div>`;
   return `<main class="room"><h1>Settings</h1><p class="lead">The app's own options.</p>
-    <section><h2>General</h2>
-      ${row('Theme', 'Picked after the style step of D3', '<select><option>System</option><option>Dark</option><option>Light</option></select>')}
+<section><h2>Appearance</h2>
+      ${row('Style', 'The shape: Soft is round and airy, Studio is dense and flat', lookPickerHtml('style'))}
+      ${row('Theme', 'The colours; each has a light and a dark version', lookPickerHtml('theme'))}
+      ${row('Light or dark', 'Auto follows the system', lookPickerHtml('scheme'))}
+    </section><section><h2>General</h2>
       ${row('Show Deploy preview', 'List what Deploy writes and deletes before it runs', '<input type="checkbox" checked>')}
       ${row('Backups to keep', 'Older backups are removed after a Deploy', '<input type="number" value="20" style="width:70px">')}
       ${row('Check for updates', 'At launch, once a day', '<input type="checkbox" checked>')}

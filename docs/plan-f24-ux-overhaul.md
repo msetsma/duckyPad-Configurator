@@ -56,6 +56,8 @@ F8's design is merged (#251), so D3 started. The first half is written: `app/sho
 
 Owner gate 1 (2026-12-15): the owner picked the **Pad navigator** and asked for these changes, now in the prototype: the pad drawn as the hardware (portrait by default, the knobs and the square OLED in the case's right column, as the app draws it; Rotate turns it), a collapsible Problems panel under the editor, splitters to resize the panes, and the Explorer's editor tabs with split editor groups, as a code editor has. The Explorer's text tree is removed. Next: the style and themes.
 
+The style half is written for gate 2: two styles (Soft, after Apple's desktop apps and the owner's ask for a softer look, and Studio, D2's quiet code tool) and four themes (Graphite, Amber, Sage, Iris), each in light and dark, as three token tiers that `proto/themes.mjs` writes and checks for contrast (288 pairs pass AA). [style.md](ui-redesign/f24/style.md) has the scales, every token and the polish bar for both styles. The prototype also gained the user header's card, tab and links (owner request).
+
 Each B step brings its jobs to their [jobs.md](ui-redesign/f24/jobs.md) target. Tests follow [testing.md](testing.md); this plan carries no test plan.
 
 ## D1. Jobs, targets and a measured baseline (done)
@@ -76,7 +78,7 @@ Each B step brings its jobs to their [jobs.md](ui-redesign/f24/jobs.md) target. 
 - [x] Change: `export-fixture.mjs` dumps the fake backend's profiles, keys, scripts and knob actions to JSON, so the prototypes show real data.
 - [x] Change: read the layout guides in [guides.md](ui-redesign/f24/guides.md). Build two layouts behind one switcher, in neutral grey: the owner's picks from D2: direction A (the script is the screen) with direction D's separate device and settings views. The owner picked one editing direction, so the two layouts are two takes on A. Each one supports picking a profile, a key or a knob, editing the script, and reaching Save.
 - [x] Owner gate 1: the owner uses both and picks one layout (the Pad navigator, 2026-12-15; changes in [proto/README.md](ui-redesign/f24/proto/README.md)).
-- [ ] Change: read the style guides in [guides.md](ui-redesign/f24/guides.md). Give the chosen layout two or three styles, then draft at least three themes for the chosen style, each in light and dark, as tokens in three tiers (base colours, semantic roles, component roles) shaped after Radix Colors and Material Design 3. Every style meets the polish bar.
+- [x] Change: read the style guides in [guides.md](ui-redesign/f24/guides.md). Give the chosen layout two or three styles, then draft at least three themes for the chosen style, each in light and dark, as tokens in three tiers (base colours, semantic roles, component roles) shaped after Radix Colors and Material Design 3. Every style meets the polish bar.
 - [ ] Owner gate 2: the owner picks the style and the themes that ship.
 - [ ] Result: the prototype page, and `style.md` with the type scale, spacing, radius, motion and every token in each theme.
 
