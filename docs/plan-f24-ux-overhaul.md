@@ -49,7 +49,7 @@ The steps run in a line. D3 writes no production code, so it cannot conflict wit
 
 ### Status on 2026-12-14
 
-D1 and D2 are written on branch `feat/f24-d1-d2` by the owner's go of 2026-12-14: [jobs.md](ui-redesign/f24/jobs.md), `app/shots/tasks.spec.ts`, [references.md](ui-redesign/f24/references.md), [polish.md](ui-redesign/f24/polish.md) and [guides.md](ui-redesign/f24/guides.md). Both wait at their owner gates. D3 also waits for F8's Save and Deploy design, which decides where Save and Deploy sit.
+D1 and D2 are written on branch `feat/f24-d1-d2` by the owner's go of 2026-12-14: [jobs.md](ui-redesign/f24/jobs.md), `app/shots/tasks.spec.ts`, [references.md](ui-redesign/f24/references.md), [polish.md](ui-redesign/f24/polish.md) and [guides.md](ui-redesign/f24/guides.md). The owner passed both gates on 2026-12-15 (decisions in jobs.md and references.md). D3 waits for F8's Save and Deploy design, which decides where Save and Deploy sit.
 
 ## Checks every build PR runs
 
@@ -63,25 +63,25 @@ D1 and D2 are written on branch `feat/f24-d1-d2` by the owner's go of 2026-12-14
 ## D1. Jobs, targets and a measured baseline (done)
 
 - [x] Files: [jobs.md](ui-redesign/f24/jobs.md), `app/shots/tasks.spec.ts`.
-- [x] 14 jobs ranked, a target each, today's numbers at 1280 by 800 and 900 by 640. Two runs gave the same counts. The Save job waits for F8.
-- [ ] Owner approves the ranking and the targets.
+- [x] 18 jobs ranked, a target each, today's numbers at 1920 by 1080 and 960 by 1080 (a 1080p screen, full and half; owner decision 2026-12-15). Two runs gave the same counts. The Save job waits for F8.
+- [x] Owner approved the ranking and the targets (2026-12-15) and added J15 to J18.
 
 ## D2. References, directions and the polish bar (done)
 
 - [x] Files: [references.md](ui-redesign/f24/references.md), [polish.md](ui-redesign/f24/polish.md), [guides.md](ui-redesign/f24/guides.md), screenshots in `docs/ui-redesign/f24/refs/` (closed-source ones local only, in the git-ignored `refs-closed/`).
-- [ ] Owner picks one or two directions and a mood.
+- [x] Owner picked direction A (the script is the screen) with direction D (separate rooms for device and settings), the mood "quiet code tool", and a pad that is realistic by default with a compact flat mode for editing (2026-12-15).
 
 ## D3. Prototypes, then style and themes
 
 - [ ] Depends on: D2, and F8's Save and Deploy design.
 - [ ] Files: `docs/ui-redesign/f24/proto/` (throwaway, never imported by `app/src`), `app/shots/export-fixture.mjs`, `docs/ui-redesign/f24/style.md`.
 - [ ] Change: `export-fixture.mjs` dumps the fake backend's profiles, keys, scripts and knob actions to JSON, so the prototypes show real data.
-- [ ] Change: read the layout guides in [guides.md](ui-redesign/f24/guides.md). Build two layouts behind one switcher, in neutral grey: the owner's picks from D2, or by default direction A (the script is the screen) and direction B (the pad tells the story), both with direction D's separate device view. Each one supports picking a profile, a key or a knob, editing the script, and reaching Save.
+- [ ] Change: read the layout guides in [guides.md](ui-redesign/f24/guides.md). Build two layouts behind one switcher, in neutral grey: the owner's picks from D2: direction A (the script is the screen) with direction D's separate device and settings views. The owner picked one editing direction, so the two layouts are two takes on A. Each one supports picking a profile, a key or a knob, editing the script, and reaching Save.
 - [ ] Owner gate 1: the owner uses both and picks one layout.
 - [ ] Change: read the style guides in [guides.md](ui-redesign/f24/guides.md). Give the chosen layout two or three styles, then draft at least three themes for the chosen style, each in light and dark, as tokens in three tiers (base colours, semantic roles, component roles) shaped after Radix Colors and Material Design 3. Every style meets the polish bar.
 - [ ] Owner gate 2: the owner picks the style and the themes that ship.
 - [ ] Result: the prototype page, and `style.md` with the type scale, spacing, radius, motion and every token in each theme.
-- [ ] Verification: screenshots of each layout at 1280 by 800 and 900 by 640, and of every theme in light and dark. The task script pointed at the prototype page (a `TASKS_URL` setting) gives clicks per job for each layout. The contrast check passes for every theme.
+- [ ] Verification: screenshots of each layout at 1920 by 1080 and 960 by 1080, and of every theme in light and dark. The task script pointed at the prototype page (a `TASKS_URL` setting) gives clicks per job for each layout. The contrast check passes for every theme.
 
 ## B1. refactor(app): foundation, no visual change
 

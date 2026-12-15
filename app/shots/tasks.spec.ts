@@ -11,7 +11,8 @@ import { join } from 'node:path';
 // A job counts from a stated start state; the setup before `meter.start()` is not counted. Each job names its
 // controls by role and accessible name, so the script keeps working when a redesign moves them.
 const OUT = join(import.meta.dirname, '..', 'shots-out');
-const SIZES = [{ width: 1280, height: 800 }, { width: 900, height: 640 }] as const;
+// A 1080p screen, the app full screen and in half of it (owner decision 2026-12-15).
+const SIZES = [{ width: 1920, height: 1080 }, { width: 960, height: 1080 }] as const;
 const LATENCY_SAMPLES = 20;
 
 type Size = (typeof SIZES)[number];
@@ -87,6 +88,19 @@ class Meter {
       await target.scrollIntoViewIfNeeded();
     }
     await target.click();
+    if (this.counting) this.clicks += 1;
+  }
+
+  /** A drag from `from` to `to` counts as one click: one press, move and release. */
+  async drag(from: Locator, to: Locator): Promise<void> {
+    for (const target of [from, to]) {
+      await target.waitFor({ state: 'visible' });
+      if (this.counting && !(await inView(target))) {
+        this.scrolls += 1;
+        await target.scrollIntoViewIfNeeded();
+      }
+    }
+    await from.dragTo(to);
     if (this.counting) this.clicks += 1;
   }
 
@@ -319,6 +333,55 @@ const JOBS: Record<string, Job> = {
     await expect.poll(() => page.evaluate(() => window.__fakeCore!.opened)).toContain('folder:backups');
     meter.record('J14 open the backups', size);
   },
+  // Start: folder open on Shortcuts. Done: key 1 (Copy) sits in the empty slot 6.
+  async 'J15 move a key by drag'(page, meter, size) {
+    await openFolder(page);
+    meter.start();
+    await meter.drag(button(page, 'Key 1, Copy'), button(page, 'Key 6, empty'));
+    await expect(button(page, 'Key 6, Copy')).toBeVisible();
+    meter.record('J15 move a key by drag', size);
+  },
+  // Start: folder open. Done: the user header has a new line and passes the check.
+  async 'J16 edit the user header'(page, meter, size) {
+    await openFolder(page);
+    meter.start();
+    await meter.click(button(page, 'Edit headers'));
+    const header = page.getByRole('dialog', { name: 'Edit Headers' });
+    await expect(header.getByRole('textbox', { name: 'User header' })).toBeFocused();
+    await meter.type('REM shared');
+    await expect(header.getByRole('status')).toHaveText('Code seems OK...');
+    await meter.press('Escape');
+    await expect(header).toBeHidden();
+    meter.record('J16 edit the user header', size);
+  },
+  // Start: folder open on Shortcuts, no key selected. Done: a new background colour and Dim unused keys off.
+  async 'J17 set profile colour and options'(page, meter, size) {
+    await openFolder(page);
+    meter.start();
+    await meter.click(button(page, 'Background color'));
+    const picker = page.getByRole('dialog', { name: 'Background color for Shortcuts profile' });
+    await meter.replace(picker.getByRole('textbox', { name: 'Hex color' }), '#fafafa');
+    await meter.click(picker.getByRole('button', { name: 'Apply' }));
+    await expect(picker).toHaveCount(0);
+    const dim = page.getByRole('checkbox', { name: 'Dim unused keys' });
+    await meter.click(dim);
+    await expect(dim).not.toBeChecked();
+    meter.record('J17 set profile colour and options', size);
+  },
+  // Start: a Pro connected. Done: the firmware update asks its first question. The job stops there: nothing is flashed.
+  async 'J18 start a firmware update'(page, meter, size) {
+    await page.evaluate(() => {
+      window.__fakeCore!.connectSetup = {
+        devices: [{ model: 'pro', serial: 'DP24-0001', firmware: '3.2.0' }], fwUpdate: 'update_available', driveTimeout: false, dumpFails: false,
+      };
+    });
+    await button(page, 'Connect').click();
+    await expect(page.getByRole('list', { name: 'Keys', exact: true })).toBeVisible();
+    meter.start();
+    await meter.click(button(page, 'Update firmware'));
+    await expect(page.getByRole('alertdialog').or(page.getByRole('dialog'))).toBeVisible();
+    meter.record('J18 start a firmware update', size);
+  },
 };
 
 /** Milliseconds from a click on `from` until `ready` holds and a frame has painted, measured in the page. */
@@ -360,7 +423,7 @@ function writeReport(): void {
   writeFileSync(join(OUT, 'tasks.md'), [
     '# Task script results', '',
     '| Job | Window | Clicks | Key presses | Scrolls | Note |', '|---|---|---|---|---|---|', ...rows, '',
-    `Latency, ${LATENCY_SAMPLES} samples each, 1280x800:`, '',
+    `Latency, ${LATENCY_SAMPLES} samples each, ${SIZES[0].width}x${SIZES[0].height}:`, '',
     '| Probe | Median ms | p90 ms |', '|---|---|---|', ...lat, '',
   ].join('\n'));
 }

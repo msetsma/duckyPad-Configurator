@@ -1,12 +1,12 @@
 # F24 D2: references and directions
 
-Step D2 of [plan-f24-ux-overhaul.md](../../plan-f24-ux-overhaul.md). Eleven screenshots of apps that solve a problem close to ours, one idea worth taking from each, and the ideas grouped into four directions. [polish.md](polish.md) has notes on the look of the polished apps, closed-source ones included. The job numbers (J1 to J14) come from [jobs.md](jobs.md). **The owner picks one or two directions for D3 and a mood for its style.**
+Step D2 of [plan-f24-ux-overhaul.md](../../plan-f24-ux-overhaul.md). Eleven screenshots of apps that solve a problem close to ours, one idea worth taking from each, and the ideas grouped into four directions. [polish.md](polish.md) has notes on the look of the polished apps, closed-source ones included. The job numbers (J1 to J18) come from [jobs.md](jobs.md). The owner's picks are at the end of this page.
 
 ## Today
 
 ![Today's app with key 1 selected](refs/00-today-key-selected.png)
 
-The profile list, the pad and the inspector have equal weight. The script editor sits at the foot of the inspector, under the name, the colour, the flags, Copy and Paste, and eight action tiles. At 1280 by 800 it shows 9 lines of a 30-line script; at 900 by 640 it shows none (J4).
+The profile list, the pad and the inspector have equal weight. The script editor sits at the foot of the inspector, under the name, the colour, the flags, Copy and Paste, and eight action tiles. It shows 18 lines of a 30-line script, full screen or in half of a 1080p screen (J4).
 
 ## References
 
@@ -44,7 +44,7 @@ The editor takes the full height and most of the width. The pad shrinks to a nav
 The pad stays the centre of the screen and every key and knob shows what it does on its cap: a label, an action hint, the turn and press bindings on each knob. Picking a key opens a tall editor panel beside the pad, with the script first and the key's options folded above it.
 
 - From: ZMK keymap-editor (03), VIA (02), Companion's grid (04).
-- Serves best: J10, J6, and J1 when the panel is tall. Risk: J4 at 900 by 640, where pad and panel compete for width.
+- Serves best: J10, J6, and J1 when the panel is tall. Risk: J4 in half of the screen (960 by 1080), where pad and panel compete for width.
 - Mood: calm and airy. Large soft keycaps on a muted dark or light ground, one accent, rounded sans type.
 
 ### C. Deck console
@@ -64,9 +64,9 @@ The app has a few top-level views in a slim sidebar: Profiles (the editing scree
 - Mood: a native settings app. Light by default, generous spacing, system type, system-blue selection.
 - D can stand alone, or pair with one of A to C, since it decides navigation and not the editing screen.
 
-## Questions for the owner (D2 gate)
+## Owner decisions (D2 gate, 2026-12-15)
 
-1. Which one or two directions should D3 prototype? A suggestion: A and B, because they put the two weakest numbers (J4 lines in view and J10 clicks) at the centre of the screen, with D's separate device view in both.
-2. Which mood should D3's style start from: the quiet code tool (A), calm and airy (B), the dark stage console (C) or the native settings app (D)?
-3. Is there an app you use and like that is missing here? An app you dislike is useful too.
-4. Should the pad keep today's realistic render (dark body, lit keys), or may a direction draw it flatter to fit more on screen?
+1. Directions for D3: **A, the script is the screen**, with **D, separate rooms** for the device and the settings. B and C are not prototyped; their ideas stay available where they fit A.
+2. Mood: **the quiet code tool** (dense, thin chrome, monospace leads, colour from content, one accent band).
+3. The pad: realistic by default, with a compact flat mode for editing, behind a toggle.
+4. No reference is missing.
