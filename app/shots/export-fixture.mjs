@@ -40,11 +40,41 @@ function knobKeys(name, background) {
   }));
 }
 
+// The keys those header scripts sit on: [profile, slot, name].
+const HEADER_KEYS = [['Shortcuts', 1, 'Notepad'], ['Shortcuts', 2, 'Sign off'], ['VS Code', 4, 'Launch'], ['Photoshop', 3, 'Thanks']];
+
+const HEADER = [
+  'REM Shared code: a key gets it with a USE_UH line.',
+  'DEFINE $GREETING Hello there',
+  'DEFINE $SIGNATURE Best regards',
+  'DEFINE $LAUNCH_WAIT 400',
+  '',
+  'FUN OPEN_APP()',
+  '  GUI r',
+  '  DELAY $LAUNCH_WAIT',
+  'END_FUN',
+  '',
+  'FUN SIGN_OFF()',
+  '  ENTER',
+  '  STRINGLN $SIGNATURE',
+  'END_FUN',
+  '',
+  'FUN MUTE_ALL()',
+  '  MK_MUTE',
+  'END_FUN',
+].join('\n');
+
 function main() {
   const tree = fakeTree(PROFILES);
   const scripts = Object.fromEntries(tree.scripts);
   scripts['Shortcuts:0:press'] = LONG_SCRIPT;
   scripts['Media:0:press'] = 'MK_PP';
+  // Keys that use the user header (HEADER below): two with USE_UH, and one that calls a header function without
+  // it, for the "Add USE_UH" fix.
+  scripts['Shortcuts:1:press'] = 'USE_UH\nOPEN_APP()\nSTRING notepad\nENTER';
+  scripts['Shortcuts:2:press'] = 'USE_UH\nSTRING $GREETING\nSIGN_OFF()';
+  scripts['VS Code:4:press'] = 'USE_UH\nOPEN_APP()\nSTRING code\nENTER';
+  scripts['Photoshop:3:press'] = 'STRING Thanks!\nSIGN_OFF()';
   for (const [name, knobs] of Object.entries(KNOBS))
     for (const [slot, [, script]] of Object.entries(knobs)) scripts[`${name}:${slot}:press`] = script;
   const profiles = tree.profiles.map((p) => ({
@@ -52,13 +82,18 @@ function main() {
     keys: [...p.keys.map(({ slot, name, label, background, has_press_script, has_release_script }) =>
       ({ slot, name, label, background, has_press_script, has_release_script })), ...knobKeys(p.name, p.bg_color)],
   }));
+  for (const [name, slot, label] of HEADER_KEYS) {
+    const p = profiles.find((q) => q.name === name);
+    const key = { slot, name: label, label, background: p.bg_color, has_press_script: true, has_release_script: false };
+    p.keys = [...p.keys.filter((k) => k.slot !== slot), key].sort((a, b) => a.slot - b.slot);
+  }
   const keywords = JSON.parse(readFileSync(join(app, 'src', 'transport', 'fake-keywords.json'), 'utf8'));
   const fixture = {
     source: `fakeTree(${PROFILES}) from app/src/transport/fake-tree.ts`,
-    extras: ['knob actions on Spotify, Premiere, Discord and Shortcuts', 'a 30-line script on Shortcuts key 1', 'four snippets'],
+    extras: ['knob actions on Spotify, Premiere, Discord and Shortcuts', 'a 30-line script on Shortcuts key 1', 'four snippets', 'a user header with three functions and four keys that call it'],
     profiles, scripts, snippets: SNIPPETS,
     keywords: ['MK_PLAY', 'USE_UH', 'USE_STDLIB', ...Object.entries(keywords).filter(([k]) => k !== 'combo_chars').flatMap(([, v]) => v)],
-    header: 'DEFINE $GREETING Hello',
+    header: HEADER,
   };
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, `// Written by app/shots/export-fixture.mjs. Do not edit.\nwindow.FIXTURE = ${JSON.stringify(fixture, null, 1)};\n`);

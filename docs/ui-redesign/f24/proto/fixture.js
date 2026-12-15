@@ -4,7 +4,8 @@ window.FIXTURE = {
  "extras": [
   "knob actions on Spotify, Premiere, Discord and Shortcuts",
   "a 30-line script on Shortcuts key 1",
-  "four snippets"
+  "four snippets",
+  "a user header with three functions and four keys that call it"
  ],
  "profiles": [
   {
@@ -17,6 +18,22 @@ window.FIXTURE = {
      "slot": 0,
      "name": "Copy",
      "label": "Copy",
+     "background": "#355486",
+     "has_press_script": true,
+     "has_release_script": false
+    },
+    {
+     "slot": 1,
+     "name": "Notepad",
+     "label": "Notepad",
+     "background": "#355486",
+     "has_press_script": true,
+     "has_release_script": false
+    },
+    {
+     "slot": 2,
+     "name": "Sign off",
+     "label": "Sign off",
      "background": "#355486",
      "has_press_script": true,
      "has_release_script": false
@@ -81,6 +98,14 @@ window.FIXTURE = {
      "slot": 2,
      "name": "Undo",
      "label": "Undo",
+     "background": "#355486",
+     "has_press_script": true,
+     "has_release_script": false
+    },
+    {
+     "slot": 3,
+     "name": "Thanks",
+     "label": "Thanks",
      "background": "#355486",
      "has_press_script": true,
      "has_release_script": false
@@ -383,8 +408,8 @@ window.FIXTURE = {
     },
     {
      "slot": 4,
-     "name": "Save",
-     "label": "Save",
+     "name": "Launch",
+     "label": "Launch",
      "background": "#7a4fb0",
      "has_press_script": true,
      "has_release_script": false
@@ -2716,7 +2741,7 @@ window.FIXTURE = {
   "VS Code:1:release": "ENTER",
   "VS Code:2:press": "STRING Undo",
   "VS Code:3:press": "STRING Redo",
-  "VS Code:4:press": "STRING Save",
+  "VS Code:4:press": "USE_UH\nOPEN_APP()\nSTRING code\nENTER",
   "VS Code:5:press": "STRING Find",
   "VS Code:5:release": "ENTER",
   "VS Code:6:press": "STRING Zoom+",
@@ -3034,6 +3059,9 @@ window.FIXTURE = {
   "Notion:11:press": "STRING Prev",
   "Shortcuts:0:press": "STRING line 1\nSTRING line 2\nSTRING line 3\nSTRING line 4\nSTRING line 5\nSTRING line 6\nSTRING line 7\nSTRING line 8\nSTRING line 9\nSTRING line 10\nSTRING line 11\nSTRING line 12\nSTRING line 13\nSTRING line 14\nSTRING line 15\nSTRING line 16\nSTRING line 17\nSTRING line 18\nSTRING line 19\nSTRING line 20\nSTRING line 21\nSTRING line 22\nSTRING line 23\nSTRING line 24\nSTRING line 25\nSTRING line 26\nSTRING line 27\nSTRING line 28\nSTRING line 29\nSTRING line 30",
   "Media:0:press": "MK_PP",
+  "Shortcuts:1:press": "USE_UH\nOPEN_APP()\nSTRING notepad\nENTER",
+  "Shortcuts:2:press": "USE_UH\nSTRING $GREETING\nSIGN_OFF()",
+  "Photoshop:3:press": "STRING Thanks!\nSIGN_OFF()",
   "Spotify:20:press": "MK_VOLUP",
   "Spotify:21:press": "MK_VOLDOWN",
   "Spotify:22:press": "MK_MUTE",
@@ -3271,5 +3299,5 @@ window.FIXTURE = {
   "ULTE",
   "UMOD"
  ],
- "header": "DEFINE $GREETING Hello"
+ "header": "REM Shared code: a key gets it with a USE_UH line.\nDEFINE $GREETING Hello there\nDEFINE $SIGNATURE Best regards\nDEFINE $LAUNCH_WAIT 400\n\nFUN OPEN_APP()\n  GUI r\n  DELAY $LAUNCH_WAIT\nEND_FUN\n\nFUN SIGN_OFF()\n  ENTER\n  STRINGLN $SIGNATURE\nEND_FUN\n\nFUN MUTE_ALL()\n  MK_MUTE\nEND_FUN"
 };

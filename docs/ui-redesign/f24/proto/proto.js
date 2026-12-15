@@ -72,18 +72,33 @@ function slotLabel(slot) {
 
 // ---------- checks, hints and marks ----------
 
-/** The toy check of the fake core: the first word of each line must be a known word. */
-function check(text) {
+/** The toy check of the fake core: the first word of each line must be a known word, or a call of a header
+ * function (header.js) in a script with USE_UH, or in the header itself. */
+function check(text, isHeader = false) {
+  const fns = headerInfo().fnNames;
+  const uh = isHeader || usesHeader(text);
   const lines = text.split('\n');
   for (let i = 0; i < lines.length; i++) {
     const word = lines[i].trim().split(/\s+/)[0];
-    if (word && !word.startsWith('//') && word !== 'REM' && !KNOWN.has(word)) return { ok: false, line: i + 1, text: `Unknown command: ${word}` };
+    if (!word || word.startsWith('//') || word === 'REM') continue;
+    const call = /^([A-Za-z_][A-Za-z0-9_]*)\(.*\)$/.exec(word);
+    if (call && fns.has(call[1])) {
+      if (uh) continue;
+      return { ok: false, line: i + 1, text: `${call[1]}() is in the user header: add USE_UH` };
+    }
+    if (call) return { ok: false, line: i + 1, text: `Function ${call[1]}() not found` };
+    if (!KNOWN.has(word)) return { ok: false, line: i + 1, text: `Unknown command: ${word}` };
+  }
+  if (uh && !isHeader && !S.header.trim()) {
+    return { ok: false, line: text.split('\n').findIndex((l) => l.trim() === 'USE_UH') + 1, text: 'USE_UH needs a user header, and it is empty' };
   }
   return { ok: true, line: null, text: 'Code seems OK' };
 }
 
 function problems() {
   const out = [];
+  const hc = headerCheck();
+  if (!hc.ok) out.push({ pi: 'uh', slot: '', side: '', line: hc.line, text: hc.text });
   S.profiles.forEach((p, pi) => {
     for (const k of p.keys) for (const side of ['press', 'release']) {
       const c = check(scriptOf(p.name, k.slot, side));
@@ -98,7 +113,7 @@ const MODS = { CTRL: 'Ctrl', CONTROL: 'Ctrl', SHIFT: 'Shift', ALT: 'Alt', GUI: '
 
 /** A short reading of a script for the key cap and the knob list. */
 function hint(text) {
-  const lines = text.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('REM') && !l.startsWith('//'));
+  const lines = text.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('REM') && !l.startsWith('//') && l !== 'USE_UH' && l !== 'USE_STDLIB');
   if (!lines.length) return '';
   const [word, ...rest] = lines[0].split(/\s+/);
   const arg = lines[0].slice(word.length).trim();
@@ -175,6 +190,14 @@ function closeTab(g, i) {
   group.active = Math.min(group.active >= i ? group.active - 1 : group.active, group.tabs.length - 1);
   if (group.active < 0 && group.tabs.length) group.active = 0;
   render({ focusEditor: g === S.focus });
+}
+
+/** The groups' grid columns. Shares are normalised to sum to 1: fr values that sum below 1 leave the grid part empty,
+    which closing a group (its share dropped) used to do. */
+function groupColumns() {
+  const shares = S.groups.map((_, g) => S.sizes.groups[g] ?? 1);
+  const total = shares.reduce((a, b) => a + b, 0) || 1;
+  return shares.map((x) => `${(x / total).toFixed(4)}fr`).join(' 5px ');
 }
 
 function closeGroup(g) {
@@ -263,7 +286,7 @@ function selectProfile(pi) {
 }
 
 const selectKey = (pi, slot, line = null, side = 'press') => openTab({ p: S.profiles[pi].name, slot, side }, { line });
-const openHeader = () => openTab({ header: true }, { pin: true });
+const openHeader = () => focusHeaderTab() || openTab({ header: true }, { pin: true });
 
 function ensureKey(p, slot) {
   let k = keyAt(p, slot);
@@ -385,6 +408,7 @@ function paletteItems(query) {
   items.push({ kind: 'Mouse', label: 'Left click', script: 'LMOUSE' });
   items.push({ kind: 'OLED', label: 'Show text on the screen', script: 'OLED_CLEAR\nOLED_PRINT Hello\nOLED_UPDATE' });
   for (const p of S.profiles) items.push({ kind: 'Go to', label: `Switch to ${p.name}`, script: `GOTO_PROFILE ${p.name}` });
+  if (!current()?.header) items.push(...headerPaletteItems());
   for (const s of F.snippets) items.push({ kind: 'Snippet', label: s.name, script: s.script });
   for (const [pi, p] of S.profiles.entries()) items.push({ kind: 'Open', label: `Open profile ${p.name}`, open: pi });
   items.push({ kind: 'Editor', label: 'Split the editor', run: splitEditor });
@@ -406,6 +430,7 @@ function runPaletteItem(it) {
   if (it.open !== undefined) return selectProfile(it.open);
   if (it.run) { renderFloating(); return it.run(); }
   insertAtCursor(it.script);
+  if (it.uh) addUseUh(S.focus);
 }
 
 const focusedCode = () => $(`.code[data-group="${S.focus}"]`);
@@ -458,11 +483,12 @@ function capHtml(p, slot, open) {
   const k = keyAt(p, slot);
   const text = scriptOf(p.name, slot, 'press');
   const bad = k && !check(text).ok;
+  const fromHeader = k && !bad && headerIssue(text);
   const colour = k ? `style="--c:${esc(k.background || p.bg_color)}"` : '';
   return `<button type="button" class="cap ${k ? '' : 'unset'} ${p.dim_unused ? 'dim' : ''} ${openAnywhere(slot) ? 'open' : ''}" draggable="${k ? 'true' : 'false'}"
     data-cap="${slot}" ${colour} ${slot === open ? 'aria-selected="true"' : ''} aria-label="${esc(slotLabel(slot))}${k ? `, ${esc(k.name)}` : ''}">
     <span class="face"><span class="slotn">${slot + 1}</span><span class="cn">${esc(k ? k.name || '' : '')}</span><span class="ch">${esc(k ? hint(text) : '')}</span></span>
-    ${bad ? '<span class="err">!</span>' : keyChanged(p, slot) ? '<span class="dot"></span>' : ''}</button>`;
+    ${bad ? '<span class="err">!</span>' : fromHeader ? `<span class="err uh-err" title="Error in the user header, line ${fromHeader.line}">{!}</span>` : keyChanged(p, slot) ? '<span class="dot"></span>' : ''}</button>`;
 }
 
 /** The case's right column, placed in key pitches as the app's PadSide draws it: USB-C, RE1 and RE2, the 128x128
@@ -506,20 +532,16 @@ function filtered() {
   return S.profiles.map((p, pi) => [p, pi]).filter(([p]) => !f || p.name.toLowerCase().includes(f));
 }
 
-function headerRowHtml() {
-  return `<button type="button" class="row" data-header ${current()?.header ? 'aria-current="true"' : ''}>
-    <span class="name">User header</span>${S.header !== S.saved.header ? '<span class="dot"></span>' : ''}</button>`;
-}
-
 function navHtml() {
   const p = prof();
   const errs = problems();
   const rows = filtered().map(([q, pi]) => profileRowHtml(q, pi, errs.filter((x) => x.pi === pi).length)).join('');
   const seg = (mode, label) => `<button type="button" data-padmode="${mode}" aria-pressed="${S.padMode === mode}">${label}</button>`;
   return `<aside class="nav" aria-label="Profiles and pad">
+    <div class="uh-card-wrap">${headerCardHtml()}</div>
     <div class="nav-head"><h2>Profiles</h2><button type="button" class="icon-btn" data-action="add-profile" title="New profile">${ICONS.plus}</button></div>
     <input class="search" type="search" placeholder="Filter profiles" aria-label="Filter profiles" value="${esc(S.filter)}">
-    <div class="scroll list">${headerRowHtml()}${rows}</div>
+    <div class="scroll list">${rows}</div>
     <div class="split h" data-split="list" role="separator" aria-orientation="horizontal" aria-label="Resize the profile list" title="Drag to resize · double-click to reset"></div>
     <div class="scroll pad-pane">
       <div class="nav-head"><h2>${esc(p.name)}</h2>
@@ -531,7 +553,7 @@ function navHtml() {
 // ---------- render: editor groups and problems ----------
 
 function tabTitle(t) {
-  if (t.header) return 'User header';
+  if (t.header) return '{ } User header';
   const k = keyAt(byName(t.p), t.slot);
   return `${k?.name || slotLabel(t.slot)}`;
 }
@@ -539,7 +561,7 @@ function tabTitle(t) {
 function tabBarHtml(g) {
   const group = S.groups[g];
   const tabs = group.tabs.map((t, i) => {
-    const bad = !t.header && ['press', 'release'].some((side) => !check(scriptOf(t.p, t.slot, side)).ok);
+    const bad = t.header ? !headerCheck().ok : ['press', 'release'].some((side) => !check(scriptOf(t.p, t.slot, side)).ok);
     const where = t.header ? '' : `<span class="where">${esc(t.p)}</span>`;
     return `<div class="tab ${t.preview ? 'preview' : ''} ${bad ? 'bad' : ''}" role="tab" draggable="true" data-tabat="${g}:${i}"
       aria-selected="${i === group.active}" title="${esc(t.header ? 'User header' : `${t.p} › ${slotLabel(t.slot)}`)}${t.preview ? ' (preview: double-click to keep)' : ''}">
@@ -552,18 +574,25 @@ function tabBarHtml(g) {
     <div class="tab-tools"><button type="button" class="icon-btn" data-action="split" data-group="${g}" title="Split the editor (Ctrl+\\)">${ICONS.split}</button>${closeGroupBtn}</div></div>`;
 }
 
+// Each label has a full and a short form; a narrow group shows the short one (container queries in proto.css).
+const two = (full, short, tiny = short) => `<span class="full">${full}</span><span class="short">${short}</span><span class="tiny">${tiny}</span>`;
+
+/** Press and Release: the last step of the path (profile › key › which script), as one segmented choice. */
+function sidesHtml(g, t) {
+  const p = byName(t.p);
+  const seg = (side, full, short, tiny) => `<button type="button" data-side="${side}" data-group="${g}" title="${full} script${scriptOf(p.name, t.slot, side) ? '' : ' (empty)'}" aria-pressed="${t.side === side}">${two(full, short, tiny)}${scriptOf(p.name, t.slot, side) ? '' : ' ∅'}</button>`;
+  return `<span class="seg sides" role="group" aria-label="Which script">${seg('press', 'On press', 'Press', '↓')}${seg('release', 'On release', 'Release', '↑')}</span>`;
+}
+
 function stripHtml(g, t) {
   const p = byName(t.p);
   const k = keyAt(p, t.slot);
-  // Each label has a full and a short form; a narrow group shows the short one (container queries in proto.css).
-  const two = (full, short, tiny = short) => `<span class="full">${full}</span><span class="short">${short}</span><span class="tiny">${tiny}</span>`;
-  const flag = (name, full, short, hint) => `<button type="button" data-flag="${name}" data-group="${g}" title="${hint}" aria-pressed="${Boolean(k?.[name])}">${two(full, short)}</button>`;
-  const seg = (side, full, short, tiny) => `<button type="button" data-side="${side}" data-group="${g}" title="${full}" aria-pressed="${t.side === side}">${two(full, short, tiny)}${scriptOf(p.name, t.slot, side) ? '' : ' ∅'}</button>`;
+  // Allow abort and Don't repeat are independent on/off settings, so each is a switch, not a segment of a choice.
+  const flag = (name, full, short, hint) => `<button type="button" class="switch" role="switch" data-flag="${name}" data-group="${g}" title="${hint}" aria-checked="${Boolean(k?.[name])}"><span class="track"></span>${two(full, short)}</button>`;
   return `<div class="strip">
     <input class="key-name" data-group="${g}" aria-label="Key name" value="${esc(k?.name ?? '')}" placeholder="${esc(slotLabel(t.slot))}">
     <input class="color" data-group="${g}" type="color" aria-label="Key colour" value="${esc(k?.background ?? p.bg_color)}">
-    <span class="seg flags" role="group" aria-label="Key options">${flag('allow_abort', 'Allow abort', 'Abort', 'Pressing the key again stops its script')}${flag('dont_repeat', "Don't repeat", 'Once', 'Holding the key runs the script once')}</span>
-    <span class="seg sides">${seg('press', 'On press', 'Press', '↓')}${seg('release', 'On release', 'Release', '↑')}</span>
+    <span class="flags" role="group" aria-label="Key options">${flag('allow_abort', 'Allow abort', 'Abort', 'Allow abort: pressing the key again while its script runs stops it')}${flag('dont_repeat', "Don't repeat", 'No repeat', "Don't repeat: holding the key runs the script once, not again and again")}</span>
     <span class="grow"></span>
     <button type="button" class="btn add" data-action="palette" data-group="${g}" title="Add action (Ctrl+K)">${ICONS.plus}<span class="lbl">Add action</span><kbd>Ctrl K</kbd></button>
     <button type="button" class="icon-btn" data-action="key-menu" data-group="${g}" aria-label="Key actions">${ICONS.more}</button></div>`;
@@ -573,21 +602,22 @@ function groupHtml(g) {
   const t = tabOf(g);
   let body;
   if (!t) body = `<div class="blank"><div><p>Pick a key or a knob on the pad.</p><p>Ctrl K adds an action at the cursor · Ctrl \\ splits the editor · Ctrl S saves</p></div></div>`;
+  else if (t.header) body = headerBodyHtml(g);
   else {
     const p = t.header ? null : byName(t.p);
     const crumbs = t.header ? '<div class="crumbs">User header · used by every profile that has USE_UH</div>'
       : `<div class="crumbs"><button type="button" data-action="profile-settings" data-group="${g}" title="Profile settings">
         <span class="swatch" style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${esc(p.bg_color)}"></span> ${esc(p.name)} ⚙</button>
-        <span>›</span><span>${esc(slotLabel(t.slot))}</span></div>`;
+        <span>›</span><span class="crumb-key">${esc(slotLabel(t.slot))}</span><span>›</span>${sidesHtml(g, t)}</div>`;
     const label = t.header ? 'User header' : `${p.name} ${slotLabel(t.slot)} ${t.side === 'press' ? 'On press' : 'On release'} script`;
-    body = `${crumbs}${t.header ? '' : stripHtml(g, t)}<div class="editor"><div class="gutter" data-group="${g}" aria-hidden="true"></div>
+    body = `${crumbs}${t.header ? '' : stripHtml(g, t) + uhBarHtml(g, t)}<div class="editor"><div class="gutter" data-group="${g}" aria-hidden="true"></div>
       <textarea class="code" data-group="${g}" spellcheck="false" aria-label="${esc(label)}" wrap="off"></textarea></div>`;
   }
-  return `<section class="group ${g === S.focus ? 'focused' : ''}" data-groupat="${g}" aria-label="Editor group ${g + 1}">${tabBarHtml(g)}${body}</section>`;
+  return `<section class="group ${g === S.focus ? 'focused' : ''} ${t?.header ? 'is-header' : ''}" data-groupat="${g}" aria-label="Editor group ${g + 1}">${tabBarHtml(g)}${body}</section>`;
 }
 
 function groupsHtml() {
-  const cols = S.groups.map((_, g) => `${S.sizes.groups[g] ?? 1}fr`).join(' 5px ');
+  const cols = groupColumns();
   const parts = S.groups.map((_, g) => groupHtml(g) + (g < S.groups.length - 1
     ? `<div class="split v" data-split="group:${g}" role="separator" aria-orientation="vertical" aria-label="Resize the editor groups" title="Drag to resize · double-click to share evenly"></div>` : ''));
   return `<div class="groups" style="grid-template-columns:${cols}">${parts.join('')}</div>`;
@@ -602,7 +632,7 @@ function problemsHtml() {
       <span class="check"></span></div>
     ${S.problemsOpen ? `<div class="scroll problems-list">${list.map((x) => `<button type="button" class="row problem" data-problem="${x.pi}:${x.slot}:${x.side}:${x.line}">
       <span class="err">!</span><span class="name">${esc(x.text)}</span>
-      <span class="where">${esc(S.profiles[x.pi].name)} › ${esc(slotLabel(x.slot))}${x.side === 'release' ? ' (release)' : ''} · line ${x.line}</span></button>`).join('')
+      <span class="where">${x.pi === 'uh' ? 'User header' : `${esc(S.profiles[x.pi].name)} › ${esc(slotLabel(x.slot))}${x.side === 'release' ? ' (release)' : ''}`} · line ${x.line}</span></button>`).join('')
       || '<p class="none">No problems in any profile.</p>'}</div>` : ''}</section>`;
 }
 
@@ -660,7 +690,7 @@ function applySizes() {
   app.style.setProperty('--list', `${S.sizes.list}px`);
   app.style.setProperty('--problems', `${S.sizes.problems}px`);
   const groups = $('.groups');
-  if (groups) groups.style.gridTemplateColumns = S.groups.map((_, g) => `${S.sizes.groups[g] ?? 1}fr`).join(' 5px ');
+  if (groups) groups.style.gridTemplateColumns = groupColumns();
 }
 
 const SCROLLERS = '.nav .scroll, .problems-list, .tab-strip, .editor';
@@ -707,7 +737,7 @@ function focusEditor() {
 function paintEditor(g) {
   const ta = $(`.code[data-group="${g}"]`);
   if (!ta) return;
-  const c = check(ta.value);
+  const c = check(ta.value, Boolean(tabOf(g)?.header));
   const n = ta.value.split('\n').length;
   $(`.gutter[data-group="${g}"]`).innerHTML = Array.from({ length: n }, (_, i) => (i + 1 === c.line ? `<span class="bad">${i + 1}</span>` : String(i + 1))).join('\n');
   ta.rows = n;
@@ -720,7 +750,7 @@ function paintCheck() {
   if (!out) return;
   const t = current();
   if (!t) { out.textContent = ''; return; }
-  const c = check(editorText(t));
+  const c = check(editorText(t), Boolean(t.header));
   out.textContent = c.ok ? `${tabTitle(t)}: ${c.text}` : `${tabTitle(t)}, line ${c.line}: ${c.text}`;
   out.className = `check ${c.ok ? '' : 'bad'}`;
 }
@@ -741,6 +771,8 @@ function onEdit(g) {
   $('.status').outerHTML = statusHtml();
   S.groups.forEach((_, i) => { $(`[data-tabbar="${i}"]`).outerHTML = tabBarHtml(i); });
   $$('.nav .scroll, .problems-list, .tab-strip').forEach((el, i) => { [el.scrollTop, el.scrollLeft] = scrolls[i] ?? [0, 0]; });
+  refreshHeaderBits();
+  S.groups.forEach((_, i) => { if (i !== g) paintEditor(i); });
   paintEditor(g);
   paintCheck();
 }
@@ -764,6 +796,8 @@ function renderFloating() {
       <p>These profiles change on the pad:</p><ul>${o.names.slice(0, 12).map((n) => `<li>${esc(n)}</li>`).join('')}</ul>
       <p style="color:var(--muted)">The pad's profiles are backed up first.</p>
       <div class="actions"><button type="button" class="btn" data-action="close">Cancel</button><button type="button" class="btn primary" data-action="do-deploy">Deploy</button></div></div></div>`;
+  } else if (o?.kind?.startsWith('uh-')) {
+    html += headerFloatingHtml(o);
   } else if (o?.kind === 'profile-settings') {
     const p = byName(o.profile);
     html += `<div class="scrim" data-scrim style="background:transparent"></div><div class="float popover" style="left:${o.x}px;top:${o.y}px" role="dialog" aria-label="Profile settings">
@@ -874,6 +908,7 @@ function onClick(e) {
   const t = e.target;
   const at = (sel) => t.closest(sel);
   if (at('[data-scrim]') && t === at('[data-scrim]')) return closeFloating();
+  if (onHeaderClick(e)) return;
   const item = at('[data-item]');
   if (item) return runPaletteItem(paletteItems(S.overlay.query)[Number(item.dataset.item)]);
   const copyto = at('[data-copyto]');
@@ -897,6 +932,7 @@ function onClick(e) {
   const problem = at('[data-problem]');
   if (problem) {
     const [pi, slot, side, line] = problem.dataset.problem.split(':');
+    if (pi === 'uh') return openHeaderBeside(Number(line));
     return selectKey(Number(pi), Number(slot), Number(line), side);
   }
   const cap = at('[data-cap]');
@@ -932,6 +968,8 @@ function onClick(e) {
     problems: () => { S.problemsOpen = !S.problemsOpen; render(); },
     split: splitEditor,
     palette: () => openPalette(),
+    'uh-users': () => { S.overlay = { kind: 'uh-users', x: rect.left, y: rect.bottom + 4 }; renderFloating(); },
+    'uh-outline': () => { S.overlay = { kind: 'uh-outline', x: rect.left, y: rect.bottom + 4 }; renderFloating(); },
     'key-menu': () => { S.menu = { group: S.focus, x: Math.min(rect.left, innerWidth - 200), y: rect.bottom + 4 }; renderFloating(); },
     'remove-key': () => { const tab = tabOf(S.menu.group); S.menu = null; removeKey(tab); },
     'profile-settings': () => { S.overlay = { kind: 'profile-settings', profile: current().p, x: rect.left, y: rect.bottom + 4 }; renderFloating(); },
