@@ -179,7 +179,7 @@ flowchart LR
 
 S1 and S2 can run side by side. S3 and S4 ship in the same release: after S3 alone, Save no longer reaches the pad.
 
-This plan carries no test plan (owner rule 2026-12-15): tests follow the project's testing rules. The data-safety rule stays: each Save and Deploy question keeps a unit test that a No writes nothing to the pad.
+This plan carries no test plan (owner rule 2026-12-15): tests follow the project's testing rules.
 
 ## P0. docs: the F8 plan (this PR)
 
