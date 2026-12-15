@@ -108,7 +108,7 @@ The core answers each question through its bridge (the page asks the owner), whe
 
 Deploy is enabled when a pad copy is open and its pad is connected. It is not offered for an opened folder: to send one to a pad, Import it into a pad copy, or use `push` from the command line.
 
-Cost: Deploy scans and loads the pad again, so on a 2020 it dumps the card again (the MD5 cache of `scan_md5` skips unchanged files). Reading the pad at Deploy, not reusing the tree from Connect, is deliberate: the plan then compares with the pad as it is, not as it was. S3 measures the 2020 Deploy time on the fake and S4 on the owner's pad; if it is too slow, reuse the Connect tree only while the pad stayed connected, as a later change.
+Cost: Deploy scans and loads the pad again, so on a 2020 it dumps the card again (the MD5 cache of `scan_md5` skips unchanged files). Reading the pad at Deploy, not reusing the tree from Connect, is deliberate: the plan then compares with the pad as it is, not as it was. If the owner finds it too slow, reuse the Connect tree only while the pad stayed connected, as a later change.
 
 ### 5. What Save does
 
@@ -166,7 +166,7 @@ One docs step (this PR) and four build PRs.
 | S1 | Pad copy store and model digests; no behaviour change | P0 | no |
 | S2 | `push` split into prepare and write, with UI ports passed in; no behaviour change | P0 | no |
 | S3 | Core: Save writes the copy, Connect opens it, Deploy writes the pad, launch reopens the copy | S1, S2 | yes |
-| S4 | App: Deploy, marks, the status bar, the pad list, New pad copy, the library setting; the real Pro check | S3 | yes, plus a real Pro check |
+| S4 | App: Deploy, marks, the status bar, the pad list, New pad copy, the library setting | S3 | yes |
 
 ```mermaid
 flowchart LR
@@ -179,13 +179,7 @@ flowchart LR
 
 S1 and S2 can run side by side. S3 and S4 ship in the same release: after S3 alone, Save no longer reaches the pad.
 
-## Checks every build PR runs
-
-- TDD: each change starts with a failing test. Coverage of the new and changed modules is 80% or more.
-- The goldens in `tests/fixtures/` do not change. A test proves that Deploy writes the same device tree as today's Save of the same model, for the Pro and the 2020 fakes.
-- Every Save and Deploy question keeps a test that answers No (or gives no answer) and proves nothing reached the pad.
-- `bash tools/pre-push`: Python, the app tests, Playwright with the fake backend, the light and dark screenshots, Rust. Every flow in `app/e2e/COVERAGE.md` keeps a passing spec.
-- No PR connects, saves, pushes, deploys or flashes to a real pad, except the owner's check in S4.
+This plan carries no test plan (owner rule 2026-12-15): tests follow the project's testing rules. The data-safety rule stays: each Save and Deploy question keeps a unit test that a No writes nothing to the pad.
 
 ## P0. docs: the F8 plan (this PR)
 
@@ -196,42 +190,34 @@ S1 and S2 can run side by side. S3 and S4 ship in the same release: after S3 alo
 ## S1. feat: pad copy store and model digests
 
 - [ ] Depends on: P0.
-- [ ] Files: `src/dpconfig/domain/model_digest.py` (digests of a `ModelSnapshot`, whole and per profile), `src/dpconfig/adapters/pad_copy_store.py` (library root, list, find by model and serial, create, link, rename, `pad.json` and `last_open.json` read and written atomically, Pydantic records), `src/dpconfig/service_layer/app_config.py` (the library root, default `Path.home() / '.duckypad_config'`), tests in `tests/`.
+- [ ] Files: `src/dpconfig/domain/model_digest.py` (digests of a `ModelSnapshot`, whole and per profile), `src/dpconfig/adapters/pad_copy_store.py` (library root, list, find by model and serial, create, link, rename, `pad.json` and `last_open.json` read and written atomically, Pydantic records), `src/dpconfig/service_layer/app_config.py` (the library root, default `Path.home() / '.duckypad_config'`).
 - [ ] Change: nothing calls the new code yet.
-- [ ] Unit: equal models give equal digests, also with other line endings at the end of a script; any key, setting, name, order or header change gives another digest; `pad.json` round trip; a bad `pad.json` is reported and never rewritten; an interrupted write leaves the old record; the folder name of each model; link renames the folder; the sync whitelist leaves `pad.json` and `last_open.json` out (`sync_plan.is_duckypad_file`).
 
 ## S2. refactor: push with UI ports, in two stages
 
 - [ ] Depends on: P0. Run the `python-review` skill first (a split and a refactor).
-- [ ] Files: `src/dpconfig/entrypoints/cli/push.py`, `tests/cli/`.
+- [ ] Result: the CLI behaves exactly as before.
+- [ ] Files: `src/dpconfig/entrypoints/cli/push.py`.
 - [ ] Change: `push(request, adapters, ui)` takes its dialogs, status and grid ports; the CLI passes today's headless ones. Split the body into `prepare` (load the folder, check the request, Connect, load the folder in the target's layout) and `write` (`save_flow.save_click`), and make `push` call both. If the core process cannot import from `entrypoints.cli` under the layer contract, move the two stages to `entrypoints/common` (or to `service_layer` if they fit its contract unchanged) and keep `cli.push` a thin caller.
 - [ ] Result: the CLI behaves exactly as before.
-- [ ] Unit: every existing `push` test passes unchanged; new tests run `prepare` and `write` with record fakes and a bridge-like dialog port that answers Yes and No.
 
 ## S3. feat(core): Save writes the copy, Connect opens it, Deploy writes the pad
 
 - [ ] Depends on: S1, S2.
 - [ ] Files: `src/dpconfig/service_layer/connect_flow.py`, a new `service_layer/deploy_flow.py`, `service_layer/save_flow.py` (no delete question and no preview for a pad copy), `service_layer/session.py` (the open copy, L), `entrypoints/core_process/operations.py`, `protocol.py`, `state_records.py`, `ts_types.py` and the generated page types, the fake backend, `docs/user-flows.md` (§2, §3, §6, a new Deploy section), `docs/architecture.md`, `docs/f2-new-ui/core-protocol.md`.
 - [ ] Change: the core commands `deploy`, `open_pad_copy`, `new_pad_copy`, `rename_pad_copy` and `set_library_root`; the question `connect_diff`; the state fields for the open copy, the pad, the Deploy line and the marks of §7; launch reopens `last_open.json`. A minimal Deploy button next to Save in the page, so the app can reach the pad.
-- [ ] Unit (core over its protocol, with record fakes): Connect cases A to D, each answer of D, an unlinked copy picked and not picked, Connect to the copy already open keeps unsaved edits, Connect to another copy asks first; Save with no pad, with a pad, never touches the pad; Save of a pad copy that removes a profile asks nothing and leaves it in the folder backup; Deploy with unsaved edits saves first and stops when that Save fails; Deploy with the wrong pad or none writes nothing; each Deploy question answered No writes nothing; Deploy after a flash runs the firmware gate; a Deploy that fails after its sync started makes the next Connect ask; the pad's skipped paths stay on the pad after a Deploy; L is written only after "Done!".
-- [ ] Live: e2e specs with the fake backend for offline Save, Connect case D, and Deploy.
-- [ ] Perf: the 2020 fake's Deploy time next to today's Save time.
 - [ ] Owner review before merge.
 
 ## S4. feat(app): Deploy, marks and the status bar
 
 - [ ] Depends on: S3.
-- [ ] Files: `app/src/StatusBar.tsx`, `app/src/SaveButton.tsx` (and a Deploy button), `app/src/ProfileList.tsx`, `app/src/ProfileGrid.tsx`, `app/src/PadStage.tsx`, `app/src/MoreMenu.tsx`, `app/src/commands.ts`, `app/src/SettingsDialog.tsx`, `app/src/EmptyState.tsx`, `app/e2e/`, `app/e2e/COVERAGE.md`.
+- [ ] Files: `app/src/StatusBar.tsx`, `app/src/SaveButton.tsx` (and a Deploy button), `app/src/ProfileList.tsx`, `app/src/ProfileGrid.tsx`, `app/src/PadStage.tsx`, `app/src/MoreMenu.tsx`, `app/src/commands.ts`, `app/src/SettingsDialog.tsx`, `app/src/EmptyState.tsx`.
 - [ ] Change: the Save and Deploy pair, the status bar of §7, the profile and key marks, the pad list, New pad copy, Rename pad copy, "Profile library folder" and "Show Deploy preview" in Settings, the `connect_diff` question, the empty screen with the pad list.
-- [ ] Unit: Vitest for each mark rule, each Deploy line, the setting's storage and an unknown stored value.
-- [ ] Live: e2e specs for marks appearing and clearing, the Deploy line after Save and after Deploy, the pad list, New pad copy, and the setting kept over a reload. Light and dark screenshots of the new status bar and marks.
-- [ ] Perf: the state publish after an edit stays within 5% of today with 64 profiles of 20 keys each (the marks' comparison runs on every edit).
-- [ ] Live, real device (the owner, because Deploy writes the pad): Connect the owner's Pro, check case A or B, edit offline, Save, Deploy, check the pad, then return the pad to its profile. Mac check on the linked Mac (the home folder and the dot folder).
 - [ ] Records: move the F8 row from [roadmap.md](roadmap.md) to the archive; update F24's J2 target.
 
 ## What stays unproven
 
-- Whether three-way compare at Connect asks at the right times on real use. The tests prove each case; only the owner's use shows whether case D comes up when it should not.
-- The 2020 Deploy time on a real card. S3 measures the fake, and the S4 device check runs on the owner's Pro, so a real 2020 Deploy stays unchecked.
+- Whether three-way compare at Connect asks at the right times on real use. Only the owner's use shows whether case D comes up when it should not.
+- The 2020 Deploy time on a real card. Nothing measures it before a release.
 - Linux, deferred as for the rest of the app (D15).
 - A library root on a synced folder (OneDrive, iCloud, Dropbox) or in git (F5): two computers can change one copy. F8 neither forbids nor handles it; F5 decides.
