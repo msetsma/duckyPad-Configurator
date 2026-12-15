@@ -222,6 +222,25 @@ function moveTab(fromG, fromI, toG) {
   render({ focusEditor: true });
 }
 
+/** Opens a tab in a new group right of group g: a tab or a key dropped on a group's right edge. */
+function splitWith(tab, g, from) {
+  if (S.groups.length >= MAX_GROUPS) return toast(`At most ${MAX_GROUPS} editor groups.`);
+  const at = g + 1;
+  S.groups = [...S.groups.slice(0, at), { tabs: [{ ...tab, preview: false }], active: 0 }, ...S.groups.slice(at)];
+  const share = S.sizes.groups[g] / 2;
+  const sizes = [...S.sizes.groups];
+  sizes.splice(g, 1, share, share);
+  S.sizes = { ...S.sizes, groups: sizes };
+  S.focus = at;
+  if (from) {
+    const src = from.g >= at ? from.g + 1 : from.g;
+    S.groups[src].tabs = S.groups[src].tabs.filter((_, j) => j !== from.i);
+    if (!S.groups[src].tabs.length) return closeGroup(src);
+    S.groups[src].active = Math.min(S.groups[src].active, S.groups[src].tabs.length - 1);
+  }
+  render({ focusEditor: true });
+}
+
 // ---------- actions ----------
 
 function selectProfile(pi) {
@@ -522,12 +541,12 @@ function tabBarHtml(g) {
 function stripHtml(g, t) {
   const p = byName(t.p);
   const k = keyAt(p, t.slot);
+  const flag = (name, label, hint) => `<button type="button" data-flag="${name}" data-group="${g}" title="${hint}" aria-pressed="${Boolean(k?.[name])}">${label}</button>`;
   const seg = (side, label) => `<button type="button" data-side="${side}" data-group="${g}" aria-pressed="${t.side === side}">${label}${scriptOf(p.name, t.slot, side) ? '' : ' ∅'}</button>`;
   return `<div class="strip">
     <input class="key-name" data-group="${g}" aria-label="Key name" value="${esc(k?.name ?? '')}" placeholder="${esc(slotLabel(t.slot))}">
     <input class="color" data-group="${g}" type="color" aria-label="Key colour" value="${esc(k?.background ?? p.bg_color)}">
-    <label class="toggle"><input type="checkbox" data-group="${g}" data-flag="allow_abort" ${k?.allow_abort ? 'checked' : ''}>Allow abort</label>
-    <label class="toggle"><input type="checkbox" data-group="${g}" data-flag="dont_repeat" ${k?.dont_repeat ? 'checked' : ''}>Don't repeat</label>
+    <span class="seg flags" role="group" aria-label="Key options">${flag('allow_abort', 'Allow abort', 'Pressing the key again stops its script')}${flag('dont_repeat', "Don't repeat", 'Holding the key runs the script once')}</span>
     <span class="seg">${seg('press', 'On press')}${seg('release', 'On release')}</span>
     <span class="grow"></span>
     <button type="button" class="btn" data-action="palette" data-group="${g}">Add action<kbd>Ctrl K</kbd></button>
@@ -864,6 +883,8 @@ function onClick(e) {
   const row = at('[data-profile]');
   if (row) return selectProfile(Number(row.dataset.profile));
   if (at('[data-header]')) return openHeader();
+  const flagEl = at('[data-flag]');
+  if (flagEl) return toggleFlag(Number(flagEl.dataset.group), flagEl.dataset.flag);
   const side = at('[data-side]');
   if (side) { const tab = tabOf(Number(side.dataset.group)); tab.side = side.dataset.side; return render({ focusEditor: true }); }
   const mode = at('[data-padmode]');
@@ -926,14 +947,15 @@ function onInput(e) {
   if (t.dataset.pset) { byName(S.overlay.profile)[t.dataset.pset] = t.type === 'checkbox' ? t.checked : t.value; render(); }
 }
 
-function onChange(e) {
-  const t = e.target;
-  if (!t.dataset.flag) return;
-  const g = Number(t.dataset.group);
+function onChange() {}
+
+/** Allow abort and Don't repeat are on/off buttons in a segmented group, like On press and On release. */
+function toggleFlag(g, name) {
   const tab = tabOf(g);
-  ensureKey(byName(tab.p), tab.slot)[t.dataset.flag] = t.checked;
+  const key = ensureKey(byName(tab.p), tab.slot);
+  key[name] = !key[name];
   tab.preview = false;
-  onEdit(g);
+  render({ focusEditor: true });
 }
 
 function onKeyDown(e) {
@@ -973,20 +995,36 @@ document.addEventListener('dragover', (e) => {
   const group = e.target.closest?.('[data-groupat]');
   if ((drag.cap !== undefined && (e.target.closest?.('.cap') || group)) || (drag.g !== undefined && group)) {
     e.preventDefault();
-    $$('.group').forEach((el) => el.classList.toggle('drop', el === group));
+    const right = group && rightEdge(group, e);
+    $$('.group').forEach((el) => { el.classList.toggle('drop', el === group && !right); el.classList.toggle('drop-right', el === group && right); });
   }
 });
+/** The right third of a group, below its tab bar, splits; the rest opens or moves into the group. */
+function rightEdge(group, e) {
+  if (S.groups.length >= MAX_GROUPS || e.target.closest?.('.tabs')) return false;
+  const r = group.getBoundingClientRect();
+  return e.clientX > r.right - r.width / 3;
+}
 document.addEventListener('drop', (e) => {
   if (!drag) return;
   const cap = e.target.closest?.('.cap');
   const group = e.target.closest?.('[data-groupat]');
   e.preventDefault();
+  const right = group && rightEdge(group, e);
+  $$('.group').forEach((el) => el.classList.remove('drop', 'drop-right'));
+  if (right) {
+    const g = Number(group.dataset.groupat);
+    const tab = drag.cap !== undefined ? { p: prof().name, slot: drag.cap, side: 'press' } : S.groups[drag.g].tabs[drag.i];
+    const from = drag.cap !== undefined || (drag.g === g && S.groups[g].tabs.length === 1) ? null : drag;
+    drag = null;
+    return splitWith(tab, g, from);
+  }
   if (drag.cap !== undefined && cap) moveKey(drag.cap, Number(cap.dataset.cap));
   else if (drag.cap !== undefined && group) { S.focus = Number(group.dataset.groupat); openTab({ p: prof().name, slot: drag.cap, side: 'press' }, { pin: true }); }
   else if (drag.g !== undefined && group) moveTab(drag.g, drag.i, Number(group.dataset.groupat));
   drag = null;
 });
-document.addEventListener('dragend', () => { drag = null; $$('.group').forEach((el) => el.classList.remove('drop')); });
+document.addEventListener('dragend', () => { drag = null; $$('.group').forEach((el) => el.classList.remove('drop', 'drop-right')); });
 document.addEventListener('click', onClick);
 document.addEventListener('dblclick', onDoubleClick);
 document.addEventListener('focusin', onFocusIn);
