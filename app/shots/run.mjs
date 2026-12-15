@@ -8,6 +8,7 @@
 //   pnpm shots --dark           dark theme only (--light likewise)
 //   pnpm shots --video          also record a .webm per app scene (the "tour" scene walks the main flow)
 //   pnpm shots --board          one comparison image of every mockup, light beside dark (run --mockups first)
+//   pnpm shots --tasks          the F24 task script: clicks, key presses, scrolls and latency per job (tasks.md)
 //   pnpm shots --gifs           short usage GIFs of the app and each mockup (shots/demos/), plus a frame sheet each
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
@@ -26,8 +27,9 @@ const files = has('--app') ? ['shots/scenes.spec.ts']
   : has('--mockups') ? ['shots/mockups.spec.ts']
   : has('--gifs') ? ['shots/gifs.spec.ts']
   : has('--board') ? ['shots/board.spec.ts']
+  : has('--tasks') ? ['shots/tasks.spec.ts']
   : ['shots/scenes.spec.ts', 'shots/mockups.spec.ts'];
-const projects = has('--dark') ? ['--project=dark'] : has('--light') ? ['--project=light'] : [];
+const projects = has('--tasks') ? ['--project=light'] : has('--dark') ? ['--project=dark'] : has('--light') ? ['--project=light'] : [];
 const cli = join(app, 'node_modules', '@playwright', 'test', 'cli.js');
 const run = spawnSync(process.execPath, [cli, 'test', '-c', 'shots.config.ts', ...projects, ...files], {
   cwd: app, env, stdio: 'inherit',
