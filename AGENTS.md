@@ -6,15 +6,8 @@ This is fork `msetsma/duckyPad-Configurator`. Push to `origin`, never to `upstre
 
 - Keep every feature: 2020 (HID), Pro (MSC), local folder, backups, import/export, user header, stdlib, encoders, expansion modules, update checks. Keep every platform: Windows, macOS, Linux and their packaged builds. Never narrow one to simplify a change.
 - Work on features in `docs/roadmap.md` order. Fix a bug that risks data loss first.
-- Change behaviour only to fix a bug in `docs/tech-debt.md` or for an owner-decided roadmap feature, and cover it with tests.
+- Change behaviour only to fix a bug in `docs/tech-debt.md` or for an owner-decided roadmap feature. Tests follow [docs/testing.md](docs/testing.md).
 - The new app (`app/`) and its core process (`src/dpconfig/entrypoints/core_process/`) are the only GUI. The Tk app was removed on 2026-12-10.
-
-## Data safety
-
-- Save makes the device equal to the in-memory model and deletes extras. Treat every load or save change as a data-loss risk.
-- A refactor never changes `tests/fixtures/`. Set `DUCKYPAD_REGEN_GOLDENS=1` only for a documented behaviour change, and review every changed golden.
-- Fix a `# B<N>`-tagged bug only as a deliberate, documented change.
-- Never change bytecode output or move the compiler pin without a firmware-compat check. Fix the compiler in fork `msetsma/DuckStack`. Never open PRs on `duckyPad/DuckStack`.
 
 ## Real devices and private data
 
@@ -24,13 +17,14 @@ This is fork `msetsma/duckyPad-Configurator`. Push to `origin`, never to `upstre
 
 ## Code
 
+- Fix the compiler in fork `msetsma/DuckStack`. Never open PRs on `duckyPad/DuckStack`.
 - Never work around a layer contract; change the contract deliberately. Toolkit-neutral UI code goes to `service_layer` when it fits that contract unchanged, else to `entrypoints/common`.
 - Keep GUI state in `AppState` and its `Session`. Add no module globals for state.
 - A worker job or background call touches no widget, model or setting. A new operation that compiles for a save first waits on `startup_checks.finish_stdlib_fetch`.
 
 ## Before you push
 
-GitHub Actions is disabled on the fork, including release tags. Run `bash tools/pre-push` locally before pushing, or let the installed pre-push hook run it. It checks Python, the app, Playwright with the fake backend, light and dark screenshots and Rust. See `tests/README.md` for setup. Keep release builds and platform checks local. Use the linked Mac through T3 for Mac checks.
+GitHub Actions is disabled on the fork, including release tags. Run `bash tools/pre-push` before pushing, or let the installed hook run it: it runs only the fast checks for what changed. Big suites (the `slow` sweeps, Playwright, screenshots, platform and real-device checks) run only before a release. [docs/testing.md](docs/testing.md) is the source of truth for testing. Never put a test plan in a feature's plan or roadmap row unless the feature is about testing. Use the linked Mac through T3 for Mac checks.
 
 ## Records
 

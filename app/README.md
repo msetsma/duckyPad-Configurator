@@ -68,11 +68,11 @@ expect(core.sent).toContainEqual(expect.objectContaining({ type: 'answer', value
 2. Add a scenario that reaches it to `SCENARIOS` in `tests/core_process/test_fake_contract.py`, and write the recordings with `DUCKYPAD_REGEN_CONTRACT=1 uv run python -m pytest tests/core_process/test_fake_contract.py` (from the repo root).
 3. Run `pnpm test`. When `contract.test.ts` fails, fix the fake, not the recording.
 
-A core change that alters a recorded question fails `test_fake_contract.py` until the recordings are written again. Then it fails `contract.test.ts` until the fake matches. A new user flow also gets its row and spec in [e2e/COVERAGE.md](e2e/COVERAGE.md).
+A core change that alters a recorded question fails `test_fake_contract.py` until the recordings are written again. Then it fails `contract.test.ts` until the fake matches. A new user flow gets its row and spec in [e2e/COVERAGE.md](e2e/COVERAGE.md) before the release that ships it ([docs/testing.md](../docs/testing.md)), not with each change.
 
 ### Local checks
 
-Run [the pre-push checks](../tests/README.md#local-checks-before-pushing) from the repository root. They include type checking, import rules, Vitest, Playwright with the fake backend, light and dark screenshots in `app/shots-out/`, Rust formatting, Clippy and Rust unit tests. GitHub Actions is disabled on this fork, including the tag workflow.
+Run [the pre-push checks](../tests/README.md#local-checks-before-pushing) from the repository root. For an app change they run type checking, import rules and Vitest; for `src-tauri/`, Rust formatting, Clippy and Rust unit tests. `bash tools/pre-push --release` adds Playwright with the fake backend and the light and dark screenshots in `app/shots-out/`; they run before a release ([docs/testing.md](../docs/testing.md)). GitHub Actions is disabled on this fork, including the tag workflow.
 
 ## Build
 

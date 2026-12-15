@@ -1,0 +1,45 @@
+# Testing
+
+This file is the source of truth for how the project tests. Feature plans, roadmap rows and bug rows do not carry test plans; a change to how we test goes here. Only a feature that is about testing (a new suite, a CI job) may plan tests in its own doc.
+
+## Rule: fast iteration, big suites at release (owner decision 2026-12-15)
+
+Iteration speed comes first. Between releases, a change runs only the fast checks for the parts it touches. The big suites run only before a release. A few bugs may get through between releases; the release run catches what it can.
+
+- **Before every push:** `bash tools/pre-push`, or let the installed hook run it. It runs the fast checks for what changed (below).
+- **Before a release:** `bash tools/pre-push --release` on each OS, then the [release checks](#release-checks).
+- Tests are optional. Write one when it is cheap and saves time. New Playwright specs, screenshots, task-script runs and real-device checks are not needed per change.
+
+## What `tools/pre-push` runs
+
+It picks the groups from the files changed since `origin/master` (as a hook: since what the remote already has).
+
+| Changed | Checks |
+|---|---|
+| `*.md`, `docs/` only | the docs tests (`test_doc_symbols.py`, `test_docs_ids.py`, `test_docs_index.py`, `test_code_doc_paths.py`, `test_line_endings.py`), a few seconds |
+| `src/`, `tests/`, `pyproject.toml`, `uv.lock`, `tools/` | pytest with `-n auto -m "not slow"`, about a minute |
+| `src/dpconfig/entrypoints/core_process/`, `tests/core_process/` | pytest and the app checks (the page's types and the fake follow the core's protocol) |
+| `app/` but `app/src-tauri/` | `pnpm typecheck`, `depcruise` and `test` (Vitest) |
+| `app/src-tauri/` | `cargo fmt --check`, `clippy`, `cargo test --lib` |
+| `tools/pre-push` or any other path | every group above |
+
+- `bash tools/pre-push --all` runs every group above.
+- `bash tools/pre-push --release` runs every group plus the big suites: the `slow` pytest sweeps (`sync/test_msc_abort.py`, `device/test_save_abort.py`, `device/test_mirror_follows.py`), Playwright with the fake backend (`pnpm e2e`) and the light and dark screenshots (`pnpm shots --app`).
+- As a hook, set `PREPUSH=all` or `PREPUSH=release`.
+
+## Release checks
+
+Run on the candidate commit, before tagging. GitHub Actions is disabled on the fork, so these are local.
+
+1. `bash tools/pre-push --release` on Windows, on the linked Mac and on Linux (Linux checks are deferred, D15).
+2. Fill the gaps in `app/e2e/COVERAGE.md` for the flows that changed since the last release, then run Playwright again.
+3. Review the light and dark screenshots of the screens that changed (`app/shots-out/`).
+4. [Build the packages](../app/README.md#release-packages) for each OS. Check the installers and match the [install notes](../app/release-notes.md) to the actual signing status.
+5. On a pad with a separate backup: Connect, edit a profile, Save and check the result, then return the pad to its profile. The [device checklist](device-test-session.md) tracks the wider hardware checks and the bugs that still owe a device test ([tech-debt.md](tech-debt.md)).
+6. After tagging, create the draft release by hand and review its assets, checksums and updater manifest before publishing.
+
+## Where the suites are described
+
+- [tests/README.md](../tests/README.md): the Python suites, the fixtures and goldens, the `slow` and `hardware` markers, and how to install the hook.
+- [app/README.md](../app/README.md): the app's Vitest, Playwright and screenshot tooling.
+- [app/e2e/COVERAGE.md](../app/e2e/COVERAGE.md): which user flow has which end-to-end spec.

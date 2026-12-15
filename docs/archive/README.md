@@ -12,5 +12,6 @@ History of finished work, moved out of the live docs on 2026-12-03 so that agent
 | [agent-text-ablation-2026-12-10.md](agent-text-ablation-2026-12-10.md) | Audit of the agent-facing text, the checks that replaced it, and the blinded ablation eval that pruned the rest |
 | [step7-ui-split-plan.md](step7-ui-split-plan.md) | Step 7 (UI split) plan, slices 7.1 to 7.12, done |
 | [step-l-layered-layout-plan.md](step-l-layered-layout-plan.md) | Step L (layered `src/dpconfig/` package) plan, slices L0 to L6, done |
+| [plan-v5-release.md](plan-v5-release.md) | The PR plan for the work before the first `v5` tag (F21, F22, R11, R12), done; its release checks moved to [../testing.md](../testing.md#release-checks) |
 | [step8-concurrency-plan.md](step8-concurrency-plan.md) | Step 8 (concurrency, B11 and B20) plan, slices 8.1 to 8.6, done; its §6 known limits are summarised in the B11 row of [../tech-debt.md](../tech-debt.md) |
 | `<doc>-history.md` | History paragraphs cut from one live doc: [architecture](architecture-history.md), [build-and-release](build-and-release-history.md), [data-model](data-model-history.md), [device-protocol](device-protocol-history.md), [duckyscript-compiler](duckyscript-compiler-history.md), [user-flows](user-flows-history.md), [docs README](README-history.md), [repo README](repo-readme-history.md), [tests README](tests-readme-history.md) |

@@ -19,15 +19,17 @@ pytest collects about 5,000 tests, about 160 of them `slow` and one `hardware`.
 
 GitHub Actions is disabled on this fork. Run `bash tools/pre-push` from the root with uv and the [app prerequisites](../app/README.md). On Windows use Git Bash. Corepack works if pnpm is absent. Linux also needs the hidapi and Chromium system libraries.
 
+What the script runs, and when the big suites run, is in [docs/testing.md](../docs/testing.md), the source of truth for testing.
+
 To install the same checks for all worktrees of a clone, run this once in Bash. This preserves an existing hook. If you use a custom hooks directory, make sure it forwards to the repository hooks.
 
 ```sh
 hook="$(git rev-parse --git-common-dir)/hooks/pre-push"
 mkdir -p "$(dirname "$hook")"
-test ! -e "$hook" && cp tools/pre-push "$hook" && chmod +x "$hook"
+test ! -e "$hook" && printf '#!/usr/bin/env bash\nexec bash tools/pre-push "$@"\n' > "$hook" && chmod +x "$hook"
 ```
 
-The hook runs on the current working tree. Push from the checkout containing the changes you tested. The installed copy needs refreshing when the script changes. The first failing command stops the push. Run the checks on each target OS before release. Packaging and installer smoke tests remain separate.
+The hook runs on the current working tree. Push from the checkout containing the changes you tested. The hook calls `tools/pre-push` of the checkout you push from, so it follows changes to the script. The first failing command stops the push. Run the checks on each target OS before release. Packaging and installer smoke tests remain separate.
 
 The `slow` marker is on the exhaustive stop-at-every-file-op sweeps (`sync/test_msc_abort.py`, `device/test_save_abort.py`, `device/test_mirror_follows.py`), about half the suite's CPU time. `-m "not slow"` leaves them out for a shorter development run.
 
