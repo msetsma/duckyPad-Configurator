@@ -9,6 +9,7 @@ A user changes the theme (System, Light, Dark), the zoom, how many backups Save 
 - `settings-backup-keep` accepts 1 to 9999, refuses other text, and reaches the core.
 - `settings-save-preview` turns the Save preview off: Save then asks nothing.
 - `settings-rooms` the rail's Settings button shows a gear; its tooltip and the Device room's say what each room holds. The profile library folder is in the Device room only.
+- `settings-module-strip` "Show expansion module strip" off hides the Pro's module strip under the pad (owner issue 5); the strip's Hide button and the palette's "Hide expansion module strip" do the same; a hidden strip with module keys shows "Show expansion module strip (N keys)".
 
 ## How to get to it (user POV)
 
@@ -25,6 +26,7 @@ Preconditions:
 - **Theme.** `settings.getByRole('radio', { name: 'GitHub' }).click()`, then `settings.getByRole('radio', { name: 'Light' }).click()` in the radiogroup "Light or dark". Screenshot: the window is GitHub in light; `html` has `data-palette="github"` and `data-theme="light"`. `page.reload()`, reopen Settings: both are still checked. The default is Catppuccin in dark.
 - **Zoom.** `settings.getByRole('button', { name: 'Zoom in' })`. `settings.getByRole('status', { name: 'Zoom' })` reads `110 %`; the screenshot shows larger text. `Default` returns `100 %`.
 - **Backups to keep.** Fill `settings.getByRole('textbox', { name: 'Backups to keep' })` with `abc`: the room says "Enter a whole number from 1 to 9999.". Fill `50`, Enter. Proof: `ctx.protocol()` has a `[core <]` line with `"name":"set_backup_keep","keep":50` and a later state with `"backup_keep":50`.
+- **Module strip.** `settings.getByRole('checkbox', { name: 'Show expansion module strip' }).click()`, open a Pro folder: no `getByRole('list', { name: 'Expansion channels' })`. Turn it on again.
 - **Save preview off.** Turn off "Show Save preview" in Settings, open `dp20_typical`, edit a key, Save: no preview alertdialog, "Done!".
 
 ## Gotchas

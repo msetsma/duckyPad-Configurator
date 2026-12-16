@@ -13,12 +13,12 @@ A package that adds or changes a flow adds its row here with its spec.
 | Get a device in: open a folder, its model asked | `frame.spec.ts`, `core-loop.spec.ts` (Ctrl+O) | Both model questions, Pro and 2020 layouts |
 | Get a device in: from the empty state | `empty-state.spec.ts` | Connect with nothing plugged in keeps its tips; Open a backup |
 | Get a device in: Connect fails | `core-loop.spec.ts` (Connect stops) | Old firmware opens the guide; no drive; empty HID reply; a pad it cannot open; nothing loads |
-| Pick a profile: list, arrows | `frame.spec.ts`, `command-palette.spec.ts` | Click and arrow keys on the list |
+| Pick a profile: list, arrows | `frame.spec.ts`, `command-palette.spec.ts`, `editor-shell.spec.ts` | Click and arrow keys on the list; Ctrl+K right after a tab switch opens the palette every time (20 tries) |
 | Pick a profile: a list of 30, search | `profile-list.spec.ts` | 30 rows, End scrolls to the last, the filter keeps the selected row, Escape clears it, a right-click on a row opens the profile menu |
 | Pick a profile: colour and key count in the list | `profile-facts.spec.ts` | The row's colour swatch, key count and its description |
 | Pick a profile: Ctrl+1..9, Page Up/Down | `core-loop.spec.ts` (2020 test), `profile-settings.spec.ts` | The core receives each `select_profile` |
 | Pick a key | `key-editor.spec.ts`, `key-grid.spec.ts`, `pad-render.spec.ts` | Keys, knob actions open in the editor area; the pad stays in view (`shell.spec.ts`) |
-| Change it: name, script | `key-editor.spec.ts`, `script-editor.spec.ts` | The key strip's name lines, the key menu's options, a click on a key puts the cursor in its script (J1), the script tabs, On Release |
+| Change it: name, script | `key-editor.spec.ts`, `script-editor.spec.ts` | The key strip's name lines, the key menu's options, a click on a key puts the cursor in its script (J1), the script tabs, On Release; typing into an empty slot makes a key named K2 there, renamed later (owner issue 13) |
 | Change it: the action builder | `action-builder.spec.ts` | The "Add an action" dialog from Add action and Ctrl+K: a media key after the script and its undo, a recorded shortcut in an empty slot, a typed name kept, Escape and Tab while recording |
 | Change it: key colour and options | `core-loop.spec.ts` (2020 and Pro tests), `key-editor.spec.ts` | The key menu's own colour, picked colour, Don't repeat and Allow abort reach the core; a knob action's Sensitive switch |
 | Check it: script error | `script-editor.spec.ts`, `core-loop.spec.ts` (script error) | The live check in the Problems bar; Save stops, names the key and line, then saves once fixed |
@@ -27,10 +27,11 @@ A package that adds or changes a flow adds its row here with its spec.
 | Put it on the pad: Save a folder | `save.spec.ts` | Skipped files, delete confirm, stale key files, the steps, "Removed Media." |
 | Put it on the pad: Save a 2020 | `core-loop.spec.ts` (2020 test) | "Done!", "Changed Media.", nothing unsaved |
 | Put it on the pad: Save a Pro drive | `connect.spec.ts`, `core-loop.spec.ts` (Pro test) | The Eject and Reboot steps; an eject that times out |
+| Put it on the pad: Deploy (owner issues 14-17) | `connect.spec.ts`, `core-loop.spec.ts` | Deploy runs in a modal "Deploying to duckyPad Pro" with its steps, ends "Deployed to duckyPad Pro" and closes; Connect reads Connected and is off while connected |
 | Put it on the pad: a sync that fails | `save.spec.ts` | "Save did not finish", unsaved until a Save ends well |
 | Put it on the pad: the Save preview (F21) | `save-preview.spec.ts`, `save.spec.ts`, `core-loop.spec.ts` | Added, changed and removed profiles after the delete question; Save is a danger button when a profile goes; Cancel writes nothing and keeps the edits; Show Save preview off asks nothing and survives a reload |
 | Every step: a question's buttons | `question-labels.spec.ts` | The page shows the button names the core sends and answers with the button's value |
-| Every step: a narrow window | `narrow-window.spec.ts`, `shell.spec.ts` | Open folder, Connect, Save and the rooms rail stay on screen at any width; at 900x640 the pad pane scrolls to the rest of the pad |
+| Every step: a narrow window | `narrow-window.spec.ts`, `shell.spec.ts` | Open folder, Connect, Save and the rooms rail stay on screen at any width; at 900x640 the whole pad and Rotate show with no scroll on a 2020 and a Pro, upright and turned; at 900x480 keys stay 30px and the pane scrolls |
 
 ## §3.3 The other flows
 
@@ -42,6 +43,9 @@ A package that adds or changes a flow adds its row here with its spec.
 | 2. Manage profiles: new, duplicate, rename, move, remove | `profile-actions.spec.ts`, `profile-reorder.spec.ts`, `command-palette.spec.ts`, `profile-dialogs.spec.ts` | Name rules, drag and Alt+arrow reorder, remove confirm; Rename and Move to position from the palette; a profile dialog hands the focus to the selected tab |
 | 2. Manage profiles: import, export | `device-room.spec.ts` | From the Device room and the palette: the imported profile is selected; the zip the core wrote |
 | 3. Profile look: background, dim, sensitivity, rotate | `profile-settings.spec.ts`, `key-editor.spec.ts`, `key-grid.spec.ts`, `pad-render.spec.ts` | In the "profile settings" dialog from the path row, the profile menu's Settings... and the palette, kept per profile; the landscape pad turns |
+| 3. Profile look: rotate warns of long names, the knob captions, the module strip | `ProfileGrid.test.tsx`, `CommandPalette.test.tsx` (vitest) | A turned pad names the keys longer than 4 letters; knobs read Knob 1/2 with the action; the module strip hides from the pad, Settings and the palette (owner issues 5, 7, 9) |
+| 3. Profile look: the colours the profile uses | `ProfileSettings.test.tsx` (vitest) | The picker's swatches of the profile's colours pick one (owner issue 12) |
+| 2. Pad copies: New pad copy's model | `PadCopies.test.tsx` (vitest) | With no pad connected neither Pro nor 2020 is picked and the copy waits; a connected Pro is picked first (owner issue 6) |
 | 3. Profile look: key-down colour | `profile-settings.spec.ts` | Turned on, picked, kept per profile; the core receives both commands |
 | 4. User header and stdlib | `script-editor.spec.ts`, `editor-shell.spec.ts`, `device-room.spec.ts` | The header card opens the header's editor tab (also from the palette), its check; the stdlib fetch from the palette |
 | 5. Backups and restore | `device-room.spec.ts`, `empty-state.spec.ts`, `save.spec.ts` | The Device room opens the backups folder; a backup opens as a folder; Save runs its Backup step |
@@ -56,7 +60,7 @@ A package that adds or changes a flow adds its row here with its spec.
 |---|---|---|
 | Rooms rail | `editor-shell.spec.ts`, `settings-room.spec.ts`, `device-room.spec.ts` | Edit profiles, Device and Settings switch the room; the palette goes to them; a key picked from the palette brings the Edit room back |
 | Editor tabs | `editor-shell.spec.ts` | A pick replaces the preview tab, a double-click keeps it, a click on a tab selects its key, its close button |
-| Split groups | `editor-shell.spec.ts` | Ctrl+\ splits up to three groups; a group that is not focused is read-only with the script last seen; a click in it, or Edit here, focuses it and selects its key |
+| Split groups | `editor-shell.spec.ts` | Ctrl+\ splits up to three groups, Ctrl+Shift+\ splits down; a group that is not focused looks as the focused one; one click in it focuses it, and its Allow abort switch focuses it and applies; a tab drags into another group (owner issues 1-4) |
 | Splitters | `editor-shell.spec.ts` | Arrow keys and a drag resize; the sizes and the Problems panel survive a reload; a double-click resets one; Settings "Reset pane sizes" resets all |
 | Key menu, snippets | `key-clipboard.spec.ts`, `key-grid.spec.ts`, `snippets.spec.ts` | Copy key, Paste key, Remove key and Snippet library... in the key menu; the snippets dialog stays open across profiles; Ctrl+K inserts a snippet |
 
