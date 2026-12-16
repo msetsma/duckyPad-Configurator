@@ -89,7 +89,7 @@ Handles. Use the ones the page and `app/e2e` use; they are the same page:
 - Keys: `getByRole('button', { name: 'Key 1, K1' })` (slot and key name; an empty slot is `Key 3, empty`), selected when `aria-pressed="true"`.
 - Editor (F24): picking a key opens it as a tab and focuses its script with the cursor at the end. The editor is `getByRole('region', { name: 'Script' }).getByRole('textbox', { name: 'On Press script' })`; `On Release` is the `Script` tablist's other tab. The check result is `getByRole('region', { name: 'Problems' }).getByRole('status')` ("Code seems OK..."). The key strip has `Key name`, `Add action` and the `Key menu` button (Copy key, Paste key, Remove key, Snippet library...). The user header opens from the button whose name starts `User header`.
 - Unsaved mark: `getByText(/^(\d+ )?[Uu]nsaved$/)`.
-- Settings: the rail's `Settings` button, or the palette's "Settings". Theme is the `radiogroup` "Theme", light or dark the group "Light or dark".
+- Settings: the rail's `Settings` button, or the palette's "Settings". Theme is the `radiogroup` "Theme", light or dark the radiogroup "Light or dark" (themes marked "(dark only)" have no light version).
 - Command palette: `ControlOrMeta+k`, `getByRole('dialog', { name: 'Command palette' })`, its `combobox` "Find a command, profile or key".
 
 Wait for the core between actions: until a command's reply comes the page sends nothing, so a key press can be lost. Wait on what the user sees (a heading, `aria-pressed`, `Open folder` enabled again), never on a timer.

@@ -21,7 +21,7 @@ Preconditions:
 - Baseline state (fresh `webview/`, so every setting is the default; backups to keep reads 9999 from the run's `DUCKYPAD_BACKUP_KEEP`).
 
 - **Open.** `page.getByRole('button', { name: 'Settings', exact: true }).click()`. The room `getByRole('main', { name: 'Settings' })` opens; call it `settings`. `Edit profiles` goes back.
-- **Theme.** `settings.getByRole('radio', { name: 'Nord' }).click()`, then `settings.getByRole('radio', { name: 'Light' }).click()` in "Light or dark". Screenshot: the window is Nord in light; `html` has `data-palette="nord"` and `data-theme="light"`. `page.reload()`, reopen Settings: both are still checked. The default is Catppuccin in dark.
+- **Theme.** `settings.getByRole('radio', { name: 'GitHub' }).click()`, then `settings.getByRole('radio', { name: 'Light' }).click()` in the radiogroup "Light or dark". Screenshot: the window is GitHub in light; `html` has `data-palette="github"` and `data-theme="light"`. `page.reload()`, reopen Settings: both are still checked. The default is Catppuccin in dark.
 - **Zoom.** `settings.getByRole('button', { name: 'Zoom in' })`. `settings.getByRole('status', { name: 'Zoom' })` reads `110 %`; the screenshot shows larger text. `Default` returns `100 %`.
 - **Backups to keep.** Fill `settings.getByRole('textbox', { name: 'Backups to keep' })` with `abc`: the room says "Enter a whole number from 1 to 9999.". Fill `50`, Enter. Proof: `ctx.protocol()` has a `[core <]` line with `"name":"set_backup_keep","keep":50` and a later state with `"backup_keep":50`.
 - **Save preview off.** Turn off "Show Save preview" in Settings, open `dp20_typical`, edit a key, Save: no preview alertdialog, "Done!".
