@@ -5,9 +5,14 @@ touches no editor, so a Connect that loads nothing changes nothing. A pad then o
 
 - No copy, and no unlinked copy of its model chosen (case A): the copy is made from P, L is P.
 - P equals C (B) or L (C, the copy ahead): the copy opens.
-- Otherwise (D) ``ask_diff`` asks; "Use the duckyPad's profiles" saves P into the copy (a local Save, so
-  the copy's old state goes to the backups first) and sets L to P; "Keep my copy" opens the copy and
-  marks the pad changed; Cancel changes nothing.
+- Otherwise (D) ``ask_diff`` asks; "Use the duckyPad's profiles" writes P into the copy (the copy's old
+  state goes to the backups first) and sets L to P; "Keep my copy" opens the copy and marks the pad
+  changed; Cancel changes nothing.
+
+Filling the copy from P (cases A and D) is a plain tree write and a local sync, not a Save: nothing
+compiles and none of Save's refusals run, so a pad that would not Save still opens, to be fixed in its
+copy. A copy case A made and could not fill is removed again. An unlinked copy picked for the pad is
+linked (its folder renamed, the serial written) only once Connect opens it or fills it.
 
 The copy that is open already keeps its model and its unsaved edits. Opening another copy, or replacing
 the open one with P, asks about unsaved edits first (B142). A scan that finds nothing still offers Open
@@ -24,8 +29,9 @@ from pathlib import Path
 
 from dpconfig.adapters.console_log import console
 from dpconfig.adapters.pad_copy_store import PadCopy, PadCopyStore, PadModel, deployed
+from dpconfig.adapters.profile_store import SaveTarget
 from dpconfig.domain.device_model import DuckyPadDevice
-from dpconfig.domain.domain_errors import PadCopyError
+from dpconfig.domain.domain_errors import DuckypadError, PadCopyError
 from dpconfig.domain.duck_objs import dp_global_settings
 from dpconfig.domain.model_digest import digest_snapshot
 from dpconfig.service_layer import connect_flow, save_flow
@@ -51,7 +57,7 @@ __all__ = [
 ]
 
 COPY_ERROR_TITLE = 'Pad copy'
-_PAD_SAVE_FAILED = 'The duckyPad profiles could not be saved into its copy. Nothing else changed.'
+_PAD_SAVE_FAILED = 'The duckyPad profiles could not be written into its copy. Nothing else changed.'
 
 
 class DiffAnswer(StrEnum):
@@ -92,7 +98,7 @@ class PadCopyPorts:
     """What the copy flows call besides the session.
 
     ``connect`` loads into the editor; ``scratch(session, grid)`` are Connect's ports for a load into a scratch
-    session; ``save(session)`` Save's ports for a local Save (no preview); ``ask_diff`` asks case D;
+    session; ``save(session)`` Save's ports for the write that fills a copy from the pad; ``ask_diff`` asks case D;
     ``pick_copy(names)`` picks the unlinked copy to link (``len(names)``: make a new one, -1: Cancel);
     ``store`` is the library; ``now`` the time L records.
     """
@@ -202,8 +208,8 @@ def _copy_snapshot(session: Session, ports: PadCopyPorts, copy: PadCopy, model: 
     return take_snapshot(loaded.profiles, settings)
 
 
-def _save_pad_into(ports: PadCopyPorts, scratch: Session, copy: PadCopy) -> PadCopy | None:
-    """Save P into ``copy`` (a local Save) and set L to P; the copy's new record, None (after a dialog) on failure."""
+def _copy_session(scratch: Session, copy: PadCopy) -> Session:
+    """A session whose target is ``copy``'s folder, in the pad's layout."""
     target = Session(
         device=DuckyPadDevice(),
         settings=scratch.settings,
@@ -214,16 +220,47 @@ def _save_pad_into(ports: PadCopyPorts, scratch: Session, copy: PadCopy) -> PadC
     target.device.device_type = scratch.device.device_type
     target.device.connection_type = target.device.local_dir
     target.open_copy(copy)
-    save_flow.save_click(target, ports.save(target))
-    if not isinstance(target.saved, ModelSnapshot) or copy.record is None:
-        _error(ports, _PAD_SAVE_FAILED)
+    return target
+
+
+def _fill_copy(ports: PadCopyPorts, scratch: Session, copy: PadCopy) -> PadCopy | None:
+    """Write P into ``copy`` and set L to P; the copy's new record, None (after a dialog) on failure.
+
+    A plain tree write, not a Save: no compile and none of Save's refusals, since the copy is the app's own
+    store, so a pad whose keys do not compile or whose names Save refuses still opens, to be fixed there (the
+    next Save or Deploy compiles and checks). P's sources go to a new backup folder, as Save's tree write does,
+    with ``user_header.txt`` also when it is empty; the copy's old files go to its folder backup; then a local
+    sync makes the copy equal to P.
+    """
+    if copy.record is None:
+        _error(ports, f'{copy.folder / "pad.json"} is unreadable: fix or remove it, then Connect again.')
         return None
-    last = deployed(digest_snapshot(target.saved), ports.now(), backup=None)
+    pad = digest_snapshot(take_snapshot(scratch.profiles, scratch.settings))
+    target = _copy_session(scratch, copy)
+    save = ports.save(target)
+    deps = save.deps
+    staging = str(Path(deps.backup_path) / save_flow.make_backup_dir_name(target, save))
+    tree = SaveTarget(staging, target.device.device_type, compiled=False, header_file=True)
+    try:
+        deps.write_tree(scratch.profiles, scratch.settings, tree, save_flow.make_save_hooks(save.status))
+        plan = deps.plan_sync(str(copy.folder), staging, frozenset())
+        if not save_flow.back_up_device(target, save, plan):
+            return None
+        deps.apply_sync(plan, target.device, deps.progress)
+    except (DuckypadError, OSError) as e:
+        console.exception('connect: the pad was not written into %s: %s', copy.folder.name, e)
+        _error(ports, f'{_PAD_SAVE_FAILED}\n\n{e}')
+        return None
+    save_flow.prune_backups(target, save, staging)
+    last = deployed(pad, ports.now(), backup=None)
     return ports.store.write_record(copy, copy.record.model_copy(update={'last_deploy': last}))
 
 
-def _choose_copy(session: Session, ports: PadCopyPorts, model: PadModel, serial: str) -> PadCopy | None:
-    """The pad's copy: found, or an unlinked one the owner links now; None for none (make it). Raises on Cancel."""
+def _choose_copy(ports: PadCopyPorts, model: PadModel, serial: str) -> PadCopy | None:
+    """The pad's copy: found, or the unlinked one the owner picks; None for none (make it). Raises on Cancel.
+
+    A picked copy is linked only once Connect goes on with it (``_linked``), so a later Cancel changes nothing.
+    """
     copy = ports.store.find(model, serial)
     if copy is not None:
         return copy
@@ -236,9 +273,15 @@ def _choose_copy(session: Session, ports: PadCopyPorts, model: PadModel, serial:
         raise _CancelledError
     if picked >= len(unlinked):
         return None
-    chosen = unlinked[picked]
-    linked = ports.store.link(chosen, serial)
-    if session.pad_copy is not None and session.pad_copy.folder == chosen.folder:
+    return unlinked[picked]
+
+
+def _linked(session: Session, ports: PadCopyPorts, copy: PadCopy, serial: str) -> PadCopy:
+    """``copy`` linked to the pad of ``serial`` (its folder renamed); the open copy follows it."""
+    if copy.record is None or copy.record.serial is not None:
+        return copy
+    linked = ports.store.link(copy, serial)
+    if session.pad_copy is not None and session.pad_copy.folder == copy.folder:
         session.root_path = str(linked.folder)
         session.pad_copy = linked
     return linked
@@ -259,25 +302,41 @@ class _Pad:
 
 
 def _open_after_connect(session: Session, ports: PadCopyPorts, copy: PadCopy, pad: _Pad, *, ask: bool) -> bool:
+    """Link ``copy`` and open it, asking about unsaved edits first unless ``ask`` is False; True when open.
+
+    The copy open already stays as it is, with its unsaved edits, when ``ask`` is True.
+    """
     is_open = session.pad_copy is not None and session.pad_copy.folder == copy.folder
+    if ask and not is_open and not connect_flow.may_replace_model(ports.connect):
+        return False
+    copy = _linked(session, ports, copy, pad.serial)
     if is_open and ask:
         session.pad_copy = copy
-        session.pad = pad.info
-        return True
-    if not open_copy(session, ports, copy, ask=ask):
+        _remember(ports, copy)
+    elif not open_copy(session, ports, copy, ask=False):
         return False
     session.pad = pad.info
     return True
 
 
+def _discard(ports: PadCopyPorts, copy: PadCopy) -> None:
+    """Remove the copy case A made and could not fill; a failure is only logged."""
+    try:
+        ports.store.discard(copy)
+    except PadCopyError as e:
+        console.warning('connect: %s', e)
+
+
 def _case_a(session: Session, ports: PadCopyPorts, pad: _Pad) -> None:
-    """No copy: make it from P, set L to P, open it."""
+    """No copy: make it from P, set L to P, open it; a copy that could not be filled is removed again."""
     if not connect_flow.may_replace_model(ports.connect):
         return
     copy = ports.store.create(pad.model, serial=pad.serial)
-    saved = _save_pad_into(ports, pad.scratch, copy)
-    if saved is not None:
-        _open_after_connect(session, ports, saved, pad, ask=False)
+    filled = _fill_copy(ports, pad.scratch, copy)
+    if filled is None:
+        _discard(ports, copy)
+        return
+    _open_after_connect(session, ports, filled, pad, ask=False)
 
 
 def _case_d(session: Session, ports: PadCopyPorts, pad: _Pad, copy: PadCopy, diff: Diff) -> None:
@@ -289,16 +348,13 @@ def _case_d(session: Session, ports: PadCopyPorts, pad: _Pad, copy: PadCopy, dif
         return
     if answer is not DiffAnswer.USE_PAD or not connect_flow.may_replace_model(ports.connect):
         return
-    if copy.record is None:
-        _error(ports, f'{copy.folder / "pad.json"} is unreadable: fix or remove it, then Connect again.')
-        return
-    saved = _save_pad_into(ports, pad.scratch, copy)
-    if saved is not None:
-        _open_after_connect(session, ports, saved, pad, ask=False)
+    filled = _fill_copy(ports, pad.scratch, _linked(session, ports, copy, pad.serial))
+    if filled is not None:
+        _open_after_connect(session, ports, filled, pad, ask=False)
 
 
 def _open_pad(session: Session, ports: PadCopyPorts, pad: _Pad) -> None:
-    copy = _choose_copy(session, ports, pad.model, pad.serial)
+    copy = _choose_copy(ports, pad.model, pad.serial)
     if copy is None:
         _case_a(session, ports, pad)
         return

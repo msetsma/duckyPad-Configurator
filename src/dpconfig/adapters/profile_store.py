@@ -70,10 +70,17 @@ class SaveHooks:
 
 @dataclass(frozen=True)
 class SaveTarget:
-    """Where a tree is written and for which duckyPad model (``device_model.DP_MODEL_*``)."""
+    """Where a tree is written and for which duckyPad model (``device_model.DP_MODEL_*``).
+
+    F8, for a pad copy: ``compiled`` False writes the sources only, with no ``.dsb`` and no compile check (the
+    copy filled from a pad that may not compile; the next Save or Deploy compiles); ``header_file`` True writes
+    ``user_header.txt`` also when the header is empty, so the copy's header is what Deploy writes.
+    """
 
     save_path: str
     device_type: int
+    compiled: bool = True
+    header_file: bool = False
 
 
 @dataclass(frozen=True)
@@ -203,7 +210,7 @@ def _write_profile_info(profiles: Sequence[dp_profile], target: SaveTarget) -> N
 
 def _write_user_header(setting: dp_global_settings, target: SaveTarget) -> None:
     path = Path(target.save_path) / user_header_dot_txt
-    if len(setting.user_header_line_list):
+    if len(setting.user_header_line_list) or target.header_file:
         write_text(path, ''.join(line + '\n' for line in setting.user_header_line_list))
     else:
         delete_path(path)
@@ -264,16 +271,22 @@ def _write_bytes(path: str, content: bytes, hooks: SaveHooks) -> None:
         dsb_file.write(content)
 
 
-def _write_key_files(this_key: dp_key, profile_path: str, correct_index: int, hooks: SaveHooks) -> None:
+def _write_key_files(this_key: dp_key, profile_path: str, correct_index: int, hooks: SaveHooks) -> str:
+    """The key's script files; the press script's path."""
     this_key.path = str(Path(profile_path) / f'key{correct_index}.txt')
     this_key.path_on_release = str(Path(profile_path) / f'key{correct_index}-release.txt')
     _write_text_lf(this_key.path, this_key.script, hooks)
     if not is_blank_script(this_key.script_on_release):
         _write_text_lf(this_key.path_on_release, this_key.script_on_release, hooks)
+    return this_key.path
+
+
+def _write_key_bytes(this_key: dp_key, script_path: str, hooks: SaveHooks) -> None:
+    """The key's ``.dsb`` files next to its press script at ``script_path``."""
     press = this_key.binary_array
     if press is None:  # write_profile_tree refuses an uncompiled key before any write (B77)
         raise SaveError(f'Save Failed:\n\nKey [{this_key.name}] is not compiled.')
-    pre = str(Path(this_key.path).with_suffix(''))
+    pre = str(Path(script_path).with_suffix(''))
     _write_bytes(pre + '.dsb', press, hooks)
     if this_key.binary_array_on_release is not None:
         _write_bytes(pre + '-release.dsb', this_key.binary_array_on_release, hooks)
@@ -288,7 +301,9 @@ def _write_profile(this_profile: dp_profile, target: SaveTarget, hooks: SaveHook
             continue
         correct_index = get_appropriate_key_index(this_key.index, target.device_type)
         if correct_index is not None:
-            _write_key_files(this_key, profile_path, correct_index, hooks)
+            script_path = _write_key_files(this_key, profile_path, correct_index, hooks)
+            if target.compiled:
+                _write_key_bytes(this_key, script_path, hooks)
 
 
 def _check_compiled(profiles: Sequence[dp_profile], device_type: int) -> None:
@@ -315,7 +330,8 @@ def write_profile_tree(
     clashes = find_name_clashes([str(this_profile.name) for this_profile in profiles])
     if clashes:
         raise SaveError(f'Save Failed:\n\n{clash_text(clashes)}')
-    _check_compiled(profiles, target.device_type)
+    if target.compiled:
+        _check_compiled(profiles, target.device_type)
     try:
         validate_data_objs(profiles, target.save_path)
         ensure_dir(target.save_path)
