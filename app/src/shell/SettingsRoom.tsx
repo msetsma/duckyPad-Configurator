@@ -44,8 +44,9 @@ export function SettingsRoom({ look, zoom, backupKeep, savePreview, deployPrevie
   return (
     <main className="room settings" aria-labelledby="settings-room-title">
         <h1 id="settings-room-title">Settings</h1>
-        <p className="lead">How this app looks and behaves, kept on this computer. Your duckyPad, its copies, firmware and
-          its library folder are in Device.</p>
+        {/* Owner round 2, item 49: this room is the app; Device is the pad. Each lead says which is which. */}
+        <p className="lead">This app on this computer: its look, its panes and how Save and Deploy behave. Nothing here
+          changes your duckyPad. The pad itself (connection, pad copies, firmware, backups to open) is in Device.</p>
         <section aria-labelledby="settings-look">
           <h2 id="settings-look">Appearance</h2>
           <ThemePicker look={look} />
@@ -69,7 +70,7 @@ export function SettingsRoom({ look, zoom, backupKeep, savePreview, deployPrevie
           </div>
         </section>
         <form onSubmit={(event) => { event.preventDefault(); commit(); }}>
-          <h2>Backups</h2>
+          <h2>Backup cleanup</h2>
           <label className="profile-name">
             Backups to keep
             <Input name="backup-keep" inputMode="numeric" value={draft} onValueChange={setDraft} onBlur={commit}

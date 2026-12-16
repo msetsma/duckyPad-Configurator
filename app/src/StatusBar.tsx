@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Button as UiButton } from '@ui-sdk/react/button';
 import { Button } from './Button';
 import type { CoreView } from './core/client';
@@ -21,6 +22,8 @@ interface StatusBarProps {
   send: (command: Command) => Promise<Reply | null>;
   /** Opens the Problems panel (a click on the counts, as VS Code's status bar). */
   onProblems: () => void;
+  /** Owner round 2, item 52: the menu that leaves what is open for another folder, pad copy or duckyPad. */
+  workspace?: ReactNode;
 }
 
 /** VS Code's error and warning counts: the scripts with problems, and the names a turned pad may cut. */
@@ -72,12 +75,13 @@ function UnsavedCount({ state }: { state: State }) {
  * so the status stays readable during an operation. A Save shows its steps while it runs and what it changed after
  * (F18 R9).
  */
-export function StatusBar({ view, state, busy, pending, send, onProblems }: StatusBarProps) {
+export function StatusBar({ view, state, busy, pending, send, onProblems, workspace }: StatusBarProps) {
   const status = statusLine(view);
   const result = saveResultText(view);
   const saving = SAVING.has(state?.operation ?? '') ? view.saveStep : null;
   return (
     <footer className="statusbar">
+      {workspace}
       {state?.editable && <ProblemCounts state={state} onProblems={onProblems} />}
       <div className="status-row" role="status" aria-live="polite" data-testid="status">
         <span className={`dot ${status.tone}`} />

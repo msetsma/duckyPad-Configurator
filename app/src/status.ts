@@ -84,7 +84,7 @@ function copyLine(copy: PadCopyView, connected: boolean): Omit<StatusLine, 'note
   return { tone: 'ok', title: copy.pad_name, sub };
 }
 
-function connectionLine(state: State): Omit<StatusLine, 'note'> {
+export function connectionLine(state: State): Omit<StatusLine, 'note'> {
   if (state.pad_copy) return copyLine(state.pad_copy, state.pad_connected);
   const model = MODEL_TEXT[state.device_model];
   switch (state.connection) {

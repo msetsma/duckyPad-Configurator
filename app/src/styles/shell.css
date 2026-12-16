@@ -4,7 +4,7 @@
 .work { position: relative; display: grid; min-height: 0; }
 .body { display: grid; grid-template-columns: var(--rail) minmax(0, min(var(--nav), 42vw)) var(--gap) minmax(0, 1fr); min-height: 0;
   padding: var(--gap) var(--gap) 0 0; }
-.body.room-full { grid-template-columns: var(--rail) minmax(0, 1fr); }
+.body.room-full, .body.nav-hidden { grid-template-columns: var(--rail) minmax(0, 1fr); }
 body.resizing-x, body.resizing-x * { cursor: col-resize !important; user-select: none; }
 body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select: none; }
 .scroll { overflow: auto; min-height: 0; }
@@ -135,3 +135,32 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .model-pick { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin: 0; padding: 0; border: 0; }
 .model-pick legend { padding: 0; margin-bottom: var(--sp-1); color: var(--text-muted); }
 .model-pick label { display: inline-flex; gap: 6px; align-items: center; }
+
+/* Owner round 2, item 53: errors and warnings as VS Code shows them, an icon and a count each; a click opens Problems. */
+.problem-counts { display: inline-flex; align-items: center; gap: 10px; flex: none; height: 22px; padding: 0 8px; border: 0;
+  border-radius: calc(var(--r) - 2px); background: transparent; color: var(--text-muted); font: inherit; cursor: pointer; }
+.problem-counts:hover { background: var(--tint); color: var(--text); }
+.problem-counts .count { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.problem-counts .icon { width: 14px; height: 14px; }
+.problem-counts .count.err { color: var(--danger); }
+.problem-counts .count.warn { color: var(--warning-solid); }
+.history-buttons { display: inline-flex; align-items: center; gap: 2px; }
+
+/* Owner round 2, item 55: the navigator is its own panel, edged as VS Code's sidebar is. */
+.nav { box-shadow: inset 0 0 0 1px var(--border-subtle); }
+
+/* Owner round 2, item 52: what is open, at the navigator's top; its menu leaves it for another folder, copy or pad. */
+.workspace { flex: none; padding: 6px 8px 0; }
+.workspace-trigger { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; height: 30px; padding: 0 8px; border: 0;
+  border-radius: var(--r); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.workspace-trigger:hover, .workspace-trigger[data-popup-open] { background: var(--tint); }
+.workspace-trigger:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.workspace-trigger > .icon:first-child { color: var(--text-accent); }
+.workspace-trigger > .icon:last-child { color: var(--text-muted); }
+.workspace-title { flex: 1; min-width: 0; font-size: var(--fs-s); font-weight: var(--fw-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-menu { min-width: 240px; }
+/* The status bar's twin: icon and chevron, at the bar's left end. The navigator's gives way to it in a short window. */
+.workspace.compact { padding: 0; }
+.workspace.compact .workspace-trigger { width: auto; height: 22px; gap: 2px; padding: 0 6px; color: var(--text-muted); }
+.workspace.compact .workspace-trigger .icon { width: 14px; height: 14px; }
+@media (max-height: 760px) { .nav > .workspace { display: none; } }

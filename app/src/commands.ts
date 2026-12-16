@@ -74,6 +74,7 @@ export interface CommandContext {
     readonly moveActive: () => void;
     readonly canMove: boolean;
     readonly toggleProblems: () => void;
+    readonly toggleNav: () => void;
     readonly resetPanes: () => void;
   };
   /** The compiler's names, for the actions the builder offers; null before the hello. */
@@ -112,6 +113,8 @@ function roomCommands({ state, locked, openRoom, editor }: CommandContext): Page
       run: editor.moveActive },
     { id: 'problems', section: 'view', label: 'Show or hide Problems', keys: 'Ctrl+Shift+M', disabled: false,
       run: editor.toggleProblems },
+    { id: 'toggle_nav', section: 'view', label: 'Show or hide the navigator', disabled: false,
+      run: () => { openRoom('edit'); editor.toggleNav(); } },
     { id: 'reset_panes', section: 'view', label: 'Reset pane sizes', disabled: false, run: editor.resetPanes },
   ];
 }

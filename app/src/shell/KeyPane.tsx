@@ -7,11 +7,13 @@ import { textTarget } from '../editor/pendingText';
 import { draftKeyName } from '../keyName';
 import { ScriptEditor } from '../editor/ScriptEditor';
 import type { Command, KeyView, ScriptTab, StoreScript } from '../generated/core-protocol';
-import { isEncoder, slotName } from '../keyGrid';
+import { encoderAction, encoderKnob, isEncoder, slotName } from '../keyGrid';
 import { CodeEditor } from '../editor/CodeEditor';
 import { placeCursor, type EditorEnv } from './editorEnv';
 import type { EditorTab } from './editorGroups';
 import { KeyStrip } from './KeyStrip';
+import { Button } from '../Button';
+import { Icon } from '../icons';
 
 type KeyTab = EditorTab & { kind: 'key' };
 
@@ -24,16 +26,22 @@ export function keyTitle(env: EditorEnv, profile: string, slot: number): string 
   return name || slotName(slot, env.state.device_model, key);
 }
 
-/** The profile step of the live path row: it opens the profile's settings (J17, `ProfileSettingsDialog`). */
+/**
+ * The profile step of the live path row: the profile's name, then a gear that opens its settings (J17,
+ * `ProfileSettingsDialog`). Owner round 2, item 48: the name itself opens nothing.
+ */
 function ProfileStep({ env }: { env: EditorEnv }) {
   const profile = env.state.profile;
   const command = env.commands.find((item) => item.id === 'profile_settings');
   if (!profile) return null;
   return (
-    <button type="button" className="crumb crumb-profile" title="Profile settings" disabled={command?.disabled}
-      onClick={() => command?.run()}>
-      <span className="swatch" style={{ background: profile.bg_color }} aria-hidden="true" />{profile.name}
-    </button>
+    <>
+      <span className="crumb crumb-profile">
+        <span className="swatch" style={{ background: profile.bg_color }} aria-hidden="true" />{profile.name}
+      </span>
+      <Button tier="quiet" icon="settings" className="icon-only crumb-gear" disabled={command?.disabled}
+        aria-label="Profile settings" title={`${profile.name}: profile settings (colors, dimming)`} onClick={() => command?.run()} />
+    </>
   );
 }
 
@@ -124,6 +132,7 @@ export function StaleKey({ env, tab, focus }: { env: EditorEnv; tab: KeyTab; foc
   const names = [keyView?.name ?? '', keyView?.name_line2 ?? ''].slice(0, lines);
   const off = env.busy || env.pending || !state.editable;
   const toggle = (name: 'set_allow_abort' | 'set_dont_repeat', value: boolean) => () => { if (!off) focus([{ name, value }]); };
+  const run = (command: Command) => () => { if (!off) focus([command]); };
   return (
     <section className="script-editor mirror" aria-label={`Script of ${title}, not focused`}>
       <div className="crumbs">
@@ -140,9 +149,17 @@ export function StaleKey({ env, tab, focus }: { env: EditorEnv; tab: KeyTab; foc
           ))}
         </span>}
         {!keyView && <span className="crumb faint">Empty slot</span>}
+        <span className="grow" />
+        <Button tier="quiet" className="link-btn guide-link" disabled={env.pending} aria-label={`duckyScript Instructions, ${title}`}
+          title="duckyScript guide: opens in your browser" onClick={() => void env.send({ name: 'open_link', link: 'duckyscript_docs' })}>
+          Guide<Icon name="external" />
+        </Button>
       </div>
       <div className="strip" role="group" aria-label={`Key ${title}, not focused`}>
-        <div className="key-name">
+        {isEncoder(tab.slot) ? (
+          <span className="knob-title"><Icon name={encoderAction(tab.slot).icon} />Knob {encoderKnob(tab.slot)}
+            <span className="knob-verb">{encoderAction(tab.slot).verb}</span></span>
+        ) : <div className="key-name">
           <div className="name-lines" data-lines={lines}>
             {names.map((name, line) => (
               <span key={line} className="name-line">
@@ -151,7 +168,7 @@ export function StaleKey({ env, tab, focus }: { env: EditorEnv; tab: KeyTab; foc
               </span>
             ))}
           </div>
-        </div>
+        </div>}
         {keyView && !isEncoder(tab.slot) && (
           <span className="color">
             <span className="btn color-btn" aria-hidden="true">
@@ -166,6 +183,22 @@ export function StaleKey({ env, tab, focus }: { env: EditorEnv; tab: KeyTab; foc
             <MirrorSwitch label="Don't repeat" checked={keyView.dont_repeat} onPress={toggle('set_dont_repeat', !keyView.dont_repeat)} />
           </span>
         )}
+        <span className="grow" />
+        {/* Owner round 2, item 40: the same controls as the focused group; each focuses this group, then acts there. */}
+        <Button className="add" icon="code" disabled={off} aria-label={`Actions, ${title}`} title="Focus this group and add an action"
+          onClick={() => { focus(); requestAnimationFrame(() => env.openBuilder()); }}><span className="lbl">Actions</span></Button>
+        <span className="key-tools" role="group" aria-label={`Key tools, ${title}`}>
+          <Button tier="quiet" icon="copy" className="icon-only" disabled={off || !keyView} aria-label={`Copy key, ${title}`}
+            title="Copy key" onClick={run({ name: 'copy_key', slot: tab.slot })} />
+          <Button tier="quiet" icon="paste" className="icon-only" disabled={off || !state.clipboard} aria-label={`Paste key, ${title}`}
+            title="Paste key" onClick={run({ name: 'paste_key', slot: tab.slot })} />
+          <Button tier="quiet" icon="duplicate" className="icon-only" disabled={off || !keyView} aria-label={`Duplicate key, ${title}`}
+            title="Duplicate key into the next empty slot" onClick={run({ name: 'duplicate_key', slot: tab.slot })} />
+          <Button tier="quiet" icon="trash" className="icon-only danger-hover" disabled={off || !keyView} aria-label={`Remove key, ${title}`}
+            title="Remove key (Undo brings it back)" onClick={run({ name: 'remove_key' })} />
+        </span>
+        <Button tier="quiet" className="icon-only" disabled={off} aria-label={`Key menu, ${title}`} title="Key menu"
+          onClick={() => focus()}><Icon name="more" /></Button>
       </div>
       {script === undefined
         ? <div className="blank"><p>Click to edit this key here.</p></div>

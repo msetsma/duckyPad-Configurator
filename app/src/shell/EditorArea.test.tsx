@@ -31,7 +31,8 @@ it('follows the selection: a hint with no key, the path row, strip and script fo
   expect(editorTabs()[0]).toHaveAttribute('aria-selected', 'true');
   expect(editorTabs()[0]).toHaveTextContent('Copy');
   // One pane holds the path row, the key's name, colour and options, and its scripts (UA-5).
-  expect(within(editor()).getByRole('button', { name: 'Shortcuts' })).toBeVisible();
+  expect(within(editor()).getByText('Shortcuts', { selector: '.crumb-profile' })).toBeVisible();
+  expect(within(editor()).getByRole('button', { name: 'Profile settings' })).toBeVisible();
   const strip = within(editor()).getByRole('group', { name: 'Key' });
   expect(within(strip).getByRole('textbox', { name: 'Key name' })).toBeVisible();
   expect(within(strip).getByRole('button', { name: 'Key color' })).toBeVisible();
@@ -51,7 +52,7 @@ it('follows the selection: a hint with no key, the path row, strip and script fo
 it('opens the profile settings from the path row; Dim unused keys clears the key selection there', async () => {
   const user = await openFolder();
   await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
-  await user.click(await within(editor()).findByRole('button', { name: 'Shortcuts' }));
+  await user.click(await within(editor()).findByRole('button', { name: 'Profile settings' }));
   const dialog = await screen.findByRole('dialog', { name: 'Shortcuts: profile settings' });
   expect(within(dialog).getByRole('group', { name: 'Profile settings' })).toBeVisible();
   expect(within(dialog).getByRole('button', { name: 'Background color' })).toBeVisible();

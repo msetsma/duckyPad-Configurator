@@ -37,6 +37,8 @@ import { Rail, type Room } from './shell/Rail';
 import { SettingsRoom } from './shell/SettingsRoom';
 import { Splitter } from './shell/Splitter';
 import { useEditorGroups } from './shell/useEditorGroups';
+import { WorkspaceMenu } from './shell/WorkspaceMenu';
+import { LayoutMenu } from './shell/LayoutMenu';
 import { useTheme, type Look } from './theme';
 import type { Transport } from './transport';
 
@@ -155,7 +157,7 @@ function Frame({ client, text, look, transport }: FrameProps) {
     openRoom: setRoom, keywords: view.hello?.keywords ?? null, expectFetch: menu.fetchResult.expect, zoom, modules, libraryRoot,
     chooseFolder, editor: { openHeader: editor.openHeader, split: editor.split, canSplit: editor.groups.list.length < MAX_GROUPS,
       moveActive: editor.moveActive, canMove: editor.groups.list.length > 1,
-      toggleProblems: () => panes.toggleProblems(), resetPanes: () => panes.reset() } };
+      toggleProblems: () => panes.toggleProblems(), toggleNav: () => panes.toggleNav(), resetPanes: () => panes.reset() } };
   const commands = context ? pageCommands(context) : [];
   const [palette, setPalette] = usePalette(!!state && !busy && !view.question, !awaitingReply);
   const env: EditorEnv | null = state && { state, keywords: view.hello?.keywords ?? null, busy, pending: awaitingReply,
@@ -176,7 +178,8 @@ function Frame({ client, text, look, transport }: FrameProps) {
     content = <SettingsRoom {...settings} />;
   } else {
     content = <>
-      <aside className="nav" aria-label="Navigator">
+      {!sizes.navHidden && <><aside className="nav" aria-label="Navigator">
+        {state && state.connection !== 'none' && <WorkspaceMenu state={state} commands={commands} />}
         {loaded && <HeaderCard state={state} open={headerOpen} disabled={locked || !state.editable} onOpen={editor.openHeader} />}
         <div className="list">
           <ProfileList state={state} busy={busy} pending={awaitingReply} asking={!!view.question} send={send}
@@ -191,7 +194,7 @@ function Frame({ client, text, look, transport }: FrameProps) {
             onPointerPick: () => { cursor.current = { at: 'end', after: scriptGeneration }; }, onPick: editor.reveal, modules }} />
       </aside>
       <Splitter orientation="v" label="Navigator width" value={sizes.nav} min={PANE_LIMITS.nav[0]} max={PANE_LIMITS.nav[1]}
-        onResize={(value) => panes.resize('nav', value)} onReset={() => panes.reset('nav')} />
+        onResize={(value) => panes.resize('nav', value)} onReset={() => panes.reset('nav')} /></>}
       <EditorArea env={env} editor={editor} panes={panes} empty={
         <EmptyState state={state} locked={locked} send={send}
           chooseFolder={(title, directory) => client.choosePath('askdirectory', title, directory)} openDialog={menu.setDialog} />
@@ -203,9 +206,9 @@ function Frame({ client, text, look, transport }: FrameProps) {
     <div className="app">
       <Tabs className="work" inert={busy} loop={false} orientation="vertical" value={state?.selected_profile?.toString() ?? null}
         onValueChange={(index) => { if (index !== null) send({ name: 'select_profile', index: Number(index) }); }}>
-        <div className={room === 'edit' ? 'body' : 'body room-full'}
+        <div className={room !== 'edit' ? 'body room-full' : sizes.navHidden ? 'body nav-hidden' : 'body'}
           style={{ '--nav': `${sizes.nav}px`, '--list': `${sizes.list}px` } as CSSProperties}>
-          <Rail room={room} onRoom={setRoom} news={new Set<Room>([
+          <Rail room={room} onRoom={setRoom} layout={<LayoutMenu panes={panes} onEdit={() => setRoom('edit')} />} news={new Set<Room>([
             ...(state?.fw_update.update_available ? ['device' as const] : []),
             ...(state?.app_update?.update_available ? ['settings' as const] : []),
           ])} />
@@ -215,6 +218,7 @@ function Frame({ client, text, look, transport }: FrameProps) {
       </Tabs>
 
       <StatusBar view={view} state={state} busy={busy} pending={awaitingReply} send={send}
+        workspace={state && state.connection !== 'none' && <WorkspaceMenu state={state} commands={commands} compact />}
         onProblems={() => { setRoom('edit'); panes.toggleProblems(true); }} />
 
       {state && (

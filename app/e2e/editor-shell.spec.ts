@@ -118,9 +118,14 @@ test('Ctrl+\\ splits up to three groups; a group that is not focused looks the s
   await page.getByRole('button', { name: 'Key 1, Copy' }).focus();
   await page.keyboard.press('Control+\\');
   await expect(page.getByRole('region', { name: /^Editor group \d$/ })).toHaveCount(3);
-  for (const group of [1, 2, 3])
+  // Owner round 2: up to four groups, as nested splits allow a 2x2 layout.
+  await page.keyboard.press('Control+\\');
+  await expect(page.getByRole('region', { name: /^Editor group \d$/ })).toHaveCount(4);
+  for (const group of [1, 2, 3, 4])
     await expect(page.getByRole('region', { name: `Editor group ${group}` }).getByRole('button', { name: 'Split editor', exact: true })).toBeDisabled();
   await page.keyboard.press('Control+\\');
+  await expect(page.getByRole('region', { name: /^Editor group \d$/ })).toHaveCount(4);
+  await page.getByRole('region', { name: 'Editor group 4' }).getByRole('button', { name: 'Close Editor group 4' }).click();
   await expect(page.getByRole('region', { name: /^Editor group \d$/ })).toHaveCount(3);
 
   await page.getByRole('region', { name: 'Editor group 3' }).getByRole('button', { name: 'Close Editor group 3' }).click();
