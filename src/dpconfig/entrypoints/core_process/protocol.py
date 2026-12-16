@@ -26,6 +26,18 @@ from typing import Annotated, Any, ClassVar, Literal
 
 from pydantic import Field, TypeAdapter
 
+from dpconfig.entrypoints.core_process.pad_copy_records import (
+    ConnectDiff,
+    Deploy,
+    DeployLineView,
+    NewPadCopy,
+    OpenPadCopy,
+    PadCopyView,
+    ProfileMarksView,
+    RenamePadCopy,
+    SetLibraryRoot,
+    UnsavedMarksView,
+)
 from dpconfig.entrypoints.core_process.records import (
     CheckScript,
     CommandKind,
@@ -109,10 +121,13 @@ __all__ = [
     'CommandKind',
     'CommandMessage',
     'Connect',
+    'ConnectDiff',
     'ConnectHint',
     'ConnectionKind',
     'CopyKey',
     'CoreMessage',
+    'Deploy',
+    'DeployLineView',
     'DeviceChoice',
     'DeviceModel',
     'DuplicateProfile',
@@ -142,11 +157,15 @@ __all__ = [
     'MoveKey',
     'MoveProfile',
     'MoveProfileTo',
+    'NewPadCopy',
     'NewProfile',
     'OpenAppFolder',
     'OpenFolder',
     'OpenLink',
+    'OpenPadCopy',
+    'PadCopyView',
     'PasteKey',
+    'ProfileMarksView',
     'ProfileSummary',
     'ProfileView',
     'Progress',
@@ -158,6 +177,7 @@ __all__ = [
     'RemoveProfile',
     'RemoveSnippet',
     'RenameKey',
+    'RenamePadCopy',
     'RenameProfile',
     'RenameSnippet',
     'Reply',
@@ -181,6 +201,7 @@ __all__ = [
     'SetKeydownColor',
     'SetKeydownColorEnabled',
     'SetLandscape',
+    'SetLibraryRoot',
     'SetProfileColor',
     'SetSavePreview',
     'SnippetView',
@@ -191,10 +212,11 @@ __all__ = [
     'StoreScript',
     'TurnPage',
     'UndoKeyEdit',
+    'UnsavedMarksView',
     'parse_client_message',
 ]
 
-PROTOCOL = 14
+PROTOCOL = 15
 
 # ``State.operation`` while another core holds the one-core lock (phase 6.1): the gate refuses every edit and
 # operation, ``close_request`` is ``ok`` at once, and the gate opens when this core gets the lock.
@@ -310,6 +332,11 @@ Command = Annotated[
     | OpenFolder
     | Connect
     | Save
+    | Deploy
+    | OpenPadCopy
+    | NewPadCopy
+    | RenamePadCopy
+    | SetLibraryRoot
     | ImportProfile
     | ExportProfiles
     | CloseRequest
@@ -445,6 +472,8 @@ class QuestionKind(StrEnum):
     ``askdirectory``, ``askopenfilename``: a path, '' for Cancel.
     ``pick_device``: the index of the chosen row of ``choices``, -1 for Cancel.
     ``save_preview``: a bool, True to Save what ``Question.preview`` lists (F21); no answer is False, so Save stops.
+    ``connect_diff``: the index of the chosen answer of ``choices`` (0 uses the duckyPad's profiles, 1 keeps the
+    copy), -1 for Cancel, also when no UI answers; ``Question.diff`` lists the profiles (F8).
     """
 
     ASKYESNO = 'askyesno'
@@ -457,6 +486,7 @@ class QuestionKind(StrEnum):
     ASKOPENFILENAME = 'askopenfilename'
     PICK_DEVICE = 'pick_device'
     SAVE_PREVIEW = 'save_preview'
+    CONNECT_DIFF = 'connect_diff'
 
 
 NO_ANSWER: dict[QuestionKind, AnswerValue] = {
@@ -470,6 +500,7 @@ NO_ANSWER: dict[QuestionKind, AnswerValue] = {
     QuestionKind.ASKOPENFILENAME: '',
     QuestionKind.PICK_DEVICE: -1,
     QuestionKind.SAVE_PREVIEW: False,
+    QuestionKind.CONNECT_DIFF: -1,
 }
 
 
@@ -499,7 +530,8 @@ class Question(Record):
     Questions come one at a time. ``choices`` holds the rows of ``pick_device`` as text, and
     ``devices`` the same rows as columns; both are empty for every other kind. ``buttons``: what the
     buttons say; null leaves the UI's Yes and No, OK and Cancel, or OK. ``preview``: what Save will change,
-    for ``save_preview`` only (F21).
+    for ``save_preview`` only (F21). ``diff``: the profile lists of ``connect_diff`` only (F8); its ``choices``
+    are the answers' labels.
     """
 
     type: Literal['question'] = 'question'
@@ -511,6 +543,7 @@ class Question(Record):
     devices: tuple[DeviceChoice, ...] = ()
     buttons: QuestionButtons | None = None
     preview: SavePreview | None = None
+    diff: ConnectDiff | None = None
 
 
 class FlushRequest(Record):

@@ -28,7 +28,14 @@ from dpconfig.service_layer.session import SavedModel, Session
 from dpconfig.service_layer.ui_ports import GRID_ERRORS, Buttons, ChoiceUnansweredError, ConnectPorts, DeviceInfo
 
 
-__all__ = ['ChoiceUnansweredError', 'connect_button_click', 'open_folder', 'select_root_folder']
+__all__ = [
+    'ChoiceUnansweredError',
+    'connect_button_click',
+    'may_replace_model',
+    'open_copy_folder',
+    'open_folder',
+    'select_root_folder',
+]
 
 _MADE_FROM_TEXT = 'Which duckyPad model was this backup made from?'
 _MADE_FROM_BUTTONS = Buttons(yes='Open as Pro', no='Open as 2020')
@@ -153,7 +160,7 @@ def _restore_connection(state: Session, ports: ConnectPorts, previous: connect_s
         ports.grid.hide_relf()
 
 
-def _may_replace_model(ports: ConnectPorts) -> bool:
+def may_replace_model(ports: ConnectPorts) -> bool:
     """B142: ask when there are unsaved changes; also when the check fails, so Yes can always connect."""
     try:
         is_unsaved = ports.deps.has_unsaved_changes()
@@ -187,10 +194,33 @@ def open_folder(state: Session, ports: ConnectPorts, root_path: str | None = Non
     _replace_model(state, ports, load)
 
 
-def _replace_model(state: Session, ports: ConnectPorts, load: Callable[[Session, ConnectPorts], bool]) -> None:
-    """Ask about unsaved changes, then ``load``; on any exit that loads nothing, restore the previous target."""
-    if not _may_replace_model(ports):
-        return
+def open_copy_folder(state: Session, ports: ConnectPorts, root_path: str, *, is_pro: bool, ask: bool = True) -> bool:
+    """F8: load the pad copy at ``root_path`` in its model's layout, with Open folder's guards; True when loaded.
+
+    ``ask`` False: the caller asked about unsaved changes already. The caller sets ``Session.pad_copy``.
+    """
+
+    def load(state: Session, ports: ConnectPorts) -> bool:
+        _forget_device(state)
+        state.device.device_type = state.device.dp24 if is_pro else state.device.dp20
+        if is_pro:
+            ports.grid.show_relf()
+        else:
+            ports.grid.hide_relf()
+        return select_root_folder(state, ports, root_path, is_dir_for_dp24=is_pro)
+
+    return _replace_model(state, ports, load, ask=ask)
+
+
+def _replace_model(
+    state: Session, ports: ConnectPorts, load: Callable[[Session, ConnectPorts], bool], *, ask: bool = True
+) -> bool:
+    """Ask about unsaved changes, then ``load``; on any exit that loads nothing, restore the previous target.
+
+    True when ``load`` loaded a tree; ``ask`` False skips the question (the caller asked it).
+    """
+    if ask and not may_replace_model(ports):
+        return False
     previous = connect_state.capture_connection(state.device, ports.status.get())
     model_before = _capture_model(state)
     connected = False
@@ -209,6 +239,7 @@ def _replace_model(state: Session, ports: ConnectPorts, load: Callable[[Session,
         if not connected:
             _restore_model(state, ports, model_before)
             _restore_connection(state, ports, previous)
+    return connected
 
 
 def _scan_failed_fallback(state: Session, ports: ConnectPorts) -> bool:

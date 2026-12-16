@@ -10,10 +10,18 @@ beside its UI state; another entrypoint can use a ``Session`` on its own.
 
 ``clipboard`` is the key the last Copy key copied (F22b, in-app only): None until one, kept across
 loads, never saved.
+
+F8: ``pad_copy`` is the open pad copy (``pad_copy_store.PadCopy``), None for an opened folder and before a
+load; Save then writes the copy, not a pad. ``pad`` is the info of the copy's pad as the last Connect or
+Deploy found it (None: not seen since the copy opened), and ``pad_changed`` is True after a Connect found the
+pad changed since the last Deploy and the owner kept the copy, until the next Deploy ends well.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
+from dpconfig.adapters.pad_copy_store import PadCopy
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings, dp_profile
 from dpconfig.domain.key_clip import KeyClip
@@ -35,7 +43,18 @@ SavedModel = ModelSnapshot | TargetUnknown | None
 class Session:
     """The device, the settings, the profiles, the folder they came from and what the load skipped."""
 
-    __slots__ = ('clipboard', 'device', 'profiles', 'root_path', 'saved', 'settings', 'skipped_on_load')
+    __slots__ = (
+        'clipboard',
+        'device',
+        'pad',
+        'pad_changed',
+        'pad_copy',
+        'profiles',
+        'root_path',
+        'saved',
+        'settings',
+        'skipped_on_load',
+    )
 
     def __init__(
         self,
@@ -53,6 +72,9 @@ class Session:
         self.skipped_on_load = skipped_on_load
         self.saved: SavedModel = None
         self.clipboard: KeyClip | None = None
+        self.pad_copy: PadCopy | None = None
+        self.pad: Mapping[str, Any] | None = None
+        self.pad_changed = False
 
     def mark_saved(self) -> None:
         """The model now equals what was loaded or saved."""
@@ -61,6 +83,12 @@ class Session:
     def mark_sync_started(self) -> None:
         """The target is being changed: the model counts as unsaved until ``mark_saved`` (B144)."""
         self.saved = TargetUnknown()
+
+    def open_copy(self, copy: PadCopy | None) -> None:
+        """F8: ``copy`` is now the open pad copy (None: an opened folder); its pad is not seen yet."""
+        self.pad_copy = copy
+        self.pad = None
+        self.pad_changed = False
 
     def has_unsaved_changes(self) -> bool:
         """The model differs from what was loaded or last saved, or a sync did not end well; False before a load."""

@@ -2,14 +2,14 @@
 // dpconfig.entrypoints.core_process.ts_types. Do not edit; regenerate from the repo root with
 // uv --directory src run python -m dpconfig.entrypoints.core_process.ts_types
 
-export const PROTOCOL = 14;
+export const PROTOCOL = 15;
 
 /** `State.operation` while another core holds the one-core lock: every edit and operation is refused. */
 export const OTHER_SESSION = 'other_session';
 
 export type ClientMessage = Hello | CommandMessage | Answer | Flushed;
 
-export type Command = GetState | OpenFolder | Connect | Save | ImportProfile | ExportProfiles | CloseRequest | FlashFirmware | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SetSavePreview | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | UndoKeyEdit | CopyKey | PasteKey | SaveSnippet | InsertSnippet | RenameSnippet | RemoveSnippet | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
+export type Command = GetState | OpenFolder | Connect | Save | Deploy | OpenPadCopy | NewPadCopy | RenamePadCopy | SetLibraryRoot | ImportProfile | ExportProfiles | CloseRequest | FlashFirmware | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SetSavePreview | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | UndoKeyEdit | CopyKey | PasteKey | SaveSnippet | InsertSnippet | RenameSnippet | RemoveSnippet | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
 
 export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress | SaveStep | SaveResult;
 
@@ -83,6 +83,49 @@ export interface Connect {
  */
 export interface Save {
   readonly name: 'save';
+}
+
+/**
+ * Write the open pad copy to its duckyPad (F8 §4), through every check and question of Save.
+ *
+ * Unsaved edits are saved into the copy first; a Save that fails or is cancelled stops Deploy. The
+ * scan looks only for the copy's pad: none found shows "Connect failed" and writes nothing. Then
+ * the questions of a Save to a duckyPad (``Delete profiles?``, the stale key files, ``save_preview``
+ * with ``SavePreview.pad_changed``), the device backup, the sync, the reboot. The editor stays on the
+ * copy. Refused with a ``showerror`` when no linked copy is open.
+ */
+export interface Deploy {
+  readonly name: 'deploy';
+}
+
+/** Open the pad copy whose folder under ``pads/`` is ``folder`` (F8 §6); asks about unsaved edits first. */
+export interface OpenPadCopy {
+  readonly name: 'open_pad_copy';
+  readonly folder: string;
+}
+
+/** "New pad copy": an empty copy of ``model`` named ``name`` (the model's name when null), then open it. */
+export interface NewPadCopy {
+  readonly name: 'new_pad_copy';
+  readonly model: 'pro' | '2020';
+  readonly pad_name?: string | null;
+}
+
+/** "Rename pad copy": the open copy's name (``pad.json``); its folder keeps its name. */
+export interface RenamePadCopy {
+  readonly name: 'rename_pad_copy';
+  readonly pad_name: string;
+}
+
+/**
+ * Settings "Profile library folder" (F8 §1): the folder of the pad copies; null for the default.
+ *
+ * The page sends it at every start. While nothing is open, the core then reopens the copy that
+ * ``last_open.json`` names under that folder (F8 §8). It moves and deletes nothing.
+ */
+export interface SetLibraryRoot {
+  readonly name: 'set_library_root';
+  readonly path?: string | null;
 }
 
 /**
@@ -522,6 +565,9 @@ export interface HelloReply {
  * ``connect_hint`` is set by a Connect whose scan found no duckyPad it could open, and cleared by
  * one whose scan found one (F18 R8). ``backups_dir`` is the folder Save writes its backups to.
  * ``settings`` are the app settings (``AppSettings``).
+ * F8: ``pad_copy`` is the open pad copy, null for an opened folder or nothing; Save then writes the copy
+ * and ``deploy`` writes its pad. ``pad_connected``: the last Connect or Deploy found the copy's pad.
+ * ``deploy_line`` is the status bar's Deploy line (null without a copy); ``marks`` the unsaved marks.
  */
 export interface State {
   readonly type: 'state';
@@ -555,6 +601,10 @@ export interface State {
   readonly connect_hint: ConnectHint | null;
   readonly backups_dir: string;
   readonly settings: AppSettings;
+  readonly pad_copy: PadCopyView | null;
+  readonly pad_connected: boolean;
+  readonly deploy_line: DeployLineView | null;
+  readonly marks: UnsavedMarksView;
 }
 
 /** The end of command ``id``. The state it caused was sent before it. */
@@ -577,7 +627,8 @@ export interface ErrorMessage {
  * Questions come one at a time. ``choices`` holds the rows of ``pick_device`` as text, and
  * ``devices`` the same rows as columns; both are empty for every other kind. ``buttons``: what the
  * buttons say; null leaves the UI's Yes and No, OK and Cancel, or OK. ``preview``: what Save will change,
- * for ``save_preview`` only (F21).
+ * for ``save_preview`` only (F21). ``diff``: the profile lists of ``connect_diff`` only (F8); its ``choices``
+ * are the answers' labels.
  */
 export interface Question {
   readonly type: 'question';
@@ -589,6 +640,7 @@ export interface Question {
   readonly devices: readonly DeviceChoice[];
   readonly buttons: QuestionButtons | null;
   readonly preview: SavePreview | null;
+  readonly diff: ConnectDiff | null;
 }
 
 /**
@@ -636,13 +688,15 @@ export interface SaveResult {
 /**
  * The app settings the core holds: ``backup_keep``, how many model backups a finished Save keeps
  * (``SetBackupKeep``; at start ``DUCKYPAD_BACKUP_KEEP`` or 20), ``ui_scale``, ``DUCKYPAD_UI_SCALE``
- * or 1 (A4), which the UI takes as its default zoom, and ``save_preview``, whether Save asks the
- * ``save_preview`` question before it writes (``SetSavePreview``; on at start, F21).
+ * or 1 (A4), which the UI takes as its default zoom, ``save_preview``, whether Save to a folder and
+ * Deploy ask the ``save_preview`` question before they write (``SetSavePreview``; on at start, F21), and
+ * ``library_root``, the folder of the pad copies (``SetLibraryRoot``; ``~/.duckypad_config`` at start, F8).
  */
 export interface AppSettings {
   readonly backup_keep: number;
   readonly ui_scale: number;
   readonly save_preview: boolean;
+  readonly library_root: string;
 }
 
 /**
@@ -668,6 +722,17 @@ export interface AppUpdate {
 export type CommandKind = 'query' | 'edit' | 'operation';
 
 /**
+ * Connect's ``connect_diff`` question (F8 §3, case D): the profiles changed on the duckyPad and in the copy
+ * since the last Deploy, and the ones only on one side; each list is cut at 12 with "and N more".
+ */
+export interface ConnectDiff {
+  readonly changed_on_pad: readonly string[];
+  readonly only_on_pad: readonly string[];
+  readonly only_in_copy: readonly string[];
+  readonly changed_in_copy: readonly string[];
+}
+
+/**
  * Why the last Connect's scan loaded nothing (``title``) and what to try (``text``) (``connect_prompts.scan_hint``).
  *
  * No duckyPad found, or one found that could not be opened: then ``text`` is the Input Monitoring
@@ -680,6 +745,15 @@ export interface ConnectHint {
 
 /** How the loaded profiles reach their target: none yet, a local folder, the Pro's drive, or 2020 HID files. */
 export type ConnectionKind = 'none' | 'local_dir' | 'usb_drive' | 'hid';
+
+/**
+ * The status bar's Deploy line (F8 §7): ``on_pad``, ``not_deployed`` (``profiles`` differ from the pad as
+ * the last Deploy left it), ``pad_changed`` (since the last Deploy) or ``never_deployed``.
+ */
+export interface DeployLineView {
+  readonly state: 'on_pad' | 'not_deployed' | 'pad_changed' | 'never_deployed';
+  readonly profiles: number;
+}
 
 /** A row of the device picker as its columns: the model's name, the serial and the firmware version. */
 export interface DeviceChoice {
@@ -812,6 +886,24 @@ export interface Keywords {
 }
 
 /**
+ * The open pad copy: its ``folder`` name under ``pads/``, ``pad_name``, ``model``, the pad's ``serial``
+ * (null until its first Connect links it) and when it was last deployed (ISO 8601, null for never).
+ */
+export interface PadCopyView {
+  readonly folder: string;
+  readonly pad_name: string;
+  readonly model: 'pro' | '2020';
+  readonly serial: string | null;
+  readonly last_deploy: string | null;
+}
+
+/** One row of the profile list: ``changed`` since the copy was saved, and its changed key ``slots``. */
+export interface ProfileMarksView {
+  readonly changed: boolean;
+  readonly slots: readonly number[];
+}
+
+/**
  * A row of the profile list beside its name: the background colour, the keys and their problems.
  *
  * ``keys`` counts the slots that hold a key; ``problems`` is the sum of their ``KeyView.problems``, or None
@@ -862,19 +954,23 @@ export interface QuestionButtons {
  * ``askdirectory``, ``askopenfilename``: a path, '' for Cancel.
  * ``pick_device``: the index of the chosen row of ``choices``, -1 for Cancel.
  * ``save_preview``: a bool, True to Save what ``Question.preview`` lists (F21); no answer is False, so Save stops.
+ * ``connect_diff``: the index of the chosen answer of ``choices`` (0 uses the duckyPad's profiles, 1 keeps the
+ * copy), -1 for Cancel, also when no UI answers; ``Question.diff`` lists the profiles (F8).
  */
-export type QuestionKind = 'askyesno' | 'askokcancel' | 'askyesno_warning' | 'showinfo' | 'showerror' | 'showwarning' | 'askdirectory' | 'askopenfilename' | 'pick_device' | 'save_preview';
+export type QuestionKind = 'askyesno' | 'askokcancel' | 'askyesno_warning' | 'showinfo' | 'showerror' | 'showwarning' | 'askdirectory' | 'askopenfilename' | 'pick_device' | 'save_preview' | 'connect_diff';
 
 /**
  * What Save's sync will change on the target, shown before it writes (F21, ``QuestionKind.SAVE_PREVIEW``): the
  * profile names it adds, changes and removes, each sorted; ``other``: it also changes files outside the profile
- * folders (the profile list, the user header).
+ * folders (the profile list, the user header). ``pad_changed``: at Deploy (F8), the profiles changed on the
+ * duckyPad since the last Deploy, which Deploy replaces (the device backup keeps them); empty for a Save.
  */
 export interface SavePreview {
   readonly added: readonly string[];
   readonly changed: readonly string[];
   readonly removed: readonly string[];
   readonly other: boolean;
+  readonly pad_changed: readonly string[];
 }
 
 /**
@@ -908,4 +1004,15 @@ export interface SnippetView {
 export interface StdlibFetch {
   readonly running: boolean;
   readonly result: string | null;
+}
+
+/**
+ * The unsaved marks (F8 §7): a row per ``State.profile_names`` row, the ``removed`` profiles, an edited
+ * ``header``, and ``count`` ("N unsaved": marked rows, removed profiles and the header).
+ */
+export interface UnsavedMarksView {
+  readonly profiles: readonly ProfileMarksView[];
+  readonly removed: number;
+  readonly header: boolean;
+  readonly count: number;
 }

@@ -124,7 +124,8 @@
           "Media"
         ],
         "removed": [],
-        "other": false
+        "other": false,
+        "pad_changed": []
       }
     },
     {
@@ -153,7 +154,8 @@
           "Coding"
         ],
         "removed": [],
-        "other": true
+        "other": true,
+        "pad_changed": []
       }
     },
     {
@@ -197,7 +199,8 @@
           "Media"
         ],
         "removed": [],
-        "other": false
+        "other": false,
+        "pad_changed": []
       }
     },
     {

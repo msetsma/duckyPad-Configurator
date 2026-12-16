@@ -296,6 +296,7 @@ def test_only_the_mcp_server_the_core_and_the_pad_copies_import_pydantic() -> No
     assert _users_of('pydantic') == {
         'dpconfig.adapters.pad_copy_store',  # F8 S1: the models of pad.json and last_open.json, the boundary
         f'{MCP_SERVER_LAYER}.mcp_app',
+        f'{CORE_PROCESS_LAYER}.pad_copy_records',  # F8 S3: the pad copy part of the contract
         f'{CORE_PROCESS_LAYER}.protocol',
         f'{CORE_PROCESS_LAYER}.records',  # the part of the contract ``protocol`` re-exports
         f'{CORE_PROCESS_LAYER}.snippet_records',  # F22d: the snippet part of the contract

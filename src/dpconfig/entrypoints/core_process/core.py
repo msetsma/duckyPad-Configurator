@@ -65,7 +65,7 @@ from dpconfig.adapters.shared import backup_path
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
 from dpconfig.entrypoints.common import app_bootstrap, log_setup
-from dpconfig.entrypoints.core_process import fw_label, operations, transport
+from dpconfig.entrypoints.core_process import fw_label, operations, pad_copy_state, transport
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus, Questions
 from dpconfig.entrypoints.core_process.editor import (
     CommandCancelledError,
@@ -74,6 +74,7 @@ from dpconfig.entrypoints.core_process.editor import (
     InvalidCommandError,
     state_fields,
 )
+from dpconfig.entrypoints.core_process.pad_copies import PadCopies
 from dpconfig.entrypoints.core_process.protocol import (
     OTHER_SESSION,
     PROTOCOL,
@@ -266,11 +267,12 @@ def take_state(app: AppState, view: EditorView, version: int) -> State:
         profile_names=tuple(str(profile.name) for profile in session.profiles),
         profile_summaries=tuple(_summary(profile, imports) for profile in session.profiles),
         **fields,
-        fw_update=fw_label.fw_update_view(view.fw_label, session.device),
+        fw_update=fw_label.fw_update_view(view.fw_label, session.device, session.pad),
         connect_hint=view.connect_hint,
         snippets=snippet_views(view.snippets),
         backups_dir=backup_path,
         settings=view.settings,
+        **pad_copy_state.state_fields(session),
     )
 
 
@@ -533,12 +535,20 @@ def build_core(
     questions = Questions(writer)
     dialogs = BridgeDialogs(questions)
     editor = Editor(app, EditorView(), dialogs)
-    if settings is not None:
-        editor.view.settings = settings
+    editor.view.settings = settings or editor.view.settings.model_copy(
+        update={'library_root': str(adapters.library_root)}
+    )
     if app_version:
         operations.start_app_update_check(app, editor.view, app_version)
-    ops = operations.Operations(app, dialogs, CoreStatus(writer), adapters, editor)
-    handlers = {**ops.handlers(), **editor.handlers(), **SnippetCommands(editor, adapters.snippets).handlers()}
+    status = CoreStatus(writer)
+    ops = operations.Operations(app, dialogs, status, adapters, editor)
+    pad_copies = PadCopies(ops, app, (dialogs, status), adapters, editor)
+    handlers = {
+        **ops.handlers(),
+        **pad_copies.handlers(),
+        **editor.handlers(),
+        **SnippetCommands(editor, adapters.snippets).handlers(),
+    }
 
     fill = _CountFill()
 
@@ -590,7 +600,12 @@ def serve_stdio(
 
 def start_settings(config: AppConfig) -> AppSettings:
     """The app settings at start, from the ``DUCKYPAD_*`` variables (``AppConfig.from_env``)."""
-    return AppSettings(backup_keep=config.backup_keep, ui_scale=config.ui_scale, save_preview=True)
+    return AppSettings(
+        backup_keep=config.backup_keep,
+        ui_scale=config.ui_scale,
+        save_preview=True,
+        library_root=str(config.library_root),
+    )
 
 
 def _app_version(argv: Sequence[str]) -> str | None:

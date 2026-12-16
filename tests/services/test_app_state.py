@@ -179,7 +179,9 @@ def test_app_state_stores_the_session() -> None:
 
 
 def test_slots_are_exactly_the_fields() -> None:
-    assert sorted(Session.__slots__) == sorted((*SESSION_FIELDS, 'saved', 'clipboard'))
+    assert sorted(Session.__slots__) == sorted(
+        (*SESSION_FIELDS, 'saved', 'clipboard', 'pad_copy', 'pad', 'pad_changed')
+    )
     assert sorted(AppState.__slots__) == sorted(('session', *UI_FIELDS))
 
 

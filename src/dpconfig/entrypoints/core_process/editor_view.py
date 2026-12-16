@@ -31,7 +31,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     ScriptTab,
     StdlibFetch,
 )
-from dpconfig.service_layer.app_config import DEFAULT_BACKUP_KEEP, DEFAULT_UI_SCALE
+from dpconfig.service_layer.app_config import DEFAULT_BACKUP_KEEP, DEFAULT_UI_SCALE, default_library_root
 from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.ui_ports import Buttons, KeyNameLimit, ProfileLook, SlotBox
 
@@ -82,7 +82,12 @@ class EditorView:  # gate: mutable: the editor state the core keeps for the UI; 
         self.fw_label: DeviceLabel | None = None
         self.connect_hint: ConnectHint | None = None
         self.snippets: tuple[Snippet, ...] = ()
-        self.settings = AppSettings(backup_keep=DEFAULT_BACKUP_KEEP, ui_scale=DEFAULT_UI_SCALE, save_preview=True)
+        self.settings = AppSettings(
+            backup_keep=DEFAULT_BACKUP_KEEP,
+            ui_scale=DEFAULT_UI_SCALE,
+            save_preview=True,
+            library_root=str(default_library_root()),
+        )
 
 
 @dataclass(frozen=True)

@@ -48,27 +48,33 @@ class DeviceLabel:
     label: FirmwareUpdate
 
 
-def fw_update_view(held: DeviceLabel | None, device: DuckyPadDevice) -> FirmwareUpdate:
-    """``State.fw_update``: the held label while its duckyPad is the connected target, else "Firmware: Unknown"."""
+def fw_update_view(held: DeviceLabel | None, device: DuckyPadDevice, pad: DeviceInfo | None = None) -> FirmwareUpdate:
+    """``State.fw_update``: the held label while its duckyPad is the connected target, or the open pad copy's
+    pad (``pad``, F8: ``Session.pad``), else "Firmware: Unknown"."""
+    if held is not None and pad is not None and pad is held.info:
+        return held.label
     on_device = device.connection_type in {device.usbmsc, device.hidmsg}
     if held is None or not on_device or device.info_dict is not held.info:
         return FW_UNKNOWN
     return held.label
 
 
-def kept_label(before: DeviceLabel | None, after: DeviceLabel | None, device: DuckyPadDevice) -> DeviceLabel | None:
-    """The label to hold after a Connect: the new one when its duckyPad is the target now, else the one before.
+def kept_label(
+    before: DeviceLabel | None, after: DeviceLabel | None, device: DuckyPadDevice, pad: DeviceInfo | None = None
+) -> DeviceLabel | None:
+    """The label to hold after a Connect: the new one when its duckyPad is the target, or the open copy's pad
+    (``pad``, F8), now, else the one before.
 
     A Connect that loads nothing puts the previous target back (B6), so its label comes back too.
     """
-    if after is not None and device.info_dict is after.info:
+    if after is not None and (device.info_dict is after.info or pad is after.info):
         return after
     return before
 
 
-def update_url(held: DeviceLabel | None, device: DuckyPadDevice) -> str | None:
+def update_url(held: DeviceLabel | None, device: DuckyPadDevice, pad: DeviceInfo | None = None) -> str | None:
     """The page the label's click opens, only while the label offers an update."""
-    if held is None or not fw_update_view(held, device).update_available:
+    if held is None or not fw_update_view(held, device, pad).update_available:
         return None
     return fw_window.fw_update_url(held.info['dp_model'])
 

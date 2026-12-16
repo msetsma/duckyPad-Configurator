@@ -24,6 +24,9 @@ B9: a ``DeviceError`` stops Save with no reboot; B56: so does
 a ``SyncDeleteError``. Step 8.4: an ``EjectTimeoutError`` ends it with a warning, no reboot and no "Done!"
 (B76: after an ``EjectUnconfirmedError`` the edits also count as unsaved).
 B152: every other error that stops the sync says how to keep the edits and finish the Save (``save_errors``).
+
+F8: a Save to the open pad copy (``Session.pad_copy``) asks no "Delete profiles?" question and shows no
+preview: both belong to Deploy, and the folder backup keeps the copy's old profiles. Every other step stays.
 """
 
 import shutil
@@ -516,7 +519,8 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
     protected = state.skipped_on_load.report.protected_paths - written
     with _step(deps, 'plan'):
         plan = deps.plan_sync(state.root_path, this_backup_path, protected)
-    if not confirm_profile_deletes(state, ports, plan):
+    to_copy = state.pad_copy is not None  # F8: the delete question and the preview are Deploy's
+    if not to_copy and not confirm_profile_deletes(state, ports, plan):
         ports.status.set('Save cancelled')
         return
     deleting = ask_stale_key_files(state, ports, plan, protected)
@@ -524,7 +528,7 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
         protected = deps.file_job(partial(stale_key_files.release, protected, deleting, plan.device_root))
         with _step(deps, 'plan'):
             plan = deps.plan_sync(state.root_path, this_backup_path, protected)
-    if not _previewed(ports, plan):
+    if not to_copy and not _previewed(ports, plan):
         ports.status.set('Save cancelled')
         return
     if not _same_target(state, ports) or not back_up_device(state, ports, plan):

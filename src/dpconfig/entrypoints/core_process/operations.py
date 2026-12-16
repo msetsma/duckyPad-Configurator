@@ -41,7 +41,6 @@ from dpconfig.entrypoints.core_process.editor import CommandCancelledError, Edit
 from dpconfig.entrypoints.core_process.protocol import (
     AppUpdate,
     CloseRequest,
-    Connect,
     ConnectHint,
     ExportProfiles,
     FetchStdlib,
@@ -162,7 +161,8 @@ class Adapters:
     ``export_deps(ask_yesno)`` builds what Export calls after its temp save;
     ``fetch_stdlib(app, show)`` starts "Fetch Latest"; ``open_folder(path)`` shows a folder in the
     OS file browser; ``flash(status)`` builds F17's flash adapters, ``status`` showing the drive wait;
-    ``snippets`` is the snippet library's folder (F22d, ``<app data>/snippets``).
+    ``snippets`` is the snippet library's folder (F22d, ``<app data>/snippets``); ``library_root`` the pad copies'
+    folder at start (F8, ``AppConfig.library_root``), which ``set_library_root`` with null goes back to.
     """
 
     connect_deps: Callable[[device_wiring.ConnectUi], ConnectDeps]
@@ -176,6 +176,7 @@ class Adapters:
     open_folder: Callable[[str], object]
     flash: Callable[[Callable[[str], object]], FlashAdapters]
     snippets: SnippetStore
+    library_root: Path
 
     @classmethod
     def real(cls, config: AppConfig) -> 'Adapters':
@@ -206,6 +207,7 @@ class Adapters:
             open_folder=_show_folder,
             flash=flash,
             snippets=SnippetStore(snippet_path),
+            library_root=config.library_root,
         )
 
 
@@ -297,7 +299,10 @@ class FwLabel:
 
 
 class Operations:
-    """The handlers of ``OpenFolder``, ``Connect`` and ``Save`` over one ``AppState`` and one UI."""
+    """The handlers of ``OpenFolder``, ``Save`` and the other operations over one ``AppState`` and one UI.
+
+    Connect and F8's pad copy commands are ``pad_copies.PadCopies``, over the ports built here.
+    """
 
     def __init__(
         self, app: AppState, dialogs: BridgeDialogs, status: CoreStatus, adapters: Adapters, editor: Editor
@@ -311,7 +316,6 @@ class Operations:
     def handlers(self) -> Mapping[type[Record], Callable[[Any], object]]:
         operations: dict[type[Record], Callable[[Any], object]] = {
             OpenFolder: self.open_folder,
-            Connect: self.connect,
             Save: self.save,
             ImportProfile: self.import_profile,
             ExportProfiles: self.export_profiles,
@@ -319,7 +323,7 @@ class Operations:
             FlashFirmware: self.flash_firmware,
         }
         return {
-            **{command: self._flushed_first(handler) for command, handler in operations.items()},
+            **{command: self.flushed_first(handler) for command, handler in operations.items()},
             FetchStdlib: self.fetch_stdlib,
             OpenLink: self.open_link,
             OpenAppFolder: self.open_app_folder,
@@ -327,7 +331,7 @@ class Operations:
             SetSavePreview: self.set_save_preview,
         }
 
-    def _flushed_first(self, handler: Callable[[Any], object]) -> Callable[[Any], object]:
+    def flushed_first(self, handler: Callable[[Any], object]) -> Callable[[Any], object]:
         """``handler`` after the UI's pending text edits ran; no answer cancels it."""
 
         def run(command: Record) -> object:
@@ -342,15 +346,12 @@ class Operations:
     # --- the commands (flow thread) ---------------------------------------------
 
     def open_folder(self, command: OpenFolder) -> None:
-        connect_flow.open_folder(self._app.session, self._connect_ports(), command.path)
-
-    def connect(self, command: Connect) -> None:
-        """Connect; the firmware label then names the connected duckyPad, or stays as before when none loaded."""
-        del command
-        view = self._editor.view
-        before = view.fw_label
-        connect_flow.connect_button_click(self._app.session, self._connect_ports())
-        view.fw_label = fw_label.kept_label(before, view.fw_label, self._app.session.device)
+        """Open folder; an opened folder is no pad copy (F8): Save writes it in place, and it has no Deploy."""
+        session = self._app.session
+        before = session.profiles
+        connect_flow.open_folder(session, self.connect_ports(), command.path)
+        if session.profiles is not before:  # a new tree loaded
+            session.open_copy(None)
 
     def import_profile(self, command: ImportProfile) -> None:
         """Import (refused until a load): ``save_flow.import_profile``."""
@@ -358,7 +359,7 @@ class Operations:
         if not self._editor.view.editable:
             self._dialogs.showerror('Error', transfer_refusal_text(self._app.session))
             return
-        save_flow.import_profile(self._app.session, offload.offload_save(self._save_ports(), self._app.jobs))
+        save_flow.import_profile(self._app.session, offload.offload_save(self.save_ports(), self._app.jobs))
 
     def export_profiles(self, command: ExportProfiles) -> None:
         """Export, once the profiles are picked: the folder, then ``export_flow.save_and_zip``."""
@@ -373,7 +374,7 @@ class Operations:
         folder = command.folder if command.folder is not None else self._dialogs.askdirectory(EXPORT_TITLE)
         if not folder:
             return
-        ports = offload.offload_save(self._save_ports(), self._app.jobs)
+        ports = offload.offload_save(self.save_ports(), self._app.jobs)
         deps = self._adapters.export_deps(self._dialogs.askyesno_or_no)
         export_flow.save_and_zip(self._app, ports, deps, command.profiles, folder)
 
@@ -416,7 +417,7 @@ class Operations:
         if command.link != 'firmware_update':
             LINKS[command.link](self._open_url)
             return
-        url = fw_label.update_url(self._editor.view.fw_label, self._app.session.device)
+        url = fw_label.update_url(self._editor.view.fw_label, self._app.session.device, self._app.session.pad)
         if url is not None:
             self._open_url(url)
 
@@ -475,7 +476,7 @@ class Operations:
         if not self._editor.view.editable:
             self._dialogs.showerror('Error', save_refusal_text(self._app.session))
             return
-        ports = offload.offload_save(self._save_ports(), self._app.jobs)
+        ports = offload.offload_save(self.save_ports(), self._app.jobs)
         feedback = save_feedback.SaveFeedback(self._status.save_feedback, self._app.session.device)
         ports = feedback.observe(ports)
         startup_checks.finish_stdlib_fetch(self._app, ports.status)
@@ -484,7 +485,7 @@ class Operations:
 
     # --- the ports, built per call ----------------------------------------------
 
-    def _connect_ports(self) -> ConnectPorts:
+    def connect_ports(self) -> ConnectPorts:
         ui = device_wiring.ConnectUi(
             pick=self._pick,
             fw_compatible=self._fw_compatible,
@@ -511,7 +512,7 @@ class Operations:
 
         return scan
 
-    def _save_ports(self) -> SavePorts:
+    def save_ports(self) -> SavePorts:
         ui = device_wiring.SaveUi(msc_drive=self._msc_drive, progress=self._status.progress)
         grid = CoreGrid(self._editor)
         settings = self._editor.view.settings

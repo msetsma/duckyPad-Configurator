@@ -46,9 +46,11 @@ class SaveResult(Record):
 class SavePreview(Record):
     """What Save's sync will change on the target, shown before it writes (F21, ``QuestionKind.SAVE_PREVIEW``): the
     profile names it adds, changes and removes, each sorted; ``other``: it also changes files outside the profile
-    folders (the profile list, the user header)."""
+    folders (the profile list, the user header). ``pad_changed``: at Deploy (F8), the profiles changed on the
+    duckyPad since the last Deploy, which Deploy replaces (the device backup keeps them); empty for a Save."""
 
     added: tuple[str, ...]
     changed: tuple[str, ...]
     removed: tuple[str, ...]
     other: bool
+    pad_changed: tuple[str, ...] = ()
