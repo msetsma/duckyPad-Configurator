@@ -12,11 +12,9 @@ export interface PaneSizes {
   /** The open Problems panel, px. */
   readonly problems: number;
   readonly problemsOpen: boolean;
-  /** The pad drawn as plain tiles, without the case (Pad or Flat under the pad). */
-  readonly padFlat: boolean;
 }
 
-export const DEFAULT_PANES: PaneSizes = { nav: 400, list: 240, problems: 180, problemsOpen: false, padFlat: false };
+export const DEFAULT_PANES: PaneSizes = { nav: 400, list: 240, problems: 180, problemsOpen: false };
 
 /** Each size's range: a pane never hides its neighbour. */
 export const PANE_LIMITS: Readonly<Record<'nav' | 'list' | 'problems', readonly [number, number]>> = {
@@ -41,7 +39,6 @@ export function parsePanes(text: string | null): PaneSizes {
   return {
     nav: size('nav'), list: size('list'), problems: size('problems'),
     problemsOpen: typeof raw.problemsOpen === 'boolean' ? raw.problemsOpen : DEFAULT_PANES.problemsOpen,
-    padFlat: typeof raw.padFlat === 'boolean' ? raw.padFlat : DEFAULT_PANES.padFlat,
   };
 }
 
@@ -58,8 +55,7 @@ export interface Panes {
   /** Sets one size, kept in its range. */
   readonly resize: (name: 'nav' | 'list' | 'problems', value: number) => void;
   readonly toggleProblems: (open?: boolean) => void;
-  readonly setFlat: (flat: boolean) => void;
-  /** Settings "Reset pane sizes" (the pad's view stays), and a double-click on a splitter for its own size. */
+  /** Settings "Reset pane sizes", and a double-click on a splitter for its own size. */
   readonly reset: (name?: 'nav' | 'list' | 'problems') => void;
   /** Whether any size differs from the default. */
   readonly changed: boolean;
@@ -78,8 +74,7 @@ export function usePanes(): Panes {
     sizes,
     resize: (name, value) => setSizes((old) => ({ ...old, [name]: clamp(value, PANE_LIMITS[name]) })),
     toggleProblems: (open) => setSizes((old) => ({ ...old, problemsOpen: open ?? !old.problemsOpen })),
-    setFlat: (padFlat) => setSizes((old) => ({ ...old, padFlat })),
-    reset: (name) => setSizes((old) => (name ? { ...old, [name]: DEFAULT_PANES[name] } : { ...DEFAULT_PANES, padFlat: old.padFlat })),
+    reset: (name) => setSizes((old) => (name ? { ...old, [name]: DEFAULT_PANES[name] } : DEFAULT_PANES)),
     changed: (['nav', 'list', 'problems'] as const).some((name) => sizes[name] !== DEFAULT_PANES[name]),
   };
 }

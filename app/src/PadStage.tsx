@@ -6,8 +6,6 @@ import { ProfileGrid } from './ProfileGrid';
 
 /** F24: the pad's view and readings, which the frame keeps (`ProfileGrid`). */
 export interface PadOptions {
-  flat: boolean;
-  onFlat: (flat: boolean) => void;
   hint: (slot: number) => string | undefined;
   onPointerPick: (slot: number) => void;
   /** Any pick of a slot on the pad (click or keyboard), before its `select_key`. */

@@ -19,8 +19,6 @@ interface GridProps {
   disabled: boolean;
   send: (command: KeyGridCommand) => void;
   /** F24: the keys as plain tiles, without the case. */
-  flat?: boolean;
-  onFlat?: (flat: boolean) => void;
   /** F24: a reading of the slot's press script, when the page has seen it. */
   hint?: (slot: number) => string | undefined;
   /** F24 J1: a click (not a key press) picked the slot, so the script takes the cursor. */
@@ -37,7 +35,7 @@ interface Block {
   columns: number;
 }
 
-export function ProfileGrid({ state, profile, disabled, send, flat = false, onFlat, hint, onPointerPick, onPick }: GridProps) {
+export function ProfileGrid({ state, profile, disabled, send, hint, onPointerPick, onPick }: GridProps) {
   const model = state.device_model;
   const visible = state.visible_slots;
   const keys = new Map(profile.keys.map((key) => [key.slot, key]));
@@ -218,12 +216,6 @@ ${profile.name}`;
           onClick={() => send({ name: 'set_landscape', value: !profile.landscape })}>
           Rotate
         </UiButton>
-        {onFlat && (
-          <span className="seg" role="group" aria-label="Pad view">
-            <button type="button" aria-pressed={!flat} onClick={() => onFlat(false)}>Pad</button>
-            <button type="button" aria-pressed={flat} onClick={() => onFlat(true)}>Flat</button>
-          </span>
-        )}
       </div>
       <p className="grid-hint" aria-live="polite">
         {carried ? `Moving ${carried}: pick a slot and press Enter to swap, Esc to cancel.`
@@ -236,7 +228,7 @@ ${profile.name}`;
         )}
       </p>
       {/* The pad as hardware (F18 R4). Its size follows this area, never the selection or the hint. */}
-      <div className={flat ? 'pad-area flat' : 'pad-area'} data-model={pro ? 'pro' : 'dp20'} data-landscape={profile.landscape || undefined}>
+      <div className="pad-area" data-model={pro ? 'pro' : 'dp20'} data-landscape={profile.landscape || undefined}>
         <div className="pad-scene">
           <div className="rig">
             <div className="pad-wrap">

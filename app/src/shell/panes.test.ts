@@ -10,8 +10,8 @@ describe('parsePanes', () => {
   });
 
   it('reads the stored sizes and switches', () => {
-    expect(parsePanes(JSON.stringify({ nav: 500, list: 300, problems: 200, problemsOpen: true, padFlat: true })))
-      .toEqual({ nav: 500, list: 300, problems: 200, problemsOpen: true, padFlat: true });
+    expect(parsePanes(JSON.stringify({ nav: 500, list: 300, problems: 200, problemsOpen: true })))
+      .toEqual({ nav: 500, list: 300, problems: 200, problemsOpen: true });
   });
 
   it('keeps each size in its range, rounded', () => {
@@ -22,7 +22,7 @@ describe('parsePanes', () => {
   });
 
   it('takes the default for a value of the wrong type', () => {
-    const parsed = parsePanes(JSON.stringify({ nav: '500', list: null, problems: Infinity, problemsOpen: 'yes', padFlat: 1 }));
+    const parsed = parsePanes(JSON.stringify({ nav: '500', list: null, problems: Infinity, problemsOpen: 'yes' }));
     expect(parsed).toEqual(DEFAULT_PANES);
   });
 });

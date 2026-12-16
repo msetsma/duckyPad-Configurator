@@ -51,7 +51,7 @@ for (const [width, height, pro] of [[1280, 800, true], [900, 640, true], [1280, 
   });
 }
 
-test('a 900x640 window shows every control of the shell; the pad pane scrolls to the rest of the pad', async ({ page }) => {
+test('a 900x640 window shows every control of the shell', async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 640 });
   await openFolder(page);
   await page.getByRole('button', { name: 'Key 1, Copy' }).click();
@@ -79,15 +79,58 @@ test('a 900x640 window shows every control of the shell; the pad pane scrolls to
     expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth), region).toBeLessThanOrEqual(0);
     expect(await box.evaluate((el) => el.scrollHeight - el.clientHeight), region).toBeLessThanOrEqual(0);
   }
-  // F24 B2: the navigator's pad pane scrolls (the profile list over it keeps its height); each of its controls is
-  // reachable there, never sideways.
-  const pad = page.locator('.pad-stage');
-  expect(await pad.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-  const padControls = [page.getByRole('button', { name: 'Rotate' }), page.getByRole('button', { name: 'Next module' })];
-  for (const list of ['Keys', 'Encoders', 'Expansion channels'])
-    padControls.push(...await page.getByRole('list', { name: list, exact: true }).getByRole('listitem').all());
-  for (const control of padControls) {
-    await control.scrollIntoViewIfNeeded();
-    await expect(control).toBeInViewport({ ratio: 0.99 }); // a scrolled pane may stop a fraction of a pixel short
+});
+
+// UA-1, F24: in a short window the drawn pad shrinks to fit the navigator's pad pane, so the pad and Rotate show
+// without scrolling, upright and turned, on the 2020 and the Pro. A key never gets smaller than 30 px; only
+// what is under the pad (the hint, the Pro's knob actions and module strip) may need the pane to scroll.
+const KEY_MIN = 30;
+for (const pro of [false, true]) {
+  test(`a 900x640 window shows the whole ${pro ? 'Pro' : '2020'} pad and Rotate without scrolling`, async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 640 });
+    await openFolder(page, pro);
+    const pane = page.locator('.pad-stage');
+    const rotate = page.getByRole('button', { name: 'Rotate' });
+    for (const landscape of [false, true]) {
+      if (landscape) {
+        await rotate.click();
+        await expect(rotate).toHaveAttribute('aria-pressed', 'true');
+      }
+      const caps = await keys(page).getByRole('listitem').all();
+      expect(caps).toHaveLength(pro ? 20 : 15);
+      const shown = [page.getByRole('group', { name: pro ? 'duckyPad Pro' : 'duckyPad 2020' }), rotate, ...caps];
+      // Wait out the quarter turn, then nothing of it may lie outside the pane as it is, unscrolled.
+      await expect(async () => {
+        const view = (await pane.boundingBox())!;
+        for (const element of shown) {
+          const box = (await element.boundingBox())!;
+          expect(box.y).toBeGreaterThanOrEqual(view.y);
+          expect(box.y + box.height).toBeLessThanOrEqual(view.y + view.height);
+          expect(box.x).toBeGreaterThanOrEqual(view.x);
+          expect(box.x + box.width).toBeLessThanOrEqual(view.x + view.width);
+        }
+      }).toPass();
+      expect(await pane.evaluate((el) => el.scrollTop)).toBe(0);
+      expect(await pane.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      for (const element of shown) await expect(element).toBeInViewport({ ratio: 1 });
+      for (const cap of caps) {
+        const box = (await cap.boundingBox())!;
+        expect(Math.min(box.width, box.height), 'key size').toBeGreaterThanOrEqual(KEY_MIN - 0.5);
+      }
+    }
+  });
+}
+
+test('a window too short for the pad keeps its keys at 30 px, and the pad pane scrolls to the rest', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 480 });
+  await openFolder(page);
+  const pane = page.locator('.pad-stage');
+  expect(await pane.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+  expect(await pane.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  for (const cap of await keys(page).getByRole('listitem').all()) {
+    const box = (await cap.boundingBox())!;
+    expect(Math.round(Math.min(box.width, box.height)), 'key size').toBe(KEY_MIN);
+    await cap.scrollIntoViewIfNeeded();
+    await expect(cap).toBeInViewport({ ratio: 0.98 }); // a scrolled pane may stop a fraction of a pixel short
   }
 });

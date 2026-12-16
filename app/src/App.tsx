@@ -181,8 +181,7 @@ function Frame({ client, text, look, transport }: FrameProps) {
           onResize={(value) => panes.resize('list', value)} onReset={() => panes.reset('list')} />
         <PadStage state={state} locked={locked} send={send}
           empty={<p className="loaded">Connect a duckyPad or open a folder to see its keys.</p>}
-          options={{ flat: sizes.padFlat, onFlat: panes.setFlat,
-            hint: (slot) => (shownProfile ? scriptHint(cached(shownProfile, slot, 'press')) : undefined),
+          options={{ hint: (slot) => (shownProfile ? scriptHint(cached(shownProfile, slot, 'press')) : undefined),
             onPointerPick: () => { cursor.current = { at: 'end', after: scriptGeneration }; }, onPick: editor.reveal }} />
       </aside>
       <Splitter orientation="v" label="Navigator width" value={sizes.nav} min={PANE_LIMITS.nav[0]} max={PANE_LIMITS.nav[1]}
