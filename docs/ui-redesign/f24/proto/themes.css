@@ -1,0 +1,1537 @@
+/* Written by themes.mjs from themes.data.mjs. Do not edit: change the data and run it. */
+:root {
+  --swatch-duckypad: #ffc21a; --swatch-duckypad-bg: #22252a;
+  --swatch-one: #61afef; --swatch-one-bg: #282c34;
+  --swatch-catppuccin: #cba6f7; --swatch-catppuccin-bg: #1e1e2e;
+  --swatch-tokyonight: #7aa2f7; --swatch-tokyonight-bg: #1a1b26;
+  --swatch-gruvbox: #fe8019; --swatch-gruvbox-bg: #282828;
+  --swatch-dracula: #bd93f9; --swatch-dracula-bg: #282a36;
+  --swatch-solarized: #268bd2; --swatch-solarized-bg: #002b36;
+  --swatch-rosepine: #c4a7e7; --swatch-rosepine-bg: #191724;
+  --swatch-github: #1f6feb; --swatch-github-bg: #0d1117;
+  --swatch-everforest: #a7c080; --swatch-everforest-bg: #2d353b;
+  --swatch-cobalt2: #ffc600; --swatch-cobalt2-bg: #193549;
+  --swatch-nord: #88c0d0; --swatch-nord-bg: #2e3440;
+}
+
+/* duckyPad, light */
+:root[data-theme="duckypad"][data-scheme="light"] {
+  color-scheme: light;
+  /* base: duckyPad's own palette */
+  --p-canvas: #e1e4e9; --p-chrome: #f4f5f7; --p-surface: #ffffff;
+  --p-surface-2: #eceef2; --p-line: #d8dbe1; --p-line-2: #bfc5ce;
+  --p-edge: #7a808c; --p-ink: #15171b; --p-ink-2: #474e59;
+  --p-ink-3: #5c636f; --p-accent: #ffc21a; --p-accent-hover: #f2b200;
+  --p-on-accent: #1f1700; --p-accent-ink: #855a00; --p-accent-line: #a67a00;
+  --p-ok: #157347; --p-warn: #8f5600; --p-danger: #b3261e;
+  /* semantic */
+  --bg-window: var(--p-canvas); --bg-nav: var(--p-chrome);
+  --bg-chrome: var(--p-chrome); --bg-editor: var(--p-surface);
+  --bg-pane: var(--p-surface); --bg-raised: var(--p-surface);
+  --bg-control: var(--p-surface-2); --bg-control-hover: var(--p-line);
+  --bg-hover: var(--p-surface-2); --bg-selected: color-mix(in srgb, var(--p-accent) 12%, var(--p-surface));
+  --bg-selected-hover: color-mix(in srgb, var(--p-accent) 18%, var(--p-surface)); --border-subtle: var(--p-line);
+  --border-input: var(--p-line); --border-strong: var(--p-line-2);
+  --text: var(--p-ink); --text-muted: var(--p-ink-2);
+  --text-faint: var(--p-ink-3); --text-accent: var(--p-accent-ink);
+  --accent: var(--p-accent); --accent-hover: var(--p-accent-hover);
+  --text-on-accent: var(--p-on-accent); --accent-line: var(--p-accent-line);
+  --focus-ring: var(--p-accent-line); --danger: var(--p-danger);
+  --danger-solid: var(--p-danger); --danger-bg: color-mix(in srgb, var(--p-danger) 10%, var(--p-surface));
+  --warning: var(--p-warn); --warning-solid: var(--p-warn);
+  --warning-bg: color-mix(in srgb, var(--p-warn) 12%, var(--p-surface)); --success: var(--p-ok);
+  --success-solid: var(--p-ok);
+  /* the drawn pad */
+  --device-top: #f0f1f3; --device-mid: #d3d5da; --device-bot: #b9bdc3;
+  --device-edge: #51555b; --device-shine: rgb(255 255 255 / .6); --silk: #1a1c20;
+  --cap-empty: #1c1e22; --metal: #ecedef; --metal-2: #aeb4bd;
+}
+@media (prefers-color-scheme: light) {
+:root[data-theme="duckypad"][data-scheme="auto"] {
+  color-scheme: light;
+  /* base: duckyPad's own palette */
+  --p-canvas: #e1e4e9; --p-chrome: #f4f5f7; --p-surface: #ffffff;
+  --p-surface-2: #eceef2; --p-line: #d8dbe1; --p-line-2: #bfc5ce;
+  --p-edge: #7a808c; --p-ink: #15171b; --p-ink-2: #474e59;
+  --p-ink-3: #5c636f; --p-accent: #ffc21a; --p-accent-hover: #f2b200;
+  --p-on-accent: #1f1700; --p-accent-ink: #855a00; --p-accent-line: #a67a00;
+  --p-ok: #157347; --p-warn: #8f5600; --p-danger: #b3261e;
+  /* semantic */
+  --bg-window: var(--p-canvas); --bg-nav: var(--p-chrome);
+  --bg-chrome: var(--p-chrome); --bg-editor: var(--p-surface);
+  --bg-pane: var(--p-surface); --bg-raised: var(--p-surface);
+  --bg-control: var(--p-surface-2); --bg-control-hover: var(--p-line);
+  --bg-hover: var(--p-surface-2); --bg-selected: color-mix(in srgb, var(--p-accent) 12%, var(--p-surface));
+  --bg-selected-hover: color-mix(in srgb, var(--p-accent) 18%, var(--p-surface)); --border-subtle: var(--p-line);
+  --border-input: var(--p-line); --border-strong: var(--p-line-2);
+  --text: var(--p-ink); --text-muted: var(--p-ink-2);
+  --text-faint: var(--p-ink-3); --text-accent: var(--p-accent-ink);
+  --accent: var(--p-accent); --accent-hover: var(--p-accent-hover);
+  --text-on-accent: var(--p-on-accent); --accent-line: var(--p-accent-line);
+  --focus-ring: var(--p-accent-line); --danger: var(--p-danger);
+  --danger-solid: var(--p-danger); --danger-bg: color-mix(in srgb, var(--p-danger) 10%, var(--p-surface));
+  --warning: var(--p-warn); --warning-solid: var(--p-warn);
+  --warning-bg: color-mix(in srgb, var(--p-warn) 12%, var(--p-surface)); --success: var(--p-ok);
+  --success-solid: var(--p-ok);
+  /* the drawn pad */
+  --device-top: #f0f1f3; --device-mid: #d3d5da; --device-bot: #b9bdc3;
+  --device-edge: #51555b; --device-shine: rgb(255 255 255 / .6); --silk: #1a1c20;
+  --cap-empty: #1c1e22; --metal: #ecedef; --metal-2: #aeb4bd;
+}
+}
+
+/* duckyPad, dark */
+:root[data-theme="duckypad"][data-scheme="dark"] {
+  color-scheme: dark;
+  /* base: duckyPad's own palette */
+  --p-canvas: #0f1012; --p-chrome: #1a1c20; --p-surface: #22252a;
+  --p-surface-2: #2b2f35; --p-line: #2e3238; --p-line-2: #3d424a;
+  --p-edge: #7d848f; --p-ink: #ecedef; --p-ink-2: #aeb4bd;
+  --p-ink-3: #959ca7; --p-accent: #ffc21a; --p-accent-hover: #ffd045;
+  --p-on-accent: #1f1700; --p-accent-ink: #ffc940; --p-accent-line: #ffc21a;
+  --p-ok: #4fcb8c; --p-warn: #f0b44c; --p-danger: #ff8e86;
+  /* semantic */
+  --bg-window: var(--p-canvas); --bg-nav: var(--p-chrome);
+  --bg-chrome: var(--p-chrome); --bg-editor: var(--p-surface);
+  --bg-pane: var(--p-surface); --bg-raised: var(--p-surface-2);
+  --bg-control: var(--p-surface-2); --bg-control-hover: var(--p-line-2);
+  --bg-hover: var(--p-surface-2); --bg-selected: color-mix(in srgb, var(--p-accent) 16%, var(--p-surface));
+  --bg-selected-hover: color-mix(in srgb, var(--p-accent) 24%, var(--p-surface)); --border-subtle: var(--p-line);
+  --border-input: var(--p-line); --border-strong: var(--p-line-2);
+  --text: var(--p-ink); --text-muted: var(--p-ink-2);
+  --text-faint: var(--p-ink-3); --text-accent: var(--p-accent-ink);
+  --accent: var(--p-accent); --accent-hover: var(--p-accent-hover);
+  --text-on-accent: var(--p-on-accent); --accent-line: var(--p-accent-line);
+  --focus-ring: var(--p-accent-line); --danger: var(--p-danger);
+  --danger-solid: var(--p-danger); --danger-bg: color-mix(in srgb, var(--p-danger) 10%, var(--p-surface));
+  --warning: var(--p-warn); --warning-solid: var(--p-warn);
+  --warning-bg: color-mix(in srgb, var(--p-warn) 12%, var(--p-surface)); --success: var(--p-ok);
+  --success-solid: var(--p-ok);
+  /* the drawn pad */
+  --device-top: #4f535b; --device-mid: #3d424a; --device-bot: #2b2f35;
+  --device-edge: #08090a; --device-shine: rgb(255 255 255 / .1); --silk: #aeb4bd;
+  --cap-empty: #1c1e22; --metal: #ecedef; --metal-2: #aeb4bd;
+}
+@media (prefers-color-scheme: dark) {
+:root[data-theme="duckypad"][data-scheme="auto"] {
+  color-scheme: dark;
+  /* base: duckyPad's own palette */
+  --p-canvas: #0f1012; --p-chrome: #1a1c20; --p-surface: #22252a;
+  --p-surface-2: #2b2f35; --p-line: #2e3238; --p-line-2: #3d424a;
+  --p-edge: #7d848f; --p-ink: #ecedef; --p-ink-2: #aeb4bd;
+  --p-ink-3: #959ca7; --p-accent: #ffc21a; --p-accent-hover: #ffd045;
+  --p-on-accent: #1f1700; --p-accent-ink: #ffc940; --p-accent-line: #ffc21a;
+  --p-ok: #4fcb8c; --p-warn: #f0b44c; --p-danger: #ff8e86;
+  /* semantic */
+  --bg-window: var(--p-canvas); --bg-nav: var(--p-chrome);
+  --bg-chrome: var(--p-chrome); --bg-editor: var(--p-surface);
+  --bg-pane: var(--p-surface); --bg-raised: var(--p-surface-2);
+  --bg-control: var(--p-surface-2); --bg-control-hover: var(--p-line-2);
+  --bg-hover: var(--p-surface-2); --bg-selected: color-mix(in srgb, var(--p-accent) 16%, var(--p-surface));
+  --bg-selected-hover: color-mix(in srgb, var(--p-accent) 24%, var(--p-surface)); --border-subtle: var(--p-line);
+  --border-input: var(--p-line); --border-strong: var(--p-line-2);
+  --text: var(--p-ink); --text-muted: var(--p-ink-2);
+  --text-faint: var(--p-ink-3); --text-accent: var(--p-accent-ink);
+  --accent: var(--p-accent); --accent-hover: var(--p-accent-hover);
+  --text-on-accent: var(--p-on-accent); --accent-line: var(--p-accent-line);
+  --focus-ring: var(--p-accent-line); --danger: var(--p-danger);
+  --danger-solid: var(--p-danger); --danger-bg: color-mix(in srgb, var(--p-danger) 10%, var(--p-surface));
+  --warning: var(--p-warn); --warning-solid: var(--p-warn);
+  --warning-bg: color-mix(in srgb, var(--p-warn) 12%, var(--p-surface)); --success: var(--p-ok);
+  --success-solid: var(--p-ok);
+  /* the drawn pad */
+  --device-top: #4f535b; --device-mid: #3d424a; --device-bot: #2b2f35;
+  --device-edge: #08090a; --device-shine: rgb(255 255 255 / .1); --silk: #aeb4bd;
+  --cap-empty: #1c1e22; --metal: #ecedef; --metal-2: #aeb4bd;
+}
+}
+
+/* One, light */
+:root[data-theme="one"][data-scheme="light"] {
+  color-scheme: light;
+  /* base: One's own palette */
+  --p-editor-background: #fafafa; --p-sidebar-background: #eaeaeb; --p-list-activeselectionbackground: #dbdbdc;
+  --p-input-background: #ffffff; --p-editorlinenumber-foreground: #9d9d9f; --p-editor-foreground: #383a42;
+  --p-mono-2: #696c77; --p-focusborder: #526fff; --p-button-background: #5871ef;
+  --p-hue-5-2: #ca1243; --p-hue-6: #986801; --p-hue-6-2: #c18401;
+  --p-hue-4: #50a14f; --p-hue-2: #4078f2;
+  /* semantic */
+  --bg-window: var(--p-sidebar-background); --bg-nav: var(--p-sidebar-background);
+  --bg-chrome: var(--p-sidebar-background); --bg-editor: var(--p-editor-background);
+  --bg-pane: var(--p-editor-background); --bg-raised: var(--p-input-background);
+  --bg-control: var(--p-list-activeselectionbackground); --bg-control-hover: var(--p-editorlinenumber-foreground);
+  --bg-hover: var(--p-list-activeselectionbackground); --bg-selected: color-mix(in srgb, var(--p-button-background) 12%, var(--p-editor-background));
+  --bg-selected-hover: color-mix(in srgb, var(--p-button-background) 18%, var(--p-editor-background)); --border-subtle: var(--p-list-activeselectionbackground);
+  --border-input: var(--p-list-activeselectionbackground); --border-strong: var(--p-editorlinenumber-foreground);
+  --text: var(--p-editor-foreground); --text-muted: var(--p-mono-2);
+  --text-faint: var(--p-mono-2); --text-accent: var(--p-hue-2);
+  --accent: var(--p-button-background); --accent-hover: color-mix(in srgb, var(--p-button-background) 85%, var(--p-editor-foreground));
+  --text-on-accent: var(--p-input-background); --accent-line: var(--p-button-background);
+  --focus-ring: var(--p-button-background); --danger: var(--p-hue-5-2);
+  --danger-solid: var(--p-hue-5-2); --danger-bg: color-mix(in srgb, var(--p-hue-5-2) 10%, var(--p-editor-background));
+  --warning: var(--p-hue-6-2); --warning-solid: var(--p-hue-6-2);
+  --warning-bg: color-mix(in srgb, var(--p-hue-6-2) 12%, var(--p-editor-background)); --success: var(--p-hue-4);
+  --success-solid: var(--p-hue-4);
+  /* the drawn pad */
+  --device-top: #e4e6ea; --device-mid: #c7cbd1; --device-bot: #adb2ba;
+  --device-edge: #53585f; --device-shine: rgb(255 255 255 / .6); --silk: #21252b;
+  --cap-empty: #262a32; --metal: #abb2bf; --metal-2: #828997;
+}
+@media (prefers-color-scheme: light) {
+:root[data-theme="one"][data-scheme="auto"] {
+  color-scheme: light;
+  /* base: One's own palette */
+  --p-editor-background: #fafafa; --p-sidebar-background: #eaeaeb; --p-list-activeselectionbackground: #dbdbdc;
+  --p-input-background: #ffffff; --p-editorlinenumber-foreground: #9d9d9f; --p-editor-foreground: #383a42;
+  --p-mono-2: #696c77; --p-focusborder: #526fff; --p-button-background: #5871ef;
+  --p-hue-5-2: #ca1243; --p-hue-6: #986801; --p-hue-6-2: #c18401;
+  --p-hue-4: #50a14f; --p-hue-2: #4078f2;
+  /* semantic */
+  --bg-window: var(--p-sidebar-background); --bg-nav: var(--p-sidebar-background);
+  --bg-chrome: var(--p-sidebar-background); --bg-editor: var(--p-editor-background);
+  --bg-pane: var(--p-editor-background); --bg-raised: var(--p-input-background);
+  --bg-control: var(--p-list-activeselectionbackground); --bg-control-hover: var(--p-editorlinenumber-foreground);
+  --bg-hover: var(--p-list-activeselectionbackground); --bg-selected: color-mix(in srgb, var(--p-button-background) 12%, var(--p-editor-background));
+  --bg-selected-hover: color-mix(in srgb, var(--p-button-background) 18%, var(--p-editor-background)); --border-subtle: var(--p-list-activeselectionbackground);
+  --border-input: var(--p-list-activeselectionbackground); --border-strong: var(--p-editorlinenumber-foreground);
+  --text: var(--p-editor-foreground); --text-muted: var(--p-mono-2);
+  --text-faint: var(--p-mono-2); --text-accent: var(--p-hue-2);
+  --accent: var(--p-button-background); --accent-hover: color-mix(in srgb, var(--p-button-background) 85%, var(--p-editor-foreground));
+  --text-on-accent: var(--p-input-background); --accent-line: var(--p-button-background);
+  --focus-ring: var(--p-button-background); --danger: var(--p-hue-5-2);
+  --danger-solid: var(--p-hue-5-2); --danger-bg: color-mix(in srgb, var(--p-hue-5-2) 10%, var(--p-editor-background));
+  --warning: var(--p-hue-6-2); --warning-solid: var(--p-hue-6-2);
+  --warning-bg: color-mix(in srgb, var(--p-hue-6-2) 12%, var(--p-editor-background)); --success: var(--p-hue-4);
+  --success-solid: var(--p-hue-4);
+  /* the drawn pad */
+  --device-top: #e4e6ea; --device-mid: #c7cbd1; --device-bot: #adb2ba;
+  --device-edge: #53585f; --device-shine: rgb(255 255 255 / .6); --silk: #21252b;
+  --cap-empty: #262a32; --metal: #abb2bf; --metal-2: #828997;
+}
+}
+
+/* One, dark */
+:root[data-theme="one"][data-scheme="dark"] {
+  color-scheme: dark;
+  /* base: One's own palette */
+  --p-editor-background: #282c34; --p-sidebar-background: #21252b; --p-list-hoverbackground: #2c313a;
+  --p-focusborder: #3e4452; --p-button-background: #404754; --p-editorlinenumber-foreground: #495162;
+  --p-mono-1: #abb2bf; --p-mono-2: #828997; --p-syntax-gutter: #636d83;
+  --p-syntax-accent: #528bff; --p-hue-2: #61afef; --p-hue-5: #e06c75;
+  --p-hue-6: #d19a66; --p-hue-4: #98c379;
+  /* semantic */
+  --bg-window: var(--p-sidebar-background); --bg-nav: var(--p-sidebar-background);
+  --bg-chrome: var(--p-sidebar-background); --bg-editor: var(--p-editor-background);
+  --bg-pane: var(--p-editor-background); --bg-raised: var(--p-sidebar-background);
+  --bg-control: var(--p-list-hoverbackground); --bg-control-hover: var(--p-button-background);
+  --bg-hover: var(--p-list-hoverbackground); --bg-selected: color-mix(in srgb, var(--p-hue-2) 16%, var(--p-editor-background));
+  --bg-selected-hover: color-mix(in srgb, var(--p-hue-2) 24%, var(--p-editor-background)); --border-subtle: var(--p-focusborder);
+  --border-input: var(--p-focusborder); --border-strong: var(--p-editorlinenumber-foreground);
+  --text: var(--p-mono-1); --text-muted: var(--p-mono-2);
+  --text-faint: var(--p-syntax-gutter); --text-accent: var(--p-hue-2);
+  --accent: var(--p-hue-2); --accent-hover: color-mix(in srgb, var(--p-hue-2) 85%, var(--p-mono-1));
+  --text-on-accent: var(--p-editor-background); --accent-line: var(--p-hue-2);
+  --focus-ring: var(--p-hue-2); --danger: var(--p-hue-5);
+  --danger-solid: var(--p-hue-5); --danger-bg: color-mix(in srgb, var(--p-hue-5) 10%, var(--p-editor-background));
+  --warning: var(--p-hue-6); --warning-solid: var(--p-hue-6);
+  --warning-bg: color-mix(in srgb, var(--p-hue-6) 12%, var(--p-editor-background)); --success: var(--p-hue-4);
+  --success-solid: var(--p-hue-4);
+  /* the drawn pad */
+  --device-top: #4b525f; --device-mid: #404754; --device-bot: #2c313a;
+  --device-edge: #121418; --device-shine: rgb(255 255 255 / .1); --silk: #828997;
+  --cap-empty: #262a32; --metal: #abb2bf; --metal-2: #828997;
+}
+@media (prefers-color-scheme: dark) {
+:root[data-theme="one"][data-scheme="auto"] {
+  color-scheme: dark;
+  /* base: One's own palette */
+  --p-editor-background: #282c34; --p-sidebar-background: #21252b; --p-list-hoverbackground: #2c313a;
+  --p-focusborder: #3e4452; --p-button-background: #404754; --p-editorlinenumber-foreground: #495162;
+  --p-mono-1: #abb2bf; --p-mono-2: #828997; --p-syntax-gutter: #636d83;
+  --p-syntax-accent: #528bff; --p-hue-2: #61afef; --p-hue-5: #e06c75;
+  --p-hue-6: #d19a66; --p-hue-4: #98c379;
+  /* semantic */
+  --bg-window: var(--p-sidebar-background); --bg-nav: var(--p-sidebar-background);
+  --bg-chrome: var(--p-sidebar-background); --bg-editor: var(--p-editor-background);
+  --bg-pane: var(--p-editor-background); --bg-raised: var(--p-sidebar-background);
+  --bg-control: var(--p-list-hoverbackground); --bg-control-hover: var(--p-button-background);
+  --bg-hover: var(--p-list-hoverbackground); --bg-selected: color-mix(in srgb, var(--p-hue-2) 16%, var(--p-editor-background));
+  --bg-selected-hover: color-mix(in srgb, var(--p-hue-2) 24%, var(--p-editor-background)); --border-subtle: var(--p-focusborder);
+  --border-input: var(--p-focusborder); --border-strong: var(--p-editorlinenumber-foreground);
+  --text: var(--p-mono-1); --text-muted: var(--p-mono-2);
+  --text-faint: var(--p-syntax-gutter); --text-accent: var(--p-hue-2);
+  --accent: var(--p-hue-2); --accent-hover: color-mix(in srgb, var(--p-hue-2) 85%, var(--p-mono-1));
+  --text-on-accent: var(--p-editor-background); --accent-line: var(--p-hue-2);
+  --focus-ring: var(--p-hue-2); --danger: var(--p-hue-5);
+  --danger-solid: var(--p-hue-5); --danger-bg: color-mix(in srgb, var(--p-hue-5) 10%, var(--p-editor-background));
+  --warning: var(--p-hue-6); --warning-solid: var(--p-hue-6);
+  --warning-bg: color-mix(in srgb, var(--p-hue-6) 12%, var(--p-editor-background)); --success: var(--p-hue-4);
+  --success-solid: var(--p-hue-4);
+  /* the drawn pad */
+  --device-top: #4b525f; --device-mid: #404754; --device-bot: #2c313a;
+  --device-edge: #121418; --device-shine: rgb(255 255 255 / .1); --silk: #828997;
+  --cap-empty: #262a32; --metal: #abb2bf; --metal-2: #828997;
+}
+}
+
+/* Catppuccin, light */
+:root[data-theme="catppuccin"][data-scheme="light"] {
+  color-scheme: light;
+  /* base: Catppuccin's own palette */
+  --p-crust: #dce0e8; --p-mantle: #e6e9ef; --p-base: #eff1f5;
+  --p-surface0: #ccd0da; --p-surface1: #bcc0cc; --p-surface2: #acb0be;
+  --p-overlay1: #8c8fa1; --p-overlay2: #7c7f93; --p-subtext0: #6c6f85;
+  --p-subtext1: #5c5f77; --p-text: #4c4f69; --p-mauve: #8839ef;
+  --p-red: #d20f39; --p-yellow: #df8e1d; --p-green: #40a02b;
+  /* semantic */
+  --bg-window: var(--p-crust); --bg-nav: var(--p-mantle);
+  --bg-chrome: var(--p-mantle); --bg-editor: var(--p-base);
+  --bg-pane: var(--p-base); --bg-raised: var(--p-base);
+  --bg-control: var(--p-surface0); --bg-control-hover: var(--p-surface1);
+  --bg-hover: var(--p-surface0); --bg-selected: color-mix(in srgb, var(--p-mauve) 12%, var(--p-base));
+  --bg-selected-hover: color-mix(in srgb, var(--p-mauve) 18%, var(--p-base)); --border-subtle: var(--p-surface0);
+  --border-input: var(--p-surface0); --border-strong: var(--p-surface2);
+  --text: var(--p-text); --text-muted: var(--p-subtext1);
+  --text-faint: var(--p-overlay2); --text-accent: var(--p-mauve);
+  --accent: var(--p-mauve); --accent-hover: color-mix(in srgb, var(--p-mauve) 85%, var(--p-text));
+  --text-on-accent: var(--p-base); --accent-line: var(--p-mauve);
+  --focus-ring: var(--p-mauve); --danger: var(--p-red);
+  --danger-solid: var(--p-red); --danger-bg: color-mix(in srgb, var(--p-red) 10%, var(--p-base));
+  --warning: var(--p-yellow); --warning-solid: var(--p-yellow);
+  --warning-bg: color-mix(in srgb, var(--p-yellow) 12%, var(--p-base)); --success: var(--p-green);
+  --success-solid: var(--p-green);
+  /* the drawn pad */
+  --device-top: #ebedf4; --device-mid: #cdd1db; --device-bot: #b4b8c4;
+  --device-edge: #50535d; --device-shine: rgb(255 255 255 / .6); --silk: #181825;
+  --cap-empty: #1f202d; --metal: #cdd6f4; --metal-2: #a6adc8;
+}
+@media (prefers-color-scheme: light) {
+:root[data-theme="catppuccin"][data-scheme="auto"] {
+  color-scheme: light;
+  /* base: Catppuccin's own palette */
+  --p-crust: #dce0e8; --p-mantle: #e6e9ef; --p-base: #eff1f5;
+  --p-surface0: #ccd0da; --p-surface1: #bcc0cc; --p-surface2: #acb0be;
+  --p-overlay1: #8c8fa1; --p-overlay2: #7c7f93; --p-subtext0: #6c6f85;
+  --p-subtext1: #5c5f77; --p-text: #4c4f69; --p-mauve: #8839ef;
+  --p-red: #d20f39; --p-yellow: #df8e1d; --p-green: #40a02b;
+  /* semantic */
+  --bg-window: var(--p-crust); --bg-nav: var(--p-mantle);
+  --bg-chrome: var(--p-mantle); --bg-editor: var(--p-base);
+  --bg-pane: var(--p-base); --bg-raised: var(--p-base);
+  --bg-control: var(--p-surface0); --bg-control-hover: var(--p-surface1);
+  --bg-hover: var(--p-surface0); --bg-selected: color-mix(in srgb, var(--p-mauve) 12%, var(--p-base));
+  --bg-selected-hover: color-mix(in srgb, var(--p-mauve) 18%, var(--p-base)); --border-subtle: var(--p-surface0);
+  --border-input: var(--p-surface0); --border-strong: var(--p-surface2);
+  --text: var(--p-text); --text-muted: var(--p-subtext1);
+  --text-faint: var(--p-overlay2); --text-accent: var(--p-mauve);
+  --accent: var(--p-mauve); --accent-hover: color-mix(in srgb, var(--p-mauve) 85%, var(--p-text));
+  --text-on-accent: var(--p-base); --accent-line: var(--p-mauve);
+  --focus-ring: var(--p-mauve); --danger: var(--p-red);
+  --danger-solid: var(--p-red); --danger-bg: color-mix(in srgb, var(--p-red) 10%, var(--p-base));
+  --warning: var(--p-yellow); --warning-solid: var(--p-yellow);
+  --warning-bg: color-mix(in srgb, var(--p-yellow) 12%, var(--p-base)); --success: var(--p-green);
+  --success-solid: var(--p-green);
+  /* the drawn pad */
+  --device-top: #ebedf4; --device-mid: #cdd1db; --device-bot: #b4b8c4;
+  --device-edge: #50535d; --device-shine: rgb(255 255 255 / .6); --silk: #181825;
+  --cap-empty: #1f202d; --metal: #cdd6f4; --metal-2: #a6adc8;
+}
+}
+
+/* Catppuccin, dark */
+:root[data-theme="catppuccin"][data-scheme="dark"] {
+  color-scheme: dark;
+  /* base: Catppuccin's own palette */
+  --p-crust: #11111b; --p-mantle: #181825; --p-base: #1e1e2e;
+  --p-surface0: #313244; --p-surface1: #45475a; --p-surface2: #585b70;
+  --p-overlay0: #6c7086; --p-overlay1: #7f849c; --p-subtext0: #a6adc8;
+  --p-text: #cdd6f4; --p-mauve: #cba6f7; --p-red: #f38ba8;
+  --p-yellow: #f9e2af; --p-green: #a6e3a1;
+  /* semantic */
+  --bg-window: var(--p-crust); --bg-nav: var(--p-mantle);
+  --bg-chrome: var(--p-mantle); --bg-editor: var(--p-base);
+  --bg-pane: var(--p-base); --bg-raised: var(--p-mantle);
+  --bg-control: var(--p-surface0); --bg-control-hover: var(--p-surface1);
+  --bg-hover: var(--p-surface0); --bg-selected: color-mix(in srgb, var(--p-mauve) 16%, var(--p-base));
+  --bg-selected-hover: color-mix(in srgb, var(--p-mauve) 24%, var(--p-base)); --border-subtle: var(--p-surface0);
+  --border-input: var(--p-surface0); --border-strong: var(--p-surface2);
+  --text: var(--p-text); --text-muted: var(--p-subtext0);
+  --text-faint: var(--p-overlay1); --text-accent: var(--p-mauve);
+  --accent: var(--p-mauve); --accent-hover: color-mix(in srgb, var(--p-mauve) 85%, var(--p-text));
+  --text-on-accent: var(--p-crust); --accent-line: var(--p-mauve);
+  --focus-ring: var(--p-mauve); --danger: var(--p-red);
+  --danger-solid: var(--p-red); --danger-bg: color-mix(in srgb, var(--p-red) 10%, var(--p-base));
+  --warning: var(--p-yellow); --warning-solid: var(--p-yellow);
+  --warning-bg: color-mix(in srgb, var(--p-yellow) 12%, var(--p-base)); --success: var(--p-green);
+  --success-solid: var(--p-green);
+  /* the drawn pad */
+  --device-top: #535569; --device-mid: #45475a; --device-bot: #313244;
+  --device-edge: #09090f; --device-shine: rgb(255 255 255 / .1); --silk: #a6adc8;
+  --cap-empty: #1f202d; --metal: #cdd6f4; --metal-2: #a6adc8;
+}
+@media (prefers-color-scheme: dark) {
+:root[data-theme="catppuccin"][data-scheme="auto"] {
+  color-scheme: dark;
+  /* base: Catppuccin's own palette */
+  --p-crust: #11111b; --p-mantle: #181825; --p-base: #1e1e2e;
+  --p-surface0: #313244; --p-surface1: #45475a; --p-surface2: #585b70;
+  --p-overlay0: #6c7086; --p-overlay1: #7f849c; --p-subtext0: #a6adc8;
+  --p-text: #cdd6f4; --p-mauve: #cba6f7; --p-red: #f38ba8;
+  --p-yellow: #f9e2af; --p-green: #a6e3a1;
+  /* semantic */
+  --bg-window: var(--p-crust); --bg-nav: var(--p-mantle);
+  --bg-chrome: var(--p-mantle); --bg-editor: var(--p-base);
+  --bg-pane: var(--p-base); --bg-raised: var(--p-mantle);
+  --bg-control: var(--p-surface0); --bg-control-hover: var(--p-surface1);
+  --bg-hover: var(--p-surface0); --bg-selected: color-mix(in srgb, var(--p-mauve) 16%, var(--p-base));
+  --bg-selected-hover: color-mix(in srgb, var(--p-mauve) 24%, var(--p-base)); --border-subtle: var(--p-surface0);
+  --border-input: var(--p-surface0); --border-strong: var(--p-surface2);
+  --text: var(--p-text); --text-muted: var(--p-subtext0);
+  --text-faint: var(--p-overlay1); --text-accent: var(--p-mauve);
+  --accent: var(--p-mauve); --accent-hover: color-mix(in srgb, var(--p-mauve) 85%, var(--p-text));
+  --text-on-accent: var(--p-crust); --accent-line: var(--p-mauve);
+  --focus-ring: var(--p-mauve); --danger: var(--p-red);
+  --danger-solid: var(--p-red); --danger-bg: color-mix(in srgb, var(--p-red) 10%, var(--p-base));
+  --warning: var(--p-yellow); --warning-solid: var(--p-yellow);
+  --warning-bg: color-mix(in srgb, var(--p-yellow) 12%, var(--p-base)); --success: var(--p-green);
+  --success-solid: var(--p-green);
+  /* the drawn pad */
+  --device-top: #535569; --device-mid: #45475a; --device-bot: #313244;
+  --device-edge: #09090f; --device-shine: rgb(255 255 255 / .1); --silk: #a6adc8;
+  --cap-empty: #1f202d; --metal: #cdd6f4; --metal-2: #a6adc8;
+}
+}
+
+/* Tokyo Night, light */
+:root[data-theme="tokyonight"][data-scheme="light"] {
+  color-scheme: light;
+  /* base: Tokyo Night's own palette */
+  --p-bg-dark: #d0d5e3; --p-bg: #e1e2e7; --p-bg-highlight: #c4c8da;
+  --p-bg-visual: #b7c1e3; --p-fg-gutter: #a8aecb; --p-border: #b4b5b9;
+  --p-dark5: #68709a; --p-fg-dark: #6172b0; --p-fg: #3760bf;
+  --p-blue: #2e7de9; --p-red1: #c64343; --p-yellow: #8c6c3e;
+  --p-green: #587539;
+  /* semantic */
+  --bg-window: var(--p-bg-dark); --bg-nav: var(--p-bg-dark);
+  --bg-chrome: var(--p-bg-dark); --bg-editor: var(--p-bg);
+  --bg-pane: var(--p-bg); --bg-raised: var(--p-bg);
+  --bg-control: var(--p-bg-highlight); --bg-control-hover: var(--p-fg-gutter);
+  --bg-hover: var(--p-bg-highlight); --bg-selected: var(--p-bg-visual);
+  --bg-selected-hover: color-mix(in srgb, var(--p-blue) 18%, var(--p-bg)); --border-subtle: var(--p-border);
+  --border-input: var(--p-border); --border-strong: var(--p-fg-gutter);
+  --text: var(--p-fg); --text-muted: var(--p-dark5);
+  --text-faint: var(--p-dark5); --text-accent: var(--p-fg);
+  --accent: var(--p-blue); --accent-hover: color-mix(in srgb, var(--p-blue) 85%, var(--p-fg));
+  --text-on-accent: var(--p-bg); --accent-line: var(--p-blue);
+  --focus-ring: var(--p-blue); --danger: var(--p-red1);
+  --danger-solid: var(--p-red1); --danger-bg: color-mix(in srgb, var(--p-red1) 10%, var(--p-bg));
+  --warning: var(--p-yellow); --warning-solid: var(--p-yellow);
+  --warning-bg: color-mix(in srgb, var(--p-yellow) 12%, var(--p-bg)); --success: var(--p-green);
+  --success-solid: var(--p-green);
+  /* the drawn pad */
+  --device-top: #e8ebf4; --device-mid: #cbcfdb; --device-bot: #b1b6c4;
+  --device-edge: #4f525a; --device-shine: rgb(255 255 255 / .6); --silk: #16161e;
+  --cap-empty: #1f212e; --metal: #c0caf5; --metal-2: #a9b1d6;
+}
+@media (prefers-color-scheme: light) {
+:root[data-theme="tokyonight"][data-scheme="auto"] {
+  color-scheme: light;
+  /* base: Tokyo Night's own palette */
+  --p-bg-dark: #d0d5e3; --p-bg: #e1e2e7; --p-bg-highlight: #c4c8da;
+  --p-bg-visual: #b7c1e3; --p-fg-gutter: #a8aecb; --p-border: #b4b5b9;
+  --p-dark5: #68709a; --p-fg-dark: #6172b0; --p-fg: #3760bf;
+  --p-blue: #2e7de9; --p-red1: #c64343; --p-yellow: #8c6c3e;
+  --p-green: #587539;
+  /* semantic */
+  --bg-window: var(--p-bg-dark); --bg-nav: var(--p-bg-dark);
+  --bg-chrome: var(--p-bg-dark); --bg-editor: var(--p-bg);
+  --bg-pane: var(--p-bg); --bg-raised: var(--p-bg);
+  --bg-control: var(--p-bg-highlight); --bg-control-hover: var(--p-fg-gutter);
+  --bg-hover: var(--p-bg-highlight); --bg-selected: var(--p-bg-visual);
+  --bg-selected-hover: color-mix(in srgb, var(--p-blue) 18%, var(--p-bg)); --border-subtle: var(--p-border);
+  --border-input: var(--p-border); --border-strong: var(--p-fg-gutter);
+  --text: var(--p-fg); --text-muted: var(--p-dark5);
+  --text-faint: var(--p-dark5); --text-accent: var(--p-fg);
+  --accent: var(--p-blue); --accent-hover: color-mix(in srgb, var(--p-blue) 85%, var(--p-fg));
+  --text-on-accent: var(--p-bg); --accent-line: var(--p-blue);
+  --focus-ring: var(--p-blue); --danger: var(--p-red1);
+  --danger-solid: var(--p-red1); --danger-bg: color-mix(in srgb, var(--p-red1) 10%, var(--p-bg));
+  --warning: var(--p-yellow); --warning-solid: var(--p-yellow);
+  --warning-bg: color-mix(in srgb, var(--p-yellow) 12%, var(--p-bg)); --success: var(--p-green);
+  --success-solid: var(--p-green);
+  /* the drawn pad */
+  --device-top: #e8ebf4; --device-mid: #cbcfdb; --device-bot: #b1b6c4;
+  --device-edge: #4f525a; --device-shine: rgb(255 255 255 / .6); --silk: #16161e;
+  --cap-empty: #1f212e; --metal: #c0caf5; --metal-2: #a9b1d6;
+}
+}
+
+/* Tokyo Night, dark */
+:root[data-theme="tokyonight"][data-scheme="dark"] {
+  color-scheme: dark;
+  /* base: Tokyo Night's own palette */
+  --p-bg-dark: #16161e; --p-bg: #1a1b26; --p-bg-highlight: #292e42;
+  --p-bg-visual: #283457; --p-fg-gutter: #3b4261; --p-dark5: #737aa2;
+  --p-fg-dark: #a9b1d6; --p-fg: #c0caf5; --p-blue: #7aa2f7;
+  --p-red: #f7768e; --p-yellow: #e0af68; --p-green: #9ece6a;
+  /* semantic */
+  --bg-window: var(--p-bg-dark); --bg-nav: var(--p-bg-dark);
+  --bg-chrome: var(--p-bg-dark); --bg-editor: var(--p-bg);
+  --bg-pane: var(--p-bg); --bg-raised: var(--p-bg-dark);
+  --bg-control: var(--p-bg-highlight); --bg-control-hover: var(--p-fg-gutter);
+  --bg-hover: var(--p-bg-highlight); --bg-selected: var(--p-bg-visual);
+  --bg-selected-hover: color-mix(in srgb, var(--p-blue) 24%, var(--p-bg)); --border-subtle: var(--p-bg-highlight);
+  --border-input: var(--p-bg-highlight); --border-strong: var(--p-fg-gutter);
+  --text: var(--p-fg); --text-muted: var(--p-fg-dark);
+  --text-faint: var(--p-dark5); --text-accent: var(--p-blue);
+  --accent: var(--p-blue); --accent-hover: color-mix(in srgb, var(--p-blue) 85%, var(--p-fg));
+  --text-on-accent: var(--p-bg); --accent-line: var(--p-blue);
+  --focus-ring: var(--p-blue); --danger: var(--p-red);
+  --danger-solid: var(--p-red); --danger-bg: color-mix(in srgb, var(--p-red) 10%, var(--p-bg));
+  --warning: var(--p-yellow); --warning-solid: var(--p-yellow);
+  --warning-bg: color-mix(in srgb, var(--p-yellow) 12%, var(--p-bg)); --success: var(--p-green);
+  --success-solid: var(--p-green);
+  /* the drawn pad */
+  --device-top: #485070; --device-mid: #3b4261; --device-bot: #292e42;
+  --device-edge: #0c0c11; --device-shine: rgb(255 255 255 / .1); --silk: #a9b1d6;
+  --cap-empty: #1f212e; --metal: #c0caf5; --metal-2: #a9b1d6;
+}
+@media (prefers-color-scheme: dark) {
+:root[data-theme="tokyonight"][data-scheme="auto"] {
+  color-scheme: dark;
+  /* base: Tokyo Night's own palette */
+  --p-bg-dark: #16161e; --p-bg: #1a1b26; --p-bg-highlight: #292e42;
+  --p-bg-visual: #283457; --p-fg-gutter: #3b4261; --p-dark5: #737aa2;
+  --p-fg-dark: #a9b1d6; --p-fg: #c0caf5; --p-blue: #7aa2f7;
+  --p-red: #f7768e; --p-yellow: #e0af68; --p-green: #9ece6a;
+  /* semantic */
+  --bg-window: var(--p-bg-dark); --bg-nav: var(--p-bg-dark);
+  --bg-chrome: var(--p-bg-dark); --bg-editor: var(--p-bg);
+  --bg-pane: var(--p-bg); --bg-raised: var(--p-bg-dark);
+  --bg-control: var(--p-bg-highlight); --bg-control-hover: var(--p-fg-gutter);
+  --bg-hover: var(--p-bg-highlight); --bg-selected: var(--p-bg-visual);
+  --bg-selected-hover: color-mix(in srgb, var(--p-blue) 24%, var(--p-bg)); --border-subtle: var(--p-bg-highlight);
+  --border-input: var(--p-bg-highlight); --border-strong: var(--p-fg-gutter);
+  --text: var(--p-fg); --text-muted: var(--p-fg-dark);
+  --text-faint: var(--p-dark5); --text-accent: var(--p-blue);
+  --accent: var(--p-blue); --accent-hover: color-mix(in srgb, var(--p-blue) 85%, var(--p-fg));
+  --text-on-accent: var(--p-bg); --accent-line: var(--p-blue);
+  --focus-ring: var(--p-blue); --danger: var(--p-red);
+  --danger-solid: var(--p-red); --danger-bg: color-mix(in srgb, var(--p-red) 10%, var(--p-bg));
+  --warning: var(--p-yellow); --warning-solid: var(--p-yellow);
+  --warning-bg: color-mix(in srgb, var(--p-yellow) 12%, var(--p-bg)); --success: var(--p-green);
+  --success-solid: var(--p-green);
+  /* the drawn pad */
+  --device-top: #485070; --device-mid: #3b4261; --device-bot: #292e42;
+  --device-edge: #0c0c11; --device-shine: rgb(255 255 255 / .1); --silk: #a9b1d6;
+  --cap-empty: #1f212e; --metal: #c0caf5; --metal-2: #a9b1d6;
+}
+}
+
+/* Gruvbox, light */
+:root[data-theme="gruvbox"][data-scheme="light"] {
+  color-scheme: light;
+  /* base: Gruvbox's own palette */
+  --p-light0-hard: #f9f5d7; --p-light0: #fbf1c7; --p-light0-soft: #f2e5bc;
+  --p-light1: #ebdbb2; --p-light2: #d5c4a1; --p-light3: #bdae93;
+  --p-gray-244: #928374; --p-dark4: #7c6f64; --p-dark1: #3c3836;
+  --p-faded-orange: #af3a03; --p-faded-red: #9d0006; --p-faded-yellow: #b57614;
+  --p-faded-green: #79740e;
+  /* semantic */
+  --bg-window: var(--p-light1); --bg-nav: var(--p-light0-soft);
+  --bg-chrome: var(--p-light0-soft); --bg-editor: var(--p-light0);
+  --bg-pane: var(--p-light0); --bg-raised: var(--p-light0-hard);
+  --bg-control: var(--p-light1); --bg-control-hover: var(--p-light2);
+  --bg-hover: var(--p-light1); --bg-selected: color-mix(in srgb, var(--p-faded-orange) 12%, var(--p-light0));
+  --bg-selected-hover: color-mix(in srgb, var(--p-faded-orange) 18%, var(--p-light0)); --border-subtle: var(--p-light2);
+  --border-input: var(--p-light2); --border-strong: var(--p-light3);
+  --text: var(--p-dark1); --text-muted: var(--p-dark4);
+  --text-faint: var(--p-gray-244); --text-accent: var(--p-faded-orange);
+  --accent: var(--p-faded-orange); --accent-hover: color-mix(in srgb, var(--p-faded-orange) 85%, var(--p-dark1));
+  --text-on-accent: var(--p-light0); --accent-line: var(--p-faded-orange);
+  --focus-ring: var(--p-faded-orange); --danger: var(--p-faded-red);
+  --danger-solid: var(--p-faded-red); --danger-bg: color-mix(in srgb, var(--p-faded-red) 10%, var(--p-light0));
+  --warning: var(--p-faded-yellow); --warning-solid: var(--p-faded-yellow);
+  --warning-bg: color-mix(in srgb, var(--p-faded-yellow) 12%, var(--p-light0)); --success: var(--p-faded-green);
+  --success-solid: var(--p-faded-green);
+  /* the drawn pad */
+  --device-top: #f0eee8; --device-mid: #d2d2cf; --device-bot: #b9b9b8;
+  --device-edge: #52565c; --device-shine: rgb(255 255 255 / .6); --silk: #1d2021;
+  --cap-empty: #2b2b2a; --metal: #ebdbb2; --metal-2: #a89984;
+}
+@media (prefers-color-scheme: light) {
+:root[data-theme="gruvbox"][data-scheme="auto"] {
+  color-scheme: light;
+  /* base: Gruvbox's own palette */
+  --p-light0-hard: #f9f5d7; --p-light0: #fbf1c7; --p-light0-soft: #f2e5bc;
+  --p-light1: #ebdbb2; --p-light2: #d5c4a1; --p-light3: #bdae93;
+  --p-gray-244: #928374; --p-dark4: #7c6f64; --p-dark1: #3c3836;
+  --p-faded-orange: #af3a03; --p-faded-red: #9d0006; --p-faded-yellow: #b57614;
+  --p-faded-green: #79740e;
+  /* semantic */
+  --bg-window: var(--p-light1); --bg-nav: var(--p-light0-soft);
+  --bg-chrome: var(--p-light0-soft); --bg-editor: var(--p-light0);
+  --bg-pane: var(--p-light0); --bg-raised: var(--p-light0-hard);
+  --bg-control: var(--p-light1); --bg-control-hover: var(--p-light2);
+  --bg-hover: var(--p-light1); --bg-selected: color-mix(in srgb, var(--p-faded-orange) 12%, var(--p-light0));
+  --bg-selected-hover: color-mix(in srgb, var(--p-faded-orange) 18%, var(--p-light0)); --border-subtle: var(--p-light2);
+  --border-input: var(--p-light2); --border-strong: var(--p-light3);
+  --text: var(--p-dark1); --text-muted: var(--p-dark4);
+  --text-faint: var(--p-gray-244); --text-accent: var(--p-faded-orange);
+  --accent: var(--p-faded-orange); --accent-hover: color-mix(in srgb, var(--p-faded-orange) 85%, var(--p-dark1));
+  --text-on-accent: var(--p-light0); --accent-line: var(--p-faded-orange);
+  --focus-ring: var(--p-faded-orange); --danger: var(--p-faded-red);
+  --danger-solid: var(--p-faded-red); --danger-bg: color-mix(in srgb, var(--p-faded-red) 10%, var(--p-light0));
+  --warning: var(--p-faded-yellow); --warning-solid: var(--p-faded-yellow);
+  --warning-bg: color-mix(in srgb, var(--p-faded-yellow) 12%, var(--p-light0)); --success: var(--p-faded-green);
+  --success-solid: var(--p-faded-green);
+  /* the drawn pad */
+  --device-top: #f0eee8; --device-mid: #d2d2cf; --device-bot: #b9b9b8;
+  --device-edge: #52565c; --device-shine: rgb(255 255 255 / .6); --silk: #1d2021;
+  --cap-empty: #2b2b2a; --metal: #ebdbb2; --metal-2: #a89984;
+}
+}
+
+/* Gruvbox, dark */
+:root[data-theme="gruvbox"][data-scheme="dark"] {
+  color-scheme: dark;
+  /* base: Gruvbox's own palette */
+  --p-dark0-hard: #1d2021; --p-dark0: #282828; --p-dark0-soft: #32302f;
+  --p-dark1: #3c3836; --p-dark2: #504945; --p-dark3: #665c54;
+  --p-gray-245: #928374; --p-light4: #a89984; --p-light1: #ebdbb2;
+  --p-bright-orange: #fe8019; --p-bright-red: #fb4934; --p-bright-yellow: #fabd2f;
+  --p-bright-green: #b8bb26;
+  /* semantic */
+  --bg-window: var(--p-dark0-hard); --bg-nav: var(--p-dark0-hard);
+  --bg-chrome: var(--p-dark0-soft); --bg-editor: var(--p-dark0);
+  --bg-pane: var(--p-dark0); --bg-raised: var(--p-dark1);
+  --bg-control: var(--p-dark1); --bg-control-hover: var(--p-dark2);
+  --bg-hover: var(--p-dark1); --bg-selected: color-mix(in srgb, var(--p-bright-orange) 16%, var(--p-dark0));
+  --bg-selected-hover: color-mix(in srgb, var(--p-bright-orange) 24%, var(--p-dark0)); --border-subtle: var(--p-dark1);
+  --border-input: var(--p-dark1); --border-strong: var(--p-dark3);
+  --text: var(--p-light1); --text-muted: var(--p-light4);
+  --text-faint: var(--p-gray-245); --text-accent: var(--p-bright-orange);
+  --accent: var(--p-bright-orange); --accent-hover: color-mix(in srgb, var(--p-bright-orange) 85%, var(--p-light1));
+  --text-on-accent: var(--p-dark0); --accent-line: var(--p-bright-orange);
+  --focus-ring: var(--p-bright-orange); --danger: var(--p-bright-red);
+  --danger-solid: var(--p-bright-red); --danger-bg: color-mix(in srgb, var(--p-bright-red) 10%, var(--p-dark0));
+  --warning: var(--p-bright-yellow); --warning-solid: var(--p-bright-yellow);
+  --warning-bg: color-mix(in srgb, var(--p-bright-yellow) 12%, var(--p-dark0)); --success: var(--p-bright-green);
+  --success-solid: var(--p-bright-green);
+  /* the drawn pad */
+  --device-top: #605850; --device-mid: #504945; --device-bot: #3c3836;
+  --device-edge: #101212; --device-shine: rgb(255 255 255 / .1); --silk: #a89984;
+  --cap-empty: #2b2b2a; --metal: #ebdbb2; --metal-2: #a89984;
+}
+@media (prefers-color-scheme: dark) {
+:root[data-theme="gruvbox"][data-scheme="auto"] {
+  color-scheme: dark;
+  /* base: Gruvbox's own palette */
+  --p-dark0-hard: #1d2021; --p-dark0: #282828; --p-dark0-soft: #32302f;
+  --p-dark1: #3c3836; --p-dark2: #504945; --p-dark3: #665c54;
+  --p-gray-245: #928374; --p-light4: #a89984; --p-light1: #ebdbb2;
+  --p-bright-orange: #fe8019; --p-bright-red: #fb4934; --p-bright-yellow: #fabd2f;
+  --p-bright-green: #b8bb26;
+  /* semantic */
+  --bg-window: var(--p-dark0-hard); --bg-nav: var(--p-dark0-hard);
+  --bg-chrome: var(--p-dark0-soft); --bg-editor: var(--p-dark0);
+  --bg-pane: var(--p-dark0); --bg-raised: var(--p-dark1);
+  --bg-control: var(--p-dark1); --bg-control-hover: var(--p-dark2);
+  --bg-hover: var(--p-dark1); --bg-selected: color-mix(in srgb, var(--p-bright-orange) 16%, var(--p-dark0));
+  --bg-selected-hover: color-mix(in srgb, var(--p-bright-orange) 24%, var(--p-dark0)); --border-subtle: var(--p-dark1);
+  --border-input: var(--p-dark1); --border-strong: var(--p-dark3);
+  --text: var(--p-light1); --text-muted: var(--p-light4);
+  --text-faint: var(--p-gray-245); --text-accent: var(--p-bright-orange);
+  --accent: var(--p-bright-orange); --accent-hover: color-mix(in srgb, var(--p-bright-orange) 85%, var(--p-light1));
+  --text-on-accent: var(--p-dark0); --accent-line: var(--p-bright-orange);
+  --focus-ring: var(--p-bright-orange); --danger: var(--p-bright-red);
+  --danger-solid: var(--p-bright-red); --danger-bg: color-mix(in srgb, var(--p-bright-red) 10%, var(--p-dark0));
+  --warning: var(--p-bright-yellow); --warning-solid: var(--p-bright-yellow);
+  --warning-bg: color-mix(in srgb, var(--p-bright-yellow) 12%, var(--p-dark0)); --success: var(--p-bright-green);
+  --success-solid: var(--p-bright-green);
+  /* the drawn pad */
+  --device-top: #605850; --device-mid: #504945; --device-bot: #3c3836;
+  --device-edge: #101212; --device-shine: rgb(255 255 255 / .1); --silk: #a89984;
+  --cap-empty: #2b2b2a; --metal: #ebdbb2; --metal-2: #a89984;
+}
+}
+
+/* Dracula, light */
+:root[data-theme="dracula"][data-scheme="light"] {
+  color-scheme: light;
+  /* base: Dracula's own palette */
+  --p-background-darker: #bcbab3; --p-background-dark: #ceccc0; --p-background-light: #dedccf;
+  --p-background-lighter: #ece9df; --p-floating-interactive: #efeddc; --p-background: #fffbeb;
+  --p-selection: #cfcfde; --p-comment: #6c664b; --p-foreground: #1f1f1f;
+  --p-purple: #644ac9; --p-red: #cb3a2a; --p-orange: #a34d14;
+  --p-green: #14710a;
+  /* semantic */
+  --bg-window: var(--p-background-light); --bg-nav: var(--p-background-lighter);
+  --bg-chrome: var(--p-background-lighter); --bg-editor: var(--p-background);
+  --bg-pane: var(--p-background); --bg-raised: var(--p-floating-interactive);
+  --bg-control: var(--p-background-light); --bg-control-hover: var(--p-background-dark);
+  --bg-hover: var(--p-background-light); --bg-selected: var(--p-selection);
+  --bg-selected-hover: color-mix(in srgb, var(--p-purple) 18%, var(--p-background)); --border-subtle: var(--p-background-light);
+  --border-input: var(--p-background-light); --border-strong: var(--p-background-darker);
+  --text: var(--p-foreground); --text-muted: var(--p-comment);
+  --text-faint: var(--p-comment); --text-accent: var(--p-purple);
+  --accent: var(--p-purple); --accent-hover: color-mix(in srgb, var(--p-purple) 85%, var(--p-foreground));
+  --text-on-accent: var(--p-background); --accent-line: var(--p-purple);
+  --focus-ring: var(--p-purple); --danger: var(--p-red);
+  --danger-solid: var(--p-red); --danger-bg: color-mix(in srgb, var(--p-red) 10%, var(--p-background));
+  --warning: var(--p-orange); --warning-solid: var(--p-orange);
+  --warning-bg: color-mix(in srgb, var(--p-orange) 12%, var(--p-background)); --success: var(--p-green);
+  --success-solid: var(--p-green);
+  /* the drawn pad */
+  --device-top: #f2f3f4; --device-mid: #d5d7da; --device-bot: #bbbfc3;
+  --device-edge: #53575f; --device-shine: rgb(255 255 255 / .6); --silk: #21222c;
+  --cap-empty: #252732; --metal: #f8f8f2; --metal-2: #6272a4;
+}
+@media (prefers-color-scheme: light) {
+:root[data-theme="dracula"][data-scheme="auto"] {
+  color-scheme: light;
+  /* base: Dracula's own palette */
+  --p-background-darker: #bcbab3; --p-background-dark: #ceccc0; --p-background-light: #dedccf;
+  --p-background-lighter: #ece9df; --p-floating-interactive: #efeddc; --p-background: #fffbeb;
+  --p-selection: #cfcfde; --p-comment: #6c664b; --p-foreground: #1f1f1f;
+  --p-purple: #644ac9; --p-red: #cb3a2a; --p-orange: #a34d14;
+  --p-green: #14710a;
+  /* semantic */
+  --bg-window: var(--p-background-light); --bg-nav: var(--p-background-lighter);
+  --bg-chrome: var(--p-background-lighter); --bg-editor: var(--p-background);
+  --bg-pane: var(--p-background); --bg-raised: var(--p-floating-interactive);
+  --bg-control: var(--p-background-light); --bg-control-hover: var(--p-background-dark);
+  --bg-hover: var(--p-background-light); --bg-selected: var(--p-selection);
+  --bg-selected-hover: color-mix(in srgb, var(--p-purple) 18%, var(--p-background)); --border-subtle: var(--p-background-light);
+  --border-input: var(--p-background-light); --border-strong: var(--p-background-darker);
+  --text: var(--p-foreground); --text-muted: var(--p-comment);
+  --text-faint: var(--p-comment); --text-accent: var(--p-purple);
+  --accent: var(--p-purple); --accent-hover: color-mix(in srgb, var(--p-purple) 85%, var(--p-foreground));
+  --text-on-accent: var(--p-background); --accent-line: var(--p-purple);
+  --focus-ring: var(--p-purple); --danger: var(--p-red);
+  --danger-solid: var(--p-red); --danger-bg: color-mix(in srgb, var(--p-red) 10%, var(--p-background));
+  --warning: var(--p-orange); --warning-solid: var(--p-orange);
+  --warning-bg: color-mix(in srgb, var(--p-orange) 12%, var(--p-background)); --success: var(--p-green);
+  --success-solid: var(--p-green);
+  /* the drawn pad */
+  --device-top: #f2f3f4; --device-mid: #d5d7da; --device-bot: #bbbfc3;
+  --device-edge: #53575f; --device-shine: rgb(255 255 255 / .6); --silk: #21222c;
+  --cap-empty: #252732; --metal: #f8f8f2; --metal-2: #6272a4;
+}
+}
+
+/* Dracula, dark */
+:root[data-theme="dracula"][data-scheme="dark"] {
+  color-scheme: dark;
+  /* base: Dracula's own palette */
+  --p-background-darker: #191a21; --p-background-dark: #21222c; --p-background: #282a36;
+  --p-background-light: #343746; --p-background-lighter: #424450; --p-selection: #44475a;
+  --p-comment: #6272a4; --p-foreground: #f8f8f2; --p-purple: #bd93f9;
+  --p-red: #ff5555; --p-orange: #ffb86c; --p-green: #50fa7b;
+  /* semantic */
+  --bg-window: var(--p-background-darker); --bg-nav: var(--p-background-dark);
+  --bg-chrome: var(--p-background-dark); --bg-editor: var(--p-background);
+  --bg-pane: var(--p-background); --bg-raised: var(--p-background-light);
+  --bg-control: var(--p-background-light); --bg-control-hover: var(--p-background-lighter);
+  --bg-hover: var(--p-background-light); --bg-selected: var(--p-selection);
+  --bg-selected-hover: color-mix(in srgb, var(--p-purple) 24%, var(--p-background)); --border-subtle: var(--p-background-light);
+  --border-input: var(--p-background-light); --border-strong: var(--p-comment);
+  --text: var(--p-foreground); --text-muted: var(--p-comment);
+  --text-faint: var(--p-comment); --text-accent: var(--p-purple);
+  --accent: var(--p-purple); --accent-hover: color-mix(in srgb, var(--p-purple) 85%, var(--p-foreground));
+  --text-on-accent: var(--p-background); --accent-line: var(--p-purple);
+  --focus-ring: var(--p-purple); --danger: var(--p-red);
+  --danger-solid: var(--p-red); --danger-bg: color-mix(in srgb, var(--p-red) 10%, var(--p-background));
+  --warning: var(--p-orange); --warning-solid: var(--p-orange);
+  --warning-bg: color-mix(in srgb, var(--p-orange) 12%, var(--p-background)); --success: var(--p-green);
+  --success-solid: var(--p-green);
+  /* the drawn pad */
+  --device-top: #545660; --device-mid: #424450; --device-bot: #343746;
+  --device-edge: #0e0e12; --device-shine: rgb(255 255 255 / .1); --silk: #6272a4;
+  --cap-empty: #252732; --metal: #f8f8f2; --metal-2: #6272a4;
+}
+@media (prefers-color-scheme: dark) {
+:root[data-theme="dracula"][data-scheme="auto"] {
+  color-scheme: dark;
+  /* base: Dracula's own palette */
+  --p-background-darker: #191a21; --p-background-dark: #21222c; --p-background: #282a36;
+  --p-background-light: #343746; --p-background-lighter: #424450; --p-selection: #44475a;
+  --p-comment: #6272a4; --p-foreground: #f8f8f2; --p-purple: #bd93f9;
+  --p-red: #ff5555; --p-orange: #ffb86c; --p-green: #50fa7b;
+  /* semantic */
+  --bg-window: var(--p-background-darker); --bg-nav: var(--p-background-dark);
+  --bg-chrome: var(--p-background-dark); --bg-editor: var(--p-background);
+  --bg-pane: var(--p-background); --bg-raised: var(--p-background-light);
+  --bg-control: var(--p-background-light); --bg-control-hover: var(--p-background-lighter);
+  --bg-hover: var(--p-background-light); --bg-selected: var(--p-selection);
+  --bg-selected-hover: color-mix(in srgb, var(--p-purple) 24%, var(--p-background)); --border-subtle: var(--p-background-light);
+  --border-input: var(--p-background-light); --border-strong: var(--p-comment);
+  --text: var(--p-foreground); --text-muted: var(--p-comment);
+  --text-faint: var(--p-comment); --text-accent: var(--p-purple);
+  --accent: var(--p-purple); --accent-hover: color-mix(in srgb, var(--p-purple) 85%, var(--p-foreground));
+  --text-on-accent: var(--p-background); --accent-line: var(--p-purple);
+  --focus-ring: var(--p-purple); --danger: var(--p-red);
+  --danger-solid: var(--p-red); --danger-bg: color-mix(in srgb, var(--p-red) 10%, var(--p-background));
+  --warning: var(--p-orange); --warning-solid: var(--p-orange);
+  --warning-bg: color-mix(in srgb, var(--p-orange) 12%, var(--p-background)); --success: var(--p-green);
+  --success-solid: var(--p-green);
+  /* the drawn pad */
+  --device-top: #545660; --device-mid: #424450; --device-bot: #343746;
+  --device-edge: #0e0e12; --device-shine: rgb(255 255 255 / .1); --silk: #6272a4;
+  --cap-empty: #252732; --metal: #f8f8f2; --metal-2: #6272a4;
+}
+}
+
+/* Solarized, light */
+:root[data-theme="solarized"][data-scheme="light"] {
+  color-scheme: light;
+  /* base: Solarized's own palette */
+  --p-base3: #fdf6e3; --p-base2: #eee8d5; --p-base1: #93a1a1;
+  --p-base0: #839496; --p-base00: #657b83; --p-base01: #586e75;
+  --p-blue: #268bd2; --p-red: #dc322f; --p-yellow: #b58900;
+  --p-green: #859900;
+  /* semantic */
+  --bg-window: var(--p-base2); --bg-nav: var(--p-base2);
+  --bg-chrome: var(--p-base2); --bg-editor: var(--p-base3);
+  --bg-pane: var(--p-base3); --bg-raised: var(--p-base3);
+  --bg-control: color-mix(in srgb, var(--p-base1) 25%, var(--p-base2)); --bg-control-hover: color-mix(in srgb, var(--p-base1) 45%, var(--p-base2));
+  --bg-hover: color-mix(in srgb, var(--p-base1) 25%, var(--p-base2)); --bg-selected: color-mix(in srgb, var(--p-blue) 12%, var(--p-base3));
+  --bg-selected-hover: color-mix(in srgb, var(--p-blue) 18%, var(--p-base3)); --border-subtle: color-mix(in srgb, var(--p-base1) 40%, var(--p-base2));
+  --border-input: color-mix(in srgb, var(--p-base1) 40%, var(--p-base2)); --border-strong: var(--p-base1);
+  --text: var(--p-base01); --text-muted: var(--p-base00);
+  --text-faint: var(--p-base1); --text-accent: var(--p-base01);
+  --accent: var(--p-blue); --accent-hover: color-mix(in srgb, var(--p-blue) 85%, var(--p-base01));
+  --text-on-accent: var(--p-base3); --accent-line: var(--p-blue);
+  --focus-ring: var(--p-blue); --danger: var(--p-red);
+  --danger-solid: var(--p-red); --danger-bg: color-mix(in srgb, var(--p-red) 10%, var(--p-base3));
+  --warning: var(--p-yellow); --warning-solid: var(--p-yellow);
+  --warning-bg: color-mix(in srgb, var(--p-yellow) 12%, var(--p-base3)); --success: var(--p-green);
+  --success-solid: var(--p-green);
+  /* the drawn pad */
+  --device-top: #e0e3e5; --device-mid: #c3c8cc; --device-bot: #a9afb5;
+  --device-edge: #4a5e67; --device-shine: rgb(255 255 255 / .6); --silk: #073642;
+  --cap-empty: #03303b; --metal: #93a1a1; --metal-2: #839496;
+}
+@media (prefers-color-scheme: light) {
+:root[data-theme="solarized"][data-scheme="auto"] {
+  color-scheme: light;
+  /* base: Solarized's own palette */
+  --p-base3: #fdf6e3; --p-base2: #eee8d5; --p-base1: #93a1a1;
+  --p-base0: #839496; --p-base00: #657b83; --p-base01: #586e75;
+  --p-blue: #268bd2; --p-red: #dc322f; --p-yellow: #b58900;
+  --p-green: #859900;
+  /* semantic */
+  --bg-window: var(--p-base2); --bg-nav: var(--p-base2);
+  --bg-chrome: var(--p-base2); --bg-editor: var(--p-base3);
+  --bg-pane: var(--p-base3); --bg-raised: var(--p-base3);
+  --bg-control: color-mix(in srgb, var(--p-base1) 25%, var(--p-base2)); --bg-control-hover: color-mix(in srgb, var(--p-base1) 45%, var(--p-base2));
+  --bg-hover: color-mix(in srgb, var(--p-base1) 25%, var(--p-base2)); --bg-selected: color-mix(in srgb, var(--p-blue) 12%, var(--p-base3));
+  --bg-selected-hover: color-mix(in srgb, var(--p-blue) 18%, var(--p-base3)); --border-subtle: color-mix(in srgb, var(--p-base1) 40%, var(--p-base2));
+  --border-input: color-mix(in srgb, var(--p-base1) 40%, var(--p-base2)); --border-strong: var(--p-base1);
+  --text: var(--p-base01); --text-muted: var(--p-base00);
+  --text-faint: var(--p-base1); --text-accent: var(--p-base01);
+  --accent: var(--p-blue); --accent-hover: color-mix(in srgb, var(--p-blue) 85%, var(--p-base01));
+  --text-on-accent: var(--p-base3); --accent-line: var(--p-blue);
+  --focus-ring: var(--p-blue); --danger: var(--p-red);
+  --danger-solid: var(--p-red); --danger-bg: color-mix(in srgb, var(--p-red) 10%, var(--p-base3));
+  --warning: var(--p-yellow); --warning-solid: var(--p-yellow);
+  --warning-bg: color-mix(in srgb, var(--p-yellow) 12%, var(--p-base3)); --success: var(--p-green);
+  --success-solid: var(--p-green);
+  /* the drawn pad */
+  --device-top: #e0e3e5; --device-mid: #c3c8cc; --device-bot: #a9afb5;
+  --device-edge: #4a5e67; --device-shine: rgb(255 255 255 / .6); --silk: #073642;
+  --cap-empty: #03303b; --metal: #93a1a1; --metal-2: #839496;
+}
+}
+
+/* Solarized, dark */
+:root[data-theme="solarized"][data-scheme="dark"] {
+  color-scheme: dark;
+  /* base: Solarized's own palette */
+  --p-base03: #002b36; --p-base02: #073642; --p-base01: #586e75;
+  --p-base00: #657b83; --p-base0: #839496; --p-base1: #93a1a1;
+  --p-blue: #268bd2; --p-red: #dc322f; --p-yellow: #b58900;
+  --p-green: #859900;
+  /* semantic */
+  --bg-window: var(--p-base03); --bg-nav: var(--p-base02);
+  --bg-chrome: var(--p-base02); --bg-editor: var(--p-base03);
+  --bg-pane: var(--p-base03); --bg-raised: var(--p-base02);
+  --bg-control: var(--p-base02); --bg-control-hover: color-mix(in srgb, var(--p-base01) 50%, var(--p-base02));
+  --bg-hover: var(--p-base02); --bg-selected: color-mix(in srgb, var(--p-blue) 16%, var(--p-base03));
+  --bg-selected-hover: color-mix(in srgb, var(--p-blue) 24%, var(--p-base03)); --border-subtle: var(--p-base02);
+  --border-input: var(--p-base02); --border-strong: var(--p-base01);
+  --text: var(--p-base1); --text-muted: var(--p-base0);
+  --text-faint: var(--p-base01); --text-accent: var(--p-blue);
+  --accent: var(--p-blue); --accent-hover: color-mix(in srgb, var(--p-blue) 85%, var(--p-base1));
+  --text-on-accent: var(--p-base03); --accent-line: var(--p-blue);
+  --focus-ring: var(--p-blue); --danger: var(--p-red);
+  --danger-solid: var(--p-red); --danger-bg: color-mix(in srgb, var(--p-red) 10%, var(--p-base03));
+  --warning: var(--p-yellow); --warning-solid: var(--p-yellow);
+  --warning-bg: color-mix(in srgb, var(--p-yellow) 12%, var(--p-base03)); --success: var(--p-green);
+  --success-solid: var(--p-green);
+  /* the drawn pad */
+  --device-top: #3a5a63; --device-mid: #30525c; --device-bot: #073642;
+  --device-edge: #00181e; --device-shine: rgb(255 255 255 / .1); --silk: #839496;
+  --cap-empty: #03303b; --metal: #93a1a1; --metal-2: #839496;
+}
+@media (prefers-color-scheme: dark) {
+:root[data-theme="solarized"][data-scheme="auto"] {
+  color-scheme: dark;
+  /* base: Solarized's own palette */
+  --p-base03: #002b36; --p-base02: #073642; --p-base01: #586e75;
+  --p-base00: #657b83; --p-base0: #839496; --p-base1: #93a1a1;
+  --p-blue: #268bd2; --p-red: #dc322f; --p-yellow: #b58900;
+  --p-green: #859900;
+  /* semantic */
+  --bg-window: var(--p-base03); --bg-nav: var(--p-base02);
+  --bg-chrome: var(--p-base02); --bg-editor: var(--p-base03);
+  --bg-pane: var(--p-base03); --bg-raised: var(--p-base02);
+  --bg-control: var(--p-base02); --bg-control-hover: color-mix(in srgb, var(--p-base01) 50%, var(--p-base02));
+  --bg-hover: var(--p-base02); --bg-selected: color-mix(in srgb, var(--p-blue) 16%, var(--p-base03));
+  --bg-selected-hover: color-mix(in srgb, var(--p-blue) 24%, var(--p-base03)); --border-subtle: var(--p-base02);
+  --border-input: var(--p-base02); --border-strong: var(--p-base01);
+  --text: var(--p-base1); --text-muted: var(--p-base0);
+  --text-faint: var(--p-base01); --text-accent: var(--p-blue);
+  --accent: var(--p-blue); --accent-hover: color-mix(in srgb, var(--p-blue) 85%, var(--p-base1));
+  --text-on-accent: var(--p-base03); --accent-line: var(--p-blue);
+  --focus-ring: var(--p-blue); --danger: var(--p-red);
+  --danger-solid: var(--p-red); --danger-bg: color-mix(in srgb, var(--p-red) 10%, var(--p-base03));
+  --warning: var(--p-yellow); --warning-solid: var(--p-yellow);
+  --warning-bg: color-mix(in srgb, var(--p-yellow) 12%, var(--p-base03)); --success: var(--p-green);
+  --success-solid: var(--p-green);
+  /* the drawn pad */
+  --device-top: #3a5a63; --device-mid: #30525c; --device-bot: #073642;
+  --device-edge: #00181e; --device-shine: rgb(255 255 255 / .1); --silk: #839496;
+  --cap-empty: #03303b; --metal: #93a1a1; --metal-2: #839496;
+}
+}
+
+/* Rosé Pine, light */
+:root[data-theme="rosepine"][data-scheme="light"] {
+  color-scheme: light;
+  /* base: Rosé Pine's own palette */
+  --p-base: #faf4ed; --p-surface: #fffaf3; --p-overlay: #f2e9e1;
+  --p-muted: #9893a5; --p-subtle: #797593; --p-text: #464261;
+  --p-iris: #907aa9; --p-pine: #286983; --p-love: #b4637a;
+  --p-gold: #ea9d34; --p-foam: #56949f;
+  /* semantic */
+  --bg-window: var(--p-overlay); --bg-nav: var(--p-base);
+  --bg-chrome: var(--p-base); --bg-editor: var(--p-surface);
+  --bg-pane: var(--p-surface); --bg-raised: var(--p-surface);
+  --bg-control: var(--p-overlay); --bg-control-hover: color-mix(in srgb, var(--p-muted) 35%, var(--p-overlay));
+  --bg-hover: var(--p-overlay); --bg-selected: color-mix(in srgb, var(--p-iris) 12%, var(--p-surface));
+  --bg-selected-hover: color-mix(in srgb, var(--p-iris) 18%, var(--p-surface)); --border-subtle: var(--p-overlay);
+  --border-input: var(--p-overlay); --border-strong: var(--p-muted);
+  --text: var(--p-text); --text-muted: var(--p-subtle);
+  --text-faint: var(--p-muted); --text-accent: var(--p-subtle);
+  --accent: var(--p-iris); --accent-hover: color-mix(in srgb, var(--p-iris) 85%, var(--p-text));
+  --text-on-accent: var(--p-surface); --accent-line: var(--p-iris);
+  --focus-ring: var(--p-iris); --danger: var(--p-love);
+  --danger-solid: var(--p-love); --danger-bg: color-mix(in srgb, var(--p-love) 10%, var(--p-surface));
+  --warning: var(--p-gold); --warning-solid: var(--p-gold);
+  --warning-bg: color-mix(in srgb, var(--p-gold) 12%, var(--p-surface)); --success: var(--p-pine);
+  --success-solid: var(--p-pine);
+  /* the drawn pad */
+  --device-top: #eeeef4; --device-mid: #d0d3db; --device-bot: #b7bac4;
+  --device-edge: #525560; --device-shine: rgb(255 255 255 / .6); --silk: #1f1d2e;
+  --cap-empty: #1f1c2e; --metal: #e0def4; --metal-2: #908caa;
+}
+@media (prefers-color-scheme: light) {
+:root[data-theme="rosepine"][data-scheme="auto"] {
+  color-scheme: light;
+  /* base: Rosé Pine's own palette */
+  --p-base: #faf4ed; --p-surface: #fffaf3; --p-overlay: #f2e9e1;
+  --p-muted: #9893a5; --p-subtle: #797593; --p-text: #464261;
+  --p-iris: #907aa9; --p-pine: #286983; --p-love: #b4637a;
+  --p-gold: #ea9d34; --p-foam: #56949f;
+  /* semantic */
+  --bg-window: var(--p-overlay); --bg-nav: var(--p-base);
+  --bg-chrome: var(--p-base); --bg-editor: var(--p-surface);
+  --bg-pane: var(--p-surface); --bg-raised: var(--p-surface);
+  --bg-control: var(--p-overlay); --bg-control-hover: color-mix(in srgb, var(--p-muted) 35%, var(--p-overlay));
+  --bg-hover: var(--p-overlay); --bg-selected: color-mix(in srgb, var(--p-iris) 12%, var(--p-surface));
+  --bg-selected-hover: color-mix(in srgb, var(--p-iris) 18%, var(--p-surface)); --border-subtle: var(--p-overlay);
+  --border-input: var(--p-overlay); --border-strong: var(--p-muted);
+  --text: var(--p-text); --text-muted: var(--p-subtle);
+  --text-faint: var(--p-muted); --text-accent: var(--p-subtle);
+  --accent: var(--p-iris); --accent-hover: color-mix(in srgb, var(--p-iris) 85%, var(--p-text));
+  --text-on-accent: var(--p-surface); --accent-line: var(--p-iris);
+  --focus-ring: var(--p-iris); --danger: var(--p-love);
+  --danger-solid: var(--p-love); --danger-bg: color-mix(in srgb, var(--p-love) 10%, var(--p-surface));
+  --warning: var(--p-gold); --warning-solid: var(--p-gold);
+  --warning-bg: color-mix(in srgb, var(--p-gold) 12%, var(--p-surface)); --success: var(--p-pine);
+  --success-solid: var(--p-pine);
+  /* the drawn pad */
+  --device-top: #eeeef4; --device-mid: #d0d3db; --device-bot: #b7bac4;
+  --device-edge: #525560; --device-shine: rgb(255 255 255 / .6); --silk: #1f1d2e;
+  --cap-empty: #1f1c2e; --metal: #e0def4; --metal-2: #908caa;
+}
+}
+
+/* Rosé Pine, dark */
+:root[data-theme="rosepine"][data-scheme="dark"] {
+  color-scheme: dark;
+  /* base: Rosé Pine's own palette */
+  --p-base: #191724; --p-surface: #1f1d2e; --p-overlay: #26233a;
+  --p-muted: #6e6a86; --p-subtle: #908caa; --p-text: #e0def4;
+  --p-iris: #c4a7e7; --p-love: #eb6f92; --p-gold: #f6c177;
+  --p-foam: #9ccfd8;
+  /* semantic */
+  --bg-window: var(--p-base); --bg-nav: var(--p-surface);
+  --bg-chrome: var(--p-surface); --bg-editor: var(--p-base);
+  --bg-pane: var(--p-base); --bg-raised: var(--p-overlay);
+  --bg-control: var(--p-overlay); --bg-control-hover: color-mix(in srgb, var(--p-muted) 40%, var(--p-overlay));
+  --bg-hover: var(--p-overlay); --bg-selected: color-mix(in srgb, var(--p-iris) 16%, var(--p-base));
+  --bg-selected-hover: color-mix(in srgb, var(--p-iris) 24%, var(--p-base)); --border-subtle: var(--p-overlay);
+  --border-input: var(--p-overlay); --border-strong: var(--p-muted);
+  --text: var(--p-text); --text-muted: var(--p-subtle);
+  --text-faint: var(--p-muted); --text-accent: var(--p-iris);
+  --accent: var(--p-iris); --accent-hover: color-mix(in srgb, var(--p-iris) 85%, var(--p-text));
+  --text-on-accent: var(--p-base); --accent-line: var(--p-iris);
+  --focus-ring: var(--p-iris); --danger: var(--p-love);
+  --danger-solid: var(--p-love); --danger-bg: color-mix(in srgb, var(--p-love) 10%, var(--p-base));
+  --warning: var(--p-gold); --warning-solid: var(--p-gold);
+  --warning-bg: color-mix(in srgb, var(--p-gold) 12%, var(--p-base)); --success: var(--p-foam);
+  --success-solid: var(--p-foam);
+  /* the drawn pad */
+  --device-top: #534f68; --device-mid: #433f58; --device-bot: #26233a;
+  --device-edge: #0e0d14; --device-shine: rgb(255 255 255 / .1); --silk: #908caa;
+  --cap-empty: #1f1c2e; --metal: #e0def4; --metal-2: #908caa;
+}
+@media (prefers-color-scheme: dark) {
+:root[data-theme="rosepine"][data-scheme="auto"] {
+  color-scheme: dark;
+  /* base: Rosé Pine's own palette */
+  --p-base: #191724; --p-surface: #1f1d2e; --p-overlay: #26233a;
+  --p-muted: #6e6a86; --p-subtle: #908caa; --p-text: #e0def4;
+  --p-iris: #c4a7e7; --p-love: #eb6f92; --p-gold: #f6c177;
+  --p-foam: #9ccfd8;
+  /* semantic */
+  --bg-window: var(--p-base); --bg-nav: var(--p-surface);
+  --bg-chrome: var(--p-surface); --bg-editor: var(--p-base);
+  --bg-pane: var(--p-base); --bg-raised: var(--p-overlay);
+  --bg-control: var(--p-overlay); --bg-control-hover: color-mix(in srgb, var(--p-muted) 40%, var(--p-overlay));
+  --bg-hover: var(--p-overlay); --bg-selected: color-mix(in srgb, var(--p-iris) 16%, var(--p-base));
+  --bg-selected-hover: color-mix(in srgb, var(--p-iris) 24%, var(--p-base)); --border-subtle: var(--p-overlay);
+  --border-input: var(--p-overlay); --border-strong: var(--p-muted);
+  --text: var(--p-text); --text-muted: var(--p-subtle);
+  --text-faint: var(--p-muted); --text-accent: var(--p-iris);
+  --accent: var(--p-iris); --accent-hover: color-mix(in srgb, var(--p-iris) 85%, var(--p-text));
+  --text-on-accent: var(--p-base); --accent-line: var(--p-iris);
+  --focus-ring: var(--p-iris); --danger: var(--p-love);
+  --danger-solid: var(--p-love); --danger-bg: color-mix(in srgb, var(--p-love) 10%, var(--p-base));
+  --warning: var(--p-gold); --warning-solid: var(--p-gold);
+  --warning-bg: color-mix(in srgb, var(--p-gold) 12%, var(--p-base)); --success: var(--p-foam);
+  --success-solid: var(--p-foam);
+  /* the drawn pad */
+  --device-top: #534f68; --device-mid: #433f58; --device-bot: #26233a;
+  --device-edge: #0e0d14; --device-shine: rgb(255 255 255 / .1); --silk: #908caa;
+  --cap-empty: #1f1c2e; --metal: #e0def4; --metal-2: #908caa;
+}
+}
+
+/* GitHub, light */
+:root[data-theme="github"][data-scheme="light"] {
+  color-scheme: light;
+  /* base: GitHub's own palette */
+  --p-bgcolor-muted: #f6f8fa; --p-bgcolor-default: #ffffff; --p-control-bgcolor-hover: #eff2f5;
+  --p-bordercolor-default: #d1d9e0; --p-fgcolor-default: #1f2328; --p-fgcolor-muted: #59636e;
+  --p-bgcolor-accent-emphasis: #0969da; --p-fgcolor-accent: #0969da; --p-fgcolor-onemphasis: #ffffff;
+  --p-fgcolor-danger: #d1242f; --p-fgcolor-attention: #9a6700; --p-fgcolor-success: #1a7f37;
+  /* semantic */
+  --bg-window: var(--p-bgcolor-muted); --bg-nav: var(--p-bgcolor-muted);
+  --bg-chrome: var(--p-bgcolor-muted); --bg-editor: var(--p-bgcolor-default);
+  --bg-pane: var(--p-bgcolor-default); --bg-raised: var(--p-bgcolor-default);
+  --bg-control: var(--p-control-bgcolor-hover); --bg-control-hover: var(--p-bordercolor-default);
+  --bg-hover: var(--p-control-bgcolor-hover); --bg-selected: color-mix(in srgb, var(--p-bgcolor-accent-emphasis) 12%, var(--p-bgcolor-default));
+  --bg-selected-hover: color-mix(in srgb, var(--p-bgcolor-accent-emphasis) 18%, var(--p-bgcolor-default)); --border-subtle: var(--p-bordercolor-default);
+  --border-input: var(--p-bordercolor-default); --border-strong: var(--p-bordercolor-default);
+  --text: var(--p-fgcolor-default); --text-muted: var(--p-fgcolor-muted);
+  --text-faint: var(--p-fgcolor-muted); --text-accent: var(--p-fgcolor-accent);
+  --accent: var(--p-bgcolor-accent-emphasis); --accent-hover: color-mix(in srgb, var(--p-bgcolor-accent-emphasis) 85%, var(--p-fgcolor-default));
+  --text-on-accent: var(--p-fgcolor-onemphasis); --accent-line: var(--p-bgcolor-accent-emphasis);
+  --focus-ring: var(--p-bgcolor-accent-emphasis); --danger: var(--p-fgcolor-danger);
+  --danger-solid: var(--p-fgcolor-danger); --danger-bg: color-mix(in srgb, var(--p-fgcolor-danger) 10%, var(--p-bgcolor-default));
+  --warning: var(--p-fgcolor-attention); --warning-solid: var(--p-fgcolor-attention);
+  --warning-bg: color-mix(in srgb, var(--p-fgcolor-attention) 12%, var(--p-bgcolor-default)); --success: var(--p-fgcolor-success);
+  --success-solid: var(--p-fgcolor-success);
+  /* the drawn pad */
+  --device-top: #f1f3f5; --device-mid: #d3d7dc; --device-bot: #babec5;
+  --device-edge: #484c53; --device-shine: rgb(255 255 255 / .6); --silk: #010409;
+  --cap-empty: #0f141b; --metal: #f0f6fc; --metal-2: #9198a1;
+}
+@media (prefers-color-scheme: light) {
+:root[data-theme="github"][data-scheme="auto"] {
+  color-scheme: light;
+  /* base: GitHub's own palette */
+  --p-bgcolor-muted: #f6f8fa; --p-bgcolor-default: #ffffff; --p-control-bgcolor-hover: #eff2f5;
+  --p-bordercolor-default: #d1d9e0; --p-fgcolor-default: #1f2328; --p-fgcolor-muted: #59636e;
+  --p-bgcolor-accent-emphasis: #0969da; --p-fgcolor-accent: #0969da; --p-fgcolor-onemphasis: #ffffff;
+  --p-fgcolor-danger: #d1242f; --p-fgcolor-attention: #9a6700; --p-fgcolor-success: #1a7f37;
+  /* semantic */
+  --bg-window: var(--p-bgcolor-muted); --bg-nav: var(--p-bgcolor-muted);
+  --bg-chrome: var(--p-bgcolor-muted); --bg-editor: var(--p-bgcolor-default);
+  --bg-pane: var(--p-bgcolor-default); --bg-raised: var(--p-bgcolor-default);
+  --bg-control: var(--p-control-bgcolor-hover); --bg-control-hover: var(--p-bordercolor-default);
+  --bg-hover: var(--p-control-bgcolor-hover); --bg-selected: color-mix(in srgb, var(--p-bgcolor-accent-emphasis) 12%, var(--p-bgcolor-default));
+  --bg-selected-hover: color-mix(in srgb, var(--p-bgcolor-accent-emphasis) 18%, var(--p-bgcolor-default)); --border-subtle: var(--p-bordercolor-default);
+  --border-input: var(--p-bordercolor-default); --border-strong: var(--p-bordercolor-default);
+  --text: var(--p-fgcolor-default); --text-muted: var(--p-fgcolor-muted);
+  --text-faint: var(--p-fgcolor-muted); --text-accent: var(--p-fgcolor-accent);
+  --accent: var(--p-bgcolor-accent-emphasis); --accent-hover: color-mix(in srgb, var(--p-bgcolor-accent-emphasis) 85%, var(--p-fgcolor-default));
+  --text-on-accent: var(--p-fgcolor-onemphasis); --accent-line: var(--p-bgcolor-accent-emphasis);
+  --focus-ring: var(--p-bgcolor-accent-emphasis); --danger: var(--p-fgcolor-danger);
+  --danger-solid: var(--p-fgcolor-danger); --danger-bg: color-mix(in srgb, var(--p-fgcolor-danger) 10%, var(--p-bgcolor-default));
+  --warning: var(--p-fgcolor-attention); --warning-solid: var(--p-fgcolor-attention);
+  --warning-bg: color-mix(in srgb, var(--p-fgcolor-attention) 12%, var(--p-bgcolor-default)); --success: var(--p-fgcolor-success);
+  --success-solid: var(--p-fgcolor-success);
+  /* the drawn pad */
+  --device-top: #f1f3f5; --device-mid: #d3d7dc; --device-bot: #babec5;
+  --device-edge: #484c53; --device-shine: rgb(255 255 255 / .6); --silk: #010409;
+  --cap-empty: #0f141b; --metal: #f0f6fc; --metal-2: #9198a1;
+}
+}
+
+/* GitHub, dark */
+:root[data-theme="github"][data-scheme="dark"] {
+  color-scheme: dark;
+  /* base: GitHub's own palette */
+  --p-bgcolor-inset: #010409; --p-bgcolor-default: #0d1117; --p-bgcolor-muted: #151b23;
+  --p-control-bgcolor-rest: #212830; --p-control-bgcolor-hover: #262c36; --p-bordercolor-default: #3d444d;
+  --p-fgcolor-default: #f0f6fc; --p-fgcolor-muted: #9198a1; --p-bgcolor-accent-emphasis: #1f6feb;
+  --p-fgcolor-accent: #4493f8; --p-fgcolor-onemphasis: #ffffff; --p-fgcolor-danger: #f85149;
+  --p-fgcolor-attention: #d29922; --p-fgcolor-success: #3fb950;
+  /* semantic */
+  --bg-window: var(--p-bgcolor-inset); --bg-nav: var(--p-bgcolor-inset);
+  --bg-chrome: var(--p-bgcolor-inset); --bg-editor: var(--p-bgcolor-default);
+  --bg-pane: var(--p-bgcolor-default); --bg-raised: var(--p-bgcolor-muted);
+  --bg-control: var(--p-control-bgcolor-rest); --bg-control-hover: var(--p-control-bgcolor-hover);
+  --bg-hover: var(--p-control-bgcolor-rest); --bg-selected: color-mix(in srgb, var(--p-bgcolor-accent-emphasis) 16%, var(--p-bgcolor-default));
+  --bg-selected-hover: color-mix(in srgb, var(--p-bgcolor-accent-emphasis) 24%, var(--p-bgcolor-default)); --border-subtle: var(--p-bordercolor-default);
+  --border-input: var(--p-bordercolor-default); --border-strong: var(--p-bordercolor-default);
+  --text: var(--p-fgcolor-default); --text-muted: var(--p-fgcolor-muted);
+  --text-faint: var(--p-fgcolor-muted); --text-accent: var(--p-fgcolor-accent);
+  --accent: var(--p-bgcolor-accent-emphasis); --accent-hover: color-mix(in srgb, var(--p-bgcolor-accent-emphasis) 85%, var(--p-fgcolor-default));
+  --text-on-accent: var(--p-fgcolor-onemphasis); --accent-line: var(--p-bgcolor-accent-emphasis);
+  --focus-ring: var(--p-bgcolor-accent-emphasis); --danger: var(--p-fgcolor-danger);
+  --danger-solid: var(--p-fgcolor-danger); --danger-bg: color-mix(in srgb, var(--p-fgcolor-danger) 10%, var(--p-bgcolor-default));
+  --warning: var(--p-fgcolor-attention); --warning-solid: var(--p-fgcolor-attention);
+  --warning-bg: color-mix(in srgb, var(--p-fgcolor-attention) 12%, var(--p-bgcolor-default)); --success: var(--p-fgcolor-success);
+  --success-solid: var(--p-fgcolor-success);
+  /* the drawn pad */
+  --device-top: #3a404a; --device-mid: #262c36; --device-bot: #212830;
+  --device-edge: #010205; --device-shine: rgb(255 255 255 / .1); --silk: #9198a1;
+  --cap-empty: #0f141b; --metal: #f0f6fc; --metal-2: #9198a1;
+}
+@media (prefers-color-scheme: dark) {
+:root[data-theme="github"][data-scheme="auto"] {
+  color-scheme: dark;
+  /* base: GitHub's own palette */
+  --p-bgcolor-inset: #010409; --p-bgcolor-default: #0d1117; --p-bgcolor-muted: #151b23;
+  --p-control-bgcolor-rest: #212830; --p-control-bgcolor-hover: #262c36; --p-bordercolor-default: #3d444d;
+  --p-fgcolor-default: #f0f6fc; --p-fgcolor-muted: #9198a1; --p-bgcolor-accent-emphasis: #1f6feb;
+  --p-fgcolor-accent: #4493f8; --p-fgcolor-onemphasis: #ffffff; --p-fgcolor-danger: #f85149;
+  --p-fgcolor-attention: #d29922; --p-fgcolor-success: #3fb950;
+  /* semantic */
+  --bg-window: var(--p-bgcolor-inset); --bg-nav: var(--p-bgcolor-inset);
+  --bg-chrome: var(--p-bgcolor-inset); --bg-editor: var(--p-bgcolor-default);
+  --bg-pane: var(--p-bgcolor-default); --bg-raised: var(--p-bgcolor-muted);
+  --bg-control: var(--p-control-bgcolor-rest); --bg-control-hover: var(--p-control-bgcolor-hover);
+  --bg-hover: var(--p-control-bgcolor-rest); --bg-selected: color-mix(in srgb, var(--p-bgcolor-accent-emphasis) 16%, var(--p-bgcolor-default));
+  --bg-selected-hover: color-mix(in srgb, var(--p-bgcolor-accent-emphasis) 24%, var(--p-bgcolor-default)); --border-subtle: var(--p-bordercolor-default);
+  --border-input: var(--p-bordercolor-default); --border-strong: var(--p-bordercolor-default);
+  --text: var(--p-fgcolor-default); --text-muted: var(--p-fgcolor-muted);
+  --text-faint: var(--p-fgcolor-muted); --text-accent: var(--p-fgcolor-accent);
+  --accent: var(--p-bgcolor-accent-emphasis); --accent-hover: color-mix(in srgb, var(--p-bgcolor-accent-emphasis) 85%, var(--p-fgcolor-default));
+  --text-on-accent: var(--p-fgcolor-onemphasis); --accent-line: var(--p-bgcolor-accent-emphasis);
+  --focus-ring: var(--p-bgcolor-accent-emphasis); --danger: var(--p-fgcolor-danger);
+  --danger-solid: var(--p-fgcolor-danger); --danger-bg: color-mix(in srgb, var(--p-fgcolor-danger) 10%, var(--p-bgcolor-default));
+  --warning: var(--p-fgcolor-attention); --warning-solid: var(--p-fgcolor-attention);
+  --warning-bg: color-mix(in srgb, var(--p-fgcolor-attention) 12%, var(--p-bgcolor-default)); --success: var(--p-fgcolor-success);
+  --success-solid: var(--p-fgcolor-success);
+  /* the drawn pad */
+  --device-top: #3a404a; --device-mid: #262c36; --device-bot: #212830;
+  --device-edge: #010205; --device-shine: rgb(255 255 255 / .1); --silk: #9198a1;
+  --cap-empty: #0f141b; --metal: #f0f6fc; --metal-2: #9198a1;
+}
+}
+
+/* Everforest, light */
+:root[data-theme="everforest"][data-scheme="light"] {
+  color-scheme: light;
+  /* base: Everforest's own palette */
+  --p-bg0: #fdf6e3; --p-bg1: #f4f0d9; --p-bg2: #efebd4;
+  --p-bg3: #e6e2cc; --p-bg4: #e0dcc7; --p-bg5: #bdc3af;
+  --p-bg-green: #f0f1d2; --p-fg: #5c6a72; --p-grey1: #939f91;
+  --p-grey2: #829181; --p-green: #8da101; --p-red: #f85552;
+  --p-yellow: #dfa000; --p-aqua: #35a77c;
+  /* semantic */
+  --bg-window: var(--p-bg2); --bg-nav: var(--p-bg1);
+  --bg-chrome: var(--p-bg1); --bg-editor: var(--p-bg0);
+  --bg-pane: var(--p-bg0); --bg-raised: var(--p-bg0);
+  --bg-control: var(--p-bg3); --bg-control-hover: var(--p-bg4);
+  --bg-hover: var(--p-bg3); --bg-selected: var(--p-bg-green);
+  --bg-selected-hover: color-mix(in srgb, var(--p-green) 18%, var(--p-bg0)); --border-subtle: var(--p-bg3);
+  --border-input: var(--p-bg3); --border-strong: var(--p-bg5);
+  --text: var(--p-fg); --text-muted: var(--p-grey2);
+  --text-faint: var(--p-grey1); --text-accent: var(--p-fg);
+  --accent: var(--p-green); --accent-hover: color-mix(in srgb, var(--p-green) 85%, var(--p-fg));
+  --text-on-accent: var(--p-bg0); --accent-line: var(--p-fg);
+  --focus-ring: var(--p-fg); --danger: var(--p-red);
+  --danger-solid: var(--p-red); --danger-bg: color-mix(in srgb, var(--p-red) 10%, var(--p-bg0));
+  --warning: var(--p-yellow); --warning-solid: var(--p-yellow);
+  --warning-bg: color-mix(in srgb, var(--p-yellow) 12%, var(--p-bg0)); --success: var(--p-aqua);
+  --success-solid: var(--p-aqua);
+  /* the drawn pad */
+  --device-top: #eceae7; --device-mid: #cececd; --device-bot: #b5b6b6;
+  --device-edge: #545960; --device-shine: rgb(255 255 255 / .6); --silk: #232a2e;
+  --cap-empty: #2f383c; --metal: #d3c6aa; --metal-2: #9da9a0;
+}
+@media (prefers-color-scheme: light) {
+:root[data-theme="everforest"][data-scheme="auto"] {
+  color-scheme: light;
+  /* base: Everforest's own palette */
+  --p-bg0: #fdf6e3; --p-bg1: #f4f0d9; --p-bg2: #efebd4;
+  --p-bg3: #e6e2cc; --p-bg4: #e0dcc7; --p-bg5: #bdc3af;
+  --p-bg-green: #f0f1d2; --p-fg: #5c6a72; --p-grey1: #939f91;
+  --p-grey2: #829181; --p-green: #8da101; --p-red: #f85552;
+  --p-yellow: #dfa000; --p-aqua: #35a77c;
+  /* semantic */
+  --bg-window: var(--p-bg2); --bg-nav: var(--p-bg1);
+  --bg-chrome: var(--p-bg1); --bg-editor: var(--p-bg0);
+  --bg-pane: var(--p-bg0); --bg-raised: var(--p-bg0);
+  --bg-control: var(--p-bg3); --bg-control-hover: var(--p-bg4);
+  --bg-hover: var(--p-bg3); --bg-selected: var(--p-bg-green);
+  --bg-selected-hover: color-mix(in srgb, var(--p-green) 18%, var(--p-bg0)); --border-subtle: var(--p-bg3);
+  --border-input: var(--p-bg3); --border-strong: var(--p-bg5);
+  --text: var(--p-fg); --text-muted: var(--p-grey2);
+  --text-faint: var(--p-grey1); --text-accent: var(--p-fg);
+  --accent: var(--p-green); --accent-hover: color-mix(in srgb, var(--p-green) 85%, var(--p-fg));
+  --text-on-accent: var(--p-bg0); --accent-line: var(--p-fg);
+  --focus-ring: var(--p-fg); --danger: var(--p-red);
+  --danger-solid: var(--p-red); --danger-bg: color-mix(in srgb, var(--p-red) 10%, var(--p-bg0));
+  --warning: var(--p-yellow); --warning-solid: var(--p-yellow);
+  --warning-bg: color-mix(in srgb, var(--p-yellow) 12%, var(--p-bg0)); --success: var(--p-aqua);
+  --success-solid: var(--p-aqua);
+  /* the drawn pad */
+  --device-top: #eceae7; --device-mid: #cececd; --device-bot: #b5b6b6;
+  --device-edge: #545960; --device-shine: rgb(255 255 255 / .6); --silk: #232a2e;
+  --cap-empty: #2f383c; --metal: #d3c6aa; --metal-2: #9da9a0;
+}
+}
+
+/* Everforest, dark */
+:root[data-theme="everforest"][data-scheme="dark"] {
+  color-scheme: dark;
+  /* base: Everforest's own palette */
+  --p-bg-dim: #232a2e; --p-bg0: #2d353b; --p-bg1: #343f44;
+  --p-bg2: #3d484d; --p-bg3: #475258; --p-bg5: #56635f;
+  --p-bg-green: #425047; --p-fg: #d3c6aa; --p-grey0: #7a8478;
+  --p-grey2: #9da9a0; --p-green: #a7c080; --p-red: #e67e80;
+  --p-yellow: #dbbc7f; --p-aqua: #83c092;
+  /* semantic */
+  --bg-window: var(--p-bg-dim); --bg-nav: var(--p-bg-dim);
+  --bg-chrome: var(--p-bg1); --bg-editor: var(--p-bg0);
+  --bg-pane: var(--p-bg0); --bg-raised: var(--p-bg1);
+  --bg-control: var(--p-bg2); --bg-control-hover: var(--p-bg3);
+  --bg-hover: var(--p-bg2); --bg-selected: var(--p-bg-green);
+  --bg-selected-hover: color-mix(in srgb, var(--p-green) 24%, var(--p-bg0)); --border-subtle: var(--p-bg3);
+  --border-input: var(--p-bg3); --border-strong: var(--p-bg5);
+  --text: var(--p-fg); --text-muted: var(--p-grey2);
+  --text-faint: var(--p-grey0); --text-accent: var(--p-green);
+  --accent: var(--p-green); --accent-hover: color-mix(in srgb, var(--p-green) 85%, var(--p-fg));
+  --text-on-accent: var(--p-bg0); --accent-line: var(--p-green);
+  --focus-ring: var(--p-green); --danger: var(--p-red);
+  --danger-solid: var(--p-red); --danger-bg: color-mix(in srgb, var(--p-red) 10%, var(--p-bg0));
+  --warning: var(--p-yellow); --warning-solid: var(--p-yellow);
+  --warning-bg: color-mix(in srgb, var(--p-yellow) 12%, var(--p-bg0)); --success: var(--p-aqua);
+  --success-solid: var(--p-aqua);
+  /* the drawn pad */
+  --device-top: #555e60; --device-mid: #475258; --device-bot: #3d484d;
+  --device-edge: #131719; --device-shine: rgb(255 255 255 / .1); --silk: #9da9a0;
+  --cap-empty: #2f383c; --metal: #d3c6aa; --metal-2: #9da9a0;
+}
+@media (prefers-color-scheme: dark) {
+:root[data-theme="everforest"][data-scheme="auto"] {
+  color-scheme: dark;
+  /* base: Everforest's own palette */
+  --p-bg-dim: #232a2e; --p-bg0: #2d353b; --p-bg1: #343f44;
+  --p-bg2: #3d484d; --p-bg3: #475258; --p-bg5: #56635f;
+  --p-bg-green: #425047; --p-fg: #d3c6aa; --p-grey0: #7a8478;
+  --p-grey2: #9da9a0; --p-green: #a7c080; --p-red: #e67e80;
+  --p-yellow: #dbbc7f; --p-aqua: #83c092;
+  /* semantic */
+  --bg-window: var(--p-bg-dim); --bg-nav: var(--p-bg-dim);
+  --bg-chrome: var(--p-bg1); --bg-editor: var(--p-bg0);
+  --bg-pane: var(--p-bg0); --bg-raised: var(--p-bg1);
+  --bg-control: var(--p-bg2); --bg-control-hover: var(--p-bg3);
+  --bg-hover: var(--p-bg2); --bg-selected: var(--p-bg-green);
+  --bg-selected-hover: color-mix(in srgb, var(--p-green) 24%, var(--p-bg0)); --border-subtle: var(--p-bg3);
+  --border-input: var(--p-bg3); --border-strong: var(--p-bg5);
+  --text: var(--p-fg); --text-muted: var(--p-grey2);
+  --text-faint: var(--p-grey0); --text-accent: var(--p-green);
+  --accent: var(--p-green); --accent-hover: color-mix(in srgb, var(--p-green) 85%, var(--p-fg));
+  --text-on-accent: var(--p-bg0); --accent-line: var(--p-green);
+  --focus-ring: var(--p-green); --danger: var(--p-red);
+  --danger-solid: var(--p-red); --danger-bg: color-mix(in srgb, var(--p-red) 10%, var(--p-bg0));
+  --warning: var(--p-yellow); --warning-solid: var(--p-yellow);
+  --warning-bg: color-mix(in srgb, var(--p-yellow) 12%, var(--p-bg0)); --success: var(--p-aqua);
+  --success-solid: var(--p-aqua);
+  /* the drawn pad */
+  --device-top: #555e60; --device-mid: #475258; --device-bot: #3d484d;
+  --device-edge: #131719; --device-shine: rgb(255 255 255 / .1); --silk: #9da9a0;
+  --cap-empty: #2f383c; --metal: #d3c6aa; --metal-2: #9da9a0;
+}
+}
+
+/* Cobalt2, light (no official light version: the dark one) */
+:root[data-theme="cobalt2"][data-scheme="light"] {
+  color-scheme: dark;
+  /* base: Cobalt2's own palette */
+  --p-activitybar-background: #122738; --p-sidebar-background: #15232d; --p-editor-background: #193549;
+  --p-editor-linehighlightbackground: #1f4662; --p-blue-highlight2: #234e6d; --p-editor-selectionbackground: #0050a4;
+  --p-input-border: #0d3a58; --p-editor-foreground: #ffffff; --p-descriptionforeground: #aaaaaa;
+  --p-badge-background: #ffc600; --p-badge-foreground: #000000; --p-blush-pink: #ff628c;
+  --p-string: #a5ff90; --p-keyword: #ff9d00;
+  /* semantic */
+  --bg-window: var(--p-activitybar-background); --bg-nav: var(--p-sidebar-background);
+  --bg-chrome: var(--p-activitybar-background); --bg-editor: var(--p-editor-background);
+  --bg-pane: var(--p-editor-background); --bg-raised: var(--p-sidebar-background);
+  --bg-control: var(--p-editor-linehighlightbackground); --bg-control-hover: var(--p-blue-highlight2);
+  --bg-hover: var(--p-editor-linehighlightbackground); --bg-selected: var(--p-editor-selectionbackground);
+  --bg-selected-hover: color-mix(in srgb, var(--p-badge-background) 24%, var(--p-editor-background)); --border-subtle: var(--p-input-border);
+  --border-input: var(--p-input-border); --border-strong: var(--p-blue-highlight2);
+  --text: var(--p-editor-foreground); --text-muted: var(--p-descriptionforeground);
+  --text-faint: var(--p-descriptionforeground); --text-accent: var(--p-badge-background);
+  --accent: var(--p-badge-background); --accent-hover: color-mix(in srgb, var(--p-badge-background) 85%, var(--p-editor-foreground));
+  --text-on-accent: var(--p-badge-foreground); --accent-line: var(--p-badge-background);
+  --focus-ring: var(--p-badge-background); --danger: var(--p-blush-pink);
+  --danger-solid: var(--p-blush-pink); --danger-bg: color-mix(in srgb, var(--p-blush-pink) 10%, var(--p-editor-background));
+  --warning: var(--p-keyword); --warning-solid: var(--p-keyword);
+  --warning-bg: color-mix(in srgb, var(--p-keyword) 12%, var(--p-editor-background)); --success: var(--p-string);
+  --success-solid: var(--p-string);
+  /* the drawn pad */
+  --device-top: #39607c; --device-mid: #234e6d; --device-bot: #1f4662;
+  --device-edge: #0a151f; --device-shine: rgb(255 255 255 / .1); --silk: #aaaaaa;
+  --cap-empty: #18354b; --metal: #ffffff; --metal-2: #aaaaaa;
+}
+@media (prefers-color-scheme: light) {
+:root[data-theme="cobalt2"][data-scheme="auto"] {
+  color-scheme: dark;
+  /* base: Cobalt2's own palette */
+  --p-activitybar-background: #122738; --p-sidebar-background: #15232d; --p-editor-background: #193549;
+  --p-editor-linehighlightbackground: #1f4662; --p-blue-highlight2: #234e6d; --p-editor-selectionbackground: #0050a4;
+  --p-input-border: #0d3a58; --p-editor-foreground: #ffffff; --p-descriptionforeground: #aaaaaa;
+  --p-badge-background: #ffc600; --p-badge-foreground: #000000; --p-blush-pink: #ff628c;
+  --p-string: #a5ff90; --p-keyword: #ff9d00;
+  /* semantic */
+  --bg-window: var(--p-activitybar-background); --bg-nav: var(--p-sidebar-background);
+  --bg-chrome: var(--p-activitybar-background); --bg-editor: var(--p-editor-background);
+  --bg-pane: var(--p-editor-background); --bg-raised: var(--p-sidebar-background);
+  --bg-control: var(--p-editor-linehighlightbackground); --bg-control-hover: var(--p-blue-highlight2);
+  --bg-hover: var(--p-editor-linehighlightbackground); --bg-selected: var(--p-editor-selectionbackground);
+  --bg-selected-hover: color-mix(in srgb, var(--p-badge-background) 24%, var(--p-editor-background)); --border-subtle: var(--p-input-border);
+  --border-input: var(--p-input-border); --border-strong: var(--p-blue-highlight2);
+  --text: var(--p-editor-foreground); --text-muted: var(--p-descriptionforeground);
+  --text-faint: var(--p-descriptionforeground); --text-accent: var(--p-badge-background);
+  --accent: var(--p-badge-background); --accent-hover: color-mix(in srgb, var(--p-badge-background) 85%, var(--p-editor-foreground));
+  --text-on-accent: var(--p-badge-foreground); --accent-line: var(--p-badge-background);
+  --focus-ring: var(--p-badge-background); --danger: var(--p-blush-pink);
+  --danger-solid: var(--p-blush-pink); --danger-bg: color-mix(in srgb, var(--p-blush-pink) 10%, var(--p-editor-background));
+  --warning: var(--p-keyword); --warning-solid: var(--p-keyword);
+  --warning-bg: color-mix(in srgb, var(--p-keyword) 12%, var(--p-editor-background)); --success: var(--p-string);
+  --success-solid: var(--p-string);
+  /* the drawn pad */
+  --device-top: #39607c; --device-mid: #234e6d; --device-bot: #1f4662;
+  --device-edge: #0a151f; --device-shine: rgb(255 255 255 / .1); --silk: #aaaaaa;
+  --cap-empty: #18354b; --metal: #ffffff; --metal-2: #aaaaaa;
+}
+}
+
+/* Cobalt2, dark */
+:root[data-theme="cobalt2"][data-scheme="dark"] {
+  color-scheme: dark;
+  /* base: Cobalt2's own palette */
+  --p-activitybar-background: #122738; --p-sidebar-background: #15232d; --p-editor-background: #193549;
+  --p-editor-linehighlightbackground: #1f4662; --p-blue-highlight2: #234e6d; --p-editor-selectionbackground: #0050a4;
+  --p-input-border: #0d3a58; --p-editor-foreground: #ffffff; --p-descriptionforeground: #aaaaaa;
+  --p-badge-background: #ffc600; --p-badge-foreground: #000000; --p-blush-pink: #ff628c;
+  --p-string: #a5ff90; --p-keyword: #ff9d00;
+  /* semantic */
+  --bg-window: var(--p-activitybar-background); --bg-nav: var(--p-sidebar-background);
+  --bg-chrome: var(--p-activitybar-background); --bg-editor: var(--p-editor-background);
+  --bg-pane: var(--p-editor-background); --bg-raised: var(--p-sidebar-background);
+  --bg-control: var(--p-editor-linehighlightbackground); --bg-control-hover: var(--p-blue-highlight2);
+  --bg-hover: var(--p-editor-linehighlightbackground); --bg-selected: var(--p-editor-selectionbackground);
+  --bg-selected-hover: color-mix(in srgb, var(--p-badge-background) 24%, var(--p-editor-background)); --border-subtle: var(--p-input-border);
+  --border-input: var(--p-input-border); --border-strong: var(--p-blue-highlight2);
+  --text: var(--p-editor-foreground); --text-muted: var(--p-descriptionforeground);
+  --text-faint: var(--p-descriptionforeground); --text-accent: var(--p-badge-background);
+  --accent: var(--p-badge-background); --accent-hover: color-mix(in srgb, var(--p-badge-background) 85%, var(--p-editor-foreground));
+  --text-on-accent: var(--p-badge-foreground); --accent-line: var(--p-badge-background);
+  --focus-ring: var(--p-badge-background); --danger: var(--p-blush-pink);
+  --danger-solid: var(--p-blush-pink); --danger-bg: color-mix(in srgb, var(--p-blush-pink) 10%, var(--p-editor-background));
+  --warning: var(--p-keyword); --warning-solid: var(--p-keyword);
+  --warning-bg: color-mix(in srgb, var(--p-keyword) 12%, var(--p-editor-background)); --success: var(--p-string);
+  --success-solid: var(--p-string);
+  /* the drawn pad */
+  --device-top: #39607c; --device-mid: #234e6d; --device-bot: #1f4662;
+  --device-edge: #0a151f; --device-shine: rgb(255 255 255 / .1); --silk: #aaaaaa;
+  --cap-empty: #18354b; --metal: #ffffff; --metal-2: #aaaaaa;
+}
+@media (prefers-color-scheme: dark) {
+:root[data-theme="cobalt2"][data-scheme="auto"] {
+  color-scheme: dark;
+  /* base: Cobalt2's own palette */
+  --p-activitybar-background: #122738; --p-sidebar-background: #15232d; --p-editor-background: #193549;
+  --p-editor-linehighlightbackground: #1f4662; --p-blue-highlight2: #234e6d; --p-editor-selectionbackground: #0050a4;
+  --p-input-border: #0d3a58; --p-editor-foreground: #ffffff; --p-descriptionforeground: #aaaaaa;
+  --p-badge-background: #ffc600; --p-badge-foreground: #000000; --p-blush-pink: #ff628c;
+  --p-string: #a5ff90; --p-keyword: #ff9d00;
+  /* semantic */
+  --bg-window: var(--p-activitybar-background); --bg-nav: var(--p-sidebar-background);
+  --bg-chrome: var(--p-activitybar-background); --bg-editor: var(--p-editor-background);
+  --bg-pane: var(--p-editor-background); --bg-raised: var(--p-sidebar-background);
+  --bg-control: var(--p-editor-linehighlightbackground); --bg-control-hover: var(--p-blue-highlight2);
+  --bg-hover: var(--p-editor-linehighlightbackground); --bg-selected: var(--p-editor-selectionbackground);
+  --bg-selected-hover: color-mix(in srgb, var(--p-badge-background) 24%, var(--p-editor-background)); --border-subtle: var(--p-input-border);
+  --border-input: var(--p-input-border); --border-strong: var(--p-blue-highlight2);
+  --text: var(--p-editor-foreground); --text-muted: var(--p-descriptionforeground);
+  --text-faint: var(--p-descriptionforeground); --text-accent: var(--p-badge-background);
+  --accent: var(--p-badge-background); --accent-hover: color-mix(in srgb, var(--p-badge-background) 85%, var(--p-editor-foreground));
+  --text-on-accent: var(--p-badge-foreground); --accent-line: var(--p-badge-background);
+  --focus-ring: var(--p-badge-background); --danger: var(--p-blush-pink);
+  --danger-solid: var(--p-blush-pink); --danger-bg: color-mix(in srgb, var(--p-blush-pink) 10%, var(--p-editor-background));
+  --warning: var(--p-keyword); --warning-solid: var(--p-keyword);
+  --warning-bg: color-mix(in srgb, var(--p-keyword) 12%, var(--p-editor-background)); --success: var(--p-string);
+  --success-solid: var(--p-string);
+  /* the drawn pad */
+  --device-top: #39607c; --device-mid: #234e6d; --device-bot: #1f4662;
+  --device-edge: #0a151f; --device-shine: rgb(255 255 255 / .1); --silk: #aaaaaa;
+  --cap-empty: #18354b; --metal: #ffffff; --metal-2: #aaaaaa;
+}
+}
+
+/* Nord, light (no official light version: the dark one) */
+:root[data-theme="nord"][data-scheme="light"] {
+  color-scheme: dark;
+  /* base: Nord's own palette */
+  --p-nord0: #2e3440; --p-nord1: #3b4252; --p-nord2: #434c5e;
+  --p-nord3: #4c566a; --p-nord4: #d8dee9; --p-nord6: #eceff4;
+  --p-nord8: #88c0d0; --p-nord11: #bf616a; --p-nord13: #ebcb8b;
+  --p-nord14: #a3be8c;
+  /* semantic */
+  --bg-window: var(--p-nord0); --bg-nav: var(--p-nord1);
+  --bg-chrome: var(--p-nord1); --bg-editor: var(--p-nord0);
+  --bg-pane: var(--p-nord0); --bg-raised: var(--p-nord1);
+  --bg-control: var(--p-nord2); --bg-control-hover: var(--p-nord3);
+  --bg-hover: var(--p-nord2); --bg-selected: var(--p-nord2);
+  --bg-selected-hover: color-mix(in srgb, var(--p-nord8) 24%, var(--p-nord0)); --border-subtle: var(--p-nord2);
+  --border-input: var(--p-nord2); --border-strong: var(--p-nord3);
+  --text: var(--p-nord6); --text-muted: var(--p-nord4);
+  --text-faint: var(--p-nord4); --text-accent: var(--p-nord8);
+  --accent: var(--p-nord8); --accent-hover: color-mix(in srgb, var(--p-nord8) 85%, var(--p-nord6));
+  --text-on-accent: var(--p-nord0); --accent-line: var(--p-nord8);
+  --focus-ring: var(--p-nord8); --danger: var(--p-nord11);
+  --danger-solid: var(--p-nord11); --danger-bg: color-mix(in srgb, var(--p-nord11) 10%, var(--p-nord0));
+  --warning: var(--p-nord13); --warning-solid: var(--p-nord13);
+  --warning-bg: color-mix(in srgb, var(--p-nord13) 12%, var(--p-nord0)); --success: var(--p-nord14);
+  --success-solid: var(--p-nord14);
+  /* the drawn pad */
+  --device-top: #5c6578; --device-mid: #4c566a; --device-bot: #434c5e;
+  --device-edge: #191d23; --device-shine: rgb(255 255 255 / .1); --silk: #d8dee9;
+  --cap-empty: #373f4e; --metal: #eceff4; --metal-2: #d8dee9;
+}
+@media (prefers-color-scheme: light) {
+:root[data-theme="nord"][data-scheme="auto"] {
+  color-scheme: dark;
+  /* base: Nord's own palette */
+  --p-nord0: #2e3440; --p-nord1: #3b4252; --p-nord2: #434c5e;
+  --p-nord3: #4c566a; --p-nord4: #d8dee9; --p-nord6: #eceff4;
+  --p-nord8: #88c0d0; --p-nord11: #bf616a; --p-nord13: #ebcb8b;
+  --p-nord14: #a3be8c;
+  /* semantic */
+  --bg-window: var(--p-nord0); --bg-nav: var(--p-nord1);
+  --bg-chrome: var(--p-nord1); --bg-editor: var(--p-nord0);
+  --bg-pane: var(--p-nord0); --bg-raised: var(--p-nord1);
+  --bg-control: var(--p-nord2); --bg-control-hover: var(--p-nord3);
+  --bg-hover: var(--p-nord2); --bg-selected: var(--p-nord2);
+  --bg-selected-hover: color-mix(in srgb, var(--p-nord8) 24%, var(--p-nord0)); --border-subtle: var(--p-nord2);
+  --border-input: var(--p-nord2); --border-strong: var(--p-nord3);
+  --text: var(--p-nord6); --text-muted: var(--p-nord4);
+  --text-faint: var(--p-nord4); --text-accent: var(--p-nord8);
+  --accent: var(--p-nord8); --accent-hover: color-mix(in srgb, var(--p-nord8) 85%, var(--p-nord6));
+  --text-on-accent: var(--p-nord0); --accent-line: var(--p-nord8);
+  --focus-ring: var(--p-nord8); --danger: var(--p-nord11);
+  --danger-solid: var(--p-nord11); --danger-bg: color-mix(in srgb, var(--p-nord11) 10%, var(--p-nord0));
+  --warning: var(--p-nord13); --warning-solid: var(--p-nord13);
+  --warning-bg: color-mix(in srgb, var(--p-nord13) 12%, var(--p-nord0)); --success: var(--p-nord14);
+  --success-solid: var(--p-nord14);
+  /* the drawn pad */
+  --device-top: #5c6578; --device-mid: #4c566a; --device-bot: #434c5e;
+  --device-edge: #191d23; --device-shine: rgb(255 255 255 / .1); --silk: #d8dee9;
+  --cap-empty: #373f4e; --metal: #eceff4; --metal-2: #d8dee9;
+}
+}
+
+/* Nord, dark */
+:root[data-theme="nord"][data-scheme="dark"] {
+  color-scheme: dark;
+  /* base: Nord's own palette */
+  --p-nord0: #2e3440; --p-nord1: #3b4252; --p-nord2: #434c5e;
+  --p-nord3: #4c566a; --p-nord4: #d8dee9; --p-nord6: #eceff4;
+  --p-nord8: #88c0d0; --p-nord11: #bf616a; --p-nord13: #ebcb8b;
+  --p-nord14: #a3be8c;
+  /* semantic */
+  --bg-window: var(--p-nord0); --bg-nav: var(--p-nord1);
+  --bg-chrome: var(--p-nord1); --bg-editor: var(--p-nord0);
+  --bg-pane: var(--p-nord0); --bg-raised: var(--p-nord1);
+  --bg-control: var(--p-nord2); --bg-control-hover: var(--p-nord3);
+  --bg-hover: var(--p-nord2); --bg-selected: var(--p-nord2);
+  --bg-selected-hover: color-mix(in srgb, var(--p-nord8) 24%, var(--p-nord0)); --border-subtle: var(--p-nord2);
+  --border-input: var(--p-nord2); --border-strong: var(--p-nord3);
+  --text: var(--p-nord6); --text-muted: var(--p-nord4);
+  --text-faint: var(--p-nord4); --text-accent: var(--p-nord8);
+  --accent: var(--p-nord8); --accent-hover: color-mix(in srgb, var(--p-nord8) 85%, var(--p-nord6));
+  --text-on-accent: var(--p-nord0); --accent-line: var(--p-nord8);
+  --focus-ring: var(--p-nord8); --danger: var(--p-nord11);
+  --danger-solid: var(--p-nord11); --danger-bg: color-mix(in srgb, var(--p-nord11) 10%, var(--p-nord0));
+  --warning: var(--p-nord13); --warning-solid: var(--p-nord13);
+  --warning-bg: color-mix(in srgb, var(--p-nord13) 12%, var(--p-nord0)); --success: var(--p-nord14);
+  --success-solid: var(--p-nord14);
+  /* the drawn pad */
+  --device-top: #5c6578; --device-mid: #4c566a; --device-bot: #434c5e;
+  --device-edge: #191d23; --device-shine: rgb(255 255 255 / .1); --silk: #d8dee9;
+  --cap-empty: #373f4e; --metal: #eceff4; --metal-2: #d8dee9;
+}
+@media (prefers-color-scheme: dark) {
+:root[data-theme="nord"][data-scheme="auto"] {
+  color-scheme: dark;
+  /* base: Nord's own palette */
+  --p-nord0: #2e3440; --p-nord1: #3b4252; --p-nord2: #434c5e;
+  --p-nord3: #4c566a; --p-nord4: #d8dee9; --p-nord6: #eceff4;
+  --p-nord8: #88c0d0; --p-nord11: #bf616a; --p-nord13: #ebcb8b;
+  --p-nord14: #a3be8c;
+  /* semantic */
+  --bg-window: var(--p-nord0); --bg-nav: var(--p-nord1);
+  --bg-chrome: var(--p-nord1); --bg-editor: var(--p-nord0);
+  --bg-pane: var(--p-nord0); --bg-raised: var(--p-nord1);
+  --bg-control: var(--p-nord2); --bg-control-hover: var(--p-nord3);
+  --bg-hover: var(--p-nord2); --bg-selected: var(--p-nord2);
+  --bg-selected-hover: color-mix(in srgb, var(--p-nord8) 24%, var(--p-nord0)); --border-subtle: var(--p-nord2);
+  --border-input: var(--p-nord2); --border-strong: var(--p-nord3);
+  --text: var(--p-nord6); --text-muted: var(--p-nord4);
+  --text-faint: var(--p-nord4); --text-accent: var(--p-nord8);
+  --accent: var(--p-nord8); --accent-hover: color-mix(in srgb, var(--p-nord8) 85%, var(--p-nord6));
+  --text-on-accent: var(--p-nord0); --accent-line: var(--p-nord8);
+  --focus-ring: var(--p-nord8); --danger: var(--p-nord11);
+  --danger-solid: var(--p-nord11); --danger-bg: color-mix(in srgb, var(--p-nord11) 10%, var(--p-nord0));
+  --warning: var(--p-nord13); --warning-solid: var(--p-nord13);
+  --warning-bg: color-mix(in srgb, var(--p-nord13) 12%, var(--p-nord0)); --success: var(--p-nord14);
+  --success-solid: var(--p-nord14);
+  /* the drawn pad */
+  --device-top: #5c6578; --device-mid: #4c566a; --device-bot: #434c5e;
+  --device-edge: #191d23; --device-shine: rgb(255 255 255 / .1); --silk: #d8dee9;
+  --cap-empty: #373f4e; --metal: #eceff4; --metal-2: #d8dee9;
+}
+}

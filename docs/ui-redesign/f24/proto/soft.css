@@ -1,0 +1,160 @@
+/* F24 D3 style "Soft": rounder and lighter, after Apple's desktop apps. It loads after proto.css and only applies
+   while <html data-style="soft">, so the switcher can compare it with the neutral grey. Panes float as rounded cards
+   on the window background, controls are filled pills without borders, floating things are frosted. */
+:root[data-style="soft"] {
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  --r: 8px; --r-card: 14px; --r-float: 16px; --gap: 8px;
+  --rail: 56px; --status: 44px;
+}
+[data-style="soft"] body { font-size: var(--fs-m); -webkit-font-smoothing: antialiased; letter-spacing: -.003em; }
+[data-style="soft"] :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; border-radius: var(--r); }
+[data-style="soft"] * { scrollbar-width: thin; scrollbar-color: var(--g5) transparent; }
+[data-style="soft"] button, [data-style="soft"] .tab, [data-style="soft"] .row, [data-style="soft"] .cap {
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease); }
+
+/* Prototype bar: quieter, still not part of the layout. */
+[data-style="soft"] .switcher { background: var(--g0); border-bottom: 0; }
+[data-style="soft"] .switcher button { border: 0; background: var(--tint); border-radius: 999px; padding: 3px 12px; }
+
+/* Window: the panes float as cards with a gap around them. The splitters sit in the gaps. */
+[data-style="soft"] #app { background: var(--g0); }
+[data-style="soft"] .body { grid-template-columns: var(--rail) var(--nav) var(--gap) 1fr; padding: var(--gap) var(--gap) 0 0; }
+[data-style="soft"] .body.room-full { grid-template-columns: var(--rail) 1fr; }
+[data-style="soft"] .nav, [data-style="soft"] .main, [data-style="soft"] .room {
+  border-radius: var(--r-card); box-shadow: none; overflow: hidden; }
+[data-style="soft"] .nav { background: var(--g2); }
+[data-style="soft"] .room { background: var(--g1); }
+
+/* Splitters: no line, a small rounded grip that shows on hover. */
+[data-style="soft"] .split.v { margin: 0; }
+[data-style="soft"] .split::after { background: transparent; border-radius: 999px; transition: background var(--dur) var(--ease); }
+[data-style="soft"] .body > .split.v::after { left: calc(50% - 2px); width: 4px; top: calc(50% - 24px); bottom: auto; height: 48px; }
+[data-style="soft"] .body > .split.v:hover::after, [data-style="soft"] .body > .split.v.dragging::after { left: calc(50% - 2px); width: 4px; background: var(--g5); }
+[data-style="soft"] .split.h::after { left: 12px; right: 12px; background: var(--line); }
+[data-style="soft"] .split.h:hover::after, [data-style="soft"] .split.h.dragging::after { background: var(--accent-line); }
+[data-style="soft"] .groups > .split.v::after { background: var(--line); }
+[data-style="soft"] .groups > .split.v:hover::after, [data-style="soft"] .groups > .split.v.dragging::after { background: var(--accent-line); }
+
+/* Rail: icons on the window background, the current room in a soft filled square. */
+[data-style="soft"] .rail { background: transparent; padding: var(--gap) 0; gap: 6px; }
+[data-style="soft"] .rail button { width: 40px; height: 40px; border-radius: var(--r); }
+[data-style="soft"] .rail button:hover { background: var(--tint); }
+[data-style="soft"] .rail button[aria-current="page"] { background: var(--sel); color: var(--text-accent); box-shadow: none; }
+[data-style="soft"] .rail svg { width: 20px; height: 20px; stroke-width: 1.7; }
+
+/* Navigator: inset rounded rows, a filled search field, headings in sentence case. */
+[data-style="soft"] .nav-head { padding: 12px 12px 8px 16px; }
+[data-style="soft"] .nav-head h2, [data-style="soft"] .problems-toggle { text-transform: none; letter-spacing: 0; font-size: var(--fs-s); font-weight: var(--fw-strong); }
+[data-style="soft"] .icon-btn { width: 26px; height: 26px; border-radius: var(--r); }
+[data-style="soft"] .icon-btn:hover { background: var(--tint-2); }
+[data-style="soft"] .search { margin: 0 10px 8px; width: calc(100% - 20px); border: 0; background: var(--tint); border-radius: var(--r); padding: 6px 10px; }
+[data-style="soft"] .search:focus { outline: 2px solid var(--focus-ring); }
+[data-style="soft"] .row { margin: 1px 6px; width: calc(100% - 12px); border-radius: var(--r); padding: 4px 10px; min-height: 28px; }
+[data-style="soft"] .row:hover { background: var(--tint); }
+[data-style="soft"] .row[aria-current="true"], [data-style="soft"] .row[aria-selected="true"] { background: var(--sel); }
+[data-style="soft"] .row .swatch { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--border-input); }
+
+/* Editor tabs: pills in the tab bar; the active tab is a raised white chip, accent text in the focused group. */
+[data-style="soft"] .group.drop { box-shadow: inset 0 0 0 2px var(--accent-line); border-radius: var(--r-card); }
+[data-style="soft"] .tabs { background: transparent; height: 42px; padding: 6px 6px 0; border-bottom: 1px solid var(--line); }
+[data-style="soft"] .tab-strip { gap: 2px; padding-bottom: 6px; }
+[data-style="soft"] .tab { border-right: 0; border-radius: var(--r); padding: 0 4px 0 12px; }
+[data-style="soft"] .tab:hover { background: var(--tint); }
+[data-style="soft"] .tab[aria-selected="true"] { background: var(--g3); }
+[data-style="soft"] .group.focused .tab[aria-selected="true"] { background: var(--sel); color: var(--text-accent); }
+[data-style="soft"] .group.focused .tab[aria-selected="true"]::before { display: none; }
+[data-style="soft"] .group.drop-right::after { top: 48px; right: 6px; bottom: 6px; border-radius: var(--r-card);
+  background: var(--bg-selected); box-shadow: inset 0 0 0 2px var(--accent-line); }
+/* Allow abort and Don't repeat: on/off chips in a segmented group; on is the accent, as a pressed toggle. */
+/* Key options: iOS-style switches, a filled accent track when on. */
+[data-style="soft"] .switch .track { width: 30px; height: 18px; background: var(--tint-2); box-shadow: inset 0 0 0 1px var(--line); }
+[data-style="soft"] .switch .track::after { width: 14px; height: 14px; }
+[data-style="soft"] .switch[aria-checked="true"] .track { background: var(--switch-on); box-shadow: none; }
+[data-style="soft"] .tab .x { border-radius: 50%; width: 18px; height: 18px; }
+[data-style="soft"] .tab-tools { padding: 0 2px 6px; }
+
+/* Controls: borderless filled pills; the primary action is the accent pill. */
+[data-style="soft"] .btn { border: 0; background: var(--tint-2); border-radius: 999px; padding: 5px 14px; font-weight: var(--fw-regular); }
+[data-style="soft"] .btn:hover { background: color-mix(in srgb, var(--text) 14%, transparent); }
+[data-style="soft"] .btn:active { transform: scale(.97); }
+[data-style="soft"] .btn[aria-pressed="true"] { background: var(--sel); color: var(--text-accent); }
+[data-style="soft"] .btn.primary { background: var(--accent); color: var(--accent-text); box-shadow: var(--shadow-control); }
+[data-style="soft"] .btn.primary:hover { background: var(--accent-hover); }
+[data-style="soft"] .seg { background: var(--tint-2); border-radius: var(--r); padding: 2px; }
+[data-style="soft"] .seg button { border-radius: calc(var(--r) - 2px); padding: 3px 12px; }
+[data-style="soft"] .seg button[aria-pressed="true"] { background: var(--seg-active-bg); color: var(--text); box-shadow: var(--shadow-control); }
+[data-style="soft"] .crumbs { padding: 10px 16px 0; }
+[data-style="soft"] .crumbs button { border-radius: calc(var(--r) - 2px); }
+[data-style="soft"] .strip { padding: 8px 16px 10px; gap: 10px; }
+[data-style="soft"] .strip .key-name { font-size: var(--fs-xl); font-weight: var(--fw-strong); letter-spacing: -.01em; border-radius: var(--r); }
+[data-style="soft"] .strip .key-name:hover, [data-style="soft"] .strip .key-name:focus { border-color: transparent; background: var(--tint); }
+[data-style="soft"] .strip .color { border-radius: 50%; border: 0; box-shadow: inset 0 0 0 1px var(--border-input); overflow: hidden; }
+/* Chrome and editor: the tabs, path and key strip sit on the chrome tone; the code is an inset rounded sheet. */
+[data-style="soft"] .main, [data-style="soft"] .group, [data-style="soft"] .problems { background: var(--chrome); }
+[data-style="soft"] .editor { font-size: var(--fs-m); line-height: 21px; margin: 0 8px 8px; border-radius: var(--r-card); background: var(--editor-bg);
+  box-shadow: inset 0 0 0 1px var(--line); }
+[data-style="soft"] .gutter { background: var(--editor-bg); padding-left: 16px; color: var(--faint); border-right: 1px solid var(--line); }
+[data-style="soft"] .group .blank { margin: 0 8px 8px; border-radius: var(--r-card); background: var(--editor-bg); box-shadow: inset 0 0 0 1px var(--line); }
+[data-style="soft"] .code { line-height: 21px; }
+
+/* Problems: part of the editor card, divided by a hairline. */
+[data-style="soft"] .problems { border-top: 1px solid var(--line); }
+[data-style="soft"] .problems-head { height: 34px; padding: 0 12px 0 8px; }
+[data-style="soft"] .problems-toggle:hover { background: var(--tint); }
+[data-style="soft"] .badge { border-radius: 999px; background: var(--tint-2); padding: 1px 7px; }
+[data-style="soft"] .badge.bad { background: color-mix(in srgb, var(--error) 18%, transparent); }
+
+/* Status bar: on the window background, with room for the pill buttons. */
+[data-style="soft"] .status { background: transparent; padding: 0 var(--gap) 0 calc(var(--rail) + 4px); gap: 16px; }
+[data-style="soft"] .status .conn.on::before { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+[data-style="soft"] .status .btn { padding: 5px 16px; }
+
+/* Floating things: frosted glass, large radius, soft wide shadow. */
+[data-style="soft"] .scrim { background: var(--scrim); backdrop-filter: blur(3px); }
+[data-style="soft"] .float { background: var(--float-bg); backdrop-filter: blur(24px) saturate(1.6); border: 0; border-radius: var(--r-float);
+  box-shadow: var(--shadow-float); }
+[data-style="soft"] .palette input { padding: 14px 18px; font-size: var(--fs-l); }
+[data-style="soft"] .palette ul { padding: 6px; }
+[data-style="soft"] .palette li { border-radius: var(--r); padding: 7px 12px; }
+[data-style="soft"] .palette li[aria-selected="true"] { background: var(--accent); color: var(--accent-text); }
+[data-style="soft"] .palette li[aria-selected="true"] .kind, [data-style="soft"] .palette li[aria-selected="true"] code { color: inherit; opacity: .75; }
+[data-style="soft"] .dialog { padding: 20px 22px; }
+[data-style="soft"] .dialog h3 { font-size: var(--fs-l); }
+[data-style="soft"] .menu { padding: 5px; border-radius: var(--r-float); }
+[data-style="soft"] .menu button { border-radius: calc(var(--r) - 2px); padding: 5px 10px; }
+[data-style="soft"] .menu button:hover { background: var(--accent); color: var(--accent-text); }
+[data-style="soft"] .toast { border-radius: 999px; padding: 9px 18px; }
+
+/* The pad: rounder caps and case, a softer drop shadow, a selection ring that follows the cap's corners. */
+[data-style="soft"] .device { border-radius: calc(var(--p) * 0.3);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .08), inset 0 -2px 0 rgb(0 0 0 / .45), 0 18px 40px rgb(0 0 0 / .28), 0 4px 10px rgb(0 0 0 / .18); }
+[data-style="soft"] .cap { border-radius: calc(var(--u) * 0.24); }
+[data-style="soft"] .cap:hover { transform: translateY(-1px); }
+[data-style="soft"] .cap:active { transform: translateY(1px); }
+[data-style="soft"] .cap[aria-selected="true"] { outline: 0; box-shadow: 0 0 0 2px var(--device-mid), 0 0 0 5px var(--accent-line), 0 2px 3px rgb(0 0 0 / .6); }
+[data-style="soft"] .pad-knob[data-on] { box-shadow: 0 4px 8px rgb(0 0 0 / .6), 0 0 0 2px var(--device-edge), 0 0 0 5px var(--accent-line); }
+[data-style="soft"] .oled, [data-style="soft"] .oled-screen { border-radius: 6px; }
+[data-style="soft"] .pad-area.flat .cap { border-radius: 12px; }
+[data-style="soft"] .knob-row { border-radius: var(--r); }
+
+/* Rooms: grouped settings in rounded inset lists. */
+[data-style="soft"] .room { padding: 28px 36px; }
+[data-style="soft"] .room h1 { font-size: var(--fs-xl); font-weight: var(--fw-strong); letter-spacing: -.02em; }
+[data-style="soft"] .setting { border-bottom: 1px solid var(--line); }
+[data-style="soft"] .padcard { border-radius: var(--r-card); padding: 12px 14px; background: var(--g2); box-shadow: 0 0 0 1px var(--line); }
+/* The code area shows focus by its caret, as the grey style does; the ring around it was noise. */
+[data-style="soft"] .code:focus-visible, [data-style="soft"] .palette input:focus-visible { outline: 0; }
+
+/* The user header in the Soft style. */
+[data-style="soft"] .uh-card { border: 0; border-radius: var(--r-card); background: var(--g1); box-shadow: none; padding: 10px 12px; }
+[data-style="soft"] .uh-card:hover { background: var(--g3); }
+[data-style="soft"] .uh-card.open { box-shadow: 0 0 0 2px var(--accent-line); }
+[data-style="soft"] .uh-icon { border-radius: var(--r); }
+[data-style="soft"] .uh-state.ok { background: var(--ok); }
+[data-style="soft"] .uh-outline { border-left: 0; margin: 0 8px 8px 0; border-radius: var(--r-card); background: var(--g2); box-shadow: inset 0 0 0 1px var(--line); }
+[data-style="soft"] .uh-item { border-radius: calc(var(--r) - 2px); }
+[data-style="soft"] .uh-bar.warn { border-radius: var(--r); margin: 0 16px 8px; }
+[data-style="soft"] .group.is-header .tabs, [data-style="soft"] .group.is-header .crumbs,
+[data-style="soft"] .group.is-header .uh-strip, [data-style="soft"] .group.is-header .uh-empty { background-color: var(--header-chrome); }
+[data-style="soft"] .group.is-header { background: var(--header-chrome); }

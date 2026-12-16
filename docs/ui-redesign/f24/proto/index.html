@@ -1,21 +1,26 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-style="soft">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>F24 D3 layout prototypes</title>
+<title>F24 D3 prototype</title>
+<link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="proto.css">
+<link rel="stylesheet" href="soft.css">
+<script src="appearance.js"></script>
 </head>
 <body>
-<!-- F24 D3, first half: two layouts in neutral grey. Throwaway: app/src never imports this folder. -->
+<!-- F24 D3: the Pad navigator in the Soft style and the published themes. Throwaway: app/src never imports this folder. -->
 <div class="switcher" role="toolbar" aria-label="Prototype">
-  <span class="switcher-title">F24 prototype</span>
-  <button type="button" data-layout="1" aria-pressed="true">1 · Explorer</button>
-  <button type="button" data-layout="2" aria-pressed="false">2 · Pad navigator</button>
-  <button type="button" data-action="reset" title="Reload the fixture and drop every edit">Reset data</button>
+  <span class="switcher-title">F24 prototype · Pad navigator</span>
+  <span id="look"></span>
+  <button type="button" data-action="reset" title="Reload the fixture, drop every edit and reset the pane sizes">Reset data</button>
 </div>
 <div id="app"></div>
 <script src="fixture.js"></script>
+<script src="header.js"></script>
 <script src="proto.js"></script>
+<script>document.getElementById('look').innerHTML = ['theme', 'scheme'].map(lookPickerHtml).join('');</script>
 </body>
 </html>
