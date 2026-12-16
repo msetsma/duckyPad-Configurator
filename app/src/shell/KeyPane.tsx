@@ -1,7 +1,8 @@
 // F24 B2: one editor group's view of a key tab. The core edits only the selected key (`State.key_editor`), so the
 // focused group's tab of that key is live: the path row, the key strip and the script box. Any other tab shows the
 // last script the page saw for it, read-only and marked; a click on its group focuses it and selects the key.
-import { useEffect } from 'react';
+import type { EditorView } from '@codemirror/view';
+import { useEffect, useState } from 'react';
 import { ScriptEditor } from '../editor/ScriptEditor';
 import type { KeyView, ScriptTab } from '../generated/core-protocol';
 import { slotName } from '../keyGrid';
@@ -42,20 +43,22 @@ export function LiveKey({ env, tab }: { env: EditorEnv; tab: KeyTab }) {
   const profile = state.profile!;
   const keyView: KeyView | null = (editor.exists && profile.keys.find((key) => key.slot === editor.slot)) || null;
 
-  // J1: a pick from the pad, the palette or Problems puts the cursor in the script once its reply came in (the box
-  // mounts again after it, `mayReplaceScript`), so the focus stays.
+  // J1: a pick from the pad, the palette or Problems puts the cursor in the script once its reply came in. The box is
+  // state here, not only `env.scriptBox`: a box built again after the cursor went in (React's StrictMode builds a new
+  // component twice) takes it too.
+  const [box, setBox] = useState<EditorView | null>(null);
   useEffect(() => {
-    const view = env.scriptBox.current;
     const want = env.cursor.current;
     if (pending || !want || (want.after !== undefined && generation <= want.after)) return;
     // An empty slot has no script box: the pick is done, and a box a later command makes (a paste) must not take it.
-    if (!view || !keyView) { env.cursor.current = null; return; }
-    placeCursor(view, want);
-    // Cleared after this commit, not in it: a mount that runs its effects twice (React's StrictMode) builds a new box
-    // the second time, and that one must take the cursor too.
+    if (!keyView) { env.cursor.current = null; return; }
+    // The box of this render may be one the reply's remount has just destroyed: wait for its successor.
+    if (!box?.dom.isConnected) return;
+    placeCursor(box, want);
+    // Cleared after this commit, not in it, for the same reason.
     const timer = setTimeout(() => { if (env.cursor.current === want) env.cursor.current = null; });
     return () => clearTimeout(timer);
-  }, [pending, generation, editor.slot, state.tab, !!keyView]);
+  }, [pending, generation, editor.slot, state.tab, !!keyView, box]);
 
   const path = <>
     <ProfileStep env={env} />
@@ -72,7 +75,7 @@ export function LiveKey({ env, tab }: { env: EditorEnv; tab: KeyTab }) {
     <ScriptEditor key={index} state={state} keyEditor={editor} readOnly={busy || !state.editable} pending={pending}
       generation={generation} onText={text.put} send={send} path={path} strip={strip} empty={empty}
       heldText={(target) => { const held = text.pending.peek(target); return held && 'text' in held ? held.text : undefined; }}
-      onView={(view) => { env.scriptBox.current = view; }} />
+      onView={(view) => { env.scriptBox.current = view; setBox(view); }} />
   );
 }
 

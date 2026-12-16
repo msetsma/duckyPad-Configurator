@@ -152,6 +152,7 @@ describe('Copy key and Paste key in the page', () => {
     await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
     await shows('Copy');
     // A click on a key puts the cursor in its script (J1): the key takes the focus back for the shortcut.
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'On Press script' })).toHaveFocus());
     screen.getByRole('button', { name: 'Key 1, Copy' }).focus();
     await user.keyboard('{Control>}c{/Control}');
     await waitFor(() => expect(clipCommands(core)).toEqual([{ name: 'copy_key', slot: 0 }]));
