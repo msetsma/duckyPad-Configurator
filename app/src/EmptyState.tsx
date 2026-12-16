@@ -1,7 +1,10 @@
 // F18 R8: the pad stage while nothing is loaded. The three ways in are buttons here, and a Connect that loaded
 // nothing leaves the core's hint (`State.connect_hint`) in view after its question is gone.
+// F8 §8: launch reopens the copy edited last; when there is none to reopen, the pad list is here, with New pad copy.
 import { Button as UiButton } from '@ui-sdk/react/button';
 import { Button } from './Button';
+import type { PadDialog } from './commands';
+import { PadList } from './PadCopies';
 import { CONNECT_KEYS } from './shortcuts';
 import type { Command, ConnectHint, Reply, State } from './generated/core-protocol';
 
@@ -12,9 +15,11 @@ interface EmptyStateProps {
   send: (command: Command) => Promise<Reply | null>;
   /** A folder picker the page opens, starting in `directory`; null for Cancel. */
   chooseFolder: (title: string, directory: string) => Promise<string | null>;
+  /** Open a pad copy dialog (New pad copy). */
+  openDialog: (dialog: PadDialog) => void;
 }
 
-export function EmptyState({ state, locked, send, chooseFolder }: EmptyStateProps) {
+export function EmptyState({ state, locked, send, chooseFolder, openDialog }: EmptyStateProps) {
   const off = !state || locked;
 
   async function openBackup(backups: string): Promise<void> {
@@ -41,6 +46,15 @@ export function EmptyState({ state, locked, send, chooseFolder }: EmptyStateProp
         </UiButton>
       </div>
       {state?.connect_hint && <Hint hint={state.connect_hint} />}
+      {state && state.pad_copies.length > 0 && (
+        <section className="empty-pads" aria-labelledby="empty-pads-title">
+          <h3 id="empty-pads-title">Your pad copies</h3>
+          <PadList state={state} locked={off} send={send} />
+        </section>
+      )}
+      <UiButton render={<Button tier="quiet" />} focusableWhenDisabled={locked} disabled={off} onClick={() => openDialog('new_pad_copy')}>
+        New pad copy...
+      </UiButton>
     </section>
   );
 }

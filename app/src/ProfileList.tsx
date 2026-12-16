@@ -28,8 +28,8 @@ interface ProfileListProps {
 
 const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
 
-function facts(summary: ProfileSummary): string {
-  const keys = plural(summary.keys, 'key');
+function facts(summary: ProfileSummary, unsaved: boolean): string {
+  const keys = plural(summary.keys, 'key') + (unsaved ? ', unsaved changes' : '');
   if (summary.problems === null) return `${keys}, scripts not checked yet`;
   return summary.problems ? `${keys}, ${plural(summary.problems, 'problem')}: Save stops on them` : keys;
 }
@@ -133,19 +133,22 @@ export function ProfileList({ state, busy, pending, asking, send, commands, dial
           style={{ gridRow: `1 / ${openAt >= 0 ? `calc(${rows.length + 1} + var(--keys-rows))` : Math.max(1, rows.length) + 1}` }}>
           {state && rows.map(({ name, row }, at) => {
             const summary: ProfileSummary | undefined = state.profile_summaries[row];
+            // F8 §7: a mark on each profile that differs from the saved copy (new, renamed, edited or moved).
+            const unsaved = !!state.marks.profiles[row]?.changed;
             return (
               <div key={row} role="none" className="profile-row" data-open={at === openAt ? '' : undefined}
-                data-problems={summary?.problems ? '' : undefined} style={{ gridRow: openAt >= 0 && at > openAt ? `calc(${at + 1} + var(--keys-rows))` : at + 1 }}>
+                data-problems={summary?.problems ? '' : undefined} data-unsaved={unsaved ? '' : undefined} style={{ gridRow: openAt >= 0 && at > openAt ? `calc(${at + 1} + var(--keys-rows))` : at + 1 }}>
                 <TabsTab value={String(row)} className="profile-tab" disabled={locked}
                   aria-describedby={summary && `profile-facts-${row}`}
                   style={summary && ({ '--swatch': summary.bg_color } as CSSProperties)} {...reorder.tabProps(row)}>{name}</TabsTab>
                 {summary && (
                   <>
                     <span className="profile-marks" aria-hidden="true">
+                      {unsaved && <span className="unsaved-mark" title="Unsaved changes" />}
                       {!!summary.problems && <span className="profile-problems"><Icon name="alert" />{summary.problems}</span>}
                       <span className="profile-keycount">{plural(summary.keys, 'key')}</span>
                     </span>
-                    <span id={`profile-facts-${row}`} hidden>{facts(summary)}</span>
+                    <span id={`profile-facts-${row}`} hidden>{facts(summary, unsaved)}</span>
                   </>
                 )}
               </div>

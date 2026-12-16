@@ -431,6 +431,24 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); out
 .unsaved { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-1); font-size: var(--text-sm);
   font-weight: 600; color: var(--ink); }
 .unsaved .dot { width: 8px; height: 8px; background: var(--accent); box-shadow: 0 0 0 1px var(--accent-line); }
+/* F8 §7: the Deploy line beside "N unsaved": quiet while the pad has the saved copy. */
+.deploy-line { font-size: var(--text-sm); color: var(--ink-2); white-space: nowrap; }
+.deploy-line:not([data-state="on_pad"]) { color: var(--ink); font-weight: 600; }
+/* F8 §7: a mark on each profile, key and the header that differs from the saved copy. F24 restyles it. */
+.unsaved-mark { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-line); }
+:is(.cap, .knob-action, .channel) { position: relative; }
+:is(.cap, .knob-action, .channel) > .unsaved-mark { position: absolute; top: 4px; right: 4px; pointer-events: none; }
+.header-btn .unsaved-mark { margin-left: var(--space-1); }
+/* F8 §6: the pad list, in its dialog and on the empty screen. */
+.pad-list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; text-align: left; }
+.pad-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2);
+  padding: var(--space-1) var(--space-2); border-radius: var(--radius-md); background: var(--surface-2); }
+.pad-list li[data-open] { box-shadow: inset 0 0 0 1px var(--accent-line); }
+.pad-list .pad-facts { display: block; color: var(--ink-2); font-size: var(--text-sm); }
+.pad-copy-form { display: grid; gap: var(--space-2); }
+.library-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.library-row code { overflow-wrap: anywhere; font-size: var(--text-sm); }
 /* Save's steps while it runs: done steps are ticked, the running one carries the accent. */
 .save-steps { display: flex; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
 .save-steps li { display: inline-flex; align-items: center; gap: 3px; padding: 0 var(--space-2); border-radius: var(--radius-sm);

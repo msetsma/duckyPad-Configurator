@@ -1,7 +1,8 @@
 // F17: the firmware update buttons. The core (here the fake, `transport/fake-flash.ts`) runs every check and asks
 // every question; these tests check that the page sends `flash_firmware` once, shows the confirm, the busy state and
-// the steps, sends the answers, and shows how it ended, and that a flash of the connected duckyPad turns Save off
-// until the next Connect. The core's order is pinned in Python (test_flash_firmware.py).
+// the steps, sends the answers, and shows how it ended. Since F8 the editor holds the pad copy, never the duckyPad:
+// a flash leaves Save on (it writes the copy) and asks nothing about its unsaved edits; Deploy checks the new
+// firmware at its own Connect. The core's order is pinned in Python (test_flash_firmware.py).
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -30,7 +31,7 @@ async function start(setup: Partial<FakeFlashSetup> = {}) {
   return { core, user };
 }
 
-/** Connect the fake's Pro: its profiles load from its drive and Save is on. */
+/** Connect the fake's Pro: its pad copy opens and Save is on. */
 async function connect(user: User) {
   await user.click(connectButton());
   await screen.findByRole('heading', { name: 'Shortcuts' });
@@ -161,38 +162,27 @@ describe('Firmware update', () => {
     expect(error).toHaveTextContent('did not answer within 300 s');
   });
 
-  it('after a flash of the connected duckyPad, Save is off until the next Connect', async () => {
+  it('after a flash with the pad copy open, Save stays on and the firmware label goes', async () => {
     const { user } = await start();
     await connect(user);
     await user.click(updateButton());
     await answer(user, 'Update firmware', 'Yes');
     const done = await question('Firmware update');
-    expect(done).toHaveTextContent(RECONNECT_TEXT);
+    expect(done).not.toHaveTextContent(RECONNECT_TEXT);
     await user.click(within(done).getByRole('button', { name: 'OK' }));
-    await vi.waitFor(() => expect(saveButton()).toBeDisabled());
-    expect(status()).toHaveTextContent('Firmware: Unknown');
+    await vi.waitFor(() => expect(status()).toHaveTextContent('Firmware: Unknown'));
+    expect(saveButton()).toBeEnabled();
   });
 
-  it('a flash that stops after the copy also turns Save off', async () => {
-    const { user } = await start({ outcome: 'stopped' });
-    await connect(user);
-    await user.click(updateButton());
-    await answer(user, 'Update firmware', 'Yes');
-    const error = await question('Firmware update');
-    expect(error).toHaveTextContent(RECONNECT_TEXT);
-    await user.click(within(error).getByRole('button', { name: 'OK' }));
-    await vi.waitFor(() => expect(saveButton()).toBeDisabled());
-  });
-
-  it('asks about unsaved changes before it writes to the connected duckyPad; No keeps Save on', async () => {
+  it('asks nothing about the unsaved edits of a pad copy: the flash does not touch the copy', async () => {
     const { core, user } = await start();
     await connect(user);
     act(() => core.publish({ unsaved: true }));
     await user.click(updateButton());
-    await answer(user, UNSAVED_TITLE, 'No');
-    await vi.waitFor(() => expect(updateButton()).toBeEnabled());
-    expect(saveButton()).toBeEnabled();
-    expect(screen.queryByRole('alertdialog', { name: 'Update firmware' })).toBeNull();
+    await answer(user, 'Update firmware', 'Yes');
+    await answer(user, 'Firmware update', 'OK');
+    expect(screen.queryByRole('alertdialog', { name: UNSAVED_TITLE })).toBeNull();
+    await vi.waitFor(() => expect(saveButton()).toBeEnabled());
   });
 
   it('puts the focus on No in each firmware question, and Escape does not answer it', async () => {
@@ -200,7 +190,7 @@ describe('Firmware update', () => {
     await connect(user);
     act(() => core.publish({ unsaved: true }));
     await user.click(fileButton());
-    for (const title of ['Local firmware file', 'Older firmware', UNSAVED_TITLE, 'Update firmware']) {
+    for (const title of ['Local firmware file', 'Older firmware', 'Update firmware']) {
       const ask = await question(title);
       await vi.waitFor(() => expect(within(ask).getByRole('button', { name: 'No' })).toHaveFocus());
       const sent = answers(core).length;

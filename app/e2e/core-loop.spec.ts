@@ -1,7 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 
 // F18 R12: the core loop of the audit's §3.2 on each target the fake core offers. Get a device in, pick a profile,
-// pick a key, change it, Save, and read what the Save changed.
+// pick a key, change it, Save, and read what the Save changed. F8: with a pad connected, Save writes its copy and
+// Deploy writes the pad.
 
 /** The commands named `name` that the page sent to the fake core, in order. */
 function sent(page: Page, name: string): Promise<unknown[]> {
@@ -17,7 +18,7 @@ async function press(page: Page, key: string): Promise<void> {
   await page.keyboard.press(key);
 }
 
-test('2020 over USB: Connect, pick a profile by shortcut, change a key, Save and read what changed', async ({ page }) => {
+test('2020 over USB: Connect, pick a profile by shortcut, change a key, Save, Deploy and read what changed', async ({ page }) => {
   await page.goto('/');
   const status = page.getByTestId('status');
   await expect(status).toContainText('Not connected');
@@ -27,7 +28,7 @@ test('2020 over USB: Connect, pick a profile by shortcut, change a key, Save and
     };
   });
   await page.getByRole('button', { name: 'Connect', exact: true }).click();
-  await expect(status).toContainText('duckyPad 2020 over USB');
+  await expect(status).toContainText('duckyPad 2020 connected');
   await expect(status).toContainText('Firmware (3.1.0): Up to date');
   await expect(page.getByRole('group', { name: 'duckyPad 2020' }).getByRole('listitem')).toHaveCount(15);
 
@@ -62,20 +63,24 @@ test('2020 over USB: Connect, pick a profile by shortcut, change a key, Save and
   await expect(repeat).toBeChecked();
   expect(await sent(page, 'set_key_color')).toEqual([{ name: 'set_key_color', color: '#ff0000' }]);
   expect(await sent(page, 'set_dont_repeat')).toEqual([{ name: 'set_dont_repeat', value: true }]);
-  await expect(page.getByText('Unsaved', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeVisible();
 
-  // Put it on the pad: the result names the changed profile, and nothing is unsaved after.
+  // Save it into the copy, then put it on the pad: the result names the changed profile, and nothing is unsaved after.
   await press(page, 'Control+s');
-  const preview = page.getByRole('alertdialog', { name: 'Save these changes?' });
+  await expect(status).toContainText('Done!');
+  await expect(page.getByText('Not deployed (1 profile)', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Deploy', exact: true }).click();
+  const preview = page.getByRole('alertdialog', { name: 'Deploy these changes?' });
   await expect(preview.getByRole('region', { name: 'Changed profiles' })).toHaveText(/Media/);
-  await preview.getByRole('button', { name: 'Save', exact: true }).click();
+  await preview.getByRole('button', { name: 'Deploy', exact: true }).click();
   await expect(status).toContainText('Done!');
   await expect(status).toContainText('Changed Media.');
-  await expect(page.getByText('Unsaved', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toHaveCount(0);
   expect(await sent(page, 'save')).toHaveLength(1);
+  expect(await sent(page, 'deploy')).toHaveLength(1);
 });
 
-test('Pro from a folder by Ctrl+O: turn the module page by key, then Save to its drive while the eject times out', async ({ page }) => {
+test('Pro from a folder by Ctrl+O: turn the module page by key, then Deploy to its drive while the eject times out', async ({ page }) => {
   await page.goto('/');
   const status = page.getByTestId('status');
   const question = page.getByRole('alertdialog');
@@ -92,23 +97,23 @@ test('Pro from a folder by Ctrl+O: turn the module page by key, then Save to its
   await press(page, '[');
   await expect(heading(page, 'Expansion module 1')).toBeVisible();
 
-  // Connect replaces the folder with the Pro's drive; its Save adds the eject and the restart.
+  // Connect replaces the folder with the Pro's copy; its Deploy saves the copy, then adds the eject and the restart.
   await page.getByRole('button', { name: 'Connect', exact: true }).click();
-  await expect(status).toContainText('duckyPad Pro drive');
+  await expect(status).toContainText('duckyPad Pro connected');
   await page.getByRole('button', { name: 'Key 1, Copy' }).click();
   await page.getByRole('checkbox', { name: 'Press any key to abort' }).click();
   await page.evaluate(() => {
     window.__fakeCore!.saveSetup = { skipped: [], staleKeyFiles: [], failSync: false, eject: 'timeout' };
   });
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await question.getByRole('button', { name: 'Save', exact: true }).click(); // the preview (F21)
+  await page.getByRole('button', { name: 'Deploy', exact: true }).click();
+  await question.getByRole('button', { name: 'Deploy', exact: true }).click(); // the preview
   await expect(question).toContainText('Do not unplug the duckyPad');
   const steps = page.getByRole('list', { name: 'Save steps' });
   await expect(steps.getByRole('listitem')).toHaveText(['Compile', 'Backup', 'Write', 'Eject', 'Reboot']);
   await expect(steps.locator('[aria-current="step"]')).toHaveText('Eject');
   await question.getByRole('button', { name: 'OK' }).click();
   await expect(status).toContainText('Saved, but not ejected');
-  await expect(page.getByText('Unsaved', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toHaveCount(0);
 });
 
 test('a script error stops Save and names its key; the fixed script saves', async ({ page }) => {
@@ -131,7 +136,7 @@ test('a script error stops Save and names its key; the fixed script saves', asyn
   await expect(question).toContainText('Backup save failed');
   await question.getByRole('button', { name: 'OK' }).click();
   await expect(status).toContainText('Save FAILED!');
-  await expect(page.getByText('Unsaved', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeVisible();
 
   await script.click();
   await page.keyboard.press('Control+End');

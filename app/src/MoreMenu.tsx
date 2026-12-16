@@ -19,6 +19,7 @@ import { AppUpdateDialog } from './AppUpdateDialog';
 import { MENU_SECTIONS, type MenuDialog, type PageCommand } from './commands';
 import type { Command, Reply, State } from './generated/core-protocol';
 import { Button } from './Button';
+import { NewPadCopyDialog, PadListDialog, RenamePadCopyDialog } from './PadCopies';
 import { EXPORT_LOCATION } from './profileTransfer';
 import { SettingsDialog, type SettingsProps } from './SettingsDialog';
 import { ShortcutSheet, useSheetKey } from './ShortcutSheet';
@@ -81,6 +82,7 @@ export function MoreMenu({ state, disabled, blocked, commands, menu, send, choos
       )}
       {dialog === 'shortcuts' && <ShortcutSheet onClose={close} />}
       {dialog === 'settings' && <SettingsDialog {...settings} onClose={close} />}
+      <PadDialogs state={state} dialog={dialog} setDialog={setDialog} locked={disabled} send={send} />
       {typeof dialog === 'object' && dialog !== null && (
         <AppUpdateDialog tag={dialog.update} busy={!!state.operation} install={installUpdate}
           openReleases={() => void send({ name: 'open_link', link: 'releases' })} onClose={close} />
@@ -93,6 +95,22 @@ export function MoreMenu({ state, disabled, blocked, commands, menu, send, choos
       )}
     </>
   );
+}
+
+/** The pad copy dialog that is open (F8 §6), if any. The empty screen opens them too. */
+export function PadDialogs({ state, dialog, setDialog, locked, send }: {
+  state: State;
+  dialog: MenuDialog;
+  setDialog: (dialog: MenuDialog) => void;
+  locked: boolean;
+  send: (command: Command) => Promise<Reply | null>;
+}) {
+  const close = () => setDialog(null);
+  if (dialog === 'pad_list')
+    return <PadListDialog state={state} locked={locked} send={send} onNew={() => setDialog('new_pad_copy')} onClose={close} />;
+  if (dialog === 'new_pad_copy') return <NewPadCopyDialog locked={locked} send={send} onClose={close} />;
+  if (dialog === 'rename_pad_copy') return <RenamePadCopyDialog state={state} locked={locked} send={send} onClose={close} />;
+  return null;
 }
 
 /** The export picker (I5, I10) and its folder dialog (I6): Cancel in the folder dialog keeps the picker open. */

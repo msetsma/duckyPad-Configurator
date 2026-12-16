@@ -297,7 +297,7 @@ describe('key settings in the app', () => {
     });
     await vi.waitFor(() => expect(within(screen.getByRole('list', { name: 'Keys' })).getByText('Paste')).toBeInTheDocument());
     expect(screen.getByRole('checkbox', { name: 'Press any key to abort' })).toBeChecked();
-    expect(screen.getByText('Unsaved')).toBeInTheDocument();
+    expect(screen.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeInTheDocument();
   });
 
   it('sends a held name before a command even when the box keeps the focus', async () => {

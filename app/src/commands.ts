@@ -5,6 +5,8 @@ import type { Command, OpenLink, Reply, State } from './generated/core-protocol'
 import { copyCommand, pasteCommand } from './keyClipboard';
 import { undoLabel } from './keyUndo';
 import { importProfile } from './profileTransfer';
+import { padLabel } from './PadCopies';
+import { deployReady } from './SaveButton';
 import { hasModules } from './shortcuts';
 import { ZOOM_STEPS, type Zoom } from './zoom';
 
@@ -19,15 +21,19 @@ const RESOURCE_LINKS: readonly [OpenLink['link'], string][] = [
 ];
 
 /** The dialog the More menu has open; one at a time. */
-export type MenuDialog = 'export' | 'shortcuts' | 'settings' | { update: string } | null;
+export type MenuDialog = 'export' | 'shortcuts' | 'settings' | PadDialog | { update: string } | null;
+
+/** F8 §6: the pad copy dialogs (`PadCopies.tsx`), opened from the More menu, the palette and the empty screen. */
+export type PadDialog = 'pad_list' | 'new_pad_copy' | 'rename_pad_copy';
 
 /** The profile dialog that is open (`ProfileActions.tsx`); one at a time. */
 export type ProfileDialog = 'new_profile' | 'duplicate_profile' | 'rename_profile' | 'move_profile_to';
 
 /** Where a command's control lives. The More menu shows the first five, a separator between each. */
-export type CommandSection = 'transfer' | 'stdlib' | 'links' | 'update' | 'app' | 'device' | 'profile' | 'view';
+export type CommandSection = 'pads' | 'transfer' | 'stdlib' | 'links' | 'update' | 'app' | 'device' | 'profile' | 'view';
 
-export const MENU_SECTIONS: readonly CommandSection[] = ['transfer', 'stdlib', 'links', 'update', 'app'];
+/** The More menu's sections; the pad copies come first until F24 B3 moves them to the device view. */
+export const MENU_SECTIONS: readonly CommandSection[] = ['pads', 'transfer', 'stdlib', 'links', 'update', 'app'];
 
 export interface PageCommand {
   readonly id: string;
@@ -58,9 +64,26 @@ export interface CommandContext {
   readonly zoom: Zoom;
 }
 
-/** Every command of the page, in the More menu's order first. */
+/** Every command of the page; the More menu orders its sections by `MENU_SECTIONS`. */
 export function pageCommands(ctx: CommandContext): readonly PageCommand[] {
-  return [...menuCommands(ctx), ...deviceCommands(ctx), ...Object.values(profileCommands(ctx)), ...viewCommands(ctx)];
+  // The pad copy commands come last, so a palette search for "rename" finds Rename profile first.
+  return [...menuCommands(ctx), ...deviceCommands(ctx), ...Object.values(profileCommands(ctx)), ...viewCommands(ctx),
+    ...padCommands(ctx)];
+}
+
+/** F8 §6: the pad list, New pad copy and Rename pad copy, and in the palette one Open per copy in the library. */
+function padCommands({ state, locked, send, openDialog }: CommandContext): PageCommand[] {
+  const open = state.pad_copy?.folder;
+  return [
+    { id: 'pad_list', section: 'pads', label: 'Pad copies...', disabled: locked, run: () => openDialog('pad_list') },
+    { id: 'new_pad_copy', section: 'pads', label: 'New pad copy...', disabled: locked, run: () => openDialog('new_pad_copy') },
+    { id: 'rename_pad_copy', section: 'pads', label: 'Rename pad copy...', disabled: locked || !state.pad_copy,
+      run: () => openDialog('rename_pad_copy') },
+    ...state.pad_copies.filter((row) => row.folder !== open && row.model).map((row): PageCommand => ({
+      id: `open_pad_copy:${row.folder}`, section: 'device', label: `Open pad copy: ${padLabel(row)}`, disabled: locked,
+      run: () => void send({ name: 'open_pad_copy', folder: row.folder }),
+    })),
+  ];
 }
 
 function menuCommands({ state, locked, send, latest, openDialog, expectFetch }: CommandContext): PageCommand[] {
@@ -94,6 +117,9 @@ function deviceCommands({ state, locked, send }: CommandContext): PageCommand[] 
     { id: 'open_folder', section: 'device', label: 'Open folder', keys: 'Ctrl+O', disabled: locked, run: sender({ name: 'open_folder' }) },
     { id: 'connect', section: 'device', label: 'Connect', keys: 'Ctrl+Shift+K', disabled: locked, run: sender({ name: 'connect' }) },
     { id: 'save', section: 'device', label: 'Save', keys: 'Ctrl+S', disabled: locked || !state.editable, run: sender({ name: 'save' }) },
+    // F8: Deploy has no shortcut; the palette has it while a pad copy is open.
+    ...(state.pad_copy ? [{ id: 'deploy', section: 'device', label: 'Deploy', disabled: locked || !deployReady(state),
+      run: sender({ name: 'deploy' }) } as const] : []),
     { id: 'update_firmware', section: 'device', label: 'Update firmware', disabled: locked,
       run: sender({ name: 'flash_firmware', source: 'latest' }) },
     { id: 'flash_file', section: 'device', label: 'Flash a file...', disabled: locked, run: sender({ name: 'flash_firmware', source: 'file' }) },

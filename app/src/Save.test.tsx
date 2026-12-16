@@ -12,7 +12,7 @@ type User = ReturnType<typeof userEvent.setup>;
 
 const status = () => screen.getByTestId('status');
 const saveButton = () => screen.getByRole('button', { name: /^(Save|Saving\.\.\.)$/ });
-const badge = () => screen.queryByText('Unsaved', { exact: true });
+const badge = () => screen.queryByText(/^(\d+ )?[Uu]nsaved$/);
 const saves = (core: FakeCore) => core.sent.filter((m) => m.type === 'cmd' && m.command.name === 'save').length;
 
 async function start() {

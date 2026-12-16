@@ -28,11 +28,13 @@ import type { KeySettingCommand } from '../KeySettings';
 import { fakeExport, fakeImport } from './fake-transfer';
 import { FakeScripts } from './fake-script-editor';
 import FAKE_KEYWORDS from './fake-keywords.json';
-import { contractTree, fakeTree } from './fake-tree';
+import { contractTree, fakeTree, type FakeTree } from './fake-tree';
 import { fakeSave, type FakeSaveSetup, type SaveHost } from './fake-save';
 import { DEFAULT_CONNECT, FW_UNKNOWN, fakeConnect, type ConnectHost, type FakeConnectSetup } from './fake-connect';
 import { DEFAULT_FLASH, fakeFlash, type FakeFlashSetup, type FlashHost } from './fake-flash';
-import { FAKE_LIBRARY, connected, runPadCopyCommand, type PadCopyHost } from './fake-pad-copies';
+import {
+  DEFAULT_PAD_COPIES, FAKE_LIBRARY, FakePadCopies, deployChanges, type DeployEnd, type FakePadCopySetup, type PadCopyHost,
+} from './fake-pad-copies';
 
 export interface FakeOptions {
   /** The protocol the fake core speaks; another value than the app's makes it refuse the hello. */
@@ -75,11 +77,12 @@ const IDLE: Omit<State, 'version'> = {
   fw_update: FW_UNKNOWN,
   connect_hint: null,
   backups_dir: '/appdata/profile_backups',
-  settings: { backup_keep: 20, ui_scale: 1, save_preview: true, library_root: FAKE_LIBRARY },
+  settings: { backup_keep: 20, ui_scale: 1, save_preview: true, deploy_preview: true, library_root: FAKE_LIBRARY },
   pad_copy: null,
   pad_connected: false,
   deploy_line: null,
   marks: { profiles: [], removed: 0, header: false, count: 0 },
+  pad_copies: [],
 };
 
 type Waiter = (value: unknown) => void;
@@ -116,6 +119,8 @@ export class FakeCore implements Transport {
   profileCount = 2;
   /** How a fake firmware update ends (tests change it). */
   flashSetup: FakeFlashSetup = DEFAULT_FLASH;
+  /** The pad copies in the library and whether Connect finds the pad changed (F8; `fake-pad-copies.ts`). */
+  padCopySetup: FakePadCopySetup = DEFAULT_PAD_COPIES;
   private attached = false;
   private exitCode: number | null = null;
   private exited = false;
@@ -166,6 +171,7 @@ export class FakeCore implements Transport {
   });
 
   private readonly library = new FakeSnippets(this.clipboard, (snippets) => this.publish({ snippets }));
+  private readonly padCopies = new FakePadCopies(this.padCopyHost());
 
   constructor(options: FakeOptions = {}) {
     this.protocol = options.protocol ?? PROTOCOL;
@@ -209,8 +215,8 @@ export class FakeCore implements Transport {
       case 'connect':
         return void this.operation(msg.id, command.name, async () => {
           if ((await this.requestFlush()) === undefined) return 'cancelled';
-          if (this.state.unsaved && await this.ask({ kind: 'askyesno_warning', title: 'Unsaved changes',
-            message: 'Some changes are not saved. Connecting replaces them.\n\nConnect without saving?' }) !== true) return;
+          // F8: with a pad copy open, Connect asks only when it opens another copy (`fake-pad-copies.ts`).
+          if ((command.name !== 'connect' || !this.state.pad_copy) && !(await this.mayReplace())) return;
           if (command.name === 'connect') return fakeConnect(this.connectHost());
           return this.openFolder(command.path ?? null);
         });
@@ -355,7 +361,11 @@ export class FakeCore implements Transport {
       case 'set_library_root':
         // The fake has no last-open copy to reopen, so it settles the page's start-up command at once: no flush,
         // no busy frame, and no question id taken (the core runs it as an operation, F8 §8).
-        await runPadCopyCommand(this.padCopyHost(), command);
+        await this.padCopies.run(command);
+        return this.reply(msg.id);
+      case 'set_deploy_preview':
+        if (typeof command.on !== 'boolean') return this.reply(msg.id, 'bad_message', 'on: true or false');
+        this.publish({ settings: { ...this.state.settings, deploy_preview: command.on } });
         return this.reply(msg.id);
       case 'deploy':
       case 'open_pad_copy':
@@ -363,7 +373,7 @@ export class FakeCore implements Transport {
       case 'rename_pad_copy':
         return void this.operation(msg.id, command.name, async () => {
           if ((await this.requestFlush()) === undefined) return 'cancelled';
-          return runPadCopyCommand(this.padCopyHost(), command);
+          return this.padCopies.run(command);
         });
       case 'save':
         return void this.operation(msg.id, command.name, async () => {
@@ -566,10 +576,40 @@ export class FakeCore implements Transport {
   private padCopyHost(): PadCopyHost {
     return {
       state: () => this.state,
+      setup: () => this.padCopySetup,
       ask: (question) => this.ask(question),
       publish: (change) => this.publish(change),
       save: () => fakeSave(this.saveHost()),
+      load: (root, model, empty) => this.loadTree(root, model === 'pro' ? 'pro' : 'dp20', 'local_dir', this.state.fw_update, empty),
+      saved: () => this.savedProfiles,
+      snapshot: () => this.copySnapshot(),
+      mayReplace: () => this.mayReplace(),
+      deployWrite: async (last, preview) => {
+        // Deploy is Save on the pad (F8 §4): Save's checks and steps, against the pad's profiles (L), not the copy.
+        let end: DeployEnd = 'not_written';
+        const host: SaveHost = {
+          ...this.saveHost(),
+          targetNames: () => [...last.keys()],
+          changes: () => deployChanges(this.copySnapshot(), last),
+          syncStarted: () => void (end = 'interrupted'),
+          saved: () => void (end = 'done'),
+        };
+        const connection = this.state.pad_copy?.model === 'pro' ? 'usb_drive' : 'hid';
+        await fakeSave(host, { connection, preview, asksDelete: true });
+        return end;
+      },
     };
+  }
+
+  /** The saved profiles with their scripts, by name, for the pad copies' compares (`fake-pad-copies.ts`). */
+  private copySnapshot(): ReadonlyMap<string, string> {
+    return new Map(this.savedProfiles.map((p) => [p.name, JSON.stringify([p, this.scripts.profileScripts(p.name)])]));
+  }
+
+  /** The unsaved question before a load replaces the model (B142); true when there is nothing to lose or Yes. */
+  private async mayReplace(): Promise<boolean> {
+    return !this.state.unsaved || await this.ask({ kind: 'askyesno_warning', title: 'Unsaved changes',
+      message: 'Some changes are not saved. Connecting replaces them.\n\nConnect without saving?' }) === true;
   }
 
   private profilesChanged(): boolean {
@@ -599,9 +639,9 @@ export class FakeCore implements Transport {
   }
 
   /** The sample profiles as the loaded tree of `root`, the first one selected (`select_root_folder`). */
-  private loadTree(root: string, model: 'pro' | 'dp20', connection: State['connection'], fw: State['fw_update']): void {
+  private loadTree(root: string, model: 'pro' | 'dp20', connection: State['connection'], fw: State['fw_update'], empty = false): void {
     const pro = model === 'pro';
-    const tree = contractTree(root) ?? fakeTree(this.profileCount);
+    const tree: FakeTree = empty ? { profiles: [], scripts: new Map() } : contractTree(root) ?? fakeTree(this.profileCount);
     this.profiles = [...tree.profiles];
     this.savedProfiles = [...tree.profiles];
     this.noticeTaken = false;
@@ -613,7 +653,7 @@ export class FakeCore implements Transport {
       target_unknown: false, fw_update: fw,
       root_path: root, device_model: model, connection,
       profile_names: this.profiles.map((profile) => profile.name), editable: true, max_profiles: pro ? 63 : 31, unsaved: false,
-      selected_profile: 0, profile: tree.profiles[0], expansion_page: 0,
+      selected_profile: tree.profiles.length ? 0 : null, profile: tree.profiles[0] ?? null, expansion_page: 0,
       selected_key: null, key_editor: null, tab: 'press', user_header: '', header_check: null,
       key_name_limit: nameLimit(model, tree.profiles[0]),
       visible_slots: pro ? IDLE.visible_slots : IDLE.visible_slots.filter((slot) => slot < 20 && slot % 4 !== 3),
@@ -629,9 +669,11 @@ export class FakeCore implements Transport {
       progress: (text) => this.progress(text),
       openFolder: async () => void await this.openFolder(null),
       reset: () => this.publish({ editable: false, selected_key: null, key_editor: null }),
+      // F8: the pad loads into a scratch session; the editor gets the pad's copy, a local folder in the library.
       load: async (device, root, label) => {
-        await this.loadTree(root, device.model === 'pro' ? 'pro' : 'dp20', device.model === 'pro' ? 'usb_drive' : 'hid', label);
-        if (device.model !== 'unknown') this.publish(connected(device.model, device.serial)); // F8: the pad's copy opens
+        if (device.model === 'unknown') return;
+        this.publish({ fw_update: label });
+        await this.padCopies.connected(device.model, device.serial);
       },
       opened: (link) => void this.opened.push(`link:${link}`),
       hint: (hint) => this.publish({ connect_hint: hint }),
@@ -673,8 +715,8 @@ export class FakeCore implements Transport {
         this.savedProfiles = [...this.profiles];
         this.uncompiled = false;
         this.scripts.markSaved();
-        this.publish({ target_unknown: false, unsaved: false,
-          ...(this.state.pad_copy ? { deploy_line: { state: 'not_deployed', profiles: 1 } as const } : {}) });
+        this.publish({ target_unknown: false, unsaved: false });
+        if (this.state.pad_copy) this.publish({ deploy_line: this.padCopies.line() });
       },
     };
   }

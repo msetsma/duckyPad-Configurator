@@ -17,7 +17,7 @@ test('select, drag to swap, carry with the keyboard and rotate on a Pro', async 
   await copy.dragTo(page.getByRole('button', { name: 'Key 6, empty' }));
   const moved = page.getByRole('button', { name: 'Key 6, Copy' });
   await expect(moved).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('Unsaved')).toBeVisible();
+  await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeVisible();
 
   // Keyboard: M carries the key, an arrow picks the slot, Enter drops it there.
   await moved.focus();
@@ -55,7 +55,7 @@ test('remove a key and bring it back with Ctrl+Z or Undo remove (K10)', async ({
   await expect(page.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('tab', { name: 'Script' }).click();
   await expect(page.getByRole('textbox', { name: 'On Press script' })).toContainText('CONTROL c');
-  await expect(page.getByText('Unsaved')).toBeHidden();
+  await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeHidden();
   await page.getByRole('tab', { name: 'Key', exact: true }).click();
 
   await remove.click();

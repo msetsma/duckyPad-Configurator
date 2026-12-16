@@ -18,7 +18,7 @@ test('save a key, rename it, insert across profiles, undo and remove the snippet
   await button('Apply').click();
   const row = page.getByRole('listitem', { name: 'Copy selection' });
   await expect(row).toBeVisible();
-  await expect(page.getByText('Unsaved', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toHaveCount(0);
 
   await tab('Media').click();
   await expect(button('Insert')).toBeDisabled();

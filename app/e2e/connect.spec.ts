@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('connect: pick one of two duckyPads by keyboard, then save to it with an update offered', async ({ page }) => {
+test('connect: pick one of two duckyPads by keyboard, save its copy and deploy it, with an update offered', async ({ page }) => {
   await page.goto('/');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const status = page.getByTestId('status');
@@ -22,7 +22,7 @@ test('connect: pick one of two duckyPads by keyboard, then save to it with an up
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(picker).toHaveCount(0);
-  await expect(status).toContainText('duckyPad Pro drive');
+  await expect(status).toContainText('duckyPad Pro connected'); // F8: its pad copy opens
   await expect(page.getByRole('heading', { name: 'Shortcuts' })).toBeVisible();
 
   const update = button('Firmware (3.10.0): Update available! Click me!');
@@ -30,9 +30,11 @@ test('connect: pick one of two duckyPads by keyboard, then save to it with an up
   await expect.poll(() => page.evaluate(() => window.__fakeCore?.opened ?? [])).toEqual(['link:firmware_update']);
 
   await expect(button('Save')).toBeEnabled(); // the link's reply came: Ctrl+S is not dropped as a second command
-  await page.keyboard.press('Control+s');
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Save', exact: true }).click(); // the preview (F21)
+  await page.keyboard.press('Control+s'); // Save writes the copy: no preview (F8)
   await expect(status).toContainText('Done!');
+  await button('Deploy').click();
+  await page.getByRole('alertdialog', { name: 'Deploy these changes?' }).getByRole('button', { name: 'Deploy', exact: true }).click();
+  await expect(page.getByText('On the pad', { exact: true })).toBeVisible();
   await expect(button('Connect')).toBeEnabled();
 });
 

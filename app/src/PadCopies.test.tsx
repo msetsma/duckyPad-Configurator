@@ -1,0 +1,192 @@
+// F8 S4: the pad copies in the page. The pad list, New and Rename pad copy, the empty screen's list, the status bar
+// of §7 (the copy, its pad, "N unsaved", the Deploy line, Save and Deploy), the marks and the two settings. The core's
+// side is pinned in Python (test_pad_copies.py); the fake follows it (`transport/fake-pad-copies.ts`).
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from './App';
+import type { Command, LibraryCopyView } from './generated/core-protocol';
+import { FakeCore } from './transport/fake';
+
+type User = ReturnType<typeof userEvent.setup>;
+
+const status = () => screen.getByTestId('status');
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const deployButton = () => button(/^(Deploy|Deploying\.\.\.)$/);
+const saveButton = () => button(/^(Save|Saving\.\.\.)$/);
+const commands = (core: FakeCore): Command[] => core.sent.flatMap((m) => (m.type === 'cmd' ? [m.command] : []));
+const named = (core: FakeCore, name: Command['name']) => commands(core).filter((c) => c.name === name);
+const DESK: LibraryCopyView = { folder: 'new-1', pad_name: 'Desk', model: '2020', serial: null, last_deploy: null };
+
+async function start(core = new FakeCore()) {
+  const user = userEvent.setup();
+  render(<App transport={core} />);
+  await waitFor(() => expect(button('Open folder')).toBeEnabled());
+  return { core, user };
+}
+
+async function connect(user: User) {
+  await user.click(button('Connect'));
+  await waitFor(() => expect(deployButton()).toBeEnabled());
+}
+
+async function menuItem(user: User, name: string) {
+  await user.click(button(/^More/));
+  await user.click(await screen.findByRole('menuitem', { name }));
+}
+
+/** Send one command as a page control would; the fake takes it at once. */
+function command(core: FakeCore, id: number, cmd: Command) {
+  act(() => void core.send({ type: 'cmd', id, command: cmd }));
+}
+
+beforeEach(() => localStorage.clear());
+
+describe('the status bar with a pad copy (F8 §7)', () => {
+  it('names the copy and its pad, then the Deploy line, Save and Deploy, in that order', async () => {
+    const { user } = await start();
+    expect(screen.queryByRole('button', { name: 'Deploy' })).toBeNull(); // nothing open: no Deploy
+    await connect(user);
+    expect(status()).toHaveTextContent('duckyPad Pro');
+    expect(status()).toHaveTextContent('duckyPad Pro connected');
+    const actions = document.querySelector('.statusbar .actions')!;
+    const order = [...actions.querySelectorAll('.deploy-line, button')].map((e) => e.textContent);
+    expect(order.slice(-3)).toEqual(['On the pad', 'Save', 'Deploy']);
+    expect(saveButton()).not.toHaveClass('primary');
+    expect(deployButton()).not.toHaveClass('primary');
+  });
+
+  it('counts the unsaved profiles, marks the row and the key, and makes Save the accent', async () => {
+    const { core, user } = await start();
+    await connect(user);
+    command(core, 900, { name: 'move_key', source: 0, destination: 5 });
+    await waitFor(() => expect(screen.getByText('1 unsaved')).toBeInTheDocument());
+    expect(saveButton()).toHaveClass('primary');
+    const row = screen.getByRole('tab', { name: 'Shortcuts' }).closest('.profile-row');
+    expect(row).toHaveAttribute('data-unsaved');
+    expect(document.getElementById('profile-facts-0')).toHaveTextContent('unsaved changes');
+    const marked = [...document.querySelectorAll('.cap.key-unsaved')].map((cap) => cap.getAttribute('data-slot'));
+    expect(marked).toEqual(['0', '5']);
+
+    await user.click(saveButton()); // a pad copy: no preview
+    await waitFor(() => expect(screen.getByText('Not deployed (1 profile)')).toBeInTheDocument());
+    expect(document.querySelectorAll('.cap.key-unsaved')).toHaveLength(0);
+    expect(deployButton()).toHaveClass('primary');
+    expect(saveButton()).not.toHaveClass('primary');
+  });
+});
+
+describe('Deploy (J19: Deploy, then Deploy in the preview)', () => {
+  it('writes the saved copy to the pad in two clicks', async () => {
+    const { core, user } = await start();
+    await connect(user);
+    command(core, 900, { name: 'move_key', source: 0, destination: 5 });
+    await user.click(saveButton());
+    await waitFor(() => expect(deployButton()).toHaveClass('primary'));
+    await user.click(deployButton());
+    const preview = await screen.findByRole('alertdialog', { name: 'Deploy these changes?' });
+    expect(preview).toHaveTextContent('Changed 1Shortcuts');
+    await user.click(within(preview).getByRole('button', { name: 'Deploy' }));
+    await waitFor(() => expect(screen.getByText('On the pad')).toBeInTheDocument());
+    expect(status()).toHaveTextContent('Done!');
+  });
+
+  it('is off, with the reason, while the copy is not linked or its pad not connected', async () => {
+    const { core } = await start();
+    command(core, 900, { name: 'new_pad_copy', model: 'pro', pad_name: 'Desk' });
+    await waitFor(() => expect(status()).toHaveTextContent('Desk'));
+    expect(status()).toHaveTextContent('Not linked to a duckyPad Pro yet');
+    expect(screen.getByText('Not deployed yet')).toBeInTheDocument();
+    expect(deployButton()).toHaveAttribute('aria-disabled', 'true');
+    expect(deployButton()).toHaveAttribute('title', expect.stringContaining('link it'));
+  });
+
+  it('skips its preview with "Show Deploy preview" off', async () => {
+    const { core, user } = await start();
+    await menuItem(user, 'Settings...');
+    const dialog = await screen.findByRole('dialog', { name: 'Settings' });
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Show Deploy preview' }));
+    await waitFor(() => expect(named(core, 'set_deploy_preview')).toEqual([{ name: 'set_deploy_preview', on: false }]));
+    expect(localStorage.getItem('duckypad.deployPreview')).toBe('off');
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await connect(user);
+    await user.click(deployButton());
+    await waitFor(() => expect(status()).toHaveTextContent('Done!'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+});
+
+describe('the pad list (F8 §6)', () => {
+  it('lists the copies in the More menu and opens another one', async () => {
+    const core = new FakeCore();
+    core.padCopySetup = { ...core.padCopySetup, copies: [DESK] };
+    const { user } = await start(core);
+    await connect(user);
+    await menuItem(user, 'Pad copies...');
+    const dialog = await screen.findByRole('dialog', { name: 'Pad copies' });
+    const rows = within(dialog).getAllByRole('listitem').map((li) => li.textContent);
+    expect(rows).toEqual([expect.stringContaining('Desk'), expect.stringMatching(/duckyPad Pro \(open\).*serial DP24-4F21/)]);
+    await user.click(within(dialog).getByRole('button', { name: 'Open Desk' }));
+    await waitFor(() => expect(status()).toHaveTextContent('Desk'));
+    expect(named(core, 'open_pad_copy')).toEqual([{ name: 'open_pad_copy', folder: 'new-1' }]);
+    expect(screen.queryByRole('dialog', { name: 'Pad copies' })).toBeNull();
+  });
+
+  it('makes a new copy of the model chosen and renames the open one', async () => {
+    const { core, user } = await start();
+    await menuItem(user, 'New pad copy...');
+    let dialog = await screen.findByRole('dialog', { name: 'New pad copy' });
+    expect(within(dialog).getByRole('button', { name: 'Make the copy' })).toBeDisabled();
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Model' }), '2020');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Spare');
+    await user.click(within(dialog).getByRole('button', { name: 'Make the copy' }));
+    await waitFor(() => expect(named(core, 'new_pad_copy')).toEqual([{ name: 'new_pad_copy', model: '2020', pad_name: 'Spare' }]));
+    await waitFor(() => expect(status()).toHaveTextContent('Spare'));
+
+    await menuItem(user, 'Rename pad copy...');
+    dialog = await screen.findByRole('dialog', { name: 'Rename pad copy' });
+    const name = within(dialog).getByRole('textbox', { name: 'Name' });
+    expect(name).toHaveValue('Spare');
+    await user.clear(name);
+    await user.type(name, 'Office{Enter}');
+    await waitFor(() => expect(status()).toHaveTextContent('Office'));
+    expect(named(core, 'rename_pad_copy')).toEqual([{ name: 'rename_pad_copy', pad_name: 'Office' }]);
+  });
+
+  it('shows on the empty screen, where Open opens a copy', async () => {
+    const core = new FakeCore();
+    core.padCopySetup = { ...core.padCopySetup, copies: [DESK] };
+    const { user } = await start(core);
+    const list = await screen.findByRole('list', { name: 'Pad copies' });
+    expect(list).toHaveTextContent('not linked to a duckyPad yet, never deployed');
+    await user.click(within(list).getByRole('button', { name: 'Open Desk' }));
+    await waitFor(() => expect(status()).toHaveTextContent('Desk'));
+  });
+
+  it('offers each other copy in the command palette', async () => {
+    const core = new FakeCore();
+    core.padCopySetup = { ...core.padCopySetup, copies: [DESK] };
+    const { user } = await start(core);
+    await user.keyboard('{Control>}k{/Control}');
+    const palette = await screen.findByRole('dialog');
+    await user.keyboard('Open pad copy');
+    expect(await within(palette).findByRole('option', { name: /Open pad copy: Desk/ })).toBeInTheDocument();
+  });
+});
+
+describe('Settings: Profile library folder (F8 §1)', () => {
+  it('shows the folder, changes it with the folder picker and goes back to the default', async () => {
+    const { core, user } = await start();
+    await menuItem(user, 'Settings...');
+    const dialog = await screen.findByRole('dialog', { name: 'Settings' });
+    expect(within(dialog).getByLabelText('Library folder')).toHaveTextContent('/home/user/.duckypad_config');
+    await user.click(within(dialog).getByRole('button', { name: 'Change...' }));
+    await waitFor(() => expect(within(dialog).getByLabelText('Library folder')).toHaveTextContent('/example/profiles'));
+    expect(localStorage.getItem('duckypad.libraryRoot')).toBe('/example/profiles');
+    await user.click(within(dialog).getByRole('button', { name: 'Use ~/.duckypad_config' }));
+    await waitFor(() => expect(within(dialog).getByLabelText('Library folder')).toHaveTextContent('/home/user/.duckypad_config'));
+    expect(named(core, 'set_library_root').map((c) => c.name === 'set_library_root' && c.path)).toEqual([null, '/example/profiles', null]);
+    expect(localStorage.getItem('duckypad.libraryRoot')).toBeNull();
+    vi.restoreAllMocks();
+  });
+});

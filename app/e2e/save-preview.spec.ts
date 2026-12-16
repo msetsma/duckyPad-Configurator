@@ -20,7 +20,7 @@ test('a renamed and a removed profile show before anything is written; Cancel ke
   const status = page.getByTestId('status');
   const question = page.getByRole('alertdialog');
   const preview = page.getByRole('alertdialog', { name: 'Save these changes?' });
-  const unsaved = page.getByText('Unsaved', { exact: true });
+  const unsaved = page.getByText(/^(\d+ )?[Uu]nsaved$/);
   await openFolder(page);
 
   await profileAction(page, 'Rename');

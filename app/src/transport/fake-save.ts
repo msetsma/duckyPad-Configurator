@@ -3,6 +3,8 @@
 // load and target would add: skipped paths, old key files, a sync that fails part way.
 // Its steps and result go out as `save_feedback` sends them (F18 R9). With `State.settings.save_preview` on, the
 // last question before the writes is the preview of what the sync changes (F21).
+// F8: a Save into a pad copy asks neither the preview nor "Delete profiles?"; both are Deploy's, which runs the
+// same steps on the pad (`SaveTarget`, `fake-pad-copies.ts`).
 import type { ConnectionKind, Question, SaveResult, SaveStep, SaveStepName, State } from '../generated/core-protocol';
 
 type Ask = (question: Omit<Question, 'type' | 'id' | 'choices' | 'devices' | 'buttons' | 'preview' | 'diff'>
@@ -16,6 +18,13 @@ const PLANNED_STEPS: Record<ConnectionKind, readonly SaveStepName[]> = {
   usb_drive: ['compile', 'backup', 'write', 'eject', 'reboot'],
   hid: ['compile', 'backup', 'write', 'reboot'],
 };
+
+/** Where a Save writes: the connection its steps follow, its preview (null: none) and whether it asks before it deletes. */
+export interface SaveTarget {
+  connection: ConnectionKind;
+  preview: ((changes: SaveResult) => Promise<boolean>) | null;
+  asksDelete: boolean;
+}
 
 /** What the fake target holds besides the model; tests set it, and so can a browser (`window.__fakeCore.saveSetup`). */
 export interface FakeSaveSetup {
@@ -97,10 +106,20 @@ function deleteText(removed: readonly string[], added: readonly string[], target
   return sections.join('\n\n');
 }
 
+/** Save's own target: the loaded tree, with the preview while the setting is on; a pad copy has neither. */
+export function saveTarget(host: SaveHost): SaveTarget {
+  const state = host.state();
+  const copy = !!state.pad_copy;
+  const target = state.connection === 'local_dir' ? 'folder' : 'duckyPad';
+  return {
+    connection: state.connection,
+    preview: state.settings.save_preview && !copy ? (changes) => previewed(host, target, changes) : null,
+    asksDelete: !copy,
+  };
+}
+
 /** `BridgeDialogs.ask_save_preview` (F21): Save is a danger button when the sync removes a profile; no answer is Cancel. */
-async function previewed(host: SaveHost, target: string): Promise<boolean> {
-  if (!host.state().settings.save_preview) return true;
-  const { added, changed, removed, other } = host.changes();
+async function previewed(host: SaveHost, target: string, { added, changed, removed, other }: SaveResult): Promise<boolean> {
   return (await host.ask({
     kind: 'save_preview', title: 'Save these changes?',
     message: `Save makes the ${target} match the app. Nothing is written until you press Save.`,
@@ -109,7 +128,7 @@ async function previewed(host: SaveHost, target: string): Promise<boolean> {
 }
 
 /** `save_click` after the flush. */
-export async function fakeSave(host: SaveHost): Promise<void> {
+export async function fakeSave(host: SaveHost, to: SaveTarget = saveTarget(host)): Promise<void> {
   const state = host.state();
   if (!state.editable) {
     await host.ask({ kind: 'showerror', title: 'Error', message: host.names().length ? NOT_SAVABLE_TEXT : NOTHING_LOADED_TEXT });
@@ -122,11 +141,12 @@ export async function fakeSave(host: SaveHost): Promise<void> {
     host.status('Save cancelled');
     return;
   }
-  const steps = PLANNED_STEPS[state.connection];
+  const connection = to.connection;
+  const steps = PLANNED_STEPS[connection];
   const step: Step = (name) => host.feedback({ type: 'save_step', step: name, steps });
   if (!(await writeBackup(host, names, step))) return;
-  const target = state.connection === 'local_dir' ? 'folder' : 'duckyPad';
-  if (!(await confirmPlan(host, names, target)) || !(await previewed(host, target))) {
+  const target = connection === 'local_dir' ? 'folder' : 'duckyPad';
+  if (!(await confirmPlan(host, names, target, to.asksDelete)) || (to.preview && !(await to.preview(host.changes())))) {
     host.status('Save cancelled');
     return;
   }
@@ -141,11 +161,11 @@ export async function fakeSave(host: SaveHost): Promise<void> {
     return;
   }
   host.feedback(changes);
-  if (state.connection === 'usb_drive' && !(await eject(host, step))) return;
-  if (state.connection !== 'local_dir') step('reboot');
+  if (connection === 'usb_drive' && !(await eject(host, step))) return;
+  if (connection !== 'local_dir') step('reboot');
   host.saved();
   const shown = host.state().profile?.name;
-  if (state.connection !== 'local_dir' && shown) host.status(`Opening ${shown} on the duckyPad...`); // F13
+  if (connection !== 'local_dir' && shown) host.status(`Opening ${shown} on the duckyPad...`); // F13
   host.status('Done!');
 }
 
@@ -185,7 +205,7 @@ async function writeBackup(host: SaveHost, names: readonly string[], step: Step)
 }
 
 /** The notice and the two questions between the backup and the sync (D11 to D13); false cancels the Save. */
-async function confirmPlan(host: SaveHost, names: readonly string[], target: string): Promise<boolean> {
+async function confirmPlan(host: SaveHost, names: readonly string[], target: string, asksDelete: boolean): Promise<boolean> {
   const { skipped, staleKeyFiles } = host.setup();
   if (skipped.length && !host.noticeTaken()) {
     const message = `These items were not loaded, and Save keeps them on the ${target}:\n${listed(skipped)}\n\nThe backup holds only what was loaded.`;
@@ -195,7 +215,7 @@ async function confirmPlan(host: SaveHost, names: readonly string[], target: str
   }
   const kept = host.targetNames();
   const removed = kept.filter((name) => !names.includes(name));
-  if (removed.length) {
+  if (removed.length && asksDelete) {
     const added = names.filter((name) => !kept.includes(name));
     const message = deleteText(removed, added, target);
     if ((await host.ask({ kind: 'askyesno_warning', title: 'Delete profiles?', message, buttons: deleteButtons(removed) })) !== true) return false;

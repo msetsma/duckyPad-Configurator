@@ -1,7 +1,7 @@
-// Slice 4.9: Connect and Save with a device. The core (here the fake, `transport/fake-connect.ts` and
-// `fake-save.ts`) scans, picks, gates the firmware, loads and asks every question; these tests check that
-// the page sends Connect, shows each question and the picker, sends the answer picked, and shows the
-// firmware label and the status texts of a device load and Save. The dialog order is pinned in Python.
+// Slice 4.9 and F8: Connect and Deploy. The core (here the fake, `transport/fake-connect.ts`, `fake-pad-copies.ts`
+// and `fake-save.ts`) scans, picks, gates the firmware, opens the pad's copy and asks every question; these tests
+// check that the page sends Connect, shows each question and the picker, sends the answer picked, and shows the
+// firmware label, the copy and the status texts of a Deploy. The dialog order is pinned in Python.
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,7 @@ type User = ReturnType<typeof userEvent.setup>;
 const status = () => screen.getByTestId('status');
 const connectButton = () => screen.getByRole('button', { name: /^(Connect|Connecting\.\.\.)$/ });
 const saveButton = () => screen.getByRole('button', { name: /^(Save|Saving\.\.\.)$/ });
+const deployButton = () => screen.getByRole('button', { name: /^(Deploy|Deploying\.\.\.)$/ });
 const answers = (core: FakeCore) => core.sent.filter((m) => m.type === 'answer').map((m) => m.value);
 const PRO = { model: 'pro', serial: 'DP24-4F21', firmware: '3.2.0' } as const;
 const DP20 = { model: 'dp20', serial: 'D20-7', firmware: '3.1.0' } as const;
@@ -37,7 +38,7 @@ async function answer(user: User, title: string, button: string) {
 }
 
 describe('Connect', () => {
-  it('loads a Pro over its drive: busy while connecting, then the drive, the profiles and the firmware label', async () => {
+  it('opens a Pro\'s copy: busy while connecting, then the copy, the profiles and the firmware label', async () => {
     const { core, user } = await start();
     expect(status()).toHaveTextContent('Firmware: Unknown');
     act(() => core.startOperation('connect'));
@@ -50,8 +51,8 @@ describe('Connect', () => {
 
     await user.click(await vi.waitFor(() => { expect(connectButton()).toBeEnabled(); return connectButton(); }));
     await screen.findByRole('heading', { name: 'Shortcuts' });
-    expect(status()).toHaveTextContent('duckyPad Pro drive');
-    expect(status()).toHaveTextContent('E:\\');
+    expect(status()).toHaveTextContent('duckyPad Pro connected'); // F8: the editor holds the pad's copy, not its drive
+    expect(screen.getByText('On the pad')).toBeInTheDocument();
     expect(status()).toHaveTextContent('Firmware (3.2.0): Up to date');
     expect(screen.queryByRole('button', { name: /Firmware/ })).toBeNull();
     await vi.waitFor(() => expect(saveButton()).toBeEnabled());
@@ -64,8 +65,7 @@ describe('Connect', () => {
     const { core, user } = await start({ devices: [DP20], fwUpdate: 'update_available' });
     await user.click(connectButton());
     const update = await screen.findByRole('button', { name: 'Firmware (3.1.0): Update available! Click me!' });
-    expect(status()).toHaveTextContent('duckyPad 2020 over USB');
-    expect(status()).toHaveTextContent('/appdata/hid_dump');
+    expect(status()).toHaveTextContent('duckyPad 2020 connected');
     expect(core.emitted).toContainEqual({ type: 'progress', text: 'Loading /profile_info.txt' });
     await user.click(update);
     await vi.waitFor(() => expect(core.opened).toEqual(['link:firmware_update']));
@@ -110,7 +110,7 @@ describe('Connect', () => {
 
     rows[1].focus();
     await user.keyboard('{Enter}');
-    await vi.waitFor(() => expect(status()).toHaveTextContent('duckyPad 2020 over USB'));
+    await vi.waitFor(() => expect(status()).toHaveTextContent('duckyPad 2020 connected'));
     expect(answers(core)).toEqual([1]);
   });
 
@@ -126,14 +126,14 @@ describe('Connect', () => {
     await user.click(await vi.waitFor(() => { expect(connectButton()).toBeEnabled(); return connectButton(); }));
     picker = await screen.findByRole('dialog', { name: 'Select a duckyPad' });
     await user.dblClick(within(picker).getAllByRole('option')[0]);
-    await vi.waitFor(() => expect(status()).toHaveTextContent('duckyPad Pro drive'));
+    await vi.waitFor(() => expect(status()).toHaveTextContent('duckyPad Pro connected'));
     expect(answers(core)).toEqual([-1, 0]);
 
     await user.click(await vi.waitFor(() => { expect(connectButton()).toBeEnabled(); return connectButton(); }));
     picker = await screen.findByRole('dialog', { name: 'Select a duckyPad' });
     await user.click(within(picker).getAllByRole('option')[1]);
     await user.click(within(picker).getByRole('button', { name: 'Select' }));
-    await vi.waitFor(() => expect(status()).toHaveTextContent('duckyPad 2020 over USB'));
+    await vi.waitFor(() => expect(status()).toHaveTextContent('duckyPad 2020 connected'));
     expect(answers(core)).toEqual([-1, 0, 1]);
   });
 
@@ -150,7 +150,7 @@ describe('Connect', () => {
     await user.click(within(gate).getByRole('button', { name: 'OK' }));
     await vi.waitFor(() => expect(core.opened).toEqual(['link:firmware_guide']));
     await vi.waitFor(() => expect(connectButton()).toBeEnabled());
-    expect(status()).toHaveTextContent('duckyPad Pro drive');
+    expect(status()).toHaveTextContent('duckyPad Pro connected');
     expect(status()).toHaveTextContent('Firmware (3.2.0): Up to date');
     expect(saveButton()).toBeEnabled();
   });
@@ -164,18 +164,28 @@ describe('Connect', () => {
     await vi.waitFor(() => expect(status()).toHaveTextContent('Not connected'));
   });
 
-  it('asks before replacing unsaved edits, No by default, and No keeps them', async () => {
+  it('keeps the unsaved edits of the open copy when Connect opens that copy again, and asks nothing', async () => {
     const { core, user } = await start();
     await user.click(connectButton());
     await vi.waitFor(() => expect(saveButton()).toBeEnabled());
     act(() => core.publish({ unsaved: true }));
     await user.click(await vi.waitFor(() => { expect(connectButton()).toBeEnabled(); return connectButton(); }));
+    await vi.waitFor(() => expect(connectButton()).toBeEnabled());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(answers(core)).toEqual([]);
+    expect(screen.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeInTheDocument();
+  });
+
+  it('asks before replacing the unsaved edits of an opened folder, No by default, and No keeps them', async () => {
+    const { core, user } = await start();
+    act(() => core.publish({ unsaved: true }));
+    await user.click(connectButton());
     const ask = await question('Unsaved changes');
     expect(ask).toHaveTextContent('Connect without saving?');
     expect(within(ask).getByRole('button', { name: 'No' })).toHaveFocus();
     await user.keyboard('{Enter}');
     await vi.waitFor(() => expect(answers(core)).toEqual([false]));
-    expect(screen.getByText('Unsaved', { exact: true })).toBeInTheDocument();
+    expect(screen.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeInTheDocument();
   });
 
   it('keeps the old profiles read-only after a load that failed past the firmware gate (DV-15)', async () => {
@@ -194,56 +204,91 @@ describe('Connect', () => {
   });
 });
 
-describe('Save to a device', () => {
+describe('Deploy to a device (F8)', () => {
   async function connected(setup: Partial<FakeConnectSetup> = {}) {
     const started = await start(setup);
     await started.user.click(connectButton());
-    await vi.waitFor(() => expect(saveButton()).toBeEnabled());
+    await vi.waitFor(() => expect(deployButton()).toBeEnabled());
     return started;
   }
 
+  /** Edit the shown profile's name and Save it into the copy: the copy is then not on the pad. */
+  async function savedEdit(core: FakeCore, user: User) {
+    act(() => core.publish({ unsaved: true }));
+    await user.click(saveButton());
+    await vi.waitFor(() => expect(saveButton()).toBeEnabled());
+  }
+
+  it('Save writes the copy: no preview, no eject, and Deploy stays quiet while the pad has the copy', async () => {
+    const { core, user } = await connected();
+    expect(deployButton()).not.toHaveClass('primary');
+    await savedEdit(core, user);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(core.emitted.some((m) => m.type === 'status' && m.text === 'Ejecting...')).toBe(false);
+  });
+
   it('ejects a Pro, opens the selected profile on it and says "Done!"', async () => {
     const { core, user } = await connected();
-    await user.click(saveButton());
-    await answer(user, 'Save these changes?', 'Save');
+    await user.click(deployButton());
+    await answer(user, 'Deploy these changes?', 'Deploy');
     await vi.waitFor(() => expect(status()).toHaveTextContent('Done!'));
     const lines = core.emitted.filter((m) => m.type === 'status').map((m) => m.type === 'status' && m.text);
     expect(lines.slice(lines.indexOf('Ejecting...'))).toEqual(['Ejecting...', 'Opening Shortcuts on the duckyPad...', 'Done!']);
     expect(status().querySelector('.dot')).toHaveClass('ok');
+    expect(screen.getByText('On the pad')).toBeInTheDocument();
+  });
+
+  it('saves unsaved edits into the copy first, then deploys them', async () => {
+    const { core, user } = await connected();
+    act(() => core.publish({ unsaved: true }));
+    await user.click(deployButton());
+    await answer(user, 'Deploy these changes?', 'Deploy');
+    await vi.waitFor(() => expect(status()).toHaveTextContent('Done!'));
+    expect(screen.queryByText(/^(\d+ )?[Uu]nsaved$/)).toBeNull();
   });
 
   it('warns "Do not unplug yet" when the eject times out, and keeps an amber "Saved, but not ejected"', async () => {
     const { core, user } = await connected();
     core.saveSetup = { ...core.saveSetup, eject: 'timeout' };
-    act(() => core.publish({ unsaved: true }));
-    await user.click(saveButton());
-    await answer(user, 'Save these changes?', 'Save');
+    await user.click(deployButton());
+    await answer(user, 'Deploy these changes?', 'Deploy');
     const warning = await question('Do not unplug yet');
     expect(warning).toHaveTextContent('still ejecting after 30 seconds');
     await user.click(within(warning).getByRole('button', { name: 'OK' }));
     await vi.waitFor(() => expect(status()).toHaveTextContent('Saved, but not ejected'));
     expect(status().querySelector('.dot')).toHaveClass('warn');
-    expect(screen.queryByText('Unsaved', { exact: true })).toBeNull();
   });
 
-  it('keeps the edits unsaved and says to Save again when the eject is not confirmed (B76)', async () => {
+  it('an eject that is not confirmed leaves the pad unknown: the Deploy line says the pad changed (B76)', async () => {
     const { core, user } = await connected();
     core.saveSetup = { ...core.saveSetup, eject: 'unconfirmed' };
-    await user.click(saveButton());
-    await answer(user, 'Save these changes?', 'Save');
+    await user.click(deployButton());
+    await answer(user, 'Deploy these changes?', 'Deploy');
     await answer(user, 'Do not unplug yet', 'OK');
-    await vi.waitFor(() => expect(status()).toHaveTextContent('Save did not finish'));
-    expect(status()).toHaveTextContent('The duckyPad may hold old and new files. Save again.');
-    expect(screen.getByText('Unsaved', { exact: true })).toBeInTheDocument();
+    await vi.waitFor(() => expect(screen.getByText('Pad changed since last Deploy')).toBeInTheDocument());
+    expect(deployButton()).toHaveClass('primary');
   });
 
-  it('saves a 2020 over HID with the sync progress, then "Done!"', async () => {
+  it('deploys a 2020 over HID with the sync progress, then "Done!"', async () => {
     const { core, user } = await connected({ devices: [DP20] });
-    await user.click(saveButton());
-    await answer(user, 'Save these changes?', 'Save');
+    await user.click(deployButton());
+    await answer(user, 'Deploy these changes?', 'Deploy');
     await vi.waitFor(() => expect(status()).toHaveTextContent('Done!'));
     expect(core.emitted).toContainEqual({ type: 'progress', text: 'Saving: profile_Shortcuts/config.txt' });
     expect(core.emitted.some((m) => m.type === 'status' && m.text === 'Ejecting...')).toBe(false);
-    expect(status()).toHaveTextContent('duckyPad 2020 over USB');
+    expect(status()).toHaveTextContent('duckyPad 2020 connected');
+  });
+
+  it('asks when the pad changed since the last Deploy; Keep my copy marks it', async () => {
+    const { core, user } = await connected();
+    core.padCopySetup = { ...core.padCopySetup, padChanged: true };
+    await user.click(connectButton());
+    const ask = await question('The duckyPad was changed since your last Deploy');
+    expect(within(ask).getByRole('region', { name: 'Changed on the duckyPad' })).toHaveTextContent('Shortcuts');
+    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel', "Use the duckyPad's profiles", 'Keep my copy']);
+    expect(within(ask).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await user.click(within(ask).getByRole('button', { name: 'Keep my copy' }));
+    await vi.waitFor(() => expect(screen.getByText('Pad changed since last Deploy')).toBeInTheDocument());
+    expect(answers(core)).toEqual([1]);
   });
 });
