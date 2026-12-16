@@ -29,7 +29,7 @@ export function writeBuilt(env: EditorEnv, { lines, replace, name }: BuiltLines)
   }
   const named: RenameKey = { name: 'rename_key', profile: index, slot: editor.slot, text: name };
   const typed = text.pending.latest(textTarget(named));
-  env.cursor.current = { at: 'end' };
+  env.cursor.current = { at: 'end', after: env.generation };
   void send([
     named,
     ...(typed ? [typed] : []),

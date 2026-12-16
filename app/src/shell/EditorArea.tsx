@@ -66,7 +66,7 @@ export function EditorArea({ env, editor, panes, empty }: EditorAreaProps) {
       <ProblemsPanel state={state} open={sizes.problemsOpen} onToggle={() => panes.toggleProblems()}
         header={focusedTab?.kind === 'header'} disabled={locked}
         go={(commands, cursor) => {
-          env.cursor.current = cursor;
+          env.cursor.current = cursor && { ...cursor, after: env.generation };
           void env.send(commands);
         }}
         toLine={(line) => { if (env.scriptBox.current) placeCursor(env.scriptBox.current, { at: 'line', line }); }}

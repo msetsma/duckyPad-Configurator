@@ -183,7 +183,7 @@ function Frame({ client, text, look, transport }: FrameProps) {
           empty={<p className="loaded">Connect a duckyPad or open a folder to see its keys.</p>}
           options={{ flat: sizes.padFlat, onFlat: panes.setFlat,
             hint: (slot) => (shownProfile ? scriptHint(cached(shownProfile, slot, 'press')) : undefined),
-            onPointerPick: () => { cursor.current = { at: 'end' }; } }} />
+            onPointerPick: () => { cursor.current = { at: 'end', after: scriptGeneration }; } }} />
       </aside>
       <Splitter orientation="v" label="Navigator width" value={sizes.nav} min={PANE_LIMITS.nav[0]} max={PANE_LIMITS.nav[1]}
         onResize={(value) => panes.resize('nav', value)} onReset={() => panes.reset('nav')} />
@@ -219,7 +219,7 @@ function Frame({ client, text, look, transport }: FrameProps) {
       {snippets && env && <SnippetsDialog env={env} onClose={() => setSnippets(false)} />}
       {palette && state &&
         <CommandPalette state={state} locked={locked} commands={commands} keys={keys} send={send}
-          onPick={(key) => { setRoom('edit'); if (key) cursor.current = { at: 'end' }; }} onClose={() => setPalette(false)} />}
+          onPick={(key) => { setRoom('edit'); if (key) cursor.current = { at: 'end', after: scriptGeneration }; }} onClose={() => setPalette(false)} />}
 
       {view.question?.kind === 'pick_device' &&
         <DevicePicker key={view.question.id} question={view.question} onAnswer={(row) => client.answer(view.question!.id, row)} />}

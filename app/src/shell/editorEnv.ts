@@ -8,7 +8,10 @@ import type { Command, Keywords, Reply, ScriptTab, State } from '../generated/co
 import type { KeyIndex } from '../keyIndex';
 
 /** Where the cursor goes once the picked script shows: its end (J1) or the start of a line (a problem). */
-export type CursorRequest = { readonly at: 'end' } | { readonly at: 'line'; readonly line: number };
+export type CursorRequest = ({ readonly at: 'end' } | { readonly at: 'line'; readonly line: number }) & {
+  /** The script generation when the pick was made: the cursor waits for a later one, the box the pick's reply mounts. */
+  readonly after?: number;
+};
 
 export interface EditorEnv {
   readonly state: State;

@@ -59,9 +59,12 @@ export function LiveKey({ env, tab }: { env: EditorEnv; tab: KeyTab }) {
   useEffect(() => {
     const view = env.scriptBox.current;
     const want = env.cursor.current;
-    if (pending || !want || !view) return;
-    env.cursor.current = null;
+    if (pending || !want || !view || (want.after !== undefined && generation <= want.after)) return;
     placeCursor(view, want);
+    // Cleared after this commit, not in it: a mount that runs its effects twice (React's StrictMode) builds a new box
+    // the second time, and that one must take the cursor too.
+    const timer = setTimeout(() => { if (env.cursor.current === want) env.cursor.current = null; });
+    return () => clearTimeout(timer);
   }, [pending, generation, editor.slot, state.tab]);
 
   const path = <>
