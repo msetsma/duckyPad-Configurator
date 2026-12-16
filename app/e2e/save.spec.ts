@@ -5,7 +5,7 @@ test('save a local folder: every question answered in the page, then "Done!"', a
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const question = page.getByRole('alertdialog');
   const status = page.getByTestId('status');
-  const badge = page.getByText('Unsaved', { exact: true });
+  const badge = page.getByText(/^(\d+ )?[Uu]nsaved$/);
 
   await expect(status).toContainText('Not connected');
   await expect(button('Save')).toBeDisabled();
@@ -51,7 +51,7 @@ test('the unsaved mark sits inside the status bar, beside Save', async ({ page }
   await page.getByRole('button', { name: 'Open folder' }).click();
   for (const name of ['Open as Pro', 'Use on Pro']) await question.getByRole('button', { name }).click();
   await page.evaluate(() => window.__fakeCore!.publish({ unsaved: true }));
-  const mark = await page.getByText('Unsaved', { exact: true }).boundingBox();
+  const mark = await page.getByText(/^(\d+ )?[Uu]nsaved$/).boundingBox();
   const bar = await page.locator('.statusbar').boundingBox();
   expect(mark && bar).toBeTruthy();
   expect(mark!.y).toBeGreaterThanOrEqual(bar!.y);
@@ -75,7 +75,7 @@ test('a sync that fails part way says to Save again, until a Save ends well', as
   await question.getByRole('button', { name: 'OK' }).click();
   await expect(status).toContainText('Save did not finish');
   await expect(status).toContainText('The folder may hold old and new files. Save again.');
-  await expect(page.getByText('Unsaved', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeVisible();
 
   await page.evaluate(() => {
     window.__fakeCore!.saveSetup = { skipped: [], staleKeyFiles: [], failSync: false };
@@ -83,5 +83,5 @@ test('a sync that fails part way says to Save again, until a Save ends well', as
   await save.click();
   await question.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(status).toContainText('Done!');
-  await expect(page.getByText('Unsaved', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toHaveCount(0);
 });

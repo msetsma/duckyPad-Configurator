@@ -45,7 +45,7 @@ test('edit profile names, order and membership in a local session', async ({ pag
   await question.getByRole('button', { name: 'Remove profile' }).click();
   await expect(tab('CAF MODE')).toHaveCount(0);
   await expect(tab('Media')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByText('Unsaved', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toHaveCount(0);
 
   await button('New profile').click();
   await nameInput.fill('🐥?');
@@ -57,7 +57,7 @@ test('edit profile names, order and membership in a local session', async ({ pag
   await nameInput.press('Enter');
   await expect(tab('abcdefghijklmno')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('list', { name: 'Keys', exact: true })).not.toContainText('Play');
-  await expect(page.getByText('Unsaved', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeVisible();
   await button('Open folder').click();
   await expect(question).toContainText('Connect without saving?');
   await question.getByRole('button', { name: 'No' }).click();

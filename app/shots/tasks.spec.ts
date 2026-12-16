@@ -148,6 +148,22 @@ async function openFolder(page: Page, profiles = 2): Promise<void> {
   await expect(button(page, 'Open folder')).toBeEnabled();
 }
 
+/** Setup, not counted: Connect the fake Pro, so its pad copy opens (F8); the keys show and Deploy is on. */
+async function connectPad(page: Page): Promise<void> {
+  await button(page, 'Connect').click();
+  await expect(page.getByRole('list', { name: 'Keys', exact: true })).toBeVisible();
+  await expect(button(page, 'Deploy')).toBeEnabled();
+}
+
+/** Setup, not counted: J1 on the pad copy, key 1's script gets a line. */
+async function editKeyOne(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+  await pressScript(page).click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.type('\nMK_MUTE');
+  await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeVisible();
+}
+
 /** Put the cursor at the end of the On Press script and add a line. */
 async function appendLine(meter: Meter, page: Page, line: string): Promise<void> {
   await meter.click(pressScript(page));
@@ -168,19 +184,15 @@ const JOBS: Record<string, Job> = {
     await appendLine(meter, page, 'MK_MUTE');
     meter.record('J1 edit a key script', size);
   },
-  // Start: J1 done. Done: the status says Done! (today's Save; F8 changes what Save means).
+  // Start: J1 done on the pad copy (F8). Done: the status says Done! Save writes the copy: no preview.
   async 'J2 save the change'(page, meter, size) {
-    await openFolder(page);
-    await page.getByRole('button', { name: 'Key 1, Copy' }).click();
-    await pressScript(page).click();
-    await page.keyboard.press('ControlOrMeta+End');
-    await page.keyboard.type('\nMK_MUTE');
-    await expect(page.getByText('Unsaved', { exact: true })).toBeVisible();
+    await connectPad(page);
+    await editKeyOne(page);
     meter.start();
     await meter.click(button(page, 'Save'));
-    await meter.click(page.getByRole('alertdialog', { name: 'Save these changes?' }).getByRole('button', { name: 'Save', exact: true }));
     await expect(page.getByTestId('status')).toContainText('Done!');
-    meter.record('J2 save the change', size, 'pending F8');
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    meter.record('J2 save the change', size);
   },
   // Start: folder open on Shortcuts. Done: key 1 of Media has a new line.
   async 'J3 edit a key in another profile'(page, meter, size) {
@@ -381,6 +393,18 @@ const JOBS: Record<string, Job> = {
     await meter.click(button(page, 'Update firmware'));
     await expect(page.getByRole('alertdialog').or(page.getByRole('dialog'))).toBeVisible();
     meter.record('J18 start a firmware update', size);
+  },
+  // Start: J2 done, the pad connected (F8). Done: the Deploy line says "On the pad".
+  async 'J19 deploy the saved copy'(page, meter, size) {
+    await connectPad(page);
+    await editKeyOne(page);
+    await button(page, 'Save').click();
+    await expect(page.getByText(/^Not deployed/)).toBeVisible();
+    meter.start();
+    await meter.click(button(page, 'Deploy'));
+    await meter.click(page.getByRole('alertdialog', { name: 'Deploy these changes?' }).getByRole('button', { name: 'Deploy', exact: true }));
+    await expect(page.getByText('On the pad', { exact: true })).toBeVisible();
+    meter.record('J19 deploy the saved copy', size);
   },
 };
 

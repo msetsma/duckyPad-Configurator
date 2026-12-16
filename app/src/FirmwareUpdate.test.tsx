@@ -1,7 +1,8 @@
 // F17: the firmware update buttons. The core (here the fake, `transport/fake-flash.ts`) runs every check and asks
 // every question; these tests check that the page sends `flash_firmware` once, shows the confirm, the busy state and
-// the steps, sends the answers, and shows how it ended, and that a flash of the connected duckyPad turns Save off
-// until the next Connect. The core's order is pinned in Python (test_flash_firmware.py).
+// the steps, sends the answers, and shows how it ended. Since F8 the editor holds the pad copy, never the duckyPad:
+// a flash leaves Save on (it writes the copy), but asks about the copy's unsaved edits first, as the flows that leave
+// unsaved edits do (owner decision 2026-12-16); Deploy checks the new firmware at its own Connect. The core's order is pinned in Python (test_flash_firmware.py).
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -9,7 +10,7 @@ import { App } from './App';
 import { FirmwareUpdateButtons } from './DeviceControls';
 import type { State } from './generated/core-protocol';
 import { FakeCore, type FakeOptions } from './transport/fake';
-import { RECONNECT_TEXT, UNSAVED_TITLE, fakeFlash, type FakeFlashSetup } from './transport/fake-flash';
+import { COPY_UNSAVED_TEXT, RECONNECT_TEXT, UNSAVED_TITLE, fakeFlash, type FakeFlashSetup } from './transport/fake-flash';
 
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -30,7 +31,7 @@ async function start(setup: Partial<FakeFlashSetup> = {}) {
   return { core, user };
 }
 
-/** Connect the fake's Pro: its profiles load from its drive and Save is on. */
+/** Connect the fake's Pro: its pad copy opens and Save is on. */
 async function connect(user: User) {
   await user.click(connectButton());
   await screen.findByRole('heading', { name: 'Shortcuts' });
@@ -115,7 +116,7 @@ describe('Firmware update', () => {
     await fakeFlash({
       setup: () => ({ outcome: 'done' }),
       ask: async (q) => { asked.push(q.title); return false; },
-      progress, connected: () => true, unsaved: () => false, changed,
+      progress, connected: () => true, unsaved: () => false, copyOpen: () => false, changed,
     }, { name: 'flash_firmware', source: 'file', path: '/fw.bin' });
     expect(asked).toEqual(['Local firmware file']);
     expect(progress).not.toHaveBeenCalled();
@@ -161,38 +162,40 @@ describe('Firmware update', () => {
     expect(error).toHaveTextContent('did not answer within 300 s');
   });
 
-  it('after a flash of the connected duckyPad, Save is off until the next Connect', async () => {
+  it('after a flash with the pad copy open, Save stays on and the firmware label goes', async () => {
     const { user } = await start();
     await connect(user);
     await user.click(updateButton());
     await answer(user, 'Update firmware', 'Yes');
     const done = await question('Firmware update');
-    expect(done).toHaveTextContent(RECONNECT_TEXT);
+    expect(done).not.toHaveTextContent(RECONNECT_TEXT);
     await user.click(within(done).getByRole('button', { name: 'OK' }));
-    await vi.waitFor(() => expect(saveButton()).toBeDisabled());
-    expect(status()).toHaveTextContent('Firmware: Unknown');
+    await vi.waitFor(() => expect(status()).toHaveTextContent('Firmware: Unknown'));
+    expect(saveButton()).toBeEnabled();
   });
 
-  it('a flash that stops after the copy also turns Save off', async () => {
-    const { user } = await start({ outcome: 'stopped' });
-    await connect(user);
-    await user.click(updateButton());
-    await answer(user, 'Update firmware', 'Yes');
-    const error = await question('Firmware update');
-    expect(error).toHaveTextContent(RECONNECT_TEXT);
-    await user.click(within(error).getByRole('button', { name: 'OK' }));
-    await vi.waitFor(() => expect(saveButton()).toBeDisabled());
-  });
-
-  it('asks about unsaved changes before it writes to the connected duckyPad; No keeps Save on', async () => {
+  it('asks about the unsaved edits of a pad copy first; No writes nothing', async () => {
     const { core, user } = await start();
     await connect(user);
     act(() => core.publish({ unsaved: true }));
     await user.click(updateButton());
+    expect(await question(UNSAVED_TITLE)).toHaveTextContent(COPY_UNSAVED_TEXT.replace('\n\n', ' '));
     await answer(user, UNSAVED_TITLE, 'No');
     await vi.waitFor(() => expect(updateButton()).toBeEnabled());
-    expect(saveButton()).toBeEnabled();
     expect(screen.queryByRole('alertdialog', { name: 'Update firmware' })).toBeNull();
+    expect(saveButton()).toBeEnabled();
+  });
+
+  it('with Yes to the unsaved edits of a pad copy, flashes and leaves the copy and Save as they were', async () => {
+    const { core, user } = await start();
+    await connect(user);
+    act(() => core.publish({ unsaved: true }));
+    await user.click(updateButton());
+    await answer(user, UNSAVED_TITLE, 'Yes');
+    await answer(user, 'Update firmware', 'Yes');
+    await answer(user, 'Firmware update', 'OK');
+    await vi.waitFor(() => expect(saveButton()).toBeEnabled());
+    expect(status()).toHaveTextContent('Firmware: Unknown');
   });
 
   it('puts the focus on No in each firmware question, and Escape does not answer it', async () => {

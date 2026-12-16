@@ -16,6 +16,7 @@ interface SaveButtonProps {
 /**
  * Save (features B1, B24). On while a tree is loaded (`State.editable`) and the page is idle;
  * Ctrl+S or Cmd+S presses it. The core runs every check and asks every question (core-protocol.md, `save`).
+ * F8: the accent button while there are unsaved edits. For a pad copy it writes the copy, never the pad.
  */
 export function SaveButton({ state, busy, pending, send }: SaveButtonProps) {
   const enabled = !!state?.editable && !busy && !pending;
@@ -35,24 +36,42 @@ export function SaveButton({ state, busy, pending, send }: SaveButtonProps) {
   }, []);
 
   return (
-    <UiButton render={<Button tier="primary" />} focusableWhenDisabled={pending} disabled={!enabled}
-      aria-keyshortcuts="Control+S Meta+S" onClick={() => save.current()}>
+    <UiButton render={<Button tier={state?.unsaved ? 'primary' : 'secondary'} />} focusableWhenDisabled={pending}
+      disabled={!enabled} aria-keyshortcuts="Control+S Meta+S" onClick={() => save.current()}
+      title={state?.pad_copy ? 'Save your edits into the pad copy on this computer (Ctrl+S)' : 'Save (Ctrl+S)'}>
       {busy && state?.operation === 'save' ? 'Saving...' : 'Save'}
     </UiButton>
   );
 }
 
+/** Whether Deploy can run: a linked pad copy is open and its duckyPad was found by the last Connect or Deploy. */
+export function deployReady(state: State | null): boolean {
+  return !!state?.pad_copy?.serial && state.pad_connected;
+}
+
+/** Why Deploy is off, as its tooltip; null while it can run. */
+function deployHint(state: State): string | null {
+  const copy = state.pad_copy;
+  if (!copy) return null;
+  if (!copy.serial) return 'Connect this copy\'s duckyPad once to link it, then Deploy.';
+  if (!state.pad_connected) return `Connect ${copy.pad_name} to deploy.`;
+  return null;
+}
+
 /**
- * Deploy (F8 S3, minimal; S4 designs the pair): writes the open pad copy to its duckyPad. On while a linked copy
- * is open, its pad was found by the last Connect or Deploy, and the page is idle. Unsaved edits are saved first;
- * the core runs every check of Save and asks every question (core-protocol.md, `deploy`).
+ * Deploy (F8 §4, §7): writes the open pad copy to its duckyPad. There only while a pad copy is open (an opened
+ * folder has no Deploy); on while its pad is connected and the page is idle. The accent button while the copy is not
+ * on the pad. Unsaved edits are saved first; the core runs every check of Save and asks every question
+ * (core-protocol.md, `deploy`). No shortcut: the command palette has it.
  */
 export function DeployButton({ state, busy, pending, send }: SaveButtonProps) {
-  const enabled = !!state?.pad_copy?.serial && state.pad_connected && !busy && !pending;
+  if (!state?.pad_copy) return null;
+  const enabled = deployReady(state) && !busy && !pending;
+  const accent = !!state.deploy_line && state.deploy_line.state !== 'on_pad';
   return (
-    <UiButton render={<Button tier="secondary" />} focusableWhenDisabled={pending} disabled={!enabled}
-      onClick={() => void send({ name: 'deploy' })}>
-      {busy && state?.operation === 'deploy' ? 'Deploying...' : 'Deploy'}
+    <UiButton render={<Button tier={accent ? 'primary' : 'secondary'} />} focusableWhenDisabled disabled={!enabled}
+      title={deployHint(state) ?? `Write this copy to ${state.pad_copy.pad_name}`} onClick={() => void send({ name: 'deploy' })}>
+      {busy && state.operation === 'deploy' ? 'Deploying...' : 'Deploy'}
     </UiButton>
   );
 }

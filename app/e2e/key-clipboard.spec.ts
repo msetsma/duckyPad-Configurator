@@ -76,7 +76,7 @@ test('copy key 3 of one profile, paste it into an empty slot of another, and und
   const pasted = page.getByRole('button', { name: 'Key 3, Undo' });
   await expect(pasted).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('li[data-slot="2"]')).toHaveCSS('--c', '#ff0000');
-  await expect(page.getByText('Unsaved', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeVisible();
   await page.getByRole('tab', { name: 'Script', exact: true }).click();
   await expect(script.getByRole('textbox', { name: 'On Press script' })).toHaveText('STRING Undo');
   await script.getByRole('tab', { name: 'On Release, has a script' }).click();
@@ -110,7 +110,7 @@ test('paste over a key replaces it, and Undo paste brings it back with its scrip
   await expect(page.getByRole('button', { name: 'Key 1, Play' })).toHaveAttribute('aria-pressed', 'true');
   await expect(press).toHaveText('MK_PLAY');
   await expect(page.getByRole('button', { name: 'Undo paste' })).toHaveCount(0);
-  await expect(page.getByText('Unsaved', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toHaveCount(0);
 });
 
 test('text selected with the mouse keeps its own Ctrl+C and Ctrl+V; a clicked key takes them back', async ({ page }) => {

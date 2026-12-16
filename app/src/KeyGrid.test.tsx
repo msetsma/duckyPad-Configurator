@@ -22,7 +22,7 @@ async function openPro() {
   return { core, user };
 }
 
-const unsaved = () => screen.queryByText('Unsaved');
+const unsaved = () => screen.queryByText(/^(\d+ )?[Uu]nsaved$/);
 
 it('selects, drags to swap, undoes and rotates through the core', async () => {
   const { core, user } = await openPro();

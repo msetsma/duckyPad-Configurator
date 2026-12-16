@@ -18,6 +18,7 @@ from dpconfig.entrypoints.common import device_wiring
 from dpconfig.entrypoints.core_process.pad_copies import DIFF_TITLE, PICK_COPY_TITLE
 from dpconfig.service_layer import save_flow
 from dpconfig.service_layer.deploy_flow import DEPLOY_TITLE, NOT_LINKED_TEXT
+from dpconfig.service_layer.save_changes import DEPLOY_PREVIEW_TITLE
 from dpconfig.service_layer.session import Session
 
 
@@ -314,3 +315,41 @@ def test_deploy_writes_a_2020_over_its_hid_mirror(tmp_path: Path, make_peer: Cal
     rig.asked.clear()
     rig.ok({'name': 'connect'})
     assert DIFF_TITLE not in _titles(rig)
+
+
+def test_the_pad_list_follows_the_library(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
+    """F8 S4: ``State.pad_copies`` lists every copy after each F8 command, an unreadable one by its folder only."""
+    rig = _rig(tmp_path, make_peer)
+    assert rig.state()['pad_copies'] == []
+    rig.ok({'name': 'connect'})
+    rig.ok({'name': 'new_pad_copy', 'model': '2020', 'pad_name': 'Spare'})
+    broken = rig.side.library / 'pads' / 'new-9'
+    broken.mkdir()
+    (broken / 'pad.json').write_text('{', encoding='utf-8')
+    rig.ok({'name': 'rename_pad_copy', 'pad_name': 'Old spare'})
+    rows = {row['folder']: row for row in rig.state()['pad_copies']}
+    assert (rows[PAD]['model'], rows[PAD]['serial']) == ('pro', PRO['serial'])
+    assert rows[PAD]['last_deploy'] is not None
+    assert (rows['new-1']['pad_name'], rows['new-1']['serial']) == ('Old spare', None)
+    assert rows['new-9'] == {'folder': 'new-9', 'pad_name': None, 'model': None, 'serial': None, 'last_deploy': None}
+
+
+def test_deploy_preview_follows_its_own_setting(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
+    """F8 S4: "Show Deploy preview" off, Deploy asks no preview; the Save preview setting does not turn it on."""
+    rig = _rig(tmp_path, make_peer)
+    rig.ok({'name': 'set_deploy_preview', 'on': False})
+    rig.ok({'name': 'set_save_preview', 'on': True})
+    assert rig.state()['settings']['deploy_preview'] is False
+    rig.ok({'name': 'connect'})
+    rig.edit_first_key('STRING no preview')
+    rig.ok({'name': 'save'})
+    rig.asked.clear()
+    rig.ok({'name': 'deploy'})
+    assert 'save_preview' not in [kind for kind, _title, _text in rig.asked]
+    assert b'STRING no preview' in (rig.side.target / 'profile_Coding' / 'key1.txt').read_bytes()
+
+    rig.ok({'name': 'set_deploy_preview', 'on': True})
+    rig.edit_first_key('STRING with preview')
+    rig.asked.clear()
+    rig.ok({'name': 'deploy'})
+    assert ('save_preview', DEPLOY_PREVIEW_TITLE) in [(kind, title) for kind, title, _text in rig.asked]

@@ -50,6 +50,8 @@ ${profile.name}`;
   if (carrySource !== null && carry === null) setCarry(null);
   // The core keeps the last swap or Remove key while it can be undone (K10); Ctrl+Z is the profile panel's (`keyUndo.ts`).
   const undo = state.key_undo;
+  // F8 §7: the key slots that differ from the saved copy, added and removed keys included.
+  const unsavedSlots = new Set(state.selected_profile === null ? [] : state.marks.profiles[state.selected_profile]?.slots ?? []);
 
   function move(source: number, destination: number) {
     if (!editable || source === destination || !keys.has(source)) return;
@@ -138,9 +140,10 @@ ${profile.name}`;
     const selected = state.selected_key === slot;
     const cap = block === switchBlock;
     const target = drag?.destination === slot || (carry !== null && carry !== slot && focusSlot === slot);
+    const unsaved = unsavedSlots.has(slot);
     const description = key ? (nameless ? 'no name' : key.label.replace(/\n/g, ' ')) : 'empty';
     const classes = [cap ? 'cap' : isEncoder(slot) ? 'knob-action' : 'channel', dim && 'dim', selected && 'selected',
-      (drag?.source === slot || carry === slot) && 'dragged', target && 'drop-target'].filter(Boolean).join(' ');
+      (drag?.source === slot || carry === slot) && 'dragged', target && 'drop-target', unsaved && 'key-unsaved'].filter(Boolean).join(' ');
     const cell = cap ? portraitCell(slot) : null;
     const style = {
       '--c': dim ? undefined : key?.background ?? profile.bg_color, '--t': dim ? undefined : key?.foreground,
@@ -156,6 +159,7 @@ ${profile.name}`;
     return (
       <li key={slot} className={classes} data-slot={slot} style={style}>
         <button type="button" className="key-hit" aria-label={`${spoken(slot)}, ${description}`} aria-pressed={selected}
+          aria-description={unsaved ? 'Unsaved changes' : undefined}
           aria-disabled={!editable || undefined} tabIndex={tabbable ? 0 : -1}
           ref={(element) => { if (element) buttons.current.set(slot, element); else buttons.current.delete(slot); }}
           onFocus={() => setFocusSlot(slot)}
@@ -164,6 +168,7 @@ ${profile.name}`;
           onKeyDown={(event) => onKeyDown(event, block, slot)}>
           {cap ? <span className="cap-face">{content}</span> : <><span className="swatch" />{content}</>}
         </button>
+        {unsaved && <span className="unsaved-mark" aria-hidden="true" title="Unsaved changes" />}
       </li>
     );
   }

@@ -66,6 +66,7 @@ export function HeaderEditor({ state, busy, pending, stale, onText, run }: Heade
       <DialogTrigger render={<Button />} className="header-btn" data-in-use={headerInUse(state.user_header) ? '' : undefined}
         focusableWhenDisabled={pending} disabled={!state.editable || busy || pending}>
         Edit headers
+        {state.marks.header && <span className="unsaved-mark" aria-hidden="true" title="Unsaved changes" />}
       </DialogTrigger>
       <DialogBackdrop className="question-backdrop" />
       <DialogContent className="question header-editor" initialFocus=".header-editor .cm-content">

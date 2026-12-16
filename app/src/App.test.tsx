@@ -66,7 +66,7 @@ describe('app frame', () => {
     act(() => fake.publish({ connection: 'local_dir', device_model: 'pro', root_path: '/tmp/dp', unsaved: true, profile_names: ['a', 'b'] }));
     await waitFor(() => expect(status()).toHaveTextContent('Local folder (duckyPad Pro)'));
     expect(status()).toHaveTextContent('/tmp/dp');
-    expect(screen.getByText('Unsaved')).toBeInTheDocument();
+    expect(screen.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeInTheDocument();
     expect(within(screen.getByRole('tablist', { name: 'Profiles' })).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['a', 'b']);
   });
 

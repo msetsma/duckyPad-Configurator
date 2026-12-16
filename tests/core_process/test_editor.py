@@ -186,9 +186,11 @@ def test_the_first_state_shows_the_start_settings_from_the_environment() -> None
     """``DUCKYPAD_BACKUP_KEEP`` and ``DUCKYPAD_UI_SCALE`` reach ``State.settings``; unset, the defaults (F10, A4)."""
     config = AppConfig.from_env({'DUCKYPAD_BACKUP_KEEP': '3', 'DUCKYPAD_UI_SCALE': '1.5'})
     root = str(default_library_root())  # F8: the pad copies' folder, from the page's setting after start
-    assert start_settings(config) == AppSettings(backup_keep=3, ui_scale=1.5, save_preview=True, library_root=root)
+    assert start_settings(config) == AppSettings(
+        backup_keep=3, ui_scale=1.5, save_preview=True, deploy_preview=True, library_root=root
+    )
     assert start_settings(AppConfig.from_env({})) == AppSettings(
-        backup_keep=20, ui_scale=1.0, save_preview=True, library_root=root
+        backup_keep=20, ui_scale=1.0, save_preview=True, deploy_preview=True, library_root=root
     )
 
     def build(writer: LineWriter, app: AppState) -> Any:
@@ -202,6 +204,7 @@ def test_the_first_state_shows_the_start_settings_from_the_environment() -> None
             'backup_keep': 3,
             'ui_scale': 1.5,
             'save_preview': True,
+            'deploy_preview': True,
             'library_root': root,
         }
     finally:

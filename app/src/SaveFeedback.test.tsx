@@ -12,8 +12,11 @@ type User = ReturnType<typeof userEvent.setup>;
 
 const status = () => screen.getByTestId('status');
 const saveButton = () => screen.getByRole('button', { name: /^(Save|Saving\.\.\.)$/ });
-const unsaved = () => screen.queryByText('Unsaved', { exact: true });
+const unsaved = () => screen.queryByText(/^(\d+ )?[Uu]nsaved$/);
 const steps = () => screen.queryByRole('list', { name: 'Save steps' });
+const deployButton = () => screen.getByRole('button', { name: /^(Deploy|Deploying\.\.\.)$/ });
+const confirmDeploy = async (user: User) =>
+  user.click(within(await screen.findByRole('alertdialog', { name: 'Deploy these changes?' })).getByRole('button', { name: 'Deploy' }));
 /** Save's preview (F21, on by default): press its Save. */
 const confirmPreview = async (user: User) =>
   user.click(within(await screen.findByRole('alertdialog', { name: 'Save these changes?' })).getByRole('button', { name: 'Save' }));
@@ -54,7 +57,7 @@ describe('Save feedback in the status bar', () => {
     await openFolder(user);
     expect(unsaved()).toBeNull();
     act(() => core.publish({ unsaved: true }));
-    const mark = await screen.findByText('Unsaved', { exact: true });
+    const mark = await screen.findByText(/^(\d+ )?[Uu]nsaved$/);
     expect(mark.closest('.statusbar')).not.toBeNull();
     expect(saveButton()).not.toContainElement(mark);
     core.saveSetup = { ...core.saveSetup, staleKeyFiles: ['profile_Shortcuts/key3.txt'] };
@@ -83,15 +86,15 @@ describe('Save feedback in the status bar', () => {
     expect(status()).toHaveTextContent('Removed Shortcuts.');
   });
 
-  it('says what a Save to a Pro changed, after its eject and reboot steps', async () => {
+  it('says what a Deploy to a Pro changed, after its eject and reboot steps (F8)', async () => {
     const { core, user } = await connected();
     command(core, 900, { name: 'new_profile', new_name: 'Photo' });
     await vi.waitFor(() => expect(unsaved()).toBeInTheDocument());
-    await user.click(saveButton());
-    await confirmPreview(user);
+    await user.click(deployButton()); // saves the copy first, then writes the pad
+    await confirmDeploy(user);
     await vi.waitFor(() => expect(status()).toHaveTextContent('Done!'));
     const sent = core.emitted.flatMap((m) => (m.type === 'save_step' ? [m.step] : []));
-    expect(sent).toEqual(['compile', 'backup', 'write', 'eject', 'reboot']);
+    expect(sent).toEqual(['compile', 'backup', 'write', 'compile', 'backup', 'write', 'eject', 'reboot']);
     expect(status()).toHaveTextContent('Added Photo.');
     expect(unsaved()).toBeNull();
   });
@@ -109,8 +112,8 @@ describe('Save feedback in the status bar', () => {
     const { core, user } = await connected();
     core.saveSetup = { ...core.saveSetup, eject: 'timeout' };
     command(core, 900, { name: 'new_profile', new_name: 'Photo' });
-    await user.click(saveButton());
-    await confirmPreview(user);
+    await user.click(deployButton());
+    await confirmDeploy(user);
     const warning = await screen.findByRole('alertdialog', { name: 'Do not unplug yet' });
     expect(within(steps()!).getByText('Eject').closest('li')).toHaveAttribute('aria-current', 'step');
     await user.click(within(warning).getByRole('button', { name: 'OK' }));

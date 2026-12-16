@@ -279,24 +279,28 @@ class BridgeDialogs:
         unanswered = title in CHOICE_WARNINGS
         self._questions.ask(QuestionKind.SHOWWARNING, title, message, unanswered=unanswered, buttons=buttons)
 
-    def ask_save_preview(self, changes: save_changes.SaveChanges, target: str, pad_changed: Sequence[str] = ()) -> bool:
+    def ask_save_preview(
+        self, changes: save_changes.SaveChanges, target: str, pad_changed: Sequence[str] | None = None
+    ) -> bool:
         """Save's preview of what it changes on ``target`` ('duckyPad' or 'folder'); True writes (F21).
 
-        ``pad_changed``: at Deploy, the profiles changed on the duckyPad since the last Deploy (F8).
+        ``pad_changed``: at Deploy (F8), the profiles changed on the duckyPad since the last Deploy; the
+        preview then says Deploy (``save_changes.DEPLOY_PREVIEW_TITLE``). None for a Save.
         """
+        verb = 'Save' if pad_changed is None else 'Deploy'
         preview = SavePreview(
             added=changes.added,
             changed=changes.changed,
             removed=changes.removed,
             other=changes.other,
-            pad_changed=tuple(pad_changed),
+            pad_changed=tuple(pad_changed or ()),
         )
         answer = self._questions.ask(
             QuestionKind.SAVE_PREVIEW,
-            save_changes.PREVIEW_TITLE,
-            save_changes.preview_text(target),
+            save_changes.PREVIEW_TITLE if pad_changed is None else save_changes.DEPLOY_PREVIEW_TITLE,
+            save_changes.preview_text(target, verb),
             extras=_Extras(preview=preview),
-            buttons=save_changes.preview_buttons(changes),
+            buttons=save_changes.preview_buttons(changes, verb),
         )
         return answer is True
 

@@ -1,5 +1,5 @@
 import type { CoreView } from './core/client';
-import { OTHER_SESSION, PROTOCOL, type State } from './generated/core-protocol';
+import { OTHER_SESSION, PROTOCOL, type DeployLineView, type PadCopyView, type State } from './generated/core-protocol';
 
 export type Tone = 'idle' | 'ok' | 'warn' | 'err';
 
@@ -19,6 +19,11 @@ const OPERATION_TEXT: Record<string, string> = {
   export_profiles: 'Exporting...',
   close_request: 'Closing...',
   flash_firmware: 'Updating the firmware...',
+  deploy: 'Deploying...',
+  open_pad_copy: 'Opening the pad copy...',
+  new_pad_copy: 'Making a pad copy...',
+  rename_pad_copy: 'Renaming the pad copy...',
+  set_library_root: 'Opening the profile library...',
   // Another core holds the one-core lock (phase 6.1): a second window, or a core left by a shell that crashed during a Save.
   [OTHER_SESSION]: 'Another window of this app is running',
 };
@@ -66,7 +71,16 @@ export function statusLine(view: CoreView): StatusLine {
 
 const DONE = 'Done!';
 
+/** The open pad copy (F8 §7): its name, and whether its duckyPad is connected. */
+function copyLine(copy: PadCopyView, connected: boolean): Omit<StatusLine, 'note'> {
+  const pad = copy.model === 'pro' ? 'duckyPad Pro' : 'duckyPad 2020';
+  const sub = !copy.serial ? `Not linked to a ${pad} yet: Connect it once to link it.`
+    : connected ? `${pad} connected` : `${pad} not connected`;
+  return { tone: 'ok', title: copy.pad_name, sub };
+}
+
 function connectionLine(state: State): Omit<StatusLine, 'note'> {
+  if (state.pad_copy) return copyLine(state.pad_copy, state.pad_connected);
   const model = MODEL_TEXT[state.device_model];
   switch (state.connection) {
     case 'local_dir':
@@ -105,12 +119,34 @@ export function saveResultText(view: CoreView): string {
   ].filter(Boolean);
   if (parts.length) return parts.join(' ');
   if (result.other) return 'Updated the files outside the profiles.';
-  return `Nothing to change: the ${view.state?.connection === 'local_dir' ? 'folder' : 'duckyPad'} already matched.`;
+  const pad = view.finished?.operation === 'deploy' || view.state?.connection !== 'local_dir';
+  return `Nothing to change: the ${pad ? 'duckyPad' : view.state?.pad_copy ? 'copy' : 'folder'} already matched.`;
 }
 
-/** The last Save's final status line (B17 "Done!", "Save cancelled", "Save FAILED!"), until `unsaved` changes after it. */
+/** The operations that send Save's steps and result: Save, and Deploy, which is Save on the pad (F8). */
+export const SAVING = new Set(['save', 'deploy']);
+
+/** The last Save's or Deploy's final status line (B17 "Done!", "Save cancelled", "Save FAILED!"), until `unsaved` changes after it. */
 function saveNote({ finished, state }: CoreView): string {
-  if (finished?.operation !== 'save' || !finished.status || state?.unsaved !== finished.unsaved) return '';
+  if (!SAVING.has(finished?.operation ?? '') || !finished?.status || state?.unsaved !== finished.unsaved) return '';
   // A line ending in "..." names a step, not an outcome: a Save stopped by B25's info box leaves one (DV-31).
   return finished.status.endsWith('...') ? '' : finished.status;
+}
+
+const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
+
+/** The status bar's Deploy line (F8 §7); empty without a pad copy. */
+export function deployLineText(line: DeployLineView | null): string {
+  switch (line?.state) {
+    case 'on_pad':
+      return 'On the pad';
+    case 'not_deployed':
+      return `Not deployed (${plural(line.profiles, 'profile')})`;
+    case 'pad_changed':
+      return 'Pad changed since last Deploy';
+    case 'never_deployed':
+      return 'Not deployed yet';
+    default:
+      return '';
+  }
 }

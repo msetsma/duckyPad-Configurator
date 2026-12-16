@@ -7,8 +7,12 @@ built per call by ``operations.Operations``, with the blocking calls on ``AppSta
 
 Deploy is F13's ``push`` (``push_stages``) with the core's dialogs and status, a grid that touches no editor,
 and the one-core lock the core holds already (``HeldByCaller``). Its scan looks only for the copy's pad. Its
-Save preview shows when the setting is on or the pad changed since the last Deploy, with that list first.
+Save preview shows when Settings "Show Deploy preview" is on or the pad changed since the last Deploy, with that list first.
 Both Connect and Deploy wait for a running stdlib fetch first: either may compile for a save.
+
+After each of these commands the pad list (``State.pad_copies``) is read again from the library, since
+each may add, link, rename or deploy a copy (F8 S4). ``set_deploy_preview`` is Settings "Show Deploy
+preview": off, Deploy shows its preview only when the pad changed since the last Deploy.
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -26,6 +30,7 @@ from dpconfig.entrypoints.core_process import fw_label, save_feedback
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs, CoreStatus
 from dpconfig.entrypoints.core_process.editor import Editor
 from dpconfig.entrypoints.core_process.operations import Adapters, FwLabel, Operations
+from dpconfig.entrypoints.core_process.pad_copy_state import library_row
 from dpconfig.entrypoints.core_process.protocol import (
     Connect,
     ConnectDiff,
@@ -35,6 +40,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     Record,
     RenamePadCopy,
     Save,
+    SetDeployPreview,
     SetLibraryRoot,
 )
 from dpconfig.service_layer import deploy_flow, offload, pad_copy_flow, save_flow, startup_checks
@@ -118,7 +124,25 @@ class PadCopies:
             RenamePadCopy: self.rename_pad_copy,
             SetLibraryRoot: self.set_library_root,
         }
-        return {command: self._ops.flushed_first(handler) for command, handler in handlers.items()}
+        return {
+            **{command: self._ops.flushed_first(self._listed(handler)) for command, handler in handlers.items()},
+            SetDeployPreview: self.set_deploy_preview,
+        }
+
+    def _listed(self, handler: Callable[[Any], object]) -> Callable[[Any], object]:
+        """``handler``, then the pad list read again, also when it stopped with an error."""
+
+        def run(command: Record) -> object:
+            try:
+                return handler(command)
+            finally:
+                self.refresh_list()
+
+        return run
+
+    def refresh_list(self) -> None:
+        """Read the pad list (``State.pad_copies``) from the library folder again."""
+        self._editor.view.pad_copies = tuple(library_row(copy) for copy in self.store.list())
 
     @property
     def store(self) -> PadCopyStore:
@@ -157,6 +181,11 @@ class PadCopies:
 
     def rename_pad_copy(self, command: RenamePadCopy) -> None:
         pad_copy_flow.rename_copy(self._app.session, self._ports(), command.pad_name)
+
+    def set_deploy_preview(self, command: SetDeployPreview) -> None:
+        """Settings "Show Deploy preview" (F8 S4); also before a load."""
+        view = self._editor.view
+        view.settings = view.settings.model_copy(update={'deploy_preview': command.on})
 
     def set_library_root(self, command: SetLibraryRoot) -> None:
         """The library folder; while nothing is open, reopen the copy edited last there (F8 §8)."""
@@ -267,7 +296,7 @@ class PadCopies:
         Save's steps and result sent to the UI (F18 R9) once the pad is known (``device``)."""
         settings = self._editor.view.settings
         deps = self._adapters.save_deps(ui, settings.backup_keep)
-        preview = partial(self._deploy_preview, changed) if settings.save_preview or changed else None
+        preview = partial(self._deploy_preview, changed) if settings.deploy_preview or changed else None
         deps = offload.offload_save(SavePorts(self._dialogs, self._status, ScratchGrid(), deps), self._app.jobs).deps
         back_up_tree = deps.back_up_tree
 

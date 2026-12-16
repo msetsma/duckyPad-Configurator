@@ -7,7 +7,12 @@ TypeScript types are generated from ``protocol``. Kept apart only to keep ``prot
 from enum import StrEnum
 from typing import Literal
 
-from dpconfig.entrypoints.core_process.pad_copy_records import DeployLineView, PadCopyView, UnsavedMarksView
+from dpconfig.entrypoints.core_process.pad_copy_records import (
+    DeployLineView,
+    LibraryCopyView,
+    PadCopyView,
+    UnsavedMarksView,
+)
 from dpconfig.entrypoints.core_process.records import Record
 from dpconfig.entrypoints.core_process.snippet_records import SnippetView
 
@@ -215,14 +220,17 @@ class StdlibFetch(Record):
 class AppSettings(Record):
     """The app settings the core holds: ``backup_keep``, how many model backups a finished Save keeps
     (``SetBackupKeep``; at start ``DUCKYPAD_BACKUP_KEEP`` or 20), ``ui_scale``, ``DUCKYPAD_UI_SCALE``
-    or 1 (A4), which the UI takes as its default zoom, ``save_preview``, whether Save to a folder and
-    Deploy ask the ``save_preview`` question before they write (``SetSavePreview``; on at start, F21), and
-    ``library_root``, the folder of the pad copies (``SetLibraryRoot``; ``~/.duckypad_config`` at start, F8).
+    or 1 (A4), which the UI takes as its default zoom, ``save_preview``, whether Save to an opened folder
+    asks the ``save_preview`` question before it writes (``SetSavePreview``; on at start, F21),
+    ``deploy_preview``, whether Deploy asks it (``SetDeployPreview``; on at start, F8 S4; a pad changed since
+    the last Deploy is always shown), and ``library_root``, the folder of the pad copies (``SetLibraryRoot``;
+    ``~/.duckypad_config`` at start, F8).
     """
 
     backup_keep: int
     ui_scale: float
     save_preview: bool
+    deploy_preview: bool
     library_root: str
 
 
@@ -252,6 +260,7 @@ class State(Record):
     F8: ``pad_copy`` is the open pad copy, null for an opened folder or nothing; Save then writes the copy
     and ``deploy`` writes its pad. ``pad_connected``: the last Connect or Deploy found the copy's pad.
     ``deploy_line`` is the status bar's Deploy line (null without a copy); ``marks`` the unsaved marks.
+    ``pad_copies`` is the pad list: every copy in the library folder, as read after the last F8 command.
     """
 
     type: Literal['state'] = 'state'
@@ -289,3 +298,4 @@ class State(Record):
     pad_connected: bool
     deploy_line: DeployLineView | None
     marks: UnsavedMarksView
+    pad_copies: tuple[LibraryCopyView, ...]

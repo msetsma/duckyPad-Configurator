@@ -23,7 +23,7 @@ test('edit a key script and the user header from the keyboard', async ({ page })
   await page.keyboard.type('\nNOPE');
   await expect(check).toHaveText('Unknown command: NOPE');
   await expect(press.locator('.cm-line').nth(1)).toHaveClass(/cm-error-line/);
-  await expect(page.getByText('Unsaved')).toBeVisible();
+  await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeVisible();
   await page.keyboard.press('Control+z');
   await expect(check).toHaveText('Code seems OK...');
   await page.keyboard.press('Escape');

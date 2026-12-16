@@ -45,7 +45,7 @@ it('keeps the previous profile read-only while another selection is pending', as
   release();
   await screen.findByRole('heading', { name: 'Media' });
   expect(screen.getByRole('checkbox', { name: 'Dim unused keys' })).toBeChecked();
-  expect(screen.queryByText('Unsaved', { exact: true })).toBeNull();
+  expect(screen.queryByText(/^(\d+ )?[Uu]nsaved$/)).toBeNull();
 });
 
 it('waits for the first encoder edit before reading either switch for the next edit', async () => {

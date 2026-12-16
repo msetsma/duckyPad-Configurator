@@ -85,7 +85,7 @@ describe('profile list', () => {
     const { user } = await open(30);
     await user.type(search(), 'zoo');
     await user.click(screen.getByRole('button', { name: 'Connect' }));
-    await vi.waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('E:\\'));
+    await vi.waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('duckyPad Pro connected'));
     expect(search()).toHaveValue('');
     expect(names()).toHaveLength(30);
   });

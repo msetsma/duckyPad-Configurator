@@ -91,7 +91,7 @@ describe('script editor', () => {
     expect(lines[1]).toHaveClass('cm-error-line');
     expect(lines[0]).not.toHaveClass('cm-error-line');
     expect(check()).toHaveAttribute('data-error');
-    await waitFor(() => expect(screen.getByText('Unsaved')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeInTheDocument());
   });
 
   it('sends the pending text before another command (PR-22)', async () => {
@@ -180,13 +180,13 @@ describe('script editor', () => {
     const { fake, user } = await openFolder();
     const box = await selectKey(fake, 0);
     type(box, 'STRING edited');
-    await waitFor(() => expect(screen.getByText('Unsaved')).toBeInTheDocument(), { timeout: 2000 });
+    await waitFor(() => expect(screen.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeInTheDocument(), { timeout: 2000 });
     await inspectorTab('Profile');
     for (let i = 0; i < 2; i++) {
       await user.click(screen.getByRole('checkbox', { name: 'Dim unused keys' }));
       await waitFor(() => expect(fake.emitted.at(-1)?.type).toBe('reply'));
     }
-    expect(screen.getByText('Unsaved')).toBeInTheDocument();
+    expect(screen.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeInTheDocument();
   });
 
   it('keeps edited scripts across a profile rename and copies them on duplicate (fake core)', async () => {

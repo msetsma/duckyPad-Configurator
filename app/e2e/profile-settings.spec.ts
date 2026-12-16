@@ -71,7 +71,7 @@ test('a custom key-down color is turned on, picked and kept per profile', async 
   await picker.getByRole('textbox', { name: 'Hex color' }).fill('#00ff00');
   await picker.getByRole('button', { name: 'Apply' }).click();
   await expect(picker).toHaveCount(0);
-  await expect(page.getByText('Unsaved', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeVisible();
 
   // Ctrl+digit, not the profile list, so the test outlives the list's markup. A shortcut does nothing while a reply
   // is due, and Open folder is off while one is.

@@ -44,7 +44,7 @@ export interface ConnectHost {
   /** The edit controls off before the device's load (`ui_reset`); a failed load keeps them off (DV-15). */
   reset(): void;
   /** The device's profiles are the target now, with its firmware label. */
-  load(device: FakeDevice, root: string, label: FirmwareUpdate): void;
+  load(device: FakeDevice, root: string, label: FirmwareUpdate): Promise<void>;
   /** A page the gate opened: the firmware guide or the app's releases. */
   opened(link: string): void;
   /** What the scan found, as `State.connect_hint`. */
@@ -127,12 +127,12 @@ export async function fakeConnect(host: ConnectHost): Promise<void> {
     for (let left = 19; left > 17; left--) host.status(`duckyPad detected! Waiting for storage... ${left}`);
     host.status('');
     if (setup.driveTimeout) return void await host.ask({ kind: 'showinfo', title: 'Oops', message: STORAGE_TIMEOUT_TEXT });
-    host.load(device, PRO_DRIVE, label);
+    await host.load(device, PRO_DRIVE, label);
     host.status(`Selected: ${PRO_DRIVE}`);
     return;
   }
   for (const file of ['profile_info.txt', 'profile_Shortcuts/config.txt', 'profile_Media/config.txt']) host.progress(`Loading /${file}`);
   if (setup.dumpFails) return void await host.ask({ kind: 'showerror', title: 'Error', message: EMPTY_HID_TEXT });
-  host.load(device, HID_MIRROR, label);
+  await host.load(device, HID_MIRROR, label);
   host.status(`Selected: ${HID_MIRROR}`);
 }

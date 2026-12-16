@@ -16,7 +16,7 @@ const commands = (core: FakeCore): Command[] => core.sent.flatMap((m) => (m.type
 /** A fake core started with these settings, as the real one with DUCKYPAD_UI_SCALE or DUCKYPAD_BACKUP_KEEP set. */
 function coreWith(ui_scale = 1, backup_keep = 20) {
   const core = new FakeCore();
-  core.publish({ settings: { backup_keep, ui_scale, save_preview: true, library_root: '' } });
+  core.publish({ settings: { backup_keep, ui_scale, save_preview: true, deploy_preview: true, library_root: '' } });
   return core;
 }
 

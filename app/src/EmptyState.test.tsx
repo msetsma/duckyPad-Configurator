@@ -31,10 +31,10 @@ describe('EmptyState', () => {
     for (const button of connects) expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+Shift+K Meta+Shift+K');
   });
 
-  it('offers the three ways in, and no hint before a Connect', async () => {
+  it('offers the three ways in and New pad copy, and no hint before a Connect', async () => {
     await start();
     expect(within(stage()).getAllByRole('button').map((b) => b.textContent)).toEqual(
-      ['Connect a duckyPad', 'Open a profile folder', 'Open a backup']);
+      ['Connect a duckyPad', 'Open a profile folder', 'Open a backup', 'New pad copy...']);
     expect(screen.queryByRole('note')).toBeNull();
   });
 
@@ -84,17 +84,17 @@ describe('EmptyState', () => {
 
   it('shows a hint of paragraphs as paragraphs', () => {
     const hint = { title: "duckyPad detected, but I couldn't open it.", text: 'Linux lets a normal user open it.\n\nRunning from source?' };
-    render(<EmptyState state={{ backups_dir: '/b', connect_hint: hint } as State} locked={false} send={vi.fn()} chooseFolder={vi.fn()} />);
+    render(<EmptyState state={{ backups_dir: '/b', connect_hint: hint, pad_copies: [] } as unknown as State} locked={false} send={vi.fn()} chooseFolder={vi.fn()} openDialog={vi.fn()} />);
     const note = screen.getByRole('note', { name: hint.title });
     expect(within(note).queryByRole('list')).toBeNull();
     expect(note).toHaveTextContent('Linux lets a normal user open it.Running from source?');
   });
 
   it('turns its buttons off while the page is locked or the core is not ready', () => {
-    const { rerender } = render(<EmptyState state={null} locked={false} send={vi.fn()} chooseFolder={vi.fn()} />);
+    const { rerender } = render(<EmptyState state={null} locked={false} send={vi.fn()} chooseFolder={vi.fn()} openDialog={vi.fn()} />);
     for (const button of within(stage()).getAllByRole('button')) expect(button).toBeDisabled();
     // Locked, a button keeps the focus it has (aria-disabled), as Connect in the status bar does.
-    rerender(<EmptyState state={{ backups_dir: '/b', connect_hint: null } as State} locked send={vi.fn()} chooseFolder={vi.fn()} />);
+    rerender(<EmptyState state={{ backups_dir: '/b', connect_hint: null, pad_copies: [] } as unknown as State} locked send={vi.fn()} chooseFolder={vi.fn()} openDialog={vi.fn()} />);
     for (const button of within(stage()).getAllByRole('button')) expect(button).toHaveAttribute('aria-disabled', 'true');
   });
 });

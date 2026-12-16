@@ -11,7 +11,7 @@ import { FakeCore } from './transport/fake';
 
 type User = ReturnType<typeof userEvent.setup>;
 
-const badge = () => screen.queryByText('Unsaved', { exact: true });
+const badge = () => screen.queryByText(/^(\d+ )?[Uu]nsaved$/);
 const closeReply = (core: FakeCore, id: number) =>
   core.emitted.find((m) => m.type === 'reply' && m.id === id);
 

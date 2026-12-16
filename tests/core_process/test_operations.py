@@ -459,7 +459,9 @@ def _core_build(side: Side) -> Callable[[LineWriter, AppState], Core]:
         questions = Questions(writer)
         dialogs = BridgeDialogs(questions)
         editor = Editor(app, EditorView(), dialogs)
-        editor.view.settings = editor.view.settings.model_copy(update={'save_preview': False})  # F21: as the flows ask
+        editor.view.settings = editor.view.settings.model_copy(
+            update={'save_preview': False, 'deploy_preview': False}
+        )  # F21: as the flows ask
         adapters = side.adapters(app.session)
         editor.view.settings = editor.view.settings.model_copy(update={'library_root': str(side.library)})
         status = CoreStatus(writer)
@@ -704,6 +706,7 @@ def test_the_kept_backup_count_the_ui_sets_reaches_save(tmp_path: Path, make_pee
         'backup_keep': 7,
         'ui_scale': 1.0,
         'save_preview': False,
+        'deploy_preview': False,
         'library_root': str(side.library),
     }
     run = CoreRun(side, peer, list(scenario.answers))

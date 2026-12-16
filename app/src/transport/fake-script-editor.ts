@@ -164,6 +164,11 @@ export class FakeScripts {
     for (const [key] of this.entriesOf(name)) this.scripts.delete(key);
   }
 
+  /** The scripts of `profile`, as text to compare (the fake pad copies' snapshots). */
+  profileScripts(profile: string): string {
+    return JSON.stringify(this.entriesOf(profile).sort());
+  }
+
   private entriesOf(profile: string): [string, string][] {
     return [...this.scripts].filter(([key]) => key.startsWith(`${profile}:`) && /^\d+:(press|release)$/.test(key.slice(profile.length + 1)));
   }
