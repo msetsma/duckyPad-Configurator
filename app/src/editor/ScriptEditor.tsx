@@ -3,7 +3,7 @@
 // hands each text to `onText`, which sends it after a pause in typing (core-protocol.md, "Text").
 import type { EditorView } from '@codemirror/view';
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import type { Command, KeyEditor, ScriptTab, State, StoreScript } from '../generated/core-protocol';
 import { CodeEditor } from './CodeEditor';
 import { textTarget } from './pendingText';
@@ -35,8 +35,6 @@ export interface ScriptEditorProps {
   readOnly: boolean;
   /** A command waits for its reply: the tabs wait too (client rule 3). */
   pending: boolean;
-  /** The text shown is newer than the check shown. */
-  stale: boolean;
   /** Grows after each command the page sent that may have replaced the key or its text (`mayReplaceScript`). */
   generation: number;
   onText: (edit: StoreScript) => void;
@@ -48,22 +46,30 @@ export interface ScriptEditorProps {
   heldText?: (target: string) => string | undefined;
   /** The script box's editor, for the action builder (`CodeEditor.onView`). */
   onView?: (view: EditorView | null) => void;
+  /** F24: the path row's steps before the press and release choice (`profile › key`). */
+  path?: ReactNode;
+  /** F24: the key strip, between the path row and the script. */
+  strip?: ReactNode;
 }
 
-export function ScriptEditor({ state, keyEditor, readOnly, pending, stale, generation, onText, send, heldText, onView }: ScriptEditorProps) {
+/**
+ * The path row (`profile › key › On Press | On Release`), the key strip and the script box. The script's check shows in
+ * the Problems panel under the editor (`ProblemsPanel`).
+ */
+export function ScriptEditor({ state, keyEditor, readOnly, pending, generation, onText, send, heldText, onView, path, strip }: ScriptEditorProps) {
   const panel = useRef<HTMLElement>(null);
   const profile = state.selected_profile;
   if (profile === null) return null;
   const { slot, check } = keyEditor;
   const tab = state.tab;
   const hasRelease = state.profile?.keys.find((key) => key.slot === slot)?.has_release_script ?? false;
-  const failed = check !== null && !check.ok;
   return (
     <section className="script-editor" aria-label="Script" ref={panel} tabIndex={-1}>
       <Tabs value={tab} loop={false}
         onValueChange={(next) => { if (next !== null && next !== tab) send([{ name: 'select_tab', tab: next as ScriptTab }, { name: 'check_script' }]); }}>
-        <div className="script-head">
-          <TabsList className="script-tabs" aria-label="Script">
+        <div className="crumbs">
+          {path}
+          <TabsList className="seg sides script-tabs" aria-label="Script">
             {(['press', 'release'] as const).map((value) => {
               // S5, KY-8: the On Release tab is marked when the key has a release script.
               const marked = value === 'release' && hasRelease;
@@ -76,11 +82,13 @@ export function ScriptEditor({ state, keyEditor, readOnly, pending, stale, gener
               );
             })}
           </TabsList>
+          <span className="grow" />
           {/* S13: the language guide, opened by the core (`open_link`), as the More menu's links are. */}
           <Button tier="quiet" icon="help" className="link-btn" disabled={pending} aria-label="duckyScript Instructions"
             title="duckyScript Instructions" onClick={() => send([{ name: 'open_link', link: 'duckyscript_docs' }])} />
         </div>
-        <TabsPanel value={tab}>
+        {strip}
+        <TabsPanel value={tab} className="script-panel">
           {/* A new editor per profile, key and tab, and after each command that may replace its text: its own undo history (KY-27), the text the core shows. */}
           <CodeEditor key={`${state.root_path}\u0000${profile}:${slot}:${tab}:${generation}`} label={`${TAB_LABELS[tab]} script`}
             initialText={heldText?.(textTarget({ name: 'store_script', profile, slot, tab, text: '' })) ?? keyEditor.script} readOnly={readOnly} check={check}
@@ -88,10 +96,6 @@ export function ScriptEditor({ state, keyEditor, readOnly, pending, stale, gener
             onEscape={() => panel.current?.focus()} onView={onView} />
         </TabsPanel>
       </Tabs>
-      <p className="editor-check" role="status" aria-live="polite" data-ok={check?.ok ? '' : undefined}
-        data-error={failed ? '' : undefined} data-stale={stale ? '' : undefined}>
-        {check?.text ?? ' '}
-      </p>
     </section>
   );
 }

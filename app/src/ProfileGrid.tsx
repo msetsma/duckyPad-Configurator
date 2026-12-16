@@ -18,6 +18,13 @@ interface GridProps {
   /** No command may go out now (an operation runs, or the last command has no reply yet). */
   disabled: boolean;
   send: (command: KeyGridCommand) => void;
+  /** F24: the keys as plain tiles, without the case. */
+  flat?: boolean;
+  onFlat?: (flat: boolean) => void;
+  /** F24: a reading of the slot's press script, when the page has seen it. */
+  hint?: (slot: number) => string | undefined;
+  /** F24 J1: a click (not a key press) picked the slot, so the script takes the cursor. */
+  onPointerPick?: (slot: number) => void;
 }
 
 /** A block of slots that arrow keys move through: the switches, the encoders, the shown module's channels. */
@@ -28,7 +35,7 @@ interface Block {
   columns: number;
 }
 
-export function ProfileGrid({ state, profile, disabled, send }: GridProps) {
+export function ProfileGrid({ state, profile, disabled, send, flat = false, onFlat, hint, onPointerPick }: GridProps) {
   const model = state.device_model;
   const visible = state.visible_slots;
   const keys = new Map(profile.keys.map((key) => [key.slot, key]));
@@ -113,8 +120,9 @@ ${profile.name}`;
     }
   }
 
-  function onClick(slot: number) {
+  function onClick(slot: number, pointer: boolean) {
     if (takeClick()) return;
+    if (pointer && carry === null && editable) onPointerPick?.(slot);
     // Enter, Space and a click drop a carried key on this slot (G18); on its own slot they put it down.
     if (carry !== null) {
       if (carry === slot) {
@@ -154,6 +162,8 @@ ${profile.name}`;
       {key ? <span className="key-label">{nameless ? '(no name)' : key.label}
         {nameless && !isEncoder(slot) && key.name_line2 && <small>{key.name_line2}</small>}
       </span> : <span className="empty-key" aria-hidden="true">+</span>}
+      {key && hint?.(slot) && <span className="key-hint" aria-hidden="true">{hint(slot)}</span>}
+      {key && key.problems > 0 && <span className="err key-err" aria-hidden="true">{key.problems}</span>}
       {target && <span className="move-mark" aria-hidden="true">{cap ? 'move\nhere' : 'move'}</span>}
     </>;
     return (
@@ -164,7 +174,7 @@ ${profile.name}`;
           ref={(element) => { if (element) buttons.current.set(slot, element); else buttons.current.delete(slot); }}
           onFocus={() => setFocusSlot(slot)}
           onPointerDown={(event) => start(slot, event)}
-          onClick={() => onClick(slot)}
+          onClick={(event) => onClick(slot, event.detail > 0)}
           onKeyDown={(event) => onKeyDown(event, block, slot)}>
           {cap ? <span className="cap-face">{content}</span> : <><span className="swatch" />{content}</>}
         </button>
@@ -195,14 +205,21 @@ ${profile.name}`;
   const knob = state.selected_key !== null && isEncoder(state.selected_key) ? encoderKnob(state.selected_key) : null;
   return (
     <div className="profile-grid" ref={grid}>
-      <div className="grid-heading">
-        <h2>{profile.name}</h2>
+      {/* The OLED and the profile list show the name; the heading names the pad for a screen reader. */}
+      <h2 className="sr-only">{profile.name}</h2>
+      <div className="grid-heading pad-tools">
         {/* Two states only: upright and a quarter turn left, the two config.txt can store (KY-16). */}
-        <UiButton render={<Button icon="rotate" className="rotate" />} focusableWhenDisabled disabled={!editable}
+        <UiButton render={<Button icon="rotate" className="rotate small" />} focusableWhenDisabled disabled={!editable}
           aria-pressed={profile.landscape} title="Turn the pad a quarter to the left"
           onClick={() => send({ name: 'set_landscape', value: !profile.landscape })}>
           Rotate
         </UiButton>
+        {onFlat && (
+          <span className="seg" role="group" aria-label="Pad view">
+            <button type="button" aria-pressed={!flat} onClick={() => onFlat(false)}>Pad</button>
+            <button type="button" aria-pressed={flat} onClick={() => onFlat(true)}>Flat</button>
+          </span>
+        )}
       </div>
       <p className="grid-hint" aria-live="polite">
         {carried ? `Moving ${carried}: pick a slot and press Enter to swap, Esc to cancel.`
@@ -215,7 +232,7 @@ ${profile.name}`;
         )}
       </p>
       {/* The pad as hardware (F18 R4). Its size follows this area, never the selection or the hint. */}
-      <div className="pad-area" data-model={pro ? 'pro' : 'dp20'} data-landscape={profile.landscape || undefined}>
+      <div className={flat ? 'pad-area flat' : 'pad-area'} data-model={pro ? 'pro' : 'dp20'} data-landscape={profile.landscape || undefined}>
         <div className="pad-scene">
           <div className="rig">
             <div className="pad-wrap">

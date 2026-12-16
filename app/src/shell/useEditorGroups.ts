@@ -1,0 +1,85 @@
+// F24 B2: the editor's tabs and groups as page state, kept in step with the core's selection. A key the core selects
+// (from the pad, the palette, Problems, a paste) opens as a preview tab in the focused group; a renamed profile keeps
+// its tabs; a removed one closes them; another folder or pad starts over.
+import { useEffect, useRef, useState } from 'react';
+import type { Command, ScriptTab, State } from '../generated/core-protocol';
+import { showKey } from '../CommandPalette';
+import {
+  activate, activeTab, closeGroup, closeTab, EMPTY_GROUPS, focusGroup, followProfiles, HEADER_TAB, openTab, pinTab,
+  splitGroup, type EditorTab, type Groups,
+} from './editorGroups';
+
+/** The commands that make `tab` the edited key, on its side; none when it is already. */
+export function selectCommands(state: State, tab: EditorTab): Command[] {
+  if (tab.kind !== 'key' || !state.profile_names.includes(tab.profile)) return [];
+  const selected = state.profile?.name === tab.profile && state.selected_key === tab.slot;
+  const commands = selected ? [] : showKey(state, tab.profile, tab.slot);
+  if (commands.length || tab.side !== state.tab) commands.push({ name: 'select_tab', tab: tab.side }, { name: 'check_script' });
+  return commands;
+}
+
+export interface EditorGroups {
+  readonly groups: Groups;
+  /** Shows tab `tab` of group `group`, focuses that group and selects its key. */
+  readonly activate: (group: number, tab: number) => void;
+  readonly pin: (group: number, tab: number) => void;
+  readonly close: (group: number, tab: number) => void;
+  readonly closeActive: () => void;
+  readonly split: () => void;
+  readonly closeGroup: (group: number) => void;
+  /** Opens the user header in the focused group (J16). */
+  readonly openHeader: () => void;
+}
+
+export function useEditorGroups(state: State | null, send: (commands: readonly Command[]) => void): EditorGroups {
+  const [groups, setGroups] = useState<Groups>(EMPTY_GROUPS);
+  const root = `${state?.root_path ?? ''}\u0000${state?.pad_copy?.folder ?? ''}`;
+  const [shownRoot, setShownRoot] = useState(root);
+  if (shownRoot !== root) {
+    setShownRoot(root);
+    setGroups(EMPTY_GROUPS);
+  }
+
+  // A rename keeps the profile's tabs; a removed profile closes them.
+  const names = state?.profile_names ?? [];
+  const lastNames = useRef<readonly string[]>(names);
+  useEffect(() => {
+    if (lastNames.current !== names && lastNames.current.join('\u0000') !== names.join('\u0000'))
+      setGroups((old) => followProfiles(old, lastNames.current, names));
+    lastNames.current = names;
+  }, [names]);
+
+  // The core's selection opens in the focused group, on the side the core shows.
+  const profile = state?.profile?.name ?? null;
+  const slot = state?.selected_key ?? null;
+  const side: ScriptTab = state?.tab ?? 'press';
+  useEffect(() => {
+    if (profile === null || slot === null) return;
+    setGroups((old) => openTab(old, { kind: 'key', profile, slot, side, preview: true }));
+  }, [profile, slot, side]);
+
+  const show = (tab: EditorTab | null) => {
+    if (state && tab) {
+      const commands = selectCommands(state, tab);
+      if (commands.length) send(commands);
+    }
+  };
+
+  return {
+    groups,
+    activate: (group, tab) => {
+      setGroups((old) => activate(old, group, tab));
+      show(groups.list[group]?.tabs[tab] ?? null);
+    },
+    pin: (group, tab) => setGroups((old) => pinTab(old, group, tab)),
+    close: (group, tab) => setGroups((old) => closeTab(old, group, tab)),
+    closeActive: () => setGroups((old) => closeTab(old, old.focus, old.list[old.focus].active)),
+    split: () => setGroups((old) => splitGroup(old) ?? old),
+    closeGroup: (group) => {
+      const next = closeGroup(groups, group);
+      setGroups(next);
+      show(activeTab(next));
+    },
+    openHeader: () => setGroups((old) => openTab(focusGroup(old, old.focus), HEADER_TAB, true)),
+  };
+}

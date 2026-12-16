@@ -1,7 +1,7 @@
 import { Button as UiButton } from '@ui-sdk/react/button';
 import { Button } from './Button';
 import type { CoreView } from './core/client';
-import { ConnectButton, FirmwareLabel, FirmwareUpdateButtons } from './DeviceControls';
+import { ConnectButton, FirmwareLabel } from './DeviceControls';
 import type { Command, Reply, State } from './generated/core-protocol';
 import { DeployButton, SaveButton } from './SaveButton';
 import { SaveSteps } from './SaveSteps';
@@ -30,8 +30,9 @@ function UnsavedCount({ state }: { state: State }) {
 }
 
 /**
- * The bar under the workspace, one row of fixed height (edge-case decision 12): the status with the model, the drive and
- * the firmware, then the firmware update, Open folder, Connect, what is unsaved and Save, the only Save.
+ * The bar under the rooms, one row of fixed height (edge-case decision 12): the status with the model, the drive and
+ * the firmware, then Open folder, Connect, what is unsaved and Save, the only Save. F24 B3 moved the firmware update
+ * to the Device room.
  * F8 §7: with a pad copy open the status names the copy and whether its duckyPad is connected, then "N unsaved",
  * the Deploy line, Save and Deploy, in that order. Never locked,
  * so the status stays readable during an operation. A Save shows its steps while it runs and what it changed after
@@ -59,9 +60,8 @@ export function StatusBar({ view, state, busy, pending, send }: StatusBarProps) 
           )}
         </div>
       </div>
-      <FirmwareUpdateButtons state={state} busy={busy} pending={pending} send={send} />
       <div className="actions">
-        <UiButton render={<Button icon="folder" />} focusableWhenDisabled={pending} disabled={!state || busy || pending}
+        <UiButton render={<Button tier="quiet" icon="folder" />} focusableWhenDisabled={pending} disabled={!state || busy || pending}
           onClick={() => send({ name: 'open_folder' })} aria-keyshortcuts="Control+O Meta+O" title="Open folder (Ctrl+O)">
           Open folder
         </UiButton>

@@ -1,8 +1,9 @@
-// F20: the page's commands as one registry. The More menu and the profile menu draw their items from it and the
-// command palette lists all of it, so a palette entry runs the handler its control runs and is off exactly when that
-// control is.
-import type { Command, OpenLink, Reply, State } from './generated/core-protocol';
-import { copyCommand, pasteCommand } from './keyClipboard';
+// F20: the page's commands as one registry. The rooms, the key strip and the profile menu draw their controls from it
+// and the command palette lists all of it, so a palette entry runs the handler its control runs and is off exactly
+// when that control is. F24: the palette also inserts (the action builder's actions and the snippets).
+import { ACTIONS, offeredKinds, type ActionKind } from './builder/actions';
+import type { Command, Keywords, OpenLink, Reply, State } from './generated/core-protocol';
+import { copyCommand, oneLine, pasteCommand } from './keyClipboard';
 import { undoLabel } from './keyUndo';
 import { importProfile } from './profileTransfer';
 import type { LibraryRootSetting } from './libraryRoot';
@@ -21,20 +22,21 @@ const RESOURCE_LINKS: readonly [OpenLink['link'], string][] = [
   ['duckypad_pro', 'Check out duckyPad Pro'],
 ];
 
-/** The dialog the More menu has open; one at a time. */
-export type MenuDialog = 'export' | 'shortcuts' | 'settings' | PadDialog | { update: string } | null;
+/** The page dialog that is open (`PageDialogs.tsx`); one at a time. */
+export type MenuDialog = 'export' | 'shortcuts' | PadDialog | { update: string } | null;
 
-/** F8 §6: the pad copy dialogs (`PadCopies.tsx`), opened from the More menu, the palette and the empty screen. */
+/** F8 §6: the pad copy dialogs (`PadCopies.tsx`), opened from the Device room, the palette and the empty screen. */
 export type PadDialog = 'pad_list' | 'new_pad_copy' | 'rename_pad_copy';
 
 /** The profile dialog that is open (`ProfileActions.tsx`); one at a time. */
 export type ProfileDialog = 'new_profile' | 'duplicate_profile' | 'rename_profile' | 'move_profile_to';
 
-/** Where a command's control lives. The More menu shows the first five, a separator between each. */
-export type CommandSection = 'pads' | 'transfer' | 'stdlib' | 'links' | 'update' | 'app' | 'device' | 'profile' | 'view';
+/** Where a command's control lives. */
+export type CommandSection =
+  'pads' | 'transfer' | 'stdlib' | 'links' | 'update' | 'app' | 'device' | 'profile' | 'view' | 'insert';
 
-/** The More menu's sections; the pad copies come first until F24 B3 moves them to the device view. */
-export const MENU_SECTIONS: readonly CommandSection[] = ['pads', 'transfer', 'stdlib', 'links', 'update', 'app'];
+/** F24 B2: the rooms of the rail (`shell/Rail.tsx`). */
+export type RoomName = 'edit' | 'device' | 'settings';
 
 export interface PageCommand {
   readonly id: string;
@@ -58,6 +60,19 @@ export interface CommandContext {
   /** The core's newest state; after a reply it holds the state that reply caused (client rule 4). */
   readonly latest: () => State | null;
   readonly openSnippets: () => void;
+  /** F24: the action builder, on `kind` when given. */
+  readonly openBuilder: (kind?: ActionKind) => void;
+  readonly openRoom: (room: RoomName) => void;
+  /** F24 B2: the editor's own controls: the header card, the split button, the Problems bar, Settings' pane reset. */
+  readonly editor: {
+    readonly openHeader: () => void;
+    readonly split: () => void;
+    readonly canSplit: boolean;
+    readonly toggleProblems: () => void;
+    readonly resetPanes: () => void;
+  };
+  /** The compiler's names, for the actions the builder offers; null before the hello. */
+  readonly keywords: Keywords | null;
   readonly openDialog: (dialog: MenuDialog) => void;
   readonly openProfileDialog: (dialog: ProfileDialog) => void;
   /** Show the result of the stdlib fetch about to start. */
@@ -68,11 +83,46 @@ export interface CommandContext {
   readonly chooseFolder: (title: string) => Promise<string | null>;
 }
 
-/** Every command of the page; the More menu orders its sections by `MENU_SECTIONS`. */
+/** Every command of the page. */
 export function pageCommands(ctx: CommandContext): readonly PageCommand[] {
   // The pad copy commands come last, so a palette search for "rename" finds Rename profile first.
-  return [...menuCommands(ctx), ...deviceCommands(ctx), ...Object.values(profileCommands(ctx)), ...viewCommands(ctx),
-    ...padCommands(ctx)];
+  return [...roomCommands(ctx), ...menuCommands(ctx), ...deviceCommands(ctx), ...Object.values(profileCommands(ctx)),
+    ...viewCommands(ctx), ...insertCommands(ctx), ...padCommands(ctx)];
+}
+
+/** F24 B2: the rail's rooms. */
+function roomCommands({ state, locked, openRoom, editor }: CommandContext): PageCommand[] {
+  return [
+    { id: 'room_edit', section: 'app', label: 'Edit profiles', disabled: false, run: () => openRoom('edit') },
+    { id: 'room_device', section: 'app', label: 'Device', disabled: false, run: () => openRoom('device') },
+    { id: 'user_header', section: 'view', label: 'Open the user header', disabled: locked || !state.editable,
+      run: () => { openRoom('edit'); editor.openHeader(); } },
+    { id: 'split_editor', section: 'view', label: 'Split editor', keys: 'Ctrl+\\', disabled: !editor.canSplit, run: editor.split },
+    { id: 'problems', section: 'view', label: 'Show or hide Problems', keys: 'Ctrl+Shift+M', disabled: false,
+      run: editor.toggleProblems },
+    { id: 'reset_panes', section: 'view', label: 'Reset pane sizes', disabled: false, run: editor.resetPanes },
+  ];
+}
+
+/**
+ * F24 B2: the command bar inserts into the selected key: each action of the builder (F19), which opens on it, and each
+ * saved snippet, which replaces the selected slot (`insert_snippet`; Undo paste brings the key back).
+ */
+function insertCommands({ state, locked, send, keywords, openBuilder }: CommandContext): PageCommand[] {
+  const slot = state.editable && state.profile ? state.selected_key : null;
+  const off = locked || slot === null;
+  const actions = keywords ? offeredKinds(keywords) : [];
+  return [
+    ...actions.map((kind): PageCommand => ({
+      id: `action:${kind}`, section: 'insert', label: `Add action: ${ACTIONS[kind].label}`, disabled: off,
+      run: () => openBuilder(kind),
+    })),
+    ...state.snippets.map((snippet): PageCommand => ({
+      id: `snippet:${snippet.id}`, section: 'insert',
+      label: `Insert snippet: ${snippet.name} (${oneLine(snippet.key_name, snippet.key_name_line2)})`, disabled: off,
+      run: () => { if (slot !== null) void send({ name: 'insert_snippet', id: snippet.id, slot }); },
+    })),
+  ];
 }
 
 /** F8 §6: the pad list, New pad copy and Rename pad copy, and in the palette one Open per copy in the library and the
@@ -97,7 +147,7 @@ function padCommands({ state, locked, send, openDialog, libraryRoot, chooseFolde
   ];
 }
 
-function menuCommands({ state, locked, send, latest, openDialog, expectFetch }: CommandContext): PageCommand[] {
+function menuCommands({ state, locked, send, latest, openDialog, openRoom, expectFetch }: CommandContext): PageCommand[] {
   const fetching = !!state.stdlib_fetch?.running;
   const update = state.app_update;
   const open = (link: OpenLink['link']) => () => void send({ name: 'open_link', link });
@@ -117,7 +167,7 @@ function menuCommands({ state, locked, send, latest, openDialog, expectFetch }: 
     ...(update ? [{ id: 'app_update', section: 'update', label: update.text, disabled: locked || !update.update_available,
       run: () => update.tag ? openDialog({ update: update.tag }) : open('releases')() } as const] : []),
     { id: 'shortcuts', section: 'app', label: 'Keyboard shortcuts', keys: '?', disabled: locked, run: () => openDialog('shortcuts') },
-    { id: 'settings', section: 'app', label: 'Settings...', disabled: locked, run: () => openDialog('settings') },
+    { id: 'settings', section: 'app', label: 'Settings', disabled: false, run: () => openRoom('settings') },
   ];
 }
 
@@ -172,7 +222,7 @@ export function profileCommands({ state, locked, asking, send, openProfileDialog
 }
 
 /** The pad's own keys and the zoom. */
-function viewCommands({ state, locked, send, zoom, openSnippets }: CommandContext): PageCommand[] {
+function viewCommands({ state, locked, send, zoom, openSnippets, openBuilder }: CommandContext): PageCommand[] {
   const modules = state.editable && !!state.profile && hasModules(state);
   const undo = state.key_undo;
   const copy = copyCommand(state);
@@ -183,6 +233,8 @@ function viewCommands({ state, locked, send, zoom, openSnippets }: CommandContex
     { id: 'paste_key', section: 'view', label: 'Paste key', keys: 'Ctrl+V', disabled: locked || !paste,
       run: () => { if (paste) void send(paste); } },
     { id: 'snippets', section: 'view', label: 'Snippet library', disabled: locked, run: openSnippets },
+    { id: 'add_action', section: 'view', label: 'Add action...', disabled: locked || !state.editable || state.selected_key === null,
+      run: () => openBuilder() },
     ...(undo ? [{ id: 'undo_key', section: 'view', label: undoLabel(undo), keys: 'Ctrl+Z', disabled: locked || !state.editable,
       run: () => void send({ name: 'undo_key_edit' }) } as const] : []),
     { id: 'previous_module', section: 'view', label: 'Previous expansion module', keys: '[', disabled: locked || !modules,

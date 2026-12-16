@@ -7,6 +7,8 @@
   --fw-regular: 400; --fw-strong: 600;
   /* Spacing: a 4 px base. */
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  /* Shapes of the Soft style (owner gate 2): rounded cards on the window, pills for controls, frosted floats. */
+  --r: 8px; --r-card: 14px; --r-float: 16px; --gap: 8px; --rail: 56px; --status: 44px;
   /* Motion: one duration and one easing, none when reduced motion is asked. */
   --dur: 160ms; --ease: cubic-bezier(.2, .8, .2, 1);
 
@@ -22,6 +24,7 @@
     0 4px 12px light-dark(rgb(0 0 0 / .08), rgb(0 0 0 / .3));
   --scrollbar: var(--border-strong);
   --seg-active-bg: light-dark(var(--bg-editor), var(--bg-control-hover));
+  --tint: var(--bg-control); --tint-2: var(--bg-control-hover); --sel: var(--bg-selected);
   /* The OLED stays the hardware's black and white. */
   --oled: #030304; --oled-ink: #f3f5f7;
 

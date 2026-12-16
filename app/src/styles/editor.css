@@ -1,35 +1,126 @@
-/* The script editor and the header editor. */
-/* Script editor and header editor (slice 4.6). Plain text: no syntax colours (D9). */
-.script-editor { margin: 0; min-width: 0; display: grid; gap: var(--space-2); border-radius: var(--radius-md); }
-.script-editor:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.script-tabs { display: flex; padding: 2px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); }
-.script-tab { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border: 0; border-radius: 5px;
-  background: none; color: var(--ink-2); font-weight: 500; white-space: nowrap; }
-.script-tab[data-selected] { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; }
-.script-tab[data-has-script] { color: var(--ok); }
-.tab-mark { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
-.script-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
-.slot-panel.script-view .code-editor .cm-editor { height: max(160px, calc(100vh - 340px)); }
-.code-editor-frame { display: block; }
-.code-editor .cm-editor { height: clamp(140px, 32vh, 360px); border: 1px solid var(--edge); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); }
-.code-editor .cm-editor.cm-focused { outline: 2px solid var(--ring); outline-offset: 1px; }
-.code-editor .cm-scroller { font: var(--text-base)/1.45 var(--mono); }
-.code-editor .cm-content { caret-color: var(--ink); }
-.code-editor .cm-gutters { background: var(--surface-2); color: var(--ink-2); border-right: 1px solid var(--line); }
-.code-editor .cm-editor[aria-readonly="true"], .code-editor .cm-content[contenteditable="false"] { color: var(--ink-3); }
+/* The editor area (F24 B2): the groups side by side, each a tab bar over the path row, the key strip and the script;
+   the Problems panel under them. The chrome sits on the chrome tone; the code is an inset rounded sheet. */
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: var(--r-card); overflow: hidden; background: var(--bg-chrome); }
+.empty-host { flex: 1; display: grid; place-items: center; overflow: auto; padding: var(--sp-5); }
+.groups { flex: 1; min-height: 0; display: grid; }
+.group { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; }
+.group + .group { border-left: 1px solid var(--border-subtle); }
+.group.is-header .tabs, .group.is-header .crumbs, .group.is-header .uh-strip { background-color: var(--header-chrome); }
+.group-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+
+/* Tabs: pills in the tab bar; the shown tab is a raised chip, the focused group's in the accent. */
+.tabs { display: flex; align-items: stretch; flex: none; height: 42px; padding: 6px 6px 0; border-bottom: 1px solid var(--border-subtle); }
+.tab-strip { display: flex; gap: 2px; flex: 1; min-width: 0; padding-bottom: 6px; overflow-x: auto; scrollbar-width: thin; }
+.tab-tools { display: flex; align-items: center; gap: 2px; padding: 0 2px 6px; }
+.tab { position: relative; display: flex; align-items: center; gap: 6px; flex: none; max-width: 240px; padding: 0 4px 0 12px;
+  border-radius: var(--r); color: var(--text-muted); white-space: nowrap; cursor: pointer; user-select: none;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+.tab:hover { background: var(--tint); }
+.tab[aria-selected="true"] { background: var(--tint-2); color: var(--text); }
+.group.focused .tab[aria-selected="true"] { background: var(--sel); color: var(--text-accent); }
+.tab.preview .label { font-style: italic; }
+.tab.bad .label { color: var(--danger); }
+.tab .label { overflow: hidden; text-overflow: ellipsis; }
+.tab .where { color: var(--text-faint); font-size: var(--fs-s); overflow: hidden; text-overflow: ellipsis; }
+.tab .x { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: inherit; opacity: 0; }
+.tab .x .icon { width: 11px; height: 11px; }
+.tab:hover .x, .tab[aria-selected="true"] .x { opacity: .7; }
+.tab .x:hover { opacity: 1; background: var(--tint-2); }
+
+/* The path row: profile › key › On Press | On Release. */
+.crumbs { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; padding: 10px 16px 0; color: var(--text-muted); white-space: nowrap; }
+.crumbs > * { flex: none; }
+.crumb { padding: 2px 4px; border: 0; border-radius: calc(var(--r) - 2px); background: transparent; color: inherit; overflow: hidden; text-overflow: ellipsis; }
+.crumbs > .crumb { flex: 0 1 auto; min-width: 0; }
+button.crumb { display: inline-flex; align-items: center; gap: 6px; }
+button.crumb:hover { background: var(--tint); color: var(--text); }
+.crumb .swatch { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--border-input); }
+.crumb-key { color: var(--text); }
+.crumb-sep { color: var(--text-faint); }
+.seg { display: inline-flex; padding: 2px; border-radius: var(--r); background: var(--tint-2); }
+.seg button, .seg [role="tab"] { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; border: 0; border-radius: calc(var(--r) - 2px);
+  background: transparent; color: var(--text-muted); white-space: nowrap; }
+.seg :is(button[aria-pressed="true"], [role="tab"][data-selected]) { background: var(--seg-active-bg); color: var(--text); box-shadow: var(--shadow-control); }
+.seg [role="tab"]:disabled { cursor: default; }
+.tab-mark { width: 6px; height: 6px; border-radius: 50%; background: var(--success-solid); }
+
+/* The key strip: one line that never wraps. As the group narrows the labels shorten, then Add action keeps its icon,
+   then the key options and colour move to the key menu, which always has them. */
+.strip { display: flex; align-items: center; gap: 10px; flex: none; flex-wrap: nowrap; min-width: 0; padding: 8px 16px 10px; }
+.strip > * { flex: none; }
+.strip .key-name { display: flex; align-items: center; gap: 6px; flex: 0 1 320px; min-width: 120px; }
+.strip .key-name .setting-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.strip .name-lines { flex: 1; min-width: 0; }
+.strip .name-line { height: 34px; border: 0; background: transparent; }
+.strip .name-line:hover, .strip .name-line:focus-within { background: var(--tint); outline: 0; }
+.strip .name-line:first-child input { font: var(--fw-strong) var(--fs-l)/1 var(--font); letter-spacing: -.01em; }
+.strip .key-name-fit:empty { display: none; }
+.strip .name-count { opacity: 0; transition: opacity var(--dur) var(--ease); }
+.strip .name-line:focus-within .name-count, .strip .name-count[data-over] { opacity: 1; }
+.strip .key-name-fit { position: absolute; margin-top: 46px; font-size: var(--fs-s); }
+.strip .color .color-btn { gap: 6px; padding: 0 10px 0 6px; }
+.flags { display: inline-flex; gap: 12px; }
+.switch { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
+.switch:hover { color: var(--text); }
+.switch .track { position: relative; flex: none; width: 30px; height: 18px; padding: 0; border: 0; border-radius: 999px;
+  background: var(--tint-2); box-shadow: inset 0 0 0 1px var(--border-subtle); transition: background var(--dur) var(--ease); }
+.switch .thumb { position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--switch-knob);
+  box-shadow: var(--shadow-control); transition: transform var(--dur) var(--ease); }
+.switch .track[data-checked] { background: var(--switch-on); box-shadow: none; }
+.switch .track[data-checked] .thumb { transform: translateX(12px); }
+.switch:has(.track[data-checked]) { color: var(--text); }
+.switch:has(.track:disabled) { cursor: default; color: var(--text-faint); }
+.uh-strip .uh-note { color: var(--text-muted); font-size: var(--fs-s); overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+@container (max-width: 700px) { .crumb-profile, .crumb-profile + .crumb-sep { display: none; } .strip .name-lines[data-lines="2"] { grid-template-columns: minmax(0, 1fr); } .strip .name-line:nth-child(2) { display: none; } }
+@container (max-width: 600px) { .strip .btn.add .lbl { display: none; } .strip .btn.add { width: var(--control-h); padding: 0; } }
+@container (max-width: 520px) { .strip .flags { display: none; } }
+@container (max-width: 380px) { .strip .color { display: none; } .strip { gap: 6px; padding-inline: 10px 8px; } }
+
+/* The script: an inset rounded sheet that takes the rest of the group. */
+.script-editor { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; outline: 0; }
+.script-editor > [data-slot="tabs"] { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.script-panel { flex: 1; display: flex; flex-direction: column; min-height: 0; margin: 0 8px 8px; }
+.code-editor-frame { display: flex; flex: 1; min-height: 0; }
+.code-editor { flex: 1; display: flex; min-height: 0; min-width: 0; }
+.code-editor .cm-editor { flex: 1; height: auto; min-height: 120px; border-radius: var(--r-card); background: var(--bg-editor); color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border-subtle); }
+.code-editor .cm-editor.cm-focused { outline: 0; box-shadow: inset 0 0 0 1px var(--accent-line); }
+.code-editor .cm-scroller { font: var(--fs-m)/21px var(--mono); border-radius: inherit; }
+.code-editor .cm-content { caret-color: var(--text); padding: 8px 0; }
+.code-editor .cm-gutters { background: var(--bg-editor); color: var(--text-faint); border-right: 1px solid var(--border-subtle); padding-left: 8px;
+  border-radius: var(--r-card) 0 0 var(--r-card); }
+.code-editor .cm-editor[aria-readonly="true"], .code-editor .cm-content[contenteditable="false"] { color: var(--text-faint); }
 .code-editor .cm-error-line { background: var(--danger-bg); box-shadow: inset 3px 0 0 var(--danger); }
 .code-editor .cm-error-gutter { color: var(--danger); font-weight: 700; }
 .code-editor .cm-error-gutter::before { content: "!"; margin-right: 2px; }
 @media (forced-colors: active) {
   .code-editor .cm-error-line { outline: 1px dashed CanvasText; outline-offset: -1px; }
 }
-.editor-check { margin: 0; min-height: 1.4em; font: var(--text-sm)/1.4 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.editor-check[data-ok] { color: var(--ok); }
-.editor-check[data-error] { color: var(--danger); }
-.editor-check[data-stale] { opacity: 0.55; }
-.header-btn[data-in-use] { border-color: var(--ok); color: var(--ok); }
-.header-btn[data-in-use]::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
-.question.header-editor { width: min(640px, calc(100vw - 32px)); display: grid; gap: var(--space-2); }
-.question.header-editor p { margin: 0; }
-.header-editor .hint { color: var(--ink-2); }
-.stdlib-info { padding: var(--space-2) 10px; border: 1px solid var(--line); border-radius: var(--radius-md); text-align: center; color: var(--ink-2); }
+.blank { flex: 1; display: grid; place-items: center; margin: 0 8px 8px; padding: 20px; border-radius: var(--r-card); background: var(--bg-editor);
+  box-shadow: inset 0 0 0 1px var(--border-subtle); color: var(--text-faint); text-align: center; }
+.blank p { margin: 0; max-width: 42ch; }
+.main > .blank.empty-host { margin: 0; box-shadow: none; background: transparent; }
+
+/* A tab that is not live: the script seen last, read-only. */
+.stale-note { display: flex; align-items: center; gap: 8px; flex: none; padding: 6px 16px; color: var(--text-muted); font-size: var(--fs-s); }
+.stale-script { flex: 1; min-height: 0; overflow: auto; margin: 0 8px 8px; padding: 8px 16px; border-radius: var(--r-card); background: var(--bg-editor);
+  box-shadow: inset 0 0 0 1px var(--border-subtle); color: var(--text-muted); font: var(--fs-m)/21px var(--mono); white-space: pre; cursor: pointer; }
+
+/* Problems: part of the editor card, divided by a hairline. Collapsed it is a bar. */
+.problems { flex: none; display: flex; flex-direction: column; border-top: 1px solid var(--border-subtle); background: var(--bg-chrome); }
+.problems.open { height: var(--problems); }
+.problems-head { display: flex; align-items: center; gap: 10px; flex: none; height: 34px; padding: 0 12px 0 8px; }
+.problems-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 3px 6px; border: 0; border-radius: var(--r); background: transparent;
+  color: var(--text-muted); font-size: var(--fs-s); font-weight: var(--fw-strong); }
+.problems-toggle:hover { background: var(--tint); color: var(--text); }
+.problems-toggle .chev { width: 10px; color: var(--text-faint); }
+.badge { min-width: 18px; padding: 1px 7px; border-radius: 999px; background: var(--tint-2); color: var(--text); font-size: var(--fs-s); text-align: center; }
+.badge.bad { background: color-mix(in srgb, var(--danger) 18%, transparent); color: var(--danger); }
+.check { flex: 1; min-width: 0; text-align: right; font: var(--fs-s) var(--mono); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.check[data-ok] { color: var(--success); }
+.check.bad { color: var(--danger); }
+.problems-list { flex: 1; margin: 0; padding: 0 0 4px; list-style: none; }
+.problem { font-size: var(--fs-s); }
+.problem:disabled { cursor: default; color: var(--text-faint); }
+.problems .none { margin: 6px 16px; color: var(--text-faint); font-size: var(--fs-s); }

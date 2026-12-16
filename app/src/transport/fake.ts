@@ -24,7 +24,7 @@ import { undoable, undoView, type FakeKeyEdit } from './fake-key-undo';
 import { FakeSnippets } from './fake-snippets';
 import { FakeKeyClipboard } from './fake-key-clipboard';
 import { FakeKeySettings } from './fake-key-settings';
-import type { KeySettingCommand } from '../KeySettings';
+import type { KeySettingCommand } from './fake-key-settings';
 import { fakeExport, fakeImport } from './fake-transfer';
 import { FakeScripts } from './fake-script-editor';
 import FAKE_KEYWORDS from './fake-keywords.json';

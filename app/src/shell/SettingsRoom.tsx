@@ -1,17 +1,20 @@
-// Slice 4.10, the open part of 4.8 and F18 R10: the app settings. The theme (A3), the zoom (A4), the
-// number of backups Save keeps (B23) and whether Save shows its preview first (F21). F8 S4: whether Deploy shows its
-// preview first, and the profile library folder that holds the pad copies. The app menu opens it; the shortcut list is its own sheet (`ShortcutSheet.tsx`).
-import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from '@ui-sdk/react/dialog';
+// F24 B3 (direction D): the Settings room, from slice 4.10, the open part of 4.8 and F18 R10. The theme and light or
+// dark (A3, F24 B1), the zoom (A4), the pane sizes (F24 B2), the number of backups Save keeps (B23), whether Save
+// and Deploy show their previews first (F21, F8 S4), the profile library folder that holds the pad copies, and the
+// help: the links, the shortcut sheet, the logs and the app update.
 import { Input } from '@ui-sdk/react/input';
 import { useState } from 'react';
-import { BACKUP_KEEP_MAX, parseBackupKeep, type BackupKeep } from './backupKeep';
-import { Toggle } from './ProfileSettings';
-import type { LibraryRootSetting } from './libraryRoot';
-import type { SavePreviewSetting } from './savePreview';
-import { SchemePicker, ThemePicker } from './LookSettings';
-import type { Look } from './theme';
-import { ZOOM_STEPS, type Zoom } from './zoom';
-import { Button } from './Button';
+import { BACKUP_KEEP_MAX, parseBackupKeep, type BackupKeep } from '../backupKeep';
+import type { PageCommand } from '../commands';
+import { Toggle } from '../ProfileSettings';
+import type { LibraryRootSetting } from '../libraryRoot';
+import type { SavePreviewSetting } from '../savePreview';
+import { SchemePicker, ThemePicker } from '../LookSettings';
+import type { Look } from '../theme';
+import { ZOOM_STEPS, type Zoom } from '../zoom';
+import { Button } from '../Button';
+import { CommandButton } from './CommandButton';
+import type { Panes } from './panes';
 
 export interface SettingsProps {
   look: Look;
@@ -22,10 +25,15 @@ export interface SettingsProps {
   libraryRoot: LibraryRootSetting;
   /** A folder picker; null for Cancel. */
   chooseFolder: (title: string) => Promise<string | null>;
+  panes: Panes;
+  /** The page's commands, for the help links, the shortcut sheet, the logs and the app update. */
+  commands: readonly PageCommand[];
 }
 
-export function SettingsDialog({ look, zoom, backupKeep, savePreview, deployPreview, libraryRoot, chooseFolder, onClose }:
-  SettingsProps & { onClose: () => void }) {
+const HELP = ['user_manual', 'autoswitcher', 'discord', 'troubleshooting', 'store', 'duckypad_pro'];
+
+export function SettingsRoom({ look, zoom, backupKeep, savePreview, deployPreview, libraryRoot, chooseFolder, panes, commands }:
+  SettingsProps) {
   const [draft, setDraft] = useState(backupKeep.value === null ? '' : String(backupKeep.value));
   const keep = parseBackupKeep(draft);
   // The count goes to the core on Enter and when the box loses the focus (the Close button takes it). Escape
@@ -36,12 +44,11 @@ export function SettingsDialog({ look, zoom, backupKeep, savePreview, deployPrev
     if (keep !== null && keep !== backupKeep.value) backupKeep.choose(keep);
   };
   return (
-    <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogBackdrop className="question-backdrop" />
-      <DialogContent className="question settings">
-        <DialogTitle>Settings</DialogTitle>
+    <main className="room settings" aria-labelledby="settings-room-title">
+        <h1 id="settings-room-title">Settings</h1>
+        <p className="lead">The app's own options. They are kept on this computer.</p>
         <section aria-labelledby="settings-look">
-          <h3 id="settings-look">Appearance</h3>
+          <h2 id="settings-look">Appearance</h2>
           <ThemePicker look={look} />
           <SchemePicker look={look} />
           <div className="zoom-row" role="group" aria-labelledby="settings-zoom">
@@ -52,9 +59,13 @@ export function SettingsDialog({ look, zoom, backupKeep, savePreview, deployPrev
               onClick={zoom.zoomIn} />
             <Button disabled={!zoom.chosen} onClick={zoom.reset}>Default</Button>
           </div>
+          <div className="setting">
+            <span className="what">Pane sizes<small>The pad column, the profile list and the Problems panel</small></span>
+            <Button disabled={!panes.changed} onClick={() => panes.reset()}>Reset pane sizes</Button>
+          </div>
         </section>
         <form onSubmit={(event) => { event.preventDefault(); commit(); }}>
-          <h3>Backups</h3>
+          <h2>Backups</h2>
           <label className="profile-name">
             Backups to keep
             <Input name="backup-keep" inputMode="numeric" value={draft} onValueChange={setDraft} onBlur={commit}
@@ -69,7 +80,7 @@ export function SettingsDialog({ look, zoom, backupKeep, savePreview, deployPrev
           </p>
         </form>
         <section aria-labelledby="settings-save">
-          <h3 id="settings-save">Saving</h3>
+          <h2 id="settings-save">Saving</h2>
           <Toggle label="Show Deploy preview" checked={deployPreview.value ?? true} readOnly={false}
             disabled={deployPreview.value === null || deployPreview.busy} onChange={deployPreview.choose}
             hint={deployPreview.busy
@@ -84,7 +95,7 @@ export function SettingsDialog({ look, zoom, backupKeep, savePreview, deployPrev
                 + 'for Save or Cancel. Save into a pad copy has no preview.'} />
         </section>
         <section aria-labelledby="settings-library">
-          <h3 id="settings-library">Profile library folder</h3>
+          <h2 id="settings-library">Profile library folder</h2>
           <div className="library-row">
             <code aria-label="Library folder">{libraryRoot.value ?? '...'}</code>
             <Button disabled={libraryRoot.value === null || libraryRoot.busy}
@@ -95,10 +106,17 @@ export function SettingsDialog({ look, zoom, backupKeep, savePreview, deployPrev
           </div>
           <p>Each duckyPad's copy lives here. Changing the folder moves and deletes nothing; the pad list shows that folder's copies.</p>
         </section>
-        <div className="question-actions">
-          <DialogClose render={<Button tier="primary" />}>Close</DialogClose>
-        </div>
-      </DialogContent>
-    </Dialog>
+        <section aria-labelledby="settings-help">
+          <h2 id="settings-help">Help</h2>
+          <div className="room-actions">
+            {HELP.map((id) => <CommandButton key={id} commands={commands} id={id} />)}
+          </div>
+          <div className="room-actions">
+            <CommandButton commands={commands} id="shortcuts" />
+            <CommandButton commands={commands} id="logs" label="Open logs folder" />
+            <CommandButton commands={commands} id="app_update" />
+          </div>
+        </section>
+    </main>
   );
 }

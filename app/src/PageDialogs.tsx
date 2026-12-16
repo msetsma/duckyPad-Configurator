@@ -1,7 +1,6 @@
-// Slice 4.7 and F18 R10, the app menu: Import, Export, the backups and log folders, the stdlib fetch, the links,
-// the app update notice, the shortcut sheet and Settings. Its items are the page commands of its sections
-// (`commands.ts`, F20); a new entry joins its section there.
-// F2 6.1: the update notice offers to install the release the core found (AppUpdateDialog).
+// The dialogs the page commands open (slice 4.7, F18 R10, F20): the export picker, the shortcut sheet (?), the pad
+// copy dialogs, the app update (F2 6.1) and the stdlib fetch result. F24 B3 moved the app menu's entries to the
+// Device and Settings rooms and the command palette; their dialogs stay here, hosted by the frame.
 // The core opens every page and folder (`open_link`, `open_app_folder`), so the shell needs no opener.
 import {
   AlertDialog,
@@ -13,15 +12,13 @@ import {
 } from '@ui-sdk/react/alert-dialog';
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox';
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from '@ui-sdk/react/dialog';
-import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/react/menu';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppUpdateDialog } from './AppUpdateDialog';
-import { MENU_SECTIONS, type MenuDialog, type PageCommand } from './commands';
+import type { MenuDialog } from './commands';
 import type { Command, Reply, State } from './generated/core-protocol';
 import { Button } from './Button';
 import { NewPadCopyDialog, PadListDialog, RenamePadCopyDialog } from './PadCopies';
 import { EXPORT_LOCATION } from './profileTransfer';
-import { SettingsDialog, type SettingsProps } from './SettingsDialog';
 import { ShortcutSheet, useSheetKey } from './ShortcutSheet';
 
 /** The menu's open dialog and the stdlib fetch it waits for. The frame holds them, so the palette opens them too. */
@@ -32,56 +29,29 @@ export function useMenuDialogs(state: State | null) {
 
 type MenuDialogs = ReturnType<typeof useMenuDialogs>;
 
-interface MoreMenuProps {
+interface PageDialogsProps {
   state: State;
   disabled: boolean;
   /** Blocks the fetch result while a core question or an operation holds the page. */
   blocked: boolean;
-  /** The page's commands; the menu shows those of its sections. */
-  commands: readonly PageCommand[];
   menu: MenuDialogs;
   send: (command: Command) => Promise<Reply | null>;
   chooseFolder: (title: string) => Promise<string | null>;
-  settings: SettingsProps;
   /** Download release `tag`, then close the app to install it (the shell's updater). */
   installUpdate: (tag: string) => Promise<void>;
 }
 
-export function MoreMenu({ state, disabled, blocked, commands, menu, send, chooseFolder, settings, installUpdate }: MoreMenuProps) {
+export function PageDialogs({ state, disabled, blocked, menu, send, chooseFolder, installUpdate }: PageDialogsProps) {
   const { dialog, setDialog, fetchResult } = menu;
   const close = () => setDialog(null);
   useSheetKey(!disabled, () => setDialog('shortcuts'));
-  const update = state.app_update;
-  const sections = MENU_SECTIONS.map((section) => commands.filter((command) => command.section === section))
-    .filter((items) => items.length > 0);
-
   return (
     <>
-      <Menu>
-        <MenuTrigger render={<Button />} className="more-trigger" focusableWhenDisabled={disabled} disabled={disabled}
-          aria-label={update?.update_available ? 'More (app update available)' : 'More'}>
-          More{update?.update_available && <span className="update-dot" aria-hidden="true" />}
-        </MenuTrigger>
-        <MenuContent className="profile-menu more-menu">
-          {sections.map((items, index) => (
-            <Fragment key={items[0].section}>
-              {index > 0 && <MenuSeparator className="menu-separator" />}
-              {items.map((item) => (
-                <MenuItem key={item.id} disabled={item.disabled} onSelect={item.run}
-                  className={item.id === 'app_update' ? `app-update${update?.update_available ? ' available' : ''}` : undefined}>
-                  {item.label}
-                </MenuItem>
-              ))}
-            </Fragment>
-          ))}
-        </MenuContent>
-      </Menu>
       {dialog === 'export' && (
         <ExportDialog names={state.profile_names} chooseFolder={chooseFolder} onClose={close}
           onExport={(profiles, folder) => void send({ name: 'export_profiles', profiles, folder })} />
       )}
       {dialog === 'shortcuts' && <ShortcutSheet onClose={close} />}
-      {dialog === 'settings' && <SettingsDialog {...settings} onClose={close} />}
       <PadDialogs state={state} dialog={dialog} setDialog={setDialog} locked={disabled} send={send} />
       {typeof dialog === 'object' && dialog !== null && (
         <AppUpdateDialog tag={dialog.update} busy={!!state.operation} install={installUpdate}
