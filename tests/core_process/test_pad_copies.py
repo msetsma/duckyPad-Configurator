@@ -353,3 +353,35 @@ def test_deploy_preview_follows_its_own_setting(tmp_path: Path, make_peer: Calla
     rig.asked.clear()
     rig.ok({'name': 'deploy'})
     assert ('save_preview', DEPLOY_PREVIEW_TITLE) in [(kind, title) for kind, title, _text in rig.asked]
+
+
+def _landscape_lines(tree: Path) -> dict[str, bool]:
+    return {
+        folder.name: 'IS_LANDSCAPE 1' in (folder / 'config.txt').read_text(encoding='utf-8').splitlines()
+        for folder in sorted(tree.glob('profile_*'))
+        if folder.is_dir()
+    }
+
+
+def test_a_rotation_deploys_and_a_reconnect_keeps_it(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
+    """Owner issue 8: a profile turned in the editor is turned on the pad after Deploy, and after a Connect."""
+    rig = _rig(tmp_path, make_peer)
+    rig.ok({'name': 'connect'})
+    for index, name in enumerate(rig.state()['profile_names']):
+        rig.ok({'name': 'select_profile', 'index': index})
+        turned = not rig.state()['profile']['landscape']
+        rig.ok({'name': 'set_landscape', 'value': turned})
+        state = rig.state()
+        assert state['profile']['landscape'] is turned, name
+        assert state['unsaved'] is True, name
+    want = {name: not was for name, was in _landscape_lines(rig.side.target).items()}
+
+    rig.ok({'name': 'deploy'})
+    assert _landscape_lines(_copy(rig)) == want
+    assert _landscape_lines(rig.side.target) == want
+    for step in ('deploy', 'connect'):
+        if step == 'connect':
+            rig.ok({'name': 'connect'})
+        for index, name in enumerate(rig.state()['profile_names']):
+            rig.ok({'name': 'select_profile', 'index': index})
+            assert rig.state()['profile']['landscape'] is want[f'profile_{name}'], (step, name)
