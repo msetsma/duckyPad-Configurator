@@ -26,3 +26,20 @@ export function cleanKeyName(text: string): [string, string] {
   const lines = text.replaceAll('\r', '').split('\n');
   return [cleanKeyLine(lines[0]), cleanKeyLine(lines[1] ?? '')];
 }
+
+/** A key name line that is longer than the layout's hint promises to fit on the OLED. */
+export function nameTooLong(lines: readonly (string | null)[], limit: KeyNameLimitKind): boolean {
+  return lines.some((line) => (line ?? '').length > KEY_NAME_HINT_LETTERS[limit]);
+}
+
+/**
+ * The warning a turned pad shows when names no longer fit its OLED (owner issue 9): the first three keys by caption,
+ * then how many more. Null when every name fits.
+ */
+export function landscapeNameWarning(captions: readonly string[]): string | null {
+  if (captions.length === 0) return null;
+  const shown = captions.slice(0, 3).join(', ');
+  const more = captions.length > 3 ? ` and ${captions.length - 3} more` : '';
+  const verb = captions.length === 1 ? 'has a name' : 'have names';
+  return `Turned, the OLED fits ${KEY_NAME_HINT_LETTERS.landscape} letters a line: ${shown}${more} ${verb} that may be cut.`;
+}

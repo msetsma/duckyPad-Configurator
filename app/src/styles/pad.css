@@ -166,6 +166,7 @@
 .rotate[aria-pressed="true"] { background: var(--sel); color: var(--text-accent); }
 .grid-hint { order: 3; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--sp-1) var(--sp-2);
   min-height: calc(2 * 1.4 * var(--fs-s) + 4px); margin: 6px 0 0; color: var(--text-faint); font-size: var(--fs-s); text-align: center; contain: inline-size; }
+.grid-hint .name-fit-warn { color: var(--warn); }
 .grid-hint .undo { --control-h: 22px; padding: 0 var(--sp-2); color: var(--text-accent); }
 .key-hit { position: relative; flex: 1; width: 100%; min-width: 0; padding: 0; border: 0; border-radius: inherit; background: transparent; color: inherit;
   text-align: inherit; touch-action: none; user-select: none; }

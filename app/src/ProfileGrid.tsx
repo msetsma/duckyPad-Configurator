@@ -6,6 +6,7 @@ import {
   arrowTarget, channelCaption, encoderCaption, encoderKnob, encoderTitle, encoderName, isChannel, isEncoder, portraitCell, switchCaption,
   switchColumns, switchOrder,
 } from './keyGrid';
+import { landscapeNameWarning, nameTooLong } from './keyName';
 import { undoLabel } from './keyUndo';
 import { PadSide } from './PadSide';
 import { useKeyDrag } from './useKeyDrag';
@@ -205,6 +206,11 @@ ${profile.name}`;
   const carried = carry !== null ? spoken(carry) : null;
   const pro = model !== 'dp20';
   const knob = state.selected_key !== null && isEncoder(state.selected_key) ? encoderKnob(state.selected_key) : null;
+  // Owner issue 9: a turn leaves fewer letters a line, so the hint names the keys whose names may now be cut.
+  const longNames = state.key_name_limit !== 'landscape' ? [] : profile.keys
+    .filter((key) => !isEncoder(key.slot) && !isChannel(key.slot) && nameTooLong([key.name, key.name_line2], 'landscape'))
+    .sort((a, b) => a.slot - b.slot).map((key) => `${caption(key.slot)} (${key.label.replace(/\n/g, ' ')})`);
+  const nameWarning = landscapeNameWarning(longNames);
   return (
     <div className="profile-grid" ref={grid}>
       {/* The OLED and the profile list show the name; the heading names the pad for a screen reader. */}
@@ -220,6 +226,7 @@ ${profile.name}`;
       <p className="grid-hint" aria-live="polite">
         {carried ? `Moving ${carried}: pick a slot and press Enter to swap, Esc to cancel.`
           : drag ? 'Drop on a slot to swap the two keys.'
+          : nameWarning ? <span className="name-fit-warn">{nameWarning}</span>
           : state.selected_key === null ? 'Select a key. Click to edit, drag to rearrange (keyboard: arrows, Enter, M to move).'
           : 'Click to edit, drag to rearrange (keyboard: arrows, Enter, M to move).'}
         {undo && !carried && !drag && (

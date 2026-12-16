@@ -305,6 +305,15 @@ describe('layout (G9, G10, G11, G13)', () => {
     expect(order.slice(0, 5)).toEqual(['Key 4, empty', 'Key 8, empty', 'Key 12, empty', 'Key 16, empty', 'Key 20, empty']);
   });
 
+  it('a turned pad warns of key names longer than 4 letters; upright says nothing (owner issue 9)', () => {
+    const turned = { ...PROFILE, landscape: true };
+    const { rerender, send } = setup({ profile: turned, key_name_limit: 'landscape' });
+    // Copy fits; Paste has 5 letters; Vol+ is an encoder, whose line the warning does not judge.
+    expect(screen.getByText('Turned, the OLED fits 4 letters a line: Key 2 (Paste) has a name that may be cut.')).toBeInTheDocument();
+    rerender(<ProfileGrid state={{ ...STATE, profile: PROFILE }} profile={PROFILE} disabled={false} send={send} />);
+    expect(screen.queryByText(/Turned, the OLED/)).toBeNull();
+  });
+
   it('encoders show knob captions in words, the module page turns', async () => {
     const user = userEvent.setup();
     const { send } = setup();
