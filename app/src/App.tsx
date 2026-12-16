@@ -158,7 +158,7 @@ function Frame({ client, text, look, transport }: FrameProps) {
   const loaded = !!state && state.connection !== 'none';
   const focused = editor.groups.list[editor.groups.focus];
   const headerOpen = focused?.tabs[focused.active]?.kind === 'header';
-  const settings = { look, zoom, backupKeep, savePreview, deployPreview, libraryRoot, chooseFolder, panes, commands };
+  const settings = { look, zoom, backupKeep, savePreview, deployPreview, panes, commands };
   const { sizes } = panes;
   const shownProfile = state?.profile?.name;
 

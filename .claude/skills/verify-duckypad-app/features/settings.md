@@ -8,6 +8,7 @@ A user changes the theme (System, Light, Dark), the zoom, how many backups Save 
 - `settings-zoom` Zoom in, Zoom out and Default; Ctrl+=, Ctrl+-, Ctrl+0.
 - `settings-backup-keep` accepts 1 to 9999, refuses other text, and reaches the core.
 - `settings-save-preview` turns the Save preview off: Save then asks nothing.
+- `settings-rooms` the rail's Settings button shows a gear; its tooltip and the Device room's say what each room holds. The profile library folder is in the Device room only.
 
 ## How to get to it (user POV)
 

@@ -187,10 +187,10 @@ describe('the pad list (F8 §6)', () => {
   });
 });
 
-describe('Settings: Profile library folder (F8 §1)', () => {
+describe('Device: Profile library folder (F8 §1)', () => {
   it('shows the folder, changes it with the folder picker and goes back to the default', async () => {
     const { core, user } = await start();
-    const dialog = (await room(user, 'Settings'))!.getByRole('region', { name: 'Profile library folder' });
+    const dialog = (await room(user, 'Device'))!.getByRole('region', { name: 'Profile library folder' });
     expect(within(dialog).getByLabelText('Library folder')).toHaveTextContent('/home/user/.duckypad_config');
     await user.click(within(dialog).getByRole('button', { name: 'Change...' }));
     await waitFor(() => expect(within(dialog).getByLabelText('Library folder')).toHaveTextContent('/example/profiles'));
