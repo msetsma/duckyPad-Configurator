@@ -7,7 +7,7 @@ import { ProfileSettings } from '../ProfileSettings';
 
 interface ProfileSettingsDialogProps {
   state: State;
-  /** An operation runs or a reply is due: the settings show but do not change. */
+  /** A reply is due or an operation runs: the boxes keep the focus but take no change (`pending`); only an operation turns them off. */
   locked: boolean;
   send: (command: Command) => void;
   onClose: () => void;
@@ -22,7 +22,7 @@ export function ProfileSettingsDialog({ state, locked, send, onClose }: ProfileS
       <DialogContent className="question profile-settings-dialog">
         <DialogTitle>{profile.name}: profile settings</DialogTitle>
         <ProfileSettings key={state.selected_profile} profile={profile} model={state.device_model}
-          disabled={locked || !state.editable} pending={locked} send={send} />
+          disabled={!!state.operation || !state.editable} pending={locked} send={send} />
         <div className="question-actions">
           <DialogClose render={<Button tier="primary" />}>Close</DialogClose>
         </div>

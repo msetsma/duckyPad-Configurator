@@ -25,6 +25,8 @@ interface GridProps {
   hint?: (slot: number) => string | undefined;
   /** F24 J1: a click (not a key press) picked the slot, so the script takes the cursor. */
   onPointerPick?: (slot: number) => void;
+  /** Any pick of a slot (click, Enter or Space), so the editor shows its tab even when it was selected already. */
+  onPick?: (slot: number) => void;
 }
 
 /** A block of slots that arrow keys move through: the switches, the encoders, the shown module's channels. */
@@ -35,7 +37,7 @@ interface Block {
   columns: number;
 }
 
-export function ProfileGrid({ state, profile, disabled, send, flat = false, onFlat, hint, onPointerPick }: GridProps) {
+export function ProfileGrid({ state, profile, disabled, send, flat = false, onFlat, hint, onPointerPick, onPick }: GridProps) {
   const model = state.device_model;
   const visible = state.visible_slots;
   const keys = new Map(profile.keys.map((key) => [key.slot, key]));
@@ -67,7 +69,9 @@ ${profile.name}`;
   }
 
   function select(slot: number) {
-    if (editable) send({ name: 'select_key', slot });
+    if (!editable) return;
+    onPick?.(slot);
+    send({ name: 'select_key', slot });
   }
 
   // A drag belongs to one profile and one module page, like a carry (B192).

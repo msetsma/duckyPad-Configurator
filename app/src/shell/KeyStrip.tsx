@@ -79,7 +79,7 @@ export function KeyStrip({ env, profileIndex, profile, keyView, slot }: KeyStrip
           disabled={off} onChange={(value) => void send({ name: 'set_dont_repeat', value })} />
       </span>
       <span className="grow" />
-      <Button className="add" icon="plus" disabled={disabled || pending || !env.keywords} title="Add an action (Ctrl+K)"
+      <Button className="add" icon="plus" disabled={disabled || pending || !env.keywords} aria-label="Add action" title="Add an action (Ctrl+K)"
         onClick={env.openBuilder}><span className="lbl">Add action</span></Button>
       <Menu>
         <MenuTrigger render={<Button tier="quiet" className="icon-only" aria-label="Key menu" title="Key menu" />}>

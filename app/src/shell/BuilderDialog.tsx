@@ -7,6 +7,7 @@ import { writeLines } from '../builder/writeLines';
 import { Button } from '../Button';
 import { textTarget } from '../editor/pendingText';
 import type { RenameKey } from '../generated/core-protocol';
+import { onUndoKey } from '../keyUndo';
 import { SnippetLibrary } from '../SnippetLibrary';
 import type { EditorEnv } from './editorEnv';
 
@@ -66,7 +67,9 @@ export function BuilderDialog({ env, start, onClose }: { env: EditorEnv; start?:
 export function SnippetsDialog({ env, onClose }: { env: EditorEnv; onClose: () => void }) {
   return (
     <Dialog open modal={false} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="question snippets-dialog" initialFocus="content">
+      {/* Ctrl+Z on its buttons undoes the last insert or paste, as on the pad: the library works beside the pad. */}
+      <DialogContent className="question snippets-dialog" initialFocus="content" data-modeless=""
+        onKeyDown={(event) => onUndoKey(event, env.state.key_undo, !env.busy && !env.pending && env.state.editable, env.send)}>
         <DialogTitle>Snippets</DialogTitle>
         <SnippetLibrary state={env.state} locked={env.busy || env.pending} send={env.send} />
         <div className="question-actions">

@@ -10,6 +10,8 @@ export interface PadOptions {
   onFlat: (flat: boolean) => void;
   hint: (slot: number) => string | undefined;
   onPointerPick: (slot: number) => void;
+  /** Any pick of a slot on the pad (click or keyboard), before its `select_key`. */
+  onPick: (slot: number) => void;
 }
 
 interface PadStageProps {

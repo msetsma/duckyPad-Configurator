@@ -29,6 +29,11 @@ export interface EditorGroups {
   readonly closeGroup: (group: number) => void;
   /** Opens the user header in the focused group (J16). */
   readonly openHeader: () => void;
+  /**
+   * Shows slot `slot` of the shown profile in the focused group: a pick on the pad. The core's selection opens its tab
+   * by itself, but a pick of the key already selected changes no selection, so the header or another tab stays shown.
+   */
+  readonly reveal: (slot: number) => void;
 }
 
 export function useEditorGroups(state: State | null, send: (commands: readonly Command[]) => void): EditorGroups {
@@ -81,5 +86,8 @@ export function useEditorGroups(state: State | null, send: (commands: readonly C
       show(activeTab(next));
     },
     openHeader: () => setGroups((old) => openTab(focusGroup(old, old.focus), HEADER_TAB, true)),
+    reveal: (picked) => {
+      if (profile !== null) setGroups((old) => openTab(old, { kind: 'key', profile, slot: picked, side, preview: true }));
+    },
   };
 }
