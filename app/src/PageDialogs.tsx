@@ -19,6 +19,7 @@ import type { Command, Reply, State } from './generated/core-protocol';
 import { Button } from './Button';
 import { NewPadCopyDialog, PadListDialog, RenamePadCopyDialog } from './PadCopies';
 import { EXPORT_LOCATION } from './profileTransfer';
+import { ProfileSettingsDialog } from './shell/ProfileSettingsDialog';
 import { ShortcutSheet, useSheetKey } from './ShortcutSheet';
 
 /** The menu's open dialog and the stdlib fetch it waits for. The frame holds them, so the palette opens them too. */
@@ -52,6 +53,9 @@ export function PageDialogs({ state, disabled, blocked, menu, send, chooseFolder
           onExport={(profiles, folder) => void send({ name: 'export_profiles', profiles, folder })} />
       )}
       {dialog === 'shortcuts' && <ShortcutSheet onClose={close} />}
+      {dialog === 'profile_settings' && (
+        <ProfileSettingsDialog state={state} locked={disabled} send={(command) => void send(command)} onClose={close} />
+      )}
       <PadDialogs state={state} dialog={dialog} setDialog={setDialog} locked={disabled} send={send} />
       {typeof dialog === 'object' && dialog !== null && (
         <AppUpdateDialog tag={dialog.update} busy={!!state.operation} install={installUpdate}

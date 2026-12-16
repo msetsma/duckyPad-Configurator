@@ -9,7 +9,7 @@ import { Icon } from '../icons';
 import { copyCommand, pasteCommand, pasteHint } from '../keyClipboard';
 import { ENCODER_SLOTS, isEncoder } from '../keyGrid';
 import { KeyNameBox } from '../KeyNameBox';
-import { undoLabel } from '../keyUndo';
+import { onUndoKey, undoLabel } from '../keyUndo';
 import { ColorSetting } from '../ProfileSettings';
 import { platformKeys } from '../shortcuts';
 import type { EditorEnv } from './editorEnv';
@@ -54,7 +54,9 @@ export function KeyStrip({ env, profileIndex, profile, keyView, slot }: KeyStrip
   const run = (command: Parameters<typeof send>[0] | null) => () => { if (command) void send(command); };
 
   return (
-    <div className="strip" role="group" aria-label="Key">
+    // K10: Ctrl+Z on the strip's buttons (the key menu hands the focus back to its button after Remove key) undoes the
+    // last key edit, as on the pad; the name box keeps Ctrl+Z for its text.
+    <div className="strip" role="group" aria-label="Key" onKeyDown={(event) => onUndoKey(event, undo, !disabled && !pending, send)}>
       <KeyNameBox key={`${profileIndex}:${slot}`} profileIndex={profileIndex} slot={slot} text={editor.name_text}
         limit={state.key_name_limit} lines={lines} exists={!!keyView} disabled={disabled} stale={stale} hidden={false}
         onText={text.put} sendNow={() => { if (!busy) void text.run([]); }} />
@@ -83,7 +85,7 @@ export function KeyStrip({ env, profileIndex, profile, keyView, slot }: KeyStrip
         <MenuTrigger render={<Button tier="quiet" className="icon-only" aria-label="Key menu" title="Key menu" />}>
           <Icon name="more" />
         </MenuTrigger>
-        <MenuContent className="profile-menu key-menu">
+        <MenuContent className="profile-menu key-menu" finalFocus="trigger">
           <MenuItem disabled={disabled || pending || !copy} onSelect={run(copy)}>
             Copy key<kbd aria-hidden="true">{platformKeys('Ctrl+C')}</kbd></MenuItem>
           <MenuItem disabled={disabled || pending || !paste} onSelect={run(paste)} title={pasteHint(state)}>

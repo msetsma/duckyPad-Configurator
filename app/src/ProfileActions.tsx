@@ -77,6 +77,7 @@ export function ProfileActions({ state, disabled, send, commands, menu, chooseFo
           <ProfileMenuItem command={commands.new_profile} />
           <ProfileMenuItem command={commands.duplicate_profile} />
           <ProfileMenuItem command={commands.rename_profile} />
+          <ProfileMenuItem command={commands.profile_settings} />
           <MenuSeparator className="menu-separator" />
           <ProfileMenuItem command={commands.move_up} />
           <ProfileMenuItem command={commands.move_down} />

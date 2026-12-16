@@ -50,13 +50,18 @@ export interface ScriptEditorProps {
   path?: ReactNode;
   /** F24: the key strip, between the path row and the script. */
   strip?: ReactNode;
+  /**
+   * F24: an empty slot shows this in place of the sides and the script. The strip keeps its place in the tree, so
+   * naming the slot (which makes the key) keeps the name box and its focus (KY-6).
+   */
+  empty?: ReactNode;
 }
 
 /**
  * The path row (`profile › key › On Press | On Release`), the key strip and the script box. The script's check shows in
  * the Problems panel under the editor (`ProblemsPanel`).
  */
-export function ScriptEditor({ state, keyEditor, readOnly, pending, generation, onText, send, heldText, onView, path, strip }: ScriptEditorProps) {
+export function ScriptEditor({ state, keyEditor, readOnly, pending, generation, onText, send, heldText, onView, path, strip, empty }: ScriptEditorProps) {
   const panel = useRef<HTMLElement>(null);
   const profile = state.selected_profile;
   if (profile === null) return null;
@@ -69,7 +74,7 @@ export function ScriptEditor({ state, keyEditor, readOnly, pending, generation, 
         onValueChange={(next) => { if (next !== null && next !== tab) send([{ name: 'select_tab', tab: next as ScriptTab }, { name: 'check_script' }]); }}>
         <div className="crumbs">
           {path}
-          <TabsList className="seg sides script-tabs" aria-label="Script">
+          {empty ? <span className="crumb faint">Empty slot</span> : <TabsList className="seg sides script-tabs" aria-label="Script">
             {(['press', 'release'] as const).map((value) => {
               // S5, KY-8: the On Release tab is marked when the key has a release script.
               const marked = value === 'release' && hasRelease;
@@ -81,20 +86,20 @@ export function ScriptEditor({ state, keyEditor, readOnly, pending, generation, 
                 </TabsTab>
               );
             })}
-          </TabsList>
+          </TabsList>}
           <span className="grow" />
           {/* S13: the language guide, opened by the core (`open_link`), as the More menu's links are. */}
           <Button tier="quiet" icon="help" className="link-btn" disabled={pending} aria-label="duckyScript Instructions"
             title="duckyScript Instructions" onClick={() => send([{ name: 'open_link', link: 'duckyscript_docs' }])} />
         </div>
         {strip}
-        <TabsPanel value={tab} className="script-panel">
+        {empty ?? <TabsPanel value={tab} className="script-panel">
           {/* A new editor per profile, key and tab, and after each command that may replace its text: its own undo history (KY-27), the text the core shows. */}
           <CodeEditor key={`${state.root_path}\u0000${profile}:${slot}:${tab}:${generation}`} label={`${TAB_LABELS[tab]} script`}
             initialText={heldText?.(textTarget({ name: 'store_script', profile, slot, tab, text: '' })) ?? keyEditor.script} readOnly={readOnly} check={check}
             onChange={(text) => onText({ name: 'store_script', profile, slot, tab, text })}
             onEscape={() => panel.current?.focus()} onView={onView} />
-        </TabsPanel>
+        </TabsPanel>}
       </Tabs>
     </section>
   );

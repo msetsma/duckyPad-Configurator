@@ -5,8 +5,6 @@ import { useEffect } from 'react';
 import { ScriptEditor } from '../editor/ScriptEditor';
 import type { KeyView, ScriptTab } from '../generated/core-protocol';
 import { slotName } from '../keyGrid';
-import { ProfileSettings } from '../ProfileSettings';
-import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@ui-sdk/react/dialog';
 import { Button } from '../Button';
 import { placeCursor, type EditorEnv } from './editorEnv';
 import type { EditorTab } from './editorGroups';
@@ -23,26 +21,16 @@ export function keyTitle(env: EditorEnv, profile: string, slot: number): string 
   return name || slotName(slot, env.state.device_model, key);
 }
 
-/** The profile step of the live path row: it opens the profile's settings (J17). */
+/** The profile step of the live path row: it opens the profile's settings (J17, `ProfileSettingsDialog`). */
 function ProfileStep({ env }: { env: EditorEnv }) {
-  const { state, busy, pending, send } = env;
-  const profile = state.profile;
+  const profile = env.state.profile;
+  const command = env.commands.find((item) => item.id === 'profile_settings');
   if (!profile) return null;
   return (
-    <Dialog>
-      <DialogTrigger render={<button type="button" className="crumb crumb-profile" title="Profile settings" />}>
-        <span className="swatch" style={{ background: profile.bg_color }} aria-hidden="true" />{profile.name}
-      </DialogTrigger>
-      <DialogBackdrop className="question-backdrop" />
-      <DialogContent className="question profile-settings-dialog">
-        <DialogTitle>{profile.name}: profile settings</DialogTitle>
-        <ProfileSettings key={state.selected_profile} profile={profile} model={state.device_model}
-          disabled={busy || !state.editable} pending={pending} send={(command) => void send(command)} />
-        <div className="question-actions">
-          <DialogClose render={<Button tier="primary" />}>Close</DialogClose>
-        </div>
-      </DialogContent>
-    </Dialog>
+    <button type="button" className="crumb crumb-profile" title="Profile settings" disabled={command?.disabled}
+      onClick={() => command?.run()}>
+      <span className="swatch" style={{ background: profile.bg_color }} aria-hidden="true" />{profile.name}
+    </button>
   );
 }
 
@@ -59,13 +47,15 @@ export function LiveKey({ env, tab }: { env: EditorEnv; tab: KeyTab }) {
   useEffect(() => {
     const view = env.scriptBox.current;
     const want = env.cursor.current;
-    if (pending || !want || !view || (want.after !== undefined && generation <= want.after)) return;
+    if (pending || !want || (want.after !== undefined && generation <= want.after)) return;
+    // An empty slot has no script box: the pick is done, and a box a later command makes (a paste) must not take it.
+    if (!view || !keyView) { env.cursor.current = null; return; }
     placeCursor(view, want);
     // Cleared after this commit, not in it: a mount that runs its effects twice (React's StrictMode) builds a new box
     // the second time, and that one must take the cursor too.
     const timer = setTimeout(() => { if (env.cursor.current === want) env.cursor.current = null; });
     return () => clearTimeout(timer);
-  }, [pending, generation, editor.slot, state.tab]);
+  }, [pending, generation, editor.slot, state.tab, !!keyView]);
 
   const path = <>
     <ProfileStep env={env} />
@@ -74,16 +64,13 @@ export function LiveKey({ env, tab }: { env: EditorEnv; tab: KeyTab }) {
     <span className="crumb-sep" aria-hidden="true">›</span>
   </>;
   const strip = <KeyStrip env={env} profileIndex={index} profile={profile} keyView={keyView} slot={editor.slot} />;
-  if (!keyView) {
-    return <>
-      <div className="crumbs">{path}<span className="crumb faint">Empty slot</span></div>
-      {strip}
-      <div className="blank"><p>This slot holds no key. Type a name above to make one, or use Add action.</p></div>
-    </>;
-  }
+  // One tree for an empty slot and a key, so the strip (and the name box's focus) survives the key's making (KY-6)
+  // and its removal (K10).
+  const empty = keyView ? undefined
+    : <div className="blank"><p>This slot holds no key. Type a name above to make one, or use Add action.</p></div>;
   return (
     <ScriptEditor key={index} state={state} keyEditor={editor} readOnly={busy || !state.editable} pending={pending}
-      generation={generation} onText={text.put} send={send} path={path} strip={strip}
+      generation={generation} onText={text.put} send={send} path={path} strip={strip} empty={empty}
       heldText={(target) => { const held = text.pending.peek(target); return held && 'text' in held ? held.text : undefined; }}
       onView={(view) => { env.scriptBox.current = view; }} />
   );

@@ -45,10 +45,14 @@ export function KeyNameBox({ profileIndex, slot, text, limit, lines, exists, dis
   const second = useRef<HTMLInputElement>(null);
   const letters = limit ? KEY_NAME_HINT_LETTERS[limit] : null;
 
-  // Follow the core's text (another key command, a reload) unless the user is typing or text is on its way.
+  // Follow the core's text (another key command, a reload) unless the user is typing or text is on its way. The box
+  // stays mounted when its key is made or removed (KY-6, K10): a removal empties it even with the focus in it.
+  const existed = useRef(exists);
   useEffect(() => {
-    if (!stale && !focused.current) setDraft(splitName(text));
-  }, [text, stale]);
+    const removed = existed.current && !exists;
+    existed.current = exists;
+    if (removed || (!stale && !focused.current)) setDraft(splitName(text));
+  }, [text, stale, exists]);
 
   function change(line: 0 | 1, value: string): void {
     const next: NameLines = line === 0 ? [value, draft[1]] : [draft[0], value];

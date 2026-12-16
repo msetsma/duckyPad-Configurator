@@ -23,7 +23,7 @@ const RESOURCE_LINKS: readonly [OpenLink['link'], string][] = [
 ];
 
 /** The page dialog that is open (`PageDialogs.tsx`); one at a time. */
-export type MenuDialog = 'export' | 'shortcuts' | PadDialog | { update: string } | null;
+export type MenuDialog = 'export' | 'shortcuts' | 'profile_settings' | PadDialog | { update: string } | null;
 
 /** F8 §6: the pad copy dialogs (`PadCopies.tsx`), opened from the Device room, the palette and the empty screen. */
 export type PadDialog = 'pad_list' | 'new_pad_copy' | 'rename_pad_copy';
@@ -192,14 +192,14 @@ function deviceCommands({ state, locked, send }: CommandContext): PageCommand[] 
 }
 
 type ProfileCommandId =
-  'new_profile' | 'duplicate_profile' | 'rename_profile' | 'move_up' | 'move_down' | 'move_profile_to' | 'remove_profile';
+  'new_profile' | 'duplicate_profile' | 'rename_profile' | 'profile_settings' | 'move_up' | 'move_down' | 'move_profile_to' | 'remove_profile';
 
 /** The profile commands. The New profile button and the profile menu (`ProfileActions.tsx`) draw from them. */
 export type ProfileCommands = Readonly<Record<ProfileCommandId, PageCommand>>;
 
-type ProfileContext = Pick<CommandContext, 'state' | 'locked' | 'asking' | 'send' | 'openProfileDialog'>;
+type ProfileContext = Pick<CommandContext, 'state' | 'locked' | 'asking' | 'send' | 'openProfileDialog' | 'openDialog'>;
 
-export function profileCommands({ state, locked, asking, send, openProfileDialog }: ProfileContext): ProfileCommands {
+export function profileCommands({ state, locked, asking, send, openProfileDialog, openDialog }: ProfileContext): ProfileCommands {
   const selected = state.selected_profile;
   const last = state.profile_names.length - 1;
   const off = locked || asking || !state.editable;
@@ -213,6 +213,9 @@ export function profileCommands({ state, locked, asking, send, openProfileDialog
     new_profile: item('new_profile', 'New profile', 'New profile', off || full, dialog('new_profile')),
     duplicate_profile: item('duplicate_profile', 'Duplicate profile', 'Duplicate', none || full, dialog('duplicate_profile')),
     rename_profile: item('rename_profile', 'Rename profile', 'Rename', none, dialog('rename_profile')),
+    // J17: open even while locked; the dialog shows the settings and turns them off.
+    profile_settings: item('profile_settings', 'Profile settings...', 'Settings...', selected === null,
+      () => openDialog('profile_settings')),
     move_up: item('move_up', 'Move profile up', 'Move up', none || selected === 0, move('up'), 'Alt+↑'),
     move_down: item('move_down', 'Move profile down', 'Move down', none || selected === last, move('down'), 'Alt+↓'),
     move_profile_to: item('move_profile_to', 'Move profile to position...', 'Move to position...', none || last < 1,
