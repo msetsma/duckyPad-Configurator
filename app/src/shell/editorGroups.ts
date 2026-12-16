@@ -17,12 +17,17 @@ export interface Group {
   readonly active: number;
 }
 
+/** How the groups sit: side by side (`right`) or one over the other (`down`, owner issue 2). */
+export type SplitDirection = 'right' | 'down';
+
 export interface Groups {
   readonly list: readonly Group[];
   readonly focus: number;
+  /** The last split's direction, which all the groups follow. */
+  readonly direction: SplitDirection;
 }
 
-export const EMPTY_GROUPS: Groups = { list: [{ tabs: [], active: -1 }], focus: 0 };
+export const EMPTY_GROUPS: Groups = { list: [{ tabs: [], active: -1 }], focus: 0, direction: 'right' };
 
 export const HEADER_TAB: EditorTab = { kind: 'header', preview: false };
 
@@ -83,9 +88,9 @@ export function focusGroup(groups: Groups, g: number): Groups {
 
 /** Closes a group; the last one stays, empty. */
 export function closeGroup(groups: Groups, g: number): Groups {
-  if (groups.list.length === 1) return { list: [{ tabs: [], active: -1 }], focus: 0 };
+  if (groups.list.length === 1) return { ...groups, list: [{ tabs: [], active: -1 }], focus: 0 };
   const list = groups.list.filter((_, i) => i !== g);
-  return { list, focus: Math.min(groups.focus > g ? groups.focus - 1 : groups.focus, list.length - 1) };
+  return { ...groups, list, focus: Math.min(groups.focus > g ? groups.focus - 1 : groups.focus, list.length - 1) };
 }
 
 /** Closes tab `i` of group `g`; an empty group closes unless it is the only one. */
@@ -98,16 +103,19 @@ export function closeTab(groups: Groups, g: number, i: number): Groups {
   return replaceGroup(groups, g, { tabs, active });
 }
 
-/** Opens the focused tab again in a new group to the right (Ctrl+\), up to `MAX_GROUPS`; null when full. */
-export function splitGroup(groups: Groups): Groups | null {
+/**
+ * Opens the focused tab again in a new group after it, up to `MAX_GROUPS`; null when full. `right` (Ctrl+\) puts the
+ * groups side by side, `down` (Ctrl+Shift+\) one over the other: every group follows the last split's direction.
+ */
+export function splitGroup(groups: Groups, direction: SplitDirection = 'right'): Groups | null {
   if (groups.list.length >= MAX_GROUPS) return null;
   const tab = activeTab(groups);
   const at = groups.focus + 1;
   const fresh: Group = tab ? { tabs: [tab.kind === 'key' ? { ...tab, preview: false } : tab], active: 0 } : { tabs: [], active: -1 };
-  return { list: [...groups.list.slice(0, at), fresh, ...groups.list.slice(at)], focus: at };
+  return { list: [...groups.list.slice(0, at), fresh, ...groups.list.slice(at)], focus: at, direction };
 }
 
-/** Moves tab `i` of group `from` to the end of group `to`, which shows it. */
+/** Moves tab `i` of group `from` to the end of group `to`, which shows it and takes the focus (owner issue 1). */
 export function moveTab(groups: Groups, from: number, i: number, to: number): Groups {
   const tab = groups.list[from]?.tabs[i];
   if (!tab || from === to || !groups.list[to]) return groups;

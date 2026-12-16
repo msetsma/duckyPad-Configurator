@@ -6,7 +6,7 @@ import type { Command, ScriptTab, State } from '../generated/core-protocol';
 import { showKey } from '../CommandPalette';
 import {
   activate, activeTab, closeGroup, closeTab, EMPTY_GROUPS, focusGroup, followProfiles, HEADER_TAB, openTab, pinTab,
-  splitGroup, type EditorTab, type Groups,
+  moveTab, splitGroup, type EditorTab, type Groups, type SplitDirection,
 } from './editorGroups';
 
 /** The commands that make `tab` the edited key, on its side; none when it is already. */
@@ -28,7 +28,12 @@ export interface EditorGroups {
   readonly pin: (group: number, tab: number) => void;
   readonly close: (group: number, tab: number) => void;
   readonly closeActive: () => void;
-  readonly split: () => void;
+  /** Splits the focused group to the right (the default) or down (owner issue 2). */
+  readonly split: (direction?: SplitDirection) => void;
+  /** Moves tab `tab` of group `from` into group `to`, which shows it, takes the focus and selects its key (owner issue 1). */
+  readonly move: (from: number, tab: number, to: number) => void;
+  /** Moves the focused tab into the next group (the first after the last); the palette's way to drag a tab. */
+  readonly moveActive: () => void;
   readonly closeGroup: (group: number) => void;
   /** Opens the user header in the focused group (J16). */
   readonly openHeader: () => void;
@@ -83,7 +88,21 @@ export function useEditorGroups(state: State | null, send: (commands: readonly C
     pin: (group, tab) => setGroups((old) => pinTab(old, group, tab)),
     close: (group, tab) => setGroups((old) => closeTab(old, group, tab)),
     closeActive: () => setGroups((old) => closeTab(old, old.focus, old.list[old.focus].active)),
-    split: () => setGroups((old) => splitGroup(old) ?? old),
+    split: (direction = 'right') => setGroups((old) => splitGroup(old, direction) ?? old),
+    move: (from, tab, to) => {
+      const next = moveTab(groups, from, tab, to);
+      if (next === groups) return;
+      setGroups(next);
+      show(activeTab(next));
+    },
+    moveActive: () => {
+      const { list, focus } = groups;
+      const from = list[focus];
+      if (list.length < 2 || !from?.tabs[from.active]) return;
+      const next = moveTab(groups, focus, from.active, (focus + 1) % list.length);
+      setGroups(next);
+      show(activeTab(next));
+    },
     closeGroup: (group) => {
       const next = closeGroup(groups, group);
       setGroups(next);

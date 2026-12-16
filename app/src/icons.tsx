@@ -34,6 +34,7 @@ const SHAPES = {
   search: <><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" /></>,
   settings: <><circle cx="8" cy="8" r="2" /><path d="M6.9 1.5h2.2l.4 1.9 1.2.7 1.8-.6 1.1 1.9-1.4 1.3v1.6l1.4 1.3-1.1 1.9-1.8-.6-1.2.7-.4 1.9H6.9l-.4-1.9-1.2-.7-1.8.6-1.1-1.9 1.4-1.3V7.2L2.4 5.9l1.1-1.9 1.8.6 1.2-.7z" /></>,
   split: <><rect x="2" y="2.5" width="12" height="11" rx="1.5" /><path d="M8 2.5v11" /></>,
+  splitDown: <><rect x="2" y="2.5" width="12" height="11" rx="1.5" /><path d="M2 8h12" /></>,
   text: <path d="M3 4.5V3h10v1.5M8 3v10M6 13h4" />,
   trash: <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" />,
   usb: <path d="M5 2.5h6v4H5zM4 6.5h8v3a4 4 0 0 1-8 0zM8 13.5V15" />,

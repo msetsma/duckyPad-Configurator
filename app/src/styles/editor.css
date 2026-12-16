@@ -5,6 +5,10 @@
 .groups { flex: 1; min-height: 0; display: grid; }
 .group { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; }
 .group + .group { border-left: 1px solid var(--border-subtle); }
+.groups[data-direction="down"] .group + .group { border-left: 0; border-top: 1px solid var(--border-subtle); }
+/* Owner issue 1: a group a dragged tab can drop on. */
+.group.drop-target::after { content: ""; position: absolute; inset: 2px; border-radius: var(--r); pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--accent-line); background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .group.is-header .tabs, .group.is-header .crumbs, .group.is-header .uh-strip { background-color: var(--header-chrome); }
 .group-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 

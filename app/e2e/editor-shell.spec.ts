@@ -119,7 +119,7 @@ test('Ctrl+\\ splits up to three groups; a group that is not focused looks the s
   await page.keyboard.press('Control+\\');
   await expect(page.getByRole('region', { name: /^Editor group \d$/ })).toHaveCount(3);
   for (const group of [1, 2, 3])
-    await expect(page.getByRole('region', { name: `Editor group ${group}` }).getByRole('button', { name: 'Split editor' })).toBeDisabled();
+    await expect(page.getByRole('region', { name: `Editor group ${group}` }).getByRole('button', { name: 'Split editor', exact: true })).toBeDisabled();
   await page.keyboard.press('Control+\\');
   await expect(page.getByRole('region', { name: /^Editor group \d$/ })).toHaveCount(3);
 
@@ -252,4 +252,41 @@ test('Ctrl+K right after a tab switch opens the palette every time', async ({ pa
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
   }
+});
+
+// Owner issues 1 and 2: a tab dragged onto another group moves there (the palette's "Move editor into next group" does
+// it from the keyboard); Ctrl+Shift+\ splits down, one group over the other.
+test('a tab drags into another group, and Ctrl+Shift+\\ splits down', async ({ page }) => {
+  await page.goto('/');
+  await openFolder(page);
+  await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+  await page.getByRole('button', { name: 'Key 2, empty' }).focus();
+  await page.keyboard.press('Control+\\');
+  await expect(page.getByRole('region', { name: /^Editor group \d$/ })).toHaveCount(2);
+  await page.getByRole('button', { name: 'Key 2, empty' }).click();
+  await expect(tabs(page, 2)).toHaveCount(2); // a split's tab is kept, so the pick opens beside it
+  const first = page.getByRole('region', { name: 'Editor group 1' });
+  const second = page.getByRole('region', { name: 'Editor group 2' });
+  const idle = page.getByRole('contentinfo').getByRole('button', { name: 'Open folder', exact: true });
+  await expect(idle).toBeEnabled();
+
+  await tabs(page, 2).filter({ hasText: 'Key 2' }).dragTo(first.getByRole('tablist'));
+  await expect(tabs(page, 1).filter({ hasText: 'Key 2' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('button', { name: 'Key 2, empty' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(first).toHaveClass(/focused/);
+
+  await expect(idle).toBeEnabled();
+  await palette(page, 'move editor', /^Move editor into next group/);
+  await expect(tabs(page, 2).filter({ hasText: 'Key 2' })).toHaveAttribute('aria-selected', 'true');
+  await expect(second).toHaveClass(/focused/);
+
+  await page.getByRole('button', { name: 'Close Editor group 2' }).click();
+  await expect(page.getByRole('region', { name: 'Editor', exact: true })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Key 1, Copy' }).focus();
+  await page.keyboard.press('Control+Shift+\\');
+  await expect(page.getByRole('region', { name: /^Editor group \d$/ })).toHaveCount(2);
+  const top = (await first.boundingBox())!;
+  const bottom = (await second.boundingBox())!;
+  expect(bottom.y).toBeGreaterThanOrEqual(top.y + top.height - 1);
+  expect(Math.abs(bottom.x - top.x)).toBeLessThan(1);
 });

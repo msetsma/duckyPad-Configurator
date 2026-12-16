@@ -1,5 +1,6 @@
-// F24 B2: the editor area, which owns the screen: the editor groups side by side (Ctrl+\ splits, up to three; Ctrl+W
-// closes the tab) over the Problems panel (Ctrl+Shift+M). With nothing loaded it shows the empty screen.
+// F24 B2: the editor area, which owns the screen: the editor groups side by side (Ctrl+\ splits, up to three) or one
+// over the other (Ctrl+Shift+\, owner issue 2; Ctrl+W closes the tab) over the Problems panel (Ctrl+Shift+M). With
+// nothing loaded it shows the empty screen.
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { dialogOpen } from '../pageDialog';
 import { placeCursor, type EditorEnv } from './editorEnv';
@@ -19,9 +20,10 @@ interface EditorAreaProps {
   empty: ReactNode;
 }
 
-/** Ctrl (Cmd on macOS) with `key` and no other modifier but `shift`. */
+/** Ctrl (Cmd on macOS) with `key` and no other modifier but `shift`. Backslash goes by its key's place: Shift+\ types |. */
 function chord(event: KeyboardEvent, key: string, shift = false): boolean {
-  return (event.ctrlKey || event.metaKey) && !event.altKey && event.shiftKey === shift && event.key.toLowerCase() === key;
+  const pressed = key === '\\' && event.code === 'Backslash' ? '\\' : event.key.toLowerCase();
+  return (event.ctrlKey || event.metaKey) && !event.altKey && event.shiftKey === shift && pressed === key;
 }
 
 function useEditorKeys(enabled: boolean, editor: EditorGroups, panes: Panes) {
@@ -33,7 +35,8 @@ function useEditorKeys(enabled: boolean, editor: EditorGroups, panes: Panes) {
       if (event.defaultPrevented || event.isComposing || dialogOpen()) return;
       if (chord(event, 'm', true)) sizes.toggleProblems();
       else if (!on) return;
-      else if (chord(event, '\\')) groups.split();
+      else if (chord(event, '\\')) groups.split('right');
+      else if (chord(event, '\\', true)) groups.split('down');
       else if (chord(event, 'w')) groups.closeActive();
       else return;
       event.preventDefault();
@@ -55,12 +58,14 @@ export function EditorArea({ env, editor, panes, empty }: EditorAreaProps) {
   const { sizes } = panes;
   return (
     <main className="main editor-area" style={{ '--problems': `${sizes.problems}px` } as CSSProperties}>
-      <div className="groups" style={{ gridTemplateColumns: `repeat(${groups.list.length}, minmax(0, 1fr))` }}>
+      <div className="groups" data-direction={groups.direction} style={{ [groups.direction === 'down' ? 'gridTemplateRows' : 'gridTemplateColumns']:
+        `repeat(${groups.list.length}, minmax(0, 1fr))` }}>
         {groups.list.map((group, index) => (
           <EditorGroup key={index} env={env} group={group} index={index} count={groups.list.length} focused={index === groups.focus}
             canSplit={groups.list.length < MAX_GROUPS}
             onActivate={(tab, then, side) => editor.activate(index, tab, then, side)} onPin={(tab) => editor.pin(index, tab)}
-            onClose={(tab) => editor.close(index, tab)} onSplit={editor.split} onCloseGroup={() => editor.closeGroup(index)} />
+            onClose={(tab) => editor.close(index, tab)} onSplit={editor.split} onCloseGroup={() => editor.closeGroup(index)}
+            onDropTab={(from, tab) => editor.move(from, tab, index)} />
         ))}
       </div>
       <ProblemsPanel state={state} open={sizes.problemsOpen} onToggle={() => panes.toggleProblems()}

@@ -62,7 +62,7 @@ test('a 900x640 window shows every control of the shell', async ({ page }) => {
     page.getByRole('button', { name: 'Profile actions' }),
     ...['Shortcuts', 'Media'].map((name) => profileTab(page, name)),
     page.getByRole('tablist', { name: 'Editor tabs' }).getByRole('tab'),
-    page.getByRole('button', { name: 'Split editor' }),
+    page.getByRole('button', { name: 'Split editor', exact: true }),
     ...['On Press', 'On Release'].map((name) => page.getByRole('tab', { name, exact: true })),
     page.getByRole('textbox', { name: 'Key name', exact: true }),
     // A narrow strip hides the label: the button is named by its title then.

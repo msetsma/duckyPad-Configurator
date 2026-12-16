@@ -67,8 +67,11 @@ export interface CommandContext {
   /** F24 B2: the editor's own controls: the header card, the split button, the Problems bar, Settings' pane reset. */
   readonly editor: {
     readonly openHeader: () => void;
-    readonly split: () => void;
+    readonly split: (direction?: 'right' | 'down') => void;
     readonly canSplit: boolean;
+    /** Moves the focused tab into the next group (owner issue 1, the drag's palette twin); off with one group. */
+    readonly moveActive: () => void;
+    readonly canMove: boolean;
     readonly toggleProblems: () => void;
     readonly resetPanes: () => void;
   };
@@ -98,7 +101,12 @@ function roomCommands({ state, locked, openRoom, editor }: CommandContext): Page
     { id: 'room_device', section: 'app', label: 'Device', disabled: false, run: () => openRoom('device') },
     { id: 'user_header', section: 'view', label: 'Open the user header', disabled: locked || !state.editable,
       run: () => { openRoom('edit'); editor.openHeader(); } },
-    { id: 'split_editor', section: 'view', label: 'Split editor', keys: 'Ctrl+\\', disabled: !editor.canSplit, run: editor.split },
+    { id: 'split_editor', section: 'view', label: 'Split editor', keys: 'Ctrl+\\', disabled: !editor.canSplit,
+      run: () => editor.split('right') },
+    { id: 'split_editor_down', section: 'view', label: 'Split editor down', keys: 'Ctrl+Shift+\\', disabled: !editor.canSplit,
+      run: () => editor.split('down') },
+    { id: 'move_editor', section: 'view', label: 'Move editor into next group', disabled: locked || !editor.canMove,
+      run: editor.moveActive },
     { id: 'problems', section: 'view', label: 'Show or hide Problems', keys: 'Ctrl+Shift+M', disabled: false,
       run: editor.toggleProblems },
     { id: 'reset_panes', section: 'view', label: 'Reset pane sizes', disabled: false, run: editor.resetPanes },

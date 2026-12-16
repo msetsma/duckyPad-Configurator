@@ -31,7 +31,7 @@ export const SHORTCUT_LIST: readonly (readonly [string, string])[] = [
   ['Ctrl+C, Ctrl+V', 'Copy the selected key, paste it into the selected slot'],
   ['Ctrl+Z', 'Undo the last key swap, Remove key or paste'],
   ['Ctrl+= , Ctrl+- , Ctrl+0', 'Zoom in, zoom out, default zoom'],
-  ['Ctrl+\\', 'Split the editor (up to 3 groups)'],
+  ['Ctrl+\\, Ctrl+Shift+\\', 'Split the editor right or down (up to 3 groups)'],
   ['Ctrl+W', 'Close the editor tab'],
   ['Ctrl+Shift+M', 'Show or hide Problems'],
   ['Arrows, Enter, M, Esc', 'In the key grid: move, open, carry a key, cancel'],

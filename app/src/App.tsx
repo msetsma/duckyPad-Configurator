@@ -150,6 +150,7 @@ function Frame({ client, text, look, transport }: FrameProps) {
     openSnippets: () => setSnippets(true), openBuilder: (kind) => { setRoom('edit'); setBuilder({ kind }); },
     openRoom: setRoom, keywords: view.hello?.keywords ?? null, expectFetch: menu.fetchResult.expect, zoom, libraryRoot,
     chooseFolder, editor: { openHeader: editor.openHeader, split: editor.split, canSplit: editor.groups.list.length < MAX_GROUPS,
+      moveActive: editor.moveActive, canMove: editor.groups.list.length > 1,
       toggleProblems: () => panes.toggleProblems(), resetPanes: () => panes.reset() } };
   const commands = context ? pageCommands(context) : [];
   const [palette, setPalette] = usePalette(!!state && !busy && !view.question, !awaitingReply);
