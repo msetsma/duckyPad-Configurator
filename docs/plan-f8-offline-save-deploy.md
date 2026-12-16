@@ -203,9 +203,9 @@ This plan carries no test plan (owner rule 2026-12-15): tests follow the project
 
 ## S3. feat(core): Save writes the copy, Connect opens it, Deploy writes the pad
 
-- [ ] Depends on: S1, S2.
-- [ ] Files: `src/dpconfig/service_layer/connect_flow.py`, a new `service_layer/deploy_flow.py`, `service_layer/save_flow.py` (no delete question and no preview for a pad copy), `service_layer/session.py` (the open copy, L), `entrypoints/core_process/operations.py`, `protocol.py`, `state_records.py`, `ts_types.py` and the generated page types, the fake backend, `docs/user-flows.md` (§2, §3, §6, a new Deploy section), `docs/architecture.md`, `docs/f2-new-ui/core-protocol.md`.
-- [ ] Change: the core commands `deploy`, `open_pad_copy`, `new_pad_copy`, `rename_pad_copy` and `set_library_root`; the question `connect_diff`; the state fields for the open copy, the pad, the Deploy line and the marks of §7; launch reopens `last_open.json`. A minimal Deploy button next to Save in the page, so the app can reach the pad.
+- [x] Depends on: S1, S2.
+- [x] Files: `src/dpconfig/service_layer/connect_flow.py`, a new `service_layer/deploy_flow.py`, `service_layer/save_flow.py` (no delete question and no preview for a pad copy), `service_layer/session.py` (the open copy, L), `entrypoints/core_process/operations.py`, `protocol.py`, `state_records.py`, `ts_types.py` and the generated page types, the fake backend, `docs/user-flows.md` (§2, §3, §6, a new Deploy section), `docs/architecture.md`, `docs/f2-new-ui/core-protocol.md`.
+- [x] Change: the core commands `deploy`, `open_pad_copy`, `new_pad_copy`, `rename_pad_copy` and `set_library_root`; the question `connect_diff`; the state fields for the open copy, the pad, the Deploy line and the marks of §7; launch reopens `last_open.json`. A minimal Deploy button next to Save in the page, so the app can reach the pad.
 - [ ] Owner review before merge.
 
 ## S4. feat(app): Deploy, marks and the status bar
