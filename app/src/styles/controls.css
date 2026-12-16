@@ -24,7 +24,6 @@
 .profile-settings { margin: 0; padding: 0; min-width: 0; border: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
 .setting-label { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); font-size: var(--text-sm); font-weight: 600; }
 .setting-label small, .setting-text small, .setting-toggle small { color: var(--ink-2); font-size: var(--text-sm); font-weight: 400; }
-.setting-rows { display: grid; gap: var(--space-2); }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--control-h); }
 .setting-text { display: grid; }
 .setting-toggle { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-2); }

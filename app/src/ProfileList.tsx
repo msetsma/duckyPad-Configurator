@@ -142,6 +142,9 @@ export function ProfileList({ state, busy, pending, asking, send, commands, dial
           })}
         </TabsList>
         {query && !names.some(matches) && <p className="profile-none">No profile matches "{filter.text.trim()}".</p>}
+        {names.length === 0 && (
+          <p className="profile-none">{state?.root_path ? 'No profiles yet. New profile adds one.' : 'Nothing is open.'}</p>
+        )}
       </div>
     </section>
   );

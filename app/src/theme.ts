@@ -18,9 +18,9 @@ export const THEME_CHOICES: readonly (readonly [ThemeChoice, string])[] = [
 export const THEMES: readonly (readonly [ThemeId, string])[] = THEME_IDS.map((id) =>
   [id, darkOnly(id) ? `${themeLabel(id)} (dark only)` : themeLabel(id)] as const);
 
-/** The app's own palette until F24 B3 makes Catppuccin Mocha the default (owner gate 2). */
-export const DEFAULT_THEME: ThemeId = 'duckypad';
-export const DEFAULT_SCHEME: ThemeChoice = 'system';
+/** Catppuccin Mocha: Catppuccin in dark (owner gate 2, F24 B3). */
+export const DEFAULT_THEME: ThemeId = 'catppuccin';
+export const DEFAULT_SCHEME: ThemeChoice = 'dark';
 
 const SCHEME_KEY = 'duckypad.theme';
 const THEME_KEY = 'duckypad.palette';

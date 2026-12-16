@@ -29,11 +29,11 @@
   --oled: #030304; --oled-ink: #f3f5f7;
 
   /* The F18 names, each a role of the tiers above, until the regions move to the new names. */
-  --chrome: var(--bg-chrome); --canvas: var(--bg-window); --surface: var(--bg-editor); --surface-2: var(--bg-control);
+  --chrome: var(--bg-chrome); --surface: var(--bg-editor); --surface-2: var(--bg-control);
   --line: var(--border-subtle); --line-2: var(--border-strong); --edge: color-mix(in srgb, var(--text-faint) 75%, var(--bg-editor));
   --ink: var(--text); --ink-2: var(--text-muted); --ink-3: var(--text-faint);
-  --on-accent: var(--text-on-accent); --accent-ink: var(--text-accent); --ring: var(--focus-ring);
-  --ok: var(--success-solid); --warn: var(--warning-solid); --danger-line: var(--danger);
+  --on-accent: var(--text-on-accent); --ring: var(--focus-ring);
+  --warn: var(--warning-solid); --danger-line: var(--danger);
   --shadow-pop: var(--shadow-float);
   --on-device: #c9ced6; --on-device-2: #a2a9b3; --shine: #ffffff; --shade: #000000;
   --shadow-device: 0 1px 1px rgb(16 18 22 / .25), 0 10px 22px -8px rgb(16 18 22 / .45), 0 34px 64px -24px rgb(16 18 22 / .55);
