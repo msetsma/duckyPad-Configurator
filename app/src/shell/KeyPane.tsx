@@ -60,16 +60,16 @@ export function LiveKey({ env, tab }: { env: EditorEnv; tab: KeyTab }) {
   }, [pending, generation, editor.slot, state.tab, box]);
 
   // Owner issue 13: an empty slot shows its script box at once. The first text typed there makes the key, named
-  // `draftKeyName` (renamed later in the name box), then stores the text; the rest goes as any key's text.
+  // `draftKeyName` (renamed later in the name box), then stores the text. Both go as held text, the name first, so
+  // the box is never rebuilt meanwhile and the letters typed while the key is made stay in it.
   const making = useRef(false);
   if (keyView) making.current = false;
   const onText = (edit: StoreScript) => {
-    if (keyView || making.current) {
-      text.put(edit);
-      return;
+    if (!keyView && !making.current) {
+      making.current = true;
+      text.put({ name: 'rename_key', profile: index, slot: editor.slot, text: draftKeyName(editor.slot) });
     }
-    making.current = true;
-    void env.run([{ name: 'rename_key', profile: index, slot: editor.slot, text: draftKeyName(editor.slot) }, edit]);
+    text.put(edit);
   };
 
   const path = <>
