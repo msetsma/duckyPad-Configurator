@@ -7,6 +7,7 @@ import {
   switchColumns, switchOrder,
 } from './keyGrid';
 import { landscapeNameWarning, nameTooLong } from './keyName';
+import type { ModuleStrip } from './moduleStrip';
 import { undoLabel } from './keyUndo';
 import { PadSide } from './PadSide';
 import { useKeyDrag } from './useKeyDrag';
@@ -26,6 +27,8 @@ interface GridProps {
   onPointerPick?: (slot: number) => void;
   /** Any pick of a slot (click, Enter or Space), so the editor shows its tab even when it was selected already. */
   onPick?: (slot: number) => void;
+  /** Owner issue 5: whether the expansion module strip shows (default yes), and the choice; without it no Hide button. */
+  modules?: ModuleStrip;
 }
 
 /** A block of slots that arrow keys move through: the switches, the encoders, the shown module's channels. */
@@ -36,7 +39,7 @@ interface Block {
   columns: number;
 }
 
-export function ProfileGrid({ state, profile, disabled, send, hint, onPointerPick, onPick }: GridProps) {
+export function ProfileGrid({ state, profile, disabled, send, hint, onPointerPick, onPick, modules }: GridProps) {
   const model = state.device_model;
   const visible = state.visible_slots;
   const keys = new Map(profile.keys.map((key) => [key.slot, key]));
@@ -101,7 +104,10 @@ ${profile.name}`;
   // The knob actions list down beside the pad; the channels run in one row along the module.
   const encoderBlock: Block | null = encoders.length
     ? { label: 'Encoders', className: 'encoder-keys', slots: encoders, columns: 1 } : null;
-  const channelBlock: Block | null = channels.length
+  const stripShown = modules?.shown ?? true;
+  // A hidden strip still owns the profile's module keys: a button says how many and shows it again.
+  const moduleKeys = profile.keys.filter((key) => isChannel(key.slot)).length;
+  const channelBlock: Block | null = channels.length && stripShown
     ? { label: 'Expansion channels', className: 'module-keys', slots: channels, columns: channels.length } : null;
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, block: Block, slot: number) {
@@ -256,9 +262,18 @@ ${profile.name}`;
                 <UiButton render={<Button icon="right" />} focusableWhenDisabled disabled={!editable} aria-label="Next module"
                   aria-keyshortcuts="]" title="Next module (])"
                   onClick={() => send({ name: 'turn_page', direction: 'next' })} />
+                {modules && (
+                  <Button tier="quiet" className="small" title="Hide the expansion module strip (Settings shows it again)"
+                    onClick={() => modules.choose(false)}>Hide</Button>
+                )}
               </div>
               {list(channelBlock)}
             </section>
+          )}
+          {channels.length > 0 && !stripShown && moduleKeys > 0 && (
+            <Button tier="quiet" className="small show-modules" onClick={() => modules?.choose(true)}>
+              {`Show expansion module strip (${moduleKeys} ${moduleKeys === 1 ? 'key' : 'keys'})`}
+            </Button>
           )}
         </div>
       </div>

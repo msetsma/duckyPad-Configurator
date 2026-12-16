@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { KeyView, ProfileView, State } from './generated/core-protocol';
 import { ProfileGrid, type KeyGridCommand } from './ProfileGrid';
-import { arrowTarget, switchOrder } from './keyGrid';
+import { arrowTarget, EXPANSION_FIRST, switchOrder } from './keyGrid';
 
 const PRO_SLOTS = [...Array(26).keys(), 36, 37, 38, 39, 40, 41, 42, 43];
 
@@ -312,6 +312,24 @@ describe('layout (G9, G10, G11, G13)', () => {
     expect(screen.getByText('Turned, the OLED fits 4 letters a line: Key 2 (Paste) has a name that may be cut.')).toBeInTheDocument();
     rerender(<ProfileGrid state={{ ...STATE, profile: PROFILE }} profile={PROFILE} disabled={false} send={send} />);
     expect(screen.queryByText(/Turned, the OLED/)).toBeNull();
+  });
+
+  it('the module strip hides and shows again; a hidden strip with module keys offers to show it (owner issue 5)', async () => {
+    const user = userEvent.setup();
+    const choose = vi.fn();
+    const send = vi.fn();
+    const withChannel = { ...PROFILE, keys: [...PROFILE.keys, key(EXPANSION_FIRST, 'Mute')] };
+    const { rerender } = render(<ProfileGrid state={{ ...STATE, profile: withChannel }} profile={withChannel} disabled={false}
+      send={send} modules={{ shown: true, choose }} />);
+    await user.click(screen.getByRole('button', { name: 'Hide' }));
+    expect(choose).toHaveBeenLastCalledWith(false);
+    rerender(<ProfileGrid state={{ ...STATE, profile: withChannel }} profile={withChannel} disabled={false}
+      send={send} modules={{ shown: false, choose }} />);
+    expect(screen.queryByRole('list', { name: 'Expansion channels' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Show expansion module strip (1 key)' }));
+    expect(choose).toHaveBeenLastCalledWith(true);
+    rerender(<ProfileGrid state={STATE} profile={PROFILE} disabled={false} send={send} modules={{ shown: false, choose }} />);
+    expect(screen.queryByRole('button', { name: /Show expansion module strip/ })).toBeNull();
   });
 
   it('encoders show knob captions in words, the module page turns', async () => {

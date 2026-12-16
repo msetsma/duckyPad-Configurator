@@ -106,4 +106,4 @@
 .used-colors { display: flex; flex-wrap: wrap; gap: 6px; }
 .used-color { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
   box-shadow: inset 0 0 0 1px var(--border-input); }
-.used-color[aria-pressed="true"] { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }
+.used-color[aria-pressed="true"] { outline: 2px solid var(--text-accent); outline-offset: 2px; }

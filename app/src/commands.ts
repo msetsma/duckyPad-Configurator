@@ -12,6 +12,7 @@ import { deployReady } from './SaveButton';
 import { padConnected } from './status';
 import { hasModules } from './shortcuts';
 import { ZOOM_STEPS, type Zoom } from './zoom';
+import type { ModuleStrip } from './moduleStrip';
 
 /** The resource links (A9 to A13) and the 2020's duckyPad Pro link (G13), in menu order. */
 const RESOURCE_LINKS: readonly [OpenLink['link'], string][] = [
@@ -82,6 +83,8 @@ export interface CommandContext {
   /** Show the result of the stdlib fetch about to start. */
   readonly expectFetch: () => void;
   readonly zoom: Zoom;
+  /** Owner issue 5: whether the expansion module strip shows. */
+  readonly modules: ModuleStrip;
   /** Settings "Profile library folder" (F8 §1), and the folder picker its Change... button opens. */
   readonly libraryRoot: LibraryRootSetting;
   readonly chooseFolder: (title: string) => Promise<string | null>;
@@ -234,7 +237,7 @@ export function profileCommands({ state, locked, asking, send, openProfileDialog
 }
 
 /** The pad's own keys and the zoom. */
-function viewCommands({ state, locked, send, zoom, openSnippets, openBuilder }: CommandContext): PageCommand[] {
+function viewCommands({ state, locked, send, zoom, modules: strip, openSnippets, openBuilder }: CommandContext): PageCommand[] {
   const modules = state.editable && !!state.profile && hasModules(state);
   const undo = state.key_undo;
   const copy = copyCommand(state);
@@ -253,6 +256,8 @@ function viewCommands({ state, locked, send, zoom, openSnippets, openBuilder }: 
       run: () => void send({ name: 'turn_page', direction: 'previous' }) },
     { id: 'next_module', section: 'view', label: 'Next expansion module', keys: ']', disabled: locked || !modules,
       run: () => void send({ name: 'turn_page', direction: 'next' }) },
+    { id: 'module_strip', section: 'view', label: strip.shown ? 'Hide expansion module strip' : 'Show expansion module strip',
+      disabled: state.device_model !== 'pro', run: () => strip.choose(!strip.shown) },
     { id: 'zoom_in', section: 'view', label: 'Zoom in', keys: 'Ctrl+=', disabled: zoom.factor >= ZOOM_STEPS[ZOOM_STEPS.length - 1],
       run: zoom.zoomIn },
     { id: 'zoom_out', section: 'view', label: 'Zoom out', keys: 'Ctrl+-', disabled: zoom.factor <= ZOOM_STEPS[0], run: zoom.zoomOut },

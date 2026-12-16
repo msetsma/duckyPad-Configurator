@@ -2,6 +2,7 @@ import { TabsPanel } from '@ui-sdk/react/tabs';
 import type { ReactNode } from 'react';
 import type { Command, Reply, State } from './generated/core-protocol';
 import { onUndoKey } from './keyUndo';
+import type { ModuleStrip } from './moduleStrip';
 import { ProfileGrid } from './ProfileGrid';
 
 /** F24: the pad's view and readings, which the frame keeps (`ProfileGrid`). */
@@ -10,6 +11,8 @@ export interface PadOptions {
   onPointerPick: (slot: number) => void;
   /** Any pick of a slot on the pad (click or keyboard), before its `select_key`. */
   onPick: (slot: number) => void;
+  /** Owner issue 5: whether the expansion module strip shows, and the choice. */
+  modules: ModuleStrip;
 }
 
 interface PadStageProps {

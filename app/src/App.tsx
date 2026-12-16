@@ -16,6 +16,7 @@ import { useShortcuts } from './shortcuts';
 import { useBackupKeep } from './backupKeep';
 import { useLibraryRoot } from './libraryRoot';
 import { useDeployPreview, useSavePreview } from './savePreview';
+import { useModuleStrip } from './moduleStrip';
 import { useKeyIndex } from './keyIndex';
 import { useZoom } from './zoom';
 import { mayReplaceScript } from './editor/ScriptEditor';
@@ -138,6 +139,7 @@ function Frame({ client, text, look, transport }: FrameProps) {
   const libraryRoot = useLibraryRoot(client, state);
   const savePreview = useSavePreview(client, state);
   const deployPreview = useDeployPreview(client, state);
+  const modules = useModuleStrip();
   const menu = useMenuDialogs(state);
   const profileDialog = useProfileDialog(state);
   const panes = usePanes();
@@ -148,7 +150,7 @@ function Frame({ client, text, look, transport }: FrameProps) {
   const context: CommandContext | null = state && { state, locked, asking: !!view.question, send,
     latest: () => client.getView().state, openDialog: menu.setDialog, openProfileDialog: profileDialog.open,
     openSnippets: () => setSnippets(true), openBuilder: (kind) => { setRoom('edit'); setBuilder({ kind }); },
-    openRoom: setRoom, keywords: view.hello?.keywords ?? null, expectFetch: menu.fetchResult.expect, zoom, libraryRoot,
+    openRoom: setRoom, keywords: view.hello?.keywords ?? null, expectFetch: menu.fetchResult.expect, zoom, modules, libraryRoot,
     chooseFolder, editor: { openHeader: editor.openHeader, split: editor.split, canSplit: editor.groups.list.length < MAX_GROUPS,
       moveActive: editor.moveActive, canMove: editor.groups.list.length > 1,
       toggleProblems: () => panes.toggleProblems(), resetPanes: () => panes.reset() } };
@@ -160,7 +162,7 @@ function Frame({ client, text, look, transport }: FrameProps) {
   const loaded = !!state && state.connection !== 'none';
   const focused = editor.groups.list[editor.groups.focus];
   const headerOpen = focused?.tabs[focused.active]?.kind === 'header';
-  const settings = { look, zoom, backupKeep, savePreview, deployPreview, panes, commands };
+  const settings = { look, zoom, backupKeep, savePreview, deployPreview, panes, modules, commands };
   const { sizes } = panes;
   const shownProfile = state?.profile?.name;
 
@@ -184,7 +186,7 @@ function Frame({ client, text, look, transport }: FrameProps) {
         <PadStage state={state} locked={locked} send={send}
           empty={<p className="loaded">Connect a duckyPad or open a folder to see its keys.</p>}
           options={{ hint: (slot) => (shownProfile ? scriptHint(cached(shownProfile, slot, 'press')) : undefined),
-            onPointerPick: () => { cursor.current = { at: 'end', after: scriptGeneration }; }, onPick: editor.reveal }} />
+            onPointerPick: () => { cursor.current = { at: 'end', after: scriptGeneration }; }, onPick: editor.reveal, modules }} />
       </aside>
       <Splitter orientation="v" label="Navigator width" value={sizes.nav} min={PANE_LIMITS.nav[0]} max={PANE_LIMITS.nav[1]}
         onResize={(value) => panes.resize('nav', value)} onReset={() => panes.reset('nav')} />

@@ -7,6 +7,7 @@ import { BACKUP_KEEP_MAX, parseBackupKeep, type BackupKeep } from '../backupKeep
 import type { PageCommand } from '../commands';
 import { Toggle } from '../ProfileSettings';
 import type { SavePreviewSetting } from '../savePreview';
+import type { ModuleStrip } from '../moduleStrip';
 import { SchemePicker, ThemePicker } from '../LookSettings';
 import type { Look } from '../theme';
 import { ZOOM_STEPS, type Zoom } from '../zoom';
@@ -21,13 +22,15 @@ export interface SettingsProps {
   savePreview: SavePreviewSetting;
   deployPreview: SavePreviewSetting;
   panes: Panes;
+  /** Owner issue 5: whether the pad shows the expansion module strip. */
+  modules: ModuleStrip;
   /** The page's commands, for the help links, the shortcut sheet, the logs and the app update. */
   commands: readonly PageCommand[];
 }
 
 const HELP = ['user_manual', 'autoswitcher', 'discord', 'troubleshooting', 'store', 'duckypad_pro'];
 
-export function SettingsRoom({ look, zoom, backupKeep, savePreview, deployPreview, panes, commands }:
+export function SettingsRoom({ look, zoom, backupKeep, savePreview, deployPreview, panes, modules, commands }:
   SettingsProps) {
   const [draft, setDraft] = useState(backupKeep.value === null ? '' : String(backupKeep.value));
   const keep = parseBackupKeep(draft);
@@ -58,6 +61,11 @@ export function SettingsRoom({ look, zoom, backupKeep, savePreview, deployPrevie
           <div className="setting">
             <span className="what">Pane sizes<small>The pad column, the profile list and the Problems panel</small></span>
             <Button disabled={!panes.changed} onClick={() => panes.reset()}>Reset pane sizes</Button>
+          </div>
+          <div className="setting">
+            <Toggle readOnly={false} label="Show expansion module strip"
+              hint="The duckyPad Pro's module channels under the pad; turn off when no module is plugged in"
+              checked={modules.shown} onChange={modules.choose} />
           </div>
         </section>
         <form onSubmit={(event) => { event.preventDefault(); commit(); }}>

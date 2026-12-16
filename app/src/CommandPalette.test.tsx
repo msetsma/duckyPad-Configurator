@@ -71,6 +71,24 @@ describe('the command palette', () => {
     await screen.findByRole('main', { name: 'Settings' });
   });
 
+  it('hides and shows the expansion module strip, as the Settings switch does (owner issue 5)', async () => {
+    localStorage.removeItem('duckypad.moduleStrip');
+    const { user } = await start();
+    await openFolder(user);
+    expect(screen.getByRole('list', { name: 'Expansion channels' })).toBeInTheDocument();
+    await openPalette(user);
+    await user.keyboard('hide expansion module strip{Enter}');
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Expansion channels' })).toBeNull());
+    expect(localStorage.getItem('duckypad.moduleStrip')).toBe('hidden');
+    await openPalette(user);
+    await user.keyboard('settings{Enter}');
+    const settings = within(await screen.findByRole('main', { name: 'Settings' }));
+    const toggle = settings.getByRole('checkbox', { name: 'Show expansion module strip' });
+    expect(toggle).not.toBeChecked();
+    await user.click(toggle);
+    expect(localStorage.getItem('duckypad.moduleStrip')).toBeNull();
+  });
+
   it('keeps a command off where its control is off', async () => {
     const { user } = await start();
     const { dialog } = await openPalette(user);
