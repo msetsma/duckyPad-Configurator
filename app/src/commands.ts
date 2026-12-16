@@ -5,6 +5,7 @@ import type { Command, OpenLink, Reply, State } from './generated/core-protocol'
 import { copyCommand, pasteCommand } from './keyClipboard';
 import { undoLabel } from './keyUndo';
 import { importProfile } from './profileTransfer';
+import type { LibraryRootSetting } from './libraryRoot';
 import { padLabel } from './PadCopies';
 import { deployReady } from './SaveButton';
 import { hasModules } from './shortcuts';
@@ -62,6 +63,9 @@ export interface CommandContext {
   /** Show the result of the stdlib fetch about to start. */
   readonly expectFetch: () => void;
   readonly zoom: Zoom;
+  /** Settings "Profile library folder" (F8 §1), and the folder picker its Change... button opens. */
+  readonly libraryRoot: LibraryRootSetting;
+  readonly chooseFolder: (title: string) => Promise<string | null>;
 }
 
 /** Every command of the page; the More menu orders its sections by `MENU_SECTIONS`. */
@@ -71,9 +75,11 @@ export function pageCommands(ctx: CommandContext): readonly PageCommand[] {
     ...padCommands(ctx)];
 }
 
-/** F8 §6: the pad list, New pad copy and Rename pad copy, and in the palette one Open per copy in the library. */
-function padCommands({ state, locked, send, openDialog }: CommandContext): PageCommand[] {
+/** F8 §6: the pad list, New pad copy and Rename pad copy, and in the palette one Open per copy in the library and the
+ * two buttons of Settings "Profile library folder" (owner rule 2026-12-16: every action is in the palette too). */
+function padCommands({ state, locked, send, openDialog, libraryRoot, chooseFolder }: CommandContext): PageCommand[] {
   const open = state.pad_copy?.folder;
+  const library = locked || libraryRoot.busy;
   return [
     { id: 'pad_list', section: 'pads', label: 'Pad copies...', disabled: locked, run: () => openDialog('pad_list') },
     { id: 'new_pad_copy', section: 'pads', label: 'New pad copy...', disabled: locked, run: () => openDialog('new_pad_copy') },
@@ -83,6 +89,11 @@ function padCommands({ state, locked, send, openDialog }: CommandContext): PageC
       id: `open_pad_copy:${row.folder}`, section: 'device', label: `Open pad copy: ${padLabel(row)}`, disabled: locked,
       run: () => void send({ name: 'open_pad_copy', folder: row.folder }),
     })),
+    { id: 'library_folder', section: 'device', label: 'Change profile library folder...',
+      disabled: library || libraryRoot.value === null,
+      run: () => void chooseFolder('Profile library folder').then((path) => { if (path) libraryRoot.choose(path); }) },
+    { id: 'library_default', section: 'device', label: 'Use the default profile library folder (~/.duckypad_config)',
+      disabled: library || !libraryRoot.chosen, run: () => libraryRoot.choose(null) },
   ];
 }
 

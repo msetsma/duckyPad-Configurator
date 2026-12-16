@@ -21,6 +21,8 @@ const CONFIRM_TITLE = 'Update firmware';
 export const UNSAVED_TITLE = 'Unsaved changes';
 const UNSAVED_TEXT = 'Some changes are not saved. After a firmware update, Save is off until you press Connect, ' +
   'which loads the duckyPad again and replaces them.\n\nUpdate the firmware without saving?';
+// F8: a pad copy with unsaved edits is open (owner decision 2026-12-16; `firmware.COPY_UNSAVED_TEXT`).
+export const COPY_UNSAVED_TEXT = 'Some changes are not saved.\n\nUpdate the firmware without saving?';
 export const RECONNECT_TEXT = 'Save is off until you press Connect again.';
 const STEPS = [
   'duckyPad DP24-4F21: duckyPad Pro, firmware 3.2.0',
@@ -35,6 +37,8 @@ export interface FlashHost {
   /** A duckyPad is connected (a Pro's drive or a 2020's HID mirror): the flash targets it. */
   connected(): boolean;
   unsaved(): boolean;
+  /** A pad copy is open (F8): the flash asks about its unsaved edits too, though it leaves the copy as it is. */
+  copyOpen(): boolean;
   /** The copy to the pad's card started: its firmware label goes, and Save is off when it is the connected one. */
   changed(): void;
 }
@@ -70,7 +74,8 @@ export async function fakeFlash(host: FlashHost, command: FlashFirmware): Promis
     return void await host.ask({ kind: 'showinfo', title: FLASH_TITLE, message: 'The firmware file checked out. A duckyPad 2020 ' +
       'updates over USB DFU, which this app does not write: update it by hand.\n\n1. unplug the duckyPad 2020, hold its DFU button' });
   const connected = host.connected();
-  if (connected && host.unsaved() && !(await yes(host, UNSAVED_TITLE, UNSAVED_TEXT))) return;
+  const unsavedText = host.copyOpen() ? COPY_UNSAVED_TEXT : connected ? UNSAVED_TEXT : null;
+  if (unsavedText && host.unsaved() && !(await yes(host, UNSAVED_TITLE, unsavedText))) return;
   const confirm = 'Put firmware 3.3.6 on the duckyPad DP24-4F21, which runs 3.2.0?\n\nPress any key on the duckyPad at "Firmware Found".';
   if (!(await yes(host, CONFIRM_TITLE, confirm))) return;
   host.progress(STEPS[0]);

@@ -689,6 +689,7 @@ export class FakeCore implements Transport {
       progress: (text) => this.progress(text),
       connected,
       unsaved: () => this.state.unsaved,
+      copyOpen: () => this.state.pad_copy !== null,
       // As a failed Connect leaves it: the model stays loaded, every edit, Save, Import and Export are off.
       changed: () => this.publish(connected() ? { fw_update: FW_UNKNOWN, editable: false, selected_key: null, key_editor: null }
         : { fw_update: FW_UNKNOWN }),

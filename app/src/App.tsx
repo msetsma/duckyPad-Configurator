@@ -101,7 +101,8 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
   const tabs = useInspectorTab(state?.selected_key ?? null);
   const context: CommandContext | null = state && { state, locked, asking: !!view.question, send,
     latest: () => client.getView().state, openDialog: menu.setDialog, openProfileDialog: profileDialog.open,
-    openSnippets: () => tabs.setTab('snippets'), expectFetch: menu.fetchResult.expect, zoom };
+    openSnippets: () => tabs.setTab('snippets'), expectFetch: menu.fetchResult.expect, zoom, libraryRoot,
+    chooseFolder: (title) => client.choosePath('askdirectory', title) };
   const commands = context ? pageCommands(context) : [];
   const keys = useKeyIndex(state);
   const [palette, setPalette] = usePalette(!!state && !locked && !view.question);

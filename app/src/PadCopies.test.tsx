@@ -189,4 +189,33 @@ describe('Settings: Profile library folder (F8 §1)', () => {
     expect(localStorage.getItem('duckypad.libraryRoot')).toBeNull();
     vi.restoreAllMocks();
   });
+
+  it('is in the command palette too: change it, then go back to the default', async () => {
+    const { core, user } = await start();
+    const run = async (name: RegExp) => {
+      await user.keyboard('{Control>}k{/Control}');
+      const palette = await screen.findByRole('dialog', { name: 'Command palette' });
+      await user.keyboard('library folder');
+      await user.click(await within(palette).findByRole('option', { name }));
+    };
+    await waitFor(() => expect(named(core, 'set_library_root')).toHaveLength(1)); // the start's
+    await run(/Change profile library folder/);
+    await waitFor(() => expect(localStorage.getItem('duckypad.libraryRoot')).toBe('/example/profiles'));
+    await run(/Use the default profile library folder/);
+    await waitFor(() => expect(localStorage.getItem('duckypad.libraryRoot')).toBeNull());
+    expect(named(core, 'set_library_root').map((c) => c.name === 'set_library_root' && c.path)).toEqual([null, '/example/profiles', null]);
+  });
+});
+
+describe('every pad copy action is in the command palette (owner rule 2026-12-16)', () => {
+  it('lists the pad list, New and Rename pad copy, Save, Deploy and the library folder', async () => {
+    const { user } = await start();
+    await connect(user);
+    await user.keyboard('{Control>}k{/Control}');
+    const palette = await screen.findByRole('dialog', { name: 'Command palette' });
+    for (const name of ['Pad copies...', 'New pad copy...', 'Rename pad copy...', 'Save', 'Deploy',
+      'Change profile library folder...', 'Use the default profile library folder (~/.duckypad_config)']) {
+      expect(within(palette).getByRole('option', { name: new RegExp(`^${name.replace(/[.()~]/g, '\\$&')}`) })).toBeInTheDocument();
+    }
+  });
 });

@@ -222,6 +222,7 @@ This plan carries no test plan (owner rule 2026-12-15): tests follow the project
 - [x] Change: `app/shots/tasks.spec.ts` drives J2 as one click and adds J19, Deploy ([jobs.md](ui-redesign/f24/jobs.md); F24 D3 set both targets on 2026-12-15).
 - [x] Records: move the F8 row from [roadmap.md](roadmap.md) to the archive.
 - [x] Built (2026-12-16): protocol 16 adds `State.pad_copies` (the pad list) and `set_deploy_preview` (`settings.deploy_preview`). The Deploy preview is titled "Deploy these changes?" with a Deploy button. "Show Save preview" stays for an opened folder. The fake backend's Connect opens the copy, as the core does.
+- [x] Review fixes (2026-12-16, owner decisions): a firmware flash with a copy open asks about its unsaved edits; the command palette has every pad copy action, the library folder's Change and default included.
 
 ## What stays unproven
 
