@@ -55,13 +55,15 @@ export interface ScriptEditorProps {
    * naming the slot (which makes the key) keeps the name box and its focus (KY-6).
    */
   empty?: ReactNode;
+  /** A line over the script box (owner issue 13: what typing into an empty slot does). */
+  note?: string;
 }
 
 /**
  * The path row (`profile › key › On Press | On Release`), the key strip and the script box. The script's check shows in
  * the Problems panel under the editor (`ProblemsPanel`).
  */
-export function ScriptEditor({ state, keyEditor, readOnly, pending, generation, onText, send, heldText, onView, path, strip, empty }: ScriptEditorProps) {
+export function ScriptEditor({ state, keyEditor, readOnly, pending, generation, onText, send, heldText, onView, path, strip, empty, note }: ScriptEditorProps) {
   const panel = useRef<HTMLElement>(null);
   const profile = state.selected_profile;
   if (profile === null) return null;
@@ -93,6 +95,7 @@ export function ScriptEditor({ state, keyEditor, readOnly, pending, generation, 
             title="duckyScript Instructions" onClick={() => send([{ name: 'open_link', link: 'duckyscript_docs' }])} />
         </div>
         {strip}
+        {note && <p className="script-note">{note}</p>}
         {empty ?? <TabsPanel value={tab} className="script-panel">
           {/* A new editor per profile, key and tab, and after each command that may replace its text: its own undo history (KY-27), the text the core shows. */}
           <CodeEditor key={`${state.root_path}\u0000${profile}:${slot}:${tab}:${generation}`} label={`${TAB_LABELS[tab]} script`}

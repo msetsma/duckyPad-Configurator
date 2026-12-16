@@ -139,3 +139,13 @@ describe('followProfiles', () => {
     expect(names(none, 0)).toEqual(['UH']);
   });
 });
+
+describe('split direction (owner issue 2)', () => {
+  it('puts the groups one over the other after a split down, and side by side after a split right', () => {
+    const down = splitGroup(openTab(EMPTY_GROUPS, key('A', 0)), 'down')!;
+    expect(down.direction).toBe('down');
+    expect(down.list).toHaveLength(2);
+    expect(splitGroup(down)!.direction).toBe('right');
+    expect(closeTab(down, 1, 0).direction).toBe('down');
+  });
+});

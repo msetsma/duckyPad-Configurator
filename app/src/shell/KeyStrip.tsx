@@ -11,6 +11,7 @@ import { ENCODER_SLOTS, isEncoder } from '../keyGrid';
 import { KeyNameBox } from '../KeyNameBox';
 import { onUndoKey, undoLabel } from '../keyUndo';
 import { ColorSetting } from '../ProfileSettings';
+import { profileColors } from '../profileColors';
 import { platformKeys } from '../shortcuts';
 import type { EditorEnv } from './editorEnv';
 
@@ -68,7 +69,7 @@ export function KeyStrip({ env, profileIndex, profile, keyView, slot }: KeyStrip
       ) : (
         <span className="color">
           <ColorSetting pending={pending} label="Key color" title={`Key color for ${keyView?.name ?? ''}`}
-            color={keyView?.color ?? profile.bg_color} disabled={disabled || !keyView}
+            color={keyView?.color ?? profile.bg_color} disabled={disabled || !keyView} used={profileColors(profile)}
             onApply={(color) => void send({ name: 'set_key_color', color })} />
         </span>
       )}

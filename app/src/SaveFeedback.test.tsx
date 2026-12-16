@@ -13,7 +13,7 @@ type User = ReturnType<typeof userEvent.setup>;
 const status = () => screen.getByTestId('status');
 const saveButton = () => screen.getByRole('button', { name: /^(Save|Saving\.\.\.)$/ });
 const unsaved = () => screen.queryByText(/^(\d+ )?[Uu]nsaved$/);
-const steps = () => screen.queryByRole('list', { name: 'Save steps' });
+const steps = () => within(screen.getByTestId('status')).queryByRole('list', { name: 'Save steps' });
 const deployButton = () => screen.getByRole('button', { name: /^(Deploy|Deploying\.\.\.)$/ });
 const confirmDeploy = async (user: User) =>
   user.click(within(await screen.findByRole('alertdialog', { name: 'Deploy these changes?' })).getByRole('button', { name: 'Deploy' }));

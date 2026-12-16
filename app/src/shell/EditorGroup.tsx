@@ -1,10 +1,12 @@
 // F24 B2: one editor group: its tab bar (preview tabs in italics, a dot for unsaved changes, red for problems) over
-// the shown tab. Only the focused group's tab of the selected key, or its header tab, is live (`KeyPane.tsx`).
-import type { KeyboardEvent } from 'react';
+// the shown tab. Only the focused group's tab of the selected key, or its header tab, is live (`KeyPane.tsx`); the
+// others look the same, read-only.
+import { useState, type DragEvent, type KeyboardEvent, type PointerEvent } from 'react';
+import type { Command, ScriptTab } from '../generated/core-protocol';
 import { Button } from '../Button';
 import { Icon } from '../icons';
 import type { EditorEnv } from './editorEnv';
-import type { EditorTab, Group } from './editorGroups';
+import type { EditorTab, Group, SplitDirection } from './editorGroups';
 import { LiveHeader, StaleHeader } from './HeaderPane';
 import { keyTitle, LiveKey, StaleKey } from './KeyPane';
 
@@ -21,12 +23,18 @@ interface EditorGroupProps {
   count: number;
   focused: boolean;
   canSplit: boolean;
-  onActivate: (tab: number) => void;
+  /** Shows tab `tab` and focuses the group; `then` runs on its key after the selection, on side `side`. */
+  onActivate: (tab: number, then?: readonly Command[], side?: ScriptTab) => void;
   onPin: (tab: number) => void;
   onClose: (tab: number) => void;
-  onSplit: () => void;
+  onSplit: (direction: SplitDirection) => void;
   onCloseGroup: () => void;
+  /** A tab of group `from` was dropped on this group (owner issue 1). */
+  onDropTab: (from: number, tab: number) => void;
 }
+
+/** The drag data of an editor tab: its group and place. */
+const TAB_DRAG = 'application/x-duckypad-editor-tab';
 
 function TabLabel({ env, tab }: { env: EditorEnv; tab: EditorTab }) {
   if (tab.kind === 'header') {
@@ -48,7 +56,9 @@ function tabProblems(env: EditorEnv, tab: EditorTab): boolean {
   return !!env.keys.get(tab.profile)?.find((key) => key.slot === tab.slot)?.problems;
 }
 
-export function EditorGroup({ env, group, index, count, focused, canSplit, onActivate, onPin, onClose, onSplit, onCloseGroup }: EditorGroupProps) {
+export function EditorGroup({ env, group, index, count, focused, canSplit, onActivate, onPin, onClose, onSplit, onCloseGroup,
+  onDropTab }: EditorGroupProps) {
+  const [dropping, setDropping] = useState(false);
   const tab = group.tabs[group.active] ?? null;
   const header = tab?.kind === 'header';
   const live = focused && (header || isSelected(env, tab));
@@ -70,13 +80,38 @@ export function EditorGroup({ env, group, index, count, focused, canSplit, onAct
 
   let body;
   if (!tab) body = <div className="blank"><p>Select a key on the pad, or open the user header.</p></div>;
-  else if (tab.kind === 'header') body = live ? <LiveHeader env={env} /> : <StaleHeader env={env} onEdit={() => onActivate(group.active)} />;
+  else if (tab.kind === 'header') body = live ? <LiveHeader env={env} /> : <StaleHeader env={env} />;
   else body = live ? <LiveKey key={`${tab.profile}\u0000${tab.slot}`} env={env} tab={tab} />
-    : <StaleKey env={env} tab={tab} onEdit={() => onActivate(group.active)} />;
+    : <StaleKey env={env} tab={tab} focus={(then, side) => onActivate(group.active, then, side)} />;
+  const locked = env.busy || env.pending || !env.state.editable;
+  // Owner issue 3: one press anywhere in a group that is not focused focuses it, but for its own controls: a tab
+  // (it shows that tab), a tab's close and the group's tools, and the mirror's toggles (they focus it and apply).
+  const onPointerDown = (event: PointerEvent<HTMLElement>) => {
+    if (focused || !tab || locked || (event.target as Element).closest('[role=tab], .tab-tools, .mirror button')) return;
+    onActivate(group.active);
+  };
+  // Owner issue 1: a tab dragged onto another group moves there. The palette's "Move editor into next group" does it
+  // without a pointer.
+  const dragged = (event: DragEvent) => event.dataTransfer.types.includes(TAB_DRAG);
+  const onDragOver = (event: DragEvent<HTMLElement>) => {
+    if (!dragged(event) || locked) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    setDropping(true);
+  };
+  const onDrop = (event: DragEvent<HTMLElement>) => {
+    setDropping(false);
+    if (!dragged(event) || locked) return;
+    event.preventDefault();
+    const [from, at] = event.dataTransfer.getData(TAB_DRAG).split(':').map(Number);
+    if (from !== index && Number.isInteger(from) && Number.isInteger(at)) onDropTab(from, at);
+  };
 
   return (
-    <section className={['group', focused && 'focused', header && 'is-header'].filter(Boolean).join(' ')} aria-label={name}
-      data-live={live || undefined}>
+    <section className={['group', focused && 'focused', header && 'is-header', dropping && 'drop-target'].filter(Boolean).join(' ')}
+      aria-label={name} data-live={live || undefined} onPointerDown={onPointerDown} onDragOver={onDragOver}
+      onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false); }}
+      onDrop={onDrop}>
       <div className="tabs">
         <div className="tab-strip" role="tablist" aria-label={`${name} tabs`}>
           {group.tabs.map((item, at) => {
@@ -84,7 +119,9 @@ export function EditorGroup({ env, group, index, count, focused, canSplit, onAct
             const title = item.kind === 'header' ? 'User header' : `${keyTitle(env, item.profile, item.slot)}, ${item.profile}`;
             return (
               <div key={item.kind === 'header' ? 'header' : `${item.profile}\u0000${item.slot}`} role="tab" className={classes}
-                aria-selected={at === group.active} tabIndex={at === group.active ? 0 : -1}
+                aria-selected={at === group.active} tabIndex={at === group.active ? 0 : -1} draggable={count > 1 && !locked}
+                onDragStart={(event) => { event.dataTransfer.setData(TAB_DRAG, `${index}:${at}`); event.dataTransfer.effectAllowed = 'move'; }}
+                onDragEnd={() => setDropping(false)}
                 title={item.preview ? `${title} (preview: double-click to keep it)` : title}
                 onClick={() => onActivate(at)} onDoubleClick={() => onPin(at)}
                 onAuxClick={(event) => { if (event.button === 1) onClose(at); }} onKeyDown={(event) => onTabKey(event, at)}>
@@ -99,12 +136,15 @@ export function EditorGroup({ env, group, index, count, focused, canSplit, onAct
         </div>
         <div className="tab-tools">
           <Button tier="quiet" className="icon-only small" disabled={!canSplit || !tab} aria-label="Split editor"
-            aria-keyshortcuts="Control+\" title="Split editor (Ctrl+\)" onClick={onSplit}><Icon name="split" /></Button>
+            aria-keyshortcuts="Control+\" title="Split editor right (Ctrl+\)" onClick={() => onSplit('right')}><Icon name="split" /></Button>
+          <Button tier="quiet" className="icon-only small" disabled={!canSplit || !tab} aria-label="Split editor down"
+            aria-keyshortcuts="Control+Shift+\" title="Split editor down (Ctrl+Shift+\)" onClick={() => onSplit('down')}>
+            <Icon name="splitDown" /></Button>
           {count > 1 && <Button tier="quiet" className="icon-only small" aria-label={`Close ${name}`} title={`Close ${name}`}
             onClick={onCloseGroup}><Icon name="x" /></Button>}
         </div>
       </div>
-      <div className="group-body" onPointerDown={() => { if (!focused && tab) onActivate(group.active); }}>
+      <div className="group-body">
         {body}
       </div>
     </section>

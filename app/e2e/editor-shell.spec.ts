@@ -91,7 +91,8 @@ test('a pick replaces the preview tab; a double-click keeps it', async ({ page }
   await expect(tabs(page)).toHaveCount(1);
 });
 
-test('Ctrl+\\ splits up to three groups; a group that is not focused is read-only, and a click focuses it', async ({ page }) => {
+test('Ctrl+\\ splits up to three groups; a group that is not focused looks the same, read-only, and a click focuses it', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 }); // two groups wide enough to show the key options
   await page.goto('/');
   await openFolder(page);
   await page.getByRole('button', { name: 'Key 1, Copy' }).click();
@@ -104,9 +105,13 @@ test('Ctrl+\\ splits up to three groups; a group that is not focused is read-onl
   const second = page.getByRole('region', { name: 'Editor group 2' });
   await expect(tabs(page, 2)).toHaveCount(1);
   await expect(tabs(page, 2).first()).toContainText('Copy');
-  // The focused group is the new one: group 1 shows its key read-only, from what the page saw last.
-  await expect(first).toContainText('Read-only: this group is not focused.');
-  await expect(first.getByLabel('On Press script, read-only')).toHaveText('CONTROL c');
+  // The focused group is the new one: group 1 shows its key read-only, from what the page saw last, with the same path
+  // row, key strip and code editor (owner issue 3).
+  const mirror = first.getByRole('textbox', { name: 'On Press script of Copy, not focused' });
+  await expect(mirror).toHaveText('CONTROL c');
+  await expect(mirror).toHaveAttribute('aria-readonly', 'true');
+  await expect(first.getByRole('group', { name: 'Key Copy, not focused' }).getByRole('textbox', { name: 'Name of Copy' })).toHaveValue('Copy');
+  await expect(first.getByRole('button', { name: 'On Press' })).toHaveAttribute('aria-pressed', 'true');
   await expect(second.getByRole('textbox', { name: 'On Press script' })).toBeVisible();
 
   // A key picked now opens in the focused group.
@@ -114,7 +119,7 @@ test('Ctrl+\\ splits up to three groups; a group that is not focused is read-onl
   await page.keyboard.press('Control+\\');
   await expect(page.getByRole('region', { name: /^Editor group \d$/ })).toHaveCount(3);
   for (const group of [1, 2, 3])
-    await expect(page.getByRole('region', { name: `Editor group ${group}` }).getByRole('button', { name: 'Split editor' })).toBeDisabled();
+    await expect(page.getByRole('region', { name: `Editor group ${group}` }).getByRole('button', { name: 'Split editor', exact: true })).toBeDisabled();
   await page.keyboard.press('Control+\\');
   await expect(page.getByRole('region', { name: /^Editor group \d$/ })).toHaveCount(3);
 
@@ -125,14 +130,26 @@ test('Ctrl+\\ splits up to three groups; a group that is not focused is read-onl
   await expect(tabs(page, 1)).toHaveCount(1);
 
   // A click in group 1 focuses it and selects its key on the pad.
-  await first.getByLabel('On Press script, read-only').click();
+  await mirror.click();
   await expect(page.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true');
   await expect(first.getByRole('textbox', { name: 'On Press script' })).toBeVisible();
-  await expect(second).toContainText('Read-only: this group is not focused.');
-  // "Edit here" does the same for group 2.
-  await second.getByRole('button', { name: 'Edit here' }).click();
+  // One click anywhere in group 2, here its path row, does the same once the pick's reply came (a press while a reply
+  // is due is dropped, as every command then).
+  const idle = page.getByRole('contentinfo').getByRole('button', { name: 'Open folder', exact: true });
+  await expect(idle).toBeEnabled();
+  await second.locator('.crumbs').click();
   await expect(page.getByRole('button', { name: 'Key 2, empty' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(first).toContainText('Read-only: this group is not focused.');
+  await expect(first.getByRole('textbox', { name: 'On Press script of Copy, not focused' })).toBeVisible();
+
+  // Owner issue 4: Allow abort and Don't repeat in a group that is not focused focus it and apply there.
+  await expect(idle).toBeEnabled();
+  const abort = first.getByRole('switch', { name: 'Allow abort' });
+  const was = await abort.getAttribute('aria-checked');
+  await abort.click();
+  await expect(page.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true');
+  const live = first.getByRole('group', { name: 'Key' }).getByRole('switch', { name: 'Allow abort' });
+  await expect(live).toHaveAttribute('aria-checked', was === 'true' ? 'false' : 'true');
+  await second.getByRole('switch', { name: "Don't repeat" }).count().then((n) => expect(n).toBe(0)); // an empty slot has none
 });
 
 test('Problems opens with Ctrl+Shift+M and a click on a problem goes to it', async ({ page }) => {
@@ -216,4 +233,60 @@ test('the splitters keep their sizes across a reload, and Settings resets them',
   await expect(nav).toHaveAttribute('aria-valuenow', '400');
   await expect(page.getByRole('region', { name: 'Problems' }).getByRole('button', { name: /^Problems/ }))
     .toHaveAttribute('aria-expanded', 'false');
+});
+
+// Ctrl+K right after an editor tab changes opens the palette at once, every time: the tab switch may send a command
+// (the header's check as its tab closes, a select_key), and the palette opens while its reply is due.
+test('Ctrl+K right after a tab switch opens the palette every time', async ({ page }) => {
+  await page.goto('/');
+  await openFolder(page);
+  await page.getByRole('button', { name: /^User header:/ }).click();
+  await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+  await tabs(page).last().dblclick();
+  await expect(tabs(page)).toHaveCount(2);
+  const dialog = page.getByRole('dialog', { name: 'Command palette' });
+  for (let round = 0; round < 20; round++) {
+    await tabs(page).nth(round % 2).click();
+    await page.keyboard.press('ControlOrMeta+k');
+    await expect(dialog.getByRole('combobox')).toBeFocused({ timeout: 2000 });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  }
+});
+
+// Owner issues 1 and 2: a tab dragged onto another group moves there (the palette's "Move editor into next group" does
+// it from the keyboard); Ctrl+Shift+\ splits down, one group over the other.
+test('a tab drags into another group, and Ctrl+Shift+\\ splits down', async ({ page }) => {
+  await page.goto('/');
+  await openFolder(page);
+  await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+  await page.getByRole('button', { name: 'Key 2, empty' }).focus();
+  await page.keyboard.press('Control+\\');
+  await expect(page.getByRole('region', { name: /^Editor group \d$/ })).toHaveCount(2);
+  await page.getByRole('button', { name: 'Key 2, empty' }).click();
+  await expect(tabs(page, 2)).toHaveCount(2); // a split's tab is kept, so the pick opens beside it
+  const first = page.getByRole('region', { name: 'Editor group 1' });
+  const second = page.getByRole('region', { name: 'Editor group 2' });
+  const idle = page.getByRole('contentinfo').getByRole('button', { name: 'Open folder', exact: true });
+  await expect(idle).toBeEnabled();
+
+  await tabs(page, 2).filter({ hasText: 'Key 2' }).dragTo(first.getByRole('tablist'));
+  await expect(tabs(page, 1).filter({ hasText: 'Key 2' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('button', { name: 'Key 2, empty' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(first).toHaveClass(/focused/);
+
+  await expect(idle).toBeEnabled();
+  await palette(page, 'move editor', /^Move editor into next group/);
+  await expect(tabs(page, 2).filter({ hasText: 'Key 2' })).toHaveAttribute('aria-selected', 'true');
+  await expect(second).toHaveClass(/focused/);
+
+  await page.getByRole('button', { name: 'Close Editor group 2' }).click();
+  await expect(page.getByRole('region', { name: 'Editor', exact: true })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Key 1, Copy' }).focus();
+  await page.keyboard.press('Control+Shift+\\');
+  await expect(page.getByRole('region', { name: /^Editor group \d$/ })).toHaveCount(2);
+  const top = (await first.boundingBox())!;
+  const bottom = (await second.boundingBox())!;
+  expect(bottom.y).toBeGreaterThanOrEqual(top.y + top.height - 1);
+  expect(Math.abs(bottom.x - top.x)).toBeLessThan(1);
 });

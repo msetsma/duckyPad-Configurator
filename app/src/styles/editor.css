@@ -5,6 +5,10 @@
 .groups { flex: 1; min-height: 0; display: grid; }
 .group { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; }
 .group + .group { border-left: 1px solid var(--border-subtle); }
+.groups[data-direction="down"] .group + .group { border-left: 0; border-top: 1px solid var(--border-subtle); }
+/* Owner issue 1: a group a dragged tab can drop on. */
+.group.drop-target::after { content: ""; position: absolute; inset: 2px; border-radius: var(--r); pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--accent-line); background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .group.is-header .tabs, .group.is-header .crumbs, .group.is-header .uh-strip { background-color: var(--header-chrome); }
 .group-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 
@@ -43,6 +47,10 @@ button.crumb:hover { background: var(--tint); color: var(--text); }
   background: transparent; color: var(--text-muted); white-space: nowrap; }
 .seg :is(button[aria-pressed="true"], [role="tab"][data-selected]) { background: var(--seg-active-bg); color: var(--text); box-shadow: var(--shadow-control); }
 .seg [role="tab"]:disabled { cursor: default; }
+/* Owner issue 11: the shown side, On Press or On Release, is the accent chip with a bar under it, never a shade. */
+.script-tabs :is([role="tab"][data-selected], button[aria-pressed="true"]) { background: var(--sel); color: var(--text-accent);
+  font-weight: var(--fw-strong); box-shadow: inset 0 -2px 0 var(--accent); }
+.script-tabs :is([role="tab"]:not([data-selected]), button[aria-pressed="false"]):hover { background: var(--tint); color: var(--text); }
 .tab-mark { width: 6px; height: 6px; border-radius: 50%; background: var(--success-solid); }
 
 /* The key strip: one line that never wraps. As the group narrows the labels shorten, then Add action keeps its icon,
@@ -102,10 +110,11 @@ button.crumb:hover { background: var(--tint); color: var(--text); }
 .blank p { margin: 0; max-width: 42ch; }
 .main > .blank.empty-host { margin: 0; box-shadow: none; background: transparent; }
 
-/* A tab that is not live: the script seen last, read-only. */
-.stale-note { display: flex; align-items: center; gap: 8px; flex: none; padding: 6px 16px; color: var(--text-muted); font-size: var(--fs-s); }
-.stale-script { flex: 1; min-height: 0; overflow: auto; margin: 0 8px 8px; padding: 8px 16px; border-radius: var(--r-card); background: var(--bg-editor);
-  box-shadow: inset 0 0 0 1px var(--border-subtle); color: var(--text-muted); font: var(--fs-m)/21px var(--mono); white-space: pre; cursor: pointer; }
+/* A tab that is not live (owner issue 3): the same chrome and code sheet as the live one, its text not faded; a click
+   anywhere focuses its group. */
+.mirror .code-editor :is(.cm-editor[aria-readonly="true"], .cm-content[contenteditable="false"]) { color: var(--text); }
+.group:not(.focused) .group-body { cursor: pointer; }
+.mirror .name-line input { cursor: pointer; }
 
 /* Problems: part of the editor card, divided by a hairline. Collapsed it is a bar. */
 .problems { flex: none; display: flex; flex-direction: column; border-top: 1px solid var(--border-subtle); background: var(--bg-chrome); }
@@ -124,3 +133,5 @@ button.crumb:hover { background: var(--tint); color: var(--text); }
 .problem { font-size: var(--fs-s); }
 .problem:disabled { cursor: default; color: var(--text-faint); }
 .problems .none { margin: 6px 16px; color: var(--text-faint); font-size: var(--fs-s); }
+/* Owner issue 13: what typing into an empty slot's script does. */
+.script-note { flex: none; margin: 0 16px 6px; color: var(--text-muted); font-size: var(--fs-s); }

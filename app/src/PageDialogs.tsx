@@ -82,7 +82,7 @@ export function PadDialogs({ state, dialog, setDialog, locked, send }: {
   const close = () => setDialog(null);
   if (dialog === 'pad_list')
     return <PadListDialog state={state} locked={locked} send={send} onNew={() => setDialog('new_pad_copy')} onClose={close} />;
-  if (dialog === 'new_pad_copy') return <NewPadCopyDialog locked={locked} send={send} onClose={close} />;
+  if (dialog === 'new_pad_copy') return <NewPadCopyDialog state={state} locked={locked} send={send} onClose={close} />;
   if (dialog === 'rename_pad_copy') return <RenamePadCopyDialog state={state} locked={locked} send={send} onClose={close} />;
   return null;
 }

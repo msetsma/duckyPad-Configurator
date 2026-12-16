@@ -8,6 +8,7 @@ import type { Command, Reply, ScriptTab, State } from './generated/core-protocol
 import { CommandPalette, usePalette } from './CommandPalette';
 import { pageCommands, profileCommands, type CommandContext } from './commands';
 import { PageDialogs, useMenuDialogs } from './PageDialogs';
+import { DeployDialog } from './DeployDialog';
 import { DevicePicker } from './DevicePicker';
 import { EmptyState } from './EmptyState';
 import { QuestionDialog } from './QuestionDialog';
@@ -15,6 +16,7 @@ import { useShortcuts } from './shortcuts';
 import { useBackupKeep } from './backupKeep';
 import { useLibraryRoot } from './libraryRoot';
 import { useDeployPreview, useSavePreview } from './savePreview';
+import { useModuleStrip } from './moduleStrip';
 import { useKeyIndex } from './keyIndex';
 import { useZoom } from './zoom';
 import { mayReplaceScript } from './editor/ScriptEditor';
@@ -137,6 +139,7 @@ function Frame({ client, text, look, transport }: FrameProps) {
   const libraryRoot = useLibraryRoot(client, state);
   const savePreview = useSavePreview(client, state);
   const deployPreview = useDeployPreview(client, state);
+  const modules = useModuleStrip();
   const menu = useMenuDialogs(state);
   const profileDialog = useProfileDialog(state);
   const panes = usePanes();
@@ -147,18 +150,19 @@ function Frame({ client, text, look, transport }: FrameProps) {
   const context: CommandContext | null = state && { state, locked, asking: !!view.question, send,
     latest: () => client.getView().state, openDialog: menu.setDialog, openProfileDialog: profileDialog.open,
     openSnippets: () => setSnippets(true), openBuilder: (kind) => { setRoom('edit'); setBuilder({ kind }); },
-    openRoom: setRoom, keywords: view.hello?.keywords ?? null, expectFetch: menu.fetchResult.expect, zoom, libraryRoot,
+    openRoom: setRoom, keywords: view.hello?.keywords ?? null, expectFetch: menu.fetchResult.expect, zoom, modules, libraryRoot,
     chooseFolder, editor: { openHeader: editor.openHeader, split: editor.split, canSplit: editor.groups.list.length < MAX_GROUPS,
+      moveActive: editor.moveActive, canMove: editor.groups.list.length > 1,
       toggleProblems: () => panes.toggleProblems(), resetPanes: () => panes.reset() } };
   const commands = context ? pageCommands(context) : [];
-  const [palette, setPalette] = usePalette(!!state && !locked && !view.question);
+  const [palette, setPalette] = usePalette(!!state && !busy && !view.question, !awaitingReply);
   const env: EditorEnv | null = state && { state, keywords: view.hello?.keywords ?? null, busy, pending: awaitingReply,
     stale: !textIdle, generation: scriptGeneration, text, send, run, commands, keys, cached, scriptBox, cursor,
     openBuilder: () => setBuilder({}), openSnippets: () => setSnippets(true) };
   const loaded = !!state && state.connection !== 'none';
   const focused = editor.groups.list[editor.groups.focus];
   const headerOpen = focused?.tabs[focused.active]?.kind === 'header';
-  const settings = { look, zoom, backupKeep, savePreview, deployPreview, libraryRoot, chooseFolder, panes, commands };
+  const settings = { look, zoom, backupKeep, savePreview, deployPreview, panes, modules, commands };
   const { sizes } = panes;
   const shownProfile = state?.profile?.name;
 
@@ -181,9 +185,8 @@ function Frame({ client, text, look, transport }: FrameProps) {
           onResize={(value) => panes.resize('list', value)} onReset={() => panes.reset('list')} />
         <PadStage state={state} locked={locked} send={send}
           empty={<p className="loaded">Connect a duckyPad or open a folder to see its keys.</p>}
-          options={{ flat: sizes.padFlat, onFlat: panes.setFlat,
-            hint: (slot) => (shownProfile ? scriptHint(cached(shownProfile, slot, 'press')) : undefined),
-            onPointerPick: () => { cursor.current = { at: 'end', after: scriptGeneration }; }, onPick: editor.reveal }} />
+          options={{ hint: (slot) => (shownProfile ? scriptHint(cached(shownProfile, slot, 'press')) : undefined),
+            onPointerPick: () => { cursor.current = { at: 'end', after: scriptGeneration }; }, onPick: editor.reveal, modules }} />
       </aside>
       <Splitter orientation="v" label="Navigator width" value={sizes.nav} min={PANE_LIMITS.nav[0]} max={PANE_LIMITS.nav[1]}
         onResize={(value) => panes.resize('nav', value)} onReset={() => panes.reset('nav')} />
@@ -221,6 +224,7 @@ function Frame({ client, text, look, transport }: FrameProps) {
         <CommandPalette state={state} locked={locked} commands={commands} keys={keys} send={send}
           onPick={(key) => { setRoom('edit'); if (key) cursor.current = { at: 'end', after: scriptGeneration }; }} onClose={() => setPalette(false)} />}
 
+      <DeployDialog view={view} />
       {view.question?.kind === 'pick_device' &&
         <DevicePicker key={view.question.id} question={view.question} onAnswer={(row) => client.answer(view.question!.id, row)} />}
       {view.question && !['askdirectory', 'askopenfilename', 'pick_device'].includes(view.question.kind) &&

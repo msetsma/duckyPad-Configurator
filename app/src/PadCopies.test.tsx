@@ -112,6 +112,10 @@ describe('Deploy (J19: Deploy, then Deploy in the preview)', () => {
     await user.click(deployButton());
     await waitFor(() => expect(status()).toHaveTextContent('Done!'));
     expect(screen.queryByRole('alertdialog')).toBeNull();
+    // Owner issue 17: Deploy ends in its modal, which says so until Close.
+    const done = screen.getByRole('dialog', { name: /^Deployed to / });
+    await user.click(within(done).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^Deployed to / })).toBeNull());
   });
 });
 
@@ -144,14 +148,28 @@ describe('the pad list (F8 §6)', () => {
     expect(screen.queryByRole('dialog', { name: 'Pad copies' })).toBeNull();
   });
 
+  it('New pad copy starts on the connected pad\'s model (owner issue 6)', async () => {
+    const { user } = await start();
+    await connect(user);
+    const device = (await room(user, 'Device'))!;
+    await user.click(device.getByRole('button', { name: 'New pad copy...' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New pad copy' });
+    expect(within(dialog).getByRole('radio', { name: 'duckyPad Pro' })).toBeChecked();
+  });
+
   it('makes a new copy of the model chosen and renames the open one', async () => {
     const { core, user } = await start();
     const device = (await room(user, 'Device'))!;
     await user.click(device.getByRole('button', { name: 'New pad copy...' }));
     let dialog = await screen.findByRole('dialog', { name: 'New pad copy' });
     expect(within(dialog).getByRole('button', { name: 'Make the copy' })).toBeDisabled();
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Model' }), '2020');
     await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Spare');
+    // Owner issue 6: no pad is connected, so neither model is picked and the copy waits for one.
+    const model = within(within(dialog).getByRole('group', { name: 'Model' }));
+    expect(model.getAllByRole('radio').map((radio) => (radio as HTMLInputElement).checked)).toEqual([false, false]);
+    expect(within(dialog).getByRole('button', { name: 'Make the copy' })).toBeDisabled();
+    expect(within(dialog).getByText('Pick the model the copy is for: Pro or 2020.')).toBeInTheDocument();
+    await user.click(model.getByRole('radio', { name: 'duckyPad 2020' }));
     await user.click(within(dialog).getByRole('button', { name: 'Make the copy' }));
     await waitFor(() => expect(named(core, 'new_pad_copy')).toEqual([{ name: 'new_pad_copy', model: '2020', pad_name: 'Spare' }]));
     await waitFor(() => expect(status()).toHaveTextContent('Spare'));
@@ -187,10 +205,10 @@ describe('the pad list (F8 §6)', () => {
   });
 });
 
-describe('Settings: Profile library folder (F8 §1)', () => {
+describe('Device: Profile library folder (F8 §1)', () => {
   it('shows the folder, changes it with the folder picker and goes back to the default', async () => {
     const { core, user } = await start();
-    const dialog = (await room(user, 'Settings'))!.getByRole('region', { name: 'Profile library folder' });
+    const dialog = (await room(user, 'Device'))!.getByRole('region', { name: 'Profile library folder' });
     expect(within(dialog).getByLabelText('Library folder')).toHaveTextContent('/home/user/.duckypad_config');
     await user.click(within(dialog).getByRole('button', { name: 'Change...' }));
     await waitFor(() => expect(within(dialog).getByLabelText('Library folder')).toHaveTextContent('/example/profiles'));

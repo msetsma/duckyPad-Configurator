@@ -46,7 +46,10 @@ interface PadListProps {
 /** Every copy in the library with Open; the open copy is marked and has no Open. */
 export function PadList({ state, locked, send, onOpen }: PadListProps) {
   const open = state.pad_copy?.folder;
-  if (state.pad_copies.length === 0) return <p className="pad-none">No pad copies yet. Connect a duckyPad to make its copy.</p>;
+  if (state.pad_copies.length === 0) {
+    return <p className="pad-none">No pad copies yet. Connect a duckyPad to make its copy, or make an empty one for a Pro or a
+      2020 with New pad copy.</p>;
+  }
   return (
     <ul className="pad-list" aria-label="Pad copies">
       {state.pad_copies.map((row) => (
@@ -94,13 +97,16 @@ interface NameFormProps {
   onDone: (name: string, model: NewPadCopy['model']) => void;
   /** Ask the model too (New pad copy). */
   withModel?: boolean;
+  /** The model picked at first: the connected pad's; null asks for a pick (owner issue 6). */
+  initialModel?: NewPadCopy['model'] | null;
 }
 
-function PadNameDialog({ title, initial, action, locked, onClose, onDone, withModel = false }: NameFormProps) {
+function PadNameDialog({ title, initial, action, locked, onClose, onDone, withModel = false, initialModel = null }: NameFormProps) {
   const [draft, setDraft] = useState(initial);
-  const [model, setModel] = useState<NewPadCopy['model']>('pro');
+  const [model, setModel] = useState<NewPadCopy['model'] | null>(initialModel);
   const name = draft.trim();
-  const valid = name.length > 0 && name.length <= PAD_NAME_MAX;
+  const named = name.length > 0 && name.length <= PAD_NAME_MAX;
+  const valid = named && (!withModel || model !== null);
   return (
     <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
       <DialogBackdrop className="question-backdrop" />
@@ -108,16 +114,19 @@ function PadNameDialog({ title, initial, action, locked, onClose, onDone, withMo
         <DialogTitle>{title}</DialogTitle>
         <form className="pad-copy-form" onSubmit={(event) => {
           event.preventDefault();
-          if (valid && !locked) onDone(name, model);
+          if (valid && !locked) onDone(name, model ?? 'pro');
         }}>
           {withModel && (
-            <label className="theme-pick">
-              Model
-              <select name="model" value={model} onChange={(event) => setModel(event.target.value as NewPadCopy['model'])}>
-                <option value="pro">{MODEL_NAMES.pro}</option>
-                <option value="2020">{MODEL_NAMES['2020']}</option>
-              </select>
-            </label>
+            // Owner issue 6: with no pad connected, nothing tells the model, so the copy waits for a pick.
+            <fieldset className="model-pick">
+              <legend>Model</legend>
+              {(['pro', '2020'] as const).map((option) => (
+                <label key={option}>
+                  <input type="radio" name="model" value={option} checked={model === option} onChange={() => setModel(option)} />
+                  {MODEL_NAMES[option]}
+                </label>
+              ))}
+            </fieldset>
           )}
           <label className="profile-name">
             Name
@@ -125,7 +134,9 @@ function PadNameDialog({ title, initial, action, locked, onClose, onDone, withMo
               onFocus={(event) => event.target.select()} />
           </label>
           <p id="pad-name-hint" aria-live="polite">
-            {valid ? 'The name shows in the pad list; the copy\'s folder keeps its name.' : `Enter a name of 1 to ${PAD_NAME_MAX} characters.`}
+            {!named ? `Enter a name of 1 to ${PAD_NAME_MAX} characters.`
+              : !valid ? 'Pick the model the copy is for: Pro or 2020.'
+              : 'The name shows in the pad list; the copy\'s folder keeps its name.'}
           </p>
           <div className="question-actions">
             <DialogClose render={<Button />}>Cancel</DialogClose>
@@ -137,10 +148,17 @@ function PadNameDialog({ title, initial, action, locked, onClose, onDone, withMo
   );
 }
 
+/** The model of the connected pad, for New pad copy's first pick; null with no pad connected. */
+function connectedModel(state: State | null): NewPadCopy['model'] | null {
+  if (!state?.pad_connected) return null;
+  return state.device_model === 'pro' ? 'pro' : state.device_model === 'dp20' ? '2020' : null;
+}
+
 /** "New pad copy" (F8 §6): the model and a name; the core makes an empty copy not linked to a pad and opens it. */
-export function NewPadCopyDialog({ locked, send, onClose }: { locked: boolean; send: Send; onClose: () => void }) {
+export function NewPadCopyDialog({ state, locked, send, onClose }: { state: State | null; locked: boolean; send: Send; onClose: () => void }) {
   return (
     <PadNameDialog title="New pad copy" initial="" action="Make the copy" locked={locked} onClose={onClose} withModel
+      initialModel={connectedModel(state)}
       onDone={(name, model) => { onClose(); void send({ name: 'new_pad_copy', model, pad_name: name }); }} />
   );
 }

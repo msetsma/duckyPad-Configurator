@@ -44,14 +44,19 @@ export function LiveHeader({ env }: { env: EditorEnv }) {
   </>;
 }
 
-/** A header tab that is not live: the header as the core has it, read-only. */
-export function StaleHeader({ env, onEdit }: { env: EditorEnv; onEdit: () => void }) {
-  return <>
-    <div className="crumbs"><span className="crumb crumb-key">User header</span></div>
-    <div className="stale-note">
-      <span>Read-only: this group is not focused.</span>
-      <Button tier="quiet" className="small" disabled={env.busy} onClick={onEdit}>Edit here</Button>
-    </div>
-    <pre className="stale-script" aria-label="User header, read-only">{env.state.user_header || ' '}</pre>
-  </>;
+/** A header tab that is not live (owner issue 3): it looks as the live one, with the header as the core has it, read-only. */
+export function StaleHeader({ env }: { env: EditorEnv }) {
+  return (
+    <section className="script-editor mirror" aria-label="User header, not focused">
+      <div className="crumbs">
+        <span className="crumb crumb-key">User header</span>
+        <span className="crumb faint">shared by every key with USE_UH</span>
+      </div>
+      <div className="strip uh-strip"><span className="uh-note">{HEADER_HINT}</span></div>
+      <div className="script-panel">
+        <CodeEditor key={env.state.user_header} label="User header, not focused" initialText={env.state.user_header} readOnly
+          check={null} onChange={() => {}} />
+      </div>
+    </section>
+  );
 }

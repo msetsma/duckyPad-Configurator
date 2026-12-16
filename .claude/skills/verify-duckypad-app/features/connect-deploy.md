@@ -12,8 +12,8 @@ A user plugs in a duckyPad and chooses Connect. The app reads the pad and opens 
 
 ## How to get to it (user POV)
 
-- **Connect** in the status bar or the empty state; Ctrl+Shift+K; the command palette.
-- **Deploy** in the status bar, shown while a linked copy is open and its pad is connected.
+- **Connect** in the status bar or the empty state; Ctrl+Shift+K; the command palette. While the open copy's pad is connected the status bar's button reads `Connected` and is off (`aria-disabled`); the Device room's `Connect again`, Ctrl+Shift+K and the palette's "Connect again" read the pad anew.
+- **Deploy** in the status bar, shown while a linked copy is open and its pad is connected. It runs in a modal `getByRole('dialog', { name: 'Deploying to <pad name>' })` with the Save steps; it ends as `Deployed to <pad name>` or `Deploy did not finish`, with a `Close` button. The core's questions (the preview) open over it as `alertdialog`s.
 - The CLI `push` (outside the app) is another path to the pad; it is not this feature.
 
 ## Driving it with dpv
@@ -25,7 +25,7 @@ Preconditions:
 
 - **Connect.** `page.getByRole('button', { name: 'Connect', exact: true }).click()`. A Pro reboots into USB storage first (about 20 s; the status counts down). Answer any firmware alertdialog as a user would, saying which button. The status reads "duckyPad Pro connected"; the profile tabs show the pad's profiles. Proof: `ctx.run.home/.duckypad_config/pads/<model>-<serial>/` exists with `pad.json`; `ctx.keep` `pad.json`.
 - **Edit and Save.** Change a key's script, `Control+s`. "Done!"; the line reads "Not deployed (1 profile)". The pad is unchanged (Save never writes it).
-- **Deploy.** `page.getByRole('button', { name: 'Deploy', exact: true }).click()`. The alertdialog `Deploy these changes?` lists the profile in `getByRole('region', { name: 'Changed profiles' })`: `ctx.aria` it, choose `Deploy`. A Pro shows `getByRole('list', { name: 'Save steps' })` with Compile, Backup, Write, Eject, Reboot. The status reads "Done!" and names the changed profile.
+- **Deploy.** `page.getByRole('button', { name: 'Deploy', exact: true }).click()`. The alertdialog `Deploy these changes?` lists the profile in `getByRole('region', { name: 'Changed profiles' })`: `ctx.aria` it, choose `Deploy`. A Pro shows `getByRole('list', { name: 'Save steps' })` with Compile, Backup, Write, Eject, Reboot. The status reads "Done!" and names the changed profile; the dialog `Deployed to <pad name>` says the same: `Close` it before the next step.
 - **Proof on the pad.** After the reboot, read the pad back with `uv run python tools/hw/dp_ctl.py` or a second Connect, and show the changed key's script. `pad.json` now has `last_deploy`.
 - **Put it back.** Undo the edit, Save, Deploy again, so the pad holds what it held before. Then put the pad on the profile it showed (`tools/hw/dp_ctl.py`). Report both.
 

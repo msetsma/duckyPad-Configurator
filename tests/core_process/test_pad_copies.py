@@ -73,8 +73,10 @@ def test_a_first_connect_makes_the_copy_from_the_pad_and_opens_it(
 def test_save_writes_the_copy_not_the_pad_and_deploy_writes_the_pad(
     tmp_path: Path, make_peer: Callable[..., Peer]
 ) -> None:
-    rig = _rig(tmp_path, make_peer)
+    scan: list[Mapping[str, object]] = [PRO]
+    rig = _rig(tmp_path, make_peer, scan)
     rig.ok({'name': 'connect'})
+    scan[:] = [dict(PRO)]  # each real scan reads the pad again
     pad_before = _snapshot(rig.side.target)
     rig.edit_first_key('STRING copy edit')
     marks = rig.state()['marks']
@@ -87,9 +89,12 @@ def test_save_writes_the_copy_not_the_pad_and_deploy_writes_the_pad(
     assert _snapshot(rig.side.target) == pad_before
     assert b'STRING copy edit' in (rig.side.library / 'pads' / PAD / 'profile_Coding' / 'key1.txt').read_bytes()
 
+    label = rig.state()['fw_update']
+    assert label['text'] != 'Firmware: Unknown'
     rig.ok({'name': 'deploy'})
     assert b'STRING copy edit' in (rig.side.target / 'profile_Coding' / 'key1.txt').read_bytes()
     state = rig.state()
+    assert state['fw_update'] == label  # owner issue 16: the pad Deploy wrote is still the connected one
     assert state['deploy_line'] == {'state': 'on_pad', 'profiles': 0}
     assert state['root_path'] == str(rig.side.library / 'pads' / PAD)  # the editor stays on the copy
     assert _record(rig)['last_deploy']['backup'] is not None
@@ -118,7 +123,9 @@ def test_deploy_without_the_pad_writes_nothing(tmp_path: Path, make_peer: Callab
     assert rig.asked[-1][0:2] == ('showerror', 'Connect failed')
     assert f'Connect {"duckyPad Pro"} to deploy.' in str(rig.asked[-1][2])
     assert _snapshot(rig.side.target) == pad_before
-    assert rig.state()['deploy_line']['state'] == 'not_deployed'
+    state = rig.state()
+    assert state['deploy_line']['state'] == 'not_deployed'
+    assert state['pad_connected'] is False  # owner issue 16: Connect is on again, to find the pad
 
 
 def test_a_pad_changed_since_the_last_deploy_asks_and_keep_my_copy_marks_it(
@@ -353,3 +360,35 @@ def test_deploy_preview_follows_its_own_setting(tmp_path: Path, make_peer: Calla
     rig.asked.clear()
     rig.ok({'name': 'deploy'})
     assert ('save_preview', DEPLOY_PREVIEW_TITLE) in [(kind, title) for kind, title, _text in rig.asked]
+
+
+def _landscape_lines(tree: Path) -> dict[str, bool]:
+    return {
+        folder.name: 'IS_LANDSCAPE 1' in (folder / 'config.txt').read_text(encoding='utf-8').splitlines()
+        for folder in sorted(tree.glob('profile_*'))
+        if folder.is_dir()
+    }
+
+
+def test_a_rotation_deploys_and_a_reconnect_keeps_it(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
+    """Owner issue 8: a profile turned in the editor is turned on the pad after Deploy, and after a Connect."""
+    rig = _rig(tmp_path, make_peer)
+    rig.ok({'name': 'connect'})
+    for index, name in enumerate(rig.state()['profile_names']):
+        rig.ok({'name': 'select_profile', 'index': index})
+        turned = not rig.state()['profile']['landscape']
+        rig.ok({'name': 'set_landscape', 'value': turned})
+        state = rig.state()
+        assert state['profile']['landscape'] is turned, name
+        assert state['unsaved'] is True, name
+    want = {name: not was for name, was in _landscape_lines(rig.side.target).items()}
+
+    rig.ok({'name': 'deploy'})
+    assert _landscape_lines(_copy(rig)) == want
+    assert _landscape_lines(rig.side.target) == want
+    for step in ('deploy', 'connect'):
+        if step == 'connect':
+            rig.ok({'name': 'connect'})
+        for index, name in enumerate(rig.state()['profile_names']):
+            rig.ok({'name': 'select_profile', 'index': index})
+            assert rig.state()['profile']['landscape'] is want[f'profile_{name}'], (step, name)

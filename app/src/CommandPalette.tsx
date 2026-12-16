@@ -141,18 +141,27 @@ export function showKey(state: State, profile: string, slot: number): Command[] 
 
 /**
  * Whether the palette is open. Ctrl+K opens it while `enabled` and no dialog of the page is open; it closes when the
- * page turns `enabled` off (a core question).
+ * page turns `enabled` off (an operation, a core question). A Ctrl+K while a command waits for its reply (`ready`
+ * off) opens it when the reply comes: an editor tab switch sends a command, so a Ctrl+K right after one was lost.
  */
-export function usePalette(enabled: boolean): [boolean, (open: boolean) => void] {
+export function usePalette(enabled: boolean, ready: boolean): [boolean, (open: boolean) => void] {
   const [open, setOpen] = useState(false);
+  const [wanted, setWanted] = useState(false);
   if (open && !enabled) setOpen(false);
-  const latest = useRef(enabled);
-  latest.current = enabled;
+  if (wanted && !enabled) setWanted(false);
+  if (wanted && enabled && ready) {
+    setWanted(false);
+    if (!dialogOpen()) setOpen(true);
+  }
+  const latest = useRef({ enabled, ready });
+  latest.current = { enabled, ready };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || !isPaletteKey(event)) return;
       event.preventDefault(); // never the webview's own Ctrl+K
-      if (!event.repeat && latest.current && !dialogOpen()) setOpen(true);
+      if (event.repeat || !latest.current.enabled || dialogOpen()) return;
+      if (latest.current.ready) setOpen(true);
+      else setWanted(true);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

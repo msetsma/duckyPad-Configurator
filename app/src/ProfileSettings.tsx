@@ -8,6 +8,7 @@ import type {
   DeviceModel, ProfileView, SetDimUnused, SetHalfstep, SetKeydownColor, SetKeydownColorEnabled, SetProfileColor,
 } from './generated/core-protocol';
 import { Button } from './Button';
+import { profileColors } from './profileColors';
 
 export type ProfileSettingCommand = SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep;
 
@@ -35,9 +36,13 @@ export function Toggle({ label, hint, checked, readOnly, disabled, onChange }: {
   );
 }
 
-/** A colour button: its swatch and hex code, named by `label`; it opens a picker titled `title`. */
-export function ColorSetting({ label, title, color, disabled, pending, onApply }: {
-  label: string; title: string; color: string; disabled: boolean; pending: boolean; onApply: (color: string) => void;
+/**
+ * A colour button: its swatch and hex code, named by `label`; it opens a picker titled `title`, with a swatch for each
+ * colour in `used` (the profile's, owner issue 12) that picks it.
+ */
+export function ColorSetting({ label, title, color, disabled, pending, used = [], onApply }: {
+  label: string; title: string; color: string; disabled: boolean; pending: boolean; used?: readonly string[];
+  onApply: (color: string) => void;
 }) {
   const [draft, setDraft] = useState(color);
   const swatch = <><span className="profile-color-swatch" style={{ backgroundColor: color }} />{color.toUpperCase()}</>;
@@ -56,6 +61,15 @@ export function ColorSetting({ label, title, color, disabled, pending, onApply }
           <ColorPickerSlider channel="hue"><ColorPickerSliderThumb /></ColorPickerSlider>
           <ColorPickerInput aria-label="Hex color" />
         </ColorPicker>
+        {used.length > 0 && (
+          <div className="used-colors" role="group" aria-label="Colors in this profile">
+            {used.map((swatchColor) => (
+              <button key={swatchColor} type="button" className="used-color" title={swatchColor} aria-label={`Use ${swatchColor}`}
+                aria-pressed={swatchColor === draft.toUpperCase()} style={{ backgroundColor: swatchColor }}
+                onClick={() => setDraft(swatchColor.toLowerCase())} />
+            ))}
+          </div>
+        )}
         <div className="question-actions">
           <DialogClose render={<Button />}>Cancel</DialogClose>
           <DialogClose render={<Button tier="primary" />} onClick={() => onApply(draft)}>Apply</DialogClose>
@@ -73,14 +87,14 @@ export function ProfileSettings({ profile, model, disabled, pending = false, sen
       <div className="setting-row">
         <span className="setting-text">Background color<small>Keys without a color of their own</small></span>
         <ColorSetting pending={pending} label="Background color" title={`Background color for ${profile.name} profile`}
-          color={profile.bg_color} disabled={disabled} onApply={(color) => send({ name: 'set_profile_color', color })} />
+          color={profile.bg_color} disabled={disabled} used={profileColors(profile)} onApply={(color) => send({ name: 'set_profile_color', color })} />
       </div>
       <div className="setting-row">
         <Toggle readOnly={pending} label="Custom key-down color"
           hint={keydown ? 'A held key lights in this color' : 'Turn on to pick the color a held key lights in'}
           checked={keydown} onChange={(enabled) => send({ name: 'set_keydown_color_enabled', enabled })} />
         <ColorSetting pending={pending} label="Activation color" title={`Activation color for ${profile.name} profile`}
-          color={profile.kd_color ?? profile.bg_color} disabled={disabled || !keydown}
+          color={profile.kd_color ?? profile.bg_color} disabled={disabled || !keydown} used={profileColors(profile)}
           onApply={(color) => send({ name: 'set_keydown_color', color })} />
       </div>
       <div className="setting-row">

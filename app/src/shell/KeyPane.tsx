@@ -1,12 +1,14 @@
 // F24 B2: one editor group's view of a key tab. The core edits only the selected key (`State.key_editor`), so the
-// focused group's tab of that key is live: the path row, the key strip and the script box. Any other tab shows the
-// last script the page saw for it, read-only and marked; a click on its group focuses it and selects the key.
+// focused group's tab of that key is live: the path row, the key strip and the script box. Any other tab looks the
+// same with the last script the page saw for it, read-only; a click on its group focuses it and selects the key.
 import type { EditorView } from '@codemirror/view';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { textTarget } from '../editor/pendingText';
+import { draftKeyName } from '../keyName';
 import { ScriptEditor } from '../editor/ScriptEditor';
-import type { KeyView, ScriptTab } from '../generated/core-protocol';
-import { slotName } from '../keyGrid';
-import { Button } from '../Button';
+import type { Command, KeyView, ScriptTab, StoreScript } from '../generated/core-protocol';
+import { isEncoder, slotName } from '../keyGrid';
+import { CodeEditor } from '../editor/CodeEditor';
 import { placeCursor, type EditorEnv } from './editorEnv';
 import type { EditorTab } from './editorGroups';
 import { KeyStrip } from './KeyStrip';
@@ -50,15 +52,29 @@ export function LiveKey({ env, tab }: { env: EditorEnv; tab: KeyTab }) {
   useEffect(() => {
     const want = env.cursor.current;
     if (pending || !want || (want.after !== undefined && generation <= want.after)) return;
-    // An empty slot has no script box: the pick is done, and a box a later command makes (a paste) must not take it.
-    if (!keyView) { env.cursor.current = null; return; }
     // The box of this render may be one the reply's remount has just destroyed: wait for its successor.
     if (!box?.dom.isConnected) return;
     placeCursor(box, want);
     // Cleared after this commit, not in it, for the same reason.
     const timer = setTimeout(() => { if (env.cursor.current === want) env.cursor.current = null; });
     return () => clearTimeout(timer);
-  }, [pending, generation, editor.slot, state.tab, !!keyView, box]);
+  }, [pending, generation, editor.slot, state.tab, box]);
+
+  // Owner issue 13: an empty slot shows its script box at once. The first text typed there makes the key, named
+  // `draftKeyName` (renamed later in the name box), then stores the text. Both go as held text, the name first, so
+  // the box is never rebuilt meanwhile and the letters typed while the key is made stay in it. A name the user typed
+  // that the core has not stored yet makes the key itself and is never replaced by the draft (B197).
+  const making = useRef(false);
+  if (keyView) making.current = false;
+  const onText = (edit: StoreScript) => {
+    if (!keyView && !making.current) {
+      making.current = true;
+      const rename = { name: 'rename_key', profile: index, slot: editor.slot, text: draftKeyName(editor.slot) } as const;
+      const typed = text.pending.latest(textTarget(rename));
+      if (!(typed && 'text' in typed && typed.text.trim())) text.put(rename);
+    }
+    text.put(edit);
+  };
 
   const path = <>
     <ProfileStep env={env} />
@@ -67,35 +83,98 @@ export function LiveKey({ env, tab }: { env: EditorEnv; tab: KeyTab }) {
     <span className="crumb-sep" aria-hidden="true">›</span>
   </>;
   const strip = <KeyStrip env={env} profileIndex={index} profile={profile} keyView={keyView} slot={editor.slot} />;
-  // One tree for an empty slot and a key, so the strip (and the name box's focus) survives the key's making (KY-6)
-  // and its removal (K10).
-  const empty = keyView ? undefined
-    : <div className="blank"><p>This slot holds no key. Type a name above to make one, or use Add action.</p></div>;
+  // One tree for an empty slot and a key, so the strip (and the name box's focus) and the script box survive the key's
+  // making (KY-6) and its removal (K10).
   return (
     <ScriptEditor key={index} state={state} keyEditor={editor} readOnly={busy || !state.editable} pending={pending}
-      generation={generation} onText={text.put} send={send} path={path} strip={strip} empty={empty}
+      generation={generation} onText={onText} send={send} path={path} strip={strip}
+      note={keyView ? undefined : `Empty slot: type a script to make key ${draftKeyName(editor.slot)}, then name it above.`}
       heldText={(target) => { const held = text.pending.peek(target); return held && 'text' in held ? held.text : undefined; }}
       onView={(view) => { env.scriptBox.current = view; setBox(view); }} />
   );
 }
 
-/** A tab that is not live: the script the page saw last, read-only. */
-export function StaleKey({ env, tab, onEdit }: { env: EditorEnv; tab: KeyTab; onEdit: () => void }) {
+/** Focuses a group that is not live and selects its key, then runs `then` (a toggle the user pressed there) on it. */
+export type FocusGroup = (then?: readonly Command[], side?: ScriptTab) => void;
+
+/** A switch of a group that is not live: it looks as the live one's, and a press focuses the group and applies it. */
+function MirrorSwitch({ label, checked, onPress }: { label: string; checked: boolean; onPress: () => void }) {
+  return (
+    <label className="switch">
+      <button type="button" role="switch" className="track" aria-checked={checked} data-checked={checked ? '' : undefined}
+        onClick={onPress}><span className="thumb" /></button>
+      <span>{label}</span>
+    </label>
+  );
+}
+
+/**
+ * A key tab that is not live (owner issue 3): it looks as the live one does, with the path row, the key strip and the
+ * script the page saw last in the same code sheet, read-only. One click anywhere in its group focuses the group and
+ * selects the key; Allow abort and Don't repeat also apply there (owner issue 4).
+ */
+export function StaleKey({ env, tab, focus }: { env: EditorEnv; tab: KeyTab; focus: FocusGroup }) {
+  const { state } = env;
   const script = env.cached(tab.profile, tab.slot, tab.side);
-  return <>
-    <div className="crumbs">
-      <span className="crumb">{tab.profile}</span>
-      <span className="crumb-sep" aria-hidden="true">›</span>
-      <span className="crumb crumb-key">{keyTitle(env, tab.profile, tab.slot)}</span>
-      <span className="crumb-sep" aria-hidden="true">›</span>
-      <span className="crumb">{SIDE_LABEL[tab.side]}</span>
-    </div>
-    <div className="stale-note">
-      <span>Read-only: this group is not focused.</span>
-      <Button tier="quiet" className="small" disabled={env.busy || env.pending || !env.state.editable} onClick={onEdit}>Edit here</Button>
-    </div>
-    {script === undefined
-      ? <div className="blank"><p>Not shown since the folder opened. Click Edit here to load it.</p></div>
-      : <pre className="stale-script" aria-label={`${SIDE_LABEL[tab.side]} script, read-only`}>{script || ' '}</pre>}
-  </>;
+  const keyView = env.keys.get(tab.profile)?.find((key) => key.slot === tab.slot) ?? null;
+  const row = state.profile_names.indexOf(tab.profile);
+  const color = state.profile_summaries[row]?.bg_color;
+  const title = keyTitle(env, tab.profile, tab.slot);
+  const lines = state.key_name_limit === 'dp20' || isEncoder(tab.slot) ? 1 : 2;
+  const names = [keyView?.name ?? '', keyView?.name_line2 ?? ''].slice(0, lines);
+  const off = env.busy || env.pending || !state.editable;
+  const toggle = (name: 'set_allow_abort' | 'set_dont_repeat', value: boolean) => () => { if (!off) focus([{ name, value }]); };
+  return (
+    <section className="script-editor mirror" aria-label={`Script of ${title}, not focused`}>
+      <div className="crumbs">
+        <span className="crumb crumb-profile">
+          {color && <span className="swatch" style={{ background: color }} aria-hidden="true" />}{tab.profile}
+        </span>
+        <span className="crumb-sep" aria-hidden="true">›</span>
+        <span className="crumb crumb-key">{title}</span>
+        <span className="crumb-sep" aria-hidden="true">›</span>
+        {keyView && <span className="seg sides script-tabs" role="group" aria-label="Script side">
+          {(['press', 'release'] as const).map((side) => (
+            <button key={side} type="button" className="script-tab" aria-pressed={side === tab.side}
+              onClick={() => focus([], side)}>{SIDE_LABEL[side]}</button>
+          ))}
+        </span>}
+        {!keyView && <span className="crumb faint">Empty slot</span>}
+      </div>
+      <div className="strip" role="group" aria-label={`Key ${title}, not focused`}>
+        <div className="key-name">
+          <div className="name-lines" data-lines={lines}>
+            {names.map((name, line) => (
+              <span key={line} className="name-line">
+                <input readOnly tabIndex={-1} value={name} placeholder={line === 1 ? 'Line 2' : undefined}
+                  aria-label={line === 0 ? `Name of ${title}` : `Line 2 of ${title}`} />
+              </span>
+            ))}
+          </div>
+        </div>
+        {keyView && !isEncoder(tab.slot) && (
+          <span className="color">
+            <span className="btn color-btn" aria-hidden="true">
+              <span className="profile-color-swatch" style={{ backgroundColor: keyView.color ?? color }} />
+              {(keyView.color ?? color ?? '').toUpperCase()}
+            </span>
+          </span>
+        )}
+        {keyView && (
+          <span className="flags">
+            <MirrorSwitch label="Allow abort" checked={keyView.allow_abort} onPress={toggle('set_allow_abort', !keyView.allow_abort)} />
+            <MirrorSwitch label="Don't repeat" checked={keyView.dont_repeat} onPress={toggle('set_dont_repeat', !keyView.dont_repeat)} />
+          </span>
+        )}
+      </div>
+      {script === undefined
+        ? <div className="blank"><p>Click to edit this key here.</p></div>
+        : (
+          <div className="script-panel">
+            <CodeEditor key={script} label={`${SIDE_LABEL[tab.side]} script of ${title}, not focused`} initialText={script}
+              readOnly check={null} onChange={() => {}} />
+          </div>
+        )}
+    </section>
+  );
 }

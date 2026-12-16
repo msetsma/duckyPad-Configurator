@@ -28,14 +28,16 @@ export function DeviceRoom({ state, busy, pending, commands, send, chooseFolder,
   return (
     <main className="room" aria-labelledby="device-room-title">
       <h1 id="device-room-title">Device</h1>
-      <p className="lead">Pads, their copies on this computer, firmware and backups. Nothing here edits a profile.</p>
+      <p className="lead">Your duckyPad: its connection, its copies on this computer, firmware, backups and the folder that
+        holds the copies. Nothing here edits a profile; the app's own options are in Settings.</p>
 
       <section aria-labelledby="device-pads">
         <h2 id="device-pads">Pad copies</h2>
         <p className="room-note">Save writes the copy on this computer; Deploy writes the duckyPad.</p>
         {state && state.pad_copies.length > 0
           ? <PadList state={state} locked={locked} send={send} />
-          : <p className="room-note">No pad copies yet. Connect a duckyPad to make one.</p>}
+          : <p className="room-note">No pad copies yet. Connect a duckyPad to make one, or make an empty one for a Pro or a 2020
+            with New pad copy.</p>}
         <div className="room-actions">
           {button('new_pad_copy')}
           {button('rename_pad_copy')}
@@ -46,7 +48,7 @@ export function DeviceRoom({ state, busy, pending, commands, send, chooseFolder,
         <h2 id="device-connect">Connection</h2>
         <div className="setting">
           <span className="what">duckyPad<small>{state?.pad_connected ? 'Connected' : 'Not connected'}</small></span>
-          <ConnectButton state={state} busy={busy} pending={pending} send={send} />
+          <ConnectButton state={state} busy={busy} pending={pending} send={send} again />
         </div>
         <div className="setting">
           <span className="what">A profile folder<small>Edit profiles in any folder, without a pad copy</small></span>

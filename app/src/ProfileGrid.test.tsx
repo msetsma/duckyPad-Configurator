@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { KeyView, ProfileView, State } from './generated/core-protocol';
 import { ProfileGrid, type KeyGridCommand } from './ProfileGrid';
-import { arrowTarget, switchOrder } from './keyGrid';
+import { arrowTarget, EXPANSION_FIRST, switchOrder } from './keyGrid';
 
 const PRO_SLOTS = [...Array(26).keys(), 36, 37, 38, 39, 40, 41, 42, 43];
 
@@ -305,11 +305,39 @@ describe('layout (G9, G10, G11, G13)', () => {
     expect(order.slice(0, 5)).toEqual(['Key 4, empty', 'Key 8, empty', 'Key 12, empty', 'Key 16, empty', 'Key 20, empty']);
   });
 
-  it('encoders show RE captions, the module page turns', async () => {
+  it('a turned pad warns of key names longer than 4 letters; upright says nothing (owner issue 9)', () => {
+    const turned = { ...PROFILE, landscape: true };
+    const { rerender, send } = setup({ profile: turned, key_name_limit: 'landscape' });
+    // Copy fits; Paste has 5 letters; Vol+ is an encoder, whose line the warning does not judge.
+    expect(screen.getByText('Turned, the OLED fits 4 letters a line: Key 2 (Paste) has a name that may be cut.')).toBeInTheDocument();
+    rerender(<ProfileGrid state={{ ...STATE, profile: PROFILE }} profile={PROFILE} disabled={false} send={send} />);
+    expect(screen.queryByText(/Turned, the OLED/)).toBeNull();
+  });
+
+  it('the module strip hides and shows again; a hidden strip with module keys offers to show it (owner issue 5)', async () => {
+    const user = userEvent.setup();
+    const choose = vi.fn();
+    const send = vi.fn();
+    const withChannel = { ...PROFILE, keys: [...PROFILE.keys, key(EXPANSION_FIRST, 'Mute')] };
+    const { rerender } = render(<ProfileGrid state={{ ...STATE, profile: withChannel }} profile={withChannel} disabled={false}
+      send={send} modules={{ shown: true, choose }} />);
+    await user.click(screen.getByRole('button', { name: 'Hide' }));
+    expect(choose).toHaveBeenLastCalledWith(false);
+    rerender(<ProfileGrid state={{ ...STATE, profile: withChannel }} profile={withChannel} disabled={false}
+      send={send} modules={{ shown: false, choose }} />);
+    expect(screen.queryByRole('list', { name: 'Expansion channels' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Show expansion module strip (1 key)' }));
+    expect(choose).toHaveBeenLastCalledWith(true);
+    rerender(<ProfileGrid state={STATE} profile={PROFILE} disabled={false} send={send} modules={{ shown: false, choose }} />);
+    expect(screen.queryByRole('button', { name: /Show expansion module strip/ })).toBeNull();
+  });
+
+  it('encoders show knob captions in words, the module page turns', async () => {
     const user = userEvent.setup();
     const { send } = setup();
     expect(within(screen.getByRole('list', { name: 'Encoders' })).getAllByRole('listitem').map((li) => li.querySelector('.key-number')?.textContent))
-      .toEqual(['RE1 →', 'RE1 ←', 'RE1 ↓', 'RE2 →', 'RE2 ←', 'RE2 ↓']);
+      .toEqual(['Knob 1 ↻ right', 'Knob 1 ↺ left', 'Knob 1 ↓ push', 'Knob 2 ↻ right', 'Knob 2 ↺ left', 'Knob 2 ↓ push']);
+    expect(screen.getByText('Knob 2 ↓ push')).toHaveAttribute('title', 'Lower knob: push it down');
     expect(within(screen.getByRole('list', { name: 'Expansion channels' })).getAllByRole('listitem')).toHaveLength(8);
     await user.click(screen.getByRole('button', { name: 'Next module' }));
     await user.click(screen.getByRole('button', { name: 'Previous module' }));

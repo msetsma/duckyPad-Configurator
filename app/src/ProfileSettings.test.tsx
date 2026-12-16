@@ -45,6 +45,22 @@ it('applies a chosen color and discards a cancelled color edit', async () => {
   expect(send).toHaveBeenCalledTimes(1);
 });
 
+it('offers the colours the profile already uses as swatches (owner issue 12)', async () => {
+  const user = userEvent.setup();
+  const send = vi.fn();
+  const used = { ...profile, kd_color: '#abcdef' };
+  render(<ProfileSettings profile={used} model="pro" disabled={false} send={send} />);
+  await user.click(screen.getByRole('button', { name: 'Background color' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Background color for Music profile' }));
+  const swatches = within(dialog.getByRole('group', { name: 'Colors in this profile' })).getAllByRole('button');
+  expect(swatches.map((swatch) => swatch.getAttribute('aria-label'))).toEqual(['Use #234567', 'Use #ABCDEF']);
+  expect(swatches[0]).toHaveAttribute('aria-pressed', 'true');
+  await user.click(dialog.getByRole('button', { name: 'Use #ABCDEF' }));
+  expect(dialog.getByRole('button', { name: 'Use #ABCDEF' })).toHaveAttribute('aria-pressed', 'true');
+  await user.click(dialog.getByRole('button', { name: 'Apply' }));
+  expect(send).toHaveBeenCalledWith({ name: 'set_profile_color', color: '#abcdef' });
+});
+
 it('keeps the last background color across profiles and shows the encoder notice once per session', async () => {
   const fake = new FakeProfileSettings();
   const notice = vi.fn().mockResolvedValue(null);

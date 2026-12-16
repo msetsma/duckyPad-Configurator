@@ -3,6 +3,7 @@
 import { Button as UiButton } from '@ui-sdk/react/button';
 import { Button } from './Button';
 import { CONNECT_KEYS } from './shortcuts';
+import { padConnected } from './status';
 import type { Command, Reply, State } from './generated/core-protocol';
 
 interface DeviceControlsProps {
@@ -14,12 +15,23 @@ interface DeviceControlsProps {
   send: (command: Command) => Promise<Reply | null>;
 }
 
-/** Connect: on once the core is ready (A8), off while an operation runs or a reply is due. */
-export function ConnectButton({ state, busy, pending, send }: DeviceControlsProps) {
+/**
+ * Connect: on once the core is ready (A8), off while an operation runs or a reply is due. Owner issues 15 and 16:
+ * while the open pad copy's duckyPad is connected (`State.pad_connected`) it reads Connected and is off; a Deploy that
+ * no longer finds the pad, or opening another copy or folder, turns it on again. `again` (the Device room) keeps it on
+ * then as Connect again, to read the pad anew or pick another one, as Ctrl+Shift+K and the palette do.
+ */
+export function ConnectButton({ state, busy, pending, send, again = false }: DeviceControlsProps & { again?: boolean }) {
+  const connected = padConnected(state);
+  const shut = connected && !again;
+  const label = busy && state?.operation === 'connect' ? 'Connecting...' : !connected ? 'Connect' : again ? 'Connect again' : 'Connected';
   return (
-    <UiButton render={<Button icon="plug" />} focusableWhenDisabled={pending} disabled={!state || busy || pending}
+    <UiButton render={<Button icon={shut ? 'check' : 'plug'} className={shut ? 'connected' : undefined} />}
+      focusableWhenDisabled={pending || shut} disabled={!state || busy || pending || shut}
+      title={shut ? `${state!.pad_copy!.pad_name} is connected. Connect again is in the Device room (Ctrl+Shift+K).`
+        : connected ? 'Read the duckyPad again, or pick another one (Ctrl+Shift+K)' : 'Connect a duckyPad (Ctrl+Shift+K)'}
       aria-keyshortcuts={CONNECT_KEYS} onClick={() => void send({ name: 'connect' })}>
-      {busy && state?.operation === 'connect' ? 'Connecting...' : 'Connect'}
+      {label}
     </UiButton>
   );
 }

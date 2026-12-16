@@ -55,9 +55,15 @@ export function encoderKnob(slot: number): 1 | 2 {
   return slot - ENCODER_SLOTS.first < 3 ? 1 : 2;
 }
 
-/** The rotary encoder captions: RE1 is the upper knob; turn right, turn left, push. */
+/** The rotary encoder captions, in words (owner issue 7): knob 1 is the upper knob; turn right, turn left, push. */
 export function encoderCaption(slot: number): string {
-  return `RE${encoderKnob(slot)} ${['→', '←', '↓'][(slot - ENCODER_SLOTS.first) % 3]}`;
+  return `Knob ${encoderKnob(slot)} ${['↻ right', '↺ left', '↓ push'][(slot - ENCODER_SLOTS.first) % 3]}`;
+}
+
+/** The tooltip of an encoder slot: which knob it is on the pad and what the action does. */
+export function encoderTitle(slot: number): string {
+  const knob = encoderKnob(slot) === 1 ? 'Upper knob' : 'Lower knob';
+  return `${knob}: ${['turn it right (clockwise)', 'turn it left (anticlockwise)', 'push it down'][(slot - ENCODER_SLOTS.first) % 3]}`;
 }
 
 /** The spoken form of `encoderCaption`. */

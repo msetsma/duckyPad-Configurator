@@ -4,10 +4,12 @@ import { Icon, type IconName } from '../icons';
 
 export type Room = 'edit' | 'device' | 'settings';
 
-const ROOMS: readonly { room: Room; label: string; icon: IconName }[] = [
-  { room: 'edit', label: 'Edit profiles', icon: 'edit' },
-  { room: 'device', label: 'Device', icon: 'device' },
-  { room: 'settings', label: 'Settings', icon: 'settings' },
+// Owner issue 19: the tooltip says what each room holds, so Device (the duckyPad's own things) and Settings (the
+// app's) never read as two kinds of settings.
+const ROOMS: readonly { room: Room; label: string; icon: IconName; title: string }[] = [
+  { room: 'edit', label: 'Edit profiles', icon: 'edit', title: 'Edit profiles: the profiles, their keys and scripts' },
+  { room: 'device', label: 'Device', icon: 'device', title: 'Device: your duckyPad, its copies, firmware and backups' },
+  { room: 'settings', label: 'Settings', icon: 'settings', title: 'Settings: how this app looks and behaves' },
 ];
 
 interface RailProps {
@@ -18,8 +20,8 @@ interface RailProps {
 }
 
 export function Rail({ room, onRoom, news }: RailProps) {
-  const button = ({ room: to, label, icon }: (typeof ROOMS)[number]) => (
-    <button key={to} type="button" className="rail-btn" aria-label={news.has(to) ? `${label} (update available)` : label} title={label}
+  const button = ({ room: to, label, icon, title }: (typeof ROOMS)[number]) => (
+    <button key={to} type="button" className="rail-btn" aria-label={news.has(to) ? `${label} (update available)` : label} title={title}
       aria-current={room === to ? 'page' : undefined} onClick={() => onRoom(to)}>
       <Icon name={icon} />
       {news.has(to) && <span className="update-dot" aria-hidden="true" />}

@@ -248,7 +248,7 @@ class PadCopies:
         try:
             with push_stages.prepare(request, self._push_adapters(order, backups), ui) as prepared:
                 if prepared is None:
-                    return PushResult(PushEnd.NOT_WRITTEN)
+                    return PushResult(PushEnd.NOT_WRITTEN, missing=True)
                 save_deps = partial(
                     self._deploy_save_deps,
                     changed=pad_changed(prepared.loaded),

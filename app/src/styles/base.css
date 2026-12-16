@@ -30,3 +30,7 @@ button:focus-visible, select:focus-visible, [role="tab"]:focus-visible { outline
 .btn:is(:disabled, [aria-disabled="true"]), .btn:is(:disabled, [aria-disabled="true"]):hover {
   color: var(--text-faint); background: var(--tint); cursor: not-allowed; font-weight: var(--fw-regular); box-shadow: none; transform: none; }
 .btn.quiet:is(:disabled, [aria-disabled="true"]) { background: transparent; }
+/* Owner issue 15: Connect while its duckyPad is connected reads Connected, in the success colour; it is off. */
+.btn.connected:is(:disabled, [aria-disabled="true"]), .btn.connected:is(:disabled, [aria-disabled="true"]):hover {
+  color: var(--text); background: color-mix(in srgb, var(--success-solid) 16%, transparent); cursor: default; }
+.btn.connected .icon { color: var(--success-solid); }

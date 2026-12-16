@@ -3,9 +3,11 @@ import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { Button } from './Button';
 import type { KeyView, MoveKey, ProfileView, SelectKey, SetLandscape, State, TurnPage, UndoKeyEdit } from './generated/core-protocol';
 import {
-  arrowTarget, channelCaption, encoderCaption, encoderKnob, encoderName, isChannel, isEncoder, portraitCell, switchCaption,
+  arrowTarget, channelCaption, encoderCaption, encoderKnob, encoderTitle, encoderName, isChannel, isEncoder, portraitCell, switchCaption,
   switchColumns, switchOrder,
 } from './keyGrid';
+import { landscapeNameWarning, nameTooLong } from './keyName';
+import type { ModuleStrip } from './moduleStrip';
 import { undoLabel } from './keyUndo';
 import { PadSide } from './PadSide';
 import { useKeyDrag } from './useKeyDrag';
@@ -19,14 +21,14 @@ interface GridProps {
   disabled: boolean;
   send: (command: KeyGridCommand) => void;
   /** F24: the keys as plain tiles, without the case. */
-  flat?: boolean;
-  onFlat?: (flat: boolean) => void;
   /** F24: a reading of the slot's press script, when the page has seen it. */
   hint?: (slot: number) => string | undefined;
   /** F24 J1: a click (not a key press) picked the slot, so the script takes the cursor. */
   onPointerPick?: (slot: number) => void;
   /** Any pick of a slot (click, Enter or Space), so the editor shows its tab even when it was selected already. */
   onPick?: (slot: number) => void;
+  /** Owner issue 5: whether the expansion module strip shows (default yes), and the choice; without it no Hide button. */
+  modules?: ModuleStrip;
 }
 
 /** A block of slots that arrow keys move through: the switches, the encoders, the shown module's channels. */
@@ -37,7 +39,7 @@ interface Block {
   columns: number;
 }
 
-export function ProfileGrid({ state, profile, disabled, send, flat = false, onFlat, hint, onPointerPick, onPick }: GridProps) {
+export function ProfileGrid({ state, profile, disabled, send, hint, onPointerPick, onPick, modules }: GridProps) {
   const model = state.device_model;
   const visible = state.visible_slots;
   const keys = new Map(profile.keys.map((key) => [key.slot, key]));
@@ -102,7 +104,10 @@ ${profile.name}`;
   // The knob actions list down beside the pad; the channels run in one row along the module.
   const encoderBlock: Block | null = encoders.length
     ? { label: 'Encoders', className: 'encoder-keys', slots: encoders, columns: 1 } : null;
-  const channelBlock: Block | null = channels.length
+  const stripShown = modules?.shown ?? true;
+  // A hidden strip still owns the profile's module keys: a button says how many and shows it again.
+  const moduleKeys = profile.keys.filter((key) => isChannel(key.slot)).length;
+  const channelBlock: Block | null = channels.length && stripShown
     ? { label: 'Expansion channels', className: 'module-keys', slots: channels, columns: channels.length } : null;
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, block: Block, slot: number) {
@@ -162,7 +167,7 @@ ${profile.name}`;
       gridRow: cell?.row, gridColumn: cell?.column,
     } as CSSProperties;
     const content = <>
-      <span className="key-number">{caption(slot)}</span>
+      <span className="key-number" title={isEncoder(slot) ? encoderTitle(slot) : undefined}>{caption(slot)}</span>
       {key ? <span className="key-label">{nameless ? '(no name)' : key.label}
         {nameless && !isEncoder(slot) && key.name_line2 && <small>{key.name_line2}</small>}
       </span> : <span className="empty-key" aria-hidden="true">+</span>}
@@ -207,6 +212,11 @@ ${profile.name}`;
   const carried = carry !== null ? spoken(carry) : null;
   const pro = model !== 'dp20';
   const knob = state.selected_key !== null && isEncoder(state.selected_key) ? encoderKnob(state.selected_key) : null;
+  // Owner issue 9: a turn leaves fewer letters a line, so the hint names the keys whose names may now be cut.
+  const longNames = state.key_name_limit !== 'landscape' ? [] : profile.keys
+    .filter((key) => !isEncoder(key.slot) && !isChannel(key.slot) && nameTooLong([key.name, key.name_line2], 'landscape'))
+    .sort((a, b) => a.slot - b.slot).map((key) => `${caption(key.slot)} (${key.label.replace(/\n/g, ' ')})`);
+  const nameWarning = landscapeNameWarning(longNames);
   return (
     <div className="profile-grid" ref={grid}>
       {/* The OLED and the profile list show the name; the heading names the pad for a screen reader. */}
@@ -218,16 +228,11 @@ ${profile.name}`;
           onClick={() => send({ name: 'set_landscape', value: !profile.landscape })}>
           Rotate
         </UiButton>
-        {onFlat && (
-          <span className="seg" role="group" aria-label="Pad view">
-            <button type="button" aria-pressed={!flat} onClick={() => onFlat(false)}>Pad</button>
-            <button type="button" aria-pressed={flat} onClick={() => onFlat(true)}>Flat</button>
-          </span>
-        )}
       </div>
       <p className="grid-hint" aria-live="polite">
         {carried ? `Moving ${carried}: pick a slot and press Enter to swap, Esc to cancel.`
           : drag ? 'Drop on a slot to swap the two keys.'
+          : nameWarning ? <span className="name-fit-warn">{nameWarning}</span>
           : state.selected_key === null ? 'Select a key. Click to edit, drag to rearrange (keyboard: arrows, Enter, M to move).'
           : 'Click to edit, drag to rearrange (keyboard: arrows, Enter, M to move).'}
         {undo && !carried && !drag && (
@@ -236,7 +241,7 @@ ${profile.name}`;
         )}
       </p>
       {/* The pad as hardware (F18 R4). Its size follows this area, never the selection or the hint. */}
-      <div className={flat ? 'pad-area flat' : 'pad-area'} data-model={pro ? 'pro' : 'dp20'} data-landscape={profile.landscape || undefined}>
+      <div className="pad-area" data-model={pro ? 'pro' : 'dp20'} data-landscape={profile.landscape || undefined}>
         <div className="pad-scene">
           <div className="rig">
             <div className="pad-wrap">
@@ -257,9 +262,18 @@ ${profile.name}`;
                 <UiButton render={<Button icon="right" />} focusableWhenDisabled disabled={!editable} aria-label="Next module"
                   aria-keyshortcuts="]" title="Next module (])"
                   onClick={() => send({ name: 'turn_page', direction: 'next' })} />
+                {modules && (
+                  <Button tier="quiet" className="small" title="Hide the expansion module strip (Settings shows it again)"
+                    onClick={() => modules.choose(false)}>Hide</Button>
+                )}
               </div>
               {list(channelBlock)}
             </section>
+          )}
+          {channels.length > 0 && !stripShown && moduleKeys > 0 && (
+            <Button tier="quiet" className="small show-modules" onClick={() => modules?.choose(true)}>
+              {`Show expansion module strip (${moduleKeys} ${moduleKeys === 1 ? 'key' : 'keys'})`}
+            </Button>
           )}
         </div>
       </div>

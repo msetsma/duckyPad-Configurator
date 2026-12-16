@@ -34,8 +34,14 @@ test('connect: pick one of two duckyPads by keyboard, save its copy and deploy i
   await expect(status).toContainText('Done!');
   await button('Deploy').click();
   await page.getByRole('alertdialog', { name: 'Deploy these changes?' }).getByRole('button', { name: 'Deploy', exact: true }).click();
+  // Owner issue 17: Deploy runs in a modal that ends saying so; owner issue 15: Connect then reads Connected, off.
+  const deployed = page.getByRole('dialog', { name: 'Deployed to duckyPad Pro' });
+  await expect(deployed).toContainText('the duckyPad already matched');
+  await deployed.getByRole('button', { name: 'Close' }).click();
+  await expect(deployed).toHaveCount(0);
   await expect(page.getByText('On the pad', { exact: true })).toBeVisible();
-  await expect(button('Connect')).toBeEnabled();
+  await expect(button('Connected')).toHaveAttribute('aria-disabled', 'true');
+  await expect(button('Deploy')).toBeEnabled();
 });
 
 test('connect with nothing plugged in: the tips, then Cancel leaves the page as it was', async ({ page }) => {
