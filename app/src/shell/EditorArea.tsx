@@ -5,6 +5,7 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { dialogOpen } from '../pageDialog';
 import { placeCursor, type EditorEnv } from './editorEnv';
 import { EditorGroup } from './EditorGroup';
+import { EditorLayoutView } from './EditorLayoutView';
 import { MAX_GROUPS } from './editorGroups';
 import type { Panes } from './panes';
 import { PANE_LIMITS } from './panes';
@@ -58,15 +59,18 @@ export function EditorArea({ env, editor, panes, empty }: EditorAreaProps) {
   const { sizes } = panes;
   return (
     <main className="main editor-area" style={{ '--problems': `${sizes.problems}px` } as CSSProperties}>
-      <div className="groups" data-direction={groups.direction} style={{ [groups.direction === 'down' ? 'gridTemplateRows' : 'gridTemplateColumns']:
-        `repeat(${groups.list.length}, minmax(0, 1fr))` }}>
-        {groups.list.map((group, index) => (
-          <EditorGroup key={index} env={env} group={group} index={index} count={groups.list.length} focused={index === groups.focus}
-            canSplit={groups.list.length < MAX_GROUPS}
-            onActivate={(tab, then, side) => editor.activate(index, tab, then, side)} onPin={(tab) => editor.pin(index, tab)}
-            onClose={(tab) => editor.close(index, tab)} onSplit={editor.split} onCloseGroup={() => editor.closeGroup(index)}
-            onDropTab={(from, tab) => editor.move(from, tab, index)} />
-        ))}
+      <div className="groups">
+        <EditorLayoutView layout={groups.layout} onResize={editor.resize} group={(index) => {
+          const group = groups.list[index];
+          return group && (
+            <EditorGroup env={env} group={group} index={index} count={groups.list.length} focused={index === groups.focus}
+              canSplit={groups.list.length < MAX_GROUPS}
+              onActivate={(tab, then, side) => editor.activate(index, tab, then, side)} onPin={(tab) => editor.pin(index, tab)}
+              onClose={(tab) => editor.close(index, tab)} onSplit={editor.split} onCloseGroup={() => editor.closeGroup(index)}
+              onDropTab={(from, tab) => editor.move(from, tab, index)}
+              onDropSplit={(from, tab, direction, side) => editor.moveToSplit(from, tab, index, direction, side)} />
+          );
+        }} />
       </div>
       <ProblemsPanel state={state} open={sizes.problemsOpen} onToggle={() => panes.toggleProblems()}
         header={focusedTab?.kind === 'header'} disabled={locked}

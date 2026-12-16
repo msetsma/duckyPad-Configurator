@@ -6,8 +6,9 @@ import type { Command, ScriptTab, State } from '../generated/core-protocol';
 import { showKey } from '../CommandPalette';
 import {
   activate, activeTab, closeGroup, closeTab, EMPTY_GROUPS, focusGroup, followProfiles, HEADER_TAB, openTab, pinTab,
-  moveTab, splitGroup, type EditorTab, type Groups, type SplitDirection,
+  moveTab, moveTabToSplit, splitGroup, type EditorTab, type Groups, type SplitDirection,
 } from './editorGroups';
+import { resizeSplit, type SplitSide } from './editorLayout';
 
 /** The commands that make `tab` the edited key, on its side; none when it is already. */
 export function selectCommands(state: State, tab: EditorTab): Command[] {
@@ -32,6 +33,13 @@ export interface EditorGroups {
   readonly split: (direction?: SplitDirection) => void;
   /** Moves tab `tab` of group `from` into group `to`, which shows it, takes the focus and selects its key (owner issue 1). */
   readonly move: (from: number, tab: number, to: number) => void;
+  /**
+   * Moves tab `tab` of group `from` into a new group beside group `target` (a tab dropped on an edge, owner round 2,
+   * item 42), which shows it, takes the focus and selects its key.
+   */
+  readonly moveToSplit: (from: number, tab: number, target: number, direction: SplitDirection, side: SplitSide) => void;
+  /** Sets the shares of the split at `path` (a sash dragged). */
+  readonly resize: (path: readonly number[], sizes: readonly number[]) => void;
   /** Moves the focused tab into the next group (the first after the last); the palette's way to drag a tab. */
   readonly moveActive: () => void;
   readonly closeGroup: (group: number) => void;
@@ -95,6 +103,13 @@ export function useEditorGroups(state: State | null, send: (commands: readonly C
       setGroups(next);
       show(activeTab(next));
     },
+    moveToSplit: (from, tab, target, direction, side) => {
+      const next = moveTabToSplit(groups, from, tab, target, direction, side);
+      if (!next) return;
+      setGroups(next);
+      show(activeTab(next));
+    },
+    resize: (path, sizes) => setGroups((old) => ({ ...old, layout: resizeSplit(old.layout, path, sizes) })),
     moveActive: () => {
       const { list, focus } = groups;
       const from = list[focus];

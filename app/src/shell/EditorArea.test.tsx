@@ -68,22 +68,22 @@ it('shows a knob action with its own fields', async () => {
   expect(within(strip).queryByRole('textbox', { name: 'Key name line 2' })).toBeNull();
 });
 
-it('splits the editor with Ctrl+\\ up to three groups, and toggles Problems with Ctrl+Shift+M', async () => {
+it('splits the editor with Ctrl+\\ up to four groups, and toggles Problems with Ctrl+Shift+M', async () => {
   const user = await openFolder();
   await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
   await screen.findByRole('textbox', { name: 'On Press script' });
   document.body.focus();
-  for (const count of [2, 3, 3]) {
+  for (const count of [2, 3, 4, 4]) {
     await user.keyboard('{Control>}\\{/Control}');
     await waitFor(() => expect(screen.getAllByRole('region', { name: /^Editor group \d$/ })).toHaveLength(count));
   }
   // Only the focused group, the last one opened, edits the key; the others show its script read-only, in the same
   // code editor and key strip (owner issue 3).
   expect(screen.getAllByRole('textbox', { name: 'On Press script' })).toHaveLength(1);
-  expect(screen.getAllByRole('textbox', { name: 'On Press script of Copy, not focused' })).toHaveLength(2);
-  expect(screen.getAllByRole('group', { name: 'Key Copy, not focused' })).toHaveLength(2);
-  await user.click(screen.getByRole('button', { name: 'Close Editor group 3' }));
-  await waitFor(() => expect(screen.getAllByRole('region', { name: /^Editor group \d$/ })).toHaveLength(2));
+  expect(screen.getAllByRole('textbox', { name: 'On Press script of Copy, not focused' })).toHaveLength(3);
+  expect(screen.getAllByRole('group', { name: 'Key Copy, not focused' })).toHaveLength(3);
+  await user.click(screen.getByRole('button', { name: 'Close Editor group 4' }));
+  await waitFor(() => expect(screen.getAllByRole('region', { name: /^Editor group \d$/ })).toHaveLength(3));
 
   const toggle = screen.getByRole('button', { name: /^Problems/ });
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
