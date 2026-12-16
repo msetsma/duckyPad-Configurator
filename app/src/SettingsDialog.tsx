@@ -8,13 +8,13 @@ import { BACKUP_KEEP_MAX, parseBackupKeep, type BackupKeep } from './backupKeep'
 import { Toggle } from './ProfileSettings';
 import type { LibraryRootSetting } from './libraryRoot';
 import type { SavePreviewSetting } from './savePreview';
-import { THEME_CHOICES, type ThemeChoice } from './theme';
+import { SchemePicker, ThemePicker } from './LookSettings';
+import type { Look } from './theme';
 import { ZOOM_STEPS, type Zoom } from './zoom';
 import { Button } from './Button';
 
 export interface SettingsProps {
-  theme: ThemeChoice;
-  onTheme: (choice: ThemeChoice) => void;
+  look: Look;
   zoom: Zoom;
   backupKeep: BackupKeep;
   savePreview: SavePreviewSetting;
@@ -24,7 +24,7 @@ export interface SettingsProps {
   chooseFolder: (title: string) => Promise<string | null>;
 }
 
-export function SettingsDialog({ theme, onTheme, zoom, backupKeep, savePreview, deployPreview, libraryRoot, chooseFolder, onClose }:
+export function SettingsDialog({ look, zoom, backupKeep, savePreview, deployPreview, libraryRoot, chooseFolder, onClose }:
   SettingsProps & { onClose: () => void }) {
   const [draft, setDraft] = useState(backupKeep.value === null ? '' : String(backupKeep.value));
   const keep = parseBackupKeep(draft);
@@ -42,12 +42,8 @@ export function SettingsDialog({ theme, onTheme, zoom, backupKeep, savePreview, 
         <DialogTitle>Settings</DialogTitle>
         <section aria-labelledby="settings-look">
           <h3 id="settings-look">Appearance</h3>
-          <label className="theme-pick">
-            Theme
-            <select value={theme} onChange={(e) => onTheme(e.target.value as ThemeChoice)}>
-              {THEME_CHOICES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </label>
+          <ThemePicker look={look} />
+          <SchemePicker look={look} />
           <div className="zoom-row" role="group" aria-labelledby="settings-zoom">
             <span id="settings-zoom" className="theme-pick">Zoom</span>
             <Button icon="minus" aria-label="Zoom out" disabled={zoom.factor <= ZOOM_STEPS[0]} onClick={zoom.zoomOut} />

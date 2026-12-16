@@ -41,9 +41,11 @@ describe('the Settings dialog (F18 R10)', () => {
     const dialog = await openSettings(user);
     expect(dialog.textContent).not.toMatch(/DUCKYPAD_/);
     expect(within(dialog).queryByText('Save')).toBeNull();
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Theme' }), 'dark');
+    await user.click(within(within(dialog).getByRole('radiogroup', { name: 'Light or dark' })).getByRole('radio', { name: 'Dark' }));
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(localStorage.getItem('duckypad.theme')).toBe('dark');
+    await user.click(within(dialog).getByRole('radio', { name: 'Catppuccin' }));
+    expect(document.documentElement.dataset.palette).toBe('catppuccin');
   });
 });
 

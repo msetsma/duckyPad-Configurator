@@ -1,0 +1,71 @@
+/* The frame: the title bar over the workspace, the busy overlay, the status bar and the error cards. */
+/* Shell (F18 R3, direction D): the work area (title bar over the workspace, locked during an operation) over the status
+   bar. The workspace has three fixed regions: profile list, pad stage, inspector. Their sizes depend only on the
+   window, so the pad never moves while the user edits. Below 1100 px the side panes narrow. No region grows past the
+   window (B183): wide content scrolls inside its region, so the status bar's actions stay on screen. */
+.app { display: grid; grid-template-rows: minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); height: 100%; }
+.work { position: relative; display: grid; grid-template-rows: 46px minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.workspace { display: grid; grid-template-columns: 220px minmax(0, 1fr) 360px; min-height: 0; }
+@media (max-width: 1100px) { .workspace { grid-template-columns: 148px minmax(0, 1fr) 300px; } }
+@media (max-width: 760px) { .workspace { grid-template-columns: 120px minmax(0, 1fr) 260px; } }
+
+/* Title bar. It scrolls when its buttons no longer fit, without a scrollbar of its own. */
+.titlebar { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-3) 0 var(--space-4); border-bottom: 1px solid var(--line);
+  background: var(--chrome); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.titlebar > * { flex: none; }
+.titlebar-actions { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
+.titlebar-actions > * { flex: none; }
+.brand { font: 600 var(--text-md)/1.2 var(--font-display); white-space: nowrap; }
+.brand small { color: var(--ink-2); font: 400 var(--text-sm) var(--font); margin-left: 6px; }
+@media (max-width: 1100px) { .brand small { display: none; } }
+
+/* Busy overlay: shown while state.operation is set (rule 3 is the core's; this only shows it). */
+.lock { position: absolute; inset: 0; background: var(--scrim); cursor: progress; z-index: 4; }
+
+/* Status bar (StatusBar.tsx): one row of fixed height. The status text gives way first; each of its two lines ends
+   in an ellipsis, and the buttons keep their size. */
+.statusbar { display: flex; align-items: center; gap: var(--space-3); height: 48px; padding: 0 var(--space-3) 0 var(--space-4);
+  border-top: 1px solid var(--line); background: var(--chrome); white-space: nowrap; }
+.status-row { display: flex; gap: var(--space-2); align-items: center; flex: 1; min-width: 0; }
+.status-text { display: grid; min-width: 0; }
+.status-line { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; overflow: hidden; }
+.status-line > * { overflow: hidden; text-overflow: ellipsis; }
+.status-line > :first-child { flex: none; max-width: 100%; }
+.status-title { font-weight: 600; }
+.status-row .sub { color: var(--ink-2); font-size: var(--text-sm); }
+.status-row .note { font-size: var(--text-sm); font-weight: 600; }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--ink-3); }
+.dot.ok { background: var(--ok); }
+.dot.warn { background: var(--warn); }
+.dot.err { background: var(--danger); }
+.status-row .result { color: var(--ink-2); font-size: var(--text-sm); }
+.actions { display: flex; align-items: center; gap: var(--space-2); flex: none; }
+/* What is unsaved, in the row beside Save (F18 R9): a model-wide flag until F8 marks each key. */
+.unsaved { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-1); font-size: var(--text-sm);
+  font-weight: 600; color: var(--ink); }
+.unsaved .dot { width: 8px; height: 8px; background: var(--accent); box-shadow: 0 0 0 1px var(--accent-line); }
+/* F8 §7: the Deploy line beside "N unsaved": quiet while the pad has the saved copy. */
+.deploy-line { font-size: var(--text-sm); color: var(--ink-2); white-space: nowrap; }
+.deploy-line:not([data-state="on_pad"]) { color: var(--ink); font-weight: 600; }
+/* F8 §7: a mark on each profile, key and the header that differs from the saved copy. F24 restyles it. */
+.unsaved-mark { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-line); }
+:is(.cap, .knob-action, .channel) { position: relative; }
+:is(.cap, .knob-action, .channel) > .unsaved-mark { position: absolute; top: 4px; right: 4px; pointer-events: none; }
+.header-btn .unsaved-mark { margin-left: var(--space-1); }
+/* F8 §6: the pad list, in its dialog and on the empty screen. */
+.pad-list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; text-align: left; }
+.pad-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2);
+  padding: var(--space-1) var(--space-2); border-radius: var(--radius-md); background: var(--surface-2); }
+.pad-list li[data-open] { box-shadow: inset 0 0 0 1px var(--accent-line); }
+.pad-list .pad-facts { display: block; color: var(--ink-2); font-size: var(--text-sm); }
+.pad-copy-form { display: grid; gap: var(--space-2); }
+.library-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.library-row code { overflow-wrap: anywhere; font-size: var(--text-sm); }
+/* Save's steps while it runs: done steps are ticked, the running one carries the accent. */
+.save-steps { display: flex; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
+.save-steps li { display: inline-flex; align-items: center; gap: 3px; padding: 0 var(--space-2); border-radius: var(--radius-sm);
+  color: var(--ink-2); }
+.save-steps li.done .icon { width: 12px; height: 12px; color: var(--ok); }
+.save-steps li.current { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+

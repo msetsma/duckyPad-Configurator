@@ -24,7 +24,7 @@ import { useProfileDialog } from './ProfileActions';
 import { ProfileList } from './ProfileList';
 import { StatusBar } from './StatusBar';
 import { TitleBar } from './TitleBar';
-import { useTheme, type ThemeChoice } from './theme';
+import { useTheme, type Look } from './theme';
 import type { Transport } from './transport';
 
 /** Window title (feature A1). */
@@ -32,7 +32,7 @@ export const TITLE = `duckyPad Configurator v${__APP_VERSION__}`;
 
 export function App({ transport }: { transport: Transport }) {
   const [core, setCore] = useState<{ client: CoreClient; text: TextSender } | null>(null);
-  const [theme, setTheme] = useTheme(transport);
+  const look = useTheme(transport);
 
   useEffect(() => {
     // The core's flush request takes the text the editors still hold (core-protocol.md, rule 6).
@@ -50,14 +50,13 @@ export function App({ transport }: { transport: Transport }) {
     transport.setWindowTitle(TITLE).catch(() => {});
   }, [transport]);
 
-  return core ? <Frame client={core.client} text={core.text} theme={theme} onTheme={setTheme} transport={transport} /> : null;
+  return core ? <Frame client={core.client} text={core.text} look={look} transport={transport} /> : null;
 }
 
 interface FrameProps {
   client: CoreClient;
   text: TextSender;
-  theme: ThemeChoice;
-  onTheme: (choice: ThemeChoice) => void;
+  look: Look;
   transport: Transport;
 }
 
@@ -65,7 +64,7 @@ interface FrameProps {
  * The shell of direction D (F18 R3): a title bar over the workspace (profile list, pad stage, inspector), and the status
  * bar under it. Every region has a fixed place, so the pad stays where it is while the user edits it.
  */
-function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
+function Frame({ client, text, look, transport }: FrameProps) {
   const view = useSyncExternalStore(client.subscribe, client.getView);
   const state = view.phase === 'ready' ? view.state : null;
   const busy = !!state?.operation;
@@ -116,7 +115,7 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
           {state && (
             <MoreMenu state={state} disabled={locked} blocked={busy || !!view.question} commands={commands} menu={menu} send={send}
               chooseFolder={(title) => client.choosePath('askdirectory', title)}
-              settings={{ theme, onTheme, zoom, backupKeep, savePreview, deployPreview, libraryRoot,
+              settings={{ look, zoom, backupKeep, savePreview, deployPreview, libraryRoot,
                 chooseFolder: (title) => client.choosePath('askdirectory', title) }} installUpdate={(tag) => transport.installAppUpdate(tag)} />
           )}
         </TitleBar>

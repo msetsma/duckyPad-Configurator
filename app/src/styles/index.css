@@ -1,0 +1,10 @@
+/* The app's styles (F24 B1): the tiers and scales first, then one file per region. */
+@import "@ui-sdk/core/layer.css";
+@import "./tokens.css";
+@import "./base.css";
+@import "./shell.css";
+@import "./profiles.css";
+@import "./pad.css";
+@import "./inspector.css";
+@import "./editor.css";
+@import "./dialogs.css";

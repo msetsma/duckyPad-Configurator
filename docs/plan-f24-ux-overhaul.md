@@ -85,9 +85,9 @@ Each B step brings its jobs to their [jobs.md](ui-redesign/f24/jobs.md) target. 
 ## B1. refactor(app): foundation, no visual change
 
 - [x] Depends on: D3, F8 merged.
-- [ ] Files: `app/src/styles.css` (split into `app/src/styles/`), `app/src/theme.ts`, `app/src/SettingsDialog.tsx`.
-- [ ] Change: delete unused rules and tokens first. Move today's tokens into the three tiers from D3, with today's values. Add a theme registry and a theme picker in Settings, with today's palette as the only theme and the default.
-- [ ] Result: the app looks exactly as it does today, except the new theme list in Settings.
+- [x] Files: `app/src/styles.css` (split into `app/src/styles/`), `app/src/theme.ts`, `app/src/themes/`, `app/src/LookSettings.tsx`, `app/src/SettingsDialog.tsx`.
+- [x] Change: delete unused rules and tokens first. Move today's tokens into the three tiers from D3, with today's values. Add a theme registry and a theme picker in Settings, with today's palette as the default. The registry ports the D3 generator (`themes/build.ts`) and writes the chosen theme's base and semantic tiers into the page; all twelve published themes are in it from B1, since B3 ships them in the same PR (owner decision 2026-12-16: B1 to B3 in one PR).
+- [x] Result: the app looks as it did, in the duckyPad theme, except the new theme list in Settings and the drawn pad, which takes the theme's colours (owner gate 2).
 
 ## B2. feat(app): the new screen
 

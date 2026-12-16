@@ -1,0 +1,25 @@
+/* The page's base: reset, focus and the one button (Button.tsx). */
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; }
+body { background: var(--chrome); color: var(--ink); font: var(--text-base)/1.4 var(--font); overflow: hidden; -webkit-font-smoothing: antialiased; }
+button, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Buttons (Button.tsx): secondary by default; primary, quiet and danger tiers. */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--control-h);
+  padding: 0 var(--space-3); border: 1px solid var(--edge); border-radius: var(--radius-md); background: var(--surface);
+  color: var(--ink); white-space: nowrap; }
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent-line); color: var(--on-accent); font-weight: 600; }
+.btn.primary:hover { background: var(--accent-hover); }
+.btn.quiet { background: transparent; border-color: transparent; color: var(--ink-2); }
+.btn.quiet:hover { background: var(--surface-2); color: var(--ink); }
+.btn.danger { border-color: var(--danger-line); color: var(--danger); }
+.btn.danger:hover { background: var(--danger-bg); }
+.btn.icon-only { width: var(--control-h); padding: 0; }
+.link-btn { --control-h: var(--control-h-sm); padding: 0 10px; font-size: var(--text-sm); }
+/* Disabled: own colours, no opacity, so the label stays readable on every surface. Last, so it beats every tier. */
+.btn:is(:disabled, [aria-disabled="true"]), .btn:is(:disabled, [aria-disabled="true"]):hover {
+  color: var(--ink-3); background: var(--surface-2); border-color: var(--line); cursor: not-allowed; font-weight: 400; }

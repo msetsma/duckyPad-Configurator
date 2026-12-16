@@ -1,0 +1,35 @@
+/* The script editor and the header editor. */
+/* Script editor and header editor (slice 4.6). Plain text: no syntax colours (D9). */
+.script-editor { margin: 0; min-width: 0; display: grid; gap: var(--space-2); border-radius: var(--radius-md); }
+.script-editor:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.script-tabs { display: flex; padding: 2px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); }
+.script-tab { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border: 0; border-radius: 5px;
+  background: none; color: var(--ink-2); font-weight: 500; white-space: nowrap; }
+.script-tab[data-selected] { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; }
+.script-tab[data-has-script] { color: var(--ok); }
+.tab-mark { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.script-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+.slot-panel.script-view .code-editor .cm-editor { height: max(160px, calc(100vh - 340px)); }
+.code-editor-frame { display: block; }
+.code-editor .cm-editor { height: clamp(140px, 32vh, 360px); border: 1px solid var(--edge); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); }
+.code-editor .cm-editor.cm-focused { outline: 2px solid var(--ring); outline-offset: 1px; }
+.code-editor .cm-scroller { font: var(--text-base)/1.45 var(--mono); }
+.code-editor .cm-content { caret-color: var(--ink); }
+.code-editor .cm-gutters { background: var(--surface-2); color: var(--ink-2); border-right: 1px solid var(--line); }
+.code-editor .cm-editor[aria-readonly="true"], .code-editor .cm-content[contenteditable="false"] { color: var(--ink-3); }
+.code-editor .cm-error-line { background: var(--danger-bg); box-shadow: inset 3px 0 0 var(--danger); }
+.code-editor .cm-error-gutter { color: var(--danger); font-weight: 700; }
+.code-editor .cm-error-gutter::before { content: "!"; margin-right: 2px; }
+@media (forced-colors: active) {
+  .code-editor .cm-error-line { outline: 1px dashed CanvasText; outline-offset: -1px; }
+}
+.editor-check { margin: 0; min-height: 1.4em; font: var(--text-sm)/1.4 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.editor-check[data-ok] { color: var(--ok); }
+.editor-check[data-error] { color: var(--danger); }
+.editor-check[data-stale] { opacity: 0.55; }
+.header-btn[data-in-use] { border-color: var(--ok); color: var(--ok); }
+.header-btn[data-in-use]::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.question.header-editor { width: min(640px, calc(100vw - 32px)); display: grid; gap: var(--space-2); }
+.question.header-editor p { margin: 0; }
+.header-editor .hint { color: var(--ink-2); }
+.stdlib-info { padding: var(--space-2) 10px; border: 1px solid var(--line); border-radius: var(--radius-md); text-align: center; color: var(--ink-2); }

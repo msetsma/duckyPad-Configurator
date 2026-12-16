@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { App, TITLE } from './App';
+import { DEFAULT_SCHEME } from './theme';
 import { CoreClient } from './core/client';
 import { PROTOCOL } from './generated/core-protocol';
 import { FakeCore } from './transport/fake';
@@ -269,36 +270,43 @@ describe('questions, flush and close', () => {
 });
 
 describe('theme', () => {
-  /** The theme lives in Settings, behind the More menu (F18 R10). */
-  async function themeSelect() {
+  /** The scheme and the theme live in Settings (F18 R10, F24). */
+  async function schemePicker() {
     await userEvent.click(await screen.findByRole('button', { name: /^More/ }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Settings...' }));
-    return screen.findByRole('combobox', { name: 'Theme' });
+    return screen.findByRole('radiogroup', { name: 'Light or dark' });
   }
 
-  it('starts on system and stores the choice', async () => {
+  it('starts on the default and stores the choice', async () => {
     setup();
+    expect(document.documentElement.dataset.theme).toBe(DEFAULT_SCHEME === 'system' ? 'light' : DEFAULT_SCHEME);
+    const picker = await schemePicker();
+    await userEvent.click(within(picker).getByRole('radio', { name: 'Light' }));
     expect(document.documentElement.dataset.theme).toBe('light');
-    const select = await themeSelect();
-    expect(select).toHaveValue('system');
-    await userEvent.selectOptions(select, 'dark');
-    expect(document.documentElement.dataset.theme).toBe('dark');
-    expect(localStorage.getItem('duckypad.theme')).toBe('dark');
+    expect(localStorage.getItem('duckypad.theme')).toBe('light');
   });
 
-  it('passes the choice to the window, null for system', async () => {
+  it('passes the choice to the window, null for Auto', async () => {
     const calls: unknown[] = [];
     const fake = new FakeCore();
     fake.setWindowTheme = async (theme) => void calls.push(theme);
+    localStorage.setItem('duckypad.theme', 'system');
     render(<App transport={fake} />);
-    await userEvent.selectOptions(await themeSelect(), 'light');
+    await userEvent.click(within(await schemePicker()).getByRole('radio', { name: 'Light' }));
     expect(calls).toEqual([null, 'light']);
   });
 
-  it('restores a stored choice', async () => {
+  it('restores a stored choice and theme, and writes the theme\'s roles', async () => {
     localStorage.setItem('duckypad.theme', 'dark');
+    localStorage.setItem('duckypad.palette', 'nord');
     setup();
     expect(document.documentElement.dataset.theme).toBe('dark');
-    expect(await themeSelect()).toHaveValue('dark');
+    expect(document.documentElement.dataset.palette).toBe('nord');
+    expect(document.getElementById('duckypad-theme')?.textContent).toContain('--p-nord0: #2e3440;');
+    await schemePicker();
+    expect(screen.getByRole('radio', { name: 'Nord (dark only)' })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(screen.getByRole('radio', { name: 'Gruvbox' }));
+    expect(localStorage.getItem('duckypad.palette')).toBe('gruvbox');
+    expect(document.getElementById('duckypad-theme')?.textContent).toContain('--p-dark0: #282828;');
   });
 });
