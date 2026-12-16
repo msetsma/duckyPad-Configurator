@@ -273,6 +273,7 @@ def take_state(app: AppState, view: EditorView, version: int) -> State:
         backups_dir=backup_path,
         settings=view.settings,
         **pad_copy_state.state_fields(session),
+        pad_copies=view.pad_copies,
     )
 
 
@@ -604,6 +605,7 @@ def start_settings(config: AppConfig) -> AppSettings:
         backup_keep=config.backup_keep,
         ui_scale=config.ui_scale,
         save_preview=True,
+        deploy_preview=True,
         library_root=str(config.library_root),
     )
 

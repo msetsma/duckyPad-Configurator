@@ -30,11 +30,13 @@ from dpconfig.entrypoints.core_process.pad_copy_records import (
     ConnectDiff,
     Deploy,
     DeployLineView,
+    LibraryCopyView,
     NewPadCopy,
     OpenPadCopy,
     PadCopyView,
     ProfileMarksView,
     RenamePadCopy,
+    SetDeployPreview,
     SetLibraryRoot,
     UnsavedMarksView,
 )
@@ -154,6 +156,7 @@ __all__ = [
     'KeyUndo',
     'KeyView',
     'Keywords',
+    'LibraryCopyView',
     'MoveKey',
     'MoveProfile',
     'MoveProfileTo',
@@ -193,6 +196,7 @@ __all__ = [
     'SelectTab',
     'SetAllowAbort',
     'SetBackupKeep',
+    'SetDeployPreview',
     'SetDimUnused',
     'SetDontRepeat',
     'SetHalfstep',
@@ -216,7 +220,7 @@ __all__ = [
     'parse_client_message',
 ]
 
-PROTOCOL = 15
+PROTOCOL = 16
 
 # ``State.operation`` while another core holds the one-core lock (phase 6.1): the gate refuses every edit and
 # operation, ``close_request`` is ``ok`` at once, and the gate opens when this core gets the lock.
@@ -346,6 +350,7 @@ Command = Annotated[
     | OpenAppFolder
     | SetBackupKeep
     | SetSavePreview
+    | SetDeployPreview
     | SelectProfile
     | NewProfile
     | DuplicateProfile

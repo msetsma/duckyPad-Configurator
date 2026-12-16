@@ -13,9 +13,10 @@ from dpconfig.service_layer.profile_delete_confirm import PROFILE_FOLDER_PREFIX,
 from dpconfig.service_layer.ui_ports import Buttons
 
 
-__all__ = ['PREVIEW_TITLE', 'SaveChanges', 'preview_buttons', 'preview_text', 'save_changes']
+__all__ = ['DEPLOY_PREVIEW_TITLE', 'PREVIEW_TITLE', 'SaveChanges', 'preview_buttons', 'preview_text', 'save_changes']
 
 PREVIEW_TITLE = 'Save these changes?'
+DEPLOY_PREVIEW_TITLE = 'Deploy these changes?'  # F8: the same preview at Deploy
 
 
 @dataclass(frozen=True)
@@ -50,11 +51,13 @@ def _renamed_profile(new_name: str) -> str | None:
     return new_name if new_name.lower().startswith(PROFILE_FOLDER_PREFIX) else None
 
 
-def preview_text(target: str) -> str:
-    """The preview's line above its lists (F21); ``target``: 'duckyPad' or 'folder' (``target_name``)."""
-    return f'Save makes the {target} match the app. Nothing is written until you press Save.'
+def preview_text(target: str, verb: str = 'Save') -> str:
+    """The preview's line above its lists (F21); ``target``: 'duckyPad' or 'folder' (``target_name``);
+    ``verb``: 'Save', or 'Deploy' at F8's Deploy."""
+    source = 'your pad copy' if verb == 'Deploy' else 'the app'
+    return f'{verb} makes the {target} match {source}. Nothing is written until you press {verb}.'
 
 
-def preview_buttons(changes: SaveChanges) -> Buttons:
-    """Save and Cancel; Save is a danger button when the sync removes a profile."""
-    return Buttons(yes='Save', no='Cancel', danger=bool(changes.removed))
+def preview_buttons(changes: SaveChanges, verb: str = 'Save') -> Buttons:
+    """``verb`` (Save, or Deploy) and Cancel; a danger button when the sync removes a profile."""
+    return Buttons(yes=verb, no='Cancel', danger=bool(changes.removed))

@@ -15,11 +15,13 @@ __all__ = [
     'ConnectDiff',
     'Deploy',
     'DeployLineView',
+    'LibraryCopyView',
     'NewPadCopy',
     'OpenPadCopy',
     'PadCopyView',
     'ProfileMarksView',
     'RenamePadCopy',
+    'SetDeployPreview',
     'SetLibraryRoot',
     'UnsavedMarksView',
 ]
@@ -76,6 +78,31 @@ class SetLibraryRoot(Record):
     kind: ClassVar[CommandKind] = CommandKind.OPERATION
     name: Literal['set_library_root'] = 'set_library_root'
     path: str | None = None
+
+
+class SetDeployPreview(Record):
+    """Settings "Show Deploy preview" (F8 S4): whether Deploy shows what it will change and waits for an OK.
+
+    The core starts with it on; this replaces it for every later Deploy until the core ends
+    (``State.settings``). Off, Deploy still shows the preview when the pad changed since the last
+    Deploy. It needs nothing loaded.
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['set_deploy_preview'] = 'set_deploy_preview'
+    on: bool
+
+
+class LibraryCopyView(Record):
+    """One row of the pad list (F8 §6): a copy under ``<library>/pads/``. ``pad_name`` and ``model`` are null
+    when its ``pad.json`` is missing or unreadable; ``serial`` is null until a pad is linked, and
+    ``last_deploy`` (ISO 8601) until a Deploy finished."""
+
+    folder: str
+    pad_name: str | None
+    model: Literal['pro', '2020'] | None
+    serial: str | None
+    last_deploy: str | None
 
 
 class PadCopyView(Record):

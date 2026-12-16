@@ -2,14 +2,14 @@
 // dpconfig.entrypoints.core_process.ts_types. Do not edit; regenerate from the repo root with
 // uv --directory src run python -m dpconfig.entrypoints.core_process.ts_types
 
-export const PROTOCOL = 15;
+export const PROTOCOL = 16;
 
 /** `State.operation` while another core holds the one-core lock: every edit and operation is refused. */
 export const OTHER_SESSION = 'other_session';
 
 export type ClientMessage = Hello | CommandMessage | Answer | Flushed;
 
-export type Command = GetState | OpenFolder | Connect | Save | Deploy | OpenPadCopy | NewPadCopy | RenamePadCopy | SetLibraryRoot | ImportProfile | ExportProfiles | CloseRequest | FlashFirmware | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SetSavePreview | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | UndoKeyEdit | CopyKey | PasteKey | SaveSnippet | InsertSnippet | RenameSnippet | RemoveSnippet | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
+export type Command = GetState | OpenFolder | Connect | Save | Deploy | OpenPadCopy | NewPadCopy | RenamePadCopy | SetLibraryRoot | ImportProfile | ExportProfiles | CloseRequest | FlashFirmware | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SetSavePreview | SetDeployPreview | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | UndoKeyEdit | CopyKey | PasteKey | SaveSnippet | InsertSnippet | RenameSnippet | RemoveSnippet | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
 
 export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress | SaveStep | SaveResult;
 
@@ -242,6 +242,18 @@ export interface SetBackupKeep {
  */
 export interface SetSavePreview {
   readonly name: 'set_save_preview';
+  readonly on: boolean;
+}
+
+/**
+ * Settings "Show Deploy preview" (F8 S4): whether Deploy shows what it will change and waits for an OK.
+ *
+ * The core starts with it on; this replaces it for every later Deploy until the core ends
+ * (``State.settings``). Off, Deploy still shows the preview when the pad changed since the last
+ * Deploy. It needs nothing loaded.
+ */
+export interface SetDeployPreview {
+  readonly name: 'set_deploy_preview';
   readonly on: boolean;
 }
 
@@ -568,6 +580,7 @@ export interface HelloReply {
  * F8: ``pad_copy`` is the open pad copy, null for an opened folder or nothing; Save then writes the copy
  * and ``deploy`` writes its pad. ``pad_connected``: the last Connect or Deploy found the copy's pad.
  * ``deploy_line`` is the status bar's Deploy line (null without a copy); ``marks`` the unsaved marks.
+ * ``pad_copies`` is the pad list: every copy in the library folder, as read after the last F8 command.
  */
 export interface State {
   readonly type: 'state';
@@ -605,6 +618,7 @@ export interface State {
   readonly pad_connected: boolean;
   readonly deploy_line: DeployLineView | null;
   readonly marks: UnsavedMarksView;
+  readonly pad_copies: readonly LibraryCopyView[];
 }
 
 /** The end of command ``id``. The state it caused was sent before it. */
@@ -688,14 +702,17 @@ export interface SaveResult {
 /**
  * The app settings the core holds: ``backup_keep``, how many model backups a finished Save keeps
  * (``SetBackupKeep``; at start ``DUCKYPAD_BACKUP_KEEP`` or 20), ``ui_scale``, ``DUCKYPAD_UI_SCALE``
- * or 1 (A4), which the UI takes as its default zoom, ``save_preview``, whether Save to a folder and
- * Deploy ask the ``save_preview`` question before they write (``SetSavePreview``; on at start, F21), and
- * ``library_root``, the folder of the pad copies (``SetLibraryRoot``; ``~/.duckypad_config`` at start, F8).
+ * or 1 (A4), which the UI takes as its default zoom, ``save_preview``, whether Save to an opened folder
+ * asks the ``save_preview`` question before it writes (``SetSavePreview``; on at start, F21),
+ * ``deploy_preview``, whether Deploy asks it (``SetDeployPreview``; on at start, F8 S4; a pad changed since
+ * the last Deploy is always shown), and ``library_root``, the folder of the pad copies (``SetLibraryRoot``;
+ * ``~/.duckypad_config`` at start, F8).
  */
 export interface AppSettings {
   readonly backup_keep: number;
   readonly ui_scale: number;
   readonly save_preview: boolean;
+  readonly deploy_preview: boolean;
   readonly library_root: string;
 }
 
@@ -883,6 +900,19 @@ export interface Keywords {
   readonly combo_chars: readonly string[];
   readonly commands: readonly string[];
   readonly functions: readonly string[];
+}
+
+/**
+ * One row of the pad list (F8 §6): a copy under ``<library>/pads/``. ``pad_name`` and ``model`` are null
+ * when its ``pad.json`` is missing or unreadable; ``serial`` is null until a pad is linked, and
+ * ``last_deploy`` (ISO 8601) until a Deploy finished.
+ */
+export interface LibraryCopyView {
+  readonly folder: string;
+  readonly pad_name: string | null;
+  readonly model: 'pro' | '2020' | null;
+  readonly serial: string | null;
+  readonly last_deploy: string | null;
 }
 
 /**

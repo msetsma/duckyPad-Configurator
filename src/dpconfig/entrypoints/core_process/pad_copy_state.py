@@ -2,14 +2,21 @@
 
 from typing import TypedDict
 
-from dpconfig.entrypoints.core_process.protocol import DeployLineView, PadCopyView, ProfileMarksView, UnsavedMarksView
+from dpconfig.adapters.pad_copy_store import PadCopy, PadRecord
+from dpconfig.entrypoints.core_process.protocol import (
+    DeployLineView,
+    LibraryCopyView,
+    PadCopyView,
+    ProfileMarksView,
+    UnsavedMarksView,
+)
 from dpconfig.service_layer.model_snapshot import take_snapshot
 from dpconfig.service_layer.pad_compare import deploy_line
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.unsaved_marks import unsaved_marks
 
 
-__all__ = ['PadCopyFields', 'state_fields']
+__all__ = ['PadCopyFields', 'library_row', 'state_fields']
 
 
 class PadCopyFields(TypedDict):
@@ -21,15 +28,37 @@ class PadCopyFields(TypedDict):
     marks: UnsavedMarksView
 
 
+def _deployed_at(record: PadRecord) -> str | None:
+    """When the last Deploy finished (ISO 8601); None for never and after an interrupted one."""
+    last = record.last_deploy
+    return last.at.isoformat() if last is not None and last.state == 'deployed' else None
+
+
 def _copy_view(session: Session) -> PadCopyView | None:
     copy = session.pad_copy
     if copy is None or copy.record is None:
         return None
     record = copy.record
-    last = record.last_deploy
-    at = last.at.isoformat() if last is not None and last.state == 'deployed' else None
     return PadCopyView(
-        folder=copy.folder.name, pad_name=record.name, model=record.model, serial=record.serial, last_deploy=at
+        folder=copy.folder.name,
+        pad_name=record.name,
+        model=record.model,
+        serial=record.serial,
+        last_deploy=_deployed_at(record),
+    )
+
+
+def library_row(copy: PadCopy) -> LibraryCopyView:
+    """One row of the pad list (``State.pad_copies``); an unreadable ``pad.json`` gives only the folder."""
+    record = copy.record
+    if record is None:
+        return LibraryCopyView(folder=copy.folder.name, pad_name=None, model=None, serial=None, last_deploy=None)
+    return LibraryCopyView(
+        folder=copy.folder.name,
+        pad_name=record.name,
+        model=record.model,
+        serial=record.serial,
+        last_deploy=_deployed_at(record),
     )
 
 

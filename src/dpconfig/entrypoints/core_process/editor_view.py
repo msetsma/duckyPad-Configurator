@@ -28,6 +28,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     AppUpdate,
     ConnectHint,
     EditorCheck,
+    LibraryCopyView,
     ScriptTab,
     StdlibFetch,
 )
@@ -51,6 +52,7 @@ class EditorView:  # gate: mutable: the editor state the core keeps for the UI; 
     what the last Connect's scan found (``State.connect_hint``).
     ``key_undo`` is the last key swap, Remove key or paste (``key_undo``); ``settings`` the app settings.
     ``snippets`` is the snippet library as loaded at start and changed since (F22d, ``snippets``).
+    ``pad_copies`` is the pad list as F8's commands last read it (``State.pad_copies``).
     """
 
     __slots__ = (
@@ -61,6 +63,7 @@ class EditorView:  # gate: mutable: the editor state the core keeps for the UI; 
         'fw_label',
         'header_check',
         'key_undo',
+        'pad_copies',
         'profile',
         'script_check',
         'settings',
@@ -82,10 +85,12 @@ class EditorView:  # gate: mutable: the editor state the core keeps for the UI; 
         self.fw_label: DeviceLabel | None = None
         self.connect_hint: ConnectHint | None = None
         self.snippets: tuple[Snippet, ...] = ()
+        self.pad_copies: tuple[LibraryCopyView, ...] = ()
         self.settings = AppSettings(
             backup_keep=DEFAULT_BACKUP_KEEP,
             ui_scale=DEFAULT_UI_SCALE,
             save_preview=True,
+            deploy_preview=True,
             library_root=str(default_library_root()),
         )
 
