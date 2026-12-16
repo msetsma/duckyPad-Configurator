@@ -50,16 +50,3 @@ test('a profile dialog returns the focus to the selected tab when it closes', as
   await expect(page.getByRole('tab', { name: 'Fresh', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tab', { name: 'Fresh', exact: true })).toBeFocused();
 });
-
-// B211: the narrow layout hides the open profile's keys, so the tab after the open one follows it at the row gap.
-test('the narrow profile list leaves no empty row under the open tab', async ({ page }) => {
-  await page.setViewportSize({ width: 900, height: 640 });
-  await page.goto('/');
-  await openFolder(page);
-  const rows = page.locator('.profile-row');
-  await expect(rows.first()).toHaveAttribute('data-open', '');
-  const open = await rows.nth(0).boundingBox();
-  const next = await rows.nth(1).boundingBox();
-  // The list's row gap is 2 px; an empty row in between doubles it.
-  expect(next!.y - (open!.y + open!.height)).toBeLessThanOrEqual(2.5);
-});

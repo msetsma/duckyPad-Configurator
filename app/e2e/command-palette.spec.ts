@@ -76,5 +76,5 @@ test('the command palette runs a profile action through the dialog of its menu i
   const move = page.getByRole('dialog', { name: 'Move to position' });
   await move.getByRole('textbox').fill('2');
   await move.getByRole('textbox').press('Enter');
-  await expect(page.getByRole('tab').nth(1)).toHaveText('Work');
+  await expect(page.getByRole('tablist', { name: 'Profiles' }).getByRole('tab').nth(1).locator('.name')).toHaveText('Work');
 });

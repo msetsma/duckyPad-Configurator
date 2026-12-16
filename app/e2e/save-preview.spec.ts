@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { room } from './helpers';
 
 // F21: before Save writes, the page lists the profiles it adds, changes and removes. Cancel writes nothing and keeps
 // the edits; Save writes. Show Save preview in Settings turns it off, and the choice survives a reload.
@@ -61,16 +62,15 @@ test('a renamed and a removed profile show before anything is written; Cancel ke
 test('Show Save preview off: Save asks nothing more, and the choice survives a reload', async ({ page }) => {
   await page.goto('/');
   const settingsDialog = async () => {
-    await page.getByRole('button', { name: 'More', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Settings...' }).click();
-    return page.getByRole('dialog', { name: 'Settings' });
+    await room(page, 'Settings');
+    return page.getByRole('main', { name: 'Settings' });
   };
   let settings = await settingsDialog();
   const toggle = () => settings.getByRole('checkbox', { name: 'Show Save preview' });
   await expect(toggle()).toBeChecked();
   await toggle().click();
   await expect(toggle()).not.toBeChecked();
-  await settings.getByRole('button', { name: 'Close' }).click();
+  await room(page, 'Edit profiles');
 
   await openFolder(page);
   await page.evaluate(() => window.__fakeCore!.publish({ unsaved: true }));

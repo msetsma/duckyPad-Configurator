@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { profileTab, room } from './helpers';
 
 for (const pro of [true, false]) {
   test(`open a folder and browse ${pro ? 'Pro' : '2020'} profiles`, async ({ page }) => {
@@ -18,11 +19,11 @@ for (const pro of [true, false]) {
       await page.getByRole('button', { name: 'Next module' }).click();
       await expect(page.getByRole('heading', { name: 'Expansion module 2' })).toBeVisible();
     }
-    await page.getByRole('tab', { name: 'Shortcuts' }).press('ArrowDown');
-    await expect(page.getByRole('tab', { name: 'Media' })).toHaveAttribute('aria-selected', 'true');
+    await profileTab(page, 'Shortcuts').press('ArrowDown');
+    await expect(profileTab(page, 'Media')).toHaveAttribute('aria-selected', 'true');
     await expect(keys.getByRole('listitem').first()).toContainText('Play');
     if (pro) await expect(page.getByRole('heading', { name: 'Expansion module 1' })).toBeVisible();
-    await page.getByRole('tab', { name: 'Media' }).press('ArrowUp');
+    await profileTab(page, 'Media').press('ArrowUp');
     await expect(keys.getByRole('listitem').first()).toContainText('Copy');
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
   });
@@ -35,16 +36,29 @@ test('frame: handshake, theme, busy overlay and an error, against the fake backe
   await expect(status).toContainText('Not connected');
   await expect(page).toHaveTitle(/^duckyPad Configurator v5\./);
 
-  // Theme: system follows the browser, the choice overrides it.
+  // Look (F24 B1, B3): Catppuccin in dark by default, whatever the browser says; Auto follows the browser, Light and
+  // Dark override it; a theme with no light version stays dark.
   const html = page.locator('html');
+  await expect(html).toHaveAttribute('data-palette', 'catppuccin');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await room(page, 'Settings');
+  const theme = page.getByRole('radiogroup', { name: 'Theme' });
+  const scheme = page.getByRole('radiogroup', { name: 'Light or dark' });
+  await expect(theme.getByRole('radio', { name: 'Catppuccin' })).toBeChecked();
+  await expect(scheme.getByRole('radio', { name: 'Dark' })).toBeChecked();
+  await scheme.getByRole('radio', { name: 'Auto' }).click();
   await expect(html).toHaveAttribute('data-theme', 'light');
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(html).toHaveAttribute('data-theme', 'dark');
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Settings...' }).click();
-  await page.getByLabel('Theme').selectOption('light');
-  await page.keyboard.press('Escape');
+  await scheme.getByRole('radio', { name: 'Light' }).click();
   await expect(html).toHaveAttribute('data-theme', 'light');
+  await theme.getByRole('radio', { name: 'Nord (dark only)' }).click();
+  await expect(html).toHaveAttribute('data-palette', 'nord');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await theme.getByRole('radio', { name: 'Gruvbox' }).click();
+  await expect(html).toHaveAttribute('data-palette', 'gruvbox');
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await room(page, 'Edit profiles');
 
   // The busy overlay follows state.operation and the frame turns inert.
   await page.evaluate(() => window.__fakeCore!.startOperation('save'));
@@ -66,8 +80,9 @@ test('frame: handshake, theme, busy overlay and an error, against the fake backe
   // A reload asks for the state again and keeps the theme choice.
   await page.reload();
   await expect(status).toContainText('Not connected');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Settings...' }).click();
-  await expect(page.getByLabel('Theme')).toHaveValue('light');
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(html).toHaveAttribute('data-palette', 'gruvbox');
+  await room(page, 'Settings');
+  await expect(theme.getByRole('radio', { name: 'Gruvbox' })).toBeChecked();
+  await expect(scheme.getByRole('radio', { name: 'Light' })).toBeChecked();
 });
