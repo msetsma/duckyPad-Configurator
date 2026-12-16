@@ -3,7 +3,7 @@ import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { Button } from './Button';
 import type { KeyView, MoveKey, ProfileView, SelectKey, SetLandscape, State, TurnPage, UndoKeyEdit } from './generated/core-protocol';
 import {
-  arrowTarget, channelCaption, encoderCaption, encoderKnob, encoderName, isChannel, isEncoder, portraitCell, switchCaption,
+  arrowTarget, channelCaption, encoderCaption, encoderKnob, encoderTitle, encoderName, isChannel, isEncoder, portraitCell, switchCaption,
   switchColumns, switchOrder,
 } from './keyGrid';
 import { undoLabel } from './keyUndo';
@@ -160,7 +160,7 @@ ${profile.name}`;
       gridRow: cell?.row, gridColumn: cell?.column,
     } as CSSProperties;
     const content = <>
-      <span className="key-number">{caption(slot)}</span>
+      <span className="key-number" title={isEncoder(slot) ? encoderTitle(slot) : undefined}>{caption(slot)}</span>
       {key ? <span className="key-label">{nameless ? '(no name)' : key.label}
         {nameless && !isEncoder(slot) && key.name_line2 && <small>{key.name_line2}</small>}
       </span> : <span className="empty-key" aria-hidden="true">+</span>}

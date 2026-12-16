@@ -305,11 +305,12 @@ describe('layout (G9, G10, G11, G13)', () => {
     expect(order.slice(0, 5)).toEqual(['Key 4, empty', 'Key 8, empty', 'Key 12, empty', 'Key 16, empty', 'Key 20, empty']);
   });
 
-  it('encoders show RE captions, the module page turns', async () => {
+  it('encoders show knob captions in words, the module page turns', async () => {
     const user = userEvent.setup();
     const { send } = setup();
     expect(within(screen.getByRole('list', { name: 'Encoders' })).getAllByRole('listitem').map((li) => li.querySelector('.key-number')?.textContent))
-      .toEqual(['RE1 →', 'RE1 ←', 'RE1 ↓', 'RE2 →', 'RE2 ←', 'RE2 ↓']);
+      .toEqual(['Knob 1 ↻ right', 'Knob 1 ↺ left', 'Knob 1 ↓ push', 'Knob 2 ↻ right', 'Knob 2 ↺ left', 'Knob 2 ↓ push']);
+    expect(screen.getByText('Knob 2 ↓ push')).toHaveAttribute('title', 'Lower knob: push it down');
     expect(within(screen.getByRole('list', { name: 'Expansion channels' })).getAllByRole('listitem')).toHaveLength(8);
     await user.click(screen.getByRole('button', { name: 'Next module' }));
     await user.click(screen.getByRole('button', { name: 'Previous module' }));
