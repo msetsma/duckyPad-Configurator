@@ -11,7 +11,7 @@ This is fork `msetsma/duckyPad-Configurator`. Push to `origin`, never to `upstre
 
 ## Real devices and private data
 
-- Never Connect, Save, `push` or `flash` to a real pad unless that is the task. `flash --dry-run` is free. The `tools/hw/dp_ctl.py` commands info, goto, next, prev, sleep, wake and led are free; put the pad back on its profile after. Run `reboot` only when the task needs it.
+- Agents may use the owner's real pad without asking (owner decision 2026-12-16): Connect, Save, Deploy, `push`, `flash`, `reboot` and every `tools/hw/dp_ctl.py` command. Put the pad back on its profile after.
 - `DUCKYPAD_REAL_CORPUS` is private user data. Read it in place; never copy or commit it.
 - Only the owner runs `tools/mcp_evals` (paid model calls).
 
