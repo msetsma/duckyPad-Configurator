@@ -21,6 +21,7 @@ The store keeps no state, and nothing here touches a pad.
 import json
 import os
 import re
+import shutil
 import tempfile
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -266,6 +267,15 @@ class PadCopyStore:
             raise PadCopyError(f'{path} is unreadable; it is left as it is')
         _write_atomic(path, _encoded(record))
         return PadCopy(copy.folder, record)
+
+    def discard(self, copy: PadCopy) -> None:
+        """Delete ``copy``'s folder: only for a copy Connect made and then could not fill (case A)."""
+        if copy.folder.parent != self.pads or not _FOLDER.match(copy.folder.name):
+            raise PadCopyError(f'{copy.folder} is not a pad copy in {self.pads}')
+        try:
+            shutil.rmtree(copy.folder)
+        except OSError as e:
+            raise PadCopyError(f'could not remove {copy.folder}: {e}') from e
 
     def read_last_open(self) -> PadCopy | None:
         """The copy named in ``last_open.json``; None when it is missing, unreadable or gone."""

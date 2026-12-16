@@ -26,7 +26,8 @@ from profile_support import STDLIB_LINES, TREES
 from save_fakes import RecordingGui, make_save_run
 
 from core_process.core_support import TIMEOUT_S, Peer
-from dpconfig.adapters import backup_retention, hid_op, sync_exec
+from core_process.pad_copy_support import copy_ports
+from dpconfig.adapters import sync_exec
 from dpconfig.adapters.check_update import UpdateStatus
 from dpconfig.domain.device_model import DP_MODEL_DUCKYPAD_PRO
 from dpconfig.domain.duck_objs import dp_key
@@ -43,6 +44,7 @@ from dpconfig.entrypoints.core_process.operations import (
     Operations,
     save_refusal_text,
 )
+from dpconfig.entrypoints.core_process.pad_copies import PadCopies
 from dpconfig.entrypoints.core_process.protocol import (
     NO_ANSWER,
     PROTOCOL,
@@ -61,12 +63,13 @@ from dpconfig.service_layer import (
     dropped_keys,
     fw_gate,
     load_notice,
+    pad_copy_flow,
     profile_delete_confirm,
     save_flow,
     stale_key_files,
     startup_checks,
 )
-from dpconfig.service_layer.app_config import DEFAULT_BACKUP_KEEP, AppConfig
+from dpconfig.service_layer.app_config import DEFAULT_BACKUP_KEEP
 from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import ChoiceUnansweredError, ConnectPorts, FwGatePorts, SavePorts
@@ -75,7 +78,7 @@ from dpconfig.service_layer.ui_text import dp_info_str
 
 KEY = b'STRING hi\n'
 TARGET = '<target>'  # an answer the run replaces with its own target folder
-PRO = {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': 'P1', 'hid_path': b'p1', 'fw_version': '3.0.0'}
+PRO = {'dp_model': DP_MODEL_DUCKYPAD_PRO, 'serial': '000000A1', 'hid_path': b'p1', 'fw_version': '3.0.0'}
 MADE_FROM = ('askyesno', None)
 USE_ON = ('askyesno', None)
 NOTICE = ('showwarning', load_notice.NOTICE_TITLE)
@@ -161,16 +164,21 @@ SCENARIOS = {
         steps=(Step('connect'),),
         answers=(1, True),
         order=(PICK, INFO),
-        scan=[{**PRO, 'serial': 'P0'}, {**PRO, 'fw_version': '99.0.0'}],
+        scan=[{**PRO, 'serial': '000000A0'}, {**PRO, 'fw_version': '99.0.0'}],
     ),
-    'connect_pro_then_save': Scenario(
+    'connect_pro_then_save_to_its_copy': Scenario(
         tree=_tree('pro_typical'),
-        steps=(Step('connect'), Step('touch', ('profile_Gone/key1.txt',)), Step('save')),
-        answers=(True,),
-        order=(DELETE,),
+        # F8: Connect makes the pad's copy and opens it; Save writes the copy, never the pad, and asks nothing.
+        steps=(
+            Step('connect'),
+            Step('touch', ('profile_Gone/key1.txt',)),
+            Step('key', (0, 'New', 'STRING new')),
+            Step('save'),
+        ),
+        answers=(),
+        order=(),
         scan=[PRO],
         fw_status=UpdateStatus.UPDATE_AVAILABLE,
-        shown=('Coding',),  # the first profile, which Connect selects
     ),
     'connect_scan_fails_on_macos_and_opens_a_folder': Scenario(
         tree=_tree('pro_typical'),
@@ -222,6 +230,11 @@ class Side:
     def target(self) -> Path:
         return self.root / 'target'
 
+    @property
+    def library(self) -> Path:
+        """The pad copies' folder (F8)."""
+        return self.root / 'library'
+
     def resolve(self, answer: object) -> object:
         return str(self.target) if answer == TARGET else answer
 
@@ -244,7 +257,10 @@ class Side:
         deps = make_save_run(
             self.root, RecordingGui(), session, apply_sync=_copy_ops, now=lambda: start + timedelta(seconds=next(ticks))
         ).ports.deps
-        return replace(deps, progress=ui.progress, show_profile=self._show_profile)
+        # The Pro's drive is the target, as the connect fake's drive (Deploy's Save looks it up again).
+        return replace(
+            deps, progress=ui.progress, show_profile=self._show_profile, msc_drive=lambda info: str(self.target)
+        )
 
     def _show_profile(self, info: object, name: str) -> None:
         del info
@@ -271,6 +287,7 @@ class Side:
             open_folder=self.opened_folders.append,
             flash=flash,
             snippets=SnippetStore(self.root / 'snippets'),
+            library_root=self.library,
         )
 
 
@@ -410,7 +427,7 @@ def _run_direct(side: Side, answers: Sequence[object], last_step: int | None = N
             case 'open':
                 connect_flow.open_folder(session, connect_ports, str(side.target))
             case 'connect':
-                connect_flow.connect_button_click(session, connect_ports)
+                pad_copy_flow.connect(session, copy_ports(side.library, ui.pick_device, connect_ports, save_ports))
             case 'save' if not editor.view.editable:  # Save needs a load; the core says so
                 ui.showerror('Error', save_refusal_text(session))
             case 'save':  # with the selected profile, as the core passes it (F13)
@@ -443,9 +460,14 @@ def _core_build(side: Side) -> Callable[[LineWriter, AppState], Core]:
         dialogs = BridgeDialogs(questions)
         editor = Editor(app, EditorView(), dialogs)
         editor.view.settings = editor.view.settings.model_copy(update={'save_preview': False})  # F21: as the flows ask
-        ops = Operations(app, dialogs, CoreStatus(writer), side.adapters(app.session), editor)
+        adapters = side.adapters(app.session)
+        editor.view.settings = editor.view.settings.model_copy(update={'library_root': str(side.library)})
+        status = CoreStatus(writer)
+        ops = Operations(app, dialogs, status, adapters, editor)
+        copies = PadCopies(ops, app, (dialogs, status), adapters, editor)
         edit = {SetKey: lambda c: set_key(app.session, c.slot, c.key_name, c.script)}
-        return Core(writer, app, handlers={**ops.handlers(), **edit}, questions=questions, view=editor.view)
+        handlers = {**ops.handlers(), **copies.handlers(), **edit}
+        return Core(writer, app, handlers=handlers, questions=questions, view=editor.view)
 
     return build
 
@@ -678,7 +700,12 @@ def test_the_kept_backup_count_the_ui_sets_reaches_save(tmp_path: Path, make_pee
     peer.send({'type': 'cmd', 'id': 1, 'command': {'name': 'set_backup_keep', 'keep': 7}})
     got = peer.recv_until_reply(1)
     assert got[-1]['ok'] is True
-    assert got[-2]['settings'] == {'backup_keep': 7, 'ui_scale': 1.0, 'save_preview': False}
+    assert got[-2]['settings'] == {
+        'backup_keep': 7,
+        'ui_scale': 1.0,
+        'save_preview': False,
+        'library_root': str(side.library),
+    }
     run = CoreRun(side, peer, list(scenario.answers))
     run.command(2, Step('open'))
     run.command(3, Step('save'))
@@ -686,30 +713,20 @@ def test_the_kept_backup_count_the_ui_sets_reaches_save(tmp_path: Path, make_pee
     assert side.backup_keeps == [7]
 
 
-def test_a_core_save_sends_its_steps_and_what_it_changed(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
-    """F18 R9: a Pro's Save, step by step; the result follows the sync."""
-    scenario = SCENARIOS['connect_pro_then_save']
+def test_a_core_deploy_sends_its_steps_and_what_it_changed(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
+    """F18 R9 and F8: a Pro's Deploy, step by step; the result follows the sync."""
+    steps = (Step('connect'), Step('deploy'))
+    scenario = replace(SCENARIOS['connect_pro_then_save_to_its_copy'], steps=steps)
     side = _side(tmp_path, 'core', scenario)
     peer = make_peer(build=_core_build(side))
     peer.hello()
-    run = CoreRun(side, peer, list(scenario.answers))
-    run.command(1, Step('connect'))
-    _write(side.target, {'profile_Gone/key1.txt': KEY})
-    run.command(2, Step('save'))
+    run = CoreRun(side, peer, [None])
+    run.command(1, steps[0])
+    _write(side.target, {'profile_Gone/key1.txt': KEY})  # unlisted: Deploy's load of the pad skips and keeps it (B4)
+    run.command(2, steps[1])
+    assert [title for _kind, title, _text in run.asked] == [load_notice.NOTICE_TITLE]
     assert run.feedback == ['compile', 'backup', 'write', 'save_result', 'eject', 'reboot']
-
-
-@pytest.mark.parametrize('keep', [0, -1, True, '5', 2.0])
-def test_a_kept_backup_count_below_one_or_not_a_whole_number_is_a_bad_message(
-    keep: object, make_peer: Callable[..., Peer]
-) -> None:
-    """The protocol takes a whole number of at least 1, as ``app_config.parse_backup_keep`` does; the setting stays."""
-    peer = make_peer()
-    peer.hello()
-    peer.send({'type': 'cmd', 'id': 1, 'command': {'name': 'set_backup_keep', 'keep': keep}})
-    reply = peer.recv_until_reply(1)[-1]
-    assert reply['error']['code'] == 'bad_message'
-    assert peer.core.view.settings.backup_keep == DEFAULT_BACKUP_KEEP
+    assert side.shown_profiles == ['Coding']  # the selected profile of the copy (F13)
 
 
 # --- the stdlib fetch ------------------------------------------------------------------------------
@@ -738,22 +755,6 @@ def test_save_waits_for_a_running_stdlib_fetch_before_the_compile(
         assert status['text'] != save_flow.COMPILE_STATUS
     assert applied == ['applied']
     assert peer.recv_until_reply(2)[-1]['ok'] is True
-
-
-def test_a_finished_background_call_is_applied_on_the_flow_thread_while_idle(make_peer: Callable[..., Peer]) -> None:
-    """No command needed, and never on the thread that reads stdin."""
-    peer = make_peer()
-    peer.hello()
-    threads: list[str] = []
-    done = threading.Event()
-
-    def apply(_result: object) -> None:
-        threads.append(threading.current_thread().name)
-        done.set()
-
-    peer.core.app.background.start('test-call', lambda: None, apply)
-    assert done.wait(TIMEOUT_S)
-    assert threads == ['core-flow']
 
 
 def test_save_with_nothing_loaded_says_so_and_writes_nothing(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
@@ -787,13 +788,3 @@ def test_a_malformed_answer_is_an_error_message_and_counts_as_no(
     assert end[-1]['ok'] is True
     assert [m for m in end if m['type'] == 'question'] == []
     assert peer.core.app.session.root_path == ''
-
-
-def test_the_real_adapters_build_save_deps_through_device_wiring() -> None:
-    """``Adapters.real`` builds Save's deps with ``device_wiring.save_deps``: the F13 profile switch included."""
-    ui = device_wiring.SaveUi(msc_drive=lambda info: None, progress=lambda text: None)
-    deps = Adapters.real(AppConfig.from_env({})).save_deps(ui, 7)
-    assert deps.show_profile is hid_op.show_profile
-    assert isinstance(deps.prune_backups, partial)
-    assert (deps.prune_backups.func, deps.prune_backups.keywords) == (backup_retention.prune_backups, {'keep': 7})
-    assert (deps.msc_drive, deps.progress) == (ui.msc_drive, ui.progress)

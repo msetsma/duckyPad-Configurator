@@ -54,6 +54,7 @@ from dpconfig.service_layer import connect_flow, drive_wait, fw_gate, save_flow
 from dpconfig.service_layer.app_config import AppConfig
 from dpconfig.service_layer.flash import HeldLock, one_core_lock
 from dpconfig.service_layer.load_notice import SkippedOnLoad
+from dpconfig.service_layer.model_snapshot import ModelSnapshot, take_snapshot
 from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.ui_ports import (
     ConnectDeps,
@@ -179,13 +180,15 @@ class PushUi:
 @dataclass(frozen=True)
 class PushTarget:
     """What ``prepare`` loaded and ``write`` saves: the session (the folder as the model, the target's
-    load report) and the ports Connect used."""
+    load report), the ports Connect used, and ``loaded``, the target's model as Connect loaded it (F8's
+    Deploy compares it with the pad as its last Deploy left it)."""
 
     session: Session
     request: PushRequest
     adapters: PushAdapters
     ui: PushUi
     connect: ConnectPorts
+    loaded: ModelSnapshot
 
 
 def _no_update_check(info: DeviceInfo) -> int:
@@ -385,12 +388,14 @@ def _use_folder(session: Session, folder: str, loaded: LoadedTree) -> None:
         session.settings.user_header_line_list = loaded.user_header
 
 
-def _load_target(session: Session, ports: ConnectPorts, request: PushRequest, ui: PushUi) -> bool:
-    """Every device step of ``prepare``, run while it holds the one-core lock; False when no target loaded."""
+def _load_target(session: Session, ports: ConnectPorts, request: PushRequest, ui: PushUi) -> ModelSnapshot | None:
+    """Every device step of ``prepare``, run while it holds the one-core lock: the target's model as loaded,
+    None when no target loaded."""
     _connect(session, ports, request)
     if not ui.grid.editable:
         console.error('push: nothing was loaded from the target, so nothing was written')
-        return False
+        return None
+    target = take_snapshot(session.profiles, session.settings)
 
     folder_model = request.folder_model
     if folder_model is None:
@@ -401,7 +406,7 @@ def _load_target(session: Session, ports: ConnectPorts, request: PushRequest, ui
     _use_folder(session, request.folder, loaded)
     if request.allow_skipped:
         _protect_left_out(session, loaded.report)
-    return True
+    return target
 
 
 @contextmanager
@@ -420,7 +425,7 @@ def prepare(request: PushRequest, adapters: PushAdapters, ui: PushUi) -> Iterato
     _guard_left_out(request, first.report)
     with one_core_lock(adapters.lock, PushError):
         loaded = _load_target(session, ports, request, ui)
-        yield PushTarget(session, request, adapters, ui, ports) if loaded else None
+        yield None if loaded is None else PushTarget(session, request, adapters, ui, ports, loaded)
 
 
 def write(target: PushTarget) -> None:

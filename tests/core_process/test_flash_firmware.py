@@ -574,6 +574,29 @@ def test_unsaved_changes_are_asked_about_before_the_first_write_to_the_connected
         assert _session_of(rig) == before
 
 
+@pytest.mark.parametrize('answer', [False, True])
+def test_a_pad_copy_with_unsaved_edits_is_asked_about_before_the_first_write(
+    tmp_path: Path, make_peer: Callable[..., Peer], answer: bool
+) -> None:
+    """F8 owner decision 2026-12-16: a flash with a pad copy open asks about its unsaved edits, as other flows do."""
+    rig = _rig(tmp_path, make_peer)
+    assert rig.run({'name': 'set_library_root', 'path': str(rig.side.library)}, cid=8).reply['ok'] is True
+    assert rig.run({'name': 'new_pad_copy', 'model': 'pro', 'pad_name': 'Desk'}, cid=9).reply['ok'] is True
+    assert rig.run({'name': 'new_profile', 'new_name': 'Fresh'}, cid=10).reply['ok'] is True
+    assert rig.peer.core.app.session.has_unsaved_changes()
+
+    run = rig.run(LATEST, {firmware.UNSAVED_TITLE: answer})
+
+    assert run.asked[0] == ('askyesno_warning', firmware.UNSAVED_TITLE, firmware.COPY_UNSAVED_TEXT)
+    if answer:
+        assert _titles(run)[1] == ('askyesno_warning', CONFIRM_TITLE)
+        assert rig.peer.core.view.editable is True  # the flash leaves the copy and Save as they were
+        assert rig.peer.core.app.session.has_unsaved_changes()
+    else:
+        assert len(run.asked) == 1
+        assert rig.pad.writes() == []
+
+
 def test_the_flash_runs_the_pending_text_edits_first(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
     rig = _rig(tmp_path, make_peer, scan_result=[])
     flushes = len(rig.peer.flushes)

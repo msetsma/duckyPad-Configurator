@@ -97,7 +97,7 @@ test('a long preview shows the removed profiles first, and the keyboard scrolls 
       kind: 'save_preview', title: 'Save these changes?',
       message: 'Save makes the duckyPad match the app. Nothing is written until you press Save.',
       buttons: { yes: 'Save', no: 'Cancel', danger: true },
-      preview: { added: [], changed: Array.from({ length: 30 }, (_, i) => `Profile ${i}`), removed: ['Gone'], other: true },
+      preview: { added: [], changed: Array.from({ length: 30 }, (_, i) => `Profile ${i}`), removed: ['Gone'], other: true, pad_changed: [] },
     });
   });
   const preview = page.getByRole('alertdialog', { name: 'Save these changes?' });

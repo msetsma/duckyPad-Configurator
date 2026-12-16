@@ -144,7 +144,8 @@
           "Coding",
           "Gaming"
         ],
-        "other": true
+        "other": true,
+        "pad_changed": []
       }
     },
     {
@@ -185,7 +186,8 @@
           "Coding",
           "Gaming"
         ],
-        "other": true
+        "other": true,
+        "pad_changed": []
       }
     },
     {

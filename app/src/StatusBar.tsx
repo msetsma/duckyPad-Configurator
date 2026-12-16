@@ -3,7 +3,7 @@ import { Button } from './Button';
 import type { CoreView } from './core/client';
 import { ConnectButton, FirmwareLabel, FirmwareUpdateButtons } from './DeviceControls';
 import type { Command, Reply, State } from './generated/core-protocol';
-import { SaveButton } from './SaveButton';
+import { DeployButton, SaveButton } from './SaveButton';
 import { SaveSteps } from './SaveSteps';
 import { saveResultText, statusLine } from './status';
 
@@ -59,6 +59,7 @@ export function StatusBar({ view, state, busy, pending, send }: StatusBarProps) 
           </span>
         )}
         <SaveButton state={state} busy={busy} pending={pending} send={send} />
+        <DeployButton state={state} busy={busy} pending={pending} send={send} />
       </div>
     </footer>
   );

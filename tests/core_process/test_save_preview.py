@@ -95,6 +95,7 @@ def test_the_preview_comes_last_lists_the_changes_and_cancel_writes_nothing(run:
         'changed': ['Media'],
         'removed': ['Coding', 'Gaming'],
         'other': True,
+        'pad_changed': [],
     }
     assert preview['buttons'] == {'yes': 'Save', 'no': 'Cancel', 'danger': True}
     assert run.statuses[-1] == 'Save cancelled'

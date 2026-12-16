@@ -18,7 +18,7 @@ export interface ScriptHost {
   profiles(): ProfileView[];
   setProfile(index: number, profile: ProfileView): void;
   publish(change: Partial<Omit<State, 'type' | 'version'>>): void;
-  ask(question: Omit<Question, 'type' | 'id' | 'choices' | 'devices' | 'buttons' | 'preview'>): Promise<unknown>;
+  ask(question: Omit<Question, 'type' | 'id' | 'choices' | 'devices' | 'buttons' | 'preview' | 'diff'>): Promise<unknown>;
   /** The selected slot's editor without its script and check: the name box text and whether a key is there. */
   keyEditor(profile: ProfileView, slot: number): KeyEditor;
 }

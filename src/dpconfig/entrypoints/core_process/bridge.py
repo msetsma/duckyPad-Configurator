@@ -35,6 +35,7 @@ from dpconfig.adapters.console_log import console
 from dpconfig.entrypoints.core_process.protocol import (
     NO_ANSWER,
     AnswerValue,
+    ConnectDiff,
     DeviceChoice,
     FlushEdit,
     FlushRequest,
@@ -85,6 +86,7 @@ class _Extras:
     choices: tuple[str, ...] = ()
     devices: tuple[DeviceChoice, ...] = ()
     preview: SavePreview | None = None
+    diff: ConnectDiff | None = None
 
 
 _NO_EXTRAS = _Extras()
@@ -176,6 +178,7 @@ class Questions:
                 devices=extras.devices,
                 buttons=_question_buttons(buttons),
                 preview=extras.preview,
+                diff=extras.diff,
             )
             self._writer.send(question_line)
         question.event.wait()  # a failed send has reset already, so this returns
@@ -276,10 +279,17 @@ class BridgeDialogs:
         unanswered = title in CHOICE_WARNINGS
         self._questions.ask(QuestionKind.SHOWWARNING, title, message, unanswered=unanswered, buttons=buttons)
 
-    def ask_save_preview(self, changes: save_changes.SaveChanges, target: str) -> bool:
-        """Save's preview of what it changes on ``target`` ('duckyPad' or 'folder'); True writes (F21)."""
+    def ask_save_preview(self, changes: save_changes.SaveChanges, target: str, pad_changed: Sequence[str] = ()) -> bool:
+        """Save's preview of what it changes on ``target`` ('duckyPad' or 'folder'); True writes (F21).
+
+        ``pad_changed``: at Deploy, the profiles changed on the duckyPad since the last Deploy (F8).
+        """
         preview = SavePreview(
-            added=changes.added, changed=changes.changed, removed=changes.removed, other=changes.other
+            added=changes.added,
+            changed=changes.changed,
+            removed=changes.removed,
+            other=changes.other,
+            pad_changed=tuple(pad_changed),
         )
         answer = self._questions.ask(
             QuestionKind.SAVE_PREVIEW,
@@ -313,6 +323,17 @@ class BridgeDialogs:
         """
         picker = _Extras(tuple(rows), tuple(devices))
         picked = self._questions.ask(QuestionKind.PICK_DEVICE, 'Select a duckyPad', extras=picker)
+        return picked if isinstance(picked, int) and not isinstance(picked, bool) else -1
+
+    def ask_connect_diff(self, title: str, message: str, answers: Sequence[str], diff: ConnectDiff) -> int:
+        """Connect's case D question (F8): the index of the chosen answer, -1 for Cancel or no answer."""
+        extras = _Extras(choices=tuple(answers), diff=diff)
+        picked = self._questions.ask(QuestionKind.CONNECT_DIFF, title, message, extras=extras)
+        return picked if isinstance(picked, int) and not isinstance(picked, bool) else -1
+
+    def pick_row(self, title: str, rows: Sequence[str]) -> int:
+        """A picker of text rows (``pick_device`` with no columns): the chosen row, -1 for Cancel."""
+        picked = self._questions.ask(QuestionKind.PICK_DEVICE, title, extras=_Extras(tuple(rows)))
         return picked if isinstance(picked, int) and not isinstance(picked, bool) else -1
 
 

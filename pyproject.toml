@@ -85,6 +85,8 @@ name = "The service layer never reaches the MCP SDK or pydantic"
 type = "forbidden"
 source_modules = ["dpconfig.service_layer"]
 forbidden_modules = ["mcp", "pydantic"]
+# F8 S3: the service layer opens pad copies through their store, whose records are the pydantic boundary.
+ignore_imports = ["dpconfig.adapters.pad_copy_store -> pydantic"]
 
 [[tool.importlinter.contracts]]
 id = "mcp-local-only"

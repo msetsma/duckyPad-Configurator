@@ -3,7 +3,8 @@
 The same checks and writes as the CLI's ``flash``, with these
 differences: the questions go to the user (``askyesno_warning``; no answer is No, which writes nothing),
 a Pro gets ``flash.CONFIRM_TITLE`` before its first write (after ``UNSAVED_TITLE`` when the flash would
-change the connected duckyPad while the model has unsaved changes), and the result is one message. The
+change the connected duckyPad while the model has unsaved changes, or while a pad copy with unsaved edits is
+open, F8 owner decision 2026-12-16), and the result is one message. The
 core holds the one-core lock for its whole life, so its flash gets ``flash.HeldByCaller`` and never opens
 a second lock on the same file (which would fail, also in the same process). The operation gate keeps
 every other command out while it runs.
@@ -21,6 +22,7 @@ from dpconfig.service_layer.ui_ports import GRID_ERRORS, DeviceInfo
 
 
 __all__ = [
+    'COPY_UNSAVED_TEXT',
     'FILE_TITLE',
     'FLASH_TITLE',
     'MANY_HINT',
@@ -47,6 +49,9 @@ UNSAVED_TEXT = (
     'Some changes are not saved. After a firmware update, Save is off until you press Connect, '
     'which loads the duckyPad again and replaces them.\n\nUpdate the firmware without saving?'
 )
+# F8: asked before the first write while a pad copy with unsaved edits is open (owner decision 2026-12-16).
+# The flash leaves the copy as it is; the question is the one every flow that leaves unsaved edits asks.
+COPY_UNSAVED_TEXT = 'Some changes are not saved.\n\nUpdate the firmware without saving?'
 RECONNECT_TEXT = 'Save is off until you press Connect again.'
 _MODEL_NAMES = {model: name for name, model in MODELS.items()}
 _MODEL_TITLES = {DP_MODEL_DUCKYPAD_PRO: 'duckyPad Pro', DP_MODEL_OG_DUCKYPAD: 'duckyPad 2020'}
@@ -139,7 +144,10 @@ def _ui(dialogs: FlashDialogs, progress: Callable[[str], object], session: Sessi
     connected = connected_info(session.device)
 
     def write_question(info: DeviceInfo) -> tuple[str, str] | None:
-        """``UNSAVED_TITLE`` before the first write to the connected duckyPad while the model has unsaved changes."""
+        """``UNSAVED_TITLE`` before the first write to the connected duckyPad, or with a pad copy open, while the
+        model has unsaved changes."""
+        if session.pad_copy is not None:
+            return (UNSAVED_TITLE, COPY_UNSAVED_TEXT) if _has_unsaved(session) else None
         is_connected = connected is not None and info.get('serial') == connected.get('serial')
         return (UNSAVED_TITLE, UNSAVED_TEXT) if is_connected and _has_unsaved(session) else None
 

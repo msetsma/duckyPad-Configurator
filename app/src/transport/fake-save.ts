@@ -5,8 +5,8 @@
 // last question before the writes is the preview of what the sync changes (F21).
 import type { ConnectionKind, Question, SaveResult, SaveStep, SaveStepName, State } from '../generated/core-protocol';
 
-type Ask = (question: Omit<Question, 'type' | 'id' | 'choices' | 'devices' | 'buttons' | 'preview'>
-  & Partial<Pick<Question, 'buttons' | 'preview'>>) => Promise<unknown>;
+type Ask = (question: Omit<Question, 'type' | 'id' | 'choices' | 'devices' | 'buttons' | 'preview' | 'diff'>
+  & Partial<Pick<Question, 'buttons' | 'preview' | 'diff'>>) => Promise<unknown>;
 type Step = (name: SaveStepName) => void;
 
 /** `save_feedback.planned_steps` by the target. */
@@ -104,7 +104,7 @@ async function previewed(host: SaveHost, target: string): Promise<boolean> {
   return (await host.ask({
     kind: 'save_preview', title: 'Save these changes?',
     message: `Save makes the ${target} match the app. Nothing is written until you press Save.`,
-    buttons: { yes: 'Save', no: 'Cancel', danger: removed.length > 0 }, preview: { added, changed, removed, other },
+    buttons: { yes: 'Save', no: 'Cancel', danger: removed.length > 0 }, preview: { added, changed, removed, other, pad_changed: [] },
   })) === true;
 }
 

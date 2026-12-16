@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from profile_support import TREES
 
 from core_process.core_support import Peer
 from core_process.test_flush_close_transfer import Rig, _build
@@ -26,7 +25,7 @@ from dpconfig.service_layer.ui_text import dp_info_str
 
 
 UNKNOWN = {'text': 'Firmware: Unknown', 'update_available': False}
-DP20 = {'dp_model': DP_MODEL_OG_DUCKYPAD, 'serial': 'D7', 'hid_path': b'd7', 'fw_version': '3.1.0'}
+DP20 = {'dp_model': DP_MODEL_OG_DUCKYPAD, 'serial': '000000D7', 'hid_path': b'd7', 'fw_version': '3.1.0'}
 PRO_URL = fw_window.FW_UPDATE_URLS[DP_MODEL_DUCKYPAD_PRO]
 DP20_URL = fw_window.FW_UPDATE_URLS[DP_MODEL_OG_DUCKYPAD]
 
@@ -61,7 +60,8 @@ def test_the_firmware_label_names_the_connected_pro_and_its_click_opens_the_upda
     assert rig.side.opened_urls == []  # nothing to update before a Connect
 
     state = _connect(rig)
-    assert state['connection'] == 'usb_drive'
+    # F8: Connect opens the pad's copy, a local folder; the label names the copy's pad
+    assert (state['connection'], state['pad_connected']) == ('local_dir', True)
     assert state['fw_update'] == {'text': 'Firmware (3.0.0): Update available! Click me!', 'update_available': True}
     rig.ok({'name': 'open_link', 'link': 'firmware_update'})
     assert rig.side.opened_urls == [PRO_URL]
@@ -83,8 +83,8 @@ def test_an_up_to_date_label_offers_no_page(tmp_path: Path, make_peer: Callable[
 def test_a_2020_connects_over_hid_with_its_own_label_and_page(tmp_path: Path, make_peer: Callable[..., Peer]) -> None:
     rig = _rig(tmp_path, make_peer, [DP20], UpdateStatus.UPDATE_AVAILABLE)
     state = _connect(rig)
-    assert (state['connection'], state['device_model']) == ('hid', 'dp20')
-    assert state['root_path'] == str(TREES / 'dp20_typical')
+    assert (state['connection'], state['device_model'], state['pad_connected']) == ('local_dir', 'dp20', True)
+    assert state['pad_copy']['serial'] == '000000D7'  # F8: the pad's copy, made from its card
     assert state['fw_update']['text'] == 'Firmware (3.1.0): Update available! Click me!'
     rig.ok({'name': 'open_link', 'link': 'firmware_update'})
     assert rig.side.opened_urls == [DP20_URL]
@@ -96,7 +96,7 @@ def test_a_refused_duckypad_never_shows_its_label_and_the_one_before_comes_back(
     scan: list[Mapping[str, object]] = [PRO]
     rig = _rig(tmp_path, make_peer, scan, UpdateStatus.UPDATE_AVAILABLE)
     before = _connect(rig)
-    scan[:] = [{**PRO, 'serial': 'P9', 'fw_version': '99.0.0'}]  # too new: the gate refuses it (D7)
+    scan[:] = [{**PRO, 'serial': '000000F9', 'fw_version': '99.0.0'}]  # too new: the gate refuses it (D7)
 
     after = _connect(rig, {'Info': False})
     assert rig.asked[-1][0:2] == ('askokcancel', 'Info')
@@ -118,7 +118,7 @@ def test_the_device_picker_sends_its_rows_as_columns_and_cancel_loads_nothing(
     assert question['choices'] == [dp_info_str(info) for info in devices]
     assert question['devices'] == [
         {'model': 'duckyPad Pro', 'serial': 'P0', 'firmware': '3.0.0'},
-        {'model': 'duckyPad(2020)', 'serial': 'D7', 'firmware': '3.1.0'},
+        {'model': 'duckyPad(2020)', 'serial': '000000D7', 'firmware': '3.1.0'},
     ]
     rig.peer.answer(question['id'], -1)
     reply = rig.peer.recv_until_type('reply')
@@ -155,7 +155,7 @@ def test_a_scan_that_finds_nothing_keeps_its_hint_until_one_finds_a_duckypad(
 
     scan[:] = [PRO]
     state = _connect(rig)
-    assert (state['connection'], state['connect_hint']) == ('usb_drive', None)
+    assert (state['pad_connected'], state['connect_hint']) == (True, None)
 
 
 @pytest.mark.parametrize(

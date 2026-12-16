@@ -73,14 +73,18 @@ Three snapshots are compared, each a `model_snapshot.ModelSnapshot` (the model a
 
 | Case | Condition | What Connect does |
 |---|---|---|
-| A. No copy | no folder for this pad, no unlinked copy chosen | Make the copy from P (Save's local write into the new folder), set L to P, open it. Status: "On the pad". |
+| A. No copy | no folder for this pad, no unlinked copy chosen | Make the copy from P (a plain tree write and a local sync, below), set L to P, open it. Status: "On the pad". |
 | B. Same | P equals C | Open the copy. Status: "On the pad". |
 | C. Copy ahead | P equals L, C differs | Open the copy. Status: "Not deployed (N profiles)". |
 | D. Pad changed | P differs from L and from C, or L is unknown | Ask (below). |
 
 Case D asks "The duckyPad was changed since your last Deploy", with the profiles changed on the pad, only on the pad, only in the copy and changed in the copy (each list cut at 12, as the other Save questions), and three answers:
 
-- **Use the duckyPad's profiles**: Save P into the copy. That is a local Save, so the copy's old state goes to `profile_backups/<backup>_device_before_save/` first (§6.6 of [user-flows.md](user-flows.md)). Then set L to P and open the copy.
+- **Use the duckyPad's profiles**: write P into the copy. The copy's old state goes to `profile_backups/<backup>_device_before_save/` first (§6.6 of [user-flows.md](user-flows.md)). Then set L to P and open the copy.
+
+Filling the copy from P (case A and "Use the duckyPad's profiles") is not a Save (owner decision 2026-12-16): the tree writer writes P's sources, with no compile, then a local sync makes the copy equal to them. None of Save's refusals run, so a pad whose keys do not compile or whose names Save refuses still opens, and the owner fixes it in the copy; the next Save or Deploy checks and compiles it. A copy case A made and could not fill is removed again.
+
+An unlinked copy picked for the pad is linked (folder renamed, serial written) only after the answer is "Use the duckyPad's profiles" or "Keep my copy", or when no question is asked; Cancel leaves it unlinked (owner decision 2026-12-16).
 - **Keep my copy**: open the copy. L stays, so Deploy warns again (§4).
 - **Cancel** (the default): nothing changes. The previous copy stays open, as a failed Connect restores the previous target today (B6).
 
@@ -114,6 +118,7 @@ Cost: Deploy scans and loads the pad again, so on a 2020 it dumps the card again
 
 Save writes the editor's model into the open copy: `save_flow.save_click` with a local-folder target (§3 of [user-flows.md](user-flows.md)). It runs with or without a pad.
 
+- A Save into a pad copy always writes `user_header.txt`, empty when there is no header, so Deploy writes the copy's header, never the pad's (owner decision 2026-12-16).
 - Every check before the write stays: linked folders and files, profile count, names, dropped keys for a 2020 copy (B69), compile, the new backup in `profile_backups/`, the plan, the stale key files question (§6.7), the folder backup (§6.6).
 - "Delete profiles?" (§6.5) is not asked for a pad copy (owner decision). The folder backup before every Save keeps the copy's old profiles.
 - The Save preview (F21) is not shown for a pad copy; it moves to Deploy. Settings "Show Save preview" becomes "Show Deploy preview". An opened folder keeps today's preview and questions.
@@ -134,7 +139,7 @@ Save writes the editor's model into the open copy: `save_flow.save_click` with a
 - A profile is marked when no saved profile has its name (new or renamed), when its settings or any of its keys differ, or when its place in the list changed. A key slot is marked when its key differs from the saved one, also when it was added or removed (the empty slot then shows the mark). An edited user header marks the header editor's entry.
 - Removed profiles have no row: the status bar count includes them ("1 removed").
 - The status bar shows: the copy's name, whether its pad is connected, "N unsaved" (marked profiles plus removed ones plus the header), the Deploy line ("On the pad", "Not deployed (N profiles)", "Pad changed since last Deploy" or "Not deployed yet" for an unlinked copy), Save and Deploy.
-- The close guard (B40) and Connect (B142) keep asking about unsaved edits. Saved but not deployed is not data at risk, so closing does not ask about it.
+- The close guard (B40) and Connect (B142) keep asking about unsaved edits. So does a firmware flash while a pad copy with unsaved edits is open (owner decision 2026-12-16), though the flash leaves the copy as it is. Saved but not deployed is not data at risk, so closing does not ask about it.
 
 ### 8. Launch
 
@@ -203,9 +208,10 @@ This plan carries no test plan (owner rule 2026-12-15): tests follow the project
 
 ## S3. feat(core): Save writes the copy, Connect opens it, Deploy writes the pad
 
-- [ ] Depends on: S1, S2.
-- [ ] Files: `src/dpconfig/service_layer/connect_flow.py`, a new `service_layer/deploy_flow.py`, `service_layer/save_flow.py` (no delete question and no preview for a pad copy), `service_layer/session.py` (the open copy, L), `entrypoints/core_process/operations.py`, `protocol.py`, `state_records.py`, `ts_types.py` and the generated page types, the fake backend, `docs/user-flows.md` (§2, §3, §6, a new Deploy section), `docs/architecture.md`, `docs/f2-new-ui/core-protocol.md`.
-- [ ] Change: the core commands `deploy`, `open_pad_copy`, `new_pad_copy`, `rename_pad_copy` and `set_library_root`; the question `connect_diff`; the state fields for the open copy, the pad, the Deploy line and the marks of §7; launch reopens `last_open.json`. A minimal Deploy button next to Save in the page, so the app can reach the pad.
+- [x] Depends on: S1, S2.
+- [x] Files: `src/dpconfig/service_layer/connect_flow.py`, a new `service_layer/deploy_flow.py`, `service_layer/save_flow.py` (no delete question and no preview for a pad copy), `service_layer/session.py` (the open copy, L), `entrypoints/core_process/operations.py`, `protocol.py`, `state_records.py`, `ts_types.py` and the generated page types, the fake backend, `docs/user-flows.md` (§2, §3, §6, a new Deploy section), `docs/architecture.md`, `docs/f2-new-ui/core-protocol.md`.
+- [x] Change: the core commands `deploy`, `open_pad_copy`, `new_pad_copy`, `rename_pad_copy` and `set_library_root`; the question `connect_diff`; the state fields for the open copy, the pad, the Deploy line and the marks of §7; launch reopens `last_open.json`. A minimal Deploy button next to Save in the page, so the app can reach the pad.
+- [x] Review fixes (2026-12-16, owner decisions): the copy is filled from the pad by a plain tree write, with no compile and no Save refusals, and a copy case A could not fill is removed; a picked unlinked copy is linked only after the answer to the question; `last_open.json` follows a link; a Save into a copy always writes `user_header.txt`; a flash with a copy open asks about its unsaved edits.
 - [ ] Owner review before merge.
 
 ## S4. feat(app): Deploy, marks and the status bar

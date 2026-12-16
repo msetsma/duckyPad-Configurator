@@ -32,6 +32,7 @@ import { contractTree, fakeTree } from './fake-tree';
 import { fakeSave, type FakeSaveSetup, type SaveHost } from './fake-save';
 import { DEFAULT_CONNECT, FW_UNKNOWN, fakeConnect, type ConnectHost, type FakeConnectSetup } from './fake-connect';
 import { DEFAULT_FLASH, fakeFlash, type FakeFlashSetup, type FlashHost } from './fake-flash';
+import { FAKE_LIBRARY, connected, runPadCopyCommand, type PadCopyHost } from './fake-pad-copies';
 
 export interface FakeOptions {
   /** The protocol the fake core speaks; another value than the app's makes it refuse the hello. */
@@ -74,7 +75,11 @@ const IDLE: Omit<State, 'version'> = {
   fw_update: FW_UNKNOWN,
   connect_hint: null,
   backups_dir: '/appdata/profile_backups',
-  settings: { backup_keep: 20, ui_scale: 1, save_preview: true },
+  settings: { backup_keep: 20, ui_scale: 1, save_preview: true, library_root: FAKE_LIBRARY },
+  pad_copy: null,
+  pad_connected: false,
+  deploy_line: null,
+  marks: { profiles: [], removed: 0, header: false, count: 0 },
 };
 
 type Waiter = (value: unknown) => void;
@@ -347,6 +352,19 @@ export class FakeCore implements Transport {
         const error = await this.scripts.handle(command);
         return error ? this.reply(msg.id, ...error) : this.reply(msg.id);
       }
+      case 'set_library_root':
+        // The fake has no last-open copy to reopen, so it settles the page's start-up command at once: no flush,
+        // no busy frame, and no question id taken (the core runs it as an operation, F8 §8).
+        await runPadCopyCommand(this.padCopyHost(), command);
+        return this.reply(msg.id);
+      case 'deploy':
+      case 'open_pad_copy':
+      case 'new_pad_copy':
+      case 'rename_pad_copy':
+        return void this.operation(msg.id, command.name, async () => {
+          if ((await this.requestFlush()) === undefined) return 'cancelled';
+          return runPadCopyCommand(this.padCopyHost(), command);
+        });
       case 'save':
         return void this.operation(msg.id, command.name, async () => {
           if ((await this.requestFlush()) === undefined) return 'cancelled';
@@ -470,10 +488,10 @@ export class FakeCore implements Transport {
   }
 
   /** A question of the running command; resolves with the UI's answer, or undefined when a hello settled it. */
-  ask(question: Omit<Question, 'type' | 'id' | 'choices' | 'devices' | 'buttons' | 'preview'>
-    & Partial<Pick<Question, 'choices' | 'devices' | 'buttons' | 'preview'>>): Promise<unknown> {
+  ask(question: Omit<Question, 'type' | 'id' | 'choices' | 'devices' | 'buttons' | 'preview' | 'diff'>
+    & Partial<Pick<Question, 'choices' | 'devices' | 'buttons' | 'preview' | 'diff'>>): Promise<unknown> {
     const id = this.nextQuestion++;
-    this.emit({ type: 'question', id, choices: [], devices: [], buttons: null, preview: null, ...question });
+    this.emit({ type: 'question', id, choices: [], devices: [], buttons: null, preview: null, diff: null, ...question });
     return new Promise((resolve) => this.waiters.set(id, resolve));
   }
 
@@ -517,13 +535,40 @@ export class FakeCore implements Transport {
   // --- internals ---------------------------------------------------------------
 
   /** `profile` with each key's script marks, and a summary per profile row, as the core builds them from the model. */
-  private marked(profile: ProfileView | null): Pick<State, 'profile' | 'profile_summaries'> {
+  private marked(profile: ProfileView | null): Pick<State, 'profile' | 'profile_summaries' | 'marks'> {
     const keys = (p: ProfileView) => p.keys.map((key) => ({ ...key, ...this.scripts.marks(p.name, key) }));
     return {
+      marks: this.unsavedMarks(),
       profile: profile && { ...profile, keys: keys(profile) },
       profile_summaries: this.profiles.map((p) => ({
         bg_color: p.bg_color, keys: p.keys.length, problems: keys(p).reduce((sum, key) => sum + key.problems, 0),
       })),
+    };
+  }
+
+  /** `State.marks` (F8): a row per profile that differs from the saved one of its name, by slot. */
+  private unsavedMarks(): State['marks'] {
+    const saved = new Map(this.savedProfiles.map((p, index) => [p.name, { p, index }]));
+    const rows = this.profiles.map((p, index) => {
+      const twin = saved.get(p.name);
+      const slotsOf = (q: ProfileView | undefined) => new Map((q?.keys ?? []).map((key) => [key.slot, JSON.stringify(key)]));
+      const now = slotsOf(p);
+      const before = slotsOf(twin?.p);
+      const slots = [...new Set([...now.keys(), ...before.keys()])].sort((a, b) => a - b)
+        .filter((slot) => now.get(slot) !== before.get(slot));
+      return { changed: !twin || twin.index !== index || JSON.stringify(twin.p) !== JSON.stringify(p), slots };
+    });
+    const names = new Set(this.profiles.map((p) => p.name));
+    const removed = this.savedProfiles.filter((p) => !names.has(p.name)).length;
+    return { profiles: rows, removed, header: false, count: rows.filter((row) => row.changed).length + removed };
+  }
+
+  private padCopyHost(): PadCopyHost {
+    return {
+      state: () => this.state,
+      ask: (question) => this.ask(question),
+      publish: (change) => this.publish(change),
+      save: () => fakeSave(this.saveHost()),
     };
   }
 
@@ -584,7 +629,10 @@ export class FakeCore implements Transport {
       progress: (text) => this.progress(text),
       openFolder: async () => void await this.openFolder(null),
       reset: () => this.publish({ editable: false, selected_key: null, key_editor: null }),
-      load: (device, root, label) => this.loadTree(root, device.model === 'pro' ? 'pro' : 'dp20', device.model === 'pro' ? 'usb_drive' : 'hid', label),
+      load: async (device, root, label) => {
+        await this.loadTree(root, device.model === 'pro' ? 'pro' : 'dp20', device.model === 'pro' ? 'usb_drive' : 'hid', label);
+        if (device.model !== 'unknown') this.publish(connected(device.model, device.serial)); // F8: the pad's copy opens
+      },
       opened: (link) => void this.opened.push(`link:${link}`),
       hint: (hint) => this.publish({ connect_hint: hint }),
     };
@@ -625,7 +673,8 @@ export class FakeCore implements Transport {
         this.savedProfiles = [...this.profiles];
         this.uncompiled = false;
         this.scripts.markSaved();
-        this.publish({ target_unknown: false, unsaved: false });
+        this.publish({ target_unknown: false, unsaved: false,
+          ...(this.state.pad_copy ? { deploy_line: { state: 'not_deployed', profiles: 1 } as const } : {}) });
       },
     };
   }

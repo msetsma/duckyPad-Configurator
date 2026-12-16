@@ -41,3 +41,18 @@ export function SaveButton({ state, busy, pending, send }: SaveButtonProps) {
     </UiButton>
   );
 }
+
+/**
+ * Deploy (F8 S3, minimal; S4 designs the pair): writes the open pad copy to its duckyPad. On while a linked copy
+ * is open, its pad was found by the last Connect or Deploy, and the page is idle. Unsaved edits are saved first;
+ * the core runs every check of Save and asks every question (core-protocol.md, `deploy`).
+ */
+export function DeployButton({ state, busy, pending, send }: SaveButtonProps) {
+  const enabled = !!state?.pad_copy?.serial && state.pad_connected && !busy && !pending;
+  return (
+    <UiButton render={<Button tier="secondary" />} focusableWhenDisabled={pending} disabled={!enabled}
+      onClick={() => void send({ name: 'deploy' })}>
+      {busy && state?.operation === 'deploy' ? 'Deploying...' : 'Deploy'}
+    </UiButton>
+  );
+}
