@@ -48,10 +48,20 @@ class DeviceLabel:
     label: FirmwareUpdate
 
 
+def _same_pad(a: DeviceInfo, b: DeviceInfo) -> bool:
+    """Whether two scans' records are the same duckyPad (a rescan makes a new record)."""
+    return a is b or (
+        a.get('serial') is not None and (a.get('dp_model'), a.get('serial')) == (b.get('dp_model'), b.get('serial'))
+    )
+
+
 def fw_update_view(held: DeviceLabel | None, device: DuckyPadDevice, pad: DeviceInfo | None = None) -> FirmwareUpdate:
     """``State.fw_update``: the held label while its duckyPad is the connected target, or the open pad copy's
-    pad (``pad``, F8: ``Session.pad``), else "Firmware: Unknown"."""
-    if held is not None and pad is not None and pad is held.info:
+    pad (``pad``, F8: ``Session.pad``), else "Firmware: Unknown".
+
+    The copy's pad is matched by model and serial: Deploy scans again, so its info is a new record of the same pad.
+    """
+    if held is not None and pad is not None and _same_pad(pad, held.info):
         return held.label
     on_device = device.connection_type in {device.usbmsc, device.hidmsg}
     if held is None or not on_device or device.info_dict is not held.info:

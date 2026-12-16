@@ -73,8 +73,10 @@ def test_a_first_connect_makes_the_copy_from_the_pad_and_opens_it(
 def test_save_writes_the_copy_not_the_pad_and_deploy_writes_the_pad(
     tmp_path: Path, make_peer: Callable[..., Peer]
 ) -> None:
-    rig = _rig(tmp_path, make_peer)
+    scan: list[Mapping[str, object]] = [PRO]
+    rig = _rig(tmp_path, make_peer, scan)
     rig.ok({'name': 'connect'})
+    scan[:] = [dict(PRO)]  # each real scan reads the pad again
     pad_before = _snapshot(rig.side.target)
     rig.edit_first_key('STRING copy edit')
     marks = rig.state()['marks']
@@ -87,9 +89,12 @@ def test_save_writes_the_copy_not_the_pad_and_deploy_writes_the_pad(
     assert _snapshot(rig.side.target) == pad_before
     assert b'STRING copy edit' in (rig.side.library / 'pads' / PAD / 'profile_Coding' / 'key1.txt').read_bytes()
 
+    label = rig.state()['fw_update']
+    assert label['text'] != 'Firmware: Unknown'
     rig.ok({'name': 'deploy'})
     assert b'STRING copy edit' in (rig.side.target / 'profile_Coding' / 'key1.txt').read_bytes()
     state = rig.state()
+    assert state['fw_update'] == label  # owner issue 16: the pad Deploy wrote is still the connected one
     assert state['deploy_line'] == {'state': 'on_pad', 'profiles': 0}
     assert state['root_path'] == str(rig.side.library / 'pads' / PAD)  # the editor stays on the copy
     assert _record(rig)['last_deploy']['backup'] is not None
