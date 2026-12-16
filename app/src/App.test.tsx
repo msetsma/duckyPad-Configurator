@@ -38,7 +38,7 @@ describe('app frame', () => {
     act(() => fake.startOperation('save'));
     await waitFor(() => expect(screen.getByTestId('busy-overlay')).toBeInTheDocument());
     expect(status()).toHaveTextContent('Saving...');
-    expect(screen.getByRole('banner').closest('.work')).toHaveAttribute('inert');
+    expect(screen.getByRole('navigation', { name: 'Rooms' }).closest('.work')).toHaveAttribute('inert');
 
     act(() => fake.endOperation());
     await waitFor(() => expect(screen.queryByTestId('busy-overlay')).toBeNull());
@@ -272,8 +272,7 @@ describe('questions, flush and close', () => {
 describe('theme', () => {
   /** The scheme and the theme live in Settings (F18 R10, F24). */
   async function schemePicker() {
-    await userEvent.click(await screen.findByRole('button', { name: /^More/ }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Settings...' }));
+    await userEvent.click(within(await screen.findByRole('navigation', { name: 'Rooms' })).getByRole('button', { name: 'Settings' }));
     return screen.findByRole('radiogroup', { name: 'Light or dark' });
   }
 

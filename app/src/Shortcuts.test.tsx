@@ -80,13 +80,13 @@ describe('shortcuts in the page', () => {
     const { core, user } = await start();
     await openByKey(user);
     expect(commands(core)).toContainEqual({ name: 'open_folder' });
-    expect(selected()).toHaveTextContent('Shortcuts');
+    expect(selected()).toHaveAccessibleName('Shortcuts');
     await user.keyboard('{Control>}2{/Control}');
-    await waitFor(() => expect(selected()).toHaveTextContent('Media'));
+    await waitFor(() => expect(selected()).toHaveAccessibleName('Media'));
     await user.keyboard('{PageUp}');
-    await waitFor(() => expect(selected()).toHaveTextContent('Shortcuts'));
+    await waitFor(() => expect(selected()).toHaveAccessibleName('Shortcuts'));
     await user.keyboard('{PageDown}');
-    await waitFor(() => expect(selected()).toHaveTextContent('Media'));
+    await waitFor(() => expect(selected()).toHaveAccessibleName('Media'));
     const before = commands(core).length;
     await user.keyboard('{Control>}2{/Control}'); // the shown profile: nothing to send
     expect(commands(core)).toHaveLength(before);
@@ -103,10 +103,10 @@ describe('shortcuts in the page', () => {
     expect(commands(core).filter((c) => c.name === 'connect')).toHaveLength(1);
   });
 
-  it('shows the shortcut sheet from the app menu and with ?, but not from a text box', async () => {
+  it('shows the shortcut sheet from the Settings room and with ?, but not from a text box', async () => {
     const { user } = await start();
-    await user.click(screen.getByRole('button', { name: /^More/ }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Keyboard shortcuts' }));
+    await user.click(within(screen.getByRole('navigation', { name: 'Rooms' })).getByRole('button', { name: 'Settings' }));
+    await user.click(await within(await screen.findByRole('main', { name: 'Settings' })).findByRole('button', { name: 'Keyboard shortcuts' }));
     const sheet = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
     expect(within(sheet).getByText('Ctrl+Shift+K')).toBeInTheDocument();
     expect(within(sheet).getByText('Connect to a duckyPad')).toBeInTheDocument();
@@ -147,8 +147,8 @@ describe('shortcuts in the page', () => {
     expect(fireEvent.keyDown(window, { key: '2', ctrlKey: true })).toBe(false);
     act(() => core.endOperation());
     await waitFor(() => expect(screen.queryByTestId('busy-overlay')).toBeNull());
-    await user.click(screen.getByRole('button', { name: 'Edit headers' }));
-    await screen.findByRole('dialog', { name: 'Edit Headers' });
+    await user.keyboard('?');
+    await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
     const sentBefore = commands(core).filter((c) => c.name === 'select_profile' || c.name === 'open_folder').length;
     fireEvent.keyDown(window, { key: '2', ctrlKey: true });
     fireEvent.keyDown(window, { key: 'o', ctrlKey: true });
@@ -160,12 +160,11 @@ describe('shortcuts in the page', () => {
     const { core, user } = await start();
     await openByKey(user);
     await act(() => core.send({ type: 'cmd', id: 1, command: { name: 'select_key', slot: 0 } }));
-    await user.click(screen.getByRole('tab', { name: 'Script' }));
     const box = await screen.findByRole('textbox', { name: 'On Press script' });
     fireEvent.keyDown(box, { key: 'PageDown' });
     fireEvent.keyDown(box, { key: ']' });
     await new Promise((r) => setTimeout(r, 20));
     expect(commands(core).some((c) => c.name === 'select_profile' || c.name === 'turn_page')).toBe(false);
-    expect(selected()).toHaveTextContent('Shortcuts');
+    expect(selected()).toHaveAccessibleName('Shortcuts');
   });
 });

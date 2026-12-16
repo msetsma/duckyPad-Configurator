@@ -27,7 +27,7 @@ async function openThree() {
   return { core, user };
 }
 
-const order = () => within(screen.getByRole('tablist', { name: 'Profiles' })).getAllByRole('tab').map((tab) => tab.textContent);
+const order = () => within(screen.getByRole('tablist', { name: 'Profiles' })).getAllByRole('tab').map((tab) => tab.querySelector('.name')!.textContent);
 const moves = (core: FakeCore) => core.sent.flatMap((m) => (m.type === 'cmd' && m.command.name === 'move_profile_to' ? [m.command] : []));
 
 describe('profile reorder', () => {
@@ -95,7 +95,7 @@ describe('profile reorder', () => {
     await vi.waitFor(() => expect(screen.getByRole('tab', { name: 'Shortcuts' })).toHaveFocus());
     expect(moves(core)).toEqual([{ name: 'move_profile_to', source: 0, target: 2 }]);
     // A later selection change from elsewhere leaves the focus alone: nothing is held back from the move.
-    const other = screen.getByRole('button', { name: /^More/ });
+    const other = within(screen.getByRole('navigation', { name: 'Rooms' })).getByRole('button', { name: 'Settings' });
     other.focus();
     await act(() => core.send({ type: 'cmd', id: 50, command: { name: 'select_profile', index: 0 } }));
     await screen.findByRole('heading', { name: 'Media' });

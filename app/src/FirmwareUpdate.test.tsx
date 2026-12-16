@@ -17,8 +17,10 @@ type User = ReturnType<typeof userEvent.setup>;
 const status = () => screen.getByTestId('status');
 const updateButton = () => screen.getByRole('button', { name: /^(Update firmware|Updating firmware\.\.\.)$/ });
 const fileButton = () => screen.getByRole('button', { name: 'Flash a file...' });
-const connectButton = () => screen.getByRole('button', { name: /^(Connect|Connecting\.\.\.)$/ });
-const saveButton = () => screen.getByRole('button', { name: /^(Save|Saving\.\.\.)$/ });
+/** The status bar's Connect and Save (the Device room has a Connect of its own). */
+const bar = () => within(screen.getByRole('contentinfo'));
+const connectButton = () => bar().getByRole('button', { name: /^(Connect|Connecting\.\.\.)$/ });
+const saveButton = () => bar().getByRole('button', { name: /^(Save|Saving\.\.\.)$/ });
 const flashes = (core: FakeCore) =>
   core.sent.flatMap((m) => (m.type === 'cmd' && m.command.name === 'flash_firmware' ? [m.command] : []));
 
@@ -27,14 +29,21 @@ async function start(setup: Partial<FakeFlashSetup> = {}) {
   core.flashSetup = { ...core.flashSetup, ...setup };
   const user = userEvent.setup();
   render(<App transport={core} />);
+  await deviceRoom(user);
   await vi.waitFor(() => expect(updateButton()).toBeEnabled());
   return { core, user };
+}
+
+/** The firmware buttons live in the Device room (F24 B3). */
+async function deviceRoom(user: User) {
+  await user.click(within(screen.getByRole('navigation', { name: 'Rooms' })).getByRole('button', { name: /^Device/ }));
+  await screen.findByRole('heading', { level: 1, name: 'Device' });
 }
 
 /** Connect the fake's Pro: its pad copy opens and Save is on. */
 async function connect(user: User) {
   await user.click(connectButton());
-  await screen.findByRole('heading', { name: 'Shortcuts' });
+  await vi.waitFor(() => expect(status()).toHaveTextContent('duckyPad Pro connected'));
   await vi.waitFor(() => expect(saveButton()).toBeEnabled());
   await vi.waitFor(() => expect(updateButton()).toBeEnabled());
 }
@@ -240,6 +249,7 @@ describe('Firmware update', () => {
       [{ otherSession: true }, 'Another window of this app is running'],
     ] as [FakeOptions, string | null][]) {
       const { unmount } = render(<App transport={new FakeCore(options)} />);
+      await deviceRoom(userEvent.setup());
       if (text) await vi.waitFor(() => expect(status()).toHaveTextContent(text));
       expect(updateButton()).toBeDisabled();
       expect(fileButton()).toBeDisabled();

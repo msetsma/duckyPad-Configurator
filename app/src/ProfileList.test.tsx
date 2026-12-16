@@ -22,7 +22,7 @@ async function open(count: number, core = new FakeCore()) {
 }
 
 const list = () => screen.getByRole('tablist', { name: 'Profiles' });
-const names = () => within(list()).getAllByRole('tab').map((tab) => tab.textContent);
+const names = () => within(list()).getAllByRole('tab').map((tab) => tab.querySelector('.name')!.textContent);
 const search = () => screen.getByRole('searchbox', { name: 'Filter profiles' });
 
 describe('profile list', () => {
@@ -36,7 +36,9 @@ describe('profile list', () => {
       const tab = within(list()).getAllByRole('tab')[index];
       const keys = `${row.keys} key${row.keys === 1 ? '' : 's'}`;
       expect(tab).toHaveAccessibleDescription(row.problems ? `${keys}, ${row.problems} problem${row.problems === 1 ? '' : 's'}: Save stops on them` : keys);
-      expect(tab).toHaveStyle({ '--swatch': row.bg_color });
+      expect(tab.querySelector('.swatch')).toHaveStyle({ background: row.bg_color });
+      expect(tab.querySelector('.profile-keycount')).toHaveTextContent(String(row.keys));
+      expect(tab.querySelector('.profile-problems')?.textContent ?? null).toBe(row.problems ? String(row.problems) : null);
     });
   });
 
@@ -100,14 +102,10 @@ describe('profile list', () => {
     expect(within(list()).getByRole('tab', { name: 'Media' })).toHaveFocus();
   });
 
-  it('keeps the tablist to tabs, and opens the profile menu from a key row (B205)', async () => {
-    const { user } = await open(3);
-    const keys = screen.getByRole('list', { name: 'Keys of Shortcuts' });
-    expect(list()).not.toContainElement(keys);
+  it('keeps the tablist to tabs (B205)', async () => {
+    await open(3);
     expect(within(list()).queryAllByRole('button')).toEqual([]);
-    fireEvent.contextMenu(within(keys).getAllByRole('button')[0]);
-    await user.click(await screen.findByRole('menuitem', { name: 'Rename' }));
-    expect(screen.getByRole('textbox', { name: 'New name?' })).toHaveValue('Shortcuts');
+    expect(within(list()).queryAllByRole('list')).toEqual([]);
   });
 
   it('moves between profiles with Up and Down', async () => {
@@ -120,31 +118,15 @@ describe('profile list', () => {
     expect(await screen.findByRole('heading', { name: 'Shortcuts' })).toBeVisible();
   });
 
-  it('lists the open profile\'s keys with their marks, and selects a key from there', async () => {
+  it('marks a profile with problems on its tab, and Problems lists its keys and selects one', async () => {
     const { core, user } = await open(5);
-    await user.click(screen.getByRole('tab', { name: 'Zoom' })); // generated profile 2: key 1 holds a script that fails
-    const keys = await screen.findByRole('list', { name: 'Keys of Zoom' });
-    const rows = within(keys).getAllByRole('button');
-    expect(rows[0]).toHaveAccessibleName('Copy, Key 1');
-    expect(rows[1]).toHaveAccessibleName('Paste, Key 2, has a release script');
-    expect(within(keys).getByRole('button', { name: /empty keys: select the first/ })).toBeVisible();
-    await user.click(rows[1]);
-    expect(core.sent.at(-1)).toMatchObject({ command: { name: 'select_key', slot: 1 } });
-    await vi.waitFor(() => expect(within(keys).getByRole('button', { name: /^Paste/ })).toHaveAttribute('aria-pressed', 'true'));
-    // One tab stop, on the selected key; Up, Down, Home and End move in the list, Enter selects.
-    expect(rows.map((row) => row.tabIndex)).toEqual(rows.map((_, index) => (index === 1 ? 0 : -1)));
-    rows[1].focus();
-    await user.keyboard('{ArrowUp}');
-    expect(rows[0]).toHaveFocus();
-    await user.keyboard('{Enter}');
+    await user.click(screen.getByRole('tab', { name: 'Discord' })); // generated: key 1 holds a script that fails
+    await vi.waitFor(() => expect(screen.getByRole('tab', { name: 'Discord' })).toHaveAccessibleDescription(/1 problem: Save stops on them/));
+    await user.click(screen.getByRole('button', { name: /^Problems/ }));
+    const problems = await screen.findByRole('list', { name: 'Problem list' });
+    await user.click(within(problems).getByRole('button', { name: /Copy.*Discord · Key 1/ }));
     await vi.waitFor(() => expect(core.sent.at(-1)).toMatchObject({ command: { name: 'select_key', slot: 0 } }));
-    await user.keyboard('{End}');
-    expect(rows.at(-1)).toHaveFocus();
-
-    await user.click(screen.getByRole('tab', { name: 'Discord' }));
-    const failing = within(await screen.findByRole('list', { name: 'Keys of Discord' })).getAllByRole('button')[0];
-    expect(failing).toHaveAccessibleName('Copy, Key 1, 1 problem');
-    expect(screen.getByRole('tab', { name: 'Discord' })).toHaveAccessibleDescription(/1 problem: Save stops on them/);
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: /^Key 1, Copy/ })).toHaveAttribute('aria-pressed', 'true'));
   });
 
   it('opens the profile menu on a right-click, for the profile it selects first', async () => {

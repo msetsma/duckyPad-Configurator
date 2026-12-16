@@ -74,15 +74,24 @@ it('Ctrl+Z on a key swaps the last swap back (G18)', async () => {
   await vi.waitFor(() => expect(unsaved()).toBeNull());
 });
 
+/** Remove key, from the key strip's menu. */
+async function removeKey(user: ReturnType<typeof userEvent.setup>) {
+  await vi.waitFor(() => expect(screen.getByRole('switch', { name: 'Allow abort' })).toBeEnabled());
+  await user.click(screen.getByRole('button', { name: 'Key menu' }));
+  const remove = await screen.findByRole('menuitem', { name: 'Remove key' });
+  expect(remove).not.toHaveAttribute('aria-disabled');
+  await user.click(remove);
+}
+
 it('Ctrl+Z after Remove key puts the key back with its script (K10)', async () => {
   const { core, user } = await openPro();
   await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
-  const remove = await screen.findByRole('button', { name: 'Remove key' });
-  await vi.waitFor(() => expect(remove).not.toHaveAttribute('aria-disabled'));
-  await user.click(remove);
+  await removeKey(user);
   await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Key 1, empty' })).toBeInTheDocument());
   await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Undo remove' })).toBeEnabled());
-  expect(remove).toHaveFocus();
+  // The menu hands the focus back to its button in the key strip (a browser does; jsdom does not move it back from a
+  // clicked item, so the test puts it there); Ctrl+Z works from there.
+  screen.getByRole('button', { name: 'Key menu' }).focus();
   await user.keyboard('{Control>}z{/Control}');
   await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true'));
   expect(core.sent.at(-1)).toMatchObject({ command: { name: 'undo_key_edit' } });
@@ -95,9 +104,7 @@ it('Ctrl+Z after Remove key puts the key back with its script (K10)', async () =
 it('the Undo remove button ends when another profile is shown', async () => {
   const { user } = await openPro();
   await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
-  const remove = await screen.findByRole('button', { name: 'Remove key' });
-  await vi.waitFor(() => expect(remove).not.toHaveAttribute('aria-disabled'));
-  await user.click(remove);
+  await removeKey(user);
   await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Undo remove' })).toBeEnabled());
   await user.click(screen.getByRole('tab', { name: 'Media' }));
   await screen.findByRole('heading', { name: 'Media' });

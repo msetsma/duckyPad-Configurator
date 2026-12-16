@@ -1,4 +1,4 @@
-// F22c: Copy key and Paste key in the inspector, the palette and with Ctrl+C / Ctrl+V, over the fake core.
+// F22c: Copy key and Paste key in the key strip's menu, the palette and with Ctrl+C / Ctrl+V, over the fake core.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -90,9 +90,21 @@ async function openFolder() {
   return { core, user };
 }
 
-const inspector = () => within(screen.getByRole('complementary', { name: 'Inspector' }));
-const copyButton = () => inspector().getByRole('button', { name: 'Copy key' });
-const pasteButton = () => inspector().getByRole('button', { name: 'Paste key' });
+type User = ReturnType<typeof userEvent.setup>;
+
+/** Opens the key strip's menu and finds `name` in it; `closeMenu` closes it again. */
+async function keyMenuItem(user: User, name: string) {
+  await user.click(screen.getByRole('button', { name: 'Key menu' }));
+  return screen.findByRole('menuitem', { name });
+}
+
+async function closeMenu(user: User) {
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+}
+
+/** Waits for the key strip to show the picked slot: a name for a key, an empty box for an empty slot. */
+const shows = (name: string) => waitFor(() => expect(screen.getByRole('textbox', { name: 'Key name' })).toHaveValue(name));
 
 describe('the script box', () => {
   it('keeps its text and undo history over a copy, and shows the core\'s text after a paste', () => {
@@ -105,20 +117,28 @@ describe('Copy key and Paste key in the page', () => {
   it('copy a key, paste it into an empty slot of another profile, and undo the paste', async () => {
     const { core, user } = await openFolder();
     await user.click(screen.getByRole('button', { name: 'Key 3, empty' }));
-    await waitFor(() => expect(copyButton()).toHaveAttribute('aria-disabled', 'true'));
-    expect(pasteButton()).toHaveAttribute('aria-disabled', 'true');
-    expect(pasteButton()).toHaveAttribute('title', 'Copy a key first');
+    await shows('');
+    expect(await keyMenuItem(user, 'Copy key')).toHaveAttribute('aria-disabled', 'true');
+    const off = screen.getByRole('menuitem', { name: 'Paste key' });
+    expect(off).toHaveAttribute('aria-disabled', 'true');
+    expect(off).toHaveAttribute('title', 'Copy a key first');
+    await closeMenu(user);
 
     await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
-    await waitFor(() => expect(copyButton()).not.toHaveAttribute('aria-disabled'));
-    await user.click(copyButton());
-    await waitFor(() => expect(pasteButton()).not.toHaveAttribute('aria-disabled'));
-    expect(pasteButton()).toHaveAttribute('title', 'Replace Copy with Copy (Undo paste brings it back)');
+    await shows('Copy');
+    await user.click(await keyMenuItem(user, 'Copy key'));
+    await waitFor(() => expect(clipCommands(core)).toEqual([{ name: 'copy_key', slot: 0 }]));
+    const paste = await keyMenuItem(user, 'Paste key');
+    expect(paste).not.toHaveAttribute('aria-disabled');
+    expect(paste).toHaveAttribute('title', 'Replace Copy with Copy (Undo paste brings it back)');
+    await closeMenu(user);
 
     await user.click(screen.getByRole('tab', { name: 'Media' }));
     await user.click(await screen.findByRole('button', { name: 'Key 3, empty' }));
-    await waitFor(() => expect(pasteButton()).toHaveAttribute('title', 'Paste Copy here'));
-    await user.click(pasteButton());
+    await shows('');
+    const here = await keyMenuItem(user, 'Paste key');
+    expect(here).toHaveAttribute('title', 'Paste Copy here');
+    await user.click(here);
     const pasted = await screen.findByRole('button', { name: 'Key 3, Copy' });
     expect(pasted).toHaveAttribute('aria-pressed', 'true');
     expect(clipCommands(core)).toEqual([{ name: 'copy_key', slot: 0 }, { name: 'paste_key', slot: 2 }]);
@@ -130,12 +150,14 @@ describe('Copy key and Paste key in the page', () => {
   it('copy and paste with Ctrl+C and Ctrl+V on the grid, not in the name box', async () => {
     const { core, user } = await openFolder();
     await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
-    await waitFor(() => expect(copyButton()).not.toHaveAttribute('aria-disabled'));
+    await shows('Copy');
+    // A click on a key puts the cursor in its script (J1): the key takes the focus back for the shortcut.
+    screen.getByRole('button', { name: 'Key 1, Copy' }).focus();
     await user.keyboard('{Control>}c{/Control}');
-    await waitFor(() => expect(pasteButton()).not.toHaveAttribute('aria-disabled'));
+    await waitFor(() => expect(clipCommands(core)).toEqual([{ name: 'copy_key', slot: 0 }]));
     await user.click(screen.getByRole('button', { name: 'Key 2, empty' }));
-    await waitFor(() => expect(pasteButton()).toHaveAttribute('title', 'Paste Copy here'));
-    const name = inspector().getByRole('textbox', { name: 'Key name' });
+    await shows('');
+    const name = screen.getByRole('textbox', { name: 'Key name' });
     fireEvent.keyDown(name, { key: 'v', ctrlKey: true });
     await new Promise((r) => setTimeout(r, 20));
     expect(clipCommands(core)).toEqual([{ name: 'copy_key', slot: 0 }]);
@@ -149,14 +171,15 @@ describe('Copy key and Paste key in the page', () => {
   });
 
   it('lists Copy key and Paste key in the command palette, Paste off until a key is copied', async () => {
-    const { user } = await openFolder();
+    const { core, user } = await openFolder();
     await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
-    await waitFor(() => expect(copyButton()).not.toHaveAttribute('aria-disabled'));
+    await shows('Copy');
     await user.keyboard('{Control>}k{/Control}');
     const palette = await screen.findByRole('dialog', { name: 'Command palette' });
     await user.keyboard('key');
     expect(within(palette).getByRole('option', { name: /^Paste key/ })).toHaveAttribute('aria-disabled', 'true');
     await user.click(within(palette).getByRole('option', { name: /^Copy key/ }));
-    await waitFor(() => expect(pasteButton()).not.toHaveAttribute('aria-disabled'));
+    await waitFor(() => expect(clipCommands(core)).toEqual([{ name: 'copy_key', slot: 0 }]));
+    expect(await keyMenuItem(user, 'Paste key')).not.toHaveAttribute('aria-disabled');
   });
 });

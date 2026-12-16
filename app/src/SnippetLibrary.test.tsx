@@ -29,12 +29,19 @@ it('saves the clipboard independently of the selected key and keeps a rejected r
   }
   await waitFor(() => expect(button('Open folder')).toBeEnabled());
   await user.click(button('Key 1, Copy'));
-  await user.click(await screen.findByRole('button', { name: 'Copy key' }));
-  await waitFor(() => expect(button('Paste key')).not.toHaveAttribute('aria-disabled'));
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Key name' })).toHaveValue('Copy'));
+  await user.click(button('Key menu'));
+  await user.click(await screen.findByRole('menuitem', { name: 'Copy key' }));
+  await user.click(button('Key menu'));
+  await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Paste key' })).not.toHaveAttribute('aria-disabled'));
+  await user.keyboard('{Escape}');
   await user.click(screen.getByRole('tab', { name: 'Media' }));
   await user.click(await screen.findByRole('button', { name: 'Key 1, Play' }));
-  await user.click(screen.getByRole('tab', { name: 'Snippets' }));
-  const input = screen.getByRole('textbox', { name: 'Snippet name' });
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Key name' })).toHaveValue('Play'));
+  await user.click(button('Key menu'));
+  await user.click(await screen.findByRole('menuitem', { name: 'Snippet library...' }));
+  const library = within(await screen.findByRole('dialog', { name: 'Snippets' }));
+  const input = library.getByRole('textbox', { name: 'Snippet name' });
   expect(button('Save snippet')).toBeDisabled();
   await user.type(input, 'Player');
   await user.click(button('Save snippet'));
@@ -57,4 +64,10 @@ it('saves the clipboard independently of the selected key and keeps a rejected r
   await user.click(row.getByRole('button', { name: 'Remove' }));
   await user.click(row.getByRole('button', { name: 'Cancel' }));
   expect(row.getByRole('button', { name: 'Insert' })).toBeEnabled();
+
+  // The palette inserts each saved snippet too.
+  await user.click(library.getByRole('button', { name: 'Close' }));
+  await user.keyboard('{Control>}k{/Control}');
+  await user.keyboard('insert snippet');
+  expect(await screen.findByRole('option', { name: /^Insert snippet: Player/ })).toBeInTheDocument();
 });

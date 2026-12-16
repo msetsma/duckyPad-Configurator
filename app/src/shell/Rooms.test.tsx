@@ -1,16 +1,43 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { App } from './App';
-import { FakeCore, type FakeOptions } from './transport/fake';
+// The Device and Settings rooms (F24 B3) and the command palette, which took the More menu's entries.
+import { App } from '../App';
+import { FakeCore, type FakeOptions } from '../transport/fake';
+
+type User = ReturnType<typeof userEvent.setup>;
 
 async function start(options: FakeOptions = {}) {
   const core = new FakeCore(options);
   const user = userEvent.setup();
   render(<App transport={core} />);
-  const more = await screen.findByRole('button', { name: /^More/ });
-  await vi.waitFor(() => expect(more).toBeEnabled());
-  return { core, user, more };
+  const open = await screen.findByRole('button', { name: 'Open folder' });
+  await vi.waitFor(() => expect(open).toBeEnabled());
+  return { core, user };
+}
+
+const rail = () => within(screen.getByRole('navigation', { name: 'Rooms' }));
+
+/** Goes to a room of the rail. */
+async function room(user: User, name: 'Edit profiles' | 'Device' | 'Settings') {
+  await user.click(rail().getByRole('button', { name: new RegExp(`^${name}`) }));
+  if (name !== 'Edit profiles') await screen.findByRole('heading', { level: 1, name });
+}
+
+/** Clicks the button `label` of a room once it is on. */
+async function pick(user: User, where: 'Device' | 'Settings', label: string | RegExp) {
+  await room(user, where);
+  const button = within(screen.getByRole('main')).getByRole('button', { name: label });
+  await vi.waitFor(() => expect(button).toBeEnabled());
+  await user.click(button);
+}
+
+/** Runs `label` from the command palette (Ctrl+K). */
+async function palette(user: User, label: string) {
+  await user.keyboard('{Control>}k{/Control}');
+  const dialog = within(await screen.findByRole('dialog', { name: 'Command palette' }));
+  await user.keyboard(label);
+  await user.click(dialog.getByRole('option', { name: (name) => name.startsWith(label) }));
 }
 
 async function openFolder(user: ReturnType<typeof userEvent.setup>) {
@@ -22,12 +49,6 @@ async function openFolder(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole('heading', { name: 'Shortcuts' });
 }
 
-async function pick(user: ReturnType<typeof userEvent.setup>, more: HTMLElement, item: string | RegExp) {
-  await vi.waitFor(() => expect(more).toBeEnabled());
-  await user.click(more);
-  await user.click(await screen.findByRole('menuitem', { name: item }));
-}
-
 async function answer(user: ReturnType<typeof userEvent.setup>, text: RegExp, button: string) {
   await screen.findByText(text);
   await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: button }));
@@ -35,24 +56,25 @@ async function answer(user: ReturnType<typeof userEvent.setup>, text: RegExp, bu
 
 describe('links and folders', () => {
   it('opens each resource link through the core, also before a load', async () => {
-    const { core, user, more } = await start();
-    for (const label of ['User Manual', 'Profile Autoswitcher', 'Discord Chatroom', 'Troubleshooting', 'Accessories & Upgrades', 'Check out duckyPad Pro', 'Standard library docs'])
-      await pick(user, more, label);
+    const { core, user } = await start();
+    for (const label of ['User Manual', 'Profile Autoswitcher', 'Discord Chatroom', 'Troubleshooting', 'Accessories & Upgrades', 'Check out duckyPad Pro'])
+      await pick(user, 'Settings', label);
+    await palette(user, 'Standard library docs');
     await vi.waitFor(() => expect(core.opened).toEqual([
       'link:user_manual', 'link:autoswitcher', 'link:discord', 'link:troubleshooting', 'link:store', 'link:duckypad_pro', 'link:stdlib_docs',
     ]));
   });
 
   it('shows the backups notice, then the core opens the folder', async () => {
-    const { core, user, more } = await start();
-    await pick(user, more, 'Backups');
+    const { core, user } = await start();
+    await pick(user, 'Device', 'Open backups folder');
     await answer(user, /All your backups are here!/, 'OK');
     await vi.waitFor(() => expect(core.opened).toEqual(['folder:backups']));
   });
 
   it('opens the log folder through the core without a question, also before a load', async () => {
-    const { core, user, more } = await start();
-    await pick(user, more, 'Logs');
+    const { core, user } = await start();
+    await pick(user, 'Settings', 'Open logs folder');
     await vi.waitFor(() => expect(core.opened).toEqual(['folder:logs']));
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
@@ -60,8 +82,8 @@ describe('links and folders', () => {
 
 describe('the standard library fetch', () => {
   it('offers to show the fetched file once the fetch this page started ends', async () => {
-    const { core, user, more } = await start();
-    await pick(user, more, 'Fetch latest standard library');
+    const { core, user } = await start();
+    await palette(user, 'Fetch latest standard library');
     await answer(user, /Fetch result: SUCCESS/, 'Yes');
     await vi.waitFor(() => expect(core.opened).toEqual(['folder:stdlib']));
     expect(core.sent.filter((m) => m.type === 'cmd' && m.command.name === 'fetch_stdlib')).toHaveLength(1);
@@ -78,11 +100,11 @@ describe('the standard library fetch', () => {
 describe('the app update notice', () => {
   const AVAILABLE = { text: 'This app (5.0.0): Update available! Click me!', update_available: true, tag: 'v5.0.1' };
 
-  it('marks More and installs the release the core found once the user confirms', async () => {
-    const { core, user, more } = await start();
+  it('marks the Settings room and installs the release the core found once the user confirms', async () => {
+    const { core, user } = await start();
     act(() => core.publish({ app_update: AVAILABLE }));
-    await screen.findByRole('button', { name: 'More (app update available)' });
-    await pick(user, more, /Update available/);
+    await rail().findByRole('button', { name: 'Settings (update available)' });
+    await pick(user, 'Settings', /Update available/);
     await screen.findByText(/duckyPad Configurator v5\.0\.1 is available/);
     expect(core.installed).toEqual([]);
     await user.click(screen.getByRole('button', { name: 'Install and restart' }));
@@ -92,18 +114,18 @@ describe('the app update notice', () => {
   });
 
   it('installs nothing when the user declines', async () => {
-    const { core, user, more } = await start();
+    const { core, user } = await start();
     act(() => core.publish({ app_update: AVAILABLE }));
-    await pick(user, more, /Update available/);
+    await pick(user, 'Settings', /Update available/);
     await answer(user, /is available/, 'Not now');
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(core.installed).toEqual([]);
   });
 
   it('keeps Install off while an operation runs, so no install closes the app during a Save', async () => {
-    const { core, user, more } = await start();
+    const { core, user } = await start();
     act(() => core.publish({ app_update: AVAILABLE }));
-    await pick(user, more, /Update available/);
+    await pick(user, 'Settings', /Update available/);
     const install = await screen.findByRole('button', { name: 'Install and restart' });
     act(() => core.startOperation('save'));
     await vi.waitFor(() => expect(install).toBeDisabled());
@@ -112,10 +134,10 @@ describe('the app update notice', () => {
   });
 
   it('shows why a download failed and still offers the release page', async () => {
-    const { core, user, more } = await start();
+    const { core, user } = await start();
     core.updateError = 'the release has no latest.json';
     act(() => core.publish({ app_update: AVAILABLE }));
-    await pick(user, more, /Update available/);
+    await pick(user, 'Settings', /Update available/);
     await user.click(await screen.findByRole('button', { name: 'Install and restart' }));
     await answer(user, /could not be installed: the release has no latest\.json/, 'Release page');
     await vi.waitFor(() => expect(core.opened).toEqual(['link:releases']));
@@ -123,44 +145,46 @@ describe('the app update notice', () => {
   });
 
   it('opens the release list when the core names no release', async () => {
-    const { core, user, more } = await start();
+    const { core, user } = await start();
     act(() => core.publish({ app_update: { ...AVAILABLE, tag: null } }));
-    await pick(user, more, /Update available/);
+    await pick(user, 'Settings', /Update available/);
     await vi.waitFor(() => expect(core.opened).toEqual(['link:releases']));
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
-  it('shows the check result as a disabled item otherwise', async () => {
-    const { core, user, more } = await start();
+  it('shows the check result as a disabled button otherwise', async () => {
+    const { core, user } = await start();
     act(() => core.publish({ app_update: { text: 'This app (5.0.0): Up to date', update_available: false, tag: null } }));
-    await user.click(more);
-    expect(await screen.findByRole('menuitem', { name: /Up to date/ })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('button', { name: 'More' })).toBeInTheDocument();
+    await room(user, 'Settings');
+    expect(within(screen.getByRole('main')).getByRole('button', { name: /Up to date/ })).toBeDisabled();
+    expect(rail().getByRole('button', { name: 'Settings' })).toBeInTheDocument();
   });
 });
 
 describe('import and export', () => {
   it('keeps Import and Export off until a load', async () => {
-    const { user, more } = await start();
-    await user.click(more);
-    expect(await screen.findByRole('menuitem', { name: 'Import profile...' })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('menuitem', { name: 'Export profiles...' })).toHaveAttribute('aria-disabled', 'true');
+    const { user } = await start();
+    await room(user, 'Device');
+    expect(screen.getByRole('button', { name: 'Import profile...' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Export profiles...' })).toBeDisabled();
   });
 
   it('imports a profile at the end of the list and selects it', async () => {
-    const { user, more } = await start();
+    const { user } = await start();
     await openFolder(user);
-    await pick(user, more, 'Import profile...');
+    await pick(user, 'Device', 'Import profile...');
     await answer(user, /Select a duckyPad_Profile.zip file/, 'OK');
+    await room(user, 'Edit profiles');
     await screen.findByRole('heading', { name: 'Imported' });
-    expect(within(screen.getByRole('tablist', { name: 'Profiles' })).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Shortcuts', 'Media', 'Imported']);
+    const names = within(screen.getByRole('tablist', { name: 'Profiles' })).getAllByRole('tab').map((tab) => tab.querySelector('.name')!.textContent);
+    expect(names).toEqual(['Shortcuts', 'Media', 'Imported']);
     expect(screen.getByRole('tab', { name: 'Imported' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('exports the picked profiles into the chosen folder', async () => {
-    const { core, user, more } = await start();
+    const { core, user } = await start();
     await openFolder(user);
-    await pick(user, more, 'Export profiles...');
+    await pick(user, 'Device', 'Export profiles...');
     const picker = await screen.findByRole('dialog', { name: 'Select-a-Profile' });
     await user.click(within(picker).getByRole('button', { name: 'Select' }));
     expect(screen.getByRole('dialog', { name: 'Select-a-Profile' })).toBeInTheDocument(); // nothing picked: nothing happens
@@ -175,9 +199,9 @@ describe('import and export', () => {
   });
 
   it('keeps the picker open when the folder dialog is cancelled', async () => {
-    const { core, user, more } = await start({ pickerPath: null });
+    const { core, user } = await start({ pickerPath: null });
     act(() => core.publish({ editable: true, connection: 'local_dir', device_model: 'pro', profile_names: ['a', 'b'] }));
-    await pick(user, more, 'Export profiles...');
+    await pick(user, 'Device', 'Export profiles...');
     const picker = await screen.findByRole('dialog', { name: 'Select-a-Profile' });
     await user.click(within(picker).getByRole('button', { name: 'Select all' }));
     await user.click(within(picker).getByRole('button', { name: 'Select' }));

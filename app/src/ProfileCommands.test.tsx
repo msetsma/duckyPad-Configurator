@@ -34,24 +34,14 @@ async function openProfiles() {
   };
 }
 
-it('keeps the previous profile read-only while another selection is pending', async () => {
-  const { hold, release, user } = await openProfiles();
-  hold();
-  await user.click(screen.getByRole('tab', { name: 'Media' }));
-  const dim = screen.getByRole('checkbox', { name: 'Dim unused keys' });
-  expect(screen.getByRole('heading', { name: 'Shortcuts' })).toBeVisible();
-  expect(dim).toHaveAttribute('aria-readonly', 'true');
-  await user.click(dim);
-  release();
-  await screen.findByRole('heading', { name: 'Media' });
-  expect(screen.getByRole('checkbox', { name: 'Dim unused keys' })).toBeChecked();
-  expect(screen.queryByText(/^(\d+ )?[Uu]nsaved$/)).toBeNull();
-});
-
 it('waits for the first encoder edit before reading either switch for the next edit', async () => {
   const { hold, release, user } = await openProfiles();
-  const upper = screen.getByRole('checkbox', { name: /upper encoder/ });
-  const lower = screen.getByRole('checkbox', { name: /lower encoder/ });
+  // The profile settings open from the path row of a picked key.
+  await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
+  await user.click(await within(screen.getByRole('region', { name: 'Editor' })).findByRole('button', { name: 'Shortcuts' }));
+  const settings = within(await screen.findByRole('dialog', { name: 'Shortcuts: profile settings' }));
+  const upper = settings.getByRole('checkbox', { name: /upper encoder/ });
+  const lower = settings.getByRole('checkbox', { name: /lower encoder/ });
   hold();
   await user.click(upper);
   expect(lower).toHaveAttribute('aria-readonly', 'true');
