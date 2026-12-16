@@ -195,11 +195,11 @@ This plan carries no test plan (owner rule 2026-12-15): tests follow the project
 
 ## S2. refactor: push with UI ports, in two stages
 
-- [ ] Depends on: P0. Run the `python-review` skill first (a split and a refactor).
-- [ ] Result: the CLI behaves exactly as before.
-- [ ] Files: `src/dpconfig/entrypoints/cli/push.py`.
-- [ ] Change: `push(request, adapters, ui)` takes its dialogs, status and grid ports; the CLI passes today's headless ones. Split the body into `prepare` (load the folder, check the request, Connect, load the folder in the target's layout) and `write` (`save_flow.save_click`), and make `push` call both. If the core process cannot import from `entrypoints.cli` under the layer contract, move the two stages to `entrypoints/common` (or to `service_layer` if they fit its contract unchanged) and keep `cli.push` a thin caller.
-- [ ] Result: the CLI behaves exactly as before.
+- [x] Depends on: P0. Run the `python-review` skill first (a split and a refactor).
+- [x] Result: the CLI behaves exactly as before.
+- [x] Files: `src/dpconfig/entrypoints/cli/push.py`.
+- [x] Change: `push(request, adapters, ui)` takes its dialogs, status and grid ports; the CLI passes today's headless ones. Split the body into `prepare` (load the folder, check the request, Connect, load the folder in the target's layout) and `write` (`save_flow.save_click`), and make `push` call both. If the core process cannot import from `entrypoints.cli` under the layer contract, move the two stages to `entrypoints/common` (or to `service_layer` if they fit its contract unchanged) and keep `cli.push` a thin caller.
+- [x] Result: the CLI behaves exactly as before.
 
 ## S3. feat(core): Save writes the copy, Connect opens it, Deploy writes the pad
 

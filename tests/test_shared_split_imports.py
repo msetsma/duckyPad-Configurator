@@ -17,7 +17,7 @@ from src_paths import SRC, app_modules, module_name, module_path
 
 
 # F4: ``mcp_app`` reads the app-data paths to keep the MCP server out of the app's data folder.
-# F13: the ``push`` command reads the stdlib cache path (``push``) and makes the app-data folders (``cli.__main__``).
+# F13: the ``push`` command reads the stdlib cache path (``push_stages``) and makes the app-data folders (``cli.__main__``).
 # F16: ``log_setup`` puts the log files in the app-data folder (``<app data>/logs``).
 # F18 R8: ``core`` names the backups folder in every state (``State.backups_dir``), where Open a backup starts.
 # A package's ``__main__`` is named with its package (``cli.__main__``), so allowing one never allows another.
@@ -28,7 +28,7 @@ SHARED_IMPORTERS = frozenset(
         'profile_transfer',
         'mcp_app',
         'operations',
-        'push',
+        'push_stages',
         'cli.__main__',
         'log_setup',
         'core',
