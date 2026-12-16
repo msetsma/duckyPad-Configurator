@@ -91,7 +91,8 @@ test('a pick replaces the preview tab; a double-click keeps it', async ({ page }
   await expect(tabs(page)).toHaveCount(1);
 });
 
-test('Ctrl+\\ splits up to three groups; a group that is not focused is read-only, and a click focuses it', async ({ page }) => {
+test('Ctrl+\\ splits up to three groups; a group that is not focused looks the same, read-only, and a click focuses it', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 }); // two groups wide enough to show the key options
   await page.goto('/');
   await openFolder(page);
   await page.getByRole('button', { name: 'Key 1, Copy' }).click();
@@ -104,9 +105,13 @@ test('Ctrl+\\ splits up to three groups; a group that is not focused is read-onl
   const second = page.getByRole('region', { name: 'Editor group 2' });
   await expect(tabs(page, 2)).toHaveCount(1);
   await expect(tabs(page, 2).first()).toContainText('Copy');
-  // The focused group is the new one: group 1 shows its key read-only, from what the page saw last.
-  await expect(first).toContainText('Read-only: this group is not focused.');
-  await expect(first.getByLabel('On Press script, read-only')).toHaveText('CONTROL c');
+  // The focused group is the new one: group 1 shows its key read-only, from what the page saw last, with the same path
+  // row, key strip and code editor (owner issue 3).
+  const mirror = first.getByRole('textbox', { name: 'On Press script of Copy, not focused' });
+  await expect(mirror).toHaveText('CONTROL c');
+  await expect(mirror).toHaveAttribute('aria-readonly', 'true');
+  await expect(first.getByRole('group', { name: 'Key Copy, not focused' }).getByRole('textbox', { name: 'Name of Copy' })).toHaveValue('Copy');
+  await expect(first.getByRole('button', { name: 'On Press' })).toHaveAttribute('aria-pressed', 'true');
   await expect(second.getByRole('textbox', { name: 'On Press script' })).toBeVisible();
 
   // A key picked now opens in the focused group.
@@ -125,14 +130,26 @@ test('Ctrl+\\ splits up to three groups; a group that is not focused is read-onl
   await expect(tabs(page, 1)).toHaveCount(1);
 
   // A click in group 1 focuses it and selects its key on the pad.
-  await first.getByLabel('On Press script, read-only').click();
+  await mirror.click();
   await expect(page.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true');
   await expect(first.getByRole('textbox', { name: 'On Press script' })).toBeVisible();
-  await expect(second).toContainText('Read-only: this group is not focused.');
-  // "Edit here" does the same for group 2.
-  await second.getByRole('button', { name: 'Edit here' }).click();
+  // One click anywhere in group 2, here its path row, does the same once the pick's reply came (a press while a reply
+  // is due is dropped, as every command then).
+  const idle = page.getByRole('contentinfo').getByRole('button', { name: 'Open folder', exact: true });
+  await expect(idle).toBeEnabled();
+  await second.locator('.crumbs').click();
   await expect(page.getByRole('button', { name: 'Key 2, empty' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(first).toContainText('Read-only: this group is not focused.');
+  await expect(first.getByRole('textbox', { name: 'On Press script of Copy, not focused' })).toBeVisible();
+
+  // Owner issue 4: Allow abort and Don't repeat in a group that is not focused focus it and apply there.
+  await expect(idle).toBeEnabled();
+  const abort = first.getByRole('switch', { name: 'Allow abort' });
+  const was = await abort.getAttribute('aria-checked');
+  await abort.click();
+  await expect(page.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true');
+  const live = first.getByRole('group', { name: 'Key' }).getByRole('switch', { name: 'Allow abort' });
+  await expect(live).toHaveAttribute('aria-checked', was === 'true' ? 'false' : 'true');
+  await second.getByRole('switch', { name: "Don't repeat" }).count().then((n) => expect(n).toBe(0)); // an empty slot has none
 });
 
 test('Problems opens with Ctrl+Shift+M and a click on a problem goes to it', async ({ page }) => {

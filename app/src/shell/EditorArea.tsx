@@ -59,7 +59,7 @@ export function EditorArea({ env, editor, panes, empty }: EditorAreaProps) {
         {groups.list.map((group, index) => (
           <EditorGroup key={index} env={env} group={group} index={index} count={groups.list.length} focused={index === groups.focus}
             canSplit={groups.list.length < MAX_GROUPS}
-            onActivate={(tab) => editor.activate(index, tab)} onPin={(tab) => editor.pin(index, tab)}
+            onActivate={(tab, then, side) => editor.activate(index, tab, then, side)} onPin={(tab) => editor.pin(index, tab)}
             onClose={(tab) => editor.close(index, tab)} onSplit={editor.split} onCloseGroup={() => editor.closeGroup(index)} />
         ))}
       </div>

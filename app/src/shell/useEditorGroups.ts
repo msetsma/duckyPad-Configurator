@@ -20,8 +20,11 @@ export function selectCommands(state: State, tab: EditorTab): Command[] {
 
 export interface EditorGroups {
   readonly groups: Groups;
-  /** Shows tab `tab` of group `group`, focuses that group and selects its key. */
-  readonly activate: (group: number, tab: number) => void;
+  /**
+   * Shows tab `tab` of group `group`, focuses that group and selects its key, on side `side` when given; `then` runs
+   * on the key after the selection (owner issue 4: a toggle pressed in a group that was not focused).
+   */
+  readonly activate: (group: number, tab: number, then?: readonly Command[], side?: ScriptTab) => void;
   readonly pin: (group: number, tab: number) => void;
   readonly close: (group: number, tab: number) => void;
   readonly closeActive: () => void;
@@ -63,18 +66,19 @@ export function useEditorGroups(state: State | null, send: (commands: readonly C
     setGroups((old) => openTab(old, { kind: 'key', profile, slot, side, preview: true }));
   }, [profile, slot, side]);
 
-  const show = (tab: EditorTab | null) => {
+  const show = (tab: EditorTab | null, then: readonly Command[] = []) => {
     if (state && tab) {
-      const commands = selectCommands(state, tab);
+      const commands = [...selectCommands(state, tab), ...then];
       if (commands.length) send(commands);
     }
   };
 
   return {
     groups,
-    activate: (group, tab) => {
+    activate: (group, tab, then, side) => {
       setGroups((old) => activate(old, group, tab));
-      show(groups.list[group]?.tabs[tab] ?? null);
+      const shown = groups.list[group]?.tabs[tab] ?? null;
+      show(shown?.kind === 'key' && side ? { ...shown, side } : shown, then);
     },
     pin: (group, tab) => setGroups((old) => pinTab(old, group, tab)),
     close: (group, tab) => setGroups((old) => closeTab(old, group, tab)),

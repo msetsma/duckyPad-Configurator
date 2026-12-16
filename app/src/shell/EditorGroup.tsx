@@ -1,6 +1,8 @@
 // F24 B2: one editor group: its tab bar (preview tabs in italics, a dot for unsaved changes, red for problems) over
-// the shown tab. Only the focused group's tab of the selected key, or its header tab, is live (`KeyPane.tsx`).
-import type { KeyboardEvent } from 'react';
+// the shown tab. Only the focused group's tab of the selected key, or its header tab, is live (`KeyPane.tsx`); the
+// others look the same, read-only.
+import type { KeyboardEvent, PointerEvent } from 'react';
+import type { Command, ScriptTab } from '../generated/core-protocol';
 import { Button } from '../Button';
 import { Icon } from '../icons';
 import type { EditorEnv } from './editorEnv';
@@ -21,7 +23,8 @@ interface EditorGroupProps {
   count: number;
   focused: boolean;
   canSplit: boolean;
-  onActivate: (tab: number) => void;
+  /** Shows tab `tab` and focuses the group; `then` runs on its key after the selection, on side `side`. */
+  onActivate: (tab: number, then?: readonly Command[], side?: ScriptTab) => void;
   onPin: (tab: number) => void;
   onClose: (tab: number) => void;
   onSplit: () => void;
@@ -70,13 +73,20 @@ export function EditorGroup({ env, group, index, count, focused, canSplit, onAct
 
   let body;
   if (!tab) body = <div className="blank"><p>Select a key on the pad, or open the user header.</p></div>;
-  else if (tab.kind === 'header') body = live ? <LiveHeader env={env} /> : <StaleHeader env={env} onEdit={() => onActivate(group.active)} />;
+  else if (tab.kind === 'header') body = live ? <LiveHeader env={env} /> : <StaleHeader env={env} />;
   else body = live ? <LiveKey key={`${tab.profile}\u0000${tab.slot}`} env={env} tab={tab} />
-    : <StaleKey env={env} tab={tab} onEdit={() => onActivate(group.active)} />;
+    : <StaleKey env={env} tab={tab} focus={(then, side) => onActivate(group.active, then, side)} />;
+  const locked = env.busy || env.pending || !env.state.editable;
+  // Owner issue 3: one press anywhere in a group that is not focused focuses it, but for its own controls: a tab
+  // (it shows that tab), a tab's close and the group's tools, and the mirror's toggles (they focus it and apply).
+  const onPointerDown = (event: PointerEvent<HTMLElement>) => {
+    if (focused || !tab || locked || (event.target as Element).closest('[role=tab], .tab-tools, .mirror button')) return;
+    onActivate(group.active);
+  };
 
   return (
     <section className={['group', focused && 'focused', header && 'is-header'].filter(Boolean).join(' ')} aria-label={name}
-      data-live={live || undefined}>
+      data-live={live || undefined} onPointerDown={onPointerDown}>
       <div className="tabs">
         <div className="tab-strip" role="tablist" aria-label={`${name} tabs`}>
           {group.tabs.map((item, at) => {
@@ -104,7 +114,7 @@ export function EditorGroup({ env, group, index, count, focused, canSplit, onAct
             onClick={onCloseGroup}><Icon name="x" /></Button>}
         </div>
       </div>
-      <div className="group-body" onPointerDown={() => { if (!focused && tab) onActivate(group.active); }}>
+      <div className="group-body">
         {body}
       </div>
     </section>

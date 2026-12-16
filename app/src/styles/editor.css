@@ -102,10 +102,11 @@ button.crumb:hover { background: var(--tint); color: var(--text); }
 .blank p { margin: 0; max-width: 42ch; }
 .main > .blank.empty-host { margin: 0; box-shadow: none; background: transparent; }
 
-/* A tab that is not live: the script seen last, read-only. */
-.stale-note { display: flex; align-items: center; gap: 8px; flex: none; padding: 6px 16px; color: var(--text-muted); font-size: var(--fs-s); }
-.stale-script { flex: 1; min-height: 0; overflow: auto; margin: 0 8px 8px; padding: 8px 16px; border-radius: var(--r-card); background: var(--bg-editor);
-  box-shadow: inset 0 0 0 1px var(--border-subtle); color: var(--text-muted); font: var(--fs-m)/21px var(--mono); white-space: pre; cursor: pointer; }
+/* A tab that is not live (owner issue 3): the same chrome and code sheet as the live one, its text not faded; a click
+   anywhere focuses its group. */
+.mirror .code-editor :is(.cm-editor[aria-readonly="true"], .cm-content[contenteditable="false"]) { color: var(--text); }
+.group:not(.focused) .group-body { cursor: pointer; }
+.mirror .name-line input { cursor: pointer; }
 
 /* Problems: part of the editor card, divided by a hairline. Collapsed it is a bar. */
 .problems { flex: none; display: flex; flex-direction: column; border-top: 1px solid var(--border-subtle); background: var(--bg-chrome); }

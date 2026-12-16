@@ -77,9 +77,11 @@ it('splits the editor with Ctrl+\\ up to three groups, and toggles Problems with
     await user.keyboard('{Control>}\\{/Control}');
     await waitFor(() => expect(screen.getAllByRole('region', { name: /^Editor group \d$/ })).toHaveLength(count));
   }
-  // Only the focused group, the last one opened, edits the key; the others show its script read-only.
+  // Only the focused group, the last one opened, edits the key; the others show its script read-only, in the same
+  // code editor and key strip (owner issue 3).
   expect(screen.getAllByRole('textbox', { name: 'On Press script' })).toHaveLength(1);
-  expect(screen.getAllByLabelText('On Press script, read-only')).toHaveLength(2);
+  expect(screen.getAllByRole('textbox', { name: 'On Press script of Copy, not focused' })).toHaveLength(2);
+  expect(screen.getAllByRole('group', { name: 'Key Copy, not focused' })).toHaveLength(2);
   await user.click(screen.getByRole('button', { name: 'Close Editor group 3' }));
   await waitFor(() => expect(screen.getAllByRole('region', { name: /^Editor group \d$/ })).toHaveLength(2));
 
