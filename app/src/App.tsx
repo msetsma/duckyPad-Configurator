@@ -11,6 +11,7 @@ import { EmptyState } from './EmptyState';
 import { QuestionDialog } from './QuestionDialog';
 import { useShortcuts } from './shortcuts';
 import { useBackupKeep } from './backupKeep';
+import { useLibraryRoot } from './libraryRoot';
 import { useSavePreview } from './savePreview';
 import { useKeyIndex } from './keyIndex';
 import { useZoom } from './zoom';
@@ -92,6 +93,7 @@ function Frame({ client, text, theme, onTheme, transport }: FrameProps) {
   useShortcuts(state, !locked, send);
   const zoom = useZoom(transport, state?.settings.ui_scale ?? null);
   const backupKeep = useBackupKeep(client, state);
+  useLibraryRoot(client, state);
   const savePreview = useSavePreview(client, state);
   const menu = useMenuDialogs(state);
   const profileDialog = useProfileDialog(state);

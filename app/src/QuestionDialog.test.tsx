@@ -7,7 +7,7 @@ import { QuestionDialog } from './QuestionDialog';
 
 const question = (fields: Partial<Question>): Question => ({
   type: 'question', id: 1, kind: 'askyesno_warning', title: 'Delete profiles?', message: 'Save will delete 3 profiles.',
-  choices: [], devices: [], buttons: null, preview: null, ...fields,
+  choices: [], devices: [], buttons: null, preview: null, diff: null, ...fields,
 });
 
 const shown = () => screen.getAllByRole('button').map((b) => [b.textContent, b.className]);
@@ -53,7 +53,7 @@ describe('the Save preview (F21)', () => {
   const preview = (fields: Partial<NonNullable<Question['preview']>>, danger = false) => question({
     kind: 'save_preview', title: 'Save these changes?', message: 'Save makes the folder match the app.',
     buttons: { yes: 'Save', no: 'Cancel', danger },
-    preview: { added: [], changed: [], removed: [], other: false, ...fields },
+    preview: { added: [], changed: [], removed: [], other: false, pad_changed: [], ...fields },
   });
   const list = (name: string) => screen.queryByRole('region', { name })?.querySelectorAll('li').length ?? null;
 
