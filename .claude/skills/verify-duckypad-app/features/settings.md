@@ -1,0 +1,33 @@
+# Settings
+
+A user changes the theme (System, Light, Dark), the zoom, how many backups Save keeps and whether Save shows its preview. The page keeps these in its storage (the run's `webview/` folder) and sends the backups count and the preview setting to the core, which shows them in its state.
+
+## Sub-features
+
+- `settings-theme` switches light and dark; the choice survives a reload.
+- `settings-zoom` Zoom in, Zoom out and Default; Ctrl+=, Ctrl+-, Ctrl+0.
+- `settings-backup-keep` accepts 1 to 9999, refuses other text, and reaches the core.
+- `settings-save-preview` turns the Save preview off: Save then asks nothing.
+
+## How to get to it (user POV)
+
+- **More** menu, **Settings...**.
+- Zoom shortcuts anywhere.
+
+## Driving it with dpv
+
+Preconditions:
+
+- Baseline state (fresh `webview/`, so every setting is the default; backups to keep reads 9999 from the run's `DUCKYPAD_BACKUP_KEEP`).
+
+- **Open.** `page.getByRole('button', { name: 'More', exact: true }).click()`, `page.getByRole('menuitem', { name: 'Settings...' }).click()`. The dialog `Settings` opens.
+- **Theme.** `page.getByLabel('Theme').selectOption('dark')`. Screenshot: the window is dark. Close, `page.reload()`, reopen Settings: Theme reads `dark`.
+- **Zoom.** `settings.getByRole('button', { name: 'Zoom in' })`. `settings.getByRole('status', { name: 'Zoom' })` reads `110 %`; the screenshot shows larger text. `Default` returns `100 %`.
+- **Backups to keep.** Fill `settings.getByRole('textbox', { name: 'Backups to keep' })` with `abc`: the dialog says "Enter a whole number from 1 to 9999.". Fill `50`, Enter. Proof: `ctx.protocol()` has a `[core <]` line with `"name":"set_backup_keep","keep":50` and a later state with `"backup_keep":50`.
+- **Save preview off.** Turn off "Show Save preview" in Settings, open `dp20_typical`, edit a key, Save: no preview alertdialog, "Done!".
+
+## Gotchas
+
+- The page's settings live in WebView2 storage, so they are per run. Do not expect the owner's settings, and do not expect them to persist into the next run.
+- `DUCKYPAD_BACKUP_KEEP=9999` is the run's default; Settings overrides it for the session.
+- `page.reload()` keeps the core running and its state; the page asks `get_state` again. It is not an app restart.
