@@ -8,7 +8,7 @@
 //   component  roles of one control (--tab-active-bg, --cap-ring ...), in tokens.css, from the semantic roles.
 //
 // The themes ship with their own colours, whatever their contrast (owner gate 2: no AA rule).
-// The drawn pad takes the theme's dark colours in both schemes, as a dark device in the theme's hue (owner gate 2).
+// The drawn pad is a silver case tinted by the theme, with the theme's dark caps, in both schemes (owner gate 2).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -97,14 +97,17 @@ const rows = (list, n) => {
   return out.join('\n');
 };
 
-/** The drawn pad: a dark device in the theme's hue, from its dark version, the same in light and dark. */
+/** The drawn pad: a silver case with a touch of the theme's hue (owner request 2026-12-15: a dark case was hard to
+ *  see on dark themes), dark keycaps and knobs from the theme's dark version; the same in light and dark. */
+const SILVER = { top: '#f1f2f4', mid: '#cdd0d5', bot: '#aeb2b9', edge: '#6e737b' };
 function deviceRoles(theme) {
   const d = semantic(THEMES[theme].dark, 'dark');
   const hex = (role) => d[role].hex;
+  const tint = (silver) => mixHex(hex('text'), silver, 18);
   const roles = {
-    'device-top': hex('bg-control'), 'device-mid': hex('bg-nav'), 'device-bot': hex('bg-window'),
-    'device-edge': mixHex(hex('bg-window'), '#000000', 55), 'cap-empty': mixHex(hex('bg-control'), hex('bg-control-hover'), 60),
-    metal: hex('text'), 'metal-2': hex('text-muted'), silk: hex('text-muted'),
+    'device-top': tint(SILVER.top), 'device-mid': tint(SILVER.mid), 'device-bot': tint(SILVER.bot),
+    'device-edge': mixHex(hex('bg-nav'), SILVER.edge, 35), 'cap-empty': mixHex(hex('bg-window'), hex('bg-control'), 55),
+    metal: hex('text'), 'metal-2': hex('text-muted'), silk: hex('bg-nav'),
   };
   return Object.entries(roles).map(([role, v]) => `--${role}: ${v};`);
 }

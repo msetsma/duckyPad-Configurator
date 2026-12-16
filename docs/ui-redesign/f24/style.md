@@ -10,7 +10,7 @@ B1 moves the app's tokens into the three tiers below; B3 applies the Soft style 
 2. **Every theme ships**, in a menu in Settings. The default is **Catppuccin Mocha** (Catppuccin, dark).
 3. **No contrast rule for themes.** The themes ship with their own colours; the polish bar's WCAG AA rule for every theme is removed.
 4. **Soft keeps its pill buttons and card panes**, the two exceptions to the polish bar's one control radius and flat panes.
-5. **The drawn pad takes the theme's colours.** It stays a dark device, in the theme's hue: the body, empty caps, knobs and print come from the theme's dark version, in light and dark alike. The OLED stays the hardware's black and white.
+5. **The drawn pad takes the theme's colours.** The case is silver with a touch of the theme's hue, so it stands out on dark themes too (owner request, same day); the empty keycaps, knobs and print come from the theme's dark version, in light and dark alike. The OLED stays the hardware's black and white.
 
 ## The Soft style
 
@@ -72,7 +72,7 @@ Shaped after Material Design 3 (base, semantic and component tiers). [proto/them
    | `--danger`, `--danger-solid`, `--danger-bg` | Error text, an error dot, an error banner |
    | `--warning`, `--warning-solid`, `--warning-bg` | Unsaved marks and the USE_UH fix bar |
    | `--success`, `--success-solid` | Connected, the header's OK dot |
-   | `--device-top`, `--device-mid`, `--device-bot`, `--device-edge`, `--cap-empty`, `--metal`, `--metal-2`, `--silk` | The drawn pad's body, empty caps, knobs and print, from the theme's dark version in both schemes |
+   | `--device-top`, `--device-mid`, `--device-bot`, `--device-edge`, `--cap-empty`, `--metal`, `--metal-2`, `--silk` | The drawn pad: a silver case tinted 18 % with the theme's text colour; empty caps, knobs and print from the theme's dark version; the same in both schemes |
 3. **Component**: roles of one control, from the semantic tier, in `tokens.css`: `--tab-active-bg`, `--tab-active-text`, `--row-selected-bg`, `--row-hover-bg`, `--cap-ring`, `--switch-on`, `--switch-off`, `--switch-knob`, `--seg-active-bg`, `--header-chrome`, `--float-bg`, `--scrim`, `--shadow-control`, `--shadow-float`, `--scrollbar`. The OLED (`--oled`, `--oled-ink`) stays the hardware's black and white in every theme.
 
 ### The themes
