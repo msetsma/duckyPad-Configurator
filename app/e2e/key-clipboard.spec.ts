@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { keyMenu, profileTab } from './helpers';
 
-// F22c: copy a key and paste it into another profile, with its colour and both scripts; Ctrl+Z and Undo paste take a
+// F22c: copy a key and paste it into another profile, with its colour and both scripts; Ctrl+Z and Undo take a
 // paste back, the key it replaced included. The clipboard is the core's (`State.clipboard`), never the OS's.
 async function openFolder(page: Page) {
   await page.goto('/');
@@ -92,7 +92,7 @@ test('copy key 3 of one profile, paste it into an empty slot of another, and und
   expect(await sent(page, 'paste_key')).toEqual([{ name: 'paste_key', slot: 2 }]);
 });
 
-test('paste over a key replaces it, and Undo paste brings it back with its script', async ({ page }) => {
+test('paste over a key replaces it, and Undo brings it back with its script', async ({ page }) => {
   await openFolder(page);
   await page.getByRole('button', { name: 'Key 1, Copy' }).click();
   const paste = page.getByRole('menuitem', { name: /^Paste key/ });
@@ -105,16 +105,16 @@ test('paste over a key replaces it, and Undo paste brings it back with its scrip
   await page.getByRole('button', { name: 'Key 1, Play' }).click();
   await page.getByRole('button', { name: 'Key menu' }).click();
   await expect(paste).not.toHaveAttribute('aria-disabled', 'true');
-  await expect(paste).toHaveAttribute('title', 'Replace Play with Copy (Undo paste brings it back)');
+  await expect(paste).toHaveAttribute('title', 'Replace Play with Copy (Undo brings it back)');
   await paste.click();
   await expect(page.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true');
   const press = page.getByRole('region', { name: 'Script' }).getByRole('textbox', { name: 'On Press script' });
   await expect(press).toHaveText('CONTROL c');
 
-  await page.getByRole('button', { name: 'Undo paste' }).click();
+  await page.getByRole('button', { name: 'Undo paste key' }).click();
   await expect(page.getByRole('button', { name: 'Key 1, Play' })).toHaveAttribute('aria-pressed', 'true');
   await expect(press).toHaveText('MK_PLAY');
-  await expect(page.getByRole('button', { name: 'Undo paste' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Redo paste key' })).toBeEnabled();
   await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toHaveCount(0);
 });
 

@@ -1,18 +1,17 @@
 import { Button as UiButton } from '@ui-sdk/react/button';
 import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Button } from './Button';
-import type { KeyView, MoveKey, ProfileView, SelectKey, SetLandscape, State, TurnPage, UndoKeyEdit } from './generated/core-protocol';
+import type { KeyView, MoveKey, ProfileView, SelectKey, SetLandscape, State, TurnPage } from './generated/core-protocol';
 import {
   arrowTarget, channelCaption, encoderCaption, encoderKnob, encoderTitle, encoderName, isChannel, isEncoder, portraitCell, switchCaption,
   switchColumns, switchOrder,
 } from './keyGrid';
-import { landscapeNameWarning, nameTooLong } from './keyName';
+import { landscapeNameWarning, longNameKeys } from './keyName';
 import type { ModuleStrip } from './moduleStrip';
-import { undoLabel } from './keyUndo';
 import { PadSide } from './PadSide';
 import { useKeyDrag } from './useKeyDrag';
 
-export type KeyGridCommand = SelectKey | MoveKey | TurnPage | SetLandscape | UndoKeyEdit;
+export type KeyGridCommand = SelectKey | MoveKey | TurnPage | SetLandscape;
 
 interface GridProps {
   state: State;
@@ -59,8 +58,6 @@ ${profile.name}`;
   // A carry whose slot the grid no longer shows (another module page) ends for good (B82).
   const carry = carrySource !== null && visible.includes(carrySource) && keys.has(carrySource) ? carrySource : null;
   if (carrySource !== null && carry === null) setCarry(null);
-  // The core keeps the last swap or Remove key while it can be undone (K10); Ctrl+Z is the profile panel's (`keyUndo.ts`).
-  const undo = state.key_undo;
   // F8 §7: the key slots that differ from the saved copy, added and removed keys included.
   const unsavedSlots = new Set(state.selected_profile === null ? [] : state.marks.profiles[state.selected_profile]?.slots ?? []);
 
@@ -213,9 +210,7 @@ ${profile.name}`;
   const pro = model !== 'dp20';
   const knob = state.selected_key !== null && isEncoder(state.selected_key) ? encoderKnob(state.selected_key) : null;
   // Owner issue 9: a turn leaves fewer letters a line, so the hint names the keys whose names may now be cut.
-  const longNames = state.key_name_limit !== 'landscape' ? [] : profile.keys
-    .filter((key) => !isEncoder(key.slot) && !isChannel(key.slot) && nameTooLong([key.name, key.name_line2], 'landscape'))
-    .sort((a, b) => a.slot - b.slot).map((key) => `${caption(key.slot)} (${key.label.replace(/\n/g, ' ')})`);
+  const longNames = longNameKeys(state).map((key) => `${caption(key.slot)} (${key.label.replace(/\n/g, ' ')})`);
   const nameWarning = landscapeNameWarning(longNames);
   return (
     <div className="profile-grid" ref={grid}>
@@ -235,10 +230,6 @@ ${profile.name}`;
           : nameWarning ? <span className="name-fit-warn">{nameWarning}</span>
           : state.selected_key === null ? 'Select a key. Click to edit, drag to rearrange (keyboard: arrows, Enter, M to move).'
           : 'Click to edit, drag to rearrange (keyboard: arrows, Enter, M to move).'}
-        {undo && !carried && !drag && (
-          <Button tier="quiet" className="undo" disabled={!editable}
-            onClick={() => send({ name: 'undo_key_edit' })}>{undoLabel(undo)}</Button>
-        )}
       </p>
       {/* The pad as hardware (F18 R4). Its size follows this area, never the selection or the hint. */}
       <div className="pad-area" data-model={pro ? 'pro' : 'dp20'} data-landscape={profile.landscape || undefined}>

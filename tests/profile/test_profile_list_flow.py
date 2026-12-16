@@ -185,7 +185,7 @@ def test_b40_remove_asks_with_the_profile_name_and_no_changes_nothing() -> None:
     before = list(state.session.profiles)
     ports, log, view, dialogs = _ports(state, [1], FakeProfileDialogs(yes_no=[False]))
     profile_list_flow.remove_selected(state, ports)
-    text = 'Remove profile "Media" and all its keys?\n\nThis cannot be undone.'
+    text = 'Remove profile "Media" and all its keys?\n\nUndo (Ctrl+Z) brings it back.'
     assert dialogs.calls == [('askyesno_warning', ('Remove profile', text), {})]
     assert state.session.profiles == before
     assert log == ['selection', 'askyesno_warning']

@@ -22,7 +22,7 @@ from dpconfig.domain.profile_codec import Rgb
 from dpconfig.domain.snippet import Snippet
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs
 from dpconfig.entrypoints.core_process.fw_label import DeviceLabel
-from dpconfig.entrypoints.core_process.key_undo import KeyEdit
+from dpconfig.entrypoints.core_process.history import History
 from dpconfig.entrypoints.core_process.protocol import (
     AppSettings,
     AppUpdate,
@@ -50,7 +50,7 @@ class EditorView:  # gate: mutable: the editor state the core keeps for the UI; 
     ``app_update`` is the app update label, ``stdlib_fetch`` the header editor's "Fetch Latest" button,
     ``fw_label`` the firmware label with the duckyPad it was made for (``fw_label``), ``connect_hint``
     what the last Connect's scan found (``State.connect_hint``).
-    ``key_undo`` is the last key swap, Remove key or paste (``key_undo``); ``settings`` the app settings.
+    ``history`` is the undo and redo of the model edits (``history``); ``settings`` the app settings.
     ``snippets`` is the snippet library as loaded at start and changed since (F22d, ``snippets``).
     ``pad_copies`` is the pad list as F8's commands last read it (``State.pad_copies``).
     """
@@ -62,7 +62,7 @@ class EditorView:  # gate: mutable: the editor state the core keeps for the UI; 
         'error_line',
         'fw_label',
         'header_check',
-        'key_undo',
+        'history',
         'pad_copies',
         'profile',
         'script_check',
@@ -81,7 +81,7 @@ class EditorView:  # gate: mutable: the editor state the core keeps for the UI; 
         self.header_check: EditorCheck | None = None
         self.app_update: AppUpdate | None = None
         self.stdlib_fetch: StdlibFetch | None = None
-        self.key_undo: KeyEdit | None = None
+        self.history = History()
         self.fw_label: DeviceLabel | None = None
         self.connect_hint: ConnectHint | None = None
         self.snippets: tuple[Snippet, ...] = ()

@@ -9,7 +9,7 @@ import { Icon } from '../icons';
 import { copyCommand, pasteCommand, pasteHint } from '../keyClipboard';
 import { ENCODER_SLOTS, isEncoder } from '../keyGrid';
 import { KeyNameBox } from '../KeyNameBox';
-import { onUndoKey, undoLabel } from '../keyUndo';
+import { REDO, UNDO, redoLabel, undoLabel } from '../history';
 import { ColorSetting } from '../ProfileSettings';
 import { profileColors } from '../profileColors';
 import { platformKeys } from '../shortcuts';
@@ -51,13 +51,12 @@ export function KeyStrip({ env, profileIndex, profile, keyView, slot }: KeyStrip
   });
   const copy = copyCommand(state);
   const paste = pasteCommand(state);
-  const undo = state.key_undo;
+  const history = state.history;
   const run = (command: Parameters<typeof send>[0] | null) => () => { if (command) void send(command); };
 
   return (
-    // K10: Ctrl+Z on the strip's buttons (the key menu hands the focus back to its button after Remove key) undoes the
-    // last key edit, as on the pad; the name box keeps Ctrl+Z for its text.
-    <div className="strip" role="group" aria-label="Key" onKeyDown={(event) => onUndoKey(event, undo, !disabled && !pending, send)}>
+    // Ctrl+Z outside a text box undoes the last edit (`history.ts`); the name box keeps Ctrl+Z for its text.
+    <div className="strip" role="group" aria-label="Key">
       <KeyNameBox key={`${profileIndex}:${slot}`} profileIndex={profileIndex} slot={slot} text={editor.name_text}
         limit={state.key_name_limit} lines={lines} exists={!!keyView} disabled={disabled} stale={stale} hidden={false}
         onText={text.put} sendNow={() => { if (!busy) void text.run([]); }} />
@@ -91,8 +90,10 @@ export function KeyStrip({ env, profileIndex, profile, keyView, slot }: KeyStrip
             Copy key<kbd aria-hidden="true">{platformKeys('Ctrl+C')}</kbd></MenuItem>
           <MenuItem disabled={disabled || pending || !paste} onSelect={run(paste)} title={pasteHint(state)}>
             Paste key<kbd aria-hidden="true">{platformKeys('Ctrl+V')}</kbd></MenuItem>
-          {undo && <MenuItem disabled={disabled || pending} onSelect={run({ name: 'undo_key_edit' })}>
-            {undoLabel(undo)}<kbd aria-hidden="true">{platformKeys('Ctrl+Z')}</kbd></MenuItem>}
+          <MenuItem disabled={disabled || pending || !history.undo} onSelect={run(UNDO)}>
+            {undoLabel(history)}<kbd aria-hidden="true">{platformKeys('Ctrl+Z')}</kbd></MenuItem>
+          <MenuItem disabled={disabled || pending || !history.redo} onSelect={run(REDO)}>
+            {redoLabel(history)}<kbd aria-hidden="true">{platformKeys('Ctrl+Shift+Z')}</kbd></MenuItem>
           <MenuSeparator className="menu-separator" />
           {!knob && <MenuItem disabled={off} onSelect={run({ name: 'set_key_custom_color', enabled: keyView?.color == null })}>
             {keyView?.color == null ? 'Use a color of its own' : "Use the profile's color"}</MenuItem>}

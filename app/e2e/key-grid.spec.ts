@@ -35,7 +35,7 @@ test('select, drag to swap, carry with the keyboard and rotate on a Pro', async 
   await expect(page.getByRole('list', { name: 'Keys', exact: true }).getByRole('button').first()).toHaveAccessibleName('Key 4, empty');
 });
 
-test('remove a key and bring it back with Ctrl+Z or Undo remove (K10)', async ({ page }) => {
+test('remove a key and bring it back with Ctrl+Z or the Undo button (K10)', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open folder' }).click();
   const question = page.getByRole('alertdialog');
@@ -47,7 +47,7 @@ test('remove a key and bring it back with Ctrl+Z or Undo remove (K10)', async ({
   await page.getByRole('button', { name: 'Key 1, Copy' }).click();
   await keyMenu(page, 'Remove key');
   await expect(page.getByRole('button', { name: 'Key 1, empty' })).toBeVisible();
-  const undo = page.getByRole('button', { name: 'Undo remove' });
+  const undo = page.getByRole('button', { name: 'Undo remove key' });
   await expect(undo).toBeEnabled();
 
   // Right after Remove key, Ctrl+Z undoes the removal: the focus stays where the pad's Ctrl+Z reaches it.
@@ -60,7 +60,7 @@ test('remove a key and bring it back with Ctrl+Z or Undo remove (K10)', async ({
   await expect(undo).toBeEnabled();
   await undo.click();
   await expect(page.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: /^Undo/ })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
 });
 
 test('a 2020 shows 15 keys and none of the Pro parts; the Pro link is in Settings (G1, G13)', async ({ page }) => {

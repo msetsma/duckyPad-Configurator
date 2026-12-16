@@ -32,6 +32,7 @@ import type { CursorRequest, EditorEnv } from './shell/editorEnv';
 import { MAX_GROUPS } from './shell/editorGroups';
 import { HeaderCard } from './shell/HeaderCard';
 import { PANE_LIMITS, usePanes } from './shell/panes';
+import { useHistoryKeys } from './history';
 import { Rail, type Room } from './shell/Rail';
 import { SettingsRoom } from './shell/SettingsRoom';
 import { Splitter } from './shell/Splitter';
@@ -134,6 +135,7 @@ function Frame({ client, text, look, transport }: FrameProps) {
   }
 
   useShortcuts(state, !locked, send);
+  useHistoryKeys(state?.editable ? state.history : null, !locked, (command) => void send(command));
   const zoom = useZoom(transport, state?.settings.ui_scale ?? null);
   const backupKeep = useBackupKeep(client, state);
   const libraryRoot = useLibraryRoot(client, state);
@@ -212,7 +214,8 @@ function Frame({ client, text, look, transport }: FrameProps) {
         {busy && <div className="lock" data-testid="busy-overlay" />}
       </Tabs>
 
-      <StatusBar view={view} state={state} busy={busy} pending={awaitingReply} send={send} />
+      <StatusBar view={view} state={state} busy={busy} pending={awaitingReply} send={send}
+        onProblems={() => { setRoom('edit'); panes.toggleProblems(true); }} />
 
       {state && (
         <PageDialogs state={state} disabled={locked} blocked={busy || !!view.question} menu={menu} send={send}

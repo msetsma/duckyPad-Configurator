@@ -10,8 +10,15 @@ import FAKE_KEYWORDS from './fake-keywords.json';
 
 export type ScriptCommand = SelectKey | SelectTab | StoreScript | CheckScript | StoreHeader;
 
-/** A removed key's two scripts as the fake held them (undefined: the sample script), for its undo. */
+/** A removed key's two scripts as the fake held them (undefined: the sample script). */
 export type SavedScripts = Record<ScriptTab, string | undefined>;
+
+/** Every script the fake holds and its unsaved flags, for the undo history (`fake-history.ts`). */
+export interface ScriptsCopy {
+  readonly scripts: readonly (readonly [string, string])[];
+  readonly changed: boolean;
+  readonly changedProfiles: readonly string[];
+}
 
 export interface ScriptHost {
   state(): State;
@@ -198,6 +205,20 @@ export class FakeScripts {
     const release = this.script(profile, key, 'release');
     const scripts = release.trim() ? [press, release] : [press];
     return { has_press_script: press.trim() !== '', problems: scripts.filter((script) => !toyCheck(script).ok).length };
+  }
+
+  /** Every script and the unsaved flags, for an undo step. */
+  copy(): ScriptsCopy {
+    return { scripts: [...this.scripts], changed: this.changed, changedProfiles: [...this.changedProfiles] };
+  }
+
+  /** An undo or redo: the scripts and flags of `copy`. */
+  restore(copy: ScriptsCopy): void {
+    this.scripts.clear();
+    for (const [key, script] of copy.scripts) this.scripts.set(key, script);
+    this.changed = copy.changed;
+    this.changedProfiles.clear();
+    for (const name of copy.changedProfiles) this.changedProfiles.add(name);
   }
 
   /** A new load: the scripts as loaded, and the header. */

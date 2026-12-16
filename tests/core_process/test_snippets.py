@@ -1,7 +1,7 @@
 """F22d: the snippet library through messages only, over a copy of a profile folder and a temp snippet folder.
 
 A snippet is a whole key under a name (owner decision 6). ``insert_snippet`` is a paste: it
-replaces the slot's key and ``undo_key_edit`` brings that key back. The library outlasts the core.
+replaces the slot's key and ``undo`` brings that key back. The library outlasts the core.
 """
 
 import shutil
@@ -137,10 +137,10 @@ def test_insert_into_another_profile_replaces_the_key_and_undo_brings_it_back(co
     key = ui.app.session.profiles[1].keylist[0]
     assert key is not None
     assert (key.name, key.script, key.script_on_release) == ('Copy', 'CONTROL c\n', 'STRING released\n')
-    assert (state['selected_key'], state['unsaved'], state['key_undo']) == (0, True, {'kind': 'paste', 'slot': 0})
+    assert (state['selected_key'], state['unsaved'], state['history']['undo']) == (0, True, 'insert snippet')
     assert state['clipboard'] is None  # an insert is not a copy
-    ui.ok('insert_snippet', id=snippet['id'], slot=0)  # repeating the same insert keeps the original undo
-    ui.ok('undo_key_edit')
+    ui.ok('insert_snippet', id=snippet['id'], slot=0)  # the same insert again changes nothing: no new step
+    ui.ok('undo')
     assert ui.slots()[0] == replaced
 
 

@@ -65,7 +65,10 @@
       "unsaved": false,
       "selected_profile": 0,
       "selected_key": null,
-      "key_undo": null,
+      "history": {
+        "undo": null,
+        "redo": null
+      },
       "clipboard": false
     },
     {
@@ -78,7 +81,10 @@
       "unsaved": false,
       "selected_profile": 0,
       "selected_key": null,
-      "key_undo": null,
+      "history": {
+        "undo": null,
+        "redo": null
+      },
       "clipboard": true
     },
     {
@@ -91,7 +97,10 @@
       "unsaved": false,
       "selected_profile": 0,
       "selected_key": null,
-      "key_undo": null,
+      "history": {
+        "undo": null,
+        "redo": null
+      },
       "clipboard": true
     },
     {
@@ -104,9 +113,9 @@
       "unsaved": true,
       "selected_profile": 0,
       "selected_key": 5,
-      "key_undo": {
-        "kind": "paste",
-        "slot": 5
+      "history": {
+        "undo": "paste key",
+        "redo": null
       },
       "clipboard": true
     },

@@ -3,6 +3,17 @@
 import type { ReactNode } from 'react';
 
 const SHAPES = {
+  undo: <><path d="M5.5 3.5 2.5 6.5l3 3" /><path d="M2.5 6.5h7a4 4 0 0 1 0 8H7" /></>,
+  redo: <><path d="m10.5 3.5 3 3-3 3" /><path d="M13.5 6.5h-7a4 4 0 0 0 0 8H9" /></>,
+  error: <><circle cx="8" cy="8" r="6" /><path d="m5.8 5.8 4.4 4.4M10.2 5.8l-4.4 4.4" /></>,
+  warning: <><path d="M8 2 14.5 13.5h-13z" /><path d="M8 6.5v3.2" /><circle cx="8" cy="11.6" r=".6" fill="currentColor" /></>,
+  external: <><path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5" /><path d="M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3" /></>,
+  layout: <><rect x="2" y="2.5" width="12" height="11" rx="1.5" /><path d="M6 2.5v11M6 9.5h8" /></>,
+  grip: <><circle cx="6" cy="4" r=".8" fill="currentColor" /><circle cx="10" cy="4" r=".8" fill="currentColor" /><circle cx="6" cy="8" r=".8" fill="currentColor" /><circle cx="10" cy="8" r=".8" fill="currentColor" /><circle cx="6" cy="12" r=".8" fill="currentColor" /><circle cx="10" cy="12" r=".8" fill="currentColor" /></>,
+  palette: <><path d="M8 1.8a6.2 6.2 0 1 0 0 12.4c1 0 1.4-.6 1.4-1.3 0-.9-.8-1.2-.8-2 0-.8.6-1.3 1.4-1.3h1.6a2.6 2.6 0 0 0 2.6-2.6C14.2 4.4 11.4 1.8 8 1.8z" /><circle cx="5" cy="7" r=".8" fill="currentColor" /><circle cx="7.5" cy="4.6" r=".8" fill="currentColor" /><circle cx="10.6" cy="5.2" r=".8" fill="currentColor" /></>,
+  duplicate: <><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" /><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5" /><path d="M9.5 7.5v4M7.5 9.5h4" /></>,
+  eye: <><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" /><circle cx="8" cy="8" r="2" /></>,
+  exit: <><path d="M6.5 13.5h-3a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3" /><path d="M10.5 11 13.5 8l-3-3M13.5 8h-7" /></>,
   alert: <><circle cx="8" cy="8" r="6" /><path d="M8 4.8v3.8" /><circle cx="8" cy="11" r=".6" fill="currentColor" /></>,
   ccw: <><path d="M3.5 8a4.5 4.5 0 1 0 1.3-3.2" /><path d="M4.2 2.2v2.8H7" /></>,
   check: <><circle cx="8" cy="8" r="6" /><path d="m5.4 8.2 1.8 1.8 3.4-3.6" /></>,

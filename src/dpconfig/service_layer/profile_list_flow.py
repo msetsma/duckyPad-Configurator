@@ -45,7 +45,7 @@ __all__ = [
 ]
 
 _REMOVE_TITLE = 'Remove profile'
-_REMOVE_TEXT = 'Remove profile "{name}" and all its keys?\n\nThis cannot be undone.'
+_REMOVE_TEXT = 'Remove profile "{name}" and all its keys?\n\nUndo (Ctrl+Z) brings it back.'
 _REMOVE_BUTTONS = Buttons(yes='Remove profile', no='Cancel', danger=True)
 _HALFSTEP_NOTICE = (
     'howdy!',

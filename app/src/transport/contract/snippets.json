@@ -85,7 +85,7 @@
     },
     {
       "command": {
-        "name": "undo_key_edit"
+        "name": "undo"
       },
       "answers": []
     },
@@ -111,7 +111,10 @@
       "unsaved": false,
       "selected_profile": null,
       "selected_key": null,
-      "key_undo": null,
+      "history": {
+        "undo": null,
+        "redo": null
+      },
       "clipboard": false
     },
     {
@@ -148,7 +151,10 @@
       "unsaved": false,
       "selected_profile": 0,
       "selected_key": null,
-      "key_undo": null,
+      "history": {
+        "undo": null,
+        "redo": null
+      },
       "clipboard": false
     },
     {
@@ -161,7 +167,10 @@
       "unsaved": false,
       "selected_profile": 0,
       "selected_key": null,
-      "key_undo": null,
+      "history": {
+        "undo": null,
+        "redo": null
+      },
       "clipboard": false,
       "snippets": [
         "Shortcut"
@@ -177,7 +186,10 @@
       "unsaved": false,
       "selected_profile": 0,
       "selected_key": null,
-      "key_undo": null,
+      "history": {
+        "undo": null,
+        "redo": null
+      },
       "clipboard": false,
       "snippets": [
         "Shortcut"
@@ -193,7 +205,10 @@
       "unsaved": false,
       "selected_profile": 0,
       "selected_key": null,
-      "key_undo": null,
+      "history": {
+        "undo": null,
+        "redo": null
+      },
       "clipboard": true,
       "snippets": [
         "Shortcut"
@@ -209,7 +224,10 @@
       "unsaved": false,
       "selected_profile": 0,
       "selected_key": null,
-      "key_undo": null,
+      "history": {
+        "undo": null,
+        "redo": null
+      },
       "clipboard": true,
       "snippets": [
         "Another",
@@ -226,7 +244,10 @@
       "unsaved": false,
       "selected_profile": 0,
       "selected_key": null,
-      "key_undo": null,
+      "history": {
+        "undo": null,
+        "redo": null
+      },
       "clipboard": true,
       "snippets": [
         "Another",
@@ -243,7 +264,10 @@
       "unsaved": false,
       "selected_profile": 0,
       "selected_key": null,
-      "key_undo": null,
+      "history": {
+        "undo": null,
+        "redo": null
+      },
       "clipboard": true,
       "snippets": [
         "Action",
@@ -260,7 +284,10 @@
       "unsaved": false,
       "selected_profile": 1,
       "selected_key": null,
-      "key_undo": null,
+      "history": {
+        "undo": null,
+        "redo": null
+      },
       "clipboard": true,
       "snippets": [
         "Action",
@@ -277,9 +304,9 @@
       "unsaved": true,
       "selected_profile": 1,
       "selected_key": 0,
-      "key_undo": {
-        "kind": "paste",
-        "slot": 0
+      "history": {
+        "undo": "insert snippet",
+        "redo": null
       },
       "clipboard": true,
       "snippets": [
@@ -297,7 +324,10 @@
       "unsaved": false,
       "selected_profile": 1,
       "selected_key": 0,
-      "key_undo": null,
+      "history": {
+        "undo": null,
+        "redo": "insert snippet"
+      },
       "clipboard": true,
       "snippets": [
         "Action",
@@ -314,7 +344,10 @@
       "unsaved": false,
       "selected_profile": 1,
       "selected_key": 0,
-      "key_undo": null,
+      "history": {
+        "undo": null,
+        "redo": "insert snippet"
+      },
       "clipboard": true,
       "snippets": [
         "Another"
@@ -330,7 +363,10 @@
       "unsaved": false,
       "selected_profile": 1,
       "selected_key": 0,
-      "key_undo": null,
+      "history": {
+        "undo": null,
+        "redo": "insert snippet"
+      },
       "clipboard": true,
       "snippets": [
         "Another"

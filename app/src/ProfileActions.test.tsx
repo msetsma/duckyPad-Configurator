@@ -19,7 +19,7 @@ function stateWith(count: number, max_profiles: number): State {
     profile_names: names, profile_summaries: names.map(() => ({ bg_color: '#355486', keys: 0, problems: 0 })),
     editable: true, max_profiles,
     selected_profile: 0, profile: PROFILE, expansion_page: 0, visible_slots: [], key_name_limit: 'portrait',
-    selected_key: null, tab: 'press', key_editor: null, key_undo: null, clipboard: null, snippets: [],
+    selected_key: null, tab: 'press', key_editor: null, history: { undo: null, redo: null }, clipboard: null, snippets: [],
     fw_update: { text: 'Firmware: Unknown', update_available: false },
     connect_hint: null,
     backups_dir: '',

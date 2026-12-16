@@ -7,7 +7,7 @@ import { writeLines } from '../builder/writeLines';
 import { Button } from '../Button';
 import { textTarget } from '../editor/pendingText';
 import type { RenameKey } from '../generated/core-protocol';
-import { onUndoKey } from '../keyUndo';
+import { historyKey, inTextBox, REDO, UNDO } from '../history';
 import { SnippetLibrary } from '../SnippetLibrary';
 import type { EditorEnv } from './editorEnv';
 
@@ -67,9 +67,14 @@ export function BuilderDialog({ env, start, onClose }: { env: EditorEnv; start?:
 export function SnippetsDialog({ env, onClose }: { env: EditorEnv; onClose: () => void }) {
   return (
     <Dialog open modal={false} onOpenChange={(open) => { if (!open) onClose(); }}>
-      {/* Ctrl+Z on its buttons undoes the last insert or paste, as on the pad: the library works beside the pad. */}
+      {/* Ctrl+Z on its buttons undoes the last insert or paste, as anywhere: the library works beside the pad. */}
       <DialogContent className="question snippets-dialog" initialFocus="content" data-modeless=""
-        onKeyDown={(event) => onUndoKey(event, env.state.key_undo, !env.busy && !env.pending && env.state.editable, env.send)}>
+        onKeyDown={(event) => {
+          const which = historyKey(event);
+          if (!which || !env.state.history[which] || inTextBox(event.target)) return;
+          event.preventDefault();
+          if (!env.busy && !env.pending) void env.send(which === 'undo' ? UNDO : REDO);
+        }}>
         <DialogTitle>Snippets</DialogTitle>
         <SnippetLibrary state={env.state} locked={env.busy || env.pending} send={env.send} />
         <div className="question-actions">

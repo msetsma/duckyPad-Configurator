@@ -1,4 +1,5 @@
-import type { KeyNameLimitKind } from './generated/core-protocol';
+import type { KeyNameLimitKind, KeyView, State } from './generated/core-protocol';
+import { isChannel, isEncoder } from './keyGrid';
 
 /** The core cuts every name line here (`dp_constants.KEY_NAME_MAX_CHAR_PER_LINE`). */
 export const KEY_NAME_MAX_CHARS = 7;
@@ -30,6 +31,14 @@ export function cleanKeyName(text: string): [string, string] {
 /** A key name line that is longer than the layout's hint promises to fit on the OLED. */
 export function nameTooLong(lines: readonly (string | null)[], limit: KeyNameLimitKind): boolean {
   return lines.some((line) => (line ?? '').length > KEY_NAME_HINT_LETTERS[limit]);
+}
+
+/** The keys of the shown profile whose names a turned pad may cut (owner issue 9), by slot; none when not turned. */
+export function longNameKeys(state: Pick<State, 'key_name_limit' | 'profile'>): KeyView[] {
+  if (state.key_name_limit !== 'landscape' || !state.profile) return [];
+  return state.profile.keys
+    .filter((key) => !isEncoder(key.slot) && !isChannel(key.slot) && nameTooLong([key.name, key.name_line2], 'landscape'))
+    .sort((a, b) => a.slot - b.slot);
 }
 
 /**
