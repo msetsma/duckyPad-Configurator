@@ -31,5 +31,6 @@ Preconditions:
 
 - Ctrl+C while the script box has focus copies text and sends no `copy_key`. Click the key on the pad first.
 - Wait for the slot's `aria-disabled` to go after selecting: a shortcut pressed while a reply is due is dropped.
-- Opening the On Release tab the first time shows "For advanced users only!"; answer `OK`.
+- Opening the On Release tab shows no notice (owner 26); the script tab opens at once.
+- The key strip has `getByRole('group', { name: 'Key tools' })` with Copy key, Paste key, Duplicate key and Remove key buttons (owner 24, 43); each also sits in the Key menu and the palette.
 - A paste over a key keeps the replaced key only until the next paste or Save; Undo paste after Save does not bring it back.

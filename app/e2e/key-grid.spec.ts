@@ -63,6 +63,30 @@ test('remove a key and bring it back with Ctrl+Z or the Undo button (K10)', asyn
   await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
 });
 
+test('the key tools buttons remove and duplicate a key, and Undo takes each back (owner 24, 43)', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open folder' }).click();
+  const question = page.getByRole('alertdialog');
+  for (const [text, name] of [['made from', 'Open as Pro'], ['use this backup on', 'Use on Pro']] as const) {
+    await expect(question).toContainText(text);
+    await question.getByRole('button', { name }).click();
+  }
+
+  await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+  const tools = page.getByRole('group', { name: 'Key tools' });
+  await tools.getByRole('button', { name: 'Remove key' }).click();
+  await expect(page.getByRole('button', { name: 'Key 1, empty' })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo remove key' }).click();
+  await expect(page.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true');
+
+  // Duplicate fills the next empty slot with a copy; Undo empties it again.
+  await tools.getByRole('button', { name: 'Duplicate key' }).click();
+  const copies = page.getByRole('list', { name: 'Keys', exact: true }).getByRole('button', { name: /, Copy$/ });
+  await expect(copies).toHaveCount(2);
+  await page.getByRole('button', { name: 'Undo duplicate key' }).click();
+  await expect(copies).toHaveCount(1);
+});
+
 test('a 2020 shows 15 keys and none of the Pro parts; the Pro link is in Settings (G1, G13)', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open folder' }).click();

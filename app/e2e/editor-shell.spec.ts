@@ -295,3 +295,32 @@ test('a tab drags into another group, and Ctrl+Shift+\\ splits down', async ({ p
   expect(bottom.y).toBeGreaterThanOrEqual(top.y + top.height - 1);
   expect(Math.abs(bottom.x - top.x)).toBeLessThan(1);
 });
+
+test('a split down inside a right split nests, and a tab dropped on a group edge splits there (owner 38-42)', async ({ page }) => {
+  await page.goto('/');
+  await openFolder(page);
+  await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+  await page.getByRole('button', { name: 'Key 1, Copy' }).dblclick();
+  const group = (n: number) => page.getByRole('region', { name: `Editor group ${n}` });
+  await page.getByRole('region', { name: 'Editor', exact: true }).getByRole('button', { name: 'Split editor', exact: true }).click();
+  await expect(page.getByRole('region', { name: /^Editor group \d$/ })).toHaveCount(2);
+  await group(2).getByRole('button', { name: 'Split editor down' }).click();
+  await expect(page.getByRole('region', { name: /^Editor group \d$/ })).toHaveCount(3);
+
+  // Group 1 keeps the full height on the left; groups 2 and 3 stack in the right column.
+  const [one, two, three] = await Promise.all([1, 2, 3].map(async (n) => (await group(n).boundingBox())!));
+  expect(Math.abs(two.x - three.x)).toBeLessThan(1);
+  expect(three.y).toBeGreaterThanOrEqual(two.y + two.height - 1);
+  expect(two.x).toBeGreaterThanOrEqual(one.x + one.width - 1);
+  expect(one.height).toBeGreaterThan(two.height + three.height - 4);
+
+  // A tab dropped on the bottom edge of group 1 makes a new group under it.
+  await page.getByRole('button', { name: 'Close Editor group 3' }).click();
+  await page.getByRole('button', { name: 'Key 2, empty' }).click();
+  const box = (await group(1).boundingBox())!;
+  await tabs(page, 2).first().dragTo(group(1), { targetPosition: { x: box.width / 2, y: box.height - 8 } });
+  await expect(page.getByRole('region', { name: /^Editor group \d$/ })).toHaveCount(3);
+  const top = (await group(1).boundingBox())!;
+  const boxes = await Promise.all([2, 3].map(async (n) => (await group(n).boundingBox())!));
+  expect(boxes.some((below) => Math.abs(below.x - top.x) < 1 && below.y >= top.y + top.height - 1)).toBe(true);
+});

@@ -10,6 +10,9 @@ A user changes the theme (System, Light, Dark), the zoom, how many backups Save 
 - `settings-save-preview` turns the Save preview off: Save then asks nothing.
 - `settings-rooms` the rail's Settings button shows a gear; its tooltip and the Device room's say what each room holds. The profile library folder is in the Device room only.
 - `settings-module-strip` "Show expansion module strip" off hides the Pro's module strip under the pad (owner issue 5); the strip's Hide button and the palette's "Hide expansion module strip" do the same; a hidden strip always leaves "Show expansion modules" (with "(N keys)" when the modules have keys) in its place.
+- `settings-layout` the rail's **Customize layout** button shows or hides the navigator and the Problems panel and resets pane sizes (owner 54); the palette has "Show or hide the navigator".
+- `settings-workspace` the navigator's workspace menu (and its icon in the status bar in short windows) opens a folder, connects, lists pads and copies, and shows the backups folder (owner 52).
+- `settings-knobs` knob sensitivity is on each knob's card under the pad (`getByRole('region', { name: 'Knob 1' })`, switch "Increase upper encoder sensitivity"), not in the profile settings (owner 30-34).
 
 ## How to get to it (user POV)
 
