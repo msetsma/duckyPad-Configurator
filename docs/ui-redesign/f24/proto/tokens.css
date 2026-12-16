@@ -23,7 +23,7 @@
   --scrollbar: var(--border-strong);
   --seg-active-bg: light-dark(var(--bg-editor), var(--bg-control-hover));
 
-  /* The drawn pad: themes.css gives it a silver case tinted by the theme, and the theme's caps, knobs and print (owner gate 2).
+  /* The drawn pad: themes.css gives it a silver case in light and a lifted dark case in dark, tinted by the theme, and the theme's caps, knobs and print (owner gate 2).
      The OLED stays the hardware's black and white. */
   --oled: #030304; --oled-ink: #f3f5f7;
 

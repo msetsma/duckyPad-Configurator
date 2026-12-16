@@ -8,7 +8,7 @@
 //   component  roles of one control (--tab-active-bg, --cap-ring ...), in tokens.css, from the semantic roles.
 //
 // The themes ship with their own colours, whatever their contrast (owner gate 2: no AA rule).
-// The drawn pad is a silver case tinted by the theme, with the theme's dark caps, in both schemes (owner gate 2).
+// The drawn pad is silver in light and a lifted dark case in dark, with the theme's dark caps (owner gate 2).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -97,26 +97,29 @@ const rows = (list, n) => {
   return out.join('\n');
 };
 
-/** The drawn pad: a silver case with a touch of the theme's hue (owner request 2026-12-15: a dark case was hard to
- *  see on dark themes), dark keycaps and knobs from the theme's dark version; the same in light and dark. */
+/** The drawn pad (owner requests 2026-12-15). Light: a silver case with a touch of the theme's hue. Dark: a dark case
+ *  a step lighter than the navigator behind it, so it stands out. Keycaps, knobs and print come from the theme's dark
+ *  version in both. A theme with no light version keeps the dark pad. */
 const SILVER = { top: '#f1f2f4', mid: '#cdd0d5', bot: '#aeb2b9', edge: '#6e737b' };
-function deviceRoles(theme) {
+function deviceRoles(theme, scheme) {
   const d = semantic(THEMES[theme].dark, 'dark');
   const hex = (role) => d[role].hex;
+  const shared = { 'cap-empty': mixHex(hex('bg-window'), hex('bg-control'), 55), metal: hex('text'), 'metal-2': hex('text-muted') };
   const tint = (silver) => mixHex(hex('text'), silver, 18);
-  const roles = {
-    'device-top': tint(SILVER.top), 'device-mid': tint(SILVER.mid), 'device-bot': tint(SILVER.bot),
-    'device-edge': mixHex(hex('bg-nav'), SILVER.edge, 35), 'cap-empty': mixHex(hex('bg-window'), hex('bg-control'), 55),
-    metal: hex('text'), 'metal-2': hex('text-muted'), silk: hex('bg-nav'),
-  };
-  return Object.entries(roles).map(([role, v]) => `--${role}: ${v};`);
+  const roles = scheme === 'light'
+    ? { 'device-top': tint(SILVER.top), 'device-mid': tint(SILVER.mid), 'device-bot': tint(SILVER.bot),
+        'device-edge': mixHex(hex('bg-nav'), SILVER.edge, 35), 'device-shine': 'rgb(255 255 255 / .6)', silk: hex('bg-nav') }
+    : { 'device-top': mixHex(hex('text'), hex('bg-control-hover'), 10), 'device-mid': hex('bg-control-hover'),
+        'device-bot': hex('bg-control'), 'device-edge': mixHex(hex('bg-window'), '#000000', 55),
+        'device-shine': 'rgb(255 255 255 / .1)', silk: hex('text-muted') };
+  return Object.entries({ ...roles, ...shared }).map(([role, v]) => `--${role}: ${v};`);
 }
 
 function block(theme, scheme) {
   const { variant, sem, own } = build[theme][scheme];
   const base = Object.entries(variant.p).map(([name, hex]) => `--p-${slug(name)}: ${hex};`);
   const roles = Object.entries(sem).map(([role, v]) => `--${role}: ${v.css};`);
-  return `  color-scheme: ${own ? scheme : 'dark'};\n  /* base: ${THEMES[theme].label}'s own palette */\n${rows(base, 3)}\n  /* semantic */\n${rows(roles, 2)}\n  /* the drawn pad */\n${rows(deviceRoles(theme), 3)}`;
+  return `  color-scheme: ${own ? scheme : 'dark'};\n  /* base: ${THEMES[theme].label}'s own palette */\n${rows(base, 3)}\n  /* semantic */\n${rows(roles, 2)}\n  /* the drawn pad */\n${rows(deviceRoles(theme, own ? scheme : 'dark'), 3)}`;
 }
 
 let css = '/* Written by themes.mjs from themes.data.mjs. Do not edit: change the data and run it. */\n';
