@@ -122,7 +122,9 @@ button.crumb:hover { background: var(--tint); color: var(--text); }
 .uh-strip .uh-note { color: var(--text-muted); font-size: var(--fs-s); overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
 @container (max-width: 700px) { .crumb-profile, .crumb-profile + .crumb-sep { display: none; } .strip .name-lines[data-lines="2"] { grid-template-columns: minmax(0, 1fr); } .strip .name-line:nth-child(2) { display: none; } }
 @container (max-width: 600px) { .strip .btn.add .lbl { display: none; } .strip .btn.add { width: var(--control-h); padding: 0; } }
-@container (max-width: 520px) { .strip .flags, .strip .key-tools { display: none; } }
+/* Owner round 2, item 40: the key tools stay as long as they fit; the Key menu holds them below that. */
+@container (max-width: 520px) { .strip .flags { display: none; } .strip .key-tools .btn.icon-only { width: 24px; } }
+@container (max-width: 400px) { .strip .key-tools { display: none; } }
 @container (max-width: 380px) { .strip .color { display: none; } .strip { gap: 6px; padding-inline: 10px 8px; } }
 
 /* The script: an inset rounded sheet that takes the rest of the group. */

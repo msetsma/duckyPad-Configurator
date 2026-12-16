@@ -110,7 +110,7 @@
 
 /* Owner round 2, items 12, 28 and 29: the colour popover beside its button, frosted like the menus. Swatches first
    (the profile's, then a palette), then the hue area, then the old and new colour beside the hex field. */
-.color-popover { z-index: 30; display: grid; gap: 8px; width: 244px; max-height: calc(100vh - 24px); overflow: auto; padding: 10px 12px; border-radius: var(--r-float);
+.color-popover { z-index: 30; display: grid; gap: 8px; width: 244px; grid-template-columns: minmax(0, 1fr); max-height: calc(100vh - 24px); overflow: hidden auto; padding: 10px 12px; border-radius: var(--r-float);
   background: var(--float-bg); color: var(--text); backdrop-filter: blur(24px) saturate(1.6); box-shadow: var(--shadow-float);
   transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
 .color-popover[data-starting-style], .color-popover[data-ending-style] { opacity: 0; transform: translateY(-4px); }
@@ -120,7 +120,8 @@
 .color-swatches-row { display: flex; flex-wrap: wrap; gap: 5px; }
 .color-popover .used-color { width: 18px; height: 18px; border-radius: 5px; }
 .color-popover .profile-color-picker [data-slot="color-picker-area"] { height: 96px; }
-.color-popover .profile-color-picker { gap: 8px; }
+.color-popover .profile-color-picker { gap: 8px; width: auto; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.color-popover > * { min-width: 0; }
 .color-popover-row { display: flex; align-items: center; gap: 8px; }
 .color-popover-row input { flex: 1; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--border-input); border-radius: calc(var(--r) - 2px);
   background: var(--bg-control); color: var(--text); font: var(--fs-s)/1 var(--mono); text-transform: uppercase; }

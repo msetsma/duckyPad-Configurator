@@ -163,4 +163,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .workspace.compact { padding: 0; }
 .workspace.compact .workspace-trigger { width: auto; height: 22px; gap: 2px; padding: 0 6px; color: var(--text-muted); }
 .workspace.compact .workspace-trigger .icon { width: 14px; height: 14px; }
-@media (max-height: 760px) { .nav > .workspace { display: none; } }
+/* The status bar's icon stands in for the navigator's bar only when that bar is out of view. */
+.workspace.compact { display: none; }
+:root:has(.body.nav-hidden) .workspace.compact { display: block; }
+@media (max-height: 760px) { .nav > .workspace { display: none; } .workspace.compact { display: block; } }

@@ -208,3 +208,7 @@
 .knob-dir .icon { width: 13px; height: 13px; }
 .knob-card .knob-action .key-label { font: var(--fs-s)/1.2 var(--mono); text-align: right; }
 .setting-note { margin: 4px 0 0; color: var(--text-muted); font-size: var(--fs-s); }
+
+/* The turned case puts its top-right corner at the visual top-left, under an empty cap's number: keep the unsaved
+   dot top right, where an upright pad shows it. The name-cut mark turns back with the face, so it needs nothing. */
+.pad-area[data-landscape] .cap > .unsaved-mark { top: auto; bottom: 5px; }

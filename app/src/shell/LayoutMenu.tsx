@@ -16,7 +16,7 @@ export function LayoutMenu({ panes, onEdit }: { panes: Panes; onEdit: () => void
       </MenuTrigger>
       <MenuContent className="profile-menu layout-menu" side="right" align="end">
         <MenuCheckboxItem value="navigator" checked={!sizes.navHidden} onCheckedChange={(shown) => { onEdit(); panes.toggleNav(shown); }}>
-          {check}Navigator<kbd aria-hidden="true">profiles and pad</kbd></MenuCheckboxItem>
+          {check}Navigator</MenuCheckboxItem>
         <MenuCheckboxItem value="problems" checked={sizes.problemsOpen} onCheckedChange={(open) => { onEdit(); panes.toggleProblems(open); }}>
           {check}Problems panel<kbd aria-hidden="true">Ctrl+Shift+M</kbd></MenuCheckboxItem>
         <MenuSeparator className="menu-separator" />
