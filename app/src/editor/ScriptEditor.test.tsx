@@ -23,15 +23,16 @@ async function openFolder() {
   return { fake, user };
 }
 
-/** Selects a key by sending the command the 4.4 grid's click sends, and opens the inspector's Script tab. */
+/** Selects a key by sending the command the grid's click sends; its tab in the editor shows the script. */
 async function selectKey(fake: FakeCore, slot: number) {
   await act(() => fake.send({ type: 'cmd', id: 1, command: { name: 'select_key', slot } }));
-  await inspectorTab('Script');
   return screen.findByRole('textbox', { name: 'On Press script' });
 }
 
-async function inspectorTab(name: 'Key' | 'Script' | 'Profile') {
-  await userEvent.click(within(screen.getByRole('tablist', { name: 'Inspector' })).getByRole('tab', { name }));
+/** Opens the shown profile's settings from the path row's profile step. */
+async function profileSettings(user: ReturnType<typeof userEvent.setup>, profile = 'Shortcuts') {
+  await user.click(within(screen.getByRole('region', { name: 'Editor' })).getByRole('button', { name: profile }));
+  return within(await screen.findByRole('dialog', { name: `${profile}: profile settings` }));
 }
 
 const viewOf = (box: HTMLElement) => EditorView.findFromDOM(box)!;
@@ -43,7 +44,8 @@ function type(box: HTMLElement, text: string) {
 }
 
 const commands = (fake: FakeCore): Command[] => fake.sent.flatMap((m) => (m.type === 'cmd' ? [m.command] : []));
-const check = () => within(screen.getByRole('region', { name: 'Script' })).getByRole('status');
+/** The shown script's check, in the Problems panel under the editor. */
+const check = () => within(screen.getByRole('region', { name: 'Problems' })).getByRole('status');
 
 describe('script editor', () => {
   it('shows the selected key On Press script and its check', async () => {
@@ -60,10 +62,10 @@ describe('script editor', () => {
   it('hides the script panel when a profile edit clears the key selection (P15, B67)', async () => {
     const { fake, user } = await openFolder();
     await selectKey(fake, 0);
-    await inspectorTab('Profile');
-    await user.click(screen.getByRole('checkbox', { name: 'Dim unused keys' }));
+    await user.click((await profileSettings(user)).getByRole('checkbox', { name: 'Dim unused keys' }));
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Script', hidden: true })).toBeNull());
-    expect(screen.queryByRole('group', { name: 'Key settings', hidden: true })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Key', hidden: true })).toBeNull();
+    await user.keyboard('{Escape}');
     await selectKey(fake, 0);
     await act(() => fake.send({ type: 'cmd', id: 2, command: { name: 'rename_profile', new_name: 'Renamed' } }));
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Script', hidden: true })).toBeNull());
@@ -159,8 +161,7 @@ describe('script editor', () => {
     // As a drag of another key onto the selected slot (4.4) would: same slot, new script.
     act(() => fake.publish({ key_editor: { ...state.key_editor!, script: 'STRING swapped' } }));
     // A profile edit that keeps the key selection (Dim unused keys clears it, as in the core).
-    await inspectorTab('Profile');
-    await user.click(screen.getByRole('checkbox', { name: 'Increase upper encoder sensitivity' }));
+    await user.click((await profileSettings(user)).getByRole('checkbox', { name: 'Increase upper encoder sensitivity' }));
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'OK' }));
     await waitFor(() => expect(textOf(screen.getByRole('textbox', { name: 'On Press script', hidden: true }))).toBe('STRING swapped'));
     expect(box).not.toBeInTheDocument();
@@ -171,8 +172,8 @@ describe('script editor', () => {
     await selectKey(fake, 0);
     await user.click(screen.getByRole('button', { name: 'duckyScript Instructions' }));
     await waitFor(() => expect(commands(fake)).toContainEqual({ name: 'open_link', link: 'duckyscript_docs' }));
-    await user.click(screen.getByRole('button', { name: 'Edit headers' }));
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'StdLib Docs' }));
+    await user.click(screen.getByRole('button', { name: /^User header:/ }));
+    await user.click(await within(screen.getByRole('group', { name: 'User header' })).findByRole('button', { name: 'StdLib Docs' }));
     await waitFor(() => expect(commands(fake)).toContainEqual({ name: 'open_link', link: 'stdlib_docs' }));
   });
 
@@ -181,9 +182,10 @@ describe('script editor', () => {
     const box = await selectKey(fake, 0);
     type(box, 'STRING edited');
     await waitFor(() => expect(screen.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeInTheDocument(), { timeout: 2000 });
-    await inspectorTab('Profile');
+    // Dim unused keys clears the key selection; the dialog belongs to the profile, so it stays open for the second toggle.
+    const dialog = await profileSettings(user);
     for (let i = 0; i < 2; i++) {
-      await user.click(screen.getByRole('checkbox', { name: 'Dim unused keys' }));
+      await user.click(dialog.getByRole('checkbox', { name: 'Dim unused keys' }));
       await waitFor(() => expect(fake.emitted.at(-1)?.type).toBe('reply'));
     }
     expect(screen.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeInTheDocument();
@@ -205,8 +207,7 @@ describe('script editor', () => {
     const { fake, user } = await openFolder();
     const box = await selectKey(fake, 0);
     // The toggle's reply waits on its notice, so the text typed now is still held when the reply comes.
-    await inspectorTab('Profile');
-    await user.click(screen.getByRole('checkbox', { name: 'Increase upper encoder sensitivity' }));
+    await user.click((await profileSettings(user)).getByRole('checkbox', { name: 'Increase upper encoder sensitivity' }));
     const notice = await screen.findByRole('alertdialog');
     type(box, 'STRING typed during the reply');
     await user.click(within(notice).getByRole('button', { name: 'OK' }));

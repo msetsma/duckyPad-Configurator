@@ -81,6 +81,8 @@ export function ShortcutForm({ action, keywords, disabled, onChange }: FormProps
             // With Ctrl, Alt or Win held (or Shift Escape) the key is recorded.
             const bare = !event.ctrlKey && !event.altKey && !event.metaKey;
             if (bare && (event.key === 'Tab' || (event.key === 'Escape' && !event.shiftKey))) {
+              // Escape cancels only the recording, not the dialog around the builder (F24: the "Add an action" dialog).
+              if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); }
               setListening(false);
               return;
             }

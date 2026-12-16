@@ -84,11 +84,12 @@ Handles. Use the ones the page and `app/e2e` use; they are the same page:
 - Status bar: `getByTestId('status')`. "Not connected", "Local folder (duckyPad 2020)", "duckyPad Pro connected", "Done!", "Save cancelled".
 - Questions from the core: `getByRole('alertdialog')`, answered by the button the core names ("Open as 2020", "Use on Pro", "Save", "Deploy", "OK", "Cancel").
 - Status bar buttons: `getByRole('button', { name: 'Open folder' | 'Connect' | 'Save' | 'Deploy', exact: true })`.
-- Profiles: `getByRole('tab', { name })`; the heading over the pad is `getByRole('heading', { name, exact: true })`.
+- Rooms: the rail's buttons `Edit profiles`, `Device` and `Settings` (`getByRole('button', { name })`, `aria-current="page"` on the open one). The Device room holds pad copies, firmware, backups, the library folder, import and export; Settings is the `main` with heading `Settings`.
+- Profiles: `getByRole('tab', { name })` in the `tablist` "Profiles" (the marks and counts beside a name are hidden from the name); the heading over the pad is `getByRole('heading', { name, exact: true })` (visually hidden).
 - Keys: `getByRole('button', { name: 'Key 1, K1' })` (slot and key name; an empty slot is `Key 3, empty`), selected when `aria-pressed="true"`.
-- Inspector tabs `Key`, `Script`, `Profile`, `Snippets` (`getByRole('tab')`); the editor is `getByRole('region', { name: 'Script' }).getByRole('textbox', { name: 'On Press script' })`, its check result the region's `getByRole('status')` ("Code seems OK...").
+- Editor (F24): picking a key opens it as a tab and focuses its script with the cursor at the end. The editor is `getByRole('region', { name: 'Script' }).getByRole('textbox', { name: 'On Press script' })`; `On Release` is the `Script` tablist's other tab. The check result is `getByRole('region', { name: 'Problems' }).getByRole('status')` ("Code seems OK..."). The key strip has `Key name`, `Add action` and the `Key menu` button (Copy key, Paste key, Remove key, Snippet library...). The user header opens from the button whose name starts `User header`.
 - Unsaved mark: `getByText(/^(\d+ )?[Uu]nsaved$/)`.
-- More menu: `getByRole('button', { name: 'More', exact: true })`, then `getByRole('menuitem', { name: 'Settings...' })`.
+- Settings: the rail's `Settings` button, or the palette's "Settings". Theme is the `radiogroup` "Theme", light or dark the radiogroup "Light or dark" (themes marked "(dark only)" have no light version).
 - Command palette: `ControlOrMeta+k`, `getByRole('dialog', { name: 'Command palette' })`, its `combobox` "Find a command, profile or key".
 
 Wait for the core between actions: until a command's reply comes the page sends nothing, so a key press can be lost. Wait on what the user sees (a heading, `aria-pressed`, `Open folder` enabled again), never on a timer.

@@ -1,0 +1,51 @@
+/* F24: the component tier and the scales every region shares (docs/ui-redesign/f24/style.md). The base and semantic
+   tiers come from the theme registry (theme.ts, themes/build.ts), which writes them for the chosen theme and scheme.
+   Nothing here names a raw colour except the OLED, which keeps the hardware's black and white in every theme. */
+:root {
+  /* Type: four sizes, two weights (the polish bar). Body and code are 13 px. */
+  --fs-s: 12px; --fs-m: 13px; --fs-l: 15px; --fs-xl: 20px;
+  --fw-regular: 400; --fw-strong: 600;
+  /* Spacing: a 4 px base. */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  /* Shapes of the Soft style (owner gate 2): rounded cards on the window, pills for controls, frosted floats. */
+  --r: 8px; --r-card: 14px; --r-float: 16px; --gap: 8px; --rail: 56px; --status: 44px;
+  /* Motion: one duration and one easing, none when reduced motion is asked. */
+  --dur: 160ms; --ease: cubic-bezier(.2, .8, .2, 1);
+
+  /* Component roles, from the semantic tier. */
+  --tab-active-bg: var(--bg-selected); --tab-active-text: var(--text-accent);
+  --row-selected-bg: var(--bg-selected); --row-hover-bg: var(--bg-hover);
+  --cap-ring: var(--accent-line); --switch-on: var(--accent-line); --switch-off: var(--border-strong); --switch-knob: #ffffff;
+  --header-chrome: color-mix(in srgb, var(--text) 4%, var(--bg-chrome));
+  --float-bg: color-mix(in srgb, var(--bg-raised) 84%, transparent);
+  --scrim: light-dark(rgb(0 0 0 / .16), rgb(0 0 0 / .45));
+  --shadow-control: 0 1px 2px light-dark(rgb(0 0 0 / .14), rgb(0 0 0 / .5));
+  --shadow-float: 0 0 0 1px var(--border-subtle), 0 18px 50px light-dark(rgb(0 0 0 / .16), rgb(0 0 0 / .5)),
+    0 4px 12px light-dark(rgb(0 0 0 / .08), rgb(0 0 0 / .3));
+  --scrollbar: var(--border-strong);
+  --seg-active-bg: light-dark(var(--bg-editor), var(--bg-control-hover));
+  --tint: var(--bg-control); --tint-2: var(--bg-control-hover); --sel: var(--bg-selected);
+  /* The OLED stays the hardware's black and white. */
+  --oled: #030304; --oled-ink: #f3f5f7;
+
+  /* The F18 names, each a role of the tiers above, until the regions move to the new names. */
+  --chrome: var(--bg-chrome); --surface: var(--bg-editor); --surface-2: var(--bg-control);
+  --line: var(--border-subtle); --line-2: var(--border-strong); --edge: color-mix(in srgb, var(--text-faint) 75%, var(--bg-editor));
+  --ink: var(--text); --ink-2: var(--text-muted); --ink-3: var(--text-faint);
+  --on-accent: var(--text-on-accent); --ring: var(--focus-ring);
+  --warn: var(--warning-solid); --danger-line: var(--danger);
+  --shadow-pop: var(--shadow-float);
+  --on-device: #c9ced6; --on-device-2: #a2a9b3; --shine: #ffffff; --shade: #000000;
+  --shadow-device: 0 1px 1px rgb(16 18 22 / .25), 0 10px 22px -8px rgb(16 18 22 / .45), 0 34px 64px -24px rgb(16 18 22 / .55);
+
+  --font: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, Ubuntu, Cantarell, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, Ubuntu, Cantarell, sans-serif;
+  --mono: "Cascadia Code", "Cascadia Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --text-xs: 11px; --text-sm: 12px; --text-base: 13px; --text-md: 14px; --text-lg: 15px; --text-xl: 20px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px;
+  --radius-sm: 4px; --radius-md: 7px; --radius-lg: 10px; --radius-xl: 16px;
+  --control-h: 30px; --control-h-sm: 26px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur: 0ms; }
+}

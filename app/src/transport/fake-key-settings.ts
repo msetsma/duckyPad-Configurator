@@ -1,6 +1,11 @@
-import type { DeviceModel, KeyEditor, KeyView, ProfileView, RenameKey } from '../generated/core-protocol';
-import type { KeySettingCommand } from '../KeySettings';
+import type {
+  DeviceModel, KeyEditor, KeyView, ProfileView, RemoveKey, RenameKey, SetAllowAbort, SetDontRepeat, SetKeyColor,
+  SetKeyCustomColor,
+} from '../generated/core-protocol';
 import { cleanKeyLine, cleanKeyName } from '../keyName';
+
+/** The key setting commands the key strip sends (`shell/KeyStrip.tsx`). */
+export type KeySettingCommand = RemoveKey | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat;
 
 /** The colour the "Custom ..." boxes take: the last one picked anywhere (checklist K9, `AppState.last_rgb`). */
 export interface LastColor {

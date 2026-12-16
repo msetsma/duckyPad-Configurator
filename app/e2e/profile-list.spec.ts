@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { scriptCheck } from './helpers';
 
-// F18 R6: a 30-profile list with search, counts, the open profile's keys and the profile menu on a right-click.
+// F18 R6, F24 B2: a 30-profile list with search, counts and the profile menu on a right-click. The open profile's keys
+// are on the pad under the list.
 test('find, open and act on profiles in a 30-profile list', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => { window.__fakeCore!.profileCount = 30; });
@@ -24,17 +26,15 @@ test('find, open and act on profiles in a 30-profile list', async ({ page }) => 
   const filter = page.getByRole('searchbox', { name: 'Filter profiles' });
   await filter.fill('disc');
   // The selected profile stays in view under a filter (B203).
-  await expect(list.getByRole('tab')).toHaveText(['Discord', 'Notion']);
+  await expect(list.getByRole('tab').locator('.name')).toHaveText(['Discord', 'Notion']);
   await tab('Discord').click();
   await expect(tab('Discord')).toHaveAccessibleDescription(/1 problem: Save stops on them/);
-  const keys = page.getByRole('list', { name: 'Keys of Discord' });
-  await keys.getByRole('button', { name: 'Copy, Key 1, 1 problem' }).click();
-  await expect(page.getByRole('button', { name: 'Key 1, Copy', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  // The tablist holds only tabs; a right-click on a key opens the open profile's menu (B205).
+  await page.getByRole('button', { name: /^Key 1, Copy/ }).click();
+  await expect(page.getByRole('button', { name: /^Key 1, Copy/ })).toHaveAttribute('aria-pressed', 'true');
+  // Its script's check shows the problem.
+  await expect(scriptCheck(page)).toHaveAttribute('data-error', '');
+  // The tablist holds only tabs.
   await expect(list.getByRole('list')).toHaveCount(0);
-  await keys.getByRole('button').first().click({ button: 'right' });
-  await expect(page.getByRole('menuitem', { name: 'Rename', exact: true })).toBeVisible();
-  await page.keyboard.press('Escape');
   await filter.press('Escape');
   await expect(list.getByRole('tab')).toHaveCount(30);
 
@@ -57,5 +57,5 @@ test('find, open and act on profiles in a 30-profile list', async ({ page }) => 
   await page.getByRole('dialog').getByRole('textbox').fill('Work');
   await page.getByRole('dialog').getByRole('textbox').press('Enter');
   await expect(tab('Work')).toHaveAttribute('aria-selected', 'true');
-  await expect(list.getByRole('tab')).toHaveText(['Work', 'Discord']);
+  await expect(list.getByRole('tab').locator('.name')).toHaveText(['Work', 'Discord']);
 });

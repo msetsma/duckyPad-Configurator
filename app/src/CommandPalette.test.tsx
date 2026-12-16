@@ -43,6 +43,7 @@ const option = (dialog: HTMLElement, name: string | RegExp) => within(dialog).ge
 /** Each profile action as the palette and the profile menu name it. */
 const PROFILE_ACTIONS: readonly [string, string][] = [
   ['New profile', 'New profile'], ['Duplicate profile', 'Duplicate'], ['Rename profile', 'Rename'],
+  ['Profile settings', 'Settings...'],
   ['Move profile up', 'Move up'], ['Move profile down', 'Move down'], ['Move profile to position', 'Move to position...'],
   ['Remove profile', 'Remove'],
 ];
@@ -67,7 +68,7 @@ describe('the command palette', () => {
 
     await openPalette(user);
     await user.keyboard('settings{Enter}');
-    await screen.findByRole('dialog', { name: 'Settings' });
+    await screen.findByRole('main', { name: 'Settings' });
   });
 
   it('keeps a command off where its control is off', async () => {
@@ -119,6 +120,16 @@ describe('the command palette', () => {
     await user.keyboard('Work{Enter}');
     await waitFor(() => expect(selected()).toHaveTextContent('Work'));
     expect(commands(core)).toContainEqual({ name: 'rename_profile', new_name: 'Work' });
+  });
+
+  it('opens the shown profile\'s settings with no key selected (J17)', async () => {
+    const { user } = await start();
+    await openFolder(user);
+    expect(screen.queryByRole('region', { name: 'Script' })).toBeNull();
+    await openPalette(user);
+    await user.keyboard('profile settings{Enter}');
+    const settings = await screen.findByRole('dialog', { name: 'Shortcuts: profile settings' });
+    expect(within(settings).getByRole('checkbox', { name: 'Dim unused keys' })).toBeInTheDocument();
   });
 
   it('keeps each profile action off exactly when its control in the profile menu is off', async () => {

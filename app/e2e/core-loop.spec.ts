@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { keyMenu, scriptCheck } from './helpers';
 
 // F18 R12: the core loop of the audit's §3.2 on each target the fake core offers. Get a device in, pick a profile,
 // pick a key, change it, Save, and read what the Save changed. F8: with a pad connected, Save writes its copy and
@@ -50,15 +51,16 @@ test('2020 over USB: Connect, pick a profile by shortcut, change a key, Save, De
   await name.fill('Stop');
   await name.press('Enter');
   await expect(page.getByRole('button', { name: 'Key 1, Stop' })).toHaveAttribute('aria-pressed', 'true');
-  const custom = page.getByRole('checkbox', { name: 'Custom key color' });
-  await custom.click();
-  await expect(custom).toBeChecked();
+  await keyMenu(page, 'Use a color of its own');
+  await page.getByRole('button', { name: 'Key menu' }).click();
+  await expect(page.getByRole('menuitem', { name: "Use the profile's color" })).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Key color' }).click();
   const picker = page.getByRole('dialog', { name: 'Key color for Stop' });
   await picker.getByRole('textbox', { name: 'Hex color' }).fill('#ff0000');
   await picker.getByRole('button', { name: 'Apply' }).click();
   await expect(picker).toHaveCount(0);
-  const repeat = page.getByRole('checkbox', { name: 'Disable auto-repeat' });
+  const repeat = page.getByRole('switch', { name: "Don't repeat" });
   await repeat.click();
   await expect(repeat).toBeChecked();
   expect(await sent(page, 'set_key_color')).toEqual([{ name: 'set_key_color', color: '#ff0000' }]);
@@ -101,7 +103,7 @@ test('Pro from a folder by Ctrl+O: turn the module page by key, then Deploy to i
   await page.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(status).toContainText('duckyPad Pro connected');
   await page.getByRole('button', { name: 'Key 1, Copy' }).click();
-  await page.getByRole('checkbox', { name: 'Press any key to abort' }).click();
+  await page.getByRole('switch', { name: 'Allow abort' }).click();
   await page.evaluate(() => {
     window.__fakeCore!.saveSetup = { skipped: [], staleKeyFiles: [], failSync: false, eject: 'timeout' };
   });
@@ -123,12 +125,11 @@ test('a script error stops Save and names its key; the fixed script saves', asyn
   await page.getByRole('button', { name: 'Open folder', exact: true }).click();
   for (const name of ['Open as Pro', 'Use on Pro']) await question.getByRole('button', { name }).click();
   await page.getByRole('button', { name: 'Key 1, Copy' }).click();
-  await page.getByRole('tab', { name: 'Script', exact: true }).click();
   const script = page.getByRole('textbox', { name: 'On Press script' });
   await script.click();
   await page.keyboard.press('Control+End');
   await page.keyboard.type('\nNOPE');
-  await expect(page.getByRole('region', { name: 'Script' }).getByRole('status')).toHaveText('Unknown command: NOPE');
+  await expect(scriptCheck(page)).toHaveText('Unknown command: NOPE');
 
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(question).toContainText('Profile "Shortcuts", key 1:\nLine 2: NOPE\nUnknown command: NOPE');
@@ -144,7 +145,7 @@ test('a script error stops Save and names its key; the fixed script saves', asyn
   await page.keyboard.press('Backspace');
   await page.keyboard.press('Backspace');
   await expect(script).toHaveText('CONTROL c');
-  await expect(page.getByRole('region', { name: 'Script' }).getByRole('status')).toHaveText('Code seems OK...');
+  await expect(scriptCheck(page)).toHaveText('Code seems OK...');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await question.getByRole('button', { name: 'Save', exact: true }).click(); // the preview (F21)
   await expect(status).toContainText('Done!');

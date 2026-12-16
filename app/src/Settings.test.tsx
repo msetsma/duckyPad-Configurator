@@ -27,23 +27,38 @@ async function start(core = new FakeCore()) {
   return { core, user };
 }
 
-async function openSettings(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: /^More/ }));
-  await user.click(await screen.findByRole('menuitem', { name: 'Settings...' }));
-  return screen.findByRole('dialog', { name: 'Settings' });
+type User = ReturnType<typeof userEvent.setup>;
+
+/** The Settings room (F24 B3), from the rooms rail. */
+async function openSettings(user: User) {
+  await user.click(within(screen.getByRole('navigation', { name: 'Rooms' })).getByRole('button', { name: 'Settings' }));
+  return screen.findByRole('main', { name: 'Settings' });
 }
 
-describe('the Settings dialog (F18 R10)', () => {
-  it('opens from the app menu and holds the theme, with no environment variable names and no shortcut list', async () => {
+/** Leaves the Settings room for the Edit room. */
+async function leaveSettings(user: User) {
+  await user.click(within(screen.getByRole('navigation', { name: 'Rooms' })).getByRole('button', { name: 'Edit profiles' }));
+  await waitFor(() => expect(screen.queryByRole('main', { name: 'Settings' })).toBeNull());
+}
+
+describe('the Settings room (F18 R10, F24 B3)', () => {
+  it('opens from the rail and the palette and holds the theme, with no environment variable names and no shortcut list', async () => {
     const { user } = await start();
-    expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
     expect(screen.queryByLabelText('Theme')).toBeNull();
-    const dialog = await openSettings(user);
-    expect(dialog.textContent).not.toMatch(/DUCKYPAD_/);
-    expect(within(dialog).queryByText('Save')).toBeNull();
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Theme' }), 'dark');
-    expect(document.documentElement.dataset.theme).toBe('dark');
-    expect(localStorage.getItem('duckypad.theme')).toBe('dark');
+    const room = await openSettings(user);
+    expect(room.textContent).not.toMatch(/DUCKYPAD_/);
+    expect(within(room).queryByText('Save')).toBeNull();
+    await user.click(within(within(room).getByRole('radiogroup', { name: 'Light or dark' })).getByRole('radio', { name: 'Light' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(localStorage.getItem('duckypad.theme')).toBe('light');
+    await user.click(within(room).getByRole('radio', { name: 'Gruvbox' }));
+    expect(document.documentElement.dataset.palette).toBe('gruvbox');
+
+    await leaveSettings(user);
+    await user.keyboard('{Control>}k{/Control}');
+    await user.keyboard('settings');
+    await user.click(within(await screen.findByRole('dialog', { name: 'Command palette' })).getByRole('option', { name: /^Settings/ }));
+    expect(await screen.findByRole('main', { name: 'Settings' })).toBeInTheDocument();
   });
 });
 
@@ -98,7 +113,7 @@ describe('zoom in the page (A4)', () => {
     await waitFor(() => expect(core.zoom).toBe(1));
   });
 
-  it('zooms from the Settings dialog and with the keys while it is open', async () => {
+  it('zooms from the Settings room and with the keys while it is open', async () => {
     const { core, user } = await start();
     const dialog = await openSettings(user);
     const shown = () => within(dialog).getByRole('status', { name: 'Zoom' });
@@ -141,26 +156,25 @@ describe('backups to keep (B23)', () => {
     await user.type(box, '50{Enter}');
     await waitFor(() => expect(keeps(core)).toEqual([50]));
     expect(localStorage.getItem('duckypad.backupKeep')).toBe('50');
-    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await leaveSettings(user);
     expect(keeps(core)).toEqual([50]); // the count the core already holds is not sent again
   });
 
-  it('drops the count typed when Escape closes the dialog, and sends it when Close does', async () => {
+  it('drops the count typed on Escape, and sends it when the box loses the focus', async () => {
     const { core, user } = await start();
-    const dialog = await openSettings(user);
-    const box = within(dialog).getByRole('textbox', { name: 'Backups to keep' });
+    const room = await openSettings(user);
+    const box = within(room).getByRole('textbox', { name: 'Backups to keep' });
     await user.clear(box);
     await user.type(box, '8');
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await leaveSettings(user);
     expect(keeps(core)).toEqual([]);
     expect(localStorage.getItem('duckypad.backupKeep')).toBeNull();
     const again = await openSettings(user);
     const boxAgain = within(again).getByRole('textbox', { name: 'Backups to keep' });
     await user.clear(boxAgain);
     await user.type(boxAgain, '8');
-    await user.click(within(again).getByRole('button', { name: 'Close' }));
+    await leaveSettings(user);
     await waitFor(() => expect(keeps(core)).toEqual([8]));
   });
 
@@ -212,7 +226,7 @@ describe('Show Save preview (F21)', () => {
     const { user: user2 } = await start(again);
     await waitFor(() => expect(previews(again)).toEqual([false]));
     expect(toggle(await openSettings(user2))).not.toBeChecked();
-    await user2.click(toggle(screen.getByRole('dialog', { name: 'Settings' })));
+    await user2.click(toggle(screen.getByRole('main', { name: 'Settings' })));
     await waitFor(() => expect(previews(again)).toEqual([false, true]));
     expect(localStorage.getItem('duckypad.savePreview')).toBe('on');
   });

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { keyMenu, profileSettings, room } from './helpers';
 
 test('select, drag to swap, carry with the keyboard and rotate on a Pro', async ({ page }) => {
   await page.goto('/');
@@ -44,28 +45,25 @@ test('remove a key and bring it back with Ctrl+Z or Undo remove (K10)', async ({
   }
 
   await page.getByRole('button', { name: 'Key 1, Copy' }).click();
-  const remove = page.getByRole('button', { name: 'Remove key' });
-  await remove.click();
+  await keyMenu(page, 'Remove key');
   await expect(page.getByRole('button', { name: 'Key 1, empty' })).toBeVisible();
   const undo = page.getByRole('button', { name: 'Undo remove' });
   await expect(undo).toBeEnabled();
 
-  // The Remove key button keeps the focus; Ctrl+Z there undoes the removal.
+  // Right after Remove key, Ctrl+Z undoes the removal: the focus stays where the pad's Ctrl+Z reaches it.
   await page.keyboard.press('Control+z');
   await expect(page.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('tab', { name: 'Script' }).click();
   await expect(page.getByRole('textbox', { name: 'On Press script' })).toContainText('CONTROL c');
   await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeHidden();
-  await page.getByRole('tab', { name: 'Key', exact: true }).click();
 
-  await remove.click();
+  await keyMenu(page, 'Remove key');
   await expect(undo).toBeEnabled();
   await undo.click();
   await expect(page.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: /^Undo/ })).toBeHidden();
 });
 
-test('a 2020 shows 15 keys and none of the Pro parts; the Pro link is in the More menu (G1, G13)', async ({ page }) => {
+test('a 2020 shows 15 keys and none of the Pro parts; the Pro link is in Settings (G1, G13)', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open folder' }).click();
   const question = page.getByRole('alertdialog');
@@ -79,9 +77,13 @@ test('a 2020 shows 15 keys and none of the Pro parts; the Pro link is in the Mor
   await expect(page.getByRole('list', { name: 'Expansion channels' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: /^(Encoders|Expansion module)/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /module$/ })).toHaveCount(0);
-  await expect(page.getByRole('checkbox', { name: /encoder sensitivity/ })).toHaveCount(0);
   await expect(page.getByText(/None on this duckyPad/)).toHaveCount(0); // no stand-in text for missing encoders or modules (D1)
+  await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+  const settings = await profileSettings(page, 'Shortcuts');
+  await expect(settings.getByRole('checkbox', { name: 'Dim unused keys' })).toBeVisible();
+  await expect(settings.getByRole('checkbox', { name: /encoder sensitivity/ })).toHaveCount(0);
+  await settings.getByRole('button', { name: 'Close' }).click();
 
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await expect(page.getByRole('menuitem', { name: 'Check out duckyPad Pro' })).toBeVisible();
+  await room(page, 'Settings');
+  await expect(page.getByRole('button', { name: 'Check out duckyPad Pro' })).toBeVisible();
 });

@@ -38,6 +38,8 @@ interface CommandPaletteProps {
   commands: readonly PageCommand[];
   keys: KeyIndex;
   send: (command: Command | readonly Command[]) => Promise<Reply | null>;
+  /** F24: a profile (false) or a key (true) was picked: the Edit room shows it, a key with the cursor in its script. */
+  onPick?: (key: boolean) => void;
   onClose: () => void;
 }
 
@@ -49,11 +51,13 @@ const filter: SearchFilter<string> = (item, query) => {
   return item.label.toLowerCase().startsWith(query.trim().toLowerCase()) ? 2 : 1;
 };
 
-export function CommandPalette({ state, locked, commands, keys, send, onClose }: CommandPaletteProps) {
+export function CommandPalette({ state, locked, commands, keys, send, onPick, onClose }: CommandPaletteProps) {
+  const picked = (key: boolean) => (entry: Entry): Entry => ({ ...entry, run: () => { onPick?.(key); entry.run(); } });
   const groups: readonly [string, readonly Entry[]][] = [
-    ['Commands', commands],
-    ['Profiles', profileEntries(state, locked, send)],
-    ['Keys', keyEntries(state, locked, keys, send)],
+    ['Commands', commands.filter((command) => command.section !== 'insert')],
+    ['Insert', commands.filter((command) => command.section === 'insert')],
+    ['Profiles', profileEntries(state, locked, send).map(picked(false))],
+    ['Keys', keyEntries(state, locked, keys, send).map(picked(true))],
   ];
   const choose = (entry: Entry) => {
     onClose();

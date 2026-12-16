@@ -30,9 +30,10 @@ async function connect(user: User) {
   await waitFor(() => expect(deployButton()).toBeEnabled());
 }
 
-async function menuItem(user: User, name: string) {
-  await user.click(button(/^More/));
-  await user.click(await screen.findByRole('menuitem', { name }));
+/** Goes to a room of the rail (F24 B3). */
+async function room(user: User, name: 'Edit profiles' | 'Device' | 'Settings') {
+  await user.click(within(screen.getByRole('navigation', { name: 'Rooms' })).getByRole('button', { name: new RegExp(`^${name}`) }));
+  return name === 'Edit profiles' ? null : within(await screen.findByRole('main', { name }));
 }
 
 /** Send one command as a page control would; the fake takes it at once. */
@@ -62,8 +63,7 @@ describe('the status bar with a pad copy (F8 §7)', () => {
     command(core, 900, { name: 'move_key', source: 0, destination: 5 });
     await waitFor(() => expect(screen.getByText('1 unsaved')).toBeInTheDocument());
     expect(saveButton()).toHaveClass('primary');
-    const row = screen.getByRole('tab', { name: 'Shortcuts' }).closest('.profile-row');
-    expect(row).toHaveAttribute('data-unsaved');
+    expect(screen.getByRole('tab', { name: 'Shortcuts' }).querySelector('.unsaved-mark')).not.toBeNull();
     expect(document.getElementById('profile-facts-0')).toHaveTextContent('unsaved changes');
     const marked = [...document.querySelectorAll('.cap.key-unsaved')].map((cap) => cap.getAttribute('data-slot'));
     expect(marked).toEqual(['0', '5']);
@@ -103,12 +103,11 @@ describe('Deploy (J19: Deploy, then Deploy in the preview)', () => {
 
   it('skips its preview with "Show Deploy preview" off', async () => {
     const { core, user } = await start();
-    await menuItem(user, 'Settings...');
-    const dialog = await screen.findByRole('dialog', { name: 'Settings' });
-    await user.click(within(dialog).getByRole('checkbox', { name: 'Show Deploy preview' }));
+    const settings = (await room(user, 'Settings'))!;
+    await user.click(settings.getByRole('checkbox', { name: 'Show Deploy preview' }));
     await waitFor(() => expect(named(core, 'set_deploy_preview')).toEqual([{ name: 'set_deploy_preview', on: false }]));
     expect(localStorage.getItem('duckypad.deployPreview')).toBe('off');
-    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await room(user, 'Edit profiles');
     await connect(user);
     await user.click(deployButton());
     await waitFor(() => expect(status()).toHaveTextContent('Done!'));
@@ -117,24 +116,38 @@ describe('Deploy (J19: Deploy, then Deploy in the preview)', () => {
 });
 
 describe('the pad list (F8 §6)', () => {
-  it('lists the copies in the More menu and opens another one', async () => {
+  it('lists the copies in the Device room and opens another one', async () => {
     const core = new FakeCore();
     core.padCopySetup = { ...core.padCopySetup, copies: [DESK] };
     const { user } = await start(core);
     await connect(user);
-    await menuItem(user, 'Pad copies...');
-    const dialog = await screen.findByRole('dialog', { name: 'Pad copies' });
-    const rows = within(dialog).getAllByRole('listitem').map((li) => li.textContent);
+    const device = (await room(user, 'Device'))!;
+    const list = device.getByRole('list', { name: 'Pad copies' });
+    const rows = within(list).getAllByRole('listitem').map((li) => li.textContent);
     expect(rows).toEqual([expect.stringContaining('Desk'), expect.stringMatching(/duckyPad Pro \(open\).*serial DP24-4F21/)]);
-    await user.click(within(dialog).getByRole('button', { name: 'Open Desk' }));
+    await user.click(within(list).getByRole('button', { name: 'Open Desk' }));
     await waitFor(() => expect(status()).toHaveTextContent('Desk'));
     expect(named(core, 'open_pad_copy')).toEqual([{ name: 'open_pad_copy', folder: 'new-1' }]);
+  });
+
+  it('lists the copies in the Pad copies dialog of the command palette', async () => {
+    const core = new FakeCore();
+    core.padCopySetup = { ...core.padCopySetup, copies: [DESK] };
+    const { user } = await start(core);
+    await connect(user);
+    await user.keyboard('{Control>}k{/Control}');
+    await user.keyboard('Pad copies');
+    await user.click(await within(await screen.findByRole('dialog', { name: 'Command palette' })).findByRole('option', { name: /^Pad copies\.\.\./ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Pad copies' });
+    await user.click(within(dialog).getByRole('button', { name: 'Open Desk' }));
+    await waitFor(() => expect(status()).toHaveTextContent('Desk'));
     expect(screen.queryByRole('dialog', { name: 'Pad copies' })).toBeNull();
   });
 
   it('makes a new copy of the model chosen and renames the open one', async () => {
     const { core, user } = await start();
-    await menuItem(user, 'New pad copy...');
+    const device = (await room(user, 'Device'))!;
+    await user.click(device.getByRole('button', { name: 'New pad copy...' }));
     let dialog = await screen.findByRole('dialog', { name: 'New pad copy' });
     expect(within(dialog).getByRole('button', { name: 'Make the copy' })).toBeDisabled();
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Model' }), '2020');
@@ -143,7 +156,7 @@ describe('the pad list (F8 §6)', () => {
     await waitFor(() => expect(named(core, 'new_pad_copy')).toEqual([{ name: 'new_pad_copy', model: '2020', pad_name: 'Spare' }]));
     await waitFor(() => expect(status()).toHaveTextContent('Spare'));
 
-    await menuItem(user, 'Rename pad copy...');
+    await user.click(device.getByRole('button', { name: 'Rename pad copy...' }));
     dialog = await screen.findByRole('dialog', { name: 'Rename pad copy' });
     const name = within(dialog).getByRole('textbox', { name: 'Name' });
     expect(name).toHaveValue('Spare');
@@ -177,8 +190,7 @@ describe('the pad list (F8 §6)', () => {
 describe('Settings: Profile library folder (F8 §1)', () => {
   it('shows the folder, changes it with the folder picker and goes back to the default', async () => {
     const { core, user } = await start();
-    await menuItem(user, 'Settings...');
-    const dialog = await screen.findByRole('dialog', { name: 'Settings' });
+    const dialog = (await room(user, 'Settings'))!.getByRole('region', { name: 'Profile library folder' });
     expect(within(dialog).getByLabelText('Library folder')).toHaveTextContent('/home/user/.duckypad_config');
     await user.click(within(dialog).getByRole('button', { name: 'Change...' }));
     await waitFor(() => expect(within(dialog).getByLabelText('Library folder')).toHaveTextContent('/example/profiles'));

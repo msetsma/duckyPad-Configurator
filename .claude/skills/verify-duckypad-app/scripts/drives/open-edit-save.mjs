@@ -29,14 +29,13 @@ export default async function (ctx) {
 
   step('select key 1, edit its On Press script');
   await page.getByRole('button', { name: /^Key 1,/ }).click();
-  await page.getByRole('tab', { name: 'Script' }).click();
+  // F24: picking a key opens it in the editor with the cursor at the end of its script (J1); no tab to choose.
   const script = page.getByRole('region', { name: 'Script' });
   const press = script.getByRole('textbox', { name: 'On Press script' });
   await expect(press).toHaveText('STRING key 1');
-  await press.click();
-  await page.keyboard.press('Control+End');
+  await expect(press).toBeFocused();
   await page.keyboard.type(`\n${marker}`);
-  await expect(script.getByRole('status')).toHaveText('Code seems OK...');
+  await expect(page.getByRole('region', { name: 'Problems' }).getByRole('status')).toHaveText('Code seems OK...');
   await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeVisible();
   await ctx.shot('03-edited');
 

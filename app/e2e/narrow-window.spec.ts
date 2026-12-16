@@ -22,9 +22,8 @@ for (const width of [600, 700, 900]) {
     await question.getByRole('button', { name: 'Use on Pro' }).click();
     await expect(page.getByRole('list', { name: 'Keys', exact: true }).getByRole('listitem')).toHaveCount(20);
     await expectActionsOnScreen(page);
-    // The top bar scrolls instead of pushing its last button off screen.
-    const menu = page.getByRole('button', { name: 'More', exact: true });
-    await menu.scrollIntoViewIfNeeded();
-    await expect(menu).toBeInViewport({ ratio: 1 });
+    // The rooms rail keeps every room on screen.
+    for (const name of ['Edit profiles', 'Device', 'Settings'])
+      await expect(page.getByRole('navigation', { name: 'Rooms' }).getByRole('button', { name })).toBeInViewport({ ratio: 1 });
   });
 }

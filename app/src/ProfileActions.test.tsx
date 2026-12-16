@@ -33,7 +33,7 @@ type Send = (command: Command) => Promise<Reply | null>;
 /** The actions as the frame wires them: the registry's profile commands open the dialog the frame holds. */
 function Harness({ state, locked = false, ...props }: Omit<ProfileActionsProps, 'commands'> & { locked?: boolean }) {
   const dialogs = useProfileDialog(state);
-  const commands = profileCommands({ state, locked: false, asking: false, send: props.send, openProfileDialog: dialogs.open });
+  const commands = profileCommands({ state, locked: false, asking: false, send: props.send, openProfileDialog: dialogs.open, openDialog: () => {} });
   return (
     <>
       <ProfileActions state={state} commands={commands} {...props} />

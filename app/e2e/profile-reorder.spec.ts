@@ -14,7 +14,8 @@ async function openWithThree(page: Page) {
   await expect(page.getByRole('tab', { name: 'Games', exact: true })).toHaveAttribute('aria-selected', 'true');
 }
 
-const names = (page: Page) => page.getByRole('tablist', { name: 'Profiles' }).getByRole('tab');
+// A row shows the key count and marks too: its name is in `.name`.
+const names = (page: Page) => page.getByRole('tablist', { name: 'Profiles' }).getByRole('tab').locator('.name');
 
 test('reorder profiles by drag, keyboard and position', async ({ page }) => {
   await openWithThree(page);

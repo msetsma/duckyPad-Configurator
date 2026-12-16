@@ -1,0 +1,219 @@
+import { expect, type Page, test } from '@playwright/test';
+import { openFolder, palette, profileTab, room, scriptCheck } from './helpers';
+
+// F24 B2 (direction D): the new shell. The rooms rail; the navigator's header card; the editor area's preview tabs and
+// split groups (Ctrl+\, up to three), where only the focused group edits; the Problems panel (Ctrl+Shift+M); the
+// splitters, whose sizes are kept, and Settings "Reset pane sizes".
+
+const tabs = (page: Page, group?: number) =>
+  page.getByRole('tablist', { name: group === undefined ? 'Editor tabs' : `Editor group ${group} tabs` }).getByRole('tab');
+
+test('the rail switches rooms, and the palette goes to them too', async ({ page }) => {
+  await page.goto('/');
+  await openFolder(page);
+  const rail = page.getByRole('navigation', { name: 'Rooms' });
+  await expect(rail.getByRole('button', { name: 'Edit profiles' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('complementary', { name: 'Navigator' })).toBeVisible();
+
+  await room(page, 'Device');
+  await expect(rail.getByRole('button', { name: 'Device' })).toHaveAttribute('aria-current', 'page');
+  await expect(rail.getByRole('button', { name: 'Edit profiles' })).not.toHaveAttribute('aria-current');
+  await expect(page.getByRole('heading', { name: 'Device', level: 1 })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Navigator' })).toHaveCount(0);
+  await room(page, 'Settings');
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+  await room(page, 'Edit profiles');
+  await expect(profileTab(page, 'Shortcuts')).toHaveAttribute('aria-selected', 'true');
+
+  await palette(page, 'device', /^Device/);
+  await expect(page.getByRole('heading', { name: 'Device', level: 1 })).toBeVisible();
+  await palette(page, 'edit profiles', /^Edit profiles/);
+  await expect(page.getByRole('complementary', { name: 'Navigator' })).toBeVisible();
+  // A key picked from the palette brings the Edit room back (the palette knows the keys of the profiles shown).
+  await profileTab(page, 'Media').click();
+  await profileTab(page, 'Shortcuts').click();
+  await expect(profileTab(page, 'Shortcuts')).toHaveAttribute('aria-selected', 'true');
+  await room(page, 'Settings');
+  await palette(page, 'play', /^Play/);
+  await expect(page.getByRole('button', { name: 'Key 1, Play' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the header card opens the user header in an editor tab', async ({ page }) => {
+  await page.goto('/');
+  await openFolder(page);
+  const card = page.getByRole('button', { name: /^User header:/ });
+  await expect(card).toHaveAttribute('aria-pressed', 'false');
+  await card.click();
+  await expect(card).toHaveAttribute('aria-pressed', 'true');
+  await expect(tabs(page)).toHaveCount(1);
+  await expect(tabs(page).first()).toContainText('User header');
+  await expect(page.getByRole('textbox', { name: 'User header' })).toBeFocused();
+  await expect(page.getByRole('group', { name: 'User header' }).getByRole('button', { name: 'Fetch latest standard library' })).toBeVisible();
+
+  // A key opens beside it; the card shows it is no longer the focused tab.
+  await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+  await expect(tabs(page)).toHaveCount(2);
+  await expect(card).toHaveAttribute('aria-pressed', 'false');
+  await tabs(page).first().click();
+  await expect(card).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('textbox', { name: 'User header' })).toBeVisible();
+  // A click on the selected key on the pad shows its tab again; the palette opens the header too.
+  await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+  await expect(card).toHaveAttribute('aria-pressed', 'false');
+  await palette(page, 'user header', /^Open the user header/);
+  await expect(card).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a pick replaces the preview tab; a double-click keeps it', async ({ page }) => {
+  await page.goto('/');
+  await openFolder(page);
+  await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+  await expect(tabs(page)).toHaveCount(1);
+  await expect(tabs(page).first()).toHaveClass(/\bpreview\b/);
+  await expect(tabs(page).first()).toHaveAttribute('title', /preview: double-click to keep it/);
+
+  await page.getByRole('button', { name: 'Key 2, empty' }).click();
+  await expect(tabs(page)).toHaveCount(1);
+  await expect(tabs(page).first()).toContainText('Key 2');
+
+  await tabs(page).first().dblclick();
+  await expect(tabs(page).first()).not.toHaveClass(/\bpreview\b/);
+  await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+  await expect(tabs(page)).toHaveCount(2);
+  await expect(tabs(page).nth(1)).toContainText('Copy');
+  await expect(tabs(page).nth(1)).toHaveAttribute('aria-selected', 'true');
+
+  // A click on a kept tab selects its key again.
+  await tabs(page).first().click();
+  await expect(page.getByRole('button', { name: 'Key 2, empty' })).toHaveAttribute('aria-pressed', 'true');
+  // Its close button closes it.
+  await page.getByRole('button', { name: /^Close Copy, Shortcuts/ }).click();
+  await expect(tabs(page)).toHaveCount(1);
+});
+
+test('Ctrl+\\ splits up to three groups; a group that is not focused is read-only, and a click focuses it', async ({ page }) => {
+  await page.goto('/');
+  await openFolder(page);
+  await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+  await expect(page.getByRole('textbox', { name: 'On Press script' })).toBeFocused();
+  await page.getByRole('button', { name: 'Key 2, empty' }).focus(); // out of the script box, whose keys are its own
+
+  await page.keyboard.press('Control+\\');
+  await expect(page.getByRole('region', { name: /^Editor group \d$/ })).toHaveCount(2);
+  const first = page.getByRole('region', { name: 'Editor group 1' });
+  const second = page.getByRole('region', { name: 'Editor group 2' });
+  await expect(tabs(page, 2)).toHaveCount(1);
+  await expect(tabs(page, 2).first()).toContainText('Copy');
+  // The focused group is the new one: group 1 shows its key read-only, from what the page saw last.
+  await expect(first).toContainText('Read-only: this group is not focused.');
+  await expect(first.getByLabel('On Press script, read-only')).toHaveText('CONTROL c');
+  await expect(second.getByRole('textbox', { name: 'On Press script' })).toBeVisible();
+
+  // A key picked now opens in the focused group.
+  await page.getByRole('button', { name: 'Key 1, Copy' }).focus();
+  await page.keyboard.press('Control+\\');
+  await expect(page.getByRole('region', { name: /^Editor group \d$/ })).toHaveCount(3);
+  for (const group of [1, 2, 3])
+    await expect(page.getByRole('region', { name: `Editor group ${group}` }).getByRole('button', { name: 'Split editor' })).toBeDisabled();
+  await page.keyboard.press('Control+\\');
+  await expect(page.getByRole('region', { name: /^Editor group \d$/ })).toHaveCount(3);
+
+  await page.getByRole('region', { name: 'Editor group 3' }).getByRole('button', { name: 'Close Editor group 3' }).click();
+  await expect(page.getByRole('region', { name: /^Editor group \d$/ })).toHaveCount(2);
+  await page.getByRole('button', { name: 'Key 2, empty' }).click();
+  await expect(tabs(page, 2).filter({ hasText: 'Key 2' })).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs(page, 1)).toHaveCount(1);
+
+  // A click in group 1 focuses it and selects its key on the pad.
+  await first.getByLabel('On Press script, read-only').click();
+  await expect(page.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(first.getByRole('textbox', { name: 'On Press script' })).toBeVisible();
+  await expect(second).toContainText('Read-only: this group is not focused.');
+  // "Edit here" does the same for group 2.
+  await second.getByRole('button', { name: 'Edit here' }).click();
+  await expect(page.getByRole('button', { name: 'Key 2, empty' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(first).toContainText('Read-only: this group is not focused.');
+});
+
+test('Problems opens with Ctrl+Shift+M and a click on a problem goes to it', async ({ page }) => {
+  await page.goto('/');
+  // Thirty profiles: Discord's key 1 fails its check.
+  await page.evaluate(() => { window.__fakeCore!.profileCount = 30; });
+  await openFolder(page);
+  const problems = page.getByRole('region', { name: 'Problems' });
+  const toggle = problems.getByRole('button', { name: /^Problems/ });
+  const list = problems.getByRole('list', { name: 'Problem list' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toHaveAccessibleName(/^Problems [1-9]/);
+
+  await page.keyboard.press('Control+Shift+M');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  // Another profile's problems show as its count; a click shows the profile.
+  await list.getByRole('button', { name: /^Discord 1 problem/ }).click();
+  await expect(profileTab(page, 'Discord')).toHaveAttribute('aria-selected', 'true');
+
+  // The shown profile's failing key; a click opens it.
+  await list.getByRole('button', { name: /Discord · Key 1/ }).click();
+  await expect(page.getByRole('button', { name: /^Key 1, Copy/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(scriptCheck(page)).toHaveAttribute('data-error', '');
+  // The open script's check, with its line: a click puts the cursor in the script.
+  const row = list.getByRole('button', { name: /Open script/ });
+  await expect(row).toBeVisible();
+  await toggle.focus();
+  await row.click();
+  await expect(page.getByRole('textbox', { name: 'On Press script' })).toBeFocused();
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(list).toHaveCount(0);
+  await page.keyboard.press('Control+Shift+M');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('the splitters keep their sizes across a reload, and Settings resets them', async ({ page }) => {
+  await page.goto('/');
+  await openFolder(page);
+  const nav = page.getByRole('separator', { name: 'Navigator width' });
+  const list = page.getByRole('separator', { name: 'Profile list size' });
+  await expect(nav).toHaveAttribute('aria-valuenow', '400');
+  await expect(list).toHaveAttribute('aria-valuenow', '240');
+  const width = await page.getByRole('complementary', { name: 'Navigator' }).evaluate((el) => el.getBoundingClientRect().width);
+
+  await nav.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(nav).toHaveAttribute('aria-valuenow', '432');
+  expect(await page.getByRole('complementary', { name: 'Navigator' }).evaluate((el) => el.getBoundingClientRect().width))
+    .toBeCloseTo(width + 32, 0);
+  // A drag moves the profile list's splitter.
+  const box = (await list.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 60, { steps: 5 });
+  await page.mouse.up();
+  await expect(list).toHaveAttribute('aria-valuenow', '180');
+  await page.keyboard.press('Control+Shift+M');
+  await expect(page.getByRole('separator', { name: 'Problems panel size' })).toHaveAttribute('aria-valuenow', '180');
+
+  await page.reload();
+  await expect(page.getByTestId('status')).toContainText('Not connected');
+  await openFolder(page);
+  await expect(nav).toHaveAttribute('aria-valuenow', '432');
+  await expect(list).toHaveAttribute('aria-valuenow', '180');
+  await expect(page.getByRole('region', { name: 'Problems' }).getByRole('button', { name: /^Problems/ }))
+    .toHaveAttribute('aria-expanded', 'true');
+
+  // A double-click resets one splitter.
+  await list.dblclick();
+  await expect(list).toHaveAttribute('aria-valuenow', '240');
+
+  await room(page, 'Settings');
+  const reset = page.getByRole('button', { name: 'Reset pane sizes' });
+  await expect(reset).toBeEnabled();
+  await reset.click();
+  await expect(reset).toBeDisabled();
+  await room(page, 'Edit profiles');
+  await expect(nav).toHaveAttribute('aria-valuenow', '400');
+  await expect(page.getByRole('region', { name: 'Problems' }).getByRole('button', { name: /^Problems/ }))
+    .toHaveAttribute('aria-expanded', 'false');
+});

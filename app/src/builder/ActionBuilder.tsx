@@ -29,22 +29,22 @@ interface ActionBuilderProps {
   /** The profiles a Switch profile action can go to: every profile but the shown one. */
   profiles: readonly string[];
   disabled: boolean;
-  /** The inspector's Script tab: the builder hides but stays mounted, so its form keeps what was filled in. */
-  hidden: boolean;
+  /** F24: the action the builder opens with (a command bar entry); else the one the script reads as, if any. */
+  start?: ActionKind;
   onWrite: (built: BuiltLines) => void;
   onRaw: () => void;
 }
 
-export function ActionBuilder({ keywords, script, tab, profiles, disabled, hidden, onWrite, onRaw }: ActionBuilderProps) {
-  const [action, setAction] = useState<Action | null>(() => readAction(script, keywords));
+export function ActionBuilder({ keywords, script, tab, profiles, disabled, start, onWrite, onRaw }: ActionBuilderProps) {
+  const [action, setAction] = useState<Action | null>(() => (start ? startAction(start, keywords, profiles) : readAction(script, keywords)));
   const lines = action && writeAction(action, keywords);
   const write = (replace: boolean) => {
     if (action && lines) onWrite({ lines, replace, name: ACTIONS[action.kind].short });
   };
   return (
-    <section className="builder" aria-label="Action builder" hidden={hidden}>
+    <section className="builder" aria-label="Action builder">
       <div className="builder-label">Add an action<small>Writes the duckyScript for you</small></div>
-      <div className={action ? 'tiles strip' : 'tiles'} role="group" aria-label="Actions">
+      <div className={action ? 'tiles folded' : 'tiles'} role="group" aria-label="Actions">
         {offeredKinds(keywords).map((kind) => (
           <button key={kind} type="button" className="tile" aria-pressed={action?.kind === kind} title={ACTIONS[kind].label}
             disabled={disabled} onClick={() => setAction(action?.kind === kind ? action : startAction(kind, keywords, profiles))}>

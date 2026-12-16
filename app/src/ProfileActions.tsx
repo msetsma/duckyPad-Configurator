@@ -68,14 +68,16 @@ export function ProfileActions({ state, disabled, send, commands, menu, chooseFo
 
   return (
     <>
-      <UiButton render={<Button tier="quiet" icon="plus" />} focusableWhenDisabled={disabled}
-        disabled={commands.new_profile.disabled} onClick={commands.new_profile.run}>New profile</UiButton>
+      <UiButton render={<Button tier="quiet" icon="plus" className="icon-only" />} focusableWhenDisabled={disabled}
+        aria-label="New profile" title="New profile" disabled={commands.new_profile.disabled} onClick={commands.new_profile.run} />
       <Menu controller={menu}>
-        <MenuTrigger render={<Button />} focusableWhenDisabled={disabled} disabled={disabled || selected === null}>Profile actions</MenuTrigger>
+        <MenuTrigger render={<Button tier="quiet" icon="more" className="icon-only" />} focusableWhenDisabled={disabled}
+          aria-label="Profile actions" title="Profile actions" disabled={disabled || selected === null} />
         <MenuContent className="profile-menu">
           <ProfileMenuItem command={commands.new_profile} />
           <ProfileMenuItem command={commands.duplicate_profile} />
           <ProfileMenuItem command={commands.rename_profile} />
+          <ProfileMenuItem command={commands.profile_settings} />
           <MenuSeparator className="menu-separator" />
           <ProfileMenuItem command={commands.move_up} />
           <ProfileMenuItem command={commands.move_down} />

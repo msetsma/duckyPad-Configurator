@@ -75,7 +75,6 @@ describe('close guard', () => {
     const { core, user } = await start();
     await openFolder(user);
     await act(() => core.send({ type: 'cmd', id: 1, command: { name: 'select_key', slot: 0 } }));
-    await user.click(screen.getByRole('tab', { name: 'Script' }));
     const box = await screen.findByRole('textbox', { name: 'On Press script' });
     typeInto(box, 'STRING not sent yet');
     act(() => core.requestClose(-1)); // before the pause in typing sends the text
@@ -94,12 +93,11 @@ describe('close guard', () => {
     await waitFor(() => expect(closeReply(core, -2)).toMatchObject({ ok: true }));
   });
 
-  it('takes the open header editor text into the close flush, and the question works over it (D4)', async () => {
+  it('takes the open user header text into the close flush, and the question works over it (D4)', async () => {
     const { core, user } = await start();
     await openFolder(user);
-    await user.click(screen.getByRole('button', { name: 'Edit headers' }));
-    const editor = await screen.findByRole('dialog', { name: 'Edit Headers' });
-    typeInto(within(editor).getByRole('textbox', { name: 'User header' }), 'REM typed');
+    await user.click(screen.getByRole('button', { name: /^User header:/ }));
+    typeInto(await screen.findByRole('textbox', { name: 'User header' }), 'REM typed');
     act(() => core.requestClose(-1));
     const dialog = await screen.findByRole('alertdialog', { name: 'Unsaved changes' });
     expect(core.flushed).toContainEqual({ name: 'store_header', text: 'REM typed' });

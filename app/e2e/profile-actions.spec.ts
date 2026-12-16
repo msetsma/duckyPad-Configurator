@@ -4,6 +4,8 @@ test('edit profile names, order and membership in a local session', async ({ pag
   await page.goto('/');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const tab = (name: string) => page.getByRole('tab', { name, exact: true });
+  // A row shows the key count and marks too: its name is in `.name`.
+  const names = page.getByRole('tablist', { name: 'Profiles' }).getByRole('tab').locator('.name');
   const question = page.getByRole('alertdialog');
   const dialog = page.getByRole('dialog');
   const nameInput = dialog.getByRole('textbox');
@@ -32,9 +34,9 @@ test('edit profile names, order and membership in a local session', async ({ pag
   await nameInput.press('Enter');
   await expect(tab('CAF MODE')).toHaveAttribute('aria-selected', 'true');
   await action('Move up');
-  await expect(page.getByRole('tab').first()).toHaveText('CAF MODE');
+  await expect(names.first()).toHaveText('CAF MODE');
   await action('Move down');
-  await expect(page.getByRole('tab').nth(1)).toHaveText('CAF MODE');
+  await expect(names.nth(1)).toHaveText('CAF MODE');
 
   await action('Remove');
   await expect(question).toContainText('Remove profile "CAF MODE" and all its keys?');

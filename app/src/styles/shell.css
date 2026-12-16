@@ -1,0 +1,133 @@
+/* The frame (F24 B2, direction D, the Soft style): the rooms rail beside the room, over the status bar. The panes float
+   as rounded cards on the window background; the splitters sit in the gaps. */
+.app { display: grid; grid-template-rows: minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); height: 100%; background: var(--bg-window); }
+.work { position: relative; display: grid; min-height: 0; }
+.body { display: grid; grid-template-columns: var(--rail) minmax(0, min(var(--nav), 42vw)) var(--gap) minmax(0, 1fr); min-height: 0;
+  padding: var(--gap) var(--gap) 0 0; }
+.body.room-full { grid-template-columns: var(--rail) minmax(0, 1fr); }
+body.resizing-x, body.resizing-x * { cursor: col-resize !important; user-select: none; }
+body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select: none; }
+.scroll { overflow: auto; min-height: 0; }
+.grow { flex: 1; }
+.faint { color: var(--text-faint); }
+
+/* Splitters: no line, a small rounded grip that shows on hover, focus and while dragged. */
+.split { position: relative; z-index: 2; touch-action: none; background: transparent; outline-offset: -2px; }
+.split.v { cursor: col-resize; }
+.split.h { cursor: row-resize; height: 6px; flex: none; margin: -1px 0; }
+.split::after { content: ""; position: absolute; border-radius: 999px; background: transparent; transition: background var(--dur) var(--ease); }
+.split.v::after { left: calc(50% - 2px); width: 4px; top: calc(50% - 24px); height: 48px; }
+.split.h::after { top: 2px; height: 2px; left: 12px; right: 12px; background: var(--border-subtle); }
+.split:is(:hover, :focus-visible, [data-dragging])::after { background: var(--accent-line); }
+.split.v:is(:hover, :focus-visible, [data-dragging])::after { background: var(--border-strong); }
+
+/* Rail: the rooms as icons on the window background; the current room in a soft filled square. */
+.rail { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: var(--gap) 0; }
+.rail .spacer { flex: 1; }
+.rail-btn { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--r);
+  background: transparent; color: var(--text-muted); transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+.rail-btn:hover { background: var(--tint); color: var(--text); }
+.rail-btn[aria-current="page"] { background: var(--sel); color: var(--text-accent); }
+.rail-btn .icon { width: 20px; height: 20px; stroke-width: 1.5; }
+.update-dot { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+
+/* Navigator: the user header card, the profile list, a splitter, the pad. */
+.nav { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: var(--r-card); overflow: hidden; background: var(--bg-nav); }
+.nav > .list { height: var(--list); flex: none; display: flex; min-height: 0; }
+.nav > .pad-pane { flex: 1; }
+.nav-head { display: flex; align-items: center; gap: 6px; padding: 12px 10px 8px 16px; }
+.nav-head h2 { flex: 1; margin: 0; font-size: var(--fs-s); font-weight: var(--fw-strong); color: var(--text-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search { display: flex; align-items: center; gap: 6px; margin: 0 10px 8px; padding: 0 10px; height: 30px; border-radius: var(--r);
+  background: var(--tint); color: var(--text-faint); }
+.search:focus-within { outline: 2px solid var(--focus-ring); }
+.search input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; }
+.search input::placeholder { color: var(--text-faint); }
+
+/* Rows: inset and rounded (the profile list, Problems). */
+.row { display: flex; align-items: center; gap: 8px; width: calc(100% - 12px); min-height: 28px; margin: 1px 6px; padding: 4px 10px;
+  border: 0; border-radius: var(--r); background: transparent; color: var(--text); text-align: left;
+  transition: background-color var(--dur) var(--ease); }
+.row:hover { background: var(--tint); }
+.row[aria-selected="true"], .row[aria-current="true"] { background: var(--sel); }
+.row .swatch { width: 12px; height: 12px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--border-input); }
+.row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .num { min-width: 18px; flex: none; color: var(--text-faint); font: var(--fs-s) var(--mono); text-align: right; }
+.row .where { color: var(--text-muted); font-size: var(--fs-s); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.err { flex: none; color: var(--danger); font-weight: var(--fw-strong); font-size: var(--fs-s); }
+
+/* The user header's card. */
+.uh-card-wrap { flex: none; padding: 10px 10px 2px; }
+.uh-card { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--r-card);
+  background: var(--bg-pane); text-align: left; }
+.uh-card:hover { background: var(--tint-2); }
+.uh-card.open { box-shadow: 0 0 0 2px var(--accent-line); }
+.uh-card:disabled { cursor: default; color: var(--text-faint); }
+.uh-icon { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: var(--r);
+  background: var(--bg-control); color: var(--text-muted); font: var(--fw-strong) var(--fs-s) var(--mono); }
+.uh-text { flex: 1; min-width: 0; display: grid; }
+.uh-title { display: flex; align-items: center; gap: 6px; font-weight: var(--fw-strong); }
+.uh-sum { color: var(--text-muted); font-size: var(--fs-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uh-state { width: 8px; height: 8px; flex: none; border-radius: 50%; }
+.uh-state.ok { background: var(--success-solid); }
+.uh-state.bad { background: var(--danger); }
+
+/* Rooms: grouped settings in rounded inset lists. */
+.room { overflow: auto; padding: 28px 36px; border-radius: var(--r-card); background: var(--bg-pane); }
+.room h1 { margin: 0 0 4px; font-size: var(--fs-xl); font-weight: var(--fw-strong); letter-spacing: -.02em; }
+.room .lead { margin: 0 0 20px; color: var(--text-muted); }
+.room section { max-width: 760px; margin-bottom: 26px; }
+.room h2 { margin: 0 0 8px; font-size: var(--fs-m); font-weight: var(--fw-strong); color: var(--text-muted); }
+.room-note { margin: 0 0 8px; color: var(--text-muted); font-size: var(--fs-s); }
+.room-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.setting { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--border-subtle); }
+.setting .what { flex: 1; min-width: 200px; }
+.room .profile-name input { max-width: 160px; }
+.room [data-slot="checkbox"] { flex: none; }
+.setting .what small { display: block; color: var(--text-muted); font-size: var(--fs-s); overflow-wrap: anywhere; }
+
+/* Busy overlay: shown while state.operation is set (rule 3 is the core's; this only shows it). */
+.lock { position: absolute; inset: 0; background: var(--scrim); cursor: progress; z-index: 4; }
+
+/* Status bar (StatusBar.tsx, F8): on the window background, one row of fixed height. The status text gives way
+   first; each of its two lines ends in an ellipsis, and the buttons keep their size. */
+.statusbar { display: flex; align-items: center; gap: var(--sp-4); height: var(--status); padding: 0 var(--gap) 0 calc(var(--rail) + 4px);
+  white-space: nowrap; color: var(--text-muted); font-size: var(--fs-s); }
+.status-row { display: flex; gap: var(--sp-2); align-items: center; flex: 1; min-width: 0; }
+.status-text { display: grid; min-width: 0; }
+.status-line { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; overflow: hidden; }
+.status-line > * { overflow: hidden; text-overflow: ellipsis; }
+.status-line > :first-child { flex: none; max-width: 100%; }
+.status-title { color: var(--text); font-weight: var(--fw-strong); }
+.status-row .sub, .status-row .result { color: var(--text-muted); }
+.status-row .note { font-weight: var(--fw-strong); color: var(--text); }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--text-faint); }
+.dot.ok { background: var(--success-solid); box-shadow: 0 0 6px var(--success-solid); }
+.dot.warn { background: var(--warning-solid); }
+.dot.err { background: var(--danger); }
+.actions { display: flex; align-items: center; gap: var(--sp-2); flex: none; }
+/* What is unsaved, beside Save (F8 §7), and the Deploy line: quiet while the pad has the saved copy. */
+.unsaved { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--text); font-weight: var(--fw-strong); }
+.unsaved .dot { background: var(--warning-solid); box-shadow: none; }
+.deploy-line { color: var(--text-muted); }
+.deploy-line:not([data-state="on_pad"]) { color: var(--text); font-weight: var(--fw-strong); }
+.fw-label { color: var(--text-muted); }
+.fw-label.update { border: 0; padding: 0; background: none; color: var(--text-accent); text-decoration: underline; }
+/* F8 §7: a mark on each profile, key, tab and the header that differs from the saved copy. */
+.unsaved-mark { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--warning-solid); }
+:is(.cap, .knob-action, .channel) { position: relative; }
+:is(.cap, .knob-action, .channel) > .unsaved-mark { position: absolute; top: 5px; right: 5px; pointer-events: none; }
+/* F8 §6: the pad list, in the Device room and on the empty screen. */
+.pad-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; text-align: left; }
+.pad-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-2);
+  padding: 12px 14px; border-radius: var(--r-card); background: var(--bg-nav); box-shadow: 0 0 0 1px var(--border-subtle); }
+.pad-list li[data-open] { box-shadow: 0 0 0 2px var(--accent-line); }
+.pad-list .pad-facts { display: block; color: var(--text-muted); font-size: var(--fs-s); }
+.pad-copy-form { display: grid; gap: var(--sp-2); }
+.library-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.library-row code, .setting code { overflow-wrap: anywhere; font: var(--fs-s) var(--mono); }
+/* Save's steps while it runs: done steps are ticked, the running one carries the accent. */
+.save-steps { display: flex; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
+.save-steps li { display: inline-flex; align-items: center; gap: 3px; padding: 0 var(--sp-2); border-radius: 999px; color: var(--text-muted); }
+.save-steps li.done .icon { width: 12px; height: 12px; color: var(--success-solid); }
+.save-steps li.current { background: var(--accent); color: var(--text-on-accent); font-weight: var(--fw-strong); }

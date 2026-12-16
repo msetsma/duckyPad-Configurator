@@ -4,7 +4,7 @@ import { App } from './App';
 import { installPageLog } from './pageLog';
 import { applyStoredTheme } from './theme';
 import { pickTransport } from './transport';
-import './styles.css';
+import './styles/index.css';
 
 applyStoredTheme();
 

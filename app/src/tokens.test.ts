@@ -1,58 +1,46 @@
-// F18 R2: the contrast rules of the palette in styles.css, for both themes. Text tokens reach 4.5:1 on every
-// background token, control edges and the focus ring 3:1 (WCAG 1.4.3 and 1.4.11).
-import { readFileSync } from 'node:fs';
+// F24: the token tiers. Every theme defines every semantic role in both schemes, and the component tier and the
+// regions' styles name only roles a theme defines. Owner gate 2 (2026-12-15): the themes keep their own colours,
+// so there is no contrast rule.
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { THEMES } from './themes/data';
+import { DEVICE_ROLES, ROLE_OF, semantic, swatch, THEME_IDS, themeDeclarations, variantOf } from './themes/build';
 
-const css = readFileSync('src/styles.css', 'utf8');
+const SCHEMES = ['light', 'dark'] as const;
+const HEX = /^#[0-9a-f]{6}$/i;
 
-/** The custom properties of the first rule whose selector is exactly `selector`. */
-function block(selector: string): Record<string, string> {
-  const start = css.indexOf(`${selector} {`);
-  if (start < 0) throw new Error(`no ${selector} rule in styles.css`);
-  const body = css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start));
-  return Object.fromEntries([...body.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]));
+/** Every custom property each theme declares, as `themeDeclarations` writes it. */
+function declared(id: (typeof THEME_IDS)[number], scheme: (typeof SCHEMES)[number]): Set<string> {
+  return new Set([...themeDeclarations(id, scheme).matchAll(/--([\w-]+):/g)].map(([, name]) => name));
 }
 
-const light = block(':root');
-const themes = { light, dark: { ...light, ...block(':root[data-theme="dark"]') } };
-
-function hex(theme: Record<string, string>, name: string): string {
-  const value = theme[name];
-  const alias = value?.match(/^var\(--([\w-]+)\)$/);
-  if (alias) return hex(theme, alias[1]);
-  if (!value || !/^#[0-9a-f]{6}$/i.test(value)) throw new Error(`--${name} is not a #rrggbb colour: ${value}`);
-  return value;
-}
-
-function luminance(color: string): number {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = parseInt(color.slice(i, i + 2), 16) / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function contrast(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-}
-
-const BACKGROUNDS = ['chrome', 'canvas', 'surface', 'surface-2'];
-const TEXT = ['ink', 'ink-2', 'ink-3', 'accent-ink', 'ok', 'warn', 'danger'];
-const EDGES = ['edge', 'accent-line', 'danger-line', 'ring'];
-/** Text on a filled control or card: primary, primary hover, danger hover, the error card. */
-const FILLED: [string, string][] = [['on-accent', 'accent'], ['on-accent', 'accent-hover'], ['danger', 'danger-bg'], ['ink', 'danger-bg']];
-
-const pairs = (fgs: string[], bgs: string[]) => fgs.flatMap((fg) => bgs.map((bg): [string, string] => [fg, bg]));
-
-describe.each(Object.entries(themes))('%s theme', (_, theme) => {
-  const ratio = (fg: string, bg: string) => contrast(hex(theme, fg), hex(theme, bg));
-
-  it.each([...pairs(TEXT, BACKGROUNDS), ...FILLED])('text --%s on --%s reaches 4.5:1', (fg, bg) => {
-    expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
+describe.each(THEME_IDS)('theme %s', (id) => {
+  it.each(SCHEMES)('defines every semantic role as a palette colour in %s', (scheme) => {
+    const { variant, scheme: shown } = variantOf(id, scheme);
+    const roles = semantic(variant, shown);
+    for (const role of Object.keys(ROLE_OF)) expect(roles[role as keyof typeof ROLE_OF].hex, role).toMatch(HEX);
+    for (const role of [...Object.keys(ROLE_OF), ...DEVICE_ROLES]) expect(declared(id, scheme), role).toContain(role);
   });
 
-  it.each(pairs(EDGES, BACKGROUNDS))('control edge --%s on --%s reaches 3:1', (fg, bg) => {
-    expect(ratio(fg, bg)).toBeGreaterThanOrEqual(3);
+  it('has a source and a swatch', () => {
+    expect(THEMES[id].source).not.toBe('');
+    expect(swatch(id).accent).toMatch(HEX);
+  });
+});
+
+describe('the styles', () => {
+  const styles = readdirSync('src/styles').filter((name) => name.endsWith('.css'))
+    .map((name) => readFileSync(`src/styles/${name}`, 'utf8')).join('\n');
+  const defined = new Set([
+    ...declared('duckypad', 'light'),
+    ...[...styles.matchAll(/(--[\w-]+)\s*:/g)].map(([, name]) => name.slice(2)),
+  ]);
+  /** Set by ui-sdk, or by the page on an element (a key's colour, a swatch, a pane size). */
+  const local = /^(segmented-control-[\w-]+|color-[\w-]+|swatch-[\w-]+|c|t|kd|swatch|open-row|keys-rows|nav|list|problems)$/;
+
+  it('name only custom properties that a theme or the tokens define', () => {
+    const used = new Set([...styles.matchAll(/var\(--([\w-]+)/g)].map(([, name]) => name));
+    const missing = [...used].filter((name) => !defined.has(name) && !local.test(name));
+    expect(missing).toEqual([]);
   });
 });
