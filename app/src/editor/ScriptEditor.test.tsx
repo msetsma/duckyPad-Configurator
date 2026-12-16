@@ -2,13 +2,21 @@ import { undo } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { Command } from '../generated/core-protocol';
 import { FakeCore } from '../transport/fake';
 
 async function openFolder() {
   const fake = new FakeCore();
+  // `hold` keeps the core's messages from the page until `release`, as a slow reply would.
+  let holding = false;
+  const held: (() => void)[] = [];
+  const listen = fake.onMessage.bind(fake);
+  vi.spyOn(fake, 'onMessage').mockImplementation((receive) => listen((message) => {
+    if (holding) held.push(() => receive(message));
+    else receive(message);
+  }));
   const user = userEvent.setup();
   render(<App transport={fake} />);
   const open = await screen.findByRole('button', { name: 'Open folder' });
@@ -20,7 +28,12 @@ async function openFolder() {
   }
   await screen.findByRole('heading', { name: 'Shortcuts' });
   await waitFor(() => expect(open).toBeEnabled());
-  return { fake, user };
+  const hold = () => { holding = true; };
+  const release = () => act(() => {
+    holding = false;
+    for (const deliver of held.splice(0)) deliver();
+  });
+  return { fake, user, hold, release };
 }
 
 /** Selects a key by sending the command the grid's click sends; its tab in the editor shows the script. */
@@ -31,7 +44,7 @@ async function selectKey(fake: FakeCore, slot: number) {
 
 /** Opens the shown profile's settings from the path row's profile step. */
 async function profileSettings(user: ReturnType<typeof userEvent.setup>, profile = 'Shortcuts') {
-  await user.click(within(screen.getByRole('region', { name: 'Editor' })).getByRole('button', { name: profile }));
+  await user.click(within(screen.getByRole('region', { name: 'Editor' })).getByRole('button', { name: 'Profile settings' }));
   return within(await screen.findByRole('dialog', { name: `${profile}: profile settings` }));
 }
 
@@ -53,7 +66,7 @@ describe('script editor', () => {
     expect(screen.queryByRole('region', { name: 'Script' })).toBeNull();
     const box = await selectKey(fake, 0);
     expect(textOf(box)).toBe('CONTROL c');
-    await waitFor(() => expect(check()).toHaveTextContent('Code seems OK...'));
+    await waitFor(() => expect(check()).toHaveTextContent('Valid'));
     expect(screen.getByRole('tab', { name: 'On Press' })).toHaveAttribute('aria-selected', 'true');
     expect(box.closest('.cm-editor')!.querySelector('.cm-lineNumbers')).not.toBeNull(); // owner 6.13
     expect(box.closest('.cm-editor')!.querySelector('.cm-lineWrapping')).toBeNull();
@@ -123,15 +136,13 @@ describe('script editor', () => {
     expect(commands(fake).some((c) => c.name === 'store_script')).toBe(false);
   });
 
-  it('switches tabs with the one-time On Release notice, marks a release script and keeps undo per tab', async () => {
+  it('switches tabs without a notice, marks a release script and keeps undo per tab', async () => {
     const { fake, user } = await openFolder();
     const press = await selectKey(fake, 0);
     type(press, 'STRING pressed');
     await user.click(screen.getByRole('tab', { name: 'On Release' }));
-    const notice = await screen.findByRole('alertdialog', { name: 'howdy!' });
-    expect(notice).toHaveTextContent('For advanced users only!');
-    await user.click(within(notice).getByRole('button', { name: 'OK' }));
     const release = await screen.findByRole('textbox', { name: 'On Release script' });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(textOf(release)).toBe('');
     // The press text went first, then the tab, then the check.
     const sent = commands(fake);
@@ -160,9 +171,8 @@ describe('script editor', () => {
     const state = fake.emitted.filter((m) => m.type === 'state').at(-1)!;
     // As a drag of another key onto the selected slot (4.4) would: same slot, new script.
     act(() => fake.publish({ key_editor: { ...state.key_editor!, script: 'STRING swapped' } }));
-    // A profile edit that keeps the key selection (Dim unused keys clears it, as in the core).
-    await user.click((await profileSettings(user)).getByRole('checkbox', { name: 'Increase upper encoder sensitivity' }));
-    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'OK' }));
+    // A profile edit that keeps the key selection (the knob card's sensitivity; Dim unused keys clears it, as in the core).
+    await user.click(screen.getByRole('switch', { name: 'Increase upper encoder sensitivity' }));
     await waitFor(() => expect(textOf(screen.getByRole('textbox', { name: 'On Press script', hidden: true }))).toBe('STRING swapped'));
     expect(box).not.toBeInTheDocument();
   });
@@ -204,13 +214,13 @@ describe('script editor', () => {
   });
 
   it('keeps text typed while a command waits for its reply after the box remounts', async () => {
-    const { fake, user } = await openFolder();
+    const { fake, user, hold, release } = await openFolder();
     const box = await selectKey(fake, 0);
-    // The toggle's reply waits on its notice, so the text typed now is still held when the reply comes.
-    await user.click((await profileSettings(user)).getByRole('checkbox', { name: 'Increase upper encoder sensitivity' }));
-    const notice = await screen.findByRole('alertdialog');
+    // The toggle's reply is held back, so the text typed now is still held when the reply comes.
+    hold();
+    await user.click(screen.getByRole('switch', { name: 'Increase upper encoder sensitivity' }));
     type(box, 'STRING typed during the reply');
-    await user.click(within(notice).getByRole('button', { name: 'OK' }));
+    release();
     await waitFor(() => expect(box).not.toBeInTheDocument());
     expect(textOf(screen.getByRole('textbox', { name: 'On Press script', hidden: true }))).toBe('STRING typed during the reply');
     await waitFor(() => expect(commands(fake)).toContainEqual(

@@ -98,7 +98,7 @@
       "type": "question",
       "kind": "askyesno_warning",
       "title": "Remove profile",
-      "message": "Remove profile \"Gaming\" and all its keys?\n\nThis cannot be undone.",
+      "message": "Remove profile \"Gaming\" and all its keys?\n\nUndo (Ctrl+Z) brings it back.",
       "buttons": {
         "yes": "Remove profile",
         "no": "Cancel",

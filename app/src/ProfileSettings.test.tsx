@@ -19,8 +19,9 @@ it('shows the selected profile settings and sends edits from its current snapsho
   expect(send).toHaveBeenLastCalledWith({ name: 'set_keydown_color_enabled', enabled: true });
   await user.click(screen.getByRole('checkbox', { name: 'Dim unused keys' }));
   expect(send).toHaveBeenLastCalledWith({ name: 'set_dim_unused', value: false });
-  await user.click(screen.getByRole('checkbox', { name: 'Increase lower encoder sensitivity' }));
-  expect(send).toHaveBeenLastCalledWith({ name: 'set_halfstep', upper: true, lower: true });
+  // Owner round 2, item 33: the knob sensitivity is on the knob cards, not here.
+  expect(screen.queryByRole('checkbox', { name: /encoder/ })).toBeNull();
+  expect(screen.getByText(/Knob sensitivity is on each knob's card/)).toBeVisible();
   rerender(<ProfileSettings profile={{ ...profile, kd_color: '#fafafa' }} model="dp20" disabled={false} send={send} />);
   expect(screen.queryByRole('checkbox', { name: /encoder/ })).toBeNull();
   expect(screen.getByRole('button', { name: 'Activation color' })).toBeEnabled();
@@ -61,21 +62,18 @@ it('offers the colours the profile already uses as swatches (owner issue 12)', a
   expect(send).toHaveBeenCalledWith({ name: 'set_profile_color', color: '#abcdef' });
 });
 
-it('keeps the last background color across profiles and shows the encoder notice once per session', async () => {
+it('keeps the last background color across profiles and asks nothing for the encoder boxes', () => {
   const fake = new FakeProfileSettings();
-  const notice = vi.fn().mockResolvedValue(null);
-  const bg = await fake.edit(profile, { name: 'set_profile_color', color: '#abcd12' }, notice);
+  const bg = fake.edit(profile, { name: 'set_profile_color', color: '#abcd12' });
   expect(bg.bg_color).toBe('#abcd12');
-  const on = await fake.edit(profile, { name: 'set_keydown_color_enabled', enabled: true }, notice);
+  const on = fake.edit(profile, { name: 'set_keydown_color_enabled', enabled: true });
   expect(on.kd_color).toBe('#abcd12');
-  const changed = await fake.edit(on, { name: 'set_keydown_color', color: '#0000ff' }, notice);
+  const changed = fake.edit(on, { name: 'set_keydown_color', color: '#0000ff' });
   expect(changed.kd_color).toBe('#0000ff');
-  const off = await fake.edit(changed, { name: 'set_keydown_color_enabled', enabled: false }, notice);
+  const off = fake.edit(changed, { name: 'set_keydown_color_enabled', enabled: false });
   expect(off.kd_color).toBeNull();
-  expect((await fake.edit(off, { name: 'set_keydown_color_enabled', enabled: true }, notice)).kd_color).toBe('#abcd12');
-  await fake.edit(profile, { name: 'set_halfstep', upper: false, lower: true }, notice);
-  await fake.edit(profile, { name: 'set_halfstep', upper: true, lower: true }, notice);
-  expect(notice).toHaveBeenCalledTimes(1);
+  expect(fake.edit(off, { name: 'set_keydown_color_enabled', enabled: true }).kd_color).toBe('#abcd12');
+  expect(fake.edit(profile, { name: 'set_halfstep', upper: false, lower: true })).toMatchObject({ upper_halfstep: false, lower_halfstep: true });
 });
 
 it('closes the color picker when an operation locks editing', async () => {

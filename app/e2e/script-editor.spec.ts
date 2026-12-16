@@ -13,21 +13,20 @@ test('edit a key script and the user header from the keyboard', async ({ page })
   const press = script.getByRole('textbox', { name: 'On Press script' });
   const check = scriptCheck(page);
   await expect(press).toHaveText('CONTROL c');
-  await expect(check).toHaveText('Code seems OK...');
+  await expect(check).toHaveText('Valid');
   // J1: a click on a key puts the cursor at the end of its script.
   await expect(press).toBeFocused();
   await page.keyboard.type('\nNOPE');
-  await expect(check).toHaveText('Unknown command: NOPE');
+  await expect(check).toHaveText(/^Not valid \(line \d+\): Unknown command: NOPE$/);
   await expect(press.locator('.cm-line').nth(1)).toHaveClass(/cm-error-line/);
   await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeVisible();
   await page.keyboard.press('Control+z');
-  await expect(check).toHaveText('Code seems OK...');
+  await expect(check).toHaveText('Valid');
   await page.keyboard.press('Escape');
   await expect(script).toBeFocused();
 
   await script.getByRole('tab', { name: 'On Release' }).click();
-  await expect(question).toContainText('For advanced users only!');
-  await question.getByRole('button', { name: 'OK' }).click();
+  await expect(question).toHaveCount(0);
   const release = script.getByRole('textbox', { name: 'On Release script' });
   await release.click();
   await page.keyboard.type('STRING up');
@@ -41,7 +40,7 @@ test('edit a key script and the user header from the keyboard', async ({ page })
   const box = page.getByRole('textbox', { name: 'User header' });
   await expect(box).toBeFocused();
   await page.keyboard.type('REM shared');
-  await expect(check).toHaveText('Code seems OK...');
+  await expect(check).toHaveText('Valid');
   await expect(card).toHaveAccessibleName(/^User header: 0 functions, 0 defines/);
 });
 
@@ -56,7 +55,7 @@ test('Ctrl+Z still undoes the typed script after a Save that a script error stop
   await press.click();
   await page.keyboard.press('Control+End');
   await page.keyboard.type('\nNOPE');
-  await expect(check).toHaveText('Unknown command: NOPE');
+  await expect(check).toHaveText(/^Not valid \(line \d+\): Unknown command: NOPE$/);
 
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   for (const text of ['NOPE', 'Backup save failed']) {
@@ -68,5 +67,5 @@ test('Ctrl+Z still undoes the typed script after a Save that a script error stop
   await press.click();
   await page.keyboard.press('Control+z');
   await expect(press).toHaveText('CONTROL c');
-  await expect(check).toHaveText('Code seems OK...');
+  await expect(check).toHaveText('Valid');
 });

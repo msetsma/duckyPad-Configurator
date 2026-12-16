@@ -15,6 +15,6 @@ it('marks the line each new check names, also when the number is the same as bef
   expect(props.onChange).toHaveBeenLastCalledWith('NEW\nA\nB\nC');
   rerender(<CodeEditor {...props} check={{ ok: false, text: 'bad', line: 2 }} />);
   expect(marked()).toBe(2);
-  rerender(<CodeEditor {...props} check={{ ok: true, text: 'Code seems OK...', line: null }} />);
+  rerender(<CodeEditor {...props} check={{ ok: true, text: 'Valid', line: null }} />);
   expect(marked()).toBe(0);
 });

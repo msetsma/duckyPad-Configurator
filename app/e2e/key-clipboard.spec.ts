@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { keyMenu, profileTab } from './helpers';
 
-// F22c: copy a key and paste it into another profile, with its colour and both scripts; Ctrl+Z and Undo paste take a
+// F22c: copy a key and paste it into another profile, with its colour and both scripts; Ctrl+Z and Undo take a
 // paste back, the key it replaced included. The clipboard is the core's (`State.clipboard`), never the OS's.
 async function openFolder(page: Page) {
   await page.goto('/');
@@ -39,7 +39,7 @@ test('copy key 3 of one profile, paste it into an empty slot of another, and und
   await profileTab(page, 'Photoshop').click();
   await page.getByRole('button', { name: 'Key 3, Undo' }).click();
   await keyMenu(page, 'Use a color of its own');
-  await page.getByRole('button', { name: 'Key color' }).click();
+  await page.getByRole('button', { name: 'Key color', exact: true }).click();
   const picker = page.getByRole('dialog', { name: 'Key color for Undo' });
   await picker.getByRole('textbox', { name: 'Hex color' }).fill('#ff0000');
   await picker.getByRole('button', { name: 'Apply' }).click();
@@ -57,7 +57,6 @@ test('copy key 3 of one profile, paste it into an empty slot of another, and und
     };
   });
   await script.getByRole('tab', { name: 'On Release' }).click();
-  await question.getByRole('button', { name: 'OK' }).click();
   const release = script.getByRole('textbox', { name: 'On Release script' });
   await release.click();
   await page.keyboard.type('S');
@@ -92,7 +91,7 @@ test('copy key 3 of one profile, paste it into an empty slot of another, and und
   expect(await sent(page, 'paste_key')).toEqual([{ name: 'paste_key', slot: 2 }]);
 });
 
-test('paste over a key replaces it, and Undo paste brings it back with its script', async ({ page }) => {
+test('paste over a key replaces it, and Undo brings it back with its script', async ({ page }) => {
   await openFolder(page);
   await page.getByRole('button', { name: 'Key 1, Copy' }).click();
   const paste = page.getByRole('menuitem', { name: /^Paste key/ });
@@ -105,16 +104,16 @@ test('paste over a key replaces it, and Undo paste brings it back with its scrip
   await page.getByRole('button', { name: 'Key 1, Play' }).click();
   await page.getByRole('button', { name: 'Key menu' }).click();
   await expect(paste).not.toHaveAttribute('aria-disabled', 'true');
-  await expect(paste).toHaveAttribute('title', 'Replace Play with Copy (Undo paste brings it back)');
+  await expect(paste).toHaveAttribute('title', 'Replace Play with Copy (Undo brings it back)');
   await paste.click();
   await expect(page.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true');
   const press = page.getByRole('region', { name: 'Script' }).getByRole('textbox', { name: 'On Press script' });
   await expect(press).toHaveText('CONTROL c');
 
-  await page.getByRole('button', { name: 'Undo paste' }).click();
+  await page.getByRole('button', { name: 'Undo paste key' }).click();
   await expect(page.getByRole('button', { name: 'Key 1, Play' })).toHaveAttribute('aria-pressed', 'true');
   await expect(press).toHaveText('MK_PLAY');
-  await expect(page.getByRole('button', { name: 'Undo paste' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Redo paste key' })).toBeEnabled();
   await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toHaveCount(0);
 });
 
@@ -124,7 +123,7 @@ test('text selected with the mouse keeps its own Ctrl+C and Ctrl+V; a clicked ke
   await keyMenu(page, 'Copy key');
   await expect.poll(() => sent(page, 'copy_key')).toHaveLength(1);
   // Text on the page that is not in a box: the profile count over the list.
-  await page.getByText(/^\d+ of 63$/).click({ clickCount: 3 });
+  await page.getByText(/^\d+ profiles? \(max 63\)$/).click({ clickCount: 3 });
   await page.keyboard.press('ControlOrMeta+v');
   // The selection stays when a key is clicked (Chromium), but the focused key wins.
   await selectSlot(page, 'Key 3, empty');

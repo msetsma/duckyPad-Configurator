@@ -130,7 +130,7 @@ it('sends a held name before a command even when the box keeps the focus', async
 
 it('closes the strip when a profile setting clears the key selection, as the core does', async () => {
   const { user } = await openKey(0);
-  await user.click(within(screen.getByRole('region', { name: 'Editor' })).getByRole('button', { name: 'Shortcuts' }));
+  await user.click(within(screen.getByRole('region', { name: 'Editor' })).getByRole('button', { name: 'Profile settings' }));
   const dialog = await screen.findByRole('dialog', { name: 'Shortcuts: profile settings' });
   await user.click(within(dialog).getByRole('checkbox', { name: 'Dim unused keys' }));
   await vi.waitFor(() => expect(screen.queryByRole('group', { name: 'Key', hidden: true })).toBeNull());

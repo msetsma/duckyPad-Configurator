@@ -1,7 +1,6 @@
 import { TabsPanel } from '@ui-sdk/react/tabs';
 import type { ReactNode } from 'react';
 import type { Command, Reply, State } from './generated/core-protocol';
-import { onUndoKey } from './keyUndo';
 import type { ModuleStrip } from './moduleStrip';
 import { ProfileGrid } from './ProfileGrid';
 
@@ -34,8 +33,7 @@ export function PadStage({ state, locked, send, empty, options }: PadStageProps)
   if (!state || state.connection === 'none') content = empty;
   else if (state.profile && state.selected_profile !== null)
     content = (
-      <TabsPanel key={state.selected_profile} value={String(state.selected_profile)} className="profile-panel"
-        onKeyDown={(event) => onUndoKey(event, state.key_undo, !locked && state.editable, send)}>
+      <TabsPanel key={state.selected_profile} value={String(state.selected_profile)} className="profile-panel">
         <ProfileGrid state={state} profile={state.profile} disabled={locked || !state.editable} send={send} {...options} />
       </TabsPanel>
     );

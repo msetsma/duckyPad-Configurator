@@ -42,10 +42,10 @@ test('save a key, rename it, insert across profiles, undo and remove the snippet
   await expect(library).toHaveCount(0);
 
   // Ctrl+K inserts it again, over the key the last insert made.
-  await palette(page, 'insert snippet', /^Insert snippet: Copy selection/);
+  await palette(page, 'insert snippet: copy', /^Insert snippet: Copy selection/);
   const script = page.getByRole('textbox', { name: 'On Press script' });
   await expect(script).toHaveText('CONTROL c');
-  await button('Undo paste').click();
+  await button('Undo insert snippet').click();
   await expect(script).toHaveText('MK_PLAY');
 
   // Ctrl+K opens the library too.

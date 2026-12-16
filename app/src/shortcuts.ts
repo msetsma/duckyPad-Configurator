@@ -1,13 +1,13 @@
 // Keyboard shortcuts for the main actions (checklist A18, decision D10), from mockup B's key list.
 // Others live with their control: Ctrl+S with Save (`SaveButton.tsx`), Ctrl+Z in the profile panel
-// (`keyUndo.ts`), the zoom keys with the zoom (`zoom.ts`), the grid's arrows, M, Enter and Esc in
+// (`history.ts`), the zoom keys with the zoom (`zoom.ts`), the grid's arrows, M, Enter and Esc in
 // `ProfileGrid.tsx`, the profile list's arrows (`ProfileList.tsx`, `profileReorder.ts`), ? with its sheet (`ShortcutSheet.tsx`),
 // Ctrl+K with the command palette (`CommandPalette.tsx`). Ctrl+C and Ctrl+V copy and paste the selected key (`keyClipboard.ts`).
 import { useEffect, useRef } from 'react';
 import type { Connect, CopyKey, OpenFolder, PasteKey, Reply, SelectProfile, State, TurnPage } from './generated/core-protocol';
 import { copyCommand, pasteCommand } from './keyClipboard';
 import { isChannel } from './keyGrid';
-import { inTextBox } from './keyUndo';
+import { inTextBox } from './history';
 import { dialogOpen } from './pageDialog';
 import { zoomKey } from './zoom';
 

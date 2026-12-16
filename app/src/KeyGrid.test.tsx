@@ -39,7 +39,7 @@ it('selects, drags to swap, undoes and rotates through the core', async () => {
   expect(screen.getByRole('button', { name: 'Key 1, empty' })).toBeInTheDocument();
   expect(unsaved()).toBeInTheDocument();
 
-  await user.click(screen.getByRole('button', { name: 'Undo swap' }));
+  await user.click(screen.getByRole('button', { name: 'Undo move key' }));
   await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true'));
   await vi.waitFor(() => expect(unsaved()).toBeNull());
 
@@ -67,10 +67,10 @@ it('Ctrl+Z on a key swaps the last swap back (G18)', async () => {
   screen.getByRole('button', { name: 'Key 1, Copy' }).focus();
   await user.keyboard('m{ArrowDown}{Enter}');
   await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Key 5, Copy' })).toHaveAttribute('aria-pressed', 'true'));
-  await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Undo swap' })).toBeEnabled());
+  await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Undo move key' })).toBeEnabled());
   await user.keyboard('{Control>}z{/Control}');
   await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true'));
-  expect(core.sent.at(-1)).toMatchObject({ command: { name: 'undo_key_edit' } });
+  expect(core.sent.at(-1)).toMatchObject({ command: { name: 'undo' } });
   await vi.waitFor(() => expect(unsaved()).toBeNull());
 });
 
@@ -88,28 +88,28 @@ it('Ctrl+Z after Remove key puts the key back with its script (K10)', async () =
   await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
   await removeKey(user);
   await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Key 1, empty' })).toBeInTheDocument());
-  await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Undo remove' })).toBeEnabled());
+  await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Undo remove key' })).toBeEnabled());
   // The menu hands the focus back to its button in the key strip (a browser does; jsdom does not move it back from a
   // clicked item, so the test puts it there); Ctrl+Z works from there.
   screen.getByRole('button', { name: 'Key menu' }).focus();
   await user.keyboard('{Control>}z{/Control}');
   await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true'));
-  expect(core.sent.at(-1)).toMatchObject({ command: { name: 'undo_key_edit' } });
+  expect(core.sent.at(-1)).toMatchObject({ command: { name: 'undo' } });
   const box = await screen.findByRole('textbox', { name: 'On Press script', hidden: true });
   expect(EditorView.findFromDOM(box)!.state.doc.toString()).toBe('CONTROL c');
   await vi.waitFor(() => expect(unsaved()).toBeNull());
-  expect(screen.queryByRole('button', { name: /^Undo/ })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Redo remove key' })).toBeEnabled();
 });
 
-it('the Undo remove button ends when another profile is shown', async () => {
+it('Undo after showing another profile brings the removed key back and shows its profile', async () => {
   const { user } = await openPro();
   await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
   await removeKey(user);
-  await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Undo remove' })).toBeEnabled());
+  await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Undo remove key' })).toBeEnabled());
   await user.click(screen.getByRole('tab', { name: 'Media' }));
   await screen.findByRole('heading', { name: 'Media' });
-  await user.click(screen.getByRole('tab', { name: 'Shortcuts' }));
+  await user.click(screen.getByRole('button', { name: 'Undo remove key' }));
   await screen.findByRole('heading', { name: 'Shortcuts' });
-  expect(screen.getByRole('button', { name: 'Key 1, empty' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Undo remove' })).toBeNull();
+  await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Key 1, Copy' })).toHaveAttribute('aria-pressed', 'true'));
 });

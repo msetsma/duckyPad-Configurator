@@ -14,6 +14,7 @@ __all__ = [
     'CheckScript',
     'CommandKind',
     'CopyKey',
+    'DuplicateKey',
     'DuplicateProfile',
     'FetchStdlib',
     'HexColor',
@@ -25,6 +26,7 @@ __all__ = [
     'OpenLink',
     'PasteKey',
     'Record',
+    'Redo',
     'RemoveKey',
     'RemoveProfile',
     'RenameKey',
@@ -47,7 +49,7 @@ __all__ = [
     'StoreHeader',
     'StoreScript',
     'TurnPage',
-    'UndoKeyEdit',
+    'Undo',
 ]
 
 
@@ -254,17 +256,24 @@ class RemoveKey(Record):
     name: Literal['remove_key'] = 'remove_key'
 
 
-class UndoKeyEdit(Record):
-    """Undo the last key swap, Remove key or paste, shown as ``State.key_undo`` (Ctrl+Z, checklist K10, KY-17).
+class Undo(Record):
+    """Undo the last model edit, shown as ``State.history.undo`` (owner round 2, items 20 and 35; ``history``).
 
-    One step, no redo: a swap goes back as the reverse ``move_key``, a removed key (or the key a
-    paste replaced) returns to its slot with its name, colour, options and scripts, and that slot
-    is selected; a paste into an empty slot empties it again. ``invalid`` when
-    ``State.key_undo`` is None.
+    Every profile and key edit is undoable: a key made on an empty slot (with the text typed into it), Remove key,
+    a rename, a colour, the options, a key moved or pasted, a profile added, duplicated, renamed, moved or removed,
+    and the profile settings. The model goes back as it was and the selection goes where the edit was.
+    ``invalid`` when ``State.history.undo`` is None.
     """
 
     kind: ClassVar[CommandKind] = CommandKind.EDIT
-    name: Literal['undo_key_edit'] = 'undo_key_edit'
+    name: Literal['undo'] = 'undo'
+
+
+class Redo(Record):
+    """Redo the last undone edit, shown as ``State.history.redo``; a new edit clears it. ``invalid`` when None."""
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['redo'] = 'redo'
 
 
 class CopyKey(Record):
@@ -279,10 +288,22 @@ class CopyKey(Record):
     slot: int
 
 
+class DuplicateKey(Record):
+    """Copy the key in ``slot`` of the selected profile into the next empty shown key slot after it (owner round 2, 36).
+
+    The copy has the key's label lines, colour, options and both scripts; it is selected and ``undo`` takes it back.
+    The clipboard does not change. Knob slots are skipped. ``invalid`` for an empty slot or with no empty slot left.
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['duplicate_key'] = 'duplicate_key'
+    slot: int
+
+
 class PasteKey(Record):
     """Put the clipboard's key in ``slot`` (one of ``State.visible_slots``) of the selected profile, then select it (F22b).
 
-    A key in ``slot`` is replaced; ``undo_key_edit`` brings it back (``State.key_undo`` kind ``paste``).
+    A key in ``slot`` is replaced; ``undo`` brings it back.
     The pasted key compiles and saves as its new slot's key. ``invalid`` while ``State.clipboard`` is None.
     """
 

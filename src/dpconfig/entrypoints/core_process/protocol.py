@@ -44,6 +44,7 @@ from dpconfig.entrypoints.core_process.records import (
     CheckScript,
     CommandKind,
     CopyKey,
+    DuplicateKey,
     DuplicateProfile,
     FetchStdlib,
     HexColor,
@@ -55,6 +56,7 @@ from dpconfig.entrypoints.core_process.records import (
     OpenLink,
     PasteKey,
     Record,
+    Redo,
     RemoveKey,
     RemoveProfile,
     RenameKey,
@@ -77,7 +79,7 @@ from dpconfig.entrypoints.core_process.records import (
     StoreHeader,
     StoreScript,
     TurnPage,
-    UndoKeyEdit,
+    Undo,
 )
 from dpconfig.entrypoints.core_process.save_records import SavePreview, SaveResult, SaveStep, SaveStepName
 from dpconfig.entrypoints.core_process.snippet_records import (
@@ -93,12 +95,12 @@ from dpconfig.entrypoints.core_process.state_records import (
     ConnectHint,
     ConnectionKind,
     DeviceModel,
+    EditHistory,
     EditorCheck,
     FirmwareUpdate,
     KeyClipView,
     KeyEditor,
     KeyNameLimitKind,
-    KeyUndo,
     KeyView,
     ProfileSummary,
     ProfileView,
@@ -132,7 +134,9 @@ __all__ = [
     'DeployLineView',
     'DeviceChoice',
     'DeviceModel',
+    'DuplicateKey',
     'DuplicateProfile',
+    'EditHistory',
     'EditorCheck',
     'ErrorCode',
     'ErrorInfo',
@@ -153,7 +157,6 @@ __all__ = [
     'KeyClipView',
     'KeyEditor',
     'KeyNameLimitKind',
-    'KeyUndo',
     'KeyView',
     'Keywords',
     'LibraryCopyView',
@@ -176,6 +179,7 @@ __all__ = [
     'QuestionButtons',
     'QuestionKind',
     'Record',
+    'Redo',
     'RemoveKey',
     'RemoveProfile',
     'RemoveSnippet',
@@ -215,7 +219,7 @@ __all__ = [
     'StoreHeader',
     'StoreScript',
     'TurnPage',
-    'UndoKeyEdit',
+    'Undo',
     'UnsavedMarksView',
     'parse_client_message',
 ]
@@ -369,9 +373,11 @@ Command = Annotated[
     | TurnPage
     | RenameKey
     | RemoveKey
-    | UndoKeyEdit
+    | Undo
+    | Redo
     | CopyKey
     | PasteKey
+    | DuplicateKey
     | SaveSnippet
     | InsertSnippet
     | RenameSnippet

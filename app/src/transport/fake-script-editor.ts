@@ -1,7 +1,6 @@
 // The fake core's script editor and header (slice 4.6): select_key, select_tab, store_script,
 // check_script and store_header, with a toy check in place of the compiler. It keeps the rules the
-// page depends on: a text typed for another profile, key or tab is `invalid`, the first On Release
-// shows the one-time notice, and a release script marks the key (`has_release_script`).
+// page depends on: a text typed for another profile, key or tab is `invalid`, and a release script marks the key (`has_release_script`).
 import type {
   CheckScript, EditorCheck, ErrorCode, FlushEdit, KeyEditor, KeyView, ProfileView, Question, ScriptTab, SelectKey, SelectTab,
   State, StoreHeader, StoreScript,
@@ -10,8 +9,15 @@ import FAKE_KEYWORDS from './fake-keywords.json';
 
 export type ScriptCommand = SelectKey | SelectTab | StoreScript | CheckScript | StoreHeader;
 
-/** A removed key's two scripts as the fake held them (undefined: the sample script), for its undo. */
+/** A removed key's two scripts as the fake held them (undefined: the sample script). */
 export type SavedScripts = Record<ScriptTab, string | undefined>;
+
+/** Every script the fake holds and its unsaved flags, for the undo history (`fake-history.ts`). */
+export interface ScriptsCopy {
+  readonly scripts: readonly (readonly [string, string])[];
+  readonly changed: boolean;
+  readonly changedProfiles: readonly string[];
+}
 
 export interface ScriptHost {
   state(): State;
@@ -30,8 +36,7 @@ const KNOWN = new Set([
     FAKE_KEYWORDS.commands, FAKE_KEYWORDS.functions].flat(),
 ]);
 
-export const OK_TEXT = 'Code seems OK...';
-const RELEASE_NOTICE = 'For advanced users only!\n\nLeave blank if unsure\n\nRead guide for more info';
+export const OK_TEXT = 'Valid';
 
 export function toyCheck(text: string): EditorCheck {
   const lines = text.split('\n');
@@ -47,7 +52,6 @@ const SAMPLE_SCRIPTS: Record<string, string> = { Copy: 'CONTROL c', Play: 'MK_PL
 export class FakeScripts {
   /** `profile name:slot:tab` to script, as the model holds it (without a last line break). */
   private readonly scripts = new Map<string, string>();
-  private releaseShown = false;
   private check: EditorCheck | null = null;
   /** The listing checked last: an unforced check of the same listing is skipped (`script_editor_flow.check_syntax`). */
   private lastListing: string | null = null;
@@ -70,10 +74,6 @@ export class FakeScripts {
         return null;
       case 'select_tab':
         if (state.selected_key === null) return null; // S3: the tabs do nothing without a key
-        if (command.tab === 'release' && !this.releaseShown) {
-          this.releaseShown = true;
-          await this.host.ask({ kind: 'showinfo', title: 'howdy!', message: RELEASE_NOTICE });
-        }
         this.show({ tab: command.tab }, 'none');
         return null;
       case 'store_script':
@@ -198,6 +198,20 @@ export class FakeScripts {
     const release = this.script(profile, key, 'release');
     const scripts = release.trim() ? [press, release] : [press];
     return { has_press_script: press.trim() !== '', problems: scripts.filter((script) => !toyCheck(script).ok).length };
+  }
+
+  /** Every script and the unsaved flags, for an undo step. */
+  copy(): ScriptsCopy {
+    return { scripts: [...this.scripts], changed: this.changed, changedProfiles: [...this.changedProfiles] };
+  }
+
+  /** An undo or redo: the scripts and flags of `copy`. */
+  restore(copy: ScriptsCopy): void {
+    this.scripts.clear();
+    for (const [key, script] of copy.scripts) this.scripts.set(key, script);
+    this.changed = copy.changed;
+    this.changedProfiles.clear();
+    for (const name of copy.changedProfiles) this.changedProfiles.add(name);
   }
 
   /** A new load: the scripts as loaded, and the header. */

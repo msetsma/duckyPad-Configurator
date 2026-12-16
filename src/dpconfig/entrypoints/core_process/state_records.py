@@ -23,12 +23,12 @@ __all__ = [
     'ConnectHint',
     'ConnectionKind',
     'DeviceModel',
+    'EditHistory',
     'EditorCheck',
     'FirmwareUpdate',
     'KeyClipView',
     'KeyEditor',
     'KeyNameLimitKind',
-    'KeyUndo',
     'KeyView',
     'ProfileSummary',
     'ProfileView',
@@ -147,17 +147,14 @@ class KeyEditor(Record):
     check: EditorCheck | None
 
 
-class KeyUndo(Record):
-    """The key edit ``undo_key_edit`` would undo: the last key swap, Remove key or paste of the shown profile.
+class EditHistory(Record):
+    """What Undo and Redo would do (``history``): the label of the edit, such as "new key" or "rename profile".
 
-    ``kind`` ``swap``: the key moved to ``slot`` goes back; ``remove``: the key removed from ``slot``
-    comes back; ``paste``: the key the paste replaced in ``slot`` comes back (an empty slot is empty
-    again). Kept while its profile is selected, its slots are shown and ``slot`` still holds a
-    key (swap), is still empty (remove) or still holds the pasted key as pasted (paste: an edit of it ends it); once not, it is gone for good.
+    ``undo`` is None with nothing to undo, ``redo`` None with nothing to redo.
     """
 
-    kind: Literal['swap', 'remove', 'paste']
-    slot: int
+    undo: str | None
+    redo: str | None
 
 
 class KeyClipView(Record):
@@ -250,7 +247,7 @@ class State(Record):
     ``user_header`` is the user header as the header editor shows it; ``header_check`` the
     result of the last ``store_header``. ``app_update`` is None when the core runs no update
     check (no ``--app-version`` at start); ``stdlib_fetch`` is None before the first "Fetch Latest".
-    ``key_undo`` is the key edit ``undo_key_edit`` undoes, None when there is none.
+    ``history`` is what ``undo`` and ``redo`` would do.
     ``clipboard`` is the key ``paste_key`` pastes, None until a ``copy_key`` (in-app only, kept across loads).
     ``snippets`` is the snippet library (F22d), by name without case; it outlasts loads and restarts.
     ``fw_update`` is the firmware update label of the connected duckyPad (D8).
@@ -283,7 +280,7 @@ class State(Record):
     selected_key: int | None
     tab: ScriptTab
     key_editor: KeyEditor | None
-    key_undo: KeyUndo | None
+    history: EditHistory
     clipboard: KeyClipView | None
     snippets: tuple[SnippetView, ...]
     user_header: str

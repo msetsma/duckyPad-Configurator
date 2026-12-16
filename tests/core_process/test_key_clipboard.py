@@ -1,7 +1,7 @@
 """F22b: ``copy_key`` and ``paste_key`` through messages only, over a copy of a profile folder.
 
 The clipboard is in-app (owner decision 5): ``State.clipboard`` shows the copied key and the
-core keeps it in ``Session.clipboard``. A paste over a key replaces it and ``undo_key_edit``
+core keeps it in ``Session.clipboard``. A paste over a key replaces it and ``undo``
 brings the old key back (owner decision 4).
 """
 
@@ -35,7 +35,7 @@ def test_copy_then_paste_into_another_profile_selects_the_key_and_marks_unsaved(
     ui = make_ui()
     copied = ui.slots()[0]
     state = ui.ok('copy_key', slot=0)
-    assert (state['clipboard'], state['unsaved'], state['key_undo']) == (COPY_CLIP, False, None)
+    assert (state['clipboard'], state['unsaved'], state['history']['undo']) == (COPY_CLIP, False, None)
     ui.ok('select_profile', index=1)
     slot = _empty_slot(ui)
     state = ui.ok('paste_key', slot=slot)
@@ -43,7 +43,7 @@ def test_copy_then_paste_into_another_profile_selects_the_key_and_marks_unsaved(
     assert {k: pasted[k] for k in ('name', 'color', 'has_press_script', 'has_release_script')} == {
         k: copied[k] for k in ('name', 'color', 'has_press_script', 'has_release_script')
     }
-    assert (state['selected_key'], state['unsaved'], state['key_undo']) == (slot, True, {'kind': 'paste', 'slot': slot})
+    assert (state['selected_key'], state['unsaved'], state['history']['undo']) == (slot, True, 'paste key')
     key = ui.app.session.profiles[1].keylist[slot]
     assert key is not None
     assert (key.script, key.script_on_release, key.index) == ('CONTROL c\n', 'STRING released\n', slot + 1)
@@ -66,15 +66,12 @@ def test_the_clipboard_holds_the_key_as_copied(make_ui: Callable[..., Ui]) -> No
 def test_a_paste_over_a_key_replaces_it_and_undo_brings_it_back(make_ui: Callable[..., Ui]) -> None:
     ui = make_ui()
     loaded = ui.slots()[1]
-    replaced = ui.key(1)
     ui.ok('copy_key', slot=0)
     state = ui.ok('paste_key', slot=1)
-    assert (ui.slots()[1]['name'], state['key_undo'], state['unsaved']) == ('Copy', {'kind': 'paste', 'slot': 1}, True)
-    state = ui.ok('undo_key_edit')
+    assert (ui.slots()[1]['name'], state['history']['undo'], state['unsaved']) == ('Copy', 'paste key', True)
+    state = ui.ok('undo')
     assert ui.slots()[1] == loaded
-    assert ui.key(1) is replaced
-    assert (state['selected_key'], state['key_undo'], state['unsaved']) == (1, None, False)
-    assert ui.cmd('undo_key_edit')['error']['code'] == 'invalid'  # one step, no redo
+    assert (state['selected_key'], state['history']['undo'], state['unsaved']) == (1, None, False)
 
 
 def test_undo_of_a_paste_into_an_empty_slot_empties_it(make_ui: Callable[..., Ui]) -> None:
@@ -82,46 +79,31 @@ def test_undo_of_a_paste_into_an_empty_slot_empties_it(make_ui: Callable[..., Ui
     ui.ok('copy_key', slot=0)
     slot = _empty_slot(ui)
     ui.ok('paste_key', slot=slot)
-    state = ui.ok('undo_key_edit')
-    assert (slot in ui.slots(), state['key_undo'], state['unsaved']) == (False, None, False)
+    state = ui.ok('undo')
+    assert (slot in ui.slots(), state['history']['undo'], state['unsaved']) == (False, None, False)
 
 
-def test_an_edit_of_the_pasted_key_ends_the_paste_undo(make_ui: Callable[..., Ui]) -> None:
-    """An undo would throw away what was typed since: it ends instead (the name, the script, an option)."""
-    ui = make_ui()
-    ui.ok('copy_key', slot=0)
-    for edit in (
-        lambda: ui.name('Mine'),
-        lambda: ui.script('STRING my own work'),
-        lambda: ui.ok('set_allow_abort', value=False),
-    ):
-        ui.ok('paste_key', slot=1)
-        assert ui.state['key_undo'] == {'kind': 'paste', 'slot': 1}
-        assert edit()['key_undo'] is None
-        assert ui.cmd('undo_key_edit')['error']['code'] == 'invalid'
-
-
-def test_a_script_check_keeps_the_paste_undo(make_ui: Callable[..., Ui]) -> None:
+def test_an_edit_of_the_pasted_key_is_undone_before_the_paste(make_ui: Callable[..., Ui]) -> None:
     ui = make_ui()
     ui.ok('copy_key', slot=0)
     ui.ok('paste_key', slot=1)
-    assert ui.ok('check_script', force=True)['key_undo'] == {'kind': 'paste', 'slot': 1}
+    ui.ok('set_allow_abort', value=False)
+    assert ui.ok('undo')['history']['undo'] == 'paste key'
+    assert ui.ok('undo')['unsaved'] is False
 
 
-def test_an_edit_of_the_pasted_slot_ends_the_paste_undo(make_ui: Callable[..., Ui]) -> None:
+def test_a_script_check_is_no_undo_step(make_ui: Callable[..., Ui]) -> None:
     ui = make_ui()
     ui.ok('copy_key', slot=0)
     ui.ok('paste_key', slot=1)
-    assert ui.ok('remove_key')['key_undo'] == {'kind': 'remove', 'slot': 1}  # a newer edit replaces it
-    ui.ok('paste_key', slot=1)
-    assert ui.ok('select_profile', index=1)['key_undo'] is None
+    assert ui.ok('check_script', force=True)['history']['undo'] == 'paste key'
 
 
 def test_a_paste_with_an_empty_clipboard_is_invalid_and_changes_nothing(make_ui: Callable[..., Ui]) -> None:
     ui = make_ui()
     reply = ui.cmd('paste_key', slot=_empty_slot(ui))
     assert reply['error'] == {'code': 'invalid', 'message': EMPTY_CLIPBOARD_TEXT}
-    assert (ui.state['clipboard'], ui.state['unsaved'], ui.state['key_undo']) == (None, False, None)
+    assert (ui.state['clipboard'], ui.state['unsaved'], ui.state['history']['undo']) == (None, False, None)
 
 
 def test_a_copy_of_an_empty_slot_is_invalid_and_keeps_the_clipboard(make_ui: Callable[..., Ui]) -> None:
@@ -138,7 +120,7 @@ def test_a_paste_into_a_slot_the_model_does_not_have_is_invalid(make_ui: Callabl
     before = _model_key(ui, 0, hidden)
     assert ui.cmd('paste_key', slot=hidden)['error']['code'] == 'invalid'
     assert _model_key(ui, 0, hidden) is before
-    assert (ui.state['unsaved'], ui.state['key_undo']) == (False, None)
+    assert (ui.state['unsaved'], ui.state['history']['undo']) == (False, None)
 
 
 def test_copy_and_paste_need_a_selected_profile(make_ui: Callable[..., Ui]) -> None:
@@ -176,3 +158,20 @@ def test_copy_and_paste_are_refused_before_a_load() -> None:
 def test_copy_and_paste_are_edits_so_a_running_operation_refuses_them() -> None:
     """The core refuses every ``EDIT`` while an operation runs (``test_operations``); these two are edits."""
     assert (CopyKey.kind, PasteKey.kind) == (CommandKind.EDIT, CommandKind.EDIT)
+
+
+def test_duplicate_puts_a_copy_in_the_next_empty_slot_and_keeps_the_clipboard(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    knobs = range(20, 26)
+    target = next(s for s in sorted(ui.state['visible_slots']) if s > 0 and s not in ui.slots() and s not in knobs)
+    state = ui.ok('duplicate_key', slot=0)
+    assert (state['selected_key'], ui.slots()[target]['name'], state['clipboard']) == (target, 'Copy', None)
+    assert ui.key(target).script == ui.key(0).script
+    assert state['history']['undo'] == 'duplicate key'
+    ui.ok('undo')
+    assert target not in ui.slots()
+
+
+def test_duplicate_of_an_empty_slot_is_invalid(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    assert ui.cmd('duplicate_key', slot=_empty_slot(ui))['error']['code'] == 'invalid'

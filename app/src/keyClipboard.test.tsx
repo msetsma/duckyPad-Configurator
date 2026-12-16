@@ -130,7 +130,7 @@ describe('Copy key and Paste key in the page', () => {
     await waitFor(() => expect(clipCommands(core)).toEqual([{ name: 'copy_key', slot: 0 }]));
     const paste = await keyMenuItem(user, 'Paste key');
     expect(paste).not.toHaveAttribute('aria-disabled');
-    expect(paste).toHaveAttribute('title', 'Replace Copy with Copy (Undo paste brings it back)');
+    expect(paste).toHaveAttribute('title', 'Replace Copy with Copy (Undo brings it back)');
     await closeMenu(user);
 
     await user.click(screen.getByRole('tab', { name: 'Media' }));
@@ -143,7 +143,7 @@ describe('Copy key and Paste key in the page', () => {
     expect(pasted).toHaveAttribute('aria-pressed', 'true');
     expect(clipCommands(core)).toEqual([{ name: 'copy_key', slot: 0 }, { name: 'paste_key', slot: 2 }]);
 
-    await user.click(screen.getByRole('button', { name: 'Undo paste' }));
+    await user.click(screen.getByRole('button', { name: 'Undo paste key' }));
     await screen.findByRole('button', { name: 'Key 3, empty' });
   });
 

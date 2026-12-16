@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  activate, activeTab, closeTab, EMPTY_GROUPS, followProfiles, HEADER_TAB, MAX_GROUPS, MAX_TABS, moveTab, openTab, pinTab,
-  splitGroup, type EditorTab, type Groups,
+  activate, activeTab, closeGroup, closeTab, EMPTY_GROUPS, followProfiles, HEADER_TAB, MAX_GROUPS, MAX_TABS, moveTab,
+  moveTabToSplit, openTab, pinTab, splitGroup, type EditorTab, type Groups,
 } from './editorGroups';
+import { groupOrder, MIN_SHARE, moveSash, resizeSplit } from './editorLayout';
 
 type KeyTab = EditorTab & { kind: 'key' };
 const key = (profile: string, slot: number, preview = true): KeyTab => ({ kind: 'key', profile, slot, side: 'press', preview });
@@ -84,7 +85,7 @@ describe('splitGroup', () => {
       expect(groups!.focus).toBe(n - 1);
       expect(names(groups!)).toEqual(['A:0']);
     }
-    expect(MAX_GROUPS).toBe(3);
+    expect(MAX_GROUPS).toBe(4);
     expect(splitGroup(groups!)).toBeNull();
   });
 
@@ -140,12 +141,56 @@ describe('followProfiles', () => {
   });
 });
 
-describe('split direction (owner issue 2)', () => {
-  it('puts the groups one over the other after a split down, and side by side after a split right', () => {
-    const down = splitGroup(openTab(EMPTY_GROUPS, key('A', 0)), 'down')!;
-    expect(down.direction).toBe('down');
-    expect(down.list).toHaveLength(2);
-    expect(splitGroup(down)!.direction).toBe('right');
-    expect(closeTab(down, 1, 0).direction).toBe('down');
+describe('nested splits (owner round 2, items 39 and 42)', () => {
+  const one = openTab(openTab(EMPTY_GROUPS, key('A', 0), true), key('A', 1), true);
+
+  it('split down splits only the focused group: a row keeps its other group beside a new column', () => {
+    const right = splitGroup(one, 'right')!; // [0 | 1], focus 1
+    const down = splitGroup(right, 'down')!; // [0 | (1 / 2)]
+    expect(down.layout).toEqual({
+      kind: 'split', direction: 'right', sizes: [0.5, 0.5], children: [
+        { kind: 'group', group: 0 },
+        { kind: 'split', direction: 'down', sizes: [0.5, 0.5], children: [{ kind: 'group', group: 1 }, { kind: 'group', group: 2 }] },
+      ],
+    });
+    expect(groupOrder(down.layout)).toEqual([0, 1, 2]);
+    expect(down.focus).toBe(2);
+  });
+
+  it('a split in the same direction joins the row, halving the focused share', () => {
+    const three = splitGroup(splitGroup(one, 'right')!, 'right')!;
+    expect(three.layout).toMatchObject({ kind: 'split', direction: 'right', sizes: [0.5, 0.25, 0.25] });
+  });
+
+  it('closing a group gives its share back and folds a split left with one child', () => {
+    const down = splitGroup(splitGroup(one, 'right')!, 'down')!;
+    const closed = closeGroup(down, 2);
+    expect(closed.layout).toEqual({
+      kind: 'split', direction: 'right', sizes: [0.5, 0.5], children: [{ kind: 'group', group: 0 }, { kind: 'group', group: 1 }],
+    });
+    expect(closeGroup(closed, 0).layout).toEqual({ kind: 'group', group: 0 });
+  });
+
+  it('a tab dropped on an edge leaves its group for a new group on that side', () => {
+    const moved = moveTabToSplit(one, 0, 0, 0, 'down', 'before')!;
+    expect(moved.layout).toMatchObject({ kind: 'split', direction: 'down', children: [{ group: 1 }, { group: 0 }] });
+    expect(names(moved, 0)).toEqual(['A:1']);
+    expect(names(moved, 1)).toEqual(['A:0']);
+    expect(moved.focus).toBe(1);
+    // The only tab of a group cannot split its own group; dropped on another group's edge it moves and its group closes.
+    const single = splitGroup(openTab(EMPTY_GROUPS, key('A', 0)))!;
+    expect(moveTabToSplit(openTab(EMPTY_GROUPS, key('A', 0)), 0, 0, 0, 'right', 'after')).toBeNull();
+    const out = moveTabToSplit(single, 1, 0, 0, 'right', 'before')!;
+    expect(out.list).toHaveLength(2);
+    expect(groupOrder(out.layout)).toEqual([1, 0]);
+    expect(out.focus).toBe(1);
+  });
+
+  it('a sash moves between neighbours and keeps each above its minimum', () => {
+    const [first, second] = moveSash([0.5, 0.5], 0, 0.2);
+    expect([first, second].map((share) => Math.round(share * 100))).toEqual([70, 30]);
+    expect(moveSash([0.5, 0.5], 0, -0.9)).toEqual([MIN_SHARE, 1 - MIN_SHARE]);
+    const layout = splitGroup(one, 'right')!.layout;
+    expect(resizeSplit(layout, [], [0.3, 0.7])).toMatchObject({ sizes: [0.3, 0.7] });
   });
 });

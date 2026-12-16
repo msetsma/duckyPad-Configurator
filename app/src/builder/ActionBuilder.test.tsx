@@ -31,10 +31,10 @@ const textOf = (box: HTMLElement) => EditorView.findFromDOM(box)!.state.doc.toSt
 const commands = (fake: FakeCore): Command[] => fake.sent.flatMap((m) => (m.type === 'cmd' ? [m.command] : []));
 const check = () => within(screen.getByRole('region', { name: 'Problems' })).getByRole('status');
 
-/** Picks a key on the pad and opens the action builder from the key strip's Add action, on the tile `tile`. */
+/** Picks a key on the pad and opens the action builder from the key strip's Actions button, on the tile `tile`. */
 async function openBuilder(user: ReturnType<typeof userEvent.setup>, key: string, tile?: string) {
   await user.click(screen.getByRole('button', { name: key }));
-  const add = await within(await screen.findByRole('group', { name: 'Key' })).findByRole('button', { name: 'Add action' });
+  const add = await within(await screen.findByRole('group', { name: 'Key' })).findByRole('button', { name: 'Actions' });
   await waitFor(() => expect(add).toBeEnabled());
   await user.click(add);
   await screen.findByRole('dialog', { name: 'Add an action' });
@@ -52,7 +52,7 @@ it('adds a media key after the script as one edit of the box, which the core the
   expect(screen.queryByRole('dialog', { name: 'Add an action' })).toBeNull();
   expect(textOf(pressBox())).toBe('CONTROL c\nMK_PP');
   await waitFor(() => expect(commands(fake)).toContainEqual(expect.objectContaining({ name: 'store_script', text: 'CONTROL c\nMK_PP' })));
-  await waitFor(() => expect(check()).toHaveTextContent('Code seems OK...'));
+  await waitFor(() => expect(check()).toHaveTextContent('Valid'));
   // Ctrl Z in the box takes the lines back.
   act(() => void undo(EditorView.findFromDOM(pressBox())!));
   expect(textOf(pressBox())).toBe('CONTROL c');
@@ -97,7 +97,7 @@ it.each([
   await user.click(screen.getByRole('button', { name: 'Key 2, empty' }));
   const strip = within(await screen.findByRole('group', { name: 'Key' }));
   await user.type(strip.getByRole('textbox', { name: 'Key name' }), 'Mine');
-  await click(strip.getByRole('button', { name: 'Add action' }), user);
+  await click(strip.getByRole('button', { name: 'Actions' }), user);
   await click(await within(await screen.findByRole('dialog', { name: 'Add an action' })).findByRole('button', { name: 'Media key' }), user);
   await click(within(builder()).getByRole('button', { name: 'Add to On Press' }), user);
   await waitFor(() => expect(commands(fake)).toContainEqual(expect.objectContaining({ name: 'check_script' })));
@@ -173,7 +173,7 @@ it('offers another profile to switch to', async () => {
   expect(tile('Switch profile')).toHaveAttribute('aria-pressed', 'true');
 });
 
-it('opens on an action from the command palette, and Add action... opens it on its tiles', async () => {
+it('opens on an action from the command palette, and Actions... opens it on its tiles', async () => {
   const { user } = await openFolder();
   await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
   await screen.findByRole('textbox', { name: 'On Press script' });
@@ -185,7 +185,7 @@ it('opens on an action from the command palette, and Add action... opens it on i
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add an action' })).toBeNull());
 
   await user.keyboard('{Control>}k{/Control}');
-  await user.keyboard('Add action...');
-  await user.click(within(await screen.findByRole('dialog', { name: 'Command palette' })).getByRole('option', { name: /^Add action\.\.\./ }));
+  await user.keyboard('Actions...');
+  await user.click(within(await screen.findByRole('dialog', { name: 'Command palette' })).getByRole('option', { name: /^Actions\.\.\./ }));
   expect(within(builder()).getByRole('button', { name: 'Media key' })).toBeVisible();
 });

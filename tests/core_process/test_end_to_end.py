@@ -163,7 +163,7 @@ def test_copy_a_key_paste_it_into_another_profile_and_save_driven_only_by_messag
     ui.ok({'name': 'copy_key', 'slot': 1})  # Coding key 2: On Press only
     ui.ok({'name': 'select_profile', 'index': 1})
     ui.ok({'name': 'paste_key', 'slot': 5})  # over Media key 6, which has an On Release file
-    assert ui.state['key_undo'] == {'kind': 'paste', 'slot': 5}
+    assert ui.state['history']['undo'] == 'paste key'
     ui.ok({'name': 'select_profile', 'index': 0})
     ui.ok({'name': 'paste_key', 'slot': 25})  # over Coding key 26, whose On Release script is not blank
 
@@ -221,7 +221,7 @@ def test_a_snippet_outlasts_the_core_and_inserts_into_another_profile_driven_onl
         second.ok({'name': 'open_folder', 'path': str(target)})
         second.ok({'name': 'select_profile', 'index': 1})  # Media
         second.ok({'name': 'insert_snippet', 'id': snippet['id'], 'slot': 9})  # an empty slot: key 10
-        assert second.state['key_undo'] == {'kind': 'paste', 'slot': 9}
+        assert second.state['history']['undo'] == 'insert snippet'
         second.ok({'name': 'save'})
         assert (second.statuses[-1], second.state['unsaved']) == ('Done!', False)
         _ended(second)

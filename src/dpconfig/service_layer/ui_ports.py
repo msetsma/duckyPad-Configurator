@@ -413,7 +413,6 @@ class ScriptEditorPorts:
 
     view: ScriptEditorView
     profiles: ProfileSelection
-    show_info: Callable[[str, str], object]
     clock: Callable[[], float]
 
 

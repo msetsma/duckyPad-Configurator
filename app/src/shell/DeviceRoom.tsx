@@ -29,7 +29,7 @@ export function DeviceRoom({ state, busy, pending, commands, send, chooseFolder,
     <main className="room" aria-labelledby="device-room-title">
       <h1 id="device-room-title">Device</h1>
       <p className="lead">Your duckyPad: its connection, its copies on this computer, firmware, backups and the folder that
-        holds the copies. Nothing here edits a profile; the app's own options are in Settings.</p>
+        holds the copies. Nothing here edits a profile. How the app looks and saves is in Settings.</p>
 
       <section aria-labelledby="device-pads">
         <h2 id="device-pads">Pad copies</h2>

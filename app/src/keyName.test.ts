@@ -11,6 +11,6 @@ describe('the turned-pad name warning (owner issue 9)', () => {
   it('names three keys, then counts the rest', () => {
     expect(landscapeNameWarning([])).toBeNull();
     expect(landscapeNameWarning(['A', 'B', 'C', 'D', 'E']))
-      .toBe('Turned, the OLED fits 4 letters a line: A, B, C and 2 more have names that may be cut.');
+      .toBe('5 names may be cut: 4 letters fit a line turned');
   });
 });

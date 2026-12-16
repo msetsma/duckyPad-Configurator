@@ -2,30 +2,53 @@
    the Problems panel under them. The chrome sits on the chrome tone; the code is an inset rounded sheet. */
 .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: var(--r-card); overflow: hidden; background: var(--bg-chrome); }
 .empty-host { flex: 1; display: grid; place-items: center; overflow: auto; padding: var(--sp-5); }
-.groups { flex: 1; min-height: 0; display: grid; }
-.group { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; }
-.group + .group { border-left: 1px solid var(--border-subtle); }
-.groups[data-direction="down"] .group + .group { border-left: 0; border-top: 1px solid var(--border-subtle); }
-/* Owner issue 1: a group a dragged tab can drop on. */
-.group.drop-target::after { content: ""; position: absolute; inset: 2px; border-radius: var(--r); pointer-events: none;
-  box-shadow: inset 0 0 0 2px var(--accent-line); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.groups { flex: 1; min-height: 0; display: flex; }
+.group { position: relative; display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; container-type: inline-size; }
+/* Owner round 2, items 38 and 39: nested splits as VS Code draws them, a 1 px divider between groups with a wider
+   sash to drag; the accent shows on hover and while dragged. */
+.split-view { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.split-view[data-direction="down"] { flex-direction: column; }
+.split-pane { display: flex; min-width: 0; min-height: 0; flex-shrink: 1; }
+.sash { position: relative; flex: none; z-index: 3; background: var(--border-subtle); touch-action: none; outline: 0; }
+.sash[data-direction="right"] { width: 1px; cursor: col-resize; }
+.sash[data-direction="down"] { height: 1px; cursor: row-resize; }
+.sash::before { content: ""; position: absolute; inset: 0; }
+.sash[data-direction="right"]::before { inset: 0 -3px; }
+.sash[data-direction="down"]::before { inset: -3px 0; }
+.sash::after { content: ""; position: absolute; background: transparent; transition: background var(--dur) var(--ease) 80ms; }
+.sash[data-direction="right"]::after { inset: 0 -1px; }
+.sash[data-direction="down"]::after { inset: -1px 0; }
+.sash:is(:hover, :focus-visible, [data-dragging])::after { background: var(--accent-line); }
+/* Round 2, item 42: where a dragged tab lands, the group's middle or the half of an edge a new group takes. */
+.drop-zone { position: absolute; z-index: 4; top: 42px; left: 0; right: 0; bottom: 0; pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 1px var(--accent-line);
+  transition: inset var(--dur) var(--ease); }
+.drop-zone[data-zone="left"] { right: 50%; }
+.drop-zone[data-zone="right"] { left: 50%; }
+.drop-zone[data-zone="top"] { bottom: 50%; }
+.drop-zone[data-zone="bottom"] { top: calc(42px + (100% - 42px) / 2); }
+/* A group that is not focused looks the same, a touch dimmer (round 2, item 3); a click anywhere focuses it. */
+.group:not(.focused) > .group-body { filter: saturate(.85) brightness(.96); }
 .group.is-header .tabs, .group.is-header .crumbs, .group.is-header .uh-strip { background-color: var(--header-chrome); }
 .group-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 
 /* Tabs: pills in the tab bar; the shown tab is a raised chip, the focused group's in the accent. */
 .tabs { display: flex; align-items: stretch; flex: none; height: 42px; padding: 6px 6px 0; border-bottom: 1px solid var(--border-subtle); }
+.group:not(.focused) > .tabs { background: color-mix(in srgb, var(--bg-window) 35%, var(--bg-chrome)); }
 .tab-strip { display: flex; gap: 2px; flex: 1; min-width: 0; padding-bottom: 6px; overflow-x: auto; scrollbar-width: thin; }
 .tab-tools { display: flex; align-items: center; gap: 2px; padding: 0 2px 6px; }
-.tab { position: relative; display: flex; align-items: center; gap: 6px; flex: none; max-width: 240px; padding: 0 4px 0 12px;
+.tab { position: relative; display: flex; align-items: center; gap: 6px; flex: none; padding: 0 4px 0 12px;
   border-radius: var(--r); color: var(--text-muted); white-space: nowrap; cursor: pointer; user-select: none;
   transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease); }
 .tab:hover { background: var(--tint); }
 .tab[aria-selected="true"] { background: var(--tint-2); color: var(--text); }
-.group.focused .tab[aria-selected="true"] { background: var(--sel); color: var(--text-accent); }
+/* The focused group's shown tab carries the accent and a top bar, VS Code's active-group mark (round 2, item 40): it
+   sits in the tab bar, so nothing clips it. */
+.group.focused .tab[aria-selected="true"] { background: var(--sel); color: var(--text-accent); box-shadow: inset 0 2px 0 var(--accent); }
 .tab.preview .label { font-style: italic; }
 .tab.bad .label { color: var(--danger); }
-.tab .label { overflow: hidden; text-overflow: ellipsis; }
-.tab .where { color: var(--text-faint); font-size: var(--fs-s); overflow: hidden; text-overflow: ellipsis; }
+.tab .label { flex: none; }
+.tab .where { max-width: 120px; color: var(--text-faint); font-size: var(--fs-s); overflow: hidden; text-overflow: ellipsis; }
 .tab .x { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%;
   background: transparent; color: inherit; opacity: 0; }
 .tab .x .icon { width: 11px; height: 11px; }
@@ -42,32 +65,49 @@ button.crumb:hover { background: var(--tint); color: var(--text); }
 .crumb .swatch { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--border-input); }
 .crumb-key { color: var(--text); }
 .crumb-sep { color: var(--text-faint); }
+/* Owner issue 47: the guide is a plain link out of the app, its label and arrow saying so. */
+.guide-link { color: var(--text-muted); gap: 4px; }
+.guide-link:hover { color: var(--text); }
+.guide-link svg { width: 12px; height: 12px; }
 .seg { display: inline-flex; padding: 2px; border-radius: var(--r); background: var(--tint-2); }
 .seg button, .seg [role="tab"] { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; border: 0; border-radius: calc(var(--r) - 2px);
   background: transparent; color: var(--text-muted); white-space: nowrap; }
 .seg :is(button[aria-pressed="true"], [role="tab"][data-selected]) { background: var(--seg-active-bg); color: var(--text); box-shadow: var(--shadow-control); }
 .seg [role="tab"]:disabled { cursor: default; }
-/* Owner issue 11: the shown side, On Press or On Release, is the accent chip with a bar under it, never a shade. */
-.script-tabs :is([role="tab"][data-selected], button[aria-pressed="true"]) { background: var(--sel); color: var(--text-accent);
-  font-weight: var(--fw-strong); box-shadow: inset 0 -2px 0 var(--accent); }
+/* Owner issues 11 and 26: the shown side, On Press or On Release, is a raised pill in the segment track, its text in
+   the accent; no underline. */
+.script-tabs { padding: 2px; gap: 2px; }
+.script-tabs [role="tab"] { padding: 2px 12px; font-size: var(--fs-s); transition: background var(--dur) var(--ease), color var(--dur) var(--ease); }
+.script-tabs :is([role="tab"][data-selected], button[aria-pressed="true"]) { background: var(--seg-active-bg); color: var(--text-accent);
+  font-weight: var(--fw-strong); box-shadow: var(--shadow-control); }
 .script-tabs :is([role="tab"]:not([data-selected]), button[aria-pressed="false"]):hover { background: var(--tint); color: var(--text); }
 .tab-mark { width: 6px; height: 6px; border-radius: 50%; background: var(--success-solid); }
 
-/* The key strip: one line that never wraps. As the group narrows the labels shorten, then Add action keeps its icon,
+/* The key strip: one line that never wraps. As the group narrows the labels shorten, then Actions keeps its icon,
    then the key options and colour move to the key menu, which always has them. */
 .strip { display: flex; align-items: center; gap: 10px; flex: none; flex-wrap: nowrap; min-width: 0; padding: 8px 16px 10px; }
 .strip > * { flex: none; }
 .strip .key-name { display: flex; align-items: center; gap: 6px; flex: 0 1 320px; min-width: 120px; }
 .strip .key-name .setting-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .strip .name-lines { flex: 1; min-width: 0; }
-.strip .name-line { height: 34px; border: 0; background: transparent; }
-.strip .name-line:hover, .strip .name-line:focus-within { background: var(--tint); outline: 0; }
+/* Owner issues 24 and 37: both name lines read as inputs at rest, a field each with its own border. */
+.strip .name-line { height: 34px; border: 1px solid var(--border-input); background: var(--bg-control); }
+.strip .name-line:hover { border-color: var(--text-faint); }
+.strip .name-line:focus-within { border-color: var(--accent); outline: 0; box-shadow: 0 0 0 3px var(--accent-line); }
 .strip .name-line:first-child input { font: var(--fw-strong) var(--fs-l)/1 var(--font); letter-spacing: -.01em; }
 .strip .key-name-fit:empty { display: none; }
 .strip .name-count { opacity: 0; transition: opacity var(--dur) var(--ease); }
 .strip .name-line:focus-within .name-count, .strip .name-count[data-over] { opacity: 1; }
-.strip .key-name-fit { position: absolute; margin-top: 46px; font-size: var(--fs-s); }
+/* The fit note is read out; on screen the count turns amber when a line is too long, so it never sits on the script. */
+.strip .key-name-fit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.strip .name-count[data-over] { color: var(--warn); font-weight: var(--fw-strong); }
 .strip .color .color-btn { gap: 6px; padding: 0 10px 0 6px; }
+/* Owner round 2, item 41: the chip keeps one width (a hex is always 7 letters), so nothing moves when it shows. */
+.strip .color { min-width: 92px; }
+/* Owner round 2, item 36: copy, paste, duplicate and remove as a tight row of icon buttons beside Actions. */
+.key-tools { display: inline-flex; align-items: center; gap: 0; padding: 2px; border-radius: var(--r); background: var(--tint); }
+.key-tools .btn.icon-only { width: 28px; height: 28px; }
+.key-tools .danger-hover:not(:disabled):hover { color: var(--danger); background: var(--danger-bg); }
 .flags { display: inline-flex; gap: 12px; }
 .switch { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
 .switch:hover { color: var(--text); }
@@ -82,7 +122,9 @@ button.crumb:hover { background: var(--tint); color: var(--text); }
 .uh-strip .uh-note { color: var(--text-muted); font-size: var(--fs-s); overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
 @container (max-width: 700px) { .crumb-profile, .crumb-profile + .crumb-sep { display: none; } .strip .name-lines[data-lines="2"] { grid-template-columns: minmax(0, 1fr); } .strip .name-line:nth-child(2) { display: none; } }
 @container (max-width: 600px) { .strip .btn.add .lbl { display: none; } .strip .btn.add { width: var(--control-h); padding: 0; } }
-@container (max-width: 520px) { .strip .flags { display: none; } }
+/* Owner round 2, item 40: the key tools stay as long as they fit; the Key menu holds them below that. */
+@container (max-width: 520px) { .strip .flags { display: none; } .strip .key-tools .btn.icon-only { width: 24px; } }
+@container (max-width: 400px) { .strip .key-tools { display: none; } }
 @container (max-width: 380px) { .strip .color { display: none; } .strip { gap: 6px; padding-inline: 10px 8px; } }
 
 /* The script: an inset rounded sheet that takes the rest of the group. */
@@ -93,7 +135,7 @@ button.crumb:hover { background: var(--tint); color: var(--text); }
 .code-editor { flex: 1; display: flex; min-height: 0; min-width: 0; }
 .code-editor .cm-editor { flex: 1; height: auto; min-height: 120px; border-radius: var(--r-card); background: var(--bg-editor); color: var(--text);
   box-shadow: inset 0 0 0 1px var(--border-subtle); }
-.code-editor .cm-editor.cm-focused { outline: 0; box-shadow: inset 0 0 0 1px var(--accent-line); }
+.code-editor .cm-editor.cm-focused { outline: 1px solid var(--accent-line); outline-offset: -1px; }
 .code-editor .cm-scroller { font: var(--fs-m)/21px var(--mono); border-radius: inherit; }
 .code-editor .cm-content { caret-color: var(--text); padding: 8px 0; }
 .code-editor .cm-gutters { background: var(--bg-editor); color: var(--text-faint); border-right: 1px solid var(--border-subtle); padding-left: 8px;
@@ -113,7 +155,6 @@ button.crumb:hover { background: var(--tint); color: var(--text); }
 /* A tab that is not live (owner issue 3): the same chrome and code sheet as the live one, its text not faded; a click
    anywhere focuses its group. */
 .mirror .code-editor :is(.cm-editor[aria-readonly="true"], .cm-content[contenteditable="false"]) { color: var(--text); }
-.group:not(.focused) .group-body { cursor: pointer; }
 .mirror .name-line input { cursor: pointer; }
 
 /* Problems: part of the editor card, divided by a hairline. Collapsed it is a bar. */
@@ -135,3 +176,6 @@ button.crumb:hover { background: var(--tint); color: var(--text); }
 .problems .none { margin: 6px 16px; color: var(--text-faint); font-size: var(--fs-s); }
 /* Owner issue 13: what typing into an empty slot's script does. */
 .script-note { flex: none; margin: 0 16px 6px; color: var(--text-muted); font-size: var(--fs-s); }
+/* A knob action's strip names the knob and the move in place of a name field (owner round 2, item 32). */
+.strip .knob-title { display: inline-flex; align-items: center; gap: 8px; min-width: 120px; font: var(--fw-strong) var(--fs-l)/1 var(--font); }
+.strip .knob-title .knob-verb { color: var(--text-muted); font-weight: 400; font-size: var(--fs-m); }

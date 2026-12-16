@@ -18,6 +18,8 @@ A user adds, duplicates, renames, reorders and removes profiles. The name rules 
 - Right-click a profile row: the same menu.
 - Command palette (`Ctrl+K`): Rename, Move to position.
 - Alt+Up and Alt+Down on the selected profile; drag a row.
+- **Profile settings** (the gear beside New profile, and the gear in the key pane's crumbs) opens the profile's colours and dim settings (owner 48).
+- The count under the list reads `N profiles (max 63)` on a Pro (owner 51).
 
 ## Driving it with dpv
 
@@ -39,3 +41,4 @@ Preconditions:
 - Names are cleaned as typed: `  Café/  Mode. ` becomes `Caf Mode`. Assert the dialog's "Will be saved as" text and the tab, not the typed value.
 - A Pro holds 63 profiles, a 2020 31; Save refuses more.
 - Wait for the tab's `aria-selected="true"` after each change before the next menu action.
+- While a row is dragged, the list has `data-reordering="dragging"`, the dragged tab follows the pointer and the rows it passes slide aside (owner 21, 50). Drag with `page.mouse` in steps, not `dragTo`, to see it.

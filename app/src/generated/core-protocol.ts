@@ -9,7 +9,7 @@ export const OTHER_SESSION = 'other_session';
 
 export type ClientMessage = Hello | CommandMessage | Answer | Flushed;
 
-export type Command = GetState | OpenFolder | Connect | Save | Deploy | OpenPadCopy | NewPadCopy | RenamePadCopy | SetLibraryRoot | ImportProfile | ExportProfiles | CloseRequest | FlashFirmware | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SetSavePreview | SetDeployPreview | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | UndoKeyEdit | CopyKey | PasteKey | SaveSnippet | InsertSnippet | RenameSnippet | RemoveSnippet | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
+export type Command = GetState | OpenFolder | Connect | Save | Deploy | OpenPadCopy | NewPadCopy | RenamePadCopy | SetLibraryRoot | ImportProfile | ExportProfiles | CloseRequest | FlashFirmware | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SetSavePreview | SetDeployPreview | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | Undo | Redo | CopyKey | PasteKey | DuplicateKey | SaveSnippet | InsertSnippet | RenameSnippet | RemoveSnippet | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
 
 export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress | SaveStep | SaveResult;
 
@@ -399,15 +399,20 @@ export interface RemoveKey {
 }
 
 /**
- * Undo the last key swap, Remove key or paste, shown as ``State.key_undo`` (Ctrl+Z, checklist K10, KY-17).
+ * Undo the last model edit, shown as ``State.history.undo`` (owner round 2, items 20 and 35; ``history``).
  *
- * One step, no redo: a swap goes back as the reverse ``move_key``, a removed key (or the key a
- * paste replaced) returns to its slot with its name, colour, options and scripts, and that slot
- * is selected; a paste into an empty slot empties it again. ``invalid`` when
- * ``State.key_undo`` is None.
+ * Every profile and key edit is undoable: a key made on an empty slot (with the text typed into it), Remove key,
+ * a rename, a colour, the options, a key moved or pasted, a profile added, duplicated, renamed, moved or removed,
+ * and the profile settings. The model goes back as it was and the selection goes where the edit was.
+ * ``invalid`` when ``State.history.undo`` is None.
  */
-export interface UndoKeyEdit {
-  readonly name: 'undo_key_edit';
+export interface Undo {
+  readonly name: 'undo';
+}
+
+/** Redo the last undone edit, shown as ``State.history.redo``; a new edit clears it. ``invalid`` when None. */
+export interface Redo {
+  readonly name: 'redo';
 }
 
 /**
@@ -424,11 +429,22 @@ export interface CopyKey {
 /**
  * Put the clipboard's key in ``slot`` (one of ``State.visible_slots``) of the selected profile, then select it (F22b).
  *
- * A key in ``slot`` is replaced; ``undo_key_edit`` brings it back (``State.key_undo`` kind ``paste``).
+ * A key in ``slot`` is replaced; ``undo`` brings it back.
  * The pasted key compiles and saves as its new slot's key. ``invalid`` while ``State.clipboard`` is None.
  */
 export interface PasteKey {
   readonly name: 'paste_key';
+  readonly slot: number;
+}
+
+/**
+ * Copy the key in ``slot`` of the selected profile into the next empty shown key slot after it (owner round 2, 36).
+ *
+ * The copy has the key's label lines, colour, options and both scripts; it is selected and ``undo`` takes it back.
+ * The clipboard does not change. Knob slots are skipped. ``invalid`` for an empty slot or with no empty slot left.
+ */
+export interface DuplicateKey {
+  readonly name: 'duplicate_key';
   readonly slot: number;
 }
 
@@ -450,7 +466,7 @@ export interface SaveSnippet {
 /**
  * Put snippet ``id``'s key in ``slot`` of the selected profile and select it, as ``paste_key`` does.
  *
- * A key in ``slot`` is replaced; ``undo_key_edit`` brings it back (``State.key_undo`` kind ``paste``).
+ * A key in ``slot`` is replaced; ``undo`` brings it back.
  * The clipboard does not change. ``invalid`` for an unknown ``id`` or a slot the grid does not show.
  */
 export interface InsertSnippet {
@@ -570,7 +586,7 @@ export interface HelloReply {
  * ``user_header`` is the user header as the header editor shows it; ``header_check`` the
  * result of the last ``store_header``. ``app_update`` is None when the core runs no update
  * check (no ``--app-version`` at start); ``stdlib_fetch`` is None before the first "Fetch Latest".
- * ``key_undo`` is the key edit ``undo_key_edit`` undoes, None when there is none.
+ * ``history`` is what ``undo`` and ``redo`` would do.
  * ``clipboard`` is the key ``paste_key`` pastes, None until a ``copy_key`` (in-app only, kept across loads).
  * ``snippets`` is the snippet library (F22d), by name without case; it outlasts loads and restarts.
  * ``fw_update`` is the firmware update label of the connected duckyPad (D8).
@@ -603,7 +619,7 @@ export interface State {
   readonly selected_key: number | null;
   readonly tab: ScriptTab;
   readonly key_editor: KeyEditor | null;
-  readonly key_undo: KeyUndo | null;
+  readonly history: EditHistory;
   readonly clipboard: KeyClipView | null;
   readonly snippets: readonly SnippetView[];
   readonly user_header: string;
@@ -781,6 +797,16 @@ export interface DeviceChoice {
 
 export type DeviceModel = 'unknown' | 'pro' | 'dp20';
 
+/**
+ * What Undo and Redo would do (``history``): the label of the edit, such as "new key" or "rename profile".
+ *
+ * ``undo`` is None with nothing to undo, ``redo`` None with nothing to redo.
+ */
+export interface EditHistory {
+  readonly undo: string | null;
+  readonly redo: string | null;
+}
+
 /** A syntax check's result: ``text`` under the box, ``ok``, and ``line`` (from 1) to mark, None for none. */
 export interface EditorCheck {
   readonly ok: boolean;
@@ -843,19 +869,6 @@ export interface KeyEditor {
 
 /** Which key-name hint to show: 5 letters on a Pro upright, 4 rotated, 7 and one line on a 2020 (KY-4). */
 export type KeyNameLimitKind = 'portrait' | 'landscape' | 'dp20';
-
-/**
- * The key edit ``undo_key_edit`` would undo: the last key swap, Remove key or paste of the shown profile.
- *
- * ``kind`` ``swap``: the key moved to ``slot`` goes back; ``remove``: the key removed from ``slot``
- * comes back; ``paste``: the key the paste replaced in ``slot`` comes back (an empty slot is empty
- * again). Kept while its profile is selected, its slots are shown and ``slot`` still holds a
- * key (swap), is still empty (remove) or still holds the pasted key as pasted (paste: an edit of it ends it); once not, it is gone for good.
- */
-export interface KeyUndo {
-  readonly kind: 'swap' | 'remove' | 'paste';
-  readonly slot: number;
-}
 
 /**
  * A slot of the selected profile that holds a key, without its scripts.

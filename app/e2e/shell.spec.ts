@@ -37,7 +37,7 @@ for (const [width, height, pro] of [[1280, 800, true], [900, 640, true], [1280, 
     await unmoved('another profile');
     await profileTab(page, 'Shortcuts').click();
     await page.getByRole('button', { name: 'Key 1, Copy' }).dragTo(page.getByRole('button', { name: 'Key 6, empty' }));
-    await expect(page.getByRole('button', { name: 'Undo swap' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Undo move key' })).toBeVisible();
     await unmoved('a swap with its Undo button');
     await page.getByRole('button', { name: 'Key menu' }).click();
     await expect(page.getByRole('menuitem').first()).toBeVisible();
@@ -66,7 +66,7 @@ test('a 900x640 window shows every control of the shell', async ({ page }) => {
     ...['On Press', 'On Release'].map((name) => page.getByRole('tab', { name, exact: true })),
     page.getByRole('textbox', { name: 'Key name', exact: true }),
     // A narrow strip hides the label: the button is named by its title then.
-    page.getByRole('button', { name: /^Add (an )?action/ }),
+    page.getByRole('button', { name: 'Actions', exact: true }),
     page.getByRole('button', { name: 'Key menu' }),
     page.getByRole('button', { name: /^Problems/ }),
     ...['Open folder', 'Connect', 'Save'].map((name) => page.getByRole('button', { name, exact: true })),
@@ -90,7 +90,7 @@ for (const pro of [false, true]) {
     await page.setViewportSize({ width: 900, height: 640 });
     await openFolder(page, pro);
     const pane = page.locator('.pad-stage');
-    const rotate = page.getByRole('button', { name: 'Rotate' });
+    const rotate = page.getByRole('button', { name: 'Rotate', exact: true });
     for (const landscape of [false, true]) {
       if (landscape) {
         await rotate.click();

@@ -20,7 +20,7 @@ import type { CoreStatus, LogLevel, ShellEvent, Transport, WindowTheme } from '.
 import { profileNamePreview } from '../profileName';
 import { FakeProfileSettings } from './fake-profile-settings';
 import { runGridCommand } from './fake-key-grid';
-import { undoable, undoView, type FakeKeyEdit } from './fake-key-undo';
+import { FakeHistory, HISTORY_LABELS, textSlot, type ModelCopy, type Step, type Where } from './fake-history';
 import { FakeSnippets } from './fake-snippets';
 import { FakeKeyClipboard } from './fake-key-clipboard';
 import { FakeKeySettings } from './fake-key-settings';
@@ -67,7 +67,7 @@ const IDLE: Omit<State, 'version'> = {
   selected_key: null,
   tab: 'press',
   key_editor: null,
-  key_undo: null,
+  history: { undo: null, redo: null },
   clipboard: null,
   snippets: [],
   user_header: '',
@@ -146,8 +146,10 @@ export class FakeCore implements Transport {
   updateError: string | null = null;
   private readonly waiters = new Map<number, Waiter>();
   private nextQuestion = 1;
-  /** The last key swap, Remove key or paste, while it can be undone (`State.key_undo`). */
-  private keyUndo: FakeKeyEdit | null = null;
+  /** The undo and redo of the model edits (`State.history`). */
+  private readonly history = new FakeHistory();
+  /** The model before each edit still waiting for its reply, by command id: the reply records the step. */
+  private readonly before = new Map<number, { label: string; copy: ModelCopy; fingerprint: string; textSlot: string | null }>();
   private readonly settings = new FakeProfileSettings();
   private readonly keySettings = new FakeKeySettings(this.settings);
   private readonly scripts = new FakeScripts({
@@ -163,7 +165,6 @@ export class FakeCore implements Transport {
     state: () => this.state,
     profiles: () => this.profiles,
     setProfile: (index, profile) => void (this.profiles[index] = profile),
-    setUndo: (edit) => void (this.keyUndo = edit),
     publish: (change) => this.publish(change),
     unsaved: () => this.unsaved(),
     scripts: this.scripts,
@@ -210,6 +211,7 @@ export class FakeCore implements Transport {
     // Behind the other_session gate nothing was loaded or edited: the window may close at once.
     if (this.state.operation === OTHER_SESSION && command.name === 'close_request') return this.reply(msg.id);
     if (this.state.operation) return this.reply(msg.id, 'refused', `${this.state.operation} is running`);
+    this.beforeEdit(msg.id, command);
     switch (command.name) {
       case 'open_folder':
       case 'connect':
@@ -230,7 +232,6 @@ export class FakeCore implements Transport {
         if (!name || clash >= 0 || (!rename && this.profiles.length >= this.state.max_profiles)) return this.reply(msg.id);
         if (rename && index !== null && source) {
           this.scripts.renameProfile(source.name, name);
-          if (this.keyUndo?.profile === source.name) this.keyUndo = { ...this.keyUndo, profile: name };
           this.profiles[index] = { ...source, name };
           this.select(index);
         } else if (command.name === 'new_profile' || (command.name === 'duplicate_profile' && source)) {
@@ -267,7 +268,7 @@ export class FakeCore implements Transport {
         if (index === null) return this.reply(msg.id);
         const name = this.profiles[index].name;
         return void this.operation(msg.id, command.name, async () => {
-          const yes = await this.ask({ kind: 'askyesno_warning', title: 'Remove profile', message: 'Remove profile "' + name + '" and all its keys?\n\nThis cannot be undone.',
+          const yes = await this.ask({ kind: 'askyesno_warning', title: 'Remove profile', message: 'Remove profile "' + name + '" and all its keys?\n\nUndo (Ctrl+Z) brings it back.',
             buttons: { yes: 'Remove profile', no: 'Cancel', danger: true } });
           if (yes === true) {
             this.profiles.splice(index, 1);
@@ -297,10 +298,7 @@ export class FakeCore implements Transport {
       case 'set_halfstep': {
         const index = this.state.selected_profile;
         if (index === null) return this.reply(msg.id, 'invalid', 'Select a profile first.');
-        const profile = await this.settings.edit(this.profiles[index], command, () => this.ask({
-          kind: 'showinfo', title: 'howdy!',
-          message: "This doubles the rotary encoder's sensitivity.\n\nOnly for SMOOTH encoders!\n\nLeave unchecked if unsure.",
-        }));
+        const profile = this.settings.edit(this.profiles[index], command);
         // Every profile setting but the half-step boxes redraws the profile, which clears the key
         // selection (`key_grid_flow.refresh_profile`); a key-down colour while that box is off does nothing.
         const refresh = command.name !== 'set_halfstep' && (command.name !== 'set_keydown_color' || this.profiles[index].kd_color !== null);
@@ -315,11 +313,7 @@ export class FakeCore implements Transport {
         const before = this.profiles[index];
         const change = runGridCommand(command, before, this.state.visible_slots, this.state.device_model, this.state.selected_key);
         if (!change) return this.reply(msg.id, 'invalid', 'That slot is not shown.');
-        if (command.name === 'move_key' && change.profile !== before) {
-          this.scripts.swap(before.name, command.source, command.destination);
-          const sourceHeld = change.profile.keys.some((key) => key.slot === command.source);
-          this.keyUndo = { kind: 'swap', profile: before.name, source: command.source, destination: command.destination, sourceHeld };
-        }
+        if (command.name === 'move_key' && change.profile !== before) this.scripts.swap(before.name, command.source, command.destination);
         this.profiles[index] = change.profile;
         if (change.selected_key !== null) this.keySettings.select(change.profile, change.selected_key);
         // A swap shows the dragged key's new slot on the On Press tab, as `click_key` does.
@@ -334,13 +328,16 @@ export class FakeCore implements Transport {
         const error = await this.scripts.handle(command);
         return error ? this.reply(msg.id, ...error) : this.reply(msg.id);
       }
-      case 'undo_key_edit':
-        return this.undoKeyEdit(msg.id);
+      case 'undo':
+      case 'redo':
+        return this.undoRedo(msg.id, command.name);
       case 'save_snippet':
       case 'insert_snippet':
       case 'rename_snippet':
       case 'remove_snippet':
         return this.keyCommandResult(msg.id, this.library.handle(command));
+      case 'duplicate_key':
+        return this.keyCommandResult(msg.id, this.clipboard.duplicate(command.slot));
       case 'copy_key':
       case 'paste_key':
         return this.keyCommandResult(msg.id, this.clipboard.handle(command));
@@ -490,10 +487,7 @@ export class FakeCore implements Transport {
 
   publish(change: Partial<Omit<State, 'type' | 'version' | 'profile_summaries'>>): void {
     const next = { ...this.state, ...change, ...this.marked('profile' in change ? change.profile ?? null : this.state.profile) };
-    // A key edit that can no longer be undone is dropped for good, as the core's editor does.
-    const row = next.selected_profile;
-    this.keyUndo = undoable(this.keyUndo, row === null ? null : this.profiles[row] ?? null, next.visible_slots);
-    this.state = { ...next, key_undo: undoView(this.keyUndo), version: this.state.version + 1 };
+    this.state = { ...next, history: this.history.view(), version: this.state.version + 1 };
     if (this.attached) this.emit(this.state);
   }
 
@@ -648,7 +642,7 @@ export class FakeCore implements Transport {
     this.uncompiled = !!tree.uncompiled;
     this.headerUsers = tree.headerUsers ?? [];
     this.scripts.reset(tree.scripts);
-    this.keyUndo = null;
+    this.history.clear();
     this.publish({
       target_unknown: false, fw_update: fw,
       root_path: root, device_model: model, connection,
@@ -766,8 +760,7 @@ export class FakeCore implements Transport {
     } else {
       if (command.name === 'remove_key') {
         const key = profile.keys.find((k) => k.slot === slot);
-        const scripts = this.scripts.take(profile.name, slot);
-        if (key) this.keyUndo = { kind: 'remove', profile: profile.name, slot, key, scripts };
+        if (key) this.scripts.take(profile.name, slot);
       }
       profile = this.keySettings.edit(profile, slot, command);
     }
@@ -777,32 +770,62 @@ export class FakeCore implements Transport {
     return null;
   }
 
-  /** `undo_key_edit`: the last swap back, or the removed key back in its slot, then that slot selected (K10). */
-  private undoKeyEdit(id: number): void {
-    const index = this.state.selected_profile;
-    const edit = undoable(this.keyUndo, index === null ? null : this.profiles[index], this.state.visible_slots);
-    if (!this.state.editable || index === null || !edit) return this.reply(id, 'invalid', 'nothing to undo');
-    this.keyUndo = null;
-    const before = this.profiles[index];
-    let profile: ProfileView;
-    let slot: number;
-    if (edit.kind === 'swap') {
-      const back = { name: 'move_key', source: edit.destination, destination: edit.source } as const;
-      profile = runGridCommand(back, before, this.state.visible_slots, this.state.device_model, this.state.selected_key)?.profile ?? before;
-      this.scripts.swap(before.name, edit.destination, edit.source);
-      slot = edit.source;
-    } else if (edit.kind === 'paste') {
-      profile = this.clipboard.undo(before, edit);
-      slot = edit.slot;
-    } else {
-      profile = this.keySettings.restore(before, edit.key);
-      this.scripts.put(before.name, edit.slot, edit.scripts);
-      slot = edit.slot;
+  private where(): Where {
+    return { row: this.state.selected_profile, slot: this.state.selected_key, tab: this.state.tab };
+  }
+
+  private fingerprint(): string {
+    // As the core's `take_snapshot`: the keys and their scripts as the editor shows them (a sample script included).
+    return JSON.stringify(this.profiles.map((profile) => [profile, profile.keys.map((key) => this.scripts.texts(profile.name, key))]));
+  }
+
+  /** Before an edit that may change the model: its copy, kept until the reply (`core_process.history`). */
+  private beforeEdit(id: number, command: Command): void {
+    const label = HISTORY_LABELS[command.name];
+    if (!label || !this.state.editable) return;
+    const slot = textSlot(command);
+    const where = command.name === 'move_key' ? { ...this.where(), slot: command.source } : this.where();
+    const made = (command.name === 'rename_key' || command.name === 'store_script')
+      && !this.profiles[command.profile]?.keys.some((key) => key.slot === command.slot);
+    this.before.set(id, {
+      label: made ? 'new key' : label, textSlot: slot, fingerprint: this.fingerprint(),
+      copy: { profiles: [...this.profiles], scripts: this.scripts.copy(), where },
+    });
+  }
+
+  /** At an edit's reply: a step when it ended well and changed the model; the state shows it before the reply. */
+  private afterEdit(id: number, code?: ErrorCode): void {
+    const before = this.before.get(id);
+    if (!before) return;
+    this.before.delete(id);
+    if (code) return;
+    const step: Step = { label: before.label, before: before.copy, after: this.where(), textSlot: before.textSlot };
+    const shown = this.history.view();
+    this.history.record(step, before.fingerprint !== this.fingerprint());
+    const now = this.history.view();
+    if (now.undo !== shown.undo || now.redo !== shown.redo) this.publish({});
+  }
+
+  /** `undo` and `redo`: the model of the step back, then where it was selected. */
+  private undoRedo(id: number, name: 'undo' | 'redo'): void {
+    const step = name === 'undo' ? this.history.popUndo() : this.history.popRedo();
+    if (!this.state.editable || !step) return this.reply(id, 'invalid', `nothing to ${name}`);
+    const now: ModelCopy = { profiles: [...this.profiles], scripts: this.scripts.copy(), where: step.after };
+    const back: Step = { label: step.label, before: now, after: step.before.where, textSlot: null };
+    if (name === 'undo') this.history.pushRedo(back);
+    else this.history.pushUndo(back);
+    let where = step.before.where;
+    if (name === 'undo' && where.slot === null && where.row === step.after.row) where = { ...where, slot: step.after.slot };
+    this.profiles = [...step.before.profiles];
+    this.scripts.restore(step.before.scripts);
+    const row = where.row !== null && where.row < this.profiles.length ? where.row : this.profiles.length ? 0 : null;
+    this.select(row, this.unsaved());
+    if (row !== null && where.slot !== null && this.state.visible_slots.includes(where.slot)) {
+      const profile = this.profiles[row];
+      this.keySettings.select(profile, where.slot);
+      this.publish({ profile, selected_key: where.slot, tab: 'press', unsaved: this.unsaved() });
+      this.scripts.refresh('unforced');
     }
-    this.profiles[index] = profile;
-    this.keySettings.select(profile, slot);
-    this.publish({ profile, selected_key: slot, tab: 'press', unsaved: this.unsaved() });
-    this.scripts.refresh('unforced');
     this.reply(id);
   }
 
@@ -852,6 +875,7 @@ export class FakeCore implements Transport {
   }
 
   private reply(id: number, code?: ErrorCode, message = ''): void {
+    this.afterEdit(id, code);
     this.emit(code ? { type: 'reply', id, ok: false, error: { code, message } } : { type: 'reply', id, ok: true, error: null });
   }
 

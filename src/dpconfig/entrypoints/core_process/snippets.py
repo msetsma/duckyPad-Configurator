@@ -7,7 +7,7 @@ as the core that held it may have changed it) and changes it only after its file
 the UI sees is what a restart loads.
 
 ``insert_snippet`` goes through ``Editor.paste``, the path of ``paste_key``: the key replaces
-the slot's, is selected, gets compiled and checked as any key, and ``undo_key_edit`` undoes it.
+the slot's, is selected, gets compiled and checked as any key, and ``undo`` undoes it.
 Insert and a save from a slot read the model, so they are refused while the edit controls
 are off (``Editor.guarded``); a save from the clipboard, a rename and a remove touch only the
 library and work with nothing loaded.

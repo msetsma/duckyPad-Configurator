@@ -29,6 +29,10 @@ test('reorder profiles by drag, keyboard and position', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
   await expect(tab('Games')).toHaveAttribute('data-drop', 'after');
+  // While dragged, the tab follows the pointer and the tabs it passes slide out of the way (owner 21, 50).
+  await expect(page.getByRole('tablist', { name: 'Profiles' })).toHaveAttribute('data-reordering', 'dragging');
+  await expect(tab('Shortcuts')).toHaveCSS('transform', /matrix/);
+  await expect(tab('Games')).toHaveCSS('transform', /matrix/);
   await page.mouse.up();
   await expect(names(page)).toHaveText(['Media', 'Games', 'Shortcuts']);
   await expect(tab('Shortcuts')).toHaveAttribute('aria-selected', 'true');

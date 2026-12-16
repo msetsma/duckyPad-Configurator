@@ -58,7 +58,7 @@ def _cmd(name: str, **fields: object) -> Step:
 OPEN_PRO = Step({'name': 'open_folder', 'path': FOLDER}, (True, True))
 OPEN_2020 = Step({'name': 'open_folder', 'path': FOLDER}, (False, False))
 # F22c: copy key 1 of the first profile (Coding; the fake's Shortcuts), paste it onto itself (nothing unsaved), into an empty slot and over key 1 of
-# the second (Media in both), and undo each; the refusals of an empty clipboard, an empty or unshown slot, and no undo.
+# the second (Media in both), undo each and redo; the refusals of an empty clipboard, an empty or unshown slot, no undo and no redo.
 KEY_CLIPBOARD_PRO = (
     _cmd('copy_key', slot=0),
     OPEN_PRO,
@@ -67,13 +67,15 @@ KEY_CLIPBOARD_PRO = (
     _cmd('copy_key', slot=30),
     _cmd('copy_key', slot=0),
     _cmd('paste_key', slot=0),
-    _cmd('undo_key_edit'),
+    _cmd('undo'),
     _cmd('select_profile', index=1),
     _cmd('paste_key', slot=10),
-    _cmd('undo_key_edit'),
-    _cmd('undo_key_edit'),
+    _cmd('undo'),
+    _cmd('undo'),
     _cmd('paste_key', slot=0),
-    _cmd('undo_key_edit'),
+    _cmd('undo'),
+    _cmd('redo'),
+    _cmd('redo'),
     _cmd('paste_key', slot=30),
 )
 # A 2020 shows no column 4: a paste there is refused, a paste into a shown slot is not.
@@ -92,7 +94,7 @@ SNIPPETS = (
     _cmd('rename_snippet', id=FIRST, snippet_name='Action'),
     _cmd('select_profile', index=1),
     _cmd('insert_snippet', id=FIRST, slot=0),
-    _cmd('undo_key_edit'),
+    _cmd('undo'),
     _cmd('remove_snippet', id=FIRST),
     _cmd('insert_snippet', id=FIRST, slot=0),
 )
@@ -151,7 +153,7 @@ def _editor(state: Mapping[str, Any]) -> dict[str, Any]:
         'unsaved': state['unsaved'],
         'selected_profile': state['selected_profile'],
         'selected_key': state['selected_key'],
-        'key_undo': state['key_undo'],
+        'history': state['history'],
         'clipboard': state['clipboard'] is not None,
         **({'snippets': [item['name'] for item in state['snippets']]} if state['snippets'] else {}),
     }

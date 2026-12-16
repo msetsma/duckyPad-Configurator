@@ -12,20 +12,23 @@ of ``protocol.State``. Both are re-exported here.
 
 import time
 from collections.abc import Callable, Mapping, Sequence
-from typing import Any, cast
+from dataclasses import replace
+from typing import Any
 
 from dpconfig.adapters.console_log import console
-from dpconfig.domain.duck_objs import dp_key, dp_profile
-from dpconfig.domain.key_clip import KeyClip, KeyClipError
+from dpconfig.domain.dp_constants import is_rotary_encoder_button
+from dpconfig.domain.duck_objs import dp_profile
+from dpconfig.domain.key_clip import KeyClip, KeyClipError, copy_key
 from dpconfig.domain.profile_codec import Rgb
 from dpconfig.entrypoints.core_process import key_clipboard
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs
 from dpconfig.entrypoints.core_process.editor_state import EditorFields, state_fields
 from dpconfig.entrypoints.core_process.editor_view import NO_INPUT, CommandInput, CommandView, EditorView, selected_row
-from dpconfig.entrypoints.core_process.key_undo import KeyEdit, KeyPaste, KeyRemoval, KeySwap, undoable
+from dpconfig.entrypoints.core_process.history import LABELS, NEW_KEY_LABEL, Snapshot, Step, Where, text_slot
 from dpconfig.entrypoints.core_process.protocol import (
     CheckScript,
     CopyKey,
+    DuplicateKey,
     DuplicateProfile,
     EditorCheck,
     FlushEdit,
@@ -35,6 +38,7 @@ from dpconfig.entrypoints.core_process.protocol import (
     NewProfile,
     PasteKey,
     Record,
+    Redo,
     RemoveKey,
     RemoveProfile,
     RenameKey,
@@ -56,16 +60,19 @@ from dpconfig.entrypoints.core_process.protocol import (
     StoreHeader,
     StoreScript,
     TurnPage,
-    UndoKeyEdit,
+    Undo,
 )
 from dpconfig.service_layer import header_check, key_config_flow, key_grid_flow, profile_list_flow, script_editor_flow
 from dpconfig.service_layer.app_state import AppState
+from dpconfig.service_layer.model_snapshot import take_snapshot
 from dpconfig.service_layer.ui_ports import KeyConfigPorts, KeyGridPorts, ProfileListPorts, ScriptEditorPorts
 
 
 __all__ = [
     'NOTHING_TO_EDIT_TEXT',
+    'NOTHING_TO_REDO_TEXT',
     'NOTHING_TO_UNDO_TEXT',
+    'NO_EMPTY_SLOT_TEXT',
     'NO_PROFILE_TEXT',
     'STALE_TEXT',
     'CommandCancelledError',
@@ -78,7 +85,9 @@ __all__ = [
 
 NO_PROFILE_TEXT = 'no profile is selected'
 NOTHING_TO_EDIT_TEXT = 'Nothing to edit yet: open a profile folder or connect a duckyPad first.'
-NOTHING_TO_UNDO_TEXT = 'nothing to undo: no key swap, Remove key or paste of the shown profile and slots'
+NOTHING_TO_UNDO_TEXT = 'nothing to undo'
+NOTHING_TO_REDO_TEXT = 'nothing to redo'
+NO_EMPTY_SLOT_TEXT = 'no empty key slot to duplicate into'
 STALE_TEXT = 'the text was typed for another profile, key or tab; send it before changing the selection'
 _NO_COLOR = ''  # the default button colour: the core draws nothing
 
@@ -124,9 +133,11 @@ class Editor:
             TurnPage: self._turn_page,
             RenameKey: self._rename_key,
             RemoveKey: self._remove_key,
-            UndoKeyEdit: self._undo_key_edit,
+            Undo: self._undo,
+            Redo: self._redo,
             CopyKey: self._copy_key,
             PasteKey: self._paste_key,
+            DuplicateKey: self._duplicate_key,
             SetKeyColor: self._set_key_color,
             SetKeyCustomColor: self._set_key_custom_color,
             SetAllowAbort: self._set_allow_abort,
@@ -151,20 +162,93 @@ class Editor:
     def guarded(self, handler: Callable[[Any], object]) -> Callable[[Any], object]:
         """``handler``, refused while the edit controls are off (they are off until a load).
 
-        After it, a key edit that can no longer be undone is dropped for good (``key_undo``).
+        An edit that can change the model (``history.LABELS``) is recorded for ``undo`` when it did.
         """
 
         def run(command: Record) -> object:
             if not self.view.editable:
                 raise InvalidCommandError(NOTHING_TO_EDIT_TEXT)
-            result = handler(command)
-            self.view.key_undo = self._undoable()
-            return result
+            label = LABELS.get(type(command))
+            if label is None:
+                return handler(command)
+            return self._recorded(handler, command, label)
 
         return run
 
-    def _undoable(self) -> KeyEdit | None:
-        return undoable(self.view.key_undo, self.selected_profile(), key_grid_flow.shown_slots(self.app))
+    def _recorded(self, handler: Callable[[Any], object], command: Record, label: str) -> object:
+        """Run ``handler`` and keep the model before it as an undo step when the model changed."""
+        session = self.app.session
+        history = self.view.history
+        history.follow(session)
+        slot = text_slot(command)
+        before_model = take_snapshot(session.profiles, session.settings)
+        where = self._where()
+        if isinstance(command, MoveKey):
+            where = replace(where, slot=command.source)  # an undo shows the moved key back in its place
+        before = None if history.joins(slot) else Snapshot.take(session.profiles, where)
+        made = slot is not None and self._empty(*slot)
+        result = handler(command)
+        if self.app.session is session:
+            step = Step(label=NEW_KEY_LABEL if made else label, before=before, after=self._where(), text_slot=slot)
+            history.record(step, before=before_model, after=take_snapshot(session.profiles, session.settings))
+        return result
+
+    def _empty(self, row: int, slot: int) -> bool:
+        profiles = self.app.session.profiles
+        return (
+            0 <= row < len(profiles) and 0 <= slot < len(profiles[row].keylist) and profiles[row].keylist[slot] is None
+        )
+
+    def _where(self) -> Where:
+        return Where(row=self.view.profile, slot=self.app.selected_key, tab=self.view.tab, page=self.app.expansion_page)
+
+    def _undo(self, command: Undo) -> None:
+        """Put the model back as it was before the last edit and select where that edit was."""
+        del command
+        history = self.view.history
+        history.follow(self.app.session)
+        step = history.pop_undo()
+        if step is None or step.before is None:
+            raise InvalidCommandError(NOTHING_TO_UNDO_TEXT)
+        now = Snapshot(profiles=tuple(self.app.session.profiles), where=step.after)
+        history.push_redo(Step(label=step.label, before=now, after=step.before.where, text_slot=None))
+        where = step.before.where
+        if where.slot is None and where.row == step.after.row:
+            where = replace(where, slot=step.after.slot)  # no key was selected: show the edited one
+        self._restore(replace(step.before, where=where))
+
+    def _redo(self, command: Redo) -> None:
+        """Do the last undone edit again and select where it was."""
+        del command
+        history = self.view.history
+        history.follow(self.app.session)
+        step = history.pop_redo()
+        if step is None or step.before is None:
+            raise InvalidCommandError(NOTHING_TO_REDO_TEXT)
+        now = Snapshot(profiles=tuple(self.app.session.profiles), where=step.after)
+        history.push_undo(Step(label=step.label, before=now, after=step.before.where, text_slot=None))
+        self._restore(step.before)
+
+    def _restore(self, snapshot: Snapshot) -> None:
+        """The profiles of ``snapshot`` (owned by nobody else now) become the model; its selection is shown."""
+        profiles = self.app.session.profiles
+        profiles[:] = list(snapshot.profiles)
+        where = snapshot.where
+        row = where.row if where.row is not None and where.row < len(profiles) else None
+        if row is None and profiles:
+            row = 0
+        self.view.profile = row
+        ports = self.grid_ports()
+        key_grid_flow.select_profile(self.app, ports)
+        if row is None:
+            return
+        if where.page:
+            self.app.expansion_page = where.page
+            key_grid_flow.show_page(self.app, ports)
+        if where.slot is not None and where.slot in key_grid_flow.shown_slots(self.app):
+            key_grid_flow.click_key(self.app, ports, where.slot)
+            if where.tab is ScriptTab.RELEASE and profiles[row].keylist[where.slot] is not None:
+                self._select_tab(SelectTab(tab='release'))
 
     # --- the ports, built per call ----------------------------------------------
 
@@ -206,7 +290,7 @@ class Editor:
 
     def _script_ports(self, given: CommandInput = NO_INPUT) -> ScriptEditorPorts:
         ui = self._ui(given)
-        return ScriptEditorPorts(view=ui, profiles=ui, show_info=self._dialogs.showinfo, clock=time.time)
+        return ScriptEditorPorts(view=ui, profiles=ui, clock=time.time)
 
     def _reselect_key(self) -> None:
         """Click the selected key again; the flows call it only with a key selected."""
@@ -299,24 +383,8 @@ class Editor:
         key_grid_flow.click_key(self.app, self.grid_ports(), self._slot(command.slot))
 
     def _move_key(self, command: MoveKey) -> None:
-        """A drag; a key that moved becomes the edit ``undo_key_edit`` undoes."""
-        source, destination = self._slot(command.source), self._slot(command.destination)
-        profile = self.selected_profile()
-        moved = None if profile is None else profile.keylist[source]
-        self._drag(source, destination)
-        if (
-            profile is not None
-            and moved is not None
-            and source != destination
-            and profile.keylist[destination] is moved
-        ):
-            self.view.key_undo = KeySwap(
-                profile=profile,
-                source=source,
-                destination=destination,
-                at_source=cast('dp_key | None', profile.keylist[source]),
-                at_destination=moved,
-            )
+        """A drag: the key in ``source`` swaps with ``destination``'s and the destination is selected."""
+        self._drag(self._slot(command.source), self._slot(command.destination))
 
     def _drag(self, source: int, destination: int) -> None:
         ports = self.grid_ports(CommandInput(destination=destination))
@@ -343,13 +411,9 @@ class Editor:
         key_config_flow.rename_key(self.app, self._key_ports(CommandInput(text=command.text)))
 
     def _remove_key(self, command: RemoveKey) -> None:
-        """Remove Key; the removed key, scripts included, becomes the edit ``undo_key_edit`` undoes."""
+        """Remove Key; ``undo`` brings it back, scripts included."""
         del command
-        profile, slot = self.selected_profile(), self.app.selected_key
-        key = None if profile is None or slot is None else cast('dp_key | None', profile.keylist[slot])
         key_config_flow.remove_key(self.app, self._key_ports())
-        if profile is not None and slot is not None and key is not None and profile.keylist[slot] is None:
-            self.view.key_undo = KeyRemoval(profile=profile, slot=slot, key=key)
 
     def clip_target(self, slot: int) -> tuple[dp_profile, int]:
         """The selected profile and ``slot`` for a copy or paste; ``invalid`` with no profile or an unshown slot."""
@@ -367,45 +431,38 @@ class Editor:
             raise InvalidCommandError(str(e)) from e
 
     def _paste_key(self, command: PasteKey) -> None:
-        """Paste key: the clipboard's key replaces the slot's and is selected; ``undo_key_edit`` undoes it."""
+        """Paste key: the clipboard's key replaces the slot's and is selected; ``undo`` undoes it."""
         self.paste(command.slot, None)
 
+    def _duplicate_key(self, command: DuplicateKey) -> None:
+        """The key in ``slot`` again in the next empty shown slot after it (knobs skipped), selected."""
+        profile, slot = self.clip_target(command.slot)
+        try:
+            clip = copy_key(profile, slot)
+        except KeyClipError as e:
+            raise InvalidCommandError(str(e)) from e
+        shown = sorted(key_grid_flow.shown_slots(self.app))
+        free = [s for s in shown if profile.keylist[s] is None and not is_rotary_encoder_button(s)]
+        after = [s for s in free if s > slot] or free
+        if not after:
+            raise InvalidCommandError(NO_EMPTY_SLOT_TEXT)
+        self.paste(after[0], clip)
+
     def paste(self, slot: int, clip: KeyClip | None) -> None:
-        """Put ``clip`` (None: the clipboard's key) in ``slot`` of the selected profile and select it, undoable.
+        """Put ``clip`` (None: the clipboard's key) in ``slot`` of the selected profile and select it.
 
         Paste key and a snippet's insert (F22d) both come here; ``invalid`` when it cannot be done.
         """
         profile, slot = self.clip_target(slot)
         session = self.app.session
-        previous = self._undoable()
-        source = session.clipboard if clip is None else clip
-        if isinstance(previous, KeyPaste) and previous.slot == slot and previous.clip == source:
-            # A second identical paste must still undo to the key before the first paste.
-            key_grid_flow.click_key(self.app, self.grid_ports(), slot)
-            return
         try:
             if clip is None:
-                edit = key_clipboard.paste_slot(session, profile, slot)
+                key_clipboard.paste_slot(session, profile, slot)
             else:
-                edit = key_clipboard.paste_clip(session, profile, slot, clip)
+                key_clipboard.paste_clip(session, profile, slot, clip)
         except KeyClipError as e:
             raise InvalidCommandError(str(e)) from e
         key_grid_flow.click_key(self.app, self.grid_ports(), slot)
-        self.view.key_undo = edit
-
-    def _undo_key_edit(self, command: UndoKeyEdit) -> None:
-        """Swap the last swap back, or put the removed or replaced key back in its slot and select it; one step only."""
-        del command
-        edit = self._undoable()
-        if edit is None:
-            raise InvalidCommandError(NOTHING_TO_UNDO_TEXT)
-        match edit:
-            case KeySwap(source=source, destination=destination):
-                self._drag(destination, source)
-            case KeyRemoval(profile=profile, slot=slot, key=key) | KeyPaste(profile=profile, slot=slot, replaced=key):
-                profile.keylist[slot] = key
-                key_grid_flow.click_key(self.app, self.grid_ports(), slot)
-        self.view.key_undo = None
 
     def _set_key_color(self, command: SetKeyColor) -> None:
         key_config_flow.pick_key_color(self.app, self._key_ports(CommandInput(color=_rgb(command.color))))

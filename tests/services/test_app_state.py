@@ -49,7 +49,6 @@ UI_FIELDS = (
     'drag',
     'expansion_page',
     'keys_landscape',
-    'notices',
     'editor',
     'operation',
     'jobs',

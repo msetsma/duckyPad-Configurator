@@ -8,6 +8,7 @@ import type { Command, KeyEditor, ScriptTab, State, StoreScript } from '../gener
 import { CodeEditor } from './CodeEditor';
 import { textTarget } from './pendingText';
 import { Button } from '../Button';
+import { Icon } from '../icons';
 
 const TAB_LABELS: Record<ScriptTab, string> = { press: 'On Press', release: 'On Release' };
 
@@ -91,8 +92,10 @@ export function ScriptEditor({ state, keyEditor, readOnly, pending, generation, 
           </TabsList>}
           <span className="grow" />
           {/* S13: the language guide, opened by the core (`open_link`), as the More menu's links are. */}
-          <Button tier="quiet" icon="help" className="link-btn" disabled={pending} aria-label="duckyScript Instructions"
-            title="duckyScript Instructions" onClick={() => send([{ name: 'open_link', link: 'duckyscript_docs' }])} />
+          <Button tier="quiet" className="link-btn guide-link" disabled={pending} aria-label="duckyScript Instructions"
+            title="duckyScript guide: opens in your browser" onClick={() => send([{ name: 'open_link', link: 'duckyscript_docs' }])}>
+            Guide<Icon name="external" />
+          </Button>
         </div>
         {strip}
         {note && <p className="script-note">{note}</p>}

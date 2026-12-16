@@ -35,8 +35,8 @@ function kept(message: Record<string, unknown>): Record<string, unknown> | null 
 
 /** The editor fields a recording with `state` keeps of the last state before a reply. */
 function editor(state: State): Record<string, unknown> {
-  const { unsaved, selected_profile, selected_key, key_undo, clipboard } = state;
-  return { type: 'state', unsaved, selected_profile, selected_key, key_undo, clipboard: clipboard !== null,
+  const { unsaved, selected_profile, selected_key, history, clipboard } = state;
+  return { type: 'state', unsaved, selected_profile, selected_key, history, clipboard: clipboard !== null,
     ...(state.snippets.length ? { snippets: state.snippets.map((item) => item.name) } : {}) };
 }
 

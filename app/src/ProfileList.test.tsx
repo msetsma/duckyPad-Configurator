@@ -29,7 +29,7 @@ describe('profile list', () => {
   it('holds 30 profiles, each with its key count and problem count', async () => {
     const { core } = await open(30);
     expect(names()).toHaveLength(30);
-    expect(screen.getByText('30 of 63')).toBeVisible();
+    expect(screen.getByText('30 profiles (max 63)')).toBeVisible();
     const summaries = core.emitted.flatMap((m) => (m.type === 'state' ? [m.profile_summaries] : [])).at(-1)!;
     expect(summaries.filter((row) => (row.problems ?? 0) > 0).length).toBeGreaterThan(0);
     summaries.forEach((row, index) => {

@@ -7,6 +7,7 @@ import { Button } from '../Button';
 import { Icon } from '../icons';
 import type { EditorEnv } from './editorEnv';
 import type { EditorTab, Group, SplitDirection } from './editorGroups';
+import type { SplitSide } from './editorLayout';
 import { LiveHeader, StaleHeader } from './HeaderPane';
 import { keyTitle, LiveKey, StaleKey } from './KeyPane';
 
@@ -31,7 +32,25 @@ interface EditorGroupProps {
   onCloseGroup: () => void;
   /** A tab of group `from` was dropped on this group (owner issue 1). */
   onDropTab: (from: number, tab: number) => void;
+  /** A tab of group `from` was dropped on an edge of this group: a new group there takes it (owner round 2, item 42). */
+  onDropSplit: (from: number, tab: number, direction: SplitDirection, side: SplitSide) => void;
 }
+
+/** Where a dragged tab would land in a group: its middle (into the group) or an edge (a new group there). */
+type DropZone = 'center' | 'left' | 'right' | 'top' | 'bottom';
+
+/** VS Code's drop zones: the outer third along each edge splits, the middle moves the tab into the group. */
+function dropZone(event: DragEvent<HTMLElement>, box: DOMRect): DropZone {
+  const x = (event.clientX - box.left) / box.width;
+  const y = (event.clientY - box.top) / box.height;
+  const edges: [DropZone, number][] = [['left', x], ['right', 1 - x], ['top', y], ['bottom', 1 - y]];
+  const [zone, distance] = edges.reduce((best, edge) => (edge[1] < best[1] ? edge : best));
+  return distance < 0.3 ? zone : 'center';
+}
+
+const SPLIT_OF: Record<Exclude<DropZone, 'center'>, [SplitDirection, SplitSide]> = {
+  left: ['right', 'before'], right: ['right', 'after'], top: ['down', 'before'], bottom: ['down', 'after'],
+};
 
 /** The drag data of an editor tab: its group and place. */
 const TAB_DRAG = 'application/x-duckypad-editor-tab';
@@ -57,8 +76,8 @@ function tabProblems(env: EditorEnv, tab: EditorTab): boolean {
 }
 
 export function EditorGroup({ env, group, index, count, focused, canSplit, onActivate, onPin, onClose, onSplit, onCloseGroup,
-  onDropTab }: EditorGroupProps) {
-  const [dropping, setDropping] = useState(false);
+  onDropTab, onDropSplit }: EditorGroupProps) {
+  const [dropping, setDropping] = useState<DropZone | null>(null);
   const tab = group.tabs[group.active] ?? null;
   const header = tab?.kind === 'header';
   const live = focused && (header || isSelected(env, tab));
@@ -90,28 +109,39 @@ export function EditorGroup({ env, group, index, count, focused, canSplit, onAct
     if (focused || !tab || locked || (event.target as Element).closest('[role=tab], .tab-tools, .mirror button')) return;
     onActivate(group.active);
   };
-  // Owner issue 1: a tab dragged onto another group moves there. The palette's "Move editor into next group" does it
-  // without a pointer.
+  // Owner issue 1 and round 2 item 42: a tab dragged onto a group's tabs or middle moves there; onto an edge of its
+  // body it opens a new group on that side. The palette's "Move editor into next group" does it without a pointer.
   const dragged = (event: DragEvent) => event.dataTransfer.types.includes(TAB_DRAG);
+  const zoneOf = (event: DragEvent<HTMLElement>): DropZone => {
+    const body = (event.currentTarget as HTMLElement).querySelector('.group-body');
+    const inBody = body?.contains(event.target as Node);
+    return inBody && body ? dropZone(event, body.getBoundingClientRect()) : 'center';
+  };
   const onDragOver = (event: DragEvent<HTMLElement>) => {
     if (!dragged(event) || locked) return;
+    const zone = zoneOf(event);
+    if (zone !== 'center' && !canSplit) return setDropping(null);
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
-    setDropping(true);
+    setDropping(zone);
   };
   const onDrop = (event: DragEvent<HTMLElement>) => {
-    setDropping(false);
-    if (!dragged(event) || locked) return;
+    const zone = dropping;
+    setDropping(null);
+    if (!dragged(event) || locked || !zone) return;
     event.preventDefault();
     const [from, at] = event.dataTransfer.getData(TAB_DRAG).split(':').map(Number);
-    if (from !== index && Number.isInteger(from) && Number.isInteger(at)) onDropTab(from, at);
+    if (!Number.isInteger(from) || !Number.isInteger(at)) return;
+    if (zone === 'center') { if (from !== index) onDropTab(from, at); return; }
+    onDropSplit(from, at, ...SPLIT_OF[zone]);
   };
 
   return (
-    <section className={['group', focused && 'focused', header && 'is-header', dropping && 'drop-target'].filter(Boolean).join(' ')}
+    <section className={['group', focused && 'focused', header && 'is-header'].filter(Boolean).join(' ')}
       aria-label={name} data-live={live || undefined} onPointerDown={onPointerDown} onDragOver={onDragOver}
-      onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false); }}
+      onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(null); }}
       onDrop={onDrop}>
+      {dropping && <div className="drop-zone" data-zone={dropping} aria-hidden="true" />}
       <div className="tabs">
         <div className="tab-strip" role="tablist" aria-label={`${name} tabs`}>
           {group.tabs.map((item, at) => {
@@ -119,9 +149,9 @@ export function EditorGroup({ env, group, index, count, focused, canSplit, onAct
             const title = item.kind === 'header' ? 'User header' : `${keyTitle(env, item.profile, item.slot)}, ${item.profile}`;
             return (
               <div key={item.kind === 'header' ? 'header' : `${item.profile}\u0000${item.slot}`} role="tab" className={classes}
-                aria-selected={at === group.active} tabIndex={at === group.active ? 0 : -1} draggable={count > 1 && !locked}
+                aria-selected={at === group.active} tabIndex={at === group.active ? 0 : -1} draggable={!locked}
                 onDragStart={(event) => { event.dataTransfer.setData(TAB_DRAG, `${index}:${at}`); event.dataTransfer.effectAllowed = 'move'; }}
-                onDragEnd={() => setDropping(false)}
+                onDragEnd={() => setDropping(null)}
                 title={item.preview ? `${title} (preview: double-click to keep it)` : title}
                 onClick={() => onActivate(at)} onDoubleClick={() => onPin(at)}
                 onAuxClick={(event) => { if (event.button === 1) onClose(at); }} onKeyDown={(event) => onTabKey(event, at)}>

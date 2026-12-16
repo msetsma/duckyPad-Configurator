@@ -10,8 +10,8 @@ describe('parsePanes', () => {
   });
 
   it('reads the stored sizes and switches', () => {
-    expect(parsePanes(JSON.stringify({ nav: 500, list: 300, problems: 200, problemsOpen: true })))
-      .toEqual({ nav: 500, list: 300, problems: 200, problemsOpen: true });
+    expect(parsePanes(JSON.stringify({ nav: 500, list: 300, problems: 200, problemsOpen: true, navHidden: true })))
+      .toEqual({ nav: 500, list: 300, problems: 200, problemsOpen: true, navHidden: true });
   });
 
   it('keeps each size in its range, rounded', () => {

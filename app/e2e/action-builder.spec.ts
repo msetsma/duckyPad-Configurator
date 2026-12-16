@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { openFolder as open, palette, scriptCheck } from './helpers';
 
-// F19, F24 B2: the action builder, in the "Add an action" dialog that the key strip's Add action and Ctrl+K open. A
+// F19, F24 B2: the action builder, in the "Add an action" dialog that the key strip's Actions button and Ctrl+K open. A
 // form shows the duckyScript it writes; Add puts it after the script and the core checks it; Ctrl Z in the script box
 // takes it back; an empty slot becomes a key; a recorded shortcut.
 async function openFolder(page: Page) {
@@ -12,11 +12,11 @@ async function openFolder(page: Page) {
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Add an action' });
 const builder = (page: Page) => dialog(page).getByRole('region', { name: 'Action builder' });
 
-/** Picks the slot and opens the builder from the key strip's Add action. */
+/** Picks the slot and opens the builder from the key strip's Actions button. */
 async function addAction(page: Page, slot: string) {
   await page.getByRole('button', { name: slot }).click();
   await expect(page.getByRole('button', { name: slot })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('group', { name: 'Key', exact: true }).getByRole('button', { name: 'Add action' }).click();
+  await page.getByRole('group', { name: 'Key', exact: true }).getByRole('button', { name: 'Actions' }).click();
   await expect(builder(page)).toBeVisible();
 }
 
@@ -30,7 +30,7 @@ test('a media key goes after the script, passes the check and Ctrl Z takes it ba
   await expect(dialog(page)).toHaveCount(0);
   const press = page.getByRole('textbox', { name: 'On Press script' });
   await expect(press).toHaveText(/CONTROL c\s*MK_MUTE/);
-  await expect(scriptCheck(page)).toHaveText('Code seems OK...');
+  await expect(scriptCheck(page)).toHaveText('Valid');
   await press.click();
   await page.keyboard.press('ControlOrMeta+z');
   await expect(press).not.toContainText('MK_MUTE');

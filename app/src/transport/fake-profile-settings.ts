@@ -5,9 +5,8 @@ import type { ProfileSettingCommand } from '../ProfileSettings';
 export class FakeProfileSettings {
   /** The last picked colour, shared with the key settings (checklist K9). */
   lastColor = '#ee82ee';
-  private halfstepShown = false;
 
-  async edit(profile: ProfileView, command: ProfileSettingCommand, askNotice: () => Promise<unknown>): Promise<ProfileView> {
+  edit(profile: ProfileView, command: ProfileSettingCommand): ProfileView {
     switch (command.name) {
       case 'set_profile_color': {
         this.lastColor = command.color;
@@ -24,10 +23,6 @@ export class FakeProfileSettings {
       case 'set_dim_unused':
         return { ...profile, dim_unused: command.value };
       case 'set_halfstep':
-        if (!this.halfstepShown) {
-          this.halfstepShown = true;
-          await askNotice();
-        }
         return { ...profile, upper_halfstep: command.upper, lower_halfstep: command.lower };
     }
   }

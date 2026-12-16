@@ -60,7 +60,7 @@ class SaveSnippet(Record):
 class InsertSnippet(Record):
     """Put snippet ``id``'s key in ``slot`` of the selected profile and select it, as ``paste_key`` does.
 
-    A key in ``slot`` is replaced; ``undo_key_edit`` brings it back (``State.key_undo`` kind ``paste``).
+    A key in ``slot`` is replaced; ``undo`` brings it back.
     The clipboard does not change. ``invalid`` for an unknown ``id`` or a slot the grid does not show.
     """
 

@@ -4,7 +4,7 @@
 import { ACTIONS, offeredKinds, type ActionKind } from './builder/actions';
 import type { Command, Keywords, OpenLink, Reply, State } from './generated/core-protocol';
 import { copyCommand, oneLine, pasteCommand } from './keyClipboard';
-import { undoLabel } from './keyUndo';
+import { REDO, UNDO, redoLabel, undoLabel } from './history';
 import { importProfile } from './profileTransfer';
 import type { LibraryRootSetting } from './libraryRoot';
 import { padLabel } from './PadCopies';
@@ -74,6 +74,7 @@ export interface CommandContext {
     readonly moveActive: () => void;
     readonly canMove: boolean;
     readonly toggleProblems: () => void;
+    readonly toggleNav: () => void;
     readonly resetPanes: () => void;
   };
   /** The compiler's names, for the actions the builder offers; null before the hello. */
@@ -112,13 +113,15 @@ function roomCommands({ state, locked, openRoom, editor }: CommandContext): Page
       run: editor.moveActive },
     { id: 'problems', section: 'view', label: 'Show or hide Problems', keys: 'Ctrl+Shift+M', disabled: false,
       run: editor.toggleProblems },
+    { id: 'toggle_nav', section: 'view', label: 'Show or hide the navigator', disabled: false,
+      run: () => { openRoom('edit'); editor.toggleNav(); } },
     { id: 'reset_panes', section: 'view', label: 'Reset pane sizes', disabled: false, run: editor.resetPanes },
   ];
 }
 
 /**
  * F24 B2: the command bar inserts into the selected key: each action of the builder (F19), which opens on it, and each
- * saved snippet, which replaces the selected slot (`insert_snippet`; Undo paste brings the key back).
+ * saved snippet, which replaces the selected slot (`insert_snippet`; Undo brings the key back).
  */
 function insertCommands({ state, locked, send, keywords, openBuilder }: CommandContext): PageCommand[] {
   const slot = state.editable && state.profile ? state.selected_key : null;
@@ -239,7 +242,6 @@ export function profileCommands({ state, locked, asking, send, openProfileDialog
 /** The pad's own keys and the zoom. */
 function viewCommands({ state, locked, send, zoom, modules: strip, openSnippets, openBuilder }: CommandContext): PageCommand[] {
   const modules = state.editable && !!state.profile && hasModules(state);
-  const undo = state.key_undo;
   const copy = copyCommand(state);
   const paste = pasteCommand(state);
   return [
@@ -247,11 +249,16 @@ function viewCommands({ state, locked, send, zoom, modules: strip, openSnippets,
       run: () => { if (copy) void send(copy); } },
     { id: 'paste_key', section: 'view', label: 'Paste key', keys: 'Ctrl+V', disabled: locked || !paste,
       run: () => { if (paste) void send(paste); } },
+    { id: 'duplicate_key', section: 'view', label: 'Duplicate key', disabled: locked || !copy,
+      run: () => { if (copy) void send({ name: 'duplicate_key', slot: copy.slot }); } },
+    { id: 'remove_key', section: 'view', label: 'Remove key', disabled: locked || !copy, run: () => void send({ name: 'remove_key' }) },
     { id: 'snippets', section: 'view', label: 'Snippet library', disabled: locked, run: openSnippets },
-    { id: 'add_action', section: 'view', label: 'Add action...', disabled: locked || !state.editable || state.selected_key === null,
+    { id: 'add_action', section: 'view', label: 'Actions...', disabled: locked || !state.editable || state.selected_key === null,
       run: () => openBuilder() },
-    ...(undo ? [{ id: 'undo_key', section: 'view', label: undoLabel(undo), keys: 'Ctrl+Z', disabled: locked || !state.editable,
-      run: () => void send({ name: 'undo_key_edit' }) } as const] : []),
+    { id: 'undo', section: 'view', label: undoLabel(state.history), keys: 'Ctrl+Z', disabled: locked || !state.history.undo,
+      run: () => void send(UNDO) },
+    { id: 'redo', section: 'view', label: redoLabel(state.history), keys: 'Ctrl+Shift+Z', disabled: locked || !state.history.redo,
+      run: () => void send(REDO) },
     { id: 'previous_module', section: 'view', label: 'Previous expansion module', keys: '[', disabled: locked || !modules,
       run: () => void send({ name: 'turn_page', direction: 'previous' }) },
     { id: 'next_module', section: 'view', label: 'Next expansion module', keys: ']', disabled: locked || !modules,

@@ -3,8 +3,11 @@
 // slot) or the user header. The core edits one key at a time, the selected one (`State.key_editor`), so only the
 // focused group's tab is live; the page selects its key when a tab or a group is picked.
 import type { ScriptTab } from '../generated/core-protocol';
+import { leaf, removeGroup, splitLayout, type Layout, type SplitDirection, type SplitSide } from './editorLayout';
 
-export const MAX_GROUPS = 3;
+export type { SplitDirection } from './editorLayout';
+
+export const MAX_GROUPS = 4;
 export const MAX_TABS = 12;
 
 export type EditorTab =
@@ -17,17 +20,14 @@ export interface Group {
   readonly active: number;
 }
 
-/** How the groups sit: side by side (`right`) or one over the other (`down`, owner issue 2). */
-export type SplitDirection = 'right' | 'down';
-
 export interface Groups {
   readonly list: readonly Group[];
   readonly focus: number;
-  /** The last split's direction, which all the groups follow. */
-  readonly direction: SplitDirection;
+  /** How the groups sit (`editorLayout.ts`): nested splits, as VS Code's editor groups (owner round 2, item 39). */
+  readonly layout: Layout;
 }
 
-export const EMPTY_GROUPS: Groups = { list: [{ tabs: [], active: -1 }], focus: 0, direction: 'right' };
+export const EMPTY_GROUPS: Groups = { list: [{ tabs: [], active: -1 }], focus: 0, layout: leaf(0) };
 
 export const HEADER_TAB: EditorTab = { kind: 'header', preview: false };
 
@@ -88,9 +88,12 @@ export function focusGroup(groups: Groups, g: number): Groups {
 
 /** Closes a group; the last one stays, empty. */
 export function closeGroup(groups: Groups, g: number): Groups {
-  if (groups.list.length === 1) return { ...groups, list: [{ tabs: [], active: -1 }], focus: 0 };
+  if (groups.list.length === 1) return { ...groups, list: [{ tabs: [], active: -1 }], focus: 0, layout: leaf(0) };
   const list = groups.list.filter((_, i) => i !== g);
-  return { ...groups, list, focus: Math.min(groups.focus > g ? groups.focus - 1 : groups.focus, list.length - 1) };
+  return {
+    list, layout: removeGroup(groups.layout, g) ?? leaf(0),
+    focus: Math.min(groups.focus > g ? groups.focus - 1 : groups.focus, list.length - 1),
+  };
 }
 
 /** Closes tab `i` of group `g`; an empty group closes unless it is the only one. */
@@ -103,16 +106,38 @@ export function closeTab(groups: Groups, g: number, i: number): Groups {
   return replaceGroup(groups, g, { tabs, active });
 }
 
+const keep = (tab: EditorTab): EditorTab => (tab.kind === 'key' ? { ...tab, preview: false } : tab);
+
 /**
- * Opens the focused tab again in a new group after it, up to `MAX_GROUPS`; null when full. `right` (Ctrl+\) puts the
- * groups side by side, `down` (Ctrl+Shift+\) one over the other: every group follows the last split's direction.
+ * Opens the focused tab again in a new group beside the focused one, up to `MAX_GROUPS`; null when full. `right`
+ * (Ctrl+\) puts it to the right, `down` (Ctrl+Shift+\) under it: only the focused group splits (VS Code).
  */
 export function splitGroup(groups: Groups, direction: SplitDirection = 'right'): Groups | null {
   if (groups.list.length >= MAX_GROUPS) return null;
   const tab = activeTab(groups);
-  const at = groups.focus + 1;
-  const fresh: Group = tab ? { tabs: [tab.kind === 'key' ? { ...tab, preview: false } : tab], active: 0 } : { tabs: [], active: -1 };
-  return { list: [...groups.list.slice(0, at), fresh, ...groups.list.slice(at)], focus: at, direction };
+  const fresh: Group = tab ? { tabs: [keep(tab)], active: 0 } : { tabs: [], active: -1 };
+  const at = groups.list.length;
+  return { list: [...groups.list, fresh], focus: at, layout: splitLayout(groups.layout, groups.focus, direction, at) };
+}
+
+/**
+ * Drags tab `i` of group `from` to an edge of group `target` (owner round 2, item 42): a new group there takes it and
+ * the focus, and the tab leaves `from` (an emptied group closes). Null when it cannot: no room for a group, or the
+ * only tab of a group dropped on its own edge.
+ */
+export function moveTabToSplit(groups: Groups, from: number, i: number, target: number, direction: SplitDirection,
+  side: SplitSide): Groups | null {
+  const tab = groups.list[from]?.tabs[i];
+  if (!tab || !groups.list[target] || groups.list.length >= MAX_GROUPS) return null;
+  if (from === target && groups.list[from].tabs.length === 1) return null;
+  const at = groups.list.length;
+  const split: Groups = {
+    list: [...groups.list, { tabs: [keep(tab)], active: 0 }], focus: at,
+    layout: splitLayout(groups.layout, target, direction, at, side),
+  };
+  const emptied = split.list[from].tabs.length === 1;
+  const closed = closeTab(split, from, i);
+  return { ...closed, focus: emptied ? at - 1 : at };
 }
 
 /** Moves tab `i` of group `from` to the end of group `to`, which shows it and takes the focus (owner issue 1). */

@@ -63,12 +63,11 @@ class FakeProfiles:
 
 @dataclass(frozen=True)
 class ScriptEditorRun:
-    """The ports, the view behind them, the shared call log and the notices ``show_info`` got."""
+    """The ports, the view behind them and the shared call log."""
 
     ports: ScriptEditorPorts
     view: FakeScriptView
     log: list[str]
-    notices: list[tuple[str, str]]
 
 
 def make_script_editor_run(
@@ -77,16 +76,10 @@ def make_script_editor_run(
     """Ports over a box holding ``text``, the tab, the profile rows ``selected`` and a clock fixed at ``now``."""
     view = FakeScriptView(release_tab=release_tab, box=[text])
     log = view.calls
-    notices: list[tuple[str, str]] = []
-
-    def show_info(title: str, message: str) -> object:
-        log.append('show_info')
-        notices.append((title, message))
-        return 'ok'
 
     def clock() -> float:
         log.append('clock')
         return now
 
-    ports = ScriptEditorPorts(view=view, profiles=FakeProfiles(tuple(selected), log), show_info=show_info, clock=clock)
-    return ScriptEditorRun(ports=ports, view=view, log=log, notices=notices)
+    ports = ScriptEditorPorts(view=view, profiles=FakeProfiles(tuple(selected), log), clock=clock)
+    return ScriptEditorRun(ports=ports, view=view, log=log)

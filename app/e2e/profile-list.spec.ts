@@ -15,7 +15,7 @@ test('find, open and act on profiles in a 30-profile list', async ({ page }) => 
   const list = page.getByRole('tablist', { name: 'Profiles' });
   const tab = (name: string) => list.getByRole('tab', { name, exact: true });
   await expect(list.getByRole('tab')).toHaveCount(30);
-  await expect(page.getByText('30 of 63')).toBeVisible();
+  await expect(page.getByText('30 profiles (max 63)')).toBeVisible();
 
   // End selects the last row, which scrolls into view.
   await tab('Shortcuts').focus();
@@ -48,7 +48,7 @@ test('find, open and act on profiles in a 30-profile list', async ({ page }) => 
   await page.getByRole('dialog').getByRole('textbox').fill('Zoom 2');
   await page.getByRole('dialog').getByRole('textbox').press('Enter');
   await expect(tab('Zoom 2')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByText('31 of 63')).toBeVisible();
+  await expect(page.getByText('31 profiles (max 63)')).toBeVisible();
 
   // A duplicate under a filter it does not match is still shown, selected (B203).
   await filter.fill('discord');

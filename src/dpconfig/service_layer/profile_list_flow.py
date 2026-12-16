@@ -6,7 +6,7 @@ every call (``editor.Editor.profile_ports``) and tests pass fakes.
 
 The flow changes ``state.session.profiles`` and its ``dp_profile`` objects in place:
 ``Session`` is the mutable session model, as in ``connect_flow`` and
-``save_flow``. The ``Notices`` record is replaced, not changed.
+``save_flow``.
 
 B12 (fixed in step 7.12): New, Duplicate and Rename refuse a name that clashes
 with another profile ignoring case and trailing dots or spaces
@@ -18,7 +18,6 @@ B40 (fixed): Remove asks first; there is no undo.
 """
 
 import copy
-from dataclasses import replace
 from typing import cast
 
 from dpconfig.adapters.profile_store import clean_input
@@ -45,12 +44,8 @@ __all__ = [
 ]
 
 _REMOVE_TITLE = 'Remove profile'
-_REMOVE_TEXT = 'Remove profile "{name}" and all its keys?\n\nThis cannot be undone.'
+_REMOVE_TEXT = 'Remove profile "{name}" and all its keys?\n\nUndo (Ctrl+Z) brings it back.'
 _REMOVE_BUTTONS = Buttons(yes='Remove profile', no='Cancel', danger=True)
-_HALFSTEP_NOTICE = (
-    'howdy!',
-    "This doubles the rotary encoder's sensitivity.\n\nOnly for SMOOTH encoders!\n\nLeave unchecked if unsure.",
-)
 
 
 def _names(state: AppState) -> list[str]:
@@ -199,10 +194,7 @@ def set_dim_unused(state: AppState, ports: ProfileListPorts) -> None:
 
 
 def set_halfstep(state: AppState, ports: ProfileListPorts) -> None:
-    """Either half-step box: the one-time notice, then both boxes onto the selected profile (no redraw)."""
-    if state.notices.halfstep_shown is False:
-        ports.dialogs.showinfo(*_HALFSTEP_NOTICE)
-        state.notices = replace(state.notices, halfstep_shown=True)
+    """Either half-step box: both boxes onto the selected profile (no redraw)."""
     selection = ports.view.selection()
     if not selection:
         return

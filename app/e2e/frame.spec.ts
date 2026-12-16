@@ -14,7 +14,7 @@ for (const pro of [true, false]) {
     const keys = page.getByRole('list', { name: 'Keys', exact: true });
     await expect(keys.getByRole('listitem')).toHaveCount(pro ? 20 : 15);
     await expect(keys.getByRole('listitem').first()).toContainText('Copy');
-    await expect(page.getByRole('list', { name: 'Encoders' })).toHaveCount(pro ? 1 : 0);
+    await expect(page.getByRole('list', { name: /^Knob \d actions$/ })).toHaveCount(pro ? 2 : 0);
     if (pro) {
       await page.getByRole('button', { name: 'Next module' }).click();
       await expect(page.getByRole('heading', { name: 'Expansion module 2' })).toBeVisible();

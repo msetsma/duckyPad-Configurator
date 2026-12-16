@@ -27,5 +27,5 @@ export function pasteHint(state: State): string {
   if (!clip) return 'Copy a key first';
   const copied = oneLine(clip.name, clip.name_line2);
   const shown = state.profile?.keys.find((key) => key.slot === state.selected_key);
-  return shown ? `Replace ${oneLine(shown.name, shown.name_line2)} with ${copied} (Undo paste brings it back)` : `Paste ${copied} here`;
+  return shown ? `Replace ${oneLine(shown.name, shown.name_line2)} with ${copied} (Undo brings it back)` : `Paste ${copied} here`;
 }

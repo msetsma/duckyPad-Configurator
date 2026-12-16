@@ -31,6 +31,13 @@ export function problemCount(state: State): number {
   return profiles + (state.header_check && !state.header_check.ok ? 1 : 0);
 }
 
+/** The bar's check text (owner 45): "Valid", or "Not valid (line N)" and the compiler's message. */
+export function checkLabel(check: State['header_check']): string {
+  if (!check) return '';
+  if (check.ok) return 'Valid';
+  return `Not valid${check.line ? ` (line ${check.line})` : ''}: ${check.text}`;
+}
+
 export function ProblemsPanel({ state, open, onToggle, header, disabled, go, toLine, openHeader, splitter }: ProblemsPanelProps) {
   const count = problemCount(state);
   const check = header ? state.header_check : state.key_editor?.check ?? null;
@@ -90,7 +97,7 @@ export function ProblemsPanel({ state, open, onToggle, header, disabled, go, toL
           <span className={count ? 'badge bad' : 'badge'}>{count}</span>
         </button>
         <span className={check && !check.ok ? 'check bad' : 'check'} role="status" aria-live="polite"
-          data-ok={check?.ok ? '' : undefined} data-error={check && !check.ok ? '' : undefined}>{check?.text ?? ''}</span>
+          data-ok={check?.ok ? '' : undefined} data-error={check && !check.ok ? '' : undefined}>{checkLabel(check)}</span>
       </div>
       {open && (rows.length
         ? <ul className="problems-list scroll" aria-label="Problem list">{rows}</ul>
