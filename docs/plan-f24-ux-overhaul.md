@@ -74,17 +74,17 @@ Each B step brings its jobs to their [jobs.md](ui-redesign/f24/jobs.md) target. 
 ## D3. Prototypes, then style and themes
 
 - [x] Depends on: D2, and F8's Save and Deploy design (merged in #251).
-- [ ] Files: `docs/ui-redesign/f24/proto/` (throwaway, never imported by `app/src`), `app/shots/export-fixture.mjs`, `docs/ui-redesign/f24/style.md`.
+- [x] Files: `docs/ui-redesign/f24/proto/` (throwaway, never imported by `app/src`), `app/shots/export-fixture.mjs`, `docs/ui-redesign/f24/style.md`.
 - [x] Change: `export-fixture.mjs` dumps the fake backend's profiles, keys, scripts and knob actions to JSON, so the prototypes show real data.
 - [x] Change: read the layout guides in [guides.md](ui-redesign/f24/guides.md). Build two layouts behind one switcher, in neutral grey: the owner's picks from D2: direction A (the script is the screen) with direction D's separate device and settings views. The owner picked one editing direction, so the two layouts are two takes on A. Each one supports picking a profile, a key or a knob, editing the script, and reaching Save.
 - [x] Owner gate 1: the owner uses both and picks one layout (the Pad navigator, 2026-12-15; changes in [proto/README.md](ui-redesign/f24/proto/README.md)).
 - [x] Change: read the style guides in [guides.md](ui-redesign/f24/guides.md). Give the chosen layout two or three styles, then draft at least three themes for the chosen style, each in light and dark, as tokens in three tiers (base colours, semantic roles, component roles) shaped after Radix Colors and Material Design 3 (the themes became published ones at the owner's request). Every style meets the polish bar.
 - [x] Owner gate 2: the owner picks the style and the themes that ship. Picked 2026-12-15: Soft; every theme, Catppuccin Mocha the default; no contrast rule; pills and cards kept; the pad tinted by the theme ([style.md](ui-redesign/f24/style.md)).
-- [ ] Result: the prototype page, and `style.md` with the type scale, spacing, radius, motion and every token in each theme.
+- [x] Result: the prototype page, and `style.md` with the type scale, spacing, radius, motion and every token in each theme.
 
 ## B1. refactor(app): foundation, no visual change
 
-- [ ] Depends on: D3, F8 merged.
+- [x] Depends on: D3, F8 merged.
 - [ ] Files: `app/src/styles.css` (split into `app/src/styles/`), `app/src/theme.ts`, `app/src/SettingsDialog.tsx`.
 - [ ] Change: delete unused rules and tokens first. Move today's tokens into the three tiers from D3, with today's values. Add a theme registry and a theme picker in Settings, with today's palette as the only theme and the default.
 - [ ] Result: the app looks exactly as it does today, except the new theme list in Settings.
