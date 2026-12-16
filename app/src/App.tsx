@@ -151,7 +151,7 @@ function Frame({ client, text, look, transport }: FrameProps) {
     chooseFolder, editor: { openHeader: editor.openHeader, split: editor.split, canSplit: editor.groups.list.length < MAX_GROUPS,
       toggleProblems: () => panes.toggleProblems(), resetPanes: () => panes.reset() } };
   const commands = context ? pageCommands(context) : [];
-  const [palette, setPalette] = usePalette(!!state && !locked && !view.question);
+  const [palette, setPalette] = usePalette(!!state && !busy && !view.question, !awaitingReply);
   const env: EditorEnv | null = state && { state, keywords: view.hello?.keywords ?? null, busy, pending: awaitingReply,
     stale: !textIdle, generation: scriptGeneration, text, send, run, commands, keys, cached, scriptBox, cursor,
     openBuilder: () => setBuilder({}), openSnippets: () => setSnippets(true) };

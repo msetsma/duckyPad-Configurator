@@ -1,9 +1,9 @@
 // F20: the command palette finds every command, profile and key by name.
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { App } from './App';
-import { showKey } from './CommandPalette';
+import { showKey, usePalette } from './CommandPalette';
 import type { Command, KeyView, State } from './generated/core-protocol';
 import { nextKeyIndex } from './keyIndex';
 import { FakeCore } from './transport/fake';
@@ -176,6 +176,26 @@ const STATE = {
   editable: true, operation: null, profile_names: ['A', 'B'], selected_profile: 0, expansion_page: 2,
   profile: { name: 'A', keys: [key(0, 'Copy')] },
 } as unknown as State;
+
+const ctrlK = () => act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, cancelable: true })); });
+
+describe('usePalette', () => {
+  it('opens on a Ctrl+K pressed while a reply is due once the reply comes', () => {
+    const hook = renderHook(({ enabled, ready }) => usePalette(enabled, ready), { initialProps: { enabled: true, ready: false } });
+    ctrlK();
+    expect(hook.result.current[0]).toBe(false);
+    hook.rerender({ enabled: true, ready: true });
+    expect(hook.result.current[0]).toBe(true);
+  });
+
+  it('drops a waiting Ctrl+K when the page turns it off (a core question)', () => {
+    const hook = renderHook(({ enabled, ready }) => usePalette(enabled, ready), { initialProps: { enabled: true, ready: false } });
+    ctrlK();
+    hook.rerender({ enabled: false, ready: false });
+    hook.rerender({ enabled: true, ready: true });
+    expect(hook.result.current[0]).toBe(false);
+  });
+});
 
 describe('showKey', () => {
   it('turns to the channel page from the shown page, or from module 1 after a profile pick', () => {

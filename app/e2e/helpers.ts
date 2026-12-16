@@ -53,17 +53,13 @@ export async function room(page: Page, name: 'Edit profiles' | 'Device' | 'Setti
 }
 
 /**
- * Runs the command palette's first entry that matches `text`, once it is `entry`. Ctrl+K does nothing while a reply is
- * due, and the status bar's Open folder is off meanwhile. Right after an editor tab changes the key press can still be
- * dropped (the header tab's check goes out as it closes), so it is pressed again until the palette opens.
+ * Runs the command palette's first entry that matches `text`, once it is `entry`. A Ctrl+K while a reply is due opens
+ * the palette when the reply comes.
  */
 export async function palette(page: Page, text: string, entry: RegExp): Promise<void> {
   const dialog = page.getByRole('dialog', { name: 'Command palette' });
-  await expect(async () => {
-    await expect(page.getByRole('contentinfo').getByRole('button', { name: 'Open folder', exact: true })).toBeEnabled();
-    if (!(await dialog.count())) await page.keyboard.press('ControlOrMeta+k');
-    await expect(dialog.getByRole('combobox')).toBeFocused({ timeout: 1000 });
-  }).toPass();
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(dialog.getByRole('combobox')).toBeFocused();
   await page.keyboard.type(text);
   await expect(dialog.getByRole('option').first()).toHaveAccessibleName(entry);
   await page.keyboard.press('Enter');

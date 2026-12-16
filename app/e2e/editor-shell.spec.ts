@@ -217,3 +217,22 @@ test('the splitters keep their sizes across a reload, and Settings resets them',
   await expect(page.getByRole('region', { name: 'Problems' }).getByRole('button', { name: /^Problems/ }))
     .toHaveAttribute('aria-expanded', 'false');
 });
+
+// Ctrl+K right after an editor tab changes opens the palette at once, every time: the tab switch may send a command
+// (the header's check as its tab closes, a select_key), and the palette opens while its reply is due.
+test('Ctrl+K right after a tab switch opens the palette every time', async ({ page }) => {
+  await page.goto('/');
+  await openFolder(page);
+  await page.getByRole('button', { name: /^User header:/ }).click();
+  await page.getByRole('button', { name: 'Key 1, Copy' }).click();
+  await tabs(page).last().dblclick();
+  await expect(tabs(page)).toHaveCount(2);
+  const dialog = page.getByRole('dialog', { name: 'Command palette' });
+  for (let round = 0; round < 20; round++) {
+    await tabs(page).nth(round % 2).click();
+    await page.keyboard.press('ControlOrMeta+k');
+    await expect(dialog.getByRole('combobox')).toBeFocused({ timeout: 2000 });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  }
+});
