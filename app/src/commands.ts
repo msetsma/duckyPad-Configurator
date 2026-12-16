@@ -9,6 +9,7 @@ import { importProfile } from './profileTransfer';
 import type { LibraryRootSetting } from './libraryRoot';
 import { padLabel } from './PadCopies';
 import { deployReady } from './SaveButton';
+import { padConnected } from './status';
 import { hasModules } from './shortcuts';
 import { ZOOM_STEPS, type Zoom } from './zoom';
 
@@ -176,7 +177,7 @@ function deviceCommands({ state, locked, send }: CommandContext): PageCommand[] 
   const sender = (command: Command) => () => void send(command);
   return [
     { id: 'open_folder', section: 'device', label: 'Open folder', keys: 'Ctrl+O', disabled: locked, run: sender({ name: 'open_folder' }) },
-    { id: 'connect', section: 'device', label: 'Connect', keys: 'Ctrl+Shift+K', disabled: locked, run: sender({ name: 'connect' }) },
+    { id: 'connect', section: 'device', label: padConnected(state) ? 'Connect again' : 'Connect', keys: 'Ctrl+Shift+K', disabled: locked, run: sender({ name: 'connect' }) },
     { id: 'save', section: 'device', label: 'Save', keys: 'Ctrl+S', disabled: locked || !state.editable, run: sender({ name: 'save' }) },
     // F8: Deploy has no shortcut; the palette has it while a pad copy is open.
     ...(state.pad_copy ? [{ id: 'deploy', section: 'device', label: 'Deploy', disabled: locked || !deployReady(state),

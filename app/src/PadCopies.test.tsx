@@ -112,6 +112,10 @@ describe('Deploy (J19: Deploy, then Deploy in the preview)', () => {
     await user.click(deployButton());
     await waitFor(() => expect(status()).toHaveTextContent('Done!'));
     expect(screen.queryByRole('alertdialog')).toBeNull();
+    // Owner issue 17: Deploy ends in its modal, which says so until Close.
+    const done = screen.getByRole('dialog', { name: /^Deployed to / });
+    await user.click(within(done).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^Deployed to / })).toBeNull());
   });
 });
 

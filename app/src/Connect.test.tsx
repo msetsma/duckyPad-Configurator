@@ -13,7 +13,12 @@ import type { FakeConnectSetup } from './transport/fake-connect';
 type User = ReturnType<typeof userEvent.setup>;
 
 const status = () => screen.getByTestId('status');
-const connectButton = () => screen.getByRole('button', { name: /^(Connect|Connecting\.\.\.)$/ });
+const connectButton = () => screen.getByRole('button', { name: /^(Connect|Connecting\.\.\.|Connected)$/ });
+/** Connect while the pad is connected: the status bar's button reads Connected and is off; Ctrl+Shift+K still runs it. */
+const connectAgain = async (user: ReturnType<typeof userEvent.setup>) => {
+  await vi.waitFor(() => expect(connectButton()).toHaveTextContent(/^Connect(ed)?$/));
+  await user.keyboard('{Control>}{Shift>}K{/Shift}{/Control}');
+};
 const saveButton = () => screen.getByRole('button', { name: /^(Save|Saving\.\.\.)$/ });
 const deployButton = () => screen.getByRole('button', { name: /^(Deploy|Deploying\.\.\.)$/ });
 const answers = (core: FakeCore) => core.sent.filter((m) => m.type === 'answer').map((m) => m.value);
@@ -128,8 +133,10 @@ describe('Connect', () => {
     await user.dblClick(within(picker).getAllByRole('option')[0]);
     await vi.waitFor(() => expect(status()).toHaveTextContent('duckyPad Pro connected'));
     expect(answers(core)).toEqual([-1, 0]);
+    expect(connectButton()).toHaveTextContent('Connected');
+    expect(connectButton()).toHaveAttribute('aria-disabled', 'true');
 
-    await user.click(await vi.waitFor(() => { expect(connectButton()).toBeEnabled(); return connectButton(); }));
+    await connectAgain(user);
     picker = await screen.findByRole('dialog', { name: 'Select a duckyPad' });
     await user.click(within(picker).getAllByRole('option')[1]);
     await user.click(within(picker).getByRole('button', { name: 'Select' }));
@@ -143,13 +150,13 @@ describe('Connect', () => {
     await vi.waitFor(() => expect(status()).toHaveTextContent('Firmware (3.2.0): Up to date'));
     core.connectSetup = { ...core.connectSetup, devices: [{ ...PRO, firmware: '2.9.0' }] };
 
-    await user.click(connectButton());
+    await connectAgain(user);
     const gate = await question('Info');
     expect(gate).toHaveTextContent('duckyPad firmware too old!');
     expect(gate).toHaveTextContent('Supported: Between 3.0.0 and 3.10.0.');
     await user.click(within(gate).getByRole('button', { name: 'OK' }));
     await vi.waitFor(() => expect(core.opened).toEqual(['link:firmware_guide']));
-    await vi.waitFor(() => expect(connectButton()).toBeEnabled());
+    await vi.waitFor(() => expect(connectButton()).toHaveTextContent('Connected'));
     expect(status()).toHaveTextContent('duckyPad Pro connected');
     expect(status()).toHaveTextContent('Firmware (3.2.0): Up to date');
     expect(saveButton()).toBeEnabled();
@@ -169,8 +176,8 @@ describe('Connect', () => {
     await user.click(connectButton());
     await vi.waitFor(() => expect(saveButton()).toBeEnabled());
     act(() => core.publish({ unsaved: true }));
-    await user.click(await vi.waitFor(() => { expect(connectButton()).toBeEnabled(); return connectButton(); }));
-    await vi.waitFor(() => expect(connectButton()).toBeEnabled());
+    await connectAgain(user);
+    await vi.waitFor(() => expect(connectButton()).toHaveTextContent('Connected'));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(answers(core)).toEqual([]);
     expect(screen.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeInTheDocument();
@@ -193,7 +200,7 @@ describe('Connect', () => {
     await user.click(connectButton());
     await vi.waitFor(() => expect(saveButton()).toBeEnabled());
     core.connectSetup = { ...core.connectSetup, driveTimeout: true };
-    await user.click(connectButton());
+    await connectAgain(user);
     const oops = await question('Oops');
     expect(oops).toHaveTextContent("duckyPad didn't show up in time!");
     await user.click(within(oops).getByRole('button', { name: 'OK' }));
@@ -282,7 +289,7 @@ describe('Deploy to a device (F8)', () => {
   it('asks when the pad changed since the last Deploy; Keep my copy marks it', async () => {
     const { core, user } = await connected();
     core.padCopySetup = { ...core.padCopySetup, padChanged: true };
-    await user.click(connectButton());
+    await connectAgain(user);
     const ask = await question('The duckyPad was changed since your last Deploy');
     expect(within(ask).getByRole('region', { name: 'Changed on the duckyPad' })).toHaveTextContent('Shortcuts');
     expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel', "Use the duckyPad's profiles", 'Keep my copy']);

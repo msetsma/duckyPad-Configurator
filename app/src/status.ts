@@ -33,6 +33,11 @@ const OPERATION_SUB: Record<string, string> = {
   [OTHER_SESSION]: 'Editing starts here when it closes or finishes its Save.',
 };
 
+/** Whether the open pad copy's duckyPad is connected: Connect is off then (owner issue 15). */
+export function padConnected(state: State | null): boolean {
+  return !!state?.pad_connected && !!state.pad_copy;
+}
+
 const MODEL_TEXT = { pro: 'duckyPad Pro', dp20: 'duckyPad 2020', unknown: 'unknown model' } as const;
 
 /** The status line under the pad (feature A6) for what the core last said. */

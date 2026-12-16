@@ -110,11 +110,14 @@ test('Pro from a folder by Ctrl+O: turn the module page by key, then Deploy to i
   await page.getByRole('button', { name: 'Deploy', exact: true }).click();
   await question.getByRole('button', { name: 'Deploy', exact: true }).click(); // the preview
   await expect(question).toContainText('Do not unplug the duckyPad');
-  const steps = page.getByRole('list', { name: 'Save steps' });
+  // Owner issue 17: the stages show in Deploy's modal (the status bar has them too).
+  const running = page.getByRole('dialog', { name: 'Deploying to duckyPad Pro' });
+  const steps = running.getByRole('list', { name: 'Save steps' });
   await expect(steps.getByRole('listitem')).toHaveText(['Compile', 'Backup', 'Write', 'Eject', 'Reboot']);
   await expect(steps.locator('[aria-current="step"]')).toHaveText('Eject');
   await question.getByRole('button', { name: 'OK' }).click();
   await expect(status).toContainText('Saved, but not ejected');
+  await expect(page.getByRole('dialog', { name: 'Deployed to duckyPad Pro' })).toContainText('Saved, but not ejected');
   await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toHaveCount(0);
 });
 

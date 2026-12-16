@@ -47,7 +47,7 @@ export function DeviceRoom({ state, busy, pending, commands, send, chooseFolder,
         <h2 id="device-connect">Connection</h2>
         <div className="setting">
           <span className="what">duckyPad<small>{state?.pad_connected ? 'Connected' : 'Not connected'}</small></span>
-          <ConnectButton state={state} busy={busy} pending={pending} send={send} />
+          <ConnectButton state={state} busy={busy} pending={pending} send={send} again />
         </div>
         <div className="setting">
           <span className="what">A profile folder<small>Edit profiles in any folder, without a pad copy</small></span>

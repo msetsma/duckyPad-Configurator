@@ -8,6 +8,7 @@ import type { Command, Reply, ScriptTab, State } from './generated/core-protocol
 import { CommandPalette, usePalette } from './CommandPalette';
 import { pageCommands, profileCommands, type CommandContext } from './commands';
 import { PageDialogs, useMenuDialogs } from './PageDialogs';
+import { DeployDialog } from './DeployDialog';
 import { DevicePicker } from './DevicePicker';
 import { EmptyState } from './EmptyState';
 import { QuestionDialog } from './QuestionDialog';
@@ -220,6 +221,7 @@ function Frame({ client, text, look, transport }: FrameProps) {
         <CommandPalette state={state} locked={locked} commands={commands} keys={keys} send={send}
           onPick={(key) => { setRoom('edit'); if (key) cursor.current = { at: 'end', after: scriptGeneration }; }} onClose={() => setPalette(false)} />}
 
+      <DeployDialog view={view} />
       {view.question?.kind === 'pick_device' &&
         <DevicePicker key={view.question.id} question={view.question} onAnswer={(row) => client.answer(view.question!.id, row)} />}
       {view.question && !['askdirectory', 'askopenfilename', 'pick_device'].includes(view.question.kind) &&
