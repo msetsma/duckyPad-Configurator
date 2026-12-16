@@ -3,6 +3,7 @@
 // same with the last script the page saw for it, read-only; a click on its group focuses it and selects the key.
 import type { EditorView } from '@codemirror/view';
 import { useEffect, useRef, useState } from 'react';
+import { textTarget } from '../editor/pendingText';
 import { draftKeyName } from '../keyName';
 import { ScriptEditor } from '../editor/ScriptEditor';
 import type { Command, KeyView, ScriptTab, StoreScript } from '../generated/core-protocol';
@@ -61,13 +62,16 @@ export function LiveKey({ env, tab }: { env: EditorEnv; tab: KeyTab }) {
 
   // Owner issue 13: an empty slot shows its script box at once. The first text typed there makes the key, named
   // `draftKeyName` (renamed later in the name box), then stores the text. Both go as held text, the name first, so
-  // the box is never rebuilt meanwhile and the letters typed while the key is made stay in it.
+  // the box is never rebuilt meanwhile and the letters typed while the key is made stay in it. A name the user typed
+  // that the core has not stored yet makes the key itself and is never replaced by the draft (B197).
   const making = useRef(false);
   if (keyView) making.current = false;
   const onText = (edit: StoreScript) => {
     if (!keyView && !making.current) {
       making.current = true;
-      text.put({ name: 'rename_key', profile: index, slot: editor.slot, text: draftKeyName(editor.slot) });
+      const rename = { name: 'rename_key', profile: index, slot: editor.slot, text: draftKeyName(editor.slot) } as const;
+      const typed = text.pending.latest(textTarget(rename));
+      if (!(typed && 'text' in typed && typed.text.trim())) text.put(rename);
     }
     text.put(edit);
   };
