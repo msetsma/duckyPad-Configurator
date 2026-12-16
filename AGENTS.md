@@ -19,6 +19,7 @@ This is fork `msetsma/duckyPad-Configurator`. Push to `origin`, never to `upstre
 
 - Fix the compiler in fork `msetsma/DuckStack`. Never open PRs on `duckyPad/DuckStack`.
 - Never work around a layer contract; change the contract deliberately. Toolkit-neutral UI code goes to `service_layer` when it fits that contract unchanged, else to `entrypoints/common`.
+- Every app action that can run from the command palette is in it, as well as in its button or menu (owner rule 2026-12-16).
 - Keep GUI state in `AppState` and its `Session`. Add no module globals for state.
 - A worker job or background call touches no widget, model or setting. A new operation that compiles for a save first waits on `startup_checks.finish_stdlib_fetch`.
 
