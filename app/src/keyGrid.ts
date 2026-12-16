@@ -60,6 +60,13 @@ export function encoderCaption(slot: number): string {
   return `Knob ${encoderKnob(slot)} ${['↻ right', '↺ left', '↓ push'][(slot - ENCODER_SLOTS.first) % 3]}`;
 }
 
+/** What an encoder slot does, as a knob card's row says it (owner round 2, item 30), with its icon. */
+export function encoderAction(slot: number): { verb: string; icon: 'turn_right' | 'turn_left' | 'push' } {
+  return ([
+    { verb: 'Turn right', icon: 'turn_right' }, { verb: 'Turn left', icon: 'turn_left' }, { verb: 'Push', icon: 'push' },
+  ] as const)[(slot - ENCODER_SLOTS.first) % 3];
+}
+
 /** The tooltip of an encoder slot: which knob it is on the pad and what the action does. */
 export function encoderTitle(slot: number): string {
   const knob = encoderKnob(slot) === 1 ? 'Upper knob' : 'Lower knob';

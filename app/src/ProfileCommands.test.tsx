@@ -36,17 +36,14 @@ async function openProfiles() {
 
 it('waits for the first encoder edit before reading either switch for the next edit', async () => {
   const { hold, release, user } = await openProfiles();
-  // The profile settings open from the path row of a picked key.
-  await user.click(screen.getByRole('button', { name: 'Key 1, Copy' }));
-  await user.click(await within(screen.getByRole('region', { name: 'Editor' })).findByRole('button', { name: 'Shortcuts' }));
-  const settings = within(await screen.findByRole('dialog', { name: 'Shortcuts: profile settings' }));
-  const upper = settings.getByRole('checkbox', { name: /upper encoder/ });
-  const lower = settings.getByRole('checkbox', { name: /lower encoder/ });
+  // Owner round 2, item 33: each knob's card under the pad has its sensitivity.
+  const upper = screen.getByRole('switch', { name: /upper encoder/ });
+  const lower = screen.getByRole('switch', { name: /lower encoder/ });
   hold();
   await user.click(upper);
-  expect(lower).toHaveAttribute('aria-readonly', 'true');
+  await vi.waitFor(() => expect(lower).toHaveAttribute('aria-disabled', 'true'));
   release();
-  await vi.waitFor(() => expect(lower).not.toHaveAttribute('aria-readonly', 'true'));
+  await vi.waitFor(() => expect(lower).not.toHaveAttribute('aria-disabled', 'true'));
   await user.click(lower);
   await vi.waitFor(() => expect(lower).toBeChecked());
   expect(upper).toBeChecked();

@@ -7,7 +7,7 @@ import { Button } from '../Button';
 import type { KeyView, ProfileView } from '../generated/core-protocol';
 import { Icon } from '../icons';
 import { copyCommand, pasteCommand, pasteHint } from '../keyClipboard';
-import { ENCODER_SLOTS, isEncoder } from '../keyGrid';
+import { ENCODER_SLOTS, encoderAction, encoderKnob, encoderTitle, isEncoder } from '../keyGrid';
 import { KeyNameBox } from '../KeyNameBox';
 import { REDO, UNDO, redoLabel, undoLabel } from '../history';
 import { ColorSetting } from '../ProfileSettings';
@@ -57,9 +57,16 @@ export function KeyStrip({ env, profileIndex, profile, keyView, slot }: KeyStrip
   return (
     // Ctrl+Z outside a text box undoes the last edit (`history.ts`); the name box keeps Ctrl+Z for its text.
     <div className="strip" role="group" aria-label="Key">
-      <KeyNameBox key={`${profileIndex}:${slot}`} profileIndex={profileIndex} slot={slot} text={editor.name_text}
-        limit={state.key_name_limit} lines={lines} exists={!!keyView} disabled={disabled} stale={stale} hidden={false}
-        onText={text.put} sendNow={() => { if (!busy) void text.run([]); }} />
+      {/* Owner round 2, item 32: a knob action has no name field; nothing on the pad shows its name. */}
+      {knob ? (
+        <span className="knob-title" title={encoderTitle(slot)}>
+          <Icon name={encoderAction(slot).icon} />Knob {encoderKnob(slot)}<span className="knob-verb">{encoderAction(slot).verb}</span>
+        </span>
+      ) : (
+        <KeyNameBox key={`${profileIndex}:${slot}`} profileIndex={profileIndex} slot={slot} text={editor.name_text}
+          limit={state.key_name_limit} lines={lines} exists={!!keyView} disabled={disabled} stale={stale} hidden={false}
+          onText={text.put} sendNow={() => { if (!busy) void text.run([]); }} />
+      )}
       {knob ? (
         <span className="flags color">
           <OnOff label="Sensitive" title={`Increase ${upper ? 'upper' : 'lower'} encoder sensitivity (only for smooth encoders)`}

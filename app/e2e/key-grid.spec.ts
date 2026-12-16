@@ -30,8 +30,8 @@ test('select, drag to swap, carry with the keyboard and rotate on a Pro', async 
   await page.keyboard.press('Control+z');
   await expect(page.getByRole('button', { name: 'Key 6, Copy' })).toHaveAttribute('aria-pressed', 'true');
 
-  await page.getByRole('button', { name: /Rotate/ }).click();
-  await expect(page.getByRole('button', { name: /Rotate/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Rotate', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Rotate', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('list', { name: 'Keys', exact: true }).getByRole('button').first()).toHaveAccessibleName('Key 4, empty');
 });
 
@@ -73,7 +73,7 @@ test('a 2020 shows 15 keys and none of the Pro parts; the Pro link is in Setting
   await question.getByRole('button', { name: 'Use on 2020' }).click(); // to use on a 2020
 
   await expect(page.getByRole('list', { name: 'Keys', exact: true }).getByRole('listitem')).toHaveCount(15);
-  await expect(page.getByRole('list', { name: 'Encoders' })).toHaveCount(0);
+  await expect(page.getByRole('list', { name: /^Knob \d actions$/ })).toHaveCount(0);
   await expect(page.getByRole('list', { name: 'Expansion channels' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: /^(Encoders|Expansion module)/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /module$/ })).toHaveCount(0);

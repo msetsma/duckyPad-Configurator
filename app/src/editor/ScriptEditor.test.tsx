@@ -44,7 +44,7 @@ async function selectKey(fake: FakeCore, slot: number) {
 
 /** Opens the shown profile's settings from the path row's profile step. */
 async function profileSettings(user: ReturnType<typeof userEvent.setup>, profile = 'Shortcuts') {
-  await user.click(within(screen.getByRole('region', { name: 'Editor' })).getByRole('button', { name: profile }));
+  await user.click(within(screen.getByRole('region', { name: 'Editor' })).getByRole('button', { name: 'Profile settings' }));
   return within(await screen.findByRole('dialog', { name: `${profile}: profile settings` }));
 }
 
@@ -171,8 +171,8 @@ describe('script editor', () => {
     const state = fake.emitted.filter((m) => m.type === 'state').at(-1)!;
     // As a drag of another key onto the selected slot (4.4) would: same slot, new script.
     act(() => fake.publish({ key_editor: { ...state.key_editor!, script: 'STRING swapped' } }));
-    // A profile edit that keeps the key selection (Dim unused keys clears it, as in the core).
-    await user.click((await profileSettings(user)).getByRole('checkbox', { name: 'Increase upper encoder sensitivity' }));
+    // A profile edit that keeps the key selection (the knob card's sensitivity; Dim unused keys clears it, as in the core).
+    await user.click(screen.getByRole('switch', { name: 'Increase upper encoder sensitivity' }));
     await waitFor(() => expect(textOf(screen.getByRole('textbox', { name: 'On Press script', hidden: true }))).toBe('STRING swapped'));
     expect(box).not.toBeInTheDocument();
   });
@@ -217,9 +217,8 @@ describe('script editor', () => {
     const { fake, user, hold, release } = await openFolder();
     const box = await selectKey(fake, 0);
     // The toggle's reply is held back, so the text typed now is still held when the reply comes.
-    const settings = await profileSettings(user);
     hold();
-    await user.click(settings.getByRole('checkbox', { name: 'Increase upper encoder sensitivity' }));
+    await user.click(screen.getByRole('switch', { name: 'Increase upper encoder sensitivity' }));
     type(box, 'STRING typed during the reply');
     release();
     await waitFor(() => expect(box).not.toBeInTheDocument());

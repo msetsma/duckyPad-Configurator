@@ -98,8 +98,12 @@ button.crumb:hover { background: var(--tint); color: var(--text); }
 .strip .key-name-fit:empty { display: none; }
 .strip .name-count { opacity: 0; transition: opacity var(--dur) var(--ease); }
 .strip .name-line:focus-within .name-count, .strip .name-count[data-over] { opacity: 1; }
-.strip .key-name-fit { position: absolute; margin-top: 46px; font-size: var(--fs-s); }
+/* The fit note is read out; on screen the count turns amber when a line is too long, so it never sits on the script. */
+.strip .key-name-fit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.strip .name-count[data-over] { color: var(--warn); font-weight: var(--fw-strong); }
 .strip .color .color-btn { gap: 6px; padding: 0 10px 0 6px; }
+/* Owner round 2, item 41: the chip keeps one width (a hex is always 7 letters), so nothing moves when it shows. */
+.strip .color { min-width: 92px; }
 /* Owner round 2, item 36: copy, paste, duplicate and remove as a tight row of icon buttons beside Actions. */
 .key-tools { display: inline-flex; align-items: center; gap: 0; padding: 2px; border-radius: var(--r); background: var(--tint); }
 .key-tools .btn.icon-only { width: 28px; height: 28px; }
@@ -170,3 +174,6 @@ button.crumb:hover { background: var(--tint); color: var(--text); }
 .problems .none { margin: 6px 16px; color: var(--text-faint); font-size: var(--fs-s); }
 /* Owner issue 13: what typing into an empty slot's script does. */
 .script-note { flex: none; margin: 0 16px 6px; color: var(--text-muted); font-size: var(--fs-s); }
+/* A knob action's strip names the knob and the move in place of a name field (owner round 2, item 32). */
+.strip .knob-title { display: inline-flex; align-items: center; gap: 8px; min-width: 120px; font: var(--fw-strong) var(--fs-l)/1 var(--font); }
+.strip .knob-title .knob-verb { color: var(--text-muted); font-weight: 400; font-size: var(--fs-m); }

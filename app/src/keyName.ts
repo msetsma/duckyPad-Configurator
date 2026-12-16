@@ -47,8 +47,7 @@ export function longNameKeys(state: Pick<State, 'key_name_limit' | 'profile'>): 
  */
 export function landscapeNameWarning(captions: readonly string[]): string | null {
   if (captions.length === 0) return null;
-  const shown = captions.slice(0, 3).join(', ');
-  const more = captions.length > 3 ? ` and ${captions.length - 3} more` : '';
-  const verb = captions.length === 1 ? 'has a name' : 'have names';
-  return `Turned, the OLED fits ${KEY_NAME_HINT_LETTERS.landscape} letters a line: ${shown}${more} ${verb} that may be cut.`;
+  // Owner round 2, item 22: one short line; the keys themselves carry a mark (ProfileGrid), and the title lists them.
+  const names = captions.length === 1 ? '1 name' : `${captions.length} names`;
+  return `${names} may be cut: ${KEY_NAME_HINT_LETTERS.landscape} letters fit a line turned`;
 }

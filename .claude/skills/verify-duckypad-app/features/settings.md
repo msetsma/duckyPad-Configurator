@@ -9,7 +9,7 @@ A user changes the theme (System, Light, Dark), the zoom, how many backups Save 
 - `settings-backup-keep` accepts 1 to 9999, refuses other text, and reaches the core.
 - `settings-save-preview` turns the Save preview off: Save then asks nothing.
 - `settings-rooms` the rail's Settings button shows a gear; its tooltip and the Device room's say what each room holds. The profile library folder is in the Device room only.
-- `settings-module-strip` "Show expansion module strip" off hides the Pro's module strip under the pad (owner issue 5); the strip's Hide button and the palette's "Hide expansion module strip" do the same; a hidden strip with module keys shows "Show expansion module strip (N keys)".
+- `settings-module-strip` "Show expansion module strip" off hides the Pro's module strip under the pad (owner issue 5); the strip's Hide button and the palette's "Hide expansion module strip" do the same; a hidden strip always leaves "Show expansion modules" (with "(N keys)" when the modules have keys) in its place.
 
 ## How to get to it (user POV)
 

@@ -19,8 +19,9 @@ it('shows the selected profile settings and sends edits from its current snapsho
   expect(send).toHaveBeenLastCalledWith({ name: 'set_keydown_color_enabled', enabled: true });
   await user.click(screen.getByRole('checkbox', { name: 'Dim unused keys' }));
   expect(send).toHaveBeenLastCalledWith({ name: 'set_dim_unused', value: false });
-  await user.click(screen.getByRole('checkbox', { name: 'Increase lower encoder sensitivity' }));
-  expect(send).toHaveBeenLastCalledWith({ name: 'set_halfstep', upper: true, lower: true });
+  // Owner round 2, item 33: the knob sensitivity is on the knob cards, not here.
+  expect(screen.queryByRole('checkbox', { name: /encoder/ })).toBeNull();
+  expect(screen.getByText(/Knob sensitivity is on each knob's card/)).toBeVisible();
   rerender(<ProfileSettings profile={{ ...profile, kd_color: '#fafafa' }} model="dp20" disabled={false} send={send} />);
   expect(screen.queryByRole('checkbox', { name: /encoder/ })).toBeNull();
   expect(screen.getByRole('button', { name: 'Activation color' })).toBeEnabled();

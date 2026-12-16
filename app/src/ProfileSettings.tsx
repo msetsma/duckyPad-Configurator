@@ -2,8 +2,8 @@ import { Checkbox, CheckboxIndicator } from '@ui-sdk/react/checkbox';
 import {
   ColorPicker, ColorPickerArea, ColorPickerAreaThumb, ColorPickerInput, ColorPickerSlider, ColorPickerSliderThumb,
 } from '@ui-sdk/react/color-picker';
-import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@ui-sdk/react/dialog';
-import { useState } from 'react';
+import { Popover, PopoverClose, PopoverContent, PopoverTitle, PopoverTrigger } from '@ui-sdk/react/popover';
+import { useRef, useState } from 'react';
 import type {
   DeviceModel, ProfileView, SetDimUnused, SetHalfstep, SetKeydownColor, SetKeydownColorEnabled, SetProfileColor,
 } from './generated/core-protocol';
@@ -36,50 +36,73 @@ export function Toggle({ label, hint, checked, readOnly, disabled, onChange }: {
   );
 }
 
+/** Owner round 2, item 28: a palette beside the profile's own colours, bright enough for a key's LEDs. */
+export const PALETTE = [
+  '#ff0000', '#ff8000', '#ffd000', '#80ff00', '#00ff40', '#00ffc0', '#00c0ff', '#0040ff',
+  '#8000ff', '#ff00c0', '#ee82ee', '#ffffff', '#808080', '#0a141e',
+] as const;
+
+function Swatches({ label, colors, draft, pick }: {
+  label: string; colors: readonly string[]; draft: string; pick: (color: string) => void;
+}) {
+  return (
+    <div className="color-swatches" role="group" aria-label={label}>
+      <span className="color-swatches-label" aria-hidden="true">{label}</span>
+      <div className="color-swatches-row">
+        {colors.map((swatchColor) => (
+          <button key={swatchColor} type="button" className="used-color" title={swatchColor.toUpperCase()}
+            aria-label={`Use ${swatchColor.toUpperCase()}`} aria-pressed={swatchColor.toLowerCase() === draft.toLowerCase()}
+            style={{ backgroundColor: swatchColor }} onClick={() => pick(swatchColor.toLowerCase())} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /**
- * A colour button: its swatch and hex code, named by `label`; it opens a picker titled `title`, with a swatch for each
- * colour in `used` (the profile's, owner issue 12) that picks it.
+ * A colour button: its swatch and hex code, named by `label`. It opens a popover beside it titled `title` (owner
+ * round 2, items 12, 28 and 29): the profile's colours (`used`) and a palette as swatches, a hue and saturation area,
+ * a hex field and a preview of the old colour beside the new one. Apply sends the colour.
  */
 export function ColorSetting({ label, title, color, disabled, pending, used = [], onApply }: {
   label: string; title: string; color: string; disabled: boolean; pending: boolean; used?: readonly string[];
   onApply: (color: string) => void;
 }) {
   const [draft, setDraft] = useState(color);
+  const trigger = useRef<HTMLButtonElement>(null);
   const swatch = <><span className="profile-color-swatch" style={{ backgroundColor: color }} />{color.toUpperCase()}</>;
   if (disabled) return <Button className="color-btn" disabled aria-label={label}>{swatch}</Button>;
   return (
-    <Dialog onOpenChange={(open) => { if (open) setDraft(color); }}>
-      <DialogTrigger render={<Button className="color-btn" aria-label={label} />} focusableWhenDisabled disabled={pending}>
+    <Popover onOpenChange={(open) => { if (open) setDraft(color); }}>
+      <PopoverTrigger render={<Button className="color-btn" aria-label={label} ref={trigger} />} focusableWhenDisabled disabled={pending}>
         {swatch}
-      </DialogTrigger>
-      <DialogBackdrop className="question-backdrop" />
-      <DialogContent className="question">
-        <DialogTitle>{title}</DialogTitle>
+      </PopoverTrigger>
+      {/* The button again after Apply or Cancel, also inside the profile settings dialog. */}
+      <PopoverContent className="color-popover" side="right" align="start" sideOffset={8} finalFocus={() => trigger.current}>
+        <PopoverTitle className="color-popover-title">{title}</PopoverTitle>
+        {used.length > 0 && <Swatches label="Colors in this profile" colors={used} draft={draft} pick={setDraft} />}
+        <Swatches label="Palette" colors={PALETTE} draft={draft} pick={setDraft} />
         <ColorPicker className="profile-color-picker" aria-label={label} format="hex" value={draft}
           onValueChange={(next) => setDraft(next.slice(0, 7))}>
           <ColorPickerArea><ColorPickerAreaThumb /></ColorPickerArea>
           <ColorPickerSlider channel="hue"><ColorPickerSliderThumb /></ColorPickerSlider>
-          <ColorPickerInput aria-label="Hex color" />
-        </ColorPicker>
-        {used.length > 0 && (
-          <div className="used-colors" role="group" aria-label="Colors in this profile">
-            {used.map((swatchColor) => (
-              <button key={swatchColor} type="button" className="used-color" title={swatchColor} aria-label={`Use ${swatchColor}`}
-                aria-pressed={swatchColor === draft.toUpperCase()} style={{ backgroundColor: swatchColor }}
-                onClick={() => setDraft(swatchColor.toLowerCase())} />
-            ))}
+          <div className="color-popover-row">
+            <span className="color-preview" role="img" aria-label={`Was ${color.toUpperCase()}, now ${draft.toUpperCase()}`}>
+              <span style={{ backgroundColor: color }} /><span style={{ backgroundColor: draft }} />
+            </span>
+            <ColorPickerInput aria-label="Hex color" />
           </div>
-        )}
+        </ColorPicker>
         <div className="question-actions">
-          <DialogClose render={<Button />}>Cancel</DialogClose>
-          <DialogClose render={<Button tier="primary" />} onClick={() => onApply(draft)}>Apply</DialogClose>
+          <PopoverClose render={<Button tier="quiet" />}>Cancel</PopoverClose>
+          <PopoverClose render={<Button tier="primary" />} onClick={() => onApply(draft)}>Apply</PopoverClose>
         </div>
-      </DialogContent>
-    </Dialog>
+      </PopoverContent>
+    </Popover>
   );
 }
 
-/** The selected profile's settings, shown when no key is selected: its colours, dimming and the Pro's knob sensitivity. */
+/** The selected profile's settings: its colours and dimming. The Pro's knob sensitivity is on the knob cards (owner 33). */
 export function ProfileSettings({ profile, model, disabled, pending = false, send }: SettingsProps) {
   const keydown = profile.kd_color !== null;
   return (
@@ -101,17 +124,9 @@ export function ProfileSettings({ profile, model, disabled, pending = false, sen
         <Toggle readOnly={pending} label="Dim unused keys" checked={profile.dim_unused}
           onChange={(value) => send({ name: 'set_dim_unused', value })} />
       </div>
-      {model === 'pro' && <>
-        <div className="setting-label"><span>Knob sensitivity</span><small>Only for smooth encoders</small></div>
-        <div className="setting-row">
-          <Toggle readOnly={pending} label="Increase upper encoder sensitivity" checked={profile.upper_halfstep}
-            onChange={(upper) => send({ name: 'set_halfstep', upper, lower: profile.lower_halfstep })} />
-        </div>
-        <div className="setting-row">
-          <Toggle readOnly={pending} label="Increase lower encoder sensitivity" checked={profile.lower_halfstep}
-            onChange={(lower) => send({ name: 'set_halfstep', upper: profile.upper_halfstep, lower })} />
-        </div>
-      </>}
+      {model === 'pro' && (
+        <p className="setting-note">Knob sensitivity is on each knob's card under the pad.</p>
+      )}
     </fieldset>
   );
 }

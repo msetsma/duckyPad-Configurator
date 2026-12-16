@@ -52,16 +52,16 @@ test('a knob action shows its knob, its sensitivity and no colour', async ({ pag
   await expect(page.getByRole('tablist', { name: 'Editor tabs' }).getByRole('tab', { selected: true })).toContainText('Encoder 2 push');
   const strip = page.getByRole('group', { name: 'Key', exact: true });
   await expect(strip.getByRole('button', { name: 'Key color', exact: true })).toHaveCount(0);
-  await expect(strip.getByRole('textbox', { name: 'Key name line 2' })).toHaveCount(0);
-  await strip.getByRole('textbox', { name: 'Key name', exact: true }).fill('Mute');
-  await expect(page.getByRole('list', { name: 'Encoders' }).getByText('Mute')).toBeVisible();
+  // Owner round 2, item 32: no name field for a knob action; the strip names the knob and the move.
+  await expect(strip.getByRole('textbox')).toHaveCount(0);
+  await expect(strip).toContainText('Knob 2Push');
   const sensitive = strip.getByRole('switch', { name: 'Sensitive' });
   await sensitive.click();
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   await expect(sensitive).toBeChecked();
-  const settings = await profileSettings(page, 'Shortcuts');
-  await expect(settings.getByRole('checkbox', { name: 'Increase lower encoder sensitivity' })).toBeChecked();
-  await expect(settings.getByRole('checkbox', { name: 'Increase upper encoder sensitivity' })).not.toBeChecked();
+  // The knob cards under the pad have the same switch (item 33).
+  await expect(page.getByRole('switch', { name: 'Increase lower encoder sensitivity' })).toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Increase upper encoder sensitivity' })).not.toBeChecked();
 });
 
 // Owner issue 13: an empty slot's script box takes the cursor at once; the first text typed makes the key, named K and

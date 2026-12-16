@@ -25,7 +25,7 @@ test('a Pro is drawn with its keys, knob actions and module, and turns a quarter
   const pad = page.getByRole('group', { name: 'duckyPad Pro' });
   const key = (n: number, name = 'empty') => pad.getByRole('button', { name: `Key ${n}, ${name}` });
   await expect(pad.getByRole('listitem')).toHaveCount(20);
-  await expect(page.getByRole('list', { name: 'Encoders' }).getByRole('listitem')).toHaveCount(6);
+  await expect(page.getByRole('list', { name: /^Knob \d actions$/ }).getByRole('listitem')).toHaveCount(6);
   await expect(page.getByRole('list', { name: 'Expansion channels' }).getByRole('listitem')).toHaveCount(8);
 
   // Upright: key 1 top left, key 4 top right, key 17 bottom left.
@@ -35,8 +35,8 @@ test('a Pro is drawn with its keys, knob actions and module, and turns a quarter
   expect(seventeen.x).toBeCloseTo(one.x, 0);
   expect(seventeen.y).toBeGreaterThan(one.y);
 
-  await page.getByRole('button', { name: 'Rotate' }).click();
-  await expect(page.getByRole('button', { name: 'Rotate' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Rotate', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Rotate', exact: true })).toHaveAttribute('aria-pressed', 'true');
   // A quarter turn left: key 4 top left, key 1 bottom left, key 20 top right.
   await expect.poll(async () => {
     const [a, d, t] = await Promise.all([centre(key(1, 'Copy')), centre(key(4)), centre(key(20))]);
@@ -52,6 +52,6 @@ test('a 2020 is drawn with 15 keys and no knobs or module', async ({ page }) => 
   await openFolder(page, false);
   const pad = page.getByRole('group', { name: 'duckyPad 2020' });
   await expect(pad.getByRole('listitem')).toHaveCount(15);
-  await expect(page.getByRole('list', { name: 'Encoders' })).toHaveCount(0);
+  await expect(page.getByRole('list', { name: /^Knob \d actions$/ })).toHaveCount(0);
   await expect(page.getByRole('list', { name: 'Expansion channels' })).toHaveCount(0);
 });

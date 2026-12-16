@@ -41,7 +41,7 @@ export async function keyMenu(page: Page, item: string): Promise<void> {
 
 /** Opens the shown profile's settings from the path row; the profile button is there while a key is shown. */
 export async function profileSettings(page: Page, profile: string): Promise<Locator> {
-  await page.getByRole('main').getByRole('button', { name: profile, exact: true }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Profile settings', exact: true }).first().click();
   const dialog = page.getByRole('dialog', { name: `${profile}: profile settings` });
   await expect(dialog).toBeVisible();
   return dialog;

@@ -93,6 +93,9 @@ describe('keyboard (G16, G17, G18)', () => {
     expect(keys.filter((button) => button.tabIndex === 0)).toHaveLength(1);
     slot('Key 1, Copy').focus();
     await user.tab();
+    // The knob card's sensitivity comes first, then its actions as one stop.
+    expect(screen.getByRole('switch', { name: 'Increase upper encoder sensitivity' })).toHaveFocus();
+    await user.tab();
     expect(slot(/^Encoder 1 turn left/)).toHaveFocus();
   });
 
@@ -283,12 +286,12 @@ describe('layout (G9, G10, G11, G13)', () => {
     const turned = { ...PROFILE, landscape: true };
     const { rerender, send } = setup({ profile: turned, key_name_limit: 'landscape' });
     // Copy fits; Paste has 5 letters; Vol+ is an encoder, whose line the warning does not judge.
-    expect(screen.getByText('Turned, the OLED fits 4 letters a line: Key 2 (Paste) has a name that may be cut.')).toBeInTheDocument();
+    expect(screen.getByText('1 name may be cut: 4 letters fit a line turned')).toBeInTheDocument();
     rerender(<ProfileGrid state={{ ...STATE, profile: PROFILE }} profile={PROFILE} disabled={false} send={send} />);
     expect(screen.queryByText(/Turned, the OLED/)).toBeNull();
   });
 
-  it('the module strip hides and shows again; a hidden strip with module keys offers to show it (owner issue 5)', async () => {
+  it('the module strip hides and shows again; a hidden strip always offers to show it (owner issues 5, 23)', async () => {
     const user = userEvent.setup();
     const choose = vi.fn();
     const send = vi.fn();
@@ -300,18 +303,23 @@ describe('layout (G9, G10, G11, G13)', () => {
     rerender(<ProfileGrid state={{ ...STATE, profile: withChannel }} profile={withChannel} disabled={false}
       send={send} modules={{ shown: false, choose }} />);
     expect(screen.queryByRole('list', { name: 'Expansion channels' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Show expansion module strip (1 key)' }));
+    await user.click(screen.getByRole('button', { name: 'Show expansion modules (1 key)' }));
     expect(choose).toHaveBeenLastCalledWith(true);
     rerender(<ProfileGrid state={STATE} profile={PROFILE} disabled={false} send={send} modules={{ shown: false, choose }} />);
-    expect(screen.queryByRole('button', { name: /Show expansion module strip/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Show expansion modules' })).toBeVisible();
   });
 
-  it('encoders show knob captions in words, the module page turns', async () => {
+  it('encoders show a card per knob with its actions in words and its sensitivity; the module page turns', async () => {
     const user = userEvent.setup();
     const { send } = setup();
-    expect(within(screen.getByRole('list', { name: 'Encoders' })).getAllByRole('listitem').map((li) => li.querySelector('.key-number')?.textContent))
-      .toEqual(['Knob 1 ↻ right', 'Knob 1 ↺ left', 'Knob 1 ↓ push', 'Knob 2 ↻ right', 'Knob 2 ↺ left', 'Knob 2 ↓ push']);
-    expect(screen.getByText('Knob 2 ↓ push')).toHaveAttribute('title', 'Lower knob: push it down');
+    for (const knob of ['Knob 1', 'Knob 2']) {
+      const card = within(screen.getByRole('region', { name: knob }));
+      expect(card.getAllByRole('listitem').map((li) => li.querySelector('.knob-dir')?.textContent)).toEqual(['Turn right', 'Turn left', 'Push']);
+    }
+    expect(within(screen.getByRole('list', { name: 'Knob 2 actions' })).getByText('Push')).toHaveAttribute('title', 'Lower knob: push it down');
+    await user.click(screen.getByRole('switch', { name: 'Increase lower encoder sensitivity' }));
+    expect(send).toHaveBeenLastCalledWith({ name: 'set_halfstep', upper: PROFILE.upper_halfstep, lower: !PROFILE.lower_halfstep });
+    send.mockClear();
     expect(within(screen.getByRole('list', { name: 'Expansion channels' })).getAllByRole('listitem')).toHaveLength(8);
     await user.click(screen.getByRole('button', { name: 'Next module' }));
     await user.click(screen.getByRole('button', { name: 'Previous module' }));

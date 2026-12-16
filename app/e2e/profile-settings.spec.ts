@@ -1,8 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 import { openFolder, palette, profileSettings, profileTab } from './helpers';
 
-// A profile's own settings (colours, dimming, encoder sensitivity) sit in the "<name>: profile settings" dialog that
-// the path row's profile step, the profile menu's Settings... and the palette open (F24 B2, J17). Each profile keeps
+// A profile's own settings (colours, dimming) sit in the "<name>: profile settings" dialog that
+// the gear in the path row and in the profile list, the profile menu's Settings... and the palette open (F24 B2, J17). Each profile keeps
 // its own.
 
 /** Shows `profile`, picks its `key` and opens the profile's settings. */
@@ -14,7 +14,7 @@ async function settingsOf(page: Page, profile: string, key: string) {
   return profileSettings(page, profile);
 }
 
-test('edit profile colors, dimming and encoder sensitivity on a Pro', async ({ page }) => {
+test('edit profile colors and dimming in the profile settings, and encoder sensitivity on the knob cards of a Pro', async ({ page }) => {
   await page.goto('/');
   await openFolder(page);
   const question = page.getByRole('alertdialog');
@@ -40,34 +40,31 @@ test('edit profile colors, dimming and encoder sensitivity on a Pro', async ({ p
   await dim.click();
   await expect(keys.nth(1)).toHaveCSS('--c', '#fafafa');
 
-  const upper = settings.getByRole('checkbox', { name: 'Increase upper encoder sensitivity' });
-  const lower = settings.getByRole('checkbox', { name: 'Increase lower encoder sensitivity' });
+  // Owner round 2, items 33 and 34: the sensitivity is on each knob's card under the pad, with no notice.
+  await expect(settings.getByRole('checkbox', { name: /encoder sensitivity/ })).toHaveCount(0);
+  await settings.getByRole('button', { name: 'Close' }).click();
+  const upper = page.getByRole('switch', { name: 'Increase upper encoder sensitivity' });
+  const lower = page.getByRole('switch', { name: 'Increase lower encoder sensitivity' });
   await upper.click();
-  await expect(question).toContainText('Only for SMOOTH encoders!');
-  await question.getByRole('button', { name: 'OK' }).click();
+  await expect(question).toHaveCount(0);
   await expect(upper).toBeChecked();
   await expect(lower).not.toBeChecked();
-  await settings.getByRole('button', { name: 'Close' }).click();
 
-  settings = await settingsOf(page, 'Media', 'Key 1, Play');
-  await expect(upper).toHaveCount(0); // the dialog is the Media profile's now
-  const mediaUpper = settings.getByRole('checkbox', { name: 'Increase upper encoder sensitivity' });
-  const mediaLower = settings.getByRole('checkbox', { name: 'Increase lower encoder sensitivity' });
-  await expect(mediaUpper).not.toBeChecked();
-  await mediaLower.click();
-  await expect(mediaLower).toBeChecked();
-  await expect(question).toHaveCount(0);
-  await settings.getByRole('button', { name: 'Close' }).click();
+  await profileTab(page, 'Media').click();
+  await expect(upper).not.toBeChecked(); // the cards show the Media profile's now
+  await lower.click();
+  await expect(lower).toBeChecked();
 
+  await profileTab(page, 'Shortcuts').click();
+  await expect(upper).toBeChecked();
+  await expect(lower).not.toBeChecked();
   settings = await settingsOf(page, 'Shortcuts', 'Key 1, Copy');
-  await expect(settings.getByRole('checkbox', { name: 'Increase upper encoder sensitivity' })).toBeChecked();
-  await expect(settings.getByRole('checkbox', { name: 'Increase lower encoder sensitivity' })).not.toBeChecked();
   await expect(settings.getByRole('checkbox', { name: 'Dim unused keys' })).not.toBeChecked();
   await expect(keys.first()).toHaveCSS('--c', '#fafafa');
   await settings.getByRole('button', { name: 'Close' }).click();
-  settings = await settingsOf(page, 'Media', 'Key 1, Play');
-  await expect(settings.getByRole('checkbox', { name: 'Increase upper encoder sensitivity' })).not.toBeChecked();
-  await expect(settings.getByRole('checkbox', { name: 'Increase lower encoder sensitivity' })).toBeChecked();
+  await profileTab(page, 'Media').click();
+  await expect(upper).not.toBeChecked();
+  await expect(lower).toBeChecked();
 });
 
 test('a custom key-down color is turned on, picked and kept per profile', async ({ page }) => {
