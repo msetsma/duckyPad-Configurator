@@ -59,11 +59,15 @@ class PushEnd(StrEnum):
 
 @dataclass(frozen=True)
 class PushResult:
-    """``end``; the device backup's folder name, when one was made; the pad's info, when the scan found it."""
+    """``end``; the device backup's folder name, when one was made; the pad's info, when the scan found it.
+
+    ``missing``: the push's Connect loaded nothing, so the pad counts as not connected until the next Connect.
+    """
 
     end: PushEnd
     backup: str | None = None
     pad: DeviceInfo | None = None
+    missing: bool = False
 
 
 @dataclass(frozen=True)
@@ -153,6 +157,8 @@ def deploy(session: Session, ports: DeployPorts, profile: str | None) -> None:
     result = ports.push(order, _pad_changed(session.pad_copy.record.last_deploy))
     if result.pad is not None:
         session.pad = result.pad
+    elif result.missing:
+        session.pad = None
     last = _new_last(result, copy, ports.now())
     if last is None:
         return

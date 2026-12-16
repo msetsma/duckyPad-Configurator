@@ -118,7 +118,9 @@ def test_deploy_without_the_pad_writes_nothing(tmp_path: Path, make_peer: Callab
     assert rig.asked[-1][0:2] == ('showerror', 'Connect failed')
     assert f'Connect {"duckyPad Pro"} to deploy.' in str(rig.asked[-1][2])
     assert _snapshot(rig.side.target) == pad_before
-    assert rig.state()['deploy_line']['state'] == 'not_deployed'
+    state = rig.state()
+    assert state['deploy_line']['state'] == 'not_deployed'
+    assert state['pad_connected'] is False  # owner issue 16: Connect is on again, to find the pad
 
 
 def test_a_pad_changed_since_the_last_deploy_asks_and_keep_my_copy_marks_it(
