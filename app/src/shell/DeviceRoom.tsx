@@ -36,7 +36,8 @@ export function DeviceRoom({ state, busy, pending, commands, send, chooseFolder,
         <p className="room-note">Save writes the copy on this computer; Deploy writes the duckyPad.</p>
         {state && state.pad_copies.length > 0
           ? <PadList state={state} locked={locked} send={send} />
-          : <p className="room-note">No pad copies yet. Connect a duckyPad to make one.</p>}
+          : <p className="room-note">No pad copies yet. Connect a duckyPad to make one, or make an empty one for a Pro or a 2020
+            with New pad copy.</p>}
         <div className="room-actions">
           {button('new_pad_copy')}
           {button('rename_pad_copy')}
