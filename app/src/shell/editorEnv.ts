@@ -46,12 +46,20 @@ export interface EditorEnv {
 
 /**
  * Puts the cursor where `request` says and focuses the box, unless a dialog of the page is open: a palette opened by a
- * Ctrl+K pressed while the pick's reply was due keeps the focus.
+ * Ctrl+K pressed while the pick's reply was due keeps the focus. A text field the user went to meanwhile (the key name
+ * box) keeps it too, so the letters typed there and the Enter after them stay in it.
  */
 export function placeCursor(view: EditorView, request: CursorRequest): void {
   const { doc } = view.state;
   const line = request.at === 'end' ? null : doc.line(Math.min(Math.max(1, request.line), doc.lines));
   const selection = line ? EditorSelection.range(line.from, line.to) : EditorSelection.cursor(doc.length);
   view.dispatch({ selection, scrollIntoView: true });
-  if (!dialogOpen()) view.focus();
+  if (!dialogOpen() && !typingElsewhere(view)) view.focus();
+}
+
+/** The focus is in a text field other than `view`'s box. */
+function typingElsewhere(view: EditorView): boolean {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || view.dom.contains(active)) return false;
+  return active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active.isContentEditable;
 }
