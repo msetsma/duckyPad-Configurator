@@ -123,7 +123,7 @@ test('text selected with the mouse keeps its own Ctrl+C and Ctrl+V; a clicked ke
   await keyMenu(page, 'Copy key');
   await expect.poll(() => sent(page, 'copy_key')).toHaveLength(1);
   // Text on the page that is not in a box: the profile count over the list.
-  await page.getByText(/^\d+ of 63$/).click({ clickCount: 3 });
+  await page.getByText(/^\d+ profiles? \(max 63\)$/).click({ clickCount: 3 });
   await page.keyboard.press('ControlOrMeta+v');
   // The selection stays when a key is clicked (Chromium), but the focused key wins.
   await selectSlot(page, 'Key 3, empty');

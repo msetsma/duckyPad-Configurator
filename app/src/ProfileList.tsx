@@ -59,7 +59,7 @@ export function ProfileList({ state, busy, pending, asking, send, commands, dial
   const names = state?.profile_names ?? [];
   const selected = state?.selected_profile ?? null;
   const locked = pending || !state?.editable;
-  const reorder = useProfileReorder({ count: names.length, selected, disabled: busy || locked, send });
+  const reorder = useProfileReorder({ count: names.length, selected, disabled: busy || locked, order: names.join('\u0000'), send });
   const actions = !!state?.editable && !busy && !asking;
   const query = filter.text.trim().toLowerCase();
   const matches = (name: string) => name.toLowerCase().includes(query);
@@ -101,7 +101,8 @@ export function ProfileList({ state, busy, pending, asking, send, commands, dial
     <section className="profile-list" aria-label="Profile list">
       <div className="nav-head profile-list-head">
         <h2>Profiles</h2>
-        {state && names.length > 0 && <span className="profile-count">{names.length} of {state.max_profiles}</span>}
+        {state && names.length > 0 && <span className="profile-count" title={`A duckyPad holds up to ${state.max_profiles} profiles`}>
+          {plural(names.length, 'profile')} (max {state.max_profiles})</span>}
         {state && commands && actions && (
           <ProfileActions state={state} disabled={pending} send={send} commands={commands} menu={menu}
             chooseFolder={chooseFolder} latest={latest} />
@@ -119,7 +120,7 @@ export function ProfileList({ state, busy, pending, asking, send, commands, dial
         </label>
       )}
       <div className="profiles scroll" onContextMenu={(event) => void openMenu(event)}>
-        <TabsList className="profile-tabs" aria-label="Profiles" onKeyDown={onKeyDown}>
+        <TabsList className="profile-tabs" aria-label="Profiles" onKeyDown={onKeyDown} {...reorder.listProps}>
           {state && rows.map(({ name, row }) => {
             const summary: ProfileSummary | undefined = state.profile_summaries[row];
             // F8 §7: a mark on each profile that differs from the saved copy (new, renamed, edited or moved).

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Command } from './generated/core-protocol';
 
 /** Pixels the pointer must travel before a press on a tab becomes a drag. */
@@ -31,7 +31,43 @@ interface ReorderOptions {
   selected: number | null;
   /** True while a move would be refused (an operation, a pending reply, nothing editable). */
   disabled: boolean;
+  /** The profile names in order: a dropped tab stays where it was dropped until they change. */
+  order?: string;
   send: (command: Command) => void;
+}
+
+/** The row the dragged tab is over after moving `dy` pixels: counted over the tabs shown, as the search hides some. */
+function travelTarget(list: HTMLElement | null, source: number, dy: number, height: number): number {
+  const rows = [...(list?.querySelectorAll<HTMLElement>('[role=tab][data-row]') ?? [])].map((tab) => Number(tab.dataset.row));
+  const at = rows.indexOf(source);
+  if (at < 0) return source;
+  return rows[Math.max(0, Math.min(rows.length - 1, at + Math.round(dy / height)))];
+}
+
+/** How long a dropped tab waits for the core's new order before it goes back (a refused move). */
+const SETTLE_MS = 800;
+
+interface Dragging {
+  source: number;
+  target: number | null;
+  /** How far the pointer moved down since the press, and the height of a tab. */
+  dy: number;
+  height: number;
+  /** Dropped and sent: the tabs keep their new places until the new order comes. */
+  dropped: boolean;
+}
+
+/**
+ * Owner round 2, items 21 and 50: the tab under the pointer follows it and the tabs it passes slide out of its way, so
+ * the list shows the new order while the drag goes on; on drop the tab slides into its place.
+ */
+function shift(dragging: Dragging | null, index: number): CSSProperties | undefined {
+  if (!dragging || dragging.target === null) return undefined;
+  const { source, target, dy, height, dropped } = dragging;
+  if (index === source) return { transform: `translateY(${dropped ? (target - source) * height : dy}px)` };
+  if (target > source && index > source && index <= target) return { transform: `translateY(${-height}px)` };
+  if (target < source && index >= target && index < source) return { transform: `translateY(${height}px)` };
+  return undefined;
 }
 
 /** The row a key press in the profile list moves `from` to, or null when it is not a move key. */
@@ -49,13 +85,21 @@ export function keyTarget(event: { key: string; altKey: boolean; ctrlKey: boolea
  * selects the moved profile; the core does the swaps (shift_up, shift_down) and keeps the order rules.
  * The drag uses pointer events, not HTML drag and drop, which the Tauri webview takes for file drops.
  */
-export function useProfileReorder({ count, selected, disabled, send }: ReorderOptions) {
+export function useProfileReorder({ count, selected, disabled, order = '', send }: ReorderOptions) {
   const drag = useRef<Drag | null>(null);
   const list = useRef<HTMLElement | null>(null);
   /** The row a keyboard move goes to; its tab takes the focus once the reply is in. */
   const focusAfterMove = useRef<number | null>(null);
   // `target` stays null until the pointer has moved past the threshold onto a tab.
-  const [dragging, setDragging] = useState<{ source: number; target: number | null } | null>(null);
+  const [dragging, setDragging] = useState<Dragging | null>(null);
+
+  // A dropped tab keeps its place until the new order comes in, then the tabs show it without a jump.
+  useEffect(() => {
+    if (!dragging?.dropped) return;
+    const timer = setTimeout(() => setDragging(null), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [dragging?.dropped]);
+  useEffect(() => { setDragging((current) => (current?.dropped ? null : current)); }, [order]);
 
   // A keyboard move keeps the focus on the moved tab, at its target row. The tabs wait while the
   // reply is due, so the focus moves when they are enabled again; this also covers a move that
@@ -68,15 +112,19 @@ export function useProfileReorder({ count, selected, disabled, send }: ReorderOp
   }, [selected, count, disabled]);
 
   useEffect(() => {
-    if (!dragging) return;
+    if (!dragging || dragging.dropped) return;
     const move = (event: globalThis.PointerEvent) => {
       const current = drag.current;
       if (!current) return;
       if (!current.moved && Math.hypot(event.clientX - current.x, event.clientY - current.y) < DRAG_THRESHOLD) return;
       current.moved = true;
-      const target = event.target instanceof Element ? rowOf(event.target) : null;
-      if (target !== dragging.target || dragging.source !== current.source)
-        setDragging({ source: current.source, target });
+      // The row the dragged tab's middle is over: the tabs it passed have slid out of its way, so the pointer's travel
+      // counts, not the tab under it.
+      // With no layout (a test page) the tab under the pointer is the target, as before.
+      const dy = event.clientY - current.y;
+      const target = dragging.height > 0 ? travelTarget(list.current, current.source, dy, dragging.height)
+        : event.target instanceof Element ? rowOf(event.target) : null;
+      setDragging({ ...dragging, source: current.source, target, dy });
     };
     const finish = () => {
       drag.current = null;
@@ -84,8 +132,12 @@ export function useProfileReorder({ count, selected, disabled, send }: ReorderOp
     };
     const drop = () => {
       const current = drag.current;
-      if (current?.moved && dragging.target !== null && dragging.target !== current.source && !disabled)
+      if (current?.moved && dragging.target !== null && dragging.target !== current.source && !disabled) {
         send({ name: 'move_profile_to', source: current.source, target: dragging.target });
+        drag.current = null;
+        setDragging({ ...dragging, dropped: true });
+        return;
+      }
       finish();
     };
     const cancel = (event: globalThis.KeyboardEvent) => {
@@ -129,14 +181,18 @@ export function useProfileReorder({ count, selected, disabled, send }: ReorderOp
       'data-row': index,
       'data-dragging': dragging?.source === index && dragging.target !== null ? '' : undefined,
       'data-drop': target ? (index < dragging.source ? 'before' : 'after') : undefined,
+      style: shift(dragging, index),
       onPointerDown: (event: PointerEvent<HTMLElement>) => {
-        if (disabled || event.button !== 0) return;
+        if (disabled || event.button !== 0 || dragging?.dropped) return;
         list.current = event.currentTarget.closest<HTMLElement>('[role=tablist]');
         drag.current = { source: index, x: event.clientX, y: event.clientY, moved: false };
-        setDragging({ source: index, target: null });
+        setDragging({ source: index, target: null, dy: 0, height: event.currentTarget.offsetHeight, dropped: false });
       },
     };
   }
 
-  return { onListKeyDown, tabProps };
+  /** On the tab list: marks a drag in progress, which turns the tabs' slide on. */
+  const listProps = { 'data-reordering': dragging && dragging.target !== null ? (dragging.dropped ? 'dropped' : 'dragging') : undefined };
+
+  return { onListKeyDown, tabProps, listProps };
 }

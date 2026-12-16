@@ -6,22 +6,27 @@
 .profile-tabs { display: grid; }
 .profile-tab { font: inherit; user-select: none; }
 .profile-tab[data-selected] { background: var(--sel); font-weight: var(--fw-strong); }
-.profile-tab[data-dragging] { opacity: .5; }
-.profile-tab[data-drop="before"] { box-shadow: inset 0 3px 0 var(--focus-ring); }
-.profile-tab[data-drop="after"] { box-shadow: inset 0 -3px 0 var(--focus-ring); }
+/* Owner round 2, items 21 and 50: while a tab is dragged the others slide out of its way; it follows the pointer, lifted,
+   and on drop slides into its place. */
+.profile-tabs[data-reordering] .profile-tab { position: relative; transition: transform 180ms var(--ease); }
+.profile-tabs[data-reordering="dragging"] .profile-tab[data-dragging] { z-index: 2; transition: none; cursor: grabbing;
+  background: var(--sel); box-shadow: var(--shadow-float); }
+.profile-tabs[data-reordering="dropped"] .profile-tab[data-dragging] { z-index: 2; background: var(--sel); }
+@media (prefers-reduced-motion: reduce) { .profile-tabs[data-reordering] .profile-tab { transition: none; } }
 .profile-tab:disabled { cursor: default; }
 .profile-marks { display: flex; align-items: center; gap: 6px; flex: none; }
 .profile-none { margin: 4px 16px; color: var(--text-muted); font-size: var(--fs-s); }
 
 /* Menus (the profile menu, the key menu, the editor's context menu): frosted, the highlighted item in the accent. */
-.profile-menu { min-width: 180px; padding: 5px; border-radius: var(--r-float); background: var(--float-bg); color: var(--text);
+.profile-menu { min-width: 168px; padding: 4px; font-size: var(--fs-s); border-radius: var(--r-float); background: var(--float-bg); color: var(--text);
   backdrop-filter: blur(24px) saturate(1.6); box-shadow: var(--shadow-float); }
-.profile-menu [role="menuitem"] { display: flex; align-items: center; gap: var(--sp-4); padding: 5px 10px; border-radius: calc(var(--r) - 2px); cursor: pointer; }
-.profile-menu [data-highlighted], .profile-menu [role="menuitem"]:focus-visible { background: var(--accent); color: var(--text-on-accent); outline: 0; }
+/* Owner round 2, item 44: compact rows, as VS Code's menus. */
+.profile-menu :is([role="menuitem"], [role="menuitemcheckbox"]) { display: flex; align-items: center; gap: var(--sp-4); min-height: 24px; padding: 2px 8px; line-height: 1.25; border-radius: calc(var(--r) - 2px); cursor: pointer; }
+.profile-menu [data-highlighted], .profile-menu :is([role="menuitem"], [role="menuitemcheckbox"]):focus-visible { background: var(--accent); color: var(--text-on-accent); outline: 0; }
 .profile-menu [aria-disabled="true"] { color: var(--text-faint); cursor: default; }
 .profile-menu kbd { margin-left: auto; font: var(--fs-s) var(--mono); color: var(--text-muted); }
 .profile-menu [data-highlighted] kbd { color: inherit; opacity: .75; }
-.menu-separator { height: 1px; margin: 4px 6px; background: var(--border-subtle); }
+.menu-separator { height: 1px; margin: 3px 6px; background: var(--border-subtle); }
 .profile-name { display: grid; gap: 6px; margin: var(--sp-3) 0 var(--sp-4); }
 .profile-name input { padding: 6px var(--sp-2); border: 0; border-radius: var(--r); background: var(--tint); color: var(--text); font: inherit; }
 .profile-name input:focus-visible { outline: 2px solid var(--focus-ring); }
@@ -35,3 +40,7 @@
 .shortcut-list div { display: grid; grid-template-columns: minmax(9rem, 40%) 1fr; gap: var(--sp-2); }
 .shortcut-list dt { font-family: var(--mono); }
 .shortcut-list dd { margin: 0; }
+
+.profile-menu .menu-check { display: inline-grid; place-items: center; width: 14px; margin-right: -6px; }
+.profile-menu .menu-check:not([data-checked]) .icon { visibility: hidden; }
+.profile-menu .menu-check .icon { width: 13px; height: 13px; }

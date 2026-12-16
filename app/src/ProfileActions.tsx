@@ -68,6 +68,10 @@ export function ProfileActions({ state, disabled, send, commands, menu, chooseFo
 
   return (
     <>
+      {/* Owner round 2, items 29 and 48: the selected profile's colours and dimming, behind a gear of their own. */}
+      <UiButton render={<Button tier="quiet" icon="settings" className="icon-only" />} focusableWhenDisabled={disabled}
+        aria-label="Profile settings" title="Profile settings: background, key-down color, dimming"
+        disabled={commands.profile_settings.disabled} onClick={commands.profile_settings.run} />
       <UiButton render={<Button tier="quiet" icon="plus" className="icon-only" />} focusableWhenDisabled={disabled}
         aria-label="New profile" title="New profile" disabled={commands.new_profile.disabled} onClick={commands.new_profile.run} />
       <Menu controller={menu}>
