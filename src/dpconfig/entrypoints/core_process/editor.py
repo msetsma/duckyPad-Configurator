@@ -16,8 +16,9 @@ from dataclasses import replace
 from typing import Any
 
 from dpconfig.adapters.console_log import console
+from dpconfig.domain.dp_constants import is_rotary_encoder_button
 from dpconfig.domain.duck_objs import dp_profile
-from dpconfig.domain.key_clip import KeyClip, KeyClipError
+from dpconfig.domain.key_clip import KeyClip, KeyClipError, copy_key
 from dpconfig.domain.profile_codec import Rgb
 from dpconfig.entrypoints.core_process import key_clipboard
 from dpconfig.entrypoints.core_process.bridge import BridgeDialogs
@@ -27,6 +28,7 @@ from dpconfig.entrypoints.core_process.history import LABELS, NEW_KEY_LABEL, Sna
 from dpconfig.entrypoints.core_process.protocol import (
     CheckScript,
     CopyKey,
+    DuplicateKey,
     DuplicateProfile,
     EditorCheck,
     FlushEdit,
@@ -70,6 +72,7 @@ __all__ = [
     'NOTHING_TO_EDIT_TEXT',
     'NOTHING_TO_REDO_TEXT',
     'NOTHING_TO_UNDO_TEXT',
+    'NO_EMPTY_SLOT_TEXT',
     'NO_PROFILE_TEXT',
     'STALE_TEXT',
     'CommandCancelledError',
@@ -84,6 +87,7 @@ NO_PROFILE_TEXT = 'no profile is selected'
 NOTHING_TO_EDIT_TEXT = 'Nothing to edit yet: open a profile folder or connect a duckyPad first.'
 NOTHING_TO_UNDO_TEXT = 'nothing to undo'
 NOTHING_TO_REDO_TEXT = 'nothing to redo'
+NO_EMPTY_SLOT_TEXT = 'no empty key slot to duplicate into'
 STALE_TEXT = 'the text was typed for another profile, key or tab; send it before changing the selection'
 _NO_COLOR = ''  # the default button colour: the core draws nothing
 
@@ -133,6 +137,7 @@ class Editor:
             Redo: self._redo,
             CopyKey: self._copy_key,
             PasteKey: self._paste_key,
+            DuplicateKey: self._duplicate_key,
             SetKeyColor: self._set_key_color,
             SetKeyCustomColor: self._set_key_custom_color,
             SetAllowAbort: self._set_allow_abort,
@@ -285,7 +290,7 @@ class Editor:
 
     def _script_ports(self, given: CommandInput = NO_INPUT) -> ScriptEditorPorts:
         ui = self._ui(given)
-        return ScriptEditorPorts(view=ui, profiles=ui, show_info=self._dialogs.showinfo, clock=time.time)
+        return ScriptEditorPorts(view=ui, profiles=ui, clock=time.time)
 
     def _reselect_key(self) -> None:
         """Click the selected key again; the flows call it only with a key selected."""
@@ -428,6 +433,20 @@ class Editor:
     def _paste_key(self, command: PasteKey) -> None:
         """Paste key: the clipboard's key replaces the slot's and is selected; ``undo`` undoes it."""
         self.paste(command.slot, None)
+
+    def _duplicate_key(self, command: DuplicateKey) -> None:
+        """The key in ``slot`` again in the next empty shown slot after it (knobs skipped), selected."""
+        profile, slot = self.clip_target(command.slot)
+        try:
+            clip = copy_key(profile, slot)
+        except KeyClipError as e:
+            raise InvalidCommandError(str(e)) from e
+        shown = sorted(key_grid_flow.shown_slots(self.app))
+        free = [s for s in shown if profile.keylist[s] is None and not is_rotary_encoder_button(s)]
+        after = [s for s in free if s > slot] or free
+        if not after:
+            raise InvalidCommandError(NO_EMPTY_SLOT_TEXT)
+        self.paste(after[0], clip)
 
     def paste(self, slot: int, clip: KeyClip | None) -> None:
         """Put ``clip`` (None: the clipboard's key) in ``slot`` of the selected profile and select it.

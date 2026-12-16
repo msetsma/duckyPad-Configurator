@@ -15,13 +15,12 @@ from script_editor_fakes import make_script_editor_run
 
 from dpconfig.domain.duck_objs import dp_global_settings, dp_key, dp_profile
 from dpconfig.service_layer import script_editor_flow
-from dpconfig.service_layer.app_state import AppState, EditorState, Notices
+from dpconfig.service_layer.app_state import AppState, EditorState
 from dpconfig.service_layer.syntax_check import OK_TEXT
 from dpconfig.service_layer.ui_ports import ScriptEditorPorts
 
 
 Flow = Callable[[AppState, ScriptEditorPorts], None]
-ONRELEASE_NOTICE = ('howdy!', 'For advanced users only!\n\nLeave blank if unsure\n\nRead guide for more info')
 SLOT = 3
 
 
@@ -72,7 +71,6 @@ def test_tabs_do_nothing_without_a_profile(flow: Flow) -> None:
     state = _state(_key('STRING a'))
     flow(state, run.ports)
     assert run.log == ['selection']
-    assert (run.notices, state.notices) == ([], Notices())
 
 
 @pytest.mark.parametrize(
@@ -85,8 +83,6 @@ def test_tabs_do_nothing_without_a_key(flow: Flow) -> None:
     run = make_script_editor_run()
     flow(state, run.ports)
     assert run.log == ['selection']
-    assert run.notices == []
-    assert state.notices == Notices()
 
 
 def test_every_public_function_is_tested() -> None:
@@ -155,30 +151,13 @@ def test_press_tab_shows_the_trimmed_press_script() -> None:
     script_editor_flow.show_press_script(state, run.ports)
     assert run.view.box == ['STRING a\nSTRING b']
     assert run.log == ['selection', "show_text('STRING a\\nSTRING b')"]
-    assert (run.notices, state.notices) == ([], Notices())
 
 
-def test_release_tab_shows_the_notice_once_then_the_release_script() -> None:
+def test_release_tab_shows_the_release_script_without_a_notice() -> None:
     state = _state(_key('press', ' STRING bye\n'))
-    old_notices = state.notices
     run = make_script_editor_run()
     script_editor_flow.show_release_script(state, run.ports)
-    assert run.notices == [ONRELEASE_NOTICE]
-    assert run.log == ['selection', 'show_info', "show_text('STRING bye')"]
-    assert state.notices == Notices(onrelease_shown=True)
-    assert state.notices is not old_notices
-    assert old_notices.onrelease_shown is False
-    second = make_script_editor_run()
-    script_editor_flow.show_release_script(state, second.ports)
-    assert second.notices == []
-    assert second.log == ['selection', "show_text('STRING bye')"]
-
-
-def test_release_notice_keeps_the_halfstep_notice() -> None:
-    state = _state(_key())
-    state.notices = Notices(halfstep_shown=True)
-    script_editor_flow.show_release_script(state, make_script_editor_run().ports)
-    assert state.notices == Notices(halfstep_shown=True, onrelease_shown=True)
+    assert run.log == ['selection', "show_text('STRING bye')"]
 
 
 @pytest.mark.parametrize(
@@ -190,7 +169,6 @@ def test_tabs_on_an_empty_slot_show_nothing(flow: Flow) -> None:
     flow(state, run.ports)
     assert run.log == ['selection']
     assert run.view.box == ['was here']
-    assert (run.notices, state.notices) == ([], Notices())
 
 
 def test_check_on_an_empty_slot_does_nothing() -> None:

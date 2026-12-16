@@ -20,7 +20,7 @@ def test_store_header_drops_carriage_returns_and_splits_lines() -> None:
 def test_a_good_header_is_stored_and_ok() -> None:
     settings = _settings()
     report = header_check.store_and_check(settings, 'DEFINE X 1\nFUN UNUSED()\nEND_FUN')
-    assert report == SyntaxReport(is_ok=True, text='Code seems OK...', highlight_line=None)
+    assert report == SyntaxReport(is_ok=True, text='Valid', highlight_line=None)
     assert settings.user_header_line_list == ['DEFINE X 1', 'FUN UNUSED()', 'END_FUN']
 
 

@@ -55,7 +55,7 @@ test('2020 over USB: Connect, pick a profile by shortcut, change a key, Save, De
   await page.getByRole('button', { name: 'Key menu' }).click();
   await expect(page.getByRole('menuitem', { name: "Use the profile's color" })).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Key color' }).click();
+  await page.getByRole('button', { name: 'Key color', exact: true }).click();
   const picker = page.getByRole('dialog', { name: 'Key color for Stop' });
   await picker.getByRole('textbox', { name: 'Hex color' }).fill('#ff0000');
   await picker.getByRole('button', { name: 'Apply' }).click();
@@ -132,7 +132,7 @@ test('a script error stops Save and names its key; the fixed script saves', asyn
   await script.click();
   await page.keyboard.press('Control+End');
   await page.keyboard.type('\nNOPE');
-  await expect(scriptCheck(page)).toHaveText('Unknown command: NOPE');
+  await expect(scriptCheck(page)).toHaveText(/^Not valid \(line \d+\): Unknown command: NOPE$/);
 
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(question).toContainText('Profile "Shortcuts", key 1:\nLine 2: NOPE\nUnknown command: NOPE');
@@ -148,7 +148,7 @@ test('a script error stops Save and names its key; the fixed script saves', asyn
   await page.keyboard.press('Backspace');
   await page.keyboard.press('Backspace');
   await expect(script).toHaveText('CONTROL c');
-  await expect(scriptCheck(page)).toHaveText('Code seems OK...');
+  await expect(scriptCheck(page)).toHaveText('Valid');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await question.getByRole('button', { name: 'Save', exact: true }).click(); // the preview (F21)
   await expect(status).toContainText('Done!');

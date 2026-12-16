@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { keyMenu, openFolder, profileSettings } from './helpers';
 
 // F24 B2: the editor area edits the selected key: its tab, the path row, the one-line key strip (name lines, colour,
-// Allow abort, Don't repeat, Add action, the key menu) and the script under it. A knob action has its knob's
+// Allow abort, Don't repeat, Actions, the key tools, the key menu) and the script under it. A knob action has its knob's
 // sensitivity in place of a colour. The profile's own settings open from the path row's profile step.
 const keys = (page: Page) => page.getByRole('list', { name: 'Keys', exact: true });
 
@@ -24,7 +24,7 @@ test('a key is edited in the editor area: name lines, colour, options and its sc
   await line2.pressSequentially('All');
   await line2.press('Enter');
   await expect(keys(page).getByText('All')).toBeVisible();
-  await expect(strip.getByRole('button', { name: 'Key color' })).toBeVisible();
+  await expect(strip.getByRole('button', { name: 'Key color', exact: true })).toBeVisible();
   await expect(strip.getByRole('switch', { name: 'Allow abort' })).not.toBeChecked();
   await expect(strip.getByRole('switch', { name: "Don't repeat" })).not.toBeChecked();
   const press = page.getByRole('textbox', { name: 'On Press script' });
@@ -51,15 +51,13 @@ test('a knob action shows its knob, its sensitivity and no colour', async ({ pag
   await page.getByRole('button', { name: /^Encoder 2 push/ }).click();
   await expect(page.getByRole('tablist', { name: 'Editor tabs' }).getByRole('tab', { selected: true })).toContainText('Encoder 2 push');
   const strip = page.getByRole('group', { name: 'Key', exact: true });
-  await expect(strip.getByRole('button', { name: 'Key color' })).toHaveCount(0);
+  await expect(strip.getByRole('button', { name: 'Key color', exact: true })).toHaveCount(0);
   await expect(strip.getByRole('textbox', { name: 'Key name line 2' })).toHaveCount(0);
   await strip.getByRole('textbox', { name: 'Key name', exact: true }).fill('Mute');
   await expect(page.getByRole('list', { name: 'Encoders' }).getByText('Mute')).toBeVisible();
   const sensitive = strip.getByRole('switch', { name: 'Sensitive' });
   await sensitive.click();
-  const notice = page.getByRole('alertdialog');
-  await expect(notice).toContainText('Only for SMOOTH encoders!');
-  await notice.getByRole('button', { name: 'OK' }).click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
   await expect(sensitive).toBeChecked();
   const settings = await profileSettings(page, 'Shortcuts');
   await expect(settings.getByRole('checkbox', { name: 'Increase lower encoder sensitivity' })).toBeChecked();

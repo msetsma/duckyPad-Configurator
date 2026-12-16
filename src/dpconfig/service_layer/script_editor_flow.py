@@ -5,8 +5,8 @@ Each function takes the GUI state (``app_state.AppState``) and one
 every call (``editor.Editor``) and tests pass fakes.
 
 The flow changes the selected ``dp_key`` in place (``Session`` is the mutable
-session model, as in ``profile_list_flow``). The ``EditorState`` and
-``Notices`` records are replaced, not changed.
+session model, as in ``profile_list_flow``). The ``EditorState``
+record is replaced, not changed.
 
 Every handler does nothing while no key is selected.
 """
@@ -23,8 +23,6 @@ from dpconfig.service_layer.ui_text import edit_header_button_name, script_text_
 
 
 __all__ = ['check_syntax', 'show_press_script', 'show_release_script', 'store_edit']
-
-_ONRELEASE_NOTICE = ('howdy!', 'For advanced users only!\n\nLeave blank if unsure\n\nRead guide for more info')
 
 
 def _is_key_selected(state: AppState, ports: ScriptEditorPorts) -> bool:
@@ -66,13 +64,10 @@ def show_press_script(state: AppState, ports: ScriptEditorPorts) -> None:
 
 
 def show_release_script(state: AppState, ports: ScriptEditorPorts) -> None:
-    """The On Release tab: the one-time notice, then show the key's release script."""
+    """The On Release tab: show the key's release script."""
     key = _selected_key(state, ports)
     if key is None:
         return
-    if state.notices.onrelease_shown is False:
-        ports.show_info(*_ONRELEASE_NOTICE)
-        state.notices = replace(state.notices, onrelease_shown=True)
     ports.view.show_text(script_text_for(key, on_release=True))
 
 

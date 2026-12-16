@@ -9,7 +9,7 @@ export const OTHER_SESSION = 'other_session';
 
 export type ClientMessage = Hello | CommandMessage | Answer | Flushed;
 
-export type Command = GetState | OpenFolder | Connect | Save | Deploy | OpenPadCopy | NewPadCopy | RenamePadCopy | SetLibraryRoot | ImportProfile | ExportProfiles | CloseRequest | FlashFirmware | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SetSavePreview | SetDeployPreview | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | Undo | Redo | CopyKey | PasteKey | SaveSnippet | InsertSnippet | RenameSnippet | RemoveSnippet | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
+export type Command = GetState | OpenFolder | Connect | Save | Deploy | OpenPadCopy | NewPadCopy | RenamePadCopy | SetLibraryRoot | ImportProfile | ExportProfiles | CloseRequest | FlashFirmware | FetchStdlib | OpenLink | OpenAppFolder | SetBackupKeep | SetSavePreview | SetDeployPreview | SelectProfile | NewProfile | DuplicateProfile | RenameProfile | RemoveProfile | MoveProfile | MoveProfileTo | SetProfileColor | SetKeydownColor | SetKeydownColorEnabled | SetDimUnused | SetHalfstep | SetLandscape | SelectKey | MoveKey | TurnPage | RenameKey | RemoveKey | Undo | Redo | CopyKey | PasteKey | DuplicateKey | SaveSnippet | InsertSnippet | RenameSnippet | RemoveSnippet | SetKeyColor | SetKeyCustomColor | SetAllowAbort | SetDontRepeat | SelectTab | StoreScript | CheckScript | StoreHeader;
 
 export type CoreMessage = HelloReply | State | Reply | ErrorMessage | Question | FlushRequest | Status | Progress | SaveStep | SaveResult;
 
@@ -434,6 +434,17 @@ export interface CopyKey {
  */
 export interface PasteKey {
   readonly name: 'paste_key';
+  readonly slot: number;
+}
+
+/**
+ * Copy the key in ``slot`` of the selected profile into the next empty shown key slot after it (owner round 2, 36).
+ *
+ * The copy has the key's label lines, colour, options and both scripts; it is selected and ``undo`` takes it back.
+ * The clipboard does not change. Knob slots are skipped. ``invalid`` for an empty slot or with no empty slot left.
+ */
+export interface DuplicateKey {
+  readonly name: 'duplicate_key';
   readonly slot: number;
 }
 

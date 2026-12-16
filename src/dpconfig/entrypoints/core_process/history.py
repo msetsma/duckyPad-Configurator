@@ -18,6 +18,7 @@ from dataclasses import dataclass, replace
 
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.entrypoints.core_process.protocol import (
+    DuplicateKey,
     DuplicateProfile,
     EditHistory,
     MoveKey,
@@ -69,6 +70,7 @@ LABELS: dict[type[Record], str] = {
     RenameKey: 'rename key',
     RemoveKey: 'remove key',
     PasteKey: 'paste key',
+    DuplicateKey: 'duplicate key',
     InsertSnippet: 'insert snippet',
     SetKeyColor: 'key color',
     SetKeyCustomColor: 'key color',

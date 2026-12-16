@@ -16,14 +16,11 @@ from dpconfig.domain.dp_constants import MAX_PROFILE_COUNT_PRO, MAX_PROFILE_NAME
 from dpconfig.domain.duck_objs import dp_profile
 from dpconfig.domain.profile_codec import Rgb
 from dpconfig.service_layer import profile_list_flow
-from dpconfig.service_layer.app_state import AppState, Notices
+from dpconfig.service_layer.app_state import AppState
 from dpconfig.service_layer.ui_ports import ProfileListPorts
 
 
 Flow = Callable[[AppState, ProfileListPorts], None]
-HALFSTEP_TEXT = (
-    "This doubles the rotary encoder's sensitivity.\n\nOnly for SMOOTH encoders!\n\nLeave unchecked if unsure."
-)
 NAMES = ['Coding', 'Media', 'Gaming']
 
 
@@ -326,32 +323,24 @@ def test_dim_sets_the_flag_and_refreshes(checked: bool) -> None:
     assert log == ['selection', 'refresh']
 
 
-def test_halfstep_shows_the_notice_once_and_sets_both_flags_without_a_refresh() -> None:
+def test_halfstep_sets_both_flags_without_a_notice_or_a_refresh() -> None:
     state = _state()
-    old_notices = state.notices
     ports, log, _, dialogs = _ports(state, [1], checked={'upper'})
     profile_list_flow.set_halfstep(state, ports)
-    assert dialogs.calls == [('showinfo', ('howdy!', HALFSTEP_TEXT), {})]
-    assert state.notices == Notices(halfstep_shown=True)
-    assert state.notices is not old_notices
-    assert old_notices.halfstep_shown is False
+    assert dialogs.calls == []
     profile = state.session.profiles[1]
     assert (profile.is_upper_re_halfstep, profile.is_lower_re_halfstep) == (True, False)
-    assert log == ['showinfo', 'selection']
+    assert log == ['selection']
     ports, log, _, dialogs = _ports(state, [1], dialogs, checked={'lower'})
     profile_list_flow.set_halfstep(state, ports)
-    assert len(dialogs.calls) == 1
     assert (profile.is_upper_re_halfstep, profile.is_lower_re_halfstep) == (False, True)
-    assert log == ['selection']
 
 
-def test_halfstep_notice_shows_even_without_a_selection() -> None:
+def test_halfstep_without_a_selection_changes_nothing() -> None:
     state = _state()
-    ports, log, _, dialogs = _ports(state, [], checked={'upper'})
+    ports, log, _, _ = _ports(state, [], checked={'upper'})
     profile_list_flow.set_halfstep(state, ports)
-    assert [call[0] for call in dialogs.calls] == ['showinfo']
-    assert state.notices.halfstep_shown is True
-    assert log == ['showinfo', 'selection']
+    assert log == ['selection']
     assert all(not profile.is_upper_re_halfstep for profile in state.session.profiles)
 
 

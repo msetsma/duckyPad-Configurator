@@ -15,7 +15,7 @@ from src_paths import module_paths
 
 from dpconfig.domain.device_model import DuckyPadDevice
 from dpconfig.domain.duck_objs import dp_global_settings
-from dpconfig.service_layer.app_state import INITIAL_LAST_RGB, AppState, DragState, EditorState, Notices
+from dpconfig.service_layer.app_state import INITIAL_LAST_RGB, AppState, DragState, EditorState
 from dpconfig.service_layer.load_notice import SkippedOnLoad
 from dpconfig.service_layer.session import Session
 
@@ -115,22 +115,17 @@ def test_ui_fields_start_at_the_old_globals_values() -> None:
     assert state.drag == DragState(source=None, destination=None)
     assert state.expansion_page == 0
     assert state.keys_landscape is None
-    assert state.notices == Notices(halfstep_shown=False, onrelease_shown=False)
     assert state.editor == EditorState(last_edit=0.0, last_listing=())
 
 
 def test_each_state_gets_its_own_records() -> None:
     first, second = _state(), _state()
-    first.notices = dataclasses.replace(first.notices, halfstep_shown=True)
     first.drag = DragState(source=1, destination=2)
-    assert second.notices == Notices()
     assert second.drag == DragState()
 
 
 @pytest.mark.parametrize(
-    ('record', 'field'),
-    [(DragState(), 'source'), (Notices(), 'halfstep_shown'), (EditorState(), 'last_edit')],
-    ids=['drag', 'notices', 'editor'],
+    ('record', 'field'), [(DragState(), 'source'), (EditorState(), 'last_edit')], ids=['drag', 'editor']
 )
 def test_grouped_ui_records_are_frozen(record: object, field: str) -> None:
     with pytest.raises(dataclasses.FrozenInstanceError):
@@ -148,5 +143,3 @@ def test_editor_listing_compares_like_the_old_list() -> None:
 def test_replace_keeps_the_other_field() -> None:
     editor = EditorState(last_edit=5.0, last_listing=('a',))
     assert dataclasses.replace(editor, last_edit=9.0) == EditorState(last_edit=9.0, last_listing=('a',))
-    notices = Notices(halfstep_shown=True)
-    assert dataclasses.replace(notices, onrelease_shown=True) == Notices(halfstep_shown=True, onrelease_shown=True)

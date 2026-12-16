@@ -24,15 +24,7 @@ from dpconfig.service_layer.session import Session
 from dpconfig.service_layer.worker import JobRunner
 
 
-__all__ = [
-    'INITIAL_LAST_RGB',
-    'AppState',
-    'DragState',
-    'EditorState',
-    'Notices',
-    'has_one_line_labels',
-    'has_selected_key',
-]
+__all__ = ['INITIAL_LAST_RGB', 'AppState', 'DragState', 'EditorState', 'has_one_line_labels', 'has_selected_key']
 
 INITIAL_LAST_RGB: Rgb = (238, 130, 238)
 
@@ -43,14 +35,6 @@ class DragState:
 
     source: int | None = None
     destination: int | None = None
-
-
-@dataclass(frozen=True)
-class Notices:
-    """Which one-time "howdy!" notices this session has shown."""
-
-    halfstep_shown: bool = False
-    onrelease_shown: bool = False
 
 
 @dataclass(frozen=True)
@@ -72,7 +56,6 @@ class AppState:
         'jobs',
         'keys_landscape',
         'last_rgb',
-        'notices',
         'operation',
         'selected_key',
         'session',
@@ -85,7 +68,6 @@ class AppState:
         self.drag = DragState()
         self.expansion_page = 0
         self.keys_landscape: bool | None = None
-        self.notices = Notices()
         self.editor = EditorState()
         self.operation: str | None = None
         self.jobs = JobRunner()

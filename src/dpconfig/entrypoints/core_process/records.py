@@ -14,6 +14,7 @@ __all__ = [
     'CheckScript',
     'CommandKind',
     'CopyKey',
+    'DuplicateKey',
     'DuplicateProfile',
     'FetchStdlib',
     'HexColor',
@@ -284,6 +285,18 @@ class CopyKey(Record):
 
     kind: ClassVar[CommandKind] = CommandKind.EDIT
     name: Literal['copy_key'] = 'copy_key'
+    slot: int
+
+
+class DuplicateKey(Record):
+    """Copy the key in ``slot`` of the selected profile into the next empty shown key slot after it (owner round 2, 36).
+
+    The copy has the key's label lines, colour, options and both scripts; it is selected and ``undo`` takes it back.
+    The clipboard does not change. Knob slots are skipped. ``invalid`` for an empty slot or with no empty slot left.
+    """
+
+    kind: ClassVar[CommandKind] = CommandKind.EDIT
+    name: Literal['duplicate_key'] = 'duplicate_key'
     slot: int
 
 

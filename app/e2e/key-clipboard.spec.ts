@@ -39,7 +39,7 @@ test('copy key 3 of one profile, paste it into an empty slot of another, and und
   await profileTab(page, 'Photoshop').click();
   await page.getByRole('button', { name: 'Key 3, Undo' }).click();
   await keyMenu(page, 'Use a color of its own');
-  await page.getByRole('button', { name: 'Key color' }).click();
+  await page.getByRole('button', { name: 'Key color', exact: true }).click();
   const picker = page.getByRole('dialog', { name: 'Key color for Undo' });
   await picker.getByRole('textbox', { name: 'Hex color' }).fill('#ff0000');
   await picker.getByRole('button', { name: 'Apply' }).click();
@@ -57,7 +57,6 @@ test('copy key 3 of one profile, paste it into an empty slot of another, and und
     };
   });
   await script.getByRole('tab', { name: 'On Release' }).click();
-  await question.getByRole('button', { name: 'OK' }).click();
   const release = script.getByRole('textbox', { name: 'On Release script' });
   await release.click();
   await page.keyboard.type('S');

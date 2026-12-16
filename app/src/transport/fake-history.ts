@@ -21,6 +21,7 @@ export const HISTORY_LABELS: Partial<Record<Command['name'], string>> = {
   rename_key: 'rename key',
   remove_key: 'remove key',
   paste_key: 'paste key',
+  duplicate_key: 'duplicate key',
   insert_snippet: 'insert snippet',
   set_key_color: 'key color',
   set_key_custom_color: 'key color',

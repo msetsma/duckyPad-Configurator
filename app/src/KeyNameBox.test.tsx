@@ -194,10 +194,10 @@ describe('fake key settings', () => {
     const settings = new FakeProfileSettings();
     const fake = new FakeKeySettings(settings);
     const plain = { ...profile, keys: [{ ...profile.keys[0], color: null }] };
-    await settings.edit(plain, { name: 'set_profile_color', color: '#abcdef' }, vi.fn());
+    settings.edit(plain, { name: 'set_profile_color', color: '#abcdef' });
     expect(fake.edit(plain, 4, { name: 'set_key_custom_color', enabled: true }).keys[0].color).toBe('#abcdef');
     fake.edit(plain, 4, { name: 'set_key_color', color: '#010203' });
-    expect((await settings.edit(plain, { name: 'set_keydown_color_enabled', enabled: true }, vi.fn())).kd_color).toBe('#010203');
+    expect(settings.edit(plain, { name: 'set_keydown_color_enabled', enabled: true }).kd_color).toBe('#010203');
     fake.select(profile, 4);
     expect(settings.lastColor).toBe('#ff0000');
     expect(fake.edit(profile, 4, { name: 'remove_key' }).keys).toEqual([]);

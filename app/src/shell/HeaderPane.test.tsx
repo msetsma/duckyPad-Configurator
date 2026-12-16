@@ -45,7 +45,7 @@ describe('the user header tab', () => {
     const box = screen.getByRole('textbox', { name: 'User header' });
     await waitFor(() => expect(box).toHaveFocus()); // H12, J16
     await waitFor(() => expect(commands(fake).at(-1)).toEqual({ name: 'store_header', text: 'REM shared\n' }));
-    await waitFor(() => expect(check()).toHaveTextContent('Code seems OK...'));
+    await waitFor(() => expect(check()).toHaveTextContent('Valid'));
 
     const view = EditorView.findFromDOM(box)!;
     act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: 'REM ok\nBROKEN' } }));

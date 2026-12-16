@@ -35,7 +35,7 @@ export default async function (ctx) {
   await expect(press).toHaveText('STRING key 1');
   await expect(press).toBeFocused();
   await page.keyboard.type(`\n${marker}`);
-  await expect(page.getByRole('region', { name: 'Problems' }).getByRole('status')).toHaveText('Code seems OK...');
+  await expect(page.getByRole('region', { name: 'Problems' }).getByRole('status')).toHaveText('Valid');
   await expect(page.getByText(/^(\d+ )?[Uu]nsaved$/)).toBeVisible();
   await ctx.shot('03-edited');
 

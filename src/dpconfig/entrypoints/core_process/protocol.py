@@ -44,6 +44,7 @@ from dpconfig.entrypoints.core_process.records import (
     CheckScript,
     CommandKind,
     CopyKey,
+    DuplicateKey,
     DuplicateProfile,
     FetchStdlib,
     HexColor,
@@ -133,6 +134,7 @@ __all__ = [
     'DeployLineView',
     'DeviceChoice',
     'DeviceModel',
+    'DuplicateKey',
     'DuplicateProfile',
     'EditHistory',
     'EditorCheck',
@@ -375,6 +377,7 @@ Command = Annotated[
     | Redo
     | CopyKey
     | PasteKey
+    | DuplicateKey
     | SaveSnippet
     | InsertSnippet
     | RenameSnippet

@@ -158,3 +158,20 @@ def test_copy_and_paste_are_refused_before_a_load() -> None:
 def test_copy_and_paste_are_edits_so_a_running_operation_refuses_them() -> None:
     """The core refuses every ``EDIT`` while an operation runs (``test_operations``); these two are edits."""
     assert (CopyKey.kind, PasteKey.kind) == (CommandKind.EDIT, CommandKind.EDIT)
+
+
+def test_duplicate_puts_a_copy_in_the_next_empty_slot_and_keeps_the_clipboard(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    knobs = range(20, 26)
+    target = next(s for s in sorted(ui.state['visible_slots']) if s > 0 and s not in ui.slots() and s not in knobs)
+    state = ui.ok('duplicate_key', slot=0)
+    assert (state['selected_key'], ui.slots()[target]['name'], state['clipboard']) == (target, 'Copy', None)
+    assert ui.key(target).script == ui.key(0).script
+    assert state['history']['undo'] == 'duplicate key'
+    ui.ok('undo')
+    assert target not in ui.slots()
+
+
+def test_duplicate_of_an_empty_slot_is_invalid(make_ui: Callable[..., Ui]) -> None:
+    ui = make_ui()
+    assert ui.cmd('duplicate_key', slot=_empty_slot(ui))['error']['code'] == 'invalid'

@@ -46,7 +46,6 @@ it('waits for the first encoder edit before reading either switch for the next e
   await user.click(upper);
   expect(lower).toHaveAttribute('aria-readonly', 'true');
   release();
-  await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'OK' }));
   await vi.waitFor(() => expect(lower).not.toHaveAttribute('aria-readonly', 'true'));
   await user.click(lower);
   await vi.waitFor(() => expect(lower).toBeChecked());

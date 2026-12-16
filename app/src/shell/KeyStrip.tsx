@@ -1,5 +1,5 @@
 // F24 B2: the one-line strip above the script: the key's name, its colour (a knob action: its knob's sensitivity),
-// Allow abort and Don't repeat, Add action and the key menu. It never wraps: as the group narrows the labels shorten
+// Allow abort and Don't repeat, Actions, the key tools (copy, paste, duplicate, remove) and the key menu. It never wraps: as the group narrows the labels shorten
 // and the options move to the key menu, which always has them (container queries in editor.css).
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/react/menu';
 import { Switch, SwitchThumb } from '@ui-sdk/react/switch';
@@ -79,8 +79,20 @@ export function KeyStrip({ env, profileIndex, profile, keyView, slot }: KeyStrip
           disabled={off} onChange={(value) => void send({ name: 'set_dont_repeat', value })} />
       </span>
       <span className="grow" />
-      <Button className="add" icon="plus" disabled={disabled || pending || !env.keywords} aria-label="Add action" title="Add an action (Ctrl+K)"
-        onClick={env.openBuilder}><span className="lbl">Add action</span></Button>
+      {/* Owner round 2, items 36 and 43: the key's actions as buttons, not only in the menu and the palette. */}
+      <Button className="add" icon="code" disabled={disabled || pending || !env.keywords} aria-label="Actions"
+        title="Add an action to the script: keys, text, delays, mouse, media"
+        onClick={env.openBuilder}><span className="lbl">Actions</span></Button>
+      <span className="key-tools" role="group" aria-label="Key tools">
+        <Button tier="quiet" icon="copy" className="icon-only" disabled={disabled || pending || !copy} aria-label="Copy key"
+          title={`Copy key (${platformKeys('Ctrl+C')})`} onClick={run(copy)} />
+        <Button tier="quiet" icon="paste" className="icon-only" disabled={disabled || pending || !paste} aria-label="Paste key"
+          title={paste ? `${pasteHint(state)} (${platformKeys('Ctrl+V')})` : pasteHint(state)} onClick={run(paste)} />
+        <Button tier="quiet" icon="duplicate" className="icon-only" disabled={off} aria-label="Duplicate key"
+          title="Duplicate key into the next empty slot" onClick={run({ name: 'duplicate_key', slot })} />
+        <Button tier="quiet" icon="trash" className="icon-only danger-hover" disabled={off} aria-label="Remove key"
+          title="Remove key (Undo brings it back)" onClick={run({ name: 'remove_key' })} />
+      </span>
       <Menu>
         <MenuTrigger render={<Button tier="quiet" className="icon-only" aria-label="Key menu" title="Key menu" />}>
           <Icon name="more" />
@@ -105,6 +117,7 @@ export function KeyStrip({ env, profileIndex, profile, keyView, slot }: KeyStrip
             {halfstep ? 'Sensitive: on' : 'Sensitive: off'}</MenuItem>}
           <MenuSeparator className="menu-separator" />
           <MenuItem disabled={disabled} onSelect={env.openSnippets}>Snippet library...</MenuItem>
+          <MenuItem disabled={off} onSelect={run({ name: 'duplicate_key', slot })}>Duplicate key</MenuItem>
           <MenuItem disabled={off} onSelect={run({ name: 'remove_key' })}>Remove key</MenuItem>
         </MenuContent>
       </Menu>

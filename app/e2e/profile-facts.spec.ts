@@ -21,13 +21,13 @@ test('a profile row shows its colour, its key count and a problem count that fol
   await press.click();
   await page.keyboard.press('Control+End');
   await page.keyboard.type('\nNOPE');
-  await expect(scriptCheck(page)).toHaveText('Unknown command: NOPE');
+  await expect(scriptCheck(page)).toHaveText(/^Not valid \(line \d+\): Unknown command: NOPE$/);
   await expect(shortcuts).toHaveAccessibleDescription('1 key, 1 problem: Save stops on them');
   await expect(shortcuts.locator('.profile-problems')).toBeVisible();
   await expect(shortcuts.locator('.profile-problems')).toHaveText('1');
 
   await page.keyboard.press('Control+z');
-  await expect(scriptCheck(page)).toHaveText('Code seems OK...');
+  await expect(scriptCheck(page)).toHaveText('Valid');
   await expect(shortcuts).toHaveAccessibleDescription('1 key');
   await expect(shortcuts.locator('.profile-problems')).toHaveCount(0);
 });

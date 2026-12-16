@@ -49,6 +49,19 @@ export class FakeKeyClipboard {
     return null;
   }
 
+  /** `duplicate_key`: the key in `slot` again in the next empty shown slot after it, knobs skipped. */
+  duplicate(slot: number): [ErrorCode, string] | null {
+    const clip = this.snapshot(slot);
+    if (!clip) return ['invalid', `slot ${slot} holds no key to duplicate`];
+    const state = this.host.state();
+    const profile = this.host.profiles()[state.selected_profile!];
+    const free = [...state.visible_slots].sort((a, b) => a - b)
+      .filter((s) => !profile.keys.some((key) => key.slot === s) && (s < 20 || s > 25));
+    const target = free.find((s) => s > slot) ?? free[0];
+    if (target === undefined) return ['invalid', 'no empty key slot to duplicate into'];
+    return this.handle({ name: 'paste_key', slot: target }, clip);
+  }
+
   snapshot(slot: number | null): Clip | null {
     if (slot === null) return this.clip;
     const state = this.host.state();

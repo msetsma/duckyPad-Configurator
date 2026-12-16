@@ -298,10 +298,7 @@ export class FakeCore implements Transport {
       case 'set_halfstep': {
         const index = this.state.selected_profile;
         if (index === null) return this.reply(msg.id, 'invalid', 'Select a profile first.');
-        const profile = await this.settings.edit(this.profiles[index], command, () => this.ask({
-          kind: 'showinfo', title: 'howdy!',
-          message: "This doubles the rotary encoder's sensitivity.\n\nOnly for SMOOTH encoders!\n\nLeave unchecked if unsure.",
-        }));
+        const profile = this.settings.edit(this.profiles[index], command);
         // Every profile setting but the half-step boxes redraws the profile, which clears the key
         // selection (`key_grid_flow.refresh_profile`); a key-down colour while that box is off does nothing.
         const refresh = command.name !== 'set_halfstep' && (command.name !== 'set_keydown_color' || this.profiles[index].kd_color !== null);
@@ -339,6 +336,8 @@ export class FakeCore implements Transport {
       case 'rename_snippet':
       case 'remove_snippet':
         return this.keyCommandResult(msg.id, this.library.handle(command));
+      case 'duplicate_key':
+        return this.keyCommandResult(msg.id, this.clipboard.duplicate(command.slot));
       case 'copy_key':
       case 'paste_key':
         return this.keyCommandResult(msg.id, this.clipboard.handle(command));

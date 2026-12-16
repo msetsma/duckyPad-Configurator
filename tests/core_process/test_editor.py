@@ -284,10 +284,10 @@ def test_profile_settings(make_ui: Callable[..., Ui]) -> None:
     assert ui.ok('set_keydown_color_enabled', enabled=True)['profile']['kd_color'] == '#102030'  # the last colour
     assert ui.ok('set_keydown_color', color='#ABCDEF')['profile']['kd_color'] == '#abcdef'
     assert ui.ok('set_dim_unused', value=True)['profile']['dim_unused'] is True
-    profile = ui.ok('set_halfstep', (None,), upper=False, lower=True)['profile']
+    profile = ui.ok('set_halfstep', upper=False, lower=True)['profile']
     assert (profile['upper_halfstep'], profile['lower_halfstep']) == (False, True)
-    ui.ok('set_halfstep', upper=True, lower=True)  # the notice comes once
-    assert ui.asked == [('askyesno', None), ('askyesno', None), ('showinfo', 'howdy!')]
+    ui.ok('set_halfstep', upper=True, lower=True)
+    assert ui.asked == [('askyesno', None), ('askyesno', None)]  # no half-step notice
     state = ui.ok('set_landscape', value=False)
     assert (state['profile']['landscape'], state['key_name_limit']) == (False, 'portrait')
     assert ui.cmd('set_profile_color', color='#12345')['error']['code'] == 'bad_message'
@@ -327,7 +327,7 @@ def test_the_encoder_boxes_and_a_refused_edit_keep_the_key_selection(make_ui: Ca
     ui = make_ui()
     ui.ok('select_key', slot=0)
     for name, answers, fields in (
-        ('set_halfstep', (None,), {'upper': True, 'lower': False}),
+        ('set_halfstep', (), {'upper': True, 'lower': False}),
         ('rename_profile', (), {'new_name': 'media'}),
         ('remove_profile', (False,), {}),
     ):
@@ -362,12 +362,12 @@ def test_selecting_a_key_sends_its_name_and_the_shown_script_and_checks_it(make_
         'exists': True,
         'name_text': 'Copy\nText',
         'script': 'CONTROL c',
-        'check': {'ok': True, 'text': 'Code seems OK...', 'line': None},
+        'check': {'ok': True, 'text': 'Valid', 'line': None},
     }
-    state = ui.ok('select_tab', (None,), tab='release')
-    assert ui.asked[-1] == ('showinfo', 'howdy!')
+    state = ui.ok('select_tab', tab='release')
+    assert ('showinfo', 'howdy!') not in ui.asked
     assert (state['tab'], state['key_editor']['script']) == ('release', 'STRING released')
-    ui.ok('select_tab', tab='release')  # once
+    ui.ok('select_tab', tab='release')
     assert ui.ok('select_key', slot=1)['tab'] == 'press'
     state = ui.ok('select_key', slot=2)
     assert state['key_editor'] == {'slot': 2, 'exists': False, 'name_text': '', 'script': '', 'check': None}
@@ -401,7 +401,7 @@ def test_the_problem_counts_follow_the_scripts_and_the_header(make_ui: Callable[
     assert row == start
     ui.ok('select_key', slot=0)
     ui.script('STRING ok\nNOT_A_COMMAND')
-    ui.ok('select_tab', (None,), tab='release')
+    ui.ok('select_tab', tab='release')
     ui.script('USE_UH')  # the loaded header compiles
     assert counts() == (1, start + 1, start + 1)
     ui.ok('store_header', text='BAD_LINE')  # key 5 uses the header too
@@ -491,7 +491,7 @@ def test_a_script_from_codemirror_leaves_the_model_and_unsaved_as_the_flow_does(
     for ui in (core_ui, flow_ui):
         ui.ok('select_key', slot=1)
         if release:
-            ui.ok('select_tab', (None,), tab='release')
+            ui.ok('select_tab', tab='release')
     core_ui.script(box)
     run = make_script_editor_run(text=box, release_tab=release)
     script_editor_flow.store_edit(flow_ui.app, run.ports)  # the direct run: flow thread idle between commands
@@ -526,7 +526,7 @@ def test_a_late_text_never_lands_on_another_tab_or_key(make_ui: Callable[..., Ui
     """A debounced text typed in On Release arrives after a key command showed On Press again: refused."""
     ui = make_ui()
     ui.ok('select_key', slot=0)
-    typed_for = ui.ok('select_tab', (None,), tab='release') and ui.target()
+    typed_for = ui.ok('select_tab', tab='release') and ui.target()
     ui.ok('set_key_color', color='#010101')  # clicks the key again: On Press
     reply = ui.cmd('store_script', text='STRING late', **typed_for)
     assert reply['error']['code'] == 'invalid'
