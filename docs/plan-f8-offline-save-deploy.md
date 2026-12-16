@@ -185,13 +185,13 @@ This plan carries no test plan (owner rule 2026-12-15): tests follow the project
 
 - [x] Files: `docs/plan-f8-offline-save-deploy.md`, `docs/roadmap.md` (the F8 row links the plan and records the decisions).
 - [x] The owner answered the open questions on 2026-12-15 (table above).
-- [ ] Owner approves the plan.
+- [x] Owner approves the plan (2026-12-16).
 
 ## S1. feat: pad copy store and model digests
 
-- [ ] Depends on: P0.
-- [ ] Files: `src/dpconfig/domain/model_digest.py` (digests of a `ModelSnapshot`, whole and per profile), `src/dpconfig/adapters/pad_copy_store.py` (library root, list, find by model and serial, create, link, rename, `pad.json` and `last_open.json` read and written atomically, Pydantic records), `src/dpconfig/service_layer/app_config.py` (the library root, default `Path.home() / '.duckypad_config'`).
-- [ ] Change: nothing calls the new code yet.
+- [x] Depends on: P0.
+- [x] Files: `src/dpconfig/domain/model_digest.py` (digests of a `ModelSnapshot`, whole and per profile), `src/dpconfig/adapters/pad_copy_store.py` (library root, list, find by model and serial, create, link, rename, `pad.json` and `last_open.json` read and written atomically, Pydantic records), `src/dpconfig/service_layer/app_config.py` (the library root, default `Path.home() / '.duckypad_config'`).
+- [x] Change: nothing calls the new code yet. `pad_copy_store` is the first adapter to import `pydantic`; the `ADAPTERS` layer contract now allows it (`tests/test_layer_contract.py`, [architecture.md](architecture.md)).
 
 ## S2. refactor: push with UI ports, in two stages
 

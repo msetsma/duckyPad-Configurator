@@ -22,6 +22,7 @@ __all__ = [
     'MirrorUpdateError',
     'NetworkError',
     'NotConnectedError',
+    'PadCopyError',
     'ProfileImportError',
     'ProfileLoadError',
     'SaveError',
@@ -95,6 +96,10 @@ class DeviceChangedError(DeviceError):
 
 class NotConnectedError(DeviceError):
     """Save needs the info reply of a duckyPad, and no Connect got one (B72, B73, B93)."""
+
+
+class PadCopyError(DuckypadError):
+    """F8: a pad copy in the library could not be made, linked, renamed or recorded."""
 
 
 class HidRequestError(DuckypadError):

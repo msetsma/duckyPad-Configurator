@@ -80,11 +80,12 @@ DOMAIN = LayerContract(
 
 # Step L3: adapters import the domain, each other, the stdlib and the device,
 # file and network libraries; no flat app module. The allow list makes
-# a flat service-layer or GUI module (``import app_state``) a violation.
+# a flat service-layer or GUI module (``import app_state``) a violation. F8 S1 added
+# ``pydantic`` for the pad copy files' models (``pad_copy_store``, a file boundary).
 ADAPTERS = LayerContract(
     'dpconfig.adapters',
     ('webbrowser', 'dpconfig.service_layer', 'dpconfig.entrypoints'),
-    allowed=('dpconfig.domain', 'hid', 'psutil', 'requests', 'platformdirs', 'win32api', 'win32file'),
+    allowed=('dpconfig.domain', 'hid', 'psutil', 'requests', 'platformdirs', 'win32api', 'win32file', 'pydantic'),
 )
 
 # Step L4a: the service layer imports the domain, the adapters, the stdlib and the
@@ -100,7 +101,7 @@ SERVICE_LAYER = LayerContract(
 # (``app_bootstrap``); device and network libraries only through the adapters. The allow
 # list makes an import of an entry script (``import duckypad_core``) a violation. F4 added the MCP SDK (``mcp``, ``pydantic``), which only
 # ``MCP_SERVER_LAYER`` imports; F2 phase 3 let ``CORE_PROCESS_LAYER`` import ``pydantic`` too
-# (``test_only_the_mcp_server_imports_the_mcp_sdk``, ``test_only_the_mcp_server_and_the_core_import_pydantic``).
+# (``test_only_the_mcp_server_imports_the_mcp_sdk``, ``test_only_the_mcp_server_the_core_and_the_pad_copies_import_pydantic``).
 SDK = ('mcp', 'pydantic')
 ENTRYPOINTS = LayerContract(
     'dpconfig.entrypoints',
@@ -291,8 +292,9 @@ def test_only_the_mcp_server_imports_the_mcp_sdk() -> None:
     assert _users_of('mcp') == {f'{MCP_SERVER_LAYER}.mcp_app'}
 
 
-def test_only_the_mcp_server_and_the_core_import_pydantic() -> None:
+def test_only_the_mcp_server_the_core_and_the_pad_copies_import_pydantic() -> None:
     assert _users_of('pydantic') == {
+        'dpconfig.adapters.pad_copy_store',  # F8 S1: the models of pad.json and last_open.json, the boundary
         f'{MCP_SERVER_LAYER}.mcp_app',
         f'{CORE_PROCESS_LAYER}.protocol',
         f'{CORE_PROCESS_LAYER}.records',  # the part of the contract ``protocol`` re-exports

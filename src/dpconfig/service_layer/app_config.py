@@ -5,16 +5,21 @@
 same ``ValueError`` it did before. F10: ``DUCKYPAD_BACKUP_KEEP``, how many
 Save backups to keep, falls back to its default (logged) when it is not a
 whole number of at least 1, so a typo never stops the app from starting.
+F8: ``library_root``, the folder of the pad copies (Settings "Profile library
+folder"), defaults to ``~/.duckypad_config`` (``default_library_root``); the
+page gives the core the stored folder at every start, not the environment.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from pathlib import Path
 
 from dpconfig.adapters.console_log import console
 
 
 __all__ = [
     'DEFAULT_BACKUP_KEEP',
+    'DEFAULT_LIBRARY_FOLDER',
     'DEFAULT_MSC_TIMEOUT_S',
     'DEFAULT_UI_SCALE',
     'ENV_BACKUP_KEEP',
@@ -22,6 +27,7 @@ __all__ = [
     'ENV_MSC_TIMEOUT',
     'ENV_UI_SCALE',
     'AppConfig',
+    'default_library_root',
     'parse_backup_keep',
     'scale_px',
 ]
@@ -33,16 +39,23 @@ ENV_BACKUP_KEEP = 'DUCKYPAD_BACKUP_KEEP'
 DEFAULT_UI_SCALE = 1
 DEFAULT_MSC_TIMEOUT_S = 20
 DEFAULT_BACKUP_KEEP = 20
+DEFAULT_LIBRARY_FOLDER = '.duckypad_config'  # F8: under the home folder, not the app-data folder
+
+
+def default_library_root() -> Path:
+    """F8: the pad copy library's default folder, ``~/.duckypad_config`` on every OS."""
+    return Path.home() / DEFAULT_LIBRARY_FOLDER
 
 
 @dataclass(frozen=True)
 class AppConfig:
-    """UI scale factor, Pro storage mount point override, the storage wait in seconds, and the backups Save keeps."""
+    """UI scale factor, Pro storage mount point override, the storage wait in seconds, the backups Save keeps, the pad copies' folder."""
 
     ui_scale: float
     msc_mountpoint: str | None
     msc_timeout_s: int
     backup_keep: int = DEFAULT_BACKUP_KEEP
+    library_root: Path = field(default_factory=default_library_root)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> 'AppConfig':
