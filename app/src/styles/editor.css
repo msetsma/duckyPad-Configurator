@@ -47,6 +47,10 @@ button.crumb:hover { background: var(--tint); color: var(--text); }
   background: transparent; color: var(--text-muted); white-space: nowrap; }
 .seg :is(button[aria-pressed="true"], [role="tab"][data-selected]) { background: var(--seg-active-bg); color: var(--text); box-shadow: var(--shadow-control); }
 .seg [role="tab"]:disabled { cursor: default; }
+/* Owner issue 11: the shown side, On Press or On Release, is the accent chip with a bar under it, never a shade. */
+.script-tabs :is([role="tab"][data-selected], button[aria-pressed="true"]) { background: var(--sel); color: var(--text-accent);
+  font-weight: var(--fw-strong); box-shadow: inset 0 -2px 0 var(--accent); }
+.script-tabs :is([role="tab"]:not([data-selected]), button[aria-pressed="false"]):hover { background: var(--tint); color: var(--text); }
 .tab-mark { width: 6px; height: 6px; border-radius: 50%; background: var(--success-solid); }
 
 /* The key strip: one line that never wraps. As the group narrows the labels shorten, then Add action keeps its icon,
@@ -129,3 +133,5 @@ button.crumb:hover { background: var(--tint); color: var(--text); }
 .problem { font-size: var(--fs-s); }
 .problem:disabled { cursor: default; color: var(--text-faint); }
 .problems .none { margin: 6px 16px; color: var(--text-faint); font-size: var(--fs-s); }
+/* Owner issue 13: what typing into an empty slot's script does. */
+.script-note { flex: none; margin: 0 16px 6px; color: var(--text-muted); font-size: var(--fs-s); }

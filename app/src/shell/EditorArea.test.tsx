@@ -38,14 +38,14 @@ it('follows the selection: a hint with no key, the path row, strip and script fo
   expect(within(strip).getByRole('switch', { name: 'Allow abort' })).toBeVisible();
   expect(within(editor()).getByRole('textbox', { name: 'On Press script' })).toBeVisible();
 
-  // An empty slot shows the strip and a hint in place of the script (G5); its preview tab replaces the last one.
+  // An empty slot shows the strip and an empty script box at once (owner issue 13); its preview tab replaces the last one.
   await user.click(screen.getByRole('button', { name: 'Key 2, empty' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Key 2, empty' })).toHaveAttribute('aria-pressed', 'true'));
-  await waitFor(() => expect(within(editor()).getByText(/This slot holds no key/)).toBeVisible());
+  await waitFor(() => expect(within(editor()).getByText(/^Empty slot: type a script to make key K2/)).toBeVisible());
   expect(editorTabs()).toHaveLength(1);
   expect(within(editor()).getByRole('textbox', { name: 'Key name' })).toBeVisible();
   expect(within(editor()).getByRole('switch', { name: 'Allow abort' })).toBeDisabled();
-  expect(within(editor()).queryByRole('textbox', { name: 'On Press script' })).toBeNull();
+  expect(within(editor()).getByRole('textbox', { name: 'On Press script' })).toHaveTextContent('');
 });
 
 it('opens the profile settings from the path row; Dim unused keys clears the key selection there', async () => {

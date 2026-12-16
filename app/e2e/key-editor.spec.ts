@@ -65,3 +65,25 @@ test('a knob action shows its knob, its sensitivity and no colour', async ({ pag
   await expect(settings.getByRole('checkbox', { name: 'Increase lower encoder sensitivity' })).toBeChecked();
   await expect(settings.getByRole('checkbox', { name: 'Increase upper encoder sensitivity' })).not.toBeChecked();
 });
+
+// Owner issue 13: an empty slot's script box takes the cursor at once; the first text typed makes the key, named K and
+// its number, which the name box renames.
+test('typing into an empty slot makes a key named K2 there, renamed later', async ({ page }) => {
+  await page.goto('/');
+  await openFolder(page);
+  await page.getByRole('button', { name: 'Key 2, empty' }).click();
+  const script = page.getByRole('region', { name: 'Script' }).getByRole('textbox', { name: 'On Press script' });
+  await expect(script).toBeFocused();
+  await page.keyboard.type('STRING hello');
+  await expect(page.getByRole('button', { name: 'Key 2, K2' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(script).toHaveText('STRING hello');
+  await expect(script).toBeFocused();
+  const name = page.getByRole('textbox', { name: 'Key name', exact: true });
+  await expect(name).toHaveValue('K2');
+  await name.fill('Hi');
+  await name.press('Enter');
+  await expect(page.getByRole('button', { name: 'Key 2, Hi' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__fakeCore!.sent
+    .filter((m) => m.type === 'cmd' && m.command.name === 'store_script').map((m) => m.type === 'cmd' && m.command)))
+    .toContainEqual(expect.objectContaining({ slot: 1, text: 'STRING hello' }));
+});

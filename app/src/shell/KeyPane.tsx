@@ -2,9 +2,10 @@
 // focused group's tab of that key is live: the path row, the key strip and the script box. Any other tab looks the
 // same with the last script the page saw for it, read-only; a click on its group focuses it and selects the key.
 import type { EditorView } from '@codemirror/view';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { draftKeyName } from '../keyName';
 import { ScriptEditor } from '../editor/ScriptEditor';
-import type { Command, KeyView, ScriptTab } from '../generated/core-protocol';
+import type { Command, KeyView, ScriptTab, StoreScript } from '../generated/core-protocol';
 import { isEncoder, slotName } from '../keyGrid';
 import { CodeEditor } from '../editor/CodeEditor';
 import { placeCursor, type EditorEnv } from './editorEnv';
@@ -50,15 +51,26 @@ export function LiveKey({ env, tab }: { env: EditorEnv; tab: KeyTab }) {
   useEffect(() => {
     const want = env.cursor.current;
     if (pending || !want || (want.after !== undefined && generation <= want.after)) return;
-    // An empty slot has no script box: the pick is done, and a box a later command makes (a paste) must not take it.
-    if (!keyView) { env.cursor.current = null; return; }
     // The box of this render may be one the reply's remount has just destroyed: wait for its successor.
     if (!box?.dom.isConnected) return;
     placeCursor(box, want);
     // Cleared after this commit, not in it, for the same reason.
     const timer = setTimeout(() => { if (env.cursor.current === want) env.cursor.current = null; });
     return () => clearTimeout(timer);
-  }, [pending, generation, editor.slot, state.tab, !!keyView, box]);
+  }, [pending, generation, editor.slot, state.tab, box]);
+
+  // Owner issue 13: an empty slot shows its script box at once. The first text typed there makes the key, named
+  // `draftKeyName` (renamed later in the name box), then stores the text; the rest goes as any key's text.
+  const making = useRef(false);
+  if (keyView) making.current = false;
+  const onText = (edit: StoreScript) => {
+    if (keyView || making.current) {
+      text.put(edit);
+      return;
+    }
+    making.current = true;
+    void env.run([{ name: 'rename_key', profile: index, slot: editor.slot, text: draftKeyName(editor.slot) }, edit]);
+  };
 
   const path = <>
     <ProfileStep env={env} />
@@ -67,13 +79,12 @@ export function LiveKey({ env, tab }: { env: EditorEnv; tab: KeyTab }) {
     <span className="crumb-sep" aria-hidden="true">›</span>
   </>;
   const strip = <KeyStrip env={env} profileIndex={index} profile={profile} keyView={keyView} slot={editor.slot} />;
-  // One tree for an empty slot and a key, so the strip (and the name box's focus) survives the key's making (KY-6)
-  // and its removal (K10).
-  const empty = keyView ? undefined
-    : <div className="blank"><p>This slot holds no key. Type a name above to make one, or use Add action.</p></div>;
+  // One tree for an empty slot and a key, so the strip (and the name box's focus) and the script box survive the key's
+  // making (KY-6) and its removal (K10).
   return (
     <ScriptEditor key={index} state={state} keyEditor={editor} readOnly={busy || !state.editable} pending={pending}
-      generation={generation} onText={text.put} send={send} path={path} strip={strip} empty={empty}
+      generation={generation} onText={onText} send={send} path={path} strip={strip}
+      note={keyView ? undefined : `Empty slot: type a script to make key ${draftKeyName(editor.slot)}, then name it above.`}
       heldText={(target) => { const held = text.pending.peek(target); return held && 'text' in held ? held.text : undefined; }}
       onView={(view) => { env.scriptBox.current = view; setBox(view); }} />
   );
