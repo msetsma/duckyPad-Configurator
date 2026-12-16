@@ -33,9 +33,8 @@ The owner's goal (2026-12-14): the app must look and feel polished. Whatever dir
 - Panes are told apart by surface tone. Borders only on inputs and on floating things.
 - At most four text sizes and two weights in the main screen.
 - One icon set, one stroke weight.
-- One corner radius for controls and one for floating things; shadows only on floating things.
+- One corner radius for controls and one for floating things; shadows only on floating things. Soft's pill buttons and card panes are kept as exceptions (owner gate 2, 2026-12-15).
 - Every setting row follows one pattern (label and description left, control right).
-- Every text and background pair passes WCAG AA in every theme (the contrast check in the plan).
 - Every control has hover, focus and disabled states, and focus is always visible.
 - Motion: one duration and easing for panels and popovers, and none when the system asks for reduced motion.
 - Empty, loading and error states for every region (B3).

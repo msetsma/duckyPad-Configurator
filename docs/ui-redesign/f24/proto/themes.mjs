@@ -1,4 +1,4 @@
-// F24 D3: writes themes.css and the token tables in ../style.md from themes.data.mjs, and checks contrast.
+// F24 D3: writes themes.css and the token tables in ../style.md from themes.data.mjs.
 // Run from this folder: node themes.mjs
 //
 // Three tiers, shaped after Material Design 3:
@@ -7,7 +7,8 @@
 //              of two of them, per theme and scheme.
 //   component  roles of one control (--tab-active-bg, --cap-ring ...), in tokens.css, from the semantic roles.
 //
-// The themes are published ones, so a pair that misses WCAG AA is not changed here: style.md lists it.
+// The themes ship with their own colours, whatever their contrast (owner gate 2: no AA rule).
+// The drawn pad takes the theme's dark colours in both schemes, as a dark device in the theme's hue (owner gate 2).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -77,19 +78,6 @@ function semantic(variant, scheme) {
   }));
 }
 
-// ---------- contrast ----------
-
-const TEXT_BGS = ['bg-window', 'bg-nav', 'bg-chrome', 'bg-editor', 'bg-raised', 'bg-control', 'bg-selected'];
-const PAIRS = [
-  ...TEXT_BGS.map((bg) => ['text', bg, 4.5]),
-  ...TEXT_BGS.map((bg) => ['text-muted', bg, 4.5]),
-  ['text-accent', 'bg-editor', 4.5], ['text-accent', 'bg-selected', 4.5],
-  ['text-on-accent', 'accent', 4.5],
-  ['danger', 'bg-editor', 4.5], ['danger', 'bg-chrome', 4.5], ['danger', 'danger-bg', 4.5],
-  ['text-faint', 'bg-editor', 3], ['text-faint', 'bg-chrome', 3], ['text-faint', 'bg-nav', 3],
-  ['accent-line', 'bg-editor', 3], ['warning-solid', 'bg-nav', 3], ['success-solid', 'bg-nav', 3],
-];
-
 // ---------- build ----------
 
 const build = {};
@@ -99,8 +87,7 @@ for (const [theme, t] of Object.entries(THEMES)) {
     const own = Boolean(t[scheme]);
     const variant = t[scheme] ?? t.dark;
     const sem = semantic(variant, own ? scheme : 'dark');
-    const checks = PAIRS.map(([fg, bg, min]) => ({ fg, bg, min, ratio: contrast(sem[fg].hex, sem[bg].hex) }));
-    build[theme][scheme] = { variant, own, sem, checks, misses: checks.filter((c) => c.ratio < c.min) };
+    build[theme][scheme] = { variant, own, sem };
   }
 }
 
@@ -110,11 +97,23 @@ const rows = (list, n) => {
   return out.join('\n');
 };
 
+/** The drawn pad: a dark device in the theme's hue, from its dark version, the same in light and dark. */
+function deviceRoles(theme) {
+  const d = semantic(THEMES[theme].dark, 'dark');
+  const hex = (role) => d[role].hex;
+  const roles = {
+    'device-top': hex('bg-control'), 'device-mid': hex('bg-nav'), 'device-bot': hex('bg-window'),
+    'device-edge': mixHex(hex('bg-window'), '#000000', 55), 'cap-empty': mixHex(hex('bg-control'), hex('bg-control-hover'), 60),
+    metal: hex('text'), 'metal-2': hex('text-muted'), silk: hex('text-muted'),
+  };
+  return Object.entries(roles).map(([role, v]) => `--${role}: ${v};`);
+}
+
 function block(theme, scheme) {
   const { variant, sem, own } = build[theme][scheme];
   const base = Object.entries(variant.p).map(([name, hex]) => `--p-${slug(name)}: ${hex};`);
   const roles = Object.entries(sem).map(([role, v]) => `--${role}: ${v.css};`);
-  return `  color-scheme: ${own ? scheme : 'dark'};\n  /* base: ${THEMES[theme].label}'s own palette */\n${rows(base, 3)}\n  /* semantic */\n${rows(roles, 2)}`;
+  return `  color-scheme: ${own ? scheme : 'dark'};\n  /* base: ${THEMES[theme].label}'s own palette */\n${rows(base, 3)}\n  /* semantic */\n${rows(roles, 2)}\n  /* the drawn pad */\n${rows(deviceRoles(theme), 3)}`;
 }
 
 let css = '/* Written by themes.mjs from themes.data.mjs. Do not edit: change the data and run it. */\n';
@@ -137,13 +136,6 @@ writeFileSync(join(here, 'themes.css'), css);
 const link = (u) => (u.startsWith('http') ? `<${u}>` : `\`${u}\``);
 const SHOWN = Object.keys(ROLE_OF).filter((r) => !['danger-solid', 'warning', 'success'].includes(r));
 
-function missLine(theme, s) {
-  const m = build[theme][s].misses;
-  if (!m.length) return `${cap(s)}: every checked pair passes.`;
-  const list = m.map((c) => `${c.fg} on ${c.bg} ${c.ratio.toFixed(2)}:1 (needs ${c.min})`).join('; ');
-  return `${cap(s)}: ${m.length} pair${m.length === 1 ? '' : 's'} under the bar, kept as published: ${list}.`;
-}
-
 function tables() {
   let md = '';
   for (const [theme, t] of Object.entries(THEMES)) {
@@ -153,7 +145,6 @@ function tables() {
     for (const role of SHOWN) {
       md += `| \`--${role}\` | ${schemes.map((s) => { const v = build[theme][s].sem[role]; return `\`${v.hex}\` ${v.name}`; }).join(' | ')} |\n`;
     }
-    md += `\n${schemes.map((s) => missLine(theme, s)).join('\n\n')}\n`;
   }
   return md;
 }
@@ -165,13 +156,4 @@ const style = readFileSync(stylePath, 'utf8');
 if (!style.includes(START) || !style.includes(END)) throw new Error(`${stylePath} lacks the token markers`);
 writeFileSync(stylePath, `${style.slice(0, style.indexOf(START) + START.length)}\n${tables()}\n${style.slice(style.indexOf(END))}`);
 
-let checked = 0;
-let missed = 0;
-for (const [theme, b] of Object.entries(build)) {
-  for (const s of SCHEMES.filter((x) => b[x].own)) {
-    checked += b[s].checks.length;
-    missed += b[s].misses.length;
-    for (const m of b[s].misses) process.stdout.write(`${theme} ${s}: ${m.fg} on ${m.bg} ${m.ratio.toFixed(2)} < ${m.min}\n`);
-  }
-}
-process.stdout.write(`themes.css and style.md written: ${Object.keys(THEMES).length} themes, ${checked} pairs checked, ${missed} under the bar.\n`);
+process.stdout.write(`themes.css and style.md written: ${Object.keys(THEMES).length} themes.\n`);

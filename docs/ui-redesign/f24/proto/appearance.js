@@ -1,15 +1,14 @@
-// F24 D3: the style, theme and light or dark pickers, in the prototype bar and in Settings. Loads in <head>, so
-// the page paints in the saved look. A style is the shape (soft.css, studio.css); a theme is the colours
-// (themes.css); every theme works with every style.
+// F24 D3: the theme and light or dark pickers, in the prototype bar and in Settings. Loads in <head>, so the page
+// paints in the saved look. The shape is Soft (soft.css, owner gate 2); a theme is the colours (themes.css).
+// Default: Catppuccin Mocha (owner gate 2).
 'use strict';
 
 const LOOK = {
-  style: { key: 'f24style', fallback: 'soft', options: [['soft', 'Soft'], ['studio', 'Studio']] },
   // Published themes only (themes.data.mjs). Cobalt2 and Nord have no light version.
-  theme: { key: 'f24theme', fallback: 'duckypad', options: [['duckypad', 'duckyPad'], ['one', 'One'], ['catppuccin', 'Catppuccin'],
+  theme: { key: 'f24theme', fallback: 'catppuccin', options: [['duckypad', 'duckyPad'], ['one', 'One'], ['catppuccin', 'Catppuccin'],
     ['tokyonight', 'Tokyo Night'], ['gruvbox', 'Gruvbox'], ['dracula', 'Dracula'], ['solarized', 'Solarized'], ['rosepine', 'Rosé Pine'],
     ['github', 'GitHub'], ['everforest', 'Everforest'], ['cobalt2', 'Cobalt2 (dark only)'], ['nord', 'Nord (dark only)']] },
-  scheme: { key: 'f24scheme', fallback: 'auto', options: [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']] },
+  scheme: { key: 'f24scheme', fallback: 'dark', options: [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']] },
 };
 
 function lookOf(kind) {

@@ -1,25 +1,33 @@
-# F24 style and themes (D3, for owner gate 2)
+# F24 style and themes (D3)
 
-Step D3 of [plan-f24-ux-overhaul.md](../../plan-f24-ux-overhaul.md), second half. The Pad navigator (gate 1) now has two styles and twelve themes. The themes are popular published editor themes, each with its own light version where one exists, and none is made up (owner request 2026-12-15). Open [proto/index.html](proto/index.html): the bar at the top picks the style, the theme and light or dark (Auto follows the system), and Settings has the same three rows. Every theme works with every style: a **style** is the shape (radius, density, type faces, how panes sit), a **theme** is the colours.
+Step D3 of [plan-f24-ux-overhaul.md](../../plan-f24-ux-overhaul.md), second half. The Pad navigator (gate 1) in the Soft style with twelve popular published editor themes, each with its own light version where one exists; none is made up (owner request 2026-12-15). Open [proto/index.html](proto/index.html): the bar at the top picks the theme and light or dark (Auto follows the system), and Settings has the same two rows. A **style** is the shape (radius, density, type faces, how panes sit); a **theme** is the colours.
 
-At gate 2 the owner picks one style and the themes that ship, and which theme is the default. B1 then moves the app's tokens into the three tiers below, and B3 applies the picked style and themes.
+B1 moves the app's tokens into the three tiers below; B3 applies the Soft style and adds the themes.
 
-## The two styles
+## Owner gate 2 (2026-12-15)
 
-| | Soft | Studio |
-|---|---|---|
-| Mood | Apple's desktop apps: round, airy, calm | D2's quiet code tool (Zed, Linear, Insomnia): dense, flat, thin chrome |
-| Panes | Rounded cards (`--r-card` 14 px) with an 8 px gap on the window tone | Flush, told apart by tone only |
-| Controls | Borderless filled pills for buttons; 8 px (`--r`) for fields, tabs, rows and segments | Flat filled rectangles, 4 px (`--r`) everywhere |
-| Floating things | Frosted (`--float-bg` with a blur), 16 px | Solid `--bg-raised`, 8 px |
-| Editor | An inset rounded sheet a step apart from the chrome around it | Full bleed on the editor tone |
-| Tabs | Rounded chips; the focused group's active tab on `--bg-selected` | Flat; the active tab takes the editor's tone, a 2 px accent line in the focused group |
-| Density | Rows 28 px, tab bar 42 px, status bar 44 px, rail 56 px | Rows 24 px, tab bar 32 px, status bar 28 px, rail 44 px |
-| Faces | The system UI face (SF Pro, Segoe UI Variable), SF Mono or Cascadia Code | Inter or Segoe UI; the key name and code in JetBrains Mono or Cascadia Code ("monospace leads") |
+1. **Soft ships.** Studio, the dense flat style drafted beside it, is dropped.
+2. **Every theme ships**, in a menu in Settings. The default is **Catppuccin Mocha** (Catppuccin, dark).
+3. **No contrast rule for themes.** The themes ship with their own colours; the polish bar's WCAG AA rule for every theme is removed.
+4. **Soft keeps its pill buttons and card panes**, the two exceptions to the polish bar's one control radius and flat panes.
+5. **The drawn pad takes the theme's colours.** It stays a dark device, in the theme's hue: the body, empty caps, knobs and print come from the theme's dark version, in light and dark alike. The OLED stays the hardware's black and white.
 
-Files: [proto/soft.css](proto/soft.css) and [proto/studio.css](proto/studio.css) hold shape only; neither names a colour.
+## The Soft style
 
-## Scales shared by both styles
+| | Soft |
+|---|---|
+| Mood | Apple's desktop apps: round, airy, calm |
+| Panes | Rounded cards (`--r-card` 14 px) with an 8 px gap on the window tone |
+| Controls | Borderless filled pills for buttons; 8 px (`--r`) for fields, tabs, rows and segments |
+| Floating things | Frosted (`--float-bg` with a blur), 16 px |
+| Editor | An inset rounded sheet a step apart from the chrome around it |
+| Tabs | Rounded chips; the focused group's active tab on `--bg-selected` |
+| Density | Rows 28 px, tab bar 42 px, status bar 44 px, rail 56 px |
+| Faces | The system UI face (SF Pro, Segoe UI Variable), SF Mono or Cascadia Code |
+
+File: [proto/soft.css](proto/soft.css) holds shape only; it names no colour.
+
+## Scales
 
 From [proto/tokens.css](proto/tokens.css).
 
@@ -29,25 +37,25 @@ From [proto/tokens.css](proto/tokens.css).
   |---|---|---|
   | `--fs-s` | 12 px | Captions, badges, hints, the status bar, section heads |
   | `--fs-m` | 13 px | Body text, controls and code (13 px suits a dense desktop tool read at arm's length; the editor's line height is 20 to 21 px) |
-  | `--fs-l` | 15 px | The command bar's field, dialog titles, Studio's key name |
-  | `--fs-xl` | 20 px | The one title per screen: the key name in Soft, room titles |
+  | `--fs-l` | 15 px | The command bar's field, dialog titles |
+  | `--fs-xl` | 20 px | The one title per screen: the key name, room titles |
 
   Weights: `--fw-regular` 400 and `--fw-strong` 600. The drawn pad's cap labels scale with the pad and are not on this scale.
 - **Spacing**: a 4 px base, `--sp-1` to `--sp-6` = 4, 8, 12, 16, 24, 32 px (Refactoring UI: a fixed scale, not ad hoc values).
-- **Radius**: one for controls (`--r`) and one for floating things (`--r-float`), as the polish bar asks. Soft adds `--r-card` for panes and the sheets inside them, and gives buttons a full pill; nested shapes use `calc(var(--r) - 2px)` so corners stay concentric.
+- **Radius**: `--r` for controls, `--r-float` for floating things, `--r-card` for panes and the sheets inside them, and a full pill for buttons; nested shapes use `calc(var(--r) - 2px)` so corners stay concentric.
 - **Motion** (Emil Kowalski): one duration `--dur` 160 ms and one easing `--ease` `cubic-bezier(.2, .8, .2, 1)` (a quick ease-out) for hovers, switches and splitter grips. `prefers-reduced-motion: reduce` sets `--dur` to 0. The pad's Rotate keeps its own 350 ms turn, since it shows where the keys go.
 - **Shadows**: only on floating things (`--shadow-float`) and on raised controls (`--shadow-control`: a switch knob, the chosen segment). Panes have none.
 
 ## Colour: three tiers
 
-Shaped after Material Design 3 (base, semantic and component tiers). [proto/themes.data.mjs](proto/themes.data.mjs) holds each theme's palette and how its colours map onto the roles; [proto/themes.mjs](proto/themes.mjs) reads it, checks contrast and writes [proto/themes.css](proto/themes.css) and the tables below. Run `node themes.mjs` in `proto/` after a change.
+Shaped after Material Design 3 (base, semantic and component tiers). [proto/themes.data.mjs](proto/themes.data.mjs) holds each theme's palette and how its colours map onto the roles; [proto/themes.mjs](proto/themes.mjs) reads it and writes [proto/themes.css](proto/themes.css) and the tables below. Run `node themes.mjs` in `proto/` after a change.
 
 1. **Base**: each theme's own palette, under the theme's own names and values, copied from its source (`--p-base`, `--p-mauve`, `--p-bg-dim` ...). Nothing in this tier is invented.
 2. **Semantic**: the roles a screen speaks in, per theme and scheme. Each role names one palette colour, or a tint of two of them (`color-mix`) where the theme has no colour for it: the selection fill (the accent over the editor, 16 % dark and 12 % light, unless the theme has a selection colour), its hover, and the error and warning banners. A role a theme leaves out takes the default in `themes.mjs`.
 
    | Role | What it is for |
    |---|---|
-   | `--bg-window` | Behind the panes: the rail, the status bar, Soft's gaps |
+   | `--bg-window` | Behind the panes: the rail, the status bar, the gaps between cards |
    | `--bg-pane`, `--bg-nav` | The editor pane and the navigator |
    | `--bg-chrome` | Tab bars, the path and key strip, the Problems panel |
    | `--bg-editor` | Where code is typed |
@@ -59,22 +67,23 @@ Shaped after Material Design 3 (base, semantic and component tiers). [proto/them
    | `--text`, `--text-muted`, `--text-faint` | Body; secondary; placeholders, line numbers, empty key numbers |
    | `--text-accent` | Text in the accent's hue on a pale fill (the selected tab) |
    | `--accent`, `--accent-hover`, `--text-on-accent` | The primary action's fill (Save, Deploy) and its label |
-   | `--accent-line` | Selection lines: the cap ring, an on switch, the focused tab's mark. It is the accent where that reaches 3:1 on the editor, else the accent's text colour (duckyPad light) |
+   | `--accent-line` | Selection lines: the cap ring, an on switch, the focused tab's mark. It is the accent where that stands out on the editor (3:1), else the accent's text colour (duckyPad light) |
    | `--focus-ring` | Keyboard focus, the same colour as `--accent-line` |
    | `--danger`, `--danger-solid`, `--danger-bg` | Error text, an error dot, an error banner |
    | `--warning`, `--warning-solid`, `--warning-bg` | Unsaved marks and the USE_UH fix bar |
    | `--success`, `--success-solid` | Connected, the header's OK dot |
-3. **Component**: roles of one control, from the semantic tier, in `tokens.css`: `--tab-active-bg`, `--tab-active-text`, `--row-selected-bg`, `--row-hover-bg`, `--cap-ring`, `--switch-on`, `--switch-off`, `--switch-knob`, `--seg-active-bg`, `--header-chrome`, `--float-bg`, `--scrim`, `--shadow-control`, `--shadow-float`, `--scrollbar`. The drawn pad's hardware colours (`--device-*`, `--metal`, `--oled`, `--cap-empty`) are fixed in every theme, as the app has them.
+   | `--device-top`, `--device-mid`, `--device-bot`, `--device-edge`, `--cap-empty`, `--metal`, `--metal-2`, `--silk` | The drawn pad's body, empty caps, knobs and print, from the theme's dark version in both schemes |
+3. **Component**: roles of one control, from the semantic tier, in `tokens.css`: `--tab-active-bg`, `--tab-active-text`, `--row-selected-bg`, `--row-hover-bg`, `--cap-ring`, `--switch-on`, `--switch-off`, `--switch-knob`, `--seg-active-bg`, `--header-chrome`, `--float-bg`, `--scrim`, `--shadow-control`, `--shadow-float`, `--scrollbar`. The OLED (`--oled`, `--oled-ink`) stays the hardware's black and white in every theme.
 
 ### The themes
 
-The four themes drafted earlier (Graphite, Amber, Sage, Iris) were made up; the owner asked for published ones instead, so they are gone. These are the published themes, with the versions used:
+The four themes drafted first (Graphite, Amber, Sage, Iris) were made up; the owner asked for published ones instead, so they are gone. These are the published themes, with the versions used:
 
 | Theme | Dark | Light | Accent used | Source |
 |---|---|---|---|---|
-| duckyPad | today's app | today's app | duckyPad yellow | `app/src/styles.css` (the B1 baseline, kept to compare) |
+| duckyPad | today's app | today's app | duckyPad yellow | `app/src/styles.css` (today's palette) |
 | One | One Dark Pro | One Light | blue | Binaryify/OneDark-Pro, akamud/vscode-theme-onelight, Atom One |
-| Catppuccin | Mocha | Latte | mauve | catppuccin/palette |
+| Catppuccin (default) | Mocha (default) | Latte | mauve | catppuccin/palette |
 | Tokyo Night | Night | Day | blue | folke/tokyonight.nvim |
 | Gruvbox | dark, medium | light, medium | orange | morhetz/gruvbox |
 | Dracula | Dracula | Alucard | purple | draculatheme.com/spec |
@@ -85,38 +94,24 @@ The four themes drafted earlier (Graphite, Amber, Sage, Iris) were made up; the 
 | Cobalt2 | Cobalt2 | none | yellow | wesbos/cobalt2-vscode |
 | Nord | Nord | none | frost blue | nordtheme.com |
 
-Cobalt2 and Nord publish no light version, so they show their dark version in light and Auto too, and the picker marks them "dark only". Each table under Token values names the palette colour every role takes.
-
-### Contrast
-
-`themes.mjs` checks 26 pairs in each theme and scheme (572 in all, over the 22 versions): body and muted text on every background they sit on (AA, 4.5:1), accent text on the editor and the selection, the label on the accent fill, error text on the editor, the chrome and its banner, and at 3:1 incidental text (placeholders, line numbers), `--accent-line` on the editor (WCAG 1.4.11) and the warning and success dots.
-
-The colours are the themes' own, so a miss is reported, not fixed: changing a colour would make the theme no longer the published one. 165 pairs fall short. Most are muted text (Dracula's Comment, Everforest's grey) and the light versions of Solarized, Tokyo Night, Rosé Pine and Everforest, which are low-contrast by design. GitHub, Catppuccin Mocha, Rosé Pine (dark) and duckyPad miss two or fewer. Each theme's misses are listed under its table.
+Cobalt2 and Nord publish no light version, so they show their dark version in light and Auto too, and the menu marks them "dark only". Each table under Token values names the palette colour every role takes.
 
 ## The polish bar
 
-From [polish.md](polish.md); how both styles stand.
+From [polish.md](polish.md); how Soft stands, with the gate 2 decisions.
 
-| Rule | Soft | Studio |
-|---|---|---|
-| Every colour is a token | Yes. The only raw colours are the drawn pad's, which are the hardware's | Yes, the same |
-| One accent, only for the primary action and the selection | Yes: Save and Deploy, the selected row, tab, cap, switch and menu item. The header card, chips and outline are neutral | Yes |
-| Panes told apart by tone; borders only on inputs and floating things | Yes; the code sheet keeps a hairline, as a field does | Yes |
-| At most four text sizes and two weights | Yes (`--fs-*`, `--fw-*`) | Yes |
-| One icon set, one stroke weight | Not yet: the prototype draws its own line icons at 1.6 to 2 px. B3 picks one set | The same |
-| One radius for controls and one for floating things; shadows only on floating things | Two exceptions to decide at gate 2: buttons are full pills, and panes are cards with `--r-card` | Yes |
-| One settings row pattern | Yes, Settings and the Device room | Yes |
-| Every text pair passes AA in every theme | No: published themes keep their own colours; `themes.mjs` lists each miss | The same |
-| Hover, focus and disabled states; focus always visible | Yes; the code area shows focus by its caret | Yes |
-| One duration and easing, none for reduced motion | Yes, except the pad's Rotate | Yes |
-| Empty, loading and error states for every region | Empty states for the editor and the user header; the rest is B3 | The same |
-
-## Questions for gate 2
-
-1. Which style ships: Soft or Studio?
-2. Which themes ship, and which is the default? The polish bar asks for AA in every theme; the published themes miss it in places (listed below). Ship them as they are, ship only those that pass, or keep the AA rule for the default theme only?
-3. In Soft, are the pill buttons and the card panes right, given that the polish bar asked for one control radius and flat panes?
-4. The drawn pad keeps its hardware colours in every theme. Should any theme tint it?
+| Rule | Soft |
+|---|---|
+| Every colour is a token | Yes. The only raw colours are the OLED's, which are the hardware's |
+| One accent, only for the primary action and the selection | Yes: Save and Deploy, the selected row, tab, cap, switch and menu item. The header card, chips and outline are neutral |
+| Panes told apart by tone; borders only on inputs and floating things | Yes; the code sheet keeps a hairline, as a field does |
+| At most four text sizes and two weights | Yes (`--fs-*`, `--fw-*`) |
+| One icon set, one stroke weight | Not yet: the prototype draws its own line icons at 1.6 to 2 px. B3 picks one set |
+| One radius for controls and one for floating things; shadows only on floating things | Yes, with the two exceptions the owner kept at gate 2: pill buttons and card panes |
+| One settings row pattern | Yes, Settings and the Device room |
+| Hover, focus and disabled states; focus always visible | Yes; the code area shows focus by its caret |
+| One duration and easing, none for reduced motion | Yes, except the pad's Rotate |
+| Empty, loading and error states for every region | Empty states for the editor and the user header; the rest is B3 |
 
 ## Token values
 
@@ -159,10 +154,6 @@ Today's app palette (app/src/styles.css), the B1 baseline. Source: `app/src/styl
 | `--warning-bg` | `#f2ebe0` warn 12% + surface | `#3b362e` warn 12% + surface |
 | `--success-solid` | `#157347` ok | `#4fcb8c` ok |
 
-Light: every checked pair passes.
-
-Dark: every checked pair passes.
-
 ### One
 
 One Dark Pro (Binaryify/OneDark-Pro) and One Light (akamud/vscode-theme-onelight), the VS Code ports of Atom One. Source: <https://raw.githubusercontent.com/Binaryify/OneDark-Pro/master/themes/OneDark-Pro.json>, <https://raw.githubusercontent.com/akamud/vscode-theme-onelight/master/themes/OneLight.json>, <https://raw.githubusercontent.com/atom/one-dark-syntax/master/styles/colors.less>, <https://raw.githubusercontent.com/atom/one-light-syntax/master/styles/colors.less>.
@@ -197,10 +188,6 @@ One Dark Pro (Binaryify/OneDark-Pro) and One Light (akamud/vscode-theme-onelight
 | `--warning-solid` | `#c18401` hue-6-2 | `#d19a66` hue-6 |
 | `--warning-bg` | `#f3ecdc` hue-6-2 12% + editor.background | `#3c393a` hue-6 12% + editor.background |
 | `--success-solid` | `#50a14f` hue-4 | `#98c379` hue-4 |
-
-Light: 10 pairs under the bar, kept as published: text-muted on bg-window 4.35:1 (needs 4.5); text-muted on bg-nav 4.35:1 (needs 4.5); text-muted on bg-chrome 4.35:1 (needs 4.5); text-muted on bg-control 3.78:1 (needs 4.5); text-muted on bg-selected 4.37:1 (needs 4.5); text-accent on bg-editor 3.88:1 (needs 4.5); text-accent on bg-selected 3.38:1 (needs 4.5); text-on-accent on accent 4.18:1 (needs 4.5); warning-solid on bg-nav 2.66:1 (needs 3); success-solid on bg-nav 2.67:1 (needs 3).
-
-Dark: 13 pairs under the bar, kept as published: text-muted on bg-window 4.38:1 (needs 4.5); text-muted on bg-nav 4.38:1 (needs 4.5); text-muted on bg-chrome 4.38:1 (needs 4.5); text-muted on bg-editor 3.98:1 (needs 4.5); text-muted on bg-raised 4.38:1 (needs 4.5); text-muted on bg-control 3.72:1 (needs 4.5); text-muted on bg-selected 2.97:1 (needs 4.5); text-accent on bg-selected 4.42:1 (needs 4.5); danger on bg-editor 4.38:1 (needs 4.5); danger on danger-bg 3.87:1 (needs 4.5); text-faint on bg-editor 2.70:1 (needs 3); text-faint on bg-chrome 2.97:1 (needs 3); text-faint on bg-nav 2.97:1 (needs 3).
 
 ### Catppuccin
 
@@ -237,10 +224,6 @@ Mocha (dark) and Latte (light), mauve accent. Source: <https://raw.githubusercon
 | `--warning-bg` | `#ede5db` yellow 12% + base | `#38363d` yellow 12% + base |
 | `--success-solid` | `#40a02b` green | `#a6e3a1` green |
 
-Light: 6 pairs under the bar, kept as published: text-muted on bg-control 4.05:1 (needs 4.5); text-accent on bg-selected 4.05:1 (needs 4.5); danger on bg-chrome 4.46:1 (needs 4.5); danger on danger-bg 4.06:1 (needs 4.5); warning-solid on bg-nav 2.15:1 (needs 3); success-solid on bg-nav 2.75:1 (needs 3).
-
-Dark: every checked pair passes.
-
 ### Tokyo Night
 
 Night (dark) and Day (light), folke/tokyonight.nvim. Source: <https://raw.githubusercontent.com/folke/tokyonight.nvim/main/extras/lua/tokyonight_night.lua>, <https://raw.githubusercontent.com/folke/tokyonight.nvim/main/extras/lua/tokyonight_day.lua>.
@@ -275,10 +258,6 @@ Night (dark) and Day (light), folke/tokyonight.nvim. Source: <https://raw.github
 | `--warning-solid` | `#8c6c3e` yellow | `#e0af68` yellow |
 | `--warning-bg` | `#d7d4d3` yellow 12% + bg | `#322d2e` yellow 12% + bg |
 | `--success-solid` | `#587539` green | `#9ece6a` green |
-
-Light: 17 pairs under the bar, kept as published: text on bg-window 3.99:1 (needs 4.5); text on bg-nav 3.99:1 (needs 4.5); text on bg-chrome 3.99:1 (needs 4.5); text on bg-control 3.52:1 (needs 4.5); text on bg-selected 3.28:1 (needs 4.5); text-muted on bg-window 3.27:1 (needs 4.5); text-muted on bg-nav 3.27:1 (needs 4.5); text-muted on bg-chrome 3.27:1 (needs 4.5); text-muted on bg-editor 3.71:1 (needs 4.5); text-muted on bg-raised 3.71:1 (needs 4.5); text-muted on bg-control 2.89:1 (needs 4.5); text-muted on bg-selected 2.69:1 (needs 4.5); text-accent on bg-selected 3.28:1 (needs 4.5); text-on-accent on accent 3.11:1 (needs 4.5); danger on bg-editor 3.79:1 (needs 4.5); danger on bg-chrome 3.34:1 (needs 4.5); danger on danger-bg 3.34:1 (needs 4.5).
-
-Dark: every checked pair passes.
 
 ### Gruvbox
 
@@ -315,10 +294,6 @@ Dark and light, morhetz/gruvbox (medium contrast); bright accents in dark, faded
 | `--warning-bg` | `#f3e2b2` faded_yellow 12% + light0 | `#413a29` bright_yellow 12% + dark0 |
 | `--success-solid` | `#79740e` faded_green | `#b8bb26` bright_green |
 
-Light: 9 pairs under the bar, kept as published: text-muted on bg-window 3.55:1 (needs 4.5); text-muted on bg-nav 3.87:1 (needs 4.5); text-muted on bg-chrome 3.87:1 (needs 4.5); text-muted on bg-editor 4.29:1 (needs 4.5); text-muted on bg-raised 4.42:1 (needs 4.5); text-muted on bg-control 3.55:1 (needs 4.5); text-muted on bg-selected 3.60:1 (needs 4.5); text-faint on bg-chrome 2.92:1 (needs 3); text-faint on bg-nav 2.92:1 (needs 3).
-
-Dark: 6 pairs under the bar, kept as published: text-muted on bg-raised 4.17:1 (needs 4.5); text-muted on bg-control 4.17:1 (needs 4.5); text-muted on bg-selected 4.09:1 (needs 4.5); danger on bg-editor 4.29:1 (needs 4.5); danger on bg-chrome 3.82:1 (needs 4.5); danger on danger-bg 3.87:1 (needs 4.5).
-
 ### Dracula
 
 Dracula (dark) and Alucard (light), the official spec. Source: <https://draculatheme.com/spec>.
@@ -353,10 +328,6 @@ Dracula (dark) and Alucard (light), the official spec. Source: <https://draculat
 | `--warning-solid` | `#a34d14` Orange | `#ffb86c` Orange |
 | `--warning-bg` | `#f4e6d1` Orange 12% + Background | `#423b3c` Orange 12% + Background |
 | `--success-solid` | `#14710a` Green | `#50fa7b` Green |
-
-Light: 6 pairs under the bar, kept as published: text-muted on bg-window 4.19:1 (needs 4.5); text-muted on bg-control 4.19:1 (needs 4.5); text-muted on bg-selected 3.75:1 (needs 4.5); text-accent on bg-selected 4.05:1 (needs 4.5); danger on bg-chrome 4.14:1 (needs 4.5); danger on danger-bg 4.21:1 (needs 4.5).
-
-Dark: 9 pairs under the bar, kept as published: text-muted on bg-window 3.68:1 (needs 4.5); text-muted on bg-nav 3.36:1 (needs 4.5); text-muted on bg-chrome 3.36:1 (needs 4.5); text-muted on bg-editor 3.03:1 (needs 4.5); text-muted on bg-raised 2.51:1 (needs 4.5); text-muted on bg-control 2.51:1 (needs 4.5); text-muted on bg-selected 1.94:1 (needs 4.5); text-accent on bg-selected 3.79:1 (needs 4.5); danger on danger-bg 4.04:1 (needs 4.5).
 
 ### Solarized
 
@@ -393,10 +364,6 @@ Dark and light, Ethan Schoonover. Source: <https://ethanschoonover.com/solarized
 | `--warning-bg` | `#f4e9c8` yellow 12% + base3 | `#163630` yellow 12% + base03 |
 | `--success-solid` | `#859900` green | `#859900` green |
 
-Light: 22 pairs under the bar, kept as published: text on bg-window 4.39:1 (needs 4.5); text on bg-nav 4.39:1 (needs 4.5); text on bg-chrome 4.39:1 (needs 4.5); text on bg-control 3.68:1 (needs 4.5); text on bg-selected 4.36:1 (needs 4.5); text-muted on bg-window 3.64:1 (needs 4.5); text-muted on bg-nav 3.64:1 (needs 4.5); text-muted on bg-chrome 3.64:1 (needs 4.5); text-muted on bg-editor 4.13:1 (needs 4.5); text-muted on bg-raised 4.13:1 (needs 4.5); text-muted on bg-control 3.04:1 (needs 4.5); text-muted on bg-selected 3.61:1 (needs 4.5); text-accent on bg-selected 4.36:1 (needs 4.5); text-on-accent on accent 3.41:1 (needs 4.5); danger on bg-editor 4.29:1 (needs 4.5); danger on bg-chrome 3.77:1 (needs 4.5); danger on danger-bg 3.71:1 (needs 4.5); text-faint on bg-editor 2.48:1 (needs 3); text-faint on bg-chrome 2.18:1 (needs 3); text-faint on bg-nav 2.18:1 (needs 3); warning-solid on bg-nav 2.62:1 (needs 3); success-solid on bg-nav 2.62:1 (needs 3).
-
-Dark: 14 pairs under the bar, kept as published: text-muted on bg-nav 4.11:1 (needs 4.5); text-muted on bg-chrome 4.11:1 (needs 4.5); text-muted on bg-raised 4.11:1 (needs 4.5); text-muted on bg-control 4.11:1 (needs 4.5); text-muted on bg-selected 3.85:1 (needs 4.5); text-accent on bg-editor 4.08:1 (needs 4.5); text-accent on bg-selected 3.31:1 (needs 4.5); text-on-accent on accent 4.08:1 (needs 4.5); danger on bg-editor 3.25:1 (needs 4.5); danger on bg-chrome 2.81:1 (needs 4.5); danger on danger-bg 3.14:1 (needs 4.5); text-faint on bg-editor 2.79:1 (needs 3); text-faint on bg-chrome 2.42:1 (needs 3); text-faint on bg-nav 2.42:1 (needs 3).
-
 ### Rosé Pine
 
 Rosé Pine (dark) and Dawn (light), iris accent. Source: <https://raw.githubusercontent.com/rose-pine/palette/main/palette.json>.
@@ -431,10 +398,6 @@ Rosé Pine (dark) and Dawn (light), iris accent. Source: <https://raw.githubuser
 | `--warning-solid` | `#ea9d34` gold | `#f6c177` gold |
 | `--warning-bg` | `#fcefdc` gold 12% + surface | `#342b2e` gold 12% + base |
 | `--success-solid` | `#286983` pine | `#9ccfd8` foam |
-
-Light: 17 pairs under the bar, kept as published: text-muted on bg-window 3.67:1 (needs 4.5); text-muted on bg-nav 4.02:1 (needs 4.5); text-muted on bg-chrome 4.02:1 (needs 4.5); text-muted on bg-editor 4.23:1 (needs 4.5); text-muted on bg-raised 4.23:1 (needs 4.5); text-muted on bg-control 3.67:1 (needs 4.5); text-muted on bg-selected 3.73:1 (needs 4.5); text-accent on bg-editor 4.23:1 (needs 4.5); text-accent on bg-selected 3.73:1 (needs 4.5); text-on-accent on accent 3.65:1 (needs 4.5); danger on bg-editor 4.04:1 (needs 4.5); danger on bg-chrome 3.84:1 (needs 4.5); danger on danger-bg 3.60:1 (needs 4.5); text-faint on bg-editor 2.87:1 (needs 3); text-faint on bg-chrome 2.73:1 (needs 3); text-faint on bg-nav 2.73:1 (needs 3); warning-solid on bg-nav 2.05:1 (needs 3).
-
-Dark: 1 pair under the bar, kept as published: text-muted on bg-selected 4.03:1 (needs 4.5).
 
 ### GitHub
 
@@ -471,10 +434,6 @@ GitHub Dark Default and Light Default (primer/github-vscode-theme, Primer primit
 | `--warning-bg` | `#f3ede0` fgColor-attention 12% + bgColor-default | `#252118` fgColor-attention 12% + bgColor-default |
 | `--success-solid` | `#1a7f37` fgColor-success | `#3fb950` fgColor-success |
 
-Light: 2 pairs under the bar, kept as published: text-accent on bg-selected 4.38:1 (needs 4.5); danger on danger-bg 4.47:1 (needs 4.5).
-
-Dark: every checked pair passes.
-
 ### Everforest
 
 Dark medium and light medium, sainnhe/everforest. Source: <https://raw.githubusercontent.com/sainnhe/everforest/master/palette.md>.
@@ -509,10 +468,6 @@ Dark medium and light medium, sainnhe/everforest. Source: <https://raw.githubuse
 | `--warning-solid` | `#dfa000` yellow | `#dbbc7f` yellow |
 | `--warning-bg` | `#f9ecc8` yellow 12% + bg0 | `#424543` yellow 12% + bg0 |
 | `--success-solid` | `#35a77c` aqua | `#83c092` aqua |
-
-Light: 17 pairs under the bar, kept as published: text on bg-control 4.29:1 (needs 4.5); text-muted on bg-window 2.77:1 (needs 4.5); text-muted on bg-nav 2.90:1 (needs 4.5); text-muted on bg-chrome 2.90:1 (needs 4.5); text-muted on bg-editor 3.08:1 (needs 4.5); text-muted on bg-raised 3.08:1 (needs 4.5); text-muted on bg-control 2.55:1 (needs 4.5); text-muted on bg-selected 2.88:1 (needs 4.5); text-on-accent on accent 2.69:1 (needs 4.5); danger on bg-editor 3.04:1 (needs 4.5); danger on bg-chrome 2.86:1 (needs 4.5); danger on danger-bg 2.72:1 (needs 4.5); text-faint on bg-editor 2.56:1 (needs 3); text-faint on bg-chrome 2.41:1 (needs 3); text-faint on bg-nav 2.41:1 (needs 3); warning-solid on bg-nav 2.00:1 (needs 3); success-solid on bg-nav 2.63:1 (needs 3).
-
-Dark: 8 pairs under the bar, kept as published: text-muted on bg-chrome 4.44:1 (needs 4.5); text-muted on bg-raised 4.44:1 (needs 4.5); text-muted on bg-control 3.86:1 (needs 4.5); text-muted on bg-selected 3.49:1 (needs 4.5); text-accent on bg-selected 4.25:1 (needs 4.5); danger on bg-chrome 3.95:1 (needs 4.5); danger on danger-bg 3.94:1 (needs 4.5); text-faint on bg-chrome 2.78:1 (needs 3).
 
 ### Cobalt2
 
@@ -549,8 +504,6 @@ Wes Bos; dark only (the theme has no light version). Source: <https://raw.github
 | `--warning-bg` | `#354140` keyword 12% + editor.background |
 | `--success-solid` | `#a5ff90` string |
 
-Dark: 4 pairs under the bar, kept as published: text-muted on bg-control 4.28:1 (needs 4.5); text-muted on bg-selected 3.37:1 (needs 4.5); danger on bg-editor 4.48:1 (needs 4.5); danger on danger-bg 4.00:1 (needs 4.5).
-
 ### Nord
 
 Arctic Ice Studio; dark only (Nord has no light theme). Source: <https://www.nordtheme.com/docs/colors-and-palettes>.
@@ -585,7 +538,5 @@ Arctic Ice Studio; dark only (Nord has no light theme). Source: <https://www.nor
 | `--warning-solid` | `#ebcb8b` nord13 |
 | `--warning-bg` | `#454649` nord13 12% + nord0 |
 | `--success-solid` | `#a3be8c` nord14 |
-
-Dark: 4 pairs under the bar, kept as published: text-accent on bg-selected 4.31:1 (needs 4.5); danger on bg-editor 3.05:1 (needs 4.5); danger on bg-chrome 2.46:1 (needs 4.5); danger on danger-bg 2.75:1 (needs 4.5).
 
 <!-- tokens:end -->

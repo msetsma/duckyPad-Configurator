@@ -23,9 +23,9 @@
   --scrollbar: var(--border-strong);
   --seg-active-bg: light-dark(var(--bg-editor), var(--bg-control-hover));
 
-  /* The drawn pad: the hardware's colours, the same in every theme. */
-  --device-top: #2b2d31; --device-mid: #1c1d20; --device-bot: #141517; --device-edge: #0b0b0c;
-  --metal: #dadde1; --metal-2: #8f949b; --oled: #030304; --oled-ink: #f3f5f7; --silk: #c3c7ce; --cap-empty: #2a2c30;
+  /* The drawn pad: themes.css tints the body, caps, knobs and print with the theme (owner gate 2).
+     The OLED stays the hardware's black and white. */
+  --oled: #030304; --oled-ink: #f3f5f7;
 
   /* The prototype's older names, kept so proto.css reads the same; each is a semantic role. */
   --g0: var(--bg-window); --g1: var(--bg-pane); --g2: var(--bg-nav); --g3: var(--bg-control); --g4: var(--bg-control-hover);

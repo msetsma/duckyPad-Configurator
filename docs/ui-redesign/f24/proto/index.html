@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-style="soft">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,11 +8,10 @@
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="proto.css">
 <link rel="stylesheet" href="soft.css">
-<link rel="stylesheet" href="studio.css">
 <script src="appearance.js"></script>
 </head>
 <body>
-<!-- F24 D3: the Pad navigator in two styles and four themes. Throwaway: app/src never imports this folder. -->
+<!-- F24 D3: the Pad navigator in the Soft style and the published themes. Throwaway: app/src never imports this folder. -->
 <div class="switcher" role="toolbar" aria-label="Prototype">
   <span class="switcher-title">F24 prototype · Pad navigator</span>
   <span id="look"></span>
@@ -22,6 +21,6 @@
 <script src="fixture.js"></script>
 <script src="header.js"></script>
 <script src="proto.js"></script>
-<script>document.getElementById('look').innerHTML = ['style', 'theme', 'scheme'].map(lookPickerHtml).join('');</script>
+<script>document.getElementById('look').innerHTML = ['theme', 'scheme'].map(lookPickerHtml).join('');</script>
 </body>
 </html>
