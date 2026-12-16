@@ -27,7 +27,7 @@ Preconditions:
 
 - **Duplicate.** `page.getByRole('button', { name: 'Profile actions', exact: true }).click()`, then `page.getByRole('menuitem', { name: 'Duplicate', exact: true }).click()`. A dialog with the name `Coding` says it is "taken by profile 1" and `Duplicate profile` is disabled. Fill `dialog.getByRole('textbox')` with `Coding2` and press Enter. The tab `Coding2` is selected and has Coding's keys.
 - **Rename.** Profile actions, `Rename`; fill `CODE TWO`; Enter. The tab `CODE TWO` is selected.
-- **Move.** Profile actions, `Move up`. `page.getByRole('tab').nth(0)` reads `CODE TWO`.
+- **Move.** Profile actions, `Move up`. `page.getByRole('tablist', { name: 'Profiles' }).getByRole('tab').nth(0)` reads `CODE TWO`.
 - **Palette.** `page.keyboard.press('ControlOrMeta+k')`, type `rename`, Enter. The dialog `Rename profile` opens for the selected profile.
 - **Remove.** Profile actions, `Remove`. The alertdialog asks "Remove profile "CODE TWO" and all its keys?" with `Cancel` focused. Choose `Remove profile`. The tab is gone.
 - **New.** `New profile`; fill `Verify`; Enter. The tab `Verify` is selected, its keys empty; the Unsaved mark shows.

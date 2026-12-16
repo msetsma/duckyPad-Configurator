@@ -13,7 +13,7 @@ A user copies a key (its name, colour, options and both scripts) and pastes it i
 ## How to get to it (user POV)
 
 - Ctrl+C and Ctrl+V on the pad with a key selected (not in the script box: there they copy text).
-- **Copy key** and **Paste key** in the Key tab of the inspector.
+- **Copy key** and **Paste key** in the key strip's **Key menu** (over the script, F24).
 - Undo: Ctrl+Z, or the **Undo paste** button.
 
 ## Driving it with dpv
@@ -22,8 +22,8 @@ Preconditions:
 
 - Baseline state. Open `pro_typical` as Pro. Coding's key 1 has an On Release script (`key1-release.txt` in the seed).
 
-- **Copy.** Select Coding's key 1: `page.getByRole('button', { name: /^Key 1,/ }).click()` and wait for `aria-pressed="true"`. Press `ControlOrMeta+c` with the pad focused. `page.getByRole('button', { name: 'Paste key' })` is enabled.
-- **Paste into an empty slot.** Choose the `Gaming` tab, select an empty slot (`page.getByRole('button', { name: /^Key \d+, empty$/ }).first()`), press `ControlOrMeta+v`. The slot's name is key 1's; the Script tab shows both scripts (the On Release tab reads "On Release, has a script").
+- **Copy.** Select Coding's key 1: `page.getByRole('button', { name: /^Key 1,/ }).click()` and wait for `aria-pressed="true"`. Press `ControlOrMeta+c` with the pad focused. Open `page.getByRole('button', { name: 'Key menu' })`: `getByRole('menuitem', { name: 'Paste key' })` is enabled; press Escape.
+- **Paste into an empty slot.** Choose the `Gaming` tab, select an empty slot (`page.getByRole('button', { name: /^Key \d+, empty$/ }).first()`), press `ControlOrMeta+v`. The slot's name is key 1's; the editor shows both scripts (the On Release tab reads "On Release, has a script").
 - **Undo.** Press `ControlOrMeta+z`. The slot reads `empty` again. Paste again for the Save.
 - **Save and proof.** `Control+s`, answer the preview with `Save`, "Done!". On disk under `profile_Gaming/`: `key<n>.txt` and `key<n>-release.txt` equal Coding's `key1.txt` and `key1-release.txt`. `ctx.keep` both.
 

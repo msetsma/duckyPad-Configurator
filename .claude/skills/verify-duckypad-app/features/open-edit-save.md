@@ -25,8 +25,8 @@ Preconditions:
 - `scripts/drives/open-edit-save.mjs` runs every step below; copy it for variants.
 
 - **Open.** Queue the folder and choose Open folder. `ctx.pick(join(ctx.run.seed, 'dp20_typical'))`, then `page.getByRole('button', { name: 'Open folder', exact: true }).click()`. The alertdialog says "made from": choose `Open as 2020`; then "use this backup on": choose `Use on 2020`. The status bar reads "Local folder (duckyPad 2020)" and the heading `Default` shows.
-- **Select a key.** `page.getByRole('button', { name: /^Key 1,/ }).click()`, then the `Script` tab. The `On Press script` textbox reads `STRING key 1`.
-- **Edit.** Click the textbox, press `Control+End`, type `\nSTRING verified <time>`. The Script region's status reads "Code seems OK..." and the Unsaved mark shows.
+- **Select a key.** `page.getByRole('button', { name: /^Key 1,/ }).click()`. The key opens in the editor (F24): the `On Press script` textbox reads `STRING key 1` and has the focus, the cursor at the end.
+- **Edit.** Type `\nSTRING verified <time>`. The Problems panel's status reads "Code seems OK..." and the Unsaved mark shows.
 - **Error path.** Type a line `NOPE` instead. The status reads "Unknown command: NOPE"; Save stops with an error that names the key and the line, and nothing is written (the key's `.txt` is unchanged on disk).
 - **Save.** Press `Control+s`. The alertdialog with the changed profiles appears: `ctx.aria` it, then choose `Save`. The status bar reads "Done!" and the Unsaved mark is gone.
 - **Proof.** Read `profile_Default/key1.txt` from disk: it ends with the typed line. `profile_Default/key1.dsb` exists. `ctx.run.appData/profile_backups/` has a new `duckyPad_backup_<time>` folder and its `_device_before_save` copy. `ctx.keep` the profile folder; screenshots before and after Save.

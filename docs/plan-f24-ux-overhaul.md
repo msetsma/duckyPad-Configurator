@@ -58,6 +58,10 @@ Owner gate 1 (2026-12-15): the owner picked the **Pad navigator** and asked for 
 
 The style half is written: the Soft style (after Apple's desktop apps and the owner's ask for a softer look) and twelve published themes (One, Catppuccin, Tokyo Night, Gruvbox, Dracula, Solarized, Rosé Pine, GitHub, Everforest, Cobalt2, Nord, and today's duckyPad palette), each with its official light version where one exists (owner request: no made-up themes), as three token tiers that `proto/themes.mjs` writes from `proto/themes.data.mjs` and tints the drawn pad with. The owner passed gate 2 on 2026-12-15: Soft ships (Studio dropped), every theme ships in a Settings menu with Catppuccin Mocha the default, themes keep their own colours with no contrast rule, Soft keeps its pill buttons and card panes, and the pad takes the theme's colours (a silver case in light, a lifted dark case in dark). [style.md](ui-redesign/f24/style.md) has the decisions, the scales, every token and the polish bar. The prototype also gained the user header's card, tab and links (owner request).
 
+### Status on 2026-12-16
+
+B1 to B3 are built on branch `feat/f24-new-ui`, in one PR (owner decision 2026-12-16), which waits for the owner's review. The page follows the prototype: the rooms rail, the Pad navigator (header card, profile list, the pad with Rotate and Pad or Flat, knobs and modules under it), editor tabs in up to three groups with a path row, a one-line key strip and a Problems panel, the Device and Settings rooms, the Soft style and the twelve themes with Catppuccin Mocha the default. The core and its protocol did not change, so these stay out until a protocol change brings them: a hint on every key (the page shows a hint only for scripts it has seen), the header's "used by N keys", and live text in groups that are not focused (they show the last text the page saw, read-only). The PR lists every deviation from the prototype.
+
 Each B step brings its jobs to their [jobs.md](ui-redesign/f24/jobs.md) target. Tests follow [testing.md](testing.md); this plan carries no test plan.
 
 ## D1. Jobs, targets and a measured baseline (done)
@@ -91,20 +95,20 @@ Each B step brings its jobs to their [jobs.md](ui-redesign/f24/jobs.md) target. 
 
 ## B2. feat(app): the new screen
 
-- [ ] Depends on: B1.
-- [ ] Files: `app/src/App.tsx`, new region components in `app/src/shell/`, `app/src/Inspector.tsx`, `app/src/KeySettings.tsx`, `app/src/builder/`, `app/src/editor/ScriptEditor.tsx`, `app/src/SnippetLibrary.tsx`, `app/src/PadStage.tsx`, `app/src/PadSide.tsx`, `app/src/ProfileGrid.tsx`, `app/src/ProfileList.tsx`, `app/src/keyGrid.ts`.
-- [ ] Change: build the chosen layout's regions and navigation. Selecting a key puts the cursor in its script with the whole script in view. Key name, colour and flags move to a compact strip; the action builder and snippets insert at the cursor from one place; the Key, Script, Profile and Snippets tabs go. Each key shows its name and a hint of its action, each knob its turn and press actions, and the expansion module its channels.
-- [ ] Result: the editor-first screen with a pad that reads as the profile.
+- [x] Depends on: B1.
+- [x] Files: `app/src/App.tsx`, new region components in `app/src/shell/`, `app/src/Inspector.tsx`, `app/src/KeySettings.tsx`, `app/src/builder/`, `app/src/editor/ScriptEditor.tsx`, `app/src/SnippetLibrary.tsx`, `app/src/PadStage.tsx`, `app/src/PadSide.tsx`, `app/src/ProfileGrid.tsx`, `app/src/ProfileList.tsx`, `app/src/keyGrid.ts`.
+- [x] Change: build the chosen layout's regions and navigation. Selecting a key puts the cursor in its script with the whole script in view. Key name, colour and flags move to a compact strip; the action builder and snippets insert at the cursor from one place; the Key, Script, Profile and Snippets tabs go. Each key shows its name and a hint of its action, each knob its turn and press actions, and the expansion module its channels.
+- [x] Result: the editor-first screen with a pad that reads as the profile.
 - [ ] Owner review before merge.
 
 ## B3. feat(app): device view, states, new style, cleanup
 
-- [ ] Depends on: B2.
-- [ ] Files: `app/src/DeviceControls.tsx`, `app/src/DevicePicker.tsx`, `app/src/StatusBar.tsx`, `app/src/MoreMenu.tsx`, a new `app/src/device/` view, `app/src/EmptyState.tsx`, `app/src/styles/`, `app/src/styles/themes/`, `app/src/icons.tsx`, dead components and styles.
-- [ ] Change: Connect, Open folder, firmware, flashing and backups move to one device view; the status bar keeps the device name, the unsaved state, Save and Deploy. Each region gets empty, loading and error states. Apply the D3 style as the default theme and add the picked themes. Delete what no region imports (`pnpm depcruise`, `tsc`).
-- [ ] Result: the app matches the D3 screenshots, with every action in one place.
+- [x] Depends on: B2.
+- [x] Files: `app/src/DeviceControls.tsx`, `app/src/DevicePicker.tsx`, `app/src/StatusBar.tsx`, `app/src/MoreMenu.tsx`, a new `app/src/device/` view, `app/src/EmptyState.tsx`, `app/src/styles/`, `app/src/styles/themes/`, `app/src/icons.tsx`, dead components and styles.
+- [x] Change: Connect, Open folder, firmware, flashing and backups move to one device view; the status bar keeps the device name, the unsaved state, Save and Deploy. Each region gets empty, loading and error states. Apply the D3 style as the default theme and add the picked themes. Delete what no region imports (`pnpm depcruise`, `tsc`).
+- [x] Result: the app matches the D3 screenshots, with every action in one place.
 - [ ] Owner review before merge.
-- [ ] Records: move the F24 and F23 rows from [roadmap.md](roadmap.md) to the archive.
+- [x] Records: move the F24 and F23 rows from [roadmap.md](roadmap.md) to the archive.
 
 ## What stays unproven
 
