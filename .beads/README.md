@@ -17,30 +17,31 @@ You do not need `bd` to contribute: work, commit and open pull requests as usual
 
 ## A normal task
 
-1. The agent runs `bd sync` and picks an issue from `bd ready`.
-2. It claims the issue under its branch name. Other agents on this machine are then refused.
-3. It does the work and opens a pull request. New bugs that it finds become new issues.
-4. After the merge, it closes the issue with the pull request number and runs `bd sync`.
+1. The agent runs `bd sync --remote origin` and checks `bd ready` for blockers. It reads the issue to check whether it needs a device or a decision from you.
+2. Each agent claims its issue under a unique task branch name and syncs. Two sessions using one branch name count as the same worker.
+3. Before pausing for review, the agent adds the PR number, branch and next step to the issue and syncs. This also sends any new issues it filed.
+4. After the merge, the agent checks it still owns the issue, closes it with the PR number and syncs. Merging a PR alone does not close a Beads issue.
 
 ## Change machines
 
-Work on one machine at a time. Run `bd sync` on the machine you leave, then `bd sync` on the one you move to. If you forget the first one, the second machine does not see the latest changes; nothing is lost, so sync both when you can. If both machines changed the same field of an issue, the later change wins.
+Work on one machine at a time. Have agents finish or pause, run `bd sync --remote origin` on the machine you leave, then run it on the next machine. Here `origin` is the Beads remote in the issues repo. Git has its own origin for code. If you forgot the first sync, go back and do it before editing on the second machine. Stop on a failed sync or conflict.
 
 ## Set up a machine
 
 1. Install `bd` 1.4.0. Use the same version on every machine.
-2. Check that git reaches the shared copy **from your home folder**: `git ls-remote git@github.com:msetsma/duckyPad-Configurator-issues.git`. On a computer with more than one GitHub key this can work in a project folder and fail elsewhere; `bd` needs it to work everywhere.
-3. In the main checkout, before any other `bd` command, run `bd bootstrap --yes`. Do this once per machine, not per worktree.
-4. Run `bd list`. It must show the issues.
+2. Run `git ls-remote git@github.com:msetsma/duckyPad-Configurator-issues.git` **from your home folder**. On a computer with multiple GitHub keys, access can work inside a project folder and fail elsewhere. Beads needs access from both.
+3. In the main checkout, run `bd bootstrap --dry-run`. Expect a clone from `msetsma/duckyPad-Configurator-issues` on a fresh machine. If it proposes a fresh empty database, stop.
+4. Run `bd bootstrap --yes` once in that checkout. Verify `bd dolt remote list` and `bd list --status all --limit 0`. In linked worktrees, `bd where` should point to the same database. Start new work from current master so the agent instructions are present.
 
 ## If something is wrong
 
 | You see | Do this |
 |---|---|
-| `no beads database found` | Run `bd bootstrap --yes` in the main checkout. |
-| "Nothing to do" from bootstrap, but no issues | The local database is empty and not connected. Move `.beads/embeddeddolt/` out of the repo and run bootstrap again. |
-| `Repository not found` | Git uses the wrong GitHub key. See step 2 of the setup. |
-| A sync asks for `--yes` | Stop. The database is not connected; see the second row. |
-| An issue stays claimed by an agent that is gone | Ask an agent to unclaim it under the name that `bd show <id>` gives as the assignee. |
+| `no beads database found` | Follow the setup steps in the main checkout. |
+| "Nothing to do" from bootstrap, but no issues | Check `bd where`, `bd dolt remote list` and `bd list --status all --limit 0`. Preserve the whole `.beads` directory before attempting recovery. Never replace a database with unsynced work. |
+| `Repository not found` | Check repository access and the GitHub key as in step 2. |
+| `Filename too long` before credential hints on Windows | Use a short main checkout path or enable Git long paths for the process running Beads. |
+| A sync asks for `--yes` | Stop and check the database location and remote as in the second row. |
+| An issue stays claimed by an agent that is gone | Check for an open PR and confirm the worker stopped. Authorize recovery explicitly using the original claim name and `--if-assignee`. |
 
 The beads git hooks are not installed, on purpose: they break this repo's own hooks. Never run `bd init` here.

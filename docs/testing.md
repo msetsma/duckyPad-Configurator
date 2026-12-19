@@ -29,6 +29,18 @@ It picks the groups from the files changed since `origin/master` (as a hook: sin
 
 No Python lint config (such as ruff settings) is in the repo, because the clean-python gate checks every Python edit.
 
+## Beads workflow on Windows
+
+When changing the Beads instructions, startup hook or pinned version, run
+`pwsh -NoProfile -File tests/Test-Beads.ps1` from the repo root. This optional
+check needs PowerShell 7.3+, Git for Windows and Beads 1.4.0 through mise.
+Contributors without Beads can skip it.
+
+The script uses synthetic issues, a local file remote, two temporary checkouts
+and four linked worktrees. It checks startup, filtering, ownership and sync.
+Some checks reproduce behaviors the instructions guard against, including
+direct claims on blocked work. Recheck those assumptions on upgrades.
+
 ## Release checks
 
 Run on the candidate commit, before tagging. GitHub Actions is disabled on the fork, so these are local.
