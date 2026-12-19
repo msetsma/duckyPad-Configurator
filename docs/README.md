@@ -15,11 +15,11 @@ This folder documents how the duckyPad Configurator works (the new app's version
 | [device-test-session.md](device-test-session.md) | One ordered session of every check still owed a real duckyPad or the owner's machine: setup, steps, expected results, what each result closes |
 | [logging.md](logging.md) | Feature F16: the log format, files and levels of the core process, `push` and the MCP server, Save step times, what never goes into a log |
 | [firmware-update.md](firmware-update.md) | Feature F17: the `flash` command and the new app's firmware button, research, recovery, device checklist. Kept: `service_layer.flash` shows its recovery and DFU sections to users |
-| [roadmap.md](roadmap.md) | Features (F1...) in priority order, the dependency graph of work that can run side by side, next free feature ID |
+| [roadmap.md](roadmap.md) | Background of the F features (status and order are in beads), the dependency graph of work that can run side by side, next free feature ID |
 | [testing.md](testing.md) | Source of truth for testing: the fast checks before each push, the big suites and release checks before a release |
 | [plan-f24-ux-overhaul.md](plan-f24-ux-overhaul.md) | The proposed plan for F24, the UX overhaul: design steps D1 to D4 with owner gates, then PRs U0 to U8 with their order, files and verification |
 | [plan-f8-offline-save-deploy.md](plan-f8-offline-save-deploy.md) | F8 design and step plan: the local pad copy, Connect, Save and Deploy, marks, owner decisions of 2026-12-15 |
-| [tech-debt.md](tech-debt.md) | Open bugs, bugs fixed in code that still owe a device test, open structural remainders, next free bug ID |
+| [tech-debt.md](tech-debt.md) | Background of the B bugs that are still open (status is in beads), bugs fixed in code that still owe a device test, open structural remainders, next free bug ID |
 | [archive/](archive/) | History of finished work, not current guidance: [tech-debt-fixed.md](archive/tech-debt-fixed.md) (every fixed, closed or accepted bug, the finished refactor order, the old test-gap map) and the done plans of step 7 ([UI split](archive/step7-ui-split-plan.md)), step L ([layered layout](archive/step-l-layered-layout-plan.md)) and step 8 ([concurrency](archive/step8-concurrency-plan.md)). Read only when a task needs that history |
 | [../tests/README.md](../tests/README.md) | Test suites, golden files, regeneration rules, hardware and local-only tests |
 | [f2-new-ui/core-protocol.md](f2-new-ui/core-protocol.md) | F2 new UI: the message protocol between the Tauri shell and the bundled Python core, and its client rules. See the [Windows test build](../app/README.md#try-a-windows-test-build) to try local folders. |

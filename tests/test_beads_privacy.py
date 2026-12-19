@@ -31,6 +31,13 @@ def test_issue_data_is_ignored(path: str) -> None:
     assert result.returncode == 0, f'git does not ignore {path}: {result.stderr}'
 
 
+def test_issue_data_is_not_tracked() -> None:
+    """An ignore rule does not stop `git add --force`."""
+    result = _git('ls-files', '--', *PRIVATE_PATHS)
+    assert result.returncode == 0, result.stderr
+    assert not result.stdout, f'private issue data is tracked: {result.stdout}'
+
+
 def test_only_beads_config_is_tracked() -> None:
     result = _git('ls-files', '.beads')
     assert result.returncode == 0, result.stderr
@@ -38,7 +45,7 @@ def test_only_beads_config_is_tracked() -> None:
     assert {line.removeprefix('.beads/') for line in result.stdout.splitlines()} <= allowed
 
 
-def test_session_hook_creates_no_empty_database() -> None:
+def test_session_hook_omits_memories() -> None:
     """Without `--no-memories`, `bd prime` creates a database that blocks `bd bootstrap`."""
     settings = json.loads((ROOT / '.claude/settings.json').read_text(encoding='utf-8'))
     commands = [

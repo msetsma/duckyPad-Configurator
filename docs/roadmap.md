@@ -3,7 +3,7 @@
 > [!IMPORTANT]
 > Status, order and claims of open work are in beads (`bd list`, and `bd ready` for work that can start) since 2026-12-19. This file keeps the background of the F rows. Do not add rows here; see [AGENTS.md](../AGENTS.md).
 
-The refactor and bug-fix work of the audit is done (history in [archive/](archive/README.md)); the project now adds features. F2, the new UI, is the first. Open bugs stay in [tech-debt.md](tech-debt.md).
+The refactor and bug-fix work of the audit is done (history in [archive/](archive/README.md)); the project now adds features. F2, the new UI, is the first. The background of older open bugs is in [tech-debt.md](tech-debt.md).
 
 Rules:
 
