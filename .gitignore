@@ -21,3 +21,10 @@ tools/mcp_evals/results/
 
 # Runs of the verify-duckypad-app skill (evidence and logs)
 .verify-runs/
+
+# Beads / Dolt files (added by bd init)
+.dolt/
+*.db
+.beads-credential-key
+.beads/proxieddb/
+*.gate.lock*

@@ -1,5 +1,8 @@
 # Technical debt: open bugs
 
+> [!IMPORTANT]
+> Status, order and claims of open work are in beads (`bd ready`) since 2026-12-19. This file keeps the background of the B rows. Do not add rows here; see [AGENTS.md](../AGENTS.md).
+
 This file lists only live work: open bugs, a checklist of device tests owed, and open structural remainders. Features and their order are in [roadmap.md](roadmap.md). Every fixed, closed or accepted bug not listed below, the finished refactor order (steps 1 to 8 and L) and the old test-gap map are in [archive/tech-debt-fixed.md](archive/tech-debt-fixed.md). Read the archive only when a task touches one of those IDs; `git log -S "B<N>"` also finds a bug's fix.
 
 ## Rules

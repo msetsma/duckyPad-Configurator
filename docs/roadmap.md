@@ -1,5 +1,8 @@
 # Roadmap: features and their order
 
+> [!IMPORTANT]
+> Status, order and claims of open work are in beads (`bd ready`) since 2026-12-19. This file keeps the background of the F rows. Do not add rows here; see [AGENTS.md](../AGENTS.md).
+
 The refactor and bug-fix work of the audit is done (history in [archive/](archive/README.md)); the project now adds features. F2, the new UI, is the first. Open bugs stay in [tech-debt.md](tech-debt.md).
 
 Rules:
