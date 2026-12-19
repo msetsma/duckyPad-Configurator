@@ -1,13 +1,16 @@
 # Roadmap: features and their order
 
-The refactor and bug-fix work of the audit is done (history in [archive/](archive/README.md)); the project now adds features. F2, the new UI, is the first. Open bugs stay in [tech-debt.md](tech-debt.md).
+> [!IMPORTANT]
+> Status, order and claims of open work are in beads (`bd list`, and `bd ready` for work that can start) since 2026-12-19. This file keeps the background of the F rows. Do not add rows here; see [AGENTS.md](../AGENTS.md).
+
+The refactor and bug-fix work of the audit is done (history in [archive/](archive/README.md)); the project now adds features. F2, the new UI, is the first. The background of older open bugs is in [tech-debt.md](tech-debt.md).
 
 Rules:
 
 - Feature IDs (F1...) are stable labels and do not show the order. **Next free ID: F25.**
 - The order in section 2 is proposed (2026-12-04) and the owner confirms or changes it.
 - The MCP work (F12, F11, F15) is parked in section 3, after everything in section 2 (owner decision 2026-12-11). Its code stays in the repo.
-- A feature that changes existing behaviour still needs tests; a change that fixes a bug gets a row in [tech-debt.md](tech-debt.md). Research and design decisions are made when work on an entry starts.
+- A feature that changes existing behaviour still needs tests; a change that fixes a bug gets a beads issue (see [AGENTS.md](../AGENTS.md)). Research and design decisions are made when work on an entry starts.
 
 ## 1. Order and parallel work
 

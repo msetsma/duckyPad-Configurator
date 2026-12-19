@@ -1,3 +1,11 @@
 {
-  "autoMemoryEnabled": false
+  "autoMemoryEnabled": false,
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "",
+        "hooks": [{ "type": "command", "command": "if command -v bd >/dev/null 2>&1; then bd prime --hook-json --no-memories; fi" }]
+      }
+    ]
+  }
 }

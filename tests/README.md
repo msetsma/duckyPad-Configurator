@@ -115,7 +115,7 @@ Expected output lives under `tests/fixtures/<suite>/` as JSON (sorted keys, LF l
 `DUCKYPAD_REGEN_GOLDENS=1` makes the golden helpers rewrite the files instead of asserting. Rules:
 
 - **Never regenerate for a refactor.** If a refactor changes a golden, the refactor changed behaviour: fix the code, not the golden.
-- Regenerate only for a **deliberate, documented behaviour change**: a bug fix listed in `docs/tech-debt.md` (then move its row to `docs/archive/tech-debt-fixed.md`), or a new test. Run the regeneration on the changed code, then review every changed golden in the diff; each change must be explained by that fix. Commit the goldens with the fix.
+- Regenerate only for a **deliberate, documented behaviour change**: a bug fix with a beads issue, or described in the pull request if you have no access to beads (if the bug also has a row in `docs/tech-debt.md`, move that row to `docs/archive/tech-debt-fixed.md`), or a new test. Run the regeneration on the changed code, then review every changed golden in the diff; each change must be explained by that fix. Commit the goldens with the fix.
 - A missing golden fails the test with a hint to regenerate; that is how new tests record their first expected output.
 
 ### Goldens are the single reference
