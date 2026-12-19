@@ -5,7 +5,7 @@ message the GUI shows: the key, the script line (counted in the user's script,
 without the prepended flag lines), its text and the compiler message (B21, B63
 fixed). The compiler itself (``dsvm_*``) is the ``duckstack-compiler`` package, called through its
 non-raising entry point; the known quirks of this call sequence are kept on
-purpose and tagged with their docs/tech-debt.md IDs.
+purpose and tagged with their docs/archive/tech-debt-fixed.md IDs.
 """
 
 import copy

@@ -1,4 +1,4 @@
-"""Known save/compile bugs, pinned as they behave today (docs/tech-debt.md IDs).
+"""Known save/compile bugs, pinned as they behave today (docs/archive/tech-debt-fixed.md IDs).
 
 When a bug is fixed, update the matching test deliberately.
 """

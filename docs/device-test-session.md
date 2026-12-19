@@ -1,14 +1,14 @@
 # Device test session
 
-One sitting that runs every check still owed a real duckyPad or the owner's own machine, in an order that keeps reboots, replugs and mode switches few. The owner runs it; agents only read the results. Each step names the command or click, what should happen, an estimated time, a box to tick and a place for the result. The last section says what to report and which doc rows each result closes.
+One sitting that runs every check still owed a real duckyPad or the owner's own machine, in an order that keeps reboots, replugs and mode switches few. The owner runs it; agents only read the results. Each step names the command or click, what should happen, an estimated time, a box to tick and a place for the result. The last section says what to report and which beads issues each result closes.
 
-Sources gathered here: [tech-debt.md](tech-debt.md) §2, the F2 4.9 device checklist, the F2 slices 4.7 and 4.10, the F2 phase 1 todo tests T1 to T6, F2 phase 6.1, the F13 and F14 checks, the F17 device checklist, [logging.md](logging.md) §5, and the F12 model run. This page runs their steps in session order.
+Sources gathered here: the device tests owed in beads (`dpc-bu8`), the F2 4.9 device checklist, the F2 slices 4.7 and 4.10, the F2 phase 1 todo tests T1 to T6, F2 phase 6.1, the F13 and F14 checks, the F17 device checklist, [logging.md](logging.md) §5, and the F12 model run. This page runs their steps in session order.
 
 All times are estimates, not measured. Total on Windows: about 4 h 35 min for all 56 steps with a Pro and a 2020, about 3 h 25 min for the 40 steps that need only the Pro. Steps marked **2020** need a duckyPad 2020; steps marked **spare card** may lose data and run only on a spare SD card or after the backup in S4.
 
 ## Results so far
 
-Run 2026-12-08 by an agent on the owner's Windows 11 PC with the Pro (fw 3.3.5, serial `BD761A2C`), no 2020. The rows these close are already updated.
+Run 2026-12-08 by an agent on the owner's Windows 11 PC with the Pro (fw 3.3.5, serial `BD761A2C`), no 2020. The issues these close are already updated.
 
 | Steps | Result |
 |---|---|
@@ -184,9 +184,9 @@ These stay open after the session. They need a Mac or a Linux desktop (the Linux
 
 | Check | Needs | Source |
 |---|---|---|
-| B174: Pro Save ends "Done!" after the flush and unmount | Linux (macOS passed 2026-12-09) | tech-debt §2 |
-| B175: a plain Pro Save ends "Done!" | Linux (macOS passed 2026-12-09) | tech-debt §2 |
-| B154: 2020 Save after a replug | macOS, and Linux; a 2020 in the firmware window | tech-debt §2 |
+| B174: Pro Save ends "Done!" after the flush and unmount | Linux (macOS passed 2026-12-09) | `dpc-bu8.4` |
+| B175: a plain Pro Save ends "Done!" | Linux (macOS passed 2026-12-09) | `dpc-bu8.5` |
+| B154: 2020 Save after a replug | macOS, and Linux; a 2020 in the firmware window | `dpc-bu8.8` |
 | 4.7: More menu (import, export, backups folder, Fetch Latest, links) | macOS, and Linux; the root notice in a real Linux root session | F2 slice 4.7 |
 | 4.10: window state and zoom | macOS, and Linux | F2 slice 4.10 |
 | 4.9 checklist on macOS and Linux, and the scan-failed texts (C4, DV-2) | Linux without the udev rule shows C4 | F2 slice 4.9, phase 5 |
@@ -196,17 +196,15 @@ These stay open after the session. They need a Mac or a Linux desktop (the Linux
 
 ## Report back
 
-Paste into the thread: the Result column of every ticked step, the exact text of anything that differed from Expected, the A1 `summary.md`, the E1 output, the C3, C4, F2 and D9 times, and the C7 step times. An agent then updates the docs. Each result closes these rows:
+Paste into the thread: the Result column of every ticked step, the exact text of anything that differed from Expected, the A1 `summary.md`, the E1 output, the C3, C4, F2 and D9 times, and the C7 step times. An agent then updates beads. Each result closes these issues:
 
 | Steps | When they pass, close or update |
 |---|---|
-| P1 to P12, P14, D2 to D4, D7, E2 to E4 | The "F2 4.9" line in [tech-debt.md](tech-debt.md) §2: remove each passed step from it, and the line once no step is left |
-| P5 (Windows) | tech-debt §2 "B19, B76" line |
-| P13 | tech-debt §2 "B175" line: its Windows half (the macOS and Linux half stays) |
-| D2 to D6 | tech-debt §2 "B158" line; the Windows part of the "B154" line |
-| P12, P16, D8 | tech-debt §2 "B170, B172, B173" line (B170 also by D7 for the 2020; B171 passed on macOS) |
-| C2 to C5, D9 | tech-debt §2 "F13" line |
-| C7 | tech-debt §2 "F16" line |
-| F1, F2 (and F3 for the 2020) | tech-debt §2 "F17" line; the F17 row of [roadmap.md](roadmap.md) ("tested with fakes only") |
-| C3, C4 times | The F14 row of [roadmap.md](roadmap.md) |
-| A1 | The F12 row of [roadmap.md](roadmap.md) ("The model run of these eight tasks is pending") |
+| P1 to P12, P14, D2 to D4, D7, E2 to E4 | `dpc-bu8.12` (F2 4.9): note each passed step, and close it once no step is left |
+| P13 | `dpc-bu8.5` (B175): its Windows half (the Linux half stays) |
+| D2 to D6 | `dpc-bu8.9` (B158); the Windows part of `dpc-bu8.8` (B154) |
+| P12, P16, D8 | `dpc-bu8.10` (B170, B172, B173) (B170 also by D7 for the 2020; B171 passed on macOS) |
+| C2 to C5, D9 | `dpc-bu8.11` (F13) |
+| F1, F2 (and F3 for the 2020) | `dpc-9xc` (F17) |
+| C3, C4 times | Note the times on `dpc-alw` (F14) |
+| A1 | Note the result on `dpc-bqp` (F12) |

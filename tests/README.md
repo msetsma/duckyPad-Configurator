@@ -2,7 +2,7 @@
 
 Current-code references name the module and symbol, without line numbers.
 
-Characterization tests: they lock the app's **current** behaviour byte for byte, known bugs included, so the code can be refactored safely. A failing test means behaviour changed. They do not say the behaviour is right; the bugs they record are listed in [`docs/tech-debt.md`](../docs/tech-debt.md) and the archive and tagged with their IDs in the tests and at their location in `src/` (B61 is closed as intended behaviour). Fixed bugs are locked in their fixed form: their tests and goldens record the corrected behaviour (see docs/tech-debt.md for the full status). B70 (two narrowed error paths) is accepted and pinned by tests.
+Characterization tests: they lock the app's **current** behaviour byte for byte, known bugs included, so the code can be refactored safely. A failing test means behaviour changed. They do not say the behaviour is right; the bugs they record are in beads (open) and [the archive](../docs/archive/tech-debt-fixed.md) (fixed or accepted), and tagged with their IDs in the tests and at their location in `src/` (B61 is closed as intended behaviour). Fixed bugs are locked in their fixed form: their tests and goldens record the corrected behaviour. B70 (two narrowed error paths) is accepted and pinned by tests.
 
 ## Running
 
@@ -60,7 +60,6 @@ The `slow` marker is on the exhaustive stop-at-every-file-op sweeps (`sync/test_
 | `test_hw_tests_readonly.py` | Guard (AST): the `hardware` tests use only enumeration and the info query | `ast` over every test file that uses `pytest.mark.hardware` |
 | `test_dp_ctl_safe.py` | Guard (AST): `tools/hw/dp_ctl.py` sends no file, dump or SD command | `ast` over `dp_ctl.py`: its imports, the HID opcodes it names, the opcode argument of every `send` and `make_frame` call, and what it writes |
 | `test_doc_symbols.py` | Every backticked `module.symbol` in the live docs (`docs/` without `archive/`, `README.md`, `tests/README.md`) names a symbol bound at the top level of that module, or an attribute of that class | `ast` over the module under `src/dpconfig` whose stem matches; nothing is imported |
-| `test_docs_ids.py` | No bug or feature ID in the repo is at or above the next free ID that `docs/tech-debt.md` and `docs/roadmap.md` name | regex over docs, `src/`, `tests/`, `tools/` and the app's sources |
 | `test_docs_index.py` | Every doc and doc folder but `docs/archive/` is linked from `docs/README.md`, the index's links exist, and every path in the "Where things are" table of `AGENTS.md` exists | regex over the two files |
 | `test_text_open_guard.py` | No app module (top-level `_*` build scripts excluded) opens a file in text mode without an explicit `encoding=` (B54) | `ast` over every app module under `src/` at any depth (`src_paths.app_modules()`), with a minimum module count so a glob that finds nothing fails; `open(...)` / `.open(...)` calls in text mode must pass `encoding=` (`webbrowser.open` is not a file open) |
 | `src_paths.py` | (helper) `SRC`, `REPO`, `app_modules()`, `module_name(path)` and `module_path(name)` / `module_paths(names)`, which find a module by its last name part anywhere under `src/` and raise `SrcPathError` for no match or several | Lets the AST guards (`test_ds_stdlib_inject.py`, `test_app_state.py`, `test_app_state_ui_fields.py`, `test_text_open_guard.py`) find modules wherever they sit under `src/` |
@@ -115,7 +114,7 @@ Expected output lives under `tests/fixtures/<suite>/` as JSON (sorted keys, LF l
 `DUCKYPAD_REGEN_GOLDENS=1` makes the golden helpers rewrite the files instead of asserting. Rules:
 
 - **Never regenerate for a refactor.** If a refactor changes a golden, the refactor changed behaviour: fix the code, not the golden.
-- Regenerate only for a **deliberate, documented behaviour change**: a bug fix with a beads issue, or described in the pull request if you have no access to beads (if the bug also has a row in `docs/tech-debt.md`, move that row to `docs/archive/tech-debt-fixed.md`), or a new test. Run the regeneration on the changed code, then review every changed golden in the diff; each change must be explained by that fix. Commit the goldens with the fix.
+- Regenerate only for a **deliberate, documented behaviour change**: a bug fix with a beads issue, or described in the pull request if you have no access to beads, or a new test. Run the regeneration on the changed code, then review every changed golden in the diff; each change must be explained by that fix. Commit the goldens with the fix.
 - A missing golden fails the test with a hint to regenerate; that is how new tests record their first expected output.
 
 ### Goldens are the single reference

@@ -1,6 +1,6 @@
 # Testing
 
-This file is the source of truth for how the project tests. Feature plans, roadmap rows and bug rows do not carry test plans; a change to how we test goes here. Only a feature that is about testing (a new suite, a CI job) may plan tests in its own doc.
+This file is the source of truth for how the project tests. Feature plans and issues do not carry test plans; a change to how we test goes here. Only a feature that is about testing (a new suite, a CI job) may plan tests in its own doc.
 
 ## Rule: fast iteration, big suites at release (owner decision 2026-12-15)
 
@@ -16,7 +16,7 @@ It picks the groups from the files changed since `origin/master` (as a hook: sin
 
 | Changed | Checks |
 |---|---|
-| `*.md`, `docs/` only | the docs tests (`test_doc_symbols.py`, `test_docs_ids.py`, `test_docs_index.py`, `test_code_doc_paths.py`, `test_line_endings.py`), a few seconds |
+| `*.md`, `docs/` only | the docs tests (`test_doc_symbols.py`, `test_docs_index.py`, `test_code_doc_paths.py`, `test_line_endings.py`), a few seconds |
 | `src/`, `tests/`, `pyproject.toml`, `uv.lock`, `tools/` | pytest with `-n auto -m "not slow"`, about a minute |
 | `src/dpconfig/entrypoints/core_process/`, `tests/core_process/` | pytest and the app checks (the page's types and the fake follow the core's protocol) |
 | `app/` but `app/src-tauri/` | `pnpm typecheck`, `depcruise` and `test` (Vitest) |
@@ -27,6 +27,8 @@ It picks the groups from the files changed since `origin/master` (as a hook: sin
 - `bash tools/pre-push --release` runs every group plus the big suites: the `slow` pytest sweeps (`sync/test_msc_abort.py`, `device/test_save_abort.py`, `device/test_mirror_follows.py`), Playwright with the fake backend (`pnpm e2e`) and the light and dark screenshots (`pnpm shots --app`).
 - As a hook, set `PREPUSH=all` or `PREPUSH=release`.
 
+No Python lint config (such as ruff settings) is in the repo, because the clean-python gate checks every Python edit.
+
 ## Release checks
 
 Run on the candidate commit, before tagging. GitHub Actions is disabled on the fork, so these are local.
@@ -35,7 +37,7 @@ Run on the candidate commit, before tagging. GitHub Actions is disabled on the f
 2. Fill the gaps in `app/e2e/COVERAGE.md` for the flows that changed since the last release, then run Playwright again.
 3. Review the light and dark screenshots of the screens that changed (`app/shots-out/`).
 4. [Build the packages](../app/README.md#release-packages) for each OS. Check the installers and match the [install notes](../app/release-notes.md) to the actual signing status.
-5. On a pad with a separate backup: Connect, edit a profile, Save and check the result, then return the pad to its profile. The [device checklist](device-test-session.md) tracks the wider hardware checks and the bugs that still owe a device test ([tech-debt.md](tech-debt.md)).
+5. On a pad with a separate backup: Connect, edit a profile, Save and check the result, then return the pad to its profile. The [device checklist](device-test-session.md) tracks the wider hardware checks and the bugs that still owe a device test (`bd list --label device`).
 6. After tagging, create the draft release by hand and review its assets, checksums and updater manifest before publishing.
 
 ## Where the suites are described

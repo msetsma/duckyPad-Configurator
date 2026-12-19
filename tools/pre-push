@@ -76,8 +76,8 @@ if [ "$run_python" = 1 ]; then
     uv run --locked python -m pytest -n auto ${slow_filter[@]+"${slow_filter[@]}"} # bash 3.2 (macOS) safe
 elif [ "$run_docs" = 1 ]; then
     echo 'pre-push: docs checks only'
-    uv run --locked python -m pytest -q tests/test_doc_symbols.py tests/test_docs_ids.py \
-        tests/test_docs_index.py tests/test_code_doc_paths.py tests/test_line_endings.py
+    uv run --locked python -m pytest -q tests/test_doc_symbols.py tests/test_docs_index.py \
+        tests/test_code_doc_paths.py tests/test_line_endings.py
 fi
 
 if [ "$run_app" = 1 ]; then

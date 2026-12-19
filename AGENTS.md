@@ -5,9 +5,9 @@ This is fork `msetsma/duckyPad-Configurator`. Push to `origin`, never to `upstre
 ## Scope
 
 - Keep every feature: 2020 (HID), Pro (MSC), local folder, backups, import/export, user header, stdlib, encoders, expansion modules, update checks. Keep every platform: Windows, macOS, Linux and their packaged builds. Never narrow one to simplify a change.
-- Open work, its order and who works on it are in beads (`bd`). Read [.beads/PRIME.md](.beads/PRIME.md) before you start: sync, claim an issue, close it, sync. Without `bd` or an issue database, skip the beads steps in this file and describe the bug or feature in the pull request. Fix a bug that risks data loss first.
-- `docs/roadmap.md` and `docs/tech-debt.md` keep the background of the F and B items. Do not add rows or new F or B numbers there; file new work in beads and use its bare ID (`dpc-...`) in a code tag.
-- Change behaviour only to fix a bug that has a beads issue (or a description in the pull request, without `bd`) or for an owner-decided feature. Tests follow [docs/testing.md](docs/testing.md).
+- Open work, its order and who works on it are in beads (`bd`). Read [.beads/PRIME.md](.beads/PRIME.md) before you start. Without `bd` or an issue database, skip the beads steps and describe the bug or feature in the pull request. Fix a bug that risks data loss first.
+- Keep no bug list, feature list or status in markdown. B and F numbers in code, tests and commits are old IDs: `bd search B71`, else `docs/archive/`. Make no new ones.
+- Change behaviour only to fix a bug that has an issue or for an owner-decided feature. A change that the clean-python gate forces needs an issue too. Tag a bug that stays open with its ID (`# dpc-...`) where it happens, and remove the tag with the fix. Tests follow [docs/testing.md](docs/testing.md).
 - The new app (`app/`) and its core process (`src/dpconfig/entrypoints/core_process/`) are the only GUI. The Tk app was removed on 2026-12-10.
 
 ## Real devices and private data
@@ -26,8 +26,4 @@ This is fork `msetsma/duckyPad-Configurator`. Push to `origin`, never to `upstre
 
 ## Before you push
 
-GitHub Actions is disabled on the fork, including release tags. Run `bash tools/pre-push` before pushing, or let the installed hook run it: it runs only the fast checks for what changed. Big suites (the `slow` sweeps, Playwright, screenshots, platform and real-device checks) run only before a release. [docs/testing.md](docs/testing.md) is the source of truth for testing. Never put a test plan in a feature's plan or roadmap row unless the feature is about testing. Use the linked Mac through T3 for Mac checks.
-
-## Records
-
-Close the beads issue with the PR number. If the item also has a row in the old trackers, move it. A shipped feature: move its row from `docs/roadmap.md` to `docs/archive/`. A fixed bug: move its row from `docs/tech-debt.md` to `docs/archive/tech-debt-fixed.md`.
+GitHub Actions is disabled on the fork, including release tags. Run `bash tools/pre-push` before pushing, or let the installed hook run it: it runs only the fast checks for what changed. Big suites (the `slow` sweeps, Playwright, screenshots, platform and real-device checks) run only before a release. [docs/testing.md](docs/testing.md) is the source of truth for testing. Never put a test plan in a feature's plan or issue unless the feature is about testing. Use the linked Mac through T3 for Mac checks.

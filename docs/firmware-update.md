@@ -1,6 +1,6 @@
 # F17: updating the firmware from the app (CLI first)
 
-Owner request 2026-12-09: flash a firmware build (an official release or a fork build) and test it in one loop, before the firmware work of F14 and F3. The roadmap row is F17 in [roadmap.md](roadmap.md). This page holds the research (section 2), the `flash` command and the new app's button (section 3), recovery (section 4), what the writes this command does not make would need (section 5), and the device checklist the owner runs before the command is trusted (section 6).
+Owner request 2026-12-09: flash a firmware build (an official release or a fork build) and test it in one loop, before the firmware work of F14 and F3. The issue is F17 (`dpc-9xc`). This page holds the research (section 2), the `flash` command and the new app's button (section 3), recovery (section 4), what the writes this command does not make would need (section 5), and the device checklist the owner runs before the command is trusted (section 6).
 
 Status: the `flash` command and the new app's button (section 3.6) are built and tested with fakes only. Both run the same code (`dpconfig.service_layer.flash`). They write a duckyPad Pro (a file copy to its SD card, over Save's own USB storage path). For a duckyPad 2020 they check the file and show the manual DFU steps, and write nothing. No real pad has been flashed by either yet: the 2026-12-10 agent run (section 6.1) ran every dry run on the owner's Pro but stopped before a real copy, since the install needs a key press on the pad.
 

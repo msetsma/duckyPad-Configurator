@@ -1,6 +1,6 @@
 # F24: guides for a polished UI and UX
 
-The owner wants the app to look polished (UI) and feel polished (UX), and asked on 2026-12-14 that F24 apply these guides. This page lists them and says which step of [plan-f24-ux-overhaul.md](../../plan-f24-ux-overhaul.md) uses each one. The checkable rules drawn from them live in the polish bar in [polish.md](polish.md).
+The owner wants the app to look polished (UI) and feel polished (UX), and asked on 2026-12-14 that F24 apply these guides. This page lists them and says which step of [plan-f24-ux-overhaul.md](../../archive/plan-f24-ux-overhaul.md) uses each one. The checkable rules drawn from them live in the polish bar in [polish.md](polish.md).
 
 Read a guide before the step that names it. Each step's PR says which rules from the guide it applied and which it skipped, with a reason.
 

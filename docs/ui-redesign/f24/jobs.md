@@ -1,6 +1,6 @@
 # F24 D1: jobs, targets and today's baseline
 
-This page lists the jobs the new layout must serve, ranked by how often the owner does them, with a measurable target for each and today's numbers beside it. It is step D1 of [plan-f24-ux-overhaul.md](../../plan-f24-ux-overhaul.md). The owner approves the ranking and the targets before D2 and D3 use them.
+This page lists the jobs the new layout must serve, ranked by how often the owner does them, with a measurable target for each and today's numbers beside it. It is step D1 of [plan-f24-ux-overhaul.md](../../archive/plan-f24-ux-overhaul.md). The owner approves the ranking and the targets before D2 and D3 use them.
 
 ## How the numbers are measured
 
@@ -84,4 +84,4 @@ The median moved by up to 0.5 ms between the two runs, about 1%. A single run ca
 
 ## Targets from F8's design (2026-12-15)
 
-F8's design ([plan-f8-offline-save-deploy.md](../../plan-f8-offline-save-deploy.md#what-f24-gets-from-this-design)) set J2 to 1 click and added J19, Deploy, at 2 clicks. `tasks.spec.ts` keeps today's J2 steps and gets J19 in F8's step S4, which adds Deploy to the app: until then the app has no Deploy to drive.
+F8's design ([plan-f8-offline-save-deploy.md](../../archive/plan-f8-offline-save-deploy.md#what-f24-gets-from-this-design)) set J2 to 1 click and added J19, Deploy, at 2 clicks. `tasks.spec.ts` keeps today's J2 steps and gets J19 in F8's step S4, which adds Deploy to the app: until then the app has no Deploy to drive.

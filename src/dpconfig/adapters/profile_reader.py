@@ -4,7 +4,7 @@ Step L1c: the file readers that were methods and functions of ``duck_objs``.
 ``duck_objs`` keeps the model classes; this module reads ``profile_info.txt``,
 each profile's ``config.txt`` and the key script files, through ``text_io``
 (B54). The ``config.txt`` / ``profile_info.txt`` grammar is ``profile_codec``.
-Known bugs are preserved and tagged with their docs/tech-debt.md IDs.
+Known bugs are preserved and tagged with their docs/archive/tech-debt-fixed.md IDs.
 """
 
 import logging

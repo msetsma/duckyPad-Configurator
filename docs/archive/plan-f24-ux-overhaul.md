@@ -1,6 +1,6 @@
 # Plan: F24, the UX overhaul (layout, look and themes)
 
-Goal: a new app that the owner finds easy to navigate, where editing a script is the main job of the screen, and that has a look of its own with more than one colour theme. F24 takes in F23 (colour themes). F7 and F1 are out of scope. See the F24 row in [roadmap.md](roadmap.md).
+Goal: a new app that the owner finds easy to navigate, where editing a script is the main job of the screen, and that has a look of its own with more than one colour theme. F24 takes in F23 (colour themes). F7 and F1 are out of scope. See the F24 row in roadmap.md.
 
 This plan is a checklist. Nothing in it runs until the owner says go.
 
@@ -48,31 +48,31 @@ The steps run in a line. D3 writes no production code, so it cannot conflict wit
 
 ### Status on 2026-12-14
 
-D1 and D2 are written on branch `feat/f24-d1-d2` by the owner's go of 2026-12-14: [jobs.md](ui-redesign/f24/jobs.md), `app/shots/tasks.spec.ts`, [references.md](ui-redesign/f24/references.md), [polish.md](ui-redesign/f24/polish.md) and [guides.md](ui-redesign/f24/guides.md). The owner passed both gates on 2026-12-15 (decisions in jobs.md and references.md). D3 waits for F8's Save and Deploy design, which decides where Save and Deploy sit.
+D1 and D2 are written on branch `feat/f24-d1-d2` by the owner's go of 2026-12-14: [jobs.md](../ui-redesign/f24/jobs.md), `app/shots/tasks.spec.ts`, [references.md](../ui-redesign/f24/references.md), [polish.md](../ui-redesign/f24/polish.md) and [guides.md](../ui-redesign/f24/guides.md). The owner passed both gates on 2026-12-15 (decisions in jobs.md and references.md). D3 waits for F8's Save and Deploy design, which decides where Save and Deploy sit.
 
 ### Status on 2026-12-15
 
-F8's design is merged (#251), so D3 started. The first half is written: `app/shots/export-fixture.mjs` and the two layouts in [proto/](ui-redesign/f24/proto/README.md), Explorer and Pad navigator, both on direction A with direction D's rooms and F8's status bar. J2 and the new J19 (Deploy) have their targets in [jobs.md](ui-redesign/f24/jobs.md). B1 still waits for F8's code (S1 to S4).
+F8's design is merged (#251), so D3 started. The first half is written: `app/shots/export-fixture.mjs` and the two layouts in [proto/](../ui-redesign/f24/proto/README.md), Explorer and Pad navigator, both on direction A with direction D's rooms and F8's status bar. J2 and the new J19 (Deploy) have their targets in [jobs.md](../ui-redesign/f24/jobs.md). B1 still waits for F8's code (S1 to S4).
 
 Owner gate 1 (2026-12-15): the owner picked the **Pad navigator** and asked for these changes, now in the prototype: the pad drawn as the hardware (portrait by default, the knobs and the square OLED in the case's right column, as the app draws it; Rotate turns it), a collapsible Problems panel under the editor, splitters to resize the panes, and the Explorer's editor tabs with split editor groups, as a code editor has. The Explorer's text tree is removed. Next: the style and themes.
 
-The style half is written: the Soft style (after Apple's desktop apps and the owner's ask for a softer look) and twelve published themes (One, Catppuccin, Tokyo Night, Gruvbox, Dracula, Solarized, Rosé Pine, GitHub, Everforest, Cobalt2, Nord, and today's duckyPad palette), each with its official light version where one exists (owner request: no made-up themes), as three token tiers that `proto/themes.mjs` writes from `proto/themes.data.mjs` and tints the drawn pad with. The owner passed gate 2 on 2026-12-15: Soft ships (Studio dropped), every theme ships in a Settings menu with Catppuccin Mocha the default, themes keep their own colours with no contrast rule, Soft keeps its pill buttons and card panes, and the pad takes the theme's colours (a silver case in light, a lifted dark case in dark). [style.md](ui-redesign/f24/style.md) has the decisions, the scales, every token and the polish bar. The prototype also gained the user header's card, tab and links (owner request).
+The style half is written: the Soft style (after Apple's desktop apps and the owner's ask for a softer look) and twelve published themes (One, Catppuccin, Tokyo Night, Gruvbox, Dracula, Solarized, Rosé Pine, GitHub, Everforest, Cobalt2, Nord, and today's duckyPad palette), each with its official light version where one exists (owner request: no made-up themes), as three token tiers that `proto/themes.mjs` writes from `proto/themes.data.mjs` and tints the drawn pad with. The owner passed gate 2 on 2026-12-15: Soft ships (Studio dropped), every theme ships in a Settings menu with Catppuccin Mocha the default, themes keep their own colours with no contrast rule, Soft keeps its pill buttons and card panes, and the pad takes the theme's colours (a silver case in light, a lifted dark case in dark). [style.md](../ui-redesign/f24/style.md) has the decisions, the scales, every token and the polish bar. The prototype also gained the user header's card, tab and links (owner request).
 
 ### Status on 2026-12-16
 
 B1 to B3 are built on branch `feat/f24-new-ui`, in one PR (owner decision 2026-12-16), which waits for the owner's review. The page follows the prototype: the rooms rail, the Pad navigator (header card, profile list, the pad with Rotate and Pad or Flat, knobs and modules under it), editor tabs in up to three groups with a path row, a one-line key strip and a Problems panel, the Device and Settings rooms, the Soft style and the twelve themes with Catppuccin Mocha the default. The core and its protocol did not change, so these stay out until a protocol change brings them: a hint on every key (the page shows a hint only for scripts it has seen), the header's "used by N keys", and live text in groups that are not focused (they show the last text the page saw, read-only). The PR lists every deviation from the prototype.
 
-Each B step brings its jobs to their [jobs.md](ui-redesign/f24/jobs.md) target. Tests follow [testing.md](testing.md); this plan carries no test plan.
+Each B step brings its jobs to their [jobs.md](../ui-redesign/f24/jobs.md) target. Tests follow [testing.md](../testing.md); this plan carries no test plan.
 
 ## D1. Jobs, targets and a measured baseline (done)
 
-- [x] Files: [jobs.md](ui-redesign/f24/jobs.md), `app/shots/tasks.spec.ts`.
+- [x] Files: [jobs.md](../ui-redesign/f24/jobs.md), `app/shots/tasks.spec.ts`.
 - [x] 18 jobs ranked, a target each, today's numbers at 1920 by 1080 and 960 by 1080 (a 1080p screen, full and half; owner decision 2026-12-15). Two runs gave the same counts. The Save job waits for F8.
 - [x] Owner approved the ranking and the targets (2026-12-15) and added J15 to J18.
 
 ## D2. References, directions and the polish bar (done)
 
-- [x] Files: [references.md](ui-redesign/f24/references.md), [polish.md](ui-redesign/f24/polish.md), [guides.md](ui-redesign/f24/guides.md), screenshots in `docs/ui-redesign/f24/refs/` (closed-source ones local only, in the git-ignored `refs-closed/`).
+- [x] Files: [references.md](../ui-redesign/f24/references.md), [polish.md](../ui-redesign/f24/polish.md), [guides.md](../ui-redesign/f24/guides.md), screenshots in `docs/ui-redesign/f24/refs/` (closed-source ones local only, in the git-ignored `refs-closed/`).
 - [x] Owner picked direction A (the script is the screen) with direction D (separate rooms for device and settings), the mood "quiet code tool", and a pad that is realistic by default with a compact flat mode for editing (2026-12-15).
 
 ## D3. Prototypes, then style and themes
@@ -80,10 +80,10 @@ Each B step brings its jobs to their [jobs.md](ui-redesign/f24/jobs.md) target. 
 - [x] Depends on: D2, and F8's Save and Deploy design (merged in #251).
 - [x] Files: `docs/ui-redesign/f24/proto/` (throwaway, never imported by `app/src`), `app/shots/export-fixture.mjs`, `docs/ui-redesign/f24/style.md`.
 - [x] Change: `export-fixture.mjs` dumps the fake backend's profiles, keys, scripts and knob actions to JSON, so the prototypes show real data.
-- [x] Change: read the layout guides in [guides.md](ui-redesign/f24/guides.md). Build two layouts behind one switcher, in neutral grey: the owner's picks from D2: direction A (the script is the screen) with direction D's separate device and settings views. The owner picked one editing direction, so the two layouts are two takes on A. Each one supports picking a profile, a key or a knob, editing the script, and reaching Save.
-- [x] Owner gate 1: the owner uses both and picks one layout (the Pad navigator, 2026-12-15; changes in [proto/README.md](ui-redesign/f24/proto/README.md)).
-- [x] Change: read the style guides in [guides.md](ui-redesign/f24/guides.md). Give the chosen layout two or three styles, then draft at least three themes for the chosen style, each in light and dark, as tokens in three tiers (base colours, semantic roles, component roles) shaped after Radix Colors and Material Design 3 (the themes became published ones at the owner's request). Every style meets the polish bar.
-- [x] Owner gate 2: the owner picks the style and the themes that ship. Picked 2026-12-15: Soft; every theme, Catppuccin Mocha the default; no contrast rule; pills and cards kept; the pad tinted by the theme ([style.md](ui-redesign/f24/style.md)).
+- [x] Change: read the layout guides in [guides.md](../ui-redesign/f24/guides.md). Build two layouts behind one switcher, in neutral grey: the owner's picks from D2: direction A (the script is the screen) with direction D's separate device and settings views. The owner picked one editing direction, so the two layouts are two takes on A. Each one supports picking a profile, a key or a knob, editing the script, and reaching Save.
+- [x] Owner gate 1: the owner uses both and picks one layout (the Pad navigator, 2026-12-15; changes in [proto/README.md](../ui-redesign/f24/proto/README.md)).
+- [x] Change: read the style guides in [guides.md](../ui-redesign/f24/guides.md). Give the chosen layout two or three styles, then draft at least three themes for the chosen style, each in light and dark, as tokens in three tiers (base colours, semantic roles, component roles) shaped after Radix Colors and Material Design 3 (the themes became published ones at the owner's request). Every style meets the polish bar.
+- [x] Owner gate 2: the owner picks the style and the themes that ship. Picked 2026-12-15: Soft; every theme, Catppuccin Mocha the default; no contrast rule; pills and cards kept; the pad tinted by the theme ([style.md](../ui-redesign/f24/style.md)).
 - [x] Result: the prototype page, and `style.md` with the type scale, spacing, radius, motion and every token in each theme.
 
 ## B1. refactor(app): foundation, no visual change
@@ -108,10 +108,10 @@ Each B step brings its jobs to their [jobs.md](ui-redesign/f24/jobs.md) target. 
 - [x] Change: Connect, Open folder, firmware, flashing and backups move to one device view; the status bar keeps the device name, the unsaved state, Save and Deploy. Each region gets empty, loading and error states. Apply the D3 style as the default theme and add the picked themes. Delete what no region imports (`pnpm depcruise`, `tsc`).
 - [x] Result: the app matches the D3 screenshots, with every action in one place.
 - [ ] Owner review before merge.
-- [x] Records: move the F24 and F23 rows from [roadmap.md](roadmap.md) to the archive.
+- [x] Records: move the F24 and F23 rows from roadmap.md to the archive.
 
 ## What stays unproven
 
 - Whether the result is good. Only the owner's picks at D3 and the reviews of B2 and B3 decide that. The checks prove fewer clicks, less scrolling and a consistent style, not taste.
-- How the new layout renders in the macOS and Linux webviews. The linked Mac checks them at release ([testing.md](testing.md)). Linux stays deferred (D15).
+- How the new layout renders in the macOS and Linux webviews. The linked Mac checks them at release ([testing.md](../testing.md)). Linux stays deferred (D15).
 - The 2020 on a real device. B2 and B3 use the 2020 fake only.

@@ -4,7 +4,7 @@ Moved out of [docs/duckyscript-compiler.md](../duckyscript-compiler.md) on 2026-
 
 ## 12. Known compiler defects
 
-See [tech-debt.md](../tech-debt.md) for full detail. Summary:
+See tech-debt.md for full detail. Summary:
 
 | Defect | Where |
 |---|---|

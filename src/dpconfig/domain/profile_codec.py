@@ -3,7 +3,7 @@
 The reader turns the lines of a file into frozen records; the writer turns
 records back into lines. File access stays in ``profile_reader`` (load) and
 ``profile_store`` (save). Known bugs are preserved and tagged with their
-docs/tech-debt.md IDs.
+docs/archive/tech-debt-fixed.md IDs.
 """
 
 from collections.abc import Mapping, Sequence
