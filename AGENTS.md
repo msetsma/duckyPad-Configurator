@@ -5,9 +5,9 @@ This is fork `msetsma/duckyPad-Configurator`. Push to `origin`, never to `upstre
 ## Scope
 
 - Keep every feature: 2020 (HID), Pro (MSC), local folder, backups, import/export, user header, stdlib, encoders, expansion modules, update checks. Keep every platform: Windows, macOS, Linux and their packaged builds. Never narrow one to simplify a change.
-- Open work, its order and who works on it are in beads (`bd`). Read [.beads/PRIME.md](.beads/PRIME.md) before you start: sync, claim an issue, close it, sync. Fix a bug that risks data loss first.
-- `docs/roadmap.md` and `docs/tech-debt.md` keep the background of the F and B items. Do not add rows or new F or B numbers there; file new work in beads and use its ID (`dpc-...`), also in a code tag.
-- Change behaviour only to fix a bug that has a beads issue or for an owner-decided feature. Tests follow [docs/testing.md](docs/testing.md).
+- Open work, its order and who works on it are in beads (`bd`). Read [.beads/PRIME.md](.beads/PRIME.md) before you start: sync, claim an issue, close it, sync. Without `bd` or access to the private issues, skip the beads steps in this file and describe the bug or feature in the pull request. Fix a bug that risks data loss first.
+- `docs/roadmap.md` and `docs/tech-debt.md` keep the background of the F and B items. Do not add rows or new F or B numbers there; file new work in beads and use its bare ID (`dpc-...`) in a code tag. Never copy issue text into this public repo.
+- Change behaviour only to fix a bug that has a beads issue (or a description in the pull request, without `bd`) or for an owner-decided feature. Tests follow [docs/testing.md](docs/testing.md).
 - The new app (`app/`) and its core process (`src/dpconfig/entrypoints/core_process/`) are the only GUI. The Tk app was removed on 2026-12-10.
 
 ## Real devices and private data
