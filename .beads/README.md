@@ -1,17 +1,46 @@
-# Beads in this repo
+# How issue tracking works here
 
-The owner tracks open work in [beads](https://github.com/gastownhall/beads) (`bd`). The issues are in a private repo; this folder holds only the configuration. The rules for agents are in [PRIME.md](PRIME.md).
+Open bugs, features and tasks are in [beads](https://github.com/gastownhall/beads), a command-line issue tracker (`bd`). Agents read and update it, so the owner can ask in plain words: "what can start now?", "file a bug for this", "work on dpc-vqy".
 
-## Contributors
+You do not need `bd` to contribute: work, commit and open pull requests as usual.
 
-You do not need `bd` or access to the issues. Work, commit and open pull requests as usual.
+## Where things are
 
-## Set up a machine (owner)
+| What | Where |
+|---|---|
+| The issues you work with | A database in `.beads/embeddeddolt/` of the main checkout on each machine. Git ignores it. All worktrees of that checkout share it. |
+| The shared copy | The GitHub repo `msetsma/duckyPad-Configurator-issues`. It holds database files, so you cannot read the issues on its GitHub page. |
+| The rules for agents | [PRIME.md](PRIME.md). `AGENTS.md` sends every agent to it, and Claude also loads it when a session starts. |
+| Background of the older F and B items | `docs/roadmap.md` and `docs/tech-debt.md`. New work gets a `dpc-...` ID in beads and no row there. |
+
+`git push` and `git pull` move code. `bd sync` moves issues, in both directions. Neither does the other's job.
+
+## A normal task
+
+1. The agent runs `bd sync` and picks an issue from `bd ready`.
+2. It claims the issue under its branch name. Other agents on this machine are then refused.
+3. It does the work and opens a pull request. New bugs that it finds become new issues.
+4. After the merge, it closes the issue with the pull request number and runs `bd sync`.
+
+## Change machines
+
+Work on one machine at a time. Run `bd sync` on the machine you leave, then `bd sync` on the one you move to. If you forget the first one, the second machine does not see the latest changes; nothing is lost, so sync both when you can. If both machines changed the same field of an issue, the later change wins.
+
+## Set up a machine
 
 1. Install `bd` 1.4.0. Use the same version on every machine.
-2. In the main checkout, before any other `bd` command, run `bd bootstrap --yes`. Worktrees of that checkout share its database.
-3. Check the remote as in step 1 of [PRIME.md](PRIME.md), then run `bd sync --remote origin`.
+2. Check that git reaches the shared copy **from your home folder**: `git ls-remote git@github.com:msetsma/duckyPad-Configurator-issues.git`. On a computer with more than one GitHub key this can work in a project folder and fail elsewhere; `bd` needs it to work everywhere.
+3. In the main checkout, before any other `bd` command, run `bd bootstrap --yes`. Do this once per machine, not per worktree.
+4. Run `bd list`. It must show the issues.
 
-Never run `bd init` or `bd sync --yes` here. The beads git hooks are not installed on purpose: a `git push` does not sync issues, `bd sync --remote origin` does.
+## If something is wrong
 
-If bootstrap says "Nothing to do" but `bd dolt remote list` shows no remote, the local database is not connected. It can still hold data that was never synced. Stop the agents that use this checkout, move `.beads/embeddeddolt/` to a folder outside the repo, and run step 2 again. Keep the moved folder until you have checked that nothing is missing.
+| You see | Do this |
+|---|---|
+| `no beads database found` | Run `bd bootstrap --yes` in the main checkout. |
+| "Nothing to do" from bootstrap, but no issues | The local database is empty and not connected. Move `.beads/embeddeddolt/` out of the repo and run bootstrap again. |
+| `Repository not found` | Git uses the wrong GitHub key. See step 2 of the setup. |
+| A sync asks for `--yes` | Stop. The database is not connected; see the second row. |
+| An issue stays claimed by an agent that is gone | Ask an agent to unclaim it under the name that `bd show <id>` gives as the assignee. |
+
+The beads git hooks are not installed, on purpose: they break this repo's own hooks. Never run `bd init` here.

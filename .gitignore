@@ -27,7 +27,7 @@ tools/mcp_evals/results/
 *.db
 .beads-credential-key
 .beads/proxieddb/
-# Issue exports: the issues are private, this repo is public
+# Issue exports: the issues live in beads, not in git
 .beads/*.jsonl*
 /*.jsonl*
 *.gate.lock*

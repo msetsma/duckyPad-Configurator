@@ -32,7 +32,7 @@ The goals of this fork, in order:
 
 ### How
 
-- **Audit first.** [`docs/`](docs/README.md) documents how the app works today: architecture, SD card data model, device protocol, the duckyScript compiler and the user flows. [`docs/tech-debt.md`](docs/tech-debt.md) keeps the background of older open bugs (new ones are in the owner's tracker); fixed ones are in [the archive](docs/archive/tech-debt-fixed.md).
+- **Audit first.** [`docs/`](docs/README.md) documents how the app works today: architecture, SD card data model, device protocol, the duckyScript compiler and the user flows. [`docs/tech-debt.md`](docs/tech-debt.md) keeps the background of older open bugs (new ones are in [beads](.beads/README.md)); fixed ones are in [the archive](docs/archive/tech-debt-fixed.md).
 - **Lock behaviour with tests.** A characterization suite of about 4,300 tests locks the current behaviour byte for byte, known bugs included: compiler output, load/save round trips, sync plans and dialogs. Run the local checks before pushing.
 - **Small steps.** Each step (or, for the larger steps, each slice of one) lands as a reviewed PR that keeps the suite green without changing a golden file. A bug is fixed only on purpose, with a test and a tracked issue.
 
