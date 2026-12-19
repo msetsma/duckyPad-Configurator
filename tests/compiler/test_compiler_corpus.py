@@ -9,7 +9,7 @@ Both use `tests/fixtures/compiler/user_header.txt` as USE_UH and the built-in
 fallback stdlib as USE_STDLIB. The golden records the exact `.dsb` bytes as hex,
 or the error comment, line and line text. Goldens lock CURRENT behaviour,
 including the known bugs listed in KNOWN_BUGS; fixing one of those bugs must
-update its golden deliberately (see docs/tech-debt.md).
+update its golden deliberately (see tests/README.md).
 """
 
 import pytest

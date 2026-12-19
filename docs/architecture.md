@@ -2,7 +2,7 @@
 
 Current-code references name the module and symbol.
 
-All paths are under `src/` unless noted. The app package is `src/dpconfig/`, with one folder per layer; sections 1.3 to 1.9 list the modules by layer. This page describes the code as it is now. The refactor history is in [step7-ui-split-plan.md](archive/step7-ui-split-plan.md), [step-l-layered-layout-plan.md](archive/step-l-layered-layout-plan.md) and [tech-debt.md](tech-debt.md). Bug IDs (`B<N>`) refer to [tech-debt.md](tech-debt.md).
+All paths are under `src/` unless noted. The app package is `src/dpconfig/`, with one folder per layer; sections 1.3 to 1.9 list the modules by layer. This page describes the code as it is now. The refactor history is in [step7-ui-split-plan.md](archive/step7-ui-split-plan.md), [step-l-layered-layout-plan.md](archive/step-l-layered-layout-plan.md) and [tech-debt-fixed.md](archive/tech-debt-fixed.md). Old bug IDs (`B<N>`) are in [tech-debt-fixed.md](archive/tech-debt-fixed.md) or, when still open, in beads.
 
 ## 1. Module map
 
@@ -25,7 +25,7 @@ All paths are under `src/` unless noted. The app package is `src/dpconfig/`, wit
 - **`__all__`.** Every module in `src/dpconfig` defines `__all__` (`tests/test_public_names.py`; the empty `__init__.py` files have none). The entry file `duckypad_core` has none.
 - **Import guards.** Tests pin the module splits: `tests/test_device_model_imports.py` (the model-only modules import neither `hid` nor `hid_common`), `tests/test_shared_split_imports.py` (who imports `shared`), `tests/test_duck_objs_split_imports.py` (who imports `profile_reader`) and `tests/test_sync_plan_split_imports.py` (`sync_plan` reads no file; only `file_sync` imports `sync_scan`); they share the import scan in `tests/import_scan.py`. `tests/test_layer_contract.py` checks the layer contracts (see Package layout above). `tests/test_import_contracts.py` runs import-linter on the transitive contracts in `[tool.importlinter]` of `pyproject.toml` (a forbidden module reached through a chain of imports also fails).
 - **Text files.** Every profile text file is read and written through `text_io`: UTF-8 with LF on every OS, read with a fallback to the old Windows locale codec (B54). No module opens a profile file with a bare `open()` in text mode.
-- **Known bugs.** A known bug that is kept on purpose is tagged `# B<N>` where it happens. A fixed bug loses its tag, except in the `dsvm_*` compiler files (in the fork), which keep their `# B<N> fix` comments.
+- **Known bugs.** A known bug that stays open is tagged with its beads ID (`# dpc-...`) where it happens. A fixed bug loses its tag, except in the `dsvm_*` compiler files (in the fork), which keep their `# B<N> fix` comments.
 
 ### 1.2 Programs and entry file
 

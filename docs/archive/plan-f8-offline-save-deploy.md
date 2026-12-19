@@ -1,6 +1,6 @@
 # Plan: F8, edit and save offline; Save writes a local copy, Deploy writes the device
 
-Goal: the owner edits and saves profiles with no duckyPad plugged in. Save writes a local copy of a pad's profiles on the computer. A separate **Deploy** writes that copy to the pad. Every rule that guards the pad's data today stays, in one place. See the F8 row in [roadmap.md](roadmap.md).
+Goal: the owner edits and saves profiles with no duckyPad plugged in. Save writes a local copy of a pad's profiles on the computer. A separate **Deploy** writes that copy to the pad. Every rule that guards the pad's data today stays, in one place. See the F8 row in roadmap.md.
 
 This plan is a checklist. Nothing in it runs until the owner says go.
 
@@ -80,7 +80,7 @@ Three snapshots are compared, each a `model_snapshot.ModelSnapshot` (the model a
 
 Case D asks "The duckyPad was changed since your last Deploy", with the profiles changed on the pad, only on the pad, only in the copy and changed in the copy (each list cut at 12, as the other Save questions), and three answers:
 
-- **Use the duckyPad's profiles**: write P into the copy. The copy's old state goes to `profile_backups/<backup>_device_before_save/` first (§6.6 of [user-flows.md](user-flows.md)). Then set L to P and open the copy.
+- **Use the duckyPad's profiles**: write P into the copy. The copy's old state goes to `profile_backups/<backup>_device_before_save/` first (§6.6 of [user-flows.md](../user-flows.md)). Then set L to P and open the copy.
 
 Filling the copy from P (case A and "Use the duckyPad's profiles") is not a Save (owner decision 2026-12-16): the tree writer writes P's sources, with no compile, then a local sync makes the copy equal to them. None of Save's refusals run, so a pad whose keys do not compile or whose names Save refuses still opens, and the owner fixes it in the copy; the next Save or Deploy checks and compiles it. A copy case A made and could not fill is removed again.
 
@@ -101,7 +101,7 @@ Deploy writes the open copy to its pad. It is F13's `push` with the core's ports
 1. The flush runs, as before every operation.
 2. With unsaved edits: Save the copy (§5). A Save that fails or is cancelled stops Deploy before the pad.
 3. Wait for a running stdlib fetch (`startup_checks.finish_stdlib_fetch`), as every operation that compiles for a save does.
-4. Prepare (the first stage of `push`): load the copy (its load report must be empty; the app wrote it, so anything left out is shown as an error and stops Deploy), then Connect with the scan limited to the copy's model and serial. No match: "Connect <pad name> to deploy." and nothing is written. The firmware gate runs at every Deploy, so a Deploy after a firmware flash checks the new firmware (this lifts the `NOT_SAVABLE_TEXT` block of [user-flows.md §12](user-flows.md) for Deploy). The pad's tree loads with its load report, so its skipped paths stay protected (B4, §6.4).
+4. Prepare (the first stage of `push`): load the copy (its load report must be empty; the app wrote it, so anything left out is shown as an error and stops Deploy), then Connect with the scan limited to the copy's model and serial. No match: "Connect <pad name> to deploy." and nothing is written. The firmware gate runs at every Deploy, so a Deploy after a firmware flash checks the new firmware (this lifts the `NOT_SAVABLE_TEXT` block of [user-flows.md §12](../user-flows.md) for Deploy). The pad's tree loads with its load report, so its skipped paths stay protected (B4, §6.4).
 5. Pad check: if the pad as loaded differs from L, the Save preview gets a first section, "Changed on the duckyPad since your last Deploy; Deploy replaces these, and the device backup keeps them", listing the profiles.
 6. Write (the second stage of `push`), that is `save_flow.save_click` on the pad with the copy as the model and the selected profile as `profile_name`. In order: linked folders and files (B108, B110), too many profiles (B103), long names (B105), non-ASCII names (B180), untrimmed names (B120), dropped keys (B69), compile and the new backup, the once-per-load notice (B4), `_ready_target` (B18, B175), the plan, the Save preview (F21), "Delete profiles?" (§6.5), "Delete old key files?" (§6.7), `_same_target` (B189), the device backup (§6.6), the sync, eject and reboot or reboot and mirror refresh, the switch to the profile, "Done!", the backup prune (F10).
 7. After "Done!": write L (the copy's snapshot digests, the time, the backup name) to `pad.json`. Status: "On the pad".
@@ -116,7 +116,7 @@ Cost: Deploy scans and loads the pad again, so on a 2020 it dumps the card again
 
 ### 5. What Save does
 
-Save writes the editor's model into the open copy: `save_flow.save_click` with a local-folder target (§3 of [user-flows.md](user-flows.md)). It runs with or without a pad.
+Save writes the editor's model into the open copy: `save_flow.save_click` with a local-folder target (§3 of [user-flows.md](../user-flows.md)). It runs with or without a pad.
 
 - A Save into a pad copy always writes `user_header.txt`, empty when there is no header, so Deploy writes the copy's header, never the pad's (owner decision 2026-12-16).
 - Every check before the write stays: linked folders and files, profile count, names, dropped keys for a 2020 copy (B69), compile, the new backup in `profile_backups/`, the plan, the stale key files question (§6.7), the folder backup (§6.6).
@@ -151,7 +151,7 @@ Save writes the editor's model into the open copy: `save_flow.save_click` with a
 - The bytes written to a pad, the sync and its whitelist, the protected paths, the backups and their names, the backup prune, the firmware window, the compiler and its pin.
 - Open folder, Import and Export, the user header and the stdlib.
 - `push` from the command line: same options, same exit codes, same output.
-- The MCP server never writes a pad, and no MCP tool starts Connect, Save or Deploy. A pad copy is a natural `--root` for it (F11); the rule that the app must not hold that folder open while an agent writes it ([mcp-server.md §5](mcp-server.md)) is F15's work.
+- The MCP server never writes a pad, and no MCP tool starts Connect, Save or Deploy. A pad copy is a natural `--root` for it (F11); the rule that the app must not hold that folder open while an agent writes it ([mcp-server.md §5](../mcp-server.md)) is F15's work.
 
 ## What F24 gets from this design
 
@@ -196,7 +196,7 @@ This plan carries no test plan (owner rule 2026-12-15): tests follow the project
 
 - [x] Depends on: P0.
 - [x] Files: `src/dpconfig/domain/model_digest.py` (digests of a `ModelSnapshot`, whole and per profile), `src/dpconfig/adapters/pad_copy_store.py` (library root, list, find by model and serial, create, link, rename, `pad.json` and `last_open.json` read and written atomically, Pydantic records), `src/dpconfig/service_layer/app_config.py` (the library root, default `Path.home() / '.duckypad_config'`).
-- [x] Change: nothing calls the new code yet. `pad_copy_store` is the first adapter to import `pydantic`; the `ADAPTERS` layer contract now allows it (`tests/test_layer_contract.py`, [architecture.md](architecture.md)).
+- [x] Change: nothing calls the new code yet. `pad_copy_store` is the first adapter to import `pydantic`; the `ADAPTERS` layer contract now allows it (`tests/test_layer_contract.py`, [architecture.md](../architecture.md)).
 
 ## S2. refactor: push with UI ports, in two stages
 
@@ -219,8 +219,8 @@ This plan carries no test plan (owner rule 2026-12-15): tests follow the project
 - [x] Depends on: S3.
 - [x] Files: `app/src/StatusBar.tsx`, `app/src/SaveButton.tsx` (and a Deploy button), `app/src/ProfileList.tsx`, `app/src/ProfileGrid.tsx`, `app/src/PadStage.tsx`, `app/src/MoreMenu.tsx`, `app/src/commands.ts`, `app/src/SettingsDialog.tsx`, `app/src/EmptyState.tsx`.
 - [x] Change: the Save and Deploy pair, the status bar of §7, the profile and key marks, the pad list, New pad copy, Rename pad copy, "Profile library folder" and "Show Deploy preview" in Settings, the `connect_diff` question, the empty screen with the pad list.
-- [x] Change: `app/shots/tasks.spec.ts` drives J2 as one click and adds J19, Deploy ([jobs.md](ui-redesign/f24/jobs.md); F24 D3 set both targets on 2026-12-15).
-- [x] Records: move the F8 row from [roadmap.md](roadmap.md) to the archive.
+- [x] Change: `app/shots/tasks.spec.ts` drives J2 as one click and adds J19, Deploy ([jobs.md](../ui-redesign/f24/jobs.md); F24 D3 set both targets on 2026-12-15).
+- [x] Records: move the F8 row from roadmap.md to the archive.
 - [x] Built (2026-12-16): protocol 16 adds `State.pad_copies` (the pad list) and `set_deploy_preview` (`settings.deploy_preview`). The Deploy preview is titled "Deploy these changes?" with a Deploy button. "Show Save preview" stays for an opened folder. The fake backend's Connect opens the copy, as the core does.
 - [x] Review fixes (2026-12-16, owner decisions): a firmware flash with a copy open asks about its unsaved edits; the command palette has every pad copy action, the library folder's Change and default included.
 

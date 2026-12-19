@@ -50,15 +50,15 @@
     "tx_buf_to_host_why": "send_hid_cmd_response calls tud_hid_report(HID_USAGE_ID_NAMED_PIPE, hid_cmdbuf, HID_TX_BUF_SIZE-1); TinyUSB's tud_hid_n_report puts the report ID 4 in front (epin_buf[0] = report_id), so hid_tx_buf[n] is host byte n + 1. The request side matches: tud_hid_set_report_cb gets the buffer after the report ID, so the opcode the host puts at byte 2 is hid_rx_buf[1]."
   },
   "known_gaps": {
-    "HID_COMMAND_CLOSE_FILE": "F14",
-    "HID_COMMAND_CREATE_DIR": "F14",
-    "HID_COMMAND_DELETE_DIR": "F14",
-    "HID_COMMAND_DELETE_FILE": "F14",
-    "HID_COMMAND_DUMP_SD": "F14",
-    "HID_COMMAND_OPEN_FILE_FOR_READING": "F14",
-    "HID_COMMAND_OPEN_FILE_FOR_WRITING": "F14",
-    "HID_COMMAND_READ_FILE": "F14",
-    "HID_COMMAND_WRITE_FILE": "F14"
+    "HID_COMMAND_CLOSE_FILE": "dpc-alw",
+    "HID_COMMAND_CREATE_DIR": "dpc-alw",
+    "HID_COMMAND_DELETE_DIR": "dpc-alw",
+    "HID_COMMAND_DELETE_FILE": "dpc-alw",
+    "HID_COMMAND_DUMP_SD": "dpc-alw",
+    "HID_COMMAND_OPEN_FILE_FOR_READING": "dpc-alw",
+    "HID_COMMAND_OPEN_FILE_FOR_WRITING": "dpc-alw",
+    "HID_COMMAND_READ_FILE": "dpc-alw",
+    "HID_COMMAND_WRITE_FILE": "dpc-alw"
   },
   "model": 24,
   "planned": {

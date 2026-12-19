@@ -1,6 +1,6 @@
 # F24 style and themes (D3)
 
-Step D3 of [plan-f24-ux-overhaul.md](../../plan-f24-ux-overhaul.md), second half. The Pad navigator (gate 1) in the Soft style with twelve popular published editor themes, each with its own light version where one exists; none is made up (owner request 2026-12-15). Open [proto/index.html](proto/index.html): the bar at the top picks the theme and light or dark (Auto follows the system), and Settings has the same two rows. A **style** is the shape (radius, density, type faces, how panes sit); a **theme** is the colours.
+Step D3 of [plan-f24-ux-overhaul.md](../../archive/plan-f24-ux-overhaul.md), second half. The Pad navigator (gate 1) in the Soft style with twelve popular published editor themes, each with its own light version where one exists; none is made up (owner request 2026-12-15). Open [proto/index.html](proto/index.html): the bar at the top picks the theme and light or dark (Auto follows the system), and Settings has the same two rows. A **style** is the shape (radius, density, type faces, how panes sit); a **theme** is the colours.
 
 B1 moves the app's tokens into the three tiers below; B3 applies the Soft style and adds the themes.
 

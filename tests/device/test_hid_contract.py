@@ -4,7 +4,7 @@
 fork (the ``#define`` lines of ``hid_task.h`` and the info reply's ``hid_tx_buf`` lines of
 ``hid_task.c``) with the repo, commit and source URLs. Refresh it when a fork moves
 (docs/device-protocol.md §4.2). Every opcode the app sends must have the same number in each
-model's firmware, or be a known gap with the roadmap row that closes it.
+model's firmware, or be a known gap with the beads issue that closes it.
 """
 
 import ast
@@ -22,7 +22,7 @@ from dpconfig.adapters import hid_common, hid_transport
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / 'tests' / 'fixtures' / 'hid_contract'
-ROADMAP = ROOT / 'docs' / 'roadmap.md'
+ISSUE_ID_RE = re.compile(r'dpc-[a-z0-9.]+')
 DP_CTL = ROOT / 'tools' / 'hw' / 'dp_ctl.py'
 MODELS = ('dp20', 'pro')
 FRAME_SIZE = 64
@@ -125,15 +125,14 @@ def test_every_app_opcode_matches_the_firmware_or_is_a_known_gap(model: str) -> 
 
 
 @pytest.mark.parametrize('model', MODELS)
-def test_known_gaps_are_still_gaps_with_an_open_roadmap_row(model: str) -> None:
+def test_known_gaps_are_still_gaps_with_an_issue(model: str) -> None:
     """A gap the fork closed fails here: remove it from known_gaps and check the number."""
     contract = _contract(model)
     firmware = _defines(contract)
-    roadmap = ROADMAP.read_text(encoding='utf-8')
-    for name, row in contract['known_gaps'].items():
+    for name, issue in contract['known_gaps'].items():
         assert name in _app_opcodes(), f'{name} is not an app opcode'
         assert name not in firmware, f'{model} firmware now has {name}: drop it from known_gaps'
-        assert f'| {row}. ' in roadmap, f'{row} is not an open row of docs/roadmap.md'
+        assert ISSUE_ID_RE.fullmatch(issue), f'{name} names no beads issue: {issue}'
 
 
 @pytest.mark.parametrize('model', MODELS)

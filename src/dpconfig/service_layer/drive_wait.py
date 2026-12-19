@@ -105,7 +105,7 @@ def _wait_for_drive(disk_label: str, wait: MscWait) -> str | None:
         # Read before the lookup, which ticks the count and can take seconds while Windows mounts the drive:
         # time lost in it always gets one more lookup, which finds a drive that showed up meanwhile.
         started_past_timeout = countdown.elapsed() > wait.timeout_s
-        duckypad_drive_path = wait.run_lookup(lookup, countdown.tick)  # B184
+        duckypad_drive_path = wait.run_lookup(lookup, countdown.tick)  # dpc-2js
         if duckypad_drive_path is not None or started_past_timeout:
             break
         countdown.show()

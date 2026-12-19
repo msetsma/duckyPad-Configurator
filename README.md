@@ -28,19 +28,17 @@ The goals of this fork, in order:
 
 1. **Keep every feature working.** duckyPad 2020 and Pro, local-folder mode, backups, import/export, user header, stdlib, encoders, expansion modules and update checks.
 2. **Keep every platform.** Windows, macOS and Linux, including the packaged builds.
-3. **Features now.** The refactor and audit bug fixes are done; work goes to the features in [`docs/roadmap.md`](docs/roadmap.md). Bugs that risk data loss are still fixed first.
+3. **Features now.** The refactor and audit bug fixes are done; open work is tracked in [beads](.beads/README.md). Bugs that risk data loss are still fixed first.
 
 ### How
 
-- **Audit first.** [`docs/`](docs/README.md) documents how the app works today: architecture, SD card data model, device protocol, the duckyScript compiler and the user flows. [`docs/tech-debt.md`](docs/tech-debt.md) keeps the background of older open bugs (new ones are in [beads](.beads/README.md)); fixed ones are in [the archive](docs/archive/tech-debt-fixed.md).
+- **Audit first.** [`docs/`](docs/README.md) documents how the app works today: architecture, SD card data model, device protocol, the duckyScript compiler and the user flows. Open bugs are in [beads](.beads/README.md); older fixed ones are in [the archive](docs/archive/tech-debt-fixed.md).
 - **Lock behaviour with tests.** A characterization suite of about 4,300 tests locks the current behaviour byte for byte, known bugs included: compiler output, load/save round trips, sync plans and dialogs. Run the local checks before pushing.
 - **Small steps.** Each step (or, for the larger steps, each slice of one) lands as a reviewed PR that keeps the suite green without changing a golden file. A bug is fixed only on purpose, with a test and a tracked issue.
 
 Refactor steps 1 to 8 and L are done; their plans and history are in [`docs/archive/`](docs/archive/).
 
 Data-safety work done along the way: Save never deletes what the load skipped, asks before it deletes profiles on the device, and copies the device's current files to a backup before each sync.
-
-Features (the new UI first) are listed in priority order in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Run from source
 
@@ -81,8 +79,7 @@ GitHub Actions is disabled on this fork. For local prerequisites, hook installat
 | [architecture.md](docs/architecture.md) | Module map, dependencies, runtime model, state |
 | [device-protocol.md](docs/device-protocol.md) | USB HID packets and opcodes, mass-storage mode, SD dump |
 | [user-flows.md](docs/user-flows.md) | Launch, Connect, Save, backups, import/export |
-| [roadmap.md](docs/roadmap.md) | Features in priority order |
-| [tech-debt.md](docs/tech-debt.md) | Open bugs, bugs owed a device test |
+| [.beads/README.md](.beads/README.md) | How open bugs and features are tracked |
 | [archive/](docs/archive/) | Finished work: fixed bugs, the step 7, L and 8 plans |
 
 ## Upstream links

@@ -1,6 +1,6 @@
 # Plan: the work before the first `v5` tag (F21, F22, R11, R12)
 
-Goal: finish what [roadmap.md](../roadmap.md) §1 lists as owed before the first `v5` tag. That is F21 Save preview, F22 key clipboard and snippets, R11 shots in CI, and the rest of R12, the UI test suite. Each part is a small PR that lands on its own and carries its own evidence.
+Goal: finish what roadmap.md §1 lists as owed before the first `v5` tag. That is F21 Save preview, F22 key clipboard and snippets, R11 shots in CI, and the rest of R12, the UI test suite. Each part is a small PR that lands on its own and carries its own evidence.
 
 The implementation landed in #236, #237, #238, #239 and #235. The PR sections below preserve the original plan and acceptance criteria. Their checkboxes do not track the release.
 
