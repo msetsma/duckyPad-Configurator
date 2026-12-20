@@ -188,7 +188,7 @@ Other editor details not covered above:
 
 The core's Save first waits for a running startup stdlib fetch (`startup_checks.finish_stdlib_fetch`; owner decision 2026-12-02). Edits are refused meanwhile, and the status line shows "Fetching standard library...", then its old text again. The compile then uses the newest cached stdlib, which is the new one after a successful fetch. A fetch that has ended costs no wait. The 5 s timeout does not limit the whole download ([step8-concurrency-plan.md](archive/step8-concurrency-plan.md) §6).
 
-The guardrail order in `save_flow.save_click` / `save_flow._sync_to_target`: linked profile folders (B108) and files (B110, same dialog) -> too many profiles for the model (B103) -> a profile name too long to load (B105) -> a profile name with a character outside printable ASCII (B180) -> a profile name that ends in a dot or a space (B120) -> dropped keys (B69) -> compile and write the new backup -> once-per-load notice -> `_ready_target` (B18, B175) -> plan the sync -> profile-delete question -> stale key files question -> a Pro's drive looked up by label again, another path or none stops Save (`_same_target`, B189) -> device backup -> apply the sync -> eject/reboot or reboot/mirror refresh -> switch the pad to a profile when the caller passed `profile_name` (F13, `save_flow.show_profile`; the core passes the selected profile, `push` its `--profile`; not for a local folder; status "Opening <name> on the duckyPad..."; a failure is only logged) -> "Done!" -> prune old backups (F10, §7).
+The guardrail order in `save_flow.save_click` / `save_flow._sync_to_target`: linked profile folders (B108) and files (B110, same dialog; not yet for a Pro) -> too many profiles for the model (B103) -> a profile name too long to load (B105) -> a profile name with a character outside printable ASCII (B180) -> a profile name that ends in a dot or a space (B120) -> dropped keys (B69) -> compile and write the new backup -> once-per-load notice -> `_ready_target` (B18, B175) -> for a Pro, linked folders and files on the drive it found (B108, B110) -> plan the sync -> profile-delete question -> stale key files question -> a Pro's drive looked up by label again, another path or none stops Save (`_same_target`, B189) -> device backup -> apply the sync -> eject/reboot or reboot/mirror refresh -> switch the pad to a profile when the caller passed `profile_name` (F13, `save_flow.show_profile`; the core passes the selected profile, `push` its `--profile`; not for a local folder; status "Opening <name> on the duckyPad..."; a failure is only logged) -> "Done!" -> prune old backups (F10, §7).
 
 ```mermaid
 sequenceDiagram
@@ -200,7 +200,7 @@ sequenceDiagram
     participant HO as hid_op
     participant DP as duckyPad / folder
     U->>C: Save
-    opt a profile folder of the target is a symlink or junction (B108), a file Save could change is a symlink (B110), or the check fails
+    opt local folder or HID mirror: a profile folder of the target is a symlink or junction (B108), a file Save could change is a symlink (B110), or the check fails
         C->>U: showerror (linked_profiles_text), status "Save cancelled"
         Note over C: return, nothing written (no backup either)
     end
@@ -244,6 +244,9 @@ sequenceDiagram
         else local folder or HID mirror
             C->>U: showerror TARGET_GONE_TEXT or MIRROR_GONE_TEXT, "Save cancelled" (backup kept, no MSC reboot, stop)
         end
+    end
+    opt Pro over MSC: the drive it found has such a link (B108, B110), or the check fails
+        C->>U: showerror (linked_profiles_text), "Save cancelled" (backup kept, device untouched, stop)
     end
     C->>MC: plan_sync(orig = device root, modified = backup, protected)
     opt plan deletes a profile_* folder the backup lacks (guardrail, §6.5)

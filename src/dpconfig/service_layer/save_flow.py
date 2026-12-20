@@ -5,11 +5,13 @@ the session state (``session.Session``) and the ports (``ui_ports.SavePorts``);
 the core process and the CLI ``push`` build the ports per call.
 
 Save's order (B4 and the data-loss guardrails): refuse a target with a linked
-profile folder (B108) or file it could change (B110), more profiles than the model loads (B103) or a profile
+profile folder (B108) or file it could change (B110; for a Pro: below, once its drive is found),
+more profiles than the model loads (B103) or a profile
 name too long to load (B105) or with a dot or space at its end (B120), ask before it leaves out keys
 a duckyPad 2020 has no slot for (B69; No cancels), write the new backup, show the
 once-per-load notice, remount a gone Pro drive and use its path (B18 fixed;
-a gone target cancels Save; B175: a Pro's drive is found again by its label), release the skipped files that a stopped Save wrote over (B148), plan the sync, ask before it deletes profiles,
+a gone target cancels Save; B175: a Pro's drive is found again by its label), refuse links on that Pro drive
+(B108, B110), release the skipped files that a stopped Save wrote over (B148), plan the sync, ask before it deletes profiles,
 ask before it keeps old key files of a reassigned key (re-plan on Yes), show the final plan's changes to
 ``SaveDeps.preview`` when one is given (F21; False cancels Save), look a Pro's drive up by its label
 again and stop when it is no longer at the planned path (B189), copy
@@ -151,9 +153,7 @@ MIRROR_GONE_TEXT = (
     'Only Connect can make the copy again, and it replaces your edits. '
     f'{save_errors.CONNECT_STEPS}'
 )
-LINK_CHECK_FAILED_TEXT = (
-    'Could not check the {target} before saving:\n\n{error}\n\nNothing was written. Your edits are kept.'
-)
+LINK_CHECK_FAILED_TEXT = 'Could not check the {target} before saving:\n\n{error}\n\nNothing was written to the {target}. Your edits are kept.'
 IMPORT_CLASH_TEXT = (
     'A profile named "{name}" already exists (names that differ only in case or trailing dots count as the same).'
     '\n\nRename or remove it, then import again.'
@@ -251,7 +251,7 @@ def linked_profiles_text(folders: Sequence[str], target: str, files: Sequence[st
     harm = 'change or delete files there' if folders else 'change the file there or delete the link'
     kinds = ' or '.join([*(['folder'] if folders else []), *(['file'] if files else [])])
     sections += [
-        f'Saving would {harm}. Nothing was written. Your edits are kept.',
+        f'Saving would {harm}. Nothing was written to the {target}. Your edits are kept.',
         f'Replace each link in the {target} with a real {kinds}, then Save again.',
     ]
     return '\n\n'.join(sections)
@@ -261,6 +261,7 @@ def has_linked_profiles(state: Session, ports: SavePorts) -> bool:
     """True (after a dialog) when Save must stop: the check failed, or found a link.
 
     That is a linked profile folder (B108) or a linked file Save could write or delete (B110).
+    It reads ``state.root_path``, so for a Pro it runs after ``_ready_target`` found the drive.
     """
     target = profile_delete_confirm.target_name(state.device)
     protected = state.skipped_on_load.report.protected_paths
@@ -441,6 +442,11 @@ def _reboot_device(state: Session, ports: SavePorts, this_backup_path: str, prot
             deps.refresh_hid_mirror(deps.hid_dump_path, this_backup_path, protected)
 
 
+def _target_may_move(state: Session) -> bool:
+    """True for a Pro: its drive may be at another path than ``state.root_path`` until ``_ready_target`` finds it."""
+    return state.device.connection_type == state.device.usbmsc
+
+
 def _ready_target(state: Session, ports: SavePorts) -> bool:
     """Make sure ``state.root_path`` is the target folder; False (after a dialog) when Save must stop before the sync.
 
@@ -518,6 +524,8 @@ def _sync_to_target(state: Session, ports: SavePorts, this_backup_path: str, pro
     deps = ports.deps
     if not _ready_target(state, ports):
         return
+    if _target_may_move(state) and has_linked_profiles(state, ports):
+        return
     written = state.skipped_on_load.written_over(state.root_path, deps.file_job)
     protected = state.skipped_on_load.report.protected_paths - written
     with _step(deps, 'plan'):
@@ -577,10 +585,20 @@ def save_click(
         _save(state, ports, steps, profile_name)
 
 
+def _has_unsavable_profiles(state: Session, ports: SavePorts) -> bool:
+    """True (after a dialog) when the model has too many profiles or a name that Save refuses."""
+    return (
+        has_too_many_profiles(state, ports)
+        or has_long_names(state, ports)
+        or has_non_ascii_names(state, ports)
+        or has_untrimmed_names(state, ports)
+    )
+
+
 def _save(state: Session, ports: SavePorts, steps: SaveSteps, profile_name: str | None) -> None:
-    if has_linked_profiles(state, ports) or has_too_many_profiles(state, ports):
+    if not _target_may_move(state) and has_linked_profiles(state, ports):
         return
-    if has_long_names(state, ports) or has_non_ascii_names(state, ports) or has_untrimmed_names(state, ports):
+    if _has_unsavable_profiles(state, ports):
         return
     if not confirm_dropped_keys(state, ports):
         return
