@@ -13,6 +13,10 @@ function Confirm-Result([bool]$Passed, [string]$Name) {
     if (!$Passed) { throw "Failed - $Name" }
     Write-Output "PASS - $Name"
 }
+foreach ($doc in 'PRIME.md', 'README.md') {
+    $rules = Get-Content -Raw -LiteralPath "$Project/.beads/$doc"
+    Confirm-Result ($rules -match 'Never use `bd reclaim`') "$doc forbids bulk recovery of expired leases"
+}
 function Invoke-Contenders([string[]]$Paths, [string[]]$Arguments) {
     $jobs = foreach ($dir in $Paths) {
         $info = [Diagnostics.ProcessStartInfo]::new($bd)
@@ -92,8 +96,8 @@ try {
         $active = (& $bd -C $dir where --json | ConvertFrom-Json).database_path
         Confirm-Result ($db -and $active -eq $db) "Shared workspace for $(Split-Path $dir -Leaf)"
     }
-    $ready = (& $bd ready --json | ConvertFrom-Json).id
-    Confirm-Result ($id -in $ready -and $child -notin $ready) 'Dependency blocks release'
+    $ready = (& $bd ready --unassigned --limit 0 --json | ConvertFrom-Json).id
+    Confirm-Result ($id -in $ready -and $child -notin $ready) 'Blocked child is absent from the unassigned ready queue'
     & $bd --actor probe update $child --claim | Out-Null
     Confirm-Result ((& $bd show $child --json | ConvertFrom-Json)[0].assignee -eq 'probe') 'Direct claim can bypass readiness in Beads 1.4.0'
     & $bd --actor probe unclaim $child --if-assignee probe | Out-Null
@@ -108,7 +112,7 @@ try {
     Confirm-Result ($LASTEXITCODE -eq 0) 'Duplicate identity reproduces a second successful claim'
     & $bd --actor $winner unclaim $id --if-assignee $winner | Out-Null
     & $bd --actor replacement update $id --claim | Out-Null
-    Confirm-Rejection @('--actor',$winner,'unclaim',$id,'--if-assignee',$winner) 'Previous worker cannot release a new claim'
+    Confirm-Rejection @('--actor',$winner,'unclaim',$id,'--if-assignee',$winner) 'Unclaim rejects the previous assignee as a guard'
     Confirm-Rejection @('--actor',$winner,'close',$id) 'Previous worker cannot close a new claim under its own identity'
     $observed = (& $bd show $id --json | ConvertFrom-Json)[0].assignee
     & $bd --actor $observed unclaim $id | Out-Null
@@ -116,7 +120,8 @@ try {
     Confirm-Result ($released.status -eq 'open' -and !$released.assignee) 'Copying the current holder reproduces an incorrect release'
     & $bd --actor replacement update $id --claim | Out-Null
     $before = (& $bd show $id --json | ConvertFrom-Json)[0].revision
-    & $bd update $id --append-notes 'Work awaiting review' | Out-Null
+    Confirm-Rejection @('--actor',$winner,'update',$id,'--if-assignee',$winner,'--append-notes','Stale note') 'Handoff rejects the previous assignee' 13
+    & $bd --actor replacement update $id --if-assignee replacement --append-notes 'Work awaiting review' | Out-Null
     Confirm-Rejection @('--actor','replacement','close',$id,'--if-revision',"$before") 'Outdated revision cannot close a changed issue' 13
     $writes = Invoke-Contenders $workers @('create','Parallel write','-t','task','-d','Synthetic issue','--silent')
     $writes | Where-Object Code -ne 0 | ForEach-Object { Write-Output $_.Text }

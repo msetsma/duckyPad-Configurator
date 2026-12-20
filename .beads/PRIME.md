@@ -12,14 +12,14 @@ Sync with `bd sync --remote origin`. Sync is authorized here. If it fails or rep
 
 - Use `bd ready --unassigned --exclude-type epic --exclude-label owner,owner-only`. Add `--exclude-label device,compiler-fork,firmware-fork` for code work in this repo without a pad.
 - Read `bd show <id>` and check the requirements. Leave `owner` and `owner-only` tasks to the owner. Device tasks require a real pad.
-- Even if given an ID, confirm it appears in `bd ready --unassigned --limit 0` before claiming. A direct claim can succeed on blocked work. Check `bd blocked` for dependencies.
+- Even if given an ID, confirm it appears in `bd ready --unassigned --limit 0` before claiming. If it is missing, stop and tell the owner. A direct claim can succeed on blocked work. Check `bd blocked` for dependencies.
 - Use your unique task branch as `<actor>`. Create one first if detached or on a shared branch. Two workers using one name can both claim the same issue.
 - Run `bd --actor "<actor>" update <id> --claim`. If refused, leave the issue alone. Verify ownership with `bd show <id>`, then run `bd sync --remote origin`.
 
 ## Work and handoff
 
 - File follow-ups with `bd create "Title" -t bug -p 2 -d "What happened, where, and how to reproduce it" --deps discovered-from:<id>`. Record blockers with `bd dep add <issue> <waits-on>`.
-- Before pausing for review, record the PR number, original branch and next step with `bd update <id> --append-notes "..."`. Keep the issue claimed while awaiting merge.
+- Before pausing for review, record the PR number, original branch and next step with `bd --actor "<actor>" update <id> --if-assignee "<actor>" --append-notes "..."`. Keep the issue claimed while awaiting merge. Leases expire after five minutes here by design, but the claim remains active and belongs to its assignee.
 
 ## Finish or release
 
@@ -30,4 +30,4 @@ Use your original claim name from the task branch or handoff. Check `bd show <id
 
 **Before leaving any session**, run `bd sync --remote origin` after the last issue change, including notes, new bugs and open PR handoffs. Report any unsynced changes.
 
-Never use `--force`, `bd init`, `bd sync --yes` or `bd dolt push --force`. Avoid interactive `bd edit`.
+Never use `bd reclaim`, `--force`, `bd init`, `bd sync --yes` or `bd dolt push --force`. Avoid interactive `bd edit`.

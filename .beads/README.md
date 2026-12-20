@@ -42,6 +42,6 @@ Work on one machine at a time. Have agents finish or pause, run `bd sync --remot
 | `Repository not found` | Check repository access and the GitHub key as in step 2. |
 | `Filename too long` before credential hints on Windows | Use a short main checkout path or enable Git long paths for the process running Beads. |
 | A sync asks for `--yes` | Stop and check the database location and remote as in the second row. |
-| An issue stays claimed by an agent that is gone | Check for an open PR and confirm the worker stopped. Authorize recovery explicitly using the original claim name and `--if-assignee`. |
+| An issue stays claimed by an agent that is gone | Check for an open PR and confirm the worker stopped. Recover the claim only with the owner's approval. Never use `bd reclaim` because it can release other workers' claims too. |
 
 The beads git hooks are not installed, on purpose: they break this repo's own hooks. Never run `bd init` here.
