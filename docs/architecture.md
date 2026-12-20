@@ -267,7 +267,7 @@ flowchart TD
     F --> G0{"_ready_target: connection_type"}
     G0 -->|"Pro over MSC (B175)"| G1["deps.msc_drive: the drive with the Pro's label; if none, reboot into MSC and wait"]
     G1 -->|"drive path"| G3{"has_linked_profiles on that path"}
-    G3 -->|"yes, or the check failed"| Z6["error dialog; 'Save cancelled'; backup kept, nothing on the duckyPad"]
+    G3 -->|"yes, or the check failed"| Z7["error dialog; 'Save cancelled'; backup kept, nothing on the duckyPad"]
     G3 -->|"no"| I
     G1 -->|"None"| Z1["DRIVE_TIMEOUT_TEXT; 'Save cancelled'"]
     G0 -->|"local folder or HID mirror"| G{"root_path is a folder?"}

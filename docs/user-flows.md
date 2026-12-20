@@ -361,7 +361,7 @@ After the §6.5 question (if any) and before the device backup of §6.6, `save_f
 - the new model tree holds key N in the same profile folder (`key<N>.txt` or `key<N>.dsb`), or the whole folder is protected (then any key number counts, because the firmware runs every `key<N>.dsb` in it);
 - the new model tree does not hold that file itself. A file the model writes is overwritten by the sync and then released (`LoadReport.released_by`, §6.4), so it is never asked about.
 
-A stale file that is a symlink never gets this far: `save_scope.SaveScope` counts these files as ones Save could delete, so Save refuses them before it writes anything (B110).
+A stale file that is a symlink never gets this far: `save_scope.SaveScope` counts these files as ones Save could delete, so Save refuses them (B110): before it writes anything for a local folder or HID mirror, and for a Pro after the new backup and before anything reaches the drive.
 
 Files the user already kept since the last load (`AppState.session.skipped_on_load.kept`) are left out. When any remain, Save asks Yes/No ("Delete old key files?", warning icon, **No** is the default button) with one line per profile, key and kind, for example `Profile X, key 3: old on-release macro (key3-release.dsb, key3-release.txt)` ("old macro" for `key<N>.txt/.dsb`), cut at 12 with "...and N more", naming the target ("duckyPad", or "folder" in local-folder mode).
 
