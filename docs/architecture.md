@@ -277,7 +277,7 @@ flowchart TD
     J -->|"No"| Z3["'Save cancelled'"]
     J -->|"Yes, or no deletes"| K["ask_stale_key_files (B4); if any are deleted: stale_key_files.release, plan again"]
     K --> K1{"_same_target (B189): Pro over MSC, deps.msc_drive again"}
-    K1 -->|"another path or None"| Z5["DRIVE_CHANGED_TEXT; 'Save cancelled'"]
+    K1 -->|"another path or None"| Z8["DRIVE_CHANGED_TEXT; 'Save cancelled'"]
     K1 -->|"same path, or not a Pro"| L{"back_up_device (device_backup)"}
     L -->|"DeviceBackupError"| Z4["error dialog; 'Save cancelled'"]
     L -->|"ok"| M["deps.apply_sync: hidmsg -> hid_find.find_connected_path, then sync_exec.apply_ops_hid; otherwise sync_exec.apply_ops_msc"]
