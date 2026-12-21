@@ -204,22 +204,23 @@ def _empty_plan_run(tmp_path: Path, gui: RecordingGui, state: Session, **deps: o
 def test_unexpected_sync_error_shows_its_text_and_logs_the_traceback(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Step 7.7: ``print`` plus ``traceback`` became ``console.exception``; the dialog is unchanged."""
+    """Step 7.7 / dpc-6f0: unexpected OS errors log the traceback, set Save failed, and show an error dialog."""
     gui = RecordingGui()
     _run(tmp_path, gui, OSError('drive gone')).save_click()
-    assert gui.calls[-1] == f'info:{save_errors.save_failed_text(OSError("drive gone"))}'
-    assert gui.titles[-1] == ('info', 'save_click')
+    assert gui.calls[-2:] == ['status:Save failed', f'error:{save_errors.save_failed_text(OSError("drive gone"))}']
+    assert gui.titles[-1] == ('error', 'Save failed')
     out = capsys.readouterr().out
     assert out.startswith('save_click: drive gone\nTraceback (most recent call last):\n')
     assert out.endswith('OSError: drive gone\n')
 
 
 def test_a_bad_hid_path_in_the_sync_shows_its_text(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """B74 (fixed): a HID path the device cannot take is a domain error now; the dialog is the same."""
+    """B74 / dpc-6f0: a HID path the device cannot take sets Save failed and shows an error dialog."""
     gui = RecordingGui()
     _run(tmp_path, gui, HidRequestError('bytes must be in range(0, 256)')).save_click()
-    assert gui.calls[-1].startswith('info:bytes must be in range(0, 256)\n\nYour edits are still in this window')
-    assert gui.titles[-1] == ('info', 'save_click')
+    assert gui.calls[-2] == 'status:Save failed'
+    assert gui.calls[-1].startswith('error:bytes must be in range(0, 256)\n\nYour edits are still in this window')
+    assert gui.titles[-1] == ('error', 'Save failed')
     assert capsys.readouterr().out.startswith('save_click: bytes must be in range(0, 256)\nTraceback')
 
 
@@ -227,7 +228,7 @@ def test_b74_a_value_error_is_a_bug_and_propagates(tmp_path: Path) -> None:
     gui = RecordingGui()
     with pytest.raises(ValueError, match='bug'):
         _run(tmp_path, gui, ValueError('bug')).save_click()
-    assert not [call for call in gui.calls if call.startswith('info:')]
+    assert not [call for call in gui.calls if call.startswith(('info:', 'error:'))]
 
 
 def test_b18_type_error_is_a_bug_and_propagates(tmp_path: Path) -> None:
@@ -235,7 +236,7 @@ def test_b18_type_error_is_a_bug_and_propagates(tmp_path: Path) -> None:
     gui = RecordingGui()
     with pytest.raises(TypeError, match='not subscriptable'):
         _run(tmp_path, gui, TypeError("'NoneType' object is not subscriptable")).save_click()
-    assert not [call for call in gui.calls if call.startswith('info:')]
+    assert not [call for call in gui.calls if call.startswith(('info:', 'error:'))]
 
 
 def _connected(connection: str) -> Session:
@@ -410,4 +411,4 @@ def test_a_bug_in_the_sync_propagates(tmp_path: Path) -> None:
     gui = RecordingGui()
     with pytest.raises(AttributeError, match='bug'):
         _run(tmp_path, gui, AttributeError('bug')).save_click()
-    assert not [call for call in gui.calls if call.startswith('info:')]
+    assert not [call for call in gui.calls if call.startswith(('info:', 'error:'))]

@@ -157,9 +157,9 @@ describe('Save to a local folder', () => {
     core.saveSetup = { ...core.saveSetup, failSync: true };
     await user.click(saveButton());
     await confirmPreview(user);
-    const info = await question('save_click');
-    expect(info).toHaveTextContent('Press Save again when the cause is fixed.');
-    await user.click(within(info).getByRole('button', { name: 'OK' }));
+    const error = await question('Save failed');
+    expect(error).toHaveTextContent('Press Save again when the cause is fixed.');
+    await user.click(within(error).getByRole('button', { name: 'OK' }));
     await vi.waitFor(() => expect(status()).toHaveTextContent('Save did not finish'));
     expect(status()).toHaveTextContent('The folder may hold old and new files. Save again.');
     expect(status().querySelector('.dot')).toHaveClass('err');
