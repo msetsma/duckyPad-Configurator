@@ -1,21 +1,33 @@
 # Issue tracking in this repo
 
-Open work is tracked in beads (`bd`). [README.md](README.md) explains the setup.
+Use Beads (`bd`) for open work. See [README.md](README.md) for setup. Without `bd` or a database, skip Beads and describe the work in the PR. Never initialize a database here.
 
-**No `bd` or no issue database?** Skip beads, do the work you were asked to do, and describe the bug or feature in the pull request. Do not create a database.
+## Start or resume
 
-1. **Start:** `bd sync`, then `bd ready` for work that can start. Read an issue with `bd show <id>`.
-2. **Claim before you edit,** from your task branch: `bd --actor "$(git branch --show-current)" update <id> --claim`, then `bd sync`. If the claim is refused, another agent has the issue: choose other work. The branch name is needed, because agents that share one name can all claim the same issue.
-3. **While you work:** file each bug or follow-up that you find: `bd create "Title" -t bug -p 2 -d "what, where, how to reproduce" --deps discovered-from:<id>`. Add facts with `bd update <id> --append-notes "..."`.
-4. **Finish,** once the work is merged: `bd --actor "<assignee>" close <id> --reason "PR #n"`, then `bd sync`. The assignee is the claim name that `bd show <id>` shows; `bd` refuses any other name.
-5. **Stop early:** add a note, `bd --actor "<assignee>" unclaim <id>`, then `bd sync`.
+Run `bd where --json`. A missing `database_path` means there is no database. Otherwise expect the main checkout's database and prefix `dpc`. Stop if they differ.
 
-Close or unclaim only an issue that you worked on, or that the owner asked you to close.
+Sync with `bd sync --remote origin`. Sync is authorized here. If it fails or reports a conflict, stop and tell the owner. Find existing claims with `bd list --status in_progress`.
 
-Rules:
+## Pick and claim new work
 
-- `bd sync` is allowed here without asking. It moves only issue data. If it fails or reports a conflict, stop and tell the owner.
-- Never use `--force`, `bd init`, `bd sync --yes` or `bd dolt push --force`.
-- Issues with the label `owner` or `owner-only` are the owner's. Issues with the label `device` need a real pad.
-- Do not use `bd edit`: it opens an editor and blocks.
-- `bd dep add <issue> <waits-on>` records order. `bd blocked` shows what waits, `bd list --status in_progress` what is claimed.
+- Use `bd ready --unassigned --exclude-type epic --exclude-label owner,owner-only`. Add `--exclude-label device,compiler-fork,firmware-fork` for code work in this repo without a pad.
+- Read `bd show <id>` and check the requirements. Leave `owner` and `owner-only` tasks to the owner. Device tasks require a real pad.
+- Even if given an ID, confirm it appears in `bd ready --unassigned --limit 0` before claiming. If it is missing, stop and tell the owner. A direct claim can succeed on blocked work. Check `bd blocked` for dependencies.
+- Use your unique task branch as `<actor>`. Create one first if detached or on a shared branch. Two workers using one name can both claim the same issue.
+- Run `bd --actor "<actor>" update <id> --claim`. If refused, leave the issue alone. Verify ownership with `bd show <id>`, then run `bd sync --remote origin`.
+
+## Work and handoff
+
+- File follow-ups with `bd create "Title" -t bug -p 2 -d "What happened, where, and how to reproduce it" --deps discovered-from:<id>`. Record blockers with `bd dep add <issue> <waits-on>`.
+- Before pausing for review, record the PR number, original branch and next step with `bd --actor "<actor>" update <id> --if-assignee "<actor>" --append-notes "..."`. Keep the issue claimed while awaiting merge. Leases expire after five minutes here by design, but the claim remains active and belongs to its assignee.
+
+## Finish or release
+
+Use your original claim name from the task branch or handoff. Check `bd show <id> --json` and stop if the assignee changed. Never copy another worker's identity. Only recover an abandoned claim with the owner's approval.
+
+- After confirming the PR merged, run `bd --actor "<actor>" close <id> --reason "PR #n" --if-revision <revision>` with the exact revision from that check.
+- To give up work, leave a note and run `bd --actor "<actor>" unclaim <id> --if-assignee "<actor>"`.
+
+**Before leaving any session**, run `bd sync --remote origin` after the last issue change, including notes, new bugs and open PR handoffs. Report any unsynced changes.
+
+Never use `bd reclaim`, `--force`, `bd init`, `bd sync --yes` or `bd dolt push --force`. Avoid interactive `bd edit`.
