@@ -601,6 +601,7 @@ def _save(state: Session, ports: SavePorts, steps: SaveSteps, profile_name: str 
     if _has_unsavable_profiles(state, ports):
         return
     if not confirm_dropped_keys(state, ports):
+        ports.status.set('Save cancelled')
         return
     this_backup_path = str(Path(ports.deps.backup_path) / steps.backup_dir_name(state, ports))
     if steps.save_everything(state, ports, this_backup_path, state.device) is False:
@@ -623,7 +624,8 @@ def _save(state: Session, ports: SavePorts, steps: SaveSteps, profile_name: str 
         ports.dialogs.showerror('Save failed', save_errors.save_failed_text(e))
     except (DuckypadError, OSError) as e:
         console.exception('save_click: %s', e)
-        ports.dialogs.showinfo('save_click', save_errors.save_failed_text(e))
+        ports.status.set('Save failed')
+        ports.dialogs.showerror('Save failed', save_errors.save_failed_text(e))
 
 
 def import_profile(state: Session, ports: SavePorts) -> None:
