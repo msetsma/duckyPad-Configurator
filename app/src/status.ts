@@ -20,6 +20,12 @@ const OPERATION_TEXT: Record<string, string> = {
   close_request: 'Closing...',
   flash_firmware: 'Updating the firmware...',
   deploy: 'Deploying...',
+  git_init: 'Initializing Git repository...',
+  git_refresh: 'Reading Git status...',
+  git_commit: 'Committing changes...',
+  git_pull: 'Pulling changes...',
+  git_push: 'Pushing commits...',
+  git_sync: 'Syncing Git repository...',
   open_pad_copy: 'Opening the pad copy...',
   new_pad_copy: 'Making a pad copy...',
   rename_pad_copy: 'Renaming the pad copy...',
@@ -65,6 +71,9 @@ export function statusLine(view: CoreView): StatusLine {
     return { tone: 'err', title: 'Save did not finish', sub: state.root_path, note: `${where} may hold old and new files. Save again.` };
   }
   const line = connectionLine(state);
+  const finished = view.finished;
+  if (finished?.operation.startsWith('git_') && finished.status && state.unsaved === finished.unsaved)
+    return { ...line, note: finished.status };
   const note = saveNote(view);
   // A Save that ended in another line than "Done!" ("Saved, but not ejected", B19; "Save cancelled") keeps an amber dot.
   if (note) return { ...line, tone: note === DONE ? line.tone : 'warn', note };

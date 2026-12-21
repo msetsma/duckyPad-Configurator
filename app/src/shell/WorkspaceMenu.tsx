@@ -24,6 +24,7 @@ export function WorkspaceMenu({ state, commands, compact = false }: {
   state: State; commands: readonly PageCommand[]; compact?: boolean;
 }) {
   const line = connectionLine(state);
+  const entries = state.git?.kind === 'repo' ? [...ENTRIES, null, 'git_commit'] : ENTRIES;
   const byId = new Map(commands.map((command) => [command.id, command]));
   return (
     <div className={compact ? 'workspace compact' : 'workspace'}>
@@ -36,7 +37,7 @@ export function WorkspaceMenu({ state, commands, compact = false }: {
           <Icon name="down" />
         </MenuTrigger>
         <MenuContent className="profile-menu workspace-menu" align="start" side={compact ? 'top' : 'bottom'}>
-          {ENTRIES.map((id, at) => {
+          {entries.map((id, at) => {
             if (id === null) return <MenuSeparator key={`sep-${at}`} className="menu-separator" />;
             const command = byId.get(id);
             if (!command) return null;
