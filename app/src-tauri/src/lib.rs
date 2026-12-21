@@ -69,8 +69,67 @@ const CORE_EXIT_WAIT: Duration = Duration::from_secs(30);
 
 static CLOSE: Mutex<CloseState> = Mutex::new(CloseState::new());
 
-fn close() -> std::sync::MutexGuard<'static, CloseState> {
-    CLOSE.lock().unwrap_or_else(|e| e.into_inner())
+fn with_close<T>(lock: &Mutex<CloseState>, f: impl FnOnce(&mut CloseState) -> T) -> T {
+    let mut state = lock.lock().unwrap_or_else(|e| e.into_inner());
+    f(&mut state)
+}
+
+fn dispatch_request(
+    lock: &Mutex<CloseState>,
+    now: Instant,
+    on_ask_force: impl FnOnce(i64),
+    on_send: impl FnOnce(i64) -> bool,
+) -> bool {
+    let decision = with_close(lock, |state| state.request(now));
+    match decision {
+        RequestDecision::Allow => false,
+        RequestDecision::Wait => true,
+        RequestDecision::AskForce(asked) => {
+            on_ask_force(asked);
+            true
+        }
+        RequestDecision::Send(id) => {
+            if on_send(id) {
+                return true;
+            }
+            with_close(lock, |state| state.send_failed(id));
+            false
+        }
+    }
+}
+
+fn dispatch_reply(
+    lock: &Mutex<CloseState>,
+    msg: &Value,
+    on_exit: impl FnOnce(),
+    on_refused: impl FnOnce(),
+) {
+    let decision = with_close(lock, |state| state.core_message(msg));
+    match decision {
+        ReplyDecision::Ignore => {}
+        ReplyDecision::Exit => on_exit(),
+        ReplyDecision::Refused => on_refused(),
+    }
+}
+
+fn dispatch_core_exit(lock: &Mutex<CloseState>, on_exit: impl FnOnce()) {
+    let decision = with_close(lock, CloseState::core_exit);
+    if decision == ExitDecision::Exit {
+        on_exit();
+    }
+}
+
+fn dispatch_force_answer(
+    lock: &Mutex<CloseState>,
+    asked: i64,
+    yes: bool,
+    now: Instant,
+    on_exit: impl FnOnce(),
+) {
+    let decision = with_close(lock, |state| state.force_answer(asked, yes, now));
+    if decision == ExitDecision::Exit {
+        on_exit();
+    }
 }
 
 #[derive(Default)]
@@ -226,15 +285,13 @@ fn start_core(app: &AppHandle) -> Result<(), String> {
         }
         let _ = exit_app.emit("core-exit", code);
         // A close that waited for the core's answer gets none now: close.
-        if close().core_exit() == ExitDecision::Exit {
-            exit_now(&exit_app);
-        }
+        dispatch_core_exit(&CLOSE, || exit_now(&exit_app));
     });
     Ok(())
 }
 
 fn exit_now(app: &AppHandle) {
-    close().mark_closing();
+    with_close(&CLOSE, CloseState::mark_closing);
     if let Some(update) = app_update::take() {
         let app = app.clone();
         // Off the main thread: the macOS install may run a script on it and wait.
@@ -294,21 +351,15 @@ fn core_gone_within(limit: Duration) -> bool {
 /// already pending); false when it may go ahead (no core, or the core cannot be asked).
 /// A close that has waited `close_clock::FORCE_AFTER` for a silent page asks the user.
 fn request_close(app: &AppHandle) -> bool {
-    let id = match close().request(Instant::now()) {
-        RequestDecision::Allow => return false,
-        RequestDecision::Wait => return true,
-        RequestDecision::AskForce(asked) => {
-            ask_force_close(app, asked);
-            return true;
-        }
-        RequestDecision::Send(id) => id,
-    };
-    let msg = json!({"type": "cmd", "id": id, "command": {"name": "close_request"}});
-    if core_send(msg).is_ok() {
-        return true;
-    }
-    close().send_failed(id);
-    false
+    dispatch_request(
+        &CLOSE,
+        Instant::now(),
+        |asked| ask_force_close(app, asked),
+        |id| {
+            let msg = json!({"type": "cmd", "id": id, "command": {"name": "close_request"}});
+            core_send(msg).is_ok()
+        },
+    )
 }
 
 /// The native "close anyway?" dialog for a page that does not answer the pending close.
@@ -334,19 +385,18 @@ fn ask_force_close(app: &AppHandle, asked: i64) {
         .kind(MessageDialogKind::Warning)
         .buttons(MessageDialogButtons::YesNo)
         .show(move |yes| {
-            if close().force_answer(asked, yes, Instant::now()) == ExitDecision::Exit {
-                exit_now(&exit_app);
-            }
+            dispatch_force_answer(&CLOSE, asked, yes, Instant::now(), || exit_now(&exit_app));
         });
 }
 
 /// Apply a message from the core to the pending close: exit on `ok`, drop any pending update on
 /// refusal, and stop the wait clock on a question.
 fn close_reply(app: &AppHandle, msg: &Value) {
-    match close().core_message(msg) {
-        ReplyDecision::Ignore => {}
-        ReplyDecision::Exit => exit_now(app),
-        ReplyDecision::Refused => {
+    dispatch_reply(
+        &CLOSE,
+        msg,
+        || exit_now(app),
+        || {
             if let Some(update) = app_update::take() {
                 shell_log::write(
                     Level::Info,
@@ -357,8 +407,8 @@ fn close_reply(app: &AppHandle, msg: &Value) {
                     ),
                 );
             }
-        }
-    }
+        },
+    );
 }
 
 /// macOS: the stock menu with our own Quit, which asks the core like the close button.
@@ -417,7 +467,7 @@ fn app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 /// One message to the core's stdin, as one JSON line.
 #[tauri::command]
 fn core_send(msg: Value) -> Result<(), String> {
-    close().page_message(&msg, Instant::now());
+    with_close(&CLOSE, |state| state.page_message(&msg, Instant::now()));
     let mut state = core();
     let stdin = state.stdin.as_mut().ok_or("the core is not running")?;
     let mut line = msg.to_string();
@@ -564,4 +614,131 @@ pub fn run() {
             }
             _ => {}
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::close_clock::FORCE_AFTER;
+
+    #[test]
+    fn dispatch_reply_drops_close_lock_before_side_effects() {
+        let lock = Mutex::new(CloseState::new());
+        let t0 = Instant::now();
+        assert!(dispatch_request(
+            &lock,
+            t0,
+            |_| panic!("unexpected ask_force"),
+            |_| true,
+        ));
+
+        let mut refused = false;
+        dispatch_reply(
+            &lock,
+            &json!({"type": "reply", "id": -1, "ok": false, "code": "refused"}),
+            || panic!("unexpected exit"),
+            || {
+                assert!(lock.try_lock().is_ok());
+                refused = true;
+            },
+        );
+        assert!(refused);
+
+        assert!(dispatch_request(
+            &lock,
+            t0,
+            |_| panic!("unexpected ask_force"),
+            |_| true,
+        ));
+        let mut exited = false;
+        dispatch_reply(
+            &lock,
+            &json!({"type": "reply", "id": -2, "ok": true}),
+            || {
+                assert!(lock.try_lock().is_ok());
+                with_close(&lock, CloseState::mark_closing);
+                exited = true;
+            },
+            || panic!("unexpected refused"),
+        );
+        assert!(exited);
+    }
+
+    #[test]
+    fn dispatch_request_drops_close_lock_before_send_and_ask_force() {
+        let lock = Mutex::new(CloseState::new());
+        let t0 = Instant::now();
+
+        let mut sent_id = None;
+        assert!(dispatch_request(
+            &lock,
+            t0,
+            |_| panic!("unexpected ask_force"),
+            |id| {
+                assert!(lock.try_lock().is_ok());
+                with_close(&lock, |state| {
+                    state.page_message(
+                        &json!({"type": "cmd", "id": id, "command": {"name": "close_request"}}),
+                        t0,
+                    );
+                });
+                sent_id = Some(id);
+                true
+            },
+        ));
+        assert_eq!(sent_id, Some(-1));
+
+        let mut asked_id = None;
+        assert!(dispatch_request(
+            &lock,
+            t0 + FORCE_AFTER,
+            |asked| {
+                assert!(lock.try_lock().is_ok());
+                asked_id = Some(asked);
+            },
+            |_| panic!("unexpected send"),
+        ));
+        assert_eq!(asked_id, Some(-1));
+    }
+
+    #[test]
+    fn dispatch_core_exit_and_force_answer_drop_close_lock_before_exiting() {
+        let t0 = Instant::now();
+
+        let exit_lock = Mutex::new(CloseState::new());
+        assert!(dispatch_request(
+            &exit_lock,
+            t0,
+            |_| panic!("unexpected ask_force"),
+            |_| true,
+        ));
+        let mut core_exited = false;
+        dispatch_core_exit(&exit_lock, || {
+            assert!(exit_lock.try_lock().is_ok());
+            with_close(&exit_lock, CloseState::mark_closing);
+            core_exited = true;
+        });
+        assert!(core_exited);
+
+        let force_lock = Mutex::new(CloseState::new());
+        assert!(dispatch_request(
+            &force_lock,
+            t0,
+            |_| panic!("unexpected ask_force"),
+            |_| true,
+        ));
+        assert!(dispatch_request(
+            &force_lock,
+            t0 + FORCE_AFTER,
+            |_| {},
+            |_| panic!("unexpected send"),
+        ));
+        let mut force_exited = false;
+        dispatch_force_answer(&force_lock, -1, true, t0 + FORCE_AFTER, || {
+            assert!(force_lock.try_lock().is_ok());
+            with_close(&force_lock, CloseState::mark_closing);
+            force_exited = true;
+        });
+        assert!(force_exited);
+    }
 }
