@@ -3,6 +3,7 @@
 // and the options move to the key menu, which always has them (container queries in editor.css).
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/react/menu';
 import { Switch, SwitchThumb } from '@ui-sdk/react/switch';
+import { useSyncExternalStore } from 'react';
 import { Button } from '../Button';
 import type { KeyView, ProfileView } from '../generated/core-protocol';
 import { Icon } from '../icons';
@@ -38,7 +39,8 @@ interface KeyStripProps {
 }
 
 export function KeyStrip({ env, profileIndex, profile, keyView, slot }: KeyStripProps) {
-  const { state, busy, pending, stale, send, text } = env;
+  const { state, busy, pending, send, text } = env;
+  const stale = !useSyncExternalStore(text.pending.subscribe, text.pending.idle);
   const editor = state.key_editor!;
   const disabled = busy || !state.editable;
   const off = disabled || pending || !keyView;

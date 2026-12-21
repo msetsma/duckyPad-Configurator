@@ -106,7 +106,6 @@ function Frame({ client, text, look, transport }: FrameProps) {
   const [snippets, setSnippets] = useState(false);
   const locked = busy || awaitingReply;
   text.busy = busy;
-  const textIdle = useSyncExternalStore(text.pending.subscribe, text.pending.idle);
   const scriptBox = useRef<EditorView | null>(null);
   const cursor = useRef<CursorRequest | null>(null);
 
@@ -151,7 +150,7 @@ function Frame({ client, text, look, transport }: FrameProps) {
   const commands = context ? pageCommands(context) : [];
   const [palette, setPalette] = usePalette(!!state && !busy && !view.question, !awaitingReply);
   const env: EditorEnv | null = state && { state, keywords: view.hello?.keywords ?? null, busy, pending: awaitingReply,
-    stale: !textIdle, generation: scriptGeneration, text, send, run, commands, keys, cached, scriptBox, cursor,
+    generation: scriptGeneration, text, send, run, commands, keys, cached, scriptBox, cursor,
     openBuilder: () => setBuilder({}), openSnippets: () => setSnippets(true) };
   const settings = { look, zoom, backupKeep, savePreview, deployPreview, panes, modules, commands };
   const { sizes } = panes;
@@ -164,9 +163,9 @@ function Frame({ client, text, look, transport }: FrameProps) {
     content = <SettingsRoom {...settings} />;
   } else {
     content = <EditRoom state={state} env={env} busy={busy} pending={awaitingReply} asking={!!view.question}
-      commands={commands} profileCommands={context && profileCommands(context)} profileDialogs={profileDialog}
-      editor={editor} panes={panes} modules={modules} send={send} chooseFolder={chooseFolder} latest={latest}
-      openDialog={menu.setDialog} />;
+      commands={commands} profileCommands={!sizes.navHidden && context ? profileCommands(context) : null}
+      profileDialogs={profileDialog} editor={editor} panes={panes} modules={modules} send={send}
+      chooseFolder={chooseFolder} latest={latest} openDialog={menu.setDialog} />;
   }
 
   return (
